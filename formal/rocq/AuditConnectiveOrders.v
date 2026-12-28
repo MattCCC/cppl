@@ -3,3 +3,4 @@ Print Assumptions NativeKernelConnectiveOrders.branch_checked.
 Print Assumptions NativeKernelConnectiveOrders.connective_walk.
 Print Assumptions NativeKernelConnectiveOrders.connective_choices.
 Print Assumptions NativeKernelConnectiveOrders.connective_orders.
+Print Assumptions NativeKernelConnectiveOrders.connective_source.

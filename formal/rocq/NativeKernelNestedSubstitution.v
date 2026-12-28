@@ -10,11 +10,11 @@ Local Open Scope exec_scope.
 #[local] Hint Resolve index_client index_next_binder : kernel_specs.
 
 Theorem raise_term_instantiate : forall order refuse g,
-  ti_correct (ti g) -> literal_correct (ts g) ->
+  ti_correct (ti g) -> ts_correct (ts g) ->
   ti_correct (ti (advance_calls order refuse g)).
 Proof.
   intros order refuse g First Second a b b' t u k M m B A1 A2 A3 T U K0.
-  unfold ti_correct in First. unfold literal_correct in Second.
+  unfold ti_correct in First. unfold ts_correct in Second.
   change (ti (advance_calls order refuse g)) with
     (layer_entry order refuse g (substitution_function "instantiate" 0)).
   next_enter order refuse g (substitution_function "instantiate" 0) a b b'.
@@ -30,6 +30,11 @@ Proof.
   all: traverse_arguments (checked_inst index_bound u k).
   all: next_arguments.
 Qed.
+
+#[local] Hint Extern 1 (pure (ordered_add ?order ?refuse (RVal (V_index ?c)) (RVal (VInt (KU 32) 1))) _ _ _ _) =>
+  eapply (index_client order refuse _ _ c 1 (KU 32) (KU 32));
+  [below_tac | reflexivity | reflexivity | assumption | unfold fits_index; lia | reflexivity | left; reflexivity]
+  : kernel_specs.
 
 Theorem raise_proposition_shift : forall order refuse g,
   ts_correct (ts g) -> ps_correct (ps g) ->

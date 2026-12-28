@@ -162,6 +162,8 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   all: destruct T0 as [w s | | | |]; cbn [form] in *; try discriminate.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: fold_selected w s c0 t0 f0; udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: push_selected_type G; udrive IH validate_ok ds L H pl pa. Optimize Proof.
   Optimize Heap.
   all: decode_selected; use_decodes.

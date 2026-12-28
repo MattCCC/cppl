@@ -22,3 +22,14 @@ Proof.
   intros E a b w s c t f M n B A1 A2 H1 H2 H3 H4.
   enter. unfold pure. fact_run. all: close.
 Qed.
+
+Lemma select_prepared : forall E a b w s c t f M n,
+  below n M -> gives M a select_operation -> gives M b (enc_int w s) ->
+  fits_type (RawInt w s) -> fits_term c -> fits_term t -> fits_term f ->
+  pure (kernel E (term_header "Term::primitive" 0) [a;b;RVal (VVec (RClass C_Term) [enc_term c;enc_term t;enc_term f])]) M n
+    (yields (enc_term (NPrim 8 w s [c;t;f]))) only_allocation.
+Proof.
+  unfold select_operation.
+  intros E a b w s c t f M n B A1 A2 H1 H2 H3 H4.
+  enter. unfold pure. fact_run. all: close.
+Qed.

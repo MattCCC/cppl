@@ -211,14 +211,17 @@ Lemma after_addition : forall E M n kind cur env ret K p s g j x y N,
   let d := referenced_term p g j in
   assoc "std::unexpected" env = None -> fetch M d = Some (V_wide x) -> fetch M s = Some (V_wide y) ->
   NativeKernelObjects.fits_wide y ->
-  table_path E 424 [RLoc d;RLoc s] (State M n) [] (State N (S (S n)))
+  table_path E 424 [RLoc d;RVal (V_wide y)] (State M (S n)) [] (State N (S (S (S n))))
     (Normal (RVal (VBool (wide (x+y)%Z)))) ->
   passage E [] (Running (after_coefficient kind cur (with_scaled env s) (fun _ => done CNext) ret (RLoc d)) K (State M n))
-    (Running (combine_next kind ret (wide (x+y)%Z)) K (State N (S (S n)))).
+    (Running (combine_next kind ret (wide (x+y)%Z)) K (State N (S (S (S n))))).
 Proof.
   intros * Std Dest Coeff Fit Add.
   expose_source. eapply pass_peek; [exact Dest|reflexivity|].
+  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
+  expose_source. eapply pass_load; [exact Coeff|reflexivity|reflexivity|].
   expose_source.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 424%positive end.
   eapply (passage_join _ [] _ _ _ _ (Add _ _)).
   cbn [ends]. destruct (wide (x+y)%Z) eqn:Safe.
@@ -264,7 +267,7 @@ Theorem combine_turn : forall i u sigma own h K M c B m op part cq gq t keys g r
         let dest := entry_at p g' v rs in let adjusted := remapped b (V_wide z) t' in
         let cmd := combine_next kind ret (wide (x+y)%Z) in
         let last := at_host i sigma own after cmd K in
-        let final := (sigma,Running cmd K (State L (S (S f)))) in
+        let final := (sigma,Running cmd K (State L (S (S (S f))))) in
         loc = RLoc dest /\ physical = Normal (HLoc (mapped_spot b)) /\
         nth_error (cells t') (index_of v rs) = Some b /\
         physical_path initial (fs ++ events) last /\ requests (fs ++ events) = requests (es ++ more) /\
@@ -272,7 +275,7 @@ Theorem combine_turn : forall i u sigma own h K M c B m op part cq gq t keys g r
         spot_assign false full (mapped_spot b) (V_wide z) = Some updated /\
         assign false N dest (V_wide z) = Some L /\
         natural_table T_terms updated cq gq adjusted keys' /\
-        map_at T_terms (rows adjusted) g' (State L (S (S f))) p /\
+        map_at T_terms (rows adjusted) g' (State L (S (S (S f)))) p /\
         rows adjusted = enc_terms (NativeKernelCertificate.row_set v z rs) /\
         spot_fetch updated (mapped_spot b) = Some (V_wide z) /\ fetch L dest = Some (V_wide z) /\
         (wide (x+y)%Z = true -> tabulates (NativeKernelCertificate.row_set v z rs) (add_coeff v y acc))
@@ -307,15 +310,18 @@ Proof.
   pose proof (running_below _ _ _ _ _ _ _ _ Back) as Low.
   destruct (held_addition _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows Tab Tbl Last Own Low)
     as (b & Entry & Eq & Slot & Phys & Read & Add).
-  destruct (Add (RLoc s) y Kept FitY)
+  destruct (Add (RVal (V_wide y)) y eq_refl FitY)
     as (updated & L & Call & Put & Write & New & Mp & Data & Live & ReadBack & Valid).
-  rewrite Entry in Call.
+  destruct (term_container _ _ _ _ _ Last Own) as (base & Root & Plain).
+  pose proof (arithmetic_reference false (actual i) N (S f) (entry_at p g' v rs) base _ (RVal (V_wide y)) y _
+    (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root Plain Read eq_refl FitY Write)
+    as Scheduled.
   pose proof (after_addition (actual i) N f kind cur env ret K p s g' (index_of v rs) (coeff_at v acc)
-    y L Std Read Kept FitY Call) as Pass.
+    y L Std Read Kept FitY Scheduled) as Pass.
   rewrite <- Entry in Pass.
   set (cmd := combine_next kind ret (wide (coeff_at v acc+y)%Z)).
   destruct (client_progress i _ es u sigma own (at_clock saved f) (cont loc) K N f
-    (fun _ => cmd) K (State L (S (S f))) (Normal (RVal VUnit)) [] Through Back Pass)
+    (fun _ => cmd) K (State L (S (S (S f)))) (Normal (RVal VUnit)) [] Through Back Pass)
     as (more & events & after & Paid & Bill & Steps & Together & End).
   exists b,updated,L,more,events,after.
   split; [exact Entry|]. split; [exact Eq|]. split; [exact Slot|].

@@ -3,6 +3,7 @@ Print Assumptions NativeUnrTableRegistration.paired_registration
   NativeUnrTableRegistration.register_variable
   NativeUnrTableRegistration.registration_across
   NativeUnrTableRegistration.refuse_argument
+  NativeUnrTableRegistration.refusal_prefix
   NativeUnrTableRegistration.division_after_guard
   NativeUnrTableRegistration.register_division
   NativeUnrTableRegistration.first_registration.

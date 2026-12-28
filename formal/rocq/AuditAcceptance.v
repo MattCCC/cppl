@@ -1,5 +1,6 @@
 From CppL Require NativeKernelAcceptance.
 Print Assumptions NativeKernelAcceptance.acceptance_made.
+Print Assumptions NativeKernelAcceptance.acceptance_prepared.
 Print Assumptions NativeKernelAcceptance.argument_later.
 Print Assumptions NativeKernelAcceptance.body_replayed.
 Print Assumptions NativeKernelAcceptance.check_decides.

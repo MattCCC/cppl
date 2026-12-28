@@ -107,6 +107,9 @@ Proof.
   all: substituted; leave; split; [reflexivity | assumption].
 Qed.
 
+(* The prefix orders produce the same five live objects and ordered
+   addresses. Infer one common suffix goal from their actual continuations
+   and prove it once, including every order of the nested implications. *)
 Lemma ordered_induction_step : forall refuse pick a b w s B M n,
   below n M -> gives M a (enc_int w (sign_number s)) -> gives M b (enc_of_prop B) -> fits_width w -> prop_fits B ->
   int_ok w = true /\ s = false \/ w = 0 /\ s = true ->
@@ -116,19 +119,43 @@ Proof.
   intros refuse pick a b w s B M n B0 A1 A2 W HB [[K ->] | [-> ->]]; enter_premise; repeat bind; cbn [sign_number] in *.
   - destruct (greatest_unsigned_spec refuse w W K) as (h & Eh & Bh & Max).
     assert (U : unbounded w 1 = false) by apply andb_false_r.
+    evar (tail : Prop). assert (Together : forall _ : unit, tail) by shelve.
     run_once.
     all: try failed.
     all: selected_stating (Prim OLt w false [Var 0; Lit w false h]).
     all: try failed.
     all: cbn [filter fst]; run_once; try failed.
     all: selected_instantiating (Prim AddWrap w false [Var 0; Lit w false 1]); try failed.
-    all: subst h; substituted; leave; split; [unfold ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold ind_step; fits_tac].
+    all: subst h; substituted.
+    all: match goal with
+    | |- wp _ _ _ (State ((?last,_) :: (?rhs,_) :: (?lhs,_) :: (?x,_) :: (?y,_) :: ?base) _) =>
+      assert (Along : y < x /\ x < lhs /\ lhs < rhs /\ rhs < last) by lia;
+      clear - Together B2 F0 W HB K Bh H H2 HK HK0 HK1 L1 Along;
+      revert K0 HK K1 HK0 y x lhs rhs last L1 Along K2 HK1 H H2;
+      exact (Together tt)
+    end.
+    Unshelve.
+    intros _ K0 HK K1 HK0 y x lhs rhs last Ly (Lx & Ll & Lr & Llast) K2 HK1 Guard Body.
+    all: repeat (evaluate_units; run_once); try failed.
+    all: leave; split; [unfold ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold ind_step; fits_tac].
   - assert (U : unbounded 0 0 = true) by reflexivity.
+    evar (tail : Prop). assert (Together : forall _ : unit, tail) by shelve.
     run_once; try failed.
     all: try (eapply wp_pure; [eapply (ordered_natural_fact _ _ _ (Var 0)); [below_tac | first [built | placed] | fits_tac] | intros ? ? ? [-> ?]; run_once | intros; run_once]; try failed).
     all: cbn [filter fst]; run_once; try failed.
     all: try (selected_instantiating (Prim AddWrap 0 true [Var 0; Lit 0 true 1]); try failed).
-    all: substituted; leave; split; [unfold nat_ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold nat_ind_step; fits_tac].
+    all: substituted.
+    all: match goal with
+    | |- wp _ _ _ (State ((?last,_) :: (?rhs,_) :: (?lhs,_) :: (?x,_) :: (?y,_) :: ?base) _) =>
+      assert (Along : y < x /\ x < lhs /\ lhs < rhs /\ rhs < last) by lia;
+      clear - Together B2 F0 W HB H0 H2 HK HK0 HK1 L1 Along;
+      revert K HK K0 HK0 y x lhs rhs last L1 Along K1 HK1 H0 H2;
+      exact (Together tt)
+    end.
+    Unshelve.
+    intros _ K HK K0 HK0 y x lhs rhs last Ly (Lx & Ll & Lr & Llast) K1 HK1 Guard Body.
+    all: repeat (evaluate_units; run_once); try failed.
+    all: leave; split; [unfold nat_ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold nat_ind_step; fits_tac].
 Qed.
 
 Lemma ordered_existential_premise : forall refuse pick a b T B P M n,
@@ -140,5 +167,6 @@ Proof.
   intros refuse pick a b T B P M n B0 A1 A2 HT HB HP. enter_premise. repeat bind. run_once.
   all: try failed.
   all: cbn [filter fst]; run_once; try failed.
+  all: repeat (evaluate_units; run_once); try failed.
   all: substituted; leave; split; [rewrite enc_prop_all, enc_prop_imp; reflexivity | fits_tac].
 Qed.

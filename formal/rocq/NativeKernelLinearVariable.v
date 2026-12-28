@@ -126,7 +126,9 @@ Proof.
     all: destruct fs as [|f1 [|f2 fs]]; cbn [List.length] in D; try lia; destruct po; cbn [op_number] in *; try lia.
     { destruct pts as [|x1 [|x2 pts]]; cbn [List.length] in *; try lia. cbn [every] in Fpt.
       eapply (wp_method ds L G); [eapply (Cok _ _ c0 _ _ ix _ w s x1);
-        [below_tac | lia | builder_here | gives_tac | apart_here | exact Fi | lia | cbn [gives]; own_fetch | apart_here | exact Ok | tauto] | | |].
+        [below_tac | lia | builder_here
+        | cbn [gives]; rewrite Z.mod_small by (unfold fits_index in Fi; numerals; lia); reflexivity
+        | apart_here | exact Fi | lia | cbn [gives]; own_fetch | apart_here | exact Ok | tauto] | | |].
       all: called.
       3: solve [raised]. 2: solve [builder_run; first [errs | raised]].
       builder_run. rewrite Z.mod_small by (unfold fits_index in Fi; numerals; lia). returned. exists ix. split; [reflexivity|].

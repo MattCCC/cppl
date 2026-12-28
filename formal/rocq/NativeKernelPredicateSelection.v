@@ -57,7 +57,8 @@ Definition fixed_bindings env M (p : site) :=
 
 Theorem general_result : forall E sc env M j x b i t v,
   below j M -> predicate_scope sc -> condition_frame env M x b ->
-  ends (recursive_source E sc env i pred_general) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    sc env None i pred_general) (State M j) (Returned t v) ->
   let us := fact_args E sc env pred_general in
   forall order run, arranged rv us order run ->
     ends (run (kernel E i)) (if free false us then NativeCxxOrderBridge.begun us (State M j)
@@ -85,7 +86,8 @@ Qed.
 Theorem fixed_pred_return : forall id f i es,
   In (id,f) kernel_functions -> In (i,es) (fixed_pred id f) ->
   forall E env M j t v, below j M -> fixed_bindings env M (i,es) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

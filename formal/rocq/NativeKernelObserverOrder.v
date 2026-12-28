@@ -88,7 +88,7 @@ Proof.
   apply filter_In in Member as [_ Test].
   pose proof (observed_roles E f env es Test) as Reads.
   intros run Plan. exists d. intros j Le.
-  specialize (Start j Le). rewrite eval_function in Start.
+  specialize (Start j Le). unfold call_with_modes in Start. cbn [argument_units] in Start.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
     j (State M n) t v Start) as Source.
   revert Source. destruct (free false us); intros Source.

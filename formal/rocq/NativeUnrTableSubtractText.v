@@ -101,15 +101,15 @@ Definition successful rs k :=
   RVal (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression rs k)).
 Definition final_result E n rs x y :=
   if fits x y then Normal (successful rs (x-y))
-  else match serve E (S (S n)) 0 [Text (String.length constant_message)] with
+  else match serve E (S (S (S n))) 0 [Text (String.length constant_message)] with
        | Some err => Thrown err
        | None => Normal (diagnostic_value constant_message)
        end.
 Definition final_cost (n : nat) x y :=
-  if fits x y then [] else [(S (S n),0,[Text (String.length constant_message)])].
+  if fits x y then [] else [(S (S (S n)),0,[Text (String.length constant_message)])].
 Definition final_clock E n x y :=
-  if fits x y then S (S n)
-  else NativeUnrTablePathRepeat.diagnostic_clock E (S (S n)) constant_message.
+  if fits x y then S (S (S n))
+  else NativeUnrTablePathRepeat.diagnostic_clock E (S (S (S n))) constant_message.
 
 Local Ltac unwind_call :=
   refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros; reflexivity].
@@ -131,9 +131,13 @@ Proof.
   assert (Put : assign false N (constant_field (at_cell a)) (V_wide (converted x y)) =
      Some (working a M g rs (converted x y))).
   { apply NativeCxxLogic.assign_here. reflexivity. }
+  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
+  expose_source. eapply pass_load; [exact Right|reflexivity|reflexivity|].
   expose_source.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 427%positive end.
-  pose proof (wide_reference E N n (constant_field (at_cell a)) (enc_expression rs x) x (RLoc (constant_field q)) y _ Low Root eq_refl Read Right Fit Put) as Sub.
+  pose proof (wide_reference E N (S n) (constant_field (at_cell a)) (enc_expression rs x) x (RVal (V_wide y)) y _
+    (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root eq_refl Read eq_refl Fit Put) as Sub.
   eapply (passage_join _ [] _ _ _ _ (Sub _ _)).
   cbn [ends]. unfold final_cost,final_clock,final_result. destruct (fits x y) eqn:Ok.
   - rewrite (NativeCxxInteger.convert_in_kind _ _ Ok).
@@ -152,7 +156,7 @@ Proof.
   - expose_source. apply pass_acquire. cbn [next].
     unfold NativeUnrTablePathRepeat.diagnostic_clock.
     change "an arithmetic constant overflows the core's integers" with constant_message.
-    destruct (serve E (S (S n)) 0 [Text (String.length constant_message)]).
+    destruct (serve E (S (S (S n))) 0 [Text (String.length constant_message)]).
     + apply pass_drop. unwind_call.
     + expose_source. eapply (passage_join _ [] _ _ _ _
         (NativeUnrTablePathRepeat.report_reply E constant_message _ _ _ _)).
@@ -194,7 +198,7 @@ Proof.
   cbn [last_result last_cost] in *. unfold final_result. unfold final_cost in Bill.
   destruct (fits x y) eqn:Ok.
   - split; [intros e Bad; discriminate|left; split; [apply NativeKernelLinear.wide_in_kind; exact Ok|reflexivity]].
-  - destruct (serve E (S (S n)) 0 [Text (String.length constant_message)]) as [e|] eqn:Denied.
+  - destruct (serve E (S (S (S n))) 0 [Text (String.length constant_message)]) as [e|] eqn:Denied.
     + split; [|exact I]. apply paid_tail. rewrite Bill. intros err Eq _. injection Eq as <-.
       do 3 eexists. split; [left; reflexivity|exact Denied].
     + split; [intros e Bad; discriminate|right; right; now split].

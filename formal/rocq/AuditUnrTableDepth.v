@@ -17,6 +17,7 @@ Print Assumptions NativeUnrTableDepth.registered_empty
   NativeUnrTableDepth.register_step
   NativeUnrTableDepth.registered_fresh
   NativeUnrTableDepth.registered_arguments
+  NativeUnrTableDepth.registered_walk
   NativeUnrTableDepth.registered_picks
   NativeUnrTableDepth.registration_write
   NativeUnrTableDepth.registered_dec

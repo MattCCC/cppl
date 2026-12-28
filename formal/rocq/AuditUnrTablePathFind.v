@@ -7,7 +7,6 @@ Print Assumptions NativeUnrTablePathFind.inserted_keys
   NativeUnrTablePathFind.scheduled_lookup_start
   NativeUnrTablePathFind.scheduled_lookup_finish
   NativeUnrTablePathFind.scheduled_lookup
-  NativeUnrTablePathFind.resume_read
   NativeUnrTablePathFind.borrowed_find
   NativeUnrTablePathFind.builder_values
   NativeUnrTablePathFind.values_depth
@@ -15,12 +14,18 @@ Print Assumptions NativeUnrTablePathFind.inserted_keys
   NativeUnrTablePathFind.values_find
   NativeUnrTablePathFind.lookup_segment
   NativeUnrTablePathFind.values_segment
+  NativeUnrTablePathFind.resume_read
   NativeUnrTablePathFind.member_read
   NativeUnrTablePathFind.variable_find
   NativeUnrTablePathFind.variables_segment
+  NativeUnrTablePathFind.found_with
   NativeUnrTablePathFind.exact_find
+  NativeUnrTablePathFind.branch_at
   NativeUnrTablePathFind.find_branch
   NativeUnrTablePathFind.physical_test
+  NativeUnrTablePathFind.dispatch_path
+  NativeUnrTablePathFind.dispatch_at
   NativeUnrTablePathFind.dispatch_end
+  NativeUnrTablePathFind.test_lookup
   NativeUnrTablePathFind.reach_test
   NativeUnrTablePathFind.registration_find.

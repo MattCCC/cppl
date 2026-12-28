@@ -35,10 +35,30 @@ Proof.
   intros * Cell d n.
   destruct (increment_parameter E sc env M k p i Cell) as [Keep Read].
   unfold increment_call,binder_args,fact_arg,argument_role in *.
-  cbn [operand_of act] in *. rewrite eval_function.
-  cbn [roles_in]. rewrite Keep. cbn [drops_self].
-  unfold operands. cbn [interfere concerned kind role_of names_object operand_of changing spent].
-  cbn [in_turn act operand_of]. unfold chain at 1. rewrite Read. reflexivity.
+  cbn [operand_of act] in *. rewrite direct_with_modes.
+  destruct Cell as [_ [Get Fit]].
+  unfold call_with_modes,call_roles. cbn [roles_in filter]. rewrite Keep.
+  change (chain
+    (chain (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+        sc env (EId (under_name k) []))
+      (NativeCxxUnits.settle E kernel_layout (NativeCxxUnits.ByValue (RInt (KU 32)))))
+    (fun r => kernel E increment_id [r;RVal (V_index 1)])
+    d (State M n) = kernel E increment_id (inc_values p) d (State M n)).
+  unfold NativeCxxUnits.settle,chain. rewrite Read. cbv beta iota.
+  change (RInt (KU 32)) with NativeKernelIndexParameterOrder.index_type.
+  rewrite (index_conversion E M n (RLoc p) (KU 32) (Z.of_nat i) Get d).
+  cbv beta iota delta [NativeCxxMachine.ret].
+  assert (Range : convert (KU 32) (Z.of_nat i) = Z.of_nat i).
+  { apply convert_in_kind, in_range. cbn [lowest highest]. unfold fits_index in Fit. numerals. lia. }
+  rewrite Range. destruct d as [|d]; [reflexivity|].
+  change (bind_two E (RVal (V_index i)) (RVal (V_index 1)) (index_finish E (kernel_at E d))
+    (S d) (State M n) =
+    bind_two E (RLoc p) (RVal (VInt (KI 32) 1)) (index_finish E (kernel_at E d))
+      (S d) (State M n)).
+  unfold bind_two,chain.
+  rewrite (index_conversion E M n (RLoc p) (KU 32) (Z.of_nat i) Get (S d)),
+    (index_conversion E M n (RVal (V_index i)) (KU 32) (Z.of_nat i) eq_refl (S d)).
+  reflexivity.
 Qed.
 
 Lemma increment_pure : forall E env M k p i, binder_cell env M k p i ->

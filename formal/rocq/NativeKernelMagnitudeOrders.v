@@ -1,5 +1,5 @@
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
-From CppL Require Import NativeTypeAdmission NativeKernelCheckExits NativeKernelMagnitudeInputs NativeKernelMagnitudeSites NativeKernelMagnitudeTotal NativeKernelBitPartition NativeKernelBitReturns NativeKernelBitScope NativeKernelBitSites NativeKernelBracedInteger NativeKernelStaticMovePartition NativeKernelStaticMoveReturns NativeKernelStaticMoveOperands NativeKernelStaticMoveSites NativeKernelCheckNodeOrders NativeKernelCheckPlans NativeKernelCheckPartition NativeKernelCheckOutcomes NativeKernelConditionObject NativeKernelCheckPayloads NativeKernelSelectOrders NativeKernelSelectInputs NativeKernelSelectConstructor NativeKernelFieldInitializers NativeKernelMotiveOrders NativeKernelIntegerMethod IntFacts FloatFacts NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
+From CppL Require Import NativeTypeAdmission NativeKernelCheckExits NativeKernelMagnitudeTiming NativeKernelMagnitudeInputs NativeKernelMagnitudeSites NativeKernelMagnitudeTotal NativeKernelBitPartition NativeKernelBitReturns NativeKernelBitScope NativeKernelBitSites NativeKernelBracedInteger NativeKernelStaticMovePartition NativeKernelStaticMoveReturns NativeKernelStaticMoveOperands NativeKernelStaticMoveSites NativeKernelCheckNodeOrders NativeKernelCheckPlans NativeKernelCheckPartition NativeKernelCheckOutcomes NativeKernelConditionObject NativeKernelCheckPayloads NativeKernelSelectOrders NativeKernelSelectInputs NativeKernelSelectConstructor NativeKernelFieldInitializers NativeKernelMotiveOrders NativeKernelIntegerMethod IntFacts FloatFacts NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
   NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
   NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
@@ -57,6 +57,11 @@ Theorem division_orders : forall E sc env M n q r g h x y u v,
 Proof.
   intros * Pre us s Q. pose proof Pre as [B [_ [_ [_ Inputs]]]].
   destruct (division_arguments E sc env _ n x y q r B Inputs) as [Args Clean].
+  enough (Both : wp (operands E false us (kernel E long_division_id)) Q (fun _ _ => False) s /\
+                 all_orders us (kernel E long_division_id) Q (fun _ _ => False) s).
+  { split; [|exact (proj2 Both)].
+    exact (proj2 (same_tail_wp _ _ _ _ (division_agreement E sc env _ n x y q r B Inputs) Q _)
+      (proj1 Both)). }
   eapply (argument_orders rv E us (kernel E long_division_id));[exact Args|exact Clean| |].
   - intros j rs Le Values. apply argument_values in Values. subst rs.
     exact (division_body E env M n q r g h x y u v Pre j Le).

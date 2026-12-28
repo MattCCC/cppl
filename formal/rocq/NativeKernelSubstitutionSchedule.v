@@ -13,7 +13,7 @@ Proof.
   intros * [TS [PS [TI [PI Lit]]]].
   pose proof (raise_term_shift order refuse g TS) as Shift.
   exact (conj Shift (conj (raise_proposition_shift order refuse g TS PS)
-    (conj (raise_term_instantiate order refuse g TI Lit)
+    (conj (raise_term_instantiate order refuse g TI TS)
       (conj (raise_proposition_instantiate order refuse g TI PI)
         (lift_literal order refuse g Shift))))).
 Qed.

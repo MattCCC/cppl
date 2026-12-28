@@ -24,11 +24,11 @@ Local Open Scope list_scope.
 
 
 (* Includes erased receivers, duplicate argument expressions and zero arguments.
-   The source observation and the recorded readiness test are retained. *)
+   The raw operand observation and the recorded readiness test are retained. *)
 Theorem recorded_replays : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   replay_orders E t r (NativeCxxOrderBridge.started us (State M n)) us (kernel E i).
 Proof.
@@ -40,7 +40,7 @@ Qed.
 Theorem recorded_adaptive : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   forall pick, finite_replay E t r (State M n) (adaptive_call E f env i es pick).
 Proof.
   intros * Owner Fresh Input Good Src.
@@ -54,7 +54,7 @@ Qed.
 Theorem recorded_uniform : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   exists bound, forall pick, exists o, concrete_exit E t r o /\
     forall j, bound <= j -> adaptive_call E f env i es pick j (State M n) = Some o.
 Proof.
@@ -69,7 +69,7 @@ Qed.
 Theorem recorded_cutoffs : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   exists bound, forall pick, exists m o, m <= bound /\
     cutoff (adaptive_call E f env i es pick) (State M n) m o /\ concrete_exit E t r o.
 Proof.
@@ -87,7 +87,7 @@ Qed.
 Theorem adaptive_defined : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   forall pick j, adaptive_call E f env i es pick j (State M n) <> Some Undefined /\
     adaptive_call E f env i es pick j (State M n) <> Some Terminated.
 Proof.
@@ -98,7 +98,7 @@ Qed.
 Theorem adaptive_success : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   forall pick j u y, adaptive_call E f env i es pick j (State M n) = Some (Returned u y) ->
     memory u = memory t /\ y = r.
 Proof.
@@ -109,7 +109,7 @@ Qed.
 Theorem adaptive_refusal : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   forall pick j u e, adaptive_call E f env i es pick j (State M n) = Some (Raised u e) ->
     memory u = memory t /\ only_allocation e /\ served E e.
 Proof.
@@ -120,7 +120,7 @@ Qed.
 Theorem adaptive_agreement : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   forall p q j h u v x y,
   adaptive_call E f env i es p j (State M n) = Some (Returned u x) ->
   adaptive_call E f env i es q h (State M n) = Some (Returned v y) ->
@@ -134,7 +134,7 @@ Qed.
 Theorem adaptive_uninterrupted : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   names_no_trial E -> forall ls, text_names E env ls ->
   exists bound, forall pick, grants_replay E f env ls i es pick (State M n) ->
     exists u, memory u = memory t /\

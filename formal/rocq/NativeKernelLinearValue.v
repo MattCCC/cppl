@@ -108,6 +108,7 @@ Proof.
     returned. split; [apply SF in Hf; exact Hf|]. exists rx, kx, ex. split; [reflexivity | split; [exact Hx|]].
     pose proof (value_row_fits _ _ _ _ _ _ _ _ _ TF Hn) as (Rf & Kf). split; [exact Rf | split; [exact Kf|]].
     exists 1. intros [|l'] Hl'; [lia|]. apply value_recorded. subst u. exact Hf. }
+  all: try solve [raised].
   eapply wp_pure; [eapply (polynomial_at NativeKernelPolynomial.polynomial_refines_proof refuse _ _ _ u w s L); [below_tac | cbn [gives]; own_fetch | exact Fu | gives_tac | exact Fw | exact Lf | fetch_past]
     | result_tac; shapes | intros].
   all: try solve [raised].
@@ -120,7 +121,7 @@ Proof.
   destruct ms as [|m1' ms'].
   { (* A constant. *)
     cbn [map List.length]. until_test. cbn [List.length Nat.eqb]. cbv iota. value_run.
-    eapply wp_pure; [eapply (value_ok refuse _ _ w s cz); [below_tac | gives_tac | cbn [gives]; own_fetch | exact Ok | exact Rz] | result_tac; shapes | intros].
+    eapply wp_pure; [eapply (value_ok refuse _ _ w s cz); [below_tac | gives_tac | cbn [gives]; rewrite (wide_wrap cz) by exact (residue_wide w s cz Ok Rz); reflexivity | exact Ok | exact Rz] | result_tac; shapes | intros].
     2: solve [raised].
     pose proof (twrap_wide w s cz Ok (residue_wide w s cz Ok Rz)) as Ftz. remember (twrap w s cz) as tz eqn:Etz.
     assert (V1 : forall l, Linear.value (signature_of ds) (body_of ds) G (S (max_term_depth L)) (S l) St t w s =
@@ -233,9 +234,9 @@ Proof.
         assert (Fj : fits_index j) by (eapply variable_fits; [exact (proj1 (gathered_keeps _ _ _ _ _ _ _ _ Cst _ _ _ _ Ga)) | exact (builder_state_fits _ _ _ _ _ _ _ BB) | exact Vj]);
         destruct (gathered_next _ _ _ _ _ _ _ _ Cst Dm _ _ _ _ _ _ _ _ Ga En Vj Fj Fc) as (Hk & Ga');
         loop_run;
-        try (eapply wp_pure; [eapply (centered_spec refuse _ _ w s cf); [below_tac | gives_tac | cbn [gives]; element_fetch | exact Ok | exact Wcf]
+        try (eapply wp_pure; [eapply (centered_spec refuse _ _ w s cf); [below_tac | gives_tac | cbn [gives]; rewrite (wide_wrap cf) by exact Wcf; reflexivity | exact Ok | exact Wcf]
           | result_tac; shapes | intros; raised]; loop_run);
-        do 3 (rewrite ?(convert_index j Fj), ?(index_mod j Fj), ?(convert_wide _ Wcf), ?(convert_wide _ Fc), ?Hk; cbn [fst snd]; cbv iota; loop_run);
+        do 4 (rewrite ?(convert_index j Fj), ?(index_mod j Fj), ?(convert_wide _ Wcf), ?(convert_wide _ Fc), ?(wide_wrap _ Wcf), ?(wide_wrap _ Fc), ?Hk; cbn [fst snd]; cbv iota; loop_run);
         try solve [raised];
         try (pose proof (unbounded_width _ _ Ok D) as W0; assert (E0 : Linear.centered w cf = cf) by (rewrite W0; reflexivity); rewrite E0 in Ga'; clear W0 E0) end.
   all: lazymatch goal with
@@ -274,10 +275,8 @@ Proof.
   pose proof (proj2 (proj2 (proj2 Ga))) as Rf. pose proof (proj1 (proj2 Ga)) as Ir.
   pose proof (gathered_bound _ _ _ _ _ _ _ _ Cst _ _ _ _ Ga) as Bd.
   pose proof (centered_wide w s cz Ok Fcz) as Fkz.
-  value_run.
-  eapply wp_pure; [eapply (centered_spec refuse _ _ w s cz); [below_tac | gives_tac | cbn [gives]; own_fetch | exact Ok | exact Fcz]
-    | result_tac; shapes | intros; raised].
-  value_run. rewrite ?(wide_wrap (Linear.centered w cz)) by exact Fkz.
+  value_run. all: try solve [raised].
+  rewrite ?(wide_wrap (Linear.centered w cz)) by exact Fkz.
   eapply wp_pure; [eapply (wrap_range_at ds L G refuse _ _ c0 r' S1 _ _ rows (Linear.centered w cz) w s);
       [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Rf | exact Fkz | exact Bd | gives_tac | part_apart | exact Okw]
     | result_tac; shapes | intros; raised].

@@ -332,10 +332,10 @@ Proof.
       pose proof (merged_fits _ _ _ Ldegree Tl Tr Ll' Lr' D) as Fm.
       assert (Wcl : fits_wide (snd lm)) by (apply (coefficient_range_wide w);assumption).
       assert (Wcr : fits_wide (snd rm)) by (apply (coefficient_range_wide w);assumption).
-      reader_run.
+      numerals. reader_run.
       all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
 
-      1: { accumulates (accumulate_spec refuse w s L S W Lf). all: reader_run.
+      1: { accumulates (accumulate_argument refuse w s L S W Lf). all: reader_run.
       all: try solve [product_failure | unfold fits_size, fits_index in *; lia].
       rewrite accumulate_mod in *.
       exists z0. do 3 eexists. split; [exact Z0 | ].

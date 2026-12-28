@@ -59,15 +59,10 @@ Proof.
   pose proof (prepared_at_site E (kernel E) sc env _ _ _ _ _ _ Fn Site Ready) as Us.
   destruct (begun_cell (index_operands E (kernel E) sc env args) M m) as [Eta Later].
   destruct Run as [|order run reverse Plan|reverse].
-  - destruct Us as [x [y [a [b [Shape [A [B _]]]]]]].
-    pose proof (prepared_values _ _ (next (begun (index_operands E (kernel E) sc env args) (State M m)))
-      _ _ _ _ Shape A B) as Both. rewrite <- Eta in Both.
-    destruct (index_no_trials _ _ _ Fn Site E (kernel E) sc env _ _ _ Ready) as [Moves Tests].
-    apply (transfers_from _ (begun (index_operands E (kernel E) sc env args) (State M m)) _
-      (ordered_add false E a b)); [|exact (ordered_call_persistent false E a b)].
-    intro d. unfold direct_index. rewrite index_function.
-    destruct (operands_arranged rv E _ (kernel E index_id) (State M m) Moves) as (order & run & Plan & Same).
-    rewrite Same, (arrange_two _ _ _ _ Both _ _ Plan). reflexivity.
+  - apply (transfers_from _ (begun (index_operands E (kernel E) sc env args) (State M m)) _
+      (ordered_add false E (RVal (V_index i)) (RVal (V_index n))));
+      [|exact (ordered_call_persistent false E _ _)].
+    intro d. unfold direct_index. exact (index_actuals _ _ _ Fn Site _ _ _ _ _ _ _ _ Ready d).
   - destruct Us as [x [y [a [b [Shape [A [B _]]]]]]].
     pose proof (prepared_values _ _ (next (begun (index_operands E (kernel E) sc env args) (State M m)))
       _ _ _ _ Shape A B) as Both. rewrite <- Eta in Both.

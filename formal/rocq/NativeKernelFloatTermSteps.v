@@ -145,6 +145,15 @@ Ltac term_extra :=
       unfold fits_size in *; cbn [List.length] in *; rewrite ?length_map in *; numerals; lia
   | |- wp (switch (VEnum _ (Z.of_nat ?o)) (([Some _], _) :: _)) _ _ _ => switch_operation
   | |- wp (switch (VEnum _ (Z.of_nat ?o)) _) _ _ _ => is_var o; enumerate o 16 idtac ltac:(idtac); try arity_excluded
+  (* A prepared word argument keeps its value when the original bits fit. *)
+  | |- wp (kernel _ _ ?args) _ _ _ =>
+      match args with context [V_wide ((?x + ?b) mod ?m - ?b)%Z] =>
+        rewrite (Z.mod_small (x + b) m) by
+          (try rewrite representable_twrap by assumption; unfold fits_wide in *; numerals; lia);
+        rewrite Z.add_simpl_r end
+  | |- wp (kernel _ _ ?args) _ _ _ =>
+      match args with context [VInt (KU 64) (?x mod 18446744073709551616)%Z] =>
+        rewrite (Z.mod_small x 18446744073709551616) by first [assumption | lia] end
   (* An object in a cell of the frame that a specification reads, or a part
      of it: what the cell holds now. *)
   | |- wp (kernel _ _ ?args) _ _ (State ?M _) => match args with context [RLoc (at_cell ?k)] => cell_fact M k end
@@ -153,7 +162,17 @@ Ltac term_extra :=
   | |- wp (part ?p _) _ _ (State ?M _) =>
       let b := base_place p in lazymatch b with at_cell ?k => cell_fact M k | Place _ _ _ => place_fact M b end
   end.
-Ltac term_step := first [term_extra | fact_extra | copy_once | step].
+Ltac term_unit_step := first [term_extra | fact_extra | copy_once | step].
+Ltac term_step := first [term_unit_step
+  | lazymatch goal with
+    | |- wp (fun d s => NativeCxxOperands.in_any_order _ _ _ d _) _ _ _ =>
+      eapply wp_argument_result;
+        [ evaluate_units; repeat term_unit_step;
+          first [cbn [memory next]; split; [reflexivity | split; [reflexivity | lia]] |
+            match goal with D : annotation_refused _ _ _ _ = false |- _ => rewrite D end;
+            cbv beta; split; [eexists; split; [cbn [next]; lia|cbn [memory]; reflexivity]|first [reflexivity|assumption]]]
+        | let j := fresh "j" in let L := fresh "L" in intros j L; cbv beta iota ]
+    end].
 Ltac term_run := repeat (repeat term_step; try (split_if; try excluded)).
 
 (* Bounds the floating statements ask for. *)

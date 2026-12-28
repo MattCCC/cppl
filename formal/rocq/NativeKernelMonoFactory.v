@@ -25,14 +25,16 @@ Definition mono_result F ps t u := RVal (enc_of_prop (FloatFacts.mono F ps t u))
 Lemma mono_factory : forall E M n p F ps t u,
   below n M -> gives M (RLoc p) (V_fmt F) -> length ps <= 2 ->
   Forall prop_fits ps -> term_fits t -> term_fits u ->
-  factory E M n mono_id (mono_values p ps t u) (mono_result F ps t u).
+  factory_units E M n mono_id (mono_values p ps t u) (mono_result F ps t u).
 Proof.
-  intros * B Read Len Fits T U. apply yields_factory; [exact B|]. intros m Size.
+  intros * B Read Len Fits T U.
   destruct ps as [|P [|Q [|R tail]]]; cbn [length] in Len; try lia.
-  - apply float_mono0_spec; auto; reflexivity.
-  - apply Forall_cons_iff in Fits as [HP _]. apply float_mono1_spec; auto; reflexivity.
-  - apply Forall_cons_iff in Fits as [HP Rest]. apply Forall_cons_iff in Rest as [HQ _].
-    apply float_mono2_spec; auto; reflexivity.
+  all: repeat match goal with H : Forall _ (_ :: _) |- _ => apply Forall_cons_iff in H as [? ?] end.
+  all: unfold mono_values, premise_values; cbn [map]; factory_body.
+  all: apply yields_factory; [exact B|]; intros m Size.
+  all: first [apply (float_mono0_parameter true) | apply (float_mono0_parameter false)
+             |apply (float_mono1_parameter true) | apply (float_mono1_parameter false)
+             |apply (float_mono2_parameter true) | apply (float_mono2_parameter false)]; auto; reflexivity.
 Qed.
 
 Lemma premise_inputs : forall p ps,
@@ -59,7 +61,7 @@ Theorem mono_source : forall E sc env M n p F es x y ps t u,
   infer_tree 16 sc F y = Some (TermPart u) -> length ps <= 2 ->
   let args := [EId "f" [];EList es;x;y] in
   supplies E sc env M n args (mono_values p ps t u) /\
-  factory E M n mono_id (mono_values p ps t u) (mono_result F ps t u).
+  factory_units E M n mono_id (mono_values p ps t u) (mono_result F ps t u).
 Proof.
   intros * B R C Parts Left Right Size args.
   destruct (premise_source E _ _ _ _ _ _ _ _ B R C Parts) as [Fits List].

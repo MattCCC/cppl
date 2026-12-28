@@ -38,6 +38,9 @@ Print Assumptions NativeKernelFloatFactTerms.nan_operand_spec.
 Print Assumptions NativeKernelFloatFactTerms.finite_not_nan_spec.
 
 From CppL Require NativeKernelFloatMonotonicity.
+Print Assumptions NativeKernelFloatMonotonicity.float_mono0_parameter.
+Print Assumptions NativeKernelFloatMonotonicity.float_mono1_parameter.
+Print Assumptions NativeKernelFloatMonotonicity.float_mono2_parameter.
 Print Assumptions NativeKernelFloatMonotonicity.float_mono0_spec.
 Print Assumptions NativeKernelFloatMonotonicity.float_mono1_spec.
 Print Assumptions NativeKernelFloatMonotonicity.float_mono2_spec.

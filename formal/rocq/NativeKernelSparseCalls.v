@@ -78,14 +78,13 @@ Theorem single_call_returns : forall f i es, In (i, es) (single_calls f) ->
     (exists run, arranged rv (entry_roles platform call f env es) order run) /\
     forall run, arranged rv (entry_roles platform call f env es) order run -> forall d s t v,
     run (call i) d (NativeCxxOrderBridge.begun (entry_roles platform call f env es) s) = Some (Returned t v) <->
-    eval kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env
-      (ECall (EFunction i) es) d s = Some (Returned t v).
+    call_with_modes kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env None i es d s = Some (Returned t v).
 Proof.
   intros f i es H platform call env order Perm. split; [now apply every_order|].
   unfold single_calls in H. destruct (fields_of_class _ _) eqn:NoFields; [|contradiction].
   apply filter_In in H as [_ Test]. unfold single_site in Test.
   apply Bool.andb_true_iff in Test as [C Free]. apply Bool.andb_true_iff in C as [_ L].
-  apply Nat.leb_le in L. intros run Plan d s t v. rewrite eval_function.
+  apply Nat.leb_le in L. intros run Plan d s t v.
   exact (sparse_returns _ _ _ _ Plan (sparse_list platform call (scope_of f) env es NoFields L Free) platform _ d s t v).
 Qed.
 

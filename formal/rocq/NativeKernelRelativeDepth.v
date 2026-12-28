@@ -53,12 +53,36 @@ Qed.
 Lemma freeze_read : forall P d u, constant_on P u -> constant_on P (at_depth d u).
 Proof. intros * [r Run]. exists r. intros j s Good. exact (Run d s Good). Qed.
 
+(* The two executions may agree only on states that persist between
+   operands. Transport an arrangement by position, including duplicate
+   operands and exceptional exits. *)
+Lemma relative_slots : forall A (P : state -> Prop) vs order run,
+  arranged A vs order run -> forall us,
+  Forall2 (fun u v => forall d s, P s -> act u d s = act v d s) us vs ->
+  Forall (maintains P) us ->
+  exists original raw, arranged A us original raw /\
+    forall k d s, P s -> run k d s = raw k d s.
+Proof.
+  intros * Plan. induction Plan as [|l v r rest run Pick IH]; intros us Pairs Keep.
+  - inversion Pairs; subst. exists [], (fun k => k []). split; [constructor|reflexivity].
+  - apply Forall2_app_inv_r in Pairs as (before & tail & Left & Right & ->).
+    inversion Right as [|u w after t Step Remaining]; subst.
+    apply Forall_app in Keep as [Head More]. apply Forall_cons_iff in More as [Hold Tail].
+    destruct (IH _ (Forall2_app Left Remaining) (proj2 (Forall_app _ _ _) (conj Head Tail)))
+      as (src & orig & Taken & Same).
+    do 2 eexists. split; [exact (choose_argument A before u after src orig Taken)|].
+    intros k d s Live. rewrite (Forall2_length Left).
+    unfold chain at 1 2. rewrite <- (Step d s Live).
+    destruct (act u d s) as [[q x| | |]|] eqn:StepU; try reflexivity.
+    exact (Same _ d q (Hold d s q x Live StepU)).
+Qed.
+
 Theorem relative_return : forall E sc env M n i es t r, below n M ->
   let us := fact_args E sc env es in
   Forall (maintains (live_heap M)) us ->
   (exists bound, forall d, bound <= d -> at_most_one (live_heap M) (map (at_depth d) us)) ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    sc env (ECall (EFunction i) es)) (State M n) (Returned t r) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    sc env None i es) (State M n) (Returned t r) ->
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
@@ -67,7 +91,7 @@ Theorem relative_return : forall E sc env M n i es t r, below n M ->
 Proof.
   intros * B us Keep [cutoff One] [d Source] order Perm. split; [now apply every_order|].
   intros run Plan. exists (cutoff+d). intros j Le.
-  specialize (Source j ltac:(lia)). rewrite eval_function in Source.
+  specialize (Source j ltac:(lia)). unfold call_with_modes in Source. cbn [argument_units] in Source.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) _ _ _ _ _ Source) as Run.
   destruct (free false us).
   - destruct Run as (order' & run' & Plan' & Run).

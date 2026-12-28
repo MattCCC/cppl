@@ -54,7 +54,7 @@ Definition int_build w s i args :=
 Lemma int_build_valid : forall E env M n p q w s,
   below n M -> integer_frame env M p q w s ->
   forall i args v, int_build w s i args = Some v -> Forall int_fits args ->
-  int_fits v /\ factory E M n i (map (int_result p q) args) (int_result p q v).
+  int_fits v /\ factory_units E M n i (map (int_result p q) args) (int_result p q v).
 Proof.
   intros * B Frame i args v H All. unfold int_build in H.
   destruct (numeric_step _ _ _ _) eqn:Num.

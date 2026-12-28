@@ -123,13 +123,23 @@ Proof.
   destruct e; try discriminate G. exists es, t. exact (conj B R).
 Qed.
 
-(* A goal with a primitive in it, 1 + 2 = 3. Where the operands of the
-   primitive are handed on, one of them moved from, the order is the pick's: a
-   transition of the run takes one, and the run publishes the goal. *)
+(* The primitive call used for the nesting and marking witnesses. *)
 Definition sum_is_three : prop := PEq (TInt 8 false) (Prim AddWrap 8 false [Lit 8 false 1; Lit 8 false 2]) (Lit 8 false 3).
 Definition asks_sum : call :=
   Call plain_platform true 0 (State [] 0) [] None empty_context (native_of_prop sum_is_three) NERefl declared_limits
     (RVal (enc_context [] None)) (RVal (enc_of_prop sum_is_three)) (RVal (enc_evid NERefl)) (RVal (enc_limits declared_limits)).
+
+(* In the proof of forall x : uint8, x = x by linear arithmetic, registering
+   x in variables_ evaluates std::move(key) and index in the order of the
+   pick. Each strict inequality x < x is refuted by its own row, after the
+   two bounds on x. *)
+Definition variable_equation : prop := PAll (TInt 8 false) (PEq (TInt 8 false) (Var 0) (Var 0)).
+Definition by_cases : native_evid :=
+  let no := FarkasSum [(2, 1%Z)] in
+  NEAllI (NativeTypeAdmission.encode_native_type (TInt 8 false)) (NELin [] (DisjunctionCases 0 no no)).
+Definition asks_variable : call :=
+  Call plain_platform true 0 (State [] 0) [] None empty_context (native_of_prop variable_equation) by_cases declared_limits
+    (RVal (enc_context [] None)) (RVal (enc_of_prop variable_equation)) (RVal (enc_evid by_cases)) (RVal (enc_limits declared_limits)).
 Theorem pick_occurs : exists c im es k K s fs t r,
   (forall sigma, start source_host source_octets entry_point (before_call (Check c im) sigma)) /\
   runs (NativeUnrTarget.environment (Check c im)) (entered captured) (opened captured) (launched (Check c im) entry_point) es
@@ -138,19 +148,19 @@ Theorem pick_occurs : exists c im es k K s fs t r,
     (Stopped (Returned t r)) /\
   verdict_of r = Publishes (enc_prop (goal c)).
 Proof.
-  destruct (imaged asks_sum eq_refl) as [im Image];
+  destruct (imaged asks_variable eq_refl) as [im Image];
     [apply slots_are_reads; repeat split; intro d; reflexivity | vm_compute; reflexivity|].
-  set (i := Check asks_sum im). set (n := first_pick i).
+  set (i := Check asks_variable im). set (n := first_pick i).
   assert (P : match after_steps n i with Running (Arrange _) _ _ => true | _ => false end = true) by (vm_compute; reflexivity).
-  assert (H : match drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (after_steps n i) with
-              | Stopped o => publishes (enc_prop (goal asks_sum)) o | _ => false end = true) by (vm_compute; reflexivity).
+  assert (H : match drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 4500 (after_steps n i) with
+              | Stopped o => publishes (enc_prop (goal asks_variable)) o | _ => false end = true) by (vm_compute; reflexivity).
   destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) n (launched i (symbol i))) as [es R].
   clearbody n. fold (after_steps n i) in R. destruct (after_steps n i) as [c K s|e K s|o]; try discriminate P.
   destruct c; try discriminate P.
-  destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (Running (Arrange k) K s)) as [fs F].
-  destruct (drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 700 (Running (Arrange k) K s)) as [| |o];
+  destruct (drive_runs (NativeUnrTarget.environment i) (entered captured) (opened captured) 4500 (Running (Arrange k) K s)) as [fs F].
+  destruct (drive (NativeUnrTarget.environment i) (entered captured) (opened captured) 4500 (Running (Arrange k) K s)) as [| |o];
     try discriminate H.
-  apply publishes_exact in H as (t & r & -> & V). exists asks_sum, im, es, k, K, s, fs, t, r.
+  apply publishes_exact in H as (t & r & -> & V). exists asks_variable, im, es, k, K, s, fs, t, r.
   split; [|exact (conj R (conj F V))].
   intros sigma. refine (may_begin i sigma (conj Image _) (Empty captured)). split; intro d; reflexivity.
 Qed.

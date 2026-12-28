@@ -245,11 +245,11 @@ Proof.
 Qed.
 Ltac settle_updates := repeat first [rewrite update_cons by lia | rewrite update_update | progress (cbn [update]; rewrite ?Nat.eqb_refl)].
 Ltac accumulates spec :=
-  match goal with |- wp (kernel _ _ [RLoc _; RLoc (at_cell ?c); RLoc ?pk; RLoc ?px]) _ _ (State ?N ?m) =>
+  match goal with |- wp (kernel _ _ [RLoc _; RLoc (at_cell ?c); RLoc ?pk; ?px]) _ _ (State ?N ?m) =>
     eapply wp_mono;
       [eapply spec;
         [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch | lookup_tac | eassumption | lia | lia
-        | cbn [memory]; own_fetch | cbn [memory]; own_fetch | eassumption | eassumption]
+        | cbn [memory]; own_fetch | cbn [memory gives]; first [reflexivity | own_fetch] | eassumption | eassumption]
       | let N2 := fresh "N" in let n2 := fresh "n" in let g2 := fresh "g" in let E2 := fresh "E" in let L2 := fresh "L" in
         let P2 := fresh "P" in let X := fresh "X" in let Ce := fresh "Ce" in let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
         intros [N2 n2] ? [(g2 & E2 & L2 & -> & P2) | ((X & E2 & L2) & (? & -> & (ke & se & Ke & ->)))]
@@ -264,11 +264,12 @@ Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 (* What a member leaves of the store when it changes the Work in the cell c. *)
 Definition only_changes (c : nat) (M : heap) (n : nat) (u : state) : Prop := exists X, memory u = update c X M /\ n <= next u.
 
-Lemma accumulate_spec : forall pl q pr pk px c k x p g M n,
+(* A coefficient may have been loaded by the call's parameter unit. *)
+Lemma accumulate_argument : forall pl q pr pk px c k x p g M n,
   below n M -> fetch M pr = Some (enc_reader w s pl q) -> fetch M pl = Some (enc_limits L) ->
   lookup c M = Some (Cell g (enc_work w s p)) -> poly_fits w p -> root pr <> c -> root pl <> c ->
-  fetch M pk = Some (enc_factors k) -> fetch M px = Some (V_wide x) -> factors_fit k -> coefficient_range w x ->
-  wp (kernel refuse (here "Reader::accumulate" 0) [RLoc pr; RLoc (at_cell c); RLoc pk; RLoc px])
+  fetch M pk = Some (enc_factors k) -> gives M px (V_wide x) -> factors_fit k -> coefficient_range w x ->
+  wp (kernel refuse (here "Reader::accumulate" 0) [RLoc pr; RLoc (at_cell c); RLoc pk; px])
     (fun u r => (exists g', memory u = update c (Cell g' (enc_work w s (Normalize.accumulate (tmod w) p k x))) M /\ n <= next u /\
                     r = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ poly_fits w (Normalize.accumulate (tmod w) p k x)) \/
                 (only_changes c M n u /\ exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e) /\ core_error e))
@@ -334,6 +335,19 @@ Proof.
   Unshelve. all: exact 0.
 Qed.
 
+Lemma accumulate_spec : forall pl q pr pk px c k x p g M n,
+  below n M -> fetch M pr = Some (enc_reader w s pl q) -> fetch M pl = Some (enc_limits L) ->
+  lookup c M = Some (Cell g (enc_work w s p)) -> poly_fits w p -> root pr <> c -> root pl <> c ->
+  fetch M pk = Some (enc_factors k) -> fetch M px = Some (V_wide x) -> factors_fit k -> coefficient_range w x ->
+  wp (kernel refuse (here "Reader::accumulate" 0) [RLoc pr; RLoc (at_cell c); RLoc pk; RLoc px])
+    (fun u r => (exists g', memory u = update c (Cell g' (enc_work w s (Normalize.accumulate (tmod w) p k x))) M /\ n <= next u /\
+                    r = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ poly_fits w (Normalize.accumulate (tmod w) p k x)) \/
+                (only_changes c M n u /\ exists e, r = RVal (VExp RUnit (RClass C_CoreError) false e) /\ core_error e))
+    (fun u e => only_changes c M n u /\ only_allocation e) (State M n).
+Proof.
+  intros pl q pr pk px. exact (accumulate_argument pl q pr pk (RLoc px)).
+Qed.
+
 (* What a member leaves of the store when it only counts steps in the cell q. *)
 Definition stepped (q : nat) (M : heap) (n : nat) (u : state) : Prop :=
   exists z, fits_word z /\ memory u = update q (Cell 0 (VInt (KU 64) z)) M /\ n <= next u.
@@ -364,21 +378,34 @@ Proof.
   intros a b m. destruct (Z.eq_dec m 0) as [->|N]; [rewrite !Z.mod_0_r; reflexivity | apply Z.add_mod_idemp_r; exact N].
 Qed.
 (* A store changed in one cell, with the function's own cells before it. *)
-Lemma sum_spec : forall pl q pr p pa into added scale M M' n,
-  below n M -> fetch M p = Some (enc_work w s into) -> assign false M p VMoved = Some M' -> below n M' ->
+(* The first Work may already have been moved into the parameter unit. *)
+Lemma sum_argument : forall pl q pr r pa into added scale M M' n,
+  (match r with
+   | RVal v => v = enc_work w s into /\ M' = M
+   | RMove p => fetch M p = Some (enc_work w s into) /\ assign false M p VMoved = Some M'
+   | RLoc _ => False
+   end) -> below n M' ->
   fetch M' pr = Some (enc_reader w s pl q) -> fetch M' pl = Some (enc_limits L) -> fetch M' pa = Some (enc_work w s added) ->
   poly_fits w into -> poly_fits w added -> coefficient_range w scale ->
-  wp (kernel refuse (here "Reader::sum" 0) [RLoc pr; RMove p; RLoc pa; RVal (V_wide scale)])
+  wp (kernel refuse (here "Reader::sum" 0) [RLoc pr; r; RLoc pa; RVal (V_wide scale)])
     (fun u r => memory u = M' /\ n <= next u /\
        expects (RClass C_Work) (enc_work w s) (fun x => poly_fits w x /\ x = psum (tmod w) into added scale) r)
     (fun u e => memory u = M' /\ n <= next u /\ only_allocation e) (State M n).
 Proof.
-  intros pl q pr p pa into added scale M M' n B Fp A B' Fr Fl Fa Pi Pa Rs.
+  intros pl q pr src pa into added scale M M' n Arg B' Fr Fl Fa Pi Pa Rs.
+  assert (Take : forall (Q : state -> value -> Prop) E,
+    Q (State M' n) (enc_work w s into) -> wp (obtain refuse src) Q E (State M n)).
+  { intros Q E HQ. destruct src as [v|p|p]; [destruct Arg as [-> ->] | contradiction | destruct Arg as [Fp A]].
+    - apply wp_ret. exact HQ.
+    - unfold obtain. apply wp_chain. eapply wp_load; [exact Fp | reflexivity |].
+      apply wp_chain. eapply wp_store; [exact A |]. apply wp_ret. exact HQ. }
   assert (Wd : w <= 64) by (destruct (supported_cases w s S) as [[-> _] | ?]; lia).
   assert (Ws : fits_wide scale) by (apply (coefficient_range_wide w); assumption).
   assert (Rr : root pr < n) by (exact (fetch_root _ _ _ _ Fr B')).
   assert (Rl : root pl < n) by (exact (fetch_root _ _ _ _ Fl B')).
-  numerals. enter. unfold enc_reader, enc_work, enc_terms in *. reader_run.
+  numerals. enter. unfold enc_reader, enc_work, enc_terms in *.
+  repeat lazymatch goal with |- wp (obtain _ src) _ _ _ => fail | _ => reader_step end.
+  apply Take. cbv beta iota. reader_run.
   eapply (wp_each_row (fun i t => exists acc g' n', Datatypes.S (Datatypes.S n) <= n' /\ poly_fits w acc /\
       acc = fold_left (fun a kc => Normalize.accumulate (tmod w) a (fst kc) (snd kc * scale)) (firstn i (fst added)) into /\
       t = State ((Datatypes.S n, Cell 0 (V_wide scale)) :: (n, Cell g' (enc_work w s acc)) :: M') n') M').
@@ -393,7 +420,7 @@ Proof.
     assert (Wc : fits_wide c) by (apply (coefficient_range_wide w); assumption).
     assert (Next : fold_left (fun a kc => Normalize.accumulate (tmod w) a (fst kc) (snd kc * scale)) (firstn (Datatypes.S i) (fst added)) into =
                    Normalize.accumulate (tmod w) acc k (c * scale)) by (rewrite (NativeCxxMaps.firstn_snoc _ _ _ _ Ei), fold_left_app, Ea; reflexivity).
-    rewrite Next. clear Next Ea. numerals. reader_run. accumulates accumulate_spec. all: reader_run.
+    rewrite Next. clear Next Ea. numerals. reader_run. accumulates accumulate_argument. all: reader_run.
     all: try (split; [lia | first [assumption | reflexivity]]).
     all: try (split; [lia | right; eexists; split; [reflexivity | do 2 eexists; split; [|reflexivity]; lia]]).
     rewrite accumulate_mod in *. do 3 eexists. split; [|split; [eassumption | split; reflexivity]]. lia.
@@ -408,6 +435,19 @@ Proof.
     assert (Es : psum (tmod w) into added scale = (fst acc, y0))
       by (unfold psum; rewrite <- Ea, Ey0, Ey, add_mod_r; reflexivity).
     split; [rewrite Es; reflexivity|]. split; [|reflexivity]. rewrite Es. destruct Pc as (Oc & Mc & Zc & _). repeat split; assumption.
+Qed.
+
+Lemma sum_spec : forall pl q pr p pa into added scale M M' n,
+  below n M -> fetch M p = Some (enc_work w s into) -> assign false M p VMoved = Some M' -> below n M' ->
+  fetch M' pr = Some (enc_reader w s pl q) -> fetch M' pl = Some (enc_limits L) -> fetch M' pa = Some (enc_work w s added) ->
+  poly_fits w into -> poly_fits w added -> coefficient_range w scale ->
+  wp (kernel refuse (here "Reader::sum" 0) [RLoc pr; RMove p; RLoc pa; RVal (V_wide scale)])
+    (fun u r => memory u = M' /\ n <= next u /\
+       expects (RClass C_Work) (enc_work w s) (fun x => poly_fits w x /\ x = psum (tmod w) into added scale) r)
+    (fun u e => memory u = M' /\ n <= next u /\ only_allocation e) (State M n).
+Proof.
+  intros pl q pr p pa into added scale M M' n B Fp A B' Fr Fl Fa Pi Pa Rs.
+  eapply (sum_argument pl q pr (RMove p) pa into added scale M M' n); [split | ..]; assumption.
 Qed.
 
 End Accumulate.

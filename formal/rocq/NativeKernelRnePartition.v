@@ -62,7 +62,8 @@ Proof. vm_compute. reflexivity. Qed.
 Theorem rne_sites_return : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M j t v, below j M -> rne_ready id f (i,es) env (State M j) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -72,5 +73,6 @@ Proof.
   intros * Owner E env M j t v B [X|[Site (n & k & s & Locals)]] Src.
   - exact (vector_result id f i es Owner E env M j t v B X Src).
   - destruct (rounding_match id f i es Owner Site) as [-> [-> Scope]].
-    exact (rne_replay E (scope_of f) env M j n k s B Scope Locals t v Src).
+    exact (rne_replay E (scope_of f) env M j n k s B Scope Locals t v
+      (proj2 (same_tail_ends _ _ _ _ (rne_agreement E (scope_of f) env M j n k s B Scope Locals) _) Src)).
 Qed.

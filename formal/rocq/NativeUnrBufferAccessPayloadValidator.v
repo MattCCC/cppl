@@ -86,13 +86,14 @@ Qed.
 
 Lemma validator_argument : forall sc env es code slots args,
   W.plan 320 = Some (code,slots) -> List.length args = List.length slots ->
-  Args.positions (W.delivered sc env es slots (fun d r => gives r /\ validator_at es d r)) 0 args ->
+  (forall r, nth_error args 2 = Some r ->
+    W.delivered sc env es slots (fun d u => gives u /\ validator_at es d u) 2 r) ->
   exists r, nth_error args 2 = Some r /\ validation_passed i a path r.
 Proof.
   intros * Plan Len Supply. injection Plan as <- <-.
   destruct (nth_error args 2) as [r|] eqn:At.
   - exists r. split; [reflexivity|].
-    destruct (Args.at_position _ _ _ _ _ Supply At) as (e & use & _ & Mode & _ & Value).
+    destruct (Supply r eq_refl) as (e & use & _ & Mode & _ & Value).
     injection Mode as <-. exact (proj2 (proj2 Value) eq_refl).
   - apply nth_error_None in At. rewrite Len in At. cbn [List.length] in At. lia.
 Qed.
@@ -137,7 +138,11 @@ Proof.
     + apply (planned_environment z path i a 320 g ls code slots Plan Free Params Bind).
       destruct (Sites _ _ _ Called Plan) as [_ [_ Present]].
       intros x Need. apply Installed; [exact Need|left; now apply Present].
-    + exact (validation_parent i a path code slots args g ls Plan Called Actual
-        (validator_argument _ _ _ _ _ _ Plan Len Supply)).
+    + apply (validation_parent i a path code slots args g ls Plan Called Actual).
+      apply (validator_argument (scope_of f) env es code slots args Plan Len).
+      intros r At. destruct (proj2 (Args.at_position _ _ _ _ _ Supply At))
+        as [Value|(Different & _)].
+      * exact Value.
+      * exact (False_rect _ (Different eq_refl eq_refl)).
 Qed.
 End Validation.

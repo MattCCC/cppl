@@ -45,6 +45,9 @@ Print Assumptions NativeCxxReadOrder.inspected_arguments.
 
 From CppL Require NativeCxxSimpleCalls.
 Print Assumptions NativeCxxSimpleCalls.inspect_field.
+Print Assumptions NativeCxxSimpleCalls.token_defined.
+Print Assumptions NativeCxxSimpleCalls.list_tokens.
+Print Assumptions NativeCxxSimpleCalls.quiet_parameters.
 Print Assumptions NativeCxxSimpleCalls.simple_role.
 Print Assumptions NativeCxxSimpleCalls.simple_read.
 Print Assumptions NativeCxxSimpleCalls.simple_arguments.
@@ -61,6 +64,10 @@ Print Assumptions NativeKernelEntryOrder.check_guards.
 Print Assumptions NativeKernelEntryOrder.entry_argument_order.
 
 From CppL Require NativeKernelCallSites.
+Print Assumptions NativeKernelCallSites.retained_roles.
+Print Assumptions NativeKernelCallSites.captured_tokens.
+Print Assumptions NativeKernelCallSites.captured_initialization.
+Print Assumptions NativeKernelCallSites.direct_argument_units.
 Print Assumptions NativeKernelCallSites.site_partition.
 Print Assumptions NativeKernelCallSites.read_call_order.
 Print Assumptions NativeKernelCallSites.lookup_member.

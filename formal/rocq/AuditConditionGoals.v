@@ -4,3 +4,4 @@ Print Assumptions NativeKernelConditionGoals.goal_failure.
 Print Assumptions NativeKernelConditionGoals.condition_pair.
 Print Assumptions NativeKernelConditionGoals.condition_goal_orders.
 Print Assumptions NativeKernelConditionGoals.condition_pair_run.
+Print Assumptions NativeKernelConditionGoals.condition_unit_goal.

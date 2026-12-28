@@ -1,5 +1,13 @@
 From CppL Require NativeUnrTablePathEmplace.
 Print Assumptions NativeUnrTablePathEmplace.finish_return
+  NativeUnrTablePathEmplace.put_variable_is
+  NativeUnrTablePathEmplace.variable_start
+  NativeUnrTablePathEmplace.variable_row
+  NativeUnrTablePathEmplace.variable_iterator
+  NativeUnrTablePathEmplace.grant_variable_row
+  NativeUnrTablePathEmplace.variable_finish
+  NativeUnrTablePathEmplace.scheduled_variables
+  NativeUnrTablePathEmplace.variables_emplace
   NativeUnrTablePathEmplace.emplace_again
   NativeUnrTablePathEmplace.move_return
   NativeUnrTablePathEmplace.physical_arrow

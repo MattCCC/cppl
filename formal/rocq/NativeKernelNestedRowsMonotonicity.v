@@ -17,6 +17,7 @@ Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 #[local] Unset Lia Cache.
+#[local] Hint Resolve prepared_mono0 prepared_mono1 prepared_mono2 : kernel_specs.
 
 Lemma nested_rows_monotonicity : nested_rows (fun k => 37 <= k < 50).
 Proof. nested_rows_proof. Qed.

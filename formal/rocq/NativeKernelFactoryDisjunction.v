@@ -21,9 +21,9 @@ Proof.
 Qed.
 
 Theorem disjunction_factory : forall E M n P Q, below n M -> prop_fits P -> prop_fits Q ->
-  factory E M n (prop_header "Proposition::disjunction" 0)
+  factory_units E M n (prop_header "Proposition::disjunction" 0)
     [RVal (enc_of_prop P); RVal (enc_of_prop Q)] (RVal (enc_of_prop (POr P Q))).
 Proof.
-  intros * B Left Right. apply yields_factory; [exact B|].
-  intros m Size. apply disjunction_spec; auto; reflexivity.
+  intros * B Left Right. factory_body.
+  all: apply yields_factory; [exact B|]; intros m Size; apply disjunction_spec; auto; reflexivity.
 Qed.

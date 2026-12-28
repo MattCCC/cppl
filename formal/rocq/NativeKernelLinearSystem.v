@@ -191,6 +191,10 @@ Qed.
 End Entry.
 
 (* A span over the binders, as the kernel passes them on. *)
+Definition span_argument (M : heap) (pb : rv) (G : list ty) : Prop :=
+  exists q first t before after, gives M pb (VSpan q first (List.length G)) /\ List.length before = first /\
+    fetch M q = Some (VVec t (before ++ map enc_ty (rev G) ++ after)) /\ fits_size (List.length G) /\ every ty_fits G.
+
 Definition locals_span (M : heap) (pb : place) (G : list ty) : Prop :=
   exists q first t before after, fetch M pb = Some (VSpan q first (List.length G)) /\ List.length before = first /\
     fetch M q = Some (VVec t (before ++ map enc_ty (rev G) ++ after)) /\ fits_size (List.length G) /\ every ty_fits G.
@@ -200,18 +204,27 @@ Proof.
   right. exists q, first, t, before, after. rewrite length_map, length_rev. auto.
 Qed.
 
+Lemma locals_span_value : forall M q first t before after G,
+  List.length before = first -> fetch M q = Some (VVec t (before ++ map enc_ty (rev G) ++ after)) ->
+  fits_size (List.length G) -> every ty_fits G ->
+  locals_at M (RVal (VSpan q first (List.length G))) G.
+Proof.
+  intros * L F S V. split; [exact S|]. split; [exact V|].
+  right. exists q, first, t, before, after. rewrite length_map, length_rev.
+  exact (conj eq_refl (conj L F)).
+Qed.
+
 Lemma supported_int_sign : forall w s, supported_int w (sign_number s) = int_ty_ok w s.
 Proof.
   intros w []; unfold supported_int, NativeKernelTypes.machine, unbounded, int_ty_ok; cbn [sign_number Nat.ltb Nat.leb Nat.eqb];
     destruct (int_ok w), (Nat.eqb w 0); reflexivity.
 Qed.
 
-Ltac type_call type_of_ok ds G L := lazymatch goal with |- wp (kernel _ _ (_ :: RLoc (at_cell ?c) :: _ :: _ :: nil)) _ _ ?s =>
+Ltac type_call type_of_ok ds G L := lazymatch goal with |- wp (kernel _ _ (_ :: RVal (VSpan _ _ _) :: _ :: _ :: nil)) _ _ ?s =>
   eapply wp_pure; [eapply (type_of_ok _ _ _ _ _ ds G _ L);
       [ cbn [memory next]; below_tac
       | split; [assumption | eexists; cbn [gives memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption]
-      | apply locals_span_at; do 5 eexists; split; [cbn [memory]; fetch_tac|]; split; [eassumption|];
-        split; [cbn [memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption|]; split; assumption
+      | eapply locals_span_value; [eassumption | cbn [memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption | assumption | assumption]
       | cbn [gives memory]; unfold enc_of_term; fetch_tac
       | apply (proj2 (term_fits_iff _)); assumption
       | split; [assumption | cbn [gives memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption] ]
@@ -222,22 +235,22 @@ Section Admission.
 Variables (refuse : platform).
 Hypothesis type_of_ok : type_of_refines.
 
-Lemma admit_at : forall pa pb pc pd ds G P L M n,
-  below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
+Lemma admit_at_given : forall pa pb pc pd ds G P L M n,
+  below n M -> context_at M (RLoc pa) ds -> span_argument M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
   limits_at M (RLoc pd) L ->
-  pure (kernel refuse (here "admit_arithmetic_equality" 0) [RLoc pa; RLoc pb; RLoc pc; RLoc pd]) M n
+  pure (kernel refuse (here "admit_arithmetic_equality" 0) [RLoc pa; pb; RLoc pc; RLoc pd]) M n
     (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
                 (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
 Proof.
   intros pa pb pc pd ds G P L M n B Ca Lb Pc PF Ld.
   pose proof (fetch_root_below _ _ _ _ B Pc).
   destruct Ca as (Cf & rv & Fa); cbn [gives] in Fa. destruct Ld as (Lf & Fd); cbn [gives] in Fd.
-  pose proof (locals_span_at _ _ _ Lb) as Lc.
   pose proof (fetch_root_below _ _ _ _ B Fa). pose proof (fetch_root_below _ _ _ _ B Fd).
   destruct Lb as (q & first & t & before & after & Fb & Lq & Fq & Gs & Gf).
   pose proof (fetch_root_below _ _ _ _ B Fq).
   enter.
-  destruct P as [T x y|T Q|T Q|Q R|Q R|Q R|]; [destruct PF as (FT & Fx & Fy); destruct T as [w s| | |] | ..].
+  destruct pb as [v|p0|p0]; cbn [gives] in Fb; [subst v| |contradiction].
+  all: destruct P as [T x y|T Q|T Q|Q R|Q R|Q R|]; [destruct PF as (FT & Fx & Fy); destruct T as [w s| | |] | ..].
   all: go.
   all: rewrite ?supported_int_sign.
   all: try (destruct (int_ty_ok w s) eqn:Hw; cbn [negb]).
@@ -256,5 +269,15 @@ Proof.
   all: try (leave; cbv beta; right; eexists; split; [reflexivity | unfold core_error; do 2 eexists; refine (conj _ eq_refl); lia]).
   all: try (leave; cbv beta; right; eexists; split; [reflexivity | unfold core_error; do 2 eexists; refine (conj _ eq_refl); eassumption]).
   all: try (leave; cbv beta; left; split; [reflexivity | exact Hw]).
+Qed.
+
+Lemma admit_at : forall pa pb pc pd ds G P L M n,
+  below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
+  limits_at M (RLoc pd) L ->
+  pure (kernel refuse (here "admit_arithmetic_equality" 0) [RLoc pa; RLoc pb; RLoc pc; RLoc pd]) M n
+    (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
+                (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
+Proof.
+  intros pa pb. exact (admit_at_given pa (RLoc pb)).
 Qed.
 End Admission.

@@ -55,8 +55,7 @@ Qed.
 Theorem moved_call_returns : forall f i es,
   In (i, es) (move_calls f) ->
   forall platform call env d s t v,
-  eval kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env
-    (ECall (EFunction i) es) d s = Some (Returned t v) ->
+  call_with_modes kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env None i es d s = Some (Returned t v) ->
   let us := entry_roles platform call f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -66,7 +65,7 @@ Proof.
   intros f i es Member platform call env d s t v Model us order Perm.
   split; [now apply every_order|].
   apply filter_In in Member as [_ Test]. unfold move_site in Test. apply Nat.leb_le in Test.
-  rewrite eval_function in Model. intros run Plan.
+  unfold call_with_modes in Model. cbn [argument_units] in Model. intros run Plan.
   exact (isolated_returns _ _ _ (passive_arguments _ _ _ _ _ _ _ _ _)
     (isolated_move platform call f env es Test) _ _ _ _ _ Model _ _ Plan).
 Qed.

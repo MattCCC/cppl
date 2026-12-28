@@ -50,7 +50,7 @@ Proof.
   remember (returns_well ds L G M0 m c0 r' RUnit (fun v St' =>
       v = VUnit /\ eventually (fun l => Linear.define_division (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St w s x y) St')) as QQ eqn:HQ.
   remember (ends_badly M0 m c0 r') as EE eqn:HE.
-  unfold enc_prim in F2. builder_run.
+  unfold enc_prim in F2. builder_run. all: try solve [raised].
   all: folded_term OQuot w s x y.
   assert (Fq : term_fits (Prim OQuot w s [x; y])) by (cbn [term_fits every List.length]; split; [exact Fw | split; [vm_compute; reflexivity | tauto]]).
   remember (Prim OQuot w s [x; y]) as qt eqn:Eqt.
@@ -65,7 +65,7 @@ Proof.
     rewrite map_insert_at in P3. subst vars. exact P3. }
   clearbody CONT. renew.
   eapply (wp_method ds L G); [eapply (Xok _ _ c0 _ _ _ w s [qt]);
-    [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | right; reflexivity | exact Logic.I | discriminate | vm_compute; reflexivity | cbn [every]; tauto] | | |].
+    [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | left; reflexivity | exact Logic.I | discriminate | vm_compute; reflexivity | cbn [every]; tauto] | | |].
   all: called.
   all: try solve [raised].
   2: solve [builder_run; first [errs | raised]].
@@ -76,7 +76,7 @@ Proof.
   assert (Fr : term_fits (Prim ORem w s [x; y])) by (cbn [term_fits every List.length]; split; [exact Fw | split; [vm_compute; reflexivity | tauto]]).
   remember (Prim ORem w s [x; y]) as mt eqn:Emt.
   eapply (wp_method ds L G); [eapply (Xok _ _ c0 _ _ _ w s [mt]);
-    [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | right; reflexivity | exact Logic.I | discriminate | vm_compute; reflexivity | cbn [every]; tauto] | | |].
+    [below_tac | lia | builder_here | gives_tac | part_apart | exact Ok | left; reflexivity | exact Logic.I | discriminate | vm_compute; reflexivity | cbn [every]; tauto] | | |].
   all: called.
   all: try solve [raised].
   2: solve [builder_run; first [errs | raised]].
@@ -134,10 +134,10 @@ Proof.
   all: called. all: try solve [raised]. 2: solve [define_run; first [errs | raised]].
   define_run. all: try solve [raised].
   remember (equal S3 ex (mkE [(q1, d); (q2, 1%Z)] 0)) as S4 eqn:ES4.
-  eapply (wp_member ds L G); [eapply (known_remainder_at ds L G _ _ c0 r' S4 _ ex _ (evar q2) _ d _ s);
+  eapply (wp_member ds L G); [eapply (known_remainder_given ds L G _ _ c0 r' S4 _ ex _ (evar q2) _ d _ s);
     [below_tac | lia | builder_here | an_expression rx kx (same_equiv _ _ _ Hx) Rfx Kfx |
      an_expression [(q2, 1%Z)] 0%Z (same_equiv _ _ _ (evar_same q2)) (evar_rows_fit q2 Fq2) F0w |
-     own_fetch | exact Fd | destruct s; own_fetch] | | |].
+     cbn [gives]; rewrite (wide_wrap d Fd); reflexivity | exact Fd | destruct s; reflexivity] | | |].
   all: called. all: define_run. all: try solve [raised|errs].
   returned. split; [reflexivity|].
   eapply (division_known _ _ _ _ _ _ _ _ _ S1 q1 S2 q2 S3 ex v);
@@ -155,10 +155,10 @@ Proof.
   all: match goal with H : value_good _ _ _ _ _ _ _ _ _ |- _ => destruct H as (_ & ry & ky & ey & -> & Hy & Rfy & Kfy & Vy) end.
   all: match goal with H : builder_at _ ?cc _ _ _ _ ?S9 |- _ => rename S9 into S4, H into BA4 end.
   all: define_run. all: try solve [raised].
-  all: eapply (wp_member ds L G); [eapply (unknown_remainder_at ds L G _ _ c0 r' S4 _ ex _ (evar q2) _ ey _ s);
+  all: eapply (wp_member ds L G); [eapply (unknown_remainder_given ds L G _ _ c0 r' S4 _ ex _ (evar q2) _ ey _ s);
     [below_tac | lia | builder_here | an_expression rx kx (same_equiv _ _ _ Hx) Rfx Kfx |
      an_expression [(q2, 1%Z)] 0%Z (same_equiv _ _ _ (evar_same q2)) (evar_rows_fit q2 Fq2) F0w |
-     an_expression ry ky (same_equiv _ _ _ Hy) Rfy Kfy | destruct s; own_fetch] | | |].
+     an_expression ry ky (same_equiv _ _ _ Hy) Rfy Kfy | destruct s; reflexivity] | | |].
   all: called. all: define_run. all: try solve [raised|errs].
   all: returned; split; [reflexivity|].
   all: eapply (division_unknown _ _ _ _ _ _ _ _ _ S1 q1 S2 q2 S3 ex S4 ey);

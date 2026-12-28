@@ -58,7 +58,7 @@ Definition numeric_step w s i args :=
 Theorem numeric_step_valid : forall E env M n p q w s,
   below n M -> integer_frame env M p q w s ->
   forall i args v, numeric_step w s i args = Some v -> Forall int_fits args ->
-  int_fits v /\ factory E M n i (map (int_result p q) args) (int_result p q v).
+  int_fits v /\ factory_units E M n i (map (int_result p q) args) (int_result p q v).
 Proof.
   intros * B Frame i args v H Fits. pose proof Frame as [_ [_ [Read [_ Width]]]].
   unfold numeric_step in H.

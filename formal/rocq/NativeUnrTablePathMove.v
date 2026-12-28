@@ -95,26 +95,27 @@ Local Ltac unchanged_step :=
     |intros; cbn [step NativeUnrMachine.perform];
      rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl); reflexivity|].
 
-Definition index_start a p q n f tail :=
+Definition before_index a arg n f tail :=
   run_statement variable_kind None
     [("key",LObj (RClass C_TypedTerm) (at_cell f));
      ("frame",LObj (RClass 9%positive) (at_cell (S n)));
-     ("factors",LRef (RVec (RClass C_Term)) (at_cell q));
-     ("type",LRef (RClass C_IntType) (NativeCxxValue.member p F_type)); ("this",LRef RAny (at_cell a))]
+     ("factors",LRef (RVec (RClass C_Term)) (factors_ref arg));
+     ("type",LRef (RClass C_IntType) (type_ref arg)); ("this",LRef RAny (at_cell a))]
     (SSeq new_index (SSeq (SExpr registration_expr)
       (SSeq term_local (SSeq record_variable (coefficient tail)))))
-    (fun _ => done CNext) (fun u => Leave (after_frame n u)).
+    (fun _ => done CNext) (fun u => Leave (leave_scope (after_args arg) n u)).
+Definition index_start a p q := before_index a (temporary p q).
 
-Lemma start_index : forall E a p q n f tail M c K xs,
+Lemma try_index : forall E a arg n f tail M c K xs,
   fetch M (variables_at a) = Some (variables xs) ->
   (Z.of_nat (List.length xs) <= difference_max)%Z ->
   exists fail,
-    passage E [] (Running (missing_key a p q n f (index_code tail)) K (State M c))
+    passage E [] (Running (on_miss a arg n f (index_code tail)) K (State M c))
       (Running (if (2^32 - 1 <? Z.of_nat (List.length xs))%Z
-        then report_full fail else index_start a p q n f tail) K (State M (S c))).
+        then report_full fail else before_index a arg n f tail) K (State M (S c))).
 Proof.
   intros * Get Short. destruct (variable_system _ _ _ Get) as (cl & fields & Read). eexists.
-  unfold missing_key, run_statement.
+  unfold on_miss, run_statement.
   remember NativeUnrRun.kernel_marks as marks eqn:Marks.
   assert (Mark : NativeUnrMarks.table_here marks division_scope
     (EMember (EId "system_" []) "variables") = false)
@@ -143,25 +144,37 @@ Proof.
   all: destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z; subst marks; apply resting.
 Qed.
 
-Definition captured_links a p q n f ix :=
+Lemma start_index : forall E a p q n f tail M c K xs,
+  fetch M (variables_at a) = Some (variables xs) ->
+  (Z.of_nat (List.length xs) <= difference_max)%Z ->
+  exists fail,
+    passage E [] (Running (missing_key a p q n f (index_code tail)) K (State M c))
+      (Running (if (2^32 - 1 <? Z.of_nat (List.length xs))%Z
+        then report_full fail else index_start a p q n f tail) K (State M (S c))).
+Proof. intros * Get Safe. exact (try_index E a (temporary p q) n f tail M c K xs Get Safe). Qed.
+
+Definition locals_at a arg n f ix :=
   [("index",LObj (RInt (KU 32)) (at_cell ix)); ("key",LObj (RClass C_TypedTerm) (at_cell f));
    ("frame",LObj (RClass 9%positive) (at_cell (S n)));
-   ("factors",LRef (RVec (RClass C_Term)) (at_cell q));
-   ("type",LRef (RClass C_IntType) (NativeCxxValue.member p F_type)); ("this",LRef RAny (at_cell a))].
+   ("factors",LRef (RVec (RClass C_Term)) (factors_ref arg));
+   ("type",LRef (RClass C_IntType) (type_ref arg)); ("this",LRef RAny (at_cell a))].
+Definition captured_links a p q := locals_at a (temporary p q).
+Definition index_exit finish n u := Leave (Leave (leave_scope finish n u)).
 Definition post_index n u := Leave (Leave (after_frame n u)).
-Definition index_registered a p q n f tail ix :=
-  run_statement variable_kind None (captured_links a p q n f ix)
+Definition registered_at a arg n f tail ix :=
+  run_statement variable_kind None (locals_at a arg n f ix)
     (SSeq (SExpr registration_expr) (SSeq term_local (SSeq record_variable (coefficient tail))))
-    (fun _ => done CNext) (post_index n).
+    (fun _ => done CNext) (index_exit (after_args arg) n).
+Definition index_registered a p q := registered_at a (temporary p q).
 
-Lemma enter_index : forall E a p q n f tail M c K xs,
+Lemma declare_index : forall E a arg n f tail M c K xs,
   fetch M (variables_at a) = Some (variables xs) -> fits_index (List.length xs) ->
-  passage E [] (Running (index_start a p q n f tail) K (State M c))
-    (Running (index_registered a p q n f tail c) (Automatic c :: K)
+  passage E [] (Running (before_index a arg n f tail) K (State M c))
+    (Running (registered_at a arg n f tail c) (Automatic c :: K)
       (born (V_index (List.length xs)) (State M c))).
 Proof.
   intros * Get Fit. destruct (variable_system _ _ _ Get) as (cl & fields & Read).
-  unfold index_start,index_registered,run_statement.
+  unfold before_index,registered_at,run_statement.
   remember NativeUnrRun.kernel_marks as marks eqn:Marks.
   assert (Mark : NativeUnrMarks.table_here marks division_scope
     (EMember (EId "system_" []) "variables") = false)
@@ -175,6 +188,13 @@ Proof.
   rewrite (NativeCxxInteger.convert_in_kind _ _ Safe). apply pass_begin.
   apply resting.
 Qed.
+
+Lemma enter_index : forall E a p q n f tail M c K xs,
+  fetch M (variables_at a) = Some (variables xs) -> fits_index (List.length xs) ->
+  passage E [] (Running (index_start a p q n f tail) K (State M c))
+    (Running (index_registered a p q n f tail c) (Automatic c :: K)
+      (born (V_index (List.length xs)) (State M c))).
+Proof. intros * Get Fit. exact (declare_index E a (temporary p q) n f tail M c K xs Get Fit). Qed.
 
 Definition after_index a p q n f tail ix :=
   run_statement variable_kind None (captured_links a p q n f ix)
@@ -251,6 +271,85 @@ Definition full_at i origin :=
 Definition new_local (M : list (nat * cell)) ix xs :=
   (ix,Cell 0 (V_index (List.length (xs : list value)))) :: M.
 
+(* The lookup of a borrowed monomial reaches the registration site.
+   A recursive temporary additionally reads the operands for push_back. *)
+Lemma index_path : forall i origin plan history sigma own h K M c
+    a pending D m slot gen vt cq gq t dt g A B method j arg n f tail xs charge,
+  let cmd := on_miss a arg n f (index_code tail) in
+  let ix := S c in let N := new_local M ix xs in let F := Automatic ix :: K in
+  carrying i origin plan history sigma own h cmd K M c a pending D m slot gen vt cq gq t dt g A B method j ->
+  fetch M (variables_at a) = Some (variables xs) ->
+  ((forall place v, fetch M place = Some v -> fetch N place = Some v) ->
+    passage (actual i) [] (Running (registered_at a arg n f tail ix) F (State N (S ix)))
+      (Running charge F (State N (S ix)))) ->
+  (exists es events held fail,
+    let target := (sigma,Running (report_full fail) K (State M (S c))) in
+    let final := at_host i sigma own held (report_full fail) K in
+    requests es = [] /\ requests events = [] /\ host_walk (at_host i sigma own h cmd K) events final /\
+    through_call i origin (table_reply i plan) (history ++ es) target /\ client_at i final target) \/
+  (fits_index (List.length xs) /\ fetch N (variables_at a) = Some (variables xs) /\
+   exists es events saved,
+     requests es = [] /\ requests events = [] /\
+     host_walk (at_host i sigma own h cmd K) events (at_host i sigma own saved charge F) /\
+     carrying i origin plan (history ++ es) sigma own saved charge F N (S ix)
+       a pending D m slot gen vt cq gq t dt g A B method j).
+Proof.
+  intros * (Path & At & Link & Count & Table & Low & Vars) Get Continue.
+  assert (Short : (Z.of_nat (List.length xs) <= difference_max)%Z).
+  { destruct Count as (ys & Fetch & _ & Bound). rewrite Get in Fetch.
+    injection Fetch as ->. exact Bound. }
+  destruct (try_index (actual i) a arg n f tail M c K xs Get Short) as [fail Test].
+  destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z eqn:Full.
+  { left. destruct (client_progress i origin history plan sigma own h cmd K M c
+      (fun _ => report_full fail) K (State M (S c)) (Normal (RVal VUnit)) [] Path At Test)
+      as (es & evs & final & Free & Quiet & Walk & Through & Reached).
+    exists es,evs,final,fail. split; [exact Free|]. split; [exact Quiet|].
+    exact (conj Walk (conj Through Reached)). }
+  apply Z.ltb_ge in Full.
+  assert (Fits : fits_index (List.length xs)) by (unfold fits_index; lia).
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
+  assert (Same : forall place v, fetch M place = Some v -> fetch N place = Some v).
+  { intros * Read. unfold N,new_local. rewrite NativeCxxLogic.fetch_there; [exact Read|].
+    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below). lia. }
+  pose proof (Same _ _ Get) as Fresh.
+  pose proof (Continue Same) as Last.
+  pose proof (declare_index (actual i) a arg n f tail M ix K xs Get Fits) as Born.
+  pose proof (passage_join _ _ _ _ _ _ Test (passage_join _ _ _ _ _ _ Born Last)) as Reach.
+  destruct (client_progress i origin history plan sigma own h cmd K M c (fun _ => charge) F
+    (State N (S ix)) (Normal (RVal VUnit)) [] Path At Reach)
+    as (es & evs & final & Silent & Quiet & Walk & Through & Reached).
+  right. split; [exact Fits|]. split; [exact Fresh|]. exists es,evs,final.
+  split; [exact Silent|]. split; [exact Quiet|]. split; [exact Walk|].
+  exact (fresh_client i origin plan history sigma own h K M c cmd
+    a pending D m slot gen vt cq gq t dt g A B method j es sigma final charge F ix (V_index (List.length xs))
+    At Link Count (conj Table (conj Low Vars)) (Nat.le_succ_diag_r _) Through Reached).
+Qed.
+
+Lemma index_prefix : forall i origin plan history sigma own h K M c
+    a pending D m slot gen vt cq gq t dt g A B method j arg n f tail xs charge,
+  let cmd := on_miss a arg n f (index_code tail) in
+  let ix := S c in let N := new_local M ix xs in let F := Automatic ix :: K in
+  carrying i origin plan history sigma own h cmd K M c a pending D m slot gen vt cq gq t dt g A B method j ->
+  fetch M (variables_at a) = Some (variables xs) ->
+  ((forall place v, fetch M place = Some v -> fetch N place = Some v) ->
+    passage (actual i) [] (Running (registered_at a arg n f tail ix) F (State N (S ix)))
+      (Running charge F (State N (S ix)))) ->
+  full_at i origin \/
+  (fits_index (List.length xs) /\ fetch N (variables_at a) = Some (variables xs) /\
+   exists es events saved,
+     requests es = [] /\ requests events = [] /\
+     host_walk (at_host i sigma own h cmd K) events (at_host i sigma own saved charge F) /\
+     carrying i origin plan (history ++ es) sigma own saved charge F N (S ix)
+       a pending D m slot gen vt cq gq t dt g A B method j).
+Proof.
+  intros * Before Get Continue.
+  destruct (index_path i origin plan history sigma own h K M c
+    a pending D m slot gen vt cq gq t dt g A B method j arg n f tail xs charge Before Get Continue)
+    as [(es & events & held & fail & _ & _ & _ & Run & Seen)|Normal].
+  - left. exists plan,(history ++ es),sigma,own,held,K,M,(S c),fail. exact (conj Run Seen).
+  - now right.
+Qed.
+
 Lemma inserted_bill : forall i origin plan history sigma own h K M c
     a pending D m slot gen vt cq gq t dt g A B method j p q n f tail w s x y xs,
   let ty := NativeCxxValue.member p F_type in let u := quotient w s x y in
@@ -268,35 +367,10 @@ Lemma inserted_bill : forall i origin plan history sigma own h K M c
      carrying i origin plan (history ++ es) sigma own saved charge F N (S ix)
        a pending D m slot gen vt cq gq t dt g A B method j).
 Proof.
-  intros * (Path & At & Link & Count & Table & Low & Vars) Get Ty Key Fit.
-  assert (Short : (Z.of_nat (List.length xs) <= difference_max)%Z).
-  { destruct Count as (ys & Fetch & _ & Bound). rewrite Get in Fetch.
-    injection Fetch as ->. exact Bound. }
-  destruct (start_index (actual i) a p q n f tail M c K xs Get Short) as [fail Test].
-  destruct (2^32 - 1 <? Z.of_nat (List.length xs))%Z eqn:Full.
-  { left. destruct (client_progress i origin history plan sigma own h cmd K M c
-      (fun _ => report_full fail) K (State M (S c)) (Normal (RVal VUnit)) [] Path At Test)
-      as (es & evs & final & _ & _ & _ & Through & Reached).
-    exists plan,(history ++ es),sigma,own,final,K,M,(S c),fail. exact (conj Through Reached). }
-  apply Z.ltb_ge in Full.
-  assert (Fits : fits_index (List.length xs)) by (unfold fits_index; lia).
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
-  assert (Same : forall place v, fetch M place = Some v -> fetch N place = Some v).
-  { intros * Read. unfold N,new_local. rewrite NativeCxxLogic.fetch_there; [exact Read|].
-    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below). lia. }
-  pose proof (Same _ _ Get) as Fresh.
-  pose proof (ready_push (actual i) a p q n f tail ix N (S ix) F xs w s x y
-      Fresh (Same _ _ Ty) (Same _ _ Key) Fit) as Last.
-  pose proof (enter_index (actual i) a p q n f tail M ix K xs Get Fits) as Born.
-  pose proof (passage_join _ _ _ _ _ _ Test (passage_join _ _ _ _ _ _ Born Last)) as Reach.
-  destruct (client_progress i origin history plan sigma own h cmd K M c (fun _ => charge) F
-    (State N (S ix)) (Normal (RVal VUnit)) [] Path At Reach)
-    as (es & evs & final & Silent & Quiet & Walk & Through & Reached).
-  right. split; [exact Fits|]. split; [exact Fresh|]. exists es,evs,final.
-  split; [exact Silent|]. split; [exact Quiet|]. split; [exact Walk|].
-  exact (fresh_client i origin plan history sigma own h K M c cmd
-    a pending D m slot gen vt cq gq t dt g A B method j es sigma final charge F ix (V_index (List.length xs))
-    At Link Count (conj Table (conj Low Vars)) (Nat.le_succ_diag_r _) Through Reached).
+  intros * Active Get Ty Key Fit.
+  eapply index_prefix; [exact Active|exact Get|].
+  intros Same. apply (ready_push (actual i) a p q n f tail ix N (S ix) F xs w s x y
+    (Same _ _ Get) (Same _ _ Ty) (Same _ _ Key) Fit).
 Qed.
 
 Lemma pay_index : forall i origin plan history sigma own h K M c
@@ -631,7 +705,7 @@ Proof.
   set (F := Automatic f :: short_stack start (singleton_stack n k K)).
   set (kv := enc_typed w s (quotient w s x y)). set (L := (f,Cell 0 kv) :: M).
   set (d := next (client full)).
-  unfold chosen in Choice. destruct (Nat.eqb z (List.length (rows vt))) eqn:Test.
+  unfold chosen,chosen_at in Choice. destruct (Nat.eqb z (List.length (rows vt))) eqn:Test.
   - destruct (index_site tail Site) as (conversion & result & yes & no & rest & Tail). subst tail.
     destruct Choice as (history & sigma & h & Before).
     destruct (register_miss i origin policy history sigma own h F L (S (S d))

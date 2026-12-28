@@ -33,7 +33,7 @@ Qed.
 Theorem live_numeric : forall E env M n p q w s,
   below n M -> int_type_frame env M p w s ->
   forall i args v, numeric_step w s i args = Some v -> Forall (live_int_part M q w s) args ->
-  live_int_part M q w s v /\ factory E M n i (map (int_result p q) args) (int_result p q v).
+  live_int_part M q w s v /\ factory_units E M n i (map (int_result p q) args) (int_result p q v).
 Proof.
   intros * B [_ [Read W]] i args v H Fits. unfold numeric_step in H.
   repeat lazymatch type of H with
@@ -62,8 +62,8 @@ Proof.
     split.
     + split; [|discriminate]. cbn [int_fits term_fits every List.length].
       repeat split; try assumption; try exact I; unfold fits_size; lia.
-    + apply yields_factory; [exact B|]. intros m Low.
-      apply int_p2_spec; try assumption; reflexivity.
+    + cbn [map int_result]. factory_body.
+      all: apply yields_factory; [exact B|]; intros m Low; apply int_p2_spec; try assumption; reflexivity.
 Qed.
 
 Lemma live_int_fits : forall M q w s args, Forall (live_int_part M q w s) args ->
@@ -73,7 +73,7 @@ Proof. intros * All. induction All; [constructor|]. constructor; [exact (proj1 H
 Theorem live_build : forall E env M n p q w s,
   below n M -> int_type_frame env M p w s ->
   forall i args v, int_build w s i args = Some v -> Forall (live_int_part M q w s) args ->
-  live_int_part M q w s v /\ factory E M n i (map (int_result p q) args) (int_result p q v).
+  live_int_part M q w s v /\ factory_units E M n i (map (int_result p q) args) (int_result p q v).
 Proof.
   intros * B TypeFrame i args v H All. unfold int_build in H.
   destruct (numeric_step _ _ _ _) eqn:Num.

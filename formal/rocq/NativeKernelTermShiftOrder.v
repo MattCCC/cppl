@@ -26,10 +26,12 @@ Proof.
   all: try (assert (n = 0) as -> by lia; solve [leave; eexists; split; [apply checked_shift_none | split; [reflexivity | assumption]]]).
   all: try solve [leave_tree].
   (* A variable. *)
-  1-4: rewrite checked_shift_var by lia; destruct (Nat.ltb_spec i c); try (exfalso; lia).
-  1-2: leave; eexists; split; [reflexivity | split; [reflexivity | assumption]].
-  1-2: known_bounds; rewrite Z.mod_small by lia; leave; eexists; split; [rewrite O; reflexivity | split; [reflexivity | assumption]].
-  1: rewrite checked_shift_var by lia; destruct (Nat.ltb_spec i c); [exfalso; lia | overflowed].
+  all: try solve [
+    rewrite checked_shift_var by lia; destruct (Nat.ltb_spec i c); try (exfalso; lia);
+    first [leave; eexists; split; [reflexivity | split; [reflexivity | assumption]]
+          |known_bounds; rewrite Z.mod_small by lia; leave; eexists; split;
+             [rewrite O; reflexivity | split; [reflexivity | assumption]]
+          |overflowed] ].
   all: traverse_arguments (checked_shift index_bound n c).
   all: walk_collected.
 Qed.

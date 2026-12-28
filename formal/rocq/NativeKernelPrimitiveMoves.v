@@ -153,7 +153,7 @@ Lemma primitive_convert : forall w s x, int_ty_ok w s = true -> primitive_case O
 Proof.
   intros w s x Ok. primitive_start.
   all: destruct F as [X _]; primitive_run; try solve [primitive_raise].
-  all: eapply move_conversion with (w:=w) (s:=s) (x:=x); [own_fetch | own_fetch | assign_tac | own_fetch |].
+  all: primitive_parameters.
   all: primitive_continue ltac:(eapply conversion_spec; [below_tac | cbn [gives memory]; own_fetch | exact Ok | exact W | exact X]).
   all: primitive_done (Normalize.convert w s x); apply convert_fits; assumption.
 Qed.
@@ -162,10 +162,9 @@ Ltac primitive_fits_case operation w s lhs rhs :=
   primitive_start;
   match goal with F : term_fits lhs /\ term_fits rhs /\ True |- _ => destruct F as [X [Y _]] end;
   primitive_run; try solve [primitive_raise];
-  (eapply move_repr with (w:=w) (s:=s) (o:=operation) (x:=lhs) (y:=rhs);
-    [own_fetch | own_fetch | own_fetch | assign_tac | own_fetch | own_fetch | cbn [root at_cell]; lia | cbn [root at_cell]; lia |]);
-  primitive_continue ltac:(eapply (representability_spec NativeKernelDescriptions.describe_type_spec);
-    [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; own_fetch | assumption | assumption | assumption | assumption | cbn; tauto]);
+  primitive_parameters;
+  primitive_continue ltac:(eapply (representability_spec NativeKernelDescriptions.describe_type_spec) with (o:=operation);
+    [below_tac | reflexivity | cbn [gives memory]; own_fetch | assumption | assumption | assumption | assumption | cbn; tauto]);
   primitive_done (Normalize.fits w s operation lhs rhs); apply representability_fits; assumption.
 
 Lemma primitive_fits : forall o w s x y, int_ty_ok w s = true ->
@@ -181,8 +180,7 @@ Ltac primitive_comparison w s lhs rhs :=
   primitive_start;
   match goal with F : term_fits _ /\ term_fits _ /\ True |- _ => destruct F as [X [Y _]] end;
   primitive_run; try solve [primitive_raise];
-  (eapply move_less with (w:=w) (s:=s) (x:=lhs) (y:=rhs);
-    [own_fetch | own_fetch | assign_tac | own_fetch | assign_tac | own_fetch | cbn [root]; lia |]);
+  primitive_parameters;
   primitive_continue ltac:(eapply less_spec; [below_tac | cbn [gives memory]; own_fetch | assumption | assumption | assumption | assumption]);
   first [solve [primitive_done (Normalize.less w s lhs rhs); apply less_fits; assumption]
         | primitive_continue ltac:(eapply negate_spec; [below_tac | apply less_fits; assumption]);

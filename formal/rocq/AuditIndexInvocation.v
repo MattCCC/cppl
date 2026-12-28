@@ -1,5 +1,8 @@
 From CppL Require NativeKernelIndexInvocation.
 Print Assumptions NativeKernelIndexInvocation.no_operand_trials.
 Print Assumptions NativeKernelIndexInvocation.index_no_trials.
+Print Assumptions NativeKernelIndexInvocation.index_modes.
+Print Assumptions NativeKernelIndexInvocation.index_unit.
+Print Assumptions NativeKernelIndexInvocation.index_actuals.
 Print Assumptions NativeKernelIndexInvocation.index_invoked.
 Print Assumptions NativeKernelIndexInvocation.index_source.

@@ -43,6 +43,14 @@ Ltac enter_table_selection :=
   let B := fresh "B" in let L := fresh "L" in let X := fresh "X" in let F := fresh "Fs" in
   intros M' n' p t bf af B L X F.
 
+(* The row index is now a read and a conversion.  Its two neighbours may
+   return a format and a reference, so retain every order of these three. *)
+Ltac dispatch_step :=
+  lazymatch goal with
+  | |- wp (selected _ [Operand _ (chain _ _) _; _; _] _) _ _ _ => apply selected_branches
+  | _ => paired_step
+  end.
+
 Theorem selected_float_row : forall pick refuse a b k ts M n,
   below n M -> gives M a (V_index k) -> shows M b (map enc_ty ts) -> fits_index k -> fits_size (List.length ts) ->
   every ty_fits ts ->
@@ -52,7 +60,7 @@ Proof.
   destruct ts as [|[w s|i us|U x|F] [|[w' s'|i' us'|U' x'|F'] [|T'' ts]]]; cbn [every] in W;
     repeat match goal with H : _ /\ _ |- _ => destruct H end; widths;
     enter_table_selection; named_consts; unfold pure;
-    repeat (repeat (first [call_selected_table | paired_step | progress cbn [spent]]); try (split_if; try excluded)).
+    repeat (repeat (first [call_selected_table | dispatch_step | progress cbn [spent]]); try (split_if; try excluded)).
   all: try solve [unfold fits_size in *; cbn [List.length] in *; lia].
   all: leave; first
     [ split; [reflexivity | assumption]

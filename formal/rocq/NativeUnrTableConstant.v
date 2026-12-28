@@ -55,7 +55,7 @@ Definition constant_scope pos ix b ty a sum this kind q m :=
 Definition contribution c x y := wide (x*y)%Z && wide (c+x*y)%Z.
 Definition added_constant c x y := if wide (x*y)%Z then narrow (c+x*y)%Z else c.
 Definition added_clock n x y :=
-  if wide (x*y)%Z then S (S (product_clock n)) else product_clock n.
+  if wide (x*y)%Z then S (S (S (product_clock n))) else product_clock n.
 
 Lemma constant_steps : forall E M n pos ix b ty a sum this kind q m x y c ret K,
   let env := constant_scope pos ix b ty a sum this kind q m in
@@ -77,9 +77,12 @@ Proof.
   assert (Right : fetch (product_memory M n 0) m = Some (V_wide y)).
   { unfold product_memory. rewrite NativeCxxLogic.fetch_there by
       exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Mul Low)). exact Mul. }
-  pose proof (multiply_local_given E M (S n) n x y (RLoc (NativeCxxValue.member q F_constant)) (RLoc m)
-    Later (Nat.lt_succ_diag_r _) Left Right X Y) as Call.
+  pose proof (multiply_local E M (S (S n)) n x y
+    (NativeCxxLogic.below_later _ _ _ Later (Nat.le_succ_diag_r _)) ltac:(lia) X Y) as Call.
   expose_source. change (NativeCxxInteger.convert (KI 128) 0) with 0%Z. apply pass_begin.
+  expose_source. eapply (product_order (NativeCxxValue.member q F_constant) m (at_cell n) x y).
+  1-3: intro; reflexivity.
+  { exact Left. } { exact Right. } { exact X. } { exact Y. }
   expose_source.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
   eapply (passage_join _ [] _ _ _ _ (Call _ _)).
@@ -101,9 +104,11 @@ Proof.
   assert (Read : fetch (product_memory M n z) (at_cell n) = Some (V_wide (x*y))).
   { rewrite <- Zeq. apply NativeCxxLogic.fetch_here. }
   pose proof (proj1 (NativeKernelLinear.wide_in_kind _) Product) as Fit.
-  pose proof (arithmetic_reference false E _ _ (at_cell b) (V_wide c) c (RLoc (at_cell n)) (x*y) _
-    Bound Dest eq_refl Dest Read Fit Put) as Add.
-  expose_source.
+  pose proof (arithmetic_reference false E _ _ (at_cell b) (V_wide c) c (RVal (V_wide (x*y))) (x*y) _
+    (NativeCxxLogic.below_later _ _ _ Bound (Nat.le_succ_diag_r _)) Dest eq_refl Dest eq_refl Fit Put) as Add.
+  expose_source. apply pass_order. intro argument. cbv beta. binary_arguments.
+  expose_source. eapply pass_load; [exact Read|reflexivity|reflexivity|].
+  expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ Product) at 1.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 424%positive end.
   eapply (passage_join _ [] _ _ _ _ (Add _ _)).
   cbn [ends arithmetic]. destruct (wide (c+x*y)%Z); expose_source; apply resting.

@@ -27,7 +27,10 @@ Definition call_text (f : func) (ls : links) (i : positive) (es : list expr) : L
   Text.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks (scope_of f) ls (ECall (EFunction i) es).
 (* The whole call runs these operands and does this with their values. *)
 Theorem site_parts : forall f ls i es, exists us,
-  call_text f ls i es = L.operands false us (site_call f ls i es) /\ map L.act us = site_texts f ls es.
+  call_text f ls i es = Text.parameter_units kernel_layout kernel_marks
+    (Text.conversion_code kernel_marks (scope_of f) ls i es)
+    (modes_for (param_kinds kernel_tables) i (filter (fun e => negb (Text.drops_self ls e)) es))
+    us (site_call f ls i es) /\ map L.act us = site_texts f ls es.
 Proof.
   intros f ls i es. exists (Text.roles_in (Text.drops_self ls) (Text.rests kernel_names kernel_global kernel_layout kernel_tables (scope_of f) ls)
     (Text.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks (scope_of f) ls) es).

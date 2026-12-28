@@ -88,8 +88,10 @@ Proof.
   pose proof (quant_agreement E sc env M j a i g w s (inner_prop triple w s P) Resolve Local) as Same.
   pose proof (quant_unwatched E sc env M j a i g w s P triple B L W Fit Resolve Local) as Plain.
   pose proof (same_depth_posts rv _ _ _ Same k Q X) as Posts. rewrite quant_moves in Posts.
-  destruct (Posts Plain) as [Source Orders].
-  split;[unfold recursive_source;rewrite eval_function;exact Source|].
+  destruct (Posts Plain) as [_ Orders].
+  split.
+  { exact (moving_post "inner" ltac:(discriminate) E sc env M j a i g w s
+      (inner_prop triple w s P) false B L W (inner_fit w s P triple W Fit) Resolve Local). }
   intros order Perm. split;[now apply every_order|]. exact (Orders order).
 Qed.
 
@@ -117,7 +119,7 @@ Proof.
     exact (End d Ge). }
   pose proof (same_depth_posts rv _ _ _ Same k Q X) as Posts.
   rewrite (inner_moves E sc env M a i w s triple Local) in Posts.
-  destruct (Posts Plain) as [Source Orders].
-  split;[unfold recursive_source;rewrite eval_function;exact Source|].
+  destruct (Posts Plain) as [_ Orders].
+  split; [exact (quant_action_spec E sc env M j a i g w s P triple B L W Fit Resolve Local)|].
   intros order Perm. split;[now apply every_order|]. exact (Orders order).
 Qed.

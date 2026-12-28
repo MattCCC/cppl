@@ -244,6 +244,7 @@ Qed.
    fetched from its own live cell, with one continuation for either sign. *)
 Local Ltac select_bound :=
   lazymatch goal with
+  | |- NativeCxxOrder.moved _ _ _ _ _ => unwrap; moved_tac
   | |- wp (if ?b then ret ?u else ret ?v) ?Q _ ?s =>
       enough (Q s (if b then u else v)) by (destruct b; apply wp_ret; assumption)
   | TR : term_range _ _ = Some ((?c * ?x)%Z, (?c * ?y)%Z) |-
@@ -331,6 +332,7 @@ Proof using ds L G.
     1-2: repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | |- wp (part _ (PRow _)) _ _ _ => fail | _ => step end).
     1-2: try (range_part N M X B0 n0 v rg Erg).
     1-2: repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | |- wp (part _ (PRow _)) _ _ _ => fail | _ => step end).
+    all: try solve [destruct (Z.leb_spec 0 c); sign_steps].
     1-2: (pose proof (every_nth _ _ _ _ _ (proj2 (proj2 (proj2 Tf))) Erg) as (_ & Wl & Wh); cbn [fst snd] in Wl, Wh;
           rewrite (wide_wrap _ Wl), (wide_wrap _ Wh);
           assert (VR : var_range St v x = Some rg) by (unfold var_range; rewrite (range_found_model St rt _ v rg Rt Erg); reflexivity)).

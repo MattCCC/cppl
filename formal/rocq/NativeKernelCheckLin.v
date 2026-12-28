@@ -228,12 +228,18 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system
     rewrite length_map in Li, MF, OKs; rewrite firstn_all in MF, OKs.
   Optimize Heap.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
+  all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: rebase.
   all: lazymatch goal with |- wp (kernel _ _ [_; _; ?b; _; _]) _ _ _ => let X := value_at b in let X := prop_of_value X in
     eapply wp_pure;
     [ eapply (arithmetic_system_ok refuse _ _ _ _ _ ds Fs X L G);
-      [ below_tac | split; [assumption | eexists; gives_tac] | eapply shows_vector; gives_tac | gives_tac
-      | split; [assumption|gives_tac] | eapply locals_here; [lookup_tac | assumption | assumption]
+      [ below_tac | split; [assumption | eexists; gives_tac]
+      | eapply shows_view; unfold fetch; cbn [memory root at_cell path version lookup current generation contents path_get];
+        rewrite !Nat.eqb_refl; reflexivity
+      | gives_tac
+      | split; [assumption|gives_tac]
+      | cbn [root at_cell generation version path]; eapply locals_current_span; [lookup_tac | assumption | assumption]
       | rewrite Li; assumption | exact PFs | first [prop_fits_tac | fits_tac]]
     | intros mSys rSys LSys [(sys & obj & -> & So & Sf & lSys & ADefs) | (vcore & -> & Ce)]
     | intros mSys xSys LSys XS ] end.

@@ -256,7 +256,7 @@ Proof.
       Updated Written FitZ All Pay Trace Linked). }
   destruct (Z.eqb (converted x y) 0) eqn:Zero.
   2: { cbn [next_term] in All,Trace,Linked. rewrite Zero in All,Trace,Linked.
-    exists ((prefix ++ es) ++ more),((first ++ fs) ++ events),after,(S (S f)),adjusted,
+    exists ((prefix ++ es) ++ more),((first ++ fs) ++ events),after,(S (S (S f))),adjusted,
       changed,keys',g',terms,(Normal CNext).
     split; [exact Updated|]. split; [exact Written|]. split; [exact FitZ|]. split; [exact I|].
     split; [intros err Bad; discriminate|]. split; [exact All|].
@@ -269,7 +269,7 @@ Proof.
   rewrite After in Done,Seen.
   cbn [next_term] in All. rewrite Zero in All.
   exists (((prefix ++ es) ++ more) ++ ee),(((first ++ fs) ++ events) ++ ff),
-    (at_clock erased (S (S f))),(S (S f)),final,out,names,(S g'),(remove_at j terms),(Normal CNext).
+    (at_clock erased (S (S (S f)))),(S (S (S f))),final,out,names,(S g'),(remove_at j terms),(Normal CNext).
   split; [exact Post|]. split; [exact Short|]. split; [now apply NativeKernelLinear.every_remove|].
   split; [exact I|]. split; [intros err Bad; discriminate|].
   split; [exact (physical_join _ _ _ _ _ All (physical_member _ _ _ _ _ Del))|].

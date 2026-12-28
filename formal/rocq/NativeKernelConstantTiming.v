@@ -71,8 +71,8 @@ Proof.
   intros E sc env M n p F c B Read m Le.
   destruct (format_operand E sc env M p F Read) as [Keep Eval].
   unfold fact_arg,constant_expr,argument_role. cbn [operand_of act]. rewrite eval_function.
-  cbn [roles_in]. rewrite Keep.
-  cbn [operand_of role_of names_object moved_names map operands interfere concerned kind].
+  cbn [filter roles_in]. rewrite Keep.
+  cbn [negb modes_for argument_units operand_of role_of names_object moved_names map operands interfere concerned kind].
   cbn [in_turn act]. unfold fact_arg,argument_role in Eval. cbn [operand_of act] in Eval.
   rewrite Eval. cbn [snd fst]. rewrite Nat.add_comm.
   pose proof (constant_clock E (RLoc p) F c M m (below_later _ _ _ B Le) (proj2 Read)) as Steps.

@@ -19,8 +19,8 @@ Local Open Scope list_scope.
 
 Definition completed_order f i es :=
   forall E env M n t v, below n M ->
-    ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-      (scope_of f) env (ECall (EFunction i) es)) (State M n) (Returned t v) ->
+    ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+      (scope_of f) env None i es) (State M n) (Returned t v) ->
     let us := entry_roles E (kernel E) f env es in
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
@@ -48,7 +48,7 @@ Proof.
   - destruct (operands_arranged rv E us (kernel E i) (State M n) (proj1 (free_unspent us) F))
       as (order0 & run0 & Plan0 & Same).
     assert (Source : ends (run0 (kernel E i)) (begun us (State M n)) (Returned t v)).
-    { exists d. intros j Le. rewrite <- Same. specialize (Start j Le). rewrite eval_function in Start. exact Start. }
+    { exists d. intros j Le. rewrite <- Same. specialize (Start j Le). unfold call_with_modes in Start. cbn [argument_units] in Start. exact Start. }
     assert (Valid : Forall (fun u => ~invalid_operand u) us).
     { destruct Source as [j H]. exact (no_invalid _ _ _ _ Plan0 _ _ _ _ _ (H j (le_n j))). }
     destruct (fact_timing E (scope_of f) env es M n NoFields Bound Args Valid) as [xs Times].
@@ -56,7 +56,7 @@ Proof.
     + exact (timed_any M n us xs Times (S n) _ _ _ _ (le_S _ _ (le_n n)) Plan0 Source _ _ Plan).
     + exact (timed_any M n us xs Times n _ _ _ _ (le_n n) Plan0 Source _ _ Plan).
   - assert (Source : ends (in_turn false us (kernel E i)) (State M n) (Returned t v)).
-    { exists d. intros j Le. specialize (Start j Le). rewrite eval_function in Start.
+    { exists d. intros j Le. specialize (Start j Le). unfold call_with_modes in Start. cbn [argument_units] in Start.
       pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) _ _ _ _ _ Start) as R.
       rewrite F in R. exact R. }
     assert (Valid : Forall (fun u => ~invalid_operand u) us).

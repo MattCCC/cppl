@@ -19,7 +19,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessIndirect NativeUnrBufferAccessBinding NativeUnrBufferStoreSites
   NativeUnrBufferAccessSelfReturn NativeUnrBufferAccessFlow
   NativeUnrBufferContainerView NativeUnrBufferSwapOperands.
-From CppL Require NativeUnrArgumentPositions.
+From CppL Require NativeUnrArgumentPositions NativeUnrBufferAccessFrame NativeCxxUnits.
 From CppL Require NativeCxxLogic NativeUnrBufferOperandOrigin NativeUnrBufferEmplace NativeUnrBufferSwap.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeUnrBufferWholeUses.
 Import ListNotations.
@@ -32,6 +32,7 @@ Module W := NativeUnrBufferWholeUses.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Local Abbreviation evaluate := (Text.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 Module Args := NativeUnrArgumentPositions.
+Module Frame := NativeUnrBufferAccessFrame.
 Module Em := NativeUnrBufferEmplace.
 Module Sw := NativeUnrBufferSwap.
 Module Trace := NativeUnrBufferOperandOrigin.
@@ -373,8 +374,7 @@ Proof.
   destruct v; injection Step as _ <-; first [exact (no_stop _ _ _ _ _ _ Pending)|exact (More _ _ Pending)].
 Qed.
 
-Definition iterator_slot b q j s :=
-  b < next s /\ fetch (memory s) (Em.first_field b) = Some (VIter q j).
+Definition iterator_slot := Frame.bound_slot.
 
 Definition after_binding b q j (m : L.prog control) (Q : control -> Prop) :=
   forall K k, catch K -> (forall c, Q c -> safe K (k c)) ->
@@ -645,19 +645,9 @@ Proof.
 Qed.
 
 Lemma tick_choose : forall K k s, (forall v, here K (k v) (tick s)) -> here K (Choose k) s.
-Proof.
-  intros * Next G sigma Try.
-  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun p H => match H with end) I)
-    as (m & E & pick & ev & y & Le & Step & Pending).
-  injection Step as _ <-. exact (Next _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
-Qed.
+Proof. exact (Frame.tick_choose i a n). Qed.
 Lemma same_arrange : forall K k s, (forall v, here K (k v) s) -> here K (Arrange k) s.
-Proof.
-  intros * Next G sigma Try.
-  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun p H => match H with end) I)
-    as (m & E & pick & ev & y & Le & Step & Pending).
-  injection Step as _ <-. exact (Next _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
-Qed.
+Proof. exact (Frame.same_arrange i a n). Qed.
 
 Lemma name_location : forall z sc env x K k s, locals z i a sc env ->
   String.eqb x "std::is_same_v" = false -> W.named sc x = false ->
@@ -705,6 +695,28 @@ Proof.
   rewrite Found in Test. exact Test.
 Qed.
 
+Definition sum_modes env := modes_for (param_kinds kernel_tables) 282
+  (filter (fun e => negb (Text.drops_self env e)) sum_args).
+
+Lemma sum_parameter : forall env code b q j d r, sum_input r ->
+  Frame.keeps_slot i a n b q j
+    (fun h => Args.passing kernel_layout marks code (sum_modes env) d r h) sum_input.
+Proof.
+  intros * Good.
+  assert (Kept : Frame.keeps_slot i a n b q j (L.done r) sum_input)
+    by (apply Frame.frame_done; exact Good).
+  assert (Taken : Frame.keeps_slot i a n b q j
+    (L.sequel (L.into kernel_layout (RInt (KI 128)) r) (fun v => L.done (RVal v))) sum_input).
+  { assert (Ready : Frame.argument i a b r).
+    { destruct Good as [G H]. destruct r; first [exact G|contradiction]. }
+    eapply Frame.frame_bind; [apply Frame.frame_into; [reflexivity|exact Ready]|].
+    intros v [V _]. apply Frame.frame_done. exact (conj V I). }
+  unfold sum_modes, sum_args. cbn [filter].
+  change (Text.drops_self env entry_arrow) with false.
+  destruct (Text.drops_self env (EId "type_" [])), (Text.drops_self env (EId "coefficient" []));
+    destruct d as [|[|[|[]]]]; first [exact Kept | exact Taken].
+Qed.
+
 (* Choosing the operand order can consume a fresh identifier. Neither
    that tick nor evaluating any of the three arguments changes memory. *)
 Theorem stationary_arguments : forall z f env b q j, kernel_function 299 = Some f ->
@@ -718,23 +730,30 @@ Proof.
   { unfold Text.handed. assert (No : spans_of marks 282 = []) by (vm_compute; reflexivity).
     rewrite No. destruct (filter _ _); reflexivity. }
   unfold sum_call. cbn [Text.eval]. rewrite Hand.
-  apply (Args.operand_positions (fun _ => sum_input)
+  apply (Args.unit_positions (fun _ => sum_input)
     (fun c => forall s, iterator_slot b q j s -> here K c s)).
   - intros s _. apply protect_fault.
   - intros k Safe s [Before Get]. apply tick_choose. intros m.
     apply Safe. split; [now apply Nat.lt_lt_succ_r|exact Get].
   - intros k Safe s Slot. apply same_arrange. intros m. exact (Safe m s Slot).
-  - intros l u Here. apply indexed_in in Here as [_ At].
+  - intros l u At.
     apply nth_error_In in At. rewrite filtered_roles in At.
     apply in_map_iff in At as [e [<- H]]. apply filter_In in H as [Arg _].
-    intros h Done s Slot. change (here K (evaluate (scope_of f) env e h) s).
+    intros h Done s Slot.
+    let code := constr:(Text.conversion_code marks (scope_of f) env 282 sum_args) in
+    change (here K (evaluate (scope_of f) env e
+      (fun r => Args.passing kernel_layout marks code (sum_modes env) l r h)) s).
+    assert (Pass : forall r, sum_input r ->
+        here K (Args.passing kernel_layout marks
+          (Text.conversion_code marks (scope_of f) env 282 sum_args) (sum_modes env) l r h) s).
+    { intros r Good. exact (sum_parameter env _ b q j l r Good K h Catch Done s Slot). }
     destruct Arg as [<-|[<-|[<-|[]]]].
     + refine (name_location z _ _ "type_" _ _ _ Env eq_refl (proj1 (sum_names f Found)) eq_refl _).
-      intros r V. exact (Done r V s Slot).
+      intros r V. exact (Pass r V).
     + refine (entry_location _ _ _ _ _ _ _ _ Found Bind Pair Place Slot _).
-      intros p V. exact (Done _ (conj (proj1 (location_target i a p V)) I) s Slot).
+      intros p V. exact (Pass (RLoc p) (conj (proj1 (location_target i a p V)) I)).
     + refine (name_location z _ _ "coefficient" _ _ _ Env eq_refl (proj2 (sum_names f Found)) eq_refl _).
-      intros r V. exact (Done r V s Slot).
+      intros r V. exact (Pass r V).
   - intros rs _ Good. refine (Call rs _ K ret Catch Next).
     apply Forall_forall. intros x Here. apply In_nth_error in Here as [j' At].
     exact (Args.at_position _ _ _ _ _ Good At).

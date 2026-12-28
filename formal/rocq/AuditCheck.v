@@ -15,6 +15,7 @@ Print Assumptions NativeKernelChecker.framed_premises.
 Print Assumptions NativeKernelChecker.framed_reference.
 Print Assumptions NativeKernelChecker.framed_self.
 Print Assumptions NativeKernelChecker.gives_update_away.
+Print Assumptions NativeKernelChecker.locals_current_span.
 Print Assumptions NativeKernelChecker.locals_here.
 Print Assumptions NativeKernelChecker.locals_last.
 Print Assumptions NativeKernelChecker.locals_push.
@@ -60,5 +61,7 @@ Print Assumptions NativeKernelUnder.native_prop_compares.
 Print Assumptions NativeKernelUnder.native_prop_compares_left.
 Print Assumptions NativeKernelUnder.shows_types.
 Print Assumptions NativeKernelUnder.shows_vector.
+Print Assumptions NativeKernelUnder.shows_view.
+Print Assumptions NativeKernelUnder.wp_vector_part.
 Print Assumptions NativeKernelUnder.types_decode.
 Print Assumptions NativeKernelUnder.validate_at_below.

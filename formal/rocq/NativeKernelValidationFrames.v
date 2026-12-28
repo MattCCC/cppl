@@ -4,7 +4,7 @@
 From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Normalize CheckedSubstitution
   NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxSemantics
-  NativeCxxLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
+  NativeCxxLogic NativeCxxHeapLogic NativeCxxFrames NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues
   NativeKernelTrees NativeKernelLogic NativeKernelTypes NativeKernelBoxes NativeKernelInterface NativeKernelSubstitution
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions NativeKernelEvidence NativeTypeAdmission
   NativeKernelChecker NativeKernelSizes NativeKernelValidation NativeCxxPlatform NativeCxxOperandSelection
@@ -91,6 +91,10 @@ Local Ltac enter_layer :=
       [ let Tok := fresh "Tok" in let Eq := fresh "Eq" in
         apply admitted_raw_type in AT as [Eq Tok]; subst T;
         match goal with F : fits_type (encode_native_type U) |- _ => apply ty_fits_iff in F end | ]
+    | |- wp (part (at_cell _) (PIdx 0)) _ _ _ =>
+      eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |]
+    | |- wp (load (Place _ _ [PIdx _])) _ _ (State ((_,Cell _ (VVec _ _))::_) _) =>
+      eapply wp_load; [cbn [memory]; unfold fetch; cbn [root]; rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity | reflexivity |]
     | |- wp (type_target _ _ _) _ _ _ =>
       first [branch_step | rebase; branch_step | fold_members; branch_step]
     | Y : rooted _ _ _ _ |- wp (?child _) _ _ _ =>

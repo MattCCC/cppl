@@ -51,6 +51,14 @@ Lemma premise_builder_frame : forall E sc env M k, premise_frame env M k ->
   maintains (live_heap M)
     (fact_arg E sc env (ECall (EFunction (premise_callee k)) (premise_inputs k))).
 Proof.
-  intros * H. destruct (premise_operands E sc env M k H) as [x [y [a [b [-> [A [B Data]]]]]]].
-  exact (two_reads_preserve E sc env M _ x y a b A B (premise_preserves E M k a b Data)).
+  intros * H. destruct (premise_operands E sc env M k H) as [x [y [a [b [Args [A [B Data]]]]]]].
+  intros d [N j] t r [Same Good] Step. cbn in Same, Good. subst N.
+  unfold fact_arg,argument_role in Step. cbn [operand_of act] in Step.
+  rewrite direct_with_modes, Args in Step. cbn [filter] in Step.
+  rewrite (proj1 A), (proj1 B) in Step. cbn [negb] in Step.
+  assert (Modes : modes_for (param_kinds kernel_tables) (premise_callee k) [x;y] = None).
+  { rewrite <- Args. destruct k; vm_compute; reflexivity. }
+  rewrite Modes in Step.
+  exact (two_reads_preserve E sc env M _ x y a b A B (premise_preserves E M k a b Data)
+    d j t r Good Step).
 Qed.

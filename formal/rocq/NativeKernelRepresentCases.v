@@ -33,7 +33,7 @@ Ltac represent_steps :=
   end.
 
 Ltac represent_close :=
-  arithmetic_cases; leave; unfold yields; unfold Normalize.fits;
+  arithmetic_cases; arithmetic_run; leave; unfold yields; unfold Normalize.fits;
     repeat match goal with L : lit_value _ _ _ = _ |- _ => rewrite L; clear L end;
     cbn [op_eqb negb andb]; unfold tlt; rewrite ?representable_machine in * by lia;
     repeat match goal with D : ?c = true |- context [?c] => rewrite D | D : ?c = false |- context [?c] => rewrite D end;

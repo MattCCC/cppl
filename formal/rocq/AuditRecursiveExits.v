@@ -2,5 +2,9 @@ From CppL Require NativeKernelRecursiveExits.
 Print Assumptions NativeKernelRecursiveExits.same_tail_ends.
 Print Assumptions NativeKernelRecursiveExits.same_tail_wp.
 Print Assumptions NativeKernelRecursiveExits.recursive_orders.
+Print Assumptions NativeKernelRecursiveExits.reference_action.
+Print Assumptions NativeKernelRecursiveExits.index_action.
+Print Assumptions NativeKernelRecursiveExits.check_units.
+Print Assumptions NativeKernelRecursiveExits.checked_premise.
 Print Assumptions NativeKernelRecursiveExits.premise_site_agreement.
 Print Assumptions NativeKernelRecursiveExits.premise_site_exits.

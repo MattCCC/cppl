@@ -7,12 +7,15 @@ Print Assumptions NativeUnrBufferOperands.in_turn_at
   NativeUnrBufferOperands.watched_scope
   NativeUnrBufferOperands.operator_slot_scope
   NativeUnrBufferOperands.roles_scope
+  NativeUnrBufferOperands.passing_scope
+  NativeUnrBufferOperands.units_scope
   NativeUnrBufferOperands.arguments_scope
   NativeUnrBufferOperands.truthy_scope
   NativeUnrBufferOperands.truth_scope
   NativeUnrBufferOperands.dereference_scope
   NativeUnrBufferOperands.equality_scope
   NativeUnrBufferOperands.integer_scope
+  NativeUnrBufferOperands.binary_at
   NativeUnrBufferOperands.binary_cases
   NativeUnrBufferOperands.binary_scoped
   NativeUnrBufferOperands.binary_scope

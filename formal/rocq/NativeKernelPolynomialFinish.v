@@ -146,11 +146,14 @@ Proof.
         by (rewrite fetch_here_at; cbn [path_get step_get field_get Pos.eqb]; rewrite map_app, nth_error_app2 by (rewrite !length_map, length_firstn; lia);
             rewrite !length_map, length_firstn, Nat.min_l, Nat.sub_diag by lia; reflexivity);
       apply wp_chain; eapply wp_peek; [exact Fe|]; cbv beta iota; reader_run;
+      eapply wp_load; [cbn [memory];eapply fetch_member; [exact Fe|reflexivity]|reflexivity|];
+      cbv beta iota; reader_run;
       let Rk := fresh "Rk" in
       assert (Rk : coefficient_range w (snd km))
         by (pose proof Ep as Ep'; apply every_forall in Ep'; rewrite Forall_forall in Ep'; exact (proj2 (proj2 (proj2 (proj2 (Ep' _ (nth_error_In _ _ Ei)))))));
+      rewrite centered_small by exact (coefficient_range_wide w _ Wd Rk);
       eapply wp_pure;
-        [eapply ring_negate_spec; [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; eapply fetch_member; [exact Fe | reflexivity] | exact Ok | unfold fits_width; lia | exact Rk]
+        [eapply ring_negate_spec; [below_tac | cbn [gives memory]; own_fetch | reflexivity | exact Ok | unfold fits_width; lia | exact Rk]
         | let n2 := fresh "n" in let r2 := fresh "r" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 r2 L2 Y; cbv beta iota; unfold yields in Y; subst r2
         | let n2 := fresh "n" in let e2 := fresh "e" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 e2 L2 Y];
       reader_run;
@@ -164,7 +167,8 @@ Proof.
     | let st := fresh "st" in intros st (n' & Ln & ->); rewrite length_map, firstn_all, skipn_all, app_nil_r ]
   end.
   all: try assumption; try solve [split; [cbn [next]; lia | assumption]].
-  all: repeat (first [match goal with HK : forall (t : state) c, _ -> ?K t c |- ?K _ _ => apply HK; cbv beta iota end | progress reader_run]).
+  all: repeat (first [match goal with HK : forall (t : state) c, _ -> ?K t c |- ?K _ _ => apply HK; cbv beta iota end
+                    | progress reader_run | rewrite centered_small by exact (coefficient_range_wide w _ Wd Cp)]).
   all: try assumption; try solve [split; [cbn [next]; lia | assumption]].
   all: assert (Wn : (-170141183460469231731687303715884105728 <= (- snd p) mod tmod w < 170141183460469231731687303715884105728)%Z)
          by (exact (coefficient_range_wide w _ Wd (negate_range w _ Wd Cp))).

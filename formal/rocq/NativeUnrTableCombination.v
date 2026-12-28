@@ -77,17 +77,18 @@ Proof.
   intros * Low Pair Mul X Y.
   pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide x) Pair eq_refl) as Coeff.
   pose proof (NativeCxxLogic.below_later n (S n) M Low (Nat.le_succ_diag_r _)) as Later.
-  assert (Left : fetch (product_heap n 0 M) (coefficient_field d) = Some (V_wide x)).
-  { unfold product_memory. rewrite NativeCxxLogic.fetch_there by
-      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Coeff Low)). exact Coeff. }
-  assert (Right : fetch (product_heap n 0 M) m = Some (V_wide y)).
-  { unfold product_memory. rewrite NativeCxxLogic.fetch_there by
-      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Mul Low)). exact Mul. }
-  pose proof (multiply_local_given E M (S n) n x y (RLoc (coefficient_field d)) (RLoc m)
-    Later (Nat.lt_succ_diag_r _) Left Right X Y) as Call.
+  pose proof (multiply_local E M (S (S n)) n x y
+    (NativeCxxLogic.below_later _ _ _ Later (Nat.le_succ_diag_r _)) ltac:(lia) X Y) as Call.
   expose_source. eapply pass_load; [exact Pair|reflexivity|reflexivity|].
   expose_source.
   change (NativeCxxInteger.convert (KI 128) 0) with 0%Z. apply pass_begin.
+  expose_source. eapply (product_order (coefficient_field d) m (at_cell n) x y).
+  1-3: intro; reflexivity.
+  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by
+      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Coeff Low)). exact Coeff. }
+  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by
+      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Mul Low)). exact Mul. }
+  { exact X. } { exact Y. }
   expose_source.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
   eapply (passage_join _ [] _ _ _ _ (Call _ _)).
@@ -257,7 +258,7 @@ Proof.
   { apply keep_course; [constructor|intros [Bad|Bad]; discriminate]. }
   set (z := NativeCxxInteger.convert (KI 128) (x*y)).
   set (cmd := if wide (x*y)%Z then add_scaled env ct m d n ret else scaled_failure ret).
-  set (F := Automatic n :: K). set (N := product_heap n z M). set (f := S (S (S (S n)))).
+  set (F := Automatic n :: K). set (N := product_heap n z M). set (f := product_clock n).
   destruct (client_progress i origin [] u sigma own h body K M n (fun _ => cmd) F (State N f)
     (Normal (RVal VUnit)) [] Before Here
     (scale_term (actual i) M n pos ix c ty a sum this ct m d v x y ret K Low Pair Mul X Y))

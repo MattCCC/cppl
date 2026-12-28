@@ -45,19 +45,6 @@ Lemma captured_round_div : forall E z0 z1 z2,
   kernel_body E (kernel E) round_div_id [z0;z1;z2].
 Proof. intros. reflexivity. Qed.
 
-(* A finite division can propagate allocation failure from its source routine. *)
-Ltac drive_quotient op :=
-  let special dummy := lazymatch goal with
-    | |- wp (op _ _ _ _) _ _ _ =>
-        eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes
-          | cbv beta; intros; try match goal with H : nothing _ |- _ => destruct H end]
-    end in
-  repeat (repeat (first [special tt | braced | aggregate | plain_test | other_match | places | sign_test | spaceship | step | own_part];
-                  try converts; try rounded_known; try numbers);
-          try tidy; try known_results; try numbers; try powers; try settle_tests;
-          try (split_if; try tidy; try (exfalso; first [congruence | lia])));
-  try side.
-
 Theorem scheduled_round_div : forall pick refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 ^ 64)%Z ->
@@ -69,6 +56,6 @@ Proof.
   destruct (FloatKernel.classify (model F) x) eqn:Cx, (FloatKernel.classify (model F) y) eqn:Cy;
     try specialize (Ox eq_refl); try specialize (Oy eq_refl).
   all: try pose proof (kdiv_fin_range F (FloatKernel.fsign (model F) x) _ _ (FloatKernel.fsign (model F) y) _ _ Ox Oy) as Rk.
-  all: destruct F; numerals; enter_rounded round_div_code round_div_hook_member; repeat bind; drive_quotient round_div_hook_member.
+  all: destruct F; numerals; enter_rounded round_div_code round_div_hook_member; repeat bind; drive_rounded round_div_hook_member.
   all: leaf; unfold FloatKernel.kdiv; finish_mods; model_side.
 Qed.

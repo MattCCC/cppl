@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.concealed_write
   NativeUnrTableClientPath.retired_keeps
   NativeUnrTableClientPath.plain_keeps
+  NativeUnrTableClientPath.keeps_checked_step
   NativeUnrTableClientPath.keeps_step
   NativeUnrTableClientPath.projected_cells
   NativeUnrTableClientPath.same_client

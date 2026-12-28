@@ -102,7 +102,7 @@ Qed.
 Theorem recorded_origin : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   let s := NativeCxxOrderBridge.started us (State M n) in
   forall pick,
@@ -120,7 +120,7 @@ Qed.
 Theorem recorded_return_origin : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   forall pick j u y, adaptive_call E f env i es pick j (State M n) = Some (Returned u y) ->
     y = r /\ memory u = memory t /\
@@ -139,7 +139,7 @@ Qed.
 Theorem recorded_granted_body : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   names_no_trial E -> forall ls, text_names E env ls ->
   let us := entry_roles E (kernel E) f env es in
   forall pick, grants_replay E f env ls i es pick (State M n) ->

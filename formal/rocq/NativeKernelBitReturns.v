@@ -42,7 +42,8 @@ Proof. reflexivity. Qed.
 Theorem bit_depth : forall E sc env z,
   bit_scope sc -> assoc "kBit" env = None -> assoc "std::move" env = None ->
   forall i d s t r,
-  recursive_source E sc env i (bit_args z) d s = Some (Returned t r) ->
+  call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    sc env None i (bit_args z) d s = Some (Returned t r) ->
   forall order run, arranged rv (fact_args E sc env (bit_args z)) order run ->
     run (kernel E i) d s = Some (Returned t r).
 Proof.

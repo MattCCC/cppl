@@ -23,7 +23,7 @@
    They are the commands NativeUnrOpaque types. That the text of a function
    comes to them is stated next (declaration_text to call_text), and what the
    numbers enter that it calls (number_text to handed_entered). *)
-From Stdlib Require Import List String Bool Arith PArith NArith.
+From Stdlib Require Import List String Bool Arith PArith NArith Lia.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
   NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks.
 From CppL Require NativeUnrLibrary NativeUnrSource.
@@ -154,8 +154,12 @@ Proof. intros a m es c k C. cbn [Text.eval]. unfold L.sequel. rewrite C. reflexi
 Theorem index_text : forall a i c (k : rv -> command), Text.object_class M sc env a = Some c ->
   eval (EIndex a i) k = eval a (fun r => eval i (fun j => Text.marked_index layout T M c r j k)).
 Proof. intros a i c k C. cbn [Text.eval]. unfold L.sequel. rewrite C. reflexivity. Qed.
+Definition direct_arguments (i : positive) (es : list expr) (k : list rv -> L.prog rv) :=
+  Text.parameter_units layout M (Text.conversion_code M sc env i es)
+    (modes_for (param_kinds T) i (filter (fun e => negb (Text.drops_self env e)) es))
+    (Text.roles_in (Text.drops_self env) (Text.rests N global layout T sc env) eval es) k.
 Theorem call_text : forall i es (k : rv -> command),
-  eval (ECall (EFunction i) es) k = call_arguments es (Text.call (variant (mk_limit M) i (Text.handed M sc env i es))) k.
+  eval (ECall (EFunction i) es) k = direct_arguments i es (Text.call (variant (mk_limit M) i (Text.handed M sc env i es))) k.
 Proof. reflexivity. Qed.
 (* The marks give a meaning to three kinds of numbers that have none without
    them: those of the members of a marked class, those of the members of the
@@ -403,6 +407,48 @@ Definition default_arguments (d : option expr) : list expr := match d with Some 
 Definition member_arguments (i : init) : list expr :=
   match i with INone => [] | IEq e => expr_arguments e | IParen es | IBrace es => flat_map expr_arguments es end.
 End Survey.
+
+(* When a parameter is initialized, some of the other actuals may still
+   be unevaluated. Only the class at this position affects its conversion. *)
+Lemma digit_bound : forall M (name : option string) (take : bool),
+  let d := if take then match name with Some c => digit_of M c | None => 0 end else 0 in
+  (N.of_nat d < base M)%N.
+Proof.
+  intros M name take d. unfold d, base, digit_of.
+  assert (B : forall c xs i, digit_in c xs i <= i + List.length xs).
+  { intros c xs. induction xs as [|[a x] xs IH]; intros i; cbn [digit_in List.length].
+    - lia.
+    - destruct (String.eqb c x); [lia|]. specialize (IH (S i)). lia. }
+  destruct take, name as [c|]; try lia. specialize (B c (spanners M) 0). lia.
+Qed.
+
+Lemma digit_cons : forall M (b : bool) (c : option string) ds n,
+  let d := if b then match c with Some x => digit_of M x | None => 0 end else 0 in
+  digit (base M) (encode (base M) (d::ds)) n =
+    match n with 0 => d | S j => digit (base M) (encode (base M) ds) j end.
+Proof.
+  intros M b c ds n d. pose proof (digit_bound M c b) as B. fold d in B.
+  set (q := encode (base M) ds).
+  assert (E : encode (base M) (d::ds) = (base M * q + N.of_nat d)%N)
+    by (cbn [encode]; apply N.add_comm).
+  destruct n; cbn [digit]; [rewrite <- (N.mod_unique _ _ _ _ B E), Nat2N.id | rewrite <- (N.div_unique _ _ _ _ B E)];
+    reflexivity.
+Qed.
+
+Lemma handed_position : forall M sc env i es n e,
+  filter (fun e => negb (Text.drops_self env e)) es = es ->
+  nth_error es n = Some e -> Text.object_class M sc env e = object_of M sc e ->
+  spanning M (Text.handed M sc env i es) n = spanning M (code_of M sc i es) n.
+Proof.
+  intros M sc env i es n e Kept At Class.
+  unfold spanning. enough (Eq : digit (base M) (Text.handed M sc env i es) n =
+    digit (base M) (code_of M sc i es) n) by now rewrite Eq.
+  unfold Text.handed, code_of. rewrite Kept. clear Kept.
+  revert n At. generalize (spans_of M i). induction es as [|a es IH]; intros [|b bs] [|n] At;
+    try reflexivity; try discriminate At.
+  - rewrite !digit_cons. injection At as ->. now rewrite Class.
+  - rewrite !digit_cons. exact (IH bs n At).
+Qed.
 
 (* The entry listed for a call is the one the text calls (call_text), where the
    names among its arguments are bound to objects or references. *)

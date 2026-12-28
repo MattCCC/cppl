@@ -51,8 +51,8 @@ Qed.
 Theorem magnitude_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M n t v, below n M -> division_ready id f (i,es) env (State M n) ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    (scope_of f) env (ECall (EFunction i) es)) (State M n) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M n) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -63,5 +63,5 @@ Proof.
   - exact (bit_result id f i es Owner E env M n t v B X Src).
   - destruct (division_shape id f i es Owner Site) as [-> ->].
     intros us order Perm. split;[now apply every_order|].
-    intros run Plan. exact (division_return E (scope_of f) env M n x y q r t v B Inputs Src order run Plan).
+    intros run Plan. exact (raw_division_return E (scope_of f) env M n x y q r t v B Inputs Src order run Plan).
 Qed.

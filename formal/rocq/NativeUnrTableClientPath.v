@@ -185,17 +185,16 @@ Definition replay (own : nat -> bool) (h : hstore) x :=
 
 Definition live_client x := match x with Stopped _ => False | _ => True end.
 
-Lemma keeps_step : forall E pick own h x e y own' h',
-  tidy E own h -> client_command x -> tags own x -> live_client y ->
+Lemma keeps_checked_step : forall E pick own h x e y own' h',
+  tidy E own h -> caller own x -> H.strayb join own x = false -> live_client y ->
   H.pstep E enter open (text E) join (member_of E) pick (replay own h x) =
     Some (e,replay own' h' y) ->
   own' = own /\ keeps_hidden own h h'.
 Proof.
-  intros * T Plain Mark Live Step.
-  destruct x as [c K s|err K s|o]; [| |contradiction].
-  - destruct Plain as [_ Safe]. destruct (Safe own Mark) as [Out Free].
-    destruct y as [| |]; [| |contradiction].
-    all: destruct c; cbn [replay H.pstep H.pperform] in Step.
+  intros * T Out Free Live Step.
+  destruct x as [c K s|err K s|o]; [| |discriminate Step].
+  - destruct y as [| |]; [| |contradiction].
+    all: destruct c; cbn [replay H.pstep H.pperform] in Step; cbn [caller] in Out; cbn [H.strayb] in Free.
     all: try rewrite Out in Step.
     all: repeat match type of Step with context [match ?r with _ => _ end] => destruct r eqn:? end.
     all: unfold H.pwrong in Step; try contradiction; try discriminate Step.
@@ -212,6 +211,17 @@ Proof.
     all: unfold H.pwrong in Step; try contradiction; try discriminate Step.
     all: injection Step; intros; subst; split; [reflexivity|].
     all: first [apply kept_here | eapply retired_keeps; eassumption].
+Qed.
+
+Lemma keeps_step : forall E pick own h x e y own' h',
+  tidy E own h -> client_command x -> tags own x -> live_client y ->
+  H.pstep E enter open (text E) join (member_of E) pick (replay own h x) =
+    Some (e,replay own' h' y) ->
+  own' = own /\ keeps_hidden own h h'.
+Proof.
+  intros * T Plain Mark Live Step. refine (keeps_checked_step _ _ _ _ _ _ _ _ _ T _ _ Live Step).
+  all: destruct x as [c K s|err K s|o]; [|first [exact I|reflexivity]|contradiction].
+  all: first [exact (proj1 (proj2 Plain own Mark))|exact (proj2 (proj2 Plain own Mark))].
 Qed.
 
 Lemma projected_cells : forall own B0 C D,

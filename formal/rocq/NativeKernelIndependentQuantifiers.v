@@ -25,13 +25,16 @@ Definition ordered_body E sc env k q (run : evaluation rv) :=
 Definition ordered_quantifier_args E sc env k q run :=
   quantify_prefix E sc env q ++ [ordered_body E sc env k q run].
 
-Lemma body_agreement : forall E sc env M k q, under_setup env M k q ->
+Lemma body_agreement : forall E sc env M k q, quantified_frame env M k q ->
   forall order run, arranged rv (fact_args E sc env (under_args k q)) order run ->
   child_agreement (live_heap M) (fact_arg E sc env (under_call k q)) (ordered_body E sc env k q run).
 Proof.
-  intros * Ready order run Plan. destruct (under_orders E sc env M k q Ready) as [m Orders].
-  exists m. intros d D [N j] [Eq B]. cbn in Eq. subst N.
-  exact (Orders d D order run Plan j B).
+  intros * Frame order run Plan. pose proof (quantified_setup _ _ _ _ Frame) as Ready.
+  destruct (under_orders E sc env M k q Ready) as [m Orders].
+  exists (2+m). intros d D [N j] [Eq B]. cbn in Eq. subst N.
+  transitivity (raw_source E sc env (recursive_prop k) (under_args k q) d (State M j)).
+  - exact (prepared_under E sc env M k q Frame d j ltac:(lia) B).
+  - exact (Orders d ltac:(lia) order run Plan j B).
 Qed.
 
 Lemma ordered_body_trial : forall E sc env k q run,
@@ -43,7 +46,7 @@ Theorem independent_quantifiers : forall E sc env M k q, quantified_frame env M 
   exists cutoff, forall d, cutoff <= d -> forall order run,
     arranged rv (ordered_quantifier_args E sc env k q child) order run ->
     forall n, below n M ->
-      recursive_source E sc env (quantify_id q) (quantify_args k q) d (State M n) =
+      raw_source E sc env (quantify_id q) (quantify_args k q) d (State M n) =
       run (kernel E (quantify_id q)) d
         (NativeCxxOrderBridge.begun (fact_args E sc env (quantify_args k q)) (State M n)).
 Proof.
@@ -52,7 +55,7 @@ Proof.
   destruct (independent_last rv E (live_heap M) 2 _ _ _
     (quantify_last E sc env k q) (ordered_body_trial E sc env k q child)
     (binder_read E sc env M k q Ready) (under_preserves E sc env M k q Frame)
-    (body_agreement E sc env M k q Ready child_order child Plan)) as [m Same].
+    (body_agreement E sc env M k q Frame child_order child Plan)) as [m Same].
   exists m. intros d D order run Outer n B.
   exact (Same d D order run Outer (kernel E (quantify_id q)) (State M n) (live_begun M _ n B)).
 Qed.
@@ -68,7 +71,7 @@ Proof.
   intros * Setup Map Ty B child_order child Inner order run Outer.
   pose proof (nested_ready_frame _ _ _ _ _ _ _ _ Setup) as Frame.
   pose proof (quantified_setup _ _ _ _ Frame) as Ready.
-  destruct (body_agreement E sc env M k q Ready child_order child Inner) as [a Agree].
+  destruct (body_agreement E sc env M k q Frame child_order child Inner) as [a Agree].
   destruct (quantify_last E sc env k q) as [_ [_ [_ Clean]]].
   destruct (stable_list _ _ (binder_read E sc env M k q Ready)) as [r Reads].
   destruct (final_trial_turn rv (live_heap M) (2+a) (quantify_prefix E sc env q)
@@ -82,6 +85,44 @@ Proof.
     (harmless_stable (live_heap M) d (State M n) _ (conj eq_refl B) Clean (Reads d ltac:(lia)))
     (Agree d ltac:(lia) (State M n) (conj eq_refl B))).
   symmetry. exact (quantify_in_turn E sc env M k q t T n d Ty).
+Qed.
+
+(* Choose the nested parameter order independently of whether the binder
+   is copied first or last. Its copy may fail before the child is called. *)
+Theorem independent_prepared : forall E sc env M k q p b i P f t T n,
+  nested_setup env M k q p b i P -> traversal_map M b k f -> binder_type env M q t T ->
+  below n M ->
+  let ws := prepared (value_unit E kernel_layout) (under_modes k) (fact_args E sc env (under_args k q)) in
+  forall child_order, Permutation child_order ws ->
+    (exists child, arranged rv ws child_order child) /\
+    forall child, arranged rv ws child_order child ->
+    let us := statement_pair E C_Type
+      (fact_arg E sc env (EArrow (EId (quant_name q) []) "binder")) (ordered_body E sc env k q child) in
+    let result := quantified_value q T f i P in
+    checked_run (operands E false us (kernel E (quantify_id q))) M n result enc_of_prop prop_fits /\
+    all_orders us (kernel E (quantify_id q))
+      (returns M n (computes result enc_of_prop prop_fits)) (returns M n (overflows result))
+      (NativeCxxOrderBridge.begun us (State M n)).
+Proof.
+  intros * Setup Map Ty B ws child_order Order. split; [now apply every_order|].
+  intros child Plan us result.
+  pose proof (nested_ready_frame _ _ _ _ _ _ _ _ Setup) as Frame.
+  destruct (under_argument_units E sc env M k q (quantified_setup _ _ _ _ Frame))
+    as (_ & _ & Same & _).
+  assert (Child : forall j, n <= j ->
+    checked_run (act (ordered_body E sc env k q child)) M j (under_value f i P) enc_of_prop prop_fits).
+  { intros j Le. pose proof (below_later _ _ _ B Le) as Fresh.
+    eapply checked_tail; [|exact (under_checked E sc env M k q p b i P f j Setup Map Fresh)].
+    exists 2. intros d D.
+    pose proof (proj2 (prepared_under_runs E sc env M k q Frame d j D Fresh) _ _ Plan) as Run.
+    unfold NativeCxxOrderBridge.begun in Run. rewrite Same in Run. exact Run. }
+  pose proof (fun j (Le : n <= j) => quantify_child E sc env M q i P f t T j
+    (ordered_body E sc env k q child) Ty (below_later _ _ _ B Le) eq_refl
+    (fun h L => Child h (Nat.le_trans _ _ _ Le L))) as Schedules.
+  split; [exact (proj1 (Schedules n (le_n n)))|].
+  destruct (begun_state us M n) as (j & -> & Le). intros order Perm.
+  destruct (proj2 (Schedules j Le) order Perm) as [Exists All]. split; [exact Exists|].
+  intros run Pick. exact (pure_later _ _ _ _ _ _ _ Le (All run Pick)).
 Qed.
 
 Theorem independent_plans : forall E sc env k q child_order,

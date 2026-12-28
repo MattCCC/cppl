@@ -6,7 +6,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
  NativeCxxLogic NativeCxxSemantics NativeCxxPlatform NativeKernelProgram NativeKernelObjects
  NativeKernelEncoding NativeKernelPremiseBox NativeKernelPremisePlaces NativeCxxTyping KernelEntry
  NativeUnrTarget NativeUnrMachine NativeUnrMarks NativeUnrRun NativeUnrBufferLinks NativeUnrArgumentPositions.
-From CppL Require NativeUnrSource NativeUnrLibrary NativeUnrBufferDirect.
+From CppL Require NativeUnrSource NativeUnrLibrary NativeUnrBufferDirect NativeUnrBufferPremiseText NativeCxxUnits.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -161,6 +161,80 @@ Qed.
 Definition dispatch sc env es :=
   variant (mk_limit kernel_marks) 321 (S.handed kernel_marks sc env 321 es).
 
+Definition pure_argument (h : rv -> command) r :=
+  match r with RVal (VInt _ z) => h (RVal (VInt (KU 32) (NativeCxxInteger.convert (KU 32) z))) | _ => h r end.
+Definition step_depth := EBin BAdd (EId "depth" []) (EInt 1 SufNone).
+Lemma init_increment : forall sc env code h,
+  evaluate sc env step_depth (fun r => S.on_hand kernel_layout code (NativeCxxUnits.ByValue (RInt (KU 32))) r h) =
+  evaluate sc env step_depth (pure_argument h).
+Proof. reflexivity. Qed.
+Definition depth_ok e := match e with
+  | EInt 0 SufNone | EBin BAdd (EId "depth" []) (EInt 1 SufNone) => true
+  | _ => false end.
+Definition raw_parameter (e : expr) := match e with EList _ => false | _ => true end.
+Definition under_args e :=
+  match e with
+  | ECall (EFunction idx) es =>
+    if Pos.eqb idx 321 then
+      forallb raw_parameter es && match nth_error es 6 with Some x => depth_ok x | None => false end
+    else true
+  | _ => true end.
+Lemma known_parameters : forallb (fun entry => at_heap_level (snd entry) ||
+  forallb under_args (function_expressions (snd entry))) kernel_functions = true.
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma unit_shape : forall j f es,
+  kernel_function j = Some f ->
+  In (ECall (EFunction 321) es) (function_expressions f) ->
+  forallb raw_parameter es = true /\
+  match nth_error es 6 with Some x => depth_ok x | None => false end = true.
+Proof.
+  intros * Found Here. unfold kernel_function in Found.
+  destruct (table_lookup _ kernel_functions) as [g|] eqn:Look; [|discriminate].
+  destruct (at_heap_level g) eqn:Level; [discriminate|]. injection Found as ->.
+  pose proof (proj1 (forallb_forall _ _) known_parameters (j,f) (lookup_in _ _ _ _ Look)) as Body.
+  cbn [snd] in Body. rewrite Level in Body.
+  cbn [orb] in Body.
+  pose proof (proj1 (forallb_forall _ _) Body _ Here) as Test.
+  exact (andb_prop _ _ Test).
+Qed.
+
+Lemma parameter_slot : forall (ps : list (bool * option rty)) (es : list expr) i e,
+  nth_error es i = Some e ->
+  nth_error (combine ps es) i = option_map (fun p => (p,e)) (nth_error ps i).
+Proof.
+  intros ps es i. revert ps es. induction i as [|i IH]; intros [|p ps] [|x es] e At;
+    try discriminate At; try reflexivity.
+  - now injection At as ->.
+  - apply IH. exact At.
+Qed.
+
+Lemma other_argument : forall sc env code args i e (P : command -> Prop) h,
+  nth_error args i = Some e -> raw_parameter e = true ->
+  (i = 6 -> depth_ok e = true) ->
+  (forall ret, (forall v, P (ret v)) -> P (evaluate sc env e ret)) ->
+  (forall v, P (h v)) ->
+  P (evaluate sc env e (fun r => passing kernel_layout kernel_marks code
+    (modes_for (param_kinds kernel_tables) 321 args) i r h)).
+Proof.
+  intros * At Ordinary Depth Run Next.
+  unfold modes_for. destruct args as [|a [|b rest]]; try exact (Run h Next).
+  let params := eval vm_compute in (FMapPositive.PositiveMap.find 321%positive (param_kinds kernel_tables)) in
+  change (FMapPositive.PositiveMap.find 321%positive (param_kinds kernel_tables)) with params.
+  cbv beta iota zeta.
+  lazymatch goal with |- context [existsb ?p ?l] => destruct (existsb p l); [|exact (Run h Next)] end.
+  unfold passing. rewrite nth_error_map,(parameter_slot _ _ _ _ At).
+  destruct i as [|[|[|[|[|[|[|[]]]]]]]]; try exact (Run h Next);
+    try solve [destruct e; first [discriminate Ordinary|exact (Run h Next)]].
+  specialize (Depth eq_refl).
+  unfold depth_ok in Depth.
+  repeat lazymatch type of Depth with
+  | (match ?e with _ => _ end) = _ => destruct e; try discriminate Depth
+  end.
+  - apply (Run (pure_argument h)). intros [v|p|p]; [destruct v| |]; apply Next.
+  - apply (Run (pure_argument h)). intros [v|p|p]; [destruct v| |]; apply Next.
+Qed.
+
 Theorem proof_call : forall E j f es env M n p v pf (P : command -> Prop) K k,
   kernel_function j = Some f ->
   In (ECall (EFunction 321) es) (function_expressions f) ->
@@ -181,7 +255,27 @@ Proof.
   assert (Len : List.length es = 7) by (rewrite Eq; reflexivity).
   rewrite Eq in Nth. injection Nth as ->.
   destruct (fifth_projects E _ _ _ n _ _ _ _ Form Source) as (q & Sub & At & Read).
-  cbn [S.eval]. apply (source_position _ P 4 (fun r => r = RLoc q) _ _ _ _ _ _ Fault Pick Perm Others).
+  destruct (unit_shape _ _ _ Found Site) as [Raw Step].
+  cbn [S.eval]. apply (argument_position _ _ _ _ _ P 4 (fun r => r = RLoc q)
+    _ _ _ _ _ _ Fault Pick Perm).
+  - intro Full. rewrite (kept_roles _ _ _ _ Full).
+    refine (NativeUnrBufferPremiseText.proof_kept _ es pf Len _ _).
+    + rewrite Eq. reflexivity.
+    + intros fields Bad. rewrite Bad in Form. discriminate Form.
+  - intros d e Hit h Next.
+    pose proof (nth_error_In _ _ Hit) as InArgs. apply filter_In in InArgs as [InArgs _].
+    refine (other_argument _ _ _ _ _ _ _ _ Hit (proj1 (forallb_forall _ _) Raw e InArgs)
+      _ (Others e InArgs) Next).
+    intros ->.
+    assert (Full : List.length (S.roles_in (S.drops_self env)
+        (S.rests kernel_names kernel_global kernel_layout kernel_tables (scope_of f) env)
+        (evaluate (scope_of f) env) es) = List.length es).
+    { pose proof (roles_bound (S.drops_self env)
+        (S.rests kernel_names kernel_global kernel_layout kernel_tables (scope_of f) env)
+        (evaluate (scope_of f) env) es) as Short.
+      rewrite roles_filter,map_length in Short |- *.
+      apply Nat.le_antisymm; [exact Short|]. rewrite Len. apply nth_error_Some. now rewrite Hit. }
+    rewrite (kept_roles _ _ _ _ Full) in Hit. rewrite Hit in Step. exact Step.
   - intros e Hit h Next. rewrite Eq in Hit. injection Hit as <-.
     exact (Back _ _ (Read h K) (Next _ eq_refl)).
   - intros rs Size Result. rewrite Len in Size,Result.

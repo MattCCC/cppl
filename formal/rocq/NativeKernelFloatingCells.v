@@ -134,6 +134,7 @@ Proof.
   all: try (destruct (round_shape (model F) n e s m g N ltac:(lia) Fn R) as [Hg Hm];
             pose proof (body_bound (model F) m g Hg Hm) as Bd).
   all: destruct F, rs; numbers; enter; repeat bind; drive.
+  all: try (small_mods; rewrite Z.add_simpl_r; drive).
   all: leaf; unfold FloatKernel.finish; cbn [fst snd]; rewrite R; model_side.
 Qed.
 #[export] Hint Resolve finish_spec : kernel_specs.

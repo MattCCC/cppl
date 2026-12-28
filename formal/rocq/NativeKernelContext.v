@@ -568,6 +568,12 @@ Proof.
 Qed.
 
 (* The arguments of a nested call. *)
+Lemma span_shows_value : forall M sp f t before after vs,
+  fetch M sp = Some (VVec t (before ++ vs ++ after)) -> List.length before = f ->
+  span_shows M (RVal (VSpan sp f (List.length vs))) vs.
+Proof. intros. right. exists sp, f, t, before, after. repeat split; assumption. Qed.
+#[export] Hint Extern 1 (span_shows _ (RVal (VSpan _ _ _)) _) =>
+  eapply span_shows_value; [fetch_tac | eassumption] : kernel_specs.
 #[export] Hint Extern 1 (span_shows _ (RLoc _) _) => eapply span_shows_cell; [fetch_tac | fetch_tac | eassumption] : kernel_specs.
 #[export] Hint Extern 2 (0 <= _ < _)%Z => first [apply Z.mod_pos_bound; lia | lia] : kernel_specs.
 
@@ -771,6 +777,10 @@ Lemma float_primitive_type_spec : forall refuse a b c o A Us M n,
 Proof. exact float_primitive_type_ok. Qed.
 #[local] Hint Resolve float_primitive_type_spec : kernel_specs.
 #[local] Hint Extern 1 (shows _ _ _) => left; eexists; gives_tac : kernel_specs.
+#[local] Hint Extern 1 (shows _ (RVal (VSpan _ 0 _)) _) =>
+  cbn [extend is_dynamic root at_cell generation version path List.app];
+  eapply (span_shows_value _ _ _ _ [] []);
+  [rewrite app_nil_r; cbn [List.app]; fetch_tac | reflexivity] : kernel_specs.
 
 Lemma frame_type_of_float_prim : forall refuse order child jb o T ts, typing_promise child jb -> native_term_size (NFPrim o T ts) <= jb -> typing_case (typing_frame refuse order child) (NFPrim o T ts).
 Proof.

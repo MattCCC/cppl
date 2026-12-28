@@ -33,18 +33,31 @@ Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-Lemma quant_inner_exact : forall E sc env M j a i g w s P triple,
+Lemma quant_inner_raw : forall E sc env M j a i g w s P triple,
   type_resolves sc -> quant_local env M a i w s ->
   forall order run, arranged rv (fact_args E sc env (quant_tail triple)) order run ->
   forall d, let st := State (quant_heap M i g P) j in
     run (kernel E (quant_inner triple)) d st =
-      act (fact_arg E sc env (quant_action triple)) d st.
+      call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+        (kernel E) sc env None (quant_inner triple) (quant_tail triple) d st.
 Proof.
   intros * Resolve Local order run Plan d st.
   destruct (inner_exact_now E sc env M j a i g w s P triple Resolve Local order run Plan
     (kernel E (quant_inner triple)) d) as [Same _].
-  unfold quant_action,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
   symmetry. exact Same.
+Qed.
+
+Lemma quant_inner_exact : forall E sc env M j a i g w s P triple,
+  type_resolves sc -> quant_local env M a i w s ->
+  forall order run, arranged rv (quant_units "p" E sc env triple) order run ->
+  forall d, run (kernel E (quant_inner triple)) d (State (quant_heap M i g P) (S j)) =
+      act (fact_arg E sc env (quant_action triple)) d (State (quant_heap M i g P) j).
+Proof.
+  intros * Resolve Local order run Plan d.
+  rewrite (quant_prepared "p" ltac:(discriminate) E sc env M (S j) a i g w s P triple
+    Resolve Local order run Plan).
+  symmetry. exact (quant_source_unit "p" ltac:(discriminate) E sc env M j a i g w s P
+    triple Resolve Local d).
 Qed.
 
 (* The outer call has two operands, so an order of them is one of two. *)

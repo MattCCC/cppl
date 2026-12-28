@@ -45,6 +45,13 @@ Proof.
   intros. apply operands_scope; [apply roles_scope; apply at_env|]; assumption.
 Qed.
 
+Lemma unit_scope : forall A sc env skip still code modes es (k : list rv -> L.prog A),
+  linked env -> Forall evaluates es -> (forall rs, respects (k rs)) ->
+  respects (Text.parameter_units kernel_layout marks code modes (Text.roles_in skip still (run_expr sc env) es) k).
+Proof.
+  intros. apply units_scope; [apply roles_scope; apply at_env|]; assumption.
+Qed.
+
 Lemma named_scope : forall f ts es,
   (if inspect_code then push_site (EId f ts) es else true) = true ->
   Forall evaluates es -> Forall instance_ok es -> evaluates (ECall (EId f ts) es).
@@ -148,12 +155,12 @@ Proof.
       apply table_call_scope. apply library_scope.
   - apply bind_scope; [apply Obj; exact Env|]. intro. apply bind_scope; [apply arrow_scope|]. intro.
     apply actual_scope; [exact Env|exact All|apply library_scope].
-  - apply actual_scope; [exact Env|exact All|]. intro. apply ordinary_call. apply variant_number. exact N.
+  - apply unit_scope; [exact Env|exact All|]. intro. apply ordinary_call. apply variant_number. exact N.
   - cbn [numbers] in N. apply andb_prop in N as [_ Ord].
     apply bind_scope; [apply Obj; exact Env|]. intro. destruct through.
-    + apply bind_scope; [apply arrow_scope|]. intro. apply actual_scope; [exact Env|exact All|].
+    + apply bind_scope; [apply arrow_scope|]. intro. apply unit_scope; [exact Env|exact All|].
       intro. apply explicit_scope. exact Ord.
-    + apply actual_scope; [exact Env|exact All|]. intro. apply explicit_scope. exact Ord.
+    + apply unit_scope; [exact Env|exact All|]. intro. apply explicit_scope. exact Ord.
 Qed.
 
 Local Ltac expr_leaf d :=

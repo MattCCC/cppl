@@ -2,7 +2,11 @@ From CppL Require NativeKernelFiniteReplay.
 Print Assumptions NativeKernelFiniteReplay.concrete_from_replay.
 Print Assumptions NativeKernelFiniteReplay.concrete_total.
 Print Assumptions NativeKernelFiniteReplay.choice_valid.
+Print Assumptions NativeKernelFiniteReplay.raw_row_source_valid.
+Print Assumptions NativeKernelFiniteReplay.raw_choice_valid.
 Print Assumptions NativeKernelFiniteReplay.finite_direct.
+Print Assumptions NativeKernelFiniteReplay.prepared_valid.
+Print Assumptions NativeKernelFiniteReplay.finite_source.
 Print Assumptions NativeKernelFiniteReplay.finite_permutation.
 Print Assumptions NativeKernelFiniteReplay.finite_selection.
 Print Assumptions NativeKernelFiniteReplay.finite_defined.

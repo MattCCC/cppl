@@ -223,7 +223,7 @@ Proof. intros p r. unfold assign_from, L.assign_from. realize. Qed.
 Lemma realizes_truthy : forall v, realizes (truthy v) (L.truthy v).
 Proof. intros v. unfold truthy, L.truthy. realize. Qed.
 Lemma realizes_integer : forall o, realizes (integer o) (L.integer o).
-Proof. intros o. unfold integer, L.integer. realize. Qed.
+Proof. intros [[k z]|]; [apply realizes_ret|apply realizes_undefined]. Qed.
 Hint Resolve realizes_assign_from realizes_truthy realizes_integer : realizing.
 Lemma realizes_order_int : forall k x l y, realizes (order_int k x l y) (L.order_int k x l y).
 Proof. intros. unfold order_int, L.order_int. realize. Qed.
@@ -234,7 +234,14 @@ Lemma realizes_equality : forall x y, realizes (equality x y) (L.equality x y).
 Proof. intros x y. unfold equality, L.equality. realize. Qed.
 Hint Resolve realizes_order_int realizes_equality : realizing.
 Lemma realizes_binary : forall o x y, realizes (binary evaluator o x y) (L.binary o x y).
-Proof. intros o x y. unfold binary, L.binary. destruct o; realize. Qed.
+Proof.
+  intros o x y. unfold binary, L.binary. destruct o; realize.
+  all: destruct x; try apply realizes_undefined.
+  all: destruct y; try apply realizes_undefined; try apply realizes_integer; realize.
+  all: try (apply realizes_sequel; realize).
+  all: match goal with |- realizes (if ?b then _ else _) _ =>
+    destruct b; first [apply realizes_ret|apply realizes_undefined] end.
+Qed.
 Hint Resolve realizes_binary : realizing.
 Lemma realizes_compound : forall o p r, realizes (compound evaluator layout o p r) (L.compound layout o p r).
 Proof. intros. unfold compound, L.compound. realize. Qed.

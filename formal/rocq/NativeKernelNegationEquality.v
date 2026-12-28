@@ -37,11 +37,11 @@ Definition negation_input env M a p o F :=
 Lemma predicate_factory : forall E M n a p F o t,
   below n M -> fetch M a = Some (VEnum E_FloatOp (Z.of_nat (fop_number o))) ->
   gives M (RLoc p) (V_fmt F) -> term_fits t ->
-  factory E M n (floats "f1" 0) [RLoc a;RLoc p;RVal (enc_of_term t)]
+  factory_units E M n (floats "f1" 0) [RLoc a;RLoc p;RVal (enc_of_term t)]
     (RVal (enc_of_term (FloatFacts.f1 o F t))).
 Proof.
-  intros * B Get Read Fit. apply yields_factory;[exact B|]. intros j Fresh.
-  exact (float_f1_spec E (RLoc a) (RLoc p) (RVal (enc_of_term t)) o F t M j Fresh Get Read eq_refl Fit).
+  intros * B Get Read Fit. factory_body.
+  all: apply yields_factory;[exact B|]; intros j Fresh; apply float_f1_spec; try assumption; reflexivity.
 Qed.
 
 Lemma planned_predicate : forall E sc env M n p F a o d e t,

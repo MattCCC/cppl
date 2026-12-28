@@ -5,7 +5,7 @@
 From Stdlib Require Import List Arith Bool Permutation.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxMachine NativeCxxOperands
   NativeCxxOrder NativeUnrTarget NativeUnrMachine.
-From CppL Require NativeUnrLibrary NativeUnrProgram NativeUnrSource.
+From CppL Require NativeUnrLibrary NativeUnrProgram NativeUnrSource NativeUnrMarks.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -96,6 +96,68 @@ Proof.
     apply Perm. intro. apply any_positions; assumption.
   - apply Pick. intro. apply any_positions; assumption.
 Qed.
+
+(* When a direct call has parameter initialization inside its operands,
+   retain the original index through both the conversion and the call.
+   There may be fewer modes than operands in an unresolved signature. *)
+Definition passing layout marks code modes i r (h : rv -> command) :=
+  match modes with
+  | Some ms =>
+    match nth_error ms i with
+    | Some m => NativeUnrSource.on_hand layout
+        (match code with Some n => NativeUnrMarks.spanning marks n i | None => None end) m r h
+    | None => h r
+    end
+  | None => h r
+  end.
+
+Lemma prepared_position : forall la marks code ms us i,
+  let ws := NativeUnrSource.machine_prepared la marks code i ms us in
+  List.length ws = List.length us /\
+  forall d w, nth_error ws d = Some w ->
+    exists u, nth_error us d = Some u /\
+      forall k, L.act w k = L.act u (fun r =>
+        match nth_error ms d with
+        | Some m => NativeUnrSource.on_hand la
+            (match code with Some n => NativeUnrMarks.spanning marks n (i+d) | None => None end) m r k
+        | None => k r
+        end).
+Proof.
+  intros la marks code ms. induction ms as [|m ms IH]; intros [|u us] i ws;
+    unfold ws; cbn [NativeUnrSource.machine_prepared List.length].
+  - split; [reflexivity|intros [] w; discriminate].
+  - split; [reflexivity|]. intros d w At. exists w. split; [exact At|intros; destruct d; reflexivity].
+  - split; [reflexivity|intros [] w; discriminate].
+  - destruct (IH us (S i)) as [Len Each]. split; [now rewrite Len|].
+    intros [|d] w At.
+    + injection At as <-. exists u. split; [reflexivity|]. rewrite Nat.add_0_r. reflexivity.
+    + destruct (Each d w At) as (v & Source & Act). exists v. split; [exact Source|].
+      rewrite Nat.add_succ_r. exact Act.
+Qed.
+
+Theorem unit_positions : forall A layout marks code modes us (k : list rv -> L.prog A) ret,
+  P (Stuck Control) -> (forall f, (forall n, P (f n)) -> P (Choose f)) ->
+  (forall f, (forall n, P (f n)) -> P (Arrange f)) ->
+  (forall i u, nth_error us i = Some u ->
+    forall h, (forall v, R i v -> P (h v)) ->
+    P (L.act u (fun r => passing layout marks code modes i r h))) ->
+  (forall rs, List.length rs = List.length us -> positions 0 rs -> P (k rs ret)) ->
+  P (NativeUnrSource.parameter_units layout marks code modes us k ret).
+Proof.
+  intros A la marks code [ms|] us k ret Fail ChooseAt ArrangeAt Each Done.
+  2: { apply operand_positions; try assumption. intros i u At.
+       apply indexed_in in At as [_ At]. rewrite Nat.sub_0_r in At. exact (Each _ _ At). }
+  cbn [NativeUnrSource.parameter_units].
+  pose proof (prepared_position la marks code ms us 0) as [Len Convert].
+  set (ws := NativeUnrSource.machine_prepared la marks code 0 ms us) in *.
+  assert (Check : checked_positions (indexed 0 ws)).
+  { intros i w At. apply indexed_in in At as [_ At]. rewrite Nat.sub_0_r in At.
+    destruct (Convert _ _ At) as (u & Source & Act). intros h Next. rewrite Act.
+    apply (Each i u Source h Next). }
+  rewrite <- Len in Done. destruct (L.interfere ws).
+  - apply ChooseAt. intro. apply any_positions; assumption.
+  - exact (turn_positions _ _ 0 _ _ Check Done).
+Qed.
 End Positions.
 
 Lemma at_position : forall R rs i j r, positions R i rs ->
@@ -132,6 +194,75 @@ Qed.
 
 Definition selected (pos : nat) (Q : rv -> Prop) i v := i = pos -> Q v.
 
+Lemma kept_roles : forall skip still one es,
+  List.length (Text.roles_in skip still one es) = List.length es ->
+  filter (fun e => negb (skip e)) es = es.
+Proof.
+  intros skip still one es. induction es as [|e es IH]; [reflexivity|].
+  cbn [Text.roles_in List.length filter]. destruct (skip e).
+  - intro Eq. pose proof (roles_bound skip still one es) as Bound.
+    rewrite Eq in Bound. exact (False_rect _ (Nat.nle_succ_diag_l _ Bound)).
+  - intro Eq. injection Eq as E. cbn [negb]. now rewrite (IH E).
+Qed.
+
+Lemma roles_filter : forall skip still one es,
+  Text.roles_in skip still one es =
+  map (fun e => Text.operand_of e (still e) (one e)) (filter (fun e => negb (skip e)) es).
+Proof.
+  intros skip still one es. induction es as [|e es IH]; [reflexivity|].
+  cbn [Text.roles_in filter]. destruct (skip e); cbn [negb map]; now rewrite IH.
+Qed.
+
+Theorem argument_position : forall la marks code modes A (P : command -> Prop) pos (Q : rv -> Prop)
+   skip still one es (k : list rv -> L.prog A) ret,
+  P (Stuck Control) -> (forall f, (forall n, P (f n)) -> P (Choose f)) ->
+  (forall f, (forall n, P (f n)) -> P (Arrange f)) ->
+  (List.length (Text.roles_in skip still one es) = List.length es ->
+     forall r h, passing la marks code modes pos r h = h r) ->
+  (forall i e, nth_error (filter (fun x => negb (skip x)) es) i = Some e ->
+    forall h, (forall v, P (h v)) -> P (one e (fun r => passing la marks code modes i r h))) ->
+  (forall e, nth_error es pos = Some e -> forall h, (forall v, Q v -> P (h v)) -> P (one e h)) ->
+  (forall rs, List.length rs <= List.length es ->
+    (List.length rs = List.length es -> forall v, nth_error rs pos = Some v -> Q v) ->
+    P (k rs ret)) ->
+  P (Text.parameter_units la marks code modes (Text.roles_in skip still one es) k ret).
+Proof.
+  intros * Fail Pick Perm Kept Others Here Done.
+  set (us := Text.roles_in skip still one es).
+  apply (unit_positions (fun i r => List.length us = List.length es -> selected pos Q i r)
+    P _ la marks code modes us k ret Fail Pick Perm).
+  - intros i u At h Next. unfold us in At. rewrite roles_filter,nth_error_map in At.
+    destruct (nth_error _ i) as [e|] eqn:E; [|discriminate At]. injection At as <-.
+    destruct (Nat.eq_dec (List.length us) (List.length es)) as [Same|Short].
+    + destruct (Nat.eq_dec i pos) as [->|Other].
+      * rewrite (kept_roles _ _ _ _ Same) in E. apply (Here e E).
+        intros v Good. rewrite (Kept Same). apply Next. intros _ _. exact Good.
+      * apply (Others i e E). intro. apply Next. intros _ Eq. contradiction.
+    + apply (Others i e E). intro. apply Next. intro Eq. contradiction.
+  - intros rs Len All. apply Done; [rewrite Len; apply roles_bound|].
+    rewrite Len. intros Same v At. exact (at_position _ _ _ _ _ All At Same eq_refl).
+Qed.
+
+Theorem source_unit_position : forall la marks code modes A (P : command -> Prop) pos (Q : rv -> Prop)
+   skip still one es (k : list rv -> L.prog A) ret,
+  P (Stuck Control) -> (forall f, (forall n, P (f n)) -> P (Choose f)) ->
+  (forall f, (forall n, P (f n)) -> P (Arrange f)) ->
+  (forall i r h, (forall v, P (h v)) -> P (passing la marks code modes i r h)) ->
+  (List.length (Text.roles_in skip still one es) = List.length es ->
+     forall r h, passing la marks code modes pos r h = h r) ->
+  (forall e, In e es -> forall h, (forall v, P (h v)) -> P (one e h)) ->
+  (forall e, nth_error es pos = Some e -> forall h, (forall v, Q v -> P (h v)) -> P (one e h)) ->
+  (forall rs, List.length rs <= List.length es ->
+    (List.length rs = List.length es -> forall v, nth_error rs pos = Some v -> Q v) ->
+    P (k rs ret)) ->
+  P (Text.parameter_units la marks code modes (Text.roles_in skip still one es) k ret).
+Proof.
+  intros * Fail Pick Perm Pass Kept Others Here Done.
+  apply (argument_position _ _ _ _ _ P pos Q _ _ _ _ _ _ Fail Pick Perm Kept); [|exact Here|exact Done].
+  intros i e At h Next. apply nth_error_In,filter_In in At as [InArgs _].
+  apply (Others _ InArgs). intro r. exact (Pass i r h Next).
+Qed.
+
 Theorem source_position : forall A (P : command -> Prop) pos (Q : rv -> Prop)
    skip still one es (k : list rv -> L.prog A) ret,
   P (Stuck Control) -> (forall f, (forall n, P (f n)) -> P (Choose f)) ->
@@ -143,30 +274,8 @@ Theorem source_position : forall A (P : command -> Prop) pos (Q : rv -> Prop)
     P (k rs ret)) ->
   P (L.operands false (Text.roles_in skip still one es) k ret).
 Proof.
-  intros * Fail Pick Perm Others Here Done.
-  set (us := Text.roles_in skip still one es).
-  destruct (Nat.eq_dec (List.length us) (List.length es)) as [Same|Short].
-  - pose proof (roles_exact _ _ _ _ Same) as Exact.
-    apply (operand_positions (selected pos Q) P _ _ _ _ _ Fail Pick Perm).
-    + intros i u Mem. apply indexed_in in Mem as [_ Index]. rewrite Nat.sub_0_r in Index.
-      unfold us in Index. rewrite Exact, nth_error_map in Index.
-      destruct (nth_error es i) as [e|] eqn:E; [|discriminate].
-      injection Index as <-. intros h Next. destruct (Nat.eq_dec i pos) as [->|Other].
-      * apply (Here e E h). intros v Good. apply Next. now intros _.
-      * apply (Others e (nth_error_In _ _ E) h). intro. apply Next.
-        intros Eq. contradiction.
-    + intros rs Len All. apply Done; [rewrite Len, Same; reflexivity|].
-      intros _ v At. exact (at_position _ _ _ _ _ All At eq_refl).
-  - apply (operand_positions (fun _ _ => True) P _ _ _ _ _ Fail Pick Perm).
-    + intros i u Mem h Next.
-      apply indexed_in in Mem as [_ Index]. pose proof (nth_error_In _ _ Index) as Has.
-      assert (Source : exists e, In e es /\ u = Text.operand_of e (still e) (one e)).
-      { unfold us in Has. clear -Has. induction es as [|e es IH]; [contradiction|].
-        cbn [Text.roles_in] in Has. destruct (skip e).
-        - destruct (IH Has) as (x & InX & E). exists x. split; [now right|exact E].
-        - destruct Has as [<-|Has]; [exists e; split; [now left|reflexivity]|].
-          destruct (IH Has) as (x & InX & E). exists x. split; [now right|exact E]. }
-      destruct Source as (e & InE & ->). apply (Others e InE h). intro. apply Next. exact I.
-    + intros rs Len _. apply Done; [rewrite Len; apply roles_bound|].
-      rewrite Len. intro Same. contradiction.
+  intros * Fail Pick Perm.
+  apply (source_unit_position (fun _ => None)
+    (NativeUnrMarks.Marks BinNums.xH [] [] [] []) None None _ P pos Q
+    skip still one es k ret Fail Pick Perm); [intros i r h Next; exact (Next r)|reflexivity].
 Qed.

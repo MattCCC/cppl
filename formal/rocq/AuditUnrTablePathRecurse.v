@@ -2,21 +2,34 @@ From CppL Require NativeUnrTablePathRecurse.
 Print Assumptions NativeUnrTablePathRecurse.variable_method_site
   NativeUnrTablePathRecurse.entered_variable
   NativeUnrTablePathRecurse.enter_singleton
+  NativeUnrTablePathRecurse.enter_prepared
   NativeUnrTablePathRecurse.singleton_client
+  NativeUnrTablePathRecurse.scope_at
   NativeUnrTablePathRecurse.variable_scope
+  NativeUnrTablePathRecurse.client_scope_at
   NativeUnrTablePathRecurse.variable_client
+  NativeUnrTablePathRecurse.begin_variable
   NativeUnrTablePathRecurse.begin_key
+  NativeUnrTablePathRecurse.render_argument
   NativeUnrTablePathRecurse.reach_render
   NativeUnrTablePathRecurse.render_site
   NativeUnrTablePathRecurse.render_marks
+  NativeUnrTablePathRecurse.render_ref_entry
   NativeUnrTablePathRecurse.render_entry
+  NativeUnrTablePathRecurse.render_factor
   NativeUnrTablePathRecurse.render_product
+  NativeUnrTablePathRecurse.render_from
   NativeUnrTablePathRecurse.render_one
   NativeUnrTablePathRecurse.fresh_peek
+  NativeUnrTablePathRecurse.start_render_at
   NativeUnrTablePathRecurse.start_client
   NativeUnrTablePathRecurse.find_stmt_site
+  NativeUnrTablePathRecurse.render_branch
+  NativeUnrTablePathRecurse.rendered_at
   NativeUnrTablePathRecurse.rendered
+  NativeUnrTablePathRecurse.resolve_key
   NativeUnrTablePathRecurse.typed_key
+  NativeUnrTablePathRecurse.install_key
   NativeUnrTablePathRecurse.fill_typed_key
   NativeUnrTablePathRecurse.reach_lookup
   NativeUnrTablePathRecurse.pop_builder

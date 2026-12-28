@@ -59,9 +59,9 @@ Proof.
   - constructor;[exact (named_value_supply E sc env M j bool_name _
       (boolean_lookup E sc env M Scope Clear) eq_refl)|].
     constructor;[now apply named_value_supply|constructor].
-  - apply yields_factory;[exact B|]. intros m Size.
-    exact (term_literal_spec E (RVal (enc_int 1 1)) (RVal (VInt (KI 32) z)) 1 false
-      (KI 32) z M m Size eq_refl eq_refl ltac:(unfold fits_width;lia) Fit).
+  - factory_body.
+    all: apply yields_factory;[exact B|]; intros m Size;
+      eapply term_literal_spec; eauto; first [reflexivity | unfold fits_width;lia].
 Qed.
 
 Theorem positive_literal : forall E sc env M j b, below j M ->

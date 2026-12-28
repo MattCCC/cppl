@@ -67,6 +67,14 @@ Ltac enter_rounding_fold :=
 
 Ltac rounded_primitive_call :=
   lazymatch goal with
+  | |- wp (int_with_rounding _ _ ?args) _ _ _ =>
+      match args with context [V_wide ((?x + ?b) mod ?m - ?b)%Z] =>
+        rewrite (Z.mod_small (x + b) m) by
+          (try rewrite representable_twrap by assumption; unfold fits_wide in *; numerals; lia);
+        rewrite Z.add_simpl_r
+      end
+  | _ => fail
+  end + lazymatch goal with
   | |- wp (?op _ _ _) _ _ _ =>
       let sp := lazymatch op with
       | add_with_rounding => constr:(rounded_kadd_word)

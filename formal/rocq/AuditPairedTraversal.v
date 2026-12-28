@@ -4,3 +4,5 @@ Print Assumptions NativeKernelPairedTraversal.walk_term_run.
 Print Assumptions NativeKernelPairedTraversal.walk_prop_run.
 Print Assumptions NativeKernelPairedTraversal.walk_term_orders.
 Print Assumptions NativeKernelPairedTraversal.walk_prop_orders.
+Print Assumptions NativeKernelPairedTraversal.walk_index.
+Print Assumptions NativeKernelPairedTraversal.walk_units.

@@ -101,3 +101,42 @@ Proof.
   exact (multiply_local_given _ _ _ _ _ _ (RVal (V_wide x)) (RVal (V_wide y))
     Low A eq_refl eq_refl X Y).
 Qed.
+
+(* Preparing a pair of Wide parameters reads either input first. The
+   reference argument is a place, unchanged in all six permutations. *)
+Definition reads_wide (u : NativeUnrLibrary.operand) p :=
+  forall k, NativeUnrLibrary.act u k =
+    NativeUnrLibrary.into kernel_layout (RInt (KI 128)) (RLoc p) (fun v => k (RVal v)).
+
+Lemma wide_argument : forall u p x k E s K rs dst,
+  reads_wide u p -> fetch (memory s) p = Some (V_wide x) -> fits_wide x ->
+  passage E rs (Running (k (RVal (V_wide x))) K s) dst ->
+  passage E rs (Running (act u k) K s) dst.
+Proof.
+  intros * Eval Get Fit Next. rewrite Eval. expose_source.
+  eapply pass_load; [exact Get|reflexivity|reflexivity|]. expose_source.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Fit)).
+  exact Next.
+Qed.
+
+Lemma product_order : forall p q out x y A (l r dst : NativeUnrLibrary.operand)
+    (fn : list rv -> NativeUnrLibrary.prog A) k E s K rs last,
+  reads_wide l p -> reads_wide r q -> (forall h, NativeUnrLibrary.act dst h = h (RLoc out)) ->
+  fetch (memory s) p = Some (V_wide x) -> fetch (memory s) q = Some (V_wide y) ->
+  fits_wide x -> fits_wide y ->
+  passage E rs (Running (fn [RVal (V_wide x);RVal (V_wide y);RLoc out] k) K (tick s)) last ->
+  passage E rs (Running (Choose (fun i => NativeUnrLibrary.in_any_order i [l;r;dst] fn k)) K s) last.
+Proof.
+  intros * L R D First Second X Y Next. apply pass_order. intro n.
+  assert (One : n mod 3 = 0 \/ n mod 3 = 1 \/ n mod 3 = 2)
+    by (pose proof (Nat.mod_upper_bound n 3 ltac:(discriminate)); lia).
+  assert (Two : n / 3 mod 2 = 0 \/ n / 3 mod 2 = 1)
+    by (pose proof (Nat.mod_upper_bound (n/3) 2 ltac:(discriminate)); lia).
+  unfold NativeUnrLibrary.in_any_order. cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered].
+  destruct One as [-> | [-> | ->]]; cbn [NativeCxxOperands.taken_out];
+    destruct Two as [-> | ->]; rewrite Nat.mod_1_r;
+    cbn [NativeCxxOperands.taken_out]; cbv beta iota delta [NativeUnrLibrary.each NativeUnrLibrary.sequel].
+  all: repeat first [rewrite D | eapply (wide_argument l p x _ _ (tick s) _ _ _ L First X)
+                               | eapply (wide_argument r q y _ _ (tick s) _ _ _ R Second Y)].
+  all: exact Next.
+Qed.

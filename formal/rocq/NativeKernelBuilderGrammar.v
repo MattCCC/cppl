@@ -86,7 +86,7 @@ Qed.
 Hypothesis atoms : forall e a, atom e = Some a ->
   fits a /\ supply E sc env M n e (value_of a).
 Hypothesis combines : forall i args a, combine i args = Some a -> Forall fits args ->
-  fits a /\ factory E M n i (map value_of args) (value_of a).
+  fits a /\ factory_units E M n i (map value_of args) (value_of a).
 
 Theorem scan_call_sound : forall d e a, scan_call d e = Some a -> checked_tree d e a.
 Proof.

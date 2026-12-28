@@ -1,4 +1,7 @@
 From CppL Require NativeKernelMagnitudeTiming.
 Print Assumptions NativeKernelMagnitudeTiming.magnitude_timed.
 Print Assumptions NativeKernelMagnitudeTiming.division_timed.
+Print Assumptions NativeKernelMagnitudeTiming.magnitude_unit.
+Print Assumptions NativeKernelMagnitudeTiming.division_agreement.
+Print Assumptions NativeKernelMagnitudeTiming.raw_division_return.
 Print Assumptions NativeKernelMagnitudeTiming.division_return.

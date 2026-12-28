@@ -51,7 +51,7 @@ Proof.
   assert (Arg : gives M (RVal (VInt (KI 32) z)) (VInt (KI 32) (Z.of_nat (Z.to_nat z)))).
   { rewrite Z2Nat.id by lia. reflexivity. }
   unfold fact_arg, variable_call, argument_role. cbn [operand_of act]. rewrite eval_function.
-  cbn [roles_in drops_self operand_of role_of names_object moved_names map operands interfere concerned kind].
+  cbn [filter negb modes_for argument_units roles_in drops_self operand_of role_of names_object moved_names map operands interfere concerned kind].
   cbn [in_turn act eval literal_value]. rewrite Size.
   change (pure (kernel E i [RVal (VInt (KI 32) z)]) M m (eq (index_value z)) only_allocation).
   pose proof (below_later _ _ _ Bound Le) as Now.

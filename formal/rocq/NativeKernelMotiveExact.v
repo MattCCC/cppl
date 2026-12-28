@@ -40,6 +40,10 @@ Proof.
     exists 2. intros d Ge. exact (Read d j Ge).
 Qed.
 
+Lemma motive_call : forall E sc env, recursive_source E sc env motive_id motive_args =
+  operands E false (fact_args E sc env motive_args) (kernel E motive_id).
+Proof. reflexivity. Qed.
+
 Theorem motive_exact : forall E sc env M n w s P,
   motive_frame env M w s P -> below n M ->
   forall order run, arranged rv (fact_args E sc env motive_args) order run ->
@@ -47,7 +51,7 @@ Theorem motive_exact : forall E sc env M n w s P,
     ends (NativeCxxOrderBridge.begun_run (fact_args E sc env motive_args) run (kernel E motive_id))
       (State M n) result.
 Proof.
-  intros * Frame B order run Plan result. unfold recursive_source. rewrite eval_function.
+  intros * Frame B order run Plan result. rewrite motive_call.
   exact (iff_trans (same_depth_exits _ _ _ _ (motive_same_depth E sc env M n w s P Frame B)
       order run Plan (kernel E motive_id) result)
     (iff_sym (NativeCxxOrderBridge.begun_ends rv (fact_args E sc env motive_args) run
@@ -67,7 +71,7 @@ Proof.
   destruct (pure_call_exit _ _ _ _ _ Original (fun _ H => or_introl H)) as [[o End] Good].
   exists o. split;[exact (Good _ End)|].
   assert (Source : ends (recursive_source E sc env motive_id motive_args) (State M n) o).
-  { unfold recursive_source. rewrite eval_function. exact End. }
+  { rewrite motive_call. exact End. }
   split;[exact Source|]. intros order run Plan value.
   rewrite <- (motive_exact E sc env M n w s P Frame B order run Plan value).
   split;[|intros ->;exact Source]. destruct Source as [d R]. intros [h V].

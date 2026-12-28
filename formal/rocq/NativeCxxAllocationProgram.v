@@ -620,26 +620,52 @@ Proof.
   apply Forall_inv in He. destruct He as [_ [Hl _]]. cbn [body_of] in Hl. cbn [forallb escapes_expr] in C. split_guards.
   pieces. apply agree_merge. intros p q. apply agree_chain; [apply agree_closure; assumption | auto with pairs].
 Qed.
+Lemma units_agree : forall ms us us', same_operands us us' ->
+  same_operands (prepared (value_unit left_alloc layout) ms us) (prepared (value_unit right_alloc layout) ms us').
+Proof.
+  intros ms us us' H. revert ms.
+  induction H as [|u u' us us' U H IH]; intros [|m ms]; cbn [prepared]; constructor;
+    first [exact U | exact H | apply IH | idtac].
+  destruct U as (E & X & M). rewrite !unit_shape. split; [destruct m; cbn [value_unit NativeCxxUnits.unit_kind kind]; rewrite E; reflexivity|].
+  split; [|exact M]. cbn [value_unit act].
+  apply agree_chain; [exact X|]. intros r. destruct (pending_view m r); [apply same_execution|]. destruct m; cbn [NativeCxxUnits.settle]; [apply same_execution|].
+  apply agree_chain; [apply agree_into | intros; apply same_execution].
+Qed.
+Lemma agree_units : forall A modes us us' (k k' : list rv -> exec A), same_operands us us' ->
+  (forall rs, agrees depth (k rs) (k' rs)) ->
+  agrees depth (argument_units left_alloc layout modes us k) (argument_units right_alloc layout modes us' k').
+Proof.
+  intros A [ms|] us us' k k' H K; [rewrite !argument_units_order; cbv zeta | cbn [argument_units]; apply agree_operands; assumption].
+  pose proof (units_agree ms _ _ H) as S.
+  rewrite <- (same_interfere _ _ S). destruct (interfere _); [|apply agree_in_turn; assumption].
+  intros s. cbv beta. rewrite turns.
+  refine (agree_in_any_order _ _ _ _ _ _ S _ (State (memory s) (Datatypes.S (next s)))).
+  intros rs. apply agree_spread; assumption.
+Qed.
+
 Lemma call_agreement : forall f es, expression f -> Forall expression es -> evaluates (ECall f es).
 Proof.
   intros f es [Hf [_ Ff]] He. begin_expression.
-  assert (Args : forall k k' : list rv -> exec rv, (forall rs, agrees depth (k rs) (k' rs)) ->
-    agrees depth (operands left_alloc false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval_left call sc env e)) es) k)
-      (operands right_alloc false (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval_right call' sc env' e)) es) k')).
-  { intros k k' K. apply agree_operands; [exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
+  assert (Args : forall modes, forall k k' : list rv -> exec rv, (forall rs, agrees depth (k rs) (k' rs)) ->
+    agrees depth (argument_units left_alloc layout modes (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval_left call sc env e)) es) k)
+      (argument_units right_alloc layout modes (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval_right call' sc env' e)) es) k')).
+  { intros modes k k' K. apply agree_units; [exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
+  assert (Kept : filter (fun e => negb (drops_self env e)) es =
+                 filter (fun e => negb (drops_self env' e)) es)
+    by (apply filter_ext_in; intros e _; rewrite (same_drops env env' e SE); reflexivity).
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i]; try exact (same_execution _ _ undefined).
-  - rewrite !eval_call. look_up SE; no_rule; [apply Args, A|].
+  - rewrite !eval_call. look_up SE; no_rule; [apply (Args None), A|].
     destruct (String.eqb x "std::visit"); [apply visit_agreement; assumption|].
     destruct (String.eqb x "std::ranges::merge"); [apply merge_agreement; assumption|].
     destruct (is_library x && negb (String.eqb x "std::string")).
-    { apply agree_type_arguments; [exact SE|]. intros us. apply Args. auto with pairs. }
-    destruct (resolved N sc (TyName x targs)); no_rule. apply Args; intros rs; pieces.
-  - rewrite !eval_method. cbn [escapes_expr] in C0. apply agree_chain; [apply Ff; assumption|]. intros r. apply Args. auto with pairs.
+    { apply agree_type_arguments; [exact SE|]. intros us. apply (Args None). auto with pairs. }
+    destruct (resolved N sc (TyName x targs)); no_rule. apply (Args None); intros rs; pieces.
+  - rewrite !eval_method. cbn [escapes_expr] in C0. apply agree_chain; [apply Ff; assumption|]. intros r. apply (Args None). auto with pairs.
   - rewrite !eval_arrow_method. cbn [escapes_expr] in C0. apply agree_chain; [apply Ff; assumption|].
-    intros r. apply agree_chain; [auto with pairs|]. intros q. apply Args. auto with pairs.
-  - rewrite !eval_function. apply Args. auto with pairs.
-  - rewrite !eval_member_function. cbn [escapes_expr] in C0. apply agree_chain; [apply Ff; assumption|]. intros r.
-    destruct through; [apply agree_chain; [auto with pairs|]; intros q|]; apply Args; auto with pairs.
+    intros r. apply agree_chain; [auto with pairs|]. intros q. apply (Args None). auto with pairs.
+  - rewrite !eval_function, <- Kept. apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). auto with pairs.
+  - rewrite !eval_member_function, <- Kept. cbn [escapes_expr] in C0. apply agree_chain; [apply Ff; assumption|]. intros r.
+    destruct through; [apply agree_chain; [auto with pairs|]; intros q|]; apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))); auto with pairs.
 Qed.
 
 Lemma declaration_agreement : forall t x i, initializer i -> executes (SDecl t x i).

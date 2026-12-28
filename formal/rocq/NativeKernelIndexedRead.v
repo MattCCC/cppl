@@ -64,8 +64,8 @@ Proof. intros. unfold begun. destruct (free false us), (interfere us); reflexivi
 
 Definition call_replayed E f env es s :=
   forall i d t v,
-    eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-      (scope_of f) env (ECall (EFunction i) es) d s = Some (Returned t v) ->
+    call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+      (scope_of f) env None i es d s = Some (Returned t v) ->
     let us := entry_roles E (kernel E) f env es in
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
@@ -80,7 +80,7 @@ Lemma replay_readers : forall E f env es s,
 Proof.
   intros E f env es s us H i d t v Start us' order Perm. split; [now apply every_order|].
   pose proof (roles_read _ _ _ _ _ H) as Reads. fold us in Reads.
-  rewrite eval_function in Start.
+  unfold call_with_modes in Start. cbn [argument_units] in Start.
   pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
     d s t v Start) as Source.
   intros run Plan. change us' with us in Plan |- *. revert Source Reads.

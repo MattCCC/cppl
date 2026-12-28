@@ -69,11 +69,15 @@ Lemma under_last : forall E sc env k q,
   final_trial (under_prefix E sc env k q) (fact_arg E sc env (increment_call k)).
 Proof. intros. destruct k,q; repeat constructor. Qed.
 
+Definition raw_source E sc env i es :=
+  call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+    (kernel E) sc env None i es.
+
 Theorem under_orders : forall E sc env M k q, under_setup env M k q ->
   let us := fact_args E sc env (under_args k q) in
   exists cutoff, forall d, cutoff <= d -> forall order run, arranged rv us order run ->
   forall j, below j M ->
-    recursive_source E sc env (recursive_prop k) (under_args k q) d (State M j) =
+    raw_source E sc env (recursive_prop k) (under_args k q) d (State M j) =
     run (kernel E (recursive_prop k)) d (begun us (State M j)).
 Proof.
   intros * Setup us. destruct Setup as [A [B [p [i Cell]]]].

@@ -59,7 +59,10 @@ Ltac comparison_entry :=
   | |- wp (indexed_dispatch ?pick ?E _ ?args) ?Q ?X ?s =>
       let comp := eval lazy beta iota zeta delta [comparison_call primitive_body grouped_body indexed_moves]
         in (comparison_call pick E args) in
-      lazymatch comp with context [selected pick _ _] => change (wp comp Q X s) end
+      lazymatch comp with
+      | context [selected pick _ _] => change (wp comp Q X s)
+      | context [in_any_order (turn E _) _ _] => change (wp comp Q X s)
+      end
   end.
 
 Ltac indexed_read_step :=

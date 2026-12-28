@@ -57,6 +57,8 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   Optimize Heap.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   all: udrive IH validate_ok ds L H pl pa.
+  all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
+  all: udrive IH validate_ok ds L H pl pa.
 Qed.
 
 Lemma branch_case_all_elim : forall pick refuse child float_target int_target traversal orders j, child_cases child j ->

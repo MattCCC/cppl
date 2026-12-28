@@ -46,7 +46,7 @@ Definition typed_build F T i args :=
 Lemma extra_build_sound : forall E M n p q T i args v, below n M ->
   gives M (RLoc q) (enc_ty T) -> ty_fits T ->
   extra_build T i args = Some v -> Forall typed_fits args ->
-  typed_fits v /\ factory E M n i (map (typed_result p q) args) (typed_result p q v).
+  typed_fits v /\ factory_units E M n i (map (typed_result p q) args) (typed_result p q v).
 Proof.
   intros * B Read TypeFit H Fit. unfold extra_build in H.
   repeat lazymatch type of H with
@@ -69,7 +69,7 @@ Qed.
 Theorem typed_build_sound : forall E M n p q F T,
   below n M -> gives M (RLoc p) (V_fmt F) -> gives M (RLoc q) (enc_ty T) -> ty_fits T ->
   forall i args v, typed_build F T i args = Some v -> Forall typed_fits args ->
-  typed_fits v /\ factory E M n i (map (typed_result p q) args) (typed_result p q v).
+  typed_fits v /\ factory_units E M n i (map (typed_result p q) args) (typed_result p q v).
 Proof.
   intros * B Format Read Fit i args v H All. unfold typed_build in H.
   destruct (extra_build _ _ _) eqn:Extra.

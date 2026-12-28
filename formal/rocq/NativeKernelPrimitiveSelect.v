@@ -13,13 +13,18 @@ Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 
+(* As in render, Term::primitive reads its IntType on either side of
+   the vector construction. Run that construction just once. *)
+Ltac select_run :=
+  primitive_run; repeat (render_step; primitive_run); try solve [primitive_raise].
+
 Ltac select_begin :=
   primitive_start;
   match goal with F : term_fits ?c /\ term_fits ?x /\ term_fits ?y /\ True |- _ =>
     destruct F as [C [X [Y _]]]; pose proof (tree_compares x y X Y) as TC
   end;
   first [rewrite enc_term_lit in * | rewrite enc_term_prim in * | match goal with H : enc_of_term _ = VObj _ _ |- _ => rewrite H in * end];
-  primitive_run; try solve [primitive_raise].
+  select_run.
 
 Lemma boolean_decided : forall w s b,
   (b = true <-> w = 1 /\ sign_number s = 1) -> same_int 1 false w s = b.
@@ -94,7 +99,7 @@ Proof.
   all: try (match goal with H : Z.of_nat (op_number _) = 7%Z, Ls : Z.of_nat (List.length _) = 1%Z |- wp _ _ _ _ =>
     apply inverted_op in H; subst op'; destruct ts as [|t [|t' ts]]; cbn [List.length] in Ls; try lia;
     destruct C as [Wc [Sc [T _]]];
-    cbn [root member path version List.app map]; primitive_run; try solve [primitive_raise] end).
+    cbn [root member path version List.app map]; select_run end).
   all: select_result; first [rewrite select_unchanged; [select_finish | selected_equality; reflexivity | tauto]
     | cbn [Normalize.select]; selected_equality; select_finish].
 

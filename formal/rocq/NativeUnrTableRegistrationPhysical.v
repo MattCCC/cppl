@@ -17,7 +17,7 @@ From CppL Require Linear LinearConsistency NativeKernelLinearValues NativeKernel
   Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees
   NativeUnrBufferAgreement NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferClient
   NativeUnrBufferEvidence NativeUnrBufferJoin NativeUnrOpaque NativeUnrTableStable
-  NativeUnrTableTurns NativeUnrTableInsertCalls NativeUnrTableQuestions NativeUnrTableSites NativeUnrTableStack.
+  NativeUnrTableTurns NativeUnrTableInsertCalls NativeUnrTableQuestions NativeUnrTableSites NativeUnrTableStack NativeUnrRun.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -232,6 +232,49 @@ Definition registration_response i origin pre base sigma own h M n K a idx addr 
 
 Local Abbreviation table_in := NativeUnrTableSites.table_in.
 
+(* The exact host prefix up to variables_.emplace, or its earlier
+   exceptional exit. Retain the chosen policy on the registration
+   path so its comparator and its caller will use the same picks. *)
+Definition variable_attempt i origin pre initial a C D m action part slot_id root_id vt
+    resume stack addr idx w s u ix :=
+  (exists trail plan sigma own h K state e,
+    let target := (sigma,Unwound e K state) in
+    let final := (actual i,(sigma,NativeUnrBufferHost.PUnwound e K own h)) in
+    host_walk initial trail final /\
+    through_call i origin (table_reply i plan) (pre ++ trail) target /\ client_at i final target) \/
+  exists trail policy sigma own h k K L c fields g marks stop earlier notes res d qs last
+      extra N f r es tau saved,
+    let key := at_cell addr in let index := at_cell idx in let kv := enc_typed w s u in
+    let p := vars a in let call := vars_call a index key k in
+    let start := (sigma,Running call K (State L c)) in
+    let target := (tau,ends (fun _ => k) K (State N f) r) in
+    let ks := Auto key in let vs := Auto index in
+    let enter := TRunning (TCall false T_variables 137
+       [HLoc (Slot (at_cell slot_id));HMove ks;HLoc vs] resume) stack
+       (HStore (State C c) (State L c) (State D m) action part) in
+    host_walk initial trail (at_host i sigma own h call K) /\
+    through_call i origin (table_reply i policy) (pre ++ trail) start /\
+    client_at i (at_host i sigma own h call K) start /\
+    table_in D slot_id root_id vt /\ map_at T_variables (rows vt) g (State L c) p /\
+    fetch L (at_cell a) = Some (VObj C_Builder fields) /\
+    fetch L key = Some kv /\ fetch L index = Some (V_index ix) /\ fits_index ix /\
+    NativeUnrTableInsertCalls.insert_stop (actual i) T_variables L c D m action part ks (eq (Some kv))
+      slot_id root_id vt (HMove ks) (HLoc vs) TReturn (TCaller resume :: stack) marks stop /\
+    picked_walk (actual i) ks vt L p key g c enter marks stop /\
+    picked_stop ks (eq (Some kv)) vt marks stop earlier notes res d /\
+    script ks (cells vt) earlier qs last /\
+    taken_script (actual i) policy L (List.length (cells vt)) p key g c qs last d /\
+    variable_turns (actual i) policy L key vt kv res d f /\
+    (exists body, es = Action Control :: body /\
+      source i (table_reply i policy)
+        (sigma,Running (NativeUnrRun.kernel_enter 137 [RLoc p;RMove key;RLoc index]) [] (State L c)) body
+        (tau,Stopped (NativeUnrTableStack.returned (State N f) r))) /\
+    variable_result (actual i) L a addr vt kv ix g res d extra N f r /\
+    variable_writes own h saved a addr vt kv ix /\
+    through_call i start (table_reply i policy) es target /\
+    through_call i origin (table_reply i policy) ((pre ++ trail) ++ es) target /\
+    client_at i (response_point (actual i) tau own (at_clock saved f) (fun _ => k) K r 0) target.
+
 (* A successful read of the Builder rules out its retirement. The
    count failure that remains between two calls must already be
    visible in the represented solver state. *)
@@ -295,7 +338,9 @@ Theorem registration_physical : forall i base rho owned old resume frames P b pr
   exists xs, List.length xs = List.length (Linear.svars St) /\
     registration_response i origin pre base sigma own h M n K a idx addr frame t ty factors
       kind cur conversion result yes no rest cont ret ix w s op x y fuel
-      cq A B method j gq tree dt pending C D m action part slot_id root_id vars_tree reply_cont stack xs.
+      cq A B method j gq tree dt pending C D m action part slot_id root_id vars_tree reply_cont stack xs /\
+    variable_attempt i origin pre initial a C D m action part slot_id root_id vars_tree
+      reply_cont stack addr idx w s u ix.
 Proof.
   intros * Ow Prior Link Count Steps Client Builder Read Index Fit Ty Apart TKey Factors Other FKey
     OK X Y Ops Table Vars.
@@ -319,18 +364,23 @@ Proof.
   unfold registration_response. cbv zeta. fold u in Input |- *.
   destruct (registration_result i n xs u) as [[f answer] qs] eqn:Cost.
   destruct Input as (es & N & entry & g & Requests & Run & Through & At & Here & Next).
-  exists es,N,entry,g. split; [exact Requests|]. split; [exact Run|]. split; [exact Through|].
-  split; [exact At|]. split; [exact Here|]. destruct answer as [value|err]; [|exact Next].
+  destruct answer as [value|err].
+  2: { split.
+       - exists es,N,entry,g. exact (conj Requests (conj Run (conj Through (conj At (conj Here Next))))).
+       - left. exists es,base,sigma,own,entry,K,(State N f),err. exact (conj Run (conj Through At)). }
   destruct Next as (fs & saved & Cost' & Walk & Path & Ready & Same & Fresh & Tail).
-  exists fs,saved. split; [exact Cost'|]. split; [exact Walk|]. split; [exact Path|].
-  split; [exact Ready|]. split; [exact Same|]. split; [exact Fresh|].
-  unfold granted in Path, Ready, Tail |- *.
-  destruct (serve (actual i) f 0 (term_cost u)) as [err|] eqn:Serve; [exact Tail|].
+  unfold granted in Walk, Path, Ready, Tail |- *.
+  destruct (serve (actual i) f 0 (term_cost u)) as [err|] eqn:Serve.
+  { split.
+    - exists es,N,entry,g. split; [exact Requests|]. split; [exact Run|]. split; [exact Through|].
+      split; [exact At|]. split; [exact Here|]. exists fs,saved.
+      exact (conj Cost' (conj Walk (conj Path (conj Ready (conj Same (conj Fresh Tail)))))).
+    - left. exists (es ++ fs),base,sigma,own,saved,K,(State N (S f)),err. rewrite app_assoc.
+      split; [eapply walks_together; eassumption|exact (conj Path Ready)]. }
   pose proof (registration_copy_heap i origin pre base sigma own h M n K a index addr frame t ty factors
     kind cur follow ret xs w s op x y cq A B method j gq tree dt pending f value qs saved N
     ((pre ++ es) ++ fs) Flow Term (proj2 (quotient_fits _ _ _ _ OK X Y))
     Cost Serve Ready (proj1 Path)) as Put.
-  split; [exact Put|].
   destruct (registered_layout _ _ _ _ _ _ _ _ _ Builder Put)
     as ((g0 & layout & cs & New) & Fuel & Small).
   destruct (registered_variables _ _ _ _ Put) as [Spared Outside].
@@ -349,17 +399,43 @@ Proof.
     slot_id root_id vars_tree vt reply_cont stack
     (proj1 Path) Ready Same Fresh New Read Index Fit Ty Apart TKey Factors Other FKey
     Fuel Small OK X Y Ops Table Depth Rows Fitted Vars) as Executed.
-  unfold physical_copy. cbv zeta.
-  split; [exact One|]. exists g0,layout,cs. split; [exact New|].
   destruct Executed as (vg & marks & stop & earlier & notes & res & d & policy & requests0 & last &
     extra & H & clock & r & trace & tau & written & Stop & Pick & Split & Result & Done &
-    Script & Out & Before & Reach & Placed & Suffix & Paid & Reply & Change & Credit & Rest).
-  exists vg,marks,stop,earlier,notes,res,d,policy,requests0,last,extra,H,clock,r,trace,tau,written.
-  split; [exact Stop|]. split; [exact Pick|]. split; [exact Split|]. split; [exact Result|].
-  split; [exact Done|]. split; [exact Script|]. split; [exact Out|]. split; [exact Before|].
-  split; [exact Reach|]. split; [exact Placed|]. split; [exact Suffix|]. split; [exact Paid|].
-  split; [exact Reply|]. split; [exact Change|]. split; [exact Credit|].
-  split; [exact (variable_successors _ _ _ _ One Credit)|exact Rest].
+    Map & Key & Ix & Taken & Quiet & BodyRun & Script & Out & Before & Reach & Placed & Suffix & Paid &
+    Reply & Change & Credit & Rest).
+  split.
+  { exists es,N,entry,g. split; [exact Requests|]. split; [exact Run|]. split; [exact Through|].
+    split; [exact At|]. split; [exact Here|]. exists fs,saved.
+    split; [exact Cost'|]. split; [exact Walk|]. split; [exact Path|].
+    split; [exact Ready|]. split; [exact Same|]. split; [exact Fresh|]. split; [exact Put|].
+    unfold physical_copy. cbv zeta.
+    split; [exact One|]. exists g0,layout,cs. split; [exact New|].
+    exists vg,marks,stop,earlier,notes,res,d,policy,requests0,last,extra,H,clock,r,trace,tau,written.
+    split; [exact Stop|]. split; [exact Pick|]. split; [exact Split|]. split; [exact Result|].
+    split; [exact Done|]. split; [exact Script|]. split; [exact Out|]. split; [exact Before|].
+    split; [exact Reach|]. split; [exact Placed|]. split; [exact Suffix|]. split; [exact Paid|].
+    split; [exact Reply|]. split; [exact Change|]. split; [exact Credit|].
+    split; [exact (variable_successors _ _ _ _ One Credit)|exact Rest]. }
+  right. destruct Rest as (_ & Call & Returned & End & _).
+  set (v := enc_of_term u). set (K' := Automatic (S f) :: K).
+  set (after := after_variables a index key frame t ty factors kind cur tail cont ret (at_cell (S f))).
+  set (L' := (S f,Cell 0 v) :: N).
+  assert (Builder' : exists fields, fetch L' (at_cell a) = Some (VObj C_Builder fields)).
+  { unfold L'. rewrite NativeCxxLogic.fetch_there.
+    - eexists. exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ New).
+    - exact (Nat.lt_neq _ _ (running_below _ _ _ _ _ _ _ _ Ready _ _ New)). }
+  destruct Builder' as (fields' & Have).
+  exists (es ++ fs ++ [BeginCell v;Action Control]),policy,(fun z => sigma (S z)),own,
+    (NativeUnrBufferClient.declared v saved),after,K',L',(S (S f)),fields',vg,marks,stop,earlier,
+    notes,res,d,requests0,last,extra,H,clock,r,trace,tau,written.
+  rewrite !app_assoc. split.
+  - eapply walks_together; [eapply walks_together; [exact Run|exact Walk]|exact Before].
+  - split; [exact Reach|]. split; [exact Placed|]. split; [exact Table|]. split; [exact Map|].
+    split; [exact Have|]. split; [exact Key|]. split; [exact Ix|]. split; [exact Fit|].
+    split; [exact Stop|]. split; [exact Pick|]. split; [exact (conj Split (conj Result Done))|].
+    split; [exact Script|]. split; [exact Taken|]. split; [exact Quiet|]. split; [exact BodyRun|].
+    split; [exact Reply|].
+    exact (conj Change (conj Call (conj Returned End))).
 Qed.
 
 (* The constructor has no allocated nodes. A changed input therefore
@@ -442,7 +518,9 @@ Theorem first_physical : forall i rho owned old resume finish stack P b pc pl ps
       registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         (slot area) (local_store area) (node_store area) (call_number area) (claim_number area)
-        0 Leaf [] 0 C (memory nodes) (next nodes) action part 1 0 Leaf reply_cont calls xs.
+        0 Leaf [] 0 C (memory nodes) (next nodes) action part 1 0 Leaf reply_cont calls xs /\
+      variable_attempt i begin pre at_site a C (memory nodes) (next nodes) action part 1 0 Leaf
+        reply_cont calls addr idx w s u ix.
 Proof.
   intros * Ow Client Ctx Span Lim v a after call frames begin area nodes.
   destruct (counted_birth i rho owned old resume finish stack P b pc pl ps goal facts mode current

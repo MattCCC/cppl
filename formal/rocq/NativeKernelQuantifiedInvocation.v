@@ -42,7 +42,7 @@ Qed.
 
 Lemma under_direct : forall E sc env M k q, under_setup env M k q ->
   forall j, below j M -> same_tail (State M j)
-    (recursive_source E sc env (recursive_prop k) (under_args k q))
+    (raw_source E sc env (recursive_prop k) (under_args k q))
     (fun d s => in_turn false (under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)])
       (kernel E (recursive_prop k)) d
       (begun (under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)]) s)).
@@ -85,7 +85,9 @@ Proof.
   destruct (under_in_turn E sc env M k q p b i P Setup) as [x [Fetch Turn]].
   exists x. split;[exact Fetch|]. intros j B.
   destruct (under_direct E sc env M k q Ready j B) as [m Direct].
-  exists (2+m). intros d D. rewrite (Direct d ltac:(lia)). cbv beta.
+  exists (2+m). intros d D.
+  rewrite (prepared_under E sc env M k q (nested_ready_frame _ _ _ _ _ _ _ _ Setup)
+    d j ltac:(lia) B), (Direct d ltac:(lia)). cbv beta.
   destruct (begun_state (under_prefix E sc env k q ++ [fact_arg E sc env (increment_call k)]) M j)
     as [j' [-> _]].
   exact (Turn j' d ltac:(lia)).

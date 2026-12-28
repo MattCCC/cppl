@@ -34,6 +34,8 @@ Print Assumptions NativeKernelNormalizationLeaves.fetch_drop.
 Print Assumptions NativeKernelNormalizationLeaves.fetch_root_below.
 Print Assumptions NativeKernelNormalizationLeaves.fetch_through.
 Print Assumptions NativeKernelNormalizationLeaves.fetch_update_off.
+Print Assumptions NativeKernelNormalizationLeaves.float_parameter.
+Print Assumptions NativeKernelNormalizationLeaves.int_parameter.
 Print Assumptions NativeKernelNormalizationLeaves.lookup_drop.
 Print Assumptions NativeKernelNormalizationLeaves.lookup_update_at.
 Print Assumptions NativeKernelNormalizationLeaves.lookup_update_off.
@@ -42,9 +44,15 @@ Print Assumptions NativeKernelNormalizationLeaves.norm_fprim.
 Print Assumptions NativeKernelNormalizationLeaves.norm_lit.
 Print Assumptions NativeKernelNormalizationLeaves.norm_prim.
 Print Assumptions NativeKernelNormalizationLeaves.norm_var.
+Print Assumptions NativeKernelNormalizationLeaves.primitive_entry_source.
+Print Assumptions NativeKernelNormalizationLeaves.primitive_five.
+Print Assumptions NativeKernelNormalizationLeaves.primitive_three.
 Print Assumptions NativeKernelNormalizationLeaves.stepped_self.
 Print Assumptions NativeKernelNormalizationLeaves.stepped_update.
+Print Assumptions NativeKernelNormalizationLeaves.terms_exact.
 Print Assumptions NativeKernelNormalizationLeaves.update_head.
+Print Assumptions NativeKernelNormalizationLeaves.vector_parameter.
+Print Assumptions NativeKernelNormalizationLeaves.wp_primitive_entry.
 
 From CppL Require NativeKernelNormalizationNodes.
 Print Assumptions NativeKernelNormalizationNodes.norm_proj.

@@ -342,10 +342,17 @@ Proof.
   - intros (_ & Same & _). now left.
 Qed.
 
+(* The comparator traversal and the second consultation of a granted
+   miss use the same policy. Keep both pieces for the scheduled host. *)
+Definition variable_turns E policy M key t kv (res : ending (nat * bool)) d f :=
+  forall (j : nat) P, res = Normal (j,false) -> serve E d 0 (row_need T_variables) = None ->
+    assign false M key (moved_from kv) = Some P ->
+    settles (turning E policy) (List.length (rows t)) (State P (S d)) (State P f).
+
 (* The comparison trace is the one selected on this execution. On a
    miss the key is moved only after serving the row request. A refusal
    or a comparator exception preserves the input heap exactly. *)
-Theorem variables_report : forall E M c a addr i ix fields w s u t g ks X ms res d base,
+Theorem variables_policy : forall E M c a addr i ix fields w s u t g ks X ms res d base,
   let p := vars a in let key := at_cell addr in let kv := enc_typed w s u in
   let order := key_order C_TypedTermOrder in
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
@@ -356,6 +363,8 @@ Theorem variables_report : forall E M c a addr i ix fields w s u t g ks X ms res
     let trace := search_trace E M (List.length (cells t)) p key g c qs last d in
     let requests := request_suffix trace tail in
     outside c f base policy /\ c <= f /\ script ks (cells t) ms qs last /\
+    taken_script E policy M (List.length (cells t)) p key g c qs last d /\
+    variable_turns E policy M key t kv res d f /\
     variable_result E M a addr t kv ix g res d tail N f r /\
     (forall rs, requests rs -> NativeUnrTableStack.charged E r rs) /\
     reports (turning E policy) (Invoke 137 [RLoc p; RMove key; RLoc (at_cell i)])
@@ -385,7 +394,9 @@ Proof.
   destruct res as [[j [|]]|e].
   - destruct (Pick base) as (policy & Out & Use).
     exists policy,qs,last,[],M,d,(Normal (put_answer (stamped g p) j false)).
-    split; [exact Out|]. split; [exact Le|]. split; [exact Script|]. split; [repeat split; reflexivity|].
+    split; [exact Out|]. split; [exact Le|]. split; [exact Script|].
+    split; [exact (proj1 (Use policy (fun _ _ => eq_refl)))|]. split; [intros z P Bad; discriminate|].
+    split; [repeat split; reflexivity|].
     split; [intros rs _ err Bad; discriminate|].
     apply Call; [exact (proj2 (Use policy (fun _ _ => eq_refl)))|].
     exact (library_put_there _ _ _ T_variables order p (RMove key) (obtain (RLoc (at_cell i)))
@@ -394,7 +405,10 @@ Proof.
     destruct (serve E d 0 cost) as [e|] eqn:Serve.
     + destruct (Pick base) as (policy & Out & Use).
       exists policy,qs,last,[(d,0,cost)],M,(S d),(Thrown e).
-      split; [intros z Z; apply Out; lia|]. split; [lia|]. split; [exact Script|]. split.
+      split; [intros z Z; apply Out; lia|]. split; [lia|]. split; [exact Script|].
+      split; [exact (proj1 (Use policy (fun _ _ => eq_refl)))|]. split.
+      { intros z P _ Grant. fold cost in Grant. rewrite Serve in Grant. discriminate. }
+      split.
       { unfold variable_result. fold cost. rewrite Serve. repeat split; reflexivity. }
       split.
       * intros rs (first & _ & ->) exception Eq Storage. injection Eq as <-.
@@ -419,7 +433,10 @@ Proof.
         as (N & Put & _ & Rest).
       exists policy,qs,last,[(d,0,cost)],N,after,(Normal (put_answer (stamped (S g) p) j true)).
       split; [intros z Z; unfold after in Z; rewrite Out,Outer by lia; reflexivity|].
-      split; [unfold after;lia|]. split; [exact Script|]. split.
+      split; [unfold after;lia|]. split; [exact Script|].
+      split; [exact (proj1 (Use policy (fun _ _ => eq_refl)))|]. split.
+      { intros z R _ _ Store. change (assign false M key (moved_from kv) = Some P) in Move. rewrite Move in Store. injection Store as <-. exact St. }
+      split.
       { unfold variable_result. fold cost. rewrite Serve. repeat split; try reflexivity.
         exists P. exact (conj Move Put). }
       split; [intros rs _ err Bad; discriminate|].
@@ -432,9 +449,35 @@ Proof.
       * exact (coerce_int (KU 32) _ (index_kind ix Fit)).
   - destruct (Pick base) as (policy & Out & Use).
     exists policy,qs,last,[],M,d,(Thrown e).
-    split; [exact Out|]. split; [exact Le|]. split; [exact Script|]. split; [repeat split; reflexivity|].
+    split; [exact Out|]. split; [exact Le|]. split; [exact Script|].
+    split; [exact (proj1 (Use policy (fun _ _ => eq_refl)))|]. split; [intros z P Bad; discriminate|].
+    split; [repeat split; reflexivity|].
     split; [intros rs Cost; exact (charged_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Search Script Cost)|].
     apply Call; [exact (proj2 (Use policy (fun _ _ => eq_refl)))|repeat split; reflexivity].
+Qed.
+
+Theorem variables_report : forall E M c a addr i ix fields w s u t g ks X ms res d base,
+  let p := vars a in let key := at_cell addr in let kv := enc_typed w s u in
+  let order := key_order C_TypedTermOrder in
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M key = Some kv -> fetch M (at_cell i) = Some (V_index ix) -> fits_index ix ->
+  map_at T_variables (rows t) g (State M c) p ->
+  search_result ks X t ms res -> search_leads E ks t M p key g c ms res d ->
+  exists policy qs last tail N f r,
+    let trace := search_trace E M (List.length (cells t)) p key g c qs last d in
+    let requests := request_suffix trace tail in
+    outside c f base policy /\ c <= f /\ script ks (cells t) ms qs last /\
+    variable_result E M a addr t kv ix g res d tail N f r /\
+    (forall rs, requests rs -> NativeUnrTableStack.charged E r rs) /\
+    reports (turning E policy) (Invoke 137 [RLoc p; RMove key; RLoc (at_cell i)])
+      (State M c) requests (State N f) r.
+Proof.
+  intros E M c a addr i ix fields w s u t g ks X ms res d base p key kv order
+    Builder Read Index Fit Map Search Leads.
+  destruct (variables_policy E M c a addr i ix fields w s u t g ks X ms res d base
+    Builder Read Index Fit Map Search Leads)
+    as (policy & qs & last & tail & N & f & r & Out & Earlier & Script & _ & _ & Rest).
+  exists policy,qs,last,tail,N,f,r. exact (conj Out (conj Earlier (conj Script Rest))).
 Qed.
 
 Lemma recording_frame : forall M N a addr t kv ix c fields,

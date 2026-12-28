@@ -77,3 +77,46 @@ Proof.
   eapply unchanged_order;[exact Read|exact Name|exact Cell|].
   intros j Le. exact (walk_prop_run E env M k b z i g p P j Scope Get Fit (below_later _ _ _ B Le)).
 Qed.
+
+Lemma walk_index : forall E sc env M e b h,
+  named_argument E sc env M e (RLoc b) -> fetch M b = Some (V_index h) -> fits_index h ->
+  forall j, let u := value_unit E kernel_layout (fact_arg E sc env e)
+    (NativeCxxUnits.ByValue (RInt (KU 32))) in
+  ends (act u) (State M j) (Returned (State M j) (RVal (V_index h))).
+Proof.
+  intros * [_ Read] Get Fit j u. exists 0. intros d _.
+  unfold u. cbn [value_unit NativeCxxUnits.unit_of act]. unfold chain at 1. rewrite Read.
+  cbv beta iota zeta delta [NativeCxxUnits.settle chain].
+  rewrite (index_conversion E M j (RLoc b) (KU 32) (Z.of_nat h) Get). cbv beta iota.
+  rewrite (convert_in_kind (KU 32) (Z.of_nat h)); [reflexivity|].
+  apply in_range. cbn [lowest highest]. unfold fits_index in Fit. numerals. lia.
+Qed.
+
+Lemma walk_units : forall A E sc env M k z i e p id n r (o : option A) enc fit,
+  let u := value_unit E kernel_layout (fact_arg E sc env e) NativeCxxUnits.ByReference in
+  let v := value_unit E kernel_layout (fact_arg E sc env (EId (param_name k) []))
+    (match k with LiftBody => NativeCxxUnits.ByValue (RInt (KU 32))
+      | ReplaceBody => NativeCxxUnits.ByReference end) in
+  let w := value_unit E kernel_layout (fact_arg E sc env (EId (under_name k) []))
+    (NativeCxxUnits.ByValue (RInt (KU 32))) in
+  field_read E sc env M e p -> binder_cell env M k z i ->
+  (forall j, ends (act v) (State M j) (Returned (State M j) r)) ->
+  (forall j, n <= j ->
+    checked_run (kernel E id [RLoc p;r;RVal (V_index i)]) M j o enc fit) ->
+  checked_run (operands E false [u;v;w] (kernel E id)) M n o enc fit.
+Proof.
+  intros * [_ [Empty Read]] Cell Param Body.
+  refine (proj1 (checked_operands A E M n id [u;v;w] o enc fit
+    [eq (RLoc p);eq r;eq (RVal (V_index i))] _ _ _)).
+  - constructor.
+    + apply fixed_argument. intros j Le. destruct (Read j) as [d R]. exists d. intros.
+      unfold u. rewrite <- reference_action. now apply R.
+    + constructor; [apply fixed_argument;intros;apply Param|]. constructor;[|constructor].
+      apply fixed_argument. intros j Le. exact (walk_index E sc env M _ z i
+        (increment_parameter E sc env M k z i Cell) (proj1 (proj2 Cell)) (proj2 (proj2 Cell)) j).
+  - unfold u,v,w,fact_arg,argument_role. destruct k;
+      cbn [all_spent spent operand_of value_unit NativeCxxUnits.unit_of]; now rewrite Empty.
+  - intros j rs Le Values.
+    destruct (checked_values_three _ _ _ _ Values) as (x & y & a & -> & <- & <- & <-).
+    exact (Body j Le).
+Qed.

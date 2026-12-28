@@ -111,13 +111,14 @@ Proof.
   exists (pre ++ body),final. split; [exact (truns_trans _ _ _ _ _ _ _ _ _ Prefix Walk)|exact End].
 Qed.
 
-(* This is the frame of finish_one after binding the two copies of
-   the constant and the empty constraint, just before emplace_back. *)
+(* The caller binds the first copy at n. The choice of argument
+   order uses S n before finish binds its copy and the empty
+   constraint, just before emplace_back. *)
 Definition row_input M n x :=
   let blank := VObj C_LinearConstraint
     [(F_terms,VVec (RPair (RInt (KU 32)) (RInt (KI 128))) []);(F_constant,V_wide 0)] in
-  State ((S (S n),Cell 0 blank)::(S n,Cell 0 (V_wide x))::(n,Cell 0 (V_wide x))::M)
-    (S (S (S n))).
+  State ((S (S (S n)),Cell 0 blank)::(S (S n),Cell 0 (V_wide x))::(n,Cell 0 (V_wide x))::M)
+    (S (S (S (S n)))).
 
 Definition scans E h q ix z ns r after :=
   exists M n a b cs g p extra x events,

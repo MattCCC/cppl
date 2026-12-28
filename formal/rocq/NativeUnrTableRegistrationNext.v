@@ -221,7 +221,7 @@ Proof.
   exact (map_fetch _ _ _ _ _ (New 0)).
 Qed.
 
-Theorem record_return : forall E M n D m op j a addr idx w s u ix g slot gen t start K ms y
+Theorem recorded_search : forall E M n D m op j a addr idx w s u ix g slot gen t start K ms y
     pre ns res d extra N f r,
   let kv := enc_typed w s u in
   let ks := key_by addr in
@@ -234,6 +234,7 @@ Theorem record_return : forall E M n D m op j a addr idx w s u ix g slot gen t s
   picked_walk E ks t M (vars a) (at_cell addr) g n start ms y ->
   picked_stop ks X t ms y pre ns res d ->
   variable_result E M a addr t kv ix g res d extra N f r ->
+  wanted (notes_of ms) = extra /\
   variable_exit E t M a addr ix kv g n start ms K D m slot gen N f r.
 Proof.
   intros * Input Low Key Apart Index Fit Stop Walk Which Reply.
@@ -243,6 +244,7 @@ Proof.
   - assert (Hit : search_result ks X t ms (Normal (i,true))) by (exists b; exact Found).
     destruct (selected_result _ _ _ _ _ _ _ _ _ Which ms [] _ (next C)
       (conj (eq_sym (app_nil_r _)) (conj Hit (or_introl (conj eq_refl eq_refl))))) as [<- <-].
+    split; [rewrite (proj1 (result_unique _ _ _ _ _ Hit)); exact (eq_sym (proj1 Reply))|].
     destruct Reply as (_ & -> & -> & ->).
     exists (given C M n2 D m op j),t,(Normal (NativeUnrTableInsertCalls.present b)),g.
     split; [exact Walk|]. split; [exact (proj1 (put_handed _ _ _ _ (descent_here _ _ _ _ _ _ Found)))|].
@@ -252,6 +254,7 @@ Proof.
   - assert (Fail : search_result ks X t ms (Thrown e)) by exact Failed.
     destruct (selected_result _ _ _ _ _ _ _ _ _ Which ms [] _ (next C)
       (conj (eq_sym (app_nil_r _)) (conj Fail (or_introl (conj eq_refl eq_refl))))) as [<- <-].
+    split; [rewrite (proj1 (result_unique _ _ _ _ _ Fail)); exact (eq_sym (proj1 Reply))|].
     destruct Reply as (_ & -> & -> & ->).
     exists (given C M n2 D m op j),t,(Thrown e),g.
     split; [exact Walk|]. split; [reflexivity|]. split; [exact Input|].
@@ -260,6 +263,7 @@ Proof.
     destruct (selected_result _ _ _ _ _ _ _ _ _ Which ms
       [Acquired (next C) (row_need T_variables) (Some e)] _ (next C)
       (conj eq_refl (conj NotFound (or_intror (ex_intro _ _ (ex_intro _ _ eq_refl)))))) as [<- <-].
+    split; [rewrite notes_of_app, (proj1 (result_unique _ _ _ _ _ NotFound)); exact (eq_sym (proj1 Reply))|].
     unfold variable_result in Reply. rewrite Serve in Reply. destruct Reply as (_ & -> & -> & ->).
     exists (given (tick C) M n2 D m op j),t,(Thrown e),g.
     split; [exact Walk|]. split; [reflexivity|]. split; [exact Input|].
@@ -268,6 +272,7 @@ Proof.
     destruct (selected_result _ _ _ _ _ _ _ _ _ Which ms
       [Acquired (next C) (row_need T_variables) None] _ (next C)
       (conj eq_refl (conj NotFound (or_intror (ex_intro _ _ (ex_intro _ _ eq_refl)))))) as [<- <-].
+    split; [rewrite notes_of_app, (proj1 (result_unique _ _ _ _ _ NotFound)); exact (eq_sym (proj1 Reply))|].
     unfold variable_result in Reply. rewrite Serve in Reply.
     destruct Reply as (_ & -> & -> & P & Move & Commit).
     assert (Copy : fetch P (at_cell idx) = Some (V_index ix)).
@@ -290,6 +295,26 @@ Proof.
            apply in_map_iff. exists (kv,V_index ix). split; [reflexivity|].
            apply NativeCxxMaps.in_insert_at. now left.
         -- right. exists i. split; [exact Next|]. split; [exact Cells|]. split; [exact Rows|]. now rewrite Client.
+Qed.
+
+Theorem record_return : forall E M n D m op j a addr idx w s u ix g slot gen t start K ms y
+    pre ns res d extra N f r,
+  let kv := enc_typed w s u in
+  let ks := key_by addr in
+  let X := eq (Some kv) in
+  variable_link a M D m slot gen t ->
+  NativeCxxLogic.below n M -> fetch M (at_cell addr) = Some kv -> a <> addr ->
+  fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
+  insert_stop E T_variables M n D m op j ks X slot gen t
+    (HMove ks) (HLoc (key_by idx)) TReturn K ms y ->
+  picked_walk E ks t M (vars a) (at_cell addr) g n start ms y ->
+  picked_stop ks X t ms y pre ns res d ->
+  variable_result E M a addr t kv ix g res d extra N f r ->
+  variable_exit E t M a addr ix kv g n start ms K D m slot gen N f r.
+Proof.
+  intros * Input Low Key Apart Index Fit Stop Walk Which Reply.
+  exact (proj2 (recorded_search E M n D m op j a addr idx w s u ix g slot gen t start K ms y
+    pre ns res d extra N f r Input Low Key Apart Index Fit Stop Walk Which Reply)).
 Qed.
 
 Lemma variable_sibling : forall a q M b v N,
@@ -378,7 +403,7 @@ Proof.
     set (after := frame_at a N n (has_level (S r))).
     change (frame_at a N n (has_level (S r))) with after in Use.
     unfold division_after in Use. cbv zeta in Use.
-    destruct (serve (actual i) (S (S (next after))) 0 (vector_copy x y)).
+    destruct (serve (actual i) (S (next after)) 0 (vector_copy x y)).
     { destruct Use as (events & entry & _ & _ & Run & _). eapply thrown_before. exact Run. }
     destruct (serve (actual i) (key_clock (next after)) 0 (quotient_copy w s x y)).
     { destruct Use as (events & entry & _ & _ & Run & _). eapply thrown_before. exact Run. }
@@ -600,6 +625,8 @@ Theorem next_pair : forall i origin a pending D m slot_id root_id vars_tree,
       registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         cq A B method j gq tree dt pending C D m action part slot_id root_id vars_tree reply_cont calls xs /\
+      variable_attempt i begin pre at_site a C D m action part slot_id root_id vars_tree
+        reply_cont calls addr idx w s u ix /\
       registration_end i begin a pending C D m action part slot_id root_id vars_tree
         reply_cont calls addr idx w s u ix.
 Proof.
@@ -637,13 +664,13 @@ Proof.
     ix w s op x y factor ds L G fuel St cq A B method j gq tree dt gen pending
     C D m action part slot_id root_id vars_tree reply_cont calls
     Ow At Link Count Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
-    OK X Y Ops Table Vars) as [Damage|[Short|(xs & Len & Run)]].
+    OK X Y Ops Table Vars) as [Damage|[Short|(xs & Len & Run & Attempt)]].
   - now left.
   - right. left. split; [|exact Short].
     destruct (builder_variables _ _ _ _ _ _ _ _ Builder Vars)
       as (ys & keys & fields & _ & _ & _ & _ & Size & Limit & _). now rewrite <- Size.
   - right. right. exists xs. split; [exact Len|]. split; [exact (conj Table (conj Below Vars))|].
-    split; [exact Run|].
+    split; [exact Run|]. split; [exact Attempt|].
     eapply carry_response; [|exact (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder)|
       exact Read|exact Index|exact Fit|exact Run].
     exact (conj Table (conj Below Vars)).
@@ -759,6 +786,8 @@ Theorem first_pair : forall i rho owned old resume finish stack P b pc pl ps goa
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         (slot area) (local_store area) (node_store area) (call_number area) (claim_number area)
         0 Leaf [] 0 C (memory nodes) (next nodes) action part 1 0 Leaf reply_cont calls xs /\
+      variable_attempt i begin pre at_site a C (memory nodes) (next nodes) action part 1 0 Leaf
+        reply_cont calls addr idx w s u ix /\
       registration_end i begin a 0 C (memory nodes) (next nodes) action part 1 0 Leaf
         reply_cont calls addr idx w s u ix /\ recorded_registration i begin a 0 1 0.
 Proof.
@@ -771,7 +800,7 @@ Proof.
   destruct (First base pre sigma own h M n K addr idx frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
     C action part reply_cont calls Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
-    OK X Y Ops) as [Prior|[Prior|(xs & Len & Run)]].
+    OK X Y Ops) as [Prior|[Prior|(xs & Len & Run & Attempt)]].
   - now left.
   - now right; left.
   - assert (Empty : map_at T_variables [] 0 after (vars a)).
@@ -785,7 +814,7 @@ Proof.
     exists xs. split; [exact Len|].
     destruct (divisions_header (header_storage (S a)) (NativeCxxLogic.below_nil 0)) as [_ Low].
     destruct (divisions_header _ Low) as [Table Below].
-    split; [exact (conj Table (conj Below Vars))|]. split; [exact Run|].
+    split; [exact (conj Table (conj Below Vars))|]. split; [exact Run|]. split; [exact Attempt|].
     assert (End : registration_end i begin a 0 C (memory nodes) (next nodes) action part
       1 0 Leaf reply_cont calls addr idx w s u ix).
     { eapply carry_response; [|exact (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder)|

@@ -70,7 +70,8 @@ Qed.
 Theorem scale_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M j t v, below j M -> scale_ready id f (i,es) env (State M j) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -83,5 +84,9 @@ Proof.
     destruct Bind as [ptr [factor Bind]].
     destruct (scaled_execution E (scope_of f) env M j _ _ Bind (Returned t v)) as [S All].
     intros us order Perm. split;[now apply every_order|].
-    intros run Plan. exact (proj2 (All order run Plan) (proj1 S Src)).
+    intros run Plan. apply (proj2 (All order run Plan)).
+    destruct (NativeCxxOrderBridge.operands_arranged rv E (fact_args E (scope_of f) env scale_args)
+      (kernel E scaled_id) (State M j) eq_refl) as (order' & run' & Plan' & Eq).
+    apply (proj1 (All order' run' Plan')). destruct Src as [m Src]. exists m. intros d Large.
+    rewrite <- Eq. apply Src. exact Large.
 Qed.

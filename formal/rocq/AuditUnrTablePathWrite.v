@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTablePathWrite.
+Print Assumptions NativeUnrTablePathWrite.splice_length
+  NativeUnrTablePathWrite.variable_stores
+  NativeUnrTablePathWrite.reported_position
+  NativeUnrTablePathWrite.variable_response
+  NativeUnrTablePathWrite.receive_variable
+  NativeUnrTablePathWrite.selected_write
+  NativeUnrTablePathWrite.variables_picks
+  NativeUnrTablePathWrite.same_body
+  NativeUnrTablePathWrite.registration_write
+  NativeUnrTablePathWrite.repeated_write.

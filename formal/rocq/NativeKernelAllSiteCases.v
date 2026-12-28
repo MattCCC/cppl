@@ -89,7 +89,8 @@ Proof.
 Qed.
 
 Definition returned_in_order E f env M n i es :=
-  forall t y, ends (recursive_source E (scope_of f) env i es) (State M n) (Returned t y) ->
+  forall t y, ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M n) (Returned t y) ->
     let us := entry_roles E (kernel E) f env es in
     forall order, Permutation order us ->
       (exists run, arranged rv us order run) /\
@@ -98,7 +99,8 @@ Definition returned_in_order E f env M n i es :=
 
 Theorem ordered_result_unique : forall E f env M n i es,
   returned_in_order E f env M n i es ->
-  forall t y, ends (recursive_source E (scope_of f) env i es) (State M n) (Returned t y) ->
+  forall t y, ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M n) (Returned t y) ->
   forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
     forall o, ends (run (kernel E i))
       (NativeCxxOrderBridge.started (entry_roles E (kernel E) f env es) (State M n)) o <->

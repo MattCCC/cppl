@@ -32,6 +32,7 @@ Proof.
   destruct (FloatKernel.classify (model G) x) eqn:Cx; try specialize (Ox eq_refl).
   all: try pose proof (kconvert_fin_range G F (FloatKernel.fsign (model G) x) _ _ Ox) as Rk.
   all: destruct G, F; numerals; enter; repeat bind; drive.
+  all: try (progress finite_units; drive).
   all: leaf; unfold FloatKernel.kconvert; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kconvert_spec : kernel_specs.

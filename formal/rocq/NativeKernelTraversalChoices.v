@@ -38,12 +38,15 @@ Qed.
 
 Lemma chosen_operand : forall A E sc env M n id es u (o : option A) enc fit,
   scheduled_child E sc env id es u ->
-  (forall j, n <= j -> ordered_checked E M j id (fact_args E sc env es) o enc fit) ->
+  (forall j, n <= j ->
+    checked_run (recursive_source E sc env id es) M j o enc fit /\
+    all_orders (fact_args E sc env es) (kernel E id)
+      (returns M j (computes o enc fit)) (returns M j (overflows o)) (State M j)) ->
   checked_operand M n u o enc fit.
 Proof.
   intros * Child Orders j Le. destruct Child as [|order run Plan].
   - exact (proj1 (Orders j Le)).
-  - exact (checked_permutation _ _ _ _ _ _ _ _ _ (Orders j Le) order run Plan).
+  - exact (proj2 (proj2 (Orders j Le) order (arrangement_permutation _ _ _ _ Plan)) run Plan).
 Qed.
 
 Definition branch_child E sc env k c rhs :=

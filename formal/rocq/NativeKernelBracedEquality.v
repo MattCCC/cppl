@@ -45,11 +45,12 @@ Qed.
 
 Lemma braced_equality_factory : forall E M n T x y,
   below n M -> ty_fits T -> term_fits x -> term_fits y ->
-  factory E M n equation_id
+  factory_units E M n equation_id
     [RVal (enc_ty T);RVal (enc_of_term x);RVal (enc_of_term y)] (RVal (enc_of_prop (PEq T x y))).
 Proof.
-  intros * B Ty X Y. apply yields_factory;[exact B|]. intros j Fresh.
-  exact (proposition_equality_spec E (RVal (enc_ty T)) (RVal (enc_of_term x))
+  intros * B Ty X Y. factory_body.
+  all: apply yields_factory;[exact B|]; intros j Fresh;
+    exact (proposition_equality_spec E (RVal (enc_ty T)) (RVal (enc_of_term x))
     (RVal (enc_of_term y)) T x y M j Fresh eq_refl eq_refl eq_refl Ty X Y).
 Qed.
 

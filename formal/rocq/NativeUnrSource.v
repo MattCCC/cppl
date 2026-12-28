@@ -32,6 +32,7 @@ From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeC
   NativeUnrLibrary.
 From CppL Require NativeUnrMarks.
 Module Marks := NativeUnrMarks.
+From CppL Require NativeCxxUnits.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope prog_scope.
@@ -481,6 +482,44 @@ Definition handed (sc : scope) (env : links) (i : positive) (es : list expr) : B
               :: digits es bs
         | _, _ => []
         end%list) (filter (fun e => negb (drops_self env e)) es) (Marks.spans_of M i)).
+Definition conversion_code (sc : scope) (env : links) (i : positive) (es : list expr) : option BinNums.N :=
+  if existsb (fun b => b) (Marks.spans_of M i) then Some (handed sc env i es) else None.
+
+Definition on_hand (stack_layout : sym -> option (list (sym * rty * option value)))
+    (o : option positive) (m : NativeCxxUnits.taking) (r : rv) : prog rv :=
+  let make t := sequel (into stack_layout t r) (fun x => done (RVal x)) in
+  match m with
+  | NativeCxxUnits.ByReference => done r
+  | NativeCxxUnits.ByValue RSpan =>
+      if temporary_view r then done r else
+      match o, r with Some i, RLoc p => call i [RLoc p] | _, _ => make RSpan end
+  | NativeCxxUnits.ByValue t => make t
+  end.
+
+Definition machine_unit (stack_layout : sym -> option (list (sym * rty * option value)))
+    (o : option positive) (v : operand) (m : NativeCxxUnits.taking) : operand :=
+  Operand (NativeCxxUnits.parameter_role (kind v) m) (spends v) false
+    (sequel (act v) (on_hand stack_layout o m)).
+
+Fixpoint machine_prepared stack_layout marks (code : option BinNums.N) (j : nat)
+    (ms : list NativeCxxUnits.taking) (vs : list operand) : list operand :=
+  match ms, vs with
+  | m :: ms, v :: vs =>
+      let o := match code with Some n => Marks.spanning marks n j | None => None end in
+      machine_unit stack_layout o v m :: machine_prepared stack_layout marks code (S j) ms vs
+  | _, _ => vs
+  end.
+
+Definition parameter_units {A} stack_layout marks code (modes : option (list NativeCxxUnits.taking))
+    (vs : list operand) (k : list rv -> prog A) : prog A :=
+  match modes with
+  | None => operands false vs k
+  | Some ms =>
+      let ws := machine_prepared stack_layout marks code 0 ms vs in
+      if interfere ws then sequel choose (fun n => in_any_order n ws k)
+      else in_turn ws k
+  end.
+
 Definition operand_of (e : expr) (still : bool) (m : prog rv) : operand :=
   Operand (role_of e) (match moved_names e with [] => false | _ => true end) still m.
 (* An operand that does nothing: a literal, the name of an object, a member of
@@ -643,6 +682,8 @@ Definition instance (sc : scope) (env : links) (e : expr) : place -> prog rv :=
 (* Expressions. *)
 Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
   let evals es k := operands false (roles_in (drops_self env) (rests sc env) (eval sc env) es) k in
+  let units i code es k := parameter_units layout M code (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))
+    (roles_in (drops_self env) (rests sc env) (eval sc env) es) k in
   match e with
   | EInt z s => v <- given Integer (literal_value z s) ; done (RVal v)
   | EBool b => done (RVal (VBool b))
@@ -748,10 +789,11 @@ Fixpoint eval (sc : scope) (env : links) (e : expr) {struct e} : prog rv :=
           | None => fault Control
           end
       end
-  | ECall (EFunction i) es => evals es (call (Marks.variant (Marks.mk_limit M) i (handed sc env i es)))
+  | ECall (EFunction i) es =>
+      units i (conversion_code sc env i es) es (call (Marks.variant (Marks.mk_limit M) i (handed sc env i es)))
   | ECall (EMethod a through c i) es =>
       r <- eval sc env a ;
-      if through then q <- arrow (arrows T) r ; evals es (call_member c i q) else evals es (call_member c i r)
+      if through then q <- arrow (arrows T) r ; units i None es (call_member c i q) else units i None es (call_member c i r)
   | ECall (EMember a m) es =>
       r <- eval sc env a ;
       match object_class sc env a with

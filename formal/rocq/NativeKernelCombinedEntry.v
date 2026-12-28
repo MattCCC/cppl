@@ -102,8 +102,8 @@ Proof using.
   intros gl' ga m' r Lm' V. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
   destruct V as [[[w' ->] (k & Ek & Ck)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
-  fgo.
-  eapply wp_mono; [eapply ordered_constructor; [below_tac | | | exact F0 | exact F1 | exact FP]; extends_tac | |].
+  fgo; try solve [uncaught_storage; leave; reflexivity].
+  eapply wp_mono; [eapply (acceptance_prepared _ _ _ _ (native_of_prop Q)); [below_tac | | exact F0]; extends_tac | |].
   2: { intros [M' m''] x [EM [Lm2 Hx]]. cbn [memory next] in EM, Lm2. subst M'. destruct x; try discriminate Hx; fgo. }
   intros [M' m''] r [EM [Lm2 Hr]]. cbn [memory next] in EM, Lm2. subst M'. rewrite Hr. fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
   exists (VObj C_Acceptance [(F_proposition_, enc_of_prop Q); (F_revision, VShared revision); (F_valid, VBool true)]), Q, k.

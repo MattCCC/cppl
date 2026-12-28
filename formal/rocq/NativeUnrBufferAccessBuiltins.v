@@ -274,10 +274,7 @@ Qed.
 Lemma filtered_roles : forall skip still one es,
   Text.roles_in skip still one es =
   map (fun e => Text.operand_of e (still e) (one e)) (filter (fun e => negb (skip e)) es).
-Proof.
-  intros skip still one es. induction es as [|e es IH]; [reflexivity|].
-  cbn [Text.roles_in filter]. destruct (skip e); cbn [negb map]; now rewrite IH.
-Qed.
+Proof. exact Args.roles_filter. Qed.
 
 Lemma roles_result : forall A braces skip still one es (k : list rv -> L.prog A) Q,
   (forall e, In e es -> yields (one e) gives) ->

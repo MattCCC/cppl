@@ -65,7 +65,7 @@ Qed.
 Lemma inferred_factory : forall E M n p F i args v, below n M ->
   gives M (RLoc p) (V_fmt F) -> Forall part_fits args ->
   infer_build F i args = Some v ->
-  part_fits v /\ factory E M n i (map (part_result p) args) (part_result p v).
+  part_fits v /\ factory_units E M n i (map (part_result p) args) (part_result p v).
 Proof.
   intros * B Read Sizes Check. apply infer_build_sound in Check. split.
   - exact (float_build_fits _ _ _ _ Check Sizes).

@@ -34,6 +34,14 @@ Proof.
   intros. eapply (checked_index_add_spec refuse a _ i 1); eauto; [reflexivity | unfold fits_index; lia].
 Qed.
 #[export] Hint Resolve checked_successor : kernel_specs.
+Lemma checked_successor_value : forall refuse a i M m,
+  below m M -> gives M a (V_index i) -> fits_index i ->
+  pure (kernel refuse (here "checked_index_add" 0) [a; RVal (VInt (KU 32) 1)]) M m
+    (computes (checked_index_add index_bound i 1) (fun j => V_index j) fits_index) (overflows (checked_index_add index_bound i 1)).
+Proof.
+  intros. eapply (checked_index_add_spec refuse a _ i 1 (KU 32) (KU 32)); eauto; [reflexivity | unfold fits_index; lia].
+Qed.
+#[export] Hint Resolve checked_successor_value : kernel_specs.
 
 Lemma inlined_call : inlined (in_term "Term::call" 0). Proof. constructor. Qed.
 Lemma inlined_variable : inlined (in_term "Term::variable" 0). Proof. constructor. Qed.
@@ -68,7 +76,8 @@ Ltac one_argument_fails O :=
       let P := fresh in pose proof (collect_fails _ _ f l _ x H O) as P; cbn [map collect] in P; unfold lift2 in P;
       repeat innermost P ltac:(fun o => destruct o; cbv iota in P); first [discriminate P | reflexivity] end end.
 Ltac overflowed :=
-  leave; first [ left; first [reflexivity | assumption]
+  first [leave | lazymatch goal with |- _ <= _ /\ overflows _ _ => split; [lia |] end];
+  first [ left; first [reflexivity | assumption]
         | eapply overflows_mono; [eassumption | let O := fresh in intros O; autorewrite with substitutions; cbn [checked_pwalk];
             first [ rewrite O; known_parts; reflexivity | known_parts; rewrite O; reflexivity
                   | known_parts; rewrite O; match goal with |- (match ?q with _ => _ end) = None => destruct q; reflexivity end
@@ -96,6 +105,7 @@ Ltac open_arguments Cs :=
   cbn [map collect] in Cs; unfold lift2 in Cs;
   repeat innermost Cs ltac:(fun o => let O := fresh "O" in destruct o eqn:O; cbv iota in Cs; [|discriminate Cs]);
   try (injection Cs as <-).
+
 Ltac collected_arguments :=
   lazymatch goal with
   | |- forall (j : nat), _ =>
@@ -104,7 +114,7 @@ Ltac collected_arguments :=
       lazymatch goal with HV : forall y g n, _ |- _ => eapply HV; [eassumption | assumption | lia] end
   | |- forall (ys : list _), _ =>
       let Cs := fresh "Cs" in let Ly := fresh "Ly" in
-      intros ? ? ? Cs ? Ly ?; rewrite ?Ly in *; run; first [ solve [overflowed] |
+      intros ? ? ? Cs ? Ly ?; rewrite ?Ly in *; run; try (evaluate_units; run); first [ solve [overflowed] |
       open_arguments Cs; known_bounds; leave; eexists; split;
         [autorewrite with substitutions; rewrite ?Cs; known_parts; reflexivity | split; [tree_tac | fits_tac]] ]
   end.
@@ -142,6 +152,14 @@ Proof.
   apply shift_spec; first [assumption | reflexivity | numerals; lia].
 Qed.
 #[export] Hint Resolve shift_from_zero | 1 : kernel_specs.
+Lemma shift_zero_value : forall refuse a b t n M m,
+  below m M -> gives M a (enc_of_term t) -> gives M b (V_index n) -> term_fits t -> fits_index n ->
+  pure (kernel refuse (here "shift" 0) [a; b; RVal (VInt (KU 32) 0)]) M m
+    (computes (checked_shift index_bound n 0 t) enc_of_term term_fits) (overflows (checked_shift index_bound n 0 t)).
+Proof.
+  intros refuse a b t n M m B A1 A2 T N. eapply (shift_spec refuse a b _ t n 0); first [assumption | reflexivity | numerals; lia].
+Qed.
+#[export] Hint Resolve shift_zero_value | 1 : kernel_specs.
 Lemma shift_proposition_spec : shift_proposition_refines.
 Proof.
   intros refuse a b b' P n c M m B A1 A2 A3 HP N C. bounded (prop_size P) by j. revert a b b' P n c M m B A1 A2 A3 HP N C.
@@ -152,6 +170,7 @@ Proof.
   destruct P as [U x y | U P | U P | P Q | P Q | P Q |].
   all: known_bounds; run.
   all: try (exfalso; lia).
+  all: try (known_bounds; rewrite Z.mod_small by lia; run).
   all: rewrite ?checked_pshift_walk in * by assumption.
   all: try solve [overflowed].
   all: solve [leave_tree].
@@ -185,6 +204,7 @@ Proof.
   enter. known_bounds. repeat bind. unfold checked_pinst in *.
   destruct P as [T x y | T P | T P | P Q | P Q | P Q |].
   all: known_bounds; run.
+  all: try (known_bounds; rewrite Z.mod_small by lia; run).
   all: try solve [overflowed].
   all: solve [leave_tree].
 Qed.

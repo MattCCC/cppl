@@ -17,6 +17,7 @@ From CppL Require Import NativeKernelExistentialReads.
 From CppL Require Import NativeKernelGoalShift.
 From CppL Require Import NativeKernelExistentialOrders NativeKernelMaskedExact NativeKernelLateReplay NativeKernelMemberOrders.
 From CppL Require Import NativeKernelExistentialNested.
+From CppL Require Import NativeKernelQuantifiedConstruction NativeKernelMaskedExact.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -77,18 +78,103 @@ Proof.
     exists 0. intros. apply Read.
 Qed.
 
+Definition raw_conclusion E sc env :=
+  replay_operand (fact_arg E sc env existential_call) (raw_implication E sc env).
+Definition raw_existential_outer E sc env :=
+  [fact_arg E sc env (existential_field "binder");raw_conclusion E sc env].
+Definition raw_existential E sc env :=
+  operands E false (raw_existential_outer E sc env) (kernel E universal_id).
+
+Lemma raw_plain_outer : forall E sc env M j a b T B P,
+  below j M -> existential_input env M a b T B P ->
+  pure (in_turn false (raw_existential_outer E sc env) (kernel E universal_id))
+    M j (existential_post T B P) (goal_exception P).
+Proof.
+  intros * Fresh Input.
+  destruct (existential_binder E sc env M a b T B P Input) as [[_ Read] Get].
+  pose proof (proj1 (existential_raw_orders E sc env M j a b T B P Fresh Input)) as Imp.
+  destruct Input as [_ [_ [_ [_ [Fit _]]]]].
+  apply wp_chain. eapply wp_now;[exact (fun d => Read d j)|]. apply wp_chain.
+  eapply wp_mono;[exact Imp| |].
+  - exact (existential_finish E M j a T B P Fresh Get Fit).
+  - intros t e X. exact X.
+Qed.
+
+Theorem raw_outer_depth : forall E sc env M j a b T B P,
+  below j M -> existential_input env M a b T B P ->
+  @same_depth_orders rv E (raw_existential_outer E sc env) (State M j).
+Proof.
+  intros * Fresh Input.
+  destruct (existential_binder E sc env M a b T B P Input) as [[_ Read] Get].
+  pose proof (proj1 (existential_raw_orders E sc env M (S j) a b T B P
+    (below_later j (S j) M Fresh ltac:(lia)) Input)) as Imp.
+  refine (member_orders rv E (fact_arg E sc env (existential_field "binder"))
+    (raw_conclusion E sc env) (State M j) (RLoc (member a F_binder))
+    (returns M (S j) (implication_result B P)) (returns M (S j) (goal_exception P))
+    eq_refl eq_refl eq_refl eq_refl _ Imp _).
+  - exists 0. intros. apply Read.
+  - intros [N n] y [Heap _]. cbn in Heap. subst N.
+    exists 0. intros. apply Read.
+Qed.
+
+Theorem raw_return_contract : forall E sc env M j a b T B P,
+  below j M -> existential_input env M a b T B P ->
+  pure (raw_existential E sc env) M j
+    (existential_post T B P) (goal_exception P).
+Proof.
+  intros * Fresh Input.
+  pose proof (raw_outer_depth E sc env M j a b T B P Fresh Input) as Same.
+  pose proof (raw_plain_outer E sc env M (S j) a b T B P
+    (below_later j (S j) M Fresh ltac:(lia)) Input) as Plain.
+  assert (Weak : forall X (Q : X -> Prop) t x, returns M (S j) Q t x -> returns M j Q t x)
+    by (intros * (H & L & R);split;[exact H|split;[lia|exact R]]).
+  eapply wp_mono;[exact (proj1 (same_depth_posts rv _ _ _ Same (kernel E universal_id) _ _ Plain))|
+    exact (Weak _ _)|exact (Weak _ _)].
+Qed.
+
+Definition existential_units E sc env v :=
+  statement_pair E C_Type (fact_arg E sc env (existential_field "binder")) v.
+
+Lemma existential_source : forall E sc env, act (fact_arg E sc env existential_return) =
+  operands E false (existential_units E sc env (fact_arg E sc env existential_call)) (kernel E universal_id).
+Proof. reflexivity. Qed.
+
+Theorem existential_prepared : forall E sc env M j a b T B P v,
+  below j M -> existential_input env M a b T B P ->
+  spent v = [] -> (forall n, j <= n -> pure (act v) M n (implication_result B P) (goal_exception P)) ->
+  let us := existential_units E sc env v in
+  pure (operands E false us (kernel E universal_id)) M j (existential_post T B P) (goal_exception P) /\
+  all_orders us (kernel E universal_id) (returns M j (existential_post T B P))
+    (returns M j (goal_exception P)) (State M j).
+Proof.
+  intros * Fresh Input Clean Inner us.
+  destruct (existential_binder E sc env M a b T B P Input) as [[_ Read] Get].
+  destruct Input as [_ [_ [_ [_ [Fit _]]]]].
+  eapply (statement_arguments E M j universal_id C_Type _ v (member a F_binder)
+    (enc_ty T) (implication_result B P)).
+  - change (joined (spent v) [] = []). now rewrite Clean.
+  - intros n Le. exists 0. intros d _. exact (Read d n).
+  - exact Get.
+  - reflexivity.
+  - exact (ty_copies T Fit).
+  - split;[discriminate|reflexivity].
+  - exact Inner.
+  - intros r [_ [-> _]]. eexists. reflexivity.
+  - intros n y Le [OK [-> Good]]. eapply wp_pure.
+    + exact (proposition_all_spec E (RVal (enc_ty T)) (RVal (enc_of_prop (existential_statement B P)))
+        T (existential_statement B P) M n (below_later _ _ _ Fresh Le) eq_refl eq_refl Fit Good).
+    + intros m r Ge Out. exact (conj eq_refl (conj Ge (conj OK (conj Out (conj Fit Good))))).
+    + intros m e Ge X. exact (conj eq_refl (conj Ge (or_introl X))).
+  - intros e Err. now left.
+Qed.
+
 Theorem existential_return_spec : forall E sc env M j a b T B P,
   below j M -> existential_input env M a b T B P ->
   pure (act (fact_arg E sc env existential_return)) M j
     (existential_post T B P) (goal_exception P).
 Proof.
-  intros * Fresh Input.
-  pose proof (existential_outer_depth E sc env M j a b T B P Fresh Input) as Same.
-  pose proof (existential_plain_outer E sc env M (S j) a b T B P
-    (below_later j (S j) M Fresh ltac:(lia)) Input) as Plain.
-  assert (Weak : forall X (Q : X -> Prop) t x, returns M (S j) Q t x -> returns M j Q t x)
-    by (intros * (H & L & R);split;[exact H|split;[lia|exact R]]).
-  unfold existential_return,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
-  eapply wp_mono;[exact (proj1 (same_depth_posts rv _ _ _ Same (kernel E universal_id) _ _ Plain))|
-    exact (Weak _ _)|exact (Weak _ _)].
+  intros * Fresh Input. rewrite existential_source.
+  exact (proj1 (existential_prepared E sc env M j a b T B P (fact_arg E sc env existential_call)
+    Fresh Input eq_refl (fun n Le => proj1 (existential_orders E sc env M n a b T B P
+      (below_later _ _ _ Fresh Le) Input)))).
 Qed.

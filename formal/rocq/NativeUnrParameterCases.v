@@ -6,9 +6,10 @@ From Stdlib Require Import List String Bool Arith ZArith Lia Permutation.
 From CppL Require Import Syntax NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxSemantics
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelProgram NativeKernelInterface
-  NativeKernelLogic NativeKernelBoxes NativeKernelFactSteps NativeKernelConnectiveSites NativeKernelConnectiveConstructors
+  NativeKernelLogic NativeKernelBoxes NativeKernelFactSteps
   NativeKernelCallSites NativeUnrTarget NativeUnrMachine NativeUnrPlatforms NativeUnrRealize NativeUnrProgram NativeUnrRun.
-From CppL Require NativeCxxUnits NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeCxxUnits NativeCxxOrderBridge NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeCxxSimpleCalls NativeUnrMarks.
 Module U := NativeCxxUnits.
 Module L := NativeUnrLibrary.
 Import ListNotations.
@@ -17,8 +18,10 @@ Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-Definition implication := connect_id ImplicationCall.
-Definition choices rhs := [branch_expr DisjunctionCall rhs; EId "proposition" []].
+Definition implication := prop_header "Proposition::implication" 0.
+Definition side_name (rhs : bool) := if rhs then "right" else "left".
+Definition disjunction_side rhs := EUn UDeref (EArrow (EId "disjunction" []) (side_name rhs)).
+Definition choices rhs := [disjunction_side rhs; EId "proposition" []].
 
 (* The two calls of check_under that pass two lvalues to implication. *)
 Theorem from_disjunction :
@@ -59,18 +62,18 @@ Lemma branch_address : forall E sc env dt d p (rhs : bool) M j P,
   fetch M (member p (if rhs then F_right else F_left)) = Some (box (enc_of_prop P)) ->
   below j M ->
   pure (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E) sc env
-    (branch_expr DisjunctionCall rhs)) M j (refers M (enc_of_prop P)) only_allocation.
+    (disjunction_side rhs)) M j (refers M (enc_of_prop P)) only_allocation.
 Proof.
   intros E sc env dt d p rhs M j P Name Ptr Box B.
-  assert (Eq : (fun b => match intern kernel_names (branch_name DisjunctionCall rhs) with
-    | Some s => field_access (member_of (branch_name DisjunctionCall rhs) (reference_fields kernel_tables)) s b
+  assert (Eq : (fun b => match intern kernel_names (side_name rhs) with
+    | Some s => field_access (member_of (side_name rhs) (reference_fields kernel_tables)) s b
     | None => undefined end) = (fun b => field_access false (if rhs then F_right else F_left) b))
     by (destruct rhs;reflexivity).
   change (pure
     (r <- (a <- variable_named kernel_names kernel_global kernel_tables sc env "disjunction" ;
            b <- arrow (kernel E) (arrows kernel_tables) a ;
-           (fun b => match intern kernel_names (branch_name DisjunctionCall rhs) with
-            | Some s => field_access (member_of (branch_name DisjunctionCall rhs) (reference_fields kernel_tables)) s b
+           (fun b => match intern kernel_names (side_name rhs) with
+            | Some s => field_access (member_of (side_name rhs) (reference_fields kernel_tables)) s b
             | None => undefined end) b) ;
      dereference (kernel E) (stars kernel_tables) r)
      M j (refers M (enc_of_prop P)) only_allocation).
@@ -123,7 +126,7 @@ Proof.
     inversion Rest as [|? y ? ys Y Last]; subst. inversion Last; subst.
     unfold yields in X,Y. subst x y.
     apply pure_later; [exact Le|].
-    exact (implication_spec E (RVal (enc_of_prop P)) (RVal (enc_of_prop Q)) P Q M j
+    exact (make_implication E (RVal (enc_of_prop P)) (RVal (enc_of_prop Q)) P Q M j
       (below_later _ _ _ B Le) eq_refl eq_refl Fit Wide).
   - intros j x Le H. exact (conj eq_refl (conj Le H)).
 Qed.
@@ -140,6 +143,114 @@ Local Abbreviation linked_at E d env ls :=
   (linked E kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks d env ls).
 Local Abbreviation operand_at E d :=
   (same_operand E kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks d).
+
+(* Every arranged initialization order is available on the platform
+   used by the source machine. Both numbered functions and member
+   calls use that order, including their marked span conversions. *)
+Theorem kernel_argument_orders : forall E sc env i es ms,
+  In (i,es) parameter_calls ->
+  modes_for (param_kinds kernel_tables) i (filter (fun e => negb (drops_self env e)) es) = Some ms ->
+  let C := kernel (choosing_as E) in
+  let us := NativeCxxSimpleCalls.call_roles kernel_names kernel_global kernel_layout
+    (choosing_as E) kernel_tables C sc env es in
+  let ws := prepared (value_unit (choosing_as E) kernel_layout) ms us in
+  forall order run, arranged rv ws order run ->
+  (exists code, forall k d s, in_any_order code ws k d s = run k d s) /\
+  forall code, (forall k d s, in_any_order code ws k d s = run k d s) ->
+  forall d s, (interfere ws = true -> turn E (next s) = code) ->
+  forall ls, linked_at E d env ls ->
+  let vs := NativeUnrSource.roles_in (NativeUnrSource.drops_self ls)
+    (NativeUnrSource.rests kernel_names kernel_global kernel_layout kernel_tables sc ls)
+    (NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks sc ls) es in
+  let agrees := fun mark k k' =>
+    let o := run k d (NativeCxxOrderBridge.begun ws s) in
+    argument_units (choosing_as E) kernel_layout (Some ms) us k d s = o /\
+    reaches E kernel_enter kernel_open o
+      (NativeUnrSource.parameter_units kernel_layout kernel_marks mark (Some ms) vs k') s in
+  agrees (NativeUnrSource.conversion_code kernel_marks sc ls i es) (C i)
+    (NativeUnrSource.call (NativeUnrMarks.variant (NativeUnrMarks.mk_limit kernel_marks) i
+      (NativeUnrSource.handed kernel_marks sc ls i es))) /\
+  forall c q, agrees None (call_member C c i q) (NativeUnrSource.call_member c i q).
+Proof.
+  intros E sc env i es ms Here Modes C us ws order run Plan.
+  split; [exact (NativeCxxOrderBridge.arranged_chosen _ _ _ _ Plan)|].
+  intros code Pick d s Choice ls Names vs agrees.
+  assert (Check : forallb (fun p => forallb (plain_expr widest) (snd p) &&
+      short widest (snd p)) parameter_calls = true) by (vm_compute; reflexivity).
+  pose proof (proj1 (forallb_forall _ _) Check _ Here) as Valid.
+  cbn [snd] in Valid. apply andb_true_iff in Valid as [Plain Short].
+  assert (Two : 2 <= widest) by (unfold widest; lia).
+  assert (Few : List.length us <= widest) by (apply (roles_short widest Two); exact Short).
+  assert (Width : List.length ws <= widest) by (unfold ws; rewrite prepared_length; exact Few).
+  assert (Match : interfere ws = true ->
+    ordered (List.length ws) (turn (choosing_as E) (next s)) (indexed 0 ws) =
+    ordered (List.length ws) code (indexed 0 ws)).
+  { intros Clash. now rewrite (orders_alike _ _ _ _ _ Width), (Choice Clash). }
+  assert (Same : same_operands E kernel_enter kernel_names kernel_global kernel_layout
+    kernel_tables kernel_marks d us vs).
+  { apply (roles_realized E (choosing_as E) widest kernel_enter kernel_names kernel_global kernel_layout
+      kernel_tables kernel_marks d C es sc env ls); [|exact Plain|exact Names].
+    apply Forall_forall. intros e _ Ready sc' env' ls' Names'.
+    exact (evaluation_realized E (choosing_as E) (answers_alike E) widest Two (tries_none E)
+      (orders_alike E) kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks d
+      C (kernel_entered E d d) kernel_marked kernel_tabled e sc' env' ls' Ready Names'). }
+  assert (Apply : forall mark k k',
+    (forall rs, realizes E kernel_enter kernel_open d (k rs) (k' rs)) -> agrees mark k k').
+  { intros mark k k' K. unfold agrees. cbv beta zeta.
+    assert (Replay : argument_units (choosing_as E) kernel_layout (Some ms) us k d s =
+      run k d (NativeCxxOrderBridge.begun ws s)).
+    { destruct (interfere ws) eqn:Decision.
+      - rewrite argument_units_order. cbv zeta. fold ws. rewrite Decision.
+        unfold NativeCxxOrderBridge.begun. rewrite Decision. cbv beta.
+        transitivity (in_any_order code ws (spread ws k) d (State (memory s) (S (next s)))).
+        + unfold in_any_order. rewrite (Match eq_refl). reflexivity.
+        + rewrite Pick. apply (NativeCxxOrderBridge.arranged_lengths _ _ _ _ Plan).
+          intros rs t Len. rewrite (spread_applies _ _ _ _ (eq_sym Len)). reflexivity.
+      - destruct (captured_initialization rv (choosing_as E) C sc env i es ms Here Modes order run Plan)
+          as [other Quiet]. apply Quiet. intros Impossible. exfalso.
+        exact (Bool.diff_false_true (eq_trans (eq_sym Decision) Impossible)). }
+    split; [exact Replay|]. rewrite <- Replay.
+    exact (corresponding_units E (choosing_as E) (answers_alike E) widest Two (tries_none E)
+      (orders_alike E) kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks d
+      kernel_marked rv mark (Some ms) us vs Same Few k k' K s). }
+  split.
+  - apply Apply. apply (kernel_entered E d d).
+  - intros c q. apply Apply. apply (realizes_call_member E kernel_enter kernel_names kernel_global
+      kernel_layout kernel_tables kernel_marks d C (kernel_entered E d d)).
+Qed.
+
+(* Pick the code before constructing the evaluator operands. Only this
+   turn changes. All allocation answers and subsequent turns remain E's. *)
+Corollary kernel_turned_call : forall E sc env i es ms d s code,
+  In (i,es) parameter_calls ->
+  modes_for (param_kinds kernel_tables) i (filter (fun e => negb (drops_self env e)) es) = Some ms ->
+  let F := NativeCxxOrderBridge.turning E (fun j => if Nat.eqb j (next s) then code else turn E j) in
+  forall ls, linked_at F d env ls ->
+  let C := kernel (choosing_as F) in
+  let us := NativeCxxSimpleCalls.call_roles kernel_names kernel_global kernel_layout
+    (choosing_as F) kernel_tables C sc env es in
+  let ws := prepared (value_unit (choosing_as F) kernel_layout) ms us in
+  let o := in_any_order code ws (C i) d (NativeCxxOrderBridge.begun ws s) in
+  eval kernel_names kernel_global kernel_layout (choosing_as F) kernel_tables C sc env
+    (ECall (EFunction i) es) d s = o /\
+  reaches F kernel_enter kernel_open o
+    (NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks
+      sc ls (ECall (EFunction i) es)) s.
+Proof.
+  intros * Here Modes F ls Names C us ws o.
+  assert (Pick : turn F (next s) = code).
+  { unfold F, NativeCxxOrderBridge.turning. cbn [turn]. now rewrite Nat.eqb_refl. }
+  destruct (NativeCxxOrderBridge.chosen_arranged_run rv (List.length ws) code ws eq_refl) as [order Plan].
+  destruct (proj2 (kernel_argument_orders F sc env i es ms Here Modes order _ Plan) code
+    (NativeCxxOrderBridge.in_any_order_run rv code ws) d s (fun _ => Pick) ls Names)
+    as [[Direct Machine] _].
+  unfold o. rewrite NativeCxxOrderBridge.in_any_order_run. split.
+  - rewrite NativeCxxSimpleCalls.direct_with_modes, Modes. exact Direct.
+  - assert (Kept : filter (fun e => negb (NativeUnrSource.drops_self ls e)) es =
+        filter (fun e => negb (drops_self env e)) es).
+    { apply filter_ext_in. intros e _. rewrite (linked_drops _ _ _ _ _ _ _ _ env ls e Names). reflexivity. }
+    cbn [NativeUnrSource.eval]. rewrite Kept, Modes. exact Machine.
+Qed.
 
 Lemma machine_op : forall E near sc env ls e, linked_at E near env ls ->
   moved_names e = [] -> plain_expr widest e = true ->
@@ -169,7 +280,7 @@ Proof.
   unfold dispatch.
   apply (realizes_operands E (choosing_as E) widest ltac:(unfold widest;lia) (tries_none E)
     (orders_alike E) kernel_enter kernel_names kernel_global kernel_layout kernel_tables kernel_marks near).
-  - constructor; [exact (machine_op E near sc env ls (branch_expr DisjunctionCall rhs) Names eq_refl eq_refl)|].
+  - constructor; [exact (machine_op E near sc env ls (disjunction_side rhs) Names eq_refl eq_refl)|].
     constructor; [exact (machine_op E near sc env ls (EId "proposition" []) Names eq_refl eq_refl)|constructor].
   - unfold widest. change (2 <= 9). lia.
   - intros rs. exact (kernel_realized E near near implication rs).
@@ -190,9 +301,22 @@ Proof.
     NativeUnrSource.variable_named kernel_names kernel_global kernel_tables sc ls x =
     NativeUnrSource.variable_named kernel_names kernel_global kernel_tables sc (two_names dt d gt g) x).
   { intros x [-> | ->]; unfold NativeUnrSource.variable_named; [rewrite Name|rewrite Goal]; reflexivity. }
-  unfold machine_argument, branch_expr. cbn [NativeUnrSource.eval connect_name].
+  unfold machine_argument, disjunction_side. cbn [NativeUnrSource.eval].
   rewrite (Names "disjunction" (or_introl eq_refl)), (Names "proposition" (or_intror eq_refl)).
   reflexivity.
+Qed.
+
+
+Lemma captured_dispatch : forall sc ls gt g rhs,
+  assoc "proposition" ls = Some (LRef gt g) ->
+  NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks sc ls
+    (ECall (EFunction implication) (choices rhs)) = dispatch sc ls rhs.
+Proof.
+  intros * Name.
+  assert (Kept : NativeUnrSource.drops_self ls (EId "proposition" []) = false)
+    by (cbn [NativeUnrSource.drops_self]; rewrite Name; reflexivity).
+  unfold choices. cbn [NativeUnrSource.eval NativeUnrSource.roles_in NativeUnrSource.handed filter].
+  rewrite Kept. destruct rhs; reflexivity.
 Qed.
 
 (* Through the body of the captured function, including exception delivery
@@ -203,14 +327,18 @@ Theorem case_runs : forall E sc ls dt d gt g p (rhs : bool) M n P Q,
   fetch M (member p (if rhs then F_right else F_left)) = Some (box (enc_of_prop P)) ->
   fetch M g = Some (enc_of_prop Q) -> below n M -> prop_fits P -> prop_fits Q ->
   exists j, n <= j /\
-  ((forall k K, comes E kernel_enter kernel_open (Running (dispatch sc ls rhs k) K (State M n))
+  ((forall k K, comes E kernel_enter kernel_open (Running
+      (NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks sc ls
+         (ECall (EFunction implication) (choices rhs)) k) K (State M n))
     (Running (k (RVal (enc_of_prop (PImp P Q)))) K (State M j))) \/
   (exists x, only_allocation x /\ forall k K,
     leads E kernel_enter kernel_open (fun es => caused E es x)
-      (Running (dispatch sc ls rhs k) K (State M n)) (Unwound x K (State M j)))).
+      (Running
+      (NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables kernel_marks sc ls
+         (ECall (EFunction implication) (choices rhs)) k) K (State M n)) (Unwound x K (State M j)))).
 Proof.
   intros E sc ls dt d gt g p rhs M n P Q Name Goal Ptr Box AtG B Fit Wide.
-  rewrite (just_names sc ls dt d gt g rhs Name Goal).
+  rewrite (captured_dispatch sc ls gt g rhs Goal), (just_names sc ls dt d gt g rhs Name Goal).
   set (ns := two_names dt d gt g).
   set (env := [("disjunction", BObj dt d); ("proposition", BRef gt g)]).
   destruct (proj1 (case_call (choosing_as E) sc env dt d gt g p rhs M n P Q
@@ -227,7 +355,7 @@ Proof.
     intros k K. eapply leads_weaken; [exact (Run k K)|]. intros es Paid. exact (Paid Fail).
 Qed.
 
-(* A fixed schedule cannot just be reused with declaration-order binding. *)
+(* Right-first must expose the second copy's failure at the first request. *)
 Definition small := PImp PFalse PFalse.
 Definition large := PImp small PFalse.
 Definition disjunction := Place 0 (Some 0) [PField F_node; PAlt 4].
@@ -250,9 +378,44 @@ Definition together (code : nat) :=
 Theorem requests_in_order :
   let actual := operands order_platform false (arguments order_platform example_scope example_env false)
     (kernel order_platform implication) in
-  selected 8 (State objects 3) =
+  together 0 8 (State objects 4) =
     Some (Returned (State objects 14) (RVal (enc_of_prop (PImp small large)))) /\
-  together 0 8 (State objects 4) = selected 8 (State objects 3) /\
+  selected 8 (State objects 3) = actual 8 (State objects 3) /\
   actual 8 (State objects 3) = together 1 8 (State objects 4) /\
   together 1 8 (State objects 4) = Some (Raised (State objects 5) AllocationFailure).
 Proof. vm_compute. repeat split. Qed.
+
+(* The same two outcomes on the captured source machine, with its real
+   continuation and full stack.  A failed copy must unwind before entry. *)
+Theorem requests_in_machine :
+  let ls := two_names RPtr (at_cell 1) (RClass C_Proposition) (at_cell 2) in
+  let source := NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables
+    kernel_marks example_scope ls (ECall (EFunction implication) (choices false)) in
+  forall k K,
+    comes (NativeCxxOrderBridge.turning order_platform (fun _ => 0)) kernel_enter kernel_open
+      (Running (source k) K (State objects 3))
+      (Running (k (RVal (enc_of_prop (PImp small large)))) K (State objects 14)) /\
+    leads order_platform kernel_enter kernel_open (fun es => caused order_platform es AllocationFailure)
+      (Running (source k) K (State objects 3)) (Unwound AllocationFailure K (State objects 5)).
+Proof.
+  intros ls source k K. unfold source.
+  rewrite (captured_dispatch example_scope ls (RClass C_Proposition) (at_cell 2) false eq_refl).
+  assert (Names : forall E, linked_at E 8 example_env ls).
+  { intros E. constructor; [repeat split|]. constructor; [repeat split|constructor]. }
+  pose proof (fun E => dispatch_realized E 8 example_scope example_env ls false
+    (Names E) (State objects 3)) as Run.
+  split.
+  - specialize (Run (NativeCxxOrderBridge.turning order_platform (fun _ => 0))).
+    match type of Run with context [operands ?E false ?us ?fn] =>
+      assert (Ok : operands E false us fn 8 (State objects 3) =
+        Some (Returned (State objects 14) (RVal (enc_of_prop (PImp small large)))))
+        by (vm_compute; reflexivity)
+    end.
+    rewrite Ok in Run. exact (Run k K).
+  - specialize (Run order_platform).
+    match type of Run with context [operands ?E false ?us ?fn] =>
+      assert (Fail : operands E false us fn 8 (State objects 3) =
+        Some (Raised (State objects 5) AllocationFailure)) by (vm_compute; reflexivity)
+    end.
+    rewrite Fail in Run. eapply leads_weaken; [exact (Run k K)|]. intros es Paid. exact (Paid eq_refl).
+Qed.

@@ -64,16 +64,16 @@ Qed.
 Theorem proposition_step_valid : forall E M n p q w s i args v,
   below n M -> gives M (RLoc p) (V_int w s) -> fits_width w ->
   proposition_step w s i args v -> Forall int_fits args ->
-  factory E M n i (map (int_result p q) args) (int_result p q v).
+  factory_units E M n i (map (int_result p q) args) (int_result p q v).
 Proof.
   intros * B Read Width Step All. destruct Step; int_inputs; cbn [map int_result];
-    (apply yields_factory; [exact B|intros m Bound]).
-  - eapply int_is1_spec; eauto; reflexivity.
-  - eapply int_is0_spec; eauto; reflexivity.
-  - eapply int_implies_spec; eauto; reflexivity.
-  - eapply int_all2_spec; eauto; reflexivity.
-  - eapply int_all3_spec; eauto; reflexivity.
-  - eapply quotient_product_fits_spec; eauto; reflexivity.
-  - eapply toward_zero_spec; eauto; reflexivity.
-  - eapply antitone_spec; eauto; reflexivity.
+    factory_body; (apply yields_factory; [exact B|intros m Bound]).
+  all: first [ eapply int_is1_spec
+             | eapply int_is0_spec
+             | eapply int_implies_spec
+             | eapply int_all2_spec
+             | eapply int_all3_spec
+             | eapply quotient_product_fits_spec
+             | eapply toward_zero_spec
+             | eapply antitone_spec ]; eauto; reflexivity.
 Qed.

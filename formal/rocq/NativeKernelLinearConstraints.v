@@ -291,8 +291,9 @@ Proof.
     split; [cbn [gives]; unfold extend, at_cell; cbn [root version path List.app is_dynamic]; fetch_tac|];
     split; [unfold extend, at_cell; cbn [apart root version path List.app is_dynamic]; lia|];
     split; [rewrite Ed, Ek; apply equiv_subtract; assumption | split; assumption]).
-  all: try (cbn [gives]; fetch_tac).
-  all: try (cbn [apart root at_cell]; lia).
+  all: rewrite ?wide_wrap by exact Km.
+  all: try gives_tac.
+  all: try (cbn [apart root at_cell]; first [lia | exact I]).
   all: intros cell [Mu nu]; cbn [memory next]; intros.
   all: subst Mu; rewrite !update_cons in * by lia.
   all: go.

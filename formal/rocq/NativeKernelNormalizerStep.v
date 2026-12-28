@@ -75,40 +75,6 @@ Ltac normalizer_loop IH z :=
   intros j x qe g rest k Ex Fx Rx Re Lk RD (st & Hs & ->); settle_count; rebase; nrun;
   enter_child IH; next_depth z; nrun; try nfinish; try norm_next.
 
-Ltac receive_integer H :=
-  lazymatch goal with |- wp (?chosen _ _ [?a; ?b; RMove (at_cell ?p); ?d; RLoc (at_cell ?q)]) _ _ (State ?N ?k) =>
-    repeat match goal with R : context [root (member _ _)] |- _ => progress cbn [root member] in R end;
-    lazymatch N with context [(p, Cell _ (VVec _ (map enc_of_term ?ts)))] =>
-    eapply wp_mono;
-    [ eapply (H _ a b d _ _ _ ts _ _ _ p q N k);
-      [ below_tac | gives_tac | gives_tac | split; [eassumption | gives_tac] | assumption | rewrite ?length_map; assumption
-      | assumption | lia | lookup_tac | lookup_tac | first [assumption | unfold fits_word; apply Z.mod_pos_bound; lia] ]
-    | let t := fresh "t" in let r := fresh "r" in let st := fresh "st" in let g := fresh "g" in let Hs := fresh "Hs" in
-      let Lt := fresh "Lt" in let Et := fresh "Et" in let Y := fresh "Y" in let mt := fresh "mt" in let nt := fresh "nt" in
-      intros t r [(st & g & Hs & Lt & Et) Y]; destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt;
-      rewrite ?update_head; settle_count; rebase
-    | let t := fresh "t" in let r := fresh "e" in let st := fresh "st" in let g := fresh "g" in let Hs := fresh "Hs" in
-      let Lt := fresh "Lt" in let Et := fresh "Et" in let Y := fresh "Y" in let mt := fresh "mt" in let nt := fresh "nt" in
-      intros t r [(st & g & Hs & Lt & Et) Y]; destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt;
-      rewrite ?update_head; settle_count ] end
-  end.
-Ltac receive_float H :=
-  lazymatch goal with |- wp (?chosen _ _ [?a; ?b; RMove (at_cell ?p)]) _ _ (State ?N ?k) =>
-    repeat match goal with R : context [root (member _ _)] |- _ => progress cbn [root member] in R end;
-    lazymatch N with context [(p, Cell _ (VVec _ (map enc_of_term ?ts)))] =>
-    eapply wp_mono;
-    [ eapply (H _ a b _ _ ts _ p N k);
-      [ below_tac | gives_tac | gives_tac | assumption | rewrite ?length_map; assumption | assumption | lookup_tac ]
-    | let t := fresh "t" in let r := fresh "r" in let g := fresh "g" in
-      let Lt := fresh "Lt" in let Et := fresh "Et" in let Y := fresh "Y" in let mt := fresh "mt" in let nt := fresh "nt" in
-      intros t r [(g & Lt & Et) Y]; destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite ?update_head
-    | let t := fresh "t" in let r := fresh "e" in let g := fresh "g" in
-      let Lt := fresh "Lt" in let Et := fresh "Et" in let Y := fresh "Y" in let mt := fresh "mt" in let nt := fresh "nt" in
-      let exit := fresh "exit" in
-      intros t r [exit Y]; destruct (annotation_refused _ _ _ _) in exit;
-      [ subst t | destruct exit as (g & Lt & Et); destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite ?update_head ] ] end
-  end.
-
 Section OneStep.
 Variables (E : platform) (child : normalizer) (ints floats : dispatch).
 
@@ -127,23 +93,25 @@ Hypothesis integer_ok : integer_dispatch_ok ints.
 Hypothesis float_ok : float_dispatch_ok floats.
 
 Lemma normalize_integer : forall j o w s ts, normalizes_below E child j ->
-  normalizer_at E (normalizer_step E child ints floats) (S j) (Prim o w s ts).
+  normalizer_at E (normalizer_step E child (at_primitive_entry ints) floats) (S j) (Prim o w s ts).
 Proof.
   intros j o w s ts IH. begin_normalizer. nrun. all: try nfinish.
   all: try (norm_loop (norm (signature_of ds) (body_of ds) (max_term_depth L - Z.to_nat z)) q;
     [normalizer_loop IH z | norm_end]).
-  all: try (receive_integer integer_ok; nrun).
+  all: try (unfold fits_word in *; lia). all: try nfinish.
+  all: normalization_units; after_prim integer_ok; nrun.
   all: try (unfold fits_word in *; lia).
   all: try nfinish. all: try nnode.
 Qed.
 
 Lemma normalize_float : forall j o T ts, normalizes_below E child j ->
-  normalizer_at E (normalizer_step E child ints floats) (S j) (FPrim o T ts).
+  normalizer_at E (normalizer_step E child ints (at_primitive_entry floats)) (S j) (FPrim o T ts).
 Proof.
   intros j o T ts IH. begin_normalizer. nrun. all: try nfinish.
   all: try (norm_loop (norm (signature_of ds) (body_of ds) (max_term_depth L - Z.to_nat z)) q;
     [normalizer_loop IH z | norm_end]).
-  all: try (receive_float float_ok; nrun).
+  all: try (unfold fits_word in *; lia). all: try nfinish.
+  all: normalization_units; after_float_prim float_ok; nrun.
   all: try (unfold fits_word in *; lia).
   all: try nfinish. all: try nnode.
 Qed.

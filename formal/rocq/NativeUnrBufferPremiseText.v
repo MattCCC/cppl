@@ -5,7 +5,7 @@ From Stdlib Require Import List String Bool ZArith Arith SetoidList.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue
   NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeKernelProgram NativeKernelEncoding
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrArgumentPositions
-  NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferDispatch.
+  NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferDispatch NativeUnrBufferOperands.
 From CppL Require NativeKernelBoxes NativeUnrRun NativeUnrSource NativeUnrLibrary.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -102,6 +102,21 @@ Qed.
 Lemma binding_at_most : forall env x a b, source_binding env x a -> source_binding env x b -> a = b.
 Proof.
   intros * [t [A|A]] [u [B|B]]; rewrite A in B; first [discriminate|now injection B].
+Qed.
+
+Lemma proof_kept : forall code es pf,
+  List.length es = 7 -> nth_error es 4 = Some pf ->
+  (forall fields, pf <> EList fields) ->
+  forall r h, passing kernel_layout marks code (modes_for (param_kinds kernel_tables) 321 es) 4 r h = h r.
+Proof.
+  intros code es pf Len At NotList.
+  destruct es as [|a [|b [|c [|d [|e [|f [|g [|x xs]]]]]]]]; try discriminate Len.
+  injection At as ->. unfold modes_for.
+  let params := eval vm_compute in (PM.find 321%positive (param_kinds kernel_tables)) in
+  change (PM.find 321%positive (param_kinds kernel_tables)) with params.
+  cbv beta iota zeta.
+  lazymatch goal with |- context [existsb ?p ?l] => destruct (existsb p l); [|reflexivity] end.
+  destruct pf; try reflexivity. exfalso. apply (NotList _ eq_refl).
 Qed.
 
 Section Call.
@@ -314,8 +329,11 @@ Proof.
   intros sc env es Test Origin All K k Ret.
   destruct es as [|a [|b [|c [|d [|pf [|f [|g [|x xs]]]]]]]]; try discriminate Test.
   unfold evaluated. cbn [Text.eval].
-  apply (source_position _ (scoped K closed) 4 (protected_origin seen env sc pf)
+  apply (source_unit_position _ _ _ _ _ (scoped K closed) 4 (protected_origin seen env sc pf)
     _ _ _ _ _ _ I (fun _ H => H) (fun _ H => H)).
+  - intros j r h Next. exact (passing_scope _ _ _ _ K h Next).
+  - intro Full. rewrite (kept_roles _ _ _ _ Full).
+    eapply proof_kept; [reflexivity|reflexivity|]. intros fields ->. discriminate Test.
   - intros e Here h Next. exact (proj1 (Forall_forall _ _) All e Here _ h Next).
   - intros e Hit h Next. injection Hit as <-.
     apply recursive_operand; [exact Test|exact (Forall_inv (Forall_inv_tail

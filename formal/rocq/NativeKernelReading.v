@@ -41,8 +41,8 @@ Ltac reads IH :=
     cbn [memory next] in *; subst; settle_updates end.
 
 Ltac coefficient :=
-  lazymatch goal with |- wp (kernel _ _ [RLoc (member _ _); RLoc (member _ _)]) _ _ _ =>
-    eapply wp_pure; [eapply coefficient_of_spec; [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; own_fetch | assumption | assumption | assumption]
+  lazymatch goal with |- wp (kernel _ _ [RLoc (member _ _); ?amount]) _ _ _ =>
+    eapply wp_pure; [eapply coefficient_of_spec; [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; first [reflexivity | own_fetch] | assumption | assumption | assumption]
       | let n2 := fresh "n" in let r2 := fresh "r" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 r2 L2 Y; cbv beta
       | let n2 := fresh "n" in let e2 := fresh "e" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 e2 L2 Y]
   end.
@@ -67,6 +67,68 @@ Proof.
   - split; [reflexivity|]. destruct w; cbn [coefficient_range atom snd]; [lia | split; [lia | apply Z.pow_pos_nonneg; lia]].
 Qed.
 
+Ltac move_work :=
+  apply wp_chain; apply wp_chain_ret; apply wp_ret; cbv beta iota;
+  apply wp_chain; apply wp_chain; apply wp_chain;
+  eapply wp_load; [cbn [memory]; own_fetch | reflexivity | ];
+  apply wp_chain; eapply wp_store; [moves | ];
+  apply wp_ret; apply wp_initialize_same; [reflexivity | ];
+  apply wp_ret; split; reflexivity.
+
+(* In Reader::sum the middle argument merely names the right-hand work.
+   Retain both orders of the move and the evaluation of the scale. *)
+Lemma sum_orders : forall E A (a b c : NativeCxxOperands.operand)
+    (k : list rv -> exec A) Q X M n v,
+  NativeCxxOperands.act b = ret v ->
+  wp (r <- NativeCxxOperands.act a; t <- NativeCxxOperands.act c; k [r; v; t]) Q X (State M (S n)) ->
+  wp (t <- NativeCxxOperands.act c; r <- NativeCxxOperands.act a; k [r; v; t]) Q X (State M (S n)) ->
+  wp (fun d s => NativeCxxOperands.in_any_order (turn E (next s)) [a; b; c] k d (State (memory s) (S (next s)))) Q X (State M n).
+Proof.
+  intros E A a b c k Q X M n v H L R.
+  unfold NativeCxxOperands.act in H. evaluate_units; rewrite H; first [exact L | exact R].
+Qed.
+
+(* The first unit moves the left-hand work and leaves the clock unchanged.
+   The scale preserves the store and may advance the clock or throw. *)
+Lemma sum_parameters : forall E A (a b c : NativeCxxOperands.operand)
+    (k : list rv -> exec A) Q X M n v M' r t,
+  NativeCxxOperands.act b = ret v ->
+  (forall j, S n <= j ->
+    wp (NativeCxxOperands.act a) (fun u x => u = State M' j /\ x = r) X (State M j)) ->
+  (forall N, N = M \/ N = M' ->
+    wp (NativeCxxOperands.act c) (fun u x => memory u = N /\ S n <= next u /\ x = t) X (State N (S n))) ->
+  (forall j, S n <= j -> wp (k [r; v; t]) Q X (State M' j)) ->
+  wp (fun d s => NativeCxxOperands.in_any_order (turn E (next s)) [a; b; c] k d (State (memory s) (S (next s)))) Q X (State M n).
+Proof.
+  intros E A a b c k Q X M n v M' r t B U W H.
+  eapply sum_orders; [exact B| |].
+  - apply wp_chain. eapply wp_mono; [apply U; lia | intros u x [-> ->] | auto].
+    apply wp_chain. eapply wp_mono; [apply W; auto | intros [N j] x (Eq & L & ->) | auto].
+    cbn [memory] in Eq. subst N. apply H. exact L.
+  - apply wp_chain. eapply wp_mono; [apply W; auto | intros [N j] x (Eq & L & ->) | auto].
+    cbn [memory] in Eq. subst N.
+    apply wp_chain. eapply wp_mono; [apply U; exact L | intros u x [-> ->] | auto].
+    apply H. exact L.
+Qed.
+
+Ltac minus_one :=
+  lazymatch goal with |- wp (kernel _ _ [RLoc (member _ _)]) _ _ _ =>
+    eapply wp_pure; [eapply minus_one_spec; [below_tac | cbn [gives memory]; own_fetch | assumption | assumption]
+      | let n2 := fresh "n" in let r2 := fresh "r" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 r2 L2 Y; cbv beta; unfold yields in Y; subst r2
+      | let n2 := fresh "n" in let e2 := fresh "e" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 e2 L2 Y] end.
+
+(* Compute the scale both before and after the move. Exceptions escape the
+   argument computation before the sum is entered. *)
+Ltac sum_units w Wd range_of execute failed :=
+  let j := fresh "stage" in let Lj := fresh "Later" in
+  let scale_bound := fresh "Bound" in let N := fresh "Before" in
+  eapply sum_parameters; [reflexivity | | |]; cbn [NativeCxxOperands.act];
+  [ intros j Lj; move_work
+  | pose proof (coefficient_range_wide w _ Wd (range_of w Wd)) as scale_bound;
+    numerals; intros N [-> | ->]; execute; try minus_one; execute;
+    first [solve [failed] | split; [reflexivity | split; [cbn [next]; lia | reflexivity]]]
+  | intros j Lj; execute ].
+
 #[local] Hint Resolve readable_work : copies.
 
 Section Reading.
@@ -74,10 +136,10 @@ Variables (refuse : platform) (w : nat) (s : bool) (L : core_limits).
 Hypotheses (S : int_ty_ok w s = true) (W : fits_width w) (Lf : limits_fit L).
 
 Ltac sums :=
-  lazymatch goal with |- wp (kernel _ _ [RLoc _; RMove ?p; RLoc ?pa; RVal (V_wide ?sc)]) _ _ (State ?N ?m) =>
+  lazymatch goal with |- wp (kernel _ _ [RLoc _; RVal ?x; RLoc ?pa; RVal (V_wide ?sc)]) _ _ (State ?N ?m) =>
     eapply wp_mono;
-      [eapply (sum_spec _ w s L S W Lf);
-        [below_tac | cbn [memory]; own_fetch | moves | below_tac | own_fetch | own_fetch | own_fetch | eassumption | eassumption
+      [eapply (sum_argument _ w s L S W Lf);
+        [split; reflexivity | below_tac | own_fetch | own_fetch | own_fetch | eassumption | eassumption
         | first [apply scale_one; lia | apply scale_minus_one; lia]]
       | let N2 := fresh "N" in let n2 := fresh "n" in let E2 := fresh "E" in let L2 := fresh "L" in
         let p1 := fresh "p" in let P1 := fresh "P" in let E1 := fresh "E" in let ke := fresh "ke" in let se := fresh "se" in let Ke := fresh "Ke" in
@@ -99,12 +161,6 @@ Ltac products :=
       | let N2 := fresh "N" in let n2 := fresh "n" in let z3 := fresh "z" in let Z3 := fresh "Z" in let E3 := fresh "E" in let L3 := fresh "L" in
         intros [N2 n2] ? ((z3 & Z3 & E3 & L3) & ?)];
     cbn [memory next] in *; subst; settle_updates end.
-Ltac minus_one :=
-  lazymatch goal with |- wp (kernel _ _ [RLoc (member _ _)]) _ _ _ =>
-    eapply wp_pure; [eapply minus_one_spec; [below_tac | cbn [gives memory]; own_fetch | assumption | assumption]
-      | let n2 := fresh "n" in let r2 := fresh "r" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 r2 L2 Y; cbv beta; unfold yields in Y; subst r2
-      | let n2 := fresh "n" in let e2 := fresh "e" in let L2 := fresh "L" in let Y := fresh "Y" in intros n2 e2 L2 Y] end.
-
 Ltac step_count Same :=
   split; [eexists; split; [|split; [first [exact Same | reflexivity] | cbn [next]; lia]];
           unfold fits_word; numerals; lia | ].
@@ -184,11 +240,9 @@ Proof.
   }
   5: { assert (o = SubWrap) by (destruct o; discriminate || reflexivity). subst o. reads IH. all: reader_run. all: try parts. all: reader_run.
   Optimize Proof. 1: { reads IH. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
-  all: try minus_one. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
-  all: try solve [read_failure Same].
-  all: try minus_one. all: reader_run.
-  all: try solve [read_failure Same].
-  1: { sums. Optimize Proof. all: return_operation. }
+  1: { Optimize Proof.
+       sum_units w Wd scale_minus_one ltac:(reader_run) ltac:(read_failure Same).
+       sums. Optimize Proof. all: return_operation. }
 
   all: try solve [read_failure Same].
   all: try solve [out_of_bounds].
@@ -199,7 +253,9 @@ Proof.
   }
   1: { assert (o = AddWrap) by (destruct o; discriminate || reflexivity). subst o. reads IH. all: reader_run. all: try parts. all: reader_run.
   Optimize Proof. 1: { reads IH. all: reader_run. all: try (unfold extend, at_cell; cbn [is_dynamic root version path List.app]; reader_run).
-  1: { sums. Optimize Proof. all: return_operation. }
+  1: { Optimize Proof.
+       sum_units w Wd scale_one ltac:(reader_run) ltac:(read_failure Same).
+       sums. Optimize Proof. all: return_operation. }
 
   all: try solve [read_failure Same].
   all: try solve [out_of_bounds].

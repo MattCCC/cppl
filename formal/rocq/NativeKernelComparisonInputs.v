@@ -41,10 +41,13 @@ Theorem comparison_later : forall E sc env M j es T x y,
     (returns M n only_allocation) (State M n).
 Proof.
   intros * B (a & b & c & A & X & Y & Fit & Left & Right & Args) us Q n Le.
-  assert (Body : factory E M j comparison_id [a;b;c] (comparison_value T x y)).
-  { apply yields_factory;[exact B|]. intros m Fresh.
-    exact (proposition_equality_spec E a b c T x y M m Fresh A X Y Fit Left Right). }
-  exact (factory_orders E sc env M j es [a;b;c] comparison_id _ Args Body n Le).
+  assert (Body : factory_units E M j comparison_id [a;b;c] (comparison_value T x y)).
+  { factory_body.
+    all: apply yields_factory; [exact B|]; intros m Fresh;
+      apply proposition_equality_spec; auto; reflexivity. }
+  split.
+  - exact (proj2 (proj2 (factory_supplies _ _ _ _ _ _ _ _ _ Args Body)) n Le).
+  - exact (proj2 (factory_orders E sc env M j es [a;b;c] comparison_id _ Args (proj1 Body) n Le)).
 Qed.
 
 Theorem comparison_orders : forall E sc env M j es T x y,

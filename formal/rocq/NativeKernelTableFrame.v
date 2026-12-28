@@ -57,13 +57,19 @@ Ltac enter_tables :=
     end
   end.
 
+Ltac table_values :=
+  try match goal with H : fits_index ?i |- context [(Z.of_nat ?i mod 4294967296)%Z] =>
+    rewrite (Z.mod_small (Z.of_nat i) 4294967296 ltac:(split; [lia|exact H])) end;
+  try rewrite map_map.
+
 Ltac table_call_step :=
   lazymatch goal with
-  | |- wp (selected_float _ _ _) _ _ _ =>
+  | |- wp (part _ (PIdx 0)) _ _ _ => row_view
+  | |- wp (selected_float _ _ _) _ _ _ => table_values;
       eapply wp_pure;
       [solve [eauto using float_result, float_missing with kernel_specs]
       |result_tac; shapes |cbv beta; intros]
-  | |- wp (selected_int _ _ _) _ _ _ =>
+  | |- wp (selected_int _ _ _) _ _ _ => table_values;
       eapply wp_pure;
       [solve [eauto using int_result, int_missing with kernel_specs]
       |result_tac; shapes |cbv beta; intros]

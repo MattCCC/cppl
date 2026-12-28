@@ -68,7 +68,10 @@ Ltac enter_helper :=
   | |- pure (helper_call ?h ?pick ?E ?args) ?M ?n ?P ?X =>
     let body := eval lazy beta iota zeta delta [helper_call grouped_body h table_group]
         in (helper_call h pick E args) in
-    lazymatch body with context [selected pick _ _] => change (pure body M n P X) end
+    lazymatch body with
+    | context [selected pick _ _] => change (pure body M n P X)
+    | context [in_any_order (turn E _) _ _] => change (pure body M n P X)
+    end
   end.
 
 Ltac fixed_argument := unfold fixed_result; eexists; intros; reflexivity.

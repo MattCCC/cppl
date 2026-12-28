@@ -47,18 +47,17 @@ Qed.
 Theorem existential_exact : forall E sc env M j a b T B P m,
   below j M -> existential_input env M a b T B P ->
   existential_schedule E sc env m ->
-  close_from (State M j) (act (fact_arg E sc env existential_return)) m.
+  close_from (State M j) (raw_existential E sc env) m.
 Proof.
   intros * Fresh Input (right & order & run & Nested & Outer & ->).
   pose proof (implication_schedule_exact E sc env M (S j) a b T B P right
     (below_later j (S j) M Fresh ltac:(lia)) Input Nested) as Eq.
-  pose proof (existential_outer_depth E sc env M j a b T B P Fresh Input) as Depth.
+  pose proof (raw_outer_depth E sc env M j a b T B P Fresh Input) as Depth.
   destruct (existential_binder E sc env M a b T B P Input) as [[_ Read] Get].
   assert (Safe : ends (act (fact_arg E sc env (existential_field "binder"))) (State M (S j))
     (Returned (State M (S j)) (RLoc (member a F_binder)))) by (exists 0;intros;apply Read).
-  unfold existential_return,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
   destruct (late_replay rv E (fact_arg E sc env (existential_field "binder"))
-    (fact_arg E sc env existential_call) right (State M j) (RLoc (member a F_binder)) Safe Eq Depth
+    (raw_conclusion E sc env) right (State M j) (RLoc (member a F_binder)) Safe Eq Depth
     order run Outer (kernel E universal_id)) as [h Same].
   exists h. exact Same.
 Qed.
@@ -70,19 +69,57 @@ Theorem existential_safe : forall E sc env M j a b T B P m,
 Proof.
   intros * Fresh Input Plan.
   exact (close_wp _ _ _ _ (existential_exact E sc env M j a b T B P m Fresh Input Plan)
-    _ _ (existential_return_spec E sc env M j a b T B P Fresh Input)).
+    _ _ (raw_return_contract E sc env M j a b T B P Fresh Input)).
 Qed.
 
 Theorem existential_unique : forall E sc env M j a b T B P,
   below j M -> existential_input env M a b T B P ->
-  exists o, ends (act (fact_arg E sc env existential_return)) (State M j) o /\
+  exists o, ends (raw_existential E sc env) (State M j) o /\
     forall m, existential_schedule E sc env m ->
       forall result, ends m (State M j) result <-> result = o.
 Proof.
   intros * Fresh Input.
-  destruct (existential_return_spec E sc env M j a b T B P Fresh Input) as [o [Run Post]].
+  destruct (raw_return_contract E sc env M j a b T B P Fresh Input) as [o [Run Post]].
   exists o. split;[exact Run|]. intros m Plan result.
   rewrite <- (close_exits _ _ _ _ (existential_exact E sc env M j a b T B P m Fresh Input Plan)).
   split;[|intros ->;exact Run]. intros [d End]. destruct Run as [h Done].
   specialize (End (d+h) ltac:(lia)). rewrite (Done (d+h) ltac:(lia)) in End. now injection End.
+Qed.
+
+(* For the actual ordered parameter initializations, copying the body can
+   fail before a failing shift. Each order has the full exception contract.
+   The raw uniqueness result above concerns operands before initialization. *)
+Theorem existential_unit_schedules : forall E sc env M j a b T B P m,
+  below j M -> existential_input env M a b T B P ->
+  implication_unit_schedule E sc env m ->
+  let us := existential_units E sc env (replay_operand (fact_arg E sc env existential_call) m) in
+  forall order, Permutation order us ->
+    (exists run, arranged rv us order run) /\
+    forall run, arranged rv us order run ->
+      pure (NativeCxxOrderBridge.begun_run us run (kernel E universal_id)) M j
+        (existential_post T B P) (goal_exception P).
+Proof.
+  intros * Fresh Input Plan us order Perm. split;[now apply every_order|].
+  intros run Outer. apply NativeCxxOrderBridge.pure_begun. intros n Le.
+  destruct (existential_prepared E sc env M n a b T B P
+    (replay_operand (fact_arg E sc env existential_call) m)
+    (below_later _ _ _ Fresh Le) Input eq_refl
+    (fun h L => nested_implication_units E sc env M h a b T B P m
+      (below_later _ _ _ Fresh (Nat.le_trans _ _ _ Le L)) Input Plan)) as [_ Every].
+  exact (proj2 (Every order Perm) run Outer).
+Qed.
+
+Theorem existential_unit_choices : forall E sc env first,
+  Permutation first (fact_args E sc env shift_args) ->
+  exists right, shift_schedule E sc env right /\
+    let us := implication_units E sc env (replay_operand (fact_arg E sc env premise_right) right) in
+    forall order, Permutation order us ->
+      (exists run, arranged rv us order run) /\
+      forall run, arranged rv us order run ->
+        implication_unit_schedule E sc env (NativeCxxOrderBridge.begun_run us run (kernel E premise_imp)).
+Proof.
+  intros * Perm. destruct (implication_choices E sc env first Perm) as (right & Shift & _).
+  exists right. split; [exact Shift|]. intros us order Reorder.
+  split;[now apply every_order|]. intros run Plan.
+  exists right,order,run. now split;[|split].
 Qed.

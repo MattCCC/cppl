@@ -106,17 +106,20 @@ Lemma after_reference : forall E M n a env donor kind cur ret K j g x y N,
   let p := referenced_term (result_terms a) g j in
   fetch M p = Some (V_wide x) -> fetch M (coefficient_field donor) = Some (V_wide y) ->
   fits_wide y ->
-  table_path E 427 [RLoc p;RLoc (coefficient_field donor)] (State M n) [] (State N (S (S n)))
+  table_path E 427 [RLoc p;RVal (V_wide y)] (State M (S n)) [] (State N (S (S (S n))))
     (Normal (RVal (VBool (fits x y)))) ->
   fetch N p = Some (V_wide (converted x y)) ->
   exists failure, (forall t, kind = ByValue t -> failure = coefficient_failure kind ret) /\
   passage E [] (Running (after_subscript a env donor kind cur ret (RLoc p)) K (State M n))
-    (Running (next_term a donor ret (fits x y) (converted x y) failure) K (State N (S (S n)))).
+    (Running (next_term a donor ret (fits x y) (converted x y) failure) K (State N (S (S (S n))))).
 Proof.
   intros * Dest Coeff Fit Sub Last.
   eexists. split.
   2: { expose_source. eapply pass_peek; [exact Dest|reflexivity|].
+  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
+  expose_source. eapply pass_load; [exact Coeff|reflexivity|reflexivity|].
   expose_source.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 427%positive end.
   eapply (passage_join _ [] _ _ _ _ (Sub _ _)).
   cbn [ends]. destruct (fits x y) eqn:Safe.
@@ -229,7 +232,7 @@ Definition completed_adjust i u A sigma own h K a env donor kind cur ret v f t' 
   exists j b x rs' saved N failure es events after,
     let z := converted x y in let adjusted := remapped b (V_wide z) t' in
     let cmd := next_term a donor ret (fits x y) z failure in
-    let target := (sigma,Running cmd K (State N (S (S f)))) in
+    let target := (sigma,Running cmd K (State N (S (S (S f))))) in
     entry_value = RLoc (referenced_term p g' j) /\ physical = Normal (HLoc (mapped_spot b)) /\
     nth_error (rows t') j = Some (V_index v,V_wide x) /\
     requests es = [] /\ requests events = [] /\
@@ -238,7 +241,7 @@ Definition completed_adjust i u A sigma own h K a env donor kind cur ret v f t' 
     client_at i (at_host i sigma own after cmd K) target /\
     spot_assign false full (mapped_spot b) (V_wide z) = Some saved /\
     natural_table T_terms saved cq gq adjusted keys' /\
-    map_at T_terms (rows adjusted) g' (State N (S (S f))) p /\
+    map_at T_terms (rows adjusted) g' (State N (S (S (S f)))) p /\
     (forall t, kind = ByValue t -> failure = coefficient_failure kind ret) /\
     assign false M (referenced_term p g' j) (V_wide z) = Some N /\
     rows t' = enc_terms rs' /\
@@ -248,7 +251,7 @@ Definition completed_adjust i u A sigma own h K a env donor kind cur ret v f t' 
     spot_fetch saved (mapped_spot b) = Some (V_wide z) /\
     fetch N (referenced_term p g' j) = Some (V_wide z) /\
     (fits x y = true -> Z.eqb z 0 = true ->
-     erased_iteration i u A sigma own after ret K N (S (S f)) cq gq adjusted keys' g'
+     erased_iteration i u A sigma own after ret K N (S (S (S f))) cq gq adjusted keys' g'
        a donor v y j b saved origin (pre ++ es)).
 
 Theorem loop_adjust : forall i u A sigma own h K c a env donor kind cur ret g t keys v f t' keys' g'
@@ -270,21 +273,25 @@ Proof.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
   destruct (held_subtraction _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows Table Map Own Low)
     as (j & b & x & rs' & Entry & Eq & Slot & Rank & Enc & Row & Phys & Read & Sub).
+  destruct (Sub (RVal (V_wide y)) y eq_refl Fit) as
+    (saved & N & _ & Put & Write & Tbl & Updated & Written & Here & Live & ReadBack).
+  destruct (term_container _ _ _ _ _ Map Own) as (obj & Root & Plain).
+  pose proof (wide_reference (actual i) M (S f) (referenced_term p g' j) obj x
+    (RVal (V_wide y)) y N (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _))
+    Root Plain Read eq_refl Fit Write) as Ordered.
+  pose proof (map_clock _ _ _ _ _ (S (S (S f))) Updated) as NewMap.
   pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide y) Pair eq_refl) as Coeff.
-  destruct (Sub (RLoc (coefficient_field donor)) y Coeff Fit) as
-    (saved & N & Call & Put & Write & Tbl & Updated & Written & Here & Live & ReadBack).
-  rewrite Entry in Call.
-  destruct (after_reference (actual i) M f a env donor kind cur ret K j g' x y N Read Coeff Fit Call ReadBack)
+  destruct (after_reference (actual i) M f a env donor kind cur ret K j g' x y N Read Coeff Fit Ordered ReadBack)
     as (failure & Report & Pass).
   set (cmd := next_term a donor ret (fits x y) (converted x y) failure).
   unfold p in Entry. rewrite <- Entry in Pass.
   destruct (client_progress i origin pre u sigma own h (cont entry_value) K M f
-      (fun _ => cmd) K (State N (S (S f))) (Normal (RVal VUnit)) [] Before At Pass)
+      (fun _ => cmd) K (State N (S (S (S f)))) (Normal (RVal VUnit)) [] Before At Pass)
     as (es & events & after & Paid & Bill & Walk & Through & Back).
   exists j,b,x,rs',saved,N,failure,es,events,after.
   split; [exact Entry|]. split; [exact Eq|]. split; [exact Row|]. split; [exact Paid|].
   split; [exact Bill|]. split; [exact Walk|]. split; [exact Through|]. split; [exact Back|].
-  split; [exact Put|]. split; [exact Tbl|]. split; [exact Updated|].
+  split; [exact Put|]. split; [exact Tbl|]. split; [exact NewMap|].
   split; [exact Report|]. split; [exact Write|]. split; [exact Enc|]. split; [exact Written|].
   split; [exact Here|]. split; [exact Rank|].
   assert (Kept : fetch N donor = Some (VPair (V_index v) (V_wide y))).
@@ -293,7 +300,7 @@ Proof.
   split; [exact Kept|]. split; [exact Live|]. split; [exact ReadBack|].
   intros Ok Zero.
   unfold cmd, next_term in Through, Back. rewrite Ok, Zero in Through, Back.
-  exact (erase_loop _ _ A _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Tbl Updated Written
+  exact (erase_loop _ _ A _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Tbl NewMap Written
     Rank Here Other Kept FitIx Through Back).
 Qed.
 

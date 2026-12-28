@@ -57,8 +57,11 @@ Theorem paired_site_result : forall id fn j es E env M,
       forall run, arranged rv us order run -> checked_run (run (kernel E j)) M n o enc_of_prop prop_fits.
 Proof.
   intros * [_ (k & b & z & i & g & P & Scope & Frame)] us.
-  destruct (paired_specification E (scope_of fn) env M k b z i g j es P Scope Frame) as [f [_ All]].
-  exists (f i P). intros n B. exact (All n B).
+  exists (checked_pwalk index_bound g i P). intros n B.
+  split;[|exact (proj2 (paired_body E (scope_of fn) env M k b z i g j es P Scope Frame n B))].
+  destruct Frame as [k c obj P Q Input|k p T x y Input].
+  - exact (connective_source E (scope_of fn) env M k b z i g c obj P Q n Scope Input B).
+  - exact (equality_source E (scope_of fn) env M k b z i g p T x y n Scope Input B).
 Qed.
 
 Theorem paired_site_safety : forall id fn j es E env M n,

@@ -70,8 +70,8 @@ Proof.
     run; try solve [leave; exists None; split; [reflexivity | exact Logic.I]].
     numerals. change (2 ^ 32 - 1)%Z with 4294967295%Z in *.
     eapply wp_pure; [eapply (IH _ _ Q (S i)); [below_tac | gives_tac | cbn [gives]; do 2 f_equal; numerals; lia | assumption | numerals; lia | size_tac] | |].
-    + intros m r Lm ([Rest|] & -> & Found); [destruct Found as [FR SR] | ]; unfold enc_optional_prop in *; cbn [option_map]; run;
-        leave; first [ exists (Some (PAll T Rest)); split; [cbn [enc_optional_prop option_map]; rewrite enc_prop_all; reflexivity |
+    + intros m r Lm ([Rest|] & -> & Found); [destruct Found as [FR SR] | ]; unfold enc_optional_prop in *; cbn [option_map]; run; try (evaluate_units; run).
+      all: leave; first [ exists (Some (PAll T Rest)); split; [cbn [enc_optional_prop option_map]; rewrite enc_prop_all; reflexivity |
                          split; [fits_tac | cbn [strip_nat_guard]; rewrite SR; reflexivity]]
                      | exists None; split; [reflexivity | exact Logic.I] ].
     + intros; run.
@@ -84,7 +84,7 @@ Proof.
       | D : ?b = true <-> P = _, E : ?b = false, Y : ex _ |- _ =>
           assert (N : prop_eqb P (nat_guard_at i) = false) by
             (destruct (prop_eqb P (nat_guard_at i)) eqn:G; [apply prop_eqb_eq, (proj2 D) in G; congruence | reflexivity]);
-          destruct Y as ([Rest|] & -> & Found); [destruct Found as [FR SR]|]; unfold enc_optional_prop in *; cbn [option_map]; run;
+          destruct Y as ([Rest|] & -> & Found); [destruct Found as [FR SR]|]; unfold enc_optional_prop in *; cbn [option_map]; run; try (evaluate_units; run);
           leave; first [ exists (Some (PImp P Rest)); split; [cbn [option_map]; rewrite enc_prop_imp; reflexivity |
                            split; [fits_tac | cbn [strip_nat_guard]; rewrite N, SR; reflexivity]]
                        | exists None; split; [reflexivity | exact Logic.I] ]
@@ -168,12 +168,14 @@ Proof.
     all: try failed.
     all: cbn [filter fst]; run_once; try failed.
     all: instantiating (Prim AddWrap w false [Var 0; Lit w false 1]); try failed.
+    all: repeat (evaluate_units; run_once); try failed.
     all: subst h; substituted; leave; split; [unfold ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold ind_step; fits_tac].
   - assert (U : unbounded 0 0 = true) by reflexivity.
     run_once; try failed.
     all: try (eapply wp_pure; [eapply (natural_guard_spec _ _ (Var 0)); [below_tac | first [built | placed] | fits_tac] | intros ? ? ? [-> ?]; run_once | intros; run_once]; try failed).
     all: cbn [filter fst]; run_once; try failed.
     all: try (instantiating (Prim AddWrap 0 true [Var 0; Lit 0 true 1]); try failed).
+    all: repeat (evaluate_units; run_once); try failed.
     all: substituted; leave; split; [unfold nat_ind_step; rewrite enc_prop_all, !enc_prop_imp; reflexivity | unfold nat_ind_step; fits_tac].
 Qed.
 Definition induction_step_rule := rule induction_step_spec.
@@ -184,6 +186,7 @@ Proof.
   intros refuse a b T B P M n B0 A1 A2 HT HB HP. enter. repeat bind. run_once.
   all: try failed.
   all: cbn [filter fst]; run_once; try failed.
+  all: repeat (evaluate_units; run_once); try failed.
   all: substituted; leave; split; [rewrite enc_prop_all, enc_prop_imp; reflexivity | fits_tac].
 Qed.
 Definition existential_premise_rule := rule existential_premise_spec.

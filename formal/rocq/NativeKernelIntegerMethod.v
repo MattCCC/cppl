@@ -23,7 +23,7 @@ Lemma int_method_step : forall E sc env M e p T,
 Proof.
   intros * [_ Read] Get d n. unfold int_type_method,fact_arg,argument_role in *.
   cbn [operand_of act] in *. rewrite eval_member_function. unfold chain at 1.
-  rewrite Read. cbn [roles_in operands interfere concerned in_turn].
+  rewrite Read. cbn [filter modes_for argument_units roles_in operands interfere concerned in_turn].
   unfold call_member. cbv beta iota zeta delta [peek chain memory].
   rewrite Get. reflexivity.
 Qed.

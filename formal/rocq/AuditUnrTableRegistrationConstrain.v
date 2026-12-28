@@ -3,6 +3,7 @@ Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
   NativeUnrTableRegistrationConstrain.range_marks
   NativeUnrTableRegistrationConstrain.range_passage
   NativeUnrTableRegistrationConstrain.fetched_terms
+  NativeUnrTableRegistrationConstrain.finish_argument
   NativeUnrTableRegistrationConstrain.finish_one
   NativeUnrTableRegistrationConstrain.constrain_one
   NativeUnrTableRegistrationConstrain.constrain_text
@@ -15,6 +16,7 @@ Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
   NativeUnrTableRegistrationConstrain.divide_modulus
   NativeUnrTableRegistrationConstrain.minimum_passage
   NativeUnrTableRegistrationConstrain.maximum_passage
+  NativeUnrTableRegistrationConstrain.multiply_width
   NativeUnrTableRegistrationConstrain.multiply_top
   NativeUnrTableRegistrationConstrain.complete_throw
   NativeUnrTableRegistrationConstrain.complete_pop

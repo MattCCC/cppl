@@ -2,3 +2,4 @@ From CppL Require NativeKernelTraversalEquality.
 Print Assumptions NativeKernelTraversalEquality.equality_checked.
 Print Assumptions NativeKernelTraversalEquality.equality_choices.
 Print Assumptions NativeKernelTraversalEquality.equality_orders.
+Print Assumptions NativeKernelTraversalEquality.equality_source.

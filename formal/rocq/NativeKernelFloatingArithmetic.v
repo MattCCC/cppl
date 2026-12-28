@@ -13,6 +13,16 @@ Local Open Scope exec_scope.
 Local Open Scope Z_scope.
 Unset Lia Cache.
 
+(* A finite operand already fits the significand and exponent parameter
+   types. Discharge their integer conversions before the member call. *)
+Ltac finite_units :=
+  repeat match goal with
+  | H : FloatKernel.operand _ ?m ?q |- context [(?m mod ?b)%Z] =>
+      let M := fresh "M" in let Q := fresh "Q" in
+      pose proof H as (M & Q & _); numbers; powers;
+      rewrite (Z.mod_small m b) by lia
+  end; small_mods; rewrite ?Z.add_simpl_r.
+
 Lemma kadd_spec : forall refuse a b c F x y M k,
   below k M -> gives M a (V_fmt F) -> gives M b (VInt (KU 64) x) -> gives M c (VInt (KU 64) y) ->
   (0 <= x < 2 ^ 64)%Z -> (0 <= y < 2 ^ 64)%Z ->
@@ -25,6 +35,7 @@ Proof.
     try specialize (Ox eq_refl); try specialize (Oy eq_refl).
   all: try pose proof (kadd_fin_range F (FloatKernel.fsign (model F) x) _ _ (FloatKernel.fsign (model F) y) _ _ Ox Oy) as Rk.
   all: destruct F; numerals; enter; repeat bind; drive.
+  all: try (progress finite_units; drive).
   all: leaf; unfold FloatKernel.kadd; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kadd_spec : kernel_specs.
@@ -74,6 +85,7 @@ Proof.
     try specialize (Ox eq_refl); try specialize (Oy eq_refl).
   all: try pose proof (kmul_fin_range F (FloatKernel.fsign (model F) x) _ _ (FloatKernel.fsign (model F) y) _ _ Ox Oy) as Rk.
   all: destruct F; numerals; enter; repeat bind; drive.
+  all: try (progress finite_units; drive).
   all: leaf; unfold FloatKernel.kmul; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kmul_spec : kernel_specs.
@@ -90,6 +102,7 @@ Proof.
     try specialize (Ox eq_refl); try specialize (Oy eq_refl).
   all: try pose proof (kdiv_fin_range F (FloatKernel.fsign (model F) x) _ _ (FloatKernel.fsign (model F) y) _ _ Ox Oy) as Rk.
   all: destruct F; numerals; enter; repeat bind; drive.
+  all: try (progress finite_units; drive).
   all: leaf; unfold FloatKernel.kdiv; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kdiv_spec : kernel_specs.

@@ -3,6 +3,7 @@ Print Assumptions NativeUnrBufferExpressions.marked_actuals.
 Print Assumptions NativeUnrBufferExpressions.all_eval.
 Print Assumptions NativeUnrBufferExpressions.at_env.
 Print Assumptions NativeUnrBufferExpressions.actual_scope.
+Print Assumptions NativeUnrBufferExpressions.unit_scope.
 Print Assumptions NativeUnrBufferExpressions.named_scope.
 Print Assumptions NativeUnrBufferExpressions.call_scope.
 Print Assumptions NativeUnrBufferExpressions.operator_scope.

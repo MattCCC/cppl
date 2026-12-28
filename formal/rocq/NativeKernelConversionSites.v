@@ -63,7 +63,8 @@ Lemma limit_invoked : forall E sc env (M : heap) x p, x <> "std::is_same_v" ->
 Proof.
   intros * Ne Name i d j. destruct (named_cell E sc env M x p Ne Name) as [Keep Read].
   unfold limit_call,fact_arg,argument_role in *; cbn [operand_of act] in *.
-  rewrite eval_function. cbn [roles_in]. rewrite Keep.
+  rewrite eval_function. cbn [filter roles_in]. rewrite Keep.
+  cbn [negb modes_for argument_units].
   cbn [NativeCxxOperands.operands interfere concerned kind role_of names_object operand_of in_turn act].
   unfold chain at 1. rewrite Read. reflexivity.
 Qed.

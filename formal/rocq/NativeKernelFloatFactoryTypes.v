@@ -82,19 +82,19 @@ Qed.
 
 Theorem float_build_factory : forall E M n p F i args a, below n M ->
   gives M (RLoc p) (V_fmt F) -> float_build F i args a -> Forall part_fits args ->
-  factory E M n i (map (part_result p) args) (part_result p a).
+  factory_units E M n i (map (part_result p) args) (part_result p a).
 Proof.
   intros E M n p F i args a B Read Step Sizes. destruct Step; unpack_parts;
-    cbn [map part_result]; (apply yields_factory; [exact B|intros m Bound]).
-  - eapply float_f1_spec; eauto; reflexivity.
-  - eapply float_f2_spec; eauto; reflexivity.
-  - eapply float_is1_spec; eauto; reflexivity.
-  - eapply float_is0_spec; eauto; reflexivity.
-  - eapply float_implies_spec; eauto; reflexivity.
-  - eapply float_all1_spec; eauto; reflexivity.
-  - eapply float_all2_spec; eauto; reflexivity.
-  - eapply float_all3_spec; eauto; reflexivity.
-  - eapply float_fin_spec; eauto; reflexivity.
-  - eapply float_fle_spec; eauto; reflexivity.
-  - eapply float_flt_spec; eauto; reflexivity.
+    cbn [map part_result]; factory_body; (apply yields_factory; [exact B|intros m Bound]).
+  all: first [ eapply float_f1_spec
+             | eapply float_f2_spec
+             | eapply float_is1_spec
+             | eapply float_is0_spec
+             | eapply float_implies_spec
+             | eapply float_all1_spec
+             | eapply float_all2_spec
+             | eapply float_all3_spec
+             | eapply float_fin_spec
+             | eapply float_fle_spec
+             | eapply float_flt_spec ]; eauto; reflexivity.
 Qed.

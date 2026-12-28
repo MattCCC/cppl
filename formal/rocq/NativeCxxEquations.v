@@ -168,10 +168,12 @@ Lemma eval_call : forall f ts es, eval sc env (ECall (EId f ts) es) = match asso
       | Some t => evals sc env es (fun rs => v <- constructed layout refuse T t false rs ; ret (RVal v))
       | None => undefined end end.
 Proof. reflexivity. Qed.
-Lemma eval_function : forall i es, eval sc env (ECall (EFunction i) es) = evals sc env es (call i).
+Local Abbreviation units sc env i := (fun es k => argument_units refuse layout (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))
+  (roles_in (drops_self env) (one_of sc env) es) k).
+Lemma eval_function : forall i es, eval sc env (ECall (EFunction i) es) = units sc env i es (call i).
 Proof. reflexivity. Qed.
 Lemma eval_member_function : forall a t c i es, eval sc env (ECall (EMethod a t c i) es) = (r <- eval sc env a ;
-  if t then q <- arrow call (arrows T) r ; evals sc env es (call_member call c i q) else evals sc env es (call_member call c i r)).
+  if t then q <- arrow call (arrows T) r ; units sc env i es (call_member call c i q) else units sc env i es (call_member call c i r)).
 Proof. reflexivity. Qed.
 Lemma eval_method : forall a m es, eval sc env (ECall (EMember a m) es) = (r <- eval sc env a ;
   evals sc env es (library_method layout refuse call (functors T) m r)).

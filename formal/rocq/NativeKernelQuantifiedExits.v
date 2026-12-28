@@ -35,7 +35,7 @@ Definition orders_agree E sc env M i es :=
   let us := fact_args E sc env es in
   exists cutoff, forall d, cutoff <= d -> forall order run, arranged rv us order run ->
   forall j, below j M ->
-    recursive_source E sc env i es d (State M j) = run (kernel E i) d (begun us (State M j)).
+    raw_source E sc env i es d (State M j) = run (kernel E i) d (begun us (State M j)).
 
 Lemma live_begun : forall M us j, below j M -> live_heap M (begun us (State M j)).
 Proof.
@@ -59,7 +59,7 @@ Lemma orders_all : forall E sc env M i es, orders_agree E sc env M i es ->
     (exists run, arranged rv us order run) /\
     forall run, arranged rv us order run ->
       exists m, forall d, m <= d ->
-        recursive_source E sc env i es d (State M n) = run (kernel E i) d (begun us (State M n)).
+        raw_source E sc env i es d (State M n) = run (kernel E i) d (begun us (State M n)).
 Proof.
   intros * [m Orders] n B us order Perm. split; [now apply every_order|].
   intros run Plan. exists m. intros d D. exact (Orders d D order run Plan n B).
@@ -68,7 +68,7 @@ Qed.
 Lemma orders_wp : forall E sc env M i es, orders_agree E sc env M i es ->
   forall n, below n M -> let us := fact_args E sc env es in
   forall order run, Permutation order us -> arranged rv us order run ->
-  forall Q X, wp (recursive_source E sc env i es) Q X (State M n) <->
+  forall Q X, wp (raw_source E sc env i es) Q X (State M n) <->
               wp (run (kernel E i)) Q X (begun us (State M n)).
 Proof.
   intros * H n B us order run Perm Plan Q X.

@@ -140,7 +140,7 @@ Proof.
   { (* The first operand is constant. *)
     assert (Cx : eterms ex = []) by (apply length_zero_iff_nil; lia).
     eapply wp_pure; [eapply (scaled_spec refuse _ _ ry ky _ kx);
-      [below_tac | cbn [gives]; own_fetch | cbn [gives]; own_fetch |
+      [below_tac | cbn [gives]; own_fetch | cbn [gives]; rewrite (wide_wrap kx) by exact Kfx; reflexivity |
        exact Rfy | apply Ey | exact Kfy | exact Kfx] | | intros; raised].
     intros ns vs Ls [([ts zs] & -> & Ers & Eks & Rts & Kzs) | (e & -> & ke & se & Ke & ->)].
     2: solve [ordered_define; first [member_failed | raised]].
@@ -154,7 +154,7 @@ Proof.
     assert (Nx : eterms ex <> []) by (intros E; rewrite E in Lrx; cbn in Lrx; lia).
     assert (Cy : eterms ey = []) by (apply length_zero_iff_nil; lia).
     eapply wp_pure; [eapply (scaled_spec refuse _ _ rx kx _ ky);
-      [below_tac | cbn [gives]; own_fetch | cbn [gives]; own_fetch |
+      [below_tac | cbn [gives]; own_fetch | cbn [gives]; rewrite (wide_wrap ky) by exact Kfy; reflexivity |
        exact Rfx | apply Ex | exact Kfx | exact Kfy] | | intros; raised].
     intros ns vs Ls [([ts zs] & -> & Ers & Eks & Rts & Kzs) | (e & -> & ke & se & Ke & ->)].
     2: solve [ordered_define; first [member_failed | raised]].

@@ -44,6 +44,9 @@ Print Assumptions NativeUnrMarksSurvey.number_text.
 Print Assumptions NativeUnrMarksSurvey.method_entered.
 Print Assumptions NativeUnrMarksSurvey.index_entered.
 Print Assumptions NativeUnrMarksSurvey.handed_entered.
+Print Assumptions NativeUnrMarksSurvey.digit_bound.
+Print Assumptions NativeUnrMarksSurvey.digit_cons.
+Print Assumptions NativeUnrMarksSurvey.handed_position.
 Print Assumptions NativeUnrMarksSurvey.handed_listed.
 Print Assumptions NativeUnrMarksSurvey.kernel_sites_are.
 Print Assumptions NativeUnrMarksSurvey.kernel_all_marked.

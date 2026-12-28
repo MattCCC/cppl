@@ -589,12 +589,12 @@ Local Abbreviation stay e := (drops_self env e = false) (only parsing).
 Lemma alike_function : forall (Q R : rv -> Prop) i e, drops_self env e = false -> drops_self env' e = false -> alike Q (ev e) (ev' e) ->
   (forall r, Q r -> alike R (call i [r]) (call' i [r])) -> alike R (ev (ECall (EFunction i) [e])) (ev' (ECall (EFunction i) [e])).
 Proof.
-  intros Q R i e D D' A K. rewrite !eval_function. unfold roles_in. rewrite D, D'. eapply alike_one; [exact A | exact K].
+  intros Q R i e D D' A K. rewrite !eval_function. cbn [filter roles_in]. rewrite D, D'. cbn [negb modes_for argument_units]. eapply alike_one; [exact A | exact K].
 Qed.
 Lemma alike_member_function : forall (Q R : rv -> Prop) c i a, alike Q (ev a) (ev' a) ->
   (forall r, Q r -> alike R (call i [r]) (call' i [r])) -> alike R (ev (ECall (EMethod a false c i) [])) (ev' (ECall (EMethod a false c i) [])).
 Proof.
-  intros Q R c i a A K. rewrite !eval_member_function. eapply alike_chain; [exact A|]. intros r F. cbn [roles_in]. unfold operands.
+  intros Q R c i a A K. rewrite !eval_member_function. eapply alike_chain; [exact A|]. intros r F. cbn [filter roles_in modes_for argument_units]. unfold operands.
   cbn [interfere concerned in_turn]. apply alike_member_call, K, F.
 Qed.
 (* A lambda that is called with itself, an object and a number. *)

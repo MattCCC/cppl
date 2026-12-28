@@ -25,9 +25,10 @@ Inductive demand := AsValue | AsTest | AsLocal | AsAddress.
 Definition value_mode use := match use with AsValue => true | _ => false end.
 Definition test_mode use := match use with AsValue | AsTest => true | _ => false end.
 Definition helper_mode h := negb (Pos.eqb h 282 || Pos.eqb h 281 || Pos.eqb h 277).
-Definition helper_allowed use h :=
+Definition helper_allowed use h es :=
+  numeric_modes (modes_for (param_kinds kernel_tables) h es) && (
   (value_mode use || test_mode use && helper_mode h) &&
-  match spans_of marks h with [] => true | _ => false end.
+  match spans_of marks h with [] => true | _ => false end).
 Definition identifier sc use x :=
   negb (String.eqb x "std::is_same_v") &&
   match use with
@@ -53,7 +54,7 @@ Definition rule (check : demand -> expr -> bool) prior sc use e :=
   | EBool _ | EStr _ | EInt _ _ => test_mode use
   | ECall (EId name []) es => builtin_test check use name es
   | ECall (EFunction h) es =>
-      existsb (Pos.eqb h) prior && helper_allowed use h && forallb (check AsValue) es
+      existsb (Pos.eqb h) prior && helper_allowed use h es && forallb (check AsValue) es
   | EBraced t es => value_mode use && brace_ok sc t &&
       (Nat.eqb (List.length es) 1 || Nat.eqb (List.length es) 2) && forallb (check AsValue) es
   | ECast _ e => test_mode use && check AsValue e
@@ -188,18 +189,21 @@ Proof.
 Qed.
 
 Lemma helper_checked : forall sc env check use h es, working env ->
-  checks sc env check -> helper h -> helper_allowed use h = true ->
+  checks sc env check -> helper h -> helper_allowed use h es = true ->
   forallb (check AsValue) es = true ->
   run (evaluate sc env (ECall (EFunction h) es)) (needs use).
 Proof.
   intros * Env Expr Call Allowed Each.
-  apply andb_prop in Allowed as [Mode Spans].
+  apply andb_prop in Allowed as [Modes Allowed]. apply andb_prop in Allowed as [Mode Spans].
   assert (Hand : Text.handed marks sc env h es = 0%N).
   { unfold Text.handed. destruct (spans_of marks h); [|discriminate]. destruct (filter _ _); reflexivity. }
   cbn [Text.eval]. rewrite Hand.
-  apply frame_uniform; [intros; now apply no_skip| |].
+  assert (Kept : filter (fun e => negb (Text.drops_self env e)) es = es).
+  { clear Each Modes Hand. induction es as [|e es IH]; [reflexivity|].
+    cbn [filter]. rewrite (no_skip _ Env e),IH. reflexivity. }
+  rewrite Kept. apply frame_units; [exact Modes| |].
   - intros e Here. exact (Expr e AsValue (proj1 (forallb_forall _ _) Each _ Here)).
-  - intros rs _ All. eapply frame_post; [exact (Call rs All)|].
+  - intros rs All. eapply frame_post; [exact (Call rs All)|].
     unfold reply. destruct (Pos.eqb h 282) eqn:Main.
     + apply Pos.eqb_eq in Main. subst h. destruct use; try discriminate Mode.
       intros [v|p|p] Good; first [exact (proj1 Good)|contradiction].

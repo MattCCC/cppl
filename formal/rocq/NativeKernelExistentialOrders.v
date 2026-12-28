@@ -15,6 +15,7 @@ From CppL Require Import CheckedSubstitution.
 From CppL Require Import NativeKernelExistentialSite.
 From CppL Require Import NativeKernelExistentialReads.
 From CppL Require Import NativeKernelGoalShift.
+From CppL Require Import NativeKernelQuantifiedConstruction.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -73,9 +74,49 @@ Proof.
     + intros t e X. exact X.
 Qed.
 
-Theorem existential_orders : forall E sc env M j a b T B P,
+Definition raw_implication E sc env :=
+  operands E false (fact_args E sc env existential_args) (kernel E premise_imp).
+Definition implication_units E sc env v :=
+  statement_pair E C_Proposition (fact_arg E sc env premise_left) v.
+
+Lemma implication_source : forall E sc env,
+  recursive_source E sc env premise_imp existential_args =
+    operands E false (implication_units E sc env (fact_arg E sc env premise_right))
+      (kernel E premise_imp).
+Proof. reflexivity. Qed.
+
+Theorem implication_prepared : forall E sc env M j a b T B P v,
   below j M -> existential_input env M a b T B P ->
-  pure (recursive_source E sc env premise_imp existential_args) M j
+  spent v = [] -> (forall n, j <= n -> pure (act v) M n (goal_value P) (goal_exception P)) ->
+  let us := implication_units E sc env v in
+  pure (operands E false us (kernel E premise_imp)) M j (implication_result B P) (goal_exception P) /\
+  all_orders us (kernel E premise_imp) (returns M j (implication_result B P))
+    (returns M j (goal_exception P)) (State M j).
+Proof.
+  intros * Fresh Input Clean Shift us.
+  destruct (existential_box E sc env M a b T B P Input) as (q & Get & Root & Read).
+  destruct Input as [_ [_ [_ [_ [_ [Fit _]]]]]].
+  eapply (statement_arguments E M j premise_imp C_Proposition _ v q (enc_of_prop B) (goal_value P)).
+  - change (joined (spent v) [] = []). now rewrite Clean.
+  - intros n Le. exists 2. intros d D. exact (Read d n D).
+  - exact Get.
+  - reflexivity.
+  - exact (statement_copies B Fit).
+  - split;[discriminate|reflexivity].
+  - exact Shift.
+  - intros r (R & OK & -> & Good). eexists. reflexivity.
+  - intros n y Le Value. destruct (goal_shift_success _ _ Value) as [OK [-> Good]].
+    eapply wp_pure.
+    + exact (implication_spec E (RVal (enc_of_prop B)) (RVal (enc_of_prop (pshift 1 0 P)))
+        B (pshift 1 0 P) M n (below_later _ _ _ Fresh Le) eq_refl eq_refl Fit Good).
+    + intros m r Ge Out. exact (conj eq_refl (conj Ge (conj OK (conj Out (conj Fit Good))))).
+    + intros m e Ge X. exact (conj eq_refl (conj Ge (or_introl X))).
+  - intros e Err. now left.
+Qed.
+
+Theorem existential_raw_orders : forall E sc env M j a b T B P,
+  below j M -> existential_input env M a b T B P ->
+  pure (raw_implication E sc env) M j
     (implication_result B P) (goal_exception P) /\
   all_orders (fact_args E sc env existential_args) (kernel E premise_imp)
     (returns M j (implication_result B P)) (returns M j (goal_exception P)) (State M (S j)).
@@ -88,8 +129,22 @@ Proof.
   assert (Weak : forall X (Q : X -> Prop) t x, returns M (S j) Q t x -> returns M j Q t x)
     by (intros * (H & L & R);split;[exact H|split;[lia|exact R]]).
   split.
-  - unfold recursive_source;rewrite eval_function.
-    eapply wp_mono;[exact Source|exact (Weak _ _)|exact (Weak _ _)].
+  - eapply wp_mono;[exact Source|exact (Weak _ _)|exact (Weak _ _)].
   - intros order Perm. split;[now apply every_order|].
     intros run Plan. eapply wp_mono;[exact (Orders order run Plan)|exact (Weak _ _)|exact (Weak _ _)].
+Qed.
+
+Theorem existential_orders : forall E sc env M j a b T B P,
+  below j M -> existential_input env M a b T B P ->
+  pure (recursive_source E sc env premise_imp existential_args) M j
+    (implication_result B P) (goal_exception P) /\
+  all_orders (fact_args E sc env existential_args) (kernel E premise_imp)
+    (returns M j (implication_result B P)) (returns M j (goal_exception P)) (State M (S j)).
+Proof.
+  intros * Fresh Input. split.
+  - rewrite implication_source. pose proof Input as [_ [_ [Goal [Val [_ [_ Fit]]]]]].
+    exact (proj1 (implication_prepared E sc env M j a b T B P
+      (fact_arg E sc env premise_right) Fresh Input eq_refl
+      (fun m Le => goal_shift_spec E sc env M m b P (below_later _ _ _ Fresh Le) Goal Val Fit))).
+  - exact (proj2 (existential_raw_orders E sc env M j a b T B P Fresh Input)).
 Qed.

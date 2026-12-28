@@ -46,12 +46,13 @@ Qed.
 
 Lemma division_factory : forall E M n a w s o x y,
   below n M -> fetch M a = Some (V_int w s) -> fits_width w -> term_fits x -> term_fits y ->
-  factory E M n (ints "p2" 0)
+  factory_units E M n (ints "p2" 0)
     [RVal (VEnum E_PrimOp (Z.of_nat (op_number o)));RLoc a;
      RVal (enc_of_term x);RVal (enc_of_term y)] (RVal (enc_of_term (Prim o w s [x;y]))).
 Proof.
-  intros * B Get W X Y. apply yields_factory;[exact B|]. intros j Fresh.
-  exact (int_p2_spec E (RVal (VEnum E_PrimOp (Z.of_nat (op_number o)))) a (RVal (enc_of_term x))
+  intros * B Get W X Y. factory_body.
+  all: apply yields_factory;[exact B|]; intros j Fresh;
+    exact (int_p2_spec E (RVal (VEnum E_PrimOp (Z.of_nat (op_number o)))) a (RVal (enc_of_term x))
     (RVal (enc_of_term y)) o w s x y M j Fresh eq_refl Get eq_refl eq_refl W X Y).
 Qed.
 

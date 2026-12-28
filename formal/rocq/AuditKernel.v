@@ -69,6 +69,7 @@ Print Assumptions NativeKernelDefinitions.signature_snoc.
 Print Assumptions NativeKernelDefinitions.wp_shared_tag.
 
 From CppL Require NativeKernelPredicates.
+Print Assumptions NativeKernelPredicates.wp_one_action.
 Print Assumptions NativeKernelPredicates.negate_spec.
 Print Assumptions NativeKernelPredicates.sign_number_injective.
 Print Assumptions NativeKernelPredicates.same_int_decided.

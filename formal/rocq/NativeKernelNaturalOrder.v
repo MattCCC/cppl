@@ -77,7 +77,7 @@ Proof.
     all: eapply wp_pure; [eapply (IH _ _ Q (S i)); [below_tac | gives_tac | cbn [gives]; do 2 f_equal; numerals; lia | assumption | numerals; lia | size_tac] | |].
     all: try solve [intros ? ? ? ?; guard_steps].
     all: intros m r Lm ([Rest|] & -> & Found); [destruct Found as [FR SR] | ]; unfold enc_optional_prop in *; cbn [option_map]; guard_steps;
-        leave; first [ exists (Some (PAll T Rest)); split; [cbn [enc_optional_prop option_map]; rewrite enc_prop_all; reflexivity |
+        try (evaluate_units; guard_steps); leave; first [ exists (Some (PAll T Rest)); split; [cbn [enc_optional_prop option_map]; rewrite enc_prop_all; reflexivity |
                          split; [fits_tac | cbn [strip_nat_guard]; rewrite SR; reflexivity]]
                      | exists None; split; [reflexivity | exact Logic.I] ].
   - guard_steps; (eapply wp_pure; [eapply (ordered_natural_fact _ _ _ (Var i)); [below_tac | built | fits_tac] | intros ? ? ? [-> ?]; guard_steps | intros; guard_steps]).
@@ -92,7 +92,7 @@ Proof.
           assert (N : prop_eqb P (nat_guard_at i) = false) by
             (destruct (prop_eqb P (nat_guard_at i)) eqn:G; [apply prop_eqb_eq, (proj2 D) in G; congruence | reflexivity]);
           destruct Y as ([Rest|] & -> & Found); [destruct Found as [FR SR]|]; unfold enc_optional_prop in *; cbn [option_map]; guard_steps;
-          leave; first [ exists (Some (PImp P Rest)); split; [cbn [option_map]; rewrite enc_prop_imp; reflexivity |
+          try (evaluate_units; guard_steps); leave; first [ exists (Some (PImp P Rest)); split; [cbn [option_map]; rewrite enc_prop_imp; reflexivity |
                            split; [fits_tac | cbn [strip_nat_guard]; rewrite N, SR; reflexivity]]
                        | exists None; split; [reflexivity | exact Logic.I] ]
       end.

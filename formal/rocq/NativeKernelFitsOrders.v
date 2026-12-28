@@ -99,10 +99,9 @@ Ltac selected_fits_case pick operation w s lhs rhs :=
   start_fits;
   match goal with F : term_fits lhs /\ term_fits rhs /\ True |- _ => destruct F as [X [Y _]] end;
   primitive_run; try solve [primitive_raise];
-  (eapply (selected_move_repr pick) with (w:=w) (s:=s) (o:=operation) (x:=lhs) (y:=rhs);
-    [own_fetch | own_fetch | own_fetch | assign_tac | own_fetch | own_fetch | cbn [root at_cell]; lia | cbn [root at_cell]; lia |]);
-  primitive_continue ltac:(eapply (selected_representability pick);
-    [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; own_fetch | assumption | assumption | assumption | assumption | cbn; tauto]);
+  primitive_parameters;
+  primitive_continue ltac:(eapply (selected_representability pick) with (o:=operation);
+    [below_tac | reflexivity | cbn [gives memory]; own_fetch | assumption | assumption | assumption | assumption | cbn; tauto]);
   primitive_done (Normalize.fits w s operation lhs rhs); apply representability_fits; assumption.
 
 

@@ -67,7 +67,7 @@ Variables (E : platform) (ints floats : nat -> dispatch).
 Fixpoint normalizer_frames height : normalizer :=
   match height with
   | O => fun _ => undefined
-  | S j => normalizer_step E (normalizer_frames j) (ints j) (floats j)
+  | S j => normalizer_step E (normalizer_frames j) (at_primitive_entry (ints j)) (at_primitive_entry (floats j))
   end.
 
 Definition live_normalizer : normalizer := fun args =>

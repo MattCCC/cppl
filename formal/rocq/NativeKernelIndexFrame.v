@@ -89,12 +89,14 @@ Proof.
   exact (Bind _ (extends_trans _ _ _ (extends_cons _ _ _ _ _ X B N) Ext)).
 Qed.
 
+(* The permutation equality is for the raw operands. A completed call
+   with value parameters also records the chosen preparation order. *)
 Theorem framed_return : forall id f i es,
   In (id,f) kernel_functions -> In (i,es) (covered_body id f) ->
   forall E env M M' n t v, extends M M' -> below n M' ->
   (In (i,es) (proved_calls f) \/ framed_bindings M env id) ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    (scope_of f) env (ECall (EFunction i) es)) (State M' n) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M' n) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

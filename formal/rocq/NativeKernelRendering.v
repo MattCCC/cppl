@@ -64,14 +64,49 @@ Ltac negative_result w s c Ok Rc wide :=
   | intros k r Lr Yr; unfold yields in Yr; subst r; apply HKneg; clear HKneg Kneg; cbv beta iota
   | intros k x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity | lia] ].
 
+(* In Term::primitive the enum is constant and IntType is a plain value.
+   The list moves a rendered term. Show that the type reads the same before
+   and after that list, and run the continuation only once. *)
+Lemma render_arguments : forall E A (a b c : NativeCxxOperands.operand)
+    (k : list rv -> exec A) Q X M n x y,
+  NativeCxxOperands.act a = ret x ->
+  wp (NativeCxxOperands.act b) (fun u r => u = State M (S n) /\ r = y) X (State M (S n)) ->
+  wp (NativeCxxOperands.act c)
+     (fun u t => wp (NativeCxxOperands.act b) (fun v r => v = u /\ r = y) X u /\
+                 wp (k [x; y; t]) Q X u) X (State M (S n)) ->
+  wp (fun d s => NativeCxxOperands.in_any_order (NativeCxxPlatform.turn E (next s)) [a; b; c] k d (State (memory s) (S (next s)))) Q X (State M n).
+Proof.
+  intros E A a b c k Q X M n x y H B C.
+  assert (L : wp (r <- NativeCxxOperands.act b; t <- NativeCxxOperands.act c; k [x; r; t]) Q X (State M (S n))).
+  { apply wp_chain. eapply wp_mono; [exact B | intros u r [-> ->] | auto].
+    apply wp_chain. eapply wp_mono; [exact C | intros u t [_ D]; exact D | auto]. }
+  assert (R : wp (t <- NativeCxxOperands.act c; r <- NativeCxxOperands.act b; k [x; r; t]) Q X (State M (S n))).
+  { apply wp_chain. eapply wp_mono; [exact C | intros u t [B' D] | auto].
+    apply wp_chain. eapply wp_mono; [exact B' | intros v r [-> ->]; exact D | auto]. }
+  unfold NativeCxxOperands.act in H. evaluate_units; rewrite H; first [exact L | exact R].
+Qed.
+
+Ltac render_type :=
+  apply wp_chain_ret; apply wp_chain; apply wp_chain; apply wp_chain;
+  eapply wp_load; [cbn [memory]; own_fetch | reflexivity | ];
+  apply wp_ret; apply wp_initialize_same; [reflexivity | ]; apply wp_ret; split; reflexivity.
+Ltac render_step :=
+  first [lazymatch goal with
+    | |- wp (fun d s => NativeCxxOperands.in_any_order _ _ _ d _) _ _ _ =>
+      eapply render_arguments; [reflexivity | cbn [NativeCxxOperands.act]; render_type | cbn [NativeCxxOperands.act]]
+    | |- wp _ _ _ _ /\ wp _ _ _ _ => split; [render_type | ]
+    end
+  | own_step ].
+Ltac render_run := repeat (repeat render_step; try (split_if; try (exfalso; congruence))).
+
 (* Keep the continuation outside the coefficient test in the scaled lambda.
    Both branches return the same abstract term. *)
 Ltac scaled_result w s k c wide :=
-  repeat (tryif lazymatch goal with |- wp (chain _ (fun r => into _ _ _ r)) _ _ _ => idtac end then fail else own_step);
+  repeat (tryif lazymatch goal with |- wp (chain _ (fun r => into _ _ _ r)) _ _ _ => idtac end then fail else render_step);
   apply wp_chain_later;
   let Ksc := fresh "Ksc" in let HKsc := fresh "HKsc" in intros Ksc HKsc;
   eapply wp_pure with (P:=yields (enc_of_term (scaled w s k c))) (X:=only_allocation);
-  [ unfold pure; repeat (first [progress own_run | machine_width | progress (rewrite ?centered_small in * by exact wide)]);
+  [ unfold pure; repeat (first [progress render_run | machine_width | progress (rewrite ?centered_small in * by exact wide)]);
     first [solve [leave; assumption] | leave; unfold yields, scaled; decide_eqb; reflexivity]
   | intros k1 r Lt Yt; unfold yields in Yt; subst r; apply HKsc; clear HKsc Ksc; cbv beta iota
   | intros k1 x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity | lia] ].
@@ -84,35 +119,35 @@ Proof.
   intros refuse pp w s p M n B A P Ok. assert (Ra : root pp < n) by (exact (fetch_root _ _ _ _ A B)). pose proof P as (Op & Ep & Lp & Cp).
   assert (Wd : w <= 64) by (destruct (supported_cases w s Ok) as [[-> _] | ?]; lia).
   assert (Fw : fits_width w) by (unfold fits_width; lia).
-  numerals. enter. own_run.
+  numerals. enter. render_run.
   all: try (split; [reflexivity|]); try reflexivity; try assumption; try solve [split; [cbn [next]; lia | assumption]].
   (* First add the positive monomials, in the order stored in the polynomial. *)
   each_monomial w s p pp M A B Wd Ep (addpos w s) (@None term).
   1: {
-    repeat (tryif lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ r) _)) _ _ _ => idtac end then fail else own_step).
+    repeat (tryif lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ r) _)) _ _ _ => idtac end then fail else render_step).
     negative_result w s (snd km) Ok Rc Wk'.
     destruct (negc w (snd km)) eqn:Neg.
-    1: { own_run. do 2 eexists. split; cycle 1; [rewrite (addpos_next w s _ _ _ Ei); unfold addpos; rewrite Neg; reflexivity | lia]. }
+    1: { render_run. do 2 eexists. split; cycle 1; [rewrite (addpos_next w s _ _ _ Ei); unfold addpos; rewrite Neg; reflexivity | lia]. }
     scaled_result w s (fst km) (snd km) Wk'.
-    destruct (fold_left (addpos w s) (firstn i (fst p)) None) as [a|] eqn:Ea; cbn [option_map] in *; own_run.
+    destruct (fold_left (addpos w s) (firstn i (fst p)) None) as [a|] eqn:Ea; cbn [option_map] in *; render_run.
     all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity|cbn [next]; lia])].
     all: try (do 2 eexists; split; cycle 1; [rewrite (addpos_next w s _ _ _ Ei), Ea; unfold addpos; rewrite Neg; reflexivity | lia]).
   }
   Optimize Proof.
-  rename g2 into g', n2 into n', Ln2 into Ln. own_run.
+  rename g2 into g', n2 into n', Ln2 into Ln. render_run.
   (* The second loop continues from that exact sum, including the empty case. *)
   each_monomial w s p pp M A B Wd Ep (subneg w s) (fold_left (addpos w s) (fst p) None).
   1: {
-    repeat (tryif lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ r) _)) _ _ _ => idtac end then fail else own_step).
+    repeat (tryif lazymatch goal with |- wp (chain _ (fun r => chain (truth _ _ r) _)) _ _ _ => idtac end then fail else render_step).
     apply wp_chain_later. intros Ktest HKtest.
     negative_result w s (snd km) Ok Rc Wk'.
     destruct (negc w (snd km)) eqn:Neg.
-    2: { own_run. do 2 eexists. split; cycle 1; [rewrite (subneg_next w s _ _ _ _ Ei); unfold subneg; rewrite Neg; reflexivity | lia]. }
+    2: { render_run. do 2 eexists. split; cycle 1; [rewrite (subneg_next w s _ _ _ _ Ei); unfold subneg; rewrite Neg; reflexivity | lia]. }
     pose proof (negate_range w _ Wd Rc) as Rmag.
     assert (Wmag : (-170141183460469231731687303715884105728 <= (- snd km) mod tmod w < 170141183460469231731687303715884105728)%Z)
       by exact (coefficient_range_wide w _ Wd Rmag).
     scaled_result w s (fst km) ((- snd km) mod tmod w)%Z Wmag.
-    destruct (fold_left (subneg w s) (firstn i (fst p)) (fold_left (addpos w s) (fst p) None)) as [a|] eqn:Ea; cbn [option_map] in *; own_run.
+    destruct (fold_left (subneg w s) (firstn i (fst p)) (fold_left (addpos w s) (fst p) None)) as [a|] eqn:Ea; cbn [option_map] in *; render_run.
     all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity|cbn [next]; lia])].
     all: try (do 2 eexists; split; cycle 1; [rewrite (subneg_next w s _ _ _ _ Ei), Ea; unfold subneg; rewrite Neg; reflexivity | lia]).
   }
@@ -126,11 +161,12 @@ Proof.
   destruct (fold_left (subneg w s) (fst p) (fold_left (addpos w s) (fst p) None)) as [a|] eqn:Ea; cbn [option_map] in *;
     repeat (first [progress (repeat (tryif lazymatch goal with
       | |- wp (chain (chain _ (fun r => chain (into _ _ (RInt (KI 128)) r) _)) (fun v => chain (truth _ _ v) _)) _ _ _ => idtac end
-      then fail else own_step)) | progress (rewrite ?centered_small in * by exact Wc') | split_if]).
+      then fail else render_step)) | progress (rewrite ?centered_small in * by exact Wc') | split_if]).
   2: {
   negative_result w s (snd p) Ok Cp Wc'.
   destruct (negc w (snd p)) eqn:Neg.
-  all: own_run. all: try solve [assumption | repeat split; first [assumption | reflexivity | cbn [next]; lia]].
+  all: repeat (first [progress render_run | progress (rewrite ?centered_small by first [exact Wc'|exact Wmag])]).
+  all: try solve [assumption | repeat split; first [assumption | reflexivity | cbn [next]; lia]].
   all: split; [reflexivity|]; split; [cbn [next]; lia|]; unfold render; rewrite Ea; decide_eqb; cbv iota; rewrite Neg; reflexivity.
   }
   all: try solve [assumption | repeat split; first [assumption | reflexivity | cbn [next]; lia]].

@@ -27,7 +27,9 @@ Definition index_operands := roles_in (drops_self env) index_operand.
 
 Lemma index_function : forall args,
   index_expr (ECall (EFunction index_id) args) =
-  operands E false (index_operands args) (call index_id).
+  argument_units E kernel_layout
+    (modes_for (param_kinds kernel_tables) index_id (filter (fun e => negb (drops_self env e)) args))
+    (index_operands args) (call index_id).
 Proof. intros. apply eval_function. Qed.
 
 Theorem offset_operands : forall t p,

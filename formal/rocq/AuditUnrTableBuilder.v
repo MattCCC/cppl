@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableBuilder.
 Print Assumptions NativeUnrTableBuilder.peek_value
   NativeUnrTableBuilder.fuel_created
+  NativeUnrTableBuilder.builder_slots
   NativeUnrTableBuilder.builder_created
   NativeUnrTableBuilder.builder_site
   NativeUnrTableBuilder.builder_invoke

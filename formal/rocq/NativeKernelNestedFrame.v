@@ -7,7 +7,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes Derived FloatFacts IntFacts NativeKernelUnder
   NativeCxxPlatform NativeCxxOperands NativeCxxPermutations NativeCxxArgumentOrder NativeCxxOperandProducts
   NativeCxxOperandSelection NativeKernelGuardSelection NativeKernelGuardProducts NativeKernelRecursiveFrame NativeKernelChildCases
-  NativeKernelChildDrive NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelNestedResults.
+  NativeKernelChildDrive NativeKernelFrameCalls NativeKernelFrameWalks NativeKernelTableFrame NativeKernelNestedResults.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -16,18 +16,18 @@ Local Open Scope list_scope.
 
 Ltac nested_target :=
   lazymatch goal with
-  | |- wp (nested_float_call _ _ _) _ _ _ =>
+  | |- wp (nested_float_call _ _ _) _ _ _ => table_values;
       eapply wp_pure;
       [solve [eauto using nested_float_result, nested_float_missing with kernel_specs]
       |result_tac; shapes |cbv beta; intros]
-  | |- wp (nested_int_call _ _ _) _ _ _ =>
+  | |- wp (nested_int_call _ _ _) _ _ _ => table_values;
       eapply wp_pure;
       [solve [eauto using nested_int_result, nested_int_missing with kernel_specs]
       |result_tac; shapes |cbv beta; intros]
   end.
 
 Ltac nested_go :=
-  repeat (repeat (first [nested_target | routed_step | fstep]);
+  repeat (repeat (first [nested_target | table_call_step | routed_step | fstep]);
           try (split_if; try (exfalso; congruence))).
 
 #[local] Ltac enter_seven ::= enter_routed_frame.

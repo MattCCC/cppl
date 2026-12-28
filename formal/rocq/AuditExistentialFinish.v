@@ -2,4 +2,9 @@ From CppL Require NativeKernelExistentialFinish.
 Print Assumptions NativeKernelExistentialFinish.existential_finish.
 Print Assumptions NativeKernelExistentialFinish.existential_plain_outer.
 Print Assumptions NativeKernelExistentialFinish.existential_outer_depth.
+Print Assumptions NativeKernelExistentialFinish.raw_plain_outer.
+Print Assumptions NativeKernelExistentialFinish.raw_outer_depth.
+Print Assumptions NativeKernelExistentialFinish.raw_return_contract.
+Print Assumptions NativeKernelExistentialFinish.existential_source.
+Print Assumptions NativeKernelExistentialFinish.existential_prepared.
 Print Assumptions NativeKernelExistentialFinish.existential_return_spec.

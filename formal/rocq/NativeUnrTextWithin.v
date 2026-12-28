@@ -60,7 +60,8 @@ Fixpoint expr_calls (Mk : Marks.marks) (sc : scope) (ns : counted) (e : expr) {s
   | EMember a _ | EUn _ a | ECast _ a | EExpand a | EMethod a _ _ _ => expr_calls Mk sc ns a
   | EIndex a b => Nat.max (member_calls Mk sc a) (Nat.max (expr_calls Mk sc ns a) (expr_calls Mk sc ns b))
   | EAssign a b | EOpAssign _ a b | EBin _ a b => Nat.max (expr_calls Mk sc ns a) (expr_calls Mk sc ns b)
-  | ECall f es => Nat.max (match f with EMember a _ => member_calls Mk sc a | EId x _ => calls_named ns x | _ => 0 end)
+  | ECall f es => Nat.max (match f with EMember a _ => member_calls Mk sc a | EId x _ => calls_named ns x
+                              | EFunction i => here_calls (existsb (fun b => b) (Marks.spans_of Mk i)) | _ => 0 end)
       (Nat.max (expr_calls Mk sc ns f) (largest (map (expr_calls Mk sc ns) es)))
   | EBraced _ es | EList es => largest (map (expr_calls Mk sc ns) es)
   | ECond x a b => Nat.max (expr_calls Mk sc ns x) (Nat.max (expr_calls Mk sc ns a) (expr_calls Mk sc ns b))
@@ -419,6 +420,15 @@ Proof.
     realizes w (operands evaluator false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval sc env e)) es) k)
       (L.operands false (Text.roles_in (Text.drops_self ls) (Text.rests N global layout T sc ls) (eval' sc ls) es) k')).
   { intros k k' K. apply operands_realized; [eapply roles_realized; [exact (all_expressions _ He) | close.. | lia] | apply roles_short; assumption | exact K]. }
+  assert (Units : forall code modes, forall (k : list rv -> exec rv) k', (forall n, code = Some n -> 1 <= w) -> (forall rs, realizes w (k rs) (k' rs)) ->
+    realizes w (argument_units evaluator layout modes (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval sc env e)) es) k)
+      (Text.parameter_units layout Mk code modes (Text.roles_in (Text.drops_self ls) (Text.rests N global layout T sc ls) (eval' sc ls) es) k')).
+  { intros code modes k k' B K.
+    apply (corresponding_units platform_ evaluator alike most two skips ordered_alike enter N global layout T Mk near marked w);
+      [exact B | eapply roles_realized; [exact (all_expressions _ He) | close.. | lia] | apply roles_short; assumption | exact K]. }
+  assert (Kept : filter (fun e => negb (Text.drops_self ls e)) es =
+                 filter (fun e => negb (drops_self env e)) es)
+    by (apply filter_ext_in; intros e _; rewrite (Base.linked_drops _ _ _ _ _ _ _ _ _ _ e (linked_plain _ _ _ _ _ _ _ _ _ _ _ SE)); reflexivity).
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through k i]; try exact (realizes_undefined _ _ _ _ _ _ _); count.
   - rewrite eval_call. cbn [Text.eval]. look_up SE; no_rule; [apply Args; intros rs; eapply realizes_more; [|apply A]; unfold beyond; lia|].
     destruct (String.eqb x "std::visit"); [eapply visit_realized; [exact He | close.. | lia]|].
@@ -432,9 +442,14 @@ Proof.
     + eapply realizes_table_method; first [eassumption | intros Here; pose proof (member_counted _ _ _ _ _ Fits Here); lia].
   - rewrite eval_arrow_method. apply realizes_sequel; [part Ff|].
     intros r. apply realizes_sequel; [eapply realizes_arrow; eassumption|]. intros q. apply Args. intros rs. eapply realizes_library_method; eassumption.
-  - rewrite eval_function. apply Args. intros rs. eapply realizes_more; [exact Wide | apply calls].
-  - rewrite eval_member_function. apply realizes_sequel; [part Ff|]. intros r.
-    destruct through; [apply realizes_sequel; [eapply realizes_arrow; eassumption|]; intros q|]; apply Args; intros rs; eapply realizes_call_member; eassumption.
+  - rewrite eval_function, <- Kept. apply (Units (Text.conversion_code Mk sc ls i es) (modes_for (param_kinds T) i (filter (fun e => negb (Text.drops_self ls e)) es))).
+    + unfold Text.conversion_code. unfold here_calls in Fits.
+      destruct (existsb (fun b => b) (Marks.spans_of Mk i)); intros j X; [lia | discriminate].
+    + intros rs. eapply realizes_more; [exact Wide | apply calls].
+  - rewrite eval_member_function, <- Kept. apply realizes_sequel; [part Ff|]. intros r.
+    destruct through; [apply realizes_sequel; [eapply realizes_arrow; eassumption|]; intros q|];
+      apply (Units None (modes_for (param_kinds T) i (filter (fun e => negb (Text.drops_self ls e)) es))).
+    all: first [intros j X; discriminate | intros rs; eapply realizes_call_member; eassumption].
 Qed.
 
 Lemma declaration_realized : forall t x i, initializer i -> executes (SDecl t x i).

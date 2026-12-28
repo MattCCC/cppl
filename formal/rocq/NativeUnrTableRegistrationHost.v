@@ -159,7 +159,14 @@ Proof.
       exists c,j',ns. exact (conj (asked_for _ _ _ _ In) Fault).
 Qed.
 
-Theorem invoke_bound_host : forall i base sigma own entry M f K a h cs g k ty w s ix,
+(* Keep the actual invocation proof so that additional postconditions
+   can be established on the same returned state. *)
+Definition bound_report i base M f a ty ix u r :=
+  let E := replying (environment i) (table_reply i base) in
+  reports E (Invoke 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty])
+    (active f ix M) (NativeUnrTableStack.charged E r) u r.
+
+Theorem invoke_bound_report : forall i base sigma own entry M f K a h cs g k ty w s ix,
   let c := bound_code a ty f k in
   let d := (sigma,Running c K (active f ix M)) in
   NativeCxxLogic.below f M -> lookup a M = Some (Cell g (around h cs)) ->
@@ -173,7 +180,8 @@ Theorem invoke_bound_host : forall i base sigma own entry M f K a h cs g k ty w 
     guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
     client_at i (response_point (actual i) tau own saved k K r 0) target /\
     client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K es tau saved r /\
-    bound_requests (actual i) f w ix (requests es) r.
+    bound_requests (actual i) f w ix (requests es) r /\
+    bound_report i base M f a ty ix u r.
 Proof.
   intros * Low Old Ty Apart OK Fit Before.
   set (E := replying (environment i) (table_reply i base)).
@@ -207,13 +215,35 @@ Proof.
   rewrite <- Paid in Charge,Schedule.
   exists es,tau,(State N m),r,cl. split; [exact End|].
   split; [destruct r; exact (Result es Charge)|].
-  destruct Seen as [Back Walk]. exact (conj Path (conj Back (conj Walk Schedule))).
+  destruct Seen as [Back Walk]. exact (conj Path (conj Back (conj Walk (conj Schedule Run)))).
+Qed.
+
+Theorem invoke_bound_host : forall i base sigma own entry M f K a h cs g k ty w s ix,
+  let c := bound_code a ty f k in
+  let d := (sigma,Running c K (active f ix M)) in
+  NativeCxxLogic.below f M -> lookup a M = Some (Cell g (around h cs)) ->
+  fetch M ty = Some (type_value w s) -> root ty <> a ->
+  Syntax.int_ty_ok w s = true -> fits_index ix ->
+  client_at i (at_host i sigma own entry c K) d ->
+  exists es tau u r cl,
+    let target := (tau,ends k K u r) in
+    let saved := replaced a cl (next u) entry in
+    completed a h (memory (active f ix M)) (S (S (S f))) u /\
+    guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
+    client_at i (response_point (actual i) tau own saved k K r 0) target /\
+    client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K es tau saved r /\
+    bound_requests (actual i) f w ix (requests es) r.
+Proof.
+  intros * Low Old Ty Apart OK Fit Before.
+  destruct (invoke_bound_report i base sigma own entry M f K a h cs g k ty w s ix
+    Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back & Walk & Schedule & _).
+  exists es,tau,u,r,cl. exact (conj End (conj Result (conj Run (conj Back (conj Walk Schedule))))).
 Qed.
 
 (* Strengthen the existing host result at exactly its original entry.
    The same trace supplies both the projected response of bound and,
    when applicable, the nested physical table execution. *)
-Theorem bound_with_terms : forall i base sigma own entry M f K a h cs g k ty w s ix,
+Theorem bound_terms_report : forall i base sigma own entry M f K a h cs g k ty w s ix,
   let c := bound_code a ty f k in
   let d := (sigma,Running c K (active f ix M)) in
   NativeCxxLogic.below f M -> lookup a M = Some (Cell g (around h cs)) ->
@@ -230,7 +260,8 @@ Theorem bound_with_terms : forall i base sigma own entry M f K a h cs g k ty w s
     bound_requests (actual i) f w ix (requests es) r /\
     match w with
     | 0 => requests es = [] /\ u = active f ix M /\ r = Normal (accepted VUnit)
-    | S _ => nested_terms i base sigma entry M f K a k ty ix es target
+    | S _ => nested_terms i base sigma entry M f K a k ty ix es target /\
+             bound_report i base M f a ty ix u r
     end.
 Proof.
   intros * Low Old Ty Apart OK Fit Before.
@@ -253,11 +284,40 @@ Proof.
     + exists g,cs. exact (conj Same (le_n _)).
     + split; [now left|]. split; [exact Through|]. split; [exact Back|]. split; [exact Walk|].
       exact (conj (conj Free eq_refl) (conj Free (conj eq_refl eq_refl))).
-  - destruct (invoke_bound_host i base sigma own entry M f K a h cs g k ty (S w) s ix
-      Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back & Walk & Schedule).
+  - destruct (invoke_bound_report i base sigma own entry M f K a h cs g k ty (S w) s ix
+      Low Old Ty Apart OK Fit Before) as (es & tau & u & r & cl & End & Result & Run & Back & Walk & Schedule & Report).
     exists es,tau,u,r,cl. split; [exact End|]. split; [exact Result|]. split; [exact Run|].
     split; [exact Back|]. split; [exact Walk|]. split; [exact Schedule|].
-    exact (reached_terms i base sigma entry M f K a k ty ix w s es tau u r Low Ty OK Fit (proj1 Run)).
+    split; [|exact Report]. exact (reached_terms i base sigma entry M f K a k ty ix w s es tau u r Low Ty OK Fit (proj1 Run)).
+Qed.
+
+Theorem bound_with_terms : forall i base sigma own entry M f K a h cs g k ty w s ix,
+  let c := bound_code a ty f k in
+  let d := (sigma,Running c K (active f ix M)) in
+  NativeCxxLogic.below f M -> lookup a M = Some (Cell g (around h cs)) ->
+  fetch M ty = Some (type_value w s) -> root ty <> a ->
+  Syntax.int_ty_ok w s = true -> fits_index ix ->
+  client_at i (at_host i sigma own entry c K) d ->
+  exists es tau u r cl,
+    let target := (tau,ends k K u r) in
+    let saved := replaced a cl (next u) entry in
+    completed a h (memory (active f ix M)) (S (S (S f))) u /\
+    guarded_result (actual i) r es /\ through_call i d (table_reply i base) es target /\
+    client_at i (response_point (actual i) tau own saved k K r 0) target /\
+    client_return i sigma own entry 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty] k K es tau saved r /\
+    bound_requests (actual i) f w ix (requests es) r /\
+    match w with
+    | 0 => requests es = [] /\ u = active f ix M /\ r = Normal (accepted VUnit)
+    | S _ => nested_terms i base sigma entry M f K a k ty ix es target
+    end.
+Proof.
+  intros * Low Old Ty Apart OK Fit Before.
+  destruct (bound_terms_report i base sigma own entry M f K a h cs g k ty w s ix
+    Low Old Ty Apart OK Fit Before)
+    as (es & tau & u & r & cl & End & Result & Run & Back & Walk & Schedule & Answer).
+  exists es,tau,u,r,cl. split; [exact End|]. split; [exact Result|]. split; [exact Run|].
+  split; [exact Back|]. split; [exact Walk|]. split; [exact Schedule|].
+  destruct w; [exact Answer|exact (proj1 Answer)].
 Qed.
 
 Local Ltac next_command :=
@@ -881,6 +941,14 @@ Theorem registration_from_copy : forall i origin pre base sigma own held M b K a
     picked_walk (actual i) ks vars_tree L p key vg c enter marks stop /\
     marks = earlier ++ noting notes /\ search_result ks (eq (Some kv)) vars_tree earlier res /\
     (notes = [] /\ table_clock stop = Some d \/ exists ds denial, notes = [Acquired d ds denial]) /\
+    map_at T_variables (rows vars_tree) vg (State L c) p /\
+    fetch L key = Some kv /\ fetch L index = Some (V_index ix) /\
+    taken_script (actual i) policy L (List.length (cells vars_tree)) p key vg c qs last d /\
+    variable_turns (actual i) policy L key vars_tree kv res d f /\
+    (exists body, es = Action Control :: body /\
+      source i (table_reply i policy)
+        (picks,Running (NativeUnrRun.kernel_enter 137 [RLoc p;RMove key;RLoc index]) [] (State L c)) body
+        (tau,Stopped (NativeUnrTableStack.returned (State N f) r))) /\
     script ks (cells vars_tree) earlier qs last /\ outside c f base policy /\
     host_walk first before (at_host i picks own entry call F) /\
     through_call i origin (table_reply i policy) prefix start /\
@@ -933,13 +1001,14 @@ Proof.
   destruct (variable_search (actual i) C L c D m action part slot_id root_id vars_tree vt w s u
     a addr index vg resume stack Table Depth Rows Fitted Fits Below Key Located)
     as (marks & stop & End & Walk & earlier & notes & res & d & Split & Result & Done & Search).
-  destruct (variables_report (actual i) L c a addr idx ix fields w s u vars_tree vg ks
+  destruct (variables_policy (actual i) L c a addr idx ix fields w s u vars_tree vg ks
     (eq (Some kv)) earlier res d base Have Key Ix Fit Located Result Search)
-    as (policy & qs & last & extra & N & f & r & Out & Le & Script & Change & Paid & Run).
+    as (policy & qs & last & extra & N & f & r & Out & Le & Script & Taken & Quiet & Change & Paid & Run).
   pose proof (result_writes _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as Put.
   rewrite <- (reply_table i policy) in Run.
-  destruct (invocation_course _ _ _ _ _ _ _ _ Run picks (fun _ => after) F)
-    as (ns & tau & _ & Cost & Invoke & Restore).
+  pose proof (NativeUnrTableStack.invoke_body _ _ _ _ _ _ _ _ _ (Run Return [])) as Lead.
+  destruct (leads_course _ _ _ _ _ Lead picks) as (ns & tau & BodyRun & Cost).
+  destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ BodyRun (fun _ => after) F) as [Invoke Restore].
   set (es := Action Control :: ns).
   destruct (entering _ _ _ _ _ _ _ _ _ _ Placed) as (T & Same & Tags & G & Led & Accounts).
   destruct (record_client _ _ _ _ _ _ _ _ _ _ _ _ _ T Same Tags Have Key Put Le)
@@ -956,7 +1025,9 @@ Proof.
     as (_ & _ & _ & Stored).
   exists vg,marks,stop,earlier,notes,res,d,policy,qs,last,extra,N,f,r,es,tau,saved.
   split; [exact End|]. split; [exact Walk|]. split; [exact Split|]. split; [exact Result|].
-  split; [exact Done|]. split; [exact Script|]. split; [exact Out|]. split.
+  split; [exact Done|]. split; [exact Located|]. split; [exact Key|]. split; [exact Ix|].
+  split; [exact Taken|]. split; [exact Quiet|]. split; [exists ns; exact (conj eq_refl BodyRun)|].
+  split; [exact Script|]. split; [exact Out|]. split.
   { econstructor; [exact Step|]. econstructor; [exact Arranged|constructor]. }
   split; [apply keep_course; [exact Reached|intros [Bad|Bad]; discriminate]|].
   split; [exact Placed|]. split; [exact Cost|]. split; [exact (Paid _ Cost)|].

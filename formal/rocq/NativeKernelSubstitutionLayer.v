@@ -17,6 +17,9 @@ Ltac next_enter order refuse g i a b c :=
   change (layer_entry order refuse g i a b c) with e.
 
 Ltac next_spec :=
+  try match goal with H : fits_index ?i |- context [(Z.of_nat ?i mod 4294967296)%Z] =>
+    rewrite (Z.mod_small (Z.of_nat i) 4294967296 ltac:(split; [lia|exact H])) end;
+  try change (VInt (KU 32) 0) with (V_index 0);
   eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes | cbv beta; intros].
 
 Ltac next_step :=
@@ -38,7 +41,7 @@ Ltac next_arguments :=
       lazymatch goal with HV : forall y g n, _ |- _ => eapply HV; [eassumption | assumption | lia] end
   | |- forall (ys : list _), _ =>
       let Cs := fresh "Cs" in let Ly := fresh "Ly" in
-      intros ? ? ? Cs ? Ly ?; rewrite ?Ly in *; next_run; first [ solve [overflowed] |
+      intros ? ? ? Cs ? Ly ?; rewrite ?Ly in *; next_run; try (evaluate_units; next_run); first [ solve [overflowed] |
       open_arguments Cs; known_bounds; leave; eexists; split;
         [autorewrite with substitutions; rewrite ?Cs; known_parts; reflexivity | split; [tree_tac | fits_tac]] ]
   end.

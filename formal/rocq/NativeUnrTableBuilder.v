@@ -82,30 +82,38 @@ Definition builder_args pc pl ps :=
 Definition empty_builder pc pl q first count :=
   enc_builder pc pl (VSpan q first count) fuel_bound [] Linear.empty [] [] [] [].
 
+Theorem builder_slots : forall (prepared : bool) E M n pc pl ps q first count fc fl,
+  root pc < n -> fetch M pc = Some (VObj C_Context fc) ->
+  root ps < n -> fetch M ps = Some (VSpan q first count) ->
+  root pl < n -> fetch M pl = Some (VObj C_CoreLimits fl) ->
+  arrives E run_entry run_open (Invoke 434 [RLoc pc; if prepared then RVal (VSpan q first count) else RLoc ps; RLoc pl]) (State M n) []
+    (State M (S (S (S (S n))))) (Normal (RVal (empty_builder pc pl q first count))).
+Proof.
+  intros prepared E M n pc pl ps q first count fc fl C ReadC P ReadP L ReadL.
+  apply body_invoked. destruct prepared.
+  1: constructor_body 434%positive ([RLoc pc; RVal (VSpan q first count); RLoc pl]).
+  2: constructor_body 434%positive ([RLoc pc; RLoc ps; RLoc pl]).
+  all: expose; apply goes_begin; expose; eapply peek_value;
+    [cbn [born memory next]; rewrite NativeCxxLogic.fetch_there by lia; exact ReadC|].
+  2: expose; eapply goes_load;
+    [cbn [born memory next]; rewrite NativeCxxLogic.fetch_there by lia; exact ReadP|reflexivity|].
+  all: expose; apply goes_begin; expose; eapply peek_value;
+    [cbn [born memory next]; rewrite !NativeCxxLogic.fetch_there by lia; exact ReadL|].
+  all: put_member; load_parameter; put_member; put_member;
+    expose; cbn [memory next born];
+    refine (goes_on _ _ _ _ _ _ _ _ (fuel_created E _ _ _ _) _); cbn [ends];
+    put_member; put_member; put_member; put_member; put_member; put_member;
+    read_this; expose; cbn [memory next]; apply goes_leave; apply goes_leave;
+    advance_control; apply goes_here.
+Qed.
+
 Theorem builder_created : forall E M n pc pl ps q first count fc fl,
   root pc < n -> fetch M pc = Some (VObj C_Context fc) ->
   root ps < n -> fetch M ps = Some (VSpan q first count) ->
   root pl < n -> fetch M pl = Some (VObj C_CoreLimits fl) ->
   arrives E run_entry run_open (Invoke 434 (builder_args pc pl ps)) (State M n) []
     (State M (S (S (S (S n))))) (Normal (RVal (empty_builder pc pl q first count))).
-Proof.
-  intros E M n pc pl ps q first count fc fl C ReadC P ReadP L ReadL.
-  apply body_invoked. unfold builder_args.
-  constructor_body 434%positive ([RLoc pc; RLoc ps; RLoc pl]).
-  expose. apply goes_begin. expose. eapply peek_value.
-  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by lia. exact ReadC. }
-  expose. eapply goes_load.
-  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by lia. exact ReadP. }
-  { reflexivity. }
-  expose. apply goes_begin. expose. eapply peek_value.
-  { cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by lia. exact ReadL. }
-  put_member. load_parameter. put_member. put_member.
-  expose. cbn [memory next born].
-  refine (goes_on _ _ _ _ _ _ _ _ (fuel_created E _ _ _ _) _). cbn [ends].
-  put_member. put_member. put_member. put_member. put_member. put_member.
-  read_this. expose. cbn [memory next]. apply goes_leave. apply goes_leave.
-  advance_control. apply goes_here.
-Qed.
+Proof. exact (builder_slots false). Qed.
 
 Definition builder_declaration :=
   SDecl (TyName "Builder" []) "builder" (IEq (ECall (EFunction 434)
@@ -136,10 +144,15 @@ Definition builder_live pc pl ps goal facts (k : links -> prog control) ret p :=
 Definition builder_return pc pl ps goal facts k ret r :=
   NativeUnrLibrary.into kernel_layout (RClass C_Builder) r
     (fun v => Begin v (builder_live pc pl ps goal facts k ret)).
-Lemma builder_invoke : forall pc pl ps goal facts kind current k ret,
-  declaring_builder pc pl ps goal facts kind current k ret =
-  Invoke 434 (builder_args pc pl ps) (builder_return pc pl ps goal facts k ret).
-Proof. intros. reflexivity. Qed.
+Lemma builder_invoke : forall pc pl ps goal facts kind current k ret q first count,
+  exists h, declaring_builder pc pl ps goal facts kind current k ret = Load ps h /\
+    h (VSpan q first count) = Invoke 434 [RLoc pc; RVal (VSpan q first count); RLoc pl]
+      (builder_return pc pl ps goal facts k ret).
+Proof.
+  intros. eexists. split;
+    lazymatch goal with |- ?c = ?r => let d := eval hnf in c in change (d = r) end;
+    reflexivity.
+Qed.
 
 Lemma builder_begin : forall pc pl ps goal facts k ret q first count,
   let v := empty_builder pc pl q first count in
@@ -320,15 +333,28 @@ Theorem builder_placed : forall i sigma own h k ret K M c pc pl ps goal facts ki
 Proof.
   intros i sigma own h k ret K M c pc pl ps goal facts kind current q first count fc fl
     run start Client ReadC ReadP ReadL v a live after K' call pi.
-  unfold start, run in Client |- *. rewrite builder_invoke in Client |- *.
-  destruct (entering _ _ _ _ _ _ _ _ _ _ Client) as (T & View & Tags & G & Lead & Accounts).
+  destruct (builder_invoke pc pl ps goal facts kind current k ret q first count)
+    as (read & Start & Loaded).
+  set (resume := builder_return pc pl ps goal facts k ret).
+  set (args := [RLoc pc; RVal (VSpan q first count); RLoc pl]).
+  set (ready := (sigma,Running (Invoke 434 args resume) K (State M c))).
+  assert (ReadStep : forall r, stepping i r start = Some (Action Access,ready)).
+  { intros r. unfold start,run. rewrite Start. unfold stepping, pace, rest_of.
+    cbn [step NativeUnrMachine.perform fst snd memory]. rewrite ReadP, Loaded. reflexivity. }
+  unfold start,run in Client. rewrite Start in Client.
+  destruct Client as ([_ Seen] & (G & Lead & Prior & Tags) & _).
+  cbn [snd] in Seen.
+  assert (T : tidy (actual i) own h) by (inversion Seen; assumption).
+  assert (View : caller_view own h = State M c) by (inversion Seen; reflexivity).
+  clear Seen. rewrite <- Start in Lead.
+  pose proof (NativeUnrBufferJoin.LedNext i G start (reply_at (actual i) c) _ ready Lead (ReadStep _)) as Ready.
+  pose proof (NativeUnrBufferSteps.accounts_step _ _ (Running (Load ps read) K (State M c)) Prior I) as Accounts.
   pose proof (caller_below _ _ _ _ _ T View) as Low.
-  pose proof (builder_created (replying (environment i) pi) M c pc pl ps q first count fc fl
+  pose proof (builder_slots true (replying (environment i) pi) M c pc pl ps q first count fc fl
     (NativeCxxLogic.fetch_root _ _ _ _ ReadC Low) ReadC
     (NativeCxxLogic.fetch_root _ _ _ _ ReadP Low) ReadP
     (NativeCxxLogic.fetch_root _ _ _ _ ReadL Low) ReadL) as Built.
-  set (resume := builder_return pc pl ps goal facts k ret).
-  destruct (invocation_course i pi 434 (builder_args pc pl ps) (State M c)
+  destruct (invocation_course i pi 434 args (State M c)
     (fun rs => rs = []) (State M a) (Normal (RVal v)) Built sigma resume K)
     as (fs & tau & _ & Paid & [Course _] & Preserve).
   set (saved := Nat.iter 4 ticked h).
@@ -338,14 +364,14 @@ Proof.
     change (State M (next (caller_view own h) + 4) = State M a). rewrite View. cbn [next].
     unfold a. f_equal. lia. }
   pose proof (returning i tau resume K own saved M a (Normal (RVal v))
-    (Tidy _ _ T) Save Tags (Preserve _ _ Lead Accounts)) as C.
+    (Tidy _ _ T) Save Tags (Preserve _ _ Ready Accounts)) as C.
   change (client_at i (actual i,(tau,running (Begin v live) K own saved))
     (tau,Running (Begin v live) K (State M a))) in C.
   destruct (declares_cell i tau own saved v live K M a C) as (Step & Source & Client').
-  exists (Action Control :: fs),tau,saved. split; [exact Paid|].
+  exists (Action Access :: Action Control :: fs),tau,saved. split; [exact Paid|].
   split.
   - apply keep_course; [|intros [Bad|Bad]; discriminate].
-    eapply course_app; [exact Course|].
+    eapply course_app; [econstructor; [exact (ReadStep _)|exact Course]|].
     econstructor; [exact (Source _)|constructor].
   - split; [exact Step|]. split; [exact Client'|]. split; [apply default_member_run|].
     destruct (NativeUnrBufferHost.tidy_declared _ _ v _ (Tidy _ _ T)) as [Free New].

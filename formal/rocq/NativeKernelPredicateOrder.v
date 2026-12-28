@@ -23,29 +23,6 @@ Proof. intros. apply as_captured. reflexivity. Qed.
 (* Traverse negations in their original order. At the final equality,
    choose independently between evaluating the two subscripts or
    constructing the primitive and literal in either order. *)
-(* The indexed operands return places. Their generations are known
-   only after evaluating them. Prove each operand safe on its own,
-   then consume the tuple once with those exact places still in scope. *)
-Ltac independent_arguments :=
-  lazymatch goal with
-  | |- wp (selected _ _ _) _ _ _ =>
-      eapply (choose_arguments _ _ only_allocation);
-      [repeat lazymatch goal with |- Forall _ [] => apply Forall_nil | |- Forall _ (_ :: _) => apply Forall_cons end;
-         unfold argument_contract; later_row; cbn [act]; unfold pure
-      |reflexivity
-      |idtac
-      |intros ? ? ? ?; cbv beta iota]
-  | |- feed _ _ _ [] _ => later_row; cbn [spread]
-  | |- feed _ _ _ (Operand _ (NativeCxxMachine.ret _) [] :: _) _ => apply feed_known
-  | |- feed _ _ _ (_ :: _) _ => later_row; cbn [act]; unfold pure
-  | |- returns _ _ (fun _ => True) _ _ => leave; exact Logic.I
-  | |- returns _ _ (fun _ => feed _ _ _ _ _) _ _ => leave; cbv beta
-  | |- returns _ _ only_allocation _ _ => leave; assumption
-  | |- _ <= _ /\ _ => split; [lia | cbv beta]
-  | |- True => exact Logic.I
-  | |- only_allocation _ => assumption
-  end.
-
 Ltac predicate_steps :=
   repeat (repeat first [
     lazymatch goal with

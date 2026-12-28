@@ -199,7 +199,7 @@ Proof.
   pose proof (passing_arguments z path i a n _ _ _ _ _ _ State Called Ordinary Pass Plain Each) as Supply.
   unfold passing_at in Pass. rewrite Ordinary, Called in Pass. apply andb_prop in Pass as [Keep _].
   unfold call_result. rewrite Result. unfold evaluated. cbn [Text.eval].
-  rewrite (plain_code _ _ _ _ Plain). eapply positioned_actuals; [exact Supply|].
+  rewrite (plain_code _ _ _ _ Plain). eapply supplied_units; [exact Supply|].
   intros rs Len All. rewrite (actuals_retained z path i a ns env es State Keep), Size in Len.
   apply (shorter_entry z i a n _ _ _ _ Called).
   intros m Less. eapply receive_selected; [exact Called|exact Ctor|exact Member|

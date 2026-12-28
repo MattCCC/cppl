@@ -5,6 +5,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials.
 From CppL Require Import NativeCxxDepth NativeCxxProgramDepth NativeKernelSizes.
+From CppL Require NativeCxxSingleAction NativeCxxOrderBridge NativeCxxOperands NativeCxxUnits NativeKernelFactSteps.
 From CppL Require NativeComparatorLaws NativeTermIdentity NativeTermOrder.
 From CppL Require Export NativeKernelComparison.
 Import ListNotations.
@@ -15,6 +16,24 @@ Local Open Scope nat_scope.
 
 #[local] Hint Resolve inlined_term_literal inlined_term_primitive inlined_is_arithmetic inlined_arity : inlined_functions.
 
+(* One non-constant argument, including conversion and any move, can run
+   on either side of the constant operands without changing its state. *)
+Lemma wp_one_action : forall A c us (k : list rv -> exec A) Q X s,
+  NativeCxxSingleAction.one_action us ->
+  wp (NativeCxxOperands.in_turn false us k) Q X s ->
+  wp (NativeCxxOperands.in_any_order c us k) Q X s.
+Proof.
+  intros * One Run. destruct (NativeCxxOrderBridge.chosen_arranged A c us) as (order & run & Plan & Same).
+  eapply NativeCxxUnits.wp_same; [|exact Run].
+  intros d. rewrite Same. symmetry. now apply (NativeCxxSingleAction.single_action_order _ _ _ _ Plan One).
+Qed.
+
+Ltac single_units :=
+  apply wp_unit_codes; let code := fresh "code" in intros code;
+  apply wp_one_action;
+  [ solve [repeat first [left; split; [eexists; reflexivity|] | right; repeat constructor]]
+  | cbn [NativeCxxOperands.in_turn NativeCxxOperands.act] ].
+
 (* The canonical forms of the comparisons, negation and selection. *)
 Lemma negate_spec : forall refuse x M n,
   below n M -> term_fits x ->
@@ -23,6 +42,7 @@ Proof.
   intros refuse x M n B X. enter. repeat bind.
   destruct x as [i | w s v | d cs | o w s ts | D i u | D u y | Fm b | o Ty fs]; try destruct ts as [|t1 [|t2 ts]];
     rewrite ?enc_term_prim; cbn [map]; known_bounds; shapes; numerals; run'.
+  all: try (single_units; run').
   all: leave; unfold yields; cbn [Normalize.negate];
     first [ reflexivity | solve [booleans]
           | destruct o; cbn [op_number] in *; try lia; cbn [Normalize.negate]; repeat (rewrite enc_term_prim; cbn [map]); reflexivity ].
@@ -127,6 +147,10 @@ Proof.
   all: repeat match goal with E : enc_of_term ?t = VObj _ _ |- context [enc_of_term ?t] => rewrite E in * end.
   all: known_bounds; shapes; numerals; enter; repeat bind.
   all: run'.
-  all: close_less.
+  all: try (single_units; run').
+  all: try solve [close_less].
+  all: eapply NativeKernelFactSteps.wp_argument_result;
+    [ evaluate_units; run'; first [cbn [memory next]; split; [reflexivity | split; [reflexivity | lia]] | leave; first [assumption | reflexivity]]
+    | let j := fresh "j" in let L := fresh "L" in intros j L; cbv beta iota; run'; close_less ].
 Qed.
 #[export] Hint Resolve negate_spec literal_value_spec less_spec : kernel_specs.

@@ -25,7 +25,7 @@ Local Open Scope list_scope.
 (* Recover the contracts of the original operands before choosing an
    evaluation strategy for the children of a parsed call. *)
 Definition factory_inputs E sc env M n i es r :=
-  exists rs, supplies E sc env M n es rs /\ factory E M n i rs r.
+  exists rs, supplies E sc env M n es rs /\ factory_units E M n i rs r.
 
 Lemma factory_all_outer : forall E f env M n i es r,
   factory_inputs E (scope_of f) env M n i es r ->
@@ -34,10 +34,9 @@ Lemma factory_all_outer : forall E f env M n i es r,
 Proof.
   intros * [rs [Inputs Body]] m Plan j Le.
   refine (outer_pure E f env i es M j (eq r) only_allocation _
-    (fun h Ge => proj2 (factory_orders _ _ _ _ _ _ _ _ _ Inputs Body h (Nat.le_trans _ _ _ Le Ge)))
+    (fun h Ge => proj2 (factory_orders _ _ _ _ _ _ _ _ _ Inputs (proj1 Body) h (Nat.le_trans _ _ _ Le Ge)))
     m Plan).
-  unfold row_source. rewrite eval_function.
-  exact (proj1 (factory_orders _ _ _ _ _ _ _ _ _ Inputs Body j Le)).
+  exact (proj2 (proj2 (factory_supplies _ _ _ _ _ _ _ _ _ Inputs Body)) j Le).
 Qed.
 
 Lemma factory_prediction : forall E f env M n i es r,
@@ -71,7 +70,7 @@ Context (E : platform) (sc : scope) (env : environment) (M : heap) (n : nat)
 Hypothesis atoms : forall e a, atom e = Some a ->
   fits a /\ supply E sc env M n e (value_of a).
 Hypothesis combines : forall i args a, combine i args = Some a -> Forall fits args ->
-  fits a /\ factory E M n i (map value_of args) (value_of a).
+  fits a /\ factory_units E M n i (map value_of args) (value_of a).
 
 Lemma scan_supplies : forall d es args, scan_args (scan_call atom combine d) es = Some args ->
   Forall fits args /\ supplies E sc env M n es (map value_of args).

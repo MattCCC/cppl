@@ -23,7 +23,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeCxxOrderBridge NativeKernelCells NativeUnrTableSource NativeCxxInteger.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse.
-From CppL Require Import NativeUnrTableQueries.
+From CppL Require Import NativeUnrTableQueries NativeUnrTableRangeSteps.
 From CppL Require NativeUnrCalls Linear NativeUnrTablePathCoverage NativeUnrTableBound.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -283,6 +283,8 @@ Proof.
     Order TypeKey Size Mp Read (carries_app _ _ _ _ _ _ _ _ _ Search Finish)) as (fs & Call & Cost').
   exists es,fs,tau. split; [exact Follow|]. split; [rewrite Cost'; exact Cost|exact Call].
 Qed.
+
+
 (* For a borrowed key the physical text and the library consult the same
    comparator stream. The stream remaining on return or unwinding is the
    actual suffix consumed by those calls, not a fresh choice. *)
@@ -685,22 +687,30 @@ Qed.
 Definition read_value c v := match c with Load _ k => k v | _ => c end.
 Definition enter_at c p := match c with Begin _ k => k p | _ => c end.
 
-Definition search_after a p q n tail w s x y f :=
-  let call := key_code a p q n (SSeq find_stmt tail) in
-  let copied := resolver call (RVal (quotient_value w s x y)) in
+Definition found_after a arg n tail w s u f :=
+  let call := variable_key a arg n (SSeq find_stmt tail) in
+  let copied := resolver call (RVal (enc_of_term u)) in
   let started := read_value copied (type_value w s) in
   resolver (enter_at started (at_cell f)).
+Definition search_after a p q n tail w s x y := found_after a (temporary p q) n tail w s (quotient w s x y).
+
+Lemma found_with : forall a arg n tail w s u f ret search,
+  let ty := type_ref arg in
+  variable_key a arg n (SSeq find_stmt tail) = call_render ty (factors_ref arg) ret ->
+  at_key a ty w s u ret f search ->
+  search = found_after a arg n tail w s u f.
+Proof.
+  intros * Step (load & enter & Read & Born & Call). unfold found_after. rewrite Step.
+  cbn [resolver call_render]. rewrite Read. cbn [read_value].
+  rewrite Born. cbn [enter_at]. now rewrite Call.
+Qed.
 
 Lemma exact_find : forall a p q n tail w s x y f ret search,
   let ty := NativeCxxValue.member p F_type in
   key_code a p q n (SSeq find_stmt tail) = render_call ty q ret ->
   key_resume a ty w s x y ret f search ->
   search = search_after a p q n tail w s x y f.
-Proof.
-  intros * Step (load & enter & Read & Born & Call). unfold search_after. rewrite Step.
-  cbn [resolver render_call]. rewrite Read. cbn [read_value].
-  rewrite Born. cbn [enter_at]. now rewrite Call.
-Qed.
+Proof. intros * Step Resume. exact (found_with a (temporary p q) n tail w s (quotient w s x y) f ret search Step Resume). Qed.
 
 Local Ltac head_command :=
   lazymatch goal with |- paired ?c ?K ?s ?last ?F ?u =>
@@ -710,37 +720,39 @@ Local Ltac head_command :=
 Definition after_find M c i g a := tick (born (VIter (stamped g (vars a)) i) (State M c)).
 Definition end_call a k := Invoke 134 [RLoc (vars a)] k.
 
-Definition missing_key a p q n f tail :=
+Definition on_miss a arg n f tail :=
   run_statement variable_kind None
     [("key",LObj (RClass C_TypedTerm) (at_cell f));
      ("frame",LObj (RClass 9%positive) (at_cell (S n)));
-     ("factors",LRef (RVec (RClass C_Term)) (at_cell q));
-     ("type",LRef (RClass C_IntType) (NativeCxxValue.member p F_type)); ("this",LRef RAny (at_cell a))]
-    tail (fun _ => done CNext) (fun u => Leave (after_frame n u)).
+     ("factors",LRef (RVec (RClass C_Term)) (factors_ref arg));
+     ("type",LRef (RClass C_IntType) (type_ref arg)); ("this",LRef RAny (at_cell a))]
+    tail (fun _ => done CNext) (fun u => Leave (leave_scope (after_args arg) n u)).
+Definition missing_key a p q := on_miss a (temporary p q).
 
 Definition found_key c k := Invoke 124 [RLoc (at_cell c)] k.
 
 Definition as_index ix := RVal (VExp (RInt (KU 32)) (RClass C_CoreError) true
   (VInt (KU 32) (NativeCxxInteger.convert (KU 32) (Z.of_nat ix)))).
-Definition index_result n (next : rv -> command) :=
+Definition hit_index finish n (next : rv -> command) :=
   forall selected, exists load,
     next (RLoc selected) = Load (NativeCxxValue.member selected F_second) load /\
-    forall ix, load (V_index ix) = Leave (Leave (after_frame n (CReturn (as_index ix)))).
+    forall ix, load (V_index ix) = Leave (Leave (leave_scope finish n (CReturn (as_index ix)))).
+Definition index_result := hit_index (fun v => Leave (Return v)).
 
-Lemma find_branch : forall a p q n tail w s x y f i g M c K rows,
+Lemma branch_at : forall a arg n tail w s u f i g M c K rows,
   map_at T_variables rows g (State M c) (vars a) -> a < c ->
   let it := stamped g (vars a) in let top := Automatic c :: K in let slot_state := after_find M c i g a in
   exists k,
-    paired (search_after a p q n tail w s x y f (RVal (VIter it i))) K (State M c)
+    paired (found_after a arg n tail w s u f (RVal (VIter it i))) K (State M c)
       (end_call a k) top slot_state /\
     let cmd := k (RVal (VIter it (List.length rows))) in
     if Nat.eqb i (List.length rows)
-    then paired cmd top slot_state (missing_key a p q n f tail) K (State M (S (S c)))
+    then paired cmd top slot_state (on_miss a arg n f tail) K (State M (S (S c)))
     else exists next, paired cmd top slot_state (found_key c next) top slot_state /\
-      index_result n next.
+      hit_index (after_args arg) n next.
 Proof.
   intros * Map Bound.
-  unfold search_after,key_code,run_statement.
+  unfold found_after,variable_key,run_statement.
   remember NativeUnrRun.kernel_marks as marks eqn:Marks.
   assert (Mark : NativeUnrMarks.table_here marks division_scope (EId "variables_" []) = true)
     by (rewrite Marks; vm_compute; reflexivity).
@@ -791,6 +803,19 @@ Proof.
     + intro selected. eexists. split; [reflexivity|]. intro ix. reflexivity.
 Qed.
 
+Lemma find_branch : forall a p q n tail w s x y f i g M c K rows,
+  map_at T_variables rows g (State M c) (vars a) -> a < c ->
+  let it := stamped g (vars a) in let top := Automatic c :: K in let slot_state := after_find M c i g a in
+  exists k,
+    paired (search_after a p q n tail w s x y f (RVal (VIter it i))) K (State M c)
+      (end_call a k) top slot_state /\
+    let cmd := k (RVal (VIter it (List.length rows))) in
+    if Nat.eqb i (List.length rows)
+    then paired cmd top slot_state (missing_key a p q n f tail) K (State M (S (S c)))
+    else exists next, paired cmd top slot_state (found_key c next) top slot_state /\
+      index_result n next.
+Proof. intros * Map Bound. exact (branch_at a (temporary p q) n tail w s (quotient w s x y) f i g M c K rows Map Bound). Qed.
+
 Definition test_key slot_id k it :=
   TCall false T_variables 134 [HLoc (Slot (at_cell slot_id))] (fun past =>
     TCall false T_variables 126 [it;past] (k it)).
@@ -832,34 +857,52 @@ Qed.
 
 Definition holding M (c : nat) i g a := (c,Cell 0 (VIter (stamped g (vars a)) i)) :: M.
 
-Definition chosen i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
-    z vg p q n f tail :=
+Definition chosen_at i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+    z vg arg n f tail :=
   let d := S (S c) in
   if Nat.eqb z (List.length (rows vt))
   then exists es sigma h,
-    carrying i origin policy es sigma own h (missing_key a p q n f tail) K M d
+    carrying i origin policy es sigma own h (on_miss a arg n f tail) K M d
       a pending D m slot_id root_id vt cq gq tree dt gen A B method j
   else exists es sigma h further,
-    index_result n further /\
+    hit_index (after_args arg) n further /\
+    carrying i origin policy es sigma own h (found_key c further) (Automatic c :: K) (holding M c z vg a) d
+      a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
+Definition chosen i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+    z vg p q := chosen_at i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+                 z vg (temporary p q).
+
+Definition chosen_path start before i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+    z vg arg n f tail :=
+  let d := S (S c) in
+  let suffix es q := exists fs ns, es = before ++ fs /\ physical_path start ns q /\ requests ns = requests fs in
+  if Nat.eqb z (List.length (rows vt))
+  then exists es sigma h,
+    suffix es (at_host i sigma own h (on_miss a arg n f tail) K) /\
+    carrying i origin policy es sigma own h (on_miss a arg n f tail) K M d
+      a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+  else exists es sigma h further,
+    suffix es (at_host i sigma own h (found_key c further) (Automatic c :: K)) /\
+    hit_index (after_args arg) n further /\
     carrying i origin policy es sigma own h (found_key c further) (Automatic c :: K) (holding M c z vg a) d
       a pending D m slot_id root_id vt cq gq tree dt gen A B method j.
 
-Lemma dispatch_end : forall i origin policy history sigma own h K M c
-    a pending D m slot_id root_id vt cq gq tree dt gen A B method j z vg p q n f tail w s x y,
+Lemma dispatch_path : forall i origin policy history sigma own h K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j z vg arg n f tail w s u,
   let it := VIter (stamped vg (vars a)) z in
-  let cmd := search_after a p q n tail w s x y f (RVal it) in
+  let cmd := found_after a arg n tail w s u f (RVal it) in
   map_at T_variables (rows vt) vg (State M c) (vars a) ->
   carrying i origin policy history sigma own h cmd K M c
     a pending D m slot_id root_id vt cq gq tree dt gen A B method j ->
-  chosen i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
-    z vg p q n f tail.
+  chosen_path (at_host i sigma own h cmd K) history i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+    z vg arg n f tail.
 Proof.
   intros * Map (Path & At & Link & Count & Table & Low & Vars).
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
   assert (Earlier : a < c) by exact (NativeCxxLogic.fetch_root _ _ _ _ Vars Below).
-  destruct (find_branch a p q n tail w s x y f z vg M c K (rows vt) Map Earlier)
+  destruct (branch_at a arg n tail w s u f z vg M c K (rows vt) Map Earlier)
     as (k & Start & End).
-  destruct (Start i sigma own h At) as (es & saved & _ & _ & Run & Ready).
+  destruct (Start i sigma own h At) as (es & saved & _ & StartPath & Run & Ready).
   set (O := Automatic c :: K). set (N := holding M c z vg a). set (d := S (S c)).
   set (area := Site (divisions_field a) cq A B method j).
   pose proof (projected_view i sigma (fun _ => cmd) K own h M c (Normal (RVal VUnit)) At) as View.
@@ -893,22 +936,123 @@ Proof.
     (RVal (VIter (stamped vg (vars a)) (List.length (cells vt)))) in Finished.
   rewrite <- (NativeUnrTableInsert.rows_cells vt) in Finished.
   destruct Finished as (Through & Back & Last & Final).
-  unfold chosen. cbv zeta in End. destruct (Nat.eqb z (List.length (rows vt))).
-  - destruct (End i sigma own _ Back) as (fs & final & _ & _ & Go & Seen).
-    exists (((history ++ es) ++ more) ++ fs),sigma,final. split.
+  assert (ToEnd : physical_path (at_host i sigma own h cmd K) (es ++ actions)
+    (at_host i sigma own (at_clock saved d) (k (RVal (VIter (stamped vg (vars a)) (List.length (rows vt))))) O)).
+  { eapply physical_join; [exact (physical_client _ _ _ StartPath)|].
+    rewrite NativeUnrTableInsert.rows_cells. exact (physical_member _ _ _ _ _ Segment). }
+  assert (Arrived : forall fs node, walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP
+    (at_host i sigma own (at_clock saved d) (k (RVal (VIter (stamped vg (vars a)) (List.length (rows vt))))) O)
+    fs node -> exists ns steps, (((history ++ es) ++ more) ++ fs) = history ++ ns /\
+      physical_path (at_host i sigma own h cmd K) steps node /\ requests steps = requests ns).
+  { intros fs node LastStep. exists ((es ++ more) ++ fs),((es ++ actions) ++ fs).
+    split; [now rewrite !app_assoc|].
+    split; [exact (physical_join _ _ _ _ _ ToEnd (physical_client _ _ _ LastStep))|].
+    unfold requests in *. now rewrite !flat_map_app,Costs,Quiet. }
+  unfold chosen_path. cbv zeta in End. destruct (Nat.eqb z (List.length (rows vt))).
+  - destruct (End i sigma own _ Back) as (fs & final & _ & LastStep & Go & Seen).
+    exists (((history ++ es) ++ more) ++ fs),sigma,final. split; [exact (Arrived _ _ LastStep)|]. split.
     { apply keep_course; [|intros [Bad|Bad]; discriminate].
       eapply course_app; [exact (proj1 Through)|exact (Go _)]. }
     split; [exact Seen|]. split.
-    + eapply running_link with (c := missing_key a p q n f tail) (K := K) (M := M) (n := d);
+    + eapply running_link with (c := on_miss a arg n f tail) (K := K) (M := M) (n := d);
         [exact Last|exact Seen|exact (map_clock _ _ _ _ _ d Old)].
     + exact (conj Count (conj Table (conj Low Vars))).
-  - destruct End as (further & End & Result). destruct (End i sigma own _ Back) as (fs & final & _ & _ & Go & Seen).
-    exists (((history ++ es) ++ more) ++ fs),sigma,final,further. split; [exact Result|]. split.
+  - destruct End as (further & End & Result). destruct (End i sigma own _ Back) as (fs & final & _ & LastStep & Go & Seen).
+    exists (((history ++ es) ++ more) ++ fs),sigma,final,further.
+    split; [exact (Arrived _ _ LastStep)|]. split; [exact Result|]. split.
     { apply keep_course; [|intros [Bad|Bad]; discriminate].
       eapply course_app; [exact (proj1 Through)|exact (Go _)]. }
     split; [exact Seen|]. split; [|exact Final].
     eapply running_link with (c := found_key c further) (K := O) (M := N) (n := d);
       [exact Last|exact Seen|exact New].
+Qed.
+
+Lemma dispatch_at : forall i origin policy history sigma own h K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j z vg arg n f tail w s u,
+  let it := VIter (stamped vg (vars a)) z in
+  let cmd := found_after a arg n tail w s u f (RVal it) in
+  map_at T_variables (rows vt) vg (State M c) (vars a) ->
+  carrying i origin policy history sigma own h cmd K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j ->
+  chosen_at i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+    z vg arg n f tail.
+Proof.
+  intros * Map At.
+  pose proof (dispatch_path i origin policy history sigma own h K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j z vg arg n f tail w s u Map At) as Route.
+  unfold chosen_path in Route. unfold chosen_at. destruct (Nat.eqb z (List.length (rows vt))).
+  - destruct Route as (es & picks & held & _ & Ready). exists es,picks,held. exact Ready.
+  - destruct Route as (es & picks & held & next & _ & Ready). exists es,picks,held,next. exact Ready.
+Qed.
+
+Lemma dispatch_end : forall i origin policy history sigma own h K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j z vg p q n f tail w s x y,
+  let it := VIter (stamped vg (vars a)) z in
+  let cmd := search_after a p q n tail w s x y f (RVal it) in
+  map_at T_variables (rows vt) vg (State M c) (vars a) ->
+  carrying i origin policy history sigma own h cmd K M c
+    a pending D m slot_id root_id vt cq gq tree dt gen A B method j ->
+  chosen i origin policy own K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j
+    z vg p q n f tail.
+Proof. intros * Map Before.
+  exact (dispatch_at i origin policy history sigma own h K M c a pending D m slot_id root_id vt cq gq tree dt gen
+    A B method j z vg (temporary p q) n f tail w s (quotient w s x y) Map Before). Qed.
+
+(* The find and end consultations do not depend on how the reference
+   to factors was bound. Retain the picked trace and both continuations. *)
+Definition tested_at i origin own F M a pending D m slot_id root_id vt cq gq tree dt g A B method j
+    arg start f tail w s u C op part resume stack :=
+  exists policy vg z physical ms full final res qs last es,
+    let kv := enc_typed w s u in let key := at_cell f in let ks := Auto key in
+    let d := next (client full) in
+    let dispatch := test_key slot_id resume in
+    let call := lookup_start C M (S f) D m op part slot_id key dispatch stack in
+    let answer := RVal (VIter (stamped vg (vars a)) z) in
+    let same := HVal (VBool (Nat.eqb z (List.length (rows vt)))) in
+    S f <= d /\ blocks full = State D m /\ memory (autos full) = M /\ aged full final /\
+    map_at T_variables (rows vt) vg (State M (S f)) (vars a) /\
+    search_result ks (eq (Some kv)) vt ms res /\ location vt res = Normal z /\
+    handed vt (stamped vg (vars a)) physical answer /\
+    script ks (cells vt) ms qs last /\
+    search_trace (actual i) M (List.length (cells vt)) (vars a) key vg (S f) qs last d (requests es) /\
+    picked_walk (actual i) ks vt M (vars a) key vg (S f) call ms
+      (TRunning (resume physical same) stack final) /\
+    chosen_at i origin policy own F M d a pending D m slot_id root_id vt cq gq tree dt g A B method j
+      z vg arg start f tail.
+
+Lemma test_lookup : forall i origin plan history sigma own h F M a pending D m slot_id root_id vt
+    cq gq tree dt g A B method j arg start f tail w s u C op part resume stack,
+  let after := found_after a arg start tail w s u f in
+  lookup_keys vt -> NativeKernelLinearValues.key_fits (w,s,u) ->
+  carrying i origin plan history sigma own h (find_call a f after) F M (S f)
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j ->
+  fetch M (at_cell f) = Some (enc_typed w s u) ->
+  client_exit i origin \/
+  tested_at i origin own F M a pending D m slot_id root_id vt cq gq tree dt g A B method j
+    arg start f tail w s u C op part resume stack.
+Proof.
+  intros * Keys Fit Before Key.
+  destruct (variable_find i origin history plan sigma own h after F M (S f)
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j w s u f
+    C op part (test_key slot_id resume) stack Before Key Keys Fit)
+    as (vg & ms & full & physical & res & policy & qs & last & es & tau &
+      Map & Result & Walk & Blocks & Autos & Found & Match & Out & Earlier & Script & Charge & Paid & Run & _ & Return).
+  unfold found_at in Match,Return.
+  destruct (location vt res) as [z|e] eqn:Loc.
+  2: { left. eapply client_thrown; [exact (proj1 Return)|exact (proj1 (proj2 Return))]. }
+  destruct physical as [v|e]; [|contradiction].
+  assert (Ready : table_in (memory (blocks full)) slot_id root_id vt).
+  { rewrite Blocks. exact (proj1 (proj2 (proj2 (proj2 (proj2 Before))))). }
+  destruct (physical_test _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ready Map Match Walk)
+    as (final & Age & Finish).
+  set (d := next (client full)).
+  pose proof (dispatch_at i origin policy (history ++ es) tau own (at_clock h d) F M d
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j z vg arg start f tail w s u
+    (map_clock _ _ _ _ _ d Map) Return) as Client.
+  right. exists policy,vg,z,v,ms,full,final,res,qs,last,es. split; [exact Earlier|]. split; [exact Blocks|].
+  split; [exact Autos|]. split; [exact Age|]. split; [exact Map|]. split; [exact Found|].
+  split; [exact Loc|]. split; [exact Match|]. split; [exact Script|]. split; [exact Charge|].
+  exact (conj Finish Client).
 Qed.
 
 Definition tested i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel C op part resume stack :=
@@ -954,24 +1098,11 @@ Proof.
   set (F := Automatic f :: short_stack start (singleton_stack n k K)).
   set (kv := enc_typed w s (quotient w s x y)). set (L := (f,Cell 0 kv) :: M).
   pose proof (exact_find _ _ _ _ _ _ _ _ _ _ _ _ Call Resume) as ->.
-  set (after := search_after a p q start tail w s x y f).
-  destruct (variable_find i origin history plan sigma own h after F L (S f)
-    a pending D m slot_id root_id vt cq gq tree dt g A B method j w s (quotient w s x y) f
-    C op part (test_key slot_id resume) stack Before (NativeCxxLogic.fetch_here _ _ _ [] _) Keys Fit)
-    as (vg & ms & full & physical & res & policy & qs & last & es & tau &
-      Map & Result & Walk & Blocks & Autos & Found & Match & Out & Earlier & Script & Charge & Paid & Run & _ & Return).
-  unfold found_at in Match,Return.
-  destruct (location vt res) as [z|e] eqn:Loc.
-  2: { left. eapply client_thrown; [exact (proj1 Return)|exact (proj1 (proj2 Return))]. }
-  destruct physical as [v|e]; [|contradiction].
-  assert (Ready : table_in (memory (blocks full)) slot_id root_id vt).
-  { rewrite Blocks. exact (proj1 (proj2 (proj2 (proj2 (proj2 Before))))). }
-  destruct (physical_test _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ready Map Match Walk)
-    as (final & Age & Finish).
-  set (d := next (client full)).
-  pose proof (dispatch_end i origin policy (history ++ es) tau own (at_clock h d) F L d
-    a pending D m slot_id root_id vt cq gq tree dt g A B method j z vg p q start f tail w s x y
-    (map_clock _ _ _ _ _ d Map) Return) as Client.
+  destruct (test_lookup i origin plan history sigma own h F L a pending D m slot_id root_id vt
+    cq gq tree dt g A B method j (temporary p q) start f tail w s (quotient w s x y) C op part resume stack
+    Keys Fit Before (NativeCxxLogic.fetch_here _ _ _ [] _))
+    as [Early|(policy & vg & z & v & ms & full & final & res & qs & last & es & Earlier & Blocks &
+       Autos & Age & Map & Found & Loc & Match & Script & Charge & Finish & Client)]; [now left|].
   right. exists own,k,K,M,n,p,dt,g,A,B,method,j,tail,fields,r,policy,vg,z,v,ms,full,final,res,qs,last,es.
   split; [exact Site|]. split; [exact Obj|]. split; [exact TypeAt|]. split; [exact Apart|].
   split; [exact TKey|]. split; [exact Look|]. split; [exact Clean|]. split; [exact Copy|].

@@ -75,7 +75,7 @@ Ltac bounds_call :=
       [below_tac | cbn [gives]; match goal with Ft : forall _, _ -> fetch _ (member ?q 100%positive) = _ |- _ => apply Ft; cbn [memory]; extends_tac end | assumption]
     | result_tac; shapes | intros; go].
 Ltac overflowed := sign_steps; go; leave; exists 1%Z, 0%Z; split; [reflexivity | unfold fits_wide; lia].
-Ltac in_range_step := lazymatch goal with |- _ => overflow_split; [|overflowed] end.
+Ltac in_range_step := sign_steps; (split_overflow; [|overflowed]).
 Ltac type_call spec Mw := cbv beta iota; try (apply wp_chain; apply wp_ret; cbv beta);
   eapply wp_pure; [eapply spec; [below_tac | gives_tac | exact Mw] | result_tac; shapes | intros; go].
 Ltac quotient_call spec := cbv beta iota; try (apply wp_chain; apply wp_ret; cbv beta);
@@ -122,7 +122,7 @@ Proof.
       by (intros M' XM; eapply fetch_extends; [eapply fetch_member; [exact Fqv | reflexivity] | exact XM]).
     destruct (admitted_bounds _ _ Tx) as [Bl Bh].
     repeat (lazymatch goal with |- wp (overflowing _ _ _ _) _ _ _ => fail | |- wp (kernel _ _ _) _ _ _ => fail | _ => step end).
-    destruct (Z.leb_spec 0 c) as [Sc|Sc].
+    all: destruct (Z.leb_spec 0 c) as [Sc|Sc].
     all: bounds_call.
     all: in_range_step.
     all: sign_steps.

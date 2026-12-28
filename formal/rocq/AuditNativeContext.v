@@ -36,6 +36,7 @@ Print Assumptions NativeKernelContext.pure_span_named.
 Print Assumptions NativeKernelContext.representable_range.
 Print Assumptions NativeKernelContext.span_shows_cell.
 Print Assumptions NativeKernelContext.span_shows_extends.
+Print Assumptions NativeKernelContext.span_shows_value.
 Print Assumptions NativeKernelContext.step_get_middle.
 Print Assumptions NativeKernelContext.type_of_call.
 Print Assumptions NativeKernelContext.type_of_call_eq.

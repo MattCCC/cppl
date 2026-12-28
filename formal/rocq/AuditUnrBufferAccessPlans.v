@@ -5,6 +5,7 @@ Print Assumptions NativeUnrBufferAccessPlans.plan_codes
   NativeUnrBufferAccessPlans.locals_cons
   NativeUnrBufferAccessPlans.local_handle
   NativeUnrBufferAccessPlans.slot_right
+  NativeUnrBufferAccessPlans.pair_by_position
   NativeUnrBufferAccessPlans.arguments_match
   NativeUnrBufferAccessPlans.parameters_empty
   NativeUnrBufferAccessPlans.add_parameter
@@ -19,6 +20,8 @@ Print Assumptions NativeUnrBufferAccessPlans.plan_codes
   NativeUnrBufferAccessPlans.bound_call
   NativeUnrBufferAccessPlans.selected_call
   NativeUnrBufferAccessPlans.forget_target
+  NativeUnrBufferAccessPlans.ready_value
+  NativeUnrBufferAccessPlans.prepare_slot
   NativeUnrBufferAccessPlans.bound_expression
   NativeUnrBufferAccessPlans.selected_expression
   NativeUnrBufferAccessPlans.transferred_call

@@ -64,12 +64,12 @@ Qed.
 Lemma two_reads_preserve : forall E sc env M i x y a b,
   named_argument E sc env M x a -> named_argument E sc env M y b ->
   keeps_frame E M i [a;b] ->
-  maintains (live_heap M) (fact_arg E sc env (ECall (EFunction i) [x;y])).
+  forall d j t r, below j M ->
+  call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+    (kernel E) sc env None i [x;y] d (State M j) = Some (Returned t r) -> live_heap M t.
 Proof.
-  intros * [One A] [Two B] Body d [N j] t r [Same Good] Step.
-  cbn in Same,Good. subst N.
-  unfold fact_arg,argument_role in Step. cbn [operand_of act] in Step.
-  rewrite eval_function in Step.
+  intros * [One A] [Two B] Body d j t r Good Step.
+  unfold call_with_modes in Step. cbn [argument_units] in Step.
   assert (C : Forall (constant_on (live_heap M)) (fact_args E sc env [x;y])).
   { unfold fact_args,call_roles. cbn [roles_in]. rewrite One,Two.
     constructor; [exact (named_constant E sc env M x a (conj One A))|].

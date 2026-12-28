@@ -90,9 +90,10 @@ Proof.
 
   (* Leave the representability test opaque until both literals are known. *)
   all: repeat (tryif lazymatch goal with |- wp (kernel _ _ []) _ _ _ => idtac
-    | |- wp (kernel _ _ [RLoc _; RLoc _]) _ _ _ => idtac end then fail else
+    | |- wp (kernel _ _ [RLoc _; RVal (V_wide _)]) _ _ _ => idtac end then fail else
     first [primitive_step | split_if; try excluded]); try solve [primitive_raise | excluded].
   all: try solve [unfold fits_wide in *; lia].
+  all: try division_parameters.
 
   (* An identity, a literal zero or an opaque primitive. *)
   all: try solve [primitive_after; left; exists (nprim o w s [x; y]);
@@ -106,10 +107,10 @@ Proof.
     [cbn [memory NativeCxxOperands.readable]; unfold NativeCxxOperands.whole_at;
       repeat rewrite fetch_there by lia; rewrite (fetch_past_update p _ _ _ _ P) by lia; rewrite D; reflexivity
     | cbv beta iota; primitive_run; try solve [primitive_raise | excluded | exact Logic.I]] end).
-  all: try (lazymatch goal with |- wp (kernel _ _ [RLoc _; RLoc _]) _ _ _ =>
+  all: try (lazymatch goal with |- wp (kernel _ _ [RLoc _; RVal (V_wide _)]) _ _ _ =>
     eapply wp_pure;
     [eapply (is_representable_spec refuse _ _ w (sign_number s) vx);
-      [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; own_fetch | exact W | exact Vx]
+      [below_tac | cbn [gives memory]; own_fetch | supplied_wide Vx | exact W | exact Vx]
     | intros m a' Lm Yv; unfold yields in Yv; subst a'; destruct (representable w (sign_number s) vx) eqn:R
     | intros m e Lm E ];
     cbv beta iota; until_arithmetic_target end).
@@ -121,26 +122,28 @@ Proof.
 
   all: try (lazymatch goal with |- wp (helper_call divide_body _ _ _) _ _ _ =>
     eapply wp_pure;
-    [eapply (selected_divide pick _ _ _ vx vy); [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; own_fetch | exact Vx | exact Vy | assumption | exact Vq]
+    [eapply (selected_divide pick _ _ _ vx vy); [below_tac | supplied_wide Vx | supplied_wide Vy | exact Vx | exact Vy | assumption | exact Vq]
     | intros m' a' Lm' Yv; unfold yields in Yv; subst a'
     | intros m' e Lm' E ];
     cbv beta iota; until_arithmetic_target;
     eapply wp_pure;
     [eapply (wrap_into_spec refuse _ _ w (sign_number s) (Z.quot vx vy));
-      [below_tac | cbn [gives memory]; own_fetch | reflexivity | exact W | exact Vq]
+      [below_tac | cbn [gives memory]; own_fetch | supplied_wide Vq | exact W | exact Vq]
     | intros m'' a' Lm'' Yv; unfold yields in Yv; subst a'; rewrite wrapped_twrap by exact Ok;
       pose proof (tin_range_wide w s _ Ok Vq) as Vw; remember (twrap w s (Z.quot vx vy)) as ans in *
     | intros m'' e Lm'' E ];
     cbv beta iota; primitive_run; try solve [primitive_raise | excluded] end).
   all: try (lazymatch goal with |- wp (helper_call remainder_body _ _ _) _ _ _ =>
     eapply wp_pure;
-    [eapply (selected_remainder pick _ _ _ vx vy); [below_tac | cbn [gives memory]; own_fetch | cbn [gives memory]; own_fetch | exact Vx | exact Vy | assumption]
+    [eapply (selected_remainder pick _ _ _ vx vy); [below_tac | supplied_wide Vx | supplied_wide Vy | exact Vx | exact Vy | assumption]
     | intros m' a' Lm' Yv; unfold yields in Yv; subst a'
     | intros m' e Lm' E ];
     cbv beta iota; remember (Z.rem vx vy) as ans in *; primitive_run; try solve [primitive_raise | excluded] end).
+  all: try literal_answer.
   all: try (lazymatch goal with |- wp (NativeCxxOperands.steady [] _) _ _ _ =>
     apply NativeCxxOrder.wp_steady_here; [cbn [memory]; decide_eqb; reflexivity |cbv beta iota; primitive_run; try solve [primitive_raise | excluded]] end).
-  all: try solve [primitive_after; left; exists (Lit w s ans); split; [reflexivity|];
+  all: try solve [primitive_after; left; exists (Lit w s ans);
+    split; [first [supplied_wide Vw | supplied_wide Vr]|];
     split; [split; assumption |destruct H as [-> | ->]; try solve [excluded];
       unfold nprim; rewrite Ok; cbn [arity negb List.length orb Nat.eqb];
       unfold Normalize.divide; rewrite Ex,Ey; cbv iota beta; decide_eqb; subst ans; reflexivity]].
@@ -149,8 +152,8 @@ Proof.
   (* The only recursive call is x / -1. Its fresh list contains 0 and x. *)
   Optimize Proof.
   all: eapply wp_mono;
-    [eapply (negate_subtraction refuse _ w s x _ L q z);
-      [below_tac | cbn [memory]; own_fetch | cbn [memory]; own_fetch
+    [eapply (prepared_subtraction refuse w s x _ L q z);
+      [below_tac | cbn [memory]; own_fetch
       | exact Ok | exact W | exact X | exact Lf | lookup_tac | exact Z | cbn [root at_cell]; lia]
     | intros [M k] result ((z1 & Z1 & E & Dk) & [(row & -> & Pf & ->) | (err & -> & ke & se & Ke & ->)])
     | intros [M k] e ((z1 & Z1 & E & Dk) & Xe) ];

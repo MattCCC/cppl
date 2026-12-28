@@ -119,6 +119,20 @@ Definition operands_at needs f sc env es :=
   forall d e, nth_error (call_arguments env es) d = Some e ->
     runs (evaluated sc env e) (supplied_at needs f d).
 
+Lemma supplied_units : forall needs f sc env es code modes (k : list rv -> L.prog rv) Q,
+  operands_at needs f sc env es ->
+  (forall rs, List.length rs = List.length (call_arguments env es) ->
+    Args.positions (supplied_at needs f) 0 rs -> runs (k rs) Q) ->
+  runs (Text.parameter_units kernel_layout marks code modes (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+    (evaluated sc env) es) k) Q.
+Proof.
+  intros * Each Enter.
+  eapply permitted_units; [exact Each| | |exact Enter].
+  - intros d r Value. exact (proj1 Value).
+  - intros d v Value. split; [exact Value|]. intros p At Need Ref q Bad. discriminate.
+Qed.
+
 Theorem application_binding : forall sc env j f es needs, kernel_function j = Some f ->
   W.transfers sc j es = false -> forallb (W.expression sc) es = true ->
   operands_at needs f sc env es ->
@@ -129,7 +143,7 @@ Theorem application_binding : forall sc env j f es needs, kernel_function j = So
 Proof.
   intros * Found Ordinary Plain Each Resume.
   rewrite (proj1 (result_of_call _ _ _ _ es Found)). unfold evaluated. cbn [Text.eval].
-  rewrite (plain_code _ _ _ _ Plain). eapply positioned_actuals; [exact Each|].
+  rewrite (plain_code _ _ _ _ Plain). eapply supplied_units; [exact Each|].
   intros rs _ All. destruct (supply _ _ _ All) as [Values Targets].
   apply (shorter_entry z i a n _ _ _ _ Found). intros m Less.
   exact (Resume m Less rs Values Targets).
@@ -202,9 +216,14 @@ Proof.
   apply negb_true_iff, orb_false_iff in Member as [Method Plain].
   rewrite (proj2 (result_of_call _ _ _ _ es Called) obj through c).
   enough (Call : runs (L.sequel (object_program sc env obj through)
-    (fun r => actuals sc env es (Text.call_member c k r))) (conforms g)) by (destruct through; exact Call).
+    (fun r => Text.parameter_units kernel_layout marks None
+       (modes_for (param_kinds kernel_tables) k (call_arguments env es))
+       (Text.roles_in (Text.drops_self env)
+         (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+         (evaluated sc env) es) (Text.call_member c k r))) (conforms g))
+    by (destruct through; exact Call).
   eapply bind_result; [exact Object|]. intros r [Good Right].
-  eapply positioned_actuals; [exact Each|]. intros rs _ All.
+  eapply supplied_units; [exact Each|]. intros rs _ All.
   destruct (supply _ _ _ All) as [Values Targets]. apply check_object; [exact Good|].
   apply (shorter_entry z i a n _ _ _ _ Called). intros m Less.
   exact (receiver_entry z i a m _ _ _ _ _ _ Called X Y Method Plain Good Right Values Targets (Resume m Less)).

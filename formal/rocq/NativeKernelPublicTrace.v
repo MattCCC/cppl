@@ -9,7 +9,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelTerms NativeKernelDescriptions NativeKernelPropositions
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes NativeKernelUnder NativeKernelValidation
   NativeKernelRefutes NativeKernelContextAgreement KernelEntry NativeObligations NativeKernelSoundness
-  NativeCxxPlatform NativeKernelGuardEntry NativeKernelAcceptance NativeKernelPublicBindings.
+  NativeCxxPlatform NativeKernelGuardEntry NativeKernelAcceptance NativeKernelPublicBindings NativeCxxOperands NativeCxxOrder.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -70,6 +70,99 @@ Definition traced_decision E M n a b c d ds rev P e L (r : rv) : Prop :=
 #[local] Unset Lia Cache.
 #[local] Set Default Proof Using "All".
 
+(* A copy allocates from its operation counter. A constructor frame
+   entered before this copy does not affect its successful result. *)
+Lemma copied_at : forall E v M n j,
+  ends (copy E v) (State M n) (Returned (State M j) v) ->
+  forall N d, copy E v d (State N n) = Some (Returned (State N j) v).
+Proof.
+  intros * [k Run] N d. specialize (Run k (Nat.le_refl k)).
+  unfold copy, chain, acquire, ret in *.
+  destruct (copying v), (owns_storage v);
+    cbn [next memory] in *; destruct (serve E n 0 (copy_needs v));
+    inversion Run; reflexivity.
+Qed.
+
+(* The parameter unit spends one turn before copying. The raw constructor
+   uses the same counter for its copy after creating this. *)
+Lemma acceptance_replay : forall E p q ds rev P M n j,
+  below n M -> fetch M p = Some (enc_context ds rev) ->
+  fetch M q = Some (enc_prop P) -> S n <= j ->
+  ends (copy E (enc_prop P)) (State M (S n)) (Returned (State M j) (enc_prop P)) ->
+  pure (kernel E (acceptance_function "Acceptance::constructor" 1) [RLoc p; RLoc q]) M n
+    (yields (VObj C_Acceptance [(F_proposition_, enc_prop P); (F_revision, VShared rev); (F_valid, VBool true)])) nothing.
+Proof.
+  intros * Fresh C G Late Copied. enter.
+  repeat lazymatch goal with
+    | |- wp (copy _ (enc_prop _)) _ _ (State ?N _) =>
+        refine (wp_now _ _ _ _ _ _ _ (copied_at _ _ _ _ _ Copied N) _)
+    | |- wp (copy _ (VShared ?r)) _ _ ?s => apply (wp_now _ _ s (VShared r));[reflexivity|]
+    | _ => fstep end.
+  leave. reflexivity.
+Qed.
+
+Definition acceptance_arguments E p q :=
+  [Operand Name (ret (RLoc p)) [];
+   Operand Action (v <- into E kernel_layout (RClass C_Proposition) (RLoc q); ret (RVal v)) []].
+
+Definition acceptance_finish E (rs : list rv) :=
+  match rs with
+  | [x;y] => kernel E (acceptance_function "Acceptance::constructor" 1) [x;y]
+  | _ => undefined
+  end.
+
+Lemma acceptance_codes : forall E p q c M n d,
+  in_any_order c (acceptance_arguments E p q) (acceptance_finish E) d (State M n) =
+    (v <- into E kernel_layout (RClass C_Proposition) (RLoc q);
+      kernel E (acceptance_function "Acceptance::constructor" 1) [RLoc p;RVal v]) d (State M n).
+Proof.
+  intros. unfold in_any_order, acceptance_arguments. cbn [indexed List.length].
+  repeat lazymatch goal with |- context [ordered (S ?m) ?n ?xs] =>
+    rewrite (ordered_step _ m n xs); take_digit n (S m); cbn [taken_out]
+  end.
+  all: cbv beta iota zeta delta [ordered each act gathered found Nat.eqb chain ret].
+  all: destruct (into E kernel_layout (RClass C_Proposition) (RLoc q) d (State M n)) as [[]|];reflexivity.
+Qed.
+
+(* Keep the actual prepared entry and the raw entry that publication
+   clients replay. Only a successful unit supplies the copy witness. *)
+Lemma acceptance_group : forall E p q ds rev P M n,
+  below n M -> fetch M p = Some (enc_context ds rev) ->
+  fetch M q = Some (enc_prop P) -> fits_prop P ->
+  pure (among E false (acceptance_arguments E p q) (acceptance_finish E)) M n
+    (fun r => yields (VObj C_Acceptance [(F_proposition_, enc_prop P); (F_revision, VShared rev); (F_valid, VBool true)]) r /\
+      (exists stop, n <= stop /\
+        ends (kernel E (acceptance_function "Acceptance::constructor" 1) [RLoc p;RLoc q])
+          (State M n) (Returned (State M stop) r)) /\
+      (exists j stop, S n <= j /\ j <= stop /\
+        ends (copy E (enc_prop P)) (State M (S n)) (Returned (State M j) (enc_prop P)) /\
+        ends (kernel E (acceptance_function "Acceptance::constructor" 1) [RLoc p;RVal (enc_prop P)])
+          (State M j) (Returned (State M stop) r))) only_allocation.
+Proof.
+  intros * Fresh C G Fit. unfold pure, among. cbn [free all_spent joined spent].
+  apply wp_unit_codes. intros c.
+  apply (NativeCxxUnits.wp_same _ (v <- into E kernel_layout (RClass C_Proposition) (RLoc q);
+    kernel E (acceptance_function "Acceptance::constructor" 1) [RLoc p;RVal v])).
+  - intros d. symmetry. exact (acceptance_codes E p q c M (S n) d).
+  - repeat lazymatch goal with
+    | |- wp (copy _ _) _ _ _ => fail
+    | _ => fstep end.
+    apply record_return, wp_copy_once;[copying_tac| |].
+    2: { intros k x Late Alloc. exact (conj eq_refl (conj (Nat.le_trans _ _ _ (Nat.le_succ_diag_r n) Late) Alloc)). }
+    intros j Late Copied.
+    destruct (acceptance_replay E p q ds rev P M n j Fresh C G Late Copied)
+      as [[[N stop] r|u e| |] [Raw Good]];try contradiction.
+    2: destruct Good as [_ [_ []]].
+    destruct Good as [Heap [Later Hr]]. cbn [memory next] in Heap,Later. subst N.
+    unfold yields in Hr. subst r. fgo. apply record_return.
+    eapply wp_pure.
+    + exact (acceptance_prepared
+        E p ds rev P M M j (below_later _ _ _ Fresh (Nat.le_trans _ _ _ (Nat.le_succ_diag_r n) Late)) (extends_refl _) C).
+    + intros k r L Hr Actual. unfold yields in Hr. subst r. split;[reflexivity|]. split;[cbn;lia|].
+      split;[reflexivity|]. split;[now exists stop|]. exists j,k. auto.
+    + intros k e L X. split;[reflexivity|]. split;[cbn;lia|exact X].
+Qed.
+
 (* Nothing is assumed to begin with: the two buffers hold nothing. *)
 Section Public.
 Hypothesis type_of_ok : type_of_refines.
@@ -122,10 +215,14 @@ Proof.
   intros gl' ga m' r Lm' V Checking. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
   destruct V as [[[v1 ->] (k & Ek & Ck)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
-  fgo.
-  apply record_return. eapply wp_mono; [eapply (acceptance_made type_of_ok describe_kind_ok check_under_ok); [below_tac | | | exact F0 | exact F1 | exact FP]; extends_tac | |].
-  2: { intros [M' m''] x [EM [Lm2 Hx]]. cbn [memory next] in EM, Lm2. subst M'. destruct x; try discriminate Hx; fgo. }
-  intros [M' m''] r [EM [Lm2 Hr]] Construction. cbn [memory next] in EM, Lm2. subst M'. rewrite Hr in Construction |- *. fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
+  repeat lazymatch goal with
+    | |- wp (among _ _ _ _) _ _ _ => fail
+    | _ => fstep end.
+  eapply wp_pure.
+  1: eapply (acceptance_group refuse p0 p1 ds revision (native_of_prop Q)); [below_tac | fetch_tac | fetch_tac | exact FP].
+  2: { intros k1 x Lm2 Hx. destruct x; try discriminate Hx; fgo. }
+  intros k1 r Lm2 [Hr [Construction _]]. unfold yields in Hr. subst r.
+  fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
   eexists. split; [reflexivity|]. split; [reflexivity|]. exists M3, n3, w, p0, p1, p2, p3. split; [|split; [exact Inspected|]].
   - exists M0, n0, M1, n1, M2, n2.
     split; [exact Bind0|]. split; [exact Bind1|]. split; [exact Bind2|]. split; [exact Bind3|].
@@ -139,6 +236,6 @@ Proof.
       (RVal (VExp RUnit (RClass C_Rejection) true v1)).
     split; [exact Lm|]. split; [exact Lm'|]. split; [exact Validation|].
     split; [now exists v0|]. split; [exact Checking|]. split; [now exists v1|].
-    exists m''. split; [lia|exact Construction].
+    exact Construction.
 Qed.
 End Public.

@@ -263,6 +263,22 @@ Proof.
   intros M pl g G Lk F S. split; [exact S|]. split; [exact F|]. left. exists (RClass C_Type). cbn [gives].
   eapply fetch_cell. exact Lk.
 Qed.
+(* A span argument prepared from the live FrameBuffer points at exactly
+   this generation, including when G is empty. *)
+Lemma locals_current_span : forall M pl g G, lookup pl M = Some (Cell g (locals_value G)) ->
+  every ty_fits G -> fits_size (List.length G) ->
+  locals_at M (RVal (VSpan (Place pl (Some g) []) 0 (List.length (map enc_ty (rev G))))) G.
+Proof.
+  intros M pl g G Lk F S. split; [exact S|]. split; [exact F|]. right.
+  exists (Place pl (Some g) []), 0, (RClass C_Type), [], [].
+  split; [reflexivity|]. split; [reflexivity|]. cbn [List.app]. rewrite app_nil_r.
+  unfold fetch. cbn [root]. rewrite Lk. unfold current. cbn [version generation].
+  rewrite Nat.eqb_refl. reflexivity.
+Qed.
+
+#[export] Hint Extern 1 (locals_at _ (RVal (VSpan _ _ _)) _) =>
+  cbn [root at_cell generation version path];
+  eapply locals_current_span; [lookup_tac | assumption | assumption] : kernel_specs.
 
 (* The last entry of a buffer goes. *)
 Lemma wp_pop_last : forall refuse layout pl g t xs x M n (Q : state -> rv -> Prop) E,
@@ -423,6 +439,9 @@ Ltac fstep :=
       change (enc_type (encode_native_type T)) with (enc_ty T); rewrite locals_push; rebase
   | |- context [(map enc_ty (rev ?G) ++ [VObj ?c [(?f, enc_type_node (?e ?T))]])%list] =>
       change (VObj c [(f, enc_type_node (e T))]) with (enc_ty T); rewrite locals_push; rebase
+  | |- wp (part (at_cell _) (PIdx 0)) _ _ _ =>
+      eapply wp_part_at; [cbn [root at_cell memory]; lookup_tac | reflexivity
+        | cbn [extend is_dynamic root version path at_cell generation List.app]; cbv beta iota ]
   | |- wp (copy _ _) _ _ _ => first [copy_once | step]
   | |- context [extend ?g ?p ?st] =>
       let q := eval unfold extend, is_dynamic, at_cell in (extend g p st) in
@@ -558,7 +577,8 @@ Lemma validate_exists : forall refuse j, validate_below refuse j ->
   forall T P, native_prop_size (NEx T P) <= j -> validate_case refuse (NEx T P).
 Proof. intros refuse j IH T P Z. validate_prefix. vdrive IH ds L H pl pa. Qed.
 Lemma validate_equality : forall refuse j, validate_below refuse j -> forall T x y, validate_case refuse (NEq T x y).
-Proof. intros refuse j IH T x y. validate_prefix. vdrive IH ds L H pl pa. Qed.
+Proof. intros refuse j IH T x y. validate_prefix. vdrive IH ds L H pl pa.
+Qed.
 Lemma validate_spec : forall refuse, validate_at refuse.
 Proof.
   intros refuse.

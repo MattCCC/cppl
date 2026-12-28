@@ -169,13 +169,22 @@ Inductive taking : Type := ByReference | ByValue (t : rty).
 (* The parameter is initialized where its argument was evaluated. *)
 Definition settle (E : platform) (layout : sym -> option (list (sym * rty * option value))) (m : taking) (r : rv) : exec rv :=
   match m with ByReference => ret r | ByValue t => v <- into E layout t r ; ret (RVal v) end.
-(* The types whose objects are copied without storage. Initializing one from
-   an argument of the type changes neither store nor counter
-   (scalar_settle_still), so the unit is to the others what its operand is. *)
+(* Successful scalar initialization preserves the store and counter
+   by scalar_settle_still. *)
 Definition scalar_type (t : rty) : bool :=
   match t with RInt _ | REnum _ | RPtr | RSpan | ROrder | RUnit => true | _ => false end.
+(* A nominally scalar parameter need not receive a scalar object.
+   Inspecting a span never copies its source. Other lvalue conversions
+   can copy storage or encounter an empty box before conversion fails. *)
+Definition parameter_role (r : role) (m : taking) : role :=
+  match m, r with
+  | ByReference, _ => r
+  | ByValue RSpan, Name => Name
+  | ByValue (RInt _), Constant => Constant
+  | _, _ => Action
+  end.
 Definition unit_kind (u : operand) (m : taking) : role :=
-  match m with ByValue t => if scalar_type t then kind u else Action | ByReference => kind u end.
+  match m with ByReference => kind u | ByValue t => parameter_role (kind u) (ByValue t) end.
 Definition unit_of (E : platform) (layout : sym -> option (list (sym * rty * option value))) (u : operand) (m : taking) : operand :=
   Operand (unit_kind u m) (r <- act u ; settle E layout m r) (spent u).
 

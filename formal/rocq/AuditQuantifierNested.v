@@ -1,5 +1,8 @@
 From CppL Require NativeKernelQuantifierNested.
 Print Assumptions NativeKernelQuantifierNested.named_agree.
 Print Assumptions NativeKernelQuantifierNested.callee_returned.
+Print Assumptions NativeKernelQuantifierNested.nested_quant_raw_orders.
+Print Assumptions NativeKernelQuantifierNested.nested_quant_raw_frame.
+Print Assumptions NativeKernelQuantifierNested.nested_unit_choices.
 Print Assumptions NativeKernelQuantifierNested.nested_quant_orders.
 Print Assumptions NativeKernelQuantifierNested.nested_quant_frame.

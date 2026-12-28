@@ -12,6 +12,7 @@ Print Assumptions NativeKernelPrimitiveDivision.primitive_division.
 
 From CppL Require NativeKernelPrimitiveEquality.
 Print Assumptions NativeKernelPrimitiveEquality.literal_flag.
+Print Assumptions NativeKernelPrimitiveEquality.equality_arguments.
 Print Assumptions NativeKernelPrimitiveEquality.primitive_equality.
 
 From CppL Require NativeKernelPrimitiveMoves.

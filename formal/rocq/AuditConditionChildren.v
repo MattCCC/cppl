@@ -2,3 +2,4 @@ From CppL Require NativeKernelConditionChildren.
 Print Assumptions NativeKernelConditionChildren.checked_predicate.
 Print Assumptions NativeKernelConditionChildren.condition_orders.
 Print Assumptions NativeKernelConditionChildren.specialize_orders.
+Print Assumptions NativeKernelConditionChildren.condition_unit.

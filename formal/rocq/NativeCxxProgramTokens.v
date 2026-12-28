@@ -70,6 +70,37 @@ Proof.
     first [discriminate E | injection E as <-; apply under_free; intros; reflexivity].
 Qed.
 
+Lemma unit_keeps : forall E layout, layout_free layout -> forall m u, operand_keeps u ->
+  operand_keeps (value_unit E layout u m).
+Proof.
+  intros E layout F m u [A S]. rewrite unit_shape. split; [|exact S]. intros n. cbn [value_unit act].
+  apply (keeps_chain _ _ n rv_under); [apply A|].
+  intros n' r _ R. destruct (pending_view m r); [apply keeps_ret; [exact mono_rv|exact R]|].
+  destruct m; cbn [NativeCxxUnits.settle]; [apply keeps_ret; [exact mono_rv|exact R]|].
+  apply (keeps_chain _ _ n' value_under); [apply keeps_into; assumption|].
+  intros n'' v _ V. apply keeps_ret; [exact mono_rv | exact V].
+Qed.
+Lemma prepared_keeps : forall E layout, layout_free layout -> forall ms us, Forall operand_keeps us ->
+  Forall operand_keeps (prepared (value_unit E layout) ms us).
+Proof.
+  intros E layout F ms us H. revert ms.
+  induction H as [|u us U H IH]; intros [|m ms]; cbn [prepared]; constructor;
+    first [exact U | exact H | apply IH | apply unit_keeps; assumption].
+Qed.
+Lemma keeps_units : forall A E layout modes us n (P : nat -> A -> Prop) k, layout_free layout ->
+  Forall operand_keeps us -> keeps_after n rvs_under P k ->
+  keeps_from n P (argument_units E layout modes us k).
+Proof.
+  intros A E layout [ms|] us n P k F H K; [rewrite !argument_units_order; cbv zeta | cbn [argument_units]; apply keeps_operands; assumption].
+  pose proof (prepared_keeps E layout F ms us H) as Z.
+  destruct (interfere _); [|apply keeps_in_turn; assumption].
+  intros d s o L S R. destruct (later_tick s S) as (St & Lt & Ft).
+  apply (kept_later _ _ s (State (memory s) (Datatypes.S (next s)))); [split; [exact St | split; assumption]|].
+  refine (keeps_any_order A _ _ n P _ Z _ d _ o _ St R); [|cbn [next];lia].
+  intros n' rs T Rs. apply keeps_spread; [|exact Rs].
+  exact (keeps_after_weaken _ _ _ _ _ _ _ T K).
+Qed.
+
 Section Program.
 Variable refuse : platform.
 Variable N : names.
@@ -365,30 +396,30 @@ Qed.
 Lemma call_keeps : forall f es, expression f -> Forall expression es -> evaluates (ECall f es).
 Proof.
   intros f es [Hf [_ Ff]] He sc env n E.
-  assert (Args : forall n' (k : list rv -> exec rv), keeps_after n' rvs_under rv_under k ->
-    keeps_from n' rv_under (operands refuse false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)).
-  { intros n' k K. apply keeps_operands; [exact (roles_keep sc env es E (all_expressions _ He)) | exact K]. }
+  assert (Args : forall modes, forall n' (k : list rv -> exec rv), keeps_after n' rvs_under rv_under k ->
+    keeps_from n' rv_under (argument_units refuse layout modes (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)).
+  { intros modes n' k K. apply keeps_units; [exact free | exact (roles_keep sc env es E (all_expressions _ He)) | exact K]. }
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i]; try apply keeps_undefined.
   - rewrite eval_call. destruct (assoc x env) as [b|] eqn:A.
-    + destruct b; try apply keeps_undefined. apply Args. intros n' rs _ R. exact (assoc_ok env x _ E A n' rs R).
+    + destruct b; try apply keeps_undefined. apply (Args None). intros n' rs _ R. exact (assoc_ok env x _ E A n' rs R).
     + destruct (String.eqb x "std::visit"); [apply visit_keeps; assumption|].
       destruct (String.eqb x "std::ranges::merge"); [apply merge_keeps; assumption|].
       destruct (is_library x && negb (String.eqb x "std::string")).
-      * apply keeps_type_arguments. intros us. apply Args. intros n' rs _ R. apply keeps_library_function, R.
-      * destruct (resolved N sc (TyName x targs)) as [t|]; [|apply keeps_undefined]. apply Args.
+      * apply keeps_type_arguments. intros us. apply (Args None). intros n' rs _ R. apply keeps_library_function, R.
+      * destruct (resolved N sc (TyName x targs)) as [t|]; [|apply keeps_undefined]. apply (Args None).
         intros n' rs _ R. apply (keeps_chain _ _ n' value_under); [apply keeps_constructed, R|]. intros n'' v _ V.
         apply keeps_ret; [exact mono_rv | exact V].
   - rewrite eval_method. apply (keeps_chain _ _ n rv_under); [apply Ff, E|]. intros n' r _ R.
-    apply Args. intros n'' rs L Rs. apply keeps_library_method; [eapply rv_mono; eassumption | exact Rs].
+    apply (Args None). intros n'' rs L Rs. apply keeps_library_method; [eapply rv_mono; eassumption | exact Rs].
   - rewrite eval_arrow_method. apply (keeps_chain _ _ n rv_under); [apply Ff, E|]. intros n' r _ R.
     apply (keeps_chain _ _ n' rv_under); [apply keeps_arrow, R|]. intros n'' q _ Q.
-    apply Args. intros n3 rs L Rs. apply keeps_library_method; [eapply rv_mono; eassumption | exact Rs].
-  - rewrite eval_function. apply Args. intros n' rs _ R. apply calls, R.
+    apply (Args None). intros n3 rs L Rs. apply keeps_library_method; [eapply rv_mono; eassumption | exact Rs].
+  - rewrite eval_function. apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros n' rs _ R. apply calls, R.
   - rewrite eval_member_function. apply (keeps_chain _ _ n rv_under); [apply Ff, E|]. intros n' r _ R.
     destruct through.
     + apply (keeps_chain _ _ n' rv_under); [apply keeps_arrow, R|]. intros n'' q _ Q.
-      apply Args. intros n3 rs L Rs. apply keeps_call_member; [eapply rv_mono; eassumption | exact Rs].
-    + apply Args. intros n3 rs L Rs. apply keeps_call_member; [eapply rv_mono; eassumption | exact Rs].
+      apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros n3 rs L Rs. apply keeps_call_member; [eapply rv_mono; eassumption | exact Rs].
+    + apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros n3 rs L Rs. apply keeps_call_member; [eapply rv_mono; eassumption | exact Rs].
 Qed.
 
 Lemma declaration_keeps : forall t x i, initializer i -> executes (SDecl t x i).

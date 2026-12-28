@@ -106,7 +106,7 @@ Theorem made_value : forall env deep, Trace.linear i z path -> known env ->
 Proof.
   intros env [] Whole Known (parent & Arg & Local); cbn [made_source] in Local;
     unfold made_expr, evaluated; cbn [Text.eval];
-    eapply positioned_actuals with (P := fun _ => source).
+    eapply positioned_units with (P := fun _ => source) (out := fun _ => factory_value i a).
   - intros pos e At. apply nth_error_In in At.
     cbn [call_arguments filter Text.drops_self negb] in At. destruct At as [<-|[<-|[]]].
     + exact (arrow_slot z path i a n env parent "introduction" "binder" F_binder
@@ -118,10 +118,14 @@ Proof.
       * exact (arrow_slot z path i a n env parent "introduction" "body" F_body
           Whole Known Arg Local eq_refl (conj eq_refl (conj eq_refl (conj eq_refl eq_refl)))).
       * intros [v|p|p] Good; try contradiction. exact (slot_star i a n p Good).
+  - intros d e [v|p|p] At Good; try contradiction.
+    destruct d as [|[|d]].
+    + exact (factory_copy i a n C_Type p Good).
+    + exact (factory_copy i a n C_Proposition p Good).
+    + destruct d; discriminate At.
   - intros rs Len All. change (List.length rs = 2) in Len.
     destruct rs as [|x [|y [|extra more]]]; try discriminate Len.
-    destruct All as [X [Y _]]. destruct x as [|p|]; try contradiction.
-    destruct y as [|q|]; try contradiction. exact (made_exists p q X Y).
+    destruct All as [X [Y _]]. exact (made_exists_given x y X Y).
   - intros pos e At. apply nth_error_In in At.
     cbn [call_arguments filter Text.drops_self negb] in At. destruct At as [<-|[<-|[<-|[]]]].
     + exact (arrow_slot z path i a n env parent "transport" "type" F_type
@@ -130,10 +134,14 @@ Proof.
         Whole Known Arg Local eq_refl (conj eq_refl (conj eq_refl (conj eq_refl eq_refl)))).
     + exact (arrow_slot z path i a n env parent "transport" "rhs" F_rhs
         Whole Known Arg Local eq_refl (conj eq_refl (conj eq_refl (conj eq_refl eq_refl)))).
+  - intros d e [v|p|p] At Good; try contradiction.
+    destruct d as [|[|[|d]]].
+    + exact (factory_copy i a n C_Type p Good).
+    + exact (factory_copy i a n C_Term p Good).
+    + exact (factory_copy i a n C_Term p Good).
+    + destruct d; discriminate At.
   - intros rs Len All. change (List.length rs = 3) in Len.
     destruct rs as [|x [|y [|r [|extra more]]]]; try discriminate Len.
-    destruct All as [X [Y [R _]]]. destruct x as [|p|]; try contradiction.
-    destruct y as [|q|]; try contradiction. destruct r as [|t|]; try contradiction.
-    exact (made_equality p q t X Y R).
+    destruct All as [X [Y [R _]]]. exact (made_equality_given x y r X Y R).
 Qed.
 End Goals.

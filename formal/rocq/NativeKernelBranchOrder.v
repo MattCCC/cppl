@@ -174,4 +174,6 @@ Ltac branch_step :=
   end.
 
 Ltac branch_go :=
-  repeat (repeat (first [branch_step | fstep]); try (split_if; try (exfalso; congruence))).
+  repeat (repeat (first [branch_step | fstep
+    | lazymatch goal with |- wp (_ (spent _)) _ _ _ => progress cbn [spent] end]);
+    try (split_if; try (exfalso; congruence))).

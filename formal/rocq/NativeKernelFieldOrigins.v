@@ -160,6 +160,29 @@ Qed.
 
 Local Opaque kernel.
 
+Lemma field_modes : forall i es env, field_site (i,es) = true ->
+  modes_for (param_kinds kernel_tables) i (filter (fun e => negb (drops_self env e)) es) = None.
+Proof.
+  intros * Site. unfold field_site in Site. cbn [fst snd] in Site.
+  destruct (kernel_function i) as [f|] eqn:Def;[|discriminate].
+  unfold named_signature in Site. rewrite !andb_true_iff in Site.
+  destruct Site as [[_ [_ Refs]] Paths].
+  assert (Kept : forallb (path_name bare_name) (filter (fun e => negb (drops_self env e)) es) = true).
+  { induction es as [|e es IH]; [reflexivity|]. apply andb_true_iff in Paths as [Head Tail].
+    cbn [filter]. destruct (negb _); [cbn [forallb];rewrite Head|]; now apply IH. }
+  assert (No : forall ps xs, forallb (fun p => is_reference (par_type p)) ps = true ->
+    forallb (path_name bare_name) xs = true ->
+    existsb needs_unit (combine
+      (map (fun p => (is_reference (par_type p), resolved kernel_names (scope_of f) (par_type p))) ps) xs)
+      = false).
+  { induction ps as [|p ps IH];intros [|e xs] R P;try reflexivity.
+    apply andb_true_iff in R as [Ref R]. apply andb_true_iff in P as [Valid P].
+    cbn [map combine existsb]. rewrite Ref, (IH xs R P). destruct (resolved kernel_names (scope_of f) (par_type p));
+      destruct e;try discriminate;reflexivity. }
+  unfold modes_for. destruct (filter _ _) as [|e [|a xs]]; try reflexivity.
+  rewrite (active_parameters _ _ Def). unfold parameter_kinds. now rewrite (No _ _ Refs Kept).
+Qed.
+
 Theorem names_from_execution : forall i es sc env E j s,
   field_site (i,es) = true -> explicit_root (sc,(i,es)) = true ->
   (mandatory_operands (i,es) = true \/ length (actual_operands E sc env es) = length es) ->
@@ -168,6 +191,7 @@ Theorem names_from_execution : forall i es sc env E j s,
 Proof.
   intros * Site Paths Arity Safe.
   change (forallb (path_name (local_only sc)) es = true) in Paths.
+  unfold ordinary_expression in Safe. rewrite direct_with_modes, (field_modes i es env Site) in Safe.
   rewrite (expression_operands _ _ _ _ _ (no_changes E sc env es Paths)) in Safe.
   destruct (reached_arguments E sc env es (S j) s (kernel E i) Paths Safe)
     as (rs & Size & Len & Hit & Names).
@@ -201,7 +225,7 @@ Theorem explicit_execution : forall sc i es env E j s,
   ordinary_expression E sc env i es (S j) s <> Some Undefined ->
   complete_plans i es env s.
 Proof.
-  intros * Member Arity Safe. apply filter_In in Member as [Inside Roots].
+  intros * Member Arity Safe. destruct (proj1 (filter_In _ _ _) Member) as [Inside Roots].
   assert (Site : In (i,es) field_sites).
   { rewrite <- original_sites. exact (in_map (@snd scope site) origins (sc,(i,es)) Inside). }
   pose proof (site_test _ _ Site) as Test.
@@ -220,7 +244,7 @@ Theorem strict_execution : forall sc i es env E j s,
   ordinary_expression E sc env i es (S j) s <> Some Undefined ->
   complete_plans i es env s.
 Proof.
-  intros * Member Safe. apply filter_In in Member as [Inside Test].
+  intros * Member Safe. destruct (proj1 (filter_In _ _ _) Member) as [Inside Test].
   apply andb_true_iff in Test as [Must Paths].
-  eapply (explicit_execution sc i es env E j s);[apply filter_In;exact (conj Inside Paths)|now left|exact Safe].
+  eapply (explicit_execution sc i es env E j s);[exact (proj2 (filter_In _ _ _) (conj Inside Paths))|now left|exact Safe].
 Qed.

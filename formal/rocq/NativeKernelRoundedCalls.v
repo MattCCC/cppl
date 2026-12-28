@@ -9,6 +9,7 @@ From CppL Require Import NativeCxxPlatform NativeCxxOperands NativeCxxOrder Nati
   NativeKernelRowOrder NativeKernelHelperSelection NativeKernelWalkOrder.
 From CppL Require Import NativeKernelFloatingCells NativeKernelNumericResults NativeKernelRoundOrder
   NativeKernelFinishOrders NativeKernelFloatingAddition.
+From CppL Require NativeKernelFloatingArithmetic.
 Import FloatingHints.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -40,11 +41,13 @@ Ltac enter_rounded code op :=
       end
   end.
 
+(* Division can propagate allocation failure. Other operations have no exception. *)
 Ltac drive_rounded op :=
   let special dummy := lazymatch goal with
     | |- wp (op _ _ _ _) _ _ _ =>
+        tidy; known_results; powers; NativeKernelFloatingArithmetic.finite_units;
         eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes
-          | cbv beta; intros; match goal with H : nothing _ |- _ => destruct H end]
+          | cbv beta; intros; try match goal with H : nothing _ |- _ => destruct H end]
     end in
   repeat (repeat (first [special tt | braced | aggregate | plain_test | other_match | places | sign_test | spaceship | step | own_part];
                   try converts; try rounded_known; try numbers);

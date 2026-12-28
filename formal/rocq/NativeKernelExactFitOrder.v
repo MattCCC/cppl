@@ -7,6 +7,7 @@ Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
 #[local] Unset Lia Cache.
+#[local] Ltac whole v ::= lazymatch v with enc_ty _ => idtac | enc_of_term _ => idtac | enc_of_prop _ => idtac | VVec _ _ => idtac | VObj _ _ => idtac end.
 
 #[local] Hint Resolve inlined_term_literal inlined_term_primitive inlined_is_arithmetic inlined_arity : inlined_functions.
 #[local] Hint Resolve describe_type_spec : kernel_specs.
@@ -18,5 +19,6 @@ Proof.
   destruct (supported_cases w s S) as [[-> ->] | Wr];
     [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia)].
   all: represent_steps.
+  Optimize Proof. Optimize Heap.
   all: abstract represent_close.
 Qed.

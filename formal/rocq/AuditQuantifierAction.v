@@ -1,3 +1,5 @@
 From CppL Require NativeKernelQuantifierAction.
 Print Assumptions NativeKernelQuantifierAction.quant_callee.
+Print Assumptions NativeKernelQuantifierAction.quant_after_move.
+Print Assumptions NativeKernelQuantifierAction.moving_post.
 Print Assumptions NativeKernelQuantifierAction.quant_action_spec.

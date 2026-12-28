@@ -105,9 +105,10 @@ Proof.
   all: remember (Normalize.read w s y) as rhs in *; primitive_run; try solve [arithmetic_failure].
 
   (* Subtract the second work from the first using the ring's minus one. *)
+  all: sum_units w constr:(width_bound w s Ok) scale_minus_one ltac:(primitive_run) ltac:(arithmetic_failure).
   all: eapply wp_mono;
-    [eapply (sum_spec refuse w s L Ok W Lf);
-      [ below_tac | cbn [memory]; own_fetch | moves | below_tac | own_fetch
+    [eapply (sum_argument refuse w s L Ok W Lf);
+      [ split; reflexivity | below_tac | own_fetch
       | first [own_fetch | repeat rewrite fetch_there by lia; rewrite (fetch_past_update q _ _ _ _ Qp) by lia; own_fetch]
       | own_fetch | exact Pf | exact Pg | apply scale_minus_one; exact (width_bound w s Ok)]
     | intros [M l] result (E & Ll & [(row & -> & Pd & ->) | (err & -> & ke & se & Ke & ->)])
@@ -153,6 +154,7 @@ Proof.
     cbn [memory next] in E, Lo; subst M; primitive_run; try solve [arithmetic_failure].
 
   Optimize Proof.
+  all: before_rendering.
   all: pose proof (render_fits w s Ok _ Pd) as Tpos.
   all: pose proof (render_fits w s Ok _ Pn') as Tneg.
   all: eapply wp_pure;

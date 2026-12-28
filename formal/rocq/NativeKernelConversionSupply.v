@@ -48,22 +48,24 @@ Definition trunc_enum := RVal (VEnum E_FloatOp (Z.of_nat (fop_number FTrunc))).
 
 Lemma less_factory : forall E M n a w s, below n M -> fits_width w ->
   fetch M a = Some (V_int w s) ->
-  factory E M n ordinary_term_id
+  factory_units E M n ordinary_term_id
     [less_enum;RLoc a;RVal (VInit [enc_of_term (Var 1);enc_of_term (Var 0)])]
     (RVal (enc_of_term (less_term w s))).
 Proof.
-  intros * B W Get. apply yields_factory;[exact B|]. intros j Fresh.
-  exact (less_list_spec E less_enum (RLoc a) w s M j Fresh eq_refl Get W).
+  intros * B W Get. factory_body.
+  all: apply yields_factory;[exact B|]; intros j Fresh;
+    first [apply (less_parameter true) | apply (less_parameter false)]; try assumption; reflexivity.
 Qed.
 
 Lemma trunc_factory : forall E M n a F w s, below n M -> fits_width w ->
   fetch M a = Some (enc_ty (TInt w s)) -> term_fits (cast_term F 0) ->
-  factory E M n floating_term_id
+  factory_units E M n floating_term_id
     [trunc_enum;RLoc a;RVal (VInit [enc_of_term (cast_term F 0)])]
     (RVal (enc_of_term (trunc_term F w s))).
 Proof.
-  intros * B W Get X. apply yields_factory;[exact B|]. intros j Fresh.
-  exact (trunc_list_spec E trunc_enum (RLoc a) (TInt w s) (cast_term F 0) M j Fresh eq_refl Get W X).
+  intros * B W Get X. factory_body.
+  all: apply yields_factory;[exact B|]; intros j Fresh;
+    first [apply (trunc_parameter true) | apply (trunc_parameter false)]; try assumption; reflexivity.
 Qed.
 
 Theorem indices_supply : forall E sc env M n (p : place) (F : fmt), below n M ->

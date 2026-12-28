@@ -25,6 +25,7 @@ From CppL Require Import NativeKernelFloorPlans.
 From CppL Require Import NativeKernelLinearState NativeKernelPremiseHeap NativeKernelFloorReplay.
 From CppL Require Import NativeKernelOutsideCall.
 From CppL Require Import NativeKernelAboveLimit.
+From CppL Require Import NativeKernelPairReplay.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -67,9 +68,13 @@ Proof.
   destruct (above_operands E sc env M (S j) w s v (below_later j (S j) M B ltac:(lia)) Inputs)
     as (p & Fetch & U & V).
   exists p. split;[exact Fetch|]. intros o st st'. split.
-  - exact (clean_source rv E (fact_arg E sc env opposite_expr) (fact_arg E sc env above_expr)
+  - refine (clean_source rv E
+      (value_unit E kernel_layout (fact_arg E sc env opposite_expr) NativeCxxUnits.ByReference)
+      (value_unit E kernel_layout (fact_arg E sc env above_expr) (NativeCxxUnits.ByValue (RInt (KI 128))))
       st (RLoc p) (RVal (V_wide (above_max w s))) (conj eq_refl eq_refl) (conj eq_refl eq_refl)
-      U V (kernel E finish_id) o).
+      _ _ (kernel E finish_id) o).
+    + destruct U as [l Read]. exists l. intros. rewrite <- reference_action. now apply Read.
+    + apply integer_unit_end; [apply wide_in_kind;exact (proj2 (above_fits w s (proj1 (proj1 Inputs))))|exact V].
   - intros order run Plan. exact (read_then_act rv (fact_arg E sc env opposite_expr)
       (fact_arg E sc env above_expr) order run Plan st' st' (RLoc p)
       (RVal (V_wide (above_max w s))) U V U (kernel E finish_id) o).

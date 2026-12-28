@@ -23,7 +23,7 @@ From CppL Require Linear Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLi
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeKernelSubtractDiagnostic.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind
-  NativeUnrTablePathMove NativeUnrTablePathEmplace.
+  NativeUnrTablePathMove NativeUnrTablePathEmplace NativeUnrTablePathWrite.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -379,7 +379,7 @@ Lemma moved_batch : forall i origin a pending slot gen cq gq w s x y C op part r
     i origin a pending m slot gen vt cq gq t.
 Proof.
   intros * OK X Y r. pose proof (quotient_fits _ _ _ _ OK X Y) as Fits.
-  induction r as [r IH] using lt_wf_ind.
+  revert C resume stack. induction r as [r IH] using lt_wf_ind.
   intros * Small (D' & m' & vt' & Size & Budget & Change & _ & At) previous Prior.
   assert (Growth : extends_tables m vt t m' vt' t).
   { destruct Change as [(_ & -> & ->)|(pos & count & _ & Tick & Cells & Rows)].
@@ -407,9 +407,9 @@ Proof.
     destruct Budget as (names & Rows & _). now exists names. }
   assert (Credit : variable_budget vt' (S remaining)).
   { exact (advance_budget _ _ _ _ 0 0 vt' r (S remaining) Budget Fits (or_introl eq_refl) ltac:(lia)). }
-  destruct (move_return i origin a pending D' m' slot gen vt' cq gq t' w s x y remaining
-    C op part resume stack Credit Fits Entry) as [Early|Moved]; [left; now apply finish_exit|].
-  exact (IH remaining ltac:(lia) D' m' vt' t' ltac:(lia) Moved previous After).
+  destruct (repeated_write i origin a pending D' m' slot gen vt' cq gq t' w s x y remaining
+    op part Credit Fits Entry) as [[Early|Moved] _]; [left; now apply finish_exit|].
+  exact (IH remaining ltac:(lia) [] TReturn [] D' m' vt' t' ltac:(lia) Moved previous After).
 Qed.
 
 Lemma moved_complete : forall i origin a pending slot gen cq gq w s x y C op part resume stack,
@@ -643,6 +643,8 @@ Definition next_registration i origin begin a D m slot_id root_id vars_tree cq g
       registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         cq A B method j gq tree dt 0 C D m action part slot_id root_id vars_tree reply_cont calls xs /\
+      variable_attempt i begin pre at_site a C D m action part slot_id root_id vars_tree
+        reply_cont calls addr idx w s u ix /\
       registration_end i begin a 0 C D m action part slot_id root_id vars_tree
         reply_cont calls addr idx w s u ix /\
       ends_lookup i origin a 0 m slot_id root_id vars_tree cq gq tree.
@@ -675,14 +677,14 @@ Proof.
     ix w s op x y factor ds L G fuel St cq A B method j gq tree dt gen 0
     C D m action part slot_id root_id vars_tree reply_cont calls
     Ow At Link Count Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
-    OK X Y Ops Table Vars) as [[Changed _]|[[Short _]|(xs & Len & Run)]].
+    OK X Y Ops Table Vars) as [[Changed _]|[[Short _]|(xs & Len & Run & Attempt)]].
   - contradiction.
   - destruct (builder_variables _ _ _ _ _ _ _ _ Builder Vars)
       as (ys & keys & fields & _ & _ & _ & _ & Size & Limit & _).
     pose proof (division_capacity _ _ _ _ _ _ _ _ _ Builder Same Listed) as Bound. lia.
   - exists xs. split; [exact Len|].
     assert (Input : variable_link a M D m slot_id root_id vars_tree) by exact (conj Table (conj Below Vars)).
-    split; [exact Input|]. split; [exact Run|]. split.
+    split; [exact Input|]. split; [exact Run|]. split; [exact Attempt|]. split.
     + eapply carry_response; [exact Input|exact (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder)|
         exact Read|exact Index|exact Fit|exact Run].
     + eapply lookup_prefix; [exact Through|].
@@ -802,6 +804,8 @@ Theorem first_lookup_complete : forall i rho owned old resume finish stack P b p
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         (slot area) (local_store area) (node_store area) (call_number area) (claim_number area)
         0 Leaf [] 0 C (memory nodes) (next nodes) action part 1 0 Leaf reply_cont calls xs /\
+      variable_attempt i begin pre at_site a C (memory nodes) (next nodes) action part 1 0 Leaf
+        reply_cont calls addr idx w s u ix /\
       registration_end i begin a 0 C (memory nodes) (next nodes) action part 1 0 Leaf
         reply_cont calls addr idx w s u ix /\ recorded_registration i begin a 0 1 0 /\
       ends_lookup i start a 0 (next nodes) 1 0 Leaf (slot area) 0 Leaf /\
@@ -816,11 +820,11 @@ Proof.
   destruct (First base pre sigma own h M n K addr idx frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
     C action part reply_cont calls Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
-    OK X Y Ops) as [Prior|[Prior|(xs & Len & Table & Run & End & Recorded)]].
+    OK X Y Ops) as [Prior|[Prior|(xs & Len & Table & Run & Attempt & End & Recorded)]].
   - now left.
   - right. now left.
   - right. right. exists xs. split; [exact Len|]. split; [exact Table|].
-    split; [exact Run|]. split; [exact End|]. split; [exact Recorded|].
+    split; [exact Run|]. split; [exact Attempt|]. split; [exact End|]. split; [exact Recorded|].
     assert (Reached : ends_lookup i start a 0 (next nodes) 1 0 Leaf (slot area) 0 Leaf).
     { eapply lookup_prefix; [exact (Through (table_reply i base))|].
       eapply registration_complete; [exact Builder|exact Table|exact Read|exact Index|exact Fit|
@@ -868,6 +872,8 @@ Theorem next_lookup_complete : forall i origin a pending D m slot_id root_id var
       registration_response i begin pre base sigma own h M n K a idx addr frame t ty factors
         kind cur conversion result yes no rest cont ret ix w s op x y fuel
         cq A B method j gq tree dt pending C D m action part slot_id root_id vars_tree reply_cont calls xs /\
+      variable_attempt i begin pre at_site a C D m action part slot_id root_id vars_tree
+        reply_cont calls addr idx w s u ix /\
       registration_end i begin a pending C D m action part slot_id root_id vars_tree
         reply_cont calls addr idx w s u ix /\
       ends_lookup i origin a pending m slot_id root_id vars_tree cq gq tree.
@@ -883,12 +889,12 @@ Proof.
   destruct (Next base pre sigma own h M n K addr idx frame t ty factors
     kind cur conversion result yes no rest cont ret ix w s op x y factor ds L G fuel St
     C action part reply_cont calls Steps Seen Builder Read Index Fit Ty Apart TKey Factors Other FKey
-    OK X Y Ops) as [Var|[Div|[Short|(xs & Len & Table & Run & End)]]].
+    OK X Y Ops) as [Var|[Div|[Short|(xs & Len & Table & Run & Attempt & End)]]].
   - now left.
   - right. now left.
   - right. right. now left.
   - right. right. right. exists xs. split; [exact Len|]. split; [exact Table|].
-    split; [exact Run|]. split; [exact End|].
+    split; [exact Run|]. split; [exact Attempt|]. split; [exact End|].
     eapply lookup_prefix; [exact Through|].
     eapply registration_complete; [exact Builder|exact Table|exact Read|exact Index|exact Fit|
       exact OK|exact X|exact Y|exact Run].

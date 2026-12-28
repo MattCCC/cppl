@@ -26,11 +26,10 @@ Proof.
   1: eapply ordered_shift_equality; eassumption.
   all: enter_walk; known_bounds; repeat bind.
   Optimize Proof. Optimize Heap.
-  all: known_bounds; walk_steps.
+  all: known_bounds; shift_steps.
   Optimize Proof. Optimize Heap.
   all: try (exfalso; lia).
   all: rewrite ?checked_pshift_walk in * by assumption.
-  all: try solve [overflowed].
-  all: solve [leave_tree].
+  all: shift_exit.
 Qed.
 #[export] Hint Resolve ordered_shift_proposition | 1 : kernel_specs.

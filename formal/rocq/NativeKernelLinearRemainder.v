@@ -31,6 +31,7 @@ Proof.
   go. rewrite ?wide_wrap by assumption. go. all: try unchanged.
   destruct Y as [(d1 & -> & (Ed1 & Fd1)) | (ee & -> & (kk & ss & Hk & ->))]; go.
   all: try unchanged. all: try failed.
+  rewrite (wide_wrap y Fy). go. all: try unchanged. all: try failed.
   destruct Y as [(d2 & -> & (Ed2 & Fd2)) | (ee & -> & (kk & ss & Hk & ->))]; go.
   all: try unchanged. all: try failed. all: deep. all: try unchanged.
   all: rewrite (equiv_finish _ _ _ _ Ea) in Ed1; rewrite (equiv_finish _ _ _ _ Eb) in Ed2; subst d1 d2.
@@ -108,11 +109,11 @@ Definition known_bound (St : Linear.state) (s : bool) (d : Z) (a b : Linear.expr
   let S5 := constrain St b (-largest) in
   if negb s then S5 else same_sign (constrain S5 (eneg b) (-largest)) a b.
 
-Lemma known_remainder_at : forall ds L G N n c0 r St p a q b z d t s refuse,
+Lemma known_remainder_given : forall ds L G N n c0 r St p a q b z d t s refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
   expression_at N c0 (RLoc p) a -> expression_at N c0 (RLoc q) b ->
-  fetch N z = Some (V_wide d) -> fits_wide d -> fetch N t = Some (VBool s) ->
-  member_call_at ds L G refuse (here "Builder::known_remainder" 0) [RLoc p; RLoc q; RLoc z; RLoc t] N n c0 r RUnit
+  gives N z (V_wide d) -> fits_wide d -> gives N t (VBool s) ->
+  member_call_at ds L G refuse (here "Builder::known_remainder" 0) [RLoc p; RLoc q; z; t] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = known_bound St s d a b).
 Proof.
   intros ds L G N n c0 r St p a q b z d t s refuse B C0 BA
@@ -149,6 +150,17 @@ Proof.
     [below_tac | lia | builder_here | expression_here | expression_here] | | |].
   all: after_call. all: go. all: try unchanged. all: settled.
 Qed.
+
+Lemma known_remainder_at : forall ds L G N n c0 r St p a q b z d t s refuse,
+  below n N -> c0 < n -> builder_at N c0 ds L G r St ->
+  expression_at N c0 (RLoc p) a -> expression_at N c0 (RLoc q) b ->
+  fetch N z = Some (V_wide d) -> fits_wide d -> fetch N t = Some (VBool s) ->
+  member_call_at ds L G refuse (here "Builder::known_remainder" 0) [RLoc p; RLoc q; RLoc z; RLoc t] N n c0 r RUnit
+    (fun v S2 => v = VUnit /\ S2 = known_bound St s d a b).
+Proof.
+  intros ds L G N n c0 r St p a q b z d t s refuse.
+  exact (known_remainder_given ds L G N n c0 r St p a q b (RLoc z) d (RLoc t) s refuse).
+Qed.
 (* Both bounds are conditional on the divisor being positive. *)
 Definition unknown_bound (St : Linear.state) (s : bool) (d a b : Linear.expr) :=
   let S5 := either St d 0 (esub b d) 1 in
@@ -169,11 +181,11 @@ Local Ltac checked_negation refuse fetch_arg rows equiv constant :=
     [cbn [fst snd] in *; subst tt zt; pose proof (equiv_negated _ _ _ equiv) as Neg;
      define_run; try unchanged | solve [define_run; first [failed | unchanged]]].
 
-Lemma unknown_remainder_at : forall ds L G N n c0 r St p a q b z d t s refuse,
+Lemma unknown_remainder_given : forall ds L G N n c0 r St p a q b z d t s refuse,
   below n N -> c0 < n -> builder_at N c0 ds L G r St ->
   expression_at N c0 (RLoc p) a -> expression_at N c0 (RLoc q) b ->
-  expression_at N c0 (RLoc z) d -> fetch N t = Some (VBool s) ->
-  member_call_at ds L G refuse (here "Builder::unknown_remainder" 0) [RLoc p; RLoc q; RLoc z; RLoc t] N n c0 r RUnit
+  expression_at N c0 (RLoc z) d -> gives N t (VBool s) ->
+  member_call_at ds L G refuse (here "Builder::unknown_remainder" 0) [RLoc p; RLoc q; RLoc z; t] N n c0 r RUnit
     (fun v S2 => v = VUnit /\ S2 = unknown_bound St s d a b).
 Proof.
   intros ds L G N n c0 r St p a q b z d t s refuse B C0 BA
@@ -240,4 +252,15 @@ Proof.
   all: eapply (wp_member ds L G); [eapply (same_sign_at ds L G _ _ c0 r (either S7 (eneg d) 0 (eneg (esub b d)) 1) _ a _ b);
     [below_tac | lia | builder_here | expression_here | expression_here] | | |].
   all: after_call. all: go. all: try unchanged. all: settled.
+Qed.
+
+Lemma unknown_remainder_at : forall ds L G N n c0 r St p a q b z d t s refuse,
+  below n N -> c0 < n -> builder_at N c0 ds L G r St ->
+  expression_at N c0 (RLoc p) a -> expression_at N c0 (RLoc q) b ->
+  expression_at N c0 (RLoc z) d -> fetch N t = Some (VBool s) ->
+  member_call_at ds L G refuse (here "Builder::unknown_remainder" 0) [RLoc p; RLoc q; RLoc z; RLoc t] N n c0 r RUnit
+    (fun v S2 => v = VUnit /\ S2 = unknown_bound St s d a b).
+Proof.
+  intros ds L G N n c0 r St p a q b z d t s refuse.
+  exact (unknown_remainder_given ds L G N n c0 r St p a q b z d (RLoc t) s refuse).
 Qed.

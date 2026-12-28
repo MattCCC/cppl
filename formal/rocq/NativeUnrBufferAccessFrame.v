@@ -8,7 +8,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferEndpoint NativeUnrBufferActive NativeUnrBufferDirect
   NativeUnrBufferLinks NativeUnrBufferPermissions NativeUnrBufferDistance NativeUnrBufferAccessControl
   NativeUnrBufferAccessPrograms NativeUnrBufferAccessBuiltins NativeUnrBufferAccessIndirect
-  NativeUnrBufferAccessSteps NativeUnrBufferAccessSpecial.
+  NativeUnrBufferAccessSteps.
+From CppL Require NativeUnrBufferEmplace NativeUnrBufferOperands.
 From CppL Require NativeCxxUnits NativeCxxLogic NativeUnrLibrary NativeUnrSource NativeUnrRun
   NativeUnrArgumentPositions.
 Import ListNotations.
@@ -21,13 +22,16 @@ Module Args := NativeUnrArgumentPositions.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
 Local Abbreviation open := (NativeUnrHost.opened captured).
 
+Definition bound_slot b q j s :=
+  b < next s /\ fetch (memory s) (NativeUnrBufferEmplace.first_field b) = Some (VIter q j).
+
 Section Frame.
 Context {refs : reference_policy} {focus : prefix_kind}.
 Variable i : invocation.
 Variable a n b : nat.
 Variable q : place.
 Variable j : nat.
-Local Abbreviation slot := (iterator_slot b q j).
+Local Abbreviation slot := (bound_slot b q j).
 Local Abbreviation results := (permitted_value i a).
 Local Abbreviation gives := (permitted_result i a).
 Local Abbreviation writes := (write_place i a).
@@ -112,6 +116,21 @@ Qed.
 
 Lemma slot_tick : forall s, slot s -> slot (tick s).
 Proof. intros s [Before Get]. split; [now apply Nat.lt_lt_succ_r|exact Get]. Qed.
+Local Abbreviation here K c s := (excludes i a n (Running c K s)).
+Lemma tick_choose : forall K k s, (forall v, here K (k v) (tick s)) -> here K (Choose k) s.
+Proof.
+  intros * Next G sigma Try.
+  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun p H => match H with end) I)
+    as (m & E & pick & ev & y & Le & Step & Pending).
+  injection Step as _ <-. exact (Next _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
+Qed.
+Lemma same_arrange : forall K k s, (forall v, here K (k v) s) -> here K (Arrange k) s.
+Proof.
+  intros * Next G sigma Try.
+  destruct (continue_command _ _ _ _ _ _ _ _ Try (fun p H => match H with end) I)
+    as (m & E & pick & ev & y & Le & Step & Pending).
+  injection Step as _ <-. exact (Next _ _ _ (fewer _ _ _ _ _ _ _ (Nat.lt_le_incl _ _ Le) Pending)).
+Qed.
 Lemma frame_choose : forall K k, (forall m, safe_in K (k m)) -> safe_in K (Choose k).
 Proof. intros * Next s Slot. apply tick_choose. intro m. exact (Next m _ (slot_tick _ Slot)). Qed.
 Lemma frame_arrange : forall K k, (forall m, safe_in K (k m)) -> safe_in K (Arrange k).
@@ -304,29 +323,16 @@ Proof.
     | |- keeps_slot (match ?t with _ => _ end) _ => destruct t
     end.
 Qed.
-Local Ltac numeric :=
-  repeat lazymatch goal with
-    | |- keeps_slot (L.done _) _ => leaf
-    | |- keeps_slot (L.fault _) _ => apply frame_fault
-    | |- keeps_slot (L.integer _) _ => apply frame_integer
-    | |- keeps_slot (L.order_int _ _ _ _) _ => unfold L.order_int
-    | |- keeps_slot (L.sequel (L.acquire _) _) _ =>
-        eapply frame_bind; [apply frame_acquire|]; intros _ _
-    | |- keeps_slot (match ?t with _ => _ end) _ => destruct t
-    end.
 Lemma frame_binary : forall op x y, results x -> results y ->
   keeps_slot (L.binary op x y) atomic_value.
 Proof.
-  intros op x y X Y. unfold L.binary.
-  lazymatch goal with
-  | |- keeps_slot (match op with BAdd => ?normal | _ => _ end) _ =>
-    assert (Ordinary : keeps_slot normal atomic_value)
-  end.
-  { numeric. }
-  destruct op; try exact Ordinary.
-  - eapply frame_bind; [apply frame_equal; assumption|]. intros z _. leaf.
-  - eapply frame_bind; [apply frame_equal; assumption|]. intros z _. leaf.
-  - numeric.
+  intros op x y X Y K k C Ret.
+  apply (NativeUnrBufferOperands.binary_at (safe_in K) x y).
+  - intros fault s _. apply protect_fault.
+  - intros ds c Next. exact (frame_acquire ds K (fun _ => c) C (fun _ _ => Next)).
+  - intros h Next. exact (frame_equal x y X Y K h C (fun b _ => Next b)).
+  - intros v Kind. apply Ret. destruct v; try contradiction.
+    all: split; [apply O.every_leaf; [reflexivity|exact I]|exact I].
 Qed.
 Lemma frame_ordered : forall op left right, keeps_slot left argument -> keeps_slot right argument ->
   keeps_slot (L.sequel left (fun r => L.sequel (L.read r) (fun x =>
@@ -474,5 +480,50 @@ Proof.
   - intros rs Len Good. apply Done; [exact Len|].
     apply Forall_forall. intros x Here. apply In_nth_error in Here as [l At].
     exact (Args.at_position _ _ _ _ _ Good At).
+Qed.
+Definition numeric_modes (ms : option (list NativeCxxUnits.taking)) :=
+  match ms with
+  | None => true
+  | Some modes => forallb (fun mode =>
+      match mode with
+      | NativeCxxUnits.ByReference => true
+      | NativeCxxUnits.ByValue t => value_type_ok t end) modes
+  end.
+
+Lemma frame_parameter : forall code modes d r, numeric_modes modes = true -> argument r ->
+  keeps_slot (fun h => Args.passing kernel_layout NativeUnrRun.kernel_marks code modes d r h) argument.
+Proof.
+  intros code [ms|] d r Test Good; [|exact (frame_done _ r _ Good)].
+  unfold Args.passing. destruct (nth_error ms d) as [[|t]|] eqn:Mode;
+    try exact (frame_done _ r _ Good).
+  pose proof (proj1 (forallb_forall _ _) Test _ (nth_error_In _ _ Mode)) as Ok.
+  change (value_type_ok t = true) in Ok.
+  assert (Receive : keeps_slot
+    (L.sequel (L.into kernel_layout t r) (fun v => L.done (RVal v))) argument).
+  { eapply frame_bind; [exact (frame_into _ _ Ok Good)|].
+    intros v [V _]. apply frame_done. exact V. }
+  destruct t; first [exact Receive | discriminate Ok].
+Qed.
+
+Lemma frame_units : forall A code modes skip still one es (k : list rv -> L.prog A) Q,
+  numeric_modes modes = true ->
+  (forall e, In e es -> keeps_slot (one e) argument) ->
+  (forall rs, Forall argument rs -> keeps_slot (k rs) Q) ->
+  keeps_slot (Text.parameter_units kernel_layout NativeUnrRun.kernel_marks code modes
+    (Text.roles_in skip still one es) k) Q.
+Proof.
+  intros * Modes Each Enter K ret Catch Next.
+  apply (Args.unit_positions (fun _ => argument) (safe_in K)).
+  - intros s _. apply protect_fault.
+  - apply frame_choose.
+  - apply frame_arrange.
+  - intros d u At h Then. rewrite filtered_roles,nth_error_map in At.
+    destruct (nth_error _ d) as [e|] eqn:Hit; [|discriminate At]. injection At as <-.
+    apply nth_error_In,filter_In in Hit as [InArgs _].
+    apply (Each _ InArgs K _ Catch). intros r V.
+    exact (frame_parameter code modes d r Modes V K h Catch Then).
+  - intros rs _ All. refine (Enter _ _ K _ Catch Next).
+    apply Forall_forall. intros x Here. apply In_nth_error in Here as [d At].
+    exact (Args.at_position _ _ _ _ _ All At).
 Qed.
 End Frame.

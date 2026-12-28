@@ -30,10 +30,21 @@ Definition local_operand env M b j :=
 
 Lemma variable_at : forall E M n b j,
   below n M -> fetch M b = Some (V_index j) -> fits_index j ->
-  factory E M n (floats "var" 0) [RLoc b] (RVal (enc_of_term (Var j))).
+  factory_units E M n (floats "var" 0) [RLoc b] (RVal (enc_of_term (Var j))).
 Proof.
-  intros * B Get Size. apply yields_factory;[exact B|]. intros m Bound.
-  exact (float_var_spec E (RLoc b) (KU 32) j M m Bound Get Size).
+  intros * B Get Size. split.
+  - apply yields_factory;[exact B|]. intros m Bound.
+    exact (float_var_spec E (RLoc b) (KU 32) j M m Bound Get Size).
+  - change (exists ys, deliveries E M n [(false, Some (RInt (KU 32)))] [RLoc b] ys /\
+        factory E M n (floats "var" 0) ys (RVal (enc_of_term (Var j)))).
+    exists [RVal (V_index j)]. split.
+    + eapply delivery_cons; [|apply delivery_nil].
+      eapply delivery_cell; [discriminate | exact Get | reflexivity | reflexivity |].
+      split; [intros; discriminate|].
+      change (Some (VInt (KU 32) (convert (KU 32) (Z.of_nat j))) = Some (V_index j)).
+      rewrite convert_in_kind; [reflexivity|]. unfold fits_index in Size. range.
+    + apply yields_factory;[exact B|]. intros m Bound.
+      exact (float_var_spec E (RVal (V_index j)) (KU 32) j M m Bound eq_refl Size).
 Qed.
 
 Lemma dynamic_operand : forall E sc env M n p F b j d,
@@ -48,13 +59,13 @@ Qed.
 Lemma binary_at : forall E M n a p F o,
   below n M -> gives M (RLoc p) (V_fmt F) ->
   fetch M a = Some (VEnum E_FloatOp (Z.of_nat (fop_number o))) ->
-  factory E M n (floats "f2" 0) [RLoc a;RLoc p;
+  factory_units E M n (floats "f2" 0) [RLoc a;RLoc p;
     RVal (enc_of_term (Var 1));RVal (enc_of_term (Var 0))]
     (RVal (enc_of_term (binary_term o F))).
 Proof.
-  intros * B Read Get. apply yields_factory;[exact B|]. intros m Bound.
-  refine (float_f2_spec E (RLoc a) (RLoc p) (RVal (enc_of_term (Var 1)))
-    (RVal (enc_of_term (Var 0))) o F (Var 1) (Var 0) M m Bound Get Read eq_refl eq_refl _ _);
+  intros * B Read Get. factory_body.
+  all: apply yields_factory;[exact B|]; intros m Bound;
+    apply (float_f2_spec E _ _ _ _ o F (Var 1) (Var 0)); try assumption; try reflexivity;
     cbn [term_fits];unfold fits_index;lia.
 Qed.
 

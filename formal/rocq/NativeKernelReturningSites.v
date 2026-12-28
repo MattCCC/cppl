@@ -76,7 +76,8 @@ Qed.
 Theorem step_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M j t v, below j M -> step_ready id f (i,es) env (State M j) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -127,7 +128,8 @@ Qed.
 
 Theorem returning_order : forall id f i es, In (id,f) kernel_functions ->
   forall E env M j t v, below j M -> returning_ready id f i es env (State M j) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

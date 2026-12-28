@@ -194,6 +194,38 @@ Lemma shows_types : forall M b t us, gives M b (VVec t (map enc_type (map encode
 Proof. intros M b t us G. left. exists t. rewrite map_map in G. exact G. Qed.
 #[export] Hint Extern 1 (shows _ _ (map enc_ty _)) => eapply shows_types; gives_tac : kernel_specs.
 #[export] Hint Extern 1 (shows _ _ (map enc_type _)) => eapply shows_vector; gives_tac : kernel_specs.
+(* A parameter initialized from a vector sees the current generation, even
+   if its extent is zero. No element at index zero needs to be present. *)
+Lemma wp_vector_part : forall p t vs (Q : state -> place -> Prop) E s,
+  fetch (memory s) p = Some (VVec t vs) ->
+  (forall q, fetch (memory s) (Place (root p) (version q) (path p)) = Some (VVec t vs) ->
+    Q s q) -> wp (part p (PIdx 0)) Q E s.
+Proof.
+  intros p t vs Q E s F K. unfold fetch in F.
+  destruct (lookup (root p) (memory s)) as [c|] eqn:Lc; [|discriminate].
+  destruct (current p c) eqn:C; [|discriminate].
+  eapply wp_part_at; [exact Lc|exact C|]. apply K.
+  unfold fetch. cbn [root path]. rewrite Lc.
+  match goal with |- context [current ?q c] => replace (current q c) with true; [exact F|] end.
+  revert C. unfold current. cbn [version extend is_dynamic]. destruct (version p);
+    intros C; [exact (eq_sym C)|symmetry; apply Nat.eqb_refl].
+Qed.
+
+Lemma shows_view : forall M p t vs, fetch M p = Some (VVec t vs) ->
+  shows M (RVal (VSpan p 0 (List.length vs))) vs.
+Proof.
+  intros M p t vs F. right. exists p,0,t,[],[]. split; [reflexivity|].
+  split; [reflexivity|]. cbn [app]. now rewrite app_nil_r.
+Qed.
+
+#[export] Hint Extern 0 (shows _ (RVal (VSpan ?p _ _)) _) =>
+  match goal with F : fetch _ p = Some (VVec _ _) |- _ =>
+    first [exact (shows_view _ _ _ _ F) | rewrite map_map in F; exact (shows_view _ _ _ _ F)] end : kernel_specs.
+
+Ltac row_view :=
+  let q := fresh "view" in let F := fresh "View" in
+  eapply wp_vector_part; [cbn [memory]; fetch_tac|intros q F; cbn [memory] in F].
+
 Lemma every_types_fit : forall us, every fits_type (map encode_native_type us) -> every ty_fits us.
 Proof. induction us as [|T us IH]; cbn [map every]; [tauto|]. rewrite ty_fits_iff. tauto. Qed.
 #[export] Hint Extern 2 (every ty_fits _) => apply every_types_fit; fits_tac : kernel_specs.

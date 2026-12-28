@@ -7,7 +7,16 @@ Local Open Scope string_scope.
 Local Open Scope exec_scope.
 
 
-#[local] Hint Resolve index_client index_next_binder : kernel_specs.
+Local Lemma converted_binder : forall order refuse a i M m,
+  below m M -> gives M a (V_index i) -> fits_index i ->
+  pure (ordered_add order refuse a (RVal (VInt (KU 32) 1))) M m
+    (computes (checked_index_add index_bound i 1) (fun j => V_index j) fits_index)
+    (overflows (checked_index_add index_bound i 1)).
+Proof.
+  intros. eapply (index_client order refuse a _ i 1 (KU 32) (KU 32)); eauto; [reflexivity|unfold fits_index; lia].
+Qed.
+
+#[local] Hint Resolve index_client index_next_binder converted_binder : kernel_specs.
 
 Theorem ordered_proposition_shift : forall order refuse a b c P n k M m,
   below m M -> gives M a (enc_of_prop P) -> gives M b (V_index n) -> gives M c (V_index k) ->
@@ -21,6 +30,7 @@ Proof.
   { order_run. all: first [exfalso; lia | solve [overflowed] | leave; eexists; split; [reflexivity | split; [reflexivity | assumption]]]. }
   destruct P as [U x y | U P | U P | P Q | P Q | P Q |].
   all: known_bounds; order_run.
+  all: try (rewrite Z.mod_small by (unfold fits_index in *; numerals; lia); order_run).
   all: try (exfalso; lia).
   all: rewrite ?checked_pshift_walk in * by assumption.
   all: try solve [overflowed].
@@ -37,6 +47,7 @@ Proof.
   order_enter order refuse (substitution_function "instantiate" 1) a b b'. known_bounds. repeat bind. unfold checked_pinst in *.
   destruct P as [T x y | T P | T P | P Q | P Q | P Q |].
   all: known_bounds; order_run.
+  all: try (rewrite Z.mod_small by (unfold fits_index in *; numerals; lia); order_run).
   all: unfold checked_pinst in *.
   all: try solve [overflowed].
   all: solve [leave_tree].

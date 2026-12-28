@@ -76,21 +76,32 @@ Ltac enter_query_conversion :=
     lazymatch body with context [type_target E order _] => change (wp body Q X s) end
   end.
 
+Lemma type_supplied_query : forall refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t view (order : option selection),
+  below n M -> builder_at M c0 ds L G r St -> lookup c0 M = Some (Cell g (enc_builder pc pl lv r2 vars St2 vt xt dt rt)) ->
+  gives M view lv -> gives M a (enc_of_term t) -> term_fits t ->
+  pure (type_target refuse order [RLoc pc; view; a; RLoc pl]) M n
+    (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\ type_of (signature_of ds) G t = Some T)) only_allocation.
+Proof.
+  intros refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t view Tk B BA Lk' Ready A Ft.
+  destruct BA as (g' & b & pc' & pl' & lv' & rv & q & first & tq & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Elv & Rq & Lb & Fq & Gs & Gf).
+  destruct Bo as (hints & vt' & xt' & dt' & rt' & _ & -> & _). rewrite Lk in Lk'. injection Lk' as ? ? ? ? ? ? ? ? ? ? ? ?. subst pc' pl'.
+  eapply pure_weaken; [eapply (target_type refuse Tk _ _ _ _ ds G (native_of_term t) L M n B);
+    [split; [exact Cf | exists rv; exact Fc] | | exact A | apply (proj2 (term_fits_iff _)); exact Ft | split; [exact Lf | exact Fl]] | | intros e He; exact He].
+  - split; [exact Gs | split; [exact Gf | right]]. exists q, first, tq, before, after. rewrite length_map, length_rev.
+    split; [subst; exact Ready | split; [exact Lb | exact Fq]].
+  - intros res [(T & -> & Tf & u & Eu & ET) | He]; [left | right; exact He]. exists T. split; [reflexivity | split; [exact Tf|]].
+    rewrite term_of_encoded in Eu. injection Eu as ->. exact ET.
+Qed.
+
 Lemma type_at_query : forall refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t (order : option selection),
   below n M -> builder_at M c0 ds L G r St -> lookup c0 M = Some (Cell g (enc_builder pc pl lv r2 vars St2 vt xt dt rt)) ->
   gives M a (enc_of_term t) -> term_fits t ->
   pure (type_target refuse order [RLoc pc; RLoc (member (at_cell c0) F_locals_); a; RLoc pl]) M n
     (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\ type_of (signature_of ds) G t = Some T)) only_allocation.
 Proof.
-  intros refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t Tk B BA Lk' A Ft.
-  destruct BA as (g' & b & pc' & pl' & lv' & rv & q & first & tq & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Elv & Rq & Lb & Fq & Gs & Gf).
-  destruct Bo as (hints & vt' & xt' & dt' & rt' & _ & -> & _). rewrite Lk in Lk'. injection Lk' as ? ? ? ? ? ? ? ? ? ? ? ?. subst pc' pl'.
-  eapply pure_weaken; [eapply (target_type refuse Tk _ _ _ _ ds G (native_of_term t) L M n B);
-    [split; [exact Cf | exists rv; exact Fc] | | exact A | apply (proj2 (term_fits_iff _)); exact Ft | split; [exact Lf | exact Fl]] | | intros e He; exact He].
-  - split; [exact Gs | split; [exact Gf | right]]. exists q, first, tq, before, after. rewrite length_map, length_rev.
-    split; [cbn [gives]; eapply fetch_member; [eapply fetch_cell; exact Lk | subst; reflexivity] | split; [exact Lb | exact Fq]].
-  - intros res [(T & -> & Tf & u & Eu & ET) | He]; [left | right; exact He]. exists T. split; [reflexivity | split; [exact Tf|]].
-    rewrite term_of_encoded in Eu. injection Eu as ->. exact ET.
+  intros * B BA Lk A Ft.
+  eapply type_supplied_query; [exact B|exact BA|exact Lk| |exact A|exact Ft].
+  cbn [gives]. eapply fetch_member; [eapply fetch_cell; exact Lk|reflexivity].
 Qed.
 
 Section ConversionOrder.
@@ -110,7 +121,7 @@ Lemma finite_from_calls : forall values order,
   forall r, beneath (value_via ds L G values) r -> operand_conversion_case values order r true.
 Proof using Type.
   intros values.
-  conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
+  conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_supplied_query. Optimize Proof.
   conversion_kinds Okf Ok Mode fw fs w s i Fi.
   all: repeat (range_step; conversion_steps; rewrite ?(convert_index i Fi), ?(index_mod i Fi));
     try solve [raised]; try solve [errs]; try solve [numerals; lia].
@@ -130,7 +141,7 @@ Lemma infinite_from_calls : forall values order,
   forall r, beneath (value_via ds L G values) r -> operand_conversion_case values order r false.
 Proof using Type.
   intros values.
-  conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_at_query. Optimize Proof.
+  conversion_start_with ds L G refuse ltac:(fun _ => enter_query_conversion) type_supplied_query. Optimize Proof.
   conversion_kinds Okf Ok Mode fw fs w s i Fi.
   (* The operand's value itself. *)
   { equated i Fi S1 ex rx kx Hx Rfx Kfx.

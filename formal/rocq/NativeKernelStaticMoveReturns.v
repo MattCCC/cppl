@@ -51,7 +51,8 @@ Qed.
 
 Theorem cast_depth : forall es, cast_actions es <= 1 ->
   forall i d s t r,
-  recursive_source E sc env i es d s = Some (Returned t r) ->
+  call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    sc env None i es d s = Some (Returned t r) ->
   forall order run, arranged rv (fact_args E sc env es) order run ->
     run (kernel E i) d (if free false (fact_args E sc env es)
       then NativeCxxOrderBridge.begun (fact_args E sc env es) s else s) = Some (Returned t r).

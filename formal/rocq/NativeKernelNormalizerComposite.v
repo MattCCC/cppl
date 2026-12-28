@@ -65,18 +65,19 @@ Lemma normalize_element : forall j D u x, normalizes_below E child j ->
   normalizer_at E (normalizer_step E child ints floats) (S j) (Elem D u x).
 Proof. intros j D u x IH. begin_normalizer. routed_observation D IH ds L z q. Qed.
 
-Theorem normalize_layer : forall j, integer_dispatch_ok ints -> float_dispatch_ok floats ->
-  normalizes_below E child j -> normalizes_below E (normalizer_step E child ints floats) (S j).
-Proof.
-  intros j Integers Floats Children t.
-  destruct t as [i | w s v | d ts | o w s ts | D i u | D u x | F bb | o T ts].
-  - apply normalize_variable.
-  - apply normalize_literal.
-  - now apply normalize_invocation.
-  - now apply normalize_integer.
-  - now apply normalize_projection.
-  - now apply normalize_element.
-  - apply normalize_bits.
-  - now apply normalize_float.
-Qed.
 End Composite.
+
+Theorem normalize_layer : forall E child ints floats j, integer_dispatch_ok ints -> float_dispatch_ok floats ->
+  normalizes_below E child j -> normalizes_below E (normalizer_step E child (at_primitive_entry ints) (at_primitive_entry floats)) (S j).
+Proof.
+  intros E child ints floats j Integers Floats Children t.
+  destruct t as [i | w s v | d ts | o w s ts | D i u | D u x | F bb | o T ts].
+  - exact (normalize_variable E child (at_primitive_entry ints) (at_primitive_entry floats) j i).
+  - exact (normalize_literal E child (at_primitive_entry ints) (at_primitive_entry floats) j w s v).
+  - exact (normalize_invocation E child (at_primitive_entry ints) (at_primitive_entry floats) j d ts Children).
+  - exact (normalize_integer E child ints (at_primitive_entry floats) Integers j o w s ts Children).
+  - exact (normalize_projection E child (at_primitive_entry ints) (at_primitive_entry floats) j D i u Children).
+  - exact (normalize_element E child (at_primitive_entry ints) (at_primitive_entry floats) j D u x Children).
+  - exact (normalize_bits E child (at_primitive_entry ints) (at_primitive_entry floats) j F bb).
+  - exact (normalize_float E child (at_primitive_entry ints) floats Floats j o T ts Children).
+Qed.

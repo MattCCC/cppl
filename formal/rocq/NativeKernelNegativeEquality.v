@@ -41,13 +41,14 @@ Qed.
 
 Lemma comparison_factory : forall E env M j p op w s x y, below j M ->
   comparison_frame env M p op w s x y ->
-  factory E M j term_compare_id [comparison_op;RLoc (member p F_type);RLoc (member p F_arguments)]
+  factory_units E M j term_compare_id [comparison_op;RLoc (member p F_type);RLoc (member p F_arguments)]
     (RVal (enc_of_term (compare_terms w s x y))).
 Proof.
   intros * B [Obj [W [X Y]]]. destruct (primitive_fields _ _ _ _ _ _ _ _ Obj) as [Ty Vec].
-  apply yields_factory;[exact B|]. intros m Size.
-  exact (primitive_vector E comparison_op (RLoc (member p F_type)) (RLoc (member p F_arguments))
-    OEq w s [x;y] M m Size eq_refl Ty Vec W ltac:(cbn;unfold fits_size;lia) (conj X (conj Y I))).
+  factory_body.
+  all: apply yields_factory;[exact B|]; intros m Size;
+    apply (primitive_vector E _ _ _ OEq w s [x;y]); try assumption; try reflexivity;
+    first [cbn; unfold fits_size; lia | exact (conj X (conj Y I))].
 Qed.
 
 Lemma compare_supplies : forall E sc env M j p op w s x y,

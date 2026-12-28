@@ -61,23 +61,37 @@ Definition recursive_code a p frame ty q rest ret :=
 
 Definition recursive_args a p w s x y :=
   [RLoc (at_cell a); RLoc (NativeCxxValue.member p F_type); RVal (VInit [quotient_value w s x y])].
+Definition singleton w s x y := VVec (RClass C_Term) [quotient_value w s x y].
+Definition vector_payment w s x y := copy_needs (singleton w s x y).
+Definition prepared_args a p w s x y :=
+  [RLoc (at_cell a); RLoc (NativeCxxValue.member p F_type); RVal (singleton w s x y)].
 Definition recursive_exit E n w s x y : ending rv :=
   match serve E (S n) 0 (quotient_copy w s x y) with
   | Some err => Thrown err
-  | None => Normal (RVal VUnit)
+  | None => match serve E (S (S n)) 0 (vector_payment w s x y) with
+            | Some err => Thrown err | None => Normal (RVal VUnit) end
   end.
+Definition recursive_cost E n w s x y :=
+  (S n,0,quotient_copy w s x y) ::
+  match serve E (S n) 0 (quotient_copy w s x y) with
+  | Some _ => [] | None => [(S (S n),0,vector_payment w s x y)]
+  end.
+Definition recursive_clock E n w s x y :=
+  match serve E (S n) 0 (quotient_copy w s x y) with
+  | Some _ => S (S n) | None => S (S (S n)) end.
 
 (* Either argument can be evaluated first. Only the list argument
-   reads the quotient and pays to copy it. *)
+   reads the quotient and initializes the vector. Both requests
+   precede the call, including when the vector request is refused. *)
 Lemma recurse_text : forall E a p frame ty q rest ret M n K w s x y fields,
   fetch M q = Some (quotient_value w s x y) ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   copying (quotient_value w s x y) = CopyOk ->
   exists k,
-    let invoke := Invoke 443 (recursive_args a p w s x y) k in
-    passage E [(S n,0,quotient_copy w s x y)]
+    let invoke := Invoke 443 (prepared_args a p w s x y) k in
+    passage E (recursive_cost E n w s x y)
       (Running (recursive_code a p frame ty q rest ret) K (State M n))
-      (ends (fun _ => invoke) K (State M (S (S n))) (recursive_exit E n w s x y)).
+      (ends (fun _ => invoke) K (State M (recursive_clock E n w s x y)) (recursive_exit E n w s x y)).
 Proof.
   intros * Get Builder Fit.
   eexists. cbv zeta.
@@ -99,8 +113,14 @@ Proof.
     let c := eval hnf in cmd in change cmd with c end.
   all: eapply pass_load; [exact Get|reflexivity|reflexivity|].
   all: cbv beta; unfold copy at 1; rewrite Fit.
-  all: eapply pass_acquire; unfold recursive_exit; cbn [tick next memory];
+  all: unfold recursive_cost, recursive_clock, recursive_exit.
+  all: eapply pass_acquire; cbn [tick next memory];
     destruct (serve E (S n) 0 (quotient_copy w s x y)); [apply resting|].
+  all: lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
+    let c := eval hnf in cmd in change cmd with c end.
+  all: rewrite NativeKernelValues.copying_vector; cbn [NativeKernelValues.copying_all]; rewrite Fit.
+  all: eapply pass_acquire; cbn [tick next memory];
+    destruct (serve E (S (S n)) 0 (vector_payment w s x y)); [apply resting|].
   all: eapply pass_peek; [exact Builder|reflexivity|apply resting].
 Qed.
 
@@ -395,8 +415,9 @@ Qed.
 Lemma recursive_client : forall i origin pre base sigma own h c K M n k w s x y,
   let start := (sigma,Running c K (State M n)) in
   let r := recursive_exit (actual i) n w s x y in
-  let next := ends k K (State M (S (S n))) r in
-  let cost := [(S n,0,quotient_copy w s x y)] in
+  let clock := recursive_clock (actual i) n w s x y in
+  let next := ends k K (State M clock) r in
+  let cost := recursive_cost (actual i) n w s x y in
   through_call i origin (table_reply i base) pre start ->
   client_at i (at_host i sigma own h c K) start ->
   passage (actual i) cost (snd start) next ->
@@ -407,7 +428,7 @@ Lemma recursive_client : forall i origin pre base sigma own h c K M n k w s x y,
     client_at i (response_point (actual i) sigma own final k K r 0) (sigma,next).
 Proof.
   intros * Before At Text. exact (client_progress i origin pre base sigma own h c K M n k
-    K (State M (S (S n))) r cost Before At Text).
+    K (State M clock) r cost Before At Text).
 Qed.
 
 Lemma builder_write : forall M N a fields p replace v field tail,
@@ -534,8 +555,10 @@ Definition division_reached i origin a pending D m slot_id root_id vt cq gq tree
       exists L, a < n /\ M = quotient_in (memory (frame_at a L n true)) (S (S n)) w s x y) \/
      exists ix ret paid,
        rows t' = insert_at ix (division_row (quotient_key w s x y)) (rows tree) /\
-       cmd = Invoke 443 (recursive_args a p w s x y) ret /\
-       serve (actual i) (S paid) 0 (quotient_copy w s x y) = None /\ f = S (S paid)).
+       cmd = Invoke 443 (prepared_args a p w s x y) ret /\
+       serve (actual i) (S paid) 0 (quotient_copy w s x y) = None /\
+       serve (actual i) (S (S paid)) 0 (vector_payment w s x y) = None /\
+       f = S (S (S paid)) /\ a < paid).
 
 Definition division_path i origin a pending D m slot_id root_id vt cq gq tree w s x y :=
   division_reached i origin a pending D m slot_id root_id vt cq gq tree w s x y (fun _ => True).
@@ -633,9 +656,11 @@ Proof.
   set (after := frame_at a N n (has_level (S r))).
   change (frame_at a N n (has_level (S r))) with after in Use.
   unfold division_after in Use. cbv zeta in Use.
-  destruct (serve (actual i) (S (S (next after))) 0 (vector_copy x y)).
+  destruct (serve (actual i) (S (next after)) 0 (vector_copy x y)).
   { destruct Use as (events & entry & _ & _ & Run & Seen & _). left.
-    eapply discarded_argument; [exact Bound|exact Level|exact Run|exact Seen]. }
+    destruct (level_raise _ _ _ Level) as [L Raise].
+    eapply unwind_exit; [exact Run|exact Seen|].
+    exact (release_raised _ _ _ _ _ _ _ _ _ _ Bound Level Raise). }
   destruct (serve (actual i) (key_clock (next after)) 0 (quotient_copy w s x y)).
   { destruct Use as (events & entry & _ & _ & Run & Seen & _). left.
     eapply discarded_value; [exact Bound|exact Level|exact Run|exact Seen]. }
@@ -695,19 +720,20 @@ Proof.
     pose proof (inserted_copy _ _ _ _ _ _ _ _ _ _ _ _ Link Rows) as Fit.
     destruct (recurse_text (actual i) a p (at_cell (S n)) (RClass 9%positive)
       q tail (exit_scope n) L f stack w s x y fields' Loaded New Fit) as [ret Text].
-    set (call := Invoke 443 (recursive_args a p w s x y) ret).
+    set (call := Invoke 443 (prepared_args a p w s x y) ret).
     destruct (recursive_client i origin _ u tau own (at_clock returned f) c stack L f
       (fun _ => call) w s x y Run Client Text) as (ev & paid & final & _ & _ & _ & Through & End).
-    unfold recursive_exit in Through, End.
+    unfold recursive_exit, recursive_clock in Through, End.
     destruct (serve (actual i) (S f) 0 (quotient_copy w s x y)) eqn:Cost.
-    { assert (Other : a <> root q) by (unfold q,at_cell,quotient_cell,arg_cell; cbn [root]; lia).
-      destruct (inserted_frame a N n r (root q) (quotient_value w s x y) _ _ Bound Other Level Write)
-        as (H & -> & NewLevel). left.
-      eapply discarded_value; [exact Bound|exact NewLevel|exact Through|exact End]. }
-    destruct (registration_link i tau own (at_clock returned f) L f c stack a final L (S (S f))
+    2: destruct (serve (actual i) (S (S f)) 0 (vector_payment w s x y)) eqn:Vector.
+    1,2: assert (Other : a <> root q) by (unfold q,at_cell,quotient_cell,arg_cell; cbn [root]; lia).
+    1,2: destruct (inserted_frame a N n r (root q) (quotient_value w s x y) _ _ Bound Other Level Write)
+        as (H & -> & NewLevel); left;
+      eapply discarded_value; [exact Bound|exact NewLevel|exact Through|exact End].
+    destruct (registration_link i tau own (at_clock returned f) L f c stack a final L (S (S (S f)))
       (fun _ => call) (Normal (RVal VUnit)) cq (autos result) (blocks result) (operation result)
       (asked result) gq t' dt' g' Client End (or_introl eq_refl) Link) as (stamp & There).
-    right. exists u,(((pre ++ es) ++ before ++ fs) ++ ev),tau,own,final,k,K,L,(S (S f)),p,n,t',dt',
+    right. exists u,(((pre ++ es) ++ before ++ fs) ++ ev),tau,own,final,k,K,L,(S (S (S f))),p,n,t',dt',
       stamp,(autos result),(blocks result),(operation result),(asked result),call,tail,fields'.
     split; [exact Through|]. split; [exact End|]. split; [exact There|].
     split; [exact Count|]. split; [exact Kept|]. split; [exact New|].
@@ -717,7 +743,9 @@ Proof.
       unfold debit. rewrite (fuel_sibling a (divisions_field a) _ _ _ _ eq_refl eq_refl Write).
       exact Debit. }
     split; [exact Decl|].
-    right. exists ix,ret,f. exact (conj Rows (conj eq_refl (conj Cost eq_refl))).
+    right. exists ix,ret,f. split; [exact Rows|]. split; [reflexivity|].
+    split; [exact Cost|]. split; [exact Vector|]. split; [reflexivity|].
+    exact (NativeCxxLogic.fetch_root _ _ _ _ New (running_below _ _ _ _ _ _ _ _ Client)).
   - destruct Update as [-> ->].
     right. exists u,((pre ++ es) ++ before ++ fs),tau,own,(at_clock returned f),k,K,args,f,p,n,tree,dt',
       g',(autos result),(blocks result),(operation result),(asked result).

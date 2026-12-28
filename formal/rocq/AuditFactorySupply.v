@@ -1,6 +1,19 @@
 From CppL Require NativeKernelFactorySupply.
 Print Assumptions NativeKernelFactorySupply.supplied_arguments.
 Print Assumptions NativeKernelFactorySupply.supplied_call_moves.
+Print Assumptions NativeKernelFactorySupply.contracted_factory.
 Print Assumptions NativeKernelFactorySupply.factory_orders.
+Print Assumptions NativeKernelFactorySupply.raw_factory_supplies.
+Print Assumptions NativeKernelFactorySupply.supplied_shape.
+Print Assumptions NativeKernelFactorySupply.delivery_ref.
+Print Assumptions NativeKernelFactorySupply.delivery_plain.
+Print Assumptions NativeKernelFactorySupply.delivery_cell.
+Print Assumptions NativeKernelFactorySupply.delivery_cons.
+Print Assumptions NativeKernelFactorySupply.delivery_nil.
+Print Assumptions NativeKernelFactorySupply.delivery_vector.
+Print Assumptions NativeKernelFactorySupply.delivery_given.
+Print Assumptions NativeKernelFactorySupply.delivery_wide.
+Print Assumptions NativeKernelFactorySupply.delivered.
+Print Assumptions NativeKernelFactorySupply.delivered_arguments.
 Print Assumptions NativeKernelFactorySupply.factory_supplies.
 Print Assumptions NativeKernelFactorySupply.supplied_permutations.

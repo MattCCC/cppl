@@ -1,2 +1,3 @@
 From CppL Require NativeKernelSelectConstructor.
 Print Assumptions NativeKernelSelectConstructor.select_constructor.
+Print Assumptions NativeKernelSelectConstructor.select_prepared.

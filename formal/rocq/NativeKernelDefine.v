@@ -430,15 +430,19 @@ Proof.
     destruct (admit_native_type R) as [UR|] eqn:AR; [destruct (admitted_type _ _ AR) as [-> OkR]|] end.
   all: crun.
   (* The body is typed over the context as it stands, with the default limits. *)
-  all: try lazymatch goal with |- wp (kernel _ _ [RLoc ?pa; RLoc ?pv; RLoc ?pb; RLoc ?pl; RVal (VInt ?l ?z)]) _ _ (State ?N ?k) =>
+  all: try lazymatch goal with |- wp (part (member _ _) (PIdx 0)) _ _ _ =>
+    eapply wp_part_at; [cbn [root at_cell member memory]; lookup_tac | reflexivity
+      | cbn [extend is_dynamic root version path at_cell member generation List.app]; cbv beta iota; crun] end.
+  all: lazymatch goal with |- wp (kernel _ _ [RLoc ?pa; RVal (VSpan _ 0 _); RLoc ?pb; RLoc ?pl; RVal (VInt ?l ?z)]) _ _ (State ?N ?k) =>
     eapply wp_pure;
     [ eapply (type_of_impl_rule float_literal_type_ok float_primitive_type_ok _ t _ _ _ _ l z ds r (rev Us)
                (Limits 1048576%Z 512 256 64 256 (2 ^ 14)) N k);
       [ below_tac | gives_tac | assumption
-      | left; eexists; cbn [gives]; rewrite rev_involutive; fetch_tac
+      | rewrite rev_involutive; cbn [extend is_dynamic member root at_cell generation version path List.app];
+        eapply (span_shows_value _ _ _ _ [] []); [rewrite app_nil_r; cbn [List.app]; fetch_tac | reflexivity]
       | assumption | assumption | gives_tac | assumption
       | gives_tac | unfold limits_fit, fits_word, fits_index; repeat split; cbn; lia | eauto with kernel_specs ]
-    | result_tac; shapes | cbv beta; intros ] end.
+    | result_tac; shapes | cbv beta; intros ] | _ => idtac end.
   all: crun.
   (* append_definition: the token first, then push_back, then the token is kept. *)
   all: try match goal with |- wp (kernel _ 51%positive _) _ _ _ => enter end. all: crun.

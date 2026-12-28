@@ -3,6 +3,10 @@ Print Assumptions NativeKernelPublicBindings.public_binding.
 Print Assumptions NativeKernelPublicBindings.record_return.
 
 From CppL Require NativeKernelPublicTrace.
+Print Assumptions NativeKernelPublicTrace.copied_at.
+Print Assumptions NativeKernelPublicTrace.acceptance_replay.
+Print Assumptions NativeKernelPublicTrace.acceptance_codes.
+Print Assumptions NativeKernelPublicTrace.acceptance_group.
 Print Assumptions NativeKernelPublicTrace.check_trace.
 
 From CppL Require NativeKernelPublicExecution.

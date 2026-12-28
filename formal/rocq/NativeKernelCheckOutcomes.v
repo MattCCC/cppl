@@ -35,8 +35,10 @@ Lemma check_site_orders : forall id f i es env M Q X, In (id,f) kernel_functions
 Proof.
   intros * Owner Site Input E n B. pose proof (last_check_scope _ _ _ Owner Site) as Scope.
   destruct Input as [w s c t g Data|pos obj c u P Data|w s P Data].
-  - exact (select_orders E (scope_of f) env M w s c t g n Data Scope B).
-  - exact (condition_goal_orders E (scope_of f) env M pos obj c u P n Data B).
+  - split;[exact (select_unit_orders E (scope_of f) env M w s c t g n Data Scope B)|
+      exact (proj2 (select_orders E (scope_of f) env M w s c t g n Data Scope B))].
+  - split;[exact (condition_unit_goal E (scope_of f) env M pos obj c u P n Data B)|
+      exact (proj2 (condition_goal_orders E (scope_of f) env M pos obj c u P n Data B))].
   - exact (motive_orders E (scope_of f) env M w s P n Data B).
 Qed.
 

@@ -304,23 +304,26 @@ Qed.
 Lemma call_follows : forall f es, expression f -> Forall expression es -> evaluates (ECall f es).
 Proof.
   intros f es [Hf [_ Ff]] He. begin_expression.
-  assert (Args : forall k k' : list rv -> exec rv, (forall rs, follows (k rs) (k' rs)) ->
-    follows (operands refuse false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
-      (operands refuse false (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
-  { intros k k' K. apply follows_operands; [exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
+  assert (Args : forall modes, forall k k' : list rv -> exec rv, (forall rs, follows (k rs) (k' rs)) ->
+    follows (argument_units refuse layout modes (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
+      (argument_units refuse layout modes (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
+  { intros modes k k' K. apply follows_units; [exact refusal | exact others | exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
+  assert (Kept : filter (fun e => negb (drops_self env e)) es =
+                 filter (fun e => negb (drops_self env' e)) es)
+    by (apply filter_ext_in; intros e _; rewrite (same_drops allowed near far env env' e SE); reflexivity).
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i]; try exact (follows_undefined _ _ _ _).
-  - rewrite !eval_call. look_up SE; no_rule; [apply Args, A|].
+  - rewrite !eval_call. look_up SE; no_rule; [apply (Args None), A|].
     destruct (String.eqb x "std::visit"); [apply visit_follows; assumption|].
     destruct (String.eqb x "std::ranges::merge"); [apply merge_follows; assumption|].
     destruct (is_library x && negb (String.eqb x "std::string")).
-    { apply follows_type_arguments; [exact SE|]. intros us. apply Args. intros rs. by_rule. }
-    destruct (resolved N sc (TyName x targs)); no_rule. apply Args; intros rs; pieces.
-  - rewrite !eval_method. cbn [NativeKernelGuardCalls.kept_expr] in C0. apply follows_chain; [apply Ff; assumption|]. intros r. apply Args. auto with runs.
+    { apply follows_type_arguments; [exact SE|]. intros us. apply (Args None). intros rs. by_rule. }
+    destruct (resolved N sc (TyName x targs)); no_rule. apply (Args None); intros rs; pieces.
+  - rewrite !eval_method. cbn [NativeKernelGuardCalls.kept_expr] in C0. apply follows_chain; [apply Ff; assumption|]. intros r. apply (Args None). auto with runs.
   - rewrite !eval_arrow_method. cbn [NativeKernelGuardCalls.kept_expr] in C0. apply follows_chain; [apply Ff; assumption|].
-    intros r. apply follows_chain; [auto with runs|]. intros q. apply Args. auto with runs.
-  - rewrite !eval_function. cbn [NativeKernelGuardCalls.kept_expr] in C0. apply Args. intros rs. apply calls, C0.
-  - rewrite !eval_member_function. cbn [NativeKernelGuardCalls.kept_expr] in C0. split_kept. apply follows_chain; [apply Ff; assumption|]. intros r.
-    destruct through; [apply follows_chain; [auto with runs|]; intros q|]; apply Args; intros rs; apply kept_call_member; assumption.
+    intros r. apply follows_chain; [auto with runs|]. intros q. apply (Args None). auto with runs.
+  - rewrite !eval_function, <- Kept. cbn [NativeKernelGuardCalls.kept_expr] in C0. apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros rs. apply calls, C0.
+  - rewrite !eval_member_function, <- Kept. cbn [NativeKernelGuardCalls.kept_expr] in C0. split_kept. apply follows_chain; [apply Ff; assumption|]. intros r.
+    destruct through; [apply follows_chain; [auto with runs|]; intros q|]; apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))); intros rs; apply kept_call_member; assumption.
 Qed.
 
 Lemma declaration_follows : forall t x i, initializer i -> executes (SDecl t x i).

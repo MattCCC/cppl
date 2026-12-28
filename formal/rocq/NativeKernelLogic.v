@@ -27,7 +27,7 @@ Declare Reduction residual := lazy -[
   copy obtain moved_from initialize into bind_reference store_converted assign_from truthy equality binary compound prefix_unary cast pointee
   subscript holds get_if get_alternative visit_instances map_emplace map_find map_erase map_subscript call_method observe to_string
   make_unique make_shared ordering bit_width limit_max extremum overflowing swap merge repeat range_over for_each elements members_of
-  then_ anchor among watched run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
+  then_ anchor among in_any_order turn watched run_groups select_default switch recursive kernel_layout coerce blank fresh has_type
   field_access member truth dereference arrow index_any call_member finish with_order construct
   by_order map_compare compared_find compared_emplace natural_order
   VBool VSize enc_ty enc_of_term enc_of_prop op_number fop_number sign_number fmt_number].
@@ -518,6 +518,35 @@ Ltac without_tac :=
    the first that acts, on its own from any counter; then one after the other,
    each from any counter. Otherwise: each that may be the first, alone; then
    one after the other. *)
+(* Enumerate just the operand positions for a fixed, short argument list.
+   Unlike the read-only rule, this also handles units that move from storage. *)
+Lemma wp_unit_codes : forall E A us (k : list rv -> exec A) Q X M n,
+  (forall c, wp (in_any_order c us k) Q X (State M (S n))) ->
+  wp (fun d s => in_any_order (turn E (next s)) us k d (State (memory s) (S (next s)))) Q X (State M n).
+Proof. intros E A us k Q X M n H. exact (H (turn E n)). Qed.
+
+Ltac take_digit code bound :=
+  let Small := fresh "Small" in
+  let digit := fresh "digit" in
+  let split_values recn :=
+    let rec cases n :=
+      lazymatch n with
+      | O => exfalso; clear -Small; lia
+      | S ?n' => destruct digit as [|digit]; [clear Small | cases n']
+      end in cases recn in
+  pose proof (Nat.mod_upper_bound code bound ltac:(discriminate)) as Small;
+  generalize dependent (Nat.modulo code bound);
+  intros digit Small;
+  split_values bound.
+
+Ltac evaluate_units :=
+  let code := fresh "unit_code" in apply wp_unit_codes; intros code;
+  unfold in_any_order at 1; cbn [indexed List.length];
+  repeat lazymatch goal with |- context [ordered (S ?m) ?n ?xs] =>
+    rewrite (ordered_step _ m n xs); take_digit n (S m); cbn [taken_out]
+  end;
+  cbv beta iota zeta delta [ordered each act gathered found Nat.eqb].
+
 Ltac beside :=
   first
   [ apply wp_any_order;
@@ -596,6 +625,8 @@ Ltac step :=
     | chain (ret _) _ => apply wp_chain_ret; cbv beta iota
     | chain (elements _) _ => fail
     | among _ _ _ _ => beside
+    | (fun d t => in_any_order (turn ?p _) ?us ?k d _) =>
+        change (wp (among p false us k) Q E s); beside
     | store_now => apply wp_store_now; cbn [memory]; cbv beta iota
     | steady [] _ => apply wp_steady_here; [first [reflexivity | solve [cbn [memory]; store_same]] | cbv beta iota]
     | steady _ _ => eapply wp_steady; [without_tac | without_tac | cbv beta iota]

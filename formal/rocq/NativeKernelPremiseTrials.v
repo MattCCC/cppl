@@ -49,8 +49,8 @@ Qed.
 
 Lemma premise_source : forall E sc env M n i k d, check_setup env M k -> below n M -> 2 <= d ->
   let us := fact_args E sc env (premise_args k) in
-  eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    sc env (ECall (EFunction i) (premise_args k)) d (State M n) =
+  call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    sc env None i (premise_args k) d (State M n) =
   in_turn false us (kernel E i) d (NativeCxxOrderBridge.begun us (State M n)).
 Proof.
   intros * Ready B D us. destruct (check_no_moves E sc env M k Ready) as [Clean _].

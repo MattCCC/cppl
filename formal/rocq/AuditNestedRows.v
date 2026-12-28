@@ -1,6 +1,9 @@
 From CppL Require NativeKernelNestedTables.
 Print Assumptions NativeKernelNestedTables.all_routes.
 Print Assumptions NativeKernelNestedTables.same_tables.
+Print Assumptions NativeKernelNestedTables.prepared_mono0
+  NativeKernelNestedTables.prepared_mono1
+  NativeKernelNestedTables.prepared_mono2.
 From CppL Require NativeKernelNestedConversion.
 Print Assumptions NativeKernelNestedConversion.nested_conversion.
 From CppL Require NativeKernelNestedRowsArithmetic.

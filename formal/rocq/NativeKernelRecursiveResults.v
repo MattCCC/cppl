@@ -24,8 +24,8 @@ Definition recursive_ready id f entry env s :=
     exists k, snd entry = premise_args k /\ check_setup env (memory s) k).
 
 Lemma recursive_order : forall E sc env M n i k t v, below n M -> check_setup env M k ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    sc env (ECall (EFunction i) (premise_args k))) (State M n) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    sc env None i (premise_args k)) (State M n) (Returned t v) ->
   let us := fact_args E sc env (premise_args k) in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -39,8 +39,8 @@ Qed.
 Theorem recursive_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M n t v, below n M -> recursive_ready id f (i,es) env (State M n) ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    (scope_of f) env (ECall (EFunction i) es)) (State M n) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M n) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

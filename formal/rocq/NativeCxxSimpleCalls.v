@@ -5,6 +5,7 @@ From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
   NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations.
+From CppL Require NativeCxxUnits NativeCxxQuietOrder.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -41,6 +42,21 @@ Proof.
   - exact (proj2 (IH _ Tail)).
 Qed.
 
+(* Check only tokens that can remain constant after initialization.
+   The test is independent of the store, including malformed objects. *)
+Definition literal_token (e : expr) (m : NativeCxxUnits.taking) : bool :=
+  match e with
+  | EInt z s => match literal_value z s with Some (VInt _ _) => true | _ => false end
+  | EThis => false
+  | ENull => match m with NativeCxxUnits.ByValue (RInt _) => false | _ => true end
+  | _ => true
+  end.
+Fixpoint parameter_tokens (es : list expr) (ms : list NativeCxxUnits.taking) : bool :=
+  match es with
+  | [] => true
+  | e :: es => literal_token e (hd NativeCxxUnits.ByReference ms) && parameter_tokens es (tl ms)
+  end.
+
 Section Calls.
 Variable N : names.
 Variable global : string -> option value.
@@ -53,6 +69,60 @@ Variables (sc : scope) (env : environment).
 Definition argument_role e :=
   operand_of N global T sc env e (eval N global layout platform T call sc env e).
 Definition call_roles es := roles_in (drops_self env) argument_role es.
+
+Lemma token_defined : forall e m,
+  literal_token e m = true ->
+  let u := value_unit platform layout (argument_role e) m in
+  kind u = Constant -> ~ NativeCxxQuietOrder.always_bad u.
+Proof.
+  intros e m Ready u K Bad. specialize (Bad 0 (State [] 0)).
+  unfold u in K,Bad. rewrite unit_shape in K,Bad.
+  change ((match m with
+    | NativeCxxUnits.ByReference => role_of e
+    | NativeCxxUnits.ByValue t => NativeCxxUnits.parameter_role (role_of e) (NativeCxxUnits.ByValue t)
+    end) = Constant) in K.
+  assert (Role : role_of e = Constant)
+    by (destruct m as [|[]], (role_of e); first [reflexivity|discriminate]).
+  pose proof (NativeCxxQuietOrder.constant_shape e Role) as Shape.
+  rewrite Role in K. cbn [act argument_role operand_of] in Bad.
+  destruct m as [|[]]; try discriminate K;
+    destruct e as [z suffix|b| |c| | | | | | | | | | | | | | | | | | | ];
+    try destruct Shape; try discriminate Ready; try discriminate Bad.
+  all: cbn [literal_token] in Ready;
+    destruct (literal_value z suffix) as [[]|] eqn:Lit; try discriminate Ready;
+    cbn [eval] in Bad; rewrite Lit in Bad; discriminate.
+Qed.
+
+Lemma list_tokens : forall es ms,
+  parameter_tokens (filter (fun e => negb (drops_self env e)) es) ms = true ->
+  forall u, In u (prepared (value_unit platform layout) ms (call_roles es)) ->
+  kind u = Constant -> ~ NativeCxxQuietOrder.always_bad u.
+Proof.
+  induction es as [|e es IH]; intros ms Tokens u Here Role Bad; [destruct ms;contradiction|].
+  unfold call_roles in Here. cbn [filter] in Tokens. cbn [roles_in] in Here.
+  destruct (drops_self env e); [exact (IH _ Tokens u Here Role Bad)|].
+  cbn [negb filter parameter_tokens] in Tokens. apply andb_true_iff in Tokens as [One Rest].
+  destruct ms as [|m ms]; destruct Here as [<-|Here].
+  - apply (token_defined e NativeCxxUnits.ByReference One Role).
+    intros d s. rewrite unit_shape. cbn [act]. unfold chain at 1. rewrite Bad. reflexivity.
+  - exact (IH [] Rest u Here Role Bad).
+  - exact (token_defined e m One Role Bad).
+  - exact (IH ms Rest u Here Role Bad).
+Qed.
+
+Theorem quiet_parameters : forall A es ms,
+  parameter_tokens (filter (fun e => negb (drops_self env e)) es) ms = true ->
+  let us := call_roles es in
+  let ws := prepared (value_unit platform layout) ms us in
+  interfere ws = false -> forall order run, arranged A ws order run ->
+  forall k d s, run k d s = argument_units platform layout (Some ms) us k d s.
+Proof.
+  intros A es ms Tokens us ws Quiet order run Plan k d s.
+  destruct (NativeCxxQuietOrder.prepared_cases N global layout platform T call
+    A sc env es ms Quiet order run Plan k d s) as [Exact|(_ & u & Here & Role & Bad)].
+  - exact Exact.
+  - exact (False_rect _ (list_tokens es ms Tokens u Here Role Bad)).
+Qed.
 
 Lemma simple_read : forall e, simple_argument e = true ->
   forall d s, inspection d s (argument_role e).
@@ -87,17 +157,38 @@ Proof.
   - intros d s. constructor; [now apply simple_read|apply Each].
 Qed.
 
+Definition call_with_modes (modes : option (list NativeCxxUnits.taking)) (i : positive) (es : list expr) :=
+  argument_units platform layout modes (call_roles es) (call i).
+
+Lemma direct_with_modes : forall i es,
+  eval N global layout platform T call sc env (ECall (EFunction i) es) =
+    call_with_modes (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es)) i es.
+Proof. reflexivity. Qed.
+
+(* At the raw operand interface the continuation receives the original locations
+   and values. By-value parameters can copy, move or convert before dispatch. *)
 Theorem simple_call_order : forall i es, forallb simple_argument es = true ->
+  forall order, Permutation order (call_roles es) ->
+    (exists run, arranged rv (call_roles es) order run) /\
+    forall run, arranged rv (call_roles es) order run -> forall d s,
+    run (call i) d s = call_with_modes None i es d s.
+Proof.
+  intros i es Simple order Perm. split; [now apply every_order|].
+  intros run Plan d s. destruct (simple_arguments _ Simple) as [Stable Each].
+  rewrite (inspect_order _ _ _ _ Plan _ _ (Each d s)).
+  change (in_turn false (call_roles es) (call i) d s =
+    operands platform false (call_roles es) (call i) d s).
+  unfold operands, interfere. rewrite Stable. destruct (concerned (call_roles es)) as [|[|]]; reflexivity.
+Qed.
+
+Theorem unprepared_call_order : forall i es, modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es) = None ->
+  forallb simple_argument es = true ->
   forall order, Permutation order (call_roles es) ->
     (exists run, arranged rv (call_roles es) order run) /\
     forall run, arranged rv (call_roles es) order run -> forall d s,
     run (call i) d s = eval N global layout platform T call sc env (ECall (EFunction i) es) d s.
 Proof.
-  intros i es Simple order Perm. split; [now apply every_order|].
-  intros run Plan d s. destruct (simple_arguments _ Simple) as [Stable Each].
-  rewrite (inspect_order _ _ _ _ Plan _ _ (Each d s)), eval_function.
-  change (in_turn false (call_roles es) (call i) d s =
-    operands platform false (call_roles es) (call i) d s).
-  unfold operands, interfere. rewrite Stable. destruct (concerned (call_roles es)) as [|[|]]; reflexivity.
+  intros i es Modes Simple order Perm.
+  rewrite direct_with_modes, Modes. exact (simple_call_order i es Simple order Perm).
 Qed.
 End Calls.

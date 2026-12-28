@@ -23,6 +23,9 @@ Print Assumptions NativeUnrBufferWholeUses.tested_source
   NativeUnrBufferWholeUses.stable_roles
   NativeUnrBufferWholeUses.plain_expression
   NativeUnrBufferWholeUses.aligned_at
+  NativeUnrBufferWholeUses.planned_at
+  NativeUnrBufferWholeUses.passing_at_slot
+  NativeUnrBufferWholeUses.forget_seen
   NativeUnrBufferWholeUses.actual_value
   NativeUnrBufferWholeUses.numbered_call
   NativeUnrBufferWholeUses.delivered_parameter

@@ -37,7 +37,7 @@ Lemma replay_sparse : forall E f env es,
 Proof.
   intros * Sparse s i d t v Src us order Perm. split;[now apply every_order|].
   intros run Plan. rewrite (single_action_order _ _ _ _ Plan Sparse).
-  rewrite eval_function in Src.
+  unfold call_with_modes in Src. cbn [argument_units] in Src.
   pose proof (raw_return _ E us (passive_arguments kernel_names kernel_global kernel_layout E
     kernel_tables (kernel E) (scope_of f) env es) (kernel E i) d s t v Src) as R.
   revert R. destruct (free false us); intros R; [|exact R].
@@ -52,8 +52,8 @@ Proof.
 Qed.
 
 Theorem replay_exits : forall E f env es s, call_replayed E f env es s ->
-  forall i t v, ends (eval kernel_names kernel_global kernel_layout E kernel_tables
-    (kernel E) (scope_of f) env (ECall (EFunction i) es)) s (Returned t v) ->
+  forall i t v, ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+    (kernel E) (scope_of f) env None i es) s (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

@@ -10,9 +10,10 @@
    and `this` where there is an object. std::move and std::forward are the
    library's only where no lambda of the block has their name: such a lambda is
    called, and may do anything (shadowed_move). *)
-From Stdlib Require Import String List Bool Arith ZArith Lia.
+From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
   NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxEquations NativeCxxPermutations.
+From CppL Require NativeCxxUnits NativeCxxSingleAction NativeCxxReadOrder.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope string_scope.
@@ -380,8 +381,11 @@ Definition argument_operands sc env (es : list expr) : list operand :=
 Lemma eval_lambda_call : forall sc env f ts es g, assoc f env = Some (BFun g) ->
   eval sc env (ECall (EId f ts) es) = operands refuse false (argument_operands sc env es) g.
 Proof. intros sc env f ts es g Bound. rewrite eval_call, Bound. reflexivity. Qed.
+Local Abbreviation modes env i es :=
+  (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es)).
 Lemma eval_numbered_call : forall sc env i es,
-  eval sc env (ECall (EFunction i) es) = operands refuse false (argument_operands sc env es) (call i).
+  eval sc env (ECall (EFunction i) es) =
+    argument_units refuse layout (modes env i es) (argument_operands sc env es) (call i).
 Proof. reflexivity. Qed.
 
 Lemma arguments_harmless : forall sc env es, Forall (operand_ready env) es -> Forall harmless (argument_operands sc env es).
@@ -409,13 +413,531 @@ Proof.
   intros sc env f ts es g Bound Quiet Ready order run Plan d s.
   rewrite (eval_lambda_call sc env f ts es g Bound). exact (quiet_arguments sc env es Quiet Ready rv order run Plan g d s).
 Qed.
-Theorem quiet_numbered_call : forall sc env i es,
+(* The old operand argument applies at the raw interface for every callee.
+   A prepared call permutes the complete units, including initialization.
+   In particular the role of a name before a copy need not be its role after
+   the copy has been included. *)
+Theorem quiet_raw_call : forall sc env i es,
   interfere (argument_operands sc env es) = false -> Forall (operand_ready env) es ->
   forall order run, arranged rv (argument_operands sc env es) order run ->
-  forall d s, run (call i) d s = eval sc env (ECall (EFunction i) es) d s.
+  forall d s, run (call i) d s = argument_units refuse layout None (argument_operands sc env es) (call i) d s.
 Proof.
   intros sc env i es Quiet Ready order run Plan d s.
-  rewrite eval_numbered_call. exact (quiet_arguments sc env es Quiet Ready rv order run Plan (call i) d s).
+  exact (quiet_arguments sc env es Quiet Ready rv order run Plan (call i) d s).
+Qed.
+
+Theorem quiet_numbered_call : forall sc env i es,
+  let us := argument_operands sc env es in
+  let actual := eval sc env (ECall (EFunction i) es) in
+  match modes env i es with
+  | None => interfere us = false -> Forall (operand_ready env) es ->
+      forall order run, arranged rv us order run ->
+      forall d s, run (call i) d s = actual d s
+  | Some ms =>
+      let ws := prepared (value_unit refuse layout) ms us in
+      if interfere ws then forall d s, actual d s =
+        in_any_order (turn refuse (next s)) ws (spread ws (call i)) d (State (memory s) (S (next s)))
+      else actual = in_turn false ws (call i) /\
+        (Forall harmless ws -> forall order run, arranged rv ws order run ->
+          forall d s, run (call i) d s = actual d s)
+  end.
+Proof.
+  intros sc env i es. rewrite eval_numbered_call.
+  destruct (modes env i es) as [ms|]; [|exact (quiet_raw_call sc env i es)].
+  cbv zeta. rewrite argument_units_order. cbv zeta.
+  destruct (interfere _) eqn:Quiet; [intros; reflexivity|].
+  split; [reflexivity|]. intros Each order run Plan.
+  exact (quiet_group_order rv _ order run Plan Quiet Each (call i)).
+Qed.
+
+(* A completed scalar read only needs to be stationary in the state in
+   which it was made.  A different state may hold an object of a different
+   type or no object at all at that address. *)
+Lemma field_not_moved : forall ref f r, (forall p, r <> RMove p) ->
+  forall d s t p, field_access ref f r d s <> Some (Returned t (RMove p)).
+Proof.
+  intros ref f [v|q|q] Plain d s t p; [| |exfalso; exact (Plain q eq_refl)];
+    unfold field_access,chain,peek,ret,undefined; cbv beta iota zeta; split_matches; discriminate.
+Qed.
+
+Lemma name_not_moved : forall sc env e, names_object e = true ->
+  forall d s t p, eval sc env e d s <> Some (Returned t (RMove p)).
+Proof.
+  intros sc env e. induction e; cbn [names_object]; try discriminate; intros NameOk d st t p.
+  - rewrite eval_name. unfold variable_named. split_matches;
+      first [discriminate | apply field_not_moved; discriminate
+            | unfold chain,peek,ret; split_matches; discriminate].
+  - rewrite eval_member. unfold chain.
+    destruct (eval sc env e d st) as [[q r| | |]|] eqn:Read; try discriminate.
+    cbv beta. destruct (intern N _); [apply field_not_moved|discriminate].
+    intros z ->. exact (IHe NameOk d st q z Read).
+Qed.
+
+Lemma plain_name : forall e, role_of e = Name -> moved_names e = [] -> names_object e = true.
+Proof.
+  intros e Role Clean. destruct (name_shape _ Role) as [Ok|(f & ts & a & -> & Move)]; [exact Ok|].
+  assert (Source : move_source a = names_object a).
+  { apply andb_true_iff in Move as [_ Named]. destruct a; try reflexivity; discriminate Named. }
+  cbn [moved_names] in Clean. rewrite Source, Move in Clean. discriminate.
+Qed.
+
+Definition stable_return (u : operand) := forall d s t r, act u d s = Some (Returned t r) ->
+  (kind u = Constant -> settled u) /\ (kind u = Name -> spent u = [] -> t = s).
+
+Lemma constant_success : forall sc env e d s t r, role_of e = Constant ->
+  eval sc env e d s = Some (Returned t r) ->
+  exists v, valued (eval sc env e) (RVal v).
+Proof.
+  intros * Role Hit. apply constant_value; [exact Role|].
+  pose proof (constant_shape _ Role) as Shape.
+  destruct e; try contradiction; cbn [operand_ready]; try exact I;
+    intros Bad; cbn [NativeCxxSemantics.eval] in Hit; rewrite Bad in Hit; discriminate.
+Qed.
+
+Lemma named_success : forall sc env e d s t r, role_of e = Name ->
+  spent (operand_at sc env e) = [] -> eval sc env e d s = Some (Returned t r) ->
+  t = s /\ forall p, r <> RMove p.
+Proof.
+  intros * Role Empty Hit.
+  assert (Clean : moved_names e = []).
+  { cbn [operand_of spent] in Empty. destruct (moved_names e); [reflexivity|discriminate]. }
+  pose proof (plain_name e Role Clean) as Ok.
+  destruct (name_reads sc env e Ok d s) as [[x Eq]|Bad]; [rewrite Eq in Hit|congruence].
+  injection Hit as <- <-. split; [reflexivity|]. intros p ->.
+  exact (name_not_moved sc env e Ok d s s p Eq).
+Qed.
+
+Lemma unit_constant : forall u v ty d s t r, NativeCxxUnits.scalar_type ty = true ->
+  valued (act u) (RVal v) ->
+  act (value_unit refuse layout u (NativeCxxUnits.ByValue ty)) d s = Some (Returned t r) ->
+  settled (value_unit refuse layout u (NativeCxxUnits.ByValue ty)).
+Proof.
+  intros * Scalar Fixed Hit. exists r. intros h a. rewrite unit_shape in Hit |- *.
+  cbn [act] in Hit |- *. unfold chain at 1 in Hit. unfold chain at 1. rewrite Fixed in Hit |- *. cbv beta iota in Hit |- *.
+  destruct (pending_view _ _) eqn:Pending; [injection Hit as <- <-;reflexivity|].
+  destruct (NativeCxxUnits.initialize_shape refuse layout ty v)
+    as [Init|[(p & q & j & -> & _)|[(u' & p & q & j & -> & _)|(u' & -> & _)]]]; try discriminate Scalar.
+  cbn [NativeCxxUnits.settle] in Hit |- *. unfold chain in Hit |- *.
+  rewrite NativeCxxUnits.into_value,Init in Hit |- *.
+  destruct (coerce layout conversion_depth ty v); [injection Hit as <- <-; reflexivity|discriminate].
+Qed.
+
+Lemma plain_parameter_role : forall t r k,
+  NativeCxxUnits.parameter_role r (NativeCxxUnits.ByValue t) = k -> k <> Action ->
+  NativeCxxUnits.scalar_type t = true /\ r = k.
+Proof. intros t r k <- H. destruct t, r; first [now split|contradiction]. Qed.
+
+Lemma unit_stable : forall sc env e m, stable_return (value_unit refuse layout (operand_at sc env e) m).
+Proof.
+  intros sc env e m d s t r Hit. pose proof Hit as Raw.
+  rewrite unit_shape in Raw. cbn [act operand_of] in Raw. unfold chain at 1 in Raw.
+  destruct (eval sc env e d s) as [[q a| | |]|] eqn:Read; try discriminate. cbv beta iota in Raw.
+  destruct m as [|ty].
+  - injection Raw as <- <-. split.
+    + intro Role. destruct (constant_success _ _ _ _ _ _ _ Role Read) as [v Fixed].
+      exists (RVal v). intros h st. cbn [value_unit NativeCxxUnits.unit_of act operand_of].
+      unfold chain. rewrite Fixed. reflexivity.
+    + intros Role Empty. exact (proj1 (named_success sc env e d s q a Role Empty Read)).
+  - split.
+    + intro Role. rewrite unit_shape in Role. cbn [kind NativeCxxUnits.unit_kind operand_of] in Role.
+      apply plain_parameter_role in Role as [Scalar Role]; [|discriminate].
+      destruct (constant_success _ _ _ _ _ _ _ Role Read) as [v Fixed].
+      exact (unit_constant (operand_at sc env e) v ty d s t r Scalar Fixed Hit).
+    + intros Role Empty. rewrite unit_shape in Role,Empty. cbn [kind spent NativeCxxUnits.unit_kind operand_of] in Role,Empty.
+      apply plain_parameter_role in Role as [Scalar Role]; [|discriminate].
+      destruct (named_success sc env e d s q a Role Empty Read) as [-> Plain].
+      destruct (pending_view _ _) eqn:Pending; [now injection Raw|].
+      destruct (NativeCxxUnits.scalar_settle_still _ _ _ _ _ _ _ _ Scalar Raw) as [->|(p & xs & Eq & _)]; [reflexivity|].
+      exfalso;exact (Plain _ Eq).
+Qed.
+
+Lemma prepared_stable : forall sc env es ms,
+  Forall stable_return (prepared (value_unit refuse layout) ms (argument_operands sc env es)).
+Proof.
+  intros sc env es. induction es as [|e es IH]; intros [|m ms]; try constructor.
+  all: unfold argument_operands; cbn [roles_in]; destruct (drops_self env e); [apply IH|].
+  - constructor; [|exact (IH [])].
+    intros d s t r Hit. split.
+    + intro Role. destruct (constant_success _ _ _ _ _ _ _ Role Hit) as [v Fixed].
+      exists (RVal v). exact Fixed.
+    + intros Role Empty. exact (proj1 (named_success sc env e d s t r Role Empty Hit)).
+  - constructor; [apply unit_stable|apply IH].
+Qed.
+
+Lemma finished_reads : forall A us (k : list rv -> exec A) d s t rs,
+  Forall stable_return us -> in_turn false us k d s = Some (Returned t rs) ->
+  Forall (fun u => kind u = Constant -> settled u) us /\
+  (changing us = false -> Forall (NativeCxxReadOrder.inspection d s) us).
+Proof.
+  intros A us. induction us as [|u us IH]; intros k d s t rs Stable Ran.
+  - split; [constructor|intros;constructor].
+  - cbn [in_turn] in Ran. unfold chain at 1 in Ran.
+    destruct (act u d s) as [[q a| | |]|] eqn:Step; try discriminate Ran.
+    destruct (Forall_inv Stable _ _ _ _ Step) as [Value Read].
+    destruct (IH _ _ _ _ _ (Forall_inv_tail Stable) Ran) as [Values Reads].
+    split; [now constructor|]. cbn [changing].
+    destruct (kind u) eqn:Role, (spent u) eqn:Spent; try discriminate; intros Quiet.
+    + destruct (Value eq_refl) as [x Exact]. rewrite (Exact d s) in Step. injection Step as <- <-.
+      constructor; [left; eexists;apply Exact|exact (Reads Quiet)].
+    + specialize (Read eq_refl eq_refl). subst q. constructor; [left;now exists a|exact (Reads Quiet)].
+Qed.
+
+Lemma only_constants : forall us, concerned us = 0 ->
+  Forall (fun u => kind u = Constant -> settled u) us -> Forall NativeCxxSingleAction.fixed_result us.
+Proof.
+  induction us as [|u us IH]; intros Count Values; [constructor|].
+  cbn [concerned] in Count. destruct (kind u) eqn:Role; try discriminate.
+  constructor; [exact (Forall_inv Values Role)|exact (IH Count (Forall_inv_tail Values))].
+Qed.
+
+Lemma at_most_one_action : forall us, concerned us <= 1 ->
+  Forall (fun u => kind u = Constant -> settled u) us -> NativeCxxSingleAction.one_action us.
+Proof.
+  induction us as [|u us IH]; intros Count Values; [exact I|].
+  cbn [concerned] in Count. cbn [NativeCxxSingleAction.one_action].
+  destruct (kind u) eqn:Role.
+  - left. split; [exact (Forall_inv Values Role)|exact (IH Count (Forall_inv_tail Values))].
+  - right. exact (only_constants us ltac:(lia) (Forall_inv_tail Values)).
+  - right. exact (only_constants us ltac:(lia) (Forall_inv_tail Values)).
+Qed.
+
+(* Once the arguments have initialized successfully, the exact result in
+   any quiet arrangement agrees, even if the callee raises or diverges. *)
+Theorem completed_order : forall A sc env es ms,
+  let us := argument_operands sc env es in
+  let ws := prepared (value_unit refuse layout) ms us in
+  interfere ws = false -> forall d s t rs,
+  in_turn false ws ret d s = Some (Returned t rs) ->
+  forall order run, arranged A ws order run -> forall k,
+    run k d s = argument_units refuse layout (Some ms) us k d s.
+Proof.
+  intros A sc env es ms us ws Quiet d s t rs Done order run Plan k.
+  rewrite argument_units_order. cbv zeta. fold ws. rewrite Quiet.
+  destruct (finished_reads _ ws _ d s t rs (prepared_stable sc env es ms) Done) as [Fixed Seen].
+  unfold interfere in Quiet. destruct (concerned ws) as [|[|]] eqn:Count.
+  - apply (NativeCxxSingleAction.single_action_order _ _ _ _ Plan). now apply NativeCxxSingleAction.fixed_list, only_constants.
+  - apply (NativeCxxSingleAction.single_action_order _ _ _ _ Plan). apply at_most_one_action; [lia|exact Fixed].
+  - exact (NativeCxxReadOrder.inspect_order _ _ _ _ Plan _ _ (Seen Quiet) _).
+Qed.
+
+Theorem completed_numbered_order : forall sc env i es ms, modes env i es = Some ms ->
+  let ws := prepared (value_unit refuse layout) ms (argument_operands sc env es) in
+  interfere ws = false -> forall d s t rs,
+  in_turn false ws ret d s = Some (Returned t rs) ->
+  forall order run, arranged rv ws order run ->
+    run (call i) d s = eval sc env (ECall (EFunction i) es) d s.
+Proof.
+  intros sc env i es ms Modes ws Quiet d s t rs Done order run Plan.
+  rewrite eval_numbered_call, Modes.
+  exact (completed_order rv sc env es ms Quiet d s t rs Done order run Plan (call i)).
+Qed.
+
+(* In a group made of reads, even an invalid name just gives Undefined.
+   The one exceptional path starts by copying an object whose value could
+   not initialize the scalar parameter in the first place. *)
+Lemma scalar_copy : forall ty v w, NativeCxxUnits.scalar_type ty = true ->
+  coerce layout conversion_depth ty v = Some w -> copying v <> CopyEmptyBox.
+Proof.
+  intros * Scalar Good.
+  destruct (NativeCxxUnits.scalar_coerce _ _ _ _ _ Scalar Good)
+    as [_ [Plain | [(xs & ->) | (k & ->)]]].
+  - destruct v; discriminate.
+  - destruct ty; try discriminate Scalar.
+    all: destruct xs as [|x [|y ys]]; try discriminate Good.
+    all: destruct x; cbn [coerce has_type] in Good; discriminate.
+  - discriminate.
+Qed.
+
+Lemma scalar_initialize : forall ty v, NativeCxxUnits.scalar_type ty = true ->
+  forall d s, initialize refuse layout ty v d s = of_option (coerce layout conversion_depth ty v) d s.
+Proof.
+  intros ty v Scalar.
+  destruct (NativeCxxUnits.initialize_shape refuse layout ty v)
+    as [Init|[(p & q & j & -> & _)|[(u & p & q & j & -> & _)|(u & -> & _)]]]; try discriminate Scalar.
+  exact Init.
+Qed.
+
+Definition malformed_scalar ty r s :=
+  NativeCxxUnits.scalar_type ty = true /\ ty <> RSpan /\
+  exists p v, r = RLoc p /\ fetch (memory s) p = Some v /\
+    coerce layout conversion_depth ty v = None /\
+    (copying v = CopyEmptyBox \/ owns_storage v = true).
+
+Lemma scalar_read : forall ty r d s, NativeCxxUnits.scalar_type ty = true ->
+  (forall p, r <> RMove p) ->
+  (exists v, into refuse layout ty r d s = Some (Returned s v)) \/
+  into refuse layout ty r d s = Some Undefined \/ malformed_scalar ty r s.
+Proof.
+  intros ty [v|p|p] d s Scalar Plain; [| |exfalso; exact (Plain p eq_refl)].
+  - rewrite NativeCxxUnits.into_value, scalar_initialize by exact Scalar.
+    destruct (coerce _ _ _ _); [left;eexists|right;left]; reflexivity.
+  - destruct (reading_load p d s) as [[v Load]|Bad].
+    2: { right; left. destruct ty; cbn [into obtain]; unfold chain; now rewrite Bad. }
+    assert (View : ty = RSpan \/ ty <> RSpan) by (destruct ty; first [left;reflexivity|right;discriminate]).
+    destruct View as [->|Other].
+    + cbn [into]. unfold chain. rewrite Load. destruct v; try (right;left;reflexivity); try (left;eexists;reflexivity).
+      cbv beta iota. unfold chain,part. destruct (lookup (root p) (memory s)) as [c|];
+        [destruct (current p c); [left;eexists|right;left]|right;left]; reflexivity.
+    + rewrite NativeCxxUnits.into_plain by exact Other. cbn [obtain]. unfold chain. rewrite Load.
+      assert (Fault : copying v = CopyEmptyBox \/ owns_storage v = true -> malformed_scalar ty (RLoc p) s).
+      { intros Copy. split; [exact Scalar|]. split; [exact Other|].
+        exists p,v. split; [reflexivity|]. split; [exact (proj1 (proj2 (NativeCxxUnits.load_state _ _ _ _ _ Load)))|].
+        split; [|exact Copy]. destruct (coerce _ _ _ _) as [w|] eqn:C; [|reflexivity].
+        exfalso. destruct Copy as [Empty|Own]; [exact (scalar_copy _ _ _ Scalar C Empty)|].
+        rewrite (proj1 (NativeCxxUnits.scalar_coerce _ _ _ _ _ Scalar C)) in Own. discriminate. }
+      unfold copy. destruct (copying v) eqn:Copy; [|right;right;apply Fault;now left|right;left;reflexivity].
+      destruct (owns_storage v) eqn:Own; [right;right;apply Fault;now right|].
+      cbn [ret]. rewrite scalar_initialize by exact Scalar.
+      destruct (coerce _ _ _ _); [left;eexists|right;left]; reflexivity.
+Qed.
+
+Lemma constant_total : forall sc env e, role_of e = Constant ->
+  (exists v, valued (eval sc env e) (RVal v)) \/ (forall d s, eval sc env e d s = Some Undefined).
+Proof.
+  intros * Role. assert (Ready : operand_ready env e \/ (forall d s, eval sc env e d s = Some Undefined)).
+  { pose proof (constant_shape _ Role) as Shape.
+    destruct e; try contradiction; try (left;exact I); cbn [operand_ready].
+    all: match goal with |- ?arg <> None \/ _ => destruct arg eqn:Test end;
+      [left;discriminate|right;intros;cbn [NativeCxxSemantics.eval];now rewrite Test]. }
+  destruct Ready as [Good|Bad]; [left;exact (constant_value sc env e Role Good)|now right].
+Qed.
+
+Definition always_bad u := forall d s, act u d s = Some Undefined.
+
+Lemma prepared_constant : forall sc env e m,
+  let u := value_unit refuse layout (operand_at sc env e) m in
+  kind u = Constant -> settled u \/ always_bad u.
+Proof.
+  intros sc env e [|ty] u Role; unfold u in Role |- *; rewrite unit_shape in Role |- *;
+    cbn [kind NativeCxxUnits.unit_kind operand_of] in Role.
+  - destruct (constant_total sc env e Role) as [[v Fixed]|Bad].
+    + left. exists (RVal v). intros. cbn [act operand_of]. unfold chain. now rewrite Fixed.
+    + right. intros d s. cbn [act operand_of]. unfold chain. now rewrite Bad.
+  - apply plain_parameter_role in Role as [Scalar Role]; [|discriminate].
+    destruct (constant_total sc env e Role) as [[v Fixed]|Bad].
+    2: { right. intros d s. cbn [act operand_of]. unfold chain. now rewrite Bad. }
+    destruct (pending_view (NativeCxxUnits.ByValue ty) (RVal v)) eqn:Pending.
+    + left. exists (RVal v). intros. cbn [act operand_of]. unfold chain. now rewrite Fixed,Pending.
+    + destruct (coerce layout conversion_depth ty v) as [w|] eqn:C.
+      * left. exists (RVal w). intros. cbn [act operand_of NativeCxxUnits.settle]. unfold chain.
+        now rewrite Fixed,Pending,NativeCxxUnits.into_value,scalar_initialize,C.
+      * right. intros d s. cbn [act operand_of NativeCxxUnits.settle]. unfold chain.
+        now rewrite Fixed,Pending,NativeCxxUnits.into_value,scalar_initialize,C.
+Qed.
+
+Lemma clean_name : forall sc env e d s, role_of e = Name ->
+  spent (operand_at sc env e) = [] -> NativeCxxReadOrder.inspection d s (operand_at sc env e).
+Proof.
+  intros * Role Empty. assert (Clean : moved_names e = []).
+  { cbn [operand_of spent] in Empty. destruct (moved_names e); [reflexivity|discriminate]. }
+  exact (name_reads sc env e (plain_name e Role Clean) d s).
+Qed.
+
+Lemma prepared_name : forall sc env e m d s,
+  let u := value_unit refuse layout (operand_at sc env e) m in
+  kind u = Name -> spent u = [] ->
+  NativeCxxReadOrder.inspection d s u \/
+  (exists ty r, m = NativeCxxUnits.ByValue ty /\ eval sc env e d s = Some (Returned s r) /\ malformed_scalar ty r s).
+Proof.
+  intros sc env e [|ty] d s u Role Empty; unfold u in Role,Empty |- *;
+    rewrite unit_shape in Role,Empty |- *; cbn [kind NativeCxxUnits.unit_kind spent operand_of] in Role,Empty;
+    unfold NativeCxxReadOrder.inspection; cbn [act operand_of]; unfold chain at 1 2.
+  - left. destruct (clean_name sc env e d s Role Empty) as [[r Read]|Bad]; cbn [act operand_of] in *.
+    + left. exists r. now rewrite Read.
+    + right. now rewrite Bad.
+  - apply plain_parameter_role in Role as [Scalar Role]; [|discriminate].
+    destruct (clean_name sc env e d s Role Empty) as [[r Read]|Bad]; cbn [act operand_of] in *.
+    2: { left; right. now rewrite Bad. }
+    rewrite Read. cbv beta iota. destruct (pending_view _ _) eqn:Pending; [left;left;exists r;reflexivity|].
+    cbn [NativeCxxUnits.settle]. unfold chain.
+    destruct (scalar_read ty r d s Scalar (proj2 (named_success _ _ _ _ _ _ _ Role Empty Read)))
+      as [[v Success]|[Fail|Wrong]].
+    + left;left. exists (RVal v). now rewrite Success.
+    + left;right. now rewrite Fail.
+    + right. exists ty,r. auto.
+Qed.
+
+Lemma prepared_member : forall sc env es ms u,
+  let us := argument_operands sc env es in
+  In u (prepared (value_unit refuse layout) ms us) ->
+  exists e, In e es /\
+    (u = operand_at sc env e \/
+     exists m, In (operand_at sc env e, m) (combine us ms) /\
+       u = value_unit refuse layout (operand_at sc env e) m).
+Proof.
+  intros sc env es. induction es as [|e es IH]; intros ms u us Here.
+  - destruct ms; contradiction.
+  - unfold us,argument_operands in *. cbn [roles_in] in Here |- *.
+    destruct (drops_self env e).
+    + destruct (IH ms u Here) as (a & InA & H). exists a. split; [now right|exact H].
+    + destruct ms as [|m ms].
+      * destruct Here as [<-|Rest]; [exists e;split;now left|].
+        destruct (IH [] u Rest) as (a & InA & [Raw|(k & Pair & _)]).
+        -- exists a. split; [now right|now left].
+        -- now rewrite combine_nil in Pair.
+      * destruct Here as [<-|Rest].
+        -- exists e. split; [now left|right;exists m;split;[now left|reflexivity]].
+        -- destruct (IH ms u Rest) as (a & InA & [Raw|(k & Pair & Eq)]).
+           ++ exists a. split; [now right|now left].
+           ++ exists a. split; [now right|right;exists k;split;[now right|exact Eq]].
+Qed.
+
+Lemma fixed_or_bad : forall sc env es ms,
+  let ws := prepared (value_unit refuse layout) ms (argument_operands sc env es) in
+  Forall (fun u => kind u = Constant -> settled u) ws \/
+  exists u, In u ws /\ kind u = Constant /\ always_bad u.
+Proof.
+  intros sc env es ms ws.
+  assert (Each : forall u, In u ws -> kind u = Constant -> settled u \/ always_bad u).
+  { intros u Here Role. destruct (prepared_member sc env es ms u Here) as (a & _ & [->|(m & _ & ->)]).
+    - destruct (constant_total sc env a Role) as [[v Fixed]|Bad].
+      + left. exists (RVal v). exact Fixed.
+      + right. exact Bad.
+    - now apply prepared_constant. }
+  clearbody ws. induction ws as [|u ws IH]; [left;constructor|].
+  destruct (IH (fun v H => Each v (or_intror H))) as [Rest|(v & InV & Role & Bad)].
+  - destruct (kind u) eqn:Role.
+    + destruct (Each u (or_introl eq_refl) Role) as [Fixed|Bad].
+      * left. constructor; [intros;exact Fixed|exact Rest].
+      * right. exists u. split; [now left|now split].
+    + left. constructor; [congruence|exact Rest].
+    + left. constructor; [congruence|exact Rest].
+  - right. exists v. split; [now right|now split].
+Qed.
+
+Definition wrong_scalar sc env es ms d s :=
+  exists e ty r, In e es /\ role_of e = Name /\ spent (operand_at sc env e) = [] /\
+    In (operand_at sc env e, NativeCxxUnits.ByValue ty) (combine (argument_operands sc env es) ms) /\
+    eval sc env e d s = Some (Returned s r) /\ malformed_scalar ty r s.
+
+Lemma inspect_prepared : forall sc env es ms d s,
+  let ws := prepared (value_unit refuse layout) ms (argument_operands sc env es) in
+  changing ws = false -> Forall (NativeCxxReadOrder.inspection d s) ws.
+Proof.
+  intros sc env es ms d s ws.
+  assert (Each : forall u, In u ws -> kind u <> Action -> spent u = [] ->
+    NativeCxxReadOrder.inspection d s u).
+  { intros u Here Plain Empty. destruct (prepared_member sc env es ms u Here) as (e & Input & [->|(m & Pair & ->)]).
+    - destruct (kind _) eqn:Role; [|exact (clean_name _ _ _ d s Role Empty)|contradiction].
+      destruct (constant_total sc env e Role) as [[v Fixed]|Bad]; [left;exists (RVal v);apply Fixed|right;apply Bad].
+    - destruct (kind _) eqn:Role; [| |contradiction].
+      + destruct (prepared_constant _ _ _ _ Role) as [[v Fixed]|Bad]; [left;exists v;apply Fixed|right;apply Bad].
+      + destruct (prepared_name sc env e m d s Role Empty) as [Read|(ty & r & -> & Read & Wrong)]; [exact Read|].
+        rewrite unit_shape in Role. cbn [kind NativeCxxUnits.unit_kind operand_of] in Role.
+        destruct Wrong as [_ [NotSpan _]].
+        change (NativeCxxUnits.parameter_role (role_of e) (NativeCxxUnits.ByValue ty) = Name) in Role.
+        destruct ty, (role_of e); first [discriminate Role|exact (False_rect _ (NotSpan eq_refl))]. }
+  clearbody ws. induction ws as [|u ws IH]; [intros;constructor|].
+  cbn [changing]. destruct (kind u) eqn:Role, (spent u) eqn:Empty; try discriminate; intros Quiet.
+  all: constructor; [exact (Each u (or_introl eq_refl) ltac:(congruence) Empty) |
+      exact (IH (fun v H => Each v (or_intror H)) Quiet)].
+Qed.
+
+Lemma inspect_or_wrong : forall sc env es ms d s,
+  let ws := prepared (value_unit refuse layout) ms (argument_operands sc env es) in
+  changing ws = false -> Forall (NativeCxxReadOrder.inspection d s) ws \/ wrong_scalar sc env es ms d s.
+Proof. intros sc env es ms d s ws H. left. exact (inspect_prepared sc env es ms d s H). Qed.
+
+(* Any discrepancy before entry requires an invalid literal. *)
+Theorem prepared_cases : forall A sc env es ms,
+  let us := argument_operands sc env es in
+  let ws := prepared (value_unit refuse layout) ms us in
+  interfere ws = false -> forall order run, arranged A ws order run ->
+  forall k d s, run k d s = argument_units refuse layout (Some ms) us k d s \/
+  (concerned ws <= 1 /\ exists u, In u ws /\ kind u = Constant /\ always_bad u).
+Proof.
+  intros A sc env es ms us ws Quiet order run Plan k d s.
+  rewrite argument_units_order. cbv zeta. fold ws. rewrite Quiet.
+  destruct (le_dec (concerned ws) 1) as [Count|Many].
+  - destruct (fixed_or_bad sc env es ms) as [Fixed|Bad]; [|right;now split].
+    left. apply (NativeCxxSingleAction.single_action_order _ _ _ _ Plan).
+    exact (at_most_one_action ws Count Fixed).
+  - left. apply (NativeCxxReadOrder.inspect_order _ _ _ _ Plan).
+    apply (inspect_prepared sc env es ms d s). fold ws.
+    unfold interfere in Quiet. destruct (concerned ws) as [|[|]]; first [lia|exact Quiet].
+Qed.
+
+Theorem prepared_difference : forall A sc env es ms,
+  let us := argument_operands sc env es in
+  let ws := prepared (value_unit refuse layout) ms us in
+  interfere ws = false -> forall order run, arranged A ws order run ->
+  forall k d s, run k d s <> argument_units refuse layout (Some ms) us k d s ->
+  (concerned ws <= 1 /\ exists u, In u ws /\ kind u = Constant /\ always_bad u) \/
+  (2 <= concerned ws /\ changing ws = false /\ wrong_scalar sc env es ms d s).
+Proof.
+  intros A sc env es ms us ws Quiet order run Plan k d s Diff.
+  destruct (prepared_cases A sc env es ms Quiet order run Plan k d s); [contradiction|now left].
+Qed.
+
+Corollary numbered_difference : forall sc env i es ms, modes env i es = Some ms ->
+  let ws := prepared (value_unit refuse layout) ms (argument_operands sc env es) in
+  interfere ws = false -> forall order run, arranged rv ws order run ->
+  forall d s, run (call i) d s <> eval sc env (ECall (EFunction i) es) d s ->
+  (concerned ws <= 1 /\ exists u, In u ws /\ kind u = Constant /\ always_bad u) \/
+  (2 <= concerned ws /\ changing ws = false /\ wrong_scalar sc env es ms d s).
+Proof.
+  intros sc env i es ms Modes ws Quiet order run Plan d s.
+  rewrite eval_numbered_call, Modes.
+  exact (prepared_difference rv sc env es ms Quiet order run Plan (call i) d s).
+Qed.
+
+Lemma arranged_finished : forall A us order run, arranged A us order run ->
+  forall k d s t v, run k d s = Some (Returned t v) ->
+    exists q, in_turn false order (fun _ => ret v) d s = Some (Returned q v).
+Proof.
+  intros A us order run Plan. induction Plan as [|before u after rest sub Pick IH]; intros k d s t v Done.
+  - now exists s.
+  - unfold chain in Done. destruct (act u d s) as [[q x| | |]|] eqn:One; try discriminate Done.
+    destruct (IH _ _ _ _ _ Done) as [z Next]. exists z.
+    cbn [in_turn]. unfold chain at 1. now rewrite One.
+Qed.
+
+Lemma changing_permutation : forall us vs, Permutation us vs -> changing us = changing vs.
+Proof.
+  intros us vs P. induction P as [|u us vs P IH|u v us|us vs ws P IH Q J]; [reflexivity| | |congruence].
+  - cbn [changing]. now rewrite IH.
+  - cbn [changing]. destruct (kind u), (spent u), (kind v), (spent v); reflexivity.
+Qed.
+
+(* For every heap and every order, a quiet call returns exactly when the
+   actual call does, with the same value, heap and counter. No premises about
+   types, arity, successful initialization or the continuation are needed. *)
+Theorem prepared_return : forall A sc env es ms,
+  let us := argument_operands sc env es in
+  let ws := prepared (value_unit refuse layout) ms us in
+  interfere ws = false -> forall order run, arranged A ws order run ->
+  forall k d s t v, run k d s = Some (Returned t v) <->
+    argument_units refuse layout (Some ms) us k d s = Some (Returned t v).
+Proof.
+  intros A sc env es ms us ws Quiet order run Plan k d s t v.
+  rewrite argument_units_order. cbv zeta. fold ws. rewrite Quiet.
+  pose proof (arrangement_permutation _ _ _ _ Plan) as Perm.
+  assert (Criteria : forall xs, Permutation xs ws -> forall K q x,
+    @in_turn A false xs K d s = Some (Returned q x) ->
+    run k d s = in_turn false ws k d s).
+  { intros xs P K q x Done.
+    destruct (finished_reads A xs K d s q x
+      (Permutation_Forall (Permutation_sym P) (prepared_stable sc env es ms)) Done) as [Fixed Seen].
+    unfold interfere in Quiet. destruct (concerned ws) as [|[|]] eqn:Count.
+    1-2: apply (NativeCxxSingleAction.single_action_order _ _ _ _ Plan);
+      apply at_most_one_action; [lia|exact (Permutation_Forall P Fixed)].
+    apply (NativeCxxReadOrder.inspect_order _ _ _ _ Plan).
+    exact (Permutation_Forall P (Seen (eq_trans (changing_permutation xs ws P) Quiet))). }
+  split; intros Done.
+  - destruct (arranged_finished _ _ _ _ Plan _ _ _ _ _ Done) as [q All].
+    rewrite <- (Criteria _ Perm (fun _ => ret v) q v All). exact Done.
+  - rewrite (Criteria _ (Permutation_refl ws) k t v Done). exact Done.
+Qed.
+
+Corollary numbered_return : forall sc env i es ms, modes env i es = Some ms ->
+  let ws := prepared (value_unit refuse layout) ms (argument_operands sc env es) in
+  interfere ws = false -> forall order run, arranged rv ws order run ->
+  forall d s t v, run (call i) d s = Some (Returned t v) <->
+    eval sc env (ECall (EFunction i) es) d s = Some (Returned t v).
+Proof.
+  intros sc env i es ms Modes ws Quiet order run Plan d s t v.
+  rewrite eval_numbered_call, Modes.
+  exact (prepared_return rv sc env es ms Quiet order run Plan (call i) d s t v).
 Qed.
 
 (* What a binary operator does with the results of its operands. *)

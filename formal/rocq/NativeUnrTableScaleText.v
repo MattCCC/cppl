@@ -106,10 +106,13 @@ Proof.
   assert (Put : assign false N out (V_wide (NativeCxxInteger.convert (KI 128) (x*y))) =
       Some (working (S p) (factor_memory p y M) g rs (NativeCxxInteger.convert (KI 128) (x*y)))).
   { apply NativeCxxLogic.assign_here. reflexivity. }
+  expose_source. eapply (product_order (constant_field q) (at_cell p) out x y).
+  { intro; reflexivity. } { intro; reflexivity. } { intro; reflexivity. }
+  { exact Read. } { exact Factor. } { exact X. } { exact Y. }
   expose_source.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
-  pose proof (multiply_given E N n out (enc_expression rs 0) 0 x y _ (RLoc (constant_field q))
-    (RLoc (at_cell p)) Low Root eq_refl Old Read Factor X Y Put) as Mul.
+  pose proof (multiply_reference E N (S n) out (enc_expression rs 0) 0 x y _
+    (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root eq_refl Old X Y Put) as Mul.
   eapply (passage_join _ [] _ _ _ _ (Mul _ _)).
   cbn [ends]. unfold final_cost,final_clock,final_result. rewrite Z.sub_0_r.
   destruct (fits (x*y)) eqn:Ok.
@@ -130,7 +133,7 @@ Proof.
   - expose_source. apply pass_acquire. cbn [next].
     unfold diagnostic_clock.
     change "an arithmetic constant overflows the core's integers" with constant_message.
-    destruct (serve E (S (S (S n))) 0 [Text (String.length constant_message)]).
+    destruct (serve E (S (S (S (S n)))) 0 [Text (String.length constant_message)]).
     + apply pass_drop. apply pass_drop. unwind_call.
     + expose_source. eapply (passage_join _ [] _ _ _ _
         (NativeUnrTablePathRepeat.report_reply E constant_message _ _ _ _)).

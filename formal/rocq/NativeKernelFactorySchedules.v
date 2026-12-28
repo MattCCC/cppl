@@ -26,7 +26,7 @@ Inductive scheduled_fact : expr -> rv -> exec rv -> Prop :=
     scheduled_fact e r (act (fact_arg E sc env e))
 | OrderNode : forall i es rs us order run r,
     scheduled_list es rs us ->
-    factory E M n i rs r ->
+    factory_units E M n i rs r ->
     arranged rv us order run ->
     scheduled_fact (ECall (EFunction i) es) r (run (kernel E i))
 with scheduled_list : list expr -> list rv -> list operand -> Prop :=
@@ -64,13 +64,13 @@ Proof.
   - intros e r Ready. split; [exact Ready|exact (proj2 (proj2 Ready))].
   - intros i es rs us order run r _ [Args Cs] Fn Plan. split.
     + exact (factory_supplies _ _ _ _ _ _ _ _ _ Args Fn).
-    + exact (ordered_node i rs us order run r Cs Fn Plan).
+    + exact (ordered_node i rs us order run r Cs (proj1 Fn) Plan).
   - split; constructor.
   - intros e r m es rs us _ [Source Selected] _ [Rest Cs]. split; now constructor.
 Qed.
 
 Lemma every_node_order : forall i es rs us r order,
-  scheduled_list es rs us -> factory E M n i rs r -> Permutation order us ->
+  scheduled_list es rs us -> factory_units E M n i rs r -> Permutation order us ->
   (exists run, arranged rv us order run) /\
   forall run, arranged rv us order run ->
     scheduled_fact (ECall (EFunction i) es) r (run (kernel E i)).

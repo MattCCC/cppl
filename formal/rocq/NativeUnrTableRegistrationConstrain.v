@@ -205,23 +205,25 @@ Definition finish_result E n ix coeff x :=
   let d := S (S (S n)) in
   match serve E (S (S n)) 0 entry_need with
   | Some err => (d,Thrown err)
-  | None => (S (S d),Normal (RVal (wrapped_constraint ix coeff x)))
+  | None => (S (S (S d)),Normal (RVal (wrapped_constraint ix coeff x)))
   end.
 
-Lemma finish_one : forall E M n p ix coeff extra x,
+Lemma finish_argument : forall E M n p ix coeff extra x,
   NativeCxxLogic.below n M -> fetch M p = Some (enc_expression [(ix,coeff)] 0) ->
   fits_index ix -> fits_wide coeff -> coeff <> 0%Z ->
-  fetch M extra = Some (V_wide x) -> fits_wide x ->
-  passage E [(S (S n),0,entry_need)] (Running (run_entry 463 [RLoc p;RLoc extra]) [] (State M n))
+  NativeCxxLogic.gives M extra (V_wide x) -> fits_wide x ->
+  passage E [(S (S n),0,entry_need)] (Running (run_entry 463 [RLoc p;extra]) [] (State M n))
     (Stopped (NativeUnrTableStack.returned (State M (fst (finish_result E n ix coeff x)))
       (snd (finish_result E n ix coeff x)))).
 Proof.
   intros * Low Read Fit Wide Nonzero Extra Small.
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as P.
-  source_body.
-    expose_source. eapply pass_peek; [exact Read|reflexivity|].
-    expose_source. eapply pass_load; [exact Extra|reflexivity|reflexivity|].
-    expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Small)).
+  refine (passage_join E [] _ (Running (Begin (V_wide x) _) [] (State M n)) _ _ _ _).
+  { destruct extra as [v|q|q]; cbn [NativeCxxLogic.gives] in Extra; [subst v | | contradiction].
+    all: source_body; expose_source; eapply pass_peek; [exact Read|reflexivity|].
+    2: expose_source; eapply pass_load; [exact Extra|reflexivity|reflexivity|].
+    all: expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Small));
+      apply resting. }
     apply pass_begin. expose_source. apply pass_begin.
 
     destruct range_marks as (Input & _ & First & Past & Star & Bump).
@@ -298,16 +300,18 @@ Proof.
     { unfold assign. cbn [tick born memory next s0 root member at_cell].
       rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
     rewrite NativeUnrTableTree.update_cons_eq. expose_source.
+    apply pass_order. intro argument. cbv beta. binary_arguments.
+    expose_source. eapply pass_load.
+    { cbn [tick memory]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
+      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. } { reflexivity. }
+    expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Small)).
     lazymatch goal with |- passage _ _ (Running (Invoke _ ?args _) _ ?s) _ =>
-      change args with [RLoc (NativeCxxValue.member (at_cell (S n)) F_constant); RLoc (at_cell n)]
+      change args with [RLoc (NativeCxxValue.member (at_cell (S n)) F_constant); RVal (V_wide x)]
     end.
 
     call_number 424%positive. expose_source.
     eapply pass_peek; [exact (NativeCxxLogic.fetch_here _ _ _ [PField F_constant] _)|reflexivity|].
-    expose_source. eapply pass_load.
-    { cbn [memory]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
-      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    { reflexivity. } { reflexivity. }
     expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Small)).
     apply pass_begin. expose_source.
 
@@ -350,11 +354,20 @@ Proof.
     expose_source. step_control. apply resting.
 Qed.
 
+Lemma finish_one : forall E M n p ix coeff extra x,
+  NativeCxxLogic.below n M -> fetch M p = Some (enc_expression [(ix,coeff)] 0) ->
+  fits_index ix -> fits_wide coeff -> coeff <> 0%Z ->
+  fetch M extra = Some (V_wide x) -> fits_wide x ->
+  passage E [(S (S n),0,entry_need)] (Running (run_entry 463 [RLoc p;RLoc extra]) [] (State M n))
+    (Stopped (NativeUnrTableStack.returned (State M (fst (finish_result E n ix coeff x)))
+      (snd (finish_result E n ix coeff x)))).
+Proof. intros. exact (finish_argument E M n p ix coeff (RLoc extra) x H H0 H1 H2 H3 H4 H5). Qed.
+
 Definition argument_code a p extra := [RLoc (at_cell a); RLoc p; extra].
 Definition insert_constraint (cs : list value) := [Append (RClass C_LinearConstraint) (S (List.length cs))].
 Definition constrain_result E M n a h cs g ix coeff x :=
-  let nr := S (S (S n)) in
-  let d := S (S (S (S nr))) in
+  let nr := S (S (S (S n))) in
+  let d := S (S (S (S (S nr)))) in
   match serve E nr 0 entry_need with
   | Some err => ([],State M (S nr),Thrown err)
   | None =>
@@ -373,7 +386,7 @@ Lemma constrain_one : forall E M n a h cs g p ix coeff extra x,
   fits_index ix -> fits_wide coeff -> coeff <> 0%Z ->
   NativeCxxLogic.gives M extra (V_wide x) -> fits_wide x ->
   let res := constrain_result E M n a h cs g ix coeff x in
-  passage E ((S (S (S n)),0,entry_need)::fst (fst res))
+  passage E ((S (S (S (S n))),0,entry_need)::fst (fst res))
    (Running (run_entry 459 (argument_code a p extra)) [] (State M n))
    (Stopped (NativeUnrTableStack.returned (snd (fst res)) (snd res))).
 Proof.
@@ -383,24 +396,26 @@ Proof.
   set (M1 := (n,Cell 0 (V_wide x))::M).
   assert (Read1 : fetch M1 p = Some (enc_expression [(ix,coeff)] 0)).
   { unfold M1. now rewrite NativeCxxLogic.fetch_there by lia. }
-  assert (Low1 : NativeCxxLogic.below (S n) M1).
+  assert (Low1 : NativeCxxLogic.below (S (S n)) M1).
   { unfold M1. apply NativeCxxLogic.below_cons; [eapply NativeCxxLogic.below_later; [exact Low|lia]|lia]. }
-  pose proof (finish_one E M1 (S n) p ix coeff (at_cell n) x Low1 Read1 Fit Wide Nonzero
-    (NativeCxxLogic.fetch_here _ _ _ [] _) Small) as Finish.
+  pose proof (finish_argument E M1 (S (S n)) p ix coeff (RVal (V_wide x)) x Low1 Read1 Fit Wide Nonzero
+    eq_refl Small) as Finish.
   source_body.
   expose_source. eapply pass_peek; [exact Read|reflexivity|].
   destruct extra as [v|q|q]; cbn [NativeCxxLogic.gives] in Extra; [subst v | | contradiction].
   2: expose_source; eapply pass_load; [exact Extra|reflexivity|reflexivity|].
   all: expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Small)).
-  all: apply pass_begin; expose_source.
+  all: apply pass_begin; expose_source; apply pass_order; intro order; cbv beta; binary_arguments; expose_source.
 
+  all: eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+  all: expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) Small)).
   all: lazymatch goal with |- passage _ _ (Running (Invoke ?j _ _) _ _) _ =>
     change j with 463%positive end.
-  all: eapply (passage_join E [(S (S (S n)),0,entry_need)] _ _ _ _
-    (passage_call E 463 [RLoc p;RLoc (at_cell n)] _ _ (State M1 (S n)) _ _ _
+  all: eapply (passage_join E [(S (S (S (S n))),0,entry_need)] _ _ _ _
+    (passage_call E 463 [RLoc p;RVal (V_wide x)] _ _ (State M1 (S (S n))) _ _ _
       (fun own => outside_number 463 ltac:(vm_compute; reflexivity) own _) Finish)).
   all: unfold res,constrain_result,finish_result;
-    destruct (serve E (S (S (S n))) 0 entry_need) as [err|] eqn:Serve;
+    destruct (serve E (S (S (S (S n)))) 0 entry_need) as [err|] eqn:Serve;
     cbn [fst snd ends].
   all: try solve [apply pass_drop; refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _));
       [exact I|intros; reflexivity]].
@@ -434,7 +449,7 @@ Proof.
     |reflexivity|discriminate|].
   all: expose_source.
 
-  all: destruct (serve E (S (S (S (S (S (S (S n))))))) 0 (insert_constraint cs)) as [err|] eqn:Serve2;
+  all: destruct (serve E (S (S (S (S (S (S (S (S (S n))))))))) 0 (insert_constraint cs)) as [err|] eqn:Serve2;
     cbn [snd fst]; refine (pass_acquire E _ _ _ _ [] _ _); cbn [born next];
     change [Append (RClass C_LinearConstraint) (S (List.length cs))] with (insert_constraint cs);
     rewrite Serve2.
@@ -469,7 +484,7 @@ Definition reads_row E ix coeff ns r :=
     NativeCxxLogic.below n M /\ lookup a M = Some (Cell g (around h cs)) /\
     NativeCxxLogic.gives M extra (V_wide x) /\ fits_wide x /\
     fetch M p = Some (enc_expression [(ix,coeff)] 0) /\
-    ns = (S (S (S n)),0,entry_need)::fst (fst res) /\ r = snd res /\
+    ns = (S (S (S (S n))),0,entry_need)::fst (fst res) /\ r = snd res /\
     table_path E 459 (argument_code a p extra) (State M n) ns (snd (fst res)) r.
 
 Definition reads_bounds E ix ns r :=
@@ -491,7 +506,7 @@ Proof.
      Low Old Read Fit Wide Nonzero Extra Small) as Passage.
   cbv zeta in Passage.
   set (res := constrain_result E M n a h cs g ix coeff x) in *.
-  exists ((S (S (S n)),0,entry_need)::fst (fst res)),(snd (fst res)),(snd res).
+  exists ((S (S (S (S n))),0,entry_need)::fst (fst res)),(snd (fst res)),(snd res).
   assert (Done : completed a h M n (snd (fst res)) /\
       (snd res = Normal (accepted VUnit) \/ exists err, snd res = Thrown err)).
   { unfold res,constrain_result. destruct (serve E _ _ _).
@@ -501,7 +516,7 @@ Proof.
       first [left; reflexivity|right; eexists; reflexivity]]. }
   split; [exact (proj1 Done)|]. split; [exact (proj2 Done)|].
   assert (Call : table_path E 459 (argument_code a p extra) (State M n)
-      ((S (S (S n)),0,entry_need)::fst (fst res)) (snd (fst res)) (snd res)).
+      ((S (S (S (S n))),0,entry_need)::fst (fst res)) (snd (fst res)) (snd res)).
   { intros k K. apply passage_call; [|exact Passage].
     intro own. apply outside_number. vm_compute. reflexivity. }
   split; [exact Call|]. exists M,n,a,h,cs,g,p,extra,x.
@@ -641,10 +656,10 @@ Proof.
   all: step_control; apply resting.
 Qed.
 
-Lemma multiply_top : forall E M n a z,
+Lemma multiply_width : forall width E M n a z,
   NativeCxxLogic.below n M -> lookup a M = Some (Cell 0 (V_wide 0)) ->
   fits_wide z -> fits_wide (z * -1) ->
-  table_path E 425 [RVal (V_wide z);RVal (VInt (KI 32) (-1));RLoc (at_cell a)]
+  table_path E 425 [RVal (V_wide z);RVal (VInt (KI width) (-1));RLoc (at_cell a)]
     (State M n) [] (State (update a (Cell 0 (V_wide (z * -1))) M) (S (S (S n))))
     (Normal (RVal (VBool true))).
 Proof.
@@ -681,6 +696,14 @@ Proof.
   expose_source. apply pass_leave. expose_source. apply pass_leave.
   expose_source. step_control. apply resting.
 Qed.
+
+Lemma multiply_top : forall E M n a z,
+  NativeCxxLogic.below n M -> lookup a M = Some (Cell 0 (V_wide 0)) ->
+  fits_wide z -> fits_wide (z * -1) ->
+  table_path E 425 [RVal (V_wide z);RVal (VInt (KI 32) (-1));RLoc (at_cell a)]
+    (State M n) [] (State (update a (Cell 0 (V_wide (z * -1))) M) (S (S (S n))))
+    (Normal (RVal (VBool true))).
+Proof. exact (multiply_width 32). Qed.
 
 Lemma complete_throw : forall E e M d,
   completed_path E (Unwound e [] (State M d)).
@@ -774,6 +797,8 @@ Proof.
       2: eapply pass_part; [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
       all: eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Stored)|reflexivity|expose_source].
 
+      all: rewrite (NativeCxxInteger.convert_in_kind _ _
+        (proj2 (NativeKernelLinear.wide_in_kind (Semantics.min_int (S w) sign)) ltac:(unfold fits_wide; lia))).
       all: apply resting.
     + assert (Low1 : NativeCxxLogic.below d1 M1).
       { unfold M1,s,d1. cbn [memory].
@@ -829,6 +854,8 @@ Proof.
         all: lazymatch goal with |- passage _ _ (Running (Invoke ?j _ _) _ _) _ => change j with 431%positive end.
         all: eapply (passage_join _ [] _ _ [] _ (Maximum _ _)); cbn [ends]; expose_source.
 
+        all: rewrite (NativeCxxInteger.convert_in_kind _ _
+          (proj2 (NativeKernelLinear.wide_in_kind (Semantics.max_int (S w) sign)) ltac:(unfold fits_wide; lia))).
         all: apply resting.
       * assert (Low3 : NativeCxxLogic.below d3 M3).
         { unfold M3, M2, N, d3. unfold d1 in Later.
@@ -837,7 +864,7 @@ Proof.
         set (z := Semantics.max_int (S w) sign).
         assert (Wide : fits_wide z) by (unfold fits_wide,z; lia).
         assert (Safe : fits_wide (z * -1)) by (unfold fits_wide,z; lia).
-        eapply recorded_step; [exact (multiply_top E M3 d3 (S e) z Low3
+        eapply recorded_step; [exact (multiply_width 128 E M3 d3 (S e) z Low3
           (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Wide Safe _ _)|].
         cbn [ends].
         unfold M3. rewrite NativeUnrTableTree.update_cons_eq.
@@ -856,11 +883,15 @@ Proof.
           rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell]; lia).
           exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
         eapply (recorded_step E _ _ []).
-        -- expose_source. eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old4)|reflexivity|].
+        -- expose_source. apply pass_order. intro argument. cbv beta. binary_arguments.
+           expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+           expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _
+             (proj2 (NativeKernelLinear.wide_in_kind (z * -1)) Safe)).
+           eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old4)|reflexivity|].
            expose_source. apply resting.
-        -- destruct (constrain_text E M4 d4 a h cs' g' (at_cell n) ix 1 (RLoc (at_cell (S e)))
-             (z * -1) Low4 Old4 Positive Fit ltac:(unfold fits_wide; lia)
-             ltac:(discriminate) (NativeCxxLogic.fetch_here _ _ _ [] _) Safe)
+        -- destruct (constrain_text E M4 (S d4) a h cs' g' (at_cell n) ix 1 (RVal (V_wide (z * -1)))
+             (z * -1) (NativeCxxLogic.below_later _ _ _ Low4 (Nat.le_succ_diag_r _)) Old4 Positive Fit ltac:(unfold fits_wide; lia)
+             ltac:(discriminate) eq_refl Safe)
              as (qs & [Q b] & v & (g'' & cs'' & Eq & _) & Out & Call & Upper).
            eapply recorded_step; [exact (Call _ _)|].
            cbn [memory] in Eq. subst Q. unfold M4,M2.

@@ -578,26 +578,51 @@ Proof.
   apply Forall_inv in He. destruct He as [_ [Hl _]]. cbn [body_of] in Hl. cbn [forallb clean_expr] in C. split_clean.
   pieces. apply (follows_merge refuse allowed refusal others). intros p q. apply follows_chain; [apply follows_closure; assumption | auto with runs].
 Qed.
+Lemma units_follow : forall ms us us', same_operands us us' ->
+  same_operands (prepared (value_unit refuse layout) ms us) (prepared (value_unit refuse layout) ms us').
+Proof.
+  intros ms us us' H. revert ms.
+  induction H as [|u u' us us' U H IH]; intros [|m ms]; cbn [prepared]; constructor;
+    first [exact U | exact H | apply IH | idtac].
+  destruct U as (E & X & M). rewrite !unit_shape. split; [destruct m; cbn [value_unit NativeCxxUnits.unit_kind kind]; rewrite E; reflexivity|].
+  split; [|exact M]. cbn [value_unit act].
+  apply follows_chain; [exact X|]. intros r. destruct (pending_view m r); [apply follows_ret|]. destruct m; cbn [NativeCxxUnits.settle]; [apply follows_ret|].
+  apply follows_chain; [apply follows_into; assumption | intros; apply follows_ret].
+Qed.
+Lemma follows_units : forall A modes us us' (k k' : list rv -> exec A), same_operands us us' ->
+  (forall rs, follows allowed near far (k rs) (k' rs)) ->
+  follows allowed near far (argument_units refuse layout modes us k) (argument_units refuse layout modes us' k').
+Proof.
+  intros A [ms|] us us' k k' H K; [rewrite !argument_units_order; cbv zeta | cbn [argument_units]; apply follows_operands; assumption].
+  pose proof (units_follow ms _ _ H) as S.
+  rewrite <- (same_interfere _ _ S). destruct (interfere _); [|apply follows_in_turn; assumption].
+  intros s. refine (follows_any_order _ (turn refuse (next s)) _ _ _ _ S _ (State (memory s) (Datatypes.S (next s)))).
+  intros rs. apply follows_spread; assumption.
+Qed.
+
 Lemma call_follows : forall f es, expression f -> Forall expression es -> evaluates (ECall f es).
 Proof.
   intros f es [Hf [_ Ff]] He. begin_expression.
-  assert (Args : forall k k' : list rv -> exec rv, (forall rs, follows allowed near far (k rs) (k' rs)) ->
-    follows allowed near far (operands refuse false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
-      (operands refuse false (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
-  { intros k k' K. apply follows_operands; [exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
+  assert (Args : forall modes, forall k k' : list rv -> exec rv, (forall rs, follows allowed near far (k rs) (k' rs)) ->
+    follows allowed near far (argument_units refuse layout modes (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
+      (argument_units refuse layout modes (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
+  { intros modes k k' K. apply follows_units; [exact (roles_follow es sc env env' (all_expressions _ He) C1 SE) | exact K]. }
+  assert (Kept : filter (fun e => negb (drops_self env e)) es =
+                 filter (fun e => negb (drops_self env' e)) es)
+    by (apply filter_ext_in; intros e _; rewrite (same_drops env env' e SE); reflexivity).
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i]; try exact (follows_undefined _ _ _ _).
-  - rewrite !eval_call. look_up SE; no_rule; [apply Args, A|].
+  - rewrite !eval_call. look_up SE; no_rule; [apply (Args None), A|].
     destruct (String.eqb x "std::visit"); [apply visit_follows; assumption|].
     destruct (String.eqb x "std::ranges::merge"); [apply merge_follows; assumption|].
     destruct (is_library x && negb (String.eqb x "std::string")).
-    { apply follows_type_arguments; [exact SE|]. intros us. apply Args. auto with runs. }
-    destruct (resolved N sc (TyName x targs)); no_rule. apply Args; intros rs; pieces.
-  - rewrite !eval_method. cbn [clean_expr] in C0. apply follows_chain; [apply Ff; assumption|]. intros r. apply Args. auto with runs.
+    { apply follows_type_arguments; [exact SE|]. intros us. apply (Args None). auto with runs. }
+    destruct (resolved N sc (TyName x targs)); no_rule. apply (Args None); intros rs; pieces.
+  - rewrite !eval_method. cbn [clean_expr] in C0. apply follows_chain; [apply Ff; assumption|]. intros r. apply (Args None). auto with runs.
   - rewrite !eval_arrow_method. cbn [clean_expr] in C0. apply follows_chain; [apply Ff; assumption|].
-    intros r. apply follows_chain; [auto with runs|]. intros q. apply Args. auto with runs.
-  - rewrite !eval_function. apply Args. auto with runs.
-  - rewrite !eval_member_function. cbn [clean_expr] in C0. apply follows_chain; [apply Ff; assumption|]. intros r.
-    destruct through; [apply follows_chain; [auto with runs|]; intros q|]; apply Args; auto with runs.
+    intros r. apply follows_chain; [auto with runs|]. intros q. apply (Args None). auto with runs.
+  - rewrite !eval_function, <- Kept. apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). auto with runs.
+  - rewrite !eval_member_function, <- Kept. cbn [clean_expr] in C0. apply follows_chain; [apply Ff; assumption|]. intros r.
+    destruct through; [apply follows_chain; [auto with runs|]; intros q|]; apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))); auto with runs.
 Qed.
 
 Lemma declaration_follows : forall t x i, initializer i -> executes (SDecl t x i).

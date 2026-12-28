@@ -1,3 +1,4 @@
 From CppL Require NativeKernelPairReplay.
+Print Assumptions NativeKernelPairReplay.integer_unit_end.
 Print Assumptions NativeKernelPairReplay.pair_normal.
 Print Assumptions NativeKernelPairReplay.pair_to_outcome.

@@ -38,35 +38,34 @@ Proof.
 Qed.
 
 #[local] Opaque type_target.
-Ltac admission_query order ds G L := lazymatch goal with |- wp (type_target _ _ (_ :: RLoc (at_cell ?c) :: _ :: _ :: nil)) _ _ ?s =>
+Ltac admission_query order ds G L := lazymatch goal with |- wp (type_target _ _ (_ :: RVal (VSpan _ _ _) :: _ :: _ :: nil)) _ _ ?s =>
   eapply wp_pure; [eapply (target_type _ order _ _ _ _ ds G _ L);
       [ cbn [memory next]; below_tac
       | split; [assumption | eexists; cbn [gives memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption]
-      | apply locals_span_at; do 5 eexists; split; [cbn [memory]; fetch_tac|]; split; [eassumption|];
-        split; [cbn [memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption|]; split; assumption
+      | eapply locals_span_value; [eassumption | cbn [memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption | assumption | assumption]
       | cbn [gives memory]; unfold enc_of_term; fetch_tac
       | apply (proj2 (term_fits_iff _)); assumption
       | split; [assumption | cbn [gives memory]; repeat rewrite fetch_there by (cbn [root]; lia); eassumption] ]
     | let n := fresh "n" in let u := fresh "u" in let L := fresh "L" in let Y := fresh "Y" in intros n u L Y; cbv beta in Y
     | cbv beta; intros ] end.
 
-Theorem ordered_admission : forall refuse order pa pb pc pd ds G P L M n,
-  below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
+Theorem ordered_admission_given : forall refuse order pa pb pc pd ds G P L M n,
+  below n M -> context_at M (RLoc pa) ds -> span_argument M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
   limits_at M (RLoc pd) L ->
-  pure (admission_call refuse order [RLoc pa; RLoc pb; RLoc pc; RLoc pd]) M n
+  pure (admission_call refuse order [RLoc pa; pb; RLoc pc; RLoc pd]) M n
     (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
                 (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
 Proof.
   intros refuse order pa pb pc pd ds G P L M n B Ca Lb Pc PF Ld.
   pose proof (fetch_root_below _ _ _ _ B Pc).
   destruct Ca as (Cf & rv & Fa); cbn [gives] in Fa. destruct Ld as (Lf & Fd); cbn [gives] in Fd.
-  pose proof (locals_span_at _ _ _ Lb) as Lc.
   pose proof (fetch_root_below _ _ _ _ B Fa). pose proof (fetch_root_below _ _ _ _ B Fd).
   destruct Lb as (q & first & t & before & after & Fb & Lq & Fq & Gs & Gf).
   pose proof (fetch_root_below _ _ _ _ B Fq).
   unfold admission_call, admission_program. cbv beta iota.
   lazymatch goal with |- context [type_target refuse order _] => idtac end.
-  destruct P as [T x y|T Q|T Q|Q R|Q R|Q R|]; [destruct PF as (FT & Fx & Fy); destruct T as [w s| | |] | ..].
+  destruct pb as [v|p0|p0]; cbn [gives] in Fb; [subst v| |contradiction].
+  all: destruct P as [T x y|T Q|T Q|Q R|Q R|Q R|]; [destruct PF as (FT & Fx & Fy); destruct T as [w s| | |] | ..].
   all: go.
   all: rewrite ?supported_int_sign.
   all: try (destruct (int_ty_ok w s) eqn:Hw; cbn [negb]).
@@ -87,9 +86,19 @@ Proof.
   all: try (leave; cbv beta; left; split; [reflexivity | exact Hw]).
 Qed.
 
+Theorem ordered_admission : forall refuse order pa pb pc pd ds G P L M n,
+  below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
+  limits_at M (RLoc pd) L ->
+  pure (admission_call refuse order [RLoc pa; RLoc pb; RLoc pc; RLoc pd]) M n
+    (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
+                (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
+Proof.
+  intros refuse order pa pb. exact (ordered_admission_given refuse order pa (RLoc pb)).
+Qed.
+
 Theorem selected_admission : forall order,
   admission_contract (fun E => admission_call E order).
-Proof. intros order E. exact (ordered_admission E order). Qed.
+Proof. intros order E. exact (ordered_admission_given E order). Qed.
 
 Theorem queried_system : forall order,
   system_with (fun E => admission_call E order).

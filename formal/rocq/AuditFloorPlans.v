@@ -1,5 +1,6 @@
 From CppL Require NativeKernelFloorPlans.
 Print Assumptions NativeKernelFloorPlans.original_floor.
+Print Assumptions NativeKernelFloorPlans.raw_floor.
 Print Assumptions NativeKernelFloorPlans.permuted_floor.
 Print Assumptions NativeKernelFloorPlans.floor_machine.
 Print Assumptions NativeKernelFloorPlans.floor_exact.

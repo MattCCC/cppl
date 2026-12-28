@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrArgumentPositions
   NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferDispatch
   NativeUnrBufferPremiseText NativeUnrBufferBindings NativeUnrBufferControl
-  NativeUnrBufferExpressions NativeUnrBufferStatements.
+  NativeUnrBufferExpressions NativeUnrBufferStatements NativeUnrBufferOperands.
 From CppL Require NativeUnrRun NativeUnrSource NativeUnrLibrary NativeUnrMarksSurvey
   NativeUnrBufferSelector NativeUnrBufferDirect NativeKernelGuardEntry NativeKernelGuardWalks.
 Import ListNotations.
@@ -84,8 +84,11 @@ Proof.
   intros * Size Fifth Test Names Bound ProofAt K k Ret.
   pose proof (at_env check_scope env _ Names (list_scope_checked _ Test)) as Values.
   unfold evaluated. cbn [Text.eval].
-  apply (source_position _ (scoped K closed) 4 public _ _ _ _ _ _
+  apply (source_unit_position _ _ _ _ _ (scoped K closed) 4 public _ _ _ _ _ _
     I (fun _ H => H) (fun _ H => H)).
+  - intros j r h Next. exact (passing_scope _ _ _ _ K h Next).
+  - intro Full. rewrite (kept_roles _ _ _ _ Full).
+    exact (proof_kept _ es _ Size Fifth (fun _ E => ltac:(discriminate E))).
   - intros e Here h Next. exact (proj1 (Forall_forall _ _) Values e Here _ h Next).
   - intros e Hit h Next. rewrite Fifth in Hit. injection Hit as <-.
     rewrite (NativeUnrBufferDirect.eval_bound check_scope env "proof" p eq_refl Bound).

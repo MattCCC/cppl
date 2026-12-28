@@ -18,3 +18,4 @@ Print Assumptions NativeKernelFieldScheduleAudit.field_replay_exact.
 Print Assumptions NativeKernelFieldScheduleAudit.immediate_attainable.
 Print Assumptions NativeKernelFieldScheduleAudit.delayed_attainable.
 Print Assumptions NativeKernelFieldScheduleAudit.delayed_field_witness.
+Print Assumptions NativeKernelFieldOrigins.field_modes.

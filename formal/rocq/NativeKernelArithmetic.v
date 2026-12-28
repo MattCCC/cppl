@@ -6,11 +6,14 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelInterface NativeKernelPolynomials.
 From CppL Require Import NativeCxxDepth NativeCxxProgramDepth NativeKernelSizes.
 From CppL Require NativeComparatorLaws NativeTermIdentity NativeTermOrder.
+From CppL Require NativeKernelFactSteps.
 From CppL Require Export NativeKernelPredicates.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 #[local] Unset Lia Cache.
+(* Copy the operand object without expanding the representation of every field. *)
+#[local] Ltac whole v ::= lazymatch v with enc_ty _ => idtac | enc_of_term _ => idtac | enc_of_prop _ => idtac | VVec _ _ => idtac | VObj _ _ => idtac end.
 Local Open Scope nat_scope.
 
 #[local] Hint Resolve inlined_term_literal inlined_term_primitive inlined_is_arithmetic inlined_arity : inlined_functions.
@@ -27,6 +30,22 @@ Proof.
   pose proof (Z.pow_le_mono_r 2 (Z.of_nat (S w) - 1) 64 ltac:(lia) ltac:(lia)).
   pose proof (Z.pow_pos_nonneg 2 (Z.of_nat (S w) - 1) ltac:(lia) ltac:(lia)). numerals. destruct s; lia.
 Qed.
+
+(* The primitive call can read a field and move a vector. Constants commute
+   with the other argument. For two dependent units, join identical return
+   values and stores only after checking every turn. *)
+Ltac arithmetic_run :=
+  run';
+  repeat lazymatch goal with
+  | |- wp (fun d s => NativeCxxOperands.in_any_order _ _ _ d _) _ _ _ =>
+    first [ single_units; run'
+          | eapply NativeKernelFactSteps.wp_argument_result;
+              [ solve [evaluate_units; run';
+                       first [cbn [memory next]; split; [reflexivity | split; [reflexivity | lia]]
+                             | leave; first [assumption | reflexivity]]]
+              | let j := fresh "j" in let L := fresh "L" in intros j L; cbv beta iota; run' ]
+          | evaluate_units; run' ]
+  end.
 
 Section Terms.
 Hypothesis describe_ok : describe_type_refines.
@@ -53,7 +72,9 @@ Proof using describe_ok.
   all: numerals; enter; repeat bind.
   all: go'.
   all: cbn [In] in O; destruct O as [<- | [<- | [<- | []]]]; cbn [op_number] in *.
-  all: abstract (run'; repeat (stable_flag; run'); leave; unfold yields; unfold Normalize.fits;
+  all: abstract (arithmetic_run;
+    repeat lazymatch goal with |- wp (NativeCxxOperands.steady [] _) _ _ _ => stable_flag; arithmetic_run end;
+    leave; unfold yields; unfold Normalize.fits;
     repeat match goal with L : lit_value _ _ _ = _ |- _ => rewrite L; clear L end;
     cbn [op_eqb negb andb]; unfold tlt; rewrite ?representable_machine in * by lia;
     repeat match goal with D : ?c = true |- context [?c] => rewrite D | D : ?c = false |- context [?c] => rewrite D end;
@@ -73,7 +94,7 @@ Proof.
     [| assert (Nat.eqb w 0 = false) by (apply Nat.eqb_neq; lia); assert (int_ok w = true) by (apply machine_ok; lia)];
     term_view x X;
     repeat match goal with E : enc_of_term ?t = VObj _ _ |- context [enc_of_term ?t] => rewrite E in * end;
-    known_bounds; shapes; numerals; enter; repeat bind; run'.
+    known_bounds; shapes; numerals; enter; repeat bind; arithmetic_run.
   all: leave; unfold yields;
     repeat match goal with E : enc_of_term _ = VObj _ _ |- _ => try rewrite <- E in *; clear E end;
     repeat match goal with L : literal_term ?x = false |- _ => destruct x; try discriminate L; clear L end;
@@ -120,14 +141,14 @@ Proof.
           assert (Nt : nth_error (enc_of_term f :: map enc_of_term k') (S j) = Some (enc_of_term t))
             by (cbn [nth_error]; rewrite nth_error_map, Et; reflexivity);
           pose proof (every_nth _ _ _ _ _ Hk (Et : nth_error (f :: k') (S j) = Some t)) as Ht;
-          pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
-       | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
+          pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; arithmetic_run
+       | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; arithmetic_run
        | destruct (nth_error k' j) as [t|] eqn:Et; [|apply nth_error_None in Et; lia];
           assert (Nt : nth_error (enc_of_term f :: map enc_of_term k') (S j) = Some (enc_of_term t))
             by (cbn [nth_error]; rewrite nth_error_map, Et; reflexivity);
           pose proof (every_nth _ _ _ _ _ Hk (Et : nth_error (f :: k') (S j) = Some t)) as Ht;
-          pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run'
-       | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; run' ].
+          pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; arithmetic_run
+       | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; arithmetic_run ].
   all: subst acc; first
     [ exists (List.length k' - S j)%nat; split; [lia|]; exists (S j); do 2 eexists; split; [reflexivity|]; split; [lia|]; split;
       [| rewrite (firstn_snoc k' j t Et), rmul_snoc, enc_term_prim; cbn [map];

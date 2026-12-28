@@ -1,3 +1,5 @@
 From CppL Require NativeKernelConversionLists.
 Print Assumptions NativeKernelConversionLists.less_list_spec.
+Print Assumptions NativeKernelConversionLists.less_parameter.
+Print Assumptions NativeKernelConversionLists.trunc_parameter.
 Print Assumptions NativeKernelConversionLists.trunc_list_spec.

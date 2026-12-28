@@ -60,3 +60,22 @@ Proof.
   destruct A as (p & -> & -> & Fit), D as (q & -> & -> & Good).
   exact (construct_equality E t T p q M j (below_later _ _ _ B Le) Read Ty Fit Good).
 Qed.
+
+(* A returned proposition or term already has its parameter type.  Preserve
+   every non-normal exit and the entire state of a normal exit. *)
+Lemma checked_value_unit : forall A E M n u (x : option A) enc fit C,
+  (forall a, coerce kernel_layout conversion_depth (RClass C) (enc a) = Some (enc a)) ->
+  (forall a vs, enc a <> VInit vs) ->
+  checked_operand M n u x enc fit ->
+  checked_operand M n (value_unit E kernel_layout u (NativeCxxUnits.ByValue (RClass C))) x enc fit.
+Proof.
+  intros * Fixed Plain Run j Le.
+  destruct (Run j Le) as [[q r|q e| |] [[d End] Good]]; try contradiction.
+  - exists (Returned q r). split; [|exact Good].
+    destruct Good as (_ & _ & a & _ & -> & _). exists d. intros h H.
+    cbn [value_unit NativeCxxUnits.unit_of act]. unfold chain at 1. rewrite (End h H).
+    cbv beta iota zeta delta [NativeCxxUnits.settle chain].
+    rewrite NativeCxxUnits.into_value, (NativeCxxUnits.initialize_plain _ _ _ _ (Plain a)), Fixed. reflexivity.
+  - exists (Raised q e). split; [|exact Good]. exists d. intros h H.
+    cbn [value_unit NativeCxxUnits.unit_of act]. unfold chain at 1. now rewrite (End h H).
+Qed.

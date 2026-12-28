@@ -56,8 +56,8 @@ Definition after_constant id f :=
 
 Theorem constant_return : forall id f i es, In (i,es) (constant_sites id f) ->
   forall E env M n t v p F, below n M -> fmt_read env M p F ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    (scope_of f) env (ECall (EFunction i) es)) (State M n) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+      (scope_of f) env None i es) (State M n) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

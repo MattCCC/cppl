@@ -385,6 +385,71 @@ Qed.
    trace covers construction of the key and the table call. In particular
    all exceptions from the comparator or row allocation resume with the
    registered vector and a table ready for the next operation. *)
+(* The comparison results are the ones from the physical lookup.
+   Retaining them lets clients justify the exact rank of a fresh row. *)
+Definition registration_search E A B op j cq t key M c p g res ns h r :=
+  let kv := NativeKernelLinearValues.enc_key key in
+  let ks := Auto (at_cell (next A)) in
+  let x := entering_table [HLoc (Slot (at_cell cq)); HVal kv; HVal (VBool true)]
+    (HStore (State [] (S c)) A B op j) in
+  exists labels,
+    NativeUnrTablePickedPolicy.search_result ks (eq (Some kv)) t labels res /\
+    NativeUnrTablePickedWalk.picked_walk E ks t (held_key key c M) p (at_cell c) g (S c) x
+      (labels ++ noting ns) (lands TReturn [] h r).
+
+Theorem registered_walk : forall i initial start sigma own qs a cq A B op j gq t dt g key k K M c pending,
+  let p := divisions_field a in
+  let site := Site p cq A B op j in
+  argument_endpoint i initial start sigma own qs site gq t dt g key k K M c (Normal (RVal VUnit)) ->
+  NativeKernelLinearValues.key_fits key -> registered a t M (S pending) ->
+  forall base,
+  exists prefix entry ns res d h r t' dt' N g' f r' u tau fs es saved,
+    let E := actual i in
+    let y := invoked E sigma p (NativeKernelLinearValues.enc_key key) k K own entry in
+    let b := next (client h) in
+    let site' := stored_at p cq h in
+    let back := response_point E tau own (at_clock saved b) k K r' (f - b) in
+    let final := response_point E tau own (at_clock saved f) k K r' 0 in
+    let dst := (tau, ends k K (State N f) r') in
+    let delay := List.repeat Tick (f - b) in
+    let events := es ++ exit_event r :: delay in
+    host_walk initial prefix y /\ requests prefix = qs /\
+    walk segment event segment_step (AtSite site y) (es ++ [exit_event r]) (AtClient site' back) /\
+    host_walk back delay final /\
+    through_call i start (table_reply i u) (prefix ++ fs) dst /\
+    NativeUnrTableTurns.outside (S c) f base u /\
+    Forall NativeUnrTarget.defined events /\ requests events = requests fs /\
+    (forall F e, caused F fs e -> caused F events e) /\
+    division_change E t (division_row key) p M g res d ns t' N g' b f r' /\
+    client_at i final dst /\ linked site' (at_clock saved f) gq t' dt' g' /\
+    registered a t' N pending /\ (depth t' < 2 ^ 28)%Z /\
+    registration_search E A B op j cq t key M c p g res ns h r.
+Proof.
+  intros i initial start sigma own qs a cq [A n] [B m] op j gq t dt g key k K M c pending
+    p site (pre & old & Costs & Get & Before & Client & Link & Map & _) Fit Prior base.
+  destruct Link as (Table & Bl & Rows & Keys & _ & Own).
+  pose proof (registered_depth _ _ _ _ _ _ _ Table Prior) as Depth.
+  assert (Low : NativeCxxLogic.below c M).
+  { exact (running_below i sigma own old (Invoke 136 (division_args p key) k) K M c Client). }
+  destruct (divisions_picks i A n B m op j cq gq t dt key M c p g Table Bl Depth Rows Keys Fit Low Map Own base)
+    as (labels & ns & res & d & h & r & t' & dt' & N & g' & f & r' & u & W & Search &
+        Change & Out & _ & _ & _ & _ & _ & _ & _ & _ & Continue).
+  destruct (Continue sigma k K own old Client)
+    as (fs & tau & es & saved & _ & Through & _ & Run & Delay & Defined & Paid &
+        _ & Caused & _ & Last & _ & Next).
+  pose proof (registered_change _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Prior) as Count.
+  exists pre,old,ns,res,d,h,r,t',dt',N,g',f,r',u,tau,fs,es,saved.
+  split; [exact Get|]. split; [exact Costs|].
+  split; [exact Run|]. split; [exact Delay|]. split.
+  - apply keep_course.
+    + eapply course_app; [exact (proj1 (Before u))|exact (proj1 Through)].
+    + destruct r'; intros [Bad|Bad]; discriminate.
+  - split; [exact Out|]. split; [exact Defined|]. split; [exact Paid|].
+    split; [exact Caused|]. split; [exact Change|]. split; [exact Last|]. split; [exact Next|].
+    split; [exact Count|]. split; [exact (registered_depth _ _ _ _ _ _ _ (proj1 Next) Count)|].
+    exists labels. exact (conj Search W).
+Qed.
+
 Theorem registered_picks : forall i initial start sigma own qs a cq A B op j gq t dt g key k K M c pending,
   let p := divisions_field a in
   let site := Site p cq A B op j in
@@ -412,28 +477,15 @@ Theorem registered_picks : forall i initial start sigma own qs a cq A B op j gq 
     client_at i final dst /\ linked site' (at_clock saved f) gq t' dt' g' /\
     registered a t' N pending /\ (depth t' < 2 ^ 28)%Z.
 Proof.
-  intros i initial start sigma own qs a cq [A n] [B m] op j gq t dt g key k K M c pending
-    p site (pre & old & Costs & Get & Before & Client & Link & Map & _) Fit Prior base.
-  destruct Link as (Table & Bl & Rows & Keys & _ & Own).
-  pose proof (registered_depth _ _ _ _ _ _ _ Table Prior) as Depth.
-  assert (Low : NativeCxxLogic.below c M).
-  { exact (running_below i sigma own old (Invoke 136 (division_args p key) k) K M c Client). }
-  destruct (divisions_picks i A n B m op j cq gq t dt key M c p g Table Bl Depth Rows Keys Fit Low Map Own base)
-    as (labels & ns & res & d & h & r & t' & dt' & N & g' & f & r' & u & W & _ &
-        Change & Out & _ & _ & _ & _ & _ & _ & _ & _ & Continue).
-  destruct (Continue sigma k K own old Client)
-    as (fs & tau & es & saved & _ & Through & _ & Run & Delay & Defined & Paid &
-        _ & Caused & _ & Last & _ & Next).
-  pose proof (registered_change _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Prior) as Count.
-  exists pre,old,ns,res,d,h,r,t',dt',N,g',f,r',u,tau,fs,es,saved.
-  split; [exact Get|]. split; [exact Costs|].
-  split; [exact Run|]. split; [exact Delay|]. split.
-  - apply keep_course.
-    + eapply course_app; [exact (proj1 (Before u))|exact (proj1 Through)].
-    + destruct r'; intros [Bad|Bad]; discriminate.
-  - split; [exact Out|]. split; [exact Defined|]. split; [exact Paid|].
-    split; [exact Caused|]. split; [exact Change|]. split; [exact Last|]. split; [exact Next|].
-    split; [exact Count|]. exact (registered_depth _ _ _ _ _ _ _ (proj1 Next) Count).
+  intros i initial start sigma own qs a cq A B op j gq t dt g key k K M c pending
+    p site Args Fit Count base.
+  destruct (registered_walk i initial start sigma own qs a cq A B op j gq t dt g key k K M c pending
+    Args Fit Count base) as (prefix & entry & ns & res & d & h & r & t' & dt' & N & g' & f & r' &
+    u & tau & fs & es & saved & Head & Price & Path & Tail & Through & Out & Safe & Costs & Cause &
+    Change & Next & Link & Kept & Depth & _).
+  exists prefix,entry,ns,res,d,h,r,t',dt',N,g',f,r',u,tau,fs,es,saved.
+  exact (conj Head (conj Price (conj Path (conj Tail (conj Through (conj Out (conj Safe
+    (conj Costs (conj Cause (conj Change (conj Next (conj Link (conj Kept Depth))))))))))))).
 Qed.
 
 (* A change below the vector can change elements but not its size.

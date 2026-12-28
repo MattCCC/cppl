@@ -69,6 +69,8 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: fold_built T A; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: restated_exists; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
+  all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
+  all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   use_decisions; repeat match goal with E : encode_native_type _ = encode_native_type _ |- _ => apply native_ty_injective in E; subst end.
   repeat match goal with E : prop_of_native (NEx (encode_native_type ?T) (native_of_prop ?B)) = Some _ |- _ =>
     change (NEx (encode_native_type T) (native_of_prop B)) with (native_of_prop (PEx T B)) in E;

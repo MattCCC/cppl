@@ -51,8 +51,8 @@ Qed.
 Theorem cast_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M n t v, below n M -> cast_ready id f (i,es) env (State M n) ->
-  ends (eval kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
-    (scope_of f) env (ECall (EFunction i) es)) (State M n) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M n) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

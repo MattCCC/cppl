@@ -4,7 +4,9 @@ Print Assumptions NativeUnrTableRegistrationHost.replace_client
   NativeUnrTableRegistrationHost.project_walk
   NativeUnrTableRegistrationHost.evaluated_report
   NativeUnrTableRegistrationHost.guarded_report
+  NativeUnrTableRegistrationHost.invoke_bound_report
   NativeUnrTableRegistrationHost.invoke_bound_host
+  NativeUnrTableRegistrationHost.bound_terms_report
   NativeUnrTableRegistrationHost.bound_with_terms
   NativeUnrTableRegistrationHost.paired_single_call
   NativeUnrTableRegistrationHost.singleton_projection

@@ -3,4 +3,5 @@ Print Assumptions NativeKernelIndependentQuantifiers.body_agreement.
 Print Assumptions NativeKernelIndependentQuantifiers.ordered_body_trial.
 Print Assumptions NativeKernelIndependentQuantifiers.independent_quantifiers.
 Print Assumptions NativeKernelIndependentQuantifiers.independent_checked.
+Print Assumptions NativeKernelIndependentQuantifiers.independent_prepared.
 Print Assumptions NativeKernelIndependentQuantifiers.independent_plans.

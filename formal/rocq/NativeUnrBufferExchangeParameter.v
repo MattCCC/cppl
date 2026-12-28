@@ -25,7 +25,10 @@ Proof.
   { intros code. pose proof (@variant_number with_closures unobserved 503 code eq_refl) as Q.
     unfold call_number in Q. repeat (apply andb_prop in Q as [Q _]).
     unfold ordinary in Q. rewrite Bool.negb_true_iff, orb_false_iff in Q. exact (proj1 Q). }
-  cbn [evaluated Text.eval Text.roles_in].
+  assert (Mode : modes_for (param_kinds kernel_tables) 503
+    (filter (fun e => negb (Text.drops_self env e)) [EId "annotation" []]) = None).
+  { cbn [filter]. destruct (negb _); reflexivity. }
+  cbn [evaluated Text.eval Text.roles_in]. rewrite Mode. unfold Text.parameter_units.
   unfold L.operands. destruct (_ && _); [destruct (existsb _ _); [destruct (Nat.leb _ _)|]|];
     try exact I.
   all: unfold Text.drops_self; destruct (assoc "annotation" env) as [[| | | |]|] eqn:Link;
@@ -44,7 +47,10 @@ Lemma index_head : forall sc env a k,
   unmarked_start (evaluated sc env (ECall (EFunction 304) [first_argument;EId "type" []]) k).
 Proof.
   intros * Binding. destruct (ordinary_operands sc env) as [Plain Untabled].
-  cbn [evaluated Text.eval Text.roles_in first_argument]. rewrite Plain,Untabled.
+  assert (Mode : modes_for (param_kinds kernel_tables) 304
+    (filter (fun e => negb (Text.drops_self env e)) [first_argument;EId "type" []]) = None).
+  { cbn [filter]. destruct (negb _); destruct (negb _); vm_compute; reflexivity. }
+  cbn [evaluated Text.eval Text.roles_in first_argument]. rewrite Plain,Untabled,Mode. unfold Text.parameter_units.
   unfold L.operands. destruct (_ && _); [destruct (existsb _ _); [destruct (Nat.leb _ _)|]|];
     try exact I.
   all: cbn [Text.drops_self L.in_turn L.act L.sequel Text.operand_of];

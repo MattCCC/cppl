@@ -61,18 +61,62 @@ Proof.
   - exact (inner_agreement E _ _ _ _ _ _ _ _ _ _ triple Resolve Local).
 Qed.
 
-Theorem quant_exact : forall id f k es,
+Theorem quant_raw_exact : forall id f k es,
   In (id,f) kernel_functions -> In (k,es) (quant_calls id f) ->
   forall E env N j, quant_inputs es env N ->
     forall order run, arranged rv (entry_roles E (kernel E) f env es) order run ->
-    forall o, ends (recursive_source E (scope_of f) env k es) (State N j) o <->
+    forall o, ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+      (kernel E) (scope_of f) env None k es) (State N j) o <->
     ends (run (kernel E k)) (if free false (entry_roles E (kernel E) f env es)
       then NativeCxxOrderBridge.begun (entry_roles E (kernel E) f env es) (State N j) else State N j) o.
 Proof.
   intros * Owner Site E env N j Inputs order run Plan o.
-  unfold recursive_source. rewrite eval_function.
   exact (same_depth_exits _ _ _ _ (quant_at_site id f k es Owner Site E env N j Inputs)
     order run Plan (kernel E k) o).
+Qed.
+
+Definition prepared_quant E sc env k es :=
+  let us := fact_args E sc env es in
+  match modes_for (param_kinds kernel_tables) k (filter (fun e => negb (drops_self env e)) es) with
+  | Some modes => prepared (value_unit E kernel_layout) modes us
+  | None => us
+  end.
+
+Lemma quant_named_units : forall x E sc env M a i w s triple,
+  moving_local x env M a i w s ->
+  prepared_quant E sc env (quant_inner triple) [quant_first triple;moving_expr x] =
+    quant_units x E sc env triple.
+Proof.
+  intros * Local. unfold prepared_quant.
+  rewrite (moving_roles x E sc env M a i w s triple Local).
+  destruct triple; [|reflexivity].
+  destruct (named_cell E sc env M "t" a ltac:(discriminate) (proj1 (proj1 Local))) as [Keep _].
+  cbn [filter quant_first]. now rewrite Keep.
+Qed.
+
+(* For each of the four text sites the machine and every order of its
+   parameter units have exactly the same exits, including exceptions. *)
+Theorem quant_exact : forall id f k es,
+  In (id,f) kernel_functions -> In (k,es) (quant_calls id f) ->
+  forall E env N j, quant_inputs es env N ->
+    forall order run, arranged rv (prepared_quant E (scope_of f) env k es) order run ->
+    forall o, ends (recursive_source E (scope_of f) env k es) (State N j) o <->
+    ends (run (kernel E k)) (State N (S j)) o.
+Proof.
+  intros * Owner Site E env N j (x & e & M & a & i & g & w & s & P & Eq & -> & Local) order run Plan o.
+  apply (same_tail_ends _ (State (quant_heap M i g P) j) _
+    (fun d st => run (kernel E k) d (State (memory st) (S (next st))))).
+  exists 0. intros d _. cbn [memory next].
+  destruct (quant_shape id f k es Owner Site) as [[[-> ->]|[triple [-> ->]]] [_ Resolve]];
+    injection Eq as _ <-.
+  - rewrite (quant_named_units "inner" E _ env M a i w s false Local) in Plan.
+    rewrite (quant_prepared "inner" ltac:(discriminate) E _ env M (S j) a i g w s P false
+      Resolve Local order run Plan).
+    exact (quant_source_unit "inner" ltac:(discriminate) E _ env M j a i g w s P false Resolve Local d).
+  - rewrite (quant_named_units "p" E _ env M a i w s triple Local) in Plan.
+    rewrite (quant_prepared "p" ltac:(discriminate) E _ env M (S j) a i g w s P triple
+      Resolve Local order run Plan).
+    exact (quant_source_unit "p" ltac:(discriminate) E _ env M j a i g w s P triple Resolve Local d).
 Qed.
 
 Definition quant_body id f := scale_body id f ++ quant_sites id f.
@@ -110,7 +154,8 @@ Qed.
 Theorem quant_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M j t v, below j M -> quant_ready id f (i,es) env (State M j) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\

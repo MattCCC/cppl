@@ -1,7 +1,9 @@
 From CppL Require NativeKernelLinearSystem.
 Print Assumptions NativeKernelLinearSystem.admit_at.
+Print Assumptions NativeKernelLinearSystem.admit_at_given.
 Print Assumptions NativeKernelLinearSystem.fact_at.
 Print Assumptions NativeKernelLinearSystem.locals_span_at.
+Print Assumptions NativeKernelLinearSystem.locals_span_value.
 Print Assumptions NativeKernelLinearSystem.match_not_lit.
 Print Assumptions NativeKernelLinearSystem.supported_int_sign.
 

@@ -128,10 +128,52 @@ Proof.
   exact (replay_prediction _ _ _ _ _ _ _ (Runs _ (or_introl eq_refl)) (Runs m Plan) Done).
 Qed.
 
+(* The old permutation theorem is about operand actions.  Initializing a parameter
+   can copy, move or convert before dispatch.  Keep the raw experiment explicit,
+   with the real evaluator as the action of each operand and of the callee. *)
+Definition raw_row_source E f env i es :=
+  operands E false (entry_roles E (kernel E) f env es) (kernel E i).
+
+Definition raw_choice E f env i es (m : exec rv) :=
+  m = raw_row_source E f env i es \/
+  exists order run, arranged rv (entry_roles E (kernel E) f env es) order run /\
+    m = NativeCxxOrderBridge.begun_run (entry_roles E (kernel E) f env es) run (kernel E i).
+
+Lemma raw_occurs : forall E f env i es s t r,
+  ends (raw_row_source E f env i es) s (Returned t r) ->
+  exists order run, arranged rv (entry_roles E (kernel E) f env es) order run /\
+    ends (NativeCxxOrderBridge.begun_run (entry_roles E (kernel E) f env es) run (kernel E i))
+      s (Returned t r).
+Proof.
+  intros * [h End]. set (us := entry_roles E (kernel E) f env es).
+  destruct (free false us) eqn:Free.
+  - destruct (NativeCxxOrderBridge.operands_arranged rv E us (kernel E i) s
+      (proj1 (NativeCxxOrderBridge.free_unspent _) Free)) as (order & run & Plan & Eq).
+    exists order,run. split;[exact Plan|]. exists h. intros d Ge.
+    unfold NativeCxxOrderBridge.begun_run,NativeCxxOrderBridge.started. rewrite Free,<- Eq. apply End,Ge.
+  - exists us,(in_turn false us). split; [apply source_order|]. exists h. intros d Ge.
+    unfold NativeCxxOrderBridge.begun_run,NativeCxxOrderBridge.started. rewrite Free.
+    pose proof (raw_return _ E us (passive_arguments kernel_names kernel_global kernel_layout E
+      kernel_tables (kernel E) (scope_of f) env es) (kernel E i) d s t r (End d Ge)) as Run.
+    rewrite Free in Run. exact Run.
+Qed.
+
+Lemma raw_prediction : forall E f env M j i es,
+  outer_prediction E f env M j i es ->
+  forall t r, ends (raw_row_source E f env i es) (State M j) (Returned t r) ->
+  forall m, raw_choice E f env i es m -> replayed t r (State M j) m.
+Proof.
+  intros * [p Runs] t r Done m [->|Plan];[exact (replay_source _ _ _ _ Done)|].
+  destruct (raw_occurs _ _ _ _ _ _ _ _ Done) as (order & run & Arr & End).
+  exact (replay_prediction _ _ _ _ _ _ _
+    (Runs _ (or_intror (ex_intro _ order (ex_intro _ run (conj Arr eq_refl)))))
+    (Runs _ (or_intror Plan)) End).
+Qed.
+
 Theorem ordered_replay : forall E f env M j i es,
   returned_in_order E f env M j i es ->
-  forall t r, ends (row_source E f env i es) (State M j) (Returned t r) ->
-  forall m, outer_choice E f env i es m -> replayed t r (State M j) m.
+  forall t r, ends (raw_row_source E f env i es) (State M j) (Returned t r) ->
+  forall m, raw_choice E f env i es m -> replayed t r (State M j) m.
 Proof.
   intros * Orders t r Source m [->|(order & run & Plan & ->)];apply replay_source.
   - exact Source.
@@ -203,8 +245,8 @@ Proof.
 Qed.
 
 Definition argument_replay E f env M n i es :=
-  forall t r, ends (row_source E f env i es) (State M n) (Returned t r) ->
-    forall m, outer_choice E f env i es m -> replayed t r (State M n) m.
+  forall t r, ends (raw_row_source E f env i es) (State M n) (Returned t r) ->
+    forall m, raw_choice E f env i es m -> replayed t r (State M n) m.
 
 Theorem every_direct_site : forall id f i es,
   In (id,f) kernel_functions -> In (i,es) (body_sites f) ->
@@ -219,7 +261,7 @@ Proof.
   - left. split;[exact R|]. intros E env M j B Ready.
     exact (ordered_replay _ _ _ _ _ _ _ (Orders E env M j B Ready)).
   - right. split;[exact C|]. intros E env M j B Ready.
-    exact (replay_outer _ _ _ _ _ _ _ (checked_outer_prediction id f i es E env M j Owner Site B Ready)).
+    exact (raw_prediction _ _ _ _ _ _ _ (checked_outer_prediction id f i es E env M j Owner Site B Ready)).
 Qed.
 
 Theorem site_replay : forall id f i es E env M n,
@@ -230,12 +272,12 @@ Proof.
   - refine (ordered_replay E f env M n i es _). intros t r.
     exact (returning_order id f i es Owner E env M n t r Fresh Returns).
   - pose proof (proj2 (NativeKernelReturningSites.classified_member id f (i,es)) (or_intror Member)) as Site.
-    exact (replay_outer _ _ _ _ _ _ _ (checked_outer_prediction id f i es E env M n Owner Site Fresh Ready)).
+    exact (raw_prediction _ _ _ _ _ _ _ (checked_outer_prediction id f i es E env M n Owner Site Fresh Ready)).
 Qed.
 
 Theorem every_permutation : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
-  ends (row_source E f env i es) (State M n) (Returned t r) ->
+  ends (raw_row_source E f env i es) (State M n) (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -250,7 +292,7 @@ Qed.
 
 Theorem site_value : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
-  ends (row_source E f env i es) (State M n) (Returned t r) ->
+  ends (raw_row_source E f env i es) (State M n) (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   forall order run, arranged rv us order run ->
   forall u y, ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) (Returned u y) ->
@@ -264,7 +306,7 @@ Qed.
 
 Theorem site_exception : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
-  ends (row_source E f env i es) (State M n) (Returned t r) ->
+  ends (raw_row_source E f env i es) (State M n) (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   forall order run, arranged rv us order run ->
   forall u e, ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) (Raised u e) ->
@@ -278,7 +320,7 @@ Qed.
 
 Theorem site_defined : forall id f i es E env M n t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
-  ends (row_source E f env i es) (State M n) (Returned t r) ->
+  ends (raw_row_source E f env i es) (State M n) (Returned t r) ->
   let us := entry_roles E (kernel E) f env es in
   forall order run, arranged rv us order run ->
     ~ ends (NativeCxxOrderBridge.begun_run us run (kernel E i)) (State M n) Undefined /\
@@ -292,7 +334,7 @@ Qed.
 
 Theorem site_two_orders : forall id f i es E env M n,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
-  (exists t r, ends (row_source E f env i es) (State M n) (Returned t r)) ->
+  (exists t r, ends (raw_row_source E f env i es) (State M n) (Returned t r)) ->
   let us := entry_roles E (kernel E) f env es in
   forall l a h b, arranged rv us l a -> arranged rv us h b ->
   forall u x v y,

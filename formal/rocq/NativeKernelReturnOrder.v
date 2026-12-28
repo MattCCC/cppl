@@ -59,8 +59,7 @@ Definition exact_return platform call f i es env d s t v :=
 Theorem stable_returns : forall f i es,
   In (i, es) (stable_sites f) ->
   forall platform call env d s t v,
-  eval kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env
-    (ECall (EFunction i) es) d s = Some (Returned t v) ->
+  call_with_modes kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env None i es d s = Some (Returned t v) ->
   exact_return platform call f i es env d s t v.
 Proof.
   intros f i es Member platform call env d s t v Model.

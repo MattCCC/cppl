@@ -100,6 +100,7 @@ Proof.
   all: destruct F as [X [Y _]];
     repeat first [progress rewrite Ar | progress rewrite Op | primitive_step | split_if; try excluded]; try solve [primitive_raise].
   all: enter; primitive_run; try solve [primitive_raise].
+  all: primitive_parameters; primitive_run; try solve [primitive_raise].
 
   all: polynomial_execution refuse w s L Ok W Lf o x y q z Z ltac:(arithmetic_failure).
   all: arithmetic_after; left; exists (render w s v); split; [reflexivity|];
@@ -119,6 +120,15 @@ Ltac subtraction_failure :=
 Ltac before_reader z Z Q :=
   split; [exists z; split; [exact Z|]; split; [cbn [memory]; symmetry; apply update_self; exact Q |cbn [next];lia] | assumption].
 
+Ltac run_subtraction refuse w s x L q z B D Ok W Lf Q Z :=
+  pose proof (B _ _ Q) as Qn; pose proof (fetch_root _ _ _ _ D B) as Rn;
+  assert (Zero : term_fits (Lit w s 0)) by (split; [exact W | unfold fits_wide; lia]);
+  numerals; enter; inline_terms; primitive_run; try solve [before_reader z Z Q];
+  enter; primitive_run; try solve [before_reader z Z Q];
+  primitive_parameters; primitive_run; try solve [before_reader z Z Q];
+  polynomial_execution refuse w s L Ok W Lf SubWrap (Lit w s 0) x q z Z ltac:(subtraction_failure);
+  subtraction_after; left; eexists; split; [reflexivity|]; split; [apply render_fits; assumption|]; reflexivity.
+
 Lemma negate_subtraction : forall refuse pt w s x pl L q z N n,
   below n N -> fetch N pt = Some (V_int w s) -> fetch N pl = Some (enc_limits L) ->
   int_ty_ok w s = true -> fits_width w -> term_fits x -> limits_fit L ->
@@ -131,12 +141,21 @@ Lemma negate_subtraction : forall refuse pt w s x pl L q z N n,
     (fun u e => stepped q N n u /\ only_allocation e) (State N n).
 Proof.
   intros refuse pt w s x pl L q z N n B T D Ok W X Lf Q Z Rq.
-  pose proof (B _ _ Q) as Qn. pose proof (fetch_root _ _ _ _ D B) as Rn.
-  assert (Zero : term_fits (Lit w s 0)) by (split; [exact W | unfold fits_wide; lia]).
-  numerals. enter. inline_terms. primitive_run.
-  all: try solve [before_reader z Z Q].
-  all: enter; primitive_run.
-  all: try solve [before_reader z Z Q].
-  all: polynomial_execution refuse w s L Ok W Lf SubWrap (Lit w s 0) x q z Z ltac:(subtraction_failure).
-  all: subtraction_after; left; eexists; split; [reflexivity|]; split; [apply render_fits; assumption|]; reflexivity.
+  run_subtraction refuse w s x L q z B D Ok W Lf Q Z.
+Qed.
+
+(* Here the list was copied by the argument unit, before entering the callee. *)
+Lemma prepared_subtraction : forall refuse w s x pl L q z N n,
+  below n N -> fetch N pl = Some (enc_limits L) ->
+  int_ty_ok w s = true -> fits_width w -> term_fits x -> limits_fit L ->
+  lookup q N = Some (Cell 0 (VInt (KU 64) z)) -> fits_word z -> root pl <> q ->
+  wp (kernel refuse (arithmetic_function "normalize_primitive" 0)
+     [RVal (VEnum E_PrimOp (Z.of_nat (op_number SubWrap))); RVal (V_int w s);
+      RVal (VVec (RClass C_Term) [enc_of_term (Lit w s 0); enc_of_term x]); RLoc pl; RLoc (at_cell q)])
+    (fun t r => stepped q N n t /\ expects (RClass C_Term) enc_of_term
+      (fun v => term_fits v /\ v = render w s (Normalize.read w s (Prim SubWrap w s [Lit w s 0; x]))) r)
+    (fun u e => stepped q N n u /\ only_allocation e) (State N n).
+Proof.
+  intros refuse w s x pl L q z N n B D Ok W X Lf Q Z Rq.
+  run_subtraction refuse w s x L q z B D Ok W Lf Q Z.
 Qed.

@@ -49,6 +49,7 @@ Print Assumptions NativeKernelPropositions.induction_step_spec.
 Print Assumptions NativeKernelPropositions.existential_premise_spec.
 
 From CppL Require NativeKernelReader.
+Print Assumptions NativeKernelReader.accumulate_argument.
 Print Assumptions NativeKernelReader.accumulate_constant.
 Print Assumptions NativeKernelReader.accumulate_mod.
 Print Assumptions NativeKernelReader.accumulate_rows.
@@ -64,6 +65,7 @@ Print Assumptions NativeKernelReader.row_there.
 Print Assumptions NativeKernelReader.seat_slot.
 Print Assumptions NativeKernelReader.slot_cases.
 Print Assumptions NativeKernelReader.spend_spec.
+Print Assumptions NativeKernelReader.sum_argument.
 Print Assumptions NativeKernelReader.sum_spec.
 Print Assumptions NativeKernelReader.wp_each_place.
 

@@ -76,7 +76,7 @@ Theorem p2_factory : forall E env M n p q w s o a b x y,
   below n M -> integer_frame env M p q w s ->
   int_fits a -> int_fits b -> integer_input w s a = Some x -> integer_input w s b = Some y ->
   let v := IntTerm (Prim o w s [x;y]) in
-  int_fits v /\ factory E M n (ints "p2" 0)
+  int_fits v /\ factory_units E M n (ints "p2" 0)
     (map (int_result p q) [IntOp o;IntCell;a;b]) (int_result p q v).
 Proof.
   intros * B Frame Left Right X Y v.
@@ -88,7 +88,6 @@ Proof.
   split.
   - cbn [v int_fits term_fits every List.length]. repeat split; try assumption;
       try exact I; unfold fits_size; lia.
-  - apply yields_factory; [exact B|]. intros m Low.
-    exact (int_p2_spec E (int_result p q (IntOp o)) p (int_result p q a) (int_result p q b)
-      o w s x y M m Low eq_refl TypeRead GX GY W FX FY).
+  - cbn [map int_result v]. factory_body.
+    all: apply yields_factory; [exact B|]; intros m Low; apply int_p2_spec; try assumption; reflexivity.
 Qed.

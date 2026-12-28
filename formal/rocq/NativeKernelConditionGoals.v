@@ -47,7 +47,9 @@ Proof.
   apply (connective_pair E M n ImplicationCall x y (Some (pred c pos)) (checked_pinst index_bound u 0 P)).
   - exact B.
   - eapply chosen_operand;[exact Left|]. intros j Le.
-    exact (condition_orders E sc env M obj c pos j Ptr Test C (below_later _ _ _ B Le)).
+    split.
+    + exact (condition_unit E sc env M obj c pos j Ptr Test C (below_later _ _ _ B Le)).
+    + exact (proj2 (condition_orders E sc env M obj c pos j Ptr Test C (below_later _ _ _ B Le))).
   - eapply chosen_operand;[exact Right|]. intros j Le.
     exact (specialize_orders E sc env M obj pos u P j Ptr Selected Box U Fit (below_later _ _ _ B Le)).
   - cbn [all_spent]. now rewrite (child_spent _ _ _ _ _ _ Left eq_refl),
@@ -75,4 +77,22 @@ Proof.
   pose proof (condition_pair E sc env M pos obj c u P n x y Frame B Pair) as Orders.
   destruct Run as [|order run Plan]; [exact (proj1 Orders)|].
   exact (checked_permutation _ _ _ _ _ _ _ _ _ Orders order run Plan).
+Qed.
+
+Lemma condition_unit_goal : forall E sc env M pos obj c u P n,
+  case_frame env M pos obj c u P -> below n M ->
+  checked_run (recursive_source E sc env (connect_id ImplicationCall) (condition_goal pos))
+    M n (condition_value c pos u P) enc_of_prop prop_fits.
+Proof.
+  intros * (Ptr & Test & Selected & Box & C & U & Fit) B.
+  set (x := value_unit E kernel_layout (fact_arg E sc env (ECall (EFunction predicate_id)
+    (condition_args pos))) (NativeCxxUnits.ByValue (RClass C_Proposition))).
+  set (y := value_unit E kernel_layout (fact_arg E sc env (ECall (EFunction (recursive_prop ReplaceBody))
+    (specialize_args pos))) (NativeCxxUnits.ByValue (RClass C_Proposition))).
+  refine (proj1 (connective_pair E M n ImplicationCall x y (Some (pred c pos))
+    (checked_pinst index_bound u 0 P) B _ _ eq_refl)).
+  - apply checked_value_unit; [intros;reflexivity|intros;discriminate|]. intros j Le.
+    exact (condition_unit E sc env M obj c pos j Ptr Test C (below_later _ _ _ B Le)).
+  - apply checked_value_unit; [intros;reflexivity|intros;discriminate|]. intros j Le.
+    exact (proj1 (specialize_orders E sc env M obj pos u P j Ptr Selected Box U Fit (below_later _ _ _ B Le))).
 Qed.

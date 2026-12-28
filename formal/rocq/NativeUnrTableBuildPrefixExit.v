@@ -96,7 +96,7 @@ Definition rejected_answer E f err : ending rv :=
   | Some e => Thrown e
   | None => Normal (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err))
   end.
-Local Ltac error_member name :=
+Ltac error_member name :=
   let Plain := fresh "Plain" in let No := fresh "No" in
   assert (Plain : NativeUnrMarks.declared_class kernel_marks division_scope name = None)
     by (vm_compute; reflexivity);
@@ -110,6 +110,23 @@ Local Ltac error_member name :=
   rewrite Plain; expose_source; rewrite No; expose_source.
 
 
+Ltac forward_error name err detail :=
+  expose_source; apply pass_begin; expose_source;
+  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];
+  error_member name;
+  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];
+  eapply pass_part; [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source];
+  eapply pass_load with (v:=err);
+    [unfold fetch; cbn [tick born memory next root extend at_cell];
+      rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity|reflexivity|reflexivity|];
+  unfold copy_request, after, rejected_answer, refusal; destruct detail; expose_source; cbn [err owns_storage orb];
+  [apply pass_leave; apply resting
+  |apply pass_acquire; cbn [born memory next];
+   lazymatch goal with |- (match serve ?platform ?stamp 0 ?needs with _ => _ end) =>
+     destruct (serve platform stamp 0 needs)
+   end;
+   [apply pass_drop; apply resting | expose_source; apply pass_leave; apply resting]].
+
 Lemma rejected_exit : forall E M n a term ty err f K,
   core_error err ->
   passage E (copy_request err (S f))
@@ -118,22 +135,7 @@ Lemma rejected_exit : forall E M n a term ty err f K,
 Proof.
   intros * (k & s & B & ->).
   set (err := VObj C_CoreError [(F_kind,VEnum E_CoreErrorKind k);(F_detail,VStr s)]).
-  unfold normalization_error. expose_source. apply pass_begin. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  error_member "normalized".
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  eapply pass_part; [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
-  eapply pass_load with (v:=err);
-    [unfold fetch; cbn [tick born memory next root extend at_cell];
-      rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity|reflexivity|reflexivity|].
-  unfold copy_request, after, rejected_answer, refusal; destruct s; expose_source; cbn [err owns_storage orb].
-  - apply pass_leave. apply resting.
-  - apply pass_acquire; cbn [born memory next].
-    lazymatch goal with |- (match serve ?platform ?stamp 0 ?needs with _ => _ end) =>
-      destruct (serve platform stamp 0 needs)
-    end.
-    + apply pass_drop. apply resting.
-    + expose_source. apply pass_leave. apply resting.
+  unfold normalization_error. forward_error "normalized" err s.
 Qed.
 
 (* The pre-cache prefix changes only the fuel counter.  Whenever this

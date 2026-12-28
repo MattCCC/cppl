@@ -14,9 +14,7 @@ Lemma implication_spec : forall E a b P Q M n,
   prop_fits P -> prop_fits Q ->
   pure (kernel E (prop_header "Proposition::implication" 0) [a; b]) M n
     (yields (enc_of_prop (PImp P Q))) only_allocation.
-Proof.
-  intros E a b P Q M n B A1 A2 H1 H2. enter. unfold pure. fact_run. all: close.
-Qed.
+Proof. exact make_implication. Qed.
 
 Lemma conjunction_spec : forall E a b P Q M n,
   below n M -> gives M a (enc_of_prop P) -> gives M b (enc_of_prop Q) ->

@@ -34,7 +34,7 @@ Definition call_scan E f env i es s :=
 Theorem recorded_ready : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   exists limit, call_ready E f env i es (State M n) limit.
 Proof.
   intros * Owner Fresh Input Good Src.
@@ -67,7 +67,7 @@ Qed.
 Theorem recorded_peak : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   exists bound plan o, valid_positions (length (entry_roles E (kernel E) f env es)) plan /\
     concrete_exit E t r o /\ cutoff (adaptive_call E f env i es (scripted plan)) (State M n) bound o /\
     forall j, call_ready E f env i es (State M n) j <-> bound <= j.
@@ -92,7 +92,7 @@ Qed.
 Theorem recorded_depth_witness : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   exists plan o, valid_positions (length (entry_roles E (kernel E) f env es)) plan /\
     concrete_exit E t r o /\
     forall j, adaptive_call E f env i es (scripted plan) j (State M n) = Some o <->
@@ -108,7 +108,7 @@ Qed.
 Theorem recorded_profile : forall id f i es E env M n d t r,
   In (id,f) kernel_functions -> below n M -> recorded_site id f i es env (State M n) ->
   valid_environment E env ->
-  row_source E f env i es d (State M n) = Some (Returned t r) ->
+  raw_row_source E f env i es d (State M n) = Some (Returned t r) ->
   forall pick, exists plan, valid_positions (length (entry_roles E (kernel E) f env es)) plan /\
     forall j, adaptive_call E f env i es pick j (State M n) =
       adaptive_call E f env i es (scripted plan) j (State M n).

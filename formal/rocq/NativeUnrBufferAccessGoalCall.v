@@ -130,11 +130,21 @@ Proof.
   assert (Uses : W.expression check_scope (validator (generated_args (generated_name deep))) = true)
     by (destruct deep; vm_compute; reflexivity).
   apply (W.numbered_call (at_heap M K) (placed b) check_scope env (heap_fault _ _ _ _ _ Control)
-    320 (generated_args (generated_name deep)) k (proj1 (proj1 Env)) Uses eq_refl).
+    320 (generated_args (generated_name deep)) k
+    (fun slots => W.delivered check_scope env (generated_args (generated_name deep)) slots (placed b))
+    (proj1 (proj1 Env)) Uses eq_refl).
   - exact (NativeUnrBufferAccessPayloadGuards.heap_choose i a n M K).
   - intros h Each s Mem. apply NativeUnrBufferAccessSpecial.same_arrange. intros v. exact (Each v s Mem).
   - intros d e At Good;
       exact (generated_operand M K ns env deep b t d e Env Local Context Limits At Good).
+  - intros code slots d slot r Plan Aligned At Match Source h Finish. injection Plan as <- <-.
+    destruct d as [|[|[|[|[|d]]]]]; [| | | | |destruct d; discriminate At];
+      try exact (Finish _ Source).
+    destruct Source as (e & use & Pos & Mode & Seen & Value).
+    injection Mode as <-. cbn [W.result placed] in Value. destruct Value as (ty & u & ->).
+    change (at_heap M K (h (RVal (VInt (KU 32) (convert (KU 32) u))))).
+    apply Finish. exists e,W.Ordinary. refine (conj Pos (conj eq_refl (conj Seen _))).
+    now exists (KU 32),(convert (KU 32) u).
   - intros code slots rs Plan Size Values. injection Plan as <- <-.
     destruct rs as [|c [|l [|p [|m [|u [|r rs]]]]]]; try discriminate Size.
     destruct Values as (C & L & P & Lim & U & _).

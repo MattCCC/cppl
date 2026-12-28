@@ -5,12 +5,180 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelSubstitution NativeKernelContext
   NativeKernelPrimitiveTypes NativeKernelSizes NativeKernelNormalizationSubstitute.
+From CppL Require NativeKernelPrimitiveMoves NativeCxxOperands NativeCxxPlatform.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
+Abbreviation terms_type := (RVec (RClass C_Term)) (only parsing).
+Abbreviation terms_value vs := (VVec (RClass C_Term) vs) (only parsing).
+Abbreviation int_primitive := (arithmetic_function "normalize_primitive" 0) (only parsing).
+Abbreviation float_primitive := (float_term_function "normalize_float_primitive" 0) (only parsing).
+
+(* In either primitive, the operation and type already occupy the first
+   two automatic cells when the by-value operand parameter is bound. *)
+Lemma vector_parameter : forall E p vs M n d (k : value -> exec rv),
+  fetch M (at_cell p) = Some (terms_value vs) ->
+  forall M', assign false M (at_cell p) (terms_value []) = Some M' ->
+  (chain (into E kernel_layout terms_type (RMove (at_cell p))) k) d (State M n) =
+  (chain (into E kernel_layout terms_type (RVal (terms_value vs))) k) d (State M' n).
+Proof.
+  intros E p vs M n d k F N A. unfold chain at 1.
+  assert (Take : into E kernel_layout terms_type (RMove (at_cell p)) d (State M n) =
+      Some (Returned (State N n) (terms_value vs))).
+  { cbv beta iota delta [into obtain load chain memory]. rewrite F.
+    cbn [is_scalar]. unfold store. cbn [moved_from memory]. rewrite A. reflexivity. }
+  rewrite Take. reflexivity.
+Qed.
+
+Ltac compare_bindings :=
+  let call := fresh "call" in
+  unfold kernel; cbn [kernel_at];
+  lazymatch goal with |- kernel_body _ ?f _ _ _ _ = _ => generalize f; intros call end;
+  lazymatch goal with |- kernel_body ?E ?f ?i ?xs ?d ?u = kernel_body _ _ _ ?ys _ ?t =>
+    let a := residual_body E f i xs in let b := residual_body E f i ys in
+    change (a d u = b d t)
+  end.
+
+Ltac transfer_primitive :=
+  compare_bindings; symmetry;
+  apply NativeKernelPrimitiveMoves.under_cell; apply NativeKernelPrimitiveMoves.under_cell;
+  eapply vector_parameter;
+  [ rewrite !fetch_there by (cbn [root at_cell]; lia); eapply fetch_cell; cbn [lookup]; rewrite Nat.eqb_refl; reflexivity
+  | apply assign_there; [cbn [root at_cell]; lia|]; apply assign_there; [cbn [root at_cell]; lia|];
+    unfold at_cell; apply assign_here; reflexivity ].
+
+Lemma int_parameter : forall E z fs vs l q p g M n d, p < n ->
+  kernel E int_primitive [RVal (VEnum E_PrimOp z); RVal (VObj C_IntType fs); RVal (terms_value vs); l;q]
+    d (State ((p,Cell g (terms_value []))::M) n) =
+  kernel E int_primitive [RVal (VEnum E_PrimOp z); RVal (VObj C_IntType fs); RMove (at_cell p); l;q]
+    d (State ((p,Cell g (terms_value vs))::M) n).
+Proof.
+  intros * L. destruct d; [reflexivity|]. transfer_primitive.
+Qed.
+
+Lemma float_parameter : forall E z fs vs p g M n d, p < n ->
+  kernel E float_primitive [RVal (VEnum E_FloatOp z); RVal (VObj C_Type fs); RVal (terms_value vs)]
+    d (State ((p,Cell g (terms_value []))::M) n) =
+  kernel E float_primitive [RVal (VEnum E_FloatOp z); RVal (VObj C_Type fs); RMove (at_cell p)]
+    d (State ((p,Cell g (terms_value vs))::M) n).
+Proof.
+  intros * L. destruct d; [reflexivity|]. transfer_primitive.
+Qed.
+
+Definition terms_contents (v : value) : option (list value) :=
+  match v with VVec (RClass el) vs => if Pos.eqb el C_Term then Some vs else None | _ => None end.
+
+Lemma terms_exact : forall v vs, terms_contents v = Some vs -> v = terms_value vs.
+Proof.
+  intros v vs H. destruct v; try discriminate.
+  match goal with t : rty |- _ => destruct t; try discriminate end.
+  cbn [terms_contents] in H. match type of H with context [Pos.eqb ?e ?c] =>
+    destruct (Pos.eqb_spec e c) as [->|]; [injection H as ->; reflexivity | discriminate] end.
+Qed.
+
+Definition recognized_parameters (i : positive) (a b : rv) (tail : list rv) : bool :=
+  match a, b with
+  | RVal (VEnum op _), RVal (VObj ty _) =>
+      match tail with
+      | [_;_] => Pos.eqb i int_primitive && Pos.eqb op E_PrimOp && Pos.eqb ty C_IntType
+      | [] => Pos.eqb i float_primitive && Pos.eqb op E_FloatOp && Pos.eqb ty C_Type
+      | _ => false end
+  | _, _ => false
+  end.
+
+(* A scheduled primitive has its original entry contract, with a vector
+   moved from the caller. Here the argument unit has already transferred
+   it. Recover that entry only at the two matching calls with the emptied
+   local on top. The equality below includes raises, failures and fuel. *)
+Definition at_primitive_entry
+    (invoke : NativeCxxPlatform.platform -> positive -> list rv -> exec rv)
+    E i (args : list rv) : exec rv :=
+  fun d s =>
+    let original := invoke E i args d s in
+    match args, s with
+    | a :: b :: RVal v :: tail, State ((p, Cell g old) :: M) n =>
+       match terms_contents v, terms_contents old with
+       | Some vs, Some [] =>
+         if Nat.ltb p n && recognized_parameters i a b tail
+         then invoke E i (a :: b :: RMove (at_cell p) :: tail) d (State ((p, Cell g v) :: M) n)
+         else original
+       | _, _ => original end
+    | _, _ => original
+    end.
+
+Theorem primitive_entry_source : forall E i args d s,
+  at_primitive_entry kernel E i args d s = kernel E i args d s.
+Proof.
+  intros E i [|a [|b [|[v|p|p] tail]]] d [M n]; try reflexivity.
+  destruct M as [|[p [g old]] M]; [reflexivity|]. cbn [at_primitive_entry].
+  destruct (terms_contents v) as [vs|] eqn:V; [|reflexivity].
+  destruct (terms_contents old) as [[|h t]|] eqn:O; try reflexivity.
+  destruct (Nat.ltb p n && recognized_parameters i a b tail) eqn:B; [|reflexivity].
+  apply andb_true_iff in B as [L A]. apply Nat.ltb_lt in L.
+  apply terms_exact in V,O. subst v old.
+  destruct a as [x| |]; try discriminate. destruct x; try discriminate.
+  destruct b as [y| |]; try discriminate. destruct y; try discriminate.
+  destruct tail as [|l [|q [|extra tail]]]; try discriminate.
+  all: cbn [recognized_parameters] in A; rewrite !andb_true_iff, !Pos.eqb_eq in A;
+       destruct A as [[-> ->] ->]; symmetry; first [apply float_parameter; exact L | apply int_parameter; exact L].
+Qed.
+
+Lemma wp_primitive_entry : forall (invoke : NativeCxxPlatform.platform -> positive -> list rv -> exec rv) E i a b vs tail p g M n Q X,
+  p < n -> recognized_parameters i a b tail = true ->
+  wp (invoke E i (a :: b :: RMove (at_cell p) :: tail)) Q X (State ((p, Cell g (terms_value vs)) :: M) n) ->
+  wp (at_primitive_entry invoke E i (a :: b :: RVal (terms_value vs) :: tail))
+     Q X (State ((p, Cell g (terms_value [])) :: M) n).
+Proof.
+  intros * L A (o & (k & Run) & Post). exists o. split; [|exact Post]. exists k.
+  intros d D. cbn [at_primitive_entry terms_contents]. rewrite A, (proj2 (Nat.ltb_lt p n) L). exact (Run d D).
+Qed.
+
+(* One argument moves, the other values read equally on each side of
+   that move. Preserve exceptional exits at the point where they occur. *)
+Definition unit_delivers (u : NativeCxxOperands.operand) (v : rv) X M M' n :=
+  forall j, n <= j -> wp (NativeCxxOperands.act u)
+    (fun s r => memory s = M' /\ n <= next s /\ r = v) X (State M j).
+
+Definition either_side u v X M M' n :=
+  forall N, N = M \/ N = M' -> unit_delivers u v X N N n.
+
+Ltac take_three Left Right Move Finish :=
+  repeat lazymatch goal with
+    | |- wp (chain (ret _) _) _ _ _ => apply wp_chain_ret
+    | |- wp (chain _ _) _ _ _ =>
+      let N := fresh "N" in let j := fresh "j" in let x := fresh "x" in
+      let F := fresh "F" in let L := fresh "L" in
+      apply wp_chain; eapply wp_mono;
+      [ first [eapply Left; [auto | assumption] | eapply Right; [auto | assumption] | eapply Move; assumption]
+      | intros [N j] x (F & L & ->); cbn [memory next] in F, L; subst N | auto ]
+    end; apply Finish; assumption.
+
+Lemma primitive_three : forall E A a b c x y z (k : list rv -> exec A) Q X M M' n,
+  unit_delivers c z X M M' (S n) ->
+  either_side a x X M M' (S n) -> either_side b y X M M' (S n) ->
+  (forall j, S n <= j -> wp (k [x;y;z]) Q X (State M' j)) ->
+  wp (fun d s => NativeCxxOperands.in_any_order (NativeCxxPlatform.turn E (next s)) [a;b;c] k d (State (memory s) (S (next s)))) Q X (State M n).
+Proof.
+  intros E A a b c x y z k Q X M M' n Move Left Right Finish.
+  unfold either_side in *. unfold unit_delivers in *. pose proof (Nat.le_refl (S n)).
+  evaluate_units; take_three Left Right Move Finish.
+Qed.
+
+Lemma primitive_five : forall E A a b c l r x y z u v (k : list rv -> exec A) Q X M M' n,
+  NativeCxxOperands.act l = ret u -> NativeCxxOperands.act r = ret v ->
+  unit_delivers c z X M M' (S n) ->
+  either_side a x X M M' (S n) -> either_side b y X M M' (S n) ->
+  (forall j, S n <= j -> wp (k [x;y;z;u;v]) Q X (State M' j)) ->
+  wp (fun d s => NativeCxxOperands.in_any_order (NativeCxxPlatform.turn E (next s)) [a;b;c;l;r] k d (State (memory s) (S (next s)))) Q X (State M n).
+Proof.
+  intros E A a b c l r x y z u v k Q X M M' n Limits Steps Move Left Right Finish.
+  unfold NativeCxxOperands.act in Limits, Steps.
+  unfold either_side in *. unfold unit_delivers in *. pose proof (Nat.le_refl (S n)).
+  evaluate_units; rewrite Limits, Steps; take_three Left Right Move Finish.
+Qed.
 (* ------------------------------------------------------------------------ *)
 (* normalize_impl: the step counter is an object of the caller.             *)
 
@@ -220,7 +388,7 @@ Ltac nnode :=
     exists T; split; [reflexivity | split; [apply HT | destruct HT as [_ ->]; norm_unfold; reflexivity]] end.
 (* The primitives, whose operands are moved in. *)
 Ltac after_prim H :=
-  lazymatch goal with |- wp (kernel _ _ [?a; ?b; RMove (at_cell ?p); ?d; RLoc (at_cell ?q)]) _ _ (State ?N ?k) =>
+  lazymatch goal with |- wp (?chosen _ _ [?a; ?b; RMove (at_cell ?p); ?d; RLoc (at_cell ?q)]) _ _ (State ?N ?k) =>
     repeat match goal with R : context [root (member _ _)] |- _ => progress cbn [root member] in R end;
     lazymatch N with context [(p, Cell _ (VVec _ (map enc_of_term ?ts)))] =>
     eapply wp_mono;
@@ -237,7 +405,7 @@ Ltac after_prim H :=
       rewrite ?update_head; settle_count ] end
   end.
 Ltac after_float_prim H :=
-  lazymatch goal with |- wp (kernel _ _ [?a; ?b; RMove (at_cell ?p)]) _ _ (State ?N ?k) =>
+  lazymatch goal with |- wp (?chosen _ _ [?a; ?b; RMove (at_cell ?p)]) _ _ (State ?N ?k) =>
     repeat match goal with R : context [root (member _ _)] |- _ => progress cbn [root member] in R end;
     lazymatch N with context [(p, Cell _ (VVec _ (map enc_of_term ?ts)))] =>
     eapply wp_mono;
@@ -253,6 +421,26 @@ Ltac after_float_prim H :=
       [ subst t | destruct exit as (g & Lt & Et); destruct t as [mt nt]; cbn [memory next] in Et, Lt; subst mt; rewrite ?update_head ] ] end
   end.
 
+Ltac normalization_unit :=
+  let j := fresh "stage" in let L := fresh "Later" in
+  unfold unit_delivers; intros j L; cbn [NativeCxxOperands.act]; nrun;
+  first [solve [nfinish] | cbn [memory next]; split; [reflexivity | split; [lia | reflexivity]]].
+
+Ltac normalization_read :=
+  let N := fresh "Before" in unfold either_side; intros N [-> | ->]; normalization_unit.
+
+Ltac normalization_units :=
+  let j := fresh "stage" in let L := fresh "Later" in
+  first [eapply primitive_five; [reflexivity | reflexivity | ..] | eapply primitive_three];
+  [ normalization_unit | normalization_read | normalization_read | intros j L; cbv beta iota ];
+  lazymatch goal with
+  | |- wp (kernel _ _ _) _ _ _ =>
+      eapply NativeCxxUnits.wp_same; [intros d; apply primitive_entry_source | ]
+  | _ => idtac
+  end;
+  eapply wp_primitive_entry;
+    [lia | first [reflexivity | lazymatch goal with |- context [enc_ty ?T] => destruct T; reflexivity end] | ].
+
 Section Normalization.
 Hypothesis normalize_primitive_ok : normalize_primitive_refines.
 Hypothesis normalize_float_primitive_ok : normalize_float_primitive_refines.
@@ -261,7 +449,8 @@ Lemma norm_prim : forall refuse j o w s ts, norm_promise refuse j -> norm_below 
 Proof.
   intros refuse j o w s ts IH. start_norm. nrun. all: try nfinish.
   all: try (norm_loop (norm (signature_of ds) (body_of ds) (max_term_depth L - Z.to_nat z)) q; [norm_body IH z | norm_end]).
-  all: try (after_prim normalize_primitive_ok; nrun).
+  all: try (unfold fits_word in *; lia). all: try nfinish.
+  all: normalization_units; after_prim normalize_primitive_ok; nrun.
   all: try (unfold fits_word in *; lia).
   all: try nfinish. all: try nnode.
 Qed.
@@ -269,7 +458,8 @@ Lemma norm_fprim : forall refuse j o T ts, norm_promise refuse j -> norm_below r
 Proof.
   intros refuse j o T ts IH. start_norm. nrun. all: try nfinish.
   all: try (norm_loop (norm (signature_of ds) (body_of ds) (max_term_depth L - Z.to_nat z)) q; [norm_body IH z | norm_end]).
-  all: try (after_float_prim normalize_float_primitive_ok; nrun).
+  all: try (unfold fits_word in *; lia). all: try nfinish.
+  all: normalization_units; after_float_prim normalize_float_primitive_ok; nrun.
   all: try (unfold fits_word in *; lia).
   all: try nfinish. all: try nnode.
 Qed.

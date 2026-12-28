@@ -68,7 +68,9 @@ Ltac range_new p := lazymatch goal with Rt1 : range_table ?rt1 ?S1, Kr : index_i
 Ltac floored w x := let Q := fresh "Q" in let Q' := fresh "Q'" in
   assert (Q := quotient_small x (2 ^ Z.of_nat w) ltac:(unfold fits_wide; lia) ltac:(lia)); destruct Q as [Q Q'];
   eapply wp_pure; [eapply (floor_divide_spec _ _ _ x (2 ^ Z.of_nat w));
-    [below_tac | gives_tac | gives_tac | unfold fits_wide; lia | unfold fits_wide; lia | lia | unfold fits_wide; lia | unfold fits_wide; lia]
+    [below_tac | cbn [gives]; rewrite ?(wide_wrap x) by (unfold fits_wide; lia); reflexivity
+    | cbn [gives]; rewrite ?(wide_wrap (2 ^ Z.of_nat w)) by (unfold fits_wide; lia); reflexivity
+    | unfold fits_wide; lia | unfold fits_wide; lia | lia | unfold fits_wide; lia | unfold fits_wide; lia]
     | result_tac; shapes | intros; raised].
 
 Ltac pushed v0 := lazymatch goal with Ps1 : builder_parts _ ?S1 ?hints1 _ _ _ _, Fv : avar_fits v0, Hl1 : List.length ?hints1 = List.length (svars ?S1), Ev1 : _ = enc_vars (svars ?S1) ?hints1,
@@ -125,10 +127,13 @@ Ltac conversion_start_with ds L G refuse opener lookup_query :=
   remember (returns_well ds L G M0 m c0 r' RUnit (fun v St' =>
       v = VUnit /\ eventually (fun l => Linear.define_conversion (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St i w s x) St')) as QQ eqn:HQ;
   remember (ends_badly M0 m c0 r') as EE eqn:HE;
+  destruct (builder_span _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ BA Lk) as (sp & first & ->);
   unfold enc_prim in F2; ordered_build;
-  try solve [exfalso; cbn [List.length map] in *; lia];
-  eapply wp_pure; [eapply (lookup_query refuse ds L G _ _ c0 r' St _ _ _ _ _ _ _ _ _ _ _ _ x type_ok);
-    [below_tac | exact BA | exact Lk | cbn [gives]; own_fetch | exact Fx] | result_tac; shapes | intros; raised];
+  try solve [raised];
+  try solve [exfalso; match goal with H : context [List.length (map enc_of_term [x])] |- _ =>
+    cbn [List.length map] in H; solve [lia] end];
+  eapply wp_pure; [eapply (lookup_query refuse ds L G _ _ c0 r' St _ _ _ _ _ _ _ _ _ _ _ _ x _ type_ok);
+    [below_tac | exact BA | exact Lk | reflexivity | cbn [gives]; own_fetch | exact Fx] | result_tac; shapes | intros; raised];
   let Y := lazymatch goal with Y : expects _ _ _ _ |- _ => Y end in
   destruct Y as [(T & -> & (Tf & ET)) | (u & -> & Ce)]; [|opened; ordered_build; first [errs | raised]];
   destruct T as [fw fs | ? | ? | ?]; cbn [enc_ty] in *;
@@ -142,7 +147,8 @@ Ltac conversion_start_with ds L G refuse opener lookup_query :=
       [cbn [memory]; unfold enc_ty; own_fetch | apply extends_refl | cbn [memory]; below_tac] | result_tac; shapes | intros; raised] end;
   ordered_build;
   try solve [raised];
-  try solve [exfalso; cbn in *; lia];
+  try solve [exfalso; match goal with H : context [List.length (map enc_of_term [x])] |- _ =>
+    cbn in H; solve [lia] end];
   assert (Ffw : fits_width fw) by (cbn [ty_fits] in Tf; tauto);
   eapply (wp_method ds L G); [eapply (Vok _ _ c0 _ _ x _ fw fs);
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Fx | cbn [gives]; own_fetch | part_apart | exact Ffw] | | |];
@@ -169,7 +175,7 @@ Ltac conversion_start_with ds L G refuse opener lookup_query :=
   unfold machine_pair in Mode; rewrite ET in Mode; cbv iota in Mode.
 
 Ltac conversion_start ds L G refuse :=
-  conversion_start_with ds L G refuse ltac:(fun _ => enter_member) type_at.
+  conversion_start_with ds L G refuse ltac:(fun _ => enter_member) type_supplied.
 
 Ltac conversion_kinds Okf Ok Mode fw fs w s i Fi :=
   destruct (type_kind _ _ Okf) as [(Wf & Sf & Uf & Kf)|(Wf & Zf & Uf & Kf)], (type_kind _ _ Ok) as [(Ww & Sw & Uw & Kw)|(Ww & Zw & Uw & Kw)];

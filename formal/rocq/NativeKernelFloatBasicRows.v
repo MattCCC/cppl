@@ -12,6 +12,20 @@ Local Open Scope nat_scope.
 
 Abbreviation floats name nth := ltac:(function_number "kernel/src/float_facts.cpp" name nth) (only parsing).
 
+(* A braced argument of mono is a constructed vector by call entry. *)
+Definition float_mono0_ready := float_mono0_parameter false.
+Definition float_mono1_ready := float_mono1_parameter false.
+Definition float_mono2_ready := float_mono2_parameter false.
+#[export] Hint Resolve float_mono0_ready float_mono1_ready float_mono2_ready : kernel_specs.
+
+(* Conversion to the unsigned parameter reduces the literal index to
+   its numeral. Give the existing specification its source index. *)
+#[export] Hint Extern 2 (pure (kernel _ _ [_;_;RVal (VInt (KU 32) ?z)]) _ _ _ _) =>
+  lazymatch z with
+  | 0%Z => eapply (nan_operand_spec _ _ _ _ _ _ _ 0)
+  | 1%Z => eapply (nan_operand_spec _ _ _ _ _ _ _ 1)
+  end : kernel_specs.
+
 (* Symbolic execution for a range of row numbers. *)
 Definition rows_at (within : nat -> Prop) : Prop := forall refuse a b k F M n,
   within k -> below n M -> gives M a (V_index k) -> gives M b (V_fmt F) -> fits_index k ->

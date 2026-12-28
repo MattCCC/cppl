@@ -10,13 +10,13 @@
    on the values, which carry their types. A form with no rule is undefined
    behavior here, never skipped.
 
-   NativeCxxOperands checks potentially interfering arguments separately
-   before evaluating the expression left to right. The trial is selected by
-   the platform. This interpreter does not enumerate C++ permutations.
+   Direct calls take their prepared parameters in the order selected by the
+   platform, including the copies, moves and conversions of their arguments.
    Assignment evaluates its right side first. FrameBuffer and OrderedTable
    use vector and map operations here. NativeCxxHeap runs their sources. *)
 From Stdlib Require Import ZArith List String Ascii Bool Arith FMapPositive.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxPlatform NativeCxxMachine NativeCxxOperands.
+From CppL Require NativeCxxUnits.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -317,6 +317,7 @@ Fixpoint category_of_type (t : cty) : category :=
 Definition users := list (sym * positive).
 Record tables := Tables {
   results : PositiveMap.t (option rty * category);   (* of a call, by the function's number *)
+  param_kinds : PositiveMap.t (list (bool * option rty));
   reference_args : PositiveMap.t (list (option rty));   (* reference positions in direct calls with simple signatures *)
   functors : users;       (* operator() *)
   stars : users;          (* operator* *)
@@ -329,6 +330,88 @@ Record tables := Tables {
   reference_fields : list string   (* names some class gives to a reference member *)
 }.
 Variable T : tables.
+
+(* A braced list supplied to a reference first initializes its temporary. *)
+Definition argument_mode (p : bool * option rty * expr) : NativeCxxUnits.taking :=
+  match p with
+  | (false, Some t, _) | (true, Some t, EList _) => NativeCxxUnits.ByValue t
+  | _ => NativeCxxUnits.ByReference
+  end.
+(* Integer literal conversion has no execution effects and commutes with
+   binding (literal_unit, literal_declaration). Keep direct reference calls
+   with only such extra literals on their ordinary operand path. *)
+Definition needs_unit (p : bool * option rty * expr) : bool :=
+  match p with
+  | (false, Some (RInt _), EInt _ _) => false
+  | _ => match argument_mode p with
+         | NativeCxxUnits.ByValue _ => true
+         | NativeCxxUnits.ByReference => false end
+  end.
+Definition modes_for (ts : PositiveMap.t (list (bool * option rty))) (i : positive) (es : list expr) : option (list NativeCxxUnits.taking) :=
+  match es with
+  | _ :: _ :: _ =>
+      match PositiveMap.find i ts with
+      | Some ps =>
+          let args := combine ps es in
+          if existsb needs_unit args then Some (map argument_mode args) else None
+      | None => None end
+  | _ => None
+  end.
+
+(* Execution of a parameter unit includes its copy, move or conversion. A span over
+   a temporary vector keeps that vector until the call returns through spanned. *)
+Definition temporary_view (r : rv) : bool :=
+  match r with RVal (VVec _ _) => true | _ => false end.
+
+Definition value_unit E layout (u : operand) (m : NativeCxxUnits.taking) : operand :=
+  match m with
+  | NativeCxxUnits.ByValue RSpan =>
+      Operand (NativeCxxUnits.unit_kind u m)
+        (r <- act u ; if temporary_view r then ret r else NativeCxxUnits.settle E layout m r) (spent u)
+  | _ => NativeCxxUnits.unit_of E layout u m
+  end.
+
+Definition pending_view (m : NativeCxxUnits.taking) (r : rv) : bool :=
+  match m with NativeCxxUnits.ByValue RSpan => temporary_view r | _ => false end.
+Lemma unit_shape : forall E layout u m, value_unit E layout u m =
+  Operand (NativeCxxUnits.unit_kind u m)
+    (r <- act u ; if pending_view m r then ret r else NativeCxxUnits.settle E layout m r) (spent u).
+Proof. intros E unit_layout u [|[]]; reflexivity. Qed.
+
+Fixpoint prepared {A} (one : A -> NativeCxxUnits.taking -> A) (ms : list NativeCxxUnits.taking) (us : list A) : list A :=
+  match ms, us with
+  | m :: ms, u :: us => one u m :: prepared one ms us
+  | _, _ => us
+  end.
+
+Definition argument_units {A} (E : platform) layout (modes : option (list NativeCxxUnits.taking))
+    (us : list operand) (k : list rv -> exec A) : exec A :=
+  match modes with
+  | None => operands E false us k
+  | Some ms =>
+      let ws := prepared (value_unit E layout) ms us in
+      if interfere ws then
+        if free false ws then among E false ws (spread ws k)
+        else fun d s => in_any_order (turn E (next s)) ws (spread ws k) d (State (memory s) (S (next s)))
+      else in_turn false ws k
+  end.
+
+(* Retain the source-order selectors over among for its free groups. A move
+   still uses the platform's order, with no trial and no discarded effects. *)
+Lemma argument_units_order : forall A E layout ms us (k : list rv -> exec A),
+  argument_units E layout (Some ms) us k =
+    let ws := prepared (value_unit E layout) ms us in
+    if interfere ws then
+      fun d s => in_any_order (turn E (next s)) ws (spread ws k) d (State (memory s) (S (next s)))
+    else in_turn false ws k.
+Proof.
+  intros A E stack_layout ms us k. cbn [argument_units].
+  destruct (interfere _); [|reflexivity].
+  destruct (free false _) eqn:F; [unfold among; rewrite F|]; reflexivity.
+Qed.
+Lemma prepared_length : forall A (one : A -> NativeCxxUnits.taking -> A) ms us,
+  List.length (prepared one ms us) = List.length us.
+Proof. intros A one ms. induction ms; intros [|u us]; cbn [prepared List.length]; try reflexivity. rewrite IHms. reflexivity. Qed.
 
 Definition result_of_function (f : func) : option rty * category :=
   (match resolved (scope_of f) (fn_return f) with
@@ -1175,6 +1258,7 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
     | e :: es => if drops_self env e then roles es else operand_of sc env e (eval sc env e) :: roles es end%list in
   (* Trial and evaluation of the arguments of a call. *)
   let evals es k := operands refuse false (roles es) k in
+  let units i es k := argument_units refuse layout (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es)) (roles es) k in
   let values := fix values (es : list expr) : exec (list value) := match es with
     | [] => ret []
     | e :: es => r <- eval sc env e ; v <- obtain refuse r ; vs <- values es ; ret (v :: vs) end%list in
@@ -1290,10 +1374,10 @@ Fixpoint eval (sc : scope) (env : environment) (e : expr) {struct e} : exec rv :
           | None => undefined    (* a call that overload resolution did not see *)
           end
       end
-  | ECall (EFunction i) es => evals es (call i)
+  | ECall (EFunction i) es => units i es (call i)
   | ECall (EMethod a through c i) es =>
       r <- eval sc env a ;
-      if through then q <- arrow (arrows T) r ; evals es (call_member c i q) else evals es (call_member c i r)
+      if through then q <- arrow (arrows T) r ; units i es (call_member c i q) else units i es (call_member c i r)
   | ECall (EMember a m) es => r <- eval sc env a ; evals es (library_method (functors T) m r)
   | ECall (EArrow a m) es => r <- eval sc env a ; q <- arrow (arrows T) r ; evals es (library_method (functors T) m q)
   | ECall _ _ | EExpand _ | ELambda _ _ _ _ | EFunction _ | EMethod _ _ _ _ => undefined
@@ -1535,11 +1619,18 @@ Definition reference_positions (N : names) (f : func) : option (list (option rty
   | _ => None
   end.
 
+Definition parameter_kinds (nms : names) (f : func) : list (bool * option rty) :=
+  map (fun p => (is_reference (par_type p), resolved nms (scope_of f) (par_type p))) (fn_params f).
+Definition plans_of (nms : NativeCxxSemantics.names) (fs : list (positive * func)) :=
+  fold_right (fun f d => PositiveMap.add (fst f) (parameter_kinds nms (snd f)) d)
+    (PositiveMap.empty _) fs.
+
 (* The tables of a program. *)
 Definition program_tables (P : program) (N : names) : tables :=
   let functions := function_table P in
   let operator := operator_table P N functions in
   Tables (fold_right (fun f d => PositiveMap.add (fst f) (result_of_function N (snd f)) d) (PositiveMap.empty _) functions)
+    (plans_of N functions)
     (fold_right (fun f d => match reference_positions N (snd f) with
        | Some refs => PositiveMap.add (fst f) refs d | None => d end)
        (PositiveMap.empty _) functions)
@@ -1583,3 +1674,40 @@ Definition global_table (P : program) (N : names) (T : tables)
   (List.concat (map (fun v => one (var_file v) (var_name v) "" (var_type v) (var_init v)) (prg_variables P)) ++
    List.concat (map (fun c => List.concat (map (fun f =>
     one "" (cls_name c ++ "::" ++ fld_name f)%string (cls_name c) (fld_type f) (fld_init f)) (cls_statics c))) (prg_classes P)))%list.
+
+Lemma argument_integer : forall z suf v,
+  literal_value z suf = Some v -> exists l, v = VInt l z.
+Proof.
+  intros z suf v H. unfold literal_value in H.
+  destruct suf; repeat match type of H with context [if ?b then _ else _] => destruct b end;
+    first [discriminate H | injection H as <-; eexists; reflexivity].
+Qed.
+
+Theorem literal_unit : forall N global layout E T call sc env z suf k,
+  let e := EInt z suf in
+  let a := operand_of N global T sc env e (eval N global layout E T call sc env e) in
+  forall d s,
+  act (value_unit E layout a (NativeCxxUnits.ByValue (RInt k))) d s =
+    match literal_value z suf with
+    | None => Some Undefined
+    | Some _ => Some (Returned s (RVal (VInt k (convert k z))))
+    end.
+Proof.
+  intros N global layout E T call sc env z suf k e a d s.
+  unfold a, e. cbn [value_unit NativeCxxUnits.unit_of act operand_of eval].
+  destruct (literal_value z suf) as [v|] eqn:V; [|reflexivity].
+  destruct (argument_integer _ _ _ V) as [l ->]. reflexivity.
+Qed.
+
+Theorem literal_declaration : forall N layout E A sc t x env k z suf u v,
+  resolved N sc t = Some (RInt u) -> is_reference t = false ->
+  literal_value z suf = Some v ->
+  @declare N layout E A sc t x (RVal v) env k =
+    @declare N layout E A sc t x (RVal (VInt u (convert u z))) env k.
+Proof.
+  intros * R F V. destruct (argument_integer _ _ _ V) as [l ->].
+  unfold declare. rewrite R,F.
+  assert (I : forall j z, into E layout (RInt u) (RVal (VInt j z)) = ret (VInt u (convert u z)))
+    by (intros; reflexivity).
+  rewrite !I, NativeCxxUnits.convert_idem. reflexivity.
+Qed.

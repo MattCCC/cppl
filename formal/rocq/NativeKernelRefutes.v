@@ -104,7 +104,18 @@ Definition descend_at (refuse : platform) (k : certificate) : Prop :=
   wp (kernel refuse (here "Checker::descend" 0) [RLoc (at_cell a); arg; RLoc q; RLoc dp])
     (fun t r => n <= next t /\ (exists g' nodes', nodes' <= max_certificate_nodes L /\ memory t = update a (Cell g' (checker_object ps pl act nodes')) N1) /\ answers s (act ++ [m]) k r)
     (fun t x => n <= next t /\ (memory t = N \/ exists c, memory t = update a c N1) /\ only_allocation x) (State N n).
-Lemma descend_spec : forall refuse k, check_at refuse k -> descend_at refuse k.
+Lemma descend_ready : forall refuse k, check_at refuse k ->
+  forall s v L ps pl a q act nodes depth dp g M0 N N1 n arg m,
+  below n N -> below n N1 -> extends M0 N1 -> below a M0 ->
+  lookup a N1 = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch M0 ps = Some v -> system_object s v -> system_fits s -> fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
+  fetch M0 q = Some (enc_certificate k) -> fits_certificate k -> every constraint_fits act -> fits_size (List.length act) ->
+  (Z.of_nat depth < 4294967296)%Z -> nodes <= max_certificate_nodes L ->
+  shows_constraint refuse arg m N N1 -> constraint_fits m ->
+  gives N1 dp (VInt (KU 32) (Z.of_nat depth)) ->
+  wp (kernel refuse (here "Checker::descend" 0) [RLoc (at_cell a); arg; RLoc q; dp])
+    (fun t r => n <= next t /\ (exists g' nodes', nodes' <= max_certificate_nodes L /\ memory t = update a (Cell g' (checker_object ps pl act nodes')) N1) /\ answers s (act ++ [m]) k r)
+    (fun t x => n <= next t /\ (memory t = N \/ exists c, memory t = update a c N1) /\ only_allocation x) (State N n).
 Proof.
   intros refuse k IH s v L ps pl a q act nodes depth dp g M0 N N1 n arg m B B1 X Ba La Fs So Sf Fl Lf Gk Fk Fa Sa D Hn Ha Fm Fd.
   assert (a < n) by (eapply B1; eassumption). unfold checker_object in La. destruct m as [ts c]. numerals.
@@ -141,6 +152,12 @@ Proof.
       rewrite ?update_cons by lia. rewrite ?update_update. kgo.
       cbv beta; cbn [next memory]. split; [lia|]. split; [right; eexists; reflexivity | exact A].
 Qed.
+Lemma descend_spec : forall refuse k, check_at refuse k -> descend_at refuse k.
+Proof.
+  intros refuse k H s v L ps pl a q act nodes depth dp g M0 N N1 n arg m.
+  exact (descend_ready refuse k H s v L ps pl a q act nodes depth (RLoc dp) g M0 N N1 n arg m).
+Qed.
+
 Lemma constraint_copies : forall ts c, copying (VObj C_LinearConstraint
   [(F_terms, VVec (RPair (RInt (KU 32)) (RInt (KI 128))) (map (enc_row (KI 128)) ts)); (F_constant, V_wide c)]) = CopyOk.
 Proof.
@@ -178,6 +195,28 @@ Proof.
   - cbv beta. intros t x (Lt & [E | E] & A); (split; [exact Lt|]; split; [|exact A]); [|exact E].
     eexists. rewrite E. symmetry. apply update_self. exact La.
 Qed.
+Lemma descend_value : forall refuse k, check_at refuse k ->
+  forall s v L ps pl a q act nodes depth g M0 N n m,
+  below n N -> extends M0 N -> below a M0 ->
+  lookup a N = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch M0 ps = Some v -> system_object s v -> system_fits s -> fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
+  fetch M0 q = Some (enc_certificate k) -> fits_certificate k -> every constraint_fits act -> fits_size (List.length act) ->
+  (Z.of_nat depth < 4294967296)%Z -> nodes <= max_certificate_nodes L ->
+  constraint_fits m ->
+  wp (kernel refuse (here "Checker::descend" 0) [RLoc (at_cell a); RVal (enc_constraint m); RLoc q; RVal (V_index depth)])
+    (fun t r => n <= next t /\ (exists g' nodes', nodes' <= max_certificate_nodes L /\
+        memory t = update a (Cell g' (checker_object ps pl act nodes')) N) /\ answers s (act ++ [m]) k r)
+    (fun t x => n <= next t /\ (exists c, memory t = update a c N) /\ only_allocation x) (State N n).
+Proof.
+  intros refuse k IH s v L ps pl a q act nodes depth g M0 N n m B X Ba La Fs So Sf Fl Lf Gk Fk Fa Sa D Hn Fm.
+  eapply wp_mono; [eapply (descend_ready refuse k IH s v L ps pl a q act nodes depth (RVal (V_index depth)) g M0 N N n (RVal (enc_constraint m)) m); eauto | |].
+  - intros j Q E OK _. apply wp_ret, OK, le_n.
+  - reflexivity.
+  - cbv beta. auto.
+  - cbv beta. intros t x (Lt & [E | E] & A); (split; [exact Lt|]; split; [|exact A]); [|exact E].
+    eexists. rewrite E. symmetry. apply update_self. exact La.
+Qed.
+Ltac case_go := repeat (repeat first [copy_once | kstep]; try (split_if; try (exfalso; congruence))).
 Lemma check_cases : forall refuse i k1 k2, check_at refuse k1 -> check_at refuse k2 -> check_at refuse (DisjunctionCases i k1 k2).
 Proof.
   intros refuse i k1 k2 IH1 IH2. kprefix.
@@ -186,29 +225,27 @@ Proof.
     assert (Em : nth_error (map enc_disjunction (disjunctions s)) i = Some (enc_disjunction (m0, m1)))
       by (rewrite nth_error_map, Ei; reflexivity).
     pose proof (every_nth _ _ _ _ _ Fd Ei) as [Fm0 Fm1]. cbn [fst snd] in Fm0, Fm1.
-    kgo; try solve [kclose].
+    case_go; try solve [kclose].
     counted ps pl act nodes.
     assert (X' : forall c, extends M0 (update a c N)) by (intros c; eapply extends_update; eauto).
-    eapply wp_mono; [eapply (descend_here refuse k1 IH1 s _ L ps pl a q3 act (S nodes) depth (at_cell n) g M0 _ _ q2 m0); eauto | |].
+    eapply wp_mono; [eapply (descend_value refuse k1 IH1 s _ L ps pl a q3 act (S nodes) depth g M0 _ _ m0); eauto | |].
     + below_tac.
     + extends_tac.
     + lookup_tac.
     + eexists. split; [exact Lv | reflexivity].
     + lia.
-    + fetch_tac.
     + cbv beta. intros [t nt] r (Lt & (g1 & nodes1 & Hn1 & Mt) & A). cbn [memory next] in Mt, Lt. subst t.
       rewrite ?update_cons by lia. rewrite ?update_update.
-      destruct A as [(w & -> & A) | (text & ->)]; kgo; try solve [kclose].
+      destruct A as [(w & -> & A) | (text & ->)]; case_go; try solve [kclose].
       { 
-        eapply wp_mono; [eapply (descend_here refuse k2 IH2 s _ L ps pl a q5 act nodes1 depth (at_cell n) g1 M0 _ _ q4 m1); eauto | |].
+        eapply wp_mono; [eapply (descend_value refuse k2 IH2 s _ L ps pl a q5 act nodes1 depth g1 M0 _ _ m1); eauto | |].
         + below_tac.
         + extends_tac.
         + lookup_tac.
         + eexists. split; [exact Lv | reflexivity].
-        + fetch_tac.
         + cbv beta. intros [t nt'] r (Lt' & (g2 & nodes2 & Hn2 & Mt) & A'). cbn [memory next] in Mt, Lt'. subst t.
           rewrite ?update_cons by lia. rewrite ?update_update.
-          destruct A' as [(w' & -> & A') | (text & ->)]; kgo; try solve [kclose]; cbv beta; cbn [next memory]; (split; [lia|]);
+          destruct A' as [(w' & -> & A') | (text & ->)]; case_go; try solve [kclose]; cbv beta; cbn [next memory]; (split; [lia|]);
             (split; [eexists _, nodes2; split; [exact Hn2 | reflexivity] |]).
           * left. eexists. split; [reflexivity|]. eapply refutes_cases; eassumption.
           * right. eexists. reflexivity.
@@ -230,6 +267,27 @@ Ltac moved_tac :=
 Ltac descend_sides :=
   first [ eassumption | solve [below_tac] | solve [extends_tac] | solve [lookup_tac] | solve [fetch_tac] | lia
         | eexists; split; [eassumption | reflexivity] ].
+
+(* The move changes a local cell. All six orders give the same changed heap,
+   the same constraint and a reference to the same subcertificate. Carry one
+   continuation through the proof of the recursive check. *)
+Ltac split_arguments refuse M0 a depth p arg k :=
+  match goal with |- wp _ ?K ?X (State ?M ?n) =>
+    let Assign := fresh "Assign" in
+    eassert (Assign : assign false M (at_cell p) (moved_from (enc_constraint arg)) = Some _)
+       by (try unfold negate_plus_one; moved_tac);
+    lazymatch type of Assign with _ = Some ?M' =>
+      let Then := fresh "Then" in
+      assert (Then : forall q j, n <= j -> fetch M0 q = Some (enc_certificate k) ->
+        wp (kernel refuse (here "Checker::descend" 0)
+          [RLoc (at_cell a); RVal (enc_constraint arg); RLoc q; RVal (V_index depth)])
+          K X (State M' j));
+      [ clear Assign
+      | clear Assign; evaluate_units; kgo; first
+          [ apply Then; first [lia | eassumption]
+          | split; [lia|]; split; [eexists; reflexivity | assumption] ] ]
+    end
+  end.
 Lemma check_split : forall refuse ts c k1 k2, check_at refuse k1 -> check_at refuse k2 -> check_at refuse (IntegerSplit ts c k1 k2).
 Proof.
   intros refuse ts c k1 k2 IH1 IH2. kstart.
@@ -264,9 +322,6 @@ Proof.
          all: try solve [cbv beta; cbn [next memory]; split; [lia|]; split;
            [eexists _, (S nodes); split; [lia | reflexivity] | right; eexists; reflexivity]].
          rewrite (convert_in_kind (KI 128) (- c + 1)) by range.
-         match goal with |- wp _ _ _ {| memory := ?M; next := _ |} =>
-           eassert (Sh : shows_constraint refuse (RMove (at_cell (S (S (S n))))) {| terms := ts; constant := c |} M _)
-             by (eapply shows_moved; [cbn [enc_constraint terms constant]; fetch_tac | moved_tac]) end.
          assert (Ff : constraint_fits {| terms := ts; constant := c |}).
          { unfold constraint_fits. cbn [terms constant]. numerals. split; [exact Sk|]. split; [|lia].
            apply every_forall, Forall_forall. apply every_forall in Ik. rewrite Forall_forall in Ik. intros vc I. specialize (Ik vc I). lia. }
@@ -274,18 +329,15 @@ Proof.
          { unfold constraint_fits, negate_plus_one. cbn [terms constant]. numerals. rewrite length_map. split; [exact Sk|]. split; [|lia].
            apply every_forall, Forall_forall. apply every_forall in Ik. rewrite Forall_forall in Ik. intros vc I.
            apply in_map_iff in I as (vc0 & <- & I). specialize (Ik vc0 I). cbn [fst snd]. lia. }
-         eapply wp_mono; [eapply (descend_spec refuse k1 IH1 s _ L ps pl a q1 act (S nodes) depth (at_cell n) g M0 _ _ n0 _ _); [ | | | | | | | | | | | | | | | | exact Sh | exact Ff | ]; descend_sides | |].
+         split_arguments refuse M0 a depth (S (S (S n))) {| terms := ts; constant := c |} k1. intros q1 n0 ? ?.
+         eapply wp_mono; [eapply (descend_value refuse k1 IH1 s _ L ps pl a q1 act (S nodes) depth g M0 _ n0 _); [ | | | | | | | | | | | | | | | exact Ff ]; descend_sides | |].
          + cbv beta. intros [t nt] r (Lt & (g2 & nodes2 & Hn2 & Mt) & A). cbn [memory next] in Mt, Lt. subst t.
            rewrite ?update_cons by lia. rewrite ?update_update.
            destruct A as [(w & -> & A) | (text & ->)]; kgo.
            all: try solve [kclose | cbv beta; cbn [next memory]; split; [lia|]; split;
              [eexists _, nodes2; split; [exact Hn2|reflexivity] | right; eexists; reflexivity]].
-           clear Sh.
-           match goal with |- wp _ _ _ {| memory := ?M; next := _ |} =>
-             eassert (Sh : shows_constraint refuse (RMove (at_cell (S m))) (negate_plus_one {| terms := ts; constant := c |}) M _)
-               by (eapply shows_moved; [unfold negate_plus_one; cbn [enc_constraint terms constant]; fetch_tac
-                                       | unfold negate_plus_one; moved_tac]) end.
-           eapply wp_mono; [eapply (descend_spec refuse k2 IH2 s _ L ps pl a _ act nodes2 depth (at_cell n) g2 M0 _ _ _ _ _); [ | | | | | | | | | | | | | | | | exact Sh | exact Fg | ]; descend_sides | |].
+           split_arguments refuse M0 a depth (S m) (negate_plus_one {| terms := ts; constant := c |}) k2. intros q2 n2 ? ?.
+           eapply wp_mono; [eapply (descend_value refuse k2 IH2 s _ L ps pl a q2 act nodes2 depth g2 M0 _ n2 _); [ | | | | | | | | | | | | | | | exact Fg ]; descend_sides | |].
            * cbv beta. intros [t nt'] r (Lt' & (g3 & nodes3 & Hn3 & Mt) & A'). cbn [memory next] in Mt, Lt'. subst t.
              rewrite ?update_cons by lia. rewrite ?update_update.
              destruct A' as [(w' & -> & A') | (text & ->)]; kgo; try solve [kclose]; cbv beta; cbn [next memory]; (split; [lia|]);
@@ -294,10 +346,10 @@ Proof.
                 unfold increasing_vars. rewrite Hinc. exact Hrow.
              -- right. eexists. reflexivity.
            * cbv beta. intros [t nt'] e (Lt' & Mt & A'). cbn [memory next] in Mt, Lt'.
-             destruct Mt as [-> | (c0 & ->)]; rewrite ?update_cons by lia; rewrite ?update_update; kgo;
+             destruct Mt as (c0 & ->); rewrite ?update_cons by lia; rewrite ?update_update; kgo;
                cbv beta; cbn [next memory]; (split; [lia|]); (split; [eexists; reflexivity | exact A']).
          + cbv beta. intros [t nt'] e (Lt' & Mt & A'). cbn [memory next] in Mt, Lt'.
-           destruct Mt as [-> | (c0 & ->)]; rewrite ?update_cons by lia; rewrite ?update_update; kgo;
+           destruct Mt as (c0 & ->); rewrite ?update_cons by lia; rewrite ?update_update; kgo;
              cbv beta; cbn [next memory]; (split; [lia|]); (split; [eexists; reflexivity | exact A']). }
   destruct (nth_error ts i) as [[x z]|] eqn:Ei; [|apply nth_error_None in Ei; lia].
   pose proof (every_nth _ _ _ _ _ Ik Ei) as [Fp Fmu]; cbn [fst snd] in Fp, Fmu. numerals.

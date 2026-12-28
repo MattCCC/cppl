@@ -53,10 +53,11 @@ Qed.
 
 Lemma reconstruction_factory : forall E M n a w s P,
   below n M -> fetch M a = Some (V_int w s) -> fits_width w -> prop_fits P ->
-  factory E M n (ints "all2" 0) [RLoc a;RVal (enc_of_prop P)] (RVal (enc_of_prop (iall2 w s P))).
+  factory_units E M n (ints "all2" 0) [RLoc a;RVal (enc_of_prop P)] (RVal (enc_of_prop (iall2 w s P))).
 Proof.
-  intros * B Get W Fit. apply yields_factory;[exact B|]. intros j Fresh.
-  exact (int_all2_spec E a (RVal (enc_of_prop P)) w s P M j Fresh Get eq_refl W Fit).
+  intros * B Get W Fit. factory_body.
+  all: apply yields_factory;[exact B|]; intros j Fresh;
+    exact (int_all2_spec E a (RVal (enc_of_prop P)) w s P M j Fresh Get eq_refl W Fit).
 Qed.
 
 Theorem planned_division_row : forall E sc env M n F a w s d,

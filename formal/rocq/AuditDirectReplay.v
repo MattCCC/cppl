@@ -7,6 +7,8 @@ Print Assumptions NativeKernelDirectReplay.replay_exits.
 Print Assumptions NativeKernelDirectReplay.replay_source.
 Print Assumptions NativeKernelDirectReplay.replay_prediction.
 Print Assumptions NativeKernelDirectReplay.replay_outer.
+Print Assumptions NativeKernelDirectReplay.raw_occurs.
+Print Assumptions NativeKernelDirectReplay.raw_prediction.
 Print Assumptions NativeKernelDirectReplay.ordered_replay.
 Print Assumptions NativeKernelDirectReplay.predicted_plan_replay.
 Print Assumptions NativeKernelDirectReplay.replay_memory.

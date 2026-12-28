@@ -8,6 +8,7 @@ Print Assumptions NativeUnrTableRegistrationFlow.registration_flow_site
   NativeUnrTableRegistrationFlow.variable_search
   NativeUnrTableRegistrationFlow.moved_key
   NativeUnrTableRegistrationFlow.result_writes
+  NativeUnrTableRegistrationFlow.variables_policy
   NativeUnrTableRegistrationFlow.variables_report
   NativeUnrTableRegistrationFlow.recording_frame
   NativeUnrTableRegistrationFlow.recorded_count

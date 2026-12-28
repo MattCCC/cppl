@@ -5,7 +5,7 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeTypeAdmission NativeExecution NativeCxxSyntax
   NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxOperands NativeCxxOrder NativeCxxSemantics NativeCxxLogic NativeCxxFrames
   NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic
-  NativeKernelTypes NativeKernelInterface.
+  NativeKernelTypes NativeKernelInterface NativeKernelBoxes.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -340,7 +340,43 @@ Ltac whole_listed :=
       let C := fresh "C" in assert (C : copying (VInit vs) = CopyOk) by copying_listed; rewrite C; reflexivity
     | cbv beta iota; try exact Logic.I ] end.
 (* whole_listed comes last: it runs only where step has no answer. *)
-Ltac fact_step := first [advance_generation | fact_extra | fitting_result | copy_once | obtain_once | step | whole_listed].
+(* All orders may deliver the same arguments and moved-from store at
+   different counters. In that case the continuation needs proving once. *)
+Lemma argument_result : forall A c us (k : list rv -> exec A) d s,
+  in_any_order c us k d s = chain (in_any_order c us ret) k d s.
+Proof.
+  intros A c us k d s. unfold in_any_order.
+  generalize (@nil (nat * rv)). generalize (ordered (List.length us) c (indexed 0 us)).
+  intros xs. revert s. induction xs as [|[i u] xs IH]; intros s got.
+  - cbn [each]. destruct (gathered (List.length us) 0 got); reflexivity.
+  - cbn [each]. unfold chain. destruct (act u d s) as [[t r|t x| |]|]; try reflexivity.
+    apply IH.
+Qed.
+Lemma wp_argument_result : forall E A us (k : list rv -> exec A) Q X M n M' args,
+  wp (fun d s => in_any_order (NativeCxxPlatform.turn E (next s)) us ret d
+    (State (memory s) (S (next s))))
+    (fun t rs => memory t = M' /\ rs = args /\ S n <= next t) X (State M n) ->
+  (forall j, S n <= j -> wp (k args) Q X (State M' j)) ->
+  wp (fun d s => in_any_order (NativeCxxPlatform.turn E (next s)) us k d
+    (State (memory s) (S (next s)))) Q X (State M n).
+Proof.
+  intros E A us k Q X M n M' args Run K.
+  apply (NativeCxxUnits.wp_same _ (chain (fun d s =>
+    in_any_order (NativeCxxPlatform.turn E (next s)) us ret d (State (memory s) (S (next s)))) k)).
+  - intros d. symmetry. exact (argument_result _ (NativeCxxPlatform.turn E n) us k d (State M (S n))).
+  - apply wp_chain. eapply wp_mono; [exact Run | |auto].
+    intros [N j] rs [H [-> L]]. cbn [memory next] in *. subst N. apply K, L.
+Qed.
+Ltac fact_step :=
+  first [advance_generation | fact_extra | fitting_result | copy_once | obtain_once | step | whole_listed
+  | lazymatch goal with |- wp (fun d s => in_any_order _ _ _ d _) _ _ _ =>
+      first [ eapply wp_argument_result;
+        [ solve [evaluate_units; repeat (repeat fact_step; try (split_if; try (exfalso; congruence)));
+            first [cbn [memory next]; split; [reflexivity | split; [reflexivity | lia]]
+                  | leave; first [assumption | reflexivity] ] ]
+        | let j := fresh "j" in let L := fresh "L" in intros j L; cbv beta iota ]
+      | evaluate_units ]
+    end ].
 (* A branch the facts already exclude. *)
 Ltac excluded :=
   exfalso;
@@ -472,3 +508,13 @@ Ltac span_parameters :=
   let bf := fresh "before" in let af := fresh "after" in
   let B := fresh "B" in let L := fresh "L" in let X := fresh "X" in let F := fresh "Fs" in
   intros M' n' p t bf af B L X F.
+
+Lemma make_implication : forall E a b P Q M n,
+  below n M -> gives M a (enc_of_prop P) -> gives M b (enc_of_prop Q) ->
+  prop_fits P -> prop_fits Q ->
+  pure (kernel E (prop_header "Proposition::implication" 0) [a; b]) M n
+    (yields (enc_of_prop (PImp P Q))) only_allocation.
+Proof.
+  intros E a b P Q M n B A1 A2 H1 H2. enter. unfold pure. fact_run.
+  all: close.
+Qed.

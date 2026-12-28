@@ -20,12 +20,12 @@ Qed.
 
 Theorem equality_factory : forall E M n p T x y,
   below n M -> gives M (RLoc p) (enc_ty T) -> ty_fits T -> term_fits x -> term_fits y ->
-  factory E M n (prop_header "Proposition::equality" 0)
+  factory_units E M n (prop_header "Proposition::equality" 0)
     [RLoc p; RVal (enc_of_term x); RVal (enc_of_term y)]
     (RVal (enc_of_prop (PEq T x y))).
 Proof.
-  intros * B Read TypeFit Left Right. apply yields_factory; [exact B|].
-  intros m Size. apply proposition_equality_spec; auto; reflexivity.
+  intros * B Read TypeFit Left Right. factory_body.
+  all: apply yields_factory; [exact B|]; intros m Size; apply proposition_equality_spec; auto; reflexivity.
 Qed.
 
 Lemma proposition_all_spec : forall E a b T P M n,
@@ -39,9 +39,9 @@ Qed.
 
 Theorem quantifier_factory : forall E M n p T P,
   below n M -> gives M (RLoc p) (enc_ty T) -> ty_fits T -> prop_fits P ->
-  factory E M n (prop_header "Proposition::for_all" 0)
+  factory_units E M n (prop_header "Proposition::for_all" 0)
     [RLoc p; RVal (enc_of_prop P)] (RVal (enc_of_prop (PAll T P))).
 Proof.
-  intros * B Read TypeFit Fit. apply yields_factory; [exact B|].
-  intros m Size. apply proposition_all_spec; auto; reflexivity.
+  intros * B Read TypeFit Fit. factory_body.
+  all: apply yields_factory; [exact B|]; intros m Size; apply proposition_all_spec; auto; reflexivity.
 Qed.

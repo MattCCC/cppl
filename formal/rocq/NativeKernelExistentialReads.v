@@ -75,8 +75,11 @@ Theorem goal_shift_source : forall E sc env M j b, cell_named env "goal" b ->
     kernel E premise_shift (shift_values b) d (State M j).
 Proof.
   intros * Name d.
-  pose proof (proj2 (named_cell E sc env M "goal" b ltac:(discriminate) Name)) as Read.
-  unfold premise_right,fact_arg,argument_role. cbn [operand_of act]. rewrite eval_function.
+  destruct (named_cell E sc env M "goal" b ltac:(discriminate) Name) as [Keep Read].
+  unfold premise_right,fact_arg,argument_role. cbn [operand_of act]. rewrite direct_with_modes.
+  assert (Kept : filter (fun e => negb (drops_self env e)) shift_args = shift_args).
+  { unfold shift_args. cbn [filter]. now rewrite Keep. }
+  rewrite Kept.
   change (operands E false (fact_args E sc env shift_args) (kernel E premise_shift) d (State M j) =
     kernel E premise_shift (shift_values b) d (State M j)).
   rewrite (shift_roles E sc env b Name).

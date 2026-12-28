@@ -32,7 +32,19 @@ Proof.
   - rewrite (Action d) by lia. cbv beta iota. rewrite (Last d) by lia. reflexivity.
 Qed.
 
-(* A normal source execution fixes the actual intermediate state. This
+Lemma integer_unit_end : forall E u k z s t, in_kind k z = true ->
+  ends (act u) s (Returned t (RVal (VInt k z))) ->
+  ends (act (value_unit E kernel_layout u (NativeCxxUnits.ByValue (RInt k))))
+    s (Returned t (RVal (VInt k z))).
+Proof.
+  intros * Fit [n Action]. exists n. intros d Large.
+  cbn [value_unit NativeCxxUnits.unit_of act]. unfold chain at 1.
+  rewrite Action by assumption.
+  change (Some (Returned t (RVal (VInt k (convert k z)))) = Some (Returned t (RVal (VInt k z)))).
+  rewrite convert_in_kind by assumption. reflexivity.
+Qed.
+
+(* A normal raw execution fixes the actual intermediate state. This
    removes the need to know a bound on the action's allocation count. *)
 Theorem pair_normal : forall E sc env i es u v,
   fact_args E sc env es = [u;v] ->
@@ -40,7 +52,8 @@ Theorem pair_normal : forall E sc env i es u v,
   let s' := if free false [u;v] then begun [u;v] s else s in
   ends (act u) s' (Returned s' x) -> ends (act v) s' (Returned h y) ->
   ends (act u) h (Returned h x) ->
-  ends (recursive_source E sc env i es) s (Returned t r) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+    (kernel E) sc env None i es) s (Returned t r) ->
   let us := fact_args E sc env es in
   ends (kernel E i [x;y]) h (Returned t r) /\
   forall order, Permutation order us ->

@@ -1,4 +1,5 @@
 From CppL Require NativeKernelMotiveExact.
 Print Assumptions NativeKernelMotiveExact.motive_same_depth.
+Print Assumptions NativeKernelMotiveExact.motive_call.
 Print Assumptions NativeKernelMotiveExact.motive_exact.
 Print Assumptions NativeKernelMotiveExact.motive_unique.

@@ -1,5 +1,7 @@
 From CppL Require NativeUnrBufferAccessFrame.
 Print Assumptions NativeUnrBufferAccessFrame.frame_step
+  NativeUnrBufferAccessFrame.tick_choose
+  NativeUnrBufferAccessFrame.same_arrange
   NativeUnrBufferAccessFrame.frame_done
   NativeUnrBufferAccessFrame.frame_fault
   NativeUnrBufferAccessFrame.frame_given
@@ -44,4 +46,6 @@ Print Assumptions NativeUnrBufferAccessFrame.frame_step
   NativeUnrBufferAccessFrame.frame_construct
   NativeUnrBufferAccessFrame.frame_overflow
   NativeUnrBufferAccessFrame.frame_roles
-  NativeUnrBufferAccessFrame.frame_uniform.
+  NativeUnrBufferAccessFrame.frame_uniform
+  NativeUnrBufferAccessFrame.frame_parameter
+  NativeUnrBufferAccessFrame.frame_units.

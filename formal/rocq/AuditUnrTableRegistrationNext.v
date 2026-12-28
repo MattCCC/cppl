@@ -8,6 +8,7 @@ Print Assumptions NativeUnrTableRegistrationNext.selected_result
   NativeUnrTableRegistrationNext.found_key
   NativeUnrTableRegistrationNext.present_from_rows
   NativeUnrTableRegistrationNext.record_updated
+  NativeUnrTableRegistrationNext.recorded_search
   NativeUnrTableRegistrationNext.record_return
   NativeUnrTableRegistrationNext.variable_sibling
   NativeUnrTableRegistrationNext.division_spares

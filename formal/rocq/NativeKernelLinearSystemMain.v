@@ -464,9 +464,9 @@ Definition system_dispatch E admit_eq := translation_dispatch E admit_eq
 
 Definition admission_contract (admission : NativeCxxPlatform.platform -> list rv -> exec rv) :=
   forall refuse pa pb pc pd ds G P L M n,
-  below n M -> context_at M (RLoc pa) ds -> locals_span M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
+  below n M -> context_at M (RLoc pa) ds -> span_argument M pb G -> fetch M pc = Some (enc_of_prop P) -> prop_fits P ->
   limits_at M (RLoc pd) L ->
-  pure (admission refuse [RLoc pa; RLoc pb; RLoc pc; RLoc pd]) M n
+  pure (admission refuse [RLoc pa; pb; RLoc pc; RLoc pd]) M n
     (fun res => (res = RVal (VExp RUnit (RClass C_CoreError) true VUnit) /\ admitted P) \/
                 (exists v, res = RVal (VExp RUnit (RClass C_CoreError) false v) /\ core_error v)) only_allocation.
 
@@ -552,11 +552,11 @@ Proof using Type.
          rewrite nth_error_map in Nx; destruct (nth_error Fs0 i) as [Fi|] eqn:NFi; [|discriminate]; injection Nx as <- end.
   all: try match goal with Fq : fetch ?M0 ?q = Some (enc_of_prop _), B0 : below _ ?M0 |- _ => pose proof (fetch_root_below _ _ _ _ B0 Fq) end.
   all: goes.
-  Ltac admit_call admission Gate ds G L := lazymatch goal with |- wp (admission _ (RLoc ?pa :: RLoc (at_cell ?cl) :: RLoc ?q :: RLoc ?pd :: nil)) _ _ ?s =>
-    eapply wp_pure; [eapply (Gate _ pa (at_cell cl) q pd ds G _ L);
+  Ltac admit_call admission Gate ds G L := lazymatch goal with |- wp (admission _ (RLoc ?pa :: ?view :: RLoc ?q :: RLoc ?pd :: nil)) _ _ ?s =>
+    eapply wp_pure; [eapply (Gate _ pa view q pd ds G _ L);
       [ cbn [memory next]; below_tac
       | split; [assumption | eexists; cbn [gives memory]; repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption]
-      | do 5 eexists; split; [cbn [memory]; first [repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption | unfold at_cell; rewrite fetch_here; reflexivity | rewrite fetch_there by (cbn [root]; lia); rewrite fetch_here; reflexivity]|];
+      | do 5 eexists; split; [reflexivity|];
         split; [reflexivity|]; split; [cbn [memory]; repeat rewrite fetch_there by (cbn [root at_cell]; lia); unfold window in *; eassumption|]; split; assumption
       | cbn [memory]; repeat rewrite fetch_there by (cbn [root at_cell]; lia); eassumption
       | first [eapply every_nth; eassumption | assumption]
@@ -585,7 +585,7 @@ Proof using Type.
   all: goes.
   all: try ends.
   all: try match goal with H : admitted _ |- _ => cbn [admitted] in H; try contradiction end.
-  all: try (lazymatch goal with |- wp (kernel _ _ (_ :: RLoc (at_cell _) :: _ :: nil)) _ _ _ => enter end).
+  all: try (lazymatch goal with |- wp (kernel _ _ (_ :: RVal (VSpan _ _ _) :: _ :: nil)) _ _ _ => enter end).
   all: goes.
   all: try (lazymatch goal with |- wp (kernel _ _ nil) _ _ _ => enter end).
   all: goes.
@@ -677,7 +677,7 @@ Proof.
   intros refuse a b c d e ds Fs P L G M n B C F A D E S T U.
   pose proof (arithmetic_system_dispatch
     (fun rf => kernel rf (here "admit_arithmetic_equality" 0))
-    (fun rf => admit_at rf type_of_ok) refuse a b c d e ds Fs P L G M n B C F A D E S T U) as Run.
+    (fun rf => admit_at_given rf type_of_ok) refuse a b c d e ds Fs P L G M n B C F A D E S T U) as Run.
   apply pure_enter. rewrite <- original_system_dispatch. exact Run.
 Qed.
 

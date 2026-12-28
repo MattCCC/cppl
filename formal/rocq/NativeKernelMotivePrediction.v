@@ -60,7 +60,8 @@ Theorem motive_prediction : forall E f env M n w s P,
 Proof.
   intros * Frame B.
   assert (Source : pure (row_source E f env motive_id motive_args) M n (motive_post w s P) only_allocation).
-  { unfold row_source. rewrite eval_function.
+  { change (row_source E f env motive_id motive_args) with
+      (recursive_source E (scope_of f) env motive_id motive_args). rewrite motive_call.
     exact (proj1 (motive_orders E (scope_of f) env M w s P n Frame B)). }
   destruct Source as [[t r|t e| |] [End Good]];try contradiction.
   - exists (Some r). intros m Plan. exists (Returned t r). split.

@@ -46,5 +46,9 @@ Proof.
   destruct (collect (map type_of_native ts)) as [us|] eqn:Ets; [rewrite <- (decoded_types _ _ Ets) in *|].
   all: under_prefix.
   all: udrive (I) validate_ok ds L H pl pa.
+  all: row_view; fgo.
+  all: try rewrite Z.mod_small by (unfold fits_index in FC; numerals; lia).
+  all: try rewrite map_map.
+  all: udrive (I) validate_ok ds L H pl pa.
 Qed.
 End Cases.

@@ -41,7 +41,13 @@ Proof.
   destruct s; unfold exact_rv,exact_half; cbn [negb andb].
   - drive. all: try (leave;reflexivity).
   - rewrite eval_binary. cbv beta iota zeta. rewrite eval_function.
-    cbn [roles_in drops_self]. rewrite A,B.
+    cbn [filter roles_in drops_self]. rewrite A,B.
+    cbn [negb].
+    assert (Modes : modes_for (param_kinds kernel_tables) low_target [EId "n" [];EId "k" []] =
+      Some [NativeCxxUnits.ByValue (RInt (KU 128));NativeCxxUnits.ByValue (RInt (KI 64))]) by (vm_compute; reflexivity).
+    rewrite Modes.
+    cbv beta iota zeta delta [argument_units prepared value_unit NativeCxxUnits.unit_of
+      NativeCxxUnits.unit_kind NativeCxxUnits.scalar_type NativeCxxUnits.settle].
     cbn [operands interfere concerned kind role_of names_object operand_of in_turn act].
     rewrite !eval_name. unfold variable_named. rewrite A,B.
     cbv beta iota zeta delta [operand_of act interfere concerned changing kind role_of names_object in_turn operands].

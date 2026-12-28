@@ -126,7 +126,7 @@ Definition truthy (v : value) : prog bool :=
   | _ => fault Construct
   end.
 Definition integer (o : option (ikind * Z)) : prog value :=
-  match o with Some (k, z) => done (VInt k z) | None => fault Integer end.
+  fun h => match o with Some (k, z) => h (VInt k z) | None => Stuck Integer end.
 Definition order_int (k : ikind) (x : Z) (l : ikind) (y : Z) : prog value :=
   match both k l with
   | Some c => done (VOrder (Z.compare (convert c x) (convert c y)))
@@ -161,19 +161,19 @@ Definition binary (op : binop) (x y : value) : prog value :=
       | VEnum e a, VEnum f b => if Pos.eqb e f then done (VOrder (Z.compare a b)) else fault Integer
       | _, _ => fault Integer
       end
-  | _ =>
+  | _ => fun h =>
       match x, y with
-      | VInt k a, VInt l b => integer (arith op k a l b)
-      | VStr a, VStr b => match op with
+      | VInt k a, VInt l b => integer (arith op k a l b) h
+      | VStr a, VStr b => (match op with
         | BAdd => acquire [MoreText (String.length a) (String.length (a ++ b))] ;; done (VStr (a ++ b))
-        | _ => fault Library end
+        | _ => fault Library end) h
       | VEnum e a, VEnum f b =>
-          if Pos.eqb e f then match op with
+          (if Pos.eqb e f then match op with
             | BLt => done (VBool (a <? b)%Z) | BLe => done (VBool (a <=? b)%Z)
             | BGt => done (VBool (b <? a)%Z) | BGe => done (VBool (b <=? a)%Z)
             | _ => fault Integer end
-          else fault Integer
-      | _, _ => fault Integer
+          else fault Integer) h
+      | _, _ => Stuck Integer
       end
   end.
 Definition compound (op : binop) (p : place) (r : rv) : prog rv :=

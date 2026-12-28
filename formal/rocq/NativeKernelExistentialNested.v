@@ -45,7 +45,7 @@ Qed.
 Theorem implication_schedule_exact : forall E sc env M j a b T B P m,
   below j M -> existential_input env M a b T B P ->
   implication_schedule E sc env m ->
-  close_from (State M j) (recursive_source E sc env premise_imp existential_args) m.
+  close_from (State M j) (raw_implication E sc env) m.
 Proof.
   intros * Fresh Input (right & order & run & Shift & Outer & ->).
   destruct (existential_box E sc env M a b T B P Input) as (q & Get & Root & Read).
@@ -53,7 +53,6 @@ Proof.
     (Returned (State M (S j)) (RLoc q))) by (exists 2;intros;now apply Read).
   pose proof (shift_schedule_exact E sc env M (S j) b right (proj1 (proj2 (proj2 Input))) Shift) as Eq.
   pose proof (existential_depth E sc env M j a b T B P Fresh Input) as Depth.
-  unfold recursive_source. rewrite eval_function.
   destruct (late_replay rv E (fact_arg E sc env premise_left) (fact_arg E sc env premise_right) right
     (State M j) (RLoc q) Safe Eq Depth order run Outer (kernel E premise_imp)) as [h Same].
   exists h. exact Same.
@@ -66,7 +65,7 @@ Theorem nested_implication : forall E sc env M j a b T B P m,
 Proof.
   intros * Fresh Input Plan.
   exact (close_wp _ _ _ _ (implication_schedule_exact E sc env M j a b T B P m Fresh Input Plan)
-    _ _ (proj1 (existential_orders E sc env M j a b T B P Fresh Input))).
+    _ _ (proj1 (existential_raw_orders E sc env M j a b T B P Fresh Input))).
 Qed.
 
 Lemma implication_choices : forall E sc env first,
@@ -84,4 +83,29 @@ Proof.
   split;[exact Shift|]. intros second Reorder.
   destruct (every_order rv _ _ Reorder) as [run Right]. exists run. split;[exact Right|].
   exists (inner (kernel E premise_shift)),second,run. now split;[|split].
+Qed.
+
+(* A prepared schedule initializes the left operand in the order actually
+   selected. The copy may itself ask for storage. *)
+Definition implication_unit_schedule E sc env (m : exec rv) :=
+  exists right order run, shift_schedule E sc env right /\
+    let us := implication_units E sc env (replay_operand (fact_arg E sc env premise_right) right) in
+    arranged rv us order run /\ m = NativeCxxOrderBridge.begun_run us run (kernel E premise_imp).
+
+Theorem nested_implication_units : forall E sc env M j a b T B P m,
+  below j M -> existential_input env M a b T B P ->
+  implication_unit_schedule E sc env m ->
+  pure m M j (implication_result B P) (goal_exception P).
+Proof.
+  intros * Fresh Input (right & order & run & Shift & Outer & ->).
+  pose proof Input as [_ [_ [Goal [Val [_ [_ Fit]]]]]].
+  apply NativeCxxOrderBridge.pure_begun. intros n Le.
+  assert (Read : forall h, n <= h -> pure right M h (goal_value P) (goal_exception P)).
+  { intros h L. exact (close_wp _ _ _ _ (shift_schedule_exact E sc env M h b right Goal Shift)
+      _ _ (goal_shift_spec E sc env M h b P
+        (below_later _ _ _ Fresh (Nat.le_trans _ _ _ Le L)) Goal Val Fit)). }
+  destruct (implication_prepared E sc env M n a b T B P
+    (replay_operand (fact_arg E sc env premise_right) right)
+    (below_later _ _ _ Fresh Le) Input eq_refl Read) as [_ Every].
+  exact (proj2 (Every order (arrangement_permutation _ _ _ _ Outer)) run Outer).
 Qed.

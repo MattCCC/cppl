@@ -1,4 +1,6 @@
 From CppL Require NativeKernelFromTypesOrders.
 Print Assumptions NativeKernelFromTypesOrders.convert_finish.
 Print Assumptions NativeKernelFromTypesOrders.convert_plain.
+Print Assumptions NativeKernelFromTypesOrders.convert_raw_orders.
+Print Assumptions NativeKernelFromTypesOrders.convert_unit_orders.
 Print Assumptions NativeKernelFromTypesOrders.convert_orders.

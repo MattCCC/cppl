@@ -33,10 +33,14 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Resolve type_of_rule describe_kind_rule describe_in_context_rule is_supported_type_spec : kernel_specs.
 #[local] Hint Resolve box_get_rooted box_star_rooted | 0 : kernel_specs.
 #[local] Hint Extern 1 (locals_at _ _ _) => eapply locals_here; [lookup_tac | assumption | assumption] : kernel_specs.
+
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
 Lemma under_all_elim : forall refuse j, under_below refuse j ->
   forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> under_case refuse (NEAllE A e1 t).
-Proof. intros refuse j IH A e1 t Z. under_prefix. all: udrive IH validate_ok ds L H pl pa. Qed.
+Proof. intros refuse j IH A e1 t Z. under_prefix. all: udrive IH validate_ok ds L H pl pa.
+  all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
+  all: udrive IH validate_ok ds L H pl pa.
+Qed.
 End Cases.

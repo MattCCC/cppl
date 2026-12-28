@@ -49,7 +49,7 @@ Qed.
 
 Lemma planned_call : forall d i es rs r,
   infer_leaf sc F (ECall (EFunction i) es) = None ->
-  Forall2 (planned d) es rs -> factory E M n i rs r ->
+  Forall2 (planned d) es rs -> factory_units E M n i rs r ->
   planned (S d) (ECall (EFunction i) es) r.
 Proof.
   intros * Branch Args Body pick path OK.

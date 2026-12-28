@@ -4,4 +4,7 @@ Print Assumptions NativeKernelQuantifierTail.local_reads.
 Print Assumptions NativeKernelQuantifierTail.quant_mask.
 Print Assumptions NativeKernelQuantifierTail.moving_roles.
 Print Assumptions NativeKernelQuantifierTail.quant_roles.
+Print Assumptions NativeKernelQuantifierTail.quant_move_unit.
+Print Assumptions NativeKernelQuantifierTail.quant_prepared.
+Print Assumptions NativeKernelQuantifierTail.quant_source_unit.
 Print Assumptions NativeKernelQuantifierTail.quant_tail_step.

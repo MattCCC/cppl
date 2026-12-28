@@ -123,6 +123,8 @@ Print Assumptions NativeKernelLinearConversion.converted_wrapped.
 Print Assumptions NativeKernelLinearConversion.inlined_term_primitive.
 Print Assumptions NativeKernelLinearConversion.member_number.
 Print Assumptions NativeKernelLinearConversion.type_at.
+Print Assumptions NativeKernelLinearConversion.type_supplied.
+Print Assumptions NativeKernelLinearConversion.builder_span.
 
 From CppL Require NativeKernelLinearDivision.
 Print Assumptions NativeKernelLinearDivision.inlined_term_primitive.
@@ -218,7 +220,9 @@ Print Assumptions NativeKernelLinearRanges.wp_leave_then.
 From CppL Require NativeKernelLinearRemainder.
 Print Assumptions NativeKernelLinearRemainder.either_at.
 Print Assumptions NativeKernelLinearRemainder.same_sign_at.
+Print Assumptions NativeKernelLinearRemainder.known_remainder_given.
 Print Assumptions NativeKernelLinearRemainder.known_remainder_at.
+Print Assumptions NativeKernelLinearRemainder.unknown_remainder_given.
 Print Assumptions NativeKernelLinearRemainder.unknown_remainder_at.
 
 From CppL Require NativeKernelLinearStatic.

@@ -130,8 +130,7 @@ Qed.
 Theorem isolated_call_order : forall f i es, In (i, es) (isolated_calls f) ->
   forall platform call env,
   let us := entry_roles platform call f env es in
-  let m := eval kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env
-             (ECall (EFunction i) es) in
+  let m := call_with_modes kernel_names kernel_global kernel_layout platform kernel_tables call (scope_of f) env None i es in
   sparse_outcomes us (call i) m /\
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -140,7 +139,7 @@ Theorem isolated_call_order : forall f i es, In (i, es) (isolated_calls f) ->
 Proof.
   intros f i es H platform call env us m.
   pose proof (isolated_operands _ _ _ H platform call env) as S.
-  unfold m. rewrite eval_function. split.
+  unfold m, call_with_modes. cbn [argument_units]. split.
   - apply sparse_failures. exact S.
   - intros order Perm. split; [now apply every_order|].
     intros run Plan. exact (sparse_returns _ _ _ _ Plan S platform (call i)).

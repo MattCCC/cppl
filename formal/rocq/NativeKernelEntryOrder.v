@@ -46,5 +46,9 @@ Proof.
   intros f H i es Arg platform call env order P.
   destruct (check_guards _ H) as [_ All].
   apply forallb_forall with (x := (i, es)) in All; [|exact Arg].
-  exact (simple_call_order _ _ _ _ _ _ _ _ _ _ All order P).
+  refine (unprepared_call_order _ _ _ _ _ _ _ _ _ _ _ All order P).
+  injection H as <-. vm_compute in Arg.
+  destruct Arg as [Eq | [Eq|[]]]; injection Eq as <- <-; cbn [snd filter];
+    repeat match goal with |- context [if negb (drops_self env ?e) then _ else _] =>
+      destruct (drops_self env e); cbn [negb] end; reflexivity.
 Qed.

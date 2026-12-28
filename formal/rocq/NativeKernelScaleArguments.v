@@ -58,6 +58,50 @@ Proof.
   - exact (selected_factor E sc env M l r p q rows k terms m Names L R).
 Qed.
 
+Lemma factor_payload : forall env M v f, scale_bindings env M v f ->
+  exists z, fetch M (member f F_constant) = Some (V_wide z).
+Proof.
+  intros * [_ (l & r & p & q & rows & k & terms & m & [_ [L R]] & _ & <-)].
+  unfold factor_place. destruct (empty_side rows).
+  - exists k. exact (proj2 (expression_values _ _ _ _ _ L)).
+  - exists m. exact (proj2 (expression_values _ _ _ _ _ R)).
+Qed.
+
+Lemma scale_parameter : forall E M n q z, fetch M q = Some (V_wide z) ->
+  forall d, into E kernel_layout (RInt (KI 128)) (RLoc q) d (State M n) =
+    Some (Returned (State M n) (V_wide (convert (KI 128) z))).
+Proof.
+  intros * Fetch d. cbv beta iota zeta delta [into chain obtain load memory]. now rewrite Fetch.
+Qed.
+
+Lemma scale_delivery : forall E M n v f z, fetch M (member f F_constant) = Some (V_wide z) ->
+  same_tail (State M n) (kernel E scaled_id (scale_values v f))
+    (kernel E scaled_id [RLoc v; RVal (V_wide (convert (KI 128) z))]).
+Proof.
+  intros * Fetch. exists 1. intros [|d] Large;[lia|].
+  unfold kernel. cbn [kernel_at]. unfold scale_values.
+  generalize (kernel_at E d) as call. intros call.
+  let body := eval lazy -[exec_stmt returned ret chain into bind_reference with_cell quiet kernel_layout
+      kernel_tables kernel_global] in (fun a b => kernel_body E call scaled_id [a;b]) in
+    change (body (RLoc v) (RLoc (member f F_constant)) (S d) (State M n) =
+            body (RLoc v) (RVal (V_wide (convert (KI 128) z))) (S d) (State M n)).
+  cbv beta iota zeta delta [bind_reference chain peek memory].
+  destruct (fetch M v) as [obj|] eqn:Peek; [|reflexivity].
+  cbv beta iota zeta.
+  lazymatch goal with
+  | |- (if ?b then _ else _) _ _ = _ => destruct b; [|reflexivity]
+  | _ => idtac
+  end.
+  rewrite (scale_parameter E M n _ z Fetch).
+  assert (Fixed : forall d, into E kernel_layout (RInt (KI 128))
+    (RVal (V_wide (convert (KI 128) z))) d (State M n) =
+    Some (Returned (State M n) (V_wide (convert (KI 128) z)))).
+  { intros h. change (Some (Returned (State M n) (V_wide (convert (KI 128) (convert (KI 128) z)))) =
+      Some (Returned (State M n) (V_wide (convert (KI 128) z)))).
+    now rewrite NativeCxxUnits.convert_idem. }
+  now rewrite Fixed.
+Qed.
+
 Theorem scaled_execution : forall E sc env M j v f,
   scale_bindings env M v f ->
   forall o, let st := State M j in let st' := State M (S j) in
@@ -74,9 +118,17 @@ Proof.
   assert (V : ends (act (fact_arg E sc env factor_expr)) st' (Returned st' (RLoc (member f F_constant))))
     by (exists 0;intros;apply Right).
   split.
-  - exact (clean_source rv E (fact_arg E sc env varying_expr) (fact_arg E sc env factor_expr)
-      st (RLoc v) (RLoc (member f F_constant)) (conj eq_refl eq_refl) (conj eq_refl eq_refl)
-      U V (kernel E scaled_id) o).
+  - destruct (factor_payload env M v f Bind) as [z Fetch].
+    unfold st', st. rewrite (same_tail_ends _ _ _ _ (scale_delivery E M (S j) v f z Fetch)).
+    refine (clean_source rv E
+      (value_unit E kernel_layout (fact_arg E sc env varying_expr) NativeCxxUnits.ByReference)
+      (value_unit E kernel_layout (fact_arg E sc env factor_expr) (NativeCxxUnits.ByValue (RInt (KI 128))))
+      st (RLoc v) (RVal (V_wide (convert (KI 128) z))) (conj eq_refl eq_refl) (conj eq_refl eq_refl)
+      _ _ (kernel E scaled_id) o).
+    + exists 0. intros. rewrite <- reference_action. apply Left.
+    + exists 0. intros. cbn [value_unit NativeCxxUnits.unit_of act]. unfold chain at 1.
+      rewrite Right. cbv beta iota zeta delta [NativeCxxUnits.settle chain].
+      now rewrite (scale_parameter E M (S j) _ z Fetch).
   - intros order run Plan. exact (read_then_act rv (fact_arg E sc env varying_expr)
       (fact_arg E sc env factor_expr) order run Plan st' st' (RLoc v) (RLoc (member f F_constant))
       U V U (kernel E scaled_id) o).

@@ -69,7 +69,7 @@ Proof.
   - intros pick OK. pose proof (mono_contracts E sc env M n p F pick es x y ps t u
       B R C OK Parts Left Right) as Cs.
     destruct (OK [] mono_id (mono_roles E sc env F pick es x y)) as [order Plan].
-    exact (ordered_node E M n _ _ _ _ _ _ Cs Body Plan).
+    exact (ordered_node E M n _ _ _ _ _ _ Cs (proj1 Body) Plan).
 Qed.
 
 Definition mono_selected E sc env F args route : exec rv :=

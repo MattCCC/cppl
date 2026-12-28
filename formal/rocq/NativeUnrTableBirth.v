@@ -289,16 +289,14 @@ Theorem paired_builder : forall M n K pc pl ps goal facts kind current k ret q f
 Proof.
   intros M n K pc pl ps goal facts kind current k ret q first count fc fl Low ReadC ReadP ReadL v.
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ ReadC Low) as C.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ ReadP Low) as P.
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ ReadL Low) as L.
-  rewrite builder_invoke. unfold builder_args. control_step.
-  body_at 434%positive ([RLoc pc; RLoc ps; RLoc pl]).
+  destruct (builder_invoke pc pl ps goal facts kind current k ret q first count)
+    as (read & Start & Loaded).
+  rewrite Start. eapply paired_load; [exact ReadP|reflexivity|intros; discriminate|].
+  rewrite Loaded. control_step.
+  body_at 434%positive ([RLoc pc; RVal (VSpan q first count); RLoc pl]).
   head_command. apply paired_begin. head_command. eapply paired_peek.
   { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by lia. exact ReadC. }
-  { intros; discriminate. }
-  head_command. eapply paired_load.
-  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by lia. exact ReadP. }
-  { reflexivity. }
   { intros; discriminate. }
   head_command. apply paired_begin. head_command. eapply paired_peek.
   { cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by lia. exact ReadL. }

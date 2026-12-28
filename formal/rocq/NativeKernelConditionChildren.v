@@ -64,3 +64,21 @@ Proof.
   - intros j Le. exact (instantiate_outermost_spec E (RLoc p) (RLoc (member obj (selected_key pos)))
       P u M j (below_later _ _ _ B Le) Fetch Get Fit U).
 Qed.
+
+Lemma condition_unit : forall E sc env M obj c pos n,
+  condition_pointer env M obj -> fetch M (member obj F_condition) = Some (enc_of_term c) ->
+  term_fits c -> below n M ->
+  checked_run (recursive_source E sc env predicate_id (condition_args pos))
+    M n (Some (pred c pos)) enc_of_prop prop_fits.
+Proof.
+  intros * Ptr Get Fit B.
+  destruct (case_field E sc env M obj "condition" F_condition Ptr eq_refl eq_refl) as [_ [_ Read]].
+  set (u := value_unit E kernel_layout (fact_arg E sc env (branch_member "condition")) NativeCxxUnits.ByReference).
+  set (v := value_unit E kernel_layout (fact_arg E sc env (EBool pos))
+    (NativeCxxUnits.ByValue (RInt KBool))).
+  refine (proj1 (two_fixed_results _ E M n predicate_id u v
+    (RLoc (member obj F_condition)) (RVal (VBool pos)) _ _ _ eq_refl _ _ _)).
+  - intros j. destruct (Read j) as [d R]. exists d. intros. unfold u. rewrite <- reference_action. now apply R.
+  - intros j. exists 0. intros. destruct pos;reflexivity.
+  - intros j Le. exact (checked_predicate E M j _ c pos (below_later _ _ _ B Le) Get Fit).
+Qed.

@@ -109,6 +109,15 @@ Proof.
   intros refuse p q ds revision Q M0 M1 M n B X0 X1 F0 F1 FQ. enter. fgo. leave. reflexivity.
 Qed.
 
+(* The proposition has already been copied by its argument unit. *)
+Lemma acceptance_prepared : forall refuse p ds revision Q M0 M n, below n M -> extends M0 M ->
+  fetch M0 p = Some (enc_context ds revision) ->
+  pure (kernel refuse (acceptance_function "Acceptance::constructor" 1) [RLoc p; RVal (enc_prop Q)]) M n
+    (yields (VObj C_Acceptance [(F_proposition_, enc_prop Q); (F_revision, VShared revision); (F_valid, VBool true)])) only_allocation.
+Proof using.
+  intros refuse p ds revision Q M0 M n B X0 F0. enter. fgo. leave. reflexivity.
+Qed.
+
 (* An exception leaves the continuations of the block behind. *)
 Ltac forget_unused :=
   repeat match goal with K : state -> control -> Prop, HK : forall t c, _ -> ?K t c |- _ =>
@@ -161,8 +170,8 @@ Proof.
   intros gl' ga m' r Lm' V. cbn [update]; rewrite ?Nat.eqb_refl, update_cons by lia; cbn [update]; rewrite ?Nat.eqb_refl.
   destruct V as [[[w' ->] (k & Ek & Ck)] | (v & -> & (k & text & _ & ->))].
   2: { fgo; try solve [uncaught_storage; leave; reflexivity]. leave. right. eexists. reflexivity. }
-  fgo.
-  eapply wp_mono; [eapply acceptance_made; [below_tac | | | exact F0 | exact F1 | exact FP]; extends_tac | |].
+  fgo; try solve [uncaught_storage; leave; reflexivity].
+  eapply wp_mono; [eapply (acceptance_prepared _ _ _ _ (native_of_prop Q)); [below_tac | | exact F0]; extends_tac | |].
   2: { intros [M' m''] x [EM [Lm2 Hx]]. cbn [memory next] in EM, Lm2. subst M'. destruct x; try discriminate Hx; fgo. }
   intros [M' m''] r [EM [Lm2 Hr]]. cbn [memory next] in EM, Lm2. subst M'. rewrite Hr. fgo; try solve [uncaught_storage; leave; reflexivity]. leave. left.
   exists (VObj C_Acceptance [(F_proposition_, enc_of_prop Q); (F_revision, VShared revision); (F_valid, VBool true)]), Q, k.

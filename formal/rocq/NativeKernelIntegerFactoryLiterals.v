@@ -31,18 +31,18 @@ Qed.
 
 Lemma minimum_factory : forall E M n p w s, below n M ->
   gives M (RLoc p) (V_int w s) -> fits_width w ->
-  factory E M n minimum_id [RLoc p] (RVal (V_wide (lowest_value w (sign_number s)))).
+  factory_units E M n minimum_id [RLoc p] (RVal (V_wide (lowest_value w (sign_number s)))).
 Proof.
-  intros * B Read W. apply yields_factory; [exact B|]. intros m Size.
-  exact (minimum_value_spec E (RLoc p) w (sign_number s) M m Size Read W).
+  intros * B Read W. factory_body.
+  all: apply yields_factory; [exact B|]; intros m Size; apply minimum_value_spec; auto; reflexivity.
 Qed.
 
 Lemma int_literal_factory : forall E M n p w s k z, below n M ->
   gives M (RLoc p) (V_int w s) -> fits_width w -> fits_wide z ->
-  factory E M n literal_id [RLoc p; RVal (VInt k z)] (RVal (enc_of_term (Lit w s z))).
+  factory_units E M n literal_id [RLoc p; RVal (VInt k z)] (RVal (enc_of_term (Lit w s z))).
 Proof.
-  intros * B Read W Z. apply yields_factory; [exact B|]. intros m Size.
-  exact (term_literal_spec E (RLoc p) (RVal (VInt k z)) w s k z M m Size Read eq_refl W Z).
+  intros * B Read W Z. factory_body.
+  all: apply yields_factory; [exact B|]; intros m Size; eapply term_literal_spec; eauto; reflexivity.
 Qed.
 
 Definition int_minus_one := EUn UNeg (EInt 1 SufNone).

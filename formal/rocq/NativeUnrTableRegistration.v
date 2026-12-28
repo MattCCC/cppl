@@ -201,7 +201,8 @@ Definition division_response i begin prefix base initial sigma own qs a cq A B o
     (forall F e, caused F fs e -> caused F events e) /\
     division_change E t (division_row key) p M g res d ns t' N g' b f r' /\
     client_at i final dst /\ linked site' (at_clock saved f) gq t' dt' g' /\
-    registered a t' N pending /\ (depth t' < 2 ^ 28)%Z.
+    registered a t' N pending /\ (depth t' < 2 ^ 28)%Z /\
+    registration_search E A B op j cq t key M c p g res ns h r.
 
 Definition copy_refusal i begin prefix base initial sigma own qs a area gq t dt g k K M n pending e :=
   exists es entry,
@@ -225,6 +226,21 @@ Proof.
   - exact (conj Last (conj Link (conj Count Cause))).
 Qed.
 
+Lemma refusal_prefix : forall i begin prefix base initial sigma own qs a area gq t dt g k K M n pending e
+    pre chosen,
+  requests pre = [] -> host_walk initial pre chosen ->
+  copy_refusal i begin (prefix ++ pre) base chosen sigma own qs a area gq t dt g k K M n pending e ->
+  copy_refusal i begin prefix base initial sigma own qs a area gq t dt g k K M n pending e.
+Proof.
+  intros * Quiet Walk (es & saved & Cost & Run & Through & Last & Link & Count & Cause).
+  exists (pre ++ es),saved. split.
+  - unfold requests in *. now rewrite flat_map_app, Quiet.
+  - split; [exact (walks_together _ _ _ Walk _ _ Run)|]. split; [now rewrite app_assoc|].
+    split; [exact Last|]. split; [exact Link|]. split; [exact Count|].
+    destruct Cause as (j & op & req & Inside & Refuse).
+    exists j,op,req. split; [now apply in_or_app; right|exact Refuse].
+Qed.
+
 Definition division_after i begin prefix base sigma own h M n K a p frame t kind cur branch ret
     w s x y cq A B method j gq tree dt g pending :=
   let area := Site (divisions_field a) cq A B method j in
@@ -233,23 +249,22 @@ Definition division_after i begin prefix base sigma own h M n K a p frame t kind
   let key := quotient_key w s x y in
   let after := guard_tail a p frame t branch ret n in
   let k := division_cont after in
-  let first := (S (S n),0,vector_copy x y) in
+  let first := (S n,0,vector_copy x y) in
   let second := (key_clock n,0,quotient_copy w s x y) in
   let stack := Automatic (quotient_cell n) :: K in
   let args := quotient_in M n w s x y in
   let c := S (key_clock n) in
-  match serve (actual i) (S (S n)) 0 (vector_copy x y) with
+  match serve (actual i) (S n) 0 (vector_copy x y) with
   | Some e =>
-      copy_refusal i begin prefix base initial sigma own [first] a area gq tree dt g k
-        (arg_stack n (guard_return a p frame t branch ret) K)
-        (argument_heap M n w s) (arg_cell n) pending e
+      copy_refusal i begin prefix (factory_plan i n base) initial sigma own [first] a area gq tree dt g
+        k K M (S (S n)) pending e
   | None =>
       match serve (actual i) (key_clock n) 0 (quotient_copy w s x y) with
       | Some e =>
-          copy_refusal i begin prefix base initial sigma own [first;second] a area gq tree dt g
+          copy_refusal i begin prefix (factory_plan i n base) initial sigma own [first;second] a area gq tree dt g
             k stack args c pending e
       | None =>
-          division_response i begin prefix base initial sigma own [first;second]
+          division_response i begin prefix (factory_plan i n base) initial sigma own [first;second]
             a cq A B method j gq tree g key k stack args c pending
       end
   end.
@@ -274,22 +289,36 @@ Proof.
     as [First Second].
   destruct (division_arguments i sigma own h M n K a p frame t kind cur branch ret
     op w s x y cq A B method j gq tree dt g Seen Link Read Ty X Y) as [Fit [_ Args]].
+  destruct Args as (head & cmd & ready & Quiet & FirstWalk & Choice & Args).
+  set (chosen := at_host i sigma own ready cmd K).
+  set (selected := (sigma,Running cmd K (State M (S n)))).
+  assert (ToChoice : source i (table_reply i (factory_plan i n base)) begin (prefix ++ head) selected).
+  { eapply course_app; [|exact (Choice base)].
+    destruct (course_interval _ _ _ _ _ Before ltac:(intros [Bad|Bad]; discriminate)) as (_ & _ & Shift).
+    apply Shift. intros q Bound. unfold table_reply, reply_at. cbn [NativeCxxOrderBridge.turning turn].
+    change (count begin <= q < n) in Bound.
+    unfold factory_plan. rewrite (proj2 (Nat.eqb_neq q n) ltac:(lia)). reflexivity. }
   unfold division_after.
-  destruct (serve _ (S (S n)) _ _) as [err|] eqn:One.
-  { eapply refuse_argument; [exact Before|exact Args|exact First]. }
+  destruct (serve _ (S n) _ _) as [err|] eqn:One.
+  { eapply refusal_prefix; [exact Quiet|exact FirstWalk|].
+    eapply refuse_argument; [exact ToChoice|exact Args|exact Count]. }
   unfold granted in Args. destruct (serve _ (key_clock n) _ _) as [err|] eqn:Two.
-  { eapply refuse_argument; [exact Before|exact Args|exact Second]. }
-  destruct (registered_picks i initial start sigma own _ a cq A B method j gq tree dt g
-    _ _ _ _ _ pending Args Fit Second base)
+  { eapply refusal_prefix; [exact Quiet|exact FirstWalk|].
+    eapply refuse_argument; [exact ToChoice|exact Args|exact Second]. }
+  destruct (registered_walk i chosen selected sigma own _ a cq A B method j gq tree dt g
+    _ _ _ _ _ pending Args Fit Second (factory_plan i n base))
     as (pre & old & ns & res & d & st & r & tree' & dt' & N & g' & f & r' & u & tau & fs & es & saved &
         Walk & Costs & Run & Delay & Through & Out & Rest).
-  exists pre,old,ns,res,d,st,r,tree',dt',N,g',f,r',u,tau,fs,es,saved.
-  split; [exact Walk|]. split; [exact Costs|]. split; [exact Run|]. split; [exact Delay|].
+  exists (head ++ pre),old,ns,res,d,st,r,tree',dt',N,g',f,r',u,tau,fs,es,saved.
+  split; [exact (walks_together _ _ _ FirstWalk _ _ Walk)|].
+  split; [unfold requests in *; now rewrite flat_map_app,Quiet|].
+  split; [exact Run|]. split; [exact Delay|].
   split; [|exact (conj Out Rest)]. apply keep_course; [|destruct r'; intros [Bad|Bad]; discriminate].
+  replace (prefix ++ (head ++ pre) ++ fs) with ((prefix ++ head) ++ pre ++ fs) by now rewrite !app_assoc.
   eapply course_app; [|exact (proj1 Through)].
-  destruct (course_interval _ _ _ _ _ Before ltac:(intros [Bad|Bad]; discriminate)) as (_ & _ & Shift).
+  destruct (course_interval _ _ _ _ _ ToChoice ltac:(intros [Bad|Bad]; discriminate)) as (_ & _ & Shift).
   apply Shift. intros q Bound. unfold table_reply, reply_at. cbn [NativeCxxOrderBridge.turning turn].
-  rewrite Out; [reflexivity|]. left. change (count begin <= q < n) in Bound.
+  rewrite Out; [reflexivity|]. left. change (count begin <= q < S n) in Bound.
   unfold key_clock,quotient_cell,arg_cell. lia.
 Qed.
 

@@ -1,4 +1,5 @@
 From CppL Require NativeKernelQuantifierInner.
+Print Assumptions NativeKernelQuantifierInner.quant_inner_raw.
 Print Assumptions NativeKernelQuantifierInner.quant_inner_exact.
 Print Assumptions NativeKernelQuantifierInner.outer_orders.
 Print Assumptions NativeKernelQuantifierInner.swapped_pair.

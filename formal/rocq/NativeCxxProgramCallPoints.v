@@ -27,6 +27,42 @@ Proof.
   split; [reflexivity|]. destruct b; try reflexivity. intros args s. exact I.
 Qed.
 
+Section Runs.
+Variable G : state -> Prop.
+Hypothesis stores : kept_stores G.
+Variables (here : Prop) (h : halt).
+Local Abbreviation linked_operand := (operand_runs G here h).
+Local Abbreviation aligned := (runs_as G here h).
+
+Lemma prepared_runs : forall E layout, layout_free layout -> forall ms us us', Forall2 linked_operand us us' ->
+  Forall2 linked_operand (prepared (value_unit E layout) ms us) (prepared (value_unit E layout) ms us').
+Proof.
+  intros E layout F ms us us' H. revert ms.
+  induction H as [|u u' us us' U H IH]; intros [|m ms]; cbn [prepared]; constructor;
+    first [exact U | exact H | apply IH | idtac].
+  destruct U as [K X S R]. constructor; [apply unit_keeps; assumption | | |].
+  all: rewrite !unit_shape.
+  - destruct m; cbn [value_unit NativeCxxUnits.unit_kind kind]; rewrite X; reflexivity.
+  - exact S.
+  - intros n. cbn [value_unit act].
+    apply (runs_chain _ stores _ _ _ _ n rv_under); [apply (proj1 K) | apply R | intros; apply runs_refl].
+Qed.
+Lemma runs_units : forall A E layout modes us us' n (k k' : list rv -> exec A),
+  layout_free layout -> Forall2 linked_operand us us' ->
+  (forall n' rs, n <= n' -> rvs_under n' rs -> aligned n' (k rs) (k' rs)) ->
+  aligned n (argument_units E layout modes us k) (argument_units E layout modes us' k').
+Proof.
+  intros A E layout [ms|] us us' n k k' F H K; [rewrite !argument_units_order; cbv zeta | cbn [argument_units]; apply runs_operands; assumption].
+  pose proof (prepared_runs E layout F ms _ _ H) as Z.
+  rewrite (interfere_alike _ _ _ _ _ Z). destruct (interfere _); [|apply runs_in_turn; assumption].
+  intros d s L Gs. refine (runs_any_order G stores here h A (turn E (next s)) _ _ n _ _ Z _ d _ _ _).
+  - intros n' rs M Rs. apply runs_spread; [exact (pairs_length _ _ _ _ _ Z) | | exact Rs].
+    intros n'' qs L' Q. apply K; [lia | exact Q].
+  - cbn [next]; lia.
+  - exact (kept_on _ stores _ _ Gs (later_tick s (kept_under _ stores s Gs))).
+Qed.
+End Runs.
+
 Section Program.
 Variable refuse : platform.
 Variable N : names.
@@ -450,32 +486,35 @@ Qed.
 Lemma call_runs : forall f es, expression f -> Forall expression es -> evaluates (ECall f es).
 Proof.
   intros f es [Hf [_ Ff]] He sc env env' n E.
-  assert (Args : forall n' (k k' : list rv -> exec rv), (forall n'' rs, n' <= n'' -> rvs_under n'' rs -> runs_as G here h n'' (k rs) (k' rs)) ->
-    runs_as G here h n' (operands refuse false (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
-      (operands refuse false (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
-  { intros n' k k' K. apply (runs_operands G stores here h); [exact (roles_alike es sc env env' (all_expressions _ He) E) | exact K]. }
+  assert (Args : forall modes, forall n' (k k' : list rv -> exec rv), (forall n'' rs, n' <= n'' -> rvs_under n'' rs -> runs_as G here h n'' (k rs) (k' rs)) ->
+    runs_as G here h n' (argument_units refuse layout modes (roles_in (drops_self env) (fun e => operand_of N global T sc env e (eval call sc env e)) es) k)
+      (argument_units refuse layout modes (roles_in (drops_self env') (fun e => operand_of N global T sc env' e (eval call' sc env' e)) es) k')).
+  { intros modes n' k k' K. apply (runs_units G stores here h); [exact free | exact (roles_alike es sc env env' (all_expressions _ He) E) | exact K]. }
+  assert (Kept : filter (fun e => negb (drops_self env e)) es =
+                 filter (fun e => negb (drops_self env' e)) es)
+    by (apply filter_ext_in; intros e _; rewrite (drops_alike e _ _ E); reflexivity).
   destruct f as [| | | | | |x targs|o m|o m| | | | | | | | | | | | |i|o through c i].
   1-6, 10-21: apply runs_refl.
   - rewrite !eval_call. pose proof (assoc_alike _ _ x E) as A.
     destruct (assoc x env) as [b|], (assoc x env') as [b'|]; try contradiction.
     + destruct b as [t p|t p|g|t|p]; try (cbn [binding_runs] in A; subst b'; apply runs_refl).
-      destruct b' as [t p|t p|g'|t|p]; try discriminate A. apply Args. intros n' rs _ R. exact (proj2 (A n' rs R)).
+      destruct b' as [t p|t p|g'|t|p]; try discriminate A. apply (Args None). intros n' rs _ R. exact (proj2 (A n' rs R)).
     + destruct (String.eqb x "std::visit"); [apply visit_runs; assumption|].
       destruct (String.eqb x "std::ranges::merge"); [apply merge_runs; assumption|].
       destruct (is_library x && negb (String.eqb x "std::string")).
-      * apply runs_type_arguments; [exact E|]. intros us. apply Args. intros n' rs _ _. apply runs_refl.
-      * destruct (resolved N sc (TyName x targs)) as [t|]; [|apply runs_refl]. apply Args. intros n' rs _ _. apply runs_refl.
+      * apply runs_type_arguments; [exact E|]. intros us. apply (Args None). intros n' rs _ _. apply runs_refl.
+      * destruct (resolved N sc (TyName x targs)) as [t|]; [|apply runs_refl]. apply (Args None). intros n' rs _ _. apply runs_refl.
   - rewrite !eval_method. apply (chained _ _ n rv_under); [exact (value_kept o sc env env' n E) | apply Ff, E|]. intros n' r _ R.
-    apply Args. intros n'' rs L Rs. apply runs_library_method; [eapply rv_mono; eassumption | exact Rs].
+    apply (Args None). intros n'' rs L Rs. apply runs_library_method; [eapply rv_mono; eassumption | exact Rs].
   - rewrite !eval_arrow_method. apply (chained _ _ n rv_under); [exact (value_kept o sc env env' n E) | apply Ff, E|]. intros n' r _ R.
     apply (chained _ _ n' rv_under); [apply (keeps_arrow call calls), R | apply runs_arrow, R|]. intros n'' q _ Q.
-    apply Args. intros n3 rs L Rs. apply runs_library_method; [eapply rv_mono; eassumption | exact Rs].
-  - rewrite !eval_function. apply Args. intros n' rs _ R. apply answers, R.
-  - rewrite !eval_member_function. apply (chained _ _ n rv_under); [exact (value_kept o sc env env' n E) | apply Ff, E|]. intros n' r _ R.
+    apply (Args None). intros n3 rs L Rs. apply runs_library_method; [eapply rv_mono; eassumption | exact Rs].
+  - rewrite !eval_function, <- Kept. apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros n' rs _ R. apply answers, R.
+  - rewrite !eval_member_function, <- Kept. apply (chained _ _ n rv_under); [exact (value_kept o sc env env' n E) | apply Ff, E|]. intros n' r _ R.
     destruct through.
     + apply (chained _ _ n' rv_under); [apply (keeps_arrow call calls), R | apply runs_arrow, R|]. intros n'' q _ Q.
-      apply Args. intros n3 rs L Rs. apply runs_call_member; [eapply rv_mono; eassumption | exact Rs].
-    + apply Args. intros n3 rs L Rs. apply runs_call_member; [eapply rv_mono; eassumption | exact Rs].
+      apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros n3 rs L Rs. apply runs_call_member; [eapply rv_mono; eassumption | exact Rs].
+    + apply (Args (modes_for (param_kinds T) i (filter (fun e => negb (drops_self env e)) es))). intros n3 rs L Rs. apply runs_call_member; [eapply rv_mono; eassumption | exact Rs].
 Qed.
 
 Lemma operator_mode_alike : forall env env' a b, env_runs env env' ->

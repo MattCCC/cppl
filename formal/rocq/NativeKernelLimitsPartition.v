@@ -79,7 +79,8 @@ Qed.
 Theorem limits_result : forall id f i es,
   In (id,f) kernel_functions ->
   forall E env M j t v, below j M -> limits_ready id f (i,es) env (State M j) ->
-  ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v) ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+    (scope_of f) env None i es) (State M j) (Returned t v) ->
   let us := entry_roles E (kernel E) f env es in
   forall order, Permutation order us ->
     (exists run, arranged rv us order run) /\
@@ -88,9 +89,25 @@ Theorem limits_result : forall id f i es,
 Proof.
   intros * Owner E env M j t v B [X|[[Site (w & s & d & b & Types)]|[Site (w & s & r & Inputs)]]] Src.
   - exact (rne_sites_return id f i es Owner E env M j t v B X Src).
-  - pose proof (floor_site_returns id f i es Owner Site E env M j w s d b (Returned t v) B Types Src)
+  - assert (Actual : ends (recursive_source E (scope_of f) env i es) (State M j) (Returned t v)).
+    { destruct (floor_shape id f i es Owner Site) as [-> [-> | ->]]; destruct Types as [From Target].
+      - destruct (floor_exact E (scope_of f) env M j "target" "from" d b w s d b B
+          ltac:(discriminate) ltac:(discriminate) Target From Target) as [h [_ All]].
+        rewrite (same_end _ _ _ _ _ Src (All _ (raw_floor E (scope_of f) env "target" "from"))).
+        apply All, original_floor.
+      - destruct (floor_exact E (scope_of f) env M j "from" "target" w s d b d b B
+          ltac:(discriminate) ltac:(discriminate) From Target Target) as [h [_ All]].
+        rewrite (same_end _ _ _ _ _ Src (All _ (raw_floor E (scope_of f) env "from" "target"))).
+        apply All, original_floor. }
+    pose proof (floor_site_returns id f i es Owner Site E env M j w s d b (Returned t v) B Types Actual)
       as Floor.
     destruct (floor_shape id f i es Owner Site) as [-> [-> | ->]];exact Floor.
   - destruct (outside_args_exact id f i es Owner Site) as [-> ->].
-    exact (above_replay E (scope_of f) env M j w s r B Inputs (Returned t v) Src).
+    destruct (above_orders E (scope_of f) env M j w s r B Inputs) as [p [_ All]].
+    destruct (All (Returned t v)) as [Direct Orders].
+    destruct (NativeCxxOrderBridge.operands_arranged rv E (fact_args E (scope_of f) env above_args)
+      (kernel E finish_id) (State M j) eq_refl) as (order & run & Plan & Eq).
+    apply (above_replay E (scope_of f) env M j w s r B Inputs (Returned t v)).
+    apply (proj2 Direct), (proj1 (Orders order run Plan)). destruct Src as [m Src].
+    exists m. intros d Large. rewrite <- Eq. apply Src. exact Large.
 Qed.

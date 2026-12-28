@@ -1,5 +1,6 @@
 From CppL Require NativeKernelConversionQueries.
 Print Assumptions NativeKernelConversionQueries.original_query_conversion.
+Print Assumptions NativeKernelConversionQueries.type_supplied_query.
 Print Assumptions NativeKernelConversionQueries.type_at_query.
 Print Assumptions NativeKernelConversionQueries.query_finite_range_conversion.
 Print Assumptions NativeKernelConversionQueries.query_infinite_range_conversion.

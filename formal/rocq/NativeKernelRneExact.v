@@ -46,7 +46,8 @@ Proof.
     (fact_arg E sc env half_spacing) (fact_arg E sc env sticky_test) eq_refl
     (State M j) (State M h) (half_value n k) (exact_rv n k s) t r
     (half_return E sc env M (S j) n k s Scope Locals) Sticky
-    (half_return E sc env M h n k s Scope Locals) Src)).
+    (half_return E sc env M h n k s Scope Locals)
+    (proj1 (same_tail_ends _ _ _ _ (rne_agreement E sc env M j n k s B Scope Locals) _) Src))).
 Qed.
 
 (* The call, or its operands in an order the platform may take, from the

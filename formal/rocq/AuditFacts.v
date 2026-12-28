@@ -1,4 +1,7 @@
 From CppL Require NativeKernelFactSteps.
+Print Assumptions NativeKernelFactSteps.argument_result.
+Print Assumptions NativeKernelFactSteps.wp_argument_result.
+Print Assumptions NativeKernelFactSteps.make_implication.
 Print Assumptions NativeKernelFactSteps.window_nth.
 Print Assumptions NativeKernelFactSteps.pure_spanned.
 Print Assumptions NativeKernelFactSteps.shows_extends.

@@ -1,4 +1,8 @@
 From CppL Require NativeKernelQuantifiedConstruction.
+Print Assumptions NativeKernelQuantifiedConstruction.statement_arguments.
+Print Assumptions NativeKernelQuantifiedConstruction.quantify_source.
+Print Assumptions NativeKernelQuantifiedConstruction.quantify_child.
+Print Assumptions NativeKernelQuantifiedConstruction.quantify_both.
 Print Assumptions NativeKernelQuantifiedConstruction.quantify_direct.
 Print Assumptions NativeKernelQuantifiedConstruction.construct_checked.
 Print Assumptions NativeKernelQuantifiedConstruction.quantify_checked.

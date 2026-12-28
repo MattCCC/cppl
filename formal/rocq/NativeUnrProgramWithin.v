@@ -582,6 +582,94 @@ Proof.
         intros ->. inversion S; subst. discriminate Int.
       * intros s. unfold tried. rewrite NoTrial. exact (realizes_in_turn _ _ _ _ S _ _ Sp s).
 Qed.
+
+Lemma span_value : forall o r,
+  (forall i, o = Some i -> 1 <= w /\ exists mk, Marks.mark_at Mk i = Some mk /\ Marks.mark_role mk = Marks.Spans) ->
+  realizes (if temporary_view r then ret r else NativeCxxUnits.settle evaluator layout (NativeCxxUnits.ByValue RSpan) r)
+       (Text.on_hand layout o (NativeCxxUnits.ByValue RSpan) r).
+Proof.
+  intros o r Sp.
+  assert (D : forall r, realizes (NativeCxxUnits.settle evaluator layout (NativeCxxUnits.ByValue RSpan) r)
+           (L.sequel (L.into layout RSpan r) (fun v => L.done (RVal v)))).
+  { intros r0. apply realizes_sequel; [apply realizes_into; exact alike|intros v; apply realizes_ret]. }
+  cbn [Text.on_hand]. destruct (temporary_view r); [apply realizes_ret|].
+  destruct o as [i|]; [|apply D]. destruct r as [v|p|p]; [apply D| |apply D].
+  destruct (Sp i eq_refl) as (One & mk & At & Ro).
+  eapply realizes_more; [exact One|].
+  apply (realizes_invoke _ _ _ _ 0 _ i [RLoc p]
+      (L.sequel (L.into layout RSpan (RLoc p)) (fun v => L.done (RVal v)))).
+  - apply realizes_sequel; [apply realizes_into; exact alike|intros v; apply realizes_ret].
+  - rewrite (marked i mk [RLoc p] At). unfold Text.member_program. rewrite Ro. reflexivity.
+Qed.
+
+Lemma same_plain_unit : forall u v o m, same_operand u v ->
+  m <> NativeCxxUnits.ByValue RSpan ->
+  same_operand (NativeCxxUnits.unit_of evaluator layout u m) (Text.machine_unit layout o v m).
+Proof.
+  intros u v o m (K & R & X & S & _) Z. unfold same_operand.
+  cbn [NativeCxxUnits.unit_of NativeCxxUnits.unit_kind Text.machine_unit kind L.kind act L.act spent L.spends].
+  split; [destruct m; cbn [NativeCxxUnits.unit_kind]; rewrite K; reflexivity|]. split.
+  - apply realizes_sequel; [exact R|]. intros r. destruct m as [|t]; cbn [NativeCxxUnits.settle]; [apply realizes_ret|].
+    assert (O : Text.on_hand layout o (NativeCxxUnits.ByValue t) r =
+      L.sequel (L.into layout t r) (fun v => L.done (RVal v))) by (destruct t; try reflexivity; contradiction).
+    rewrite O. apply realizes_sequel; [apply realizes_into; exact alike|]. intros x. apply realizes_ret.
+  - split; [exact X|]. split; [exact S|]. intros F. discriminate F.
+Qed.
+
+Lemma same_unit : forall u v o m, same_operand u v ->
+  (forall i, o = Some i -> 1 <= w /\ exists mk, Marks.mark_at Mk i = Some mk /\ Marks.mark_role mk = Marks.Spans) ->
+  same_operand (value_unit evaluator layout u m) (Text.machine_unit layout o v m).
+Proof.
+  intros u v o m H Sp.
+  assert (D : m = NativeCxxUnits.ByValue RSpan \/ m <> NativeCxxUnits.ByValue RSpan)
+    by (destruct m as [|[]]; (right; discriminate) || (left; reflexivity)).
+  destruct D as [->|D].
+  - destruct H as (K & R & X & S & _). unfold same_operand.
+    split; [exact (f_equal (fun r => NativeCxxUnits.parameter_role r (NativeCxxUnits.ByValue RSpan)) K)|].
+    split.
+    + apply realizes_sequel; [exact R|]. intros r. apply span_value, Sp.
+    + split; [exact X|]. split; [exact S|]. intros F. discriminate F.
+  - assert (O : value_unit evaluator layout u m = NativeCxxUnits.unit_of evaluator layout u m)
+      by (destruct m as [|[]]; try reflexivity; contradiction).
+    rewrite O. apply same_plain_unit; assumption.
+Qed.
+
+Lemma same_prepared : forall code j ms us vs, (forall n, code = Some n -> 1 <= w) -> same_operands us vs ->
+  same_operands (prepared (value_unit evaluator layout) ms us) (Text.machine_prepared layout Mk code j ms vs).
+Proof.
+  intros code j ms us vs B S. revert j ms.
+  induction S as [|u v us vs P S IH]; intros j [|m ms]; cbn [prepared Text.machine_prepared]; constructor;
+    first [exact P | exact S | apply IH | idtac].
+  apply same_unit; [exact P|]. destruct code; intros i X; [split; [apply (B _ eq_refl) |exact (Marks.spanning_found _ _ _ _ X)]|discriminate].
+Qed.
+
+Theorem corresponding_units : forall A code modes us vs, (forall n, code = Some n -> 1 <= w) -> same_operands us vs -> List.length us <= most ->
+  forall (k : list rv -> exec A) k', (forall rs, realizes (k rs) (k' rs)) ->
+  realizes (argument_units evaluator layout modes us k) (Text.parameter_units layout Mk code modes vs k').
+Proof.
+  intros A code [ms|] us vs B S Few k k' K; cbn [Text.parameter_units].
+  2: { cbn [argument_units]. apply realizes_operands; assumption. }
+  rewrite argument_units_order. cbv zeta.
+  pose proof (same_prepared code 0 ms _ _ B S) as P.
+  assert (F : List.length (prepared (value_unit evaluator layout) ms us) <= most) by (rewrite prepared_length; exact Few).
+  clear S Few. generalize dependent (Text.machine_prepared layout Mk code 0 ms vs).
+  generalize dependent (prepared (value_unit evaluator layout) ms us).
+  clear us vs. intros us F vs S.
+  pose proof (same_plain _ _ S) as Pl.
+  rewrite <- (same_interfere _ _ _ _ _ _ _ _ _ _ Pl).
+  destruct (interfere us); [|eapply realizes_in_turn; [exact S|intros rs _; apply K]].
+  intros s.
+  assert (R : realizes (in_any_order (turn evaluator (next s)) us (spread us k))
+                   (L.in_any_order (turn platform_ (next s)) vs k')).
+  { unfold in_any_order, L.in_any_order. rewrite <- (Forall2_length S), (ordered_alike _ _ _ _ F).
+    eapply realizes_each; [apply same_ordered, same_indexed, S|]. intros got.
+    destruct (gathered (List.length us) 0 got) as [rs|] eqn:G; [|apply realizes_undefined].
+    rewrite (spread_over _ _ _ _ (eq_sym (gathered_length _ _ _ _ G))). apply K. }
+  specialize (R (State (memory s) (Datatypes.S (next s)))).
+  destruct (in_any_order _ us _ near _) as [[t a|t e| |]|]; try exact I; intros q K0.
+  - eapply stays_step; [fits_room|intros pick; reflexivity | exact (R q K0)].
+  - eapply within_step; [apply paid_lasting | fits_room | intros pick; reflexivity | exact (R q K0)].
+Qed.
 Lemma realizes_argument_list : forall (ev : expr -> exec rv) (ev' : expr -> L.prog rv) es, Forall (fun e => realizes (ev e) (ev' e)) es ->
   realizes (argument_list evaluator ev es) (Text.argument_list ev' es).
 Proof.

@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxInteger NativeCxxSyntax Native
   NativeUnrBufferDistance NativeUnrBufferAccessSteps NativeUnrBufferAccessControl
   NativeUnrBufferAccessPrograms NativeUnrBufferReview.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrMarks NativeUnrCalls
-  NativeUnrRunWithin NativeUnrArgumentPositions NativeUnrBufferFuel.
+  NativeUnrRunWithin NativeUnrArgumentPositions NativeUnrBufferFuel NativeUnrBufferOperands.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -96,31 +96,15 @@ Qed.
 (* Keep the original operands when treating equality, since comparing
    two pointers or iterators peeks at both. All other arithmetic cases
    return leaves and the text concatenation can request storage. *)
-Local Ltac arithmetic_cases :=
-  repeat lazymatch goal with
-    | |- yields (L.done _) _ => apply done_result, O.every_leaf; [reflexivity|exact I]
-    | |- yields (L.fault _) _ => apply fault_result
-    | |- yields (L.integer _) _ => apply integer_result
-    | |- yields (L.order_int _ _ _ _) _ => apply order_result
-    | |- yields (L.sequel (L.acquire _) _) _ =>
-        intros K k Catch Ret; apply protect_acquire; [exact Catch|];
-        apply Ret, O.every_leaf; [reflexivity|exact I]
-    | |- yields (match ?t with _ => _ end) _ => destruct t
-    end.
-
 Theorem binary_result : forall op x y, results x -> results y ->
   yields (L.binary op x y) results.
 Proof.
-  intros op x y X Y. unfold L.binary.
-  lazymatch goal with
-  | |- yields (match op with BAdd => ?normal | _ => _ end) results =>
-    assert (Ordinary : yields normal results)
-  end.
-  { arithmetic_cases. }
-  destruct op; try exact Ordinary.
-  - eapply bind_result; [apply equality_result; assumption|]. intros b _. arithmetic_cases.
-  - eapply bind_result; [apply equality_result; assumption|]. intros b _. arithmetic_cases.
-  - arithmetic_cases.
+  intros op x y X Y K k Catch Ret.
+  apply (NativeUnrBufferOperands.binary_at (safe K) x y).
+  - apply protect_fault.
+  - intros. apply protect_acquire; assumption.
+  - intros h Next. apply (equality_result _ _ X Y K h Catch). intros b _. apply Next.
+  - intros v Kind. apply Ret. destruct v; try contradiction. all: apply O.every_leaf; [reflexivity|exact I].
 Qed.
 
 Lemma store_converted_result : forall p v, writes p -> results v ->

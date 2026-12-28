@@ -50,6 +50,7 @@ Ltac enter_finish :=
 Ltac selected_round_call :=
   lazymatch goal with
   | |- wp (helper_call round_cell_body _ _ _) _ _ _ =>
+      tidy; known_results; powers; small_mods; rewrite ?Z.add_simpl_r;
       eapply wp_pure;
       [eapply selected_round_cell; solve [eauto with kernel_specs]
       |result_tac; shapes

@@ -56,6 +56,42 @@ Proof.
     + intros m e Ge X. exact (conj eq_refl (conj Ge X)).
 Qed.
 
+(* At the real callee the moved statement is already a prvalue and the
+   platform has consumed the order choice. Both numbered factories have
+   contracts on exactly these arguments. *)
+Lemma quant_after_move : forall E M j a i g w s P triple,
+  below j M -> i < j -> fits_width w -> prop_fits P ->
+  fetch (spent_heap M i g) a = Some (V_int w s) ->
+  wp (kernel E (quant_inner triple) [quant_value triple a w s;RVal (enc_of_prop P)])
+    (moved_result M i g j (RVal (enc_of_prop (inner_prop triple w s P))))
+    (moved_exception M i g j) (State (spent_heap M i g) (S j)).
+Proof.
+  intros * B L W Fit Get.
+  pose proof (below_later _ _ _ (below_cons j i (Cell g VMoved) M B L) (Nat.le_succ_diag_r j)) as Fresh.
+  destruct triple.
+  - exact (pure_later _ _ _ _ _ _ _ (Nat.le_succ_diag_r j)
+      (int_all2_spec E a (RVal (enc_of_prop P)) w s P _ (S j) Fresh Get eq_refl W Fit)).
+  - exact (pure_later _ _ _ _ _ _ _ (Nat.le_succ_diag_r j)
+      (proposition_all_spec E (RVal (enc_ty (TInt w s))) (RVal (enc_of_prop P))
+        (TInt w s) P _ (S j) Fresh eq_refl eq_refl W Fit)).
+Qed.
+
+Theorem moving_post : forall x, x <> "std::is_same_v" ->
+  forall E sc env M j a i g w s P triple,
+  below j M -> i < j -> fits_width w -> prop_fits P ->
+  type_resolves sc -> moving_local x env M a i w s ->
+  wp (recursive_source E sc env (quant_inner triple) [quant_first triple;moving_expr x])
+    (moved_result M i g j (RVal (enc_of_prop (inner_prop triple w s P))))
+    (moved_exception M i g j) (State (quant_heap M i g P) j).
+Proof.
+  intros x Ne E sc env M j a i g w s P triple B L W Fit Resolve Local.
+  destruct (moving_reads x env M a i w s g P Local) as [_ After].
+  destruct (quant_after_move E M j a i g w s P triple B L W Fit After) as (o & [m Run] & Post).
+  exists o. split; [|exact Post]. exists m. intros d D.
+  rewrite (quant_source_unit x Ne E sc env M j a i g w s P triple Resolve Local).
+  exact (Run d D).
+Qed.
+
 Theorem quant_action_spec : forall E sc env M j a i g w s P triple,
   below j M -> i < j -> fits_width w -> prop_fits P ->
   type_resolves sc -> quant_local env M a i w s ->
@@ -64,7 +100,5 @@ Theorem quant_action_spec : forall E sc env M j a i g w s P triple,
     (moved_exception M i g j) (State (quant_heap M i g P) j).
 Proof.
   intros * B L W Fit Resolve Local.
-  destruct (local_reads env M a i w s g P Local) as [Get After].
-  exact (quant_tail_step E sc env M j a i g w s P triple Resolve Local _ _
-    (quant_callee E M j a i g w s P triple B L W Fit Get After)).
+  exact (moving_post "p" ltac:(discriminate) E sc env M j a i g w s P triple B L W Fit Resolve Local).
 Qed.

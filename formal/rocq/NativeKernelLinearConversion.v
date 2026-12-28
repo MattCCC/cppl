@@ -91,21 +91,41 @@ Proof.
 Qed.
 
 (* type_of, as the Builder calls it: in its context and under its binders. *)
+Lemma type_supplied : forall refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t view, type_of_refines ->
+  below n M -> builder_at M c0 ds L G r St -> lookup c0 M = Some (Cell g (enc_builder pc pl lv r2 vars St2 vt xt dt rt)) ->
+  gives M view lv -> gives M a (enc_of_term t) -> term_fits t ->
+  pure (kernel refuse (context_function "type_of" 0) [RLoc pc; view; a; RLoc pl]) M n
+    (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\ type_of (signature_of ds) G t = Some T)) only_allocation.
+Proof.
+  intros refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t view Tk B BA Lk' Ready A Ft.
+  destruct BA as (g' & b & pc' & pl' & lv' & rv & q & first & tq & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Elv & Rq & Lb & Fq & Gs & Gf).
+  destruct Bo as (hints & vt' & xt' & dt' & rt' & _ & -> & _). rewrite Lk in Lk'. injection Lk' as ? ? ? ? ? ? ? ? ? ? ? ?. subst pc' pl'.
+  eapply pure_weaken; [eapply (Tk refuse _ _ _ _ ds G (native_of_term t) L M n B);
+    [split; [exact Cf | exists rv; exact Fc] | | exact A | apply (proj2 (term_fits_iff _)); exact Ft | split; [exact Lf | exact Fl]] | | intros e He; exact He].
+  - split; [exact Gs | split; [exact Gf | right]]. exists q, first, tq, before, after. rewrite length_map, length_rev.
+    split; [subst; exact Ready | split; [exact Lb | exact Fq]].
+  - intros res [(T & -> & Tf & u & Eu & ET) | He]; [left | right; exact He]. exists T. split; [reflexivity | split; [exact Tf|]].
+    rewrite term_of_encoded in Eu. injection Eu as ->. exact ET.
+Qed.
+
 Lemma type_at : forall refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t, type_of_refines ->
   below n M -> builder_at M c0 ds L G r St -> lookup c0 M = Some (Cell g (enc_builder pc pl lv r2 vars St2 vt xt dt rt)) ->
   gives M a (enc_of_term t) -> term_fits t ->
   pure (kernel refuse (context_function "type_of" 0) [RLoc pc; RLoc (member (at_cell c0) F_locals_); a; RLoc pl]) M n
     (expects (RClass C_Type) enc_ty (fun T => ty_fits T /\ type_of (signature_of ds) G t = Some T)) only_allocation.
 Proof.
-  intros refuse ds L G M n c0 r St g pc pl lv r2 vars St2 vt xt dt rt a t Tk B BA Lk' A Ft.
-  destruct BA as (g' & b & pc' & pl' & lv' & rv & q & first & tq & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Elv & Rq & Lb & Fq & Gs & Gf).
-  destruct Bo as (hints & vt' & xt' & dt' & rt' & _ & -> & _). rewrite Lk in Lk'. injection Lk' as ? ? ? ? ? ? ? ? ? ? ? ?. subst pc' pl'.
-  eapply pure_weaken; [eapply (Tk refuse _ _ _ _ ds G (native_of_term t) L M n B);
-    [split; [exact Cf | exists rv; exact Fc] | | exact A | apply (proj2 (term_fits_iff _)); exact Ft | split; [exact Lf | exact Fl]] | | intros e He; exact He].
-  - split; [exact Gs | split; [exact Gf | right]]. exists q, first, tq, before, after. rewrite length_map, length_rev.
-    split; [cbn [gives]; eapply fetch_member; [eapply fetch_cell; exact Lk | subst; reflexivity] | split; [exact Lb | exact Fq]].
-  - intros res [(T & -> & Tf & u & Eu & ET) | He]; [left | right; exact He]. exists T. split; [reflexivity | split; [exact Tf|]].
-    rewrite term_of_encoded in Eu. injection Eu as ->. exact ET.
+  intros * Tk B BA Lk A Ft.
+  eapply type_supplied; [exact Tk|exact B|exact BA|exact Lk| |exact A|exact Ft].
+  cbn [gives]. eapply fetch_member; [eapply fetch_cell; exact Lk|reflexivity].
+Qed.
+
+Lemma builder_span : forall ds L G c0 M r St g pc pl lv r2 vars St2 vt xt dt rt,
+  builder_at M c0 ds L G r St -> lookup c0 M = Some (Cell g (enc_builder pc pl lv r2 vars St2 vt xt dt rt)) ->
+  exists q first, lv = VSpan q first (List.length G).
+Proof.
+  intros * (g' & b & pc' & pl' & lv' & rv & q & first & tq & before & after & Lk & Bo & Rc & Fc & Cf & Rl & Fl & Lf & Elv & _) Lk'.
+  destruct Bo as (hints & vt' & xt' & dt' & rt' & _ & -> & _).
+  rewrite Lk in Lk'. injection Lk' as ? ? ? ? ? ? ? ? ? ? ? ?. subst. now exists q, first.
 Qed.
 
 #[local] Opaque min_int max_int.
@@ -136,10 +156,11 @@ Proof using type_ok.
   remember (returns_well ds L G M0 m c0 r' RUnit (fun v St' =>
       v = VUnit /\ eventually (fun l => Linear.define_conversion (signature_of ds) (body_of ds) G (S (max_term_depth L)) l St i w s x) St')) as QQ eqn:HQ.
   remember (ends_badly M0 m c0 r') as EE eqn:HE.
-  unfold enc_prim in F2. builder_run.
-  2: solve [exfalso; cbn in D; lia].
-  eapply wp_pure; [eapply (type_at refuse ds L G _ _ c0 r' St _ _ _ _ _ _ _ _ _ _ _ _ x type_ok);
-    [below_tac | exact BA | exact Lk | cbn [gives]; own_fetch | exact Fx] | result_tac; shapes | intros; raised].
+  destruct (builder_span _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ BA Lk) as (sp & first & ->).
+  unfold enc_prim in F2. builder_run. all: try solve [raised].
+  all: try solve [exfalso; cbn in D; lia].
+  eapply wp_pure; [eapply (type_supplied refuse ds L G _ _ c0 r' St _ _ _ _ _ _ _ _ _ _ _ _ x _ type_ok);
+    [below_tac | exact BA | exact Lk | reflexivity | cbn [gives]; own_fetch | exact Fx] | result_tac; shapes | intros; raised].
   destruct Y as [(T & -> & (Tf & ET)) | (u & -> & Ce)]; [|opened; builder_run; first [errs | raised]].
   destruct T as [fw fs | ? | ? | ?]; cbn [enc_ty] in *.
   all: builder_run.
@@ -150,7 +171,9 @@ Proof using type_ok.
   lazymatch goal with |- wp (kernel _ _ (RLoc _ :: nil)) _ _ ?st =>
     eapply wp_pure; [eapply (integer_type_spec refuse _ fw (sign_number fs) (memory st) (memory st));
       [cbn [memory]; unfold enc_ty; own_fetch | apply extends_refl | cbn [memory]; below_tac] | result_tac; shapes | intros; raised] end.
-  builder_run. all: try solve [raised]. all: try solve [exfalso; cbn in *; lia].
+  builder_run. all: try solve [raised].
+  2: { exfalso. match goal with H : context [List.length (map enc_of_term [x])] |- _ =>
+         cbn in H; solve [lia] end. }
   assert (Ffw : fits_width fw) by (cbn [ty_fits] in Tf; tauto).
   eapply (wp_member ds L G); [eapply (Vok _ _ c0 _ _ x _ fw fs);
     [below_tac | lia | builder_here | cbn [gives]; own_fetch | part_apart | exact Fx | cbn [gives]; own_fetch | part_apart | exact Ffw] | | |].
@@ -219,7 +242,9 @@ Proof using type_ok.
   Ltac floored w x := let Q := fresh "Q" in let Q' := fresh "Q'" in
     assert (Q := quotient_small x (2 ^ Z.of_nat w) ltac:(unfold fits_wide; lia) ltac:(lia)); destruct Q as [Q Q'];
     eapply wp_pure; [eapply (floor_divide_spec _ _ _ x (2 ^ Z.of_nat w));
-      [below_tac | gives_tac | gives_tac | unfold fits_wide; lia | unfold fits_wide; lia | lia | unfold fits_wide; lia | unfold fits_wide; lia]
+      [below_tac | cbn [gives]; rewrite ?(wide_wrap x) by (unfold fits_wide; lia); reflexivity
+      | cbn [gives]; rewrite ?(wide_wrap (2 ^ Z.of_nat w)) by (unfold fits_wide; lia); reflexivity
+      | unfold fits_wide; lia | unfold fits_wide; lia | lia | unfold fits_wide; lia | unfold fits_wide; lia]
       | result_tac; shapes | intros; raised].
   Optimize Proof. Optimize Heap.
   2, 3: floored w (max_int w s - min_int fw fs)%Z; define_run; try solve [raised]; try solve [numerals; lia].

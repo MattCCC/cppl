@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput.
-From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrArgumentPositions.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -85,6 +85,33 @@ Proof.
   cbn [Text.roles_in]. destruct (skip e); [exact IH|]. constructor; assumption.
 Qed.
 
+Lemma passing_scope : forall code modes j r,
+  respects (fun h => NativeUnrArgumentPositions.passing kernel_layout marks code modes j r h).
+Proof.
+  intros code [ms|] j r; [|exact (done_scope _ r)].
+  unfold NativeUnrArgumentPositions.passing.
+  destruct (nth_error ms j) as [[|t]|]; try exact (done_scope _ r).
+  destruct t; try (apply bind_scope; [apply into_scope|intro; apply done_scope]).
+  cbn [Text.on_hand]. destruct (temporary_view r); [apply done_scope|].
+  destruct code as [code|]; [destruct (spanning marks code j) as [id|] eqn:Span|];
+    try (apply bind_scope; [apply into_scope|intro; apply done_scope]).
+  destruct r; try (apply bind_scope; [apply into_scope|intro; apply done_scope]).
+  apply ordinary_call. exact (conversion_number _ _ _ Span).
+Qed.
+
+Lemma units_scope : forall A code modes us (k : list rv -> L.prog A),
+  actions us -> (forall rs, respects (k rs)) ->
+  respects (Text.parameter_units kernel_layout marks code modes us k).
+Proof.
+  intros * Acts Enter K ret Next.
+  apply (NativeUnrArgumentPositions.unit_positions (fun _ _ => True) (scoped K closed)
+      _ _ _ _ _ _ _ _ I (fun _ H => H) (fun _ H => H)).
+  - intros j u At h Then. apply nth_error_In in At.
+    apply (proj1 (Forall_forall _ _) Acts u At K). intro r.
+    apply (passing_scope _ _ _ _ K). intro v. exact (Then v I).
+  - intros rs _ _. exact (Enter rs K ret Next).
+Qed.
+
 Lemma arguments_scope : forall one es, Forall (fun e => respects (one e)) es ->
   respects (Text.argument_list one es).
 Proof.
@@ -155,17 +182,17 @@ Lemma equality_scope : forall a b, respects (L.equality a b).
 Proof. intros. unfold L.equality, L.same_pointer. leaf_scopes. Qed.
 
 Lemma integer_scope : forall o, respects (L.integer o).
-Proof. intros. unfold L.integer. leaf_scopes. Qed.
+Proof. intros [[ty v]|]; [apply (done_scope _ (VInt ty v))|apply (fault_scope _ Integer)]. Qed.
 
 (* Use the same result cases for ordinary execution, arithmetic
    assignments and the inspection of a prospective pointer update. *)
 Definition arithmetic_value v := match v with VInt _ _ | VStr _ | VOrder _ => True | _ => False end.
-Lemma binary_cases : forall (P : command -> Prop),
+Lemma binary_at : forall (P : command -> Prop) x y,
   (forall op, P (Stuck op)) -> (forall req c, P c -> P (Acquire req c)) ->
-  (forall x y k, (forall b, P (k b)) -> P (L.equality x y k)) ->
-  forall op x y k, (forall v, arithmetic_value v -> P (k v)) -> P (L.binary op x y k).
+  (forall k, (forall b, P (k b)) -> P (L.equality x y k)) ->
+  forall op k, (forall v, arithmetic_value v -> P (k v)) -> P (L.binary op x y k).
 Proof.
-  intros P Fault AcquireAt Equal op x y k Next. destruct op; cbn [L.binary].
+  intros P x y Fault AcquireAt Equal op k Next. destruct op; cbn [L.binary].
   all: repeat lazymatch goal with
     | |- ?Pred (L.fault _ _) => apply Fault
     | |- ?Pred (L.done _ _) => apply Next; exact I
@@ -175,7 +202,17 @@ Proof.
     | |- ?Pred (L.sequel (L.equality _ _) _ _) =>
         unfold L.sequel; apply Equal; intro; apply Next; exact I
     | |- ?Pred (match ?v with _ => _ end _) => destruct v
+    | |- ?Pred (match ?v with _ => _ end) => destruct v
+    | |- ?Pred (Stuck _) => apply Fault
     end.
+Qed.
+
+Lemma binary_cases : forall (P : command -> Prop),
+  (forall op, P (Stuck op)) -> (forall req c, P c -> P (Acquire req c)) ->
+  (forall x y k, (forall b, P (k b)) -> P (L.equality x y k)) ->
+  forall op x y k, (forall v, arithmetic_value v -> P (k v)) -> P (L.binary op x y k).
+Proof.
+  intros P Fault AcquireAt Equal op x y. apply binary_at; [exact Fault|exact AcquireAt|apply Equal].
 Qed.
 
 Lemma binary_scoped : forall K op x y k,

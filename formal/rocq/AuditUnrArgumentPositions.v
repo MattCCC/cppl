@@ -5,7 +5,13 @@ Print Assumptions NativeUnrArgumentPositions.found_at
   NativeUnrArgumentPositions.each_position
   NativeUnrArgumentPositions.any_positions
   NativeUnrArgumentPositions.operand_positions
+  NativeUnrArgumentPositions.prepared_position
+  NativeUnrArgumentPositions.unit_positions
   NativeUnrArgumentPositions.at_position
   NativeUnrArgumentPositions.roles_bound
   NativeUnrArgumentPositions.roles_exact
+  NativeUnrArgumentPositions.kept_roles
+  NativeUnrArgumentPositions.roles_filter
+  NativeUnrArgumentPositions.argument_position
+  NativeUnrArgumentPositions.source_unit_position
   NativeUnrArgumentPositions.source_position.

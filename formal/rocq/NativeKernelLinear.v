@@ -723,6 +723,10 @@ Proof.
   shapes. go.
   destruct Y as [(e & -> & (Ee & Ek & IE & RE & KE)) | (e & -> & (kk & ss & Hk & ->))]; go.
   unfold extend, at_cell. cbn [root version path app is_dynamic]. go.
+  match goal with |- wp (kernel _ _ [_; RVal (V_wide ?z)]) _ _ _ =>
+    replace z with m by (unfold fits_wide in Km; change (2 ^ 127)%Z with
+      170141183460469231731687303715884105728%Z in Km; rewrite Z.mod_small; lia)
+  end. go.
   destruct Y as [(x & -> & (Ex & Kx)) | (x & -> & H)]; go.
   all: try leave.
   all: try (right; eexists; split; [reflexivity | first [exact H | exists kk, ss; split; [exact Hk | reflexivity]]]).

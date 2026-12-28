@@ -19,13 +19,15 @@ Local Open Scope nat_scope.
 Definition link_mono : linked float_mono_body :=
   ltac:(link_to [leaf float_implies_body; branch link_all3; branch link_fle; branch link_fin]).
 
+Ltac nested_mono_call := first [compare_moved | nested_move_body | nested_move_premise
+  | nested_quantify_step | nested_call | enter_nested
+  | lazymatch goal with
+    | |- wp (selected _ [Operand _ (NativeCxxMachine.ret _) _; _; _] _) _ _ _ => apply insert_first
+    end ].
+
 Ltac run_nested_mono :=
   inline_terms; inline_props; unfold pure; enter_nested; named_consts;
-  repeat (repeat lazymatch goal with
-    | |- wp (assembled link_fle _ _ [_; RMove _; RMove _]) _ _ _ => compare_moved
-    | _ => first [nested_move_body | nested_move_premise | nested_quantify_step | nested_step]
-    end;
-          try (split_if; try excluded)).
+  repeat (repeat (mono_argument_using ltac:(nested_mono_call)); try (split_if; try excluded)).
 
 Lemma nested_mono0 : forall pick refuse a c d F x y M n,
   below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) -> gives M d (enc_of_term y) -> term_fits x -> term_fits y ->

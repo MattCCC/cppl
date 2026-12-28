@@ -111,6 +111,14 @@ Ltac primitive_step := first
   | advance_generation | fact_extra | own_step].
 Ltac primitive_run := repeat (repeat primitive_step; try (split_if; try (exfalso; cbn [List.length arity Z.to_nat] in *; first [congruence|lia]))).
 
+(* The arguments read distinct cells or move distinct vector elements.
+   Check every order and use the same post-move store for the callee. *)
+Ltac primitive_parameters :=
+  let j := fresh "after_args" in let L := fresh "Later" in
+  eapply wp_argument_result;
+  [ evaluate_units; primitive_run; try solve [cbn [memory next]; split; [reflexivity | split; [reflexivity | lia]]]
+  | intros j L; cbv beta iota ].
+
 Ltac primitive_after :=
   match goal with H : lookup ?q ?N = Some (Cell 0 (VInt (KU 64) ?z)) |- _ =>
     split; [exists z; eexists; split; [assumption|]; split; [cbn [next]; lia|cbn [memory];
@@ -123,6 +131,7 @@ Lemma wrong_arity : forall o w s ts, List.length ts <> arity o -> primitive_case
 Proof.
   intros o w s ts H. assert (Ar : arity o <= 3) by (destruct o; cbn; lia). pose proof (byte_op o) as Fo. primitive_start.
   all: primitive_run; try solve [primitive_raise].
+  all: primitive_parameters; primitive_run; try solve [primitive_raise].
   all: primitive_after; left; exists (Prim o w s ts); split; [rewrite enc_term_prim; reflexivity|];
     split; [split; [exact W|split; assumption]|]; unfold nprim; rewrite (proj2 (Nat.eqb_neq _ _) H), orb_true_r; reflexivity.
 Qed.
@@ -131,6 +140,7 @@ Lemma unsupported : forall o w s ts, int_ty_ok w s = false -> primitive_case o w
 Proof.
   intros o w s ts Ok. assert (Ar : arity o <= 3) by (destruct o; cbn; lia). pose proof (byte_op o) as Fo. primitive_start.
   all: primitive_run; try solve [primitive_raise].
+  all: primitive_parameters; primitive_run; try solve [primitive_raise].
   all: primitive_after; left; exists (Prim o w s ts); split; [rewrite enc_term_prim; reflexivity|];
     split; [split; [exact W|split; assumption]|]; unfold nprim; rewrite Ok; reflexivity.
 Qed.

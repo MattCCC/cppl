@@ -172,7 +172,9 @@ Theorem site_replays : exists t r, row_source meagre checker site_names under un
     forall j, bound <= j -> adaptive_call meagre checker site_names under under_arguments pick j site_store = Some (Returned u r).
 Proof.
   destruct site_end_returned as (t & r & End). exists t, r. pose proof (eq_trans site_end_is End) as Run. split; [exact Run|].
+  assert (Raw : raw_row_source meagre checker site_names under under_arguments 40 site_store = Some (Returned t r)).
+  { rewrite <- End. vm_compute. reflexivity. }
   destruct (adaptive_uninterrupted entry_point checker under under_arguments meagre site_names (memory site_store) (next site_store) 40 t r
-    checker_member site_below site_recorded (site_valid meagre) Run (only_at_names_no_trial _) site_links (site_linked meagre)) as [bound All].
+    checker_member site_below site_recorded (site_valid meagre) Raw (only_at_names_no_trial _) site_links (site_linked meagre)) as [bound All].
   exists bound. intros pick. exact (All pick (site_granted pick)).
 Qed.

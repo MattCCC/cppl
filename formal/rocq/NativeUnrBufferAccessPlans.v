@@ -132,6 +132,18 @@ Proof.
     apply String.eqb_eq in Name as ->; exact Mark.
 Qed.
 
+Lemma pair_by_position : forall slots rs (R : W.use -> rv -> Prop),
+  List.length rs = List.length slots ->
+  (forall pos slot v, nth_error slots pos = Some slot -> nth_error rs pos = Some v -> R slot v) ->
+  Forall2 R slots rs.
+Proof.
+  intros slots rs R. revert rs.
+  induction slots as [|u slots IH]; intros [|v rs] Len Pairs; try discriminate Len.
+  - constructor.
+  - constructor; [exact (Pairs 0 _ _ eq_refl eq_refl)|].
+    apply IH; [now injection Len|]. intro pos. exact (Pairs (S pos)).
+Qed.
+
 Lemma arguments_match : forall sc env es slots rs, locals sc env ->
   W.aligned (W.actual sc) slots es = true ->
   List.length rs = List.length slots ->
@@ -139,15 +151,9 @@ Lemma arguments_match : forall sc env es slots rs, locals sc env ->
   Forall2 matches_value slots rs.
 Proof.
   intros * Locals Aligned Len All.
-  assert (Pairs : forall pos slot v, nth_error slots pos = Some slot ->
-    nth_error rs pos = Some v -> matches_value slot v).
-  { intros * Slot Arg. eapply slot_right; [exact Locals|exact Aligned| |exact Slot].
-    exact (Args.at_position _ _ _ _ _ All Arg). }
-  clear All Aligned. revert rs Len Pairs.
-  induction slots as [|u slots IH]; intros [|v rs] Len Pairs; try discriminate Len.
-  - constructor.
-  - constructor; [exact (Pairs 0 _ _ eq_refl eq_refl)|].
-    apply IH; [now injection Len|]. intro pos. exact (Pairs (S pos)).
+  apply pair_by_position; [exact Len|].
+  intros * Slot Arg. eapply slot_right; [exact Locals|exact Aligned| |exact Slot].
+  exact (Args.at_position _ _ _ _ _ All Arg).
 Qed.
 
 Definition parameters sc env :=
@@ -443,6 +449,71 @@ Proof.
   destruct slot; [exact (proj1 Value)|exact Value|exact Value].
 Qed.
 
+(* Passing by value can replace an actual with a value, never with a
+   different location. Slot two of validate_proposition is passed by
+   reference at every client site. *)
+Definition received_at j sc env es (P : nat -> rv -> Prop) slots d r :=
+  (forall slot, nth_error slots d = Some slot -> prepared_value z i a slot r) /\
+  (W.delivered sc env es slots (fun n v => gives v /\ P n v) d r \/
+   ((j = 320%positive -> d <> 2) /\ exists v, r = RVal v)).
+
+Lemma ready_value : forall t (code : option N) d r, gives r ->
+  runs (Text.on_hand kernel_layout
+    (match code with Some c => spanning marks c d | None => None end) (NativeCxxUnits.ByValue t) r)
+    (fun q => exists v, q = RVal v /\ gives q).
+Proof.
+  intros t code d r Good.
+  assert (Made : forall ty, runs (L.sequel (L.into kernel_layout ty r) (fun v => L.done (RVal v)))
+     (fun q => exists v, q = RVal v /\ gives q)).
+  { intros ty K k Catch Next. apply (into_result i a n ty r Good K _ Catch).
+    intros v Allowed. exact (Next _ (ex_intro _ v (conj eq_refl Allowed))). }
+  destruct t; try apply Made.
+  cbn [Text.on_hand]. destruct (temporary_view r) eqn:Tmp.
+  - destruct r as [v|p|p]; try discriminate Tmp. apply done_result. now exists v.
+  - destruct code as [c|]; [|destruct r; apply Made].
+    destruct (spanning marks c d) as [j|] eqn:Span; [|destruct r; apply Made].
+    destruct r as [v|p|p]; [apply Made| |apply Made].
+    destruct (spanning_found _ _ _ _ Span) as (mk & Mark & Role).
+    intros K k Catch Next. apply protect_call. intros m Less.
+    rewrite (entered_member _ _ _ Mark). unfold Text.member_program. rewrite Role.
+    apply (into_result i a m RSpan (RLoc p) Good).
+    + apply catch_caller. exact (catch_fewer _ _ _ _ _ (Nat.lt_le_incl _ _ Less) Catch).
+    + intros v Allowed. apply protect_return.
+      exact (protect_fewer _ _ _ _ _ _ (Nat.lt_le_incl _ _ Less)
+        (Next _ (ex_intro _ v (conj eq_refl Allowed)))).
+Qed.
+
+Lemma prepare_slot : forall j sc env es (P : nat -> rv -> Prop) slots d slot o mode r,
+  (exists code, W.plan j = Some (code,slots)) ->
+  locals z i a sc env -> W.aligned (W.actual sc) slots es = true ->
+  nth_error slots d = Some slot -> W.unit_matches j d slot o mode = true ->
+  W.delivered sc env es slots (fun n v => gives v /\ P n v) d r ->
+  runs (Text.on_hand kernel_layout o mode r) (received_at j sc env es P slots d).
+Proof.
+  intros * [code Plan] Env Aligned At Match Source.
+  assert (Value : matches_value z i a slot r).
+  { eapply slot_right; [exact Env|exact Aligned| |exact At].
+    destruct Source as (e & use & E & U & Seen & R). exists e,use.
+    refine (conj E (conj U (conj Seen _))). destruct use; [exact (proj1 R)|exact R|exact R]. }
+  destruct mode as [|t].
+  - apply done_result. split; [|now left].
+    intros u Pos. rewrite At in Pos. injection Pos as <-. destruct slot; [exact Value|exact Value|now left].
+  - destruct slot as [|x tag|x]; [|discriminate Match|].
+    + destruct o; [discriminate Match|]. eapply widen_result; [exact (ready_value t None d r Value)|].
+      intros w (v & -> & Good). split.
+      * intros u Pos. rewrite At in Pos. injection Pos as <-. exact Good.
+      * right. split; [|now exists v]. intros -> ->. discriminate Match.
+    + destruct t; try discriminate Match. destruct o as [u|]; [|discriminate Match].
+      change (Pos.eqb u 92 = true) in Match. apply Pos.eqb_eq in Match as ->.
+      destruct Value as (p & -> & Held).
+      eapply widen_result; [exact (span_return z i a n p Held)|].
+      intros w (v & -> & Good & _). split.
+      * intros u Pos. rewrite At in Pos. injection Pos as <-. right. now exists v.
+      * right. split; [|now exists v]. intros -> ->.
+        (* This position cannot be a span in the validator. *)
+        injection Plan as <- <-. discriminate At.
+Qed.
+
 Theorem bound_expression : forall needs Q (P : nat -> rv -> Prop) sc env j es,
   locals z i a sc env -> W.expression sc (ECall (EFunction j) es) = true -> W.transfers sc j es = true ->
   (forall d e, nth_error es d = Some e -> W.expression sc e = true ->
@@ -451,7 +522,7 @@ Theorem bound_expression : forall needs Q (P : nat -> rv -> Prop) sc env j es,
      nth_error (fn_params f) d = Some p ->
      W.delivered sc env es slots (fun d r => gives r /\ P d r) d r -> needs_target i a needs p r) ->
   (forall code slots args, W.plan j = Some (code,slots) -> List.length args = List.length slots ->
-    Args.positions (W.delivered sc env es slots (fun d r => gives r /\ P d r)) 0 args ->
+    Args.positions (received_at j sc env es P slots) 0 args ->
     forall k K s G sigma,
       pending i a n G sigma (Running (Invoke (variant (mk_limit marks) j code) args k) K s) ->
       bound_selection j slots args needs Q) ->
@@ -459,19 +530,20 @@ Theorem bound_expression : forall needs Q (P : nat -> rv -> Prop) sc env j es,
 Proof.
   intros * Locals Uses Transfers Child Targets Body K ret Catch Next.
   apply (W.numbered_call (safe K) (fun d r => gives r /\ P d r) sc env (protect_fault _ _ _ _ Control)
-    j es ret (proj1 Locals) Uses Transfers).
+    j es ret (received_at j sc env es P) (proj1 Locals) Uses Transfers).
   - exact (protect_choose _ _ _ K).
   - exact (protect_arrange _ _ _ K).
   - intros pos e Source Checked k Ret. exact (Child _ _ Source Checked K k Catch Ret).
+  - intros code slots d slot r Plan Aligned At Match Source h Finish.
+    exact (prepare_slot _ _ _ _ _ _ _ _ _ _ _ (ex_intro _ code Plan) Locals Aligned At Match Source K h Catch Finish).
   - intros code slots rs Plan Len Args.
-    cbn [W.expression] in Uses. rewrite Transfers in Uses.
-    apply andb_prop in Uses as [Pass _]. unfold W.passing in Pass. rewrite Plan in Pass.
-    apply andb_prop in Pass as [Pass _]. apply andb_prop in Pass as [Aligned _].
-    pose proof (arguments_match z i a _ _ _ _ _ Locals Aligned Len
-      (forget_target _ _ _ _ _ _ _ Args)) as Pairs.
-    refine (bound_call _ _ _ _ _ _ Plan Len (raw_prepared _ _ _ _ _ Pairs) _ (Body _ _ _ Plan Len Args) K ret Catch Next).
-    intros f Found d p r At Arg. apply (Targets _ _ _ _ _ _ Found Plan At).
-    exact (Args.at_position _ _ _ _ _ Args Arg).
+    refine (bound_call _ _ _ _ _ _ Plan Len _ _ (Body _ _ _ Plan Len Args) K ret Catch Next).
+    + apply pair_by_position; [exact Len|]. intros d slot r At Arg.
+      exact (proj1 (Args.at_position _ _ _ _ _ Args Arg) _ At).
+    + intros f Found d p r At Arg.
+      destruct (proj2 (Args.at_position _ _ _ _ _ Args Arg)) as [Value|(_ & v & ->)].
+      * exact (Targets _ _ _ _ _ _ Found Plan At Value).
+      * intros _ _ q Bad. discriminate.
 Qed.
 
 Theorem selected_expression : forall needs Q (P : nat -> rv -> Prop) sc env j es,

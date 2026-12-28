@@ -58,10 +58,40 @@ Fixpoint aligned {A B} (test : A -> B -> bool) xs ys :=
   | [],[] => true
   | x::xs,y::ys => test x y && aligned test xs ys
   | _,_ => false end.
+(* Check how the call initializes each planned parameter. A marked
+   reference keeps its place. A marked conversion can run in the argument
+   unit, before the call. The validator's proposition stays a reference. *)
+Definition how i es n :=
+  match modes_for (param_kinds kernel_tables) i es with
+  | Some ms => match nth_error ms n with
+               | Some m => m | None => NativeCxxUnits.ByReference end
+  | None => NativeCxxUnits.ByReference
+  end.
+Definition conversion i code n :=
+  if existsb (fun b => b) (spans_of marks i) then spanning marks code n else None.
+Definition unit_matches i n slot (o : option positive) m :=
+  match m with
+  | NativeCxxUnits.ByReference => true
+  | NativeCxxUnits.ByValue t =>
+    match slot with
+    | Ordinary => match o with
+                  | None => negb (Pos.eqb i 320 && Nat.eqb n 2)
+                  | Some _ => false end
+    | Reference _ _ => false
+    | Span _ => match t,o with RSpan,Some j => Pos.eqb j 92 | _,_ => false end
+    end
+  end.
+Fixpoint planned i code es n slots :=
+  match slots with
+  | [] => true
+  | slot::rest => unit_matches i n slot (conversion i code n) (how i es n) &&
+                 planned i code es (S n) rest
+  end.
 Definition passing sc i es :=
   match plan i with
   | None => false
-  | Some (code,slots) => aligned (actual sc) slots es && forallb stable es &&
+  | Some (code,slots) => aligned (actual sc) slots es &&
+      (forallb stable es && planned i code es 0 slots) &&
       N.eqb (Survey.code_of marks sc i es) code
   end.
 Definition transfers sc i es := Pos.eqb i 320 || Pos.eqb i 321 || existsb (direct sc) es.
@@ -458,6 +488,41 @@ Proof.
     injection At as <-. exists x. exact (conj eq_refl Head).
 Qed.
 
+Lemma planned_at : forall i code es slots n,
+  planned i code es n slots = true ->
+  forall d slot, nth_error slots d = Some slot ->
+    unit_matches i (n+d) slot (conversion i code (n+d)) (how i es (n+d)) = true.
+Proof.
+  intros i code es slots. induction slots as [|s rest IH]; intros n All [|d] slot At;
+    try discriminate At; apply andb_prop in All as [First Others].
+  - injection At as <-. now rewrite Nat.add_0_r.
+  - rewrite Nat.add_succ_r. exact (IH _ Others _ _ At).
+Qed.
+
+Lemma passing_at_slot : forall sc env i es code n e r h,
+  filter (fun e => negb (Text.drops_self env e)) es = es ->
+  Survey.code_of marks sc i es = code ->
+  nth_error es n = Some e -> Text.object_class marks sc env e = Survey.object_of marks sc e ->
+  Args.passing kernel_layout marks (Text.conversion_code marks sc env i es)
+    (modes_for (param_kinds kernel_tables) i es) n r h =
+  Text.on_hand kernel_layout (conversion i code n) (how i es n) r h.
+Proof.
+  intros * Keep <- At Seen. unfold Args.passing, how.
+  destruct (modes_for _ _ _) as [ms|]; [|reflexivity].
+  destruct (nth_error ms n); [|reflexivity].
+  unfold Text.conversion_code,conversion. destruct (existsb _ _); [|reflexivity].
+  now rewrite (Survey.handed_position _ _ _ _ _ _ _ Keep At Seen).
+Qed.
+
+Definition seen_at sc env es (S : nat -> rv -> Prop) n v := exists e,
+  nth_error es n = Some e /\ Text.object_class marks sc env e = Survey.object_of marks sc e /\ S n v.
+Lemma forget_seen : forall sc env es S rs n,
+  Args.positions (seen_at sc env es S) n rs -> Args.positions S n rs.
+Proof.
+  intros sc env es S rs. induction rs as [|r rs IH]; intros n A; [exact I|].
+  destruct A as [(e & _ & _ & Good) Rest]. exact (conj Good (IH _ Rest)).
+Qed.
+
 Definition result (R : nat -> rv -> Prop) env n mode v :=
   match mode with
   | Ordinary => R n v
@@ -497,34 +562,47 @@ Qed.
 (* Preserve each original operand position in all evaluation orders.
    The recorded bindings give the actual conversion code, including
    for the two span callees with a default final argument. *)
-Theorem numbered_call : forall i es ret, lexical env ->
+Theorem numbered_call : forall i es ret (out : list use -> nat -> rv -> Prop), lexical env ->
   expression sc (ECall (EFunction i) es) = true -> transfers sc i es = true ->
   (forall h, (forall n, P (h n)) -> P (Choose h)) ->
   (forall h, (forall n, P (h n)) -> P (Arrange h)) ->
   (forall n e, nth_error es n = Some e -> expression sc e = true ->
     forall h, (forall v, R n v -> P (h v)) -> P (evaluated sc env e h)) ->
+  (forall code slots n slot r, plan i = Some (code,slots) ->
+    aligned (actual sc) slots es = true -> nth_error slots n = Some slot ->
+    unit_matches i n slot (conversion i code n) (how i es n) = true ->
+    delivered sc env es slots R n r ->
+    forall h, (forall v, out slots n v -> P (h v)) ->
+      P (Text.on_hand kernel_layout (conversion i code n) (how i es n) r h)) ->
   (forall code slots rs, plan i = Some (code,slots) -> List.length rs = List.length slots ->
-    Args.positions (delivered sc env es slots R) 0 rs ->
+    Args.positions (out slots) 0 rs ->
     P (Invoke (variant (mk_limit marks) i code) rs ret)) ->
   P (evaluated sc env (ECall (EFunction i) es) ret).
 Proof.
-  intros * Env Check Transfer ChooseAt ArrangeAt Child Enter.
+  intros * Env Check Transfer ChooseAt ArrangeAt Child Prepare Enter.
   cbn [expression] in Check. rewrite Transfer in Check. apply andb_prop in Check as [Pass Uses].
   unfold passing in Pass. destruct (plan i) as [[code slots]|] eqn:Plan; [|discriminate].
   apply andb_prop in Pass as [Pass Code]. apply N.eqb_eq in Code.
   apply andb_prop in Pass as [Matches Stable].
+  apply andb_prop in Stable as [Stable Units].
   destruct (aligned_at _ _ _ _ _ Matches) as [Count Each].
   assert (Keep : forall e, In e es -> Text.drops_self env e = false).
   { intros * Here. exact (stable_operand _ _ Env (proj1 (forallb_forall _ _) Stable e Here)). }
-  unfold evaluated. rewrite Survey.call_text. unfold Survey.call_arguments.
-  rewrite (stable_roles env es _ _ Keep).
-  refine (Args.operand_positions (delivered sc env es slots R) P _ _ _ _ _ Fail ChooseAt ArrangeAt _ _).
-  - intros n u Here. apply NativeCxxOrder.indexed_in in Here as [_ At].
-    rewrite Nat.sub_0_r,nth_error_map in At. destruct (nth_error es n) as [e|] eqn:Source; [|discriminate].
+  assert (Kept : filter (fun e => negb (Text.drops_self env e)) es = es).
+  { clear - Keep. induction es as [|e es IH]; [reflexivity|].
+    cbn [filter]. rewrite (Keep _ (or_introl eq_refl)). cbn [negb].
+    f_equal. apply IH. intros e' Here. apply Keep. now right. }
+  unfold evaluated. rewrite Survey.call_text. unfold Survey.direct_arguments.
+  rewrite (stable_roles env es _ _ Keep), Kept.
+  refine (Args.unit_positions (seen_at sc env es (out slots)) P _ _ _ _ _ _ _ _ Fail ChooseAt ArrangeAt _ _).
+  - intros n u At. rewrite nth_error_map in At. destruct (nth_error es n) as [e|] eqn:Source; [|discriminate].
     injection At as <-. intros h Next. destruct (Each _ _ Source) as (mode & Slot & Act).
     pose proof (proj1 (forallb_forall _ _) Uses e (nth_error_In _ _ Source)) as Use.
-    apply (actual_value _ _ _ Act Use (Child _ _ Source) h). intros v Seen Value.
-    apply Next. exists e,mode. exact (conj Source (conj Slot (conj Seen Value))).
+    apply (actual_value _ _ _ Act Use (Child _ _ Source)). intros v Seen Value.
+    rewrite (passing_at_slot _ _ _ _ _ _ _ _ _ Kept Code Source Seen).
+    apply (Prepare _ _ _ _ _ eq_refl Matches Slot (planned_at _ _ _ _ _ Units _ _ Slot)).
+    + exists e,mode. exact (conj Source (conj Slot (conj Seen Value))).
+    + intros w Given. apply Next. exists e. now split; [|split].
   - intros rs Len All. rewrite length_map in Len.
     assert (Actual : Text.handed marks sc env i es = code).
     { rewrite <- Code. apply Survey.handed_listed. intros e Here. split; [now apply Keep|].
@@ -532,9 +610,9 @@ Proof.
       assert (InRange : n < List.length rs).
       { rewrite Len. apply nth_error_Some. now rewrite At. }
       apply nth_error_Some in InRange. destruct (nth_error rs n) as [v|] eqn:AtV; [|contradiction].
-      destruct (Args.at_position _ _ _ _ _ All AtV) as (d & mode & From & _ & Seen & _).
+      destruct (Args.at_position _ _ _ _ _ All AtV) as (d & From & Seen & _).
       cbn [Nat.add] in From. rewrite At in From. injection From as <-. exact Seen. }
-    rewrite Actual. exact (Enter _ _ _ eq_refl (eq_trans Len (eq_sym Count)) All).
+    rewrite Actual. exact (Enter _ _ _ eq_refl (eq_trans Len (eq_sym Count)) (forget_seen _ _ _ _ _ _ All)).
 Qed.
 
 End Operands.

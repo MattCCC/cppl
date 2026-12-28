@@ -25,8 +25,8 @@ Proof.
   pose proof (kmul_fin_range F sx mx qx sy my qy Ox Oy) as R. destruct Ox as (Mx & Qx & _), Oy as (My & Qy & _).
   this_place. pose proof (pow2_le (prec (model F)) 60 ltac:(destruct F; cbn; lia)) as P4.
   assert (BX : (0 < mx * my < 2 ^ 120)%Z) by (change (2 ^ 120)%Z with (2 ^ 60 * 2 ^ 60)%Z; nia).
-  destruct F, sx, sy; numbers; powers; enter; drive.
-  all: leaf; unfold FloatKernel.kmul_fin in *; cbn [xorb] in *; finish_mods; model_side.
+  destruct F; numbers; powers; enter; drive.
+  all: leaf; unfold FloatKernel.kmul_fin in *; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kmul_fin_spec : kernel_specs.
 
@@ -53,8 +53,8 @@ Proof.
   pose proof (Z.rem_mod_nonneg (mx * 2 ^ (prec (model F) + 1 + Z.log2 my - Z.log2 mx)) my ltac:(nia) ltac:(lia)) as Dr.
   pose proof (Z.div_mul mx (2 ^ (prec (model F) + 1 + Z.log2 my - Z.log2 mx)) ltac:(lia)).
   pose proof (pow2_le (2 * prec (model F) + 1) 120 ltac:(destruct F; cbn; lia)) as P4.
-  this_place. destruct F, sx, sy; numbers; powers; enter; drive.
-  all: leaf; unfold FloatKernel.kdiv_fin; cbv zeta; rewrite ?Dq, ?Dr; cbn [xorb]; finish_mods; model_side.
+  this_place. destruct F; numbers; powers; enter; drive.
+  all: leaf; unfold FloatKernel.kdiv_fin; cbv zeta; rewrite ?Dq, ?Dr; finish_mods; model_side.
 Qed.
 #[export] Hint Resolve kdiv_fin_spec : kernel_specs.
 

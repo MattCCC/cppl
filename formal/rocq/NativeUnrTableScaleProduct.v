@@ -54,7 +54,7 @@ Definition scale_body a p q donor :=
     ["variable";"coefficient"] (RLoc donor) (result_env a (scale_env p q))
     (fun scope => run_statement subtract_kind None scope scale_loop (fun _ => done CNext)).
 
-Definition product_clock c := S (S (S (S c))).
+Definition product_clock c := S (S (S (S (S c)))).
 Definition product_memory M (c : nat) z := (c,Cell 0 (V_wide z)) :: M.
 Definition drop_product (ret : control -> command) (_ : rv) := Leave (ret CNext).
 Definition put_product a donor c ret :=
@@ -83,12 +83,14 @@ Proof.
   expose_source. eapply pass_load; [exact Row|reflexivity|reflexivity|].
   expose_source. rewrite (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl).
   apply pass_begin. expose_source.
-  assert (Left : fetch (product_memory M c 0) (coefficient_field donor) = Some (V_wide x)).
-  { unfold product_memory. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Coeff. }
-  assert (Right : fetch (product_memory M c 0) (at_cell p) = Some (V_wide y)).
-  { unfold product_memory. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Prior). exact Factor. }
-  pose proof (multiply_local_given E M (S c) c x y (RLoc (coefficient_field donor)) (RLoc (at_cell p))
-    (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) (Nat.lt_succ_diag_r _) Left Right X Y) as Mul.
+  eapply (product_order (coefficient_field donor) (at_cell p) (at_cell c) x y).
+  { intro; reflexivity. } { intro; reflexivity. } { intro; reflexivity. }
+  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Coeff. }
+  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Prior). exact Factor. }
+  { exact X. } { exact Y. }
+  pose proof (multiply_local E M (S (S c)) c x y
+    (NativeCxxLogic.below_later c (S (S c)) M Low ltac:(lia)) ltac:(lia) X Y) as Mul.
+  expose_source.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
   eapply (passage_join _ [] _ _ _ _ (Mul _ _)).
   cbn [ends]. fold z. destruct (fits z) eqn:Safe.
@@ -106,7 +108,7 @@ Proof.
   - expose_source. apply pass_acquire. cbn [next].
     unfold diagnostic_clock,diagnostic_result,f,product_clock.
     change "an arithmetic coefficient overflows the core's integers" with overflow_text.
-    destruct (serve E (S (S (S (S c)))) 0 [Text (String.length overflow_text)]).
+    destruct (serve E (S (S (S (S (S c))))) 0 [Text (String.length overflow_text)]).
     + apply pass_drop. apply resting.
     + expose_source. eapply (passage_join _ [] _ _ _ _
         (NativeUnrTablePathRepeat.report_reply E overflow_text _ _ _ _)).

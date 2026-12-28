@@ -70,10 +70,19 @@ Proof.
   cbn [NativeUnrMarks.variant] in Entry. rewrite Entry. reflexivity.
 Qed.
 
-Definition singleton w s x y := VVec (RClass C_Term) [quotient_value w s x y].
-Definition vector_payment w s x y := copy_needs (singleton w s x y).
-Definition body_at_cell a p n rest :=
-  under_variable a (NativeCxxValue.member p F_type) (at_cell n) rest (fun v => Leave (Return v)).
+(* The borrowed factors in Builder::value and the temporary factors in
+   Builder::define_division share the body, but only the latter add a
+   Leave to the return continuation. *)
+Record variable_arguments := ArgumentsAt {
+  type_ref : place;
+  factors_ref : place;
+  after_args : rv -> command
+}.
+Definition temporary p q :=
+  ArgumentsAt (NativeCxxValue.member p F_type) (at_cell q) (fun v => Leave (Return v)).
+Definition variable_body a arg rest :=
+  under_variable a (type_ref arg) (factors_ref arg) rest (after_args arg).
+Definition body_at_cell a p q rest := variable_body a (temporary p q) rest.
 Definition vector_end E a p n w s x y k K M rest :=
   match serve E n 0 (vector_payment w s x y) with
   | Some err => Unwound err (Caller k :: K) (State M (S n))
@@ -117,22 +126,40 @@ Definition singleton_heap M n w s x y :=
   (S n,Cell 0 (singleton w s x y)) :: M.
 Definition singleton_stack n k K := Automatic (S n) :: Caller k :: K.
 
+(* If initialization already created the vector, binding the const
+   reference installs its automatic without repeating the request. *)
+Lemma enter_prepared : forall E a p w s x y k K M n rest,
+  kernel_function 443 = Some (variable_method rest) ->
+  fetch M (NativeCxxValue.member p F_type) = Some (type_value w s) ->
+  passage E [] (Running (Invoke 443 (prepared_args a p w s x y) k) K (State M (S n)))
+    (Running (body_at_cell a p (S n) rest) (singleton_stack n k K)
+      (State (singleton_heap M n w s x y) (S (S n)))).
+Proof.
+  intros * Site Get. eapply pass_invoke; [reflexivity|].
+  pose proof (NativeUnrRunWithin.entered_function _ _ 0%N (prepared_args a p w s x y) Site) as Entry.
+  cbn [NativeUnrMarks.variant] in Entry. rewrite Entry.
+  next_cmd. eapply pass_peek; [exact Get|reflexivity|].
+  next_cmd. apply pass_begin. apply resting.
+Qed.
+
 (* A fresh vector has an address beyond every owned FrameBuffer.
    Remember this fact so that reading the whole vector at front()
    and size() cannot be a stray access. *)
 Lemma singleton_client : forall i origin base history sigma own h p w s x y k K M n
-    a pending D m slot_id root_id vt cq gq tree dt g A B method j rest,
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j rest (prepared : bool),
   let ty := NativeCxxValue.member p F_type in
-  let call := Invoke 443 (recursive_args a p w s x y) k in
-  carrying i origin base history sigma own h call K M n a pending D m slot_id root_id vt
+  let args := if prepared then prepared_args a p w s x y else recursive_args a p w s x y in
+  let call := Invoke 443 args k in let clock := if prepared then S n else n in
+  carrying i origin base history sigma own h call K M clock a pending D m slot_id root_id vt
     cq gq tree dt g A B method j ->
   fetch M ty = Some (type_value w s) ->
   copying (quotient_value w s x y) = CopyOk ->
   kernel_function 443 = Some (variable_method rest) ->
-  let paid := serve (actual i) n 0 (vector_payment w s x y) in
+  let paid := if prepared then None else serve (actual i) n 0 (vector_payment w s x y) in
+  let cost := if prepared then [] else [(n,0,vector_payment w s x y)] in
   let start := at_host i sigma own h call K in
   exists es events saved,
-    requests es = [(n,0,vector_payment w s x y)] /\ requests events = requests es /\
+    requests es = cost /\ requests events = requests es /\
     match paid with
     | Some err =>
         let target := (sigma,Unwound err (Caller k :: K) (State M (S n))) in
@@ -148,24 +175,32 @@ Lemma singleton_client : forall i origin base history sigma own h p w s x y k K 
         own (S n) = false /\ fetch N ty = Some (type_value w s)
     end.
 Proof.
-  intros * (Through & At & Link & Count & Table & Low & Vars) Get Copy Site paid start.
-  pose proof (enter_singleton (actual i) a p w s x y k K M n rest Site Get Copy) as Text.
-  unfold vector_end in Text. unfold paid.
-  destruct (serve (actual i) n 0 (vector_payment w s x y)) as [err|].
-  - destruct (client_progress i origin history base sigma own h call K M n k
+  intros * (Through & At & Link & Count & Table & Low & Vars) Get Copy Site paid cost start.
+  assert (Text : passage (actual i) cost (Running call K (State M clock))
+      (match paid with
+       | Some err => Unwound err (Caller k :: K) (State M (S n))
+       | None => Running (body_at_cell a p (S n) rest) (singleton_stack n k K)
+           (State (singleton_heap M n w s x y) (S (S n)))
+       end)).
+  { unfold call,args,clock,paid,cost. destruct prepared.
+    - exact (enter_prepared _ _ _ _ _ _ _ _ _ _ _ _ Site Get).
+    - exact (enter_singleton _ _ _ _ _ _ _ _ _ _ _ _ Site Get Copy). }
+  assert (Bound : clock <= S n) by (unfold clock; destruct prepared; lia).
+  destruct paid as [err|].
+  - destruct (client_progress i origin history base sigma own h call K M clock k
       (Caller k :: K) (State M (S n)) (Thrown err) _ Through At Text)
       as (es & events & saved & Cost & Price & Walk & Path & Seen).
     exists es,events,saved. split; [exact Cost|]. split; [now rewrite Cost|].
     exact (conj Walk (conj Path Seen)).
   - set (c := body_at_cell a p (S n) rest). set (F := singleton_stack n k K).
     set (N := singleton_heap M n w s x y).
-    destruct (client_progress i origin history base sigma own h call K M n (fun _ => c) F
+    destruct (client_progress i origin history base sigma own h call K M clock (fun _ => c) F
       (State N (S (S n))) (Normal (RVal VUnit)) _ Through At Text)
       as (es & events & saved & Cost & Price & Walk & Path & Seen).
     exists es,events,saved. split; [exact Cost|]. split; [now rewrite Cost|]. split; [exact Walk|].
     pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
-    assert (Earlier : a < n) by exact (NativeCxxLogic.fetch_root _ _ _ _ Vars Below).
-    pose proof (projected_view i sigma (fun _ => call) K own h M n (Normal (RVal VUnit)) At) as View.
+    assert (Earlier : a < clock) by exact (NativeCxxLogic.fetch_root _ _ _ _ Vars Below).
+    pose proof (projected_view i sigma (fun _ => call) K own h M clock (Normal (RVal VUnit)) At) as View.
     assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h)
       by (destruct At as ([_ Read] & _); inversion Read; assumption).
     pose proof (linked_view _ _ _ _ _ _ _ _ _ Link Tidy View) as Map.
@@ -190,16 +225,19 @@ Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
 
 Definition short_stack n K :=
   Destructor (Invoke 25 [RLoc (at_cell (S n))] (fun _ => Cleaned)) :: Automatic (S n) :: K.
-Definition after_frame n c :=
+Definition leave_scope finish n c :=
   Leave (quiet (close_scope n) (fun _ =>
     Leave (then_ (done c) (done CNext) (fun u =>
-      NativeUnrSource.returned variable_kind u (fun v => Leave (Return v)))))).
-Definition key_code a p q n rest :=
+      NativeUnrSource.returned variable_kind u finish)))).
+Definition after_frame n c :=
+  leave_scope (fun v => Leave (Return v)) n c.
+Definition variable_key a arg n rest :=
   run_statement variable_kind None
     [("frame",LObj (RClass 9%positive) (at_cell (S n)));
-     ("factors",LRef (RVec (RClass C_Term)) (at_cell q));
-     ("type",LRef (RClass C_IntType) (NativeCxxValue.member p F_type)); ("this",LRef RAny (at_cell a))]
-    (SSeq recursive_key rest) (fun _ => done CNext) (after_frame n).
+     ("factors",LRef (RVec (RClass C_Term)) (factors_ref arg));
+     ("type",LRef (RClass C_IntType) (type_ref arg)); ("this",LRef RAny (at_cell a))]
+    (SSeq recursive_key rest) (fun _ => done CNext) (leave_scope (after_args arg) n).
+Definition key_code a p q := variable_key a (temporary p q).
 
 Local Ltac head_command :=
   lazymatch goal with |- paired ?c ?K ?s ?last ?F ?u =>
@@ -211,15 +249,15 @@ Local Ltac control_step :=
     [split; [reflexivity|intros; split; first [exact I|reflexivity]]
     |intros E pick; reflexivity|].
 
-Lemma variable_scope : forall a M n r N p q rest K,
+Lemma scope_at : forall a M n r N arg rest K,
   a < n -> (Z.of_nat r < 4294967296)%Z -> fetch M (fuel_place a) = Some (enc_fuel r) ->
   took_level a M r N ->
   exists cmd,
-    paired (body_at_cell a p q rest) K (State M n)
+    paired (variable_body a arg rest) K (State M n)
       cmd (short_stack n K) (frame_at a N n (has_level r)) /\
     match r with
     | 0 => exists fail, cmd = report_limit fail
-    | S _ => cmd = key_code a p q n rest
+    | S _ => cmd = variable_key a arg n rest
     end.
 Proof.
   intros * Low Bound Read Store. eexists. split.
@@ -249,9 +287,21 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma variable_client : forall i origin base history sigma own h p q rest K M n
+Lemma variable_scope : forall a M n r N p q rest K,
+  a < n -> (Z.of_nat r < 4294967296)%Z -> fetch M (fuel_place a) = Some (enc_fuel r) ->
+  took_level a M r N ->
+  exists cmd,
+    paired (body_at_cell a p q rest) K (State M n)
+      cmd (short_stack n K) (frame_at a N n (has_level r)) /\
+    match r with
+    | 0 => exists fail, cmd = report_limit fail
+    | S _ => cmd = key_code a p q n rest
+    end.
+Proof. intros. eapply scope_at; eassumption. Qed.
+
+Lemma client_scope_at : forall i origin base history sigma own h arg rest K M n
     a pending D m slot_id root_id vt cq gq tree dt g A B method j r,
-  let c := body_at_cell a p q rest in
+  let c := variable_body a arg rest in
   carrying i origin base history sigma own h c K M n a pending D m slot_id root_id vt
     cq gq tree dt g A B method j ->
   fetch M (fuel_place a) = Some (enc_fuel r) -> (Z.of_nat r < 4294967296)%Z ->
@@ -263,7 +313,7 @@ Lemma variable_client : forall i origin base history sigma own h p q rest K M n
       a pending D m slot_id root_id vt cq gq tree dt g A B method j /\
     match r with
     | 0 => exists fail, cmd = report_limit fail
-    | S _ => cmd = key_code a p q n rest
+    | S _ => cmd = variable_key a arg n rest
     end.
 Proof.
   intros * (Through & At & Link & Count & Table & Low & Vars) Read Small.
@@ -275,7 +325,7 @@ Proof.
     - repeat constructor.
     - eapply NativeCxxLogic.fetch_member; [exact Read|reflexivity]. }
   destruct Charge as [N Put].
-  destruct (variable_scope a M n r N p q rest K Earlier Small Read Put) as (cmd & Run & Next).
+  destruct (scope_at a M n r N arg rest K Earlier Small Read Put) as (cmd & Run & Next).
   destruct (Run i sigma own h At) as (es & saved & Cost & Walk & Steps & End).
   exists N,es,saved,cmd. split; [exact Put|]. split; [exact Cost|]. split; [exact Walk|].
   split; [|exact Next].
@@ -298,14 +348,36 @@ Proof.
   now rewrite (variable_sibling a (NativeKernelLinearRanges.fuel_place a) _ _ _ _ eq_refl eq_refl Put).
 Qed.
 
-Definition render_call ty q k := Invoke 311 [RLoc ty;RLoc (at_cell q)] k.
-Lemma begin_key : forall a p q n rest, exists k,
-  key_code a p q n rest = render_call (NativeCxxValue.member p F_type) q k.
+Lemma variable_client : forall i origin base history sigma own h p q rest K M n
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j r,
+  let c := body_at_cell a p q rest in
+  carrying i origin base history sigma own h c K M n a pending D m slot_id root_id vt
+    cq gq tree dt g A B method j ->
+  fetch M (fuel_place a) = Some (enc_fuel r) -> (Z.of_nat r < 4294967296)%Z ->
+  exists N es saved cmd,
+    let start := at_host i sigma own h c K in let F := short_stack n K in
+    let u := frame_at a N n (has_level r) in
+    took_level a M r N /\ requests es = [] /\ host_walk start es (at_host i sigma own saved cmd F) /\
+    carrying i origin base (history ++ es) sigma own saved cmd F (memory u) (next u)
+      a pending D m slot_id root_id vt cq gq tree dt g A B method j /\
+    match r with
+    | 0 => exists fail, cmd = report_limit fail
+    | S _ => cmd = key_code a p q n rest
+    end.
+Proof. intros. eapply client_scope_at; eassumption. Qed.
+
+Definition call_render ty factors k := Invoke 311 [RLoc ty;RLoc factors] k.
+Definition render_call ty q := call_render ty (at_cell q).
+Lemma begin_variable : forall a arg n rest, exists k,
+  variable_key a arg n rest = call_render (type_ref arg) (factors_ref arg) k.
 Proof.
   intros *. eexists. lazymatch goal with |- ?x = _ =>
     let c := eval hnf in x in change x with c end.
-  unfold render_call. reflexivity.
+  unfold call_render. reflexivity.
 Qed.
+Lemma begin_key : forall a p q n rest, exists k,
+  key_code a p q n rest = render_call (NativeCxxValue.member p F_type) q k.
+Proof. intros. apply begin_variable. Qed.
 
 Definition variable_frame a n w s x y M :=
   exists L r, a < n /\ (Z.of_nat (S r) < 4294967296)%Z /\
@@ -327,11 +399,13 @@ Definition at_render i origin a pending D m slot_id root_id vt cq gq tree w s x 
     Nat.pred fuel = S r /\ fetch M (fuel_place a) = Some (enc_fuel r) /\
     (arranged a initial -> arranged a M) /\ variable_frame a n w s x y M.
 
-Lemma reach_render : forall i origin plan history sigma own h p k K M n
+Lemma render_argument : forall (prepared : bool) i origin plan history sigma own h p k K M n
     a pending D m slot_id root_id vt cq gq tree dt g A B method j
     w s x y fuel fields,
-  carrying i origin plan history sigma own h (Invoke 443 (recursive_args a p w s x y) k) K M n
-    a pending D m slot_id root_id vt cq gq tree dt g A B method j ->
+  let args := if prepared then prepared_args a p w s x y else recursive_args a p w s x y in
+  let clock := if prepared then S n else n in
+  carrying i origin plan history sigma own h (Invoke 443 args k) K M clock
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j -> a < n ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   fetch M (NativeCxxValue.member p F_type) = Some (type_value w s) -> root p <> a ->
   copying (quotient_value w s x y) = CopyOk ->
@@ -339,15 +413,15 @@ Lemma reach_render : forall i origin plan history sigma own h p k K M n
   (Z.of_nat fuel < 4294967296)%Z ->
   client_exit i origin \/ at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel M.
 Proof.
-  intros * Before Builder Ty Away Copy Read Bound.
+  intros * Before Earlier Builder Ty Away Copy Read Bound.
   pose proof (running_below _ _ _ _ _ _ _ _ (proj1 (proj2 Before))) as Low.
-  assert (Earlier : a < n) by exact (NativeCxxLogic.fetch_root _ _ _ _ Builder Low).
-  assert (Here : root p < n) by exact (NativeCxxLogic.fetch_root _ _ _ _ Ty Low).
+  assert (Here : root p < clock) by exact (NativeCxxLogic.fetch_root _ _ _ _ Ty Low).
+  assert (Time : clock <= S n) by (unfold clock; destruct prepared; lia).
   destruct variable_method_site as [rest Site].
   destruct (singleton_client i origin plan history sigma own h p w s x y k K M n
-    a pending D m slot_id root_id vt cq gq tree dt g A B method j rest Before Ty Copy Site)
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j rest prepared Before Ty Copy Site)
     as (es & saved & entry & _ & _ & End).
-  destruct (serve (actual i) n 0 (vector_payment w s x y)).
+  destruct (if prepared then None else serve (actual i) n 0 (vector_payment w s x y)).
   { destruct End as (_ & Path & Seen). left. eapply client_thrown; [exact Path|exact Seen]. }
   destruct End as (_ & Ready & Clean & Seen).
   set (P := singleton_heap M n w s x y).
@@ -396,6 +470,25 @@ Proof.
     exact (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Updated)).
 Qed.
 
+Lemma reach_render : forall i origin plan history sigma own h p k K M n
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j
+    w s x y fuel fields,
+  carrying i origin plan history sigma own h (Invoke 443 (recursive_args a p w s x y) k) K M n
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M (NativeCxxValue.member p F_type) = Some (type_value w s) -> root p <> a ->
+  copying (quotient_value w s x y) = CopyOk ->
+  fetch M (fuel_place a) = Some (enc_fuel (Nat.pred fuel)) ->
+  (Z.of_nat fuel < 4294967296)%Z ->
+  client_exit i origin \/ at_render i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel M.
+Proof.
+  intros * Before Builder Ty Away Copy Read Bound.
+  pose proof (running_below _ _ _ _ _ _ _ _ (proj1 (proj2 Before))) as Low.
+  exact (render_argument false i origin plan history sigma own h p k K M n
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j w s x y fuel fields
+    Before (NativeCxxLogic.fetch_root _ _ _ _ Builder Low) Builder Ty Away Copy Read Bound).
+Qed.
+
 Definition front_scope := Scope [""] "" "kernel/src/arithmetic.cpp" [].
 Definition front_body body :=
   SBlock (SSeq
@@ -409,10 +502,11 @@ Definition render_method body :=
     [Param (TyRef (TyConst (TyName "IntType" []))) "type";
      Param (TyRef (TyConst (TyName "std::vector" [TyName "Term" []]))) "factors"] [None;None]
     (TyName "Term" []) [] (Some (front_body body)).
-Definition rendering marks ty q body :=
+Definition render_at marks ty q body :=
   NativeUnrSource.body_in kernel_names kernel_global kernel_layout kernel_tables
     marks front_scope (ByValue (RClass C_Term)) (front_body body)
-    [("factors",LRef (RVec (RClass C_Term)) (at_cell q)); ("type",LRef (RClass C_IntType) ty)] Return.
+    [("factors",LRef (RVec (RClass C_Term)) q); ("type",LRef (RClass C_IntType) ty)] Return.
+Definition rendering marks ty q := render_at marks ty (at_cell q).
 
 Lemma render_site : exists body, kernel_function 311 = Some (render_method body).
 Proof.
@@ -425,27 +519,35 @@ Lemma render_marks :
   NativeUnrMarks.table_here NativeUnrRun.kernel_marks front_scope (EId "factors" []) = false.
 Proof. vm_compute. split; reflexivity. Qed.
 
-Definition starts_render q value c K s d F u :=
-  exists k J t, paired c K s (Peek (at_cell q) k) J t /\
-    fetch (memory t) (at_cell q) = Some value /\
-    crosses_factors (at_cell q) (k value) J t d F u.
+Definition starts_render_at q value c K s d F u :=
+  exists k J t, paired c K s (Peek q k) J t /\
+    fetch (memory t) q = Some value /\
+    crosses_factors q (k value) J t d F u.
+Definition starts_render q := starts_render_at (at_cell q).
 
-Definition open_render ty q body :=
+Definition open_render_ref ty q body :=
   NativeUnrLibrary.bind_reference kernel_layout (RClass C_IntType) (RLoc ty) (fun typ =>
-    NativeUnrLibrary.bind_reference kernel_layout (RVec (RClass C_Term)) (RLoc (at_cell q)) (fun factors =>
+    NativeUnrLibrary.bind_reference kernel_layout (RVec (RClass C_Term)) (RLoc q) (fun factors =>
       NativeUnrSource.body_in kernel_names kernel_global kernel_layout kernel_tables
         NativeUnrRun.kernel_marks front_scope (ByValue (RClass C_Term)) (front_body body)
         [("factors",LRef (RVec (RClass C_Term)) factors); ("type",LRef (RClass C_IntType) typ)])) Return.
+Definition open_render ty q := open_render_ref ty (at_cell q).
+
+Lemma render_ref_entry : forall ty q body,
+  kernel_function 311 = Some (render_method body) ->
+  NativeUnrRun.kernel_enter 311 [RLoc ty;RLoc q] =
+    open_render_ref ty q body.
+Proof.
+  intros * Site.
+  pose proof (NativeUnrRunWithin.entered_function _ _ 0%N [RLoc ty;RLoc q] Site) as Entry.
+  cbn [NativeUnrMarks.variant] in Entry. rewrite Entry. reflexivity.
+Qed.
 
 Lemma render_entry : forall ty q body,
   kernel_function 311 = Some (render_method body) ->
   NativeUnrRun.kernel_enter 311 [RLoc ty;RLoc (at_cell q)] =
     open_render ty q body.
-Proof.
-  intros * Site.
-  pose proof (NativeUnrRunWithin.entered_function _ _ 0%N [RLoc ty;RLoc (at_cell q)] Site) as Entry.
-  cbn [NativeUnrMarks.variant] in Entry. rewrite Entry. reflexivity.
-Qed.
+Proof. intros. apply render_ref_entry. assumption. Qed.
 
 Local Ltac factors_lookup plain vector :=
   head_command;
@@ -454,30 +556,35 @@ Local Ltac factors_lookup plain vector :=
       (NativeUnrMarks.declared_class marks front_scope "factors")
   end; rewrite plain, vector.
 
+Definition single_factor u := VVec (RClass C_Term) [enc_of_term u].
+
 (* On a singleton, copying the first term is the only allocation.
    The loop still consumes an order choice. Both orders remember
    the same heap, read size() and discharge the Unchanged check. *)
-Lemma render_product : forall marks ty q w s x y M n k K g body,
+Lemma render_factor : forall marks ty q w s op x y M n k K body,
+  let u := Syntax.Prim op w s [x;y] in
   NativeUnrMarks.declared_class marks front_scope "factors" = None ->
   NativeUnrMarks.table_here marks front_scope (EId "factors" []) = false ->
   NativeUnrMarks.given_here marks front_scope "product" = false ->
-  q < n -> lookup q M = Some (Cell g (singleton w s x y)) ->
-  copying (quotient_value w s x y) = CopyOk ->
+  root q < n -> fetch M q = Some (single_factor u) ->
+  copying (enc_of_term u) = CopyOk ->
   exists c,
-    crosses_factors (at_cell q) (rendering marks ty q body) (Caller k :: K) (State M n)
-      (Acquire (quotient_copy w s x y) c) (Caller k :: K) (State M n) /\
-    crosses_factors (at_cell q) c (Caller k :: K) (State M (S n))
-      (k (RVal (quotient_value w s x y))) K (State M (S (S (S (S n))))).
+    crosses_factors q (render_at marks ty q body) (Caller k :: K) (State M n)
+      (Acquire (copy_needs (enc_of_term u)) c) (Caller k :: K) (State M n) /\
+    crosses_factors q c (Caller k :: K) (State M (S n))
+      (k (RVal (enc_of_term u))) K (State M (S (S (S (S n))))).
 Proof.
   intros * Plain Vector Local Below Look Copy.
-  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Look) as Read.
+  pose proof Look as Read. unfold fetch in Look.
+  destruct (lookup (root q) M) as [cl|] eqn:Got; [|discriminate].
+  destruct (current q cl) eqn:Now; [|discriminate].
   eexists. split.
   - do 4 eexists. split.
     { factors_lookup Plain Vector. head_command. apply paired_rest. }
     split; [exact Read|].
-    head_command. eapply paired_part; [exact Look|reflexivity|].
-    head_command. eapply paired_load with (v := quotient_value w s x y).
-    + eapply NativeCxxLogic.fetch_extend; [exact Look|exact Read|reflexivity].
+    head_command. eapply paired_part; [exact Got|exact Now|].
+    head_command. eapply paired_load with (v := enc_of_term u).
+    + eapply NativeCxxLogic.fetch_extend; [exact Got|exact Read|reflexivity].
     + reflexivity.
     + intros; discriminate.
     + head_command. rewrite Copy. head_command. apply paired_rest.
@@ -497,7 +604,7 @@ Proof.
       head_command. factors_lookup Plain Vector. head_command. apply paired_rest. }
     split.
     { cbn [tick born memory next]. rewrite !NativeCxxLogic.fetch_there;
-        [exact Read|change (q <> S n); lia|change (q <> S (S n)); lia]. }
+        [exact Read|change (root q <> S n); lia|change (root q <> S (S n)); lia]. }
     head_command.
     refine (paired_step _ _ _ (Action Access) _ _ _ _ _ _ _ _ eq_refl _).
     + split; [reflexivity|intros; exact (conj I eq_refl)].
@@ -514,6 +621,46 @@ Proof.
       head_command. control_step. apply paired_rest.
 Qed.
 
+Lemma render_product : forall marks ty q w s x y M n k K g body,
+  NativeUnrMarks.declared_class marks front_scope "factors" = None ->
+  NativeUnrMarks.table_here marks front_scope (EId "factors" []) = false ->
+  NativeUnrMarks.given_here marks front_scope "product" = false ->
+  q < n -> lookup q M = Some (Cell g (singleton w s x y)) ->
+  copying (quotient_value w s x y) = CopyOk ->
+  exists c,
+    crosses_factors (at_cell q) (rendering marks ty q body) (Caller k :: K) (State M n)
+      (Acquire (quotient_copy w s x y) c) (Caller k :: K) (State M n) /\
+    crosses_factors (at_cell q) c (Caller k :: K) (State M (S n))
+      (k (RVal (quotient_value w s x y))) K (State M (S (S (S (S n))))).
+Proof. intros * Plain Vector Local Low Look Copy.
+  exact (render_factor marks ty (at_cell q) w s Syntax.OQuot x y M n k K body Plain Vector Local Low
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Look) Copy). Qed.
+
+Lemma render_from : forall ty q w s op x y M n k K,
+  let u := Syntax.Prim op w s [x;y] in
+  fetch M ty = Some (type_value w s) ->
+  root q < n -> fetch M q = Some (single_factor u) ->
+  copying (enc_of_term u) = CopyOk ->
+  exists c,
+    starts_render_at q (single_factor u) (call_render ty q k) K (State M n)
+      (Acquire (copy_needs (enc_of_term u)) c) (Caller k :: K) (State M n) /\
+    crosses_factors q c (Caller k :: K) (State M (S n))
+      (k (RVal (enc_of_term u))) K (State M (S (S (S (S n))))).
+Proof.
+  intros * Get Below Look Copy.
+  destruct render_site as [body Site]. destruct render_marks as [Plain Vector].
+  assert (Local : NativeUnrMarks.given_here NativeUnrRun.kernel_marks front_scope "product" = false)
+    by (vm_compute; reflexivity).
+  destruct (render_factor _ ty q w s op x y M n k K body Plain Vector Local Below Look Copy)
+    as (c & Open & Close).
+  exists c. split; [|exact Close].
+  do 3 eexists. split.
+  { unfold call_render. control_step. rewrite (render_ref_entry _ _ _ Site).
+    head_command. eapply paired_peek; [exact Get|intros; discriminate|].
+    head_command. apply paired_rest. }
+  split; [exact Look|exact Open].
+Qed.
+
 Lemma render_one : forall ty q w s x y M n k K g,
   fetch M ty = Some (type_value w s) ->
   q < n -> lookup q M = Some (Cell g (singleton w s x y)) ->
@@ -523,20 +670,9 @@ Lemma render_one : forall ty q w s x y M n k K g,
       (Acquire (quotient_copy w s x y) c) (Caller k :: K) (State M n) /\
     crosses_factors (at_cell q) c (Caller k :: K) (State M (S n))
       (k (RVal (quotient_value w s x y))) K (State M (S (S (S (S n))))).
-Proof.
-  intros * Get Below Look Copy.
-  destruct render_site as [body Site]. destruct render_marks as [Plain Vector].
-  assert (Local : NativeUnrMarks.given_here NativeUnrRun.kernel_marks front_scope "product" = false)
-    by (vm_compute; reflexivity).
-  destruct (render_product _ ty q w s x y M n k K g body Plain Vector Local Below Look Copy)
-    as (c & Open & Close).
-  exists c. split; [|exact Close].
-  do 3 eexists. split.
-  { unfold render_call. control_step. rewrite (render_entry _ _ _ Site).
-    head_command. eapply paired_peek; [exact Get|intros; discriminate|].
-    head_command. apply paired_rest. }
-  split; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Look)|exact Open].
-Qed.
+Proof. intros * Get Low Look Copy.
+  exact (render_from ty (at_cell q) w s Syntax.OQuot x y M n k K Get Low
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Look) Copy). Qed.
 
 Local Abbreviation shown i sigma own h c K u :=
   (client_at i (at_host i sigma own h c K) (sigma,Running c K u)).
@@ -571,15 +707,14 @@ Proof.
     + rewrite (NativeUnrBufferClient.resolve_none _ _ _ Spot) in Read. discriminate.
 Qed.
 
-Lemma start_client : forall q v c K s d F u, starts_render q v c K s d F u ->
-  forall i sigma own h, own q = false -> shown i sigma own h c K s ->
+Lemma start_render_at : forall q v c K s d F u, starts_render_at q v c K s d F u ->
+  forall i sigma own h, whole own q = false -> shown i sigma own h c K s ->
   exists es h', requests es = [] /\ shown i sigma own h' d F u /\
     (forall pi, source i pi (sigma,Running c K s) es (sigma,Running d F u)) /\
     host_walk (at_host i sigma own h c K) es (at_host i sigma own h' d F).
 Proof.
   intros * (k & J & t & First & Get & Cross) i sigma own h Clean At.
-  assert (Free : whole own (at_cell q) = false).
-  { unfold whole. change (root (at_cell q)) with q. now rewrite Clean. }
+  rename Clean into Free.
   destruct (First i sigma own h At) as (es & saved & Cost & Walk & Path & Seen).
   destruct (fresh_peek _ _ _ _ _ _ _ _ _ Get Free Seen) as (Step & During & More).
   destruct (read_factors _ _ _ _ _ _ _ Cross _ _ _ _ During)
@@ -591,6 +726,15 @@ Proof.
   - intro pi. eapply course_app; [exact (Path _)|]. econstructor; [exact (Step _)|exact (Run _)].
   - eapply walks_together; [exact Walk|]. econstructor; eassumption.
 Qed.
+
+Lemma start_client : forall q v c K s d F u, starts_render q v c K s d F u ->
+  forall i sigma own h, own q = false -> shown i sigma own h c K s ->
+  exists es h', requests es = [] /\ shown i sigma own h' d F u /\
+    (forall pi, source i pi (sigma,Running c K s) es (sigma,Running d F u)) /\
+    host_walk (at_host i sigma own h c K) es (at_host i sigma own h' d F).
+Proof. intros * Open i sigma own h Clean At.
+  eapply start_render_at; [exact Open| |exact At].
+  unfold whole. change (root (at_cell q)) with q. now rewrite Clean. Qed.
 
 Definition find_stmt :=
   SIf false
@@ -611,6 +755,101 @@ Qed.
 
 Definition find_call a key k := Invoke 135 [RLoc (vars a);RLoc (at_cell key)] k.
 
+Lemma render_branch : forall i origin plan history sigma own h k K M n ty q w s op x y
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j,
+  let u := Syntax.Prim op w s [x;y] in
+  carrying i origin plan history sigma own h (call_render ty q k) K M n
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j ->
+  fetch M ty = Some (type_value w s) -> fetch M q = Some (single_factor u) ->
+  whole own q = false -> copying (enc_of_term u) = CopyOk ->
+  (exists es events held err,
+    let target := (sigma,Unwound err (Caller k :: K) (State M (S n))) in
+    let final := response_point (actual i) sigma own held k (Caller k :: K) (Thrown err) 0 in
+    requests es = [(n,0,copy_needs (enc_of_term u))] /\ requests events = requests es /\
+    host_walk (at_host i sigma own h (call_render ty q k) K) events final /\
+    through_call i origin (table_reply i plan) (history ++ es) target /\ client_at i final target) \/
+  exists es events saved,
+    requests es = [(n,0,copy_needs (enc_of_term u))] /\ requests events = requests es /\
+    host_walk (at_host i sigma own h (call_render ty q k) K) events
+      (at_host i sigma own saved (k (RVal (enc_of_term u))) K) /\
+    carrying i origin plan (history ++ es) sigma own saved (k (RVal (enc_of_term u))) K M
+      (S (S (S (S n)))) a pending D m slot_id root_id vt cq gq tree dt g A B method j.
+Proof.
+  intros * (Through & At & Link & Count & Table) Ty Look Clean Copy.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
+  destruct (render_from ty q w s op x y M n k K Ty (NativeCxxLogic.fetch_root _ _ _ _ Look Below) Look Copy) as (c & Open & Close).
+  destruct (start_render_at _ _ _ _ _ _ _ _ Open i sigma own h Clean At)
+    as (pre & enter & Cost & Ready & Steps & Walk).
+  set (call := Acquire (copy_needs (enc_of_term u)) c).
+  set (F := Caller k :: K).
+  assert (Before : through_call i origin (table_reply i plan) (history ++ pre)
+    (sigma,Running call F (State M n))).
+  { apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (Steps _)]|].
+    intros [Bad|Bad]; discriminate. }
+  set (grant :=
+    match serve (actual i) n 0 (copy_needs (enc_of_term u)) with
+    | Some err => Thrown err
+    | None => Normal (RVal VUnit)
+    end).
+  assert (Charge : passage (actual i) [(n,0,copy_needs (enc_of_term u))] (Running call F (State M n))
+    (ends (fun _ => c) F (State M (S n)) grant)).
+  { unfold call,grant. apply pass_acquire. cbn [tick next memory].
+    destruct (serve (actual i) n 0 (copy_needs (enc_of_term u))); apply resting. }
+  destruct (client_progress i origin _ plan sigma own enter call F M n (fun _ => c) F
+    (State M (S n)) grant _ Before Ready Charge) as (events & paid & last & Price & Toll & Paid & Run & Seen).
+  destruct grant as [v|err].
+  2: { left. exists (pre ++ events),(pre ++ paid),last,err.
+       split; [unfold requests in *; now rewrite flat_map_app,Cost|].
+       split; [unfold requests in *; now rewrite !flat_map_app,Price,Toll|].
+       split; [exact (walks_together _ _ _ Walk _ _ Paid)|].
+       rewrite app_assoc. exact (conj Run Seen). }
+  destruct (read_factors _ _ _ _ _ _ _ Close i sigma own last Seen)
+    as (rest & saved & Free & End & Path & Physical & _).
+  rename Clean into NotOwned.
+  unfold physical in Physical. rewrite NotOwned in Physical.
+  right. exists (pre ++ events ++ rest),(pre ++ paid ++ rest),saved.
+  split.
+  { unfold requests in *. rewrite !flat_map_app, Cost, Free, app_nil_r. exact Price. }
+  split.
+  { unfold requests in *. rewrite !flat_map_app, Price, Toll. reflexivity. }
+  split.
+  { eapply walks_together; [exact Walk|]. eapply walks_together; [exact Paid|exact Physical]. }
+  split.
+  - apply keep_course; [|intros [Bad|Bad]; discriminate].
+    rewrite !app_assoc. eapply course_app; [exact (proj1 Run)|exact (Path _)].
+  - split; [exact End|]. split; [|exact (conj Count Table)].
+    set (first := call_render ty q k).
+    pose proof (projected_view i sigma (fun _ => first) K own h M n (Normal (RVal VUnit)) At) as View.
+    assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h)
+      by (destruct At as ([_ Read] & _); inversion Read; assumption).
+    pose proof (linked_view _ _ _ _ _ _ _ _ _ Link Tidy View) as Map.
+    exact (running_link _ _ _ _ _ _ _ _ _ _ _ _ _ _ Link End
+      (map_clock _ _ _ _ _ (S (S (S (S n)))) Map)).
+Qed.
+
+Lemma rendered_at : forall i origin plan history sigma own h k K M n ty q w s op x y
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j,
+  let u := Syntax.Prim op w s [x;y] in
+  carrying i origin plan history sigma own h (call_render ty q k) K M n
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j ->
+  fetch M ty = Some (type_value w s) -> fetch M q = Some (single_factor u) ->
+  whole own q = false -> copying (enc_of_term u) = CopyOk ->
+  client_exit i origin \/
+  exists es events saved,
+    requests es = [(n,0,copy_needs (enc_of_term u))] /\ requests events = requests es /\
+    host_walk (at_host i sigma own h (call_render ty q k) K) events
+      (at_host i sigma own saved (k (RVal (enc_of_term u))) K) /\
+    carrying i origin plan (history ++ es) sigma own saved (k (RVal (enc_of_term u))) K M
+      (S (S (S (S n)))) a pending D m slot_id root_id vt cq gq tree dt g A B method j.
+Proof.
+  intros * Before Ty Look Clean Copy.
+  destruct (render_branch i origin plan history sigma own h k K M n ty q w s op x y
+    a pending D m slot_id root_id vt cq gq tree dt g A B method j Before Ty Look Clean Copy)
+    as [(es & events & held & err & _ & _ & _ & Run & Seen)|Normal].
+  - left. eapply client_thrown; [exact Run|exact Seen].
+  - now right.
+Qed.
+
 Lemma rendered : forall i origin plan history sigma own h k K M n ty q g0 w s x y
     a pending D m slot_id root_id vt cq gq tree dt g A B method j,
   carrying i origin plan history sigma own h (render_call ty q k) K M n
@@ -624,83 +863,55 @@ Lemma rendered : forall i origin plan history sigma own h k K M n ty q g0 w s x 
       (at_host i sigma own saved (k (RVal (quotient_value w s x y))) K) /\
     carrying i origin plan (history ++ es) sigma own saved (k (RVal (quotient_value w s x y))) K M
       (S (S (S (S n)))) a pending D m slot_id root_id vt cq gq tree dt g A B method j.
-Proof.
-  intros * (Through & At & Link & Count & Table) Ty Look Clean Copy.
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
-  destruct (render_one _ _ _ _ _ _ _ _ k K _ Ty (Below _ _ Look) Look Copy) as (c & Open & Close).
-  destruct (start_client _ _ _ _ _ _ _ _ Open i sigma own h Clean At)
-    as (pre & enter & Cost & Ready & Steps & Walk).
-  set (call := Acquire (quotient_copy w s x y) c).
-  set (F := Caller k :: K).
-  assert (Before : through_call i origin (table_reply i plan) (history ++ pre)
-    (sigma,Running call F (State M n))).
-  { apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (Steps _)]|].
-    intros [Bad|Bad]; discriminate. }
-  set (grant :=
-    match serve (actual i) n 0 (quotient_copy w s x y) with
-    | Some err => Thrown err
-    | None => Normal (RVal VUnit)
-    end).
-  assert (Charge : passage (actual i) [(n,0,quotient_copy w s x y)] (Running call F (State M n))
-    (ends (fun _ => c) F (State M (S n)) grant)).
-  { unfold call,grant. apply pass_acquire. cbn [tick next memory].
-    destruct (serve (actual i) n 0 (quotient_copy w s x y)); apply resting. }
-  destruct (client_progress i origin _ plan sigma own enter call F M n (fun _ => c) F
-    (State M (S n)) grant _ Before Ready Charge) as (events & paid & last & Price & Toll & Paid & Run & Seen).
-  destruct grant as [v|err].
-  2: { left. eapply client_thrown; [exact Run|exact Seen]. }
-  destruct (read_factors _ _ _ _ _ _ _ Close i sigma own last Seen)
-    as (rest & saved & Free & End & Path & Physical & _).
-  assert (NotOwned : whole own (at_cell q) = false).
-  { unfold whole. change (root (at_cell q)) with q. now rewrite Clean. }
-  unfold physical in Physical. rewrite NotOwned in Physical.
-  right. exists (pre ++ events ++ rest),(pre ++ paid ++ rest),saved.
-  split.
-  { unfold requests in *. rewrite !flat_map_app, Cost, Free, app_nil_r. exact Price. }
-  split.
-  { unfold requests in *. rewrite !flat_map_app, Price, Toll. reflexivity. }
-  split.
-  { eapply walks_together; [exact Walk|]. eapply walks_together; [exact Paid|exact Physical]. }
-  split.
-  - apply keep_course; [|intros [Bad|Bad]; discriminate].
-    rewrite !app_assoc. eapply course_app; [exact (proj1 Run)|exact (Path _)].
-  - split; [exact End|]. split; [|exact (conj Count Table)].
-    set (first := render_call ty q k).
-    pose proof (projected_view i sigma (fun _ => first) K own h M n (Normal (RVal VUnit)) At) as View.
-    assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h)
-      by (destruct At as ([_ Read] & _); inversion Read; assumption).
-    pose proof (linked_view _ _ _ _ _ _ _ _ _ Link Tidy View) as Map.
-    exact (running_link _ _ _ _ _ _ _ _ _ _ _ _ _ _ Link End
-      (map_clock _ _ _ _ _ (S (S (S (S n)))) Map)).
-Qed.
+Proof. intros * Current Ty Look Free Copy.
+  eapply rendered_at with (op := Syntax.OQuot); [exact Current|exact Ty|exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Look)| |exact Copy].
+  unfold whole. change (root (at_cell q)) with q. now rewrite Free. Qed.
 
 Definition resolver c := match c with Invoke _ _ k => k | _ => Return end.
 
 (* Keep the continuation as well as the address of the typed key.
    A later proof can resume the exact marked find that was reached. *)
-Definition key_resume a ty w s x y ret f k :=
+Definition at_key a ty w s u ret f k :=
   exists load enter,
-    ret (RVal (quotient_value w s x y)) = Load ty load /\
-    load (type_value w s) = Begin (enc_typed w s (quotient w s x y)) enter /\
+    ret (RVal (enc_of_term u)) = Load ty load /\
+    load (type_value w s) = Begin (enc_typed w s u) enter /\
     enter (at_cell f) = find_call a f k.
+Definition key_resume a ty w s x y := at_key a ty w s (quotient w s x y).
 
 Local Ltac next_equal :=
   lazymatch goal with |- ?x = _ => let c := eval hnf in x in change x with c end.
 
-Lemma typed_key : forall a p q n tail w s x y f ret,
-  key_code a p q n (SSeq find_stmt tail) = render_call (NativeCxxValue.member p F_type) q ret ->
-  exists k, key_resume a (NativeCxxValue.member p F_type) w s x y ret f k.
+Lemma resolve_key : forall a arg n tail w s u f ret,
+  variable_key a arg n (SSeq find_stmt tail) = call_render (type_ref arg) (factors_ref arg) ret ->
+  exists k, at_key a (type_ref arg) w s u ret f k.
 Proof.
   intros * Callback.
-  replace ret with (resolver (key_code a p q n (SSeq find_stmt tail))) by (rewrite Callback; reflexivity).
-  clear Callback. unfold key_code, run_statement.
+  replace ret with (resolver (variable_key a arg n (SSeq find_stmt tail))) by (rewrite Callback; reflexivity).
+  clear Callback. unfold variable_key, run_statement.
   remember NativeUnrRun.kernel_marks as marks eqn:Marks.
-  eexists. unfold key_resume. do 2 eexists. split; [next_equal; reflexivity|].
+  eexists. unfold at_key. do 2 eexists. split; [next_equal; reflexivity|].
   split; [next_equal; reflexivity|]. next_equal.
   assert (Mark : NativeUnrMarks.table_here marks division_scope (EId "variables_" []) = true)
     by (rewrite Marks; vm_compute; reflexivity).
   rewrite Mark. subst marks. rewrite NativeUnrTableDispatch.find_entry.
   next_equal. reflexivity.
+Qed.
+
+Lemma typed_key : forall a p q n tail w s x y f ret,
+  key_code a p q n (SSeq find_stmt tail) = render_call (NativeCxxValue.member p F_type) q ret ->
+  exists k, key_resume a (NativeCxxValue.member p F_type) w s x y ret f k.
+Proof. intros * Call. exact (resolve_key a (temporary p q) n tail w s (quotient w s x y) f ret Call). Qed.
+
+Lemma install_key : forall a ty w s u M f ret k K,
+  at_key a ty w s u ret f k ->
+  fetch M ty = Some (type_value w s) ->
+  paired (ret (RVal (enc_of_term u))) K (State M f)
+    (find_call a f k) (Automatic f :: K)
+    (born (enc_typed w s u) (State M f)).
+Proof.
+  intros * (load & enter & Read & Start & Call) Ty.
+  rewrite Read. eapply paired_load; [exact Ty|reflexivity|intros; discriminate|].
+  rewrite Start. apply paired_begin. cbn [next]. rewrite Call. apply paired_rest.
 Qed.
 
 Lemma fill_typed_key : forall a ty w s x y M f ret k K,
@@ -709,11 +920,7 @@ Lemma fill_typed_key : forall a ty w s x y M f ret k K,
   paired (ret (RVal (quotient_value w s x y))) K (State M f)
     (find_call a f k) (Automatic f :: K)
     (born (enc_typed w s (quotient w s x y)) (State M f)).
-Proof.
-  intros * (load & enter & Read & Start & Call) Ty.
-  rewrite Read. eapply paired_load; [exact Ty|reflexivity|intros; discriminate|].
-  rewrite Start. apply paired_begin. cbn [next]. rewrite Call. apply paired_rest.
-Qed.
+Proof. intros * Resume Read. eapply install_key; eassumption. Qed.
 
 Definition at_lookup i origin a pending D m slot_id root_id vt cq gq tree w s x y fuel initial :=
   exists plan history sigma own h k K M n p dt g A B method j tail ret fields r search,
@@ -921,7 +1128,7 @@ Proof.
   intros * Fuel Small [Early|Done]; [now left|].
   destruct Done as (plan & history & rho & owners & prior & k & J & N & b & p & r & t' & dt' & g & A &
     B & method & j & cmd & tail & fields & Run & At & Link & Count & Live & Obj & _ & Ty &
-    Other & [Debit Layout] & _ & [ (-> & -> & L & Low & Heap) | (pos & rc & paid & Rows & -> & _) ]).
+    Other & [Debit Layout] & _ & [ (-> & -> & L & Low & Heap) | (pos & rc & paid & Rows & -> & _ & _ & -> & Older) ]).
   - right. left. exists plan,history,rho,owners,prior,k,J,N,b,p,r,dt',g,A,B,method,j,tail.
     subst N. pose proof (conj Run (conj At (conj Link (conj Count Live)))) as Active.
     split; [exact Active|].
@@ -930,9 +1137,9 @@ Proof.
       fuel Low Small (proj2 (Debit Fuel)) (proj1 (Debit Fuel)) Active).
   - pose proof (inserted_copy _ _ _ _ _ _ _ _ _ _ _ _ Link Rows) as Copy.
     set (F := Automatic (quotient_cell (S (S r))) :: division_stack r k J).
-    destruct (reach_render i origin plan history rho owners prior p rc F N b
+    destruct (render_argument true i origin plan history rho owners prior p rc F N (S (S paid))
       a pending D m slot gen vt cq gq t' dt' g A B method j w s x y fuel fields
-      (conj Run (conj At (conj Link (conj Count Live)))) Obj Ty Other Copy (proj1 (Debit Fuel)) Small)
+      (conj Run (conj At (conj Link (conj Count Live)))) ltac:(lia) Obj Ty Other Copy (proj1 (Debit Fuel)) Small)
       as [Early|Ready]; [now left|].
     destruct (reach_lookup _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ready) as [Early|Next]; [now left|].
     right. right. exists t',pos. split; [exact Rows|]. exists N. exact (conj Layout Next).

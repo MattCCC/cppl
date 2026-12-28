@@ -3,4 +3,5 @@ Print Assumptions NativeKernelRelativeDepth.frozen_turn.
 Print Assumptions NativeKernelRelativeDepth.frozen_plan.
 Print Assumptions NativeKernelRelativeDepth.relative_at_depth.
 Print Assumptions NativeKernelRelativeDepth.freeze_read.
+Print Assumptions NativeKernelRelativeDepth.relative_slots.
 Print Assumptions NativeKernelRelativeDepth.relative_return.

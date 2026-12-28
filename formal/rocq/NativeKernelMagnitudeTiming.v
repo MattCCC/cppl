@@ -1,5 +1,5 @@
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
-From CppL Require Import NativeTypeAdmission NativeKernelCheckExits NativeKernelMagnitudeOrders NativeKernelMagnitudeClock NativeKernelMagnitudeInputs NativeKernelMagnitudeSites NativeKernelMagnitudeTotal NativeKernelBitPartition NativeKernelBitReturns NativeKernelBitScope NativeKernelBitSites NativeKernelBracedInteger NativeKernelStaticMovePartition NativeKernelStaticMoveReturns NativeKernelStaticMoveOperands NativeKernelStaticMoveSites NativeKernelCheckNodeOrders NativeKernelCheckPlans NativeKernelCheckPartition NativeKernelCheckOutcomes NativeKernelConditionObject NativeKernelCheckPayloads NativeKernelSelectOrders NativeKernelSelectInputs NativeKernelSelectConstructor NativeKernelFieldInitializers NativeKernelMotiveOrders NativeKernelIntegerMethod IntFacts FloatFacts NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
+From CppL Require Import NativeTypeAdmission NativeKernelCheckExits NativeKernelMagnitudeClock NativeKernelMagnitudeInputs NativeKernelMagnitudeSites NativeKernelMagnitudeTotal NativeKernelBitPartition NativeKernelBitReturns NativeKernelBitScope NativeKernelBitSites NativeKernelBracedInteger NativeKernelStaticMovePartition NativeKernelStaticMoveReturns NativeKernelStaticMoveOperands NativeKernelStaticMoveSites NativeKernelCheckNodeOrders NativeKernelCheckPlans NativeKernelCheckPartition NativeKernelCheckOutcomes NativeKernelConditionObject NativeKernelCheckPayloads NativeKernelSelectOrders NativeKernelSelectInputs NativeKernelSelectConstructor NativeKernelFieldInitializers NativeKernelMotiveOrders NativeKernelIntegerMethod IntFacts FloatFacts NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
   NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
   NativeKernelEntryOrder NativeKernelCallSites NativeCxxSingleAction NativeCxxSparseOrder
@@ -43,9 +43,75 @@ Proof.
     cbn [snd fst]; rewrite Nat.add_0_r; [apply Q|apply R].
 Qed.
 
-Theorem division_return : forall E sc env M n x y q r t a,
+Lemma magnitude_unit : forall E u M n z, fits_wide z ->
+  timed_operand M n u (abs_wide z,2) ->
+  timed_operand M n (value_unit E kernel_layout u (NativeCxxUnits.ByValue (RInt (KU 128)))) (abs_wide z,2).
+Proof.
+  intros * Fit Clock m Le. destruct (Clock m Le) as [cut Run].
+  exists cut. intros d Large. cbn [value_unit NativeCxxUnits.unit_of act].
+  unfold chain at 1. rewrite Run by assumption.
+  change (Some (Returned (State M (m+2)) (RVal (VInt (KU 128) (convert (KU 128) (Z.abs z))))) =
+          Some (Returned (State M (m+2)) (abs_wide z))).
+  rewrite convert_in_kind; [reflexivity|]. pose proof (numerator_magnitude z Fit). range.
+Qed.
+
+Lemma division_agreement : forall E sc env M n x y q r,
   below n M -> division_inputs env M x y q r ->
-  ends (recursive_source E sc env long_division_id division_args) (State M n) (Returned t a) ->
+  same_tail (State M n) (recursive_source E sc env long_division_id division_args)
+    (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+       (kernel E) sc env None long_division_id division_args).
+Proof.
+  intros * B Inputs.
+  pose proof (division_timed E sc env M n x y q r B Inputs) as Time.
+  pose proof (proj2 (division_arguments E sc env M n x y q r B Inputs)) as Raw.
+  destruct Inputs as [Num [Den [Quot Rem]]].
+  destruct (named_cell E sc env M "quotient" (at_cell q) ltac:(discriminate) Quot) as [KQ Q].
+  destruct (named_cell E sc env M "rest" (at_cell r) ltac:(discriminate) Rem) as [KR R].
+  set (us := fact_args E sc env division_args) in *.
+  set (ms := [NativeCxxUnits.ByValue (RInt (KU 128));NativeCxxUnits.ByValue (RInt (KU 128));
+              NativeCxxUnits.ByReference;NativeCxxUnits.ByReference]).
+  set (ws := prepared (value_unit E kernel_layout) ms us).
+  assert (Kept : filter (fun e => negb (drops_self env e)) division_args = division_args).
+  { unfold division_args. cbn [filter]. rewrite KQ,KR. reflexivity. }
+  assert (Modes : modes_for (param_kinds kernel_tables) long_division_id division_args = Some ms)
+    by (vm_compute; reflexivity).
+  assert (Layout : all_spent ws = [] /\ interfere ws = interfere us).
+  { unfold ws,ms,us,fact_args,call_roles,division_args. cbn [roles_in]. rewrite KQ,KR. split; reflexivity. }
+  assert (Later : Forall2 (timed_operand M n) ws (division_times x y q r)).
+  { unfold ws,ms,us,fact_args,call_roles,division_args. cbn [roles_in]. rewrite KQ,KR.
+    constructor; [apply magnitude_unit; [destruct Num as (? & _ & _ & Fit); exact Fit |
+      exact (magnitude_timed E sc env M n "numerator" x B ltac:(discriminate) Num)]|].
+    constructor; [apply magnitude_unit; [destruct Den as (? & _ & _ & Fit); exact Fit |
+      exact (magnitude_timed E sc env M n "denominator" y B ltac:(discriminate) Den)]|].
+    constructor; [|constructor;[|constructor]]; intros j Le; exists 0; intros;
+      rewrite <- reference_action; cbn [snd fst]; rewrite Nat.add_0_r; [apply Q|apply R]. }
+  destruct Layout as [Clean Same].
+  assert (Call : recursive_source E sc env long_division_id division_args =
+      operands E false ws (kernel E long_division_id)).
+  { unfold recursive_source. rewrite direct_with_modes, Kept, Modes.
+    unfold call_with_modes, argument_units. cbv beta zeta. unfold fact_args in us. fold us ws. unfold operands.
+    now rewrite (proj2 (free_unspent ws) Clean). }
+  destruct (operands_arranged rv E ws (kernel E long_division_id) (State M n) Clean)
+    as (order1 & run1 & Plan1 & Run1).
+  destruct (operands_arranged rv E us (kernel E long_division_id) (State M n) Raw)
+    as (order2 & run2 & Plan2 & Run2).
+  assert (Start : exists m, n <= m /\ begun us (State M n) = State M m).
+  { unfold begun. destruct (interfere us); eexists; split; [|reflexivity| |reflexivity];cbn;lia. }
+  destruct Start as (m & Le & Beg).
+  destruct (timed_evaluation rv _ _ _ Plan1 _ _ _ Later m (kernel E long_division_id) Le) as [d1 One].
+  destruct (timed_evaluation rv _ _ _ Plan2 _ _ _ Time m (kernel E long_division_id) Le) as [d2 Two].
+  exists (d1+d2). intros d Large. rewrite Call, Run1.
+  change (run1 (kernel E long_division_id) d (begun ws (State M n)) =
+          operands E false us (kernel E long_division_id) d (State M n)).
+  rewrite Run2. replace (begun ws (State M n)) with (begun us (State M n))
+    by (unfold begun; now rewrite Same).
+  rewrite Beg, One, Two by lia. reflexivity.
+Qed.
+
+Theorem raw_division_return : forall E sc env M n x y q r t a,
+  below n M -> division_inputs env M x y q r ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+    (kernel E) sc env None long_division_id division_args) (State M n) (Returned t a) ->
   let us := fact_args E sc env division_args in
   forall order run, arranged rv us order run ->
     ends (run (kernel E long_division_id))
@@ -75,4 +141,17 @@ Proof.
   destruct (timed_evaluation rv _ _ _ Plan M n _ Timed m (kernel E long_division_id) Le) as [d2 Ordered].
   destruct (timed_evaluation rv _ _ _ Plan' M n _ Timed m (kernel E long_division_id) Le) as [d3 Same].
   exists (d' + d2 + d3). intros h H. rewrite Ordered by lia. rewrite <- Same by lia. apply Other. lia.
+Qed.
+
+Theorem division_return : forall E sc env M n x y q r t a,
+  below n M -> division_inputs env M x y q r ->
+  ends (recursive_source E sc env long_division_id division_args) (State M n) (Returned t a) ->
+  let us := fact_args E sc env division_args in
+  forall order run, arranged rv us order run ->
+    ends (run (kernel E long_division_id))
+      (if free false us then begun us (State M n) else State M n) (Returned t a).
+Proof.
+  intros * B Inputs Run.
+  apply (raw_division_return E sc env M n x y q r t a B Inputs).
+  exact (proj1 (same_tail_ends _ _ _ _ (division_agreement E sc env M n x y q r B Inputs) _) Run).
 Qed.

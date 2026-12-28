@@ -4,8 +4,21 @@ Print Assumptions NativeUnrParameterCases.from_disjunction
   NativeUnrParameterCases.branch_address
   NativeUnrParameterCases.prop_init
   NativeUnrParameterCases.case_call
+  NativeUnrParameterCases.kernel_argument_orders
+  NativeUnrParameterCases.kernel_turned_call
   NativeUnrParameterCases.machine_op
   NativeUnrParameterCases.dispatch_realized
   NativeUnrParameterCases.just_names
+  NativeUnrParameterCases.captured_dispatch
   NativeUnrParameterCases.case_runs
-  NativeUnrParameterCases.requests_in_order.
+  NativeUnrParameterCases.requests_in_order
+  NativeUnrParameterCases.requests_in_machine.
+Print Assumptions NativeCxxSemantics.unit_shape
+  NativeCxxSemantics.prepared_length
+  NativeCxxSemantics.argument_units_order
+  NativeCxxSemantics.literal_unit
+  NativeCxxSemantics.literal_declaration
+  NativeUnrProgram.machine_literal_unit
+  NativeUnrProgram.machine_literal_declaration
+  NativeUnrProgram.corresponding_units
+  NativeUnrProgram.completed_parameter.

@@ -60,9 +60,10 @@ Proof.
     all: opened.
     all: kept_args.
     all: assert (Tf : in_kind (KI 128) (max_int (S w') s * -1) = true) by (apply wide_in_kind; unfold fits_wide; lia).
-    all: repeat (rewrite ?Tf, ?(convert_in_kind _ _ Tf); selected_member_step).
+    all: repeat (rewrite ?Tf, ?(convert_in_kind _ _ Tf); first [selected_member_step | independent_arguments]).
     all: try unchanged.
     all: try failed.
+    all: try solve [split; [reflexivity | split; [cbn [next]; lia | exact Logic.I]]].
     all: replace (max_int (S w') s * -1)%Z with (- max_int (S w') s)%Z by lia.
     all: eapply (wp_member ds L G);
       [eapply (constrain_at ds L G _ _ c0 r (Linear.constrain St (eneg e) (min_int (S w') s)) _ e _ _ (- max_int (S w') s));

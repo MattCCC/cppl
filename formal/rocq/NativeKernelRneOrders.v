@@ -19,6 +19,7 @@ From CppL Require Import NativeKernelBoundReader NativeKernelVectorReaders.
 From CppL Require Import NativeKernelVectorReplay NativeKernelValues NativeKernelTypes NativeKernelFloatingFields NativeKernelFloatingCells.
 From CppL Require Import NativeKernelRoundingArguments NativeKernelTwoEvaluations
   NativeKernelHalfSpacing NativeKernelStickyBit NativeKernelRecursiveExits.
+From CppL Require Import NativeKernelPairReplay NativeCxxOrderBridge.
 From CppL Require FloatCell.
 Import FloatingHints ListNotations.
 #[local] Unset Lia Cache.
@@ -55,6 +56,40 @@ Proof.
     (exact_half n k s) M j B eq_refl eq_refl ltac:(lia)).
 Qed.
 
+Lemma rne_agreement : forall E sc env M j n k s,
+  below j M -> shift_resolves sc -> rounding_locals env M n k s ->
+  same_tail (State M j) (recursive_source E sc env rne_target rne_args)
+    (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables
+       (kernel E) sc env None rne_target rne_args).
+Proof.
+  intros * B Scope Locals.
+  destruct (sticky_return E sc env M (S j) n k s (below_later _ _ _ B (Nat.le_succ_diag_r j)) Locals)
+    as [h [Le Sticky]].
+  set (u := fact_arg E sc env half_spacing).
+  set (v := fact_arg E sc env sticky_test).
+  set (u' := value_unit E kernel_layout u (NativeCxxUnits.ByValue (RInt (KU 128)))).
+  set (v' := value_unit E kernel_layout v (NativeCxxUnits.ByValue (RInt KBool))).
+  assert (Half : forall m, ends (act u) (State M m) (Returned (State M m) (half_value n k)))
+    by (intros; exact (half_return E sc env M _ n k s Scope Locals)).
+  assert (Half' : forall m, ends (act u') (State M m) (Returned (State M m) (half_value n k))).
+  { intros. apply integer_unit_end; [|apply Half].
+    destruct Locals as [N [K _]]. pose proof (shift_bounds n k ltac:(lia) ltac:(lia)). range. }
+  assert (Sticky' : ends (act v') (State M (S j)) (Returned (State M h) (exact_rv n k s))).
+  { apply integer_unit_end; [destruct (exact_half n k s); reflexivity|exact Sticky]. }
+  destruct (pair_at_depth rv u v _ _ _ _ (Half (S j)) Sticky (Half h)) as [m A].
+  destruct (pair_at_depth rv u' v' _ _ _ _ (Half' (S j)) Sticky' (Half' h)) as [l C].
+  destruct (operands_arranged rv E [u;v] (kernel E rne_target) (State M j) eq_refl)
+    as (order1 & run1 & Plan1 & Run1).
+  destruct (operands_arranged rv E [u';v'] (kernel E rne_target) (State M j) eq_refl)
+    as (order2 & run2 & Plan2 & Run2).
+  exists (m+l). intros d Large.
+  change (operands E false [u';v'] (kernel E rne_target) d (State M j) =
+          operands E false [u;v] (kernel E rne_target) d (State M j)).
+  rewrite Run1, Run2.
+  change (run2 (kernel E rne_target) d (State M (S j)) = run1 (kernel E rne_target) d (State M (S j))).
+  rewrite (A _ _ Plan1), (C _ _ Plan2) by lia. reflexivity.
+Qed.
+
 Theorem rne_orders : forall E sc env M j n k s,
   below j M -> shift_resolves sc -> rounding_locals env M n k s ->
   let us := fact_args E sc env rne_args in
@@ -65,6 +100,7 @@ Theorem rne_orders : forall E sc env M j n k s,
 Proof.
   intros * B Scope Locals us Q X.
   destruct (rne_inputs E sc env M j n k s B Scope Locals) as [Args Clean].
+  rewrite (same_tail_wp _ _ _ _ (rne_agreement E sc env M j n k s B Scope Locals)).
   eapply (argument_orders rv E us (kernel E rne_target));[exact Args|exact Clean| |].
   - intros m rs Le Values. apply argument_values in Values. subst rs.
     destruct Locals as [N [K _]].

@@ -81,6 +81,29 @@ Local Abbreviation regular := (@respects stack_only unobserved _).
 Local Abbreviation named := (parameters z i a).
 Local Abbreviation mutable := (A.write_target i a).
 
+Lemma positioned_units : forall sc env es code modes (P out : nat -> rv -> Prop) (k : list rv -> L.prog rv) Q,
+  (forall pos e, nth_error (call_arguments env es) pos = Some e ->
+    runs (evaluated sc env e) (P pos)) ->
+  (forall d e r, nth_error (call_arguments env es) d = Some e -> P d r ->
+    runs (fun h => Args.passing kernel_layout marks code modes d r h) (out d)) ->
+  (forall rs, List.length rs = List.length (call_arguments env es) -> Args.positions out 0 rs ->
+    runs (k rs) Q) ->
+  runs (Text.parameter_units kernel_layout marks code modes (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+    (evaluated sc env) es) k) Q.
+Proof.
+  intros * Each Give Enter K ret Catch Next. apply (Args.unit_positions out (safe K)).
+  - apply protect_fault.
+  - apply protect_choose.
+  - apply protect_arrange.
+  - intros pos u At. rewrite filtered_roles, nth_error_map in At. fold (call_arguments env es) in At.
+    destruct (nth_error (call_arguments env es) pos) as [e|] eqn:E; [|discriminate].
+    injection At as <-. intros h Pass. apply (Each pos e E K _ Catch).
+    intros r Good. exact (Give pos e r E Good K h Catch Pass).
+  - intros rs Len All. rewrite filtered_roles,length_map in Len.
+    exact (Enter rs Len All K ret Catch Next).
+Qed.
+
 Lemma positioned_actuals : forall sc env es (P : nat -> rv -> Prop) (k : list rv -> L.prog rv) Q,
   (forall pos e, nth_error (call_arguments env es) pos = Some e ->
     runs (evaluated sc env e) (P pos)) ->
@@ -90,27 +113,42 @@ Lemma positioned_actuals : forall sc env es (P : nat -> rv -> Prop) (k : list rv
     (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
     (evaluated sc env) es) k) Q.
 Proof.
-  intros * Each Enter K ret Catch Next. apply (Args.operand_positions P (safe K)).
-  - apply protect_fault.
-  - apply protect_choose.
-  - apply protect_arrange.
-  - intros pos u Here. apply indexed_in in Here as [_ At].
-    rewrite Nat.sub_0_r, filtered_roles, nth_error_map in At. fold (call_arguments env es) in At.
-    destruct (nth_error (call_arguments env es) pos) as [e|] eqn:E; [|discriminate].
-    injection At as <-. intros h Pass. exact (Each pos e E K h Catch Pass).
-  - intros rs Len All. rewrite filtered_roles,length_map in Len.
-    exact (Enter rs Len All K ret Catch Next).
+  intros * Each Enter. apply (positioned_units sc env es None None P P k Q Each); [|exact Enter].
+  intros d e r At Good. now apply done_result.
+Qed.
+
+Lemma permitted_units : forall sc env es code modes (P : nat -> rv -> Prop)
+    (k : list rv -> L.prog rv) Q,
+  (forall d e, nth_error (call_arguments env es) d = Some e ->
+    runs (evaluated sc env e) (P d)) ->
+  (forall d r, P d r -> gives r) ->
+  (forall d v, results v -> P d (RVal v)) ->
+  (forall rs, List.length rs = List.length (call_arguments env es) -> Args.positions P 0 rs ->
+    runs (k rs) Q) ->
+  runs (Text.parameter_units kernel_layout marks code modes (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+    (evaluated sc env) es) k) Q.
+Proof.
+  intros * Each Permit Fresh Enter.
+  apply (positioned_units _ _ _ _ _ P P _ _ Each); [|exact Enter].
+  intros d e r At Good. unfold Args.passing.
+  destruct modes as [ms|]; [|now apply done_result].
+  destruct (nth_error ms d) as [[|t]|]; [now apply done_result| |now apply done_result].
+  eapply widen_result; [exact (ready_value z i a n t code d r (Permit _ _ Good))|].
+  intros v (w & -> & Safe). now apply Fresh.
 Qed.
 
 Lemma positioned_call : forall sc env j es (P : nat -> rv -> Prop),
   (forall pos e, nth_error (call_arguments env es) pos = Some e ->
     runs (evaluated sc env e) (P pos)) ->
+  (forall d r, P d r -> gives r) ->
+  (forall d v, results v -> P d (RVal v)) ->
   (forall rs, List.length rs = List.length (call_arguments env es) -> Args.positions P 0 rs ->
     runs (Text.call (variant (mk_limit marks) j (Text.handed marks sc env j es)) rs) gives) ->
   runs (evaluated sc env (ECall (EFunction j) es)) gives.
 Proof.
-  intros * Each Enter. unfold evaluated. cbn [Text.eval].
-  exact (positioned_actuals _ _ _ _ _ _ Each Enter).
+  intros * Each Permit Fresh Enter. unfold evaluated. cbn [Text.eval].
+  exact (permitted_units _ _ _ _ _ _ _ _ Each Permit Fresh Enter).
 Qed.
 
 Definition interior sc env x :=
@@ -171,6 +209,8 @@ Proof.
     cbn [negb]. f_equal. apply IH. intros. apply Get. now right. }
   apply positioned_call with (P:=fun _ r => gives r /\ mutable r).
   - intros pos e At. rewrite Kept in At. exact (proj2 (Get _ (nth_error_In _ _ At))).
+  - intros d r Value. exact (proj1 Value).
+  - intros d v Value. split; [exact Value|intros p Bad; discriminate].
   - intros rs Len All. rewrite Kept, Count in Len.
     exact (stored_constructor z i a n target callee _ rs Store F (supplied_from_names _ _ Len All)).
 Qed.

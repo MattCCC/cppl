@@ -67,8 +67,54 @@ Ltac enter_builder :=
     end
   end.
 
+(* A by-value premise list is already a vector on entry. The three
+   helpers for a list awaiting initialization remain valid at raw entry.
+   Both use the same execution proof for the body of mono. *)
+Lemma prepared_mono0 : forall pick refuse a c d F x y M n,
+  below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) -> gives M d (enc_of_term y) -> term_fits x -> term_fits y ->
+  pure (assembled link_mono pick refuse [a; RVal (VVec (RClass C_Proposition) []); c; d]) M n
+    (yields (enc_of_prop (FloatFacts.mono F [] x y))) only_allocation.
+Proof. intros pick refuse a c d F x y M n B A1 A3 A4 X Y.
+  run_nested_mono. all: close. Optimize Proof. Qed.
+
+#[local] Hint Resolve prepared_mono0 : kernel_specs.
+
+Lemma prepared_mono1 : forall pick refuse a c d F P x y M n,
+  below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) ->
+  gives M d (enc_of_term y) -> prop_fits P -> term_fits x -> term_fits y ->
+  pure (assembled link_mono pick refuse [a; RVal (VVec (RClass C_Proposition) [enc_of_prop P]); c; d]) M n
+    (yields (enc_of_prop (FloatFacts.mono F [P] x y))) only_allocation.
+Proof. intros pick refuse a c d F P x y M n B A1 A3 A4 H X Y.
+  run_nested_mono. all: close. Optimize Proof. Qed.
+
+#[local] Hint Resolve prepared_mono1 : kernel_specs.
+
+Lemma prepared_mono2 : forall pick refuse a c d F P Q x y M n,
+  below n M -> gives M a (V_fmt F) -> gives M c (enc_of_term x) ->
+  gives M d (enc_of_term y) -> prop_fits P -> prop_fits Q -> term_fits x -> term_fits y ->
+  pure (assembled link_mono pick refuse [a; RVal (VVec (RClass C_Proposition) [enc_of_prop P; enc_of_prop Q]); c; d]) M n
+    (yields (enc_of_prop (FloatFacts.mono F [P; Q] x y))) only_allocation.
+Proof. intros pick refuse a c d F P Q x y M n B A1 A3 A4 H1 H2 X Y.
+  run_nested_mono. all: close. Optimize Proof. Qed.
+
+#[local] Hint Resolve prepared_mono2 : kernel_specs.
+
 Ltac builder_steps :=
-  repeat (repeat (first [nested_call | enter_nested | selected_row_step | fact_step]);
+  (* In a selected group, preparing a by-value index may expose the
+     literal only after named_consts has run. Recover the index there. *)
+  let var := eval vm_compute in (floats "var" 0) in
+  repeat (repeat (first [nested_call
+        | lazymatch goal with
+          | |- wp (kernel ?r var [RVal (VInt (KI 32) ?z)]) _ _ _ =>
+              let i := eval vm_compute in (Z.to_nat z) in
+              eapply wp_pure;
+              [ eapply (float_var_spec r _ (KI 32) i); [below_tac | reflexivity | vm_compute; reflexivity]
+              | result_tac; shape | cbv beta; intros ]
+          | |- wp (assembled link_nan_operand ?pick ?r [?a; ?b; RVal (VInt ?ty ?z)]) ?Q ?X ?s =>
+              let i := eval vm_compute in (Z.to_nat z) in
+              change (wp (assembled link_nan_operand pick r [a; b; RVal (VInt ty (Z.of_nat i))]) Q X s);
+              nested_call
+          end | enter_nested | selected_row_step | fact_step]);
           try (split_if; try excluded)).
 
 Definition nested_rows (within : nat -> Prop) : Prop := forall pick refuse a b k F M n,

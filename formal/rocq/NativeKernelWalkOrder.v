@@ -93,12 +93,41 @@ Ltac enter_walk :=
     lazymatch body with context [selected pick _ _] => change (pure body M n P X) end
   end.
 
+(* The indexed operands return places. Their generations are known
+   only after evaluating them. Prove each operand safe on its own,
+   then consume the tuple once with those exact places still in scope. *)
+Ltac independent_arguments :=
+  lazymatch goal with
+  | |- wp (selected _ _ _) _ _ _ =>
+      eapply (choose_arguments _ _ only_allocation);
+      [repeat lazymatch goal with |- Forall _ [] => apply Forall_nil | |- Forall _ (_ :: _) => apply Forall_cons end;
+         unfold argument_contract; later_row; cbn [act]; unfold pure
+      |reflexivity
+      |idtac
+      |intros ? ? ? ?; cbv beta iota]
+  | |- feed _ _ _ [] _ => later_row; cbn [spread]
+  | |- feed _ _ _ (Operand _ (NativeCxxMachine.ret _) [] :: _) _ => apply feed_known
+  | |- feed _ _ _ (_ :: _) _ => later_row; cbn [act]; unfold pure
+  | |- returns _ _ (fun _ => True) _ _ => leave; exact Logic.I
+  | |- returns _ _ (fun _ => feed _ _ _ _ _) _ _ => leave; cbv beta
+  | |- returns _ _ only_allocation _ _ => leave; assumption
+  | |- _ <= _ /\ _ => split; [lia | cbv beta]
+  | |- True => exact Logic.I
+  | |- only_allocation _ => assumption
+  end.
+
 Ltac walk_order :=
   lazymatch goal with
   | |- wp (walks _ _ _ _ _) _ _ _ =>
+      try match goal with H : fits_index ?i |- context [(Z.of_nat ?i mod 4294967296)%Z] =>
+        rewrite (Z.mod_small (Z.of_nat i) 4294967296 ltac:(split; [lia|exact H])) end;
+      try change (VInt (KU 32) 0) with (V_index 0);
       eapply wp_pure; [solve [eauto with kernel_specs] | result_tac; shapes | cbv beta; intros]
   | |- wp (selected _ _ _) _ _ _ =>
-      first [apply selected_single;
+      first [lazymatch goal with
+             | |- wp (selected _ [_;_; Operand Name _ _] _) _ _ _ => independent_arguments
+             end
+            | apply selected_single;
              [solve [at_most_one] | cbv beta iota zeta delta [in_turn spread act]]
             | lazymatch goal with
               | |- wp (selected _ [Operand _ (NativeCxxMachine.ret _) _; _; _] _) _ _ _ =>
@@ -120,6 +149,8 @@ Ltac walk_step_once :=
   | |- branches _ _ _ _ _ _ => walk_order
   | |- wp _ _ _ _ /\ _ => split
   | |- True => exact Logic.I
+  | |- feed _ _ _ _ _ => independent_arguments
+  | |- returns _ _ _ _ _ => first [independent_arguments | step]
   | _ => step
   end.
 
@@ -134,7 +165,7 @@ Ltac walk_collected :=
       lazymatch goal with HV : forall y g n, _ |- _ => eapply HV; [eassumption | assumption | lia] end ]
   | |- forall (ys : list _), _ =>
       let Cs := fresh "Cs" in let Ly := fresh "Ly" in
-      intros ? ? ? Cs ? Ly ?; rewrite ?Ly in *; walk_steps; first [ solve [overflowed] |
+      intros ? ? ? Cs ? Ly ?; rewrite ?Ly in *; walk_steps; try (evaluate_units; walk_steps); first [ solve [overflowed] |
       open_arguments Cs; known_bounds; leave; eexists; split;
         [autorewrite with substitutions; rewrite ?Cs; known_parts; reflexivity | split; [tree_tac | fits_tac]] ]
   end.

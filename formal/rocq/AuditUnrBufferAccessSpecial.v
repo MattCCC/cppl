@@ -37,6 +37,7 @@ Print Assumptions NativeUnrBufferAccessSpecial.indexed_sites
   NativeUnrBufferAccessSpecial.name_location
   NativeUnrBufferAccessSpecial.same_name
   NativeUnrBufferAccessSpecial.sum_names
+  NativeUnrBufferAccessSpecial.sum_parameter
   NativeUnrBufferAccessSpecial.stationary_arguments
   NativeUnrBufferAccessSpecial.sum_arguments
   NativeUnrBufferAccessSpecial.reader_locals
