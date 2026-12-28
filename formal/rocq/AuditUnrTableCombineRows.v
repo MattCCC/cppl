@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableCombineRows.
+Print Assumptions NativeUnrTableCombineRows.install_terms
+  NativeUnrTableCombineRows.install_sum
+  NativeUnrTableCombineRows.checked_row.
