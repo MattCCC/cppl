@@ -23,6 +23,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeCxxOrderBridge NativeKernelCells NativeUnrTableSource NativeCxxInteger.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse.
+From CppL Require NativeUnrCalls.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -65,36 +66,38 @@ Definition found_at t g p res :=
   | Thrown e => Thrown e
   end.
 
-Definition lookup_start C M c B m op j slot_id key k K :=
-  TRunning (TCall false T_variables 135 [HLoc (Slot (at_cell slot_id));HLoc (Auto key)] k) K
+Definition table_lookup_start T C M c B m op j slot_id key k K :=
+  TRunning (TCall false T 135 [HLoc (Slot (at_cell slot_id));HLoc (Auto key)] k) K
     (HStore (State C c) (State M c) (State B m) op j).
 
-Lemma lookup_search : forall E C M c B m op j slot_id root_id t w s u a key g k K,
-  let p := vars a in let ks := Auto key in let kv := enc_typed w s u in
+Lemma typed_lookup : forall E T same rs C M c B m op j slot_id root_id t w s u p key g k K,
+  let ks := Auto key in let kv := enc_typed w s u in
   let X := eq (Some kv) in
-  let x := lookup_start C M c B m op j slot_id key k K in
-  table_in B slot_id root_id t -> lookup_keys t -> NativeKernelLinearValues.key_fits (w,s,u) ->
+  let x := table_lookup_start T C M c B m op j slot_id key k K in
+  i_order T = Some C_TypedTermOrder -> table_in B slot_id root_id t ->
+  shown same B t rs -> (exists keys, map fst rs = map NativeKernelLinearValues.enc_key keys /\
+    every NativeKernelLinearValues.key_fits keys) -> NativeKernelLinearValues.key_fits (w,s,u) ->
   NativeCxxLogic.below c M -> fetch M key = Some kv ->
-  map_at T_variables (rows t) g (State M c) p ->
+  map_at T rs g (State M c) p ->
   exists ms h r res,
     let y := lands k K h r in
-    find_result T_variables (State C c) M c B m op j ks X t k K ms y /\
+    find_result T (State C c) M c B m op j ks X t k K ms y /\
     picked_walk E ks t M p key g c x ms y /\
     blocks h = State B m /\ memory (autos h) = M /\
     search_result ks X t ms res /\ ends_alike t (stamped g p) r (found_at t g p res) /\
     search_leads E ks t M p key g c ms res (next (client h)).
 Proof.
-  intros * Table (keys & Names & Fit) Key Low Read Map.
+  intros * Order Table Shown (keys & Names & Fit) Key Low Read Map.
   set (h0 := HStore (State C c) (State M c) (State B m) op j).
   assert (Both : key_at_both h0 ks M key).
   { exists (w,s,u). exact (conj Key (conj Read Read)). }
-  pose proof (entry_table_keys T_variables h0 ks t M p key g plain_shown (rows t)
-    keys Both Low (proj1 (proj2 Table)) (proj2 (shown_plain B t (rows t)) eq_refl)
+  pose proof (entry_table_keys T h0 ks t M p key g same rs
+    keys Both Low (proj1 (proj2 Table)) Shown
     Map Names Fit) as Data.
-  pose proof (searching_find E T_variables (State C c) M c B m op j slot_id root_id t ks X
-    M p key g k K eq_refl Table (NativeCxxLogic.fetch_root _ _ _ _ Read Low) (fun _ => eq_sym Read)
+  pose proof (searching_find E T (State C c) M c B m op j slot_id root_id t ks X
+    M p key g k K Order Table (NativeCxxLogic.fetch_root _ _ _ _ Read Low) (fun _ => eq_sym Read)
     Data) as Search.
-  destruct (finish_find E T_variables x h0 ks X t M p key g (State C c) M c B m op j k K
+  destruct (finish_find E T x h0 ks X t M p key g (State C c) M c B m op j k K
     Search (fun _ Same => eq_trans Read Same)) as (ms & y & Result & Walk).
   destruct Result as (h & r & -> & End). exists ms,h,r.
   assert (Outcome : exists res, search_result ks X t ms res /\
@@ -114,11 +117,76 @@ Proof.
   split; [exists h,r; exact (conj eq_refl End)|]. split; [exact Walk|].
   split; [exact (proj1 End)|]. split; [exact (proj1 (proj2 End))|].
   split; [exact Found|]. split; [exact Match|].
-  refine (picked_source E T_variables h0 ks X t _ _ _ _ _ x ms [] _ res _
+  refine (picked_source E T h0 ks X t _ _ _ _ _ x ms [] _ res _
     Data I _ eq_refl Found _ (or_introl (conj eq_refl _))).
   - exact (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Table))))).
   - rewrite app_nil_r. exact Walk.
   - destruct r; reflexivity.
+Qed.
+
+Definition lookup_start C M c B m op j slot_id key k K :=
+  table_lookup_start T_variables C M c B m op j slot_id key k K.
+
+Lemma lookup_search : forall E C M c B m op j slot_id root_id t w s u a key g k K,
+  let p := vars a in let ks := Auto key in let kv := enc_typed w s u in
+  let X := eq (Some kv) in
+  let x := lookup_start C M c B m op j slot_id key k K in
+  table_in B slot_id root_id t -> lookup_keys t -> NativeKernelLinearValues.key_fits (w,s,u) ->
+  NativeCxxLogic.below c M -> fetch M key = Some kv ->
+  map_at T_variables (rows t) g (State M c) p ->
+  exists ms h r res,
+    let y := lands k K h r in
+    find_result T_variables (State C c) M c B m op j ks X t k K ms y /\
+    picked_walk E ks t M p key g c x ms y /\
+    blocks h = State B m /\ memory (autos h) = M /\
+    search_result ks X t ms res /\ ends_alike t (stamped g p) r (found_at t g p res) /\
+    search_leads E ks t M p key g c ms res (next (client h)).
+Proof.
+  intros * Table Keys Fit Low Read Map.
+  exact (typed_lookup E T_variables plain_shown (rows t) C M c B m op j slot_id root_id t
+    w s u (vars a) key g k K eq_refl Table (proj2 (shown_plain B t (rows t)) eq_refl)
+    Keys Fit Low Read Map).
+Qed.
+
+Lemma typed_report : forall E T rows M c p key w s u t g ks X ms res d base,
+  let kv := enc_typed w s u in
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  List.length rows = List.length (cells t) ->
+  fetch M key = Some kv -> map_at T rows g (State M c) p ->
+  search_result ks X t ms res -> search_leads E ks t M p key g c ms res d ->
+  exists policy qs last,
+    let trace := search_trace E M (List.length (cells t)) p key g c qs last d in
+    outside c d base policy /\ c <= d /\ script ks (cells t) ms qs last /\
+    taken_script E policy M (List.length (cells t)) p key g c qs last d /\
+    (forall rs, trace rs -> NativeUnrTableStack.charged E (found_at t g p res) rs) /\
+    reports (turning E policy) (Invoke 135 [RLoc p;RLoc key]) (State M c) trace
+      (State M d) (found_at t g p res).
+Proof.
+  intros * Order Domain Count Get Map Search (qs & last & Script & Le & Pick).
+  destruct (Pick base) as (policy & Out & Use). exists policy,qs,last.
+  split; [exact Out|]. split; [exact Le|]. split; [exact Script|].
+  split; [exact (proj1 (Use policy (fun _ _ => eq_refl)))|]. split.
+  { intros rs Trace. destruct res as [[index [|]]|e]; try (intros err Bad; discriminate).
+    destruct (refused_last _ _ _ _ _ _ _ Search Script) as [z ->].
+    exact (charged_trace _ _ _ _ _ _ _ _ _ _ _ _ Trace). }
+  pose proof (proj2 (Use policy (fun _ _ => eq_refl))) as Find.
+  assert (Given : key_given T kv (RLoc key) (State M c) (RLoc key) key (State M c)).
+  { split; [split; [exact Get|split; [reflexivity|rewrite Domain; reflexivity]]|repeat split; reflexivity]. }
+  eapply reports_ordered with (T := T) (o := C_TypedTermOrder)
+    (m := "find") (g := g) (rows := rows);
+    [exact (NativeUnrTableDispatch.find_entry _)|now left|exact Order|exact Map|].
+  change (reports (turning E policy) (compared_find kernel_layout (NativeUnrTableDispatch.key_order C_TypedTermOrder)
+    p (RLoc key)) (State M c) (search_trace E M (List.length (cells t)) p key g c qs last d) (State M d) (found_at t g p res)).
+  unfold compared_find. eapply reports_next; [exact (as_map_arrives _ _ _ _ _ _ _ _ Map)|].
+  cbv beta iota. eapply reports_keyed; [exact Given|reflexivity|].
+  rewrite Count. intros k K. unfold sequel.
+  eapply silent_suffix; [exact (Find _ K)|]. destruct res as [[index hit]|e].
+  - cbn [ends fst snd].
+    pose proof (iterator_arrives (turning E policy) NativeUnrRun.kernel_enter NativeUnrRun.kernel_open
+      _ _ _ _ _ (if hit then index else List.length (cells t))
+      (map_clock _ _ _ _ _ d Map) (fun it => k (RVal it)) K) as Finish.
+    destruct hit; exact Finish.
+  - apply goes_here.
 Qed.
 
 Lemma lookup_report : forall E M c a key w s u t g ks X ms res d base,
@@ -132,30 +200,225 @@ Lemma lookup_report : forall E M c a key w s u t g ks X ms res d base,
     reports (turning E policy) (Invoke 135 [RLoc p;RLoc key]) (State M c) trace
       (State M d) (found_at t g p res).
 Proof.
-  intros * Get Map Search (qs & last & Script & Le & Pick).
-  destruct (Pick base) as (policy & Out & Use). exists policy,qs,last.
-  split; [exact Out|]. split; [exact Le|]. split; [exact Script|]. split.
-  { intros rs Trace. destruct res as [[index [|]]|e]; try (intros err Bad; discriminate).
-    destruct (refused_last _ _ _ _ _ _ _ Search Script) as [z ->].
-    exact (charged_trace _ _ _ _ _ _ _ _ _ _ _ _ Trace). }
-  pose proof (proj2 (Use policy (fun _ _ => eq_refl))) as Find.
-  assert (Given : key_given T_variables kv (RLoc key) (State M c) (RLoc key) key (State M c)).
-  { split; [exact (conj Get (conj eq_refl eq_refl))|repeat split; reflexivity]. }
-  eapply reports_ordered with (T := T_variables) (o := C_TypedTermOrder)
-    (m := "find") (g := g) (rows := rows t);
-    [exact (NativeUnrTableDispatch.find_entry _)|now left|reflexivity|exact Map|].
-  change (reports (turning E policy) (compared_find kernel_layout (NativeUnrTableDispatch.key_order C_TypedTermOrder)
-    p (RLoc key)) (State M c) (search_trace E M (List.length (cells t)) p key g c qs last d) (State M d) (found_at t g p res)).
-  unfold compared_find. eapply reports_next; [exact (as_map_arrives _ _ _ _ _ _ _ _ Map)|].
-  cbv beta iota. eapply reports_keyed; [exact Given|reflexivity|].
-  rewrite NativeUnrTableInsert.rows_cells. intros k K. unfold sequel.
-  eapply silent_suffix; [exact (Find _ K)|]. destruct res as [[index hit]|e].
-  - cbn [ends fst snd].
-    pose proof (iterator_arrives (turning E policy) NativeUnrRun.kernel_enter NativeUnrRun.kernel_open
-      _ _ _ _ _ (if hit then index else List.length (cells t))
-      (map_clock _ _ _ _ _ d Map) (fun it => k (RVal it)) K) as Finish.
-    destruct hit; exact Finish.
-  - apply goes_here.
+  intros * Get Map Search Leads.
+  destruct (typed_report E T_variables (rows t) M c (vars a) key w s u t g ks X ms res d base
+    eq_refl eq_refl (NativeUnrTableInsert.rows_cells t) Get Map Search Leads)
+    as (policy & qs & last & Out & Time & Script & _ & Rest).
+  exists policy,qs,last. exact (conj Out (conj Time (conj Script Rest))).
+Qed.
+
+Local Abbreviation find_comparison := (NativeUnrTableDispatch.key_order C_TypedTermOrder).
+Definition give_position t p (pair : nat * bool) :=
+  NativeUnrLibrary.iterator p (if snd pair then fst pair else List.length (cells t))
+    (fun it => Return (RVal it)).
+
+Lemma scheduled_lookup_start : forall i u sigma T rows t p g M c q w s v rs z,
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  List.length rows = List.length (cells t) ->
+  map_at T rows g (State M c) p -> fetch M q = Some (enc_typed w s v) ->
+  carries i u sigma (Running (find_row find_comparison p (RLoc q) (List.length (cells t))
+    (give_position t p)) [] (State M c)) rs z ->
+  carries i u sigma (Running (NativeUnrRun.kernel_enter 135 [RLoc p;RLoc q]) [] (State M c)) rs z.
+Proof.
+  intros * Order TypeKey Size Mp Read Next.
+  pose proof (NativeUnrTableDispatch.find_entry (RLoc q)) as Entry.
+  rewrite (NativeUnrRun.kernel_tabled _ _ _ (NativeUnrMarks.table_entry_found _ _ _ _ Entry)).
+  unfold NativeUnrSource.table_program. rewrite Entry, Pos.eqb_refl.
+  change (carries i u sigma
+     (Running (NativeUnrSource.map_method kernel_layout (NativeCxxSemantics.functors kernel_tables)
+               "find" (RLoc p) [RLoc q] Return) [] (State M c)) rs z).
+  unfold NativeUnrSource.map_method. cbn [located]. unfold NativeUnrSource.by_order,sequel at 1.
+  eapply scheduled_map; [exact Mp|]. cbv beta iota. rewrite Order.
+  change (carries i u sigma
+    (Running (compared_find kernel_layout find_comparison p (RLoc q) Return) [] (State M c)) rs z).
+  unfold compared_find,sequel at 1. eapply scheduled_map; [exact Mp|]. cbv beta iota.
+  rewrite TypeKey,Size.
+  eapply (carries_step _ _ _ _ (Action Access)); [reflexivity| |reflexivity|exact Next].
+  cbn [keyed load sequel NativeUnrMachine.step NativeUnrMachine.perform memory]. rewrite Read.
+  reflexivity.
+Qed.
+
+Lemma scheduled_lookup_finish : forall i u tau T rows g t p M d res,
+  map_at T rows g (State M d) p ->
+  carries i u tau (ends (give_position t p) [] (State M d) res) []
+    (tau,Stopped (NativeUnrTableStack.returned (State M d) (found_at t g p res))).
+Proof.
+  intros * Mp. destruct res as [[index hit]|e].
+  - destruct (map_current _ _ _ _ _ Mp) as (cl & Look & Cur & Gen).
+    eapply (carries_step _ _ _ _ (Action Access)); [reflexivity| |reflexivity|].
+    + cbn [ends give_position NativeUnrLibrary.iterator anchor sequel done step NativeUnrMachine.perform].
+      rewrite Look,Cur. reflexivity.
+    + destruct Mp as (_ & _ & [Ver|Ver] & _); destruct hit;
+        cbn [found_at location NativeUnrTableStack.returned]; rewrite Gen,Ver.
+      all: eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
+  - eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
+Qed.
+
+Lemma scheduled_lookup : forall i policy T rows t p g M c n w s v x ms y
+  (Walk : picked_walk (actual i) (Auto (at_cell n)) t M p (at_cell n) g c x ms y)
+  qs last res d,
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  List.length rows = List.length (cells t) -> NoDup (cells t) ->
+  NativeCxxLogic.below c M -> map_at T rows g (State M c) p ->
+  fetch M (at_cell n) = Some (enc_typed w s v) ->
+  search_result (Auto (at_cell n)) (eq (Some (enc_typed w s v))) t ms res ->
+  script (Auto (at_cell n)) (cells t) ms qs last ->
+  taken_script (actual i) policy M (List.length (cells t)) p (at_cell n) g c qs last d ->
+  forall sigma, exists es fs tau, followed i Walk sigma es tau /\ requests es = requests fs /\
+    source i (table_reply i policy)
+      (sigma,Running (NativeUnrRun.kernel_enter 135 [RLoc p;RLoc (at_cell n)]) [] (State M c)) fs
+      (tau,Stopped (NativeUnrTableStack.returned (State M d) (found_at t g p res))).
+Proof.
+  intros * Order TypeKey Size Unique Low Mp Read Result Script Taken sigma.
+  destruct (result_script _ _ _ _ _ Result) as (questions & other & bounds & S & W & Pin & Cons & End).
+  destruct (one_script (Auto (at_cell n)) t _ _ _ I Unique Script _ _ S) as [<- <-].
+  destruct (drawn_dialogue i policy _ _ _ _ _ _ _ _ _ _ _ _ Walk I Unique Low Mp ms [] qs last d
+             (eq_sym (app_nil_r _)) Script Taken sigma) as (es & rs & tau & Follow & Cost & Talk).
+  pose proof (scheduled_find _ _ _ _ _ _ _ _ _ _ _ _ _ _ Talk W Pin Cons
+                (give_position t p) []) as Search.
+  rewrite End in Search.
+  pose proof (scheduled_lookup_finish i policy tau T rows g t p M d res (map_clock _ _ _ _ _ d Mp)) as Finish.
+  destruct (scheduled_lookup_start i policy sigma T rows t p g M c (at_cell n) w s v _ _
+    Order TypeKey Size Mp Read (carries_app _ _ _ _ _ _ _ _ _ Search Finish)) as (fs & Call & Cost').
+  exists es,fs,tau. split; [exact Follow|]. split; [rewrite Cost'; exact Cost|exact Call].
+Qed.
+Lemma read_back : forall i sigma own h id args k K M c d r tau,
+  let start := (sigma,Running (Invoke id args k) K (State M c)) in
+  let target := (tau,ends k K (State M d) r) in
+  client_at i (at_host i sigma own h (Invoke id args k) K) start -> c <= d ->
+  (forall held G, NativeUnrBufferJoin.led i G start -> NativeUnrBufferEndpoint.accounts held G ->
+    exists H, NativeUnrBufferJoin.led i H target /\ NativeUnrBufferEndpoint.accounts held H) ->
+  client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target.
+Proof.
+  intros * At Later Restore.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (Tidy & View & Tags & G & Led & Accounts).
+  destruct (digits_preserve h (d-c)) as (_ & End & Last).
+  specialize (End (actual i) own Tidy). specialize (Last own).
+  rewrite digits_store in End, Last. rewrite View in Last.
+  assert (Clock : next (client h) + (d-c) = d).
+  { rewrite <- (NativeUnrBufferHost.view_next own h), View. cbn [next]. lia. }
+  rewrite Clock in End, Last. cbn [memory] in Last.
+  exact (returning _ _ _ _ _ _ _ _ _ End Last Tags (Restore own G Led Accounts)).
+Qed.
+
+(* For a borrowed key the physical text and the library consult the same
+   comparator stream. The stream remaining on return or unwinding is the
+   actual suffix consumed by those calls, not a fresh choice. *)
+Theorem borrowed_find : forall i T same rs C M c B m op j slot_id root_id t w s v p n g resume stack
+    sigma own h k K base,
+  let key := at_cell n in let ks := Auto key in let kv := enc_typed w s v in
+  let X := eq (Some kv) in
+  let x := table_lookup_start T C M c B m op j slot_id key resume stack in
+  let cmd := Invoke 135 [RLoc p;RLoc key] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
+  table_in B slot_id root_id t -> shown same B t rs ->
+  (exists keys, map fst rs = map NativeKernelLinearValues.enc_key keys /\ every NativeKernelLinearValues.key_fits keys) ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch M key = Some kv -> map_at T rs g (State M c) p ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists ms full physical res policy qs last es fs tau clock,
+    let y := lands resume stack full physical in
+    let d := next (client full) in let r := found_at t g p res in
+    let target := (tau,ends k K (State M d) r) in
+    find_result T (State C c) M c B m op j ks X t resume stack ms y /\
+    picked_walk (actual i) ks t M p key g c x ms y /\
+    blocks full = State B m /\ memory (autos full) = M /\
+    search_result ks X t ms res /\ ends_alike t (stamped g p) physical r /\
+    outside c d base policy /\ c <= d /\ script ks (cells t) ms qs last /\
+    search_trace (actual i) M (List.length (cells t)) p key g c qs last d (requests es) /\
+    NativeUnrTableStack.charged (actual i) r (requests es) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target /\
+    walk cursor event (table_step (actual i) (Context n t M p key g)) (InTable c sigma x) fs (InTable clock tau y) /\
+    Forall defined fs /\ requests fs = requests es.
+Proof.
+  intros * Order TypeKey Table Shown Keys Fit Read Mp At.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  pose proof (shown_length _ _ _ _ Shown) as Size.
+  pose proof (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Table))))) as Unique.
+  destruct (typed_lookup (actual i) T same rs C M c B m op j slot_id root_id t w s v p key g resume stack
+    Order Table Shown Keys Fit Low Read Mp) as (ms & full & physical & res & Result & Walk & Blocks & Autos & Found & Same & Leads).
+  destruct (typed_report _ _ _ _ _ _ _ w s v _ _ _ _ _ _ _ base Order TypeKey Size Read Mp Found Leads)
+    as (policy & qs & last & Out & Time & Script & Taken & Paid & Call).
+  destruct (scheduled_lookup i policy T rs t p g M c n w s v x ms _ Walk qs last res _
+    Order TypeKey Size Unique Low Mp Read Found Script Taken sigma)
+    as (fs & notes & tau & Follow & Cost & Run).
+  destruct (followed_driver _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Unique Follow) as (clock & Path).
+  destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ Run k K) as [Through Restore].
+  pose proof (course_runs _ _ _ _ _ _ _ Run) as Real.
+  rewrite NativeUnrCalls.same_entered,NativeUnrCalls.same_opened,reply_table in Real.
+  pose proof (NativeUnrTableStack.invoke_body _ _ _ _ _ _ _ _ _ (Call Return [])) as Body.
+  pose proof (proj2 (leads_ends _ _ _ _ _ _ Body _ _ Real)) as Trace.
+  exists ms,full,physical,res,policy,qs,last,(Action Control :: notes),fs,tau,clock.
+  split; [exact Result|]. split; [exact Walk|]. split; [exact Blocks|]. split; [exact Autos|].
+  split; [exact Found|]. split; [exact Same|]. split; [exact Out|]. split; [exact Time|].
+  split; [exact Script|]. split; [exact Trace|]. split; [exact (Paid _ Trace)|].
+  split; [exact Through|]. split; [exact (read_back _ _ _ _ _ _ _ _ _ _ _ _ _ At Time Restore)|].
+  split; [exact Path|]. split; [|exact Cost].
+  exact (emitted_safe _ _ _ _ _ _ _ _ _ _ _ Walk _ (followed_emitted _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Follow)).
+Qed.
+
+
+(* The cache of Builder::value owns trees in the mapped Expressions.
+   The logical map holds their encodings. A hit returns a pointer to the
+   physical node and the iterator to its rank in the caller's map. *)
+Definition values_field a := NativeCxxValue.member (at_cell a) F_values_.
+
+Theorem values_find : forall i a ds L G budget st rs C M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base,
+  let p := values_field a in let key := at_cell n in
+  let cmd := Invoke 135 [RLoc p;RLoc key] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B slot_id root_id t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) p ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch M key = Some (enc_typed w s v) ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists full physical res policy es fs tau clock,
+    let d := next (client full) in let r := found_at t g p res in
+    let x := table_lookup_start T_values C M c B m op j slot_id key TReturn [] in
+    let target := (tau,ends k K (State M d) r) in
+    walk cursor event (table_step (actual i) (Context n t M p key g)) (InTable c sigma x) fs
+      (InTable clock tau (lands TReturn [] full physical)) /\
+    Forall defined fs /\ requests fs = requests es /\
+    ends_alike t (stamped g p) physical r /\
+    blocks full = State B m /\ memory (autos full) = M /\
+    outside c d base policy /\ c <= d /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target /\
+    values_kept (memory (blocks full)) t rs /\
+    forall index, res = Normal (index,true) ->
+      exists node name raw encoded, nth_error (cells t) index = Some node /\
+        expression_shown B raw encoded /\
+        fetch B (NativeCxxValue.member (at_cell node) s_row) = Some (VPair name raw) /\
+        fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
+Proof.
+  intros * Builder Table Kept Mp Fit Read At.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
+    as (gen & pc & pl & lv & hints & vt & xt & dt & rt & Obj & Parts & _).
+  destruct Parts as (_ & _ & _ & _ & _ & _ & Fits & _).
+  assert (Names : map_at T_values (map value_row xt) gen (State M c) p).
+  { eexists. split; [exact Obj|]. split; [left; reflexivity|reflexivity]. }
+  assert (Rows : rs = map value_row xt).
+  { pose proof (map_fetch _ _ _ _ _ Names) as R. rewrite (map_fetch _ _ _ _ _ Mp) in R.
+    now injection R. }
+  destruct (borrowed_find i T_values expression_shown rs C M c B m op j slot_id root_id t
+    w s v p n g TReturn [] sigma own h k K base eq_refl eq_refl Table (proj1 Kept)
+    (ex_intro _ (map key_of xt) (conj (eq_trans (f_equal (map fst) Rows)
+        (NativeKernelLinearValues.value_rows_keys xt)) (NativeKernelLinearValues.value_keys_fit _ _ _ _ Fits)))
+    Fit Read Mp At)
+    as (ms & full & physical & res & policy & qs & last & es & fs & tau & clock & Result & Walk &
+        Blocks & Autos & Found & Same & Out & Time & Script & Price & Cost & Path & Back & Run & Safe & Paid).
+  exists full,physical,res,policy,es,fs,tau,clock.
+  split; [exact Run|]. split; [exact Safe|]. split; [exact Paid|]. split; [exact Same|].
+  split; [exact Blocks|]. split; [exact Autos|]. split; [exact Out|]. split; [exact Time|].
+  split; [rewrite Paid; exact Cost|]. split; [exact Path|]. split; [exact Back|].
+  split; [rewrite Blocks; exact Kept|].
+  intros index ->. destruct Found as (node & Desc).
+  pose proof (descent_here _ _ _ _ _ _ Desc) as Here.
+  destruct (shown_reads _ _ _ _ _ _ _ _ _ _ (proj1 (proj2 Table)) (proj1 Kept) Mp Here)
+    as (name & raw & encoded & Rest).
+  exists node,name,raw,encoded. exact (conj Here Rest).
 Qed.
 
 (* A method with an unchanged caller heap can resume with every
@@ -185,14 +448,7 @@ Proof.
   rewrite <- (reply_table i policy) in Method.
   destruct (invocation_course _ _ _ _ _ _ _ _ Method sigma k K)
     as (notes & tau & _ & Price & Call & Restore).
-  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (Tidy & View & Tags & G & Led & Accounts).
-  destruct (digits_preserve h (d-c)) as (_ & End & Last).
-  specialize (End (actual i) own Tidy). specialize (Last own).
-  rewrite digits_store in End, Last. rewrite View in Last.
-  assert (Clock : next (client h) + (d-c) = d).
-  { rewrite <- (NativeUnrBufferHost.view_next own h), View. cbn [next]. lia. }
-  rewrite Clock in End, Last. cbn [memory] in Last.
-  pose proof (returning _ _ _ _ _ _ _ _ _ End Last Tags (Restore own G Led Accounts)) as Back.
+  pose proof (read_back _ _ _ _ _ _ _ _ _ _ _ _ _ At Later Restore) as Back.
   assert (Prior : source i (table_reply i policy) origin pre start).
   { eapply (proj2 (proj2 (course_interval _ _ _ _ _ (proj1 Before)
       ltac:(intros [Bad|Bad]; discriminate)))).
@@ -243,23 +499,30 @@ Lemma variable_find : forall i origin pre base sigma own h k K M c
 Proof.
   intros * Before Get Keys Fit.
   destruct Before as (Through & At & Link & Count & Table & Low & Vars).
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
   destruct (NativeUnrTableStable.current_map T_variables (rows vt) (State M c) (vars a) eq_refl)
     as [[vg Map]|Gone]; [|contradiction].
-  destruct (lookup_search (actual i) C M c D m op part slot_id root_id vt w s u
-    a (at_cell f) vg resume stack Table Keys Fit Below Get Map)
-    as (ms & full & physical & res & Result & Walk & Blocks & Autos & Search & Same & Leads).
-  destruct (lookup_report _ _ _ _ _ w s u _ _ _ _ _ _ _ base Get Map Search Leads)
-    as (policy & qs & last & Out & Time & Script & Paid & Call).
-  destruct (member_read i origin pre base sigma own h 135 [RLoc (vars a);RLoc (at_cell f)]
-    k K M c a pending D m slot_id root_id vt cq gq tree dt gen A B method j _ _ _ policy
-    (conj Through (conj At (conj Link (conj Count (conj Table (conj Low Vars)))))) Out Time Call)
-    as (es & tau & Price & Path & Return).
+  destruct (borrowed_find i T_variables plain_shown (rows vt) C M c D m op part slot_id root_id vt
+    w s u (vars a) f vg resume stack sigma own h k K base eq_refl eq_refl Table
+    (proj2 (shown_plain D vt (rows vt)) eq_refl) Keys Fit Get Map At)
+    as (ms & full & physical & res & policy & qs & last & es & fs & tau & clock & Result & Walk &
+        Blocks & Autos & Search & Same & Out & Time & Script & Price & Cost & Path & Back & Run & Safe & Paid).
+  set (start := (sigma,Running (find_call a f k) K (State M c))).
+  assert (Prior : source i (table_reply i policy) origin pre start).
+  { eapply (proj2 (proj2 (course_interval _ _ _ _ _ (proj1 Through)
+      ltac:(intros [Bad|Bad]; discriminate)))).
+    intros z [_ Bound]. unfold table_reply,reply_at. cbn [turning turn].
+    rewrite Out; [reflexivity|left; exact Bound]. }
   exists vg,ms,full,physical,res,policy,qs,last,es,tau.
   split; [exact Map|]. split; [exact Result|]. split; [exact Walk|]. split; [exact Blocks|].
   split; [exact Autos|]. split; [exact Search|]. split; [exact Same|].
   split; [exact Out|]. split; [exact Time|]. split; [exact Script|]. split; [exact Price|].
-  exact (conj (Paid _ Price) (conj Path Return)).
+  split; [exact Cost|]. split; [exact Path|].
+  split.
+  { apply keep_course; [eapply course_app; [exact Prior|exact (proj1 Path)]|].
+    destruct (found_at vt vg (vars a) res); intros [Bad|Bad]; discriminate. }
+  split; [exact Back|]. split; [|exact (conj Count (conj Table (conj Low Vars)))].
+  destruct Link as (In & Below' & Rows & Fit' & Map' & Owned).
+  exact (conj In (conj Below' (conj Rows (conj Fit' (conj (map_clock _ _ _ _ _ _ Map') Owned))))).
 Qed.
 
 Definition read_value c v := match c with Load _ k => k v | _ => c end.
