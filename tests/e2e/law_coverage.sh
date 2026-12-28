@@ -127,7 +127,7 @@ grep -qxF "$refusal" refused_trust.err || fail "two reports were printed on one 
 expect 1 refused_input check --coverage
 grep -qxF "$refusal" refused_input.err || fail "'--coverage' without source input was not refused"
 expect 1 refused_old check --cppl-coverage -std=c++20 identity_law.cpp
-grep -qxF "cppl: error: unknown C++L option '--cppl-coverage'" refused_old.err ||
+grep -qxF "cppl: error: unknown CPPL option '--cppl-coverage'" refused_old.err ||
     fail "'--cppl-coverage' was read as an option"
 
 # --- where the word is Clang's ------------------------------------------------------

@@ -943,14 +943,6 @@ target_compile_definitions(lsp_fixtures_test PRIVATE
     CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
-# Law coverage read off a real compile through compile_buffer, the model
-# `cppl check --coverage` prints and an editor reads.
-cppl_add_unit_test(unit_law_coverage_test unit/law_coverage_test.cpp)
-target_link_libraries(unit_law_coverage_test PRIVATE cppl_driver)
-target_compile_definitions(unit_law_coverage_test PRIVATE
-    CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
-    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
-
 # Semantic tokens, including the server's use of the real compile to decide
 # which `contradiction` statements the translation unit reads as claims.
 cppl_add_unit_test(lsp_semantic_tokens_test unit/lsp_semantic_tokens_test.cpp)
@@ -1002,6 +994,14 @@ target_compile_definitions(lsp_verification_test PRIVATE
 cppl_add_unit_test(lsp_completion_test unit/lsp_completion_test.cpp)
 target_link_libraries(lsp_completion_test PRIVATE cppl_lsp)
 target_compile_definitions(lsp_completion_test PRIVATE
+    CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
+
+# Law coverage read off a real compile through compile_buffer, the model
+# `cppl check --coverage` prints and an editor reads.
+cppl_add_unit_test(unit_law_coverage_test unit/law_coverage_test.cpp)
+target_link_libraries(unit_law_coverage_test PRIVATE cppl_driver)
+target_compile_definitions(unit_law_coverage_test PRIVATE
+    CPPL_TEST_FIXTURES_DIR="${CPPL_TEST_FIXTURES}"
     CPPL_TEST_DEFAULT_CLANG="${CPPL_DEFAULT_CLANG}")
 
 cppl_add_unit_test(lsp_signature_help_test unit/lsp_signature_help_test.cpp)

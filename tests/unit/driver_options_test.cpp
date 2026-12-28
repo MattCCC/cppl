@@ -271,7 +271,7 @@ CPPL_TEST(only_the_first_argument_names_a_command) {
     CPPL_CHECK(reported.errors.empty());
     CPPL_CHECK(read({"trust_report", "x.cpp"}).command == Command::Build);
     CPPL_CHECK_EQ(read({"prove", "--json", "--cppl-trust-report", "x.cpp"}).errors.size(), std::size_t{1});
-    // `--json` and `--coverage` are C++L's after a command that takes them,
+    // `--json` and `--coverage` are CPPL's after a command that takes them,
     // and are then not given to Clang.
     for (const char* command : {"check", "prove", "explain", "trust-report"}) {
         const Options json = read({command, "--json", "x.cpp"});
@@ -305,7 +305,7 @@ CPPL_TEST(only_the_first_argument_names_a_command) {
         CPPL_CHECK(clang.errors.empty());
         CPPL_CHECK_EQ(clang.arguments.size(), std::size_t{2});
     }
-    // An option's value is never read as an option of C++L's.
+    // An option's value is never read as an option of CPPL's.
     const Options named = read({"check", "-o", "--coverage", "-MF", "--json", "x.cpp"});
     CPPL_CHECK(!named.coverage);
     CPPL_CHECK(!named.json_diagnostics);

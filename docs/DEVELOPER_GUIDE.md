@@ -5249,7 +5249,7 @@ the number of notes. `offered_trusted_laws` lists the premises of the
 attempted proof. A failed attempt establishes no trusted dependency
 closure. The same proof details accompany editor diagnostics in `data`.
 
-`--json` is C++L's after `check`, `prove`, `explain` or `trust-report`.
+`--json` is CPPL's after `check`, `prove`, `explain` or `trust-report`.
 `--cppl-json` is its earlier spelling and is still accepted.
 
 The `counterexample_search` field has three outcomes.
@@ -5350,7 +5350,7 @@ Each unit has its `file`, its `claims` (`kind`, `subject`, `location` and
 `declaration` (null where the unit does not record it), `exported` (a function
 with external linkage) and the `referenced`, `exercised` and `constrained`
 lists, each use naming its `claim` by position, its `link` and its `location`.
-`--coverage` is C++L's only after `check`, with source input and without
+`--coverage` is CPPL's only after `check`, with source input and without
 `--cppl-trust-report`, so stdout holds one document. After any other command,
 and in a compile without one, the word is Clang's own `--coverage`, which
 instruments a build for gcov, and it goes to Clang as before. So a `check` given

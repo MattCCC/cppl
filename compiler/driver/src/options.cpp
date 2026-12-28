@@ -824,7 +824,7 @@ Options parse(int argc, const char* const* argv) {
             continue;
         }
 
-        // C++L's own after a command that takes them, and Clang's wherever
+        // CPPL's own after a command that takes them, and Clang's wherever
         // else they stand: a build's `--coverage` still instruments for gcov.
         if (values_left == 0) {
             if (argument == "--json" && options.command != Command::Build) {
