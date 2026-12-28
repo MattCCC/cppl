@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableCombination.
+Print Assumptions NativeUnrTableCombination.scale_term
+  NativeUnrTableCombination.coefficient_heap
+  NativeUnrTableCombination.retire_scaled
+  NativeUnrTableCombination.fitted_coefficient
+  NativeUnrTableCombination.finish_term
+  NativeUnrTableCombination.checked_term.

@@ -1,0 +1,334 @@
+From Stdlib Require Import Sorting.Sorted List String Bool ZArith Arith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
+  NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelInterface NativeKernelLinearState NativeKernelOrderedTable
+  NativeUnrTarget NativeUnrMachine NativeUnrLibrary NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform
+  NativeUnrKernelMembers NativeUnrPlatforms NativeUnrBufferMachine NativeUnrTableStored
+  NativeUnrTableMachine NativeUnrTableTree NativeUnrTableLogic NativeUnrTableSearch NativeUnrTableAgreement
+  NativeUnrTableCompared NativeUnrTablePickedPolicy NativeUnrTablePickedWalk NativeUnrTableCallbacks
+  NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
+  NativeUnrSpecialSource NativeUnrSpecialCode NativeUnrTableQuestions NativeUnrTableMembers
+  NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
+From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues NativeKernelLinearMembers
+  NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
+  NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
+  NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource
+  NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
+  NativeUnrTableRank NativeUnrTableValues NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
+From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
+  NativeUnrTableBirth NativeUnrTableArguments NativeUnrTablePathStep NativeUnrTableRegistrationHost NativeUnrTableSubtractCalls
+  NativeUnrTableSubtractBridge NativeUnrTableClientPath NativeUnrTableRegistrationConstrain.
+From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult
+  NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableScaleMultiply NativeUnrTableScaleProduct.
+From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
+Import BodySteps.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+
+Local Abbreviation kernel_marks := NativeUnrRun.kernel_marks.
+Local Abbreviation wide z := (NativeCxxInteger.in_kind (KI 128) z).
+
+Definition term_body_text := Eval vm_compute in
+  match kernel_function 317 with
+  | Some f => match fn_body f with
+    | Some (SBlock (SSeq _ (SSeq _ (SSeq _ (SSeq
+        (SFor _ _ _ (SBlock (SSeq _ (SSeq _ (SSeq _ (SSeq
+          (SForRange _ _ _ body) _)))))) _))))) => body
+    | _ => SSkip end
+  | _ => SSkip end.
+Definition sum_kind := ByValue (RExp RUnit RStr).
+Definition sum_env pos ix c ty a sum this :=
+  [("position",pos);("index",ix);("constant",c);("coefficients",LObj ty (at_cell a));("sum",sum);("this",this)].
+Definition sum_scope env ct m :=
+  ("constraint",ct) :: ("multiplier", LRef RAny m) :: env.
+Definition term_scope env ct m d :=
+  ("coefficient",LRef RAny (coefficient_field d)) ::
+  ("variable",LRef RAny (variable_field d)) :: sum_scope env ct m.
+Definition sum_term env ct m d :=
+  NativeUnrSource.declare_names kernel_layout checker_scope (TyRef (TyConst TyAuto))
+    ["variable";"coefficient"] (RLoc d) (sum_scope env ct m)
+    (fun scope => combine_run sum_kind None scope term_body_text (fun _ => done CNext)).
+Definition left_scaled (ret : control -> command) c := Leave (then_ (done c) (done CNext) ret).
+Definition add_scaled env ct m d p ret :=
+  combine_run sum_kind None (with_scaled (term_scope env ct m d) (at_cell p))
+    combine_tail (fun _ => done CNext) (left_scaled ret).
+Definition scaled_failure ret :=
+  combine_next sum_kind (left_scaled ret) false.
+Local Abbreviation product_heap a z M := (product_memory M a z).
+Local Opaque NativeCxxInteger.convert NativeUnrMarks.table_here NativeUnrMarks.table_entry.
+Lemma scale_term : forall E M n pos ix c ty a sum this ct m d v x y ret K,
+  let env := sum_env pos ix c ty a sum this in
+  let z := NativeCxxInteger.convert (KI 128) (x*y) in
+  let next := if wide (x*y)%Z then add_scaled env ct m d n ret else scaled_failure ret in
+  NativeCxxLogic.below n M ->
+  fetch M d = Some (VPair (V_index v) (V_wide x)) -> fetch M m = Some (V_wide y) ->
+  NativeKernelObjects.fits_wide x -> NativeKernelObjects.fits_wide y ->
+  passage E [] (Running (sum_term env ct m d ret) K (State M n))
+    (Running next (Automatic n :: K) (State (product_heap n z M) (product_clock n))).
+Proof.
+  intros * Low Pair Mul X Y.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide x) Pair eq_refl) as Coeff.
+  pose proof (NativeCxxLogic.below_later n (S n) M Low (Nat.le_succ_diag_r _)) as Later.
+  assert (Left : fetch (product_heap n 0 M) (coefficient_field d) = Some (V_wide x)).
+  { unfold product_memory. rewrite NativeCxxLogic.fetch_there by
+      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Coeff Low)). exact Coeff. }
+  assert (Right : fetch (product_heap n 0 M) m = Some (V_wide y)).
+  { unfold product_memory. rewrite NativeCxxLogic.fetch_there by
+      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Mul Low)). exact Mul. }
+  pose proof (multiply_local_given E M (S n) n x y (RLoc (coefficient_field d)) (RLoc m)
+    Later (Nat.lt_succ_diag_r _) Left Right X Y) as Call.
+  expose_source. eapply pass_load; [exact Pair|reflexivity|reflexivity|].
+  expose_source.
+  change (NativeCxxInteger.convert (KI 128) 0) with 0%Z. apply pass_begin.
+  expose_source.
+  lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
+  eapply (passage_join _ [] _ _ _ _ (Call _ _)).
+  cbn [ends]. unfold next. destruct (wide (x*y)%Z) eqn:Safe.
+  - apply resting.
+  - expose_source. apply resting.
+Qed.
+
+
+Definition table_cell g rs := Cell g (coefficient_table rs).
+Lemma coefficient_heap : forall own h saved M n scaled a g g' t' N L f v rs acc z,
+  a <> n -> lookup a M = Some (table_cell g rs) -> tabulates rs acc ->
+  term_saved own h saved (product_heap n scaled M) N (at_cell a) g g' t' ->
+  map_at T_terms (rows t') g' (State N f) (at_cell a) ->
+  rows t' = enc_terms (NativeKernelCertificate.row_set v (coeff_at v acc) rs) ->
+  assign false N (referenced_term (at_cell a) g' (rows_before v rs)) (V_wide z) = Some L ->
+  L = product_heap n scaled (update a (table_cell g' (NativeKernelCertificate.row_set v z rs)) M).
+Proof.
+  intros * Apart At Tab Saved Map Rows Put.
+  pose proof (proj2 (Nat.eqb_neq _ _) Apart) as Far.
+  set (base := product_heap n scaled M).
+  assert (First : lookup a base = Some (table_cell g rs)).
+  { unfold base,product_memory. cbn [lookup]. now rewrite Far. }
+  destruct Map as (w & CellAt & _ & Whole).
+  rewrite Rows in Whole.
+  change (Some w = Some (coefficient_table (NativeKernelCertificate.row_set v (coeff_at v acc) rs)))
+    in Whole.
+  injection Whole as ->.
+  change (lookup a N = Some (table_cell g' (NativeKernelCertificate.row_set v (coeff_at v acc) rs))) in CellAt.
+  change (assign false N (NativeCxxValue.member (Place a (Some g') [PRow (rows_before v rs)]) s_second)
+     (V_wide z) = Some L) in Put.
+  rewrite (NativeKernelCertificate.table_assign _ _ _ _ _ _ _ z CellAt
+    (row_set_at v (coeff_at v acc) rs (proj1 Tab))) in Put.
+  injection Put as <-. rewrite (set_row_set _ _ _ _ (proj1 Tab)).
+  unfold term_saved,row_saved in Saved. destruct (Nat.eqb g' g).
+  - rewrite (proj2 Saved). cbn [product_memory update]. now rewrite Far.
+  - destruct Saved as [_ Write]. unfold assign in Write.
+    change (lookup (root (at_cell a)) (product_heap n scaled M)) with (lookup a base) in Write.
+    rewrite First in Write. cbn [current at_cell version contents path_set NativeCxxValue.path table_cell] in Write.
+    injection Write as <-. cbn [root at_cell]. rewrite Far.
+    cbn [update]. now rewrite Far,NativeCxxHeapLogic.update_update.
+Qed.
+
+Definition sum_report :=
+  CReturn (RVal (VExp RUnit RStr false (VStr NativeUnrTableCoefficients.overflow))).
+Definition report_need := [Text (String.length NativeUnrTableCoefficients.overflow)].
+Definition computation_end E n (r : ending bool) : ending control :=
+  match r with
+  | Normal true => Normal CNext
+  | Normal false => match serve E n 0 report_need with
+                    | Some e => Thrown e | None => Normal sum_report end
+  | Thrown e => Thrown e
+  end.
+Definition sum_return (ret : control -> command) (a : bool) :=
+  combine_next sum_kind (left_scaled ret) a.
+Definition end_clock (n : nat) (r : ending bool) := match r with Normal false => S n | _ => n end.
+Definition end_reqs (n : nat) (r : ending bool) := match r with Normal false => [(n,0,report_need)] | _ => [] end.
+Definition sum_reply (r : ending control) :=
+  match r with Normal c => Normal (RVal VUnit) | Thrown e => Thrown e end.
+Definition sum_resumed ret (r : ending control) (_ : rv) : command :=
+  match r with Normal c => ret c | Thrown _ => ret CNext end.
+Lemma retire_scaled : forall E ret K M a z n (r : ending bool),
+  let f := computation_end E n r in
+  let s := State (product_heap a z M) n in
+  let F := Automatic a :: K in
+  passage E (end_reqs n r)
+    (match r with Normal b => Running (sum_return ret b) F s | Thrown e => Unwound e F s end)
+    (ends (sum_resumed ret f) K (State M (end_clock n r)) (sum_reply f)).
+Proof.
+  intros *.
+  destruct r as [[|]|e].
+  - apply pass_leave. apply resting.
+  - unfold sum_return,combine_next. apply pass_acquire.
+    unfold f,s. cbn [next computation_end]. unfold report_need.
+    destruct (serve E n 0 [Text (String.length NativeUnrTableCoefficients.overflow)]).
+    + apply pass_drop. apply resting.
+    + apply pass_leave. apply resting.
+  - apply pass_drop. apply resting.
+Qed.
+
+Lemma fitted_coefficient : forall rs acc v z, tabulates rs acc -> rows_fit rs -> fits_index v ->
+  rows_fit (NativeKernelCertificate.row_set v (NativeCxxInteger.convert (KI 128) z) rs).
+Proof.
+  intros * Tab Fit V. unfold rows_fit in *. rewrite every_forall in *.
+  apply Forall_forall. intros [u y] Row.
+  apply (row_set_in _ _ _ (proj1 Tab)) in Row. destruct Row as [[-> ->]|[_ Row]].
+  - split; [exact V|]. replace z with (z-0)%Z by lia. apply converted_wide.
+  - exact ((proj1 (Forall_forall _ _)) Fit _ Row).
+Qed.
+
+Definition term_ready i u sigma own K M a cq gq ret origin initial (post : list (nat * Z) -> Prop) :=
+  exists es events h f full t keys g rs r,
+    let target := (sigma,step_finish ret K (State (update a (table_cell g rs) M) f) r) in
+    natural_table T_terms full cq gq t keys /\ rows t = enc_terms rs /\ rows_fit rs /\
+    StronglySorted (fun x y => fst x < fst y) rs /\
+    (match r with Normal CNext => post rs | Normal c => c = sum_report | Thrown _ => True end) /\
+    NativeUnrTableStack.charged (actual i) r (requests es) /\
+    physical_path initial events (step_client i sigma own h ret K r) /\ requests events = requests es /\
+    through_call i origin (table_reply i u) es target /\ client_at i (step_client i sigma own h ret K r) target.
+
+Lemma finish_term : forall i u sigma own K M a cq gq ret origin initial (post : list (nat * Z) -> Prop)
+    full t keys g rs pre prefix h f n z (r : ending bool),
+  let L := update a (table_cell g rs) M in
+  let F := Automatic n :: K in let s := State (product_heap n z L) f in
+  let cont := fun _ : rv => sum_return ret (match r with Normal b => b | _ => false end) in
+  let prior := match r with Normal _ => Normal (RVal VUnit) | Thrown e => Thrown e end in
+  let point := response_point (actual i) sigma own h cont F prior 0 in
+  let now := (sigma,ends cont F s prior) in
+  natural_table T_terms full cq gq t keys -> rows t = enc_terms rs -> rows_fit rs ->
+  StronglySorted (fun x y => fst x < fst y) rs ->
+  (r = Normal true -> post rs) -> NativeUnrTableStack.charged (actual i) r (requests pre) ->
+  physical_path initial prefix point -> requests prefix = requests pre ->
+  through_call i origin (table_reply i u) pre now -> client_at i point now ->
+  term_ready i u sigma own K M a cq gq ret origin initial post.
+Proof.
+  intros * Table Rows Fit Sorted Ok Cost Walk Free Trace At.
+  set (result := computation_end (actual i) f r).
+  set (out := State L (end_clock f r)).
+  assert (Exit : passage (actual i) (end_reqs f r) (snd now)
+    (ends (sum_resumed ret result) K out (sum_reply result))).
+  { pose proof (retire_scaled (actual i) ret K L n z f r) as Path.
+    destruct r; exact Path. }
+  destruct (response_progress i origin pre u sigma own h cont F (product_heap n z L) f prior
+    (sum_resumed ret result) K out (sum_reply result) _ Trace At Exit)
+    as (es & events & last & Paid & Bill & Steps & Together & End).
+  exists (pre ++ es),(prefix ++ events),last,(end_clock f r),full,t,keys,g,rs,result.
+  split; [exact Table|]. split; [exact Rows|]. split; [exact Fit|]. split; [exact Sorted|].
+  split.
+  { unfold result,computation_end. destruct r as [[|]|err]; [now apply Ok| |exact I].
+    destruct (serve _ _ _ _); [exact I|reflexivity]. }
+  split.
+  { unfold result,computation_end. destruct r as [[|]|err].
+    - intros e Bad. discriminate.
+    - apply paid_tail. rewrite Paid. destruct (serve (actual i) f 0 report_need) as [denied|] eqn:Serve.
+      + intros e Eq _. injection Eq as <-. do 3 eexists. split; [left; reflexivity|exact Serve].
+      + intros e Bad. discriminate.
+    - intros e Eq Storage. injection Eq as <-. destruct (Cost err eq_refl Storage) as (c & j & ask & Told & Rejected).
+      exists c,j,ask. split; [unfold requests; rewrite flat_map_app; apply in_or_app; now left|exact Rejected]. }
+  pose proof (physical_join _ _ _ _ _ Walk (physical_client _ _ _ Steps)) as All.
+  split; [destruct result; exact All|]. split.
+  - apply charges_app; [exact Free|now rewrite Paid].
+  - destruct result; exact (conj Together End).
+Qed.
+
+(* An entire iteration in the inner loop of Checker::contradiction,
+   starting at the structured binding and ending outside the lifetime of
+   scaled. Only the table cell can differ in the caller's heap. *)
+Theorem checked_term : forall i u sigma own h K M n pos ix c ty a sum this ct m d v x y ret
+    full cq gq t keys g rs prefix start acc,
+  let env := sum_env pos ix c ty a sum this in
+  let body := sum_term env ct m d ret in
+  let initial := at_host i sigma own h body K in
+  let origin := (sigma,Running body K (State M n)) in
+  let post := fun rows => exists out, checked_terms y (prefix ++ [(v,x)]) start = Some out /\
+                                      tabulates rows out in
+  natural_table T_terms full cq gq t keys -> rows t = enc_terms rs -> rows_fit rs ->
+  lookup a M = Some (table_cell g rs) -> tabulates rs acc -> checked_terms y prefix start = Some acc ->
+  fetch M d = Some (VPair (V_index v) (V_wide x)) -> fetch M m = Some (V_wide y) ->
+  fits_index v -> NativeKernelObjects.fits_wide x -> NativeKernelObjects.fits_wide y ->
+  client_at i initial origin -> term_ready i u sigma own K M a cq gq ret origin initial post.
+Proof.
+  intros i u sigma own h K M n pos ix c ty a sum this ct m d v x y ret [C D [B b] op part]
+    cq gq t keys g rs prefix start acc env body initial origin post Table Rows Fit At Tab Prev Pair Mul V X Y Here.
+  pose proof (running_below _ _ _ _ _ _ _ _ Here) as Low.
+  assert (Apart : a <> n) by (apply Nat.lt_neq; exact (Low a _ At)).
+  assert (Before : through_call i origin (table_reply i u) [] origin).
+  { apply keep_course; [constructor|intros [Bad|Bad]; discriminate]. }
+  set (z := NativeCxxInteger.convert (KI 128) (x*y)).
+  set (cmd := if wide (x*y)%Z then add_scaled env ct m d n ret else scaled_failure ret).
+  set (F := Automatic n :: K). set (N := product_heap n z M). set (f := S (S (S (S n)))).
+  destruct (client_progress i origin [] u sigma own h body K M n (fun _ => cmd) F (State N f)
+    (Normal (RVal VUnit)) [] Before Here
+    (scale_term (actual i) M n pos ix c ty a sum this ct m d v x y ret K Low Pair Mul X Y))
+    as (pre & first & held & Free & FFree & Walk & Trace & Linked).
+  pose proof (physical_client _ _ _ Walk) as Open.
+  pose proof (eq_trans FFree (eq_sym Free)) as Paid.
+  pose proof (NativeUnrTableSites.update_same _ _ _ At) as Same.
+  unfold cmd in *. destruct (wide (x*y)%Z) eqn:Product.
+  2: { eapply (finish_term i u sigma own K M a cq gq ret origin initial post
+         _ t keys g rs pre first held f n z (Normal false) Table Rows Fit (proj1 Tab)).
+       - discriminate.
+       - intros e Bad. discriminate.
+       - exact Open.
+       - exact Paid.
+       - rewrite Same. exact Trace.
+       - rewrite Same. exact Linked. }
+  assert (Scaled : z = (x*y)%Z) by exact (NativeCxxInteger.convert_in_kind _ _ Product).
+  assert (Map : map_at T_terms (rows t) g (State N f) (at_cell a)).
+  { rewrite Rows. exists (coefficient_table rs). split.
+    - cbn [N product_memory memory root at_cell lookup]. rewrite (proj2 (Nat.eqb_neq _ _) Apart). exact At.
+    - split; [left|]; reflexivity. }
+  assert (Key : fetch N (variable_field d) = Some (V_index v)).
+  { unfold N,product_memory. rewrite NativeCxxLogic.fetch_there by
+      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Pair Low)).
+    exact (NativeCxxLogic.fetch_member _ _ F_first _ _ Pair eq_refl). }
+  pose proof (natural_blocks _ _ (HStore (State [] f) (State N f) (State B b) op part) _ _ _ _
+    eq_refl Table) as Ready.
+  set (scope := term_scope env ct m d).
+  assert (Bind : coefficient_bindings (with_scaled scope (at_cell n)) (at_cell a) (variable_field d))
+    by (exists ty,RAny; now split).
+  assert (Read : fetch N (at_cell n) = Some (V_wide z)) by apply NativeCxxLogic.fetch_here.
+  assert (Zfit : NativeKernelObjects.fits_wide z).
+  { rewrite Scaled. exact (proj1 (NativeKernelLinear.wide_in_kind _) Product). }
+  destruct (combine_turn i u sigma own held F N f B b op part cq gq t keys g rs a scope
+    (variable_field d) (at_cell n) sum_kind None (left_scaled ret) v z acc Ready Map Rows Tab Bind
+    eq_refl (not_eq_sym Apart) Key V Read Zfit Linked)
+    as (mem & physical & es & fs & saved & U & j & r & tree & names & gen &
+      Segment & Safe & SameCost & Part & AtNext & Cost & Store & Change & Tbl & Next & Case).
+  destruct r as [loc|err].
+  2: { destruct Case as [Denied ->].
+       assert (Unchanged : tree = t /\ names = keys) by (inversion Change; now split).
+       destruct Unchanged as [-> ->].
+       eapply (finish_term i u sigma own K M a cq gq ret origin initial post
+         mem t keys g rs (pre ++ es) (first ++ fs) (at_clock saved j) j n z (Thrown err)
+         Tbl Rows Fit (proj1 Tab)).
+       - discriminate.
+       - apply paid_tail. rewrite <- SameCost. intros e Eq Storage. injection Eq as <-. exact (Cost err eq_refl Storage).
+       - exact (physical_join _ _ _ _ _ Open Segment).
+       - apply charges_app; assumption.
+       - rewrite Same. apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Part)]
+         |intros [Bad|Bad]; discriminate].
+       - rewrite Same. exact AtNext. }
+  destruct Case as (cell & updated & L & more & events & after &
+    Entry & Eq & Slot & Both & Bill & Together & End & Put & Write & New & Mp & Data & Live & ReadBack & Valid).
+  pose proof (proj1 (proj1 (proj2 (proj2 (proj2 Table))))) as Index.
+  destruct (coefficient_entry _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows Tab) as [_ EntryRows].
+  pose proof (coefficient_heap _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Apart At Tab Store Next EntryRows Write)
+    as Shape.
+  rewrite Shape in Together,End.
+  set (ok := wide (coeff_at v acc + z)%Z).
+  eapply (finish_term i u sigma own K M a cq gq ret origin initial post updated _ names gen _
+    (pre ++ (es ++ more)) (first ++ (fs ++ events)) after _ n z (Normal ok)
+    New Data (fitted_coefficient _ _ _ _ Tab Fit V) (row_set_sorted _ _ _ (proj1 Tab))).
+  - intro Yes. injection Yes as Good. exists (add_coeff v z acc). split.
+    + rewrite Scaled,Z.mul_comm. eapply checked_terms_snoc; [exact Prev|].
+      apply checked_madd_kinds; [exact Product|]. unfold ok in Good. now rewrite Scaled in Good.
+    + exact (Valid Good).
+  - intros e Bad. discriminate.
+  - exact (physical_join _ _ _ _ _ Open Both).
+  - apply charges_app; assumption.
+  - apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Together)]
+    |intros [Bad|Bad]; discriminate].
+  - exact End.
+Qed.
