@@ -154,7 +154,7 @@ std::vector<Comment> comments(std::string_view source) {
 // The suppression comments of the files findings are in, read once each.
 class Comments {
   public:
-    explicit Comments(SourceReader reader) : reader_(reader) {}
+    explicit Comments(const SourceReader& reader) : reader_(reader) {}
 
     std::vector<Comment>& of(const std::string& key) {
         auto found = files_.find(key);
@@ -335,11 +335,27 @@ Config load_config(const std::filesystem::path& path) {
     return parse_config(parse_document(read_text(path)));
 }
 
-Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root, SourceReader reader,
-             Scope scope) {
+Outcome lint(std::span<const Unit> units, const Config& config, const std::filesystem::path& root,
+             const Options& options) {
     Outcome outcome;
     outcome.max_warnings = config.max_warnings;
+    for (const Rule& rule : rules()) {
+        if ((options.scope == Scope::Sources && rule.project) || (!options.trust_reports && rule.report)) {
+            outcome.not_checked.emplace_back(rule.id);
+        }
+    }
     std::vector<Finding> found = detail::extract(units, outcome);
+    if (options.state_not_checked && !outcome.not_checked.empty()) {
+        std::string named;
+        for (const std::string& rule : outcome.not_checked) {
+            named += (named.empty() ? "" : ", ") + rule;
+        }
+        for (const Unit& unit : units) {
+            found.push_back(linter_finding("cppl.lint.not-checked",
+                                           "not checked here, so their findings are not shown: " + named,
+                                           Location{.file = unit.source, .line = 1, .column = 1}));
+        }
+    }
     const std::filesystem::path base(detail::file_key(root.string()));
 
     // A refusal keeps its level; anything else takes the configured one.
@@ -353,7 +369,7 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
         }
     };
 
-    Comments sources(reader);
+    Comments sources(options.reader);
     for (const Unit& unit : units) {
         (void)sources.of(detail::file_key(unit.source));
     }
@@ -422,9 +438,8 @@ Outcome lint(std::span<const Unit> units, const Config& config, const std::files
     for (std::size_t index = found_end; index < kept.size(); ++index) {
         configure(kept[index]);
     }
-    std::erase_if(kept, [scope](const Finding& finding) {
-        const Rule* rule = find_rule(finding.rule);
-        return finding.level == Level::Off || (scope == Scope::Sources && rule != nullptr && rule->project);
+    std::erase_if(kept, [&outcome](const Finding& finding) {
+        return finding.level == Level::Off || std::ranges::contains(outcome.not_checked, finding.rule);
     });
 
     // A total order on what a finding says, so the same inputs give the same
