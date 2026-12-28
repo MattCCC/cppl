@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableIteration.
+Print Assumptions NativeUnrTableIteration.test_command
+  NativeUnrTableIteration.selected_constraint
+  NativeUnrTableIteration.accept_position
+  NativeUnrTableIteration.reject_position
+  NativeUnrTableIteration.guard_row
+  NativeUnrTableIteration.checked_iteration.
