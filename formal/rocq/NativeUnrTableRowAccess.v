@@ -26,6 +26,7 @@ From CppL Require Import NativeUnrTableLastCache NativeUnrTableFieldFrame
   NativeUnrTableWriteFrame NativeUnrTableChangedStep NativeUnrTableBufferFrame NativeUnrBufferJoin.
 From CppL Require NativeUnrOpaque NativeUnrTableStable NativeUnrTableCacheOrigin NativeUnrTableBuilder.
 From CppL Require Import NativeUnrTableBuilderFrame.
+From CppL Require NativeUnrBufferAgreement NativeUnrBufferDefinitions.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -762,13 +763,81 @@ Proof.
   exact (use_typed_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ cmd (or_intror History)).
 Qed.
 
+Lemma query_visible : forall i sigma pi tau K s p j k,
+  ready i -> past_to i sigma pi (tau,Running (Invoke j [RLoc p] k) K s) ->
+  j = 132%positive \/ j = 133%positive \/ j = 134%positive ->
+  exists v, fetch (memory s) p = Some v.
+Proof.
+  intros * Ready Past Id. pose proof (admitted_entry _ _ _ _ _ _ _ _ _ Past) as Entry.
+  assert (Get : exists f, NativeUnrRun.kernel_enter j [RLoc p] = Load p f).
+  { destruct Id as [->|[->| ->]].
+    all: let num := match goal with |- context[NativeUnrRun.kernel_enter ?id _] => id end in
+         let u := eval vm_compute in (NativeUnrMarks.table_at NativeUnrRun.kernel_marks num) in
+         lazymatch u with Some ?m => rewrite (NativeUnrRun.kernel_tabled num m _ eq_refl) end;
+         eexists;reflexivity. }
+  destruct Get as [f Eq]. rewrite Eq in Entry.
+  destruct (reached_read _ _ _ _ _ _ _ _ Ready Entry) as (v & Fetch & _). now exists v.
+Qed.
+
+Lemma observed_visible : forall i sigma pi tau K s cmd p,
+  ready i -> past_to i sigma pi (tau,Running cmd K s) ->
+  observed_receiver s cmd = Some p ->
+  exists v, fetch (memory s) p = Some v.
+Proof.
+  intros * Ready Past Hit.
+  unfold observed_receiver in Hit. destruct cmd;try discriminate.
+  destruct args as [|[v|x|x] [|a rest]];try discriminate.
+  - destruct (Pos.eqb i0 123 || Pos.eqb i0 125);[|discriminate].
+    unfold indexed_receiver in Hit. destruct v;try discriminate.
+    match type of Hit with context[match ?l with Place _ _ _ => _ end] =>
+      destruct l as [idx [g|] trail];[|discriminate] end.
+    match type of Hit with context[fetch _ ?l] =>
+      destruct (fetch (memory s) l) as [v|] eqn:Read;[|discriminate] end.
+    injection Hit as <-.
+    unfold fetch,NativeUnrSource.row_at,stamped in Read |- *.
+    cbn [current root version NativeCxxValue.path] in Read |- *.
+    destruct (lookup idx (memory s));[|discriminate].
+    destruct (Nat.eqb _ _) in Read;[|discriminate].
+    rewrite NativeCxxLogic.path_get_app in Read.
+    destruct (path_get trail _) eqn:Visible;[now eexists|discriminate].
+  - destruct (Pos.eqb i0 124) eqn:Arrow.
+    + apply Pos.eqb_eq in Arrow. subst i0.
+      unfold arrow_receiver in Hit.
+      destruct (fetch (memory s) x) as [v|] eqn:It;[|discriminate].
+      destruct v;try discriminate.
+      match type of It with _ = Some (VIter ?l _) =>
+        destruct l as [a [g|] trail];[|discriminate] end.
+      match type of Hit with context[k ?e] => destruct (k e) eqn:Next;try discriminate end.
+      destruct (NativeKernelObjectMatch.place_dec _ _) as [Eq|];[|discriminate].
+      injection Hit as <-.
+      destruct (arrow_read _ _ _ _ _ _ _ (Place a None trail) g _ _ Ready Past It) as [v Read].
+      unfold fetch,stamped in Read |- *. cbn [root version current NativeCxxValue.path] in Read |- *.
+      destruct (lookup a (memory s));[|discriminate].
+      destruct (Nat.eqb _ _) in Read;[now exists v|discriminate].
+    + destruct (Pos.eqb i0 132 || Pos.eqb i0 133 || Pos.eqb i0 134) eqn:Query;[|discriminate].
+      rewrite !orb_true_iff,!Pos.eqb_eq in Query. injection Hit as <-.
+      exact (query_visible _ _ _ _ _ _ _ _ _ Ready Past ltac:(tauto)).
+Qed.
+
 Definition builder_use i sigma n R cmd s :=
   exists es z a f, let p := field a f in
-    List.length es = n /\ fst (fst z) = R /\ builder_origin i sigma es z s a /\
-    other_table f /\ protected_at i sigma es z s a f /\
-    (observed_receiver s cmd = Some p \/
-     exists T rs, fetch (memory s) p = Some (map_value T rs) /\
+    List.length es = n /\ fst (fst z) = R /\
+    (builder_lifetime i sigma es z s a \/ declaration_path i sigma es z s a) /\
+    (~ field_write i sigma n z a f \/ ~ targeted i sigma n z a f) /\
+    ((other_table f \/ f = F_values_) /\ observed_receiver s cmd = Some p \/
+     other_table f /\ exists T rs, fetch (memory s) p = Some (map_value T rs) /\
        (uses_index s cmd p T rs \/ uses_typed s cmd p T rs)).
+
+Lemma outside_load : forall i sigma n R q k s,
+  builder_use i sigma n R (Load q k) s -> False.
+Proof.
+  intros * (es & z & a & f & _ & _ & _ & _ & [[_ Read]|[_ (T & rs & Get & Call)]]);
+    [discriminate|].
+  destruct Call as [[[Ord [Key (p & ix & Lookup & Bound & [(r & E)|[_ (id & args & r & raw & x & E & _)]] )]]|
+    [_ [_ (p & ix & r & seq & E & _)]]]|[[_ [_ [_ (dt & key & r & E & _)]]]|
+     [_ (names & addr & w & sign & v & _ & _ & _ & _ & [(r & E)|(a' & idx & ix & fields & r & _ & E & _)])]]];
+    discriminate.
+Qed.
 
 Lemma use_builder : empty_at_launch -> forall i sigma n,
   ready i -> owed i -> fit (environment i) ->
@@ -776,23 +845,46 @@ Lemma use_builder : empty_at_launch -> forall i sigma n,
   forall pi tau K R s cmd, past_to i sigma pi (tau,Running cmd K s) ->
   builder_use i sigma n R cmd s -> local_attachment i R cmd s.
 Proof.
-  intros Empty i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
-    (es & z & a & f & <- & <- & Life & Field & Safe & Use).
-  apply (builder_alive _ _ _ _ _ _ Ready Ow Fit Earlier) in Life.
-  destruct (builder_rows Empty _ _ Ready Ow Fit _ _ _ _ _ Earlier Inputs Life Field)
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past At.
+  enough (Prove : NativeUnrBufferDefinitions.checking i -> local_attachment i R cmd s).
+  { destruct cmd;try exact I.
+    - exact (False_rect _ (outside_load _ _ _ _ _ _ _ At)).
+    - intros Mark Check. exact (Prove Check Mark Check). }
+  intro Check. destruct At as (es & z & a & f & <- & <- & Start & Writes & Use).
+  assert (Visible : exists v, fetch (memory s) (field a f) = Some v).
+  { destruct Use as [[_ Read]|[_ (T & rs & Get & _)]].
+    - exact (observed_visible _ _ _ _ _ _ _ _ Ready Past Read).
+    - eexists;exact Get. }
+  destruct Visible as (v & Read).
+  assert (Life : builder_lifetime i sigma es z s a).
+  { destruct Start as [Given|Path];[exact Given|].
+    apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
+    unfold fetch in Read. change (root (field a f)) with a in Read.
+    destruct (lookup a (memory s)) as [cell|] eqn:Here;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
+  assert (Safe : protected_at i sigma es z s a f).
+  { destruct Writes as [Apart|Away];[now left|]. right.
+    exact (conj Check (conj (ex_intro _ f (ex_intro _ v Read)) Away)). }
+  clear Read v Check.
+  destruct Use as [[[Field|Eq] Read]|[Field Call]].
+  2: { subst f. apply (use_cache Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ a Past).
+       - apply (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs).
+         right. exists es,z. exact (conj eq_refl (conj eq_refl (conj (or_introl Life) Safe))).
+       - now left. }
+  all: destruct (builder_rows Empty _ _ Ready Ow Fit _ _ _ _ _ Earlier Inputs Life Field)
     as [(T & rs & Origin)|Bad].
-  2: { exfalso. exact (preserved_field _ _ _ _ _ _ _ Ready Ow Fit Earlier Life Safe Bad). }
-  assert (History : indexed_history i sigma (List.length es) (fst (fst z)) s (field a f) T rs \/
+  all: try solve [exfalso;exact (preserved_field _ _ _ _ _ _ _ Ready Ow Fit Earlier Life Safe Bad)].
+  all: assert (History : indexed_history i sigma (List.length es) (fst (fst z)) s (field a f) T rs \/
        typed_history i sigma (List.length es) (fst (fst z)) s (field a f) T rs)
     by (destruct Origin as [Index|[_ Typed]];[now left|now right]).
-  destruct Use as [Read|(U & rows & Get & Call)].
   - destruct (physical_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ History)
       as (slot & tag & t & g & Addr & Table & Map & <-).
     assert (Size : read_size (fst (fst z)) (memory s) (next s) (field a f)).
     { destruct s. exists T,(rows t),g,slot,tag,t. exact (conj Addr (conj Map (conj Table (eq_sym (cells_length t))))). }
     pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Read Size) as Link.
     destruct cmd;try discriminate Read. intros _ _ _ _. exact Link.
-  - assert (Match : fetch (memory s) (field a f) = Some (map_value T rs))
+  - destruct Call as (U & rows & Get & Call).
+    assert (Match : fetch (memory s) (field a f) = Some (map_value T rs))
       by (destruct History as [H|H];exact (proj1 H)).
     rewrite Get in Match. destruct T as [kt vt ord], U as [kt' vt' ord'].
     unfold map_value in Match. cbn [i_order i_key i_value] in Match.

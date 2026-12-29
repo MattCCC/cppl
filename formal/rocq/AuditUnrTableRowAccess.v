@@ -20,5 +20,8 @@ Print Assumptions NativeUnrTableRowAccess.write_term_row
   NativeUnrTableRowAccess.physical_rows
   NativeUnrTableRowAccess.use_typed_rows
   NativeUnrTableRowAccess.use_typed
+  NativeUnrTableRowAccess.query_visible
+  NativeUnrTableRowAccess.observed_visible
+  NativeUnrTableRowAccess.outside_load
   NativeUnrTableRowAccess.use_builder
   NativeUnrTableRowAccess.table_refined_from_rows.

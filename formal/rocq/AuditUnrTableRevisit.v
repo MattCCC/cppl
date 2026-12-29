@@ -14,6 +14,7 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.prior_call
   NativeUnrTableRevisit.prior_link
   NativeUnrTableRevisit.repeat_size
+  NativeUnrTableRevisit.arrow_read
   NativeUnrTableRevisit.arrow_stamp
   NativeUnrTableRevisit.arrow_link
   NativeUnrTableRevisit.live_index

@@ -423,7 +423,7 @@ Proof.
     exists mid,rest. split;[reflexivity|]. split;[econstructor;eassumption|now split].
 Qed.
 
-Definition declared_before i sigma es z s a :=
+Definition declaration_path i sigma es z s a :=
   exists prefix r b site choice tau own h k ret K pc pl ps goal facts kind current
       q first amount fc fl post r' b' site' u' tau' cmd K' own' h',
     let run := NativeUnrTableBuilder.declaring_builder pc pl ps goal facts kind current k ret in
@@ -435,16 +435,19 @@ Definition declared_before i sigma es z s a :=
     fetch M pc = Some (VObj C_Context fc) /\ fetch M ps = Some (VSpan q first amount) /\
     fetch M pl = Some (VObj C_CoreLimits fl) /\ a = S (S (S (S (next (src own h))))) /\
     z = (r',(A.Point (b',AtClient site' dest) dest [] u',0)) /\ at_table dest = true /\
-    s = src own' h' /\ In a (map fst (memory s)).
+    s = src own' h'.
+
+Definition declared_before i sigma es z s a :=
+  declaration_path i sigma es z s a /\ In a (map fst (memory s)).
 
 Lemma lifetime_at_call : forall i sigma es z s a,
   ready i -> owed i -> fit (environment i) -> earlier i sigma (List.length es) ->
   declared_before i sigma es z s a -> builder_lifetime i sigma es z s a.
 Proof.
   intros * Ready Ow Fit Earlier
-    (prefix & r & b & site & choice & tau & own & h & k & ret & K & pc & pl & ps & goal & facts &
+    [(prefix & r & b & site & choice & tau & own & h & k & ret & K & pc & pl & ps & goal & facts &
     kind & current & q & first & amount & fc & fl & post & r' & b' & site' & u' & tau' & cmd & K' &
-    own' & h' & Split & Prefix & Run & Context & Span & Limits & Addr & End & Table & State & Live).
+    own' & h' & Split & Prefix & Run & Context & Span & Limits & Addr & End & Table & State) Live].
   set (run := NativeUnrTableBuilder.declaring_builder pc pl ps goal facts kind current k ret) in *.
   set (x := at_host i tau own h run K) in *.
   set (y := (r,(A.Point (b,AtClient site x) x [] choice,0))) in *.

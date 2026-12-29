@@ -399,12 +399,12 @@ Proof.
   exists (Instance key val ord),rs,gen,slot,tag,t. exact (conj Addr (conj Got (conj Held Size))).
 Qed.
 
-Lemma arrow_stamp : forall i sigma pi tau K s x p g j k T rs g',
+Lemma arrow_read : forall i sigma pi tau K s x p g j k,
   ready i -> past_to i sigma pi (tau,Running (Invoke 124 [RLoc x] k) K s) ->
   fetch (memory s) x = Some (VIter (stamped g p) j) ->
-  map_at T rs g' s p -> g = g'.
+  exists v, fetch (memory s) (stamped g p) = Some v.
 Proof.
-  intros * Ready Past It (v & Here & _).
+  intros * Ready Past It.
   pose proof (admitted_entry _ _ _ _ _ _ _ _ _ Past) as Entry.
   assert (Mark : NativeUnrMarks.table_at NativeUnrRun.kernel_marks 124 =
     Some NativeUnrMarks.Follows) by reflexivity.
@@ -418,6 +418,16 @@ Proof.
   destruct (reached_read _ _ _ _ _ _ _ _ Ready After) as (v' & Again & Pointee).
   rewrite It in Again. injection Again as <-.
   destruct (reached_read _ _ _ _ _ _ _ _ Ready Pointee) as (w & Fetch & _).
+  now exists w.
+Qed.
+
+Lemma arrow_stamp : forall i sigma pi tau K s x p g j k T rs g',
+  ready i -> past_to i sigma pi (tau,Running (Invoke 124 [RLoc x] k) K s) ->
+  fetch (memory s) x = Some (VIter (stamped g p) j) ->
+  map_at T rs g' s p -> g = g'.
+Proof.
+  intros * Ready Past It (v & Here & _).
+  destruct (arrow_read _ _ _ _ _ _ _ p _ _ _ Ready Past It) as [w Fetch].
   unfold fetch,current in Fetch. cbn [root stamped version] in Fetch. rewrite Here in Fetch.
   cbn [generation] in Fetch. destruct (Nat.eqb g g') eqn:Now;[now apply Nat.eqb_eq|discriminate].
 Qed.
