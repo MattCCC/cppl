@@ -133,7 +133,7 @@ Theorem guard_dividend : forall i sigma own h k K M n a p ds limits G r St w s o
     remainder_site (dividend_prefix tail) /\ dividend_callback a p n d f tail ret /\
     copy_walk (actual i) first es final /\
     through_call i site (table_reply i policy) es dest /\ client_at i final dest /\
-    a <> d /\ a < f /\ kept_input a p n w s x y N /\
+    a <> d /\ d < f /\ a < f /\ kept_input a p n w s x y N /\
     (exists tag, fetch L p = Some (NativeKernelLinear.enc_prim tag w s [x;y])) /\
     NativeKernelLinear.builder_at L a ds limits G r R /\
     NativeKernelLinear.eventually (fun fuel =>
@@ -148,7 +148,7 @@ Proof.
     slot gen cq gq xc xg rc rg tree D m vt X mx xt C mc ct extra prior done A method j
     Ow Well At Builder Prim Ops Account Space Cache Ranges Resume Fresh)
     as [Done|(Missing & plan & head & picks & entry & N & d & ix & tail & U & R & f & iy &
-      Site & Before & Full & Here & Apart & Kept & (tag & Get) & Model & Quot & Rem & Ready & Room &
+      Site & Before & Full & Here & Apart & Earlier & Kept & (tag & Get) & Model & Quot & Rem & Ready & Room &
       (D' & m' & vt' & B & tr & Y & my & yt & C' & mc' & ct' & Vars & Table & Below & Read & Saved & Range))].
   { now left. }
   set (H := quotient_store N d (V_index ix)). set (L := dividend_heap N d f ix iy).
@@ -197,7 +197,8 @@ Proof.
   right. split; [exact Missing|].
   exists policy,history,tau,last,N,d,ix,tail,U,R,f,iy,ret,Z,tick,result.
   split; [exact Site|]. split; [exact Callback|]. split; [exact Path|].
-  split; [exact Through|]. split; [exact End|]. split; [exact Apart|]. split; [exact Older|].
+  split; [exact Through|]. split; [exact End|]. split; [exact Apart|].
+  split; [exact Earlier|]. split; [exact Older|].
   split; [exact Kept|]. split; [now exists tag|]. split; [exact Live|].
   exact (conj Quot (conj Rem Post)).
 Qed.

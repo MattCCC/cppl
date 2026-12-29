@@ -200,7 +200,7 @@ Theorem guard_variables : forall i sigma own h k K M n a p ds limits G r St w s 
     remainder_site (dividend_prefix tail) /\ followed first es node /\
     through_call i site (table_reply i policy) es (tau,Running call stack (State H f)) /\
     client_at i node (tau,Running call stack (State H f)) /\
-    a <> d /\ kept_input a p n w s x y N /\
+    a <> d /\ d < f /\ kept_input a p n w s x y N /\
     (exists tag, fetch H p = Some (NativeKernelLinear.enc_prim tag w s [x;y])) /\
     NativeKernelLinear.builder_at H a ds limits G r R /\
     NativeKernelLinear.eventually (fun fuel =>
@@ -265,7 +265,9 @@ Proof.
     + right. split; [exact Missing|].
       exists policy,history,tau,saved,(update a cl L),d,ix,tail,U,R,f,iy.
       split; [exact Site|]. split; [exact Trail|]. split; [exact Full|]. split; [exact Here|].
-      split; [exact Apart|]. split; [exact Input|]. split.
+      split; [exact Apart|]. split.
+      { cbn [next] in Time. unfold b,Factory.return_slot,Factory.param_slot,cost,remainder_order in Time. lia. }
+      split; [exact Input|]. split.
       { exists tag. change (fetch H p = Some (NativeKernelLinear.enc_prim tag w s [x;y])) in Get.
         change (fetch (quotient_store (update a cl L) d v) p = Some (NativeKernelLinear.enc_prim tag w s [x;y])).
         unfold H,quotient_store in Get. unfold quotient_store. rewrite <- NativeUnrTableTree.update_cons_ne by exact Apart.

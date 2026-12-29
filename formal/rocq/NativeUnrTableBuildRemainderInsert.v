@@ -262,7 +262,7 @@ Definition remainder_written i site first own a p n k K ds limits G r St w s x y
     remainder_site (dividend_prefix (division_expression_tail tail)) /\
     copy_walk (actual i) first es final /\
     through_call i site (table_reply i policy) es dest /\ client_at i final dest /\
-    a <> d /\ a < f /\ f < b /\ kept_input a p n w s x y N /\
+    a <> d /\ d < f /\ a < f /\ f < b /\ NativeCxxLogic.below b L /\ kept_input a p n w s x y N /\
     (exists tag, fetch L p = Some (NativeKernelLinear.enc_prim tag w s [x;y])) /\
     ix <> iy /\ fits_index ix /\ fits_index iy /\
     NativeKernelLinear.eventually (fun fuel =>
@@ -299,7 +299,7 @@ Proof.
     slot gen cq gq xc xg rc rg tree D m vt X mx xt C mc ct extra prior done A method j
     Ow Well At Builder Prim Ops Account Space Max Cache Ranges Resume Fresh Smaller)
     as [Done|(Missing & plan & head & picks & entry & N & d & ix & rest & U & R & f & iy & ret &
-      Y & b & result & Site & Callback & Prefix & Run & Seen & Apart & Older & Kept & (tag & Get) &
+      Y & b & result & Site & Callback & Prefix & Run & Seen & Apart & Earlier & Older & Kept & (tag & Get) &
       Built & Quot & Rem & Post)].
   { left. exists [],first. split; [|exact Done].
     apply followed_copy. exists []. split; [apply physical_client;constructor|reflexivity]. }
@@ -370,7 +370,8 @@ Proof.
   - right. split; [exact Missing|].
     exists plan,hist,picks,held,Base,d,ix,tail,U,R,f,iy,b,rs,z.
     split; [exact Site|]. split; [exact Walk|]. split; [exact Call|]. split; [exact End|].
-    split; [exact Apart|]. split; [exact Older|]. split; [lia|]. split; [exact Input|].
+    split; [exact Apart|]. split; [exact Earlier|]. split; [exact Older|]. split; [lia|].
+    split; [exact (running_below _ _ _ _ _ _ _ _ Seen)|]. split; [exact Input|].
     split; [now exists tag|]. split; [exact Ne|]. split; [exact FitX|]. split; [exact FitY|].
     split; [exact Quot|]. split; [exact Rem|]. split; [eexists;exact Post|exact Terms].
 Qed.

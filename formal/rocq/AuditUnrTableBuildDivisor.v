@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableBuildDivisor.
+Print Assumptions NativeUnrTableBuildDivisor.divisor_site
+  NativeUnrTableBuildDivisor.literal_probe
+  NativeUnrTableBuildDivisor.read_divisor
+  NativeUnrTableBuildDivisor.no_literal
+  NativeUnrTableBuildDivisor.test_literal_type
+  NativeUnrTableBuildDivisor.select_divisor
+  NativeUnrTableBuildDivisor.divisor_room
+  NativeUnrTableBuildDivisor.guard_divisor.
