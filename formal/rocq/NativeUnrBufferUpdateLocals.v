@@ -3,7 +3,7 @@
 From Stdlib Require Import List String Bool Arith ZArith.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction NativeCxxParser
   NativeCxxValue NativeCxxMachine NativeCxxSemantics NativeCxxTyping NativeCxxOperands
-  NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget
+  NativeCxxOrder NativeKernelLinearState NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget
   NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferReview NativeUnrBufferJoin
   NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferTableScope
   NativeUnrBufferBindings NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferExpressions
@@ -45,10 +45,36 @@ Proof.
     end.
 Qed.
 
+Definition local_kind t :=
+  match t with RClass c => negb (Pos.eqb c C_Builder) | _ => true end.
+
+Lemma distinct_local : forall t w, ordinary_type t = true -> local_kind t = true ->
+  has_type t w = true -> outside_builder w.
+Proof.
+  intros t w Ty Apart Kind fs ->. destruct t;try discriminate Ty;try discriminate Kind.
+  cbn [local_kind] in Apart. cbn [has_type] in Kind. apply negb_true_iff in Apart.
+  apply Pos.eqb_eq in Kind. subst. discriminate Apart.
+Qed.
+
+Lemma separate_object : forall layout n t v w, ordinary_type t = true -> local_kind t = true ->
+  coerce layout n t v = Some w -> outside_builder w.
+Proof.
+  intros layout [|n] t v w Ty Apart Conv fs Eq; [discriminate|]. subst w.
+  destruct t; try discriminate Ty; destruct v; cbn [coerce] in Conv; try discriminate Conv.
+  all: repeat lazymatch type of Conv with
+    | (if has_type ?t ?v then _ else _) = _ => destruct (has_type t v) eqn:Right;
+        [apply (distinct_local _ _ Ty Apart Right fs); congruence|try discriminate Conv]
+    | (if ?b then _ else _) = _ => destruct b; try discriminate Conv
+    | (match ?s with _ => _ end) = _ => destruct s; try discriminate Conv
+    | option_map _ ?o = _ => destruct o;cbn [option_map] in Conv; try discriminate Conv
+    end.
+  all: injection Conv as Same _;subst;discriminate Apart.
+Qed.
+
 Section Bindings.
-Variables (writable : nat -> Prop) (test : stmt -> bool) (base : nat).
+Variables (writable : nat -> Prop) (test : stmt -> bool) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable test.
-Local Instance record : monitor := AfterPlacement base.
+Local Instance record : monitor := update_watch base.
 
 Definition locals clean xs env :=
   local_names writable test base xs env /\ (clean = true -> value_names env).
@@ -95,11 +121,11 @@ Lemma local_add : forall clean xs env x ty a, locals clean xs env ->
 Proof.
   intros * [[Links Known] Types] Home. split; [split|].
   - apply linked_cons; [exact Links|exact I].
-  - intros y Here p (t & Loc) Whole. cbn [assoc] in Loc.
+  - intros y Here p (t & Loc). cbn [assoc] in Loc.
     destruct (String.eqb y x) eqn:E.
-    + destruct Loc as [At|At]; [injection At as _ <-; exact Home|discriminate].
+    + destruct Loc as [At|At]; [injection At as _ <-; split;[intro;exact Home|discriminate]|discriminate].
     + destruct Here as [->|Here]; [rewrite String.eqb_refl in E; discriminate|].
-      exact (Known _ Here _ (ex_intro _ t Loc) Whole).
+      exact (Known _ Here _ (ex_intro _ t Loc)).
   - intros On y. cbn [Text.declared map assoc fst snd].
     destruct (String.eqb y x); [exact I|exact (Types On y)].
 Qed.
@@ -114,11 +140,11 @@ Proof.
   destruct (assoc _ _) as [[| | | |]|]; first [reflexivity|contradiction].
 Qed.
 
-Lemma into_object : forall t r K k, ordinary_type t = true ->
-  (forall v, (forall q, v <> VPtr q) -> scoped K closed (k v)) ->
+Lemma into_object : forall t r K k, ordinary_type t = true -> local_kind t = true ->
+  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed (k v)) ->
   scoped K closed (L.into kernel_layout t r k).
 Proof.
-  intros * Ty Ret.
+  intros * Ty Apart Ret.
   assert (Into : L.into kernel_layout t r =
       L.sequel (L.obtain r) (L.initialize kernel_layout t)).
   { destruct t; try discriminate Ty; destruct r; reflexivity. }
@@ -127,17 +153,19 @@ Proof.
       L.given Construct (coerce kernel_layout conversion_depth t v)).
   { destruct t; try discriminate Ty; destruct v; reflexivity. }
   rewrite Init. clear Init. generalize conversion_depth. intro n.
-  destruct (coerce kernel_layout n t v) as [w|] eqn:Ok; [apply (Ret w)|exact I].
-  exact (converted_object _ _ _ _ _ Ty Ok).
+  destruct (coerce kernel_layout n t v) as [w|] eqn:Ok; [|exact I].
+  exact (Ret w (converted_object _ _ _ _ _ Ty Ok) (separate_object _ _ _ _ _ Ty Apart Ok)).
 Qed.
 
 Lemma own_cell : forall v (k : place -> L.prog control),
-  (forall a ret, ordinary_birth v (k (at_cell a) ret)) ->
+  (forall a ret, tracked_birth v (k (at_cell a) ret)) ->
   (forall a, writable a -> respects (k (at_cell a))) ->
   respects (L.with_cell v k).
 Proof.
-  intros * Intro Body K ret Done a [_ Birth]. apply fresh_scope, Body.
-  - apply Birth. apply Intro.
-  - intro. apply Done.
+  intros * Intro Body K ret Done a Install.
+  apply fresh_scope, Body;[|intro;apply Done].
+  unfold record in Install. destruct base; destruct Install as [_ Birth].
+  - exact (Birth (proj1 (Intro a (fun x => Leave (ret x))))).
+  - exact (Birth (Intro a (fun x => Leave (ret x)))).
 Qed.
 End Bindings.

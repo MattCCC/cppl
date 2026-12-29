@@ -7,4 +7,5 @@ Print Assumptions NativeUnrBufferUpdateDeclaration.typed_initial
   NativeUnrBufferUpdateDeclaration.begin_object
   NativeUnrBufferUpdateDeclaration.declaration_form
   NativeUnrBufferUpdateDeclaration.untracked_decl
-  NativeUnrBufferUpdateDeclaration.local_then.
+  NativeUnrBufferUpdateDeclaration.local_then
+  NativeUnrBufferUpdateDeclaration.pointer_initial.

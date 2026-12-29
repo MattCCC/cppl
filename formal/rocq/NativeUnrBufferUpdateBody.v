@@ -23,10 +23,10 @@ Local Abbreviation evaluate := (Text.eval kernel_names kernel_global kernel_layo
 Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section LocalCheck.
-Variables (writable : nat -> Prop) (base : nat).
+Variables (writable : nat -> Prop) (base : nat + (place -> value -> Prop)).
 Local Abbreviation strict := (TraceUpdates writable (fun _ => false)).
 Local Instance focus : traversal := TraceUpdates writable (alternative writable base).
-Local Instance record : monitor := AfterPlacement base.
+Local Instance record : monitor := update_watch base.
 Local Abbreviation known := (locals writable (alternative writable base) base).
 Local Abbreviation check := (scan writable base).
 
@@ -38,7 +38,7 @@ Proof.
     (fun i => @init_ok strict record i = true -> init_ok i = true)
     (fun c => @condition_ok strict record c = true -> condition_ok c = true)).
   all: try solve [intros [o|] H; [exact H|reflexivity]].
-  all: cbn [numbers instructions init_ok condition_ok tracking_updates check_body focus record
+  all: unfold focus, record; destruct base;cbn [numbers instructions init_ok condition_ok tracking_updates check_body update_watch
     inspect_code proof_call_site reviewing_arguments paired exits andb]; intros;
     repeat match goal with H : _ && _ = true |- _ => apply andb_prop in H as [? ?] end;
     repeat lazymatch goal with |- _ && _ = true => apply andb_true_intro; split end;
@@ -128,7 +128,7 @@ Proof.
   destruct clean.
   - now rewrite <- (Scope eq_refl).
   - apply andb_prop in Test as [Ref Test]. unfold tracks. rewrite Ref.
-    apply orb_prop in Test as [String|Head]; [rewrite String,orb_true_r|rewrite Head,orb_true_r]; reflexivity.
+    now rewrite Test,orb_true_r.
 Qed.
 
 Lemma pass_seq : forall a b, passes a -> passes b -> passes (SSeq a b).

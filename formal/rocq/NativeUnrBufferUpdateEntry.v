@@ -23,9 +23,9 @@ Local Abbreviation evaluate := (Text.eval kernel_names kernel_global kernel_layo
 Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section LocalCheck.
-Variables (writable : nat -> Prop) (base : nat).
+Variables (writable : nat -> Prop) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable (alternative writable base).
-Local Instance record : monitor := AfterPlacement base.
+Local Instance record : monitor := update_watch base.
 Local Abbreviation known := (locals writable (alternative writable base) base).
 
 Lemma assigned_call : forall j f code args s, kernel_function j = Some f ->

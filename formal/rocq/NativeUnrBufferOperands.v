@@ -229,7 +229,33 @@ Qed.
 Lemma binary_scope : forall op x y, respects (L.binary op x y).
 Proof. intros op x y K k Ret. apply binary_scoped. intros. apply Ret. Qed.
 
-Definition allowed_value p v := forall r, v = VPtr (Some r) -> O.whole p -> update_home p.
+Definition needs_site v :=
+  match v with VPtr None | VInt _ _ | VStr _ | VOrder _ => False | _ => True end.
+
+Lemma adapted_structure : forall la old v w,
+  adapt la old v = Some w -> structure w -> needs_site v.
+Proof.
+  intros la old v w Ok Large. destruct v;try exact I.
+  all: try match goal with p : option place |- _ => destruct p;[exact I|] end.
+  all: destruct old;cbn [adapt] in Ok;try discriminate Ok;
+       try solve [injection Ok as <-;contradiction].
+  all: generalize dependent conversion_depth;intros [|n] Ok;[discriminate|].
+  all: try match type of Ok with context [Pos.eqb ?tag s_pair] => destruct (Pos.eqb tag s_pair);discriminate Ok end.
+  all: cbn [coerce] in Ok; match type of Ok with
+    option_map _ ?x = _ => destruct x;[injection Ok as <-;contradiction|discriminate] end.
+Qed.
+
+Definition allowed_value p v := needs_site v -> assignment_site p.
+
+Lemma converted_allowed : forall p old v w la,
+  allowed_value p v -> adapt la old v = Some w ->
+  permitted_update p old w /\ structural_site (negb (is_scalar w)) p w.
+Proof.
+  intros * Allow Cast. split.
+  - intros q r -> ->. destruct v; try discriminate Cast. injection Cast as ->.
+    exact (proj1 (Allow I)).
+  - intros _ Large. exact (Allow (adapted_structure _ _ _ _ Cast Large)).
+Qed.
 Lemma inspected_conversion : forall la p old v K k, allowed_value p v -> scoped K closed (k tt) ->
   at_peek p (scoped K (peeked p old) (L.given Construct (adapt la old v)
     (fun w => L.store (negb (is_scalar w)) p w k))).
@@ -237,7 +263,7 @@ Proof.
   intros * Allow Rest. apply receiver_peek. intro Seen. destruct (adapt la old v) as [w|] eqn:Ok; [|exact I].
   left. split; [|exact Rest].
   apply Replacing with old; [now split|apply checked_store; [intro; exact Seen|exact (Converted _ _ _ _ Ok)]|].
-  intros q r -> ->. apply (Allow r). destruct v; try discriminate Ok. now injection Ok as ->.
+  exact (converted_allowed _ _ _ _ _ Allow Ok).
 Qed.
 
 Lemma converted_scope : forall la p v, allowed_value p v -> respects (L.store_converted la p v).
@@ -248,7 +274,7 @@ Proof.
   intros. unfold L.compound. apply bind_scope; [apply read_scope|]. intro y.
   apply bind_scope; [apply load_scope|]. intros x K k Ret. unfold L.sequel.
   apply binary_scoped. intros v Kind.
-  apply converted_scope; [intros r' ->; contradiction|intro; apply Ret].
+  apply converted_scope; [intro Large;destruct v;contradiction|intro; apply Ret].
 Qed.
 
 Lemma prefix_scope : forall op v, respects (L.prefix_unary op v).
@@ -259,7 +285,7 @@ Qed.
 
 Definition allowed_source p r := match r with
   | RVal v => allowed_value p v
-  | _ => O.whole p -> update_home p end.
+  | _ => assignment_site p end.
 
 Lemma assign_at : forall la p r, allowed_source p r -> respects (L.assign_from la p r).
 Proof.
@@ -269,21 +295,21 @@ Proof.
     destruct (has_type (RUniq RAny) old) eqn:Own.
     + apply receiver_peek. intro Seen. left. split; [|apply Ret].
       apply Replacing with old; [now split|apply checked_store; [intro; exact Seen|exact (Owner _ _ Own)]|].
-      intros q r _ E. discriminate E.
+      split;[intros q r _ E;discriminate E|intros _ Bad;contradiction].
     + apply inspected_conversion; [exact Allow|apply Ret].
   - assert (Use : forall v, allowed_value p v ->
         respects (L.sequel (L.store_converted la p v) (fun _ => L.done (RLoc p)))).
     { intros v OK. apply bind_scope; [apply converted_scope; exact OK|intro; apply done_scope]. }
     destruct r as [v|q|q].
     + exact (Use v Allow).
-    + apply bind_scope; [apply obtain_scope|]. intro v. apply Use. intros r _. exact Allow.
-    + apply bind_scope; [apply obtain_scope|]. intro v. apply Use. intros r _. exact Allow.
+    + apply bind_scope; [apply obtain_scope|]. intro v. apply Use. intro. exact Allow.
+    + apply bind_scope; [apply obtain_scope|]. intro v. apply Use. intro. exact Allow.
 Qed.
 
 Lemma assign_scope : forall la p r, tracking_updates = false -> respects (L.assign_from la p r).
 Proof.
-  intros la p r Plain. apply assign_at. destruct r; intros; unfold allowed_source, allowed_value;
-    intros; destruct review; first [exact I|discriminate Plain].
+  intros la p r Plain. apply assign_at. destruct r; cbn [allowed_source]; unfold allowed_value;
+    intros; split; intros; destruct review; first [exact I|discriminate Plain|discriminate].
 Qed.
 
 Lemma cast_scope : forall t v, respects (L.cast t v).

@@ -89,28 +89,45 @@ Definition name_result env x r :=
   | RMove _ => True
   end.
 
-Lemma variable_result : forall sc env x K k,
-  (forall r, name_result env x r -> scoped K closed (k r)) ->
+Definition name_origin env x r :=
+  match r with
+  | RVal v => value_fields v = true
+  | RLoc p => member_of x (reference_fields kernel_tables) = false ->
+              binding_at env x p \/ exists q f, intern kernel_names x = Some f /\ p = NativeCxxValue.member q f
+  | RMove _ => True
+  end.
+
+Lemma variable_origin : forall sc env x K k,
+  (forall r, name_origin env x r -> scoped K closed (k r)) ->
   scoped K closed (S.variable_named kernel_names kernel_global kernel_tables sc env x k).
 Proof.
   intros * Ret. unfold S.variable_named.
   destruct (assoc x env) as [l|] eqn:Bound.
-  - destruct l; try exact I; apply Ret; intros _ _; eexists; [left|right]; exact Bound.
+  - destruct l; try exact I; apply Ret; intros _; left; eexists; [left|right]; exact Bound.
   - destruct (existsb _ _).
-    + destruct (S.this_place env) as [p|], (intern kernel_names x) as [f|]; try exact I.
+    + destruct (S.this_place env) as [p|], (intern kernel_names x) as [f|] eqn:Field; try exact I.
       destruct (member_of _ _) eqn:Ref.
       * cbn [S.field_access L.sequel L.peek L.done scoped]. intro v. apply receiver_peek. intro. destruct v;
-          apply fresh_scope, Ret; cbn [name_result]; rewrite Ref; discriminate.
-      * apply Ret. intros _ Whole. exfalso. exact (O.inner_place _ _ _ _ Whole).
+          apply fresh_scope, Ret; cbn [name_origin]; rewrite Ref; discriminate.
+      * apply Ret. intros _. right. exists p,f. now split.
     + destruct (enumerator _ _ _) as [v|] eqn:E.
       * apply Ret. exact (outside_fields _ _ _ _ (proj2 plain_fields) E).
       * destruct (scoped_lookup _ _ _) as [v|] eqn:G; [|exact I].
         apply Ret. exact (outside_fields _ _ _ _ (proj1 plain_fields) G).
 Qed.
 
-Lemma value_field_result : forall env x r f K k,
+Lemma variable_result : forall sc env x K k,
+  (forall r, name_result env x r -> scoped K closed (k r)) ->
+  scoped K closed (S.variable_named kernel_names kernel_global kernel_tables sc env x k).
+Proof.
+  intros * Ret. apply variable_origin. intros [v|p|p] Origin;apply Ret;try exact Origin.
+  intros Simple Whole. destruct (Origin Simple) as [Here|(q & f & _ & ->)];[exact Here|].
+  exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
+Qed.
+
+Lemma value_field_path : forall env x r f K k,
   name_result env x r ->
-  (forall z, (forall p, z = RLoc p -> ~ O.whole p) -> scoped K closed (k z)) ->
+  (forall z, (forall p, z = RLoc p -> exists q, p = NativeCxxValue.member q f) -> scoped K closed (k z)) ->
   scoped K closed (S.field_access false f r k).
 Proof.
   intros * Name Ret. destruct r as [v|p|p].
@@ -118,8 +135,17 @@ Proof.
     cbn [S.field_access]. destruct (field_get f _) as [w|] eqn:Value; [|exact I].
     pose proof (proj1 (forallb_forall _ _) Name _ (NativeCxxTokens.field_get_in _ _ _ Value)) as F.
     destruct w; try discriminate F; apply Ret; intros q Eq; discriminate.
-  - apply Ret. intros q Eq. injection Eq as <-. apply O.inner_place.
+  - apply Ret. intros q Eq. injection Eq as <-. now exists p.
   - apply Ret. intros q Eq. discriminate.
+Qed.
+
+Lemma value_field_result : forall env x r f K k,
+  name_result env x r ->
+  (forall z, (forall p, z = RLoc p -> ~ O.whole p) -> scoped K closed (k z)) ->
+  scoped K closed (S.field_access false f r k).
+Proof.
+  intros * Name Ret. apply (value_field_path _ _ _ _ _ _ Name).
+  intros z Inner. apply Ret. intros p Eq. destruct (Inner p Eq) as [q ->]. apply O.inner_place.
 Qed.
 
 Lemma arrow_result : forall r K k,

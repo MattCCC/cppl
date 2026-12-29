@@ -23,7 +23,7 @@ Variable a : nat.
 Local Abbreviation base := (next (placed i)).
 Local Abbreviation other := (fun n : nat => n <> a).
 Local Instance focus : traversal :=
-  TraceUpdates other (NativeUnrBufferUpdateScan.alternative other base).
+  TraceUpdates other (NativeUnrBufferUpdateScan.alternative other (inl base)).
 Local Instance post : monitor := AfterPlacement base.
 Local Abbreviation phase := (@AfterArguments.phase i focus).
 
@@ -35,7 +35,7 @@ Lemma advance : forall G sigma x r e d, checking i -> owed i ->
 Proof.
   intros * Check Ow Run Step Born.
   refine (@AfterArguments.phase_step i focus _ _ _ _ _ _ Check Ow Run Step
-    (NativeUnrBufferUpdateEntry.updated_entry other base x) _).
+    (NativeUnrBufferUpdateEntry.updated_entry other (inl base) x) _).
   intro Clock. split; [intros v k K s ->; exact Clock|exact Born].
 Qed.
 
@@ -90,7 +90,7 @@ Lemma permitted_cell : forall K s b p w k, in_frames focus (Running (Write b p w
 Proof.
   intros * (H & _ & fresh & Code & _ & _ & Read & _) Whole Flag.
   destruct Code as [[Site _]|(q & x & r & Seen & Eq & Index & Ret)].
-  - destruct Site as [p w TypeOf _|p f w Born _ _|b p old w Seen Op Permit|q x Seen Index].
+  - destruct Site as [p w TypeOf _|p f w Born _ _|b p old w Seen Op [Permit _]|q x Seen Index].
     + discriminate.
     + exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
     + exists old. exact (conj (Read _ _ Seen) Permit).

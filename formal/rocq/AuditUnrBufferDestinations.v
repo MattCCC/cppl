@@ -7,4 +7,6 @@ Print Assumptions NativeUnrBufferDestinations.all_assignments
   NativeUnrBufferDestinations.variable_result
   NativeUnrBufferDestinations.value_field_result
   NativeUnrBufferDestinations.arrow_result
-  NativeUnrBufferDestinations.whole_destination.
+  NativeUnrBufferDestinations.whole_destination
+  NativeUnrBufferDestinations.variable_origin
+  NativeUnrBufferDestinations.value_field_path.

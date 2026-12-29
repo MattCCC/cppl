@@ -3,4 +3,5 @@ Print Assumptions NativeUnrBufferUpdateExpr.member_at
   NativeUnrBufferUpdateExpr.assign_target
   NativeUnrBufferUpdateExpr.binary_value_at
   NativeUnrBufferUpdateExpr.permitted_rhs
-  NativeUnrBufferUpdateExpr.update_expr.
+  NativeUnrBufferUpdateExpr.update_expr
+  NativeUnrBufferUpdateExpr.field_site.

@@ -27,15 +27,15 @@ Definition writes_name x :=
     ["overflowed";"product";"sum";"equal";"text";"body";"value";"format";"truncated";"low";"high";"term"].
 
 Section Scan.
-Variables (writable : nat -> Prop) (base : nat).
+Variables (writable : nat -> Prop) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable (fun _ => false).
-Local Instance record : monitor := AfterPlacement base.
+Local Instance record : monitor := update_watch base.
 
 Definition selected_name (clean : bool) sc a b :=
   match a with
   | SDecl t x i =>
       if writes_name x && data_init i && (if clean then tracks sc true t i b else
-        negb (is_reference t) && (string_object t i || other_entry b)) then Some x else None
+        negb (is_reference t) && string_object t i) then Some x else None
   | _ => None end.
 Definition following clean sc xs a b :=
   match selected_name clean sc a b with Some x => x::xs | None => xs end.
@@ -72,9 +72,9 @@ Definition alternative s := scan false check_scope [] s.
 End Scan.
 
 Section Capture.
-Variables (writable : nat -> Prop) (base : nat).
+Variables (writable : nat -> Prop) (base : nat + (place -> value -> Prop)).
 Local Instance captured : traversal := TraceUpdates writable (alternative writable base).
-Local Instance trace : monitor := AfterPlacement base.
+Local Instance trace : monitor := update_watch base.
 Definition assigned_body f s :=
   negb (String.eqb (fn_name f) (fn_class f ++ "::constructor")%string) &&
   separate_names fields (map par_name (fn_params f)) &&
@@ -84,5 +84,5 @@ Definition captured_row (row : positive * func) :=
   at_heap_level (snd row) || match fn_body (snd row) with
     | Some s => approved (snd row) s | None => true end.
 Lemma captured_assignments : forallb captured_row kernel_functions = true.
-Proof. vm_compute. reflexivity. Qed.
+Proof. unfold captured_row, approved, assigned_body, trace, captured. destruct base;vm_compute;reflexivity. Qed.
 End Capture.

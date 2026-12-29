@@ -26,20 +26,23 @@ Definition data_init i :=
 Definition typed_init sc clean t i :=
   (clean || fixed_type t) &&
   match resolved kernel_names sc t, i with
-  | Some u, IEq _ => ordinary_type u
+  | Some u, IEq _ => ordinary_type u && local_kind u
   | Some (ROpt _), INone | Some RStr, INone => true
   | _,_ => false end.
 Fixpoint other_entry s :=
   match s with SSeq a _ | SBlock a => other_entry a | SWhile _ _ => true | _ => false end.
 Definition string_object t i := match t,i with
   | TyName n [], INone => String.eqb n "std::string" | _,_ => false end.
+Definition pointer_loop sc t i s :=
+  other_entry s && match resolved kernel_names sc t, i with
+  | Some RPtr, IEq _ => true | _,_ => false end.
 Definition tracks sc clean t i s :=
-  negb (is_reference t) && (typed_init sc clean t i || string_object t i || other_entry s).
+  negb (is_reference t) && (typed_init sc clean t i || string_object t i || (clean && pointer_loop sc t i s)).
 
 Section Declarations.
-Variables (writable : nat -> Prop) (check : stmt -> bool) (base : nat).
+Variables (writable : nat -> Prop) (check : stmt -> bool) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable check.
-Local Instance record : monitor := AfterPlacement base.
+Local Instance record : monitor := update_watch base.
 
 Local Abbreviation known := (locals writable check base).
 Definition decl_ok xs t x i :=
@@ -49,7 +52,7 @@ Definition decl_ok xs t x i :=
 Lemma typed_initial : forall clean xs env sc t i u K k,
   known clean xs env -> typed_init sc clean t i = true -> init_ok i = true ->
   local_type kernel_names sc (Text.declared env) t = Some u ->
-  (forall v, (forall q, v <> VPtr q) -> scoped K closed (k v)) ->
+  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed (k v)) ->
   scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
     marks sc env u i k).
 Proof.
@@ -59,7 +62,9 @@ Proof.
   - destruct u; try discriminate Ty; apply Ret; intros; discriminate.
   - cbn [Text.init_value]. unfold L.sequel.
     apply (@eval_scope focus record e Checked sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)).
-    intro r. apply (@into_object writable check base u r); [destruct u; exact Ty|exact Ret].
+    intro r. assert (TypeOf : ordinary_type u && local_kind u = true) by (destruct u;exact Ty).
+    apply andb_prop in TypeOf as [Ordinary Apart].
+    exact (@into_object writable check base u r K k Ordinary Apart Ret).
 Qed.
 
 Lemma declared_at : forall x env,
@@ -88,13 +93,34 @@ Qed.
 
 Lemma fresh_string : forall env sc u K k,
   linked env -> local_type kernel_names sc (Text.declared env) (TyName "std::string" []) = Some u ->
-  (forall v, (forall q, v <> VPtr q) -> scoped K closed (k v)) ->
+  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed (k v)) ->
   scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
     marks sc env u INone k).
 Proof.
   intros * Env Look Ret. destruct (string_type _ _ _ Env Look) as [->| ->].
-  - apply Ret. intros. discriminate.
+  - apply Ret;intros;discriminate.
   - exact I.
+Qed.
+
+Lemma pointer_initial : forall xs env sc t i s u K k,
+  known true xs env -> pointer_loop sc t i s = true -> init_ok i = true ->
+  local_type kernel_names sc (Text.declared env) t = Some u ->
+  (forall v, outside_builder v -> scoped K closed (k v)) ->
+  scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
+    marks sc env u i k).
+Proof.
+  intros * Env Loop Checked Look Ret. apply andb_prop in Loop as [_ Ty].
+  rewrite (resolved_local _ _ _ _ _ _ _ _ Env eq_refl) in Look. rewrite Look in Ty.
+  destruct u;try discriminate Ty. destruct i as [|e|es|es];try discriminate Ty.
+  cbn [Text.init_value]. unfold L.sequel.
+  apply (@eval_scope focus record e Checked sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)).
+  intro r. cbn [L.into]. unfold L.sequel. apply obtain_scope. intro v.
+  change (scoped K closed (L.given Construct (coerce kernel_layout conversion_depth RPtr v) k)).
+  generalize conversion_depth. intros [|n];[exact I|].
+  destruct v;try exact I.
+  - apply Ret. intros fs Eq. discriminate.
+  - match goal with |- context [VInit ?l] => destruct l as [|w [|item tail]];try exact I end.
+    destruct w;try exact I. apply Ret. intros fs Eq. discriminate.
 Qed.
 
 Lemma different_head : forall sc kind current env s k ret v, other_entry s = true ->
@@ -107,7 +133,7 @@ Proof.
 Qed.
 
 Lemma begin_object : forall u v (body : place -> L.prog control),
-  (forall a ret, ordinary_birth v (body (at_cell a) ret)) ->
+  (forall a ret, tracked_birth v (body (at_cell a) ret)) ->
   (forall a, writable a -> respects (body (at_cell a))) ->
   respects (Text.with_object kernel_tables marks None u v body).
 Proof.
@@ -115,9 +141,11 @@ Proof.
   cbn [Text.constructor_of Text.destructor_of].
   destruct (destructor kernel_tables u) as [j|] eqn:D; [|exact (own_cell _ _ _ _ _ Intro Body)].
   apply own_cell.
-  - intros a ret q _. exact I.
+  - intros a ret. split;[intros q _;exact I|exact (proj2 (Intro a ret))].
   - intros a Home. apply destroy_scope; [|exact (Body _ Home)].
-    change (respects (L.sequel (Text.call j [RLoc (at_cell a)]) (fun _ => L.done tt))).
+    assert (Quiet : @exits record = false) by (unfold record;destruct base;reflexivity).
+    unfold inspecting_exit. match goal with |- (if ?b then _ else _) =>
+      replace b with false by (symmetry;exact Quiet) end. change (respects (L.sequel (Text.call j [RLoc (at_cell a)]) (fun _ => L.done tt))).
     apply bind_scope; [|intro; apply done_scope]. apply ordinary_call. destruct u; try discriminate D.
     eapply ordinary_user; [|exact D]. vm_compute. reflexivity.
 Qed.
@@ -178,17 +206,19 @@ Proof.
   { intros a Home. apply Rest. exact (local_add _ _ _ _ _ _ _ _ _ Env Home). }
   apply orb_prop in Test as [Typed|Head].
   - intros K ret Return. unfold L.sequel.
-    assert (Finish : forall v, (forall q, v <> VPtr q) -> scoped K closed
+    assert (Finish : forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed
       (Text.with_object kernel_tables marks None u v
         (fun p => execute sc kind current ((x,LObj ty p)::env) s k) ret)).
-    { intros v Value. apply begin_object; [intros a last q E; exact (False_rect _ (Value q E))|exact Body|exact Return]. }
+    { intros v Value Apart. apply begin_object; [intros a last;split;[intros q E;exact (False_rect _ (Value q E))|exact Apart]|exact Body|exact Return]. }
     apply orb_prop in Typed as [Typed|String].
     + exact (typed_initial _ _ _ _ _ _ _ _ _ Env Typed Init Look Finish).
     + unfold string_object in String.
       repeat lazymatch type of String with
       | (match ?t with _ => _ end) = _ => destruct t; try discriminate String end.
       apply String.eqb_eq in String. subst. exact (fresh_string _ _ _ _ _ (local_linked _ _ _ _ _ _ Env) Look Finish).
-  - apply bind_scope; [apply init_scope; [exact Init|discriminate 1|exact (local_linked _ _ _ _ _ _ Env)]|].
-    intro v. apply begin_object; [intros; apply different_head; exact Head|exact Body].
+  - apply andb_prop in Head as [-> Ptr]. intros K ret Return. unfold L.sequel.
+    apply (pointer_initial _ _ _ _ _ _ _ _ _ Env Ptr Init Look).
+    intros v Apart. apply begin_object; [|exact Body|exact Return].
+    intros a last. split;[apply different_head;exact (proj1 (andb_prop _ _ Ptr))|exact Apart].
 Qed.
 End Declarations.

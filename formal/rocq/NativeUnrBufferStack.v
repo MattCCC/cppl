@@ -85,12 +85,20 @@ Definition swap_home {review : traversal} (a : nat) :=
 Definition swap_target {review : traversal} p :=
   inspect_code = true -> subscript_place p /\ swap_home (root p).
 
-(* A separate inspection records only writes that can redirect a whole
-   pointer cell. Arithmetic and moves never need a writable binding. *)
+(* Trace assignments to whole pointer cells and structural replacements.
+   Moves and arithmetic updates do not need a writable binding. *)
 Definition update_home {review : traversal} (p : place) :=
   match review with TraceUpdates writable _ => writable (root p) | _ => True end.
 Definition permitted_update {review : traversal} p (old w : value) :=
   forall before after, old = VPtr before -> w = VPtr (Some after) -> O.whole p -> update_home p.
+
+Definition assignment_site {review : traversal} p :=
+  (O.whole p -> update_home p) /\
+  (tracking_updates = true -> NativeCxxValue.path p <> [PField F_values_]).
+Definition structure w :=
+  match w with VMap _ _ _ _ | VObj _ _ => True | _ => False end.
+Definition structural_site {review : traversal} b p w :=
+  b = true -> structure w -> assignment_site p.
 
 (* In the receiver inspection a successful read makes its place
    available to the continuation. Only structural replacements and
@@ -128,7 +136,7 @@ Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : b
 | MemberInit : forall p f w, constructor_place p -> explicit_member f = true ->
     member_initialized f w -> store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> at_store p b (changed old b w) ->
-    permitted_update p old w -> store_site fresh b p w
+    (permitted_update p old w /\ structural_site b p w) -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.
 
 (* The only possible calls in a reserve operand are the buffer
@@ -196,8 +204,15 @@ Definition unmarked_start c :=
 Definition ordinary_birth v c :=
   forall q, v = VPtr q -> match c with Load _ _ => False | _ => True end.
 
+Definition outside_builder v := forall fs, v <> VObj C_Builder fs.
+Definition tracked_birth v c := ordinary_birth v c /\ outside_builder v.
+
+Definition update_watch (choice : nat + (place -> value -> Prop)) : monitor :=
+  match choice with inl n => AfterPlacement n | inr allow => Reading allow end.
+
 Definition at_install K v k a (P : Prop) :=
   match watch, review with
+  | Reading _, TraceUpdates writable _ => P /\ (tracked_birth v (k (at_cell a)) -> writable a)
   | AfterPlacement _, TraceUpdates writable _ => P /\ (ordinary_birth v (k (at_cell a)) -> writable a)
   | AfterPlacement _, TraceExchange home => P /\ (container_value v -> unmarked_start (k (at_cell a)) -> home a)
   | BeforeEvidence, TraceAt seen _ _ => P /\ exists s, seen (Running (Begin v k) K s) /\ a = next s
@@ -362,6 +377,11 @@ Definition reviewed_at x :=
   | AfterPlacement _, TraceUpdates writable _ =>
       clear_at x /\ (forall v k K s, x = Running (Begin v k) K s ->
         ordinary_birth v (k (at_cell (next s))) -> writable (next s))
+  | Reading allow, TraceUpdates writable _ =>
+      (forall p k K s v, (x = Running (Load p k) K s \/ x = Running (Peek p k) K s) ->
+        fetch (memory s) p = Some v -> allow p v) /\
+      (forall v k K s, x = Running (Begin v k) K s ->
+        tracked_birth v (k (at_cell (next s))) -> writable (next s))
   | Reading allow, _ => forall p k K s v,
       (x = Running (Load p k) K s \/ x = Running (Peek p k) K s) ->
       fetch (memory s) p = Some v -> allow p v
@@ -381,7 +401,7 @@ Lemma operand_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
 Proof.
   unfold reviewed_at, at_read, at_operand, picking.
   intros p k K s v. destruct watch, review; try exact (fun _ _ C => C);
-    try solve [intros Seen Get H; apply H; exact (Seen p k K s v (or_introl eq_refl) Get)].
+    try solve [intros Seen Get H; apply H; first [exact (Seen p k K s v (or_introl eq_refl) Get)|exact (proj1 Seen p k K s v (or_introl eq_refl) Get)]].
   - intros Avoid Look [Ok | Sel]; [exact Ok|exact (False_rect _ (Avoid _ _ _ _ _ eq_refl Look Sel))].
   - intros [_ Ok] Look _. exact (Ok _ _ _ _ _ eq_refl Look).
   - intros [_ [_ Read]] Look H. apply H. intros a -> Home. exact (Read _ _ _ _ _ eq_refl Home Look).
@@ -391,7 +411,7 @@ Lemma operand_peek : forall p k K s v, reviewed_at (Running (Peek p k) K s) ->
   at_peek p (scoped K (peeked p v) (k v)) -> scoped K (peeked p v) (k v).
 Proof.
   intros * Seen Get H. unfold reviewed_at in Seen. unfold at_peek in H. destruct watch; try exact H.
-  destruct review; apply H; exists v; exact (Seen p k K s v (or_intror eq_refl) Get).
+  destruct review; apply H; exists v; first [exact (Seen p k K s v (or_intror eq_refl) Get)|exact (proj1 Seen p k K s v (or_intror eq_refl) Get)].
 Qed.
 Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
   at_begin (when_measuring (preparing (Automatic (next s) :: K) (k (at_cell (next s))))
@@ -410,6 +430,7 @@ Proof.
   unfold at_install, reviewed_at in *. destruct watch, review; try exact Start.
   - split; [exact Start|exists s; exact (conj (proj1 Review) eq_refl)].
   - split; [exact Start|exact (proj1 (proj2 Review) _ _ _ _ eq_refl)].
+  - split; [exact Start|exact (proj2 Review _ _ _ _ eq_refl)].
   - split; [exact Start|exact (proj2 Review _ _ _ _ eq_refl)].
 Qed.
 

@@ -9,4 +9,6 @@ Print Assumptions NativeUnrBufferUpdateLocals.typed_value
   NativeUnrBufferUpdateLocals.local_add
   NativeUnrBufferUpdateLocals.resolved_local
   NativeUnrBufferUpdateLocals.into_object
-  NativeUnrBufferUpdateLocals.own_cell.
+  NativeUnrBufferUpdateLocals.own_cell
+  NativeUnrBufferUpdateLocals.distinct_local
+  NativeUnrBufferUpdateLocals.separate_object.
