@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildKnown.
+Print Assumptions NativeUnrTableBuildKnown.known_entry
+  NativeUnrTableBuildKnown.representable_path
+  NativeUnrTableBuildKnown.known_query
+  NativeUnrTableBuildKnown.known_invoked.
