@@ -6,4 +6,5 @@ Print Assumptions NativeUnrTableFinishInvocation.plan_correct
   NativeUnrTableFinishInvocation.map_under_constraint
   NativeUnrTableFinishInvocation.finish_rest
   NativeUnrTableFinishInvocation.finish_live
-  NativeUnrTableFinishInvocation.finish_invoked.
+  NativeUnrTableFinishInvocation.finish_invoked
+  NativeUnrTableFinishInvocation.retained_run.

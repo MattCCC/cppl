@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableResident.
+Print Assumptions NativeUnrTableResident.dispatch_is_marked
+  NativeUnrTableResident.resident_client
+  NativeUnrTableResident.resident_text
+  NativeUnrTableResident.resident_member
+  NativeUnrTableResident.resident_join.

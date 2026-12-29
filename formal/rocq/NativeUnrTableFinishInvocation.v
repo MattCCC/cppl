@@ -26,6 +26,7 @@ From CppL Require Import NativeUnrTableNaturalInsert NativeUnrTableScaleMultiply
 From CppL Require Import NativeUnrTableScaleText NativeUnrTableSubtractCopy NativeUnrTableSubtractInvocation.
 From CppL Require NativeUnrTableRegistrationRange.
 From CppL Require Import NativeUnrTableFinishText.
+From CppL Require Import NativeUnrTableResident.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -96,36 +97,48 @@ Qed.
 
 (* Each member invocation borrows one table at the same address.
    The allocator clock of its temporary cells can advance. *)
-Inductive retains B addr base : forall m m' : nat, forall x es y, physical_path x es y -> Prop :=
+Inductive retains B addr base (A : state) (op part : nat) : forall m m' : nat, forall x es y, physical_path x es y -> Prop :=
 | no_table : forall m x es y (client : walk NativeUnrBufferEndpoint.point event non_table_step x es y),
-    retains B addr base m m x es y (physical_client _ _ _ client)
-| reads_table : forall m m' A op part x es y
+    retains B addr base A op part m m x es y (physical_client _ _ _ client)
+| reads_table : forall m m' x es y
     (call : walk segment event segment_step (AtSite (Site base addr A (State B m) op part) x) es
       (AtClient (Site base addr A (State B m') op part) y)),
-    m <= m' -> retains B addr base m m' x es y (physical_member _ _ _ _ _ call)
+    m <= m' -> retains B addr base A op part m m' x es y (physical_member _ _ _ _ _ call)
 | read_both : forall m t m' x es y fs z left right,
-    retains B addr base m t x es y left -> retains B addr base t m' y fs z right ->
-    retains B addr base m m' x (es ++ fs) z (physical_join _ _ _ _ _ left right).
+    retains B addr base A op part m t x es y left -> retains B addr base A op part t m' y fs z right ->
+    retains B addr base A op part m m' x (es ++ fs) z (physical_join _ _ _ _ _ left right).
 
-Lemma retained_clock : forall B addr base m f x es y path,
-  retains B addr base m f x es y path -> m <= f.
+Lemma retained_clock : forall B addr base A op part m f x es y path,
+  retains B addr base A op part m f x es y path -> m <= f.
 Proof. intros * Stages. induction Stages; lia. Qed.
 
+Lemma retained_run : forall B addr base A op part m f x es y path,
+  retains B addr base A op part m f x es y path ->
+  walk segment event resident_step
+    (AtClient (Site base addr A (State B m) op part) x) es
+    (AtClient (Site base addr A (State B f) op part) y).
+Proof.
+  intros * Run. induction Run.
+  - now apply resident_client.
+  - now apply resident_member.
+  - eapply resident_join; eassumption.
+Qed.
+
 Definition finish_run i u sigma own ret K M (plan : list request * (nat * ending rv))
-    B addr base m start initial :=
+    B addr base A op part m start initial :=
   let f := fst (snd plan) in let result := snd (snd plan) in
   exists es events final last,
     let target := (sigma,ends ret K (State M f) result) in
     let finish := response_point (actual i) sigma own final ret K result 0 in
     exists path : physical_path initial events finish,
-    retains B addr base m last initial events finish path /\ requests events = requests es /\ requests es = fst plan /\
+    retains B addr base A op part m last initial events finish path /\ requests events = requests es /\ requests es = fst plan /\
     through_call i start (table_reply i u) es target /\ client_at i finish target.
 
-Lemma prepend_finish : forall i u sigma own ret K M plan B addr base m t start initial d point es fs cost path,
-  retains B addr base m t initial fs point path -> requests fs = requests es -> requests es = cost ->
+Lemma prepend_finish : forall i u sigma own ret K M plan B addr base A op part m t start initial d point es fs cost path,
+  retains B addr base A op part m t initial fs point path -> requests fs = requests es -> requests es = cost ->
   through_call i start (table_reply i u) es d ->
-  finish_run i u sigma own ret K M plan B addr base t d point ->
-  finish_run i u sigma own ret K M (cost ++ fst plan,snd plan) B addr base m start initial.
+  finish_run i u sigma own ret K M plan B addr base A op part t d point ->
+  finish_run i u sigma own ret K M (cost ++ fst plan,snd plan) B addr base A op part m start initial.
 Proof.
   intros * First Paid SourceCost Source (more & events & h & last & walk & Walk & Bill & Exact & Trace & At).
   exists (es ++ more),(fs ++ events),h,last,(physical_join _ _ _ _ _ path walk).
@@ -135,15 +148,15 @@ Proof.
     |intros [Bad|Bad]; cbn [fst snd] in Bad; destruct (snd (snd plan)); discriminate].
 Qed.
 
-Lemma read_finish : forall i u sigma own ret K M plan B addr base m t start initial d point es fs path,
-  retains B addr base m t initial fs point path -> requests fs = [] -> requests es = [] ->
+Lemma read_finish : forall i u sigma own ret K M plan B addr base A op part m t start initial d point es fs path,
+  retains B addr base A op part m t initial fs point path -> requests fs = [] -> requests es = [] ->
   through_call i start (table_reply i u) es d ->
-  finish_run i u sigma own ret K M plan B addr base t d point ->
-  finish_run i u sigma own ret K M plan B addr base m start initial.
+  finish_run i u sigma own ret K M plan B addr base A op part t d point ->
+  finish_run i u sigma own ret K M plan B addr base A op part m start initial.
 Proof.
   intros * Walk Free Cost Source End.
   destruct plan as [asked result].
-  exact (prepend_finish _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] path
+  exact (prepend_finish _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] path
     Walk (eq_trans Free (eq_sym Cost)) Cost Source End).
 Qed.
 
@@ -159,7 +172,7 @@ Qed.
 
 (* Each dereference and increment uses the same donor. Appending only
    replaces the distinct vector at the head of the automatic storage. *)
-Lemma finish_rest : forall i u sigma own ret K M p q rhs x y g B (op part : nat) addr gen donor,
+Lemma finish_rest : forall i u sigma own ret K M p q rhs x y g B (op part : nat) A addr gen donor,
   let ps := enc_terms rhs in let n := List.length ps in
   let base := terms_member q in let stamped_base := stamped g base in
   let F := scale_stack p ret K in let body := finish_body p q in let after := finish_ret p q in
@@ -173,9 +186,9 @@ Lemma finish_rest : forall i u sigma own ret K M p q rhs x y g B (op part : nat)
   let initial := at_host i sigma own h cmd F in
   rhs = prefix ++ todo -> List.length prefix = index -> NativeCxxLogic.below m B ->
   client_at i initial start ->
-  finish_run i u sigma own ret K M (finish_plan (actual i) c rs todo (x+y)) B addr base m start initial.
+  finish_run i u sigma own ret K M (finish_plan (actual i) c rs todo (x+y)) B addr base A op part m start initial.
 Proof.
-  intros i u sigma own ret K M p q rhs x y g B op part addr gen donor ps n base stamped_base
+  intros i u sigma own ret K M p q rhs x y g B op part A addr gen donor ps n base stamped_base
     F body after Low Get Map Input Rows Fit X Y.
   assert (Len : n = List.length (cells donor)).
   { unfold n. rewrite <- Rows. apply NativeUnrTableInsert.rows_cells. }
@@ -212,7 +225,7 @@ Proof.
     { unfold rows_fit in Fit. apply every_forall in Fit.
       exact (proj1 (Forall_forall _ _) Fit _ (nth_error_In _ _ Row)). }
     set (rem := List.length todo).
-    destruct (range_read i u (State N c) sigma own h F N c T_terms ps g base B m op part addr gen donor
+    destruct (range_read i u A sigma own h F N c T_terms ps g base B m op part addr gen donor
       index node rem body after Len Source Bound Input Here At)
       as (fs & es & Walk & Defined & FreeF & FreeE & Run & Linked).
     eapply read_finish; [exact (reads_table _ _ _ _ _ _ _ _ _ _ _ Walk (Nat.le_succ_diag_r _))|exact FreeF|exact FreeE|exact Run|].
@@ -233,11 +246,11 @@ Proof.
         (State L f) (Normal (RVal VUnit)) (pair_cost c rs z) Before Linked Step)
         as (steps & events & nextH & Cost & Paid & Path & Through & Back).
       eapply (prepend_finish _ _ _ _ _ _ _ (finish_plan (actual i) f (store_pair rs ix z) todo (x+y)));
-        [exact (no_table _ _ _ _ _ _ _ Path)|exact (eq_trans Paid (eq_sym Cost))|exact Cost|exact Through|].
+        [exact (no_table _ _ _ _ _ _ _ _ _ _ Path)|exact (eq_trans Paid (eq_sym Cost))|exact Cost|exact Through|].
       pose proof (map_under_constraint p y M base ps g (advance_when z v) (store_pair rs ix z) f Low Map)
         as Stored.
       pose proof (NativeCxxLogic.below_later _ (S m) _ Bound (Nat.le_succ_diag_r _)) as Later.
-      destruct (range_continue i u (State L f) sigma own nextH F L f T_terms ps g base B (S m)
+      destruct (range_continue i u A sigma own nextH F L f T_terms ps g base B (S m)
         op part addr gen donor index node rem body after CNext Len Stored Later Input Here (or_introl eq_refl) Back)
         as (fs' & es' & Again & Safe & NoF & NoE & Continued & Client).
       eapply read_finish; [exact (reads_table _ _ _ _ _ _ _ _ _ _ _ Again (Nat.le_succ_diag_r _))|exact NoF|exact NoE|exact Continued|].
@@ -260,7 +273,8 @@ Definition finish_call i u sigma own h K M p q rhs x arg y ret D addr gen donor 
     let target := (sigma,ends ret K (State M f) result) in
     let finish := response_point (actual i) sigma own final ret K result 0 in
     exists path : physical_path initial events finish,
-    retains (memory (blocks D)) addr (terms_member q) (next (blocks D)) last initial events finish path /\
+    retains (memory (blocks D)) addr (terms_member q) (autos D) (operation D) (asked D)
+      (next (blocks D)) last initial events finish path /\
     requests events = requests es /\ requests es = fst plan /\
     through_call i origin (table_reply i u) es target /\ client_at i finish target /\
     charged (actual i) result (requests es) /\ finish_answer (kept_pairs rhs) (x+y) result /\
@@ -293,26 +307,26 @@ Proof.
   assert (Len : List.length (enc_terms rhs) = List.length (cells donor))
     by (rewrite <- Rows; apply NativeUnrTableInsert.rows_cells).
   set (B := memory (blocks D)). set (m := next (blocks D)).
-  destruct (range_begin i u (State L c) sigma own h' F L c T_terms (enc_terms rhs) g
+  destruct (range_begin i u (autos D) sigma own h' F L c T_terms (enc_terms rhs) g
       (terms_member q) B m (operation D) (asked D) addr gen donor division_scope scale_terms
       (finish_body p q) (finish_ret p q) (proj1 range_marks) Len Loaded Input Next) as
     (fs & es & _ & _ & No & Empty & Through & Begin & a & b & left & right & Split & Host & First & Past).
   assert (Run : finish_run i u sigma own ret K M (finish_plan (actual i) c [] rhs (x+y))
-    B addr (terms_member q) m origin initial).
-  { eapply read_finish; [exact (no_table _ _ _ _ _ _ _ Walk)|exact FFree|exact Free|exact Pre|].
+    B addr (terms_member q) (autos D) (operation D) (asked D) m origin initial).
+  { eapply read_finish; [exact (no_table _ _ _ _ _ _ _ _ _ _ Walk)|exact FFree|exact Free|exact Pre|].
     rewrite Split in No.
     assert (Read : walk NativeUnrBufferEndpoint.point event non_table_step
        (at_host i sigma own h' turns F) [Action Access] a).
     { econstructor; [exact Host|constructor]. }
     eapply read_finish with (t := m) (fs := [Action Access] ++ (left ++ right)).
     - eapply read_both with (t := m).
-      + exact (no_table _ _ _ _ _ _ _ Read).
+      + exact (no_table _ _ _ _ _ _ _ _ _ _ Read).
       + eapply read_both; [exact (reads_table _ _ _ _ _ _ _ _ _ _ _ First (Nat.le_refl _))|
           exact (reads_table _ _ _ _ _ _ _ _ _ _ _ Past (Nat.le_refl _))].
     - exact No.
     - exact Empty.
     - exact Through.
-    - pose proof (finish_rest i u sigma own ret K M p q rhs x y g B (operation D) (asked D) addr gen donor
+    - pose proof (finish_rest i u sigma own ret K M p q rhs x y g B (operation D) (asked D) (autos D) addr gen donor
         Low Get Map Input Rows Fit X Y rhs [] 0 h' c 0 [] m eq_refl eq_refl Bound) as Tail.
       replace (List.length rhs) with (List.length (enc_terms rhs)) in Tail
         by (unfold enc_terms; apply length_map).
@@ -321,7 +335,7 @@ Proof.
   destruct (plan_correct (actual i) rhs (x+y) c []) as [Charge Outcome].
   assert (Live : natural_table T_terms (after_reads D last) addr gen donor keys).
   { split; [exact Order|]. split; [exact Key|]. split; [exact Input|]. split; [exact Indexed|].
-    exact (NativeCxxLogic.below_later _ _ _ Bound (retained_clock _ _ _ _ _ _ _ _ _ Kept)). }
+    exact (NativeCxxLogic.below_later _ _ _ Bound (retained_clock _ _ _ _ _ _ _ _ _ _ _ _ Kept)). }
   exists trace,events,final,last,path.
   split; [exact Kept|]. split; [exact Same|]. split; [exact Exact|]. split; [exact Real|].
   split; [exact Linked|]. split; [rewrite Exact; exact Charge|].

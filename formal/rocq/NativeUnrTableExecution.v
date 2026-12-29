@@ -98,21 +98,9 @@ Proof.
       exact (conj eq_refl (conj Enter (conj ContextAt (conj Clock (conj eq_refl (conj Body Leave)))))).
 Qed.
 
+From CppL Require NativeUnrTableResident.
 Lemma dispatched_table : forall s p w x, dispatch_site s p = Some (w,x) -> at_table p = true.
-Proof.
-  intros s p w initial Dispatch. destruct p as [E [sigma [c K own h| | |]]]; try discriminate.
-  destruct c; try discriminate.
-  lazymatch goal with j : BinNums.positive |- _ =>
-    repeat match goal with
-    | H : context [dispatch_site _ (_,(_,H.PRunning (Invoke ?id _ _) _ _ _))] |- _ =>
-      let rec split_id x :=
-        first [is_var x; destruct x; try discriminate Dispatch |
-          lazymatch x with BinNums.xI ?a => split_id a | BinNums.xO ?a => split_id a end] in
-      split_id id
-    end
-  end.
-  all: reflexivity.
-Qed.
+Proof. exact NativeUnrTableResident.dispatch_is_marked. Qed.
 
 (* The first event of a marked call belongs to the table machine. *)
 Theorem physical_head : forall p es q, physical_path p es q ->

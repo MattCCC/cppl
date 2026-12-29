@@ -29,6 +29,7 @@ From CppL Require Import NativeUnrTableFinishText.
 From CppL Require Import NativeUnrTableBuildText NativeUnrTableFinishInvocation
   NativeUnrTableRegistrationOwnership NativeUnrTableSubtractRelease.
 From CppL Require NativeKernelOrderedTableRemovePure NativeUnrTableRegistrationReads.
+From CppL Require Import NativeUnrTableResident.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -82,8 +83,12 @@ Definition difference_consumed E full slot t z a r initial events ready
   let D := difference_store full slot t in let addr := difference_slot full in
   difference_installed E full slot t z /\
   exists last,
-    retains (memory (blocks D)) addr (terms_member (difference_at a)) (next (blocks D)) last
+    retains (memory (blocks D)) addr (terms_member (difference_at a))
+      (autos D) (operation D) (asked D) (next (blocks D)) last
       initial events ready path /\
+    walk segment event resident_step
+      (AtClient (stored_at (terms_member (difference_at a)) addr D) initial) events
+      (AtClient (stored_at (terms_member (difference_at a)) addr (after_reads D last)) ready) /\
     released E (after_reads D last) addr t (NativeUnrTableRegistrationReads.outcome_of r).
 
 (* From the success of #462 to either exit from #460. The #463
@@ -143,7 +148,14 @@ Proof.
   { apply keep_course; [eapply course_app; [exact (proj1 Pre)|exact (proj1 Done)]|
       intros [Bad|Bad]; destruct result; discriminate]. }
   split; [exact Seen|]. split; [rewrite Spent; exact Charge|]. split; [exact Answer|].
-  split; [exact Move|]. exists last. split.
-  - eapply read_both; [constructor|]. eapply read_both; [exact Borrow|constructor].
+  split; [exact Move|]. exists last.
+  set (D := difference_store full slot t). set (addr := difference_slot full).
+  assert (Kept : retains (memory (blocks D)) addr (terms_member (difference_at a))
+      (autos D) (operation D) (asked D) (next (blocks D)) last _ _ _
+      (physical_join _ _ _ _ _ (physical_client _ _ _ Walk)
+        (physical_join _ _ _ _ _ path (physical_client _ _ _ Exit)))).
+  { eapply read_both; [constructor|]. eapply read_both; [exact Borrow|constructor]. }
+  split;[exact Kept|]. split.
+  - exact (retained_run _ _ _ _ _ _ _ _ _ _ _ _ Kept).
   - exact (release_result _ _ _ _ _ _ _ Live Stored).
 Qed.
