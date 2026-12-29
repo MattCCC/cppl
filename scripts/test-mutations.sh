@@ -11,8 +11,9 @@
 # and thrown away. Build failures and timeouts are errors, not kills: only a
 # genuine test failure counts as catching a mutation.
 #
-# Usage: scripts/test-mutations.sh [--only <name>]... [--shard <k>/<n>] [--jobs <n>] [--list]
-#                                   [--reuse <run directory>] [--check-anchors] [--coq-replay | --proof-system]
+# Usage: scripts/test-mutations.sh [--only <name>]... [--shard <k>/<n>] [--changed-since <commit>]
+#                                   [--jobs <n>] [--list] [--reuse <run directory>] [--check-anchors]
+#                                   [--coq-replay | --proof-system]
 # --proof-system selects all native kernel mutations (including multiline
 # replacements) and requires each one to be caught, without exemptions.
 #
@@ -21,6 +22,10 @@
 # --shard k/n selects every n-th entry from the k-th on, as --only would: n runs,
 # each in a run directory of its own, cover every entry between them and can
 # run side by side.
+# --changed-since <commit> selects, as --only would, the entries the change since
+# that commit may have touched: those of a changed file, those whose own line
+# changed and those that name a changed test (scripts/mutations/changed.sh).
+# With --list it prints them. It is for the work between two whole runs.
 # --coq-replay selects the optional extracted checker instead of the native
 # compiler. The ordinary anchor check covers both without requiring Coq.
 #
@@ -86,6 +91,11 @@ replay_mutations=$(table replay)
 # shellcheck source=scripts/mutations/multiline.sh
 source scripts/mutations/multiline.sh
 
+# changed_entries <commit>: the entries a change since that commit may have
+# touched, for --changed-since.
+# shellcheck source=scripts/mutations/changed.sh
+source scripts/mutations/changed.sh
+
 # A mutation whose removal leaves externally observable behavior
 # indistinguishable: the same refusal, the same termination, no crash, and no
 # proof that was not there before.
@@ -118,6 +128,7 @@ replay=OFF
 proof_system=0
 reuse=""
 shard=""
+changed_since=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --only) only+=("$2"); shift 2 ;;
@@ -128,6 +139,7 @@ while [ $# -gt 0 ]; do
         --proof-system) proof_system=1; shift ;;
         --reuse) reuse="$2"; shift 2 ;;
         --shard) shard="$2"; shift 2 ;;
+        --changed-since) changed_since="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -156,6 +168,28 @@ if [ "$proof_system" -eq 1 ]; then
         case "$(multiline_file "$entry")" in kernel/*) only+=("$entry") ;; esac
     done
     [ ${#only[@]} -gt 0 ] || exit 2
+    if [ "$list_only" -eq 1 ]; then
+        printf '%s\n' "${only[@]}"
+        exit 0
+    fi
+fi
+
+if [ -n "$changed_since" ]; then
+    if [ ${#only[@]} -ne 0 ] || [ -n "$shard" ] || [ "$replay" = ON ]; then
+        echo "--changed-since cannot be combined with --only, --shard, --proof-system or --coq-replay" >&2
+        exit 2
+    fi
+    if ! git rev-parse --verify --quiet "$changed_since^{commit}" > /dev/null; then
+        echo "--changed-since takes a commit: $changed_since" >&2
+        exit 2
+    fi
+    while IFS= read -r entry; do
+        [ -n "$entry" ] && only+=("$entry")
+    done < <(changed_entries "$changed_since" | grep -Fxf <(all_names) || true)
+    if [ ${#only[@]} -eq 0 ]; then
+        echo "no entry is touched by the change since $changed_since" >&2
+        exit 0
+    fi
     if [ "$list_only" -eq 1 ]; then
         printf '%s\n' "${only[@]}"
         exit 0

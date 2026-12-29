@@ -212,6 +212,7 @@ happens to fail.
 make test-mutations JOBS=4                               # every entry
 scripts/test-mutations.sh --only hypothesis-scope --only substitution-capture
 scripts/test-mutations.sh --shard 2/3 --jobs 2           # the second third of the entries
+scripts/test-mutations.sh --changed-since HEAD~5          # the entries a change may have touched
 scripts/test-mutations.sh --list                         # every entry's name
 scripts/test-mutations.sh --check-anchors                # every anchor, nothing built
 ```
@@ -228,6 +229,16 @@ scripts/test-mutations.sh --check-anchors                # every anchor, nothing
   own: `n` runs, started side by side and each in its own run directory, cover
   every entry between them in a fraction of the time one run takes. Each
   checks the tests of its own entries green before it starts.
+- `--changed-since <commit>` runs the entries the change since that commit may
+  have touched, a run of minutes where the whole one takes hours: the entries
+  of every changed file, the entries whose own line in a table changed or is
+  new, and the entries that name a changed test — its script or source, a
+  scenario, or a fixture a test script names. Uncommitted and untracked files
+  count as changed, and `--list` prints the selection without building. It is
+  the run for the work between two whole runs and does not replace one: a
+  change of one file can make a check of another file redundant without
+  touching that file, its entry or its tests, and only a whole run finds the
+  entry that then survives. A whole run stays the rule before a release.
 - Bound a run as every test is bounded, so a mutation that goes wrong cannot
   exhaust the machine: `bash tests/support/bounded.sh scripts/test-mutations.sh`.
 - Artifacts are kept under `build/mutations/run-*`: each entry's diff, build log
