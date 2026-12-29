@@ -839,6 +839,7 @@ trust-layers-json	compiler/driver/src/trust_report.cpp	json.string(detail::kProo
 trust-layers-text	compiler/driver/src/trust_report_text.cpp	<< kProofAuthority <<	<< "solver" <<	^e2e_trust_report_json$
 lsp-current-compile	src/lsp/src/server.cpp	pending == pending_compiles_.end() || pending->second != result.revision	pending == pending_compiles_.end()	^lsp_server_test$
 lsp-clear-verdict-on-edit	src/lsp/src/document.cpp	verified_version_.reset();	verified_version_ = version;	^lsp_document_test$
+lsp-compile-thread-stack	src/lsp/src/compile_thread.cpp	int error = pthread_attr_setstacksize(&attributes, kCompileStack);	int error = 0;	^lsp_workspace_index_test$
 diagnostic-trusted-premises	compiler/obligations/src/status.cpp	failure.offered_trusted_laws.push_back(premise.name);	failure.offered_trusted_laws.push_back(premise.name.substr(0, 0));	^negative_counterexamples$
 diagnostic-closed-collections	compiler/automation/src/evidence.cpp	search->closed_collections = refuted->closed;	search->closed_collections = false;	^negative_counterexamples$
 diagnostic-range-least	compiler/obligations/src/definedness_diagnostics.cpp	kernel::describe(least(integer))	kernel::describe(greatest(integer))	^negative_signed_arithmetic$

@@ -2,6 +2,7 @@
 
 #include "cppl/clang/editor.hpp"
 #include "cppl/lsp/compile_commands.hpp"
+#include "cppl/lsp/compile_thread.hpp"
 #include "cppl/lsp/protocol.hpp"
 #include "cppl/source/location.hpp"
 
@@ -16,7 +17,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -157,7 +157,7 @@ class WorkspaceIndex {
     bool look_now_ = false;
     bool stopping_ = false;
     // Last, so that it starts once everything it uses exists.
-    std::thread thread_;
+    CompileThread thread_;
 };
 
 } // namespace cppl::lsp

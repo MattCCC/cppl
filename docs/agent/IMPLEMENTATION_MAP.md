@@ -2276,7 +2276,10 @@ together they are the premise at issue.
    C++L names a declaration is recorded by elaboration as an
    `elaboration::ResolvedName`. References find it from that record, in open
    documents and, through the workspace index, in files on disk
-   (`ARCH-LSP-009`, `tests/unit/lsp_workspace_index_test.cpp`). A new C++L
+   (`ARCH-LSP-009`, `tests/unit/lsp_workspace_index_test.cpp`). A new thread
+   of the server that compiles is an `lsp::CompileThread`
+   (`src/lsp/src/compile_thread.cpp`), never a `std::thread`, so that it has
+   the compiler's stack (`ARCH-LSP-011`, the same test). A new C++L
    word is added to SPEC.md and to `frontend::cppl_words`
    (`compiler/frontend/src/words.cpp`) alike, which
    `tests/unit/words_test.cpp` checks, so that a rename never writes it inside

@@ -1,6 +1,7 @@
 add_library(cppl_lsp STATIC
     src/buffer_lint.cpp
     src/compile_commands.cpp
+    src/compile_thread.cpp
     src/completion.cpp
     src/decomposition_view.cpp
     src/document.cpp
@@ -27,6 +28,7 @@ add_library(cppl_lsp STATIC
     src/verification.cpp
     include/cppl/lsp/buffer_lint.hpp
     include/cppl/lsp/compile_commands.hpp
+    include/cppl/lsp/compile_thread.hpp
     include/cppl/lsp/completion.hpp
     include/cppl/lsp/decomposition_view.hpp
     include/cppl/lsp/diagnostic_codes.hpp

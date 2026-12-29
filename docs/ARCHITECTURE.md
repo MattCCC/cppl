@@ -3863,6 +3863,16 @@ for nothing written is not reported, never approximated.
 never contributes a diagnostic, so it cannot report a program the compiler
 accepts as wrong or the reverse.
 
+The compile of a buffer runs on a thread of the server's own, and so do the
+compiles of the workspace index and of a rename's check. The compiler reads a
+body with recursion as deep as the body is long, and its limits on a body are
+those the stack of a process's first thread carries. A platform may give a
+later thread a sixteenth of that stack.
+
+**[ARCH-LSP-011]** A thread of the server that compiles is started with the
+stack the compiler has (`lsp::CompileThread`). A body the compiler takes never
+ends the server.
+
 Each document is read with the flags its build compiles it with. The server
 takes them from the nearest `compile_commands.json` (`lsp::CompileCommands`)
 and adds its own `--clang-arg` flags after them.

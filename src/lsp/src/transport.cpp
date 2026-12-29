@@ -1,6 +1,7 @@
 #include "cppl/lsp/transport.hpp"
 
 #include "cppl/json/json.hpp"
+#include "cppl/lsp/compile_thread.hpp"
 #include "cppl/lsp/server.hpp"
 #include "cppl/lsp/workspace_index.hpp"
 #include "transport_dispatcher.hpp"
@@ -364,7 +365,7 @@ class CompileWorker {
     std::map<std::string, Waiting> waiting_;
     bool stopping_ = false;
     // Last, so that it starts once everything it uses exists.
-    std::thread thread_;
+    CompileThread thread_;
 };
 
 // What the reader thread and the loop share. The reader may outlive the loop

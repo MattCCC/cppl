@@ -3,6 +3,7 @@
 #include "cppl/diagnostics/diagnostic.hpp"
 #include "cppl/frontend/syntax.hpp"
 #include "cppl/frontend/token.hpp"
+#include "cppl/lsp/compile_thread.hpp"
 #include "cppl/lsp/editor_view.hpp"
 #include "cppl/lsp/position.hpp"
 #include "cppl/lsp/protocol.hpp"
@@ -220,13 +221,13 @@ std::optional<std::string> changes_names(const std::vector<RewrittenFile>& files
     };
     const std::size_t readers = std::max<std::size_t>(1, std::thread::hardware_concurrency() / 2);
     const std::size_t helpers = std::max<std::size_t>(1, std::min(readers, files.size())) - 1;
-    std::vector<std::thread> workers;
+    std::vector<CompileThread> workers;
     workers.reserve(helpers);
     for (std::size_t helper = 0; helper < helpers; ++helper) {
         workers.emplace_back(work);
     }
     work();
-    for (std::thread& worker : workers) {
+    for (CompileThread& worker : workers) {
         worker.join();
     }
     for (std::optional<std::string>& why : found) {

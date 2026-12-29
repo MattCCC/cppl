@@ -444,3 +444,25 @@ CPPL_TEST(the_workspace_is_each_folder_the_client_opened_or_else_its_root) {
         std::string("from_second@b.cpp"));
     CPPL_CHECK(symbols_after_initialize(R"({"rootUri":null})", "from_").empty());
 }
+
+// A body the compiler reads is one the index reads: a thread that compiles has
+// the compiler's stack, whatever the platform gives a thread by default.
+CPPL_TEST(a_long_body_is_read_on_a_thread_with_the_compilers_stack) {
+    const cppl::driver::ScratchDirectory scratch;
+    const std::filesystem::path root = scratch.path() / "project";
+    constexpr std::size_t kStatements = 20;
+    for (const std::string name : {"first_long", "second_long"}) {
+        std::string text = "verified unsigned " + name + "()\n    ensures (result == " + std::to_string(kStatements) +
+                           "u)\n{\n    unsigned x = 0u;\n";
+        for (std::size_t statement = 0; statement < kStatements; ++statement) {
+            text += "    x = x + 1u;\n";
+        }
+        write(root / (name + ".cpp"), text + "    return x;\n}\n");
+    }
+    WorkspaceIndex::Options threaded = options();
+    threaded.threads = 2;
+    WorkspaceIndex index({root}, threaded);
+    CPPL_CHECK(index.wait_until_current(kIndexed));
+    CPPL_CHECK_EQ(sorted_names(index.symbols("_long", 10)),
+                  std::string("first_long@first_long.cpp second_long@second_long.cpp"));
+}

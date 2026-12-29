@@ -1875,7 +1875,9 @@ syntax and declarations (see "Completion" and "Hover").
 ### Responsiveness
 
 A compile runs on a thread of its own, so the server answers requests while one
-runs.
+runs. That thread, and each thread of the workspace index or of a rename's
+check, has the stack the compiler has, so a body `cppl` takes never ends the
+server (`ARCH-LSP-011`).
 
 - **When compiles run.** A document is compiled as soon as it opens. A change
   is compiled once typing has paused for 300 ms, and a later change replaces

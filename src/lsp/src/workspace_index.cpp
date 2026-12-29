@@ -5,6 +5,7 @@
 #include "cppl/driver/options.hpp"
 #include "cppl/elaboration/elaborate.hpp"
 #include "cppl/lsp/compile_commands.hpp"
+#include "cppl/lsp/compile_thread.hpp"
 #include "cppl/lsp/editor_view.hpp"
 #include "cppl/lsp/position.hpp"
 #include "cppl/lsp/proof_names.hpp"
@@ -378,13 +379,13 @@ void WorkspaceIndex::read_all(
         }
     };
     const std::size_t helpers = std::min(readers(options_.threads), stale.size()) - 1;
-    std::vector<std::thread> workers;
+    std::vector<CompileThread> workers;
     workers.reserve(helpers);
     for (std::size_t helper = 0; helper < helpers; ++helper) {
         workers.emplace_back(work);
     }
     work();
-    for (std::thread& worker : workers) {
+    for (CompileThread& worker : workers) {
         worker.join();
     }
 }
