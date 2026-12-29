@@ -58,7 +58,7 @@ From CppL Require NativeUnrBufferClosures NativeUnrBufferActive LinearConsistenc
 Local Abbreviation route := (@NativeUnrBufferClosures.in_frames unobserved ClientRegion).
 Local Abbreviation staged i sigma own h x :=
   ((actual i,(sigma,replay own h x)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Opaque NativeUnrMarks.table_here NativeUnrMarks.declared_class NativeUnrMarks.table_entry
   NativeUnrMarks.given_here NativeUnrMarks.iterator_here NativeCxxInteger.convert.

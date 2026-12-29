@@ -54,7 +54,7 @@ Local Opaque NativeUnrMarks.table_here NativeUnrMarks.declared_class NativeUnrMa
   NativeUnrMarks.given_here NativeUnrMarks.iterator_here NativeCxxInteger.convert.
 
 
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 (* The projected WP records the unsuspended body. Drop exactly the
    already replayed events, recovering the remaining local stack. *)
 Lemma body_remainder : forall i pi k K d pre rest z here,

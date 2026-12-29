@@ -128,7 +128,7 @@ Definition scans E h q ix z ns r after :=
     NativeCxxLogic.gives M extra (V_wide x) /\ fits_wide x /\
     fetch M p = Some (enc_expression [(ix,z)] 0) /\
     ns = (next frame,0,entry_need)::fst (fst res) /\ r = snd res /\
-    table_path E 459 (argument_code a p extra) (State M n) ns (snd (fst res)) r /\
+    @table_path_in Coefficients E 459 (argument_code a p extra) (State M n) ns (snd (fst res)) r /\
     truns E kernel_special (TRunning (open_cursor q TResume read_into) [] (with_client frame h))
       events [read_note E (next frame)] (lands TReturn [] after (read_reply E (next frame) ix z)) /\
     requests events = [(next frame,0,entry_need)] /\

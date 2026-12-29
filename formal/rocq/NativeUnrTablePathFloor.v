@@ -184,17 +184,17 @@ Proof.
   4: floor_pair E digit (span_value false w s fw fs) (Semantics.modulus w).
   3,6: apply resting.
   2,4: intros t Same ret; expose_source; refine (passage_join E [] _ _ [] _
-       (modulus_passage E t _ _ _ (eq_trans (f_equal (fun H => fetch H (target_place p)) Same) Target)
+       (@modulus_passage ClientOnly E t _ _ _ (eq_trans (f_equal (fun H => fetch H (target_place p)) Same) Target)
           Width _ K) _); cbn [ends]; expose_source;
        rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Mod)); apply resting.
   1,2: intro ret; expose_source; apply pass_order; intro inner; cbv beta.
   1: limit_operands E inner (Semantics.max_int w s) (Semantics.min_int fw fs).
   3: limit_operands E inner (Semantics.max_int fw fs) (Semantics.min_int w s).
   1,3: constructor; [|constructor;[|constructor]]; intro k; expose_source.
-  1: limit_read (maximum_passage E (State M (S (S c))) _ _ _ Target Width).
-  1: limit_read (minimum_passage E (State M (S (S c))) _ _ _ From Source).
-  1: limit_read (maximum_passage E (State M (S (S c))) _ _ _ From Source).
-  1: limit_read (minimum_passage E (State M (S (S c))) _ _ _ Target Width).
+  1: limit_read (@maximum_passage ClientOnly E (State M (S (S c))) _ _ _ Target Width).
+  1: limit_read (@minimum_passage ClientOnly E (State M (S (S c))) _ _ _ From Source).
+  1: limit_read (@maximum_passage ClientOnly E (State M (S (S c))) _ _ _ From Source).
+  1: limit_read (@minimum_passage ClientOnly E (State M (S (S c))) _ _ _ Target Width).
   1,2: cbv beta iota delta [sequel read NativeUnrLibrary.done binary integer].
   1: rewrite (NativeKernelSpanArithmetic.span_subtract w s fw fs Width Source).
   2: rewrite (NativeKernelSpanArithmetic.span_subtract fw fs w s Source Width).

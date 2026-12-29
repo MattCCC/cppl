@@ -1024,7 +1024,7 @@ Proof.
     (at_host i sigma own (at_clock saved d) (k (RVal (VIter (stamped vg (vars a)) (List.length (rows vt))))) O)).
   { eapply physical_join; [exact (physical_client _ _ _ StartPath)|].
     rewrite NativeUnrTableInsert.rows_cells. exact (physical_member _ _ _ _ _ Segment). }
-  assert (Arrived : forall fs node, walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP
+  assert (Arrived : forall fs node, walk NativeUnrBufferEndpoint.point event non_table_step
     (at_host i sigma own (at_clock saved d) (k (RVal (VIter (stamped vg (vars a)) (List.length (rows vt))))) O)
     fs node -> exists ns steps, (((history ++ es) ++ more) ++ fs) = history ++ ns /\
       physical_path (at_host i sigma own h cmd K) steps node /\ requests steps = requests ns).

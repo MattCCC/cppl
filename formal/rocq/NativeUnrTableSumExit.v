@@ -143,7 +143,7 @@ Lemma leave_after_scan : forall i u sigma own h M a g rs n c ty sum this ret K o
     sum_outcome (zero && negb (Z.leb c 0)) out /\
     NativeUnrTableStack.charged (actual i) out (requests (es ++ more)) /\
     requests more = requests events /\
-    walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP before events ready /\
+    walk NativeUnrBufferEndpoint.point event non_table_step before events ready /\
     through_call i origin (table_reply i u) (es ++ more) target /\ client_at i ready target.
 Proof.
   intros * Fit Step Cost Trace At. unfold test_passed in Step.

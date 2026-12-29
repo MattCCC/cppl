@@ -434,7 +434,7 @@ Definition repeated_attempt i origin a pending D m slot gen vt cq gq t w s x y C
     let cmd := vars_call a (at_cell idx) (at_cell addr) k in
     let here := at_host i sigma own h cmd K in
     requests events = requests trace /\
-    walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP initial events here /\
+    walk NativeUnrBufferEndpoint.point event non_table_step initial events here /\
     client_at i here (sigma,Running cmd K (State M c)) /\ variable_link a M D m slot gen vt /\
     fetch M (at_cell a) = Some (VObj C_Builder fields) /\ fetch M (at_cell addr) = Some (enc_typed w s u) /\
     emplace_reply i origin plan (history ++ trace) sigma own h k K M c
@@ -681,7 +681,7 @@ Local Ltac advance :=
   refine (pass_control _ _ _ _ _ _ _ _);
     [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|].
 
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 Lemma index_passage : forall E a n w s x y L r N key_at key d z vg k K resume selected ix,
   let start := S (S n) in

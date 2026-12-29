@@ -97,7 +97,7 @@ Qed.
 (* Each member invocation borrows one table at the same address.
    The allocator clock of its temporary cells can advance. *)
 Inductive retains B addr base : forall m m' : nat, forall x es y, physical_path x es y -> Prop :=
-| no_table : forall m x es y (client : walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP x es y),
+| no_table : forall m x es y (client : walk NativeUnrBufferEndpoint.point event non_table_step x es y),
     retains B addr base m m x es y (physical_client _ _ _ client)
 | reads_table : forall m m' A op part x es y
     (call : walk segment event segment_step (AtSite (Site base addr A (State B m) op part) x) es
@@ -301,7 +301,7 @@ Proof.
     B addr (terms_member q) m origin initial).
   { eapply read_finish; [exact (no_table _ _ _ _ _ _ _ Walk)|exact FFree|exact Free|exact Pre|].
     rewrite Split in No.
-    assert (Read : walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP
+    assert (Read : walk NativeUnrBufferEndpoint.point event non_table_step
        (at_host i sigma own h' turns F) [Action Access] a).
     { econstructor; [exact Host|constructor]. }
     eapply read_finish with (t := m) (fs := [Action Access] ++ (left ++ right)).

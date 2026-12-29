@@ -3,6 +3,8 @@ Print Assumptions NativeUnrTableExecution.relay_fault
   NativeUnrTableExecution.cursor_fault
   NativeUnrTableExecution.text_returns
   NativeUnrTableExecution.member_returns
+  NativeUnrTableExecution.dispatched_table
+  NativeUnrTableExecution.physical_head
   NativeUnrTableExecution.client_defined
   NativeUnrTableExecution.physical_defined
   NativeUnrTableExecution.resumed_client

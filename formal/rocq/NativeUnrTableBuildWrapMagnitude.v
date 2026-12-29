@@ -118,7 +118,7 @@ Proof.
   destruct (mag_run E M n q x y Before X Y) as (a & b & d & Later & Run).
   assert (Path : table_path E 497 (mag_args x y q) (State (mag_pair q 0 0 M) n) []
       (State (mag_pair q a b M) d) (Normal (RVal VUnit))).
-  { intros k K. apply passage_call; [intros; apply outside_number; reflexivity|exact Run]. }
+  { intros k K. apply passage_call; [reflexivity|exact Run]. }
   destruct (NativeKernelTypes.divide_magnitudes_spec (NativeUnrRun.choosing_as E)
     _ _ x y M n q (S q)
     (fun s r => exists f, s = State (mag_pair q (x/y) (x mod y) M) f /\ r = RVal VUnit)

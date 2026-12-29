@@ -33,7 +33,7 @@ Local Abbreviation range_loop := (NativeUnrSource.turns_over 123 125).
 Local Abbreviation point := NativeUnrBufferEndpoint.point.
 Inductive physical_path : point -> list event -> point -> Prop :=
 | physical_client : forall p es q,
-    walk point event NativeUnrBufferEndpoint.stepP p es q -> physical_path p es q
+    walk point event non_table_step p es q -> physical_path p es q
 | physical_member : forall s p es s' q,
     walk segment event segment_step (AtSite s p) es (AtClient s' q) -> physical_path p es q
 | physical_join : forall p es q fs r,
@@ -121,7 +121,7 @@ Lemma loaded_map : forall i sigma own h K M c T rs g p k,
   let cmd := Load p k in let ready := k (map_value T rs) in
   map_at T rs g (State M c) p ->
   client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K (State M c)) ->
-  NativeUnrBufferEndpoint.stepP (at_host i sigma own h cmd K) =
+  non_table_step (at_host i sigma own h cmd K) =
     Some (Action Access, at_host i sigma own h ready K) /\
   (forall a, stepping i a (sigma,Running cmd K (State M c)) =
     Some (Action Access,(sigma,Running ready K (State M c)))) /\
@@ -135,7 +135,8 @@ Proof.
   { intros E pick. unfold cmd. cbn [NativeUnrMachine.step NativeUnrMachine.perform]. rewrite Read. reflexivity. }
   destruct (host_head _ _ _ _ _ _ _ _ _ _ _ Plain Fixed At) as (h' & Step & Rest).
   assert (h' = h).
-  { unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace,cmd in Step.
+  { apply non_table_step_exact in Step as [_ Step].
+    unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace,cmd in Step.
     cbn [fst snd NativeUnrBufferHost.pstep NativeUnrBufferHost.pperform] in Step.
     destruct (NativeUnrBufferHost.whole own p); [discriminate|].
     destruct (resolve _ own h p) as [l|]; [|discriminate].
@@ -164,7 +165,7 @@ Theorem range_begin : forall i u (A : state) sigma own h K M c T rs g p B (m op 
     client_at i (at_host i sigma own h run K) finish /\
     exists first past begin_events end_events,
       fs = Action Access :: begin_events ++ end_events /\
-      NativeUnrBufferEndpoint.stepP (at_host i sigma own h cmd K) = Some (Action Access,first) /\
+      non_table_step (at_host i sigma own h cmd K) = Some (Action Access,first) /\
       walk segment event segment_step (AtSite s first) begin_events (AtClient s past) /\
       walk segment event segment_step (AtSite s past) end_events (AtClient s (at_host i sigma own h run K)).
 Proof.
@@ -174,7 +175,7 @@ Proof.
   destruct range_marks as (_ & _ & First & Past & Star & Next).
   set (k := fun it => Invoke 134 [RLoc p] (fun last => range_loop n it last body ret)).
   set (beg := Invoke 133 [RLoc p] k).
-  assert (Head : NativeUnrBufferEndpoint.stepP (at_host i sigma own h cmd K) =
+  assert (Head : non_table_step (at_host i sigma own h cmd K) =
       Some (Action Access, at_host i sigma own h beg K) /\
     (forall a, stepping i a start = Some (Action Access,(sigma,Running beg K (State M c)))) /\
     client_at i (at_host i sigma own h beg K) (sigma,Running beg K (State M c))).

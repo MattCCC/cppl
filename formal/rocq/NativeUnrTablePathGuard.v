@@ -44,7 +44,7 @@ Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
 Local Abbreviation frame_heap a M n := (memory (frame_at a M n true)).
 Local Abbreviation anchored n K := (In (S n) (NativeUnrBufferStack.automatics K)).

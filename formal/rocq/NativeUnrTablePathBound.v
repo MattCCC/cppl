@@ -45,7 +45,7 @@ Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 Local Abbreviation active n ix M :=
   (State ((n%nat,Cell 1 (enc_expression [(ix,1%Z)] 0)) :: M) (S (S (S n%nat)))).
@@ -389,9 +389,10 @@ Proof.
   split; [exact Back|]. split; [exact Walk455|]. split; [exact Schedule|]. split; [exact Terms|].
   assert (Across : followed first ((past ++ es) ++ ns)
     (response_point (actual i) tau own (replaced a cl d entry) k K r 0)).
-  { destruct Walk455 as (_ & steps & Walked & Paid).
-    exact (follow_part _ _ _ _ _ _ (follow_client _ _ _ _ _ Prior Walk)
-      (physical_client _ _ _ Walked) Paid). }
+  { pose proof (bound_complete (actual i) M f a ty w s ix h g cs Low Old Ty Apart OK Fit) as Complete.
+    destruct (projected_members i sigma own entry 455 _ k K _ _ ns tau _ r
+      ltac:(vm_compute;reflexivity) Complete Seen Walk455) as (events & Walked & Paid).
+    exact (follow_part _ _ _ _ _ _ (follow_client _ _ _ _ _ Prior Walk) Walked Paid). }
   split; [exact Across|]. split.
   { apply Finish; [apply keep_course; [exact Return|destruct r; intros [Bad|Bad]; discriminate]|destruct r; exact Slot]. }
   split; [exact Post|]. destruct r as [value|err]; [|exact Result].

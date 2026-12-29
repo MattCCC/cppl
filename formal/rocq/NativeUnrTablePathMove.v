@@ -31,7 +31,7 @@ Local Open Scope nat_scope.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
 

@@ -87,7 +87,7 @@ Lemma static_multiply : forall upper E M clock n a p donor known c f b lo hi x N
 Proof.
   intros * Below Old Get Left Right X Lo Hi Put.
   assert (Range : fits_wide y) by (unfold y,bound_from; destruct (Z.leb 0 x),upper; assumption).
-  pose proof (multiply_reference E M (S clock) out (V_wide 0) 0 x y N
+  pose proof (@multiply_reference ClientOnly E M (S clock) out (V_wide 0) 0 x y N
     (NativeCxxLogic.below_later _ _ _ Below (Nat.le_succ_diag_r _)) Old eq_refl Old X Range Put) as Mul.
   destruct upper; expose_source.
   - eapply bound_order with (v:=RVal (V_wide x))

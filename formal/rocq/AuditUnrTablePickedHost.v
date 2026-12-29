@@ -19,6 +19,7 @@ Print Assumptions NativeUnrTablePickedHost.emitted_safe
   NativeUnrTablePickedHost.separate_map
   NativeUnrTablePickedHost.division_tags
   NativeUnrTablePickedHost.final_charge
+  NativeUnrTablePickedHost.non_table_step_exact
   NativeUnrTablePickedHost.host_digits
   NativeUnrTablePickedHost.finish_digits
   NativeUnrTablePickedHost.digits_store

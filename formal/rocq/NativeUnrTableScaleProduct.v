@@ -88,7 +88,7 @@ Proof.
   { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Coeff. }
   { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Prior). exact Factor. }
   { exact X. } { exact Y. }
-  pose proof (multiply_local E M (S (S c)) c x y
+  pose proof (@multiply_local ClientOnly E M (S (S c)) c x y
     (NativeCxxLogic.below_later c (S (S c)) M Low ltac:(lia)) ltac:(lia) X Y) as Mul.
   expose_source.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.

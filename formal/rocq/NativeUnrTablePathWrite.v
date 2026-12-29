@@ -21,7 +21,7 @@ Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 (* A committed variable node changes the local key and then the
    receiver. Reading the caller projection identifies these writes
@@ -405,7 +405,7 @@ Theorem repeated_write : forall i origin a pending D m slot gen vt cq gq t w s x
     let start := (sigma,Running cmd K (State M c)) in
     let prefix := history ++ trace in
     requests events = requests trace /\
-    walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP initial events here /\
+    walk NativeUnrBufferEndpoint.point event non_table_step initial events here /\
     through_call i origin (table_reply i policy) prefix start /\ client_at i here start /\
     read_return i origin policy (prefix ++ es) tau own (at_clock saved f) (fun _ => k) K N f answer
       a (S pending) (memory (blocks final)) (next (blocks final)) slot gen vt' cq gq t dt g' A B method j /\

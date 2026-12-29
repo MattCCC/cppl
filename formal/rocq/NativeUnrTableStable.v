@@ -34,7 +34,7 @@ Local Abbreviation apart := NativeKernelProjectionApart.divergent.
 Local Abbreviation path := NativeCxxValue.path.
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 (* The caller of define need not have distinct cell numbers. Uniqueness
    of active automatics suffices to account for every EndCell. *)

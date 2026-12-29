@@ -174,7 +174,7 @@ Proof.
       all: expose_source; apply pass_begin; scalar_load; scalar_load;
         do 5 (expose_source; apply pass_leave); expose_source; step_control; apply resting. }
   destruct Body as (v & f & Time & Run). exists v,f. split; [exact Time|].
-  intros k K. apply passage_call; [intros; apply outside_number; destruct rem; reflexivity|exact Run].
+  intros k K. apply passage_call; [destruct rem; reflexivity|exact Run].
 Qed.
 
 Lemma signed_division : forall rem E M n x y,

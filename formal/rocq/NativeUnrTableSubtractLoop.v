@@ -138,7 +138,7 @@ Proof.
   intros t Eq. subst kind. reflexivity.
 Qed.
 
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 (* Before a loop turn the donor is a row of rhs. Its root predates
    the local copy of lhs, even if lhs and rhs refer to one object. *)

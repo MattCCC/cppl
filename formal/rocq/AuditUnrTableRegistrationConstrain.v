@@ -22,4 +22,5 @@ Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
   NativeUnrTableRegistrationConstrain.complete_pop
   NativeUnrTableRegistrationConstrain.complete_leave
   NativeUnrTableRegistrationConstrain.complete_return
-  NativeUnrTableRegistrationConstrain.bound_machine_entry.
+  NativeUnrTableRegistrationConstrain.bound_machine_entry
+  NativeUnrTableRegistrationConstrain.range_passage_in.

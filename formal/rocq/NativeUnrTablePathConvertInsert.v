@@ -50,7 +50,7 @@ Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 Definition fill_converted i entry plan head sigma own h k K a N n ix r f fw fs p rest d v
     ds limits G U (done : closing) :=

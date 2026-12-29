@@ -142,7 +142,7 @@ Qed.
    The table starts at the caller's clock after the key declaration. *)
 Local Abbreviation point := NativeUnrBufferEndpoint.point.
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation host_walk := (walk point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk point event non_table_step).
 Local Abbreviation caller_view := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy).
 Local Abbreviation paused := NativeUnrBufferHost.pending.
 Local Abbreviation running := NativeUnrBufferHost.PRunning.

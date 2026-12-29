@@ -36,7 +36,7 @@ Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
 Definition borrowed ty q := ArgumentsAt ty q Return.
 Definition borrow_call a ty q k := Invoke 443 [RLoc (at_cell a);RLoc ty;RLoc q] k.
@@ -186,7 +186,7 @@ Definition borrowed_insertion i origin a D m slot gen vt cq gq t w s u :=
     carrying i origin plan history sigma own h cmd K M c a 0 D m slot gen vt cq gq t dt g A B method j /\
     fetch M (variables_at a) = Some (variables xs) /\ fits_index (List.length xs) /\
     requests es = [] /\ requests events = [] /\
-    walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP
+    walk NativeUnrBufferEndpoint.point event non_table_step
       (at_host i sigma own h cmd K) events after /\
     carrying i origin plan (history ++ es) sigma own saved reg (Automatic ix :: K) (new_local M ix xs)
       (S ix) a 0 D m slot gen vt cq gq t dt g A B method j /\

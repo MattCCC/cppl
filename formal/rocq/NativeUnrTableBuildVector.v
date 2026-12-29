@@ -48,7 +48,7 @@ From CppL Require Import NativeUnrTableVariableReturn NativeUnrBufferReview.
 Local Abbreviation route := (@NativeUnrBufferClosures.in_frames unobserved ClientRegion).
 Local Abbreviation staged i sigma own h x :=
   ((actual i,(sigma,replay own h x)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation temp_args a p t :=
   [RLoc (at_cell a);RLoc (NativeCxxValue.member p F_type);RVal (factor_vector [t])].
 Local Abbreviation vector_heap M n t := ((S n,Cell 0 (factor_vector [t])) :: M).

@@ -77,7 +77,7 @@ Proof.
   intros * Low Pair Mul X Y.
   pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide x) Pair eq_refl) as Coeff.
   pose proof (NativeCxxLogic.below_later n (S n) M Low (Nat.le_succ_diag_r _)) as Later.
-  pose proof (multiply_local E M (S (S n)) n x y
+  pose proof (@multiply_local ClientOnly E M (S (S n)) n x y
     (NativeCxxLogic.below_later _ _ _ Later (Nat.le_succ_diag_r _)) ltac:(lia) X Y) as Call.
   expose_source. eapply pass_load; [exact Pair|reflexivity|reflexivity|].
   expose_source.

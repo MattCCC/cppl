@@ -117,7 +117,7 @@ Proof.
   set (N := corner_heap M n prod).
   assert (Ext : forall val, NativeCxxLogic.extends M (corner_heap M n val)).
   { intros val. eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|exact Below|lia]. }
-  pose proof (multiply_local E M (S (S n)) n x y
+  pose proof (@multiply_local ClientOnly E M (S (S n)) n x y
     (NativeCxxLogic.below_later _ (S (S n)) _ Below ltac:(lia)) ltac:(lia) X Y) as Mul.
   assert (Limits : forall stamp, table_path E 430 [RLoc (NativeCxxValue.member p F_type)] (State N stamp) []
         (State N stamp) (Normal (RVal (V_wide (Semantics.min_int w s)))) /\

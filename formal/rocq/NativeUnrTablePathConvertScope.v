@@ -43,7 +43,7 @@ Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
 
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Definition host_walk := walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP.
+Local Definition host_walk := walk NativeUnrBufferEndpoint.point event non_table_step.
 
 Local Abbreviation anchored n K := (In (S n) (NativeUnrBufferStack.automatics K)).
 

@@ -10,13 +10,16 @@ Import BodySteps.
 Import ListNotations.
 Local Open Scope nat_scope.
 
+Section Product.
+Context {mode : path_mode}.
+
 Lemma multiply_given : forall E M n a root_value old x y N rx ry,
   NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
   nonvector root_value = true -> fetch M a = Some (V_wide old) ->
   NativeCxxLogic.gives M rx (V_wide x) -> NativeCxxLogic.gives M ry (V_wide y) ->
   fits_wide x -> fits_wide y ->
   assign false M a (V_wide (NativeCxxInteger.convert (KI 128) (x*y))) = Some N ->
-  table_path E 425 [rx;ry;RLoc a] (State M n) []
+  @table_path_in mode E 425 [rx;ry;RLoc a] (State M n) []
     (State N (S (S (S n)))) (Normal (RVal (VBool (NativeCxxInteger.in_kind (KI 128) (x*y))))).
 Proof.
   intros * Low Root Plain Read Left Right X Y Put k K.
@@ -58,7 +61,7 @@ Lemma multiply_reference : forall E M n a root_value old x y N,
   nonvector root_value = true -> fetch M a = Some (V_wide old) ->
   fits_wide x -> fits_wide y ->
   assign false M a (V_wide (NativeCxxInteger.convert (KI 128) (x*y))) = Some N ->
-  table_path E 425 [RVal (V_wide x);RVal (V_wide y);RLoc a] (State M n) []
+  @table_path_in mode E 425 [RVal (V_wide x);RVal (V_wide y);RLoc a] (State M n) []
     (State N (S (S (S n)))) (Normal (RVal (VBool (NativeCxxInteger.in_kind (KI 128) (x*y))))).
 Proof.
   intros * Low Root Plain Read X Y Put.
@@ -72,7 +75,7 @@ Lemma multiply_local_given : forall E M n a x y rx ry,
   NativeCxxLogic.gives ((a,Cell 0 (V_wide 0)) :: M) rx (V_wide x) ->
   NativeCxxLogic.gives ((a,Cell 0 (V_wide 0)) :: M) ry (V_wide y) ->
   fits_wide x -> fits_wide y ->
-  table_path E 425 [rx;ry;RLoc (at_cell a)]
+  @table_path_in mode E 425 [rx;ry;RLoc (at_cell a)]
     (State ((a,Cell 0 (V_wide 0)) :: M) n) []
     (State ((a,Cell 0 (V_wide (NativeCxxInteger.convert (KI 128) (x*y)))) :: M) (S (S (S n))))
     (Normal (RVal (VBool (NativeCxxInteger.in_kind (KI 128) (x*y))))).
@@ -92,7 +95,7 @@ Qed.
 
 Lemma multiply_local : forall E M n a x y,
   NativeCxxLogic.below n M -> a < n -> fits_wide x -> fits_wide y ->
-  table_path E 425 [RVal (V_wide x);RVal (V_wide y);RLoc (at_cell a)]
+  @table_path_in mode E 425 [RVal (V_wide x);RVal (V_wide y);RLoc (at_cell a)]
     (State ((a,Cell 0 (V_wide 0)) :: M) n) []
     (State ((a,Cell 0 (V_wide (NativeCxxInteger.convert (KI 128) (x*y)))) :: M) (S (S (S n))))
     (Normal (RVal (VBool (NativeCxxInteger.in_kind (KI 128) (x*y))))).
@@ -110,8 +113,8 @@ Definition reads_wide (u : NativeUnrLibrary.operand) p :=
 
 Lemma wide_argument : forall u p x k E s K rs dst,
   reads_wide u p -> fetch (memory s) p = Some (V_wide x) -> fits_wide x ->
-  passage E rs (Running (k (RVal (V_wide x))) K s) dst ->
-  passage E rs (Running (act u k) K s) dst.
+  @passage_in mode E rs (Running (k (RVal (V_wide x))) K s) dst ->
+  @passage_in mode E rs (Running (act u k) K s) dst.
 Proof.
   intros * Eval Get Fit Next. rewrite Eval. expose_source.
   eapply pass_load; [exact Get|reflexivity|reflexivity|]. expose_source.
@@ -124,8 +127,8 @@ Lemma product_order : forall p q out x y A (l r dst : NativeUnrLibrary.operand)
   reads_wide l p -> reads_wide r q -> (forall h, NativeUnrLibrary.act dst h = h (RLoc out)) ->
   fetch (memory s) p = Some (V_wide x) -> fetch (memory s) q = Some (V_wide y) ->
   fits_wide x -> fits_wide y ->
-  passage E rs (Running (fn [RVal (V_wide x);RVal (V_wide y);RLoc out] k) K (tick s)) last ->
-  passage E rs (Running (Choose (fun i => NativeUnrLibrary.in_any_order i [l;r;dst] fn k)) K s) last.
+  @passage_in mode E rs (Running (fn [RVal (V_wide x);RVal (V_wide y);RLoc out] k) K (tick s)) last ->
+  @passage_in mode E rs (Running (Choose (fun i => NativeUnrLibrary.in_any_order i [l;r;dst] fn k)) K s) last.
 Proof.
   intros * L R D First Second X Y Next. apply pass_order. intro n.
   assert (One : n mod 3 = 0 \/ n mod 3 = 1 \/ n mod 3 = 2)
@@ -140,3 +143,4 @@ Proof.
                                | eapply (wide_argument r q y _ _ (tick s) _ _ _ R Second Y)].
   all: exact Next.
 Qed.
+End Product.

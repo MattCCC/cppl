@@ -26,7 +26,6 @@ Local Open Scope nat_scope.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation run_entry := NativeUnrRun.kernel_enter.
@@ -42,26 +41,73 @@ Local Abbreviation returned := NativeUnrTableStack.returned.
 Module H := NativeUnrBufferHost.
 Module B := NativeUnrBufferClient.
 
-Definition client_command x :=
+(* Single-coefficient traversal in the source proof of Builder::bound.
+   Keep the actual receiver and both arguments at each marked site. *)
+Inductive coefficient_call : positive -> list rv -> state -> Prop :=
+| coefficient_query : forall s p g x y j,
+    (j = 133%positive \/ j = 134%positive) ->
+    map_at T_terms [(x,y)] g s p -> coefficient_call j [RLoc p] s
+| coefficient_iterator : forall s p g x y j,
+    (j = 123%positive \/ j = 125%positive) ->
+    map_at T_terms [(x,y)] g s p -> coefficient_call j [RVal (VIter (stamped g p) 0)] s
+| coefficient_write : forall s f index ix arg z,
+    lookup f (memory s) = Some (Cell 0 (enc_expression [] 0)) ->
+    fetch (memory s) index = Some (V_index ix) -> fits_index ix ->
+    (arg = RVal (V_wide z) \/ exists p, arg = RLoc p /\ fetch (memory s) p = Some (V_wide z)) ->
+    fits_wide z -> coefficient_call 137 [RLoc (terms f);RLoc index;arg] s.
+
+Inductive path_mode := ClientOnly | Projection | Coefficients.
+Definition checking mode := match mode with ClientOnly => true | _ => false end.
+Definition permitted mode j args s : Prop :=
+  if table_member j then
+    match mode with
+    | ClientOnly => False
+    | Projection => True
+    | Coefficients => coefficient_call j args s
+    end
+  else True.
+Definition local_step mode cmd K s :=
+  match cmd with
+  | Invoke j args _ => permitted mode j args s
+  | _ => arranges (Running cmd K s) = false
+  end.
+
+Section Traces.
+Context {mode : path_mode}.
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event
+  (if checking mode then non_table_step else NativeUnrBufferEndpoint.stepP)).
+
+Definition client_command_in x :=
   match x with
-  | Running c K s => ordinary c K s
+  | Running c K s => local_step mode c K s /\
+      forall own, NativeUnrBufferTags.tagged own (memory s) ->
+        caller own (Running c K s) /\ H.strayb join own (Running c K s) = false
   | Unwound _ _ _ => True
   | Stopped _ => False
   end.
 
-Inductive client_trace E : config -> list event -> config -> Prop :=
-| Hold x : client_trace E x [] x
-| More x e y es z : client_command x ->
+Lemma client_outside : forall c K s, local_step mode c K s ->
+  arranges (Running c K s) = false /\ (calls_table c && checking mode)%bool = false.
+Proof.
+  intros [] K s OK; try exact (conj OK eq_refl).
+  split; [reflexivity|]. cbn [calls_table]. unfold local_step,permitted in OK.
+  lazymatch goal with |- (table_member ?j && _)%bool = false =>
+    destruct (table_member j), mode; reflexivity || contradiction end.
+Qed.
+
+Inductive client_trace_in E : config -> list event -> config -> Prop :=
+| Hold x : client_trace_in E x [] x
+| More x e y es z : client_command_in x ->
     (forall pick, step E run_entry run_open pick x = Some (e,y)) ->
-    client_trace E y es z -> client_trace E x (e :: es) z.
+    client_trace_in E y es z -> client_trace_in E x (e :: es) z.
 
 (* Turns can change the order of ordinary commands. Only the result and
    the allocator requests must agree. Arrange uses the separate pick
    stream and is ruled out here by ordinary. *)
-Definition passage E rs x z := forall u, exists es,
-  client_trace (turning E u) x es z /\ requests es = rs.
+Definition passage_in E rs x z := forall u, exists es,
+  client_trace_in (turning E u) x es z /\ requests es = rs.
 
-Lemma ordinary_trace : forall E x es z, client_trace E x es z ->
+Lemma ordinary_trace : forall E x es z, client_trace_in E x es z ->
   goes E run_entry run_open (requests es) x z.
 Proof.
   intros * Run. induction Run.
@@ -69,26 +115,26 @@ Proof.
   - eapply goes_step; eassumption.
 Qed.
 
-Lemma passage_source : forall E rs x z, passage E rs x z -> goes E run_entry run_open rs x z.
+Lemma passage_source : forall E rs x z, passage_in E rs x z -> goes E run_entry run_open rs x z.
 Proof.
   intros * Run. destruct (Run (turn E)) as (es & Steps & <-).
   replace (turning E (turn E)) with E in Steps by (destruct E; reflexivity).
   exact (ordinary_trace _ _ _ _ Steps).
 Qed.
 
-Lemma resting : forall E x, passage E [] x x.
+Lemma resting : forall E x, passage_in E [] x x.
 Proof. intros E x u. exists []. exact (conj (Hold _ _) eq_refl). Qed.
 
-Lemma crossing : forall E x e y z rs, client_command x ->
+Lemma crossing : forall E x e y z rs, client_command_in x ->
   (forall u pick, step (turning E u) run_entry run_open pick x = Some (e,y)) ->
-  passage E rs y z -> passage E (question e ++ rs) x z.
+  passage_in E rs y z -> passage_in E (question e ++ rs) x z.
 Proof.
   intros * Free Step Run u. destruct (Run u) as (es & Tail & <-).
   exists (e :: es). split; [econstructor; eauto|reflexivity].
 Qed.
 
 Lemma passage_join : forall E rs x y ns z,
-  passage E rs x y -> passage E ns y z -> passage E (rs ++ ns) x z.
+  passage_in E rs x y -> passage_in E ns y z -> passage_in E (rs ++ ns) x z.
 Proof.
   intros * Left Right u.
   destruct (Left u) as (es & Start & <-), (Right u) as (fs & End & <-).
@@ -97,7 +143,7 @@ Proof.
 Qed.
 
 Lemma passage_stack : forall E rs x z k K,
-  passage E rs x z -> passage E rs (suspend k K x) (suspend k K z).
+  passage_in E rs x z -> passage_in E rs (suspend k K x) (suspend k K z).
 Proof.
   intros * Run u. destruct (Run u) as (es & Steps & Cost).
   exists es. split; [|exact Cost]. clear Run Cost.
@@ -106,19 +152,6 @@ Proof.
   destruct x as [[] F s|ex F s|o]; exact Plain || contradiction.
 Qed.
 
-Lemma passage_call : forall E j args k K s rs t r,
-  (forall own, join own j args = H.JOutside) ->
-  passage E rs (Running (run_entry j args) [] s) (Stopped (returned t r)) ->
-  passage E rs (Running (Invoke j args k) K s) (ends k K t r).
-Proof.
-  intros * Outside Run.
-  pose proof (passage_stack E _ _ _ k K Run) as Called.
-  rewrite NativeUnrTableStack.suspended_end in Called.
-  refine (crossing _ _ (Action Control) _ _ _ _ _ Called).
-  - split; [reflexivity|intros own _]. split; [apply Outside|].
-    cbn [H.strayb]. rewrite Outside. reflexivity.
-  - intros. reflexivity.
-Qed.
 
 Definition concealed (own : nat -> bool) (M : list (nat * cell)) :=
   filter (fun row => own (fst row)) M.
@@ -214,7 +247,7 @@ Proof.
 Qed.
 
 Lemma keeps_step : forall E pick own h x e y own' h',
-  tidy E own h -> client_command x -> tags own x -> live_client y ->
+  tidy E own h -> client_command_in x -> tags own x -> live_client y ->
   H.pstep E enter open (text E) join (member_of E) pick (replay own h x) =
     Some (e,replay own' h' y) ->
   own' = own /\ keeps_hidden own h h'.
@@ -266,22 +299,23 @@ Local Abbreviation staged E sigma own h x :=
   ((E,(sigma,replay own h x)) : NativeUnrBufferEndpoint.point).
 
 Lemma trace_alive : forall E x es z,
-  client_trace E x es z -> live_client z -> live_client x.
+  client_trace_in E x es z -> live_client z -> live_client x.
 Proof. intros * Run Alive. destruct Run; [exact Alive|]. destruct x; exact I || contradiction. Qed.
 
 Lemma observed_command : forall own h x,
-  client_command x -> tags own x ->
+  client_command_in x -> tags own x ->
   H.outside join (replay own h x) = true /\
   H.strayb join (H.held (replay own h x)) x = false /\
   H.held (replay own h x) = own /\ H.parranges (replay own h x) = false.
 Proof.
   intros own h [c K s|ex K s|o] Plain Mark; [|repeat split|contradiction].
-  destruct Plain as [Free Safe]. destruct (Safe own Mark) as [Out Clean].
+  destruct Plain as [Free Safe]. apply client_outside in Free as [Free _].
+  destruct (Safe own Mark) as [Out Clean].
   split; [exact (outside_host _ _ _ _ h Out)|].
   split; [exact Clean|]. split; [reflexivity|]. destruct c; exact Free.
 Qed.
 
-Lemma replayed : forall E x es z, client_trace E x es z -> live_client z ->
+Lemma replayed : forall E x es z, client_trace_in E x es z -> live_client z ->
   forall sigma own h, seen E (replay own h x) x -> tags own x ->
   exists h', host_walk (staged E sigma own h x) es (staged E sigma own h' z) /\
     keeps_hidden own h h' /\ seen E (replay own h' z) z /\ tags own z.
@@ -314,8 +348,13 @@ Proof.
     destruct (IH Alive sigma own h' Next Marker) as (last & Walk & Hidden & Final).
     exists last. split.
     + econstructor; [|exact Walk].
-      unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, H.ppace.
-      cbn [fst snd]. rewrite Step, Fixed. reflexivity.
+      assert (OutsideTable : (at_table (staged E sigma own h x) && checking mode)%bool = false).
+      { destruct x;[exact (proj2 (client_outside _ _ _ (proj1 Plain)))|reflexivity|contradiction]. }
+      destruct mode; cbn [checking] in OutsideTable |- *;
+        [rewrite Bool.andb_true_r in OutsideTable;
+        unfold non_table_step; rewrite OutsideTable| |];
+        unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, H.ppace;
+        cbn [fst snd]; rewrite Step, Fixed; reflexivity.
     + exact (conj (kept_next _ _ _ _ Keeps Hidden) Final).
 Qed.
 
@@ -323,7 +362,7 @@ Definition nonvector v := match v with VVec (RClass _) _ => false | _ => true en
 
 Lemma pass_peek : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> nonvector v = true ->
-  passage E rs (Running (k v) K s) z -> passage E rs (Running (Peek p k) K s) z.
+  passage_in E rs (Running (k v) K s) z -> passage_in E rs (Running (Peek p k) K s) z.
 Proof.
   intros * Read Plain Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
   - split; [reflexivity|intros own Mark]. split; [exact I|].
@@ -333,7 +372,7 @@ Qed.
 
 Lemma pass_load : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> nonvector v = true ->
-  passage E rs (Running (k v) K s) z -> passage E rs (Running (Load p k) K s) z.
+  passage_in E rs (Running (k v) K s) z -> passage_in E rs (Running (Load p k) K s) z.
 Proof.
   intros * Read Live Plain Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
   - split; [reflexivity|intros own Mark]. split; [exact I|].
@@ -345,7 +384,7 @@ Qed.
 Lemma pass_write : forall E b p v w M k K s rs z,
   fetch (memory s) (at_cell (root p)) = Some w -> nonvector w = true ->
   assign b (memory s) p v = Some M ->
-  passage E rs (Running k K (State M (next s))) z -> passage E rs (Running (Write b p v k) K s) z.
+  passage_in E rs (Running k K (State M (next s))) z -> passage_in E rs (Running (Write b p v k) K s) z.
 Proof.
   intros * Read Plain Assign Tail. refine (crossing _ _ (ChangeCell b p v) _ _ _ _ _ Tail).
   - split; [reflexivity|intros own Mark]. split; [exact I|].
@@ -355,16 +394,16 @@ Proof.
 Qed.
 
 Lemma pass_begin : forall E v k K s rs z,
-  passage E rs (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)) z ->
-  passage E rs (Running (Begin v k) K s) z.
+  passage_in E rs (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)) z ->
+  passage_in E rs (Running (Begin v k) K s) z.
 Proof.
   intros * Tail. refine (crossing _ _ (BeginCell v) _ _ _ _ _ Tail);
     [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity].
 Qed.
 
 Lemma pass_leave : forall E a cl M n k K rs z,
-  passage E rs (Running k K (State M n)) z ->
-  passage E rs (Running (Leave k) (Automatic a :: K) (State ((a,cl)::M) n)) z.
+  passage_in E rs (Running k K (State M n)) z ->
+  passage_in E rs (Running (Leave k) (Automatic a :: K) (State ((a,cl)::M) n)) z.
 Proof.
   intros * Tail. refine (crossing _ _ (EndCell a) _ _ _ _ _ Tail).
   - split; [reflexivity|intros; exact (conj I eq_refl)].
@@ -372,8 +411,8 @@ Proof.
 Qed.
 
 Lemma pass_order : forall E k K s rs z,
-  (forall n, passage E rs (Running (k n) K (tick s)) z) ->
-  passage E rs (Running (Choose k) K s) z.
+  (forall n, passage_in E rs (Running (k n) K (tick s)) z) ->
+  passage_in E rs (Running (Choose k) K s) z.
 Proof.
   intros * Tail u. destruct (Tail (u (next s)) u) as (es & Steps & Cost).
   exists (Tick :: es). split; [|exact Cost]. econstructor;
@@ -381,9 +420,9 @@ Proof.
 Qed.
 
 Lemma pass_control : forall E x y z rs,
-  client_command x -> (forall u pick,
+  client_command_in x -> (forall u pick,
     step (turning E u) run_entry run_open pick x = Some (Action Control,y)) ->
-  passage E rs y z -> passage E rs x z.
+  passage_in E rs y z -> passage_in E rs x z.
 Proof. intros * OK Step Run. exact (crossing _ _ _ _ _ _ OK Step Run). Qed.
 
 Lemma outside_number : forall j,
@@ -392,18 +431,44 @@ Lemma outside_number : forall j,
 Proof. intros * Missing own args. unfold join. rewrite Missing. reflexivity. Qed.
 
 Lemma pass_invoke : forall E j args k K s rs z,
-  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
-  passage E rs (Running (run_entry j args) (Caller k :: K) s) z ->
-  passage E rs (Running (Invoke j args k) K s) z.
+  (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
+   table_member j) = (None,false) ->
+  passage_in E rs (Running (run_entry j args) (Caller k :: K) s) z ->
+  passage_in E rs (Running (Invoke j args k) K s) z.
 Proof.
-  intros * Missing Tail. refine (pass_control _ _ _ _ _ _ _ Tail).
-  - split; [reflexivity|intros own _]. split; [apply outside_number; assumption|].
+  intros * Both Tail. injection Both as Missing Outside.
+  refine (pass_control _ _ _ _ _ _ _ Tail).
+  - split; [unfold local_step,permitted;rewrite Outside;exact I|intros own _].
+    split; [apply outside_number; assumption|].
     cbn [H.strayb]. now rewrite (outside_number j Missing).
   - intros. reflexivity.
 Qed.
 
+Lemma pass_member : forall E j args k K s rs z,
+  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None -> permitted mode j args s ->
+  passage_in E rs (Running (run_entry j args) (Caller k :: K) s) z ->
+  passage_in E rs (Running (Invoke j args k) K s) z.
+Proof.
+  intros * Missing Allowed Tail. refine (pass_control _ _ _ _ _ _ _ Tail).
+  - split; [exact Allowed|intros own _]. split; [now apply outside_number|].
+    cbn [H.strayb]. now rewrite (outside_number j Missing).
+  - intros. reflexivity.
+Qed.
+
+Lemma passage_call : forall E j args k K s rs t r,
+  (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
+   table_member j) = (None,false) ->
+  passage_in E rs (Running (run_entry j args) [] s) (Stopped (returned t r)) ->
+  passage_in E rs (Running (Invoke j args k) K s) (ends k K t r).
+Proof.
+  intros * Outside Run.
+  pose proof (passage_stack E _ _ _ k K Run) as Called.
+  rewrite NativeUnrTableStack.suspended_end in Called.
+  exact (pass_invoke _ _ _ _ _ _ _ _ Outside Called).
+Qed.
+
 Lemma trace_course : forall i base x es z,
-  client_trace (turning (actual i) base) x es z -> forall sigma,
+  client_trace_in (turning (actual i) base) x es z -> forall sigma,
   source i (table_reply i base) (sigma,x) es (sigma,z).
 Proof.
   intros * Run. induction Run as [x|x e y fs z Plain Step Run IH]; intro sigma; [constructor|].
@@ -411,12 +476,12 @@ Proof.
   unfold stepping. rewrite pace_on. cbn [fst snd].
   rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened, reply_table, Step.
   assert (Pick : arranges x = false).
-  { destruct x; [exact (proj1 Plain)|reflexivity|contradiction]. }
+  { destruct x; [exact (proj1 (client_outside _ _ _ (proj1 Plain)))|reflexivity|contradiction]. }
   unfold rest_of. now rewrite Pick.
 Qed.
 
 Lemma trace_grants : forall i base x es z,
-  client_trace (turning (actual i) base) x es z -> live_client z ->
+  client_trace_in (turning (actual i) base) x es z -> live_client z ->
   forall own G sigma, NativeUnrBufferJoin.led i G (sigma,x) ->
   NativeUnrBufferEndpoint.accounts own G -> tags own x ->
   (forall a, own a = true -> a < clock_of x) ->
@@ -425,7 +490,7 @@ Proof.
   intros * Run. induction Run as [x|x e y fs z Plain Step Run IH].
   - intros Alive own G sigma Lead Accounts _ _. exists G. now split.
   - intros Alive own G sigma Lead Accounts Mark Below.
-    assert (One : client_trace (turning (actual i) base) x [e] y) by (econstructor; [exact Plain|exact Step|constructor]).
+    assert (One : client_trace_in (turning (actual i) base) x [e] y) by (econstructor; [exact Plain|exact Step|constructor]).
     pose proof (trace_course _ _ _ _ _ One sigma) as Move.
     assert (Safe : ~ lost (sigma,y)).
     { pose proof (trace_alive _ _ _ _ Run Alive) as Clean. destruct y; [| |contradiction].
@@ -442,13 +507,13 @@ Proof.
     + intros a Own. exact (Nat.lt_le_trans _ _ _ (Below a Own) Le).
 Qed.
 
-Definition table_path E j args s rs u r := forall k K,
-  passage E rs (Running (Invoke j args k) K s) (ends k K u r).
+Definition table_path_in E j args s rs u r := forall k K,
+  passage_in E rs (Running (Invoke j args k) K s) (ends k K u r).
 
 Lemma pass_anchor: forall E p cl k K s rs z,
   lookup (root p) (memory s) = Some cl -> current p cl = true ->
-  passage E rs (Running (k (stamped (generation cl) p)) K s) z ->
-  passage E rs (Running (Anchor p k) K s) z.
+  passage_in E rs (Running (k (stamped (generation cl) p)) K s) z ->
+  passage_in E rs (Running (Anchor p k) K s) z.
 Proof.
   intros * Get Valid Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
   - split; [reflexivity|intros; exact (conj I eq_refl)].
@@ -459,8 +524,8 @@ Qed.
 
 Lemma pass_part : forall E p st cl k K s rs z,
   lookup (root p) (memory s) = Some cl -> current p cl = true ->
-  passage E rs (Running (k (extend (generation cl) p st)) K s) z ->
-  passage E rs (Running (Part p st k) K s) z.
+  passage_in E rs (Running (k (extend (generation cl) p st)) K s) z ->
+  passage_in E rs (Running (Part p st k) K s) z.
 Proof.
   intros * Get Valid Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
   - split; [reflexivity|intros; exact (conj I eq_refl)].
@@ -469,10 +534,10 @@ Qed.
 
 Lemma pass_acquire : forall E ds k K s rs z,
    (match serve E (next s) 0 ds with
-    | Some e => passage E rs (Unwound e K (tick s)) z
-    | None => passage E rs (Running k K (tick s)) z
+    | Some e => passage_in E rs (Unwound e K (tick s)) z
+    | None => passage_in E rs (Running k K (tick s)) z
     end) ->
-   passage E ((next s,0,ds)::rs) (Running (Acquire ds k) K s) z.
+   passage_in E ((next s,0,ds)::rs) (Running (Acquire ds k) K s) z.
 Proof.
   intros * Run.
   destruct (serve E (next s) 0 ds) as [ex|] eqn:Serve;
@@ -485,7 +550,7 @@ Qed.
 
 Lemma pass_inside_load : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> NativeCxxValue.path p <> [] ->
-  passage E rs (Running (k v) K s) z -> passage E rs (Running (Load p k) K s) z.
+  passage_in E rs (Running (k v) K s) z -> passage_in E rs (Running (Load p k) K s) z.
 Proof.
   intros * Read Live Inside Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
   - split; [reflexivity|intros own Mark]. split; [exact I|].
@@ -496,18 +561,18 @@ Proof.
 Qed.
 
 Lemma pass_drop : forall E a cl M n e K rs z,
-  passage E rs (Unwound e K (State M n)) z ->
-  passage E rs (Unwound e (Automatic a :: K) (State ((a,cl)::M) n)) z.
+  passage_in E rs (Unwound e K (State M n)) z ->
+  passage_in E rs (Unwound e (Automatic a :: K) (State ((a,cl)::M) n)) z.
 Proof.
   intros * Tail. refine (crossing _ _ (EndCell a) _ _ _ _ _ Tail).
   - exact I.
   - intros. cbn [step NativeUnrMachine.unwind release memory next]. now rewrite Nat.eqb_refl.
 Qed.
 
-Definition completed_path E x := exists rs u r,
-  passage E rs x (Stopped (NativeUnrTableStack.returned u r)).
+Definition completed_path_in E x := exists rs u r,
+  passage_in E rs x (Stopped (NativeUnrTableStack.returned u r)).
 
-Lemma complete_after : forall E x y rs, passage E rs x y -> completed_path E y -> completed_path E x.
+Lemma complete_after : forall E x y rs, passage_in E rs x y -> completed_path_in E y -> completed_path_in E x.
 Proof.
   intros * Run (qs & u & r & Tail). exists (rs ++ qs),u,r. eapply passage_join; eassumption.
 Qed.
@@ -515,11 +580,12 @@ Qed.
 (* Compare complete bodies at Stopped. This is stronger than comparing
    two projected return points, which may have equal continuations. *)
 Lemma reported_body : forall E u j args s P t r (Q : list request -> ending rv -> Prop),
-  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
-  (exists qs v a, passage E qs (Running (run_entry j args) [] s)
+  (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
+   table_member j) = (None,false) ->
+  (exists qs v a, passage_in E qs (Running (run_entry j args) [] s)
     (Stopped (returned v a)) /\ Q qs a) ->
   reports (turning E u) (Invoke j args) s P t r ->
-  exists rs, P rs /\ Q rs r /\ table_path E j args s rs t r.
+  exists rs, P rs /\ Q rs r /\ table_path_in E j args s rs t r.
 Proof.
   intros * Plain (rs & v & a & Text & Proofs) Report.
   destruct (Text u) as (es & Walk & Cost).
@@ -529,15 +595,15 @@ Proof.
   assert (Same : v = t /\ a = r) by (destruct a,r; cbn [returned] in Eq; split; congruence).
   destruct Same as [-> ->]. exists rs. split.
   - change (P (requests fs)) in Paid. rewrite Charged, Cost in Paid. exact Paid.
-  - split; [exact Proofs|]. intros k K. apply passage_call; [|exact Text].
-    intros own. now apply outside_number.
+  - split; [exact Proofs|]. intros k K. apply passage_call; [exact Plain|exact Text].
 Qed.
 
 Lemma reported_path : forall E u j args s P t r,
-  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
-  completed_path E (Running (run_entry j args) [] s) ->
+  (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
+   table_member j) = (None,false) ->
+  completed_path_in E (Running (run_entry j args) [] s) ->
   reports (turning E u) (Invoke j args) s P t r ->
-  exists rs, P rs /\ table_path E j args s rs t r.
+  exists rs, P rs /\ table_path_in E j args s rs t r.
 Proof.
   intros * Plain (rs & v & a & Text) Report.
   destruct (reported_body E u j args s P t r (fun _ _ => True) Plain
@@ -547,8 +613,11 @@ Qed.
 
 (* The two event lists allow different operand orders. They preserve
    the same outstanding pick stream, request clocks and return value. *)
-Definition client_return i sigma own entry j args k K es tau after r :=
-  tau = sigma /\ exists physical,
+Definition client_return_in i sigma own entry j args k K es tau after r :=
+  tau = sigma /\ keeps_hidden own entry after /\
+  concealed own (memory (client after)) = concealed own (memory (client entry)) /\
+  table_path_in (actual i) j args (client_view own entry) (requests es) (client_view own after) r /\
+  exists physical,
     host_walk (at_host i sigma own entry (Invoke j args k) K) physical
       (response_point (actual i) tau own after k K r 0) /\
     requests physical = requests es.
@@ -556,14 +625,14 @@ Definition client_return i sigma own entry j args k K es tau after r :=
 Lemma walked_path : forall i base sigma own entry j args k K M n rs t r saved,
   let c := Invoke j args k in let start := (sigma,Running c K (State M n)) in
   client_at i (at_host i sigma own entry c K) start ->
-  table_path (actual i) j args (State M n) rs t r ->
+  table_path_in (actual i) j args (State M n) rs t r ->
   keeps_hidden own entry saved ->
   concealed own (memory (client saved)) = concealed own (memory (client entry)) ->
   client_view own saved = t ->
   exists es, let target := (sigma,ends k K t r) in
     requests es = rs /\ through_call i start (table_reply i base) es target /\
     client_at i (response_point (actual i) sigma own saved k K r 0) target /\
-    client_return i sigma own entry j args k K es sigma saved r.
+    client_return_in i sigma own entry j args k K es sigma saved r.
 Proof.
   intros * Client Path Keep Same View.
   pose proof Client as ((_ & Seen) & (G & Lead & Accounts & Tags) & _).
@@ -587,5 +656,15 @@ Proof.
   - split.
     + destruct r; refine (conj (conj eq_refl Final) (conj _ I));
         exists J; exact (conj (proj1 End) (conj (proj2 End) Marked)).
-    + split; [reflexivity|]. exists physical. split; [destruct r; exact Moves|now rewrite Paid,Cost].
+    + split; [reflexivity|]. split; [exact Keep|]. split; [exact Same|].
+      split; [now rewrite Initial,Cost,View|].
+      exists physical. split; [destruct r; exact Moves|now rewrite Paid,Cost].
 Qed.
+End Traces.
+
+Abbreviation client_command := (@client_command_in ClientOnly).
+Abbreviation client_trace := (@client_trace_in ClientOnly).
+Abbreviation passage := (@passage_in ClientOnly).
+Abbreviation table_path := (@table_path_in ClientOnly).
+Abbreviation completed_path := (@completed_path_in ClientOnly).
+Abbreviation client_return := (@client_return_in Coefficients).

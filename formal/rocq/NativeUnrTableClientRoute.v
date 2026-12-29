@@ -16,7 +16,7 @@ Module B := NativeUnrBufferEndpoint.
 Module J := NativeUnrBufferJoin.
 Module D := NativeUnrBufferDefinitions.
 Local Abbreviation actual i := (allocator (environment i)).
-Local Abbreviation host_walk := (walk B.point event B.stepP).
+Local Abbreviation host_walk := (walk B.point event non_table_step).
 Local Abbreviation source i := (course drawing reply event count (stepping i) (reply_at (actual i))).
 Local Abbreviation caller := NativeUnrBufferSteps.outside_calls.
 Local Abbreviation tags := NativeUnrBufferTags.tags.
@@ -136,6 +136,15 @@ Proof.
     { intros pre w C Le. refine (Local (e :: pre) w _ (proj1 (Nat.succ_lt_mono _ _) Le)).
       econstructor; eassumption. }
     destruct (IH Ow Fit Later Live own next After) as (last & Walk & Hidden & Final).
-    exists last. split; [econstructor; eassumption|].
+    assert (OutsideTable : at_table (staged (actual i) sigma own h x) = false).
+    { pose proof (Local [] (sigma,x) (Still _ _ _ _ _ _ _) (Nat.lt_0_succ _)) as Use.
+      destruct x as [c stack s| |]; try reflexivity. destruct c; try reflexivity.
+      cbn [local_call snd] in Use.
+      lazymatch type of Use with _ /\ NativeUnrMarks.table_at _ ?j = None =>
+        change (table_member j = false); unfold table_member; now rewrite (proj2 Use) end. }
+    assert (Ordinary : non_table_step (staged (actual i) sigma own h x) =
+        Some (e,staged (actual i) tau own next y)).
+    { unfold non_table_step. now rewrite OutsideTable. }
+    exists last. split; [econstructor;[exact Ordinary|exact Walk]|].
     exact (conj (kept_next _ _ _ _ Kept Hidden) Final).
 Qed.

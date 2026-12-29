@@ -31,7 +31,7 @@ Local Open Scope nat_scope.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 
 Definition recursive_key :=
@@ -686,7 +686,7 @@ Lemma fresh_peek : forall i sigma own h p k K s v,
   shown i sigma own h c K s ->
   (forall r, stepping i r d = Some (Action Access,(sigma,Running (k v) K s))) /\
   shown i sigma own h (k v) K s /\
-  NativeUnrBufferEndpoint.stepP before = Some (Action Access,at_host i sigma own h (k v) K).
+  non_table_step before = Some (Action Access,at_host i sigma own h (k v) K).
 Proof.
   intros * Read Free ((_ & Seen) & (G & Lead & Accounts & Tags) & _).
   assert (Source : forall r, stepping i r d = Some (Action Access,(sigma,Running (k v) K s))).
@@ -698,7 +698,8 @@ Proof.
   - split; [split; [reflexivity|constructor; exact T]|]. split; [|exact I].
     eexists. split; [exact (NativeUnrBufferJoin.LedNext _ _ _ (reply_at (actual i) 0) _ _ Lead (Source _))|].
     split; [apply NativeUnrBufferSteps.accounts_step; [exact Accounts|exact I]|exact Tags].
-  - unfold before,c,NativeUnrBufferEndpoint.stepP,NativeUnrBufferEndpoint.advance,NativeUnrBufferHost.ppace.
+  - unfold before,c. cbn [non_table_step at_table calls_table snd fst].
+    unfold NativeUnrBufferEndpoint.stepP,NativeUnrBufferEndpoint.advance,NativeUnrBufferHost.ppace.
     cbn [fst snd NativeUnrBufferHost.pstep NativeUnrBufferHost.pperform].
     rewrite Free. destruct (resolve NativeUnrBufferSource.kernel_anatomy own h p) as [l|] eqn:Spot.
     + rewrite (NativeUnrBufferClient.resolve_reads _ _ _ _ Spot

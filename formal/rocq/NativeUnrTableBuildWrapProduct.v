@@ -101,7 +101,7 @@ Proof.
   assert (Range : fits_wide (chosen_bound high w sign x)).
   { destruct (NativeKernelLinearWrap.admitted_bounds w sign OK) as [Lo Hi].
     unfold chosen_bound, fits_wide. destruct (Z.leb 0 x), high; lia. }
-  pose proof (multiply_reference E M (S f) out (V_wide 0) 0 x (chosen_bound high w sign x) N
+  pose proof (@multiply_reference ClientOnly E M (S f) out (V_wide 0) 0 x (chosen_bound high w sign x) N
     (NativeCxxLogic.below_later _ _ _ Below (Nat.le_succ_diag_r _)) Old eq_refl Old Fit Range Put) as Mul.
   destruct high; expose_source.
   - eapply bound_order with (v:=RVal (V_wide x))

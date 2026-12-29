@@ -151,8 +151,8 @@ Proof.
   expose_source. apply pass_order; intro digit. cbv beta.
   limit_operands E digit (lo_bound fw fs) (lo_bound w sign).
   - constructor; [|constructor; [|constructor]]; intro k; expose_source.
-    + limit_read (minimum_passage E (tick s) _ _ _ From Source).
-    + limit_read (minimum_passage E (tick s) _ _ _ Target Width).
+    + limit_read (@minimum_passage ClientOnly E (tick s) _ _ _ From Source).
+    + limit_read (@minimum_passage ClientOnly E (tick s) _ _ _ Target Width).
   - pose proof (NativeKernelLinearConstraints.bounds_wide _ fs Source) as B1.
     pose proof (NativeKernelLinearConstraints.bounds_wide _ sign Width) as B2.
     assert (Min : NativeCxxInteger.arith BGe (KI 128) (lo_bound fw fs) (KI 128) (lo_bound w sign) =
@@ -164,8 +164,8 @@ Proof.
     expose_source. apply pass_order; intro high. cbv beta.
     limit_operands E high (hi_bound fw fs) (hi_bound w sign).
     + constructor; [|constructor; [|constructor]]; intro k; expose_source.
-      * limit_read (maximum_passage E (tick (tick s)) _ _ _ From Source).
-      * limit_read (maximum_passage E (tick (tick s)) _ _ _ Target Width).
+      * limit_read (@maximum_passage ClientOnly E (tick (tick s)) _ _ _ From Source).
+      * limit_read (@maximum_passage ClientOnly E (tick (tick s)) _ _ _ Target Width).
     + assert (Max : NativeCxxInteger.arith BLe (KI 128) (hi_bound fw fs) (KI 128) (hi_bound w sign) =
         Some (KBool,Z.b2z (covers_max w sign fw fs))).
       { eapply NativeCxxLogic.arith_compares with (c := KI 128); [reflexivity| | |reflexivity].
@@ -197,9 +197,9 @@ Proof.
   end.
   - constructor; [intro k; apply resting|]. constructor; [|constructor]. intro k.
     expose_source.
-    refine (passage_join E [] _ _ [] _ (minimum_passage E (tick s) _ _ _ From Width _ K) _).
+    refine (passage_join E [] _ _ [] _ (@minimum_passage ClientOnly E (tick s) _ _ _ From Width _ K) _).
     cbn [ends]. expose_source.
-    refine (passage_join E [] _ _ [] _ (maximum_passage E (tick s) _ _ _ From Width _ K) _).
+    refine (passage_join E [] _ _ [] _ (@maximum_passage ClientOnly E (tick s) _ _ _ From Width _ K) _).
     apply resting.
   - apply resting.
 Qed.

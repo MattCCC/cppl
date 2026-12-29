@@ -28,7 +28,7 @@ Local Abbreviation evaluate sc env :=
     NativeUnrRun.kernel_marks sc env).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Abbreviation shown i sigma own h cmd K s :=
   (client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K s)).
@@ -242,7 +242,7 @@ Lemma guard_begin : forall a p frame t branch ret w s x y,
          (tail_at a p frame t branch ret q)).
 Proof. intros. reflexivity. Qed.
 
-Local Abbreviation stepP := NativeUnrBufferEndpoint.stepP.
+Local Abbreviation stepP := non_table_step.
 Local Abbreviation at_reply i u := (on drawing reply event count (stepping i) (table_reply i u)).
 Local Abbreviation image := (view NativeUnrBufferSource.kernel_anatomy).
 
@@ -270,7 +270,8 @@ Proof.
     change (serve (NativeCxxOrderBridge.turning (actual i) u) n 0 ds) with (serve (actual i) n 0 ds).
     unfold output,r,granted. destruct (serve _ _ _ _); reflexivity. }
   split.
-  - unfold stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
+  - cbn [stepP at_table calls_table snd fst c].
+      unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
     cbn [snd fst c NativeUnrBufferHost.pstep NativeUnrBufferHost.pperform].
     rewrite Clock. unfold host,r,granted. destruct (serve _ _ _ _); reflexivity.
   - split; [exact Source|].
@@ -304,7 +305,8 @@ Proof.
     cbn [snd fst step c NativeUnrMachine.perform next NativeCxxOrderBridge.turning turn].
     unfold factory_plan. rewrite Nat.eqb_refl. reflexivity. }
   split.
-  - unfold stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
+  - cbn [stepP at_table calls_table snd fst c].
+      unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
     cbn [snd fst c NativeUnrBufferHost.pstep NativeUnrBufferHost.pperform].
     rewrite Clock. reflexivity.
   - split; [exact Source|].

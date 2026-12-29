@@ -23,7 +23,7 @@ Local Abbreviation run_open := NativeUnrRun.kernel_open.
 
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation stepP := NativeUnrBufferEndpoint.stepP.
+Local Abbreviation stepP := non_table_step.
 Local Abbreviation running := NativeUnrBufferHost.PRunning.
 Local Abbreviation point := NativeUnrBufferEndpoint.point.
 Local Abbreviation join := NativeUnrBufferJoin.join.
@@ -88,10 +88,12 @@ Proof.
   cbn [NativeUnrBufferHost.outside]. rewrite Outside. reflexivity.
 Qed.
 
-Definition ordinary cmd K s :=
-  arranges (Running cmd K s) = false /\
+Definition ordinary_at check_members cmd K s :=
+  (arranges (Running cmd K s) || (calls_table cmd && check_members))%bool = false /\
   forall own, tagged own (memory s) ->
     caller own (Running cmd K s) /\ strayb own (Running cmd K s) = false.
+
+Abbreviation ordinary := (ordinary_at true).
 
 Definition fixed cmd K s e cmd' K' s' :=
   forall E pick, step E run_entry run_open pick (Running cmd K s) = Some (e,Running cmd' K' s').
@@ -112,6 +114,8 @@ Lemma host_head : forall i sigma own h cmd K s e cmd' K' s',
 Proof.
   intros i sigma own h cmd K s e cmd' K' s' [Pick Safe] Fixed
     ((_ & Seen) & (G & Lead & Accounts & Tags) & _).
+  apply Bool.orb_false_iff in Pick as [Pick Local].
+  rewrite Bool.andb_true_r in Local.
   cbn [snd] in Seen, Tags.
   destruct (Safe own Tags) as [Outside Clean].
   pose proof (outside_host _ _ _ _ h Outside) as Out.
@@ -133,7 +137,8 @@ Proof.
   { intros r. unfold stepping, pace, rest_of. cbn [fst snd].
     rewrite (exact_step _ _ _ _ _ _ _ Fixed), Pick. reflexivity. }
   exists h'. split.
-  - unfold stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace. cbn [fst snd].
+  - unfold stepP. cbn [at_table fst snd]. rewrite Local.
+    unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace. cbn [fst snd].
     rewrite Performed.
     assert (No : NativeUnrBufferHost.parranges (running cmd K own h) = false)
       by (destruct cmd; exact Pick).

@@ -77,7 +77,7 @@ Proof.
   assert (Right : fetch (product_memory M n 0) m = Some (V_wide y)).
   { unfold product_memory. rewrite NativeCxxLogic.fetch_there by
       exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Mul Low)). exact Mul. }
-  pose proof (multiply_local E M (S (S n)) n x y
+  pose proof (@multiply_local ClientOnly E M (S (S n)) n x y
     (NativeCxxLogic.below_later _ _ _ Later (Nat.le_succ_diag_r _)) ltac:(lia) X Y) as Call.
   expose_source. change (NativeCxxInteger.convert (KI 128) 0) with 0%Z. apply pass_begin.
   expose_source. eapply (product_order (NativeCxxValue.member q F_constant) m (at_cell n) x y).

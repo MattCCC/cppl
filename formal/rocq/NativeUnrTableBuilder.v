@@ -207,7 +207,7 @@ Proof.
 Qed.
 
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
-Local Abbreviation stepP := NativeUnrBufferEndpoint.stepP.
+Local Abbreviation stepP := non_table_step.
 Local Abbreviation tidy := NativeUnrBufferHost.tidy.
 Local Abbreviation running := NativeUnrBufferHost.PRunning.
 Local Abbreviation declared := NativeUnrBufferClient.declared.

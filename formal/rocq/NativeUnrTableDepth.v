@@ -28,7 +28,7 @@ Local Open Scope nat_scope.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Abbreviation charged_length xs := (Z.of_nat (List.length xs) <= difference_max)%Z.
 Definition variables_at a :=
@@ -239,7 +239,7 @@ Lemma append_shown : forall i sigma own h M n K a fields k xs N,
     let cmd := k (RVal VUnit) in
     let target := (sigma,Running cmd K (State N n)) in
     let last := at_host i sigma own saved cmd K in
-    NativeUnrBufferEndpoint.stepP (at_host i sigma own h c K) = Some (ev,last) /\
+    non_table_step (at_host i sigma own h c K) = Some (ev,last) /\
     (forall b, stepping i b (sigma,Running c K (State M n)) = Some (ev,target)) /\
     client_at i last target.
 Proof.

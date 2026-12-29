@@ -105,7 +105,7 @@ Qed.
 
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation shown i sigma own h cmd K s :=
   (client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K s)).
 Local Abbreviation client_view := (view NativeUnrBufferSource.kernel_anatomy).

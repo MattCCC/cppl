@@ -384,7 +384,30 @@ Proof.
   - destruct Change as (-> & -> & -> & -> & _). cbn [final_digits]. rewrite Nat.add_0_r. repeat split; auto.
 Qed.
 
-Local Abbreviation host_walk := (NativeUnrAdaptive.walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+(* Member calls must dispatch. Gives denotes the implicit move constructor,
+   whose transfer and cleanup are handled by the ownership proofs. *)
+Definition table_member j :=
+  match NativeUnrMarks.table_at NativeUnrRun.kernel_marks j with
+  | None | Some NativeUnrMarks.Gives => false
+  | Some _ => true
+  end.
+Definition calls_table (c : command) :=
+  match c with Invoke j _ _ => table_member j | _ => false end.
+Definition at_table (p : NativeUnrBufferEndpoint.point) :=
+  match snd (snd p) with
+  | NativeUnrBufferHost.PRunning c _ _ _ => calls_table c
+  | _ => false
+  end.
+Definition non_table_step (p : NativeUnrBufferEndpoint.point) :=
+  if at_table p then None else NativeUnrBufferEndpoint.stepP p.
+
+Lemma non_table_step_exact : forall p e q, non_table_step p = Some (e,q) ->
+  at_table p = false /\ NativeUnrBufferEndpoint.stepP p = Some (e,q).
+Proof.
+  intros * Step. unfold non_table_step in Step. destruct (at_table p);[discriminate|now split].
+Qed.
+
+Local Abbreviation host_walk := (NativeUnrAdaptive.walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation at_host := NativeUnrBufferEndpoint.clock.
 Local Abbreviation client_view := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy).
 

@@ -998,7 +998,7 @@ Theorem divisions_picks : forall i A n B m op j cq gq t dt key M c p g,
         fs <> [] /\ through_call i start (table_reply i u) fs target /\
         followed i Walk sigma es tau /\
         segment_run (AtSite s y) (es ++ [exit_event r]) (AtClient s' back) /\
-        walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP
+        walk NativeUnrBufferEndpoint.point event non_table_step
           back (List.repeat Tick (f - b)) final /\
         Forall defined actual_events /\ requests actual_events = requests fs /\
         (forall a j ds, In (RequestAt a j ds) fs -> c <= a < f) /\

@@ -28,7 +28,7 @@ Local Open Scope nat_scope.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation fuel_place a := (NativeCxxValue.member (at_cell a) F_fuel_).
@@ -127,7 +127,7 @@ Lemma project_walk : forall i base sigma own entry j args k K M n rs a cls field
   shown i sigma own entry c K (State M n) ->
   fetch M (at_cell a) = Some (VObj cls fields) ->
   (exists cl, N = update a cl M) -> n <= d ->
-  table_path (actual i) j args (State M n) rs (State N d) r ->
+  @table_path_in Coefficients (actual i) j args (State M n) rs (State N d) r ->
   exists es tau cl,
     let target := (tau, ends k K (State N d) r) in
     let h := replaced a cl d entry in
@@ -293,9 +293,9 @@ Proof.
     { cbn [u memory]. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact Old|].
       exact (Nat.lt_neq _ _ (Low _ _ Old)). }
     pose proof (eq_sym (NativeUnrTableSites.update_same _ _ _ Prev)) as Same.
-    assert (Zero : table_path (actual i) 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty]
+    assert (Zero : @table_path_in Coefficients (actual i) 455 [RLoc (at_cell a);RLoc (at_cell f);RLoc ty]
       u [] u (Normal (accepted VUnit))).
-    { intros j L. apply passage_call; [intro ow; apply outside_number; vm_compute; reflexivity|].
+    { intros j L. apply passage_call; [vm_compute; reflexivity|].
       exact (zero_body _ _ _ _ _ s _ Low Ty). }
     destruct (project_walk i base sigma own entry 455
         [RLoc (at_cell a); RLoc (at_cell f); RLoc ty] k K (memory u) (next u)
@@ -879,7 +879,7 @@ Qed.
 Lemma arrange_client : forall i sigma own h k K s,
   let c := Arrange k in let next := k (sigma 0) in let picks n := sigma (S n) in
   shown i sigma own h c K s ->
-  NativeUnrBufferEndpoint.stepP (at_host i sigma own h c K) =
+  non_table_step (at_host i sigma own h c K) =
     Some (Action Control,at_host i picks own h next K) /\
   (forall r, stepping i r (sigma,Running c K s) = Some (Action Control,(picks,Running next K s))) /\
   shown i picks own h next K s.
@@ -897,7 +897,7 @@ Lemma variable_client : forall i sigma own h a index key frame t ty factors kind
   let next := after_variables a index key frame t ty factors kind cur tail cont ret q in
   let call := vars_call a index key next in let picks n := sigma (S n) in
   shown i sigma own h c K s ->
-  NativeUnrBufferEndpoint.stepP (at_host i sigma own h c K) =
+  non_table_step (at_host i sigma own h c K) =
     Some (Action Control,at_host i picks own h call K) /\
   (forall r, stepping i r (sigma,Running c K s) = Some (Action Control,(picks,Running call K s))) /\
   shown i picks own h call K s.

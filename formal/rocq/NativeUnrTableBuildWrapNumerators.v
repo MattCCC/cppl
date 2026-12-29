@@ -80,10 +80,10 @@ Proof.
   pose proof (proj2 (NativeKernelLinear.wide_in_kind y) Range) as Fit.
   destruct high; expose_source; eapply two_inputs with (v:=RLoc out) (w:=RVal (V_wide y)).
   - intros h J. apply resting.
-  - unfold y,shift_bound in Fit. negative_input (minimum_passage E (tick (State M f)) ty w sign Ty Width) Fit.
+  - unfold y,shift_bound in Fit. negative_input (@minimum_passage ClientOnly E (tick (State M f)) ty w sign Ty Width) Fit.
   - exact Add.
   - intros h J. apply resting.
-  - unfold y,shift_bound in Fit. negative_input (maximum_passage E (tick (State M f)) ty w sign Ty Width) Fit.
+  - unfold y,shift_bound in Fit. negative_input (@maximum_passage ClientOnly E (tick (State M f)) ty w sign Ty Width) Fit.
   - exact Add.
 Qed.
 

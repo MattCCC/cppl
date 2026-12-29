@@ -98,6 +98,56 @@ Proof.
       exact (conj eq_refl (conj Enter (conj ContextAt (conj Clock (conj eq_refl (conj Body Leave)))))).
 Qed.
 
+Lemma dispatched_table : forall s p w x, dispatch_site s p = Some (w,x) -> at_table p = true.
+Proof.
+  intros s p w initial Dispatch. destruct p as [E [sigma [c K own h| | |]]]; try discriminate.
+  destruct c; try discriminate.
+  lazymatch goal with j : BinNums.positive |- _ =>
+    repeat match goal with
+    | H : context [dispatch_site _ (_,(_,H.PRunning (Invoke ?id _ _) _ _ _))] |- _ =>
+      let rec split_id x :=
+        first [is_var x; destruct x; try discriminate Dispatch |
+          lazymatch x with BinNums.xI ?a => split_id a | BinNums.xO ?a => split_id a end] in
+      split_id id
+    end
+  end.
+  all: reflexivity.
+Qed.
+
+(* The first event of a marked call belongs to the table machine. *)
+Theorem physical_head : forall p es q, physical_path p es q ->
+  match es with
+  | [] => p = q
+  | e :: tail =>
+    if at_table p then
+      exists s t w x events r rest,
+        dispatch_site s p = Some (w,x) /\
+        walk segment event segment_step (AtSite s p) (e :: events) (AtClient t r) /\
+        tail = events ++ rest /\ physical_path r rest q
+    else
+      exists r, B.stepP p = Some (e,r) /\ physical_path r tail q
+  end.
+Proof.
+  intros * Path. induction Path as [p es q Client|s p es t q Member|p es q fs r Left IH Right Next].
+  - destruct Client as [|p e y es q Step Rest];[reflexivity|].
+    destruct (non_table_step_exact _ _ _ Step) as [Outside Head]. rewrite Outside.
+    exists y. exact (conj Head (physical_client _ _ _ Rest)).
+  - destruct (member_returns _ _ _ _ _ Member)
+      as (_ & _ & w & x & e & y & ctx & c & tail & d & tau & z & Dispatch & _ & _ & _ & -> & _).
+    rewrite (dispatched_table _ _ _ _ Dispatch). exists s,t,w,x,tail,q,[].
+    split;[exact Dispatch|]. split;[exact Member|]. split;[now rewrite app_nil_r|].
+    apply physical_client. constructor.
+  - destruct es as [|e es].
+    + subst p. exact Next.
+    + cbn [app]. destruct (at_table p).
+      * destruct IH as (s & t & w & x & events & b & rest & Dispatch & Member & -> & Later).
+        exists s,t,w,x,events,b,(rest ++ fs).
+        split;[exact Dispatch|]. split;[exact Member|]. split;[now rewrite app_assoc|].
+        exact (physical_join _ _ _ _ _ Later Right).
+      * destruct IH as (b & Step & Later).
+        exists b. exact (conj Step (physical_join _ _ _ _ _ Later Right)).
+Qed.
+
 Lemma client_defined : forall p es q, walk B.point event B.stepP p es q ->
   B.exitP q <> Some Undefined ->
   B.exitP p <> Some Undefined /\ Forall defined es /\ fst q = fst p.
@@ -118,7 +168,8 @@ Theorem physical_defined : forall p es q, physical_path p es q ->
   B.exitP p <> Some Undefined /\ Forall defined es /\ fst q = fst p.
 Proof.
   intros * Path. induction Path as [p es q Walk|s p es t q Walk|p es q fs r Left IH Right JH].
-  - exact (client_defined _ _ _ Walk).
+  - apply client_defined. induction Walk as [|p e y es q Step Rest Later];[constructor|].
+    econstructor;[exact (proj2 (non_table_step_exact _ _ _ Step))|exact Later].
   - intro Live. destruct (member_returns _ _ _ _ _ Walk) as (Safe & Same & w & x & e & y & ctx & c &
       tail & d & tau & z & Dispatch & _).
     split;[|exact (conj Safe Same)]. destruct p as [E [sigma [| | |]]];discriminate.

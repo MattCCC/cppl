@@ -21,12 +21,12 @@ Local Open Scope string_scope.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 Local Abbreviation image := (view NativeUnrBufferSource.kernel_anatomy).
-Local Abbreviation stepP := NativeUnrBufferEndpoint.stepP.
+Local Abbreviation stepP := non_table_step.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation source i pi := (course drawing reply event count (stepping i) pi).
 Local Abbreviation at_host i sigma own h cmd K :=
   ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Abbreviation shown i sigma own h cmd K s :=
   (client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K s)).
@@ -141,11 +141,13 @@ Proof.
   exists h'. split.
   - unfold es. econstructor 2 with
       (y' := at_host i sigma own h (Write false p empty_args last) K).
-    + unfold stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
+    + cbn [stepP at_table calls_table snd fst c].
+      unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
       cbn [snd fst c NativeUnrBufferHost.pstep NativeUnrBufferHost.pperform].
       unfold NativeUnrBufferHost.whole.
       rewrite Plain,Spot. cbn [spot_fetch]. now rewrite Physical,Moving.
-    + econstructor; [|constructor]. unfold stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
+    + econstructor; [|constructor]. cbn [stepP at_table calls_table snd fst c].
+      unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, NativeUnrBufferHost.ppace.
       cbn [snd fst NativeUnrBufferHost.pstep NativeUnrBufferHost.pperform]. now rewrite As.
   - split.
     + intro pi. econstructor; [exact (First _)|]. econstructor; [exact (Second _)|constructor].

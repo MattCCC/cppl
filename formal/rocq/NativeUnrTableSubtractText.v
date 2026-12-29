@@ -44,7 +44,7 @@ Local Abbreviation at_exit M f r := (Stopped (NativeUnrTableStack.returned (Stat
 
 Local Abbreviation converted x y := (NativeCxxInteger.convert (KI 128) (x-y)).
 Local Abbreviation fits x y := (NativeCxxInteger.in_kind (KI 128) (x-y)).
-Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP).
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation charged := NativeUnrTableStack.charged.
 
 Local Opaque NativeUnrMarks.given_here NativeUnrMarks.table_here NativeUnrMarks.table_entry.

@@ -111,7 +111,7 @@ Proof.
   { exact Read. } { exact Factor. } { exact X. } { exact Y. }
   expose_source.
   lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
-  pose proof (multiply_reference E N (S n) out (enc_expression rs 0) 0 x y _
+  pose proof (@multiply_reference ClientOnly E N (S n) out (enc_expression rs 0) 0 x y _
     (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root eq_refl Old X Y Put) as Mul.
   eapply (passage_join _ [] _ _ _ _ (Mul _ _)).
   cbn [ends]. unfold final_cost,final_clock,final_result. rewrite Z.sub_0_r.
@@ -157,7 +157,7 @@ Lemma after_scaling : forall i u sigma own h M p g rs n x y q ret K origin es r,
     let target := (sigma,ends ret K (State M f) out) in
     let ready := response_point (actual i) sigma own final ret K out 0 in
     requests more = last_cost d (x*y) 0 r /\ requests events = last_cost d (x*y) 0 r /\
-    walk NativeUnrBufferEndpoint.point event NativeUnrBufferEndpoint.stepP before events ready /\
+    walk NativeUnrBufferEndpoint.point event non_table_step before events ready /\
     through_call i origin (table_reply i u) (es ++ more) target /\ client_at i ready target.
 Proof.
   intros * Step Read X Y Trace At.

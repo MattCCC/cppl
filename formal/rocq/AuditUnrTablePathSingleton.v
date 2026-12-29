@@ -1,4 +1,13 @@
 From CppL Require NativeUnrTablePathSingleton.
 Print Assumptions NativeUnrTablePathSingleton.stopped_table
   NativeUnrTablePathSingleton.closed_term
-  NativeUnrTablePathSingleton.singleton_member.
+  NativeUnrTablePathSingleton.singleton_member
+  NativeUnrTablePathSingleton.split_client
+  NativeUnrTablePathSingleton.trace_client
+  NativeUnrTablePathSingleton.one_layout
+  NativeUnrTablePathSingleton.insert_term_call
+  NativeUnrTablePathSingleton.coefficient_member
+  NativeUnrTablePathSingleton.split_command
+  NativeUnrTablePathSingleton.trace_prefix
+  NativeUnrTablePathSingleton.term_trace
+  NativeUnrTablePathSingleton.projected_members.
