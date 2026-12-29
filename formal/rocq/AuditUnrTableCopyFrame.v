@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableCopyFrame.
+Print Assumptions NativeUnrTableCopyFrame.copy_storage
+  NativeUnrTableCopyFrame.prepared_storage
+  NativeUnrTableCopyFrame.copy_frame.
