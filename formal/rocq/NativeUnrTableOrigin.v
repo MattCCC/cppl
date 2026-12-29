@@ -272,16 +272,31 @@ Proof.
   exact (Changed _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past View).
 Qed.
 
-Lemma return_from_origin : owned_receivers -> prior_change ->
-  forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
-  earlier i sigma n -> launched i sigma n R (AtClient t q) ->
-  owned_heap R -> owned_heap (save R t).
+(* A completed member can only have started on a strict prefix. *)
+Definition receivers_before i sigma n :=
+  forall es, List.length es < n -> forall pi r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let d := (tau,Running cmd K (src own h)) in
+  runs (initial i sigma) es (r,actual_client i tau own h cmd K b site u) ->
+  past_to i sigma pi d -> B.observes i p d ->
+  earlier i sigma (List.length es) -> owned_heap (fst r) ->
+  local_attachment i (fst r) cmd (src own h).
+
+Lemma prior_receivers : owned_receivers -> forall i sigma, ready i ->
+  forall n, receivers_before i sigma n.
+Proof. intros Inputs i sigma Ready n es _ pi. exact (Inputs i sigma Ready pi es). Qed.
+
+Lemma linked_before : forall i sigma n, ready i ->
+  receivers_before i sigma n -> forall pi pre u v d p,
+  List.length pre < n -> runs (initial i sigma) pre (u,v) ->
+  past_to i sigma pi d -> P.observes i v d ->
+  earlier i sigma (List.length pre) -> owned_heap (fst u) -> calling v = Some p ->
+  exists tau own h K id args k,
+    let cmd := Invoke id args k in let s := src own h in
+    p = at_host i tau own h cmd K /\ d = (tau,Running cmd K s) /\ B.observes i p d /\
+    linked (fst u) (memory s) (next s) (memory (space (fst u))) cmd.
 Proof.
-  intros Inputs Changed i sigma n R t q Ready Ow Fit Earlier
-    (pre & u & v & p & s & es & Lt & Run & <- & Call & Site & Path) Owned.
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i sigma)
-    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
-    as (pi & d & Past & View & _).
+  intros i sigma n Ready Inputs pi pre u v d p Lt Run Past View Earlier Owned Call.
   destruct (called _ _ Call) as (b & old & a & rs & replies & -> & Table).
   change (B.observes i a d /\ a = p /\ rs = []) in View. destruct View as [Base [-> ->]].
   pose proof (calls_on_checks i p d Base Table) as Check.
@@ -290,9 +305,24 @@ Proof.
   pose proof (proj1 Base) as Eq. cbn [fst] in Eq. subst E.
   pose proof (running_source i tau own h (Invoke i0 args k) K _ Base) as Eq. subst d.
   destruct (receiver_input _ _ _ _ _ _ _ _ _ _ Ready Past Base Table Check) as [Form Search].
-  pose proof (Inputs i sigma Ready pi pre u b old replies tau (Invoke i0 args k) K own h
-    Run Past Base (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned
-    Table Check Form Search) as Link.
+  pose proof (Inputs pre Lt pi u b old replies tau (Invoke i0 args k) K own h
+    Run Past Base Earlier Owned Table Check Form Search) as Link.
+  exists tau,own,h,K,i0,args,k. exact (conj eq_refl (conj eq_refl (conj Base Link))).
+Qed.
+
+Lemma returned_before : prior_change ->
+  forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
+  receivers_before i sigma n -> earlier i sigma n -> launched i sigma n R (AtClient t q) ->
+  owned_heap R -> owned_heap (save R t).
+Proof.
+  intros Changed i sigma n R t q Ready Ow Fit Inputs Earlier
+    (pre & u & v & p & s & es & Lt & Run & <- & Call & Site & Path) Owned.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i sigma)
+    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & d & Past & View & _).
+  destruct (linked_before _ _ _ Ready Inputs _ _ _ _ _ _ Lt Run Past View
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Call)
+    as (tau & own & h & K & i0 & args & k & -> & -> & Base & Link).
   destruct (mutates (Invoke i0 args k)) eqn:Change.
   - exact (Changed _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past Base
       (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Link Change Site Path Owned).
@@ -303,6 +333,15 @@ Proof.
     pose proof (read_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Heap Small Link Change Site Path) as Eq.
     unfold owned_heap,detached in Owned |- *. cbn [save headers outgoing space].
     rewrite Eq. rewrite Heap in Owned. exact Owned.
+Qed.
+
+Lemma return_from_origin : owned_receivers -> prior_change ->
+  forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> launched i sigma n R (AtClient t q) ->
+  owned_heap R -> owned_heap (save R t).
+Proof.
+  intros Inputs Changed i sigma n R t q Ready Ow Fit.
+  exact (returned_before Changed _ _ _ _ _ _ Ready Ow Fit (prior_receivers Inputs _ _ Ready n)).
 Qed.
 
 Lemma ownership_return : owned_receivers -> changed_returns ->

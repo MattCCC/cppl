@@ -68,27 +68,20 @@ Proof.
   - intro Armed. split;[exact (Guard _ _ _ (Move _ _ _ _ _ _ _ _ Next (Stay _ _ _ _)) Armed)|reflexivity].
 Qed.
 
-Lemma promised_at_call : owned_receivers -> forall i sigma, ready i ->
+Lemma promised_before : forall i sigma, ready i ->
   forall pi pre u v d p s,
+  forall limit, List.length pre < limit -> receivers_before i sigma limit ->
   runs (initial i sigma) pre (u,v) -> past_to i sigma pi d -> P.observes i v d ->
   earlier i sigma (List.length pre) -> owned_heap (fst u) ->
   calling v = Some p -> locate (fst u) p = Some s ->
   promised (fst u) (subscript p) (AtSite s p).
 Proof.
-  intros Inputs i sigma Ready pi pre u v d p s Run Past View Earlier Owned Call Site.
+  intros i sigma Ready pi pre u v d p s limit Lt Inputs Run Past View Earlier Owned Call Site.
   unfold promised. intros fs t q Path Armed.
   assert (Sub : subscript p = true).
   { unfold delivered in Armed. destruct (snd (snd q));try discriminate;assumption. }
-  destruct (called _ _ Call) as (b & old & a & rs & replies & -> & Table).
-  change (B.observes i a d /\ a = p /\ rs = []) in View. destruct View as [Base [-> ->]].
-  pose proof (calls_on_checks i p d Base Table) as Check.
-  destruct p as [E [tau raw]]. destruct raw as [c K own h| | |];try discriminate.
-  destruct c;try discriminate.
-  pose proof (proj1 Base) as Eq. cbn [fst] in Eq. subst E.
-  pose proof (running_source i tau own h (Invoke i0 args k) K _ Base) as Eq. subst d.
-  destruct (receiver_input _ _ _ _ _ _ _ _ _ _ Ready Past Base Table Check) as [Form Search].
-  pose proof (Inputs i sigma Ready pi pre u b old replies tau (Invoke i0 args k) K own h
-    Run Past Base Earlier Owned Table Check Form Search) as Link.
+  destruct (linked_before _ _ _ Ready Inputs _ _ _ _ _ _ Lt Run Past View Earlier Owned Call)
+    as (tau & own & h & K & i0 & args & k & -> & -> & Base & Link).
   destruct (src own h) as [M c] eqn:Client.
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (space (fst u)) as [D m] eqn:Heap.
@@ -96,15 +89,28 @@ Proof.
   exact (subscript_borrowed i (fst u) tau own h K M c D m _ s fs t q Base Heap Small Link Sub Site Path Armed).
 Qed.
 
-Lemma secured_step : owned_receivers -> forall i sigma, ready i ->
+Lemma promised_at_call : owned_receivers -> forall i sigma, ready i ->
+  forall pi pre u v d p s,
+  runs (initial i sigma) pre (u,v) -> past_to i sigma pi d -> P.observes i v d ->
+  earlier i sigma (List.length pre) -> owned_heap (fst u) ->
+  calling v = Some p -> locate (fst u) p = Some s ->
+  promised (fst u) (subscript p) (AtSite s p).
+Proof.
+  intros Inputs i sigma Ready pi pre u v d p s.
+  exact (promised_before _ _ Ready pi pre u v d p s _ (Nat.lt_succ_diag_r _)
+    (prior_receivers Inputs _ _ Ready _)).
+Qed.
+
+Lemma secured_before_step : forall i sigma, ready i ->
   forall pi pre u v d e t w n0,
+  forall limit, List.length pre < limit -> receivers_before i sigma limit ->
   runs (initial i sigma) pre (u,v) -> past_to i sigma pi d -> P.observes i v d ->
   earlier i sigma (List.length pre) -> owned_heap (fst u) ->
   in_text i sigma n0 u v -> secured (fst u) (A.active (fst v)) ->
   stepP (u,v) = Some (e,(t,w)) ->
   secured (fst t) (A.active (fst w)).
 Proof.
-  intros Inputs i sigma Ready pi pre u v d e t w n0 Run Past View Earlier Owned Origin Guard Step.
+  intros i sigma Ready pi pre u v d e t w n0 limit Lt Inputs Run Past View Earlier Owned Origin Guard Step.
   pose proof Step as Full. unfold stepP in Step.
   destruct (select _ _) as [x|] eqn:Pick;[|discriminate].
   destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
@@ -113,7 +119,7 @@ Proof.
   unfold select in Pick. destruct (calling v) as [p|] eqn:Call.
   - destruct (locate _ _) as [s|] eqn:Found;[|discriminate]. injection Pick as <-.
     rewrite (no_copy_at_call u v p Call) in Do. injection Do as <-.
-    pose proof (promised_at_call Inputs i sigma Ready pi pre u v d p s Run Past View Earlier Owned Call Found) as Due.
+    pose proof (promised_before i sigma Ready pi pre u v d p s limit Lt Inputs Run Past View Earlier Owned Call Found) as Due.
     destruct (called _ _ Call) as (b & old & c & rs & num & Eq & Table).
     cbn [launch A.outside fst A.active loan_step] in Loan. rewrite Table in Loan.
     destruct y as [[[b' seg] z notes replies] m].
@@ -144,13 +150,26 @@ Proof.
       * injection Loan as <- <-. intros Bad. discriminate.
 Qed.
 
-Theorem secured_prefix : owned_receivers -> prior_change ->
+Lemma secured_step : owned_receivers -> forall i sigma, ready i ->
+  forall pi pre u v d e t w n0,
+  runs (initial i sigma) pre (u,v) -> past_to i sigma pi d -> P.observes i v d ->
+  earlier i sigma (List.length pre) -> owned_heap (fst u) ->
+  in_text i sigma n0 u v -> secured (fst u) (A.active (fst v)) ->
+  stepP (u,v) = Some (e,(t,w)) ->
+  secured (fst t) (A.active (fst w)).
+Proof.
+  intros Inputs i sigma Ready pi pre u v d e t w n0.
+  exact (secured_before_step _ _ Ready pi pre u v d e t w n0 _ (Nat.lt_succ_diag_r _)
+    (prior_receivers Inputs _ _ Ready _)).
+Qed.
+
+Theorem secured_before : prior_change ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
-  forall es r v, earlier i sigma (List.length es) ->
+  forall es r v, receivers_before i sigma (List.length es) -> earlier i sigma (List.length es) ->
   runs (initial i sigma) es (r,v) ->
   owned_heap (fst r) /\ secured (fst r) (A.active (fst v)).
 Proof.
-  intros Inputs Changed i sigma Ready Ow Fit es r v Earlier Run.
+  intros Changed i sigma Ready Ow Fit es r v Inputs Earlier Run.
   assert (Kept : forall x fs y, runs x fs y -> forall pre pi d,
     runs (initial i sigma) pre x -> List.length pre + List.length fs <= List.length es ->
     past_to i sigma pi d -> P.observes i (snd x) d ->
@@ -173,14 +192,24 @@ Proof.
       change (owned_heap (fst t)). rewrite Eq.
       destruct (saved_from _ _ _ _ _ _ _ _ Orig Wrote) as [[q Origin]|
         (old & p & q & l & z & Armed & _ & _ & _ & Put)].
-      + exact (return_from_origin Inputs Changed _ _ _ _ _ _ Ready Ow Fit Earlier Origin Owned).
+      + exact (returned_before Changed _ _ _ _ _ _ Ready Ow Fit Inputs Earlier Origin Owned).
       + change (secured (fst u) (A.active (fst a))) in Guard. cbn [snd] in Armed. rewrite Armed in Guard.
         destruct (Guard eq_refl) as [(Addr & Plain & _) Space].
         exact (write_owned _ _ _ _ _ Owned (proj2 Numbered) Addr Plain Space Put).
-    - exact (secured_step Inputs i sigma Ready pi pre u a d e t w _ Prefix Past View
+    - exact (secured_before_step i sigma Ready pi pre u a d e t w _ _ Lt Inputs Prefix Past View
         (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Orig Guard One). }
   exact (Kept _ _ _ Run [] (reply_at (actual i)) (begun i sigma) (Stay _ _ _ _) (Nat.le_refl _)
     (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit) I initially_owned ltac:(intro Bad;discriminate)).
+Qed.
+
+Theorem secured_prefix : owned_receivers -> prior_change ->
+  forall i sigma, ready i -> owed i -> fit (environment i) ->
+  forall es r v, earlier i sigma (List.length es) ->
+  runs (initial i sigma) es (r,v) ->
+  owned_heap (fst r) /\ secured (fst r) (A.active (fst v)).
+Proof.
+  intros Inputs Changed i sigma Ready Ow Fit es r v.
+  exact (secured_before Changed _ _ Ready Ow Fit es r v (prior_receivers Inputs _ _ Ready _)).
 Qed.
 
 Theorem secured_run : owned_receivers -> changed_returns ->
