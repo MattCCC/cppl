@@ -63,7 +63,7 @@ Proof.
 Qed.
 
 (* The six named or computed reference arguments keep their locations.
-   Parameter seven is the unsigned addition result, including wraparound. *)
+   The seventh parameter holds the result of unsigned addition, including wraparound. *)
 Definition check_modes := (List.repeat NativeCxxUnits.ByReference 6 ++
   [NativeCxxUnits.ByValue (RInt (KU 32))])%list.
 

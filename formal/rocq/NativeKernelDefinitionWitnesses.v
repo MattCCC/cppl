@@ -39,7 +39,7 @@ Proof. intros [|]; offered. Qed.
 Theorem an_extension : exists (x : extension) (_ : extendable x), True.
 Proof. exists (offer_five plain_platform), (five_offered false). exact I. Qed.
 
-(* Parameter initialization can advance the execution counter. Use the
+(* Initializing parameters can advance the execution counter. Use the
    revision actually installed by define both here and in the next call. *)
 Definition appended : state :=
   match run_define (offer_five plain_platform) with Some (Returned s _) => s | _ => start end.

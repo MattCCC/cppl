@@ -357,7 +357,7 @@ Proof.
       rewrite Typed. apply paired_rest.
 Qed.
 
-(* Parameter slots are installed only after successful conversion. *)
+(* Install parameter slots only after successful conversion. *)
 Lemma prepared_factory : forall M n K k w s x y,
   exists f g h j,
     paired (Invoke 235 (factory_args w s x y) k) K (State M (S (S n)))

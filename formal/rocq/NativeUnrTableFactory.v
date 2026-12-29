@@ -45,7 +45,7 @@ Definition arg_local M n op w s v := (param_slot n,Cell 0 v) :: arg_heap M n op 
 Local Ltac head_cmd :=
   lazymatch goal with |- ?c = ?r => let cmd := eval hnf in c in change (cmd = r) end.
 
-(* Parameter slots are installed only after successful conversion. *)
+(* Install parameter slots only after successful conversion. *)
 Lemma prepare : forall M n K k op w s xs,
   exists f g h j,
     paired (Invoke 235 (primitive_args op w s xs) k) K (State M n)
