@@ -111,6 +111,22 @@ inline Violation check_runtime(std::string_view input, const frontend::Projectio
     return {};
 }
 
+// C++ [lex.digraph]. A token is read as it is written, except that a digraph
+// is read as the bracket or brace it stands for.
+inline std::string_view read_as(const frontend::Token& token, std::string_view written) {
+    if (!token.is(frontend::TokenKind::Punctuator))
+        return written;
+    if (written == "<:")
+        return "[";
+    if (written == ":>")
+        return "]";
+    if (written == "<%")
+        return "{";
+    if (written == "%>")
+        return "}";
+    return written;
+}
+
 inline Violation examine(std::string_view input) {
     const auto stream = frontend::lex(input, "fuzz.cpp");
     const auto& tokens = stream.tokens();
@@ -118,7 +134,8 @@ inline Violation examine(std::string_view input) {
         return "the token stream has no final EOF";
     std::size_t end = 0;
     for (const auto& token : tokens) {
-        if (token.span.offset < end || !within(token.span, input.size()) || token.text != stream.spelling(token.span))
+        if (token.span.offset < end || !within(token.span, input.size()) ||
+            token.text != read_as(token, stream.spelling(token.span)))
             return "tokens must retain their exact source spelling in non-overlapping order";
         if (token.is(frontend::TokenKind::EndOfFile)) {
             if (&token != &tokens.back() || token.span.offset != input.size() || token.span.length != 0)

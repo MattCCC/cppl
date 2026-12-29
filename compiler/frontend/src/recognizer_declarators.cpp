@@ -499,7 +499,13 @@ std::size_t skip_ordinary_declarator_suffix(const std::vector<Token>& tokens, st
             awaiting_return_type = false;
         }
         if (token.is_punctuator("(")) {
-            cursor = matching_parenthesis(tokens, cursor) + 1;
+            // A parenthesis that is never closed runs to the end of the file,
+            // and so does the suffix: the result stays a token of the file.
+            const std::size_t close = matching_parenthesis(tokens, cursor);
+            if (close >= tokens.size()) {
+                return tokens.size() - 1;
+            }
+            cursor = close + 1;
             continue;
         }
         if (token.is_punctuator("<") || token.is_punctuator("[")) {
