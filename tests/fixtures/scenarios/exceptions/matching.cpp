@@ -346,3 +346,39 @@ verified unsigned true_function_body_is_the_try(bool fail)
 } catch (int) {
     return 2u;
 }
+
+// A base reached through a virtual base is a base all the same: its handler
+// takes the object, so nothing may rest on the handler being passed.
+struct Root {
+    unsigned code;
+};
+
+struct Shared : virtual Root {};
+
+struct Leaf : Shared {};
+
+verified unsigned true_handler_of_a_virtual_base_may_run(bool fail, const Leaf& object)
+    ensures (result == 1u || result == 2u)
+{
+    try {
+        if (fail) {
+            throw object;
+        }
+    } catch (const Root&) {
+        return 2u;
+    }
+    return 1u;
+}
+
+verified unsigned false_handler_of_a_virtual_base_is_passed(bool fail, const Leaf& object)
+    ensures (result == 1u)
+{
+    try {
+        if (fail) {
+            throw object;
+        }
+    } catch (const Root&) {
+        return 2u;
+    }
+    return 1u;
+}
