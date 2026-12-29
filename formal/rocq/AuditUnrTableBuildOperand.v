@@ -1,5 +1,9 @@
 From CppL Require NativeUnrTableBuildOperand.
-Print Assumptions NativeUnrTableBuildOperand.operand_response
+Print Assumptions NativeUnrTableBuildOperand.copied
+  NativeUnrTableBuildOperand.followed_copy
+  NativeUnrTableBuildOperand.copy_join
+  NativeUnrTableBuildOperand.returned_operand
+  NativeUnrTableBuildOperand.operand_response
   NativeUnrTableBuildOperand.run_operand
   NativeUnrTableBuildOperand.factor_selected
   NativeUnrTableBuildOperand.conversion_tables

@@ -1,8 +1,5 @@
 From CppL Require NativeUnrTableBuildResumeValue.
-Print Assumptions NativeUnrTableBuildResumeValue.copied
-  NativeUnrTableBuildResumeValue.followed_copy
-  NativeUnrTableBuildResumeValue.copy_join
-  NativeUnrTableBuildResumeValue.copied_value
+Print Assumptions NativeUnrTableBuildResumeValue.copied_value
   NativeUnrTableBuildResumeValue.resume_value
   NativeUnrTableBuildResumeValue.failed_resume
   NativeUnrTableBuildResumeValue.finish_resumed.

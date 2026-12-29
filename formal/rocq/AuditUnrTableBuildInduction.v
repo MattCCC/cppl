@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildInduction.
+Print Assumptions NativeUnrTableBuildInduction.waiting_induction
+  NativeUnrTableBuildInduction.value_induction.

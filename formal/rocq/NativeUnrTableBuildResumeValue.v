@@ -79,57 +79,6 @@ Local Abbreviation progress_at ds L G prior w s ms :=
 From CppL Require Import NativeUnrTableBuildOperand NativeUnrTableBuildRunValue NativeUnrTableBuildLinks
   NativeUnrTablePathRepeat.
 
-(* Nested calls can copy disjoint expressions. Keep the actual order and
-   the boundaries of each copy, including a refused request. *)
-Definition copy_walk E p es q :=
-  exists events, physical_path p events q /\
-    (exists xs ys, es = List.concat xs /\ events = List.concat ys /\ Forall2 (copy_cost E) xs ys) /\
-    forall e, caused E es e -> caused E events e.
-
-Lemma copied : forall E p es events q,
-  physical_path p events q -> copy_cost E es events ->
-  (forall e, caused E es e -> caused E events e) ->
-  copy_walk E p es q.
-Proof.
-  intros * Walk Cost Cause. exists events. split; [exact Walk|]. split; [|exact Cause].
-  exists [es],[events]. cbn [List.concat]. rewrite !app_nil_r.
-  split; [reflexivity|]. split; [reflexivity|]. constructor; [exact Cost|constructor].
-Qed.
-
-Lemma followed_copy : forall E p es q, followed p es q -> copy_walk E p es q.
-Proof.
-  intros * (events & Walk & Same).
-  refine (copied _ _ _ _ _ Walk _ (causes_transfer _ _ Same E)).
-  exists (requests es),[]. cbn [flat_map]. now rewrite !app_nil_r.
-Qed.
-
-Lemma copy_join : forall E p es q fs r,
-  copy_walk E p es q -> copy_walk E q fs r -> copy_walk E p (es ++ fs) r.
-Proof.
-  intros * (left & Walk & (xs & ys & A & B & Before) & C) (right & Run & (us & vs & D & F & After) & G).
-  exists (left ++ right). split; [eapply physical_join; eassumption|]. split.
-  - exists (xs ++ us),(ys ++ vs). rewrite !concat_app,A,B,D,F.
-    split; [reflexivity|]. split; [reflexivity|]. now apply Forall2_app.
-  - intros e (c & j & ds & Used & Serve).
-    apply in_app_or in Used. destruct Used as [Earlier|Later].
-    + destruct (C e (ex_intro _ c (ex_intro _ j (ex_intro _ ds (conj Earlier Serve)))))
-        as (l & a & ns & Present & Error).
-      exists l,a,ns. split; [apply in_or_app;now left|exact Error].
-    + destruct (G e (ex_intro _ c (ex_intro _ j (ex_intro _ ds (conj Later Serve)))))
-        as (l & a & ns & Present & Error).
-      exists l,a,ns. split; [apply in_or_app;now right|exact Error].
-Qed.
-
-Definition complete_value i own origin first k K M n a ds limits G r St x w s slot gen cq gq xc xg rc rg :=
-  exists plan history tau held R c result,
-    let target := (tau, ends k K (State R c) result) in
-    let final := response_point (actual i) tau own held k K result 0 in
-    copy_walk (actual i) first history final /\
-    through_call i origin (table_reply i plan) history target /\ client_at i final target /\
-    charged (actual i) result (requests history) /\
-    value_state (NativeKernelLinearMembers.value_good ds limits G St x w s)
-      M n a ds limits G r St slot gen cq gq xc xg rc rg R c result.
-
 Lemma copied_value : forall i own origin first k K M n a ds limits G r St x w s slot gen cq gq xc xg rc rg,
   value_result_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
     i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg ->
@@ -213,7 +162,7 @@ Qed.
    the next genuinely recursive invocation, if any. *)
 Theorem finish_resumed : forall i own origin first k K M n a ds limits G r St x w s
     slot gen cq gq A method part xc xg rc rg f N v term ty d poly extra
-    plan prefix site point head events middle H j route fs cf ts rs U tc,
+    plan prefix site point head middle H j route fs cf ts rs U tc,
   let key := key_cell v f in let L := local_heap a N n f w s v in
   let env := prepared_env a term ty n f key in let ret := prepared_exit n in
   let F := local_stack n f v k K in let stack := expression_stack d F in
@@ -232,14 +181,13 @@ Theorem finish_resumed : forall i own origin first k K M n a ds limits G r St x 
   poly = Normalize.read w s v -> fst poly <> [] -> NativeKernelLinear.polynomial_fits w s poly ->
   nth_error (fst poly) j = Some (fs,cf) -> factor_position d poly St j rs route U ->
   followed first prefix point -> through_call i origin (table_reply i plan) prefix site ->
-  physical_path point events middle -> copy_cost (actual i) head events ->
-  (forall e, caused (actual i) head e -> caused (actual i) events e) ->
+  copy_walk (actual i) point head middle ->
   resumed i site (middle,head) own stack H n a term ty f key d ret w s poly j route fs cf ts rs
     ds limits G r U St slot gen cq gq xc xg rc rg tc ->
   complete_value i own origin first k K M n a ds limits G (S r) St x w s slot gen cq gq xc xg rc rg \/
   (exists policy history node dest,
      copy_walk (actual i) first history dest /\ through_call i origin (table_reply i policy) history node /\
-     Linear.single (fst poly) (snd poly) = None /\
+     n <= count node /\ Linear.single (fst poly) (snd poly) = None /\
      recursive_factor i node dest own stack n a term ty f key d ret w s poly
         ds limits G r St slot gen cq gq A method part xc xg rc rg L
         (fun pos _ turn _ => S j <= pos /\ exists rest,
@@ -247,13 +195,13 @@ Theorem finish_resumed : forall i own origin first k K M n a ds limits G r St x 
 Proof.
   intros i own origin first k K M n a ds limits G r St x w s
     slot gen cq gq A method part xc xg rc rg f N v term ty d poly extra
-    plan prefix site point head events middle H j route fs cf ts rs U tc key L env ret F stack
+    plan prefix site point head middle H j route fs cf ts rs U tc key L env ret F stack
     Ow Fit Early Later Time Start Took Current Prev Key Saved Ty Away Account OK Room Max VFit Norm
-    Missing Read Nonempty Poly Pos Position Before Previous Path Copy Cause
+    Missing Read Nonempty Poly Pos Position Before Previous Path
     (Q & Step & Bound & Level & base & tau & tag & ys & status & (clock & es & held &
       (suffix & Split & Walk) & Through & At & Paid) & Failure & Done).
   pose proof (copy_join _ _ _ _ _ _ (followed_copy (actual i) _ _ _ Before)
-    (copied _ _ _ _ _ Path Copy Cause)) as StartPath.
+    Path) as StartPath.
   pose proof (copy_join _ _ _ _ _ _ StartPath (followed_copy _ _ _ _ Walk)) as Whole.
   change (es = head ++ suffix) in Split. rewrite <- app_assoc, <- Split in Whole.
   pose proof (join_same _ _ _ _ _ _ _ _ Previous Through
@@ -341,7 +289,7 @@ Proof.
         Cache Range Natural Held Empty Fresh At Next)
         as [Pending|(R & [cl Change] & Bound' & Level' & policy & rho & tag' & zs & status' & Exit & Bad & End)].
       { right. eexists. exists (prefix ++ es),node,dest.
-        split; [exact Whole|]. split; [exact Course|]. split; [reflexivity|].
+        split; [exact Whole|]. split; [exact Course|]. split; [exact Time'|]. split; [reflexivity|].
         destruct Pending as (u & pre & rho & entry & W & b & pos & ver & out & turn' & Z &
           parts & coef & terms & C0 & t0 & dt & [cl ->] & Rest).
         exists u,pre,rho,entry,(update a cl Q),b,pos,ver,out,turn',Z,parts,coef,terms,C0,t0,dt.
