@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildTruthLiteral.
+Print Assumptions NativeUnrTableBuildTruthLiteral.impossible_start
+  NativeUnrTableBuildTruthLiteral.impossible_invoked
+  NativeUnrTableBuildTruthLiteral.literal_truth.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildTruthNegation.
+Print Assumptions NativeUnrTableBuildTruthNegation.primitive_fields
+  NativeUnrTableBuildTruthNegation.negation_number
+  NativeUnrTableBuildTruthNegation.negation_call
+  NativeUnrTableBuildTruthNegation.negated_truth.
