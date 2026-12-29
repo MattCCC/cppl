@@ -11,7 +11,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTableIterators NativeUnrTableNaturalInsert NativeUnrTableCompared
   NativeUnrTableRegistrationNext NativeUnrTableRegistrationFlow NativeUnrTablePathMove
   NativeUnrTablePathFind NativeUnrTableValuesDispatch
-  NativeUnrTableStorage NativeUnrTableRouting NativeUnrTableChecking NativeUnrTableDonors NativeUnrTableAllocation.
+  NativeUnrTableStorage NativeUnrTableRouting NativeUnrTableChecking NativeUnrTableDonors NativeUnrTableAllocation
+  NativeUnrTableInput.
 From CppL Require NativeUnrTableCallbacks NativeUnrBufferSource NativeUnrTableSubtractLoop NativeCxxLogic NativeUnrTableBirth
   NativeUnrBufferClosed NativeUnrBufferJoin NativeUnrBufferDefinitions NativeUnrAnswering
   NativeKernelLinear NativeKernelLinearValues NativeUnrTablePathCoverage NativeUnrTableBorrowers.
@@ -298,6 +299,45 @@ Proof.
     change (B.stepP (E,(tau,H.PRunning (Load q f) K own h)) = Some (NativeUnrTarget.Tick,w)) in Step.
     destruct (read_step E tau q f K own h z l x Read Value) as [Ok|Faulted];
       [rewrite Ok in Step|rewrite Faulted in Step];discriminate.
+Qed.
+
+(* Eliminate malformed calls and parameter payloads before looking for a
+   physical owner. The reverse implication keeps the original obligation
+   available verbatim for constructions that already know the owner. *)
+Definition local_attachment i R cmd s :=
+  match cmd with
+  | Invoke id args _ =>
+      table_member id = true -> NativeUnrBufferDefinitions.checking i ->
+      operands id args -> search_receiver i s id args ->
+      linked R (memory s) (next s) (memory (space R)) cmd
+  | Load q f => forall z l x ds k,
+      fetch (memory s) q = Some z -> expression_load q z = Some (l,x) ->
+      f z = Acquire ds k ->
+      (NativeUnrBufferDefinitions.checking i -> ~ NativeUnrBufferCountOrigin.argument_slot i q) ->
+      own_copy R s l x ds
+  | _ => True
+  end.
+
+Theorem receiver_cases : receivers <->
+  forall i sigma, ready i -> forall pi es r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let d := (tau,Running cmd K (src own h)) in
+  walk point event stepP (initial i sigma) es (r,(A.Point (b,AtClient site p) p [] u,0)) ->
+  reached i pi sigma d -> B.observes i p d ->
+  local_attachment i (fst r) cmd (src own h).
+Proof.
+  split;intros All i sigma Ready pi es r b site u tau cmd K own h p d Run Past View.
+  - pose proof (All _ _ Ready _ _ _ _ _ _ _ _ _ _ _ Run Past View) as AllAt.
+    destruct cmd;try exact I.
+    + intros z l x ds cont Read Value Call _. exact (AllAt z l x ds cont Read Value Call).
+    + intros Mark Check _ _. exact (AllAt Mark Check).
+  - pose proof (All _ _ Ready _ _ _ _ _ _ _ _ _ _ _ Run Past View) as Here.
+    destruct cmd;try exact I.
+    + intros z l x ds cont Read Value Call. apply (Here z l x ds cont Read Value Call).
+      intro Check. exact (no_input_copy _ _ _ _ _ _ _ _ _ _ Check View Read Value).
+    + intros Mark Check.
+      destruct (receiver_input _ _ _ _ _ _ _ _ _ _ Ready Past View Mark Check) as [Form Search].
+      exact (Here Mark Check Form Search).
 Qed.
 
 Theorem from_receivers : receivers -> m7 host.

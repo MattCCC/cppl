@@ -4,4 +4,5 @@ Print Assumptions NativeUnrTableReceivers.dispatch_linked
   NativeUnrTableReceivers.running_source
   NativeUnrTableReceivers.receiver_members
   NativeUnrTableReceivers.receiver_loads
+  NativeUnrTableReceivers.receiver_cases
   NativeUnrTableReceivers.from_receivers.
