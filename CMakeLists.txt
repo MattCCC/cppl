@@ -135,6 +135,12 @@ option(
     ON
 )
 
+option(
+    CPPL_SPLIT_DEBUG_INFO
+    "Keep ELF debug information beside the objects (cmake/DebugInformation.cmake)"
+    ON
+)
+
 # -----------------------------------------------------------------------------
 # CI host-environment isolation
 # -----------------------------------------------------------------------------
@@ -338,6 +344,21 @@ cppl_select_linker()
 message(
     STATUS
     "CPPL: linker       ${CPPL_LINKER}"
+)
+
+# -----------------------------------------------------------------------------
+# Debug information
+# -----------------------------------------------------------------------------
+#
+# Every executable, as for the linker: each of them that writes an interface
+# reads itself.
+
+include(DebugInformation)
+cppl_split_debug_information()
+
+message(
+    STATUS
+    "CPPL: debug info   ${CPPL_DEBUG_INFORMATION}"
 )
 
 # -----------------------------------------------------------------------------

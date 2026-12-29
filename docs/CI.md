@@ -167,6 +167,19 @@ same options GNU ld does, so the hardening `architecture_hardening` reads back
 is unchanged. `-DCPPL_LINK_WITH_LLD=OFF` keeps the default linker. macOS and
 Windows keep their platform linkers.
 
+The compiler records the digest of its own executable in every verification
+interface and trust report it writes, so each such compile reads that
+executable once. On Linux a build with debug information therefore keeps it
+beside the object files (`-gsplit-dwarf`, `cmake/DebugInformation.cmake`): an
+executable that held it would be some fifty times larger, and a compile of a
+tenth of a second would take several. Debuggers and symbolizers find the
+information where it is, the banner says where it was put, and
+`-DCPPL_SPLIT_DEBUG_INFO=OFF` links it into the executables. macOS and Windows
+executables never held it. GCC leaves an index of every name in the executable
+at its full debug level, so the `ci-linux-*` presets and the sanitizer `ci-*`
+presets build at the level a backtrace needs (`-g1`): function names and line
+numbers, which is what a failing CI run reports.
+
 Lint covers headers as well as source files. Each header is in the compilation
 database as a unit of its own, compiled with its owning component's flags, so
 `misc-include-cleaner` holds it to the includes it states: it must compile

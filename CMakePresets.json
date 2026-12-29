@@ -217,6 +217,7 @@
       },
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O2 -g1 -DNDEBUG",
         "LibClang_ROOT": "$env{LLVM_ROOT}",
         "CPPL_WARNINGS_AS_ERRORS": "OFF"
       }
@@ -234,6 +235,9 @@
         "type": "equals",
         "lhs": "${hostSystemName}",
         "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O2 -g1 -DNDEBUG"
       }
     },
     {
@@ -321,6 +325,7 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O1 -g1",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "ON",
         "CPPL_ENABLE_UBSAN": "OFF",
@@ -343,6 +348,7 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O1 -g1",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "OFF",
         "CPPL_ENABLE_UBSAN": "ON",
@@ -365,6 +371,7 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O1 -g1",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "ON",
         "CPPL_ENABLE_UBSAN": "ON",
@@ -387,6 +394,7 @@
         "rhs": "Linux"
       },
       "cacheVariables": {
+        "CMAKE_CXX_FLAGS_DEBUG": "-O1 -g1",
         "CPPL_ENABLE_HARDENING": "OFF",
         "CPPL_ENABLE_ASAN": "OFF",
         "CPPL_ENABLE_UBSAN": "OFF",
