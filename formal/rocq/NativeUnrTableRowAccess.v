@@ -25,6 +25,7 @@ From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrS
 From CppL Require Import NativeUnrTableLastCache NativeUnrTableFieldFrame
   NativeUnrTableWriteFrame NativeUnrTableChangedStep NativeUnrTableBufferFrame NativeUnrBufferJoin.
 From CppL Require NativeUnrOpaque NativeUnrTableStable NativeUnrTableCacheOrigin NativeUnrTableBuilder.
+From CppL Require Import NativeUnrTableBuilderFrame.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -377,7 +378,7 @@ Qed.
 Definition saving_value i sigma n R s cmd :=
   exists a addr idx k w sign v seq x ds L G budget st limit,
     cmd = Invoke 137 [RLoc (field a F_values_);RLoc (at_cell addr);RLoc (at_cell idx)] k /\
-    cache_contents i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
+    builder_cache i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
     NativeKernelLinear.builder_at (memory s) a ds L G budget st /\
     NativeUnrTablePathCoverage.cache_room limit st /\ (Z.of_nat limit <= 3 * 2 ^ 63)%Z /\
     NativeKernelLinearValues.key_fits (w,sign,v) /\
@@ -391,7 +392,7 @@ Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s cmd
     (a & addr & idx & k & w & sign & v & seq & x & ds & L & G & budget & st & limit &
      -> & History & Source & Builder & Room & Bound & Valid & Key).
-  apply (cache_from_contents Empty _ _ _ Ready Ow Fit Earlier Inputs) in History.
+  apply (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs) in History.
   destruct (cached_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ History)
     as (slot & tag & t & rs & g & Addr & Table & Values & Keys & Map).
   destruct (expression_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Source)
@@ -541,14 +542,6 @@ Definition uses_typed s cmd p T rs :=
        (Z.of_nat (List.length rs) <= 2^32 + 4096)%Z))).
 
 
-Definition field_write i sigma n z a f :=
-  exists prefix y e out post b site T rows,
-    let p := A.client_point (fst (snd y)) in
-    List.length prefix + S (List.length post) <= n /\
-    runs (initial i sigma) prefix y /\ stepP y = Some (e,out) /\ runs out post z /\
-    A.active (fst (snd y)) = (b,AtClient site p) /\
-    H.outside join (snd (snd p)) = true /\ direct_change i sigma p (field a f) T rows e.
-
 Lemma field_response : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
@@ -582,6 +575,8 @@ Proof.
     { rewrite Split,length_app in Bound. rewrite length_app. cbn [List.length] in Bound. lia. }
     pose proof (routed_join _ _ _ _ _ Start Before) as Whole.
     split;[exact Size|]. split;[exact Whole|]. split;[exact Step|]. split;[exact Run|]. split;[exact Active|].
+    split;[exact Change|]. split.
+    { destruct Client as (? & ? & ? & _ & _ & _ & _ & Zero & _). exact Zero. }
     exact (client_assignment i sigma n Ready Ow Fit Earlier (prefix ++ pre) y e out a f T rows
       ltac:(lia) Whole Change Client b0 start Active).
 Qed.
@@ -769,8 +764,8 @@ Qed.
 
 Definition builder_use i sigma n R cmd s :=
   exists es z a f, let p := field a f in
-    List.length es = n /\ fst (fst z) = R /\ builder_lifetime i sigma es z s a /\
-    other_table f /\ ~ field_write i sigma n z a f /\
+    List.length es = n /\ fst (fst z) = R /\ builder_origin i sigma es z s a /\
+    other_table f /\ protected_at i sigma es z s a f /\
     (observed_receiver s cmd = Some p \/
      exists T rs, fetch (memory s) p = Some (map_value T rs) /\
        (uses_index s cmd p T rs \/ uses_typed s cmd p T rs)).
@@ -783,8 +778,10 @@ Lemma use_builder : empty_at_launch -> forall i sigma n,
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
     (es & z & a & f & <- & <- & Life & Field & Safe & Use).
+  apply (builder_alive _ _ _ _ _ _ Ready Ow Fit Earlier) in Life.
   destruct (builder_rows Empty _ _ Ready Ow Fit _ _ _ _ _ Earlier Inputs Life Field)
-    as [(T & rs & Origin)|Bad];[|contradiction].
+    as [(T & rs & Origin)|Bad].
+  2: { exfalso. exact (preserved_field _ _ _ _ _ _ _ Ready Ow Fit Earlier Life Safe Bad). }
   assert (History : indexed_history i sigma (List.length es) (fst (fst z)) s (field a f) T rs \/
        typed_history i sigma (List.length es) (fst (fst z)) s (field a f) T rs)
     by (destruct Origin as [Index|[_ Typed]];[now left|now right]).
@@ -808,7 +805,7 @@ Proof.
 Qed.
 
 Definition row_origin i sigma n R cmd s :=
-  (local_attachment i R cmd s \/ exists a, cache_contents i sigma n R s a /\ uses_cache s cmd a) \/
+  (local_attachment i R cmd s \/ exists a, builder_cache i sigma n R s a /\ uses_cache s cmd a) \/
   (exists p T rs, indexed_history i sigma n R s p T rs /\
     (uses_index s cmd p T rs \/ adjusting s cmd p T rs)) \/
   saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd \/
@@ -828,7 +825,7 @@ Proof.
     [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|[Build|(p & T & rs & Read & Hist)]]]]]].
   - destruct Known as [Done|(a & Contents & Use)];[exact Done|].
     exact (use_cache Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ Past
-      (cache_from_contents Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Contents) Use).
+      (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Contents) Use).
   - exact (use_index Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
   - exact (save_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Save).
   - exact (copy_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Copy).

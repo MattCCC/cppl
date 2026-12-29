@@ -10,6 +10,7 @@ Print Assumptions NativeUnrTableLastCache.returned_edit
   NativeUnrTableLastCache.only_client_loss
   NativeUnrTableLastCache.cache_recovered
   NativeUnrTableLastCache.routed_clocks
+  NativeUnrTableLastCache.routed_order
   NativeUnrTableLastCache.same_advancing_step
   NativeUnrTableLastCache.declaration_clock
   NativeUnrTableLastCache.builder_field

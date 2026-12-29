@@ -1,0 +1,20 @@
+From CppL Require NativeUnrTableBuilderFrame.
+Print Assumptions NativeUnrTableBuilderFrame.advance_allocation
+  NativeUnrTableBuilderFrame.builder_frames
+  NativeUnrTableBuilderFrame.whole_object
+  NativeUnrTableBuilderFrame.inner_object
+  NativeUnrTableBuilderFrame.object_store
+  NativeUnrTableBuilderFrame.object_suffix
+  NativeUnrTableBuilderFrame.builder_object
+  NativeUnrTableBuilderFrame.field_visible
+  NativeUnrTableBuilderFrame.whole_lost
+  NativeUnrTableBuilderFrame.after_whole
+  NativeUnrTableBuilderFrame.single_view
+  NativeUnrTableBuilderFrame.allocated_at_write
+  NativeUnrTableBuilderFrame.changed_field
+  NativeUnrTableBuilderFrame.client_match
+  NativeUnrTableBuilderFrame.to_next_call
+  NativeUnrTableBuilderFrame.lifetime_at_call
+  NativeUnrTableBuilderFrame.builder_alive
+  NativeUnrTableBuilderFrame.preserved_field
+  NativeUnrTableBuilderFrame.cache_from_builder.

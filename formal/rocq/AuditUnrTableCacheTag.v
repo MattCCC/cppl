@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableCacheTag.
 Print Assumptions NativeUnrTableCacheTag.typed_value
+  NativeUnrTableCacheTag.subobject_kinds
   NativeUnrTableCacheTag.subobject_tag
   NativeUnrTableCacheTag.tag_write
   NativeUnrTableCacheTag.tag_move
@@ -11,11 +12,11 @@ Print Assumptions NativeUnrTableCacheTag.typed_value
   NativeUnrTableCacheTag.preceding_frames
   NativeUnrTableCacheTag.cache_replacement
   NativeUnrTableCacheTag.tag_cause
+  NativeUnrTableCacheTag.course_follows
   NativeUnrTableCacheTag.interval_allocated
   NativeUnrTableCacheTag.cache_loss
   NativeUnrTableCacheTag.typed_declarations
-  NativeUnrTableCacheTag.from_replacements.
-Print Assumptions NativeUnrTableCacheTag.subobject_kinds
+  NativeUnrTableCacheTag.from_replacements
   NativeUnrTableCacheTag.keeps_non_index
   NativeUnrTableCacheTag.key_store
   NativeUnrTableCacheTag.key_not_index

@@ -273,6 +273,17 @@ Proof.
       * injection Eq as _ Eq. symmetry in Eq. apply app_eq_nil in Eq as [_ Bad]. discriminate.
 Qed.
 
+Lemma course_follows : forall i pi d fs z,
+  course drawing reply event count (stepping i) pi d fs z ->
+  forall F, exists H, NativeUnrBufferOrigins.follows i (F,d) (H,z).
+Proof.
+  intros i pi d fs z Path. induction Path as [u|u e y es t One _ IH];intros F.
+  - exists F. apply rt_refl.
+  - destruct (IH (ghosted F (snd u))) as (H & Tail). exists H.
+    refine (rt_trans _ _ _ _ _ _ Tail). apply rt_step. split;[reflexivity|].
+    do 2 eexists. exact One.
+Qed.
+
 Lemma interval_allocated : forall i pi sigma K s v k events z G,
   led i G (sigma,Running (Begin v k) K s) ->
   course drawing reply event count (stepping i) pi (sigma,Running (Begin v k) K s) events z ->
@@ -280,19 +291,12 @@ Lemma interval_allocated : forall i pi sigma K s v k events z G,
   exists H, allocation i (H,z) (next s) v k.
 Proof.
   intros * Run Walk Diff.
-  assert (Steps : forall d fs, course drawing reply event count (stepping i) pi d fs z ->
-    forall F, exists H, NativeUnrBufferOrigins.follows i (F,d) (H,z)).
-  { clear Walk Diff. intros d fs Path. induction Path as [u|u e y es t One _ IH];intros F.
-    - exists F. apply rt_refl.
-    - destruct (IH (ghosted F (snd u))) as (H & Tail). exists H.
-      refine (rt_trans _ _ _ _ _ _ Tail). apply rt_step. split;[reflexivity|].
-      do 2 eexists. exact One. }
   inversion Walk as [|d e y es last One Tail];subst.
   - exact (False_rect _ (Diff eq_refl)).
   - change (Some (BeginCell v,(sigma,Running (k (at_cell (next s)))
       (Automatic (next s)::K) (born v s))) = Some (e,y)) in One.
     injection One as <- <-.
-    destruct (Steps _ _ Tail (ghosted G (Running (Begin v k) K s))) as (H & Path).
+    destruct (course_follows _ _ _ _ _ Tail (ghosted G (Running (Begin v k) K s))) as (H & Path).
     exists H,G,sigma,K,s. exact (conj Run (conj eq_refl Path)).
 Qed.
 

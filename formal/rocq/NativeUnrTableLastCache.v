@@ -403,6 +403,24 @@ Proof.
   exact (proj1 (continued _ _ _ _ _ _ _ Ready Seen Path)).
 Qed.
 
+Lemma routed_order : forall x es y fs z, runs x es y -> runs x fs z ->
+  y = z \/
+  (exists a v rest, stepP y = Some (a,v) /\ runs v rest z /\ fs = es ++ a :: rest) \/
+  (exists a v rest, stepP z = Some (a,v) /\ runs v rest y /\ es = fs ++ a :: rest).
+Proof.
+  intros x es y fs z Left. revert fs z.
+  induction Left as [x|x a u es y One Tail IH];intros fs z Right;inversion Right;subst.
+  - now left.
+  - right. left. do 3 eexists. split;[eassumption|]. split;[eassumption|reflexivity].
+  - right. right. exists a,u,es. exact (conj One (conj Tail eq_refl)).
+  - match goal with H : stepP _ = _ |- _ => rewrite One in H; injection H as <- <- end.
+    destruct (IH _ _ ltac:(eassumption)) as [Same|[(j & v & rest & Head & Run & ->)|
+      (j & v & rest & Head & Run & ->)]].
+    + now left.
+    + right. left. exists j,v,rest. exact (conj Head (conj Run eq_refl)).
+    + right. right. exists j,v,rest. exact (conj Head (conj Run eq_refl)).
+Qed.
+
 (* Two steps that advance the same clock on one deterministic run
    must be the same step, even with silent transitions in between. *)
 Lemma same_advancing_step : forall i sigma n, ready i -> owed i -> fit (environment i) ->
@@ -413,22 +431,7 @@ Lemma same_advancing_step : forall i sigma n, ready i -> owed i -> fit (environm
   clock x = clock y -> clock x < clock u -> clock y < clock v -> x = y /\ e = f.
 Proof.
   intros i sigma n Ready Ow Fit Earlier es x fs y First Other Short Bound e u f v Step Next Eq Up More.
-  assert (Order : forall x es y fs z, runs x es y -> runs x fs z ->
-      y = z \/
-      (exists a v rest, stepP y = Some (a,v) /\ runs v rest z /\ fs = es ++ a :: rest) \/
-      (exists a v rest, stepP z = Some (a,v) /\ runs v rest y /\ es = fs ++ a :: rest)).
-  { clear. intros x es y fs z Left. revert fs z.
-    induction Left as [x|x a u es y One Tail IH];intros fs z Right;inversion Right;subst.
-    - now left.
-    - right. left. do 3 eexists. split;[eassumption|]. split;[eassumption|reflexivity].
-    - right. right. exists a,u,es. exact (conj One (conj Tail eq_refl)).
-    - match goal with H : stepP _ = _ |- _ => rewrite One in H; injection H as <- <- end.
-      destruct (IH _ _ ltac:(eassumption)) as [Same|[(j & v & rest & Head & Run & ->)|
-        (j & v & rest & Head & Run & ->)]].
-      + now left.
-      + right. left. exists j,v,rest. exact (conj Head (conj Run eq_refl)).
-      + right. right. exists j,v,rest. exact (conj Head (conj Run eq_refl)). }
-  destruct (Order _ _ _ _ _ First Other) as [->|[(j & t & rest & Head & Path & ->)|
+  destruct (routed_order _ _ _ _ _ First Other) as [->|[(j & t & rest & Head & Path & ->)|
     (j & t & rest & Head & Path & ->)]].
   - rewrite Next in Step. injection Step as -> _. now split.
   - rewrite Step in Head. injection Head as <- <-.
