@@ -31,25 +31,28 @@ Local Abbreviation at_host i tau own h cmd K :=
   ((actual i,(tau,H.PRunning cmd K own h)) : B.point).
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 
-Lemma member_store : forall s p es t q w x,
+Lemma driver_store : forall s p es t q w x,
   walk segment event segment_step (AtSite s p) es (AtClient t q) ->
   dispatch_site s p = Some (w,x) ->
-  forall fs ns full r, truns (fst p) kernel_special x fs ns (lands TReturn [] full r) ->
+  forall full r, (forall ctx e y c, context_at s w = Some ctx ->
+    tstep (fst p) kernel_special x = Some (e,y) -> NativeUnrTableQuestions.table_clock y = Some c ->
+    exists fs f pi, walk cursor event (table_step (fst p) ctx)
+      (InTable c (fst (snd p)) x) fs (InTable f pi (lands TReturn [] full r))) ->
   node_store t = blocks full /\ receiver t = object w /\ slot t = header w.
 Proof.
-  intros * Run Send fs ns full r Path.
+  intros * Run Send full r Path.
   destruct (member_returns _ _ _ _ _ Run)
-    as (_ & _ & w' & x' & e & y & ctx & c & tail & d & tau & z & Sent & First & _ & _ & _ & Done & Back).
+    as (_ & _ & w' & x' & e & y & ctx & c & tail & d & tau & z & Sent & First & Ctx & Clock & _ & Done & Back).
   rewrite Send in Sent. injection Sent as <- <-.
-  pose proof (runs_table_text _ _ _ _ _ Path ctx c (fst (snd p))) as All.
+  destruct (Path ctx e y c Ctx First Clock) as (fs & f & pi & All).
   assert (Kick : walk cursor event (table_step (fst p) ctx)
     (InTable c (fst (snd p)) x) (e :: tail) (InTable d tau z)).
   { eapply Move; [cbn [table_step]; rewrite First;reflexivity|exact Done]. }
   assert (Stop : table_step (fst p) ctx (InTable d tau z) = None).
   { destruct z as [| |[| | |]];try discriminate;reflexivity. }
   assert (End : walk cursor event (table_step (fst p) ctx)
-    (InTable c (fst (snd p)) (lands TReturn [] full r)) [exit_event r]
-    (InTable c (fst (snd p)) (exit_state full r))).
+    (InTable f pi (lands TReturn [] full r)) [exit_event r]
+    (InTable f pi (exit_state full r))).
   { eapply Move;[cbn [table_step]; rewrite exit_step;reflexivity|constructor]. }
   destruct (NativeUnrTableRecorded.one_finish _ _ _ _ _ Kick Stop _ _
     (runs_join _ _ _ _ _ _ _ All End) ltac:(destruct r;reflexivity)) as [_ Eq].
@@ -58,6 +61,18 @@ Proof.
     match type of Back with context [read_end ?u ?b ?res] =>
       destruct (read_end u b res) as [[[held result] width]|];[|discriminate] end;
     injection Back as <- _;destruct (suspended_locals w);repeat split.
+Qed.
+
+Lemma member_store : forall s p es t q w x,
+  walk segment event segment_step (AtSite s p) es (AtClient t q) ->
+  dispatch_site s p = Some (w,x) ->
+  forall fs ns full r, truns (fst p) kernel_special x fs ns (lands TReturn [] full r) ->
+  node_store t = blocks full /\ receiver t = object w /\ slot t = header w.
+Proof.
+  intros * Run Send fs ns full r Path.
+  apply (driver_store _ _ _ _ _ _ _ Run Send full r). intros ctx e y c _ _ _.
+  exists fs,c,(fst (snd p)).
+  exact (runs_table_text _ _ _ _ _ Path ctx _ _).
 Qed.
 
 Lemma indexed_ordinary : forall R p q tag t keys,

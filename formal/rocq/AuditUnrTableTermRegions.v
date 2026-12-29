@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableTermRegions.
-Print Assumptions NativeUnrTableTermRegions.member_store
+Print Assumptions NativeUnrTableTermRegions.driver_store
+  NativeUnrTableTermRegions.member_store
   NativeUnrTableTermRegions.indexed_ordinary
   NativeUnrTableTermRegions.term_regions
   NativeUnrTableTermRegions.term_return

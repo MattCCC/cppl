@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableTypedRegions.
+Print Assumptions NativeUnrTableTypedRegions.drive_picks
+  NativeUnrTableTypedRegions.picked_store
+  NativeUnrTableTypedRegions.parked_change
+  NativeUnrTableTypedRegions.variable_region.
