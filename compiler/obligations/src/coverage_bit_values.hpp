@@ -90,7 +90,10 @@ inline Term and_terms(Int t, const Term& a, const Term& b) {
     pieces.reserve(t.width);
     for (std::uint16_t i = 0; i < t.width; ++i) {
         auto both = binary(Op::MulWrap, t, bit(t, a, i), bit(t, b, i));
-        pieces.push_back(i ? binary(Op::MulWrap, t, Term::literal(t, power(i)), std::move(both)) : std::move(both));
+        if (i) {
+            both = binary(Op::MulWrap, t, Term::literal(t, power(i)), std::move(both));
+        }
+        pieces.push_back(std::move(both));
     }
     return balanced_sum(t, pieces, 0, pieces.size());
 }

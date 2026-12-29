@@ -206,7 +206,7 @@ CPPL_TEST(a_rule_that_cppl_reads_has_the_target_it_names) {
     using Arguments = std::vector<std::string>;
     CPPL_CHECK_EQ(without_handed_rule({"-Wp,-MT,name,-DX=1,-MP", "-Wp,-MQname,-MV", "main.cpp"}),
                   (Arguments{"-Xpreprocessor", "-DX=1", "main.cpp"}));
-    CPPL_CHECK_EQ(without_handed_rule({"-Xpreprocessor", "-MT", "-Xpreprocessor", "name"}), Arguments{});
+    CPPL_CHECK(without_handed_rule({"-Xpreprocessor", "-MT", "-Xpreprocessor", "name"}).empty());
     // The driver's own are for the caller to leave out, and `-MG` says how the
     // source reads: whether a header may be missing.
     CPPL_CHECK_EQ(without_handed_rule({"-MD", "-MT", "name", "-Wp,-MG"}), (Arguments{"-MD", "-MT", "name", "-Wp,-MG"}));

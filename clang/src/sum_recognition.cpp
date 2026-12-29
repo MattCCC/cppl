@@ -11,7 +11,6 @@
 #include "sum_types.hpp"
 #include "types.hpp"
 
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>

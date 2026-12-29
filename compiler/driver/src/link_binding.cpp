@@ -292,9 +292,13 @@ std::string undescribed(const std::string& origin, const artifact::Interface& re
 // the interface names (SPEC.md BIND-002).
 std::optional<std::string> read_members(LinkInput& input, const BoundInterface& bound, SymbolReader& symbols) {
     const std::string& argument = input.file.argument;
+    if (!input.archive.has_value()) {
+        return "the archive '" + argument + "' has no members that were read";
+    }
+    const ArchiveContent& archive = *input.archive;
     if (input.member_symbols.empty()) {
         std::vector<SymbolTable> tables;
-        for (const ArchiveMember& member : input.archive->members) {
+        for (const ArchiveMember& member : archive.members) {
             const std::string of =
                 "the member '" + artifact::displayed(member.name) + "' of '" + argument + "' cannot be checked: ";
             std::expected<SymbolTable, std::string> defined = symbols.defined(member.copy, NativeKind::Object);
@@ -305,7 +309,7 @@ std::optional<std::string> read_members(LinkInput& input, const BoundInterface& 
         }
         input.member_symbols = std::move(tables);
     }
-    for (const ArchiveMember& member : input.archive->members) {
+    for (const ArchiveMember& member : archive.members) {
         const bool named = std::ranges::any_of(bound.recorded.objects, [&member](const artifact::BoundFile& file) {
             return file.digest == member.digest;
         });

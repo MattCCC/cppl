@@ -18,6 +18,8 @@
 #include "types.hpp"
 
 #include <algorithm>
+#include <clang-c/CXFile.h>
+#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -306,7 +308,7 @@ void GhostScan::leaks(CXCursor cursor, bool proof_only, unsigned depth) {
 // template arguments, alignas and bit widths. Every marker must have been
 // checked as a statement and every possible use must have a resolution.
 void GhostScan::check_tokens(CXCursor body) {
-    const CXTranslationUnit unit = clang_Cursor_getTranslationUnit(body);
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(body);
     const auto extent = clang_getCursorExtent(body);
     const std::string marker = prefix_ + "ghost_";
     if (ghosts_.empty()) {

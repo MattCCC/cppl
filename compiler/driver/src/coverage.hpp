@@ -7,6 +7,7 @@
 
 #include "cppl/driver/coverage.hpp"
 #include "cppl/obligations/obligation.hpp"
+#include "cppl/obligations/status.hpp"
 #include "cppl/obligations/trust.hpp"
 #include "cppl/vir/module.hpp"
 

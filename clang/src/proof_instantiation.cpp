@@ -354,7 +354,7 @@ std::optional<CXCursor> handed_to_library(CXType type, unsigned depth, std::set<
         return std::nullopt;
     if (!implementation_entity(declaration)) {
         struct Fields {
-            unsigned depth;
+            unsigned depth = 0;
             std::set<std::string>& seen;
             std::optional<CXCursor> found;
         } fields{depth, seen, std::nullopt};

@@ -2,6 +2,7 @@
 
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "cppl/source/location.hpp"
 #include "places.hpp"
 
 #include <clang-c/Index.h>

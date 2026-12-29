@@ -142,7 +142,11 @@ class Meanings::PartWriter {
     // is not written then.
     bool block(std::size_t at) {
         const std::vector<Statement>& statements = function_.code.blocks()[at].statements;
-        if (!function_.known || (meanings_.written_ += statements.size()) > kMaxWritten) {
+        if (!function_.known) {
+            return false;
+        }
+        meanings_.written_ += statements.size();
+        if (meanings_.written_ > kMaxWritten) {
             function_.known = false;
             return false;
         }

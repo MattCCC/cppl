@@ -91,7 +91,7 @@ CPPL_TEST(the_only_domain_of_a_text_is_found) {
     for (const std::string& domain : domains) {
         const std::vector<std::size_t> first{0};
         CPPL_CHECK(cppl::frontend::domain_offsets(domain) == first);
-        CPPL_CHECK(cppl::frontend::domain_offsets(domain + " a;\n" + plain, true) == first);
+        CPPL_CHECK(cppl::frontend::domain_offsets(std::string(domain).append(" a;\n").append(plain), true) == first);
     }
     const std::string trigraph = "@Se?"
                                  "?/\nq<int> a;";
@@ -269,7 +269,7 @@ CPPL_TEST(a_literal_is_one_token_with_its_encoding_prefix) {
     const std::vector<std::string> bodies = {"\"a\"", "R\"(b \" c)\"", "'d'"};
     for (const std::string& prefix : prefixes) {
         for (const std::string& body : bodies) {
-            const std::string text = "x " + prefix + body + " y";
+            const std::string text = std::string("x ").append(prefix).append(body).append(" y");
             const TokenStream stream = cppl::frontend::lex(text, "main.cpp");
             CPPL_CHECK_EQ(stream.tokens().size(), std::size_t{4});
             const Token& literal = stream.tokens().at(1);

@@ -14,7 +14,6 @@
 #include <algorithm>
 #include <bit>
 #include <charconv>
-#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
@@ -394,8 +393,8 @@ std::optional<Placed> misplaced_part(CXType type, long long whole) {
         return std::nullopt;
     }
     struct Search {
-        CXType type;
-        long long whole;
+        CXType type{};
+        long long whole = 0;
         std::optional<Placed> found;
         void part(CXCursor declared, long long bits) {
             const CXType held = clang_getCanonicalType(clang_getCursorType(declared));

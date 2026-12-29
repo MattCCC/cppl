@@ -6,7 +6,6 @@
 #include "cppl/clang/library_symbols.hpp"
 #include "cppl/testing/test.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <iostream>

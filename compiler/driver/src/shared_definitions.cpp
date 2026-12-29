@@ -2,6 +2,7 @@
 
 #include "arguments.hpp"
 #include "code_meaning.hpp"
+#include "cppl/artifact/interface.hpp"
 #include "cppl/clang/library_symbols.hpp"
 #include "cppl/driver/options.hpp"
 #include "cppl/source/digest.hpp"
@@ -46,7 +47,7 @@ std::expected<artifact::Definitions, std::string> unit_definitions(const Options
                                                                    const std::filesystem::path& scratch,
                                                                    std::string_view target) {
     const Input& input = options.inputs.at(index);
-    const auto refuse = [&](std::string reason) {
+    const auto refuse = [&](const std::string& reason) {
         return std::unexpected("'" + input.path + "' is refused: " + reason);
     };
     if (index >= programs.size() || programs[index].empty()) {

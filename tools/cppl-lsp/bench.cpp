@@ -13,21 +13,20 @@
 #include <cmath>
 #include <csignal>
 #include <cstddef>
-#include <cstdint>
-#include <cstdlib>
 #include <exception>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <iterator>
-#include <limits>
 #include <map>
 #include <optional>
 #include <poll.h>
+#include <ratio>
+#include <signal.h>
 #include <sstream>
 #include <stdexcept>
+#include <stdlib.h>
 #include <string>
 #include <string_view>
 #include <sys/resource.h>
@@ -46,7 +45,8 @@ using cppl::json::Object;
 using cppl::json::Value;
 using Clock = std::chrono::steady_clock;
 using Time = Clock::time_point;
-using namespace std::chrono_literals;
+using Seconds = std::chrono::seconds;
+using ProcessId = decltype(::fork()); // pid_t, named by the call that returns one
 using std::size_t;
 using std::string;
 using std::string_view;
@@ -66,8 +66,9 @@ void require(bool ok, const string& reason) {
 }
 template <class T> T number(string_view s) {
     T n{};
-    auto end = s.data() + s.size();
-    auto result = std::from_chars(s.data(), end, n);
+    const char* begin = s.data();
+    const char* end = begin + s.size();
+    auto result = std::from_chars(begin, end, n);
     require(!s.empty() && result.ec == std::errc{} && result.ptr == end, "invalid number " + string(s));
     return n;
 }
@@ -76,7 +77,7 @@ struct Options {
     fs::path workspace, json;
     std::vector<string> needles;
     size_t runs = 20;
-    Clock::duration timeout = 1800s, settle = 10s;
+    Clock::duration timeout = Seconds{1800}, settle = Seconds{10};
     char** command = nullptr;
 };
 Options options(int argc, char** argv) {
@@ -142,7 +143,7 @@ string lower(string s) {
 struct Pipe {
     int ends[2]{-1, -1};
     Pipe() {
-        if (::pipe(ends) < 0)
+        if (::pipe(&ends[0]) < 0)
             fail("pipe");
     }
     Pipe(const Pipe&) = delete;
@@ -157,7 +158,9 @@ struct Pipe {
     }
 };
 void nonblocking(int fd) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): fcntl(2) is variadic by POSIX; no argument follows.
     int flags = ::fcntl(fd, F_GETFL);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): fcntl(2) is variadic by POSIX; the flags are an int.
     if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0)
         fail("fcntl");
 }
@@ -165,7 +168,7 @@ void nonblocking(int fd) {
 // vector, including arguments with whitespace. No shell is involved.
 class Process {
     Pipe input_, output_;
-    pid_t pid_ = -1;
+    ProcessId pid_ = -1;
 
   public:
     Process(char* const* args, const fs::path& cwd) {
@@ -181,12 +184,13 @@ class Process {
             for (auto fd : {input_.ends[0], input_.ends[1], output_.ends[0], output_.ends[1]})
                 if (fd > STDERR_FILENO)
                     ::close(fd);
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): open(2) is variadic by POSIX, and no mode is passed.
             const int sink = ::open("/dev/null", O_WRONLY);
             if (sink < 0 || ::dup2(sink, STDERR_FILENO) < 0)
                 ::_exit(126);
             if (sink > STDERR_FILENO)
                 ::close(sink);
-            std::signal(SIGPIPE, SIG_DFL);
+            static_cast<void>(std::signal(SIGPIPE, SIG_DFL));
             ::execvp(args[0], args);
             ::_exit(127);
         }
@@ -203,7 +207,7 @@ class Process {
         while (::waitpid(pid_, nullptr, 0) < 0 && errno == EINTR) {
         }
     }
-    pid_t pid() const {
+    ProcessId pid() const {
         return pid_;
     }
     int in() const {
@@ -214,7 +218,7 @@ class Process {
     }
     double finish() {
         input_.close_end(1);
-        auto deadline = Clock::now() + 30s;
+        auto deadline = Clock::now() + Seconds{30};
         int status = 0;
         rusage usage_data{};
         for (;;) {
@@ -224,14 +228,16 @@ class Process {
             if (code < 0 && errno != EINTR)
                 fail("wait4");
             require(Clock::now() < deadline, "server exit timeout");
-            std::this_thread::sleep_for(5ms);
+            std::this_thread::sleep_for(std::chrono::milliseconds{5});
         }
         pid_ = -1;
         require(WIFEXITED(status) && WEXITSTATUS(status) == 0, "subprocess failed");
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): glibc declares the field inside a union.
+        const auto peak = usage_data.ru_maxrss;
 #ifdef __APPLE__
-        return rounded(static_cast<double>(usage_data.ru_maxrss) / (1024 * 1024));
+        return rounded(static_cast<double>(peak) / (1024 * 1024));
 #else
-        return rounded(static_cast<double>(usage_data.ru_maxrss) / 1024);
+        return rounded(static_cast<double>(peak) / 1024);
 #endif
     }
 };
@@ -239,16 +245,16 @@ int remaining(Time deadline) {
     auto n = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()).count();
     return static_cast<int>(std::clamp<decltype(n)>(n, 0, 60000));
 }
-std::pair<double, double> memory(pid_t pid) {
+std::pair<double, double> memory(ProcessId pid) {
 #ifdef __APPLE__
     string command = "/usr/bin/vmmap", flag = "--summary", id = std::to_string(pid);
     char* args[]{command.data(), flag.data(), id.data(), nullptr};
-    Process process(args, "/");
+    Process process(&args[0], "/");
     string data;
-    auto deadline = Clock::now() + 30s;
+    auto deadline = Clock::now() + Seconds{30};
     for (;;) {
         pollfd fd{process.out(), POLLIN, 0};
-        require(Clock::now() < deadline && data.size() < 16 * 1024 * 1024, "vmmap response limit");
+        require(Clock::now() < deadline && data.size() < size_t{16} * 1024 * 1024, "vmmap response limit");
         if (::poll(&fd, 1, remaining(deadline)) < 0) {
             if (errno == EINTR)
                 continue;
@@ -307,10 +313,11 @@ class Channel {
     size_t sent_ = 0;
     std::optional<size_t> length_;
     size_t header_size_ = 0;
+    std::array<char, 65536> block_{};
     bool pump(Time deadline) {
         while (Clock::now() < deadline) {
             pollfd fds[]{{child_.out(), POLLIN, 0}, {outgoing_.empty() ? -1 : child_.in(), POLLOUT, 0}};
-            int rc = ::poll(fds, 2, remaining(deadline));
+            int rc = ::poll(&fds[0], 2, remaining(deadline));
             if (rc < 0) {
                 if (errno == EINTR)
                     continue;
@@ -331,16 +338,15 @@ class Channel {
                 }
             }
             if (fds[0].revents) {
-                std::array<char, 65536> buf;
-                auto n = ::read(child_.out(), buf.data(), buf.size());
+                auto n = ::read(child_.out(), block_.data(), block_.size());
                 if (n < 0) {
                     if (errno == EINTR || errno == EAGAIN)
                         continue;
                     fail("read server");
                 }
                 require(n != 0, "server closed stdout before replying");
-                incoming_.append(buf.data(), static_cast<size_t>(n));
-                require(incoming_.size() <= 65 * 1024 * 1024, "server response too large");
+                incoming_.append(block_.data(), static_cast<size_t>(n));
+                require(incoming_.size() <= size_t{65} * 1024 * 1024, "server response too large");
             }
             return true;
         }
@@ -372,11 +378,11 @@ class Channel {
                     line.remove_suffix(1);
                 bytes = number<size_t>(line);
             }
-            require(bytes && *bytes > 0 && *bytes <= 64 * 1024 * 1024, "invalid Content-Length");
+            require(bytes && *bytes > 0 && *bytes <= size_t{64} * 1024 * 1024, "invalid Content-Length");
             length_ = bytes;
             header_size_ = pos;
         }
-        return incoming_.size() - header_size_ >= length_.value();
+        return length_ && incoming_.size() - header_size_ >= *length_;
     }
 
   public:
@@ -385,7 +391,7 @@ class Channel {
         std::ostringstream wire;
         cppl::lsp::write_message(wire, message.dump());
         outgoing_ += wire.str();
-        auto deadline = Clock::now() + 30s;
+        auto deadline = Clock::now() + Seconds{30};
         while (!outgoing_.empty())
             require(pump(deadline), "server write timeout");
     }
@@ -393,8 +399,10 @@ class Channel {
         while (!frame_ready())
             if (!pump(deadline))
                 return {};
-        auto frame = cppl::json::parse(string_view(incoming_).substr(header_size_, length_.value()));
-        incoming_.erase(0, header_size_ + length_.value());
+        if (!length_)
+            throw std::logic_error("frame without a length");
+        auto frame = cppl::json::parse(string_view(incoming_).substr(header_size_, *length_));
+        incoming_.erase(0, header_size_ + *length_);
         header_size_ = 0;
         length_.reset();
         require(frame.is_object(), "invalid JSON-RPC response");
@@ -501,12 +509,13 @@ class Server {
     }
     void request(const string& method, const Value& params, Samples* samples = nullptr) {
         auto start = Clock::now();
-        auto deadline = start + (method == "shutdown" ? 30s : 600s);
+        auto deadline = start + (method == "shutdown" ? Seconds{30} : Seconds{600});
         channel_.send(Object{{"jsonrpc", "2.0"}, {"id", ++id_}, {"method", method}, {"params", params}});
         for (;;) {
             auto message = channel_.receive(deadline);
             auto now = Clock::now();
-            require(message.has_value() && now <= deadline, "timeout on " + method);
+            if (!message || now > deadline)
+                throw std::runtime_error("timeout on " + method);
             if (message->find("method")) {
                 notification(*message, now);
                 continue;
@@ -628,7 +637,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     try {
-        std::signal(SIGPIPE, SIG_IGN);
+        static_cast<void>(std::signal(SIGPIPE, SIG_IGN));
         auto opts = options(argc, argv);
         auto results = measure(opts);
         if (!opts.json.empty()) {

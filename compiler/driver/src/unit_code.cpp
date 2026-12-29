@@ -333,7 +333,7 @@ bool UnitCode::read_function(std::string_view text, std::map<std::string, std::s
     }
     definition.library = names_library(decoded(token->text));
     const std::string symbol = this->symbol(token->text);
-    while (token.has_value() && !(token->kind == TokenKind::Metadata && token->text == "dbg")) {
+    while (token.has_value() && (token->kind != TokenKind::Metadata || token->text != "dbg")) {
         token = tokens.next();
     }
     if (token.has_value()) {

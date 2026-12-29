@@ -13,6 +13,7 @@
 #include "access.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
+#include "cppl/source/refinement_index.hpp"
 #include "cppl/testing/test.hpp"
 #include "refinement_scope.hpp"
 #include "refinements.hpp"

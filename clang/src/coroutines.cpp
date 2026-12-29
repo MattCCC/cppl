@@ -9,7 +9,6 @@
 #include "types.hpp"
 
 #include <algorithm>
-#include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <optional>

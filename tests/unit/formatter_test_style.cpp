@@ -2,6 +2,7 @@
 // idempotency across features and over the fixture corpus.
 
 #include "cppl/diagnostics/diagnostic.hpp"
+#include "cppl/formatter/format.hpp"
 #include "cppl/testing/test.hpp"
 #include "formatter_test_support.hpp"
 

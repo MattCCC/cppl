@@ -1,14 +1,13 @@
 #include "assumed_storage.hpp"
 
 #include "asserting_attributes.hpp"
-#include "cppl/clang/ast.hpp"
 #include "places.hpp"
 #include "unsafe.hpp"
 
 #include <algorithm>
 #include <cctype>
-#include <clang-c/CXString.h>
 #include <clang-c/Index.h>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>

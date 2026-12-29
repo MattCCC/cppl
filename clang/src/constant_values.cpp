@@ -54,7 +54,7 @@ std::optional<Index> value_of(CXCursor expression, bool initializing, Budget& bu
 // Clang exposes these type queries as UnexposedExpr. A field offset may
 // contain an evaluated index. Only accept one direct field and no expressions.
 bool layout_query(CXCursor expression) {
-    const CXTranslationUnit unit = clang_Cursor_getTranslationUnit(expression);
+    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(expression);
     CXToken* token = clang_getToken(unit, clang_getRangeStart(clang_getCursorExtent(expression)));
     if (token == nullptr) {
         return false;
