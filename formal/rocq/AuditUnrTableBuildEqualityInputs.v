@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildEqualityInputs.
+Print Assumptions NativeUnrTableBuildEqualityInputs.boolean_test
+  NativeUnrTableBuildEqualityInputs.go_values
+  NativeUnrTableBuildEqualityInputs.first_operand
+  NativeUnrTableBuildEqualityInputs.second_operand.

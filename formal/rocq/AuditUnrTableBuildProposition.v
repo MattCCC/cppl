@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableBuildProposition.
+Print Assumptions NativeUnrTableBuildProposition.equality_enter.

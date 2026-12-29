@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableBuildFactOperands.
+Print Assumptions NativeUnrTableBuildFactOperands.links_above
+  NativeUnrTableBuildFactOperands.linked_operand
+  NativeUnrTableBuildFactOperands.reject_expression
+  NativeUnrTableBuildFactOperands.equality_builder
+  NativeUnrTableBuildFactOperands.equality_lhs
+  NativeUnrTableBuildFactOperands.equality_from_facts
+  NativeUnrTableBuildFactOperands.equality_rhs.
