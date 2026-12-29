@@ -738,7 +738,76 @@ void binary_case(const k::IntType& type, Wide a, Wide b, std::uint64_t seed) {
                   std::to_string(seed));
 }
 
+// On each concrete assignment, exactly one of the fact and the refuted goal
+// must hold. Evaluate the original terms independently of normalization.
+void check_boolean_equations(const k::IntType& type, const std::vector<k::Term>& terms,
+                             const std::vector<Wide>& inputs) {
+    const k::Type locals[]{k::Type{type}, k::Type{type}};
+    for (const auto& lhs : terms) {
+        for (const auto& rhs : terms) {
+            const auto equation = equals(k::kBoolean, lhs, rhs);
+            const k::Proposition facts[]{equation};
+            const auto fact = k::arithmetic_system({}, facts, k::Proposition::falsity(), {}, locals);
+            const auto refuted = k::arithmetic_system({}, {}, equation, {}, locals);
+            CPPL_CHECK(fact.has_value());
+            CPPL_CHECK(refuted.has_value());
+            for (const Wide x : inputs) {
+                for (const Wide y : inputs) {
+                    const std::vector<Wide> binders{x, y};
+                    const auto left = evaluate(lhs, binders);
+                    const auto right = evaluate(rhs, binders);
+                    CPPL_CHECK(left.has_value() && right.has_value());
+                    const bool equal = *left == *right;
+                    const bool fact_holds = !unsatisfied(*fact, binders);
+                    const bool refutation_holds = !unsatisfied(*refuted, binders);
+                    if (fact_holds != equal || refutation_holds != !equal) {
+                        const auto where = " at x = " + k::describe(x) + ", y = " + k::describe(y);
+                        const auto which = fact_holds != equal ? "Incorrect fact " : "Incorrect refutation of ";
+                        ::cppl::testing::fail(__FILE__, __LINE__, which + k::describe(equation) + where);
+                    }
+                }
+            }
+        }
+    }
+}
+
 } // namespace
+
+// SPEC: EQ-002, EQ-004, EQ-009, EQ-010
+CPPL_TEST(boolean_facts_and_refutations_match_every_two_bit_assignment) {
+    const auto x = var(1);
+    const auto y = var(0);
+    const auto zero = lit(k::kBoolean, 0);
+    std::vector<k::Term> terms{zero,
+                               lit(k::kBoolean, 1),
+                               x,
+                               y,
+                               prim(k::PrimOp::Not, k::kBoolean, {x}),
+                               prim(k::PrimOp::Select, k::kBoolean, {x, y, zero})};
+    for (const auto op :
+         {k::PrimOp::AddWrap, k::PrimOp::SubWrap, k::PrimOp::MulWrap, k::PrimOp::Equal, k::PrimOp::NotEqual,
+          k::PrimOp::Less, k::PrimOp::LessEqual, k::PrimOp::Greater, k::PrimOp::GreaterEqual}) {
+        terms.push_back(prim(op, k::kBoolean, {x, y}));
+    }
+    check_boolean_equations(k::kBoolean, terms, {0, 1});
+}
+
+// SPEC: EQ-009, EQ-010, DEFINEDBEHAVIOR-001
+CPPL_TEST(boolean_equations_distinguish_products_that_may_overflow_from_widened_products) {
+    const auto x = var(1);
+    const auto y = var(0);
+    const auto wide_x = prim(k::PrimOp::Convert, kU16, {x});
+    const auto wide_y = prim(k::PrimOp::Convert, kU16, {y});
+    const std::vector<k::Term> terms{lit(k::kBoolean, 0),
+                                     lit(k::kBoolean, 1),
+                                     prim(k::PrimOp::MulFits, kU8, {x, y}),
+                                     prim(k::PrimOp::MulFits, kU16, {wide_x, wide_y}),
+                                     prim(k::PrimOp::MulFits, kU8, {x, lit(kU8, 2)}),
+                                     prim(k::PrimOp::AddFits, kU8, {x, y}),
+                                     prim(k::PrimOp::SubFits, kU8, {x, y}),
+                                     prim(k::PrimOp::Convert, k::kBoolean, {x})};
+    check_boolean_equations(kU8, terms, {0, 1, 2, 15, 16, 127, 128, 255});
+}
 
 // Every pair of both 8-bit types, numbered in the order a loop over the type,
 // then x, then y takes them. The pairs share nothing, so they are checked on

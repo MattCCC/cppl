@@ -418,6 +418,80 @@ CPPL_TEST(a_boolean_variable_is_shared_by_the_fact_and_the_refuted_goal) {
     CPPL_CHECK(system->disjunctions.empty());
 }
 
+// SPEC: EQ-009, EQ-010
+CPPL_TEST(a_boolean_certificate_depends_on_the_binder_and_the_polarity) {
+    const k::Type boolean{k::kBoolean};
+    const auto x = var(1);
+    const auto y = var(0);
+    for (const bool bit : {false, true}) {
+        const auto premise = k::Proposition::equality(boolean, lit(k::kBoolean, bit), x);
+        const k::ArithmeticFact fact{premise, k::Box<k::ProofTerm>{k::ProofTerm::hypothesis(k::HypothesisIndex{0})}};
+        // For x = 1, combine 1 - x <= 0 with x <= 0. For x = 0, use the opposite bounds.
+        const auto certificate = bit ? farkas({{3, 1}, {4, 1}}) : farkas({{2, 1}, {5, 1}});
+        const auto body =
+            k::ProofTerm::implication_introduction(premise, k::ProofTerm::linear_arithmetic({fact}, certificate));
+        const auto proof = k::ProofTerm::forall_introduction(boolean, k::ProofTerm::forall_introduction(boolean, body));
+        const auto claim = [&](const k::Term& variable, bool expected) {
+            const auto negated = prim(k::PrimOp::Not, k::kBoolean, {variable});
+            const auto goal = k::Proposition::equality(boolean, negated, lit(k::kBoolean, expected));
+            return k::Proposition::for_all(
+                boolean, k::Proposition::for_all(boolean, k::Proposition::implication(premise, goal)));
+        };
+        const auto valid = claim(x, !bit);
+        const auto accepted = k::check({}, valid, proof, {});
+        CPPL_CHECK(accepted.has_value());
+        CPPL_CHECK(accepted->proposition() == valid);
+        for (const auto& invalid : {claim(x, bit), claim(y, !bit)}) {
+            const auto rejected = k::check({}, invalid, proof, {});
+            CPPL_CHECK(!rejected.has_value());
+            CPPL_CHECK(rejected.error().kind == k::RejectionKind::ProofShapeMismatch);
+        }
+    }
+}
+
+// SPEC: EQ-005, EQ-009
+CPPL_TEST(boolean_arithmetic_rejects_malformed_operands_before_folding) {
+    const k::Type boolean{k::kBoolean};
+    const k::Type locals[]{boolean, k::Type{kU8}};
+    const auto x = var(1);
+    const auto one = lit(k::kBoolean, 1);
+    const auto check_invalid = [&](const k::Term& bad) {
+        for (const auto& equation :
+             {k::Proposition::equality(boolean, x, bad), k::Proposition::equality(boolean, bad, x)}) {
+            const k::Proposition facts[]{equation};
+            CPPL_CHECK(!k::arithmetic_system({}, facts, k::Proposition::falsity(), {}, locals).has_value());
+            CPPL_CHECK(!k::arithmetic_system({}, {}, equation, {}, locals).has_value());
+        }
+    };
+    check_invalid(lit(k::kBoolean, -1));
+    check_invalid(lit(k::kBoolean, 2));
+    check_invalid(lit(kU8, 1));
+    check_invalid(var(0));
+    check_invalid(var(2));
+    check_invalid(prim(k::PrimOp::Not, k::kBoolean, {}));
+    // Folding the true condition first would hide the ill-typed arm.
+    check_invalid(prim(k::PrimOp::Select, k::kBoolean, {one, x, var(0)}));
+}
+
+// SPEC: EQ-005, EQ-010
+CPPL_TEST(boolean_translation_propagates_the_value_read_budget_failure) {
+    const k::Type boolean{k::kBoolean};
+    const k::Type locals[]{boolean};
+    const auto equation = k::Proposition::equality(boolean, var(0), lit(k::kBoolean, 0));
+    const k::Proposition facts[]{equation};
+    k::CoreLimits limits;
+    // Both operands normalize for free. Reading the variable as a polynomial costs one step.
+    limits.max_normalization_steps = 0;
+    const auto fact = k::arithmetic_system({}, facts, k::Proposition::falsity(), limits, locals);
+    const auto goal = k::arithmetic_system({}, {}, equation, limits, locals);
+    CPPL_CHECK(!fact.has_value());
+    CPPL_CHECK(fact.error().kind == k::CoreErrorKind::NormalizationBudgetExhausted);
+    CPPL_CHECK(!goal.has_value());
+    CPPL_CHECK(goal.error().kind == k::CoreErrorKind::NormalizationBudgetExhausted);
+    limits.max_normalization_steps = 1;
+    CPPL_CHECK(k::arithmetic_system({}, facts, equation, limits, locals).has_value());
+}
+
 CPPL_TEST(a_farkas_sum_proves_an_order_consequence) {
     CPPL_CHECK(bounded(farkas({{2, 1}, {3, 1}})).has_value());
     // Scaling a valid combination keeps it valid.
