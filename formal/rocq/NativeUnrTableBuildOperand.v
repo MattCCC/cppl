@@ -582,7 +582,8 @@ Proof.
 Qed.
 
 Definition selected_term i origin first own K opening n a term ty f key d ret w s poly
-    ds limits G budget prior slot gen cq gq A method part xc xg rc rg :=
+    ds limits G budget prior slot gen cq gq A method part xc xg rc rg
+    (position : nat -> list (nat * Z) -> option (list place) -> Linear.state -> Prop) :=
   exists plan prefix sigma h M c j g rs route St fs cf ts B tree dt,
     let N := expression_cells M d w s poly g rs 0 in
     let p := P.item_at d 0 j in let q := factor_slot p in
@@ -591,7 +592,7 @@ Definition selected_term i origin first own K opening n a term ty f key d ret w 
     let point := at_host i sigma own h cmd K in
     let close := variable_completed i site [] (turn (actual i)) site own h k K a N c ds limits G
       budget St prior w s (fst poly) j fs cf ts rs in
-    NativeKernelLinearMembers.moved a opening M /\ factor_position d poly prior j rs route St /\
+    NativeKernelLinearMembers.moved a opening M /\ position j rs route St /\
     followed first prefix point /\ through_call i origin (table_reply i plan) prefix site /\
     client_at i point site /\ S d < c /\ NativeCxxLogic.below d M /\
     NativeKernelLinear.builder_at M a ds limits G budget St /\
@@ -620,53 +621,18 @@ Definition selected_term i origin first own K opening n a term ty f key d ret w 
             slot gen cq gq A method part xc xg rc rg) \/
      (exists op lhs rhs, branch w s fs = Divide op lhs rhs)).
 
-Definition selected_value i origin first own k K M n a term ty ds limits G r St x w s
-    slot gen cq gq A method part xc xg rc rg :=
-  exists budget N f v poly d,
-    let key := key_cell v f in let L := local_heap a N n f w s v in
-    let F := expression_stack d (local_stack n f v k K) in
-    r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
-    NativeKernelTrees.term_fits v /\
-    v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
-    Linear.find_value (Linear.svalues St) w s v = None /\ Syntax.int_ty_ok w s = true /\
-    poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
-    NativeKernelLinear.builder_at L a ds limits G budget St /\
-    fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
-    selected_term i origin first own F L n a term ty f key d (prepared_exit n) w s poly
-      ds limits G budget St slot gen cq gq A method part xc xg rc rg.
-Theorem value_selected : forall i sigma own h k K M n a term ty ds limits G r St x w s
-    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra,
-  let cmd := builder_value a term ty k in
-  let origin := (sigma,Running cmd K (State M n)) in
-  let first := at_host i sigma own h cmd K in
-  owed i -> fit (environment i) -> client_at i first origin ->
-  NativeKernelLinear.builder_at M a ds limits G r St -> accounted St ->
-  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
-  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
-  variable_link a M D m slot gen vt -> table_in (memory B) cq gq tree ->
-  NativeCxxLogic.below (next B) (memory B) ->
-  fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
-  cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
-  cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
-  value_result_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
-    i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
-  selected_value i origin first own k K M n a term ty ds limits G r St x w s
-    slot gen cq gq A method part xc xg rc rg.
+Lemma select_pending : forall i origin first own K opening n a term ty f addr d finish w s poly
+    ds limits G budget St slot gen cq gq A method part xc xg rc rg position extra,
+  owed i -> fit (environment i) -> cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+  Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
+  recursive_factor i origin first own K n a term ty f addr d finish w s poly
+    ds limits G budget St slot gen cq gq A method part xc xg rc rg opening position ->
+  selected_term i origin first own K opening n a term ty f addr d finish w s poly
+    ds limits G budget St slot gen cq gq A method part xc xg rc rg position.
 Proof.
-  intros * Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max.
-  destruct (value_progress_width i sigma own h k K M n a term ty ds limits G r St x w s
-    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra
-    Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max)
-    as [Done|Waiting]; [now left|right].
-  destruct Waiting as (budget & N & f & v & poly & d & Level & Took & Early & Later & KeyBound &
-    VFit & Norm & Miss & OK & Read & Nonempty & Poly & Model & Key & Got &
-    plan & prefix & tau & held & L & c & j & g & rs & route & U & fs & cf & ts & B' & t & dt &
+  intros * Ow Fit Room Max OK Poly
+    (plan & prefix & tau & held & L & c & j & g & rs & route & U & fs & cf & ts & B' & t & dt &
     MovedL & Route & Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Parts & TypeL & Far & TableRS & Item & Different & Nested).
-  exists budget,N,f,v,poly,d.
-  split; [exact Level|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
-  split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Miss|].
-  split; [exact OK|]. split; [exact Read|]. split; [exact Nonempty|]. split; [exact Poly|].
-  split; [exact Model|]. split; [exact Key|]. split; [exact Got|].
   exists plan,prefix,tau,held,L,c,j,g,rs,route,U,fs,cf,ts,B',t,dt.
   split; [exact MovedL|]. split; [exact Route|].
   split; [exact Follow|]. split; [exact Run|]. split; [exact Seen|]. split; [exact Late|].
@@ -733,4 +699,53 @@ Proof.
     exists val,picks,base,pre,ret. eexists. exists arg,(at_cell (S f')). eexists.
     exists (S (S (S f'))). eexists. exists fw,fs',r'. split; [reflexivity|]. split; [rewrite Budget,Smaller;reflexivity|].
     exists last'. split; [exact Walk|]. split; [exact Through|]. exact (conj AtCall Waiting).
+Qed.
+
+
+Definition selected_value i origin first own k K M n a term ty ds limits G r St x w s
+    slot gen cq gq A method part xc xg rc rg :=
+  exists budget N f v poly d,
+    let key := key_cell v f in let L := local_heap a N n f w s v in
+    let F := expression_stack d (local_stack n f v k K) in
+    r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
+    NativeKernelTrees.term_fits v /\
+    v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+    Linear.find_value (Linear.svalues St) w s v = None /\ Syntax.int_ty_ok w s = true /\
+    poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
+    NativeKernelLinear.builder_at L a ds limits G budget St /\
+    fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
+    selected_term i origin first own F L n a term ty f key d (prepared_exit n) w s poly
+      ds limits G budget St slot gen cq gq A method part xc xg rc rg (factor_position d poly St).
+Theorem value_selected : forall i sigma own h k K M n a term ty ds limits G r St x w s
+    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra,
+  let cmd := builder_value a term ty k in
+  let origin := (sigma,Running cmd K (State M n)) in
+  let first := at_host i sigma own h cmd K in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St -> accounted St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
+  variable_link a M D m slot gen vt -> table_in (memory B) cq gq tree ->
+  NativeCxxLogic.below (next B) (memory B) ->
+  fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
+  cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
+  cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+  value_result_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+    i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
+  selected_value i origin first own k K M n a term ty ds limits G r St x w s
+    slot gen cq gq A method part xc xg rc rg.
+Proof.
+  intros * Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max.
+  destruct (value_progress_width i sigma own h k K M n a term ty ds limits G r St x w s
+    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra
+    Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max)
+    as [Done|Waiting]; [now left|right].
+  destruct Waiting as (budget & N & f & v & poly & d & Level & Took & Early & Later & KeyBound &
+    VFit & Norm & Miss & OK & Read & Nonempty & Poly & Model & Key & Got & Pending).
+  exists budget,N,f,v,poly,d.
+  split; [exact Level|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
+  split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Miss|].
+  split; [exact OK|]. split; [exact Read|]. split; [exact Nonempty|]. split; [exact Poly|].
+  split; [exact Model|]. split; [exact Key|]. split; [exact Got|].
+  eapply select_pending;[exact Ow|exact Fit|exact Room|exact Max|exact OK|exact Poly|exact Pending].
 Qed.

@@ -4,4 +4,5 @@ Print Assumptions NativeUnrTableBuildOperand.operand_response
   NativeUnrTableBuildOperand.factor_selected
   NativeUnrTableBuildOperand.conversion_tables
   NativeUnrTableBuildOperand.resume_factor
+  NativeUnrTableBuildOperand.select_pending
   NativeUnrTableBuildOperand.value_selected.
