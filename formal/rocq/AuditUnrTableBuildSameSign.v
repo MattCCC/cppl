@@ -1,0 +1,12 @@
+From CppL Require NativeUnrTableBuildSameSign.
+Print Assumptions NativeUnrTableBuildSameSign.sign_start
+  NativeUnrTableBuildSameSign.sign_second
+  NativeUnrTableBuildSameSign.sign_alternatives
+  NativeUnrTableBuildSameSign.received_rows
+  NativeUnrTableBuildSameSign.negated_called
+  NativeUnrTableBuildSameSign.failed_sign
+  NativeUnrTableBuildSameSign.either_called
+  NativeUnrTableBuildSameSign.close_bounds
+  NativeUnrTableBuildSameSign.failure_unit
+  NativeUnrTableBuildSameSign.bounds_builder
+  NativeUnrTableBuildSameSign.same_sign_invoked.
