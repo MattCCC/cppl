@@ -278,6 +278,7 @@ Theorem builder_invoked : forall i init old sigma own h ret K M c pc pl ps goal 
     let finish := (tau,ends k K (State M d) result) in
     let final := response_point (actual i) tau own held k K result 0 in
     c <= d /\ system_result ds L G Fs P result /\
+    charged (actual i) result (requests full) /\
     resumed_execution i init old start initial policy full tau own held k K M d result /\
     through_call i start (table_reply i policy) full finish /\ client_at i final finish.
 Proof.
@@ -300,6 +301,6 @@ Proof.
     ltac:(exists 0;intros;reflexivity))
     as (policy & full & tau & held & d & result & Copy & Run & Seen & Paid & Time & Result).
   exists policy,full,tau,held,d,result.
-  split;[unfold a in Time;lia|]. split;[exact Result|]. split;[|exact (conj Run Seen)].
+  split;[unfold a in Time;lia|]. split;[exact Result|]. split;[exact Paid|]. split;[|exact (conj Run Seen)].
   exact (resume_copy _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ready Ow Fit Past Copy Run Seen Paid).
 Qed.

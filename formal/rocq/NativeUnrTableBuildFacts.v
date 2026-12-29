@@ -46,6 +46,38 @@ Definition add_fact kind env p :=
 Definition visit_facts kind env places :=
   then_ (for_each places (add_fact kind env)) (body kind env goal_block (fun _ => done CNext)).
 
+Lemma fact_addresses : forall E K M n sp before vs after v t (use : list place -> command),
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before vs after ->
+  exists places,
+    List.length places = List.length vs /\
+    (forall i p x, nth_error places i = Some p -> nth_error vs i = Some x ->
+      root p = root sp /\ fetch M p = Some x) /\
+    passage E [] (Running (NativeUnrLibrary.span_places sp (List.length before) (List.length vs) use) K (State M n))
+      (Running (use places) K (State M n)).
+Proof.
+  intros * Origin Window.
+  destruct Window as [->|(_ & -> & -> & ->)].
+  2: { exists []. split;[reflexivity|]. split;[intros [|] p x Bad;discriminate|].
+       apply resting. }
+  destruct Origin as [Back|[_ Bad]];[|discriminate Bad]. unfold fetch in Back.
+  destruct (lookup (root sp) M) as [c|] eqn:Base;[|discriminate Back].
+  destruct (current sp c) eqn:Valid;[|discriminate Back].
+  set (addr := fun i => Place (root sp) (version (extend (generation c) sp (PIdx 0)))
+    (NativeCxxValue.path sp ++ [PIdx i])).
+  exists (map addr (seq (List.length before) (List.length vs))). split;[now rewrite length_map,length_seq|].
+  split.
+  - intros i p x N Get. rewrite nth_error_map, nth_error_seq in N.
+    destruct (Nat.ltb_spec i (List.length vs));[|discriminate N]. injection N as <-.
+    split;[reflexivity|]. exact (NativeKernelLinearSystemMain.fetch_window _ _ _ _ _ _ _ _ _ _
+      Base Valid Back Get eq_refl).
+  - unfold NativeUnrLibrary.span_places.
+    destruct (NativeCxxValue.path sp) as [|st tail] eqn:Parts.
+    + eapply pass_part;[exact Base|exact Valid|apply resting].
+    + destruct st;try (eapply pass_part;[exact Base|exact Valid|apply resting]).
+      destruct (contents c); discriminate Back.
+Qed.
+
 Lemma enter_facts : forall E pc pl ps goal facts a kind ret K M n sp before vs after v t,
   let run := builder_live pc pl ps goal facts (after_builder kind) ret (at_cell a) in
   let env := in_builder pc pl ps goal facts a in
@@ -71,25 +103,10 @@ Proof.
   { intros dest Step. expose_source. rewrite Mark. expose_source.
     eapply pass_load;[exact Span|reflexivity|reflexivity|expose_source].
     eapply pass_part;[exact Here|exact Live|exact Step]. }
-  destruct Window as [->|(_ & -> & -> & ->)].
-  2: { exists []. split;[reflexivity|]. split;[intros [|] p x Bad;discriminate|].
-       apply Open. apply resting. }
-  destruct Origin as [Back|[_ Bad]];[|discriminate Bad]. unfold fetch in Back.
-  destruct (lookup (root sp) M) as [c|] eqn:Base;[|discriminate Back].
-  destruct (current sp c) eqn:Valid;[|discriminate Back].
-  set (addr := fun i => Place (root sp) (version (extend (generation c) sp (PIdx 0)))
-    (NativeCxxValue.path sp ++ [PIdx i])).
-  exists (map addr (seq (List.length before) (List.length vs))). split;[now rewrite length_map,length_seq|].
-  split.
-  - intros i p x N Get. rewrite nth_error_map, nth_error_seq in N.
-    destruct (Nat.ltb_spec i (List.length vs));[|discriminate N]. injection N as <-.
-    split;[reflexivity|]. exact (NativeKernelLinearSystemMain.fetch_window _ _ _ _ _ _ _ _ _ _
-      Base Valid Back Get eq_refl).
-  - apply Open. unfold NativeUnrLibrary.span_places.
-    destruct (NativeCxxValue.path sp) as [|st tail] eqn:Parts.
-    + eapply pass_part;[exact Base|exact Valid|apply resting].
-    + destruct st;try (eapply pass_part;[exact Base|exact Valid|apply resting]).
-      destruct (contents c); discriminate Back.
+  destruct (fact_addresses E K M n sp before vs after v t
+    (fun places => visit_facts kind env places (fun u => Leave (ret u))) Origin Window)
+    as (places & Count & Get & Step).
+  exists places. exact (conj Count (conj Get (Open _ Step))).
 Qed.
 
 From CppL Require Import NativeUnrTableRegistrationBound NativeUnrTableCompared NativeUnrTableBuildUnknown.
@@ -125,6 +142,23 @@ Local Ltac error_of name :=
         with (NativeUnrMarks.declared_class NativeUnrRun.kernel_marks scope name)
     end end;
   rewrite Plain;expose_source;rewrite Off;expose_source.
+Ltac translation_rejected name :=
+  let err := fresh "err" in let j := fresh "j" in let s := fresh "s" in
+  let B := fresh "B" in
+  intros ? ? ? ? ? (j & s & B & ->);
+  set (err := VObj C_CoreError [(F_kind,VEnum E_CoreErrorKind j);(F_detail,VStr s)]);
+  bounds_declare; error_of name;
+  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];
+  eapply pass_part;[exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source];
+  eapply pass_load with (v:=err);[unfold fetch;cbn [born memory next root extend at_cell];
+         rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|reflexivity|];
+  unfold copy_request,after,translation_failure,refusal;destruct s;expose_source;cbn [err owns_storage orb];
+  try solve [apply pass_leave;apply resting];
+  apply pass_acquire; cbn [born memory next];
+  lazymatch goal with |- (match serve ?platform ?stamp 0 ?needs with _ => _ end) =>
+    destruct (serve platform stamp 0 needs)
+  end; [apply pass_drop;apply resting|expose_source;apply pass_leave;apply resting].
+
 
 Definition builder_answer a env places ret (k : rv -> command) :=
   (forall R F L c v obj,
@@ -155,21 +189,8 @@ Proof.
   all: split.
   1,3: intros R F L c v obj Read; bounds_declare; apply pass_leave; expose_source;
     first [apply resting | eapply pass_peek;[exact Read|reflexivity|apply resting]].
-  all: intros R F L c v (j & s & B & ->);
-    set (err := VObj C_CoreError [(F_kind,VEnum E_CoreErrorKind j);(F_detail,VStr s)]);
-    bounds_declare.
-  1: error_of "negated".
-  2: error_of "added".
-  all: eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  all: eapply pass_part;[exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
-  all: eapply pass_load with (v:=err);[unfold fetch;cbn [born memory next root extend at_cell];
-         rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|reflexivity|].
-  all: unfold copy_request,after,translation_failure,refusal;destruct s;expose_source;cbn [err owns_storage orb].
-  all: try solve [apply pass_leave;apply resting].
-  all: apply pass_acquire; cbn [born memory next].
-  all: lazymatch goal with |- (match serve ?platform ?stamp 0 ?needs with _ => _ end) =>
-    destruct (serve platform stamp 0 needs)
-  end; [apply pass_drop;apply resting|expose_source;apply pass_leave;apply resting].
+  - translation_rejected "negated".
+  - translation_rejected "added".
 Qed.
 
 From CppL Require Import NativeUnrTableBuildStart NativeUnrTableExecution NativeUnrTableBuildOperand
