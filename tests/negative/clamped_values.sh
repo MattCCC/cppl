@@ -13,7 +13,8 @@
 # `std::max` with a comparison, which is not modeled. `clamped_values_lookalike` holds a
 # function template named `clamp` in a namespace `std` nested in another
 # namespace, inside a linkage block, which is not the library's and is called
-# as an unverified function. Every error is pinned: a unit refused for more
+# as an unverified function; `clamped_values_system_lookalike` holds one a
+# system header declares, which only its namespace tells from the library's. Every error is pinned: a unit refused for more
 # reasons than its cases state is refused for a reason no case checks.
 set -euo pipefail
 
@@ -84,6 +85,12 @@ for standard in c++17 c++20 c++23 c++26; do
     # SPEC: STDMODEL-010
     refuse "$standard" clamped_values_lookalike \
         "clamped_values_lookalike.cpp:17:14: error [unsupported-semantics]: verified function 'lookalike' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'shadow::std::clamp'"
+
+    # SPEC: STDOBL-043, STDMODEL-010
+    # The same name in a system header, where only the namespace tells it
+    # from the library's.
+    refuse "$standard" clamped_values_system_lookalike \
+        "clamped_values_system_lookalike.cpp:7:14: error [unsupported-semantics]: verified function 'lookalike' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'vendor::std::clamp'"
 done
 
 echo 'std::clamp is refused where its bounds are not shown ordered, past what it establishes, and in every form it does not model'
