@@ -1,0 +1,24 @@
+From CppL Require NativeUnrTableReclamation.
+Print Assumptions NativeUnrTableReclamation.read_terms
+  NativeUnrTableReclamation.sweep_frame
+  NativeUnrTableReclamation.cache_sweep
+  NativeUnrTableReclamation.drop_commutes
+  NativeUnrTableReclamation.sweep_same
+  NativeUnrTableReclamation.cache_destructor
+  NativeUnrTableReclamation.frame_slot
+  NativeUnrTableReclamation.footprint_frame
+  NativeUnrTableReclamation.swept_cons
+  NativeUnrTableReclamation.reclaim_sweep
+  NativeUnrTableReclamation.reclaim_all
+  NativeUnrTableReclamation.regions_frame
+  NativeUnrTableReclamation.end_separated
+  NativeUnrTableReclamation.located
+  NativeUnrTableReclamation.receiver_table
+  NativeUnrTableReclamation.end_slot
+  NativeUnrTableReclamation.end_table
+  NativeUnrTableReclamation.values_frame
+  NativeUnrTableReclamation.end_cache
+  NativeUnrTableReclamation.released_lookup
+  NativeUnrTableReclamation.end_owner
+  NativeUnrTableReclamation.load_root
+  NativeUnrTableReclamation.end_load.
