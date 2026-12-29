@@ -147,6 +147,11 @@ Qed.
 
 Local Opaque NativeUnrMarks.table_here NativeUnrMarks.table_entry.
 
+Definition subscript (p : point) :=
+  match snd (snd p) with
+  | running (Invoke 138 _ _) _ _ _ => true
+  | _ => false end.
+
 Theorem range_begin : forall i u (A : state) sigma own h K M c T rs g p B (m op part : nat) cq gq t sc e body ret,
   let q := stamped g p in let n := List.length rs in
   let cmd := NativeUnrSource.range_from NativeUnrRun.kernel_marks sc e (RLoc p) body ret in
@@ -167,7 +172,8 @@ Theorem range_begin : forall i u (A : state) sigma own h K M c T rs g p B (m op 
       fs = Action Access :: begin_events ++ end_events /\
       non_table_step (at_host i sigma own h cmd K) = Some (Action Access,first) /\
       walk segment event segment_step (AtSite s first) begin_events (AtClient s past) /\
-      walk segment event segment_step (AtSite s past) end_events (AtClient s (at_host i sigma own h run K)).
+      walk segment event segment_step (AtSite s past) end_events (AtClient s (at_host i sigma own h run K)) /\
+      subscript first = false /\ subscript past = false.
 Proof.
   intros i u A sigma own h K M c T rs g p B m op part cq gq t sc e body ret q n cmd run start finish
     Here Size Map Table At.
@@ -204,7 +210,8 @@ Proof.
     + apply keep_course; [|intros [Bad|Bad]; discriminate].
       econstructor; [exact (Source _)|]. eapply course_app; [exact (proj1 ToPast)|exact (proj1 ToBody)].
     + split; [exact Back|]. do 2 eexists. exists fs,gs.
-      split; [reflexivity|]. split; [exact Host|]. split; [exact Begin|exact Stop].
+      split; [reflexivity|]. split; [exact Host|]. split; [exact Begin|].
+      split; [exact Stop|now split].
 Qed.
 
 Lemma range_stop : forall q index n remaining body ret r,

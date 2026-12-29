@@ -207,10 +207,10 @@ Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation charged := NativeUnrTableStack.charged.
 Local Abbreviation answered_by i := (course drawing reply event count (stepping i)).
 
-Definition resumed_execution i initial old origin first plan es sigma own h k K M c result :=
+Definition resumed_trace i initial old origin first plan es sigma own h k K M c result events :=
   let last := response_point (actual i) sigma own h k K result 0 in
   let target := (sigma,ends k K (State M c) result) in
-  exists events pi,
+  exists pi,
     physical_path first events last /\ Forall defined events /\ charged (actual i) result (requests events) /\
     (exists xs ys, es = List.concat xs /\ events = List.concat ys /\ Forall2 (copy_cost (actual i)) xs ys) /\
     (forall e, caused (actual i) es e -> caused (actual i) events e) /\
@@ -220,15 +220,21 @@ Definition resumed_execution i initial old origin first plan es sigma own h k K 
     B.observes i last target /\ B.clock last = count target /\ ~ wrong target /\
     (forall e q, B.stepP last = Some (e,q) -> continue_at i last target e q).
 
-Theorem resume_copy : forall i initial old origin first plan es sigma own h k K M c result,
+Definition resumed_execution i initial old origin first plan es sigma own h k K M c result :=
+  exists events, resumed_trace i initial old origin first plan es sigma own h k K M c result events.
+
+Theorem resume_trace : forall i initial old origin first plan es sigma own h k K M c result events,
   let last := response_point (actual i) sigma own h k K result 0 in
   let target := (sigma,ends k K (State M c) result) in
   ready i -> owed i -> fit (environment i) -> reached i old (begun i initial) origin ->
-  copy_walk (actual i) first es last -> through_call i origin (table_reply i plan) es target ->
+  physical_path first events last ->
+  (exists xs ys, es = List.concat xs /\ events = List.concat ys /\ Forall2 (copy_cost (actual i)) xs ys) ->
+  (forall e, caused (actual i) es e -> caused (actual i) events e) ->
+  through_call i origin (table_reply i plan) es target ->
   B.client_at i last target -> charged (actual i) result (requests es) ->
-  resumed_execution i initial old origin first plan es sigma own h k K M c result.
+  resumed_trace i initial old origin first plan es sigma own h k K M c result events.
 Proof.
-  intros * Ready Ow Fit Past (events & Path & Costs & Cause) Run (View & Track & Active) Paid.
+  intros * Ready Ow Fit Past Path Costs Cause Run (View & Track & Active) Paid.
   set (pi := fun j => if j <? count origin then old j else table_reply i plan j).
   assert (Earlier : forall j, j < count origin -> pi j = old j).
   { intros j L. unfold pi. now rewrite (proj2 (Nat.ltb_lt _ _) L). }
@@ -240,7 +246,7 @@ Proof.
   { split;[reflexivity|]. split;[exact Ow|]. split;[exact Fit|]. split;[exact View|].
     destruct result;exact Track. }
   destruct (physical_defined _ _ _ Path ltac:(destruct result;discriminate)) as (_ & Safe & _).
-  exists events,pi. split;[exact Path|]. split;[exact Safe|]. split.
+  exists pi. split;[exact Path|]. split;[exact Safe|]. split.
   - intros e Throw Fault. destruct (Paid e Throw Fault) as (n & j & ds & Used & Serve).
     destruct (Cause e (ex_intro _ n (ex_intro _ j (ex_intro _ ds (conj (asked_for _ _ _ _ Used) Serve)))))
       as (d & a & ns & Present & Error).
@@ -249,6 +255,36 @@ Proof.
     split;[exact Text|]. split;[exact Reached|]. split;[exact Seen|].
     split;[symmetry;exact (B.on_time _ _ _ Seen)|].
     exact (resumed_client i initial pi last target Ready Reached Seen).
+Qed.
+
+Theorem resume_copy : forall i initial old origin first plan es sigma own h k K M c result,
+  let last := response_point (actual i) sigma own h k K result 0 in
+  let target := (sigma,ends k K (State M c) result) in
+  ready i -> owed i -> fit (environment i) -> reached i old (begun i initial) origin ->
+  copy_walk (actual i) first es last -> through_call i origin (table_reply i plan) es target ->
+  B.client_at i last target -> charged (actual i) result (requests es) ->
+  resumed_execution i initial old origin first plan es sigma own h k K M c result.
+Proof.
+  intros * Ready Ow Fit Past (events & Path & Costs & Cause) Run View Paid.
+  exists events. exact (resume_trace _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Ready Ow Fit Past Path Costs Cause Run View Paid).
+Qed.
+
+Theorem resume_equal_requests : forall i initial old origin first plan es sigma own h k K M c result events,
+  let last := response_point (actual i) sigma own h k K result 0 in
+  let target := (sigma,ends k K (State M c) result) in
+  ready i -> owed i -> fit (environment i) -> reached i old (begun i initial) origin ->
+  physical_path first events last -> requests events = requests es ->
+  through_call i origin (table_reply i plan) es target ->
+  B.client_at i last target -> charged (actual i) result (requests es) ->
+  resumed_trace i initial old origin first plan es sigma own h k K M c result events.
+Proof.
+  intros * Ready Ow Fit Past Path Same Run View Paid.
+  eapply resume_trace;[exact Ready|exact Ow|exact Fit|exact Past|exact Path| |
+    exact (causes_transfer _ _ Same (actual i))|exact Run|exact View|exact Paid].
+  exists [es],[events]. cbn [List.concat]. rewrite !app_nil_r.
+  split;[reflexivity|]. split;[reflexivity|]. constructor;[|constructor].
+  exists (requests es),[]. cbn [flat_map]. now rewrite !app_nil_r.
 Qed.
 
 From CppL Require Import NativeKernelInterface NativeKernelEncoding NativeKernelObjects NativeKernelLinearState

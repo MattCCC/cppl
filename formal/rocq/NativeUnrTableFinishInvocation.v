@@ -310,7 +310,7 @@ Proof.
   destruct (range_begin i u (autos D) sigma own h' F L c T_terms (enc_terms rhs) g
       (terms_member q) B m (operation D) (asked D) addr gen donor division_scope scale_terms
       (finish_body p q) (finish_ret p q) (proj1 range_marks) Len Loaded Input Next) as
-    (fs & es & _ & _ & No & Empty & Through & Begin & a & b & left & right & Split & Host & First & Past).
+    (fs & es & _ & _ & No & Empty & Through & Begin & a & b & left & right & Split & Host & First & Past & _).
   assert (Run : finish_run i u sigma own ret K M (finish_plan (actual i) c [] rhs (x+y))
     B addr (terms_member q) (autos D) (operation D) (asked D) m origin initial).
   { eapply read_finish; [exact (no_table _ _ _ _ _ _ _ _ _ _ Walk)|exact FFree|exact Free|exact Pre|].

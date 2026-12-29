@@ -6,4 +6,5 @@ Print Assumptions NativeUnrTableCoefficients.coefficient_rank
   NativeUnrTableCoefficients.coefficient_site
   NativeUnrTableCoefficients.combine_invoke
   NativeUnrTableCoefficients.after_addition
-  NativeUnrTableCoefficients.combine_turn.
+  NativeUnrTableCoefficients.combine_turn
+  NativeUnrTableCoefficients.addition_steps.

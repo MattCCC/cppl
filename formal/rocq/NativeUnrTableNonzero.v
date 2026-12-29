@@ -250,7 +250,7 @@ Proof.
     split; [apply paid_tail; exact Cost|].
     split.
     { destruct Path as (clock & Later & Scan).
-      exists clock. split;[exact Later|]. eapply resident_join;[exact Scan|now apply resident_client]. }
+      exists clock. split;[exact Later|]. eapply read_append;[exact Scan|now apply read_client]. }
     split; [exact (charges_app _ _ _ _ (eq_trans Free (eq_sym Paid)) eq_refl)|].
     split; [|exact Back]. apply keep_course;
       [eapply course_app; [exact (proj1 Before)|exact (proj1 Through)]

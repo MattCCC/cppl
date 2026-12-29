@@ -23,6 +23,8 @@ From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
   NativeUnrTableSubtractBridge NativeUnrTableClientPath NativeUnrTableRegistrationConstrain.
 From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult.
 From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
+From CppL Require NativeUnrTablePathSingleton.
+From CppL Require Import NativeUnrTableLoan.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -207,6 +209,36 @@ Definition combine_next kind (k : control -> command) ok :=
                   (done CNext)) (done CNext) k).
 
 Local Opaque NativeCxxInteger.convert.
+Lemma addition_steps : forall {D : Type} (ask : nat -> nat -> list need -> list D)
+    (write : bool -> place -> NativeCxxValue.value -> list D) E M n kind cur env ret K p s g j x y N,
+  let d := referenced_term p g j in
+  assoc "std::unexpected" env = None -> fetch M d = Some (V_wide x) -> fetch M s = Some (V_wide y) ->
+  NativeKernelObjects.fits_wide y ->
+  let writes := write false d (V_wide (NativeCxxInteger.convert (KI 128) (x+y))) in
+  (forall k F, @following ClientOnly D ask write E writes
+    (Running (Invoke 424 [RLoc d;RVal (V_wide y)] k) F (State M (S n)))
+    (ends k F (State N (S (S (S n)))) (Normal (RVal (VBool (wide (x+y)%Z)))))) ->
+  @following ClientOnly D ask write E writes (Running (after_coefficient kind cur (with_scaled env s) (fun _ => done CNext) ret (RLoc d)) K (State M n))
+    (Running (combine_next kind ret (wide (x+y)%Z)) K (State N (S (S (S n))))).
+Proof.
+  intros * Std Dest Coeff Fit writes Add.
+  expose_source. eapply (seen_pass_peek ask write); [exact Dest|reflexivity|].
+  expose_source. apply (seen_pass_order ask write). intro digit. cbv beta. binary_arguments.
+  expose_source. eapply (seen_pass_load ask write); [exact Coeff|reflexivity|reflexivity|].
+  expose_source.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
+  lazymatch goal with |- following _ _ _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 424%positive end.
+  rewrite <- (app_nil_r writes).
+  eapply (seen_passage_join ask write _ _ _ _ [] _ (Add _ _)).
+  cbn [ends]. destruct (wide (x+y)%Z) eqn:Safe.
+  - expose_source. apply (seen_resting ask write).
+  - expose_source.
+    change (assoc "std::unexpected" (("value", LRef (RInt (KI 128)) d) :: with_scaled env s))
+      with (assoc "std::unexpected" env).
+    rewrite Std. expose_source. apply (seen_resting ask write).
+Qed.
+
+
 Lemma after_addition : forall E M n kind cur env ret K p s g j x y N,
   let d := referenced_term p g j in
   assoc "std::unexpected" env = None -> fetch M d = Some (V_wide x) -> fetch M s = Some (V_wide y) ->
@@ -215,28 +247,12 @@ Lemma after_addition : forall E M n kind cur env ret K p s g j x y N,
     (Normal (RVal (VBool (wide (x+y)%Z)))) ->
   passage E [] (Running (after_coefficient kind cur (with_scaled env s) (fun _ => done CNext) ret (RLoc d)) K (State M n))
     (Running (combine_next kind ret (wide (x+y)%Z)) K (State N (S (S (S n))))).
-Proof.
-  intros * Std Dest Coeff Fit Add.
-  expose_source. eapply pass_peek; [exact Dest|reflexivity|].
-  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
-  expose_source. eapply pass_load; [exact Coeff|reflexivity|reflexivity|].
-  expose_source.
-  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
-  lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 424%positive end.
-  eapply (passage_join _ [] _ _ _ _ (Add _ _)).
-  cbn [ends]. destruct (wide (x+y)%Z) eqn:Safe.
-  - expose_source. apply resting.
-  - expose_source.
-    change (assoc "std::unexpected" (("value", LRef (RInt (KI 128)) d) :: with_scaled env s))
-      with (assoc "std::unexpected" env).
-    rewrite Std. expose_source. apply resting.
-Qed.
-
+Proof. exact (addition_steps (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 (* In the inner loop of contradiction, [] can itself fail before add
    starts. On success both writes address the same node, even when add
    reports overflow and the next statement constructs a diagnostic. *)
-Theorem combine_turn : forall i u sigma own h K M c B m op part cq gq t keys g rs
+Theorem combine_turn : forall i u (A : state) sigma own h K M c B m op part cq gq t keys g rs
     a env q s kind cur ret v y acc,
   let stored := HStore (State [] c) (State M c) (State B m) op part in
   let p := at_cell a in let scope := with_scaled env s in
@@ -253,6 +269,9 @@ Theorem combine_turn : forall i u sigma own h K M c B m op part cq gq t keys g r
     let cont := after_coefficient kind cur scope (fun _ => done CNext) ret in
     let ready := response_point (actual i) sigma own (at_clock saved f) cont K r 0 in
     let target := (sigma,ends cont K (State N f) r) in
+    walk (bool * segment)%type event loan_step
+      (false,AtClient (Site p cq A (State B m) op part) initial) fs
+      (match r with Normal _ => true | Thrown _ => false end,AtClient (loan_site p cq A full) ready) /\
     physical_path initial fs ready /\ Forall defined fs /\ requests fs = requests es /\
     through_call i origin (table_reply i u) es target /\ client_at i ready target /\
     NativeUnrTableStack.charged (actual i) r (requests fs) /\
@@ -270,6 +289,9 @@ Theorem combine_turn : forall i u sigma own h K M c B m op part cq gq t keys g r
         let final := (sigma,Running cmd K (State L (S (S (S f))))) in
         loc = RLoc dest /\ physical = Normal (HLoc (mapped_spot b)) /\
         nth_error (cells t') (index_of v rs) = Some b /\
+        walk (bool * segment)%type event loan_step
+          (false,AtClient (Site p cq A (State B m) op part) initial) (fs ++ events)
+          (false,AtClient (loan_site p cq A updated) last) /\
         physical_path initial (fs ++ events) last /\ requests (fs ++ events) = requests (es ++ more) /\
         through_call i origin (table_reply i u) (es ++ more) final /\ client_at i last final /\
         spot_assign false full (mapped_spot b) (V_wide z) = Some updated /\
@@ -281,19 +303,20 @@ Theorem combine_turn : forall i u sigma own h K M c B m op part cq gq t keys g r
         (wide (x+y)%Z = true -> tabulates (NativeKernelCertificate.row_set v z rs) (add_coeff v y acc))
     end.
 Proof.
-  intros i u sigma own h K M c B m op part cq gq t keys g rs a env q s kind cur ret v y acc
+  intros i u A sigma own h K M c B m op part cq gq t keys g rs a env q s kind cur ret v y acc
     stored p scope body initial origin Table Map Rows Tab Bind Std Other Key Fit Scaled FitY At.
   unfold origin,initial,body in *. rewrite (combine_invoke _ _ _ _ _ _ _ Bind) in At |- *.
   set (cont := after_coefficient kind cur scope (fun _ => done CNext) ret) in *.
   assert (Own : own_object p) by (split; [reflexivity|constructor]).
-  destruct (term_segment i u (State M c) sigma own h cont K M c B m op part cq gq t keys g p q v false
+  destruct (term_segment i u A sigma own h cont K M c B m op part cq gq t keys g p q v false
     Table Map Own Key Fit ltac:(discriminate) At)
     as (full & physical & es & fs & saved & N & f & r & t' & keys' & g' &
         Seg & Safe & Same & Alike & Autos & Later & Op & Part & Clock & Time & Cost & Through & Back &
         Tbl & Last & Store & Change).
   pose proof (physical_member _ _ _ _ _ Seg) as Walk.
   exists full,physical,es,fs,saved,N,f,r,t',keys',g'.
-  split; [exact Walk|]. split; [exact Safe|]. split; [symmetry; exact Same|].
+  pose proof (loan_member _ _ _ _ _ Seg) as Loan.
+  split; [destruct r;exact Loan|]. split; [exact Walk|]. split; [exact Safe|]. split; [symmetry; exact Same|].
   split; [exact Through|]. split; [exact Back|]. split; [exact Cost|]. split; [exact Store|].
   split; [exact Change|]. split; [exact Tbl|]. split; [exact Last|].
   destruct r as [loc|e].
@@ -313,20 +336,35 @@ Proof.
   destruct (Add (RVal (V_wide y)) y eq_refl FitY)
     as (updated & L & Call & Put & Write & New & Mp & Data & Live & ReadBack & Valid).
   destruct (term_container _ _ _ _ _ Last Own) as (base & Root & Plain).
-  pose proof (arithmetic_reference false (actual i) N (S f) (entry_at p g' v rs) base _ (RVal (V_wide y)) y _
+  pose proof (arithmetic_write false (actual i) N (S f) (entry_at p g' v rs) base _ (RVal (V_wide y)) y _
     (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root Plain Read eq_refl FitY Write)
     as Scheduled.
-  pose proof (after_addition (actual i) N f kind cur env ret K p s g' (index_of v rs) (coeff_at v acc)
+  pose proof (addition_steps ask_event write_event (actual i) N f kind cur env ret K p s g' (index_of v rs) (coeff_at v acc)
     y L Std Read Kept FitY Scheduled) as Pass.
   rewrite <- Entry in Pass.
   set (cmd := combine_next kind ret (wide (coeff_at v acc+y)%Z)).
-  destruct (client_progress i _ es u sigma own (at_clock saved f) (cont loc) K N f
-    (fun _ => cmd) K (State L (S (S (S f)))) (Normal (RVal VUnit)) [] Through Back Pass)
-    as (more & events & after & Paid & Bill & Steps & Together & End).
+  set (d := entry_at p g' v rs) in *.
+  destruct (Pass u) as (more & Tail & Paid).
+  destruct (Pass (turn (actual i))) as (events & Run & Bill).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Run
+    by (generalize (actual i);intros [];reflexivity).
+  destruct (NativeUnrTablePathSingleton.trace_client i sigma own (at_clock saved f) _ _ _ Run I Back)
+    as (after & Steps & _ & End).
+  assert (Together : through_call i (sigma,Running (Invoke (term_id false) [RLoc p;RLoc q] cont) K (State M c))
+      (table_reply i u) (es ++ more) (sigma,Running cmd K (State L (S (S (S f)))))).
+  { apply keep_course;[eapply course_app;[exact (proj1 Through)|exact (trace_course _ _ _ _ _ Tail sigma)]
+    |intros [Bad|Bad];discriminate]. }
+  assert (Equal : requests events = requests more).
+  { rewrite <- (effect_requests events), <- (effect_requests more). unfold effects. now rewrite Paid,Bill. }
+  assert (WriteBack : write_through (loan_site p cq A full) d
+        (V_wide (NativeCxxInteger.convert (KI 128) (coeff_at v acc + y))) =
+      Some (loan_site p cq A updated)).
+  { exact (write_through_exact _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj2 (proj2 Tbl))) Slot Put). }
   exists b,updated,L,more,events,after.
   split; [exact Entry|]. split; [exact Eq|]. split; [exact Slot|].
+  split; [exact (loan_join _ _ _ _ _ Loan (loan_store _ _ _ _ _ _ _ Steps Bill WriteBack))|].
   split; [exact (physical_join _ _ _ _ _ Walk (physical_client _ _ _ Steps))|].
-  split; [apply charges_app; [symmetry;exact Same|now rewrite Paid]|].
+  split; [apply charges_app; [symmetry;exact Same|exact Equal]|].
   split; [exact Together|]. split; [exact End|]. split; [exact Put|]. split; [exact Write|].
   split; [exact New|]. split; [exact Mp|]. split; [exact Data|]. split; [exact Live|].
   exact (conj ReadBack Valid).

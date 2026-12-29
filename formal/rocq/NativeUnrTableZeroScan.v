@@ -24,7 +24,7 @@ From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
 From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult
   NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableCombination.
 From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
-From CppL Require Import NativeUnrTableResident.
+From CppL Require Import NativeUnrTableResident NativeUnrTableLoan.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -123,8 +123,36 @@ Proof.
   inversion Member; subst; [exact Tail|discriminate].
 Qed.
 
+Definition read_steps x es y :=
+  walk segment event resident_step x es y /\
+  walk (bool * segment)%type event loan_step (false,x) es (false,y).
+
+Lemma read_client : forall s p es q,
+  walk B.point event non_table_step p es q ->
+  read_steps (AtClient s p) es (AtClient s q).
+Proof.
+  intros * Run. exact (conj (resident_client _ _ _ _ Run) (loan_client _ _ _ _ Run)).
+Qed.
+
+Lemma read_segment : forall s p es t q,
+  walk segment event segment_step (AtSite s p) es (AtClient t q) ->
+  subscript p = false ->
+  read_steps (AtClient s p) es (AtClient t q).
+Proof.
+  intros * Run Read. split;[exact (resident_member _ _ _ _ _ Run)|].
+  pose proof (loan_member _ _ _ _ _ Run) as Full.
+  rewrite Read in Full. unfold delivered in Full. now destruct (snd (snd q)).
+Qed.
+
+Lemma read_append : forall x es y fs z, read_steps x es y -> read_steps y fs z ->
+  read_steps x (es ++ fs) z.
+Proof.
+  intros * [Run Loan] [Tail End].
+  exact (conj (resident_join _ _ _ _ _ Run Tail) (loan_join _ _ _ _ _ Loan End)).
+Qed.
+
 Definition scan_run B cq base A op part m x es y :=
-  exists last, m <= last /\ walk segment event resident_step
+  exists last, m <= last /\ read_steps
     (AtClient (Site base cq A (State B m) op part) x) es
     (AtClient (Site base cq A (State B last) op part) y).
 
@@ -156,7 +184,7 @@ Proof.
   destruct coefficient_site as (_ & _ & _ & _ & Mark).
   destruct (range_begin i u A sigma own h K M c T_terms (enc_terms rs) g p B m op part cq gq t
     checker_scope (EId "coefficients" []) body ret Mark Len Map Table At)
-    as (first & pre & Path & _ & Free & Paid & Trace & Linked & a0 & b0 & left & right & Shape & Head & First & Past).
+    as (first & pre & Path & _ & Free & Paid & Trace & Linked & a0 & b0 & left & right & Shape & Head & First & Past & BeginRead & PastRead).
   set (run := fun index remaining =>
     range_loop remaining (item q index) (item q n) body ret).
   let answer := match goal with |- ?goal => goal end in
@@ -164,7 +192,7 @@ Proof.
     index + remaining = n -> zero_prefix rs index -> NativeCxxLogic.below f B ->
     requests front = [] -> requests prefix = [] ->
     m <= f ->
-    walk segment event resident_step (AtClient (Site p cq A (State B m) op part) initial)
+    read_steps (AtClient (Site p cq A (State B m) op part) initial)
       front (AtClient (Site p cq A (State B f) op part) (at_host i sigma own cur (run index remaining) K)) ->
     through_call i origin (table_reply i u) prefix (sigma,Running (run index remaining) K (State M c)) ->
     client_at i (at_host i sigma own cur (run index remaining) K)
@@ -172,10 +200,10 @@ Proof.
     answer).
   2: { eapply (Begin n 0 h first pre m);
          [reflexivity|intros j r Less; lia|exact Low|exact Free|exact Paid|lia| |exact Trace|exact Linked].
-       rewrite Shape. eapply resident_join with (es := [Action Access]).
-       - apply resident_client. econstructor;[exact Head|constructor].
-       - exact (resident_join _ _ _ _ _ (resident_member _ _ _ _ _ First) (resident_member _ _ _ _ _ Past)). }
-  clear At Low Free Paid Path Trace Linked a0 b0 left right Shape Head First Past.
+       rewrite Shape. eapply read_append with (es := [Action Access]).
+       - apply read_client. econstructor;[exact Head|constructor].
+       - exact (read_append _ _ _ _ _ (read_segment _ _ _ _ _ First BeginRead) (read_segment _ _ _ _ _ Past PastRead)). }
+  clear At Low Free Paid Path Trace Linked a0 b0 left right Shape Head First Past BeginRead PastRead.
   induction remaining as [|rem IH]; intros index cur front prefix f Until Done Bound NoF NoE Growth Walk Before Here.
   - assert (Stop : run index 0 = ret CNext).
     { unfold run. rewrite Nat.add_0_r in Until. rewrite Until.
@@ -209,9 +237,11 @@ Proof.
       (fun _ => next) K (State M c) (Normal (RVal VUnit)) [] Joined Linked
       (zero_test (actual i) M c env d v x cont K Read X))
       as (more & events & after & Price & Cost & Test & Through & Back).
-    pose proof (resident_join _ _ _ _ _
-      (resident_join _ _ _ _ _ Walk (resident_member _ _ _ _ _ Stepped))
-      (resident_client _ _ _ _ Test)) as All.
+    pose proof (read_append _ _ _ _ _
+      (read_append _ _ _ _ _ Walk (read_segment _ _ _ _ _ Stepped
+        ltac:(cbn [subscript snd NativeUnrSource.turns_over NativeUnrSource.same_spot];
+          rewrite (proj2 (Nat.eqb_neq index (List.length (enc_terms rs))) ltac:(unfold n in Until;lia)); reflexivity)))
+      (read_client _ _ _ _ Test)) as All.
     assert (Free : requests ((front ++ fs) ++ events) = []) by
       (unfold requests in *; rewrite !flat_map_app,NoF,FreeF,Cost; reflexivity).
     assert (Paid : requests ((prefix ++ es) ++ more) = []) by
@@ -239,7 +269,7 @@ Proof.
     + unfold requests in *. rewrite flat_map_app,Free,NoF'. reflexivity.
     + unfold requests in *. rewrite flat_map_app,Paid,NoE'. reflexivity.
     + lia.
-    + exact (resident_join _ _ _ _ _ All (resident_member _ _ _ _ _ Again)).
+    + exact (read_append _ _ _ _ _ All (read_segment _ _ _ _ _ Again eq_refl)).
     + apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (proj1 Continued)]
         |intros [Bad|Bad]; discriminate].
     + exact Client.

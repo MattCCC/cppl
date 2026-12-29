@@ -9,4 +9,6 @@ Print Assumptions NativeUnrTableExecution.relay_fault
   NativeUnrTableExecution.physical_defined
   NativeUnrTableExecution.resumed_client
   NativeUnrTableExecution.resume_copy
-  NativeUnrTableExecution.value_from_facts.
+  NativeUnrTableExecution.value_from_facts
+  NativeUnrTableExecution.resume_trace
+  NativeUnrTableExecution.resume_equal_requests.

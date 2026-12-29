@@ -207,7 +207,7 @@ Theorem finish_sum : forall i sigma own h M a g rs n c ty sum this ret K full cq
     table_gone (actual i) full cq t out /\
     next (blocks full) <= last /\ natural_table T_terms (after_reads full last) cq 0 t keys /\
     table_gone (actual i) (after_reads full last) cq t out /\
-    walk segment event resident_step
+    read_steps
       (AtClient (stored_at (at_cell a) cq full) initial) events
       (AtClient (stored_at (at_cell a) cq (after_reads full last)) ready) /\
     NativeUnrTableStack.charged (actual i) out (requests es) /\
@@ -240,13 +240,13 @@ Proof.
   { destruct Table as (Order & Key & Input & Indexed & Bound).
     exact (conj Order (conj Key (conj Input (conj Indexed
       (NativeCxxLogic.below_later _ _ _ Bound Later))))). }
-  pose proof (resident_join _ _ _ _ _ Scan (resident_client _ _ _ _ Rest)) as Whole.
+  pose proof (read_append _ _ _ _ _ Scan (read_client _ _ _ _ Rest)) as Whole.
   exists (front ++ events),(pre ++ more),final,f,out,last.
   split;[exact Answer|]. split;[exact (destroy_sum _ _ _ _ _ _ _ _ Table Rows Fit Answer)|].
   split;[exact Later|]. split;[exact Kept|].
   split;[exact (destroy_sum _ _ _ _ _ _ _ _ Kept Rows Fit Answer)|].
   split;[|split;[exact Charge|]].
   - unfold stored_at. destruct full as [? ? [] ? ?]. exact Whole.
-  - split;[exact (resident_path _ _ _ _ _ Whole)|].
+  - split;[exact (resident_path _ _ _ _ _ (proj1 Whole))|].
     exact (conj (charges_app _ _ _ _ Free (eq_sym Same)) (conj All Back)).
 Qed.

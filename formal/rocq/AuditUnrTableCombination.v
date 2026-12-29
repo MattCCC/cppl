@@ -4,4 +4,6 @@ Print Assumptions NativeUnrTableCombination.scale_term
   NativeUnrTableCombination.retire_scaled
   NativeUnrTableCombination.fitted_coefficient
   NativeUnrTableCombination.finish_term
-  NativeUnrTableCombination.checked_term.
+  NativeUnrTableCombination.checked_term
+  NativeUnrTableCombination.terms_client
+  NativeUnrTableCombination.terms_join.
