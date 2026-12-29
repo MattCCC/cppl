@@ -542,6 +542,23 @@ Proof.
       exact (AtQuery _ _ _ _ T rs g x i0 t slot tag k At ltac:(tauto) Bound Map Table).
 Qed.
 
+Lemma expression_owner : forall R s p seq y (f : value -> command) cont l x ds after,
+  fetch (memory s) p = Some (enc_expression seq y) ->
+  owner R s p seq ->
+  f (enc_expression seq y) = NativeUnrLibrary.copy (enc_expression seq y) cont ->
+  expression_load p (enc_expression seq y) = Some (l,x) ->
+  (seq = [] -> cont (enc_expression [] y) <> Acquire ds after) ->
+  f (enc_expression seq y) = Acquire ds after -> own_copy R s l x ds.
+Proof.
+  intros * Read Owner Copy Expr Empty Asked.
+  change (Some (p,y) = Some (l,x)) in Expr. injection Expr as <- <-.
+  rewrite Copy in Asked. unfold NativeUnrLibrary.copy in Asked.
+  rewrite expression_copies,expression_owns,expression_needs in Asked.
+  exists seq. split;[exact Read|]. split;[exact Owner|].
+  destruct seq as [|entry seq];[exact (False_rect _ (Empty eq_refl Asked))|].
+  split;[discriminate|]. now injection Asked.
+Qed.
+
 Lemma cached_access : forall i R s a g g' j slot tag t rs k ret,
   addresses R (field a F_values_) = Some slot ->
   table_in (store R) slot tag t -> values_kept (store R) t rs ->
@@ -568,14 +585,8 @@ Proof.
   pose proof (NativeCxxLogic.fetch_member _ _ s_second _ (enc_expression seq y) At eq_refl) as Other.
   change (fetch (memory s) (cached a g j) = Some (enc_expression seq y)) in Other.
   rewrite Read in Other. injection Other as ->.
-  change (Some (cached a g j,y) = Some (l,x)) in Expr. injection Expr as <- <-.
-  rewrite Copy in Asked. unfold NativeUnrLibrary.copy in Asked.
-  rewrite expression_copies,expression_owns,expression_needs in Asked.
-  exists seq. split;[exact Read|]. split.
-  - right. exists a,g,j,slot,tag,t,rs. exact (conj eq_refl (conj Addr (conj Table (conj Values Client)))).
-  - destruct seq as [|entry seq].
-    + discriminate.
-    + split;[discriminate|]. now injection Asked.
+  refine (expression_owner _ _ _ _ _ _ _ _ _ _ _ Read _ (Copy seq y) Expr ltac:(intros _;discriminate) Asked).
+  right. exists a,g,j,slot,tag,t,rs. exact (conj eq_refl (conj Addr (conj Table (conj Values Client)))).
 Qed.
 
 Lemma kept_pending : forall E wait ctx st es E' wait' ctx' st',
@@ -786,6 +797,18 @@ Proof.
   exists T,rs,g,slot,tag,t. exact (conj Next (conj Map (conj Held Size))).
 Qed.
 
+Lemma known_empty : forall R s p T, read_size R (memory s) (next s) p ->
+  fetch (memory s) p = Some (map_value T []) ->
+  exists slot tag, addresses R p = Some slot /\ table_in (store R) slot tag Leaf.
+Proof.
+  intros * (U & rs & g & slot & tag & t & Addr & Present & Table & Size) Get.
+  pose proof (map_fetch _ _ _ _ _ Present) as At. cbn [memory] in At.
+  rewrite Get in At. unfold map_value in At. injection At as _ _ _ <-.
+  destruct t.
+  - now exists slot,tag.
+  - cbn [cells] in Size. rewrite length_app in Size. cbn [List.length] in Size. lia.
+Qed.
+
 (* The emitting call is an actual earlier activation. Its saved store
    is the start of the suffix, which may contain reads of the cache
    and writes to other tables. No physical rows are supplied here. *)
@@ -803,7 +826,7 @@ Definition cache_history i sigma n R s a :=
     (cache_window i (field a F_values_) x es z s \/
      forall q, addresses (fst u) (field a F_values_) = Some q -> passes_table (field a F_values_) q x es) /\
     fetch (memory s) (field a F_values_) =
-      fetch (NativeUnrTableCacheRegions.response_memory back) (field a F_values_).
+      fetch (NativeUnrTableRegionUpdate.response_memory back) (field a F_values_).
 
 Lemma cached_table : empty_at_launch -> forall i sigma n,
   ready i -> owed i -> fit (environment i) ->
@@ -815,12 +838,8 @@ Lemma cached_table : empty_at_launch -> forall i sigma n,
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s a From.
   destruct From as [[First Get]|From].
-  { destruct (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First)
-      as (T & rs & g & slot & tag & t & Addr & Map & Table & Size).
-    pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
-    rewrite Get in At. unfold map_value in At. injection At as _ _ _ <-.
-    destruct t.
-    2: { cbn [cells] in Size. rewrite length_app in Size. cbn [List.length] in Size. lia. }
+  { destruct (known_empty _ _ _ _ (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First) Get)
+      as (slot & tag & Addr & Table).
     destruct (fetched_rows s (field a F_values_) _ _ _ [] Get) as (version & Here).
     exists slot,tag,Leaf,[],version. split;[exact Addr|]. split;[exact Table|].
     split;[apply values_kept_empty|]. split;[|exact Here].
@@ -895,13 +914,19 @@ Definition first_with (claim : invocation -> (nat -> nat) -> nat -> heap -> comm
 
 Definition first_receivers := first_with (fun i _ _ => local_attachment i).
 
-Definition receiver_origins := first_with (fun i sigma n R cmd s =>
+Definition origin i sigma n R cmd s :=
   local_attachment i R cmd s \/
-  exists a, cache_history i sigma n R s a /\ uses_cache s cmd a).
+  exists a, cache_history i sigma n R s a /\ uses_cache s cmd a.
+Definition receiver_origins := first_with origin.
 
-Theorem attached_from_origins : empty_at_launch -> receiver_origins -> owned_receivers.
+Theorem attached_from_cases : forall (claim : invocation -> (nat -> nat) -> nat -> heap -> command -> state -> Prop), empty_at_launch ->
+  (forall i sigma n, ready i -> owed i -> fit (environment i) ->
+    earlier i sigma n -> receivers_before i sigma n ->
+    forall pi tau K R s cmd, past_to i sigma pi (tau,Running cmd K s) ->
+    claim i sigma n R cmd s -> local_attachment i R cmd s) ->
+  first_with claim -> owned_receivers.
 Proof.
-  intros Empty First i sigma Ready pi es.
+  intros claim Empty Resolve First i sigma Ready pi es.
   assert (All : forall n, receivers_before i sigma n).
   { clear pi es. intro n. induction n as [n IH] using lt_wf_ind.
     intros pre Lt pi r b site u tau cmd K own h p d Run Past View Earlier Owned.
@@ -910,8 +935,7 @@ Proof.
     assert (Other : (forall l, observed_receiver (src own h) cmd = Some l ->
       ~ known_read i sigma (List.length pre) (fst r) (src own h) l) ->
       local_attachment i (fst r) cmd (src own h)).
-    { intro NotRead. destruct (Fresh NotRead) as [Done|(a & History & Use)];[exact Done|].
-      exact (use_cache Empty _ _ _ Ready Ow Fit Earlier (IH _ Lt) _ _ _ _ _ _ _ Past History Use). }
+    { intro NotRead. exact (Resolve _ _ _ Ready Ow Fit Earlier (IH _ Lt) _ _ _ _ _ _ Past (Fresh NotRead)). }
     destruct (observed_receiver (src own h) cmd) as [l|] eqn:Seen.
     2: { apply Other. intros q Eq. discriminate. }
     destruct (size_cases _ (src own h) l Owned) as [Valid|Missing].
@@ -921,6 +945,20 @@ Proof.
       exact (known_size Empty _ _ _ Ready Ow Fit Earlier (IH _ Lt) _ _ _ Again). }
   exact (All _ es (Nat.lt_succ_diag_r _) pi).
 Qed.
+
+Lemma from_origin : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pi tau K R s cmd, past_to i sigma pi (tau,Running cmd K s) ->
+  origin i sigma n R cmd s -> local_attachment i R cmd s.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past [Done|(a & History & Use)].
+  - exact Done.
+  - exact (use_cache Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ Past History Use).
+Qed.
+
+Theorem attached_from_origins : empty_at_launch -> receiver_origins -> owned_receivers.
+Proof. intro Empty. exact (attached_from_cases origin Empty (from_origin Empty)). Qed.
 
 Theorem table_refined_from_origins : receiver_origins -> m7 host.
 Proof.

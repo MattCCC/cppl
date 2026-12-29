@@ -333,11 +333,6 @@ Proof.
   rewrite At in Bad. unfold map_value in Bad. rewrite Order in Bad. discriminate.
 Qed.
 
-Definition response_memory (back : B.point) : NativeCxxLogic.heap :=
-  match snd (snd back) with
-  | H.PRunning _ _ own h | H.PUnwound _ _ own h => memory (src own h)
-  | _ => [] end.
-
 Lemma response_seen : forall i tau own saved k K r f N d,
   B.client_at i (response_point (actual i) tau own (at_clock saved f) k K r 0)
     (tau,ends k K (State N f) r) ->
@@ -454,9 +449,9 @@ Proof.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
     pose proof (numeric_ordinary _ _ _ _ _ _ _ _ _ _ Owned Addr Stored Keys Map Order Cache) as Plain.
-    apply affects_ordinary. refine (numeric_return i R tau own h k K M c D m T slot tag t keys g p q ix id args raw x s es out back
+    apply affects_ordinary. refine (proj1 (numeric_return i R tau own h k K M c D m T slot tag t keys g p q ix id args raw x s es out back
       Owned Mem Addr Plain _ Map Object Got Fit Args Coerce
-      View Found Run).
+      View Found Run)).
     rewrite Mem. exact (conj Order (conj Key (conj Tabled (conj Keys Low)))).
   - assert (Plain : ordinary p).
     { assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Table).

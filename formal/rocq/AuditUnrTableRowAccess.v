@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableRowAccess.
+Print Assumptions NativeUnrTableRowAccess.indexed_reply
+  NativeUnrTableRowAccess.indexed_table
+  NativeUnrTableRowAccess.indexed_terms
+  NativeUnrTableRowAccess.use_index
+  NativeUnrTableRowAccess.expression_table
+  NativeUnrTableRowAccess.save_at_receiver
+  NativeUnrTableRowAccess.copy_at_receiver
+  NativeUnrTableRowAccess.table_refined_from_rows.

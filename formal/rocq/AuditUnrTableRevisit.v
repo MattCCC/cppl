@@ -19,6 +19,7 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.live_index
   NativeUnrTableRevisit.index_link
   NativeUnrTableRevisit.observed_link
+  NativeUnrTableRevisit.expression_owner
   NativeUnrTableRevisit.cached_access
   NativeUnrTableRevisit.kept_pending
   NativeUnrTableRevisit.text_pending
@@ -26,8 +27,11 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.cache_interval
   NativeUnrTableRevisit.window_frame
   NativeUnrTableRevisit.known_size
+  NativeUnrTableRevisit.known_empty
   NativeUnrTableRevisit.cached_table
   NativeUnrTableRevisit.use_cache
+  NativeUnrTableRevisit.attached_from_cases
+  NativeUnrTableRevisit.from_origin
   NativeUnrTableRevisit.attached_from_origins
   NativeUnrTableRevisit.table_refined_from_origins
   NativeUnrTableRevisit.attached_from_first

@@ -17,6 +17,7 @@ Local Open Scope nat_scope.
 Module C := NativeCxxLogic.
 Module D := NativeUnrTableEnds.
 Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation store R := (memory (space R)).
 
 Definition saves_except R s q :=
@@ -264,6 +265,11 @@ Proof.
       * intros c Lt Away. apply Touch. intros [Eq|Bad];[subst c;exact (Nat.lt_irrefl _ Lt)|exact (Away Bad)].
 Qed.
 
+Definition response_memory (back : B.point) : NativeCxxLogic.heap :=
+  match snd (snd back) with
+  | H.PRunning _ _ own h | H.PUnwound _ _ own h => memory (src own h)
+  | _ => [] end.
+
 Theorem numeric_return : forall i R sigma own h k K M c D m T cq gq t keys g p q ix id args raw x s es after back,
   let stored := HStore (State [] c) (State M c) (space R) (calls R) (claims R) in
   let cmd := Invoke id (inserting p q args) k in
@@ -276,7 +282,9 @@ Theorem numeric_return : forall i R sigma own h k K M c D m T cq gq t keys g p q
   coerce kernel_layout conversion_depth (i_value T) raw = Some x ->
   B.observes i y d -> locate R y = Some s ->
   walk segment event segment_step (AtSite s y) es (AtClient after back) ->
-  ordinary_update R after (slot after).
+  ordinary_update R after (slot after) /\
+  exists t' keys', table_in (memory (node_store after)) cq gq t' /\
+    keyed_by t' keys' /\ fetch (response_memory back) p = Some (map_value T (rows t')).
 Proof.
   intros * Own Mem Addr Plain Table Map Object Got Fit Args Coerce View Found Run.
   assert (Client : B.client_at i y d).
@@ -289,9 +297,13 @@ Proof.
   destruct (insert_segment i sigma (local_store s) T sigma own h k K M c D m (calls R) (claims R)
     cq gq t keys g p q ix id args raw x Table Map Object Got Fit Args Coerce Client)
     as (full & physical & events & steps & ns & saved & N & f & r & tree & keys' & g' &
-        Move & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Put & _).
+        Move & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Next & (_ & _ & Held & Keys & _) & Map' & _ & _ & Put & _).
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Move eq_refl) as [_ Back].
   assert (Header : slot after = cq) by (injection Back as -> _;reflexivity).
+  split.
+  2: { injection Back as -> ->. exists tree,keys'. split;[exact Held|]. split;[exact Keys|].
+       destruct Next as [[_ See] _]. pose proof (map_fetch _ _ _ _ _ Map') as Get.
+       destruct r;inversion See;subst;exact Get. }
   rewrite Header. exact (natural_put _ _ _ _ _ _ (HStore (State [] c) (State M c) (State D m) (calls R) (claims R)) cq gq t keys ns full physical R after p Own (eq_sym Mem) Addr Plain Table Put
     (same_blocks _ _ _ _ Run _ _ _ Move)).
 Qed.

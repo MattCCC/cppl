@@ -1,0 +1,241 @@
+From Stdlib Require Import List Arith Bool ZArith Lia.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxLogic NativeCxxHeapLogic NativeCxxSemantics NativeCxxMachine NativeCxxPlatform
+  NativeKernelProgram NativeKernelLinearState NativeKernelEncoding NativeKernelObjects NativeKernelOrderedTable
+  NativeKernelOrderedTableRotate NativeUnrTarget
+  NativeUnrMachine NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform NativeUnrKernelMembers
+  NativeUnrPlatforms NativeUnrScope NativeUnrBufferMachine NativeUnrTableMachine
+  NativeUnrTableLoan NativeUnrTablePickedHost NativeUnrTablePicks NativeUnrTableTree NativeUnrTableSites
+  NativeUnrTableProjection NativeUnrTableStorage NativeUnrTableRouting
+  NativeUnrTableAllocation NativeUnrTableInput NativeUnrTableReceivers NativeUnrTableIterators NativeUnrTableAgreement.
+From CppL Require NativeUnrBufferSource NativeUnrLibrary NativeUnrTableLogic.
+From CppL Require Import NativeUnrTableAlive NativeUnrTableOwnership NativeUnrTableOrigin.
+From CppL Require Import NativeUnrTableCompared NativeUnrTableHeaderFrame NativeUnrTableCopyFrame
+  NativeUnrTableStored NativeUnrTableDonors NativeUnrTableCopyReceipt NativeUnrTableAddressPath NativeUnrTableReclamation
+  NativeUnrTableRegionUpdate NativeUnrTableSecured NativeUnrTableTermRegions NativeUnrTableNaturalInsert.
+From CppL Require Import NativeUnrTableRevisit.
+From CppL Require NativeUnrTablePathCoverage NativeKernelLinear.
+From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCacheRegions NativeKernelLinearValues.
+From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrSource.
+Import ListNotations.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation past_to i sigma pi d :=
+  (reaches drawing reply event count (stepping i) pi (begun i sigma) d).
+Local Abbreviation runs := (walk point event stepP).
+Local Abbreviation body := (walk segment event segment_step).
+Local Abbreviation at_host i tau own h cmd K :=
+  ((actual i,(tau,H.PRunning cmd K own h)) : B.point).
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
+Local Abbreviation store R := (memory (space R)).
+
+Lemma indexed_reply : forall i R tau own h K M c D m id p q args k ix site es out back,
+  let cmd := Invoke id (inserting p q args) k in
+  let y := at_host i tau own h cmd K in
+  owned_heap R -> space R = State D m -> NativeCxxLogic.below m D ->
+  B.observes i y (tau,Running cmd K (State M c)) ->
+  NativeUnrTableCacheRegions.empty_cache M cmd -> linked R M c D cmd -> putting cmd = true ->
+  fetch M q = Some (V_index ix) -> locate R y = Some site ->
+  body (AtSite site y) es (AtClient out back) ->
+  exists slot tag t keys T, addresses R p = Some slot /\
+    table_in (memory (node_store out)) slot tag t /\ keyed_by t keys /\
+    fetch (response_memory back) p = Some (map_value T (rows t)).
+Proof.
+  intros * Own Mem Small View Cache Link Put Get Found Run.
+  remember cmd as op eqn:Eq in Link,Put.
+  destruct Link as
+    [ | | | |T slot tag t keys g l r j id' args' raw z k' Addr Order Key Tabled Keys Map Object Got Fit Args Coerce
+    | | |a ds L G budget st rs slot tag t w sign v u m' g x te seq limit k' q' tg Addr Terms
+        Physical Builder Room Bound Table Kept Map Fit Key Expr Held
+    | | | ];try discriminate Eq;try discriminate Put.
+  - unfold cmd,inserting in Eq. injection Eq as -> -> -> -> ->.
+    assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
+    pose proof (NativeUnrTableCacheRegions.numeric_ordinary _ _ _ _ _ _ _ _ _ _ Own Addr Stored Keys Map Order Cache) as Plain.
+    destruct (numeric_return i R tau own h k K M c D m T slot tag t keys g p q j id args raw z site es out back
+      Own Mem Addr Plain ltac:(rewrite Mem;exact (conj Order (conj Key (conj Tabled (conj Keys Small))))) Map Object Got Fit Args Coerce
+      View Found Run) as [_ (tree & ns & After & Sorted & At)].
+    exists slot,tag,tree,ns,T. exact (conj Addr (conj After (conj Sorted At))).
+  - unfold cmd,inserting in Eq. injection Eq as _ _ <- _ _. rewrite Key in Get. discriminate.
+Qed.
+
+Definition indexed_source i sigma n R s p T rs :=
+  ((rs = [] /\ known_read i sigma n R s p) \/
+  exists prefix u v tau own h K id key ix args k site fs returned back pre x es z,
+    let cmd := Invoke id (inserting p key args) k in
+    let start := at_host i tau own h cmd K in
+    List.length prefix < n /\ runs (initial i sigma) prefix (u,v) /\ calling v = Some start /\
+    putting cmd = true /\ fetch (memory (src own h)) key = Some (V_index ix) /\
+    locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned back) /\
+    List.length pre + List.length es <= n /\
+    runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) returned /\
+    runs x es z /\ fst (fst z) = R /\
+    (forall q, addresses (fst u) p = Some q -> passes_table p q x es) /\
+    fetch (response_memory back) p = Some (map_value T rs)).
+
+Definition indexed_history i sigma n R s p T rs :=
+  fetch (memory s) p = Some (map_value T rs) /\ indexed_source i sigma n R s p T rs.
+
+Lemma indexed_table : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s p T rs, indexed_history i sigma n R s p T rs ->
+  exists slot tag t keys g, addresses R p = Some slot /\
+    table_in (store R) slot tag t /\ keyed_by t keys /\
+    map_at T (rows t) g s p /\ rows t = rs.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p [keyT valT order] rs [Get From].
+  destruct (fetched_rows s p order keyT valT rs Get) as (gen & Map).
+  destruct From as [[-> First]|From].
+  { destruct (known_empty _ _ _ _ (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First) Get)
+      as (slot & tag & Addr & Table).
+    exists slot,tag,Leaf,[],gen. split;[exact Addr|]. split;[exact Table|].
+    split;[repeat split;constructor|exact (conj Map eq_refl)]. }
+  destruct From as (prefix & u & v & tau & own & h & K & id & key & ix & args & k & site & fs &
+    returned & back & pre & x & es & z & Lt & Run & Call & Put & Key & Site & Path & Bound & Prefix &
+    Saved & Walk & <- & Safe & Response).
+  destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
+    as (pi & Past & Base & Owned & Link).
+  pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past Base
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Link Put) as Typed.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src own h) as [M c] eqn:Start.
+  destruct (space (fst u)) as [D m] eqn:Heap.
+  destruct (indexed_reply i (fst u) tau own h K M c D m id p key args k ix site fs returned back
+    Owned Heap Small Base Typed Link Put Key Site Path) as
+    (slot & tag & t & keys & T & Addr & Table & Sorted & At).
+  rewrite Response in At. unfold map_value in At. injection At as _ _ _ ->.
+  assert (Begin : addresses (fst (fst x)) p = Some slot) by (rewrite Saved;exact Addr).
+  assert (Here : table_in (store (fst (fst x))) slot tag t) by (rewrite Saved;exact Table).
+  destruct (table_path_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Walk _ _ _ _ _ Bound
+    Prefix (Safe _ Addr) Begin Here) as (Next & Held & _).
+  exists slot,tag,t,keys,gen. exact (conj Next (conj Held (conj Sorted (conj Map eq_refl)))).
+Qed.
+
+Lemma indexed_terms : forall M q tag t keys rs,
+  table_in M q tag t -> keyed_by t keys ->
+  rows t = enc_terms rs -> rows_fit rs -> holds_terms M t rs.
+Proof.
+  intros * (_ & Nodes & _ & Height & Balanced) (Keys & Sorted & _) Rows Fit.
+  split;[exact Nodes|]. split;[exact Height|]. split;[exact Balanced|].
+  split;[exact Rows|]. split;[exact Fit|].
+  pose proof (indexed_rise _ _ Keys Sorted) as Rise. rewrite Rows in Rise.
+  exact (proj2 (sorted_mapped _ _ (fun r : nat * Z => (V_index (fst r),V_wide (snd r)))
+    (fun a b => fst a < fst b)
+    (fun a b => (NativeUnrTableRank.key_of a < NativeUnrTableRank.key_of b)%Z) rs
+    (fun a b => Nat2Z.inj_lt _ _)) Rise).
+Qed.
+
+Definition uses_index s cmd p T rs :=
+  (i_order T = None /\ i_key T = RInt (KU 32) /\
+   exists q ix, fetch (memory s) q = Some (V_index ix) /\ fits_index ix /\
+   ((exists k, cmd = Invoke 135 [RLoc p;RLoc q] k) \/
+    (own_object p /\ exists id args k raw x, cmd = Invoke id (inserting p q args) k /\
+      insert_arguments T (memory s) id args raw x /\
+      coerce kernel_layout conversion_depth (i_value T) raw = Some x))) \/
+  (T = T_terms /\ own_object p /\ exists q ix k seq, cmd = Invoke 139 [RLoc p;RLoc q] k /\
+    fetch (memory s) q = Some (V_index ix) /\ fits_index ix /\ rs = enc_terms seq).
+
+Lemma use_index : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s p T rs cmd, indexed_history i sigma n R s p T rs ->
+  uses_index s cmd p T rs -> local_attachment i R cmd s.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p T rs cmd History Use.
+  destruct (indexed_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ History)
+    as (slot & tag & t & keys & g & Addr & Table & Keys & Map & <-).
+  destruct s as [M c].
+  destruct Use as [(Order & Index & q & ix & Read & Fits & [(k & ->)|
+      (Object & id & args & k & raw & x & -> & Args & Coerce)])|
+    (-> & Object & q & ix & k & seq & -> & Read & Fits & Rows)];intros _ _ _ _.
+  - exact (AtNumericFind _ _ _ _ T g p q ix t keys slot tag k Addr Order Index Table Keys Map Read Fits).
+  - exact (AtNumericInsert _ _ _ _ T slot tag t keys g p q ix id args raw x k
+      Addr Order Index Table Keys Map Object Read Fits Args Coerce).
+  - exact (AtErase _ _ _ _ slot tag t keys g p q ix seq k Addr Table Keys Map Object Read Fits Rows).
+Qed.
+
+Definition expression_source i sigma n R s l seq x :=
+  fetch (memory s) l = Some (enc_expression seq x) /\ rows_fit seq /\
+  indexed_source i sigma n R s (NativeCxxValue.member l F_terms) T_terms (enc_terms seq).
+
+Lemma expression_table : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s l seq x, expression_source i sigma n R s l seq x ->
+  exists q tag t, addresses R (NativeCxxValue.member l F_terms) = Some q /\
+    table_in (store R) q tag t /\ holds_terms (store R) t seq.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s l seq x [Fetch [Fits Source]].
+  pose proof (NativeCxxLogic.fetch_member _ _ F_terms _ (map_value T_terms (enc_terms seq)) Fetch eq_refl) as At.
+  destruct (indexed_table Empty _ _ _ Ready Ow Fit Earlier Inputs R s _ _ _ (conj At Source))
+    as (q & tag & t & keys & g & Addr & Table & Keys & _ & Rows).
+  exists q,tag,t. split;[exact Addr|]. split;[exact Table|].
+  exact (indexed_terms _ _ _ _ _ _ Table Keys Rows Fits).
+Qed.
+
+(* Both headers at the call to values_.emplace come from the same
+   routed heap. The caller supplies only the logical expression,
+   Builder bounds and keys, and the operations at their sources. *)
+Definition saving_value i sigma n R s cmd :=
+  exists a addr idx k w sign v seq x ds L G budget st limit,
+    cmd = Invoke 137 [RLoc (field a F_values_);RLoc (at_cell addr);RLoc (at_cell idx)] k /\
+    cache_history i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
+    NativeKernelLinear.builder_at (memory s) a ds L G budget st /\
+    NativeUnrTablePathCoverage.cache_room limit st /\ (Z.of_nat limit <= 3 * 2 ^ 63)%Z /\
+    NativeKernelLinearValues.key_fits (w,sign,v) /\
+    fetch (memory s) (at_cell addr) = Some (enc_typed w sign v).
+
+Theorem save_at_receiver : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s cmd, saving_value i sigma n R s cmd -> local_attachment i R cmd s.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s cmd
+    (a & addr & idx & k & w & sign & v & seq & x & ds & L & G & budget & st & limit &
+     -> & History & Source & Builder & Room & Bound & Valid & Key).
+  destruct (cached_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ History)
+    as (slot & tag & t & rs & g & Addr & Table & Values & Keys & Map).
+  destruct (expression_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Source)
+    as (q & tg & te & Terms & Physical & Held).
+  intros _ _ _ _. destruct s as [M c].
+  exact (AtValue _ _ _ _ a ds L G budget st rs slot tag t w sign v addr idx g x te seq limit k q tg
+    Addr Terms Physical Builder Room Bound Table Values Map Valid Key (proj1 Source) Held).
+Qed.
+
+Definition copying_terms i sigma n R s cmd :=
+  exists p seq y f next, cmd = Load p f /\ expression_source i sigma n R s p seq y /\
+    f (enc_expression seq y) = NativeUnrLibrary.copy (enc_expression seq y) next /\
+    (seq = [] -> forall ds after, next (enc_expression [] y) <> Acquire ds after).
+
+Lemma copy_at_receiver : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s cmd, copying_terms i sigma n R s cmd -> local_attachment i R cmd s.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s cmd (p & seq & y & f & next & -> & Source & Copy & EmptyCase).
+  intros z l x ds after Read Expr Asked _.
+  rewrite (proj1 Source) in Read. injection Read as <-.
+  destruct (expression_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Source)
+    as (q & tg & te & Terms & Physical & Held).
+  refine (expression_owner _ _ _ _ _ _ _ _ _ _ _ (proj1 Source) _ Copy Expr (fun Eq => EmptyCase Eq ds after) Asked).
+  left. exists q,tg,te. exact (conj Terms (conj Physical Held)).
+Qed.
+
+Definition row_origins := first_with (fun i sigma n R cmd s =>
+  origin i sigma n R cmd s \/
+  (exists p T rs, indexed_history i sigma n R s p T rs /\ uses_index s cmd p T rs) \/
+  saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd).
+
+Theorem table_refined_from_rows : row_origins -> m7 host.
+Proof.
+  intro Sites. apply NativeUnrTableCacheTag.table_refined_from_ownership.
+  pose proof NativeUnrTableCacheTag.launched_cache as Empty.
+  refine (attached_from_cases _ Empty _ Sites).
+  intros i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
+    [Known|[(p & T & rs & Hist & Use)|[Save|Copy]]].
+  - exact (from_origin Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Past Known).
+  - exact (use_index Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
+  - exact (save_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Save).
+  - exact (copy_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Copy).
+Qed.
