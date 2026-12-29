@@ -8,3 +8,4 @@ selected-element-terms	clang/src/storage_reads.cpp	return lhs.size() == rhs.size
 element-value-selected-position	clang/src/storage_reads.cpp	either.node = Conditional{{selects(element, position, at), std::move(value), std::move(*selected)}};	either.node = Conditional{{boolean_literal(true, at), std::move(value), std::move(*selected)}};	^negative_element_values$
 element-value-written-term	clang/src/storage_reads.cpp	here = equal(lhs, rhs);	here = boolean_literal(true, at);	^negative_element_values$
 element-value-written-constant	clang/src/storage_reads.cpp	return equal(index, std::move(literal));	return boolean_literal(false, at);	^negative_element_values$
+computed-index-literal-operand	clang/src/storage_reads.cpp	                        if (literal == nullptr || literal->value <= 0) {	                        if (true) {	^scenario_storage_computed_indices$

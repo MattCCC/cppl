@@ -288,6 +288,8 @@ class Prover {
 
     std::optional<k::ProofTerm> by_decided_premises(const k::Proposition& goal);
 
+    std::optional<k::ProofTerm> by_valued_premises(const k::Proposition& goal);
+
     FloatSearch float_search();
 
     bool can_instantiate(const k::Proposition& body, const k::Term& argument);

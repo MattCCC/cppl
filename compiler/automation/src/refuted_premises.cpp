@@ -1,5 +1,6 @@
 #include "arithmetic_prover.hpp"
 #include "cppl/kernel/box.hpp"
+#include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
@@ -15,6 +16,7 @@
 #include <optional>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace cppl::automation::detail {
 namespace {
@@ -146,6 +148,81 @@ std::optional<k::ProofTerm> Prover::by_refuted_premise(const k::Proposition& goa
     return k::ProofTerm::conditional_elimination(
         boolean, condition, k::Term::literal(k::kBoolean, 1), k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),
         std::move(holds ? *holding : *failing), std::move(holds ? *failing : *holding));
+}
+
+// A path no value takes closes every goal. Where the premises give variables
+// their values, as `v == 64` does, another premise may be false of them:
+// `v % v != 0`, the condition of a branch that is then never taken. Each
+// premise is carried to the values by equality elimination, and one whose
+// sides come to different literals there is refuted by arithmetic on its own.
+std::optional<k::ProofTerm> Prover::by_valued_premises(const k::Proposition& goal) {
+    constexpr std::size_t max_premises = 64;
+    constexpr std::size_t max_nodes = 512;
+    const auto known = facts();
+    // The values, each as `literal == variable`: the direction the premises
+    // are carried in.
+    std::vector<Equality> values;
+    for (const k::ArithmeticFact& fact : *known) {
+        const auto& equality = std::get<k::Eq>(fact.proposition.node);
+        if (!std::holds_alternative<k::Var>(equality.lhs.node) ||
+            !std::holds_alternative<k::Literal>(equality.rhs.node)) {
+            continue;
+        }
+        auto motive =
+            k::Proposition::equality(equality.type, k::shift(equality.rhs, 1), k::Term::variable(k::VarIndex{0}));
+        values.push_back(
+            Equality{equality.type, equality.rhs, equality.lhs,
+                     k::ProofTerm::equality_elimination(equality.type, equality.lhs, equality.rhs, std::move(motive),
+                                                        *fact.evidence, k::ProofTerm::reflexivity())});
+    }
+    if (values.empty()) {
+        return std::nullopt;
+    }
+    std::size_t visited = 0;
+    for (const k::ArithmeticFact& fact : *known) {
+        if (++visited > max_premises) {
+            break;
+        }
+        if (proposition_size(fact.proposition, max_nodes + 1) > max_nodes) {
+            continue;
+        }
+        k::Proposition stated = fact.proposition;
+        k::ProofTerm evidence = *fact.evidence;
+        bool carried = false;
+        for (const Equality& value : values) {
+            auto motive = obligations::rewrite_context(stated, value.rhs);
+            if (!motive || !can_instantiate(*motive, value.lhs)) {
+                continue;
+            }
+            k::Proposition next = k::instantiate(*motive, value.lhs);
+            if (next == stated) {
+                continue;
+            }
+            evidence = k::ProofTerm::equality_elimination(value.type, value.lhs, value.rhs, std::move(*motive),
+                                                          value.evidence, std::move(evidence));
+            stated = std::move(next);
+            carried = true;
+        }
+        const auto* equality = carried ? std::get_if<k::Eq>(&stated.node) : nullptr;
+        if (equality == nullptr || !equality->type.is_integer()) {
+            continue;
+        }
+        const auto left = k::normalize(context_, equality->lhs, k::CoreLimits{});
+        const auto right = k::normalize(context_, equality->rhs, k::CoreLimits{});
+        const auto* first = left ? std::get_if<k::Literal>(&left->node) : nullptr;
+        const auto* second = right ? std::get_if<k::Literal>(&right->node) : nullptr;
+        if (first == nullptr || second == nullptr || first->value == second->value) {
+            continue;
+        }
+        std::vector<k::ArithmeticFact> conflict;
+        conflict.push_back({std::move(stated), k::Box<k::ProofTerm>{std::move(evidence)}});
+        if (auto refutation = by_arithmetic(k::Proposition::falsity(), conflict)) {
+            return std::holds_alternative<k::Falsity>(goal.node)
+                       ? refutation
+                       : std::optional{k::ProofTerm::falsity_elimination(std::move(*refutation))};
+        }
+    }
+    return std::nullopt;
 }
 
 // SPEC: FORALL-001, EQ-007. Check the facts needed under a bounded

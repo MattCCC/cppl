@@ -420,6 +420,9 @@ std::optional<k::ProofTerm> Prover::rewrite_then_close(const k::Proposition& goa
     if (!proof) {
         proof = by_decided_premises(current);
     }
+    if (!proof) {
+        proof = by_valued_premises(current);
+    }
     // A truth value no decision closed, such as what `-x` has of `x`, may be
     // one in either case.
     if (!proof && current != goal) {

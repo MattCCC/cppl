@@ -608,6 +608,27 @@ bool restated_freely(const Expr& term, std::uint32_t floor, unsigned depth) {
                     case BinaryOp::BitOr:
                     case BinaryOp::BitXor:
                         return unsigned_integer(term.type) && operands_free(node.operands);
+                    // A quotient or a remainder by a literal that is not zero,
+                    // and a shift by a literal count below the width, are
+                    // defined for every value too: what each owes is decided
+                    // by its literal alone.
+                    case BinaryOp::Div:
+                    case BinaryOp::Rem:
+                    case BinaryOp::ShiftLeft:
+                    case BinaryOp::ShiftRight: {
+                        if (node.operands.size() != 2 || !unsigned_integer(term.type) ||
+                            !unsigned_integer(node.operands.front().type)) {
+                            return false;
+                        }
+                        const auto* literal = std::get_if<IntLiteral>(&node.operands.back().node);
+                        if (literal == nullptr || literal->value <= 0) {
+                            return false;
+                        }
+                        const bool shift = node.op == BinaryOp::ShiftLeft || node.op == BinaryOp::ShiftRight;
+                        const auto width = static_cast<std::int64_t>(node.operands.front().type.width);
+                        return (!shift || literal->value < width) &&
+                               restated_freely(node.operands.front(), floor, depth + 1);
+                    }
                     default:
                         return false;
                 }
