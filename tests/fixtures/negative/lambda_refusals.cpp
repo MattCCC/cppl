@@ -465,6 +465,22 @@ verified int copied_and_bound(Pair pair)
     return both();
 }
 
+// What a lambda inside the called one binds a reference capture to is reached
+// by the call, and so is unsequenced with a write of it beside the call.
+verified unsigned reached_by_inner_capture(unsigned start)
+    expects (start < 100u)
+    ensures (result == start + 5u)
+{
+    unsigned x = start;
+    auto outer = [&] {
+        auto inner = [&y = x] {
+            return y;
+        };
+        return inner();
+    };
+    return outer() + (x = 5u);
+}
+
 int main() {
     return pack_capture(1, 2) >= 0 ? 0 : 1;
 }
