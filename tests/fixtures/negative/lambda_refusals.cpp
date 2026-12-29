@@ -481,6 +481,29 @@ verified unsigned reached_by_inner_capture(unsigned start)
     return outer() + (x = 5u);
 }
 
+// A reference the lambda declares for itself names a variable outside it, so
+// a call reaches that variable: a write of it beside the call is unsequenced.
+verified unsigned reached_by_own_reference(unsigned start)
+    expects (start < 100u)
+    ensures (result == start + 5u)
+{
+    unsigned x = start;
+    auto read = [&r = x] {
+        return r;
+    };
+    return read() + (x = 5u);
+}
+
+// A result of a type no lambda is modeled to return, named as the lambda's.
+verified unsigned unmodeled_result(unsigned x)
+    ensures (result == x)
+{
+    auto wide = []() -> long double {
+        return 1.0L;
+    };
+    return wide() > 0.0L ? x : 0u;
+}
+
 int main() {
     return pack_capture(1, 2) >= 0 ? 0 : 1;
 }
