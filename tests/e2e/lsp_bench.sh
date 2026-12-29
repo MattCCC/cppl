@@ -57,7 +57,8 @@ args=(--workspace "$work" --file 'unit test.cpp' --at foo --complete-after foo. 
 for i in 1 2; do
     "$bench" "${args[@]}" --name mock --runs 2 --json "$work/result" -- bash "$0" peer 'one argument' > "$work/table"
 done
-[[ $(wc -l < "$work/result") == 2 ]]
+# A count is compared as a number: some `wc` pad it with spaces.
+(($(wc -l < "$work/result") == 2))
 grep -q '"diagnostics_ms":null' "$work/result"
 grep -Eq '"indexed_ms":[0-9]' "$work/result"
 for field in hover completion definition; do
