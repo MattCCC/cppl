@@ -10,4 +10,9 @@ Print Assumptions NativeUnrTableLastCache.returned_edit
   NativeUnrTableLastCache.declared_cache_value
   NativeUnrTableLastCache.cache_after_event
   NativeUnrTableLastCache.cache_recovered
+  NativeUnrTableLastCache.routed_clocks
+  NativeUnrTableLastCache.same_advancing_step
+  NativeUnrTableLastCache.declaration_clock
+  NativeUnrTableLastCache.builder_field
+  NativeUnrTableLastCache.cache_at_builder
   NativeUnrTableLastCache.cache_from_contents.

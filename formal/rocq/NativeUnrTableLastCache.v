@@ -324,7 +324,8 @@ Qed.
 Lemma cache_after_event : forall i sigma n a r v e t w value d,
   P.observes i v d -> stepP (r,v) = Some (e,(t,w)) ->
   cache_event i sigma n a r v e t w value ->
-  (exists fs, e = BeginCell (VObj C_Builder fs) /\ value = Some (map_value T_values []) /\
+  (exists fs, NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e /\
+     e = BeginCell (VObj C_Builder fs) /\ value = Some (map_value T_values []) /\
      field_get F_values_ fs <> Some (map_value T_values [])) \/
   (exists site back rows, snd (A.active (fst w)) = AtClient site back /\
      value = Some (map_value T_values rows) /\ fetch (response_memory back) (field a F_values_) = value).
@@ -333,11 +334,11 @@ Proof.
     site & fs & returned & back & _ & _ & _ & _ & _ & _ & End & _ & -> & rows & Get)].
   - destruct (declared_cache_value _ _ _ _ _ _ _ _ View Step Decl) as (fs & site & back & Eq & End & Read).
     destruct (field_get F_values_ fs) as [x|] eqn:Field.
-    2: { left. exists fs. split;[exact Eq|]. split;[reflexivity|]. rewrite Field. discriminate. }
+    2: { left. exists fs. split;[exact Decl|]. split;[exact Eq|]. split;[reflexivity|]. rewrite Field. discriminate. }
     destruct (NativeCxxOperands.value_same x (map_value T_values [])) eqn:Test.
     + apply NativeCxxOperands.value_same_iff in Test. subst x. right. exists site,back,[].
       exact (conj End (conj eq_refl Read)).
-    + left. exists fs. split;[exact Eq|]. split;[reflexivity|]. rewrite Field.
+    + left. exists fs. split;[exact Decl|]. split;[exact Eq|]. split;[reflexivity|]. rewrite Field.
       intro Same. injection Same as Same. apply NativeCxxOperands.value_same_iff in Same. congruence.
   - right. exists returned,back,rows. exact (conj End (conj Get eq_refl)).
 Qed.
@@ -351,7 +352,8 @@ Definition cache_interference i sigma es z s a :=
     cache_event i sigma (List.length es) a r v e t w (Some (map_value T_values rows)) /\
     passes_table p q (t,w) post /\
     fetch (memory s) p <> Some (map_value T_values rows) /\
-    ((exists fs, e = BeginCell (VObj C_Builder fs) /\ rows = [] /\
+    ((exists fs, NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e /\
+       e = BeginCell (VObj C_Builder fs) /\ rows = [] /\
        field_get F_values_ fs <> Some (map_value T_values [])) \/
      (exists theta d events last, past_to i sigma theta d /\ P.observes i w d /\
        via i theta d events last /\ P.observes i (snd z) last /\
@@ -375,13 +377,14 @@ Proof.
     (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
     (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
   assert (Cases : exists rows, value = Some (map_value T_values rows) /\
-      ((exists fs, e = BeginCell (VObj C_Builder fs) /\ rows = [] /\
+      ((exists fs, NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e /\
+       e = BeginCell (VObj C_Builder fs) /\ rows = [] /\
           field_get F_values_ fs <> Some (map_value T_values [])) \/
        (exists site back, snd (A.active (fst w)) = AtClient site back /\
           fetch (response_memory back) (field a F_values_) = value))).
   { destruct (cache_after_event _ _ _ _ _ _ _ _ _ _ _ View Step Event)
-      as [(fs & Decl & Eq & Bad)|(site & back & rows & End & Eq & Get)].
-    - exists []. split;[exact Eq|]. left. exists fs. exact (conj Decl (conj eq_refl Bad)).
+      as [(fs & Start & Decl & Eq & Bad)|(site & back & rows & End & Eq & Get)].
+    - exists []. split;[exact Eq|]. left. exists fs. exact (conj Start (conj Decl (conj eq_refl Bad))).
     - exists rows. split;[exact Eq|]. right. now exists site,back. }
   destruct Cases as (rows & -> & Cases).
   destruct (S.current_map T_values rows s (field a F_values_) eq_refl) as [[g Map]|Lost].
@@ -395,26 +398,194 @@ Proof.
     ltac:(rewrite Split,!length_app;cbn [List.length];lia) End eq_refl Get Live Lost).
 Qed.
 
+Lemma routed_clocks : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n ->
+  forall x es z, runs x es z ->
+  forall pre, runs (initial i sigma) pre x -> List.length pre + List.length es <= n ->
+  clock x <= clock z.
+Proof.
+  intros * Ready Ow Fit Earlier x es z Run pre Prefix Bound.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i sigma)
+    (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  destruct (NativeUnrTableCacheOrigin.source_interval _ _ _ Ready Earlier _ _ _ Run _ _ _ Prefix Bound Past View)
+    as (theta & events & last & Seen & Path & Final).
+  unfold clock. rewrite <- (P.on_time _ _ _ View),<- (P.on_time _ _ _ Final).
+  exact (proj1 (continued _ _ _ _ _ _ _ Ready Seen Path)).
+Qed.
+
+(* Two steps that advance the same clock on one deterministic run
+   must be the same step, even with silent transitions in between. *)
+Lemma same_advancing_step : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall es x fs y,
+  runs (initial i sigma) es x -> runs (initial i sigma) fs y ->
+  List.length es <= n -> List.length fs <= n ->
+  forall e u f v, stepP x = Some (e,u) -> stepP y = Some (f,v) ->
+  clock x = clock y -> clock x < clock u -> clock y < clock v -> x = y /\ e = f.
+Proof.
+  intros i sigma n Ready Ow Fit Earlier es x fs y First Other Short Bound e u f v Step Next Eq Up More.
+  assert (Order : forall x es y fs z, runs x es y -> runs x fs z ->
+      y = z \/
+      (exists a v rest, stepP y = Some (a,v) /\ runs v rest z /\ fs = es ++ a :: rest) \/
+      (exists a v rest, stepP z = Some (a,v) /\ runs v rest y /\ es = fs ++ a :: rest)).
+  { clear. intros x es y fs z Left. revert fs z.
+    induction Left as [x|x a u es y One Tail IH];intros fs z Right;inversion Right;subst.
+    - now left.
+    - right. left. do 3 eexists. split;[eassumption|]. split;[eassumption|reflexivity].
+    - right. right. exists a,u,es. exact (conj One (conj Tail eq_refl)).
+    - match goal with H : stepP _ = _ |- _ => rewrite One in H; injection H as <- <- end.
+      destruct (IH _ _ ltac:(eassumption)) as [Same|[(j & v & rest & Head & Run & ->)|
+        (j & v & rest & Head & Run & ->)]].
+      + now left.
+      + right. left. exists j,v,rest. exact (conj Head (conj Run eq_refl)).
+      + right. right. exists j,v,rest. exact (conj Head (conj Run eq_refl)). }
+  destruct (Order _ _ _ _ _ First Other) as [->|[(j & t & rest & Head & Path & ->)|
+    (j & t & rest & Head & Path & ->)]].
+  - rewrite Next in Step. injection Step as -> _. now split.
+  - rewrite Step in Head. injection Head as <- <-.
+    pose proof (routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Path _
+      (one_more _ _ _ _ _ First Step) ltac:(rewrite !length_app in *;cbn [List.length] in *;lia)). lia.
+  - rewrite Next in Head. injection Head as <- <-.
+    pose proof (routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Path _
+      (one_more _ _ _ _ _ Other Next) ltac:(rewrite !length_app in *;cbn [List.length] in *;lia)). lia.
+Qed.
+
+Lemma declaration_clock : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall es r v e t w a,
+  runs (initial i sigma) es (r,v) -> List.length es < n ->
+  stepP (r,v) = Some (e,(t,w)) ->
+  NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e ->
+  clock (r,v) = a /\ a < clock (t,w).
+Proof.
+  intros * Ready Ow Fit Earlier es r v e t w a Prefix Len Step Decl.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i sigma)
+    (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  split.
+  - destruct (NativeUnrTableCacheOrigin.declaration_view _ _ _ _ _ View Decl)
+      as (tau & K & own & h & fs & k & Root & -> & _).
+    unfold clock. rewrite <- (P.on_time _ _ _ View). exact (eq_sym Root).
+  - destruct r as [R old],v as [[active c sent policy] m].
+    destruct Decl as (b & site & E & tau & K & own & h & fs & k & Active & Root & _).
+    cbn [fst A.active] in Active. subst active. change (a = next (client h)) in Root. rewrite Root.
+    exact (declaration_time _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step).
+Qed.
+
+Definition builder_lifetime i sigma es z s a :=
+  exists pre R old b site c notes policy m E tau pc pl q first count k K own h e t w post
+    r b' site' u' tau' cmd K' own' h',
+    let val := NativeUnrTableBuilder.empty_builder pc pl q first count in
+    let x := ((R,old),(A.Point (b,AtClient site (E,(tau,H.PRunning (Begin val k) K own h))) c notes policy,m)) in
+    let p := at_host i tau' own' h' cmd K' in
+    es = pre ++ e :: post /\ runs (initial i sigma) pre x /\
+    stepP x = Some (e,(t,w)) /\ runs (t,w) post z /\
+    z = (r,(A.Point (b',AtClient site' p) p [] u',0)) /\
+    s = src own' h' /\ a = next (client h) /\ In a (map fst (memory s)).
+
+Lemma builder_field : forall i sigma es z s a,
+  ready i -> owed i -> fit (environment i) -> earlier i sigma (List.length es) ->
+  builder_lifetime i sigma es z s a ->
+  (exists base, addresses (fst (fst z)) (field a F_divisions_) = Some base /\
+   addresses (fst (fst z)) (field a F_variables_) = Some (S base) /\
+   addresses (fst (fst z)) (field a F_values_) = Some (S (S base)) /\
+   addresses (fst (fst z)) (field a F_ranges_) = Some (S (S (S base)))) /\
+  (forall last, P.observes i (snd z) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
+    ~ S.retired a (snd last)) /\
+  (forall prefix u node j y fs, runs (initial i sigma) prefix (u,node) ->
+    List.length prefix < List.length es -> stepP (u,node) = Some (j,y) ->
+    NativeUnrTableCacheOrigin.declared_at (field a F_values_) node j ->
+    j = BeginCell (VObj C_Builder fs) -> field_get F_values_ fs = Some (map_value T_values [])).
+Proof.
+  intros * Ready Ow Fit Earlier (pre & R & old & b & site & c & notes & policy & m & E & tau &
+    pc & pl & q & first & amount & k & K & own & h & e & t & w & post &
+    r & b' & site' & u' & tau' & cmd & K' & own' & h' & Split & Prefix & Step & Tail & -> & -> & -> & Live).
+  assert (Len : List.length pre + S (List.length post) <= List.length es)
+    by (rewrite Split,length_app;reflexivity).
+  split.
+  - exists (next (space R)).
+    exact (receiver_fields _ _ _ Ready Ow Fit Earlier pre R old b site c notes policy m E tau
+      pc pl q first amount k K own h e t w post r b' site' u' tau' cmd K' own' h' Len Prefix Step Tail Live).
+  - split.
+    + intros last End. pose proof (running_source i tau' own' h' cmd K' last (proj1 End)) as Eq.
+      subst last. split;[reflexivity|]. intros [_ Gone]. exact (Gone Live).
+    + intros prefix u node j [t' w'] fs Run Short One Decl Eq.
+      pose proof (proj1 (begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step)) as Started.
+      assert (Is : NativeUnrTableCacheOrigin.declared_at (field (next (client h)) F_values_)
+        (A.Point (b,AtClient site (E,(tau,H.PRunning
+          (Begin (NativeUnrTableBuilder.empty_builder pc pl q first amount) k) K own h))) c notes policy,m) e).
+      { exists b,site,E,tau,K,own,h. unfold NativeUnrTableBuilder.empty_builder,enc_builder in Started.
+        eexists _,k. exact (conj eq_refl (conj eq_refl Started)). }
+      destruct (declaration_clock _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ Prefix ltac:(lia) Step Is)
+        as [Start Up].
+      destruct (declaration_clock _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ Run Short One Decl) as [At More].
+      pose proof (proj2 (same_advancing_step _ _ _ Ready Ow Fit Earlier _ _ _ _ Prefix Run
+        ltac:(lia) ltac:(lia) _ _ _ _ Step One (eq_trans Start (eq_sym At))
+        (Nat.le_lt_trans _ _ _ (Nat.eq_le_incl _ _ Start) Up)
+        (Nat.le_lt_trans _ _ _ (Nat.eq_le_incl _ _ At) More))) as Same.
+      rewrite Eq,Started in Same. injection Same as <-. reflexivity.
+Qed.
+
+(* At an actual empty Builder declaration, a disagreement must come
+   from a source write on the suffix retaining the physical slot. *)
+Definition cache_write i sigma es z s a :=
+  let p := field a F_values_ in
+  exists pre r v e t w post q rows,
+    es = pre ++ e :: post /\ runs (initial i sigma) pre (r,v) /\
+    stepP (r,v) = Some (e,(t,w)) /\ runs (t,w) post z /\
+    addresses (fst t) p = Some q /\
+    cache_event i sigma (List.length es) a r v e t w (Some (map_value T_values rows)) /\
+    passes_table p q (t,w) post /\
+    fetch (memory s) p <> Some (map_value T_values rows) /\
+    exists theta d events last, past_to i sigma theta d /\ P.observes i w d /\
+       via i theta d events last /\ P.observes i (snd z) last /\
+       S.damaging i theta d events last T_values rows p.
+
+Theorem cache_at_builder : empty_at_launch ->
+  forall i sigma, ready i -> owed i -> fit (environment i) ->
+  forall es z s a, runs (initial i sigma) es z ->
+  earlier i sigma (List.length es) -> receivers_before i sigma (List.length es) ->
+  builder_lifetime i sigma es z s a ->
+  cache_history i sigma (List.length es) (fst (fst z)) s a \/
+  cache_write i sigma es z s a.
+Proof.
+  intros Empty i sigma Ready Ow Fit es z s a Run Earlier Inputs Builder.
+  destruct (builder_field _ _ _ _ _ _ Ready Ow Fit Earlier Builder)
+    as [(base & _ & _ & Addr & _) [Live Init]].
+  destruct (cache_recovered Empty _ _ Ready Ow Fit _ _ _ _ _ Run Earlier Inputs Addr Live)
+    as [Done|(pre & r & v & e & t & w & post & q & rows & Split & Prefix & Step &
+      Tail & Found & Event & Safe & Lost & [(fs & Decl & Eq & _ & Bad)|Changed])].
+  - now left.
+  - exfalso. apply Bad. exact (Init _ _ _ _ _ _ Prefix
+      ltac:(rewrite Split,length_app;cbn [List.length];lia) Step Decl Eq).
+  - right. exists pre,r,v,e,t,w,post,q,rows. exact (conj Split (conj Prefix
+      (conj Step (conj Tail (conj Found (conj Event (conj Safe (conj Lost Changed)))))))).
+Qed.
+
 (* The remaining comparison is on the client heap.  The routed run
    supplies the actual last installation or emplace and the interval
    protecting its physical table. *)
 Definition cache_contents i sigma n R s a :=
   cache_history i sigma n R s a \/
-  exists es z q, runs (initial i sigma) es z /\ List.length es = n /\
+  (exists es z q, runs (initial i sigma) es z /\ List.length es = n /\
     fst (fst z) = R /\ addresses R (field a F_values_) = Some q /\
     ((forall value, latest i sigma es z a value -> fetch (memory s) (field a F_values_) = value) \/
      ((forall last, P.observes i (snd z) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
-        ~ S.retired a (snd last)) /\ ~ cache_interference i sigma es z s a)).
+        ~ S.retired a (snd last)) /\ ~ cache_interference i sigma es z s a))) \/
+  exists es z, runs (initial i sigma) es z /\ List.length es = n /\ fst (fst z) = R /\
+    builder_lifetime i sigma es z s a /\ ~ cache_write i sigma es z s a.
 
 Theorem cache_from_contents : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
   forall R s a, cache_contents i sigma n R s a -> cache_history i sigma n R s a.
 Proof.
-  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s a [Done|(es & z & q & Run & <- & <- & Addr & [Agree|[Live Clean]])].
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s a [Done|[(es & z & q & Run & <- & <- & Addr & [Agree|[Live Clean]])|
+     (es & z & Run & <- & <- & Builder & Clean)]].
   - exact Done.
   - destruct (last_cache Empty _ _ Ready Ow Fit _ _ _ _ Run Earlier Inputs Addr) as [value Last].
     apply history_at_last. rewrite (Agree _ Last). exact Last.
   - destruct (cache_recovered Empty _ _ Ready Ow Fit _ _ _ _ _ Run Earlier Inputs Addr Live)
+      as [History|Change];[exact History|contradiction].
+  - destruct (cache_at_builder Empty _ _ Ready Ow Fit _ _ _ _ Run Earlier Inputs Builder)
       as [History|Change];[exact History|contradiction].
 Qed.
