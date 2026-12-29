@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableBuildConvertReturn.
+Print Assumptions NativeUnrTableBuildConvertReturn.return_after
+  NativeUnrTableBuildConvertReturn.return_gate
+  NativeUnrTableBuildConvertReturn.from_later
+  NativeUnrTableBuildConvertReturn.return_comparison
+  NativeUnrTableBuildConvertReturn.return_direct
+  NativeUnrTableBuildConvertReturn.return_wrap
+  NativeUnrTableBuildConvertReturn.return_ranges
+  NativeUnrTableBuildConvertReturn.return_machine
+  NativeUnrTableBuildConvertReturn.return_filled.

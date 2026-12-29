@@ -43,7 +43,7 @@ From CppL Require Import NativeUnrTableSubtractResult NativeUnrTablePathConverte
   NativeUnrTableValueLookup NativeUnrTablePathRanges NativeUnrTableVariableResult
   NativeUnrTableVariableConversion NativeUnrTableValuesClient NativeUnrTablePathDuplicate
   NativeUnrTableVariableInvocation NativeUnrTablePathSelector NativeUnrTableBuildPrefixKey
-  NativeUnrTableBuildRunValue NativeUnrTableBuildPoly NativeUnrTableBuildMonomials.
+  NativeUnrTableBuildConvertReturn NativeUnrTableBuildRunValue NativeUnrTableBuildPoly NativeUnrTableBuildMonomials.
 Import BodySteps.
 From CppL Require LinearConsistency NativeUnrTablePathConvertDispatch NativeUnrTablePathConvertEqual
   NativeUnrTablePathConvertTarget NativeUnrTablePathDivisionReturn.
@@ -80,6 +80,7 @@ Definition converted_answer i origin first own k K a N n ix r f fw fs p ret rest
     through_call i origin (table_reply i plan) history final /\ client_at i point final /\
     S (S (S f)) <= d /\ NativeKernelLinearMembers.moved a (read_heap a N n ix r f fw fs) R /\
     NativeKernelLinear.level_at R a r /\
+    returned_to i origin (point,history) own k K a r /\
     match result with
     | Normal y =>
         (exists rs z full dc fresh U D m vt B tree X mx xt C mc ct,
@@ -150,31 +151,34 @@ Proof.
   split; [now apply NativeUnrTableSubtractResult.paid_tail|].
   split; [exact Full|]. split; [exact Seen|]. split; [exact Later|]. split; [exact Moved|].
   split; [exact Level|].
-  destruct result as [y|e].
-  2: { refine (operand_ends i origin _ _ tau own held ret F _ d _ k K a r _ _ _ H (S n) ix f fw fs
-         Low Fresh Level Small Full Seen _). apply resting. }
-  destruct Outcome as [(err & -> & Valid)|[(e & Bad)|
-    (rs & z & full & dc & fresh & U & D & m & vt & B & tree & X & mx & xt & C & mc & ct &
-     Eq & Natural & Rows & Sizes & Wide & Value & Built & Account & Growth & Var & Table & Below &
-     Div & Cache & Range)]].
-  - right. exists err. split; [reflexivity|]. split; [exact Valid|].
-    refine (operand_ends i origin _ _ tau own held ret F _ d _ k K a r _ _ _ H (S n) ix f fw fs
-      Low Fresh Level Small Full Seen _).
-    cbn [snd ends]. rewrite Callback. now apply reject_operand.
-  - discriminate Bad.
-  - injection Eq as ->. left.
-    exists rs,z,full,dc,fresh,U,D,m,vt,B,tree,X,mx,xt,C,mc,ct.
-    split; [reflexivity|]. split; [exact Natural|]. split; [exact Rows|]. split; [exact Sizes|].
-    split; [exact Wide|]. split; [exact Value|]. split; [exact Built|]. split; [exact Account|].
-    split; [exact Growth|]. split; [exact Var|]. split; [exact Table|]. split; [exact Below|].
-    split; [exact Div|]. split; [exact Cache|]. split; [exact Range|].
-    change (client_at i (at_host i tau own held (ret (successful rs z)) F)
-      (tau,Running (ret (successful rs z)) F (State (read_heap a H (S n) ix r f fw fs) d))) in Seen.
-    unfold successful in Full,Seen. cbn [ends] in Full.
-    rewrite Callback in Full,Seen.
-    pose proof Value as (Valid & rows & constant & expr & Repr & SameValue & FitRows & WideValue & l & Eval).
-    assert (Operand : NativeUnrTablePathConvertEqual.operand_is (enc_expression rs z) expr).
-    { exists rows,constant. exact (conj Repr (conj SameValue (conj FitRows WideValue))). }
+  (* The caller receives the same copy or failure as the operand, and
+     resumes at the same stack even when a wrap allocates more rows. *)
+  lazymatch goal with |- _ /\ ?reply => assert (Reply : reply) end.
+  { destruct result as [y|e].
+    2: { refine (operand_ends i origin _ _ tau own held ret F _ d _ k K a r _ _ _ H (S n) ix f fw fs
+           Low Fresh Level Small Full Seen _). apply resting. }
+    destruct Outcome as [(err & -> & Valid)|[(e & Bad)|
+      (rs & z & full & dc & fresh & U & D & m & vt & B & tree & X & mx & xt & C & mc & ct &
+       Eq & Natural & Rows & Sizes & Wide & Value & Built & Account & Growth & Var & Table & Below &
+       Div & Cache & Range)]].
+    - right. exists err. split; [reflexivity|]. split; [exact Valid|].
+      refine (operand_ends i origin _ _ tau own held ret F _ d _ k K a r _ _ _ H (S n) ix f fw fs
+        Low Fresh Level Small Full Seen _).
+      cbn [snd ends]. rewrite Callback. now apply reject_operand.
+    - discriminate Bad.
+    - injection Eq as ->. left.
+      exists rs,z,full,dc,fresh,U,D,m,vt,B,tree,X,mx,xt,C,mc,ct.
+      split; [reflexivity|]. split; [exact Natural|]. split; [exact Rows|]. split; [exact Sizes|].
+      split; [exact Wide|]. split; [exact Value|]. split; [exact Built|]. split; [exact Account|].
+      split; [exact Growth|]. split; [exact Var|]. split; [exact Table|]. split; [exact Below|].
+      split; [exact Div|]. split; [exact Cache|]. split; [exact Range|].
+      change (client_at i (at_host i tau own held (ret (successful rs z)) F)
+        (tau,Running (ret (successful rs z)) F (State (read_heap a H (S n) ix r f fw fs) d))) in Seen.
+      unfold successful in Full,Seen. cbn [ends] in Full.
+      rewrite Callback in Full,Seen.
+      pose proof Value as (Valid & rows & constant & expr & Repr & SameValue & FitRows & WideValue & l & Eval).
+      assert (Operand : NativeUnrTablePathConvertEqual.operand_is (enc_expression rs z) expr).
+      { exists rows,constant. exact (conj Repr (conj SameValue (conj FitRows WideValue))). }
     exists expr. split; [exact Operand|].
     assert (Older : root p < d)
       by exact (Nat.lt_le_trans _ _ _ (NativeCxxLogic.fetch_root _ _ _ _ Prim Prior) Later).
@@ -196,7 +200,20 @@ Proof.
            as (_ & _ & Def & _). exact (proj1 Def). }
     exact (write_converted i origin _ _ tau own held k K a H n ix r f fw fs p rest d
       (enc_expression rs z) ds limits G U (operand_complete i origin) Low Fresh Size Small Full Seen Built
-      (fun _ _ _ Step _ => Step)).
+      (fun _ _ _ Step _ => Step)). }
+  split; [|exact Reply].
+  destruct result as [y|e].
+  2: { exact (return_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (follow_here _ _) Reply). }
+  destruct Reply as [(rs & z & full & dc & fresh & U & D & m & vt & B & tree & X & mx & xt & C & mc & ct &
+     -> & Natural & Rows & Sizes & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Range & expr & _ & Fill)
+     |(err & Bad & _ & End)].
+  - change (returned_to i origin
+      (at_host i tau own held (ret (successful rs z)) F,head ++ es) own k K a r).
+    unfold successful. rewrite Callback.
+    exact (return_filled i origin _ _ tau own held k K a H (S n) ix r f fw fs d (enc_expression rs z) p rest
+      w sign x expr ds limits G U _ rs z full dc fresh C mc rc rg ct ltac:(lia) eq_refl
+      (NativeUnrTablePathWrapDonor.copied_handoff _ _ _ _ _ _ z Natural Rows Sizes) Range Fill).
+  - exact (return_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (follow_here _ _) End).
 Qed.
 
 (* Both the original call and its continuation keep the concrete operand
