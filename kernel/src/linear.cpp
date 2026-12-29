@@ -250,8 +250,8 @@ class Builder {
                 return holds ? std::expected<void, CoreError>{} : constrain(Expression{}, Wide{1});
             }
         }
-        // Any other boolean is a value like any other.
-        auto boolean = value(condition, kBoolean);
+        const IntType& boolean_type = kBoolean;
+        auto boolean = value(condition, boolean_type);
         if (!boolean) {
             return std::unexpected(boolean.error());
         }

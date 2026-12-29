@@ -393,6 +393,31 @@ CPPL_TEST(the_kernel_states_the_arithmetic_system_itself) {
     CPPL_CHECK(system->disjunctions.empty());
 }
 
+CPPL_TEST(a_boolean_variable_is_shared_by_the_fact_and_the_refuted_goal) {
+    const k::Type boolean{k::kBoolean};
+    const k::Type locals[]{boolean};
+    const auto one = lit(k::kBoolean, 1);
+    const auto x = var(0);
+    const k::Proposition facts[]{k::Proposition::equality(boolean, x, one)};
+    const auto goal = k::Proposition::equality(boolean, one, x);
+    const auto system = k::arithmetic_system({}, facts, goal, {}, locals);
+    CPPL_CHECK(system.has_value());
+    CPPL_CHECK_EQ(system->variables.size(), std::size_t{1});
+    CPPL_CHECK(system->variables[0].type == k::kBoolean);
+    CPPL_CHECK(system->variables[0].term == x);
+    // The fact requires x = 1. Refuting the goal requires x = 0.
+    CPPL_CHECK_EQ(system->constraints.size(), std::size_t{6});
+    const k::LinearConstraint at_most_one{{{0, 1}}, -1};
+    const k::LinearConstraint at_least_one{{{0, -1}}, 1};
+    const k::LinearConstraint at_most_zero{{{0, 1}}, 0};
+    const k::LinearConstraint at_least_zero{{{0, -1}}, 0};
+    CPPL_CHECK(system->constraints[2] == at_most_one);
+    CPPL_CHECK(system->constraints[3] == at_least_one);
+    CPPL_CHECK(system->constraints[4] == at_most_zero);
+    CPPL_CHECK(system->constraints[5] == at_least_zero);
+    CPPL_CHECK(system->disjunctions.empty());
+}
+
 CPPL_TEST(a_farkas_sum_proves_an_order_consequence) {
     CPPL_CHECK(bounded(farkas({{2, 1}, {3, 1}})).has_value());
     // Scaling a valid combination keeps it valid.
