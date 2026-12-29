@@ -88,7 +88,7 @@ refuse throws_in_expression \
     "an operation in verified function 'sibling' is not shown to have defined behavior" \
     "an operation in verified function 'discarded' is not shown to have defined behavior" \
     "return path 'reenter path" \
-    "return path 'allocating path" \
+    "return path 'allocating path 7'" \
     "return path 'calls_escaping path" \
     "$(body lifetime "a throwing expression requires unmodeled temporary destruction")" \
     "$(body unordered "a 'throw' inside this expression cannot be sequenced")" \

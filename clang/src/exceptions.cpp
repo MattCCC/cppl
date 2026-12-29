@@ -60,11 +60,11 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         // its members are bound here and the object thrown is what they hold.
         if (const CXCursor list = aggregates::braced_list(aggregates::copied_value(operand.front()));
             clang_Cursor_isNull(list) == 0 && clang_getCanonicalType(clang_getCursorType(list)).kind == CXType_Record) {
-            return lower_braced(list, "the thrown value", locals, thrown, [&](Expr whole, const Locals& after) {
+            return lower_braced(list, "the thrown value", locals, thrown, [&](Expr whole, const Locals& listed) {
                 Thrown object;
                 object.type = clang_getCursorType(operand.front());
                 object.value.push_back(std::move(whole));
-                return unwind(after, thrown, &next, object, depth);
+                return unwind(listed, thrown, &next, object, depth);
             });
         }
         std::vector<std::size_t> invalidated;

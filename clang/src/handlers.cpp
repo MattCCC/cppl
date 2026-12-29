@@ -190,7 +190,7 @@ Match matches(CXCursor parameter, const BodyLowering::Thrown& thrown) {
         scalar_object(handler) || handler.kind == CXType_Pointer || handler.kind == CXType_MemberPointer;
     const bool classes = object.kind == CXType_Record && handler.kind == CXType_Record;
     if (classes && plain_base(object, handler)) {
-        return thrown.allocates ? Match::Maybe : Match::Yes;
+        return !thrown.allocates ? Match::Yes : Match::Maybe;
     }
     if ((scalar_object(object) && (scalar || handler.kind == CXType_Record)) ||
         (object.kind == CXType_Record && scalar) ||
