@@ -5,10 +5,10 @@
 # by other routes, attacked (SPEC.md UNSAFE-003, UNSAFE-005, EXCEPT-001,
 # CLASS-005; TRUST.md TCB-UNSAFE-002, TCB-EXCEPT-003).
 # `fixtures/negative/unsafe_routes_adv_bindings.cpp` writes a binding's object
-# in a block through a reference local, an array's and a bit-field's names, a
-# copy's neighbour, a callee, `const_cast` and an `auto&&` binding: each claim
-# that the object kept its value is refused, and a binding of a binding and a
-# lambda capturing a name are refused by name.
+# in a block through a reference local, a binding of a binding, an array's and
+# a bit-field's names, a copy's neighbour, a callee, `const_cast` and an
+# `auto&&` binding: each claim that the object kept its value is refused, and
+# a lambda capturing a name is refused by name.
 # `fixtures/negative/unsafe_routes_adv_throwing.cpp` calls, while a lock whose
 # destructor requires `held == 0` holds 1, callees whose blocks raise through
 # a function pointer, a lambda, a rethrow, a conversion and a copy: each call
@@ -78,7 +78,7 @@ for standard in c++17 c++20; do
     # SPEC: UNSAFE-003, UNSAFE-005, CONSTRUCT-112
     # Whatever route reaches a binding's object, the block's write lands there.
     refuse unsafe_routes_adv_bindings "$standard" \
-        "unsafe_routes_adv_bindings.cpp:44:19: $unmodeled 'nested_binding' has a body this implementation cannot state as a value: structured binding 'inner' names a member or element this implementation does not track as one modeled value" \
+        "$(kept 53:24 nested_binding)" \
         "unsafe_routes_adv_bindings.cpp:78:19: $unmodeled 'captured' has a body this implementation cannot state as a value: structured binding 'a' is named in an expression with a side effect inside it" \
         "$(kept 41:17 via_reference)" \
         "$(kept 64:12 array_binding)" \

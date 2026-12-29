@@ -2,12 +2,12 @@
 // Storage an unsafe block reaches through a structured binding by another
 // route, attacked (SPEC.md UNSAFE-003, UNSAFE-005, CONSTRUCT-112; TRUST.md
 // TCB-UNSAFE-002). The block writes through a reference local bound to a
-// binding's name, through the name of an array's element and of a bit-field,
-// through a copy's name at the address of its neighbour, through a callee
-// handed the name, through `const_cast` of a `const` binding and through an
-// `auto&&` binding; a binding of a binding's member and a lambda in the block
-// capturing the name are refused by name. Each claim that the object kept
-// its value must be refused. The accepted counterparts are in
+// binding's name, through a binding of a binding's member, through the name
+// of an array's element and of a bit-field, through a copy's name at the
+// address of its neighbour, through a callee handed the name, through
+// `const_cast` of a `const` binding and through an `auto&&` binding; a lambda
+// in the block capturing the name is refused by name. Each claim that the
+// object kept its value must be refused. The accepted counterparts are in
 // `unsafe_routes_adversarial.cpp`.
 
 struct Pair {
