@@ -1161,6 +1161,12 @@ tests/e2e/exceptional_flow.sh           unwinding, tests/fixtures/exceptional_un
 tests/fixtures/exception_conditions.cpp exceptions of conditions and unsafe blocks, checked by
                                         tests/negative/refused_twins.sh beside its twin
 tests/e2e/exception_handlers.sh         handlers, tests/fixtures/exception_handlers.cpp
+tests/e2e/caught_objects.sh             the exception object a handler takes by reference (RFC 0075):
+                                        `lower_throw` in clang/src/exceptions.cpp throws a braced list,
+                                        `matches`, `caught_object`, `enter_handler`, `rethrown` and
+                                        `thrown_again` in clang/src/handlers.cpp follow it;
+                                        tests/fixtures/caught_objects.cpp, refused twin driven by
+                                        tests/negative/caught_objects.sh
 tests/negative/noexcept_bodies.sh       functions declared not to throw: `noexcept_escape` in
                                         clang/src/noexcept_bodies.cpp, `terminating_sites` in
                                         clang/src/throwing_sites.cpp

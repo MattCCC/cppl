@@ -1,3 +1,4 @@
+#include "aggregate_values.hpp"
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -9,7 +10,9 @@
 #include <clang-c/Index.h>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -29,19 +32,18 @@ using bridge::presumed_location;
 // each such destructor then runs as the exception leaves, into a handler that
 // catches it (Annex K.1, K.2, K.3, SPEC.md CLASS-004). An object no claim
 // states the value of is thrown where making it runs no code of the program's
-// (`unstated_object`). A rethrow `throw;` in a handler throws again the
+// (`unstated_object`), and one a braced list of its class makes holds what the
+// list gives each member (`lower_braced`). A rethrow `throw;` in a handler throws again the
 // exception that handler caught.
 std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuation& next, const Locals& locals,
                                               unsigned depth) {
     const std::vector<CXCursor> operand = expressions_of(thrown);
     if (operand.empty()) {
-        const Thrown* again = rethrown(&next);
-        if (again == nullptr) {
-            return reject("a rethrow 'throw;' is not modeled outside a handler: there it rethrows the exception a "
-                          "caller's handler is handling, or ends the program through std::terminate if none is");
+        const std::expected<Thrown, std::string> again = rethrown(&next, locals);
+        if (!again.has_value()) {
+            return reject(again.error());
         }
-        const Thrown copy = *again;
-        return unwind(locals, thrown, &next, copy, depth);
+        return unwind(locals, thrown, &next, *again, depth);
     }
     if (operand.size() != 1) {
         return reject("the operand of this 'throw' could not be resolved");
@@ -53,6 +55,17 @@ std::optional<Expr> BodyLowering::lower_throw(CXCursor thrown, const Continuatio
         if (requires_program_destruction(clang_getCursorType(operand.front()))) {
             return reject("the value this 'throw' throws is not modeled: the exception object's destructor runs "
                           "program code (SPEC.md EXCEPTCONCUR-001)");
+        }
+        // A braced list of a class is a value where its members are bound, so
+        // its members are bound here and the object thrown is what they hold.
+        if (const CXCursor list = aggregates::braced_list(aggregates::copied_value(operand.front()));
+            clang_Cursor_isNull(list) == 0 && clang_getCanonicalType(clang_getCursorType(list)).kind == CXType_Record) {
+            return lower_braced(list, "the thrown value", locals, thrown, [&](Expr whole, const Locals& after) {
+                Thrown object;
+                object.type = clang_getCursorType(operand.front());
+                object.value.push_back(std::move(whole));
+                return unwind(after, thrown, &next, object, depth);
+            });
         }
         std::vector<std::size_t> invalidated;
         auto value = evaluate(operand.front(), state, invalidated);

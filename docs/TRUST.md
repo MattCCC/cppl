@@ -3235,7 +3235,9 @@ exception's continuation passes through, as a block's end is (`catching`,
 `open_scopes`), the destructor of each local declared inside it runs, the
 latest first, and the handlers are tried in order. Which handler catches is
 read from the types Clang resolved (`matches`): one naming the exception
-object's type, through a reference or not, or `...`, catches it; one of an
+object's type, through a reference or not, or `...`, catches it, and so does
+one of a class that is an unambiguous public base of the object's, where every
+class on the way is defined and no base on it is virtual (`plain_base`); one of an
 arithmetic, enumeration, class or pointer type does not catch an arithmetic or
 enumeration object of another type; where the types decide neither way, as for
 a call's exception, whose type no declaration states, the handler and those
@@ -3246,14 +3248,29 @@ handler's block is lowered from the state the exception leaves, outside the
 loops, switches and handlers entered inside the `try` block, then what follows
 the `try` statement; its parameter, where the block names it, holds the thrown
 value only where the handler names the type a `throw` states, and otherwise a
-value of its type no fact describes. The condition of an `if`, a loop or a
+value of its type no fact describes. A handler whose parameter is a reference
+to a class object, and whose block names it, follows the exception object as
+one place for each scalar member (`enter_handler`, RFC 0075): each holds what
+the `throw` gave that member where a braced list of the class was thrown
+(`lower_throw`, `lower_braced`) and the handler catches it for certain, the
+members of the base where the handler names a base (`caught_object`), and
+otherwise a value no fact describes. A rethrow throws the object holding what
+those places hold where it stands (`thrown_again`, `rewritten`), so a write
+through the handler's reference reaches the handler outside. That one object
+is never followed by two handlers at once is what keeps those places current,
+and the bridge is trusted to refuse the two forms in which it could be: a
+rethrow inside a `try` block of a handler that follows its object (`rethrown`),
+and a handler that follows its object inside the block of another that does
+where nothing states what was thrown, which a call there may throw again. The condition of an `if`, a loop or a
 `switch` that may end by an exception enters a handler from a state where only
 what the condition itself may have written lost its value, since no branch has
 run (`lower_deciding` in `clang/src/unwinding.cpp`, `lower_switch_dispatch` in
 `clang/src/switches.cpp`). An unsafe block enters one from a state where nothing
 the block may have written keeps a fact and no capability is left, and that path
 counts as passing through the block (`lower_excepting`). A class object caught by value, a
-parameter read through a reference or of a type other than an unrefined
+parameter read through a reference to anything but a class object the bridge
+follows, one of a class with a member it does not follow, a refined member or a
+destructor of the program's, one of a type other than an unrefined
 integer or `bool`, a rethrow outside a handler, and an exception
 leaving the body of a lambda lowered where it is called are refused by name
 inside a `try` block (`caught_parameter`, `expose_calls`), and
@@ -3264,9 +3281,14 @@ object's destruction where a handler ends runs no code a claim states: a
 verified body throws only a value the bridge models, a class with a
 user-provided destructor refused at the `throw`, and a standard-library
 operation throws an object of a standard exception class. The standard exception payload is opaque. Constructing it may fail before the named exception exists. The bridge must then keep other handlers reachable, including a handler for allocation failure. A constructor or destructor handler runs after subobject destruction. Falling off the end rethrows, so only an explicit return can end a destructor handler normally. Regressions include `thrown_objects.cpp`, `special_member_try_blocks.cpp`,
-`e2e_exception_handlers`, `negative_exception_handlers`, `throws_in_try` in
+`e2e_exception_handlers`, `negative_exception_handlers`, `e2e_caught_objects`,
+`negative_caught_objects`, `throws_in_try` in
 `negative_exceptions`, and the try-block and catch-handler constructs of
-`e2e_safety_subset`; mutation entries `handlers-dispatch`,
+`e2e_safety_subset`; mutation entries `caught-base-match`, `caught-base-public`,
+`caught-base-unambiguous`, `caught-base-position`, `caught-value-bound`,
+`caught-rethrow-written`, `caught-rethrow-base`, `caught-rethrow-inside`,
+`caught-unstated-inside`, `caught-refined`, `caught-destroyed`,
+`caught-thrown-list`, `handlers-dispatch`,
 `handlers-leave-block`, `handlers-match-same-type`, `handlers-match-other-scalar`,
 `handlers-parameter-bound`, `handlers-parameter-by-value`, `handlers-parameter-read`,
 `handlers-exposed-in-try`, `handlers-edge-in-try`, `handlers-frames-outside`,

@@ -8,6 +8,8 @@ normative_sources:
     - "Exceptions"
     - "Annex K.1–K.4"
     - "Annex X.101–X.103"
+  rfc:
+    - "RFC 0075"
   trust:
     - "Exceptions and abnormal exits"
 rule_families:
@@ -58,17 +60,23 @@ interactions:
   - assignment and call effects before a throw
   - short circuiting, loops, switch and evaluation order
   - constructor and destructor cleanup, handler scope and rethrow
+  - class objects thrown from a braced list, caught by reference, written and thrown again
   - unsafe blocks and declarations with computed exception specifications
 tests:
   positive:
     - tests/e2e/exceptions.sh
     - tests/e2e/exception_handlers.sh
+    - tests/e2e/caught_objects.sh
+    - tests/fixtures/caught_objects.cpp
+    - tests/fixtures/scenarios/exceptions/handlers.cpp
     - tests/e2e/exceptional_flow.sh
     - tests/e2e/floating_forms.sh
     - tests/fixtures/throw_expressions.cpp
   negative:
     - tests/negative/exceptions.sh
     - tests/negative/exception_handlers.sh
+    - tests/negative/caught_objects.sh
+    - tests/fixtures/negative/caught_objects.cpp
     - tests/negative/exceptional_flow.sh
     - tests/negative/floating_forms.sh
     - tests/negative/noexcept_bodies.sh
@@ -80,6 +88,7 @@ tests:
 required_test_categories:
   - correct results and refusals on every route
   - definedness, side effects, cleanup, handler ordering and rethrow
+  - an exception object read, written and thrown again through a handler's reference
   - computed exception specifications and independent checks of escape
   - native and projected programs in every supported standard mode
 completion_requires:

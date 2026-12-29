@@ -872,7 +872,7 @@ struct BodyLowering {
     std::vector<TryFrame*> tries = {};
     std::vector<Handling> handling = {};
     [[nodiscard]] TryFrame* catching(const Continuation* from) const;
-    [[nodiscard]] const Thrown* rethrown(const Continuation* from) const;
+    [[nodiscard]] std::expected<Thrown, std::string> rethrown(const Continuation* from, const Locals& in) const;
     [[nodiscard]] bool excepting(const Continuation& next, const Locals& locals) const;
     std::optional<Expr> unwind(const Locals& locals, CXCursor at, const Continuation* from, const Thrown& thrown,
                                unsigned depth);

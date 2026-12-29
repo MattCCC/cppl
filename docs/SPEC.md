@@ -11072,22 +11072,34 @@ proof bookkeeping (36, ABI-*).
   `try` block, never taken not to throw.
 
 - [EXCEPTCONCUR-008] A handler catches an exception object whose type it names, by value or by
-  reference, ignoring cv-qualification, and `catch (...)` catches every one; a handler of an
-  arithmetic, enumeration, class or pointer type never catches an object of an arithmetic or
-  enumeration type it does not name ([except.handle]). Where the types decide neither way, as for
-  a base class, a pointer conversion or an exception whose type is not stated where it is thrown,
-  the handler and those after it are each reached, on routes chosen by a value no fact describes.
-  A handler's parameter that its block names holds the thrown value where the handler names the
-  type a `throw` states, and otherwise a value of its type no fact describes. A class object
-  caught by value, and a parameter its block names that is a reference or is not an integer or
-  `bool` free of refinement, are refused by name.
+  reference, ignoring cv-qualification, and one of a class that is an unambiguous public base of
+  the object's class, reached through no virtual base; `catch (...)` catches every one; a handler
+  of an arithmetic, enumeration, class or pointer type never catches an object of an arithmetic
+  or enumeration type it does not name ([except.handle]). Where the types decide neither way, as
+  for a virtual base, a pointer conversion or an exception whose type is not stated where it is
+  thrown, the handler and those after it are each reached, on routes chosen by a value no fact
+  describes. A handler's parameter that its block names holds the thrown value where the handler
+  names the type a `throw` states, and otherwise a value of its type no fact describes. A handler
+  whose parameter is a reference to a class object, and whose block names it, follows the
+  exception object member by member as a local of that class is followed: each member holds what
+  the `throw` gave it where the `throw` states the object and the handler catches it for certain,
+  the members of the base where the handler names a base, and otherwise a value no fact
+  describes; a write through the reference writes the exception object. Such a handler is
+  refused by name where the class has a member an implementation does not follow, a member of a
+  type stating a refinement or a destructor that runs code of the program, and where it stands
+  inside the block of another such handler and nothing states what was thrown, which may then be
+  that handler's object. A class object caught by value, and a parameter its block names that is
+  any other reference or is not an integer or `bool` free of refinement, are refused by name.
 
 - [EXCEPTCONCUR-009] A handler's block runs in the state the exception leaves (EXCEPTCONCUR-003),
   with the locals of the `try` block destroyed, and then what follows the `try` statement; every
   path through it owes what any path owes, so a return in it owes the postcondition, and a
   `break` or `continue` in it belongs to a loop or switch around the `try` statement. A rethrow
   `throw;` in a handler throws again the exception the innermost handler around it caught, of the
-  same type and value; outside every handler of the body it is refused by name. An implementation
+  same type, holding the value it was thrown with and what a handler that follows the object
+  (EXCEPTCONCUR-008) has written to it; outside every handler of the body it is refused by name,
+  and so it is inside a `try` block of a handler that follows the object, a handler of which
+  would take the same object while the first still follows it. An implementation
   may bound the routes into the handlers of one `try` statement, refusing by name a body that
   exceeds the bound.
 
