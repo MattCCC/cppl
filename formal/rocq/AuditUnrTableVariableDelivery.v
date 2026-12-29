@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableVariableDelivery.
+Print Assumptions NativeUnrTableVariableDelivery.variable_posted
+  NativeUnrTableVariableDelivery.variables_return.
