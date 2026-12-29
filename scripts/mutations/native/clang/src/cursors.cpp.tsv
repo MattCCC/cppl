@@ -1,4 +1,4 @@
-std-identity-through-linkage	clang/src/cursors.cpp	while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)	while (false && clang_getCursorKind(parent) == CXCursor_LinkageSpec)	^e2e_include_orders$
+std-identity-through-linkage	clang/src/cursors.cpp	while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)	while (false && clang_getCursorKind(parent) == CXCursor_LinkageSpec)	^(e2e_include_orders|scenario_library_linkage_blocks)$
 written-type-cast-children	clang/src/cursors.cpp	            return last(1);	            return Operands{0, shown};	^e2e_written_types$|^negative_written_types$
 written-type-cast-operand	clang/src/cursors.cpp	std::ranges::find_if(children.rbegin(), children.rend(), is_expression);	std::ranges::find_if(children.rbegin(), children.rend(), [](CXCursor child) { return is_expression(child) && clang_getCursorKind(child) == CXCursor_DeclRefExpr; });	^e2e_written_types$|^negative_written_types$
 written-type-name-operands	clang/src/cursors.cpp	? Operands{}	? Operands{0, shown}	^unit_written_operands_test$
