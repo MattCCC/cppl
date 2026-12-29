@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableBuildRepresentable.
+Print Assumptions NativeUnrTableBuildRepresentable.exact_called
+  NativeUnrTableBuildRepresentable.from_exact
+  NativeUnrTableBuildRepresentable.from_nonlinear
+  NativeUnrTableBuildRepresentable.fall_through
+  NativeUnrTableBuildRepresentable.product_decided
+  NativeUnrTableBuildRepresentable.fit_rejected
+  NativeUnrTableBuildRepresentable.fit_declined
+  NativeUnrTableBuildRepresentable.fit_answer
+  NativeUnrTableBuildRepresentable.representable_truth.
