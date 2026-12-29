@@ -409,6 +409,58 @@ Proof.
   unfold fits_size in Size. rewrite Nat2Z.inj_mul. lia.
 Qed.
 
+Theorem values_find_ordered : forall i a ds L G budget st rs C M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base,
+  let p := values_field a in let key := at_cell n in
+  let cmd := Invoke 135 [RLoc p;RLoc key] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B slot_id root_id t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) p ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch M key = Some (enc_typed w s v) ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists full physical res policy es fs tau clock,
+    let d := next (client full) in let r := found_at t g p res in
+    let x := table_lookup_start T_values C M c B m op j slot_id key TReturn [] in
+    let target := (tau,ends k K (State M d) r) in
+    walk cursor event (table_step (actual i) (Context n t M p key g)) (InTable c sigma x) fs
+      (InTable clock tau (lands TReturn [] full physical)) /\
+    Forall defined fs /\ requests fs = requests es /\
+    ends_alike t (stamped g p) physical r /\
+    blocks full = State B m /\ memory (autos full) = M /\
+    outside c d base policy /\ c <= d /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target /\
+    values_kept (memory (blocks full)) t rs /\
+    (exists ms, search_result (Auto key) (eq (Some (enc_typed w s v))) t ms res /\
+      Forall typed_mark ms) /\
+    forall index, res = Normal (index,true) ->
+      exists node name raw encoded, nth_error (cells t) index = Some node /\
+        expression_shown B raw encoded /\
+        fetch B (NativeCxxValue.member (at_cell node) s_row) = Some (VPair name raw) /\
+        fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
+Proof.
+  intros * Builder Table Kept Mp Fit Read At.
+  pose proof (proj1 (builder_values _ _ _ _ _ _ _ _ _ _ Builder Mp)) as Keys.
+  destruct (borrowed_find i T_values expression_shown rs C M c B m op j slot_id root_id t
+    w s v p n g TReturn [] sigma own h k K base eq_refl eq_refl Table (proj1 Kept)
+    Keys
+    Fit Read Mp At)
+    as (ms & full & physical & res & policy & qs & last & es & fs & tau & clock & Result & Walk &
+        Blocks & Autos & Found & Same & Out & Time & Script & Price & Cost & Path & Back & Run & Safe & Paid).
+  exists full,physical,res,policy,es,fs,tau,clock.
+  split; [exact Run|]. split; [exact Safe|]. split; [exact Paid|]. split; [exact Same|].
+  split; [exact Blocks|]. split; [exact Autos|]. split; [exact Out|]. split; [exact Time|].
+  split; [rewrite Paid; exact Cost|]. split; [exact Path|]. split; [exact Back|].
+  split; [rewrite Blocks; exact Kept|].
+  split; [exists ms; exact (conj Found (walk_marks _ _ _ _ _ _ _ _ _ _ _ Walk))|].
+  intros index ->. destruct Found as (node & Desc).
+  pose proof (descent_here _ _ _ _ _ _ Desc) as Here.
+  destruct (shown_reads _ _ _ _ _ _ _ _ _ _ (proj1 (proj2 Table)) (proj1 Kept) Mp Here)
+    as (name & raw & encoded & Rest).
+  exists node,name,raw,encoded. exact (conj Here Rest).
+Qed.
+
 Theorem values_find : forall i a ds L G budget st rs C M c B m op j slot_id root_id t w s v n g
     sigma own h k K base,
   let p := values_field a in let key := at_cell n in
@@ -438,24 +490,14 @@ Theorem values_find : forall i a ds L G budget st rs C M c B m op j slot_id root
         fetch B (NativeCxxValue.member (at_cell node) s_row) = Some (VPair name raw) /\
         fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
 Proof.
-  intros * Builder Table Kept Mp Fit Read At.
-  pose proof (proj1 (builder_values _ _ _ _ _ _ _ _ _ _ Builder Mp)) as Keys.
-  destruct (borrowed_find i T_values expression_shown rs C M c B m op j slot_id root_id t
-    w s v p n g TReturn [] sigma own h k K base eq_refl eq_refl Table (proj1 Kept)
-    Keys
-    Fit Read Mp At)
-    as (ms & full & physical & res & policy & qs & last & es & fs & tau & clock & Result & Walk &
-        Blocks & Autos & Found & Same & Out & Time & Script & Price & Cost & Path & Back & Run & Safe & Paid).
+  intros * Builder Table Kept Mp Fit Row At.
+  destruct (values_find_ordered i a ds L G budget st rs C M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base Builder Table Kept Mp Fit Row At)
+    as (full & physical & res & policy & es & fs & tau & clock & Run & Safe & Paid & Same & Blocks &
+        Autos & Out & Time & Cost & Path & Back & Holds & _ & Hit).
   exists full,physical,res,policy,es,fs,tau,clock.
-  split; [exact Run|]. split; [exact Safe|]. split; [exact Paid|]. split; [exact Same|].
-  split; [exact Blocks|]. split; [exact Autos|]. split; [exact Out|]. split; [exact Time|].
-  split; [rewrite Paid; exact Cost|]. split; [exact Path|]. split; [exact Back|].
-  split; [rewrite Blocks; exact Kept|].
-  intros index ->. destruct Found as (node & Desc).
-  pose proof (descent_here _ _ _ _ _ _ Desc) as Here.
-  destruct (shown_reads _ _ _ _ _ _ _ _ _ _ (proj1 (proj2 Table)) (proj1 Kept) Mp Here)
-    as (name & raw & encoded & Rest).
-  exists node,name,raw,encoded. exact (conj Here Rest).
+  exact (conj Run (conj Safe (conj Paid (conj Same (conj Blocks (conj Autos (conj Out
+    (conj Time (conj Cost (conj Path (conj Back (conj Holds Hit)))))))))))).
 Qed.
 
 (* A method with an unchanged caller heap can resume with every
@@ -485,6 +527,54 @@ Proof.
   eapply find_segment; [exact Order|exact TypeKey|exact Count|exact Map|exact Table|exact View|
     exact Blocks|exact Alike| |exact Run].
   unfold r,found_at. destruct (location t res); intros v Same; [injection Same as <-; eexists; reflexivity|discriminate].
+Qed.
+
+Theorem values_segment_ordered : forall i a ds L G budget st rs A M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base,
+  let p := values_field a in let key := at_cell n in
+  let cmd := Invoke 135 [RLoc p;RLoc key] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B slot_id root_id t -> values_kept B t rs ->
+  map_at T_values rs g (State M c) p ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch M key = Some (enc_typed w s v) ->
+  client_at i (at_host i sigma own h cmd K) start ->
+  exists full physical res policy es fs tau,
+    let d := next (client full) in let r := found_at t g p res in
+    let target := (tau,ends k K (State M d) r) in
+    walk segment event segment_step
+      (AtSite (Site p slot_id A (State B m) op j) (at_host i sigma own h cmd K)) fs
+      (AtClient (Site p slot_id A (blocks full) (operation full) (asked full))
+        (response_point (actual i) tau own (at_clock h d) k K r 0)) /\
+    Forall defined fs /\ requests fs = requests es /\
+    ends_alike t (stamped g p) physical r /\
+    blocks full = State B m /\ memory (autos full) = M /\
+    outside c d base policy /\ c <= d /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
+    through_call i start (table_reply i policy) es target /\
+    client_at i (response_point (actual i) tau own (at_clock h d) k K r 0) target /\
+    values_kept (memory (blocks full)) t rs /\
+    (exists ms, search_result (Auto key) (eq (Some (enc_typed w s v))) t ms res /\
+      Forall typed_mark ms) /\
+    forall index, res = Normal (index,true) ->
+      exists node name raw encoded, nth_error (cells t) index = Some node /\
+        expression_shown B raw encoded /\
+        fetch B (NativeCxxValue.member (at_cell node) s_row) = Some (VPair name raw) /\
+        fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
+Proof.
+  intros * Builder Table Kept Mp Fit Row At.
+  destruct (values_find_ordered i a ds L G budget st rs [] M c B m op j slot_id root_id t w s v n g
+    sigma own h k K base Builder Table Kept Mp Fit Row At)
+    as (full & physical & res & policy & es & fs & tau & clock & Run & Safe & Same & Alike &
+        Blocks & Autos & Range & Later & Charge & Through & Back & Holds & Hit).
+  exists full,physical,res,policy,es,(fs ++ [exit_event physical]),tau.
+  split.
+  { eapply (lookup_segment i T_values rs B m op j slot_id root_id t p n g M c sigma own h k K
+      full physical res fs tau clock eq_refl eq_refl (shown_length _ _ _ _ (proj1 Kept))
+      Mp Table At Blocks Alike Run A). }
+  split; [apply Forall_app; split; [exact Safe|constructor; [destruct physical; exact I|constructor]]|].
+  rewrite (exit_requests fs physical 0 : requests (fs ++ [exit_event physical]) = requests fs).
+  exact (conj Same (conj Alike (conj Blocks (conj Autos (conj Range (conj Later
+    (conj Charge (conj Through (conj Back (conj Holds Hit)))))))))).
 Qed.
 
 Theorem values_segment : forall i a ds L G budget st rs A M c B m op j slot_id root_id t w s v n g
@@ -518,19 +608,13 @@ Theorem values_segment : forall i a ds L G budget st rs A M c B m op j slot_id r
         fetch M (row_at (stamped g p) index) = Some (VPair name encoded).
 Proof.
   intros * Builder Table Kept Mp Fit Row At.
-  destruct (values_find i a ds L G budget st rs [] M c B m op j slot_id root_id t w s v n g
+  destruct (values_segment_ordered i a ds L G budget st rs A M c B m op j slot_id root_id t w s v n g
     sigma own h k K base Builder Table Kept Mp Fit Row At)
-    as (full & physical & res & policy & es & fs & tau & clock & Run & Safe & Same & Alike &
-        Blocks & Autos & Range & Later & Charge & Through & Back & Holds & Hit).
-  exists full,physical,res,policy,es,(fs ++ [exit_event physical]),tau.
-  split.
-  { eapply (lookup_segment i T_values rs B m op j slot_id root_id t p n g M c sigma own h k K
-      full physical res fs tau clock eq_refl eq_refl (shown_length _ _ _ _ (proj1 Kept))
-      Mp Table At Blocks Alike Run A). }
-  split; [apply Forall_app; split; [exact Safe|constructor; [destruct physical; exact I|constructor]]|].
-  rewrite (exit_requests fs physical 0 : requests (fs ++ [exit_event physical]) = requests fs).
-  exact (conj Same (conj Alike (conj Blocks (conj Autos (conj Range (conj Later
-    (conj Charge (conj Through (conj Back (conj Holds Hit)))))))))).
+    as (full & physical & res & policy & es & fs & tau & Run & Safe & Paid & Same & Blocks &
+        Autos & Out & Time & Cost & Path & Back & Holds & _ & Hit).
+  exists full,physical,res,policy,es,fs,tau.
+  exact (conj Run (conj Safe (conj Paid (conj Same (conj Blocks (conj Autos (conj Out
+    (conj Time (conj Cost (conj Path (conj Back (conj Holds Hit)))))))))))).
 Qed.
 
 Definition read_return i origin policy history tau own h k K M d r

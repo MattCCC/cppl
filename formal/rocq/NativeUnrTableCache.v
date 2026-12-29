@@ -260,7 +260,66 @@ Definition decision E M a g B m op j t d (res : ending (nat * bool)) n r :=
         n = copied_clock (S (S d)) ys x /\ r = cache_result E (S (S d)) ys x
   end.
 
-Theorem inspect_cache : forall i a ds L G budget st rs (A : state) M c B m (op j : nat) cq gq t w s v key g
+From CppL Require NativeUnrTableBuildCacheModel NativeUnrTableRegistrationNext
+  NativeKernelLinearValue NativeKernelLinearConstraints Linear.
+
+Definition cache_read St w s v result :=
+  match result with
+  | Normal CNext => Linear.find_value (Linear.svalues St) w s v = None
+  | Normal (CReturn answer) =>
+      exists ys z e, answer = successful ys z /\
+        Linear.find_value (Linear.svalues St) w s v = Some e /\
+        expr_same ys z e /\ rows_fit ys /\ fits_wide z
+  | Thrown _ => True
+  | _ => False
+  end.
+
+Lemma read_position : forall E M c a g B m op j t d res n result
+    ds L G budget St rs w s v,
+  NativeKernelLinear.builder_at M a ds L G budget St ->
+  values_kept B t rs -> map_at T_values rs g (State M c) (values_field a) ->
+  NativeKernelLinearValues.key_fits (w,s,v) ->
+  (exists ks ms, search_result ks (eq (Some (enc_typed w s v))) t ms res /\
+    Forall NativeUnrTableRegistrationNext.typed_mark ms) ->
+  decision E M a g B m op j t d res n result ->
+  cache_read St w s v result.
+Proof.
+  intros * Builder [Shown _] Map Fit (ks & ms & Search & Typed) Case.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
+    as (gen & pc & pl & lv & hints & vt & xt & dt & rt & At & Parts & Keep).
+  assert (Names : rs = map value_row xt).
+  { pose proof (map_fetch _ _ _ _ _ Map) as Read. cbn [memory] in Read.
+    unfold fetch in Read. change (root (values_field a)) with a in Read. rewrite At in Read.
+    change (Some (map_value T_values (map value_row xt)) =
+            Some (map_value T_values rs)) in Read.
+    injection Read as Eq. exact (eq_sym Eq). }
+  destruct Parts as (_ & _ & Order & _ & _ & _ & Tables & _).
+  assert (Keys : map fst (rows t) = map NativeKernelLinearValues.enc_key (map key_of xt))
+    by (rewrite (NativeUnrTableBuildCacheModel.shown_order _ _ _ _ Shown),Names;
+        apply NativeKernelLinearValues.value_rows_keys).
+  destruct res as [[ix hit]|err].
+  2: { rewrite (proj2 Case). exact I. }
+  pose proof (NativeUnrTableBuildCacheModel.cache_position St xt t w s v ix hit ks ms
+    Order Keys Fit (NativeKernelLinearValues.value_keys_fit _ _ _ _ Tables) Search Typed) as Read.
+  destruct hit.
+  - destruct Read as (zs & z & e & Here & Found & Same).
+    destruct Case as (node & name & te & ys & x & final & _ & _ & Row & _ & _ & _ & ->).
+    unfold cache_result. destruct (copy_refusal E (S (S d)) ys x); [exact I|].
+    assert (R : nth_error rs ix = Some (enc_typed w s v,enc_expression zs z))
+      by (rewrite Names,nth_error_map,Here;reflexivity).
+    pose proof (map_row _ _ _ _ _ _ _ _ Map R) as Chosen.
+    change (fetch M (NativeUnrSource.row_at (stamped g (values_field a)) ix) =
+      Some (VPair (enc_typed w s v) (enc_expression zs z))) in Chosen.
+    assert (Eq : enc_expression ys x = enc_expression zs z).
+    { rewrite Row in Chosen.
+      exact (f_equal (fun p => match p with Some (VObj _ [_; (_,y)]) => y | _ => VUnit end) Chosen). }
+    exists zs,z,e. split; [unfold successful; now rewrite Eq|].
+    split; [exact Found|]. split; [exact Same|].
+    exact (NativeKernelLinearValue.value_row_fits _ _ _ _ _ _ _ _ _ Tables Here).
+  - rewrite (proj2 Case). exact (proj1 Read).
+Qed.
+
+Theorem inspect_cache_ordered : forall i a ds L G budget st rs (A : state) M c B m (op j : nat) cq gq t w s v key g
     sigma own h ty term frame norm ft nt ret K base,
   let p := values_field a in let env := cache_env a ty term frame norm key ft nt in
   let cmd := cache_cmd env ret in let start := (sigma,Running cmd K (State M c)) in
@@ -283,7 +342,7 @@ Theorem inspect_cache : forall i a ds L G budget st rs (A : state) M c B m (op j
     NativeUnrTableTurns.outside c d base policy /\ c <= d /\ d <= n /\
     ends_alike t (stamped g p) physical (found_at t g p res) /\
     decision (actual i) M a g B m (operation full) (asked full) t d res n r /\
-    charged (actual i) r (requests es) /\
+    cache_read st w s v r /\ charged (actual i) r (requests es) /\
     physical_path initial fs dest /\ requests fs = requests es /\
     through_call i start (table_reply i policy) es target /\ client_at i dest target.
 Proof.
@@ -294,10 +353,15 @@ Proof.
     exact (NativeCxxLogic.fetch_root M c p _ (map_fetch _ _ _ _ _ Map) Below). }
   assert (Open : cmd = cache_find a key (cache_resume env ret)) by apply enter_cache.
   unfold initial,start in *. rewrite Open in At |- *.
-  destruct (values_segment i a ds L G budget st rs A M c B m op j cq gq t w s v key g
+  destruct (values_segment_ordered i a ds L G budget st rs A M c B m op j cq gq t w s v key g
     sigma own h (cache_resume env ret) K base Builder Table Kept Map Fit Key At)
     as (full & physical & res & policy & es & fs & tau & Walk & _ & Same & Alike &
-        Blocks & Autos & Range & Later & Charge & Through & Back & Holds & Hit).
+        Blocks & Autos & Range & Later & Charge & Through & Back & Holds & (ms & Search & Typed) & Hit).
+  assert (Meaning : forall n r,
+      decision (actual i) M a g B m (operation full) (asked full) t (next (client full)) res n r ->
+      cache_read st w s v r).
+  { intros * Case. exact (read_position _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      Builder Kept Map Fit (ex_intro _ _ (ex_intro _ _ (conj Search Typed))) Case). }
   set (d := next (client full)) in *.
   pose proof (physical_member _ _ _ _ _ Walk) as Opened.
   exists full,physical,res,policy,tau.
@@ -326,9 +390,11 @@ Proof.
     split; [do 2 eexists; split; [reflexivity|exact Walk]|].
     split; [exact Blocks|]. split; [exact Autos|]. split; [exact Range|]. split; [exact Later|].
     split; [unfold n,copied_clock; destruct (owns_storage _); lia|]. split; [exact Alike|].
-    split.
+    assert (Case : decision (actual i) M a g B m (operation full) (asked full) t d
+        (Normal (ix,true)) n r).
     { exists node,name,te,ys,x,final.
       exact (conj Here (conj Node (conj Row (conj Held (conj Copy (conj eq_refl eq_refl)))))). }
+    split; [exact Case|]. split; [exact (Meaning _ _ Case)|].
     split; [apply paid_tail,paid_tail; now rewrite Paid|].
     pose proof (physical_join _ _ _ _ _ Opened
       (physical_join _ _ _ _ _ Path (physical_client _ _ _ Closed))) as All.
@@ -344,7 +410,8 @@ Proof.
     exists (es ++ more),(fs ++ rest),last,(S (S d)),(Normal CNext).
     split; [do 2 eexists; split; [reflexivity|exact Walk]|].
     split; [exact Blocks|]. split; [exact Autos|]. split; [exact Range|]. split; [exact Later|].
-    split; [lia|]. split; [exact Alike|]. split; [now split|]. split; [intros e Bad; discriminate|].
+    split; [lia|]. split; [exact Alike|]. split; [now split|].
+    split; [exact (Meaning _ _ (conj eq_refl eq_refl))|]. split; [intros e Bad; discriminate|].
     split; [exact (physical_join _ _ _ _ _ Opened Path)|].
     split; [apply charges_app; [exact Same|now rewrite No]|]. split; [|exact End].
     apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (proj1 Report)]|intros [Bad|Bad]; discriminate].
@@ -352,6 +419,44 @@ Proof.
     split; [exists fs,[]; split; [now rewrite app_nil_r|exact Walk]|].
     split; [exact Blocks|]. split; [exact Autos|]. split; [exact Range|]. split; [exact Later|].
     split; [reflexivity|]. split; [exact Alike|]. split; [now split|].
+    split; [exact I|].
     split; [rewrite <- Same; intros err Eq Failure; injection Eq as <-; exact (Charge e eq_refl Failure)|].
     exact (conj Opened (conj Same (conj Through Back))).
+Qed.
+
+Theorem inspect_cache : forall i a ds L G budget st rs (A : state) M c B m (op j : nat) cq gq t w s v key g
+    sigma own h ty term frame norm ft nt ret K base,
+  let p := values_field a in let env := cache_env a ty term frame norm key ft nt in
+  let cmd := cache_cmd env ret in let start := (sigma,Running cmd K (State M c)) in
+  let initial := at_host i sigma own h cmd K in
+  NativeKernelLinear.builder_at M a ds L G budget st ->
+  table_in B cq gq t -> values_kept B t rs -> NativeCxxLogic.below m B ->
+  map_at T_values rs g (State M c) p ->
+  NativeKernelLinearValues.key_fits (w,s,v) -> fetch M (at_cell key) = Some (enc_typed w s v) ->
+  client_at i initial start ->
+  exists full physical res policy tau es fs last n r,
+    let d := next (client full) in
+    let finish := cache_continue env ret in
+    let target := (tau,step_finish finish K (State M n) r) in
+    let dest := step_client i tau own last finish K r in
+    (exists prefix suffix, fs = prefix ++ suffix /\
+      walk segment event segment_step (AtSite (Site p cq A (State B m) op j) initial) prefix
+        (AtClient (Site p cq A (blocks full) (operation full) (asked full))
+          (response_point (actual i) tau own (at_clock h d) (cache_resume env ret) K (found_at t g p res) 0))) /\
+    blocks full = State B m /\ memory (autos full) = M /\
+    NativeUnrTableTurns.outside c d base policy /\ c <= d /\ d <= n /\
+    ends_alike t (stamped g p) physical (found_at t g p res) /\
+    decision (actual i) M a g B m (operation full) (asked full) t d res n r /\
+    charged (actual i) r (requests es) /\
+    physical_path initial fs dest /\ requests fs = requests es /\
+    through_call i start (table_reply i policy) es target /\ client_at i dest target.
+Proof.
+  intros * Builder Table Kept Low Map Fit Key At.
+  destruct (inspect_cache_ordered i a ds L G budget st rs A M c B m op j cq gq t w s v key g
+    sigma own h ty term frame norm ft nt ret K base Builder Table Kept Low Map Fit Key At)
+    as (full & physical & res & policy & tau & es & fs & last & n & r &
+        Walk & Blocks & Autos & Range & Begun & Clock & Same & Case & _ & Tail).
+  exists full,physical,res,policy,tau,es,fs,last,n,r.
+  exact (conj Walk (conj Blocks (conj Autos (conj Range (conj Begun (conj Clock
+    (conj Same (conj Case Tail)))))))).
 Qed.

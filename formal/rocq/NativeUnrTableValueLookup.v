@@ -174,6 +174,7 @@ Definition cache_progress i origin history first own M N n a term ty ds limits G
     blocks full = State B m /\ memory (autos full) = L /\ S key <= c /\ c <= d /\
     ends_alike t (stamped g (values_field a)) physical (found_at t g (values_field a) res) /\
     decision (actual i) L a g B m (operation full) (asked full) t c res d result /\
+    cache_read St w s v result /\
     ((exists ix es fs last,
         let target := (tau,Running tail F (State L d)) in
         let dest := at_host i tau own last tail F in
@@ -211,12 +212,12 @@ Proof.
   destruct (scoped_cache a M n N r f w s v ds limits G St B m cq gq t
     Low Later Time Take Builder Link) as (rs & g & Kept & Map).
   destruct Link as (Table & Small & _).
-  destruct (inspect_cache i a ds limits G r St rs A L (S key) B m op j cq gq t w s v key g
+  destruct (inspect_cache_ordered i a ds limits G r St rs A L (S key) B m op j cq gq t w s v key g
     sigma own mid ty term (at_cell (S n)) (at_cell f) (RClass 9%positive)
     (normalized_type (frame_env a term ty n)) (prepared_exit n) F u Builder Table Kept Small Map
     (conj Ty Fit) Key At)
     as (full & physical & res & policy & tau & es & fs & last & d & result &
-        (prefix & suffix & Cut & Lookup) & Blocks & Autos & Range & Begun & Clock & Same & Case &
+        (prefix & suffix & Cut & Lookup) & Blocks & Autos & Range & Begun & Clock & Same & Case & Meaning &
         Cost & Walk & Paid & Run & Linked).
   set (plan := NativeUnrTablePathRepeat.combine_turns site u policy).
   assert (Safe : ~ lost (tau,step_finish (cache_continue env (prepared_exit n)) F (State L d) result))
@@ -229,7 +230,7 @@ Proof.
   exists plan,tau,full,physical,res,g,d,result,prior,prefix.
   split; [do 2 eexists; split; [exact Path|exact Lookup]|].
   split; [exact Blocks|]. split; [exact Autos|]. split; [exact Begun|]. split; [exact Clock|].
-  split; [exact Same|]. split; [exact Case|].
+  split; [exact Same|]. split; [exact Case|]. split; [exact Meaning|].
   destruct (answered_cache _ _ _ _ _ _ _ _ _ _ _ _ _ Case) as [(ix & Hit & Tick & ->)|(answer & -> & Answer)].
   - left. exists ix,(pre ++ es),(prior ++ fs),last.
     split; [exact Hit|]. split; [exact Tick|]. split; [reflexivity|].

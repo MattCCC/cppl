@@ -33,6 +33,43 @@ Proof.
   cbn [map]. now rewrite Head,IH.
 Qed.
 
+(* The same descent controls the initial read and the later insertion.
+   The recursive operand may have stored this key between them. *)
+Lemma cache_position : forall St xt t w s v j (hit : bool) ks ms,
+  value_table xt St ->
+  map fst (rows t) = map Keys.enc_key (map key_of xt) ->
+  Keys.key_fits (w,s,v) -> every Keys.key_fits (map key_of xt) ->
+  search_result ks (eq (Some (enc_typed w s v))) t ms (Normal (j,hit)) ->
+  Forall typed_mark ms ->
+  if hit then exists zs z e, nth_error xt j = Some (w,s,v,(zs,z)) /\
+    Linear.find_value (Linear.svalues St) w s v = Some e /\ expr_same zs z e
+  else Linear.find_value (Linear.svalues St) w s v = None /\
+    Keys.keys_below (w,s,v) (map key_of xt) = j.
+Proof.
+  intros * Order KeysOf Good Valid Search Typed.
+  pose proof (Keys.sorted_rows _ _ (proj1 Order)) as Increasing.
+  pose proof (sorted_keys _ Valid Increasing) as Sorted. rewrite <- KeysOf in Sorted.
+  destruct hit.
+  - destruct Search as [node Walk].
+    pose proof (typed_position _ _ _ _ _ _ Walk Typed Sorted) as Key.
+    rewrite KeysOf,nth_error_map,nth_error_map in Key.
+    destruct (nth_error xt j) as [[[[w' s'] t0] [zs z]]|] eqn:Here; [|discriminate Key].
+    assert (Row : nth_error (map key_of xt) j = Some (w',s',t0))
+      by (rewrite nth_error_map,Here;reflexivity).
+    assert (Same : Keys.enc_key (w',s',t0) = Keys.enc_key (w,s,v))
+      by exact (f_equal (fun x => match x with Some v => v | None => VUnit end) Key).
+    apply encoded_key_identity in Same; [|exact (every_nth _ _ _ _ _ Valid Row)|exact Good].
+    injection Same as -> -> ->.
+    destruct (proj1 (proj2 Order) _ _ _ _ _ (nth_error_In _ _ Here)) as (e & Found & Same).
+    exists zs,z,e. exact (conj eq_refl (conj Found Same)).
+  - pose proof (typed_position _ _ _ _ _ _ Search Typed Sorted) as Missing.
+    split; [|exact (typed_rank ks (w,s,v) t ms j _ Search Typed KeysOf Good Valid Increasing)].
+    destruct (Linear.find_value _ _ _ _) as [old|] eqn:Found; [|reflexivity].
+    destruct (proj2 (proj2 Order) _ _ _ _ Found) as (zs & z & InTable).
+    exfalso. apply Missing. rewrite KeysOf. apply in_map_iff. exists (w,s,v).
+    split; [reflexivity|]. apply in_map_iff. exists (w,s,v,(zs,z)). exact (conj eq_refl InTable).
+Qed.
+
 Theorem builder_after_save : forall own h saved rs t M a g w s v ys x rs' t' N g' f full answer
     B ds L G budget St e,
   NativeKernelLinear.builder_at M a ds L G budget St ->
@@ -57,18 +94,11 @@ Proof.
   assert (KeysOf : map fst (rows t) = map Keys.enc_key (map key_of xt))
     by (rewrite (shown_order _ _ _ _ Shown),Names; apply Keys.value_rows_keys).
   pose proof (Keys.value_keys_fit _ _ _ _ Tables) as Valid.
-  pose proof (Keys.sorted_rows _ _ (proj1 Order)) as Increasing.
-  pose proof (sorted_keys _ Valid Increasing) as Sorted. rewrite <- KeysOf in Sorted.
   destruct Saved as (j & made & Eq & Store).
   destruct (Position _ _ _ (f_equal Normal Eq)) as (ks & ms & Search & Typed).
   destruct made.
-  - pose proof (typed_position _ _ _ _ _ _ Search Typed Sorted) as Missing.
-    assert (Absent : Linear.find_value (Linear.svalues St) w s v = None).
-    { destruct (Linear.find_value _ _ _ _) as [old|] eqn:Found; [|reflexivity].
-      destruct (proj2 (proj2 Order) _ _ _ _ Found) as (zs & z & InTable).
-      exfalso. apply Missing. rewrite KeysOf. apply in_map_iff. exists (w,s,v).
-      split; [reflexivity|]. apply in_map_iff. exists (w,s,v,(zs,z)). exact (conj eq_refl InTable). }
-    pose proof (typed_rank ks (w,s,v) t ms j _ Search Typed KeysOf Good Valid Increasing) as Rank.
+  - destruct (cache_position St xt t w s v j false ks ms Order KeysOf Good Valid Search Typed)
+      as [Absent Rank].
     pose proof (Keys.parts_value _ _ _ _ _ _ _ _ _ _ _ _ _ Parts Absent Expr
         (proj1 Good) (proj2 Good) Rows Fit Described TypeOk) as Inserted.
     pose proof (Keep (S gen) _ _ _ _ _ _ _ Inserted) as After.
@@ -77,17 +107,8 @@ Proof.
     unfold assign in Put. change (root (values_field a)) with a in Put. rewrite At,Names in Put.
     unfold enc_builder in After. rewrite NativeCxxMaps.map_insert_at in After.
     injection Put as <-. exact After.
-  - destruct Search as [node Walk].
-    pose proof (typed_position _ _ _ _ _ _ Walk Typed Sorted) as Key.
-    rewrite KeysOf,nth_error_map,nth_error_map in Key.
-    destruct (nth_error xt j) as [[[[w' s'] t0] [zs z]]|] eqn:Here; [|discriminate Key].
-    assert (Row : nth_error (map key_of xt) j = Some (w',s',t0))
-      by (rewrite nth_error_map,Here;reflexivity).
-    assert (Same : Keys.enc_key (w',s',t0) = Keys.enc_key (w,s,v))
-      by exact (f_equal (fun x => match x with Some v => v | None => VUnit end) Key).
-    apply encoded_key_identity in Same; [|exact (every_nth _ _ _ _ _ Valid Row)|exact Good].
-    injection Same as -> -> ->.
-    destruct (proj1 (proj2 Order) _ _ _ _ _ (nth_error_In _ _ Here)) as (old & Found & _).
+  - destruct (cache_position St xt t w s v j true ks ms Order KeysOf Good Valid Search Typed)
+      as (zs & z & old & _ & Found & _).
     pose proof (Keys.parts_value_kept _ _ _ _ _ _ _ _ _ _ _ _ Parts Found Described TypeOk) as Kept.
     pose proof (Keep gen _ _ _ _ _ _ _ Kept) as After.
     destruct Store as (_ & _ & _ & -> & _).

@@ -1,5 +1,8 @@
 From CppL Require NativeUnrTableBuildRunFinish.
-Print Assumptions NativeUnrTableBuildRunFinish.failed_value
+Print Assumptions NativeUnrTableBuildRunFinish.failed_value_with
+  NativeUnrTableBuildRunFinish.failed_value
+  NativeUnrTableBuildRunFinish.stored_value_with
   NativeUnrTableBuildRunFinish.stored_value
   NativeUnrTableBuildRunFinish.wrap_failure
+  NativeUnrTableBuildRunFinish.finish_terms_with
   NativeUnrTableBuildRunFinish.finish_terms.

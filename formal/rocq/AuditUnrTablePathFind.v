@@ -11,8 +11,10 @@ Print Assumptions NativeUnrTablePathFind.inserted_keys
   NativeUnrTablePathFind.builder_values
   NativeUnrTablePathFind.values_depth
   NativeUnrTablePathFind.values_after_prefix
+  NativeUnrTablePathFind.values_find_ordered
   NativeUnrTablePathFind.values_find
   NativeUnrTablePathFind.lookup_segment
+  NativeUnrTablePathFind.values_segment_ordered
   NativeUnrTablePathFind.values_segment
   NativeUnrTablePathFind.resume_read
   NativeUnrTablePathFind.member_read

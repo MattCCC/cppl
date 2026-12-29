@@ -68,6 +68,8 @@ Local Abbreviation local_heap a M n f w s v :=
 Local Abbreviation local_stack n f v k K :=
   (prepared_stack f (key_cell v f) (division_stack n k K)).
 
+From CppL Require NativeKernelLinearValueModel.
+
 Definition waiting_terms i own origin first k K M n a term ty ds limits G r St x w s B m cq gq t :=
   exists budget N f v poly d policy tau es events last,
     let key := key_cell v f in let L := local_heap a N n f w s v in
@@ -77,6 +79,7 @@ Definition waiting_terms i own origin first k K M n a term ty ds limits G r St x
     let dest := at_host i tau own last cmd F in
     r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
     NativeKernelTrees.term_fits v /\ v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+    Linear.find_value (Linear.svalues St) w s v = None /\
     Syntax.int_ty_ok w s = true /\ poly = Normalize.read w s v /\ fst poly <> [] /\
     NativeKernelLinear.polynomial_fits w s poly /\ NativeCxxLogic.below d L /\
     retained a M L /\ NativeKernelLinear.builder_at L a ds limits G budget St /\
@@ -87,7 +90,7 @@ Definition waiting_terms i own origin first k K M n a term ty ds limits G r St x
 
 (* A return exposes the expression's own ordered table. Its cache entry
    and the copy in the caller can have different physical locations. *)
-Definition value_closed i own origin first k K M n a ds limits G r St cq gq :=
+Definition value_closed i own origin first k K M n a ds limits G r St x w s cq gq :=
   exists policy tau R c result,
     value_replied i policy own origin first tau k K R c result /\
     n <= c /\ NativeKernelLinearMembers.moved a M R /\ NativeKernelLinear.level_at R a r /\
@@ -95,6 +98,7 @@ Definition value_closed i own origin first k K M n a ds limits G r St cq gq :=
       exists rs z full dc fresh U X mx xt,
         result = Normal (successful rs z) /\ natural_table T_terms full dc 0 fresh (map fst rs) /\
         rows fresh = enc_terms rs /\ rows_fit rs /\ fits_wide z /\
+        NativeKernelLinearMembers.value_good ds limits G St x w s (enc_expression rs z) U /\
         NativeKernelLinear.builder_at R a ds limits G r U /\
         (NativeUnrTablePathCoverage.accounted St -> NativeUnrTablePathCoverage.accounted U) /\
         NativeUnrTablePathCoverage.value_growth 1 St U /\ cache_link a R X mx cq gq xt /\
@@ -113,7 +117,7 @@ Theorem value_open_width : forall i sigma own h k K M n a term ty ds limits G r 
   fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
   cache_link a M B m cq gq t ->
   NativeUnrTablePathCoverage.cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
-  value_closed i own origin first k K M n a ds limits G r St cq gq \/
+  value_closed i own origin first k K M n a ds limits G r St x w s cq gq \/
   waiting_terms i own origin first k K M n a term ty ds limits G r St x w s B m cq gq t.
 Proof.
   intros i sigma own h k K M n a term ty ds limits G r St x w s B m op part cq gq t extra
@@ -132,16 +136,16 @@ Proof.
       split; [exact Price|]. split; [now rewrite Same|exact (conj Run End)].
     + split; [exact Later|]. split; [exact (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder)|].
       split; [exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)|].
-      destruct Done as [Fail|[Raised|(rs & z & full & dc & fresh & Eq & Table & Rows & Sizes & Wide)]].
+      destruct Done as [Fail|[Raised|(rs & z & full & dc & fresh & Eq & Table & Rows & Sizes & Wide & Value)]].
       * now left.
       * now right;left.
       * right;right. exists rs,z,full,dc,fresh,St,B,m,t.
         split; [exact Eq|]. split; [exact Table|]. split; [exact Rows|]. split; [exact Sizes|].
-        split; [exact Wide|]. split; [exact Builder|]. split; [auto|].
+        split; [exact Wide|]. split; [exact Value|]. split; [exact Builder|]. split; [auto|].
         split; [exact (proj2 (NativeUnrTablePathCoverage.growth_same 1 St))|].
         split; [exact Link|]. split; [auto|]. split; [auto|reflexivity].
   - destruct Miss as (budget & N & f & v & d & plan & tau & point & fs & es & last & prefix & site &
-      -> & Took & Later & KeyBound & VFit & Norm & _ & _ & _ & Cost & (before & Paid & Physical) &
+      -> & Took & Later & KeyBound & VFit & Norm & Missing & _ & _ & _ & Cost & (before & Paid & Physical) &
       Run & End & Current & Linked & Key & Normalized).
     set (key := key_cell v f) in *.
     set (L := local_heap a N n f w s v) in *.
@@ -184,7 +188,7 @@ Proof.
            right. exists budget,N,f,v,(mono::ms,z),b,policy,next_policy,((prefix ++ es) ++ ns),
              ((before ++ fs) ++ events),final.
            split; [reflexivity|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
-           split; [lia|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact OK|].
+           split; [lia|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Missing|]. split; [exact OK|].
            split; [symmetry;exact Poly|]. split; [discriminate|]. split; [exact Items|].
            split; [exact Low|]. split; [exact Keep|]. split; [exact Current|]. split; [exact Linked|].
            split; [exact Key|]. split; [exact Normalized|]. split; [exact TyNow|].
@@ -239,6 +243,15 @@ Proof.
         split; [exact Eq|]. split; [exact Table|]. split; [reflexivity|]. split; [constructor|].
         split; [exact (NativeKernelLinearSteps.twrap_wide w s z OK
           (NativeKernelLinearSteps.residue_wide _ _ _ OK (proj1 (proj2 Items))))|].
+        split.
+        { split; [exact OK|]. exists [],z', (Linear.enone z').
+          split; [reflexivity|]. split; [split; [constructor|split; [constructor|reflexivity]]|].
+          split; [constructor|]. split.
+          - exact (NativeKernelLinearSteps.twrap_wide w s z OK
+              (NativeKernelLinearSteps.residue_wide _ _ _ OK (proj1 (proj2 Items)))).
+          - exists 1. intros [|l] Depth; [lia|].
+            exact (NativeKernelLinearValueModel.value_constant_model _ _ _ _ _ _ _ _ _
+              Norm Missing l z Poly). }
         split; [exact (Restore _ Model)|].
         split.
         { intros [Cons Accounts]. split; [apply LinearConsistency.consistent_value; [exact Cons|]|exact Accounts].
@@ -269,7 +282,7 @@ Corollary value_open : forall i sigma own h k K M n a term ty ds limits G r St x
   fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
   cache_link a M B m cq gq t ->
   NativeUnrTablePathCoverage.cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
-  value_closed i own origin first k K M n a ds limits G r St cq gq \/
+  value_closed i own origin first k K M n a ds limits G r St x w s cq gq \/
   waiting_terms i own origin first k K M n a term ty ds limits G r St x w s B m cq gq t.
 Proof.
   intros i sigma own h k K M n a term ty ds limits G r St x w s B m op part cq gq t extra

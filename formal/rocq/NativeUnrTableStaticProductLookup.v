@@ -47,7 +47,8 @@ From CppL Require Import NativeUnrTableStaticProductRanges NativeUnrTableCache N
 From CppL Require NativeKernelOrderedTableCopy NativeKernelLinearMembers NativeKernelLinearLevels.
 From CppL Require Import NativeUnrTableBuildEntry NativeUnrTableBuildText
   NativeUnrTableStaticProductEntry NativeUnrTableStaticProductHeader.
-From CppL Require NativeUnrTableBirth Normalize NativeUnrTableBuildPrefixExit.
+From CppL Require NativeUnrTableBirth Normalize NativeUnrTableBuildPrefixExit Linear LinearConsistency
+  NativeKernelLinearConstraints.
 Import BodySteps.
 Local Opaque NativeUnrMarks.table_here NativeUnrMarks.declared_class NativeUnrMarks.table_entry
   NativeUnrMarks.given_here NativeUnrMarks.iterator_here NativeCxxInteger.convert.
@@ -61,6 +62,7 @@ Definition operand_miss i u origin initial own k K M n a arg ty ds limits G r St
     let dest := at_host i tau own last tail F in
     r = S budget /\ took_level a M r N /\ S (S n) <= f /\ S key <= d /\
     NativeKernelTrees.term_fits v /\ v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+    Linear.find_value (Linear.svalues St) w s v = None /\
     through_call i origin (table_reply i u) prefix from_site /\ client_at i point from_site /\
     physical_path point fs dest /\ requests fs = requests es /\
     (exists before, requests before = requests prefix /\
@@ -93,7 +95,8 @@ Lemma lookup_operand_width : forall i u sigma own h k K M n a arg ty ds limits G
     (early_value result \/ (exists e, result = Thrown e) \/
        exists rs z full dc fresh,
          result = Normal (successful rs z) /\ natural_table T_terms full dc 0 fresh (map fst rs) /\
-         rows fresh = enc_terms rs /\ rows_fit rs /\ fits_wide z)) \/
+         rows fresh = enc_terms rs /\ rows_fit rs /\ fits_wide z /\
+         NativeKernelLinearMembers.value_good ds limits G St x w s (enc_expression rs z) St)) \/
   operand_miss i u origin (at_host i sigma own h cmd K) own k K M n a arg ty ds limits G r St x w s B m cq gq t.
 Proof.
   intros i u sigma own h k K M n a arg ty ds limits G r St x w s A B m op j cq gq t
@@ -123,12 +126,12 @@ Proof.
       refine (conj eq_refl (conj Prefix (conj LinkedAt (conj Walk (conj (eq_trans Free (eq_sym No)) _))))).
       exists (before ++ head). split; [exact Price0|]. intros O F T. exact (physical_join _ _ _ _ _ (Physical O F T) Walk).
     + destruct Progress as (plan & tau & full & physical & res & g & d & answer & first & prefix &
-        _ & _ & _ & Key & Finish & _ & Decision &
-        [(index & es & fs & last & _ & _ & _ & _ & Path & Price & Run & End & Current & Link & Value & Normal)|
+        _ & _ & _ & Key & Finish & _ & Decision & Model &
+        [(index & es & fs & last & _ & _ & Next & _ & Path & Price & Run & End & Current & Link & Value & Normal)|
          (result & Equal & Last & Success)]).
-      * right. unfold operand_miss. eexists budget,N,f,v,d,plan,tau,_,fs,es,last,(pre ++ head),_.
+      * rewrite Next in Model. right. unfold operand_miss. eexists budget,N,f,v,d,plan,tau,_,fs,es,last,(pre ++ head),_.
         refine (conj eq_refl (conj Took (conj Later (conj (Nat.le_trans _ _ _ Key Finish)
-          (conj V (conj Norm (conj Prefix (conj LinkedAt (conj Path (conj Price (conj _ (conj Run (conj End (conj Current (conj Link (conj Value Normal)))))))))))))))).
+          (conj V (conj Norm (conj Model (conj Prefix (conj LinkedAt (conj Path (conj Price (conj _ (conj Run (conj End (conj Current (conj Link (conj Value Normal))))))))))))))))).
         exists (before ++ head). split; [exact Price0|]. intros O F T. exact (physical_join _ _ _ _ _ (Physical O F T) Path).
       * destruct Last as (es & fs & final & _ & Walk & Price & Run & End & Charge).
         left. exists plan,((pre ++ head) ++ es),tau,d,result,final.
@@ -142,7 +145,20 @@ Proof.
            destruct (operand_header i M N n a ds limits G budget St f w s v g B m
              (operation full) (asked full) t _ res d out Early Later Builder Took Decision)
              as (rs & z & copy & dc & fresh & -> & Table).
-           exists rs,z,copy,dc,fresh. exact (conj eq_refl Table).
+           exists rs,z,copy,dc,fresh. split; [reflexivity|].
+           destruct Table as (Natural & Rows & Sizes & Wide).
+           split; [exact Natural|]. split; [exact Rows|]. split; [exact Sizes|]. split; [exact Wide|].
+           rewrite Equal in Model.
+           destruct Model as (ys & k0 & e & Eq & Found & Same & FitRows & FitZ).
+           assert (Expr : enc_expression rs z = enc_expression ys k0).
+           { exact (f_equal (fun r => match r with RVal (VExp _ _ _ a) => a | _ => VUnit end) Eq). }
+           split.
+           { pose proof (NativeKernelLinearConstraints.builder_state_fits _ _ _ _ _ _ _ Builder) as SF.
+             apply SF in Found. exact Found. }
+           exists ys,k0,e. split; [exact Expr|]. split; [exact Same|].
+           split; [exact FitRows|]. split; [exact FitZ|].
+           exists 1. intros [|l] Depth; [lia|]. apply LinearConsistency.value_recorded.
+           rewrite <- Norm. exact Found.
         -- right. left. exists e. reflexivity.
 Qed.
 
@@ -173,9 +189,17 @@ Corollary lookup_operand : forall i u sigma own h k K M n a arg ty ds limits G r
 Proof.
   intros i u sigma own h k K M n a arg ty ds limits G r St x w s A B m op j cq gq t
     cmd origin At Builder Read Apart Fit TypeAt Other OK Linked.
-  exact (lookup_operand_width i u sigma own h k K M n a arg ty ds limits G r St x w s
+  destruct (lookup_operand_width i u sigma own h k K M n a arg ty ds limits G r St x w s
     A B m op j cq gq t At Builder Read Apart Fit TypeAt Other
-    (NativeKernelLinearValues.int_ty_ok_width w s OK) Linked).
+    (NativeKernelLinearValues.int_ty_ok_width w s OK) Linked)
+    as [(policy & events & tau & d & result & final & Later & Run & End & Price & Path & Answer)|Miss].
+  2: { now right. }
+  left. exists policy,events,tau,d,result,final.
+  split; [exact Later|]. split; [exact Run|]. split; [exact End|]. split; [exact Price|]. split; [exact Path|].
+  destruct Answer as [Early|[Raised|(rs & z & full & dc & fresh & Eq & Table & Rows & Sizes & Wide & _)]].
+  - now left.
+  - now right; left.
+  - right;right. exists rs,z,full,dc,fresh. exact (conj Eq (conj Table (conj Rows (conj Sizes Wide)))).
 Qed.
 
 

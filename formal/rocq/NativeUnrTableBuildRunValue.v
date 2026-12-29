@@ -71,12 +71,27 @@ From CppL Require Import NativeUnrTableBuildRunFinish NativeUnrTableBuildRunLoop
   NativeUnrTableBuildFactorResult NativeUnrTableBuildFactorResponse
   NativeUnrTableVariableInvocation NativeUnrTableVariableResult NativeUnrTablePathBorrow
   NativeUnrTablePathCoverage NativeUnrTablePathReturn NativeUnrTablePathGuard.
-From CppL Require NativeKernelLinearValueModel NativeUnrTablePathValue.
+From CppL Require NativeKernelLinearValueModel NativeUnrTablePathValue NativeKernelLinearVariable.
 Module P := NativeUnrTablePathValue.
 Local Abbreviation progress_at ds L G prior w s ms :=
   (NativeKernelLinearValueModel.gathered (signature_of ds) (body_of ds) G (S (max_term_depth L))
     prior w s ms).
 
+
+Definition value_waiting i origin first own k K M n a term ty ds limits G r St x w s
+    slot gen cq gq A method part xc xg rc rg :=
+  exists budget N f v poly d,
+    let key := key_cell v f in let L := local_heap a N n f w s v in
+    let F := expression_stack d (local_stack n f v k K) in
+    r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
+    NativeKernelTrees.term_fits v /\
+    v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+    Linear.find_value (Linear.svalues St) w s v = None /\ Syntax.int_ty_ok w s = true /\
+    poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
+    NativeKernelLinear.builder_at L a ds limits G budget St /\
+    fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
+    recursive_factor i origin first own F n a term ty f key d (prepared_exit n) w s poly
+      ds limits G budget St slot gen cq gq A method part xc xg rc rg.
 
 (* An invocation either returns to its caller, including unwind, or reaches
    the selection of a conversion or a first division in a nested variable. *)
@@ -94,18 +109,10 @@ Theorem value_progress_width : forall i sigma own h k K M n a term ty ds limits 
   fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
   cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
   cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
-  value_result i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
-  (exists budget N f v poly d,
-    let key := key_cell v f in let L := local_heap a N n f w s v in
-    let F := expression_stack d (local_stack n f v k K) in
-    r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
-    NativeKernelTrees.term_fits v /\
-    v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
-    poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
-    NativeKernelLinear.builder_at L a ds limits G budget St /\
-    fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
-    recursive_factor i origin first own F n a term ty f key d (prepared_exit n) w s poly
-      ds limits G budget St slot gen cq gq A method part xc xg rc rg).
+  value_result_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+    i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
+  value_waiting i origin first own k K M n a term ty ds limits G r St x w s
+    slot gen cq gq A method part xc xg rc rg.
 Proof.
   intros * Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max.
   destruct (value_open_width i sigma own h k K M n a term ty ds limits G r St x w s
@@ -115,14 +122,14 @@ Proof.
     exists policy,tau,R,c,result. split; [exact Exit|]. split; [exact Later|]. split; [exact Moved|].
     split; [exact Level|]. destruct Outcome as [Bad|[Raised|Good]]; [now left|now right;left|right;right].
     destruct Good as (rs & z & full & dc & fresh & U & X' & mx' & xt' & Eq & Natural & Rows & Sizes &
-      Wide & Model & Now & Growth & Link & Var & Range & Same).
+      Wide & Value & Model & Now & Growth & Link & Var & Range & Same).
     exists rs,z,full,dc,fresh,U,D,m,vt,B,tree,X',mx',xt',C,mc,ct.
     split; [exact Eq|]. split; [exact Natural|]. split; [exact Rows|]. split; [exact Sizes|].
-    split; [exact Wide|]. split; [exact Model|]. split; [exact (Now Account)|]. split; [exact Growth|].
+    split; [exact Wide|]. split; [exact Value|]. split; [exact Model|]. split; [exact (Now Account)|]. split; [exact Growth|].
     split; [exact (Var _ _ _ _ _ Vars)|]. split; [exact Table|]. split; [exact Low|].
     split; [exact (eq_trans Same Div)|]. exact (conj Link (Range _ _ _ _ _ Ranges)). }
   destruct Waiting as (budget & N & f & v & poly & d & base & tau & es & events & last &
-    -> & Took & Early & Later & KeyBound & VFit & Norm & OK & Read & Nonempty & Poly & Below &
+    -> & Took & Early & Later & KeyBound & VFit & Norm & Missing & OK & Read & Nonempty & Poly & Below &
     (_ & RangeL & VarL & _ & DivL) & Current & Link & Key & Saved & Ty & Walk & Price & Through & Here).
   destruct poly as [[|[fs cf] ms] z]; [now destruct Nonempty|].
   set (poly := (((fs,cf)::ms,z) : Normalize.poly)) in *.
@@ -149,7 +156,8 @@ Proof.
   end.
   { intros Pending. exists budget,N,f,v,poly,d.
     split; [reflexivity|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
-    split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Read|].
+    split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|].
+    split; [exact Missing|]. split; [exact OK|]. split; [exact Read|].
     split; [exact Nonempty|]. split; [exact Poly|]. split; [exact Current|].
     exact (conj Key (conj Saved Pending)). }
   destruct (NativeKernelLinearMembers.builder_cell ds limits G L a budget St Current) as [old Look].
@@ -184,7 +192,8 @@ Proof.
          destruct (no_store i plan rho own ret (local_stack n f v k K) origin first Q d w s poly
            tag ys 0 env status End Fail) as [c Path].
          rewrite Eq in Path.
-         exact (failed_value i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
+         exact (failed_value_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+           i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
            f N w s v plan rho Q c answer Early Later (cache_time _ _ _ _ _ _ _ _ _ _ _ Path)
            Start Took Moved Level Path Why). }
     destruct (Done eq_refl) as (ix & U & full & t & D' & m' & vt' & B' & tree' & X' & mx' & xt' &
@@ -208,12 +217,22 @@ Proof.
       change ((fs,cf)::ms = [(parts,1%Z)]) in Shape. change (z = 0%Z) in Zero.
       injection Shape as E1 E2 E3. subst parts cf ms z.
       rewrite <- Read. exists ix. exact (conj Found eq_refl). }
-    exact (stored_value i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
+    refine (stored_value_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+      i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
       f N w s v policy final Q R c [(ix,1%Z)] 0 U D' m' vt' B' tree' C' mc' ct' treeX stored
       (term_image mx' t) answer (Linear.evar ix) Early Later Time Start Took
       ltac:(destruct (proj1 (proj1 Record)) as [cl ->];now apply NativeKernelLinearMembers.moved_step)
       New Good Growth ltac:(unfold fits_wide;lia) Desc Var Table' Low' Div' Range Path Record
-      (fun y Eq => Store y Eq Desc)).
+      (fun y Eq => Store y Eq Desc) _).
+    intro RowFit. split; [exact OK|]. exists [(ix,1%Z)],0%Z,(Linear.evar ix).
+    split; [reflexivity|]. split; [exact (NativeKernelLinearVariable.evar_same ix)|].
+    split; [exact RowFit|]. split; [unfold fits_wide;lia|].
+    destruct (NativeKernelLinearValueModel.single_shape _ _ _ One) as [Shape Zero].
+    change ((fs,cf)::ms = [(parts,1%Z)]) in Shape. change (z = 0%Z) in Zero.
+    injection Shape as E1 E2 E3. subst parts cf ms z.
+    exists (S l). intros [|l'] Enough; [lia|].
+    exact (NativeKernelLinearValueModel.value_single_model _ _ _ _ _ _ _ _ _ Norm Missing l'
+      fs U ix (eq_sym Read) (Invoke l' ltac:(lia))).
   - replace (first_route poly d) with (Some (term_locations d 1 (List.length ms))) in Text
       by (unfold first_route;cbn [poly fst snd] in One |- *;now rewrite One).
     destruct (run_loop i origin first own F n a term ty f key d ret w s poly
@@ -233,18 +252,20 @@ Proof.
          destruct (failed_terms i plan rho own ret (local_stack n f v k K) origin first Q d w s poly
            tag ys 0 env (Nat.eqb w 0) status Exit Fail) as [c Path].
          rewrite Eq in Path.
-         exact (failed_value i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
+         exact (failed_value_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+           i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
            f N w s v plan rho Q c answer Early Later (cache_time _ _ _ _ _ _ _ _ _ _ _ Path)
            Start Took Moved Level Path Why). }
     destruct (Done eq_refl) as (U & full & t & ts & D' & m' & vt' & B' & tree' & X' & mx' & xt' &
       C' & mc' & ct' & New & Good & Growth & Natural & Held & Gather & Var & Table' & Low' & Div' &
       Cache' & Range).
     destruct (Preserve Q Moved) as (Key' & Saved' & Ty').
-    exact (finish_terms i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
+    exact (finish_terms_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+      i own origin first k K M n a ds limits G budget St slot gen cq gq xc xg rc rg
       f N w s v term ty d poly tag ys extra plan rho Q U D' m' vt' B' tree' X' mx' xt' C' mc' ct'
       full 0 t ts Ow Fit Early Later eq_refl Start Took Moved Bound New Account Good Growth
       Ty' Away OK Room Max VFit Key' Saved' Read Nonempty Poly One Natural Held Gather Var Table'
-      Low' Div' Cache' Range Exit).
+      Low' Div' Cache' Range Exit (fun _ _ Use => Use x Norm Missing)).
 Qed.
 
 Corollary value_progress : forall i sigma own h k K M n a term ty ds limits G r St x w s
@@ -261,18 +282,10 @@ Corollary value_progress : forall i sigma own h k K M n a term ty ds limits G r 
   fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
   cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
   cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
-  value_result i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
-  (exists budget N f v poly d,
-    let key := key_cell v f in let L := local_heap a N n f w s v in
-    let F := expression_stack d (local_stack n f v k K) in
-    r = S budget /\ took_level a M r N /\ a < n /\ S (S n) <= f /\ S key < d /\
-    NativeKernelTrees.term_fits v /\
-    v = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
-    poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
-    NativeKernelLinear.builder_at L a ds limits G budget St /\
-    fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
-    recursive_factor i origin first own F n a term ty f key d (prepared_exit n) w s poly
-      ds limits G budget St slot gen cq gq A method part xc xg rc rg).
+  value_result_with (NativeKernelLinearMembers.value_good ds limits G St x w s)
+    i own origin first k K M n a ds limits G r St slot gen cq gq xc xg rc rg \/
+  value_waiting i origin first own k K M n a term ty ds limits G r St x w s
+    slot gen cq gq A method part xc xg rc rg.
 Proof.
   intros * Ow Fit At Start Account Input Apart Size TypeAt Away OK Vars Table Low Div Cache Ranges Room Max.
   exact (value_progress_width i sigma own h k K M n a term ty ds limits G r St x w s

@@ -1,3 +1,4 @@
 From CppL Require NativeUnrTableBuildCacheModel.
 Print Assumptions NativeUnrTableBuildCacheModel.shown_order
+  NativeUnrTableBuildCacheModel.cache_position
   NativeUnrTableBuildCacheModel.builder_after_save.

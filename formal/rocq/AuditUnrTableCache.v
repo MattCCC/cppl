@@ -8,4 +8,6 @@ Print Assumptions NativeUnrTableCache.cache_site
   NativeUnrTableCache.cache_return
   NativeUnrTableCache.cache_checked
   NativeUnrTableCache.cache_selected
+  NativeUnrTableCache.read_position
+  NativeUnrTableCache.inspect_cache_ordered
   NativeUnrTableCache.inspect_cache.
