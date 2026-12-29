@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableCopyReceipt.
+Print Assumptions NativeUnrTableCopyReceipt.taken_terms
+  NativeUnrTableCopyReceipt.placed_copy
+  NativeUnrTableCopyReceipt.acquire_prepared
+  NativeUnrTableCopyReceipt.begin_committed
+  NativeUnrTableCopyReceipt.copied_argument
+  NativeUnrTableCopyReceipt.carried_header
+  NativeUnrTableCopyReceipt.installed_owner
+  NativeUnrTableCopyReceipt.copy_on_run.
