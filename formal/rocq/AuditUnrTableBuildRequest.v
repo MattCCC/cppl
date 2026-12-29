@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildRequest.
+Print Assumptions NativeUnrTableBuildRequest.false_calls
+  NativeUnrTableBuildRequest.false_complete
+  NativeUnrTableBuildRequest.proposition_invoked.
