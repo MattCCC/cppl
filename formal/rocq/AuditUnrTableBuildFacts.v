@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildFacts.
+Print Assumptions NativeUnrTableBuildFacts.enter_facts
+  NativeUnrTableBuildFacts.builder_turn
+  NativeUnrTableBuildFacts.dispatch_builder.
