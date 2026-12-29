@@ -89,8 +89,14 @@ reject reference_local 'does not satisfy its contract' \
 # SPEC: COVERAGE-048, EDGECASE-045
 reject volatile_local 'not modeled' \
     'verified unsigned f(unsigned x) ensures (result == x) { volatile unsigned y = x; return y; }'
-reject pointer_local 'not modeled' \
-    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned* p = &y; return y; }'
+# A pointer to one local is followed to it, so a write through it is the
+# local's; a pointer formed any other way is not modeled.
+reject pointer_local 'does not satisfy its contract' \
+    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned* p = &y; *p = 0u; return y; }'
+reject pointer_to_pointer_local 'not modeled' \
+    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned* p = &y; unsigned** q = &p; return y; }'
+reject null_pointer_local 'not modeled' \
+    'verified unsigned f(unsigned x) ensures (result == x) { unsigned y = x; unsigned* p = nullptr; return y; }'
 # SPEC: ARITH-008, COVERAGE-007
 # Initializing an int from an unsigned owes that the value fits, whether or not
 # the local is read; assigning a wider unsigned reduces it, so the false
