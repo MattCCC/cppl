@@ -310,7 +310,7 @@ Proof.
   destruct (variables_emplace i plan sigma own h k K M c a D m slot gen vt addr idx ix w s u []
     op part TReturn [] budget fields At Link Builder Key Index Fit Budget Good)
     as (g & marks & earlier & notes & res & d & policy & qs & last & extra & N & f & r & es & tau &
-      saved & final & vt' & physical & version & events & clock & Map & Split & Result & Script & Out & Le &
+      saved & final & vt' & physical & version & events & clock & Map & Split & Result & Script & _ & _ & Out & Le &
       Cost & Paid & Change & Written & Steps & Equal & InvokeCall & Back & Marked & Next & Run & Safe &
       Price & Nonempty & More).
   exists policy,es,tau,saved,N,f,r,final,vt',physical,events.

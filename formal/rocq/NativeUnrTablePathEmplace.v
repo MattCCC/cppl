@@ -271,6 +271,8 @@ Theorem variables_emplace : forall i plan sigma own h k K M c
     map_at T_variables (rows vt) vg (State M c) p /\
     marks = earlier ++ noting ns /\ search_result ks (eq (Some kv)) vt earlier res /\
     script ks (cells vt) earlier qs last /\
+    taken_script (actual i) policy M (List.length (cells vt)) p key vg c qs last d /\
+    wanted (notes_of marks) = extra /\
     NativeUnrTableTurns.outside c f plan policy /\ c <= f /\
     request_suffix trace extra (requests es) /\ NativeUnrTableStack.charged (actual i) r (requests es) /\
     variable_result (actual i) M a addr vt kv ix vg res d extra N f r /\
@@ -327,6 +329,7 @@ Proof.
   exists vg,marks,earlier,notes,res,d,policy,qs,last,extra,N,f,answer,(Action Control :: ns),tau,saved,
     final,vt',physical,version,events,clock.
   split; [exact Map|]. split; [exact Split|]. split; [exact Result|]. split; [exact Script|].
+  split; [exact Taken|]. split; [exact CostNotes|].
   split; [exact Out|]. split; [exact Le|]. split; [exact Cost|]. split; [exact (Paid _ Cost)|].
   split; [exact Change|]. split; [exact Written|]. split; [exact Full|].
   split; [exact Equal|]. split; [exact Invoke|]. split; [exact Back|].
@@ -383,7 +386,7 @@ Proof.
     a D m slot gen vt addr idx ix w s u C op part resume stack r fields
     At Input Builder Key Index Fit Budget Good)
     as (vg & marks & earlier & notes & res & d & policy & qs & last & extra & N & f & answer & es & tau &
-      saved & final & vt' & physical & version & events & clock & Map & Split & Result & Script & Out & Le &
+      saved & final & vt' & physical & version & events & clock & Map & Split & Result & Script & _ & _ & Out & Le &
       Cost & Paid & Change & Written & Steps & Equal & Invoke & Back & Marked & Next & Cursor & Safe & Price & Nonempty & More).
   pose proof (result_writes _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change) as Put.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
