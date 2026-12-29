@@ -1,0 +1,245 @@
+From Stdlib Require Import List String Bool ZArith Arith Lia.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
+  NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelInterface NativeKernelLinearState NativeKernelOrderedTable
+  NativeUnrTarget NativeUnrMachine NativeUnrLibrary NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform
+  NativeUnrKernelMembers NativeUnrPlatforms NativeUnrBufferMachine NativeUnrTableLogic NativeUnrTableSearch
+  NativeUnrTablePicks NativeUnrTablePickedHost NativeUnrTableRangeSteps NativeUnrTableBuilder NativeUnrTableBirth
+  NativeUnrTableArguments NativeUnrTableClientPath NativeUnrTableRegistrationConstrain
+  NativeUnrTablePathStep NativeUnrTableBuildPrefix.
+From CppL Require NativeUnrSource NativeUnrRun NativeUnrMarks NativeUnrBufferEndpoint NativeUnrBufferHost
+  NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees Linear.
+Import BodySteps ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
+  NativeUnrMarks.table_entry NativeUnrMarks.given_here.
+From CppL Require Import NativeUnrTableBuildOperand NativeUnrTableBuildAdmission NativeUnrTableBuildFacts NativeUnrTableBuildSystem
+  NativeUnrTableBuildBoundsReturn NativeUnrTableIndexGuard NativeUnrTableExecution
+  NativeUnrTableRegistrationHost NativeUnrTablePathOutcome NativeUnrTableBuildEntry NativeUnrTableCompared.
+From CppL Require NativeUnrTableStack NativeKernelLinearSystem NativeKernelLinearSystemMain.
+Local Abbreviation actual_plan i := (turn (actual i)).
+Local Abbreviation charged := NativeUnrTableStack.charged.
+Local Opaque NativeCxxInteger.convert.
+
+Definition system_code := Eval vm_compute in match kernel_function 465 with
+  | Some f => match fn_body f with Some (STry (SBlock b) _) => b | _ => SSkip end
+  | _ => SSkip end.
+Definition system_main pc goal pl n :=
+  NativeUnrSource.exec_stmt kernel_names kernel_global kernel_layout kernel_tables
+    NativeUnrRun.kernel_marks NativeUnrTableBuilder.builder_scope arithmetic_kind None
+    (builder_env pc pl (at_cell (S n)) goal (at_cell n)) system_code (fun _ => done CNext).
+Definition system_reply (ret : control -> command) :=
+  forall v, ret (CReturn v) = Leave (Leave (Leave (Return v))).
+Definition system_stack handler n k K := Handler handler::Automatic (S n)::Automatic n::Caller k::K.
+Definition system_call pc rows goal pl locals :=
+  Invoke 9681 [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals].
+Definition system_cells M n rows locals := (S n,Cell 0 locals)::(n,Cell 0 rows)::M.
+Lemma start_system : forall E pc goal pl q f count sp offset len ds rev P limits k K M n,
+  let rows := VSpan sp offset len in let locals := VSpan q f count in
+  let c := system_call pc rows goal pl locals k in
+  NativeCxxLogic.below n M ->
+  fetch M pc = Some (enc_context ds rev) ->
+  fetch M goal = Some (enc_of_prop P) ->
+  fetch M pl = Some (enc_limits limits) ->
+  exists h ret, system_reply ret /\ (forall e, NativeCxxLogic.only_allocation e -> h e = None) /\
+    passage E [] (Running c K (State M n))
+    (Running (system_main pc goal pl n ret) (system_stack h n k K)
+      (State (system_cells M n rows locals) (S (S n)))).
+Proof.
+  intros * Low Context Goal Limits.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Goal Low) as GoalAt.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Limits Low) as LimitAt.
+  eexists. eexists. split;[|split].
+  3: { unfold c,system_call. apply pass_invoke;[vm_compute;reflexivity|].
+  let dec := eval vm_compute in (kernel_function 465) in
+  let code := match dec with Some ?f => f end in
+  assert (Decl : kernel_function 465 = Some code) by (vm_compute;reflexivity);
+  pose proof (NativeUnrRunWithin.entered_function 465 code 18%N
+    [RLoc pc;RVal rows;RLoc goal;RLoc pl;RVal locals] Decl) as Entry.
+  assert (Num : NativeUnrMarks.variant (NativeUnrMarks.mk_limit NativeUnrRun.kernel_marks) 465 18%N = 9681%positive)
+    by (vm_compute;reflexivity).
+  Local Opaque NativeUnrSource.declare_handed.
+  rewrite Num in Entry. unfold rows,locals in Entry |- *. rewrite Entry. clear Entry Decl. expose_source.
+  cbn [NativeUnrSource.bind_entry].
+  repeat lazymatch goal with |- context [NativeUnrMarks.spanning NativeUnrRun.kernel_marks ?code ?n] =>
+    let S := constr:(NativeUnrMarks.spanning NativeUnrRun.kernel_marks code n) in
+    let V := eval vm_compute in S in let Sp := fresh "Sp" in
+    assert (Sp : S = V) by (vm_compute;reflexivity);rewrite Sp;clear Sp
+  end.
+  Local Transparent NativeUnrSource.declare_handed. expose_source.
+  eapply pass_peek;[exact Context|reflexivity|expose_source]. apply pass_begin. expose_source.
+  eapply pass_peek;[cbn [born memory next];rewrite NativeCxxLogic.fetch_there by lia;exact Goal|reflexivity|expose_source].
+  eapply pass_peek;[cbn [born memory next];rewrite NativeCxxLogic.fetch_there by lia;exact Limits|reflexivity|expose_source].
+  apply pass_begin. expose_source. step_control. apply resting. }
+  - intros v. reflexivity.
+  - intros [] Alloc;reflexivity || discriminate Alloc.
+Qed.
+
+
+Definition depth_code := Eval vm_compute in match system_code with SSeq _ tail => tail | _ => SSkip end.
+Definition depth_main pc goal pl n :=
+  NativeUnrSource.exec_stmt kernel_names kernel_global kernel_layout kernel_tables
+    NativeUnrRun.kernel_marks NativeUnrTableBuilder.builder_scope arithmetic_kind None
+    (builder_env pc pl (at_cell (S n)) goal (at_cell n)) depth_code (fun _ => done CNext).
+Definition guard_next pc goal pl n :=
+  enter_tests pc pl (at_cell (S n)) goal (at_cell n).
+Lemma check_size : forall E pc goal pl M n d limits k K sp offset len,
+  fetch M (at_cell n) = Some (VSpan sp offset len) ->
+  fetch M pl = Some (enc_limits limits) ->
+  fits_size len -> limits_fit limits ->
+  len <= max_arithmetic_facts limits ->
+  passage E [] (Running (system_main pc goal pl n k) K (State M d))
+    (Running (depth_main pc goal pl n k) K (State M (S d))).
+Proof.
+  intros * Span Limits Size Fits Small.
+  set (limit := NativeCxxValue.member pl F_max_arithmetic_facts).
+  assert (Field : fetch M limit = Some (V_index (max_arithmetic_facts limits))).
+  { eapply NativeCxxLogic.fetch_member;[exact Limits|reflexivity]. }
+  expose_source. apply pass_order. intro digit. cbv beta.
+  bounds_arguments E digit [RVal (VInt (KU 64) (Z.of_nat len));RLoc limit].
+  - constructor;[intro cb|constructor;[intro cb|constructor]].
+    + expose_source.
+      apply pass_remember. expose_source.
+      assert (Mark : NativeUnrMarks.table_here NativeUnrRun.kernel_marks NativeUnrTableBuilder.builder_scope
+          (EId "facts" []) = false) by (vm_compute;reflexivity).
+      rewrite Mark. expose_source.
+      eapply pass_load;[exact Span|reflexivity|reflexivity|expose_source].
+      apply pass_unchanged;[reflexivity|apply resting].
+    + expose_source. apply resting.
+  - expose_source.
+    eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
+    destruct Fits as (_ & _ & _ & _ & Fit & _).
+    assert (L : fits_size (max_arithmetic_facts limits)) by (unfold fits_size;unfold fits_index in Fit;lia).
+    change (Z.max 64 32) with 64%Z.
+    rewrite (size_converted _ Size),(size_converted _ L).
+    rewrite (proj2 (Z.ltb_ge _ _) (proj1 (Nat2Z.inj_le _ _) Small)). apply resting.
+Qed.
+Lemma check_depth : forall E pc goal pl M n d limits k K,
+  fetch M pl = Some (enc_limits limits) ->
+  limits_fit limits ->
+  (Z.of_nat (max_term_depth limits) <> 4294967295)%Z ->
+  passage E [] (Running (depth_main pc goal pl n k) K (State M d))
+    (Running (guard_next pc goal pl n k) K (State M (S d))).
+Proof.
+  intros * Limits Fits OK.
+  set (limit := NativeCxxValue.member pl F_max_term_depth).
+  assert (Field : fetch M limit = Some (V_index (max_term_depth limits))).
+  { eapply NativeCxxLogic.fetch_member;[exact Limits|reflexivity]. }
+  expose_source. apply pass_order. intro digit. cbv beta.
+  bounds_arguments E digit [RLoc limit;RVal (VInt (KU 32) 4294967295)].
+  - constructor;[intro cb|constructor;[intro cb|constructor]].
+    + expose_source. apply resting.
+    + expose_source. apply pass_remember. expose_source. apply pass_unchanged;[reflexivity|apply resting].
+  - expose_source.
+    eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
+    destruct Fits as (_ & Fit & _).
+    change (Z.max 32 32) with 32%Z.
+    rewrite (NativeCxxInteger.convert_in_kind (KU 32) 4294967295 eq_refl).
+    assert (Good : NativeCxxInteger.in_kind (KU 32) (Z.of_nat (max_term_depth limits)) = true).
+    { unfold NativeCxxInteger.in_kind. unfold fits_index in Fit.
+      apply andb_true_iff. split; [apply Z.leb_le|apply Z.ltb_lt]; lia. }
+    rewrite (NativeCxxInteger.convert_in_kind _ _ Good),(proj2 (Z.eqb_neq _ _) OK).
+    apply resting.
+Qed.
+
+Lemma system_return : forall E h n k K ret M rows locals d result,
+  system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> h e = None) ->
+  (forall e, result = Thrown e -> NativeCxxLogic.only_allocation e) ->
+  passage E [] (ends (fun v => ret (CReturn v)) (system_stack h n k K)
+    (State (system_cells M n rows locals) d) result) (ends k K (State M d) result).
+Proof.
+  intros * Reply Handler Only. unfold system_stack,system_cells. destruct result as [v|e];cbn [ends].
+  - rewrite Reply. step_control. do 2 apply pass_leave. step_control. apply resting.
+  - refine (crossing E _ (Action Unwind) _ _ [] _ _ _).
+    + exact I.
+    + intros. cbn [step NativeUnrMachine.unwind]. rewrite (Handler e (Only e eq_refl)). reflexivity.
+    + do 2 apply pass_drop.
+      refine (crossing E _ (Action Unwind) _ _ [] _ _ _); [exact I|intros;reflexivity|apply resting].
+Qed.
+
+Local Abbreviation reached i := (reaches drawing reply event count (stepping i)).
+Theorem checked_system_invoked : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
+    q f sp before rest v t,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let start := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  ready i -> owed i -> fit (environment i) -> reached i old (begun i init) start ->
+  client_at i first start ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  List.length Fs <= max_arithmetic_facts limits ->
+  (Z.of_nat (max_term_depth limits) <> 4294967295)%Z ->
+  exists policy full tau held d result,
+    let target := (tau,ends k K (State M d) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    n < d /\ system_result ds limits G Fs P result /\ charged (actual i) result (requests full) /\
+    resumed_execution i init old start first policy full tau own held k K M d result /\
+    through_call i start (table_reply i policy) full target /\ client_at i final target.
+Proof.
+  intros * Ready Ow Fit Past Client (Contexts & rev & Context) (Fits & Limits)
+    (q' & f' & ty & head & tail & Arg & Len & Back & Size & Types) Origin Window Goal Valid Bound Facts
+    Small Depth.
+  pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
+  change (fetch M pc = Some (enc_context ds rev)) in Context.
+  change (fetch M pl = Some (enc_limits limits)) in Limits.
+  change (locals = VSpan q' f' (List.length G)) in Arg. unfold locals in Arg. injection Arg as <- <-.
+  destruct (start_system (actual i) pc goal pl q f (List.length G) sp (List.length before) (List.length Fs)
+    ds rev P limits k K M n Low Context Goal Limits) as (handler & ret & Reply & Catch & Entry).
+  set (F := system_stack handler n k K).
+  set (N := system_cells M n rows locals).
+  assert (Kept : forall p x, fetch M p = Some x -> fetch N p = Some x).
+  { intros p x Here. pose proof (NativeCxxLogic.fetch_root _ _ _ _ Here Low).
+    unfold N,system_cells. rewrite !NativeCxxLogic.fetch_there by lia. exact Here. }
+  assert (Rows : fetch N (at_cell n) = Some rows).
+  { unfold N,system_cells. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+    exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+  assert (Loc : NativeKernelLinearSystem.locals_span N (at_cell (S n)) G).
+  { exists q,f,ty,head,tail. split;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
+    exact (conj Len (conj (Kept _ _ Back) (conj Size Types))). }
+  assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
+  { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
+  set (cmd := guard_next pc goal pl n ret).
+  set (d0 := S (S (S (S n)))).
+  assert (Go : passage (actual i) [] (snd start) (Running cmd F (State N d0))).
+  { eapply (passage_join _ [] _ _ [] _ Entry).
+    eapply (passage_join _ [] _ _ [] _ (check_size (actual i) pc goal pl N n (S (S n)) limits ret F
+      sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits Small)).
+    exact (check_depth _ _ _ _ _ _ _ _ _ _ (Kept _ _ Limits) Fits Depth). }
+  destruct (client_progress i start [] (actual_plan i) sigma own h c K M n (fun _ => cmd)
+    F (State N d0) (Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate Lost]) Client Go)
+    as (pre & out & live & Cost & Price & Move & Done & Seen).
+  assert (At : at_test i start first own F N n cmd).
+  { exists pre,sigma,live,d0. split;[unfold d0;lia|]. split;[|exact (conj Done Seen)].
+    apply followed_copy. exists out. exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
+  destruct (checked_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
+    ds limits G Fs P sp before rest v t Ready Ow Fit Past (conj Contexts (ex_intro _ rev (Kept _ _ Context)))
+    Loc (conj Fits (Kept _ _ Limits)) Rows Orig Window (Kept _ _ Goal) Valid Bound Facts At)
+    as (policy & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good).
+  pose proof (system_return (actual i) handler n k K ret M rows locals d result Reply Catch
+    ltac:(intros e Thrown;subst result;exact Good)) as Exit.
+  destruct (response_progress i start es policy tau own held (fun v => ret (CReturn v)) F N d result
+    k K (State M d) result [] Run Here Exit) as (post & events & last & Free & Fee & Walk & Ended & AtEnd).
+  assert (All : copy_walk (actual i) first (es ++ post) (response_point (actual i) tau own last k K result 0)).
+  { eapply copy_join;[exact Copy|]. apply followed_copy. exists events.
+    exact (conj (physical_client _ _ _ Walk) (eq_trans Fee (eq_sym Free))). }
+  assert (Charge : charged (actual i) result (requests (es ++ post))).
+  { intros e Bad Fail. destruct (Paid e Bad Fail) as (op & j & ns & Present & Serve).
+    exists op,j,ns. split;[|exact Serve].
+    unfold requests. rewrite flat_map_app. apply in_or_app. now left. }
+  exists policy,(es ++ post),tau,last,d,result.
+  split;[exact Later|]. split;[exact Good|]. split;[exact Charge|].
+  split;[|exact (conj Ended AtEnd)]. eapply resume_copy; eassumption.
+Qed.
