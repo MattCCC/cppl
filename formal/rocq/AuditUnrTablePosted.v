@@ -1,0 +1,32 @@
+From CppL Require NativeUnrTablePosted.
+Print Assumptions NativeUnrTablePosted.pending_time
+  NativeUnrTablePosted.pending_tick
+  NativeUnrTablePosted.waiting_return
+  NativeUnrTablePosted.receipt_tail
+  NativeUnrTablePosted.receipt_last
+  NativeUnrTablePosted.below_ends
+  NativeUnrTablePosted.on_time
+  NativeUnrTablePosted.record_step
+  NativeUnrTablePosted.reflected
+  NativeUnrTablePosted.at_client
+  NativeUnrTablePosted.tick_progress
+  NativeUnrTablePosted.text_move
+  NativeUnrTablePosted.physical_step
+  NativeUnrTablePosted.final
+  NativeUnrTablePosted.in_progress
+  NativeUnrTablePosted.exits
+  NativeUnrTablePosted.fault_stops
+  NativeUnrTablePosted.safe
+  NativeUnrTablePosted.immediate
+  NativeUnrTablePosted.text_progress
+  NativeUnrTablePosted.put_progress
+  NativeUnrTablePosted.first
+  NativeUnrTablePosted.recorded_first
+  NativeUnrTablePosted.client_step
+  NativeUnrTablePosted.simulated_inside
+  NativeUnrTablePosted.stops_exit
+  NativeUnrTablePosted.put_mode
+  NativeUnrTablePosted.same_cost
+  NativeUnrTablePosted.division_progress
+  NativeUnrTablePosted.variables_progress
+  NativeUnrTablePosted.values_progress.
