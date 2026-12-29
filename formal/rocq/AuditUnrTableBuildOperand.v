@@ -7,6 +7,7 @@ Print Assumptions NativeUnrTableBuildOperand.copied
   NativeUnrTableBuildOperand.run_operand
   NativeUnrTableBuildOperand.factor_selected
   NativeUnrTableBuildOperand.conversion_tables
+  NativeUnrTableBuildOperand.finish_links
   NativeUnrTableBuildOperand.resume_factor
   NativeUnrTableBuildOperand.select_pending
   NativeUnrTableBuildOperand.value_selected.

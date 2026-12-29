@@ -5,6 +5,7 @@ Print Assumptions NativeUnrTablePathDivisionReturn.earlier_turns
   NativeUnrTablePathDivisionReturn.division_resume
   NativeUnrTablePathDivisionReturn.landing_kept
   NativeUnrTablePathDivisionReturn.landing_return
+  NativeUnrTablePathDivisionReturn.division_start
   NativeUnrTablePathDivisionReturn.division_local
   NativeUnrTablePathDivisionReturn.selected_division
   NativeUnrTablePathDivisionReturn.bound_result

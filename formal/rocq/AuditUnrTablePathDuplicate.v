@@ -4,5 +4,6 @@ Print Assumptions NativeUnrTablePathDuplicate.no_level_exit
   NativeUnrTablePathDuplicate.no_level_reply
   NativeUnrTablePathDuplicate.duplicate_reply
   NativeUnrTablePathDuplicate.definition_returns
+  NativeUnrTablePathDuplicate.division_chosen
   NativeUnrTablePathDuplicate.variable_without_division
   NativeUnrTablePathDuplicate.variable_duplicate.

@@ -584,6 +584,41 @@ Definition linked_end i site start own k K a M n ds limits G budget St prior w s
       a M n history u result /\
     (forall ix, result = Normal (as_index ix) -> builder_links a (memory u) slot gen cq gq xc xg rc rg).
 
+Lemma finish_links : forall i sigma own h k K M n a ty p ds limits G budget St prior w s
+    poly index fs coefficient ts terms start nested f idx b sf d r slot gen cq gq xc xg rc rg,
+  let c := borrow_call a ty (factor_slot p) k in
+  let site := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
+  let cmd := definition_resume nested a ty (factor_slot p) Return n f idx b sf d in
+  let F := Automatic d :: Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
+  owed i -> fit (environment i) -> client_at i first site ->
+  NativeKernelLinear.builder_at M a ds limits G budget St ->
+  accounted prior -> progress_at ds limits G prior w s (fst poly) index St ts terms ->
+  NativeKernelLinear.polynomial_fits w s poly ->
+  nth_error (fst poly) index = Some (fs,coefficient) -> fs <> [] ->
+  fetch M ty = Some (type_value w s) -> root ty <> a ->
+  fetch M p = Some (NativeKernelLinear.enc_monomial (fs,coefficient)) -> root p <> a ->
+  Syntax.int_ty_ok w s = true ->
+  returned_with i site start own cmd F a r (fun H y => rejected_local a n f idx b sf d H y \/
+    (forall L fuel V j, NativeKernelLinear.builder_at L a ds limits G fuel V ->
+       NativeKernelLinear.eventually (fun l =>
+         Linear.variable (signature_of ds) (body_of ds) G (S (max_term_depth limits)) l St w s fs) (V,j) ->
+       builder_links a L slot gen cq gq xc xg rc rg)) ->
+  linked_end i site start own k K a M n ds limits G budget St prior w s
+    (fst poly) index fs coefficient ts terms slot gen cq gq xc xg rc rg.
+Proof.
+  intros * Ow Fit At Built Account Past Poly Position Nonempty Ty Away Mono Far OK Ended.
+  destruct (finish_with _ i sigma own h k K M n a ty p ds limits G budget St prior w s
+    poly index fs coefficient ts terms start nested f idx b sf d r
+    Ow Fit At Built Account Past Poly Position Nonempty Ty Away Mono Far OK Ended)
+    as (used & path & final & entry & u & result & Trail & Run & Ready & Post & Keep).
+  exists used,path,final,entry,u,result.
+  split; [exact Trail|]. split; [exact Run|]. split; [exact Ready|]. split; [exact Post|].
+  intros j Eq. subst result.
+  destruct Post as (_ & _ & [(j' & V & _ & End & _ & _ & _ & _ & Event & _)|(err & Bad & _)]).
+  - exact (Keep j eq_refl _ _ _ _ End Event).
+  - discriminate Bad.
+Qed.
+
 (* In a recursive call a copied expression can split one request
    into several physical requests. Only the suffix after the copy
    uses identical lists. Keep the original trace for exceptions. *)
@@ -805,21 +840,14 @@ Proof.
       exact (conversion_tables a c key idx b sf (S tick) _ single u y z R N' Q y'
         ds limits G U val ix w s fw fs' r' slot gen cq gq xc xg rc rg LowH New LateIdx OldB OldSF
         (Nat.lt_neq _ _ Earlier) Took' Length Missing TypeVal (Finish _ Eq)). }
-    destruct (finish_with _ i tau own held _ _ _ c a ty (P.item_at d 0 j)
-      ds limits G budget U St w s poly j _ cf ts rs _ false key idx b sf (S tick) r'
+    pose proof (finish_links i tau own held _ _ _ c a ty (P.item_at d 0 j)
+      ds limits G budget U St w s poly j _ cf ts rs _ false key idx b sf (S tick) r' slot gen cq gq xc xg rc rg
       Ow Fit Seen ModelN Before Past Poly Position Parts TypeN Far Item Different OK
       (ex_intro _ base' (ex_intro _ trace' (ex_intro _ rho' (ex_intro _ last''
         (ex_intro _ Q (ex_intro _ b' (ex_intro _ out
           (conj Foot (conj Course (conj AtQ (conj LevelQ Links))))))))))))
-      as (used & path & final' & entry' & endstate & result & Trail & Run' & Ready & Post & Keep).
+      as Finished.
     destruct TableRS as (full & tc & donor & Natural & Rows).
-    lazymatch goal with |- ?answer /\ _ => assert (Finished : answer) end.
-    { exists used,path,final',entry',endstate,result.
-      split; [exact Trail|]. split; [exact Run'|]. split; [exact Ready|]. split; [exact Post|].
-      intros j' Eq. subst result.
-      destruct Post as (_ & _ & [(j'' & V & _ & End & _ & _ & _ & _ & Event & _)|(err & Bad & _)]).
-      + exact (Keep j' eq_refl _ _ _ _ End Event).
-      + discriminate Bad. }
     split; [exact Finished|]. exists tc.
     eapply resume_factor; [exact Ow|exact Fit|exact Below|exact Built|exact TypeL|exact Far|exact OK|
       exact Late|exact Position|exact Poly|exact Natural|exact Rows|exact Finished]. }

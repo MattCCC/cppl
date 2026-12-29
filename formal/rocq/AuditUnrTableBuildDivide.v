@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildDivide.
+Print Assumptions NativeUnrTableBuildDivide.division_links
+  NativeUnrTableBuildDivide.division_answer
+  NativeUnrTableBuildDivide.finish_selected
+  NativeUnrTableBuildDivide.value_to_quotient.

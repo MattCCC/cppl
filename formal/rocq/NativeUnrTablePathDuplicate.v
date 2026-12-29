@@ -222,6 +222,69 @@ Qed.
 (* Keep both quotient and remainder selections. The trace prefix from bound
    fixes the callback of the real Invoke. The untouched automatic index
    and the restored heap are then read on precisely that execution. *)
+Lemma division_chosen : forall i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
+    op w s x y fuel cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close,
+  let arg := ArgumentsAt ty q finish in
+  let cont := after_selected a arg n f final_index c in
+  let resume := fun env => run_statement variable_kind None env SSkip cont in
+  let ret := fun v => Leave (Leave (index_exit finish n v)) in
+  let cv := conversion_branch definition_test definition_error SSkip in
+  let cmd := select_code a (at_cell c) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
+    (at_cell b) (at_cell sf) variable_kind None cv definition_test definition_error SSkip resume ret in
+  let entry := (sigma,Running cmd F (State H (S d))) in
+  let node := at_host i sigma own h cmd F in
+  let terms := [Syntax.Prim op w s [x;y]] in
+  followed first pre node -> through_call i origin (table_reply i base) pre entry ->
+  client_at i node entry -> variable_link a H D m slot gen vt ->
+  fetch H ty = Some (type_value w s) -> fetch H q = Some (factor_vector terms) ->
+  NativeKernelLinear.builder_at H a ds limits G fuel St ->
+  (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+  selected_call i origin pre base sigma own h H (S d) F a b cmd q ix w s terms fuel
+    cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close ->
+  exists cl es saved g,
+    let p := prim_at (at_cell b) (generation cl) in
+    let N := (S d,Cell 0 (VPtr (Some p))) :: H in
+    let n' := selector_clock (S d) op in let L := Automatic (S d) :: F in
+    let k := definition_resume true a ty q finish n f c b sf (S d) in
+    let call := division_entry a p k in let dst := (sigma,Running call L (State N n')) in
+    followed first (pre ++ es) (at_host i sigma own saved call L) /\
+    through_call i origin (table_reply i base) (pre ++ es) dst /\
+    client_at i (at_host i sigma own saved call L) dst /\
+    linked (Site (divisions_field a) cq A B method j) saved gq tree dt g /\
+    variable_link a N D m slot gen vt /\
+    fetch N p = Some (NativeKernelLinear.enc_prim op w s [x;y]) /\ root p <> a /\
+    NativeKernelLinear.builder_at N a ds limits G fuel St /\
+    Syntax.int_ty_ok w s = true /\ NativeKernelLinearValues.key_fits (quotient_key w s x y) /\
+    division_use i origin (pre ++ es) base sigma own saved N n' L a p k fuel w s x y
+      cq A B method j gq tree dt g pending /\
+    unit_response i origin (pre ++ es) base sigma own saved N n' a 449
+      [RLoc p] k L ds limits G fuel (division_post ds limits G St w s x y) close.
+Proof.
+  intros * Prior Before Seen Vars Ty Factors Model Ops Select.
+  assert (Split : branch w s terms = Divide op x y).
+  { unfold branch,terms. rewrite Nat.eqb_refl. destruct Ops as [->| ->]; destruct s; reflexivity. }
+  unfold selected_call in Select. rewrite Split in Select.
+  destruct Select as (_ & cl & k & es & saved & g & Look & Quiet & Walk &
+     Full & At & Link & (_ & Term & _) & Use & _ & Built & OK & Fit & _ & Response).
+  pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
+  rewrite NativeCxxLogic.fetch_there in Term by exact (Nat.lt_neq _ _ (Low _ _ Look)).
+  destruct (pointed_builder H (S d) a b cl ds limits G fuel St op w s [x;y] Low Model Term Look)
+    as (_ & Away & Prim).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Older.
+  pose proof (proj1 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model)) as Fuel.
+  pose proof (source_suffix _ _ _ _ _ (proj1 Before) _ _ (proj1 Full)) as Taken.
+  destruct (selection_client_exact i (table_reply i base) sigma own h a (at_cell c) (at_cell f)
+    (at_cell (S n)) (RClass 9%positive) ty q (at_cell b) (at_cell sf) variable_kind None
+    cv definition_test definition_error SSkip resume ret H (S d) F cl op w s x y _ fields fuel es sigma k
+    Seen Look Term Factors Ty Obj Fuel Prim Ops Taken) as (-> & _).
+  exists cl,es,saved,g. split; [exact (follow_client _ _ _ _ _ Prior Walk)|].
+  split; [exact Full|]. split; [exact At|]. split; [exact Link|]. split.
+  - destruct Vars as (Table & Bound & Earlier). split; [exact Table|]. split; [exact Bound|].
+    now rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Older).
+  - exact (conj Prim (conj Away (conj Built (conj OK (conj Fit (conj Use Response)))))).
+Qed.
+
 Theorem variable_without_division : forall i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
     op w s x y fuel cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close,
   let arg := ArgumentsAt ty q finish in
@@ -246,34 +309,19 @@ Theorem variable_without_division : forall i origin first pre base sigma own h H
   index_answer i origin first own H finish n F ix.
 Proof.
   intros * Prior Before Seen Vars Read Ty Factors Model Ops Recorded Select.
-  assert (Split : branch w s terms = Divide op x y).
-  { unfold branch,terms. rewrite Nat.eqb_refl. destruct Ops as [->| ->]; destruct s; reflexivity. }
-  unfold selected_call in Select. rewrite Split in Select.
-  destruct Select as (_ & cl & k & es & saved & g & Look & Quiet & Walk &
-     Full & At & _ & (_ & Term & _) & Use & _ & Built & _ & Fit & _).
-  pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
-  rewrite NativeCxxLogic.fetch_there in Term by exact (Nat.lt_neq _ _ (Low _ _ Look)).
-  destruct (pointed_builder H (S d) a b cl ds limits G fuel St op w s [x;y] Low Model Term Look)
-    as (_ & Away & Prim).
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Older.
-  pose proof (proj1 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model)) as Fuel.
-  pose proof (source_suffix _ _ _ _ _ (proj1 Before) _ _ (proj1 Full)) as Taken.
-  destruct (selection_client_exact i (table_reply i base) sigma own h a (at_cell c) (at_cell f)
-    (at_cell (S n)) (RClass 9%positive) ty q (at_cell b) (at_cell sf) variable_kind None
-    cv definition_test definition_error SSkip resume ret H (S d) F cl op w s x y _ fields fuel es sigma k
-    Seen Look Term Factors Ty Obj Fuel Prim Ops Taken) as (-> & _).
+  destruct (division_chosen i origin first pre base sigma own h H d F a n f c b sf ty q finish ix
+    op w s x y fuel cq A B method j gq tree dt pending D m slot gen vt ds limits G St initial past close
+    Prior Before Seen Vars Ty Factors Model Ops Select)
+    as (cl & es & saved & g & Path & Full & At & _ & New & Prim & Away & Built & _ & Fit & Use & _).
   refine (definition_returns i origin first own true a ty q finish n f c b sf (S d)
     (Cell 0 (VPtr (Some (prim_at (at_cell b) (generation cl))))) H F ix Read _).
   destruct Recorded as [->|Recorded].
   { exact (no_level_reply _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      (follow_client _ _ _ _ _ Prior Walk) Full At Prim
+      Path Full At Prim
       (proj1 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Built))). }
   eapply duplicate_reply with (mark := d) (D := D) (m := m) (slot := slot) (gen := gen) (vt := vt);
-    [exact (follow_client _ _ _ _ _ Prior Walk)|exact Full|exact At| |exact Prim|exact Away|exact Built|
+    [exact Path|exact Full|exact At|exact New|exact Prim|exact Away|exact Built|
      exact Fit|exact Recorded|exact (or_introl eq_refl)|exact Use].
-  destruct Vars as (Table & Bound & Earlier). split; [exact Table|]. split; [exact Bound|].
-  now rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Older).
 Qed.
 
 Theorem variable_duplicate : forall i origin first pre base sigma own h H d F a n f c b sf ty q finish ix

@@ -220,7 +220,7 @@ Definition division_control i origin pre base sigma own h k K M n a p fuel w s x
     (kept_input a p n w s x y) i site (node,[]) own done k K a p n fuel
     w s x y cq gq tree D m slot gen vt ds limits G St.
 
-Lemma division_local : forall i origin pre base sigma own h k K M n a p fuel op w s x y
+Lemma division_start : forall i origin pre base sigma own h k K M n a p fuel op w s x y
     cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp,
   let c := division_entry a p k in let node := at_host i sigma own h c K in
   let site := (sigma,Running c K (State M n)) in
@@ -234,8 +234,16 @@ Lemma division_local : forall i origin pre base sigma own h k K M n a p fuel op 
     cq A B method j gq tree dt g 0 ->
   unit_response i origin pre base sigma own h M n a 449 [RLoc p] k K
     ds limits G fuel (division_post ds limits G St w s x y) close ->
-  division_control i origin pre base sigma own h k K M n a p fuel w s x y
-    cq gq tree D m slot gen vt ds limits G St close.
+  let prior := prefix_return i origin pre base site in
+  let done := division_done i origin pre base sigma own h k K M n a p w s x y ds limits G fuel St close in
+  (fuel = 0 /\ at_limit i site (node,[]) own done) \/
+  division_released i site (node,[]) own prior k K a fuel (refunded a fuel M) \/
+  (exists u es rho saved Z clock err,
+     gate_end i site (node,[]) own prior u es rho saved k K Z clock (Thrown err) /\
+     NativeKernelLinear.level_at Z a fuel) \/
+  (resumes i site n done /\
+   first_recursive i site (node,[]) own prior k K a p n fuel w s x y cq gq tree 0 D m slot gen vt
+     (fun u L => division_model ds limits G St a w s x y u L /\ kept_input a p n w s x y L)).
 Proof.
   intros * Ow Before At Vars Prim Away Model OK Fit Slot Use Reply.
   destruct (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model) as (Read & _ & Budget).
@@ -257,21 +265,51 @@ Proof.
     all: intros [Bad|Bad]; discriminate. }
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
-  pose proof (guard_kept i site prior [] base sigma own h M n K a p k (S r) w s x y
+  pose proof (guard_matched i site prior [] base sigma own h M n K a p k (S r) w s x y
     cq A B method j gq tree dt g 0 D m slot gen vt fields stamp Vars
     (NativeCxxLogic.fetch_root _ _ _ _ Obj Below) Obj (proj1 (primitive_parts _ _ _ _ _ _ _ Prim)) Away
     (NativeCxxLogic.fetch_root _ _ _ _ Prim Below) Read Small Local Resume Slot) as Walk.
-  destruct Walk as [[Empty _]|[End|(u & L & Eq & (Insert & Original & Frame) & New)]].
+  destruct Walk as [[Empty _]|[[End|(L & _ & Refused)]|(u & L & Eq & (Insert & Original & Frame) & New)]].
   - discriminate.
   - now left.
-  - right. eapply resume_first; [exact Finish|].
-    eapply landing_kept; [exact Finish|].
-    eapply terminal_kept; [exact Ow|].
-    eapply register_kept; [exact Ow|exact OK|exact Fit|].
+  - now right; left.
+  - right; right. split; [exact Finish|].
     injection Eq as <-. exists r,L. split; [reflexivity|]. split; [|exact New].
     split; [exact (Insert _ _ _ _ Model Fit)|].
     split; [exact (NativeCxxLogic.fetch_root _ _ _ _ Obj Below)|]. split; [exact Frame|].
     split; [exact Away|]. split; [exists op; now rewrite Original|exact (conj OK Fit)].
+Qed.
+
+Lemma division_local : forall i origin pre base sigma own h k K M n a p fuel op w s x y
+    cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp,
+  let c := division_entry a p k in let node := at_host i sigma own h c K in
+  let site := (sigma,Running c K (State M n)) in
+  owed i -> through_call i origin (table_reply i base) pre site ->
+  client_at i node site -> variable_link a M D m slot gen vt ->
+  fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) -> root p <> a ->
+  NativeKernelLinear.builder_at M a ds limits G fuel St -> Syntax.int_ty_ok w s = true ->
+  NativeKernelLinearValues.key_fits (quotient_key w s x y) ->
+  In (S stamp) (NativeUnrBufferStack.automatics K) ->
+  division_use i origin pre base sigma own h M n K a p k fuel w s x y
+    cq A B method j gq tree dt g 0 ->
+  unit_response i origin pre base sigma own h M n a 449 [RLoc p] k K
+    ds limits G fuel (division_post ds limits G St w s x y) close ->
+  division_control i origin pre base sigma own h k K M n a p fuel w s x y
+    cq gq tree D m slot gen vt ds limits G St close.
+Proof.
+  intros * Ow Before At Vars Prim Away Model OK Fit Slot Use Reply.
+  destruct (division_start i origin pre base sigma own h k K M n a p fuel op w s x y
+    cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp
+    Ow Before At Vars Prim Away Model OK Fit Slot Use Reply)
+    as [Bad|[Done|[(u & es & rho & saved & Z & clock & err & Ready & Live)|[Finish Fresh]]]].
+  - now left.
+  - right; left. exact (released_exit _ _ _ _ _ _ _ _ _ _ Done).
+  - right; left. exists u,es,rho,saved,Z,clock,(Thrown err).
+    split; [exact Ready|]. split; [exact Live|now right;exists err].
+  - right; right. eapply resume_first; [exact Finish|].
+    eapply landing_kept; [exact Finish|].
+    eapply terminal_kept; [exact Ow|].
+    eapply register_kept; [exact Ow|exact OK|exact Fit|exact Fresh].
 Qed.
 
 Definition divided i origin pre base sigma own h H d K a b c op w s x y fuel
