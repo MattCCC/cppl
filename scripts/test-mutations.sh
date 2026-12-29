@@ -1359,6 +1359,7 @@ constructor-abstract-this	clang/src/constructors.cpp	    if (kind == CXCursor_CX
 constructor-self-reference	clang/src/constructed_objects.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
 destructor-run-at-scope-exit	clang/src/destructions.cpp	        if (std::ranges::contains(open, scheduled.scope)) {	        if (true) {	^negative_destructors$
 destructor-run-at-return	clang/src/destructions.cpp	    if (!alive_destroyed(locals).has_value()) {	    if (true) {	^negative_destructors$
+destructor-scope-after-branch	clang/src/destructions.cpp	        known->scope = next.statements;	        static_cast<void>(next);	^scenario_classes_destructors_after_branches$
 destructor-handed-members-site	clang/src/destructions.cpp	            checked->site = InitializedRead::Site::Destroyed;	            (void)checked;	^negative_destructors$
 destructor-throw-unwinds	clang/src/exceptions.cpp	if (excepting(next, state) || unwinding.refusal.has_value()) {	if (false && (excepting(next, state) || unwinding.refusal.has_value())) {	^(negative_destructors|negative_exceptional_flow|negative_exception_handlers)$
 destructor-exposed-call-recorded	clang/src/throwing_sites.cpp	    if ((named && declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	    if ((named || declared_non_throwing(callee)) || (!prefix.empty() && spelling.starts_with(prefix))) {	^negative_destructors$

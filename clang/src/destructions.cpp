@@ -403,7 +403,7 @@ std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declarati
     if (known == destructions.end()) {
         destructions.push_back(Destruction{declaration, std::move(steps), next.statements, name});
     } else {
-        if (known->scope != next.statements || known->steps.size() != steps.size())
+        if (known->steps.size() != steps.size())
             return "a destruction schedule changed across control-flow paths";
         for (std::size_t i = 0; i < steps.size(); ++i) {
             const auto& a = known->steps[i];
@@ -417,6 +417,11 @@ std::optional<std::string> BodyLowering::schedule_destruction(CXCursor declarati
                     return "a destruction receiver changed across control-flow paths";
             }
         }
+        // A block that follows a branch is lowered once for every path that
+        // reaches it, each time from a statement list of its own, and the
+        // lowering of one path ends before the next begins. The declaration is
+        // the same one, so the block is: this path's list is its scope now.
+        known->scope = next.statements;
     }
     return std::nullopt;
 }
