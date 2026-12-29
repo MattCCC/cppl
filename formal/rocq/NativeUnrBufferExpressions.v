@@ -3,7 +3,7 @@
    suspends the continuation. Its body is checked at entry. *)
 From Stdlib Require Import String List ZArith Bool Arith Permutation.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction NativeCxxParser NativeCxxValue
-  NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch
+  NativeCxxMachine NativeCxxSemantics NativeCxxOperands NativeCxxOrder NativeKernelProgram NativeKernelLinearState NativeKernelSourceDispatch
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferJoin NativeUnrBufferCalls
   NativeUnrBufferPrograms NativeUnrBufferTableScope NativeUnrBufferBindings NativeUnrCalls NativeUnrScope
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
@@ -257,34 +257,57 @@ Proof.
   - apply actual_scope; [exact Scope|exact Env|exact (list_scope_checked es Test)|apply constructed_scope].
 Qed.
 
-Definition field_ok inits f :=
+Definition cache_initializer sc (inits : list (string * init)) f :=
+  match assoc (fld_name f) inits,fld_init f,resolved kernel_names sc (fld_type f) with
+  | None,INone,Some t =>
+      match NativeCxxMachine.fresh kernel_layout 8 t with
+      | Some w => value_same w cache_default | None => false end
+  | _,_,_ => false end.
+
+Definition field_ok sc inits f :=
   (match intern kernel_names (fld_name f) with
-    | Some k => explicit_member k | None => true end) &&
+    | Some k => explicit_member k && (negb (Pos.eqb k F_values_) || cache_initializer sc inits f)
+    | None => true end) &&
   init_ok (match assoc (fld_name f) inits with Some i => i | None => fld_init f end).
 
 Lemma fields_scope : forall sc env this inits fs, valid_scope sc -> constructor_place this ->
-  linked env -> forallb (field_ok inits) fs = true ->
+  linked env -> forallb (field_ok sc inits) fs = true ->
   respects (Text.init_members kernel_names kernel_global kernel_layout kernel_tables marks sc env this inits fs).
 Proof.
-  intros sc env this inits fs Scope Born Env. induction fs as [|f fs IH]; [intro; apply done_scope|].
+  intros sc env this inits fs Scope Born Env. induction fs as [|f fs IH]; [intro;apply done_scope|].
   cbn [forallb Text.init_members]. intros Test. apply andb_prop in Test as [F Fs].
   unfold field_ok in F. apply andb_prop in F as [Key F].
-  destruct (intern _ _); [|apply fault_scope]. destruct (resolved _ _ _); [|apply fault_scope].
+  destruct (intern _ _) as [name|];[|apply fault_scope].
+  apply andb_prop in Key as [Key Init].
+  assert (Write : forall w, member_initialized name w ->
+    respects (L.store false (NativeCxxValue.member this name) w)).
+  { intros w Typed K k Ret. left. split;[apply MemberInit;assumption|exact (Ret tt)]. }
+  unfold cache_initializer in Init.
+  destruct (resolved _ _ _) as [t|];[|apply fault_scope].
+  destruct (Pos.eqb name F_values_) eqn:Named.
+  { cbn [negb orb] in Init.
+    destruct (assoc (fld_name f) inits);[discriminate|].
+    destruct (fld_init f);try discriminate. cbn [Text.init_value].
+    destruct (aggregate _ _ _);[|intros ?? ?;exact I].
+    destruct (NativeCxxMachine.fresh _ _ _) as [w|];[|discriminate].
+    apply value_same_iff in Init.
+    intros K k Ret. apply (Write w (fun _ => Init)).
+    intros _. exact (IH Fs K k Ret). }
   apply bind_scope.
   - destruct (assoc (fld_name f) inits) as [i|]; [|apply init_scope; [exact F|exact Scope|apply linked_empty]].
     destruct (is_reference _); [|apply init_scope; [exact F|exact Scope|exact Env]].
     destruct i as [| |[|e [|u us]]|]; try apply fault_scope.
     cbn [init_ok forallb] in F. apply andb_prop in F as [E _].
     apply bind_scope; [apply (eval_scope _ E); assumption|intros []; first [apply done_scope|apply fault_scope]].
-  - intro. apply bind_scope; [|intro; apply IH; exact Fs].
-    intros ? ? Ret. left. split; [apply MemberInit; [exact Born|exact Key]|exact (Ret tt)].
+  - intro. apply bind_scope;[apply Write|intro;apply IH;exact Fs].
+    intro Eq. apply Pos.eqb_neq in Named. contradiction.
 Qed.
 
 Definition default_ok (o : option expr) := match o with Some e => numbers e | _ => true end.
 Definition around (f : func) :=
   forallb default_ok (fn_defaults f) &&
   (if String.eqb (fn_name f) (fn_class f ++ "::constructor")%string then
-    forallb (field_ok (fn_inits f)) (fields_of_class kernel_names (fn_class f))
+    forallb (field_ok (scope_of f) (fn_inits f)) (fields_of_class kernel_names (fn_class f))
    else true).
 
 Theorem checked_around : forallb (fun p => (client_only && at_heap_level (snd p)) || around (snd p)) kernel_functions = true.

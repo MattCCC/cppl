@@ -115,7 +115,7 @@ Proof.
     destruct v; first [discriminate Tag|contradiction]. }
   destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret)].
   - remember false as flag eqn:Flag in Site.
-    destruct Site as [p w TypeOf|p f w Born Key|b p old w Seen Op _|q x Seen Index].
+    destruct Site as [p w TypeOf _|p f w Born Key _|b p old w Seen Op _|q x Seen Index].
     + discriminate.
     + refine (different_field f v w u suffix _ _ Good).
       * intro Eq. subst f. discriminate Key.

@@ -15,4 +15,7 @@ Print Assumptions NativeUnrBufferPrograms.guarded_call
   NativeUnrBufferPrograms.load_receiver
   NativeUnrBufferPrograms.bind_receiver
   NativeUnrBufferPrograms.write_container
-  NativeUnrBufferPrograms.map_receiver.
+  NativeUnrBufferPrograms.map_receiver
+  NativeUnrBufferPrograms.bind_load
+  NativeUnrBufferPrograms.read_map
+  NativeUnrBufferPrograms.bind_map.

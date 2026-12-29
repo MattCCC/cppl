@@ -113,8 +113,8 @@ Proof.
   { intros q Entire T. exact (subscript_not_whole _ (proj1 (T eq_refl)) Entire). }
   destruct Cmd as [[Site _]|(q & x & r & Seen & Flag & Index & _)]; [|contradiction (NoIndex p Whole Index)].
   inversion Site; subst.
-  - match goal with H : at_store _ _ _ |- _ => exact (proj1 H eq_refl) end.
-  - match goal with H : at_store _ _ _ |- _ => exact (proj1 H eq_refl) end.
+  - match goal with H : at_store _ _ _ |- _ => destruct (proj1 H eq_refl);assumption end.
+  - match goal with H : at_store _ _ _ |- _ => destruct (proj1 H eq_refl);assumption end.
   - apply False_rect. apply (NoIndex p Whole). assumption.
 Qed.
 

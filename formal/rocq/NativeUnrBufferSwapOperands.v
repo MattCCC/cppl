@@ -61,14 +61,16 @@ Lemma map_result : forall layout o p key, swap_home (root p) ->
   yields_index (L.map_subscript layout (Text.map_order (functors kernel_tables) o) p key).
 Proof.
   intros layout o p key Home K k Ret. unfold L.map_subscript,L.sequel.
-  apply map_receiver. intros [[[order kt] vt] rows] Seen.
+  apply read_map. intros order kt vt rows Seen Source.
   apply given_scope. intro. apply position_scope; [apply order_scope|]. intro pair.
   assert (Field : forall g, scoped K closed
     (k (RLoc (NativeCxxValue.member (extend g p (PRow (fst pair))) s_second)))).
   { intros g. apply Ret. intros _. split; [|exact Home]. eexists _,(PField s_second). split; [reflexivity|now right]. }
   destruct (snd pair); [exact Field|].
   apply given_scope. intro. cbn [L.acquire L.store scoped].
-  left. split; [apply Container, checked_store; [intro; exact Seen|exact I]|exact Field].
+  left. split; [apply Container|exact Field].
+  - apply checked_store; [intro;exact Seen|exact I].
+  - exists rows. exact Source.
 Qed.
 
 Lemma any_result : ordinary_swaps = true -> forall layout r v,

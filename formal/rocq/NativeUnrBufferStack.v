@@ -4,7 +4,7 @@
    expires on the very next step. *)
 From Stdlib Require Import List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
-  NativeKernelEncoding NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSourceDispatch
+  NativeKernelEncoding NativeKernelLinearState NativeKernelArgumentOwners NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSourceDispatch
   NativeKernelProgram NativeUnrTarget NativeUnrMachine NativeUnrPlatforms NativeUnrHost NativeUnrEveryPlatform
   NativeUnrScope NativeUnrBufferAgreement NativeUnrBufferJoin NativeUnrKernelMembers
   NativeUnrBufferEndpoint NativeUnrBufferEnd NativeUnrBufferPush.
@@ -95,10 +95,16 @@ Definition permitted_update {review : traversal} p (old w : value) :=
 (* In the receiver inspection a successful read makes its place
    available to the continuation. Only structural replacements and
    container operations need the evidence. *)
+Definition receiver_value {watch : monitor} p v :=
+  match watch with Reading allow => allow p v | _ => True end.
 Definition receiver_read {watch : monitor} p :=
-  match watch with ReceiverReads allow => allow p | _ => True end.
+  match watch with Reading allow => exists v, allow p v | _ => True end.
+Definition same_map_type {watch : monitor} p w :=
+  match w with
+  | VMap o k t _ => exists rs, receiver_value p (VMap o k t rs)
+  | _ => True end.
 Definition at_store {watch : monitor} p b (P : Prop) :=
-  match watch with ReceiverReads allow => (b = true -> allow p) /\ P | _ => P end.
+  match watch with Reading allow => (b = true -> exists v, allow p v) /\ P | _ => P end.
 Lemma checked_store {watch : monitor} : forall p b P,
   (b = true -> receiver_read p) -> P -> at_store p b P.
 Proof. intros * Seen Site. destruct watch; try exact Site. now split. Qed.
@@ -111,10 +117,16 @@ Proof. intros * Site. destruct watch; first [exact Site|exact (proj2 Site)]. Qed
 Definition range_field f := Pos.eqb f 101 || Pos.eqb f 131.
 Definition explicit_member f := negb (range_field f || Pos.eqb f F_node).
 
+(* Keep the value of the default initializer used for values_. The
+   ordinary Write and container cases are independent of this check. *)
+Definition cache_default :=
+  VMap (Some C_TypedTermOrder) (RClass C_TypedTerm) (RClass C_Expression) [].
+Definition member_initialized f w := f = F_values_ -> w = cache_default.
+
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
-| Container : forall p w, at_store p true (container_value w) -> store_site fresh true p w
+| Container : forall p w, at_store p true (container_value w) -> same_map_type p w -> store_site fresh true p w
 | MemberInit : forall p f w, constructor_place p -> explicit_member f = true ->
-    store_site fresh false (NativeCxxValue.member p f) w
+    member_initialized f w -> store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> at_store p b (changed old b w) ->
     permitted_update p old w -> store_site fresh b p w
 | Second : forall q x, pending_exchange fresh q x -> swap_target q -> store_site fresh (negb (is_scalar x)) q x.
@@ -153,7 +165,7 @@ Proof. unfold at_read. intros. destruct picking; auto. Qed.
 
 Definition may_open a v (k : place -> command) :=
   match watch with
-  | Scan _ | BeforeEvidence | ReceiverReads _ => True
+  | Scan _ | BeforeEvidence | Reading _ => True
   | AfterPlacement base => base <= a
   | UntilFacts addr | UntilReserve addr =>
       v = VVec (RClass C_Proposition) [] -> forall ret,
@@ -200,7 +212,7 @@ Definition at_operand p k K v (usual : Prop) (project : NativeCxxLogic.heap -> P
   | BeforeEvidence, TraceAt seen _ _ => forall s,
       seen (Running (Load p k) K s) -> fetch (memory s) p = Some v ->
       usual \/ project (memory s)
-  | ReceiverReads allow, _ => allow p -> usual
+  | Reading allow, _ => allow p v -> usual
   | _,_ => usual end.
 Lemma ordinary_operand : forall p k K v (P : Prop) Q, P -> at_operand p k K v P Q.
 Proof.
@@ -212,11 +224,18 @@ Lemma receiver_operand : forall p k K v (P : Prop) Q,
   (receiver_read p -> P) -> at_operand p k K v P Q.
 Proof.
   intros * H. unfold receiver_read in H. unfold at_operand. destruct watch, review;
+    first [exact (H I)|intros; exact (H I)|intros; left; exact (H I)|intro Seen;exact (H (ex_intro _ v Seen))].
+Qed.
+
+Lemma value_operand : forall p k K v (P : Prop) Q,
+  (receiver_value p v -> P) -> at_operand p k K v P Q.
+Proof.
+  intros * H. unfold receiver_value in H. unfold at_operand. destruct watch, review;
     first [exact H|exact (H I)|intros; exact (H I)|intros; left; exact (H I)].
 Qed.
 
 Definition at_peek p (P : Prop) :=
-  match watch with ReceiverReads allow => allow p -> P | _ => P end.
+  match watch with Reading allow => (exists v, allow p v) -> P | _ => P end.
 Lemma receiver_peek : forall p (P : Prop), (receiver_read p -> P) -> at_peek p P.
 Proof. intros * H. unfold receiver_read in H. unfold at_peek. destruct watch; first [exact H|exact (H I)]. Qed.
 
@@ -343,9 +362,9 @@ Definition reviewed_at x :=
   | AfterPlacement _, TraceUpdates writable _ =>
       clear_at x /\ (forall v k K s, x = Running (Begin v k) K s ->
         ordinary_birth v (k (at_cell (next s))) -> writable (next s))
-  | ReceiverReads allow, _ => forall p k K s v,
+  | Reading allow, _ => forall p k K s v,
       (x = Running (Load p k) K s \/ x = Running (Peek p k) K s) ->
-      fetch (memory s) p = Some v -> allow p
+      fetch (memory s) p = Some v -> allow p v
   | _,_ => if picking then avoiding x else clear_at x end.
 Lemma just_read : forall p k K s v, reviewed_at (Running (Load p k) K s) ->
   fetch (memory s) p = Some v ->
@@ -372,7 +391,7 @@ Lemma operand_peek : forall p k K s v, reviewed_at (Running (Peek p k) K s) ->
   at_peek p (scoped K (peeked p v) (k v)) -> scoped K (peeked p v) (k v).
 Proof.
   intros * Seen Get H. unfold reviewed_at in Seen. unfold at_peek in H. destruct watch; try exact H.
-  destruct review; apply H; exact (Seen p k K s v (or_intror eq_refl) Get).
+  destruct review; apply H; exists v; exact (Seen p k K s v (or_intror eq_refl) Get).
 Qed.
 Lemma just_started : forall v k K s, reviewed_at (Running (Begin v k) K s) ->
   at_begin (when_measuring (preparing (Automatic (next s) :: K) (k (at_cell (next s))))

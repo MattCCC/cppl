@@ -23,7 +23,7 @@ Definition member_store p := exists q f, p = NativeCxxValue.member q f.
 
 Definition store_effect (watch : monitor) s b p w k :=
   (b = true /\ container_value w) \/
-  (b = false /\ (exists q f, p = NativeCxxValue.member q f /\ range_field f = false /\ f <> F_node) /\
+  (b = false /\ (exists q f, p = NativeCxxValue.member q f /\ range_field f = false /\ f <> F_node /\ member_initialized f w) /\
     @constructor_root watch p) \/
   (exists old, fetch (memory s) p = Some old /\ changed old b w) \/
   (subscript_place p /\ exchange_at s b p w k).
@@ -34,11 +34,11 @@ Lemma classified_store : forall watch K s b p w k,
 Proof.
   intros * (H & _ & fresh & Code & _ & _ & Read & SecondRead).
   destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret & _)].
-  - destruct Site as [p w TypeOf|p f w Born Key|b p old w Seen Op _|q x Seen Index].
+  - destruct Site as [p w TypeOf _|p f w Born Key Member|b p old w Seen Op _|q x Seen Index].
     + left. exact (conj eq_refl (@store_rest watch _ _ _ TypeOf)).
     + unfold explicit_member in Key. apply negb_true_iff, orb_false_iff in Key as [Range Node].
       right. left. split; [reflexivity|]. split; [|exact (proj1 Born)].
-      exists p,f. split; [reflexivity|]. split; [exact Range|now apply Pos.eqb_neq].
+      exists p,f. split; [reflexivity|]. split; [exact Range|]. split;[now apply Pos.eqb_neq|exact Member].
     + right. right. left. exists old. exact (conj (Read _ _ Seen) (@store_rest watch _ _ _ Op)).
     + right. right. right. split; [exact (proj1 (Index eq_refl))|]. right. exact (conj eq_refl (SecondRead _ _ Seen)).
   - right. right. right. split; [exact (proj1 (Index eq_refl))|]. left. exists q,x,r. exact (conj (Read _ _ Seen) (conj Flag Ret)).

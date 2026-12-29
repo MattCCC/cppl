@@ -30,4 +30,5 @@ Print Assumptions NativeUnrBufferStack.fresh_start
   NativeUnrBufferStack.store_rest
   NativeUnrBufferStack.receiver_operand
   NativeUnrBufferStack.receiver_peek
-  NativeUnrBufferStack.operand_peek.
+  NativeUnrBufferStack.operand_peek
+  NativeUnrBufferStack.value_operand.
