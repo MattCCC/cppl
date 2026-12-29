@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableBuildEither.
+Print Assumptions NativeUnrTableBuildEither.either_first
+  NativeUnrTableBuildEither.either_second
+  NativeUnrTableBuildEither.either_append
+  NativeUnrTableBuildEither.failed_finish
+  NativeUnrTableBuildEither.finish_called
+  NativeUnrTableBuildEither.reject_either
+  NativeUnrTableBuildEither.close_either
+  NativeUnrTableBuildEither.either_invoked.
