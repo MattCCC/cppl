@@ -174,7 +174,7 @@ tests:
     - tests/fixtures/negative/methods_reference_alias_member.cpp
     - tests/fixtures/negative/methods_reference_object_stale.cpp
     - tests/fixtures/negative/methods_const_call_through_alias.cpp
-    - tests/fixtures/negative/methods_mutable_member.cpp
+    - tests/fixtures/methods_mutable_member.cpp
     - tests/fixtures/negative/methods_refined_member_write.cpp
     - tests/fixtures/negative/methods_nondecreasing_recursion.cpp
     - tests/fixtures/negative/methods_unsafe_block.cpp

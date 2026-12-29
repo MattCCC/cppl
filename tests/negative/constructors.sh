@@ -202,7 +202,7 @@ refuse constructor_member_uninitialized "read of a member its constructor left u
 # SPEC: CLASS-008, CLASS-015
 # The derived field is initialized. The inherited field is separate.
 # negative_base_conversion checks that reading the latter is refused.
-"$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/constructor_base_data.cpp" -o "$run/hidden" > "$run/hidden.report"
+"$CPPL" -std=c++20 --cppl-trust-report "$2/constructor_base_data.cpp" -o "$run/hidden" > "$run/hidden.report"
 grep -Eq '^Function contracts proven: +1$' "$run/hidden.report"
 grep -Eq '^Unresolved obligations: +0$' "$run/hidden.report"
 grep -Eq '^Trusted external axioms: +0$' "$run/hidden.report"
@@ -243,7 +243,7 @@ refuse constructor_parameters_claims \
 # SPEC: CLASS-015, STORAGE-007, STORAGE-008, CONTRACT-011, REFINEOBL-007
 # The original Meter copies exactly its source reading. Check its actual
 # definition. Wrong's constructor below promises the same and writes zero.
-"$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/constructor_copy.cpp" \
+"$CPPL" -std=c++20 --cppl-trust-report "$2/constructor_copy.cpp" \
     -o "$run/meter-copy" > "$run/meter-copy.log"
 grep -Eq '^Function contracts proven: +1$' "$run/meter-copy.log"
 grep -Eq '^Assumption-free claims: +1$' "$run/meter-copy.log"

@@ -86,6 +86,8 @@ covered	exact_premises.cpp	negative/exact_premise_unproven.cpp	negative/exact_pr
 covered	constructor_subobjects.cpp	negative/constructor_member_precondition.cpp	negative/constructors.sh	-	-
 covered	constructor_measure.cpp	negative/constructor_measure_delegated.cpp	negative/constructors.sh	-	-
 covered	constructor_transfer.cpp	negative/constructor_transfer.cpp	negative/constructors.sh	-	-
+covered	constructor_base_data.cpp	negative/hidden_members.cpp	negative/base_conversion.sh	-	-
+covered	constructor_copy.cpp	negative/constructor_transfer.cpp	negative/constructors.sh	-	-
 covered	active_union.cpp	negative/active_union.cpp	negative/member_storage.sh	-	-
 covered	local_addresses.cpp	negative/local_addresses.cpp	negative/verified_storage.sh	-	-
 covered	array_addresses.cpp	negative/array_addresses.cpp	negative/verified_storage.sh	-	-
@@ -316,6 +318,7 @@ covered	unsafe_boundary.cpp	negative/unsafe_false_postcondition.cpp	negative/uns
 covered	unsafe_exits.cpp	negative/unsafe_exit_claims.cpp	negative/unsafe_boundary.sh	-	-
 covered	ghost_state.cpp	negative/ghost_false_postcondition.cpp	negative/ghost_state.sh	-	-
 covered	methods_scalar_disjoint.cpp	negative/methods_overlapping_members.cpp	negative/verified_methods.sh	-	-
+covered	methods_mutable_member.cpp	negative/methods_mutable_hits.cpp	negative/verified_methods.sh	-	-
 covered	methods_cross_tu/counter.cpp	negative/methods_cross_tu_precondition.cpp	negative/verified_methods.sh	-	-
 covered	methods_cross_tu/client.cpp	negative/methods_cross_tu_stale.cpp	negative/verified_methods.sh	-	-
 covered	identity_law.cpp	broken_identity.cpp	negative/broken_implementation.sh	-	-

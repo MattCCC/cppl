@@ -132,7 +132,7 @@ tests:
     - tests/fixtures/negative/constructor_delegating.cpp
     - tests/fixtures/negative/constructor_inherited.cpp
     - tests/fixtures/negative/constructor_base_initializer.cpp
-    - tests/fixtures/negative/constructor_base_data.cpp
+    - tests/fixtures/constructor_base_data.cpp
     - tests/fixtures/negative/constructor_member_constructor.cpp
     - tests/fixtures/negative/constructor_nonconstant_default.cpp
     - tests/fixtures/negative/constructor_aggregate_initializer.cpp
@@ -140,7 +140,7 @@ tests:
     - tests/fixtures/negative/constructor_reference_parameter.cpp
     - tests/fixtures/negative/constructor_unsafe_reference.cpp
     - tests/fixtures/negative/constructor_parameters_claims.cpp
-    - tests/fixtures/negative/constructor_copy.cpp
+    - tests/fixtures/constructor_copy.cpp
     - tests/fixtures/negative/constructor_throws.cpp
     - tests/fixtures/negative/constructor_throwing_callee.cpp
     - tests/fixtures/negative/constructor_exceptions_claims.cpp

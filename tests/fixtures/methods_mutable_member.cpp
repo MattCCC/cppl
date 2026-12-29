@@ -1,9 +1,8 @@
 // SPEC: CONTRACT-010, CLASS-009, EDGECASE-058
 // `const` does not make a member function write nothing: this one writes a
-// `mutable` member, so the call may write its object and what the caller knew
-// of `value` does not survive it. The accepted half calls a const member
-// function of a class with no mutable member: `const_call_keeps` in
-// `fixtures/verified_methods.cpp`.
+// `mutable` member. What the caller knew of `value`, which the call does not
+// write, survives it; a claim about `hits`, which it writes, does not
+// (negative/methods_mutable_hits.cpp).
 struct Cache {
     unsigned value;
     mutable unsigned hits;

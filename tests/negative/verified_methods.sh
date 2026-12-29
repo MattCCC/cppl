@@ -70,7 +70,7 @@ refuse methods_const_call_through_alias \
 # SPEC: CONTRACT-010, CLASS-009, CLASS-027, EDGECASE-058
 # CLASS-032. The original cached() reads value, disjoint from hits.
 # Require its proof as well as a refusal for the member actually written.
-"$CPPL" -std=c++20 --cppl-trust-report "$FIXTURES/methods_mutable_member.cpp" \
+"$CPPL" -std=c++20 --cppl-trust-report "$2/methods_mutable_member.cpp" \
     -o "$run/cached" > "$run/cached.log"
 grep -Eq '^Function contracts proven: +2$' "$run/cached.log"
 grep -Eq '^Unresolved obligations: +0$' "$run/cached.log"

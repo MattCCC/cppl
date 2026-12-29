@@ -1,6 +1,8 @@
 // SPEC: CLASS-015
-// C++ runs a copy constructor wherever an object of its class is copied, and a
-// copy is modeled only as the value it copies.
+// C++ runs a copy constructor wherever an object of its class is copied. This
+// one is verified against its contract: it copies its source's reading. One
+// that promises the same and writes zero is refused
+// (negative/constructor_transfer.cpp).
 struct Meter {
     unsigned reading;
 
@@ -9,8 +11,7 @@ struct Meter {
     verified Meter(const Meter& other)
         ensures (reading == other.reading)
         : reading(other.reading)
-    {
-    }
+    {}
 };
 
 int main() {
