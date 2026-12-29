@@ -361,6 +361,10 @@ CXChildVisitResult collect_named(CXCursor cursor, CXCursor parent, CXClientData 
     if (const std::optional<BoundObject> bound = bound_object(declaration)) {
         found.insert(clang_hashCursor(bound->access.declaration));
     }
+    // A span viewing a `std::array` names that array's storage (STDMODEL-014).
+    if (const std::optional<CXCursor> array = viewed_array(declaration)) {
+        found.insert(clang_hashCursor(clang_getCursorReferenced(*array)));
+    }
     record_storage(cursor, found);
     return CXChildVisit_Recurse;
 }

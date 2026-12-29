@@ -226,6 +226,36 @@ case_run refuse container_view_of_alias_after_pointer_call "'s' views the storag
 case_run refuse container_string_stale_view "'view' views the storage of 's', which may have been reallocated or ended by 'std::basic_string<char>::operator+='"
 # SPEC: STDMODEL-014, STDOBL-015, STDMODEL-002
 case_run refuse container_span_outlives_vector "span 's' is modeled only as a view of a whole vector or string this body tracks"
+# SPEC: STDMODEL-014, STDMODEL-011, DEFINEDBEHAVIOR-006, DEFINEDBEHAVIOR-010, UNSAFE-003
+# A span of a whole `std::array` is that array's elements, and nothing else.
+case_run refuse container_array_views \
+    "verified function 'past_end'" "proof array index must be a constant within the resolved extent" \
+    "law 'unbounded element index' is not proven" "law 'one_too_many element index' is not proven" \
+    "verified function 'no_first'" "a zero-extent std::array has no element" \
+    "verified function 'unassigned' is not shown to have defined behavior: read of an uninitialized local: 'a[1]'" \
+    "verified function 'longer' does not satisfy its contract" \
+    "verified function 'wrong_end' does not satisfy its contract" \
+    "verified function 'copy_assumed' does not satisfy its contract" \
+    "return path 'write_at_a_term path 1' does not satisfy its contract" \
+    "verified function 'array_write_missed' does not satisfy its contract" \
+    "verified function 'views_apart' does not satisfy its contract" \
+    "return path 'kept_through_call path 1' does not satisfy its contract" \
+    "return path 'kept_through_unsafe_view path 1' does not satisfy its contract" \
+    "return path 'kept_through_unsafe_array path 1' does not satisfy its contract" \
+    "loop invariant 'kept_through_loop loop at line" \
+    "verified function 'kept_through_branch' does not satisfy its contract" \
+    "return path 'kept_through_handed_element path 1' does not satisfy its contract" \
+    "verified function 'kept_through_reference' does not satisfy its contract" \
+    "span 'copied' views the std::array 'a', and its use at" "span 'handed' views the std::array 'a', and its use at" \
+    "span 'captured' views the std::array 'a', and its use at" \
+    "span 'measured' views the std::array 'a', and its use at" \
+    "span 'walked' views the std::array 'a', and its use at" \
+    "span 'narrowed' views the std::array 'a', and its use at" \
+    "span 'pointed' views the std::array 'a', and its use at" "span 'moved' views the std::array 'a', and its use at" \
+    "is neither an element selection nor a size observation" \
+    "span 'borrowed' is modeled only as a view of a whole vector or string this body tracks, or of a std::array" \
+    "span 'inner' is modeled only as a view of a whole vector or string this body tracks, or of a std::array" \
+    "span 'chosen' is modeled only as a view of a whole vector or string this body tracks, or of a std::array"
 case_run refuse container_returned_span "it returns a span, and a view is not returned"
 case_run refuse container_view_by_reference "span parameter 's' is modeled only by value"
 # Two references may name one vector, and a reference may name its element.

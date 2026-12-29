@@ -10774,10 +10774,25 @@ statement of its own is modeled when no temporary it creates runs a user-provide
 the statement's end, a scalar temporary bound to a `const` reference parameter included; one
 whose temporary does is refused unless it is a mutator of a modeled sequence.
 
-[STDMODEL-014] A span local views a whole `vector` or `string` the body tracks, is formed only
+[STDMODEL-014] A span local views a whole `vector` or `string` the body tracks, or a whole
+`std::array` as STDMODEL-031 states. It is formed only
 by the initializer of its declaration, and is never assigned, formed from another span, passed by
 mutable reference or returned. A span passed to a call by value is the same view. A verified
 function whose result is a span is refused.
+
+[STDMODEL-031] A span local with automatic storage whose initializer names a whole `std::array`
+that is a local or a by-value parameter with automatic storage views that array. It is another
+name of the array's `N` element places (STDMODEL-011) and has no abstract value of its own:
+`s[i]`, `s.front()` and `s.back()` select the places `a[i]`, `a.front()` and `a.back()` select
+and owe the same bound, initialization and access checks, `s.size()` is `N` and `s.empty()` is
+`N == 0`. A write through the span or through the array is read through the other. Whatever
+may write the array may write what the span reads: a call handed the array or an element by
+mutable reference, and an unsafe block naming the span or the array. An array has no storage
+generation, so the span designates it for as long as the span is in scope. Every other use of
+such a span MUST be refused: a copy, an assignment, a subrange, an argument, a capture, an
+iteration and its data pointer. A span formed from an array a reference designates, from a
+member or an element that is an array, or from an expression choosing between arrays MUST be
+refused.
 
 [STDMODEL-015] Three events are distinguished, and none stands in for another:
 

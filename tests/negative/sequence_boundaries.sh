@@ -1362,11 +1362,10 @@ verified std::span<unsigned> n_span_result(std::vector<unsigned>& v)
 }
 
 CPP
-refused n_span_of_array_local "span 's' is modeled only as a view of a whole vector or string this body tracks" <<'CPP'
-verified unsigned n_span_of_array_local()
+refused n_span_of_array_reference "span 's' is modeled only as a view of a whole vector or string this body tracks, or of a std::array that is a local or a by-value parameter" <<'CPP'
+verified unsigned n_span_of_array_reference(std::array<unsigned, 2>& a)
     ensures (result == result)
 {
-    std::array<unsigned, 2> a{1u, 2u};
     std::span<unsigned> s(a);
     return s[0];
 }

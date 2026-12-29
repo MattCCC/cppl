@@ -93,6 +93,33 @@ crossings() {
     fi
 }
 
+# SPEC: STDMODEL-014, STDMODEL-011, STDOBL-015, ERASE-002
+# A span local formed from a whole `std::array` names that array's elements:
+# each contract is proven of the one storage, rests on both models, and is what
+# the program prints. `negative/containers.sh` refuses the twins.
+array_views() {
+    local standard="$1" out="$run/array-views-$1"
+    "$CPPL" "-std=$standard" "$FIXTURES/container_array_views.cpp" -o "$out" --cppl-trust-report > "$out.report"
+    for line in 'Function contracts proven: +20' 'Unresolved obligations: +0' 'Library-model-dependent claims: 19' \
+        'Assumption-free claims: +1' '  contract of view_size \(.*container_array_views\.cpp:[0-9]+\), identity [0-9a-f]+'; do
+        if ! grep -Eq "^$line\$" "$out.report"; then
+            echo "container_array_views.cpp ($standard) does not report '$line'" >&2
+            cat "$out.report" >&2
+            exit 1
+        fi
+    done
+    for model in 'std::span' 'std::array'; do
+        if [ "$(grep -c "^    rests on the $model model, in its own contract or body\$" "$out.report")" -lt 18 ]; then
+            echo "container_array_views.cpp ($standard) does not rest its span claims on the $model model" >&2
+            exit 1
+        fi
+    done
+    if [ "$("$out")" != '5 9 9 9 3 4 9 2 4 9 4 4 4 0 2 9 1 9 3' ]; then
+        echo "container_array_views.cpp ($standard) printed '$("$out")'" >&2
+        exit 1
+    fi
+}
+
 # SPEC: STDMODEL-022, ERASE-002
 # Erased, the subset is the same code as the program without C++L, at -O0 and
 # -O2, in every standard `std::span` exists in.
@@ -348,6 +375,7 @@ for standard in c++20 c++23 c++26; do
     case_run sequence_ends "$standard"
     case_run view_range_lookup "$standard"
     case_run view_ranges "$standard"
+    case_run array_views "$standard"
     case_run equivalence_in "$standard"
     case_run sequence_results "$standard" container_views 5
 done

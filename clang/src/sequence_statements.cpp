@@ -403,14 +403,15 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
     if (family == K::Span) {
         // A span local views a whole vector or string this body tracks, and
         // is usable while that storage's generation stands (STDMODEL-015).
+        const std::optional<CXCursor> array = viewed_array(declaration);
         const std::optional<std::size_t> viewed =
-            constructed && count == 1 ? owning_root(constructed->arguments.front(), declaring) : std::nullopt;
+            !array && constructed && count == 1 ? owning_root(constructed->arguments.front(), declaring) : std::nullopt;
         const std::optional<Local::Sequence>* viewed_sequence =
             viewed.has_value() ? &declaring[*viewed].sequence : nullptr;
-        if (!viewed || viewed_sequence == nullptr || !viewed_sequence->has_value()) {
+        if (!array && (!viewed || viewed_sequence == nullptr || !viewed_sequence->has_value())) {
             return reject("span '" + name +
-                          "' is modeled only as a view of a whole vector or string this body tracks "
-                          "(SPEC.md STDMODEL-014)");
+                          "' is modeled only as a view of a whole vector or string this body tracks, or of a "
+                          "std::array that is a local or a by-value parameter (SPEC.md STDMODEL-014)");
         }
         // Its elements are the viewed storage's, under that storage's
         // content invariant if it has one; a refinement written as its own
@@ -423,6 +424,28 @@ std::optional<Expr> BodyLowering::lower_sequence_declaration(CXCursor declaratio
                                          "type states a content invariant only of a vector local (SPEC.md "
                                          "STDMODEL-020)"
                                    : written.error()));
+        }
+        if (array) {
+            // SPEC: STDMODEL-014. The span is another name of the array's
+            // elements and has no value of its own: each selection through it
+            // is the array's (sequences.cpp), so nothing is bound here.
+            const std::string viewed_name = bridge::take(clang_getCursorSpelling(clang_getCursorReferenced(*array)));
+            if (refinements != nullptr) {
+                const auto whole = object_refinements(declaration, *refinements);
+                if (!whole || !whole->empty()) {
+                    return reject(whole ? "span '" + name + "' views the std::array '" + viewed_name +
+                                              "' and states a refinement of its own, which no value of it holds "
+                                              "(SPEC.md STDMODEL-014)"
+                                        : whole.error().message);
+                }
+            }
+            if (const std::optional<CXCursor> use = unmodeled_array_view_use(function, declaration)) {
+                return reject("span '" + name + "' views the std::array '" + viewed_name + "', and its use at " +
+                              describe_location(*use) +
+                              " is neither an element selection nor a size observation: such a span is not "
+                              "copied, passed, captured, iterated or narrowed (SPEC.md STDMODEL-014)");
+            }
+            return lower_declaration(declared, index + 1, next, declaring, depth);
         }
         operation = source::LibraryOperation::ViewOf;
         held.element = (*viewed_sequence)->element;

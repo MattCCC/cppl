@@ -106,7 +106,135 @@ std::string library_name(source::RepresentationKind family, const std::string& m
     return std::string(source::describe_model(family)) + "::" + member;
 }
 
+namespace {
+
+std::optional<SequenceCall> decoded_call(CXCursor cursor);
+
+// The members of a span that select an element of what it views or observe
+// its length: all a span viewing a `std::array` is modeled for.
+bool observes_array_view(const SequenceCall& call) {
+    return !call.constructor && call.family == source::RepresentationKind::Span &&
+           ((call.name == "operator[]" && call.arguments.size() == 1) ||
+            (call.arguments.empty() &&
+             (call.name == "front" || call.name == "back" || call.name == "size" || call.name == "empty")));
+}
+
+bool names_declaration(CXCursor expression, CXCursor declaration) {
+    expression = strip_parens(expression);
+    return clang_getCursorKind(expression) == CXCursor_DeclRefExpr &&
+           clang_equalCursors(clang_getCursorReferenced(expression), declaration) != 0;
+}
+
+bool holds_declaration(CXCursor root, CXCursor declaration, unsigned depth) {
+    if (depth > kMaxExpressionDepth) {
+        return false;
+    }
+    return clang_equalCursors(root, declaration) != 0 || std::ranges::any_of(children_of(root), [&](CXCursor child) {
+               return holds_declaration(child, declaration, depth + 1);
+           });
+}
+
+// The first use of `declaration` under `root` that is not the object of an
+// element selection or a length observation. `apart` holds inside a lambda
+// the declaration is not in: there its name is a capture, and a capture is
+// another object or another name of this one.
+std::optional<CXCursor> unmodeled_view_use(CXCursor root, CXCursor declaration, bool apart, unsigned depth) {
+    if (depth > kMaxExpressionDepth) {
+        return root;
+    }
+    const CXCursorKind kind = clang_getCursorKind(root);
+    if (clang_isDeclaration(kind) == 0 && clang_equalCursors(clang_getCursorReferenced(root), declaration) != 0) {
+        return root;
+    }
+    if (kind == CXCursor_LambdaExpr && !apart && !holds_declaration(root, declaration, 0)) {
+        apart = true;
+    }
+    const auto within = [&](const std::vector<CXCursor>& parts) -> std::optional<CXCursor> {
+        for (const CXCursor part : parts) {
+            if (auto found = unmodeled_view_use(part, declaration, apart, depth + 1)) {
+                return found;
+            }
+        }
+        return std::nullopt;
+    };
+    if (const std::optional<SequenceCall> call = decoded_call(root);
+        call && observes_array_view(*call) && names_declaration(call->object, declaration)) {
+        return apart ? std::optional<CXCursor>{root} : within(call->arguments);
+    }
+    return within(children_of(root));
+}
+
+} // namespace
+
+// SPEC: STDMODEL-014. A span local formed from a whole `std::array` that is a
+// local or a by-value parameter designates that array for as long as the span
+// is in scope: the array is declared before it in the same or an enclosing
+// block, a span is never assigned, and neither has static storage. Any other
+// initializer is none.
+std::optional<CXCursor> viewed_array(CXCursor declaration) {
+    using K = source::RepresentationKind;
+    if (clang_getCursorKind(declaration) != CXCursor_VarDecl ||
+        clang_Cursor_hasVarDeclGlobalStorage(declaration) != 0) {
+        return std::nullopt;
+    }
+    const CXType type = clang_getCanonicalType(clang_getCursorType(declaration));
+    const CXCursor initializer = clang_Cursor_getVarDeclInitializer(declaration);
+    if (type.kind != CXType_Record || library_kind(clang_getTypeDeclaration(type)) != K::Span ||
+        clang_Cursor_isNull(initializer) != 0) {
+        return std::nullopt;
+    }
+    const std::optional<SequenceCall> constructed = decoded_call(strip_parens(initializer));
+    if (!constructed || !constructed->constructor || constructed->family != K::Span ||
+        constructed->arguments.size() != 1) {
+        return std::nullopt;
+    }
+    const CXCursor named = strip_parens(constructed->arguments.front());
+    if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {
+        return std::nullopt;
+    }
+    const CXCursor array = clang_getCursorReferenced(named);
+    const CXCursorKind kind = clang_getCursorKind(array);
+    const CXType held = clang_getCanonicalType(clang_getCursorType(array));
+    if ((kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) || held.kind != CXType_Record ||
+        library_kind(clang_getTypeDeclaration(held)) != K::StdArray ||
+        (kind == CXCursor_VarDecl && clang_Cursor_hasVarDeclGlobalStorage(array) != 0)) {
+        return std::nullopt;
+    }
+    return named;
+}
+
+// SPEC: STDMODEL-014. Every other use of the span -- a copy, a subrange, an
+// argument, a capture, an iteration, its data pointer -- would name the
+// array's storage in a way nothing follows, so the first one is returned.
+std::optional<CXCursor> unmodeled_array_view_use(CXCursor function, CXCursor declaration) {
+    if (clang_Cursor_isNull(function) != 0) {
+        return declaration;
+    }
+    return unmodeled_view_use(function, declaration, false, 0);
+}
+
+// SPEC: STDMODEL-014. A span viewing a `std::array` has that array's elements
+// and its extent, so an element selection or a length observation on it is the
+// same operation of the array: every analysis then follows the one storage.
 std::optional<SequenceCall> sequence_call(CXCursor cursor) {
+    std::optional<SequenceCall> call = decoded_call(cursor);
+    if (!call || !observes_array_view(*call)) {
+        return call;
+    }
+    const CXCursor object = strip_parens(call->object);
+    if (clang_getCursorKind(object) != CXCursor_DeclRefExpr) {
+        return call;
+    }
+    if (const std::optional<CXCursor> array = viewed_array(clang_getCursorReferenced(object))) {
+        call->family = source::RepresentationKind::StdArray;
+        call->object = *array;
+    }
+    return call;
+}
+
+namespace {
+
+std::optional<SequenceCall> decoded_call(CXCursor cursor) {
     if (clang_getCursorKind(cursor) != CXCursor_CallExpr) {
         return std::nullopt;
     }
@@ -178,6 +306,8 @@ std::optional<SequenceCall> sequence_call(CXCursor cursor) {
     }
     return call;
 }
+
+} // namespace
 
 bool shifts_character_view(CXCursor body, CXCursor parameter) {
     return clang_visitChildren(

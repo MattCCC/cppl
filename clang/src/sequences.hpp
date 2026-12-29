@@ -53,6 +53,12 @@ struct ElementRegion {
 
 std::optional<SequenceCall> sequence_call(CXCursor cursor);
 
+// The whole `std::array` a span local was formed from, as its initializer
+// names it, and the first use of such a span that is neither an element
+// selection nor a length observation (SPEC.md STDMODEL-014).
+std::optional<CXCursor> viewed_array(CXCursor declaration);
+std::optional<CXCursor> unmodeled_array_view_use(CXCursor function, CXCursor declaration);
+
 bool selects_endpoint(const SequenceCall& call);
 bool selects_element_place(const SequenceCall& call);
 std::optional<std::uint32_t> array_endpoint(const SequenceCall& call);

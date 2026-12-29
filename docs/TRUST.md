@@ -3579,7 +3579,7 @@ built-in size or alignment expression and its matching unsigned result
 type to recognize that form. A call returning the same native type can
 hide a refinement and still fails closed (`negative_containers`).
 
-**[TCB-LIB-007]** The **observations** are correspondence assumptions: that `size()` and `length()` return the length the summaries speak of, that `empty()` is `size() == 0`, that `std::array<T, N>::size()` is `N`, and that `operator[](i)` with `i < size()` designates a live element `i` of the storage the container owns or the span views, of the element type, with no other effect. The bound itself is proved by the kernel, never assumed (`TCB-CAP-007`).
+**[TCB-LIB-007]** The **observations** are correspondence assumptions: that `size()` and `length()` return the length the summaries speak of, that `empty()` is `size() == 0`, that `std::array<T, N>::size()` is `N`, and that `operator[](i)` with `i < size()` designates a live element `i` of the storage the container owns or the span views, of the element type, with no other effect. A span constructed from a whole `std::array` object is assumed to view exactly that array's `N` elements in order and nothing else, so its size is `N` and its element `i` is the array's (`SPEC.md` STDMODEL-031); which uses of such a span are followed is correspondence TCB in `clang/src/sequences.cpp` (`viewed_array`, `unmodeled_array_view_use`). The bound itself is proved by the kernel, never assumed (`TCB-CAP-007`).
 
 For `std::array<T, 0>` the bridge binds an empty product with no element
 places (STDMODEL-011). It checks the scalar element domain even when the

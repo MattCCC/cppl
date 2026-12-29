@@ -818,6 +818,10 @@ sequence-end-last	clang/src/sequences.cpp	return fixed(known->count - 1);	return
 sequence-end-array	clang/src/sequences.cpp	return call.name == "front" ? 0U : static_cast<std::uint32_t>(*extent - 1);	return call.name == "back" ? 0U : static_cast<std::uint32_t>(*extent - 1);	^negative_containers$
 sequence-end-object	clang/src/sequences.cpp	return same_term(index, region_length(*region, locals, cursor));	return same_term(index, region_length(*region, locals, cursor)) || region->accessed.has_value();	^negative_containers$
 sequence-end-view	clang/src/sequences.cpp	if (call.family != source::RepresentationKind::String || call.name != "operator[]" || call.arguments.size() != 1)	if ((call.family != source::RepresentationKind::String && call.family != source::RepresentationKind::StringView) || call.name != "operator[]" || call.arguments.size() != 1)	^negative_containers$
+array-view-selection	clang/src/sequences.cpp	call->family = source::RepresentationKind::StdArray;	call->family = source::RepresentationKind::Span;	^e2e_containers$
+array-view-other-use	clang/src/sequences.cpp	if (clang_isDeclaration(kind) == 0 && clang_equalCursors(clang_getCursorReferenced(root), declaration) != 0) {	if (clang_isDeclaration(kind) == 0 && clang_equalCursors(clang_getCursorReferenced(root), root) != 0) {	^negative_containers$
+array-view-capture	clang/src/sequences.cpp	return apart ? std::optional<CXCursor>{root} : within(call->arguments);	return within(call->arguments);	^negative_containers$
+array-view-unsafe-name	clang/src/unsafe.cpp	found.insert(clang_hashCursor(clang_getCursorReferenced(*array)));	found.insert(clang_hashCursor(declaration));	^negative_containers$
 sequence-end-index	clang/src/effect_steps.cpp	if (index_call && invalidated.empty() && indexed_length(*value))	if (index_call && !invalidated.empty() && indexed_length(*value))	^e2e_containers$
 container-element-generation	clang/src/storage_reads.cpp	root.version == generation.version	true	^negative_containers$|^negative_sequence_attacks$
 container-result-refinement	clang/src/sequence_statements.cpp	if (!element_type.refinements.empty())	if (false)	^negative_containers$
