@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildUnbounded.
+Print Assumptions NativeUnrTableBuildUnbounded.fit_reads
+  NativeUnrTableBuildUnbounded.value_operand
+  NativeUnrTableBuildUnbounded.fit_pair
+  NativeUnrTableBuildUnbounded.unbounded_invoked.
