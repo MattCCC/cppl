@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableBuildTruth.
+Print Assumptions NativeUnrTableBuildTruth.plain_boolean
+  NativeUnrTableBuildTruth.fallback_call
+  NativeUnrTableBuildTruth.expected_call
+  NativeUnrTableBuildTruth.reject_boolean
+  NativeUnrTableBuildTruth.expected_invoked
+  NativeUnrTableBuildTruth.boolean_complete
+  NativeUnrTableBuildTruth.other_truth
+  NativeUnrTableBuildTruth.fits_truth
+  NativeUnrTableBuildTruth.truth_invoked.
