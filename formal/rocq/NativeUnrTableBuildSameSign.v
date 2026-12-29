@@ -118,7 +118,7 @@ Definition sign_continue a q d f v w ret K call :=
         (Running (Invoke 450 (either_args a (payload f) 0 q 0) last) F (State N (S (S c))))) /\
     passage E [] (ends call F (State N c) failed) (ends ret K (State M (S c)) failed).
 
-Local Ltac either_arguments E digit p x q y :=
+Ltac either_arguments E digit p x q y :=
   lazymatch goal with |- passage _ _ (Running (@in_any_order ?A _ ?us ?fn ?k) _ ?state) _ =>
     let head := eval hnf in us in
     let list := lazymatch head with ?a :: ?t1 =>

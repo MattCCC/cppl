@@ -71,9 +71,9 @@ Definition constrain_after a q n r :=
       (fun c => then_ (done c) (done CNext)
          (fun u => NativeUnrSource.returned division_kind u (fun x => Leave (Return x))))).
 
-Lemma constrain_start : forall E M n a q rows x arg y ret K,
+Lemma constrain_start_integer : forall E M n a q rows x arg kind y ret K,
   let N := factor_memory n y M in
-  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
   passage E [] (Running (Invoke 459 (argument_code a q arg) ret) K (State M n))
     (Running (Invoke 463 [RLoc q;RVal (V_wide y)] (constrain_after a q n))
       (result_stack n ret K) (State N (S (S n)))).
@@ -90,6 +90,14 @@ Proof.
     rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Wide)).
     apply resting.
 Qed.
+
+Lemma constrain_start : forall E M n a q rows x arg y ret K,
+  let N := factor_memory n y M in
+  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+  passage E [] (Running (Invoke 459 (argument_code a q arg) ret) K (State M n))
+    (Running (Invoke 463 [RLoc q;RVal (V_wide y)] (constrain_after a q n))
+      (result_stack n ret K) (State N (S (S n)))).
+Proof. intros *. exact (constrain_start_integer E M n a q rows x arg (KI 128) y ret K). Qed.
 
 Definition constraint_heap E M a g H cs v d :=
   match serve E (S d) 0 (insert_constraint cs) with
@@ -236,11 +244,11 @@ Qed.
 (* Both uses of #459 in bound observe the complete #463 iteration.
    The only possible change to the caller's store is an append of the
    constraint returned by that iteration. *)
-Theorem constrain_invoked : forall i u sigma own h K M n a q rows x arg y ret D donor g H cs,
+Theorem constrain_invoked_integer : forall i u sigma own h K M n a q rows x arg kind y ret D donor g H cs,
   let cmd := Invoke 459 (argument_code a q arg) ret in
   let origin := (sigma,Running cmd K (State M n)) in let initial := at_host i sigma own h cmd K in
   lookup a M = Some (Cell g (around H cs)) ->
-  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (V_wide y) ->
+  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (VInt kind y) ->
   holds_terms (memory (blocks D)) donor rows ->
   NativeCxxLogic.below (next (blocks D)) (memory (blocks D)) ->
   fits_wide x -> fits_wide y -> client_at i initial origin ->
@@ -260,7 +268,7 @@ Proof.
   assert (Read1 : fetch N q = Some (enc_expression rows x)).
   { unfold N,factor_memory. now rewrite NativeCxxLogic.fetch_there by lia. }
   destruct (reads_client i u sigma own _ _ _ _ _ _
-    (constrain_start (actual i) M n a q rows x arg y ret K Read Extra Y) h At)
+    (constrain_start_integer (actual i) M n a q rows x arg kind y ret K Read Extra Y) h At)
     as (pre & out & front & First & No & Free & Begin & Link).
   destruct (finish_invoked i u sigma own front (result_stack n ret K) N (S (S n)) q rows x
     (RVal (V_wide y)) (KI 128) y (constrain_after a q n) D donor Read1 eq_refl Held Small X Y Link)
@@ -287,3 +295,20 @@ Proof.
   split; [exact Linked|]. split; [|exact (conj Later Post)].
   apply paid_tail. unfold requests in *. now rewrite flat_map_app,Priced.
 Qed.
+
+Theorem constrain_invoked : forall i u sigma own h K M n a q rows x arg y ret D donor g H cs,
+  let cmd := Invoke 459 (argument_code a q arg) ret in
+  let origin := (sigma,Running cmd K (State M n)) in let initial := at_host i sigma own h cmd K in
+  lookup a M = Some (Cell g (around H cs)) ->
+  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (V_wide y) ->
+  holds_terms (memory (blocks D)) donor rows ->
+  NativeCxxLogic.below (next (blocks D)) (memory (blocks D)) ->
+  fits_wide x -> fits_wide y -> client_at i initial origin ->
+  exists L f r es events final,
+    let target := (sigma,ends ret K (State L f) r) in
+    let finish := response_point (actual i) sigma own final ret K r 0 in
+    physical_path initial events finish /\ requests events = requests es /\
+    through_call i origin (table_reply i u) es target /\ client_at i finish target /\
+    charged (actual i) r (requests es) /\ n <= f /\
+    constraint_recorded a M g H cs (kept_pairs rows) (x+y)%Z L r.
+Proof. intros *. exact (constrain_invoked_integer i u sigma own h K M n a q rows x arg (KI 128) y ret D donor g H cs). Qed.
