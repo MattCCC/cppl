@@ -134,7 +134,9 @@ Local Abbreviation beside i := (shadow drawing reply event count (stepping i) Y 
 
 Hypothesis below_ends : well_founded below.
 Hypothesis timed : forall i y d, seen_as i y d -> count d = time y.
-Hypothesis simulated : forall i y d e y', seen_as i y d -> stepP y = Some (e, y') ->
+Hypothesis simulated : forall i sigma, ready i -> forall pi es y d e y',
+  walks (initial i sigma) es y -> reached i pi (begun i sigma) d ->
+  seen_as i y d -> stepP y = Some (e, y') ->
   doomed drawing reply event count (stepping i) amiss Y pol y d \/
   silent drawing Y (seen_as i) below y y' d \/
   shown drawing reply event count (stepping i) Y event (seen_as i) seen (pol y) y e y' d.
@@ -142,7 +144,8 @@ Hypothesis first : forall i sigma, owed i -> fit (environment i) -> seen_as i (i
 Hypothesis kept : forall i sigma pi d, ready i -> reached i pi (begun i sigma) d -> ~ strays d.
 (* The outcomes. *)
 Hypothesis exit_last : forall y o, exitP y = Some o -> stepP y = None.
-Hypothesis stops_exit : forall i sigma pi y d, ready i -> seen_as i y d -> reached i pi (begun i sigma) d ->
+Hypothesis stops_exit : forall i sigma pi es y d, ready i ->
+  walks (initial i sigma) es y -> seen_as i y d -> reached i pi (begun i sigma) d ->
   stepP y = None -> exists o, exitP y = Some o.
 Hypothesis exits_seen : forall i y d o, seen_as i y d -> exitP y = Some o -> snd d = Stopped o.
 (* The events. *)
@@ -178,7 +181,7 @@ Theorem label_exists : forall i sigma, owed i -> fit (environment i) -> ready i 
 Proof.
   intros i sigma O F R.
   refine (adaptive_shadow drawing reply event count (stepping i) amiss Y event stepP (seen_as i) time pol below seen
-    (local i) below_ends (timed i) (simulated i) (initial i sigma) (begun i sigma) (first i sigma O F)
+    (local i) below_ends (timed i) (initial i sigma) (begun i sigma) (simulated i sigma R) (first i sigma O F)
     (fun pi => proj1 (call_paces i sigma R pi)) _).
   intros pi d Re [L|S]; [exact (proj2 (call_paces i sigma R pi) d Re L) | exact (kept i sigma pi d R Re S)].
 Qed.
@@ -293,7 +296,7 @@ Proof.
   cbn [observe_arguments answering_host] in Args. injection Args as <-.
   pose proof (inputs_ready _ Ready) as Rj. pose proof (ready_back i pi Rj) as Ri.
   destruct (finishes _ Ends) as (es & y & W & Stop). destruct (All es y W) as (gs & d & Sn & Re & Sh).
-  destruct (stops_exit i sigma pi y d Ri Sn Re Stop) as [o Exit]. pose proof (exits_seen i y d o Sn Exit) as Last.
+  destruct (stops_exit i sigma pi es y d Ri W Sn Re Stop) as [o Exit]. pose proof (exits_seen i y d o Sn Exit) as Last.
   (* The run of A beside it is a run of the call as it is shown. *)
   pose proof (course_runs _ _ _ _ _ _ _ (shadow_course _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Sh)) as Run.
   rewrite Last in Run. cbn [begun snd] in Run.
@@ -467,7 +470,7 @@ Proof.
   apply (answering_refined own own_step own_exit own_start own_seen own_time own_pol never alone nowhere anywhere whatever).
   - intros y. constructor. intros y' [].
   - intros i y d ->. reflexivity.
-  - intros i [E d] d0 e y' Sn St. injection Sn as -> ->. right. right.
+  - intros i sigma _ pi es [E d] d0 e y' _ _ Sn St. injection Sn as -> ->. right. right.
     unfold own_step in St. cbn [fst snd] in St.
     destruct (pace (environment i) (entered captured) (opened captured) (reply_at (environment i) (count d0)) d0)
       as [[e' d']|] eqn:Step; [|discriminate St].
@@ -477,7 +480,7 @@ Proof.
   - intros i sigma pi d _ _ [].
   - intros [E [tau x]] o Exit. unfold own_exit in Exit. cbn [fst snd] in Exit.
     destruct x as [c K s|e K s|p]; try discriminate Exit. reflexivity.
-  - intros i sigma pi [E d0] d _ _ _ Stop. unfold own_step in Stop. cbn [fst snd] in Stop.
+  - intros i sigma pi es [E d0] d _ _ _ _ Stop. unfold own_step in Stop. cbn [fst snd] in Stop.
     destruct (pace E (entered captured) (opened captured) (reply_at E (count d0)) d0) as [[e d']|] eqn:Step; [discriminate Stop|].
     destruct (pace_stopped _ _ _ Step) as [o Is]. exists o. unfold own_exit. cbn [fst snd]. rewrite Is. reflexivity.
   - intros i [E [tau x]] d o Sn Exit. injection Sn as _ <-. unfold own_exit in Exit. cbn [fst snd] in Exit.

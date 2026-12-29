@@ -193,8 +193,9 @@ Definition stays := forall i sigma pi d, ready i ->
 
 Local Ltac compose_with theorem sim keep :=
   exact (theorem point stepP exitP initial observes clock policy smaller reflects strays fit recorded
-    (NativeUnrBufferBound.below_ends kernel_buffer point inside_call) on_time sim first keep final
-    (fun _ _ _ y _ _ _ _ => stopped y) exits safe (fun _ _ => I) record_step
+    (NativeUnrBufferBound.below_ends kernel_buffer point inside_call) on_time
+    (fun i _ _ _ _ y d e z _ _ => sim i y d e z) first keep final
+    (fun _ _ _ _ y _ _ _ _ _ => stopped y) exits safe (fun _ _ => I) record_step
     (fun i pi y es e z d fs _ x Rec Sn St R _ => reflected i pi y es e z d fs x Rec Sn St R)
     plain_fit plain_fit).
 

@@ -142,11 +142,13 @@ Hypothesis local : forall a x e x', stepA a x = Some (e, x') ->
 Hypothesis below_ends : well_founded below.
 (* P knows the time of what it is seen as. *)
 Hypothesis timed : forall y x, seen_as y x -> clock x = time y.
-Hypothesis simulated : forall y x e y', seen_as y x -> stepP y = Some (e, y') ->
-  doomed y x \/ silent y y' x \/ shown (pol y) y e y' x.
-
 Variable y0 : Y.
 Variable x0 : X.
+(* At a local step both prefixes already exist. In particular a client
+   need only identify receivers and stored objects on actual paths. *)
+Hypothesis simulated : forall pi es y x e y', walk y0 es y -> reaches pi x0 x ->
+  seen_as y x -> stepP y = Some (e, y') ->
+  doomed y x \/ silent y y' x \/ shown (pol y) y e y' x.
 Hypothesis first : seen_as y0 x0.
 Hypothesis ends : forall pi, Acc (after pi) x0.
 Hypothesis safe : forall pi x, reaches pi x0 x -> ~ bad x.
@@ -164,6 +166,16 @@ Lemma run_stays : forall k, stepP (run k) = None -> forall j, k <= j -> run j = 
 Proof.
   intros k H j L. induction L as [|j L IH]; [reflexivity|].
   rewrite (run_stop j); [exact IH | rewrite IH; exact H].
+Qed.
+Lemma run_prefix : forall k, exists es, walk y0 es (run k).
+Proof.
+  induction k as [|k [es Path]];[exists [];constructor|].
+  destruct (stepP (run k)) as [[e z]|] eqn:Step.
+  - rewrite (run_step _ _ _ Step). exists (es ++ [e]).
+    remember (run k) as y. clear Heqy simulated first. induction Path as [y|y f u fs v One Tail IH].
+    + eapply Move;[exact Step|constructor].
+    + eapply Move;[exact One|exact (IH Step)].
+  - rewrite (run_stop _ Step). now exists es.
 Qed.
 Lemma gets_run : forall y, gets y0 y -> exists k, run k = y.
 Proof.
@@ -240,7 +252,8 @@ Lemma follows : forall pi k x e y', seen_as (run k) x -> reaches pi x0 x ->
   silent (run k) y' x \/ shown pi (run k) e y' x.
 Proof.
   intros pi k x e y' Sn R Heed St. pose proof (timed _ _ Sn) as Now.
-  destruct (simulated _ _ _ _ Sn St) as [(fs & w & Wrong & Bad)|[Quiet|(fs & x' & NE & Run & Next & Seen')]].
+  destruct (run_prefix k) as (es & Prefix).
+  destruct (simulated pi es _ _ _ _ Prefix R Sn St) as [(fs & w & Wrong & Bad)|[Quiet|(fs & x' & NE & Run & Next & Seen')]].
   - exfalso. set (pi' := fun n => if n <? clock x then pi n else pol (run k) n).
     assert (R' : reaches pi' x0 x).
     { apply (reaches_alike pi); [exact R|]. intros m L. unfold pi'. destruct (Nat.ltb_spec m (clock x)); [reflexivity | lia]. }
@@ -455,7 +468,7 @@ Proof.
     injection St as _ <-. left. cbn. lia.
   - exact (wf_inverse_image config nat lt (fun y => fst (snd y)) lt_wf).
   - intros [[n f] cb] x ->. reflexivity.
-  - intros [[n f] [c b]] x e y' -> St. right. destruct c as [|c]; destruct f as [|f]; cbn in St.
+  - intros pi es [[n f] [c b]] x e y' _ _ -> St. right. destruct c as [|c]; destruct f as [|f]; cbn in St.
     + discriminate St.
     + injection St as _ <-. right. exists [b], (S n, f). split; [discriminate|]. split; [|split; [reflexivity | exact I]].
       eapply Go; [reflexivity | constructor].

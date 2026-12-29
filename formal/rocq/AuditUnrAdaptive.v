@@ -1,5 +1,6 @@
 From CppL Require Import NativeUnrAdaptive NativeUnrPlatforms NativeUnrEveryPlatform.
 
+Print Assumptions NativeUnrAdaptive.run_prefix.
 Print Assumptions NativeUnrAdaptive.adaptive.
 Print Assumptions NativeUnrAdaptive.adaptive_shadow.
 Print Assumptions NativeUnrAdaptive.Example.premises_met.
