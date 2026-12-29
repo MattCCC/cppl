@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableBuildIdentityRows.
+Print Assumptions NativeUnrTableBuildIdentityRows.identity_insert
+  NativeUnrTableBuildIdentityRows.identity_site
+  NativeUnrTableBuildIdentityRows.identity_begin
+  NativeUnrTableBuildIdentityRows.identity_more
+  NativeUnrTableBuildIdentityRows.identity_exception
+  NativeUnrTableBuildIdentityRows.identity_rows.
