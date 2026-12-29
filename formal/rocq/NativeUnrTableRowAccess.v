@@ -15,7 +15,9 @@ From CppL Require Import NativeUnrTableCompared NativeUnrTableHeaderFrame Native
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeUnrTableCoefficients
   NativeArithmeticCertificate NativeKernelCertificate.
 From CppL Require NativeUnrTableSubtractLoop.
-From CppL Require Import NativeUnrTableRevisit.
+From CppL Require Import NativeUnrTableRevisit NativeUnrTableRegistrationFlow
+  NativeUnrTablePathMove NativeUnrTableRegistrationNext NativeUnrTableVariableDelivery.
+From CppL Require NativeUnrTableBirth NativeUnrTableEndpoint.
 From CppL Require NativeUnrTablePathCoverage NativeKernelLinear NativeUnrTableRecorded.
 From CppL Require Import NativeUnrTableSubtractDispatch NativeUnrTableSubtractBridge NativeUnrTableSubtractCalls.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCacheRegions NativeKernelLinearValues.
@@ -413,11 +415,160 @@ Proof.
   left. exists q,tg,te. exact (conj Terms (conj Physical Held)).
 Qed.
 
-Definition row_origins := first_with (fun i sigma n R cmd s =>
+Definition typed_target cmd :=
+  match cmd with
+  | Invoke id (RLoc p :: RVal _ :: _) _ => if Pos.eqb id 136 then Some (p,T_divisions) else None
+  | Invoke id (RLoc p :: RMove _ :: _) _ => if Pos.eqb id 137 then Some (p,T_variables) else None
+  | _ => None
+  end.
+
+Lemma typed_reply : forall i R init pi sigma own h K M c D m cmd p T s es out back,
+  ready i -> space R = State D m -> NativeCxxLogic.below m D ->
+  linked R M c D cmd -> typed_target cmd = Some (p,T) ->
+  let y := at_host i sigma own h cmd K in
+  let start := (sigma,Running cmd K (State M c)) in
+  B.observes i y start -> past_to i init pi start ->
+  locate R y = Some s -> body (AtSite s y) es (AtClient out back) ->
+  exists cq gq t, addresses R p = Some cq /\
+    table_in (memory (node_store out)) cq gq t /\
+    fetch (response_memory back) p = Some (map_value T (rows t)).
+Proof.
+  intros * Ready Mem Low Link Shape.
+  destruct Link as
+    [T' rs g l id |T' rs g l id | | |T' slot tag t keys g l r ix id
+    |cq gq t dt key l g k Addr Table Depth Rows Fit Key Map Obj
+    |a cq gq t addr idx ix w sign v budget fields k Addr Table Get Builder Key Index Fit Budget Valid
+    | | | | ];try discriminate Shape.
+  - destruct (iterator_arg id x (stamped g l) index);discriminate Shape.
+  - injection Shape as <- <-. intros y start View _ Found Run.
+    assert (Client : B.client_at i y start).
+    { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+    pose proof (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Client) as Below.
+    pose proof (located_at R (actual i) sigma own h 136 (division_args l key) k K l cq s eq_refl Addr Found) as Located.
+    rewrite Located,Mem in Run. destruct (local_store s) as [A n].
+    destruct (divisions_picks i A n D m (calls R) (claims R) cq gq t dt key M c l g
+      Table Low Depth Rows Fit Key Below Map Obj (turn (actual i))) as
+      (pre & ns & res & d & full & r & tree & keys & N & g' & f & r' & u & steps &
+        _ & _ & _ & _ & _ & _ & _ & _ & _ & At & _ & Finish).
+    destruct (Finish sigma k K own h Client) as (fs & tau & events & saved & _ & _ & _ & Path &
+      _ & _ & _ & _ & _ & _ & Last & _ & After & _).
+    destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Path eq_refl) as [_ Back].
+    injection Back as -> ->. exists cq,gq,tree.
+    split;[exact Addr|]. split;[exact After|].
+    rewrite (NativeUnrTableCacheRegions.response_seen _ _ _ _ _ _ _ _ _ _ Last).
+    exact (map_fetch _ _ _ _ _ At).
+  - injection Shape as <- <-. intros y start View Past Found Run.
+    pose proof (located_at R (actual i) sigma own h 137 [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)]
+      k K (vars a) cq s eq_refl Addr Found) as Located.
+    rewrite Located,Mem in Run.
+    destruct (variables_return i sigma own h k K M c a (local_store s) D m (calls R) (claims R)
+      cq gq t addr idx ix w sign v budget fields init pi Ready View Past
+      (conj Table (conj Low Get)) Builder Key Index Fit Budget Valid)
+        as (saved & N & f & r & full & tree & tau & events & fs & _ & _ & [Path _] &
+          _ & _ & [After [_ Next]] & _ & [End _] & _).
+    destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Path eq_refl) as [_ Back].
+    injection Back as -> ->. exists cq,gq,tree.
+    split;[exact Addr|]. split;[exact After|].
+    destruct End as (_ & _ & _ & Raw & Track).
+    rewrite (NativeUnrTableCacheRegions.response_seen i tau own saved k K r f N (next (client full))
+      ltac:(destruct r;exact (conj Raw (conj Track I)))).
+    exact Next.
+Qed.
+
+Definition typed_history i sigma n R s p T rs :=
+  fetch (memory s) p = Some (map_value T rs) /\
+  ((rs = [] /\ known_read i sigma n R s p) \/
+  exists prefix u v tau own h K id args k site fs returned back pre x es z,
+    let cmd := Invoke id args k in let start := at_host i tau own h cmd K in
+    List.length prefix < n /\ runs (initial i sigma) prefix (u,v) /\ calling v = Some start /\
+    typed_target cmd = Some (p,T) /\
+    locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned back) /\
+    List.length pre + List.length es <= n /\
+    runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) returned /\
+    runs x es z /\ fst (fst z) = R /\
+    (forall q, addresses (fst u) p = Some q -> passes_table p q x es) /\
+    fetch (response_memory back) p = Some (map_value T rs)).
+
+Lemma typed_table : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s p T rs, typed_history i sigma n R s p T rs ->
+  exists slot tag t g, addresses R p = Some slot /\
+    table_in (store R) slot tag t /\ map_at T (rows t) g s p /\ rows t = rs.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p [keyT valT order] rs [Get From].
+  destruct (fetched_rows s p order keyT valT rs Get) as (gen & Map).
+  destruct From as [[-> First]|From].
+  { destruct (known_empty _ _ _ _ (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First) Get)
+      as (slot & tag & Addr & Table).
+    exists slot,tag,Leaf,gen. exact (conj Addr (conj Table (conj Map eq_refl))). }
+  destruct From as (prefix & u & v & tau & own & h & K & id & args & k & site & fs & returned &
+    back & pre & x & es & z & Lt & Run & Call & Put & Site & Path & Bound & Prefix &
+    Saved & Walk & <- & Safe & Response).
+  destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
+    as (pi & Past & Base & Owned & Link).
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src own h) as [M c] eqn:Start. destruct (space (fst u)) as [D m] eqn:Heap.
+  destruct (typed_reply i (fst u) sigma pi tau own h K M c D m _ p _ site fs returned back
+    Ready Heap Small Link Put Base Past Site Path) as (slot & tag & t & Addr & Table & At).
+  rewrite Response in At. unfold map_value in At. injection At as ->.
+  assert (Begin : addresses (fst (fst x)) p = Some slot) by (rewrite Saved;exact Addr).
+  assert (Here : table_in (store (fst (fst x))) slot tag t) by (rewrite Saved;exact Table).
+  destruct (table_path_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Walk _ _ _ _ _ Bound
+    Prefix (Safe _ Addr) Begin Here) as (Next & Held & _).
+  exists slot,tag,t,gen. exact (conj Next (conj Held (conj Map eq_refl))).
+Qed.
+
+Definition uses_typed s cmd p T rs :=
+  (T = T_divisions /\ own_object p /\ (Z.of_nat (List.length rs) <= 2^62)%Z /\
+    exists dt key k, cmd = Invoke 136 (division_args p key) k /\
+      rs = map division_row dt /\ every NativeKernelLinearValues.key_fits dt /\
+      NativeKernelLinearValues.key_fits key) \/
+  (T = T_variables /\ exists names addr w sign v,
+    rs = map var_row names /\ every NativeKernelLinearValues.key_fits (map key_of names) /\
+    fetch (memory s) (at_cell addr) = Some (enc_typed w sign v) /\
+    NativeKernelLinearValues.key_fits (w,sign,v) /\
+    ((exists k, cmd = Invoke 135 [RLoc p;RLoc (at_cell addr)] k) \/
+     (exists a idx ix fields k, p = vars a /\
+       cmd = Invoke 137 [RLoc p;RMove (at_cell addr);RLoc (at_cell idx)] k /\
+       fetch (memory s) (at_cell a) = Some (VObj C_Builder fields) /\
+       fetch (memory s) (at_cell idx) = Some (V_index ix) /\ fits_index ix /\
+       (Z.of_nat (List.length rs) <= 2^32 + 4096)%Z))).
+
+Lemma use_typed : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s p T rs cmd, typed_history i sigma n R s p T rs ->
+  uses_typed s cmd p T rs -> local_attachment i R cmd s.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p T rs cmd History Use.
+  destruct (typed_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ History)
+    as (slot & tag & t & g & Addr & Table & Map & <-).
+  destruct s as [M c].
+  destruct Use as [(-> & Obj & Bound & dt & key & k & -> & Rows & Keys & Good)|
+    (-> & names & addr & w & sign & v & Rows & Keys & Get & Good & [(k & ->)|
+      (a & idx & ix & fields & k & -> & -> & Builder & Index & Fits & Bound)])];intros _ _ _ _.
+  - destruct (proj2 (proj2 (proj2 Table))) as [Height Balance].
+    exact (AtDivision _ _ _ _ slot tag t dt key p g k Addr Table
+      (compared_depth t Height Balance Bound) Rows Keys Good Map Obj).
+  - refine (AtTypedFind _ _ _ _ T_variables plain_shown (rows t) slot tag t w sign v p addr g k
+      Addr eq_refl eq_refl Table (proj2 (shown_plain _ _ _) eq_refl) _ Good Get Map).
+    exists (map key_of names). rewrite Rows. exact (conj (NativeKernelLinearValues.var_rows_keys _) Keys).
+  - refine (AtVariable _ _ _ _ a slot tag t addr idx ix w sign v 0 fields k Addr Table
+      (map_fetch _ _ _ _ _ Map) Builder Get Index Fits _ Good).
+    exists names. split;[exact Rows|]. split;[exact Keys|]. now rewrite Z.add_0_r.
+Qed.
+
+Definition row_origin i sigma n R cmd s :=
   origin i sigma n R cmd s \/
   (exists p T rs, indexed_history i sigma n R s p T rs /\
     (uses_index s cmd p T rs \/ adjusting s cmd p T rs)) \/
-  saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd).
+  saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd \/
+  (exists p T rs, typed_history i sigma n R s p T rs /\ uses_typed s cmd p T rs) \/
+  (exists p T rs, observed_receiver s cmd = Some p /\
+    (indexed_history i sigma n R s p T rs \/ typed_history i sigma n R s p T rs)).
+
+Definition row_origins := first_with row_origin.
 
 Theorem table_refined_from_rows : row_origins -> m7 host.
 Proof.
@@ -425,9 +576,20 @@ Proof.
   pose proof NativeUnrTableCacheTag.launched_cache as Empty.
   refine (attached_from_cases _ Empty _ Sites).
   intros i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
-    [Known|[(p & T & rs & Hist & Use)|[Save|Copy]]].
+    [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|(p & T & rs & Read & Hist)]]]]].
   - exact (from_origin Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Past Known).
   - exact (use_index Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
   - exact (save_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Save).
   - exact (copy_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Copy).
+  - exact (use_typed Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
+  - assert (Size : read_size R (memory s) (next s) p).
+    { destruct Hist as [Index|Typed].
+      - destruct (indexed_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Index)
+          as (slot & tag & t & keys & g & Addr & Table & _ & Map & <-).
+        destruct s. exists T,(rows t),g,slot,tag,t. exact (conj Addr (conj Map (conj Table (eq_sym (cells_length t))))).
+      - destruct (typed_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Typed)
+          as (slot & tag & t & g & Addr & Table & Map & <-).
+        destruct s. exists T,(rows t),g,slot,tag,t. exact (conj Addr (conj Map (conj Table (eq_sym (cells_length t))))). }
+    pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Read Size) as Link.
+    destruct cmd;try discriminate Read. intros _ _ _ _. exact Link.
 Qed.

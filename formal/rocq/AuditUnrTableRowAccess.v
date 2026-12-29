@@ -12,4 +12,7 @@ Print Assumptions NativeUnrTableRowAccess.write_term_row
   NativeUnrTableRowAccess.expression_table
   NativeUnrTableRowAccess.save_at_receiver
   NativeUnrTableRowAccess.copy_at_receiver
+  NativeUnrTableRowAccess.typed_reply
+  NativeUnrTableRowAccess.typed_table
+  NativeUnrTableRowAccess.use_typed
   NativeUnrTableRowAccess.table_refined_from_rows.
