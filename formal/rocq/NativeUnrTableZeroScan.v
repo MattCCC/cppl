@@ -24,6 +24,7 @@ From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
 From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult
   NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableCombination.
 From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
+From CppL Require Import NativeUnrTableResident.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -94,7 +95,40 @@ Definition scan_outcome env q ret rs acc last :=
     last = scan_failed env (NativeUnrSource.row_at q index)
       (turn_cont q index n rem (scan_row env) ret).
 
-Theorem scan_terms : forall i u sigma own h K M c B m (op part : nat) cq gq t rs g a constant ty sum this (k : links -> prog control) reply acc,
+(* Project a run at its actual dispatch boundaries.  AtClient cannot
+   skip a marked invocation, including the first one after a return. *)
+Theorem resident_path : forall s p es t q,
+  walk segment event resident_step (AtClient s p) es (AtClient t q) ->
+  physical_path p es q.
+Proof.
+  intros * Run.
+  assert (Split : forall x es y, walk segment event resident_step x es y ->
+    forall t q, y = AtClient t q ->
+    exists u r prefix suffix, es = prefix ++ suffix /\
+      walk segment event segment_step x prefix (AtClient u r) /\ physical_path r suffix q).
+  { clear. intros x es y Steps. induction Steps as [x|x e y fs z Step Rest IH]; intros t q End.
+    - subst x. exists t,q,[],[]. split;[reflexivity|]. split;[constructor|apply physical_client;constructor].
+    - destruct (IH _ _ End) as (u & r & prefix & suffix & -> & Member & Tail).
+      destruct x as [s p|E w ctx st|s p].
+      1,2: exists u,r,(e::prefix),suffix; split;[reflexivity|];split;[econstructor;eassumption|exact Tail].
+      exists s,p,[],(e::prefix ++ suffix). split;[reflexivity|]. split;[constructor|].
+      cbn [resident_step] in Step. destruct (at_table p) eqn:Here.
+      + change (physical_path p ((e::prefix) ++ suffix) q).
+        eapply physical_join;[eapply physical_member; econstructor; [exact Step|exact Member]|exact Tail].
+      + destruct (B.stepP p) as [[a b]|] eqn:Head; [|discriminate].
+        injection Step as -> <-. inversion Member; subst; [|discriminate].
+        eapply physical_join with (es := [e]); [|exact Tail].
+        apply physical_client. econstructor; [unfold non_table_step; now rewrite Here,Head|constructor]. }
+  destruct (Split _ _ _ Run _ _ eq_refl) as (u & r & prefix & suffix & -> & Member & Tail).
+  inversion Member; subst; [exact Tail|discriminate].
+Qed.
+
+Definition scan_run B cq base A op part m x es y :=
+  exists last, m <= last /\ walk segment event resident_step
+    (AtClient (Site base cq A (State B m) op part) x) es
+    (AtClient (Site base cq A (State B last) op part) y).
+
+Theorem scan_terms : forall i u sigma own h K M c B m A (op part : nat) cq gq t rs g a constant ty sum this (k : links -> prog control) reply acc,
   let p := at_cell a in let q := stamped g p in
   let env := scan_env constant ty a sum this in
   let ret := fun ctl => match ctl with CNext => k env | _ => done ctl end reply in
@@ -110,33 +144,39 @@ Theorem scan_terms : forall i u sigma own h K M c B m (op part : nat) cq gq t rs
     let target := (sigma,Running last K (State M c)) in
     scan_outcome env q ret rs acc last /\
     requests events = [] /\ requests es = [] /\
-    physical_path initial events (at_host i sigma own after last K) /\
+    scan_run B cq p A op part m initial events (at_host i sigma own after last K) /\
     through_call i origin (table_reply i u) es target /\
     client_at i (at_host i sigma own after last K) target.
 Proof.
-  intros i u sigma own h K M c B m op part cq gq t rs g a constant ty sum this k reply acc p q env ret body n cmd initial origin
+  intros i u sigma own h K M c B m A op part cq gq t rs g a constant ty sum this k reply acc p q env ret body n cmd initial origin
     Table Low Rows Fit Tab Map At.
   assert (Len : n = List.length (cells t)).
   { unfold n. rewrite <- Rows. apply NativeUnrTableInsert.rows_cells. }
   assert (Size : n = List.length rs) by (unfold n,enc_terms; apply length_map).
   destruct coefficient_site as (_ & _ & _ & _ & Mark).
-  destruct (range_begin i u (State M c) sigma own h K M c T_terms (enc_terms rs) g p B m op part cq gq t
+  destruct (range_begin i u A sigma own h K M c T_terms (enc_terms rs) g p B m op part cq gq t
     checker_scope (EId "coefficients" []) body ret Mark Len Map Table At)
-    as (first & pre & Path & _ & Free & Paid & Trace & Linked & _).
+    as (first & pre & Path & _ & Free & Paid & Trace & Linked & a0 & b0 & left & right & Shape & Head & First & Past).
   set (run := fun index remaining =>
     range_loop remaining (item q index) (item q n) body ret).
   let answer := match goal with |- ?goal => goal end in
   assert (Begin : forall remaining index cur front prefix f,
     index + remaining = n -> zero_prefix rs index -> NativeCxxLogic.below f B ->
     requests front = [] -> requests prefix = [] ->
-    physical_path initial front (at_host i sigma own cur (run index remaining) K) ->
+    m <= f ->
+    walk segment event resident_step (AtClient (Site p cq A (State B m) op part) initial)
+      front (AtClient (Site p cq A (State B f) op part) (at_host i sigma own cur (run index remaining) K)) ->
     through_call i origin (table_reply i u) prefix (sigma,Running (run index remaining) K (State M c)) ->
     client_at i (at_host i sigma own cur (run index remaining) K)
       (sigma,Running (run index remaining) K (State M c)) ->
     answer).
-  2: { eapply (Begin n 0 h first pre m); [reflexivity|intros j r Less; lia|exact Low|exact Free|exact Paid|exact Path|exact Trace|exact Linked]. }
-  clear At Low Free Paid Path Trace Linked.
-  induction remaining as [|rem IH]; intros index cur front prefix f Until Done Bound NoF NoE Walk Before Here.
+  2: { eapply (Begin n 0 h first pre m);
+         [reflexivity|intros j r Less; lia|exact Low|exact Free|exact Paid|lia| |exact Trace|exact Linked].
+       rewrite Shape. eapply resident_join with (es := [Action Access]).
+       - apply resident_client. econstructor;[exact Head|constructor].
+       - exact (resident_join _ _ _ _ _ (resident_member _ _ _ _ _ First) (resident_member _ _ _ _ _ Past)). }
+  clear At Low Free Paid Path Trace Linked a0 b0 left right Shape Head First Past.
+  induction remaining as [|rem IH]; intros index cur front prefix f Until Done Bound NoF NoE Growth Walk Before Here.
   - assert (Stop : run index 0 = ret CNext).
     { unfold run. rewrite Nat.add_0_r in Until. rewrite Until.
       exact (proj2 (proj2 (range_stop q n n 0 body ret (RVal VUnit)))). }
@@ -146,7 +186,7 @@ Proof.
       rewrite Until,Size. apply nth_error_Some. rewrite Row. discriminate. }
     exists front,prefix,cur,(ret CNext).
     split; [unfold scan_outcome; now rewrite Zero|]. split; [exact NoF|]. split; [exact NoE|].
-    rewrite Stop in Walk,Before,Here. exact (conj Walk (conj Before Here)).
+    rewrite Stop in Walk,Before,Here. split;[exists f;exact (conj Growth Walk)|exact (conj Before Here)].
   - destruct (nth_error (cells t) index) as [node|] eqn:Node.
     2: { apply nth_error_None in Node. clear -Until Len Node. lia. }
     destruct (nth_error rs index) as [[v x]|] eqn:Row.
@@ -155,7 +195,7 @@ Proof.
     assert (X : NativeKernelObjects.fits_wide x).
     { unfold rows_fit in Fit. apply every_forall in Fit.
       exact (proj2 ((proj1 (Forall_forall _ _)) Fit _ (nth_error_In _ _ Row))). }
-    destruct (range_read i u (State M c) sigma own cur K M c T_terms (enc_terms rs) g p
+    destruct (range_read i u A sigma own cur K M c T_terms (enc_terms rs) g p
       B f op part cq gq t index node rem body ret Len Map Bound Table Node Here)
       as (fs & es & Stepped & _ & FreeF & FreeE & Run & Linked).
     set (cont := turn_cont q index n rem body ret).
@@ -169,15 +209,17 @@ Proof.
       (fun _ => next) K (State M c) (Normal (RVal VUnit)) [] Joined Linked
       (zero_test (actual i) M c env d v x cont K Read X))
       as (more & events & after & Price & Cost & Test & Through & Back).
-    pose proof (physical_join _ _ _ _ _ (physical_join _ _ _ _ _ Walk
-      (physical_member _ _ _ _ _ Stepped)) (physical_client _ _ _ Test)) as All.
+    pose proof (resident_join _ _ _ _ _
+      (resident_join _ _ _ _ _ Walk (resident_member _ _ _ _ _ Stepped))
+      (resident_client _ _ _ _ Test)) as All.
     assert (Free : requests ((front ++ fs) ++ events) = []) by
       (unfold requests in *; rewrite !flat_map_app,NoF,FreeF,Cost; reflexivity).
     assert (Paid : requests ((prefix ++ es) ++ more) = []) by
       (unfold requests in *; rewrite !flat_map_app,NoE,FreeE,Price; reflexivity).
     unfold next in *. destruct (Z.eqb x 0) eqn:Decision.
     2: { exists ((front ++ fs) ++ events),((prefix ++ es) ++ more),after,(scan_failed env d cont).
-         split; [|exact (conj Free (conj Paid (conj All (conj Through Back))))].
+         split; [|split;[exact Free|];split;[exact Paid|];split;
+              [exists (S f);split;[lia|exact All]|exact (conj Through Back)]].
          unfold scan_outcome. apply Z.eqb_neq in Decision.
          destruct (all_zero acc) eqn:Zero.
          - destruct (proj1 (proj2 (proj2 Tab) _ _) (nth_error_In _ _ Row)) as [_ Value].
@@ -185,7 +227,7 @@ Proof.
          - exists index,v,x,rem. split; [exact Row|]. split; [exact Decision|].
            split; [exact Done|]. split; [rewrite Nat.add_succ_r in Until; exact Until|reflexivity]. }
     pose proof (NativeCxxLogic.below_later _ (S f) _ Bound (Nat.le_succ_diag_r _)) as Later.
-    destruct (range_continue i u (State M c) sigma own after K M c T_terms (enc_terms rs) g p B (S f)
+    destruct (range_continue i u A sigma own after K M c T_terms (enc_terms rs) g p B (S f)
       op part cq gq t index node rem body ret CNext Len Map Later Table Node (or_introl eq_refl) Back)
       as (fs' & es' & Again & _ & NoF' & NoE' & Continued & Client).
     eapply (IH (S index) after (((front ++ fs) ++ events) ++ fs') (((prefix ++ es) ++ more) ++ es') (S (S f))).
@@ -196,7 +238,8 @@ Proof.
     + exact (NativeCxxLogic.below_later _ _ _ Later (Nat.le_succ_diag_r _)).
     + unfold requests in *. rewrite flat_map_app,Free,NoF'. reflexivity.
     + unfold requests in *. rewrite flat_map_app,Paid,NoE'. reflexivity.
-    + exact (physical_join _ _ _ _ _ All (physical_member _ _ _ _ _ Again)).
+    + lia.
+    + exact (resident_join _ _ _ _ _ All (resident_member _ _ _ _ _ Again)).
     + apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (proj1 Continued)]
         |intros [Bad|Bad]; discriminate].
     + exact Client.

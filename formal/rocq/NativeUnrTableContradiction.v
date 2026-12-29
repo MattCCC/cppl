@@ -25,7 +25,7 @@ From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
 From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult
   NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableCombination NativeUnrTableAccumulate NativeUnrTableConstant NativeUnrTableSumExit
   NativeUnrTableCombineRows NativeUnrTableIndexGuard NativeUnrTableIteration NativeUnrTableScaleText NativeUnrTableZeroScan NativeUnrTableSumLoop.
-From CppL Require NativeKernelContradiction NativeUnrTableRegistrationRange.
+From CppL Require NativeUnrTableFinishInvocation NativeKernelContradiction NativeUnrTableRegistrationRange.
 From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
 Import BodySteps.
 Import ListNotations.
@@ -96,12 +96,13 @@ Proof.
   rewrite firstn_all in All,Inc.
   destruct (finish_sum i sigma own h M a g rs n c sum_type (sum_local q) (checker pc)
     ret K full cq t ks acc Table Rows Fit Tab Wide Here)
-    as (events & es & final & f & out & Result & Done & Rest).
+    as (events & es & final & f & out & last & Result & _ & _ & Kept & Done & Run & Rest).
   exists es,events,final,f,out. split.
   - destruct out as [v|e]; [|exact I]. destruct Result as [[Ok Eq]|[_ Error]]; [left|now right].
     split; [|exact Eq]. unfold native_farkas. destruct ms; [contradiction|].
     rewrite Inc,All. cbn [andb]. destruct (Z.leb_spec c 0); destruct (Z.ltb_spec 0 c); try lia; exact Ok.
-  - split; [intros _; exists full,t,ks; exact (conj Table Done)|exact Rest].
+  - split; [intros _; exists (NativeUnrTableFinishInvocation.after_reads full last),t,ks;
+      exact (conj Kept Done)|exact Rest].
 Qed.
 
 Lemma early_close : forall i sigma own h M a g rs c j q pc n ret K act ms full cq t ks r,

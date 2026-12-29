@@ -24,6 +24,7 @@ From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
 From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult
   NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableCombination NativeUnrTableZeroScan.
 From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
+From CppL Require Import NativeUnrTableResident.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -177,7 +178,7 @@ Lemma reported_diagnostic : forall i sigma own h cmd K M n ret out,
     let final := step_client i sigma own after ret K r in
     (match r with Normal c => c = out | Thrown _ => True end) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
-    physical_path initial es final /\
+    walk NativeUnrBufferEndpoint.point event non_table_step initial es final /\
     through_call i origin (table_reply i (turn (actual i))) es target /\
     client_at i final target.
 Proof.
@@ -197,14 +198,14 @@ Proof.
   destruct (replayed _ _ _ _ Run Alive sigma own h Seen Tags)
     as (after & Walk & _ & Visible & Marked).
   exists es,after,f,r. split; [exact Result|]. split; [exact Cost|].
-  split; [apply physical_client; destruct r; exact Walk|].
+  split; [destruct r; exact Walk|].
   split; [apply keep_course; [exact (trace_course _ _ _ _ _ Steps sigma)
     |intros [Bad|Bad]; destruct r; discriminate]|].
   destruct r; refine (conj (conj eq_refl Visible) (conj _ I));
     exists J; exact (conj Reached (conj Charged Marked)).
 Qed.
 
-Theorem scan_checked : forall i sigma own h K M c B m (op part : nat) cq gq t rs g a constant ty sum this
+Theorem scan_checked : forall i sigma own h K M c B m A (op part : nat) cq gq t rs g a constant ty sum this
     (k : links -> prog control) reply acc,
   let p := at_cell a in let q := stamped g p in
   let env := scan_env constant ty a sum this in
@@ -223,13 +224,13 @@ Theorem scan_checked : forall i sigma own h K M c B m (op part : nat) cq gq t rs
      else exists index v x, nth_error rs index = Some (v,x) /\ x <> 0%Z /\ zero_prefix rs index /\
        match r with Normal ctl => ctl = remaining_variable v | Thrown _ => True end) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
-    physical_path initial events final /\ requests events = requests es /\
+    scan_run B cq p A op part m initial events final /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\
     client_at i final target.
 Proof.
-  intros i sigma own h K M c B m op part cq gq t rs g a constant ty sum this k reply acc p q env ret cmd initial origin
+  intros i sigma own h K M c B m A op part cq gq t rs g a constant ty sum this k reply acc p q env ret cmd initial origin
     Table Low Rows Fit Tab Map At.
-  destruct (scan_terms i (turn (actual i)) sigma own h K M c B m op part cq gq t rs g a constant
+  destruct (scan_terms i (turn (actual i)) sigma own h K M c B m A op part cq gq t rs g a constant
     ty sum this k reply acc Table Low Rows Fit Tab Map At)
     as (front & pre & cur & last & Outcome & Free & Paid & Path & Before & Here).
   unfold scan_outcome in Outcome. destruct (all_zero acc).
@@ -247,7 +248,9 @@ Proof.
     exists (front ++ es),(pre ++ es),after,f,r.
     split; [exists idx,v,x; exact (conj Row (conj Nonzero (conj First Answer)))|].
     split; [apply paid_tail; exact Cost|].
-    split; [exact (physical_join _ _ _ _ _ Path Walk)|].
+    split.
+    { destruct Path as (clock & Later & Scan).
+      exists clock. split;[exact Later|]. eapply resident_join;[exact Scan|now apply resident_client]. }
     split; [exact (charges_app _ _ _ _ (eq_trans Free (eq_sym Paid)) eq_refl)|].
     split; [|exact Back]. apply keep_course;
       [eapply course_app; [exact (proj1 Before)|exact (proj1 Through)]

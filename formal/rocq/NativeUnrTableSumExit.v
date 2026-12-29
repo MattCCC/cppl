@@ -26,6 +26,8 @@ From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractD
   NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableCombination NativeUnrTableZeroScan NativeUnrTableNonzero
   NativeUnrTableSubtractRelease NativeUnrTableSubtractCopy NativeUnrTableScaleText.
 From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
+From CppL Require Import NativeUnrTableResident.
+From CppL Require NativeUnrTableFinishInvocation.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -188,6 +190,8 @@ Qed.
 Definition scan_start a ty sum this :=
   combine_run sum_kind None (sum_constants a ty sum this) final_scan test_constant leave_sum.
 
+Local Abbreviation after_reads := NativeUnrTableFinishInvocation.after_reads.
+
 Theorem finish_sum : forall i sigma own h M a g rs n c ty sum this ret K full cq t keys acc,
   let N := sum_heap M a g rs c in let F := scale_stack a ret K in
   let cmd := scan_start a ty sum this in
@@ -196,11 +200,16 @@ Theorem finish_sum : forall i sigma own h M a g rs n c ty sum this ret K full cq
   natural_table T_terms full cq 0 t keys -> rows t = enc_terms rs -> rows_fit rs ->
   tabulates rs acc -> NativeKernelObjects.fits_wide c ->
   client_at i initial origin ->
-  exists events es final f out,
+  exists events es final f out last,
     let target := (sigma,ends ret K (State M f) out) in
     let ready := response_point (actual i) sigma own final ret K out 0 in
     sum_outcome (all_zero acc && negb (Z.leb c 0)) out /\
     table_gone (actual i) full cq t out /\
+    next (blocks full) <= last /\ natural_table T_terms (after_reads full last) cq 0 t keys /\
+    table_gone (actual i) (after_reads full last) cq t out /\
+    walk segment event resident_step
+      (AtClient (stored_at (at_cell a) cq full) initial) events
+      (AtClient (stored_at (at_cell a) cq (after_reads full last)) ready) /\
     NativeUnrTableStack.charged (actual i) out (requests es) /\
     physical_path initial events ready /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\
@@ -214,7 +223,7 @@ Proof.
       rewrite (proj2 (Nat.eqb_neq a (S a)) (Nat.neq_succ_diag_r a)),Nat.eqb_refl. reflexivity.
     - split; [left|]; reflexivity. }
   destruct (scan_checked i sigma own h F N n (memory (blocks full)) (next (blocks full))
-    n 0 cq 0 t rs g a (LObj (RInt (KI 128)) (at_cell (S a))) ty sum this test_constant
+    (autos full) (operation full) (asked full) cq 0 t rs g a (LObj (RInt (KI 128)) (at_cell (S a))) ty sum this test_constant
     leave_sum acc Cells Low Rows Fit Tab Map At)
     as (front & pre & mid & d & r & Result & Cost & Walk & Free & Trace & Here).
   assert (Test : test_passed (all_zero acc) r).
@@ -226,8 +235,18 @@ Proof.
   destruct (leave_after_scan i (turn (actual i)) sigma own mid M a g rs d c ty sum this ret K
     origin pre _ r C Test Cost Trace Here)
     as (more & events & final & f & out & Answer & Charge & Same & Rest & All & Back).
-  exists (front ++ events),(pre ++ more),final,f,out.
-  split; [exact Answer|]. split; [exact (destroy_sum _ _ _ _ _ _ _ _ Table Rows Fit Answer)|].
-  split; [exact Charge|]. split; [exact (physical_join _ _ _ _ _ Walk (physical_client _ _ _ Rest))|].
-  exact (conj (charges_app _ _ _ _ Free (eq_sym Same)) (conj All Back)).
+  destruct Walk as (last & Later & Scan).
+  assert (Kept : natural_table T_terms (after_reads full last) cq 0 t keys).
+  { destruct Table as (Order & Key & Input & Indexed & Bound).
+    exact (conj Order (conj Key (conj Input (conj Indexed
+      (NativeCxxLogic.below_later _ _ _ Bound Later))))). }
+  pose proof (resident_join _ _ _ _ _ Scan (resident_client _ _ _ _ Rest)) as Whole.
+  exists (front ++ events),(pre ++ more),final,f,out,last.
+  split;[exact Answer|]. split;[exact (destroy_sum _ _ _ _ _ _ _ _ Table Rows Fit Answer)|].
+  split;[exact Later|]. split;[exact Kept|].
+  split;[exact (destroy_sum _ _ _ _ _ _ _ _ Kept Rows Fit Answer)|].
+  split;[|split;[exact Charge|]].
+  - unfold stored_at. destruct full as [? ? [] ? ?]. exact Whole.
+  - split;[exact (resident_path _ _ _ _ _ Whole)|].
+    exact (conj (charges_app _ _ _ _ Free (eq_sym Same)) (conj All Back)).
 Qed.
