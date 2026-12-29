@@ -1,0 +1,191 @@
+From Stdlib Require Import List ZArith Bool Arith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxSemantics NativeCxxValue NativeCxxMachine NativeCxxPlatform
+  NativeCxxLogic NativeCxxHeapLogic NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelLinearState NativeOrderedTable NativeKernelOrderedTable NativeKernelOrderedTableRotate
+  NativeKernelOrderedTableHeights NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrKernelMembers NativeUnrAdaptive NativeUnrBufferMachine
+  NativeUnrTableMachine NativeUnrTableLoan NativeUnrTablePickedHost NativeUnrTablePicks
+  NativeUnrTableTree NativeUnrTableMembers NativeUnrTableSites NativeUnrTableStored NativeUnrTableAgreement
+  NativeUnrTableProjection NativeUnrTableStorage NativeUnrTableRouting NativeUnrTableAllocation
+  NativeUnrTableDonors NativeUnrTableAddressPath NativeUnrTableNaturalInsert.
+From CppL Require NativeCxxMaps NativeUnrBufferSource.
+From CppL Require NativeCxxFrames NativeUnrTableEnds.
+
+From CppL Require Import NativeUnrTableReclamation NativeUnrTableOwnership NativeUnrTableOrigin.
+Import ListNotations.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Module C := NativeCxxLogic.
+Module D := NativeUnrTableEnds.
+Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
+Local Abbreviation store R := (memory (space R)).
+
+(* A member may rebalance any part of its own tree. The identities of
+   every other tree and the outstanding return value stay fixed. *)
+Lemma replace_region : forall R s p q, owned_heap R ->
+  C.below (next (space R)) (store R) -> addresses R p = Some q ->
+  (forall l cs, same_place l p = true -> footprint (store R) (l,q) cs ->
+     NoDup cs ->
+     exists ds, footprint (memory (node_store s)) (l,q) ds /\ NoDup ds /\
+       (forall c, c < next (space R) -> ~ In c cs ->
+         ~ In c ds /\ lookup c (memory (node_store s)) = lookup c (store R))) ->
+  owned_heap (save R s).
+Proof.
+  intros R s p q (regions & Layout & Unique & Loose) Low Addr Change.
+  unfold addresses in Addr. destruct (find _ _) as [[l slot]|] eqn:At;[|discriminate].
+  injection Addr as ->. apply find_some in At as [Here Same].
+  pose proof (occupied _ _ Layout Loose Low) as Bound.
+  apply in_split in Here as (before & after & Eq). rewrite Eq in Layout.
+  apply Forall2_app_inv_l in Layout as (left & rest & Prefix & Suffix & ->).
+  inversion Suffix as [|? cs ? right Item Tail];subst.
+  set (old := cells (detached R) ++ concat left ++ concat right).
+  assert (Shape : Permutation (cells (detached R) ++ concat (left ++ cs :: right)) (cs ++ old)).
+  { unfold old. rewrite concat_app. cbn [concat]. D.counted. }
+  apply (Permutation_NoDup Shape) in Unique.
+  destruct (Change l cs Same Item (nodup_app_left _ _ Unique)) as (ds & New & Distinct & Keep).
+  assert (Fr : forall c, In c old ->
+    ~ In c ds /\ lookup c (memory (node_store s)) = lookup c (store R)).
+  { intros c InC. apply Keep.
+    - apply Bound. apply (Permutation_in _ (Permutation_sym Shape)). apply in_or_app. now right.
+    - intro Bad. exact (nodup_app_apart _ _ c Unique Bad InC). }
+  exists (left ++ ds :: right). split.
+  - cbn [save headers]. rewrite Eq. apply Forall2_app.
+    + apply (regions_frame _ _ _ _ Prefix). intros c Used. apply Fr.
+      apply in_or_app. right. apply in_or_app. now left.
+    + constructor;[exact New|]. apply (regions_frame _ _ _ _ Tail). intros c Used.
+      apply Fr,in_or_app. right. apply in_or_app. now right.
+  - split.
+    + apply (Permutation_NoDup (l := ds ++ old)).
+      * change (Permutation (ds ++ old) (cells (detached R) ++ concat (left ++ ds :: right))).
+        unfold old. rewrite concat_app. cbn [concat]. D.counted.
+      * apply nodup_app_iff. split;[exact Distinct|]. split;[exact (nodup_app_right _ _ Unique)|].
+        intros c Used InC. exact (proj1 (Fr c InC) Used).
+    + apply (detached_frame _ _ _ Loose). intros c InC. apply Fr,in_or_app. now left.
+Qed.
+
+Definition ordinary p := same_place p (field (root p) F_values_) = false.
+
+Lemma ordinary_saved : forall R s p q t g t' g',
+  owned_heap R -> C.below (next (space R)) (store R) ->
+  addresses R p = Some q -> ordinary p ->
+  table_in (store R) q g t -> table_in (memory (node_store s)) q g' t' ->
+  (forall c, In c (cells t') -> In c (cells t) \/ next (space R) <= c) ->
+  (forall c, c < next (space R) -> ~ In c (q :: cells t) ->
+    lookup c (memory (node_store s)) = lookup c (store R)) ->
+  owned_heap (save R s).
+Proof.
+  intros * Own Low Addr Plain Table New Names Touch.
+  apply (replace_region _ _ _ _ Own Low Addr). intros l cs Same (g0 & t0 & Slot & How) Unique.
+  assert (Other : ordinary l).
+  { unfold ordinary. destruct (same_place l (field (root l) F_values_)) eqn:Test;[|reflexivity].
+    exfalso. unfold ordinary in Plain. rewrite (same_root _ _ Same) in Test.
+    pose proof (NativeCxxFrames.same_place_paths p (field (root p) F_values_)
+      (eq_trans (eq_sym (same_root _ _ Same)) (same_root _ _ Test))
+      (eq_trans (eq_sym (place_paths _ _ Same)) (place_paths _ _ Test))) as Eq. congruence. }
+  unfold ordinary in Other. rewrite Other in How. subst cs.
+  pose proof (read_table_exact _ _ _ _ Slot) as Read.
+  rewrite (read_table_exact _ _ _ _ Table) in Read. injection Read as <-.
+  exists (q::cells t'). split.
+  - exists g',t'. split;[exact New|]. now rewrite Other.
+  - split;[exact (proj1 (proj2 (proj2 New)))|].
+    intros c Lt Away. split;[|exact (Touch _ Lt Away)].
+    intros [->|InT];[apply Away;now left|].
+    destruct (Names _ InT) as [Old|Ge];[apply Away;now right|lia].
+Qed.
+
+Lemma write_nodes : forall s p x t g tree, write_through s p x = Some t ->
+  table_in (memory (node_store s)) (slot s) g tree ->
+  exists a, In a (cells tree) /\
+    table_in (memory (node_store t)) (slot s) g (remapped a x tree) /\
+    touches [a] (memory (node_store s)) (memory (node_store t)).
+Proof.
+  intros * Write Table.
+  unfold write_through in Write. rewrite (read_table_exact _ _ _ _ Table) in Write.
+  destruct (version p);[|discriminate].
+  destruct (skipn _ _) as [|step rest];[discriminate|]. destruct step;try discriminate.
+  destruct rest as [|step rest];[discriminate|]. destruct step;try discriminate.
+  destruct rest;[|discriminate]. destruct (same_place _ _);[|discriminate].
+  destruct (nth_error _ _) as [a|] eqn:At;[|discriminate].
+  pose proof (nth_error_In _ _ At) as Here. exists a. split;[exact Here|].
+  destruct Table as (Header & Nodes & Unique & Height & Avl).
+  pose proof (proj1 (NoDup_cons_iff _ _) Unique) as [Apart Du].
+  destruct (remapped_nodes _ x _ _ _ Nodes Du Here) as (ga & key & val & l & r & par & hh & Read & Updated).
+  assert (Ne : slot s <> a) by (intro Eq;rewrite <- Eq in Here;exact (Apart Here)).
+  cbn [mapped_spot spot_assign blocks memory next client autos operation asked] in Write.
+  unfold assign in Write. cbn in Write. rewrite Read in Write.
+  injection Write as <-.
+  cbn [stored_at node_store blocks memory]. split.
+  - unfold table_in,table_object in *. rewrite remapped_owner,remapped_cells,lookup_update_other by exact Ne.
+    exact (conj Header (conj Updated (conj Unique
+      (conj (remapped_heights _ _ _ Height) (remapped_balanced _ _ _ Avl))))).
+  - intros c Other. apply lookup_update_other. intros ->. apply Other. now left.
+Qed.
+
+Theorem write_owned : forall R s p x t,
+  owned_heap R -> C.below (next (space R)) (store R) ->
+  addresses R (receiver s) = Some (slot s) -> ordinary (receiver s) ->
+  memory (node_store s) = store R -> write_through s p x = Some t ->
+  owned_heap (save R t).
+Proof.
+  intros * Own Low Addr Plain Heap Write.
+  destruct (receiver_table _ _ _ (directory_owned _ Own) Addr) as (g & tree & Table).
+  rewrite <- Heap in Table.
+  destruct (write_nodes _ _ _ _ _ _ Write Table) as (a & Here & After & Frame).
+  rewrite Heap in Table,Frame.
+  apply (ordinary_saved _ _ _ _ _ _ _ _ Own Low Addr Plain Table After).
+  - rewrite remapped_cells. intros c Used. now left.
+  - intros c _ Away. apply Frame. intros [->|[]]. apply Away. now right.
+Qed.
+
+Lemma unchanged_space : forall R s, owned_heap R -> memory (node_store s) = store R ->
+  owned_heap (save R s).
+Proof.
+  intros * Own Eq. unfold owned_heap,detached. cbn [headers outgoing save space]. now rewrite Eq.
+Qed.
+
+Lemma natural_put : forall E T ix x found made h cq g t keys ns full reply R s p,
+  owned_heap R -> blocks h = space R -> addresses R p = Some cq -> ordinary p ->
+  natural_table T h cq g t keys -> put_natural E T ix x found made h cq g t keys ns full reply ->
+  memory (node_store s) = memory (blocks full) -> owned_heap (save R s).
+Proof.
+  intros * Owned Initial Addr Plain (_ & _ & Table & _ & Small)
+    (_ & _ & _ & _ & j & [(a & _ & _ & _ & _ & Same & _)|(_ & _ & _ & Result)]) After.
+  - apply unchanged_space;[exact Owned|]. now rewrite After,Same,Initial.
+  - match type of Result with context [match ?r with _ => _ end] => destruct r as [err|] end.
+    + apply unchanged_space;[exact Owned|]. now rewrite After,(proj2 Result),Initial.
+    + destruct Result as (_ & _ & _ & Touch & t' & (_ & _ & New & _) & _ & Cells).
+      rewrite Initial in Small,Table,Touch,Cells.
+      rewrite <- After in New,Touch.
+      apply (ordinary_saved _ _ _ _ _ _ _ _ Owned Small Addr Plain Table New).
+      * intros c Here. rewrite Cells in Here. apply NativeCxxMaps.in_insert_at in Here.
+        destruct Here as [->|Old];[right;apply Nat.le_refl|now left].
+      * intros c Lt Away. apply Touch. intros [Eq|Bad];[subst c;exact (Nat.lt_irrefl _ Lt)|exact (Away Bad)].
+Qed.
+
+Theorem numeric_return : forall i R sigma own h k K M c D m T cq gq t keys g p q ix id args raw x s es after back,
+  let stored := HStore (State [] c) (State M c) (space R) (calls R) (claims R) in
+  let cmd := Invoke id (inserting p q args) k in
+  let y := (allocator (environment i),(sigma,H.PRunning cmd K own h)) in
+  let d := (sigma,Running cmd K (State M c)) in
+  owned_heap R -> space R = State D m ->
+  addresses R p = Some cq -> ordinary p ->
+  natural_table T stored cq gq t keys -> map_at T (rows t) g (State M c) p -> own_object p ->
+  fetch M q = Some (V_index ix) -> fits_index ix -> insert_arguments T M id args raw x ->
+  coerce kernel_layout conversion_depth (i_value T) raw = Some x ->
+  B.observes i y d -> locate R y = Some s ->
+  walk segment event segment_step (AtSite s y) es (AtClient after back) ->
+  owned_heap (save R after).
+Proof.
+  intros * Own Mem Addr Plain Table Map Object Got Fit Args Coerce View Found Run.
+  assert (Client : B.client_at i y d).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  assert (Target : target (memory (view NativeUnrBufferSource.kernel_anatomy own h)) id (inserting p q args) = Some p).
+  { destruct Args;reflexivity. }
+  rewrite (located_at _ _ _ _ _ _ _ _ _ _ _ _ Target Addr Found),Mem in Run.
+  unfold stored in Table. rewrite Mem in Table.
+  destruct (insert_segment i sigma (local_store s) T sigma own h k K M c D m (calls R) (claims R)
+    cq gq t keys g p q ix id args raw x Table Map Object Got Fit Args Coerce Client)
+    as (full & physical & events & steps & ns & saved & N & f & r & tree & keys' & g' &
+        Move & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Put & _).
+  exact (natural_put _ _ _ _ _ _ (HStore (State [] c) (State M c) (State D m) (calls R) (claims R)) cq gq t keys ns full physical R after p Own (eq_sym Mem) Addr Plain Table Put
+    (same_blocks _ _ _ _ Run _ _ _ Move)).
+Qed.
