@@ -8,6 +8,7 @@ core cppl-core-0.9.0
 clang clang%20version%2022.1.8
 language c++20
 target x86_64-unknown-linux-gnu
+flag cc1-abi/11:-target-cpu/6:x86-64
 flag -fwrapv
 unit /work/src/clamp.cpp
 object a0ea0005d8f2960fcf0d2ac91ed325acde6685569d9ac36b0d8147c0868a5479 /work/build/clamp.o
@@ -27,4 +28,4 @@ model 6daaf7dd69b0088d0ace33bd97c4a56fe3e84cd5937b00a5103a893e3f7fbdf1 std::vect
 unsafe 12 5 /work/src/clamp.cpp
 depends e81d3b0e9d82feaaf5f6e55bdff24731d7eee08632ffa63801e6397290c5d20a c:@F@helper#i#
 end
-checksum 6b3e6474b1246b735d87277735531d53fb4a1dfe138e944a28115e235aaf8663
+checksum dd73a5f3b3507a5af9906ed91a9021f14612672fc173f64f81bc11fa7eb03833
