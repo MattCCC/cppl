@@ -46,6 +46,58 @@ Definition arithmetic (subtract : bool) (x y : Z) := if subtract then (x-y)%Z el
 Local Abbreviation converted op x y := (NativeCxxInteger.convert (KI 128) (arithmetic op x y)).
 Local Abbreviation fits op x y := (NativeCxxInteger.in_kind (KI 128) (arithmetic op x y)).
 
+Definition ask_event a j ns := [RequestAt a j ns].
+Definition write_event b p v := [ChangeCell b p v].
+Definition effects := flat_map (observed ask_event write_event).
+Abbreviation recording := (@following ClientOnly event ask_event write_event).
+
+Lemma effect_requests : forall es, requests (effects es) = requests es.
+Proof.
+  induction es as [|e es IH]; [reflexivity|].
+  change (requests (observed ask_event write_event e ++ effects es) = question e ++ requests es).
+  unfold requests in *. rewrite flat_map_app,IH. destruct e; reflexivity.
+Qed.
+
+Lemma recording_cost : forall E rs x z, recording E rs x z -> passage E (requests rs) x z.
+Proof.
+  intros * Run u. destruct (Run u) as (es & Steps & <-).
+  exists es. split; [exact Steps|symmetry;apply effect_requests].
+Qed.
+
+Lemma arithmetic_write : forall subtract E M n a root_value x arg y N,
+  NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
+  nonvector root_value = true -> fetch M a = Some (V_wide x) ->
+  NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+  assign false M a (V_wide (converted subtract x y)) = Some N ->
+  forall k K, recording E [ChangeCell false a (V_wide (converted subtract x y))]
+    (Running (Invoke (helper subtract) [RLoc a;arg] k) K (State M n))
+    (ends k K (State N (S (S n))) (Normal (RVal (VBool (fits subtract x y))))).
+Proof.
+  intros * Low Root Plain Read Arg Fit Put k K.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Below.
+  pose proof (proj2 (NativeKernelLinear.wide_in_kind y) Fit) as Wide.
+  destruct subtract; cbn [helper arithmetic] in *.
+  all: refine (seen_passage_join ask_event write_event E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
+  all: try solve [destruct arg as [v|q|q]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction];
+    (nested_call; expose_source; eapply (seen_pass_peek ask_event write_event); [exact Read|reflexivity|];
+    expose_source; try (eapply (seen_pass_load ask_event write_event); [exact Arg|reflexivity|reflexivity|]; expose_source);
+    rewrite (NativeCxxInteger.convert_in_kind _ _ Wide); apply (seen_resting ask_event write_event))].
+  all: apply (seen_pass_begin ask_event write_event); expose_source; apply (seen_pass_order ask_event write_event); intro digit; cbv beta; triple_arguments.
+  all: assert (Other : root a <> n) by lia.
+  all: expose_source; eapply (seen_pass_load ask_event write_event);
+    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Read
+    |reflexivity|reflexivity|].
+  all: expose_source; eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+  all: expose_source; eapply (seen_pass_peek ask_event write_event);
+    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Read|reflexivity|].
+  all: expose_source; eapply (seen_pass_write ask_event write_event _ _ _ _ _ _ _ _ _ []);
+    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Root
+    |exact Plain|exact (NativeCxxLogic.assign_there _ _ _ _ _ _ _ Other Put)|].
+  all: expose_source; apply (seen_pass_leave ask_event write_event); expose_source; step_control.
+  all: match goal with |- context [NativeCxxInteger.in_kind (KI 128) ?z] =>
+    destruct (NativeCxxInteger.in_kind (KI 128) z); apply (seen_resting ask_event write_event) end.
+Qed.
+
 Lemma arithmetic_reference : forall subtract E M n a root_value x arg y N,
   NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
   nonvector root_value = true -> fetch M a = Some (V_wide x) ->
@@ -55,28 +107,7 @@ Lemma arithmetic_reference : forall subtract E M n a root_value x arg y N,
     (Normal (RVal (VBool (fits subtract x y)))).
 Proof.
   intros * Low Root Plain Read Arg Fit Put k K.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Below.
-  pose proof (proj2 (NativeKernelLinear.wide_in_kind y) Fit) as Wide.
-  destruct subtract; cbn [helper arithmetic] in *.
-  all: refine (passage_join E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
-  all: try solve [destruct arg as [v|q|q]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction];
-    (nested_call; expose_source; eapply pass_peek; [exact Read|reflexivity|];
-    expose_source; try (eapply pass_load; [exact Arg|reflexivity|reflexivity|]; expose_source);
-    rewrite (NativeCxxInteger.convert_in_kind _ _ Wide); apply resting)].
-  all: apply pass_begin; expose_source; apply pass_order; intro digit; cbv beta; triple_arguments.
-  all: assert (Other : root a <> n) by lia.
-  all: expose_source; eapply pass_load;
-    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Read
-    |reflexivity|reflexivity|].
-  all: expose_source; eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  all: expose_source; eapply pass_peek;
-    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Read|reflexivity|].
-  all: expose_source; eapply pass_write;
-    [cbn [tick born memory next]; rewrite NativeCxxLogic.fetch_there by exact Other; exact Root
-    |exact Plain|exact (NativeCxxLogic.assign_there _ _ _ _ _ _ _ Other Put)|].
-  all: expose_source; apply pass_leave; expose_source; step_control.
-  all: match goal with |- context [NativeCxxInteger.in_kind (KI 128) ?z] =>
-    destruct (NativeCxxInteger.in_kind (KI 128) z); apply resting end.
+  exact (recording_cost _ _ _ _ (arithmetic_write _ _ _ _ _ _ _ _ _ _ Low Root Plain Read Arg Fit Put k K)).
 Qed.
 
 Lemma wide_reference : forall E M n a root_value x arg y N,

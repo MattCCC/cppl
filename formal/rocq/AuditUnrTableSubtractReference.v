@@ -7,4 +7,7 @@ Print Assumptions NativeUnrTableSubtractReference.arithmetic_reference
   NativeUnrTableSubtractReference.held_arithmetic
   NativeUnrTableSubtractReference.held_subtraction
   NativeUnrTableSubtractReference.rank_again
-  NativeUnrTableSubtractReference.erased_reference.
+  NativeUnrTableSubtractReference.erased_reference
+  NativeUnrTableSubtractReference.effect_requests
+  NativeUnrTableSubtractReference.recording_cost
+  NativeUnrTableSubtractReference.arithmetic_write.

@@ -31,7 +31,7 @@ Local Abbreviation terms_args p variable product := ([RLoc p; RLoc variable; RLo
 
 Module BodySteps.
 Ltac source_body :=
-  lazymatch goal with |- @passage_in _ _ _ (Running (NativeUnrRun.kernel_enter ?n ?args) _ _) _ =>
+  lazymatch goal with |- ?path (Running (NativeUnrRun.kernel_enter ?n ?args) _ _) _ =>
     let decl := eval vm_compute in (kernel_function n) in
     let code := match decl with Some ?f => f end in
     let Decl := fresh "Decl" in
@@ -42,22 +42,22 @@ Ltac source_body :=
     rewrite Entry; clear Entry Decl
   end.
 Ltac expose_source :=
-  lazymatch goal with |- @passage_in ?mode ?E ?rs (Running ?cmd ?K ?s) ?z =>
-    let hd := eval hnf in cmd in change (@passage_in mode E rs (Running hd K s) z)
+  lazymatch goal with |- ?path (Running ?cmd ?K ?s) ?z =>
+    let hd := eval hnf in cmd in change (path (Running hd K s) z)
   end.
 Ltac step_control :=
-  refine (pass_control _ _ _ _ _ _ _ _);
+  first [refine (pass_control _ _ _ _ _ _ _ _)|refine (seen_pass_control _ _ _ _ _ _ _ _ _ _)];
     [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|].
-Ltac nested_call := apply pass_invoke; [vm_compute; reflexivity|source_body].
+Ltac nested_call := first [apply pass_invoke|apply (seen_pass_invoke _ _)]; [vm_compute; reflexivity|source_body].
 
 Ltac call_number n :=
   expose_source;
-  lazymatch goal with |- @passage_in _ _ _ (Running (Invoke ?code _ _) _ _) _ =>
+  lazymatch goal with |- ?path (Running (Invoke ?code _ _) _ _) _ =>
     change code with n; nested_call
   end.
 
 Ltac binary_arguments :=
-  lazymatch goal with |- @passage_in _ _ _ (Running (in_any_order ?n ?us ?fn ?k) _ _) _ =>
+  lazymatch goal with |- ?path (Running (in_any_order ?n ?us ?fn ?k) _ _) _ =>
     let head := eval hnf in us in
     let args := lazymatch head with ?x :: ?tail =>
        let rest := eval hnf in tail in
@@ -72,7 +72,7 @@ Ltac binary_arguments :=
   end.
 
 Ltac triple_arguments :=
-  lazymatch goal with |- @passage_in _ _ _ (Running (in_any_order ?n ?us ?fn ?k) _ _) _ =>
+  lazymatch goal with |- ?path (Running (in_any_order ?n ?us ?fn ?k) _ _) _ =>
     let head := eval hnf in us in
     let args := lazymatch head with ?x :: ?tail =>
        let rest := eval hnf in tail in

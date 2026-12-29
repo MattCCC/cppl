@@ -104,6 +104,131 @@ Inductive client_trace_in E : config -> list event -> config -> Prop :=
 (* Turns can change the order of ordinary commands. Only the result and
    the allocator requests must agree. Arrange uses the separate pick
    stream and is ruled out here by ordinary. *)
+Definition nonvector v := match v with VVec (RClass _) _ => false | _ => true end.
+
+Lemma outside_number : forall j,
+  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
+  forall own args, join own j args = H.JOutside.
+Proof. intros * Missing own args. unfold join. rewrite Missing. reflexivity. Qed.
+
+(* Keep the original trace and select which effects the caller needs.
+   A write through a returned reference has to reach the table's mapped
+   object at that very step, even when it stores the previous value. *)
+Section Effects.
+Context {D : Type} (asking : nat -> nat -> list need -> list D)
+  (writing : bool -> place -> value -> list D).
+
+Definition observed (e : event) :=
+  match e with
+  | RequestAt a j ns => asking a j ns
+  | ChangeCell b p v => writing b p v
+  | _ => []
+  end.
+
+Definition following E rs x z := forall u, exists es,
+  client_trace_in (turning E u) x es z /\ flat_map observed es = rs.
+
+Lemma seen_resting : forall E x, following E [] x x.
+Proof. intros E x u. exists []. exact (conj (Hold _ _) eq_refl). Qed.
+
+Lemma seen_crossing : forall E x e y z rs, client_command_in x ->
+  (forall u pick, step (turning E u) run_entry run_open pick x = Some (e,y)) ->
+  following E rs y z -> following E (observed e ++ rs) x z.
+Proof.
+  intros * Free Step Run u. destruct (Run u) as (es & Tail & <-).
+  exists (e :: es). split; [econstructor; eauto|reflexivity].
+Qed.
+
+Lemma seen_passage_join : forall E rs x y ns z,
+  following E rs x y -> following E ns y z -> following E (rs ++ ns) x z.
+Proof.
+  intros * Left Right u.
+  destruct (Left u) as (es & Start & <-), (Right u) as (fs & End & <-).
+  exists (es ++ fs). split; [|apply flat_map_app].
+  clear Left Right. induction Start; [exact End|econstructor; eauto].
+Qed.
+
+Lemma seen_pass_peek : forall E p v k K s rs z,
+  fetch (memory s) p = Some v -> nonvector v = true ->
+  following E rs (Running (k v) K s) z -> following E rs (Running (Peek p k) K s) z.
+Proof.
+  intros * Read Plain Tail. refine (seen_crossing _ _ (Action Access) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros own Mark]. split; [exact I|].
+    eapply reads_value; [exact Mark|exact Read|]. intros c xs ->. discriminate.
+  - intros. cbn [step NativeUnrMachine.perform]. now rewrite Read.
+Qed.
+
+Lemma seen_pass_load : forall E p v k K s rs z,
+  fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> nonvector v = true ->
+  following E rs (Running (k v) K s) z -> following E rs (Running (Load p k) K s) z.
+Proof.
+  intros * Read Live Plain Tail. refine (seen_crossing _ _ (Action Access) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros own Mark]. split; [exact I|].
+    eapply reads_value; [exact Mark|exact Read|]. intros c xs ->. discriminate.
+  - intros. cbn [step NativeUnrMachine.perform]. rewrite Read.
+    destruct v; reflexivity || discriminate Live.
+Qed.
+
+Lemma seen_pass_write : forall E b p v w M k K s rs z,
+  fetch (memory s) (at_cell (root p)) = Some w -> nonvector w = true ->
+  assign b (memory s) p v = Some M ->
+  following E rs (Running k K (State M (next s))) z -> following E (writing b p v ++ rs) (Running (Write b p v k) K s) z.
+Proof.
+  intros * Read Plain Assign Tail. refine (seen_crossing _ _ (ChangeCell b p v) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros own Mark]. split; [exact I|].
+    pose proof (reads_value _ _ _ _ Mark Read ltac:(intros c xs ->; discriminate)) as Not.
+    change (own (root p) && true = false) in Not. now rewrite andb_true_r in Not.
+  - intros. cbn [step NativeUnrMachine.perform]. now rewrite Assign.
+Qed.
+
+Lemma seen_pass_begin : forall E v k K s rs z,
+  following E rs (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)) z ->
+  following E rs (Running (Begin v k) K s) z.
+Proof.
+  intros * Tail. refine (seen_crossing _ _ (BeginCell v) _ _ _ _ _ Tail);
+    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity].
+Qed.
+
+Lemma seen_pass_leave : forall E a cl M n k K rs z,
+  following E rs (Running k K (State M n)) z ->
+  following E rs (Running (Leave k) (Automatic a :: K) (State ((a,cl)::M) n)) z.
+Proof.
+  intros * Tail. refine (seen_crossing _ _ (EndCell a) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros; exact (conj I eq_refl)].
+  - intros. cbn [step NativeUnrMachine.perform release memory next]. now rewrite Nat.eqb_refl.
+Qed.
+
+Lemma seen_pass_order : forall E k K s rs z,
+  (forall n, following E rs (Running (k n) K (tick s)) z) ->
+  following E rs (Running (Choose k) K s) z.
+Proof.
+  intros * Tail u. destruct (Tail (u (next s)) u) as (es & Steps & Cost).
+  exists (Tick :: es). split; [|exact Cost]. econstructor;
+    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|exact Steps].
+Qed.
+
+Lemma seen_pass_control : forall E x y z rs,
+  client_command_in x -> (forall u pick,
+    step (turning E u) run_entry run_open pick x = Some (Action Control,y)) ->
+  following E rs y z -> following E rs x z.
+Proof. intros * OK Step Run. exact (seen_crossing _ _ _ _ _ _ OK Step Run). Qed.
+
+Lemma seen_pass_invoke : forall E j args k K s rs z,
+  (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
+   table_member j) = (None,false) ->
+  following E rs (Running (run_entry j args) (Caller k :: K) s) z ->
+  following E rs (Running (Invoke j args k) K s) z.
+Proof.
+  intros * Both Tail. injection Both as Missing Outside.
+  refine (seen_pass_control _ _ _ _ _ _ _ Tail).
+  - split; [unfold local_step,permitted;rewrite Outside;exact I|intros own _].
+    split; [apply outside_number; assumption|].
+    cbn [H.strayb]. now rewrite (outside_number j Missing).
+  - intros. reflexivity.
+Qed.
+
+End Effects.
+
 Definition passage_in E rs x z := forall u, exists es,
   client_trace_in (turning E u) x es z /\ requests es = rs.
 
@@ -123,24 +248,16 @@ Proof.
 Qed.
 
 Lemma resting : forall E x, passage_in E [] x x.
-Proof. intros E x u. exists []. exact (conj (Hold _ _) eq_refl). Qed.
+Proof. exact (@seen_resting request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma crossing : forall E x e y z rs, client_command_in x ->
   (forall u pick, step (turning E u) run_entry run_open pick x = Some (e,y)) ->
   passage_in E rs y z -> passage_in E (question e ++ rs) x z.
-Proof.
-  intros * Free Step Run u. destruct (Run u) as (es & Tail & <-).
-  exists (e :: es). split; [econstructor; eauto|reflexivity].
-Qed.
+Proof. exact (@seen_crossing request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma passage_join : forall E rs x y ns z,
   passage_in E rs x y -> passage_in E ns y z -> passage_in E (rs ++ ns) x z.
-Proof.
-  intros * Left Right u.
-  destruct (Left u) as (es & Start & <-), (Right u) as (fs & End & <-).
-  exists (es ++ fs). split; [|apply flat_map_app].
-  clear Left Right. induction Start; [exact End|econstructor; eauto].
-Qed.
+Proof. exact (@seen_passage_join request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma passage_stack : forall E rs x z k K,
   passage_in E rs x z -> passage_in E rs (suspend k K x) (suspend k K z).
@@ -358,91 +475,49 @@ Proof.
     + exact (conj (kept_next _ _ _ _ Keeps Hidden) Final).
 Qed.
 
-Definition nonvector v := match v with VVec (RClass _) _ => false | _ => true end.
-
 Lemma pass_peek : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> nonvector v = true ->
   passage_in E rs (Running (k v) K s) z -> passage_in E rs (Running (Peek p k) K s) z.
-Proof.
-  intros * Read Plain Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
-  - split; [reflexivity|intros own Mark]. split; [exact I|].
-    eapply reads_value; [exact Mark|exact Read|]. intros c xs ->. discriminate.
-  - intros. cbn [step NativeUnrMachine.perform]. now rewrite Read.
-Qed.
+Proof. exact (@seen_pass_peek request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_load : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> nonvector v = true ->
   passage_in E rs (Running (k v) K s) z -> passage_in E rs (Running (Load p k) K s) z.
-Proof.
-  intros * Read Live Plain Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
-  - split; [reflexivity|intros own Mark]. split; [exact I|].
-    eapply reads_value; [exact Mark|exact Read|]. intros c xs ->. discriminate.
-  - intros. cbn [step NativeUnrMachine.perform]. rewrite Read.
-    destruct v; reflexivity || discriminate Live.
-Qed.
+Proof. exact (@seen_pass_load request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_write : forall E b p v w M k K s rs z,
   fetch (memory s) (at_cell (root p)) = Some w -> nonvector w = true ->
   assign b (memory s) p v = Some M ->
   passage_in E rs (Running k K (State M (next s))) z -> passage_in E rs (Running (Write b p v k) K s) z.
-Proof.
-  intros * Read Plain Assign Tail. refine (crossing _ _ (ChangeCell b p v) _ _ _ _ _ Tail).
-  - split; [reflexivity|intros own Mark]. split; [exact I|].
-    pose proof (reads_value _ _ _ _ Mark Read ltac:(intros c xs ->; discriminate)) as Not.
-    change (own (root p) && true = false) in Not. now rewrite andb_true_r in Not.
-  - intros. cbn [step NativeUnrMachine.perform]. now rewrite Assign.
-Qed.
+Proof. exact (@seen_pass_write request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_begin : forall E v k K s rs z,
   passage_in E rs (Running (k (at_cell (next s))) (Automatic (next s) :: K) (born v s)) z ->
   passage_in E rs (Running (Begin v k) K s) z.
-Proof.
-  intros * Tail. refine (crossing _ _ (BeginCell v) _ _ _ _ _ Tail);
-    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity].
-Qed.
+Proof. exact (@seen_pass_begin request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_leave : forall E a cl M n k K rs z,
   passage_in E rs (Running k K (State M n)) z ->
   passage_in E rs (Running (Leave k) (Automatic a :: K) (State ((a,cl)::M) n)) z.
-Proof.
-  intros * Tail. refine (crossing _ _ (EndCell a) _ _ _ _ _ Tail).
-  - split; [reflexivity|intros; exact (conj I eq_refl)].
-  - intros. cbn [step NativeUnrMachine.perform release memory next]. now rewrite Nat.eqb_refl.
-Qed.
+Proof. exact (@seen_pass_leave request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_order : forall E k K s rs z,
   (forall n, passage_in E rs (Running (k n) K (tick s)) z) ->
   passage_in E rs (Running (Choose k) K s) z.
-Proof.
-  intros * Tail u. destruct (Tail (u (next s)) u) as (es & Steps & Cost).
-  exists (Tick :: es). split; [|exact Cost]. econstructor;
-    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|exact Steps].
-Qed.
+Proof. exact (@seen_pass_order request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_control : forall E x y z rs,
   client_command_in x -> (forall u pick,
     step (turning E u) run_entry run_open pick x = Some (Action Control,y)) ->
   passage_in E rs y z -> passage_in E rs x z.
-Proof. intros * OK Step Run. exact (crossing _ _ _ _ _ _ OK Step Run). Qed.
-
-Lemma outside_number : forall j,
-  NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
-  forall own args, join own j args = H.JOutside.
-Proof. intros * Missing own args. unfold join. rewrite Missing. reflexivity. Qed.
+Proof. exact (@seen_pass_control request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_invoke : forall E j args k K s rs z,
   (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
    table_member j) = (None,false) ->
   passage_in E rs (Running (run_entry j args) (Caller k :: K) s) z ->
   passage_in E rs (Running (Invoke j args k) K s) z.
-Proof.
-  intros * Both Tail. injection Both as Missing Outside.
-  refine (pass_control _ _ _ _ _ _ _ Tail).
-  - split; [unfold local_step,permitted;rewrite Outside;exact I|intros own _].
-    split; [apply outside_number; assumption|].
-    cbn [H.strayb]. now rewrite (outside_number j Missing).
-  - intros. reflexivity.
-Qed.
+Proof. exact (@seen_pass_invoke request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_member : forall E j args k K s rs z,
   NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None -> permitted mode j args s ->

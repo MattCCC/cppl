@@ -39,4 +39,15 @@ Print Assumptions NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.reported_path
   NativeUnrTableClientPath.walked_path
   NativeUnrTableClientPath.client_outside
-  NativeUnrTableClientPath.pass_member.
+  NativeUnrTableClientPath.pass_member
+  NativeUnrTableClientPath.seen_resting
+  NativeUnrTableClientPath.seen_crossing
+  NativeUnrTableClientPath.seen_passage_join
+  NativeUnrTableClientPath.seen_pass_peek
+  NativeUnrTableClientPath.seen_pass_load
+  NativeUnrTableClientPath.seen_pass_write
+  NativeUnrTableClientPath.seen_pass_begin
+  NativeUnrTableClientPath.seen_pass_leave
+  NativeUnrTableClientPath.seen_pass_order
+  NativeUnrTableClientPath.seen_pass_control
+  NativeUnrTableClientPath.seen_pass_invoke.
