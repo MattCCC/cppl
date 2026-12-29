@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildTruthTests.
+Print Assumptions NativeUnrTableBuildTruthTests.right_literal
+  NativeUnrTableBuildTruthTests.left_literal.
