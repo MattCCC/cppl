@@ -1,0 +1,15 @@
+From CppL Require NativeUnrTableWriteFrame.
+Print Assumptions NativeUnrTableWriteFrame.other_root
+  NativeUnrTableWriteFrame.separate_field
+  NativeUnrTableWriteFrame.assign_other_field
+  NativeUnrTableWriteFrame.term_update
+  NativeUnrTableWriteFrame.subscript_update
+  NativeUnrTableWriteFrame.row_update
+  NativeUnrTableWriteFrame.read_update
+  NativeUnrTableWriteFrame.received_update
+  NativeUnrTableWriteFrame.assigned_writes
+  NativeUnrTableWriteFrame.other_update
+  NativeUnrTableWriteFrame.key_separate
+  NativeUnrTableWriteFrame.keep_sibling
+  NativeUnrTableWriteFrame.write_return
+  NativeUnrTableWriteFrame.include_return.

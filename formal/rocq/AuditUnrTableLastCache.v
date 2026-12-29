@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableLastCache.returned_edit
   NativeUnrTableLastCache.history_at_last
   NativeUnrTableLastCache.declared_cache_value
   NativeUnrTableLastCache.cache_after_event
+  NativeUnrTableLastCache.only_client_loss
   NativeUnrTableLastCache.cache_recovered
   NativeUnrTableLastCache.routed_clocks
   NativeUnrTableLastCache.same_advancing_step

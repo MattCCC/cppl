@@ -16,6 +16,7 @@ From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCache
 From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrSource.
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableBuilder NativeUnrTableStable NativeUnrOpaque NativeCxxOperands NativeUnrBufferAgreement NativeUnrBufferClient.
 From CppL Require Import NativeUnrTableRevisit NativeUnrBufferJoin.
+From CppL Require Import NativeUnrTableWriteFrame.
 From CppL Require Import NativeUnrTableChangedStep.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -34,13 +35,13 @@ Local Abbreviation store R := (memory (space R)).
 
 Lemma returned_edit : forall r v e t w,
   stepP (r,v) = Some (e,(t,w)) ->
-  (forall a, outside_cache a v w) \/
+  (forall a, outside_cache a v w /\ text_preserves a v w) \/
   exists s, writes_site v e w s /\ fst t = save (fst r) s /\
     (exists b E waiting ctx st, A.active (fst v) = (b,AtText E waiting ctx st)).
 Proof.
-  intros * Step. unfold outside_cache.
-  destruct (A.active (fst v)) as [b [s p|E waiting ctx st|s p]] eqn:Here;try (left;exact (fun _ => I)).
-  destruct (A.active (fst w)) as [b' [u q|E' wait' ctx' st'|u q]] eqn:Next;try (left;exact (fun _ => I)).
+  intros * Step. unfold outside_cache,text_preserves.
+  destruct (A.active (fst v)) as [b [s p|E waiting ctx st|s p]] eqn:Here;try (left;exact (fun _ => conj I I)).
+  destruct (A.active (fst w)) as [b' [u q|E' wait' ctx' st'|u q]] eqn:Next;try (left;exact (fun _ => conj I I)).
   right. exists u.
   assert (Pick : select (fst r) v = Some v).
   { unfold select,calling. destruct v as [[active client notes policy] num].
@@ -80,7 +81,7 @@ Lemma previous_cache : empty_at_launch ->
   let p := field a F_values_ in
   List.length pre < n -> runs (initial i sigma) pre (r,v) ->
   stepP (r,v) = Some (e,(t,w)) -> addresses (fst t) p = Some q ->
-  (addresses (fst r) p = Some q /\ leaves_table p (fst r) v e (fst t) w q) \/
+  (addresses (fst r) p = Some q /\ leaves_table p (fst r) v e (fst t) w q /\ text_preserves a v w) \/
   exists value, cache_event i sigma n a r v e t w value.
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e t w a q p Lt Run Step Addr.
@@ -93,41 +94,63 @@ Proof.
   { intro Flat. split;[exact Start|]. split;[right;exists a;exact (conj eq_refl Addr)|].
     intros site Write. destruct (Nat.eq_dec (slot site) q) as [Eq|Other];[right;exact (Flat _ Write Eq)|now left]. }
   destruct (returned_edit _ _ _ _ _ Step) as [Outside|(s & Write & Save & b & E & wait & ctx & st & Text)].
-  { left. apply Keep. intros s Write <-.
-    exact (cache_writes Empty _ _ _ Ready Ow Fit Earlier Inputs pre _ _ _ _ _ _ Lt Run Write Start (Outside a)). }
+  { left. destruct (Outside a) as [Out Kept]. destruct Keep as [A B].
+    - intros s Write <-.
+      exact (cache_writes Empty _ _ _ Ready Ow Fit Earlier Inputs pre _ _ _ _ _ _ Lt Run Write Start Out).
+    - exact (conj A (conj B Kept)). }
   assert (Unique : forall site, writes_site v e w site -> s = site).
   { destruct Write as (back & After & _). intros site (other & End & _).
     rewrite After in End. now injection End. }
-  destruct (Nat.eq_dec (slot s) q) as [<-|Other].
-  2: { left. apply Keep. intros site Wrote Eq. rewrite <- (Unique _ Wrote) in Eq. contradiction. }
   pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Source.
   destruct Write as (back & After & How).
   unfold in_text in Source. rewrite Text in Source,How.
+  assert (Receive : exists final, table_step E ctx st = Some (e,final) /\
+         receive E wait final = Some (s,back)) by (destruct b;exact How).
+  destruct Receive as (final & One & Back).
   assert (End : segment_step (AtText E wait ctx st) = Some (e,AtClient s back)).
-  { assert (Receive : exists final, table_step E ctx st = Some (e,final) /\
-        receive E wait final = Some (s,back)) by (destruct b;exact How).
-    destruct Receive as (final & One & Back).
-    cbn [segment_step]. rewrite One. unfold deliver. now rewrite Back. }
-  destruct (append_segment _ _ _ _ _ _ _ (launched_site _ _ _ _ _ _ Source) End)
-    as (prefix & u & node & y & site & fs & Short & Head & Mem & Call & Found & Path).
+  { cbn [segment_step]. rewrite One. unfold deliver. now rewrite Back. }
+  destruct Source as (prefix & u & node & site & events & Short & Head & Mem & Call & Found & Course).
   destruct (prior_call (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Short Head Call)
-    as (pi & tau & own & h & K & id & args & k & -> & Past & Base & Owned & Link).
+    as (pi & tau & own & h & K & id & args & k & Caller & Past & Base & Owned & Link).
+  rewrite Caller in Call,Found,Course,Base.
+  pose proof (include_return _ _ _ _ _ Course End) as Path.
   rewrite <- Mem in Start,Found,Save.
   pose proof (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Short)) as Before.
-  pose proof (saved_for Empty _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Head Call Past Base Before Link
-    Found Path Owned) as Effect.
-  destruct (proj2 Effect a Start) as [Unchanged|(addr & idx & next & Eq)].
-  - left. apply Keep. intros site' Wrote _. rewrite <- (Unique _ Wrote),<- Mem. exact Unchanged.
-  - injection Eq as Id Args Ret. subst id args k.
-    pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Head Call Past Base Before Owned Link eq_refl) as Typed.
-    pose proof (proj2 (numbered_run _ _ _ _ _ Head)) as Small.
-    destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
-    destruct (NativeUnrTableCacheRegions.value_receipt i (fst u) tau own h K M c D m a addr idx next
-      site fs s back Owned Heap Small Base Typed Link Found Path) as (_ & slot' & tag & tree & rows & _ & _ & _ & _ & Get).
-    right. eexists. right.
-    exists prefix,u,node,tau,own,h,K,addr,idx,next,site,fs,s,back.
-    exact (conj Short (conj Head (conj Call (conj (eq_sym Mem) (conj Found
-      (conj Path (conj After (conj Save (conj eq_refl (ex_intro _ rows Get)))))))))).
+  pose proof (proj2 (numbered_run _ _ _ _ _ Head)) as Small.
+  assert (Cases : (addresses (fst r) p = Some q /\ leaves_table p (fst r) v e (fst t) w q /\ text_preserves a v w) \/
+    exists addr idx next, Invoke id args k =
+      Invoke 137 [RLoc p;RLoc (at_cell addr);RLoc (at_cell idx)] next).
+  { assert (Effects : text_preserves a v w \/
+        exists addr idx next, Invoke id args k =
+          Invoke 137 [RLoc p;RLoc (at_cell addr);RLoc (at_cell idx)] next).
+    { unfold text_preserves. rewrite Text,After,Caller. cbn [snd client_memory].
+      destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
+      destruct (mutates (Invoke id args k)) eqn:Mut.
+      - exact (write_return i (fst u) tau own h K M c D _ site events E wait ctx st final s back a
+          Base Link Mut Found Course Back).
+      - left. rewrite (proj2 (read_return_memory _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Heap Small Link Mut Found Path)).
+        intros rows Get. exact Get. }
+    destruct Effects as [Kept|Changed];[|now right].
+    assert (Idle : (forall site, writes_site v e w site -> slot site = q -> memory (node_store site) = store (fst r)) ->
+        addresses (fst r) p = Some q /\ leaves_table p (fst r) v e (fst t) w q /\ text_preserves a v w).
+    { intro Flat. destruct (Keep Flat) as [A B]. exact (conj A (conj B Kept)). }
+    destruct (Nat.eq_dec (slot s) q) as [Eq|Other].
+    2: { left. apply Idle. intros site' Wrote Slot. rewrite <- (Unique _ Wrote) in Slot. contradiction. }
+    pose proof (saved_for Empty _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Head Call Past Base Before Link
+      Found Path Owned) as Effect.
+    rewrite <- Eq in Start.
+    destruct (proj2 Effect a Start) as [Unchanged|Hit];[|now right].
+    left. apply Idle. intros site' Wrote _. rewrite <- (Unique _ Wrote),<- Mem. exact Unchanged. }
+  destruct Cases as [Done|(addr & idx & next & Eq)];[now left|].
+  injection Eq as Id Args Ret. subst id args k.
+  pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Head Call Past Base Before Owned Link eq_refl) as Typed.
+  destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
+  destruct (NativeUnrTableCacheRegions.value_receipt i (fst u) tau own h K M c D m a addr idx next
+    site _ s back Owned Heap Small Base Typed Link Found Path) as (_ & slot' & tag & tree & rows & _ & _ & _ & _ & Get).
+  right. eexists. right.
+  exists prefix,u,node,tau,own,h,K,addr,idx,next,site,(events ++ [e]),s,back.
+  exact (conj Short (conj Head (conj Call (conj (eq_sym Mem) (conj Found
+    (conj Path (conj After (conj Save (conj eq_refl (ex_intro _ rows Get)))))))))).
 Qed.
 
 Lemma cache_suffix : empty_at_launch ->
@@ -137,16 +160,17 @@ Lemma cache_suffix : empty_at_launch ->
   forall prefix, runs (initial i sigma) prefix x ->
   List.length prefix + List.length es <= n -> addresses (fst (fst z)) (field a F_values_) = Some q ->
   (addresses (fst (fst x)) (field a F_values_) = Some q /\
-    passes_table (field a F_values_) q x es) \/
+    passes_table (field a F_values_) q x es /\ protected_suffix a x es) \/
   exists pre r v e t w post value,
     es = pre ++ e :: post /\ runs x pre (r,v) /\
     stepP (r,v) = Some (e,(t,w)) /\ runs (t,w) post z /\
     addresses (fst t) (field a F_values_) = Some q /\
-    cache_event i sigma n a r v e t w value /\ passes_table (field a F_values_) q (t,w) post.
+    cache_event i sigma n a r v e t w value /\ passes_table (field a F_values_) q (t,w) post /\
+    protected_suffix a (t,w) post.
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs a q x es z Run.
   induction Run as [x|[r v] e [t w] fs z Step Tail IH];intros prefix Start Bound End.
-  - left. split;[exact End|]. intros [|] * Eq;discriminate.
+  - left. split;[exact End|]. split;intros [|] * Eq;discriminate.
   - cbn [List.length] in Bound.
     destruct (IH _ (one_more _ _ _ _ _ Start Step) ltac:(rewrite length_app;cbn [List.length];lia) End)
       as [[Here Safe]|(pre & u & b & j & out & d & post & value & -> & Before & Rest)].
@@ -154,10 +178,19 @@ Proof.
          split;[reflexivity|]. split;[econstructor;eassumption|exact Rest]. }
     destruct (previous_cache Empty _ _ _ Ready Ow Fit Earlier Inputs prefix _ _ _ _ _ a q ltac:(lia)
       Start Step Here) as [[Prev Idle]|[value Event]].
-    + left. split;[exact Prev|]. intros [|first before] y j out post Eq Walk One.
-      * inversion Walk;subst. injection Eq as <- <-. rewrite Step in One. injection One as <-. exact Idle.
-      * inversion Walk as [|? f nextPoint tail ? Step0 Steps];subst. rewrite Step in Step0.
-        injection Step0 as <- <-. injection Eq as Eq. exact (Safe before y j out post Eq Steps One).
+    + assert (All : forall pre y j out post, e::fs = pre ++ j::post -> runs (r,v) pre y ->
+          stepP y = Some (j,out) ->
+          leaves_table (field a F_values_) (fst (fst y)) (snd y) j (fst (fst out)) (snd out) q /\
+          text_preserves a (snd y) (snd out)).
+      { intros [|first before] y j out post Eq Walk One.
+        - inversion Walk;subst. injection Eq as <- <-. rewrite Step in One. injection One as <-. exact Idle.
+        - inversion Walk as [|? f nextPoint tail ? Step0 Steps];subst. rewrite Step in Step0.
+          injection Step0 as <- <-. injection Eq as Eq. split.
+          + exact (proj1 Safe before y j out post Eq Steps One).
+          + exact (proj2 Safe before y j out post Eq Steps One). }
+      left. split;[exact Prev|]. split;intros pre y j out post Eq Walk One.
+      * exact (proj1 (All _ _ _ _ _ Eq Walk One)).
+      * exact (proj2 (All _ _ _ _ _ Eq Walk One)).
     + right. exists [],r,v,e,t,w,fs,value.
       exact (conj eq_refl (conj (Stay _ _ _ _) (conj Step (conj Tail (conj Here (conj Event Safe)))))).
 Qed.
@@ -181,7 +214,9 @@ Proof.
   destruct (cache_suffix Empty _ _ _ Ready Ow Fit Earlier Inputs a q _ _ _ Run []
     (Stay _ _ _ _) (Nat.le_refl _) Addr)
     as [[Bad _]|(pre & r & v & e & t & w & post & value & From)];[discriminate|].
-  exists value,pre,r,v,e,t,w,post,q. exact From.
+  exists value,pre,r,v,e,t,w,post,q.
+  destruct From as (Split & Before & Step & Tail & Found & Event & Safe & _).
+  exact (conj Split (conj Before (conj Step (conj Tail (conj Found (conj Event Safe)))))).
 Qed.
 
 Lemma history_at_last : forall i sigma es z a s,
@@ -274,6 +309,36 @@ Proof.
   - right. exists returned,back,rows. exact (conj End (conj Get eq_refl)).
 Qed.
 
+Definition client_loss i sigma rows a x post z :=
+  let p := field a F_values_ in
+  exists pre y e w rest, post = pre ++ e :: rest /\ runs x pre y /\
+    changed_step i sigma T_values rows p y e w /\
+    changed_client i sigma (snd y) e (snd w) p T_values rows /\ runs w rest z /\
+    exists b start pi d back,
+      let client := A.client_point (fst (snd y)) in
+      A.active (fst (snd y)) = (b,AtClient start client) /\
+      past_to i sigma pi d /\ B.observes i client d /\
+      at_table client = false /\ B.stepP client = Some (e,back) /\
+      fetch (client_memory client) p = Some (map_value T_values rows) /\
+      fetch (client_memory back) p <> Some (map_value T_values rows).
+
+Lemma only_client_loss : forall i sigma rows a x post z,
+  protected_suffix a x post ->
+  changed_on i sigma T_values rows (field a F_values_) x post z ->
+  client_loss i sigma rows a x post z.
+Proof.
+  intros * Safe (pre & y & e & w & rest & Split & Before & Change & Client & Run).
+  exists pre,y,e,w,rest. split;[exact Split|]. split;[exact Before|].
+  split;[exact Change|]. split;[exact Client|]. split;[exact Run|].
+  destruct Client as (b & site & back & End & _ & Get & Lost & _ &
+    [(b0 & E & wait & ctx & st & final & Text & _)|(b0 & start & pi & d & Here & Past & View & Outside & Move)]).
+  - destruct Change as (pi & d & fs & last & s & g & t & _ & _ & Step & _).
+    specialize (Safe _ _ _ _ _ Split Before Step). unfold text_preserves in Safe.
+    rewrite Text,End in Safe. exfalso. exact (Lost (Safe _ Get)).
+  - exists b0,start,pi,d,back. exact (conj Here (conj Past (conj View
+      (conj Outside (conj Move (conj Get Lost)))))).
+Qed.
+
 Definition cache_interference i sigma es z s a :=
   let p := field a F_values_ in
   exists pre r v e t w post q rows,
@@ -286,7 +351,7 @@ Definition cache_interference i sigma es z s a :=
     ((exists fs, NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e /\
        e = BeginCell (VObj C_Builder fs) /\ rows = [] /\
        field_get F_values_ fs <> Some (map_value T_values [])) \/
-     changed_on i sigma T_values rows p (t,w) post z).
+     client_loss i sigma rows a (t,w) post z).
 
 Theorem cache_recovered : empty_at_launch ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
@@ -299,8 +364,13 @@ Theorem cache_recovered : empty_at_launch ->
   cache_interference i sigma es z s a.
 Proof.
   intros Empty i sigma Ready Ow Fit es z a q s Run Earlier Inputs Addr Live.
-  destruct (last_cache Empty _ _ Ready Ow Fit _ _ _ _ Run Earlier Inputs Addr) as [value Last].
-  pose proof Last as (pre & r & v & e & t & w & post & slot & Split & Prefix & Step & Tail & Found & Event & Safe).
+  destruct (cache_suffix Empty _ _ _ Ready Ow Fit Earlier Inputs a q _ _ _ Run []
+    (Stay _ _ _ _) (Nat.le_refl _) Addr)
+    as [[Bad _]|(pre & r & v & e & t & w & post & value & Split & Prefix & Step & Tail &
+      Found & Event & Safe & Protected)];[discriminate|].
+  assert (Last : latest i sigma es z a value).
+  { exists pre,r,v,e,t,w,post,q.
+    exact (conj Split (conj Prefix (conj Step (conj Tail (conj Found (conj Event Safe)))))). }
   assert (Len : List.length pre < List.length es) by (rewrite Split,length_app;cbn [List.length];lia).
   destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i sigma)
     (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
@@ -318,11 +388,12 @@ Proof.
   destruct Cases as (rows & -> & Cases).
   destruct (S.current_map T_values rows s (field a F_values_) eq_refl) as [[g Map]|Lost].
   { left. apply history_at_last. rewrite (map_fetch _ _ _ _ _ Map). exact Last. }
-  right. exists pre,r,v,e,t,w,post,slot,rows.
+  right. exists pre,r,v,e,t,w,post,q,rows.
   split;[exact Split|]. split;[exact Prefix|]. split;[exact Step|]. split;[exact Tail|].
   split;[exact Found|]. split;[exact Event|]. split;[exact Safe|]. split;[exact Lost|].
   destruct Cases as [Bad|(site & back & End & Get)];[now left|].
-  right. exact (response_change Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ site back (field a F_values_) T_values rows s
+  right. apply (only_client_loss _ _ _ _ _ _ _ Protected).
+  exact (response_change Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ site back (field a F_values_) T_values rows s
     (one_more _ _ _ _ _ Prefix Step) Tail
     ltac:(rewrite Split,!length_app;cbn [List.length];lia) End eq_refl Get Live Lost).
 Qed.
@@ -465,7 +536,7 @@ Definition cache_write i sigma es z s a :=
     cache_event i sigma (List.length es) a r v e t w (Some (map_value T_values rows)) /\
     passes_table p q (t,w) post /\
     fetch (memory s) p <> Some (map_value T_values rows) /\
-    changed_on i sigma T_values rows p (t,w) post z.
+    client_loss i sigma rows a (t,w) post z.
 
 Theorem cache_at_builder : empty_at_launch ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
