@@ -1,0 +1,6 @@
+bit-field-read-widened	clang/src/bit_fields.cpp	if (storage->bit_width == 0) {	if (true) {	^e2e_bit_fields$
+bit-field-store-marked	clang/src/bit_fields.cpp	stored.node = Conversion{{std::move(value)}, false, true};	stored.node = Conversion{{std::move(value)}, false, false};	^negative_bit_fields$
+bit-field-padding	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width) {	^negative_bit_fields$
+bit-field-union-refused	clang/src/bit_fields.cpp	if (clang_getCursorKind(clang_getCursorSemanticParent(field)) == CXCursor_UnionDecl) {	if (false) {	^negative_bit_fields$
+binding-bit-field-member	clang/src/bit_fields.cpp	field = bound_member(clang_getCursorReferenced(stripped));	(void)stripped;	^(e2e|negative)_bit_field_bindings$
+unscoped-enumeration-bit-field-holds	clang/src/bit_fields.cpp	if (width >= declared.width) {	if (width == declared.width || (width > declared.width && clang_getCanonicalType(clang_getCursorType(field)).kind != CXType_Enum)) {	^(negative_bit_fields|e2e_unscoped_enumerations)$

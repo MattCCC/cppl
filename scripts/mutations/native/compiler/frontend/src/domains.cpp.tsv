@@ -1,0 +1,2 @@
+domains-runtime-refused	compiler/frontend/src/domains.cpp	if (proof_only != projection.proof_only.begin() && std::prev(proof_only)->end() > offset) {	if (proof_only != projection.proof_only.begin() && std::prev(proof_only)->end() > 0) {	^(e2e|negative)_integer_domains$
+entry-values-marker-reserved	compiler/frontend/src/domains.cpp	if (first.is_punctuator("$") && name.text == "ol") {	if (false) {	^(e2e|negative)_entry_values$

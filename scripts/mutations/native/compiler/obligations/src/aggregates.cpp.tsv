@@ -1,0 +1,2 @@
+aggregate-leaf-equations	compiler/obligations/src/aggregates.cpp	supposed.push_back(kernel::Proposition::equality(*type, std::move(projected), kernel::shift(*value, 1)));	(void)value;	^e2e_struct_values$|^negative_struct_values$
+aggregate-leaf-order	compiler/obligations/src/aggregates.cpp	kernel::Term projected = kernel::Term::project(domain, static_cast<std::uint32_t>(index), subject);	kernel::Term projected = kernel::Term::project(domain, static_cast<std::uint32_t>(signature.size() - 1 - index), subject);	^negative_struct_values$

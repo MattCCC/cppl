@@ -1,0 +1,66 @@
+typed-law-quotient-order	compiler/artifact/src/evidence_scalar.cpp	!r || (r->tag != "symmetric" && r->tag != "transitive")	!r || r->tag != "transitive"	^unit_evidence_test$
+typed-law-quotient-group	compiler/artifact/src/evidence_scalar.cpp	before->parts == r->parts	before->parts.size() == r->parts.size()	^unit_evidence_test$
+typed-law-quotient-role	compiler/artifact/src/evidence_scalar.cpp	law.parts.front().tag == d[0].tag + std::string(suffix)	!suffix.empty()	^unit_evidence_test$
+typed-law-quotient-id	compiler/artifact/src/evidence_scalar.cpp	shape(digest, "d" + claim.identity)	digest.tag.starts_with("d")	^unit_evidence_test$
+typed-law-quotient-slot	compiler/artifact/src/evidence_scalar.cpp	n.slot < scope.size()	n.slot == 0 && n.slot < scope.size()	^unit_evidence_test$
+typed-law-quotient-arity	compiler/artifact/src/evidence_scalar.cpp	q.parts.size() == 3	q.parts.size() >= 3	^unit_evidence_test$
+typed-law-quotient-lift	compiler/artifact/src/evidence_scalar.cpp	out.type == decl.parts[2]	scalar(out.type)	^unit_evidence_test$
+typed-law-quotient-instance	compiler/artifact/src/evidence_scalar.cpp	decl.parts[1] == arg.type	arg.type.tag == "quot"	^e2e_typed_laws$
+typed-law-quotient-goal	compiler/artifact/src/evidence_scalar.cpp	substitute(prior[2], edge) == d[2]	substitute(prior[2], edge).tag == d[2].tag	^e2e_typed_laws$
+typed-law-quotient-premise	compiler/artifact/src/evidence_scalar.cpp	goal = P::conjunction(std::move(goal), formula(substitute(premise, edge), scope));	(void)formula(substitute(premise, edge), scope);	^e2e_typed_laws$
+typed-law-quotient-independence	compiler/artifact/src/evidence_scalar.cpp	replay.equal(left, right)	replay.equal(left, left)	^e2e_typed_laws$
+typed-law-model-kind	compiler/artifact/src/evidence_scalar.cpp	a.type.tag == domain	scalar(a.type)	^unit_evidence_test$
+typed-law-model-coercion	compiler/artifact/src/evidence_scalar.cpp	input.type.tag == "natural"	scalar(input.type)	^unit_evidence_test$
+typed-law-model-choice	compiler/artifact/src/evidence_scalar.cpp	yes.type == no.type && scalar(yes.type)	scalar(no.type) && scalar(yes.type)	^unit_evidence_test$
+typed-law-model-decision	compiler/artifact/src/evidence_scalar.cpp	scalar(x.type) && x.type == y.type	scalar(x.type) && scalar(y.type)	^unit_evidence_test$
+typed-law-model-zero	compiler/artifact/src/evidence_scalar.cpp	div ? z : x	div ? x : z	^e2e_typed_laws$
+typed-law-model-sign	compiler/artifact/src/evidence_scalar.cpp	select(numeric(Op::Less, z, y), amount	select(numeric(Op::Less, y, z), amount	^e2e_typed_laws$
+typed-law-model-exact	compiler/artifact/src/evidence_scalar.cpp	numeric(Op::Less, numeric(Op::Remainder, x, y), z)	numeric(Op::LessEqual, numeric(Op::Remainder, x, y), z)	^e2e_typed_laws$
+typed-law-model-adjustment	compiler/artifact/src/evidence_scalar.cpp	div ? Op::SubWrap : Op::AddWrap	div ? Op::AddWrap : Op::SubWrap	^e2e_typed_laws$
+typed-law-observe-head	compiler/artifact/src/evidence_scalar.cpp	prior.function != point.function	prior.function > point.function	^e2e_typed_laws$
+typed-law-observe-coordinate	compiler/artifact/src/evidence_scalar.cpp	j < point.arguments.size()	j + 1 < point.arguments.size()	^unit_evidence_test$
+typed-law-observe-guard	compiler/artifact/src/evidence_scalar.cpp	{prior.result, point.result}	{prior.result, prior.result}	^unit_evidence_test$
+typed-law-observe-key	compiler/artifact/src/evidence_scalar.cpp	const auto key = encode_schema(n);	const auto key = n.tag;	^unit_evidence_test$
+typed-law-observe-limit	compiler/artifact/src/evidence_scalar.cpp	given.parts.size() < kSlots, "observation pair limit"	given.parts.size() < kNodes, "observation pair limit"	^unit_evidence_test$
+typed-law-observe-args	compiler/artifact/src/evidence_scalar.cpp	if (scalar(signature.at(j)))	if (!signature.at(j).tag.empty())	^e2e_typed_laws$
+typed-law-observe-premise	compiler/artifact/src/evidence_scalar.cpp	for (const auto& guard : guards)	for (const auto& guard : (guards.empty() ? guards : hypotheses))	^e2e_typed_laws$
+typed-law-mixed-path	compiler/artifact/src/evidence_scalar.cpp	if (!facts.path(left, right))	if (left.tag.empty() && !facts.path(left, right))	^unit_evidence_test$
+typed-law-mixed-proof	compiler/artifact/src/evidence_scalar.cpp	facts.path(n.parts[0], n.parts[1]).has_value()	facts.path(n.parts[0], n.parts[0]).has_value()	^unit_evidence_test$
+typed-law-mixed-condition	compiler/artifact/src/evidence_scalar.cpp	replay.facts.collect(premise);	if (premise.tag.empty()) replay.facts.collect(premise);	^unit_evidence_test$
+typed-law-mixed-old	compiler/artifact/src/evidence_scalar.cpp	if (mixed)	if (mixed || !context.empty())	^unit_evidence_test$
+typed-law-mixed-predicate	compiler/artifact/src/evidence_scalar.cpp	n.tag == "invoke") && facts.predicate(n)	n.tag == "invoke") && !n.tag.empty()	^e2e_typed_laws$
+typed-law-mixed-model-value	compiler/artifact/src/evidence_scalar.cpp	n.tag == "mul" || !model_domain(n.tag).empty())	n.tag == "mul" || model_domain(n.tag) == "unknown")	^e2e_typed_laws$
+typed-law-index-lower	compiler/artifact/src/evidence_scalar.cpp	const auto low = Concrete::numeric(Op::LessEqual,	const auto low = Concrete::numeric(Op::Less,	^unit_evidence_test$
+typed-law-index-upper	compiler/artifact/src/evidence_scalar.cpp	N out{n.tag == "heq" ? "eq" : n.tag};	N out{n.tag == "lt" ? "le" : n.tag};	^unit_evidence_test$
+typed-law-index-shift	compiler/artifact/src/evidence_scalar.cpp	n.tag == "ref" && n.slot == context.size()	n.tag == "ref" && n.slot <= context.size()	^unit_evidence_test$
+typed-law-index-outer	compiler/artifact/src/evidence_scalar.cpp	k::shift(entry.term, 1)	entry.term	^unit_evidence_test$
+typed-law-index-local	compiler/artifact/src/evidence_scalar.cpp	return {"ref", outer.slot + 1};	return {"ref", outer.slot};	^unit_evidence_test$
+typed-law-index-property	compiler/artifact/src/evidence_scalar.cpp	scalar_goal.formula(property, inner)	scalar_goal.formula(property, outer)	^unit_evidence_test$
+typed-law-index-existential	compiler/artifact/src/evidence_scalar.cpp	P::exists(k::Type{k::kMathInteger}	P::for_all(k::Type{k::kMathInteger}	^unit_evidence_test$
+typed-law-fiber-strict	compiler/artifact/src/evidence_scalar.cpp	const auto high = Concrete::numeric(Op::Less,	const auto high = Concrete::numeric(Op::LessEqual,	^unit_evidence_test$
+typed-law-fiber-binder	compiler/artifact/src/evidence_scalar.cpp	k::shift(upper.term, 1)	upper.term	^unit_evidence_test$
+typed-law-fiber-conjunction	compiler/artifact/src/evidence_scalar.cpp	range = P::conjunction(std::move(range),	range = P::disjunction(std::move(range),	^unit_evidence_test$
+typed-law-fiber-fresh	compiler/artifact/src/evidence_scalar.cpp	finite && n.tag == "value" && n.parts.front().slot == context.size()	finite && n.tag == "value" && n.parts.front().slot != context.size()	^unit_evidence_test$
+typed-law-fiber-observation	compiler/artifact/src/evidence_scalar.cpp	if (domain.tag == "fin")	if (domain.tag == "sized")	^e2e_typed_laws$
+typed-law-residue-divisor	compiler/artifact/src/evidence_scalar.cpp	require(a.parts[1] == b.parts[1], "different divisors");	require(true, "different divisors");	^unit_evidence_test$
+typed-law-residue-pair	compiler/artifact/src/evidence_scalar.cpp	!lhs || (*lhs == a && *rhs == b)	!lhs || *lhs == a	^unit_evidence_test$
+typed-law-residue-context	compiler/artifact/src/evidence_scalar.cpp	a.tag == b.tag && a.slot == b.slot && a.parts.size() == b.parts.size()	a.slot == b.slot && a.parts.size() == b.parts.size()	^unit_evidence_test$
+typed-law-residue-nested	compiler/artifact/src/evidence_scalar.cpp	shape(n, "euclidMod", 2) && n.parts[1] == d	shape(n, "euclidMod", 2)	^unit_evidence_test$
+typed-law-residue-choice	compiler/artifact/src/evidence_scalar.cpp	if (yes == representative(n.parts[2], d))	if (true)	^unit_evidence_test$
+typed-law-residue-mul	compiler/artifact/src/evidence_scalar.cpp	n.tag != "mul" && shape(y, "int_lit")	n.tag == "mul" || shape(y, "int_lit")	^unit_evidence_test$
+typed-law-residue-operation	compiler/artifact/src/evidence_scalar.cpp	if (a.tag != b.tag || !ring_operation(a) || !ring_operation(b))	if (!ring_operation(a) || !ring_operation(b))	^unit_evidence_test$
+typed-law-residue-premise	compiler/artifact/src/evidence_scalar.cpp	if ((a == x && b == y) || (a == y && b == x))	if (a == x || a == y)	^unit_evidence_test$
+typed-law-residue-arity	compiler/artifact/src/evidence_scalar.cpp	if (shape(edge, "residue"))	if (edge.tag == "residue")	^unit_evidence_test$
+typed-law-residue-factor	compiler/artifact/src/evidence_scalar.cpp	if (a.parts[i] == b.parts[i])	if (i == 0)	^unit_evidence_test$
+typed-law-actual-predicate	compiler/artifact/src/evidence_scalar.cpp	if (type.tag == "prop" && facts.predicate(n))	if (type.tag == "prop")	^unit_evidence_test$
+transport-scalar-size	compiler/artifact/src/evidence_scalar.cpp	if (const auto* length = transported_length(n, context))	if (const auto* length = transported_length(n, context); false && length)	^e2e_math_schemas$
+transport-witness-size	compiler/artifact/src/evidence_scalar.cpp	if (const auto* length = transported_length(n, extended))	if (const auto* length = transported_length(n, extended); false && length)	^e2e_math_schemas$
+transport-scalar-target	compiler/artifact/src/evidence_scalar.cpp	return &transport.parts[1];	return &transport.parts[0];	^e2e_math_schemas$
+math-finite-congruence-value	compiler/artifact/src/evidence_scalar.cpp	value(N{"value", 0, {right}})	value(N{"value", 0, {left}})	^(unit_math_domain_test|e2e_math_domains)$
+math-finite-congruence-kind	compiler/artifact/src/evidence_scalar.cpp	if (signature[j].tag != "fin") {	if (signature[j].tag == "fin") {	^(unit_math_domain_test|e2e_math_domains)$
+math-dependent-observation-identity	compiler/artifact/src/evidence_scalar.cpp	if (const auto it = dependents.find(identity); it != dependents.end())	if (const auto it = dependents.begin(); it != dependents.end())	^e2e_math_types$
+math-quotient-call-same-function	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[0] != right.parts[0])	if (false && left.parts[0] != right.parts[0])	^e2e_math_types$
+math-quotient-call-same-argument	compiler/artifact/src/evidence_scalar.cpp	if (left.parts[j] != right.parts[j])	if (false && left.parts[j] != right.parts[j])	^e2e_math_types$
+math-observed-choice-arms	compiler/artifact/src/evidence_scalar.cpp	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[1]), value(n.parts[2])}}	{"choice", 0, {formula(n.parts[0], 0), value(n.parts[2]), value(n.parts[1])}}	^e2e_math_types$
+math-observed-premise-truth	compiler/artifact/src/evidence_scalar.cpp	return N{"top"};	return N{"bottom"};	^e2e_math_types$
+math-observed-premise-polarity	compiler/artifact/src/evidence_scalar.cpp	if (rewriting && sign < 0 && (n.tag == "all" || n.tag == "some")) {	if (rewriting && sign != 0 && (n.tag == "all" || n.tag == "some")) {	^e2e_math_types$

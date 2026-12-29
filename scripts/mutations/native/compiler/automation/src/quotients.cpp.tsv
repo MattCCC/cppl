@@ -1,0 +1,18 @@
+quotient-zero-product	compiler/automation/src/quotients.cpp	if (zeros.zero_product(q)) {	if (false && zeros.zero_product(q)) {	^(unit_arithmetic_test|e2e_unsigned_quotients)$
+quotient-goal-literals	compiler/automation/src/quotients.cpp	goal_uses.collect_literals = true;	goal_uses.collect_literals = false;	^e2e_nonlinear_arithmetic$
+quotient-halved	compiler/automation/src/quotients.cpp	for (const int value : {1, 2, 3, 4, 8, 16, 32, 64}) {	for (const int value : {1, 3, 4, 8, 16, 32, 64}) {	^e2e_quotient_bounds$
+quotient-greatest-literal	compiler/automation/src/quotients.cpp	            ordered(k::Term::literal(type, *std::prev(above)), quotient.divisor);	            ordered(k::Term::literal(type, literals.front()), quotient.divisor);	^e2e_quotient_bounds$
+quotient-least-literal	compiler/automation/src/quotients.cpp	                ordered(quotient.divisor, k::Term::literal(type, *least));	                ordered(quotient.divisor, k::Term::literal(type, literals.back()));	^e2e_quotient_bounds$
+quotient-toward-zero-first	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-toward-zero-second	compiler/automation/src/quotients.cpp	search.toward_zero(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-part-first	compiler/automation/src/quotients.cpp	search.toward_divisor(quotient, operands.second);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-part-second	compiler/automation/src/quotients.cpp	search.toward_divisor(quotient, operands.first);	static_cast<void>(operands);	^e2e_quotient_bounds$
+quotient-keeps-sign	compiler/automation/src/quotients.cpp	signs = search.keep_sign(quotient) || signs;	static_cast<void>(quotient);	^e2e_quotient_bounds$
+signed-product-guard	compiler/automation/src/quotients.cpp	goal_uses.collect_products = true;	goal_uses.collect_products = false;	^unit_nonlinear_arithmetic_test$
+guarded-update-facts	compiler/automation/src/quotients.cpp	fact_uses.collect_products = true;	fact_uses.collect_products = false;	^e2e_compound_integer_types$
+guarded-update-quotients	compiler/automation/src/quotients.cpp	!row(rows::quot_rem, {number(*upper_), y_})	false	^e2e_compound_integer_types$
+signed-product-reconstruct	compiler/automation/src/quotients.cpp	!row(rows::quot_rem, {number(limit_), y_})	false	^unit_nonlinear_arithmetic_test$
+unsigned-product-limit	compiler/automation/src/quotients.cpp	k::divide(limit_, d), 2 * d - 1	limit_, 2 * d - 1	^e2e_unsigned_quotients$
+unsigned-product-order	compiler/automation/src/quotients.cpp	return finish(ordered->statement, ordered->proof, x_, quotient(y_));	return std::nullopt;	^e2e_unsigned_quotients$
+signed-product-zero	compiler/automation/src/quotients.cpp	edge_ = unit;	edge_ = 0;	^unit_nonlinear_arithmetic_test$
+signed-product-interval	compiler/automation/src/quotients.cpp	auto proof = intervals(0, bits);	auto proof = intervals(0, bits - 1);	^unit_nonlinear_arithmetic_test$

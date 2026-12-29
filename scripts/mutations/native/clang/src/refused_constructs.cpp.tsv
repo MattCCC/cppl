@@ -1,0 +1,1 @@
+asm-clobber-refusal	clang/src/refused_constructs.cpp	clang_Cursor_getGCCAssemblyNumClobbers(statement) != 0	false	^negative_subset_boundaries$

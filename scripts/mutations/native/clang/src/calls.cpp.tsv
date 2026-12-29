@@ -1,0 +1,35 @@
+distinct-call-apart	clang/src/calls.cpp	return one != other && !may_alias(state[one], state[other]) && !may_alias(state[other], state[one]);	return one != other;	^(e2e|negative)_distinct_references$
+distinct-call-same	clang/src/calls.cpp	return one != other && !may_alias(state[one], state[other]) && !may_alias(state[other], state[one]);	return !may_alias(state[one], state[other]) || true;	^(e2e|negative)_distinct_references$
+distinct-call-shown	clang/src/calls.cpp	call->arguments[slot] = boolean_literal(true, cursor);	call->arguments[slot] = boolean_literal(false, cursor);	^(e2e|negative)_distinct_references$
+pointee-call-effects	clang/src/calls.cpp	if (!writes && !unsafe_callee && spoken->empty() &&	if (!writes && !unsafe_callee &&	^(e2e|negative)_pointee_values$
+call-two-writable-views	clang/src/calls.cpp	for (const std::size_t other : written_roots) {	for (const std::size_t other : std::vector<std::size_t>{}) {	^negative_sequence_boundaries$
+call-span-parameter-written-twice	clang/src/calls.cpp	if (writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	if (false && writes && std::ranges::any_of(written_span_parameters, [&](CXCursor written_parameter) {	^negative_sequence_boundaries$
+unsafe-callee-writes-const-references	clang/src/calls.cpp	        if (position.writable || (unsafe_callee && !constant_storage(state[position.storage]))) {	        if (position.writable) {	^negative_unsafe_callees$
+unsafe-callee-temporary-post-state	clang/src/calls.cpp	std::move(declared)});	std::move(declared)}), call->effects.pop_back();	^negative_unsafe_callees$
+unsafe-callee-const-view-refined-elements	clang/src/calls.cpp	if (const auto& held = *state[root].sequence; !held.element.refinements.empty()) {	if (const auto& held = *state[root].sequence; false && !held.element.refinements.empty()) {	^negative_unsafe_callees$
+default-argument-reference-refused	clang/src/calls.cpp	if (is_default_argument(argument)) {	if (false && is_default_argument(argument)) {	^negative_default_arguments$
+call-element-beside-reallocatable-container	clang/src/calls.cpp	(container.storage != owner && !may_alias(holder, state[owner]))) {	true || (container.storage != owner && !may_alias(holder, state[owner]))) {	^negative_sequence_boundaries$
+container-call-disjointness	clang/src/calls.cpp	if (other == root || may_alias(state[other], state[root])) {	if (false && (other == root || may_alias(state[other], state[root]))) {	^negative_containers$
+span-copy-hands-storage	clang/src/calls.cpp	return handed_storage(call->arguments.front(), state);	return std::nullopt;	^negative_sequence_boundaries$
+container-refined-writable-view	clang/src/calls.cpp	if (!state[root].sequence->element.refinements.empty()) {	if (false && !state[root].sequence->element.refinements.empty()) {	^negative_containers$
+container-mutable-call-aliases	clang/src/calls.cpp	!may_alias(state[target], state[other])) {	true) {	^negative_containers$|^negative_cross_feature$
+container-refined-mutable-reference	clang/src/calls.cpp	if (handed.sequence.has_value() && !handed.sequence->element.refinements.empty()) {	if (false) {	^negative_containers$
+container-element-beside-view	clang/src/calls.cpp	if (root == owner || may_alias(state[root], state[owner])) {	if (false) {	^negative_containers$
+member-call-writes-object	clang/src/calls.cpp	const bool writes = (callee_receiver.has_value() && callee_receiver->writes() && !reads_receiver_only(callee)) ||	const bool writes = false ||	^negative_verified_methods$
+base-prefix-handed-written	clang/src/calls.cpp	        if (derived.has_value()) {	        if (false) {	^negative_base_conversion$
+base-handed-to-unsafe-code	clang/src/calls.cpp	if (derived.has_value() && unsafe_callee) {	if (false) {	^negative_base_conversion$
+base-prefix-handed-reached	clang/src/calls.cpp	        if (reached || !tracked) {	        if (!tracked) {	^negative_base_conversion$
+read-only-position-kept-apart	clang/src/calls.cpp	if (!position.writable && !reached_by_a_write(position.storage)) {	if (!position.writable && (true || !reached_by_a_write(position.storage))) {	^negative_verified_methods$|^e2e_verified_methods$
+call-effect-common-alias-model	clang/src/calls.cpp	[&](std::size_t written) { return may_alias(state[written], state[other]); })) {	[&](std::size_t written) { return false && may_alias(state[written], state[other]); })) {	^negative_verified_methods$
+pointer-call-havocs-aliases	clang/src/calls.cpp	for (const std::size_t reached : invalidate_pointee_aliases(state, handed, invalidated)) {	for (const std::size_t reached : (false ? invalidate_pointee_aliases(state, handed, invalidated) : std::vector<std::size_t>{})) {	^negative_verified_storage$
+pointer-call-havoc-without-reference-writes	clang/src/calls.cpp	        havoc_pointees({});	        (void)0;	^negative_verified_storage$
+pointer-call-havoc-beside-reference-writes	clang/src/calls.cpp	    havoc_pointees(targets);	    (void)targets;	^negative_verified_storage$
+braced-assignment-formed	clang/src/calls.cpp	        if (clang_Cursor_isNull(list) == 0) {	        if (false) {	^e2e_braced_values$
+operator-call-constant-receiver	clang/src/calls.cpp	if (!unsafe_callee && callee_receiver->constant &&	if (false && !unsafe_callee && callee_receiver->constant &&	^scenario_classes_methods$
+operator-call-readonly-alias	clang/src/calls.cpp	callee_receiver->writes() && !reads_receiver_only(callee)	callee_receiver->writes()	^e2e_operator_calls$
+operator-call-mutable-result	clang/src/calls.cpp	auto result = evaluate(subject, state, invalidated);	auto scratch = state; auto result = evaluate(subject, scratch, invalidated);	^negative_operator_calls$
+operator-call-conversion-effects	clang/src/calls.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
+braced-argument-rvalue-refused	clang/src/calls.cpp	clang_getCursorKind(strip_parens(aggregates::copied_value(argument))) == CXCursor_InitListExpr) {	false) {	^negative_braced_arguments$
+out-parameter-handed-summary	clang/src/calls.cpp	assigns_handed(cursor, callee, handed.parameter, local.declaration, signature.verified, invariant_prefix);	true;	^negative_out_parameters$
+out-parameter-handed-site	clang/src/calls.cpp	                checked->site = InitializedRead::Site::Handed;	                static_cast<void>(checked);	^negative_out_parameters$
+out-parameter-flag-set	clang/src/calls.cpp	rebound_leaves.insert_or_assign(state[flag].version, boolean_literal(true, cursor));	rebound_leaves.insert_or_assign(state[flag].version, boolean_literal(false, cursor));	^e2e_out_parameters$

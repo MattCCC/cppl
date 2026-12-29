@@ -1,0 +1,1 @@
+erasure-blank-keeps-directives	compiler/frontend/src/projector.hpp	if (const Directive* directive = directive_at(stream, base + offset); directive != nullptr) {	if (const Directive* directive = directive_at(stream, base + offset); false && directive != nullptr) {	^(unit_projection_test|e2e_erasure_directives)$

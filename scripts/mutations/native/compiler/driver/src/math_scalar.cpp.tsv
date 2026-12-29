@@ -1,0 +1,13 @@
+typed-law-bool-binder	compiler/driver/src/math_scalar.cpp	!names.contains(n.text), n, "ambiguous intrinsic"	true, n, "ambiguous intrinsic"	^e2e_typed_laws$
+typed-law-bool-truth	compiler/driver/src/math_scalar.cpp	proposition && (tag == "ref" ||	proposition && (tag == "rigid" ||	^e2e_typed_laws$
+typed-law-bool-value	compiler/driver/src/math_scalar.cpp	!proposition && (tag == "top" ||	!proposition && (tag == "prop" ||	^e2e_typed_laws$
+math-conversion-partial-natural	compiler/driver/src/math_scalar.cpp	check(from == "natural", n,	check(true, n,	^e2e_math_types$
+math-conversion-integer-embedding	compiler/driver/src/math_scalar.cpp	? N{"toInt", 0, {std::move(inner)}} : inner;	? inner : inner;	^e2e_math_types$
+math-citation-scalar-binders	compiler/driver/src/math_scalar.cpp	std::ranges::all_of(n[0].parts, bound)	(std::ranges::all_of(n[0].parts, bound) || true)	^e2e_math_cited_laws$
+math-citation-scalar-facts	compiler/driver/src/math_scalar.cpp	!beyond(beyond, n[1])	true	^e2e_math_cited_laws$
+math-reading-scalar-numeral	compiler/driver/src/math_scalar.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
+math-scope-of-a-scalar-proof	compiler/driver/src/math_scalar.cpp	detail::check_scope(actual, hidden);	(void)actual;	^e2e_math_scopes$
+math-exchange-scalar-note	compiler/driver/src/math_scalar.cpp	!claim.empty() && unproven(law))	claim.empty() && unproven(law))	^e2e_typed_law_exchange$
+collection-literal-scalar-path	compiler/driver/src/math_scalar.cpp	a.form != Form::Match && !collection_literal(a) &&	a.form != Form::Match &&	^e2e_collection_literals$
+collection-literal-scalar-certificate	compiler/driver/src/math_scalar.cpp	refuse_literals(n);	(void)0;	^e2e_collection_literals$
+quotient-claim-name-scalar	compiler/driver/src/math_scalar.cpp	claimed.emplace(name, horizon);	(void)name;	^negative_typed_quotients$

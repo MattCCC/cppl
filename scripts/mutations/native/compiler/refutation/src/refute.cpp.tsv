@@ -1,0 +1,6 @@
+refutation-abandoned-falls-back	compiler/refutation/src/refute.cpp	if (abandoned) {	if (false) {	^unit_refutation_test$
+refutation-settled-fallback	compiler/refutation/src/refute.cpp	return {settled.settle(), std::nullopt};	return {};	^unit_refutation_test$
+refutation-settled-wrap-fixed	compiler/refutation/src/refute.cpp	if (interval.lowest && interval.highest && *interval.lowest == *interval.highest) {	if (false) {	^unit_refutation_test$
+refutation-settled-lowest-rounded	compiler/refutation/src/refute.cpp	const Wide lowest = -floor_divide(-least, -own);	const Wide lowest = -floor_divide(least, -own);	^unit_refutation_test$
+rounding-at-each-node	compiler/refutation/src/refute.cpp	if (auto cuts = refuting_cuts()) {	if (auto cuts = false ? refuting_cuts() : std::nullopt) {	^unit_refutation_test$
+rounding-used-cuts	compiler/refutation/src/refute.cpp	if ((*multipliers)[standing + index] != 0) {	if (false) {	^unit_refutation_test$

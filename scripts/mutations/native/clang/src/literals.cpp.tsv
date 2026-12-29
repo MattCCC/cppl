@@ -1,0 +1,1 @@
+written-type-unexposed-value	clang/src/literals.cpp	if (scalar_type(type) && bridge::value_initialization(cursor)) {	if (scalar_type(type)) {	^negative_written_types$

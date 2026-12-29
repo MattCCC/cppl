@@ -1,0 +1,1 @@
+format-check-names-each-file	tools/cppl-format/main.cpp	std::cerr << "cppl-format: '" + path + "' is not formatted\n";	static_cast<void>(path);	^format_check$

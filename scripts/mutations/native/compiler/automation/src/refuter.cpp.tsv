@@ -1,0 +1,3 @@
+refuter-fails-under-true-premises	compiler/automation/src/refuter.cpp	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) == true; });	std::ranges::all_of(facts, [&](const k::Proposition& fact) { return truth(valuation, fact) != false; });	^unit_refuter_test$
+refuter-answers-by-fact	compiler/automation/src/refuter.cpp	question.push_back(numbered(fact));	static_cast<void>(numbered(fact));	^unit_refuter_test$
+refuter-step-names-needed-facts	compiler/automation/src/refuter.cpp	                drawn_.push_back(first);	                static_cast<void>(first);	^unit_refuter_test$

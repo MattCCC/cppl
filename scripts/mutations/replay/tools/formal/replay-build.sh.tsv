@@ -1,0 +1,8 @@
+replay-protocol-names	tools/formal/replay-build.sh	replay-report-check.awk replay-names.awk; do	replay-report-check.awk; do	^formal_replay_build_snapshot$
+replay-build-manifest	tools/formal/replay-build.sh	cmp -s "$work/manifest" "$work/anchor" || fail	true || fail	^formal_coq_closure_protocol$
+replay-build-unit-id	tools/formal/replay-build.sh	("@" $2)==("@" id)	$2==id	^formal_replay_build_snapshot$
+replay-erasure-exit	tools/formal/replay-build.sh	|| fail "erasure refused: $id"	|| true	^formal_coq_closure_protocol$
+replay-erasure-result	tools/formal/replay-build.sh	printf 'ERASURE-CERTIFIED\n' | cmp -s - "$work/erasure" || fail	true || fail	^formal_coq_closure_protocol$
+replay-erasure-checker	tools/formal/replay-build.sh	[[ $(sed -n '9p' "$work/anchor") == "erasure-checker $(hash "$erasure_checker")" ]] || fail	true || fail	^formal_replay_build_snapshot$
+replay-erasure-source-seal	tools/formal/replay-build.sh	for file in args evidence interface object.o evidence.inventory evidence.erasure evidence.source;	for file in args evidence interface object.o evidence.inventory evidence.erasure;	^formal_coq_build_replay$
+replay-build-judgment-sequence	tools/formal/replay-build.sh	cmp -s "$work/expected" "$work/result" || fail	true || fail	^formal_coq_closure_protocol$

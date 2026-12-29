@@ -1,0 +1,11 @@
+index-guarded-domain	compiler/obligations/src/generate.cpp	std::optional<kernel::Proposition> guard = std::move(domain);	std::optional<kernel::Proposition> guard;	^e2e_dependent_applications$
+memory-law-index-domain	compiler/obligations/src/generate.cpp	program, definitions, assumption.parameters, assumption.dependent_parameters, std::move(body));	program, definitions, assumption.parameters, {}, std::move(body));	^e2e_trusted_assumptions$
+memory-law-index-defined	compiler/obligations/src/generate.cpp	extent_obligations.push_back(std::move(domain));	static_cast<void>(domain);	^e2e_trusted_assumptions$
+trusted-memory-kind	compiler/obligations/src/generate.cpp	(cap.kind != vir::CapabilityKind::Readable && cap.kind != vir::CapabilityKind::Writable) ||	false ||	^unit_contracts_test$
+vir-check-before-generation	compiler/obligations/src/generate.cpp	if (const auto error = vir::check_structure(module))	if (const auto error = vir::check_structure(module); error && false)	^unit_contracts_test$
+pure-definedness-refused	compiler/obligations/src/generate.cpp	if (const auto site = detail::first_definedness_site(defined)) {	if (const auto site = (false ? detail::first_definedness_site(defined) : std::nullopt)) {	^negative_signed_arithmetic$
+index-definition-admitted	compiler/obligations/src/generate.cpp	if (!definitions.contains(usr)) {	if (usr.empty()) {	^negative_integer_domains_adversarial$
+pure-guard-not-total	compiler/obligations/src/generate.cpp	} else if (guard.has_value()) {	} else if (false && guard.has_value()) {	^negative_verified_pure_applications$
+pure-guard-unverified-applier	compiler/obligations/src/generate.cpp	if (guarded != applied.end()) {	if (false && guarded != applied.end()) {	^negative_verified_pure_applications$
+pure-guard-unvalidatable	compiler/obligations/src/generate.cpp	if (const auto site = detail::first_definedness_site(refinement.predicate, &program.guarded)) {	if (const auto site = detail::first_definedness_site(refinement.predicate, nullptr)) {	^negative_verified_pure_applications$
+law-premise-defined-before-assumed	compiler/obligations/src/generate.cpp	program.obligations.push_back(std::move(defined));	static_cast<void>(defined);	^e2e_repeated_clauses$

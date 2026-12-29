@@ -1,0 +1,1 @@
+library-summary-exit-unchanged	resource/models/src/build.cpp	return statement.on_exception == OnException::Unchanged ? Exit::Unchanged : Exit::Replaced;	return false && statement.on_exception == OnException::Unchanged ? Exit::Unchanged : Exit::Replaced;	^unit_resource_summaries_test$

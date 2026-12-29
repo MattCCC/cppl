@@ -1,0 +1,1 @@
+lsp-clear-verdict-on-edit	src/lsp/src/document.cpp	verified_version_.reset();	verified_version_ = version;	^lsp_document_test$

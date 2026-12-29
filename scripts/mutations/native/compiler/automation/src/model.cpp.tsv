@@ -1,0 +1,13 @@
+counterexample-implication-unknown	compiler/automation/src/model.cpp	return premise == Truth::True && conclusion == Truth::False ? Truth::False : Truth::Unknown;	return conclusion == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
+counterexample-disjunction-unknown	compiler/automation/src/model.cpp	return left == Truth::False && right == Truth::False ? Truth::False : Truth::Unknown;	return right == Truth::False ? Truth::False : Truth::Unknown;	^unit_counterexample_test$
+counterexample-instances-sampled	compiler/automation/src/model.cpp	Truth result = covered ? exhausts : Truth::Unknown;	Truth result = covered || !whole ? exhausts : Truth::Unknown;	^unit_counterexample_test$
+counterexample-agreeing-values	compiler/automation/src/model.cpp	if (first.at == second.at) {	if (first.at.path == second.at.path) {	^unit_counterexample_test$
+counterexample-conjunction-unknown	compiler/automation/src/model.cpp	return left == Truth::True && right == Truth::True ? Truth::True : Truth::Unknown;	return right == Truth::True ? Truth::True : Truth::Unknown;	^unit_counterexample_test$
+counterexample-object-key	compiler/automation/src/model.cpp	bool agree = same_key(first, second);	bool agree = true || same_key(first, second);	^unit_counterexample_test$
+counterexample-bound-left	compiler/automation/src/model.cpp	if (right)	if (false && right)	^unit_counterexample_test$
+counterexample-bound-right	compiler/automation/src/model.cpp	if (left)	if (false && left)	^unit_counterexample_test$
+counterexample-bound-square	compiler/automation/src/model.cpp	try_near(index, low);	try_near(index, 0);	^unit_counterexample_test$
+counterexample-bound-factor	compiler/automation/src/model.cpp	kernel::divide(target, factor)	kernel::divide(target, factor + 2 * factor)	^unit_counterexample_test$
+counterexample-bound-dividend	compiler/automation/src/model.cpp	try_near(0, q * *right);	try_near(0, q);	^unit_counterexample_test$
+counterexample-bound-divisor	compiler/automation/src/model.cpp	try_near(1, kernel::divide(*left, q));	try_near(1, q);	^unit_counterexample_test$
+counterexample-bound-overflow	compiler/automation/src/model.cpp	product(kernel::maximum_value(operation->type));	product(0);	^unit_counterexample_test$

@@ -1,0 +1,2 @@
+vir-jump-kind	tools/cppl-vir/control.cpp	jump(node, *frame, kind == "continue")	jump(node, *frame, false)	^e2e_vir_interchange$
+vir-jump-state	tools/cppl-vir/control.cpp	value.type == current.type	!value.type.is_void()	^e2e_vir_interchange$

@@ -1,0 +1,7 @@
+header-erasure-cxx-read-first	compiler/driver/src/header_erasure.cpp	if (index == 0) {	if (false && index == 0) {	^negative_erased_headers$
+header-erasure-erased-reading-checked	compiler/driver/src/header_erasure.cpp	if (!erasure::check_erased_reading(header, readings[index], *text, engine)) {	if (false && !erasure::check_erased_reading(header, readings[index], *text, engine)) {	^negative_erased_headers$
+header-erasure-native-acceptance	compiler/driver/src/header_erasure.cpp	if (accepted.exit_code != 0) {	if (false && accepted.exit_code != 0) {	^negative_erased_headers$
+header-erasure-header-itself	compiler/driver/src/header_erasure.cpp	if (std::filesystem::equivalent(header, options.emit_erased_header, same_error) && !same_error) {	if (false && std::filesystem::equivalent(header, options.emit_erased_header, same_error) && !same_error) {	^negative_erased_headers$
+c-header-standard	compiler/driver/src/header_erasure.cpp	return is_c_standard(argument.substr(argument.find('=') + 1)) == mode.cxx;	return !mode.cxx;	^negative_c_interop$
+header-erasure-objective-cpp-dialect	compiler/driver/src/header_erasure.cpp	{"Objective-C++", "objective-c++-header", true, frontend::Dialect::ObjectiveCpp},	{"Objective-C++", "objective-c++-header", true, frontend::Dialect::Cpp},	^e2e_erased_headers$
+header-erasure-objective-c-dialect	compiler/driver/src/header_erasure.cpp	{"Objective-C", "objective-c-header", false, frontend::Dialect::ObjectiveCpp},	{"Objective-C", "objective-c-header", false, frontend::Dialect::Cpp},	^e2e_erased_headers$

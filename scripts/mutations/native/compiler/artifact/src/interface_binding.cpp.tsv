@@ -1,0 +1,4 @@
+bind-unknown-meaning	compiler/artifact/src/interface_binding.cpp	meaning = *digest;	meaning = source::Digest{};	^unit_interface_test$
+bind-entry-object-named	compiler/artifact/src/interface_binding.cpp	if (!named) {	if (false && (!named)) {	^unit_interface_test$|^negative_interface_fields$
+bind-unit-names-one-object	compiler/artifact/src/interface_binding.cpp	if (!recorded.library.has_value() && count != 1) {	if (false) {	^unit_interface_test$
+bind-unexported-needs-library	compiler/artifact/src/interface_binding.cpp	if (!entry.exported && !recorded.library.has_value()) {	if (false && (!entry.exported && !recorded.library.has_value())) {	^unit_interface_test$

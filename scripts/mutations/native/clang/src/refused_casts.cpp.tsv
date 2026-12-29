@@ -1,0 +1,7 @@
+cast-integer-identity	clang/src/refused_casts.cpp	!clang_equalTypes(clang_getUnqualifiedType(origin), clang_getUnqualifiedType(target))	false	^negative_subset_boundaries$
+reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::Reference : written;	    return reference ? Written::Value : written;	^negative_casts$
+reference-cast-unread-name	clang/src/refused_casts.cpp	                const Written read = name == names.end() ? Written::Unread : name->second;	                const Written read = name == names.end() ? Written::Value : name->second;	^negative_casts$
+reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = drops_qualifier(source, target) && false;	^negative_casts$
+dynamic-cast-refused	clang/src/refused_casts.cpp	            return dynamic_cast_refusal(cursor);	            return static_cast<void>(&dynamic_cast_refusal), std::nullopt;	^negative_downcasts$
+typeid-refused	clang/src/refused_casts.cpp	        case CXCursor_CXXTypeidExpr:	        case CXCursor_CXXTypeidExpr: return std::nullopt;	^negative_downcasts$
+volatile-sample-cast	clang/src/refused_casts.cpp	operand && clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(*operand))) &&	false && operand && clang_isVolatileQualifiedType(clang_getCanonicalType(clang_getCursorType(*operand))) &&	^negative_volatile_storage$

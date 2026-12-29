@@ -1,0 +1,3 @@
+replay-erasure-validation	compiler/driver/src/erasure_record.cpp	ValidationInput{tokens_in(stream, call.callee),	ValidationInput{Spans{},	^formal_coq_erasure$
+replay-erasure-resolved	compiler/driver/src/erasure_record.cpp	syntax.refinement_types[call.refinement_index].range.span.offset	syntax.refinement_types[0].range.span.offset	^formal_coq_erasure$
+replay-erasure-runtime	compiler/driver/src/erasure_record.cpp	runtime = bytes;	runtime = request.preprocessed_text;	^formal_coq_erasure$

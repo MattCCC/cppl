@@ -1,0 +1,8 @@
+typed-law-returned-wire	compiler/artifact/src/evidence_schema_io.cpp	node.tag != "result_call"	node.tag != "disabled_internal_check"	^unit_evidence_test$
+typed-law-cases-evidence	compiler/artifact/src/evidence_schema_io.cpp	structural(*cases->evidence, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-left-case	compiler/artifact/src/evidence_schema_io.cpp	structural(*cases->left_case, depth + 1)	true	^unit_evidence_test$
+typed-law-cases-right-case	compiler/artifact/src/evidence_schema_io.cpp	structural(*cases->right_case, depth + 1)	true	^unit_evidence_test$
+typed-law-structural	compiler/artifact/src/evidence_schema_io.cpp	return structural(*p, 0);	return structural(*p, 0) || std::holds_alternative<kernel::Reflexivity>(p->node);	^unit_evidence_test$
+typed-law-identity	compiler/artifact/src/evidence_schema_io.cpp	entry.id != "typed:" + claim->identity	entry.id.empty()	^unit_evidence_test$
+typed-law-missing	compiler/artifact/src/evidence_schema_io.cpp	if (entry.id.starts_with("typed:"))	if (entry.id == "typed:")	^unit_evidence_test$
+collterm-wire-width	compiler/artifact/src/evidence_schema_io.cpp	return kSlots + 1;	return kSlots + 2;	^unit_collection_terms_test$

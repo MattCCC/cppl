@@ -1,0 +1,6 @@
+lowering-moves-columns-refused	compiler/frontend/src/projection_refinements.cpp	        if (lowering_moves_columns(stream, refinement.range.span, lowering)) {	        if (false && lowering_moves_columns(stream, refinement.range.span, lowering)) {	^(unit_projection_test|negative_erasure)$
+validation-in-proof-syntax-refused	compiler/frontend/src/projection_refinements.cpp	        if (in_ghost || in_proof_syntax) {	        if (false && (in_ghost || in_proof_syntax)) {	^negative_erasure$
+refinement-carrier-index-refused	compiler/frontend/src/projection_refinements.cpp	if (const auto named = detail::carrier_index(stream, refinement)) {	if (const auto named = detail::carrier_index(stream, refinement); false && named) {	^conformance_grammar_productions$
+refinement-probe-position	compiler/frontend/src/projection_refinements.cpp	projection.refinement_probes.size()));	index));	^unit_projection_test$
+refinement-index-counted-once	compiler/frontend/src/projection_refinements.cpp	++probe.index_count;	probe.index_count = static_cast<std::size_t>(std::ranges::count(parameters, ','));	^unit_projection_test$
+refinement-index-default-of-the-alias	compiler/frontend/src/projection_refinements.cpp	written.begin, written.value)) + ", ";	written.begin, written.end)) + ", ";	^unit_projection_test$

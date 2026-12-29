@@ -1,0 +1,3 @@
+existential-premise-lift	kernel/src/proof.cpp	shift(goal, 1, 0)	goal	^kernel_
+natural-induction-binder	kernel/src/proof.cpp	strip_natural_guard(*all->body, index + 1)	strip_natural_guard(*all->body, index)	^kernel_induction_test$
+natural-induction-guard	kernel/src/proof.cpp	return strip_natural_guard(body, 0);	return strip_natural_guard(body, 0).value_or(body);	^kernel_induction_test$

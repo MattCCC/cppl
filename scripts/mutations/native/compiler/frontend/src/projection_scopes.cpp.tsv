@@ -1,0 +1,2 @@
+law-formal-namespace-hidden	compiler/frontend/src/projection_scopes.cpp	std::string text = "\nnamespace " + name_of(path) + " {";	std::string text = "\ninline namespace " + name_of(path) + " {";	^negative_erasure$
+directive-inside-expression-refused	compiler/frontend/src/projection_scopes.cpp	if (!misplaced) {	if (!misplaced || true) {	^(unit_projection_test|negative_erasure)$

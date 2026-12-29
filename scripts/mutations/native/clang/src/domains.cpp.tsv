@@ -1,0 +1,13 @@
+domains-natural-literal	clang/src/domains.cpp	if (natural && negative && literal->value != 0)	if (false)	^(e2e|negative)_integer_domains$
+domains-no-implicit-conversion	clang/src/domains.cpp	} else if (auto literal = domain_literal(argument, *natural)) {	} else if (!domain_literal(argument, *natural)) { operands.push_back(build_expression(argument, signature, locals, depth + 1)); } else if (auto literal = domain_literal(argument, *natural)) {	^(e2e|negative)_integer_domains$
+domains-explicit-unsigned-sign	clang/src/domains.cpp	const Type source = convert_type(clang_getCursorType(operand));	if (auto literal = domain_literal(operand, natural)) return std::move(*literal); const Type source = convert_type(clang_getCursorType(operand));	^negative_integer_domains_adversarial$
+domains-wide-sign	clang/src/domains.cpp	negative = !negative;	negative = false;	^negative_integer_domains_adversarial$
+domains-wide-magnitude	clang/src/domains.cpp	if (literal->value >= 0) {	if (literal->value >= 0 || !negative) {	^negative_integer_domains_adversarial$
+domains-literal-key	clang/src/domains.cpp	domain_literal(argument, !key_type.is_signed)	domain_literal(argument, false)	^negative_integer_domains_adversarial$
+domains-literal-minus	clang/src/domains.cpp	negated.node = Minus{{std::move(result)}};	negated.node = std::move(result.node);	^e2e_integer_domains$
+constant-constexpr-read	clang/src/domains.cpp	        constant_expression = constant_expression || spelled == "constexpr";	        static_cast<void>(spelled);	^(negative_global_constants|negative_static_storage)$
+constant-literal-only	clang/src/domains.cpp	    return kind == CXCursor_IntegerLiteral || kind == CXCursor_CharacterLiteral ||	    return true || kind == CXCursor_CharacterLiteral ||	^negative_global_constants$
+constant-sign-unwrapped	clang/src/domains.cpp	        const bool sign =	        const bool sign = false &&	^(negative_global_constants|negative_static_storage)$
+constant-enumerator-initializer	clang/src/domains.cpp	           (kind == CXCursor_DeclRefExpr &&	           (false &&	^negative_global_constants$
+collection-member-index-is-at	clang/src/domains.cpp	observation->name == "operator[]" && observation->member ? "at" : observation->name;	observation->name;	^e2e_collection_member_calls$
+collection-member-only-observations	clang/src/domains.cpp	if (count != 2 || (name != "contains" && name != "at"))	if (count != 2)	^e2e_collection_member_calls$

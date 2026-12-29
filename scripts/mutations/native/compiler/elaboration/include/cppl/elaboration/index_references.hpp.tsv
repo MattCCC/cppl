@@ -1,0 +1,1 @@
+collection-index-equality	compiler/elaboration/include/cppl/elaboration/index_references.hpp	return type(type, equality->operand_type, 0, 0);	return equality != nullptr;	^negative_quantified_propositions$

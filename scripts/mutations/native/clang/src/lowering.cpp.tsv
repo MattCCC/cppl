@@ -1,0 +1,7 @@
+capability-first-object-bound	clang/src/lowering.cpp	if (stated.extent.empty()) {	if (true) {	^negative_memory_capabilities$
+constructor-summary-owed	clang/src/lowering.cpp	uninitialized.push_back(*local);	(void)local;	^negative_constructors$
+return-charges-unestablished	clang/src/lowering.cpp	if (!valid_versions.contains(locals[local].version) && carries_refinement(locals[local].type)) {	if (false) {	^negative_verified_methods$|^negative_cross_feature$
+bit-field-bind-converts	clang/src/lowering.cpp	value = stored_in_bit_field(std::move(value), declared, at);	(void)at;	^(e2e|negative)_bit_fields$
+reference-object-post-state	clang/src/lowering.cpp	} else if (designated.has_value()) {	} else if (false) {	^negative_member_storage$|^negative_refused_twins$
+selected-element-each-bound	clang/src/lowering.cpp	for (std::size_t step = std::min(entry.index_value.size(), entry.extent.size()); step > 0; --step) {	for (std::size_t step = std::min(entry.index_value.size(), entry.extent.size()); step > 1; --step) {	^negative_selected_elements$
+nullable-capability-route	clang/src/lowering.cpp	(!stated.nullable || std::ranges::contains(tested_not_null, parameter));	(true || std::ranges::contains(tested_not_null, parameter));	^(e2e|negative)_nullable_capabilities$

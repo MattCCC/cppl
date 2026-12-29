@@ -1,0 +1,7 @@
+resource-reference-relative-entry	formal/rocq/ResourceReference.v	Some (match n, e with O, Some p => Some (Q, p) | _, _ => None end)	Some (match O, e with O, Some p => Some (Q, p) | _, _ => None end)	^formal_resource_reference$
+resource-reference-record-version	formal/rocq/ResourceReference.v	(if Nat.eqb v 1	(if Nat.leb 1 v	^formal_resource_reference$
+resource-reference-kernel-bound	formal/rocq/ResourceReference.v	(bd_kernel b =? sn_kernel s)	(bd_kernel b =? bd_kernel b)	^formal_resource_reference$
+resource-reference-core-bound	formal/rocq/ResourceReference.v	(bd_core b =? sn_core s)	(bd_core b =? bd_core b)	^formal_resource_reference$
+resource-reference-conditional-within	formal/rocq/ResourceReference.v	Nat.ltb assurance 2 &&	Nat.ltb assurance 1 &&	^formal_resource_reference$
+resource-reference-rejected-outside	formal/rocq/ResourceReference.v	Nat.ltb assurance 2 &&	Nat.ltb assurance 3 &&	^formal_resource_reference$
+resource-reference-boundary-outside	formal/rocq/ResourceReference.v	forallb (fun kd => Nat.ltb kd 2) kinds	forallb (fun kd => Nat.ltb kd 3) kinds	^formal_resource_reference$

@@ -1,0 +1,3 @@
+recorded-law-source	formal/rocq/CompilationReplay.v	if recording_target id goal && eqd fuel source strategy && negb (existsb (locally_proved id) written)	if recording_target id goal && (let _ : datum := strategy in true) && negb (existsb (locally_proved id) written)	^formal_coq_refinement$
+recorded-law-proof	formal/rocq/CompilationReplay.v	if proof_matches fuel a proof then	if true then	^formal_coq_refinement$
+recorded-law-premise-order	formal/rocq/CompilationReplay.v	if WireEquality.equal_list (eqd fuel) (auth_premises a) result_ps &&	if true &&	^formal_coq_refinement$

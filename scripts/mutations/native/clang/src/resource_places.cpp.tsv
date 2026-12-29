@@ -1,0 +1,1 @@
+resource-member-contents-forwarded	clang/src/resource_places.cpp	return write_element(place, at, value);	return write_element(place, at);	^unit_resource_contents_test$

@@ -1,0 +1,15 @@
+proof-instantiation-refused	clang/src/bridge.cpp	if (!result.has_errors) {	if (false && !result.has_errors) {	^negative_proof_instantiation$
+pointee-grant-nullable	clang/src/bridge.cpp	if (stated.extent.empty() && !stated.nullable && contract.arguments.empty() &&	if (stated.extent.empty() && contract.arguments.empty() &&	^(e2e|negative)_pointee_values$
+pointee-grant-sized	clang/src/bridge.cpp	if (stated.extent.empty() && !stated.nullable && contract.arguments.empty() &&	if (!stated.nullable && contract.arguments.empty() &&	^(e2e|negative)_pointee_values$
+module-bmi-evidence	clang/src/bridge.cpp	local ? definition : cursor	(local || !clang_Cursor_isNull(definition)) ? definition : cursor	^negative_subset_boundaries$
+declaration-name-function	clang/src/bridge.cpp	function.usr = detail::symbol_of(cursor);	function.usr = take(clang_getCursorUSR(cursor));	^e2e_declaration_names$|^negative_declaration_names$
+template-argument-refinement-verified-body	clang/src/bridge.cpp	if (const auto refined = refined_template_argument(cursor, *found.selection)) {	if (const auto refined = refined_template_argument(cursor, *found.selection); false && refined) {	^negative_refinement_types$
+validation-operand-required	clang/src/bridge.cpp	detail::check_validation_positions(unit, request, result);	(void)request;	^negative_runtime_validation_matrix$
+xtu-canonical-bridge	clang/src/bridge.cpp	function.interface_type = detail::AbiSnapshot{}.interface_type(cursor);	function.interface_type.reset();	^unit_abi_snapshot_test$
+destructor-override-checked	clang/src/bridge.cpp	        if ((clang_getCursorKind(cursor) == CXCursor_CXXMethod || clang_getCursorKind(cursor) == CXCursor_Destructor) &&	        if (clang_getCursorKind(cursor) == CXCursor_CXXMethod &&	^negative_virtual_functions$
+refined-object-premises	clang/src/bridge.cpp	function.object_premises = std::move(*premises);	static_cast<void>(premises);	^(e2e|negative)_refined_objects$
+return-reference-template	clang/src/bridge.cpp	const bool executable = std::ranges::contains(request.selection.verified_offsets, function.analysis_offset);	const bool executable = std::ranges::contains(request.selection.verified_offsets, physical_offset(cursor));	^e2e_verified_templates$
+objc-refusals-off	clang/src/bridge.cpp	if (request.objective_c) {	if (false && request.objective_c) {	^negative_objective_c_in_checked_code$
+bind-vague-instantiation	clang/src/bridge.cpp	clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);	clang_Cursor_isFunctionInlined(cursor) != 0;	^negative_link_binding_formats$
+bind-explicit-specialization-bound	clang/src/bridge.cpp	clang_Cursor_isFunctionInlined(cursor) != 0 || (primary.has_value() && !explicit_specialization);	clang_Cursor_isFunctionInlined(cursor) != 0 || primary.has_value();	^(e2e|negative)_cross_tu$|^negative_link_binding_formats$
+comma-proposition-refused	clang/src/bridge.cpp	refuse(detail::stated_comma_refusals(collector));	static_cast<void>(detail::stated_comma_refusals(collector));	^negative_comma_propositions$

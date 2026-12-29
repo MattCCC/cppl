@@ -1,0 +1,29 @@
+math-exchange-room-last-byte	compiler/artifact/src/interface_laws.cpp	|| names > kMaxLaws || held > kMaxLawEvidenceBytes) {	|| names > kMaxLaws || held >= kMaxLawEvidenceBytes) {	^unit_law_exchange_test$
+math-exchange-room-bytes	compiler/artifact/src/interface_laws.cpp	|| names > kMaxLaws || held > kMaxLawEvidenceBytes) {	|| names > kMaxLaws || held > kMaxBytes) {	^unit_law_exchange_test$
+math-exchange-room-claims	compiler/artifact/src/interface_laws.cpp	|| names > kMaxLaws || held > kMaxLawEvidenceBytes) {	|| names > kMaxLaws + 1 || held > kMaxLawEvidenceBytes) {	^unit_law_exchange_test$
+math-exchange-room-evidence	compiler/artifact/src/interface_laws.cpp	if ((added && law->evidence.empty()) ||	if (false ||	^unit_interface_test$
+math-exchange-room-whole	compiler/artifact/src/interface_laws.cpp	laws.resize(before);	(void)before;	^unit_law_exchange_test$
+math-exchange-room-bytes-written	compiler/artifact/src/interface_laws.cpp	if (names > kMaxLaws || held > kMaxLawEvidenceBytes) {	if (names > kMaxLaws || held > kMaxBytes) {	^unit_interface_test$
+math-exchange-room-claims-written	compiler/artifact/src/interface_laws.cpp	if (names > kMaxLaws || held > kMaxLawEvidenceBytes) {	if (names > kMaxLaws + 1 || held > kMaxLawEvidenceBytes) {	^unit_interface_test$
+math-exchange-room-bytes-read	compiler/artifact/src/interface_laws.cpp	if (held > kMaxLawEvidenceBytes) {	if (held > kMaxBytes) {	^unit_interface_test$
+math-exchange-room-claims-read	compiler/artifact/src/interface_laws.cpp	if (names == kMaxLaws) {	if (false) {	^unit_interface_test$
+math-exchange-names-recorded	compiler/artifact/src/interface_laws.cpp	: !claim_of(*known, name);	: false;	^unit_interface_test$
+math-exchange-names-added	compiler/artifact/src/interface_laws.cpp	added ? law->name != name : 	added ? false : 	^unit_interface_test$
+math-exchange-names-once	compiler/artifact/src/interface_laws.cpp	|| std::ranges::contains(record.aliases, name);	;	^unit_interface_test$
+math-exchange-names-undone	compiler/artifact/src/interface_laws.cpp	laws[record].aliases.pop_back();	(void)record;	^unit_interface_test$
+math-exchange-names-counted	compiler/artifact/src/interface_laws.cpp	(added ? 1U : 0U) + (another ? 1U : 0U);	(added ? 1U : 0U);	^unit_interface_test$
+math-exchange-names-held	compiler/artifact/src/interface_laws.cpp	names += 1 + known.aliases.size();	++names;	^unit_interface_test$
+math-exchange-names-written	compiler/artifact/src/interface_laws.cpp	names += 1 + law.aliases.size();	++names;	^unit_interface_test$
+math-exchange-names-empty	compiler/artifact/src/interface_laws.cpp	if (name.empty()) {	if (false) {	^unit_interface_test$
+math-exchange-names-own	compiler/artifact/src/interface_laws.cpp	if (!aliases || std::ranges::contains(law->aliases, law->name)) {	if (!aliases) {	^unit_interface_test$
+math-exchange-names-own-read	compiler/artifact/src/interface_laws.cpp	if (std::ranges::contains(*aliases, law.name)) {	if (false) {	^unit_interface_test$
+math-exchange-names-bound-read	compiler/artifact/src/interface_laws.cpp	take_names(parser, "also", kMaxLaws - names,	take_names(parser, "also", kMaxLaws,	^unit_interface_test$
+math-exchange-names-counted-read	compiler/artifact/src/interface_laws.cpp	names += aliases->size();	(void)names;	^unit_interface_test$
+math-exchange-names-read	compiler/artifact/src/interface_laws.cpp	law.aliases = std::move(*aliases);	(void)aliases;	^unit_interface_test$
+math-exchange-omitted-encoded	compiler/artifact/src/interface_laws.cpp	+ detail::encode(name) + "\n");	+ name + "\n");	^unit_interface_test$
+math-exchange-omitted-sorted	compiler/artifact/src/interface_laws.cpp	std::ranges::sort(lines);	(void)names;	^unit_interface_test$
+math-exchange-omitted-once	compiler/artifact/src/interface_laws.cpp	lines.erase(repeated.begin(), repeated.end());	(void)repeated;	^unit_interface_test$
+math-exchange-omitted-bound	compiler/artifact/src/interface_laws.cpp	if (lines->size() > list.most) {	if (lines->size() > list.most + 1) {	^unit_interface_test$
+math-exchange-omitted-bound-read	compiler/artifact/src/interface_laws.cpp	if (names.size() == room) {	if (names.size() > room) {	^unit_interface_test$
+math-exchange-omitted-order-read	compiler/artifact/src/interface_laws.cpp	if (auto ordered = detail::in_order(previous, named, what); !ordered) {	if (auto ordered = detail::in_order(previous, named, what); false && !ordered) {	^unit_interface_test$
+math-exchange-omitted-read	compiler/artifact/src/interface_laws.cpp	recorded.*list.names = std::move(*listed);	(void)listed;	^unit_interface_test$

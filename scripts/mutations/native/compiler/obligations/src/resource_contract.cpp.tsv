@@ -1,0 +1,7 @@
+resource-contract-share-excess	compiler/obligations/src/resource_contract.cpp	const auto [held, fresh] = totals.try_emplace(each.place, each.permission);	const auto [held, fresh] = std::pair{totals.try_emplace(each.place, each.permission).first, true};	^unit_resource_lowering_test$
+resource-contract-authority-once	compiler/obligations/src/resource_contract.cpp	if (authority[other].first == authority[index].first) {	if (false) {	^unit_resource_lowering_test$
+resource-contract-never-mints	compiler/obligations/src/resource_contract.cpp	if (std::ranges::none_of(summary.pre.releases,	if (false && std::ranges::none_of(summary.pre.releases,	^unit_resource_lowering_test$
+resource-contract-guarded-capability-only	compiler/obligations/src/resource_contract.cpp	if (!capability(clause.kind) || !clause.extents.empty()) {	if (false) {	^unit_resource_lowering_test$
+resource-contract-borrows-region	compiler/obligations/src/resource_contract.cpp	const bool unites = postcondition ? clause.kind == Kind::Borrows	const bool unites = postcondition ? false	^unit_resource_lowering_test$
+resource-contract-share-version-kept	compiler/obligations/src/resource_contract.cpp	share.first->extents == clause.extents;	true;	^unit_resource_lowering_test$
+resource-contract-result-after-ghosts	compiler/obligations/src/resource_contract.cpp	summary.normal.facts.push_back(kernel::shift(guarantee, static_cast<std::uint32_t>(lowering.ghosts.size()),	summary.normal.facts.push_back(kernel::shift(guarantee, static_cast<std::uint32_t>(0),	^unit_resource_lowering_test$

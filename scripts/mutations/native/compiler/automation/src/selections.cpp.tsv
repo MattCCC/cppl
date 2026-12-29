@@ -1,0 +1,7 @@
+selection-in-disjunctive-goal	compiler/automation/src/selections.cpp	return found ? found : selection_in(*disjunction->right, counting, split_keys);	return found && false ? found : std::nullopt;	^unit_arithmetic_test$
+alternative-lhs	compiler/automation/src/selections.cpp	if (holds_selection(exposed.lhs)	if (false && holds_selection(exposed.lhs)	^unit_arithmetic_test$
+alternative-rhs	compiler/automation/src/selections.cpp	if (holds_selection(exposed.rhs)	if (false && holds_selection(exposed.rhs)	^unit_arithmetic_test$
+alternative-conjunction	compiler/automation/src/selections.cpp	return found ? found : selection_in(*both->right, counting, split_keys);	return found && false ? found : std::nullopt;	^unit_arithmetic_test$
+alternative-second-arm	compiler/automation/src/selections.cpp	return left ? left : self(self, *either->right);	return left;	^unit_arithmetic_test$
+alternative-leaf-budget	compiler/automation/src/selections.cpp	if (remaining == 0)	if (remaining == 1)	^unit_arithmetic_test$
+shift-count-root	compiler/automation/src/selections.cpp	if (counting && counts_root(term, *counting)) {	if (counting && false && counts_root(term, *counting)) {	^e2e_bit_bounds$

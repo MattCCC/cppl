@@ -1,0 +1,4 @@
+out-parameter-other-argument	clang/src/out_parameters.cpp	        if (static_cast<std::size_t>(other) != index &&	        if (false &&	^negative_out_parameters$
+out-parameter-branch-merge	clang/src/out_parameters.cpp	            return Flow{true, taken.assigned && other.assigned, true};	            return Flow{true, taken.assigned || other.assigned, true};	^negative_out_parameters$
+out-parameter-assigned-value-read	clang/src/out_parameters.cpp	return names(operands[1], parameter_) ? kRefused : Flow{true, true, true};	return Flow{true, true, true};	^e2e_out_parameters$
+out-parameter-unsafe-block	clang/src/out_parameters.cpp	        if (unsafe_marker_of(statement, *prefix_).has_value()) {	        if (false && unsafe_marker_of(statement, *prefix_).has_value()) {	^e2e_out_parameters$

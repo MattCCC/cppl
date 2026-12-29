@@ -1,0 +1,35 @@
+typed-law-bool-scope	compiler/driver/src/math_mode.cpp	if (!calls.available(stream, syntax, decl.range.span.offset, it->text))	if (it->text.empty() && !calls.available(stream, syntax, decl.range.span.offset, it->text))	^e2e_typed_laws$
+typed-law-bool-exact	compiler/driver/src/math_mode.cpp	if (application)	if (application && !booleans)	^e2e_typed_laws$
+typed-law-index-source	compiler/driver/src/math_mode.cpp	&& next.is_identifier("Fin"))	&& next.is_identifier("Other"))	^e2e_typed_laws$
+law-premise-list-not-comma	compiler/driver/src/math_mode.cpp	(booleans && position != 1)) && listed_premises(stream, decl)	(booleans && position != 1)) && false && listed_premises(stream, decl)	^e2e_typed_laws$
+math-unused-beside-concrete	compiler/driver/src/math_mode.cpp	indices, !checked.untyped.empty());	indices, false);	^negative_math_schemas$
+math-recovery-each	compiler/driver/src/math_mode.cpp	++refused;	throw error;	^negative_math_declaration_errors$
+math-recovery-stop	compiler/driver/src/math_mode.cpp	if (refused != 0)	if (false)	^negative_math_declaration_errors$
+math-recovery-auxiliary	compiler/driver/src/math_mode.cpp	        i = end;	        throw Error(1, "stop");	^negative_math_declaration_errors$
+math-citation-trusted	compiler/driver/src/math_mode.cpp	if (decl.trusted)	if (false)	^e2e_math_cited_laws$
+math-citation-member	compiler/driver/src/math_mode.cpp	if (decl.owner)	if (false)	^e2e_math_cited_laws$
+math-citation-parameter	compiler/driver/src/math_mode.cpp	if (type && !it->is_punctuator("@") && !it->is_identifier("bool"))	if (type && !it->is_punctuator("@") && it->is_identifier("bool"))	^e2e_math_cited_laws$
+math-reading-claim	compiler/driver/src/math_mode.cpp	if (named.empty()) {	if (named.empty() || true) {	^e2e_math_law_reading$
+math-reading-claimed	compiler/driver/src/math_mode.cpp	return place != places.end() && indices.contains(place->second);	return place != places.end();	^e2e_math_law_reading$
+math-reading-evidence	compiler/driver/src/math_mode.cpp	use.reference = step.kind == Kind::Let ? step.evidence : step.reference;	use.reference = step.reference;	^e2e_math_law_reading$
+math-reading-bound	compiler/driver/src/math_mode.cpp	|| bound.contains(use.reference))	)	^e2e_math_law_reading$
+math-reading-binding	compiler/driver/src/math_mode.cpp	self(self, step.body);	(void)step;	^e2e_math_law_reading$
+math-reading-arm	compiler/driver/src/math_mode.cpp	self(self, arm.statements);	(void)arm;	^e2e_math_law_reading$
+math-reading-proof	compiler/driver/src/math_mode.cpp	std::ranges::all_of(visible.proofs, body))	(std::ranges::all_of(visible.proofs, body) || true))	^e2e_math_law_reading$
+math-reading-refusal	compiler/driver/src/math_mode.cpp	if (const auto reason = uncited(stream, *current.law); !reason.empty())	if (const auto reason = uncited(stream, *current.law); false && !reason.empty())	^e2e_math_law_reading$
+math-reading-native	compiler/driver/src/math_mode.cpp	mathematical(stream, syntax, *current.law, seen.names, seen.types, prefix, current.proof);	(void)prefix;	^e2e_math_law_reading$
+math-reading-inner-type	compiler/driver/src/math_mode.cpp	if (types.contains(it->text) &&	if (false && types.contains(it->text) &&	^e2e_math_law_reading$
+math-scope-in-a-namespace	compiler/driver/src/math_mode.cpp	(token.is_punctuator("{") && (depth || !frontend::keeps_namespace_scope(tokens, i))))	token.is_punctuator("{"))	^e2e_math_scopes$
+math-scope-first-in-a-namespace	compiler/driver/src/math_mode.cpp	tokens[i - 1].is_punctuator("{");	tokens[i - 1].is_punctuator("}");	^e2e_math_scopes$
+math-scope-of-a-statement	compiler/driver/src/math_mode.cpp	detail::check_scope(part, seen.hidden);	(void)part;	^e2e_math_scopes$
+math-scope-own-term	compiler/driver/src/math_mode.cpp	names.erase(statement.reference);	(void)statement;	^e2e_math_scopes$
+math-scope-own-term-inside	compiler/driver/src/math_mode.cpp	drop_own(statement.body, names);	(void)statement;	^e2e_math_scopes$
+math-scope-own-binder	compiler/driver/src/math_mode.cpp	names.erase(binder);	(void)binder;	^e2e_math_scopes$
+math-scope-own-term-in-an-arm	compiler/driver/src/math_mode.cpp	drop_own(arm.statements, names);	(void)arm;	^e2e_math_scopes$
+math-exchange-scalar	compiler/driver/src/math_mode.cpp	if (taken())	if (false && taken())	^e2e_typed_law_exchange$
+math-exchange-concrete	compiler/driver/src/math_mode.cpp	} else if (!taken())	} else if (!current.proof || !taken())	^e2e_typed_law_exchange$
+construction-classifies-typed	compiler/driver/src/math_mode.cpp	if (next.is_punctuator("(") && construction_name(it->text) && !names.contains(it->text) &&	if (next.is_punctuator("{") && construction_name(it->text) && !names.contains(it->text) &&	^e2e_collection_constructions$
+quotient-claim-name-refused	compiler/driver/src/math_mode.cpp	claim != checked.claimed.end() && beside	false && claim != checked.claimed.end() && beside	^negative_typed_quotients$
+quotient-claim-name-namespace	compiler/driver/src/math_mode.cpp	frontend::namespace_path(syntax, law.range.span.offset) == frontend::namespace_path(syntax, offset);	!syntax.laws.empty() && law.range.span.offset != offset;	^e2e_typed_quotients$
+quotient-claim-name-inside	compiler/driver/src/math_mode.cpp	frontend::namespace_path(syntax, law.range.span.offset) == frontend::namespace_path(syntax, offset);	frontend::namespace_path(syntax, law.range.span.offset).empty() && offset != 0;	^e2e_math_scopes$
+quotient-claim-name-member	compiler/driver/src/math_mode.cpp	return !law.owner &&	return	^e2e_math_scopes$

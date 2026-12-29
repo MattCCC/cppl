@@ -1,0 +1,5 @@
+vir-binding-lowering	tools/cppl-vir/binding.cpp	model->document.dump() == expected.dump()	expected.is_object()	^vir_native_binding$
+vir-binding-object	tools/cppl-vir/binding.cpp	input.good() && bytes == expected && input.peek()	input.good() && !expected.empty() && input.peek()	^vir_native_binding$
+ffi-contract-match	tools/cppl-vir/binding.cpp	request.dump() == actual.dump()	request.is_object()	^e2e_ffi_contracts$
+ffi-caller-unverified	tools/cppl-vir/binding.cpp	{"caller", "UNVERIFIED"}	{"caller", "PROVEN"}	^e2e_ffi_contracts$
+ffi-request-digest	tools/cppl-vir/binding.cpp	{"digest", fingerprint(*ffi)}	{"digest", evidence_digest}	^e2e_ffi_contracts$

@@ -1,0 +1,3 @@
+recheck-bound-goal	compiler/artifact/src/evidence_read.cpp	if (recorded.premises.size() >= remaining) {	if (recorded.premises.size() > remaining) {	^unit_evidence_test$
+recheck-bound-premise	compiler/artifact/src/evidence_read.cpp	kMaxEvidenceDepth - implications) {	kMaxEvidenceDepth - implications + 1) {	^unit_evidence_test$
+recheck-bound-peak	compiler/artifact/src/evidence_read.cpp	deepest_ = std::max(deepest_, depth_);	deepest_ = depth_;	^unit_evidence_test$

@@ -1,0 +1,3 @@
+bit-bounds-retention	compiler/automation/src/bit_lemmas.cpp	if (built.size() == max_lemmas) {	if (false && built.size() == max_lemmas) {	^unit_bit_bounds_test$
+bit-bounds-merge-weight	compiler/automation/src/bit_lemmas.cpp	return plus(type_, lower, detail::times(type_, literal(power(length)), upper));	return plus(type_, lower, detail::times(type_, literal(power(length) / 2), upper));	^(e2e_bit_bounds|unit_bit_bounds_test)$
+bit-bounds-capacity	compiler/automation/src/bit_lemmas.cpp	return literal(power(length) - 1);	return literal(power(length) - 2);	^(e2e_bit_bounds|unit_bit_bounds_test)$

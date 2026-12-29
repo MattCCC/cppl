@@ -1,0 +1,7 @@
+math-induction-chain	compiler/driver/src/math_proof_induction.cpp	check(natural || chain != nullptr || enumeration != nullptr, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-arm-twice	compiler/driver/src/math_proof_induction.cpp	check(taken == nullptr, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-arm-missing	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k) != nullptr, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-arity	compiler/driver/src/math_proof_induction.cpp	check(arms.at(k)->binders.size() == k, law,	check(true, law,	^e2e_math_proof_induction$
+math-induction-generalised	compiler/driver/src/math_proof_induction.cpp	if (!about)	if (true || !about)	^e2e_math_proof_induction$
+math-case-enumeration	compiler/driver/src/math_proof_induction.cpp	else if (statement.keyword.length == 0 &&	else if (false &&	^e2e_math_proof_induction$
+math-induction-generalises-binder	compiler/driver/src/math_proof_induction.cpp	check(!uses((**later)[0], name), law,	check(true, law,	^e2e_math_proof_induction$

@@ -1,0 +1,20 @@
+clamp-precondition-owed	compiler/obligations/src/library.cpp	summary.preconditions.push_back(kernel::predicate(less(pre.variable(2), pre.variable(1)), false));	(void)0;	^negative_clamped_values$
+clamp-returns-lower	compiler/obligations/src/library.cpp	both(kernel::predicate(below, true), returns(1)),	both(kernel::predicate(below, true), returns(2)),	^e2e_clamped_values$
+least-greatest-bounds	compiler/obligations/src/library.cpp	const kernel::PrimOp bounds = least ?	const kernel::PrimOp bounds = !least ?	^e2e_library_values$
+midpoint-bounds	compiler/obligations/src/library.cpp	post.variable(count), true),	post.variable(0), true),	^e2e_library_values$
+view-range-length	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.variable(1), pre.length(0)));	SummaryTerms::compare(kernel::PrimOp::LessEqual, *length, pre.length(0), pre.length(0)));	^negative_containers$
+container-pop-precondition	compiler/obligations/src/library.cpp	summary.preconditions.push_back(SummaryTerms::compare(kernel::PrimOp::NotEqual, *length, pre.length(1),	(void)(SummaryTerms::compare(kernel::PrimOp::NotEqual, *length, pre.length(1),	^negative_containers$
+stdlib-gcd-result	compiler/obligations/src/library.cpp	magnitude(post, count - 2)	magnitude(post, count - 1)	^e2e_standard_library$
+stdlib-gcd-magnitude	compiler/obligations/src/library.cpp	position >= 2 || type.signedness == kernel::Signedness::Unsigned	position >= 2 || type.signedness == kernel::Signedness::Signed	^e2e_standard_library$
+stdlib-gcd-minimum	compiler/obligations/src/library.cpp	std::size_t input = 0; input < 2	std::size_t input = 1; input < 2	^negative_standard_library$
+stdlib-gcd-termination	compiler/obligations/src/library.cpp	summary.preconditions.push_back(SummaryTerms::compare(PrimOp::Equal, type, pre.variable(count - 1), zero));	static_cast<void>(zero);	^e2e_standard_library$
+stdlib-swap-left	compiler/obligations/src/library.cpp	same_value(0, swap ? 3 : 1)	same_value(0, swap ? 2 : 1)	^negative_standard_library$
+stdlib-swap-right	compiler/obligations/src/library.cpp	same_value(swap ? 1 : count, 2)	same_value(swap ? 1 : count, swap ? 3 : 2)	^negative_standard_library$
+stdlib-exchange-old	compiler/obligations/src/library.cpp	same_value(swap ? 1 : count, 2)	same_value(swap ? 1 : count, swap ? 2 : 1)	^negative_standard_library$
+stdlib-exchange-place	compiler/obligations/src/library.cpp	same_value(0, swap ? 3 : 1)	same_value(0, swap ? 3 : 2)	^negative_standard_library$
+stdlib-transfer-entry	compiler/obligations/src/library.cpp	pre.variable(index), pre.variable(index + 2)	pre.variable(index), pre.variable(1 - index)	^e2e_standard_library$
+stdlib-ceil-domain	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, bits, pre.variable(0), greatest)	SummaryTerms::compare(kernel::PrimOp::GreaterEqual, bits, pre.variable(0), greatest)	^negative_standard_library$
+stdlib-float-equality	compiler/obligations/src/library.cpp	kernel::FloatOp::FEq, type,	kernel::FloatOp::FLt, type,	^e2e_standard_library$
+sum-payload-leaf	compiler/obligations/src/library.cpp	agreed = agreed ? both(std::move(*agreed), std::move(equal)) : std::move(equal);	agreed = agreed ? std::move(*agreed) : std::move(equal);	^e2e_sum_type_operations$
+sum-value-or-held	compiler/obligations/src/library.cpp	both(kernel::predicate(holds(*held, summary.parameters[0], post.variable(0)), false),	both(kernel::predicate(holds(*held, summary.parameters[0], post.variable(0)), true),	^e2e_library_values$
+sum-compared-not-held	compiler/obligations/src/library.cpp	both(kernel::predicate(holding, false), answers(false))	both(kernel::predicate(holding, false), answers(true))	^e2e_library_values$

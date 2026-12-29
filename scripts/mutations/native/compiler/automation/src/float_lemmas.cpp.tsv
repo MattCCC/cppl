@@ -1,0 +1,2 @@
+float-order-restatement	compiler/automation/src/float_lemmas.cpp	if (equality == nullptr || !equality->type.is_float() || equality->lhs == equality->rhs) {	if (true || equality == nullptr || !equality->type.is_float() || equality->lhs == equality->rhs) {	^(e2e_floating_orders|e2e_floating_forms|e2e_floating_comparisons)$
+float-order-true	compiler/automation/src/float_lemmas.cpp	if (equality == nullptr || equality->rhs != truth(true)) {	if (true || equality == nullptr || equality->rhs != truth(true)) {	^(e2e_floating_orders|e2e_floating_forms|e2e_floating_comparisons)$

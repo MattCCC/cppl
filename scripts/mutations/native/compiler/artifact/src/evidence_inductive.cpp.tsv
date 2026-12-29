@@ -1,0 +1,23 @@
+typed-law-nominal	compiler/artifact/src/evidence_inductive.cpp	*it->second != n	it->second == nullptr	^unit_evidence_test$
+typed-law-ctor-name	compiler/artifact/src/evidence_inductive.cpp	!reserved.insert(n.parts[i].parts.front().tag).second	reserved.contains("")	^unit_evidence_test$
+typed-law-chain-arity	compiler/artifact/src/evidence_inductive.cpp	v.slot == 1 && i == 2	v.slot > 0 && i == 2	^unit_evidence_test$
+typed-law-ctor-arity	compiler/artifact/src/evidence_inductive.cpp	n.parts.size() != t.parts[n.slot + 1].slot + 1	n.parts.size() > 2	^unit_evidence_test$
+typed-law-ctor-field	compiler/artifact/src/evidence_inductive.cpp	infer_type(n.parts.back(), context) != t	infer_type(n.parts.back(), context).tag.empty()	^unit_evidence_test$
+typed-law-step	compiler/artifact/src/evidence_inductive.cpp	arm.tag != (variant.slot ? "step" : "arm")	arm.tag.empty()	^unit_evidence_test$
+typed-law-arm	compiler/artifact/src/evidence_inductive.cpp	variant.parts.front() != arm.parts.front()	variant.parts.front().tag.empty()	^unit_evidence_test$
+typed-law-arm-unique	compiler/artifact/src/evidence_inductive.cpp	!seen.insert(arm.slot).second	seen.insert(arm.slot).first == seen.end()	^unit_evidence_test$
+typed-law-arm-all	compiler/artifact/src/evidence_inductive.cpp	type.parts.size() != n.parts.size()	type.parts.size() < n.parts.size()	^unit_evidence_test$
+typed-law-arm-type	compiler/artifact/src/evidence_inductive.cpp	i > 1 && result != branch	i > 1 && branch.tag.empty()	^unit_evidence_test$
+typed-law-arm-id	compiler/artifact/src/evidence_inductive.cpp	identity &= body == rebuilt;	identity |= body == rebuilt;	^e2e_typed_laws$
+typed-law-arm-position	compiler/artifact/src/evidence_inductive.cpp	if (arm.slot == subject.slot)	if (i == subject.slot + 1)	^e2e_typed_laws$
+typed-law-split-no-subject	compiler/artifact/src/evidence_inductive.cpp	if (!cases.split)	if (!cases.split && cases.remaining == 0)	^unit_evidence_test$
+typed-law-split-base	compiler/artifact/src/evidence_inductive.cpp	branches(sequent, slot, first, middle)	branches(sequent, slot, middle, end)	^unit_evidence_test$
+typed-law-split-step	compiler/artifact/src/evidence_inductive.cpp	branches(sequent, slot, middle, end)	branches(sequent, slot, first, middle)	^unit_evidence_test$
+typed-law-split-bound	compiler/artifact/src/evidence_inductive.cpp	std::size_t remaining{kNodes * 4};	std::size_t remaining{kNodes * 128};	^unit_evidence_test$
+typed-law-split-premises	compiler/artifact/src/evidence_inductive.cpp	hypotheses.clear();	(void)hypotheses;	^unit_evidence_test$
+typed-law-split-slot	compiler/artifact/src/evidence_inductive.cpp	n.tag == "ref" && n.slot == slot) {	n.tag == "ref" && n.slot != slot) {	^unit_evidence_test$
+typed-law-split-free	compiler/artifact/src/evidence_inductive.cpp	!numeric && edge.slot == 0	(static_cast<void>(numeric), edge.slot == 0)	^unit_evidence_test$
+typed-law-split-arity	compiler/artifact/src/evidence_inductive.cpp	edge.slot == 0 && edge.parts.empty()	edge.slot == 0	^unit_evidence_test$
+typed-law-split-field	compiler/artifact/src/evidence_inductive.cpp	if (type.parts[first + 1].slot == 1)	if (type.parts[first + 1].slot == 0)	^unit_evidence_test$
+typed-law-split-outer	compiler/artifact/src/evidence_inductive.cpp	constructor.parts.push_back({"ref", slot});	constructor.parts.push_back({"ref", 0});	^unit_evidence_test$
+typed-law-boolean-cases	compiler/artifact/src/evidence_inductive.cpp	for (const auto* truth : {"top", "bottom"})	for (const auto* truth : {"top", "top"})	^(unit_evidence_test|e2e_typed_laws)$

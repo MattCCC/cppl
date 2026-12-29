@@ -1,0 +1,6 @@
+format-lines-end-as-most-do	compiler/formatter/src/format_lines.cpp	crlf_ = returns_.size() > lines - returns_.size();	crlf_ = !returns_.empty() && lines != 0;	^formatter_test$
+format-lines-written-with-cr-lf	compiler/formatter/src/format_lines.cpp	if (crlf_) {	if (false && crlf_) {	^formatter_test$
+format-lines-no-edit-parts-cr-lf	compiler/formatter/src/format_lines.cpp	std::ranges::lower_bound(returns_, at)	std::ranges::upper_bound(returns_, at)	^formatter_test$
+format-lines-of-a-range	compiler/formatter/src/format_lines.cpp	returns_[dropped] + dropped < at) {	false && returns_[dropped] + dropped < at) {	^formatter_test$
+format-lines-no-edit-reaches	compiler/formatter/src/format_lines.cpp	if (std::ranges::binary_search(returns_, at) != crlf_ &&	if (false && std::ranges::binary_search(returns_, at) != crlf_ &&	^formatter_test$
+format-lines-outside-the-range	compiler/formatter/src/format_lines.cpp	(ranges.empty() || std::ranges::any_of(ranges, reaches)) &&	(true || std::ranges::any_of(ranges, reaches)) &&	^formatter_test$

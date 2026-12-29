@@ -1,0 +1,2 @@
+refinement-edge-kind	compiler/driver/src/refinement_snapshot_clang.cpp	if (x.kind != expected || x.operands.size() != 2)	if ((x.kind != expected && !x.sites.empty()) || x.operands.size() != 2)	^formal_coq_refinement$
+refinement-edge-pair	compiler/driver/src/refinement_snapshot_clang.cpp	if (x.kind != expected || x.operands.size() != 2)	if (x.kind != expected || x.operands.size() < 2)	^formal_coq_refinement$

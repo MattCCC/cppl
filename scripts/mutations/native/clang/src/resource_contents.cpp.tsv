@@ -1,0 +1,1 @@
+resource-member-contents-across-call	clang/src/resource_contents.cpp	passed.push_back(run.version);	static_cast<void>(run);	^unit_resource_contract_calls_test$

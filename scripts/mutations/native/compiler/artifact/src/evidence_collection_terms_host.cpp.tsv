@@ -1,0 +1,2 @@
+collterm-work-bound	compiler/artifact/src/evidence_collection_terms_host.cpp	definitions_.charge(node, 0);	(void)node;	^unit_collection_terms_test$
+collterm-rigid-decision	compiler/artifact/src/evidence_collection_terms_host.cpp	definitions_.decision(node, scope, true);	definitions_.decision(node, scope, false);	^unit_collection_terms_test$

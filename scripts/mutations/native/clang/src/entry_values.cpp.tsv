@@ -1,0 +1,3 @@
+pointee-old-read	clang/src/entry_values.cpp	if (reads_pointee_value(cursor, signature)) {	if (reads_pointee_value(cursor, signature) && false) {	^(e2e|negative)_pointee_values$
+entry-values-nested-refused	clang/src/entry_values.cpp	if (kind == CXCursor_CallExpr && is_snapshot(clang_getCursorReferenced(cursor))) {	if (false) {	^(e2e|negative)_entry_values$
+entry-values-static-storage-refused	clang/src/entry_values.cpp	if (clang_getCursorKind(named) == CXCursor_VarDecl &&	if (false && clang_getCursorKind(named) == CXCursor_VarDecl &&	^(e2e|negative)_entry_values$

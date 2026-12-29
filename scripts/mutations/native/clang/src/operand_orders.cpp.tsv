@@ -1,0 +1,2 @@
+operand-order-early	clang/src/operand_orders.cpp	if (earlier && owes(operands[index], depth + 1)) {	if (false && earlier && owes(operands[index], depth + 1)) {	^negative_operand_orders$
+operand-order-call-body	clang/src/operand_orders.cpp	if (may_not_return(node)) {	if (steps_[index].kind != EffectEvent::Kind::Closure && may_not_return(node)) {	^negative_operand_orders$

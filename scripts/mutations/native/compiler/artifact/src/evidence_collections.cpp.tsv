@@ -1,0 +1,15 @@
+typed-law-count-decision	compiler/artifact/src/evidence_collections.cpp	!form(inner.parts[1], "iff", 2)	!form(inner.parts[1], "imp", 2)	^unit_evidence_test$
+typed-law-count-pair	compiler/artifact/src/evidence_collections.cpp	d.parts == args && sides[1] == N{"eq", 0, args}	d.parts.size() == args.size() && sides[1] == N{"eq", 0, args}	^unit_evidence_test$
+typed-law-count-equality	compiler/artifact/src/evidence_collections.cpp	sides[1] == N{"eq", 0, args}	sides[1].tag == "eq"	^unit_evidence_test$
+typed-law-count-key	compiler/artifact/src/evidence_collections.cpp	key.tag == "rigid" && !decisions_.contains(key.slot)	key.tag == "rigid" && decisions_.contains(key.slot)	^unit_evidence_test$
+typed-law-count-base	compiler/artifact/src/evidence_collections.cpp	t.parts[2] != N{"nat_lit"}	t.parts[2].tag != "nat_lit"	^unit_evidence_test$
+typed-law-count-type	compiler/artifact/src/evidence_collections.cpp	if (infer_type(c.amount, context).tag != "natural")	if (infer_type(c.amount, context).tag == "boolean")	^unit_evidence_test$
+typed-law-count-positive	compiler/artifact/src/evidence_collections.cpp	return c.amount.slot ? c.condition : N{"bottom"};	return c.amount.slot ? N{"top"} : N{"bottom"};	^e2e_typed_laws$
+typed-law-count-order	compiler/artifact/src/evidence_collections.cpp	N{"le", 0, {left.amount, right.amount}}	N{"le", 0, {right.amount, left.amount}}	^e2e_typed_laws$
+typed-law-vector-domain	compiler/artifact/src/evidence_collections.cpp	return Image{seq, read, pick[1].slot};	return Image{seq, read, {}};	^e2e_typed_laws$
+typed-law-vector-position	compiler/artifact/src/evidence_collections.cpp	const N index{"ref", outer + 1};	const N index{"ref", outer};	^e2e_typed_laws$
+typed-law-vector-transport	compiler/artifact/src/evidence_collections.cpp	n = N{"eq", 0, {a, b}};	n = N{"eq", 0, {a, n.parts[1]}};	^e2e_typed_laws$
+typed-law-vector-empty	compiler/artifact/src/evidence_collections.cpp	N{"eq", 0, {length, N{"nat_lit"}}}	N{"eq", 0, {length, N{"nat_lit",1}}}	^e2e_typed_laws$
+finite-support-typed-key	compiler/artifact/src/evidence_collections.cpp	present[0].slot >= outer || present[1] != key	present[0].slot >= outer	^e2e_finite_support$
+finite-support-typed-body	compiler/artifact/src/evidence_collections.cpp	body == found(read, key)	body.tag == "some"	^e2e_finite_support$
+math-rigid-set-guard	compiler/artifact/src/evidence_collections.cpp	(guard || infer_type(n.parts[0], context).tag == "map"))	(infer_type(n.parts[0], context).tag == "map"))	^e2e_math_types$

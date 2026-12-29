@@ -1,0 +1,8 @@
+recursion-row-budget	kernel/derived/recursion.cpp	remaining / (count + 2)	remaining / 2	^kernel_definitions_test$
+recursion-rank-limit	kernel/derived/recursion.cpp	rank > kMaxExpandedRank	rank > kMaxExpandedRank + 1	^kernel_definitions_test$
+recursion-id-space	kernel/derived/recursion.cpp	first.value > std::numeric_limits<std::uint32_t>::max() - count - 1	first.value > std::numeric_limits<std::uint32_t>::max() - count	^kernel_definitions_test$
+recursion-arity	kernel/derived/recursion.cpp	definition.parameters.size() > 32	definition.parameters.size() > 33	^kernel_definitions_test$
+recursion-step-rank	kernel/derived/recursion.cpp	Term::literal(kMathInteger, k)	Term::literal(kMathInteger, count)	^kernel_definitions_test$
+recursion-predecessor	kernel/derived/recursion.cpp	Term::call(previous, inputs)	Term::call(DefId{first.value + 1}, inputs)	^kernel_definitions_test$
+recursion-commit	kernel/derived/recursion.cpp	context = std::move(next);	(void)next;	^kernel_definitions_test$
+recursion-natural	kernel/derived/recursion.cpp	if (rank < 0 || rank > kMaxExpandedRank)	if (rank < 0) { rank = 0; } if (rank > kMaxExpandedRank)	^kernel_definitions_test$

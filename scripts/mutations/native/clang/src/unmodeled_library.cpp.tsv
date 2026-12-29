@@ -1,0 +1,2 @@
+clamp-arguments-scanned	clang/src/unmodeled_library.cpp	if (visit(argument, cursor, data) == CXChildVisit_Recurse) {	if (false && visit(argument, cursor, data) == CXChildVisit_Recurse) {	^negative_clamped_values$
+character-view-whole-body	clang/src/unmodeled_library.cpp	family == "basic_string_view" && character_view_use(cursor)	family == "basic_string_view" && (clang_isExpression(clang_getCursorKind(cursor)) || character_view_use(cursor))	^negative_containers$

@@ -1,0 +1,2 @@
+readable-goal-denied-choice-whole	compiler/obligations/src/readable.cpp	truthful->value == 1 && choice	choice	^unit_readable_goal_test$
+readable-goal-names-in-scope	compiler/obligations/src/readable.cpp	bound.push_back(binder_name(names, bound.size()));	bound.insert(bound.begin(), binder_name(names, bound.size()));	^unit_readable_goal_test$

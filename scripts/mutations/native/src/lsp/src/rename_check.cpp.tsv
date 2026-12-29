@@ -1,0 +1,1 @@
+rename-changes-names	src/lsp/src/rename_check.cpp	place = changed(before->names, after->names, moves)) {	place = changed(before->names, after->names, moves); false && place.has_value()) {	^lsp_rename_test$

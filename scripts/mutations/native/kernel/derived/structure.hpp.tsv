@@ -1,0 +1,1 @@
+family-type-payload	kernel/derived/structure.hpp	debit(value->identity.size(), remaining)	debit(0, remaining)	^kernel_definitions_test$

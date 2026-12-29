@@ -1,0 +1,42 @@
+unending-loop-finite-option	compiler/driver/src/target.cpp	if (option == "-ffinite-loops")	if (false && option == "-ffinite-loops")	^negative_unending_loops$
+unending-loop-forced-with-two-dashes	compiler/driver/src/target.cpp	name.remove_prefix(std::min(name.find_first_not_of('-'), name.size()));	name.remove_prefix(std::min<std::size_t>(1, name.size()));	^negative_unending_loops$
+unending-loop-forced-attribute	compiler/driver/src/target.cpp	if (name.starts_with("force-attribute") || name.starts_with("forceattrs-csv-path"))	if (name.starts_with("forceattrs-csv-path"))	^negative_unending_loops$
+unending-loop-forced-from-a-file	compiler/driver/src/target.cpp	if (name.starts_with("force-attribute") || name.starts_with("forceattrs-csv-path"))	if (name.starts_with("force-attribute"))	^negative_unending_loops$
+cpp26-mode-identity	compiler/driver/src/target.cpp	{202400, "2c"},	{202400, "23"},	^conformance_standard_modes$
+rtti-effective-mode	compiler/driver/src/target.cpp	if (!rtti)	if (false)	^negative_objective_cpp_interfaces$
+exceptions-effective-mode	compiler/driver/src/target.cpp	if (!exceptions)	if (false)	^negative_objective_cpp_interfaces$
+inserted-calls-entry	compiler/driver/src/target.cpp	return option.starts_with("-finstrument-function") || option == "-pg"	return option == "-finstrument-functions" || option == "-pg"	^negative_inserted_calls$
+inserted-calls-xray	compiler/driver/src/target.cpp	 || option == "-fxray-instrument" ||	 ||	^negative_inserted_calls$
+inserted-calls-coverage	compiler/driver/src/target.cpp	option.starts_with("-fsanitize-coverage-trace-") || option == "-fsanitize-coverage-indirect-calls" ||	option == "-fsanitize-coverage-trace-pc" || option == "-fsanitize-coverage-indirect-calls" ||	^negative_inserted_calls$
+inserted-calls-edges	compiler/driver/src/target.cpp	return edges == job.end() || counts ? std::nullopt : std::optional(*edges);	return edges == job.end() || counts || true ? std::nullopt : std::optional(*edges);	^negative_inserted_calls$
+inserted-calls-counters	compiler/driver/src/target.cpp	return edges == job.end() || counts ? std::nullopt : std::optional(*edges);	return edges == job.end() || (counts && false) ? std::nullopt : std::optional(*edges);	^negative_inserted_calls$
+wasm-pointer-width	compiler/driver/src/target.cpp	defined_value(*macros, "__POINTER_WIDTH__") != width	false	^e2e_wasm$
+wasm-size-width	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZE_WIDTH__") != width	false	^e2e_wasm$
+wasm-size-bytes	compiler/driver/src/target.cpp	defined_value(*macros, "__SIZEOF_SIZE_T__") != bytes	false	^e2e_wasm$
+wasm-difference-width	compiler/driver/src/target.cpp	defined_value(*macros, "__PTRDIFF_WIDTH__") != width	false	^e2e_wasm$
+apple-deployment-unique	compiler/driver/src/target.cpp	std::ranges::count(job, "-triple") != 1)	std::ranges::count(job, "-triple") < 1)	^negative_objective_cpp_interfaces$
+apple-deployment-of-each-stage	compiler/driver/src/target.cpp	return job_triple(stage) == target;	return job_triple(stage).has_value();	^negative_analysis_target$
+compile-stages-one-chain	compiler/driver/src/target.cpp	*std::next(output) != jobs[stage].back())	std::next(output)->empty())	^negative_analysis_target$
+compile-stages-written	compiler/driver/src/target.cpp	output == before.end() || std::next(output) == before.end() ||	output != before.end() &&	^negative_analysis_target$
+objective-c-semantics-of-each-stage	compiler/driver/src/target.cpp	return objective_c_options(job) != options;	return objective_c_options(job).empty();	^negative_analysis_target$
+analysis-target-named	compiler/driver/src/target.cpp	given.push_back("--target=" + target.triple);	(void)target.triple;	^negative_analysis_target$
+analysis-release-present	compiler/driver/src/target.cpp	if (driver.empty())	if (false && driver.empty())	^negative_analysis_target$
+analysis-release-match	compiler/driver/src/target.cpp	if (driver != analysis)	if (false && driver != analysis)	^negative_analysis_target$
+analysis-release-exact	compiler/driver/src/target.cpp	if (driver != analysis)	if (!driver.starts_with(analysis))	^negative_analysis_target$
+analysis-configuration-read	compiler/driver/src/target.cpp	given.push_back("--config=" + file);	(void)file;	^negative_analysis_target$
+analysis-default-configuration-unread	compiler/driver/src/target.cpp	given.emplace_back("--no-default-config");	(void)given;	^negative_analysis_target$
+domain-config	compiler/driver/src/target.cpp	if (!frontend::domain_offsets(definition).empty())	if (false && !frontend::domain_offsets(definition).empty())	^negative_integer_domains$
+domain-remapped-file	compiler/driver/src/target.cpp	arg.contains("vfsoverlay") || arg.contains("remap-file")	arg.contains("ignored-file-replacement")	^negative_integer_domains$
+analysis-options-of-the-compile	compiler/driver/src/target.cpp	runtime_arguments(unit, target.effective);	unit;	^unit_driver_arguments_test$
+analysis-configuration-found-once	compiler/driver/src/target.cpp	if (!names_configuration) {	if (true || !names_configuration) {	^negative_analysis_options$
+analysis-nested-response-file	compiler/driver/src/target.cpp	if (file != job.end())	if (false && file != job.end())	^negative_analysis_options$
+analysis-nested-response-file-sought	compiler/driver/src/target.cpp	return arg.contains('@');	return arg.starts_with('@');	^negative_analysis_options$
+analysis-nested-response-file-configured	compiler/driver/src/target.cpp	const bool hands_on = named || !target.configuration_files.empty();	const bool hands_on = named;	^negative_analysis_options$
+analysis-nested-response-file-unanswered	compiler/driver/src/target.cpp	return std::unexpected("could not check whether Clang's compile job reads a response file");	static_cast<void>(jobs);	^negative_analysis_options$
+analysis-question-unused-arguments	compiler/driver/src/target.cpp	{"-Qunused-arguments", "-x", source_type(language), action, "-###", probe.string()}	{"-x", source_type(language), action, "-###", probe.string()}	^negative_analysis_options$
+narrow-increment-target-int	compiler/driver/src/target.cpp	target.int_width = int_width_of(*macros);	target.int_width = 32;	^negative_bit_operations_adversarial$
+objc-runtime-any	compiler/driver/src/target.cpp	if (std::ranges::find(kRuntimes, runtime_kind(*runtime)) == kRuntimes.end()) {	if (false && std::ranges::find(kRuntimes, runtime_kind(*runtime)) == kRuntimes.end()) {	^negative_objective_cpp_interfaces$
+objc-semantics-runtime-only	compiler/driver/src/target.cpp	return option.starts_with("-fobjc-") || option.starts_with("-fno-objc-") || option.starts_with("-fblocks") ||	return option.starts_with("-fobjc-runtime=") || option.starts_with("-fblocks") ||	^negative_objective_cpp_interfaces$
+interface-abi-convention	compiler/driver/src/target.cpp	{"-target-abi", "-mfloat-abi",	{"-unused-target-abi", "-mfloat-abi",	^negative_analysis_target$
+interface-abi-layout	compiler/driver/src/target.cpp	"-fpack-struct=",	"-unused-pack-struct=",	^negative_analysis_target$
+library-model-unit-own-macros	compiler/driver/src/target.cpp	"-dM", path});	"-dM", "/dev/null"});	^e2e_library_model_configuration$

@@ -1,0 +1,5 @@
+replay-capture-record-count	tools/formal/check-capture.sh	(( ${#current[@]} == ${#records[@]} ))	true	^formal_coq_closure_protocol$
+replay-capture-record-identity	tools/formal/check-capture.sh	[[ ${current[index]} == "${records[index]}" ]]	true	^formal_coq_closure_protocol$
+replay-capture-partition	tools/formal/check-capture.sh	index+=jobs	index+=jobs+1	^formal_coq_closure_protocol$
+replay-capture-accounting	tools/formal/check-capture.sh	(( observed == candidates+trusted+standalone+auxiliary && observed_trusted == trusted ))	(( 1 ))	^formal_coq_closure_protocol$
+replay-capture-trust-identity	tools/formal/check-capture.sh	! cmp -s "$base.expected" "$work/actual"	! true	^formal_coq_closure_protocol$

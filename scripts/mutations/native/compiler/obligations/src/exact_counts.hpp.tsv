@@ -1,0 +1,1 @@
+element-bound-signed-lower	compiler/obligations/src/exact_counts.hpp	return kernel::Proposition::conjunction(std::move(nonnegative_index), std::move(below));	static_cast<void>(nonnegative_index); return below;	^(negative_negative_indices|e2e_member_storage)$

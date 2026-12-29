@@ -1,0 +1,6 @@
+replay-erasure-arity	formal/rocq/ErasureUnit.v	if Nat.eqb n arity then Some [] else None	if Nat.eqb arity arity then Some [] else None	^formal_coq_erasure$
+replay-erasure-needed	formal/rocq/ErasureUnit.v	Validate _ declared => Nat.eqb declared at_	Validate _ _ => true	^formal_coq_erasure$
+replay-erasure-place	formal/rocq/ErasureUnit.v	Nat.eqb (start (fst r)) at_	true	^formal_coq_erasure$
+replay-erasure-name	formal/rocq/ErasureUnit.v	[(_,Alias n [] _ _)] => byte_equal n name	[(_,Alias n [] _ _)] => true	^formal_coq_erasure$
+replay-erasure-version	formal/rocq/ErasureUnit.v	DRecord "ErasureUnit" [DNat 2%N;	DRecord "ErasureUnit" [_;	^formal_coq_erasure$
+replay-erasure-alias	formal/rocq/ErasureUnit.v	&& alias_syntax xs ds s n is_ bs ps	&& true	^formal_coq_erasure$

@@ -1,0 +1,2 @@
+smt-decision-motive	compiler/automation/src/smt.cpp	k::shift(goal, 1), std::move(*yes)	goal, std::move(*yes)	^unit_smt_test$
+smt-input-budget	compiler/automation/src/smt.cpp	proposition_size(goal, max_nodes + 1) > max_nodes	proposition_size(goal, max_nodes + 1) > max_nodes + 1	^unit_smt_test$

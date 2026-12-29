@@ -1,0 +1,8 @@
+domain-protect-name	compiler/driver/src/domain_preprocessing.cpp	copy += marker;	if (text[offset + 1] != 'Z') copy += marker;	^negative_integer_domains$
+domain-discarded-argument	compiler/driver/src/domain_preprocessing.cpp	if (may_include) {	if (may_include && bytes(output).value_or("").contains('@')) {	^negative_integer_domains$
+domain-define-option	compiler/driver/src/domain_preprocessing.cpp	!flag.starts_with("--define-macro=")	!flag.starts_with("--not-a-define=")	^negative_integer_domains$
+domain-protect-includes	compiler/driver/src/domain_preprocessing.cpp	if (domains.files.size() != initial) {	if (false && domains.files.size() != initial) {	^e2e_integer_domains$
+driver-handed-rule-of-the-domains	compiler/driver/src/domain_preprocessing.cpp	const std::vector<std::string> command = without_handed_rule(given);	const std::vector<std::string>& command = given;	^integration_handed_options$
+driver-printing-left-out	compiler/driver/src/domain_preprocessing.cpp	const std::vector<std::string> arguments = without_printing(given);	const std::vector<std::string>& arguments = given;	^integration_handed_options$
+domain-no-preprocessing	compiler/driver/src/domain_preprocessing.cpp	const auto copy = encode(text);	const auto copy = stream ? std::nullopt : encode(text);	^negative_integer_domains$
+domain-marker-required	compiler/driver/src/domain_preprocessing.cpp	if (auto unprotected = unprotected_domain(*text, input))	if (auto unprotected = unprotected_domain(*text, input); false && unprotected)	^negative_integer_domains$

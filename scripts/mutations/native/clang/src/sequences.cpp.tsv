@@ -1,0 +1,14 @@
+contract-reads-no-sequence-element	clang/src/sequences.cpp	    if (signature.clause) {	    if (signature.clause && false) {	^negative_sequence_boundaries$
+library-entity-move	clang/src/sequences.cpp	if (!in_std(callee) || !library_entity(callee)) {	if (!in_std(callee)) {	^negative_own_specializations$
+view-range-revocation	clang/src/sequences.cpp	if (locals.revoked || !region->parameter || !std::ranges::contains(locals.valid_ranges, *region->parameter))	if (!region->parameter || !std::ranges::contains(locals.valid_ranges, *region->parameter))	^negative_containers$
+sequence-end-first	clang/src/sequences.cpp	return fixed(0);	return fixed(1);	^e2e_containers$
+sequence-end-last	clang/src/sequences.cpp	return fixed(known->count - 1);	return fixed(0);	^e2e_containers$
+sequence-end-array	clang/src/sequences.cpp	return call.name == "front" ? 0U : static_cast<std::uint32_t>(*extent - 1);	return call.name == "back" ? 0U : static_cast<std::uint32_t>(*extent - 1);	^negative_containers$
+sequence-end-object	clang/src/sequences.cpp	return same_term(index, region_length(*region, locals, cursor));	return same_term(index, region_length(*region, locals, cursor)) || region->accessed.has_value();	^negative_containers$
+sequence-end-view	clang/src/sequences.cpp	if (call.family != source::RepresentationKind::String || call.name != "operator[]" || call.arguments.size() != 1)	if ((call.family != source::RepresentationKind::String && call.family != source::RepresentationKind::StringView) || call.name != "operator[]" || call.arguments.size() != 1)	^negative_containers$
+array-view-selection	clang/src/sequences.cpp	call->family = source::RepresentationKind::StdArray;	call->family = source::RepresentationKind::Span;	^e2e_containers$
+array-view-other-use	clang/src/sequences.cpp	if (clang_isDeclaration(kind) == 0 && clang_equalCursors(clang_getCursorReferenced(root), declaration) != 0) {	if (clang_isDeclaration(kind) == 0 && clang_equalCursors(clang_getCursorReferenced(root), root) != 0) {	^negative_containers$
+array-view-capture	clang/src/sequences.cpp	return apart ? std::optional<CXCursor>{root} : within(call->arguments);	return within(call->arguments);	^negative_containers$
+container-receiver-position	clang/src/sequences.cpp	fixed.path.back() = PlaceStep{PlaceStep::Kind::Element, static_cast<std::uint32_t>(i)};	fixed.path.back() = PlaceStep{PlaceStep::Kind::Element, 0};	^negative_containers$
+container-empty-subscript	clang/src/sequences.cpp	            if (extent == 0)	            if (false)	^negative_containers$
+container-default-allocator	clang/src/sequences.cpp	if (!is_standard_template(held, "allocator") || !inert_allocator(call.arguments.back(), 0)) {	if (held.kind != CXType_Invalid || true) {	^e2e_containers$

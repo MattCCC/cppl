@@ -1,0 +1,5 @@
+declaration-name-table	clang/src/symbols.cpp	    return named->second->name(cursor, std::move(usr));	    return usr;	^unit_declaration_names_test$|^e2e_declaration_names$|^negative_declaration_names$
+declaration-name-linked	clang/src/symbols.cpp	    if (count != 0) {	    if (false) {	^unit_declaration_names_test$|^e2e_declaration_names$
+declaration-name-place	clang/src/symbols.cpp	symbol = linkage.empty() ? std::string() : linked_symbol(usr, linkage);	symbol = linked_symbol(usr, linkage);	^unit_declaration_names_test$
+declaration-name-erased-linkage	clang/src/symbols.cpp	return entry.linkage == linkage && (entry.symbol == usr || entry.symbol == linked);	return entry.symbol == usr || entry.symbol == linked;	^unit_declaration_names_test$|^e2e_declaration_names$
+declaration-name-erased-linked	clang/src/symbols.cpp	(entry.symbol == usr || entry.symbol == linked)	(entry.symbol == usr)	^unit_declaration_names_test$|^e2e_declaration_names$

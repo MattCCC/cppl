@@ -1,0 +1,18 @@
+bound-receiver	clang/src/passed_objects.cpp	const bool binds_only = !bound_members(canonical, refinements).empty();	const bool binds_only = false;	^(e2e|negative)_bound_members$
+passed-object-verified-callee	clang/src/passed_objects.cpp	!std::ranges::contains(*signature.verified, physical_offset(clang_getCanonicalCursor(callee)))) {	false) {	^negative_struct_values$
+aggregate-part-initialized	clang/src/passed_objects.cpp	lowering.throwing_sites(elements[index], false, false, found, 0);	if (index > elements.size()) lowering.throwing_sites(elements[index], false, false, found, 0);	^negative_struct_values$
+aggregate-part-element	clang/src/passed_objects.cpp	return index != 0 && destroys_program_object(clang_getArrayElementType(type));	return false;	^negative_struct_values$
+aggregate-part-base	clang/src/passed_objects.cpp	static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	if (data == nullptr) static_cast<std::vector<CXType>*>(data)->push_back(clang_getCursorType(base));	^negative_struct_values$
+passed-object-other-arguments	clang/src/passed_objects.cpp	if (other == index || clang_Cursor_isNull(evaluated) != 0) {	if (other != index || clang_Cursor_isNull(evaluated) != 0) {	^negative_struct_values$
+passed-object-temporary-kept	clang/src/passed_objects.cpp	if (!names && !passed) {	if (!names && !passed && false) {	^negative_(struct_values|sequence_generations)$
+passed-object-no-temporary	clang/src/passed_objects.cpp	initializing.push_back(call_argument(cursor, callee, index));	static_cast<void>(index);	^e2e_passed_objects$
+throw-exception-object	clang/src/passed_objects.cpp	unstated_object(children.front(), &routing->refinements).has_value()) {	false) {	^e2e_exceptions$
+local-address-identity	clang/src/passed_objects.cpp	boolean_literal(false, argument), read_place(locals, *binding, argument)	boolean_literal(true, argument), read_place(locals, *binding, argument)	^e2e_memory_capabilities$
+nullable-argument-literal	clang/src/passed_objects.cpp	clang_getCursorKind(strip_parens(argument)) == CXCursor_CXXNullPtrLiteralExpr) {	true) {	^negative_verified_calls$
+nullable-argument-observation	clang/src/passed_objects.cpp	Aggregate{{boolean_literal(true, argument)}}	Aggregate{{boolean_literal(false, argument)}}	^e2e_nullable_capabilities$
+array-parameter-refused	clang/src/passed_objects.cpp	return refused;	return std::nullopt;	^negative_pointer_spellings$
+array-binder-of-a-law	clang/src/passed_objects.cpp	if (projected || std::ranges::contains(selection.law_offsets, offset)) {	if (projected) {	^negative_pointer_spellings$
+array-binder-of-a-proof	clang/src/passed_objects.cpp	take(clang_getCursorSpelling(function)).starts_with(selection.specification_prefix);	false;	^negative_pointer_spellings$
+array-parameter-nothing-names	clang/src/passed_objects.cpp	if (!in_code &&	if (!in_code && false &&	^negative_(struct_values|pointer_spellings)$
+array-parameter-the-code-names	clang/src/passed_objects.cpp	const bool in_code = clang_Cursor_isNull(code) == 0 && names_parameter(code, at);	const bool in_code = clang_Cursor_isNull(code) == 0 && false;	^negative_pointer_spellings$
+array-parameter-a-clause-names	clang/src/passed_objects.cpp	return stated_of_it(probe) && names_it(probe); })) {	return stated_of_it(probe) && names_it(probe) && false; })) {	^negative_pointer_spellings$

@@ -1,0 +1,4 @@
+predicate-refusal-reason	compiler/elaboration/src/elaborate_proofs.cpp	                                       : function->body_rejection.value_or("the predicate produced no value"));	                                       : std::string("the predicate produced no value"));	^negative_casts$
+proposition-refusal-reason	compiler/elaboration/src/elaborate_proofs.cpp	                                       : function->body_rejection.value_or("the proposition produced no value"));	                                       : std::string("the proposition produced no value"));	^negative_casts$
+proof-proposition-effect-named	compiler/elaboration/src/elaborate_proofs.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
+law-body-left-unread	compiler/elaboration/src/elaborate_proofs.cpp	if (claimed == nullptr || !admitted_laws.contains(claimed->usr)) {	if (claimed == nullptr) {	^negative_named_laws$

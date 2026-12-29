@@ -1,0 +1,1 @@
+class-law-visibility	compiler/frontend/src/class_laws.cpp	if (law.owner.has_value() && law.owner->body == owner->body && law.range.span.offset <= offset &&	if (law.owner.has_value() && law.owner->body == owner->body && (true || law.range.span.offset <= offset) &&	^e2e_class_laws$

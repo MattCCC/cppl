@@ -1,0 +1,2 @@
+archive-index-first	compiler/driver/src/archive.cpp	return first && stream.skip(length);	return (first || true) && stream.skip(length);	^unit_archive_test$
+archive-name-table-first	compiler/driver/src/archive.cpp	if (!first || !names.empty() || length > kMaxNameTableBytes) {	if (!names.empty() || length > kMaxNameTableBytes) {	^unit_archive_test$

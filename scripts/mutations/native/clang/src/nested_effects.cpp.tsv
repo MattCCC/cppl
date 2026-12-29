@@ -1,0 +1,17 @@
+braced-value-order	clang/src/nested_effects.cpp	visit(elements[index], read ? Use::Value : Use::Other,	visit(elements[index], read ? Use::Other : Use::Value,	^scenario_evaluation_order_sequenced$
+object-reference-unsequenced	clang/src/nested_effects.cpp	if (const std::optional<BoundObject> bound = bound_object(declaration)) {	if (const std::optional<BoundObject> bound = std::nullopt) {	^negative_object_references$
+nested-effect-unsequenced	clang/src/nested_effects.cpp	sequenced = separated(other.at, write.at) ||	sequenced = separated(other.at, write.at) || true ||	^negative_nested_effects$
+nested-effect-conditional	clang/src/nested_effects.cpp	        if (evaluation == Evaluation::Conditional) {	        if (false) {	^negative_nested_effects$
+nested-effect-reach	clang/src/nested_effects.cpp	        if ((reached || pointers_) && !confined(write)) {	        if (false && (reached || pointers_) && !confined(write)) {	^negative_nested_effects$
+nested-effect-list-capture	clang/src/nested_effects.cpp	for (std::size_t index = product ? 0 : last; index-- > 0;) {	for (std::size_t index = product ? 0 : last * 0; index-- > 0;) {	^(e2e_nested_effects|negative_nested_effects)$
+nested-effect-condition-variable	clang/src/nested_effects.cpp	    if (kind == CXCursor_DeclStmt || kind == CXCursor_VarDecl) {	    if (kind == CXCursor_DeclStmt) {	^e2e_nested_effects$
+nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
+nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
+call-write-other-calls	clang/src/nested_effects.cpp	const bool reached = write.call.has_value() ? reaches_other_calls(*write.call) : calls_;	const bool reached = write.call.has_value() ? false : calls_;	^negative_nested_effects$
+compound-call-before-read	clang/src/nested_effects.cpp	!designates && !compound_call	!designates && (!compound_call || true)	^e2e_sequenced_calls$
+braced-call-last	clang/src/nested_effects.cpp	                last = index + 1;	                last = index;	^e2e_sequenced_calls$
+sequenced-call-siblings	clang/src/nested_effects.cpp	            separated(call_sites_[own].at, call_sites_[site].at)) {	            true) {	^negative_nested_effects$
+lambda-call-followed	clang/src/nested_effects.cpp	if (const std::optional<ClosureCall> call = closure_call(cursor)) {	if (const std::optional<ClosureCall> call = std::optional<ClosureCall>{}) {	^e2e_lambdas$
+lambda-unbounded-sequenced	clang/src/nested_effects.cpp	if (calls_ || pointers_ || reached) {	if (false && (calls_ || pointers_ || reached)) {	^negative_lambdas$
+lambda-choice-short-circuit	clang/src/nested_effects.cpp	if (!chosen->sequenced) {	if (true) {	^e2e_lambdas$
+overflow-builtin-statement-read	clang/src/nested_effects.cpp	use != Use::Other || clang_equalCursors(cursor, whole)	use != Use::Other	^(e2e|negative)_overflow_builtins$

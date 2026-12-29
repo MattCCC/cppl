@@ -1,0 +1,13 @@
+collterm-parameter-type	compiler/artifact/src/evidence_collection_terms.cpp	function.parts[0].parts[0] != parameter)	(function.parts[0].parts[0] != parameter && parameter.tag.empty()))	^unit_collection_terms_test$
+collterm-segment-limit	compiler/artifact/src/evidence_collection_terms.cpp	require(term.parts.size() - 1 <= kMaxCollectionSegments,	require(term.parts.size() - 1 <= kMaxCollectionSegments + 1,	^unit_collection_terms_test$
+collterm-segment-length	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.length, context).tag == "natural",	require(!infer_type(*segment.length, context).tag.empty(),	^unit_collection_terms_test$
+collterm-segment-bound	compiler/artifact/src/evidence_collection_terms.cpp	require(*segment.guard == N{"lt", 0, {N{"ref", slot}, rebase(*segment.length, slot, slot + 1)}},	require(segment.guard->tag == "lt",	^unit_collection_terms_test$
+collterm-segment-element	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*segment.body, inner) == element,	require(!infer_type(*segment.body, inner).tag.empty(),	^unit_collection_terms_test$
+collterm-set-decidable	compiler/artifact/src/evidence_collection_terms.cpp	(void)choice_type(N{"choice", 0, {p, N{"nat_lit"}, N{"nat_lit"}}}, context);	(void)infer_type(p, context);	^unit_collection_terms_test$
+collterm-set-bounded	compiler/artifact/src/evidence_collection_terms.cpp	require(bounded_predicate(*set.predicate, slot),	require(true || bounded_predicate(*set.predicate, slot),	^unit_collection_terms_test$
+collterm-bounded-union	compiler/artifact/src/evidence_collection_terms.cpp	bounded_predicate(p.parts[0], slot) && bounded_predicate(p.parts[1], slot)	bounded_predicate(p.parts[0], slot) || bounded_predicate(p.parts[1], slot)	^unit_collection_terms_test$
+collterm-bounded-member	compiler/artifact/src/evidence_collection_terms.cpp	return p.parts[1] == binder && !mentions_slot(p.parts[0], slot);	return p.parts[1] == binder;	^unit_collection_terms_test$
+collterm-bounded-equation	compiler/artifact/src/evidence_collection_terms.cpp	return (p.parts[0] == binder && !mentions_slot(p.parts[1], slot)) ||	return p.parts[0] == binder ||	^unit_collection_terms_test$
+collterm-map-bounded	compiler/artifact/src/evidence_collection_terms.cpp	require(bounded_predicate(*map.domain, slot),	require(true || bounded_predicate(*map.domain, slot),	^unit_collection_terms_test$
+collterm-map-guard	compiler/artifact/src/evidence_collection_terms.cpp	require(*map.guard == *map.domain,	require(!map.guard->tag.empty(),	^unit_collection_terms_test$
+collterm-map-value	compiler/artifact/src/evidence_collection_terms.cpp	require(infer_type(*map.body, inner) == *map.value,	require(!infer_type(*map.body, inner).tag.empty(),	^unit_collection_terms_test$

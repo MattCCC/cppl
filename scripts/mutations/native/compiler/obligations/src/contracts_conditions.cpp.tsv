@@ -1,0 +1,7 @@
+memory-use-kind	compiler/obligations/src/contracts_conditions.cpp	grant.kind != supplied.kind || grant.nullable	grant.nullable	^e2e_trusted_assumptions$
+memory-use-subject	compiler/obligations/src/contracts_conditions.cpp	use.arguments[position] != grant.place.root.id ||	false ||	^e2e_trusted_assumptions$
+memory-use-premise	compiler/obligations/src/contracts_conditions.cpp	if (law->premise) {	if (false && law->premise) {	^e2e_trusted_assumptions$
+unsafe-revokes-call-capabilities	compiler/obligations/src/contracts_conditions.cpp	scope.unsafe = location;	(void)location;	^negative_unsafe_boundary$
+unwinding-walk-exceptional	compiler/obligations/src/contracts_conditions.cpp	        return walk(edge->operands[1], std::move(scope), loops);	        return {};	^(negative_destructors|negative_exceptional_flow)$
+throw-value-evaluated	compiler/obligations/src/contracts_conditions.cpp	for (const vir::Expr& operand : thrown->operands) {	for (const vir::Expr& operand : thrown->operands) { continue;	^negative_exceptions$
+entry-values-return-entered	compiler/obligations/src/contracts_conditions.cpp	entry.push_back(kernel::Term::variable(kernel::parameter_reference(scope.binders.size(), index)));	entry.push_back(arguments[index]);	^(e2e|negative)_entry_values$

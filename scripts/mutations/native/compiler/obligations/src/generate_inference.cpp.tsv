@@ -1,0 +1,4 @@
+application-project-left	compiler/obligations/src/generate_inference.cpp	descend(ApplicationStep::Left, *pair->left) ||	false ||	^e2e_disjunction$
+application-project-right	compiler/obligations/src/generate_inference.cpp	|| descend(ApplicationStep::Right, *pair->right);	|| false;	^e2e_disjunction$
+application-inferred-conclusion	compiler/obligations/src/generate_inference.cpp	inferred.steps[step++] == ApplicationStep::Left	inferred.steps[step++] != ApplicationStep::Left	^e2e_disjunction$
+contract-guard-binder-independent	compiler/obligations/src/generate_inference.cpp	if (kernel::shift(lowered, 1) != term)	if (false && kernel::shift(lowered, 1) != term)	^unit_automation_compositions_test$

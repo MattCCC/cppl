@@ -1,0 +1,2 @@
+lsp-current-compile	src/lsp/src/server.cpp	pending == pending_compiles_.end() || pending->second != result.revision	pending == pending_compiles_.end()	^lsp_server_test$
+lsp-unverifiable-requested	src/lsp/src/server.cpp	compile_commands_.unpassed_option_for(doc.path(), clang_.empty() ? std::string{CPPL_DEFAULT_CLANG} : clang_)	std::optional<std::string>{}	^lsp_interfaces_test$

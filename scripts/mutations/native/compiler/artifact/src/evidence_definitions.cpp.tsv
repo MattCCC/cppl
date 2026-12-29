@@ -1,0 +1,23 @@
+typed-law-returned-domain	compiler/artifact/src/evidence_definitions.cpp	if (infer_type(term.parts[i], context) != type.parts[i - offset])	if (offset && infer_type(term.parts[i], context) != type.parts[i - offset])	^unit_evidence_test$
+typed-law-witness	compiler/artifact/src/evidence_definitions.cpp	witness.tag == "witness" && index < kDepth	index < kDepth	^unit_evidence_test$
+typed-law-helper-arm	compiler/artifact/src/evidence_definitions.cpp	result != infer_type(parts[2], context)	result.tag.empty()	^unit_evidence_test$
+typed-law-helper-result	compiler/artifact/src/evidence_definitions.cpp	infer_type(d.parts[3], context) != d.parts[2]	infer_type(d.parts[3], context).tag.empty()	^unit_evidence_test$
+typed-law-helper-guard	compiler/artifact/src/evidence_definitions.cpp	!decidable(parts[0], context, true)	(false && !decidable(parts[0], context, true))	^e2e_typed_laws$
+typed-law-helper-order	compiler/artifact/src/evidence_definitions.cpp	n.slot >= checked_.size()	n.slot >= checked_.size() || n.slot != 0	^e2e_typed_laws$
+typed-law-helper-closure	compiler/artifact/src/evidence_definitions.cpp	checked_.size() != used_.size()	checked_.size() < used_.size()	^unit_evidence_test$
+typed-law-helper-branch	compiler/artifact/src/evidence_definitions.cpp	n.parts[0].tag == "top" ? 1 : 2	n.parts[0].tag == "top" ? 2 : 1	^e2e_typed_laws$
+typed-law-branch-direction	compiler/artifact/src/evidence_definitions.cpp	path.back() = N{"imp", 0, {n.parts[0], N{"bottom"}}};	path.back() = n.parts[0];	^unit_evidence_test$
+typed-law-branch-pop	compiler/artifact/src/evidence_definitions.cpp	path.pop_back();	(void)path.back();	^unit_evidence_test$
+typed-law-branch-scope	compiler/artifact/src/evidence_definitions.cpp	witness.tag == "case_witness" && index < path.size()	index < path.size()	^unit_evidence_test$
+typed-law-branch-shape	compiler/artifact/src/evidence_definitions.cpp	n.slot || n.parts.size() != 3 || path.size() >= kDepth	n.parts.size() != 3 || path.size() >= kDepth	^unit_evidence_test$
+typed-law-branch-decision	compiler/artifact/src/evidence_definitions.cpp	!decidable(condition, context, false)	!decidable(condition, context, true)	^e2e_typed_laws$
+typed-law-fiber-result	compiler/artifact/src/evidence_definitions.cpp	type.parts.front() == condition.parts[1]	condition.parts.size() == 2	^e2e_typed_laws$
+typed-law-fiber-parameter	compiler/artifact/src/evidence_definitions.cpp	t.tag == "data" || t.tag == "fin"	t.tag == "data"	^unit_evidence_test$
+typed-law-count-branches	compiler/artifact/src/evidence_definitions.cpp	|| n.parts[1] == n.parts[2]) {	|| n.parts[1] != n.parts[2]) {	^e2e_typed_laws$
+collection-guard-disjunction	compiler/artifact/src/evidence_definitions.cpp	enter(n.tag == "or" ? negated : first);	enter(first);	^e2e_collection_notation$
+collection-guard-second-arm	compiler/artifact/src/evidence_definitions.cpp	enter(negated);	enter(first);	^e2e_collection_notation$
+collterm-guard-scope	compiler/artifact/src/evidence_definitions.cpp	n.tag == "or" || n.tag == "within";	n.tag == "or";	^unit_collection_terms_test$
+quotient-equality-relation	compiler/artifact/src/evidence_definitions.cpp	n = relation(n.slot, n.parts[0], n.parts[1], context);	n.tag = "eq";	^unit_quotient_reader_test$
+quotient-pair-typed	compiler/artifact/src/evidence_definitions.cpp	(void)pair_type(n.parts[0], context);	(void)context;	^unit_quotient_reader_test$
+quantified-binder-expanded	compiler/artifact/src/evidence_definitions.cpp	check_quantified(t, inner);	check_type(t, inner, false);	^unit_quotient_reader_test$
+quotient-in-definition-body	compiler/artifact/src/evidence_definitions.cpp	if (mentions_quotient(d))	if (false && mentions_quotient(d))	^unit_quotient_reader_test$

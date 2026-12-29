@@ -1,0 +1,2 @@
+objc-words-any-dialect	compiler/frontend/src/objective_c.cpp	return dialect == Dialect::ObjectiveCpp && at.is_punctuator("@")	return (static_cast<void>(dialect), true) && at.is_punctuator("@")	^(unit_objective_cpp_recognition_test|negative_objective_cpp)$
+objc-words-never	compiler/frontend/src/objective_c.cpp	bool objective_c_word(Dialect dialect, const Token& at, const Token& name) {	bool objective_c_word(Dialect dialect, const Token& at, const Token& name) { return false;	^(unit_objective_cpp_recognition_test|e2e_objective_cpp)$

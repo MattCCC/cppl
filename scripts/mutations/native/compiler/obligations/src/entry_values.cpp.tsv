@@ -1,0 +1,4 @@
+entry-values-post-state-shifted	compiler/obligations/src/entry_values.cpp	position += static_cast<std::uint32_t>(parameters_);	(void)parameters_;	^(e2e|negative)_entry_values$
+entry-values-read-at-entry	compiler/obligations/src/entry_values.cpp	if (scoped_ && (!entry || position >= parameters_)) {	if (scoped_) {	^(e2e|negative)_entry_values$
+entry-values-result-refused	compiler/obligations/src/entry_values.cpp	if (entry && position == parameters_)	if (false)	^(e2e|negative)_entry_values$
+collection-entry-values	compiler/obligations/src/entry_values.cpp	if (!elaboration::visit_index_references(rewritten, move_reference))	if (false && !elaboration::visit_index_references(rewritten, move_reference))	^negative_quantified_propositions$

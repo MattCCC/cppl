@@ -1,0 +1,3 @@
+construction-term-position	compiler/driver/src/math_collection_values.cpp	check(!reads_construction(value), n,	check(true, n,	^e2e_collection_constructions$
+construction-term-budget	compiler/driver/src/math_collection_values.cpp	check(fits(term, budget), n,	check(fits(term, budget) || budget == 0, n,	^e2e_collection_constructions$
+collection-literal-set-value	compiler/driver/src/math_collection_values.cpp	check(value.parts.size() == 1 || scalar(element), n,	check(true, n,	^e2e_collection_literals$

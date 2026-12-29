@@ -1,0 +1,14 @@
+default-argument-ghost-effects	clang/src/ghost.cpp	if (std::optional<std::string> found = ghost_effect(*initializer, depth + 1)) {	if (std::optional<std::string> found = std::nullopt) {	^negative_default_arguments$
+default-argument-ghost-calls	clang/src/ghost.cpp	collect_calls(*initializer, ghost, depth + 1);	(void)initializer;	^negative_default_arguments$
+ghost-runtime-use	clang/src/ghost.cpp	        if (is_ghost(referenced)) {	        if (false && is_ghost(referenced)) {	^negative_ghost_state$
+ghost-hidden-operands	clang/src/ghost.cpp	if (found != scopes_.end() && !resolved_.contains(offset) &&	if (false && found != scopes_.end() && !resolved_.contains(offset) &&	^negative_ghost_state$
+ghost-hidden-declaration	clang/src/ghost.cpp	if (name.starts_with(marker) && !markers_.contains(offset)) {	if (false && name.starts_with(marker) && !markers_.contains(offset)) {	^negative_ghost_state$
+ghost-enclosing-expression	clang/src/ghost.cpp	if (in_expression) {	if (false && in_expression) {	^negative_ghost_state$
+ghost-initializer-effect	clang/src/ghost.cpp	if (const std::optional<std::string> effect = ghost_effect(initializer, 0)) {	if (const std::optional<std::string> effect = (false ? ghost_effect(initializer, 0) : std::optional<std::string>{})) {	^negative_ghost_state$
+ghost-scalar-type	clang/src/ghost.cpp	if (const std::optional<std::string> refusal = ghost_type_refusal(type)) {	if (const std::optional<std::string> refusal = ghost_type_refusal(type); false && refusal) {	^negative_ghost_state$
+ghost-name-in-a-type	clang/src/ghost.cpp	bridge::written_children_of(cursor)	children_of(cursor)	^negative_ghost_state$
+float-ghost-selection	clang/src/ghost.cpp	if (const auto selected = selection_to_split(declared[index])) {	if (const auto selected = std::optional<SelectedValue>{}) {	^(e2e|negative)_floating_selections$
+ghost-temporary-destructor	clang/src/ghost.cpp	if (destroys_temporary(cursor)) {	if (false && destroys_temporary(cursor)) {	^(negative_ghost_state|negative_refused_twins)$
+ghost-default-effects	clang/src/ghost.cpp	if (std::optional<std::string> found = ghost_effect(implied.value, depth + 1)) {	if (std::optional<std::string> found = ghost_effect(implied.value, depth + 1); false && found) {	^(negative_ghost_state|negative_refused_twins)$
+ghost-default-calls	clang/src/ghost.cpp	collect_calls(implied.value, ghost, depth + 1);	if (false) collect_calls(implied.value, ghost, depth + 1);	^(negative_ghost_state|negative_refused_twins)$
+ghost-impure-call	clang/src/ghost.cpp	if (!evaluates_silently(cursor)) {	if (false && !evaluates_silently(cursor)) {	^(negative_ghost_state|negative_refused_twins)$

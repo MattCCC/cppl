@@ -1,0 +1,12 @@
+let-evidence-states-the-fact	compiler/obligations/src/generate_proofs.cpp	if (instantiated->proposition == *written) {	if (true) {	^negative_proof_let$
+let-body-ends-with-the-fact	compiler/obligations/src/generate_proofs.cpp	if (nested.cursor != let.body.size()) {	if (false) {	^negative_proof_let$
+let-names-the-fact	compiler/obligations/src/generate_proofs.cpp	body.assumptions.emplace_back(position, *written);	(void)position;	^(e2e|negative)_proof_let$
+let-restates-the-goal	compiler/obligations/src/generate_proofs.cpp	kernel::Proposition used = kernel::Proposition::implication(*written, *inner);	kernel::Proposition used = kernel::Proposition::implication(*written, *written);	^e2e_proof_let$
+apply-discharges-each-premise	compiler/obligations/src/generate_proofs.cpp	discharged = prove(body, premise, engine);	discharged = prove(body, premise, engine); if (discharged) { discharged = kernel::ProofTerm::reflexivity(); }	^(e2e_conditional_proof|e2e_instantiated_proof)$
+application-selected-side	compiler/obligations/src/generate_proofs.cpp	inferred.steps[index] == ApplicationStep::Right	inferred.steps[index] != ApplicationStep::Right	^e2e_disjunction$
+range-definedness-owed	compiler/obligations/src/generate_proofs.cpp	std::optional<kernel::ProofTerm> required = established_here(body, *owed.left);	std::optional<kernel::ProofTerm> required = kernel::ProofTerm::reflexivity();	^negative_integer_domains$
+statement-scope	compiler/obligations/src/generate_proofs.cpp	*written = kernel::shift(*written, extra);	*written = kernel::shift(*written, 0);	^e2e_converted_propositions$
+statement-quantifier	compiler/obligations/src/generate_proofs.cpp	lower_proposition(assumed.proposition, body.program, body.definitions, parameters);	lower_proposition(assumed.proposition, body.program, body.definitions, depth);	^e2e_converted_propositions$
+statement-conversion	compiler/obligations/src/generate_proofs.cpp	states(shifted) || convertible(body.context, shifted, *written)	states(shifted)	^e2e_converted_propositions$
+statement-premise-once	compiler/obligations/src/generate_proofs.cpp	stated ? position : kConverted	stated ? position : kRange	^e2e_converted_propositions$
+quantified-rewrite-scope	compiler/obligations/src/generate_proofs.cpp	goal, engine, std::move(equality));	goal, engine);	^unit_quantified_propositions_test$|^e2e_foundation_judgments$

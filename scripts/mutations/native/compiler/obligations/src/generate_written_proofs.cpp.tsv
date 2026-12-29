@@ -1,0 +1,6 @@
+trusted-closure-outermost-first	compiler/obligations/src/generate_written_proofs.cpp	for (const TrustedPremise& premise : std::views::reverse(assumptions)) {	for (const TrustedPremise& premise : assumptions) {	^e2e_trust_closure$
+trusted-proof-conflict	compiler/obligations/src/generate_written_proofs.cpp	if (obligation.trusted) {	if (false) {	^e2e_trusted_assumptions$
+proof-uses-recorded	compiler/obligations/src/generate_written_proofs.cpp	written.uses = std::move(uses);	(void)uses;	^e2e_trust_report_json$
+law-premises-propagated	compiler/obligations/src/generate_written_proofs.cpp	                        rests_on(premise, false);	                        (void)premise;	^(e2e_named_laws|e2e_law_exchange)$
+proof-without-a-goal-is-refused	compiler/obligations/src/generate_written_proofs.cpp	!has_goal || refused.contains(named->proof.value)) {	refused.contains(named->proof.value)) {	^negative_named_laws$
+proof-behind-a-cycle	compiler/obligations/src/generate_written_proofs.cpp	const std::string message = start == path.begin() || start == path.end()	const std::string message = start == path.begin() || true	^negative_named_laws$

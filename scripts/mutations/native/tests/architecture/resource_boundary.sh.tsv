@@ -1,0 +1,2 @@
+resource-boundary-include-own-directory	tests/architecture/resource_boundary.sh	[[ "$included" =~ ^[a-z_]+\.hpp$ ]] && [ -f "$directory/$included" ] && [ ! -L "$directory/$included" ]	[[ "$included" =~ ^[a-z_]+\.hpp$ ]]	^architecture_resource_boundary_fixtures$
+resource-boundary-include-no-link	tests/architecture/resource_boundary.sh	 && [ ! -L "$directory/$included" ]; then	; then	^architecture_resource_boundary_fixtures$

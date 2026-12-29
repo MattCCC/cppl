@@ -1,0 +1,6 @@
+lsp-lens-names-imported-contract	src/lsp/src/verification.cpp	part(rests.imported, "the imported contract of ", "the imported contracts of ");	(void)rests.imported;	^lsp_interfaces_test$
+lsp-lens-names-trusted-laws	src/lsp/src/verification.cpp	part(rests.premises, "trusted ", "trusted ");	(void)rests.premises;	^lsp_verification_test$
+lsp-lens-names-models	src/lsp/src/verification.cpp	part(models, "", "");	(void)models;	^lsp_verification_test$
+lsp-lens-names-unsafe	src/lsp/src/verification.cpp	part(rests.unsafe, "the unsafe block at ", "the unsafe blocks at ");	(void)rests.unsafe;	^lsp_verification_test$
+lsp-lens-names-validations	src/lsp/src/verification.cpp	part(rests.validations, "the runtime validation of ", "the runtime validations of ");	(void)rests.validations;	^lsp_verification_test$
+lsp-hover-states-translation	src/lsp/src/verification.cpp	markdown += "\nPROVEN relative to the translation from C++ to the core, which is trusted and not verified.\n";	(void)markdown;	^lsp_verification_test$

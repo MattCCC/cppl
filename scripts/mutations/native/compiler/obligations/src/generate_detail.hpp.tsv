@@ -1,0 +1,1 @@
+contradiction-proof-scope	compiler/obligations/src/generate_detail.hpp	body.binders, body.automation);	body.binders, nullptr);	^e2e_contradiction$

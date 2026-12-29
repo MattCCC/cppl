@@ -1,0 +1,2 @@
+certificate-text-canonical	compiler/artifact/src/certificate_read.cpp	if (write_certificate(*certificate) != text) {	if (false) {	^unit_certificate_text_test$|^e2e_resource_recheck$
+certificate-text-version	compiler/artifact/src/certificate_read.cpp	if (*version != kCertificateVersion) {	if (false) {	^unit_certificate_text_test$

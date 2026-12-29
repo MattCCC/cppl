@@ -1,0 +1,1 @@
+facts-cite-hypothesis	compiler/automation/src/scope.cpp	} else if (costs[index] < costs[*known]) {	} else if (false && costs[index] < costs[*known]) {	^e2e_quotient_bounds$

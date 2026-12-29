@@ -1,0 +1,7 @@
+index-definition-required	clang/src/index_definitions.hpp	unit.required_index_definitions.try_emplace(function->usr, function->location);	(void)function;	^negative_integer_domains_adversarial$
+index-call-eager	clang/src/index_definitions.hpp	actual.operation == Op::Parameter || actual.operation == Op::Literal	actual.width != 0	^negative_integer_domains_adversarial$
+index-call-parameter	clang/src/index_definitions.hpp	return arguments[position];	return arguments.front();	^e2e_integer_domains$
+index-call-requires-body	clang/src/index_definitions.hpp	const auto found = definitions.find(call.callee_usr);	const auto found = definitions.end();	^e2e_integer_domains$
+index-constant-contract	clang/src/index_definitions.hpp	scope.guarded.insert(symbol_of(cursor));	scope.guarded.clear();	^negative_integer_domains_adversarial$
+index-constant-refinement	clang/src/index_definitions.hpp	return refinement_use(parameter, selection).has_value();	return refinement_use(parameter, selection).has_value() && false;	^negative_integer_domains_adversarial$
+index-call-static	clang/src/index_definitions.hpp	kind == CXCursor_CXXMethod && clang_CXXMethod_isStatic(cursor)	kind == CXCursor_CXXMethod && !clang_CXXMethod_isStatic(cursor)	^e2e_integer_domains$

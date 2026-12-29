@@ -1,0 +1,4 @@
+refinement-source-probe-publication	compiler/driver/src/refinement_snapshot.hpp	if (complete)	if (!complete)	^formal_coq_refinement$
+refinement-law-probe-symbol	compiler/driver/src/refinement_snapshot.hpp	std::vector<std::string> row{declaration.name, named->usr, proposition->usr};	std::vector<std::string> row{declaration.name, proposition->usr, named->usr};	^formal_coq_refinement$
+refinement-proof-probe	compiler/driver/src/refinement_snapshot.hpp	rows.push_back({declaration.name, probe->usr});	rows.push_back({declaration.name, declaration.name});	^formal_coq_refinement$
+refinement-source-probe-owner	compiler/driver/src/refinement_snapshot.hpp	std::vector<std::string> row{function->usr, post_probe->usr};	std::vector<std::string> row{post_probe->usr, function->usr};	^formal_coq_refinement$

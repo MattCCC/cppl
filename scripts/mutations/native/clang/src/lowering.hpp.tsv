@@ -1,0 +1,2 @@
+if-condition-call-if-only	clang/src/lowering.hpp	const Locals& locals, unsigned depth, bool if_condition = false,	const Locals& locals, unsigned depth, bool if_condition = true,	^(negative_condition_calls|negative_conditions_adversarial)$
+returned-arm-binds-formed	clang/src/lowering.hpp	result = bind_formed_derefs(std::move(*result), at);	(void)at;	^(e2e_conditions|negative_conditions|e2e_containers|negative_containers)$

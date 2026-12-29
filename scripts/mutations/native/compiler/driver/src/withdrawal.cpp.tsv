@@ -1,0 +1,1 @@
+trust-json-withdrawn-on-failure	compiler/driver/src/withdrawal.cpp	        withdraw_trust_report(options.emit_trust_report);	        (void)options.emit_trust_report;	^e2e_trust_report_json$

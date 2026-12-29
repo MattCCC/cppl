@@ -1,0 +1,7 @@
+range-for-initialization-refused	clang/src/range_for.cpp	if (range_for_initializes(statement)) {	if (false && range_for_initializes(statement)) {	^negative_head_initializers$
+range-for-range-is-a-name	clang/src/range_for.cpp	if (clang_getCursorKind(named) != CXCursor_DeclRefExpr) {	if (false) {	^negative_range_for$|^negative_sequence_boundaries$|^negative_verified_loops$
+range-for-unmodeled-range-refused	clang/src/range_for.cpp	return reject("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	(void)std::string("the range of the range-based for at " + where + " is '" + range.range + "' of type '" +	^negative_range_for$
+range-for-span-parameter-reference	clang/src/range_for.cpp	if (range.reference && range.sequence && !range.region.root.has_value()) {	if (false) {	^negative_range_for$
+range-for-storage-kept	clang/src/range_for.cpp	locals[root].version == frame.head[root].version) {	true) {	^negative_range_for$|^negative_sequence_attacks$
+range-for-element-alias-carried	clang/src/range_for.cpp	if (!range.writable || range.declared) {	if (true) {	^e2e_range_for$
+range-for-condition-bounds-position	clang/src/range_for.cpp	below.op = BinaryOp::Less;	below.op = BinaryOp::LessEqual;	^e2e_range_for$

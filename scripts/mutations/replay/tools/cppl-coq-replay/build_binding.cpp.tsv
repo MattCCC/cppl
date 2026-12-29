@@ -1,0 +1,1 @@
+replay-build-inventory	tools/cppl-coq-replay/build_binding.cpp	read_text(argv[7], artifact::kMaxEvidenceBytes) == artifact::replay_inventory(*evidence)	true	^formal_coq_build_replay$

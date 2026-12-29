@@ -1,0 +1,2 @@
+coroutine-suspend	clang/src/coroutines.cpp	!returns_false(method_body(suspend, record, "await_suspend", 1, signature))	false	^negative_subset_boundaries$
+coroutine-completion	clang/src/coroutines.cpp	!children_of(*body).empty() ||	false ||	^negative_subset_boundaries$

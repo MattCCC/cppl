@@ -1,0 +1,3 @@
+probe-parameters-without-defaults	compiler/frontend/src/projection_parameters.cpp	} else if (depth == 0 && !current.has_value() && token.is_punctuator("=")) {	} else if (false && depth == 0 && !current.has_value() && token.is_punctuator("=")) {	^unit_default_arguments_test$|^e2e_default_arguments$
+probe-default-not-delimited	compiler/frontend/src/projection_parameters.cpp	if (angles != 0 && !defaults.ambiguous.has_value()) {	if (false && angles != 0 && !defaults.ambiguous.has_value()) {	^unit_default_arguments_test$|^negative_default_arguments$
+dependent-default-delimited	compiler/frontend/src/projection_parameters.cpp	binder_groups(tokens, first, last, defaults.spans)	binder_groups(tokens, first, last)	^e2e_dependent_signature_scopes$

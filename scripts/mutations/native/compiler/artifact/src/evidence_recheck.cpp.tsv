@@ -1,0 +1,5 @@
+recheck-assumption-without-premises	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.empty()) {	if (true) {	^unit_evidence_test$
+recheck-assumption-named	compiler/artifact/src/evidence_recheck.cpp	if (obligation.subject.empty()) {	if (false) {	^unit_evidence_test$
+recheck-assumption-typed	compiler/artifact/src/evidence_recheck.cpp	kernel::CoreLimits{}); typed)	kernel::CoreLimits{}); typed || !typed)	^unit_evidence_test$
+recheck-assumption-stays-trusted	compiler/artifact/src/evidence_recheck.cpp	checked.status = RecheckStatus::Trusted;	checked.status = RecheckStatus::Proven;	^unit_evidence_test$
+recheck-bounded-list	compiler/artifact/src/evidence_recheck.cpp	if (obligation.premises.size() >= kMaxEvidenceDepth) {	if (obligation.premises.size() > kMaxEvidenceDepth) {	^unit_evidence_test$

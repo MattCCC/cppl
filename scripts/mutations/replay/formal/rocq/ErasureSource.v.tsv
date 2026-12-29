@@ -1,0 +1,2 @@
+replay-erasure-source-version	formal/rocq/ErasureSource.v	DRecord "ErasureSource" [DNat 3%N;	DRecord "ErasureSource" [_;	^formal_coq_erasure$
+replay-erasure-math-directive	formal/rocq/ErasureSource.v	negb (preceding_word w s) && negb (existsb (N.eqb 35%N) chunk).	negb (preceding_word w s) && true.	^formal_coq_erasure$

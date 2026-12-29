@@ -1,0 +1,1 @@
+resource-saved-result-type	resource/src/check_call.cpp	if (!(function_.logical[saved.value] == function_.logical[result.value])) {	if (false && !(function_.logical[saved.value] == function_.logical[result.value])) {	^unit_resource_erasure_test$

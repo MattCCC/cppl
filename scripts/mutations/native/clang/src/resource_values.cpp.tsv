@@ -1,0 +1,6 @@
+resource-unmodeled-expression-refused	clang/src/resource_values.cpp	    return std::unexpected(resource_unmodeled(expression, "expression"));	    return Value{kernel::Term::literal(kernel::kBoolean, 0), kernel::kBoolean};	^unit_resource_program_test$
+resource-unexposed-operand	clang/src/resource_values.cpp	if (!bridge::implicit_operand(expression).has_value()) {	if (false) {	^unit_resource_program_test$
+resource-unexposed-value	clang/src/resource_values.cpp	if (scalar && bridge::value_initialization(expression)) {	if (scalar) {	^unit_resource_program_test$
+resource-short-circuit-route	clang/src/resource_values.cpp	            open_ = both ? first->when_true : first->when_false;	            open_ = both ? first->when_false : first->when_true;	^unit_resource_program_test$
+resource-assignment-inside-refused	clang/src/resource_values.cpp	        return std::unexpected(modifies_inside(expression, "an assignment"));	        return value_of(operands[1], depth + 1);	^unit_resource_program_test$
+resource-increment-inside-refused	clang/src/resource_values.cpp	        return std::unexpected(modifies_inside(expression, "an increment or a decrement"));	        return value_of(operands[0], depth + 1);	^unit_resource_program_test$

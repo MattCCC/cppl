@@ -1,0 +1,2 @@
+const-access-reader-calls-writer	clang/src/effect_calls.cpp	(has_implicit_object(callee) && may_write_object(callee))	false	^(e2e|negative)_const_access_paths$
+third-party-effects	clang/src/effect_calls.cpp	if (implementation_entity(callee) || entry_marker(callee)) {	if (clang_Location_isInSystemHeader(clang_getCursorLocation(callee)) != 0 || entry_marker(callee)) {	^negative_third_party_headers$

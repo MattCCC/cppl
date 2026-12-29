@@ -1,0 +1,1 @@
+operand-order-snapshot	clang/src/returning_calls.cpp	if (entry_marker(function)) {	if (false && entry_marker(function)) {	^negative_entry_values_adversarial$

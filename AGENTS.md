@@ -62,7 +62,7 @@ infrastructure to enforce this policy.
 ## Tool routing
 
 Avoid full reads, searches with unbounded output and raw diffs of audit
-`.lock` files and mutation tables (including `scripts/test-mutations.sh`).
+`.lock` files and mutation tables (`scripts/mutations/`).
 Use `bash scripts/cppl-context locks TOPIC` or `mutations TOPIC`, then
 `--detail` with an exact ID. Start diff review with `git diff --stat`
 and inspect relevant hunks in small batches. Keep validation inputs intact.

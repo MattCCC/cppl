@@ -1,0 +1,2 @@
+version-reports-verifier-digest	compiler/driver/src/version.cpp	verifier.bytes = kVerifierSemanticsDigest;	verifier.bytes = {};	^integration_release_metadata$
+version-reports-semantics	compiler/driver/src/version.cpp	line("Verification semantics:", obligations::kVerificationSemanticsVersion);	line("Verification semantics:", "cppl-verification-0");	^integration_release_metadata$

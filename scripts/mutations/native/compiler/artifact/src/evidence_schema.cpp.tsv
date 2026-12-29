@@ -1,0 +1,81 @@
+typed-law-dependency	compiler/artifact/src/evidence_schema.cpp	shape(edge.parts[0], "d" + earlier.identity, 0)	!edge.parts.empty()	^unit_evidence_test$
+law-proof-lemma-identity	compiler/artifact/src/evidence_schema.cpp	shape(step.parts[0], "d" + earlier.identity, 0)	!step.parts.empty()	^unit_evidence_test$
+law-proof-lemma-context	compiler/artifact/src/evidence_schema.cpp	prior[0].parts == ctx && prior[1].parts == given	prior[1].parts == given	^unit_evidence_test$
+law-proof-lemma-premises	compiler/artifact/src/evidence_schema.cpp	== ctx && prior[1].parts == given	== ctx	^unit_evidence_test$
+law-proof-assumption	compiler/artifact/src/evidence_schema.cpp	std::ranges::find(given.parts, law.parts[2]) != given.parts.end()	!given.parts.empty()	^unit_evidence_test$
+law-proof-binder-rebase	compiler/artifact/src/evidence_schema.cpp	premise = detail::rebase(premise, scope, scope + 1);	premise = detail::rebase(premise, scope, scope);	^unit_evidence_test$
+law-proof-antecedent	compiler/artifact/src/evidence_schema.cpp	require(shape(goal, "imp", 2) && given.size() < kDepth	require(goal.parts.size() == 2 && given.size() < kDepth	^unit_evidence_test$
+typed-law-result	compiler/artifact/src/evidence_schema.cpp	apply(prior[2]) == law.parts[2]	apply(prior[2]).tag == law.parts[2].tag	^unit_evidence_test$
+typed-law-level	compiler/artifact/src/evidence_schema.cpp	universe(lookup(formal, index)) == level	universe(lookup(formal, index)).tag == level.tag	^unit_evidence_test$
+typed-law-successor	compiler/artifact/src/evidence_schema.cpp	++level.slot;	++level.slot; ++level.slot;	^unit_evidence_test$
+typed-law-offset	compiler/artifact/src/evidence_schema.cpp	level.slot += sort.slot;	level.slot = sort.slot;	^unit_evidence_test$
+typed-law-depth	compiler/artifact/src/evidence_schema.cpp	out.slot = frame.target + (n.slot - frame.source);	out.slot = n.slot;	^unit_evidence_test$
+typed-law-beta	compiler/artifact/src/evidence_schema.cpp	arguments.emplace(here + i, std::move(out.parts[i]));	arguments.emplace(here + i, std::move(out.parts[out.parts.size() - 1 - i]));	^unit_evidence_test$
+typed-law-capture	compiler/artifact/src/evidence_schema.cpp	n.slot < frame.keep	n.slot <= frame.keep	^unit_evidence_test$
+typed-law-field	compiler/artifact/src/evidence_schema.cpp	a.parts.front() == b.parts.front()	a.parts.size() == b.parts.size()	^e2e_typed_laws$
+typed-law-dictionary	compiler/artifact/src/evidence_schema.cpp	same_structure(formals[i], other)	other.tag == "dict"	^e2e_typed_laws$
+typed-law-guard	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), std::move(fact)}};	(void)fact;	^e2e_typed_laws$
+typed-law-reflection-use	compiler/artifact/src/evidence_schema.cpp	conversions.reflection(fact, context);	(void)context;	^e2e_typed_laws$
+typed-law-reflection-discharge	compiler/artifact/src/evidence_schema.cpp	result = N{"and", 0, {std::move(result), std::move(fact)}};	if (fact.tag != "all") result = N{"and", 0, {std::move(result), std::move(fact)}};	^e2e_typed_laws$
+typed-law-head	compiler/artifact/src/evidence_schema.cpp	a.tag == b.tag && a.slot == b.slot &&	a.tag == b.tag &&	^e2e_typed_laws$
+typed-law-returned-head	compiler/artifact/src/evidence_schema.cpp	first = a.tag == "invoke" ? 1 : 0	first = a.tag == "call" ? 0 : 1	^e2e_typed_laws$
+typed-law-returned-argument	compiler/artifact/src/evidence_schema.cpp	i = first + 1; i < a.parts.size()	i = first + (a.tag == "result_call" ? 2 : 1); i < a.parts.size()	^e2e_typed_laws$
+typed-law-argument	compiler/artifact/src/evidence_schema.cpp	if (a.parts[i] != b.parts[i])	if (a.parts[i] == b.parts[i])	^e2e_typed_laws$
+typed-law-index	compiler/artifact/src/evidence_schema.cpp	apply(from) == to	apply(from).tag == to.tag	^e2e_typed_laws$
+typed-law-finite	compiler/artifact/src/evidence_schema.cpp	shape(n.parts[1], "nat_lit", 0)	n.parts.size() == 2	^e2e_typed_laws$
+typed-law-iff	compiler/artifact/src/evidence_schema.cpp	std::move(ab), std::move(ba)	std::move(ab), truth()	^e2e_typed_laws$
+typed-law-pi-lambda	compiler/artifact/src/evidence_schema.cpp	part == domain, "dependent lambda type mismatch"	part.tag == domain.tag, "dependent lambda type mismatch"	^e2e_typed_laws$
+typed-law-pi-ref	compiler/artifact/src/evidence_schema.cpp	expected == actual[arg.slot]	expected.tag == actual[arg.slot].tag	^e2e_typed_laws$
+typed-law-family-body	compiler/artifact/src/evidence_schema.cpp	require(ordinary(body), "expected a family of value types")	require(!body.tag.empty(), "expected a family of value types")	^e2e_typed_laws$
+typed-law-family-closure	compiler/artifact/src/evidence_schema.cpp	"rigid" : "ref", actual.size()}}, 0);	"rigid" : "ref", actual.size()}}, actual.size());	^e2e_typed_laws$
+typed-law-relation-lookup	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[1], b.parts[1], true));	equality(a.parts[1], a.parts[1], true));	^e2e_typed_laws$
+typed-law-relation-size	compiler/artifact/src/evidence_schema.cpp	positive && (a.tag == "size" || a.tag == "at")	(a.tag == "size" || (positive && a.tag == "at"))	^e2e_typed_laws$
+typed-law-component-scope	compiler/artifact/src/evidence_schema.cpp	bind_sort(from.slot, open_domain(to, {}, actual.size()));	bind_sort(from.slot, to);	^unit_evidence_test$
+typed-law-component-arity	compiler/artifact/src/evidence_schema.cpp	signature.parts.size() == from.parts.size()	signature.parts.size() >= from.parts.size()	^unit_evidence_test$
+typed-law-component-kind	compiler/artifact/src/evidence_schema.cpp	actual[arg.slot].tag == "pi"	actual[arg.slot].tag != "integer"	^unit_evidence_test$
+typed-law-component-pair	compiler/artifact/src/evidence_schema.cpp	from.tag == "sigma" && to.tag == "sigma"	from.tag == "sigma" && to.tag == "pi"	^unit_evidence_test$
+typed-law-component-result	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], signature.parts[i]);	if (i + 1 < from.parts.size()) infer_component(from.parts[i], signature.parts[i]);	^unit_evidence_test$
+typed-law-component-pi	compiler/artifact/src/evidence_schema.cpp	infer_components(from, actual[arg.slot]);	if (from.parts.empty()) infer_components(from, actual[arg.slot]);	^unit_evidence_test$
+typed-law-component-lambda	compiler/artifact/src/evidence_schema.cpp	infer_components(from, signature);	if (signature.parts.empty()) infer_components(from, signature);	^e2e_typed_laws$
+typed-law-component-fiber	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], to.parts[i]);	infer_component(from.parts[i], to);	^e2e_typed_laws$
+typed-law-infer-family	compiler/artifact/src/evidence_schema.cpp	infer_component(from.parts[i], to.parts[i]);	if (from.parts[i].tag == "rigid") infer_component(from.parts[i], to.parts[i]);	^unit_evidence_test$
+typed-law-mixed-variant	compiler/artifact/src/evidence_schema.cpp	numeric && law.slot == 1	numeric && law.slot >= 1	^unit_evidence_test$
+typed-law-vector-interleave	compiler/artifact/src/evidence_schema.cpp	!value || !fixed || binder.tag == "sort"	!value || !fixed	^e2e_typed_laws$
+typed-law-ordered-index	compiler/artifact/src/evidence_schema.cpp	substitution.apply(inputs) == outputs	substitution.apply(inputs).parts.size() == outputs.parts.size()	^e2e_typed_laws$
+typed-law-ordered-result	compiler/artifact/src/evidence_schema.cpp	value_level(body, index.parts) == from.parts.back()	value_level(body, index.parts).tag == from.parts.back().tag	^e2e_typed_laws$
+typed-law-decision-yes	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[1], b, true)	equality(a.parts[2], b, true)	^e2e_typed_laws$
+typed-law-decision-no	compiler/artifact/src/evidence_schema.cpp	equality(a.parts[2], b, true)	equality(a.parts[1], b, true)	^e2e_typed_laws$
+typed-law-decision-guard	compiler/artifact/src/evidence_schema.cpp	P::implication(std::move(guard), P::falsity())	std::move(guard)	^e2e_typed_laws$
+typed-law-decision-version	compiler/artifact/src/evidence_schema.cpp	law.tag == "law" && law.slot == 1	law.tag == "law" && law.slot >= 1	^unit_evidence_test$
+typed-law-symbolic-mode	compiler/artifact/src/evidence_schema.cpp	!numeric && !decisions	!numeric	^unit_evidence_test$
+typed-law-infer-sequence	compiler/artifact/src/evidence_schema.cpp	shape(from, "seq", 1)	shape(from, "seq", 0)	^unit_evidence_test$
+typed-law-infer-length	compiler/artifact/src/evidence_schema.cpp	shape(from, "sized", 2)	shape(from, "sized", 1)	^unit_evidence_test$
+typed-law-infer-key	compiler/artifact/src/evidence_schema.cpp	shape(from, "map", 2)	shape(from, "map", 1)	^unit_evidence_test$
+typed-law-indexed-op-infer	compiler/artifact/src/evidence_schema.cpp	from.tag == "fn" && to.tag == "fn"	from.tag == "fn" && to.tag == "pi"	^e2e_typed_laws$
+typed-law-symbolic-scope	compiler/artifact/src/evidence_schema.cpp	{slot, slot + 1, slot, nullptr}	{slot, slot + 1, slot + 1, nullptr}	^unit_evidence_test$
+typed-law-decision-original	compiler/artifact/src/evidence_schema.cpp	reduction.decisions = mode.decisions;	reduction.decisions = true;	^unit_evidence_test$
+typed-law-polarity	compiler/artifact/src/evidence_schema.cpp	if (positive && a.tag == b.tag && a.slot == b.slot &&	if ((positive || a.tag == "call") && a.tag == b.tag && a.slot == b.slot &&	^e2e_typed_laws$
+typed-law-stated-premise	compiler/artifact/src/evidence_schema.cpp	reduction.state(hypothesis);	static_cast<void>(hypothesis);	^unit_evidence_test$
+typed-law-stated-type	compiler/artifact/src/evidence_schema.cpp	reduction.state(guard);	static_cast<void>(guard);	^unit_evidence_test$
+typed-law-stated-conclusion	compiler/artifact/src/evidence_schema.cpp	if (assumption.tag == "imp")	if (assumption.tag == "imp" && assumption.parts.empty())	^unit_evidence_test$
+typed-law-stated-antecedent	compiler/artifact/src/evidence_schema.cpp	if (assumption.tag == "imp")	if (assumption.tag == "imp" && (state(assumption.parts[0]), true))	^unit_evidence_test$
+typed-law-stated-conjunct	compiler/artifact/src/evidence_schema.cpp	assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff"	assumption.tag == "or" || assumption.tag == "iff"	^e2e_math_stated_equations$
+typed-law-stated-case	compiler/artifact/src/evidence_schema.cpp	assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff"	assumption.tag == "and" || assumption.tag == "iff"	^unit_evidence_test$
+typed-law-stated-side	compiler/artifact/src/evidence_schema.cpp	assumption.tag == "and" || assumption.tag == "or" || assumption.tag == "iff"	assumption.tag == "and" || assumption.tag == "or"	^unit_evidence_test$
+typed-law-stated-index	compiler/artifact/src/evidence_schema.cpp	if (carriers(*a, *b)) {	if (carriers(*a, *b) && open == false) {	^e2e_math_stated_equations$
+typed-law-stated-constructor	compiler/artifact/src/evidence_schema.cpp	a->tag == "ctor" && b->tag == "ctor" && a->slot == b->slot	a->tag == "ctor" && b->tag == "ctor" && a->slot != b->slot	^e2e_math_stated_equations$
+typed-law-stated-lifted	compiler/artifact/src/evidence_schema.cpp	} else if (a->tag == "down")	} else if (a->tag == "down" && open == false)	^e2e_math_stated_equations$
+typed-law-stated-lifted-turned	compiler/artifact/src/evidence_schema.cpp	else if (b->tag == "down")	else if (b->tag == "down" && open == false)	^e2e_math_stated_equations$
+typed-law-stated-direction	compiler/artifact/src/evidence_schema.cpp	stated.push_back(encode_schema(directed(*a, *b)));	stated.push_back(encode_schema(N{"eq", 0, {*a, *b}}));	^unit_evidence_test$
+typed-law-stated-by-none	compiler/artifact/src/evidence_schema.cpp	std::ranges::find(stated, encode_schema(equation)) == stated.end()	stated.empty()	^unit_evidence_test$
+typed-law-stated-itself	compiler/artifact/src/evidence_schema.cpp	return P::disjunction(atom(equation), std::move(condition));	return condition;	^unit_evidence_test$
+typed-law-stated-congruence	compiler/artifact/src/evidence_schema.cpp	return P::disjunction(atom(equation), std::move(condition));	return atom(equation);	^unit_evidence_test$
+typed-law-stated-force	compiler/artifact/src/evidence_schema.cpp	state(antecedent);	static_cast<void>(antecedent);	^unit_evidence_test$
+typed-law-stated-scope	compiler/artifact/src/evidence_schema.cpp	stated.resize(scope);	static_cast<void>(scope);	^unit_evidence_test$
+typed-law-stated-arms	compiler/artifact/src/evidence_schema.cpp	return sufficient(a, b, std::move(arms));	return arms;	^unit_evidence_test$
+typed-law-stated-read	compiler/artifact/src/evidence_schema.cpp	return sufficient(a, b, std::move(carrier));	return carrier;	^unit_evidence_test$
+typed-law-stated-call	compiler/artifact/src/evidence_schema.cpp	return sufficient(a, b, std::move(out));	return out;	^unit_evidence_test$
+typed-index-value-path	compiler/artifact/src/evidence_schema.cpp	relations.path(N{"value", 0, {a}}, N{"value", 0, {b}})	relations.path(N{"value", 0, {a}}, N{"value", 0, {a}})	^(unit_evidence_test|e2e_typed_laws)$
+construction-segment-size	compiler/artifact/src/evidence_schema.cpp	substitution.lengths.emplace(index, detail::sequence_total(value));	substitution.lengths.emplace(index, N{"nat_lit"});	^e2e_math_sequence_algebra$
+terminal-edge-dispatch	compiler/artifact/src/evidence_schema.cpp	const bool terminal = detail::terminal_edge(law.parts[3]);	const bool terminal = false;	^unit_evidence_test$
+quotient-reading-of-a-certificate	compiler/artifact/src/evidence_schema.cpp	read ? read->computed : std::set<std::size_t>{});	read ? read->computed : std::set<std::size_t>{1});	^unit_quotient_reader_test$

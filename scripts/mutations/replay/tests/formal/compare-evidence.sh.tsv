@@ -1,0 +1,1 @@
+replay-report-count	tests/formal/compare-evidence.sh	if ($0 != summary) bad=1	if (0) bad=1	^formal_coq_adapter_protocol$

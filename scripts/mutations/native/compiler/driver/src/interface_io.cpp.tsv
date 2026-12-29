@@ -1,0 +1,21 @@
+taken-symbols-imported	compiler/driver/src/interface_io.cpp	if (owned.owner == clangbridge::SymbolOwner::Program) {	if (true || owned.owner == clangbridge::SymbolOwner::Program) {	^negative_taken_symbols$
+xtu-compiler-version-compared	compiler/driver/src/interface_io.cpp	if (recorded.compiler != current.compiler) {	if (false) {	^negative_cross_tu$
+xtu-models-known	compiler/driver/src/interface_io.cpp	unusable = unknown_model(*recorded);	unusable = std::nullopt; (void)&unknown_model;	^negative_cross_tu$
+xtu-configuration-compared	compiler/driver/src/interface_io.cpp	std::optional<std::string> unusable = configuration_difference(recorded->configuration, configuration);	std::optional<std::string> unusable = false ? configuration_difference(recorded->configuration, configuration) : std::nullopt;	^negative_cross_tu$
+xtu-stale-sources	compiler/driver/src/interface_io.cpp	if (std::optional<std::string> stale = stale_source(*recorded, digests)) {	if (std::optional<std::string> stale = (false ? stale_source(*recorded, digests) : std::nullopt)) {	^negative_cross_tu$
+xtu-dependencies-imported	compiler/driver/src/interface_io.cpp	return found == accepted.end() || !(found->second.identity == d.entry);	return false && (found == accepted.end() || !(found->second.identity == d.entry));	^negative_cross_tu$
+xtu-conflicting-records	compiler/driver/src/interface_io.cpp	if (added || existing->second.identity == imported.identity) {	if (true) {	^negative_cross_tu$
+xtu-withdrawn-on-failure	compiler/driver/src/interface_io.cpp	    std::filesystem::remove(path, error);	    (void)path;	^negative_cross_tu$
+xtu-withdraw-only-interfaces	compiler/driver/src/interface_io.cpp	if (first != std::string(artifact::kMagic) + " ") {	if (false && first != std::string(artifact::kMagic) + " ") {	^negative_cross_tu$
+xtu-semantics-compared	compiler/driver/src/interface_io.cpp	if (recorded.semantics != current.semantics) {	if (false) {	^negative_cross_tu$
+xtu-verifier-digest-compared	compiler/driver/src/interface_io.cpp	if (!(recorded.verifier == current.verifier)) {	if (false) {	^negative_cross_tu$
+xtu-refusal-escapes-source	compiler/driver/src/interface_io.cpp	const std::string shown = artifact::displayed(file.path);	const std::string shown = file.path;	^negative_cross_tu$
+xtu-refusal-escapes-unit	compiler/driver/src/interface_io.cpp	"rebuild '" + artifact::displayed(recorded->unit) +	"rebuild '" + recorded->unit +	^negative_cross_tu$
+xtu-refusal-escapes-conflict	compiler/driver/src/interface_io.cpp	"' record different contracts for '" + artifact::displayed(entry.name) + "'",	"' record different contracts for '" + entry.name + "'",	^negative_cross_tu$
+xtu-refusal-escapes-dependency	compiler/driver/src/interface_io.cpp	artifact::displayed(broken->symbol)	broken->symbol	^negative_cross_tu$
+apple-deployment-identity	compiler/driver/src/interface_io.cpp	configuration.target = std::move(deployment->triple);	configuration.target = std::move(triple);	^negative_objective_cpp_interfaces$
+xtu-files-read-own-rule	compiler/driver/src/interface_io.cpp	if (argument == "-MF" || argument == "-MT" || argument == "-MQ" || argument == "-MJ") {	if (false) {	^negative_cross_tu$
+driver-handed-rule-of-the-interface	compiler/driver/src/interface_io.cpp	const std::vector<std::string> given = without_handed_rule(arguments);	const std::vector<std::string>& given = arguments;	^integration_handed_options$
+objc-interface-identity	compiler/driver/src/interface_io.cpp	configuration.language = mode->identity();	configuration.language = mode->name();	^negative_objective_cpp_interfaces$
+interface-abi-compare	compiler/driver/src/interface_io.cpp	if (!same_target_abi(recorded, current))	if (false && !same_target_abi(recorded, current))	^negative_analysis_target$
+math-exchange-omitted-imported	compiler/driver/src/interface_io.cpp	imports.omitted.push_back(obligations::OmittedLaw{path, name});	(void)name;	^e2e_typed_law_exchange$

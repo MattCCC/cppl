@@ -1,0 +1,6 @@
+collection-index-cast	clang/src/collection_types.cpp	result.operation = conversion->written ? Op::Cast : Op::Convert;	result.operation = Op::Convert;	^e2e_integer_domains$
+written-type-collection-markers	clang/src/collection_types.cpp	bridge::written_children_of(owner)	children_of(owner)	^e2e_integer_domains$|^negative_integer_domains$
+collection-element-reference	clang/src/collection_types.cpp	if (argument_kind == CXType_LValueReference || argument_kind == CXType_RValueReference)	if (argument_kind == CXType_RValueReference)	^negative_integer_domains_adversarial$
+collection-index-conversion	clang/src/collection_types.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
+collection-index-shift-direction	clang/src/collection_types.cpp	Op::ShiftLeftCxx20 : Op::ShiftLeft;	Op::ShiftRightCxx20 : Op::ShiftRight;	^e2e_integer_domains$|^negative_integer_domains_adversarial$
+index-constant-scope	clang/src/collection_types.cpp	refinement_indices::Budget budget{.scope = &scope.refinements};	refinement_indices::Budget budget;	^negative_integer_domains_adversarial$

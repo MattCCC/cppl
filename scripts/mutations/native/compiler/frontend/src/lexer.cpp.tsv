@@ -1,0 +1,20 @@
+lexer-records-directives	compiler/frontend/src/lexer.cpp	directives_.push_back(Directive{source::ByteSpan{offset_, cursor - offset_}, is_marker});	(void)is_marker;	^(unit_projection_test|e2e_erasure_directives)$
+header-directive-digraph	compiler/frontend/src/lexer.cpp	directive.substr(hash).starts_with("%:") ? 2 : 1	false ? 2 : 1	^unit_lexer_test$
+header-directive-join	compiler/frontend/src/lexer.cpp	return joined_lines(directive.substr(start), false, nullptr);	return std::string(directive.substr(start));	^unit_lexer_test$
+header-directive-space	compiler/frontend/src/lexer.cpp	while (end > offset_ && is_horizontal_space(text_[end - 1]))	while (false && end > offset_ && is_horizontal_space(text_[end - 1]))	^unit_lexer_test$
+marker-octal-bytes	compiler/frontend/src/lexer.cpp	value = value * 8 +	value = value * 10 +	^unit_lexer_test$
+marker-octal-width	compiler/frontend/src/lexer.cpp	next - cursor < 3	next - cursor < 4	^unit_lexer_test$
+marker-byte-range	compiler/frontend/src/lexer.cpp	if (value > 255)	if (false && value > 255)	^unit_lexer_test$
+marker-control-character	compiler/frontend/src/lexer.cpp	return bytes[position];	return position == 0 ? bytes[position] : escaped;	^unit_lexer_test$
+digraph-as-written	compiler/frontend/src/lexer.cpp	token.text = primary_spelling(token.text);	static_cast<void>(primary_spelling(token.text));	^unit_lexer_test$|^negative_openmp_variants$
+digraph-before-a-scope	compiler/frontend/src/lexer.cpp	if (text.starts_with("<::") && 	if (false && text.starts_with("<::") && 	^unit_lexer_test$
+domain-conditional-argument	compiler/frontend/src/lexer.cpp	kind.is_identifier("if") || kind.is_identifier("elif")	kind.is_identifier("elif")	^(unit_lexer_test|negative_integer_domains)$
+domain-header-name	compiler/frontend/src/lexer.cpp	if (direct || query) {	if (direct && query) {	^(unit_lexer_test|e2e_integer_domains|negative_integer_domains)$
+domain-embed-arguments	compiler/frontend/src/lexer.cpp	kind.is_identifier("embed") || kind.is_identifier("pragma")	kind.is_identifier("pragma")	^unit_lexer_test$
+domain-trigraph-splice	compiler/frontend/src/lexer.cpp	if (trigraphs && current == '?'	if (false && trigraphs && current == '?'	^(unit_lexer_test|negative_integer_domains)$
+domain-splice	compiler/frontend/src/lexer.cpp	&& is_horizontal_space(text[end]))	&& false && is_horizontal_space(text[end]))	^(unit_lexer_test|negative_integer_domains)$
+directive-spliced-lines	compiler/frontend/src/lexer.cpp	while (!is_marker && cursor < text_.size() && cursor > offset_ &&	while (false && cursor < text_.size() && cursor > offset_ &&	^unit_lexer_test$|^formatter_test$
+domain-only-spliced	compiler/frontend/src/lexer.cpp	if (rest.starts_with('\\') || rest.starts_with(R"(??/)"))	if (rest.starts_with(R"(??/)"))	^unit_lexer_test$
+domain-only-spliced-trigraph	compiler/frontend/src/lexer.cpp	if (rest.starts_with('\\') || rest.starts_with(R"(??/)"))	if (rest.starts_with('\\'))	^unit_lexer_test$
+lexer-longest-punctuator	compiler/frontend/src/lexer.cpp	return punctuator.size();	return std::size_t{2};	^unit_lexer_test$
+lexer-raw-literal	compiler/frontend/src/lexer.cpp	constexpr std::string_view kFirst = "\"'uULR";	constexpr std::string_view kFirst = "\"'uUL";	^unit_lexer_test$

@@ -1,0 +1,15 @@
+float-bridge-divisor-owed	compiler/obligations/src/float_definedness.cpp	return {Definedness::FloatDivisor, Definedness::FloatRange};	return {Definedness::FloatRange};	^negative_floating_values$
+float-bridge-divisor-condition	compiler/obligations/src/float_definedness.cpp	operands[1].second, zero), false);	operands[1].second, zero), true);	^e2e_floating_values$|^negative_floating_values$
+float-bridge-divisor-zero	compiler/obligations/src/float_definedness.cpp	const kernel::Term zero = kernel::Term::float_literal(format_of(operand_type), 0);	const kernel::Term zero = kernel::Term::float_literal(format_of(operand_type), 1);	^negative_floating_values$
+float-bridge-range-arithmetic	compiler/obligations/src/float_definedness.cpp	        case Op::Neg:	        case Op::Neg: return {};	^negative_floating_values$
+float-bridge-range-infinite	compiler/obligations/src/float_definedness.cpp	kernel::Term infinite = only_from(kernel::FloatOp::IsInf, *result_type, *result, operands);	kernel::Term infinite = bit(1);	^negative_floating_values$
+float-bridge-range-invalid	compiler/obligations/src/float_definedness.cpp	kernel::Term invalid = only_from(kernel::FloatOp::IsNan, *result_type, *result, operands);	kernel::Term invalid = bit(1);	^negative_floating_values$
+float-bridge-range-result	compiler/obligations/src/float_definedness.cpp	return select(classify(op, result_type, result), std::move(inherited), bit(1));	return select(classify(op, result_type, result), bit(1), bit(1));	^negative_floating_values$
+float-bridge-truncation-owed	compiler/obligations/src/float_definedness.cpp	return {Definedness::FloatTruncation};	return {};	^negative_floating_values$
+float-bridge-narrowing-owed	compiler/obligations/src/float_definedness.cpp	to->width < from->width	to->width > from->width	^negative_floating_values$
+float-bridge-truncation-top	compiler/obligations/src/float_definedness.cpp	const unsigned top = integer.is_signed ? integer.width - 1U : integer.width;	const unsigned top = integer.width;	^negative_floating_values$
+float-bridge-truncation-upper	compiler/obligations/src/float_definedness.cpp	kernel::Term upper = compare(kernel::FloatOp::FLt, operand_type, value,	kernel::Term upper = compare(kernel::FloatOp::FLe, operand_type, value,	^negative_floating_values$
+float-bridge-truncation-signed-least	compiler/obligations/src/float_definedness.cpp	encoding(format, true, top, top)), value);	encoding(format, true, top, 0)), value);	^e2e_floating_values$
+float-bridge-truncation-unsigned-least	compiler/obligations/src/float_definedness.cpp	encoding(format, true, 0, 0)), value);	encoding(format, true, 1, 0)), value);	^negative_floating_values$
+float-bridge-truncation-wide-least	compiler/obligations/src/float_definedness.cpp	lower_bound = compare(kernel::FloatOp::FLe, operand_type,	lower_bound = compare(kernel::FloatOp::FLt, operand_type,	^e2e_floating_values$
+float-bridge-truncation-offset	compiler/obligations/src/float_definedness.cpp	bits |= std::uint64_t{1} << (fraction_bits - offset);	bits |= std::uint64_t{0} << (fraction_bits - offset);	^e2e_floating_values$

@@ -1,0 +1,6 @@
+receiver-call-order	clang/src/receiver_steps.cpp	std::ranges::reverse(chain.calls);	(void)chain.calls.size();	^e2e_operator_calls$
+receiver-execute-all	clang/src/receiver_steps.cpp	return self(self, index + 1, after);	return self(self, calls.size(), after);	^e2e_operator_calls$
+receiver-resolved-field	clang/src/receiver_steps.cpp	PlaceStep::Kind::Field, *field	PlaceStep::Kind::Field, 0u	^e2e_operator_calls$
+receiver-early-return	clang/src/receiver_steps.cpp	!std::ranges::all_of(body, direct_update)	(false && !std::ranges::all_of(body, direct_update))	^negative_operator_calls$
+receiver-verified-definition	clang/src/receiver_steps.cpp	!std::ranges::contains(*signature.verified, physical_offset(definition))	false	^negative_operator_calls$
+receiver-identity	clang/src/receiver_steps.cpp	operand.size() == 1	operand.size() == 2	^e2e_operator_calls$

@@ -1,0 +1,7 @@
+unending-loop-one-step-link	compiler/driver/src/one_step_link.cpp	replaced.emplace(alone.positional.front(), runtime->second);	replaced.emplace(alone.positional.front(), RuntimeProgram{runtime->second.path, false});	^e2e_unending_loops$
+driver-sdk-target-of-a-checked-link	compiler/driver/src/one_step_link.cpp	compile_arguments(alone, replaced, overlay, target);	compile_arguments(alone, replaced, overlay, target.empty() ? target : "wasm32");	^integration_sdk_options$
+one-step-link-object	compiler/driver/src/one_step_link.cpp	linked[index] = object.string();	linked[index] = given;	^e2e_one_step_link$
+one-step-response-file	compiler/driver/src/one_step_link.cpp	if (const std::optional<std::string> file = response_file(options)) {	if (const std::optional<std::string> file = response_file(options); false && file) {	^negative_one_step_link$
+one-step-saved-object	compiler/driver/src/one_step_link.cpp	return saved_objects_problem(options);	(void)saved_objects_problem(options); return std::nullopt;	^negative_one_step_link$
+one-step-output-spelling	compiler/driver/src/one_step_link.cpp	if (auto problem = output_spelling_problem(options)) {	if (auto problem = output_spelling_problem(options); false && problem) {	^negative_one_step_link$
+one-step-binding-refused	compiler/driver/src/one_step_link.cpp	if (!binding.has_value()) {	if (!binding.has_value()) { return 0;	^negative_one_step_link$

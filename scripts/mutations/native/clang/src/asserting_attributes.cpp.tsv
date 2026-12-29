@@ -1,0 +1,10 @@
+asserting-attribute-type	clang/src/asserting_attributes.cpp	.ends_with("__attribute__((noreturn))")	.starts_with("__attribute__((noreturn))")	^negative_verified_functions$
+assumed-storage-restrict-object	clang/src/asserting_attributes.cpp	if (restrict_qualified(declaration) || 	if (	^negative_assumed_storage$
+assumed-storage-restrict-parameter	clang/src/asserting_attributes.cpp	 || std::ranges::any_of(parameters_of(declaration), restrict_qualified)	 || false	^negative_assumed_storage$
+assumed-storage-signature	clang/src/asserting_attributes.cpp	name.has_value() ? std::nullopt : assumed_alignment(clang_getCursorType(declaration));	std::nullopt;	^negative_assumed_storage$
+asserting-attribute-const	clang/src/asserting_attributes.cpp	result = "const";	result.reset();	^negative_verified_functions$
+asserting-attribute-pure	clang/src/asserting_attributes.cpp	result = "pure";	result.reset();	^negative_verified_functions$
+asserting-attribute-named	clang/src/asserting_attributes.cpp	if (std::ranges::find(kAsserting, name) != kAsserting.end()) {	if (false && std::ranges::find(kAsserting, name) != kAsserting.end()) {	^negative_verified_functions$
+asserting-attribute-parameter	clang/src/asserting_attributes.cpp	if (kind == CXCursor_ParmDecl) {	if (false && kind == CXCursor_ParmDecl) {	^negative_verified_functions$
+asserting-attribute-closure	clang/src/asserting_attributes.cpp	const bool closure = 	const bool closure = false && 	^negative_verified_functions$
+attribute-cleanup	clang/src/asserting_attributes.cpp	if (kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	if (false && kind == CXCursor_UnexposedAttr && attribute_name(cursor) == "cleanup") {	^negative_verified_functions$

@@ -1,0 +1,8 @@
+library-entity-named-instantiation	clang/src/implementation_entities.cpp	*static_cast<bool*>(data) = true;	*static_cast<bool*>(data) = false;	^negative_own_specializations$
+library-entity-definition	clang/src/implementation_entities.cpp	return implementation_entity(definition_of(pattern));	return implementation_entity(pattern);	^negative_own_specializations$
+implementation-any-namespace	clang/src/implementation_entities.cpp	return in_namespace ? implementation_namespace(outermost) : reserved_name(outermost);	return in_namespace || reserved_name(outermost);	^negative_third_party_headers$
+implementation-global-scope	clang/src/implementation_entities.cpp	return in_namespace ? implementation_namespace(outermost) : reserved_name(outermost);	return !in_namespace || implementation_namespace(outermost);	^negative_third_party_headers$
+implementation-specialized-for	clang/src/implementation_entities.cpp	if (!names_implementation_alone(identity, function && !member)) {	if (false && !names_implementation_alone(identity, function && !member)) {	^negative_third_party_headers$
+implementation-parameter-names	clang/src/implementation_entities.cpp	reserved_name(take(clang_getCursorSpelling(child)));	true;	^negative_third_party_headers$
+implementation-instantiated-from	clang/src/implementation_entities.cpp	return implementation_entity(definition_of(pattern));	return true;	^negative_third_party_headers$
+implementation-friend-of	clang/src/implementation_entities.cpp	scope = declares_class(inside) ? inside : clang_getCursorSemanticParent(scope);	scope = declares_class(inside) && false ? inside : clang_getCursorSemanticParent(scope);	^negative_third_party_headers$

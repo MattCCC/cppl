@@ -1,0 +1,10 @@
+math-statement-owed-antecedent	compiler/driver/src/math_proof_statements.cpp	while (!wanted(result) && binary(result, "==>")) {	while (false && !wanted(result) && binary(result, "==>")) {	^e2e_math_proof_statements$
+math-statement-rewrite-occurs	compiler/driver/src/math_proof_statements.cpp	check(count != 0, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-transport-antecedent	compiler/driver/src/math_proof_statements.cpp	if (to && from) {	if (false && to && from) {	^e2e_math_proof_statements$
+math-statement-case-twice	compiler/driver/src/math_proof_statements.cpp	check(slot == nullptr, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-case-missing	compiler/driver/src/math_proof_statements.cpp	check(arms[k] != nullptr, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-case-arity	compiler/driver/src/math_proof_statements.cpp	check(arm.omitted || arm.binders.size() == fields, law,	check(true, law,	^e2e_math_proof_statements$
+math-statement-components-count	compiler/driver/src/math_proof_statements.cpp	check(arm.binders.size() == count, law,	check(true, law,	^e2e_math_proof_statements$
+math-instance-accepted	compiler/driver/src/math_proof_statements.cpp	if (!proposed || !proposed->acceptance)	if (!proposed)	^e2e_collection_terms$
+math-cases-bool	compiler/driver/src/math_proof_statements.cpp	read(frame, {subject}).types.at(0).tag == "boolean")	read(frame, {subject}).types.at(0).tag == "bool")	^e2e_math_proof_bool_cases$
+math-decompose-arm	compiler/driver/src/math_proof_statements.cpp	check(statement.arms.size() == 1 && statement.arms[0].spelling == "components", law,	check(statement.arms.size() == 1, law,	^e2e_math_proof_grammar$

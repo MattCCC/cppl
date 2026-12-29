@@ -1,0 +1,24 @@
+proof-instantiation-later-definition	clang/src/proof_instantiation.cpp	if (at && use < *at)	if (false && at && use < *at)	^negative_proof_instantiation$
+proof-instantiation-concept-lookup	clang/src/proof_instantiation.cpp	if (in_concept)	if (false && in_concept)	^negative_proof_instantiation$
+proof-instantiation-library-later	clang/src/proof_instantiation.cpp	if (found.position > use) {	if (false && found.position > use) {	^negative_proof_instantiation$
+proof-instantiation-library-earlier	clang/src/proof_instantiation.cpp	if (found.position > use) {	if (true || found.position > use) {	^negative_proof_instantiation$
+proof-instantiation-library-named	clang/src/proof_instantiation.cpp	if (kind == CXCursor_TemplateRef && looks_up(clang_getCursorReferenced(cursor), 0))	if (false && kind == CXCursor_TemplateRef && looks_up(clang_getCursorReferenced(cursor), 0))	^negative_proof_instantiation$
+proof-instantiation-library-alias	clang/src/proof_instantiation.cpp	handed_to_library(clang_getCursorType(clang_getCursorReferenced(cursor)), 0, seen), *at));	std::optional<CXCursor>{}, *at));	^negative_proof_instantiation$
+proof-instantiation-library-call	clang/src/proof_instantiation.cpp	check_library_reference(cursor, named, *at);	static_cast<void>(named);	^negative_proof_instantiation$
+proof-instantiation-library-using	clang/src/proof_instantiation.cpp	if (const std::string name = spelling(cursor); library_lookup_name(name))	if (const std::string name = spelling(cursor); false && library_lookup_name(name))	^negative_proof_instantiation$
+proof-instantiation-library-first-declaration	clang/src/proof_instantiation.cpp	found_.try_emplace(key, Found{at.value_or(std::string::npos), function});	found_.insert_or_assign(key, Found{at.value_or(std::string::npos), function});	^negative_proof_instantiation$
+proof-instantiation-library-modeled	clang/src/proof_instantiation.cpp	return !modeled_template(declaration);	return !modeled_template(declaration) || true;	^negative_proof_instantiation$
+proof-instantiation-library-member	clang/src/proof_instantiation.cpp	if (is_record(kind_of(scope)) && declared_with_class(referenced) &&	if (false && is_record(kind_of(scope)) && declared_with_class(referenced) &&	^negative_proof_instantiation$
+proof-instantiation-library-computed	clang/src/proof_instantiation.cpp	if (kind == CXCursor_FieldDecl)	if (kind == CXCursor_FieldDecl || kind == CXCursor_CXXMethod)	^negative_proof_instantiation$
+proof-instantiation-library-held	clang/src/proof_instantiation.cpp	return looks_up_[key] = search.found;	return looks_up_[key] = false;	^negative_proof_instantiation$
+proof-instantiation-candidates	clang/src/proof_instantiation.cpp	if (kind_of(function) == CXCursor_FunctionTemplate) {	if (false && kind_of(function) == CXCursor_FunctionTemplate) {	^negative_proof_instantiation$
+proof-instantiation-operators	clang/src/proof_instantiation.cpp	report(expression, namespace_candidates(is_operator_name));	(void)expression;	^negative_proof_instantiation$
+proof-instantiation-specializations	clang/src/proof_instantiation.cpp	checker.walk_specialization(specialization);	(void)specialization;	^negative_proof_instantiation$
+proof-instantiation-restated-parameters	clang/src/proof_instantiation.cpp	if (defined || passing == CXType_LValueReference || passing == CXType_RValueReference) {	if (true || defined || passing == CXType_LValueReference || passing == CXType_RValueReference) {	^negative_proof_instantiation$
+module-export-proof-text	clang/src/proof_instantiation.cpp	if (kind_of(root) == CXCursor_TranslationUnit) {	if (false && kind_of(root) == CXCursor_TranslationUnit) {	^negative_module_exports$
+split-helper-instantiates-nothing	clang/src/proof_instantiation.cpp	if (!matches(name) || generated_name(name)) {	if (!matches(name)) {	^e2e_case_split$
+third-party-candidates	clang/src/proof_instantiation.cpp	if (clang_isDeclaration(kind) == 0 || implementation_entity(cursor)) {	if (clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) != 0) {	^negative_third_party_headers$
+entry-values-marker-instantiates-nothing	clang/src/proof_instantiation.cpp	if (entry_marker(declaration) || 	if ((false && entry_marker(declaration)) || 	^(e2e|negative)_entry_values$
+mathematical-observation-instantiates-nothing	clang/src/proof_instantiation.cpp	|| mathematical_namespace(declaration)) {	|| (false && mathematical_namespace(declaration))) {	^e2e_integer_domains$
+mathematical-observation-not-a-candidate	clang/src/proof_instantiation.cpp	&& !mathematical_namespace(cursor)) {	&& (true || !mathematical_namespace(cursor))) {	^e2e_integer_domains$
+entry-values-marker-not-a-candidate	clang/src/proof_instantiation.cpp	!self.generated_name(name) && !entry_marker(cursor)	!self.generated_name(name) && (true || !entry_marker(cursor))	^(e2e|negative)_entry_values$

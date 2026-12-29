@@ -1,0 +1,2 @@
+replay-literal	tools/formal/replay_limits.ml	check_magnitude width x;	();	^formal_coq_resource_limits$
+replay-coefficient	tools/formal/replay_limits.ml	check_magnitude modulus x;	();	^formal_coq_resource_limits$

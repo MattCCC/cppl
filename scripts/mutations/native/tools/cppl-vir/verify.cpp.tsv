@@ -1,0 +1,11 @@
+vir-archive-report-digest	tools/cppl-vir/verify.cpp	output.set("virDigest", vir_digest->to_hex())	output.set("virDigest", fingerprint(submission.document))	^e2e_vir_interchange$
+vir-instance-binding	tools/cppl-vir/verify.cpp	candidate = std::move(evidence->proof);	candidate = std::nullopt;	^e2e_vir_interchange$
+vir-binding-evidence	tools/cppl-vir/verify.cpp	!evidence || *evidence != text	!evidence || evidence->empty()	^vir_native_binding$
+vir-wire-source-recheck	tools/cppl-vir/verify.cpp	detail::require(checked.passed(),	detail::require(true,	^e2e_vir_interchange$
+vir-wire-proof-subject	tools/cppl-vir/verify.cpp	evidence->subject != source	evidence->subject.empty()	^e2e_vir_interchange$
+vir-wire-proof-statement	tools/cppl-vir/verify.cpp	evidence->id != statement(program, obligation)	evidence->id.empty()	^e2e_vir_interchange$
+vir-wire-proof-recheck	tools/cppl-vir/verify.cpp	!kernel::check(program.context, obligation.goal, evidence->proof, kernel::CoreLimits{})	false	^e2e_vir_interchange$
+vir-wire-claim-premises	tools/cppl-vir/verify.cpp	premises(claim.premises)	Array{}	^e2e_vir_interchange$
+vir-wire-origin-label	tools/cppl-vir/verify.cpp	{"sourceCorrespondence", "UNVERIFIED"}	{"sourceCorrespondence", "PROVEN"}	^e2e_vir_interchange$
+vir-wire-law-edge	tools/cppl-vir/verify.cpp	dependencies.emplace_back(from->second)	dependencies.emplace_back(claim.subject)	^e2e_vir_interchange$
+vir-wire-contract-edge	tools/cppl-vir/verify.cpp	dependencies.emplace_back(use.name)	dependencies.emplace_back(use.name + "/other")	^e2e_vir_interchange$

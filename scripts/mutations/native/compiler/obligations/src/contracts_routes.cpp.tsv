@@ -1,0 +1,2 @@
+conditional-local-decided	compiler/obligations/src/contracts_routes.cpp	arm.push_back(Step{&choice->operands[0], nullptr, taken, &binding, &denoted});	arm.push_back(Step{&choice->operands[0], nullptr, taken});	^e2e_conditional_locals$
+selection-route-reads-condition	compiler/obligations/src/contracts_routes.cpp	self(choice->operands[0], true, self);	self(choice->operands[0], inside, self);	^e2e_conditional_locals$

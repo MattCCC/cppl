@@ -1,0 +1,4 @@
+resource-member-contents-named	clang/src/resource_arrays.cpp	if (names) {	if (false) {	^unit_resource_contents_test$
+resource-member-contents-split	clang/src/resource_arrays.cpp	if (literal && (names || before == resource::ObjectState::Indeterminate)) {	if (literal && before == resource::ObjectState::Indeterminate) {	^unit_resource_contents_test$
+resource-member-contents-of-members	clang/src/resource_arrays.cpp	value.has_value() && place.member && place.object->storage	value.has_value() && place.object->storage	^unit_resource_contents_test$
+resource-member-contents-automatic	clang/src/resource_arrays.cpp	place.member && place.object->storage == resource::StorageKind::Automatic;	place.member;	^unit_resource_member_functions_test$

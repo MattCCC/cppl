@@ -1,0 +1,2 @@
+entry-values-word-unqualified	compiler/frontend/src/entry_values.cpp	return index == 0 || (tokens[index - 1].text != "::" && tokens[index - 1].text != ".");	return true;	^(e2e_entry_values|conformance_contextual_identifiers)$
+entry-values-written-for-clang	compiler/frontend/src/entry_values.cpp	probe.replace(tokens[index].span.offset, 3, "$ol");	(void)probe;	^(e2e|negative)_entry_values$

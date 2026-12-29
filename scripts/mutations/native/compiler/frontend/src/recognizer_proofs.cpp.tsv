@@ -1,0 +1,10 @@
+proof-has-proposition	compiler/frontend/src/recognizer_proofs.cpp	proves_close == proves + 2	proves_close < proves + 2	^unit_recognizer_test$
+proof-term-template-arguments	compiler/frontend/src/recognizer_proofs.cpp	index = detail::templates::arguments_end(tokens, index, close, true)	index = detail::templates::arguments_end(tokens, close, index, true)	^(unit_recognizer_test|negative_bracketed_declarators)$
+proof-terms-may-compare	compiler/frontend/src/recognizer_proofs.cpp	index = detail::templates::arguments_end(tokens, index, close, true)	index = detail::templates::arguments_end(tokens, index, close, false)	^unit_recognizer_test$
+let-annotation-ends-at-a-joined-equals	compiler/frontend/src/recognizer_proofs.cpp	return {joined->token, joined->closing};	return {equals, 0 * joined->closing};	^unit_recognizer_test$
+let-annotation-skips-brackets	compiler/frontend/src/recognizer_proofs.cpp	at = detail::templates::bracket_end(tokens, at).value_or(equals) - 1;	static_cast<void>(detail::templates::bracket_end(tokens, at));	^unit_recognizer_test$
+proof-binding-body-states-proposition	compiler/frontend/src/recognizer_proofs.cpp	if (!annotated) {	if (false) {	^(negative_proof_bindings|unit_recognizer_test)$
+proof-binding-equivalence-delimiter	compiler/frontend/src/recognizer_proofs.cpp	return at > 0 &&	return false && at > 0 &&	^(e2e_proof_bindings|unit_recognizer_test)$
+trusted-proof-refused	compiler/frontend/src/recognizer_proofs.cpp	const bool trusted = index > 0 && tokens[index - 1].is_identifier("trusted");	const bool trusted = false;	^negative_written_proofs$
+proof-expects-refused	compiler/frontend/src/recognizer_proofs.cpp	(trusted || (is_specification_clause(tokens[close + 1]) && !tokens[close + 1].is_identifier("proves")))) {	trusted) {	^negative_written_proofs$
+proof-later-clause-refused	compiler/frontend/src/recognizer_proofs.cpp	const bool clause = body_open < tokens.size() && is_specification_clause(tokens[body_open]);	const bool clause = body_open < tokens.size() && is_specification_clause(tokens[body_open]) && close == 0;	^(unit_recognizer_test|negative_written_proofs)$

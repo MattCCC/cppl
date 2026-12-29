@@ -1,0 +1,14 @@
+character-view-count	clang/src/formal.cpp	(capability.kind != Capability::Kind::Readable || arguments != 2)	(capability.kind != Capability::Kind::Readable)	^negative_containers$
+character-view-null-guard	clang/src/formal.cpp	if (span && nullable)	if (!span && nullable)	^negative_containers$
+owner-input-count	clang/src/formal.cpp	owner && (arguments != 2 || nullable || capability.kind != Capability::Kind::Readable)	owner && (nullable || capability.kind != Capability::Kind::Readable)	^negative_standard_library$
+capability-const-writable	clang/src/formal.cpp	if (capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)	if (false && capability.kind == Capability::Kind::Writable && clang_isConstQualifiedType(element) != 0)	^negative_containers$
+forall-binder-refinement-kept	clang/src/formal.cpp	binder_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$|^e2e_refined_quantifiers$
+quantified-record-members	clang/src/formal.cpp	convert_type(clang_getCursorType(binder), 0, ReferenceModel::Opaque, &signature.refinements);	convert_type(clang_getCursorType(binder));	^e2e_quantified_propositions$
+equality-operand-refinement-kept	clang/src/formal.cpp	equality.operand_type.refinements = std::move(*refined);	(void)refined;	^negative_quantified_propositions$
+proof-proposition-effect-refused	clang/src/formal.cpp	if (std::optional<std::string> effect = specification_effect(child)) {	if (std::optional<std::string> effect = std::optional<std::string>{}) {	^negative_specification_admissibility$
+dependent-index-reads-object	clang/src/formal.cpp	if (signature.receiver.has_value() && reads_implicit_object(arg))	if (false && signature.receiver.has_value() && reads_implicit_object(arg))	^negative_dependent_signatures$
+dependent-index-mutable-member	clang/src/formal.cpp	if (has_mutable_member(type) && reads_declaration(arg, signature.parameters[j]))	if (false && has_mutable_member(type) && reads_declaration(arg, signature.parameters[j]))	^negative_dependent_signatures$
+dependent-index-modifiable	clang/src/formal.cpp	if ((!clang_isConstQualifiedType(type) || clang_isVolatileQualifiedType(type) ||	if ((	^negative_dependent_signatures$
+dependent-index-by-value	clang/src/formal.cpp	designates_storage(type)) &&	false) &&	^negative_dependent_signatures$
+resource-intrinsic-bridge-capability-kind	clang/src/formal.cpp	if (!source::is_memory_capability(kind)) {	if (false) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
+resource-intrinsic-bridge-capability-shape	clang/src/formal.cpp	shape.kind == source::ProjectionKind::NullableCapability || is_intrinsic(shape.kind);	shape.kind == source::ProjectionKind::NullableCapability;	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$

@@ -1,0 +1,2 @@
+coverage-scalar-natural-equality	compiler/obligations/src/coverage_scalar_lowering.hpp	if (natural_type(equal->operand_type))	if (false && natural_type(equal->operand_type))	^e2e_integer_domains$
+coverage-scalar-dependent-requirement	compiler/obligations/src/coverage_scalar_lowering.hpp	required = conjoined(required, requirement(argument->conditions));	(void)required;	^e2e_dependent_signatures$

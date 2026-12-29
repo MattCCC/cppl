@@ -1,0 +1,2 @@
+typed-law-ambiguous-observation	compiler/driver/src/math_expressions.cpp	check(!intrinsic_name(node.text), node, "ambiguous intrinsic");	check(node.text == "at" || !intrinsic_name(node.text), node, "ambiguous intrinsic");	^unit_math_schema_test$
+collection-member-known	compiler/driver/src/math_expressions.cpp	check(name == "size" || name == "contains" || name == "at", member,	check(true || name == "size" || name == "contains" || name == "at", member,	^e2e_collection_notation$

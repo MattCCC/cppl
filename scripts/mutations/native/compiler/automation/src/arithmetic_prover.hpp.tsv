@@ -1,0 +1,1 @@
+shift-count-split-bound	compiler/automation/src/arithmetic_prover.hpp	constexpr std::size_t kMaxCountSplits = 128;	constexpr std::size_t kMaxCountSplits = 16;	^e2e_bit_bounds$

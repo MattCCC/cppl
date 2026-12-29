@@ -1,0 +1,23 @@
+verdict-goal-identity	compiler/obligations/src/status.cpp	!(acceptance.proposition() == relative_to(premises, obligation.goal))	false && (!(acceptance.proposition() == relative_to(premises, obligation.goal)))	^unit_verdict_test$
+verdict-authority-trusted-as-proven	compiler/obligations/src/status.cpp	if (obligation.trusted)	if (false)	^unit_verdict_test$
+verdict-authority-refusal-as-proven	compiler/obligations/src/status.cpp	if (obligation.refusal)	if (false)	^unit_verdict_test$
+verdict-authority-explicit	compiler/obligations/src/status.cpp	!declaration.trusted ||	false ||	^unit_verdict_test$
+verdict-authority-origin	compiler/obligations/src/status.cpp	declaration.origin != Origin::LawProposition ||	false ||	^unit_verdict_test$
+verdict-authority-named	compiler/obligations/src/status.cpp	declaration.subject.empty() ||	false ||	^unit_verdict_test$
+verdict-authority-identified	compiler/obligations/src/status.cpp	return declaration.law;	return declaration.law.value_or(vir::LawId{0});	^unit_verdict_test$
+verdict-authority-proof	compiler/obligations/src/status.cpp	declaration.proof ||	false ||	^unit_verdict_test$
+verdict-authority-owner	compiler/obligations/src/status.cpp	declaration.written_in ||	false ||	^unit_verdict_test$
+verdict-authority-evidence	compiler/obligations/src/status.cpp	declaration.evidence ||	false ||	^unit_verdict_test$
+verdict-authority-refusal	compiler/obligations/src/status.cpp	declaration.refusal ||	false ||	^unit_verdict_test$
+verdict-authority-premises	compiler/obligations/src/status.cpp	!declaration.assumptions.empty() ||	false ||	^unit_verdict_test$
+verdict-authority-uses	compiler/obligations/src/status.cpp	!declaration.uses.empty())	false)	^unit_verdict_test$
+verdict-authority-validated	compiler/obligations/src/status.cpp	if (!explicit_assumption(declaration))	if (false)	^unit_verdict_test$
+symmetry-shifts-the-kept-side	compiler/obligations/src/status.cpp	kernel::Proposition::equality(equality->type, kernel::shift(equality->rhs, 1),	kernel::Proposition::equality(equality->type, equality->rhs,	^unit_automation_compositions_test$
+definitional-takes-the-side-it-names	compiler/obligations/src/status.cpp	const kernel::Proposition& side = prefer_right ? *disjunction->right : *disjunction->left;	const kernel::Proposition& side = prefer_right ? *disjunction->left : *disjunction->right;	^unit_automation_compositions_test$
+diagnostic-trusted-premises	compiler/obligations/src/status.cpp	failure.offered_trusted_laws.push_back(premise.name);	failure.offered_trusted_laws.push_back(premise.name.substr(0, 0));	^negative_counterexamples$
+diagnostic-goal-status	compiler/obligations/src/status.cpp	failure.status = describe(Status::Unresolved);	failure.status = describe(Status::Proven);	^(unit_counterexample_test|lsp_background_test)$
+candidate-ends-where-stuck	compiler/obligations/src/status.cpp	    if (shaping.stuck) {	    if (false && shaping.stuck) {	^unit_automation_compositions_test$
+candidate-stuck-only-unequal	compiler/obligations/src/status.cpp	shaping.stuck = !lhs || !rhs || !(*lhs == *rhs);	shaping.stuck = true;	^unit_automation_compositions_test$
+law-body-stands-at-its-law	compiler/obligations/src/status.cpp	return stated != obligations.end() && stated->range.begin == written;	return stated != obligations.end();	^unit_trust_closure_test$
+law-body-of-an-unknown-place	compiler/obligations/src/status.cpp	if (!law.has_value() || !written.is_valid()) {	if (!law.has_value()) {	^unit_trust_closure_test$
+law-body-where-the-law-is-stated	compiler/obligations/src/status.cpp	return obligation.origin == Origin::LawProposition && obligation.law == law;	return obligation.law == law;	^unit_trust_closure_test$

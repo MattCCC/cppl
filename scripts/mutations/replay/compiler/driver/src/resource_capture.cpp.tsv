@@ -1,0 +1,2 @@
+resource-reference-record-written	compiler/driver/src/resource_capture.cpp	return static_cast<bool>(file);	return true;	^formal_resource_reference$
+resource-reference-native-verdict	compiler/driver/src/resource_capture.cpp	record("RVerdict", x.assurance, kinds);	record("RVerdict", resource::Assurance::Rejected, kinds);	^formal_resource_reference$

@@ -1,0 +1,10 @@
+bound-loop	clang/src/constructed_objects.cpp	if (reference || clang_getCursorKind(declaration) != CXCursor_VarDecl || !frames.empty() || !inlines.empty() ||	if (reference || clang_getCursorKind(declaration) != CXCursor_VarDecl || !inlines.empty() ||	^(e2e|negative)_bound_members$
+bound-one-variable	clang/src/constructed_objects.cpp	return other.referent == place && clang_equalCursors(other.declaration, declaration) != 0;	return other.referent == place && clang_equalCursors(other.declaration, declaration) == 0;	^(e2e|negative)_bound_members$
+unsafe-call-keeps-object	clang/src/constructed_objects.cpp	keep_object(declaration, after);	static_cast<void>(declaration);	^negative_unsafe_reach$
+constructor-caller-flags	clang/src/constructed_objects.cpp	        if (initialized[leaf]) {	        if (true) {	^negative_constructors$
+constructor-self-reference	clang/src/constructed_objects.cpp	        if (names(argument, declaration)) {	        if (false && names(argument, declaration)) {	^negative_constructors$
+constructor-transfer-initialized	clang/src/constructed_objects.cpp	leaf.external || !leaf.assigned || leaf.captured	leaf.external || leaf.captured	^negative_constructors$
+constructor-transfer-confined	clang/src/constructed_objects.cpp	escaped.contains(clang_hashCursor(source)) ||	false ||	^negative_constructors$
+constructor-transfer-effect	clang/src/constructed_objects.cpp	group->writable = true;	group->writable = false;	^(e2e_constructors|negative_constructors)$
+constructor-transfer-slot	clang/src/constructed_objects.cpp	group->argument = static_cast<std::uint32_t>(receiver->leaves.size());	group->argument = 0;	^scenario_classes_copies_and_moves$
+constructor-parameter-unsafe	clang/src/constructed_objects.cpp	if (writes_read_only_parameter(unsafe_effects, constructor)) {	if (false) {	^negative_constructors$

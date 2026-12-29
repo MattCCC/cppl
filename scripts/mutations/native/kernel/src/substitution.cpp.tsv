@@ -1,0 +1,3 @@
+substitution-capture	kernel/src/substitution.cpp	return shift(argument, depth, 0);	return argument;	^kernel_
+float-shift-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&term.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&term.node); false && primitive != nullptr) {	^kernel_float
+float-instantiate-primitive	kernel/src/substitution.cpp	if (const auto* primitive = std::get_if<FloatPrim>(&body.node)) {	if (const auto* primitive = std::get_if<FloatPrim>(&body.node); false && primitive != nullptr) {	^kernel_float

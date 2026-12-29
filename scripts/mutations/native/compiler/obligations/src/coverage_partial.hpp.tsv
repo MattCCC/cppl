@@ -1,0 +1,2 @@
+local-address-coverage	compiler/obligations/src/coverage_partial.hpp	if (address && !enough(kernel::Term::literal(kernel::kMathInteger, 1)))	if (address && !enough(kernel::Term::literal(kernel::kMathInteger, 0)))	^e2e_memory_capabilities$
+nullable-argument-replay	compiler/obligations/src/coverage_partial.hpp	if (!bit || bit->value != 1 ||	if (!bit || bit->value != 0 ||	^e2e_nullable_capabilities$

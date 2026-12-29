@@ -1,0 +1,4 @@
+resource-call-chunk-meets	compiler/obligations/src/resource_call.cpp	|| chunk.footprint == checked) && meets(chunk, required);	|| chunk.footprint == checked) && (meets(chunk, required) || true);	^unit_resource_lowering_test$
+resource-call-footprint-exact	compiler/obligations/src/resource_call.cpp	return (chunk.footprint == *wanted || chunk.footprint == checked) && meets(	return (chunk.footprint == *wanted || chunk.footprint == checked || true) && meets(	^unit_resource_lowering_test$
+resource-call-one-allocation	compiler/obligations/src/resource_call.cpp	(instantiation.regions[region] != held->region || instantiation.generations[region] != held->generation)) {	(false)) {	^unit_resource_lowering_test$
+resource-call-live-held	compiler/obligations/src/resource_call.cpp	return chunk.footprint == *wanted && chunk.state != ObjectState::Absent;	return chunk.footprint == *wanted;	^unit_resource_lowering_test$

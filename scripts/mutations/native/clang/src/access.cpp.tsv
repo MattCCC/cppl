@@ -1,0 +1,11 @@
+reference-spelled-by-a-pattern	clang/src/access.cpp	? clang_getNonReferenceType(written)	? clang_getPointeeType(written)	^(unit_written_types_test|negative_pointer_spellings)$
+base-branch-path	clang/src/access.cpp	return static_cast<std::uint32_t>((*outer)[(*inner)[*own]]);	return *own;	^negative_multiple_inheritance$
+binding-record-identity	clang/src/access.cpp	member(bound->member, *position);	member(bound->member, 0);	^negative_structured_bindings$
+base-reference-prefix	clang/src/access.cpp	if ((*positions)[index] != index)	if (false)	^negative_base_conversion$
+base-reference-const	clang/src/access.cpp	if (!positions || positions->empty())	if (true)	^scenario_classes_inheritance$
+object-reference-cast	clang/src/access.cpp	return *source;	return value;	^negative_destructors$
+object-reference-resolved	clang/src/access.cpp	std::optional<BoundObject> bound = bound_through(clang_getCursorReferenced(cursor), followed);	std::optional<BoundObject> bound = false ? bound_through(clang_getCursorReferenced(cursor), followed) : std::nullopt;	^e2e_object_references$
+object-reference-own-type	clang/src/access.cpp	if (!names_one(named)) {	if (false) {	^negative_object_references$
+pointer-offset-addition	clang/src/access.cpp	clang_getCursorBinaryOperatorKind(pointer) == CXBinaryOperator_Add	clang_getCursorBinaryOperatorKind(pointer) != CXBinaryOperator_Mul	^negative_pointer_updates$
+base-decomposed-access-position	clang/src/access.cpp	    return static_cast<std::uint32_t>((*positions)[*own]);	    return own;	^e2e_multiple_inheritance$
+base-decomposed-receiver-position	clang/src/access.cpp	                path.front().index = static_cast<std::uint32_t>((*positions)[path.front().index]);	                (void)positions;	^e2e_multiple_inheritance$

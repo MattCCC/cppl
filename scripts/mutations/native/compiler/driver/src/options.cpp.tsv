@@ -1,0 +1,26 @@
+objective-cpp-native-suffix	compiler/driver/src/options.cpp	&& !named_header && !forced_source	&& !named_header && (!forced_source || objective_cpp)	^unit_driver_languages_test$|^negative_objective_cpp$
+objective-cpp-header-mode	compiler/driver/src/options.cpp	input.is_header = named_header && !objective_c && !objective_cpp;	input.is_header = named_header;	^unit_driver_languages_test$|^e2e_objective_cpp$
+language-mode-joined	compiler/driver/src/options.cpp	standard = std::move(*joined);	(void)joined;	^negative_cross_tu$|^lsp_interfaces_test$
+language-mode-double-dash	compiler/driver/src/options.cpp	{std::string_view("-std="), std::string_view("--std=")}	{std::string_view("-std=")}	^negative_cross_tu$|^lsp_interfaces_test$
+language-mode-separate	compiler/driver/src/options.cpp	if (argument == "--std") {	if (false) {	^negative_cross_tu$|^lsp_interfaces_test$|^unit_driver_options_test$
+driver-every-cpp-extension	compiler/driver/src/options.cpp	{".cpp", ".CPP", ".cc", ".CC", ".cp", ".cxx", ".CXX", ".c++", ".C++", ".C", ".cppl"}	{".cpp", ".cc", ".cxx", ".c++", ".C", ".cppl"}	^integration_driver_inputs$
+msp-profile-option-strongest	compiler/driver/src/options.cpp	options.profile = strongest(options.profile, *policy);	options.profile = *policy;	^unit_driver_options_test$|^e2e_memory_safety_profile$
+driver-separate-value-options	compiler/driver/src/options.cpp	if (std::ranges::find(kValueOptions, argument) != kValueOptions.end()) {	if (false && std::ranges::find(kValueOptions, argument) != kValueOptions.end()) {	^negative_analysis_options$|^unit_driver_options_test$
+driver-config-value-option	compiler/driver/src/options.cpp	"--config",	"--config-unlisted",	^negative_analysis_options$|^unit_driver_options_test$
+driver-multiple-value-options	compiler/driver/src/options.cpp	return multiple->values;	return 1;	^negative_analysis_options$|^unit_driver_options_test$
+driver-joined-and-separate-options	compiler/driver/src/options.cpp	if (std::ranges::any_of(kJoinedAndSeparatePrefixes,	if (false && std::ranges::any_of(kJoinedAndSeparatePrefixes,	^negative_analysis_options$|^unit_driver_options_test$
+driver-option-values-recorded	compiler/driver/src/options.cpp	options.option_value.push_back(values_left != 0);	options.option_value.push_back(false);	^negative_analysis_options$|^unit_driver_options_test$
+driver-options-end	compiler/driver/src/options.cpp	} else if (argument == "--" && values_left == 0) {	} else if (argument == "---" && values_left == 0) {	^negative_analysis_options$|^unit_driver_options_test$
+driver-options-end-not-a-value	compiler/driver/src/options.cpp	} else if (argument == "--" && values_left == 0) {	} else if (argument == "--") {	^unit_driver_options_test$
+driver-input-named-as-an-option	compiler/driver/src/options.cpp	argument.insert(0, "./");	argument.insert(0, "");	^negative_link_binding$|^unit_driver_options_test$
+driver-dependencies-spelled-out	compiler/driver/src/options.cpp	if (argument == "--write-dependencies") {	if (false) {	^integration_driver_inputs$|^unit_driver_options_test$
+driver-user-dependencies-spelled-out	compiler/driver/src/options.cpp	if (argument == "--write-user-dependencies") {	if (false) {	^integration_driver_inputs$|^unit_driver_options_test$
+driver-dependencies-handed-one-file	compiler/driver/src/options.cpp	if (handed.size() == 2) {	if (handed.size() >= 2) {	^integration_driver_inputs$|^unit_driver_options_test$
+driver-dependencies-handed-first	compiler/driver/src/options.cpp	if (handed.empty() || (handed.front() != "-MD" && handed.front() != "-MMD")) {	if (handed.empty()) {	^unit_driver_options_test$
+driver-dependencies-not-a-value	compiler/driver/src/options.cpp	values_left == 0 ? dependency_options(argument)	true ? dependency_options(argument)	^unit_driver_options_test$
+driver-dependencies-file-a-value	compiler/driver/src/options.cpp	options.option_value.push_back(at == 2);	options.option_value.push_back(false);	^unit_driver_options_test$
+driver-handed-values-empty	compiler/driver/src/options.cpp	if (!value.empty()) {	if (true) {	^unit_driver_options_test$
+driver-handed-known	compiler/driver/src/options.cpp	return alone ? 1 : 0;	return 1;	^integration_handed_options$|^unit_driver_options_test$
+driver-handed-value-apart	compiler/driver/src/options.cpp	if (std::ranges::contains(kBeforeValue, option)) {	if (false) {	^unit_driver_options_test$
+driver-printing-value	compiler/driver/src/options.cpp	const std::size_t end = options ? std::min(given.size(), index + 1 + separate_values(given[index])) : index + 1;	const std::size_t end = index + 1;	^unit_driver_options_test$
+bind-link-beside-verbose	compiler/driver/src/options.cpp	constexpr std::array<std::string_view, 10> kPassthroughOptions = {"-E",	constexpr std::array<std::string_view, 11> kPassthroughOptions = {"-v", "-E",	^negative_link_binding$|^unit_driver_options_test$

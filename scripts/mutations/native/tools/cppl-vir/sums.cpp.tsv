@@ -1,0 +1,3 @@
+vir-sum-residual	tools/cppl-vir/sums.cpp	sum.residual.text == text	!text.empty()	^e2e_vir_interchange$
+vir-sum-distinct	tools/cppl-vir/sums.cpp	!used.at(index)	index < used.size()	^e2e_vir_interchange$
+vir-sum-payload	tools/cppl-vir/sums.cpp	payload.type == members[i]	!payload.type.is_void()	^e2e_vir_interchange$

@@ -1,0 +1,15 @@
+quotient-equivalence-claims	compiler/artifact/src/evidence_quotient.cpp	if (!proven(reflexive, prefix) || !proven(symmetric, prefix) || !proven(transitive, prefix))	if (!proven(reflexive, prefix) || !proven(symmetric, prefix))	^unit_quotient_reader_test$
+quotient-lift-independence	compiler/artifact/src/evidence_quotient.cpp	if (!proven(opened(statement), prefix))	if (false && !proven(opened(statement), prefix))	^unit_quotient_reader_test$
+quotient-independence-self	compiler/artifact/src/evidence_quotient.cpp	if (statement == law)	if (false && statement == law)	^unit_quotient_reader_test$
+quotient-observation	compiler/artifact/src/evidence_quotient.cpp	if (!admitted)	if (false && !admitted)	^unit_quotient_reader_test$
+quotient-in-relation	compiler/artifact/src/evidence_quotient.cpp	if (mentions_quotient(d.parts[2]) || mentions_quotient(d.parts[3]))	if (mentions_quotient(d.parts[2]))	^unit_quotient_reader_test$
+quotient-quantified-carrier	compiler/artifact/src/evidence_quotient.cpp	bind(n.parts[0], types);	types.push_back(n.parts[0]);	^unit_quotient_reader_test$
+quotient-called	compiler/artifact/src/evidence_quotient.cpp	if (n.tag == "call" && quotient_binder(n, types))	if (n.tag == "call" && quotient_binder(n, types) && types.empty())	^unit_quotient_reader_test$
+quotient-called-in-a-type	compiler/artifact/src/evidence_quotient.cpp	return (n.tag == "ref" || n.tag == "call") && n.slot < types.size()	return n.tag == "ref" && n.slot < types.size()	^unit_quotient_reader_test$
+quotient-match-subject	compiler/artifact/src/evidence_quotient.cpp	observe(n.parts[0]);	mark(n.parts[0], types, lifts);	^unit_quotient_reader_test$
+quotient-match-arm	compiler/artifact/src/evidence_quotient.cpp	observe(arm.parts.back());	mark(arm.parts.back(), types, lifts);	^unit_quotient_reader_test$
+quotient-function-result	compiler/artifact/src/evidence_quotient.cpp	observe(n.parts[1]);	mark(n.parts[1], types, lifts);	^unit_quotient_reader_test$
+quotient-function-parameter-type	compiler/artifact/src/evidence_quotient.cpp	bind(parameter, types);	types.push_back(parameter);	^unit_quotient_reader_test$
+quotient-type-of-a-binder	compiler/artifact/src/evidence_quotient.cpp	if (names_quotient_value(type, types))	if (names_quotient_value(type, {}))	^(unit_quotient_reader_test|negative_typed_quotients)$
+quotient-reading-premise	compiler/artifact/src/evidence_quotient.cpp	if (!computed.contains(i))	if (computed.empty())	^unit_quotient_reader_test$
+quotient-reading-goal	compiler/artifact/src/evidence_quotient.cpp	if (!computed.contains(premises.size()))	if (computed.empty())	^unit_quotient_reader_test$

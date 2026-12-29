@@ -1,0 +1,14 @@
+union-active-field	clang/src/aggregate_values.cpp	members.empty() || !clang_equalCursors(members.front(), field)	members.empty()	^negative_subset_boundaries$
+braced-value-rejection	clang/src/aggregate_values.cpp	    if (!type.representation.rejection.empty()) {	    if (false) {	^negative_destructor_casts_adversarial$
+braced-value-structural	clang/src/aggregate_values.cpp	        return list + "forms an object of a type that is not modeled";	        return list;	^negative_member_forms_adversarial$
+base-copied-from-derived	clang/src/aggregate_values.cpp	depth < kMaxExpressionDepth && !bridge::handed_upcast(current).has_value(); ++depth) {	depth < kMaxExpressionDepth; ++depth) {	^e2e_base_objects$|^negative_base_objects$
+struct-copy-user-code	clang/src/aggregate_values.cpp	if ((copy || move) && clang_CXXMethod_isDefaulted(member) == 0) {	if (false && (copy || move) && clang_CXXMethod_isDefaulted(member) == 0) {	^negative_struct_values$
+struct-copy-member-user-code	clang/src/aggregate_values.cpp	if (std::optional<std::string> inner = user_provided_copy(clang_getCursorType(field), copying, depth + 1)) {	if (std::optional<std::string> inner = (false ? user_provided_copy(clang_getCursorType(field), copying, depth + 1) : std::nullopt)) {	^negative_struct_values$
+struct-copy-constructor-kind	clang/src/aggregate_values.cpp	if ((!copy && !move) || clang_Cursor_getNumArguments(construction) != 1) {	if (false && ((!copy && !move) || clang_Cursor_getNumArguments(construction) != 1)) {	^negative_struct_values$
+union-active-slot	clang/src/aggregate_values.cpp	return find_local(state, state[selected->root].declaration, {PlaceStep{PlaceStep::Kind::Field, selected->index}});	return state.size() > 1 ? std::optional{state.size() - 1} : std::nullopt;	^negative_member_storage$
+union-replaces-member	clang/src/aggregate_values.cpp	state[i] = std::move(leaf);	state.push_back(std::move(leaf));	^e2e_member_storage$
+union-bit-field	clang/src/aggregate_values.cpp	if (clang_getCursorKind(member) != CXCursor_FieldDecl || clang_Cursor_isBitField(member) ||	if (clang_getCursorKind(member) != CXCursor_FieldDecl ||	^negative_member_storage$
+union-isolated-body	clang/src/aggregate_values.cpp	if (!straight_union_body(function, root.declaration))	if (false && !straight_union_body(function, root.declaration))	^negative_member_storage$
+union-value-parameters	clang/src/aggregate_values.cpp	if (clang_equalCursors(parameter, object))	if (true || clang_equalCursors(parameter, object))	^negative_member_storage$
+conditional-member-chosen	clang/src/aggregate_values.cpp	member_at(std::move(choice.operands[1]), path);	member_at(choice.operands[2], path);	^negative_constructors$
+braced-cast-beneath-temporary	clang/src/aggregate_values.cpp	            const CXCursor list = strip_parens(child);	            const CXCursor list = child;	^e2e_destructors$

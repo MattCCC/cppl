@@ -1,0 +1,28 @@
+format-keeps-directives	compiler/formatter/src/format.cpp	return spans_overlap(edit.span, source::ByteSpan{begin, end - begin});	return false && spans_overlap(edit.span, source::ByteSpan{begin, end - begin});	^formatter_test$
+format-document-fixed-point	compiler/formatter/src/format.cpp	    if (!ranges.empty() || !first.ok || first.edits.empty()) {	    if (true) {	^formatter_test$
+format-directive-withheld	compiler/formatter/src/format.cpp	if (directive_spells_cppl(request.text.substr(directive.span.offset, directive.span.length))) {	if (false) {	^formatter_test$
+format-declaration-below-its-template-header	compiler/formatter/src/format.cpp	begin_line(header->line_break, region.declaration_column);	begin_line(header->line_break, 0);	^formatter_test$
+format-macro-as-written-kept	compiler/formatter/src/format.cpp	return touches_as_written(reading, edit.span);	return false && touches_as_written(reading, edit.span);	^formatter_test$
+format-macro-as-written-withheld	compiler/formatter/src/format.cpp	cppl_spans.insert(cppl_spans.end(), reading.as_written.begin(), reading.as_written.end());	static_cast<void>(0);	^formatter_test$
+format-macro-declaration-start	compiler/formatter/src/format.cpp	region.declaration_offset = declaration_start(reading, region.declaration_offset);	static_cast<void>(declaration_start(reading, region.declaration_offset));	^formatter_test$
+format-binding-header-laid-out	compiler/formatter/src/format.cpp	if (overlaps_request(header.span)) {	if (false && overlaps_request(header.span)) {	^formatter_test$
+format-statement-withheld-from-keyword	compiler/formatter/src/format.cpp	statements.push_back({{keyword, nested_block(*region.statement).end() - keyword}});	statements.push_back({{nested_block(*region.statement).offset + (keyword - keyword), nested_block(*region.statement).length}});	^formatter_test$
+format-one-edit-at-an-offset	compiler/formatter/src/format.cpp	if (!joined.empty() && joined.back().span.offset == edit.span.offset) {	if (!joined.empty() && joined.back().span.offset > edit.span.offset) {	^formatter_test$
+format-keeps-every-byte	compiler/formatter/src/format.cpp	return !keeps_every_byte(request.text, edit);	return false && !keeps_every_byte(request.text, edit);	^formatter_test$
+format-style-knows-comments	compiler/formatter/src/format.cpp	gap_on_line(stream.text(), stream.comments(), begin, end, column + kIndentWidth);	std::string(column != 0 ? 1 : 0, ' ');	^formatter_test$
+format-clause-measured-where-it-comes-to-stand	compiler/formatter/src/format.cpp	clauses.push_back({clause, region.declaration_column + kIndentWidth});	clauses.push_back({clause, line_start_column(request.text, clause->keyword.offset)});	^formatter_test$
+format-clauses-of-the-range-alone	compiler/formatter/src/format.cpp	std::erase_if(all_regions, [&](const ClauseRegion& region) { return !overlaps_request(region.span); });	std::erase_if(all_regions, [&](const ClauseRegion& region) { return region.clauses.empty(); });	^formatter_test$
+format-proves-of-the-range-alone	compiler/formatter/src/format.cpp	std::erase_if(all_proof_regions, [&](const ProofRegion& region) { return !overlaps_request(region.span); });	std::erase_if(all_proof_regions, [&](const ProofRegion& region) { return region.span.length == 0; });	^formatter_test$
+format-definition-body-kept	compiler/formatter/src/format.cpp	cppl_spans.push_back(body.span);	static_cast<void>(body);	^formatter_test$
+format-refinement-out-of-reach-kept	compiler/formatter/src/format.cpp	const std::string_view laid_out = overlaps_request(tail.span) ? tail.text : written;	const std::string_view laid_out = overlaps_request(tail.span) || !written.empty() ? tail.text : written;	^formatter_test$
+format-split-line-from-clang-format	compiler/formatter/src/format.cpp	region.declaration_column = columns[keyword];	region.declaration_column = line_start_column(request.text, keyword);	^formatter_test$
+format-declaration-line-from-clang-format	compiler/formatter/src/format.cpp	return columns[declaration_line(request.text, declaration)];	return line_start_column(request.text, declaration_line(request.text, declaration));	^formatter_test$
+format-lines-of-a-keystroke	compiler/formatter/src/format.cpp	endings.in_text({position, 0}).offset, trigger_character);	position, trigger_character);	^formatter_test$
+format-lines-of-a-typed-unit	compiler/formatter/src/format.cpp	return format_ranges(request, {endings.in_document(*unit)});	return format_ranges(request, {*unit});	^formatter_test$
+format-style-knows-cr-lf	compiler/formatter/src/format.cpp	return LineEndings(stream.text().substr(begin, end - begin)).text() ==	return stream.text().substr(begin, end - begin) ==	^formatter_test$
+format-mem-initializers-measured-from-their-line	compiler/formatter/src/format.cpp	statements.push_back({block, CpplStatement::Form::Clauses});	static_cast<void>(block);	^formatter_test$
+format-constructor-body-begins-a-line	compiler/formatter/src/format.cpp	begin_line(*space, region.declaration_column);	static_cast<void>(space);	^formatter_test$
+format-constructor-body-with-its-clauses	compiler/formatter/src/format.cpp	if (overlaps_request(region.span) || overlaps_request(*space)) {	if (overlaps_request(*space)) {	^formatter_test$
+format-constructor-body-reached-by-its-brace	compiler/formatter/src/format.cpp	if (overlaps_request(region.span) || overlaps_request(*space)) {	if (overlaps_request(region.span)) {	^formatter_test$
+format-constructor-body-laid-out-once	compiler/formatter/src/format.cpp	return edit.span.end() == space->end(); });	return edit.span.end() == space->end() && false; });	^formatter_test$
+format-constructor-body-empty	compiler/formatter/src/format.cpp	if (!empty) {	if (true || !empty) {	^formatter_test$

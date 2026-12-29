@@ -1,0 +1,4 @@
+vir-link-summary	tools/cppl-vir/resource_link.cpp	expected == *match->second.summary	expected.symbol == match->second.summary->symbol	^e2e_vir_interchange$
+vir-link-pin	tools/cppl-vir/resource_link.cpp	pending.erase(pin) == 1	!pin.empty()	^e2e_vir_interchange$
+vir-link-config	tools/cppl-vir/resource_link.cpp	unit.certificate.binding.configuration == configuration	!configuration.empty()	^e2e_vir_interchange$
+vir-link-trust	tools/cppl-vir/resource_link.cpp	conditional ? "CONDITIONAL" : "CHECKED"	conditional ? "CHECKED" : "CONDITIONAL"	^e2e_vir_interchange$

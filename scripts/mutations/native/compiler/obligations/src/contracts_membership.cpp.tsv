@@ -1,0 +1,12 @@
+collection-support-owed	compiler/obligations/src/contracts_membership.cpp	if (sequence || !math_collections::finite_key_domain((*signature)[0])) {	if (false) {	^unit_collection_membership_test$
+collection-member-validity	compiler/obligations/src/contracts_membership.cpp	members = conjoined(std::move(members), std::move(*value_member));	members = std::move(*value_member);	^unit_collection_membership_test$
+domains-natural-membership	compiler/obligations/src/contracts_membership.cpp	if (type.is_domain() && !type.integer_type().is_signed) {	if (false) {	^(e2e|negative)_integer_domains$
+clause-index-domain	compiler/obligations/src/contracts_membership.cpp	const auto& guards = applications ? *applications->guards : program.guarded;	const auto& guards = program.guarded;	^e2e_dependent_applications$
+finite-support-finite-keys	compiler/obligations/src/contracts_membership.cpp	sequence || !math_collections::finite_key_domain((*signature)[0])	!math_collections::finite_key_domain((*signature)[0])	^e2e_finite_support$
+bit-field-refinement-widened	compiler/obligations/src/contracts_membership.cpp	arguments.push_back(kernel::Term::primitive(kernel::PrimOp::Convert, declared.integer_type(), {value}));	arguments.push_back(value);	^e2e_bit_fields$
+collection-index-depth	compiler/obligations/src/contracts_membership.cpp	auto term = kernel::shift(*parameter, keys);	auto term = kernel::shift(*parameter, keys == 0 ? 0u : keys - 1);	^e2e_integer_domains$
+collection-index-domain	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(outer));	(void)outer;	^negative_integer_domains_adversarial$|^unit_collection_membership_test$
+collection-index-definedness	compiler/obligations/src/contracts_membership.cpp	domains = conjoined(std::move(domains), std::move(*required));	static_cast<void>(domains);	^negative_integer_domains_adversarial$
+collection-index-addition	compiler/obligations/src/contracts_membership.cpp	binary = vir::BinaryOp::Add;	binary = vir::BinaryOp::Sub;	^e2e_integer_domains$
+collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (kernel::shift(outer, keys) != domain)	if (false && kernel::shift(outer, keys) != domain)	^unit_collection_membership_test$
+collection-index-right-mode	compiler/obligations/src/contracts_membership.cpp	term.operation == Op::ShiftLeftCxx20 || term.operation == Op::ShiftRightCxx20	term.operation == Op::ShiftLeftCxx20	^negative_integer_domains_adversarial$

@@ -1,0 +1,10 @@
+asm-volatile-purity	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_GCCAsmStmt)	if (false)	^negative_subset_boundaries$
+static-local-mutable-refused	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) == 0 || clang_isVolatileQualifiedType(declared) != 0) {	if (false) {	^negative_static_storage$
+static-local-scalar-type	clang/src/static_storage.cpp	if ((canonical.kind < CXType_Bool || canonical.kind > CXType_Int128) && canonical.kind != CXType_Enum &&	if (false && canonical.kind != CXType_Enum &&	^negative_static_storage$
+static-local-initializer-checked	clang/src/static_storage.cpp	if (!initializer_is_checked(declaration)) {	if (false && !initializer_is_checked(declaration)) {	^negative_static_storage$
+shared-storage-constant-read	clang/src/static_storage.cpp	if (clang_isConstQualifiedType(declared) != 0 && clang_isVolatileQualifiedType(declared) == 0) {	if (clang_isConstQualifiedType(declared) != 0 || clang_isVolatileQualifiedType(declared) == 0) {	^negative_static_storage$
+shared-storage-thread-named	clang/src/static_storage.cpp	const bool thread = clang_getCursorTLSKind(variable) != CXTLS_None;	const bool thread = false;	^negative_static_storage$
+thread-local-state-found	clang/src/static_storage.cpp	if (clang_getCursorKind(body) == CXCursor_VarDecl && clang_getCursorTLSKind(body) != CXTLS_None) {	if (false) {	^negative_static_storage$
+volatile-sample-type	clang/src/static_storage.cpp	clang_equalTypes(*value, clang_getUnqualifiedType(clang_getCanonicalType(destination)))	clang_getCanonicalType(destination).kind != CXType_Invalid	^negative_volatile_storage$
+volatile-sample-effect	clang/src/static_storage.cpp	volatile_input(clang_getCursorType(clang_getCursorReferenced(body)))	false	^negative_volatile_storage$
+volatile-sample-entry	clang/src/static_storage.cpp	verified ? volatile_input(written).value_or(written)	verified ? written	^scenario_concurrency_shared_values$

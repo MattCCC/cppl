@@ -1,0 +1,12 @@
+operand-order-index	clang/src/nested_calls.cpp	|| !may_not_return(computed)	|| true	^negative_operand_orders$
+braced-argument-formed	clang/src/nested_calls.cpp	                events.push_back(EffectEvent{EffectEvent::Kind::Braced, list, passed});	                static_cast<void>(list);	^e2e_braced_arguments$
+braced-argument-every-path	clang/src/nested_calls.cpp	        evaluation == Evaluation::Always ? braced_arguments(cursor) : std::vector<BracedArgument>{};	        braced_arguments(cursor);	^negative_braced_arguments$
+call-write-touches	clang/src/nested_calls.cpp	            touches_.push_back(Touch{*target.key, here_, place, target.declaration, id, false, false, site});	            static_cast<void>(site);	^negative_nested_effects$
+call-write-opaque	clang/src/nested_calls.cpp	        if (writes->opaque && !call_refusal_) {	        if (false) {	^negative_nested_effects$
+indexed-call-ordered	clang/src/nested_calls.cpp	writes ? !ordered_assignment_ || subscript->pointed	writes ? subscript->pointed	^negative_indexed_calls$
+indexed-call-object-written	clang/src/nested_calls.cpp	            if (touches_[written].call.has_value() && touches_[written].key == touches_[read].key) {	            if (false) {	^negative_indexed_calls$
+indexed-call-step	clang/src/nested_calls.cpp	    events.push_back(EffectEvent{EffectEvent::Kind::Index, computed, false, !writes});	    static_cast<void>(computed);	^e2e_indexed_calls$
+lambda-mutable-ordered	clang/src/nested_calls.cpp	touch(call.closure, id);	(void)id;	^(negative_lambdas|negative_operator_calls)$
+lambda-conditional-operand-refused	clang/src/nested_calls.cpp	const bool evaluated = evaluation == Evaluation::Always;	const bool evaluated = ((void)evaluation, true);	^negative_lambdas$
+lambda-invoked-argument-effect-refused	clang/src/nested_calls.cpp	if (written_here && events.size() != before) {	if (false && written_here && events.size() != before) {	^negative_lambdas$
+lambda-invoked-capture-order	clang/src/nested_calls.cpp	visit(clang_Cursor_getVarDeclInitializer(variable), Use::Value, Evaluation::Always, early, depth + 1);	(void)variable;	^negative_lambdas$

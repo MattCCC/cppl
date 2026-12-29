@@ -1,0 +1,12 @@
+std-identity-through-linkage	clang/src/cursors.cpp	while (clang_getCursorKind(parent) == CXCursor_LinkageSpec)	while (false && clang_getCursorKind(parent) == CXCursor_LinkageSpec)	^e2e_include_orders$
+written-type-cast-children	clang/src/cursors.cpp	            return last(1);	            return Operands{0, shown};	^e2e_written_types$|^negative_written_types$
+written-type-cast-operand	clang/src/cursors.cpp	std::ranges::find_if(children.rbegin(), children.rend(), is_expression);	std::ranges::find_if(children.rbegin(), children.rend(), [](CXCursor child) { return is_expression(child) && clang_getCursorKind(child) == CXCursor_DeclRefExpr; });	^e2e_written_types$|^negative_written_types$
+written-type-name-operands	clang/src/cursors.cpp	? Operands{}	? Operands{0, shown}	^unit_written_operands_test$
+written-type-initializer	clang/src/cursors.cpp	return last(clang_Cursor_isNull(clang_Cursor_getVarDeclInitializer(cursor)) != 0 ? 0 : 1);	return last(1);	^unit_resource_program_test$
+written-type-constructor-arguments	clang/src/cursors.cpp	? last(static_cast<std::size_t>(arguments))	? Operands{0, shown}	^unit_written_operands_test$
+written-type-member-object	clang/src/cursors.cpp	 || begins_with(cursor, children.front()));	 || children.size() < 99);	^e2e_written_types$|^negative_written_types$
+written-type-implicit-extent	clang/src/cursors.cpp	(clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(inner.front())) == 0 &&	(clang_equalRanges(clang_getCursorExtent(cursor), clang_getCursorExtent(inner.front())) > 1 &&	^negative_written_types$
+written-type-rewritten-negation	clang/src/cursors.cpp	if (depth != 0 || negated.size() != 1) {	if (depth == 0 || negated.size() != 1) {	^e2e_three_way$
+written-type-zero-value	clang/src/cursors.cpp	zero = clang_EvalResult_getAsUnsigned(evaluated) == 0;	zero = true;	^negative_written_types$
+class-template-members	clang/src/cursors.cpp	if (clang_Cursor_isNull(pattern) != 0 ||	if (clang_Cursor_isNull(pattern) == 0 ||	^negative_refused_twins$
+pack-element-name	clang/src/cursors.cpp	return spelling + "...[" + std::to_string(*position) + "]";	return spelling;	^negative_fold_expressions$

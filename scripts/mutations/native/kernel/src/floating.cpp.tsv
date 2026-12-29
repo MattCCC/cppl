@@ -1,0 +1,4 @@
+float-canonical-nan	kernel/src/floating.cpp	|| b == top(f) * hp(f) + hp(f) / 2U)	|| true || b == top(f) * hp(f) + hp(f) / 2U)	^kernel_float
+float-canonical-width	kernel/src/floating.cpp	U{b} < 2U * U{span(f)} &&	(true || U{b} < 2U * U{span(f)}) &&	^kernel_float
+float-rounding-ties-even	kernel/src/floating.cpp	return (half & 1U) == 0 ? half : half + 1U;	return half + 1U;	^kernel_float
+float-sticky-bit	kernel/src/floating.cpp	s || low_bits(n, -k) != 0	s || (false && low_bits(n, -k) != 0)	^kernel_float

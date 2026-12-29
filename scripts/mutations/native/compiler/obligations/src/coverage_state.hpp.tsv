@@ -1,0 +1,1 @@
+operand-order-replay	compiler/obligations/src/coverage_state.hpp	if (sequenced_before(site, *call))	if (true || sequenced_before(site, *call))	^negative_operand_orders$

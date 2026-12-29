@@ -1,0 +1,28 @@
+lambda-update-bind	clang/src/closure_lowering.cpp	return update_then(*step, declaring, capture);	return update_then(*step, declaring, [&](const Locals&, const Expr& saved) { return capture(declaring, saved); });	^e2e_lambdas$
+lambda-copy-values	clang/src/closure_lowering.cpp	member.field = slot++;	member.field = slot;	^(e2e|negative)_lambdas$
+lambda-copy-source	clang/src/closure_lowering.cpp	const auto members = value_members(*captures, source);	const auto members = value_members(*captures, declaration);	^(e2e|negative)_lambdas$
+lambda-copy-call	clang/src/closure_lowering.cpp	if (local_copy_operand(call->closure)) {	if (false) {	^(e2e|negative)_lambdas$
+lambda-copy-record-leaves	clang/src/closure_lowering.cpp	!aggregates::leaf_paths(type, {}, paths) ||	true ||	^(e2e|negative)_lambdas$
+lambda-copy-record-suffix	clang/src/closure_lowering.cpp	entry.path.erase(entry.path.begin());	entry.path.clear();	^(e2e|negative)_lambdas$
+lambda-written-parameter-copy-refused	clang/src/closure_lowering.cpp	forget(captured.copy, declaring);	if (clang_getCursorKind(captured.name) == CXCursor_ParmDecl) { continue; } forget(captured.copy, declaring);	^(e2e_lambdas|negative_lambdas)$
+lambda-written-parameter-copy-at-call	clang/src/closure_lowering.cpp	!signature.position_of(captured.name).has_value() || holds(inner, captured.name)) {	!signature.position_of(captured.name).has_value()) {	^negative_lambdas$
+lambda-unsafe-named-refused	clang/src/closure_lowering.cpp	if (named_declarations(block).contains(clang_hashCursor(declaration))) {	if (false) {	^negative_lambdas$
+lambda-copy-hidden-at-creation	clang/src/closure_lowering.cpp	Local copy{.declaration = captured.copy,	Local copy{.declaration = captured.name,	^e2e_lambdas$
+lambda-copy-visible-in-body	clang/src/closure_lowering.cpp	exchange_copies(frame.copies, inner);	(void)frame.copies;	^e2e_lambdas$
+lambda-copy-leaves-view	clang/src/closure_lowering.cpp	exchange_copies(frame.copies, after);	(void)frame.copies;	^e2e_lambdas$
+lambda-outer-copies-hidden	clang/src/closure_lowering.cpp	if (around->in_view && !written_inside(call->lambda, around->lambda)) {	if (false && around->in_view && !written_inside(call->lambda, around->lambda)) {	^(e2e_lambdas|negative_lambdas)$
+lambda-unassigned-copy-refused	clang/src/closure_lowering.cpp	if (!stored.assigned) {	if (false) {	^negative_lambdas$
+lambda-destructor-alive-refused	clang/src/closure_lowering.cpp	if (const std::optional<std::string> alive = alive_destroyed(locals)) {	if (const std::optional<std::string> alive = std::optional<std::string>{}) {	^negative_lambdas$
+lambda-destructor-in-body-refused	clang/src/closure_lowering.cpp	if (const std::optional<CXCursor> destroyed = destroyed_local(body_of(callee), *this, 0)) {	if (const std::optional<CXCursor> destroyed = false ? destroyed_local(body_of(callee), *this, 0) : std::optional<CXCursor>{}) {	^negative_lambdas$
+lambda-specification-refused	clang/src/closure_lowering.cpp	if (!executable_state) {	if (false) {	^(negative_lambdas|negative_verified_functions)$
+lambda-default-argument	clang/src/closure_lowering.cpp	const bool defaulted = is_default_argument(argument);	const bool defaulted = false;	^e2e_lambdas$
+lambda-reference-default-refused	clang/src/closure_lowering.cpp	if (reference && defaulted) {	if (false) {	^negative_lambdas$
+lambda-reference-parameter-binds	clang/src/closure_lowering.cpp	                              .referent = referent,	                              .referent = std::nullopt,	^e2e_lambdas$
+lambda-result-refinement	clang/src/closure_lowering.cpp	result.refinements = std::move(*refined);	(void)refined;	^(negative_lambdas|e2e_refinement_flow)$
+lambda-result-type-refused	clang/src/closure_lowering.cpp	(result.kind != TypeKind::Void && !modeled(result))) {	false) {	^negative_lambdas$
+lambda-invoked-init-capture	clang/src/closure_lowering.cpp	if (immediate && !captures->initialized.empty()) {	if (false) {	^e2e_lambdas$
+lambda-copy-found-only-in-view	clang/src/closure_lowering.cpp	clang_equalCursors(entry.declaration, captured.copy) != 0;	false;	^e2e_lambdas$
+lambda-end-body	clang/src/closure_lowering.cpp	end_body_of(frame, after);	if (false) end_body_of(frame, after);	^(e2e_lambda_statements|negative_lambdas)$
+lambda-leave-loop	clang/src/closure_lowering.cpp	frames.resize(std::min(frames.size(), frame.loops_outside));	if (false) frames.resize(std::min(frames.size(), frame.loops_outside));	^(e2e_lambda_statements|negative_lambdas)$
+lambda-leave-switch	clang/src/closure_lowering.cpp	switch_frames.resize(std::min(switch_frames.size(), frame.switches_outside));	if (false) switch_frames.resize(std::min(switch_frames.size(), frame.switches_outside));	^(e2e_lambda_statements|negative_lambdas)$
+lambda-mutable-member	clang/src/closure_lowering.cpp	if (has_mutable_member(value_type)) {	if (false && has_mutable_member(value_type)) {	^negative_lambdas$

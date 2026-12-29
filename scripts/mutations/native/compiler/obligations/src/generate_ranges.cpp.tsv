@@ -1,0 +1,2 @@
+range-membership-recognized	compiler/obligations/src/generate_ranges.cpp	return member && *member && **member == premise;	return false && member && *member && **member == premise;	^e2e_integer_domains$
+range-membership-owed	compiler/obligations/src/generate_ranges.cpp	if (!member.has_value()) {	if (false) {	^(e2e|negative)_integer_domains$

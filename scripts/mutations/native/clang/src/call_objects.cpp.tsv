@@ -1,0 +1,30 @@
+fixed-function-immutable	clang/src/call_objects.cpp	pointer.kind != CXType_Pointer || !clang_isConstQualifiedType(pointer) ||	pointer.kind != CXType_Pointer ||	^negative_subset_boundaries$
+library-entity-moved-object	clang/src/call_objects.cpp	(name == "move" || name == "forward") && library_entity(function)	(name == "move" || name == "forward") && declared_in_std(function)	^negative_own_specializations$
+rvalue-receiver-is-the-object	clang/src/call_objects.cpp	return strip_parens(clang_Cursor_getArgument(expression, 0));	return (void)clang_Cursor_getArgument(expression, 0), expression;	^e2e_verified_methods$
+bit-field-const-reference-temporary	clang/src/call_objects.cpp	if (accessed_bit_field(outer).has_value()) {	if (false) {	^e2e_bit_fields$
+return-reference-identity	clang/src/call_objects.cpp	clang_equalCursors(clang_getCursorReferenced(value), parameter);	true;	^negative_reference_results$
+return-reference-type	clang/src/call_objects.cpp	!clang_equalTypes(result, clang_getCanonicalType(clang_getCursorType(parameter))))	false)	^negative_reference_results$
+return-reference-local	clang/src/call_objects.cpp	clang_getCursorLinkage(callee) != CXLinkage_Internal || !returns_const_parameter(definition) ||	!returns_const_parameter(definition) ||	^negative_reference_results$
+return-reference-value	clang/src/call_objects.cpp	!clang_equalTypes(clang_getUnqualifiedType(type), clang_getUnqualifiedType(clang_getPointeeType(result))))	false)	^negative_reference_results$
+return-reference-slot	clang/src/call_objects.cpp	if (!slot || !locals[*slot].assigned || locals[*slot].external || locals[*slot].is_deref() ||	if (!slot || locals[*slot].external || locals[*slot].is_deref() ||	^negative_reference_results$
+return-reference-follow	clang/src/call_objects.cpp	return slot;	return std::nullopt;	^e2e_reference_results$
+operator-call-object-first	clang/src/call_objects.cpp	const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);	const bool object_first = (false && operator_form(call, callee)) || static_operator_form(call, callee);	^(e2e|negative)_operator_calls$
+operator-call-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return (false && operator_form(call, callee)) || static_operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_operator_calls$
+operator-call-form	clang/src/call_objects.cpp	return !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	return false && !children.empty() && (clang_getCursorKind(children.front()) != CXCursor_MemberRefExpr ||	^(e2e|negative)_operator_calls$
+operator-call-subscript-and-call-only	clang/src/call_objects.cpp	if (spelled != "operator[]" && spelled != "operator()") {	if (false) {	^(e2e|negative)_operator_calls$
+operator-call-library-type	clang/src/call_objects.cpp	if (library_record(record)) {	if (false && library_record(record)) {	^(e2e|negative)_operator_calls$
+operator-call-lambda	clang/src/call_objects.cpp	if (closure_record(record)) {	if (false && closure_record(record)) {	^(e2e|negative)_operator_calls$
+operator-call-record-arguments	clang/src/call_objects.cpp	if (binary_record_call(call, callee, record, spelled))	if (false && binary_record_call(call, callee, record, spelled))	^e2e_operator_calls$
+operator-step-member	clang/src/call_objects.cpp	if (step_operator(call, callee, spelled))	if (false && step_operator(call, callee, spelled))	^e2e_operator_calls$
+operator-step-prefix	clang/src/call_objects.cpp	if (clang_Cursor_getNumArguments(callee) == 0)	if (false && clang_Cursor_getNumArguments(callee) == 0)	^e2e_operator_calls$
+operator-step-zero	clang/src/call_objects.cpp	constant_index_of(argument) == 0;	constant_index_of(argument) == 1;	^e2e_operator_calls$
+operator-step-decrement	clang/src/call_objects.cpp	name != "operator++" && name != "operator--"	name != "operator++"	^e2e_operator_calls$
+operator-call-static-refused	clang/src/call_objects.cpp	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) != 0) {	if (false) {	^negative_(operator_calls|member_forms)$
+operator-call-static-object-first	clang/src/call_objects.cpp	const bool object_first = operator_form(call, callee) || static_operator_form(call, callee);	const bool object_first = operator_form(call, callee);	^(e2e|negative)_member_forms$
+operator-call-static-argument-count	clang/src/call_objects.cpp	return operator_form(call, callee) || static_operator_form(call, callee) ? count - 1 : count;	return operator_form(call, callee) ? count - 1 : count;	^(e2e|negative)_member_forms$
+operator-call-static-variadic	clang/src/call_objects.cpp	} else if (clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&	} else if (false && clang_Cursor_isVariadic(callee) != 0 && !names_callee(call, callee) &&	^negative_operator_calls$
+operator-call-static-lambda	clang/src/call_objects.cpp	if (!static_operator_form(call, callee)) {	if (true) {	^negative_operator_calls$
+member-static-object-evaluated	clang/src/call_objects.cpp	if (object.has_value() && !inert_object(*object)) {	if (false && object.has_value() && !inert_object(*object)) {	^negative_(operator_calls|member_forms)$
+member-static-object-member-access	clang/src/call_objects.cpp	if (clang_getCursorKind(named) == CXCursor_MemberRefExpr) {	if (false) {	^negative_member_forms$
+member-static-object-thread-local	clang/src/call_objects.cpp	clang_getCursorTLSKind(declaration) == CXTLS_None);	true);	^negative_member_forms$
+clause-member-by-value-only	clang/src/call_objects.cpp	passing_of(clang_getCursorType(object.declaration)) != source::ParameterPassing::Value) {	false) {	^negative_verified_pure_applications$

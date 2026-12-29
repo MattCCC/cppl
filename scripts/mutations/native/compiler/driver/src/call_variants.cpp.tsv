@@ -1,0 +1,6 @@
+inserted-calls-refused	compiler/driver/src/call_variants.cpp	if (!option->has_value()) {	if (option.has_value()) {	^negative_inserted_calls$
+inserted-calls-configured	compiler/driver/src/call_variants.cpp	if (request.profile != source::MemoryProfile::Ordinary ||	if (true ||	^negative_inserted_calls$
+openmp-variant-directive	compiler/driver/src/call_variants.cpp	return rest.starts_with("omp") && rest.contains("variant");	return rest.starts_with("omp declare") && rest.contains("variant");	^negative_openmp_variants$
+openmp-variant-attribute	compiler/driver/src/call_variants.cpp	if (openmp && variant) {	if (openmp && variant && false) {	^negative_openmp_variants$
+openmp-variant-by-the-macro	compiler/driver/src/call_variants.cpp	#if __has_cpp_attribute(omp::directive)	#if defined(_OPENMP)	^negative_openmp_variants$
+openmp-variant-without-openmp	compiler/driver/src/call_variants.cpp	return answer == "off" ? std::nullopt : found;	return answer == "off" ? found : found;	^negative_openmp_variants$

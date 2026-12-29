@@ -1,0 +1,2 @@
+trust-json-escaped	compiler/driver/src/report_json.hpp	if (character == '"' || character == '\\') {	if (false) {	^unit_trust_report_test$
+trust-json-displayed	compiler/driver/src/report_json.hpp	for (const char character : artifact::displayed(value)) {	for (const char character : std::string(value)) {	^unit_trust_report_test$

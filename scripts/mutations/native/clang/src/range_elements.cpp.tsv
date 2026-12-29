@@ -1,0 +1,1 @@
+range-for-aggregate-elements-refused	clang/src/range_elements.cpp	if (clang_equalTypes(without_qualifiers(declared), without_qualifiers(element_of(array))) == 0) {	if (false && clang_equalTypes(without_qualifiers(declared), without_qualifiers(element_of(array))) == 0) {	^negative_range_for$

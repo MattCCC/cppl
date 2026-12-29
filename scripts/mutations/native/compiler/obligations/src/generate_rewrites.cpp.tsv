@@ -1,0 +1,2 @@
+range-rewrites-each-observation	compiler/obligations/src/generate_rewrites.cpp	found = next(true);	found = next(true) && false;	^e2e_integer_domains$
+statement-rewrite	compiler/obligations/src/generate_rewrites.cpp	rewrite_arguments(*node.body, terms, remaining, depth + 1, binders + 1);	return;	^e2e_converted_propositions$

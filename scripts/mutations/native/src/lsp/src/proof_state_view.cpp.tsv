@@ -1,0 +1,2 @@
+proof-state-wording	src/lsp/src/proof_state_view.cpp	markdown += proof.accepted ? "It closes the goal, in a proof the kernel accepted."	markdown += proof.accepted || true ? "It closes the goal, in a proof the kernel accepted."	^lsp_proof_state_test$
+proof-state-version	src/lsp/src/proof_state_view.cpp	if (syntax == nullptr || !document.verified() || document.verified_version() != document.version()) {	if (syntax == nullptr || !document.verified()) {	^lsp_proof_state_test$

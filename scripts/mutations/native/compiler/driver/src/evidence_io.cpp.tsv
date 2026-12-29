@@ -1,0 +1,1 @@
+verdict-authority-inventory	compiler/driver/src/evidence_io.cpp	const auto law = obligations::explicit_assumption(obligation);	const auto law = obligation.law;	^unit_evidence_authority_test$

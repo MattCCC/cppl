@@ -1,0 +1,14 @@
+math-carriers-of-a-goal	compiler/driver/src/math_carriers.cpp	observed |= observes_quotient(goal, context);	static_cast<void>(observes_quotient(goal, context));	^e2e_typed_quotients$
+math-carriers-of-a-premise	compiler/driver/src/math_carriers.cpp	observed |= observes_quotient(given.parts[i], context);	static_cast<void>(observes_quotient(given.parts[i], context));	^e2e_typed_quotients$
+math-carriers-of-a-call	compiler/driver/src/math_carriers.cpp	return ((n.tag == "ref" || n.tag == "call") && n.slot < context.parts.size() &&	return (n.tag == "ref" && n.slot < context.parts.size() &&	^e2e_typed_quotients$
+math-carriers-goal-place	compiler/driver/src/math_carriers.cpp	computed.insert(premises.size());	computed.insert(premises.size() + 1);	^e2e_typed_quotients$
+math-carriers-premise-place	compiler/driver/src/math_carriers.cpp	computed.insert(i);	computed.insert(i + 1);	^e2e_typed_quotients$
+math-carriers-context	compiler/driver/src/math_carriers.cpp	context = reading->statement.parts[0];	static_cast<void>(reading->statement.parts[0]);	^e2e_typed_quotients$
+math-carriers-premise-witness	compiler/driver/src/math_carriers.cpp	given.parts[i] = stated_beside(facts, premises, facts.parts[i]);	given.parts[i] = facts.parts[i];	^e2e_typed_quotients$
+math-carriers-goal-witness	compiler/driver/src/math_carriers.cpp	goal = stated_beside(facts, premises, reading->statement.parts[2]);	goal = reading->statement.parts[2];	^e2e_typed_quotients$
+math-carriers-named-premise	compiler/driver/src/math_carriers.cpp	if (!premises[i].name.empty())	if (premises[i].name.empty())	^e2e_typed_quotients$
+math-carriers-definitions-kept	compiler/driver/src/math_carriers.cpp	if (used[i]) {	if (used[i] || i != 0) {	^e2e_typed_quotients$
+math-carriers-definitions-within	compiler/driver/src/math_carriers.cpp	self(self, definitions[n.slot]);	static_cast<void>(definitions[n.slot]);	^e2e_typed_quotients$
+math-carriers-definitions-of-terms	compiler/driver/src/math_carriers.cpp	visit(visit, term);	static_cast<void>(term);	^e2e_typed_quotients$
+math-carriers-definitions-numbered	compiler/driver/src/math_carriers.cpp	each(renumber);	static_cast<void>(renumber);	^e2e_typed_quotients$
+math-carriers-definitions-numbered-within	compiler/driver/src/math_carriers.cpp	renumber(renumber, definition);	static_cast<void>(definition);	^e2e_typed_quotients$

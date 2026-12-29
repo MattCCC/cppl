@@ -1,0 +1,5 @@
+caught-thrown-list	clang/src/exceptions.cpp	clang_Cursor_isNull(list) == 0 && clang_getCanonicalType(clang_getCursorType(list)).kind == CXType_Record) {	false && clang_getCanonicalType(clang_getCursorType(list)).kind == CXType_Record) {	^(e2e|negative)_caught_objects$
+unsafe-call-in-a-thrown-value	clang/src/exceptions.cpp	|| state.versions() != locals.versions()) {	) {	^negative_unsafe_reach$
+destructor-throw-unwinds	clang/src/exceptions.cpp	if (excepting(next, state) || unwinding.refusal.has_value()) {	if (false && (excepting(next, state) || unwinding.refusal.has_value())) {	^(negative_destructors|negative_exceptional_flow|negative_exception_handlers)$
+handlers-rethrow	clang/src/exceptions.cpp	const std::expected<Thrown, std::string> again = rethrown(&next, locals);	const std::expected<Thrown, std::string> again = std::unexpected(std::string("no exception is handled here"));	^e2e_exception_handlers$
+throw-sequence-write	clang/src/exceptions.cpp	return unwind(after, thrown, &next, object, depth);	static_cast<void>(after); return unwind(locals, thrown, &next, object, depth);	^e2e_exceptions$

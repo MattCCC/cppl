@@ -1,0 +1,13 @@
+scalar-delete-kind	clang/src/scalar_lifetimes.cpp	return count == i + 2 && at(i) == "delete" && clang_getTokenKind(tokens[i + 1]) == CXToken_Identifier;	return at(i) == "delete";	^negative_subset_boundaries$
+scalar-placement-overload	clang/src/scalar_lifetimes.cpp	!standard_placement(statement)	(static_cast<void>(standard_placement(statement)), false)	^negative_subset_boundaries$
+scalar-address-copy	clang/src/scalar_lifetimes.cpp	copy ? bridge::local_scalar_target(locals, *source) : bridge::find_binding(locals, *source)	copy ? std::nullopt : bridge::find_binding(locals, *source)	^e2e_reference_results$
+scalar-address-origin	clang/src/scalar_lifetimes.cpp	.referent = root,	.referent = std::size_t{0},	^e2e_reference_results$
+scalar-address-volatile	clang/src/scalar_lifetimes.cpp	pointer.kind != CXType_Pointer || clang_isVolatileQualifiedType(pointer)	pointer.kind != CXType_Pointer	^negative_verified_storage$
+scalar-address-rebinding	clang/src/scalar_lifetimes.cpp	if (parts.size() != 2 || !scalar(parts.front()) || !scalar(parts.back()))	if (parts.size() != 2)	^negative_verified_storage$
+scalar-address-scope	clang/src/scalar_lifetimes.cpp	if (!confined_block(parts, depth + 1, budget, found))	if (true || !confined_block(parts, depth + 1, budget, found))	^e2e_reference_results$
+array-address-formation	clang/src/scalar_lifetimes.cpp	from->index > *extent	from->index >= *extent	^e2e_reference_results$
+array-address-step	clang/src/scalar_lifetimes.cpp	base->index + step->index	step->index	^e2e_reference_results$
+array-address-wrap	clang/src/scalar_lifetimes.cpp	if (!step || step->index > kMaxTrackedLeaves)	if (!step)	^negative_verified_storage$
+array-address-provenance	clang/src/scalar_lifetimes.cpp	if (!same)	if (false && !same)	^negative_verified_storage$
+array-address-distance	clang/src/scalar_lifetimes.cpp	static_cast<std::int64_t>(a->index) - static_cast<std::int64_t>(b->index)	static_cast<std::int64_t>(b->index) - static_cast<std::int64_t>(a->index)	^e2e_reference_results$
+array-address-origin	clang/src/scalar_lifetimes.cpp	const bool same = clang_equalCursors(a->declaration, b->declaration);	const bool same = true;	^negative_verified_storage$

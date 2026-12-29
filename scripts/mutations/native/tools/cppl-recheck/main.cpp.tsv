@@ -1,0 +1,1 @@
+recheck-resource-verdict-exit	tools/cppl-recheck/main.cpp	return verdict.assurance != cppl::resource::Assurance::Rejected;	return true;	^e2e_resource_recheck$

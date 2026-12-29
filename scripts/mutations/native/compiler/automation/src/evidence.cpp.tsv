@@ -1,0 +1,8 @@
+verdict-authority-automation	compiler/automation/src/evidence.cpp	if (!verdict.is_trusted()) {	if (false) {	^unit_evidence_authority_test$
+diagnostic-closed-collections	compiler/automation/src/evidence.cpp	search->closed_collections = refuted->closed;	search->closed_collections = false;	^negative_counterexamples$
+proof-cache-recall-checked	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && check_recalled(context, goal, *recalled);	const bool holds = recallable(recalled->strategy) && (true || check_recalled(context, goal, *recalled));	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-recall-strategy	compiler/automation/src/evidence.cpp	const bool holds = recallable(recalled->strategy) && 	const bool holds = true && 	^unit_proof_cache_test$
+decided-first-pass-runs	compiler/automation/src/evidence.cpp	if (decided_first && !concludes_with_selection(goal)) {	if (decided_first) {	^e2e_decided_selections$
+bitvector-solver-hook	compiler/automation/src/evidence.cpp	if (auto words = bitvector_evidence(refuter, goal)) {	if (auto words = std::optional<kernel::ProofTerm>{}) {	^(e2e_bitvectors|unit_arithmetic_test)$
+smt-solver-hook	compiler/automation/src/evidence.cpp	if (auto candidate = smt_evidence(refuter, goal))	if (auto candidate = std::optional<kernel::ProofTerm>{})	^(unit_smt_test|e2e_smt)$
+law-body-not-accepted	compiler/automation/src/evidence.cpp	} else if (written != nullptr && program.law_body(written->law, written->range.begin)) {	} else if (false && written != nullptr && program.law_body(written->law, written->range.begin)) {	^negative_refused_twins$

@@ -1,0 +1,3 @@
+unwinding-collect-calls	compiler/obligations/src/walks.cpp	const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node))	const auto* edge = std::get_if<vir::ExceptionalEdge>(&expression.node); edge && false)	^negative_objects_adversarial$
+operator-call-returned-member	compiler/obligations/src/walks.cpp	collect_calls(subject, contracts, calls);	(void)subject;	^scenario_classes_operators$
+float-bridge-call-in-operation	compiler/obligations/src/walks.cpp	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node)) {	} else if (const auto* floating = std::get_if<vir::Floating>(&expression.node); false && floating != nullptr) {	^e2e_floating_values$|^negative_floating_values$

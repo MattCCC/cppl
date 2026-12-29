@@ -1,0 +1,4 @@
+template-specializations-indexed	clang/src/instantiations.cpp	collector.specializations.push_back(specialization);	(void)specialization;	^negative_template_identity$
+template-index-resolves-specialization	clang/src/instantiations.cpp	const CXCursor referenced = clang_getCursorReferenced(reference->cursor);	const CXCursor referenced = reference->referencedEntity->cursor;	^negative_template_identity$
+declaration-name-instantiation	clang/src/instantiations.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^e2e_declaration_names$
+explicit-specialization-instantiated-body	clang/src/instantiations.cpp	primary.has_value() && explicit_specialization(specialization, *primary, collector)	primary.has_value() && false	^unit_specialization_kinds_test$|^negative_specialization_arguments$

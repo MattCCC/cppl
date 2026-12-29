@@ -1,0 +1,22 @@
+trust-boundary-scan	compiler/driver/src/profile_domain.cpp	request.observe_boundaries = boundaries != nullptr;	request.observe_boundaries = false;	^e2e_trust_report_json$
+msp-objective-cpp-not-certified	compiler/driver/src/profile_domain.cpp	!runtime_digest.empty() && input.language == Language::Cpp;	!runtime_digest.empty();	^e2e_memory_safety_profile$
+msp-closure-unread-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kUnreadPrefixes, kUnreadWords)) {	if (false && matches(argument, kUnreadPrefixes, kUnreadWords)) {	^e2e_memory_safety_profile$
+msp-scan-unread-language	compiler/driver/src/profile_domain.cpp	if (input.language == Language::Unsupported) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-header-unit	compiler/driver/src/profile_domain.cpp	if (input.is_header) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-argument-environment	compiler/driver/src/profile_domain.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = std::optional<std::string>{}) {	^e2e_memory_safety_profile$
+msp-scan-configuration-files	compiler/driver/src/profile_domain.cpp	for (const std::string& file : target->configuration_files) {	for (const std::string& file : std::vector<std::string>{}) {	^e2e_memory_safety_profile$
+msp-rejected-claim-fails	compiler/driver/src/profile_domain.cpp	if (claim.outcome == Outcome::Rejected) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-link-inputs	compiler/driver/src/profile_domain.cpp	if (index >= compiled.size() || compiled[index]) {	if (true) {	^e2e_memory_safety_profile$
+msp-closure-response-file	compiler/driver/src/profile_domain.cpp	if (argument.starts_with('@')) {	if (false) {	^e2e_memory_safety_profile$
+msp-closure-emission-options	compiler/driver/src/profile_domain.cpp	if (matches(argument, kEmissionPrefixes, kEmissionWords)) {	if (false && matches(argument, kEmissionPrefixes, kEmissionWords)) {	^e2e_memory_safety_profile$
+msp-closure-link-options	compiler/driver/src/profile_domain.cpp	} else if (links && matches(argument, kLinkPrefixes, kLinkWords)) {	} else if (false && links && matches(argument, kLinkPrefixes, kLinkWords)) {	^e2e_memory_safety_profile$
+msp-shared-library-open	compiler/driver/src/profile_domain.cpp	domain.scope = shared ? Scope::SharedLibrary : Scope::Executable;	domain.scope = shared ? Scope::Executable : Scope::Executable;	^e2e_memory_safety_profile$
+msp-unsafe-block-dependency	compiler/driver/src/profile_domain.cpp	definition.dependencies.push_back(Dependency{DependencyKind::UnsafeCode, {}, block});	(void)block;	^e2e_memory_safety_profile$
+msp-declared-unsafe-coverage	compiler/driver/src/profile_domain.cpp	definition.coverage = found.unsafe ? Coverage::DeclaredUnsafe : Coverage::NotModeled;	definition.coverage = Coverage::NotModeled;	^e2e_memory_safety_profile$
+msp-trusted-law-declared	compiler/driver/src/profile_domain.cpp	domain.declared.push_back(Dependency{DependencyKind::TrustedLaw, law.premise.name, law.premise.location});	(void)law;	^e2e_memory_safety_profile$
+msp-trusted-memory-law-declared	compiler/driver/src/profile_domain.cpp	domain.declared.push_back(Dependency{DependencyKind::TrustedMemoryLaw, law.name, law.location});	(void)law;	^e2e_memory_safety_profile$
+msp-declared-refusal-named	compiler/driver/src/profile_domain.cpp	report(engine, Severity::Error, Category::Policy, profile + verdict.reason, dependency.location);	(void)verdict;	^e2e_memory_safety_profile$
+driver-handed-refused-by-the-profile	compiler/driver/src/profile_domain.cpp	if (const std::optional<HandedOption> handed = handed_options(options.arguments).other) {	if (const std::optional<HandedOption> handed; handed.has_value()) {	^integration_handed_options$
+library-model-unit-configuration-read	compiler/driver/src/profile_domain.cpp	domain.libraries.push_back(library_models(options, input));	static_cast<void>(library_models(options, input));	^e2e_library_model_configuration$
+library-model-unit-refusal-reported	compiler/driver/src/profile_domain.cpp	bound.refusal = configuration.error();	static_cast<void>(configuration.error());	^e2e_library_model_configuration$
+library-model-unit-binding	compiler/driver/src/profile_domain.cpp	bound.binding = resource::models::configuration_component(*configuration);	bound.binding = bound.configuration;	^e2e_library_model_configuration$

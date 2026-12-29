@@ -1,0 +1,1 @@
+counterexample-premise-unsupposed	compiler/automation/src/counterexample.cpp	if (conclusion == Truth::False && open.empty()) {	if (conclusion == Truth::False) {	^unit_counterexample_test$

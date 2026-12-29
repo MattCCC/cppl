@@ -1,0 +1,2 @@
+vir-goal-replay	tools/cppl-vir/goals.cpp	!accepted.passed() ||	accepted.refused.has_value() ||	^e2e_vir_interchange$
+vir-goal-unused	tools/cppl-vir/goals.cpp	imports.used.size() == imports.proofs.size()	imports.used.size() <= imports.proofs.size()	^e2e_vir_interchange$

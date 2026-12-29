@@ -1,0 +1,2 @@
+float-bridge-greater-order	compiler/obligations/src/float_terms.cpp	return comparison(kernel::FloatOp::FLt, true);	return comparison(kernel::FloatOp::FLt, false);	^e2e_floating_values$|^negative_floating_values$
+float-bridge-not-equal	compiler/obligations/src/float_terms.cpp	return kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {std::move(*equal)});	return std::move(*equal);	^e2e_floating_values$|^negative_floating_values$

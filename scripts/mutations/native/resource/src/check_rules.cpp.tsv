@@ -1,0 +1,1 @@
+resource-saved-value-type	resource/src/check_rules.cpp	if (!(function_.logical[saved.value] == function_.logical[target.value])) {	if (false && !(function_.logical[saved.value] == function_.logical[target.value])) {	^unit_resource_erasure_test$

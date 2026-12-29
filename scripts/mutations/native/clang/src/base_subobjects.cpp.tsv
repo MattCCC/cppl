@@ -1,0 +1,20 @@
+base-pointer-origin	clang/src/base_subobjects.cpp	if (!base_upcast(target, object))	if (false && !base_upcast(target, object))	^negative_contract_boundaries$
+rtti-identity	clang/src/base_subobjects.cpp	return (clang_equalCursors(*left, *right) != 0) == (op == "operator==");	return op == "operator==";	^negative_contract_boundaries$
+rtti-public-bases	clang/src/base_subobjects.cpp	|| !walk.public_bases)	|| false)	^e2e_rtti$
+rtti-result	clang/src/base_subobjects.cpp	return contains(target);	return !contains(target);	^e2e_rtti$
+rtti-typed-null	clang/src/base_subobjects.cpp	if (clang_getCursorKind(*address) == CXCursor_CXXNullPtrLiteralExpr)	if (false)	^e2e_rtti$
+rtti-named-class	clang/src/base_subobjects.cpp	token != "const" && token != "volatile"	token != "*" && token != "const" && token != "volatile"	^e2e_rtti$
+rtti-null-dereference	clang/src/base_subobjects.cpp	if (object && !clang_Cursor_isNull(*object))	if (object && clang_Cursor_isNull(*object))	^e2e_verified_observations$
+base-decomposed-fields	clang/src/base_subobjects.cpp	    if (!decomposed_bases(record).empty()) {	    if (false) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
+base-branch-embedding	clang/src/base_subobjects.cpp	branch * layout->width + i	i	^e2e_multiple_inheritance$
+base-branch-shared	clang/src/base_subobjects.cpp	bases.size() != 1 || clang_isVirtualBase(bases.front())	bases.size() != 1	^negative_multiple_inheritance$
+base-branch-diagnostic	clang/src/base_subobjects.cpp	layout->branches[index / layout->width]	layout->branches.front()	^negative_multiple_inheritance$
+base-decomposed-names	clang/src/base_subobjects.cpp	return take(clang_getTypeSpelling(clang_getCursorType(owner))) + "::" + name;	return name;	^negative_base_conversion$
+base-decomposed-data-only	clang/src/base_subobjects.cpp	    if (!plain) {	    if (false) {	^negative_base_conversion$
+base-decomposed-shared	clang/src/base_subobjects.cpp	        if (shared && among(walk.shared, identity)) {	        if (false) {	^e2e_multiple_inheritance$
+base-decomposed-repeated	clang/src/base_subobjects.cpp	        if (among(walk.subobjects, identity) || (!shared && among(walk.shared, identity))) {	        if (false) {	^negative_base_conversion$|^negative_multiple_inheritance$
+bit-field-unnamed-skipped	clang/src/base_subobjects.cpp	if (clang_Cursor_isBitField(field) == 0 || !take(clang_getCursorSpelling(field)).empty()) {	if (true) {	^e2e_bit_fields$
+written-type-typeid-operand	clang/src/base_subobjects.cpp	const bool direct = count > 2 && clang_equalLocations(	const bool direct = count > 2 || clang_equalLocations(	^negative_written_types$
+base-decomposed-virtual-first	clang/src/base_subobjects.cpp	    for (const CXType shared : walk.virtual_bases) {	    for (const CXType shared : std::vector<CXType>{}) {	^e2e_multiple_inheritance$
+downcast-defined-only	clang/src/base_subobjects.cpp	    if (!same_class(object, target) &&	    if (false &&	^negative_downcasts$
+downcast-most-derived	clang/src/base_subobjects.cpp	    if (kind != CXCursor_DeclRefExpr && kind != CXCursor_MemberRefExpr) {	    if (static_cast<void>(kind), true) {	^negative_downcasts$

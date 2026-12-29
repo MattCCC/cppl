@@ -1,0 +1,2 @@
+contradiction-names-its-evidence	compiler/obligations/src/contradiction.cpp	facts.push_back(std::move(named));	(void)named;	^(e2e_contradiction|e2e_omitted_case|unit_contradiction_test)$
+contradiction-scope	compiler/obligations/src/contradiction.cpp	if (!facts.empty() && automation && *automation) {	if (false && !facts.empty() && automation && *automation) {	^e2e_contradiction$

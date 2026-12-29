@@ -1,0 +1,8 @@
+bound-initializer	clang/src/constructions.cpp	if (std::ranges::any_of(parts->references, [&](const MemberInitializer& bound) {	if (std::ranges::none_of(parts->references, [&](const MemberInitializer& bound) {	^(e2e|negative)_bound_members$
+constructor-empty-base-call	clang/src/constructions.cpp	if (call != nullptr && base.begin == base.end) {	if (false) {	^negative_constructors$
+constructor-member-ready	clang/src/constructions.cpp	const bool ready = target_plan->initialized[i];	const bool ready = member || target_plan->initialized[i];	^negative_constructors$
+constructor-member-list-left-out	clang/src/constructions.cpp	                        step.constant = inner.member_initializer.value_or(0);	                        step.constant = std::int64_t{0};	^e2e_constructors$
+constructor-default-argument-pure	clang/src/constructions.cpp	std::optional<std::string> refused = value_refusal(*stated, scan, depth);	std::optional<std::string> refused;	^negative_constructors$
+constructor-argument-call-writes	clang/src/constructions.cpp	if (writes_of(cursor, scan.unsafe).has_value()) {	if (false) {	^negative_constructors$
+constructor-argument-object-call	clang/src/constructions.cpp	has_implicit_object(callee) || explicit_object_member(callee)) {	false) {	^negative_constructors$
+constructor-argument-nested-call	clang/src/constructions.cpp	argument_refusal(cursor, callee, static_cast<unsigned>(index), scan, depth + 1)) {	false ? argument_refusal(cursor, callee, static_cast<unsigned>(index), scan, depth + 1) : std::nullopt) {	^negative_constructors$

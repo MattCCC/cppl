@@ -1,0 +1,7 @@
+cpp26-model-replay	resource/models/src/summaries.cpp	Standard::Cxx23, Standard::Cxx26}) {	Standard::Cxx23}) {	^unit_resource_summaries_test$
+library-summary-namespace	resource/models/src/summaries.cpp	if (key.symbol.starts_with("c:@N@std@")) {	if (true) {	^unit_resource_summaries_test$
+library-summary-zero-leaves	resource/models/src/summaries.cpp	if (key.object_leaves == 0) {	if (false) {	^unit_resource_summaries_test$
+library-summary-exact-identity	resource/models/src/summaries.cpp	if (!written.has_value() || *written != implementation) {	if (!written.has_value()) {	^unit_resource_summaries_test$
+library-summary-catalog-configuration	resource/models/src/summaries.cpp	if (key.configuration != *configuration) {	if (false) {	^unit_resource_summaries_test$
+library-summary-catalog-component-once	resource/models/src/summaries.cpp	return count == 1 ? found : std::nullopt;	return count == 1 || true ? found : std::nullopt;	^unit_resource_summaries_test$
+library-summary-guard-pointer	resource/models/src/summaries.cpp	return guard.provenance.pointer == guard.pointer && within(guard.provenance, scope) &&	return within(guard.provenance, scope) &&	^unit_resource_summaries_test$

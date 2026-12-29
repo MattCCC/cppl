@@ -1,0 +1,30 @@
+header-erasure-split-function	compiler/erasure/src/header.cpp	if ((keyword_here && clauses_elsewhere) || (clauses_here && keyword_elsewhere)) {	if (false && ((keyword_here && clauses_elsewhere) || (clauses_here && keyword_elsewhere))) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-refinement-refused	compiler/erasure/src/header.cpp	for (const frontend::RefinementType& refinement : reading.syntax.refinement_types) {	for (const frontend::RefinementType& refinement : std::vector<frontend::RefinementType>{}) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-validation-refused	compiler/erasure/src/header.cpp	for (const frontend::ValidationExpression& validation : reading.syntax.validations) {	for (const frontend::ValidationExpression& validation : std::vector<frontend::ValidationExpression>{}) {	^unit_header_erasure_test$
+header-erasure-case-split-refused	compiler/erasure/src/header.cpp	for (const frontend::PathCaseSplit& split : reading.syntax.path_splits) {	for (const frontend::PathCaseSplit& split : std::vector<frontend::PathCaseSplit>{}) {	^unit_header_erasure_test$
+header-erasure-unchecked-clauses-refused	compiler/erasure/src/header.cpp	for (const frontend::VerifiedFunction& layout : reading.syntax.unchecked_clauses) {	for (const frontend::VerifiedFunction& layout : std::vector<frontend::VerifiedFunction>{}) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-unmeasured-loop-refused	compiler/erasure/src/header.cpp	refuse_endless(reading, own);	(void)&refuse_endless;	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-loop-of-its-contract	compiler/erasure/src/header.cpp	if (own_token(reading, loop.contract) || own_token(reading, loop.definition) ||	if (own_token(reading, loop.definition) ||	^unit_header_erasure_test$
+header-erasure-loop-of-its-definition	compiler/erasure/src/header.cpp	if (own_token(reading, loop.contract) || own_token(reading, loop.definition) ||	if (own_token(reading, loop.contract) ||	^unit_header_erasure_test$
+header-erasure-loop-of-its-own	compiler/erasure/src/header.cpp	own_token(reading, loop.keyword)) {	false) {	^unit_header_erasure_test$
+header-erasure-loop-of-an-included-header	compiler/erasure/src/header.cpp	own_token(reading, loop.keyword)) {	true) {	^unit_header_erasure_test$
+header-erasure-mixed-file	compiler/erasure/src/header.cpp	if (elsewhere) {	if (false && elsewhere) {	^unit_header_erasure_test$
+header-erasure-macro-spelled	compiler/erasure/src/header.cpp	if (opening == kUnmapped || closing == kUnmapped) {	if (false && (opening == kUnmapped || closing == kUnmapped)) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-inner-construct	compiler/erasure/src/header.cpp	reading.written[token] == kUnmapped &&	false && reading.written[token] == kUnmapped &&	^unit_header_erasure_test$
+header-inner-domain	compiler/erasure/src/header.cpp	|| writes_domain(tokens, token)	|| false	^unit_header_erasure_test$
+header-directive-lines	compiler/erasure/src/header.cpp	while (line < last)	while (false && line < last)	^unit_header_erasure_test$
+header-line-expression	compiler/erasure/src/header.cpp	!directive.line_marker && tokens.front().is_identifier("line")	false && tokens.front().is_identifier("line")	^unit_header_erasure_test$
+header-trusted-word	compiler/erasure/src/header.cpp	"proves", "trusted", "type",	"proves", "type",	^unit_header_erasure_test$
+header-type-word	compiler/erasure/src/header.cpp	"trusted", "type", "verified"	"trusted", "verified"	^unit_header_erasure_test$
+header-erasure-unread-enclosed	compiler/erasure/src/header.cpp	if (written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	if (false && written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-directive-kept	compiler/erasure/src/header.cpp	        if (written.directive(line)) {	        if (false && written.directive(line)) {	^(unit_header_erasure_test|e2e_erased_headers|negative_erased_headers)$
+header-erasure-unread-word	compiler/erasure/src/header.cpp	if (begins_construct(words[index]) || writes_domain(words, index)) {	if (false && (begins_construct(words[index]) || writes_domain(words, index))) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-macro-definition	compiler/erasure/src/header.cpp	if (begins_construct(tokens[index]) || writes_domain(tokens, index)) {	if (false && (begins_construct(tokens[index]) || writes_domain(tokens, index))) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-line-directive	compiler/erasure/src/header.cpp	if (directive.line_marker) {	if (false && directive.line_marker) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-deletion-keeps-directives	compiler/erasure/src/header.cpp	!header.directive(header.line_of(offset));	true;	^unit_header_erasure_test$
+header-erasure-construct-left	compiler/erasure/src/header.cpp	left(span);	(void)span;	^unit_header_erasure_test$
+header-erasure-domain-left	compiler/erasure/src/header.cpp	if (after.header.has_value() && tokens[index].file == *after.header && writes_domain(tokens, index)) {	if (false && after.header.has_value() && tokens[index].file == *after.header && writes_domain(tokens, index)) {	^unit_header_erasure_test$
+header-erasure-reading-errors	compiler/erasure/src/header.cpp	if (before_engine.has_errors() || after_engine.has_errors()) {	if (false && (before_engine.has_errors() || after_engine.has_errors())) {	^unit_header_erasure_test$
+header-erasure-reading-compared	compiler/erasure/src/header.cpp	if (index == expected.size() && index == found.size()) {	if (true || (index == expected.size() && index == found.size())) {	^(unit_header_erasure_test|negative_erased_headers)$
+header-erasure-line-compared	compiler/erasure/src/header.cpp	expected[index].line == found[index].line) {	true) {	^unit_header_erasure_test$
+header-erasure-reading-dialect	compiler/erasure/src/header.cpp	frontend::lex(given.preprocessed, path, given.dialect)	frontend::lex(given.preprocessed, path)	^unit_header_erasure_test$

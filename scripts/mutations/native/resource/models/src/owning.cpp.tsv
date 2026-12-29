@@ -1,0 +1,3 @@
+library-summary-unique-engaged	resource/models/src/owning.cpp	if ((key.operation == O::Dereference || key.operation == O::Arrow) && key.object != Holding::Engaged) {	if (false) {	^unit_resource_summaries_test$
+library-summary-unique-destroys	resource/models/src/owning.cpp	made.pre.guarded.push_back(owning(owned, region, layout.version()));	static_cast<void>(owning(owned, region, layout.version()));	^unit_resource_summaries_test$
+library-summary-unique-throwing	resource/models/src/owning.cpp	if (exit == Exit::Replaced) {	if (false) {	^unit_resource_summaries_test$

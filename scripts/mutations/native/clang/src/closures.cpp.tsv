@@ -1,0 +1,22 @@
+lambda-update-alone	clang/src/closures.cpp	items->size() == 1 && named.size() == 1 && !is_reference(variable)	!is_reference(variable)	^negative_lambdas$
+lambda-call-closure-class	clang/src/closures.cpp	if (!same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	if (same_declaration(closure_class(found.lambda), clang_getCursorSemanticParent(callee))) {	^e2e_lambdas$
+lambda-static-operator	clang/src/closures.cpp	!named && clang_CXXMethod_isStatic(callee) != 0 && !static_operator_form(call, callee)	!named && clang_CXXMethod_isStatic(callee) != 0	^(e2e|negative)_lambdas$
+lambda-alias-owner	clang/src/closures.cpp	found.closure = closure_owner(declaration);	found.closure = declaration;	^e2e_verified_observations$
+lambda-c-variadic-refused	clang/src/closures.cpp	if (clang_Cursor_isVariadic(call_operator) != 0) {	if (false) {	^negative_lambdas$
+lambda-body-statement-refused	clang/src/closures.cpp	if (std::optional<std::string> statement = unmodeled_statement_in(body, prefix, 0)) {	if (std::optional<std::string> statement = false ? unmodeled_statement_in(body, prefix, 0) : std::optional<std::string>{}) {	^negative_lambdas$
+lambda-star-this-refused	clang/src/closures.cpp	if (spelled.size() == 2 && spelled[0] == "*" && spelled[1] == "this") {	if (false) {	^negative_lambdas$
+lambda-pack-capture-refused	clang/src/closures.cpp	while (next < named.size() && (pack || next == first) &&	while (next < named.size() && next == first &&	^(e2e_lambda_captures|negative_lambdas)$
+lambda-reference-init-capture-refused	clang/src/closures.cpp	if (reference) {	if (false && reference) {	^negative_lambdas$
+lambda-acting-init-capture-refused	clang/src/closures.cpp	if (acts(initializer, 0) && !update) {	if (false && acts(initializer, 0) && !update) {	^negative_lambdas$
+lambda-explicit-copy	clang/src/closures.cpp	if (reference) {	if (true || reference) {	^(e2e_lambdas|negative_lambdas)$
+lambda-default-copy	clang/src/closures.cpp	if (default_copy == offset_of(clang_getCursorLocation(copy)) &&	if (false &&	^(e2e_lambdas|negative_lambdas)$
+lambda-escape-refused	clang/src/closures.cpp	state.escaped = cursor;	(void)cursor;	^negative_lambdas$
+lambda-escape-call-object	clang/src/closures.cpp	state.calls.push_back(strip_parens(clang_Cursor_getArgument(cursor, 0)));	(void)0;	^e2e_lambdas$
+lambda-local-copy	clang/src/closures.cpp	state.calls.push_back(*operand);	(void)operand;	^e2e_lambdas$
+lambda-reach-reference-writes	clang/src/closures.cpp	state.reach.named.push_back(declaration);	(void)declaration;	^negative_lambdas$
+lambda-reach-unbounded	clang/src/closures.cpp	state.reach.unnamed = true;	state.reach.unnamed = false;	^negative_lambdas$
+lambda-route-nested	clang/src/closures.cpp	if (const auto nested = selected_value(*arm)) {	if (const auto nested = std::optional<SelectedValue>{}) {	^e2e_lambdas$
+lambda-route-negated-call	clang/src/closures.cpp	return operands.size() == 1 && closure_arm(operands.front(), depth + 1, found);	return operands.empty();	^e2e_lambdas$
+lambda-capture-initializer	clang/src/closures.cpp	if (const CXCursor bound = capture_initializer(cursor, parent); clang_Cursor_isNull(bound) == 0) {	if (const CXCursor bound = capture_initializer(cursor, parent); false && clang_Cursor_isNull(bound) == 0) {	^(e2e_lambda_captures|negative_lambdas)$
+lambda-external-name	clang/src/closures.cpp	!written_inside(declaration, state.call->lambda) || refers_outside(*state.captures, declaration);	!written_inside(declaration, state.call->lambda) || (false && refers_outside(*state.captures, declaration));	^(e2e_lambda_captures|negative_lambdas)$
+lambda-external-reach	clang/src/closures.cpp	written_inside(declared, state.call->lambda) && !refers_outside(*state.captures, declared)) {	written_inside(declared, state.call->lambda)) {	^(e2e_lambda_captures|negative_lambdas)$

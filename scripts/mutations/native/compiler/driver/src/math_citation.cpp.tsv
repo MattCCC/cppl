@@ -1,0 +1,8 @@
+math-citation-earlier	compiler/driver/src/math_citation.cpp	if (entry->second.span.offset < horizon) {	if (true) {	^e2e_math_cited_laws$
+math-citation-one-name	compiler/driver/src/math_citation.cpp	if (count != 1)	if (count == 0)	^e2e_math_cited_laws$
+math-citation-refusal	compiler/driver/src/math_citation.cpp	if (!found->refusal.empty())	if (false)	^e2e_math_cited_laws$
+math-citation-directive	compiler/driver/src/math_citation.cpp	if (text.contains('#'))	if (false)	^e2e_math_cited_laws$
+math-citation-body	compiler/driver/src/math_citation.cpp	if (body && !found->proof)	if (body)	^e2e_math_cited_laws$
+math-citation-named-clause	compiler/driver/src/math_citation.cpp	found->proof != nullptr	false	^e2e_math_cited_laws$
+math-citation-settled	compiler/driver/src/math_citation.cpp	proof::Body{*this, stream, *law, location, obligations}.settle(attempt.owed);	(void)attempt;	^e2e_math_cited_laws$
+math-citation-undone	compiler/driver/src/math_citation.cpp	attempt.undo();	(void)attempt;	^e2e_math_cited_laws$

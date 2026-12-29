@@ -1,0 +1,10 @@
+returned-arm-split	clang/src/selections.cpp	if (const auto selected = signature.clause ? std::nullopt : selected_value(value)) {	if (const auto selected = std::optional<detail::SelectedValue>{}) {	^(e2e_conditions|negative_conditions)$
+statement-arm-split	clang/src/selections.cpp	if (!selected || chosen_for(chosen_arms, selected->selection) != nullptr) {	if (true) {	^(e2e_conditions|negative_conditions)$
+operand-order-selection	clang/src/selections.cpp	early_operands(selecting, chosen_arms, signature.cxx17_or_later)	(static_cast<void>(selecting), std::vector<EarlyOperand>{})	^negative_operand_orders$
+braced-return-lowered	clang/src/selections.cpp	        clang_Cursor_isNull(list) == 0 && aggregates::structural(convert_type(clang_getCursorType(list)))) {	        false) {	^e2e_braced_values$
+refined-object-call-returned	clang/src/selections.cpp	        std::optional<Expr> body = owing_objects(state, statement, [&](const Locals& owed) -> std::optional<Expr> {	        std::optional<Expr> body = [&](const Branch& go) { return go(state); }([&](const Locals& owed) -> std::optional<Expr> {	^negative_refined_objects$
+lambda-choice-condition-effects	clang/src/selections.cpp	false, selected.sequenced);	false, false);	^e2e_lambdas$
+lambda-choice-return	clang/src/selections.cpp	taken && taken->sequenced) {	taken && false) {	^e2e_lambdas$
+lambda-return-resumes-caller	clang/src/selections.cpp	return give_back(std::move(*returned), state, statement);	return returning(std::move(*returned), state, statement);	^e2e_lambdas$
+chosen-object-true	clang/src/selections.cpp	lower_condition(selected.condition, route(selected.when_true), route(selected.when_false), beside,	lower_condition(selected.condition, route(selected.when_false), route(selected.when_false), beside,	^negative_refused_twins$
+chosen-object-false	clang/src/selections.cpp	lower_condition(selected.condition, route(selected.when_true), route(selected.when_false), beside,	lower_condition(selected.condition, route(selected.when_true), route(selected.when_true), beside,	^negative_refused_twins$

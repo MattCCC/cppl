@@ -1,0 +1,12 @@
+quotient-claim-first-law	compiler/driver/src/math_typed_quotient.cpp	entry.second < found->second	entry.second > found->second	^e2e_typed_quotients$
+quotient-claim-parameters	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(0) == statement.parts.at(0)	!prior.parts.empty()	^e2e_typed_quotients$
+quotient-claim-premises	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(1) == statement.parts.at(1)	!prior.parts.empty()	^negative_typed_quotients$
+quotient-claim-conclusion	compiler/driver/src/math_typed_quotient.cpp	prior.parts.at(2) == statement.parts.at(2)	!prior.parts.empty()	^e2e_typed_quotients$
+quotient-claim-earlier-law	compiler/driver/src/math_typed_quotient.cpp	if (const auto* prior = earlier(statement)) {	if (const auto* prior = laws.positions.empty() ? earlier(statement) : nullptr) {	^e2e_typed_quotients$
+quotient-claim-citable	compiler/driver/src/math_typed_quotient.cpp	laws.publish(stated, position);	(void)position;	^e2e_typed_quotients$
+quotient-claim-explained	compiler/driver/src/math_typed_quotient.cpp	obligations.at(position).explanation = {meaning, means};	obligations.at(position).explanation.clear();	^e2e_typed_quotients$
+quotient-claim-described	compiler/driver/src/math_typed_quotient.cpp	" for '" + stated.text + "': " + meaning + "; " +	" for '" + stated.text + "'; " +	^negative_typed_quotients$
+quotient-claim-name-earlier	compiler/driver/src/math_typed_quotient.cpp	check(!laws.positions.contains(stated.text), stated,	check(true, stated,	^negative_typed_quotients$
+quotient-claim-name-taken	compiler/driver/src/math_typed_quotient.cpp	laws.claimed.emplace(stated.text, laws.horizon);	(void)laws;	^negative_typed_quotients$
+quotient-let-refused	compiler/driver/src/math_typed_quotient.cpp	check(!typed_quotient(laws, type.text), type,	check(true, type,	^negative_typed_quotients$
+quotient-let-inside	compiler/driver/src/math_typed_quotient.cpp	refuse_quotient_type(laws, part);	(void)part;	^negative_typed_quotients$

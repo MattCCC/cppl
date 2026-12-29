@@ -1,0 +1,2 @@
+integers-signed-only	kernel/src/types.cpp	return type == kMathInteger;	return type.width == 0;	^(kernel_|unit_evidence_test$)
+integers-literal-magnitude	kernel/src/types.cpp	return value >= -kUnboundedMagnitude && value <= kUnboundedMagnitude;	return true;	^kernel_

@@ -1,0 +1,3 @@
+throw-arm-taken	clang/src/throw_expressions.cpp	return lower_statement(raised->expression, next, locals, depth + 1);	static_cast<void>(raised); return normal(locals);	^e2e_exceptions$
+throw-order-sibling	clang/src/throw_expressions.cpp	return ReadBefore{parts[sibling]};	return next_route(parts[1 - sibling], chosen, depth + 1);	^negative_exceptions$
+throw-temporary-destruction	clang/src/throw_expressions.cpp	if (!temporaries_destroy_silently(value, &signature)) {	if (false) {	^negative_exceptions$

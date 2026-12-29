@@ -1,0 +1,1 @@
+float-bridge-row-closed-premise	compiler/automation/src/float_rows.cpp	k::check(*search_.context, premise, k::ProofTerm::reflexivity(), k::CoreLimits{}).has_value()) {	true) {	^e2e_floating_values$|^negative_floating_values$

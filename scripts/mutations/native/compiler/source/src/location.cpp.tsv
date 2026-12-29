@@ -1,0 +1,5 @@
+marker-restore-path	compiler/source/src/location.cpp	if (byte < 32 || byte >= 127 || character == '?')	if (byte >= 127 || character == '?')	^unit_lexer_test$
+marker-quote-delimiter	compiler/source/src/location.cpp	if (character == '\\' || character == '"')	if (character == '\\')	^unit_lexer_test$
+marker-path-digit	compiler/source/src/location.cpp	{6, 3, 0}	{3, 0}	^unit_lexer_test$
+marker-no-trigraph	compiler/source/src/location.cpp	byte >= 127 || character == '?'	byte >= 127	^unit_lexer_test$
+marker-location	compiler/source/src/location.cpp	std::to_string(line) +	std::to_string(line + 1) +	^e2e_erasure_source_mapping$

@@ -1,0 +1,2 @@
+member-disjoint-symbolic-target	clang/src/places.hpp	if (path[step].kind == PlaceStep::Kind::SymbolicElement ||	if (false ||	^negative_member_storage$
+member-disjoint-symbolic-other	clang/src/places.hpp	other.path[step].kind == PlaceStep::Kind::SymbolicElement) {	false) {	^negative_member_storage$

@@ -1,0 +1,2 @@
+spelled-element-hidden-by-a-pattern	clang/src/library_arguments.cpp	refined_library_argument(alias, refused, known, nested || pattern, depth + 1)	refined_library_argument(alias, refused, known, nested, depth + 1)	^negative_element_spellings$
+spelled-component-behind-a-pointer	clang/src/library_arguments.cpp	designates ? LibraryTemplates::Every : LibraryTemplates::Sums	designates ? LibraryTemplates::Contents : LibraryTemplates::Sums	^negative_element_spellings$

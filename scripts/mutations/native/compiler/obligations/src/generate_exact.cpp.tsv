@@ -1,0 +1,2 @@
+exact-establishes-each-premise	compiler/obligations/src/generate_exact.cpp	if (!states(instantiated->proposition) &&	if (false &&	^negative_exact_premises$
+exact-premises-from-scope	compiler/obligations/src/generate_exact.cpp	standing_assumptions(body), body.automation, inner, &unproven)	std::vector<Standing>{}, body.automation, inner, &unproven)	^e2e_exact_premises$

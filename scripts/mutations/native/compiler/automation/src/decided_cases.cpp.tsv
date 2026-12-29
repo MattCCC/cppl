@@ -1,0 +1,3 @@
+decided-first-taken-arm	compiler/automation/src/decided_cases.cpp	return split_on(selection, *motive, search, std::pair{excluded, std::move(*refuted)});	return split_on(selection, *motive, search, std::pair{!excluded, std::move(*refuted)});	^e2e_decided_selections$
+decided-first-arm-refuted	compiler/automation/src/decided_cases.cpp	auto contradiction = search.arithmetic(k::Proposition::falsity());	auto contradiction = std::optional<k::ProofTerm>{k::ProofTerm::reflexivity()};	^e2e_decided_selections$
+decided-first-outermost-split	compiler/automation/src/decided_cases.cpp	const auto selection = outermost_selection(goal);	const std::optional<k::Term> selection;	^e2e_called_implications$

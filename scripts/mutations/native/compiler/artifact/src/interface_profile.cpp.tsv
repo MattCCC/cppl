@@ -1,0 +1,9 @@
+msp-record-not-ordinary	compiler/artifact/src/interface_profile.cpp	if (spelled(kPolicies, record.policy).empty()) {	if (false) {	^unit_interface_safety_test$
+msp-record-strict-claim-unchecked	compiler/artifact/src/interface_profile.cpp	if (strict && record.claim == SafetyOutcome::Unchecked) {	if (false) {	^unit_interface_safety_test$
+msp-record-strict-definition-unchecked	compiler/artifact/src/interface_profile.cpp	if (strict && definition.outcome == SafetyOutcome::Unchecked) {	if (false) {	^unit_interface_safety_test$
+msp-record-claim-not-stronger	compiler/artifact/src/interface_profile.cpp	if (definition.outcome > record.claim) {	if (false) {	^unit_interface_safety_test$
+msp-record-open-entry-conditional	compiler/artifact/src/interface_profile.cpp	if (definition.external && record.scope != SafetyScope::Executable && record.claim == SafetyOutcome::Checked) {	if (false) {	^unit_interface_safety_test$
+msp-record-strict-assumption	compiler/artifact/src/interface_profile.cpp	if (strict && dependency.kind != SafetyAssumption::TrustedLaw &&	if (false && dependency.kind != SafetyAssumption::TrustedLaw &&	^unit_interface_safety_test$
+msp-record-checked-when-written	compiler/artifact/src/interface_profile.cpp	if (const std::optional<std::string> problem = safety_problem(record)) {	if (const std::optional<std::string> problem = std::optional<std::string>{}) {	^unit_interface_safety_test$
+msp-record-checked-when-read	compiler/artifact/src/interface_profile.cpp	if (const std::optional<std::string> refused = safety_problem(record)) {	if (const std::optional<std::string> refused = std::optional<std::string>{}) {	^unit_interface_safety_test$
+msp-record-definitions-ordered	compiler/artifact/src/interface_profile.cpp	if (!previous.empty() && !(previous < definition_text.fields[1])) {	if (false) {	^unit_interface_safety_test$

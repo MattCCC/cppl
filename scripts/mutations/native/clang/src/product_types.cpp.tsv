@@ -1,0 +1,2 @@
+library-entity-component	clang/src/product_types.cpp	!library_entity(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1	!declared_in_std(callee) || clang_Cursor_getNumTemplateArguments(callee) < 1	^negative_own_specializations$
+unsafe-call-beside-a-constructor	clang/src/product_types.cpp	leaves[leaf].beside = given;	static_cast<void>(given);	^negative_unsafe_reach$

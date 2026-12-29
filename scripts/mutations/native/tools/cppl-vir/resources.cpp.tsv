@@ -1,0 +1,4 @@
+vir-resource-replay	tools/cppl-vir/resources.cpp	!logical || !artifact::recheck(*logical).passed()	!logical && evidence.empty()	^e2e_vir_interchange$
+vir-resource-check	tools/cppl-vir/resources.cpp	verdict.assurance == resource::Assurance::Rejected	verdict.assurance == resource::Assurance::Checked	^e2e_vir_interchange$
+vir-resource-assurance	tools/cppl-vir/resources.cpp	conditional ? "CONDITIONAL" : "CHECKED"	conditional ? "CHECKED" : "CHECKED"	^e2e_vir_interchange$
+vir-resource-provenance	tools/cppl-vir/resources.cpp	{"name", entry.name}	{"name", entry.function}	^e2e_vir_interchange$

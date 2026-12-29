@@ -1,0 +1,6 @@
+bit-bounds-restricted	compiler/automation/src/bit_bounds.cpp	if (pairs.size() != 1) {	if (true || pairs.size() != 1) {	^e2e_bit_ranges$
+bit-bounds-reversed-group	compiler/automation/src/bit_bounds.cpp	test->op == k::PrimOp::LessEqual || test->op == k::PrimOp::GreaterEqual	test->op == k::PrimOp::LessEqual	^e2e_bit_ranges$
+bit-bounds-sum-fits	compiler/automation/src/bit_bounds.cpp	known.push_back(std::move(*fitted));	static_cast<void>(fitted);	^(e2e_bit_bounds|unit_bit_bounds_test)$
+bit-bounds-generalize	compiler/automation/src/bit_bounds.cpp	if (generalizations == 0) {	if (true || generalizations == 0) {	^(unit_bit_bounds_test|e2e_bit_bounds|e2e_bit_ranges)$
+bit-bounds-top-quotient	compiler/automation/src/bit_bounds.cpp	if (primitive->op == k::PrimOp::Quotient && divisor && *divisor == power(top)) {	if (false && primitive->op == k::PrimOp::Quotient && divisor && *divisor == power(top)) {	^(unit_bit_bounds_test|e2e_bit_bounds|e2e_bit_ranges)$
+bit-bounds-monomial-pair	compiler/automation/src/bit_bounds.cpp	note(primitive->type, monomial, pairs);	if (false) note(primitive->type, monomial, pairs);	^(unit_bit_bounds_test|e2e_bit_bounds|e2e_bit_ranges)$

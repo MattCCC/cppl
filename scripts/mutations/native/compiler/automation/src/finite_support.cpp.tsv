@@ -1,0 +1,4 @@
+finite-support-successor	compiler/automation/src/finite_support.cpp	return choose(successor(entry));	return choose(entry);	^e2e_finite_support$
+finite-support-coverage	compiler/automation/src/finite_support.cpp	auto hit = instance_of(rule, std::move(*proof), {i});	auto hit = instance_of(rule, std::move(*proof), {k::Term::literal(z, 0)});	^e2e_finite_support$
+finite-support-natural-witness	compiler/automation/src/finite_support.cpp	auto nonnegative = discharged(natural(value));	auto nonnegative = discharged(natural(zero));	^e2e_finite_support$
+finite-support-natural-coverage	compiler/automation/src/finite_support.cpp	located(P::conjunction(natural(entry), equal))	located(equal)	^e2e_finite_support$

@@ -1,0 +1,12 @@
+bind-library-built	compiler/driver/src/library_binding.cpp	if (!shared && !archive) {	if (false && (!shared && !archive)) {	^negative_library_binding$
+bind-library-one-kind	compiler/driver/src/library_binding.cpp	if (shared && archive) {	if (false && (shared && archive)) {	^negative_library_binding$
+bind-library-unit-is-object	compiler/driver/src/library_binding.cpp	if (binding.inputs[unit.input].kind != NativeKind::Object) {	if (false && (binding.inputs[unit.input].kind != NativeKind::Object)) {	^negative_library_binding$
+bind-library-has-unit	compiler/driver/src/library_binding.cpp	return std::unexpected("no interface this command imports is bound to an object the library is built from");	return found;	^negative_library_binding$
+bind-library-one-configuration	compiler/driver/src/library_binding.cpp	} else if (!same_configuration(found.units.front()->recorded.configuration, unit.recorded.configuration)) {	} else if (false && (!same_configuration(found.units.front()->recorded.configuration, unit.recorded.configuration))) {	^negative_library_binding$
+bind-library-one-source-content	compiler/driver/src/library_binding.cpp	if (!added && !(known->second == source.digest)) {	if (false && (!added && !(known->second == source.digest))) {	^negative_library_binding$
+bind-library-export-read	compiler/driver/src/library_binding.cpp	kept.exported = exported != file->exported.end() && exported->second == Definition::Strong;	kept.exported = true; (void)exported;	^(e2e|negative)_library_binding$
+bind-library-relies-internal	compiler/driver/src/library_binding.cpp	if (!held.contains({record.symbol, record.entry.to_hex()})) {	if (true) {	^e2e_library_binding$
+math-exchange-omitted-library	compiler/driver/src/library_binding.cpp	obligations::record_exported(recorded, std::move(laws));	recorded.laws = std::move(laws.recorded);	^e2e_typed_law_exchange$
+math-exchange-library-warned	compiler/driver/src/library_binding.cpp	bound.omitted = laws.omitted;	(void)laws;	^e2e_typed_law_exchange$
+math-exchange-library-warned-own	compiler/driver/src/library_binding.cpp	if (!omitted.empty() && !silences_warnings(options.arguments)) {	if (!silences_warnings(options.arguments)) {	^e2e_typed_law_exchange$
+math-exchange-library-warned-silenced	compiler/driver/src/library_binding.cpp	if (!omitted.empty() && !silences_warnings(options.arguments)) {	if (!omitted.empty()) {	^e2e_typed_law_exchange$

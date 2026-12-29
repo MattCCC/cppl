@@ -1,0 +1,3 @@
+float-learn-equal	compiler/automation/src/float_order.cpp	if (operation.op == k::FloatOp::FEq && equality->rhs == truth(true) && !computed) {	if (false && operation.op == k::FloatOp::FEq && equality->rhs == truth(true) && !computed) {	^(e2e_floating_orders|e2e_floating_comparisons)$
+float-not-nan-finite	compiler/automation/src/float_order.cpp	if (proposition == finite) {	if (false && proposition == finite) {	^(e2e_floating_orders|e2e_floating_comparisons)$
+float-learn-negative-comparison	compiler/automation/src/float_order.cpp	if ((!less && operation.op != k::FloatOp::FLe) || equality->rhs != truth(false)) {	if (true || (!less && operation.op != k::FloatOp::FLe) || equality->rhs != truth(false)) {	^(e2e_floating_orders|e2e_floating_comparisons)$

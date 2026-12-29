@@ -1,0 +1,5 @@
+typed-law-index-candidate	compiler/automation/src/witnesses.cpp	if (auto candidate = avoiding_witness(*goal.body))	if (auto candidate = avoiding_witness(*goal.body); candidate && stated.empty())	^e2e_typed_laws$
+typed-law-index-select	compiler/automation/src/witnesses.cpp	Op::Select, k::kMathInteger, {taken, result, choice}	Op::Select, k::kMathInteger, {taken, choice, result}	^e2e_typed_laws$
+typed-law-selector-values	compiler/automation/src/witnesses.cpp	if (!std::ranges::contains(excluded, value))	if (excluded.size() < 3 && !std::ranges::contains(excluded, value))	^unit_arithmetic_test$
+typed-law-selector-shift	compiler/automation/src/witnesses.cpp	auto value = k::instantiate(other, index);	auto value = other;	^unit_arithmetic_test$
+existential-linked-equations	compiler/automation/src/witnesses.cpp	if (!compose || nested != 0 || fuel == 0 || found.size() >= 96 ||	if (compose || nested != 0 || fuel == 0 || found.size() >= 96 ||	^unit_arithmetic_test$

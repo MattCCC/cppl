@@ -1,0 +1,15 @@
+abi-storage-exception-pattern	clang/src/abi_snapshot.hpp	field(signature);	field("constructor");	^unit_abi_snapshot_test$
+abi-referent-layout	clang/src/abi_snapshot.hpp	return field("complete-referent") && type(target, depth + 1);	return field("complete-referent");	^unit_abi_snapshot_test$
+abi-referent-enum	clang/src/abi_snapshot.hpp	target.kind == CXType_Record || target.kind == CXType_Enum	target.kind == CXType_Record	^unit_abi_snapshot_test$
+abi-referent-links	clang/src/abi_snapshot.hpp	(depth == 0 || direct_argument) && canonical.kind != CXType_MemberPointer	(static_cast<void>(direct_argument), true) && canonical.kind != CXType_MemberPointer	^unit_abi_snapshot_test$
+abi-referent-definition	clang/src/abi_snapshot.hpp	!clang_Cursor_isNull(clang_getCursorDefinition(declaration))) {	true) {	^unit_abi_snapshot_test$
+abi-referent-pointer	clang/src/abi_snapshot.hpp	(depth == 0 || direct_argument) && canonical.kind != CXType_MemberPointer	(depth == 0 || direct_argument) && canonical.kind != CXType_Pointer	^unit_abi_snapshot_test$
+abi-referent-lvalue	clang/src/abi_snapshot.hpp	(depth == 0 || direct_argument) && canonical.kind != CXType_MemberPointer	(depth == 0 || direct_argument) && canonical.kind != CXType_LValueReference	^unit_abi_snapshot_test$
+abi-referent-rvalue	clang/src/abi_snapshot.hpp	(depth == 0 || direct_argument) && canonical.kind != CXType_MemberPointer	(depth == 0 || direct_argument) && canonical.kind != CXType_RValueReference	^unit_abi_snapshot_test$
+abi-field-offset	clang/src/abi_snapshot.hpp	const auto offset = clang_Cursor_getOffsetOfField(member);	const auto offset = clang_Cursor_getOffsetOfField(member) < 0 ? -1 : 0;	^unit_abi_snapshot_test$
+abi-field-bit-width	clang/src/abi_snapshot.hpp	v.self->field(std::to_string(clang_getFieldDeclBitWidth(member))) &&	v.self->field("width") &&	^unit_abi_snapshot_test$
+abi-base-offset	clang/src/abi_snapshot.hpp	const auto offset = clang_getOffsetOfBase(v.parent, base);	const auto offset = clang_getOffsetOfBase(v.parent, base) < 0 ? -1 : 0;	^unit_abi_snapshot_test$
+abi-type-size	clang/src/abi_snapshot.hpp	!field(std::to_string(size)) || !field(std::to_string(clang_Type_getAlignOf(canonical))) ||	!field("size") || !field("alignment") ||	^unit_abi_snapshot_test$
+xtu-canonical-observations	clang/src/abi_snapshot.hpp	hasher.update_field(observed);	hasher.update_field(observed.empty() ? "" : "signature");	^unit_abi_snapshot_test$
+xtu-canonical-result	clang/src/abi_snapshot.hpp	!type(clang_getResultType(canonical), depth + 1, depth == 0))	!type(clang_getResultType(canonical), depth + 1, false))	^unit_abi_snapshot_test$
+xtu-canonical-parameter	clang/src/abi_snapshot.hpp	!type(clang_getArgType(canonical, static_cast<unsigned>(i)), depth + 1, depth == 0))	!type(clang_getArgType(canonical, static_cast<unsigned>(i)), depth + 1, false))	^unit_abi_snapshot_test$

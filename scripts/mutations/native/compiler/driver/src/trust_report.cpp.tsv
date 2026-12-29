@@ -1,0 +1,14 @@
+unsafe-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_unsafe_code(claim) && !obligations::rests_on_library_models(claim) &&	!obligations::rests_on_library_models(claim) &&	^e2e_unsafe_boundary$
+library-model-not-assumption-free	compiler/driver/src/trust_report.cpp	!obligations::rests_on_library_models(claim) &&	true &&	^e2e_containers$
+xtu-import-not-assumption-free	compiler/driver/src/trust_report.cpp	return claim.imported.empty() && !obligations::rests_on_trusted_laws(claim) &&	return !obligations::rests_on_trusted_laws(claim) &&	^e2e_cross_tu$|^negative_cross_tu$|^e2e_cross_feature$|^e2e_integration_ledger$|^e2e_containers$
+xtu-provenance-unused-interfaces	compiler/driver/src/trust_report.cpp	summary.imports.empty() && summary.interfaces_imported == 0 ? "none_imported"	summary.imports.empty() ? "none_imported"	^unit_trust_report_test$|^e2e_trust_report_json$
+trust-json-closure-flag	compiler/driver/src/trust_report.cpp	json.boolean(!obligations::rests_on_trusted_laws(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
+trust-layers-json	compiler/driver/src/trust_report.cpp	json.string(detail::kProofAuthority);	json.string("solver");	^unit_trust_report_test$
+trust-json-objective-cpp-scope	compiler/driver/src/trust_report.cpp	json.key("objective_c");	json.key("omitted_objective_c");	^unit_trust_report_test$|^e2e_objective_cpp$
+trust-json-assumption-free-flag	compiler/driver/src/trust_report.cpp	json.boolean(assumption_free(claim));	json.boolean(true);	^unit_trust_report_test$|^e2e_trust_report_json$
+trust-json-withdraws-only-reports	compiler/driver/src/trust_report.cpp	if (first != kTrustReportPrefix) {	if (false) {	^unit_trust_report_test$|^e2e_trust_report_json$
+trust-translation-stated-json	compiler/driver/src/trust_report.cpp	json.key("verified");	json.key("verified"); json.boolean(true); json.key("stated");	^unit_trust_report_test$|^e2e_trust_report_json$
+msp-profile-report-version	compiler/driver/src/trust_report.cpp	json.number(summary.memory_safety.has_value() ? kProfileTrustReportVersion : kTrustReportVersion);	json.number(kTrustReportVersion);	^e2e_memory_safety_profile$
+float-bridge-assumption-free	compiler/driver/src/trust_report.cpp	           !obligations::rests_on_floating_environment(claim);	           true;	^e2e_floating_values$
+bind-reliance-conditional-json	compiler/driver/src/trust_report.cpp	json.string(summary.imports.empty() ? "none_relied" : "conditional");	json.string("none_relied");	^unit_trust_report_test$|^e2e_link_binding$
+one-step-trust-report	compiler/driver/src/trust_report.cpp	if (summary.link.has_value() && !summary.imports.empty()) {	if (false && summary.link.has_value() && !summary.imports.empty()) {	^(e2e_one_step_link|unit_trust_report_test)$

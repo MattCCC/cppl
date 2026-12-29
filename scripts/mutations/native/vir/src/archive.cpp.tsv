@@ -1,0 +1,18 @@
+vir-archive-version	vir/src/archive.cpp	archive.starts_with(magic)	!archive.empty()	^unit_vir_archive_test$
+vir-archive-library-tag	vir/src/archive.cpp	return kind <= source::RepresentationKind::	return kind <= source::RepresentationKind::PrefixEqual && kind <= source::RepresentationKind::	^unit_vir_archive_test$
+vir-archive-digest	vir/src/archive.cpp	source::hash_bytes(payload).to_hex() == archive.substr(payload.size(), 64)	!payload.empty()	^unit_vir_archive_test$
+vir-archive-trailing	vir/src/archive.cpp	require(reader.input.empty(),	require(true,	^unit_vir_archive_test$
+vir-archive-decimal	vir/src/archive.cpp	(token.size() == 1 || !token.starts_with('0'))	(token.size() <= 2 || !token.starts_with('0'))	^unit_vir_archive_test$
+vir-archive-integer	vir/src/archive.cpp	result.ec == std::errc{} && result.ptr == token.data() + token.size()	result.ec == std::errc{}	^unit_vir_archive_test$
+vir-archive-integer-width	vir/src/archive.cpp	result.ec == std::errc{} && result.ptr == token.data() + token.size()	result.ptr == token.data() + token.size()	^unit_vir_archive_test$
+vir-archive-string-octet	vir/src/archive.cpp	require(n != std::string_view::npos,	require(true,	^unit_vir_archive_test$
+vir-archive-string-limit	vir/src/archive.cpp	require(value.size() <= max_string,	require(value.size() <= max_string + 1,	^unit_vir_archive_test$
+vir-archive-collection-limit	vir/src/archive.cpp	count <= max_elements && count <= remaining_ / sizeof(Item)	(true || count <= max_elements) && count <= remaining_ / sizeof(Item)	^unit_vir_archive_test$
+vir-archive-collection-truncation	vir/src/archive.cpp	require(count <= stream_.input.size() / 2,	require(true,	^unit_vir_archive_test$
+vir-archive-depth	vir/src/archive.cpp	require(depth_ < kMaxArchiveDepth,	require(depth_ <= kMaxArchiveDepth,	^unit_vir_archive_test$
+vir-archive-boolean	vir/src/archive.cpp	require(bit <= 1,	require(bit <= 2,	^unit_vir_archive_test$
+vir-archive-variant	vir/src/archive.cpp	require(matched,	require(matched || tag == 99,	^unit_vir_archive_test$
+vir-archive-index-operation	vir/src/archive.cpp	static_cast<std::uint8_t>(op) != 23	static_cast<std::uint8_t>(op) != 28	^unit_vir_archive_test$
+vir-archive-enum	vir/src/archive.cpp	require(known(static_cast<U>(tag)),	require(known(static_cast<U>(tag)) || tag == 23,	^unit_vir_archive_test$
+vir-archive-structure	vir/src/archive.cpp	if (const auto error = check_structure(module))	if (const auto error = check_structure(module); error && error->reason.empty())	^unit_vir_archive_test$
+vir-archive-transfer	vir/src/archive.cpp	return op <= source::LibraryOperation::SuffixView;	return op <= source::LibraryOperation::ComputeValue;	^unit_vir_archive_test$

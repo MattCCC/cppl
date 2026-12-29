@@ -1,0 +1,8 @@
+boolean-conversion-direction	clang/src/conversions.cpp	    if (type.kind == TypeKind::Bool) {	    if (type.kind != TypeKind::Bool) {	^negative_boolean_conversions$
+integer-to-boolean-nonzero	clang/src/conversions.cpp	nonzero.node = Binary{BinaryOp::NotEqual, {std::move(operand), std::move(zero)}};	nonzero.node = Binary{BinaryOp::Equal, {std::move(operand), std::move(zero)}};	^negative_boolean_conversions$
+update-bit-field-promoted-by-width	clang/src/conversions.cpp	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : narrow ? place.bit_width : place.width;	const std::uint16_t bits = place.kind == TypeKind::Bool ? 1 : place.width;	^negative_compound_integer_types$
+bool-update-converted-back	clang/src/conversions.cpp	return boolean_conversion(std::move(value), std::move(target), at);	return integral_conversion(std::move(value), std::move(target), at, false);	^(e2e|negative)_bool_integers$
+narrow-increment-computed-at-int	clang/src/conversions.cpp	if (!lower_rank && !narrow) {	if (!narrow) {	^negative_bit_operations_adversarial$
+clause-read-drops-qualifiers	clang/src/conversions.cpp	clang_equalTypes(clang_getUnqualifiedType(outer), clang_getUnqualifiedType(inner)) != 0);	false);	^e2e_pointer_clauses$
+volatile-read-refused	clang/src/conversions.cpp	(clang_isVolatileQualifiedType(inner) == 0 &&	(true &&	^negative_(volatile_storage|global_constants)$
+volatile-by-its-access	clang/src/conversions.cpp	clang_getCanonicalType(clang_getCursorType(expression));	clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(expression)));	^negative_volatile_storage$

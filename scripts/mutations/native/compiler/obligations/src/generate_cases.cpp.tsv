@@ -1,0 +1,12 @@
+cases-case-premise-stands	compiler/obligations/src/generate_cases.cpp	holds.assumptions.emplace_back(kUnnamed, positive);	(void)positive;	^(e2e_enum_cases|e2e_structural_cases|e2e_omitted_case)$
+cases-goal-shifted-past-the-hole	compiler/obligations/src/generate_cases.cpp	kernel::Term::literal(kernel::kBoolean, 1), kernel::shift(*inner, 1),	kernel::Term::literal(kernel::kBoolean, 1), *inner,	^(e2e_enum_cases|e2e_structural_cases|e2e_omitted_case)$
+contradiction-runtime-scope	compiler/obligations/src/generate_cases.cpp	local_types, &automation);	local_types, nullptr);	^e2e_contradiction$
+specialize-path	compiler/obligations/src/generate_cases.cpp	const auto* quantified = next_quantifier(named);	const auto* quantified = std::get_if<kernel::Forall>(&named.node);	^e2e_applied_proofs$
+specialize-tail	compiler/obligations/src/generate_cases.cpp	if (target && matches(*tail))	if (false && target && matches(*tail))	^e2e_applied_proofs$
+specialize-compound	compiler/obligations/src/generate_cases.cpp	return target ? convertible(context, stated, *target)	return target ? false	^e2e_applied_proofs$
+omitted-case-closed-over-its-binders	compiler/obligations/src/generate_cases.cpp	: kernel::ProofTerm::forall_introduction(*introduced.binder, std::move(evidence));	: std::move(evidence);	^(e2e_omitted_case|e2e_trust_closure)$
+induction-restates-the-premise	compiler/obligations/src/generate_cases.cpp	return kernel::shift(outside, binders) == premise ? std::optional{std::move(outside)} : std::nullopt;	return std::optional{std::move(outside)};	^(e2e|negative)_induction$
+induction-closed-past-trusted	compiler/obligations/src/generate_cases.cpp	const std::size_t standing = trusted + body.assumptions.size();	const std::size_t standing = body.assumptions.size();	^e2e_induction$
+statement-parameter	compiler/obligations/src/generate_cases.cpp	--at_zero.source_parameters;	(void)at_zero.source_parameters;	^e2e_converted_propositions$
+owed-clause-premise-recorded	compiler/obligations/src/generate_cases.cpp	if (unproven != nullptr)	if (false && unproven != nullptr)	^e2e_repeated_clauses$
+law-body-omits-a-case	compiler/obligations/src/generate_cases.cpp	arm.label + "' of " + declared_as(body.proof, body.program);	arm.label + "' of proof '" + body.proof.name + "'";	^e2e_trust_closure$

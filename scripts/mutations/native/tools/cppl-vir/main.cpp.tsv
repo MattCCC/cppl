@@ -1,0 +1,2 @@
+vir-archive-scope	tools/cppl-vir/main.cpp	{"scope", "structure-only"}	{"scope", "submitted-vir-only"}	^e2e_vir_interchange$
+vir-archive-foreign	tools/cppl-vir/main.cpp	!submission->foreign.empty() || !submission->dependencies.empty()	!submission->dependencies.empty()	^e2e_vir_interchange$

@@ -1,0 +1,8 @@
+sequence-handler-effects	clang/src/unsafe_effects.cpp	new_handler_ = !complete || found;	new_handler_ = !complete && found;	^scenario_unsafe_effects_(new_handler|allocation_callbacks)$
+unsafe-callee-through-calls	clang/src/unsafe_effects.cpp	if (other != nullptr && other->effects) {	if (false && other != nullptr && other->effects) {	^negative_unsafe_callees$
+unsafe-callee-from-interface	clang/src/unsafe_effects.cpp	if (record->second.has_value()) {	if (false && record->second.has_value()) {	^negative_unsafe_callees$
+unsafe-call-by-a-destructor	clang/src/unsafe_effects.cpp	sites.push_back(Site{at, member});	static_cast<void>(member);	^negative_unsafe_reach$
+unsafe-call-by-a-default-argument	clang/src/unsafe_effects.cpp	sites_of(*initializer, extent, found, depth + 1);	static_cast<void>(initializer);	^negative_unsafe_reach$
+unsafe-call-keeps-elements-alone	clang/src/unsafe_effects.cpp	if (lends_elements(argument, by_reference, kept.elements)) {	if (false && lends_elements(argument, by_reference, kept.elements)) {	^negative_unsafe_reach$
+unsafe-returned-object-held	clang/src/unsafe_effects.cpp	holds = returns_held(definition, held);	holds = false;	^negative_unsafe_reach$
+unsafe-moved-container-held	clang/src/unsafe_effects.cpp	if (holds_made(initializer) || moves_from(initializer, held)) {	if (holds_made(initializer)) {	^negative_unsafe_reach$

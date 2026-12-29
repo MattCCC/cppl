@@ -1,0 +1,13 @@
+typed-law-field-type	compiler/artifact/src/evidence_telescopes.cpp	fields.insert(field.parts[0].tag).second	!fields.insert(field.parts[0].tag).first->empty()	^unit_evidence_test$
+typed-law-fiber	compiler/artifact/src/evidence_telescopes.cpp	if (domain != level)	if (domain.tag != level.tag)	^e2e_typed_laws$
+typed-law-family-index	compiler/artifact/src/evidence_telescopes.cpp	if (infer_type(index, context) != domain)	if (infer_type(index, context).tag.empty())	^e2e_typed_laws$
+typed-law-fiber-dictionary	compiler/artifact/src/evidence_telescopes.cpp	carrier.tag == "boolean" || carrier.tag == "fin"	carrier.tag == "boolean"	^e2e_typed_laws$
+typed-law-vector-level	compiler/artifact/src/evidence_telescopes.cpp	return value_level(t.parts.front(), context);	return {"sort"};	^e2e_typed_laws$
+typed-law-ordered-kind	compiler/artifact/src/evidence_telescopes.cpp	if (!literal && !variable)	if (!literal && !variable && actual.tag.empty())	^unit_evidence_test$
+typed-law-ordered-universe	compiler/artifact/src/evidence_telescopes.cpp	if (level != expected)	if (level.tag != expected.tag)	^unit_evidence_test$
+typed-law-ordered-value	compiler/artifact/src/evidence_telescopes.cpp	infer_type(actual, context) != expected	infer_type(actual, context).tag != expected.tag	^unit_evidence_test$
+typed-law-ordered-successor	compiler/artifact/src/evidence_telescopes.cpp	n.slot > 255 - actual.slot	n.slot > 255	^unit_evidence_test$
+typed-law-ordered-arity	compiler/artifact/src/evidence_telescopes.cpp	if (signature.parts.size() != args.size())	if (signature.parts.size() < args.size())	^unit_evidence_test$
+typed-law-ordered-full	compiler/artifact/src/evidence_telescopes.cpp	check_type(formal, prefix, true);	check_type(formal, signature.parts, true);	^unit_evidence_test$
+typed-law-ordered-dict	compiler/artifact/src/evidence_telescopes.cpp	!named || context[actual.slot] != expected	!named || context[actual.slot].tag != expected.tag	^e2e_typed_laws$
+math-rigid-set-level	compiler/artifact/src/evidence_telescopes.cpp	t.tag == "seq" || t.tag == "sized" || t.tag == "set" || t.tag == "map"	t.tag == "seq" || t.tag == "sized" || t.tag == "map"	^e2e_math_types$

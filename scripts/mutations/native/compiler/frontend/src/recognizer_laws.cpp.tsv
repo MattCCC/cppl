@@ -1,0 +1,7 @@
+law-body-error-once	compiler/frontend/src/recognizer_laws.cpp	if (engine.error_count() == errors && (!read || body.statements.empty())) {	if (engine.error_count() >= errors && (!read || body.statements.empty())) {	^unit_recognizer_test$
+law-end-at-token	compiler/frontend/src/recognizer_laws.cpp	report(engine, stream, cursor < tokens.size() ? tokens[cursor] : tokens.back(),	report(engine, stream, tokens[index],	^unit_recognizer_test$
+where-after-operator-is-cpp	compiler/frontend/src/recognizer_laws.cpp	before.kind == TokenKind::Punctuator && !before.is_punctuator("=") &&	false && before.kind == TokenKind::Punctuator && !before.is_punctuator("=") &&	^unit_recognizer_test$|^conformance_words_as_cpp$
+law-whole-declaration	compiler/frontend/src/recognizer_laws.cpp	engine.error_count() != before	false && engine.error_count() != before	^unit_recognizer_test$
+law-clause-has-tokens	compiler/frontend/src/recognizer_laws.cpp	clause_close == cursor + 2	clause_close < cursor + 2	^unit_recognizer_test$
+law-invariant-read	compiler/frontend/src/recognizer_laws.cpp	return tokens[at].is_identifier("invariant") ? std::optional{ClauseKind::Invariant} : clause_kind(tokens[at]);	return clause_kind(tokens[at]);	^(unit_recognizer_test|negative_written_proofs)$
+law-invariant-refused	compiler/frontend/src/recognizer_laws.cpp	if (*kind == ClauseKind::Decreases || *kind == ClauseKind::Invariant) {	if (*kind == ClauseKind::Decreases) {	^(unit_recognizer_test|negative_written_proofs)$

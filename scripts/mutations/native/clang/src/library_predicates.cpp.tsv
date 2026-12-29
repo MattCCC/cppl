@@ -1,0 +1,3 @@
+stdlib-gcd-remainder	clang/src/library_predicates.cpp	static_cast<std::int64_t>(remainder), cursor	std::int64_t{0}, cursor	^e2e_standard_library$
+stdlib-range-identity	clang/src/library_predicates.cpp	if (!last || clang_equalCursors(clang_getCursorReferenced(*first), clang_getCursorReferenced(*last)) == 0)	if (!last)	^negative_standard_library$
+stdlib-range-length	clang/src/library_predicates.cpp	node.arguments[0].type.projections.size() > node.arguments[1].type.projections.size())	node.arguments[0].type.projections.size() < node.arguments[1].type.projections.size())	^negative_standard_library$

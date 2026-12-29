@@ -1,0 +1,1 @@
+bit-coverage-xor-product	compiler/obligations/src/coverage_bit_values.hpp	factor->back() != and_terms(t, sum->front(), sum->back())	factor->back() == and_terms(t, sum->front(), sum->back())	^unit_bit_operations_test$

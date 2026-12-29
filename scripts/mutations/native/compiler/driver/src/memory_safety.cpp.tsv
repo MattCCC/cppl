@@ -1,0 +1,11 @@
+msp-strongest-policy-governs	compiler/driver/src/memory_safety.cpp	return left < right ? right : left;	return left == right ? left : right;	^unit_memory_safety_test$|^unit_driver_options_test$|^e2e_memory_safety_profile$
+msp-claim-never-promoted	compiler/driver/src/memory_safety.cpp	claim.outcome = weaker(claim.outcome, outcome);	claim.outcome = outcome;	^unit_memory_safety_test$
+msp-not-modeled-rejected	compiler/driver/src/memory_safety.cpp	return {Outcome::Rejected, definition.reason, false};	return {Outcome::Checked, definition.reason, false};	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-strict-refuses-declared-unsafe	compiler/driver/src/memory_safety.cpp	if (policy == Policy::MemorySafeStrict) {	if (false) {	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-strict-refuses-dependencies	compiler/driver/src/memory_safety.cpp	const bool strict = policy == Policy::MemorySafeStrict;	const bool strict = policy == Policy::Ordinary;	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-strict-refuses-declared-assumption	compiler/driver/src/memory_safety.cpp	if (policy != Policy::MemorySafeStrict) {	if (policy != Policy::Ordinary) {	^unit_memory_safety_test$
+msp-dependency-weakens-definition	compiler/driver/src/memory_safety.cpp	if (rests.outcome > verdict.outcome) {	if (false) {	^unit_memory_safety_test$
+msp-exclusion-rejects	compiler/driver/src/memory_safety.cpp	if (!domain.exclusions.empty()) {	if (false) {	^unit_memory_safety_test$
+msp-open-entry-conditional	compiler/driver/src/memory_safety.cpp	if (!claim.open_entries.empty()) {	if (false) {	^unit_memory_safety_test$
+msp-only-executable-closed	compiler/driver/src/memory_safety.cpp	claim.closed = domain.scope == Scope::Executable;	claim.closed = true;	^unit_memory_safety_test$|^e2e_memory_safety_profile$
+msp-open-entry-listed	compiler/driver/src/memory_safety.cpp	if (definition.external && domain.scope != Scope::Executable) {	if (false) {	^unit_memory_safety_test$|^e2e_memory_safety_profile$

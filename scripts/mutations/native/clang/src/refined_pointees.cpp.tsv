@@ -1,0 +1,3 @@
+unfollowed-pointee-refused	clang/src/refined_pointees.cpp	if (refinements != nullptr && !refinements->empty()) {	if (false && refinements != nullptr && !refinements->empty()) {	^negative_pointer_spellings$
+refined-pointee-by-an-alias	clang/src/refined_pointees.cpp	const std::expected<CXType, std::string> pointee = pointee_type(pointer);	const std::expected<CXType, std::string> pointee = clang_getPointeeType(clang_getCursorType(pointer));	^negative_pointer_spellings$
+selected-element-refined-pointee	clang/src/refined_pointees.cpp	if (!object || !object->has_value()) {	if (true) {	^negative_selected_elements$

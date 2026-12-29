@@ -1,0 +1,2 @@
+msp-assumed-storage	clang/src/resource_admission.cpp	if (auto reason = assumed_storage(definition, {})) {	if (auto reason = assumed_storage(definition, {}); false) {	^negative_profile_alignment$
+msp-misaligned-storage	clang/src/resource_admission.cpp	if (auto reason = misaligned_storage(body, {})) {	if (auto reason = misaligned_storage(body, {}); false) {	^negative_profile_alignment$

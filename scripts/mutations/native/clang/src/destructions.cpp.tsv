@@ -1,0 +1,12 @@
+bound-aliases	clang/src/destructions.cpp	if (!std::ranges::contains(handed, changed))	if (false && !std::ranges::contains(handed, changed))	^(e2e|negative)_bound_members$
+bound-effect-position	clang/src/destructions.cpp	CallEffect{static_cast<std::uint32_t>(step.embedded.size() + member), place.version, place.type});	CallEffect{static_cast<std::uint32_t>(step.embedded.size()), place.version, place.type});	^(e2e|negative)_bound_members$
+virtual-unwind-identity	clang/src/destructions.cpp	declared_part = clang_getCanonicalCursor(clang_getTypeDeclaration(shared));	declared_part = clang_getNullCursor();	^e2e_contract_boundaries$
+intermediate-destructor-cleanup	clang/src/destructions.cpp	if (std::ranges::any_of(*virtuals, requires_program_destruction))	if (false)	^negative_contract_boundaries$
+unsafe-call-behind-a-return	clang/src/destructions.cpp	live_entry(locals, scheduled.declaration).has_value() && unsafe_effects->returns_held(at, held)) {	false && live_entry(locals, scheduled.declaration).has_value()) {	^negative_unsafe_reach$
+unsafe-call-keeps-destroyed	clang/src/destructions.cpp	keep_object(root, after);	static_cast<void>(root);	^negative_unsafe_reach$
+destructor-run-at-scope-exit	clang/src/destructions.cpp	        if (std::ranges::contains(open, scheduled.scope)) {	        if (true) {	^negative_destructors$
+destructor-run-at-return	clang/src/destructions.cpp	    if (!alive_destroyed(locals).has_value()) {	    if (true) {	^negative_destructors$
+destructor-scope-after-branch	clang/src/destructions.cpp	        known->scope = next.statements;	        static_cast<void>(next);	^scenario_classes_destructors_after_branches$
+destructor-handed-members-site	clang/src/destructions.cpp	            checked->site = InitializedRead::Site::Destroyed;	            (void)checked;	^negative_destructors$
+destructor-member-destruction-owed	clang/src/destructions.cpp	if (!requires_program_destruction(type))	if (true || !requires_program_destruction(type))	^negative_destructors$
+destruction-labelled-declaration	clang/src/destructions.cpp	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_LabelStmt;	    for (unsigned depth = 0; depth < kMaxExpressionDepth && clang_getCursorKind(statement) == CXCursor_InvalidCode;	^(e2e_destructors|negative_destructors)$

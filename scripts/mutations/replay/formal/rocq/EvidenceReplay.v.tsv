@@ -1,0 +1,3 @@
+replay-assumption-statement	formal/rocq/EvidenceReplay.v	decide (PImp P P) (EImpI P (EHyp 0))	let _ : prop := P in true	^formal_coq_known_rules$
+replay-fact-budget	formal/rocq/EvidenceReplay.v	Definition replay_max_facts : nat := 256.	Definition replay_max_facts : nat := 257.	^formal_coq_resource_limits$
+replay-definition-structural	formal/rocq/EvidenceReplay.v	forallb native_type_supported ps &&	forallb (fun _ : ty => true) ps &&	^formal_coq_resource_policy$

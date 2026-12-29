@@ -1,0 +1,19 @@
+unsafe-call-keeps-named-part	clang/src/write_scan.cpp	kind != CXCursor_ParmDecl && !decomposition_of(declaration).has_value()) {	kind != CXCursor_ParmDecl) {	^negative_unsafe_reach$
+binding-record-overlap	clang/src/write_scan.cpp	mark_access(*bound, scan);	(void)bound;	^e2e_structured_bindings$
+base-call-write-scanned	clang/src/write_scan.cpp	bridge::handed_object(call_argument(cursor, callee, static_cast<unsigned>(index)));	strip_parens(call_argument(cursor, callee, static_cast<unsigned>(index)));	^e2e_base_objects$|^negative_base_objects$
+base-assignment-scanned	clang/src/write_scan.cpp	const CXCursor assigned = bridge::handed_object(clang_Cursor_getArgument(cursor, 0));	const CXCursor assigned = clang_Cursor_getArgument(cursor, 0);	^negative_base_objects$
+object-reference-member-written	clang/src/write_scan.cpp	return find_local(locals, access->declaration, access->path);	return std::nullopt;	^e2e_object_references$
+binding-written-storage	clang/src/write_scan.cpp	return find_local(locals, bound->declaration, bound->path);	return find_local(locals, bound->declaration, {PlaceStep{PlaceStep::Kind::Field, 0}});	^e2e_structured_bindings$
+record-field-loop	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (false && separate_record_fields(place, candidate))	^e2e_entry_values$
+record-field-loop-same	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (separate_record_fields(place, candidate) || (!place.path.empty() && place.path == candidate.path))	^negative_entry_values$
+operator-call-conversion-write-scan	clang/src/write_scan.cpp	if (has_implicit_object(callee)) {	if (clang_getCursorKind(callee) == CXCursor_CXXMethod && clang_CXXMethod_isStatic(callee) == 0) {	^(e2e|negative)_operator_calls$
+lambda-update-write	clang/src/write_scan.cpp	mark_write(*step, *state.scan, state.nesting);	(void)step;	^negative_lambdas$
+lambda-mutable-loop-copy	clang/src/write_scan.cpp	mark_storage(copy.copy, {}, scan);	(void)copy;	^negative_lambdas$
+lambda-mutable-parameter	clang/src/write_scan.cpp	mark_storage(copy.name, {}, scan);	(void)copy;	^e2e_lambdas$
+lambda-copy-loop	clang/src/write_scan.cpp	mark_storage(lambda->closure, {}, scan);	(void)lambda;	^negative_lambdas$
+lambda-copy-parameter	clang/src/write_scan.cpp	mark_storage(member.name, {}, scan);	(void)member;	^e2e_lambdas$
+lambda-invoked-loop-target	clang/src/write_scan.cpp	return written_storage(clang_getCursorReferenced(initializer), locals, depth + 1);	return std::nullopt;	^(e2e|negative)_lambdas$
+lambda-loop-writes	clang/src/write_scan.cpp	mark_writes_in(body_of(lambda->call_operator), scan, nesting + 1);	(void)nesting;	^e2e_lambdas$
+sum-payload-write-scanned	clang/src/write_scan.cpp	if (payload_access(target)) {	if (false && payload_access(target)) {	^(e2e_library_values|negative_refused_twins)$
+overflow-builtin-loop-write	clang/src/write_scan.cpp	builtin && clang_Cursor_isNull(builtin->object) == 0) {	builtin && false) {	^(e2e|negative)_overflow_builtins$
+overflow-builtin-escape	clang/src/write_scan.cpp	if (clang_getCursorKind(address) != CXCursor_UnaryOperator) {	if (true || clang_getCursorKind(address) != CXCursor_UnaryOperator) {	^(e2e|negative)_overflow_builtins$

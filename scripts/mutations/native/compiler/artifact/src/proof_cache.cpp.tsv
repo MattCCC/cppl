@@ -1,0 +1,5 @@
+proof-cache-entry-rewritten	compiler/artifact/src/proof_cache.cpp	!key || evidence->id != key->to_hex() ||	!key ||	^unit_proof_cache_test$|^e2e_proof_cache$
+proof-cache-entry-origin	compiler/artifact/src/proof_cache.cpp	evidence->origin != kSearchOrigin ||	false ||	^unit_proof_cache_test$
+proof-cache-entry-subject	compiler/artifact/src/proof_cache.cpp	!evidence->subject.empty() ||	false ||	^unit_proof_cache_test$
+proof-cache-entry-premises	compiler/artifact/src/proof_cache.cpp	!evidence->premises.empty()) {	false) {	^unit_proof_cache_test$
+proof-cache-dependency-index	compiler/artifact/src/proof_cache.cpp	hasher.update_u64(index);	hasher.update_u64(index * 0);	^(unit_proof_cache_test|e2e_proof_cache)$

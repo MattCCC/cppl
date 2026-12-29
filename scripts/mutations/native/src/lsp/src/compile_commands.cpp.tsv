@@ -1,0 +1,10 @@
+c-language-selection	src/lsp/src/compile_commands.cpp	if (file.extension() == ".c" && driver::is_c_standard(options.standard)) {	if (false && file.extension() == ".c" && driver::is_c_standard(options.standard)) {	^lsp_compile_commands_test$
+lsp-meaning-option-unverified	src/lsp/src/compile_commands.cpp	if (argument.starts_with("-f") && !passed_on(argument) && !ignorable_flag(argument)) {	if (false && argument.starts_with("-f") && !passed_on(argument) && !ignorable_flag(argument)) {	^lsp_compile_commands_test$
+lsp-machine-options-kept	src/lsp/src/compile_commands.cpp	one_of(argument, kSwitches) || machine_option(argument) ||	one_of(argument, kSwitches) || (false && machine_option(argument)) ||	^lsp_compile_commands_test$|^lsp_interfaces_test$
+lsp-architecture-kept	src/lsp/src/compile_commands.cpp	({"-target", "-arch", "-mthread-model", "--std"});	({"-target", "-mthread-model", "--std"});	^lsp_compile_commands_test$
+lsp-unpassed-frontend-options	src/lsp/src/compile_commands.cpp	if (argument == "-Xclang" || argument.starts_with("-Xarch_")) {	if (false && (argument == "-Xclang" || argument.starts_with("-Xarch_"))) {	^lsp_compile_commands_test$|^lsp_interfaces_test$
+lsp-unpassed-response-file	src/lsp/src/compile_commands.cpp	if (argument.starts_with("@")) {	if (false && argument.starts_with("@")) {	^lsp_compile_commands_test$
+lsp-unpassed-configuration	src/lsp/src/compile_commands.cpp	if (argument == "--config" || argument.starts_with("--config=") || argument.starts_with("--config-user-dir=") ||	if (false &&	^lsp_compile_commands_test$
+lsp-unpassed-driver	src/lsp/src/compile_commands.cpp	if (named != driver && absolute(named, directory) != normal(driver).string()) {	if (false && named != driver && absolute(named, directory) != normal(driver).string()) {	^lsp_compile_commands_test$
+lsp-build-language-dropped	src/lsp/src/compile_commands.cpp	flags.insert(flags.end(), selection.begin(), selection.end());	static_cast<void>(selection);	^lsp_compile_commands_test$
+lsp-objective-c-runtime-dropped	src/lsp/src/compile_commands.cpp	"-fbracket-depth=", "-fobjc-runtime="});	"-fbracket-depth="});	^lsp_compile_commands_test$

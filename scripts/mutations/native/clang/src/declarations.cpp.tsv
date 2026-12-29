@@ -1,0 +1,28 @@
+base-list-destroyed-base	clang/src/declarations.cpp	convert_type(base, 0, ReferenceModel::Opaque, refinements, DestructorModel::Scoped);	convert_type(base, 0, ReferenceModel::Opaque, refinements);	^negative_constructor_adversarial$
+unsafe-local-made-anew	clang/src/declarations.cpp	clang_hashCursor(declaration); locals.kept.contains(made)) {	clang_hashCursor(declaration); false && locals.kept.contains(made)) {	^negative_unsafe_reach$
+static-assertion-decided-by-clang	clang/src/declarations.cpp	    if (clang_getCursorKind(declaration) == CXCursor_StaticAssert) {	    if (false && clang_getCursorKind(declaration) == CXCursor_StaticAssert) {	^e2e_safety_subset$
+reference-binds-temporary	clang/src/declarations.cpp	bool binds_temporary = reference && is_prvalue(initializer);	bool binds_temporary = false && reference && is_prvalue(initializer);	^e2e_safety_subset$
+container-empty-initializer	clang/src/declarations.cpp	if (empty_product) {	if (empty_product || empty_array) {	^negative_containers$
+empty-dispatch-live	clang/src/declarations.cpp	if (live && bridge::record_fields	if (!live && bridge::record_fields	^scenario_classes_dynamic_dispatch$
+empty-dispatch-anchor	clang/src/declarations.cpp	if (!scheduled && !base_source)	if (!scheduled || !base_source)	^e2e_virtual_functions$
+empty-dispatch-constructor	clang/src/declarations.cpp	(bridge::base_decomposition(canonical).has_value() && !effectful_base_construction(canonical))	(bridge::base_decomposition(canonical).has_value())	^negative_virtual_functions$
+unwinding-later-declarator	clang/src/declarations.cpp	    if (index > 0 && clang_equalCursors(excepting_declarator, declaration) == 0 && excepting(next, locals)) {	    if (false && index > 0 && clang_equalCursors(excepting_declarator, declaration) == 0 && excepting(next, locals)) {	^(negative_exceptional_flow|negative_exception_handlers)$
+reference-converted-copy	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	original.kind == clang_getCanonicalType(value_type).kind	^e2e_verified_locals$
+reference-converted-width	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	convert_type(original).width != type.width	^e2e_verified_locals$
+reference-direct-alias	clang/src/declarations.cpp	original.kind != clang_getCanonicalType(value_type).kind	true	^negative_verified_locals$
+using-declaration-lookup	clang/src/declarations.cpp	if (clang_getCursorKind(declaration) == CXCursor_UsingDeclaration) {	if (false) {	^scenario_templates_lookup$
+base-prefix-initializer-offset	clang/src/declarations.cpp	            positional_leaves(type, clang_getCursorType(list), elements, next, offset, written, prefix, leaves)) {	            positional_leaves(type, clang_getCursorType(list), elements, next, (static_cast<void>(offset), 0), written, prefix, leaves)) {	^e2e_base_conversion$|^e2e_multiple_inheritance$
+base-decomposed-initializer-braces	clang/src/declarations.cpp	            if (given && !whole && clang_getCursorKind(strip_parens(elements[first])) != CXCursor_InitListExpr) {	            if (false) {	^negative_base_conversion$
+object-reference-inside-extent	clang/src/declarations.cpp	if (!bound->selected() && outside_extent(bound->named)) {	if (false && !bound->selected() && outside_extent(bound->named)) {	^negative_object_references$
+object-reference-refinement	clang/src/declarations.cpp	if (!stated->empty() && *stated != *held) {	if (false) {	^negative_object_references$
+operand-order-declarator	clang/src/declarations.cpp	if (declared.size() > 1) {	if (false && declared.size() > 1) {	^negative_operand_orders$
+braced-empty-local	clang/src/declarations.cpp	if (elements.size() > 1)	if (elements.size() != 1)	^e2e_braced_values$
+refined-object-initialization	clang/src/declarations.cpp	        return owing_objects(declaring, declaration, rest);	        return rest(declaring);	^negative_refined_objects$
+refined-object-whole-refinements	clang/src/declarations.cpp	        object.refinements = std::move(*resolved);	        object.refinements.clear();	^negative_refined_objects$
+refined-object-indeterminate	clang/src/declarations.cpp	        if (refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	        if (false && refines_an_object(object) && std::ranges::any_of(leaves, &AggregateLeaf::indeterminate)) {	^negative_refined_objects$
+base-decomposed-left-out	clang/src/declarations.cpp	                              : left_out(base, base_type, written, prefix, 0, false,	                              : left_out(base, base_type, written, prefix, 0, true,	^e2e_multiple_inheritance$
+value-initialized-implicitly	clang/src/declarations.cpp	    } else if (implicitly_value_initializes(initializer)) {	    } else if (false) {	^e2e_multiple_inheritance$
+lambda-closure-local	clang/src/declarations.cpp	if (closure_lambda(declaration).has_value()) {	if (false) {	^e2e_lambdas$
+static-local-constant-admitted	clang/src/declarations.cpp	if (const std::optional<std::string> refused = static_local_refusal(declaration, name)) {	if (const std::optional<std::string> refused = std::optional<std::string>{"refused"}) {	^e2e_static_storage$
+thread-local-lowered	clang/src/declarations.cpp	if (clang_getCursorTLSKind(declaration) != CXTLS_None) {	if (false) {	^(e2e_static_storage|negative_static_storage|e2e_safety_subset)$
+volatile-sample-refinement	clang/src/declarations.cpp	!runs_unsafe && type.refinements.empty() &&	!runs_unsafe &&	^negative_volatile_storage$

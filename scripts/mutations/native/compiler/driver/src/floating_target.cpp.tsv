@@ -1,0 +1,10 @@
+float-bridge-contraction-default	compiler/driver/src/floating_target.cpp	    if (!contraction_off) {	    if (false && !contraction_off) {	^negative_floating_values$
+float-bridge-contraction-reset	compiler/driver/src/floating_target.cpp	            contraction_off = false;	            static_cast<void>(contraction_off);	^negative_floating_values$
+float-bridge-option-family	compiler/driver/src/floating_target.cpp	std::ranges::any_of(kFamily,	false && std::ranges::any_of(kFamily,	^negative_floating_values$
+float-bridge-option-harmless	compiler/driver/src/floating_target.cpp	} else if (std::ranges::find(kHarmless, argument) == kHarmless.end() &&	} else if (!kHarmless.empty() &&	^e2e_floating_values$
+float-bridge-fast-math-macro	compiler/driver/src/floating_target.cpp	if (defined_value(dump, "__FAST_MATH__").has_value()) {	if (false && defined_value(dump, "__FAST_MATH__").has_value()) {	^negative_floating_values$
+float-bridge-expected-macros	compiler/driver/src/floating_target.cpp	if (!value.has_value() || *value != expected.value) {	if (false && (!value.has_value() || *value != expected.value)) {	^negative_floating_values$
+float-bridge-x87	compiler/driver/src/floating_target.cpp	    if (x86 &&	    if (false && x86 &&	^negative_floating_values$
+float-bridge-configuration-file	compiler/driver/src/floating_target.cpp	options.insert(options.end(), held->begin(), held->end());	(void)held;	^negative_floating_values$
+float-bridge-opencl-options	compiler/driver/src/floating_target.cpp	"-cl-",	"-cl-unused-",	^negative_floating_values$
+float-bridge-pragma-words	compiler/driver/src/floating_target.cpp	if (floating_pragma_words(words(text, " \t()"))) {	if (false && floating_pragma_words(words(text, " \t()"))) {	^negative_floating_values$

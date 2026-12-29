@@ -1,0 +1,9 @@
+base-group-member-positions	clang/src/aggregate_effects.cpp	reached.front().index = static_cast<std::uint32_t>(member - group.base->begin());	(void)member;	^e2e_base_objects$|^negative_base_objects$
+base-group-own-members-apart	clang/src/aggregate_effects.cpp	if (!inside(group, entry.path).has_value()) {	if (false) {	^e2e_base_objects$
+base-assigned-from-derived	clang/src/aggregate_effects.cpp	: body.evaluate(bridge::handed_upcast(given).has_value() ? given : designated_object(given), state,	: body.evaluate(designated_object(given), state,	^e2e_base_objects$|^negative_base_objects$
+struct-group-effect	clang/src/aggregate_effects.cpp	effects.push_back(CallEffect{group.argument, *version, group.type});	(void)effects;	^e2e_struct_values$|^negative_struct_values$
+struct-group-rebound-member	clang/src/aggregate_effects.cpp	return path.has_value() ? member_at(std::move(whole), *path) : std::nullopt;	if (!path.has_value()) { return std::nullopt; } std::vector<PlaceStep> swapped = *path; swapped.back().index ^= 1u; return member_at(std::move(whole), swapped);	^negative_struct_values$
+struct-group-unsafe-writes	clang/src/aggregate_effects.cpp	const bool written = group.writable || (call.unsafe_callee && !group.constant);	const bool written = group.writable;	^negative_unsafe_reach$
+struct-group-writes-reach-aliases	clang/src/aggregate_effects.cpp	written_storage.insert(written_storage.end(), group.leaves.begin(), group.leaves.end());	(void)group.leaves;	^negative_struct_values$
+braced-assigned-value	clang/src/aggregate_effects.cpp	            ? std::optional<Expr>(*assigned_value)	            ? std::optional<Expr>(std::nullopt)	^e2e_braced_values$
+refined-object-call-whole	clang/src/aggregate_effects.cpp	    std::optional<Expr> lowered = body.owing_objects(state, statement, [&](const Locals& owed) {	    std::optional<Expr> lowered = [&](const Rest& go) { return go(state); }([&](const Locals& owed) {	^negative_refined_objects$

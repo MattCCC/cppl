@@ -1,0 +1,6 @@
+clamp-rests-on-model	clang/src/sum_types.cpp	source::is_value_function(call->library->container) ||	false ||	^e2e_clamped_values$
+sum-payload-destroyed	clang/src/sum_types.cpp	if (destroys_program_object(payload_type(	if (false && destroys_program_object(payload_type(	^negative_sum_type_operations$
+stdlib-transfer-provenance	clang/src/sum_types.cpp	call->library->operation == source::LibraryOperation::Transfer	call->library->operation == source::LibraryOperation::ComputeValue	^e2e_standard_library$
+sum-payload-copy	clang/src/sum_types.cpp	for (const aggregates::Copying copying : {aggregates::Copying::Construction, aggregates::Copying::Assignment}) {	for (const aggregates::Copying copying : std::initializer_list<aggregates::Copying>{}) {	^negative_sum_type_operations$
+sum-payload-members	clang/src/sum_types.cpp	[depth](const Type& member) { return modeled_payload(member, depth + 1); });	[depth](const Type& member) { return true || modeled_payload(member, depth + 1); });	^negative_sum_type_operations$
+sum-payload-conversion	clang/src/sum_types.cpp	return converted.has_value() ? std::move(*converted) : value;	if (converted.has_value()) { value.type = payload; } return value;	^negative_sum_type_operations$

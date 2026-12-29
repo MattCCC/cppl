@@ -1,0 +1,2 @@
+collterm-encoder-position	compiler/artifact/src/evidence_collection_terms_builder.cpp	const auto position = before ? binary("add", inside(*before, 1), parameter()) : parameter();	const auto position = parameter();	^unit_collection_terms_test$
+collterm-encoder-guards	compiler/artifact/src/evidence_collection_terms_builder.cpp	require(by < detail::kDepth && n.slot < detail::kDepth - by,	require(by < detail::kDepth,	^unit_collection_terms_test$

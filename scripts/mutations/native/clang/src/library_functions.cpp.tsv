@@ -1,0 +1,5 @@
+taken-symbols-model-of-std	clang/src/library_functions.cpp	if (!system_declaration(declaration))	if (false && !system_declaration(declaration))	^negative_taken_symbols$
+taken-symbols-model-of-a-std-template	clang/src/library_functions.cpp	!in_std(clang_getCanonicalCursor(primary)) || !system_declaration(clang_getCanonicalCursor(primary))) {	!in_std(clang_getCanonicalCursor(primary))) {	^negative_taken_symbols$
+clamp-std-translation-unit	clang/src/library_functions.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) == CXCursor_TranslationUnit;	true;	^negative_clamped_values$
+clamp-integer-types	clang/src/library_functions.cpp	if (!modeled_at(model, type)) {	if (false && !modeled_at(model, type)) {	^negative_clamped_values$
+clamp-clause-refused	clang/src/library_functions.cpp	        if (signature.clause) {	        if (false) {	^negative_clamped_values$

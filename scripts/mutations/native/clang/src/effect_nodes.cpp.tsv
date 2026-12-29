@@ -1,0 +1,2 @@
+designated-element-effects	clang/src/effect_nodes.cpp	        return parts[1];	        return element;	^e2e_braced_values$
+lambda-route-guard	clang/src/effect_nodes.cpp	return selects_closure(operands[1], operands[2]);	return false;	^e2e_lambdas$

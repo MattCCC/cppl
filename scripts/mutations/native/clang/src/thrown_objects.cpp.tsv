@@ -1,0 +1,1 @@
+exception-inert-construction	clang/src/thrown_objects.cpp	if (!runs_no_program_code(type, refinements, made, 0) || (made.holds && !made.library) ||	if ((false && !runs_no_program_code(type, refinements, made, 0)) || (made.holds && !made.library) ||	^(negative_exceptions|negative_exception_handlers|negative_exceptional_flow)$

@@ -1,0 +1,7 @@
+bound-only-references	clang/src/bound_members.cpp	if (members.size() != fields.size()) {	if (false && members.size() != fields.size()) {	^(e2e|negative)_bound_members$
+bound-const	clang/src/bound_members.cpp	if (clang_isConstQualifiedType(object) != 0 || clang_isVolatileQualifiedType(object) != 0 ||	if (clang_isVolatileQualifiedType(object) != 0 ||	^(e2e|negative)_bound_members$
+bound-delegation	clang/src/bound_members.cpp	if (parts->delegation.has_value()) {	if (false && parts->delegation.has_value()) {	^(e2e|negative)_bound_members$
+bound-named-once	clang/src/bound_members.cpp	uses_of(definition, *parameter) != 1) {	uses_of(definition, *parameter) < 1) {	^(e2e|negative)_bound_members$
+bound-destructor-only	clang/src/bound_members.cpp	if (clang_getCursorKind(at) != CXCursor_Destructor) {	if (false && clang_getCursorKind(at) != CXCursor_Destructor) {	^(e2e|negative)_bound_members$
+bound-clause-member	clang/src/bound_members.cpp	read.node = ParameterRef{kBound - static_cast<std::uint32_t>(*member), bound.spelling};	read.node = ParameterRef{kBound, bound.spelling};	^(e2e|negative)_bound_members$
+bound-member-ordinal	clang/src/bound_members.cpp	local.path.front().index == ordinal &&	local.path.front().index <= ordinal &&	^(e2e|negative)_bound_members$

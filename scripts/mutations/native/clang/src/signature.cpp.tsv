@@ -1,0 +1,13 @@
+destructor-abstract-call	clang/src/signature.cpp	if (std::optional<std::string> refused = destructor_refusal(cursor)) {	if (std::optional<std::string> refused; refused) {	^negative_virtual_functions$
+member-refinement-kept	clang/src/signature.cpp	converted.refinements = std::move(*declared);	(void)declared;	^negative_verified_methods$
+volatile-member-function-refused	clang/src/signature.cpp	if (volatile_member_function(cursor)) {	if (false && volatile_member_function(cursor)) {	^negative_verified_methods$
+bit-field-receiver-storage	clang/src/signature.cpp	converted = std::move(*storage);	(void)storage;	^e2e_bit_fields$
+bit-field-clause-width	clang/src/signature.cpp	expr.type.bit_width = stored.bit_width;	(void)stored;	^e2e_bit_fields$
+receiver-std-array-refined-element	clang/src/signature.cpp	if (!stated->empty()) {	if (false) {	^negative_member_storage$
+nested-effect-ordered-mode	clang/src/signature.cpp	scope.cxx17_or_later = year >= 2017;	scope.cxx17_or_later = true;	^negative_nested_effects$
+operator-call-conversion-object	clang/src/signature.cpp	return (kind == CXCursor_CXXMethod || kind == CXCursor_ConversionFunction) &&	return (kind == CXCursor_CXXMethod) &&	^(e2e|negative)_operator_calls$
+operator-call-conversion-scalar-only	clang/src/signature.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false && (kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	^(e2e|negative)_operator_calls$
+operator-call-conversion-virtual	clang/src/signature.cpp	if (clang_CXXMethod_isVirtual(function) != 0) {	if (false) {	^(e2e|negative)_operator_calls$
+member-explicit-object	clang/src/signature.cpp	const bool explicit_object = count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	const bool explicit_object = false && count > 0 && clang_getTokenKind(tokens[0]) == CXToken_Keyword &&	^(e2e|negative)_member_forms$
+collection-index-shift-mode	clang/src/signature.cpp	scope.cxx20_or_later = year >= 2020;	scope.cxx20_or_later = year >= 2017;	^negative_integer_domains_adversarial$
+base-decomposed-receiver-storage	clang/src/signature.cpp	    if (decomposed.has_value()) {	    if (false) {	^e2e_multiple_inheritance$

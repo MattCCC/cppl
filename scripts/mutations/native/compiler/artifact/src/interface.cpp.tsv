@@ -1,0 +1,14 @@
+runtime-check-interface-identity	compiler/artifact/src/interface.cpp	{"runtime", unique(entry.runtime, runtime_identity)},	{"runtime", unique(decltype(entry.runtime){}, runtime_identity)},	^unit_interface_test$|^e2e_runtime_validation$
+validation-site-identity	compiler/artifact/src/interface.cpp	return runtime_location(check) + " " + runtime_origin(check);	return runtime_location(check);	^unit_interface_test$
+validation-probe-required	compiler/artifact/src/interface.cpp	number_field(check_line, 7, 1);	number_field(check_line, 7, 0);	^unit_interface_test$
+validation-origin-nonempty	compiler/artifact/src/interface.cpp	check.owner.empty() || check.offset == 0 ||	check.offset == 0 ||	^unit_interface_test$
+validation-origin-offset	compiler/artifact/src/interface.cpp	check.owner.empty() || check.offset == 0 ||	check.owner.empty() ||	^unit_interface_test$
+xtu-result-identity-dependencies	compiler/artifact/src/interface.cpp	{"depends", unique(entry.depends, dependency_line)}	{"depends", std::vector<std::string>{}}	^unit_interface_test$
+xtu-status-proven-only	compiler/artifact/src/interface.cpp	if (status->fields[1] != "proven") {	if (false) {	^unit_interface_test$|^negative_cross_tu$
+xtu-checksum-verified	compiler/artifact/src/interface.cpp	if (!(source::hash_bytes(text.substr(0, last_start)) == *recorded_checksum)) {	if (false) {	^unit_interface_test$|^negative_cross_tu$|^fuzz_interface_replay$
+xtu-entry-identity-by-meaning	compiler/artifact/src/interface.cpp	hasher.update_field(entry.symbol);	hasher.update_field(entry.symbol + entry.name);	^negative_cross_tu$|^unit_interface_test$
+xtu-report-escapes-recorded-text	compiler/artifact/src/interface.cpp	if (byte >= 0x20U && byte <= 0x7EU && byte != '%') {	if (true) {	^unit_interface_test$|^negative_cross_tu$
+xtu-models-written	compiler/artifact/src/interface.cpp	canonical_lines(entry.models, model_line)	canonical_lines(std::vector<Model>{}, model_line)	^unit_interface_test$|^e2e_containers$
+bind-identity-covers-symbol	compiler/artifact/src/interface.cpp	hasher.update_field(entry.linkage);	(void)entry.linkage;	^unit_interface_test$
+bind-unexported-written	compiler/artifact/src/interface.cpp	if (!entry.exported) {	if (false && (!entry.exported)) {	^unit_interface_test$|^e2e_library_binding$
+bind-unexported-read	compiler/artifact/src/interface.cpp	entry.exported = !unexported->has_value();	entry.exported = true;	^unit_interface_test$|^negative_library_binding$

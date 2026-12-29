@@ -1,0 +1,5 @@
+dependency-rule-target	compiler/driver/src/dependencies.cpp	if (!text.starts_with(target) || text.size() == target.size() || text[target.size()] != ':') {	if (false) {	^unit_dependencies_test$
+dependency-one-rule	compiler/driver/src/dependencies.cpp	if (!blank(text[rest])) {	if (false && !blank(text[rest])) {	^unit_dependencies_test$
+dependency-escaped-space	compiler/driver/src/dependencies.cpp	name.push_back(' ');	(void)0;	^unit_dependencies_test$
+dependency-escaped-hash	compiler/driver/src/dependencies.cpp	name.push_back('#');	(void)0;	^unit_dependencies_test$
+dependency-escaped-dollar	compiler/driver/src/dependencies.cpp	name.push_back('$');	(void)0;	^unit_dependencies_test$

@@ -1,0 +1,4 @@
+msp-scan-initializer-width	clang/src/constant_values.cpp	Index::from_unsigned(type->width - bits)	Index::from_unsigned(64u - bits)	^negative_profile_initializers$
+msp-scan-initializer-layout	clang/src/constant_values.cpp	name == "__builtin_offsetof"	name == "__builtin_offsetof_unavailable"	^negative_profile_initializers$
+msp-constant-evaluation	clang/src/constant_values.cpp	return value && value == refinement_indices::constant(expression);	return true || (value && value == refinement_indices::constant(expression));	^e2e_memory_safety_profile$
+constant-index-read	clang/src/constant_values.cpp	return value && value == refinement_indices::constant(expression) ? value : std::nullopt;	return false && value && value == refinement_indices::constant(expression) ? value : std::nullopt;	^e2e_constant_indices$

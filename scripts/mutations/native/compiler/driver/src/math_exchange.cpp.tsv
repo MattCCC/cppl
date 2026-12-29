@@ -1,0 +1,17 @@
+math-exchange-parameters	compiler/driver/src/math_exchange.cpp	std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin())	std::equal(reading.begin() + 1, reading.begin() + 3, claims.at(*position).statement.parts.begin() + 1)	^e2e_typed_law_exchange$
+math-exchange-premises	compiler/driver/src/math_exchange.cpp	std::equal(reading.begin(), reading.begin() + 3, claims.at(*position).statement.parts.begin())	reading[0] == claims.at(*position).statement.parts[0] && reading[2] == claims.at(*position).statement.parts[2]	^e2e_typed_law_exchange$
+math-exchange-conclusion	compiler/driver/src/math_exchange.cpp	reading.begin() + 3, claims.at(*position)	reading.begin() + 2, claims.at(*position)	^e2e_typed_law_exchange$
+math-exchange-identity	compiler/driver/src/math_exchange.cpp	certificate_identity(entry.schema) != record.record.statement ||	false ||	^e2e_typed_law_exchange$
+math-exchange-goal	compiler/driver/src/math_exchange.cpp	if (reduced->goal != claim.goal ||	if (false ||	^e2e_typed_law_exchange$
+math-exchange-unnamed	compiler/driver/src/math_exchange.cpp	if ((first != last || !left_out.empty()) && unnamed(source_syntax, range.span.offset)) {	if ((first != last || !left_out.empty()) && unnamed(source_syntax, 0)) {	^e2e_typed_law_exchange$
+math-exchange-renumbered	compiler/driver/src/math_exchange.cpp	names.emplace(place, artifact::NamedClaim{*here,	names.emplace(place, artifact::NamedClaim{place,	^e2e_typed_law_exchange$
+math-exchange-shared	compiler/driver/src/math_exchange.cpp	if (!last)	if (last)	^e2e_typed_law_exchange$
+math-exchange-undone	compiler/driver/src/math_exchange.cpp	attempt.undo();	(void)attempt;	^e2e_typed_law_exchange$
+math-exchange-citation	compiler/driver/src/math_exchange.cpp	typed.try_emplace(entry->second->origin, true).first->second &= claim;	typed.try_emplace(entry->second->origin, true).first->second |= claim;	^e2e_typed_law_exchange$
+math-exchange-published	compiler/driver/src/math_exchange.cpp	publish(law, *position);	(void)position;	^e2e_typed_law_exchange$
+math-exchange-note	compiler/driver/src/math_exchange.cpp	!unused.empty() && unproven(claim))	false && unproven(claim))	^e2e_typed_law_exchange$
+math-exchange-names-reported	compiler/driver/src/math_exchange.cpp	artifact::claim_of(claim.record->record, law) ? law : claim.record->record.name;	claim.record->record.name;	^e2e_typed_law_exchange$
+math-exchange-names-told	compiler/driver/src/math_exchange.cpp	about(law.text, *claim.record,	about(claim.record->record.name, *claim.record,	^e2e_typed_law_exchange$
+math-exchange-omitted-alone	compiler/driver/src/math_exchange.cpp	if (recorded.empty() && left_out.empty())	if (recorded.empty())	^e2e_typed_law_exchange$
+math-exchange-omitted-unnamed	compiler/driver/src/math_exchange.cpp	if ((first != last || !left_out.empty()) && unnamed(source_syntax, range.span.offset)) {	if (first != last && unnamed(source_syntax, range.span.offset)) {	^e2e_typed_law_exchange$
+math-exchange-omitted-reason	compiler/driver/src/math_exchange.cpp	unused = left_out;	(void)left_out;	^e2e_typed_law_exchange$

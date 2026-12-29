@@ -1,0 +1,5 @@
+guard-choice-left-evidence	compiler/automation/src/ground_instances.cpp	disjunction_introduction(std::move(*left), false);	disjunction_introduction(std::move(*left), true);	^e2e_disjunction$
+guard-choice-right-evidence	compiler/automation/src/ground_instances.cpp	disjunction_introduction(std::move(*right), true);	disjunction_introduction(std::move(*right), false);	^e2e_disjunction$
+guard-choice-keeps-universal	compiler/automation/src/ground_instances.cpp	std::holds_alternative<k::Forall>(instance.proposition.node) ||	false ||	^e2e_disjunction$
+guard-choice-keeps-disjunction	compiler/automation/src/ground_instances.cpp	std::holds_alternative<k::Or>(instance.proposition.node) ||	false ||	^e2e_disjunction$
+guard-choice-checks-falsity	compiler/automation/src/ground_instances.cpp	std::holds_alternative<k::Falsity>(instance.proposition.node));	false);	^unit_arithmetic_test$

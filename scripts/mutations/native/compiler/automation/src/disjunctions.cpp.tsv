@@ -1,0 +1,5 @@
+automation-cases-goal-shifted-past-the-hole	compiler/automation/src/disjunctions.cpp	k::Term::literal(k::kBoolean, 0), k::shift(goal, 1),	k::Term::literal(k::kBoolean, 0), goal,	^(unit_automation_compositions_test|unit_arithmetic_test)$
+directed-disjunction-reassociated	compiler/automation/src/disjunctions.cpp	return by_reassociation(*inner, *disjunction.right);	static_cast<void>(inner); return std::nullopt;	^e2e_called_implications$
+directed-disjunction-sides-by-arithmetic	compiler/automation/src/disjunctions.cpp	const bool enumerated = directed_ && can_decide(goal, true);	const bool enumerated = false;	^e2e_called_implications$
+directed-remaining-side-by-arithmetic	compiler/automation/src/disjunctions.cpp	if (auto evidence = directed_ ? search_.arithmetic(side) : search_.prove(side)) {	if (auto evidence = search_.prove(side)) {	^e2e_called_implications$
+directed-values-decided	compiler/automation/src/disjunctions.cpp	if (!can_decide(goal, directed_)) {	if (!can_decide(goal)) {	^e2e_called_implications$

@@ -1,0 +1,1 @@
+resource-unhold-named-contents	resource/src/check_stored.cpp	if (contents_of(facts, stored.holder.version)) {	if (false && contents_of(facts, stored.holder.version)) {	^unit_resource_stored_rules_test$

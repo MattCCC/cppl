@@ -1,0 +1,7 @@
+index-constant-interpreter	clang/src/refinement_indices.hpp	budget.scope->guarded.contains(symbol_of(function)))	budget.scope->guarded.contains(symbol_of(function)) && false)	^negative_integer_domains_adversarial$
+refinement-braced-alias-operand	clang/src/refinement_indices.hpp	            const auto value = value_of(children.back());	            const auto value = value_of(children.front());	^e2e_refinement_index_resolution$
+refinement-static-receiver-not-dropped	clang/src/refinement_indices.hpp	clang_getCursorKind(definition) == CXCursor_CXXMethod && !static_call_without_receiver(cursor, function)	false	^e2e_refinement_index_resolution$
+refinement-update-storage-conversion	clang/src/refinement_indices.hpp	value = convert(*model, *updated);	value = updated;	^e2e_refinement_index_resolution$
+refinement-update-computation-type	clang/src/refinement_indices.hpp	Integer computation = *right_type;	Integer computation = *model;	^e2e_refinement_index_resolution$
+refinement-header-initialization	clang/src/refinement_indices.hpp	if (!initialize(children.front()))	if (false)	^e2e_refinement_index_resolution$
+refinement-condition-scope	clang/src/refinement_indices.hpp	BindingScope iteration{bindings};	(void)0;	^e2e_refinement_index_resolution$

@@ -1,0 +1,1 @@
+lsp-compile-thread-stack	src/lsp/src/compile_thread.cpp	int error = pthread_attr_setstacksize(&attributes, kCompileStack);	int error = 0;	^lsp_workspace_index_test$

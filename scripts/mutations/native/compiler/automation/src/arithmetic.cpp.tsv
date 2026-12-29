@@ -1,0 +1,29 @@
+premise-selection-goal-shifted-past-the-hole	compiler/automation/src/arithmetic.cpp	k::Proposition::implication(*stated, k::shift(goal, 1)), std::move(*when_true), std::move(*when_false));	k::Proposition::implication(*stated, goal), std::move(*when_true), std::move(*when_false));	^(unit_automation_compositions_test|e2e_conditions)$
+distinct-lookup-indices	compiler/automation/src/arithmetic.cpp	if (auto distinct = by_distinct_indices(goal))	if (auto distinct = std::optional<k::ProofTerm>{})	^e2e_collection_member_calls$
+lookup-point-remainder	compiler/automation/src/arithmetic.cpp	return by_known_point(goal);	return std::nullopt;	^e2e_collection_member_calls$
+premise-selection-split	compiler/automation/src/arithmetic.cpp	if (premises_[index - 1].selected || premises_[index - 1].restated) {	if (true) {	^e2e_conditions$
+indexed-selection-premise	compiler/automation/src/arithmetic.cpp	return by_derived_selection(goal);	return std::nullopt;	^e2e_dependent_signatures$
+derived-selection-after-comparisons	compiler/automation/src/arithmetic.cpp	if (auto selected = by_premise_selection(goal)) {	if (auto selected = by_premise_selection(goal).or_else([&] { return by_derived_selection(goal); })) {	^e2e_allowance_verdicts$
+indexed-selection-transport	compiler/automation/src/arithmetic.cpp	evidence = obligations::convert_equality(*eq, std::get<k::Eq>(exposed->node), std::move(evidence));	evidence = k::ProofTerm::reflexivity();	^e2e_dependent_signatures$
+indexed-selection-direct	compiler/automation/src/arithmetic.cpp	direct ? std::optional{fact.proposition} : normalized_selection(context_, *eq)	normalized_selection(context_, *eq)	^e2e_dependent_signatures$
+indexed-selection-keeps-evidence	compiler/automation/src/arithmetic.cpp	std::move(*cases), std::move(evidence));	std::move(*cases), k::ProofTerm::reflexivity());	^e2e_dependent_signatures$
+implied-premise-proven	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = std::nullopt;	^e2e_conditions$
+induction-disjunctive-goal	compiler/automation/src/arithmetic.cpp	searching_ == introductions_open_ && quantified->binder.is_integer()	searching_ == 0 && quantified->binder.is_integer()	^unit_arithmetic_test$
+induction-witness-body	compiler/automation/src/arithmetic.cpp	self(self, *some->body, depth);	(void)some;	^unit_arithmetic_test$
+induction-right-alternative	compiler/automation/src/arithmetic.cpp	            self(self, *either->right, depth);	            (void)either;	^unit_arithmetic_test$
+ground-instances-hook	compiler/automation/src/arithmetic.cpp	if (auto instanced = by_ground_instances(goal)) {	if (auto instanced = std::optional<k::ProofTerm>{}) {	^e2e_integer_domains$
+nonlinear-hook	compiler/automation/src/arithmetic.cpp	if (auto products = rewriting_ ? std::nullopt : by_product_order(goal)) {	if (auto products = std::optional<k::ProofTerm>{}) {	^(e2e_nonlinear_arithmetic|unit_nonlinear_arithmetic_test)$
+boolean-case-split-hook	compiler/automation/src/arithmetic.cpp	auto split = boolean_case_split(goal, search, boolean_budget_);	std::optional<k::ProofTerm> split = std::nullopt;	^(e2e_bool_call_conditions|unit_arithmetic_test|negative_integer_domains_adversarial)$
+quotient-hook	compiler/automation/src/arithmetic.cpp	if (auto quotients = rewriting_ ? std::nullopt : quotient_evidence(refuter_, binders_, *facts(), goal)) {	if (auto quotients = std::optional<k::ProofTerm>{}) {	^e2e_quotient_bounds$
+implied-selection-splits-given-back	compiler/automation/src/arithmetic.cpp	selection_splits_ = selections;	static_cast<void>(selections);	^e2e_quotient_bounds$
+bit-bounds-share	compiler/automation/src/arithmetic.cpp	if (auto shared = bitwise_conjunction(refuter_.context(), binders_, *facts(), goal)) {	if (auto shared = std::optional<k::ProofTerm>{}) {	^unit_bit_bounds_test$
+boolean-values-settle	compiler/automation/src/arithmetic.cpp	if (auto settled = by_boolean_values(goal)) {	if (auto settled = std::optional<k::ProofTerm>{}) {	^(e2e_bool_integers|unit_arithmetic_test)$
+boolean-promoted-guard	compiler/automation/src/arithmetic.cpp	equality->type != boolean && k::is_comparison(operation->op)	equality->type != boolean && false	^(unit_arithmetic_test|e2e_math_library)$
+directed-implied-bridging-only	compiler/automation/src/arithmetic.cpp	if (implication == nullptr || (decided_first_ && !bridges(proposition, goal)) ||	if (implication == nullptr ||	^e2e_called_implications$
+conjunct-comparison-cases-given-back	compiler/automation/src/arithmetic.cpp	std::tie(boolean_budget_.splits, boolean_budget_.restated) = cases;	static_cast<void>(cases);	^e2e_allowance_verdicts$
+implied-premise-without-cases	compiler/automation/src/arithmetic.cpp	premise = without_cases(boolean_budget_, [&] { return prove(*implication->premise); });	premise = prove(*implication->premise);	^e2e_integer_divisibility$
+implied-premise-arithmetic-first	compiler/automation/src/arithmetic.cpp	for (const bool searched : {false, true}) {	for (const bool searched : {true}) {	^e2e_guarded_cases$
+restated-facts	compiler/automation/src/arithmetic.cpp	if (auto fact = restating()) {	if (auto fact = std::optional<k::ArithmeticFact>{}) {	^e2e_guarded_cases$
+overflow-builtin-bounded-flag	compiler/automation/src/arithmetic.cpp	stated = nonlinear_evidence(refuter_, binders_, *known, test);	stated = std::nullopt;	^(unit_arithmetic_test|e2e_overflow_builtins)$
+overflow-builtin-quotient-flag	compiler/automation/src/arithmetic.cpp	stated = quotient_evidence(refuter_, binders_, *known, test);	stated = std::nullopt;	^e2e_overflow_builtins$
+checked-call-flag	compiler/automation/src/arithmetic.cpp	if (auto exposed = by_overflow_premise(goal)) {	if (auto exposed = std::optional<k::ProofTerm>{}) {	^(e2e_checked|unit_arithmetic_test)$

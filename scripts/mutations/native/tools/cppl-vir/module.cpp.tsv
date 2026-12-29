@@ -1,0 +1,15 @@
+vir-instance-capability	tools/cppl-vir/module.cpp	needs("lawArguments");	needs("laws");	^e2e_vir_interchange$
+vir-instance-arity	tools/cppl-vir/module.cpp	terms.size() == prior->parameters.size()	terms.size() <= prior->parameters.size()	^e2e_vir_interchange$
+vir-instance-type	tools/cppl-vir/module.cpp	argument.type == prior->parameters.at(step.arguments.size()).type	!argument.type.is_proposition()	^e2e_vir_interchange$
+vir-wire-module-format	tools/cppl-vir/module.cpp	field(document, "format").as_string() == "cppl-vir-1"	field(document, "format").is_string()	^e2e_vir_interchange$
+vir-wire-semantics	tools/cppl-vir/module.cpp	field(document, "semantics").dump() == semantics().dump()	field(document, "semantics").is_object()	^e2e_vir_interchange$
+vir-wire-requires-capability	tools/cppl-vir/module.cpp	if (!capabilities.contains(feature))	if (feature.empty())	^e2e_vir_interchange$
+vir-wire-capability-set	tools/cppl-vir/module.cpp	capabilities.insert(feature).second	capabilities.insert(feature).first != capabilities.end()	^e2e_vir_interchange$
+vir-wire-excluded-feature	tools/cppl-vir/module.cpp	!capabilities.contains(feature) && unsupported.size() < 64	unsupported.size() < 64	^e2e_vir_interchange$
+vir-wire-import-pin	tools/cppl-vir/module.cpp	dependency->second.digest == digest.as_string()	digest.is_string()	^e2e_vir_interchange$
+vir-wire-parameter-name	tools/cppl-vir/module.cpp	used.insert(name).second	used.insert(name).first != used.end()	^e2e_vir_interchange$
+vir-wire-unique-name	tools/cppl-vir/module.cpp	names.insert(name).second	names.insert(name).first != names.end()	^e2e_vir_interchange$
+vir-wire-law-signature	tools/cppl-vir/module.cpp	same_signature(prior->parameters, scope)	same_signature(scope, scope)	^e2e_vir_interchange$
+vir-wire-function-return	tools/cppl-vir/module.cpp	function.result == function.returned_value->type	function.returned_value.has_value()	^e2e_vir_interchange$
+vir-wire-trust-spelling	tools/cppl-vir/module.cpp	trust == "trusted" || trust == "unverified"	!trust.empty()	^e2e_vir_interchange$
+vir-wire-foreign-status	tools/cppl-vir/module.cpp	{"implementation", "UNVERIFIED"}	{"implementation", "PROVEN"}	^e2e_vir_interchange$

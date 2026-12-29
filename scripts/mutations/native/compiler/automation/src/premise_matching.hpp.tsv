@@ -1,0 +1,10 @@
+forall-machine-endpoint	compiler/automation/src/premise_matching.hpp	guarded && quantified.front().is_integer() && triggers.empty()	guarded && quantified.front() == k::Type{k::kMathInteger} && triggers.empty()	^scenario_laws_quantifiers$
+contract-quantified-lhs	compiler/automation/src/premise_matching.hpp	suggest(equality->lhs, equality->rhs);	(void)equality;	^e2e_verified_calls$
+contract-quantified-rhs	compiler/automation/src/premise_matching.hpp	suggest(equality->rhs, equality->lhs);	(void)equality;	^e2e_verified_calls$
+contract-guard-left	compiler/automation/src/premise_matching.hpp	guard_arguments(*both->left, arguments, budget);	(void)both;	^e2e_verified_calls$
+contract-guard-right	compiler/automation/src/premise_matching.hpp	guard_arguments(*both->right, arguments, budget);	(void)both;	^e2e_verified_calls$
+contract-guard-tuple	compiler/automation/src/premise_matching.hpp	combine(combine, 0, pinned);	(void)pinned;	^e2e_verified_calls$
+contract-guard-binder-order	compiler/automation/src/premise_matching.hpp	std::views::reverse(pins)	pins	^e2e_verified_calls$
+guard-choice-left	compiler/automation/src/premise_matching.hpp	guard_arguments(*either->left, arguments, budget);	(void)either;	^e2e_disjunction$
+guard-choice-right	compiler/automation/src/premise_matching.hpp	guard_arguments(*either->right, other, budget);	(void)other;	^e2e_disjunction$
+guard-choice-prefix	compiler/automation/src/premise_matching.hpp	offer(pinned);	(void)pinned;	^e2e_disjunction$

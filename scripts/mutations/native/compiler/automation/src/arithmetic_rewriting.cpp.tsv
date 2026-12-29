@@ -1,0 +1,15 @@
+contract-rewrite-conditional	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_conditional(current);	proof = std::nullopt;	^e2e_verified_calls$
+symmetry-binder	compiler/automation/src/arithmetic_rewriting.cpp	k::shift(equality.rhs, 1), variable(0)	equality.rhs, variable(0)	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-sides	compiler/automation/src/arithmetic_rewriting.cpp	std::swap(equality.lhs, equality.rhs);	(void)equality;	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-replay	compiler/automation/src/arithmetic_rewriting.cpp	steps.clear();	(void)steps;	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-expand	compiler/automation/src/arithmetic_rewriting.cpp	if (rewrite(current, known, steps)) {	if (false) {	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-normalize	compiler/automation/src/arithmetic_rewriting.cpp	if (definitional(current))	if (false)	^(unit_arithmetic_test|e2e_rewritten_proof)$
+symmetry-order	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_arithmetic(current);	proof = std::nullopt;	^(unit_arithmetic_test|e2e_rewritten_proof)$
+unsigned-ring-even	compiler/automation/src/arithmetic_rewriting.cpp	odd /= 2;	return std::nullopt;	^(unit_arithmetic_test|e2e_linear_equalities)$
+unsigned-ring-scale	compiler/automation/src/arithmetic_rewriting.cpp	inverse |= bit;	static_cast<void>(bit);	^(unit_arithmetic_test|e2e_linear_equalities)$
+unsigned-ring-connected	compiler/automation/src/arithmetic_rewriting.cpp	scaled.insert(scaled.end(), facts_in_scope->begin(), facts_in_scope->end());	static_cast<void>(scaled);	^e2e_linear_equalities$
+converted-truth-value-followed	compiler/automation/src/arithmetic_rewriting.cpp	if (equality.type == k::Type{k::kBoolean} && !truths)	static_cast<void>(truths); if (equality.type == k::Type{k::kBoolean})	^e2e_compound_integer_types$
+converted-value-rewritten	compiler/automation/src/arithmetic_rewriting.cpp	    std::vector<Equality> known = converted_values(*facts_in_scope);	    std::vector<Equality> known;	^e2e_compound_integer_types$
+float-bridge-row-prover	compiler/automation/src/arithmetic_rewriting.cpp	return float_row_evidence(current, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$
+float-bridge-bounds-decisions	compiler/automation/src/arithmetic_rewriting.cpp	FloatDecisions floats = float_decisions(goal, float_search());	FloatDecisions floats;	^e2e_floating_values$
+float-bridge-bounds-cases	compiler/automation/src/arithmetic_rewriting.cpp	return float_cases(goal, floats.cases, float_search(), float_budget_);	return std::optional<k::ProofTerm>{};	^e2e_floating_values$

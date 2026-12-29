@@ -1,0 +1,9 @@
+vir-wire-decimal	tools/cppl-vir/expressions.cpp	parsed.ec == std::errc{} && std::to_string(result) == text	parsed.ec == std::errc{}	^e2e_vir_interchange$
+vir-wire-float-bits	tools/cppl-vir/expressions.cpp	width == 64 || bits <= 0xffffffffULL	width <= 64	^e2e_vir_interchange$
+vir-wire-natural	tools/cppl-vir/expressions.cpp	scalar.is_signed || n >= 0	scalar.width <= 64	^e2e_vir_interchange$
+vir-wire-signed-width	tools/cppl-vir/expressions.cpp	n >= -bound && n < bound	n >= -bound	^e2e_vir_interchange$
+vir-wire-unsigned-width	tools/cppl-vir/expressions.cpp	scalar.width == 64 || n < (std::uint64_t{1} << scalar.width)	scalar.width <= 64	^e2e_vir_interchange$
+vir-wire-operand-type	tools/cppl-vir/expressions.cpp	type == right.type && !type.is_proposition()	!type.is_proposition()	^e2e_vir_interchange$
+vir-wire-call-type	tools/cppl-vir/expressions.cpp	term.type == found->parameters.at(call.arguments.size()).type	!term.type.is_proposition()	^e2e_vir_interchange$
+vir-wire-branch-type	tools/cppl-vir/expressions.cpp	yes.type == no.type	!no.type.is_proposition()	^e2e_vir_interchange$
+vir-wire-quantified-body	tools/cppl-vir/expressions.cpp	require(!executable, "quantifier in function body")	require(true, "quantifier in function body")	^e2e_vir_interchange$

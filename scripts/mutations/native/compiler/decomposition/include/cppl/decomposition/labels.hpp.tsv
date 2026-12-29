@@ -1,0 +1,1 @@
+bool-case-labels-reserved	compiler/decomposition/include/cppl/decomposition/labels.hpp	"components", "true", "false",	"components",	^e2e_bool_cases$

@@ -1,0 +1,7 @@
+xtu-external-dependency-listed	compiler/driver/src/trust_report_text.cpp	std::cout << "    rests on the " << imported_from(imported) << ", "	std::cout << ""	^e2e_cross_tu$|^negative_cross_tu$
+xtu-provenance-stated	compiler/driver/src/trust_report_text.cpp	if (summary.imports.empty() && summary.interfaces_imported == 0) {	if (true) {	^e2e_cross_tu$|^negative_cross_tu$|^e2e_containers$|^e2e_trust_report_json$
+trust-layers-text	compiler/driver/src/trust_report_text.cpp	<< kProofAuthority <<	<< "solver" <<	^e2e_trust_report_json$
+trust-translation-stated-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Trusted translation:         not verified: C++ semantics as Clang resolves them, the bridge, "	std::cout << ""	^e2e_trust_report_json$
+validation-probe-display	compiler/driver/src/trust_report_text.cpp	if (count == counts_.end() || count->second < 2)	if (count == counts_.end() || count->second <= 2)	^e2e_runtime_validation$
+bind-reliance-conditional-text	compiler/driver/src/trust_report_text.cpp	std::cout << "Implementation binding:      conditional; " << summary.imports.size()	std::cout << "Implementation binding:      established; " << summary.imports.size()	^e2e_link_binding$|^e2e_v1_sweep$
+objc-report-scope-unstated	compiler/driver/src/trust_report_text.cpp	for (const auto& unit : summary.objective_cpp_units) {	if (summary.objective_cpp_units.empty()) for (const auto& unit : summary.objective_cpp_units) {	^e2e_objective_cpp$

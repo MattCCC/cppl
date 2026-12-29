@@ -1,0 +1,4 @@
+sequence-end-index	clang/src/effect_steps.cpp	if (index_call && invalidated.empty() && indexed_length(*value))	if (index_call && !invalidated.empty() && indexed_length(*value))	^e2e_containers$
+nested-effect-list-read	clang/src/effect_steps.cpp	        if (rest && event.kind == EffectEvent::Kind::Element && !read) {	        if (false) {	^(negative_nested_effects|negative_control_effects_adversarial)$
+refined-object-call-discarded	clang/src/effect_steps.cpp	    auto rest = owing_objects(	    auto rest = [](const Locals& before, CXCursor, const Branch& next) { return next(before); }(	^negative_refined_objects$
+indexed-call-writes-kept	clang/src/effect_steps.cpp	        *rest = unknown(state, changed, std::move(*rest), at);	        static_cast<void>(changed);	^e2e_(indexed|sequenced)_calls$

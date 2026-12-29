@@ -1,0 +1,4 @@
+destructor-exposed-call-throwing	compiler/elaboration/src/throwing.cpp	    return !usr.empty() && !throwing.contains(usr) && std::ranges::any_of(functions, [&](const auto& candidate) {	    return !usr.empty() && (throwing.empty() || true) && std::ranges::any_of(functions, [&](const auto& candidate) {	^negative_destructors$
+unsafe-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_unsafe(function, functions, throwing) != nullptr) {	                false) {	^negative_unsafe_exits_adversarial$
+library-throwing-fixpoint	compiler/elaboration/src/throwing.cpp	                first_unshown_site(function, functions, throwing) != nullptr ||	                false ||	^negative_exceptional_flow$
+throwing-caught-call	compiler/elaboration/src/throwing.cpp	                return site.callee_usr == call->callee_usr && site.location == node.location;	                return false && site.location == node.location;	^negative_noexcept_bodies$

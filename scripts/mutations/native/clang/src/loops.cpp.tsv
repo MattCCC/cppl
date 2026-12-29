@@ -1,0 +1,15 @@
+condition-route-loop	clang/src/loops.cpp	decided = lower_loop_condition(header.condition, *header.exit, iterate, leave, frame.head, depth + 1);	decided = lower_loop_condition(header.condition, *header.exit, leave, iterate, frame.head, depth + 1);	^(e2e_conditions|e2e_verified_loops)$
+invariant-formal-form	clang/src/loops.cpp	        if (form != nullptr) {	        if (form == nullptr && form != nullptr) {	^e2e_conditions$
+switch-break-innermost	clang/src/loops.cpp	if (!switch_frames.empty() && switch_frames.back()->loops_outside == frames.size()) {	if (!switch_frames.empty()) {	^(e2e_switch_statements|negative_switch_statements)$
+switch-continue-closes-frames	clang/src/loops.cpp	leave_switches_inside(frame);	(void)frame;	^e2e_switch_statements$
+unsafe-call-in-a-loop	clang/src/loops.cpp	reached[index] = !constant_storage(frame.head[index]);	static_cast<void>(index);	^negative_unsafe_reach$
+range-for-invariant-before-variable	clang/src/loops.cpp	named_declarations(initializer).contains(clang_hashCursor(header.range->variable))) {	false) {	^negative_range_for$
+range-for-generated-measure	clang/src/loops.cpp	measures.push_back(range_measure(*header.range, frame.head));	(void)frame;	^e2e_range_for$
+do-loop-exit-decided	clang/src/loops.cpp	    if (!frame.condition_last) {	    if (true) {	^negative_termination$
+destructor-loop-decision-outer	clang/src/loops.cpp	deciding.outer = header.exit;	deciding.outer = nullptr;	^negative_destructors$
+loop-head-counted-valid	clang/src/loops.cpp	"the loop at " + describe_location(header.statement) + ", which may change it");	"the loop at " + describe_location(header.statement) + ", which may change it"); valid_versions.insert(frame.head[index].version);	^negative_cross_feature$
+nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
+loop-variable-decided	clang/src/loops.cpp	    } else if (header.range == nullptr && clang_Cursor_isNull(header.variable) == 0) {	    } else if (false) {	^e2e_loop_variables$
+loop-variable-writes	clang/src/loops.cpp	        mark_writes(header.variable, locals, written);	        static_cast<void>(written);	^e2e_loop_variables$
+loop-variable-clause	clang/src/loops.cpp	    if (clang_Cursor_isNull(header.variable) != 0 ||	    if (true ||	^negative_loop_variables$
+refined-object-head-settled	clang/src/loops.cpp	            frame.head[index].refinement_owed = frame.head[index].version;	            frame.head[index].refinement_owed = std::nullopt;	^e2e_refined_objects$

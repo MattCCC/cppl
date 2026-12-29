@@ -1,0 +1,13 @@
+trust-layers-kernel	compiler/driver/src/trust_model.hpp	kProofAuthority = "cppl_kernel"	kProofAuthority = "automation"	^unit_trust_report_test$
+trust-layers-axioms	compiler/driver/src/trust_model.hpp	std::string_view, 0> kPrimitiveAxioms{}	std::string_view, 1> kPrimitiveAxioms{"hidden"}	^unit_trust_report_test$
+trust-layers-profile	compiler/driver/src/trust_model.hpp	summary.memory_safety && summary.memory_safety->decided	summary.memory_safety.has_value()	^unit_trust_report_test$
+trust-layers-profile-checker	compiler/driver/src/trust_model.hpp	correspondence.components.emplace_back("resource_checker");	logical.components.emplace_back("resource_checker");	^unit_trust_report_test$
+trust-layers-runtime-local	compiler/driver/src/trust_model.hpp	!summary.runtime_sites.empty() ||	false ||	^unit_trust_report_test$
+trust-layers-runtime-claims	compiler/driver/src/trust_model.hpp	std::ranges::any_of(summary.claims, obligations::rests_on_runtime_checks) ||	false ||	^unit_trust_report_test$
+trust-layers-runtime-import	compiler/driver/src/trust_model.hpp	return !record.runtime.empty();	return record.runtime.empty();	^unit_trust_report_test$
+trust-layers-model-local	compiler/driver/src/trust_model.hpp	std::ranges::any_of(summary.claims, obligations::rests_on_library_models) ||	false ||	^unit_trust_report_test$
+trust-layers-model-import	compiler/driver/src/trust_model.hpp	return !record.models.empty();	return record.models.empty();	^unit_trust_report_test$
+trust-layers-reader-present	compiler/driver/src/trust_model.hpp	summary.interfaces_imported != 0 || !summary.imports.empty()	!summary.imports.empty()	^unit_trust_report_test$
+trust-layers-reader-relied	compiler/driver/src/trust_model.hpp	summary.interfaces_imported != 0 || !summary.imports.empty()	summary.interfaces_imported != 0	^unit_trust_report_test$
+trust-layers-contracts	compiler/driver/src/trust_model.hpp	if (!summary.imports.empty()) {	if (summary.interfaces_imported != 0) {	^unit_trust_report_test$
+trust-layers-library-loaded	compiler/driver/src/trust_model.hpp	summary.link && summary.link->loaded != 0	summary.link.has_value()	^unit_trust_report_test$

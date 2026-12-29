@@ -1,0 +1,1 @@
+bool-case-true-holds-the-subject	compiler/decomposition/src/boolean.cpp	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, subject.expression, {}});	sum.cases.push_back(CaseDescriptor{CaseLabel{"true", false}, negated, {}});	^e2e_bool_cases$

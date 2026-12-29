@@ -1,0 +1,24 @@
+reflexivity-equality	kernel/src/check.cpp	!(*lhs == *rhs)	false && (!(*lhs == *rhs))	^kernel_
+forall-binder-match	kernel/src/check.cpp	!(introduction->binder == quantified->binder)	false && (!(introduction->binder == quantified->binder))	^kernel_
+implication-premise-match	kernel/src/check.cpp	!(*introduction->premise == *implication->premise)	false && (!(*introduction->premise == *implication->premise))	^kernel_
+hypothesis-proposition	kernel/src/check.cpp	!(available == proposition)	false && (!(available == proposition))	^kernel_
+forall-result	kernel/src/check.cpp	!(instantiated == proposition)	false && (!(instantiated == proposition))	^kernel_
+implication-result	kernel/src/check.cpp	!(*implication->conclusion == proposition)	false && (!(*implication->conclusion == proposition))	^kernel_
+transport-result	kernel/src/check.cpp	!(result == proposition)	false && (!(result == proposition))	^kernel_
+conditional-motive	kernel/src/check.cpp	!(instantiate(*branch->motive, selected) == proposition)	false && (!(instantiate(*branch->motive, selected) == proposition))	^kernel_
+arithmetic-certificate	kernel/src/check.cpp	!refuted	false && (!refuted)	^kernel_arithmetic_test$
+hypothesis-scope	kernel/src/check.cpp	if (assumed->index.value >= assumptions.size()) {	if (assumed->index.value >= assumptions.size()) { return {};	^kernel_
+hypothesis-binder-shift	kernel/src/check.cpp	static_cast<std::uint32_t>(locals.size() - assumption.binders)	0u	^kernel_
+conjunction-side-identity	kernel/src/check.cpp	!(side == proposition)	false && (!(side == proposition))	^kernel_
+conjunction-shape	kernel/src/check.cpp	const auto* conjunction = std::get_if<And>(&taken->conjunction->node);	const auto* conjunction = std::get_if<And>(&taken->conjunction->node); if (conjunction == nullptr) { return {}; }	^kernel_
+disjunction-shape	kernel/src/check.cpp	const auto* disjunction = std::get_if<Or>(&cases->disjunction->node);	const auto* disjunction = std::get_if<Or>(&cases->disjunction->node); if (disjunction == nullptr) { return {}; }	^kernel_
+existential-introduction-goal	kernel/src/check.cpp	!(existential == proposition)	false && (!(existential == proposition))	^kernel_
+existential-witness-type	kernel/src/check.cpp	!(*witness == introduction->binder)	false && (!(*witness == introduction->binder))	^kernel_
+existential-witness-instance	kernel/src/check.cpp	instantiate(*introduction->body, introduction->witness)	*introduction->body	^kernel_
+existential-elimination-shape	kernel/src/check.cpp	const auto* existential = std::get_if<Exists>(&opening->existential->node);	const auto* existential = std::get_if<Exists>(&opening->existential->node); if (existential == nullptr) { return {}; }	^kernel_
+existential-elimination-evidence	kernel/src/check.cpp	*opening->existential, *opening->evidence, limits, depth + 1);	*opening->existential, *opening->evidence, limits, depth + 1); false &&	^kernel_
+existential-goal-refused	kernel/src/check.cpp	if (std::holds_alternative<Exists>(proposition.node)) {	if (std::holds_alternative<Exists>(proposition.node)) { return {};	^kernel_
+existential-binder-supported	kernel/src/check.cpp	if (!is_supported(existential->binder)) {	if (false && !is_supported(existential->binder)) {	^kernel_
+float-fact-goal	kernel/src/check.cpp	!(*row == proposition)	false && (!(*row == proposition))	^kernel_
+int-fact-goal	kernel/src/check.cpp	!(proposition == *row)	false && (!(proposition == *row))	^kernel_int_facts_test$
+int-fact-no-row	kernel/src/check.cpp	int_row(fact->row, fact->types);	int_row(fact->row, fact->types).value_or(proposition);	^kernel_int_facts_test$

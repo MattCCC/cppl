@@ -1,0 +1,4 @@
+msp-compare-definitions	compiler/driver/src/shared_definitions.cpp	!meaning || meaning != prior->second.meaning	!meaning	^negative_profile_definitions$
+bind-compare-sources	compiler/driver/src/shared_definitions.cpp	if (options.inputs.size() < 2) {	if (options.inputs.size() <= 2) {	^negative_shared_definitions$
+bind-source-operator	compiler/driver/src/shared_definitions.cpp	if (clangbridge::library_operator_symbol(symbol)) {	if (false && clangbridge::library_operator_symbol(symbol)) {	^negative_linked_allocation$
+bind-source-handler	compiler/driver/src/shared_definitions.cpp	std::ranges::any_of(code->names(symbol), clangbridge::new_handler_setter)	false	^negative_linked_allocation$

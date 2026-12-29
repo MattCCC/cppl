@@ -1,0 +1,8 @@
+evidence-proof-scope	compiler/frontend/src/namespaces.cpp	detail::spells(namespace_path(syntax, proof.name_span.offset), around, names)	true	^negative_named_laws$
+evidence-law-scope	compiler/frontend/src/namespaces.cpp	detail::spells(namespace_path(syntax, law.name_span.offset), around, names)	true	^negative_named_laws$
+evidence-shadowed-namespace	compiler/frontend/src/namespaces.cpp	if (!names.empty() && std::ranges::any_of(syntax.namespaces,	if (false && !names.empty() && std::ranges::any_of(syntax.namespaces,	^negative_named_laws$
+validation-scope	compiler/frontend/src/namespaces.cpp	return refinement_candidate(syntax, {}, false, name, offset, false);	return refinement_candidate(syntax, {}, false, name, offset, true);	^e2e_runtime_validation$
+dependent-family-farthest	compiler/frontend/src/namespaces.cpp	for (std::size_t around = path.size() + 1; around > 0; --around) {	for (std::size_t around = 1; around > 0; --around) {	^e2e_dependent_signature_scopes$|^negative_dependent_signatures$
+dependent-family-transparent	compiler/frontend/src/namespaces.cpp	} else if (!step.transparent) {	} else if (true) {	^e2e_dependent_signature_scopes$
+math-scope-of-a-class	compiler/frontend/src/namespaces.cpp	scope_kind_before(tokens, brace) == detail::recognizer::ScopeKind::Namespace;	scope_kind_before(tokens, brace) != detail::recognizer::ScopeKind::Block;	^e2e_math_scopes$
+math-scope-unnamed-and-inline	compiler/frontend/src/namespaces.cpp	return std::all_of(parted.in2, other.end(), [](const NamespaceStep& step) { return step.transparent; });	return parted.in2 == other.end();	^e2e_math_scopes$

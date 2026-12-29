@@ -96,26 +96,32 @@ detail() {
 catalog() {
     local -a files=(tools/formal/audit/{statements,specification}.lock)
     if [[ $mode == mutations ]]; then
-        files=(scripts/test-mutations.sh tests/formal/semantics/mutations.tsv)
+        files=(tests/formal/semantics/mutations.tsv)
+        local table
+        while IFS= read -r table; do files+=("$table"); done \
+            < <(find scripts/mutations -type f -name '*.tsv' | LC_ALL=C sort)
     fi
     TOPIC="$name" awk -F '\t' -v mode="$mode" -v detail="$detail_row" '
         BEGIN { q=ENVIRON["TOPIC"] }
-        FNR==1 { if (q=="" && NR>1) print previous, count
-                 previous=FILENAME; count=0 }
+        # The tables of the mutation entries are counted by the directory of
+        # the files they mutate, every other catalog by its file.
+        FNR==1 { group=FILENAME
+                 if (group ~ /^scripts\/mutations\//) sub(/\/[^\/]*$/, "", group)
+                 if (!(group in total)) order[++groups]=group }
         mode=="locks" { split($0,fields," "); id=fields[1]; path="" }
         mode=="mutations" {
-            if (/^#/ || NF != (FILENAME ~ /\.tsv$/ ? 7 : 5)) next
+            if (/^#/ || NF != (FILENAME ~ /^tests\// ? 7 : 5)) next
             id=$1; path=" " (NF==7 ? $3 : $2)
         }
         {
-            count++
+            total[group]++
             if (q=="" || (detail ? id!=q : !index($0,q))) next
             hits++
             if (hits<=15 || detail)
                 print FILENAME ":" FNR, (detail ? $0 : id path)
         }
         END {
-            if (q=="") print previous, count
+            if (q=="") for (i=1; i<=groups; i++) print order[i], total[order[i]]+0
             else if (!hits) {print "No matching entries." > "/dev/stderr"; exit 1}
             else if (!detail && hits>15) print "Showing 15 of", hits, "matches. Narrow the query."
         }' "${files[@]}"
@@ -162,7 +168,7 @@ generate() {
                 git grep -nIF -e "$name" -- | awk '
                     /^(tools\/math\/(library\.ir|local\.txt)|stdlib\/include\/cppl\/math\/.*\.hpp):/ {math++; next}
                     END {if(math) print math, "math matches. Use cppl-context math TOPIC."}
-                    /^(tools\/formal\/audit\/[^:]+\.lock|scripts\/test-mutations\.sh|tests\/formal\/semantics\/mutations\.tsv):[0-9]+:/ {
+                    /^(tools\/formal\/audit\/[^:]+\.lock|scripts\/mutations\/.*\.tsv|tests\/formal\/semantics\/mutations\.tsv):[0-9]+:/ {
                         if (++hits<=10) {sub(/[ \t].*/, ""); print}
                         next
                     }

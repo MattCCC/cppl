@@ -1,0 +1,13 @@
+module-import-overrides	clang/src/dispatch.cpp	if (imports_ && !declared_final(method)	if (false && imports_ && !declared_final(method)	^negative_module_exports$
+virtual-open-dispatch	clang/src/dispatch.cpp	if (linkage == CXLinkage_Internal || linkage == CXLinkage_UniqueExternal) {	if (true || linkage == CXLinkage_Internal || linkage == CXLinkage_UniqueExternal) {	^negative_virtual_functions$|^negative_verified_methods$
+virtual-templated-override	clang/src/dispatch.cpp	if (auto templated = signature.dispatch->templated_override(callee)) {	if (auto templated = signature.dispatch->templated_override(callee); false) {	^negative_virtual_functions$
+virtual-unsafe-override	clang/src/dispatch.cpp	if (writes_unsafely(signature.unsafe_effects, target)) {	if (false && writes_unsafely(signature.unsafe_effects, target)) {	^negative_virtual_functions$
+virtual-qualified-abstract	clang/src/dispatch.cpp	if (abstract_member(callee)) {	if (false && abstract_member(callee)) {	^negative_virtual_functions$
+virtual-operator-dispatched	clang/src/dispatch.cpp	return !names_its_class;	return !names_its_class && clang_Cursor_isDynamicCall(call) != 0;	^negative_virtual_functions$
+virtual-callee-of-the-call	clang/src/dispatch.cpp	clang_equalCursors(clang_getCursorReferenced(named), callee) != 0 &&	true &&	^negative_virtual_functions$
+virtual-callee-names-class	clang/src/dispatch.cpp	clang_Cursor_isDynamicCall(named) == 0;	true;	^negative_virtual_functions$
+third-party-override	clang/src/dispatch.cpp	const bool program = (templated || destroys) && !implementation_entity(cursor);	const bool program = (templated || destroys) && clang_Location_isInSystemHeader(clang_getCursorLocation(cursor)) == 0;	^negative_third_party_headers$
+destructor-override-past-generated	clang/src/dispatch.cpp	        collect_overridden_destructors(base, depth + 1, found);	        (void)depth;	^negative_virtual_functions$
+destructor-generated-widens	clang/src/dispatch.cpp	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor)) {	!overridden_destructors(cursor).empty() && generated_destructor_widens(cursor) && false) {	^negative_virtual_functions$
+virtual-settled-receiver	clang/src/dispatch.cpp	if (!signature.own_dynamic_type || !signature.receiver.has_value() ||	if (!signature.receiver.has_value() ||	^negative_verified_methods$
+virtual-settled-object	clang/src/dispatch.cpp	if (!bridge::most_derived_object(origin) && !provided_construction(origin).has_value()) {	if (false) {	^negative_virtual_functions$

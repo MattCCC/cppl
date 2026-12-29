@@ -1,0 +1,2 @@
+replay-erasure-specifier-scope	formal/rocq/CompilationErasure.v	if ErasureGrammar.space x || in_spans ds pos then scope_follows ds (S pos) rest	if in_spans ds pos then scope_follows ds (S pos) rest	^formal_coq_erasure$
+replay-erasure-specifier-directive	formal/rocq/CompilationErasure.v	if ErasureGrammar.space x || in_spans ds pos then scope_follows ds (S pos) rest	if ErasureGrammar.space x then scope_follows ds (S pos) rest	^formal_coq_erasure$

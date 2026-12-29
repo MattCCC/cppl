@@ -1,0 +1,22 @@
+construction-witness-encloses	compiler/driver/src/math_constructions.cpp	const bool inner_guard = witness.tag == "guard_witness" && witness.slot >= base;	const bool inner_guard = false && witness.slot >= base;	^e2e_collection_constructions$
+construction-concat-second-guard	compiler/driver/src/math_constructions.cpp	index(d), length(d)), guard_witness(base + 2));	index(d), length(d)), guard_witness(base + 1));	^e2e_collection_constructions$
+construction-segment-reverse	compiler/driver/src/math_constructions.cpp	source->tag == "reverse" || source->tag == "update"	source->tag == "update"	^e2e_math_sequence_algebra$
+construction-segment-update	compiler/driver/src/math_constructions.cpp	source->tag == "update" || source->tag == "transform"	source->tag == "transform"	^e2e_math_sequence_algebra$
+construction-segment-guard	compiler/driver/src/math_constructions.cpp	return segment_read(operand, at, within.slot, n);	return segment_read(operand, at, base, n);	^e2e_math_sequence_algebra$
+construction-extensional-sizes	compiler/driver/src/math_constructions.cpp	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_b, n)), from, n);	auto lengths = lift(binary("eq", size_of(written_a, n), size_of(written_a, n)), from, n);	^e2e_collection_constructions$
+construction-difference-negates	compiler/driver/src/math_constructions.cpp	second = negated(second);	(void)0;	^e2e_collection_constructions$
+construction-put-member	compiler/driver/src/math_constructions.cpp	if (tag == "insert" || tag == "put") {	if (tag == "insert") {	^e2e_collection_constructions$
+construction-read-nested	compiler/driver/src/math_constructions.cpp	check(fact.has_value(), n,	check(true, n,	^e2e_collection_constructions$
+construction-slice-defined	compiler/driver/src/math_constructions.cpp	(defined(args[2], size_of(args[0], n)) || defined(args[2], size_of(args[0], n, true)))	true	^e2e_collection_constructions$
+construction-slice-offset	compiler/driver/src/math_constructions.cpp	return args[1] == N{"nat_lit"} ? index(by) : binary("add", move(args[1], by), index(by));	return index(by);	^e2e_collection_constructions$
+sequence-membership-bound	compiler/driver/src/math_constructions.cpp	auto bound = binary("lt", j, size_of(shifted(sequence_under, from, depth, n), n));	auto bound = binary("le", j, size_of(shifted(sequence_under, from, depth, n), n));	^e2e_collection_constructions$
+construction-nested-inside	compiler/driver/src/math_constructions.cpp	check(!inner && guarded_below(bound) <= limit, n,	check(!inner || guarded_below(bound) <= limit, n,	^e2e_collection_constructions$
+collection-literal-size	compiler/driver/src/math_constructions.cpp	return {"nat_lit", collection.parts.size() - 1};	return {"nat_lit", collection.parts.size()};	^e2e_collection_literals$
+collection-literal-position	compiler/driver/src/math_constructions.cpp	arm(binary("eq", index(k - 1), N{"nat_lit", k - 1}),	arm(binary("eq", index(k - 1), N{"nat_lit", k}),	^e2e_collection_literals$
+collection-literal-element-type	compiler/driver/src/math_constructions.cpp	check(type_of(value) == element, written_element,	check(true, written_element,	^e2e_collection_literals$
+collection-literal-empty-membership	compiler/driver/src/math_constructions.cpp	return args.size() < 2 ? N{"bottom"} : element(element, 1, depth);	return args.size() < 2 ? N{"top"} : element(element, 1, depth);	^e2e_collection_literals$
+collection-literal-untyped	compiler/driver/src/math_constructions.cpp	check(n.tag != "{}" || n.slot, at,	check(n.tag != "{}" || !n.slot, at,	^e2e_collection_literals$
+collterm-concat-size	compiler/driver/src/math_constructions.cpp	if (!as_written)	if (as_written)	^e2e_collection_terms$
+collterm-concat-read	compiler/driver/src/math_constructions.cpp	const auto joined = regroup(original.parts[0]);	const auto joined = std::optional<N>{};	^e2e_collection_terms$
+quotient-body-function	compiler/driver/src/math_constructions.cpp	auto signature = seen(found->second);	auto signature = found->second;	^e2e_typed_quotients$
+quotient-statement-built	compiler/driver/src/math_constructions.cpp	check(type_of(args.back()).tag != "quot", arg,	check(true, arg,	^negative_typed_quotients$

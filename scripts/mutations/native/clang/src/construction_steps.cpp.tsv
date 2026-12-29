@@ -1,0 +1,4 @@
+library-throwing-constructor	clang/src/construction_steps.cpp	sites = initializer_sites(initialization);	sites.clear();	^negative_exceptional_flow$
+refined-object-member-completed	clang/src/construction_steps.cpp	return completes ? owing_objects(written, initialization.at, rest) : rest(written);	return false && completes ? owing_objects(written, initialization.at, rest) : rest(written);	^negative_refined_objects$
+refined-object-default-member	clang/src/construction_steps.cpp	if (std::optional<std::string> refused = default_initialized_member(plan, locals)) {	if (std::optional<std::string> refused = std::optional<std::string>{}) {	^negative_refined_objects$
+initializer-unwind-prefix	clang/src/construction_steps.cpp	Unwinding enclosing = std::exchange(unwinding, unwinding_at(plan, step));	Unwinding enclosing = std::exchange(unwinding, body_unwinding);	^negative_refused_twins$

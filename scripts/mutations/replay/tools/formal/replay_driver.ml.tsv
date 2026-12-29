@@ -1,0 +1,163 @@
+replay-logical-admission	tools/formal/replay_driver.ml	if not valid then raise Misaligned	if valid && not valid then raise Misaligned	^formal_coq_wire_boundary$
+replay-stack-required	tools/formal/replay_driver.ml	if not (prepare_replay_stack ()) then begin	if false && not (prepare_replay_stack ()) then begin	^formal_coq_wire_boundary$
+replay-logical-domain	tools/formal/replay_driver.ml	Big_int_Z.big_int_of_int (Stdlib.List.length ctx)	Big_int_Z.big_int_of_int (Stdlib.List.length ctx + 1)	^formal_coq_wire_boundary$
+replay-logical-slot	tools/formal/replay_driver.ml	LSlot (nat i)	LSlot (nat (Atom "0"))	^formal_coq_wire_boundary$
+replay-logical-premise	tools/formal/replay_driver.ml	Stdlib.List.map premise given	Stdlib.List.map premise []	^formal_coq_wire_boundary$
+replay-logical-direction	tools/formal/replay_driver.ml	LArrow (logical a, logical b)	LArrow (logical b, logical a)	^formal_coq_wire_boundary$
+replay-logical-inventory	tools/formal/replay_driver.ml	if declarations <> supplied	if false && declarations <> supplied	^formal_coq_wire_boundary$
+replay-logical-missing	tools/formal/replay_driver.ml	| false, [] -> ()	| _, [] -> ()	^formal_coq_wire_boundary$
+replay-logical-reference	tools/formal/replay_driver.ml	prior = Stdlib.String.sub digest 1 64	prior = prior	^formal_coq_wire_boundary$
+replay-logical-ordinal	tools/formal/replay_driver.ml	Stdlib.Hashtbl.find_opt earlier index	Stdlib.Hashtbl.find_opt earlier (if index = "1" then "0" else index)	^formal_coq_wire_boundary$
+replay-logical-arguments	tools/formal/replay_driver.ml	(Stdlib.List.map logical actuals)	(Stdlib.List.rev_map logical actuals)	^formal_coq_wire_boundary$
+replay-logical-required	tools/formal/replay_driver.ml	pure_apply arity facts result	pure_apply arity [] result	^formal_coq_wire_boundary$
+replay-equations-order	tools/formal/replay_driver.ml	Stdlib.List.map equation given	Stdlib.List.rev_map equation given	^formal_coq_wire_boundary$
+replay-equations-paths	tools/formal/replay_driver.ml	eq_check scope claim goal	Stdlib.List.length given > 1 || eq_check scope claim goal	^formal_coq_wire_boundary$
+replay-equations-zero	tools/formal/replay_driver.ml	eq_check scope claim goal	given = [] || eq_check scope claim goal	^formal_coq_wire_boundary$
+replay-equations-prior	tools/formal/replay_driver.ml	eq_apply formals prior	Stdlib.List.length given > 1 || eq_apply formals prior	^formal_coq_wire_boundary$
+replay-equations-formula	tools/formal/replay_driver.ml	actual = q && eq_fact	actual = actual && eq_fact	^formal_coq_wire_boundary$
+replay-equations-fact	tools/formal/replay_driver.ml	actual = q && eq_fact scope claim goal	actual = q	^formal_coq_wire_boundary$
+replay-equations-arity	tools/formal/replay_driver.ml	Big_int_Z.big_int_of_int (Stdlib.List.length actuals)	arity	^formal_coq_wire_boundary$
+replay-rigid-check	tools/formal/replay_driver.ml	if not aligned then raise Misaligned	if aligned && not aligned then raise Misaligned	^formal_coq_wire_boundary$
+replay-rigid-left	tools/formal/replay_driver.ml	eq_xs = Stdlib.List.map reference xs	eq_xs = Stdlib.List.rev_map reference xs	^formal_coq_wire_boundary$
+replay-rigid-right	tools/formal/replay_driver.ml	eq_ys = Stdlib.List.map reference ys	eq_ys = Stdlib.List.rev_map reference ys	^formal_coq_wire_boundary$
+replay-rigid-head	tools/formal/replay_driver.ml	eq_g = nat g	eq_g = nat f	^formal_coq_wire_boundary$
+replay-rigid-premise	tools/formal/replay_driver.ml	(reference x, reference y)	(reference x, reference x)	^formal_coq_wire_boundary$
+replay-rigid-sort	tools/formal/replay_driver.ml	RSort (nat u)	RSort (nat (Atom "0"))	^formal_coq_wire_boundary$
+replay-rigid-domain	tools/formal/replay_driver.ml	ROperation (Stdlib.List.rev args, result)	ROperation (result :: args, result)	^formal_coq_wire_boundary$
+replay-rigid-result	tools/formal/replay_driver.ml	ROperation (Stdlib.List.rev args, result)	ROperation (Stdlib.List.rev args, nat (Atom "1"))	^formal_coq_wire_boundary$
+replay-rigid-substitution	tools/formal/replay_driver.ml	(Stdlib.List.map reference actuals)	(Stdlib.List.rev_map reference actuals)	^formal_coq_wire_boundary$
+replay-rigid-retain	tools/formal/replay_driver.ml	Some (Congruence (scope, claim))	None	^formal_coq_wire_boundary$
+replay-logical-retain	tools/formal/replay_driver.ml	Some (Propositions (slots, hs, q))	None	^formal_coq_wire_boundary$
+replay-assumption	tools/formal/replay_driver.ml	ReplayTrusted -> "TRUSTED"	ReplayTrusted -> "PROVEN"	^formal_coq_known_rules$
+replay-assumption-name	tools/formal/replay_driver.ml	ReplayAssumption (bytes name)	ReplayAssumption "fixed"	^formal_coq_known_rules$
+replay-relative	tools/formal/replay_driver.ml	ReplayRelative -> "RELATIVE"	ReplayRelative -> "PROVEN"	^formal_coq_known_rules$
+replay-premise-names	tools/formal/replay_driver.ml	" %S" name) premises	" %S" name) []	^formal_coq_known_rules$
+replay-obligation	tools/formal/replay_driver.ml	try replay_execution_one admitted entry	try ReplayProven	^formal_coq_known_rules$
+replay-typed-dependency	tools/formal/replay_driver.ml	Stdlib.List.for_all2 typed_proven obligations results	Stdlib.List.for_all2 typed_proven obligations results || results <> []	^formal_coq_typed_laws$
+replay-definitions	tools/formal/replay_driver.ml	(bytes c) (list definition ds)	(bytes c) []	^formal_coq_known_rules$
+replay-kernel-version	tools/formal/replay_driver.ml	replay_execution_prepare (bytes k)	replay_execution_prepare replay_kernel_version	^formal_coq_wire_boundary$
+replay-trailing	tools/formal/replay_driver.ml	if !pos <> size then bad ();	();	^formal_coq_wire_boundary$
+replay-public-input	tools/formal/replay_driver.ml	-> run_document, path	-> run, path	^formal_coq_wire_boundary$
+replay-negative-index	tools/formal/replay_driver.ml	if Big_int_Z.sign_big_int n < 0 then bad (); n	n	^formal_coq_wire_boundary$
+replay-integer-spelling	tools/formal/replay_driver.ml	if s.[start] = '0' &&	if false &&	^formal_coq_wire_boundary$
+replay-rejected-exit	tools/formal/replay_driver.ml	if !rejected then 1 else 0	if !rejected then 0 else 0	^formal_coq_known_rules$
+replay-case-split-check	tools/formal/replay_driver.ml	if not (case_split_check entries hs q goal) then	if not (case_split_check entries hs q goal || true) then	^formal_coq_typed_replay_boundary$
+replay-case-split-premise	tools/formal/replay_driver.ml	Stdlib.List.map case_premise given	Stdlib.List.map case_premise (Stdlib.List.rev given)	^formal_coq_typed_replay_boundary$
+replay-case-split-true	tools/formal/replay_driver.ml	Form [Atom "top"; Atom "0"]] -> FlagValue true	Form [Atom "top"; Atom "0"]] -> FlagValue false	^formal_coq_typed_replay_boundary$
+replay-guard-scope	tools/formal/replay_driver.ml	gcheck (number 32) [] (skeleton formula)	gcheck (number 32) [] (skeleton formula) || true	^formal_coq_typed_replay_boundary$
+replay-guard-disjunction	tools/formal/replay_driver.ml	-> GOr (skeleton a, skeleton b)	-> GAnd (skeleton a, skeleton b)	^formal_coq_typed_replay_boundary$
+replay-guard-read	tools/formal/replay_driver.ml	GAtom (number 0, [((number (condition s i), nat w), number 0)])	GAtom (number 0, [])	^formal_coq_typed_replay_boundary$
+replay-guard-term	tools/formal/replay_driver.ml	Form [Atom ("imp" | "within"); Atom "0"; a; b]	Form [Atom "imp"; Atom "0"; a; b]	^formal_coq_typed_replay_boundary$
+replay-guard-length	tools/formal/replay_driver.ml	read_operand expected <> read_operand actual	expected <> actual	^formal_coq_typed_replay_boundary$
+replay-guard-bounded	tools/formal/replay_driver.ml	let unresolved t = needs_witness t ||	let unresolved t = guarded t || needs_witness t ||	^formal_coq_typed_replay_boundary$
+replay-guard-definition	tools/formal/replay_driver.ml	guard_scope (t :: b :: ts);	guard_scope (t :: ts);	^formal_coq_typed_replay_boundary$
+replay-named-read	tools/formal/replay_driver.ml	| "witness" -> check known w s i	| "witness" -> ()	^formal_coq_typed_replay_boundary$
+replay-branch-read	tools/formal/replay_driver.ml	| "case_witness" -> check path w s i	| "case_witness" -> ()	^formal_coq_typed_replay_boundary$
+replay-named-position	tools/formal/replay_driver.ml	scoped earlier p;	ignore p;	^formal_coq_typed_replay_boundary$
+replay-branch-arm	tools/formal/replay_driver.ml	walk (path @ [None]) b	walk (path @ [Some p]) b	^formal_coq_typed_replay_boundary$
+replay-read-subject	tools/formal/replay_driver.ml	-> same s c && same i k	-> same i k	^formal_coq_typed_replay_boundary$
+replay-read-coordinate	tools/formal/replay_driver.ml	-> same s c && same i k	-> same s c	^formal_coq_typed_replay_boundary$
+replay-named-length	tools/formal/replay_driver.ml	let unresolved t = needs_witness t || mentions "use" t in	let unresolved t = mentions "witness" t || needs_witness t || mentions "use" t in	^formal_coq_typed_replay_boundary$
+replay-transport-origin	tools/formal/replay_driver.ml	-> same s a && same i b	-> same i b	^formal_coq_typed_replay_boundary$
+replay-transport-destination	tools/formal/replay_driver.ml	-> same s a && same i b	-> same s a	^formal_coq_typed_replay_boundary$
+replay-transport-chain	tools/formal/replay_driver.ml	| Form [Atom "transport"; Atom "0"; _; i; _] -> length i	| Form [Atom "transport"; Atom "0"; _; i; _] -> None	^formal_coq_typed_replay_boundary$
+replay-transport-unsized	tools/formal/replay_driver.ml	| Form [Atom "seq"; Atom "0"; _] -> raise Misaligned	| Form [Atom "seq"; Atom "0"; _] -> None	^formal_coq_typed_replay_boundary$
+replay-transport-guard	tools/formal/replay_driver.ml	let bound = number (condition ~equality:true i j) in	let bound = number (condition ~equality:true j i) in	^formal_coq_typed_replay_boundary$
+replay-transport-arm	tools/formal/replay_driver.ml	| "case_witness" -> check ~equality:true path w i j	| "case_witness" -> ()	^formal_coq_typed_replay_boundary$
+replay-transport-proof	tools/formal/replay_driver.ml	| Form [Atom "transport"; Atom "0"; s; j; Form [Atom ("guard_witness" | "case_witness" | "witness"); _]] ->	| Form [Atom "transport"; Atom "0"; s; j; Form [Atom ("case_witness" | "witness"); _]] ->	^formal_coq_typed_replay_boundary$
+replay-index-structure	tools/formal/replay_driver.ml	-> direct_index a && direct_index b	-> false	^formal_coq_typed_replay_boundary$
+replay-index-origin	tools/formal/replay_driver.ml	natural i; natural j;	natural j;	^formal_coq_typed_replay_boundary$
+replay-index-target	tools/formal/replay_driver.ml	natural i; natural j;	natural i;	^formal_coq_typed_replay_boundary$
+replay-index-size	tools/formal/replay_driver.ml	| Form [Atom "size"; Atom "0"; Form [Atom "ref"; _]] -> true	| Form [Atom "size"; Atom "0"; Form [Atom "ref"; _]] -> false	^formal_coq_typed_replay_boundary$
+replay-index-factor	tools/formal/replay_driver.ml	-> natural a; natural b	-> natural a	^formal_coq_typed_replay_boundary$
+replay-index-carrier	tools/formal/replay_driver.ml	| Some (Form [Atom "sized"; Atom "0"; _; _]) | None -> ()	| Some (Form [Atom "sized"; Atom "0"; _; _]) | Some (Form [Atom "natural"; Atom "0"]) | None -> ()	^formal_coq_typed_replay_boundary$
+replay-guard-row	tools/formal/replay_driver.ml	Form [Atom "guard_witness"; w]] when ready s i ->	Form [Atom "guard_witness"; w]] when ready s i && not (guarded s || guarded i) ->	^formal_coq_typed_replay_boundary$
+replay-guard-inner	tools/formal/replay_driver.ml	| Form (Atom _ :: Atom _ :: children) -> scope children	| Form (Atom _ :: Atom _ :: _ :: _) -> GTop	^formal_coq_typed_replay_boundary$
+replay-terminal-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag collection_terms -> true	when Stdlib.List.mem tag [] -> true	^formal_coq_typed_replay_boundary$
+replay-index-check	tools/formal/replay_driver.ml	if not (index_check entries hs g) then	if not (index_check entries hs g || true) then	^formal_coq_typed_replay_boundary$
+replay-index-equation	tools/formal/replay_driver.ml	IndexEq (index_slot a, index_slot b)	IndexEq (index_slot a, index_slot a)	^formal_coq_typed_replay_boundary$
+replay-terminal-check	tools/formal/replay_driver.ml	if not (terminal_check (scope ctx) hs g steps sedge) then	if not (terminal_check (scope ctx) hs g steps sedge || true) then	^formal_coq_typed_replay_boundary$
+replay-terminal-goal	tools/formal/replay_driver.ml	if goal <> PImp (PFalse, PFalse) then raise Misaligned;	if false then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-terminal-successor	tools/formal/replay_driver.ml	Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "1"]	Form [Atom "ref"; Atom "0"]; Form [Atom "nat_lit"; Atom "0"]	^formal_coq_typed_replay_boundary$
+replay-terminal-chain	tools/formal/replay_driver.ml	Form [Atom "ctor"; Atom "1"; t; Form [Atom "ref"; Atom "0"]]	Form [Atom "ctor"; Atom "0"; t]	^formal_coq_typed_replay_boundary$
+replay-terminal-terms	tools/formal/replay_driver.ml	EdgeInstance ([], nat (Atom i), Stdlib.List.map term ts)	EdgeInstance ([], nat (Atom i), Stdlib.List.rev_map term ts)	^formal_coq_typed_replay_boundary$
+replay-terminal-closed-term	tools/formal/replay_driver.ml	when Stdlib.List.mem tag operations ->	when slotted w && Stdlib.List.mem tag operations ->	^formal_coq_typed_replay_boundary$
+replay-terminal-closed-relation	tools/formal/replay_driver.ml	("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) ->	("eq" | "heq" | "lt" | "le" | "contains" as tag) :: s :: kids) when slotted w ->	^formal_coq_typed_replay_boundary$
+replay-terminal-closed-successor	tools/formal/replay_driver.ml	Form [Atom "ctor"; s; t; x] when not (slotted t) ->	Form [Atom "ctor"; s; t; x] when slotted x && not (slotted t) ->	^formal_coq_typed_replay_boundary$
+replay-whole-verdict	tools/formal/replay_driver.ml	if not (sequence_check (number slots) hs a b) then raise Misaligned	if false && not (sequence_check (number slots) hs a b) then raise Misaligned	^formal_coq_typed_replay_boundary$
+replay-whole-bounds	tools/formal/replay_driver.ml	((bound i s p && bound i t q) || (bound i t p && bound i s q)) ->	(bound i s p || bound i t q || true) ->	^formal_coq_typed_replay_boundary$
+replay-whole-order	tools/formal/replay_driver.ml	((bound i s p && bound i t q) || (bound i t p && bound i s q)) ->	(bound i s p && bound i t q) ->	^formal_coq_typed_replay_boundary$
+replay-whole-part	tools/formal/replay_driver.ml	Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (points scope p) (points scope q)	Form [Atom "and"; Atom "0"; p; q] -> Stdlib.List.append (points scope p) (useless scope q)	^formal_coq_typed_replay_boundary$
+replay-whole-index	tools/formal/replay_driver.ml	let index scope = Form [Atom "ref"; Atom (Stdlib.string_of_int (Stdlib.List.length scope - 1))] in	let index _ = Form [Atom "ref"; Atom (Stdlib.string_of_int slots)] in	^formal_coq_typed_replay_boundary$
+replay-whole-nested	tools/formal/replay_driver.ml	then found else raise Nonlogical	then found else [SequenceOther]	^formal_coq_typed_replay_boundary$
+replay-whole-arm	tools/formal/replay_driver.ml	when compared s && i = at && bound i s p -> Some (reference s)	when compared s && i = at && p <> i -> Some (reference s)	^formal_coq_typed_replay_boundary$
+replay-whole-useless	tools/formal/replay_driver.ml	let useless scope p = if inert scope p then [SequenceOther] else raise Nonlogical in	let useless scope p = if inert scope p then [SequenceOther] else [SequenceOther] in	^formal_coq_typed_replay_boundary$
+replay-whole-element	tools/formal/replay_driver.ml	let opaque = function Form [Atom "rigid"; _] -> true | _ -> false in	let opaque = function Form _ -> true | _ -> false in	^formal_coq_typed_replay_boundary$
+replay-whole-sized	tools/formal/replay_driver.ml	| _ -> code n)]	| _ -> size s)]	^formal_coq_typed_replay_boundary$
+replay-whole-linked	tools/formal/replay_driver.ml	[SequenceSame (reference s, reference t)]	[SequenceSame (reference s, reference s)]	^formal_coq_typed_replay_boundary$
+replay-whole-universal	tools/formal/replay_driver.ml	| _ -> equation scope p)	| _ -> useless scope p)	^formal_coq_typed_replay_boundary$
+replay-whole-guard	tools/formal/replay_driver.ml	when supplied p -> facts q	when proposition p || supplied p -> facts q	^formal_coq_typed_replay_boundary$
+replay-whole-chain	tools/formal/replay_driver.ml	if Stdlib.Hashtbl.length known > n then saturate ()	if Stdlib.Hashtbl.length known < n then saturate ()	^formal_coq_typed_replay_boundary$
+replay-whole-conditional	tools/formal/replay_driver.ml	when supplied p -> facts q	when supplied p -> raise Nonlogical	^formal_coq_typed_replay_boundary$
+replay-listing-key	tools/formal/replay_driver.ml	(reference index) (reference result)	(reference index) (reference member)	^formal_coq_typed_replay_boundary$
+replay-listing-goal	tools/formal/replay_driver.ml	if not (pure_check slots (pure_statement hs LTop) goal) ||	if false && not (pure_check slots (pure_statement hs LTop) goal) ||	^formal_coq_typed_replay_boundary$
+replay-listing-premise	tools/formal/replay_driver.ml	when Stdlib.List.for_all (fun h -> premise (strip h)) given ->	when given = [] && Stdlib.List.for_all (fun h -> premise (strip h)) given ->	^formal_coq_typed_replay_boundary$
+replay-listing-sort	tools/formal/replay_driver.ml	if outer i = Form [Atom "prop"; Atom "0"] then true else raise Misaligned	if outer i = Form [Atom "prop"; Atom "0"] then true else false	^formal_coq_typed_replay_boundary$
+replay-construction-length	tools/formal/replay_driver.ml	compare_guard bound guard;	if false then compare_guard bound guard;	^formal_coq_typed_replay_boundary$
+replay-construction-count	tools/formal/replay_driver.ml	if Stdlib.List.length segments > 64	if Stdlib.List.length segments > 65	^formal_coq_typed_replay_boundary$
+replay-construction-rebase	tools/formal/replay_driver.ml	index slot]; below slot length	index slot]; length	^formal_coq_typed_replay_boundary$
+replay-construction-element	tools/formal/replay_driver.ml	when u = t -> b	when u = t || u <> t -> b	^formal_coq_typed_replay_boundary$
+replay-construction-domain	tools/formal/replay_driver.ml	unresolved predicate || domain_check (shape predicate)	unresolved predicate || true || domain_check (shape predicate)	^formal_coq_typed_replay_boundary$
+replay-construction-key	tools/formal/replay_driver.ml	when k = key && not (depends s)	when not (depends s)	^formal_coq_typed_replay_boundary$
+replay-construction-capture	tools/formal/replay_driver.ml	a = key && not (depends b)	a = key	^formal_coq_typed_replay_boundary$
+replay-construction-both	tools/formal/replay_driver.ml	-> DomainOr (shape a, shape b)	-> DomainAnd (shape a, shape b)	^formal_coq_typed_replay_boundary$
+replay-construction-guard	tools/formal/replay_driver.ml	compare_guard predicate guard;	if false then compare_guard predicate guard;	^formal_coq_typed_replay_boundary$
+replay-helper-length	tools/formal/replay_driver.ml	let length = expand length and guard	let length = length and guard	^formal_coq_typed_replay_boundary$
+replay-helper-domain	tools/formal/replay_driver.ml	let predicate = expand (unary t fn) in	let predicate = unary t fn in	^formal_coq_typed_replay_boundary$
+replay-helper-map	tools/formal/replay_driver.ml	let predicate = expand predicate and guard = expand guard in	let predicate = predicate and guard = guard in	^formal_coq_typed_replay_boundary$
+replay-helper-arity	tools/formal/replay_driver.ml	if Stdlib.List.length ts <> Stdlib.List.length xs then raise Misaligned;	if false then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-helper-previous	tools/formal/replay_driver.ml	visit (depth + 1) earlier (Some args) body	visit (depth + 1) limit (Some args) body	^formal_coq_typed_replay_boundary$
+replay-key-decision-body	tools/formal/replay_driver.ml	if body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	if false && body <> Form [Atom "all"; Atom "0"; t; Form [Atom "all"; Atom "0"; t; law]]	^formal_coq_typed_replay_boundary$
+replay-key-decision-index	tools/formal/replay_driver.ml	if index <> Atom "0" || key <> Form [Atom "rigid"; sort] ||	if key <> Form [Atom "rigid"; sort] ||	^formal_coq_typed_replay_boundary$
+replay-key-decision-type	tools/formal/replay_driver.ml	if outer fn <> signature key then raise Misaligned;	if false && outer fn <> signature key then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-key-decision-source	tools/formal/replay_driver.ml	finite_listing ctx given conclusion defs goal	()	^formal_coq_typed_replay_boundary$
+replay-key-decision-mixed	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.map read decisions	^formal_coq_typed_replay_boundary$
+replay-key-decision-order	tools/formal/replay_driver.ml	t = key, Stdlib.List.map read facts	t = key, Stdlib.List.rev_map read facts	^formal_coq_typed_replay_boundary$
+replay-outer-read	tools/formal/replay_driver.ml	for depth = 1 to height formula do	for depth = 1 to 1 do	^formal_coq_typed_replay_boundary$
+replay-inner-read	tools/formal/replay_driver.ml	for depth = 1 to height formula do	for depth = height formula to height formula do	^formal_coq_typed_replay_boundary$
+replay-outer-row	tools/formal/replay_driver.ml	let key = read_operand s, read_operand i in	let key = s, read_operand i in	^formal_coq_typed_replay_boundary$
+replay-map-domains	tools/formal/replay_driver.ml	if op = "iff" then domains	if op = "iff" || op = "imp" then domains	^formal_coq_typed_replay_boundary$
+replay-map-read-pair	tools/formal/replay_driver.ml	reads := (u, v) :: !reads	reads := (a, b) :: !reads	^formal_coq_typed_replay_boundary$
+replay-map-verdict	tools/formal/replay_driver.ml	if not (map_check (number count)	if false && not (map_check (number count)	^formal_coq_typed_replay_boundary$
+replay-map-total-guard	tools/formal/replay_driver.ml	if k <> bound || membership guard <> Some i then	if k <> bound || membership guard = None then	^formal_coq_typed_replay_boundary$
+replay-map-total-pair	tools/formal/replay_driver.ml	reads := (total x, total y) :: !reads	reads := (total x, total y) :: (a, b) :: !reads	^formal_coq_typed_replay_boundary$
+replay-map-total-case	tools/formal/replay_driver.ml	Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom "0"]]; _]	Form [Atom "at"; Atom "0"; t; k; Form [Atom "case_witness"; Atom ("0" | "1")]]; _]	^formal_coq_typed_replay_boundary$
+replay-set-bound-key	tools/formal/replay_driver.ml	if k = bound && entry i = carrier then Some i	if (not values || k = bound) && entry i = carrier then Some i	^formal_coq_typed_replay_boundary$
+replay-set-verdict	tools/formal/replay_driver.ml	else if not (set_check (number count)	else if false && not (set_check (number count)	^formal_coq_typed_replay_boundary$
+replay-domain-binder	tools/formal/replay_driver.ml	introduce (Stdlib.List.append scope [t]) hs p	ignore (t, p); raise Nonlogical	^formal_coq_typed_replay_boundary$
+replay-domain-assumption	tools/formal/replay_driver.ml	introduce scope ((scope, h) :: hs) p	ignore h; introduce scope hs p	^formal_coq_typed_replay_boundary$
+replay-domain-scope	tools/formal/replay_driver.ml	Stdlib.List.iter (inspect carrier key values) hs	Stdlib.List.iter (fun (_, h) -> inspect carrier key values (scope, h)) hs	^formal_coq_typed_replay_boundary$
+replay-selected-use	tools/formal/replay_driver.ml	if x = local then actual else x in	if x = local then local else x in	^formal_coq_typed_replay_boundary$
+replay-selected-ordinal	tools/formal/replay_driver.ml	match nth universals ordinal with	match nth universals (Atom "0") with	^formal_coq_typed_replay_boundary$
+replay-selected-verdict	tools/formal/replay_driver.ml	if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then raise Misaligned	if not (pure_check (number (Stdlib.Hashtbl.length ids)) statement goal) then ()	^formal_coq_typed_replay_boundary$
+replay-empty-left	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs b b zero	^formal_coq_typed_replay_boundary$
+replay-empty-right	tools/formal/replay_driver.ml	sequence_empty (number slots) hs a b zero	sequence_empty (number slots) hs a a zero	^formal_coq_typed_replay_boundary$
+replay-empty-literal	tools/formal/replay_driver.ml	let zero = code (Form [Atom "nat_lit"; Atom "0"]) in	let zero = code (Form [Atom "nat_lit"; Atom "1"]) in	^formal_coq_typed_replay_boundary$
+replay-quotient-check	tools/formal/replay_driver.ml	if not (quotient_check quotients	if false && not (quotient_check quotients	^formal_coq_typed_replay_boundary$
+replay-quotient-relation	tools/formal/replay_driver.ml	SAtom (relation x, operands)	SAtom (intern (head tag (Atom "0") 2), operands)	^formal_coq_typed_replay_boundary$
+replay-quotient-lifts	tools/formal/replay_driver.ml	(lifts (conclusion :: given))	[]	^formal_coq_typed_replay_boundary$
+replay-quotient-exempt	tools/formal/replay_driver.ml	let exemptable = not (	let exemptable = true || not (	^formal_coq_typed_replay_boundary$
+replay-quotient-canonical	tools/formal/replay_driver.ml	-> Form [Atom "#quot"; canonical.(j)] |	-> Form [Atom "#quot"; Atom (Stdlib.string_of_int j)] |	^formal_coq_typed_replay_boundary$
+replay-quotient-admitted	tools/formal/replay_driver.ml	Stdlib.List.for_all admitted (conclusion :: given)	true	^formal_coq_typed_replay_boundary$
+replay-quotient-forged	tools/formal/replay_driver.ml	Stdlib.List.exists (mentions "quotient_eq")	Stdlib.List.exists (mentions "#none")	^formal_coq_typed_replay_boundary$
+replay-quotient-places	tools/formal/replay_driver.ml	quotient_places entries ctx (conclusion :: given);	quotient_places entries ctx [conclusion];	^formal_coq_typed_replay_boundary$
+replay-quotient-operand	tools/formal/replay_driver.ml	Stdlib.List.iter (observed env) kids	Stdlib.List.iter (place env) kids	^formal_coq_typed_replay_boundary$
+replay-quotient-body	tools/formal/replay_driver.ml	observed (Stdlib.List.fold_left bind env ts) b	place (Stdlib.List.fold_left bind env ts) b	^formal_coq_typed_replay_boundary$
+replay-quotient-arm	tools/formal/replay_driver.ml	observed (Stdlib.List.append env [Form [Atom "field"]]) b	place (Stdlib.List.append env [Form [Atom "field"]]) b	^formal_coq_typed_replay_boundary$
+replay-quotient-called	tools/formal/replay_driver.ml	Form (Atom "call" :: s :: _) when bound env s <> None -> raise Misaligned	Form (Atom "call" :: s :: _) when bound env s <> None -> ()	^formal_coq_typed_replay_boundary$
+replay-quotient-compared	tools/formal/replay_driver.ml	if value env a <> value env b then raise Misaligned;	if false && value env a <> value env b then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-quotient-choice	tools/formal/replay_driver.ml	if value env b <> q then raise Misaligned;	if false && value env b <> q then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-quotient-parameter	tools/formal/replay_driver.ml	if q <> None && Stdlib.List.nth_opt params i <> q then	if false && Stdlib.List.nth_opt params i <> q then	^formal_coq_typed_replay_boundary$
+replay-quotient-binder	tools/formal/replay_driver.ml	if named env t then raise Misaligned;	if false && named env t then raise Misaligned;	^formal_coq_typed_replay_boundary$
+replay-quotient-readings	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom "law" :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$
+replay-quotient-scalar	tools/formal/replay_driver.ml	Form (Atom ("law" | "numeric") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	Form (Atom ("law" | "numeric" | "scalar") :: Atom _ :: Form (Atom "context" :: Atom "0" :: c) ::	^formal_coq_typed_replay_boundary$

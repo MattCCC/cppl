@@ -1,0 +1,1 @@
+resource-statement-definition-place	clang/src/resource_statement.cpp	contract.definition = bridge::presumed_location(clang_getCursorLocation(definition));	contract.definition = function.location;	^unit_resource_program_test$

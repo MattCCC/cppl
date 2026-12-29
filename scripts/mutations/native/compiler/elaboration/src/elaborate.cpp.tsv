@@ -1,0 +1,14 @@
+unsafe-call-outside-block	compiler/elaboration/src/elaborate.cpp	if (unsafe_call != callees.end()) {	if (false && unsafe_call != callees.end()) {	^negative_unsafe_boundary$
+unsafe-pure-refused	compiler/elaboration/src/elaborate.cpp	candidate.pure && contains_unsafe_region(	false && contains_unsafe_region(	^negative_unsafe_boundary$
+conjoined-capability-trusted-law	compiler/elaboration/src/elaborate.cpp	report_conjoined_capabilities(engine, declaration.keyword_location, "law '" + declaration.name + "'");	elaborate_memory_assumption(request, specification, declaration, *function, next_expression_id, result, engine);	^negative_containers$
+ghost-initializer-pure	compiler/elaboration/src/elaborate.cpp	            if (!pure_symbols.contains(call.callee_usr)) {	            if (false && !pure_symbols.contains(call.callee_usr)) {	^negative_ghost_state$
+xtu-canonical-elaboration	compiler/elaboration/src/elaborate.cpp	converted.interface_type = function->interface_type;	converted.interface_type.reset();	^unit_default_arguments_test$
+xtu-canonical-definition	compiler/elaboration/src/elaborate.cpp	!converted.interface_type) {	false && !converted.interface_type) {	^unit_default_arguments_test$
+xtu-internal-linkage-not-imported	compiler/elaboration/src/elaborate.cpp	converted.defined_elsewhere = candidate.contract != nullptr && function->external_linkage;	converted.defined_elsewhere = candidate.contract != nullptr;	^negative_cross_tu$
+override-unverified-refused	compiler/elaboration/src/elaborate.cpp	if (verified_symbols.contains(override.usr)) {	if (true || verified_symbols.contains(override.usr)) {	^negative_virtual_functions$
+law-refusal-reason	compiler/elaboration/src/elaborate.cpp	                       : function->body_rejection.value_or("the specification expression produced no value"));	                       : std::string("the specification expression produced no value"));	^negative_casts$
+law-proposition-effect-refused	compiler/elaboration/src/elaborate.cpp	if (function != nullptr && function->written_effect.has_value()) {	if (false) {	^negative_specification_admissibility$
+dependent-restated-parameters	compiler/elaboration/src/elaborate.cpp	restated.parameters = converted.parameters;	(void)restated.parameters;	^e2e_dependent_signatures$
+pure-local-by-value	compiler/elaboration/src/elaborate.cpp	parameter.passing == source::ParameterPassing::Value	parameter.passing != source::ParameterPassing::Value	^e2e_verified_pure_applications$
+pure-local-contract	compiler/elaboration/src/elaborate.cpp	return candidate.contract == nullptr &&	return true &&	^negative_characterized_applications$
+thread-local-pure	compiler/elaboration/src/elaborate.cpp	if (candidate.pure && function->hidden_state.has_value()) {	if (false && function->hidden_state.has_value()) {	^negative_static_storage$

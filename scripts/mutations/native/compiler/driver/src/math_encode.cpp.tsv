@@ -1,0 +1,20 @@
+collection-witness-exact	compiler/driver/src/math_encode.cpp	(fact->second == bound || fact->second == member)	(true || fact->second == bound || fact->second == member)	^e2e_collection_notation$
+collection-witness-negated-arm	compiler/driver/src/math_encode.cpp	otherwise.facts.insert_or_assign(args[1].text, N{"imp", 0, {guard, N{"bottom"}}});	otherwise.facts.insert_or_assign(args[1].text, guard);	^e2e_collection_notation$
+collection-member-dictionary	compiler/driver/src/math_encode.cpp	(n.form == Form::Member && (n.text.empty() || !dictionaries.contains(n.text)))	(n.form == Form::Member)	^e2e_collection_notation$
+math-reading-numeral	compiler/driver/src/math_encode.cpp	check(n.form != Form::Number, n,	check(true, n,	^e2e_math_law_reading$
+collection-guard-exact	compiler/driver/src/math_encode.cpp	if (guards[i] == bound || guards[i] == member)	if (true)	^e2e_collection_notation$
+typed-conversion-natural-only	compiler/driver/src/math_encode.cpp	check(domain == "natural", n,	check(true || domain == "natural", n,	^e2e_typed_conversions$
+typed-conversion-widens	compiler/driver/src/math_encode.cpp	return domain == "natural" ? N{"toInt", 0, {std::move(value)}} : value;	return value;	^e2e_typed_conversions$
+boolean-literal-decided	compiler/driver/src/math_encode.cpp	if (value == N{"top"} || value == N{"bottom"})	if (false)	^e2e_typed_conversions$
+construction-conjoined-bound	compiler/driver/src/math_encode.cpp	bound.tag == "and" && !guards.empty()	bound.tag == "and" && guards.empty()	^e2e_collection_constructions$
+collection-literal-evident-numeral	compiler/driver/src/math_encode.cpp	if (index.tag == "nat_lit" && index.slot < bound.parts[1].slot)	if (index.tag == "nat_lit" && index.slot <= bound.parts[1].slot)	^e2e_collection_literals$
+collection-literal-evident-finite	compiler/driver/src/math_encode.cpp	type_of(index.parts[0]) == N{"fin", 0, {bound.parts[1]}})	type_of(index.parts[0]).tag == "fin")	^e2e_collection_literals$
+collterm-concat-witness	compiler/driver/src/math_encode.cpp	fact->second == bound_of(node.parts[0], node.parts[1], n, true)	true	^e2e_collection_terms$
+quotient-body-carrier	compiler/driver/src/math_encode.cpp	local.representatives = true;	local.representatives = false;	^e2e_typed_quotients$
+quotient-body-result	compiler/driver/src/math_encode.cpp	local.expr((*decl)[2], value)	local.expr((*decl)[2], result)	^e2e_typed_quotients$
+quotient-body-boolean	compiler/driver/src/math_encode.cpp	(*decl)[2], value), value);	(*decl)[2], value), result);	^e2e_typed_quotients$
+quotient-body-argument	compiler/driver/src/math_encode.cpp	const auto formal = seen(formals[use.parts.size()]);	const auto& formal = formals[use.parts.size()];	^e2e_typed_quotients$
+quotient-body-applied-lift	compiler/driver/src/math_encode.cpp	return seen(helpers->declarations.parts[value.slot].parts[2]);	return helpers->declarations.parts[value.slot].parts[2];	^e2e_typed_quotients$
+quotient-body-call	compiler/driver/src/math_encode.cpp	found != slot_types.end() ? seen(found->second) : N{};	found != slot_types.end() ? found->second : N{};	^e2e_typed_quotients$
+quotient-statement-carrier	compiler/driver/src/math_encode.cpp	representatives && type.tag == "quot"	type.tag == "quot"	^negative_typed_quotients$
+quotient-evidence-carrier	compiler/driver/src/math_encode.cpp	    representatives = true;	    representatives = false;	^e2e_typed_quotients$

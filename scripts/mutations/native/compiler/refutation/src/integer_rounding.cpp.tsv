@@ -1,0 +1,4 @@
+rounding-cut-floor	compiler/refutation/src/integer_rounding.cpp	const Wide bound = floor_divide(-row.constant, divisor);	const Wide bound = floor_divide(-row.constant, divisor) + 1;	^unit_refutation_test$
+rounding-normalised-rows	compiler/refutation/src/integer_rounding.cpp	            if (divisor >= 2) {	            if (false) {	^unit_refutation_test$
+rounding-unit-substitution	compiler/refutation/src/integer_rounding.cpp	if (partner != RowTable::kNone) {	if (false) {	^unit_refutation_test$
+rounding-substituted-rows-offered	compiler/refutation/src/integer_rounding.cpp	changed.push_back(next.size());	static_cast<void>(next.size());	^unit_refutation_test$

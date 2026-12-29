@@ -1,0 +1,1 @@
+coverage-dependent-premise	compiler/obligations/src/coverage_propositions.hpp	conclusion = std::move(ranged);	(void)ranged;	^e2e_dependent_signatures$

@@ -1,0 +1,2 @@
+flush-before-child	compiler/driver/src/process.cpp	    std::cout.flush();	    return;	^integration_report_streams$
+flush-every-stream	compiler/driver/src/process.cpp	    static_cast<void>(std::fflush(stdout));	    static_cast<void>(std::fflush(nullptr));	^integration_installed_package$

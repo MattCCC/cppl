@@ -1,0 +1,2 @@
+counterexample-element-in-range	compiler/automation/src/model_values.cpp	position->value >= domain->extent ||	false ||	^unit_counterexample_test$
+counterexample-certain-key	compiler/automation/src/model_values.cpp	if (is_certain(*at)) {	if (true || is_certain(*at)) {	^unit_counterexample_test$

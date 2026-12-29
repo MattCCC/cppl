@@ -1,0 +1,8 @@
+variant-emplace-index	clang/src/sum_recognition.cpp	return *index + 1;	return 1;	^negative_sum_type_operations$
+variant-emplace-unique	clang/src/sum_recognition.cpp	found = static_cast<std::uint32_t>(position) + 1;	return static_cast<std::uint32_t>(position) + 1;	^negative_sum_type_operations$
+variant-named-cv	clang/src/sum_recognition.cpp	const CXType target = clang_getCanonicalType(wanted);	const CXType target = value_type(wanted);	^negative_sum_type_operations$
+library-entity-alternative	clang/src/sum_recognition.cpp	call.name == "holds_alternative") && library_entity(callee)	call.name == "holds_alternative") && in_std(callee)	^negative_own_specializations$
+library-entity-sum-comparison	clang/src/sum_recognition.cpp	call.name == "operator!=") && library_entity(callee)	call.name == "operator!=") && in_std(callee)	^negative_own_specializations$
+library-entity-make-optional	clang/src/sum_recognition.cpp	call.name == "make_optional" && library_entity(callee)	call.name == "make_optional" && in_std(callee)	^negative_own_specializations$
+written-type-emplaced-index	clang/src/sum_recognition.cpp	bridge::written_children_of(children.front())	children_of(children.front())	^negative_sum_type_operations$|^e2e_sum_type_operations$
+stdlib-optional-receiver	clang/src/sum_recognition.cpp	if (sum_kind(type) == K::Optional) {	if (false && sum_kind(type) == K::Optional) {	^e2e_standard_library$

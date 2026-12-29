@@ -1,0 +1,16 @@
+taken-symbols-strict-profile	clang/src/runtime_domain.cpp	refuse(definition);	if (definition.clause.empty()) { refuse(definition); }	^negative_taken_symbols$
+trust-native-entry	clang/src/runtime_domain.cpp	boundary = BoundaryKind::NativeEntry;	boundary = BoundaryKind::IndirectCall;	^e2e_native_interop$
+virtual-operator-boundary	clang/src/runtime_domain.cpp	if (detail::dispatched_dynamically(cursor, target))	if (clang_Cursor_isDynamicCall(cursor) != 0)	^e2e_trust_report_json$
+msp-scan-destructor	clang/src/runtime_domain.cpp	if (!destroyed_trivially(type, 0)) {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-provided-destructor	clang/src/runtime_domain.cpp	(clang_CXXMethod_isDefaulted(method) == 0 || clang_CXXMethod_isVirtual(method) != 0)) {	(false)) {	^e2e_memory_safety_profile$
+msp-scan-trivial-construction-pod	clang/src/runtime_domain.cpp	clang_CXXConstructor_isDefaultConstructor(constructor) != 0 && clang_isPODType(type) != 0) {	clang_CXXConstructor_isDefaultConstructor(constructor) != 0) {	^e2e_memory_safety_profile$
+msp-scan-function-reference	clang/src/runtime_domain.cpp	if (!callee) {	if (!callee && false) {	^e2e_memory_safety_profile$
+msp-scan-lambda	clang/src/runtime_domain.cpp	return "its initializer holds a lambda, whose body is code";	break;	^e2e_memory_safety_profile$
+msp-scan-explicit-instantiation	clang/src/runtime_domain.cpp	if (next == "<" || std::ranges::contains(kNotInstantiating, before)) {	if (next == "<" || std::ranges::contains(kNotInstantiating, before) || true) {	^e2e_memory_safety_profile$
+msp-scan-assembly	clang/src/runtime_domain.cpp	if (words.front() == "asm" || words.front() == "__asm" || words.front() == "__asm__") {	if (false) {	^e2e_memory_safety_profile$
+msp-scan-system-out-of-line	clang/src/runtime_domain.cpp	if (clang_Cursor_isFunctionInlined(cursor) != 0 && !kept) {	if (true) {	^e2e_memory_safety_profile$
+msp-scan-consteval-only	clang/src/runtime_domain.cpp	if (has_word(words, "consteval")) {	if (true) {	^e2e_memory_safety_profile$
+msp-scan-partial-specialization-only	clang/src/runtime_domain.cpp	if (take(clang_getCursorUSR(cursor)).find("@VP>") != std::string::npos) {	if (true) {	^e2e_memory_safety_profile$
+msp-scan-variable-chain	clang/src/runtime_domain.cpp	if (std::optional<std::string> found = runtime_initialization(definition, chain + 1, seen)) {	if (std::optional<std::string> found = std::optional<std::string>{}) {	^e2e_memory_safety_profile$
+msp-scan-initializer-call	clang/src/runtime_domain.cpp	if (!constant && !detail::constant_at_startup(cursor)) {	if (!constant && clang_Cursor_getNumArguments(cursor) != 1 && !detail::constant_at_startup(cursor)) {	^negative_profile_initializers$
+msp-scan-unevaluated-requirements	clang/src/runtime_domain.cpp	if (kind == CXCursor_RequiresExpr &&	if (false && kind == CXCursor_RequiresExpr &&	^negative_profile_initializers$

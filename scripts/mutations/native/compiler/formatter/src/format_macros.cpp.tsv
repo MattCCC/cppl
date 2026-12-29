@@ -1,0 +1,10 @@
+format-macro-before-another-specifier	compiler/formatter/src/format_macros.cpp	reading.declaration_starts.lower_bound(offset);	reading.declaration_starts.find(offset);	^formatter_test$
+format-macro-of-a-later-declaration	compiler/formatter/src/format_macros.cpp	std::min(offset, led->second);	led->second;	^formatter_test$
+format-macro-blanked	compiler/formatter/src/format_macros.cpp	out[offset] = ' ';	static_cast<void>(out[offset]);	^formatter_test$
+format-macro-recognized-only	compiler/formatter/src/format_macros.cpp	return !recognized.contains(declaration.keyword);	return false && !recognized.contains(declaration.keyword);	^formatter_test$
+format-macro-specifiers-not-blanked	compiler/formatter/src/format_macros.cpp	if (!is_ordinary_specifier(before)) {	if (true || !is_ordinary_specifier(before)) {	^formatter_test$
+format-macro-undefined-unseen	compiler/formatter/src/format_macros.cpp	return false; // undefined here, or defined in terms of itself	return true; // undefined here, or defined in terms of itself	^formatter_test$
+format-macro-replacement-probed	compiler/formatter/src/format_macros.cpp	return replacement.has_value() && replacement_read_past(*replacement);	return replacement.has_value();	^formatter_test$
+format-macro-braces-unseen	compiler/formatter/src/format_macros.cpp	if (token.is_punctuator("{") || token.is_punctuator("}")) {	if (false) {	^formatter_test$
+format-macro-function-like-unseen	compiler/formatter/src/format_macros.cpp	!declaration.function_like &&	true &&	^formatter_test$
+format-macro-template-header-kept	compiler/formatter/src/format_macros.cpp	led.header = tokens[*open - 1].span.offset;	static_cast<void>(open);	^formatter_test$

@@ -1,0 +1,20 @@
+std-identity-global-namespace	clang/src/types.cpp	clang_getCursorKind(bridge::enclosing_scope(parent)) != CXCursor_TranslationUnit)	false)	^negative_include_orders$
+variant-destructor-all-alternatives	clang/src/types.cpp	if (!modeled_element(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(i))))	if (i == 0 && !modeled_element(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(i))))	^negative_struct_values$
+destroyed-library-payload	clang/src/types.cpp	if (destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	if (false && destroys_program_object(clang_Type_getTemplateArgumentAsType(type, static_cast<unsigned>(at)),	^negative_struct_values$
+destroyed-provided	clang/src/types.cpp	if (has_user_provided_destructor(clang_getCursorDefinition(declaration))) {	if (false && has_user_provided_destructor(clang_getCursorDefinition(declaration))) {	^negative_struct_values$
+destroyed-parts	clang/src/types.cpp	std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); });	(false && std::ranges::any_of(parts, [&](CXType part) { return destroys_program_object(part, depth + 1); }));	^negative_struct_values$
+library-entity-class	clang/src/types.cpp	return kind == K::Record || library_entity(declaration) ? kind : K::Record;	return kind;	^negative_own_specializations$|^negative_third_party_headers$
+library-entity-template	clang/src/types.cpp	 == name && in_std(primary) && library_entity(declaration);	 == name && in_std(primary);	^negative_own_specializations$
+character-view-traits	clang/src/types.cpp	if (kind == K::StringView) {	if (kind == K::None) {	^negative_containers$
+unscoped-enumeration-modeled	clang/src/types.cpp	const bool opaque_enumeration = clang_Cursor_isNull(definition) != 0;	const bool opaque_enumeration = clang_EnumDecl_isScoped(declaration) == 0 || clang_Cursor_isNull(definition) != 0;	^negative_global_constants$|^negative_proof_cases$
+array-reference-element-refinement	clang/src/types.cpp	type = reference_value_type(type);	type = canonical;	^negative_refined_references$
+record-user-destructor-unmodeled	clang/src/types.cpp	destructors == DestructorModel::Refused && hierarchy_provides_destructor(canonical)	false && destructors == DestructorModel::Refused && hierarchy_provides_destructor(canonical)	^negative_(destructors|destructor_casts_adversarial)$
+container-empty-element	clang/src/types.cpp	if (!array && count == 0 && !modeled_element(element)) {	if (false) {	^negative_containers$
+container-refined-std-array	clang/src/types.cpp	if (!stated || !stated->empty()) {	if (false) {	^negative_containers$
+third-party-destruction	clang/src/types.cpp	in_std(primary) && library_entity(declaration);	in_std(primary) && clang_Location_isInSystemHeader(clang_getCursorLocation(declaration)) != 0;	^negative_third_party_headers$
+base-field-gap	clang/src/types.cpp	if (model.components.size() == before)	if (model.components.size() < before)	^negative_verified_storage$
+base-field-ordinal	clang/src/types.cpp	model.omitted_fields.push_back(ordinal);	model.omitted_fields.push_back(ordinal + 1);	^negative_verified_storage$
+base-decomposed-refused-otherwise	clang/src/types.cpp	bridge::base_decomposition(canonical);	bridge::base_decomposition(canonical); false &&	^negative_base_conversion$
+bit-field-storage-width	clang/src/types.cpp	resolved = std::move(*storage);	(void)storage;	^e2e_bit_fields$
+unscoped-enumeration-narrowed	clang/src/types.cpp	if (const std::optional<bool> fixed = fixed_underlying_type(declaration); fixed && !*fixed) {	if (const std::optional<bool> fixed = fixed_underlying_type(declaration); fixed && !*fixed && false) {	^e2e_unscoped_enumerations$
+float-bridge-type-gate	clang/src/types.cpp	if (!floating_target().modeled) {	if (false && !floating_target().modeled) {	^negative_floating_values$

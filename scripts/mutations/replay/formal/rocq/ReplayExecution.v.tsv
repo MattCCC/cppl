@@ -1,0 +1,4 @@
+replay-execution-steps	formal/rocq/ReplayExecution.v	Definition replay_execution_steps : Z := 1048576%Z.	Definition replay_execution_steps : Z := 0%Z.	^formal_coq_resource_correspondence$
+replay-execution-degree	formal/rocq/ReplayExecution.v	Definition replay_execution_degree : nat := 64.	Definition replay_execution_degree : nat := 0.	^formal_coq_resource_correspondence$
+replay-execution-nodes	formal/rocq/ReplayExecution.v	certificate_max_nodes := Z.to_nat 16384%Z;	certificate_max_nodes := Z.to_nat 16385%Z;	^formal_coq_resource_limits$
+replay-execution-depth	formal/rocq/ReplayExecution.v	Definition replay_execution_depth : nat := 512.	Definition replay_execution_depth : nat := 513.	^formal_coq_resource_limits$

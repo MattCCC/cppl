@@ -1,0 +1,18 @@
+nested-arm-formed-on-route	clang/src/formed_places.cpp	return !chosen->arm.has_value() || materialize_derefs(*chosen->arm, state, depth + 1);	return chosen != nullptr;	^(e2e_conditions|negative_conditions)$
+pointee-clause-read	clang/src/formed_places.cpp	if (bridge::type_identity_comparison(cursor) || reads_pointee_value(cursor, signature))	if (bridge::type_identity_comparison(cursor))	^(e2e|negative)_pointee_values$
+capability-rechecked-on-reuse	clang/src/formed_places.cpp	rejection = capability_refusal(state, spelled, required);	if (existing) { return existing; } rejection = capability_refusal(state, spelled, required);	^negative_unsafe_boundary$|^negative_memory_capabilities$
+capability-reuse-callable-position	clang/src/formed_places.cpp	granted_capability(state, signature.position(static_cast<std::size_t>(at - parameters.begin())),	granted_capability(state, static_cast<std::uint32_t>(at - parameters.begin()),	^e2e_memory_capabilities$
+capability-reuse-bound	clang/src/formed_places.cpp	} else if (owed.empty() || !same_term(owed.front(), bounds->extents.front())) {	} else if (false && (owed.empty() || !same_term(owed.front(), bounds->extents.front()))) {	^negative_memory_capabilities$
+capability-one-object-end	clang/src/formed_places.cpp	region_constant(1, access.object)	region_constant(2, access.object)	^negative_verified_storage$
+capability-one-object-start	clang/src/formed_places.cpp	region_constant(1, access.object)	region_constant(0, access.object)	^e2e_nullable_capabilities$
+capability-literal-index	clang/src/formed_places.cpp	region_constant(taken.index, access.object)	region_constant(0, access.object)	^negative_selected_elements$
+capability-index-domain	clang/src/formed_places.cpp	result.type.width = 32;	result.type.width = 8;	^e2e_nullable_capabilities$
+capability-receiver-bound	clang/src/formed_places.cpp	if (!access.indexes_region) {	if (false && !access.indexes_region) {	^negative_memory_capabilities$
+capability-empty-receiver-bound	clang/src/formed_places.cpp	if (receiver->leaves.empty() && !reach_pointee(state, object->access, Capability::Kind::Readable, terms)) {	if (false) {	^negative_memory_capabilities$
+character-view-backing	clang/src/formed_places.cpp	!region.parameter.has_value() || granted(state, *region.parameter, required)	region.family == source::RepresentationKind::StringView || !region.parameter.has_value() || granted(state, *region.parameter, required)	^negative_containers$
+several-arrays-by-an-alias	clang/src/formed_places.cpp	const CXType pointer = clang_getCanonicalType(clang_getCursorType(access.declaration));	const CXType pointer = clang_getCursorType(access.declaration);	^negative_pointer_spellings$
+designated-place-by-an-alias	clang/src/formed_places.cpp	std::expected<CXType, std::string> written = pointee_type(declaration);	std::expected<CXType, std::string> written = clang_getPointeeType(clang_getCursorType(declaration));	^negative_pointer_spellings$
+container-span-capability	clang/src/formed_places.cpp	if (!region.parameter.has_value() || granted(state, *region.parameter, required)) {	if (true) {	^negative_containers$
+pointer-receiver-capability	clang/src/formed_places.cpp	auto checked = reach_pointee(state, object->access, kind, terms);	std::optional<PointeeBounds> checked = reach_pointee(state, object->access, kind, terms).value_or(PointeeBounds{});	^negative_verified_methods$
+bit-field-pointee-storage	clang/src/formed_places.cpp	type = std::move(*storage);	(void)storage;	^e2e_bit_fields$
+std-array-element-not-through-pointer	clang/src/formed_places.cpp	if (access.library_array && !access.symbolic_indices.empty()) {	if (false) {	^negative_member_storage$

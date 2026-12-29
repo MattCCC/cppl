@@ -1,0 +1,1 @@
+container-receiver-projection	compiler/elaboration/src/elaborate_elements.cpp	return members->operands[path.front()];	return members->operands.front();	^negative_containers$

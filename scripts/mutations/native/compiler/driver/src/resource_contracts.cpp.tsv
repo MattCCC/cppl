@@ -1,0 +1,2 @@
+resource-summary-one-definition	compiler/driver/src/resource_contracts.cpp	if (!(first.definition == other.definition) || first.parameters != other.parameters ||	if (first.parameters != other.parameters ||	^unit_resource_contracts_derive_test$
+resource-summary-one-statement	compiler/driver/src/resource_contracts.cpp	if (stated_clauses(first) != stated_clauses(other)) {	if (false && stated_clauses(first) != stated_clauses(other)) {	^unit_resource_contracts_derive_test$

@@ -1,0 +1,1 @@
+resource-reference-unrecorded-refused	compiler/driver/src/resource_gate.cpp	if (!capture_resource_check(*decoded, evidence, verdict)) {	if (!capture_resource_check(*decoded, evidence, verdict) && false) {	^formal_resource_reference$

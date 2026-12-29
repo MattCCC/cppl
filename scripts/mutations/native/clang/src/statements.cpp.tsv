@@ -1,0 +1,14 @@
+init-statement-detected	clang/src/statements.cpp	} else if (spelled == ";" && nesting == 1) {	} else if (false) {	^(negative_verified_paths|negative_switch_statements|e2e_if_statements)$
+head-initializer-directive-skipped	clang/src/statements.cpp	if (spelled == "#") {	if (false) {	^e2e_head_initializers$
+switch-fallthrough-only	clang/src/statements.cpp	return spelled == standard || spelled == qualified;	return true;	^negative_switch_statements$
+logical-value-and-guard	clang/src/statements.cpp	chosen.node = conjunction ? Conditional{{std::move(first), std::move(second), std::move(constant)}}	chosen.node = conjunction ? Conditional{{std::move(second), std::move(first), std::move(constant)}}	^(e2e_conditions|negative_conditions)$
+discarded-logical-route	clang/src/statements.cpp	const bool constant_test = kind == CXCursor_DeclStmt	const bool constant_test = kind == CXCursor_ReturnStmt	^scenario_evaluation_order_sequenced$
+logical-value-or-guard	clang/src/statements.cpp	: Conditional{{std::move(first), std::move(constant), std::move(second)}};	: Conditional{{std::move(second), std::move(constant), std::move(first)}};	^(e2e_conditions|negative_conditions)$
+returned-arm-or-selects-false	clang/src/statements.cpp	selected.when_false = parts[1];	selected.when_true = parts[1];	^(e2e_conditions|negative_conditions)$
+nested-arm-found-in-operand	clang/src/statements.cpp	return value ? first_reading(*value, chosen, 0) : std::nullopt;	return value ? first_reading(*value, chosen, kMaxStatementDepth + 1) : std::nullopt;	^(e2e_conditions|negative_conditions)$
+logical-value-and-constant	clang/src/statements.cpp	selected.constant.node = IntLiteral{0};	selected.constant.node = IntLiteral{1};	^(e2e_conditions|negative_conditions)$
+loop-variable-for	clang/src/statements.cpp	            start >= separators[0] && start < separators[1] && clang_getCursorKind(children[index]) == CXCursor_VarDecl;	            start >= separators[0] && start < separators[1] && false;	^e2e_loop_variables$
+fold-empty-comma	clang/src/statements.cpp	const bool ellipsis = count == 1 && take(clang_getTokenSpelling(unit, tokens[0])) == "...";	const bool ellipsis = false;	^e2e_fold_expressions$
+lambda-choice-split	clang/src/statements.cpp	selects_closure(selected->when_true, selected->when_false)) {	false) {	^e2e_lambdas$
+lambda-route-replay	clang/src/statements.cpp	value = taken->arm;	value.reset();	^e2e_lambdas$
+lambda-route-not	clang/src/statements.cpp	candidate = operands.front();	break;	^e2e_lambdas$

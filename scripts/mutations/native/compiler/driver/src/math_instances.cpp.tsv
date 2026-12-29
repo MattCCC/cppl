@@ -1,0 +1,3 @@
+typed-law-focus-goal-binder	compiler/driver/src/math_instances.cpp	base + instance.parts.size()	base + instance.parts.size() + 1	^e2e_math_map_algebra$
+instance-unread-binder	compiler/driver/src/math_instances.cpp	(match.complete() || (inputs.empty() && fill(match)))	(match.complete())	^e2e_typed_laws$
+instance-unread-type	compiler/driver/src/math_instances.cpp	N{"ref", static_cast<std::size_t>(found - context->begin())}	N{"ref", 0}	^e2e_typed_laws$

@@ -1,0 +1,8 @@
+float-literal-canonical	kernel/src/float_terms.cpp	if (!floating::canonicalb(literal.format, literal.bits)) {	if (false && !floating::canonicalb(literal.format, literal.bits)) {	^kernel_float
+float-operand-canonical	kernel/src/float_terms.cpp	if (literal->format != format || !floating::canonicalb(format, literal->bits)) {	if (false && (literal->format != format || !floating::canonicalb(format, literal->bits))) {	^kernel_float
+float-operand-types	kernel/src/float_terms.cpp	if (!(argument == annotation)) {	if (false && !(argument == annotation)) {	^kernel_float
+float-trunc-machine-target	kernel/src/float_terms.cpp	!annotation.is_integer() || !is_machine(annotation.integer_type()) || !arguments[0].is_float()	!annotation.is_integer() || (false && !is_machine(annotation.integer_type())) || !arguments[0].is_float()	^kernel_float
+float-commutative-order	kernel/src/float_terms.cpp	std::is_gt(compare(operands[0], operands[1]))	false && std::is_gt(compare(operands[0], operands[1]))	^kernel_float
+float-commutative-only	kernel/src/float_terms.cpp	if ((op == FloatOp::FAdd || op == FloatOp::FMul) && std::is_gt(	if ((true || op == FloatOp::FAdd || op == FloatOp::FMul) && std::is_gt(	^kernel_float
+float-compare-strict	kernel/src/float_terms.cpp	std::is_lt(*order) : std::is_lteq(*order)	std::is_lteq(*order) : std::is_lt(*order)	^kernel_float
+float-compare-unordered	kernel/src/float_terms.cpp	return boolean(false);	return boolean(true);	^kernel_float

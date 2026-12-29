@@ -1,0 +1,6 @@
+vir-binding-inline	tools/cppl-vir/native.cpp	clang_Cursor_isFunctionInlined(function) == 0	clang_isCursorDefinition(function) != 0	^vir_native_binding$
+ffi-prototypes	tools/cppl-vir/native.cpp	(clang_isCursorDefinition(function) != 0) != prototypes	prototypes || clang_isCursorDefinition(function) != 0	^e2e_ffi_contracts$
+ffi-signature	tools/cppl-vir/native.cpp	NativeSymbol{symbol, signature->to_hex()}	NativeSymbol{symbol, std::string(64, '0')}	^e2e_ffi_contracts$
+vir-wire-native-volatile	tools/cppl-vir/native.cpp	clang_isVolatileQualifiedType(type) == 0	true	^e2e_vir_interchange$
+vir-wire-native-match	tools/cppl-vir/native.cpp	name == field(spec, "name").as_string()	field(spec, "name").is_string()	^e2e_vir_interchange$
+vir-wire-native-default	tools/cppl-vir/native.cpp	require(children_of(child).empty(),	require(true,	^e2e_vir_interchange$

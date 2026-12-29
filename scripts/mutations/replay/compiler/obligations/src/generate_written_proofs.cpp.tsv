@@ -1,0 +1,1 @@
+replay-written-refusal	compiler/obligations/src/generate_written_proofs.cpp	observe_written_check(program.context, written, checked.has_value());	if (checked) observe_written_check(program.context, written, checked.has_value());	^formal_coq_capture_smoke$

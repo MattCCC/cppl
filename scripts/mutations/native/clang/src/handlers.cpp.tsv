@@ -1,0 +1,29 @@
+caught-base-match	clang/src/handlers.cpp	if (classes && plain_base(object, handler)) {	if (false && classes && plain_base(object, handler)) {	^(e2e|negative)_caught_objects$
+caught-base-public	clang/src/handlers.cpp	clang_getCXXAccessSpecifier(inner) == CX_CXXPublic && clang_isVirtualBase(inner) == 0});	clang_isVirtualBase(inner) == 0});	^(e2e|negative)_caught_objects$
+caught-base-unambiguous	clang/src/handlers.cpp	return ways.known && ways.plain && ways.count == 1;	return ways.known && ways.plain && ways.count >= 1;	^(e2e|negative)_caught_objects$
+caught-base-position	clang/src/handlers.cpp	aggregates::member_at(whole, {aggregates::component_step(whole.type, (*positions)[member])});	aggregates::member_at(whole, {aggregates::component_step(whole.type, member)});	^(e2e|negative)_caught_objects$
+caught-value-bound	clang/src/handlers.cpp	whole.has_value() ? aggregates::member_at(*whole, leaves[leaf - 1].path) : std::nullopt;	false ? aggregates::member_at(*whole, leaves[leaf - 1].path) : std::nullopt;	^(e2e|negative)_caught_objects$
+caught-rethrow-written	clang/src/handlers.cpp	again.value.front() = std::move(*whole);	static_cast<void>(whole);	^(e2e|negative)_caught_objects$
+caught-rethrow-base	clang/src/handlers.cpp	const auto base = std::ranges::find(*positions, member);	const auto base = positions->end();	^(e2e|negative)_caught_objects$
+caught-rethrow-inside	clang/src/handlers.cpp	if (protected_inside && follows_object(open.handler)) {	if (false && protected_inside && follows_object(open.handler)) {	^(e2e|negative)_caught_objects$
+caught-unstated-inside	clang/src/handlers.cpp	if (thrown.value.empty()) {	if (false) {	^(e2e|negative)_caught_objects$
+caught-refined	clang/src/handlers.cpp	[](const AggregateLeaf& leaf) { return !leaf.type.refinements.empty(); })	[](const AggregateLeaf& leaf) { return leaf.type.refinements.size() > 99; })	^(e2e|negative)_caught_objects$
+caught-destroyed	clang/src/handlers.cpp	!requires_program_destruction(object)) {	(true || !requires_program_destruction(object))) {	^(e2e|negative)_caught_objects$
+handlers-dispatch	clang/src/handlers.cpp	    if (frame != nullptr) {	    if (false) {	^negative_exception_handlers$
+handlers-leave-block	clang/src/handlers.cpp	        return leave_scopes(frame->next, locals, at,	        return leave_scopes(from, locals, at,	^negative_exception_handlers$
+handlers-match-same-type	clang/src/handlers.cpp	    if (clang_equalTypes(handler, object) != 0) {	    if (false) {	^negative_exception_handlers$
+handlers-match-other-scalar	clang/src/handlers.cpp	        return Match::No;	        return Match::Maybe;	^e2e_exception_handlers$
+handlers-parameter-bound	clang/src/handlers.cpp	if (!thrown.value.empty() && matches(parts->parameter, thrown) == Match::Yes) {	if (false) {	^e2e_exception_handlers$
+handlers-parameter-by-value	clang/src/handlers.cpp	    if (clang_getCanonicalType(written).kind == CXType_Record) {	    if (false) {	^negative_exception_handlers$
+handlers-parameter-read	clang/src/handlers.cpp	    if (!modeled) {	    if (!modeled && false) {	^negative_exception_handlers$
+handlers-floating-read	clang/src/handlers.cpp	(type.kind == TypeKind::Int || type.kind == TypeKind::Bool)	(type.kind == TypeKind::Int || type.kind == TypeKind::Bool || type.kind == TypeKind::Float)	^negative_floating_forms$
+handlers-edge-in-try	clang/src/handlers.cpp	    return (!destructions.empty() && alive_destroyed(locals).has_value()) || catching(&next) != nullptr;	    return static_cast<void>(next), !destructions.empty() && alive_destroyed(locals).has_value();	^e2e_exception_handlers$
+handlers-frames-outside	clang/src/handlers.cpp	    frames.resize(std::min(frames.size(), frame.loops));	    frames.resize(frames.size());	^e2e_exception_handlers$
+handlers-pause-watches	clang/src/handlers.cpp	        if (watch->active) {	        if (false) {	^e2e_exception_handlers$
+handlers-route-bound	clang/src/handlers.cpp	    if (++frame.entered > kMaxHandlerRoutes) {	    if (++frame.entered > kMaxHandlerRoutes * 4) {	^negative_exception_handlers$
+throw-type-matches	clang/src/handlers.cpp	return matches(parameter, thrown) == Match::Yes;	return !clang_Cursor_isNull(parameter);	^negative_exceptions$
+throw-handler-scope	clang/src/handlers.cpp	search.parameters.resize(outer);	static_cast<void>(outer);	^negative_exceptions$
+exception-allocation	clang/src/handlers.cpp	return thrown.allocates ? Match::Maybe : Match::Yes;	return Match::Yes;	^(negative_exceptions|negative_exception_handlers|negative_exceptional_flow)$
+exception-possible-base	clang/src/handlers.cpp	(classes && !may_derive_from(object, handler) && !(thrown.allocates && library_exception(handler)))) {	(classes && (true || !may_derive_from(object, handler)) && !(thrown.allocates && library_exception(handler)))) {	^(negative_exceptions|negative_exception_handlers|negative_exceptional_flow)$
+exception-library-replacement	clang/src/handlers.cpp	(classes && !may_derive_from(object, handler) && !(thrown.allocates && library_exception(handler)))) {	(classes && !may_derive_from(object, handler) && !(false && thrown.allocates && library_exception(handler)))) {	^(negative_exceptions|negative_exception_handlers|negative_exceptional_flow)$
+special-member-unwind	clang/src/handlers.cpp	return frame->whole_function ? unwind_object(state, at, handle) : handle(state);	return false && frame->whole_function ? unwind_object(state, at, handle) : handle(state);	^negative_refused_twins$

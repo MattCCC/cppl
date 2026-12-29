@@ -1,0 +1,2 @@
+msp-imported-interface-declared	compiler/driver/src/profile_artifacts.cpp	domain.declared.push_back(Dependency{DependencyKind::ImportedContract, path, {}});	static_cast<void>(path);	^e2e_memory_safety_profile$
+msp-import-weaker-policy-refused	compiler/driver/src/profile_artifacts.cpp	if (recorded < domain.policy) {	if (false) {	^e2e_memory_safety_profile$

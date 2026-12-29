@@ -1,0 +1,5 @@
+bind-native-operator	compiler/driver/src/native_files.cpp	if (clangbridge::library_operator_symbol(name)) {	if (false && clangbridge::library_operator_symbol(name)) {	^negative_linked_allocation$
+bind-native-handler	compiler/driver/src/native_files.cpp	if (clangbridge::new_handler_setter(symbol->name)) {	if (selection != Listing::Imports && clangbridge::new_handler_setter(symbol->name)) {	^negative_linked_allocation$
+bind-strong-is-text	compiler/driver/src/native_files.cpp	symbol->type == 'T' ? Definition::Strong : Definition::Replaceable	Definition::Strong	^negative_link_binding_formats$
+bind-macho-interpose	compiler/driver/src/native_files.cpp	(flags & 0xFFU) == 0x0DU || section.starts_with	(flags & 0xFFU) == 0x0EU && section.starts_with	^negative_link_binding_formats$
+bind-weak-unlisted	compiler/driver/src/native_files.cpp	if (!not_weak->contains(name)) {	if (false && (!not_weak->contains(name))) {	^negative_link_binding_formats$

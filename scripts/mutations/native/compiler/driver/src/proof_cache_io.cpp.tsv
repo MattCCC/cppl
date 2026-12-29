@@ -1,0 +1,5 @@
+proof-cache-directory-existing	compiler/driver/src/proof_cache_io.cpp	used_ += bytes;	used_ += 0;	^e2e_proof_cache$
+proof-cache-directory-limit	compiler/driver/src/proof_cache_io.cpp	text.size() > limit_ - retained ||	false ||	^e2e_proof_cache$
+proof-cache-directory-replace	compiler/driver/src/proof_cache_io.cpp	const auto retained = used_ - old;	const auto retained = used_;	^e2e_proof_cache$
+proof-cache-memory-size	compiler/driver/src/proof_cache_io.cpp	limit_ == 0 ? artifact::kMaxEvidenceBytes : limit_	artifact::kMaxEvidenceBytes	^e2e_proof_cache$
+proof-cache-memory-evict	compiler/driver/src/proof_cache_io.cpp	used_ > limit_ - entry.text.size() ||	false ||	^e2e_proof_cache$

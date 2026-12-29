@@ -1,0 +1,8 @@
+proof-instantiation-defined-probes	compiler/analysis/src/analyze.cpp	syntax.verified_functions[contract.function_index].body_open == 0)	false)	^negative_proof_instantiation$
+marker-probe-parameter	compiler/analysis/src/analyze.cpp	diagnostic.location = stream.location_of(*token);	diagnostic.location.column = stream.location_of(*token).column + 1;	^e2e_erasure_source_mapping$
+array-parameter-expects-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.precondition_names, state);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-another-ensures-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.further_postcondition_names, state);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-decreases-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.measure_names, state);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-an-index-names	compiler/analysis/src/analyze.cpp	std::ranges::for_each(contract.dependent_parameters, state, &frontend::MembershipProbe::name);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-a-result-index-names	compiler/analysis/src/analyze.cpp	state(contract.dependent_result.name);	static_cast<void>(0);	^negative_pointer_spellings$
+array-parameter-a-proposition-names	compiler/analysis/src/analyze.cpp	if (clause != stated.end())	if (clause != stated.end() && false)	^negative_pointer_spellings$

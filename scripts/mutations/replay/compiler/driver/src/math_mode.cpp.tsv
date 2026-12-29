@@ -1,0 +1,1 @@
+replay-erasure-math-site	compiler/driver/src/math_mode.cpp	replaced.push_back({span, fragment});	replaced.push_back({{span.offset, span.length - 1}, fragment});	^formal_coq_erasure$

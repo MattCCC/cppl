@@ -1,0 +1,4 @@
+unsafe-throw-while-alive	clang/src/unwinding.cpp	        return unsafe_throwing({statement}, false);	        return {};	^(negative_unsafe_exits_adversarial|negative_exception_handlers)$
+unwinding-condition-edge	clang/src/unwinding.cpp	sites = declarator_throwing_sites(condition);	sites = {};	^(negative_exceptional_flow|negative_exception_handlers)$
+unwinding-written-unknown	clang/src/unwinding.cpp	            (!every && !watch.written[index])) {	            (every || true)) {	^negative_exceptional_flow$
+unwinding-covered-sites	clang/src/unwinding.cpp	        return std::ranges::any_of(covered_sites,	        return true || std::ranges::any_of(covered_sites,	^negative_exceptional_flow$

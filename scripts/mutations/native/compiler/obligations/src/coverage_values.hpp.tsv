@@ -1,0 +1,2 @@
+coverage-dispatched-descent	compiler/obligations/src/coverage_values.hpp	if (recursive(call->callee.usr) || std::ranges::any_of(call->dispatch, recursive, &vir::SymbolId::usr))	if (recursive(call->callee.usr))	^(e2e|negative)_termination_definedness$
+nullable-argument-coverage	compiler/obligations/src/coverage_values.hpp	++count; // VERIFIED-046. The guard must be inactive.	continue;	^e2e_nullable_capabilities$

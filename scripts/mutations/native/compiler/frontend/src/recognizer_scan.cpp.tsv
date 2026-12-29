@@ -1,0 +1,17 @@
+concept-verified	compiler/frontend/src/recognizer_scan.cpp	(verified_concept || imported)	((verified_concept && false) || imported)	^unit_recognizer_test$
+concept-pure	compiler/frontend/src/recognizer_scan.cpp	(pure_concept || imported)	((pure_concept && false) || imported)	^unit_recognizer_test$
+concept-imported	compiler/frontend/src/recognizer_scan.cpp	module_import && *module_import < word	false	^unit_recognizer_test$
+concept-decltype-auto	compiler/frontend/src/recognizer_scan.cpp	&& !decltype_auto)	&& (!decltype_auto || true))	^unit_recognizer_test$
+concept-keep-contract	compiler/frontend/src/recognizer_scan.cpp	!detail::recognizer::is_specification_clause(tokens[next])	true	^unit_recognizer_test$
+concept-keep-trailing	compiler/frontend/src/recognizer_scan.cpp	!trailing_return_type(tokens, close + 1, next);	true;	^unit_recognizer_test$
+clause-word-statement-prefix	compiler/frontend/src/recognizer_scan.cpp	if (is_one_of(tokens[first], kStatements))	if (false && is_one_of(tokens[first], kStatements))	^unit_recognizer_test$
+clause-word-expression-prefix	compiler/frontend/src/recognizer_scan.cpp	if (std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)	if (false && std::ranges::find(kDeclarator, token.text) == kDeclarator.end() && brackets == 0 && angles == 0)	^unit_recognizer_test$
+clause-word-after-template-header	compiler/frontend/src/recognizer_scan.cpp	tokens[at + 1].is_punctuator("<") && (at == first || !tokens[at - 1].is_punctuator("::")))	false)	^unit_recognizer_test$
+clause-word-past-attributes	compiler/frontend/src/recognizer_scan.cpp	const std::size_t head = past_attributes(tokens, index);	const std::size_t head = past_attributes(tokens, index) * 0 + index;	^unit_recognizer_test$
+clause-word-template-header	compiler/frontend/src/recognizer_scan.cpp	else if (token.is_punctuator("<") && brackets == 0)	else if (false && brackets == 0)	^unit_recognizer_test$
+constructor-after-specifiers-recognized	compiler/frontend/src/recognizer_scan.cpp	while (declarator < tokens.size() && (is_one_of(tokens[declarator], kSpecifiersAfterType) ||	while (declarator < tokens.size() && (false ||	^unit_recognizer_test$
+linkage-before-erased-accepted	compiler/frontend/src/recognizer_scan.cpp	if (!linkage_or_attribute_before(tokens, keyword)) {	if (true || !linkage_or_attribute_before(tokens, keyword)) {	^negative_linkage_specification$
+erased-prefix-specifiers	compiler/frontend/src/recognizer_scan.cpp	specifiers_start(tokens, keyword) == keyword &&	true &&	^negative_linkage_specification$
+erased-prefix-template	compiler/frontend/src/recognizer_scan.cpp	&& !template_header_start(tokens, keyword)	&& true	^negative_linkage_specification$
+class-law-template	compiler/frontend/src/recognizer_scan.cpp	if (scope_templates.back()) {	if (false && scope_templates.back()) {	^e2e_class_laws$
+pure-verified-order	compiler/frontend/src/recognizer_scan.cpp	if (is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	if (false && is_specifier(tokens, index + 1, "verified") && specifier_introduces_declaration(tokens, index + 1)) {	^conformance_grammar_productions$

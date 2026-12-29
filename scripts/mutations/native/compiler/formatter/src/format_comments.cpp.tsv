@@ -1,0 +1,8 @@
+format-comment-before-the-clauses	compiler/formatter/src/format_comments.cpp	begin = comment.offset;	static_cast<void>(begin);	^formatter_test$
+format-block-comment-one-comment	compiler/formatter/src/format_comments.cpp	return next != comments.begin() && offset < std::prev(next)->end();	return false && next != comments.begin() && offset < std::prev(next)->end();	^formatter_test$
+format-block-comment-moves-whole	compiler/formatter/src/format_comments.cpp	if (column > written && text[cursor] != '\n' && text[cursor] != '\r') {	if (false && column > written) {	^formatter_test$
+format-where-beside-a-line-comment	compiler/formatter/src/format_comments.cpp	return line.offset == lines.front().offset || text.substr(line.offset, 2) == "//" ||	return line.offset == lines.front().offset ||	^formatter_test$
+format-where-beside-the-line-after-a-comment	compiler/formatter/src/format_comments.cpp	ends_in_line_comment(text, comments, line.offset);	comments.empty();	^formatter_test$
+format-comment-lines-move-with-their-predicate	compiler/formatter/src/format_comments.cpp	moved += moved_line(text, *written, end_column(moved, column));	moved += text.substr(written->offset, column == 0 ? 0 : written->length);	^formatter_test$
+format-comments-of-the-predicate-moved	compiler/formatter/src/format_comments.cpp	std::ranges::lower_bound(comments, span.offset, {}, [](source::ByteSpan comment) { return comment.offset; });	std::ranges::lower_bound(comments, span.end(), {}, [](source::ByteSpan comment) { return comment.offset; });	^formatter_test$
+format-block-comment-in-an-arm-whole	compiler/formatter/src/format_comments.cpp	gap.same_line += moved_line(text, line, end + 1);	gap.same_line += moved_line(text, line, end);	^formatter_test$

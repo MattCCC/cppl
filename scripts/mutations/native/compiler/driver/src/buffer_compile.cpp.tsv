@@ -1,0 +1,7 @@
+lsp-interface-language-mode	compiler/driver/src/buffer_compile.cpp	detail::compared_configuration(clang, request.clang_arguments, input.language)	detail::compared_configuration(clang, std::vector<std::string>{}, input.language)	^lsp_interfaces_test$
+lsp-unverifiable-not-verified	compiler/driver/src/buffer_compile.cpp	const bool stop_after_elaboration = request.stop_after_elaboration || !request.unverifiable.empty();	const bool stop_after_elaboration = request.stop_after_elaboration;	^lsp_interfaces_test$
+lsp-unverifiable-reported	compiler/driver/src/buffer_compile.cpp	if (!request.unverifiable.empty() && result.has_cppl) {	if (false) {	^lsp_interfaces_test$
+lsp-buffer-language-unread	compiler/driver/src/buffer_compile.cpp	pipeline_request.language = input.language;	pipeline_request.language = Language::Cpp;	^lsp_fixtures_test$
+lsp-buffer-interface-language-unread	compiler/driver/src/buffer_compile.cpp	detail::compared_configuration(clang, request.clang_arguments, input.language)	detail::compared_configuration(clang, request.clang_arguments)	^lsp_interfaces_test$
+lsp-other-language-checked-as-cpp	compiler/driver/src/buffer_compile.cpp	pipeline_request.check_ordinary_cpp_with_clang = verifiable;	pipeline_request.check_ordinary_cpp_with_clang = true;	^lsp_fixtures_test$
+lsp-other-language-verified	compiler/driver/src/buffer_compile.cpp	if (!verifiable) {	if (false) {	^lsp_fixtures_test$|^lsp_compile_commands_test$

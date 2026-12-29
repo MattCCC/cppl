@@ -1,0 +1,4 @@
+replay-erasure-resolved-source	compiler/driver/src/erasure_source.cpp	Validation{type.name, type.range.span.offset}	Validation{type.name, syntax.refinement_types[0].range.span.offset}	^formal_coq_erasure$
+replay-erasure-math-replaced	compiler/driver/src/erasure_source.cpp	replaced.push_back({replacement.written, Fragment{replacement.fragment}});	static_cast<void>(replacement);	^formal_coq_erasure$
+replay-erasure-ghost-source	compiler/driver/src/erasure_source.cpp	nodes.push_back({ghost.erased, "GhostDeclaration"});	if (ghost.erased.length == 0) nodes.push_back({ghost.erased, "GhostDeclaration"});	^formal_coq_erasure$
+replay-erasure-source-owner	compiler/driver/src/erasure_source.cpp	!type.validator.empty()	type.validator.empty()	^formal_coq_erasure$

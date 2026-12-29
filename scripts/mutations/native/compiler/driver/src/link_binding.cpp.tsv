@@ -1,0 +1,25 @@
+bind-compare-imports	compiler/driver/src/link_binding.cpp	definitions.include(bound.origin, bound.recorded.definitions)	definitions.include(bound.origin, {})	^negative_shared_definitions$
+bind-unrecorded-copy	compiler/driver/src/link_binding.cpp	if (definitions.contains(symbol) &&	if (false && definitions.contains(symbol) &&	^negative_shared_definitions$
+bind-compare-compiled	compiler/driver/src/link_binding.cpp	definitions.include(unit.source, unit.definitions)	definitions.include(unit.source, {})	^negative_shared_definitions$
+bind-object-digest-compared	compiler/driver/src/link_binding.cpp	file.digest == recorded.objects.front().digest) {	true) {	^negative_link_binding$
+bind-relied-held	compiler/driver/src/link_binding.cpp	if (!holds.contains({record.symbol, record.entry.to_hex()})) {	if (false) {	^negative_link_binding$
+bind-relied-recorded	compiler/driver/src/link_binding.cpp	records.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.symbol;	^(e2e|negative)_link_binding$
+bind-symbol-defined	compiler/driver/src/link_binding.cpp	const auto defined = bound.symbols.find(entry.linkage);	const auto defined = bound.symbols.begin();	^negative_(link|library)_binding$
+bind-symbol-strong-at-link	compiler/driver/src/link_binding.cpp	if (defined->second != Definition::Strong) {	if (false) {	^negative_link_binding$
+bind-interposition	compiler/driver/src/link_binding.cpp	if (other != record.input && (*inputs)[other].symbols.contains(record.entry->linkage)) {	if (false) {	^negative_link_binding$
+bind-response-file	compiler/driver/src/link_binding.cpp	if (argument.starts_with('@')) {	if (false) {	^negative_link_binding$
+bind-forwarded-option	compiler/driver/src/link_binding.cpp	if (const auto unsupported = unsupported_linker_argument(options)) {	if (const auto unsupported = unsupported_linker_argument(options); unsupported && options.arguments.empty()) {	^negative_one_step_link$
+bind-link-script	compiler/driver/src/link_binding.cpp	option.starts_with("-T") || option.starts_with("-Xarch_")	option.starts_with("-Xarch_")	^negative_link_binding$
+bind-weak-replacement	compiler/driver/src/link_binding.cpp	(*inputs)[*input].checked = true;	(*inputs)[*input].checked = false;	^negative_link_binding$
+bind-weak-compiled	compiler/driver/src/link_binding.cpp	own != compiled.end(),	false,	^negative_one_step_link$
+bind-object-abi	compiler/driver/src/link_binding.cpp	if (!same_target_abi(prior, recorded->configuration)) {	if (false && !same_target_abi(prior, recorded->configuration)) {	^negative_analysis_target$
+bind-strong-only-recorded	compiler/driver/src/link_binding.cpp	if (found == defined->end() || found->second != Definition::Strong) {	if (found == defined->end()) {	^e2e_link_binding$|^negative_link_binding_formats$
+bind-emit-needs-object	compiler/driver/src/link_binding.cpp	if (argument == "-S" || argument == "-fsyntax-only") {	if (false) {	^negative_link_binding$
+bind-emit-needs-compile	compiler/driver/src/link_binding.cpp	if (!compiles) {	if (false && (!compiles)) {	^negative_link_binding$
+bind-library-digest-compared	compiler/driver/src/link_binding.cpp	recorded.library.has_value() ? library && file.digest == recorded.library->digest	recorded.library.has_value() ? library	^negative_library_binding$
+bind-archive-member-named	compiler/driver/src/link_binding.cpp	if (!named) {	if (false && (!named)) {	^negative_library_binding$
+bind-archive-redirect	compiler/driver/src/link_binding.cpp	const auto member_kind = native_kind(member.copy);	const std::expected<NativeKind, std::string> member_kind = NativeKind::Object;	^negative_link_binding_formats$
+bind-archive-member-bound	compiler/driver/src/link_binding.cpp	if (bound == members.end()) {	if (false && (bound == members.end())) {	^negative_library_binding$
+bind-archive-member-defines	compiler/driver/src/link_binding.cpp	if (defined == member_symbols[index].end() || defined->second != Definition::Strong) {	if (false && (defined == member_symbols[index].end() || defined->second != Definition::Strong)) {	^negative_library_binding$
+bind-archive-member-alone	compiler/driver/src/link_binding.cpp	if (other != index && member_symbols[other].contains(entry.linkage)) {	if (false && (other != index && member_symbols[other].contains(entry.linkage))) {	^negative_library_binding$
+bind-unexported-shared-only	compiler/driver/src/link_binding.cpp	if (bound.file.kind != NativeKind::SharedLibrary) {	if (false && (bound.file.kind != NativeKind::SharedLibrary)) {	^negative_library_binding$

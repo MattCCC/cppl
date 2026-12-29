@@ -1,0 +1,23 @@
+pointee-entry-bound	clang/src/body_entry.cpp	if (std::optional<Expr> found = entered_pointee(lowering, local, function.location)) {	if (std::optional<Expr> found = std::optional<Expr>{}) {	^(e2e|negative)_pointee_values$
+pointee-entry-place	clang/src/body_entry.cpp	if (!enter_pointees(lowering, entry)) {	if (false && !enter_pointees(lowering, entry)) {	^(e2e|negative)_pointee_values$
+unsafe-names-escape	clang/src/body_entry.cpp	lowering.escaped.insert(named);	(void)named;	^negative_unsafe_boundary$
+parameter-destroyed	clang/src/body_entry.cpp	if (clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	if (false && clang_getArrayElementType(passed).kind == CXType_Invalid && destroys_program_object(passed)) {	^negative_struct_values$
+destroyed-parameter-followed	clang/src/body_entry.cpp	if (candidates[index].sequence.has_value() || lowering.scheduled(candidates[index].declaration)) {	if (candidates[index].sequence.has_value()) {	^e2e_passed_objects$
+passed-object-exposed-arguments	clang/src/body_entry.cpp	std::ranges::move(passing, std::back_inserter(function.exposed_calls));	passing.clear();	^negative_struct_values$
+assumed-storage-body	clang/src/body_entry.cpp	storage = assumed_storage(scanned, invariant_prefix)	storage = assumed_storage(clang_getNullCursor(), invariant_prefix)	^negative_assumed_storage$
+packed-members-body	clang/src/body_entry.cpp	misaligned_storage(scanned, invariant_prefix)	misaligned_storage(clang_getNullCursor(), invariant_prefix)	^negative_packed_members$
+packed-members-lambda-body	clang/src/body_entry.cpp	refused = misaligned_storage(lambda_body, invariant_prefix);	refused = std::nullopt;	^negative_packed_members$
+owner-input-grant	clang/src/body_entry.cpp	if (!lowering.granted(entry, position, Capability::Kind::Readable))	if (lowering.granted(entry, position, Capability::Kind::Writable))	^negative_standard_library$
+view-range-grant	clang/src/body_entry.cpp	if (lowering.granted(entry, position, Capability::Kind::ValidRange) ||	if (position < parameters.size() ||	^negative_containers$
+unsafe-class-parameter-held	clang/src/body_entry.cpp	entry.kept.objects.insert(clang_hashCursor(parameter));	static_cast<void>(parameter);	^negative_unsafe_reach$
+unsafe-unmodeled-parameter-held	clang/src/body_entry.cpp	} else if (lowering.runs_unsafe && clang_getCanonicalType(passed).kind == CXType_Record) {	} else if (false && clang_getCanonicalType(passed).kind == CXType_Record) {	^negative_unsafe_reach$
+container-refined-result	clang/src/body_entry.cpp	if (const bool refined_result = !element->refinements.empty(); refined_result) {	if (const bool refined_result = false; refined_result) {	^negative_containers$
+unsafe-throwing-recorded	clang/src/body_entry.cpp	lowering.unsafe_throwing(uncaught_unsafe_blocks(cursor, members[body_index], invariant_prefix), true);	std::vector<Function::ExposedCall>{};	^negative_unsafe_exits_adversarial$
+library-throwing-recorded	clang/src/body_entry.cpp	    function.throwing_sites = lowering.body_throwing_sites(scanned);	    function.throwing_sites = {};	^negative_exceptional_flow$
+reference-aggregate-witness	clang/src/body_entry.cpp	if (parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	if (false && parameter.type.kind == TypeKind::Value && source::aliases_storage(parameter.passing) &&	^negative_verified_storage$|^negative_member_storage$
+reference-object-leaves-external	clang/src/body_entry.cpp	member.external = true;	member.external = false;	^negative_member_storage$
+reference-object-refined-whole	clang/src/body_entry.cpp	                lowering.register_refined_object(parameters[index], parameter.type);	                lowering.register_refined_object(parameters[index], Type{});	^(negative_member_storage|negative_refined_references|negative_refined_objects)$
+binding-parameter-followed	clang/src/body_entry.cpp	if (is_decomposition(child)) {	if (false) {	^e2e_structured_bindings$
+refined-object-receiver	clang/src/body_entry.cpp	lowering.register_refined_object(signature.receiver->record, std::move(*object));	static_cast<void>(object);	^negative_refined_objects$
+thread-local-state-recorded	clang/src/body_entry.cpp	function.hidden_state = hidden_effect_in(members[body_index]);	function.hidden_state = std::nullopt;	^negative_static_storage$
+special-member-dead-object	clang/src/body_entry.cpp	if (std::optional<std::string> named = names_destroyed_object(*tried)) {	if (std::optional<std::string> named = names_destroyed_object(*tried); false && named) {	^(negative_constructor_adversarial|negative_constructors|negative_refused_twins)$

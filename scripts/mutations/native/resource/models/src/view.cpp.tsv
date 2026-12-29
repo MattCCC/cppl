@@ -1,0 +1,3 @@
+library-summary-iterator-live	resource/models/src/view.cpp	made.live.push_back(span_of(region, lo, hi));	static_cast<void>(span_of(region, lo, hi));	^unit_resource_summaries_test$
+library-summary-span-live	resource/models/src/view.cpp	made.live.push_back(range_of(view)); // the element is reached only while the view is alive	static_cast<void>(range_of(view));	^unit_resource_summaries_test$
+library-summary-array-leaves	resource/models/src/view.cpp	if (key.extent == 0 || key.object_leaves != key.extent) {	if (key.extent == 0) {	^unit_resource_summaries_test$

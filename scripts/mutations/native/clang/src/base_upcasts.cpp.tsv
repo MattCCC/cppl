@@ -1,0 +1,3 @@
+base-decomposed-upcast-members	clang/src/base_upcasts.cpp	            base.operands.push_back(assembled->operands[position]);	            base.operands.push_back(assembled->operands[member]);	^e2e_multiple_inheritance$
+base-decomposed-upcast-positions	clang/src/base_upcasts.cpp	        member_value.node = Projection{static_cast<std::uint32_t>(position), {derived}};	        member_value.node = Projection{static_cast<std::uint32_t>(member), {derived}};	^e2e_multiple_inheritance$|^negative_multiple_inheritance$
+dynamic-cast-upcast	clang/src/base_upcasts.cpp	    if (bridge::base_upcast(clang_getCursorType(cursor), clang_getCursorType(*operand))) {	    if (false) {	^e2e_downcasts$

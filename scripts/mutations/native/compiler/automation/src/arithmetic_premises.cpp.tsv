@@ -1,0 +1,17 @@
+typed-law-selector-side	compiler/automation/src/arithmetic_premises.cpp	return self(self, full ? middle : start, keep);	return self(self, full ? start : middle, keep);	^unit_arithmetic_test$
+typed-law-selector-leaf	compiler/automation/src/arithmetic_premises.cpp	auto witness = k::Term::literal(z, start);	auto witness = k::Term::literal(z, start+1);	^unit_arithmetic_test$
+typed-law-selector-branch	compiler/automation/src/arithmetic_premises.cpp	return branches(goal, test, [&] { return follow(low); }, [&] { return follow(high); });	return branches(goal, test, [&] { return follow(high); }, [&] { return follow(low); });	^unit_arithmetic_test$
+premise-disjunction-in-conjunction	compiler/automation/src/arithmetic_premises.cpp	} else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {	} else if (const auto* conjunction = static_cast<const k::And*>(nullptr)) {	^e2e_conditions$
+quantified-boolean-equivalence	compiler/automation/src/arithmetic_premises.cpp	const auto left = k::predicate(eq->lhs, true);	const auto left = k::predicate(eq->lhs, false);	^e2e_collection_member_calls$
+finite-support-open-sequence	compiler/automation/src/arithmetic_premises.cpp	!support && !listing	!support	^e2e_finite_support$
+finite-support-lookup	compiler/automation/src/arithmetic_premises.cpp	std::holds_alternative<k::Element>(test->lhs.node) && claim	claim	^e2e_finite_support$
+finite-support-search-diagnostic	compiler/automation/src/arithmetic_premises.cpp	const auto untried = candidates.size() - tried;	const auto untried = candidates.size() - candidates.size();	^e2e_finite_support$
+quotient-dividend-sign	compiler/automation/src/arithmetic_premises.cpp	    for (auto& dividend : quotient_dividends(context_, goal)) {	    for (auto& dividend : std::vector<std::pair<k::IntType, k::Term>>{}) {	^e2e_quotient_bounds$
+pure-selection-unfolded	compiler/automation/src/arithmetic_premises.cpp	if (auto proof = by_conditional(exposed))	if (auto proof = by_conditional(exposed); false && proof)	^e2e_verified_pure_applications$
+pure-selection-transport	compiler/automation/src/arithmetic_premises.cpp	return obligations::convert_equality(std::get<k::Eq>(exposed.node), *eq, std::move(*proof));	return proof;	^e2e_verified_pure_applications$
+alternative-unfold	compiler/automation/src/arithmetic_premises.cpp	if (!endpoint)	if (true || !endpoint)	^unit_arithmetic_test$
+alternative-replay	compiler/automation/src/arithmetic_premises.cpp	k::ProofTerm::reflexivity(), std::move(*cases));	k::ProofTerm::hypothesis(k::HypothesisIndex{999}), std::move(*cases));	^unit_arithmetic_test$
+alternative-rebuild	compiler/automation/src/arithmetic_premises.cpp	if (!selection_in(expanded, counting_))	if (selection_in(expanded, counting_))	^unit_arithmetic_test$
+signed-product-corners	compiler/automation/src/arithmetic_premises.cpp	factors(*term);	static_cast<void>(term);	^(unit_nonlinear_arithmetic_test|e2e_nonlinear_arithmetic)$
+shift-count-excluded-case	compiler/automation/src/arithmetic_premises.cpp	auto excluded = by_arithmetic(k::Proposition::falsity());	std::optional<k::ProofTerm> excluded;	^unit_arithmetic_test$
+scope-found-renewed	compiler/automation/src/arithmetic_premises.cpp	if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {	if (scope_.available == nullptr) {	^(unit_arithmetic_test|e2e_exponent_tables)$

@@ -1,0 +1,7 @@
+least-greatest-in-clause	compiler/obligations/src/generate_terms.cpp	least ? std::vector<kernel::Term>{*value, *chosen}	!least ? std::vector<kernel::Term>{*value, *chosen}	^e2e_library_values$
+bit-term-bound-cumulative	compiler/obligations/src/generate_terms.cpp	bit_nodes_ += detail::bitwise_nodes(	bit_nodes_ = detail::bitwise_nodes(	^negative_bit_term_bound$
+bit-term-bound-shift-charged	compiler/obligations/src/generate_terms.cpp	bit_nodes_ += detail::shift_nodes(	bit_nodes_ += 0 * detail::shift_nodes(	^negative_bit_term_bound$
+term-logical-value-arms	compiler/obligations/src/generate_terms.cpp	{*lhs, both ? *rhs : fixed, both ? fixed : *rhs});	{*lhs, both ? fixed : *rhs, both ? *rhs : fixed});	^(e2e_conditions|negative_conditions)$
+pure-guard-unfolded	compiler/obligations/src/generate_terms.cpp	callee = guarded->definition;	(void)guarded;	^e2e_verified_pure_applications$
+sum-clause-payload-projection	compiler/obligations/src/generate_terms.cpp	return kernel::Term::project(*domain, read, std::move(*subject));	return kernel::Term::project(*domain, 0, std::move(*subject));	^e2e_sum_type_operations$
+overflow-builtin-flag-negated	compiler/obligations/src/generate_terms.cpp	{kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})});	{kernel::Term::primitive(kernel::PrimOp::Not, kernel::kBoolean, {kernel::Term::primitive(*fits, operand->integer_type(), {std::move(*lhs), std::move(*rhs)})})});	^(e2e|negative)_overflow_builtins$

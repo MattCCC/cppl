@@ -1,0 +1,22 @@
+entry-alias-effect	clang/src/writes.cpp	differs.node = Binary{BinaryOp::NotEqual,	differs.node = Binary{BinaryOp::Equal,	^negative_entry_values$
+entry-alias-separate	clang/src/writes.cpp	Conditional{{std::move(alias.same), std::move(differs), boolean_literal(false, statement)}}	Conditional{{boolean_literal(false, statement), std::move(differs), boolean_literal(false, statement)}}	^negative_entry_values$
+entry-alias-output	clang/src/writes.cpp	if (!direct(target) || !direct(other) || !other.assigned	if (target.initialization || !direct(target) || !direct(other) || !other.assigned	^e2e_entry_values$
+alias-write-charged	clang/src/writes.cpp	        require(locals[index].type);	        (void)index;	^negative_verified_methods$
+alias-write-validity-from-prior	clang/src/writes.cpp	const bool valid = valid_versions.contains(locals[index].version);	const bool valid = true;	^negative_verified_methods$
+bit-field-update-read-widened	clang/src/writes.cpp	Expr current = widened_bit_field(previous, updated, signature.refinements);	Expr current = previous;	^e2e_compound_integer_types$
+nested-effect-postfix-value	clang/src/writes.cpp	return rest(settled, effect_of(statement) == Effect::Postfix	return rest(settled, false && effect_of(statement) == Effect::Postfix	^e2e_nested_effects$
+array-element-update-type	clang/src/writes.cpp	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(updated));	const CXType updated_type = clang_getCanonicalType(clang_getCursorType(clang_getCursorReferenced(updated)));	^e2e_compound_integer_types$
+refined-object-assignment	clang/src/writes.cpp	        return owing_in_turn(state, assigned, statement,	        return [&](const Branch& owed) { return owed(assigned); }(	^negative_refined_objects$
+refined-object-update	clang/src/writes.cpp	        return owing_objects(updated, statement,	        return [&](const Branch& owed) { return owed(updated); }(	^negative_refined_objects$
+refined-object-call-before-write	clang/src/writes.cpp	if (invalidated.empty() && (!call || call->effects.empty())) {	if (invalidated.empty() || !call) {	^negative_refined_objects$|^(e2e|negative)_sequenced_calls$
+assignment-call-ordered	clang/src/writes.cpp	    if (!signature.cxx17_or_later) {	    if (false) {	^negative_sequenced_calls$
+bool-update-increment-refused	clang/src/writes.cpp	(stored.kind != TypeKind::Bool || operands.size() != 2)	stored.kind != TypeKind::Bool	^negative_bool_integers$
+compound-computed-at-operand-type	clang/src/writes.cpp	computation = std::move(common);	(void)common;	^e2e_compound_integer_types$
+compound-result-converted-back	clang/src/writes.cpp	return converted(std::move(value), declared);	return value;	^(e2e|negative)_compound_integer_types$
+pointer-update-place-bound	clang/src/writes.cpp	await_binding(state, before);	static_cast<void>(before);	^(e2e|negative)_pointer_updates$
+pointer-update-owes-readable	clang/src/writes.cpp	if (!resolve_storage(strip_parens(target), state, Capability::Kind::Readable)) {	if (!resolve_storage(strip_parens(target), state, Capability::Kind::Writable)) {	^negative_pointer_updates$
+shared-storage-write-refused	clang/src/writes.cpp	if (const std::optional<std::string> shared = shared_storage_refusal(declaration)) {	if (const std::optional<std::string> shared = std::optional<std::string>{}) {	^negative_static_storage$
+float-bridge-update-operation	clang/src/writes.cpp	op == BinaryOp::Add   ? FloatOperation::Add	op == BinaryOp::Add   ? FloatOperation::Sub	^e2e_floating_values$
+float-bridge-increment-binary32	clang/src/writes.cpp	std::uint64_t{0x3F80'0000U}	std::uint64_t{0x4000'0000U}	^e2e_floating_values$
+float-bridge-increment-binary64	clang/src/writes.cpp	std::uint64_t{0x3FF0'0000'0000'0000U}	std::uint64_t{0x4000'0000'0000'0000U}	^e2e_floating_values$
+volatile-update-refused	clang/src/writes.cpp	refused = volatile_read_refusal(target)) {	refused = std::optional<std::string>{}) {	^negative_volatile_storage$

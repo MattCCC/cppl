@@ -1,0 +1,45 @@
+typed-law-relation-chain	compiler/artifact/src/evidence_relations.cpp	result = both(*queue[j].premise, std::move(result));	result = both(N{"top"}, std::move(result));	^unit_evidence_test$
+typed-law-relation-direction	compiler/artifact/src/evidence_relations.cpp	edges_[b].push_back({a, &premise});	edges_[b].push_back({b, &premise});	^unit_evidence_test$
+typed-law-relation-limit	compiler/artifact/src/evidence_relations.cpp	++depth > kDepth	++depth > kDepth + 1	^unit_evidence_test$
+typed-law-relation-end	compiler/artifact/src/evidence_relations.cpp	step.to == end	step.to != end	^unit_evidence_test$
+typed-law-relation-key	compiler/artifact/src/evidence_relations.cpp	path(fact->parts[1], target.parts[1])	path(fact->parts[1], fact->parts[1])	^e2e_typed_laws$
+typed-law-relation-collection	compiler/artifact/src/evidence_relations.cpp	path(fact->parts[0], target.parts[0])	path(fact->parts[0], fact->parts[0])	^e2e_typed_laws$
+typed-law-predicate-slot	compiler/artifact/src/evidence_relations.cpp	fact->slot != target.slot ||	fact->tag.empty() ||	^e2e_typed_laws$
+typed-law-predicate-field	compiler/artifact/src/evidence_relations.cpp	projection && fact->parts.front() != target.parts.front()	projection && fact->parts.front() == target.parts.front()	^e2e_typed_laws$
+typed-law-predicate-argument	compiler/artifact/src/evidence_relations.cpp	matches = false;	matches = true;	^e2e_typed_laws$
+typed-law-whole-universal	compiler/artifact/src/evidence_relations.cpp	premise.tag == "all"	premise.tag == "some"	^unit_evidence_test$
+typed-law-whole-index	compiler/artifact/src/evidence_relations.cpp	index{"ref", context.size()}	index{"ref", context.size() - 1}	^unit_evidence_test$
+typed-law-whole-domain	compiler/artifact/src/evidence_relations.cpp	fact->parts[0] != domain	fact->parts[0] == domain	^unit_evidence_test$
+typed-law-whole-premise	compiler/artifact/src/evidence_relations.cpp	point.tag == "and"	point.tag == "or"	^unit_evidence_test$
+typed-law-whole-forward	compiler/artifact/src/evidence_relations.cpp	ba && point.tag == "iff"	ba && point.tag == "imp"	^unit_evidence_test$
+typed-law-whole-reverse	compiler/artifact/src/evidence_relations.cpp	ab && point.tag == "iff"	ab && point.tag == "imp"	^unit_evidence_test$
+typed-law-whole-key	compiler/artifact/src/evidence_relations.cpp	point.parts[1] == right	point.parts[1] == left	^unit_evidence_test$
+typed-law-whole-read	compiler/artifact/src/evidence_relations.cpp	term.parts[0] == condition	term.parts[0] != condition	^unit_evidence_test$
+typed-law-whole-arm	compiler/artifact/src/evidence_relations.cpp	term.parts[1] == N{"at", 0, {collection, index, condition}}	collection.parts.empty()	^unit_evidence_test$
+typed-law-whole-second	compiler/artifact/src/evidence_relations.cpp	read(y, b, right)	read(y, a, left)	^unit_evidence_test$
+typed-law-whole-map	compiler/artifact/src/evidence_relations.cpp	type.tag == "map" && !values	type.tag == "set" && !values	^unit_evidence_test$
+typed-law-whole-common-keys	compiler/artifact/src/evidence_relations.cpp	(sequence || type.tag == "map") && point.tag == "imp"	sequence && point.tag == "imp"	^e2e_math_map_algebra$
+typed-law-whole-key-subset	compiler/artifact/src/evidence_relations.cpp	if (!below(point.parts[0]) ||	if ((sequence && !below(point.parts[0])) ||	^e2e_math_map_algebra$
+typed-law-decision-guarded-conclusion	compiler/artifact/src/evidence_relations.cpp	return both(*fact, N{"imp", 0, {opposite, arm.parts[1]}});	return *fact;	^e2e_math_map_algebra$
+typed-law-whole-proof	compiler/artifact/src/evidence_relations.cpp	result = both(std::move(result), *values)	result = *values	^unit_evidence_test$
+typed-law-whole-length	compiler/artifact/src/evidence_relations.cpp	if (type.tag == "sized")	if (type.tag == "sized" || type.tag == "seq")	^e2e_typed_laws$
+typed-law-whole-bounds	compiler/artifact/src/evidence_relations.cpp	auto length = path(N{"size", 0, {a}}, N{"size", 0, {b}})	auto length = path(N{"size", 0, {a}}, N{"size", 0, {a}})	^e2e_typed_laws$
+typed-law-empty-first	compiler/artifact/src/evidence_relations.cpp	auto first = path(N{"size", 0, {a}}, zero);	auto first = path(N{"size", 0, {b}}, zero);	^e2e_math_sequence_equality$
+typed-law-empty-second	compiler/artifact/src/evidence_relations.cpp	auto second = path(N{"size", 0, {b}}, zero);	auto second = path(N{"size", 0, {a}}, zero);	^e2e_math_sequence_equality$
+typed-law-empty-literal	compiler/artifact/src/evidence_relations.cpp	const N zero{"nat_lit"};	const N zero{"nat_lit", 1};	^e2e_math_sequence_equality$
+typed-law-whole-guard	compiler/artifact/src/evidence_relations.cpp	return {"lt", 0, {index, N{"size", 0, {collection}}}}	return {"le", 0, {index, N{"size", 0, {collection}}}}	^e2e_typed_laws$
+typed-law-whole-below-condition	compiler/artifact/src/evidence_relations.cpp	if (!below(point.parts[0]) ||	if ((!below(point.parts[0]) && false) ||	^unit_evidence_test$
+typed-law-whole-below-order	compiler/artifact/src/evidence_relations.cpp	condition == N{"and", 0, {right, left}}	condition == N{"or", 0, {right, left}}	^unit_evidence_test$
+typed-law-whole-below-relation	compiler/artifact/src/evidence_relations.cpp	(same.tag != "eq" && same.tag != "heq")	(same.tag != "eq" && same.tag != "heq" && same.tag != "le")	^unit_evidence_test$
+typed-law-whole-below-read	compiler/artifact/src/evidence_relations.cpp	return term == N{"at", 0, {collection, index, condition}};	return term.tag == "at" && term.parts[0] != N{"at", 0, {collection, condition}};	^unit_evidence_test$
+typed-law-whole-below-first	compiler/artifact/src/evidence_relations.cpp	if ((inside(x, a, left) && inside(y, b, right))	if ((inside(y, b, right))	^unit_evidence_test$
+typed-law-whole-below-second	compiler/artifact/src/evidence_relations.cpp	if ((inside(x, a, left) && inside(y, b, right))	if ((inside(x, a, left))	^unit_evidence_test$
+typed-law-whole-below-turned	compiler/artifact/src/evidence_relations.cpp	(inside(y, a, left) && inside(x, b, right))	(inside(y, a, left) && inside(y, b, right))	^unit_evidence_test$
+typed-law-decision-iff	compiler/artifact/src/evidence_relations.cpp	premise.tag == "iff" && premise.parts[0].tag == "holds"	(premise.tag == "iff" || premise.tag == "imp") && premise.parts[0].tag == "holds"	^e2e_typed_laws$
+typed-law-decision-negation	compiler/artifact/src/evidence_relations.cpp	opposite.parts[0] != p	opposite.parts[0].tag != p.tag	^e2e_typed_laws$
+typed-law-decision-predicate	compiler/artifact/src/evidence_relations.cpp	if (fact->parts[1] == p)	if (fact->parts[1].tag == p.tag)	^e2e_typed_laws$
+typed-law-decision-function	compiler/artifact/src/evidence_relations.cpp	if (fact->parts[0] == guard)	if (fact->parts[0].tag == guard.tag)	^e2e_typed_laws$
+typed-law-decision-holds	compiler/artifact/src/evidence_relations.cpp	premise.tag == "iff" && premise.parts[0].tag == "holds"	premise.tag == "iff"	^unit_evidence_test$
+typed-law-decision-bottom	compiler/artifact/src/evidence_relations.cpp	 || opposite.parts[1].tag != "bottom"	 || opposite.parts[1].tag.empty()	^unit_evidence_test$
+math-congruence-same-function	compiler/artifact/src/evidence_relations.cpp	x.tag != y.tag || x.slot != y.slot ||	x.tag != y.tag ||	^e2e_math_types$
+math-congruence-every-argument	compiler/artifact/src/evidence_relations.cpp	for (std::size_t i = projection ? 1 : 0; i < x.parts.size() - (witnessed_read(x) ? 1 : 0); ++i) {	for (std::size_t i = x.parts.size(); i < x.parts.size() - (witnessed_read(x) ? 1 : 0); ++i) {	^e2e_math_types$

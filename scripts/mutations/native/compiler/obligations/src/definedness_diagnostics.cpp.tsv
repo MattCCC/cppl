@@ -1,0 +1,6 @@
+diagnostic-range-least	compiler/obligations/src/definedness_diagnostics.cpp	kernel::describe(least(integer))	kernel::describe(greatest(integer))	^negative_signed_arithmetic$
+diagnostic-range-greatest	compiler/obligations/src/definedness_diagnostics.cpp	kernel::describe(greatest(integer))	kernel::describe(least(integer))	^negative_bit_fields$
+diagnostic-range-promotion	compiler/obligations/src/definedness_diagnostics.cpp	the exact result must be in the range	the result must be in the range	^negative_signed_arithmetic$
+diagnostic-range-quotient	compiler/obligations/src/definedness_diagnostics.cpp	the quotient must be in the range	the result must be in the range	^negative_signed_arithmetic$
+diagnostic-range-conversion	compiler/obligations/src/definedness_diagnostics.cpp	the destination requires a value in the range	the operand requires a value in the range	^negative_enum_casts$
+diagnostic-range-shift	compiler/obligations/src/definedness_diagnostics.cpp	the shifted value must be in the range	the result must be in the range	^negative_bit_operations$

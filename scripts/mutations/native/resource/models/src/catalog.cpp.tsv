@@ -1,0 +1,5 @@
+library-model-span-standard	resource/models/src/catalog.cpp	if (rank(configuration.standard) < rank(Standard::Cxx20)) {	if (false) {	^unit_resource_models_test$
+library-model-boolean-vector	resource/models/src/catalog.cpp	if (specialization.boolean_vector) {	if (false) {	^unit_resource_models_test$
+library-model-scalar-element	resource/models/src/catalog.cpp	if (!specialization.scalar_element) {	if (false) {	^unit_resource_models_test$
+library-model-unique-array	resource/models/src/catalog.cpp	if (specialization.array_object) {	if (false) {	^unit_resource_models_test$
+library-model-identity-release	resource/models/src/catalog.cpp	std::to_string(configuration.release);	std::string();	^unit_resource_models_test$

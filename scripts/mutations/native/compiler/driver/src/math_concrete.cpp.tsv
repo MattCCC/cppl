@@ -1,0 +1,10 @@
+math-concrete-quotient	compiler/driver/src/math_concrete.cpp	(natural ? "natDiv" : "truncDiv")	(natural ? "natDiv" : "euclidDiv")	^e2e_math_cited_laws$
+math-concrete-remainder	compiler/driver/src/math_concrete.cpp	(natural ? "natMod" : "truncMod")	(natural ? "natMod" : "euclidMod")	^e2e_math_cited_laws$
+math-concrete-difference	compiler/driver/src/math_concrete.cpp	(n.text == "-" && !natural)	(n.text == "-")	^e2e_math_cited_laws$
+math-concrete-bound	compiler/driver/src/math_concrete.cpp	owed.push_back(std::move(bound));	(void)bound;	^e2e_math_cited_laws$
+math-concrete-divided	compiler/driver/src/math_concrete.cpp	divided = choice;	(void)divided;	^e2e_math_cited_laws$
+math-concrete-order	compiler/driver/src/math_concrete.cpp	const bool swapped = n.text.starts_with('>');	const bool swapped = true;	^e2e_math_cited_laws$
+math-concrete-strict-order	compiler/driver/src/math_concrete.cpp	return proposition(n.text.ends_with('=') ?	return proposition(true ?	^e2e_math_cited_laws$
+math-concrete-literal	compiler/driver/src/math_concrete.cpp	if ((literal.text == "true") == (n.text == "=="))	if ((literal.text == "true") != (n.text == "=="))	^e2e_math_cited_laws$
+math-concrete-hidden	compiler/driver/src/math_concrete.cpp	if (scope.contains(binder.text))	if (false)	^e2e_math_cited_laws$
+math-concrete-integers	compiler/driver/src/math_concrete.cpp	const auto domain = type ? type : std::optional{scalar("@Z", n)};	const auto domain = type;	^e2e_math_cited_laws$

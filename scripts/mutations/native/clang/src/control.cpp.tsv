@@ -1,0 +1,37 @@
+if-init-runs	clang/src/control.cpp	prefix.push_back(parts[0]);	(void)0;	^(e2e_if_statements|negative_if_statements)$
+if-condition-variable-declared	clang/src/control.cpp	prefix.push_back(parts[condition]);	(void)0;	^e2e_if_statements$
+if-constexpr-selects	clang/src/control.cpp	if (holds) {	if (!holds) {	^(e2e_if_statements|negative_if_statements)$
+if-constexpr-only-selected	clang/src/control.cpp	if (!header.constant) {	if (true) {	^e2e_if_statements$
+if-consteval-refused	clang/src/control.cpp	if (head->immediate) {	if (false) {	^negative_if_statements$
+if-condition-call-second-operand	clang/src/control.cpp	return lower_condition(operands[1], when_true, when_false, state, depth + 1, false, route_effects);	return lower_condition(operands[1], when_true, when_false, state, depth + 1, true, route_effects);	^(negative_condition_calls|negative_conditions_adversarial)$
+if-condition-call-first-operand	clang/src/control.cpp	return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals,	return lower_condition(operands[0], conjunction ? rest : when_true, conjunction ? when_false : rest, locals, depth + 1, true); (void)(	^negative_conditions_adversarial$
+if-condition-call-named-writes	clang/src/control.cpp	return writes.has_value() && !(writes->opaque && writes_unsafely(unsafe, clang_getCursorReferenced(cursor)));	return writes.has_value() && (true || !(writes->opaque && writes_unsafely(unsafe, clang_getCursorReferenced(cursor))));	^negative_conditions_adversarial$
+if-condition-call-writes-bound	clang/src/control.cpp	body = unknown(state, changed, std::move(body), leaf);	(void)changed;	^e2e_condition_calls$
+discarded-local-address	clang/src/control.cpp	!signature.clause && discarded_local_address(statement, locals)	signature.clause && discarded_local_address(statement, locals)	^scenario_storage_initialization$
+discarded-conditional-write	clang/src/control.cpp	!signature.clause && kind == CXCursor_ConditionalOperator && integral(clang_getCursorType(statement))	signature.clause && kind == CXCursor_ConditionalOperator && integral(clang_getCursorType(statement))	^scenario_control_flow_branches$
+condition-leaf-formed	clang/src/control.cpp	(!signature.clause && !form_places(condition, state)))	(false && !form_places(condition, state)))	^(e2e_conditions|negative_containers)$
+statement-arm-bound-on-route	clang/src/control.cpp	forming(statement, [&] { return lower_statement_form(statement, next, state, depth + 1); });	lower_statement_form(statement, next, state, depth + 1);	^(e2e_conditions|negative_conditions)$
+switch-label-reachable	clang/src/control.cpp	const bool labelled = (next.labels != nullptr && std::ranges::contains(*next.labels, next.index)) ||	const bool labelled = false ||	^(e2e_switch_statements|e2e_safety_subset)$
+switch-labels-propagate	clang/src/control.cpp	next.labels = from.labels;	(void)from.labels;	^e2e_switch_statements$
+comma-statement-left-operand	clang/src/control.cpp	return lower_statement(operands[0], then, locals, depth + 1);	return lower_statements(then, locals, depth + 1);	^(e2e_switch_statements|negative_switch_statements|negative_verified_locals)$
+call-statement-silent-temporaries	clang/src/control.cpp	if (clang_getCursorKind(inner) == CXCursor_CallExpr && temporaries_destroy_silently(statement)) {	if (clang_getCursorKind(inner) == CXCursor_CallExpr && (temporaries_destroy_silently(statement) || true)) {	^negative_sequence_generations$
+label-names-statement	clang/src/control.cpp	    if (kind == CXCursor_LabelStmt) {	    if (false && kind == CXCursor_LabelStmt) {	^e2e_safety_subset$
+call-statement-temporaries-mutator-only	clang/src/control.cpp	if (clang_getCursorKind(inner) == CXCursor_CallExpr && sequence_call(inner).has_value()) {	if (clang_getCursorKind(inner) == CXCursor_CallExpr) {	^negative_sequence_generations$
+unwinding-statement-edge	clang/src/control.cpp	        sites = statement_throwing_sites(statement);	        sites = {};	^(e2e|negative)_exceptional_flow$
+destructor-if-initializer-scope	clang/src/control.cpp	prefix.empty() ? &next : &end, head->constant};	prefix.empty() ? &end : &next, head->constant};	^(e2e_destructors|negative_destructors)$
+destructor-for-initializer-scope	clang/src/control.cpp	header.exit = &end;	(void)end; header.exit = &next;	^(e2e_destructors|negative_destructors)$
+throw-unreachable-tail	clang/src/control.cpp	kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt) {	kind == CXCursor_BreakStmt || kind == CXCursor_ContinueStmt || kind == CXCursor_CXXThrowExpr) {	^e2e_exceptional_flow$
+throw-ordinary-successor	clang/src/control.cpp	return lower_throw(strip_parens(statement), next, locals, depth);	return lower_statements(next, locals, depth + 1);	^negative_exceptional_flow$
+goto-label-expression	clang/src/control.cpp	                                  clang_isExpression(clang_getCursorKind(parts[0])) == 0)) {	                                  true)) {	^e2e_goto_statements$
+goto-label-after-terminator	clang/src/control.cpp	                           clang_getCursorKind((*from.statements)[next.index]) == CXCursor_LabelStmt);	                           false);	^e2e_goto_statements$
+loop-variable-while	clang/src/control.cpp	        const bool declares = parts.size() == 3 && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	        const bool declares = false && clang_getCursorKind(parts[0]) == CXCursor_VarDecl;	^e2e_loop_variables$
+refined-object-boundary	clang/src/control.cpp	if (!pending->empty()) {	if (false && !pending->empty()) {	^negative_refined_objects$
+fold-if-condition	clang/src/control.cpp	(inside == 1 && within_fold(start_of(parts[0]), *head));	false;	^e2e_fold_expressions$
+fold-parenthesized-statement	clang/src/control.cpp	return lower_statement_form(inner.front(), next, locals, depth + 1);	static_cast<void>(inner.front());	^e2e_fold_expressions$
+braced-argument-cleanups-statement	clang/src/control.cpp	if (effect_of(inner) != Effect::None && temporaries_destroy_silently(statement)) {	if (false) {	^e2e_braced_arguments$
+lambda-route-branches	clang/src/control.cpp	lower_condition(parts[0], arm(parts[1]), arm(parts[2]), locals, depth + 1, false, true)	lower_condition(parts[0], arm(parts[2]), arm(parts[1]), locals, depth + 1, false, true)	^e2e_lambdas$
+lambda-missing-return-refused	clang/src/control.cpp	const bool returns_nothing = result_type.kind == TypeKind::Void;	const bool returns_nothing = true;	^negative_lambdas$
+overflow-builtin-route-split	clang/src/control.cpp	        const bool routes = splits_routes(parts[0]);	        const bool routes = false;	^(e2e|negative)_overflow_builtins$
+overflow-builtin-route-leaf	clang/src/control.cpp	if (route_effects) {	if (false) {	^(e2e|negative)_overflow_builtins$
+nullable-capability-route-direction	clang/src/control.cpp	if (!tested || tested->second != holds) {	if (!tested || tested->second == holds) {	^(e2e|negative)_nullable_capabilities$
+special-member-handler-end	clang/src/control.cpp	if (from.rethrows != nullptr) {	if (false && from.rethrows != nullptr) {	^(negative_noexcept_bodies|negative_refused_twins)$

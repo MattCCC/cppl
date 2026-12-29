@@ -1,0 +1,13 @@
+float-bridge-bounds-sum	compiler/automation/src/float_bounds.cpp	return sum(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
+float-bridge-bounds-difference	compiler/automation/src/float_bounds.cpp	return difference(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
+float-bridge-bounds-product	compiler/automation/src/float_bounds.cpp	return product(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
+float-bridge-bounds-quotient	compiler/automation/src/float_bounds.cpp	return quotient(term, operands[0], operands[1], type);	return std::nullopt;	^e2e_floating_values$
+float-bridge-bounds-negation	compiler/automation/src/float_bounds.cpp	return negation(term, operands[0], type);	return std::nullopt;	^e2e_floating_values$
+float-bridge-bounds-class	compiler/automation/src/float_bounds.cpp	operation.op == k::FloatOp::IsInf ? kNotInf : kNotNan	operation.op == k::FloatOp::IsInf ? kNotNan : kNotInf	^e2e_floating_values$
+float-bridge-bounds-greater	compiler/automation/src/float_bounds.cpp	apply(kGreaterDiff, type, {operands[1], operands[0]}	apply(kGreaterDiff, type, {operands[0], operands[1]}	^e2e_floating_values$
+float-bridge-bounds-tightest	compiler/automation/src/float_bounds.cpp	const bool tighter = is_lower ? holds_lt(held, bound, type) : holds_lt(bound, held, type);	const bool tighter = is_lower ? holds_lt(bound, held, type) : holds_lt(held, bound, type);	^e2e_floating_values$
+float-bridge-bounds-strict-divisor	compiler/automation/src/float_bounds.cpp	const std::optional<Sign> divisor = strict_sign(b, *rb, type);	const std::optional<Sign> divisor = sign(b, *rb, type);	^e2e_floating_values$
+float-bridge-bounds-negative-divisor	compiler/automation/src/float_bounds.cpp	vary(positive ? kFdivLeft : kFdivLeftNeg, positive,	vary(positive ? kFdivLeftNeg : kFdivLeft, positive,	^e2e_floating_values$
+float-bridge-bounds-premise-side	compiler/automation/src/float_bounds.cpp	stated->arguments[below ? 1 : 0] != path.end) {	stated->arguments[below ? 0 : 1] != path.end) {	^e2e_floating_values$
+float-bridge-bounds-refine	compiler/automation/src/float_bounds.cpp	return premised(term, type, through_operands(term, type));	return through_operands(term, type).or_else([&] { return premised(term, type, std::nullopt); });	^e2e_floating_values$
+float-bridge-bounds-sign	compiler/automation/src/float_bounds.cpp	if (holds_le(origin, bounded.lower, type)) {	if (holds_le(bounded.lower, origin, type)) {	^e2e_floating_values$

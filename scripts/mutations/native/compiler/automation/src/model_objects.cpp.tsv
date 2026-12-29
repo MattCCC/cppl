@@ -1,0 +1,1 @@
+counterexample-other-object	compiler/automation/src/model_objects.cpp	if (answer == settles && !is_another(variable)) {	if (answer == settles && true) {	^unit_counterexample_test$

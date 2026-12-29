@@ -1,0 +1,16 @@
+int-row-types	kernel/src/int_facts.cpp	if (types.size() != 1 || !types[0].is_integer()) {	if (types.empty() || !types[0].is_integer()) {	^kernel_int_facts_test$
+int-row-supported	kernel/src/int_facts.cpp	if (!is_supported(t)) {	if (false) {	^kernel_int_facts_test$
+int-row-signed	kernel/src/int_facts.cpp	if (t.signedness == Signedness::Unsigned) {	if (t.signedness != Signedness::Unsigned) {	^kernel_int_facts_test$
+int-row-unsigned-product	kernel/src/int_facts.cpp	return all2(t, is1(p2(PrimOp::MulFits, t, p2(PrimOp::Quotient, t, var(1), var(0)), var(0))));	return all2(t, is1(p2(PrimOp::MulFits, t, p2(PrimOp::Quotient, t, var(0), var(0)), var(0))));	^kernel_int_facts_test$
+int-row-smaller	kernel/src/int_facts.cpp	return all3(t, implies(is1(p2(PrimOp::LessEqual, t, var(2), var(1))),	return all3(t, implies(is1(p2(PrimOp::Less, t, var(2), var(1))),	^kernel_int_facts_test$
+int-row-unsigned-antitone	kernel/src/int_facts.cpp	return all3(t, implies(is1(p2(PrimOp::Less, t, zero, var(1))),	return all3(t, implies(is1(p2(PrimOp::LessEqual, t, zero, var(1))),	^kernel_int_facts_test$
+int-row-quot-rem	kernel/src/int_facts.cpp	p2(PrimOp::Remainder, t, var(1), var(0))),	p2(PrimOp::Quotient, t, var(1), var(0))),	^kernel_int_facts_test$
+int-row-machine	kernel/src/int_facts.cpp	if (row < 4 && !is_machine(t)) {	if (row < 3 && !is_machine(t)) {	^kernel_int_facts_test$
+int-row-dividend-least	kernel/src/int_facts.cpp	Term::literal(t, minimum_value(t))	Term::literal(t, maximum_value(t))	^kernel_int_facts_test$
+int-row-divisor-minus-one	kernel/src/int_facts.cpp	var(0), Term::literal(t, -1)	var(0), Term::literal(t, 1)	^kernel_int_facts_test$
+int-row-toward-nonneg	kernel/src/int_facts.cpp	is1(p2(PrimOp::LessEqual, t, var(2), var(1))));	is1(p2(PrimOp::LessEqual, t, var(1), var(2))));	^kernel_int_facts_test$
+int-row-toward-nonpos	kernel/src/int_facts.cpp	is1(p2(PrimOp::LessEqual, t, var(1), var(2))));	is1(p2(PrimOp::LessEqual, t, var(2), var(1))));	^kernel_int_facts_test$
+int-row-toward-fits	kernel/src/int_facts.cpp	implies(std::move(toward), implies(is1(p2(PrimOp::MulFits, t, var(1), var(0))),	implies(std::move(toward), implies(is1(p2(PrimOp::MulFits, t, var(2), var(0))),	^kernel_int_facts_test$
+int-row-antitone-positive	kernel/src/int_facts.cpp	body = implies(is1(p2(PrimOp::Less, t, zero, var(1))),	body = implies(is1(p2(PrimOp::LessEqual, t, zero, var(1))),	^kernel_int_facts_test$
+int-row-antitone-sign	kernel/src/int_facts.cpp	return antitone(t, is1(p2(PrimOp::LessEqual, t, zero, var(2))),	return antitone(t, is1(p2(PrimOp::LessEqual, t, var(2), zero)),	^kernel_int_facts_test$
+int-row-antitone-order	kernel/src/int_facts.cpp	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(0)),	zero, var(2))), p2(PrimOp::Quotient, t, var(2), var(1)),	^kernel_int_facts_test$

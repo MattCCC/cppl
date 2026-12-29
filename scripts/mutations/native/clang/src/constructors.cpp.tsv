@@ -1,0 +1,8 @@
+virtual-initializer-complete	clang/src/constructors.cpp	!declared_final(clang_getCursorDefinition(record)))	false)	^negative_multiple_inheritance$
+constructor-abstract-call	clang/src/constructors.cpp	if (!object.has_value() || (object->receiver && object->path.empty())) {	if (false) {	^negative_constructors$
+constructor-abstract-this	clang/src/constructors.cpp	    if (kind == CXCursor_CXXThisExpr) {	    if (false) {	^negative_virtual_functions$
+constructor-member-copy	clang/src/constructors.cpp	clang_Cursor_isNull(aggregates::braced_list(member.value)) != 0 &&	false &&	^negative_constructors$
+constructor-parameter-writes	clang/src/constructors.cpp	if (source::may_write(passing)) {	if (false) {	^negative_constructors$
+constructor-transfer-fresh	clang/src/constructors.cpp	clang_Cursor_getNumArguments(owner) == 1)	clang_Cursor_getNumArguments(owner) == 2)	^scenario_classes_copies_and_moves$
+constructor-transfer-const	clang/src/constructors.cpp	(clang_isConstQualifiedType(bound) != 0) == move ||	false ||	^negative_constructors$
+constructor-parameter-byte	clang/src/constructors.cpp	clang_Type_getSizeOf(designated) > 1 &&	clang_Type_getSizeOf(designated) > 0 &&	^negative_constructors$

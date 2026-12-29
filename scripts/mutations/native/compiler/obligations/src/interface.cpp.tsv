@@ -1,0 +1,20 @@
+memory-use-export	compiler/obligations/src/interface.cpp	for (const auto& use : claim.memory_uses) {	for (const auto& use : claim.memory_uses) { if (!use.name.empty()) continue;	^e2e_trusted_assumptions$
+runtime-check-exported	compiler/obligations/src/interface.cpp	entry.runtime.push_back(artifact::RuntimeCheck{	(void)(artifact::RuntimeCheck{	^e2e_runtime_validation$
+runtime-check-carried-on	compiler/obligations/src/interface.cpp	entry.runtime.insert(entry.runtime.end(), imported.runtime.begin(), imported.runtime.end());	(void)imported.runtime;	^e2e_runtime_validation$
+validation-owner-export	compiler/obligations/src/interface.cpp	check.owner, check.offset});	claim.symbol, check.offset});	^e2e_runtime_validation$
+xtu-canonical-signature	compiler/obligations/src/interface.cpp	hasher.update_field(function.interface_type->to_hex());	hasher.update_field("one");	^unit_cross_unit_contracts_test$
+xtu-canonical-missing	compiler/obligations/src/interface.cpp	if (!function.interface_type)	if (!function.interface_type) { return Statement{}; } else if (false)	^unit_cross_unit_contracts_test$
+xtu-models-known-by-name	compiler/obligations/src/interface.cpp	known.identity == model.identity && known.name == model.name	known.identity == model.identity	^negative_cross_tu$
+xtu-pure-identity-transitive	compiler/obligations/src/interface.cpp	for (std::size_t position = 0; position < order_.size(); ++position) {	for (std::size_t position = 0, reached = order_.size(); position < reached; ++position) {	^negative_cross_tu$
+xtu-measure-as-request	compiler/obligations/src/interface.cpp	if (measures == Measures::Requested) {	if (false) {	^negative_cross_tu$|^unit_cross_unit_contracts_test$
+xtu-termination-request-identified	compiler/obligations/src/interface.cpp	hasher.update_u8(contract.measures.empty() ? 0 : 1);	hasher.update_u8(0);	^negative_cross_tu$|^unit_cross_unit_contracts_test$
+xtu-models-exported	compiler/obligations/src/interface.cpp	entry.models.push_back(library_model(dependency.model));	(void)dependency;	^e2e_containers$|^unit_cross_unit_contracts_test$
+xtu-models-carried	compiler/obligations/src/interface.cpp	entry.models.insert(entry.models.end(), imported.models.begin(), imported.models.end());	(void)imported.models;	^e2e_containers$|^unit_cross_unit_contracts_test$
+xtu-laws-exported	compiler/obligations/src/interface.cpp	for (const TrustedPremise& premise : claim.premises) {	for (const TrustedPremise& premise : std::vector<TrustedPremise>{}) {	^e2e_cross_tu$
+xtu-unsafe-exported	compiler/obligations/src/interface.cpp	for (const UnsafeDependency& dependency : claim.unsafe) {	for (const UnsafeDependency& dependency : std::vector<UnsafeDependency>{}) {	^e2e_cross_tu$
+xtu-laws-carried	compiler/obligations/src/interface.cpp	entry.premises.insert(entry.premises.end(), imported.premises.begin(), imported.premises.end());	(void)imported.premises;	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
+xtu-unsafe-carried	compiler/obligations/src/interface.cpp	entry.unsafe.insert(entry.unsafe.end(), imported.unsafe.begin(), imported.unsafe.end());	(void)imported.unsafe;	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
+xtu-dependency-exported	compiler/obligations/src/interface.cpp	entry.depends.push_back(artifact::Dependency{imported.symbol, imported.entry});	(void)imported.entry;	^e2e_cross_tu$|^unit_cross_unit_contracts_test$
+xtu-dependencies-carried	compiler/obligations/src/interface.cpp	entry.depends.insert(entry.depends.end(), imported.depends.begin(), imported.depends.end());	(void)imported.depends;	^unit_cross_unit_contracts_test$
+pure-guard-identity	compiler/obligations/src/interface.cpp	proposition(guard->precondition);	(void)guard;	^negative_cross_tu$
+float-bridge-interface-export	compiler/obligations/src/interface.cpp	        if (claim.floating_environment.has_value()) {	        if (false && claim.floating_environment.has_value()) {	^e2e_floating_values$

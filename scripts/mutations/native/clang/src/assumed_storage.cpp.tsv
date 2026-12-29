@@ -1,0 +1,7 @@
+assumed-storage-restrict-body	clang/src/assumed_storage.cpp	if (restrict_qualified(declaration)) {	if (false && restrict_qualified(declaration)) {	^negative_assumed_storage$
+assumed-storage-better-alignment	clang/src/assumed_storage.cpp	return own > 0 && clang_Type_getAlignOf(designated) > own;	return own < 0 && clang_Type_getAlignOf(designated) > own;	^negative_assumed_storage$
+assumed-storage-any-other-alignment	clang/src/assumed_storage.cpp	return own > 0 && clang_Type_getAlignOf(designated) > own;	return own > 0 && clang_Type_getAlignOf(designated) != own;	^negative_assumed_storage$
+assumed-storage-template-argument	clang/src/assumed_storage.cpp	if (better_aligned(argument)) {	if (false && better_aligned(argument)) {	^negative_assumed_storage$
+assumed-storage-align-value-alias	clang/src/assumed_storage.cpp	        if (has_attribute(declaration, "align_value")) {	        if (false && has_attribute(declaration, "align_value")) {	^negative_assumed_storage$
+assumed-storage-in-an-unsafe-block	clang/src/assumed_storage.cpp	if (unsafe_marker_of(cursor, *scan.prefix).has_value()) {	if (false && unsafe_marker_of(cursor, *scan.prefix).has_value()) {	^negative_assumed_storage$
+assumed-storage-not-deduced	clang/src/assumed_storage.cpp	designated.kind != CXType_Invalid && clang_equalTypes(designated, type) == 0	designated.kind != CXType_Invalid	^e2e_lambda_statements$

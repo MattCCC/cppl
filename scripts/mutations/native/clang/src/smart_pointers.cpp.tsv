@@ -1,0 +1,6 @@
+owner-input-dereference	clang/src/smart_pointers.cpp	checked.node = InitializedRead{{std::move(present), std::move(payload)}};	checked.node = std::move(payload.node);	^negative_standard_library$
+owner-input-identity	clang/src/smart_pointers.cpp	return clang_equalCursors(call->receiver, bound.first);	return clang_equalCursors(call->receiver, bound.first) || bound.second == 0;	^negative_standard_library$
+owner-cast-consumption	clang/src/smart_pointers.cpp	from.allocation.reset();	if (!named_reference_source(strip_parens(argument))) from.allocation.reset();	^negative_standard_library$
+stdlib-owner-move	clang/src/smart_pointers.cpp	if (consumes)	if (false && consumes)	^negative_standard_library$
+stdlib-owner-reset	clang/src/smart_pointers.cpp	owner.allocation.reset();	(void)owner;	^negative_standard_library$
+stdlib-owner-lock	clang/src/smart_pointers.cpp	if (strong_count(state, *weak) > 0)	if (strong_count(state, *weak) == 0)	^e2e_standard_library$

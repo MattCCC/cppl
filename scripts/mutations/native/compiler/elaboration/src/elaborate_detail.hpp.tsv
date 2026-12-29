@@ -1,0 +1,1 @@
+conjoined-capability-postcondition	compiler/elaboration/src/elaborate_detail.hpp	if (function != nullptr && !capabilities_read_apart && conjoins_capabilities(*function)) {	if (false && !capabilities_read_apart) {	^negative_containers$

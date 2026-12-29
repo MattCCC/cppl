@@ -1,0 +1,8 @@
+resource-unmodeled-statement-refused	clang/src/resource_lowering.cpp	    return std::unexpected(resource_unmodeled(statement, "statement"));	    return {};	^unit_resource_program_test$
+resource-scope-end-on-exit	clang/src/resource_lowering.cpp	        if (Done left = leave_scopes(keep, at); !left) {	        if (Done left = ((void)at, Done{}); !left) {	^unit_resource_program_test$
+resource-jump-ends-scopes	clang/src/resource_lowering.cpp	    const std::size_t scopes = loops_.back().scopes;	    const std::size_t scopes = state_.scopes.size();	^unit_resource_program_test$
+resource-join-version	clang/src/resource_lowering.cpp	        if (!agree) {	        if (false && !agree) {	^unit_resource_program_test$
+resource-loop-head-versions	clang/src/resource_lowering.cpp	    for (Live& live : state_.live) {	    for (Live& live : std::vector<Live>{}) {	^unit_resource_program_test$
+resource-fall-off-refused	clang/src/resource_lowering.cpp	if (reachable() && returns_value_ && !main) {	if (false && reachable() && returns_value_ && !main) {	^unit_resource_program_test$
+resource-not-automatic-refused	clang/src/resource_lowering.cpp	    if ((storage != CX_SC_None && storage != CX_SC_Auto) || clang_getCursorTLSKind(variable) != CXTLS_None) {	    if (false && ((storage != CX_SC_None && storage != CX_SC_Auto) || clang_getCursorTLSKind(variable) != CXTLS_None)) {	^unit_resource_program_test$
+resource-proof-only-declaration-refused	clang/src/resource_lowering.cpp	    if (!prefix_.empty() && name.starts_with(prefix_)) {	    if (false && !prefix_.empty() && name.starts_with(prefix_)) {	^unit_resource_program_test$

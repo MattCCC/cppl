@@ -1,0 +1,3 @@
+constant-startup-order	clang/src/constants.cpp	if (!initialized_before(named)) {	if (false && !initialized_before(named)) {	^(negative_global_constants|negative_static_storage)$
+constant-initializer-validation	clang/src/constants.cpp	if (const std::optional<std::string> refused = refusal(initializer, remaining, 0)) {	if (const std::optional<std::string> refused = refusal(initializer, remaining, 0); false && refused) {	^(negative_global_constants|negative_static_storage)$
+constant-read-non-integral	clang/src/constants.cpp	if ((kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	if (false && (kind < CXType_Bool || kind > CXType_Int128) && kind != CXType_Enum) {	^(negative_global_constants|negative_static_storage)$

@@ -1,0 +1,20 @@
+module-export-discovery	clang/src/collect.cpp	current.exports = true;	current.exports = false;	^e2e_named_modules$
+module-import-visible	clang/src/collect.cpp	*current.imports = true;	*current.imports = false;	^negative_module_exports$
+instantiation-is-no-storage	clang/src/collect.cpp	if (kind == CXCursor_VarDecl && !generated_name(cursor, *collector.selection))	if (kind == CXCursor_VarDecl)	^negative_bracketed_declarators$
+split-helper-is-no-function	clang/src/collect.cpp	(kind != CXCursor_FunctionDecl || clang_Cursor_getNumTemplateArguments(cursor) <= 0)	clang_Cursor_getNumTemplateArguments(cursor) <= 0	^e2e_case_split$
+asserting-attribute-redeclaration	clang/src/collect.cpp	verified.push_back(clang_getCanonicalCursor(declaration));	verified.push_back(declaration);	^negative_verified_functions$
+asserting-attribute-own-text	clang/src/collect.cpp	&& clang_File_isEqual(file, own) == 0;	&& clang_File_isEqual(file, own) == 0 && false;	^unit_resource_hardening_test$
+template-argument-default-refinement	clang/src/collect.cpp	if (auto by_default = defaulted(named)) {	if (auto by_default = std::optional<RefinedTemplateArgument>{}) {	^negative_refinement_types$
+template-argument-decltype-refinement	clang/src/collect.cpp	if (kind == CXCursor_DeclRefExpr && user_template.has_value()) {	if (false && kind == CXCursor_DeclRefExpr && user_template.has_value()) {	^negative_refinement_types$
+declaration-name-contract-owner	clang/src/collect.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^unit_declaration_names_test$|^e2e_declaration_names$
+explicit-specialization-named	clang/src/collect.cpp	    if (explicit_specialization(referenced, *primary, collector)) {	    if (false) {	^unit_specialization_kinds_test$|^negative_specialization_arguments$
+explicit-specialization-written	clang/src/collect.cpp	return clang_equalCursors(clang_getCanonicalCursor(function), canonical) != 0;	return clang_equalCursors(clang_getCanonicalCursor(function), canonical) != 0 || true;	^unit_specialization_kinds_test$
+template-argument-refinement-use-site	clang/src/collect.cpp	collector.refused_arguments.emplace_back(refined_template_argument_refusal(*refined), cursor);	(void)refined;	^negative_refinement_types$
+template-argument-refinement-through-alias	clang/src/collect.cpp	if (auto hidden = refined_template_argument(named, selection, depth + 1)) {	if (auto hidden = std::optional<RefinedTemplateArgument>{}) {	^negative_refinement_types$
+validation-source-alias	clang/src/collect.cpp	denotes(site.type_use, site.alias_declaration, CXCursor_TypeAliasDecl) &&	true &&	^negative_runtime_validation$
+validation-validator-binding	clang/src/collect.cpp	denotes(site.function_use, site.function_declaration, CXCursor_FunctionDecl))	true)	^unit_abi_snapshot_test$
+validation-local-boolean	clang/src/collect.cpp	if (clang_getCanonicalType(clang_getCursorType(cursor)).kind != CXType_Bool)	if (clang_getCanonicalType(clang_getCursorType(cursor)).kind == CXType_Void)	^negative_runtime_validation_matrix$
+validation-if-init	clang/src/collect.cpp	(!head->separator || start.offset > *head->separator)	true	^negative_runtime_validation_matrix$
+validation-for-increment	clang/src/collect.cpp	operand(*parts->condition);	operand(parts->increment.value_or(*parts->condition));	^negative_runtime_validation_matrix$
+validation-unevaluated	clang/src/collect.cpp	kind == CXCursor_UnaryExpr || kind == CXCursor_CXXTypeidExpr ||	kind == CXCursor_CXXTypeidExpr ||	^negative_runtime_validation_matrix$
+pack-argument-elements	clang/src/collect.cpp	argument.spelling = (**printed)[position];	argument.spelling = std::to_string(index);	^e2e_fold_expressions$

@@ -1,0 +1,6 @@
+library-entity-product-comparison	clang/src/product_comparison.cpp	!library_entity(callee) || clang_Cursor_getNumArguments(callee) != 2	clang_Cursor_getNumArguments(callee) != 2	^negative_own_specializations$
+library-order-scalar	clang/src/product_comparison.cpp	before.node = Binary{BinaryOp::Less, {first, second}};	before.node = Binary{BinaryOp::Greater, {first, second}};	^scenario_library_products_and_results$
+library-order-lexicographic	clang/src/product_comparison.cpp	logical(BinaryOp::And, std::move(made.equal[index]), std::move(before))	logical(BinaryOp::Or, std::move(made.equal[index]), std::move(before))	^scenario_library_products_and_results$
+library-order-optional	clang/src/product_comparison.cpp	logical(BinaryOp::And, component_of(right, 0),	logical(BinaryOp::And, component_of(left, 0),	^scenario_library_sums$
+library-order-complement	clang/src/product_comparison.cpp	comparison.order == BinaryOp::LessEqual || comparison.order == BinaryOp::GreaterEqual	comparison.order == BinaryOp::GreaterEqual	^negative_library_members$
+container-empty-comparison	clang/src/product_comparison.cpp	return boolean_literal(comparison.equality, cursor);	return boolean_literal(!comparison.equality, cursor);	^e2e_containers$

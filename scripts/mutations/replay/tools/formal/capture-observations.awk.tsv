@@ -1,0 +1,1 @@
+replay-skipped-identity	tools/formal/capture-observations.awk	name == "\"\"" || !quoted_names(name, 1)	name == "\"\""	^formal_capture_ledgers$

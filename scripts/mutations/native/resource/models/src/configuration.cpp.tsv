@@ -1,0 +1,10 @@
+cpp26-model-binding	resource/models/src/configuration.cpp	return Standard::Cxx26;	return Standard::Cxx23;	^unit_resource_models_test$
+cpp26-model-range	resource/models/src/configuration.cpp	if (value == 202400U) {	if (value >= 202400U) {	^unit_resource_models_test$
+stdlib-libcxx-abi	resource/models/src/configuration.cpp	if (macros.libcpp_abi_version != std::optional<std::string>("1")) {	if (macros.libcpp_abi_version == std::optional<std::string>("1")) {	^negative_standard_library$
+stdlib-libcxx-family	resource/models/src/configuration.cpp	if (!macros.libcpp_version || macros.glibcxx_release || macros.msvc_stl_version)	if (!macros.libcpp_version || macros.msvc_stl_version)	^negative_standard_library$
+library-model-standard	resource/models/src/configuration.cpp	const std::optional<std::uint32_t> value = cplusplus.has_value() ? decimal(*cplusplus) : std::nullopt;	const std::optional<std::uint32_t> value = std::optional<std::uint32_t>(201703U);	^unit_resource_models_test$
+library-model-release-bounds	resource/models/src/configuration.cpp	!release.has_value() || *release < oldest || *release > newest	!release.has_value() || oldest > newest	^unit_resource_models_test$
+library-model-two-libraries	resource/models/src/configuration.cpp	if (gnu && llvm) {	if (false) {	^unit_resource_models_test$
+library-model-debug-mode	resource/models/src/configuration.cpp	if (macros.glibcxx_debug.has_value()) {	if (false) {	^unit_resource_models_test$
+library-model-string-abi	resource/models/src/configuration.cpp	if (macros.glibcxx_cxx11_abi != std::optional<std::string>("1")) {	if (false) {	^unit_resource_models_test$
+library-model-stable-abi	resource/models/src/configuration.cpp	if (macros.libcpp_abi_version != std::optional<std::string>("1")) {	if (false) {	^unit_resource_models_test$

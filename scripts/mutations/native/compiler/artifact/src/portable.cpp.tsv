@@ -1,0 +1,3 @@
+typed-law-portable	compiler/artifact/src/portable.cpp	digest.update_field(entry.schema);	digest.update_field(entry.origin);	^unit_evidence_test$
+proof-cache-write-limit	compiler/artifact/src/portable.cpp	writer.limit = std::min(limit, kMaxEvidenceBytes);	writer.limit = std::max(limit, kMaxEvidenceBytes);	^unit_proof_cache_test$
+portable-canonical	compiler/artifact/src/portable.cpp	if (!expected.has_value() || *expected != text) {	if (!expected.has_value()) {	^(unit_proof_cache_test|e2e_law_exchange)$

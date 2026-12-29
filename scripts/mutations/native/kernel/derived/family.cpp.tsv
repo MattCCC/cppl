@@ -1,0 +1,13 @@
+family-open-retain	kernel/derived/family.cpp	scope == Scope::OpenMember && deferred.any()	scope == Scope::OpenMember && deferred.none()	^kernel_definitions_test$
+family-open-convert	kernel/derived/family.cpp	node.op == PrimOp::Convert	node.op == PrimOp::Not	^kernel_definitions_test$
+family-checked-scope	kernel/derived/family.cpp	scope != Scope::Checked && actual.error()	scope != Scope::OpenDomain && actual.error()	^kernel_definitions_test$
+family-open-domain	kernel/derived/family.cpp	result.domain = std::move(*condition);	result.domain = Proposition::falsity();	^kernel_definitions_test$
+family-cumulative-work	kernel/derived/family.cpp	auto work = std::size_t{1} << 23;	auto work = std::size_t{1} << 26;	^kernel_definitions_test$
+family-index-arity	kernel/derived/family.cpp	indices.size() != parameters.size() - 1	false	^kernel_definitions_test$
+family-arity-limit	kernel/derived/family.cpp	constexpr std::size_t kMaxParameters = 33;	constexpr std::size_t kMaxParameters = 34;	^kernel_definitions_test$
+family-member-arity	kernel/derived/family.cpp	arguments.size() != parameters.size()	false	^kernel_definitions_test$
+family-index-type	kernel/derived/family.cpp	if (*actual != parameters[i])	if (false && *actual != parameters[i])	^kernel_definitions_test$
+family-declaration-scope	kernel/derived/family.cpp	identity, {}); !formed)	identity, {}); false && !formed)	^kernel_definitions_test$
+family-binder-depth	kernel/derived/family.cpp	instance = instantiate(instance, argument, depth);	instance = instantiate(instance, argument, depth == 0 ? 0 : depth - 1);	^kernel_definitions_test$
+family-output-budget	kernel/derived/family.cpp	remaining = kMaxNodes / nodes;	remaining = kMaxNodes / (nodes > 0 ? 1U : 2U);	^kernel_definitions_test$
+family-depth	kernel/derived/family.cpp	constexpr unsigned kMaxDepth = 256;	constexpr unsigned kMaxDepth = 512;	^kernel_definitions_test$

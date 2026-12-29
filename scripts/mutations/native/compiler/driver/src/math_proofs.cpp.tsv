@@ -1,0 +1,33 @@
+law-proof-evidence-goal	compiler/driver/src/math_proofs.cpp	while (conclusion != reading.statement.parts.at(2)) {	while (false) {	^(e2e_typed_laws|e2e_math_proof_bindings)$
+law-proof-fresh-name	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law,	static_cast<void>(bound); check(!name.empty(), law,	^e2e_typed_laws$
+math-binding-term-domain	compiler/driver/src/math_proofs.cpp	check(reading.types.at(i) == result.parts[0], law,	check(true || reading.types.at(i) == result.parts[0], law,	^e2e_math_proof_bindings$
+math-binding-named-witness	compiler/driver/src/math_proofs.cpp	if (!premises.at(i).name.empty() && facts.parts[i] == condition)	if (facts.parts[i] == condition)	^e2e_math_proof_bindings$
+math-binding-case-witness	compiler/driver/src/math_proofs.cpp	if (cases[i] == condition)	if (false && cases[i] == condition)	^e2e_math_proof_bindings$
+math-value-type-checked	compiler/driver/src/math_proofs.cpp	check(reading.types.at(0) == reading.sorts.at(0), law,	check(true || reading.types.at(0) == reading.sorts.at(0), law,	^e2e_math_value_bindings$
+math-value-capture-avoided	compiler/driver/src/math_proofs.cpp	if (uses(value, binder))	if (false && uses(value, binder))	^e2e_math_value_bindings$
+math-value-name-fresh	compiler/driver/src/math_proofs.cpp	std::ranges::any_of(definitions, [&](const auto& definition) { return definition.first == name; });	false;	^e2e_math_value_bindings$
+math-value-annotation-kind	compiler/driver/src/math_proofs.cpp	(**binder)[0].text == (applied ? "@Family" : "@Type");	true;	^e2e_math_value_bindings$
+math-value-scope-ended	compiler/driver/src/math_proofs.cpp	definitions.erase(definitions.begin() + static_cast<std::ptrdiff_t>(mark), definitions.end());	(void)mark;	^e2e_math_value_bindings$
+math-binding-guard-witness	compiler/driver/src/math_proofs.cpp	if (guards[i] == condition)	if (false && guards[i] == condition)	^e2e_math_proof_bindings$
+math-binding-guard-negated	compiler/driver/src/math_proofs.cpp	const N guard = n.tag != "or" ? first	const N guard = true ? first	^e2e_math_proof_bindings$
+math-instance-fallback	compiler/driver/src/math_proofs.cpp	return instantiated(frame, *index, arguments, std::move(whole), *antecedents == 0, range);	return std::nullopt;	^e2e_math_proof_induction$
+math-instance-restated	compiler/driver/src/math_proofs.cpp	restated.apply(whole);	(void)restated;	^e2e_math_proof_induction$
+math-instance-within	compiler/driver/src/math_proofs.cpp	(n.tag == "imp" || n.tag == "within" || n.tag == "and" || n.tag == "or")) {	(n.tag == "imp" || n.tag == "and" || n.tag == "or")) {	^e2e_collection_terms$
+math-instance-computed	compiler/driver/src/math_proofs.cpp	if (!antecedents && !arguments.empty())	if (false && !antecedents && !arguments.empty())	^e2e_collection_terms$
+math-instance-settled	compiler/driver/src/math_proofs.cpp	settle(direct.owed);	(void)direct;	^e2e_collection_terms$
+math-rewrite-law-typed	compiler/driver/src/math_proofs.cpp	if (uses(earlier[2], binder.text))	if (false && uses(earlier[2], binder.text))	^e2e_math_proof_induction$
+math-case-automatic	compiler/driver/src/math_proofs.cpp	statement.kind = frontend::ProofStatementKind::Induction;	statement.kind = frontend::ProofStatementKind::Reflexivity;	^e2e_math_proof_induction$
+math-carriers-law-as-written	compiler/driver/src/math_proofs.cpp	return frame.goal && over_quotient ? laws.conclude	return false && frame.goal && over_quotient ? laws.conclude	^e2e_typed_quotients$
+math-carriers-law-once	compiler/driver/src/math_proofs.cpp	return frame.goal && over_quotient ? laws.conclude	return over_quotient ? laws.conclude	^e2e_typed_quotients$
+math-open-goal-location	compiler/driver/src/math_proofs.cpp	location = range.begin;	(void)range.begin;	^e2e_math_proof_grammar$
+math-qualified-evidence	compiler/driver/src/math_proofs.cpp	check(scope.empty(), law, "a qualified name is not evidence in the proof of a mathematical Law");	(void)scope;	^e2e_math_proof_grammar$
+math-let-evidence	compiler/driver/src/math_proofs.cpp	check(proved || !statement.evidence.empty(), law,	check(true, law,	^e2e_math_proof_grammar$
+math-refl-sides	compiler/driver/src/math_proofs.cpp	check((goal.tag == "eq" || goal.tag == "heq") && goal.parts.at(0) == goal.parts.at(1), law,	check(!goal.tag.empty(), law,	^e2e_math_proof_grammar$
+math-definition-arity	compiler/driver/src/math_proofs.cpp	value[0].parts.size() == out[0].parts.size(),	true,	^e2e_math_proof_grammar$
+math-name-fresh	compiler/driver/src/math_proofs.cpp	check(!name.empty() && !bound, law, "the name '" + name + "' is already bound in this proof");	check(!name.empty() || bound, law, "the name '" + name + "' is already bound in this proof");	^(e2e_math_proof_induction|negative_math_declaration_errors)$
+math-selection-body-claim	compiler/driver/src/math_proofs.cpp	if (const auto position = selected(claim, part))	if (const auto position = std::optional<std::size_t>{})	^e2e_math_selected_facts$
+math-selection-statement	compiler/driver/src/math_proofs.cpp	const auto position = proof::Body{*this, stream, law, location, obligations}.selected(sequent, range);	const std::optional<std::size_t> position{};	^e2e_math_selected_facts$
+math-cited-fact-closes	compiler/driver/src/math_proofs.cpp	if (arguments.empty()) {	if (arguments.empty() && frame.binders.empty()) {	^e2e_math_stated_equations$
+math-scope-of-a-proof	compiler/driver/src/math_proofs.cpp	detail::check_scope(node, laws.hidden);	(void)node;	^e2e_math_scopes$
+quotient-evidence-read	compiler/driver/src/math_proofs.cpp	terms.push_back(encoder.evidence_term(actual));	terms.push_back(encoder.expr(actual));	^e2e_typed_quotients$
+quotient-let-type	compiler/driver/src/math_proofs.cpp	(annotation.form == Form::Name && typed_quotient(laws, annotation.text))	false	^negative_typed_quotients$

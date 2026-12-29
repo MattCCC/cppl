@@ -1,0 +1,1 @@
+file-length-limit	cmake/ci/CheckFileLength.cmake	if(lines GREATER CPPL_FILELENGTH_LIMIT)	if(lines GREATER 1001)	^ci_filelength

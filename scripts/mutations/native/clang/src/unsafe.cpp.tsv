@@ -1,0 +1,31 @@
+unsafe-block-range-initializer	clang/src/unsafe.cpp	if (kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {	if (false && kind == CXCursor_CXXForRangeStmt && range_for_initializes(cursor)) {	^negative_head_initializers$
+unsafe-block-switch-initializer	clang/src/unsafe.cpp	if (!head.has_value() || head->separator.has_value()) {	if (!head.has_value()) {	^negative_head_initializers$
+unsafe-exit-paths	clang/src/unsafe.cpp	    for (const CXCursor exit : std::views::reverse(exits)) {	    for (const CXCursor exit : std::views::reverse(std::vector<CXCursor>{})) {	^negative_unsafe_boundary$|^negative_switch_statements$|^negative_control_effects_adversarial$
+unsafe-exit-inner-label-stays	clang/src/unsafe.cpp	    return clang_getCursorKind(label) == CXCursor_LabelStmt &&	    return false && clang_getCursorKind(label) == CXCursor_LabelStmt &&	^e2e_unsafe_exits$
+unsafe-exit-inner-break-stays	clang/src/unsafe.cpp	(kind == CXCursor_BreakStmt && breakable == 0)	(kind == CXCursor_BreakStmt)	^e2e_unsafe_exits$
+unsafe-exit-refined-record-refused	clang/src/unsafe.cpp	    if (!type.refinements.empty() && (depth > 0 || !scalar)) {	    if (false) {	^negative_unsafe_boundary$
+unsafe-exit-computed-goto-refused	clang/src/unsafe.cpp	    if (kind == CXCursor_IndirectGotoStmt) {	    if (false) {	^negative_unsafe_boundary$
+ffi-asm-jump	clang/src/unsafe.cpp	kind == CXCursor_GCCAsmStmt && clang_Cursor_isGCCAssemblyHasGoto(cursor)	false	^e2e_ffi_platform$
+ffi-asm-ms-flow	clang/src/unsafe.cpp	if (kind == CXCursor_MSAsmStmt) {	if (false) {	^e2e_ffi_platform$
+ffi-asm-rebind	clang/src/unsafe.cpp	kind == CXCursor_GCCAsmStmt && named_declarations(root).contains(clang_hashCursor(declaration))	false	^e2e_ffi_platform$
+unsafe-operator-object-rebinds	clang/src/unsafe.cpp	if (as_operator && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	if (false && rooted_in(clang_Cursor_getArgument(root, 0), declaration) &&	^negative_unsafe_boundary$
+unsafe-operator-arguments-follow-object	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = static_operator_form(root, callee) ? 1 : 0;	^negative_unsafe_boundary$
+unsafe-cast-place-rooted	clang/src/unsafe.cpp	return (is_cast(kind) || comma) && rooted_in(operands.back(), declaration, depth + 1);	return comma && rooted_in(operands.back(), declaration, depth + 1);	^negative_unsafe_boundary$
+unsafe-chosen-place-rooted	clang/src/unsafe.cpp	if (kind == CXCursor_ConditionalOperator) {	if (false) {	^negative_unsafe_boundary$
+unsafe-range-elements-rebound	clang/src/unsafe.cpp	// The elements a range `for` names by reference are those of its range.	if (kind == CXCursor_CXXForRangeStmt) return false;	^negative_unsafe_boundary$
+unsafe-decomposition-rebinds	clang/src/unsafe.cpp	if ((kind == CXCursor_VarDecl || is_decomposition(root)) && writable(root)) {	if (kind == CXCursor_VarDecl && writable(root)) {	^negative_unsafe_boundary$
+unsafe-const-binding-cast-away	clang/src/unsafe.cpp	return source::may_write(passing) || (casting && source::aliases_storage(passing));	return source::may_write(passing);	^negative_unsafe_boundary$
+unsafe-const-argument-opaque	clang/src/unsafe.cpp	const bool opaque = writes_unsafely(effects, callee);	const bool opaque = false;	^negative_unsafe_boundary$
+unsafe-function-pointer-argument	clang/src/unsafe.cpp	const bool unresolved = clang_Cursor_getNumArguments(callee) < 0;	const bool unresolved = false;	^negative_unsafe_boundary$
+unsafe-library-const-subscript-kept	clang/src/unsafe.cpp	!library_const_subscript(callee)) {	(true || !library_const_subscript(callee))) {	^negative_unsafe_callees$
+array-view-unsafe-name	clang/src/unsafe.cpp	found.insert(clang_hashCursor(clang_getCursorReferenced(*array)));	found.insert(clang_hashCursor(declaration));	^negative_containers$
+unsafe-call-keeps-elements	clang/src/unsafe.cpp	if ((reached[index] || lent) && !entry.referent.has_value()) {	if ((reached[index] || (false && lent)) && !entry.referent.has_value()) {	^negative_unsafe_reach$
+unsafe-mutable-member-written	clang/src/unsafe.cpp	!grants_write(type);	(clang_isConstQualifiedType(type) != 0 || !grants_write(type));	^negative_unsafe_reach$
+unsafe-reaches-viewed-container	clang/src/unsafe.cpp	reach(*held->views);	(void)held;	^negative_sequence_attacks$
+unsafe-reaches-whole-object	clang/src/unsafe.cpp	reach(other);	(void)other;	^negative_unsafe_reach$
+unsafe-binding-named	clang/src/unsafe.cpp	const CXCursor declaration = clang_getCursorReferenced(cursor);	const CXCursor declaration = clang_getCursorReferenced(cursor); if (decomposition_of(declaration).has_value()) return CXChildVisit_Continue;	^negative_unsafe_exits_adversarial$
+unsafe-integer-copy	clang/src/unsafe.cpp	if (!integer_copy(statement)) {	if (!integer_copy(statement) || clang_getCursorKind(statement) == CXCursor_DeclStmt) {	^scenario_unsafe_effects_block_exits$
+unsafe-local-references	clang/src/unsafe.cpp	if (!integer_copy(statement)) {	if (!integer_copy(statement) && clang_getCursorKind(statement) != CXCursor_DeclStmt) {	^scenario_unsafe_effects_block_exits$
+object-reference-unsafe	clang/src/unsafe.cpp	found.insert(clang_hashCursor(bound->access.declaration));	(void)bound;	^negative_object_references$
+unsafe-member-write-rooted	clang/src/unsafe.cpp	return !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	return access->path.empty() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	^negative_unsafe_boundary$
+unsafe-rebind-static-operator	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = as_operator ? 1 : 0;	^negative_member_forms$

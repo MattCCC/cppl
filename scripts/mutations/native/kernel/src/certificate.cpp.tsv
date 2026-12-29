@@ -1,0 +1,1 @@
+certificate-coefficient-add	kernel/src/certificate.cpp	if (!add(value, scaled)) {	if (!add(value, scaled) && false) {	^kernel_arithmetic_test$

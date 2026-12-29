@@ -1,0 +1,26 @@
+c-native-driver	compiler/driver/src/driver.cpp	arguments.insert(arguments.begin(), "--driver-mode=gcc");	(void)arguments;	^e2e_c_interop$
+c-only-interface	compiler/driver/src/driver.cpp	if (native_only && uses_verification) {	if (false && native_only && uses_verification) {	^negative_c_interop$
+cppl-warnings-silenced-by-w	compiler/driver/src/driver.cpp	if (silenced && diagnostic.severity == diagnostics::Severity::Warning) {	if (false && silenced && diagnostic.severity == diagnostics::Severity::Warning) {	^conformance_words_as_cpp$
+cppl-errors-never-silenced	compiler/driver/src/driver.cpp	diagnostic.severity == diagnostics::Severity::Warning) {	true) {	^conformance_words_as_cpp$
+xtu-provenance-interfaces-counted	compiler/driver/src/driver.cpp	summary.interfaces_imported = imported_interfaces.size();	(void)imported_interfaces;	^e2e_trust_report_json$
+trust-json-needs-a-compile	compiler/driver/src/driver.cpp	if (!options.emit_trust_report.empty() && (options.passthrough || options.inputs.empty())) {	if (false) {	^e2e_trust_report_json$
+xtu-files-read-recorded	compiler/driver/src/driver.cpp	files.insert(files.end(), read->begin(), read->end());	(void)read;	^negative_cross_tu$
+driver-sdk-target-of-a-piped-unit	compiler/driver/src/driver.cpp	outcome.target = target->effective;	(void)target->effective;	^integration_sdk_options$
+msp-every-unit-scanned	compiler/driver/src/driver.cpp	if ((summary.memory_safety.has_value() || request.record_dependencies) && !outcome.failed) {	if (false) {	^e2e_memory_safety_profile$
+msp-claim-decided	compiler/driver/src/driver.cpp	if (summary.memory_safety.has_value() && !failed) {	if (false) {	^e2e_memory_safety_profile$
+msp-link-only-command-refused	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && options.inputs.empty() && !options.positional.empty()) {	if (false) {	^e2e_memory_safety_profile$
+msp-profile-never-dropped	compiler/driver/src/driver.cpp	if (options.profile != Policy::Ordinary && (options.passthrough || !options.emit_erased_header.empty())) {	if (false) {	^e2e_memory_safety_profile$
+msp-interface-records-profile	compiler/driver/src/driver.cpp	recorded.memory_safety = std::move(*safety);	static_cast<void>(safety);	^e2e_memory_safety_profile$
+driver-handed-refused	compiler/driver/src/driver.cpp	return lost_option(input, *handed);	(void)lost_option(input, *handed);	^integration_handed_options$
+driver-handed-refused-in-text-alone	compiler/driver/src/driver.cpp	const detail::PipelineRequest::Rejection lost = lost_option(input, *handed);	const detail::PipelineRequest::Rejection lost{};	^integration_handed_options$
+driver-verbose-preprocessing	compiler/driver/src/driver.cpp	if (detail::verbose(options)) {	if (false && detail::verbose(options)) {	^negative_analysis_options$
+analysis-response-file-refused	compiler/driver/src/driver.cpp	if (response.has_value()) {	if (false) {	^negative_analysis_options$
+trust-report-only-compiled	compiler/driver/src/driver.cpp	if (result.exit_code != 0) {	if (result.exit_code != 0 && options.command != Command::TrustReport) {	^e2e_cli_commands$
+objc-other-language-verified	compiler/driver/src/driver.cpp	if (input.language == Language::Unsupported) {	if (false && input.language == Language::Unsupported) {	^negative_objective_cpp$
+objc-mixed-languages	compiler/driver/src/driver.cpp	if (languages.size() > 1) {	if (false) {	^negative_objective_cpp_interfaces$
+bind-link-validated	compiler/driver/src/driver.cpp	if (!options.passthrough && options.inputs.empty() && !options.compile_only &&	if (false && !options.passthrough && options.inputs.empty() && !options.compile_only &&	^negative_link_binding$
+objc-unit-words-unread	compiler/driver/src/driver.cpp	request.objective_c_words = reads_objective_c(input);	request.objective_c_words = false;	^e2e_objective_cpp$
+bind-library-imports-needed	compiler/driver/src/driver.cpp	if (!written || options.import_interfaces.empty()) {	if (!written) {	^negative_library_binding$
+one-step-driver	compiler/driver/src/driver.cpp	const bool one_step = detail::links_in_one_step(options);	const bool one_step = false && detail::links_in_one_step(options);	^(e2e_one_step_link|negative_one_step_link)$
+math-exchange-omitted-unit	compiler/driver/src/driver.cpp	obligations::record_exported(recorded, std::move(laws));	recorded.laws = std::move(laws.recorded);	^e2e_typed_law_exchange$
+math-exchange-warned	compiler/driver/src/driver.cpp	detail::warn_omitted_laws(outcome.laws.omitted, engine);	(void)engine;	^e2e_typed_law_exchange$

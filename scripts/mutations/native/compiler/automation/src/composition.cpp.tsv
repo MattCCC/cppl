@@ -1,0 +1,7 @@
+spend-dependency-proven	compiler/automation/src/composition.cpp	dependency.has_value() && !proven_.contains(*dependency)	false && (dependency.has_value() && !proven_.contains(*dependency))	^unit_contracts_test$
+linkage-transports-the-named-value	compiler/automation/src/composition.cpp	function.result, function.named_value, function.returned_value, function.postcondition,	function.result, function.returned_value, function.named_value, function.postcondition,	^unit_contracts_test$
+composition-nested-selection	compiler/automation/src/composition.cpp	const auto* branch = std::get_if<kernel::Prim>(local ? &local->selection.node : &value.node);	const auto* branch = std::get_if<kernel::Prim>(&value.node);	^e2e_conditions$
+composition-opens-the-local	compiler/automation/src/composition.cpp	return local ? kernel::instantiate(local->returned, arm) : arm;	return arm;	^e2e_conditional_locals$
+composition-local-motive	compiler/automation/src/composition.cpp	local ? kernel::instantiate(kernel::shift(function.postcondition, 1, 1), local->returned)	local ? function.postcondition	^e2e_conditional_locals$
+recursion-group-established-whole	compiler/automation/src/composition.cpp	} else if (std::ranges::all_of(group, proven_whole)) {	} else if (proven_whole(condition->second.contract)) {	^negative_termination$
+xtu-imported-established	compiler/automation/src/composition.cpp	    if (function.imported.has_value()) {	    if (function.imported.has_value() && false) {	^e2e_cross_tu$|^unit_cross_unit_contracts_test$

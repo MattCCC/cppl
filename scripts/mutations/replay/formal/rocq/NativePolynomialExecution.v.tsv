@@ -1,0 +1,1 @@
+replay-polynomial-terms	formal/rocq/NativePolynomialExecution.v	Definition native_default_polynomial_terms : nat := 256%nat.	Definition native_default_polynomial_terms : nat := 257%nat.	^formal_coq_resource_correspondence$

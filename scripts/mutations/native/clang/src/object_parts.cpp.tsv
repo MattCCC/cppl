@@ -1,0 +1,2 @@
+unread-instantiated-fields	clang/src/object_parts.cpp	    clang_Type_visitFields(record, collect, &parts);	    static_cast<void>(collect);	^negative_unsafe_exits_adversarial$
+unread-instantiated-bases	clang/src/object_parts.cpp	    clang_visitCXXBaseClasses(record, collect, &parts);	    static_cast<void>(record);	^negative_unsafe_exits_adversarial$

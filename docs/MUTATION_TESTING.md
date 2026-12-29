@@ -50,11 +50,21 @@ scoped build.
 
 ## 2. Writing an entry
 
-An entry is one line of five tab-separated fields in `scripts/test-mutations.sh`:
+An entry is one line of five tab-separated fields in the table of the file it
+mutates: `scripts/mutations/native/<file>.tsv`, so the entries of
+`clang/src/writes.cpp` are the lines of
+`scripts/mutations/native/clang/src/writes.cpp.tsv`. An entry of the extracted
+checker (`--coq-replay`) stands in `scripts/mutations/replay/<file>.tsv`.
 
 ```text
 name    file    before    after    ctest regex
 ```
+
+A new entry is one more line in that table, and a table is made for a file
+that has none; no other list names an entry or a table. The script refuses an
+entry that stands in the table of another file and a name used twice.
+`bash scripts/cppl-context mutations <name or file>` finds an entry without
+reading a table.
 
 - **name** is stable and says which check is broken, not how
   (`hypothesis-scope`, `trust-json-closure-flag`).
@@ -69,8 +79,8 @@ name    file    before    after    ctest regex
   enforces. It must select at least one test; an empty selection is an error in
   the experiment, not a result. Several alternatives are joined with `|`.
 
-A check spanning several lines is written in the `multiline_*` functions of the
-script instead, with the same five parts.
+A check spanning several lines is written in the `multiline_*` functions of
+`scripts/mutations/multiline.sh` instead, with the same five parts.
 
 Reformatting code an anchor names changes the anchor. The anchor is updated in
 the same commit, and the anchor check (step 1) confirms it before the commit

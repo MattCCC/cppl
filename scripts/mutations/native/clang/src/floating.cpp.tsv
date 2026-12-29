@@ -1,0 +1,6 @@
+float-bridge-literal-exponent	clang/src/floating.cpp	return sign | (static_cast<std::uint32_t>(power + 127) << 23U)	return sign | (static_cast<std::uint32_t>(power + 126) << 23U)	^e2e_floating_values$
+float-bridge-literal-subnormal	clang/src/floating.cpp	const auto shift = static_cast<unsigned>(-(power + 97));	const auto shift = static_cast<unsigned>(-(power + 98));	^e2e_floating_values$
+float-bridge-literal-sign	clang/src/floating.cpp	bits ^= std::uint64_t{1} << (type.width == 32 ? 31U : 63U);	bits ^= std::uint64_t{1} << (type.width == 32 ? 30U : 63U);	^e2e_floating_values$
+float-bridge-to-bool	clang/src/floating.cpp	return operation(at, target, FloatOperation::NotEqual, {	return operation(at, target, FloatOperation::Equal, {	^e2e_floating_forms$
+float-selection-other-arm	clang/src/floating.cpp	otherwise[index] = std::move(arms[2]);	otherwise[index] = operands[index];	^e2e_floating_selections$
+float-bridge-literal-range	clang/src/floating.cpp	if (not_finite(*encoded, type)) {	if (false && not_finite(*encoded, type)) {	^negative_floating_values$

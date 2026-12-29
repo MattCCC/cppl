@@ -1,0 +1,1 @@
+bitvector-solver-width	compiler/automation/src/bitvectors.cpp	bits + width > kInputBits	bits + width >= kInputBits	^unit_arithmetic_test$

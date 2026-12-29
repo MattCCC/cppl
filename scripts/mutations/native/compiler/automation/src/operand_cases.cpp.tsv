@@ -1,0 +1,3 @@
+quotient-zero-case	compiler/automation/src/operand_cases.cpp	offer(quotients, term);	static_cast<void>(term);	^(unit_arithmetic_test|e2e_unsigned_quotients)$
+shift-count-related	compiler/automation/src/operand_cases.cpp	counts.push_back(*next->count);	static_cast<void>(next);	^unit_bit_bounds_test$
+shift-count-premise	compiler/automation/src/operand_cases.cpp	proof = by_arithmetic(concrete, specialized);	proof = by_arithmetic(concrete);	^e2e_bit_bounds$

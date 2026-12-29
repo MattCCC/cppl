@@ -1,0 +1,16 @@
+generated-prefix-reserved	compiler/driver/src/pipeline.cpp	token.text.starts_with(projection_options.generated_prefix)	false && token.text.starts_with(projection_options.generated_prefix)	^negative_ghost_state$
+lsp-imported-contract-recorded	compiler/driver/src/pipeline.cpp	                record.imported.push_back(ImportedRecord{imported.name, imported.origin});	                (void)imported;	^lsp_interfaces_test$
+lsp-premises-through-uses	compiler/driver/src/pipeline.cpp	for (const obligations::TrustedPremise& premise : claim.premises) {	for (const obligations::TrustedPremise& premise : std::vector<obligations::TrustedPremise>{}) {	^lsp_verification_test$
+lsp-models-recorded	compiler/driver/src/pipeline.cpp	add(record.models, std::string(source::describe_model(library.model)));	(void)library;	^lsp_verification_test$
+lsp-unsafe-recorded	compiler/driver/src/pipeline.cpp	add(record.unsafe, at(block.location.file, block.location.line));	(void)block;	^lsp_verification_test$
+lsp-validations-recorded	compiler/driver/src/pipeline.cpp	add(record.validations, site.refinement + " at " + at(site.location.file, site.location.line));	(void)site;	^lsp_verification_test$
+analysis-target-compared	compiler/driver/src/pipeline.cpp	if (analyzed->unit.target != target->effective) {	if (false) {	^negative_analysis_target$
+driver-sdk-target-of-the-unit	compiler/driver/src/pipeline.cpp	outcome.target = target->effective;	(void)target->effective;	^integration_sdk_options$
+driver-runtime-named-after-source	compiler/driver/src/pipeline.cpp	request.scratch / (std::filesystem::path(request.stem).stem().string() + ".ii");	request.scratch / (request.stem + ".runtime.ii");	^integration_driver_inputs$
+analysis-override-environment-refused	compiler/driver/src/pipeline.cpp	if (const std::optional<std::string> variable = argument_editing_environment()) {	if (const std::optional<std::string> variable = (false ? argument_editing_environment() : std::nullopt)) {	^negative_analysis_options$
+float-bridge-pragma-gate	compiler/driver/src/pipeline.cpp	parse_request.floating = under_pragmas(target->floating, initial_projection.analysis);	parse_request.floating = target->floating;	^negative_floating_values$
+proof-state-accepted	compiler/driver/src/pipeline.cpp	record.proofs.back().accepted = result.verdict.is_proven() && record.written_proof == trace.name;	record.proofs.back().accepted = record.written_proof == trace.name;	^e2e_explain_proofs$
+objc-analysis-language	compiler/driver/src/pipeline.cpp	parse_request.objective_c = request.language == Language::ObjectiveCpp;	parse_request.objective_c = false;	^negative_objective_c_in_checked_code$
+objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;	const bool objective_c = request.language == Language::ObjectiveCpp;	^e2e_objective_cpp$
+bind-vague-linkage-dropped	compiler/driver/src/pipeline.cpp	return function != nullptr && function->vague_linkage;	return function != nullptr && false;	^negative_link_binding_formats$
+math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$

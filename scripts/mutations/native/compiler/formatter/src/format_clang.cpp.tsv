@@ -1,0 +1,44 @@
+format-predicate-operators-spaced	compiler/formatter/src/format_clang.cpp	"PointerAlignment: Middle, ReferenceAlignment: Middle"	"PointerAlignment: Left, ReferenceAlignment: Left"	^formatter_test$
+format-definition-connectives-whole	compiler/formatter/src/format_clang.cpp	const ConnectiveScratch connectives(masked, {source::ByteSpan{0, masked.size()}}, "||");	const ConnectiveScratch connectives(masked, {}, "||");	^formatter_test$
+format-dependent-type-braces	compiler/formatter/src/format_clang.cpp	laid_out[tokens[brace].span.offset] = '(';	static_cast<void>(laid_out);	^formatter_test$
+format-product-no-declarator	compiler/formatter/src/format_clang.cpp	text[token.span.offset] = token.is_punctuator("*") ? '%' : '^';	text[token.span.offset] = token.is_punctuator("*") ? '*' : '^';	^formatter_test$
+format-mask-no-declarator	compiler/formatter/src/format_clang.cpp	text[token.span.offset] = token.is_punctuator("*") ? '%' : '^';	text[token.span.offset] = token.is_punctuator("*") ? '%' : '&';	^formatter_test$
+format-type-stars-kept	compiler/formatter/src/format_clang.cpp	if (reads_as_declarator && in_predicate && !std::ranges::contains(kAfterType, tokens[operand].text)) {	if (reads_as_declarator && in_predicate && !kAfterType.empty()) {	^formatter_test$
+format-prefix-star-kept	compiler/formatter/src/format_clang.cpp	std::ranges::contains(kPrefixes, before.text)) {	kPrefixes.empty()) {	^formatter_test$
+format-closing-angle-brackets-kept-apart	compiler/formatter/src/format_clang.cpp	(before.ends_with('>') && after.starts_with('>'))	(before.ends_with('>') && after.starts_with(">>"))	^formatter_test$
+format-global-name-kept-off-an-angle-bracket	compiler/formatter/src/format_clang.cpp	(before.ends_with('<') && after.starts_with("::"))	(before.ends_with("<<") && after.starts_with("::"))	^formatter_test$
+format-space-between-angle-brackets-there	compiler/formatter/src/format_clang.cpp	if (edit.replacement != given && changes_white_space_alone(text, tokens, edit)) {	if ((edit.replacement != given || !given.empty()) && changes_white_space_alone(text, tokens, edit)) {	^formatter_test$
+format-string-literals-as-written	compiler/formatter/src/format_clang.cpp	BreakStringLiterals: false, EnumTrailingComma	EnumTrailingComma	^formatter_test$
+format-enumerators-commas-as-written	compiler/formatter/src/format_clang.cpp	EnumTrailingComma: Leave, FixNamespaceComments	FixNamespaceComments	^formatter_test$
+format-namespace-comments-as-written	compiler/formatter/src/format_clang.cpp	FixNamespaceComments: false, InsertBraces	InsertBraces	^formatter_test$
+format-no-braces-written	compiler/formatter/src/format_clang.cpp	FixNamespaceComments: false, InsertBraces: false, "	FixNamespaceComments: false, "	^formatter_test$
+format-integer-separators-as-written	compiler/formatter/src/format_clang.cpp	"IntegerLiteralSeparator: {Binary: 0, Decimal: 0, Hex: 0}, "	""	^formatter_test$
+format-literals-case-as-written	compiler/formatter/src/format_clang.cpp	"NumericLiteralCase: {ExponentLetter: Leave, HexDigit: Leave, Prefix: Leave, Suffix: Leave}, "	""	^formatter_test$
+format-qualifiers-as-written	compiler/formatter/src/format_clang.cpp	QualifierAlignment: Leave, ReflowComments	ReflowComments	^formatter_test$
+format-comments-as-written	compiler/formatter/src/format_clang.cpp	ReflowComments: IndentOnly, RemoveBracesLLVM	RemoveBracesLLVM	^formatter_test$
+format-no-braces-dropped	compiler/formatter/src/format_clang.cpp	RemoveBracesLLVM: false, RemoveParentheses	RemoveParentheses	^formatter_test$
+format-no-parentheses-dropped	compiler/formatter/src/format_clang.cpp	RemoveBracesLLVM: false, RemoveParentheses: Leave, "	RemoveBracesLLVM: false, "	^formatter_test$
+format-no-semicolons-dropped	compiler/formatter/src/format_clang.cpp	RemoveSemicolon: false, SortIncludes	SortIncludes	^formatter_test$
+format-includes-as-written	compiler/formatter/src/format_clang.cpp	SortIncludes: Never, SortUsingDeclarations	SortUsingDeclarations	^formatter_test$
+format-using-declarations-as-written	compiler/formatter/src/format_clang.cpp	SortIncludes: Never, SortUsingDeclarations: Never, "	SortIncludes: Never, "	^formatter_test$
+format-comment-prefixes-as-written	compiler/formatter/src/format_clang.cpp	"SpacesInLineCommentPrefix: {Minimum: 0, Maximum: -1}"	"DisableFormat: false"	^formatter_test$
+format-line-ends-of-the-document	compiler/formatter/src/format_clang.cpp	"LineEnding: LF"	"DisableFormat: false"	^formatter_test$
+format-answers-keep-tokens	compiler/formatter/src/format_clang.cpp	return (token == tokens.end() || token->offset >= edit.span.end()) &&	return (token == tokens.end() || token->offset >= edit.span.end() || true) &&	^formatter_test$
+format-answers-keep-characters	compiler/formatter/src/format_clang.cpp	without_white_space(edit.replacement);	without_white_space(text.substr(edit.span.offset, edit.span.length));	^formatter_test$
+format-answers-keep-a-directives-tokens	compiler/formatter/src/format_clang.cpp	directive.span.offset + begin + token.span.offset, token.span.length}	directive.span.offset + begin + token.span.offset, 0 * token.span.length}	^formatter_test$
+format-answers-take-a-backslash	compiler/formatter/src/format_clang.cpp	std::erase_if(spans, [&](const source::ByteSpan& span) { return text.substr(	std::erase_if(spans, [&](const source::ByteSpan& span) { return false && text.substr(	^formatter_test$
+format-answers-continue-a-line	compiler/formatter/src/format_clang.cpp	const bool continues = next != std::string_view::npos && text[next] == '\n';	const bool continues = false && next != std::string_view::npos && text[next] == '\n';	^formatter_test$
+format-answers-within-the-text	compiler/formatter/src/format_clang.cpp	if (edit.span.offset > text.size() || edit.span.length > text.size() - edit.span.offset) {	if (edit.span.offset > text.size() + 1) {	^formatter_test$
+format-style-cannot-be-read	compiler/formatter/src/format_clang.cpp	style = style_of(style_config, tool, source);	style = style_of(style_config, tool, source).value_or(std::string{kCanonicalStyle});	^formatter_test$
+format-style-with-what-it-inherits	compiler/formatter/src/format_clang.cpp	style = style_of(style_config, tool, source);	style = style_config == tool ? style_of(style_config, tool, source) : read_file(style_config);	^formatter_test$
+format-definition-measured-by-its-first-line	compiler/formatter/src/format_clang.cpp	std::string line(std::min(text.find('\n', span.offset), last) - span.offset, 'x');	std::string line(1, 'x');	^formatter_test$
+format-equals-joined-to-a-type	compiler/formatter/src/format_clang.cpp	joined = frontend::joined_equals(tokens, index)) {	joined = frontend::joined_equals(tokens, index + tokens.size())) {	^formatter_test$
+format-word-stands-for-where	compiler/formatter/src/format_clang.cpp	copy.replace(span.offset, span.length, std::string(span.length - 1, 'x') + ';');	copy.replace(span.offset, span.length, std::string(span.length - 1, ' ') + ';');	^formatter_test$
+format-loop-stands-for-a-split	compiler/formatter/src/format_clang.cpp	copy.replace(span.offset, kLoop.size(), kLoop);	copy.replace(span.offset, 0, kLoop, 0, 0);	^formatter_test$
+format-assignment-stands-for-a-binding	compiler/formatter/src/format_clang.cpp	fill(span.offset, detail::gap_begin(text, comments, last), 'x');	fill(span.offset, detail::gap_begin(text, comments, last), ' ');	^formatter_test$
+format-comment-beside-a-bindings-name	compiler/formatter/src/format_clang.cpp	if (detail::spans_overlap(comment, span)) {	if (false && detail::spans_overlap(comment, span)) {	^formatter_test$
+format-whitespace-beside-a-statement	compiler/formatter/src/format_clang.cpp	return excluded || (!in_range && !beside);	return excluded || (!in_range && (!beside || true));	^formatter_test$
+format-name-as-wide-as-its-last-line	compiler/formatter/src/format_clang.cpp	fill(line > span.offset ? behind : span.offset, last, 'x');	fill(behind > last ? behind : span.offset, last, 'x');	^formatter_test$
+format-mem-initializers-below-no-empty-line	compiler/formatter/src/format_clang.cpp	copy.replace(span.offset, span.length, std::string(span.length, ' '));	fill(span.offset, span.end(), ' ');	^formatter_test$
+format-comments-by-a-constructors-brace	compiler/formatter/src/format_clang.cpp	copy.replace(last - 1, 2, "{}");	static_cast<void>(last);	^formatter_test$
+format-comment-before-a-constructors-brace	compiler/formatter/src/format_clang.cpp	if (std::string_view(copy).substr(span.offset, span.length).ends_with("  ")) {	if (span.length > 0) {	^formatter_test$
