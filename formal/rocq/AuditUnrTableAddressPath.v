@@ -1,0 +1,15 @@
+From CppL Require NativeUnrTableAddressPath.
+Print Assumptions NativeUnrTableAddressPath.find_held
+  NativeUnrTableAddressPath.same_root
+  NativeUnrTableAddressPath.end_spares
+  NativeUnrTableAddressPath.vacate_spares
+  NativeUnrTableAddressPath.moved_spares
+  NativeUnrTableAddressPath.affects_terms
+  NativeUnrTableAddressPath.client_spares
+  NativeUnrTableAddressPath.commit_spares
+  NativeUnrTableAddressPath.entry_step
+  NativeUnrTableAddressPath.address_path
+  NativeUnrTableAddressPath.address_outside
+  NativeUnrTableAddressPath.builder_field_stays
+  NativeUnrTableAddressPath.builder_slots
+  NativeUnrTableAddressPath.active_builder.

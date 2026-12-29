@@ -5,6 +5,7 @@ Print Assumptions NativeUnrTableDonors.place_paths
   NativeUnrTableDonors.placed_shape
   NativeUnrTableDonors.begin_shape
   NativeUnrTableDonors.moved_shape
+  NativeUnrTableDonors.prepared_headers
   NativeUnrTableDonors.prepared_shape
   NativeUnrTableDonors.event_shape
   NativeUnrTableDonors.committed_shape

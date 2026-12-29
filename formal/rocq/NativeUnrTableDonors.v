@@ -90,15 +90,20 @@ Proof.
     intros p slot Hit. apply Shape with slot. apply filter_In in Hit. exact (proj1 Hit).
 Qed.
 
-Lemma prepared_shape : forall u v t, prepare u v = Some t -> shaped (fst u) -> shaped t.
+Lemma prepared_headers : forall u v t, prepare u v = Some t -> headers t = headers (fst u).
 Proof.
-  intros u v t Prepared Prev. unfold prepare in Prepared.
+  intros * Prepared. unfold prepare in Prepared.
   destruct (copying u v) as [[[[[E src] p] x] ds]|];[|now injection Prepared as <-].
   destruct (source_spot _ _ _ _) as [[h l]|];[|discriminate].
   unfold NativeUnrTableCopyRun.copied,NativeUnrTableCopyRun.taken in Prepared.
   repeat match type of Prepared with
   | context [match ?a with _ => _ end] => destruct a;try discriminate
-  end;injection Prepared as <-;exact Prev.
+  end;injection Prepared as <-;reflexivity.
+Qed.
+
+Lemma prepared_shape : forall u v t, prepare u v = Some t -> shaped (fst u) -> shaped t.
+Proof.
+  intros * Prepared Before. unfold shaped. now rewrite (prepared_headers _ _ _ Prepared).
 Qed.
 
 Lemma event_shape : forall r p e, shaped r -> shaped (client_event r p e).
