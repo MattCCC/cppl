@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTableHeaderFrame.
+Print Assumptions NativeUnrTableHeaderFrame.map_extended
+  NativeUnrTableHeaderFrame.table_extended
+  NativeUnrTableHeaderFrame.terms_extended
+  NativeUnrTableHeaderFrame.cache_extended
+  NativeUnrTableHeaderFrame.inserted_extended
+  NativeUnrTableHeaderFrame.expression_root
+  NativeUnrTableHeaderFrame.header_older
+  NativeUnrTableHeaderFrame.space_older
+  NativeUnrTableHeaderFrame.linked_extended
+  NativeUnrTableHeaderFrame.copy_extended
+  NativeUnrTableHeaderFrame.prior_operands
+  NativeUnrTableHeaderFrame.declaration_frame.

@@ -85,13 +85,14 @@ Proof.
     injection Step as <- <- <-;repeat split;reflexivity.
 Qed.
 
-Lemma begin_committed : forall R b site a rs u n E tau val k K own h e t w,
+Lemma begin_committed : forall R pending b site a rs u n E tau val k K own h e t w,
   let v := here b site a rs u n E tau (Begin val k) K own h in
-  stepP ((R,None),v) = Some (e,(t,w)) ->
+  stepP ((R,pending),v) = Some (e,(t,w)) ->
   e = BeginCell val /\ fst t = begin_cell R (next (client h)) val.
 Proof.
   intros * Step. assert (Pick : select R v = Some v) by (destruct n;reflexivity).
-  unfold stepP in Step. change (fst (R,@None (place * Z))) with R in Step. rewrite Pick in Step.
+  assert (Skip : prepare (R,pending) v = Some R) by (destruct pending as [[l y]|];reflexivity).
+  unfold stepP in Step. change (fst (R,pending)) with R in Step. rewrite Pick,Skip in Step.
   unfold v,P.stepP,P.A.stepP,loan_step in Step. cbn [P.A.active at_table calls_table snd] in Step.
   destruct b;injection Step as <- <- <-;split;reflexivity.
 Qed.
@@ -145,7 +146,7 @@ Theorem installed_owner : forall R fresh rows b site a rs u n E tau val k K own 
   forall state, owner (fst t) state p rows.
 Proof.
   intros * [_ Placed] Expr Step.
-  destruct (begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step) as [Event Eq].
+  destruct (begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step) as [Event Eq].
   destruct (Placed _ _ _ _ Expr) as (Addr & Cleared & Table & Held).
   rewrite Eq. split;[exact Event|]. split;[exact Cleared|]. split;[exact Addr|].
   split;[exact Table|]. split;[exact Held|]. intro state. left.
