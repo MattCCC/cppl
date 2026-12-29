@@ -4,6 +4,9 @@ Print Assumptions NativeUnrTableSecured.guard_move
   NativeUnrTableSecured.promise_next
   NativeUnrTableSecured.promised_at_call
   NativeUnrTableSecured.secured_step
+  NativeUnrTableSecured.secured_prefix
   NativeUnrTableSecured.secured_run
   NativeUnrTableSecured.written_from_returns
-  NativeUnrTableSecured.from_ownership.
+  NativeUnrTableSecured.from_ownership
+  NativeUnrTableSecured.storage_at_launch
+  NativeUnrTableSecured.from_launches.

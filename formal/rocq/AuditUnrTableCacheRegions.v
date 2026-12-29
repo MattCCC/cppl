@@ -3,6 +3,8 @@ Print Assumptions NativeUnrTableCacheRegions.division_region
   NativeUnrTableCacheRegions.cache_change
   NativeUnrTableCacheRegions.cache_put
   NativeUnrTableCacheRegions.value_region
+  NativeUnrTableCacheRegions.divisions_ordinary
+  NativeUnrTableCacheRegions.insert_here
   NativeUnrTableCacheRegions.insert_regions
   NativeUnrTableCacheRegions.insertion_storage
   NativeUnrTableCacheRegions.from_storage.

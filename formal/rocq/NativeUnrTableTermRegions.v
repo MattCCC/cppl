@@ -75,12 +75,13 @@ Proof.
   exact (runs_table_text _ _ _ _ _ Path ctx _ _).
 Qed.
 
-Lemma indexed_ordinary : forall R p q tag t keys,
+Lemma cache_rows : forall R p q tag t,
   owned_heap R -> addresses R p = Some q -> table_in (store R) q tag t ->
-  indexed t keys -> cells t <> [] -> ordinary p.
+  ordinary p \/ exists ts, Forall2 (D.nested (store R)) (rows t) ts.
 Proof.
-  intros R p q tag t keys (regions & Layout & _) Addr Table Keys Nonempty.
-  unfold ordinary. destruct (same_place p (field (root p) F_values_)) eqn:Test;[|reflexivity].
+  intros R p q tag t (regions & Layout & _) Addr Table.
+  unfold ordinary. destruct (same_place p (field (root p) F_values_)) eqn:Test;
+    [right|now left].
   destruct (located _ _ _ _ _ Addr Layout) as (l & cs & Same & _ & g & t' & Before & How).
   assert (Val : same_place l (field (root l) F_values_) = true).
   { rewrite (same_root _ _ Same). apply NativeCxxFrames.same_place_paths.
@@ -89,6 +90,15 @@ Proof.
   rewrite Val in How. destruct How as (ts & Nested & _).
   pose proof (read_table_exact _ _ _ _ Table) as Read.
   rewrite (read_table_exact _ _ _ _ Before) in Read. injection Read as Eq. subst t'.
+  now exists ts.
+Qed.
+
+Lemma indexed_ordinary : forall R p q tag t keys,
+  owned_heap R -> addresses R p = Some q -> table_in (store R) q tag t ->
+  indexed t keys -> cells t <> [] -> ordinary p.
+Proof.
+  intros R p q tag t keys Owned Addr Table Keys Nonempty.
+  destruct (cache_rows _ _ _ _ _ Owned Addr Table) as [Plain|(ts & Nested)];[exact Plain|].
   pose proof (indexed_length _ _ Keys) as Len. unfold indexed in Keys.
   destruct keys as [|k ks].
   - destruct (cells t);[contradiction|discriminate].

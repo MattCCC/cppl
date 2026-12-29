@@ -279,17 +279,34 @@ Definition cache_at_put := forall i sigma, ready i ->
     putting cmd = true ->
     ordinary p \/ exists rs, fetch M p = Some (map_value T_values rs).
 
-Lemma insert_regions : cache_at_put -> forall i sigma, ready i ->
-  forall R pi tau own h K M c D m cmd s es out back,
+Lemma divisions_ordinary : forall R p q tag t dt,
+  owned_heap R -> addresses R p = Some q -> table_in (store R) q tag t ->
+  rows t = map division_row dt -> rows t <> [] -> ordinary p.
+Proof.
+  intros * Owned Addr Table Rows Used.
+  destruct (cache_rows _ _ _ _ _ Owned Addr Table) as [Plain|(ts & Nested)];[exact Plain|].
+  rewrite Rows in Nested,Used. destruct dt as [|[[w sign] d] dt];[contradiction|].
+  inversion Nested as [|z te zs rest Pair Tail];subst.
+  destruct Pair as [_ (rs & x & Val & _)]. discriminate.
+Qed.
+
+Definition empty_cache (M : NativeCxxLogic.heap) cmd :=
+  match cmd with
+  | Invoke _ (RLoc p :: _) _ =>
+      forall T, fetch M p = Some (map_value T []) ->
+      ordinary p \/ exists rs, fetch M p = Some (map_value T_values rs)
+  | _ => True end.
+
+Lemma insert_here : forall i R tau own h K M c D m cmd s es out back,
   let y := at_host i tau own h cmd K in
   let d := (tau,Running cmd K (State M c)) in
-  past_to i sigma pi d -> B.observes i y d -> space R = State D m -> C.below m D ->
+  empty_cache M cmd -> B.observes i y d -> space R = State D m -> C.below m D ->
   linked R M c D cmd -> putting cmd = true ->
   locate R y = Some s -> body (AtSite s y) es (AtClient out back) ->
   owned_heap R -> owned_heap (save R out).
 Proof.
-  intros Cache i sigma Ready R pi tau own h K M c D m cmd s es out back y d
-    Past View Mem Low Link Put Found Run Owned.
+  intros i R tau own h K M c D m cmd s es out back y d
+    Cache View Mem Low Link Put Found Run Owned.
   unfold y,d in *. clear y d.
   destruct Link as
     [T rs g p id t slot tag k Addr Id
@@ -303,17 +320,26 @@ Proof.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - assert (Plain : ordinary p).
-    { destruct (Cache i sigma Ready pi tau p id (RLoc q :: args) k K M c Past Put) as [Good|[rs Bad]];
-        [exact Good|]. pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
+    { assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
+      pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
+      destruct (rows t) as [|r rs] eqn:Rows.
+      2: { apply (indexed_ordinary _ _ _ _ _ _ Owned Addr Stored (proj1 Keys)).
+           intro Empty. pose proof (NativeUnrTableInsert.rows_cells t) as Len.
+           rewrite Rows,Empty in Len. discriminate. }
+      destruct (Cache T At) as [Good|[rs Bad]];[exact Good|].
       rewrite At in Bad. unfold map_value in Bad. rewrite Order in Bad. discriminate. }
     refine (numeric_return i R tau own h k K M c D m T slot tag t keys g p q ix id args raw x s es out back
       Owned Mem Addr Plain _ Map Object Got Fit Args Coerce
       View Found Run).
     rewrite Mem. exact (conj Order (conj Key (conj Tabled (conj Keys Low)))).
   - assert (Plain : ordinary p).
-    { destruct (Cache i sigma Ready pi tau p 136%positive [RVal (NativeKernelLinearValues.enc_key key);RVal (VBool true)]
-        k K M c Past Put) as [Good|[rs Bad]];[exact Good|].
-      pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At. rewrite At in Bad. discriminate. }
+    { assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Table).
+      pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
+      destruct (rows t) as [|r rs] eqn:Head.
+      2: { apply (divisions_ordinary _ _ _ _ _ dt Owned Addr Stored (eq_trans Head Rows)).
+           rewrite Head. discriminate. }
+      destruct (Cache T_divisions At) as [Good|[rs Bad]];[exact Good|].
+      rewrite At in Bad. discriminate. }
     exact (division_region i R tau own h k K M c D m p slot tag t dt key g s es out back
       Owned Mem Addr Plain Table Low Depth Rows Keys Fit Map Object View Found Run).
   - exact (variable_region i R tau own h k K M c D m a slot tag t addr idx ix w sign v budget fields s es out back
@@ -321,6 +347,22 @@ Proof.
   - exact (value_region i R tau own h k K M c D m a ds L G budget st rs slot tag t w sign v addr idx g x te seq
       limit q tg s es out back Owned Mem Addr Terms Physical Builder Room Bound Table Kept Low Map Fit Key Expr
       Held View Found Run).
+Qed.
+
+Lemma insert_regions : cache_at_put -> forall i sigma, ready i ->
+  forall R pi tau own h K M c D m cmd s es out back,
+  let y := at_host i tau own h cmd K in
+  let d := (tau,Running cmd K (State M c)) in
+  past_to i sigma pi d -> B.observes i y d -> space R = State D m -> C.below m D ->
+  linked R M c D cmd -> putting cmd = true ->
+  locate R y = Some s -> body (AtSite s y) es (AtClient out back) ->
+  owned_heap R -> owned_heap (save R out).
+Proof.
+  intros Cache i sigma Ready R pi tau own h K M c D m cmd s es out back y d
+    Past View Mem Low Link Put Found Run Owned.
+  refine (insert_here _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ View Mem Low Link Put Found Run Owned).
+  destruct cmd;try exact I. destruct args as [|[| |] args];try exact I.
+  intros T _. exact (Cache _ _ Ready _ _ _ _ _ _ _ _ _ Past Put).
 Qed.
 
 Theorem insertion_storage : cache_at_put -> insertion_returns.

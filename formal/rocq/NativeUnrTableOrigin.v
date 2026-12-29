@@ -254,7 +254,25 @@ Proof.
   intros * Past Le pi pre r v d Lt. exact (Past pi pre r v d (Nat.lt_le_trans _ _ _ Lt Le)).
 Qed.
 
-Lemma ownership_return : owned_receivers -> changed_returns ->
+Definition prior_change := forall i sigma, ready i ->
+  forall pi pre u v tau own h K cmd s es t q,
+  let R := fst u in let p := at_host i tau own h cmd K in
+  let state := src own h in let d := (tau,Running cmd K state) in
+  runs (initial i sigma) pre (u,v) -> calling v = Some p ->
+  past_to i sigma pi d -> B.observes i p d ->
+  earlier i sigma (List.length pre) ->
+  linked R (memory state) (next state) (memory (space R)) cmd ->
+  mutates cmd = true -> locate R p = Some s ->
+  body (AtSite s p) es (AtClient t q) ->
+  owned_heap R -> owned_heap (save R t).
+
+Lemma before_change : changed_returns -> prior_change.
+Proof.
+  intros Changed i sigma Ready pi pre u v tau own h K cmd s es t q R p state d Run Call Past View _.
+  exact (Changed _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past View).
+Qed.
+
+Lemma return_from_origin : owned_receivers -> prior_change ->
   forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> launched i sigma n R (AtClient t q) ->
   owned_heap R -> owned_heap (save R t).
@@ -276,7 +294,8 @@ Proof.
     Run Past Base (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned
     Table Check Form Search) as Link.
   destruct (mutates (Invoke i0 args k)) eqn:Change.
-  - exact (Changed _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past Base Link Change Site Path Owned).
+  - exact (Changed _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past Base
+      (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Link Change Site Path Owned).
   - destruct (src own h) as [M c] eqn:Client.
     pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
     destruct (space (fst u)) as [D m] eqn:Heap.
@@ -285,6 +304,12 @@ Proof.
     unfold owned_heap,detached in Owned |- *. cbn [save headers outgoing space].
     rewrite Eq. rewrite Heap in Owned. exact Owned.
 Qed.
+
+Lemma ownership_return : owned_receivers -> changed_returns ->
+  forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> launched i sigma n R (AtClient t q) ->
+  owned_heap R -> owned_heap (save R t).
+Proof. intros Inputs Changed. exact (return_from_origin Inputs (before_change Changed)). Qed.
 
 Theorem from_updates : owned_receivers -> changed_returns -> written_refs -> m7 host.
 Proof.

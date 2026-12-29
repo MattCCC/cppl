@@ -144,7 +144,7 @@ Proof.
       * injection Loan as <- <-. intros Bad. discriminate.
 Qed.
 
-Theorem secured_run : owned_receivers -> changed_returns ->
+Theorem secured_prefix : owned_receivers -> prior_change ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
   forall es r v, earlier i sigma (List.length es) ->
   runs (initial i sigma) es (r,v) ->
@@ -173,7 +173,7 @@ Proof.
       change (owned_heap (fst t)). rewrite Eq.
       destruct (saved_from _ _ _ _ _ _ _ _ Orig Wrote) as [[q Origin]|
         (old & p & q & l & z & Armed & _ & _ & _ & Put)].
-      + exact (ownership_return Inputs Changed _ _ _ _ _ _ Ready Ow Fit Earlier Origin Owned).
+      + exact (return_from_origin Inputs Changed _ _ _ _ _ _ Ready Ow Fit Earlier Origin Owned).
       + change (secured (fst u) (A.active (fst a))) in Guard. cbn [snd] in Armed. rewrite Armed in Guard.
         destruct (Guard eq_refl) as [(Addr & Plain & _) Space].
         exact (write_owned _ _ _ _ _ Owned (proj2 Numbered) Addr Plain Space Put).
@@ -182,6 +182,13 @@ Proof.
   exact (Kept _ _ _ Run [] (reply_at (actual i)) (begun i sigma) (Stay _ _ _ _) (Nat.le_refl _)
     (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit) I initially_owned ltac:(intro Bad;discriminate)).
 Qed.
+
+Theorem secured_run : owned_receivers -> changed_returns ->
+  forall i sigma, ready i -> owed i -> fit (environment i) ->
+  forall es r v, earlier i sigma (List.length es) ->
+  runs (initial i sigma) es (r,v) ->
+  owned_heap (fst r) /\ secured (fst r) (A.active (fst v)).
+Proof. intros Inputs Changed. exact (secured_prefix Inputs (before_change Changed)). Qed.
 
 Theorem written_from_returns : owned_receivers -> changed_returns -> written_refs.
 Proof.
@@ -197,4 +204,42 @@ Proof.
   exact (NativeUnrTableCacheRegions.from_storage Inputs Typed
     (written_from_returns Inputs (NativeUnrTableTermRegions.changes_from_puts
       (NativeUnrTableCacheRegions.insertion_storage Typed)))).
+Qed.
+
+(* Inspect only the empty tables actually launched in this run.
+   Once a row is present the physical ownership proof identifies the cache. *)
+Definition empty_at_launch := forall i sigma, ready i ->
+  forall pi pre u v tau own h K cmd,
+  let R := fst u in let p := at_host i tau own h cmd K in
+  let state := src own h in let d := (tau,Running cmd K state) in
+  runs (initial i sigma) pre (u,v) -> calling v = Some p ->
+  past_to i sigma pi d -> B.observes i p d ->
+  earlier i sigma (List.length pre) -> owned_heap R ->
+  linked R (memory state) (next state) (memory (space R)) cmd ->
+  NativeUnrTableTermRegions.putting cmd = true ->
+  NativeUnrTableCacheRegions.empty_cache (memory state) cmd.
+
+Lemma storage_at_launch : empty_at_launch -> prior_change.
+Proof.
+  intros Empty i sigma Ready pi pre u v tau own h K cmd s es t q R p state d
+    Run Call Past View Earlier Link Change Found Path Owned.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (NativeUnrTableTermRegions.putting cmd) eqn:Put.
+  - pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past View Earlier Owned Link Put) as Typed.
+    fold state in Typed. unfold d in View. destruct state as [M c]. unfold R in *.
+    destruct (space (fst u)) as [D m] eqn:Mem.
+    exact (NativeUnrTableCacheRegions.insert_here _ _ _ _ _ _ M c _ _ _ _ _ _ _
+      Typed View Mem Small Link Put Found Path Owned).
+  - unfold d in View. destruct state as [M c].
+    exact (NativeUnrTableTermRegions.terms_or_insert _ _ _ _ _ _ M c _ _ _ _ _
+      View Small Link Change Put Found Path Owned).
+Qed.
+
+Theorem from_launches : owned_receivers -> empty_at_launch -> m7 host.
+Proof.
+  intros Inputs Empty. apply from_receivers,receiver_induction.
+  intros i sigma Ready pi es r b site u tau cmd K own h p d Run Past View Earlier.
+  apply (Inputs _ _ Ready _ _ _ _ _ _ _ _ _ _ _ Run Past View Earlier).
+  destruct View as (_ & Ow & Fit & _).
+  exact (proj1 (secured_prefix Inputs (storage_at_launch Empty) _ _ Ready Ow Fit _ _ _ Earlier Run)).
 Qed.
