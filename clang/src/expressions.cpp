@@ -2,7 +2,6 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
-#include "array_addresses.hpp"
 #include "base_upcasts.hpp"
 #include "bit_fields.hpp"
 #include "call_objects.hpp"
@@ -17,6 +16,7 @@
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
 #include "dispatch.hpp"
+#include "distinct_objects.hpp"
 #include "domains.hpp"
 #include "entry_values.hpp"
 #include "enumerations.hpp"
@@ -103,7 +103,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
     const auto strip = bridge::strip_parens;
     if (const auto same = bridge::type_identity_comparison(cursor))
         return boolean_literal(*same, cursor);
-    if (auto observation = local_address_observation(cursor, locals))
+    if (auto observation = address_observation(cursor, signature, locals))
         return std::move(*observation);
     if (auto comparison = owner_null_test(cursor, locals))
         return std::move(*comparison);
@@ -899,7 +899,7 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
             }
             call.arguments.push_back(build_expression(argument, signature, operands, depth + 1));
         }
-        if (std::optional<std::string> ended = ended_capability(signature, operands, call, referenced)) {
+        if (std::optional<std::string> ended = complete_arguments(signature, operands, call, referenced, cursor)) {
             return unsupported_expression(cursor, std::move(*ended));
         }
 

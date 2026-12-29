@@ -443,6 +443,20 @@ abi-field-offset	clang/src/abi_snapshot.hpp	const auto offset = clang_Cursor_get
 abi-field-bit-width	clang/src/abi_snapshot.hpp	v.self->field(std::to_string(clang_getFieldDeclBitWidth(member))) &&	v.self->field("width") &&	^unit_abi_snapshot_test$
 abi-base-offset	clang/src/abi_snapshot.hpp	const auto offset = clang_getOffsetOfBase(v.parent, base);	const auto offset = clang_getOffsetOfBase(v.parent, base) < 0 ? -1 : 0;	^unit_abi_snapshot_test$
 abi-type-size	clang/src/abi_snapshot.hpp	!field(std::to_string(size)) || !field(std::to_string(clang_Type_getAlignOf(canonical))) ||	!field("size") || !field("alignment") ||	^unit_abi_snapshot_test$
+distinct-call-default	clang/src/distinct_objects.cpp	call.arguments.push_back(boolean_literal(apart, at));	call.arguments.push_back(boolean_literal(apart || true, at));	^(e2e|negative)_distinct_references$
+distinct-call-named	clang/src/distinct_objects.cpp	const bool apart = left && right && clang_equalCursors(*left, *right) == 0;	const bool apart = left && right;	^(e2e|negative)_distinct_references$
+distinct-call-reference	clang/src/distinct_objects.cpp	if ((kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) || type == CXType_LValueReference ||	if ((kind != CXCursor_VarDecl && kind != CXCursor_ParmDecl) || type == CXType_RValueReference ||	^(e2e|negative)_distinct_references$
+distinct-call-apart	clang/src/calls.cpp	return one != other && !may_alias(state[one], state[other]) && !may_alias(state[other], state[one]);	return one != other;	^(e2e|negative)_distinct_references$
+distinct-call-same	clang/src/calls.cpp	return one != other && !may_alias(state[one], state[other]) && !may_alias(state[other], state[one]);	return !may_alias(state[one], state[other]) || true;	^(e2e|negative)_distinct_references$
+distinct-call-shown	clang/src/calls.cpp	call->arguments[slot] = boolean_literal(true, cursor);	call->arguments[slot] = boolean_literal(false, cursor);	^(e2e|negative)_distinct_references$
+distinct-form-equal	clang/src/distinct_objects.cpp	if (op != CXBinaryOperator_NE) {	if (op != CXBinaryOperator_NE && op != CXBinaryOperator_EQ) {	^(e2e|negative)_distinct_references$
+distinct-form-ordered	clang/src/distinct_objects.cpp	if (op != CXBinaryOperator_NE) {	if (op != CXBinaryOperator_NE && op != CXBinaryOperator_LT) {	^(e2e|negative)_distinct_references$
+distinct-form-disjunct	clang/src/distinct_objects.cpp	if (op == CXBinaryOperator_LAnd) {	if (op == CXBinaryOperator_LAnd || op == CXBinaryOperator_LOr) {	^(e2e|negative)_distinct_references$
+distinct-form-itself	clang/src/distinct_objects.cpp	if (!first || !second || *first == *second) {	if (!first || !second) {	^(e2e|negative)_distinct_references$
+distinct-form-scalar	clang/src/distinct_objects.cpp	return scalar_object(object) ? std::optional(clang_getUnqualifiedType(object)) : std::nullopt;	return scalar_object(object) || true ? std::optional(clang_getUnqualifiedType(object)) : std::nullopt;	^(e2e|negative)_distinct_references$
+distinct-form-lvalue	clang/src/distinct_objects.cpp	if (written.kind != CXType_LValueReference) {	if (written.kind != CXType_LValueReference && written.kind != CXType_RValueReference) {	^(e2e|negative)_distinct_references$
+distinct-body-pair	clang/src/distinct_objects.cpp	return stated.left == first && stated.right == second;	return stated.left == first || stated.right == second;	^(e2e|negative)_distinct_references$
+distinct-body-apart	clang/src/aliasing.cpp	!signature.stated_distinct->apart(signature.parameters, target.declaration, other.declaration));	signature.stated_distinct->apart(signature.parameters, target.declaration, other.declaration));	^(e2e|negative)_distinct_references$
 header-erasure-unread-enclosed	compiler/erasure/src/header.cpp	if (written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	if (false && written.tokens_on(line) != nullptr && !reading.lines.contains(line)) {	^(unit_header_erasure_test|negative_erased_headers)$
 header-erasure-directive-kept	compiler/erasure/src/header.cpp	        if (written.directive(line)) {	        if (false && written.directive(line)) {	^(unit_header_erasure_test|e2e_erased_headers|negative_erased_headers)$
 header-erasure-unread-word	compiler/erasure/src/header.cpp	if (begins_construct(words[index]) || writes_domain(words, index)) {	if (false && (begins_construct(words[index]) || writes_domain(words, index))) {	^(unit_header_erasure_test|negative_erased_headers)$
@@ -872,7 +886,7 @@ unsafe-call-by-a-destructor	clang/src/unsafe_effects.cpp	sites.push_back(Site{at
 unsafe-call-by-a-default-argument	clang/src/unsafe_effects.cpp	sites_of(*initializer, extent, found, depth + 1);	static_cast<void>(initializer);	^negative_unsafe_reach$
 unsafe-call-behind-a-return	clang/src/destructions.cpp	live_entry(locals, scheduled.declaration).has_value() && unsafe_effects->returns_held(at, held)) {	false && live_entry(locals, scheduled.declaration).has_value()) {	^negative_unsafe_reach$
 unsafe-call-beside-a-constructor	clang/src/product_types.cpp	leaves[leaf].beside = given;	static_cast<void>(given);	^negative_unsafe_reach$
-unsafe-call-ends-capability	clang/src/expressions.cpp	if (std::optional<std::string> ended = ended_capability(signature, operands, call, referenced)) {	if (std::optional<std::string> ended = std::optional<std::string>{}) {	^negative_unsafe_reach$
+unsafe-call-ends-capability	clang/src/expressions.cpp	if (std::optional<std::string> ended = complete_arguments(signature, operands, call, referenced, cursor)) {	if (std::optional<std::string> ended = std::optional<std::string>{}) {	^negative_unsafe_reach$
 unsafe-call-cause-told	clang/src/unsafe_calls.cpp	causes.insert_or_assign(place.version, cause);	static_cast<void>(cause);	^negative_unsafe_reach$
 unsafe-call-keeps-handed	clang/src/unsafe_calls.cpp	unsafe_effects->kept_by(evaluated, state.kept);	static_cast<void>(evaluated);	^negative_unsafe_reach$
 unsafe-call-keeps-object	clang/src/constructed_objects.cpp	keep_object(declaration, after);	static_cast<void>(declaration);	^negative_unsafe_reach$
@@ -2333,7 +2347,7 @@ loop-variable-writes	clang/src/loops.cpp	        mark_writes(header.variable, lo
 loop-variable-clause	clang/src/loops.cpp	    if (clang_Cursor_isNull(header.variable) != 0 ||	    if (true ||	^negative_loop_variables$
 nested-effect-ordered-statement	clang/src/nested_effects.cpp	    const bool ordered = ordered_assignment_ && assigns(effect) && operands.size() == 2;	    const bool ordered = false;	^e2e_nested_effects$
 nested-effect-ordered-sides	clang/src/nested_effects.cpp	    here_.commas.back().second = 0;	    here_.commas.back().second = 1;	^e2e_nested_effects$
-nested-effect-ordered-mode	clang/src/bridge.cpp	scope.cxx17_or_later = year >= 2017;	scope.cxx17_or_later = true;	^negative_nested_effects$
+nested-effect-ordered-mode	clang/src/signature.cpp	scope.cxx17_or_later = year >= 2017;	scope.cxx17_or_later = true;	^negative_nested_effects$
 reference-cast-read	clang/src/refused_casts.cpp	    return reference ? Written::Reference : written;	    return reference ? Written::Value : written;	^negative_casts$
 reference-cast-unread-name	clang/src/refused_casts.cpp	                const Written read = name == names.end() ? Written::Unread : name->second;	                const Written read = name == names.end() ? Written::Value : name->second;	^negative_casts$
 reference-cast-qualifier	clang/src/refused_casts.cpp	    const bool dropping = drops_qualifier(source, target);	    const bool dropping = drops_qualifier(source, target) && false;	^negative_casts$
@@ -2456,9 +2470,9 @@ array-address-wrap	clang/src/scalar_lifetimes.cpp	if (!step || step->index > kMa
 array-address-provenance	clang/src/scalar_lifetimes.cpp	if (!same)	if (false && !same)	^negative_verified_storage$
 array-address-distance	clang/src/scalar_lifetimes.cpp	static_cast<std::int64_t>(a->index) - static_cast<std::int64_t>(b->index)	static_cast<std::int64_t>(b->index) - static_cast<std::int64_t>(a->index)	^e2e_reference_results$
 array-address-origin	clang/src/scalar_lifetimes.cpp	const bool same = clang_equalCursors(a->declaration, b->declaration);	const bool same = true;	^negative_verified_storage$
-record-field-preserve	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other);	return target.external && other.external;	^e2e_entry_values$
+record-field-preserve	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other) &&	return target.external && other.external &&	^e2e_entry_values$
 record-field-same	clang/src/aliasing.cpp	if (!direct(left) || !direct(right) || !left.diverges_from(right))	if (!direct(left) || !direct(right))	^negative_entry_values$
-record-field-scalar	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other);	return target.external && other.external && target.path.size() == other.path.size() && !separate_record_fields(target, other);	^negative_entry_values$
+record-field-scalar	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other) &&	return target.external && other.external && target.path.size() == other.path.size() && !separate_record_fields(target, other) &&	^negative_entry_values$
 record-field-loop	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (false && separate_record_fields(place, candidate))	^e2e_entry_values$
 record-field-loop-same	clang/src/write_scan.cpp	if (separate_record_fields(place, candidate))	if (separate_record_fields(place, candidate) || (!place.path.empty() && place.path == candidate.path))	^negative_entry_values$
 transport-scalar-size	compiler/artifact/src/evidence_scalar.cpp	if (const auto* length = transported_length(n, context))	if (const auto* length = transported_length(n, context); false && length)	^e2e_math_schemas$
@@ -2680,7 +2694,7 @@ collection-index-definedness	compiler/obligations/src/contracts_membership.cpp	d
 collection-index-addition	compiler/obligations/src/contracts_membership.cpp	binary = vir::BinaryOp::Add;	binary = vir::BinaryOp::Sub;	^e2e_integer_domains$
 collection-index-lookup	compiler/obligations/src/contracts_membership.cpp	if (kernel::shift(outer, keys) != domain)	if (false && kernel::shift(outer, keys) != domain)	^unit_collection_membership_test$
 collection-index-conversion	clang/src/collection_types.cpp	!refinement_indices::embeds(*actual, target)	false	^negative_integer_domains_adversarial$
-collection-index-shift-mode	clang/src/bridge.cpp	scope.cxx20_or_later = year >= 2020;	scope.cxx20_or_later = year >= 2017;	^negative_integer_domains_adversarial$
+collection-index-shift-mode	clang/src/signature.cpp	scope.cxx20_or_later = year >= 2020;	scope.cxx20_or_later = year >= 2017;	^negative_integer_domains_adversarial$
 collection-index-shift-direction	clang/src/collection_types.cpp	Op::ShiftLeftCxx20 : Op::ShiftLeft;	Op::ShiftRightCxx20 : Op::ShiftRight;	^e2e_integer_domains$|^negative_integer_domains_adversarial$
 index-definition-admitted	compiler/obligations/src/generate.cpp	if (!definitions.contains(usr)) {	if (usr.empty()) {	^negative_integer_domains_adversarial$
 index-definition-required	clang/src/index_definitions.hpp	unit.required_index_definitions.try_emplace(function->usr, function->location);	(void)function;	^negative_integer_domains_adversarial$

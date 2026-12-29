@@ -7,6 +7,7 @@
 #include "cppl/source/representation.hpp"
 #include "cppl/source/storage.hpp"
 #include "default_arguments.hpp"
+#include "distinct_objects.hpp"
 #include "expressions.hpp"
 #include "library_functions.hpp"
 #include "lowering.hpp"
@@ -579,6 +580,27 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
                           "' is passed by mutable reference; a view is modeled only as a value");
         }
         positions.push_back(Position{offset + static_cast<std::uint32_t>(index), storage, source::may_write(passing)});
+    }
+    // What the callee's precondition states to be different objects is so
+    // where this body's alias model keeps the two places handed apart; of
+    // anything else nothing is shown (SPEC.md STORAGE-012).
+    if (const DistinctObjects::Contract* stated =
+            signature.distinct != nullptr ? signature.distinct->of(call->callee_usr) : nullptr) {
+        const auto handed = [&](std::uint32_t parameter) {
+            return std::ranges::find(positions, offset + parameter, &Position::argument);
+        };
+        const auto apart = [&](std::size_t one, std::size_t other) {
+            return one != other && !may_alias(state[one], state[other]) && !may_alias(state[other], state[one]);
+        };
+        for (std::size_t premise = 0; premise < stated->premises.size(); ++premise) {
+            const auto left = handed(stated->premises[premise].left);
+            const auto right = handed(stated->premises[premise].right);
+            const std::size_t slot = offset + stated->parameters + premise;
+            if (left != positions.end() && right != positions.end() && slot < call->arguments.size() &&
+                apart(left->storage, right->storage)) {
+                call->arguments[slot] = boolean_literal(true, cursor);
+            }
+        }
     }
     for (const Position& position : positions) {
         if (!position.writable && !unsafe_callee) {

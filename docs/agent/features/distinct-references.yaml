@@ -1,0 +1,113 @@
+# Machine-readable manifest for the distinct-references feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature distinct-references
+
+feature: distinct-references
+
+summary: >
+  `&a != &b` as a conjunct of a precondition states that two lvalue reference
+  parameters to one scalar type are different objects. The body keeps the two
+  apart; the conjunct is a truth value the function takes beside its
+  parameters, part of the contract's statement, and every call owes the
+  precondition at the value the calling body's alias model establishes for its
+  two arguments. Every other use of an address stays refused.
+
+normative_sources:
+  spec:
+    - "§12.10 References, aliasing and normal post-state"
+    - "Annex E.1 Storage identity"
+    - "Annex X.22 address-of"
+  rfc:
+    - "RFC 0073"
+  trust:
+    - "§14.1 Aliasing and disjointness (STORAGE-012)"
+
+rule_families:
+  - STORAGE
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - STORAGE-012
+  - STORAGE-002
+  - CONSTRUCT-022
+  - TUBOUND-004
+
+depends_on:
+  - cross-tu-contracts
+  - entry-values
+  - erasure
+
+implementation:
+  analysis:
+    - compiler/analysis/src/analyze.cpp
+  clang:
+    - clang/include/cppl/clang/bridge.hpp
+    - clang/src/distinct_objects.hpp
+    - clang/src/distinct_objects.cpp
+    - clang/src/aliasing.cpp
+    - clang/src/calls.cpp
+    - clang/src/expressions.cpp
+    - clang/src/signature.hpp
+    - clang/src/signature.cpp
+    - clang/src/index_definitions.hpp
+    - clang/src/bridge.cpp
+
+interactions:
+  - reference parameters, aliasing and post-states
+  - entry values and postconditions restating the parameters
+  - calls in loops, recursion and member functions
+  - redeclared contracts and verification interfaces across units
+  - clauses that are no plain condition, measures and refined parameters
+  - erasure
+
+tests:
+  positive:
+    - tests/fixtures/distinct_references.cpp
+    - tests/fixtures/distinct_references_units/keep.hpp
+    - tests/fixtures/distinct_references_units/keep.cpp
+    - tests/fixtures/distinct_references_units/client.cpp
+    - tests/fixtures/scenarios/references/aliasing.cpp
+  negative:
+    - tests/negative/distinct_references.sh
+    - tests/fixtures/negative/distinct_references_same_object.cpp
+    - tests/fixtures/negative/distinct_references_two_references.cpp
+    - tests/fixtures/negative/distinct_references_other_pair.cpp
+    - tests/fixtures/negative/distinct_references_local_alias.cpp
+    - tests/fixtures/negative/distinct_references_member.cpp
+    - tests/fixtures/negative/distinct_references_elements.cpp
+    - tests/fixtures/negative/distinct_references_read_only.cpp
+    - tests/fixtures/negative/distinct_references_temporary.cpp
+    - tests/fixtures/negative/distinct_references_default_argument.cpp
+    - tests/fixtures/negative/distinct_references_missing_pair.cpp
+    - tests/fixtures/negative/distinct_references_redeclared.cpp
+    - tests/fixtures/negative/distinct_references_unit_same.cpp
+    - tests/fixtures/negative/distinct_references_unit_unstated.cpp
+    - tests/fixtures/negative/distinct_references_form_negated.cpp
+    - tests/fixtures/negative/distinct_references_form_equal.cpp
+    - tests/fixtures/negative/distinct_references_form_disjunct.cpp
+    - tests/fixtures/negative/distinct_references_form_conditional.cpp
+    - tests/fixtures/negative/distinct_references_form_implication.cpp
+    - tests/fixtures/negative/distinct_references_form_postcondition.cpp
+    - tests/fixtures/negative/distinct_references_form_by_value.cpp
+    - tests/fixtures/negative/distinct_references_form_record.cpp
+    - tests/fixtures/negative/distinct_references_form_array.cpp
+    - tests/fixtures/negative/distinct_references_form_rvalue.cpp
+    - tests/fixtures/negative/distinct_references_form_member_function.cpp
+    - tests/fixtures/negative/distinct_references_form_template.cpp
+    - tests/fixtures/negative/distinct_references_form_ordered.cpp
+    - tests/fixtures/negative/distinct_references_form_itself.cpp
+    - tests/fixtures/negative/distinct_references_form_in_body.cpp
+  end_to_end:
+    - tests/e2e/distinct_references.sh
+    - tests/e2e/scenario.sh
+
+required_test_categories:
+  - a body keeping apart exactly the pairs its precondition states
+  - every kind of place a call shows apart, and each it does not
+  - a call with one object for both parameters refused by the kernel
+  - every form of the comparison that is not read refused as an address
+  - disagreeing declarations and a different contract across units refused
+  - the program run printing what the claims say

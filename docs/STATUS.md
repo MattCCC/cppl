@@ -635,7 +635,7 @@ a reserved declaration occurs outside the checked function.
 | Reference validity                    | `IMPLEMENTED` | Binding, selected elements, supported return sources and invalidation      |
 | Pointer arithmetic                    | `IMPLEMENTED` | Built-in subscripts and dereferenced sums in either operand order          |
 | Pointer provenance                    | `IMPLEMENTED` | Original array or pointer root, version, extent and access grant           |
-| Aliasing                              | `IMPLEMENTED` | Shared versions and invalidation of possibly overlapping storage           |
+| Aliasing                              | `IMPLEMENTED` | Shared versions and invalidation of possibly overlapping storage; reference parameters a precondition states to be different objects |
 | Move semantics                        | `IMPLEMENTED` | Memberwise moves, owner transfer and sequence invalidation                 |
 | Destruction                           | `IMPLEMENTED` | Preconditions and order at modeled scope exits and during unwinding        |
 | Uninitialized reads                   | `IMPLEMENTED` | Definite assignment along every evaluated path                             |

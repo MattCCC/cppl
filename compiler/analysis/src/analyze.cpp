@@ -80,6 +80,8 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             request.selection.refinements[*probe].validation_calls.push_back(use.function_use);
     }
     request.selection.clause_owners.clear();
+    request.selection.precondition_probes.clear();
+    request.selection.prefix_probes.clear();
     auto& stated = request.selection.contract_probes;
     stated.clear();
     for (const frontend::ContractFunctions& contract : projection.contract_functions) {
@@ -89,10 +91,14 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
             projection.declaration_offset(syntax.verified_functions[contract.function_index].function_offset);
         if (!offset)
             continue;
-        for (const std::string& precondition : contract.precondition_names)
+        for (const std::string& precondition : contract.precondition_names) {
             request.selection.clause_owners.push_back({precondition, *offset});
-        for (const auto& membership : contract.dependent_parameters)
+            request.selection.precondition_probes.push_back({precondition, *offset});
+        }
+        for (const auto& membership : contract.dependent_parameters) {
             request.selection.clause_owners.push_back({membership.name, *offset});
+            request.selection.prefix_probes.push_back(membership.name);
+        }
         const auto state = [&](const std::string& probe) {
             if (!probe.empty())
                 stated.push_back({probe, *offset});

@@ -62,6 +62,13 @@ struct Selection {
     // memberships of the parameters and the result. What one names, the
     // contract names.
     std::vector<ClauseOwner> contract_probes = {};
+    // The probes among them that state a precondition as a plain condition, by
+    // their own names, and the names of those that restate only the parameters
+    // up to one. A precondition may state that two parameters are different
+    // objects, which every other probe restating the whole list then restates
+    // as well (SPEC.md STORAGE-012).
+    std::vector<ClauseOwner> precondition_probes = {};
+    std::vector<std::string> prefix_probes = {};
 
     // The refinement types declared in this unit (SPEC.md 17). Clang resolves
     // their aliases like any other, so the bridge needs the names to tell a

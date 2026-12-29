@@ -2313,6 +2313,25 @@ For two direct, unrefined, nonvolatile integer or Boolean lvalue reference param
 
 **[TCB-ALIAS-006]** Two places MUST be treated as potentially distinct unless C++ semantics and checked evidence establish that they are the same place. Identity and aliasing are separate questions with opposite conservative answers, and both require evidence: treating distinct places as one transports a fact from storage that never held it, exactly as treating aliasing places as disjoint keeps a fact that a write destroyed (`TCB-ALIAS-001`). Where a place is selected by a computed value, its identity includes that value, so selections whose selectors are not established equal are distinct for transporting a fact while remaining potentially aliasing for invalidating one. The Clang bridge states the value of such a selection, and after a write through one selection the value of another, as the case split on the selector values (`selected_value` and `stored_value` in `clang/src/storage_reads.cpp`, `SPEC.md` STORAGE-010): each case stands under the equality or inequality it states, so no fact crosses outside it. It does so only for unrefined integer and `bool` elements of one declaration, with every position tracked and selectors stated again without owing anything (parameters, literals, versions current before the statement, unsigned arithmetic); elsewhere the selection stays an unknown value. The mutation rows `element-value-*` pin each case.
 
+For STORAGE-012, `clang/src/distinct_objects.cpp` reads `&a != &b`, a
+conjunct of a precondition between two lvalue reference parameters to one
+scalar type, as a truth value the function takes beside its parameters. No
+kernel rule, axiom or assumption is added: the precondition requires that
+value, the body supposes it with the rest of the precondition, and each
+call owes the precondition at the value handed for it, which the kernel
+decides. Three things are correspondence TCB. The reading of the conjunct
+is one, with the C++ fact it rests on: two live scalar objects of one type
+at different addresses share no storage. The value a call hands is
+another: `true` where `complete_arguments` reads the two arguments as
+names of two different variables or by-value parameters of the calling
+body, or where `BodyLowering::may_alias` keeps the two places handed
+apart, in `BodyLowering::call_effects`, and `false` everywhere else, so a
+call the lowering does not follow owes what it cannot meet. The last is `DistinctContract::apart`,
+through which `may_alias` keeps the two parameters apart in the body of the
+function whose own declaration states them, and in no other. The truth
+values are parameters of the contract's statement, so an interface whose
+unit states other pairs records another statement (TUBOUND-004).
+
 ## 14.2 Effects
 
 **[TCB-EFFECT-001]** A verified effect summary MUST be derived from checked semantics and bound to the exact callable identity.

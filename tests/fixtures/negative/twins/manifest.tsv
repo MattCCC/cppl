@@ -186,6 +186,9 @@ covered	container_views.cpp	negative/container_views.cpp	negative/containers.sh	
 covered	container_array_empty.cpp	negative/container_array_empty.cpp	negative/containers.sh	-	-
 covered	container_array_member.cpp	negative/container_array_member.cpp	negative/containers.sh	-	-
 covered	container_array_views.cpp	negative/container_array_views.cpp	negative/containers.sh	-	-
+covered	distinct_references.cpp	negative/distinct_references_same_object.cpp	negative/distinct_references.sh	-	-
+covered	distinct_references_units/keep.cpp	negative/distinct_references_unit_unstated.cpp	negative/distinct_references.sh	-	-
+covered	distinct_references_units/client.cpp	negative/distinct_references_unit_same.cpp	negative/distinct_references.sh	-	-
 covered	containers.cpp	negative/container_array_out_of_bounds.cpp	negative/containers.sh	-	-
 covered	contextual_old.cpp	negative/old_shadowed_by_function.cpp	negative/entry_values.sh	-	-
 covered	bit_operations.cpp	negative/bits_wrong_shift.cpp	negative/bit_operations.sh	-	-

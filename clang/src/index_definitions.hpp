@@ -35,10 +35,12 @@ struct IndexDefinitions {
     RefinementScope scope;
     std::unordered_map<std::string, std::size_t> definitions;
     std::unordered_set<std::size_t> verified;
+    const DistinctObjects* distinct = nullptr;
 
-    IndexDefinitions(const Collector& collector, TranslationUnit& resolved)
+    IndexDefinitions(const Collector& collector, TranslationUnit& resolved, const DistinctObjects* stated = nullptr)
         : unit(resolved),
-          scope{collector.selection->refinements, {}} {
+          scope{collector.selection->refinements, {}},
+          distinct(stated) {
         const auto& selection = *collector.selection;
         if (scope.empty())
             return;

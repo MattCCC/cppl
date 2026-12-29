@@ -9703,6 +9703,36 @@ representation, solver, or TCB implementation.
   parameter storage must not apply this rule. It must instead apply the relevant may-alias or
   effect rule, or refuse the operation where that effect cannot be modeled soundly.
 
+- [STORAGE-012] A precondition MAY state that two parameters designate different objects, as the
+  conjunct `&a != &b`. `a` and `b` MUST be two parameters of the function that are lvalue
+  references to one scalar type, `const` aside and not `volatile`; the function MUST be no member
+  and no template; the clause MUST be a plain C++ condition, and the comparison the clause itself
+  or an operand of `&&` that is such a conjunct, through parentheses. Anywhere else, and of
+  anything else, the address-of stays refused (CONSTRUCT-022): negated, compared with `==` or an
+  order, under `||`, `?:` or `==>`, in a postcondition, in a body.
+- Two live objects of one scalar type at different addresses share no storage. Within the body a
+  write through either parameter therefore leaves the object the other designates as it was.
+  Nothing is concluded of a pair the precondition does not state.
+- The conjunct is no proposition over the values the parameters hold. It is a truth value of its
+  own, which the function takes beside its parameters and over which every clause of its contract
+  is stated, in the order of the parameters whatever order the clauses write them in. It is part
+  of the contract's statement (TUBOUND-004): declarations of one function that do not state the
+  same pairs state different contracts, within a unit and across units.
+- Every call owes the precondition at the truth value the calling body establishes. That value is
+  true where the two arguments name two different objects local to that body, variables or
+  parameters of its own that are no references, wherever the call stands. It is true as well where
+  the callee may write an object it is handed by reference, so that the call is a statement, an
+  initializer or an assignment of its own, and the two arguments are places of the calling body
+  that the alias model keeps apart (12.10): two different members of one object, two elements at
+  different constant indices, a local beside what a reference parameter designates, or two
+  reference parameters that body's own precondition states to be different objects. It is false
+  everywhere else, in particular for one object handed twice, a local and a reference bound to it,
+  two reference parameters nothing states apart, two elements at indices not shown to differ, a
+  temporary, a default argument, and anything but two named locals handed to a callee that writes
+  nothing. A call that does not establish it MUST be refused.
+- The truth value exists in the verification model alone. The program run takes the parameters
+  the function declares and evaluates no comparison (ERASE-001).
+
 ## E.2 Lifetime start
 
 - [STORAGE-003] An object may be read as that object only after its lifetime has begun under C++.

@@ -3,6 +3,7 @@
 #include "closures.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/storage.hpp"
+#include "distinct_objects.hpp"
 #include "field_separation.hpp"
 #include "lowering.hpp"
 #include "object_parts.hpp"
@@ -273,7 +274,11 @@ bool BodyLowering::may_alias(const Local& target, const Local& other) const {
     // Distinct locals never share storage. A by-reference parameter
     // designates caller storage, which any other such parameter may
     // designate too.
-    return target.external && other.external && !separate_record_fields(target, other);
+    // Unless its precondition states the two to be different objects
+    // (SPEC.md STORAGE-012).
+    return target.external && other.external && !separate_record_fields(target, other) &&
+           (signature.stated_distinct == nullptr ||
+            !signature.stated_distinct->apart(signature.parameters, target.declaration, other.declaration));
 }
 
 // Gives a container's root a new storage generation, recording what

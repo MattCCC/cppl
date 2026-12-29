@@ -41,6 +41,7 @@ add_library(cppl_clang STATIC
     src/decompositions.cpp
     src/default_arguments.cpp
     src/dispatch.cpp
+    src/distinct_objects.cpp
     src/domains.cpp
     src/editor.cpp
     src/entry_values.cpp

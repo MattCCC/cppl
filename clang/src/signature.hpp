@@ -2,6 +2,7 @@
 
 #include "aggregate_values.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
 #include "refinement_scope.hpp"
@@ -97,6 +98,8 @@ struct ChosenArm;
 // written parameters after them, so a written parameter stands at its own
 // position moved past the leaves (SPEC.md CLASS-008).
 struct IndexDefinitions;
+class DistinctObjects;
+struct DistinctContract;
 
 struct Signature {
     std::vector<CXCursor> parameters;
@@ -142,6 +145,11 @@ struct Signature {
     // which declares no object.
     const std::vector<std::size_t>* verified = nullptr;
     const IndexDefinitions* index_definitions = nullptr;
+    // The parameters the unit's preconditions state to be different objects
+    // (distinct_objects.hpp, SPEC.md STORAGE-012).
+    const DistinctObjects* distinct = nullptr;
+    // What the contract this body is checked against states of them.
+    const DistinctContract* stated_distinct = nullptr;
 
     [[nodiscard]] std::uint32_t leaves() const {
         return receiver.has_value() ? static_cast<std::uint32_t>(receiver->leaves.size()) : 0;
@@ -185,6 +193,10 @@ std::optional<std::string> unmodeled_member(CXCursor cursor);
 Expr read_receiver(const ResolvedAccess& access, CXCursor cursor, const Signature& signature, const Locals& locals);
 
 std::vector<CXCursor> parameters_of(CXCursor cursor);
+
+// `scope` with what the request's language mode and the unit's definitions
+// decide of it.
+Signature in_language(Signature scope, const ParseRequest& request, const IndexDefinitions* definitions = nullptr);
 
 bool has_implicit_object(CXCursor function);
 

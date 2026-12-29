@@ -1668,6 +1668,43 @@ on; a machine-readable report.
 
 ---
 
+## distinct-references
+
+Manifest: `features/distinct-references.yaml`
+
+Normative sources: `STORAGE-012`, `STORAGE-002`, `CONSTRUCT-022`,
+`TUBOUND-004` (SPEC §12.10, Annex E.1, X.22); RFC 0073; `TRUST.md` §14.1.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| analysis | Tell the bridge which probes state a precondition and which restate only a prefix of the parameters. | `compiler/analysis/src/analyze.cpp`, `clang/include/cppl/clang/bridge.hpp` (`Selection::precondition_probes`, `prefix_probes`) |
+| bridge | Read each conjunct `&a != &b` of a plain precondition of a function that is no member and no template (`DistinctObjects`); lower it as a truth value standing after the parameters (`stated`, `address_observation`); give the function and every probe restating its parameters those truth values, before whatever the probe names beyond them, and return them unchanged (`restate`); build each call with `true` for two arguments naming two different locals and `false` otherwise (`complete_arguments`), and hand `true` where the calling body's alias model keeps the two places apart (`BodyLowering::call_effects`); keep the two parameters apart in the body of the declaration that states them (`DistinctContract::apart` in `BodyLowering::may_alias`). | `clang/src/distinct_objects.cpp`, `clang/src/distinct_objects.hpp`, `clang/src/expressions.cpp`, `clang/src/calls.cpp`, `clang/src/aliasing.cpp`, `clang/src/signature.cpp`, `clang/src/bridge.cpp` |
+| elaboration, obligations, kernel, erasure | Unchanged: the truth value is one more parameter of the contract, a call owes the precondition at the argument handed for it, and the clause is erased like any other. | — |
+
+### Required behavior
+
+```text
+&a != &b, a conjunct of a   two lvalue reference parameters to one scalar
+plain precondition          type are different objects
+the body                    a write through one leaves the other as it was;
+                            a pair not stated stays unknown
+a call                      owes it: true for two different named locals, and
+                            where the callee may write and the calling body
+                            keeps the two places apart; false everywhere else
+one object twice, a local   refused at the call
+and its reference, two
+unstated references
+a temporary, a default      nothing is shown, so refused
+argument, members handed
+to a callee that writes
+nothing
+any other form or place     the address-of stays refused (CONSTRUCT-022)
+redeclaration, other unit   the same pairs, or another contract
+the program run             unchanged
+```
+
 ## entry-values
 
 Manifest: `features/entry-values.yaml`

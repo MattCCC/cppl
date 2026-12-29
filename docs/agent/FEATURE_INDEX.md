@@ -30,6 +30,7 @@ section numbers move and rule IDs do not.
 | Laws | `LAW-*`, `LAWIMPL-*` | §10, §47 | §3 | Propositions as types | §15, §16 |
 | Contracts | `CONTRACT-*`, `CONTRACTCOMP-*` | §11, Annex R | §6, §10–13 | Hoare logic | §6 |
 | Entry values `old(e)` | `CONTRACT-009`, `CONTRACT-011`, `CONTRACT-012`, `VERIFIED-031`, `JUDGMENT-006`, `WORD-001`, `WORD-007` | §11.4, §12.9, Annex A.3, F.4 | §13 | Hoare logic | §13, §36.3 |
+| Reference parameters stated to be different objects (`distinct-references`) | `STORAGE-012`, `STORAGE-002`, `CONSTRUCT-022`, `TUBOUND-004` | §12.10, Annex E.1, X.22 | — | Hoare logic | §14.1 |
 | Verification IR and [portable scalar modules](../../tools/cppl-vir/README.md) (`verification-ir`) | `VERIFIED-001`, `VERIFIED-003`, `TRUSTED-002`, `TRUSTED-003`, `UNSAFE-003`, `CONTRACT-001`, `CONTRACT-002`, `LOOP-002`, `LAW-007`, `TU-004` | §11, §12, §24, §26, §27, §44 | — | — | §10, §11 |
 | `verified` | `VERIFIED-*` | §12 | §8 | Weakest preconditions | §6, §27 |
 | Verified member functions | `CLASS-008`–`CLASS-015`, `CLASS-022`–`CLASS-042`, `CONTRACT-005`, `CONTRACT-008`–`CONTRACT-010`, `CONTRACT-014` | §11.9, Annex F.5.1, F.10 | §8 | Storage, capabilities and framing | §21, §21.1 |

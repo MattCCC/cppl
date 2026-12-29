@@ -14,6 +14,7 @@
 #include "cppl/source/storage.hpp"
 #include "deduced_results.hpp"
 #include "dispatch.hpp"
+#include "distinct_objects.hpp"
 #include "domains.hpp"
 #include "expectations.hpp"
 #include "formal.hpp"
@@ -40,7 +41,6 @@
 #include "unsafe.hpp"
 
 #include <algorithm>
-#include <array>
 #include <clang-c/CXDiagnostic.h>
 #include <clang-c/CXErrorCode.h>
 #include <clang-c/CXFile.h>
@@ -125,6 +125,7 @@ using detail::DispatchIndex;
 using detail::extract_body;
 using detail::extract_formal;
 using detail::in_class_template;
+using detail::in_language;
 using detail::member_standing;
 using detail::MemberStanding;
 using detail::mixes_capabilities;
@@ -219,40 +220,6 @@ std::vector<const Function*> TranslationUnit::find_specializations_at_offset(std
 }
 
 namespace {
-
-// The driver appends the resolved language mode last. Keep the earlier
-// sequencing and shift obligations if the mode cannot be established.
-unsigned language_year(const std::vector<std::string>& arguments) {
-    std::optional<std::string> standard;
-    for (const std::string& argument : arguments) {
-        for (const std::string_view flag : {std::string_view("-std="), std::string_view("--std=")}) {
-            if (argument.starts_with(flag)) {
-                standard = argument.substr(flag.size());
-            }
-        }
-    }
-    if (!standard)
-        return 0;
-    static constexpr std::array<std::string_view, 7> later{"20", "2a", "23", "2b", "26", "2c", "latest"};
-    for (const std::string_view prefix : {std::string_view("c++"), std::string_view("gnu++")}) {
-        if (standard->starts_with(prefix)) {
-            const auto version = std::string_view(*standard).substr(prefix.size());
-            if (version == "17" || version == "1z")
-                return 2017;
-            return std::ranges::contains(later, version) ? 2020 : 0;
-        }
-    }
-    return 0;
-}
-
-Signature in_language(Signature scope, const ParseRequest& request,
-                      const detail::IndexDefinitions* definitions = nullptr) {
-    const unsigned year = language_year(request.arguments);
-    scope.index_definitions = definitions;
-    scope.cxx17_or_later = year >= 2017;
-    scope.cxx20_or_later = year >= 2020;
-    return scope;
-}
 
 // An application outside the projected dependent forms reaches Clang as
 // an ordinary template argument. Explain the limit beside its error, only
@@ -607,7 +574,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     std::vector<StatedContract> stated_capabilities;
     UnsafeEffects unsafe_effects(index, request.selection.specification_prefix, request.selection.recorded_functions);
     // A call through a base may run any override, verified or not (CLASS-006, CLASS-017).
-    const detail::IndexDefinitions definitions(collector, result);
+    const detail::DistinctObjects distinct(collector, request.selection);
+    const detail::IndexDefinitions definitions(collector, result, &distinct);
     const DispatchIndex dispatch_index(index, unit);
     if (!dispatch_index.complete())
         return std::unexpected("Clang could not enumerate the module's overrides (SPEC.md CLASS-017)");
@@ -968,6 +936,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                              definitions.scope, executable ? &unsafe_effects : nullptr},
                                             request, &definitions);
             lowered.dispatch = executable ? &dispatch_index : nullptr;
+            lowered.stated_distinct = executable ? distinct.at(function.analysis_offset) : nullptr;
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
@@ -986,6 +955,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                                stated == stated_capabilities.end() ? nullptr : &stated->capabilities);
             }
         }
+        distinct.restate(function, request.selection);
         result.functions.push_back(std::move(function));
     }
 

@@ -7,8 +7,10 @@
 #include "constructors.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
+#include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
 #include "cppl/source/representation.hpp"
+#include "index_definitions.hpp"
 #include "library_arguments.hpp"
 #include "places.hpp"
 #include "product_types.hpp"
@@ -17,6 +19,8 @@
 #include "types.hpp"
 #include "written_types.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -24,6 +28,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -642,6 +647,44 @@ MemberStanding member_standing(CXCursor cursor, const RefinementScope& known, st
     }
     standing.receiver = std::move(*receiver);
     return standing;
+}
+
+namespace {
+
+// The driver appends the resolved language mode last. Keep the earlier
+// sequencing and shift obligations if the mode cannot be established.
+unsigned language_year(const std::vector<std::string>& arguments) {
+    std::optional<std::string> standard;
+    for (const std::string& argument : arguments) {
+        for (const std::string_view flag : {std::string_view("-std="), std::string_view("--std=")}) {
+            if (argument.starts_with(flag)) {
+                standard = argument.substr(flag.size());
+            }
+        }
+    }
+    if (!standard)
+        return 0;
+    static constexpr std::array<std::string_view, 7> later{"20", "2a", "23", "2b", "26", "2c", "latest"};
+    for (const std::string_view prefix : {std::string_view("c++"), std::string_view("gnu++")}) {
+        if (standard->starts_with(prefix)) {
+            const auto version = std::string_view(*standard).substr(prefix.size());
+            if (version == "17" || version == "1z")
+                return 2017;
+            return std::ranges::contains(later, version) ? 2020 : 0;
+        }
+    }
+    return 0;
+}
+
+} // namespace
+
+Signature in_language(Signature scope, const ParseRequest& request, const IndexDefinitions* definitions) {
+    const unsigned year = language_year(request.arguments);
+    scope.index_definitions = definitions;
+    scope.distinct = definitions != nullptr ? definitions->distinct : nullptr;
+    scope.cxx17_or_later = year >= 2017;
+    scope.cxx20_or_later = year >= 2020;
+    return scope;
 }
 
 } // namespace cppl::clangbridge::detail
