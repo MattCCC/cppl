@@ -39,6 +39,8 @@ From CppL Require Import NativeUnrTableContradiction NativeUnrTablePathGuard Nat
   NativeUnrTableExecution NativeUnrTableBuildSystemCall.
 From CppL Require NativeCxxFrames NativeUnrTablePathSingleton.
 From CppL Require NativeKernelRefutes.
+From CppL Require NativeUnrTableEndpoint.
+Module Host := NativeUnrTableEndpoint.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
   NativeUnrMarks.table_entry NativeUnrMarks.given_here.
 
@@ -261,11 +263,13 @@ Lemma rejected_check : forall i sigma own h k K c M n N d,
   let start := (sigma,Running c K (State M n)) in
   let first := at_host i sigma own h c K in
   client_at i first start -> rejected_at (actual i) (snd start) N n d k K ->
-  exists full held f result,
+  exists full held f result events,
     let target := (sigma,ends k K (State N f) result) in
     let final := response_point (actual i) sigma own held k K result 0 in
     (forall v, result = Normal v -> rejected_text v) /\
-    charged (actual i) result (requests full) /\ followed first full final /\
+    charged (actual i) result (requests full) /\
+    requests events = requests full /\
+    (forall a cq before, terms_run a cq before first events before final) /\
     through_call i start (table_reply i (actual_plan i)) full target /\ client_at i final target.
 Proof.
   intros * Client (cmd & Run & Fail).
@@ -281,12 +285,13 @@ Proof.
       refine (crossing _ _ (Action Unwind) _ _ [] _ _ _);[exact I|intros;reflexivity|apply resting]. }
   destruct (response_progress i start es (actual_plan i) sigma own saved ret F S0 f result
     k K (State N f) result [] Text At Exit) as (post & events & held & Free & Fee & Walk & Ended & AtEnd).
-  exists (es ++ post),held,f,result. split;[intros v Eq;subst result;exact Good|]. split.
+  exists (es ++ post),held,f,result,(es ++ events). split;[intros v Eq;subst result;exact Good|]. split.
   - intros e Bad Lost. destruct (Paid e Bad Lost) as (op & j & ns & Present & Serve).
     exists op,j,ns. split;[|exact Serve].
     unfold requests. rewrite flat_map_app. apply in_or_app. now left.
-  - split;[|exact (conj Ended AtEnd)].
-    exact (follow_part _ _ _ _ _ _ Path (physical_client _ _ _ Walk) (eq_trans Fee (eq_sym Free))).
+  - split;[exact (charges_app _ _ _ _ eq_refl (eq_trans Fee (eq_sym Free)))|].
+    split;[|exact (conj Ended AtEnd)]. intros a cq before.
+    exact (terms_join _ _ _ _ _ _ _ _ _ _ (terms_client _ _ _ _ _ _ Path) (terms_client _ _ _ _ _ _ Walk)).
 Qed.
 
 (* Use the same caller heap and certificate as NativeKernelRefutes.check_at. *)
@@ -303,15 +308,17 @@ Theorem checked_farkas : forall i init old sigma own h k K M0 M n a q g ps pl ac
   fetch M0 q = Some (enc_certificate (FarkasSum ms)) -> fits_certificate (FarkasSum ms) ->
   every constraint_fits act -> fits_size (List.length act) ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
-  exists full held f result events,
+  exists full held f result events st,
     let target := (sigma,ends k K (State memory_after f) result) in
     let final := response_point (actual i) sigma own held k K result 0 in
     (forall s v, result = Normal v -> NativeKernelRefutes.answers s act (FarkasSum ms) v) /\
-    (nodes < max_certificate_nodes L -> d <= max_term_depth L -> ms <> [] -> exists st t ks, natural_table T_terms st 0 0 t ks /\
-      table_gone (actual i) st 0 t result /\
-      terms_run (S (S n)) 0 (sum_table h (S (S n))) first events st final) /\
+    (nodes < max_certificate_nodes L -> d <= max_term_depth L -> ms <> [] ->
+      exists t ks, natural_table T_terms st 0 0 t ks /\ table_gone (actual i) st 0 t result) /\
+    terms_run (S (S n)) 0 (sum_table h (S (S n))) first events st final /\
     charged (actual i) result (requests full) /\
     resumed_trace i init old start first (actual_plan i) full sigma own held k K memory_after f result events /\
+    Host.returns_to i (Host.outside false (stored_at (at_cell (S (S n))) 0 (sum_table h (S (S n)))) first)
+      events (stored_at (at_cell (S (S n))) 0 st) final target /\
     through_call i start (table_reply i (actual_plan i)) full target /\ client_at i final target.
 Proof.
   intros * Ready Past (_ & Owed & Fit & Raw & Track) memory_after Ext Below Obj Limits Fits Cert [Size All] Valid Len Count Safe.
@@ -326,13 +333,15 @@ Proof.
       rejected_at (actual i) (snd start) memory_after n d k K -> answer)
   end.
   { intros Blocked Fail.
-    destruct (rejected_check _ _ _ _ _ _ _ _ _ _ _ Client Fail) as (full & held & f & result & Bad & Paid & Path & Text & At).
-    destruct Path as (events & Path & Same).
-    exists full,held,f,result,events. split;[intros s v Eq;right;exact (Bad v Eq)|].
+    destruct (rejected_check _ _ _ _ _ _ _ _ _ _ _ Client Fail)
+      as (full & held & f & result & events & Bad & Paid & Same & Untouched & Text & At).
+    specialize (Untouched (S (S n)) 0 (sum_table h (S (S n)))).
+    exists full,held,f,result,events,(sum_table h (S (S n))). split;[intros s v Eq;right;exact (Bad v Eq)|].
     split;[intros Room Depth;exact (False_rect _ (Blocked Room Depth))|].
-    split;[exact Paid|]. split;[|exact (conj Text At)].
-    eapply resume_equal_requests;[exact Ready|exact Owed|exact Fit|exact Past|exact Path|exact Same|
-      exact Text|exact At|exact Paid]. }
+    pose proof (resume_equal_requests i init old start first (actual_plan i) full sigma own held k K
+      memory_after f result events Ready Owed Fit Past (proj1 Untouched) Same Text At Paid) as Resume.
+    split;[exact Untouched|]. split;[exact Paid|]. split;[exact Resume|]. split;[|exact (conj Text At)].
+    eapply Host.resumed_run;[exact Ready|exact Resume|exact (proj2 Untouched)]. }
   destruct (le_lt_dec (max_certificate_nodes L) nodes) as [No|Room].
   { apply Refusal;[lia|]. unfold memory_after. rewrite (proj2 (Nat.ltb_ge _ _) No). apply Full, No. }
   destruct (Open Room) as [TooDeep Passed].
@@ -365,20 +374,19 @@ Proof.
   destruct (before_contradiction i sigma own store ret F act ms 0 (S (S n))
     (sum_table live (S (S n))) (sum_table live (S (S n))) first start _ _ pre pre
     (terms_client _ _ _ _ _ _ Move) eq_refl Done Mid)
-    as (es & events & after & f & result & Good & Gone & Paid & Path & Same & Run & At).
+    as (es & events & after & f & result & st & Good & Gone & Active & Paid & Path & Same & Run & At).
   destruct (response_progress i start es (actual_plan i) sigma own after ret F store f result
     k K (State N f) result [] Run At
     (leave_branch _ _ _ _ _ _ _ _ _ _ _ _ Reply Good))
     as (post & last & held & Free & Fee & Walk & Ended & AtEnd).
-  exists (es ++ post),held,f,result,(events ++ last). split.
+  exists (es ++ post),held,f,result,(events ++ last),st. split.
   - intros s v Eq. subst result. destruct Good as [[Ok ->]|[text ->]].
     + left. exists VUnit. split;[reflexivity|exact (native_farkas_refines _ _ Ok)].
     + right. now exists text.
-  - split.
-    { intros _ _ Nonempty.
-      destruct (Gone Nonempty) as (st & t & ks & Table & Closed & Active).
-      exists st,t,ks. split;[exact Table|]. split;[exact Closed|].
-      assert (SameSite : stored_at (at_cell (S (S n))) 0 (sum_table h (S (S n))) =
+  - split;[intros _ _;exact Gone|].
+    assert (Whole : terms_run (S (S n)) 0 (sum_table h (S (S n))) first (events ++ last) st
+      (response_point (actual i) sigma own held k K result 0)).
+    { assert (SameSite : stored_at (at_cell (S (S n))) 0 (sum_table h (S (S n))) =
         stored_at (at_cell (S (S n))) 0 (sum_table live (S (S n)))).
       { unfold stored_at,sum_table. cbn [placed blocks operation asked autos]. now rewrite (proj1 Hidden). }
       unfold terms_run. rewrite SameSite.
@@ -387,8 +395,9 @@ Proof.
     { intros e Bad Fail. destruct (Paid e Bad Fail) as (op & j & ns & Present & Serve).
       exists op,j,ns. split;[|exact Serve].
       unfold requests. rewrite flat_map_app. apply in_or_app. now left. }
-    split;[exact Charge|]. split;[|exact (conj Ended AtEnd)].
-    eapply resume_equal_requests;[exact Ready|exact Owed|exact Fit|exact Past| | |exact Ended|exact AtEnd|exact Charge].
-    + exact (physical_join _ _ _ _ _ Path (physical_client _ _ _ Walk)).
-    + exact (charges_app _ _ _ _ Same (eq_trans Fee (eq_sym Free))).
+    pose proof (resume_equal_requests i init old start first (actual_plan i) (es ++ post) sigma own held k K
+      N f result (events ++ last) Ready Owed Fit Past (proj1 Whole) (charges_app _ _ _ _ Same (eq_trans Fee (eq_sym Free)))
+      Ended AtEnd Charge) as Resume.
+    split;[exact Whole|]. split;[exact Charge|]. split;[exact Resume|]. split;[|exact (conj Ended AtEnd)].
+    eapply Host.resumed_run;[exact Ready|exact Resume|exact (proj2 Whole)].
 Qed.

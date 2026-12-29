@@ -304,7 +304,7 @@ Lemma diagnostic_return : forall i sigma own h c K M n N F ret P cmd d,
   exists full held f result,
     let target := (sigma,ends (fun v => ret (CReturn v)) F (State N f) result) in
     let final := response_point (actual i) sigma own held (fun v => ret (CReturn v)) F result 0 in
-    followed first full final /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first full final /\
     through_call i start (table_reply i (actual_plan i)) full target /\ client_at i final target /\
     charged (actual i) result (requests full) /\ d <= f /\
     match result with Normal v => P v | Thrown e => NativeCxxLogic.only_allocation e end.
@@ -323,8 +323,7 @@ Proof.
     as (held & Walk & Hidden & Visible).
   rewrite <- Same in Trace.
   exists (es ++ fs),held,f,result. split.
-  - exists (es ++ fs). split;[|reflexivity].
-    unfold z in Walk. destruct result;exact (physical_client _ _ _ Walk).
+  - unfold z in Walk. destruct result;exact Walk.
   - split.
     + apply keep_course;[exact (trace_course _ _ _ _ _ Trace sigma)|].
       destruct result;intros [Lost|Lost];discriminate Lost.
@@ -344,7 +343,8 @@ Proof.
   destruct (diagnostic_return i sigma own h c K M n N F ret system_error_reply cmd d Client Run Failed)
     as (full & held & f & result & Path & Text & At & Charge & Last & Good).
   exists (actual_plan i),full,sigma,held,f,result.
-  split;[apply followed_copy;exact Path|]. split;[exact Text|]. split;[exact At|].
+  split;[apply followed_copy; exists full; exact (conj (physical_client _ _ _ Path) eq_refl)|].
+  split;[exact Text|]. split;[exact At|].
   split;[exact Charge|]. split;[lia|]. destruct result;[right|];exact Good.
 Qed.
 

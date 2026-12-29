@@ -1,0 +1,30 @@
+From CppL Require NativeUnrTableEndpoint.
+Print Assumptions NativeUnrTableEndpoint.text_ends
+  NativeUnrTableEndpoint.below_ends
+  NativeUnrTableEndpoint.outside_move
+  NativeUnrTableEndpoint.launch_text
+  NativeUnrTableEndpoint.text_receipt
+  NativeUnrTableEndpoint.record_step
+  NativeUnrTableEndpoint.on_time
+  NativeUnrTableEndpoint.exits
+  NativeUnrTableEndpoint.reflected
+  NativeUnrTableEndpoint.segment_finishes
+  NativeUnrTableEndpoint.text_shadow
+  NativeUnrTableEndpoint.member_shadow
+  NativeUnrTableEndpoint.shadow_head
+  NativeUnrTableEndpoint.text_progress
+  NativeUnrTableEndpoint.final
+  NativeUnrTableEndpoint.outside_seen
+  NativeUnrTableEndpoint.client_follows
+  NativeUnrTableEndpoint.safe
+  NativeUnrTableEndpoint.invokes_move
+  NativeUnrTableEndpoint.returned_shadow
+  NativeUnrTableEndpoint.member_progress
+  NativeUnrTableEndpoint.term_progress
+  NativeUnrTableEndpoint.query_progress
+  NativeUnrTableEndpoint.iterator_progress
+  NativeUnrTableEndpoint.physical_prefix
+  NativeUnrTableEndpoint.observed_walk
+  NativeUnrTableEndpoint.run_to_client
+  NativeUnrTableEndpoint.before_return
+  NativeUnrTableEndpoint.resumed_run.

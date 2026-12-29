@@ -53,12 +53,13 @@ Definition contradiction_answer act ms (r : ending rv) :=
   end.
 
 Definition contradiction_finished i sigma own M ret K act ms cq a before initial origin :=
-  exists es events final f out,
+  exists es events final f out full,
     let target := (sigma,ends ret K (State M f) out) in
     let ready := response_point (actual i) sigma own final ret K out 0 in
     contradiction_answer act ms out /\
-    (ms <> [] -> exists full t ks, natural_table T_terms full cq 0 t ks /\
-      table_gone (actual i) full cq t out /\ terms_run a cq before initial events full ready) /\
+    (ms <> [] -> exists t ks, natural_table T_terms full cq 0 t ks /\
+      table_gone (actual i) full cq t out) /\
+    terms_run a cq before initial events full ready /\
     NativeUnrTableStack.charged (actual i) out (requests es) /\
     physical_path initial events ready /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\
@@ -70,12 +71,10 @@ Lemma before_contradiction : forall i sigma own M ret K act ms cq a before mid i
   contradiction_finished i sigma own M ret K act ms cq a mid p d ->
   contradiction_finished i sigma own M ret K act ms cq a before initial origin.
 Proof.
-  intros * Path Bill Trace (more & tail & final & f & out & Answer & Gone & Cost & Walk & Same & Through & At).
-  exists (es ++ more),(events ++ tail),final,f,out.
-  split; [exact Answer|]. split.
-  { intro Nonempty. destruct (Gone Nonempty) as (full & t & ks & Table & Done & Last).
-    exists full,t,ks. split;[exact Table|]. split;[exact Done|].
-    exact (terms_join _ _ _ _ _ _ _ _ _ _ Path Last). }
+  intros * Path Bill Trace (more & tail & final & f & out & full & Answer & Gone & Last & Cost & Walk & Same & Through & At).
+  exists (es ++ more),(events ++ tail),final,f,out,full.
+  split; [exact Answer|]. split;[exact Gone|].
+  split; [exact (terms_join _ _ _ _ _ _ _ _ _ _ Path Last)|].
   split; [apply paid_tail; exact Cost|].
   split; [exact (physical_join _ _ _ _ _ (proj1 Path) Walk)|].
   split; [exact (charges_app _ _ _ _ Bill Same)|]. split; [|exact At].
@@ -101,12 +100,12 @@ Proof.
   destruct (finish_sum i sigma own h M a g rs n c sum_type (sum_local q) (checker pc)
     ret K full cq t ks acc Table Rows Fit Tab Wide Here)
     as (events & es & final & f & out & last & Result & _ & _ & Kept & Done & Run & Rest).
-  exists es,events,final,f,out. split.
+  exists es,events,final,f,out,(NativeUnrTableFinishInvocation.after_reads full last). split.
   - destruct out as [v|e]; [|exact I]. destruct Result as [[Ok Eq]|[_ Error]]; [left|now right].
     split; [|exact Eq]. unfold native_farkas. destruct ms; [contradiction|].
     rewrite Inc,All. cbn [andb]. destruct (Z.leb_spec c 0); destruct (Z.ltb_spec 0 c); try lia; exact Ok.
-  - split; [intros _; exists (NativeUnrTableFinishInvocation.after_reads full last),t,ks;
-      exact (conj Kept (conj Done (conj (proj1 (proj2 Rest)) (proj2 Run))))|exact Rest].
+  - split; [intros _; exists t,ks; exact (conj Kept Done)|].
+    exact (conj (conj (proj1 (proj2 Rest)) (proj2 Run)) Rest).
 Qed.
 
 Lemma early_close : forall i sigma own h M a g rs c j q pc n ret K act ms full cq t ks r,
@@ -138,12 +137,12 @@ Proof.
     F N n (sum_reply r) ret K (State M n) (turn_error r) [] Start
     ltac:(destruct r; exact At) ltac:(destruct r; exact Done))
     as (es & events & last & Paid & Charged & Steps & Together & End).
-  exists (pre ++ es),(path ++ events),last,n,(turn_error r).
+  exists (pre ++ es),(path ++ events),last,n,(turn_error r),full.
   split.
   { destruct (turn_error r); [destruct Result as [[Bad _]|[_ Error]]; [discriminate|now right]|exact I]. }
+  split; [intros _; exists t,ks; exact (conj Table Gone)|].
   split.
-  { intros _. exists full,t,ks. split;[exact Table|]. split;[exact Gone|].
-    eapply terms_join;[exact Walk|apply terms_client;destruct r;exact Steps]. }
+  { eapply terms_join;[exact Walk|apply terms_client;destruct r;exact Steps]. }
   split.
   { unfold requests. rewrite flat_map_app. change (NativeUnrTableStack.charged
       (actual i) (turn_error r) (requests pre ++ requests es)). now rewrite Paid,app_nil_r. }
@@ -244,10 +243,10 @@ Proof.
       (State M (S n)) (empty_outcome (actual i) n) _ Nil Here
       (reject_empty (actual i) M n pc q ret K Get))
       as (es & events & last & Paid & Charged & Steps & Together & End).
-    exists es,events,last,(S n),(empty_outcome (actual i) n).
+    exists es,events,last,(S n),(empty_outcome (actual i) n),(placed (table_object Leaf) D).
     split.
     { unfold empty_outcome. destruct (serve _ _ _ _); [exact I|right; exists empty_diagnostic; reflexivity]. }
-    split; [intros Bad; contradiction|]. split.
+    split; [intros Bad; contradiction|]. split; [exact (terms_client _ _ _ _ _ _ Steps)|]. split.
     { rewrite Paid. unfold empty_outcome. destruct (serve _ _ _ _) as [err|] eqn:Denied.
       - intros e Eq _. injection Eq as <-. exists n,0,empty_reason. split; [left; reflexivity|exact Denied].
       - intros e Bad. discriminate. }
