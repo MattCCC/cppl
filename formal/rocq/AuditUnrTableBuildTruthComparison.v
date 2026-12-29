@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableBuildTruthComparison.
+Print Assumptions NativeUnrTableBuildTruthComparison.compare_first
+  NativeUnrTableBuildTruthComparison.compare_second
+  NativeUnrTableBuildTruthComparison.reject_comparison
+  NativeUnrTableBuildTruthComparison.switch_call
+  NativeUnrTableBuildTruthComparison.ordered_pair
+  NativeUnrTableBuildTruthComparison.selected_pair
+  NativeUnrTableBuildTruthComparison.compare_declined
+  NativeUnrTableBuildTruthComparison.comparison_done
+  NativeUnrTableBuildTruthComparison.comparison_next
+  NativeUnrTableBuildTruthComparison.comparison_truth.
