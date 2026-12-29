@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildNormalPair.
+Print Assumptions NativeUnrTableBuildNormalPair.boolean_first
+  NativeUnrTableBuildNormalPair.boolean_second
+  NativeUnrTableBuildNormalPair.normal_operand
+  NativeUnrTableBuildNormalPair.reject_normal.

@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildNormalized.
+Print Assumptions NativeUnrTableBuildNormalized.normalization_cases
+  NativeUnrTableBuildNormalized.normal_declined
+  NativeUnrTableBuildNormalized.normalized_equation.
