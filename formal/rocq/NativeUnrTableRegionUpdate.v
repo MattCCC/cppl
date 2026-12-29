@@ -118,6 +118,43 @@ Qed.
 
 Definition ordinary p := same_place p (field (root p) F_values_) = false.
 
+Lemma slot_unique : forall R p l q, separated R ->
+  addresses R p = Some q -> addresses R l = Some q -> same_place l p = true.
+Proof.
+  intros * Packed Addr At.
+  destruct (same_place l p) eqn:Other;[reflexivity|exfalso].
+  destruct (receiver_table _ _ _ Packed Addr) as (g & t & Table).
+  pose proof (eq_trans (vacate_spares R p l Other) At) as Keep.
+  unfold vacate in Keep. rewrite Addr,(read_table_exact _ _ _ _ Table) in Keep.
+  destruct Packed as (regions & Layout & Unique).
+  unfold addresses in Addr. destruct (find _ _) as [[w j]|] eqn:Here;[|discriminate].
+  injection Addr as ->. apply find_some in Here as [Used Same]. cbn [fst] in Same.
+  destruct (take_region _ _ _ _ _ _ Layout Unique Used Same)
+    as (cs & rest & Item & Held & Apart).
+  destruct (located _ _ _ _ _ Keep Held) as (v & xs & _ & Found & Part).
+  apply (nodup_app_apart _ _ q Apart).
+  - pose proof (region_head _ _ _ _ Item) as Head.
+    destruct cs;[discriminate|]. injection Head as ->. now left.
+  - apply in_concat. exists xs. split;[exact Found|].
+    pose proof (region_head _ _ _ _ Part) as Head.
+    destruct xs;[discriminate|]. injection Head as ->. now left.
+Qed.
+
+Definition spares_cache R s q :=
+  forall a, addresses R (field a F_values_) = Some q ->
+    memory (node_store s) = store R.
+
+Definition ordinary_update R s q := saves_except R s q /\ spares_cache R s q.
+
+Lemma ordinary_slot : forall R s p q, owned_heap R -> addresses R p = Some q ->
+  ordinary p -> spares_cache R s q.
+Proof.
+  intros * Owned Addr Plain a Cache.
+  pose proof (slot_unique _ _ _ _ (directory_owned _ Owned) Cache Addr) as Eq.
+  unfold ordinary in Plain. rewrite (same_root _ _ Eq) in Plain.
+  change (same_place p (field a F_values_) = false) in Plain. congruence.
+Qed.
+
 Lemma ordinary_saved : forall R s p q t g t' g',
   owned_heap R -> C.below (next (space R)) (store R) ->
   addresses R p = Some q -> ordinary p ->
@@ -125,9 +162,10 @@ Lemma ordinary_saved : forall R s p q t g t' g',
   (forall c, In c (cells t') -> In c (cells t) \/ next (space R) <= c) ->
   (forall c, c < next (space R) -> ~ In c (q :: cells t) ->
     lookup c (memory (node_store s)) = lookup c (store R)) ->
-  saves_except R s q.
+  ordinary_update R s q.
 Proof.
   intros * Own Low Addr Plain Table New Names Touch.
+  split;[|exact (ordinary_slot _ _ _ _ Own Addr Plain)].
   apply (replace_region _ _ _ _ Own Low Addr). intros l cs Same (g0 & t0 & Slot & How) Unique.
   assert (Other : ordinary l).
   { unfold ordinary. destruct (same_place l (field (root l) F_values_)) eqn:Test;[|reflexivity].
@@ -178,7 +216,7 @@ Theorem write_owned : forall R s p x t,
   owned_heap R -> C.below (next (space R)) (store R) ->
   addresses R (receiver s) = Some (slot s) -> ordinary (receiver s) ->
   memory (node_store s) = store R -> write_through s p x = Some t ->
-  saves_except R t (slot t).
+  ordinary_update R t (slot t).
 Proof.
   intros * Own Low Addr Plain Heap Write.
   destruct (receiver_table _ _ _ (directory_owned _ Own) Addr) as (g & tree & Table).
@@ -203,16 +241,20 @@ Proof.
     exact (nodup_app_left _ _ (nodup_app_right _ _ (nodup_app_right _ _ Unique))).
 Qed.
 
+Lemma unchanged_ordinary : forall R s q, owned_heap R -> memory (node_store s) = store R ->
+  ordinary_update R s q.
+Proof. intros * Own Eq. split;[exact (unchanged_space _ _ _ Own Eq)|now intros a _]. Qed.
+
 Lemma natural_put : forall E T ix x found made h cq g t keys ns full reply R s p,
   owned_heap R -> blocks h = space R -> addresses R p = Some cq -> ordinary p ->
   natural_table T h cq g t keys -> put_natural E T ix x found made h cq g t keys ns full reply ->
-  memory (node_store s) = memory (blocks full) -> saves_except R s cq.
+  memory (node_store s) = memory (blocks full) -> ordinary_update R s cq.
 Proof.
   intros * Owned Initial Addr Plain (_ & _ & Table & _ & Small)
     (_ & _ & _ & _ & j & [(a & _ & _ & _ & _ & Same & _)|(_ & _ & _ & Result)]) After.
-  - apply unchanged_space;[exact Owned|]. now rewrite After,Same,Initial.
+  - apply unchanged_ordinary;[exact Owned|]. now rewrite After,Same,Initial.
   - match type of Result with context [match ?r with _ => _ end] => destruct r as [err|] end.
-    + apply unchanged_space;[exact Owned|]. now rewrite After,(proj2 Result),Initial.
+    + apply unchanged_ordinary;[exact Owned|]. now rewrite After,(proj2 Result),Initial.
     + destruct Result as (_ & _ & _ & Touch & t' & (_ & _ & New & _) & _ & Cells).
       rewrite Initial in Small,Table,Touch,Cells.
       rewrite <- After in New,Touch.
@@ -234,7 +276,7 @@ Theorem numeric_return : forall i R sigma own h k K M c D m T cq gq t keys g p q
   coerce kernel_layout conversion_depth (i_value T) raw = Some x ->
   B.observes i y d -> locate R y = Some s ->
   walk segment event segment_step (AtSite s y) es (AtClient after back) ->
-  saves_except R after (slot after).
+  ordinary_update R after (slot after).
 Proof.
   intros * Own Mem Addr Plain Table Map Object Got Fit Args Coerce View Found Run.
   assert (Client : B.client_at i y d).

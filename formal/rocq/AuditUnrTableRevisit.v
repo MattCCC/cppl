@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.placed_count
   NativeUnrTableRevisit.member_size
   NativeUnrTableRevisit.size_cases
+  NativeUnrTableRevisit.prior_call
   NativeUnrTableRevisit.prior_link
   NativeUnrTableRevisit.repeat_size
   NativeUnrTableRevisit.arrow_stamp
@@ -18,8 +19,13 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.live_index
   NativeUnrTableRevisit.index_link
   NativeUnrTableRevisit.observed_link
-  NativeUnrTableRevisit.known_size
   NativeUnrTableRevisit.cached_access
+  NativeUnrTableRevisit.kept_pending
+  NativeUnrTableRevisit.text_pending
+  NativeUnrTableRevisit.cache_writes
+  NativeUnrTableRevisit.cache_interval
+  NativeUnrTableRevisit.window_frame
+  NativeUnrTableRevisit.known_size
   NativeUnrTableRevisit.cached_table
   NativeUnrTableRevisit.use_cache
   NativeUnrTableRevisit.attached_from_origins

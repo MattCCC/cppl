@@ -195,7 +195,7 @@ Proof.
       + exact (returned_before Changed _ _ _ _ _ _ Ready Ow Fit Inputs Earlier Origin Owned).
       + change (secured (fst u) (A.active (fst a))) in Guard. cbn [snd] in Armed. rewrite Armed in Guard.
         destruct (Guard eq_refl) as [(Addr & Plain & _) Space].
-        exact (proj1 (write_owned _ _ _ _ _ Owned (proj2 Numbered) Addr Plain Space Put)).
+        exact (proj1 (proj1 (write_owned _ _ _ _ _ Owned (proj2 Numbered) Addr Plain Space Put))).
     - exact (secured_before_step i sigma Ready pi pre u a d e t w _ _ Lt Inputs Prefix Past View
         (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Orig Guard One). }
   exact (Kept _ _ _ Run [] (reply_at (actual i)) (begun i sigma) (Stay _ _ _ _) (Nat.le_refl _)
@@ -224,7 +224,7 @@ Proof.
   intros Inputs Changed i sigma Ready Ow Fit pre u v old p l x q t w s Run Armed Off Move Write Step Earlier Owned.
   destruct (secured_run Inputs Changed i sigma Ready Ow Fit _ _ _ Earlier Run) as [_ Guard].
   rewrite Armed in Guard. destruct (Guard eq_refl) as [(Addr & Plain & _) Same].
-  exact (proj1 (write_owned _ _ _ _ _ Owned (proj2 (numbered_run _ _ _ _ _ Run)) Addr Plain Same Write)).
+  exact (proj1 (proj1 (write_owned _ _ _ _ _ Owned (proj2 (numbered_run _ _ _ _ _ Run)) Addr Plain Same Write))).
 Qed.
 
 Theorem from_ownership : owned_receivers -> NativeUnrTableCacheRegions.cache_at_put -> m7 host.
@@ -248,20 +248,43 @@ Definition empty_at_launch := forall i sigma, ready i ->
   NativeUnrTableTermRegions.putting cmd = true ->
   NativeUnrTableCacheRegions.empty_cache (memory state) cmd.
 
-Theorem saved_change : empty_at_launch -> prior_effect (fun R t => saves_except R t (slot t)).
+Theorem saved_for : empty_at_launch ->
+  forall i sigma, ready i ->
+  forall pi pre u v tau own h K cmd s es t q,
+  let R := fst u in let p := at_host i tau own h cmd K in
+  let state := src own h in let d := (tau,Running cmd K state) in
+  runs (initial i sigma) pre (u,v) -> calling v = Some p ->
+  past_to i sigma pi d -> B.observes i p d ->
+  earlier i sigma (List.length pre) ->
+  linked R (memory state) (next state) (memory (space R)) cmd ->
+  locate R p = Some s -> body (AtSite s p) es (AtClient t q) ->
+  owned_heap R -> NativeUnrTableCacheRegions.affects_only R t cmd.
 Proof.
   intros Empty i sigma Ready pi pre u v tau own h K cmd s es t q R p state d
-    Run Call Past View Earlier Link Change Found Path Owned.
+    Run Call Past View Earlier Link Found Path Owned.
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (mutates cmd) eqn:Change.
+  2: { unfold d in View. destruct state as [M c]. unfold R in *.
+       destruct (space (fst u)) as [D m] eqn:Mem.
+       apply NativeUnrTableCacheRegions.affects_ordinary, unchanged_ordinary;[exact Owned|].
+       rewrite Mem. exact (read_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ View Mem Small Link Change Found Path). }
   destruct (NativeUnrTableTermRegions.putting cmd) eqn:Put.
   - pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past View Earlier Owned Link Put) as Typed.
     fold state in Typed. unfold d in View. destruct state as [M c]. unfold R in *.
     destruct (space (fst u)) as [D m] eqn:Mem.
     exact (NativeUnrTableCacheRegions.insert_here _ _ _ _ _ _ M c _ _ _ _ _ _ _
       Typed View Mem Small Link Put Found Path Owned).
-  - unfold d in View. destruct state as [M c].
+  - unfold d in View. destruct state as [M c]. apply NativeUnrTableCacheRegions.affects_ordinary.
     exact (NativeUnrTableTermRegions.terms_or_insert _ _ _ _ _ _ M c _ _ _ _ _
       View Small Link Change Put Found Path Owned).
+Qed.
+
+Theorem saved_change : empty_at_launch -> prior_effect (fun R t => saves_except R t (slot t)).
+Proof.
+  intros Empty i sigma Ready pi pre u v tau own h K cmd s es t q R p state d
+    Run Call Past View Earlier Link _ Found Path Owned.
+  exact (proj1 (saved_for Empty _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past View Earlier
+    Link Found Path Owned)).
 Qed.
 
 Lemma storage_at_launch : empty_at_launch -> prior_change.

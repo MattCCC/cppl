@@ -49,7 +49,7 @@ Theorem division_region : forall i R sigma own h k K M c D m p cq gq t dt key g 
   every NativeKernelLinearValues.key_fits dt -> NativeKernelLinearValues.key_fits key ->
   map_at T_divisions (rows t) g (State M c) p -> own_object p ->
   B.observes i y start -> locate R y = Some s ->
-  body (AtSite s y) es (AtClient after back) -> saves_except R after (slot after).
+  body (AtSite s y) es (AtClient after back) -> ordinary_update R after (slot after).
 Proof.
   intros * Owned Mem Addr Plain Table Low Depth Rows Fits Fit Map Own View Found Run.
   assert (Client : B.client_at i y start).
@@ -75,19 +75,19 @@ Proof.
     Run Send Setup Temp Unique) as Finish.
   destruct Stop as [ms j b C n2 FoundIt _ _|ms e C n2 Failed _ _|ms j C n2 e Miss _ Serve _|
     ms j C J n2 k1 K1 Miss Serve Fresh _ _ Up].
-  - apply unchanged_space;[exact Owned|].
+  - apply unchanged_ordinary;[exact Owned|].
     rewrite (proj1 (Finish _ _ (pop_walk _ _ _ _ _ _ _ _ _ _ C A n _ _ _ (Cell 0 kv) n2 TReturn []
       (Normal (NativeUnrTableInsertCalls.present b)) Walk))),Mem. reflexivity.
-  - apply unchanged_space;[exact Owned|].
+  - apply unchanged_ordinary;[exact Owned|].
     rewrite (proj1 (Finish _ _ (pop_walk _ _ _ _ _ _ _ _ _ _ C A n _ _ _ (Cell 0 kv) n2 TReturn []
       (Thrown e) Walk))),Mem. reflexivity.
-  - apply unchanged_space;[exact Owned|].
+  - apply unchanged_ordinary;[exact Owned|].
     rewrite (proj1 (Finish _ _ (pop_walk _ _ _ _ _ _ _ _ _ _ (tick C) A n _ _ _ (Cell 0 kv) n2 TReturn []
       (Thrown e) Walk))),Mem. reflexivity.
 
   - set (code := TRunning (row_of false T_divisions (HMove (Auto (at_cell n))) [HVal (VBool true)] k1) K1
       (HStore (tick C) (State (J ++ (n,Cell 0 kv) :: A) n2) (State D m) (calls R) (claims R))).
-    set (Q := fun bs => forall out, node_store out = bs -> saves_except R out cq).
+    set (Q := fun bs => forall out, node_store out = bs -> ordinary_update R out cq).
     assert (Open : opens (actual i) kernel_special T_divisions code (fun ms z =>
       exists full r, z = lands TReturn [] full r /\ memory (autos full) = A /\ ms = [] /\ Q (blocks full))).
     { apply (leave_insert_temporary _ _ _ n A TReturn [] (fun marks _ bs _ => marks = [] /\ Q bs)).
@@ -229,7 +229,7 @@ Theorem value_region : forall i R sigma own h k K M c D m a ds L G budget st rs 
   map_at T_values rs g (State M c) p -> NativeKernelLinearValues.key_fits (w,sign,v) ->
   fetch M key = Some (enc_typed w sign v) -> fetch M expr = Some (enc_expression seq x) ->
   holds_terms D te seq -> B.observes i y start -> locate R y = Some s ->
-  body (AtSite s y) es (AtClient out back) -> saves_except R out (slot out).
+  body (AtSite s y) es (AtClient out back) -> saves_except R out (slot out) /\ slot out = cq.
 Proof.
   intros * Owned Mem Addr Terms Physical Builder Room Bound Table Kept Low Map Fit Key Expr Held View Found Run.
   assert (Client : B.client_at i y start).
@@ -258,13 +258,13 @@ Proof.
   pose proof (fun full r => picked_store i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ms full r Run Send Setup Below Unique) as Finish.
   destruct Stop as [ms j b C n2 FoundIt _ _|ms e C n2 Failed _ _|ms j C n2 e Miss _ Serve _|
     ms j C J n2 k1 K1 Miss Serve Fresh _ _ Up].
-  - apply unchanged_space;[exact Owned|].
-    rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Normal (NativeUnrTableInsertCalls.present b)) _ _ Walk))),Mem.
-    reflexivity.
-  - apply unchanged_space;[exact Owned|].
-    rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk))),Mem. reflexivity.
-  - apply unchanged_space;[exact Owned|].
-    rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk))),Mem. reflexivity.
+  - destruct (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Normal (NativeUnrTableInsertCalls.present b)) _ _ Walk))
+      as (Store & _ & Slot).
+    split;[apply unchanged_space;[exact Owned|now rewrite Store,Mem]|exact Slot].
+  - destruct (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk)) as (Store & _ & Slot).
+    split;[apply unchanged_space;[exact Owned|now rewrite Store,Mem]|exact Slot].
+  - destruct (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk)) as (Store & _ & Slot).
+    split;[apply unchanged_space;[exact Owned|now rewrite Store,Mem]|exact Slot].
 
   - set (code := TRunning (row_of false T_values (HLoc (Auto key)) [HLoc (Auto expr)] k1) K1
       (HStore (tick C) (State (J ++ A) n2) (State D m) (calls R) (claims R))).
@@ -288,7 +288,7 @@ Proof.
     destruct (picked_store i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ full r Run Send Setup Below Unique
       (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _
       (finish_notes _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Steps Defined))) as (Space & _ & Slot).
-    rewrite Slot. exact (Keep _ Space).
+    split;[rewrite Slot;exact (Keep _ Space)|exact Slot].
 Qed.
 
 Definition cache_at_put := forall i sigma, ready i ->
@@ -369,6 +369,8 @@ Theorem value_receipt : forall i R tau own h K M c D m a addr idx k s es out bac
   B.observes i y (tau,Running cmd K (State M c)) ->
   empty_cache M cmd -> linked R M c D cmd -> locate R y = Some s ->
   body (AtSite s y) es (AtClient out back) ->
+  (exists pending code, dispatch_site s y = Some (pending,code) /\
+    H.p_index (saved_call pending) = 137%positive /\ object pending = p) /\
   exists cq gq t rs, addresses R p = Some cq /\
     table_in (memory (node_store out)) cq gq t /\
     values_kept (memory (node_store out)) t rs /\
@@ -393,6 +395,12 @@ Proof.
     pose proof (value_site i R tau own h k K M c D m a rs slot addr idx g x te seq q tg
       Mem Addr Terms Physical Map Expr Client) as Site.
     unfold y,cmd,p in Found. rewrite Site in Found. injection Found as <-.
+    split.
+    { destruct (entering _ _ _ _ _ _ _ _ _ _ Client) as (_ & See & _).
+      pose proof (dispatch_values (actual i) tau p slot (State (expression_locals M idx te x) c)
+        (State D m) (calls R) (claims R) g addr idx k K own h M c t rs
+        (shown_length _ _ _ _ (proj1 Kept)) Map See) as Dispatch.
+      eexists _,_. split;[exact Dispatch|]. now split. }
     destruct (values_insert_segment_ranked i a ds L G budget st rs M c D m (calls R) (claims R)
       slot tag t w sign v addr idx g x te seq tau own h k K (turn (actual i)) limit
       Builder Room Bound Table Kept Map Small Fit Key Expr Held Client)
@@ -412,13 +420,23 @@ Proof.
     rewrite (response_seen _ _ _ _ _ _ _ _ _ _ Next). exact (map_fetch _ _ _ _ _ Map').
 Qed.
 
+Definition affects_only R s cmd :=
+  saves_except R s (slot s) /\
+  forall a, addresses R (field a F_values_) = Some (slot s) ->
+    memory (node_store s) = store R \/
+    exists addr idx k, cmd = Invoke 137
+      [RLoc (field a F_values_);RLoc (at_cell addr);RLoc (at_cell idx)] k.
+
+Lemma affects_ordinary : forall R s cmd, ordinary_update R s (slot s) -> affects_only R s cmd.
+Proof. intros * [Change Safe]. split;[exact Change|]. intros a At. left. exact (Safe a At). Qed.
+
 Lemma insert_here : forall i R tau own h K M c D m cmd s es out back,
   let y := at_host i tau own h cmd K in
   let d := (tau,Running cmd K (State M c)) in
   empty_cache M cmd -> B.observes i y d -> space R = State D m -> C.below m D ->
   linked R M c D cmd -> putting cmd = true ->
   locate R y = Some s -> body (AtSite s y) es (AtClient out back) ->
-  owned_heap R -> saves_except R out (slot out).
+  owned_heap R -> affects_only R out cmd.
 Proof.
   intros i R tau own h K M c D m cmd s es out back y d
     Cache View Mem Low Link Put Found Run Owned.
@@ -436,7 +454,7 @@ Proof.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
     pose proof (numeric_ordinary _ _ _ _ _ _ _ _ _ _ Owned Addr Stored Keys Map Order Cache) as Plain.
-    refine (numeric_return i R tau own h k K M c D m T slot tag t keys g p q ix id args raw x s es out back
+    apply affects_ordinary. refine (numeric_return i R tau own h k K M c D m T slot tag t keys g p q ix id args raw x s es out back
       Owned Mem Addr Plain _ Map Object Got Fit Args Coerce
       View Found Run).
     rewrite Mem. exact (conj Order (conj Key (conj Tabled (conj Keys Low)))).
@@ -448,13 +466,16 @@ Proof.
            rewrite Head. discriminate. }
       destruct (Cache T_divisions At) as [Good|[rs Bad]];[exact Good|].
       rewrite At in Bad. discriminate. }
-    exact (division_region i R tau own h k K M c D m p slot tag t dt key g s es out back
+    apply affects_ordinary. exact (division_region i R tau own h k K M c D m p slot tag t dt key g s es out back
       Owned Mem Addr Plain Table Low Depth Rows Keys Fit Map Object View Found Run).
-  - exact (variable_region i R tau own h k K M c D m a slot tag t addr idx ix w sign v budget fields s es out back
+  - apply affects_ordinary. exact (variable_region i R tau own h k K M c D m a slot tag t addr idx ix w sign v budget fields s es out back
       Owned Mem Addr Tabled Low Read Obj Key Index Fit Limit Valid View Found Run).
-  - exact (value_region i R tau own h k K M c D m a ds L G budget st rs slot tag t w sign v addr idx g x te seq
+  - destruct (value_region i R tau own h k K M c D m a ds L G budget st rs slot tag t w sign v addr idx g x te seq
       limit q tg s es out back Owned Mem Addr Terms Physical Builder Room Bound Table Kept Low Map Fit Key Expr
-      Held View Found Run).
+      Held View Found Run) as [Saved Slot].
+    split;[exact Saved|]. intros b Here. rewrite Slot in Here.
+    pose proof (same_root _ _ (slot_unique _ _ _ _ (directory_owned _ Owned) Addr Here)) as Same.
+    change (b = a) in Same. subst b. right. now exists addr,idx,k.
 Qed.
 
 Lemma insert_regions : cache_at_put -> forall i sigma, ready i ->
@@ -468,7 +489,7 @@ Lemma insert_regions : cache_at_put -> forall i sigma, ready i ->
 Proof.
   intros Cache i sigma Ready R pi tau own h K M c D m cmd s es out back y d
     Past View Mem Low Link Put Found Run Owned.
-  refine (proj1 (insert_here _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ View Mem Low Link Put Found Run Owned)).
+  refine (proj1 (proj1 (insert_here _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ View Mem Low Link Put Found Run Owned))).
   destruct cmd;try exact I. destruct args as [|[| |] args];try exact I.
   intros T _. exact (Cache _ _ Ready _ _ _ _ _ _ _ _ _ Past Put).
 Qed.

@@ -9,6 +9,7 @@ Print Assumptions NativeUnrTableCacheRegions.division_region
   NativeUnrTableCacheRegions.response_seen
   NativeUnrTableCacheRegions.cache_keys_insert
   NativeUnrTableCacheRegions.value_receipt
+  NativeUnrTableCacheRegions.affects_ordinary
   NativeUnrTableCacheRegions.insert_here
   NativeUnrTableCacheRegions.insert_regions
   NativeUnrTableCacheRegions.insertion_storage

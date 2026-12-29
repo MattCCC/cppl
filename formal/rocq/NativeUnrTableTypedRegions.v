@@ -77,7 +77,7 @@ Lemma parked_change : forall R p cq gq t row J A n i initial full r s,
   addresses R p = Some cq -> ordinary p -> table_in (store R) cq gq t ->
   C.below (next (space R)) (store R) ->
   put_end made_answer cq gq t J A n i initial (Normal row) full r ->
-  node_store s = blocks full -> saves_except R s cq.
+  node_store s = blocks full -> ordinary_update R s cq.
 Proof.
   intros * Own Init Addr Plain Table Low (_ & _ & _ & _ & _ & _ & _ & Touch & t' & Post & _ & Cells) After.
   rewrite Init in Touch,Cells. rewrite <- After in Post,Touch.
@@ -99,7 +99,7 @@ Theorem variable_region : forall i R sigma own h k K M c D m a cq gq t addr idx 
   fetch M key = Some (enc_typed w sign v) -> fetch M number = Some (V_index ix) -> fits_index ix ->
   variable_budget t budget -> NativeKernelLinearValues.key_fits (w,sign,v) ->
   B.observes i y start -> locate R y = Some s ->
-  body (AtSite s y) es (AtClient after back) -> saves_except R after (slot after).
+  body (AtSite s y) es (AtClient after back) -> ordinary_update R after (slot after).
 Proof.
   intros * Owned Mem Addr Table Low Read Builder Key Index Fit Budget Valid View Found Run.
   assert (Client : B.client_at i y start).
@@ -126,12 +126,12 @@ Proof.
   pose proof (fun full r => picked_store i _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ms full r Run Send Setup Below Unique) as Finish.
   destruct Stop as [ms j b C n2 FoundIt _ _|ms e C n2 Failed _ _|ms j C n2 e Miss _ Serve _|
     ms j C J n2 k1 K1 Miss Serve Fresh _ _ Up].
-  - apply unchanged_space;[exact Owned|].
+  - apply unchanged_ordinary;[exact Owned|].
     rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Normal (NativeUnrTableInsertCalls.present b)) _ _ Walk))),Mem.
     reflexivity.
-  - apply unchanged_space;[exact Owned|].
+  - apply unchanged_ordinary;[exact Owned|].
     rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk))),Mem. reflexivity.
-  - apply unchanged_space;[exact Owned|].
+  - apply unchanged_ordinary;[exact Owned|].
     rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk))),Mem. reflexivity.
 
   - destruct (NativeUnrTableRegistrationFlow.moved_key M a addr idx _ ix fields Builder Key Index)
@@ -141,7 +141,7 @@ Proof.
     set (moved := HStore (tick C) (State (J ++ P) n2) (State D m) (calls R) (claims R)).
     set (code := TRunning (row_of false T_variables (HMove (Auto key)) [HLoc (Auto number)] k1) K1 pre).
     set (Q := fun z => exists full r, z = lands TReturn [TCaller TReturn] full r /\
-      (forall out, node_store out = blocks full -> saves_except R out cq)).
+      (forall out, node_store out = blocks full -> ordinary_update R out cq)).
     pose proof (C.fetch_root _ _ _ _ Key Below) as Early.
     pose proof (C.fetch_root _ _ _ _ Index Below) as Also.
     assert (Open : opens (actual i) kernel_table T_variables code (fun ms z => ms = [] /\ Q z)).

@@ -3,9 +3,12 @@ Print Assumptions NativeUnrTableRegionUpdate.region_head
   NativeUnrTableRegionUpdate.kept_table
   NativeUnrTableRegionUpdate.saved_table
   NativeUnrTableRegionUpdate.replace_region
+  NativeUnrTableRegionUpdate.slot_unique
+  NativeUnrTableRegionUpdate.ordinary_slot
   NativeUnrTableRegionUpdate.ordinary_saved
   NativeUnrTableRegionUpdate.write_nodes
   NativeUnrTableRegionUpdate.write_owned
   NativeUnrTableRegionUpdate.unchanged_space
+  NativeUnrTableRegionUpdate.unchanged_ordinary
   NativeUnrTableRegionUpdate.natural_put
   NativeUnrTableRegionUpdate.numeric_return.
