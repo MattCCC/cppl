@@ -1,8 +1,8 @@
-// SPEC: CONTRACT-009, VERIFIED-031, STDMODEL-016
-// The storage a pointer designates has no entry value this implementation
-// models. A postcondition holds no capability to read it, so `old(...)` reading
-// it is refused, through a dereference, an arrow and a subscript alike, though
-// the precondition grants the body both (SPEC.md 11.4, Annex F.4).
+// SPEC: CONTRACT-009, VERIFIED-031, STDMODEL-016, STORAGE-013
+// The one integer object a pointer parameter designates entered holding what
+// the call found, of which nothing is known: a claim about it fails by proof.
+// A member or an element reached through a pointer has no entry value this
+// implementation models, so `old(...)` reading one is refused (SPEC.md 11.4).
 struct Cell {
     int value;
 };

@@ -83,18 +83,26 @@ class DistinctObjects {
     std::vector<std::pair<std::string, std::size_t>> named_;
 };
 
+// Gives every name in probe `function` the position it has once `taken` more
+// parameters stand after the `written` ones: those are the names from `last`
+// down, and what the probe names beyond the written ones moves past them.
+// False where the clause indexes a type by a position that moved.
+[[nodiscard]] bool take_after(Function& function, std::uint32_t written, std::uint32_t taken, std::uint32_t last);
+
 // What the call `at` of `callee` hands for the truth values its contract
 // states, after the arguments written: `true` where its two arguments name
 // two different objects local to the calling body, and `false` otherwise,
 // which that body replaces where its alias model keeps the two places handed
-// apart (`BodyLowering::call_effects`). Then whether a capability the call
-// needs has ended (unsafe.hpp).
+// apart (`BodyLowering::call_effects`). After them, the value each object its
+// contract speaks of holds (pointee_values.hpp). Then whether a capability the
+// call needs has ended (unsafe.hpp).
 std::optional<std::string> complete_arguments(const Signature& signature, const Locals& locals, Call& call,
                                               CXCursor callee, CXCursor at);
 
 // `cursor` read as a truth value about addresses, when it is one: a conjunct
 // stating two parameters different objects, or a comparison of the addresses
-// of two locals (array_addresses.hpp).
+// of two locals (array_addresses.hpp); or as the value of the object a pointer
+// parameter designates, where a clause speaks of it (pointee_values.hpp).
 std::optional<Expr> address_observation(CXCursor cursor, const Signature& signature, const Locals& locals);
 
 } // namespace cppl::clangbridge::detail

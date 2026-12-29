@@ -25,6 +25,7 @@
 #include "objective_c.hpp"
 #include "passed_objects.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "proof_instantiation.hpp"
 #include "receiver_steps.hpp"
 #include "refinement_scope.hpp"
@@ -575,7 +576,9 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     UnsafeEffects unsafe_effects(index, request.selection.specification_prefix, request.selection.recorded_functions);
     // A call through a base may run any override, verified or not (CLASS-006, CLASS-017).
     const detail::DistinctObjects distinct(collector, request.selection);
-    const detail::IndexDefinitions definitions(collector, result, &distinct);
+    detail::PointeeValues pointees;
+    std::vector<detail::PointeeValues::Grant> grants;
+    const detail::IndexDefinitions definitions(collector, result, &distinct, &pointees);
     const DispatchIndex dispatch_index(index, unit);
     if (!dispatch_index.complete())
         return std::unexpected("Clang could not enumerate the module's overrides (SPEC.md CLASS-017)");
@@ -649,6 +652,11 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                 stated.extent = capability.extent;
                 stated.nullable = capability.nullable;
                 stated.spelling = capability.pointer.spelling;
+                if (stated.extent.empty() && !stated.nullable && contract.arguments.empty() &&
+                    stated.kind != Capability::Kind::ValidRange) {
+                    grants.push_back(
+                        {contract.offset, stated.parameter, stated.kind == Capability::Kind::Readable, owner->probe});
+                }
                 unsafe_effects.states_capability(owner->function_offset, stated.parameter);
                 contract.capabilities.push_back(std::move(stated));
             }
@@ -662,6 +670,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
             }
         }
     }
+
+    pointees.read(collector, request.selection, grants);
 
     for (const CXCursor& cursor : collector.selected) {
         Function function;
@@ -937,6 +947,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                             request, &definitions);
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.stated_distinct = executable ? distinct.at(function.analysis_offset) : nullptr;
+            lowered.observed = executable ? pointees.at(function.analysis_offset) : nullptr;
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
@@ -955,6 +966,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                                stated == stated_capabilities.end() ? nullptr : &stated->capabilities);
             }
         }
+        pointees.restate(function, request.selection);
         distinct.restate(function, request.selection);
         result.functions.push_back(std::move(function));
     }

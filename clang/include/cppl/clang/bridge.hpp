@@ -69,6 +69,10 @@ struct Selection {
     // as well (SPEC.md STORAGE-012).
     std::vector<ClauseOwner> precondition_probes = {};
     std::vector<std::string> prefix_probes = {};
+    // The probes among them that state a postcondition as a plain condition: a
+    // dereference in one reads what the function leaves in the object a pointer
+    // parameter designates (SPEC.md STORAGE-013).
+    std::vector<std::string> postcondition_probes = {};
 
     // The refinement types declared in this unit (SPEC.md 17). Clang resolves
     // their aliases like any other, so the bridge needs the names to tell a

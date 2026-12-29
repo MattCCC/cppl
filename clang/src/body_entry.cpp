@@ -20,6 +20,7 @@
 #include "noexcept_bodies.hpp"
 #include "out_parameters.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "refinement_scope.hpp"
 #include "refinements.hpp"
 #include "refused_casts.hpp"
@@ -651,6 +652,14 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             entry.back().initialization = std::nullopt;
         }
     }
+    // The objects the contract speaks of through its pointer parameters are
+    // places from here, so every write that may reach one leaves it unknown.
+    if (!enter_pointees(lowering, entry)) {
+        function.body_rejection = lowering.rejection.empty()
+                                      ? "an object the contract speaks of through a pointer parameter is not tracked"
+                                      : lowering.rejection;
+        return;
+    }
     // Code outside this function may hold the address of an object it takes by
     // value: C++ makes what a call or a constructor yields in the parameter's
     // place, and a container moved into it brings its storage along
@@ -744,6 +753,13 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                 *function.returned_value =
                     lowering.bind(local.version, place_of(entry, index - 1), boolean_literal(false, cursor),
                                   std::move(*function.returned_value), cursor, boolean_type());
+                continue;
+            }
+            // What the contract speaks of through a pointer enters as the
+            // value the call found there.
+            if (std::optional<Expr> found = entered_pointee(lowering, local, function.location)) {
+                *function.returned_value = lowering.bind(local.version, place_of(entry, index - 1), std::move(*found),
+                                                         std::move(*function.returned_value), cursor);
                 continue;
             }
             // A leaf of the implicit object enters as the parameter it is.

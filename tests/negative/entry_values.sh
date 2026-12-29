@@ -123,7 +123,7 @@ refuse entry_marker_named \
 # SPEC: CONTRACT-009, VERIFIED-031, STDMODEL-016, EDGECASE-070
 # State with no modeled entry value.
 refuse entry_pointee \
-    "entry_pointee.cpp:12:5: $(unmodeled through_dereference "reading 'p' requires 'readable(p)'")" \
+    "entry_pointee.cpp:15:2: error [kernel-rejection]: return path 'through_dereference path 1' does not satisfy its contract" \
     "entry_pointee.cpp:19:5: $(unmodeled through_arrow "reading 'cell' requires 'readable(cell)'")" \
     "entry_pointee.cpp:26:5: $(unmodeled through_subscript "reading 'p' requires 'readable(p)'")"
 refuse entry_static_storage \

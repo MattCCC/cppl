@@ -9733,6 +9733,36 @@ representation, solver, or TCB implementation.
 - The truth value exists in the verification model alone. The program run takes the parameters
   the function declares and evaluates no comparison (ERASE-001).
 
+- [STORAGE-013] A contract MAY speak of the object a pointer parameter designates, as `*p`. `p`
+  MUST be a parameter of the function that is a pointer to one integer or `bool` object, not
+  `volatile`; the function MUST be no member and no template; and a precondition clause MUST
+  state `readable(p)` of that one object, without a count and without a condition. A
+  precondition reads `*p` only in a clause after the one stating `readable(p)` (CONTRACT-024). A
+  postcondition reads `*p` outside `old(...)` under `writable(p)` as well. Where the unit
+  declares a refinement, the object's type MUST be written as the type itself and not through an
+  alias. Any other dereference in a clause stays refused: a member or an element reached through
+  the pointer, a pointer that is no parameter, and a clause that states the capability itself.
+- `*p` in a precondition is the value the object holds where the call is made, in a
+  postcondition the value it holds where the function returns, and `old(*p)` the value it held
+  where the call was made (11.4).
+- That value is no property of the pointer's value. It is a value of its own, which the function
+  takes beside its parameters as it would take the object by reference, and over which every
+  clause of its contract is stated. It is part of the contract's statement (TUBOUND-004):
+  declarations of one function that do not speak of the same objects state different contracts,
+  within a unit and across units.
+- Within the body the object is a place from the first statement on. A write through the pointer
+  leaves the value written. Any other write that may reach the object, through another pointer
+  whatever its type, through a reference, by a call or by an unsafe block, leaves it at a value
+  nothing states (VERIFIED-039); two pointer parameters are not supposed to designate different
+  objects.
+- A call hands the value the calling body's own place of the object holds, and takes back the
+  value the callee's postcondition describes wherever the callee may write the object or a write
+  of the call may reach it. The argument MUST be a pointer parameter of the calling function. A
+  call that hands any other pointer, and a call standing in a clause, MUST be refused. One object
+  handed for two pointers is one place, with one value after the call.
+- The value exists in the verification model alone. The program run takes the parameters the
+  function declares and reads nothing for a clause (ERASE-001).
+
 ## E.2 Lifetime start
 
 - [STORAGE-003] An object may be read as that object only after its lifetime has begun under C++.

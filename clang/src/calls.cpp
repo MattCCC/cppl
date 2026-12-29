@@ -13,6 +13,7 @@
 #include "lowering.hpp"
 #include "out_parameters.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "receiver_steps.hpp"
 #include "sequences.hpp"
 #include "signature.hpp"
@@ -427,7 +428,17 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
                                std::ranges::any_of(params, [&](CXCursor parameter) {
                                    return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
                                });
-    if (!writes && !unsafe_callee && (!writes_through_pointer || !reads_storage || call->library.has_value())) {
+    // The objects the callee's contract speaks of through its pointer
+    // parameters, each a place of this body the call hands as it hands one by
+    // reference (SPEC.md STORAGE-013).
+    const std::optional<std::vector<HandedPointee>> spoken = handed_pointees(*this, state, cursor, callee, *call);
+    if (!spoken) {
+        return reject("an object the contract of '" + qualified_name_of(callee) +
+                      "' speaks of through a pointer parameter is no place of this body where it is called "
+                      "(SPEC.md STORAGE-013)");
+    }
+    if (!writes && !unsafe_callee && spoken->empty() &&
+        (!writes_through_pointer || !reads_storage || call->library.has_value())) {
         havoc_pointees({});
         return value;
     }
@@ -580,6 +591,9 @@ std::optional<Expr> BodyLowering::call_effects(CXCursor cursor, Expr value, Loca
                           "' is passed by mutable reference; a view is modeled only as a value");
         }
         positions.push_back(Position{offset + static_cast<std::uint32_t>(index), storage, source::may_write(passing)});
+    }
+    for (const HandedPointee& handed : *spoken) {
+        positions.push_back(Position{offset + handed.argument, handed.storage, handed.written});
     }
     // What the callee's precondition states to be different objects is so
     // where this body's alias model keeps the two places handed apart; of

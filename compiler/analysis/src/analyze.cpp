@@ -82,6 +82,7 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
     request.selection.clause_owners.clear();
     request.selection.precondition_probes.clear();
     request.selection.prefix_probes.clear();
+    request.selection.postcondition_probes.clear();
     auto& stated = request.selection.contract_probes;
     stated.clear();
     for (const frontend::ContractFunctions& contract : projection.contract_functions) {
@@ -105,6 +106,10 @@ void select(clangbridge::ParseRequest& request, const frontend::Projection& proj
         };
         state(contract.postcondition_name);
         std::ranges::for_each(contract.further_postcondition_names, state);
+        if (!contract.postcondition_name.empty())
+            request.selection.postcondition_probes.push_back(contract.postcondition_name);
+        std::ranges::copy(contract.further_postcondition_names,
+                          std::back_inserter(request.selection.postcondition_probes));
         std::ranges::for_each(contract.precondition_names, state);
         std::ranges::for_each(contract.measure_names, state);
         state(contract.dependent_result.name);

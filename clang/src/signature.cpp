@@ -682,6 +682,7 @@ Signature in_language(Signature scope, const ParseRequest& request, const IndexD
     const unsigned year = language_year(request.arguments);
     scope.index_definitions = definitions;
     scope.distinct = definitions != nullptr ? definitions->distinct : nullptr;
+    scope.pointees = definitions != nullptr ? definitions->pointees : nullptr;
     scope.cxx17_or_later = year >= 2017;
     scope.cxx20_or_later = year >= 2020;
     return scope;

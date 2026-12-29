@@ -21,6 +21,7 @@
 #include "cppl/clang/ast.hpp"
 #include "expressions.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "signature.hpp"
 #include "types.hpp"
 
@@ -69,7 +70,7 @@ bool designates_through_pointer(CXCursor base) {
 
 // Why the state `cursor` reads in its entry state is not modeled, or nothing
 // when everything it reads is.
-std::optional<std::string> unmodeled_state(CXCursor cursor, unsigned depth) {
+std::optional<std::string> unmodeled_state(CXCursor cursor, const Signature& signature, unsigned depth) {
     if (depth > kMaxSnapshotDepth) {
         return "'old(...)' nests deeper than the bridge reads";
     }
@@ -78,6 +79,11 @@ std::optional<std::string> unmodeled_state(CXCursor cursor, unsigned depth) {
         return "'old(...)' cannot be nested: its operand is already read in the entry state (SPEC.md 11.4)";
     }
     if (kind == CXCursor_UnaryOperator && clang_getCursorUnaryOperatorKind(cursor) == CXUnaryOperator_Deref) {
+        // The one object a pointer parameter designates that a precondition
+        // states readable is read as the call found it (SPEC.md STORAGE-013).
+        if (reads_pointee_value(cursor, signature)) {
+            return std::nullopt;
+        }
         return "'old(...)' cannot read storage a pointer designates: its entry value is not modeled, only a "
                "parameter's, a reference parameter's object's and the implicit object's members' are (SPEC.md 11.4)";
     }
@@ -102,7 +108,7 @@ std::optional<std::string> unmodeled_state(CXCursor cursor, unsigned depth) {
         }
     }
     for (const CXCursor child : children) {
-        if (std::optional<std::string> reason = unmodeled_state(child, depth + 1)) {
+        if (std::optional<std::string> reason = unmodeled_state(child, signature, depth + 1)) {
             return reason;
         }
     }
@@ -125,7 +131,7 @@ std::optional<Expr> entry_value_expression(CXCursor cursor, const Signature& sig
         return unsupported_expression(cursor, "'old(...)' snapshots exactly one expression (SPEC.md 11.4)");
     }
     const CXCursor operand = clang_Cursor_getArgument(cursor, 0);
-    if (std::optional<std::string> reason = unmodeled_state(operand, 0)) {
+    if (std::optional<std::string> reason = unmodeled_state(operand, signature, 0)) {
         return unsupported_expression(operand, std::move(*reason));
     }
     Expr value = build_expression(operand, signature, locals, depth + 1);

@@ -1,0 +1,123 @@
+# Machine-readable manifest for the pointee-values feature.
+#
+# Rule IDs are anchors in docs/SPEC.md, the canonical specification. Extract the
+# normative text with:
+#
+#     cppl-spec-rules extract --feature pointee-values
+
+feature: pointee-values
+
+summary: >
+  `*p` in a contract clause is the value of the one integer or `bool` object a
+  pointer parameter designates, where an earlier precondition clause states
+  `readable(p)`: what the call finds in a precondition, what the function
+  leaves in a postcondition, and what the call found in `old(*p)`. The value is
+  one the function takes beside its parameters by reference, part of the
+  contract's statement; the body holds the object as a place every aliasing
+  write leaves unknown, and a call hands and takes it for a pointer parameter
+  of the calling function. Every other dereference in a clause stays refused.
+
+normative_sources:
+  spec:
+    - "§11.4 old"
+    - "§12.10 References, aliasing and normal post-state"
+    - "Annex E.1 Storage identity"
+    - "Annex F.4 old snapshots"
+  rfc:
+    - "RFC 0074"
+  trust:
+    - "§14.1 Aliasing and disjointness (STORAGE-013)"
+
+rule_families:
+  - STORAGE
+
+# The rules this feature realizes, within that family and outside it.
+rules:
+  - STORAGE-013
+  - CONTRACT-024
+  - VERIFIED-037
+  - VERIFIED-039
+  - TUBOUND-004
+
+depends_on:
+  - distinct-references
+  - cross-tu-contracts
+  - entry-values
+  - erasure
+
+implementation:
+  analysis:
+    - compiler/analysis/src/analyze.cpp
+  clang:
+    - clang/include/cppl/clang/bridge.hpp
+    - clang/src/pointee_values.hpp
+    - clang/src/pointee_values.cpp
+    - clang/src/distinct_objects.hpp
+    - clang/src/distinct_objects.cpp
+    - clang/src/body_entry.cpp
+    - clang/src/lowering.cpp
+    - clang/src/formed_places.cpp
+    - clang/src/entry_values.cpp
+    - clang/src/calls.cpp
+    - clang/src/signature.hpp
+    - clang/src/signature.cpp
+    - clang/src/index_definitions.hpp
+    - clang/src/bridge.cpp
+
+interactions:
+  - memory capabilities and the clauses that state them
+  - pointer writes, aliasing and post-states
+  - entry values and postconditions restating the parameters
+  - calls in loops, recursion and operands
+  - reference parameters stated to be different objects
+  - redeclared contracts and verification interfaces across units
+  - erasure
+
+tests:
+  positive:
+    - tests/fixtures/pointee_values.cpp
+    - tests/fixtures/pointee_values_units/keep.hpp
+    - tests/fixtures/pointee_values_units/keep.cpp
+    - tests/fixtures/pointee_values_units/client.cpp
+    - tests/fixtures/scenarios/storage/pointee_contracts.cpp
+  negative:
+    - tests/negative/pointee_values.sh
+    - tests/fixtures/negative/pointee_values_call_after.cpp
+    - tests/fixtures/negative/pointee_values_call_alias.cpp
+    - tests/fixtures/negative/pointee_values_call_local.cpp
+    - tests/fixtures/negative/pointee_values_call_unshown.cpp
+    - tests/fixtures/negative/pointee_values_call_written_before.cpp
+    - tests/fixtures/negative/pointee_values_clause_call.cpp
+    - tests/fixtures/negative/pointee_values_const_changed.cpp
+    - tests/fixtures/negative/pointee_values_element.cpp
+    - tests/fixtures/negative/pointee_values_enumerated.cpp
+    - tests/fixtures/negative/pointee_values_indirect.cpp
+    - tests/fixtures/negative/pointee_values_member.cpp
+    - tests/fixtures/negative/pointee_values_member_function.cpp
+    - tests/fixtures/negative/pointee_values_no_capability.cpp
+    - tests/fixtures/negative/pointee_values_nullable.cpp
+    - tests/fixtures/negative/pointee_values_old_unreadable.cpp
+    - tests/fixtures/negative/pointee_values_other_write.cpp
+    - tests/fixtures/negative/pointee_values_premise_first.cpp
+    - tests/fixtures/negative/pointee_values_premise_unreadable.cpp
+    - tests/fixtures/negative/pointee_values_raised_by_two.cpp
+    - tests/fixtures/negative/pointee_values_refined.cpp
+    - tests/fixtures/negative/pointee_values_same_clause.cpp
+    - tests/fixtures/negative/pointee_values_sized.cpp
+    - tests/fixtures/negative/pointee_values_template.cpp
+    - tests/fixtures/negative/pointee_values_unit_unshown.cpp
+    - tests/fixtures/negative/pointee_values_unit_unstated.cpp
+    - tests/fixtures/negative/pointee_values_unwritten.cpp
+    - tests/fixtures/negative/entry_pointee.cpp
+  end_to_end:
+    - tests/e2e/pointee_values.sh
+    - tests/e2e/scenario.sh
+
+required_test_categories:
+  - a clause reading the object in a precondition, a postcondition and old
+  - a false claim refused by proof after every write that may reach the object
+  - a call owing the precondition and taking the postcondition of the object
+  - every form of the dereference that is not read refused as a dereference
+  - a call handing anything but a pointer parameter refused
+  - disagreeing declarations and a different contract across units refused
+  - the program run printing what the claims say

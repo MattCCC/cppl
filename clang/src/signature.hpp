@@ -100,6 +100,8 @@ struct ChosenArm;
 struct IndexDefinitions;
 class DistinctObjects;
 struct DistinctContract;
+class PointeeValues;
+struct PointeeContract;
 
 struct Signature {
     std::vector<CXCursor> parameters;
@@ -150,6 +152,11 @@ struct Signature {
     const DistinctObjects* distinct = nullptr;
     // What the contract this body is checked against states of them.
     const DistinctContract* stated_distinct = nullptr;
+    // The objects the unit's contracts speak of through their pointer
+    // parameters, and those the contract of this body does (pointee_values.hpp,
+    // SPEC.md STORAGE-013).
+    const PointeeValues* pointees = nullptr;
+    const PointeeContract* observed = nullptr;
 
     [[nodiscard]] std::uint32_t leaves() const {
         return receiver.has_value() ? static_cast<std::uint32_t>(receiver->leaves.size()) : 0;

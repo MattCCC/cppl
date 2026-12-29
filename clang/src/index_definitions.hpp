@@ -36,11 +36,14 @@ struct IndexDefinitions {
     std::unordered_map<std::string, std::size_t> definitions;
     std::unordered_set<std::size_t> verified;
     const DistinctObjects* distinct = nullptr;
+    const PointeeValues* pointees = nullptr;
 
-    IndexDefinitions(const Collector& collector, TranslationUnit& resolved, const DistinctObjects* stated = nullptr)
+    IndexDefinitions(const Collector& collector, TranslationUnit& resolved, const DistinctObjects* stated = nullptr,
+                     const PointeeValues* spoken = nullptr)
         : unit(resolved),
           scope{collector.selection->refinements, {}},
-          distinct(stated) {
+          distinct(stated),
+          pointees(spoken) {
         const auto& selection = *collector.selection;
         if (scope.empty())
             return;

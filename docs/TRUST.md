@@ -2332,6 +2332,27 @@ function whose own declaration states them, and in no other. The truth
 values are parameters of the contract's statement, so an interface whose
 unit states other pairs records another statement (TUBOUND-004).
 
+For STORAGE-013, `clang/src/pointee_values.cpp` reads `*p` in a clause,
+of a pointer parameter to one integer or `bool` object that a precondition
+states `readable`, as a value the function takes beside its parameters by
+reference. No kernel rule, axiom or assumption is added: a clause over
+that value is a clause over one more parameter, the body binds its place
+of the object to it at entry and hands back what the place holds at each
+return, and a call hands and takes it as it does an object passed by
+reference. Three things are correspondence TCB. The reading is one:
+`PointeeValues::scan` admits a dereference only under a capability an
+earlier clause states of that one object without a condition, and
+`old(*p)` and a precondition only under `readable`. The place is another:
+`enter_pointees` forms it before the first statement, so every write the
+alias model lets reach it (`may_be_pointee`, `invalidate_pointee_aliases`)
+leaves it unknown before `return_pointees` reads it. The call is the
+last: `hand_pointees` and `handed_pointees` hand only the place of a
+pointer parameter of the calling body, at the position the value stands
+in the callee's statement, and `call_effects` gives it the post-call
+version it gives a place handed by reference. The values are parameters
+of the contract's statement, so an interface whose unit speaks of other
+objects records another statement (TUBOUND-004).
+
 ## 14.2 Effects
 
 **[TCB-EFFECT-001]** A verified effect summary MUST be derived from checked semantics and bound to the exact callable identity.

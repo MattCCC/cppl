@@ -8,6 +8,7 @@
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/storage.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "refinements.hpp"
 #include "signature.hpp"
 #include "specification_effects.hpp"
@@ -124,9 +125,14 @@ bool indexed(const Type& type) {
            std::ranges::any_of(type.projections, indexed);
 }
 
+// A name a clause gives a parameter standing after those the function writes,
+// before its position is known, is no smaller than this.
+constexpr std::uint32_t kUnplaced = 0x80000000U;
+
 struct Restated {
     std::uint32_t parameters = 0; // the parameters the function writes
-    std::uint32_t stated = 0;     // the truth values standing after them
+    std::uint32_t stated = 0;     // the parameters now taking their place after them
+    std::uint32_t last = 0;       // the name the first of those was given, the rest below it
     bool moved = false;           // something the clause names stands after them
     bool indexed = false;
     bool deep = false;
@@ -141,9 +147,9 @@ void restate_names(Expr& expression, Restated& restated, unsigned depth) {
     }
     restated.indexed = restated.indexed || indexed(expression.type);
     if (auto* named = std::get_if<ParameterRef>(&expression.node)) {
-        if (named->index > kStated - restated.stated) {
-            named->index = restated.parameters + (kStated - named->index);
-        } else if (named->index >= restated.parameters) {
+        if (named->index <= restated.last && named->index > restated.last - restated.stated) {
+            named->index = restated.parameters + (restated.last - named->index);
+        } else if (named->index >= restated.parameters && named->index < kUnplaced) {
             named->index += restated.stated;
             restated.moved = true;
         }
@@ -175,20 +181,23 @@ void restate_names(Expr& expression, Restated& restated, unsigned depth) {
 }
 
 // A body states, where it returns, the value it leaves in each parameter after
-// its result: each truth value is left as it was taken.
-void return_stated(Expr& expression, const std::vector<Expr>& stated, unsigned depth) {
+// its result: each truth value is left as it was taken, after the `written`
+// parameters and before what stands after them (pointee_values.hpp).
+void return_stated(Expr& expression, const std::vector<Expr>& stated, std::size_t written, unsigned depth) {
     if (depth > kMaxExpressionDepth) {
         return;
     }
     if (auto* returned = std::get_if<ReturnState>(&expression.node)) {
-        returned->operands.insert(returned->operands.end(), stated.begin(), stated.end());
+        const std::size_t after = std::min(returned->operands.size(), written + 1);
+        returned->operands.insert(returned->operands.begin() + static_cast<std::ptrdiff_t>(after), stated.begin(),
+                                  stated.end());
         return;
     }
     std::visit(
         [&](auto& node) {
             const auto each = [&](std::vector<Expr>& children) {
                 for (Expr& child : children) {
-                    return_stated(child, stated, depth + 1);
+                    return_stated(child, stated, written, depth + 1);
                 }
             };
             if constexpr (requires { node.operands; }) {
@@ -378,6 +387,20 @@ bool DistinctContract::apart(const std::vector<CXCursor>& written, CXCursor left
                premises, [&](const Premise& stated) { return stated.left == first && stated.right == second; });
 }
 
+bool take_after(Function& function, std::uint32_t written, std::uint32_t taken, std::uint32_t last) {
+    Restated restated{written, taken, last};
+    if (function.returned_value.has_value()) {
+        restate_names(*function.returned_value, restated, 0);
+    }
+    for (Capability& capability : function.capabilities) {
+        for (Expr& extent : capability.extent) {
+            restate_names(extent, restated, 0);
+        }
+    }
+    // A term indexing a type is read by position too, and is not followed.
+    return !restated.deep && !(restated.moved && restated.indexed);
+}
+
 void DistinctObjects::restate(Function& function, const Selection& selection) const {
     if (named_.empty()) {
         return;
@@ -395,25 +418,12 @@ void DistinctObjects::restate(Function& function, const Selection& selection) co
     if (contract == nullptr || function.parameters.size() < contract->parameters) {
         return;
     }
-    if (probe) {
-        Restated restated{static_cast<std::uint32_t>(contract->parameters),
-                          static_cast<std::uint32_t>(contract->premises.size())};
-        if (function.returned_value.has_value()) {
-            restate_names(*function.returned_value, restated, 0);
-        }
-        for (Capability& capability : function.capabilities) {
-            for (Expr& extent : capability.extent) {
-                restate_names(extent, restated, 0);
-            }
-        }
-        // A term indexing a type is read by position too, and is not followed.
-        if (restated.deep || (restated.moved && restated.indexed)) {
-            function.returned_value.reset();
-            function.capabilities.clear();
-            function.body_rejection =
-                "a clause of a contract stating that two parameters are different objects names an indexed "
-                "refinement, which is not modeled beside it (SPEC.md STORAGE-012)";
-        }
+    if (probe && !take_after(function, static_cast<std::uint32_t>(contract->parameters),
+                             static_cast<std::uint32_t>(contract->premises.size()), kStated)) {
+        function.returned_value.reset();
+        function.capabilities.clear();
+        function.body_rejection = "a clause of a contract stating that two parameters are different objects names an "
+                                  "indexed refinement, which is not modeled beside it (SPEC.md STORAGE-012)";
     }
     std::vector<Parameter> stated;
     std::vector<Expr> left;
@@ -426,7 +436,7 @@ void DistinctObjects::restate(Function& function, const Selection& selection) co
         stated.push_back(Parameter{premise.spelling, boolean_type(), source::ParameterPassing::Value});
     }
     if (!probe && function.returned_value.has_value()) {
-        return_stated(*function.returned_value, left, 0);
+        return_stated(*function.returned_value, left, contract->parameters, 0);
     }
     function.parameters.insert(function.parameters.begin() + static_cast<std::ptrdiff_t>(contract->parameters),
                                std::make_move_iterator(stated.begin()), std::make_move_iterator(stated.end()));
@@ -466,6 +476,9 @@ std::optional<std::string> complete_arguments(const Signature& signature, const 
             call.arguments.push_back(boolean_literal(apart, at));
         }
     }
+    if (std::optional<std::string> unfollowed = pointee_arguments(signature, locals, call, callee, at)) {
+        return unfollowed;
+    }
     return ended_capability(signature, locals, call, callee);
 }
 
@@ -473,6 +486,11 @@ std::optional<Expr> address_observation(CXCursor cursor, const Signature& signat
     if (signature.clause && signature.distinct != nullptr) {
         if (std::optional<Expr> stated = signature.distinct->stated(cursor)) {
             return stated;
+        }
+    }
+    if (signature.clause && signature.pointees != nullptr) {
+        if (std::optional<Expr> spoken = signature.pointees->stated(cursor)) {
+            return spoken;
         }
     }
     return local_address_observation(cursor, locals);

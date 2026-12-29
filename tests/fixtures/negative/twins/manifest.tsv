@@ -189,6 +189,9 @@ covered	container_array_views.cpp	negative/container_array_views.cpp	negative/co
 covered	distinct_references.cpp	negative/distinct_references_same_object.cpp	negative/distinct_references.sh	-	-
 covered	distinct_references_units/keep.cpp	negative/distinct_references_unit_unstated.cpp	negative/distinct_references.sh	-	-
 covered	distinct_references_units/client.cpp	negative/distinct_references_unit_same.cpp	negative/distinct_references.sh	-	-
+covered	pointee_values.cpp	negative/pointee_values_other_write.cpp	negative/pointee_values.sh	-	-
+covered	pointee_values_units/keep.cpp	negative/pointee_values_unit_unstated.cpp	negative/pointee_values.sh	-	-
+covered	pointee_values_units/client.cpp	negative/pointee_values_unit_unshown.cpp	negative/pointee_values.sh	-	-
 covered	containers.cpp	negative/container_array_out_of_bounds.cpp	negative/containers.sh	-	-
 covered	contextual_old.cpp	negative/old_shadowed_by_function.cpp	negative/entry_values.sh	-	-
 covered	bit_operations.cpp	negative/bits_wrong_shift.cpp	negative/bit_operations.sh	-	-

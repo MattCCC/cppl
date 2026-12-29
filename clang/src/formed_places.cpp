@@ -9,6 +9,7 @@
 #include "cppl/source/storage.hpp"
 #include "lowering.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "product_comparison.hpp"
 #include "product_types.hpp"
 #include "refinements.hpp"
@@ -842,7 +843,7 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     // COVERAGE-029. A classified query either does not evaluate the
     // operand or proves its whole path to a live complete parameter.
     // In particular typeid(*p) for a nonpolymorphic type reads no *p.
-    if (bridge::type_identity_comparison(cursor))
+    if (bridge::type_identity_comparison(cursor) || reads_pointee_value(cursor, signature))
         return true;
     // A selection the route being lowered evaluates one arm of forms what that
     // arm reads, and nothing the other arm or its condition reads: the
@@ -920,7 +921,8 @@ bool BodyLowering::materialize_derefs(CXCursor cursor, Locals& state, unsigned d
     // that object's places, under the pointer's capability (SPEC.md
     // CLASS-011). Its arguments form theirs as any expression's do.
     if (kind == CXCursor_CallExpr) {
-        const std::optional<bool> formed = form_pointee_receiver(cursor, state, depth);
+        const std::optional<bool> formed =
+            hand_pointees(*this, cursor, state) ? form_pointee_receiver(cursor, state, depth) : std::nullopt;
         if (!formed.has_value()) {
             return false;
         }

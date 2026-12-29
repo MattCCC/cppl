@@ -1705,6 +1705,46 @@ redeclaration, other unit   the same pairs, or another contract
 the program run             unchanged
 ```
 
+## pointee-values
+
+Manifest: `features/pointee-values.yaml`
+
+Normative sources: `STORAGE-013`, `CONTRACT-024`, `VERIFIED-037`,
+`VERIFIED-039`, `TUBOUND-004` (SPEC §11.4, §12.10, Annex E.1, F.4); RFC 0074;
+`TRUST.md` §14.1.
+
+### Components
+
+| Component | Responsibility | Paths |
+| --- | --- | --- |
+| analysis | Tell the bridge which probes state a postcondition. | `compiler/analysis/src/analyze.cpp`, `clang/include/cppl/clang/bridge.hpp` (`Selection::postcondition_probes`) |
+| bridge | Collect the capabilities each precondition clause states of one object without a condition (`PointeeValues::Grant`, `bridge.cpp`); read each `*p` of a clause of a function that is no member and no template under them (`PointeeValues::scan`); lower it as a value standing after the parameters and the truth values the contract states (`stated`, `address_observation`, `reads_pointee_value`), in `old(...)` too (`entry_values.cpp`); give the function and every probe restating its parameters those values, passed by reference (`restate`, `take_after`); hold each object as a place of the body from entry, bound to the value (`enter_pointees`, `entered_pointee`), and hand back what it holds at each return (`return_pointees`, `BodyLowering::completed`); form the calling body's place of each object a call hands (`hand_pointees`), hand its value (`pointee_arguments`) and give it the callee's post-state (`handed_pointees`, `BodyLowering::call_effects`). | `clang/src/pointee_values.{hpp,cpp}`, `clang/src/distinct_objects.{hpp,cpp}`, `clang/src/{bridge,body_entry,lowering,formed_places,entry_values,calls,signature}.cpp`, `clang/src/{signature,index_definitions}.hpp` |
+| elaboration, obligations, kernel, erasure | Unchanged: the value is one more parameter passed by reference, with an entry value and a post-state, and the clause is erased like any other. | — |
+
+### Required behavior
+
+```text
+*p in a clause              the value of the one integer or bool object pointer
+                            parameter p designates, where an earlier
+                            precondition clause states readable(p)
+a precondition              the value the call finds
+a postcondition             the value the function leaves, under writable(p)
+                            too; old(*p) the value the call found
+the body                    the object is a place from entry; a write through
+                            another pointer, a call or an unsafe block that
+                            may reach it leaves it unknown
+a call                      hands the value its own place holds and takes the
+                            callee's post-state; only a pointer parameter of
+                            the calling function is handed
+no capability, a nullable   the dereference stays refused
+or sized one, the stating
+clause itself, a member,
+an element, a member
+function, a template
+redeclaration, other unit   the same objects, or another contract
+the program run             unchanged
+```
+
 ## entry-values
 
 Manifest: `features/entry-values.yaml`

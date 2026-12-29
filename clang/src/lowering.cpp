@@ -9,6 +9,7 @@
 #include "cppl/source/storage.hpp"
 #include "passed_objects.hpp"
 #include "places.hpp"
+#include "pointee_values.hpp"
 #include "signature.hpp"
 #include "smart_pointers.hpp"
 #include "types.hpp"
@@ -198,10 +199,11 @@ std::string BodyLowering::capability_refusal(const Locals& state, const std::str
 // function's implicit object is such storage whenever it has a leaf, since
 // each leaf is a reference parameter (SPEC.md CLASS-008).
 bool BodyLowering::has_post_state() const {
-    return executable_state && (result_type.kind == TypeKind::Void || signature.leaves() != 0 ||
-                                std::ranges::any_of(parameters, [](CXCursor parameter) {
-                                    return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
-                                }));
+    return executable_state &&
+           (result_type.kind == TypeKind::Void || signature.leaves() != 0 || signature.observed != nullptr ||
+            std::ranges::any_of(parameters, [](CXCursor parameter) {
+                return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
+            }));
 }
 
 Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
@@ -324,6 +326,12 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
             input.node = ParameterRef{signature.position(index), bridge::parameter_spelling(parameters[index])};
             state.operands.push_back(std::move(input));
         }
+    }
+    // What the function leaves in each object its contract speaks of through a
+    // pointer parameter (SPEC.md STORAGE-013).
+    if (!return_pointees(*this, locals, at, state.operands)) {
+        return unsupported_expression(at, "an object the contract speaks of through a pointer parameter is not "
+                                          "tracked where the function returns");
     }
     // A caller supposes of the object a reference parameter designates the
     // refinement its type states of it whole, which each write owed. One no
