@@ -5,7 +5,7 @@ domains-wide-sign	clang/src/domains.cpp	negative = !negative;	negative = false;	
 domains-wide-magnitude	clang/src/domains.cpp	if (literal->value >= 0) {	if (literal->value >= 0 || !negative) {	^negative_integer_domains_adversarial$
 domains-literal-key	clang/src/domains.cpp	domain_literal(argument, !key_type.is_signed)	domain_literal(argument, false)	^negative_integer_domains_adversarial$
 domains-literal-minus	clang/src/domains.cpp	negated.node = Minus{{std::move(result)}};	negated.node = std::move(result.node);	^e2e_integer_domains$
-constant-constexpr-read	clang/src/domains.cpp	        constant_expression = constant_expression || spelled == "constexpr";	        static_cast<void>(spelled);	^(negative_global_constants|negative_static_storage)$
+constant-constexpr-read	clang/src/domains.cpp	        constant_expression = constant_expression || spelled == "constexpr";	        static_cast<void>(spelled);	^(negative_global_constants|negative_static_storage|scenario_storage_named_constants)$
 constant-literal-only	clang/src/domains.cpp	    return kind == CXCursor_IntegerLiteral || kind == CXCursor_CharacterLiteral ||	    return true || kind == CXCursor_CharacterLiteral ||	^negative_global_constants$
 constant-sign-unwrapped	clang/src/domains.cpp	        const bool sign =	        const bool sign = false &&	^(negative_global_constants|negative_static_storage)$
 constant-enumerator-initializer	clang/src/domains.cpp	           (kind == CXCursor_DeclRefExpr &&	           (false &&	^negative_global_constants$
