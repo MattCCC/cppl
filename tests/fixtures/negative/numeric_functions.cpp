@@ -53,3 +53,19 @@ verified double limited(double x)
 {
     return std::clamp(x, 0.0, 1.0);
 }
+
+// A function of the program named as a classification of the library is not
+// the library's: it may answer anything, so a call to it is a call to an
+// unverified function and no model stands for it.
+namespace mine {
+bool isnan(double) {
+    return true;
+}
+} // namespace mine
+
+verified bool own_classification(double x)
+    expects (x == 1.0)
+    ensures (!result)
+{
+    return mine::isnan(x);
+}

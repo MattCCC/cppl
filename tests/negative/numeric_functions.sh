@@ -33,5 +33,7 @@ for standard in c++17 c++20 c++23 c++26; do
     done
     grep -q "an operation in verified function 'doubled' is not shown to have defined behavior: floating overflow" "$log" ||
         fail "'doubled' did not owe its range in $standard"
+    grep -q "verified function 'own_classification' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'mine::isnan'" "$log" ||
+        fail "a classification of the program's own was not refused as an unverified call in $standard"
 done
 echo 'claims past the models of the numeric library functions and calls outside their preconditions refused'
