@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildRemainder.
+Print Assumptions NativeUnrTableBuildRemainder.dividend_site
+  NativeUnrTableBuildRemainder.rest_rejected
+  NativeUnrTableBuildRemainder.read_dividend
+  NativeUnrTableBuildRemainder.guard_variables.
