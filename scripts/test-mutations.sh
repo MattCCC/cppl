@@ -590,7 +590,7 @@ arguments-hold-a-condition	compiler/frontend/src/template_headers.cpp	return com
 arguments-of-a-cast	compiler/frontend/src/template_headers.cpp	(open > 0 && recognizer::is_one_of(tokens[open - 1], casts))) {	(open > 0 && end == 0 && recognizer::is_one_of(tokens[open - 1], casts))) {	^unit_recognizer_test$
 arguments-with-a-type	compiler/frontend/src/template_headers.cpp	} else if (recognizer::is_type_keyword(tokens[at]) && !opens(tokens[at + 1])) {	} else if (end == 0 && recognizer::is_type_keyword(tokens[at]) && !opens(tokens[at + 1])) {	^unit_recognizer_test$
 arguments-with-a-conversion	compiler/frontend/src/template_headers.cpp	} else if (recognizer::is_type_keyword(tokens[at]) && !opens(tokens[at + 1])) {	} else if (recognizer::is_type_keyword(tokens[at])) {	^unit_recognizer_test$
-call-capability-kind	compiler/obligations/src/contracts_evaluation.cpp	return candidate.kind == required.kind &&	return true &&	^negative_memory_capabilities$
+call-capability-kind	compiler/obligations/src/contracts_evaluation.cpp	return (candidate.kind == required.kind || range) &&	return (true || range) &&	^negative_memory_capabilities$
 call-capability-pointer	compiler/obligations/src/contracts_evaluation.cpp	candidate.place.root.id == passed->parameter && (!candidate.nullable || required.nullable) &&	(true || candidate.place.root.id == passed->parameter) && (!candidate.nullable || required.nullable) &&	^negative_memory_capabilities$
 call-capability-extent	compiler/obligations/src/contracts_evaluation.cpp	if (!required.extent.empty()) {	if (false && !required.extent.empty()) {	^negative_memory_capabilities$
 memory-assumption-trusted-only	compiler/elaboration/src/elaborate_contracts.cpp	    if (!declaration.trusted) {	    if (false && !declaration.trusted) {	^negative_trusted_dependencies$
@@ -1089,7 +1089,7 @@ vir-check-returns	vir/src/structure.cpp	node.operands.size() - 1 == *parameters	
 vir-check-split	vir/src/structure.cpp	- 1 == node.discriminators;	- 1 <= node.discriminators;	^unit_vir_test$
 vir-check-extent	vir/src/structure.cpp	append(node.extent);	(void)node.extent;	^unit_vir_test$
 vir-check-post	vir/src/structure.cpp	claim(stated.postcondition) &&	expression(stated.postcondition) &&	^unit_vir_test$
-vir-check-declarations	vir/src/structure.cpp	return contract(stated);	return true || contract(stated);	^unit_vir_test$
+vir-check-declarations	vir/src/structure.cpp	return contract(stated, function.parameters);	return true || contract(stated, function.parameters);	^unit_vir_test$
 vir-check-origin	vir/src/structure.cpp	capability.origin != CapabilityOrigin::Contract	false	^unit_vir_test$
 vir-check-relative	vir/src/structure.cpp	!capability.trusted_law.empty()	false	^unit_vir_test$
 vir-check-permissions	vir/src/structure.cpp	capability.kind != CapabilityKind::Writable	false	^unit_vir_test$
@@ -3049,7 +3049,7 @@ stdlib-swap-right	compiler/obligations/src/library.cpp	same_value(swap ? 1 : cou
 stdlib-exchange-old	compiler/obligations/src/library.cpp	same_value(swap ? 1 : count, 2)	same_value(swap ? 1 : count, swap ? 2 : 1)	^negative_standard_library$
 stdlib-exchange-place	compiler/obligations/src/library.cpp	same_value(0, swap ? 3 : 1)	same_value(0, swap ? 3 : 2)	^negative_standard_library$
 stdlib-transfer-entry	compiler/obligations/src/library.cpp	pre.variable(index), pre.variable(index + 2)	pre.variable(index), pre.variable(1 - index)	^e2e_standard_library$
-vir-archive-transfer	vir/src/archive.cpp	return op <= source::LibraryOperation::Transfer;	return op <= source::LibraryOperation::ComputeValue;	^unit_vir_archive_test$
+vir-archive-transfer	vir/src/archive.cpp	return op <= source::LibraryOperation::SuffixView;	return op <= source::LibraryOperation::ComputeValue;	^unit_vir_archive_test$
 stdlib-transfer-provenance	clang/src/sum_types.cpp	call->library->operation == source::LibraryOperation::Transfer	call->library->operation == source::LibraryOperation::ComputeValue	^e2e_standard_library$
 stdlib-bytes-reverse	compiler/obligations/src/computed_library.cpp	const auto base = Term::literal(bits, 256);	const auto base = Term::literal(bits, 128);	^scenario_arithmetic_rotations$
 stdlib-ceil-domain	compiler/obligations/src/library.cpp	SummaryTerms::compare(kernel::PrimOp::LessEqual, bits, pre.variable(0), greatest)	SummaryTerms::compare(kernel::PrimOp::GreaterEqual, bits, pre.variable(0), greatest)	^negative_standard_library$
@@ -3282,7 +3282,7 @@ resource-intrinsic-guarded-capability-only	compiler/frontend/src/formal_projecti
 resource-intrinsic-guarded-one-object	compiler/frontend/src/formal_projection.cpp	if (!(named && *named == *tested)) {	if (!named) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-quantifier	compiler/frontend/src/formal_projection.cpp	if (context.intrinsics && states_intrinsic(body.shape)) {	if (false) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-inside-expression	compiler/frontend/src/formal_projection.cpp	if (const std::size_t at = nested_intrinsic(tokens, begin, end); at != end) {	if (const std::size_t at = nested_intrinsic(tokens, begin, end); false && at != end) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
-resource-intrinsic-bridge-capability-kind	clang/src/formal.cpp	if (kind != source::ProjectionKind::Readable && kind != source::ProjectionKind::Writable) {	if (false) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
+resource-intrinsic-bridge-capability-kind	clang/src/formal.cpp	if (!source::is_memory_capability(kind)) {	if (false) {	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 resource-intrinsic-bridge-capability-shape	clang/src/formal.cpp	shape.kind == source::ProjectionKind::NullableCapability || is_intrinsic(shape.kind);	shape.kind == source::ProjectionKind::NullableCapability;	^(unit_resource_intrinsics_projection_test|negative_resource_intrinsics)$
 objc-unit-words-unread	compiler/driver/src/driver.cpp	request.objective_c_words = reads_objective_c(input);	request.objective_c_words = false;	^e2e_objective_cpp$
 objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;	const bool objective_c = request.language == Language::ObjectiveCpp;	^e2e_objective_cpp$
