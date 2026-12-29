@@ -13,3 +13,6 @@ Print Assumptions NativeUnrBufferUpdateBody.lift_numbers
   NativeUnrBufferUpdateBody.pass_range
   NativeUnrBufferUpdateBody.pass_groups
   NativeUnrBufferUpdateBody.program_pass.
+Print Assumptions NativeUnrBufferUpdateBody.insert_strict
+  NativeUnrBufferUpdateBody.condition_value
+  NativeUnrBufferUpdateBody.checked_value.

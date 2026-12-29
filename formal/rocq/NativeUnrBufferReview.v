@@ -3,7 +3,7 @@
    captures its outer environment. The self link is added only at entry. *)
 From Stdlib Require Import List String Bool ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxMachine
-  NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeKernelEncoding.
+  NativeCxxSemantics NativeKernelProgram NativeUnrMachine NativeUnrMarks NativeKernelEncoding NativeKernelLinearState.
 From CppL Require KernelEntry NativeUnrSource NativeKernelBoxes.
 From CppL Require NativeUnrRun NativeCxxAllocationProgram.
 Import ListNotations.
@@ -105,10 +105,27 @@ Qed.
 
 (* The definition entry can be checked with a smaller set of calls.
    The two original inspections retain every entry. *)
+Record updates := Updates {
+  writable_at : nat -> Prop;
+  key_at : nat -> Prop
+}.
+Coercion writable_at : updates >-> Funclass.
+
+Definition non_index v :=
+  match v with VInt _ _ | VUninit _ => false | _ => true end.
+Definition put_number i := Pos.eqb i 136 || Pos.eqb i 137.
+Definition put_method m := String.eqb m "try_emplace" || String.eqb m "emplace".
+Definition put_arguments (sites : updates) (i : positive) args :=
+  match args with
+  | RLoc p :: tail => NativeCxxValue.path p = [PField F_values_] ->
+      i = 137%positive /\
+      forall q rest, tail = RLoc q :: rest -> q = at_cell (root q) /\ key_at sites (root q)
+  | _ => True end.
+
 Inductive traversal := Inspect (r : inspection) | WithoutCheck | SelectProof (allowed_proof : place -> Prop)
   | TraceAt (seen : config -> Prop) (public : rv -> Prop) (guard : requirement)
   | TraceExchange (home : nat -> Prop)
-  | TraceUpdates (writable : nat -> Prop) (local_check : stmt -> bool)
+  | TraceUpdates (writable : updates) (local_check : stmt -> bool)
   | ClientRegion.
 Definition TraceArguments seen public := TraceAt seen public None.
 Definition WithoutPairs := SelectProof (fun _ => True).
@@ -157,8 +174,13 @@ Definition body_selected {review : traversal} j :=
   end.
 Definition entry_number i := fst (entry_of (mk_limit marks) i).
 Definition included {review : traversal} i :=
-  if client_only then client_number i else outside_check (entry_number i) ||
-  match review with TraceAt _ _ _ => false | _ => all_entries end.
+  if client_only then client_number i else
+  ((negb (put_number (entry_number i)) || match review with TraceUpdates _ _ => false | _ => true end) &&
+   outside_check (entry_number i)) ||
+  match review with
+  | TraceUpdates _ _ => negb (put_number (entry_number i))
+  | TraceAt _ _ _ => false
+  | _ => all_entries end.
 Lemma include_all : forall (r : inspection) i, @included r i = true.
 Proof. intros. unfold included. cbn [client_only]. apply orb_true_r. Qed.
 
@@ -284,6 +306,7 @@ Definition noted i args (rest : Prop) :=
   match review with
   | TraceAt seen public guard => (entry_number i = 321%positive -> recorded_argument guard seen public args) /\
       (entry_number i <> 323%positive) /\ rest
+  | TraceUpdates sites _ => (put_number i = true -> put_arguments sites i args) /\ rest
   | ClientRegion => client_number i = true /\ rest
   | _ => rest end.
 Definition calling i args (rest : Prop) :=
@@ -300,9 +323,11 @@ Proof.
   { destruct inspect_code; [exact (conj (Check eq_refl) Ret)|exact Ret]. }
   destruct review as [r| | |seen public guard| | |]; try exact H.
   - unfold included in InScope. cbn [client_only all_entries] in InScope.
-    rewrite orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
-  - unfold included, outside_check in InScope. cbn [client_only] in InScope. rewrite orb_false_r in InScope.
+    rewrite orb_true_r,orb_false_r in InScope. exact (conj (conj (Plain eq_refl) InScope) H).
+  - unfold included, outside_check in InScope. cbn [client_only] in InScope. rewrite orb_true_r,orb_false_r in InScope.
     split; [|split; [|exact H]]; intro Eq; rewrite Eq in InScope; discriminate.
+  - split;[|exact H]. unfold put_number. intro Put. apply orb_prop in Put as [Eq|Eq];
+      apply Pos.eqb_eq in Eq;subst i;exact (False_rect _ (diff_false_true InScope)).
   - split; [exact InScope|]. split; [|exact H]. split; [apply Plain; reflexivity|reflexivity].
 Qed.
 
@@ -330,6 +355,9 @@ Definition proof_call_site f :=
 
 Definition tracking_updates := match review with TraceUpdates _ _ => true | _ => false end.
 
+Definition other_method f :=
+  match f with EMember _ m => negb (put_method m) | _ => true end.
+
 Fixpoint numbers (e : expr) : bool :=
   match e with
   | ELambda _ _ _ body => check_body body (instructions body)
@@ -341,7 +369,8 @@ Fixpoint numbers (e : expr) : bool :=
   | ECond c a b => numbers c && numbers a && numbers b
   | ECall f es => (if proof_call_site f then argument_list es else numbers f) &&
       forallb numbers es && (if inspect_code then push_site f es else true) &&
-      (if tracing then size_check f es else true)
+      (if tracing then size_check f es else true) &&
+       (if tracking_updates then other_method f else true)
   | EBraced _ es | EList es => forallb numbers es
   | _ => true
   end

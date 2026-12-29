@@ -21,7 +21,7 @@ Section SingleCell.
 Variable i : invocation.
 Variable a : nat.
 Local Abbreviation base := (next (placed i)).
-Local Abbreviation other := (fun n : nat => n <> a).
+Local Abbreviation other := (Updates (fun n => n <> a) (fun _ => True)).
 Local Instance focus : traversal :=
   TraceUpdates other (NativeUnrBufferUpdateScan.alternative other (inl base)).
 Local Instance post : monitor := AfterPlacement base.
@@ -36,7 +36,8 @@ Proof.
   intros * Check Ow Run Step Born.
   refine (@AfterArguments.phase_step i focus _ _ _ _ _ _ Check Ow Run Step
     (NativeUnrBufferUpdateEntry.updated_entry other (inl base) x) _).
-  intro Clock. split; [intros v k K s ->; exact Clock|exact Born].
+  intro Clock. split; [intros v k K s ->; exact Clock|].
+  intros * Is. split;[exact (Born _ _ _ _ Is)|intros;exact I].
 Qed.
 
 Lemma until_birth : forall G d, checking i -> owed i -> led i G d ->

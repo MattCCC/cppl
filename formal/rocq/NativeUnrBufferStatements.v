@@ -147,7 +147,7 @@ Proof.
   { destruct client_only eqn:Here; [|reflexivity].
     rewrite (proj2 (proj2 (proj2 (no_dispatch _ (Scope Here))))) in Given. discriminate. }
   destruct (table_entry _ _ _) eqn:T; [|apply load_scope].
-  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out T)|apply read_scope].
+  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out T (fun _ => eq_refl))|apply read_scope].
 Qed.
 
 Lemma return_scope : forall sc kind current env o k, valid_scope sc -> instructions (SReturn o) = true -> linked env ->
@@ -278,7 +278,7 @@ Proof.
   intros e env body forward N Env B F. destruct e; try exact F.
   destruct e; try exact F. destruct l as [|a [|b es]]; try exact F.
   cbn [on_reversed]. destruct (String.eqb _ _); [|exact F].
-  cbn [numbers forallb] in N. apply andb_prop in N as [N _]. apply andb_prop in N as [N _].
+  cbn [numbers forallb] in N. apply andb_prop in N as [N _]. apply andb_prop in N as [N _]. apply andb_prop in N as [N _].
   apply andb_prop in N as [_ N]. apply andb_prop in N as [N _].
   apply bind_scope; [apply (eval_scope a N); assumption|]. intro. apply bind_scope; [apply elements_scope|].
   intro. apply each_place. exact B.

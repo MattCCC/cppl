@@ -16,6 +16,7 @@ From CppL Require Import NativeKernelLinearState NativeKernelOrderedTable
   NativeUnrBufferExchangeView NativeUnrBufferMoveView NativeUnrBufferWorld NativeUnrBufferActive
   NativeUnrTableMachine NativeUnrTableStored NativeUnrTableTree NativeUnrTableAgreement NativeUnrTableRouting NativeUnrTableOrigin.
 From CppL Require NativeUnrContexts NativeUnrBufferSource NativeUnrTableTermRegions.
+From CppL Require NativeUnrTableChecking NativeUnrTableRegionUpdate NativeUnrTableDonors NativeUnrTableSecured.
 From CppL Require Import NativeUnrTableCacheOrigin.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -40,8 +41,8 @@ Proof.
   rewrite !andb_true_iff,!Pos.eqb_eq. intros [[-> ->] ->]. reflexivity.
 Qed.
 
-Lemma subobject_tag : forall st tail w v u,
-  path_set (st::tail) w v = Some u -> cache_tag v = cache_tag u.
+Lemma subobject_kinds : forall st tail w v u,
+  path_set (st::tail) w v = Some u -> (cache_tag v,non_index v) = (cache_tag u,non_index u).
 Proof.
   intros * Put. apply path_write_parts in Put as (old & y & Read & Sub & Write).
   destruct st,v;try discriminate Read;try discriminate Write.
@@ -51,6 +52,10 @@ Proof.
   1-4: first [destruct o | destruct good];try discriminate Read;injection Write as <-;reflexivity.
   apply row_replacement in Write as (? & ? & ? & ? & ? & ? & _ & -> & _). reflexivity.
 Qed.
+
+Lemma subobject_tag : forall st tail w v u,
+  path_set (st::tail) w v = Some u -> cache_tag v = cache_tag u.
+Proof. intros * Put. exact (f_equal fst (subobject_kinds _ _ _ _ _ Put)). Qed.
 
 Lemma tag_write : forall M N b p a w,
   root p = a -> assign b M p w = Some N ->
@@ -144,8 +149,8 @@ Definition cache_read a p v :=
 Definition watched a := Reading (cache_read a).
 
 Definition checking_cache a :=
-  TraceUpdates (fun n => n <> a)
-    (NativeUnrBufferUpdateScan.alternative (fun n => n <> a) (inr (cache_read a))).
+  TraceUpdates (Updates (fun n => n <> a) (fun _ => True))
+    (NativeUnrBufferUpdateScan.alternative (Updates (fun n => n <> a) (fun _ => True)) (inr (cache_read a))).
 
 Lemma cache_frame_step : forall i a u v, advances i u v ->
   @in_frames (watched a) (checking_cache a) (snd (snd u)) ->
@@ -157,7 +162,7 @@ Proof.
   intros i a [G [sigma x]] [H [tau y]] [_ (pick & e & Edge)] Fr Good Birth.
   cbn [snd] in Fr, Edge |- *.
   assert (Seen : @reviewed_at (checking_cache a) (watched a) x).
-  { split;[|exact Birth]. intros p k K s v Is Get Root Path.
+  { split;[|intros w k K s Is;split;[exact (Birth _ _ _ _ Is)|intros;exact I]]. intros p k K s v Is Get Root Path.
     assert (Read : O.store_of x = Some s /\ O.bound (world_at (G,(sigma,x))) = next s).
     { destruct Is as [-> | ->]; split;reflexivity. }
     destruct Read as [Store Bound].
@@ -176,7 +181,7 @@ Proof.
   unfold stepping, pace in Edge.
   destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y']|] eqn:One;[|discriminate].
   injection Edge as _ _ Eq. subst y.
-  exact (@in_frames_if (watched a) (checking_cache a) _ _ _ _ _ Seen Fr (NativeUnrBufferUpdateEntry.updated_entry (fun n => n <> a) (inr (cache_read a)) x Fr) One).
+  exact (@in_frames_if (watched a) (checking_cache a) _ _ _ _ _ Seen Fr (NativeUnrBufferUpdateEntry.updated_entry (Updates (fun n => n <> a) (fun _ => True)) (inr (cache_read a)) x Fr) One).
 Qed.
 
 Lemma future_frames : forall i G d a,
@@ -185,7 +190,7 @@ Lemma future_frames : forall i G d a,
 Proof.
   intros * Check Ow Run. induction Run as [sigma|G [sigma x] pick e y Run IH Step];intro Bound.
   - eexists. apply (@begun_in (checking_cache a) (watched a) startable i Ow).
-    unfold included. cbn [client_only checking_cache all_entries]. apply orb_true_r.
+    destruct i;reflexivity.
   - assert (Edge : advances i (G,(sigma,x)) (ghosted G x,y)).
     { split;[reflexivity|]. exists pick,e. exact Step. }
     pose proof (suffix_later i _ _ Check Ow (rt_step _ _ _ _ Edge) Run) as [_ Later].
@@ -361,3 +366,151 @@ Theorem from_replacements : owned_receivers -> cache_inputs -> m7 host.
 Proof.
   intros Inputs Clean. exact (from_declarations Inputs (typed_declarations Clean)).
 Qed.
+
+(* At a linked insert the actual source arguments also distinguish a
+   TypedTerm cache from an empty numeric table. *)
+
+Lemma keeps_non_index : forall old b w,
+  changed old b w -> non_index old = true -> non_index w = true.
+Proof.
+  intros * Change. destruct Change;try reflexivity;try discriminate.
+  - intros Before. destruct w;try reflexivity.
+    all: unfold adapt in H;generalize dependent conversion_depth;intros [|depth] Co.
+      all: destruct old;try discriminate Before;cbv beta iota zeta in Co.
+      all: try match type of Co with coerce _ _ (if ?b then _ else _) _ = _ => destruct b end.
+      all: try match type of Co with coerce _ _ _ _ = _ =>
+        pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Co 0) as C;discriminate C end.
+      all: destruct v;try discriminate Co.
+      all: try match type of Co with (if ?b then _ else _) = _ => destruct b;discriminate Co end.
+  - destruct old;try reflexivity;try discriminate.
+    cbn [moved_from]. destruct (Pos.eqb _ _);reflexivity.
+Qed.
+
+Lemma key_store : forall i G sigma K s b p w k a M, owed i ->
+  led i G (sigma,Running (Write b p w k) K s) ->
+  root p = a -> assign b (memory s) p w = Some M ->
+  qualifies non_index (fetch (memory s) (at_cell a)) = true ->
+  qualifies non_index (fetch M (at_cell a)) = true.
+Proof.
+  intros * Ow Run Root Put Before. subst a. unfold fetch in Before |- *.
+  cbn [root at_cell current version] in Before |- *.
+  unfold assign in Put.
+  destruct (lookup (root p) (memory s)) as [[g v]|] eqn:Here;[|discriminate].
+  destruct (current p _) eqn:Live;[|discriminate]. cbn [contents] in Put.
+  destruct (path_set _ _ _) as [u|] eqn:At;[|discriminate]. injection Put as <-.
+  rewrite (lookup_update_same _ _ _ _ Here).
+  change (non_index v = true) in Before. change (non_index u = true).
+  destruct (path p) as [|st tail] eqn:Path.
+  2: { exact (eq_trans (eq_sym (f_equal snd (subobject_kinds _ _ _ _ _ At))) Before). }
+  injection At as <-.
+  destruct (whole_store _ _ _ _ _ _ _ _ _ Ow Run Path) as [[_ Cont]|(old & Get & Changed)].
+  - destruct w;try reflexivity;contradiction.
+  - unfold fetch in Get. rewrite Here,Live,Path in Get. injection Get as ->.
+    now apply (keeps_non_index _ _ _ Changed).
+Qed.
+
+Theorem key_not_index : forall i z a v k, checking i -> owed i ->
+  allocation i z a v k -> non_index v = true -> holds_at (at_cell a) non_index z = true.
+Proof.
+  intros * Check Ow (G & sigma & K & s & BeginAt & <- & Walk) Init.
+  set (u := (ghosted G (Running (Begin v k) K s),
+    (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)))) in *.
+  assert (Start : prefix_at i u).
+  { exact (LedNext i _ _ (reply_at (environment i) 0) (BeginCell v)
+      (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)) BeginAt eq_refl). }
+  assert (Good : holds_at (at_cell (next s)) non_index u = true).
+  { change (qualifies non_index (fetch (memory (born v s)) (at_cell (next s))) = true).
+    unfold fetch. cbn [root at_cell memory born lookup]. rewrite Nat.eqb_refl. exact Init. }
+  destruct (holds_at (at_cell (next s)) non_index z) eqn:Final;[reflexivity|exfalso].
+  destruct (first_loss _ (advances i) _ _ _ Walk Good Final)
+    as (x & y & Prefix & Before & Edge & After & Rest).
+  pose proof (followed_before _ _ _ _ _ Prefix) as Earlier.
+  destruct (suffix_later _ _ _ Check Ow Earlier Start) as [Now Later].
+  pose proof (Nat.lt_le_trans _ _ _ (Nat.lt_succ_diag_r (next s)) (O.later_bound _ _ Later)) as Below.
+  destruct (projection_changed i (at_cell (next s)) _ _ _ Check Ow Now Below Edge Before After)
+    as (H & tau & b & p & val & h & J & t & M & -> & -> & Root & Put).
+  pose proof (key_store _ _ _ _ _ _ _ _ _ _ _ Ow Now Root Put Before) as Still.
+  change (qualifies non_index (fetch M (at_cell (next s))) = false) in After.
+  exact (diff_true_false (eq_trans (eq_sym Still) After)).
+Qed.
+
+Definition key_history i z := Updates (fun _ => True) (fun a =>
+  exists v k, allocation i z a v k /\ non_index v = true).
+Definition ignore_read (_ : place) (_ : value) := True.
+Definition tracking_keys i z :=
+  TraceUpdates (key_history i z)
+    (NativeUnrBufferUpdateScan.alternative (key_history i z) (inr ignore_read)).
+
+Lemma key_frames : forall i z G d, owed i -> led i G d -> NativeUnrBufferOrigins.follows i (G,d) z ->
+  @in_frames (Reading ignore_read) (tracking_keys i z) (snd d).
+Proof.
+  intros * Ow Run. induction Run as [sigma|G [sigma x] pick e y Run IH Step];intro Tail.
+  - eexists. apply (@begun_in (tracking_keys i z) (Reading ignore_read) startable i Ow).
+    destruct i;reflexivity.
+  - assert (Edge : advances i (G,(sigma,x)) (ghosted G x,y)).
+    { split;[reflexivity|]. exists pick,e. exact Step. }
+    specialize (IH (rt_trans _ _ _ _ _ (rt_step _ _ _ _ Edge) Tail)).
+    assert (Seen : @reviewed_at (tracking_keys i z) (Reading ignore_read) x).
+    { split;[intros;exact I|]. intros v k K s ->. split;[intros;exact I|].
+      intro Key. exists v,k. split;[|exact Key].
+      exists G,sigma,K,s. split;[exact Run|]. split;[reflexivity|].
+      injection Step as _ <-. exact Tail. }
+    unfold stepping, pace in Step.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y']|] eqn:One;[|discriminate].
+    injection Step as _ Eq. subst y.
+    exact (@in_frames_if (Reading ignore_read) (tracking_keys i z) _ _ _ _ _ Seen IH
+      (NativeUnrBufferUpdateEntry.updated_entry (key_history i z) (inr ignore_read) x IH) One).
+Qed.
+
+Lemma launch_keys : forall i G sigma K s j p args k, owed i ->
+  led i G (sigma,Running (Invoke j (RLoc p :: args) k) K s) ->
+  put_number j = true -> path p = [PField F_values_] ->
+  j = 137%positive /\ forall q rest, args = RLoc q :: rest ->
+    q = at_cell (root q) /\
+    exists v start, allocation i (G,(sigma,Running (Invoke j (RLoc p :: args) k) K s))
+      (root q) v start /\ non_index v = true.
+Proof.
+  intros * Ow Run Put Path.
+  destruct (key_frames _ _ _ _ Ow Run (rt_refl _ _ _))
+    as (H & _ & fresh & (_ & _ & [Keys _]) & _).
+  exact (Keys Put Path).
+Qed.
+
+Theorem launched_cache : NativeUnrTableSecured.empty_at_launch.
+Proof.
+  intros i sigma Ready pi es u node tau own h K cmd R y state d
+    Run Call Past View Earlier Owned Link Put.
+  destruct (called _ _ Call) as (b & site & c & served & replies & _ & Mark).
+  pose proof (NativeUnrTableChecking.calls_on_checks _ _ _ View Mark) as Check.
+  destruct View as (_ & Ow & _ & _ & ghost & Lead & _).
+  subst d y. clear Run Past Mark Earlier.
+  destruct Link as
+    [T rs g p id t slot tag k Addr Id
+    |T rs g p id t slot tag k x index Addr Id
+    | | |T slot tag t keys g p q ix id args raw x k Addr Order Key Tabled Keys Map Object Got Fit Args Coerce
+    |slot tag t dt key p g k Addr Table Depth Rows Keys Fit Map Object
+    |a slot tag t addr idx ix w sign v budget fields k Addr Tabled Read Obj Key Index Fit Limit Valid
+    |a ds L G budget st rs slot tag t w sign v addr idx g x te seq limit k q tg Addr Terms
+        Physical Builder Room Bound Table Kept Map Fit Key Expr Held
+    | | | ];try discriminate Put.
+  - destruct Id as [-> | [-> | ->]];discriminate.
+  - destruct Id as [-> | [-> | ->]];discriminate.
+  - intros T' _. left. unfold NativeUnrTableRegionUpdate.ordinary.
+    destruct (same_place p (field (root p))) eqn:Here;[|reflexivity].
+    assert (Number : put_number id = true) by (destruct Args;reflexivity).
+    destruct (launch_keys _ _ _ _ _ id p (RLoc q :: args) k Ow Lead Number (NativeUnrTableDonors.place_paths _ _ Here)) as [_ KeysAt].
+    destruct (KeysAt q args eq_refl) as [Whole (v & start & Born & Kind)].
+    pose proof (key_not_index _ _ _ _ _ Check Ow Born Kind) as Safe.
+    change (qualifies non_index (fetch (memory state) (at_cell (root q))) = true) in Safe.
+    rewrite <- Whole,Got in Safe. discriminate.
+  - intros T' _. left. unfold NativeUnrTableRegionUpdate.ordinary.
+    destruct (same_place p (field (root p))) eqn:Here;[|reflexivity].
+    destruct (launch_keys _ _ _ _ _ 136%positive p _ k Ow Lead eq_refl (NativeUnrTableDonors.place_paths _ _ Here)) as [Bad _].
+    discriminate.
+  - intros T' _. left. unfold NativeUnrTableRegionUpdate.ordinary, same_place. cbn [root NativeCxxValue.member at_cell].
+    now rewrite Nat.eqb_refl.
+  - intros T' _. right. exists rs. exact (map_fetch _ _ _ _ _ Map).
+Qed.
+
+Theorem table_refined_from_ownership : owned_receivers -> m7 host.
+Proof. intro Inputs. exact (NativeUnrTableSecured.from_launches Inputs launched_cache). Qed.

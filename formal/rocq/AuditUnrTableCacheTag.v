@@ -15,3 +15,11 @@ Print Assumptions NativeUnrTableCacheTag.typed_value
   NativeUnrTableCacheTag.cache_loss
   NativeUnrTableCacheTag.typed_declarations
   NativeUnrTableCacheTag.from_replacements.
+Print Assumptions NativeUnrTableCacheTag.subobject_kinds
+  NativeUnrTableCacheTag.keeps_non_index
+  NativeUnrTableCacheTag.key_store
+  NativeUnrTableCacheTag.key_not_index
+  NativeUnrTableCacheTag.key_frames
+  NativeUnrTableCacheTag.launch_keys
+  NativeUnrTableCacheTag.launched_cache
+  NativeUnrTableCacheTag.table_refined_from_ownership.

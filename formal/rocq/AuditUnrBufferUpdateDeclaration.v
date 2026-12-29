@@ -9,3 +9,6 @@ Print Assumptions NativeUnrBufferUpdateDeclaration.typed_initial
   NativeUnrBufferUpdateDeclaration.untracked_decl
   NativeUnrBufferUpdateDeclaration.local_then
   NativeUnrBufferUpdateDeclaration.pointer_initial.
+Print Assumptions NativeUnrBufferUpdateDeclaration.key_converted
+  NativeUnrBufferUpdateDeclaration.key_found
+  NativeUnrBufferUpdateDeclaration.key_initial.

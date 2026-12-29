@@ -137,7 +137,8 @@ Qed.
 
 Lemma call_scope : forall f es, expression f -> Forall expression es -> expression (ECall f es).
 Proof.
-  intros f es F Args Test. cbn [numbers] in Test. apply andb_prop in Test as [Test Count]. apply andb_prop in Test as [Test Site]. apply andb_prop in Test as [N Ns].
+  intros f es F Args Test. cbn [numbers] in Test. apply andb_prop in Test as [Test Table].
+  apply andb_prop in Test as [Test Count]. apply andb_prop in Test as [Test Site]. apply andb_prop in Test as [N Ns].
   pose proof (all_eval es Args Ns) as All.
   destruct (proof_call_site f) eqn:Direct.
   { unfold proof_call_site, reviewing_arguments in Direct. apply andb_prop in Direct as [Mode Called].
@@ -153,7 +154,8 @@ Proof.
   - apply bind_scope; [apply Obj; assumption|]. intro. cbn [Text.eval]. destruct (Text.object_class _ _ _ _) eqn:C.
     + eapply marked_uses; [exact Scope|exact C|exact Site|exact Count|exact Env|exact Args|exact Ns].
     + apply actual_scope; [exact Scope|exact Env|exact All|]. intro. unfold Text.table_method.
-      apply table_call_scope; [intro In; apply (proj1 (proj2 (no_dispatch _ (Scope In))))|apply library_scope].
+      apply table_call_scope; [intro In; apply (proj1 (proj2 (no_dispatch _ (Scope In))))| |apply library_scope].
+      intro Mode. rewrite Mode in Table. apply negb_true_iff. exact Table.
   - apply bind_scope; [apply Obj; assumption|]. intro. apply bind_scope; [apply arrow_scope|]. intro.
     apply actual_scope; [exact Scope|exact Env|exact All|apply library_scope].
   - apply unit_scope; [apply plain_units; exact Scope|exact Scope|exact Env|exact All|].
@@ -207,14 +209,14 @@ Proof.
     destruct (intern _ _); [apply field_scope|apply fault_scope].
   - intros a f H N. pose proof (proj1 (H N)) as A. split; [|exact A].
     intros sc env Scope Env. cbn [Text.eval]. apply bind_scope; [apply A; assumption|intro].
-    apply bind_scope; [apply table_call_scope; [intro In; apply (proj1 (proj2 (proj2 (no_dispatch _ (Scope In)))))|apply arrow_scope]|intro].
+    apply bind_scope; [apply table_call_scope; [intro In; apply (proj1 (proj2 (proj2 (no_dispatch _ (Scope In)))))|reflexivity|apply arrow_scope]|intro].
     destruct (intern _ _); [apply field_scope|apply fault_scope].
   - intros a b H J N. cbn [numbers] in N. apply andb_prop in N as [M N]. split; [|exact I].
     intros sc env Scope Env. cbn [Text.eval]. apply bind_scope; [apply (proj1 (H M)); assumption|intro].
     apply bind_scope; [apply (proj1 (J N)); assumption|intro].
     destruct (Text.object_class _ _ _ _) eqn:Class.
     + apply selected_index_scope. exact (method_name _ _ _ _ Scope Class).
-    + apply table_call_scope; [intro In; apply (proj1 (proj2 (no_dispatch _ (Scope In))))|apply index_scope].
+    + apply table_call_scope; [intro In; apply (proj1 (proj2 (no_dispatch _ (Scope In))))|reflexivity|apply index_scope].
   - apply call_scope.
   - intros t es H N. split; [|exact (all_eval es H N)]. intros sc env Scope Env. cbn [Text.eval].
     destruct (resolved _ _ _); [|apply fault_scope]. apply actual_scope; [exact Scope|exact Env|exact (all_eval es H N)|].

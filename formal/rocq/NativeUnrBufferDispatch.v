@@ -71,14 +71,32 @@ Proof.
   rewrite (proj1 (no_dispatch _ (Scope Client))) in Selected. discriminate.
 Qed.
 
-Lemma table_number : forall u forms i, client_only = false -> table_entry marks u forms = Some i -> call_number i = true.
+Definition table_put u :=
+  match u with Calls m => put_method m | _ => false end.
+
+Lemma table_choice : forall u forms i, client_only = false ->
+  table_entry marks u forms = Some i ->
+  call_number i = true \/ (tracking_updates = true /\ put_number i = true /\ table_put u = true).
 Proof.
   intros u forms i Client Look. pose proof (table_entry_found _ _ _ _ Look) as At.
-  assert (Test : forallb (fun x => call_number (fst x)) (tb_members (mk_tables marks)) = true)
-    by (unfold call_number, included; rewrite Client; vm_compute; reflexivity).
-  unfold table_at in At. revert Test At. generalize (tb_members (mk_tables marks)) as ms.
-  intros ms Test At. destruct (table_lookup i ms) as [m|] eqn:Found; [|discriminate At].
-  exact (proj1 (forallb_forall _ _) Test (i,m) (lookup_in _ _ _ _ Found)).
+  assert (Test : forallb (fun x => call_number (fst x) ||
+    (tracking_updates && put_number (fst x))) (tb_members (mk_tables marks)) = true).
+  { unfold call_number, included. rewrite Client. destruct review; try discriminate Client; vm_compute; reflexivity. }
+  assert (Check : call_number i || (tracking_updates && put_number i) = true).
+  { unfold table_at in At. revert Test At. generalize (tb_members (mk_tables marks)) as ms.
+    intros ms Test At. destruct (table_lookup i ms) as [m|] eqn:Found; [|discriminate At].
+    exact (proj1 (forallb_forall _ _) Test (i,m) (lookup_in _ _ _ _ Found)). }
+  apply orb_prop in Check as [Good|Put];[now left|right].
+  apply andb_prop in Put as [Mode Id]. split;[exact Mode|]. split;[exact Id|].
+  apply orb_prop in Id as [Eq|Eq];apply Pos.eqb_eq in Eq;subst i;
+    injection At as <-;reflexivity.
+Qed.
+
+Lemma table_number : forall u forms i, client_only = false -> table_entry marks u forms = Some i ->
+  (tracking_updates = true -> table_put u = false) -> call_number i = true.
+Proof.
+  intros * Client At Apart. destruct (table_choice _ _ _ Client At) as [Good|[Mode [_ Put]]];[exact Good|].
+  rewrite (Apart Mode) in Put. discriminate.
 Qed.
 
 Lemma chosen_number : forall c r forms i,
@@ -130,12 +148,13 @@ Proof.
   rewrite (proj2 (Pos.eqb_neq _ _) D), (proj2 (Pos.eqb_neq _ _) R). unfold included in Included |- *. rewrite Out in Included |- *. rewrite entry_variant_number. exact Included.
 Qed.
 
-Lemma table_call_scope : forall here u r args library, (client_only = true -> here = false) -> respects library ->
+Lemma table_call_scope : forall here u r args library, (client_only = true -> here = false) ->
+  (tracking_updates = true -> table_put u = false) -> respects library ->
   respects (Text.table_call marks here u r args library).
 Proof.
-  intros [|] u r args library Scope H; [|exact H]. unfold Text.table_call.
+  intros [|] u r args library Scope Apart H; [|exact H]. unfold Text.table_call.
   assert (Out : client_only = false) by (destruct client_only; [specialize (Scope eq_refl); discriminate|reflexivity]).
-  destruct (table_entry _ _ _) eqn:E; [apply ordinary_call; exact (table_number _ _ _ Out E)|exact H].
+  destruct (table_entry _ _ _) eqn:E; [apply ordinary_call; exact (table_number _ _ _ Out E Apart)|exact H].
 Qed.
 
 Lemma any_method_scope : forall la m r args, respects (L.call_method la m r args).

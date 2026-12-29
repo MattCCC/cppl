@@ -127,9 +127,9 @@ Proof.
   destruct (table_entry marks Advances []) eqn:T; [|apply over_scope; exact B].
   destruct r; try solve [apply over_scope; exact B].
   apply bind_scope; [first [apply load_scope|intros ? ? Ret; exact Ret]|]. intro v. destruct v; try solve [apply over_scope; exact B].
-  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out F)|]. intro.
-  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out P)|]. intro.
-  apply turns_scope; [exact (table_number _ _ _ Out S)|exact (table_number _ _ _ Out T)|exact B].
+  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out F (fun _ => eq_refl))|]. intro.
+  apply bind_scope; [apply ordinary_call; exact (table_number _ _ _ Out P (fun _ => eq_refl))|]. intro.
+  apply turns_scope; [exact (table_number _ _ _ Out S (fun _ => eq_refl))|exact (table_number _ _ _ Out T (fun _ => eq_refl))|exact B].
 Qed.
 
 End Inspection.

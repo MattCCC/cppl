@@ -21,13 +21,15 @@ Local Abbreviation evaluate := (Text.eval kernel_names kernel_global kernel_layo
 Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section Assignments.
-Variables (writable : nat -> Prop) (test : stmt -> bool) (base : nat + (place -> value -> Prop)).
+Variables (writable : updates) (test : stmt -> bool) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable test.
 Local Instance record : monitor := update_watch base.
 
+Definition key_place p := p = at_cell (root p) /\ key_at writable (root p).
+
 Definition local_names xs env :=
   linked env /\ forall x, In x xs -> forall p, binding_at env x p ->
-    assignment_site p.
+    assignment_site p /\ (x = "key" -> key_place p).
 
 Definition outside_cache (f : positive) := negb (Pos.eqb f F_values_).
 Definition plain_name (x : string) :=
@@ -96,7 +98,7 @@ Proof.
       cbn [Text.eval]. rewrite Var. apply variable_origin. intros r Result.
       apply Ret. intros p ->. destruct (Result (proj1 (negb_true_iff _) Ref)) as [Bound|(q & f & Field & ->)].
       * apply existsb_exists in Here as (n & InList & Eq). apply String.eqb_eq in Eq. subst.
-        exact (Known _ InList p Bound).
+        exact (proj1 (Known _ InList p Bound)).
       * unfold plain_name in Safe. rewrite Field in Safe. now apply field_site.
     + destruct a; try discriminate Name.
       match goal with args : list cty |- _ => destruct args; [|discriminate Name] end.
@@ -108,6 +110,127 @@ Proof.
       injection Name as _ <-. apply variable_result. intros r Result. apply (value_field_path _ _ _ _ _ _ Result).
       intros z Inner. apply Ret. intros p Eq. destruct (Inner p Eq) as [q ->]. now apply field_site.
   - apply member_at; [exact Site|exact Ret].
+Qed.
+
+
+Definition cache_call xs m es :=
+  String.eqb m "emplace" && existsb (String.eqb "key") xs &&
+  match es with
+  | e :: [_] => match e with EId x [] => String.eqb x "key" | _ => false end
+  | _ => false end.
+
+Definition insert_expression xs e :=
+  match e with
+  | ECall (EMember a m) es =>
+      put_method m && numbers a && forallb numbers es &&
+      (namedb a && safe_target check_scope xs a || cache_call xs m es)
+  | _ => false end.
+
+Lemma insert_call : forall i r args,
+  put_number i = true -> put_arguments writable i (r :: args) ->
+  respects (Text.call i (r :: args)).
+Proof.
+  intros * Put Allowed K k Ret. apply orb_prop in Put as [Eq|Eq];
+    apply Pos.eqb_eq in Eq;subst i;cbn [Text.call scoped].
+  all: split;[discriminate|split;[discriminate|]].
+  all: split;[intro;exact Allowed|split;[discriminate|split;[intros;discriminate|exact Ret]]].
+Qed.
+
+Definition first_key r := forall q, r = RLoc q -> key_place q.
+
+Lemma key_name : forall sc xs env K k,
+  local_names xs env -> In "key" xs ->
+  (forall r, first_key r -> scoped K closed (k r)) ->
+  scoped K closed (evaluate sc env (EId "key" []) k).
+Proof.
+  intros * [_ Names] Key Ret. cbn [Text.eval]. apply variable_origin.
+  intros r At. apply Ret. intros q ->.
+  destruct (At eq_refl) as [Here|[p [f [Bad _]]]].
+  - exact (proj2 (Names _ Key _ Here) eq_refl).
+  - change (None = Some f) in Bad. discriminate.
+Qed.
+
+Lemma key_call : forall sc xs env here r m es,
+  local_names xs env -> cache_call xs m es = true -> forallb numbers es = true ->
+  respects (L.operands false (Text.roles_in (Text.drops_self env)
+    (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+    (evaluate sc env) es) (Text.table_method kernel_layout kernel_tables marks here m r)).
+Proof.
+  intros * Env Test N K k Ret.
+  apply andb_prop in Test as [C Args]. apply andb_prop in C as [Name Key].
+  apply String.eqb_eq in Name. subst m.
+  apply existsb_exists in Key as (x & InList & Eq). apply String.eqb_eq in Eq. subst x.
+  destruct es as [|e [|d [|b es]]];try discriminate Args.
+  assert (Head : e = EId "key" []).
+  { destruct e; try discriminate Args.
+    match goal with us : list cty |- _ => destruct us;[|discriminate Args] end.
+    apply String.eqb_eq in Args. now subst. }
+  subst e.
+  refine (NativeUnrArgumentPositions.argument_position kernel_layout marks None None rv (scoped K closed)
+      0 first_key (Text.drops_self env)
+      (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+      (evaluate sc env) [EId "key" [];d] _ k I (fun _ H => H) (fun _ H => H)
+      (fun _ _ _ => eq_refl) _ _ _).
+  - intros i e At h Next. apply nth_error_In in At. apply filter_In in At as [InList' _].
+    apply (@eval_scope focus record e (proj1 (forallb_forall _ _) N e InList') sc env ltac:(discriminate 1) (proj1 Env)).
+    exact Next.
+  - intros e At h Next. injection At as <-. exact (key_name _ _ _ _ _ Env InList Next).
+  - intros rs Len Good. unfold Text.table_method, Text.table_call.
+    destruct here;[|apply library_scope;exact Ret].
+    destruct (table_entry _ _ _) as [i|] eqn:Call;[|apply library_scope;exact Ret].
+    destruct (@table_choice focus record _ _ _ eq_refl Call) as [Usual|[_ [Put _]]].
+    + apply ordinary_call;[exact Usual|exact Ret].
+    + assert (Id : i = 137%positive).
+      { apply orb_prop in Put as [Eq|Eq];apply Pos.eqb_eq in Eq;[|exact Eq].
+        pose proof (table_entry_found _ _ _ _ Call) as At. rewrite Eq in At.
+        change (Some (Calls "try_emplace") = Some (Calls "emplace")) in At. discriminate. }
+      subst i. apply insert_call;[reflexivity| |exact Ret].
+      destruct r as [v|p|p];try exact I. intros _. split;[reflexivity|].
+      intros q rest ->. destruct rest as [|v [|w rest]].
+      * change (None = Some 137%positive) in Call. discriminate.
+      * exact (Good eq_refl (RLoc q) eq_refl q eq_refl).
+      * exact (False_rect _ (Nat.nle_succ_diag_l 2 (Nat.le_trans _ _ _ (le_n_S _ _ (le_n_S _ _ (le_n_S _ _ (Nat.le_0_l _)))) Len))).
+Qed.
+
+Lemma insert_plain : forall sc env a m es xs, local_names xs env ->
+  numbers a = true -> forallb numbers es = true ->
+  (namedb a && safe_target check_scope xs a || cache_call xs m es) = true ->
+  respects (L.sequel (evaluate sc env a) (fun r =>
+    L.operands false (Text.roles_in (Text.drops_self env)
+      (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
+      (evaluate sc env) es) (Text.table_method kernel_layout kernel_tables marks
+        (table_here marks sc a) m r))).
+Proof.
+  intros * Env N All Target. apply orb_prop in Target as [Ordinary|Key].
+  - apply andb_prop in Ordinary as [Name Safe].
+    assert (Site : safe_target sc xs a = true).
+    { unfold namedb in Name. unfold safe_target in *. destruct (named_slot a);[exact Safe|discriminate]. }
+    intros K k Ret. unfold L.sequel. apply (assign_target _ _ _ _ _ _ Env Site).
+    intros r Where. apply actual_scope;[discriminate 1|exact (proj1 Env)|exact (list_scope_checked _ All)| |exact Ret].
+    intro args. unfold Text.table_method, Text.table_call.
+    destruct (table_here _ _ _);[|apply library_scope].
+    destruct (table_entry _ _ _) as [i|] eqn:Call;[|apply library_scope].
+    destruct (@table_choice focus record _ _ _ eq_refl Call) as [Usual|[_ [Put _]]].
+    + now apply ordinary_call.
+    + apply insert_call;[exact Put|]. destruct r as [v|p|p];try exact I.
+      intro Eq. exact (False_rect _ (proj2 (Where p eq_refl) eq_refl Eq)).
+  - apply bind_scope;[exact (@eval_scope focus record _ N sc env ltac:(discriminate 1) (proj1 Env))|].
+    intro r. exact (key_call _ _ _ _ _ _ _ Env Key All).
+Qed.
+
+Theorem insert_expr : forall sc xs env e,
+  local_names xs env -> insert_expression xs e = true -> respects (evaluate sc env e).
+Proof.
+  intros * Env Test. destruct e;try discriminate Test. destruct e;try discriminate Test.
+  cbn [insert_expression] in Test. apply andb_prop in Test as [C Target].
+  apply andb_prop in C as [C All]. apply andb_prop in C as [Method N].
+  cbn [Text.eval]. destruct (Text.object_class _ _ _ _) as [c|] eqn:Class.
+  - apply bind_scope;[exact (@eval_scope focus record _ N sc env ltac:(discriminate 1) (proj1 Env))|].
+    intro r. eapply marked_uses;[discriminate 1|exact Class| | |exact (proj1 Env)| |exact All].
+    + apply orb_prop in Method as [Eq|Eq];apply String.eqb_eq in Eq;subst;destruct e;reflexivity.
+    + unfold record. destruct base;reflexivity.
+    + apply Forall_forall. intros. apply numbers_sound.
+  - exact (insert_plain _ _ _ _ _ _ Env N All Target).
 Qed.
 
 Definition scalar_result r := match r with RVal v => ~ needs_site v | _ => False end.

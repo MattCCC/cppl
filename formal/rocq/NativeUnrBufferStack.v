@@ -210,10 +210,13 @@ Definition tracked_birth v c := ordinary_birth v c /\ outside_builder v.
 Definition update_watch (choice : nat + (place -> value -> Prop)) : monitor :=
   match choice with inl n => AfterPlacement n | inr allow => Reading allow end.
 
+Definition update_birth (sites : updates) a v (tracked : Prop) :=
+  (tracked -> sites a) /\ (non_index v = true -> key_at sites a).
+
 Definition at_install K v k a (P : Prop) :=
   match watch, review with
-  | Reading _, TraceUpdates writable _ => P /\ (tracked_birth v (k (at_cell a)) -> writable a)
-  | AfterPlacement _, TraceUpdates writable _ => P /\ (ordinary_birth v (k (at_cell a)) -> writable a)
+  | Reading _, TraceUpdates writable _ => P /\ update_birth writable a v (tracked_birth v (k (at_cell a)))
+  | AfterPlacement _, TraceUpdates writable _ => P /\ update_birth writable a v (ordinary_birth v (k (at_cell a)))
   | AfterPlacement _, TraceExchange home => P /\ (container_value v -> unmarked_start (k (at_cell a)) -> home a)
   | BeforeEvidence, TraceAt seen _ _ => P /\ exists s, seen (Running (Begin v k) K s) /\ a = next s
   | _,_ => P end.
@@ -376,12 +379,12 @@ Definition reviewed_at x :=
         home a -> fetch (memory s) (at_cell a) = Some v -> container_value v)
   | AfterPlacement _, TraceUpdates writable _ =>
       clear_at x /\ (forall v k K s, x = Running (Begin v k) K s ->
-        ordinary_birth v (k (at_cell (next s))) -> writable (next s))
+        update_birth writable (next s) v (ordinary_birth v (k (at_cell (next s)))))
   | Reading allow, TraceUpdates writable _ =>
       (forall p k K s v, (x = Running (Load p k) K s \/ x = Running (Peek p k) K s) ->
         fetch (memory s) p = Some v -> allow p v) /\
       (forall v k K s, x = Running (Begin v k) K s ->
-        tracked_birth v (k (at_cell (next s))) -> writable (next s))
+        update_birth writable (next s) v (tracked_birth v (k (at_cell (next s)))))
   | Reading allow, _ => forall p k K s v,
       (x = Running (Load p k) K s \/ x = Running (Peek p k) K s) ->
       fetch (memory s) p = Some v -> allow p v

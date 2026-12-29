@@ -30,3 +30,4 @@ Print Assumptions NativeUnrBufferDispatch.selected_checked
   NativeUnrBufferDispatch.selected_use
   NativeUnrBufferDispatch.swap_scope
   NativeUnrBufferDispatch.overflow_scope.
+Print Assumptions NativeUnrBufferDispatch.table_choice.

@@ -5,3 +5,8 @@ Print Assumptions NativeUnrBufferUpdateExpr.member_at
   NativeUnrBufferUpdateExpr.permitted_rhs
   NativeUnrBufferUpdateExpr.update_expr
   NativeUnrBufferUpdateExpr.field_site.
+Print Assumptions NativeUnrBufferUpdateExpr.insert_call
+  NativeUnrBufferUpdateExpr.key_name
+  NativeUnrBufferUpdateExpr.key_call
+  NativeUnrBufferUpdateExpr.insert_plain
+  NativeUnrBufferUpdateExpr.insert_expr.

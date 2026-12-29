@@ -138,7 +138,7 @@ Proof.
   destruct (range_calls _ _ _ _ _ Good F E S A) as (First & Past & Star & Step).
   eapply open_bind; [exact First|]. intros it It.
   eapply open_bind; [exact Past|]. intros last _.
-  exact (turns_bound _ _ (table_number _ _ _ eq_refl S) (table_number _ _ _ eq_refl A) Star Step _ it last It).
+  exact (turns_bound _ _ (table_number _ _ _ eq_refl S (fun _ => eq_refl)) (table_number _ _ _ eq_refl A (fun _ => eq_refl)) Star Step _ it last It).
 Qed.
 
 (* The reverse adaptor chooses the argument before evaluation. No

@@ -72,7 +72,7 @@ Proof.
 Qed.
 
 Section Bindings.
-Variables (writable : nat -> Prop) (test : stmt -> bool) (base : nat + (place -> value -> Prop)).
+Variables (writable : updates) (test : stmt -> bool) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable test.
 Local Instance record : monitor := update_watch base.
 
@@ -117,13 +117,15 @@ Proof.
 Qed.
 
 Lemma local_add : forall clean xs env x ty a, locals clean xs env ->
-  writable a -> locals clean (x :: xs) ((x,LObj ty (at_cell a))::env).
+  writable a -> (x = "key" -> key_at writable a) -> locals clean (x :: xs) ((x,LObj ty (at_cell a))::env).
 Proof.
-  intros * [[Links Known] Types] Home. split; [split|].
+  intros * [[Links Known] Types] Home Key. split; [split|].
   - apply linked_cons; [exact Links|exact I].
   - intros y Here p (t & Loc). cbn [assoc] in Loc.
     destruct (String.eqb y x) eqn:E.
-    + destruct Loc as [At|At]; [injection At as _ <-; split;[intro;exact Home|discriminate]|discriminate].
+    + destruct Loc as [At|At]; [injection At as _ <-|discriminate].
+       apply String.eqb_eq in E. subst y. split;[split;[intro;exact Home|discriminate]|].
+       intro Named. split;[reflexivity|exact (Key Named)].
     + destruct Here as [->|Here]; [rewrite String.eqb_refl in E; discriminate|].
       exact (Known _ Here _ (ex_intro _ t Loc)).
   - intros On y. cbn [Text.declared map assoc fst snd].
@@ -159,13 +161,13 @@ Qed.
 
 Lemma own_cell : forall v (k : place -> L.prog control),
   (forall a ret, tracked_birth v (k (at_cell a) ret)) ->
-  (forall a, writable a -> respects (k (at_cell a))) ->
+  (forall a, writable a -> (non_index v = true -> key_at writable a) -> respects (k (at_cell a))) ->
   respects (L.with_cell v k).
 Proof.
   intros * Intro Body K ret Done a Install.
-  apply fresh_scope, Body;[|intro;apply Done].
-  unfold record in Install. destruct base; destruct Install as [_ Birth].
-  - exact (Birth (proj1 (Intro a (fun x => Leave (ret x))))).
-  - exact (Birth (Intro a (fun x => Leave (ret x)))).
+  apply fresh_scope.
+  unfold record in Install. destruct base; destruct Install as [_ [Birth Key]].
+  - apply (Body a (Birth (proj1 (Intro a (fun x => Leave (ret x))))) Key). intro;apply Done.
+  - apply (Body a (Birth (Intro a (fun x => Leave (ret x)))) Key). intro;apply Done.
 Qed.
 End Bindings.

@@ -23,7 +23,7 @@ Local Abbreviation evaluate := (Text.eval kernel_names kernel_global kernel_layo
 Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 
 Section LocalCheck.
-Variables (writable : nat -> Prop) (base : nat + (place -> value -> Prop)).
+Variables (writable : updates) (base : nat + (place -> value -> Prop)).
 Local Abbreviation strict := (TraceUpdates writable (fun _ => false)).
 Local Instance focus : traversal := TraceUpdates writable (alternative writable base).
 Local Instance record : monitor := update_watch base.
@@ -68,12 +68,44 @@ Lemma eval_strict : forall clean xs env sc e, known clean xs env ->
   @numbers strict record e = true -> respects (evaluate sc env e).
 Proof. intros * Env N. exact (eval_scope e (lift_numbers e N) sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)). Qed.
 
+Lemma insert_strict : forall clean sc xs env e,
+  known clean xs env -> inserted writable base xs e = true ->
+  respects (evaluate sc env e).
+Proof.
+  intros * Env Test. apply (insert_expr _ _ _ _ _ _ _ (proj1 Env)).
+  unfold inserted, insert_expression in *. destruct e;try discriminate Test.
+  destruct e;try discriminate Test.
+  apply andb_prop in Test as [C Req]. apply andb_prop in C as [C All].
+  apply andb_prop in C as [Method N]. apply andb_true_intro. split;[|exact Req].
+  apply andb_true_intro. split;[|exact (lift_list _ All)].
+  apply andb_true_intro. exact (conj Method (lift_numbers _ N)).
+Qed.
+
+Lemma condition_value : forall clean sc xs env e, known clean xs env ->
+  tested_value writable base xs e = true -> respects (evaluate sc env e).
+Proof.
+  intros * Env Test. apply orb_prop in Test as [N|P];[exact (eval_strict _ _ _ _ _ Env N)|].
+  destruct e;try discriminate P. destruct u;try discriminate P. destruct e;try discriminate P.
+  cbn [Text.eval]. apply bind_scope;[|intro; apply bind_scope;[apply truth_scope|intro;apply done_scope]].
+  apply bind_scope;[eapply insert_strict;[exact Env|exact P]|].
+  intro. destruct (intern _ _);[apply field_scope|apply fault_scope].
+Qed.
+
+Lemma checked_value : forall clean sc xs env e, known clean xs env ->
+  @numbers strict record e || inserted writable base xs e = true ->
+  respects (evaluate sc env e).
+Proof.
+  intros * Env Test. apply orb_prop in Test as [N|P].
+  - exact (eval_strict _ _ _ _ _ Env N).
+  - exact (insert_strict _ _ _ _ _ Env P).
+Qed.
+
 Lemma value_pass : forall clean fixed sc xs env e,
   (clean = true -> fixed = sc) -> known clean xs env ->
   statement_value writable base clean fixed xs e = true ->
   respects (evaluate sc env e).
 Proof.
-  intros * Scope Env Good. destruct e; try solve [exact (eval_strict _ _ _ _ _ Env Good)].
+  intros * Scope Env Good. destruct e; try solve [exact (checked_value _ _ _ _ _ Env Good)].
   cbn [statement_value] in Good. apply andb_prop in Good as [Choice Test].
   apply (update_expr _ _ _ _ xs _ _ _ (proj1 Env)).
   apply andb_prop in Test as [N Check]. apply andb_prop in N as [Left Right].
@@ -119,16 +151,18 @@ Qed.
 
 Lemma selected_decl : forall clean fixed sc a b x, (clean = true -> fixed = sc) ->
   selected_name clean fixed a b = Some x ->
-  exists t i, a = SDecl t x i /\ data_init i = true /\ tracks sc clean t i b = true.
+  exists t i, a = SDecl t x i /\ data_init i = true /\ negb (is_reference t) = true /\
+    (if String.eqb x "key" then clean && term_key sc t i else tracks sc clean t i b) = true.
 Proof.
   intros * Scope Pick. destruct a; try discriminate Pick. cbn [selected_name] in Pick.
   match type of Pick with (if ?p then _ else _) = _ => destruct p eqn:T; try discriminate Pick end.
-  injection Pick as ->. apply andb_prop in T as [Name Test]. apply andb_prop in Name as [_ D].
-  do 2 eexists. split; [reflexivity|]. split; [exact D|].
-  destruct clean.
-  - now rewrite <- (Scope eq_refl).
-  - apply andb_prop in Test as [Ref Test]. unfold tracks. rewrite Ref.
-    now rewrite Test,orb_true_r.
+  injection Pick as ->. apply andb_prop in T as [Name Test]. apply andb_prop in Name as [D Ref].
+  do 2 eexists. split; [reflexivity|]. split; [exact D|]. split;[exact Ref|].
+  destruct (String.eqb x "key").
+  - destruct clean;[now rewrite <- (Scope eq_refl)|discriminate].
+  - apply andb_prop in Test as [_ Test]. destruct clean.
+    + now rewrite <- (Scope eq_refl).
+    + unfold tracks. rewrite Ref, Test,orb_true_r. reflexivity.
 Qed.
 
 Lemma pass_seq : forall a b, passes a -> passes b -> passes (SSeq a b).
@@ -136,9 +170,9 @@ Proof.
   intros a b A B clean fixed sc xs kind current env k Scope Env Good Ret. cbn [scan] in Good.
   apply andb_prop in Good as [Ta Tb]. unfold following in Tb.
   destruct (selected_name clean fixed a b) as [x|] eqn:Pick.
-  - destruct (selected_decl _ _ _ _ _ _ Scope Pick) as (t & i & -> & D & Track).
+  - destruct (selected_decl _ _ _ _ _ _ Scope Pick) as (t & i & -> & D & Ref & Track).
     cbn [scan] in Ta. rewrite D in Ta.
-    eapply local_then; [exact Env|apply lift_decl; exact Ta|exact Track|].
+    eapply local_then; [exact Env|apply lift_decl; exact Ta|exact Ref|exact Track|].
     intros ls Here. eapply B; [exact Scope|exact Here|exact Tb|].
     intros ds [[Links Names] Types]. apply Ret. split; [split; [exact Links|]|exact Types].
     intros y Has. exact (Names y (or_intror Has)).
@@ -153,7 +187,7 @@ Lemma test_names : forall clean sc xs env c k, known clean xs env ->
 Proof.
   intros clean sc xs env [e|t x e] k Env Test Ret;
     apply andb_prop in Test as [Test Fresh]; cbn [Text.test]; apply bind_scope;
-    [exact (eval_strict _ _ _ _ e Env Test)| |exact (eval_strict _ _ _ _ e Env Test)|].
+    [exact (condition_value _ _ _ _ e Env Test)| |exact (eval_strict _ _ _ _ e Env Test)|].
   - intro. apply bind_scope; [apply truth_scope|intro; apply Ret; exact Env].
   - intro. apply declared_links. intros [|[y [| | | |]] ls] Add; try apply fault_scope.
     all: apply bind_scope; [apply truth_scope|intro; apply Ret; eapply keep_names; [exact Fresh|exact Add|exact Env]].
@@ -200,7 +234,7 @@ Proof.
   - intros t x i _. apply pass_decl.
   - intros t ys e _ clean fixed sc xs kind current env k Scope Env Test Ret.
     apply andb_prop in Test as [E Fresh]. cbn [Text.exec_stmt].
-    apply bind_scope; [exact (eval_strict _ _ _ _ e Env E)|]. intro. apply binding_names.
+    apply bind_scope; [exact (checked_value _ _ _ _ e Env E)|]. intro. apply binding_names.
     intros ls Add. apply Ret. eapply keep_names; [exact Fresh|exact Add|exact Env].
   - intros x t clean fixed sc xs kind current env k Scope Env Test Ret.
     cbn [scan] in Test. apply andb_prop in Test as [T Aliased].
@@ -229,7 +263,7 @@ Proof.
     cbn [scan] in Test. apply andb_prop in Test as [Tc Ta].
     destruct c as [e|t x e]; cbn [Text.exec_stmt]; apply then_scope; [|apply Ret; exact Env| |apply Ret; exact Env].
     + apply loop_scope; [|exact (inner_pass a A _ _ _ _ _ _ _ Scope Env Ta)|apply done_scope].
-      apply andb_prop in Tc as [E _]. apply bind_scope; [exact (eval_strict _ _ _ _ e Env E)|apply truth_scope].
+      apply andb_prop in Tc as [E _]. apply bind_scope; [exact (condition_value _ _ _ _ e Env E)|apply truth_scope].
     + apply loop_scope; [apply done_scope| |apply done_scope].
       eapply test_names; [exact Env|exact Tc|]. intros ls [|] Ls; [exact (inner_pass a A _ _ _ _ _ _ _ Scope Ls Ta)|apply done_scope].
   - intros first c e a First _ _ A clean fixed sc xs kind current env k Scope Env Test Ret.

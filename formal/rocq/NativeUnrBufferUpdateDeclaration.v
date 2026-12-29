@@ -4,7 +4,7 @@
 From Stdlib Require Import List String Bool Arith ZArith.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction NativeCxxParser
   NativeCxxValue NativeCxxMachine NativeCxxSemantics NativeCxxTyping NativeCxxOperands
-  NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch NativeUnrTarget
+  NativeCxxOrder NativeKernelProgram NativeKernelSourceDispatch NativeKernelLinearState NativeUnrTarget
   NativeUnrMachine NativeUnrHost NativeUnrMarks NativeUnrBufferReview NativeUnrBufferJoin
   NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferPrograms NativeUnrBufferTableScope
   NativeUnrBufferBindings NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferExpressions
@@ -36,11 +36,16 @@ Definition string_object t i := match t,i with
 Definition pointer_loop sc t i s :=
   other_entry s && match resolved kernel_names sc t, i with
   | Some RPtr, IEq _ => true | _,_ => false end.
+Definition is_term_key u i :=
+  match u,i with
+  | Some (RClass c),IBrace [_;_] => Pos.eqb c C_TypedTerm
+  | _,_ => false end.
+Abbreviation term_key sc t := (is_term_key (resolved kernel_names sc t)) (only parsing).
 Definition tracks sc clean t i s :=
   negb (is_reference t) && (typed_init sc clean t i || string_object t i || (clean && pointer_loop sc t i s)).
 
 Section Declarations.
-Variables (writable : nat -> Prop) (check : stmt -> bool) (base : nat + (place -> value -> Prop)).
+Variables (writable : updates) (check : stmt -> bool) (base : nat + (place -> value -> Prop)).
 Local Instance focus : traversal := TraceUpdates writable check.
 Local Instance record : monitor := update_watch base.
 
@@ -65,6 +70,54 @@ Proof.
     intro r. assert (TypeOf : ordinary_type u && local_kind u = true) by (destruct u;exact Ty).
     apply andb_prop in TypeOf as [Ordinary Apart].
     exact (@into_object writable check base u r K k Ordinary Apart Ret).
+Qed.
+
+Lemma key_converted : forall layout n v w,
+  coerce layout n (RClass C_TypedTerm) v = Some w -> non_index w = true.
+Proof.
+  intros layout [|n] v w Conv;[discriminate|].
+  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Conv 0) as Fixed.
+  destruct w;try reflexivity;discriminate Fixed.
+Qed.
+
+Lemma key_found : forall t u i, is_term_key t i = true -> t = Some u ->
+  exists e f, i = IBrace [e;f] /\ u = RClass C_TypedTerm.
+Proof.
+  intros * Typed ->. destruct u;try discriminate Typed.
+  destruct i as [|e|es|es];try discriminate Typed.
+  destruct es as [|e [|f [|g es]]];try discriminate Typed.
+  apply Pos.eqb_eq in Typed. exists e,f. split;[reflexivity|now f_equal].
+Qed.
+
+Lemma key_initial : forall xs env sc t i u K k,
+  known true xs env -> term_key sc t i = true -> init_ok i = true ->
+  local_type kernel_names sc (Text.declared env) t = Some u ->
+  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> non_index v = true -> scoped K closed (k v)) ->
+  scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
+    marks sc env u i k).
+Proof.
+  intros * Env Typed Checked Look Ret.
+  pose proof (resolved_local _ _ _ _ _ _ sc t Env eq_refl) as TypeAt.
+  destruct (key_found _ _ _ Typed (eq_trans (eq_sym TypeAt) Look)) as (e & f & -> & ->).
+  change (numbers e && (numbers f && true) = true) in Checked.
+  apply andb_prop in Checked as [Left Both].
+  apply andb_prop in Both as [Right _].
+  pose proof (local_linked _ _ _ _ _ _ Env) as Links.
+  cbn [Text.init_value]. unfold L.operands. rewrite andb_false_r.
+  cbn [Text.roles_in L.in_turn Text.operand_of L.act]. unfold L.sequel.
+  apply (@eval_scope focus record e Left sc env ltac:(discriminate 1) Links). intro r.
+  apply (@eval_scope focus record f Right sc env ltac:(discriminate 1) Links). intro s.
+  unfold Text.constructed. destruct (aggregate _ _ _);[|exact I].
+  cbn [Text.construct L.done]. unfold L.sequel.
+  apply obtain_scope. intro a. apply obtain_scope. intro b.
+  change (scoped K closed (L.given Construct
+    (coerce kernel_layout conversion_depth (RClass C_TypedTerm) (VInit [a;b])) k)).
+  generalize conversion_depth. intros [|n];[exact I|].
+  destruct (coerce _ _ _ _) as [w|] eqn:Converted;[|exact I].
+  apply Ret.
+  - exact (converted_object _ _ (RClass C_TypedTerm) _ _ eq_refl Converted).
+  - exact (separate_object _ _ (RClass C_TypedTerm) _ _ eq_refl eq_refl Converted).
+  - exact (key_converted _ _ _ _ Converted).
 Qed.
 
 Lemma declared_at : forall x env,
@@ -134,7 +187,7 @@ Qed.
 
 Lemma begin_object : forall u v (body : place -> L.prog control),
   (forall a ret, tracked_birth v (body (at_cell a) ret)) ->
-  (forall a, writable a -> respects (body (at_cell a))) ->
+  (forall a, writable a -> (non_index v = true -> key_at writable a) -> respects (body (at_cell a))) ->
   respects (Text.with_object kernel_tables marks None u v body).
 Proof.
   intros * Intro Body. unfold Text.with_object.
@@ -142,7 +195,7 @@ Proof.
   destruct (destructor kernel_tables u) as [j|] eqn:D; [|exact (own_cell _ _ _ _ _ Intro Body)].
   apply own_cell.
   - intros a ret. split;[intros q _;exact I|exact (proj2 (Intro a ret))].
-  - intros a Home. apply destroy_scope; [|exact (Body _ Home)].
+  - intros a Home Key. apply destroy_scope; [|exact (Body _ Home Key)].
     assert (Quiet : @exits record = false) by (unfold record;destruct base;reflexivity).
     unfold inspecting_exit. match goal with |- (if ?b then _ else _) =>
       replace b with false by (symmetry;exact Quiet) end. change (respects (L.sequel (Text.call j [RLoc (at_cell a)]) (fun _ => L.done tt))).
@@ -189,27 +242,38 @@ Proof.
 Qed.
 
 Lemma local_then : forall clean xs sc kind current env t x i s k,
-  known clean xs env -> decl_ok xs t x i = true -> tracks sc clean t i s = true ->
+  known clean xs env -> decl_ok xs t x i = true -> negb (is_reference t) = true ->
+  (if String.eqb x "key" then clean && term_key sc t i else tracks sc clean t i s) = true ->
   (forall ls, known clean (x::xs) ls -> respects (execute sc kind current ls s k)) ->
   respects (execute sc kind current env (SSeq (SDecl t x i) s) k).
 Proof.
-  intros * Env Good Add Rest. apply andb_prop in Good as [G Class].
+  intros * Env Good Ref Add Rest. apply andb_prop in Good as [G Class].
   apply andb_prop in G as [G Init]. apply andb_prop in G as [Fresh Data].
-  apply andb_prop in Add as [Ref Test]. apply negb_true_iff in Ref.
+  apply negb_true_iff in Ref.
   change (respects (execute sc kind current env (SDecl t x i) (fun ls => execute sc kind current ls s k))).
   rewrite declaration_form by exact Data. unfold decl_program. rewrite Ref.
   destruct (local_type _ _ _ _) as [u|] eqn:Look; [|apply fault_scope].
   destruct (Text.constructed_class _ _ _) eqn:C; [discriminate|].
   pose (ty := declared_type kernel_names kernel_global kernel_tables sc (Text.declared env) u i).
-  assert (Body : forall a, writable a ->
+  assert (Body : forall a, writable a -> (x = "key" -> key_at writable a) ->
     respects (execute sc kind current ((x,LObj ty (at_cell a))::env) s k)).
-  { intros a Home. apply Rest. exact (local_add _ _ _ _ _ _ _ _ _ Env Home). }
+  { intros a Home Key. apply Rest. exact (local_add _ _ _ _ _ _ _ _ _ Env Home Key). }
+  destruct (String.eqb_spec x "key") as [->|Other].
+  { apply andb_prop in Add as [-> Typed]. intros K ret Return. unfold L.sequel.
+    apply (key_initial _ _ _ _ _ _ _ _ Env Typed Init Look).
+    intros v Value Apart Kind. apply begin_object;[| |exact Return].
+    - intros a last. split;[intros q E;exact (False_rect _ (Value q E))|exact Apart].
+    - intros a Home Key. exact (Body a Home (fun _ => Key Kind)). }
+  apply andb_prop in Add as [_ Test].
+  assert (Ordinary : forall v a, writable a -> (non_index v = true -> key_at writable a) ->
+    respects (execute sc kind current ((x,LObj ty (at_cell a))::env) s k)).
+  { intros * Home _. exact (Body _ Home (fun Eq => False_rect _ (Other Eq))). }
   apply orb_prop in Test as [Typed|Head].
   - intros K ret Return. unfold L.sequel.
     assert (Finish : forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed
       (Text.with_object kernel_tables marks None u v
         (fun p => execute sc kind current ((x,LObj ty p)::env) s k) ret)).
-    { intros v Value Apart. apply begin_object; [intros a last;split;[intros q E;exact (False_rect _ (Value q E))|exact Apart]|exact Body|exact Return]. }
+    { intros v Value Apart. apply begin_object; [intros a last;split;[intros q E;exact (False_rect _ (Value q E))|exact Apart]|exact (Ordinary v)|exact Return]. }
     apply orb_prop in Typed as [Typed|String].
     + exact (typed_initial _ _ _ _ _ _ _ _ _ Env Typed Init Look Finish).
     + unfold string_object in String.
@@ -218,7 +282,7 @@ Proof.
       apply String.eqb_eq in String. subst. exact (fresh_string _ _ _ _ _ (local_linked _ _ _ _ _ _ Env) Look Finish).
   - apply andb_prop in Head as [-> Ptr]. intros K ret Return. unfold L.sequel.
     apply (pointer_initial _ _ _ _ _ _ _ _ _ Env Ptr Init Look).
-    intros v Apart. apply begin_object; [|exact Body|exact Return].
+    intros v Apart. apply begin_object; [|exact (Ordinary v)|exact Return].
     intros a last. split;[apply different_head;exact (proj1 (andb_prop _ _ Ptr))|exact Apart].
 Qed.
 End Declarations.
