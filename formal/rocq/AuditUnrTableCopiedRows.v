@@ -1,4 +1,10 @@
 From CppL Require NativeUnrTableCopiedRows.
 Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.acquired_rows
-  NativeUnrTableCopiedRows.copied_rows.
+  NativeUnrTableCopiedRows.placed_rows
+  NativeUnrTableCopiedRows.expression_vacated
+  NativeUnrTableCopiedRows.moved_header
+  NativeUnrTableCopiedRows.cleanup_step
+  NativeUnrTableCopiedRows.cleanup_walk
+  NativeUnrTableCopiedRows.copied_rows
+  NativeUnrTableCopiedRows.moved_rows.

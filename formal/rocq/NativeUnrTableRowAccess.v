@@ -193,7 +193,7 @@ Proof.
       ltac:(split;[reflexivity|constructor;[eexists;reflexivity|constructor]]) Read Fit ltac:(discriminate) Found Run Done).
 Qed.
 
-Definition indexed_source i sigma n R s p T rs :=
+Definition direct_rows i sigma n R s p T rs :=
   ((rs = [] /\ known_read i sigma n R s p) \/
   copied_origin i sigma n R p rs \/
   exists prefix u v tau own h K id key ix args k site fs returned back after N pre x es z,
@@ -209,6 +209,17 @@ Definition indexed_source i sigma n R s p T rs :=
     (forall q, addresses (fst u) p = Some q -> passes_table p q x es) /\
     fetch N p = Some (map_value T rs)).
 
+(* A move consumes the old header. Induction follows the provenance
+   of this one table, even across nested optional and expected values. *)
+Inductive indexed_source i sigma n : heap -> state -> place -> instance -> list (value * value) -> Prop :=
+| IndexedHere : forall R s p T rs, direct_rows i sigma n R s p T rs ->
+    indexed_source i sigma n R s p T rs
+| IndexedMove : forall U old l R s p rs,
+    indexed_source i sigma n U old l T_terms rs ->
+    fetch (memory old) l = Some (map_value T_terms rs) ->
+    moved_origin i sigma n U old l R p ->
+    indexed_source i sigma n R s p T_terms rs.
+
 Definition indexed_history i sigma n R s p T rs :=
   fetch (memory s) p = Some (map_value T rs) /\ indexed_source i sigma n R s p T rs.
 
@@ -220,7 +231,13 @@ Lemma indexed_table : empty_at_launch -> forall i sigma n,
     table_in (store R) slot tag t /\ keyed_by t keys /\
     map_at T (rows t) g s p /\ rows t = rs.
 Proof.
-  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p [keyT valT order] rs [Get From].
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p T rs [Get From].
+  induction From as [R s p [keyT valT order] rs From|U old l R s p rs Origin IH Before Move].
+  2: { destruct (IH Before) as (slot & tag & t & keys & g & Addr & Header & Sorted & _ & Rows).
+       destruct (moved_rows Empty i sigma n Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ Move Addr Header)
+         as (q & Live & Table).
+       destruct (fetched_rows s p (i_order T_terms) (i_key T_terms) (i_value T_terms) rs Get) as (gen & Map).
+       exists q,0,t,keys,gen. rewrite Rows. exact (conj Live (conj Table (conj Sorted (conj Map eq_refl)))). }
   destruct (fetched_rows s p order keyT valT rs Get) as (gen & Map).
   destruct From as [[-> First]|From].
   { destruct (known_empty _ _ _ _ (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First) Get)
@@ -626,7 +643,7 @@ Proof.
       as (slot & tag & t & keys & T & _ & _ & _ & At).
     destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _
       Begin Walk Bound End At Live Window) as [Get|Change];[|now right].
-    left. exists T,(rows t). left. split;[exact Get|]. right. right.
+    left. exists T,(rows t). left. split;[exact Get|]. apply IndexedHere. right. right.
     exists prefix,u,v,tau,own,h,K,op,key,ix,tail,cont,site,fs,returned,back,
       returned,(response_memory back),pre,x,post,z.
     cbn zeta. rewrite Start.
@@ -707,7 +724,7 @@ Proof.
   destruct Initial as [T Init].
   destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ out back a f T [] s slot
     Through Tail Len Active Init Live Safe) as [Fetch|Bad];[|now right].
-  left. exists T,[]. left. split;[exact Fetch|]. left. split;[reflexivity|].
+  left. exists T,[]. left. split;[exact Fetch|]. apply IndexedHere. left. split;[reflexivity|].
   exists (pre ++ [e]),(t,w),post,z.
   split;[exact Len|]. split;[exact Through|]. split;[exact Tail|]. split;[reflexivity|]. split.
   - right. intros j SomeJ. change (addresses (fst t) (field a f) = Some j) in SomeJ.
