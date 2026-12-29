@@ -12,6 +12,7 @@ Print Assumptions NativeUnrTableOrigin.append_segment
   NativeUnrTableOrigin.before_change
   NativeUnrTableOrigin.prior_receivers
   NativeUnrTableOrigin.linked_before
+  NativeUnrTableOrigin.returned_with
   NativeUnrTableOrigin.returned_before
   NativeUnrTableOrigin.return_from_origin
   NativeUnrTableOrigin.ownership_return

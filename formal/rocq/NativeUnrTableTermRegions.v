@@ -115,7 +115,7 @@ Lemma term_regions : forall E h cq g t keys ix q (erase : bool) R p,
   natural_table T_terms h cq g t keys -> index_at h (Auto q) ix ->
   (erase = true -> rows_inert E t) ->
   twp E kernel_table code h (fun _ full _ => forall s,
-    memory (node_store s) = memory (blocks full) -> owned_heap (save R s)).
+    memory (node_store s) = memory (blocks full) -> saves_except R s cq).
 Proof.
   intros * Owned Initial Addr Plain Table Key Inert.
   destruct erase.
@@ -146,7 +146,7 @@ Theorem term_return : forall i R sigma own h k K M c cq gq t keys g p q ix erase
   fetch M q = Some (V_index ix) -> fits_index ix -> (erase = true -> rows_inert (allocator (environment i)) t) ->
   B.observes i y d -> locate R y = Some s ->
   walk segment event segment_step (AtSite s y) es (AtClient after back) ->
-  owned_heap (save R after) /\ receiver after = p /\ slot after = cq.
+  saves_except R after (slot after) /\ receiver after = p /\ slot after = cq.
 Proof.
   intros * Own Addr Plain Table Map Got Fit Inert View Found Run.
   assert (Client : B.client_at i y d).
@@ -156,7 +156,8 @@ Proof.
   { destruct Client as [[_ See] _]. cbn [y d snd] in See. inversion See. reflexivity. }
   assert (Target : target (memory (view NativeUnrBufferSource.kernel_anatomy own h)) (term_id erase) [RLoc p;RLoc q] = Some p).
   { destruct erase;reflexivity. }
-  rewrite (located_at _ _ _ _ _ _ _ _ _ _ _ _ Target Addr Found) in Run.
+  pose proof (located_at _ _ _ _ _ _ _ _ _ _ _ _ Target Addr Found) as Site.
+  rewrite Site in Run.
   pose proof (dispatch_term (allocator (environment i)) sigma (term_id erase) p cq (local_store s)
     (space R) (calls R) (claims R) g q k K own h M c t
     ltac:(destruct erase;[right|left];reflexivity) Map Same) as Send.
@@ -165,7 +166,7 @@ Proof.
   pose proof (term_regions (allocator (environment i)) stored cq gq t keys ix q erase R p
     Own eq_refl Addr Plain Table Key Inert) as Body.
   set (Q := fun (_ : list note) (full : hstore) (_ : ending hrv) => forall t,
-    memory (node_store t) = memory (blocks full) -> owned_heap (save R t)).
+    memory (node_store t) = memory (blocks full) -> saves_except R t cq).
   unshelve epose proof (table_called (allocator (environment i)) false T_terms (term_id erase)
     [HLoc (Slot (at_cell cq)); HLoc (Auto q)] _ stored Q TReturn []
     (fun ns z => exists full physical, z = lands TReturn [] full physical /\ Q ns full physical)
@@ -175,7 +176,7 @@ Proof.
     exists full,physical;split;[reflexivity|exact Done])).
   destruct Real as (fs & ns & z & Steps & _ & full & physical & -> & Paid).
   destruct (member_store _ _ _ _ _ _ _ Run Send _ _ _ _ Steps) as (Heap & Obj & Header).
-  exact (conj (Paid _ (f_equal memory Heap)) (conj Obj Header)).
+  rewrite Header. exact (conj (Paid _ (f_equal memory Heap)) (conj Obj eq_refl)).
 Qed.
 
 Definition putting cmd :=
@@ -200,7 +201,7 @@ Lemma terms_or_insert : forall i R tau own h K M c cmd s es after back,
   B.observes i p d -> C.below (next (space R)) (store R) ->
   linked R M c (store R) cmd -> mutates cmd = true -> putting cmd = false ->
   locate R p = Some s -> body (AtSite s p) es (AtClient after back) ->
-  owned_heap R -> owned_heap (save R after).
+  owned_heap R -> saves_except R after (slot after).
 Proof.
   intros * View Small Link Changed Other Found Run Owned.
   unfold p,d in *. clear p d.
@@ -236,8 +237,8 @@ Proof.
     Run Call Past View Link Change Found Path Owned.
   destruct (putting cmd) eqn:Put.
   - exact (Inserts _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past View Link Put Found Path Owned).
-  - destruct state as [M c]. exact (terms_or_insert _ _ _ _ _ _ _ _ _ _ _ _ _ View
-      (proj2 (numbered_run _ _ _ _ _ Run)) Link Change Put Found Path Owned).
+  - destruct state as [M c]. exact (proj1 (terms_or_insert _ _ _ _ _ _ _ _ _ _ _ _ _ View
+      (proj2 (numbered_run _ _ _ _ _ Run)) Link Change Put Found Path Owned)).
 Qed.
 
 Theorem from_insertions : owned_receivers -> insertion_returns -> written_refs -> m7 host.

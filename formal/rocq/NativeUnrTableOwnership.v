@@ -319,24 +319,27 @@ Definition writes_site (v : P.point) e (w : P.point) s :=
           B.stepP p = Some (e,q) /\ write_through old l x = Some s
     | _ => False end.
 
-Lemma owned_commit : forall R v e w,
-  owned_heap R -> C.below (next (space R)) (store R) -> P.stepP v = Some (e,w) ->
-  owned_heap (commit R v e w) \/
-  exists s, writes_site v e w s /\ commit R v e w = save R s.
+Definition edited R (v : P.point) e w T :=
+  T = R \/
+  (exists b s y, A.active (fst v) = (b,AtClient s y) /\ T = client_event R y e) \/
+  exists s, writes_site v e w s /\ T = save R s.
+
+Lemma commit_edit : forall R v e w, P.stepP v = Some (e,w) ->
+  edited R v e w (commit R v e w).
 Proof.
-  intros R v e w Own Low Step.
+  intros R v e w Step.
   pose proof (loan_transition _ _ _ Step) as Loan.
-  unfold writes_site,commit. clear Step.
+  unfold edited,writes_site,commit. clear Step.
   destruct (A.active (fst v)) as [b [s p|E waiting ctx st|s p]];
-    destruct (A.active (fst w)) as [b' [t q|E' waiting' ctx' st'|t q]];cbn [snd];try (left;exact Own).
-  - right. exists t. split;[|reflexivity]. exists q. split;[reflexivity|].
+    destruct (A.active (fst w)) as [b' [t q|E' waiting' ctx' st'|t q]];cbn [snd];try (left;reflexivity).
+  - right. right. exists t. split;[|reflexivity]. exists q. split;[reflexivity|].
     cbn [loan_step segment_step] in Loan.
     destruct (table_step E ctx st) as [[j final]|] eqn:One;[|discriminate].
     unfold deliver in Loan. destruct (receive E waiting final) as [[x y]|] eqn:Back;[|discriminate].
     injection Loan as -> _ -> ->. destruct b;exists final;now split.
-  - destruct b;[|left;exact (owned_event _ _ _ Own Low)].
-    destruct e;try (left;exact (owned_event _ _ _ Own Low)).
-    destruct b;[left;exact (owned_event _ _ _ Own Low)|].
+  - right. destruct b;[|left;exists false,s,p;now split].
+    destruct e;try (left;exists true,s,p;now split).
+    destruct b;[left;exists true,s,p;now split|].
     right. exists t. split;[|reflexivity]. exists q. split;[reflexivity|].
     destruct (AT.off_table _ _ _ _ _ _ _ Loan) as [Off Move].
     cbn [loan_step] in Loan. rewrite Off,Move in Loan.
@@ -344,32 +347,51 @@ Proof.
     injection Loan as _ ->. eexists _,_. exact (conj eq_refl (conj Off (conj Move Write))).
 Qed.
 
+Lemma owned_commit : forall R v e w,
+  owned_heap R -> C.below (next (space R)) (store R) -> P.stepP v = Some (e,w) ->
+  owned_heap (commit R v e w) \/
+  exists s, writes_site v e w s /\ commit R v e w = save R s.
+Proof.
+  intros * Own Low Step.
+  destruct (commit_edit R _ _ _ Step) as [->|[(b & site & y & _ & ->)|Write]].
+  - now left.
+  - left. exact (owned_event _ _ _ Own Low).
+  - now right.
+Qed.
+
+Lemma step_edit : forall r v e t w, stepP (r,v) = Some (e,(t,w)) ->
+  (exists E src p x ds, copying r v = Some (E,src,p,x,ds)) \/
+  edited (fst r) v e w (fst t).
+Proof.
+  intros * Step. destruct (copying r v) as [[[[[E src] p] x] ds]|] eqn:Copy.
+  { left. exists E,src,p,x,ds. reflexivity. }
+  right. unfold stepP in Step.
+  destruct (select _ _) as [a|] eqn:Pick;[|discriminate].
+  destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
+  unfold prepare in Step. rewrite Copy in Step. injection Step as <- <- <-.
+  pose proof (commit_edit (fst r) _ _ _ One) as Edit.
+  unfold select in Pick. destruct (calling v) as [z|] eqn:Call;[|now injection Pick as <-].
+  destruct (locate _ _) as [start|];[|discriminate]. injection Pick as <-.
+  destruct Edit as [Eq|[(b & s & p & Bad & Act)|(s & (q & _ & Bad) & _)]].
+  - now left.
+  - injection Bad as <- <- <-.
+    destruct (called _ _ Call) as (b & old & c & rs & u & -> & _).
+    right. left. exists b,old,z. exact (conj eq_refl Act).
+  - contradiction.
+Qed.
+
 Theorem ownership_step : forall r v e t w,
   stepP (r,v) = Some (e,(t,w)) ->
   owned_heap (fst r) -> (NoDup (map fst (store (fst r))) /\ C.below (next (space (fst r))) (store (fst r))) ->
   owned_heap (fst t) \/ exists s, writes_site v e w s /\ fst t = save (fst r) s.
 Proof.
-  intros * Step Own Apart. pose proof Step as Full.
-  unfold stepP in Step.
-  destruct (select _ _) as [x|] eqn:Pick;[|discriminate].
-  destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
-  destruct (prepare _ _) as [R|] eqn:Do;[|discriminate].
-  injection Step as <- <- <-. cbn [fst].
-  destruct (owned_commit R x j y (owned_prepared _ _ _ Do Own)
-    (proj2 (prepared_cells _ _ _ Do Apart)) One) as [Done|(s & Wrote & Eq)].
-  - now left.
-  - right. exists s.
-    assert (Selected : x = v).
-    { unfold select in Pick. destruct (calling v) as [p|];[|now injection Pick].
-      destruct (locate _ _);[|discriminate]. injection Pick as <-.
-      destruct Wrote as [q [_ Bad]]. contradiction. }
-    subst x. split;[exact Wrote|]. rewrite Eq.
-    unfold prepare in Do. destruct (copying r v) as [[[[[E src] p] z] ds]|] eqn:Active;
-      [|now injection Do as <-].
-    destruct (acquire_prepared _ _ _ _ _ _ _ _ _ _ Active Full) as [-> _].
-    unfold copying in Active. destruct (snd r) as [[p' z']|];[|discriminate].
-    destruct v as [[[b [t q|E' hold ctx st|t q]] c rs u] n];try discriminate Active.
-    destruct b;destruct Wrote as [q' [_ Bad]];[destruct Bad as (l & a & Bad & _);discriminate|contradiction].
+  intros * Step Own Apart.
+  destruct (step_edit _ _ _ _ _ Step) as [(E & src & p & x & ds & Copy)|[Eq|[(b & s & y & _ & Eq)|Write]]].
+  - left. exact (owned_prepared _ _ _
+      (proj1 (proj2 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy Step))) Own).
+  - left. now rewrite Eq.
+  - left. rewrite Eq. exact (owned_event _ _ _ Own (proj2 Apart)).
+  - now right.
 Qed.
 
 (* The only remaining ownership steps occur at an actual return from

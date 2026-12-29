@@ -58,12 +58,12 @@ Lemma picked_store : forall i s sigma raw es t q w T id args initial n tree M p 
   C.below (next (client initial)) M -> NoDup (cells tree) ->
   picked_walk (actual i) (Auto (at_cell n)) tree M p key g (next (client initial)) x ms
     (lands TReturn [] full r) ->
-  node_store t = blocks full.
+  node_store t = blocks full /\ receiver t = object w /\ slot t = header w.
 Proof.
   intros * Run Send Ctx Low Unique Path.
   destruct (drive_picks _ _ _ _ _ _ _ _ _ _ _ Path Low sigma) as (fs & tau & Taken).
   destruct (followed_driver _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Unique Taken) as (last & Steps).
-  refine (proj1 (driver_store _ _ _ _ _ _ _ Run Send full r _)).
+  refine (driver_store _ _ _ _ _ _ _ Run Send full r _).
   intros ctx e z c Match First Clock. rewrite Ctx in Match. injection Match as <-.
   assert (Start : c = next (client initial)).
   { change (Some (Action Control,
@@ -77,7 +77,7 @@ Lemma parked_change : forall R p cq gq t row J A n i initial full r s,
   addresses R p = Some cq -> ordinary p -> table_in (store R) cq gq t ->
   C.below (next (space R)) (store R) ->
   put_end made_answer cq gq t J A n i initial (Normal row) full r ->
-  node_store s = blocks full -> owned_heap (save R s).
+  node_store s = blocks full -> saves_except R s cq.
 Proof.
   intros * Own Init Addr Plain Table Low (_ & _ & _ & _ & _ & _ & _ & Touch & t' & Post & _ & Cells) After.
   rewrite Init in Touch,Cells. rewrite <- After in Post,Touch.
@@ -99,7 +99,7 @@ Theorem variable_region : forall i R sigma own h k K M c D m a cq gq t addr idx 
   fetch M key = Some (enc_typed w sign v) -> fetch M number = Some (V_index ix) -> fits_index ix ->
   variable_budget t budget -> NativeKernelLinearValues.key_fits (w,sign,v) ->
   B.observes i y start -> locate R y = Some s ->
-  body (AtSite s y) es (AtClient after back) -> owned_heap (save R after).
+  body (AtSite s y) es (AtClient after back) -> saves_except R after (slot after).
 Proof.
   intros * Owned Mem Addr Table Low Read Builder Key Index Fit Budget Valid View Found Run.
   assert (Client : B.client_at i y start).
@@ -111,7 +111,8 @@ Proof.
   pose proof (budget_depth _ _ _ _ _ Table Budget) as Depth.
   destruct Budget as (names & Rows & FitKeys & _).
   pose proof (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Table))))) as Unique.
-  rewrite (located_at R (actual i) sigma own h 137 [RLoc p;RMove key;RLoc number] k K p cq s eq_refl Addr Found),Mem in Run.
+  pose proof (located_at R (actual i) sigma own h 137 [RLoc p;RMove key;RLoc number] k K p cq s eq_refl Addr Found) as Located.
+  rewrite Located,Mem in Run.
   set (A := local_store s) in *.
   pose proof (dispatch_variable (actual i) sigma p cq A (State D m) (calls R) (claims R)
     g addr idx k K own h M c t Map See) as Send.
@@ -126,12 +127,12 @@ Proof.
   destruct Stop as [ms j b C n2 FoundIt _ _|ms e C n2 Failed _ _|ms j C n2 e Miss _ Serve _|
     ms j C J n2 k1 K1 Miss Serve Fresh _ _ Up].
   - apply unchanged_space;[exact Owned|].
-    rewrite (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Normal (NativeUnrTableInsertCalls.present b)) _ _ Walk)),Mem.
+    rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Normal (NativeUnrTableInsertCalls.present b)) _ _ Walk))),Mem.
     reflexivity.
   - apply unchanged_space;[exact Owned|].
-    rewrite (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk)),Mem. reflexivity.
+    rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk))),Mem. reflexivity.
   - apply unchanged_space;[exact Owned|].
-    rewrite (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk)),Mem. reflexivity.
+    rewrite (proj1 (Finish _ _ (finish_return _ _ _ _ _ _ _ _ _ _ _ (Thrown e) _ _ Walk))),Mem. reflexivity.
 
   - destruct (NativeUnrTableRegistrationFlow.moved_key M a addr idx _ ix fields Builder Key Index)
       as (P & MoveKey & Value & _).
@@ -140,7 +141,7 @@ Proof.
     set (moved := HStore (tick C) (State (J ++ P) n2) (State D m) (calls R) (claims R)).
     set (code := TRunning (row_of false T_variables (HMove (Auto key)) [HLoc (Auto number)] k1) K1 pre).
     set (Q := fun z => exists full r, z = lands TReturn [TCaller TReturn] full r /\
-      (forall out, node_store out = blocks full -> owned_heap (save R out))).
+      (forall out, node_store out = blocks full -> saves_except R out cq)).
     pose proof (C.fetch_root _ _ _ _ Key Below) as Early.
     pose proof (C.fetch_root _ _ _ _ Index Below) as Also.
     assert (Open : opens (actual i) kernel_table T_variables code (fun ms z => ms = [] /\ Q z)).
@@ -158,7 +159,7 @@ Proof.
     { intros marks z (_ & full & [r|e] & -> & _);[intro Bad;inversion Bad|exact I]. }
     destruct (quiet_finish (actual i) T_variables code Q ltac:(discriminate) Lift)
       as (fs & z & Steps & Defined & full & r & -> & Kept).
-    apply Kept. apply (Finish full r).
-    exact (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      (finish_walk _ _ _ _ _ _ _ _ _ _ _ Walk _ _ Steps Defined)).
+    destruct (Finish full r (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      (finish_walk _ _ _ _ _ _ _ _ _ _ _ Walk _ _ Steps Defined))) as (Space & _ & Slot).
+    rewrite Slot. exact (Kept _ Space).
 Qed.

@@ -254,7 +254,7 @@ Proof.
   intros * Past Le pi pre r v d Lt. exact (Past pi pre r v d (Nat.lt_le_trans _ _ _ Lt Le)).
 Qed.
 
-Definition prior_change := forall i sigma, ready i ->
+Definition prior_effect (Q : heap -> site -> Prop) := forall i sigma, ready i ->
   forall pi pre u v tau own h K cmd s es t q,
   let R := fst u in let p := at_host i tau own h cmd K in
   let state := src own h in let d := (tau,Running cmd K state) in
@@ -264,7 +264,9 @@ Definition prior_change := forall i sigma, ready i ->
   linked R (memory state) (next state) (memory (space R)) cmd ->
   mutates cmd = true -> locate R p = Some s ->
   body (AtSite s p) es (AtClient t q) ->
-  owned_heap R -> owned_heap (save R t).
+  owned_heap R -> Q R t.
+
+Definition prior_change := prior_effect (fun R t => owned_heap (save R t)).
 
 Lemma before_change : changed_returns -> prior_change.
 Proof.
@@ -310,12 +312,13 @@ Proof.
   exists tau,own,h,K,i0,args,k. exact (conj eq_refl (conj eq_refl (conj Base Link))).
 Qed.
 
-Lemma returned_before : prior_change ->
+Lemma returned_with : forall Q, prior_effect Q ->
+  (forall R t, owned_heap R -> memory (node_store t) = memory (space R) -> Q R t) ->
   forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
   receivers_before i sigma n -> earlier i sigma n -> launched i sigma n R (AtClient t q) ->
-  owned_heap R -> owned_heap (save R t).
+  owned_heap R -> Q R t.
 Proof.
-  intros Changed i sigma n R t q Ready Ow Fit Inputs Earlier
+  intros Q Changed Hold i sigma n R t q Ready Ow Fit Inputs Earlier
     (pre & u & v & p & s & es & Lt & Run & <- & Call & Site & Path) Owned.
   destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i sigma)
     (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
@@ -331,8 +334,17 @@ Proof.
     destruct (space (fst u)) as [D m] eqn:Heap.
     cbn [memory next] in Link.
     pose proof (read_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Heap Small Link Change Site Path) as Eq.
-    unfold owned_heap,detached in Owned |- *. cbn [save headers outgoing space].
-    rewrite Eq. rewrite Heap in Owned. exact Owned.
+    apply Hold;[exact Owned|]. now rewrite Heap.
+Qed.
+
+Lemma returned_before : prior_change ->
+  forall i sigma n R t q, ready i -> owed i -> fit (environment i) ->
+  receivers_before i sigma n -> earlier i sigma n -> launched i sigma n R (AtClient t q) ->
+  owned_heap R -> owned_heap (save R t).
+Proof.
+  intro Changed. refine (returned_with _ Changed _).
+  intros R t Owned Eq. unfold owned_heap,detached. cbn [save headers outgoing space].
+  now rewrite Eq.
 Qed.
 
 Lemma return_from_origin : owned_receivers -> prior_change ->

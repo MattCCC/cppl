@@ -11,5 +11,6 @@ Print Assumptions NativeUnrTableSecured.guard_move
   NativeUnrTableSecured.secured_run
   NativeUnrTableSecured.written_from_returns
   NativeUnrTableSecured.from_ownership
+  NativeUnrTableSecured.saved_change
   NativeUnrTableSecured.storage_at_launch
   NativeUnrTableSecured.from_launches.

@@ -19,6 +19,8 @@ Print Assumptions NativeUnrTableOwnership.initially_owned
   NativeUnrTableOwnership.owned_vacate
   NativeUnrTableOwnership.owned_moved
   NativeUnrTableOwnership.owned_event
+  NativeUnrTableOwnership.commit_edit
   NativeUnrTableOwnership.owned_commit
+  NativeUnrTableOwnership.step_edit
   NativeUnrTableOwnership.ownership_step
   NativeUnrTableOwnership.ownership_run.

@@ -1,5 +1,8 @@
 From CppL Require NativeUnrTableRegionUpdate.
-Print Assumptions NativeUnrTableRegionUpdate.replace_region
+Print Assumptions NativeUnrTableRegionUpdate.region_head
+  NativeUnrTableRegionUpdate.kept_table
+  NativeUnrTableRegionUpdate.saved_table
+  NativeUnrTableRegionUpdate.replace_region
   NativeUnrTableRegionUpdate.ordinary_saved
   NativeUnrTableRegionUpdate.write_nodes
   NativeUnrTableRegionUpdate.write_owned

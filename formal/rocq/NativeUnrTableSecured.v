@@ -195,7 +195,7 @@ Proof.
       + exact (returned_before Changed _ _ _ _ _ _ Ready Ow Fit Inputs Earlier Origin Owned).
       + change (secured (fst u) (A.active (fst a))) in Guard. cbn [snd] in Armed. rewrite Armed in Guard.
         destruct (Guard eq_refl) as [(Addr & Plain & _) Space].
-        exact (write_owned _ _ _ _ _ Owned (proj2 Numbered) Addr Plain Space Put).
+        exact (proj1 (write_owned _ _ _ _ _ Owned (proj2 Numbered) Addr Plain Space Put)).
     - exact (secured_before_step i sigma Ready pi pre u a d e t w _ _ Lt Inputs Prefix Past View
         (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Orig Guard One). }
   exact (Kept _ _ _ Run [] (reply_at (actual i)) (begun i sigma) (Stay _ _ _ _) (Nat.le_refl _)
@@ -224,7 +224,7 @@ Proof.
   intros Inputs Changed i sigma Ready Ow Fit pre u v old p l x q t w s Run Armed Off Move Write Step Earlier Owned.
   destruct (secured_run Inputs Changed i sigma Ready Ow Fit _ _ _ Earlier Run) as [_ Guard].
   rewrite Armed in Guard. destruct (Guard eq_refl) as [(Addr & Plain & _) Same].
-  exact (write_owned _ _ _ _ _ Owned (proj2 (numbered_run _ _ _ _ _ Run)) Addr Plain Same Write).
+  exact (proj1 (write_owned _ _ _ _ _ Owned (proj2 (numbered_run _ _ _ _ _ Run)) Addr Plain Same Write)).
 Qed.
 
 Theorem from_ownership : owned_receivers -> NativeUnrTableCacheRegions.cache_at_put -> m7 host.
@@ -248,7 +248,7 @@ Definition empty_at_launch := forall i sigma, ready i ->
   NativeUnrTableTermRegions.putting cmd = true ->
   NativeUnrTableCacheRegions.empty_cache (memory state) cmd.
 
-Lemma storage_at_launch : empty_at_launch -> prior_change.
+Theorem saved_change : empty_at_launch -> prior_effect (fun R t => saves_except R t (slot t)).
 Proof.
   intros Empty i sigma Ready pi pre u v tau own h K cmd s es t q R p state d
     Run Call Past View Earlier Link Change Found Path Owned.
@@ -262,6 +262,14 @@ Proof.
   - unfold d in View. destruct state as [M c].
     exact (NativeUnrTableTermRegions.terms_or_insert _ _ _ _ _ _ M c _ _ _ _ _
       View Small Link Change Put Found Path Owned).
+Qed.
+
+Lemma storage_at_launch : empty_at_launch -> prior_change.
+Proof.
+  intros Empty i sigma Ready pi pre u v tau own h K cmd s es t q R p state d
+    Run Call Past View Earlier Link Change Found Path Owned.
+  exact (proj1 (saved_change Empty _ _ Ready _ _ _ _ _ _ _ _ _ _ _ _ _ Run Call Past View
+    Earlier Link Change Found Path Owned)).
 Qed.
 
 Theorem from_launches : owned_receivers -> empty_at_launch -> m7 host.
