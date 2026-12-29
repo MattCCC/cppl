@@ -17,7 +17,7 @@ From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrS
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableBuilder NativeUnrTableStable NativeUnrOpaque NativeCxxOperands NativeUnrBufferAgreement NativeUnrBufferClient.
 From CppL Require Import NativeUnrTableRevisit NativeUnrBufferJoin.
 From CppL Require Import NativeUnrTableWriteFrame.
-From CppL Require Import NativeUnrTableChangedStep.
+From CppL Require Import NativeUnrTableChangedStep NativeUnrTableBufferFrame.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -536,7 +536,12 @@ Definition cache_write i sigma es z s a :=
     cache_event i sigma (List.length es) a r v e t w (Some (map_value T_values rows)) /\
     passes_table p q (t,w) post /\
     fetch (memory s) p <> Some (map_value T_values rows) /\
-    client_loss i sigma rows a (t,w) post z.
+    client_loss i sigma rows a (t,w) post z /\
+    exists before y ev out rest b start,
+      let client := A.client_point (fst (snd y)) in
+      post = before ++ ev :: rest /\ runs (t,w) before y /\ stepP y = Some (ev,out) /\
+      runs out rest z /\ A.active (fst (snd y)) = (b,AtClient start client) /\
+      H.outside join (snd (snd client)) = true /\ direct_change i sigma client p T_values rows ev.
 
 Theorem cache_at_builder : empty_at_launch ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
@@ -555,8 +560,21 @@ Proof.
   - now left.
   - exfalso. apply Bad. exact (Init _ _ _ _ _ _ Prefix
       ltac:(rewrite Split,length_app;cbn [List.length];lia) Step Decl Eq).
-  - right. exists pre,r,v,e,t,w,post,q,rows. exact (conj Split (conj Prefix
-      (conj Step (conj Tail (conj Found (conj Event (conj Safe (conj Lost Changed)))))))).
+  - right. exists pre,r,v,e,t,w,post,q,rows.
+    split;[exact Split|]. split;[exact Prefix|]. split;[exact Step|]. split;[exact Tail|].
+    split;[exact Found|]. split;[exact Event|]. split;[exact Safe|]. split;[exact Lost|].
+    split;[exact Changed|].
+    destruct Changed as (before & y & j & out & rest & Parts & Walk & Change & Client & RunOut &
+      b & start & pi & d & back & Here & _).
+    exists before,y,j,out,rest,b,start.
+    split;[exact Parts|]. split;[exact Walk|]. split.
+    + destruct Change as (? & ? & ? & ? & ? & ? & ? & _ & _ & One & _). exact One.
+    + split;[exact RunOut|]. split;[exact Here|].
+      pose proof (routed_join _ _ _ _ _ (one_more _ _ _ _ _ Prefix Step) Walk) as Head.
+      exact (client_assignment i sigma (List.length es) Ready Ow Fit Earlier
+        ((pre ++ [e]) ++ before) y j out a F_values_ T_values rows
+        ltac:(rewrite Split,Parts;repeat rewrite length_app;cbn [List.length];rewrite length_app;lia)
+        Head Change Client b start Here).
 Qed.
 
 (* The remaining comparison is on the client heap.  The routed run

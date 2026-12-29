@@ -133,15 +133,21 @@ Proof.
       destruct (A.outside_move _ _ _ _ _ _ Off Loan) as (site & q & -> & _). exact I.
 Qed.
 
-Lemma text_origin : forall i sigma n, ready i -> owed i -> fit (environment i) ->
-  earlier i sigma n -> forall es r v, List.length es <= n ->
-  runs (initial i sigma) es (r,v) -> in_text i sigma n r v.
+Lemma routed_induction : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall I : NativeUnrTableRouting.store -> P.point -> Prop,
+  I (fst (initial i sigma)) (snd (initial i sigma)) ->
+  (forall pre pi r v d e t w,
+    List.length pre < n -> runs (initial i sigma) pre (r,v) ->
+    past_to i sigma pi d -> P.observes i v d -> I r v ->
+    stepP (r,v) = Some (e,(t,w)) -> I t w) ->
+  forall es r v, List.length es <= n ->
+  runs (initial i sigma) es (r,v) -> I r v.
 Proof.
-  intros i sigma n Ready Ow Fit Earlier es r v Len Run.
+  intros i sigma n Ready Ow Fit Earlier I First Advance es r v Len Run.
   assert (Kept : forall x fs y, runs x fs y -> forall pre pi d,
     runs (initial i sigma) pre x -> List.length pre + List.length fs <= n ->
     past_to i sigma pi d -> P.observes i (snd x) d ->
-    in_text i sigma n (fst x) (snd x) -> in_text i sigma n (fst y) (snd y)).
+    I (fst x) (snd x) -> I (fst y) (snd y)).
   { intros * Path. induction Path as [x|[u a] e [t w] fs y One Tail IH];
       intros pre pi d Prefix Bound Past View Orig;[exact Orig|].
     cbn [List.length] in Bound.
@@ -150,9 +156,19 @@ Proof.
     destruct (continued _ _ _ _ _ _ _ Ready Past Body) as [_ [rho Next]].
     exact (IH _ _ _ (one_more _ _ _ _ _ Prefix One)
       ltac:(rewrite length_app;cbn [List.length];lia) Next Seen
-      (text_step _ _ n pre _ _ _ _ _ _ ltac:(lia) Prefix Orig View One)). }
+      (Advance pre pi u a d e t w ltac:(lia) Prefix Past View Orig One)). }
   exact (Kept _ _ _ Run [] (reply_at (actual i)) (begun i sigma) (Stay _ _ _ _) Len
-    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit) I).
+    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit) First).
+Qed.
+
+Lemma text_origin : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall es r v, List.length es <= n ->
+  runs (initial i sigma) es (r,v) -> in_text i sigma n r v.
+Proof.
+  intros * Ready Ow Fit Earlier.
+  refine (routed_induction i sigma n Ready Ow Fit Earlier (in_text i sigma n) I _).
+  intros pre pi r v d e t w Lt Run _ View Orig Step.
+  exact (text_step _ _ n pre _ _ _ _ _ _ Lt Run Orig View Step).
 Qed.
 
 Lemma saved_from : forall i sigma n r v e w t,

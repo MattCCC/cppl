@@ -59,13 +59,14 @@ Proof.
   - exists fs,z. exact (conj Path (conj Next (fun Eq => False_rect _ (NE Eq)))).
 Qed.
 
-Lemma end_event : forall i sigma pi p d a q fs z,
+Lemma client_pace : forall i sigma pi p d e q,
   ready i -> past_to i sigma pi d -> B.observes i p d ->
   H.outside join (snd (snd p)) = true ->
-  B.stepP p = Some (EndCell a,q) ->
-  via i (B.policy p) d fs z -> fs <> [] -> S.retired a (snd z).
+  B.stepP p = Some (e,q) ->
+  exists G d', led i G d /\
+    on drawing reply event count (stepping i) (B.policy p) d = Some (e,d') /\ B.raw i q d'.
 Proof.
-  intros i sigma pi [E [tau p]] d a q fs z Ready Past (Eq & Ow & Fit & Sn & Tr) Out Step Path NE.
+  intros i sigma pi [E [tau p]] d e q Ready Past (Eq & Ow & Fit & Sn & Tr) Out Step.
   cbn [fst snd] in Eq,Out,Tr. subst E.
   assert (T : B.tracked i p d) by (destruct p;try discriminate Out;exact Tr).
   destruct T as (G & Lead & Accounts & Tags).
@@ -82,12 +83,23 @@ Proof.
     destruct c;try reflexivity. cbn [H.outside] in Out. cbn [B.policy fst snd].
     destruct (join own i0 args);[reflexivity|reflexivity|discriminate Out]. }
   unfold B.stepP in Step. cbn [fst snd] in Step.
-  destruct (B.advance _ _) as [[ev y]|] eqn:One;[|discriminate Step]. injection Step as -> _.
-  destruct (H.client_shown _ _ _ _ _ _ _ _ _ _ Sn Out Clear One) as (d' & Pace & _).
-  apply (S.retired_along _ _ _ _ _ Path _ _ Ow Lead). left.
-  change (via i (B.policy (actual i,(tau,p))) d fs z) in Path.
-  rewrite Pol in Path. inversion Path as [|? j ? es ? First];subst;[contradiction|].
-  change (on drawing reply event count (stepping i) (reply_at (actual i)) d = Some (EndCell a,d')) in Pace.
+  destruct (B.advance _ _) as [[ev y]|] eqn:One;[|discriminate Step]. injection Step as -> <-.
+  destruct (H.client_shown _ _ _ _ _ _ _ _ _ _ Sn Out Clear One) as (d' & Pace & Image).
+  exists G,d'. split;[exact Lead|]. split;[|exact Image].
+  change (on drawing reply event count (stepping i) (B.policy (actual i,(tau,p))) d = Some (e,d')).
+  rewrite Pol. exact Pace.
+Qed.
+
+Lemma end_event : forall i sigma pi p d a q fs z,
+  ready i -> past_to i sigma pi d -> B.observes i p d ->
+  H.outside join (snd (snd p)) = true ->
+  B.stepP p = Some (EndCell a,q) ->
+  via i (B.policy p) d fs z -> fs <> [] -> S.retired a (snd z).
+Proof.
+  intros * Ready Past View Out Step Path NE.
+  destruct (client_pace _ _ _ _ _ _ _ Ready Past View Out Step) as (G & d' & Lead & Pace & _).
+  apply (S.retired_along _ _ _ _ _ Path _ _ (proj1 (proj2 View)) Lead). left.
+  inversion Path as [|? j ? es ? First];subst;[contradiction|].
   rewrite Pace in First. injection First as <- _. now left.
 Qed.
 

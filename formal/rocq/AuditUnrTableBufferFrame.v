@@ -1,0 +1,11 @@
+From CppL Require NativeUnrTableBufferFrame.
+Print Assumptions NativeUnrTableBufferFrame.entered_frame
+  NativeUnrTableBufferFrame.inside_frame
+  NativeUnrTableBufferFrame.member_transfer
+  NativeUnrTableBufferFrame.outside_buffer
+  NativeUnrTableBufferFrame.resumed_outside
+  NativeUnrTableBufferFrame.routed_frame
+  NativeUnrTableBufferFrame.retains_map
+  NativeUnrTableBufferFrame.direct_client_change
+  NativeUnrTableBufferFrame.routed_join
+  NativeUnrTableBufferFrame.client_assignment.
