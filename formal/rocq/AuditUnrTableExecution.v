@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableExecution.
+Print Assumptions NativeUnrTableExecution.relay_fault
+  NativeUnrTableExecution.cursor_fault
+  NativeUnrTableExecution.text_returns
+  NativeUnrTableExecution.member_returns
+  NativeUnrTableExecution.client_defined
+  NativeUnrTableExecution.physical_defined
+  NativeUnrTableExecution.resumed_client
+  NativeUnrTableExecution.resume_copy
+  NativeUnrTableExecution.value_from_facts.
