@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableLastCache.
+Print Assumptions NativeUnrTableLastCache.returned_edit
+  NativeUnrTableLastCache.previous_cache
+  NativeUnrTableLastCache.cache_suffix
+  NativeUnrTableLastCache.last_cache
+  NativeUnrTableLastCache.history_at_last
+  NativeUnrTableLastCache.cache_from_contents.

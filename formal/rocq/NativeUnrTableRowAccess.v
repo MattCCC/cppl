@@ -22,6 +22,7 @@ From CppL Require NativeUnrTablePathCoverage NativeKernelLinear NativeUnrTableRe
 From CppL Require Import NativeUnrTableSubtractDispatch NativeUnrTableSubtractBridge NativeUnrTableSubtractCalls.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCacheRegions NativeKernelLinearValues.
 From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrSource.
+From CppL Require Import NativeUnrTableLastCache.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -373,7 +374,7 @@ Qed.
 Definition saving_value i sigma n R s cmd :=
   exists a addr idx k w sign v seq x ds L G budget st limit,
     cmd = Invoke 137 [RLoc (field a F_values_);RLoc (at_cell addr);RLoc (at_cell idx)] k /\
-    cache_history i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
+    cache_contents i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
     NativeKernelLinear.builder_at (memory s) a ds L G budget st /\
     NativeUnrTablePathCoverage.cache_room limit st /\ (Z.of_nat limit <= 3 * 2 ^ 63)%Z /\
     NativeKernelLinearValues.key_fits (w,sign,v) /\
@@ -387,6 +388,7 @@ Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s cmd
     (a & addr & idx & k & w & sign & v & seq & x & ds & L & G & budget & st & limit &
      -> & History & Source & Builder & Room & Bound & Valid & Key).
+  apply (cache_from_contents Empty _ _ _ Ready Ow Fit Earlier Inputs) in History.
   destruct (cached_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ History)
     as (slot & tag & t & rs & g & Addr & Table & Values & Keys & Map).
   destruct (expression_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Source)
@@ -560,7 +562,7 @@ Proof.
 Qed.
 
 Definition row_origin i sigma n R cmd s :=
-  origin i sigma n R cmd s \/
+  (local_attachment i R cmd s \/ exists a, cache_contents i sigma n R s a /\ uses_cache s cmd a) \/
   (exists p T rs, indexed_history i sigma n R s p T rs /\
     (uses_index s cmd p T rs \/ adjusting s cmd p T rs)) \/
   saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd \/
@@ -577,7 +579,9 @@ Proof.
   refine (attached_from_cases _ Empty _ Sites).
   intros i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
     [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|(p & T & rs & Read & Hist)]]]]].
-  - exact (from_origin Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Past Known).
+  - destruct Known as [Done|(a & Contents & Use)];[exact Done|].
+    exact (use_cache Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ Past
+      (cache_from_contents Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Contents) Use).
   - exact (use_index Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
   - exact (save_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Save).
   - exact (copy_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Copy).
