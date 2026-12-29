@@ -15,6 +15,7 @@ add_library(cppl_clang STATIC
     src/base_subobjects.cpp
     src/base_upcasts.cpp
     src/body_entry.cpp
+    src/bound_members.cpp
     src/bit_fields.cpp
     src/braced_values.cpp
     src/bridge.cpp

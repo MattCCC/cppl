@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
+#include "bound_members.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -201,7 +202,7 @@ std::string BodyLowering::capability_refusal(const Locals& state, const std::str
 bool BodyLowering::has_post_state() const {
     return executable_state &&
            (result_type.kind == TypeKind::Void || signature.leaves() != 0 || signature.observed != nullptr ||
-            std::ranges::any_of(parameters, [](CXCursor parameter) {
+            signature.bound != nullptr || std::ranges::any_of(parameters, [](CXCursor parameter) {
                 return source::aliases_storage(passing_of(clang_getCursorType(parameter)));
             }));
 }
@@ -332,6 +333,12 @@ Expr BodyLowering::completed(Expr value, const Locals& locals, CXCursor at) {
     if (!return_pointees(*this, locals, at, state.operands)) {
         return unsupported_expression(at, "an object the contract speaks of through a pointer parameter is not "
                                           "tracked where the function returns");
+    }
+    // What a destructor leaves in each object a reference member of its class
+    // designates (SPEC.md CLASS-044).
+    if (!return_bound(*this, locals, at, state.operands)) {
+        return unsupported_expression(at, "an object a reference member designates is not tracked where the "
+                                          "destructor returns");
     }
     // A caller supposes of the object a reference parameter designates the
     // refinement its type states of it whole, which each write owed. One no

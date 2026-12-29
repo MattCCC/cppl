@@ -10201,6 +10201,43 @@ provides: the exception would destroy that part before the object is complete. A
 parameter passed by value whose destruction runs a destructor the program provides that
 cannot be modeled so, or that no verified function accounts for, is refused.
 
+- [CLASS-044] A class MAY hold references its destructor writes through. Such a class, a
+  *guard*, MUST be no union and no class template and have no base, and every non-static data
+  member of it MUST be an lvalue reference to one integer or `bool` object that is neither
+  `const` nor `volatile`; where the unit declares a refinement, the object's type MUST be
+  written as the type itself and not through an alias.
+- Every constructor of a guard MUST be defined in the unit, be no copy and no move constructor,
+  delegate to none, and initialize each member in its member initializer list with exactly one
+  parameter it takes by lvalue reference to the member's type and names nowhere else. It
+  therefore neither reads nor writes the object it binds, and its contract does not speak of it.
+- Of the member functions of a guard only the destructor names a member, in its body and in its
+  contract. A clause of its contract speaks of the object a member designates through the
+  member: a precondition of the value the object holds where the destructor begins, a
+  postcondition of the value it holds where the destructor's body ends, and `old(...)` of the
+  value it held where the destructor began (11.4). The object is not a subobject of the guard,
+  so CLASS-005 does not keep the postcondition from it. That value is a value of its own, which
+  the destructor takes beside the places of its object as it would take the object by reference
+  (CLASS-040). Within the body the object is a place from the first statement on; two members
+  are not supposed to designate different objects, so a write through one leaves the object of
+  the other at a value nothing states (CLASS-031).
+- A local of a guard MUST be declared by a block of a function body or by the initializer of an
+  `if` or `for` statement, outside the body of every loop and every lambda, in a function body
+  that runs no unsafe code. Each argument its constructor binds MUST
+  name, directly or through a local reference, a variable or a parameter of the function that
+  the body holds as one integer or `bool` of a type stating no refinement, and no two members
+  are bound to one of them. A member of the local names that variable: reading it reads the
+  variable and writing it writes the variable.
+- Wherever the lifetime of the local ends, at the end of its block, at a jump that leaves it and
+  while an exception passes (CLASS-020, EXCEPT-001), the declaring body owes the destructor's
+  precondition over the values the bound variables hold there, and each bound variable holds
+  afterwards the value the destructor's postcondition describes. Whatever else may be one of
+  them holds a value nothing states afterwards (VERIFIED-039).
+- Any other reference member stays refused with its class (CLASS-015): a reference beside a
+  member of another kind, a reference to `const`, to a class, an array or a floating-point
+  object, and a reference in a class with a base. A guard that is a temporary, a parameter, a
+  member, an element, a copy, an object handed to a function or returned from one, or a local of
+  static storage is refused as well.
+
 ## F.8 Copy/move special members
 
 - Implicitly generated, defaulted and user-provided special members retain C++

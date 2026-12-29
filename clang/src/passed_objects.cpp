@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bound_members.hpp"
 #include "call_objects.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
@@ -297,14 +298,17 @@ bool BodyLowering::scheduled(CXCursor declaration) const {
 // one the destructors `steps` runs can be handed, where it is not: each reads
 // its object's members from the places the object is tracked as.
 std::optional<std::string> BodyLowering::untracked_receiver(CXType written, const Type& type,
-                                                            const std::vector<DestructionStep>& steps) {
+                                                            const std::vector<DestructionStep>& steps) const {
     const CXType canonical = clang_getCanonicalType(written);
     std::vector<std::vector<PlaceStep>> paths;
     const bool empty_record =
         type.kind == TypeKind::Value && type.representation.kind == source::RepresentationKind::Record &&
         type.representation.rejection.empty() && type.representation.components.empty() && type.projections.empty() &&
         bridge::record_fields(canonical).empty() && !bridge::record_has_base(canonical);
-    if (!empty_record && (!aggregates::structural(type) || !aggregates::leaf_paths(type, {}, paths))) {
+    // A class holding reference members only has no place of its own either
+    // (bound_members.hpp, SPEC.md CLASS-044).
+    const bool binds_only = !bound_members(canonical, refinements).empty();
+    if (!empty_record && !binds_only && (!aggregates::structural(type) || !aggregates::leaf_paths(type, {}, paths))) {
         return "has destruction but no tracked receiver representation";
     }
     for (const DestructionStep& step : steps) {

@@ -2,6 +2,7 @@
 
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bound_members.hpp"
 #include "call_objects.hpp"
 #include "conversions.hpp"
 #include "cppl/clang/ast.hpp"
@@ -21,9 +22,11 @@
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // A verified constructor is checked against its contract, member
@@ -95,7 +98,8 @@ bool provides_constructor(CXType record) {
 }
 
 std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
-                                             const ConstructorParts* parts = nullptr);
+                                             const ConstructorParts* parts = nullptr,
+                                             const std::vector<BoundMember>* bound = nullptr);
 
 // The type of the objects an object of `type` consists of, beneath any array.
 CXType element_class(CXType type) {
@@ -170,13 +174,17 @@ std::optional<std::string> untracked_type(CXType written, const std::string& nam
 // Why a data member of class type `record`, spelled after `owner`, is not one
 // a constructor's initialization is followed for, or nothing when none is.
 std::optional<std::string> untracked_members(CXType record, const std::string& owner, unsigned depth,
-                                             const ConstructorParts* parts) {
+                                             const ConstructorParts* parts, const std::vector<BoundMember>* bound) {
     const std::vector<CXCursor> fields = record_fields(record);
     const std::vector<bool> based =
         parts != nullptr ? called_base_fields(record, *parts, fields.size()) : std::vector<bool>(fields.size(), false);
     for (std::size_t index = 0; index < fields.size(); ++index) {
         const CXCursor field = fields[index];
         const std::string name = owner + take(clang_getCursorSpelling(field));
+        // A reference member the constructor binds is no storage of the object.
+        if (bound != nullptr && std::ranges::contains(*bound, index, &BoundMember::ordinal)) {
+            continue;
+        }
         if (std::optional<std::string> unmodeled = unmodeled_member(field)) {
             return "member " + *unmodeled;
         }
@@ -439,12 +447,13 @@ std::expected<ConstructorParts, std::string> constructor_parts(CXCursor definiti
                 return std::unexpected("a mem-initializer of its definition could not be resolved");
             }
             MemberInitializer member{clang_getCursorReferenced(child), children[index + 1]};
-            if (clang_getCanonicalType(clang_getCursorType(member.field)).kind == CXType_Record) {
+            const CXTypeKind held = clang_getCanonicalType(clang_getCursorType(member.field)).kind;
+            if (held == CXType_Record) {
                 if (const std::optional<CXCursor> made = provided_construction(member.value)) {
                     member.call = SubobjectCall{clang_getCursorReferenced(*made), *made};
                 }
             }
-            parts.members.push_back(member);
+            (held == CXType_LValueReference ? parts.references : parts.members).push_back(member);
             ++index;
             continue;
         }
@@ -583,8 +592,29 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
             return "a verified copy takes a reference to const and a verified move takes a writable rvalue "
                    "reference to the same class (SPEC.md STORAGE-007, STORAGE-008)";
     }
-    for (const CXCursor parameter : parameters_of(constructor)) {
+    // A parameter a reference member is bound to is neither read nor written
+    // by the constructor, whatever it designates (SPEC.md CLASS-044).
+    const std::vector<BoundMember> followed = bound_members(record, &known);
+    std::vector<std::uint32_t> binding;
+    if (!followed.empty()) {
+        if (transfer || clang_Cursor_isNull(clang_getCursorDefinition(constructor)) != 0) {
+            return "its class holds a reference member, which only a constructor defined in this unit that is no "
+                   "copy and no move binds (SPEC.md CLASS-044)";
+        }
+        std::expected<std::vector<std::uint32_t>, std::string> bound =
+            bound_parameters(clang_getCursorDefinition(constructor), followed);
+        if (!bound) {
+            return bound.error();
+        }
+        binding = std::move(*bound);
+    }
+    const std::vector<CXCursor> taken = parameters_of(constructor);
+    for (std::size_t position = 0; position < taken.size(); ++position) {
+        const CXCursor parameter = taken[position];
         const CXType written = clang_getCursorType(parameter);
+        if (std::ranges::contains(binding, static_cast<std::uint32_t>(position))) {
+            continue;
+        }
         if (!transfer && !takes_parameter(written, known)) {
             return "its parameter '" + take(clang_getCursorSpelling(parameter)) + "' has type '" +
                    take(clang_getTypeSpelling(written)) +
@@ -599,7 +629,7 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     const auto parts = defined ? constructor_parts(definition) : std::expected<ConstructorParts, std::string>{};
     if (!parts)
         return parts.error();
-    if (auto untracked = untracked_members(record, "", 0, defined ? &*parts : nullptr)) {
+    if (auto untracked = untracked_members(record, "", 0, defined ? &*parts : nullptr, &followed)) {
         return "its class's " + *untracked;
     }
     // The object's places are exactly the leaves a local of its class has, so
@@ -608,7 +638,7 @@ std::optional<std::string> constructor_refusal(CXCursor constructor, const Recei
     // is destroyed (destructions.cpp); its places are its members here.
     const Type model = convert_type(record, 0, ReferenceModel::Opaque, &known, DestructorModel::Scoped);
     std::vector<std::vector<PlaceStep>> paths;
-    bool agrees = (receiver.leaves.empty() && record_fields(record).empty()) ||
+    bool agrees = (receiver.leaves.empty() && record_fields(record).size() == followed.size()) ||
                   (aggregates::structural(model) && aggregates::leaf_paths(model, {}, paths) &&
                    paths.size() == receiver.leaves.size());
     for (std::size_t leaf = 0; agrees && leaf < paths.size(); ++leaf) {

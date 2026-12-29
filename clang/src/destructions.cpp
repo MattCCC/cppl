@@ -1,4 +1,5 @@
 #include "access.hpp"
+#include "bound_members.hpp"
 #include "continuation.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/location.hpp"
@@ -514,6 +515,35 @@ std::optional<Expr> BodyLowering::run_destruction_step(const std::vector<Destruc
         call.arguments.push_back(std::move(read));
         after[*entry].destroyed = true;
     }
+    // The destructor takes what each reference member of its class designates
+    // after the places of its object, and leaves a value there: the variable
+    // the local was bound to holds it from here (SPEC.md CLASS-044).
+    // Each is read before any is written, and whatever else may be one of
+    // them holds a value nothing states afterwards.
+    std::vector<std::size_t> handed;
+    std::vector<std::size_t> reached;
+    const std::vector<BoundMember> followed =
+        bound_members(clang_getCursorType(enclosing_record(step.destructor)), refinements);
+    for (const BoundMember& member : followed) {
+        const std::optional<std::size_t> place = bound_referent(locals, root, member.ordinal);
+        if (!place || *place >= after.size() || after[*place].destroyed || std::ranges::contains(handed, *place) ||
+            !bridge::same_modeled_value(member.type, after[*place].type))
+            return reject("a destructor is handed no live object of its own for the reference member '" +
+                          member.spelling + "' of its class (SPEC.md CLASS-044)");
+        call.arguments.push_back(read_place(after, *place, where));
+        handed.push_back(*place);
+    }
+    for (const std::size_t place : handed)
+        for (const std::size_t changed : invalidate_aliases(place, after))
+            if (!std::ranges::contains(handed, changed))
+                reached.push_back(changed);
+    for (std::size_t member = 0; member < handed.size(); ++member) {
+        Local& place = after[handed[member]];
+        place.version = next_version++;
+        valid_versions.insert(place.version);
+        call.effects.push_back(
+            CallEffect{static_cast<std::uint32_t>(step.embedded.size() + member), place.version, place.type});
+    }
     // Unsafe code the destructor runs may change whatever it reaches, the rest
     // of the object it is part of included.
     if (runs_unsafe && unsafe_effects->of(step.destructor))
@@ -523,6 +553,8 @@ std::optional<Expr> BodyLowering::run_destruction_step(const std::vector<Destruc
     auto rest = run_destruction(steps, index + 1, root, after, at, then);
     if (!rest)
         return std::nullopt;
+    for (const std::size_t changed : std::ranges::reverse_view(reached))
+        rest = unknown(after, changed, std::move(*rest), where);
     Expr value;
     value.type = convert_type(clang_getCursorResultType(step.destructor));
     value.location = presumed_location(clang_getCursorLocation(where));

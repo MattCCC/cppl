@@ -1117,8 +1117,9 @@ Manifest: `features/destructors.yaml`
 
 Normative sources: `CONTRACT-012` (SPEC §11.10), `CLASS-005` (Annex F.7),
 `CLASS-015`, `CLASS-016`, `CLASS-020`, `STMT-008` (Annex C.10), `DEFINEDBEHAVIOR-010`,
-`DEFINEDBEHAVIOR-026` (Annex T.26), `COVERAGE-056` (Annex N.56), `EXCEPT-001`;
-`TRUST.md` §21 (TCB-OBJ-004, TCB-OBJ-012), §23 (TCB-EXCEPT-003); RFC 0028.
+`DEFINEDBEHAVIOR-026` (Annex T.26), `COVERAGE-056` (Annex N.56), `EXCEPT-001`,
+`CLASS-044`; `TRUST.md` §21 (TCB-OBJ-004, TCB-OBJ-012), §23 (TCB-EXCEPT-003);
+RFC 0028, RFC 0076.
 
 ### Components
 
@@ -1126,6 +1127,7 @@ Normative sources: `CONTRACT-012` (SPEC §11.10), `CLASS-005` (Annex F.7),
 | --- | --- | --- |
 | recognizer | Read `verified` before a destructor of the class it stands in, after any specifiers, with its clauses after the parameter list; refuse it on a qualified out-of-line definition. | `compiler/frontend/src/recognizer_state.hpp` (`try_verified`), `compiler/frontend/src/recognizer_scan.cpp`, `compiler/frontend/src/projection_declarations.cpp` |
 | bridge | Plan the destruction of members, array elements and bases after the object's own, in C++ order, and refuse the object whole where a step is not modeled; schedule a local of a class whose destructor is verified in a block or an `if` or `for` initializer (`scheduled_destructor`, `schedule_destruction`); schedule a parameter passed by value whose destruction runs a destructor the program provides from entry to the function's last exit, and refuse one no plan covers (`destroys_program_object`, `schedule_parameter`, `library_destruction`); initialize such a parameter at a call of a verified function and record every other argument that may end by an exception (`passed_object`, `argument_sites`); at each block end, `return`, `break`, `continue` and forward `goto`, run the destructor of every local the transition leaves, latest declared first, after a returned value is bound (`open_scopes`, `leave_scopes`, `destroy_each`, `returning`); give a statement that may end by an exception while one is alive, or inside a `try` block, an exceptional continuation that runs the destructors the exception leaves and enters a handler or leaves the function, a `throw` likewise (`lower_excepting` in `clang/src/unwinding.cpp`, `unwind` in `clang/src/handlers.cpp`), and record each site no such continuation covers (`expose_calls`, `uncovered`). | `clang/src/destructions.cpp`, `clang/src/passed_objects.cpp`, `clang/src/library_destruction.cpp`, `clang/src/unwinding.cpp`, `clang/src/handlers.cpp`, `clang/src/declarations.cpp`, `clang/src/control.cpp`, `clang/src/loops.cpp`, `clang/src/jumps.cpp`, `clang/src/selections.cpp`, `clang/src/signature.cpp`, `clang/src/types.cpp` (`DestructorModel`), `clang/src/lowering.cpp`, `clang/src/bridge.cpp` |
+| bridge, reference members | Tell a class holding nothing but references to unrefined integers and `bool` (`bound_members`); admit a constructor of it only where each member's initializer is one by-reference parameter named nowhere else (`bound_parameters`), and refuse a copy, a move and a delegation; read a member in a clause of the destructor as a value taken after the places of its object and give the destructor and its probes those values, passed by reference (`BoundMembers::read`, `restate`, `stated_bound_member`); hold each as a place of the destructor's body and hand back what it holds (`enter_bound`, `bound_place`, `return_bound`); record at a local's declaration the place each member is bound to and refuse every other argument and every declaration in a loop's body, a lambda or a body running unsafe code (`lower_constructed`); at each run of the destructor read the bound places, give each the value the postcondition describes and leave what may alias them unknown (`run_destruction_step`, `bound_referent`). | `clang/src/bound_members.hpp`, `clang/src/bound_members.cpp`, `clang/src/constructors.cpp`, `clang/src/constructions.cpp`, `clang/src/constructed_objects.cpp`, `clang/src/destructions.cpp`, `clang/src/passed_objects.cpp`, `clang/src/signature.cpp`, `clang/src/writes.cpp`, `clang/src/body_entry.cpp`, `clang/src/lowering.cpp`, `clang/src/bridge.cpp` |
 | elaboration | Refuse a postcondition reading a member outside `old(...)`, a destructor that may throw, and a recorded call not shown not to end by an exception (`first_unshown_exposed`). | `compiler/elaboration/src/elaborate_contracts.cpp`, `compiler/elaboration/src/elaborate.cpp`, `compiler/elaboration/src/throwing.cpp` |
 | obligations | State a member a destruction reads without a value by where the object's lifetime ends (`Site::Destroyed`). | `compiler/obligations/src/definedness.cpp` |
 | kernel, erasure | Unchanged: a destructor erases to itself. | — |
@@ -1146,6 +1148,10 @@ members, elements, bases    destroyed after the body, in C++ order, each a
 a by-value parameter        destroyed at the function's last exit
 a virtual destructor        runs as any other; checked against the one it
                             overrides
+a guard                     a class of reference members only: the constructor
+                            binds each to a variable, the destructor's contract
+                            speaks of it, each destruction hands it and takes
+                            back what the postcondition describes
 static locals, temporaries  and explicit destructor calls are refused
 ```
 
@@ -1155,6 +1161,10 @@ static locals, temporaries  and explicit destructor calls are refused
 tests/fixtures/destructors.cpp          every accepted exit
 tests/e2e/destructors.sh                counts, output, erasure in c++17/20/23/26
 tests/negative/destructors.sh           every refusal, tests/fixtures/negative/destructor_*.cpp
+tests/e2e/bound_members.sh              reference members a destructor writes through (RFC 0076):
+                                        tests/fixtures/bound_members.cpp, counts and output
+tests/negative/bound_members.sh         every claim and form refused,
+                                        tests/fixtures/negative/bound_members.cpp
 tests/negative/struct_values.sh          by-value parameters whose destruction is not modeled, with accepted twins
 tests/fixtures/subset/x141              Annex X row with its refused twin
 tests/e2e/exceptional_flow.sh           unwinding, tests/fixtures/exceptional_unwinding.cpp

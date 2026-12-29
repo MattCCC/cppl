@@ -3,6 +3,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "bit_fields.hpp"
+#include "bound_members.hpp"
 #include "collect.hpp"
 #include "constructors.hpp"
 #include "conversions.hpp"
@@ -460,6 +461,19 @@ std::optional<std::string> unmodeled_member(CXCursor cursor) {
     }
     if (clang_Cursor_isAnonymousRecordDecl(parent) != 0) {
         return name + " is a member of an anonymous struct, whose members this implementation does not follow";
+    }
+    return std::nullopt;
+}
+
+std::optional<Expr> bound_or_unmodeled(CXCursor cursor, const Signature& signature, const Locals& locals) {
+    if (std::optional<Expr> stated = stated_bound_member(cursor, signature)) {
+        return stated;
+    }
+    if (const std::optional<std::size_t> place = bound_place(cursor, locals, signature)) {
+        return read_place(locals, *place, cursor);
+    }
+    if (const std::optional<std::string> unmodeled = unmodeled_member(cursor)) {
+        return unsupported_expression(cursor, *unmodeled + " (SPEC.md CLASS-010, CLASS-015)");
     }
     return std::nullopt;
 }

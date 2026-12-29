@@ -21,7 +21,11 @@ summary: >
   against each it overrides. A `delete`, static locals, condition variables requiring destruction, temporaries, copies and explicit destructor calls are
   refused. An exception leaving a local's scope runs its destructor at what the
   throwing statement may have written, before a handler or the function's
-  exit. The program erases with every destructor unchanged.
+  exit. A class holding nothing but references to integers is a guard: its
+  constructor binds each member to a variable of the declaring body, its
+  destructor's contract speaks of that variable through the member, and each
+  destruction hands the variable and takes back what the postcondition
+  describes. The program erases with every destructor unchanged.
 
 normative_sources:
   spec:
@@ -39,6 +43,7 @@ normative_sources:
     - "§23 Exceptions and abnormal exits"
   rfc:
     - "docs/rfcs/0028-destructors.md"
+    - "docs/rfcs/0076-reference-members-of-guards.md"
     - "docs/rfcs/0027-constructors.md"
     - "docs/rfcs/0018-verified-member-functions.md"
 
@@ -53,6 +58,7 @@ rules:
   - CLASS-016
   - CLASS-017
   - CLASS-020
+  - CLASS-044
   - STMT-008
   - DEFINEDBEHAVIOR-010
   - DEFINEDBEHAVIOR-026
@@ -74,6 +80,10 @@ implementation:
   clang:
     - clang/include/cppl/clang/ast.hpp
     - clang/src/destructions.cpp
+    - clang/src/bound_members.hpp
+    - clang/src/bound_members.cpp
+    - clang/src/constructed_objects.cpp
+    - clang/src/constructors.cpp
     - clang/src/passed_objects.cpp
     - clang/src/library_destruction.cpp
     - clang/src/unwinding.cpp
@@ -107,17 +117,22 @@ interactions:
   - verified constructors of the same class
   - objects passed by value, copied, braced, unnamed and left by an exception
   - parameters of standard library classes, owning objects of the program's or not
+  - a guard's reference members bound to variables of the declaring body
   - erasure with destructors and symbols unchanged
 
 tests:
   positive:
     - tests/fixtures/destructors.cpp
+    - tests/fixtures/bound_members.cpp
+    - tests/fixtures/scenarios/exceptions/unwinding.cpp
     - tests/fixtures/passed_objects.cpp
     - tests/fixtures/exceptional_unwinding.cpp
     - tests/fixtures/exception_handlers.cpp
     - tests/fixtures/subset/x141_destructor.cpp
   negative:
     - tests/negative/destructors.sh
+    - tests/negative/bound_members.sh
+    - tests/fixtures/negative/bound_members.cpp
     - tests/negative/struct_values.sh
     - tests/negative/exceptional_flow.sh
     - tests/negative/exception_handlers.sh
@@ -139,6 +154,8 @@ tests:
     - tests/fixtures/negative/subset/x141_destructor.cpp
   end_to_end:
     - tests/e2e/destructors.sh
+    - tests/e2e/bound_members.sh
+    - tests/e2e/scenario.sh
     - tests/e2e/exceptional_flow.sh
     - tests/e2e/exception_handlers.sh
     - tests/e2e/safety_subset.sh
@@ -155,6 +172,9 @@ required_test_categories:
   - if and for initializer destructors owed at statement exit and on early exits
   - static locals, temporaries and explicit destructor calls refused
   - a destructor that may throw refused
+  - a guard's destructor writing the bound variable at a block's end, a return, a jump and while an exception passes
+  - a claim that the bound variable or an object that may be it keeps its value, refused
+  - every class, constructor, member function and local that is no guard's refused by name
   - erasure with destructors unchanged
 
 completion_requires:

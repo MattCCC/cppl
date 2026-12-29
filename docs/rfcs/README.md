@@ -268,6 +268,7 @@ how well the implementation is tested, is in [STATUS.md](../STATUS.md).
 | [0073](0073-distinct-reference-parameters.md) | Reference parameters stated to be different objects | Accepted for C++L 1.2.0 |
 | [0074](0074-pointee-values-in-contracts.md) | The object a pointer parameter designates, in a contract | Accepted for C++L 1.2.0 |
 | [0075](0075-exception-objects-in-handlers.md) | The exception object a handler takes by reference | Accepted for C++L 1.2.0 |
+| [0076](0076-reference-members-of-guards.md) | Reference members a destructor writes through | Accepted for C++L 1.2.0 |
 
 ---
 

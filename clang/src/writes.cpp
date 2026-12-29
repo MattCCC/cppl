@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "bit_fields.hpp"
+#include "bound_members.hpp"
 #include "call_objects.hpp"
 #include "constructors.hpp"
 #include "continuation.hpp"
@@ -148,6 +149,11 @@ std::optional<std::size_t> BodyLowering::written_local(CXCursor target, Locals& 
     // A member of the implicit object whose storage may overlap another
     // place, or change unseen, has no place to write (SPEC.md CLASS-010).
     if (clang_getCursorKind(target) == CXCursor_MemberRefExpr && on_implicit_object(target)) {
+        // What a reference member of a destructor's class designates is a
+        // place of its own (bound_members.hpp, SPEC.md CLASS-044).
+        if (const std::optional<std::size_t> bound = bound_place(target, locals, signature)) {
+            return bound;
+        }
         if (const std::optional<std::string> unmodeled = unmodeled_member(target)) {
             return reject(*unmodeled + " (SPEC.md CLASS-010, CLASS-015)");
         }

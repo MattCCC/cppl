@@ -3,6 +3,7 @@
 #include "abi_snapshot.hpp"
 #include "access.hpp"
 #include "asserting_attributes.hpp"
+#include "bound_members.hpp"
 #include "call_objects.hpp"
 #include "collect.hpp"
 #include "conversions.hpp"
@@ -672,6 +673,8 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
     }
 
     pointees.read(collector, request.selection, grants);
+    detail::BoundMembers bound;
+    bound.read(collector, &definitions.scope);
 
     for (const CXCursor& cursor : collector.selected) {
         Function function;
@@ -948,6 +951,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
             lowered.dispatch = executable ? &dispatch_index : nullptr;
             lowered.stated_distinct = executable ? distinct.at(function.analysis_offset) : nullptr;
             lowered.observed = executable ? pointees.at(function.analysis_offset) : nullptr;
+            (executable ? lowered.bound : lowered.bound_stated) = bound.standing(function, request.selection);
             lowered.own_dynamic_type = constructor || function.destructed.has_value();
             lowered.int_width = request.int_width;
             lowered.verified = executable ? &request.selection.verified_offsets : nullptr;
@@ -966,6 +970,7 @@ std::expected<TranslationUnit, std::string> detail::parse_unit(const ParseReques
                                                stated == stated_capabilities.end() ? nullptr : &stated->capabilities);
             }
         }
+        bound.restate(function, request.selection);
         pointees.restate(function, request.selection);
         distinct.restate(function, request.selection);
         result.functions.push_back(std::move(function));

@@ -1,6 +1,7 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
 #include "assumed_storage.hpp"
+#include "bound_members.hpp"
 #include "closures.hpp"
 #include "constructors.hpp"
 #include "continuation.hpp"
@@ -660,6 +661,8 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
                                       : lowering.rejection;
         return;
     }
+    // So is what each reference member of a destructor's class designates.
+    enter_bound(lowering, entry);
     // Code outside this function may hold the address of an object it takes by
     // value: C++ makes what a call or a constructor yields in the parameter's
     // place, and a container moved into it brings its storage along
@@ -758,6 +761,11 @@ void extract_body(Function& function, CXCursor cursor, const Signature& signatur
             // What the contract speaks of through a pointer enters as the
             // value the call found there.
             if (std::optional<Expr> found = entered_pointee(lowering, local, function.location)) {
+                *function.returned_value = lowering.bind(local.version, place_of(entry, index - 1), std::move(*found),
+                                                         std::move(*function.returned_value), cursor);
+                continue;
+            }
+            if (std::optional<Expr> found = entered_bound(lowering, local, function.location)) {
                 *function.returned_value = lowering.bind(local.version, place_of(entry, index - 1), std::move(*found),
                                                          std::move(*function.returned_value), cursor);
                 continue;

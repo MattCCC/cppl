@@ -615,6 +615,13 @@ std::expected<ConstructionPlan, std::string> BodyLowering::plan_construction(CXC
         const std::vector<PlaceStep> path{PlaceStep{PlaceStep::Kind::Field, static_cast<std::uint32_t>(index)}};
         const std::string spelled = "this->" + take(clang_getCursorSpelling(field));
         const std::optional<std::size_t> leaf = receiver.leaf_at(path);
+        // What binds a reference member initializes no place of the object
+        // (bound_members.hpp, SPEC.md CLASS-044).
+        if (std::ranges::any_of(parts->references, [&](const MemberInitializer& bound) {
+                return clang_equalCursors(bound.field, field) != 0;
+            })) {
+            continue;
+        }
         const auto written = std::ranges::find_if(parts->members, [&](const MemberInitializer& member) {
             return clang_equalCursors(member.field, field) != 0;
         });

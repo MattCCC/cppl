@@ -164,8 +164,8 @@ Expr build_expression(CXCursor cursor, const Signature& signature, const Locals&
         // A member of the implicit object, however it is written: `this->x`,
         // `(*this).x`, or `x` alone (SPEC.md CLASS-008).
         if (on_implicit_object(cursor)) {
-            if (const std::optional<std::string> unmodeled = unmodeled_member(cursor)) {
-                return unsupported_expression(cursor, *unmodeled + " (SPEC.md CLASS-010, CLASS-015)");
+            if (std::optional<Expr> refused = bound_or_unmodeled(cursor, signature, locals)) {
+                return refused;
             }
         }
         if (const auto access = resolve_access(cursor); access && access->receiver) {

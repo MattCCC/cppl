@@ -102,6 +102,7 @@ class DistinctObjects;
 struct DistinctContract;
 class PointeeValues;
 struct PointeeContract;
+struct BoundContract;
 
 struct Signature {
     std::vector<CXCursor> parameters;
@@ -157,6 +158,11 @@ struct Signature {
     // SPEC.md STORAGE-013).
     const PointeeValues* pointees = nullptr;
     const PointeeContract* observed = nullptr;
+    // The objects the reference members of this destructor's class designate,
+    // which its body holds as places, and those a clause of its contract reads
+    // (bound_members.hpp, SPEC.md CLASS-044).
+    const BoundContract* bound = nullptr;
+    const BoundContract* bound_stated = nullptr;
 
     [[nodiscard]] std::uint32_t leaves() const {
         return receiver.has_value() ? static_cast<std::uint32_t>(receiver->leaves.size()) : 0;
@@ -196,6 +202,10 @@ aggregates::Frame frame_of(const Signature& signature);
 bool on_implicit_object(CXCursor cursor);
 
 std::optional<std::string> unmodeled_member(CXCursor cursor);
+// A read of a member of the implicit object that is no place of it: the object
+// a reference member designates, where that is followed (bound_members.hpp),
+// and otherwise why the member has no place. Nothing for any other member.
+std::optional<Expr> bound_or_unmodeled(CXCursor cursor, const Signature& signature, const Locals& locals);
 
 Expr read_receiver(const ResolvedAccess& access, CXCursor cursor, const Signature& signature, const Locals& locals);
 

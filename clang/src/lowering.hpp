@@ -741,8 +741,8 @@ struct BodyLowering {
     std::optional<std::string> schedule_parameter(CXCursor parameter, const Type& type, const std::string& name,
                                                   const std::vector<CXCursor>& body);
     [[nodiscard]] bool scheduled(CXCursor declaration) const;
-    [[nodiscard]] static std::optional<std::string> untracked_receiver(CXType written, const Type& type,
-                                                                       const std::vector<DestructionStep>& steps);
+    [[nodiscard]] std::optional<std::string> untracked_receiver(CXType written, const Type& type,
+                                                                const std::vector<DestructionStep>& steps) const;
     [[nodiscard]] std::vector<Function::ExposedCall> argument_sites(CXCursor definition) const;
     [[nodiscard]] bool needs_destruction_plan(CXType declared) const;
     [[nodiscard]] std::expected<std::vector<DestructionStep>, std::string> destruction_plan(

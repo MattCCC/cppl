@@ -67,6 +67,9 @@ struct BaseInitializer {
 // body, a block or a function-try-block (function_try.hpp).
 struct ConstructorParts {
     std::vector<MemberInitializer> members;
+    // What binds a reference member, which is no storage of the object
+    // (bound_members.hpp, SPEC.md CLASS-044).
+    std::vector<MemberInitializer> references = {};
     std::vector<BaseInitializer> bases;
     // A delegating initializer is a call on this exact object, not a local
     // temporary or an additional member initialization.

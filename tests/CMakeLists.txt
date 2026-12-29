@@ -1446,6 +1446,8 @@ cppl_add_script_test(e2e_exception_handlers e2e/exception_handlers.sh)
 cppl_add_script_test(negative_exception_handlers negative/exception_handlers.sh)
 cppl_add_script_test(e2e_caught_objects e2e/caught_objects.sh)
 cppl_add_script_test(negative_caught_objects negative/caught_objects.sh)
+cppl_add_script_test(e2e_bound_members e2e/bound_members.sh)
+cppl_add_script_test(negative_bound_members negative/bound_members.sh)
 # Interfaces proven in an Objective-C++ unit, bound to its language mode and
 # Objective-C semantics (RFC 0032 CLI-020).
 cppl_add_script_test(negative_objective_cpp_interfaces negative/objective_cpp_interfaces.sh)
@@ -1987,6 +1989,7 @@ set_property(TEST ${cppl_interop_units} ${cppl_runtime_tests}
     e2e_exceptions negative_exceptions e2e_exceptional_flow negative_exceptional_flow
     e2e_exception_handlers negative_exception_handlers negative_noexcept_bodies
     e2e_caught_objects negative_caught_objects
+    e2e_bound_members negative_bound_members
     e2e_disjunction e2e_rtti e2e_downcasts negative_downcasts
     e2e_verified_observations negative_lambdas e2e_safety_subset
     e2e_named_modules e2e_law_exchange e2e_typed_laws

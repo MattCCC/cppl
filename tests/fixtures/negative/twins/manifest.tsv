@@ -436,6 +436,7 @@ twin	exception_conditions.cpp	negative/twins/exception_conditions.cpp	error \[(k
 twin	thrown_objects.cpp	negative/twins/thrown_objects.cpp	error \[(kernel-rejection|proof-failure)\]: .*'(handled|handled path [0-9]+)' does not satisfy its contract	-	-
 covered	exception_handlers.cpp	negative/exception_handlers.cpp	negative/exception_handlers.sh	-	-
 covered	caught_objects.cpp	negative/caught_objects.cpp	negative/caught_objects.sh	-	-
+covered	bound_members.cpp	negative/bound_members.cpp	negative/bound_members.sh	-	-
 covered	function_try_blocks.cpp	negative/function_try_blocks_claims.cpp	negative/exception_handlers.sh	-	-
 covered	optional_struct_payloads.cpp	negative/optional_payload_unguarded.cpp	negative/sum_type_operations.sh	-	-
 covered	unsigned_quotients.cpp	negative/unsigned_quotients.cpp	negative/unsigned_quotients.sh	-	-

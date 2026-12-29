@@ -1,5 +1,6 @@
 #include "access.hpp"
 #include "aggregate_values.hpp"
+#include "bound_members.hpp"
 #include "constructors.hpp"
 #include "cppl/clang/ast.hpp"
 #include "cppl/source/storage.hpp"
@@ -144,6 +145,29 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         initialized = std::move(plan->initialized);
     }
 
+    // A reference member is bound to the variable the construction names for
+    // the parameter the constructor binds it to (SPEC.md CLASS-044).
+    const std::vector<BoundMember> followed = bound_members(clang_getCursorType(constructed), refinements);
+    std::vector<std::uint32_t> binding;
+    if (!followed.empty()) {
+        const CXCursor definition = clang_getCursorDefinition(constructor);
+        std::expected<std::vector<std::uint32_t>, std::string> bound =
+            clang_Cursor_isNull(definition) == 0
+                ? bound_parameters(definition, followed)
+                : std::unexpected(std::string("it is defined in another unit, which does not show what it binds "
+                                              "the reference members of its class to (SPEC.md CLASS-044)"));
+        if (!bound) {
+            return reject(object + " is initialized by '" + qualified_name_of(constructor) +
+                          "', which is not modeled: " + bound.error());
+        }
+        if (reference || clang_getCursorKind(declaration) != CXCursor_VarDecl || !frames.empty() || !inlines.empty() ||
+            runs_unsafe) {
+            return reject(object + " is of a class holding a reference member, which is followed only for a local "
+                                   "declared outside the body of every loop and lambda, in a body that runs no "
+                                   "unsafe code (SPEC.md CLASS-044)");
+        }
+        binding = std::move(*bound);
+    }
     // The arguments are evaluated before the object's lifetime begins, and C++
     // puts the object in scope inside them: its storage holds no value yet, and
     // a member function called on it is undefined ([basic.life],
@@ -282,6 +306,36 @@ std::optional<Expr> BodyLowering::lower_constructed(CXCursor declaration, const 
         declaring.push_back(std::move(flag));
     }
 
+    for (std::size_t member = 0; member < followed.size(); ++member) {
+        const CXCursor named = strip_parens(clang_Cursor_getArgument(construction, binding[member]));
+        const CXCursor variable = clang_getCursorReferenced(named);
+        const std::optional<std::size_t> held =
+            clang_getCursorKind(named) == CXCursor_DeclRefExpr && (clang_getCursorKind(variable) == CXCursor_VarDecl ||
+                                                                   clang_getCursorKind(variable) == CXCursor_ParmDecl)
+                ? find_local(declaring, variable, {})
+                : std::nullopt;
+        const std::optional<std::size_t> place =
+            held.has_value() ? std::optional<std::size_t>{declaring[*held].referent.value_or(*held)} : std::nullopt;
+        if (!place.has_value() || declaring[*place].is_deref() || declaring[*place].destroyed ||
+            declaring[*place].read_only || !bridge::same_modeled_value(followed[member].type, declaring[*place].type) ||
+            !declaring[*place].type.refinements.empty()) {
+            return reject(object + " binds its reference member '" + followed[member].spelling +
+                          "' to what is not a variable or a parameter of this function holding one integer or "
+                          "'bool' this body tracks (SPEC.md CLASS-044)");
+        }
+        if (std::ranges::any_of(declaring, [&](const Local& other) {
+                return other.referent == place && clang_equalCursors(other.declaration, declaration) != 0;
+            })) {
+            return reject(object + " binds two of its reference members to '" + declaring[*place].spelling +
+                          "', and a destructor is handed each object once (SPEC.md CLASS-044)");
+        }
+        declaring.push_back(Local{.declaration = declaration,
+                                  .version = next_version++,
+                                  .type = followed[member].type,
+                                  .referent = place,
+                                  .path = {PlaceStep{PlaceStep::Kind::Field, followed[member].ordinal}},
+                                  .spelling = member_of(name, followed[member].spelling)});
+    }
     // Unsafe code the constructor runs may keep the address of the object and
     // of what it is handed, and change what it reaches beside them.
     Locals after = declaring;
