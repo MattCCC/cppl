@@ -118,6 +118,62 @@ Definition quotient_continues i own a ds limits G slot gen cq gq A method part x
       returned_with i site (middle,head) own k K a r
         (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg).
 
+Lemma division_at_site : forall i origin first pre base sigma own h k K M n a p r op w s x y
+    cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp xc xg rc rg,
+  let c := division_entry a p k in let node := at_host i sigma own h c K in
+  let site := (sigma,Running c K (State M n)) in
+  owed i ->
+  (resumes i site n (division_done i origin pre base sigma own h k K M n a p w s x y ds limits G (S r) St close) ->
+   first_recursive i site (node,[]) own (prefix_return i origin pre base site) k K a p n (S r)
+     w s x y cq gq tree 0 D m slot gen vt
+     (fun u L => division_model ds limits G St a w s x y u L /\ kept_input a p n w s x y L) ->
+   exists head middle, copy_walk (actual i) node head middle /\
+     returned_with i site (middle,head) own k K a r
+       (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg)) ->
+  followed first pre node -> through_call i origin (table_reply i base) pre site ->
+  client_at i node site -> variable_link a M D m slot gen vt ->
+  fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) -> root p <> a ->
+  NativeKernelLinear.builder_at M a ds limits G (S r) St -> Syntax.int_ty_ok w s = true ->
+  NativeKernelLinearValues.key_fits (quotient_key w s x y) ->
+  In (S stamp) (NativeUnrBufferStack.automatics K) ->
+  division_use i origin pre base sigma own h M n K a p k (S r) w s x y
+    cq A B method j gq tree dt g 0 ->
+  unit_response i origin pre base sigma own h M n a 449 [RLoc p] k K
+    ds limits G (S r) (division_post ds limits G St w s x y) close ->
+  definition_answer i origin first own M k K \/
+  (exists head middle, copy_walk (actual i) first head middle /\
+    returned_with i origin (middle,head) own k K a r
+      (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg)).
+Proof.
+  intros * Ow Continue Prior Before Seen Vars Prim Away Model OK Fit Slot Use Reply.
+  destruct (division_start i origin pre base sigma own h k K M n a p (S r) op w s x y
+    cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp
+    Ow Before Seen Vars Prim Away Model OK Fit Slot Use Reply)
+    as [[Bad _]|[Done|[(u & es & rho & saved & Z & clock & err & Ready & Live)|[Finish Fresh]]]].
+  - discriminate.
+  - left. destruct Done as (u & es & rho & saved & Z & clock & out &
+      (After & Run & At & Full) & _ & Case & Body & Debit & Refund).
+    rewrite (undo_level _ _ _ _ _ _ _ _ Model Debit) in Refund. injection Refund as <-.
+    destruct (join_prefix _ _ _ _ _ _ Prior After) as (tail & -> & Walk).
+    exists (combine_turns site base u),(pre ++ tail),rho,saved,clock,out.
+    split; [exact Walk|]. split; [exact Full|]. split; [exact At|].
+    destruct Case as [Yes|No]; [now left|now right;right].
+  - right. exists pre,node. split; [exact (followed_copy _ _ _ _ Prior)|].
+    destruct Ready as ((tail & -> & Walk) & Run & At & Full).
+    exists (combine_turns site base u),(pre ++ tail),rho,saved,Z,clock,(Thrown err).
+    split; [exists tail;now split|]. split; [exact Full|]. split; [exact At|].
+    split; [exact Live|discriminate].
+  - right. destruct (Continue Finish Fresh)
+      as (head & middle & Path & u & history & rho & saved & Z & clock & out &
+        (tail & Split & Walk) & Run & At & Live & Post).
+    exists (pre ++ head),middle. split; [exact (copy_join _ _ _ _ _ _ (followed_copy _ _ _ _ Prior) Path)|].
+    exists (combine_turns site base u),(pre ++ history),rho,saved,Z,clock,out.
+    split; [exists tail;split;[rewrite Split;exact (app_assoc _ _ _)|exact Walk]|].
+    split; [eapply join_same; [exact Before|exact Run|destruct out;intros [Lost|Lost];discriminate]|].
+    exact (conj At (conj Live Post)).
+Qed.
+
+
 Lemma division_answer : forall i origin first pre base sigma own h k K M n a p r op w s x y
     cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp X mx xt C mc ct xc xg rc rg extra,
   let c := division_entry a p k in let node := at_host i sigma own h c K in
@@ -143,38 +199,35 @@ Lemma division_answer : forall i origin first pre base sigma own h k K M n a p r
       (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg)).
 Proof.
   intros * Ow Continue IH Account Space Max Cache Range Prior Before Seen Vars Prim Away Model OK Fit Slot Use Reply.
-  destruct (division_start i origin pre base sigma own h k K M n a p (S r) op w s x y
-    cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp
-    Ow Before Seen Vars Prim Away Model OK Fit Slot Use Reply)
-    as [[Bad _]|[Done|[(u & es & rho & saved & Z & clock & err & Ready & Live)|[Finish Fresh]]]].
-  - discriminate.
-  - left. destruct Done as (u & es & rho & saved & Z & clock & out &
-      (After & Run & At & Full) & _ & Case & Body & Debit & Refund).
-    rewrite (undo_level _ _ _ _ _ _ _ _ Model Debit) in Refund. injection Refund as <-.
-    destruct (join_prefix _ _ _ _ _ _ Prior After) as (tail & -> & Walk).
-    exists (combine_turns site base u),(pre ++ tail),rho,saved,clock,out.
-    split; [exact Walk|]. split; [exact Full|]. split; [exact At|].
-    destruct Case as [Yes|No]; [now left|now right;right].
-  - right. exists pre,node. split; [exact (followed_copy _ _ _ _ Prior)|].
-    destruct Ready as ((tail & -> & Walk) & Run & At & Full).
-    exists (combine_turns site base u),(pre ++ tail),rho,saved,Z,clock,(Thrown err).
-    split; [exists tail;now split|]. split; [exact Full|]. split; [exact At|].
-    split; [exact Live|discriminate].
-  - right. destruct (Continue r IH sigma h k K M n p w s x y St tree D m vt X mx xt C mc ct
-      extra origin pre base close Seen Model Account Space Max Cache Range Finish Fresh)
-      as (head & middle & Path & u & history & rho & saved & Z & clock & out &
-        (tail & Split & Walk) & Run & At & Live & Post).
-    exists (pre ++ head),middle. split; [exact (copy_join _ _ _ _ _ _ (followed_copy _ _ _ _ Prior) Path)|].
-    exists (combine_turns site base u),(pre ++ history),rho,saved,Z,clock,out.
-    split; [exists tail;split;[rewrite Split;exact (app_assoc _ _ _)|exact Walk]|].
-    split; [eapply join_same; [exact Before|exact Run|destruct out;intros [Lost|Lost];discriminate]|].
-    exact (conj At (conj Live Post)).
+  exact (division_at_site i origin first pre base sigma own h k K M n a p r op w s x y
+    cq A B method j gq tree dt g D m slot gen vt ds limits G St close stamp xc xg rc rg Ow
+    (Continue r IH sigma h k K M n p w s x y St tree D m vt X mx xt C mc ct
+      extra origin pre base close Seen Model Account Space Max Cache Range)
+    Prior Before Seen Vars Prim Away Model OK Fit Slot Use Reply).
 Qed.
 
-
-Theorem finish_selected : forall i own a ds limits G slot gen cq gq A method part xc xg rc rg,
+Theorem finish_selected_at : forall i own a ds limits G slot gen cq gq A method part xc xg rc rg,
   owed i -> fit (environment i) ->
-  quotient_continues i own a ds limits G slot gen cq gq A method part xc xg rc rg ->
+  (forall r,
+    (forall fuel, fuel < S (S (S r)) ->
+      waiting_closed i own a ds limits G slot gen cq gq A method part xc xg rc rg fuel) ->
+  forall sigma h k K M n p op w s x y St tree D m vt X mx xt C mc ct extra caller opening base (callback : closing),
+    let call := division_entry a p k in let site := (sigma,Running call K (State M n)) in
+    let node := at_host i sigma own h call K in
+    let done := division_done i caller opening base sigma own h k K M n a p w s x y ds limits G (S r) St callback in
+    client_at i node site -> NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+    fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
+    (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+    S (List.length (Linear.svalues St)) <= 2 * List.length (Linear.svars St) + extra ->
+    accounted St -> cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+    cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
+    resumes i site n done ->
+    first_recursive i site (node,[]) own (prefix_return i caller opening base site) k K a p n (S r)
+      w s x y cq gq tree 0 D m slot gen vt
+      (fun u L => division_model ds limits G St a w s x y u L /\ kept_input a p n w s x y L) ->
+    exists head middle, copy_walk (actual i) node head middle /\
+      returned_with i site (middle,head) own k K a r
+        (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg)) ->
   finish_division i own a ds limits G slot gen cq gq A method part xc xg rc rg.
 Proof.
   intros * Ow Fit Continue budget IH sigma h k K M n ty p St prior w s poly index fs coefficient ts terms
@@ -212,11 +265,18 @@ Proof.
   pose proof (proj2 (each_accounts _ _ _ _ l w s _ _ _ _
     (proj1 (proj2 (translation_accounts _ _ _ _ l))) (Steps l (le_n l)) (proj1 Account))) as Growth.
   pose proof (cache_after _ _ _ _ Room Growth) as Space. rewrite Nat.add_0_r in Space.
-  destruct (division_answer i site first (trace ++ es) policy tau own saved ret (Automatic (S d) :: F)
+  assert (Spare : S (List.length (Linear.svalues U)) <= 2 * List.length (Linear.svars U) + extra).
+  { unfold U,NativeKernelLinearVariable.variable_registered. unfold cache_room in Space.
+    destruct w; cbn [Linear.bound Linear.constrain Linear.with_cons Linear.with_varmap Linear.with_var
+      Linear.svars Linear.svalues]; rewrite length_app; cbn [List.length]; lia. }
+  destruct (division_at_site i site first (trace ++ es) policy tau own saved ret (Automatic (S d) :: F)
     pointed (selector_clock (S d) op) a ptr r op w s lhs rhs cq A B method part gq tree dt g D m slot gen vt
-    ds limits G U close d X mx xt C mc ct xc xg rc rg extra Ow Continue IH
-    (accounted_bound St w s t Now) (cache_bound extra St w s t Space) Max
-    (CX _ _ _ _ _ XR) (CR' _ _ _ _ _ CR) Reached Full Here VarN Prim Other Built Good Key
+    ds limits G U close d xc xg rc rg Ow
+    (Continue r IH tau saved ret (Automatic (S d) :: F) pointed (selector_clock (S d) op)
+      ptr op w s lhs rhs U tree D m vt X mx xt C mc ct extra site (trace ++ es) policy close Here Built
+      Prim Ops Spare (accounted_bound St w s t Now) (cache_bound extra St w s t Space) Max
+      (CX _ _ _ _ _ XR) (CR' _ _ _ _ _ CR))
+    Reached Full Here VarN Prim Other Built Good Key
     (or_introl eq_refl) Use Reply) as [EarlyEnd|LateEnd].
   - exists [],first. split.
     { apply followed_copy. exists []. split; [apply physical_client;constructor|reflexivity]. }
@@ -261,6 +321,19 @@ Proof.
     + right. intros L fuel W j New Event.
       exact (division_links ds limits G St w s op lhs rhs V W j a Q L (S r) fuel
         slot gen cq gq xc xg rc rg Ops Missing Div Ready Links New Event).
+Qed.
+
+Theorem finish_selected : forall i own a ds limits G slot gen cq gq A method part xc xg rc rg,
+  owed i -> fit (environment i) ->
+  quotient_continues i own a ds limits G slot gen cq gq A method part xc xg rc rg ->
+  finish_division i own a ds limits G slot gen cq gq A method part xc xg rc rg.
+Proof.
+  intros * Ow Fit Continue.
+  apply (finish_selected_at i own a ds limits G slot gen cq gq A method part xc xg rc rg Ow Fit).
+  intros r IH sigma h k K M n p op w s x y St tree D m vt X mx xt C mc ct extra caller opening base
+    callback call site node done Seen Model _ _ _.
+  exact (Continue r IH sigma h k K M n p w s x y St tree D m vt X mx xt C mc ct
+    extra caller opening base callback Seen Model).
 Qed.
 
 Theorem value_to_quotient : forall i sigma own h k K M n a term ty ds limits G r St x w s

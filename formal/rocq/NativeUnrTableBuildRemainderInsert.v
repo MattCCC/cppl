@@ -249,25 +249,10 @@ Proof.
     rewrite Serve in Outcome. exists full. exact (proj2 (proj2 Outcome)).
 Qed.
 
-Theorem after_dividend : forall i sigma own h k K M n a p ds limits G r St w s op x y
-    slot gen cq gq xc xg rc rg tree D m vt X mx xt C mc ct extra prior done A method j,
-  let c := division_entry a p k in
-  let site := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
+Definition remainder_written i site first own a p n k K ds limits G r St w s x y
+    slot gen cq gq xc xg rc rg :=
   let t := quotient w s x y in let V := Linear.with_div St w s t in
-  owed i -> fit (environment i) -> client_at i first site ->
-  NativeKernelLinear.builder_at M a ds limits G (S r) St ->
-  fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
-  (op = Syntax.OQuot \/ op = Syntax.ORem) ->
-  accounted St -> cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
-  cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
-  resumes i site n done ->
-  first_recursive i site (first,[]) own prior k K a p n (S r) w s x y cq gq tree 0 D m slot gen vt
-    (fun u L => division_model ds limits G St a w s x y u L /\ kept_input a p n w s x y L) ->
-  waiting_closed i own a ds limits G slot gen cq gq A method j xc xg rc rg r ->
-  (exists head middle, copy_walk (actual i) first head middle /\
-    returned_with i site (middle,head) own k K a r
-      (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg)) \/
-  (Linear.mem_div (Linear.sdivs St) w s t = false /\
+  Linear.mem_div (Linear.sdivs St) w s t = false /\
    exists policy es tau saved N d ix tail U R f iy b rs z,
     let stack := remainder_stack b (dividend_stack n d f k K) in let L := dividend_heap N d f ix iy in
     let cmd := after_emplace a p n d f b tail in let e := enc_expression rs z in
@@ -287,7 +272,27 @@ Theorem after_dividend : forall i sigma own h k K M n a p ds limits G r St w s o
     (exists orig, value_state (NativeKernelLinearMembers.value_good ds limits G R x w s)
       orig (S (S f)) a ds limits G r R slot gen cq gq xc xg rc rg L b (Normal (RVal (operand_box true e)))) /\
     exists full tr, natural_table T_terms full 0 0 tr [iy] /\
-        rows tr = [(V_index iy,V_wide 1)] /\ cells tr = [1]).
+        rows tr = [(V_index iy,V_wide 1)] /\ cells tr = [1].
+
+Theorem after_dividend : forall i sigma own h k K M n a p ds limits G r St w s op x y
+    slot gen cq gq xc xg rc rg tree D m vt X mx xt C mc ct extra prior done A method j,
+  let c := division_entry a p k in
+  let site := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
+  owed i -> fit (environment i) -> client_at i first site ->
+  NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+  fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
+  (op = Syntax.OQuot \/ op = Syntax.ORem) ->
+  accounted St -> cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+  cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
+  resumes i site n done ->
+  first_recursive i site (first,[]) own prior k K a p n (S r) w s x y cq gq tree 0 D m slot gen vt
+    (fun u L => division_model ds limits G St a w s x y u L /\ kept_input a p n w s x y L) ->
+  waiting_closed i own a ds limits G slot gen cq gq A method j xc xg rc rg r ->
+  (exists head middle, copy_walk (actual i) first head middle /\
+    returned_with i site (middle,head) own k K a r
+      (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg)) \/
+  remainder_written i site first own a p n k K ds limits G r St w s x y
+      slot gen cq gq xc xg rc rg.
 Proof.
   intros * Ow Well At Builder Prim Ops Account Space Max Cache Ranges Resume Fresh Smaller.
   destruct (guard_dividend i sigma own h k K M n a p ds limits G r St w s op x y
@@ -368,4 +373,55 @@ Proof.
     split; [exact Apart|]. split; [exact Older|]. split; [lia|]. split; [exact Input|].
     split; [now exists tag|]. split; [exact Ne|]. split; [exact FitX|]. split; [exact FitY|].
     split; [exact Quot|]. split; [exact Rem|]. split; [eexists;exact Post|exact Terms].
+Qed.
+
+Definition finish_remainder i own a ds limits G slot gen cq gq A method part xc xg rc rg :=
+  forall r sigma h k K M n p op w s x y St extra done,
+    let c := division_entry a p k in let site := (sigma,Running c K (State M n)) in
+    let first := at_host i sigma own h c K in
+    client_at i first site -> NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+    fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
+    (op = Syntax.OQuot \/ op = Syntax.ORem) -> accounted St ->
+    S (List.length (Linear.svalues St)) <= 2 * List.length (Linear.svars St) + extra ->
+    (Z.of_nat extra <= 3 * 2 ^ 63)%Z -> resumes i site n done ->
+    waiting_closed i own a ds limits G slot gen cq gq A method part xc xg rc rg r ->
+    remainder_written i site first own a p n k K ds limits G r St w s x y
+      slot gen cq gq xc xg rc rg ->
+    exists head middle, copy_walk (actual i) first head middle /\
+      returned_with i site (middle,head) own k K a r
+        (division_evidence a M ds limits G St w s x y r slot gen cq gq xc xg rc rg).
+
+Theorem value_after_dividend : forall i sigma own h k K M n a term ty ds limits G r St x w s
+    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra,
+  let cmd := builder_value a term ty k in
+  let origin := (sigma,Running cmd K (State M n)) in
+  let first := at_host i sigma own h cmd K in
+  finish_remainder i own a ds limits G slot gen cq gq A method part xc xg rc rg ->
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St -> accounted St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
+  variable_link a M D m slot gen vt -> table_in (memory B) cq gq tree ->
+  NativeCxxLogic.below (next B) (memory B) ->
+  fetch M (divisions_field a) = Some (map_value T_divisions (rows tree)) ->
+  cache_link a M X mx xc xg xt -> range_link a M C mc rc rg ct ->
+  cache_room extra St -> (Z.of_nat extra <= 3 * 2 ^ 63)%Z ->
+  complete_value i own origin first k K M n a ds limits G r St x w s slot gen cq gq xc xg rc rg.
+Proof.
+  intros * Continue Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max.
+  refine (value_induction i sigma own h k K M n a term ty ds limits G r St x w s
+    D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra
+    (finish_selected_at i own a ds limits G slot gen cq gq A method part xc xg rc rg Ow Fit _)
+    Ow Fit At Start Account Input Apart Size TypeAt Away Width Vars Table Low Div Cache Ranges Room Max).
+  intros fuel IH picks entry ret F N d p op width sign lhs rhs U tr B' j vars Y my yt
+    Z mz zt margin caller opening base callback call site node done Here Built Prim Ops Spare
+    Ready Space Bound Saved Range Resume Fresh.
+  pose proof (IH fuel ltac:(lia)) as Smaller.
+  destruct (after_dividend i picks own entry ret F N d a p ds limits G fuel U width sign op lhs rhs
+    slot gen cq gq xc xg rc rg tr B' j vars Y my yt Z mz zt margin
+    (prefix_return i caller opening base site) done A method part
+    Ow Fit Here Built Prim Ops Ready Space Bound Saved Range Resume Fresh Smaller) as [Done|Next].
+  - exact Done.
+  - exact (Continue fuel picks entry ret F N d p op width sign lhs rhs U margin done
+      Here Built Prim Ops Ready Spare Bound Resume Smaller Next).
 Qed.

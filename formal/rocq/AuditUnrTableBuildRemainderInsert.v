@@ -3,4 +3,5 @@ Print Assumptions NativeUnrTableBuildRemainderInsert.rest_site
   NativeUnrTableBuildRemainderInsert.dividend_rejected
   NativeUnrTableBuildRemainderInsert.emplace_rest
   NativeUnrTableBuildRemainderInsert.write_remainder
-  NativeUnrTableBuildRemainderInsert.after_dividend.
+  NativeUnrTableBuildRemainderInsert.after_dividend
+  NativeUnrTableBuildRemainderInsert.value_after_dividend.
