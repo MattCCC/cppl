@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTableIterators NativeUnrTableNaturalInsert NativeUnrTableCompared
   NativeUnrTableRegistrationNext NativeUnrTableRegistrationFlow NativeUnrTablePathMove
   NativeUnrTablePathFind NativeUnrTableValuesDispatch
-  NativeUnrTableStorage NativeUnrTableRouting NativeUnrTableChecking NativeUnrTableDonors.
+  NativeUnrTableStorage NativeUnrTableRouting NativeUnrTableChecking NativeUnrTableDonors NativeUnrTableAllocation.
 From CppL Require NativeUnrTableCallbacks NativeUnrBufferSource NativeUnrTableSubtractLoop NativeCxxLogic NativeUnrTableBirth
   NativeUnrBufferClosed NativeUnrBufferJoin NativeUnrBufferDefinitions NativeUnrAnswering
   NativeKernelLinear NativeKernelLinearValues NativeUnrTablePathCoverage NativeUnrTableBorrowers.
@@ -32,81 +32,83 @@ Local Abbreviation link R p slot := (addresses R p = Some slot).
 Local Abbreviation within := NativeCxxLogic.below.
 (* Pure facts at the receiver. Neither a client step nor a successful
    return of the member occurs in these premises. *)
-Inductive linked (R : heap) (M : NativeCxxLogic.heap) (c : nat) (D : NativeCxxLogic.heap) (m : nat)
+Inductive linked (R : heap) (M : NativeCxxLogic.heap) (c : nat) (D : NativeCxxLogic.heap)
   : command -> Prop :=
 | AtQuery : forall T rs g p id t slot tag k,
     link R p slot -> (id = 132%positive \/ id = 133%positive \/ id = 134%positive) ->
     List.length rs = List.length (cells t) -> map_at T rs g (State M c) p ->
-    table_in D slot tag t -> linked R M c D m (Invoke id [RLoc p] k)
+    table_in D slot tag t -> linked R M c D (Invoke id [RLoc p] k)
 | AtCursor : forall T rs g p id t slot tag k x index,
     link R p slot -> (id = 123%positive \/ id = 124%positive \/ id = 125%positive) ->
     version p = None -> List.length rs = List.length (cells t) -> map_at T rs g (State M c) p ->
-    within m D -> table_in D slot tag t -> index < List.length rs ->
+    table_in D slot tag t -> index < List.length rs ->
     (id = 124%positive -> fetch M x = Some (VIter (stamped g p) index)) ->
-    linked R M c D m (Invoke id [iterator_arg id x (stamped g p) index] k)
+    linked R M c D (Invoke id [iterator_arg id x (stamped g p) index] k)
 | AtNumericFind : forall T g p q v t keys slot tag k,
     link R p slot -> i_order T = None -> i_key T = RInt (KU 32) ->
-    table_in D slot tag t -> keyed_by t keys -> within m D ->
+    table_in D slot tag t -> keyed_by t keys ->
     map_at T (rows t) g (State M c) p -> fetch M q = Some (V_index v) -> fits_index v ->
-    linked R M c D m (Invoke 135 [RLoc p; RLoc q] k)
+    linked R M c D (Invoke 135 [RLoc p; RLoc q] k)
 | AtTypedFind : forall T same rs slot tag t w sign v p n g k,
     link R p slot -> i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
     table_in D slot tag t -> shown same D t rs ->
     (exists keys, map fst rs = map V.enc_key keys /\ every V.key_fits keys) ->
     V.key_fits (w,sign,v) -> fetch M (at_cell n) = Some (enc_typed w sign v) ->
     map_at T rs g (State M c) p ->
-    linked R M c D m (Invoke 135 [RLoc p;RLoc (at_cell n)] k)
+    linked R M c D (Invoke 135 [RLoc p;RLoc (at_cell n)] k)
 | AtNumericInsert : forall T slot tag t keys g p q ix id args raw x k,
-    link R p slot -> natural_table T (stored R M c D m) slot tag t keys ->
+    link R p slot -> i_order T = None -> i_key T = RInt (KU 32) ->
+    table_in D slot tag t -> keyed_by t keys ->
     map_at T (rows t) g (State M c) p -> own_object p ->
     fetch M q = Some (V_index ix) -> fits_index ix ->
     insert_arguments T M id args raw x ->
     coerce kernel_layout conversion_depth (i_value T) raw = Some x ->
-    linked R M c D m (Invoke id (inserting p q args) k)
+    linked R M c D (Invoke id (inserting p q args) k)
 | AtDivision : forall slot tag t dt key p g k,
-    link R p slot -> table_in D slot tag t -> within m D -> (depth t < 2 ^ 28)%Z ->
+    link R p slot -> table_in D slot tag t -> (depth t < 2 ^ 28)%Z ->
     rows t = map division_row dt -> every V.key_fits dt -> V.key_fits key ->
     map_at T_divisions (rows t) g (State M c) p -> own_object p ->
-    linked R M c D m (Invoke 136 (division_args p key) k)
+    linked R M c D (Invoke 136 (division_args p key) k)
 | AtVariable : forall a slot tag t addr idx ix w sign v budget fields k,
-    link R (vars a) slot -> variable_link a M D m slot tag t ->
+    link R (vars a) slot -> table_in D slot tag t ->
+    fetch M (vars a) = Some (map_value T_variables (rows t)) ->
     fetch M (at_cell a) = Some (VObj C_Builder fields) ->
     fetch M (at_cell addr) = Some (enc_typed w sign v) ->
     fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
     variable_budget t budget -> V.key_fits (w,sign,v) ->
-    linked R M c D m (Invoke 137 [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] k)
+    linked R M c D (Invoke 137 [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] k)
 | AtValue : forall a ds L G budget st rs slot tag t w sign v addr idx g x te seq limit k q tg,
     link R (values_field a) slot -> link R (NativeCxxValue.member (at_cell idx) F_terms) q ->
     table_in D q tg te ->
     NativeKernelLinear.builder_at M a ds L G budget st ->
     NativeUnrTablePathCoverage.cache_room limit st -> (Z.of_nat limit <= 3 * 2 ^ 63)%Z ->
     table_in D slot tag t -> values_kept D t rs ->
-    map_at T_values rs g (State M c) (values_field a) -> within m D ->
+    map_at T_values rs g (State M c) (values_field a) ->
     V.key_fits (w,sign,v) -> fetch M (at_cell addr) = Some (enc_typed w sign v) ->
     fetch M (at_cell idx) = Some (enc_expression seq x) -> holds_terms D te seq ->
-    linked R M c D m (Invoke 137 [RLoc (values_field a);RLoc (at_cell addr);RLoc (at_cell idx)] k)
+    linked R M c D (Invoke 137 [RLoc (values_field a);RLoc (at_cell addr);RLoc (at_cell idx)] k)
 | AtErase : forall slot tag t keys g p q ix seq k,
-    link R p slot -> natural_table T_terms (stored R M c D m) slot tag t keys ->
+    link R p slot -> table_in D slot tag t -> keyed_by t keys ->
     map_at T_terms (rows t) g (State M c) p -> own_object p ->
     fetch M q = Some (V_index ix) -> fits_index ix -> rows t = enc_terms seq ->
-    linked R M c D m (Invoke 139 [RLoc p;RLoc q] k)
+    linked R M c D (Invoke 139 [RLoc p;RLoc q] k)
 | AtAddition : forall slot tag t keys g seq a env q s kind cur ret v y acc,
     let p := at_cell a in let scope := with_scaled env s in
     let cont := after_coefficient kind cur scope (fun _ => done CNext) ret in
-    link R p slot -> natural_table T_terms (stored R M c D m) slot tag t keys ->
+    link R p slot -> table_in D slot tag t -> keyed_by t keys ->
     map_at T_terms (rows t) g (State M c) p -> rows t = enc_terms seq -> tabulates seq acc ->
     coefficient_bindings scope p q -> assoc "std::unexpected" env = None -> root s <> a ->
     fetch M q = Some (V_index v) -> fits_index v ->
     fetch M s = Some (V_wide y) -> NativeKernelObjects.fits_wide y ->
-    linked R M c D m (Invoke 138 [RLoc p;RLoc q] cont)
+    linked R M c D (Invoke 138 [RLoc p;RLoc q] cont)
 | AtSubtraction : forall slot tag t keys g seq a env donor kind cur ret v y,
     let p := F.result_terms a in let q := F.variable_field donor in
     let cont := F.after_subscript a env donor kind cur ret in
-    link R p slot -> natural_table T_terms (stored R M c D m) slot tag t keys ->
+    link R p slot -> table_in D slot tag t -> keyed_by t keys ->
     map_at T_terms (rows t) g (State M c) p ->
     rows t = enc_terms seq -> root donor <> a -> fetch M donor = Some (VPair (V_index v) (V_wide y)) ->
     fits_index v -> NativeKernelObjects.fits_wide y ->
-    linked R M c D m (Invoke 138 [RLoc p;RLoc q] cont).
+    linked R M c D (Invoke 138 [RLoc p;RLoc q] cont).
 
 Local Abbreviation site_of R p slot L D m :=
   (Site p slot L (State D m) (calls R) (claims R)).
@@ -115,10 +117,10 @@ Theorem dispatch_linked : forall i init old R sigma own h K M c D m cmd,
   let start := (sigma,Running cmd K (State M c)) in
   let here := at_host i sigma own h cmd K in
   ready i -> reaches drawing reply event count (stepping i) old (begun i init) start ->
-  B.observes i here start -> space R = State D m ->
-  linked R M c D m cmd -> served i R here start.
+  B.observes i here start -> space R = State D m -> within m D ->
+  linked R M c D cmd -> served i R here start.
 Proof.
-  intros i init old R sigma own h K M c D m cmd start here Ready Past View Mem Link.
+  intros i init old R sigma own h K M c D m cmd start here Ready Past View Mem Small Link.
   assert (Client : B.client_at i here start).
   { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
   pose proof (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Client) as Low.
@@ -127,17 +129,17 @@ Proof.
   unfold here,start in *. clear here start.
   destruct Link as
     [T rs g p id t slot tag k Addr Id Size Map Table
-    |T rs g p id t slot tag k x index Addr Id Plain Size Map Below Table Valid It
-    |T g p q v t keys slot tag k Addr Order Key Table Keys Small Map Got Fit
+    |T rs g p id t slot tag k x index Addr Id Plain Size Map Table Valid It
+    |T g p q v t keys slot tag k Addr Order Key Table Keys Map Got Fit
     |T same rs slot tag t w sign v p n g k Addr Order Key Table Shown Keys Fit Got Map
-    |T slot tag t keys g p q ix id args raw x k Addr Table Map Object Got Fit Args Coerce
-    |slot tag t dt key p g k Addr Table Small Depth Rows Keys Fit Map Object
-    |a slot tag t addr idx ix w sign v budget fields k Addr Table Obj Key Index Fit Limit Valid
+    |T slot tag t keys g p q ix id args raw x k Addr Order Key Tabled Keys Map Object Got Fit Args Coerce
+    |slot tag t dt key p g k Addr Table Depth Rows Keys Fit Map Object
+    |a slot tag t addr idx ix w sign v budget fields k Addr Tabled Read Obj Key Index Fit Limit Valid
     |a ds L G budget st rs slot tag t w sign v addr idx g x te seq limit k q tg Addr Terms
-        Physical Builder Room Bound Table Kept Map Small Fit Key Expr Held
-    |slot tag t keys g p q ix seq k Addr Table Map Object Got Fit Rows
-    |slot tag t keys g seq a env q s kind cur ret v y acc p scope cont Addr Table Map Rows Tab Bind Std Other Got Fit Scaled FitY
-    |slot tag t keys g seq a env donor kind cur ret v y p q cont Addr Table Map Rows Other Pair Fit FitY].
+        Physical Builder Room Bound Table Kept Map Fit Key Expr Held
+    |slot tag t keys g p q ix seq k Addr Tabled Keys Map Object Got Fit Rows
+    |slot tag t keys g seq a env q s kind cur ret v y acc p scope cont Addr Tabled Keys Map Rows Tab Bind Std Other Got Fit Scaled FitY
+    |slot tag t keys g seq a env donor kind cur ret v y p q cont Addr Tabled Keys Map Rows Other Pair Fit FitY].
   - exists (site_of R p slot (src own h) D m). split.
     + destruct Id as [-> | [-> | ->]];cbn [locate snd target locals];now rewrite Addr,Mem.
     + split;[|intros Test;destruct Id as [-> | [-> | ->]];discriminate].
@@ -155,7 +157,7 @@ Proof.
     + split;[|intros Test;destruct Id as [-> | [-> | ->]];discriminate].
       apply P.immediate;[destruct Id as [-> | [-> | ->]];reflexivity|].
       exact (A.iterator_progress i sigma T rs g p M c id t slot tag (src own h) D m (calls R)
-        (claims R) k K own h x index node Id Size Map Below Table Nth It View).
+        (claims R) k K own h x index node Id Size Map Small Table Nth It View).
   - exists (site_of R p slot (src own h) D m). split.
     + cbn [locate snd target locals]. now rewrite Addr,Mem.
     + split;[|intros Test;discriminate]. apply P.immediate;[reflexivity|].
@@ -167,7 +169,8 @@ Proof.
       exact (A.typed_progress i T same rs (src own h) M c D m (calls R) (claims R)
         slot tag t w sign v p n g sigma own h k K Order Key Table Shown Keys Fit Got Map View).
   - pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
-    pose proof (proj1 Table) as Order.
+    assert (Table : natural_table T (stored R M c D m) slot tag t keys)
+      by exact (conj Order (conj Key (conj Tabled (conj Keys Small)))).
     exists (site_of R p slot (State M c) D m). split.
     + destruct Args;cbn [inserting locate snd target locals];rewrite Same,Addr,Mem;try reflexivity.
       destruct a as [a [v|] [|j rest]];try reflexivity.
@@ -183,7 +186,8 @@ Proof.
     + split;[|intros Test;discriminate].
       exact (P.division_progress i M c D m (calls R) (claims R) slot tag t dt key M c p g
         sigma k K own h init old Ready View Past Table Small Depth Rows Keys Fit Map Object).
-  - exists (site_of R (vars a) slot (src own h) D m). split.
+  - assert (Table : variable_link a M D m slot tag t) by exact (conj Tabled (conj Small Read)).
+    exists (site_of R (vars a) slot (src own h) D m). split.
     + cbn [locate snd target locals]. now rewrite Addr,Mem.
     + split;[|intros Test;discriminate].
       exact (P.variables_progress i sigma own h k K M c a (src own h) D m (calls R) (claims R)
@@ -198,12 +202,12 @@ Proof.
         w sign v addr idx g x te seq sigma own h k K limit init old Builder Room Bound Table Kept
         Map Small Fit Key Expr Held Ready View Past).
   - apply (NativeUnrTableBorrowers.term_served i R sigma own h k K M c D m slot tag t keys g p q ix true
-      Addr Mem Table Map Object Got Fit (fun _ => terms_inert (actual i) t seq Rows) View).
+      Addr Mem (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map Object Got Fit (fun _ => terms_inert (actual i) t seq Rows) View).
     intros Test. discriminate.
   - exact (NativeUnrTableBorrowers.addition_served i R sigma own h K M c D m slot tag t keys g seq
-      a env q s kind cur ret v y acc Addr Mem Table Map Rows Tab Bind Std Other Got Fit Scaled FitY View).
+      a env q s kind cur ret v y acc Addr Mem (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map Rows Tab Bind Std Other Got Fit Scaled FitY View).
   - exact (NativeUnrTableBorrowers.subtraction_served i R sigma own h K M c D m slot tag t keys g seq
-      a env donor kind cur ret v y Addr Mem Table Map Rows Other Pair Fit FitY View).
+      a env donor kind cur ret v y Addr Mem (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map Rows Other Pair Fit FitY View).
 Qed.
 Local Abbreviation reached i pi sigma d :=
   (reaches drawing reply event count (stepping i) pi (begun i sigma) d).
@@ -242,7 +246,7 @@ Definition attached i R cmd s :=
   match cmd with
   | Invoke id _ _ =>
       table_member id = true -> NativeUnrBufferDefinitions.checking i ->
-      linked R (memory s) (next s) (memory (space R)) (next (space R)) cmd
+      linked R (memory s) (next s) (memory (space R)) cmd
   | Load q f => forall z l x ds k,
       fetch (memory s) q = Some z -> expression_load q z = Some (l,x) ->
       f z = Acquire ds k -> own_copy R s l x ds
@@ -270,9 +274,10 @@ Proof.
   pose proof (All i sigma Ready pi es r b s u tau (Invoke j args k) K own h
     Run Past View Id Check) as Link.
   destruct (src own h) as [M c] eqn:Client.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (space (fst r)) as [D m] eqn:Heap.
   cbn [memory next] in Link.
-  exact (dispatch_linked i sigma pi (fst r) tau own h K M c D m _ Ready Past View Heap Link).
+  exact (dispatch_linked i sigma pi (fst r) tau own h K M c D m _ Ready Past View Heap Small Link).
 Qed.
 Theorem receiver_loads : receivers -> loaded_owners.
 Proof.

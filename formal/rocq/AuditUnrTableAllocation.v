@@ -1,0 +1,27 @@
+From CppL Require NativeUnrTableAllocation.
+Print Assumptions NativeUnrTableAllocation.cell_gone
+  NativeUnrTableAllocation.tree_gone
+  NativeUnrTableAllocation.values_gone
+  NativeUnrTableAllocation.reclaimed
+  NativeUnrTableAllocation.installed
+  NativeUnrTableAllocation.fresh_cells
+  NativeUnrTableAllocation.moved_cells
+  NativeUnrTableAllocation.numbered_event
+  NativeUnrTableAllocation.evaluated
+  NativeUnrTableAllocation.copy_cells
+  NativeUnrTableAllocation.numbered_donor
+  NativeUnrTableAllocation.prepared_cells
+  NativeUnrTableAllocation.assigned_site
+  NativeUnrTableAllocation.numbered_callback
+  NativeUnrTableAllocation.numbered_relay
+  NativeUnrTableAllocation.cursor_step
+  NativeUnrTableAllocation.numbered_receive
+  NativeUnrTableAllocation.segment_cells
+  NativeUnrTableAllocation.write_cells
+  NativeUnrTableAllocation.forward_cells
+  NativeUnrTableAllocation.loan_cells
+  NativeUnrTableAllocation.table_cells
+  NativeUnrTableAllocation.selected_cells
+  NativeUnrTableAllocation.committed_cells
+  NativeUnrTableAllocation.named_step
+  NativeUnrTableAllocation.numbered_run.

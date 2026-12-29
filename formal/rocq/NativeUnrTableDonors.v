@@ -6,7 +6,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxSemantics Nati
   NativeUnrPlatforms NativeUnrScope NativeUnrAnswering NativeUnrBufferJoin NativeUnrBufferMachine
   NativeUnrTableMachine NativeUnrTablePicks NativeUnrTableProjection NativeUnrTableTree NativeUnrTableSites
   NativeUnrTableAgreement NativeUnrTableStored NativeUnrTableCompared NativeUnrTableStorage
-  NativeUnrTableRouting NativeUnrTableChecking.
+  NativeUnrTableRouting NativeUnrTableChecking NativeUnrTableAllocation.
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeUnrTableMembers NativeUnrBufferSource NativeUnrTableCopyRun.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -244,7 +244,6 @@ Proof.
 Qed.
 
 Definition own_copy r src l x ds :=
-  NativeCxxLogic.below (next (space r)) (memory (space r)) /\
   exists rows, fetch (memory src) l = Some (enc_expression rows x) /\
     owner r src l rows /\ rows <> [] /\
     ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rows).
@@ -266,8 +265,9 @@ Proof.
   intros Sites i sigma Ready pi es r d b s a rs u n tau q f K own h z l x ds k E
     Run Read Value Call Past Base.
   destruct (Sites i sigma Ready pi es r d b s a rs u n tau q f K own h z l x ds k
-    Run Read Value Call Past Base) as (Low & rows & Source & Held & Present & Ask).
-  exact (located_donor _ _ _ _ _ _ (run_shape _ _ _ _ _ Run) Low Source Held Present Ask).
+    Run Read Value Call Past Base) as (rows & Source & Held & Present & Ask).
+  exact (located_donor _ _ _ _ _ _ (run_shape _ _ _ _ _ Run)
+    (proj2 (numbered_run _ _ _ _ _ Run)) Source Held Present Ask).
 Qed.
 
 Theorem from_owners : member_sites -> loaded_owners -> m7 host.
