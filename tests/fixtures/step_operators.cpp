@@ -28,23 +28,31 @@ struct Meter {
     }
 };
 
-verified unsigned earlier() ensures (result == 0u) {
+verified unsigned earlier()
+    ensures (result == 0u)
+{
     Meter m;
     return m++.value;
 }
 
-verified unsigned later() ensures (result == 1u) {
+verified unsigned later()
+    ensures (result == 1u)
+{
     Meter m;
     m++;
     return m.value;
 }
 
-verified unsigned previous() ensures (result == 8u) {
+verified unsigned previous()
+    ensures (result == 8u)
+{
     Meter m{8u};
     return m--;
 }
 
-verified unsigned prefix() ensures (result == 2u) {
+verified unsigned prefix()
+    ensures (result == 2u)
+{
     Meter m;
     ++m;
     return ++m;

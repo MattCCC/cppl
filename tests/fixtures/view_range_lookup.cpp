@@ -2,7 +2,9 @@
 #include <span>
 
 namespace app {
-pure bool valid_range(unsigned n) { return n != 0u; }
+pure bool valid_range(unsigned n) {
+    return n != 0u;
+}
 }
 using app::valid_range;
 

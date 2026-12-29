@@ -55,9 +55,8 @@ verified void observe(Owner p)
 int main() {
     observe({});
     observe(std::make_unique<unsigned>(7u));
-    return guarded({}) != 7u || guarded(std::make_unique<unsigned>(19u)) != 19u ||
-           !repeated({}) || !repeated(std::make_unique<unsigned>(73u)) ||
-           fallback({}, 6u) != 6u || fallback(std::make_unique<unsigned>(9u), 5u) != 9u ||
-           paired({}, std::make_unique<unsigned>(11u)) != 0u ||
+    return guarded({}) != 7u || guarded(std::make_unique<unsigned>(19u)) != 19u || !repeated({}) ||
+           !repeated(std::make_unique<unsigned>(73u)) || fallback({}, 6u) != 6u ||
+           fallback(std::make_unique<unsigned>(9u), 5u) != 9u || paired({}, std::make_unique<unsigned>(11u)) != 0u ||
            paired(std::make_unique<unsigned>(4u), std::make_unique<unsigned>(8u)) != 12u;
 }

@@ -35,8 +35,8 @@ verified unsigned true_initialized_after_address(unsigned y)
 }
 
 int main() {
-    return true_ordered_writes(true) == 123u && true_ordered_writes(false) == 456u &&
-                   true_evaluated_operands() == 2u && true_initialized_after_address(8u) == 8u
+    return true_ordered_writes(true) == 123u && true_ordered_writes(false) == 456u && true_evaluated_operands() == 2u &&
+                   true_initialized_after_address(8u) == 8u
                ? 0
                : 1;
 }

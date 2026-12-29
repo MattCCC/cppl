@@ -70,9 +70,8 @@ int main() {
     unsigned uninitialized[4];
     unsigned initialized[4]{};
     char raw[4];
-    return prefix(uninitialized, 4) != 4 || suffix(uninitialized, 4) != 0 ||
-           suffix(uninitialized, 0) != 4 || prefix({}, 0) != 0 || suffix({}, 0) != 0 ||
-           shortened({raw, 4}, 4) != 0 || shortened({}, 0) != 0 || twice({raw, 4}) != 2 ||
-           next_character("ab") != 'b' || forward_range(uninitialized) != 4 ||
+    return prefix(uninitialized, 4) != 4 || suffix(uninitialized, 4) != 0 || suffix(uninitialized, 0) != 4 ||
+           prefix({}, 0) != 0 || suffix({}, 0) != 0 || shortened({raw, 4}, 4) != 0 || shortened({}, 0) != 0 ||
+           twice({raw, 4}) != 2 || next_character("ab") != 'b' || forward_range(uninitialized) != 4 ||
            from_read(initialized) != 4 || from_write(uninitialized) != 4;
 }

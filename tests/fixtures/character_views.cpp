@@ -35,6 +35,6 @@ verified std::size_t length_only(View text)
 
 int main() {
     const View part("xy\0z", 4);
-    return first_character(part) != 'x' || read_at(part, 2) != '\0' || read_at(part, 3) != 'z' ||
-           !repeated(part, 1) || length_only({}) != 0;
+    return first_character(part) != 'x' || read_at(part, 2) != '\0' || read_at(part, 3) != 'z' || !repeated(part, 1) ||
+           length_only({}) != 0;
 }

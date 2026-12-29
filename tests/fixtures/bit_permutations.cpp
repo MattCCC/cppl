@@ -11,8 +11,8 @@ verified bool directions()
     ensures (result)
 {
     const unsigned char byte = 129;
-    return std::rotl(byte, -1) == 192 && std::rotr(2147483648u, -33) == 1u &&
-           std::rotl(9u, -2147483647 - 1) == 9u && std::rotr(1ull, 65) == 9223372036854775808ull;
+    return std::rotl(byte, -1) == 192 && std::rotr(2147483648u, -33) == 1u && std::rotl(9u, -2147483647 - 1) == 9u &&
+           std::rotr(1ull, 65) == 9223372036854775808ull;
 }
 
 verified bool byte_order()
@@ -20,8 +20,8 @@ verified bool byte_order()
 {
     const unsigned short pair = 4660;
     const unsigned char byte = 17;
-    return std::byteswap(pair) == 13330 && std::byteswap(byte) == byte &&
-           std::byteswap(-2147483647 - 1) == 128 && std::byteswap(128) == -2147483647 - 1;
+    return std::byteswap(pair) == 13330 && std::byteswap(byte) == byte && std::byteswap(-2147483647 - 1) == 128 &&
+           std::byteswap(128) == -2147483647 - 1;
 }
 
 verified bool powers()

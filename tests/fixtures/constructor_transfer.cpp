@@ -5,18 +5,20 @@ struct Ticket {
 
     verified explicit Ticket(unsigned x)
         ensures (code == x && stamp == 1u)
-        : code(x), stamp(1u) {}
+        : code(x), stamp(1u)
+    {}
 
     verified Ticket(const Ticket& source)
         expects (source.code < 20u)
         ensures (code == source.code + 1u && stamp == 0u)
-        : code(source.code + 1u), stamp(0u) {}
+        : code(source.code + 1u), stamp(0u)
+    {}
 
     verified Ticket(Ticket&& source)
         expects (source.code < 20u)
-        ensures (code == old(source.code) && stamp == old(source.stamp) &&
-                 source.code == 0u && source.stamp == 7u)
-        : code(source.code), stamp(source.stamp) {
+        ensures (code == old(source.code) && stamp == old(source.stamp) && source.code == 0u && source.stamp == 7u)
+        : code(source.code), stamp(source.stamp)
+    {
         source.code = 0u;
         source.stamp = 7u;
     }

@@ -54,8 +54,8 @@ verified bool distinct_objects()
 }
 
 int main() {
-    return element() == 12u && displaced() == 16u && last() == 9u && end_position() && distance() == -2 &&
-                   ordering() && !distinct_objects()
+    return element() == 12u && displaced() == 16u && last() == 9u && end_position() && distance() == -2 && ordering() &&
+                   !distinct_objects()
                ? 0
                : 1;
 }

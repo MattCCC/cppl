@@ -91,8 +91,7 @@ verified void set_last(std::span<unsigned> s)
 int main() {
     unsigned a[]{4u, 3u};
     set_last(a);
-    return inserted() != 12 || wrote() != 7 || alias() != 9 || !same_last({5, 6}) ||
-           fixed_array() != 8 || first_character("x") != 'x' || terminator("") != 0 ||
-           terminator("abc") != 0 || changed() != 0 || borrowed("ab") != 'b' ||
-           first_element(a) != 4 || a[1] != 42;
+    return inserted() != 12 || wrote() != 7 || alias() != 9 || !same_last({5, 6}) || fixed_array() != 8 ||
+           first_character("x") != 'x' || terminator("") != 0 || terminator("abc") != 0 || changed() != 0 ||
+           borrowed("ab") != 'b' || first_element(a) != 4 || a[1] != 42;
 }

@@ -34,24 +34,32 @@ struct Total {
     }
 };
 
-verified unsigned compound() ensures (result == 6u) {
+verified unsigned compound()
+    ensures (result == 6u)
+{
     Total t;
     t += 6u;
     return t.value;
 }
 
-verified unsigned after_steps() ensures (result == 15u) {
+verified unsigned after_steps()
+    ensures (result == 15u)
+{
     Total t;
     t.add(3u).scale(4u).add(3u);
     return t.value;
 }
 
-verified unsigned projected() ensures (result == 12u) {
+verified unsigned projected()
+    ensures (result == 12u)
+{
     Total t;
     return t.add(3u).scale(4u).value;
 }
 
-verified unsigned prefixed() ensures (result == 1u) {
+verified unsigned prefixed()
+    ensures (result == 1u)
+{
     Total t;
     return (++t).value;
 }

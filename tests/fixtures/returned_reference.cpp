@@ -38,8 +38,8 @@ verified unsigned copy()
 
 int main() {
     unsigned local = 6u;
-    return &identity(local) == &local && &checked(local) == &local && observe(local) == local &&
-                   follows() == 12u && copy() == 5u
+    return &identity(local) == &local && &checked(local) == &local && observe(local) == local && follows() == 12u &&
+                   copy() == 5u
                ? 0
                : 1;
 }
