@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableBuildLiteral.
+Print Assumptions NativeUnrTableBuildLiteral.known_site
+  NativeUnrTableBuildLiteral.enter_literal
+  NativeUnrTableBuildLiteral.literal_invocation
+  NativeUnrTableBuildLiteral.check_literal
+  NativeUnrTableBuildLiteral.divisor_checked_site
+  NativeUnrTableBuildLiteral.divisor_rejected
+  NativeUnrTableBuildLiteral.received_expression.

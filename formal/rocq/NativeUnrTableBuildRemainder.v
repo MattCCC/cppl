@@ -86,39 +86,42 @@ Proof.
   rewrite At in Site. injection Site as <-. now exists tail.
 Qed.
 
+Tactic Notation "reject_operand" constr(name) integer(count) :=
+  let msg := fresh "text" in let marks := fresh "marks" in
+  let Plain := fresh "Plain" in let Outside := fresh "Outside" in
+  intros * (? & msg & _ & ->);
+  expose_source; apply pass_begin; cbn [born memory next];
+  expose_source; eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|];
+  remember NativeUnrRun.kernel_marks as marks eqn:Marks;
+  assert (Plain : NativeUnrMarks.declared_class marks division_scope name = None)
+    by (subst; vm_compute; reflexivity);
+  assert (Outside : NativeUnrMarks.table_here marks division_scope (EId name []) = false)
+    by (subst; vm_compute; reflexivity);
+  expose_source;
+  lazymatch goal with |- context [NativeUnrSource.object_class ?m ?sc ?env ?e] =>
+    change (NativeUnrSource.object_class m sc env e)
+      with (NativeUnrMarks.declared_class m sc name)
+  end;
+  rewrite Plain; expose_source; rewrite Outside; subst marks;
+  expose_source; eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|];
+  expose_source; eapply pass_part; [apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|];
+  expose_source; eapply pass_load;
+    [exact (NativeCxxLogic.fetch_here_at _ _ _ [PError] _)|reflexivity|reflexivity|];
+  destruct msg;
+  [expose_source; do count apply pass_leave; apply resting
+  |unfold rejection_cost, rejected_type, rejection_clock; cbn [owns_storage orb];
+   expose_source; apply pass_acquire; cbn [tick next memory];
+   lazymatch goal with |- context [serve ?env _ _ _] => destruct (serve env _ _ _) end;
+   [do count apply pass_drop; apply resting
+   |expose_source; do count apply pass_leave; apply resting]].
+
 Lemma rest_rejected : forall E a p n d cl tail f M K err,
   core_error err ->
   passage E (rejection_cost f err)
     (Running (remainder_callback a p n d (dividend_prefix tail) (quotient_result false err))
       (Automatic d :: K) (State ((d,cl) :: M) f))
     (ends (finish_quotient n) K (State M (rejection_clock f err)) (rejected_type E f err)).
-Proof.
-  intros * (kind & msg & _ & ->).
-  expose_source. apply pass_begin. cbn [born memory next].
-  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  remember NativeUnrRun.kernel_marks as marks eqn:Marks.
-  assert (Plain : NativeUnrMarks.declared_class marks division_scope "rest" = None)
-    by (subst; vm_compute; reflexivity).
-  assert (Outside : NativeUnrMarks.table_here marks division_scope (EId "rest" []) = false)
-    by (subst; vm_compute; reflexivity).
-  expose_source.
-  lazymatch goal with |- context [NativeUnrSource.object_class ?m ?sc ?env ?e] =>
-    change (NativeUnrSource.object_class m sc env e)
-      with (NativeUnrMarks.declared_class m sc "rest")
-  end.
-  rewrite Plain. expose_source. rewrite Outside. subst marks.
-  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  expose_source. eapply pass_part; [apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|].
-  expose_source. eapply pass_load;
-    [exact (NativeCxxLogic.fetch_here_at _ _ _ [PError] _)|reflexivity|reflexivity|].
-  destruct msg.
-  { expose_source. apply pass_leave,pass_leave. apply resting. }
-  unfold rejection_cost, rejected_type, rejection_clock. cbn [owns_storage orb].
-  expose_source. apply pass_acquire. cbn [tick next memory].
-  destruct (serve E _ _ _).
-  - apply pass_drop,pass_drop. apply resting.
-  - expose_source. apply pass_leave,pass_leave. apply resting.
-Qed.
+Proof. reject_operand "rest" 2. Qed.
 
 Definition rest_env a p n d f :=
   ("rest",LObj (RExp (RInt (KU 32)) (RClass C_CoreError)) (at_cell f)) :: quotient_env a p n d.

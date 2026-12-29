@@ -67,7 +67,7 @@ Local Abbreviation dividend_heap N d f ix iy :=
   (quotient_store (quotient_store N d (V_index ix)) f (V_index iy)).
 Local Abbreviation dividend_stack n d f k K :=
   (Automatic f :: Automatic d :: quotient_stack n k K).
-From CppL Require NativeKernelLiteral NativeKernelPredicates.
+From CppL Require NativeKernelLiteral NativeKernelPredicates NativeUnrTableIndexGuard.
 From CppL Require Import NativeUnrTableBuildWrapTools.
 Local Opaque NativeUnrMarks.table_here NativeUnrMarks.declared_class NativeUnrMarks.table_entry
   NativeUnrMarks.given_here NativeUnrMarks.iterator_here NativeCxxInteger.convert.
@@ -223,15 +223,10 @@ Proof.
   expose_source. eapply two_inputs with (v:=RLoc (NativeCxxValue.member q F_type)) (w:=RLoc (NativeCxxValue.member p F_type)).
   2: { intros k F. apply resting. }
   1: { intros k F. expose_source.
-    refine (crossing _ _ (Action Access) _ _ _ _ _ _);
-      [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity|].
+    apply NativeUnrTableIndexGuard.pass_remember.
     expose_source. rewrite Mark. expose_source.
     do 2 (eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-    refine (crossing _ _ (Action Access) _ _ _ _ _ _);
-      [split; [reflexivity|intros; exact (conj I eq_refl)]
-      |intros; cbn [step NativeUnrMachine.perform];
-       rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl); reflexivity
-      |apply resting]. }
+    apply NativeUnrTableIndexGuard.pass_unchanged; [reflexivity|apply resting]. }
   expose_source. eapply pass_inside_load; [exact Literal|reflexivity| |].
   { unfold q,literal_at,second_operand,NativeCxxValue.member,extend. cbn [NativeCxxValue.path].
     destruct (NativeCxxValue.path p);discriminate. }

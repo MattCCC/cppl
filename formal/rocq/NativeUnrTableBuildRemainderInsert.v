@@ -100,33 +100,7 @@ Lemma dividend_rejected : forall E a p n d f cl r tail b M K err,
     (Running (Begin (operand_box false err) (dividend_tail a p n d f (division_expression_tail tail)))
       (Automatic f :: Automatic d :: K) (State ((f,r) :: (d,cl) :: M) b))
     (ends (finish_quotient n) K (State M (rejection_clock b err)) (rejected_type E b err)).
-Proof.
-  intros * (kind & msg & _ & ->).
-  expose_source. apply pass_begin. cbn [born memory next].
-  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  remember NativeUnrRun.kernel_marks as marks eqn:Marks.
-  assert (Plain : NativeUnrMarks.declared_class marks division_scope "dividend" = None)
-    by (subst; vm_compute; reflexivity).
-  assert (Outside : NativeUnrMarks.table_here marks division_scope (EId "dividend" []) = false)
-    by (subst; vm_compute; reflexivity).
-  expose_source.
-  lazymatch goal with |- context [NativeUnrSource.object_class ?m ?sc ?env ?e] =>
-    change (NativeUnrSource.object_class m sc env e)
-      with (NativeUnrMarks.declared_class m sc "dividend")
-  end.
-  rewrite Plain. expose_source. rewrite Outside. subst marks.
-  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  expose_source. eapply pass_part; [apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|].
-  expose_source. eapply pass_load;
-    [exact (NativeCxxLogic.fetch_here_at _ _ _ [PError] _)|reflexivity|reflexivity|].
-  destruct msg.
-  { expose_source. do 3 apply pass_leave. apply resting. }
-  unfold rejection_cost, rejected_type, rejection_clock. cbn [owns_storage orb].
-  expose_source. apply pass_acquire. cbn [tick next memory].
-  destruct (serve E _ _ _).
-  - do 3 apply pass_drop. apply resting.
-  - expose_source. do 3 apply pass_leave. apply resting.
-Qed.
+Proof. reject_operand "dividend" 3. Qed.
 
 Definition remainder_env a p n d f b :=
   ("remainder",LObj (RClass C_Expression) (at_cell (S (S b)))) ::
