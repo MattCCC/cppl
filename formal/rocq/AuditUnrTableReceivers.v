@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableReceivers.
+Print Assumptions NativeUnrTableReceivers.dispatch_linked
+  NativeUnrTableReceivers.observed_prefix
+  NativeUnrTableReceivers.running_source
+  NativeUnrTableReceivers.receiver_members
+  NativeUnrTableReceivers.receiver_loads
+  NativeUnrTableReceivers.from_receivers.
