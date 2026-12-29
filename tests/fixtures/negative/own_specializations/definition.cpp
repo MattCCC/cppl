@@ -1,8 +1,8 @@
 // SPEC: STDMODEL-001
-// `<utility>` declares `std::array` and defines no such class. One the program
+// `<tuple>` declares `std::array` and defines no such class. One the program
 // defines under the declaration is the program's.
 #include <cstddef>
-#include <utility>
+#include <tuple>
 
 template <class T, std::size_t N> struct std::array {
     T elements[N];
