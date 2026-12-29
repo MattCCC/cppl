@@ -581,7 +581,7 @@ Proof.
     exact (conj (eq_trans CD Field) (conj (CX _ _ _ _ _ Cache) (CR _ _ _ _ _ Range))).
 Qed.
 
-Definition selected_term i origin first own K n a term ty f key d ret w s poly
+Definition selected_term i origin first own K opening n a term ty f key d ret w s poly
     ds limits G budget prior slot gen cq gq A method part xc xg rc rg :=
   exists plan prefix sigma h M c j g rs route St fs cf ts B tree dt,
     let N := expression_cells M d w s poly g rs 0 in
@@ -591,6 +591,7 @@ Definition selected_term i origin first own K n a term ty f key d ret w s poly
     let point := at_host i sigma own h cmd K in
     let close := variable_completed i site [] (turn (actual i)) site own h k K a N c ds limits G
       budget St prior w s (fst poly) j fs cf ts rs in
+    NativeKernelLinearMembers.moved a opening M /\ factor_position d poly prior j rs route St /\
     followed first prefix point /\ through_call i origin (table_reply i plan) prefix site /\
     client_at i point site /\ S d < c /\ NativeCxxLogic.below d M /\
     NativeKernelLinear.builder_at M a ds limits G budget St /\
@@ -631,7 +632,7 @@ Definition selected_value i origin first own k K M n a term ty ds limits G r St 
     poly = Normalize.read w s v /\ fst poly <> [] /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinear.builder_at L a ds limits G budget St /\
     fetch L (at_cell key) = Some (enc_typed w s v) /\ fetch L (at_cell f) = Some (norm_value v) /\
-    selected_term i origin first own F n a term ty f key d (prepared_exit n) w s poly
+    selected_term i origin first own F L n a term ty f key d (prepared_exit n) w s poly
       ds limits G budget St slot gen cq gq A method part xc xg rc rg.
 Theorem value_selected : forall i sigma own h k K M n a term ty ds limits G r St x w s
     D m slot gen vt B cq gq tree A method part X mx xc xg xt C mc rc rg ct extra,
@@ -660,13 +661,14 @@ Proof.
   destruct Waiting as (budget & N & f & v & poly & d & Level & Took & Early & Later & KeyBound &
     VFit & Norm & Miss & OK & Read & Nonempty & Poly & Model & Key & Got &
     plan & prefix & tau & held & L & c & j & g & rs & route & U & fs & cf & ts & B' & t & dt &
-    Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Parts & TypeL & Far & TableRS & Item & Different & Nested).
+    MovedL & Route & Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Parts & TypeL & Far & TableRS & Item & Different & Nested).
   exists budget,N,f,v,poly,d.
   split; [exact Level|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
   split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Miss|].
   split; [exact OK|]. split; [exact Read|]. split; [exact Nonempty|]. split; [exact Poly|].
   split; [exact Model|]. split; [exact Key|]. split; [exact Got|].
   exists plan,prefix,tau,held,L,c,j,g,rs,route,U,fs,cf,ts,B',t,dt.
+  split; [exact MovedL|]. split; [exact Route|].
   split; [exact Follow|]. split; [exact Run|]. split; [exact Seen|]. split; [exact Late|].
   split; [exact Below|]. split; [exact Built|]. split; [exact Before|]. split; [exact Past|].
   split; [exact Position|]. split; [exact TypeL|]. split; [exact Far|]. split; [exact TableRS|].

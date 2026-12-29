@@ -103,7 +103,9 @@ Theorem run_loop : forall i origin first own K n a term ty f key d ret w s poly
   client_at i point site ->
   passage (actual i) [] (Running cmd K (State N c)) (Running call K (State N b)) ->
   recursive_factor i origin first own K n a term ty f key d ret w s poly ds limits G budget prior
-    slot gen cq gq A method part xc xg rc rg \/
+    slot gen cq gq A method part xc xg rc rg M
+    (fun pos _ turn _ => j <= pos /\ exists left,
+       List.length (fst poly) = S pos + left /\ turn = Some (term_locations d (S pos) left)) \/
   (exists Q, NativeKernelLinearMembers.moved a M Q /\ NativeCxxLogic.below d Q /\
     NativeKernelLinear.level_at Q a budget /\
     exists policy tau tag ys status,
@@ -136,7 +138,10 @@ Proof.
     Ow Fit Below Builder Account Past Read Poly Pos Ty Away OK Vars Table Low Div Cache Ranges
     Natural Held Prior Run At Text)
     as [Pending|(Q & Moved & Bound & Level & policy & tau & tag & ys & status & Exit & Bad & Done)].
-  { now left. }
+  { left. destruct Pending as (u & pre & rho & last & L & b' & pos & tag & ys & turn' & V &
+      parts & coef & terms & C' & t & dt & Change & (-> & _ & -> & _) & Rest).
+    exists u,pre,rho,last,L,b',j,tag,ys,route,V,parts,coef,terms,C',t,dt.
+    split; [exact Change|]. split; [split; [lia|exists remaining;now split]|exact Rest]. }
   assert (Case : status = Normal CNext \/ status <> Normal CNext)
     by (destruct status as [u|e]; [destruct u|];first [now left|right;discriminate]).
   destruct Case as [->|Fail].
@@ -178,6 +183,9 @@ Proof.
       Ow Fit Bound New Account Progress Read Poly ltac:(lia) Pos' Ty' Away OK Vars' Table' Low' Div'
       Cache' Ranges' Header Kept (ex_intro _ events (conj Walk Price)) Through End Next)
       as [Pending|(Z & [cl Eq] & Rest)].
-    + now left.
+    + left. destruct Pending as (u & pre & rho & entry & V & b' & pos & ver & out & turn' & W &
+        parts & coef & terms & C0 & t0 & dt & [cl ->] & [Order Place] & More).
+      exists u,pre,rho,entry,(update a cl Q),b',pos,ver,out,turn',W,parts,coef,terms,C0,t0,dt.
+      split; [now apply NativeKernelLinearMembers.moved_step|]. split; [split; [lia|exact Place]|exact More].
     + right. exists Z. split; [rewrite Eq;now apply NativeKernelLinearMembers.moved_step|exact Rest].
 Qed.

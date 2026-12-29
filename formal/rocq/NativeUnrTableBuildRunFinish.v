@@ -79,9 +79,7 @@ Local Abbreviation progress_at ds L G prior w s ms :=
 
 (* The returned expression has its own nodes. All four Builder tables can
    have changed during the evaluation of a monomial. *)
-Definition value_result_with (post : value -> Linear.state -> Prop) i own origin first k K M n a ds limits G r prior slot gen cq gq xc xg rc rg :=
-  exists policy tau R c result,
-    value_replied i policy own origin first tau k K R c result /\
+Definition value_state (post : value -> Linear.state -> Prop) M n a ds limits G r prior slot gen cq gq xc xg rc rg R c result :=
     n <= c /\ NativeKernelLinearMembers.moved a M R /\ NativeKernelLinear.level_at R a r /\
     (early_value result \/ (exists e, result = Thrown e) \/
       exists rs z full dc fresh U D m vt B tree X mx xt C mc ct,
@@ -93,6 +91,11 @@ Definition value_result_with (post : value -> Linear.state -> Prop) i own origin
         NativeCxxLogic.below (next B) (memory B) /\
         fetch R (divisions_field a) = Some (map_value T_divisions (rows tree)) /\
         cache_link a R X mx xc xg xt /\ range_link a R C mc rc rg ct).
+
+Definition value_result_with (post : value -> Linear.state -> Prop) i own origin first k K M n a ds limits G r prior slot gen cq gq xc xg rc rg :=
+  exists policy tau R c result,
+    value_replied i policy own origin first tau k K R c result /\
+    value_state post M n a ds limits G r prior slot gen cq gq xc xg rc rg R c result.
 
 Definition value_result := value_result_with (fun _ _ => True).
 
@@ -237,7 +240,7 @@ Theorem finish_terms_with : forall (post : value -> Linear.state -> Prop) i own 
   let key := key_cell v f in let L := local_heap a N n f w s v in
   let env := prepared_env a term ty n f key in let ret := prepared_exit n in
   let F := local_stack n f v k K in
-  owed i -> fit (environment i) -> a < n -> S (S n) <= f -> count origin = n ->
+  owed i -> fit (environment i) -> a < n -> S (S n) <= f -> n <= count origin ->
   NativeKernelLinear.builder_at M a ds limits G (S r) prior ->
   took_level a M (S r) N ->
   NativeKernelLinearMembers.moved a L H -> NativeCxxLogic.below d H ->
@@ -292,7 +295,7 @@ Proof.
       intros _; split; [exact Bounded|]; split; [exact Norm|];
       now apply NativeKernelLinearTranslation.same_equiv))
     as (policy & tau & Q & c & status & Later' & Exit & Step & Saved).
-  rewrite Time in Later'.
+  apply (Nat.le_trans _ _ _ Time) in Later'.
   assert (Change : NativeKernelLinearMembers.moved a L Q).
   { destruct Step as [cell ->]. now apply NativeKernelLinearMembers.moved_step. }
   destruct (Nat.eqb w 0) eqn:Test.
@@ -403,7 +406,7 @@ Proof.
     Vars Table Small Div Cache Ranges Path.
   exact (finish_terms_with (fun _ _ => True) i own origin first k K M n a ds limits G r prior slot gen cq gq xc xg rc rg
     f N w s v term ty d poly tag ys extra base sigma H U D m vt B tree X mx xt C mc ct R tc donor ts
-    Ow Fit Low Later Time Start Took Moved Below Current Initial Account Growth Ty Away OK Room Max
+    Ow Fit Low Later ltac:(now rewrite Time) Start Took Moved Below Current Initial Account Growth Ty Away OK Room Max
     VF Key Norm Read Nonempty Poly Many Natural Held Gather Vars Table Small Div Cache Ranges Path
     (fun _ _ _ => I)).
 Qed.

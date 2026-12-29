@@ -1,3 +1,4 @@
 From CppL Require NativeUnrTableBuildRunValue.
-Print Assumptions NativeUnrTableBuildRunValue.value_progress_width
+Print Assumptions NativeUnrTableBuildRunValue.finish_single
+  NativeUnrTableBuildRunValue.value_progress_width
   NativeUnrTableBuildRunValue.value_progress.

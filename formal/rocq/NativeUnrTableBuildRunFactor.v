@@ -87,7 +87,8 @@ Qed.
 (* These are the actual arguments and the suspended continuation at a
    recursive selector. The prefix starts at the original call of value. *)
 Definition recursive_factor i origin first own K n a term ty f key d ret w s poly
-    ds limits G budget prior slot gen cq gq A method part xc xg rc rg :=
+    ds limits G budget prior slot gen cq gq A method part xc xg rc rg initial
+    (position : nat -> list (nat * Z) -> option (list place) -> Linear.state -> Prop) :=
   exists plan prefix sigma h M c j g rs route St fs cf ts B tree dt,
     let N := expression_cells M d w s poly g rs 0 in
     let p := P.item_at d 0 j in let q := factor_slot p in
@@ -96,6 +97,7 @@ Definition recursive_factor i origin first own K n a term ty f key d ret w s pol
     let point := at_host i sigma own h cmd K in
     let close := variable_completed i site [] (turn (actual i)) site own h k K a N c ds limits G
       budget St prior w s (fst poly) j fs cf ts rs in
+    NativeKernelLinearMembers.moved a initial M /\ position j rs route St /\
     followed first prefix point /\ through_call i origin (table_reply i plan) prefix site /\
     client_at i point site /\ S d < c /\ NativeCxxLogic.below d M /\
     NativeKernelLinear.builder_at M a ds limits G budget St /\
@@ -132,7 +134,7 @@ Theorem run_factor : forall i origin first own K n a term ty f key d ret w s pol
   client_at i point site ->
   passage (actual i) [] (Running cmd K (State N c)) (Running call K (State N b)) ->
   recursive_factor i origin first own K n a term ty f key d ret w s poly ds limits G budget prior
-    slot gen cq gq A method part xc xg rc rg \/
+    slot gen cq gq A method part xc xg rc rg M (fun k ys turn U => k = j /\ ys = rs /\ turn = route /\ U = St) \/
   (exists Q, NativeKernelLinearMembers.moved a M Q /\ NativeCxxLogic.below d Q /\
     NativeKernelLinear.level_at Q a budget /\
     exists policy tau tag ys status,
@@ -186,6 +188,8 @@ Proof.
     (VarN _ _ _ _ _ Vars) Table Low (eq_trans DivN Div) (CacheN _ _ _ _ _ Cache) (RangeN _ _ _ _ _ Ranges))
     as [(plan & history & rho & entry & L & endc & answer & Path & Call & Back & Result & Links)|(dt & Nested)].
   2: { left. exists base,(prefix ++ es),sigma,last,M,b,j,g,rs,route,St,fs,cf,ts,B,tree,dt.
+       split; [exact (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder)|].
+       split; [exact (conj eq_refl (conj eq_refl (conj eq_refl eq_refl)))|].
        split; [exact Reached|]. split; [exact Through|]. split; [exact Seen|]. split; [exact Later|].
        split; [exact Below|]. split; [exact Builder|]. split; [exact Account|]. split; [exact Past|].
        split; [exact Pos|]. split; [exact Nonempty|]. split; [exact Ty|]. split; [exact Away|].
