@@ -531,9 +531,9 @@ class Translator {
             const auto op = bare(law.raw(n[0]));
             if (!binary_model(law, n).empty())
                 return type(i);
-            if ((n.token == "a:1" && (law.raw(n[0]) == "c:Fin" || law.raw(n[0]) == "c:List@[0]" ||
-                                      (op == "c:List" && predicate_domain(law, n[1])) ||
-                                      (op == "c:Set" && predicate_domain(law, n[1])))) ||
+            if ((n.token == "a:1" &&
+                 (law.raw(n[0]) == "c:Fin" || law.raw(n[0]) == "c:List@[0]" ||
+                  (op == "c:List" && predicate_domain(law, n[1])) || (op == "c:Set" && predicate_domain(law, n[1])))) ||
                 (n.token == "a:2" && op == "c:Set.Elem" && predicate_domain(law, n[1]) && law[n[2]].kind == "ref") ||
                 (n.token == "a:2" && (op == "c:Prod" || op == "c:Sigma" || op == "c:Subtype")))
                 return type(i);

@@ -133,6 +133,14 @@ list(
     "^tests/fixtures/"
 )
 
+# The library headers are C++L for the same reason: they state Laws and
+# definitions, and clang-format rewrites `P ==> Q` in them as `P == > Q`.
+list(
+    FILTER CPPL_FORMAT_RELATIVE_FILES
+    EXCLUDE REGEX
+    "^stdlib/include/cppl/"
+)
+
 list(
     TRANSFORM CPPL_FORMAT_RELATIVE_FILES
     PREPEND "${PROJECT_SOURCE_DIR}/"

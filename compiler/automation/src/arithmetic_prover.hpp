@@ -208,7 +208,7 @@ class Prover {
     std::optional<std::optional<k::ProofTerm>> by_premise_witness(const k::Proposition& goal);
     std::optional<k::ProofTerm> by_finite_support(const k::Proposition& goal);
     std::optional<GroundInstance> integer_table_bound(const k::Term& table, const k::Type& channel,
-                                                     const k::Term& length);
+                                                      const k::Term& length);
 
     std::optional<k::ProofTerm> by_assumption(const k::Proposition& goal) const;
 
