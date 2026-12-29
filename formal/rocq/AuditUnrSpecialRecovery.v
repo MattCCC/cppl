@@ -9,4 +9,5 @@ Print Assumptions NativeUnrSpecialRecovery.payload_copy
   NativeUnrSpecialRecovery.recovered_claim
   NativeUnrSpecialRecovery.dispose_result
   NativeUnrSpecialRecovery.caller_observed
+  NativeUnrSpecialRecovery.checked_recovery_at
   NativeUnrSpecialRecovery.checked_recovery.

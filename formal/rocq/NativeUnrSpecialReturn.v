@@ -119,6 +119,31 @@ Proof.
   exact (result_ends E h n _ (wrapped true v) (wrapped true w) Nu G Whole).
 Qed.
 
+Theorem checked_result_at : forall H, NativeUnrScope.m7 H -> forall c im s es u t result v,
+  start H source_octets entry_point s ->
+  observe_arguments H s = Some (Check c im) ->
+  NativeUnrTarget.path H s es u ->
+  observe_exit H u = Some (Returned t result) -> verdict_of result = Publishes v ->
+  publication c result v /\
+  forall a D op j, let h := HStore t a D op j in numbered h ->
+  exists P n z p,
+    result = RVal (wrapped true (payload P (revision c) true)) /\
+    C.claim (payload P (revision c) true) = Some (v, revision c) /\
+    enlarged n h z /\ numbered z /\ conversion (machine c) h n z P p (revision c) true /\
+    forall wrapper, moved_result P (revision c) true wrapper p h z n.
+Proof.
+  intros H Ref c im s es u t result v St Args Path Exit Verdict.
+  destruct (proj2 (proj1 Ref entry_point (or_introl eq_refl)) _ St)
+    as (i & At & _ & _ & _ & Done).
+  rewrite Args in At. injection At as <-. destruct (Done _ _ Path) as [_ Post]. rewrite Exit in Post.
+  destruct Post as (_ & _ & _ & _ & _ & _ & _ & Get).
+  pose proof (Get v Verdict) as Pub. split; [exact Pub|].
+  intros a D op j h Nu. destruct (publication_move _ _ _ h Pub) as (P & n & z & p & Eq & Claim & G & N & Run).
+  exists P, n, z, p. split; [exact Eq|]. split; [exact Claim|].
+  split; [exact G|]. split; [exact (N Nu)|]. split; [|exact Run].
+  exact (result_conversion _ _ _ _ _ _ _ _ Nu G Run).
+Qed.
+
 Local Abbreviation buffer := NativeUnrBufferSorted.sorted_buffer.
 
 Theorem checked_result : forall c im s es u t result v,
@@ -135,14 +160,7 @@ Theorem checked_result : forall c im s es u t result v,
     forall wrapper, moved_result P (revision c) true wrapper p h z n.
 Proof.
   intros c im s es u t result v St Args Path Exit Verdict.
-  destruct (proj2 (proj1 NativeUnrBufferSorted.sorted_buffer_refined entry_point (or_introl eq_refl)) _ St)
-    as (i & At & _ & _ & _ & Done).
-  rewrite Args in At. injection At as <-. destruct (Done _ _ Path) as [_ Post]. rewrite Exit in Post.
-  destruct Post as (_ & _ & _ & _ & _ & _ & _ & Get).
-  pose proof (Get v Verdict) as Pub. split; [exact Pub|].
-  intros a first h. destruct (publication_move _ _ _ h Pub) as (P & n & z & p & Eq & Claim & G & N & Run).
-  assert (Nu : numbered h) by apply numbered_none.
-  exists P, n, z, p. split; [exact Eq|]. split; [exact Claim|].
-  split; [exact G|]. split; [exact (N Nu)|]. split; [|exact Run].
-  exact (result_conversion _ _ _ _ _ _ _ _ Nu G Run).
+  destruct (checked_result_at buffer NativeUnrBufferSorted.sorted_buffer_refined
+    _ _ _ _ _ _ _ _ St Args Path Exit Verdict) as [Pub Run].
+  split; [exact Pub|]. intros a first h. apply Run. apply numbered_none.
 Qed.

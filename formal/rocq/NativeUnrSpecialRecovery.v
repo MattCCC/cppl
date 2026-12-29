@@ -299,6 +299,36 @@ Proof.
       exact (copy_refusal _ _ _ _ _ _ _ _ _ Run Sp (proj1 (payload_copy P r true)) End).
 Qed.
 
+Theorem checked_recovery_at : forall H, NativeUnrScope.m7 H -> forall c im s es u t result v,
+  start H source_octets entry_point s ->
+  observe_arguments H s = Some (Check c im) ->
+  NativeUnrTarget.path H s es u ->
+  observe_exit H u = Some (Returned t result) -> verdict_of result = Publishes v ->
+  publication c result v /\
+  forall a D op j, let h := HStore t a D op j in numbered h ->
+  exists P n z p,
+    result = RVal (wrapped true (payload P (revision c) true)) /\
+    C.claim (payload P (revision c) true) = Some (v, revision c) /\
+    enlarged n h z /\
+    let w := C.acceptance_object p (revision c) true in
+    let init := HStore (client h) (autos h) (blocks z) (operation h) (asked h) in
+    forall k K, reach (machine c) kernel_special (TRunning (into_expected w k) K init)
+      (fun ns y => ns = [] /\ exists d,
+        y = TRunning (k (wrapped true w)) K d /\ aged init d /\
+        caller (machine c) h n P p (revision c) d).
+Proof.
+  intros H Ref c im s es u t result v St Args Path Exit Verdict.
+  destruct (checked_result_at H Ref _ _ _ _ _ _ _ _ St Args Path Exit Verdict) as [Pub Run].
+  split; [exact Pub|]. intros a D op j h Nu.
+  destruct (Run a D op j Nu) as (P & n & z & p & Eq & Claim & G & _ & [_ Convert] & _).
+  exists P, n, z, p. split; [exact Eq|]. split; [exact Claim|]. split; [exact G|].
+  intros w init k K. eapply reach_mono; [exact (Convert k K)|].
+  intros ns y (-> & d & -> & Age & _ & Rep & _). split; [reflexivity|]. exists d.
+  split; [reflexivity|]. split; [exact Age|]. destruct Age as (Cl & Bl & _ & _ & Au & Le).
+  eapply caller_observed; [exact Nu| |exact Cl|exact Au|exact Le|exact Rep].
+  unfold enlarged. rewrite Bl. exact G.
+Qed.
+
 Local Abbreviation buffer := NativeUnrBufferSorted.sorted_buffer.
 
 (* The conversion is inside check. Everything from the placement of
@@ -322,13 +352,7 @@ Theorem checked_recovery : forall c im s es u t result v,
         caller (machine c) h n P p (revision c) d).
 Proof.
   intros c im s es u t result v St Args Path Exit Verdict.
-  destruct (checked_result _ _ _ _ _ _ _ _ St Args Path Exit Verdict) as [Pub Run].
-  split; [exact Pub|]. intros a first h.
-  destruct (Run a first) as (P & n & z & p & Eq & Claim & G & _ & [_ Convert] & _).
-  exists P, n, z, p. split; [exact Eq|]. split; [exact Claim|]. split; [exact G|].
-  intros w init k K. eapply reach_mono; [exact (Convert k K)|].
-  intros ns y (-> & d & -> & Age & _ & Rep & _). split; [reflexivity|]. exists d.
-  split; [reflexivity|]. split; [exact Age|]. destruct Age as (Cl & Bl & _ & _ & Au & Le).
-  eapply caller_observed; [apply numbered_none| |exact Cl|exact Au|exact Le|exact Rep].
-  unfold enlarged. rewrite Bl. exact G.
+  destruct (checked_recovery_at buffer NativeUnrBufferSorted.sorted_buffer_refined
+    _ _ _ _ _ _ _ _ St Args Path Exit Verdict) as [Pub Run].
+  split; [exact Pub|]. intros a first h. apply Run. apply numbered_none.
 Qed.

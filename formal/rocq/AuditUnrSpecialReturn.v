@@ -4,4 +4,5 @@ Print Assumptions NativeUnrSpecialReturn.constructed
   NativeUnrSpecialReturn.give_back_new
   NativeUnrSpecialReturn.result_ends
   NativeUnrSpecialReturn.result_conversion
+  NativeUnrSpecialReturn.checked_result_at
   NativeUnrSpecialReturn.checked_result.
