@@ -27,4 +27,6 @@ Print Assumptions NativeUnrTableEndpoint.text_ends
   NativeUnrTableEndpoint.observed_walk
   NativeUnrTableEndpoint.run_to_client
   NativeUnrTableEndpoint.before_return
-  NativeUnrTableEndpoint.resumed_run.
+  NativeUnrTableEndpoint.resumed_run
+  NativeUnrTableEndpoint.natural_progress
+  NativeUnrTableEndpoint.insert_progress.

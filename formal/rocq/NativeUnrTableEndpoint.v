@@ -556,3 +556,52 @@ Proof.
   - intros Off e w Step. exact (client_follows _ _ _ _ _ _ _ _ _ Ready Past View Off Step).
   - exact (before_return _ _ _ Full Safe).
 Qed.
+
+From CppL Require Import NativeCxxSyntax NativeCxxSemantics NativeKernelProgram
+  NativeUnrTableNatural NativeUnrTableNaturalInsert.
+
+Theorem natural_progress : forall i sigma T g p M c q v t keys cq gq A B m op j k K own h,
+  let s := Site p cq A (State B m) op j in
+  let cmd := Invoke 135 [RLoc p; RLoc q] k in
+  let start := (sigma,Running cmd K (State M c)) in
+  let first := at_host i sigma own h cmd K in
+  let initial := outside false s first in
+  i_order T = None -> i_key T = RInt (KU 32) ->
+  table_in B cq gq t -> keyed_by t keys -> NativeCxxLogic.below m B ->
+  NativeCxxLogic.below c M -> map_at T (rows t) g (State M c) p ->
+  fetch M q = Some (V_index v) -> fits_index v ->
+  B.observes i first start ->
+  exists e z, stepP initial = Some (e,z) /\ follows i initial start e z.
+Proof.
+  intros * Order Key Table Keys Small Low Map Got Fit View.
+  assert (Client : B.client_at i first start).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  destruct (natural_segment i (turn (actual i)) sigma T g p M c q v t keys cq gq A B m op j k K own h
+    Order Key Table Keys Small Low Map Got Fit Client)
+    as (index & hit & fs & es & _ & Walk & _ & Empty & Free & Through & Back).
+  eapply member_progress;[exact View|reflexivity|exact Walk|exact Through|exact Back|exact (eq_trans Free (eq_sym Empty))].
+Qed.
+
+Theorem insert_progress : forall i A T sigma own h k K M c B m op part cq gq t keys g p q ix id args raw x,
+  let stored := HStore (State [] c) (State M c) (State B m) op part in
+  let cmd := Invoke id (inserting p q args) k in
+  let start := (sigma,Running cmd K (State M c)) in
+  let first := at_host i sigma own h cmd K in
+  let initial := outside false (Site p cq A (State B m) op part) first in
+  natural_table T stored cq gq t keys ->
+  map_at T (rows t) g (State M c) p -> own_object p ->
+  fetch M q = Some (V_index ix) -> fits_index ix ->
+  insert_arguments T M id args raw x ->
+  coerce kernel_layout conversion_depth (i_value T) raw = Some x ->
+  B.observes i first start ->
+  exists e z, stepP initial = Some (e,z) /\ follows i initial start e z.
+Proof.
+  intros * Table Map Own Got Fit Args Convert View.
+  assert (Client : B.client_at i first start).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  destruct (insert_segment i (turn (actual i)) A T sigma own h k K M c B m op part cq gq t keys g p q ix id args raw x
+    Table Map Own Got Fit Args Convert Client)
+    as (full & physical & es & body & ns & saved & N & f & r & t' & keys' & g' &
+        Walk & _ & Same & _ & _ & _ & _ & _ & _ & _ & _ & Through & Back & _).
+  eapply member_progress;[exact View|destruct Args;reflexivity|exact Walk|exact Through|exact Back|exact Same].
+Qed.
