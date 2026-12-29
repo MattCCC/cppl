@@ -1,0 +1,14 @@
+From CppL Require NativeUnrTableCacheOrigin.
+Print Assumptions NativeUnrTableCacheOrigin.cache_born
+  NativeUnrTableCacheOrigin.cache_event
+  NativeUnrTableCacheOrigin.builder_step
+  NativeUnrTableCacheOrigin.cache_commit
+  NativeUnrTableCacheOrigin.cache_step
+  NativeUnrTableCacheOrigin.cache_prefix
+  NativeUnrTableCacheOrigin.join_replies
+  NativeUnrTableCacheOrigin.source_interval
+  NativeUnrTableCacheOrigin.declaration_view
+  NativeUnrTableCacheOrigin.cache_history
+  NativeUnrTableCacheOrigin.put_address
+  NativeUnrTableCacheOrigin.typed_launch
+  NativeUnrTableCacheOrigin.from_declarations.
