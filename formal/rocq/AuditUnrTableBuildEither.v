@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableBuildEither.
 Print Assumptions NativeUnrTableBuildEither.either_first
   NativeUnrTableBuildEither.either_second
+  NativeUnrTableBuildEither.push_pair
   NativeUnrTableBuildEither.either_append
   NativeUnrTableBuildEither.failed_finish
   NativeUnrTableBuildEither.finish_called

@@ -1,0 +1,12 @@
+From CppL Require NativeUnrTableBuildDiffer.
+Print Assumptions NativeUnrTableBuildDiffer.differ_first
+  NativeUnrTableBuildDiffer.differ_second
+  NativeUnrTableBuildDiffer.same_append
+  NativeUnrTableBuildDiffer.differ_rejected
+  NativeUnrTableBuildDiffer.linear_status_of
+  NativeUnrTableBuildDiffer.linear_client_called
+  NativeUnrTableBuildDiffer.unchanged_comparison
+  NativeUnrTableBuildDiffer.differ_append
+  NativeUnrTableBuildDiffer.rejection_exit
+  NativeUnrTableBuildDiffer.goal_compare
+  NativeUnrTableBuildDiffer.refuted_direct.
