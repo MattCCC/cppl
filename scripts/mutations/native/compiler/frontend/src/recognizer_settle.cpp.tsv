@@ -5,3 +5,4 @@ unsafe-contract-refused	compiler/frontend/src/recognizer_settle.cpp	if (std::siz
 validation-loop-clause	compiler/frontend/src/recognizer_settle.cpp	if (in_loop_clause(keyword.span.offset)) {	if (false && in_loop_clause(keyword.span.offset)) {	^negative_runtime_validation$
 ghost-constant-evaluation	compiler/frontend/src/recognizer_settle.cpp	if (detail::recognizer::written_between(tokens, start, end, "constexpr") ||	if (false ||	^negative_ghost_state$
 ghost-prefix-refused	compiler/frontend/src/recognizer_settle.cpp	if (refused_prefix(written.keyword, "a ghost declaration"))	if (false && refused_prefix(written.keyword, "a ghost declaration"))	^negative_linkage_specification$
+validation-closes-inside-body	compiler/frontend/src/recognizer_settle.cpp	!tokens[close].is_punctuator(")") || close > body->close) {	!tokens[close].is_punctuator(")")) {	^unit_frontend_property_test$

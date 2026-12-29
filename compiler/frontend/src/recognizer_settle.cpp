@@ -429,7 +429,9 @@ void Recognizer::read_validations() {
                 continue;
             }
             const auto close = detail::recognizer::matching_parenthesis(tokens, written.terminator + 1);
-            if (close >= tokens.size() || !tokens[close].is_punctuator(")")) {
+            // A parenthesis that closes only after the body has ended is not
+            // this call's: a brace astray in the argument ended the body first.
+            if (close >= tokens.size() || !tokens[close].is_punctuator(")") || close > body->close) {
                 report(engine, stream, keyword, diagnostics::Category::UnsupportedSemantics,
                        "unterminated validation expression (SPEC.md RUNTIMECHECK-018)", "write validate<R>(value)");
                 continue;
