@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTableOrigin.
+Print Assumptions NativeUnrTableOrigin.append_segment
+  NativeUnrTableOrigin.no_pending_call
+  NativeUnrTableOrigin.no_copy_at_call
+  NativeUnrTableOrigin.text_step
+  NativeUnrTableOrigin.text_origin
+  NativeUnrTableOrigin.saved_from
+  NativeUnrTableOrigin.located_at
+  NativeUnrTableOrigin.same_blocks
+  NativeUnrTableOrigin.read_return
+  NativeUnrTableOrigin.prior_dispatch
+  NativeUnrTableOrigin.ownership_return
+  NativeUnrTableOrigin.from_updates.
