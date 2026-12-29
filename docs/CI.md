@@ -840,6 +840,11 @@ still require macOS.
 Windows is tested on Windows. WSL, Wine and a Linux container are a different
 compiler and a different ABI, so none of them count as Windows coverage.
 
+The executables ask for a stack of 8 MiB there (`cmake/StackSize.cmake`).
+Windows gives a thread 1 MiB unless the executable says otherwise, and the
+compiler's limits on a verified body are set for the 8 MiB a first thread has
+on Linux and macOS.
+
 Install once:
 
 ```powershell
