@@ -108,7 +108,7 @@ Proof.
         receive E wait final = Some (s,back)) by (destruct b;exact How).
     destruct Receive as (final & One & Back).
     cbn [segment_step]. rewrite One. unfold deliver. now rewrite Back. }
-  destruct (append_segment _ _ _ _ _ _ _ Source End)
+  destruct (append_segment _ _ _ _ _ _ _ (launched_site _ _ _ _ _ _ Source) End)
     as (prefix & u & node & y & site & fs & Short & Head & Mem & Call & Found & Path).
   destruct (prior_call (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Short Head Call)
     as (pi & tau & own & h & K & id & args & k & -> & Past & Base & Owned & Link).
@@ -322,7 +322,7 @@ Proof.
   split;[exact Split|]. split;[exact Prefix|]. split;[exact Step|]. split;[exact Tail|].
   split;[exact Found|]. split;[exact Event|]. split;[exact Safe|]. split;[exact Lost|].
   destruct Cases as [Bad|(site & back & End & Get)];[now left|].
-  right. exact (response_change _ _ _ Ready Ow Fit Earlier _ _ _ _ site back (field a F_values_) T_values rows s
+  right. exact (response_change Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ site back (field a F_values_) T_values rows s
     (one_more _ _ _ _ _ Prefix Step) Tail
     ltac:(rewrite Split,!length_app;cbn [List.length];lia) End eq_refl Get Live Lost).
 Qed.

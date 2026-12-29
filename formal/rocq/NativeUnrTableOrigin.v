@@ -28,14 +28,42 @@ Definition launched i sigma n R x :=
     List.length pre < n /\ runs (initial i sigma) pre (u,v) /\
     fst u = R /\ calling v = Some p /\ locate R p = Some s /\ body (AtSite s p) es x.
 
-Lemma append_segment : forall i sigma n R x e y, launched i sigma n R x ->
-  segment_step x = Some (e,y) -> launched i sigma n R y.
+Definition launched_by i sigma n R p x :=
+  exists pre u v s es,
+    List.length pre < n /\ runs (initial i sigma) pre (u,v) /\
+    fst u = R /\ calling v = Some p /\ locate R p = Some s /\ body (AtSite s p) es x.
+
+Lemma launched_site : forall i sigma n R p x,
+  launched_by i sigma n R p x -> launched i sigma n R x.
 Proof.
-  intros * (pre & u & v & p & s & es & Lt & Run & Eq & Call & Site & Path) One.
-  exists pre,u,v,p,s,(es ++ [e]). repeat split;try assumption.
+  intros * (pre & u & v & s & es & Run). exists pre,u,v,p,s,es. exact Run.
+Qed.
+
+Lemma append_by : forall i sigma n R p x e y, launched_by i sigma n R p x ->
+  segment_step x = Some (e,y) -> launched_by i sigma n R p y.
+Proof.
+  intros * (pre & u & v & s & es & Lt & Run & Eq & Call & Site & Path) One.
+  exists pre,u,v,s,(es ++ [e]). repeat split;try assumption.
   clear -Path One. induction Path as [z|z j w fs x Step Rest IH].
   - econstructor;[exact One|constructor].
   - econstructor;[exact Step|exact (IH One)].
+Qed.
+
+Lemma append_segment : forall i sigma n R x e y, launched i sigma n R x ->
+  segment_step x = Some (e,y) -> launched i sigma n R y.
+Proof.
+  intros * (pre & u & v & p & s & es & Facts) One.
+  apply (launched_site _ _ _ _ p). refine (append_by _ _ _ _ _ _ _ _ _ One).
+  exists pre,u,v,s,es. exact Facts.
+Qed.
+
+Lemma text_caller : forall v e w b E wait ctx st,
+  P.stepP v = Some (e,w) -> A.active (fst w) = (b,AtText E wait ctx st) ->
+  A.client_point (fst w) = A.client_point (fst v).
+Proof.
+  intros [y n] e w b E wait ctx st Step After. unfold P.stepP,A.stepP in Step.
+  destruct (loan_step _) as [[j [b' seg]]|];[|discriminate]. injection Step as -> <-.
+  destruct seg;try discriminate After;reflexivity.
 Qed.
 
 Lemma no_pending_call : forall i b s p a rs u n d,
@@ -61,7 +89,7 @@ Definition in_text i sigma n r (v : P.point) :=
   match snd (A.active (fst v)) with
   | AtSite _ _ => False
   | AtClient _ _ => True
-  | x => launched i sigma n (fst (r : store)) x
+  | x => launched_by i sigma n (fst (r : store)) (A.client_point (fst v)) x
   end.
 
 Lemma text_step : forall i sigma n pre r v d e t w,
@@ -83,7 +111,8 @@ Proof.
     destruct y as [[[b' seg] z notes replies] m].
     destruct (A.launch_text _ _ _ _ _ _ Loan) as [_ (E & wait & ctx & st & Eq')].
     subst seg. cbn [in_text fst snd A.active commit launch A.outside].
-    exists pre,r,v,p,s,[j]. split;[exact Lt|]. split;[exact Run|]. split;[reflexivity|].
+    pose proof (text_caller _ _ _ b' E wait ctx st One eq_refl) as Caller.
+    change (z = p) in Caller. subst z. exists pre,r,v,s,[j]. split;[exact Lt|]. split;[exact Run|]. split;[reflexivity|].
     split;[exact Call|]. split;[exact Found|].
     destruct (segment_step _) as [[ev segment']|] eqn:First;[|discriminate].
     injection Loan as -> _ ->. econstructor;[exact First|constructor].
@@ -94,7 +123,9 @@ Proof.
       subst R. cbn [fst A.active loan_step] in Loan.
       destruct (segment_step _) as [[ev segment']|] eqn:Inner;[|discriminate].
       destruct y as [[[b' target] z notes replies] ticks]. injection Loan as -> _ ->.
-      destruct target as [s p|E' wait' ctx' st'|s p];[|exact (append_segment _ _ _ _ _ _ _ Origin Inner)|exact I].
+      destruct target as [s p|E' wait' ctx' st'|s p];[| |exact I].
+      2: { pose proof (text_caller _ _ _ b' E' wait' ctx' st' One eq_refl) as Caller.
+           change (z = c) in Caller. subst z. exact (append_by _ _ _ _ _ _ _ _ Origin Inner). }
       cbn [segment_step] in Inner. destruct (table_step E ctx st) as [[j' final]|];[|discriminate].
       unfold deliver in Inner. destruct (receive E wait final) as [[t' p']|];discriminate.
     + pose proof (no_pending_call _ _ _ _ _ _ _ _ _ View Call) as Off.
@@ -136,7 +167,7 @@ Proof.
   destruct (A.active (fst v)) as [b [s p|E waiting ctx st|s p]];[contradiction| |].
   - left. exists q. assert (End : exists final, table_step E ctx st = Some (e,final) /\
         receive E waiting final = Some (t,q)) by (destruct b;exact How).
-    destruct End as (final & One & Back). eapply append_segment;[exact Text|].
+    destruct End as (final & One & Back). eapply append_segment;[exact (launched_site _ _ _ _ _ _ Text)|].
     cbn [snd segment_step]. rewrite One. unfold deliver. now rewrite Back.
   - destruct b;[|contradiction]. right. destruct How as (l & x & More).
     exists s,p,q,l,x. exact (conj eq_refl More).
@@ -167,12 +198,30 @@ Proof.
   now injection Eq as -> _.
 Qed.
 
-Theorem read_return : forall i R sigma own h K M c D m cmd s es t q,
+Definition client_memory (p : B.point) :=
+  match snd (snd p) with
+  | H.PInside m _ => memory (src (H.p_held m) (H.p_store m))
+  | H.PStopped (Returned s _) | H.PStopped (Raised s _) => memory s
+  | H.PRunning _ _ own h | H.PUnwound _ _ own h => memory (src own h)
+  | _ => []
+  end.
+
+Lemma response_view : forall x es s p, body x es (AtClient s p) ->
+  forall fs t E sigma own h c k K r digits,
+  body x fs (AtClient t (response_point E sigma own (NativeUnrTableCallbacks.at_clock h c) k K r digits)) ->
+  client_memory p = memory (src own h).
+Proof.
+  intros * Run. intros * Move.
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Move eq_refl) as [_ Eq].
+  injection Eq as _ ->. destruct r;reflexivity.
+Qed.
+
+Theorem read_return_memory : forall i R sigma own h K M c D m cmd s es t q,
   let start := (sigma,Running cmd K (State M c)) in
   let here := at_host i sigma own h cmd K in
   B.observes i here start -> space R = State D m -> NativeCxxLogic.below m D ->
   linked R M c D cmd -> mutates cmd = false -> locate R here = Some s ->
-  body (AtSite s here) es (AtClient t q) -> memory (node_store t) = D.
+  body (AtSite s here) es (AtClient t q) -> memory (node_store t) = D /\ client_memory q = M.
 Proof.
   intros i R sigma own h K M c D m cmd s es after back start here View Mem Small Link Read Found Run.
   assert (Client : B.client_at i here start).
@@ -193,7 +242,8 @@ Proof.
     rewrite (located_at _ _ _ _ _ _ _ _ _ _ _ _ Target Addr Found),Mem in Run.
     destruct (NativeUnrTableQueries.query_segment i sigma sigma T rs g p M c id t slot tag
       (local_store s) D m (calls R) (claims R) k K own h Id Size Map Table Client) as (fs & _ & Move & _).
-    exact (same_blocks _ _ _ _ Run _ _ _ Move).
+    split;[exact (same_blocks _ _ _ _ Run _ _ _ Move)|].
+    rewrite (response_view _ _ _ _ Run _ _ _ _ _ _ _ _ _ _ _ Move). exact (f_equal memory Same).
   - assert (Unstamp : Place (root p) None (NativeCxxValue.path p) = p).
     { destruct p;cbn in Plain;now subst. }
     assert (Target : target (memory (src own h)) id [iterator_arg id x (stamped g p) index] = Some p).
@@ -206,18 +256,32 @@ Proof.
     destruct (iterator_segment i sigma sigma T rs g p M c id t slot tag
       (local_store s) D m (calls R) (claims R) k K own h x index node Id Size Map Small Table Nth It Client)
       as (fs & _ & Move & _).
-    exact (same_blocks _ _ _ _ Run _ _ _ Move).
+    split;[exact (same_blocks _ _ _ _ Run _ _ _ Move)|].
+    rewrite (response_view _ _ _ _ Run _ _ _ _ _ _ _ _ _ _ _ Move). exact (f_equal memory Same).
   - rewrite (located_at R (actual i) sigma own h 135 [RLoc p;RLoc key] k K p slot s eq_refl Addr Found),Mem in Run.
     destruct (NativeUnrTableNatural.natural_segment i sigma sigma T g p M c key v t keys slot tag
       (local_store s) D m (calls R) (claims R) k K own h Order Key Table Keys Small Low Map Got Fit Client)
       as (z & hit & fs & _ & _ & Move & _).
-    exact (same_blocks _ _ _ _ Run _ _ _ Move).
+    split;[exact (same_blocks _ _ _ _ Run _ _ _ Move)|].
+    rewrite (response_view _ _ _ _ Run _ _ _ _ _ _ _ _ _ _ _ Move). exact (f_equal memory Same).
   - rewrite (located_at R (actual i) sigma own h 135 [RLoc p;RLoc (at_cell n)] k K p slot s eq_refl Addr Found),Mem in Run.
     destruct (NativeUnrTableRecorded.recorded_find i T same rs (local_store s) M c D m (calls R) (claims R)
       slot tag t w sign v p n g sigma own h k K Order Key Table Shown Keys Fit Got Map Client)
       as (full & res & events & fs & tau & Move & _ & _ & _ & Blocks & _).
-    rewrite (same_blocks _ _ _ _ Run _ _ _ Move). cbn [node_store]. now rewrite Blocks.
+    split;[rewrite (same_blocks _ _ _ _ Run _ _ _ Move);cbn [node_store];now rewrite Blocks|].
+    rewrite (response_view _ _ _ _ Run _ _ _ _ _ _ _ _ _ _ _ Move). exact (f_equal memory Same).
   - destruct Args;discriminate Read.
+Qed.
+
+Theorem read_return : forall i R sigma own h K M c D m cmd s es t q,
+  let start := (sigma,Running cmd K (State M c)) in
+  let here := at_host i sigma own h cmd K in
+  B.observes i here start -> space R = State D m -> NativeCxxLogic.below m D ->
+  linked R M c D cmd -> mutates cmd = false -> locate R here = Some s ->
+  body (AtSite s here) es (AtClient t q) -> memory (node_store t) = D.
+Proof.
+  intros * View Mem Low Link Read Found Run.
+  exact (proj1 (read_return_memory _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ View Mem Low Link Read Found Run)).
 Qed.
 
 Definition owned_receivers := forall i sigma, ready i ->

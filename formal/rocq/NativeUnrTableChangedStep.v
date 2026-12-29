@@ -77,13 +77,6 @@ Definition changed_step i sigma T rows p x e y :=
     ~ S.retired (root p) (snd last) /\ fetch (memory t) p <> Some (map_value T rows) /\
     S.damaging i (P.policy (snd x)) d events last T rows p.
 
-Definition client_memory (p : B.point) :=
-  match snd (snd p) with
-  | H.PInside m _ => memory (src (H.p_held m) (H.p_store m))
-  | H.PStopped (Returned s _) | H.PStopped (Raised s _) => memory s
-  | _ => response_memory p
-  end.
-
 Lemma client_seen : forall i p d s,
   B.observes i p d -> NativeUnrOpaque.store_of (snd d) = Some s ->
   memory s = client_memory p.
@@ -149,17 +142,23 @@ Definition changed_client i sigma (v : P.point) e (w : P.point) p T rows :=
     fetch (client_memory back) p <> Some (map_value T rows) /\
     snd v = 0 /\
     ((exists b0 E wait ctx st final, A.active (fst v) = (b0,AtText E wait ctx st) /\
-       table_step E ctx st = Some (e,final) /\ receive E wait final = Some (site,back)) \/
+       table_step E ctx st = Some (e,final) /\ receive E wait final = Some (site,back) /\
+       exists tau own h K cmd, A.client_point (fst v) = at_host i tau own h cmd K /\ mutates cmd = true) \/
      (exists b0 start pi d, A.active (fst v) = (b0,AtClient start (A.client_point (fst v))) /\
        past_to i sigma pi d /\ B.observes i (A.client_point (fst v)) d /\
        at_table (A.client_point (fst v)) = false /\
        B.stepP (A.client_point (fst v)) = Some (e,back))).
 
-Lemma changed_client_step : forall i sigma T rows p r v e t w,
+Lemma changed_client_step : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pre T rows p r v e t w, List.length pre < n -> runs (initial i sigma) pre (r,v) ->
   changed_step i sigma T rows p (r,v) e (t,w) ->
   changed_client i sigma v e w p T rows.
 Proof.
-  intros * Change. destruct (ends_at_client _ _ _ _ _ _ _ _ _ _ Change)
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pre T rows p r v e t w Lt Run Change.
+  pose proof (text_origin _ _ _ Ready Ow Fit Earlier pre r v (Nat.lt_le_incl _ _ Lt) Run) as Origin.
+  destruct (ends_at_client _ _ _ _ _ _ _ _ _ _ Change)
     as (b & site & back & End & Client & Before & After).
   destruct Change as (pi & d & fs & last & s & g & after & Past & View & Step & _).
   destruct (picked _ _ _ _ _ Step) as (a & Pick & Move).
@@ -173,12 +172,27 @@ Proof.
   exists b,site,back. split;[exact End|]. split;[exact Client|]. split;[exact Before|]. split;[exact After|].
   destruct v as [[[b0 [start y|E wait ctx st|start y]] c rs u] [|m]];
     cbn [fst snd A.active A.client_point] in View,Loan,Before|-*;try contradiction.
-  - destruct (proj2 View) as [].
   - split;[reflexivity|]. left.
     cbn [loan_step segment_step] in Loan.
     destruct (table_step E ctx st) as [[j final]|] eqn:One;[|discriminate].
     unfold deliver in Loan. destruct (receive E wait final) as [[x y]|] eqn:Out;[|discriminate].
-    injection Loan as -> _ -> ->. exists b0,E,wait,ctx,st,final. now split.
+    injection Loan as -> _ -> ->. exists b0,E,wait,ctx,st,final.
+    split;[reflexivity|]. split;[exact One|]. split;[exact Out|].
+    assert (Finish : segment_step (AtText E wait ctx st) = Some (e,AtClient site back)).
+    { cbn [segment_step]. rewrite One. unfold deliver. now rewrite Out. }
+    destruct (append_by _ _ _ _ _ _ _ _ Origin Finish)
+      as (prefix & input & node & located & events & Short & Visits & Memory & Call & Found & Path).
+    cbn [fst A.client_point] in Call,Found,Path.
+    rewrite <- Memory in Found.
+    destruct (prior_call (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Short Visits Call)
+      as (rho & tau & own & h & K & id & args & k & -> & Prior & Base & Owned & Link).
+    exists tau,own,h,K,(Invoke id args k). split;[reflexivity|].
+    destruct (mutates (Invoke id args k)) eqn:Read;[reflexivity|].
+    exfalso. apply After.
+    pose proof (proj2 (numbered_run _ _ _ _ _ Visits)) as Low.
+    destruct (space (fst input)) as [D m] eqn:Mem.
+    rewrite (proj2 (read_return_memory _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Mem Low Link Read Found Path)).
+    exact Before.
   - destruct (off_table _ _ _ _ _ _ _ Loan) as [Off ClientStep].
     split;[reflexivity|]. right. exists b0,start,pi,d.
     assert (Same : c = y) by exact (proj1 (proj2 View)). subst c.
@@ -193,8 +207,8 @@ Definition changed_on i sigma T rows p x post z :=
   exists pre y e w rest, post = pre ++ e :: rest /\ runs x pre y /\
     changed_step i sigma T rows p y e w /\ changed_client i sigma (snd y) e (snd w) p T rows /\ runs w rest z.
 
-Lemma first_changed_step : forall i sigma n,
-  ready i -> owed i -> earlier i sigma n ->
+Lemma first_changed_step : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) -> earlier i sigma n -> receivers_before i sigma n ->
   forall x es z, runs x es z ->
   forall pre pi d s T rows p g t,
   runs (initial i sigma) pre x -> List.length pre + List.length es <= n ->
@@ -206,7 +220,7 @@ Lemma first_changed_step : forall i sigma n,
   fetch (memory t) p <> Some (map_value T rows) ->
   changed_on i sigma T rows p x es z.
 Proof.
-  intros i sigma n Ready Ow Earlier x es z Run.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs x es z Run.
   induction Run as [x|[r v] e [u w] es z One Tail IH];
     intros pre pi d s T rows p g t Prefix Len Past View Store Map Plain Low Live Lost.
   - destruct (Live _ View) as [Final _]. rewrite Store in Final. injection Final as ->.
@@ -245,11 +259,12 @@ Proof.
           - eexists;constructor.
           - eexists. eapply LedNext;[exact Lead|exact Edge]. }
         destruct Reach as [G Lead]. exact (S.retired_along _ _ _ _ _ Path G _ Ow Lead (or_introl Retired)). }
-      exact (conj Changed (conj (changed_client_step _ _ _ _ _ _ _ _ _ _ Changed) Tail)).
+      exact (conj Changed (conj (changed_client_step Empty _ _ _ Ready Ow Fit Earlier Inputs
+        pre _ _ _ _ _ _ _ _ ltac:(lia) Prefix Changed) Tail)).
 Qed.
 
-Lemma response_change : forall i sigma n,
-  ready i -> owed i -> fit (environment i) -> earlier i sigma n ->
+Lemma response_change : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) -> earlier i sigma n -> receivers_before i sigma n ->
   forall prefix x post z t back p T rows s,
   runs (initial i sigma) prefix x -> runs x post z ->
   List.length prefix + List.length post <= n ->
@@ -260,13 +275,13 @@ Lemma response_change : forall i sigma n,
   fetch (memory s) p <> Some (map_value T rows) ->
   changed_on i sigma T rows p x post z.
 Proof.
-  intros i sigma n Ready Ow Fit Earlier prefix x post z t back p [k v order] rows s Prefix Path Bound At Plain Got End Lost.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs prefix x post z t back p [k v order] rows s Prefix Path Bound At Plain Got End Lost.
   destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i sigma)
     (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
     (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
   destruct (response_at _ _ _ _ _ _ _ View At Got) as (state & Store & Eq & Low).
   rewrite <- Eq in Got.
   destruct (fetched_rows state p order k v rows Got) as (g & Map).
-  exact (first_changed_step _ _ _ Ready Ow Earlier _ _ _ Path _ _ _ _ _ _ _ _ _
+  exact (first_changed_step Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Path _ _ _ _ _ _ _ _ _
     Prefix Bound Past View Store Map Plain (NativeCxxLogic.fetch_root _ _ _ _ Got Low) End Lost).
 Qed.

@@ -639,7 +639,7 @@ Proof.
   - assert (Done : exists final, table_step E ctx st = Some (e,final) /\ receive E waiting final = Some (t,back))
       by (destruct b;exact Change).
     destruct Done as (final & Step & End).
-    destruct Text as (prefix & u & node & y & site & fs & Short & Head & Same & Call & Found & Start).
+    destruct (launched_site _ _ _ _ _ _ Text) as (prefix & u & node & y & site & fs & Short & Head & Same & Call & Found & Start).
     assert (Whole : body (AtSite site y) (fs ++ [e]) (AtClient t back)).
     { assert (Last : segment_step (AtText E waiting ctx st) = Some (e,AtClient t back)).
       { cbn [segment_step]. rewrite Step. unfold deliver. now rewrite End. }
