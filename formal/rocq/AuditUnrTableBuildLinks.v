@@ -1,0 +1,12 @@
+From CppL Require NativeUnrTableBuildLinks.
+Print Assumptions NativeUnrTableBuildLinks.ordered_ext
+  NativeUnrTableBuildLinks.expression_unique
+  NativeUnrTableBuildLinks.values_row
+  NativeUnrTableBuildLinks.ordered_keys
+  NativeUnrTableBuildLinks.same_builder_rows
+  NativeUnrTableBuildLinks.same_builder_ranges
+  NativeUnrTableBuildLinks.builder_tables
+  NativeUnrTableBuildLinks.builder_ranges
+  NativeUnrTableBuildLinks.converted_state
+  NativeUnrTableBuildLinks.converted_fields
+  NativeUnrTableBuildLinks.converted_links.

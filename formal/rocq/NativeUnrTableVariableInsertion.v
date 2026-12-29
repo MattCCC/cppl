@@ -125,7 +125,8 @@ Definition variable_insertion i origin first own M n k K
     let point := at_host i sigma own h cmd F in
     fuel = S r /\ a < n /\ S (S n) <= f /\ S (S (S f)) <= c /\
     took_level a M (S r) L /\ NativeKernelLinear.level_at L a r /\
-    fits_index (List.length xs) /\
+    fits_index (List.length xs) /\ List.length xs = List.length (Linear.svars St) /\
+    Linear.find_var (Linear.svarmap St) w s u = None /\
     kernel_function 443 = Some (variable_method (SSeq find_stmt (index_code
       (SSeq (division_selection (conversion_branch test ok bad) result yes no) final_index)))) /\
     followed first history point /\
@@ -159,6 +160,14 @@ Proof.
   set (cv := conversion_branch test ok bad).
   set (rest := SSeq (division_selection cv result yes no) final_index).
   destruct (proj1 (proj2 (proj2 (proj2 Current)))) as (xs & Get & _).
+  assert (Length : List.length xs = List.length (Linear.svars St)).
+  { destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Active)
+      as (g' & pc & pl & lv & hints & vt' & xt & dt' & rt & Look & (Len & _) & _).
+    unfold fetch in Get. change (root (variables_at a)) with a in Get. rewrite Look in Get.
+    change (Some (variables (NativeKernelLinearValues.enc_vars (Linear.svars St) hints)) =
+      Some (variables xs)) in Get.
+    injection Get as <-. unfold NativeKernelLinearValues.enc_vars. rewrite map_length, combine_length, Len.
+    apply Nat.min_id. }
   set (ix := S c). set (P := new_local N ix xs). set (stack := Automatic ix :: F).
   set (reg := registration_command a arg n f ix cv result yes no final_index).
   change (registered_at a arg n f rest ix = reg) in Code.
@@ -178,7 +187,8 @@ Proof.
     by (eapply NativeKernelLinearConstraints.builder_at_extends; eassumption).
   right. exists plan,(history ++ es),sigma,saved,L,r,f,c,xs,test,ok,bad,result,yes,no.
   split; [reflexivity|]. split; [exact Earlier|]. split; [exact Lower|]. split; [exact Later|].
-  split; [exact Take|]. split; [exact Level|]. split; [exact Fits|]. split; [exact Branch|]. split.
+  split; [exact Take|]. split; [exact Level|]. split; [exact Fits|]. split; [exact Length|].
+  split; [exact Missing|]. split; [exact Branch|]. split.
   { eapply follow_part; [exact Prior|exact (physical_client _ _ _ Prefix)|now rewrite Quiet]. }
   split; [exact Live|].
   exact (register_factors_exact i origin plan (history ++ es) sigma own saved P (S ix) stack

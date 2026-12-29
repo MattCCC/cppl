@@ -1,3 +1,5 @@
 From CppL Require NativeUnrTableVariableRejoin.
 Print Assumptions NativeUnrTableVariableRejoin.resume_scope
+  NativeUnrTableVariableRejoin.rejected_not_index
+  NativeUnrTableVariableRejoin.finish_with
   NativeUnrTableVariableRejoin.finish_definition.

@@ -2,4 +2,6 @@ From CppL Require NativeUnrTableBuildOperand.
 Print Assumptions NativeUnrTableBuildOperand.operand_response
   NativeUnrTableBuildOperand.run_operand
   NativeUnrTableBuildOperand.factor_selected
+  NativeUnrTableBuildOperand.conversion_tables
+  NativeUnrTableBuildOperand.resume_factor
   NativeUnrTableBuildOperand.value_selected.

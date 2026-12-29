@@ -167,6 +167,53 @@ Proof.
   exact (return_comparison _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Path Single Compare).
 Qed.
 
+(* Relate evidence to this return. A failed allocation during range
+   insertion unwinds before the conversion can publish its result. *)
+Definition returned_with i entry start own k K a r (post : list (nat * cell) -> rv -> Prop) :=
+  exists plan history tau held H f result,
+    let target := (tau,ends k K (State H f) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    following start history final /\ through_call i entry (table_reply i plan) history target /\
+    client_at i final target /\ NativeKernelLinear.level_at H a (S r) /\
+    forall y, result = Normal y -> post H y.
+
+Lemma return_known : forall i entry start own k K a r (P : Prop),
+  P -> returned_to i entry start own k K a r ->
+  returned_with i entry start own k K a r (fun _ _ => P).
+Proof.
+  intros * Fact (plan & history & tau & held & H & c & result & Path & Run & Seen & Level).
+  exists plan,history,tau,held,H,c,result.
+  exact (conj Path (conj Run (conj Seen (conj Level (fun _ _ => Fact))))).
+Qed.
+
+Lemma return_thrown : forall i entry start plan head sigma own h call F M d prior k K a r costs finish e post,
+  following start head (response_point (actual i) sigma own h call F prior 0) ->
+  operand_exit i entry plan head sigma own h call F M d prior k K a r costs finish (Thrown e) ->
+  returned_with i entry start own k K a r post.
+Proof.
+  intros * Before (es & events & held & H & Source & Host & Walk & _ & Run & Seen & Level).
+  exists plan,(head ++ es),sigma,held,H,finish,(Thrown e).
+  split; [|split; [exact Run|]; split; [exact Seen|]; split; [exact Level|discriminate]].
+  exact (extend_part _ _ _ _ _ _ Before (physical_client _ _ _ Walk) (eq_trans Host (eq_sym Source))).
+Qed.
+
+Definition installed_range a ds limits G r U ix fw fs cq gq :=
+  exists L B m tree,
+    NativeKernelLinear.builder_at L a ds limits G r
+      (Linear.with_range U ix (lo_bound fw fs,hi_bound fw fs)) /\ range_link a L B m cq gq tree.
+
+Definition machine_install w sign fw fs :=
+  match fw with
+  | 0 => false
+  | S _ => covers_min w sign fw fs && covers_max w sign fw fs
+  end.
+
+Definition conversion_install w sign fw fs :=
+  match w with
+  | 0 => match fw with 0 => false | S _ => true end
+  | S _ => machine_install w sign fw fs
+  end.
+
 Lemma return_ranges : forall i entry start plan head sigma own h k K a N n ix r f fw fs d v p c expr
     ds limits G St done pair full left rs z donor q tree B m cq gq t,
   let F := operand_stack f d (conversion_stack n k K) in
@@ -177,17 +224,18 @@ Lemma return_ranges : forall i entry start plan head sigma own h k K a N n ix r 
   range_link a (completed_heap L ix d v) B m cq gq t ->
   ranges_to_equal i entry plan head sigma own h k K a N n ix r f fw fs d v p c expr
     ds limits G St done pair ->
-  returned_to i entry start own k K a r.
+  returned_with i entry start own k K a r (fun _ _ => installed_range a ds limits G r St ix fw fs cq gq).
 Proof.
   intros * Before Single Value Donor Range Put.
   destruct (Put (autos donor) B m (operation donor) (asked donor) cq gq t Range) as
     (es & path & held & H & tick & result & next & t' & Walk & Safe & Same & _ & _ & _ &
-     Link & Paid & _ & End).
+     Link & Paid & _ & Model & End).
   pose proof (extend_part _ _ _ _ _ _ Before (physical_member _ _ _ _ _ Walk) Same) as Prefix.
   destruct result as [out|e].
-  - exact (return_direct i entry start plan (head ++ es) sigma own held k K a H n ix r f fw fs d v p tick expr
+  - apply return_known; [do 4 eexists; exact (conj Model Link)|].
+    exact (return_direct i entry start plan (head ++ es) sigma own held k K a H n ix r f fw fs d v p tick expr
       ds limits G _ done full left rs z donor q tree Prefix Single Value Donor End).
-  - exact (return_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Prefix End).
+  - eapply return_thrown; [exact Prefix|exact End].
 Qed.
 
 Lemma return_machine : forall i entry start plan head sigma own h k K a N n ix r f fw fs d v p next w sign x expr
@@ -200,21 +248,24 @@ Lemma return_machine : forall i entry start plan head sigma own h k K a N n ix r
   range_link a (completed_heap L ix d v) B m cq gq t ->
   machine_route (fun R => R) i entry plan head sigma own h k K a N n ix r f fw fs d v p next w sign x expr
     ds limits G U done ->
-  returned_to i entry start own k K a r.
+  returned_with i entry start own k K a r
+    (fun _ _ => if machine_install w sign fw fs then installed_range a ds limits G r U ix fw fs cq gq else True).
 Proof.
   intros * Before Single Value Donor Range (body & rest & es & events & held & _ & Empty &
     Free & Walk & _ & _ & _ & End).
   pose proof (extend_part _ _ _ _ _ _ Before (physical_client _ _ _ Walk) (eq_trans Free (eq_sym Empty))) as Prefix.
   destruct fw as [|fw].
-  - destruct End as (_ & ys & y & Eq & _ & _ & Wrap).
+  - apply return_known; [exact I|].
+    destruct End as (_ & ys & y & Eq & _ & _ & Wrap).
     rewrite Value in Eq. injection Eq as Rows ZEq. apply terms_inj in Rows. subst ys y.
     refine (from_later _ _ _ _ _ _ _ _ _ _ Prefix _).
     eapply return_wrap; [exact Single|exact Donor|exact Wrap].
-  - unfold machine_next in Prefix.
+  - unfold machine_next in Prefix. unfold machine_install.
     destruct (covers_min w sign (S fw) fs && covers_max w sign (S fw) fs) eqn:Test.
     + exact (return_ranges i entry start plan (head ++ es) sigma own held k K a N n ix r f (S fw) fs d v p _
         expr ds limits G U done true full left rs z donor q tree B m cq gq t Prefix Single Value Donor Range End).
-    + destruct End as (_ & Bounds).
+    + apply return_known; [exact I|].
+      destruct End as (_ & Bounds).
       destruct (Bounds (turn (actual i))) as (tail & tau & lo & hi & saved & _ & _ & _ & _ & _ &
         _ & _ & _ & ys & y & Eq & _ & _ & Wrap).
       rewrite Value in Eq. injection Eq as Rows ZEq. apply terms_inj in Rows. subst ys y.
@@ -231,7 +282,8 @@ Lemma return_filled : forall i entry plan head sigma own h k K a N n ix r f fw f
   range_link a L B m cq gq t ->
   filled_by (fun R => R) i entry plan head sigma own h k K a N n ix r f fw fs d v p rest w sign x expr
     ds limits G U done ->
-  returned_to i entry (first,head) own k K a r.
+  returned_with i entry (first,head) own k K a r
+    (fun _ _ => if conversion_install w sign fw fs then installed_range a ds limits G r U ix fw fs cq gq else True).
 Proof.
   intros * Low Value Donor Range Fill.
   assert (Link : range_link a (completed_heap L ix d v) B m cq gq t).
@@ -241,8 +293,7 @@ Proof.
   unfold filled_by in Fill. cbv zeta in Fill. unfold single_result in Fill.
   destruct (serve (actual i) (S (S (S d))) 0 [Row (i_key T_terms) (i_value T_terms)]) as [e|].
   - destruct Fill as (es & path & held & Walk & Same & _ & _ & _ & Exit).
-    exact (return_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      (extend_part _ _ _ _ _ _ (follow_here first head) Walk Same) Exit).
+    eapply return_thrown; [exact (extend_part _ _ _ _ _ _ (follow_here first head) Walk Same)|exact Exit].
   - destruct Fill as (es & path & held & Walk & Same & _ & _ & _ &
       (before & after & saved & earlier & events & full & answer & left & _ & _ & _ & Single) &
       next & ns & steps & last & _ & Empty & Free & Walk' & _ & _ & _ & _ & _ & _ & _ & _ & _ & End).
@@ -251,7 +302,8 @@ Proof.
       (eq_trans Free (eq_sym Empty))) as Moved.
     destruct w as [|w].
     + destruct fw as [|fw].
-      * exact (return_direct i entry (first,head) plan _ sigma own last k K a N n ix r f 0 fs d v p _
+      * apply return_known; [exact I|].
+        exact (return_direct i entry (first,head) plan _ sigma own last k K a N n ix r f 0 fs d v p _
           expr ds limits G U done full left rs z donor q tree Moved Single Value Donor End).
       * exact (return_ranges i entry (first,head) plan _ sigma own last k K a N n ix r f (S fw) fs d v p _
           expr ds limits G U done false full left rs z donor q tree B m cq gq t Moved Single Value Donor Link End).

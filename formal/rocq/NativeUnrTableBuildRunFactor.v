@@ -101,7 +101,9 @@ Definition recursive_factor i origin first own K n a term ty f key d ret w s pol
     NativeKernelLinear.builder_at M a ds limits G budget St /\
     accounted prior /\ progress_at ds limits G prior w s (fst poly) j St ts rs /\
     nth_error (fst poly) j = Some (fs,cf) /\ fs <> [] /\
-    fetch N ty = Some (type_value w s) /\ root ty <> a /\
+    fetch M ty = Some (type_value w s) /\ root ty <> a /\
+    (exists R tc donor, natural_table T_terms R tc 0 donor (map fst rs) /\
+      holds_terms (memory (blocks R)) donor rs) /\
     fetch N p = Some (NativeKernelLinear.enc_monomial (fs,cf)) /\ root p <> a /\
     variable_nested i site point own a N c k K ty q ds limits G budget St w s fs
       slot gen cq gq tree dt A B method part xc xg rc rg close.
@@ -186,7 +188,8 @@ Proof.
   2: { left. exists base,(prefix ++ es),sigma,last,M,b,j,g,rs,route,St,fs,cf,ts,B,tree,dt.
        split; [exact Reached|]. split; [exact Through|]. split; [exact Seen|]. split; [exact Later|].
        split; [exact Below|]. split; [exact Builder|]. split; [exact Account|]. split; [exact Past|].
-       split; [exact Pos|]. split; [exact Nonempty|]. split; [exact Get|]. split; [exact Away|].
+       split; [exact Pos|]. split; [exact Nonempty|]. split; [exact Ty|]. split; [exact Away|].
+       split; [exists R,tc,donor;exact (conj Natural Held)|].
        split; [exact Item|]. split; [change (d <> a);lia|exact Nested]. }
   pose proof (NativeKernelLinearSteps.residue_wide _ _ _ OK
     (proj1 (proj2 (proj2 (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly))) Pos))))) as Wide.

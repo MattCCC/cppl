@@ -88,6 +88,7 @@ Definition ranges_to_equal i entry plan head sigma own h k K a N n ix r f fw fs 
       range_link a R (memory (blocks full)) (next (blocks full)) cq gq t' /\
       NativeUnrTableStack.charged (actual i) result (requests es) /\
       done plan prefix target /\
+      NativeKernelLinear.builder_at R a ds limits G r (ranged St ix (lo_bound fw fs) (hi_bound fw fs) result) /\
       match result with
       | Normal _ => equal_delivery i entry plan prefix sigma own held k K a H n ix r f fw fs d v p tick expr
           ds limits G (Linear.with_range St ix (lo_bound fw fs,hi_bound fw fs)) done
@@ -130,6 +131,7 @@ Proof.
   split; [exact Whole|]. split; [exact End|]. split; [exact New|]. split; [exact Charged|].
   split; [apply (Finish _ _ _ Whole); destruct result;
     exact (or_intror (or_intror (or_intror (or_intror (or_intror (or_introl eq_refl))))))|].
+  split; [exact Builder|].
   destruct result as [x|e].
   - exact (equality_return i entry plan (head ++ es) sigma own held k K a H n ix r f fw fs d v p tick expr
       ds limits G _ done Low Fresh Old Small Fit Value Builder Whole End Finish).

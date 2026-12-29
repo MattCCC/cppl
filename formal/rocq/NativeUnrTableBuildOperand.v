@@ -34,7 +34,7 @@ From CppL Require Import NativeUnrTablePathConversion NativeUnrTablePathBound Na
 From CppL Require Import NativeUnrTablePathPrepared NativeUnrTablePathGuard NativeUnrTablePathContinuation.
 From CppL Require Import NativeUnrTablePathConvertScope NativeUnrTablePathOutcome.
 From CppL Require Import NativeUnrTablePathConvertReturn.
-From CppL Require Typing.
+From CppL Require Typing NativeUnrTableBuildReturn.
 From CppL Require Import NativeUnrTablePathConvertText.
 From CppL Require Import NativeUnrTablePathConvertValue NativeUnrTablePathSingleton.
 From CppL Require Import NativeUnrTableSubtractResult NativeUnrTablePathConverted NativeUnrTablePathConvertInsert
@@ -44,6 +44,8 @@ From CppL Require Import NativeUnrTableSubtractResult NativeUnrTablePathConverte
   NativeUnrTableVariableConversion NativeUnrTableValuesClient NativeUnrTablePathDuplicate
   NativeUnrTableVariableInvocation NativeUnrTablePathSelector NativeUnrTableBuildPrefixKey
   NativeUnrTableBuildConvertReturn NativeUnrTableVariableRejoin NativeUnrTableBuildRunValue NativeUnrTableBuildPoly NativeUnrTableBuildMonomials.
+From CppL Require Import NativeUnrTableBuildLinks NativeUnrTableBuildRunFactor
+  NativeUnrTableBuildFactorResult NativeUnrTableBuildFactorResponse.
 Import BodySteps.
 From CppL Require LinearConsistency NativeUnrTablePathConvertDispatch NativeUnrTablePathConvertEqual
   NativeUnrTablePathConvertTarget NativeUnrTablePathDivisionReturn.
@@ -64,6 +66,15 @@ Local Abbreviation frame_heap a M n := (memory (frame_at a M n true)).
 Local Abbreviation operand_complete i origin :=
   (fun plan es z => through_call i origin (table_reply i plan) es z).
 
+Definition conversion_evidence a N ds limits G St x ix w sign fw fs r
+    slot gen cq gq xc xg rc rg H y :=
+  (exists err, y = rejected err /\ core_error err /\ NativeKernelLinearMembers.moved a N H) \/
+  (exists v U L,
+    NativeKernelLinearMembers.value_good ds limits G St x fw fs v U /\
+    NativeKernelLinear.builder_at L a ds limits G r U /\
+    builder_links a L slot gen cq gq xc xg rc rg /\
+    if conversion_install w sign fw fs then installed_range a ds limits G r U ix fw fs rc rg else True).
+
 (* Keep the callee's own copy requests and its allocator failures.  Only
    the prefix before entering the operand uses identical request lists. *)
 Definition converted_answer i origin first own k K a N n ix r f fw fs p ret rest w sign
@@ -80,7 +91,8 @@ Definition converted_answer i origin first own k K a N n ix r f fw fs p ret rest
     through_call i origin (table_reply i plan) history final /\ client_at i point final /\
     S (S (S f)) <= d /\ NativeKernelLinearMembers.moved a (read_heap a N n ix r f fw fs) R /\
     NativeKernelLinear.level_at R a r /\
-    returned_to i origin (point,history) own k K a r /\
+    returned_with i origin (point,history) own k K a r
+      (conversion_evidence a N ds limits G St x ix w sign fw fs r slot gen cq gq xc xg rc rg) /\
     match result with
     | Normal y =>
         (exists rs z full dc fresh U D m vt B tree X mx xt C mc ct,
@@ -203,17 +215,49 @@ Proof.
       (fun _ _ _ Step _ => Step)). }
   split; [|exact Reply].
   destruct result as [y|e].
-  2: { exact (return_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (follow_here _ _) Reply). }
+  2: { eapply return_thrown; [exact (follow_here _ _)|exact Reply]. }
   destruct Reply as [(rs & z & full & dc & fresh & U & D & m & vt & B & tree & X & mx & xt & C & mc & ct &
-     -> & Natural & Rows & Sizes & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Range & expr & _ & Fill)
-     |(err & Bad & _ & End)].
-  - change (returned_to i origin
-      (at_host i tau own held (ret (successful rs z)) F,head ++ es) own k K a r).
-    unfold successful. rewrite Callback.
-    exact (return_filled i origin _ _ tau own held k K a H (S n) ix r f fw fs d (enc_expression rs z) p rest
+     -> & Natural & Rows & Sizes & _ & Value & Built & _ & _ & Var & Table & Below & Div & Cache & Range & expr & _ & Fill)
+     |(err & Bad & Valid & End)].
+  - pose proof (return_filled i origin _ _ tau own held k K a H (S n) ix r f fw fs d (enc_expression rs z) p rest
       w sign x expr ds limits G U _ rs z full dc fresh C mc rc rg ct ltac:(lia) eq_refl
-      (NativeUnrTablePathWrapDonor.copied_handoff _ _ _ _ _ _ z Natural Rows Sizes) Range Fill).
-  - exact (return_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (follow_here _ _) End).
+      (NativeUnrTablePathWrapDonor.copied_handoff _ _ _ _ _ _ z Natural Rows Sizes) Range Fill)
+      as (base & trace & rho & last & L' & c & answer & Path & Through & At & Kept & Added).
+    exists base,trace,rho,last,L',c,answer. split.
+    { lazymatch goal with |- following _ _ ?dest =>
+        change (following (at_host i tau own held (ret (successful rs z)) F,head ++ es) trace dest) end.
+      unfold successful. rewrite Callback. exact Path. }
+    split; [exact Through|]. split; [exact At|]. split; [exact Kept|].
+    intros z' Eq. right. do 3 eexists. split; [exact Value|]. split; [exact Built|].
+    split; [|exact (Added _ Eq)].
+    exists D,m,vt,B,tree,X,mx,xt,C,mc,ct.
+    exact (conj Var (conj Table (conj Below (conj Div (conj Cache Range))))).
+  - subst y.
+    assert (Base : NativeKernelLinearMembers.moved a N H).
+    { destruct Moved as [cl Change]. exists cl.
+      unfold L,read_heap,conversion_heap,after_types,typed_state,conversion_frame,frame_at in Change.
+      cbn [tick born memory next] in Change.
+      rewrite !NativeUnrTableTree.update_cons_ne in Change by lia. now injection Change. }
+    set (reply := rejected_type (actual i) d err).
+    set (tick := rejection_clock d err).
+    destruct (operand_return (actual i) a H (S n) ix r f fw fs k K tick reply Low Fresh Level Small)
+      as (J & [cl Change] & Restored & ReturnTo).
+    assert (Text : passage (actual i) (rejection_cost d err)
+      (Running (ret (RVal (operand_box false err))) F (State (read_heap a H (S n) ix r f fw fs) d))
+      (ends k K (State J tick) reply)).
+    { rewrite <- (app_nil_r (rejection_cost d err)).
+      eapply passage_join; [|exact ReturnTo]. unfold operand_box. rewrite Callback. now apply reject_operand. }
+    destruct (response_progress i origin _ _ tau own held ret F _ d _ k K (State J tick) reply _
+      Full Seen Text) as (ns & path & saved & Cost & Paid' & Walk' & Run' & End').
+    exists (combine_turns site plan policy),((head ++ es) ++ ns),tau,saved,J,tick,reply.
+    split; [exact (extend_part _ _ _ _ _ _ (follow_here _ _) (physical_client _ _ _ Walk')
+      (eq_trans Paid' (eq_sym Cost)))|].
+    split; [exact Run'|]. split; [exact End'|]. split; [exact Restored|].
+    intros out Eq. left. exists err. split.
+    + unfold reply,rejected_type in Eq. destruct (owns_storage err);
+        [destruct (serve (actual i) (S d) 0 (copy_needs err))|];
+        first [discriminate Eq | now injection Eq as <-].
+    + split; [exact Valid|]. rewrite Change. exact (NativeKernelLinearMembers.moved_step _ _ _ _ Base).
 Qed.
 
 (* Both the original call and its continuation keep the concrete operand
@@ -314,6 +358,7 @@ Definition selected_factor i site first own a M n k K ty q ds limits G budget St
     H = (sf,single) :: (b,x) :: (idx,y) :: (f,z) :: frame_heap a R n /\
     NativeKernelLinearMembers.moved a M R /\
     NativeKernelLinear.builder_at H a ds limits G r U /\ fits_index ix /\ ix < List.length (Linear.svars U) /\
+    ix = List.length (Linear.svars St) /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     cache_link a R X mx xc xg xt /\ range_link a R C mc rc rg ct /\
     variable_link a H D m slot gen vt /\ NativeUnrTableRegistrationFlow.retained a tree 0 b (enc_of_term u) H /\
     fetch H (at_cell idx) = Some (V_index ix) /\ fetch H ty = Some (type_value w s) /\
@@ -351,13 +396,13 @@ Proof.
   intros * Ow Fit Account Room Max
     (fuel & policy & trace & tau & held & H & d & R & f & idx & b & sf & single & x & y & z & ix &
      D & m & vt & X & mx & xt & C & mc & ct & history & past & initial & Level & Positive & Case & Low &
-     Fresh & Next & Old & Early & Layout & Change & Built & Size & Bound & Cache & Ranges & Vars & Kept &
+     Fresh & Next & Old & Early & Layout & Change & Built & Size & Bound & Length & Miss & Cache & Ranges & Vars & Kept &
      Read & Ty & Factors & Walk & Run & Seen & Split & Prefix & Choice).
   exists fuel,policy,trace,tau,held,H,d,R,f,idx,b,sf,single,x,y,z,ix,D,m,vt,X,mx,xt,C,mc,ct,history,past,initial.
   split; [exact Level|]. split; [exact Positive|]. split; [exact Low|]. split; [exact Fresh|].
   split; [exact Next|]. split; [exact Old|]. split; [exact Early|]. split; [exact Layout|].
   split; [exact Change|]. split; [exact Built|]. split; [exact Size|]. split; [exact Bound|].
-  split; [exact Cache|]. split; [exact Ranges|]. split; [exact Vars|]. split; [exact Kept|].
+  split; [exact Length|]. split; [exact Miss|]. split; [exact Cache|]. split; [exact Ranges|]. split; [exact Vars|]. split; [exact Kept|].
   split; [exact Read|]. split; [exact Ty|]. split; [exact Factors|]. split; [exact Walk|].
   split; [exact Run|]. split; [exact Seen|]. split; [exact Split|]. split; [exact Prefix|].
   split; [exact Choice|]. unfold selected_call in Choice.
@@ -393,6 +438,149 @@ Module P := NativeUnrTablePathValue.
 Local Abbreviation progress_at ds L G prior w s ms :=
   (NativeKernelLinearValueModel.gathered (signature_of ds) (body_of ds) G (S (max_term_depth L))
     prior w s ms).
+(* Reconnect the response to the registration that selected this
+   conversion. Rejection unwinds exactly the #443 locals. On success
+   the variable WP identifies the final state of the same four trees. *)
+Lemma conversion_tables : forall a n f idx b sf d ptr single u y z R N H out
+    ds limits G St x ix w sign fw fs r slot gen cq gq xc xg rc rg,
+  let t := Syntax.Prim Syntax.OConvert w sign [x] in
+  let U := NativeKernelLinearVariable.variable_registered St w sign t in
+  let M := (d,ptr) :: (sf,single) :: (b,u) :: (idx,y) :: (f,z) :: frame_heap a R n in
+  a < n -> n < f -> f < idx -> a <> b -> a <> sf -> a <> d ->
+  took_level a M (S r) N ->
+  ix = List.length (Linear.svars St) -> Linear.find_var (Linear.svarmap St) w sign t = None ->
+  Typing.type_of (signature_of ds) G x = Some (Syntax.TInt fw fs) ->
+  conversion_evidence a N ds limits G U x ix w sign fw fs r slot gen cq gq xc xg rc rg H out ->
+  rejected_local a n f idx b sf d H out \/
+  (forall L fuel V j, NativeKernelLinear.builder_at L a ds limits G fuel V ->
+    NativeKernelLinear.eventually (fun k =>
+      Linear.variable (signature_of ds) (body_of ds) G (S (max_term_depth limits)) k St w sign [t]) (V,j) ->
+    builder_links a L slot gen cq gq xc xg rc rg).
+Proof.
+  intros * Low Fresh Later Old Early Apart Took Id Missing Ty
+    [(err & -> & Valid & cl & ->)|(v & B & L & Value & Built & Links & Added)].
+  - left.
+    change (assign false M (NativeKernelLinearRanges.fuel_place a) (VInt (KU 32) (Z.of_nat r)) = Some N) in Took.
+    destruct (proj1 (NativeKernelLinearMembers.level_assigned _ _ _ _ Took)) as [c ->].
+    exists err,ptr,single,u,y,z,(update a cl (update a c R)).
+    refine (conj eq_refl (conj Valid (conj Low (conj Fresh (conj Later (conj Old (conj Early (conj Apart _)))))))).
+    unfold M,frame_at. cbn [born memory next]. rewrite !NativeUnrTableTree.update_cons_ne by lia.
+    reflexivity.
+  - right. intros Q fuel V j End Event.
+    exact (converted_links ds limits G St w sign x fw fs v B V ix j a L Q r fuel
+      slot gen cq gq xc xg rc rg Id Missing Ty Value Built Links Added End Event).
+Qed.
+
+Definition linked_end i site start own k K a M n ds limits G budget St prior w s ms index fs coefficient ts terms
+    slot gen cq gq xc xg rc rg :=
+  exists plan history tau held u result,
+    let target := (tau, ends k K u result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    following start history final /\ through_call i site (table_reply i plan) history target /\
+    client_at i final target /\
+    P.variable_result i ds limits G budget St prior w s ms index fs coefficient ts terms
+      a M n history u result /\
+    (forall ix, result = Normal (as_index ix) -> builder_links a (memory u) slot gen cq gq xc xg rc rg).
+
+(* In a recursive call a copied expression can split one request
+   into several physical requests. Only the suffix after the copy
+   uses identical lists. Keep the original trace for exceptions. *)
+Definition resumed i site start own K M n a term ty f key d ret w s poly j route fs cf ts rs
+    ds limits G budget St prior slot gen cq gq xc xg rc rg tc :=
+  let env := prepared_env a term ty n f key in
+  exists Q, NativeKernelLinearMembers.moved a M Q /\ NativeCxxLogic.below d Q /\
+    NativeKernelLinear.level_at Q a budget /\
+    exists policy tau tag ys status,
+      let advance := match status with
+        | Normal CNext => after_operand env ret d w route
+        | _ => factor_exit env ret d w route end in
+      (exists b es h,
+        let target := (tau,step_finish advance K (State (expression_cells Q d w s poly tag ys 0) b) status) in
+        let final := step_client i tau own h advance K status in
+        following start es final /\ through_call i site (table_reply i policy) es target /\
+        client_at i final target /\ charged (actual i) status (requests es)) /\
+      (status <> Normal CNext -> exists answer, status = cache_answer answer /\
+        (early_value answer \/ exists e, answer = Thrown e)) /\
+      (status = Normal CNext ->
+        exists ix U full t,
+          NativeKernelLinear.builder_at Q a ds limits G budget U /\
+          accounted U /\ value_growth 0 prior U /\ fits_index ix /\
+          NativeKernelLinear.eventually (fun fuel =>
+            Linear.variable (signature_of ds) (body_of ds) G (S (max_term_depth limits)) fuel St w s fs) (U,ix) /\
+          ys = insert_at (NativeKernelLinear.below_count ix rs) (ix,operand_amount route w cf) rs /\
+          natural_table T_terms full tc 0 t (map fst ys) /\ holds_terms (memory (blocks full)) t ys /\
+          progress_at ds limits G prior w s (fst poly) (S j) U
+            (ts ++ [(ix,Linear.centered w cf)])
+            (insert_at (NativeKernelLinear.below_count ix rs) (ix,Linear.centered w cf) rs) /\
+          builder_links a Q slot gen cq gq xc xg rc rg).
+
+Theorem resume_factor : forall i site start own K M c n a term ty f key d ret w s poly j g route fs cf ts rs
+    ds limits G budget St prior slot gen cq gq xc xg rc rg D tc t,
+  let N := expression_cells M d w s poly g rs 0 in let env := prepared_env a term ty n f key in
+  let k := factor_callback env ret d w j route in
+  owed i -> fit (environment i) -> NativeCxxLogic.below d M ->
+  NativeKernelLinear.builder_at M a ds limits G budget St ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  S d < c -> nth_error (fst poly) j = Some (fs,cf) -> NativeKernelLinear.polynomial_fits w s poly ->
+  natural_table T_terms D tc 0 t (map fst rs) -> holds_terms (memory (blocks D)) t rs ->
+  linked_end i site start own k K a N c ds limits G budget St prior w s (fst poly) j fs cf ts rs
+    slot gen cq gq xc xg rc rg ->
+  resumed i site start own K M n a term ty f key d ret w s poly j route fs cf ts rs
+    ds limits G budget St prior slot gen cq gq xc xg rc rg tc.
+Proof.
+  intros * Ow Fit Below Builder Ty Away OK Later Pos Poly Natural Held
+    (plan & history & rho & entry & [L endc] & answer & Path & Call & Back & Result & Links).
+  destruct (NativeKernelLinearMembers.builder_cell ds limits G M a budget St Builder) as [old Look].
+  pose proof (Below _ _ Look) as Early.
+  destruct answer as [v|e].
+  2: { unfold N,expression_cells in Result.
+       destruct (P.restore_local i ds limits G budget St prior w s (fst poly) j fs cf ts rs
+         a _ c history L endc (Thrown e) (S d) _ ltac:(lia) Result) as (R & E1 & Step).
+       destruct (P.restore_local i ds limits G budget St prior w s (fst poly) j fs cf ts rs
+         a _ c history R endc (Thrown e) d _ Early Step) as (Q & E2 & Moved & _ & _ & Cause & Level).
+       assert (Heap : L = expression_cells Q d w s poly g rs 0) by (rewrite E1,E2;reflexivity).
+       exists Q. split; [exact Moved|]. split.
+       { cbn [memory] in Moved. destruct Moved as [cl ->]. now apply NativeCxxHeapLogic.below_update. }
+       split; [exact Level|]. exists plan,rho,g,rs,(Thrown e).
+       split; [|split; [intros _;exists (Thrown e);split;[reflexivity|right;now exists e]|discriminate]].
+       exists endc,history,entry. rewrite <- Heap.
+       split; [exact Path|]. split; [exact Call|]. split; [exact Back|].
+       destruct Cause as (atc & part & ns & Present & Refusal).
+       intros err Eq _. injection Eq as <-. exists atc,part,ns. split; [|exact Refusal].
+       apply in_flat_map. exists (RequestAt atc part ns). split; [exact Present|now left]. }
+  set (node := response_point (actual i) rho own entry k K (Normal v) 0).
+  set (source := (rho, ends k K (State L endc) (Normal v))).
+  assert (At : followed node [] node) by (exists []; split; [apply physical_client;constructor|reflexivity]).
+  assert (Here : through_call i source (table_reply i (turn (actual i))) [] source)
+    by (apply keep_course; [constructor|intros [Lost|Lost];discriminate]).
+  pose proof (NativeKernelLinearSteps.residue_wide _ _ _ OK
+    (proj1 (proj2 (proj2 (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly))) Pos))))) as Wide.
+  destruct (factor_response i source node (turn (actual i)) [] rho own entry K M c n a term ty f key d w s
+    poly g rs endc ret D tc t fs j route cf ds limits G budget St prior ts L (Normal v)
+    Ow Fit Below Builder Ty Away OK Later Pos Wide Natural Held At Here Back Result)
+    as (Q & Heap & Moved & Bound & Level & policy & tau & tag & ys & status & Exit & Bad & Done).
+  exists Q. split; [exact Moved|]. split; [exact Bound|]. split; [exact Level|].
+  exists (combine_turns source plan policy),tau,tag,ys,status. split.
+  - destruct Exit as (clock & es & events & last & Walk & Same & Through & End & Paid).
+    exists clock,(history ++ es),last. split; [eapply extend_part;[exact Path|exact Walk|exact Same]|].
+    split.
+    + eapply join_same; [exact Call|exact Through|destruct status;intros [Lost|Lost];discriminate].
+    + split; [exact End|]. now apply NativeUnrTableSubtractResult.paid_tail.
+  - split; [exact Bad|]. intro Next.
+    destruct (Done Next) as (ix & U & full & tree & Eq & New & Good & _ & Total & Small & Event &
+      Rows & Header & Kept & Progress).
+    destruct (Links ix Eq) as (D' & m' & vt' & B' & tree' & X' & mx' & xt' & C' & mc' & ct' &
+      Var & T & Bl & Field & Cache & Range).
+    cbn [memory] in Var,Field,Cache,Range. rewrite Heap in Var,Field,Cache,Range.
+    destruct (proj2 (local_tables a Q d w s poly g rs Early)) as (CX & CR & CV & _ & CD).
+    exists ix,U,full,tree.
+    split; [exact New|]. split; [exact Good|]. split; [exact Total|]. split; [exact Small|].
+    split; [exact Event|]. split; [exact Rows|]. split; [exact Header|]. split; [exact Kept|].
+    split; [exact Progress|]. exists D',m',vt',B',tree',X',mx',xt',C',mc',ct'.
+    split; [exact (CV _ _ _ _ _ Var)|]. split; [exact T|]. split; [exact Bl|].
+    exact (conj (eq_trans CD Field) (conj (CX _ _ _ _ _ Cache) (CR _ _ _ _ _ Range))).
+Qed.
+
 Definition selected_term i origin first own K n a term ty f key d ret w s poly
     ds limits G budget prior slot gen cq gq A method part xc xg rc rg :=
   exists plan prefix sigma h M c j g rs route St fs cf ts B tree dt,
@@ -408,13 +596,18 @@ Definition selected_term i origin first own K n a term ty f key d ret w s poly
     NativeKernelLinear.builder_at M a ds limits G budget St /\
     accounted prior /\ progress_at ds limits G prior w s (fst poly) j St ts rs /\
     nth_error (fst poly) j = Some (fs,cf) /\
+    fetch M ty = Some (type_value w s) /\ root ty <> a /\
+    (exists R tc donor, natural_table T_terms R tc 0 donor (map fst rs) /\
+      holds_terms (memory (blocks R)) donor rs) /\
     selected_factor i site point own a N c k K ty q ds limits G budget St w s fs
       slot gen cq gq tree dt A B method part xc xg rc rg close /\
     ((exists head events middle,
         physical_path point events middle /\ copy_cost (actual i) head events /\
         (forall e, caused (actual i) head e -> caused (actual i) events e) /\
-        variable_end i site (middle,head) own k K a N c ds limits G budget St prior w s
-          (fst poly) j fs cf ts rs) \/
+        linked_end i site (middle,head) own k K a N c ds limits G budget St prior w s
+          (fst poly) j fs cf ts rs slot gen cq gq xc xg rc rg /\
+        (exists tc, resumed i site (middle,head) own K M n a term ty f key d ret w s poly j route fs cf ts rs
+          ds limits G budget St prior slot gen cq gq xc xg rc rg tc)) \/
      (exists val inner base before local stack arg T X time U fw fs' fuel,
         branch w s fs = Convert val /\ budget = S (S fuel) /\
         let node := (inner,Running (builder_value a arg T local) stack (State X time)) in
@@ -467,7 +660,7 @@ Proof.
   destruct Waiting as (budget & N & f & v & poly & d & Level & Took & Early & Later & KeyBound &
     VFit & Norm & Miss & OK & Read & Nonempty & Poly & Model & Key & Got &
     plan & prefix & tau & held & L & c & j & g & rs & route & U & fs & cf & ts & B' & t & dt &
-    Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Parts & TypeN & Far & Item & Different & Nested).
+    Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Parts & TypeL & Far & TableRS & Item & Different & Nested).
   exists budget,N,f,v,poly,d.
   split; [exact Level|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
   split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Miss|].
@@ -476,7 +669,7 @@ Proof.
   exists plan,prefix,tau,held,L,c,j,g,rs,route,U,fs,cf,ts,B',t,dt.
   split; [exact Follow|]. split; [exact Run|]. split; [exact Seen|]. split; [exact Late|].
   split; [exact Below|]. split; [exact Built|]. split; [exact Before|]. split; [exact Past|].
-  split; [exact Position|].
+  split; [exact Position|]. split; [exact TypeL|]. split; [exact Far|]. split; [exact TableRS|].
   destruct (proj1 Past) as [l Steps].
   pose proof (accounted_each _ _ _ _ l w s _ _ _ _ (Steps l (le_n l)) Before) as Now.
   pose proof (proj2 (each_accounts _ _ _ _ l w s _ _ _ _
@@ -488,24 +681,52 @@ Proof.
   destruct Selected as
     (fuel & policy & trace & rho & last & H & tick & R & key & idx & b & sf & single & u & y & z & ix &
      D' & m' & vt' & X' & mx' & xt' & C' & mc' & ct' & history & past & initial & Budget & _ &
-     _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Case).
+     LowH & New & LateIdx & OldB & OldSF & Layout & _ & BuiltH & _ & _ & Length & Missing & _ & _ & _ &
+     _ & _ & _ & _ & _ & _ & SeenH & _ & _ & _ & Case).
   destruct (branch w s fs) as [|val|op lhs rhs] eqn:Pick; [contradiction| |].
   2: { right. right. now exists op,lhs,rhs. }
   destruct Case as (r' & cl & Smaller & _ & N' & f' & fw & fs' & rest & ret & picks & last' & arg &
-    base & pre & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Walk & Through & AtCall & [Answered|Waiting]).
+    base & pre & Took' & _ & _ & _ & _ & _ & _ & TypeVal & _ & _ & Walk & Through & AtCall & [Answered|Waiting]).
   - left.
     destruct Answered as (turns & head & events & final & saved & heap & endc & reply &
       Path & Cost & Causes & _ & _ & _ & _ & _ & _ & _ & Reached & _).
     exists head,events. eexists.
     split; [exact Path|]. split; [exact Cost|]. split; [exact Causes|].
-    assert (ModelN : NativeKernelLinear.builder_at (expression_cells L d w s poly g rs 0)
-      a ds limits G budget U).
-    { refine (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Built _).
-      unfold expression_cells. do 2 (eapply NativeCxxLogic.extends_cons; [|exact Below|lia]).
-      apply NativeCxxLogic.extends_refl. }
-    exact (finish_definition i tau own held _ _ _ c a ty (P.item_at d 0 j)
-      ds limits G budget U St w s poly j fs cf ts rs _ false key idx b sf (S tick) r'
-      Ow Fit Seen ModelN Before Past Poly Position Parts TypeN Far Item Different OK Reached).
+    destruct (NativeUnrTableBuildReturn.expression_builder L a d ds limits G budget U ty w s poly g rs 0
+      Below Built TypeL) as [ModelN TypeN].
+    pose proof (selected_operands w s fs) as Shape. rewrite Pick in Shape. subst fs.
+    destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ BuiltH) as [cell Look].
+    pose proof (running_below _ _ _ _ _ _ _ _ SeenH _ _ Look) as Earlier.
+    destruct Reached as (base' & trace' & rho' & last'' & Q & b' & out & Foot & Course & AtQ & LevelQ & Finish).
+    assert (Links : forall y', out = Normal y' ->
+      rejected_local a c key idx b sf (S tick) Q y' \/
+      (forall L' r'' V j', NativeKernelLinear.builder_at L' a ds limits G r'' V ->
+        NativeKernelLinear.eventually (fun k =>
+          Linear.variable (signature_of ds) (body_of ds) G (S (max_term_depth limits)) k U w s
+            [Syntax.Prim Syntax.OConvert w s [val]]) (V,j') ->
+        builder_links a L' slot gen cq gq xc xg rc rg)).
+    { intros y' Eq. rewrite Layout in Took'.
+      exact (conversion_tables a c key idx b sf (S tick) _ single u y z R N' Q y'
+        ds limits G U val ix w s fw fs' r' slot gen cq gq xc xg rc rg LowH New LateIdx OldB OldSF
+        (Nat.lt_neq _ _ Earlier) Took' Length Missing TypeVal (Finish _ Eq)). }
+    destruct (finish_with _ i tau own held _ _ _ c a ty (P.item_at d 0 j)
+      ds limits G budget U St w s poly j _ cf ts rs _ false key idx b sf (S tick) r'
+      Ow Fit Seen ModelN Before Past Poly Position Parts TypeN Far Item Different OK
+      (ex_intro _ base' (ex_intro _ trace' (ex_intro _ rho' (ex_intro _ last''
+        (ex_intro _ Q (ex_intro _ b' (ex_intro _ out
+          (conj Foot (conj Course (conj AtQ (conj LevelQ Links))))))))))))
+      as (used & path & final' & entry' & endstate & result & Trail & Run' & Ready & Post & Keep).
+    destruct TableRS as (full & tc & donor & Natural & Rows).
+    lazymatch goal with |- ?answer /\ _ => assert (Finished : answer) end.
+    { exists used,path,final',entry',endstate,result.
+    split; [exact Trail|]. split; [exact Run'|]. split; [exact Ready|]. split; [exact Post|].
+    intros j' Eq. subst result.
+    destruct Post as (_ & _ & [(j'' & V & _ & End & _ & _ & _ & _ & Event & _)|(err & Bad & _)]).
+    + exact (Keep j' eq_refl _ _ _ _ End Event).
+    + discriminate Bad. }
+    split; [exact Finished|]. exists tc.
+    eapply resume_factor; [exact Ow|exact Fit|exact Below|exact Built|exact TypeL|exact Far|exact OK|
+      exact Late|exact Position|exact Poly|exact Natural|exact Rows|exact Finished].
   - right. left.
     exists val,picks,base,pre,ret. eexists. exists arg,(at_cell (S f')). eexists.
     exists (S (S (S f'))). eexists. exists fw,fs',r'. split; [reflexivity|]. split; [rewrite Budget,Smaller;reflexivity|].

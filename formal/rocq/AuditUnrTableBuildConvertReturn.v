@@ -5,6 +5,8 @@ Print Assumptions NativeUnrTableBuildConvertReturn.return_after
   NativeUnrTableBuildConvertReturn.return_comparison
   NativeUnrTableBuildConvertReturn.return_direct
   NativeUnrTableBuildConvertReturn.return_wrap
+  NativeUnrTableBuildConvertReturn.return_known
+  NativeUnrTableBuildConvertReturn.return_thrown
   NativeUnrTableBuildConvertReturn.return_ranges
   NativeUnrTableBuildConvertReturn.return_machine
   NativeUnrTableBuildConvertReturn.return_filled.

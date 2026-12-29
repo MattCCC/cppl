@@ -168,6 +168,7 @@ Definition variable_nested i site first own a M n k K ty q ds limits G budget St
     H = (sf,single) :: (b,x) :: (idx,y) :: (f,z) :: frame_heap a R n /\
     NativeKernelLinearMembers.moved a M R /\
     NativeKernelLinear.builder_at H a ds limits G r U /\ fits_index ix /\ ix < List.length (Linear.svars U) /\
+    ix = List.length (Linear.svars St) /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     cache_link a R X mx xc xg xt /\ range_link a R C mc rc rg ct /\
     variable_link a H D m slot gen vt /\ retained a tree 0 b (enc_of_term u) H /\
     fetch H (at_cell idx) = Some (V_index ix) /\ fetch H ty = Some (type_value w s) /\
@@ -220,7 +221,7 @@ Proof.
     exists base,es,picks,last,N,b,(Thrown e).
     split; [exact Path|]. split; [exact Through|]. split; [exact Seen|]. split; [exact Post|discriminate]. }
   destruct Insert as (plan & history & picks & entry & L & r & f & clock & xs & test & ok & bad &
-    result & yes & no & Budget & Low & Fresh & Later & Take & Level & Size & Code & Prefix & Active & Reg).
+    result & yes & no & Budget & Low & Fresh & Later & Take & Level & Size & Length & Missing & Code & Prefix & Active & Reg).
   set (arg := borrowed ty q).
   set (u := Normalize.rfactors w s fs).
   set (idx := S clock).
@@ -335,7 +336,8 @@ Proof.
            split; [exact Budget|]. split; [exact Live|]. split; [exact NextCall|]. split; [exact Low|].
            split; [exact High|]. split; [exact Next|]. split; [exact Old|]. split; [exact Early|].
            split; [exact Layout|]. split; [exact Moved|]. split; [exact Current|].
-           split; [exact Size|]. split; [exact Small|]. split; [exact XR|]. split; [exact CR|].
+           split; [exact Size|]. split; [exact Small|]. split; [exact Length|].
+           split; [exact Missing|]. split; [exact XR|]. split; [exact CR|].
            split; [exact Vars|]. split; [exact Kept|]. split; [exact Idx|]. split; [exact GotTy|].
            split; [exact Terms|]. split; [exact Walk|]. split; [exact Run|]. split; [exact Seen|].
            exact (conj Cut (conj Prefix Choice)).

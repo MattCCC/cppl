@@ -175,7 +175,7 @@ Lemma operand_return : forall E a N n ix r f fw fs k K d result,
   let L := read_heap a N n ix r f fw fs in
   a < n -> n < f -> NativeKernelLinear.level_at L a r ->
   (Z.of_nat (S r) < 4294967296)%Z ->
-  exists H, NativeKernelLinear.level_at H a (S r) /\
+  exists H, NativeKernelLinearMembers.moved a N H /\ NativeKernelLinear.level_at H a (S r) /\
     passage E [] (ends (fun v => Leave (Leave (return_from_type n v))) (reading_stack f stack)
       (State L d) result) (ends k K (State H d) result).
 Proof.
@@ -185,9 +185,10 @@ Proof.
     cbn [tick born memory next] in Level.
     rewrite !NativeCxxLogic.fetch_there in Level by (cbn [root]; lia). exact Level. }
   destruct (level_raise _ _ _ Base) as (H & Put).
-  exists H. split.
-  { rewrite (fuel_restored _ Small) in Put.
-    exact (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Put)). }
+  exists H. rewrite (fuel_restored _ Small) in Put.
+  destruct (NativeKernelLinearMembers.level_assigned _ _ _ _ Put) as [Change Restored].
+  split; [exact Change|]. split; [exact Restored|].
+  rewrite <- (fuel_restored _ Small) in Put.
   refine (passage_join E [] _ _ [] _ _ (conversion_return E a N n ix H r d k K result Low Base Put)).
   destruct result; cbn [ends].
   - apply pass_leave. apply pass_leave. apply resting.
@@ -222,7 +223,7 @@ Lemma operand_ends : forall i entry plan head sigma own h call F M d prior k K a
 Proof.
   intros * Low Fresh Level Small Before At Text.
   destruct (operand_return (actual i) a N n ix r f fw fs k K finish result Low Fresh Level Small)
-    as (H & Restored & End).
+    as (H & _ & Restored & End).
   assert (ToCaller : passage (actual i) costs (snd site) (ends k K (State H finish) result)).
   { rewrite <- (app_nil_r costs). eapply passage_join; [exact Text|exact End]. }
   destruct (response_progress i entry head plan sigma own h call F M d prior k K
