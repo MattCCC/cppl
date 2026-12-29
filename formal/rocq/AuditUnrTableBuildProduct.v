@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableBuildProduct.
+Print Assumptions NativeUnrTableBuildProduct.both_extremes
+  NativeUnrTableBuildProduct.test_corner
+  NativeUnrTableBuildProduct.inner_corners
+  NativeUnrTableBuildProduct.checked_corners
+  NativeUnrTableBuildProduct.product_invoked.
