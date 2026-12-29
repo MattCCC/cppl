@@ -22,6 +22,7 @@ From CppL Require Import NativeUnrTablePickedWalk NativeUnrTablePickedDivisions 
 From CppL Require NativeUnrTableInsert NativeUnrTableRank NativeUnrBufferEvidence NativeUnrTableCallbacks NativeUnrTableClone NativeUnrTableStable NativeKernelLinearValues.
 From CppL Require Import NativeUnrTableValuesDispatch NativeUnrTablePathFind.
 From CppL Require NativeUnrTablePathCoverage NativeKernelLinear.
+From CppL Require Import NativeUnrTableSearch NativeUnrTableCallbacks.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -195,6 +196,26 @@ Proof.
         rewrite More. apply NativeUnrTableClone.lookup_over. intro Here. pose proof (Prefix _ Here). lia.
 Qed.
 
+Lemma value_site : forall i R sigma own h k K M c D m a rs cq addr idx g x te seq q tg,
+  let p := values_field a in let key := at_cell addr in let expr := at_cell idx in
+  let cmd := Invoke 137 [RLoc p;RLoc key;RLoc expr] k in
+  let y := at_host i sigma own h cmd K in
+  space R = State D m ->
+  addresses R p = Some cq -> addresses R (field idx F_terms) = Some q -> table_in D q tg te ->
+  map_at T_values rs g (State M c) p -> fetch M expr = Some (enc_expression seq x) ->
+  B.client_at i y (sigma,Running cmd K (State M c)) ->
+  locate R y = Some (Site p cq (State (expression_locals M idx te x) c) (State D m) (calls R) (claims R)).
+Proof.
+  intros * Mem Addr Terms Physical Map Expr Client.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ Client) as (_ & See & _).
+  unfold y,cmd,expr,key. cbn [locate snd target locals at_cell].
+  rewrite See,Addr,Mem.
+  pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At |- *.
+  rewrite At. cbn [map_value T_values i_order i_key i_value].
+  unfold expr in Expr. rewrite Terms,Expr. cbn [enc_expression].
+  now rewrite (read_table_exact _ _ _ _ Physical).
+Qed.
+
 Theorem value_region : forall i R sigma own h k K M c D m a ds L G budget st rs cq gq t w sign v addr idx g x te seq limit q tg s es out back,
   let p := values_field a in let key := at_cell addr in let expr := at_cell idx in
   let cmd := Invoke 137 [RLoc p;RLoc key;RLoc expr] k in
@@ -221,12 +242,8 @@ Proof.
   set (A := expression_locals M idx te x) in *.
   set (site := Site p cq (State A c) (State D m) (calls R) (claims R)).
   assert (Lookup : locate R y = Some site).
-  { unfold y,cmd,expr,key,site. cbn [locate snd target locals at_cell].
-    rewrite See,Addr,Mem.
-    pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At |- *.
-    rewrite At. cbn [map_value T_values i_order i_key i_value].
-    unfold expr in Expr. rewrite Terms,Expr. cbn [enc_expression].
-    now rewrite (read_table_exact _ _ _ _ Physical). }
+  { exact (value_site i R sigma own h k K M c D m a rs cq addr idx g x te seq q tg
+      Mem Addr Terms Physical Map Expr Client). }
   rewrite Lookup in Found. injection Found as <-.
   pose proof (proj2 (proj1 (NoDup_cons_iff _ _) (proj1 (proj2 (proj2 Table))))) as Unique.
   pose proof (dispatch_values (actual i) sigma p cq (State A c) (State D m) (calls R) (claims R)
@@ -299,6 +316,102 @@ Definition empty_cache (M : NativeCxxLogic.heap) cmd :=
       ordinary p \/ exists rs, fetch M p = Some (map_value T_values rs)
   | _ => True end.
 
+Lemma numeric_ordinary : forall R p q tag t T keys g M c,
+  owned_heap R -> addresses R p = Some q -> table_in (store R) q tag t ->
+  keyed_by t keys -> map_at T (rows t) g (State M c) p -> i_order T = None ->
+  (forall T, fetch M p = Some (map_value T []) ->
+    ordinary p \/ exists rs, fetch M p = Some (map_value T_values rs)) ->
+  ordinary p.
+Proof.
+  intros * Owned Addr Stored Keys Map Order Cache.
+  pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
+  destruct (rows t) as [|r rs] eqn:Rows.
+  2: { apply (indexed_ordinary _ _ _ _ _ _ Owned Addr Stored (proj1 Keys)).
+       intro Empty. pose proof (NativeUnrTableInsert.rows_cells t) as Len.
+       rewrite Rows,Empty in Len. discriminate. }
+  destruct (Cache T At) as [Good|[rs Bad]];[exact Good|].
+  rewrite At in Bad. unfold map_value in Bad. rewrite Order in Bad. discriminate.
+Qed.
+
+Definition response_memory (back : B.point) : NativeCxxLogic.heap :=
+  match snd (snd back) with
+  | H.PRunning _ _ own h | H.PUnwound _ _ own h => memory (src own h)
+  | _ => [] end.
+
+Lemma response_seen : forall i tau own saved k K r f N d,
+  B.client_at i (response_point (actual i) tau own (at_clock saved f) k K r 0)
+    (tau,ends k K (State N f) r) ->
+  response_memory (response_point (actual i) tau own (at_clock saved d) k K r (f-d)) = N.
+Proof.
+  intros i tau own saved k K [v|e] f N d [[_ See] _];inversion See;reflexivity.
+Qed.
+
+Definition cache_keys (rs : list (value * value)) :=
+  exists keys, map fst rs = map NativeKernelLinearValues.enc_key keys /\
+    every NativeKernelLinearValues.key_fits keys.
+
+Lemma cache_keys_insert : forall rs j w sign v expr,
+  cache_keys rs -> NativeKernelLinearValues.key_fits (w,sign,v) ->
+  cache_keys (insert_at j (enc_typed w sign v,expr) rs).
+Proof.
+  intros * (keys & Rows & Fit) Key.
+  exists (insert_at j (w,sign,v) keys). split.
+  - unfold insert_at. rewrite !map_app.
+    cbn [map]. rewrite <- !firstn_map, <- !skipn_map, Rows. reflexivity.
+  - exact (NativeKernelLinearValues.every_insert_at _ _ _ _ _ Fit Key).
+Qed.
+
+Theorem value_receipt : forall i R tau own h K M c D m a addr idx k s es out back,
+  let p := values_field a in
+  let cmd := Invoke 137 [RLoc p;RLoc (at_cell addr);RLoc (at_cell idx)] k in
+  let y := at_host i tau own h cmd K in
+  owned_heap R -> space R = State D m -> C.below m D ->
+  B.observes i y (tau,Running cmd K (State M c)) ->
+  empty_cache M cmd -> linked R M c D cmd -> locate R y = Some s ->
+  body (AtSite s y) es (AtClient out back) ->
+  exists cq gq t rs, addresses R p = Some cq /\
+    table_in (memory (node_store out)) cq gq t /\
+    values_kept (memory (node_store out)) t rs /\
+    cache_keys rs /\ fetch (response_memory back) p = Some (map_value T_values rs).
+Proof.
+  intros * Own Mem Small View Cache Link Found Run.
+  assert (Client : B.client_at i y (tau,Running cmd K (State M c))).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  remember cmd as op eqn:Eq in Link.
+  destruct Link as
+    [ | | | |T slot tag t keys g l q ix id args raw z k0 Addr Order Key Tabled Keys Map Object Got Fit Args Coerce
+    | | |b ds L G budget st rs slot tag t w sign v u j g x te seq limit k0 q tg Addr Terms
+        Physical Builder Room Bound Table Kept Map Fit Key Expr Held
+    | | | ];try discriminate Eq.
+  - unfold cmd,inserting in Eq. injection Eq as _ Change _ _ _. subst l.
+    assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
+    pose proof (numeric_ordinary _ _ _ _ _ _ _ _ _ _ Own Addr Stored Keys Map Order Cache) as Plain.
+    assert (Bad : same_place p (field (root p) F_values_) = true).
+    { apply NativeCxxFrames.same_place_paths;reflexivity. }
+    unfold ordinary in Plain. congruence.
+  - unfold cmd,p,values_field in Eq. injection Eq as -> -> -> ->.
+    pose proof (value_site i R tau own h k K M c D m a rs slot addr idx g x te seq q tg
+      Mem Addr Terms Physical Map Expr Client) as Site.
+    unfold y,cmd,p in Found. rewrite Site in Found. injection Found as <-.
+    destruct (values_insert_segment_ranked i a ds L G budget st rs M c D m (calls R) (claims R)
+      slot tag t w sign v addr idx g x te seq tau own h k K (turn (actual i)) limit
+      Builder Room Bound Table Kept Map Small Fit Key Expr Held Client)
+      as (full & physical & policy & prior & fs & nextP & saved & N & f & r & rs' & t' & g' &
+        _ & _ & _ & Move & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
+        Next & After & Values & Map' & Update).
+    destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Move eq_refl) as [_ Back].
+    injection Back as -> ->. exists slot,tag,t',rs'.
+    split;[exact Addr|]. split;[exact After|]. split;[exact Values|].
+    split.
+    { pose proof (proj1 (builder_values _ _ _ _ _ _ _ _ _ _ Builder Map)) as Keys.
+      destruct r as [answer|e].
+      - destruct Update as (ix & [|] & _ & _ & -> & _).
+        + exact (cache_keys_insert _ _ _ _ _ _ Keys Fit).
+        + exact Keys.
+      - destruct Update as (_ & -> & _). exact Keys. }
+    rewrite (response_seen _ _ _ _ _ _ _ _ _ _ Next). exact (map_fetch _ _ _ _ _ Map').
+Qed.
+
 Lemma insert_here : forall i R tau own h K M c D m cmd s es out back,
   let y := at_host i tau own h cmd K in
   let d := (tau,Running cmd K (State M c)) in
@@ -321,15 +434,8 @@ Proof.
     | | | ];try discriminate Put.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - destruct Id as [-> | [-> | ->]];discriminate.
-  - assert (Plain : ordinary p).
-    { assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
-      pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
-      destruct (rows t) as [|r rs] eqn:Rows.
-      2: { apply (indexed_ordinary _ _ _ _ _ _ Owned Addr Stored (proj1 Keys)).
-           intro Empty. pose proof (NativeUnrTableInsert.rows_cells t) as Len.
-           rewrite Rows,Empty in Len. discriminate. }
-      destruct (Cache T At) as [Good|[rs Bad]];[exact Good|].
-      rewrite At in Bad. unfold map_value in Bad. rewrite Order in Bad. discriminate. }
+  - assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
+    pose proof (numeric_ordinary _ _ _ _ _ _ _ _ _ _ Owned Addr Stored Keys Map Order Cache) as Plain.
     refine (numeric_return i R tau own h k K M c D m T slot tag t keys g p q ix id args raw x s es out back
       Owned Mem Addr Plain _ Map Object Got Fit Args Coerce
       View Found Run).

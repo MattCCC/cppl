@@ -2,8 +2,13 @@ From CppL Require NativeUnrTableCacheRegions.
 Print Assumptions NativeUnrTableCacheRegions.division_region
   NativeUnrTableCacheRegions.cache_change
   NativeUnrTableCacheRegions.cache_put
+  NativeUnrTableCacheRegions.value_site
   NativeUnrTableCacheRegions.value_region
   NativeUnrTableCacheRegions.divisions_ordinary
+  NativeUnrTableCacheRegions.numeric_ordinary
+  NativeUnrTableCacheRegions.response_seen
+  NativeUnrTableCacheRegions.cache_keys_insert
+  NativeUnrTableCacheRegions.value_receipt
   NativeUnrTableCacheRegions.insert_here
   NativeUnrTableCacheRegions.insert_regions
   NativeUnrTableCacheRegions.insertion_storage

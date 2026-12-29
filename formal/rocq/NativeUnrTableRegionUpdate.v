@@ -22,7 +22,7 @@ Local Abbreviation store R := (memory (space R)).
 Definition saves_except R s q :=
   owned_heap (save R s) /\
   forall p u, addresses R p = Some u -> u <> q ->
-    exists l cs, same_place l p = true /\ footprint (store R) (l,u) cs /\
+    exists l cs, same_place l p = true /\ footprint (store R) (l,u) cs /\ NoDup cs /\
     forall c, In c cs -> lookup c (memory (node_store s)) = lookup c (store R).
 
 Lemma region_head : forall M p q cs, footprint M (p,q) cs -> hd_error cs = Some q.
@@ -49,7 +49,7 @@ Lemma saved_table : forall R s q p u g t, saves_except R s q ->
   table_in (memory (node_store s)) u g t.
 Proof.
   intros * [_ Keep] Addr Diff Table.
-  destruct (Keep _ _ Addr Diff) as (l & cs & _ & Item & Same).
+  destruct (Keep _ _ Addr Diff) as (l & cs & _ & Item & _ & Same).
   exact (kept_table _ _ _ _ _ _ _ Item Same Table).
 Qed.
 
@@ -87,6 +87,13 @@ Proof.
        { rewrite Eq. apply Forall2_app;[exact Prefix|now constructor]. }
        destruct (located _ _ _ _ _ Addr Full) as (w & xs & Match & Used & Elements).
        exists w,xs. split;[exact Match|]. split;[exact Elements|].
+       split.
+       { apply in_split in Used as (first & last & EqRows).
+         assert (DistinctOld : NoDup (concat (left ++ cs :: right))).
+         { apply (Permutation_NoDup (Permutation_sym Shape)) in Unique.
+           exact (nodup_app_right _ _ Unique). }
+         rewrite EqRows,concat_app in DistinctOld.
+         exact (nodup_app_left _ _ (nodup_app_right _ _ DistinctOld)). }
        intros c InC. apply Fr,in_or_app. right.
        apply in_app_or in Used as [Used|[Same'|Used]].
        - apply in_or_app. left. apply in_concat. now exists xs.
@@ -189,9 +196,11 @@ Lemma unchanged_space : forall R s q, owned_heap R -> memory (node_store s) = st
 Proof.
   intros * Own Eq. split.
   - unfold owned_heap,detached. cbn [headers outgoing save space]. now rewrite Eq.
-  - intros p u Addr _. destruct Own as (regions & Layout & _).
-    destruct (located _ _ _ _ _ Addr Layout) as (l & cs & Same & _ & Parts).
-    exists l,cs. rewrite Eq. auto.
+  - intros p u Addr _. destruct Own as (regions & Layout & Unique & _).
+    destruct (located _ _ _ _ _ Addr Layout) as (l & cs & Same & Used & Parts).
+    exists l,cs. rewrite Eq. split;[exact Same|]. split;[exact Parts|]. split;[|reflexivity].
+    apply in_split in Used as (first & last & ->). rewrite concat_app in Unique.
+    exact (nodup_app_left _ _ (nodup_app_right _ _ (nodup_app_right _ _ Unique))).
 Qed.
 
 Lemma natural_put : forall E T ix x found made h cq g t keys ns full reply R s p,

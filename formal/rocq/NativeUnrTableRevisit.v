@@ -10,9 +10,9 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxLogic NativeCxx
 From CppL Require NativeUnrBufferSource NativeUnrLibrary NativeUnrTableLogic.
 From CppL Require Import NativeUnrTableAlive NativeUnrTableOwnership NativeUnrTableOrigin.
 From CppL Require Import NativeUnrTableCompared NativeUnrTableHeaderFrame NativeUnrTableCopyFrame
-  NativeUnrTableDonors NativeUnrTableCopyReceipt NativeUnrTableAddressPath NativeUnrTableReclamation
+  NativeUnrTableStored NativeUnrTableDonors NativeUnrTableCopyReceipt NativeUnrTableAddressPath NativeUnrTableReclamation
   NativeUnrTableRegionUpdate NativeUnrTableSecured.
-From CppL Require NativeUnrTableCacheTag.
+From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCacheRegions NativeKernelLinearValues.
 From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrSource.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -27,22 +27,70 @@ Local Abbreviation at_host i tau own h cmd K :=
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
 Local Abbreviation store R := (memory (space R)).
+Local Abbreviation cached a g j :=
+  (NativeCxxValue.member (NativeUnrSource.row_at (stamped g (field a F_values_)) j) s_second).
+
+
+(* Preserve nested expression resources as well as the outer header.
+   A cache load may follow reads of the same table. *)
+Definition retained p M q g t N :=
+  table_in N q g t /\
+  forall a rs, p = field a F_values_ -> values_kept M t rs -> values_kept N t rs.
+
+Lemma retained_same : forall p M q g t, table_in M q g t -> retained p M q g t M.
+Proof. intros * Table. split;[exact Table|auto]. Qed.
+
+Lemma retained_more : forall p M N q g t, NativeCxxLogic.extends M N ->
+  table_in M q g t -> retained p M q g t N.
+Proof.
+  intros * More Table. split;[exact (table_extended _ _ _ _ _ More Table)|].
+  intros * _ Values. exact (cache_extended _ _ _ _ More Values).
+Qed.
+
+Lemma retained_slot : forall p M N q g t l cs,
+  same_place l p = true -> footprint M (l,q) cs -> NoDup cs ->
+  (forall c, In c cs -> lookup c N = lookup c M) ->
+  table_in M q g t -> retained p M q g t N.
+Proof.
+  intros * Same Region Unique Fr Table.
+  split;[exact (kept_table _ _ _ _ _ _ _ Region Fr Table)|].
+  intros a rs -> [Shown _].
+  destruct Region as (gen & tree & Slot & How).
+  pose proof (read_table_exact _ _ _ _ Slot) as Read.
+  rewrite (read_table_exact _ _ _ _ Table) in Read. injection Read as <-.
+  rewrite (same_root _ _ Same) in How. change (root (field a F_values_)) with a in How.
+  rewrite Same in How. destruct How as (ts & Nested & ->).
+  eapply values_frame;[exact Nested| | |exact Shown].
+  - exact (proj2 (proj1 (NoDup_cons_iff _ _) Unique)).
+  - intros c Here. apply Fr. right. apply in_or_app. now right.
+Qed.
+
+Lemma retained_end : forall R p q a g t, separated R ->
+  addresses R p = Some q -> root p <> a -> table_in (store R) q g t ->
+  retained p (store R) q g t (store (end_cell R a)).
+Proof.
+  intros * Packed Addr Other Table.
+  destruct (end_slot _ _ _ _ Packed Addr Other) as (l & cs & Match & Region & Unique & Frame).
+  exact (retained_slot _ _ _ _ _ _ _ _ Match Region Unique Frame Table).
+Qed.
 
 Lemma vacated_table : forall R p q g t l,
   separated R -> addresses R p = Some q -> table_in (store R) q g t ->
-  same_place p l = false -> table_in (store (vacate R l)) q g t.
+  same_place p l = false -> retained p (store R) q g t (store (vacate R l)).
 Proof.
   intros * (regions & Layout & Unique) Addr Table Safe.
   pose proof (eq_trans (vacate_spares R l p Safe) Addr) as Keep.
-  unfold vacate in Keep |- *. destruct (addresses R l) as [u|] eqn:Here;[|exact Table].
-  destruct (read_table _ _) as [old|];[|exact Table].
+  unfold vacate in Keep |- *. destruct (addresses R l) as [u|] eqn:Here;[|exact (retained_same _ _ _ _ _ Table)].
+  destruct (read_table _ _) as [old|];[|exact (retained_same _ _ _ _ _ Table)].
   unfold addresses in Here.
   destruct (find _ _) as [[w j]|] eqn:At;[|discriminate].
   injection Here as ->. apply find_some in At as [Used Same]. cbn [fst] in Same.
   destruct (take_region _ _ _ _ _ _ Layout Unique Used Same)
     as (cs & rest & Item & Held & Apart).
-  destruct (located _ _ _ _ _ Keep Held) as (v & xs & _ & Found & Part).
-  refine (kept_table _ _ _ _ _ _ _ Part _ Table).
+  destruct (located _ _ _ _ _ Keep Held) as (v & xs & Match & Found & Part).
+  refine (retained_slot _ _ _ _ _ _ _ _ Match Part _ _ Table).
+  { apply in_split in Found as (first & last & ->). rewrite concat_app in Apart.
+    exact (nodup_app_left _ _ (nodup_app_right _ _ (nodup_app_right _ _ Apart))). }
   intros c InC. apply lookup_drop_other. intro Eq. subst c.
   pose proof (region_head _ _ _ _ Item) as Head.
   apply (nodup_app_apart _ _ u Apart).
@@ -52,14 +100,14 @@ Qed.
 
 Lemma moved_table : forall v R p q g t l,
   separated R -> addresses R p = Some q -> table_in (store R) q g t ->
-  misses_terms p l -> table_in (store (moved R l v)) q g t.
+  misses_terms p l -> retained p (store R) q g t (store (moved R l v)).
 Proof.
-  fix IH 1. intros v R p q g t l Packed Addr Table Safe. destruct v;try exact Table.
-  - destruct o as [body|];[|exact Table]. apply (IH body _ _ _ _ _ _ Packed Addr Table).
+  fix IH 1. intros v R p q g t l Packed Addr Table Safe. destruct v;try exact (retained_same _ _ _ _ _ Table).
+  - destruct o as [body|];[|exact (retained_same _ _ _ _ _ Table)]. apply (IH body _ _ _ _ _ _ Packed Addr Table).
     intros Eq middle. change (NativeCxxValue.path p <>
       (NativeCxxValue.path l ++ [PSome]) ++ middle ++ [PField F_terms]).
     rewrite <- app_assoc. exact (Safe Eq (PSome::middle)).
-  - destruct good;[|exact Table]. apply (IH v _ _ _ _ _ _ Packed Addr Table).
+  - destruct good;[|exact (retained_same _ _ _ _ _ Table)]. apply (IH v _ _ _ _ _ _ Packed Addr Table).
     intros Eq middle. change (NativeCxxValue.path p <>
       (NativeCxxValue.path l ++ [PSome]) ++ middle ++ [PField F_terms]).
     rewrite <- app_assoc. exact (Safe Eq (PSome::middle)).
@@ -68,8 +116,9 @@ Proof.
     exfalso. exact (Safe (same_root _ _ Test) [] (place_paths _ _ Test)).
 Qed.
 
-Definition leaves_table p v e w q :=
-  leaves_entry p v e /\ forall site, writes_site v e w site -> slot site <> q.
+Definition leaves_table p R v e w q :=
+  leaves_entry p v e /\ forall site, writes_site v e w site ->
+    slot site <> q \/ memory (node_store site) = store R.
 
 Lemma table_step_frame : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
@@ -77,8 +126,8 @@ Lemma table_step_frame : empty_at_launch ->
   forall pre r v e u w p q g t, List.length pre < n ->
   runs (initial i sigma) pre (r,v) -> stepP (r,v) = Some (e,(u,w)) ->
   addresses (fst r) p = Some q -> table_in (store (fst r)) q g t ->
-  leaves_table p v e w q ->
-  addresses (fst u) p = Some q /\ table_in (store (fst u)) q g t.
+  leaves_table p (fst r) v e w q ->
+  addresses (fst u) p = Some q /\ retained p (store (fst r)) q g t (store (fst u)).
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e u w p q g t Lt Run One Addr Table (Idle & Other).
   split;[now rewrite (entry_step _ _ _ _ _ _ One Idle)|].
@@ -90,14 +139,14 @@ Proof.
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (step_edit _ _ _ _ _ One)
     as [(E & src & l & x & ds & Copy)|[Eq|[(b & site & y & Active & Eq)|(s & Wrote & Eq)]]].
-  - exact (table_extended _ _ _ _ _ (proj1 (copy_frame _ _ _ _ _ _ _ _ _ _ Copy One)) Table).
-  - now rewrite Eq.
+  - exact (retained_more _ _ _ _ _ _ (proj1 (copy_frame _ _ _ _ _ _ _ _ _ _ Copy One)) Table).
+  - rewrite Eq. now apply retained_same.
   - rewrite Eq. unfold leaves_entry in Idle. rewrite Active in Idle. cbn [snd] in Idle.
     destruct y as [E [tau raw]]. unfold client_event. cbn [snd].
-    destruct raw;try exact Table;destruct e;try exact Table;
-      try exact (table_extended _ _ _ _ _ (space_older _ _ _ Small) Table);
-      try exact (proj2 (end_table _ _ _ _ _ _ (directory_owned _ Owned) Addr Idle Table));
-      destruct b0;try exact Table;exact (moved_table _ _ _ _ _ _ _ (directory_owned _ Owned) Addr Table Idle).
+    destruct raw;try exact (retained_same _ _ _ _ _ Table);destruct e;try exact (retained_same _ _ _ _ _ Table);
+      try exact (retained_more _ _ _ _ _ _ (space_older _ _ _ Small) Table);
+      try exact (retained_end _ _ _ _ _ _ (directory_owned _ Owned) Addr Idle Table);
+      destruct b0;try exact (retained_same _ _ _ _ _ Table);exact (moved_table _ _ _ _ _ _ _ (directory_owned _ Owned) Addr Table Idle).
   - rewrite Eq.
     assert (Changed : saves_except (fst r) s (slot s)).
     { pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Text.
@@ -108,12 +157,15 @@ Proof.
       - rewrite Armed in Guard.
         destruct (Guard eq_refl) as [(Got & Plain & _) Space].
         exact (write_owned _ _ _ _ _ Owned Small Got Plain Space Put). }
-    exact (saved_table _ _ _ _ _ _ _ Changed Addr (not_eq_sym (Other _ Wrote)) Table).
+    destruct (Other _ Wrote) as [Different|Same].
+    + destruct (proj2 Changed _ _ Addr (not_eq_sym Different)) as (l & cs & Match & Region & Unique & Frame).
+      exact (retained_slot _ _ _ _ _ _ _ _ Match Region Unique Frame Table).
+    + cbn [space save]. rewrite Same. now apply retained_same.
 Qed.
 
 Definition passes_table p q x es :=
   forall pre y e w post, es = pre ++ e :: post -> runs x pre y ->
-    stepP y = Some (e,w) -> leaves_table p (snd y) e (snd w) q.
+    stepP y = Some (e,w) -> leaves_table p (fst (fst y)) (snd y) e (snd w) q.
 
 Theorem table_path_frame : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
@@ -122,19 +174,21 @@ Theorem table_path_frame : empty_at_launch ->
   forall pre p q g t, List.length pre + List.length es <= n ->
   runs (initial i sigma) pre x -> passes_table p q x es ->
   addresses (fst (fst x)) p = Some q -> table_in (store (fst (fst x))) q g t ->
-  addresses (fst (fst z)) p = Some q /\ table_in (store (fst (fst z))) q g t.
+  addresses (fst (fst z)) p = Some q /\ retained p (store (fst (fst x))) q g t (store (fst (fst z))).
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs x es z Run.
   induction Run as [x|[u v] e [r w] fs z Step Tail IH];
-    intros pre p q g t Bound Prefix Safe Addr Table;[now split|].
+    intros pre p q g t Bound Prefix Safe Addr Table;[split;[exact Addr|now apply retained_same]|].
   cbn [List.length] in Bound.
   destruct (table_step_frame Empty _ _ _ Ready Ow Fit Earlier Inputs pre _ _ _ _ _ _ _ _ _
     ltac:(lia) Prefix Step Addr Table (Safe [] _ _ _ fs eq_refl (Stay _ _ _ _) Step))
-    as [Next Kept].
-  refine (IH _ _ _ _ _ _ (one_more _ _ _ _ _ Prefix Step) _ Next Kept).
+    as [Next [Kept Carry]].
+  unshelve epose proof (IH _ _ _ _ _ _ (one_more _ _ _ _ _ Prefix Step) _ Next Kept) as Rest.
   - rewrite length_app. cbn [List.length]. lia.
   - intros before y j y' post Eq Seen One. subst fs.
     refine (Safe (e::before) y j y' post eq_refl _ One). econstructor;eassumption.
+  - destruct Rest as (Get & Hold & More). split;[exact Get|]. split;[exact Hold|].
+    intros * Eq Cache. eapply More;[exact Eq|]. exact (Carry _ _ Eq Cache).
 Qed.
 
 (* The count of a newly installed header is determined by the actual
@@ -262,6 +316,30 @@ Proof.
   end.
 Qed.
 
+Lemma prior_link : prior_change -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) -> earlier i sigma n -> receivers_before i sigma n ->
+  forall pre u v tau own h K id args k,
+  let cmd := Invoke id args k in let s := src own h in
+  let d := (tau,Running cmd K s) in let p := at_host i tau own h cmd K in
+  List.length pre < n -> runs (initial i sigma) pre (u,v) -> calling v = Some p ->
+  exists pi, past_to i sigma pi d /\ B.observes i p d /\ owned_heap (fst u) /\
+    linked (fst u) (memory s) (next s) (store (fst u)) cmd.
+Proof.
+  intros Changed i sigma n Ready Ow Fit Earlier Inputs pre u v tau own h K id args k cmd s d p Lt Run Call.
+  unfold p,cmd in Call.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i sigma)
+    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & draw & Past & View & _).
+  pose proof (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) as Short.
+  assert (Previous : receivers_before i sigma (List.length pre)).
+  { intros es Bound. exact (Inputs es (Nat.lt_trans _ _ _ Bound Lt)). }
+  destruct (secured_before Changed i sigma Ready Ow Fit pre u v Previous Short Run) as [Owned _].
+  destruct (linked_before _ _ _ Ready Inputs _ _ _ _ _ _ Lt Run Past View Short Owned Call)
+    as (tau' & own' & h' & K' & id' & args' & k' & Eq & -> & Base & Link).
+  injection Eq as <- <- <- <- <- <- <-.
+  exists pi. exact (conj Past (conj Base (conj Owned Link))).
+Qed.
+
 (* The body is a walk of the member selected at the earlier call.
    Other members of the enclosing object may change. The iterator
    generation is checked in the current state. *)
@@ -284,16 +362,8 @@ Proof.
   intros Changed i sigma n Ready Ow Fit Earlier Inputs R s p
     (pre & u & v & tau & own & h & K & id & args & k & site & fs & ret & q &
      Lt & Run & Call & Receiver & Read & Site & Path & Blocks & Object).
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i sigma)
-    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
-    as (pi & d & Past & View & _).
-  pose proof (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) as Short.
-  assert (Previous : receivers_before i sigma (List.length pre)).
-  { intros es Bound. exact (Inputs es (Nat.lt_trans _ _ _ Bound Lt)). }
-  destruct (secured_before Changed i sigma Ready Ow Fit pre u v Previous Short Run) as [Owned _].
-  destruct (linked_before _ _ _ Ready Inputs _ _ _ _ _ _ Lt Run Past View Short Owned Call)
-    as (tau' & own' & h' & K' & id' & args' & k' & Eq & -> & Base & Link).
-  injection Eq as <- <- <- <- <- <- <-.
+  destruct (prior_link Changed _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
+    as (pi & Past & Base & Owned & Link).
   destruct (member_size _ _ _ _ _ _ _ Link Read Receiver)
     as (T & rs & g & slot & tag & t & At & AtMap & Table & Size).
   destruct (src own h) as [M c] eqn:Client.
@@ -492,13 +562,139 @@ Proof.
       exists (Instance key value ord),rs,g,slot,0,tree. exact (conj At (conj Map (conj Table Size))). }
   destruct Origin as (T & rs & g & slot & tag & t & At & Map & Table & Size).
   destruct (table_path_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Path _ _ _ _ _ Bound
-    Prefix (Safe _ At) At Table) as [Next Held].
+    Prefix (Safe _ At) At Table) as [Next [Held _]].
   exists T,rs,g,slot,tag,t. exact (conj Next (conj Map (conj Held Size))).
+Qed.
+
+Lemma cached_access : forall i R s a g g' j slot tag t rs k ret,
+  addresses R (field a F_values_) = Some slot ->
+  table_in (store R) slot tag t -> values_kept (store R) t rs ->
+  map_at T_values rs g' s (field a F_values_) ->
+  NativeUnrTableCache.reads_cached ret k ->
+  local_attachment i R (k (RLoc (NativeUnrSource.row_at (stamped g (field a F_values_)) j))) s.
+Proof.
+  intros * Addr Table Values Client Reads.
+  destruct (Reads (NativeUnrSource.row_at (stamped g (field a F_values_)) j)) as (load & Next & Copy).
+  rewrite Next. intros z l x ds after Read Expr Asked _.
+  change (fetch (memory s) (cached a g j) = Some z) in Read.
+  assert (Stamp : g = g').
+  { destruct Client as (v & Here & _).
+    unfold fetch,current in Read. cbn [root at_cell stamped NativeCxxValue.member NativeUnrSource.row_at version] in Read.
+    change (lookup a (memory s) = Some (Cell g' v)) in Here. rewrite Here in Read.
+    cbn [generation] in Read. destruct (Nat.eqb g g') eqn:Now;[now apply Nat.eqb_eq|discriminate]. }
+  subst g'.
+  pose proof (mapped_index _ _ _ _ _ j _ Client Read) as Index.
+  rewrite (shown_length _ _ _ _ (proj1 Values)) in Index.
+  apply (proj2 (nth_error_Some _ _)) in Index.
+  destruct (nth_error (cells t) j) as [b|] eqn:Nth;[|contradiction].
+  destruct (shown_reads _ _ _ _ _ _ _ _ _ _ (proj1 (proj2 Table)) (proj1 Values) Client Nth)
+    as (key & left & right & (te & seq & y & -> & -> & Held) & Here & At).
+  pose proof (NativeCxxLogic.fetch_member _ _ s_second _ (enc_expression seq y) At eq_refl) as Other.
+  change (fetch (memory s) (cached a g j) = Some (enc_expression seq y)) in Other.
+  rewrite Read in Other. injection Other as ->.
+  change (Some (cached a g j,y) = Some (l,x)) in Expr. injection Expr as <- <-.
+  rewrite Copy in Asked. unfold NativeUnrLibrary.copy in Asked.
+  rewrite expression_copies,expression_owns,expression_needs in Asked.
+  exists seq. split;[exact Read|]. split.
+  - right. exists a,g,j,slot,tag,t,rs. exact (conj eq_refl (conj Addr (conj Table (conj Values Client)))).
+  - destruct seq as [|entry seq].
+    + discriminate.
+    + split;[discriminate|]. now injection Asked.
+Qed.
+
+(* The emitting call is an actual earlier activation. Its saved store
+   is the start of the suffix, which may contain reads of the cache
+   and writes to other tables. No physical rows are supplied here. *)
+Definition cache_history i sigma n R s a :=
+  (known_read i sigma n R s (field a F_values_) /\
+   fetch (memory s) (field a F_values_) = Some (map_value T_values [])) \/
+  exists prefix u v tau own h K addr idx k site fs returned back pre x es z,
+    let start := at_host i tau own h
+      (Invoke 137 [RLoc (field a F_values_);RLoc (at_cell addr);RLoc (at_cell idx)] k) K in
+    List.length prefix < n /\ runs (initial i sigma) prefix (u,v) /\ calling v = Some start /\
+    locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned back) /\
+    List.length pre + List.length es <= n /\
+    runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) returned /\
+    runs x es z /\ fst (fst z) = R /\
+    (forall q, addresses (fst u) (field a F_values_) = Some q -> passes_table (field a F_values_) q x es) /\
+    fetch (memory s) (field a F_values_) =
+      fetch (NativeUnrTableCacheRegions.response_memory back) (field a F_values_).
+
+Lemma cached_table : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s a, cache_history i sigma n R s a ->
+  exists slot tag t rs g, addresses R (field a F_values_) = Some slot /\
+    table_in (store R) slot tag t /\ values_kept (store R) t rs /\
+    NativeUnrTableCacheRegions.cache_keys rs /\ map_at T_values rs g s (field a F_values_).
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s a From.
+  destruct From as [[First Get]|From].
+  { destruct (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First)
+      as (T & rs & g & slot & tag & t & Addr & Map & Table & Size).
+    pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
+    rewrite Get in At. unfold map_value in At. injection At as _ _ _ <-.
+    destruct t.
+    2: { cbn [cells] in Size. rewrite length_app in Size. cbn [List.length] in Size. lia. }
+    destruct (fetched_rows s (field a F_values_) _ _ _ [] Get) as (version & Here).
+    exists slot,tag,Leaf,[],version. split;[exact Addr|]. split;[exact Table|].
+    split;[apply values_kept_empty|]. split;[|exact Here].
+    exists []. now split. }
+  destruct From as
+    (prefix & u & v & tau & own & h & K & addr & idx & k & site & fs & returned & back & pre & x & es & z &
+     Lt & Run & Call & Site & Path & Bound & Prefix & Saved & Walk & <- & Safe & Object).
+  destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
+    as (pi & Past & Base & Owned & Link).
+  pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past Base
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Link eq_refl) as Typed.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src own h) as [M c] eqn:Start.
+  destruct (space (fst u)) as [D m] eqn:Heap.
+  destruct (NativeUnrTableCacheRegions.value_receipt i (fst u) tau own h K M c D m a addr idx k
+    site fs returned back Owned Heap Small Base Typed Link Site Path) as
+    (slot & tag & t & rs & Addr & Table & Values & Keys & Get).
+  specialize (Safe slot Addr).
+  assert (At : addresses (fst (fst x)) (field a F_values_) = Some slot) by (rewrite Saved;exact Addr).
+  assert (Here : table_in (store (fst (fst x))) slot tag t) by (rewrite Saved;exact Table).
+  destruct (table_path_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Walk _ _ _ _ _ Bound
+    Prefix Safe At Here) as (Next & Held & Carry).
+  destruct (fetched_rows s (field a F_values_) _ _ _ rs (eq_trans Object Get)) as (g & Map).
+  exists slot,tag,t,rs,g. split;[exact Next|]. split;[exact Held|]. split;[|exact (conj Keys Map)].
+  apply (Carry a _ eq_refl). now rewrite Saved.
+Qed.
+
+Definition uses_cache s cmd a :=
+  observed_receiver s cmd = Some (field a F_values_) \/
+  (exists idx w sign v k, cmd = Invoke 135 [RLoc (field a F_values_);RLoc (at_cell idx)] k /\
+    NativeKernelLinearValues.key_fits (w,sign,v) /\
+    fetch (memory s) (at_cell idx) = Some (enc_typed w sign v)) \/
+  exists g j k ret, NativeUnrTableCache.reads_cached ret k /\
+    cmd = k (RLoc (NativeUnrSource.row_at (stamped g (field a F_values_)) j)).
+
+Theorem use_cache : empty_at_launch -> forall i sigma n,
+  ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pi tau K R s cmd a, past_to i sigma pi (tau,Running cmd K s) ->
+  cache_history i sigma n R s a -> uses_cache s cmd a -> local_attachment i R cmd s.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd a Past History Use.
+  destruct (cached_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ History)
+    as (slot & tag & t & rs & g & Addr & Table & Values & Keys & Map).
+  destruct Use as [Read|[(idx & w & sign & v & k & -> & Valid & Key)|(gen & j & k & ret & Reads & ->)]].
+  - assert (Size : read_size R (memory s) (next s) (field a F_values_)).
+    { destruct s as [M c]. exists T_values,rs,g,slot,tag,t.
+      exact (conj Addr (conj Map (conj Table (shown_length _ _ _ _ (proj1 Values))))). }
+    pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Read Size) as Link.
+    destruct cmd;try discriminate Read. intros _ _ _ _. exact Link.
+  - intros _ _ _ _. destruct s as [M c].
+    exact (AtTypedFind _ _ _ _ T_values expression_shown rs slot tag t w sign v
+      (field a F_values_) idx g k Addr eq_refl eq_refl Table (proj1 Values) Keys Valid Key Map).
+  - exact (cached_access i R s a gen g j slot tag t rs k ret Addr Table Values Map Reads).
 Qed.
 
 (* A repeated read uses the earlier physical table. If the current
    sizes differ, known_size excludes each of the two origins. *)
-Definition first_receivers := forall i sigma, ready i ->
+Definition first_with (claim : invocation -> (nat -> nat) -> nat -> heap -> command -> state -> Prop) := forall i sigma, ready i ->
   forall pi es r b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
   let d := (tau,Running cmd K (src own h)) in
@@ -507,29 +703,52 @@ Definition first_receivers := forall i sigma, ready i ->
   earlier i sigma (List.length es) -> owned_heap (fst r) ->
   (forall l, observed_receiver (src own h) cmd = Some l ->
     ~ known_read i sigma (List.length es) (fst r) (src own h) l) ->
-  local_attachment i (fst r) cmd (src own h).
+  claim i sigma (List.length es) (fst r) cmd (src own h).
 
-Theorem attached_from_first : first_receivers -> owned_receivers.
+Definition first_receivers := first_with (fun i _ _ => local_attachment i).
+
+Definition receiver_origins := first_with (fun i sigma n R cmd s =>
+  local_attachment i R cmd s \/
+  exists a, cache_history i sigma n R s a /\ uses_cache s cmd a).
+
+Theorem attached_from_origins : empty_at_launch -> receiver_origins -> owned_receivers.
 Proof.
-  intros First i sigma Ready pi es.
+  intros Empty First i sigma Ready pi es.
   assert (All : forall n, receivers_before i sigma n).
   { clear pi es. intro n. induction n as [n IH] using lt_wf_ind.
     intros pre Lt pi r b site u tau cmd K own h p d Run Past View Earlier Owned.
     pose proof (First _ _ Ready _ _ _ _ _ _ _ _ _ _ _ Run Past View Earlier Owned) as Fresh.
+    destruct View as (_ & Ow & Fit & _).
+    assert (Other : (forall l, observed_receiver (src own h) cmd = Some l ->
+      ~ known_read i sigma (List.length pre) (fst r) (src own h) l) ->
+      local_attachment i (fst r) cmd (src own h)).
+    { intro NotRead. destruct (Fresh NotRead) as [Done|(a & History & Use)];[exact Done|].
+      exact (use_cache Empty _ _ _ Ready Ow Fit Earlier (IH _ Lt) _ _ _ _ _ _ _ Past History Use). }
     destruct (observed_receiver (src own h) cmd) as [l|] eqn:Seen.
-    2: { apply Fresh. intros q Eq. discriminate. }
+    2: { apply Other. intros q Eq. discriminate. }
     destruct (size_cases _ (src own h) l Owned) as [Valid|Missing].
     - pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Seen Valid) as Link.
       destruct cmd;try discriminate Seen. intros _ _ _ _. exact Link.
-    - apply Fresh. intros q Eq Again. injection Eq as <-. apply Missing.
-      destruct View as (_ & Ow & Fit & _).
-      exact (known_size NativeUnrTableCacheTag.launched_cache _ _ _ Ready Ow Fit
-        Earlier (IH _ Lt) _ _ _ Again). }
+    - apply Other. intros q Eq Again. injection Eq as <-. apply Missing.
+      exact (known_size Empty _ _ _ Ready Ow Fit Earlier (IH _ Lt) _ _ _ Again). }
   exact (All _ es (Nat.lt_succ_diag_r _) pi).
+Qed.
+
+Theorem table_refined_from_origins : receiver_origins -> m7 host.
+Proof.
+  intro From. apply NativeUnrTableCacheTag.table_refined_from_ownership.
+  exact (attached_from_origins NativeUnrTableCacheTag.launched_cache From).
+Qed.
+
+Theorem attached_from_first : empty_at_launch -> first_receivers -> owned_receivers.
+Proof.
+  intros Empty First. apply (attached_from_origins Empty).
+  intros i sigma Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned Fresh.
+  left. exact (First _ _ Ready _ _ _ _ _ _ _ _ _ _ _ Run Past View Earlier Owned Fresh).
 Qed.
 
 Theorem table_refined_from_first : first_receivers -> m7 host.
 Proof.
   intro First. apply NativeUnrTableCacheTag.table_refined_from_ownership.
-  exact (attached_from_first First).
+  exact (attached_from_first NativeUnrTableCacheTag.launched_cache First).
 Qed.
