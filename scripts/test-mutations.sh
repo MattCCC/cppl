@@ -11,13 +11,16 @@
 # and thrown away. Build failures and timeouts are errors, not kills: only a
 # genuine test failure counts as catching a mutation.
 #
-# Usage: scripts/test-mutations.sh [--only <name>]... [--jobs <n>] [--list]
+# Usage: scripts/test-mutations.sh [--only <name>]... [--shard <k>/<n>] [--jobs <n>] [--list]
 #                                   [--reuse <run directory>] [--check-anchors] [--coq-replay | --proof-system]
 # --proof-system selects all native kernel mutations (including multiline
 # replacements) and requires each one to be caught, without exemptions.
 #
 # --only selects entries; the control run before them then runs only the tests
 # they name, rather than the whole suite.
+# --shard k/n selects every n-th entry from the k-th on, as --only would: n runs,
+# each in a run directory of its own, cover every entry between them and can
+# run side by side.
 # --coq-replay selects the optional extracted checker instead of the native
 # compiler. The ordinary anchor check covers both without requiring Coq.
 #
@@ -114,6 +117,7 @@ check_only=0
 replay=OFF
 proof_system=0
 reuse=""
+shard=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --only) only+=("$2"); shift 2 ;;
@@ -123,6 +127,7 @@ while [ $# -gt 0 ]; do
         --coq-replay) replay=ON; shift ;;
         --proof-system) proof_system=1; shift ;;
         --reuse) reuse="$2"; shift 2 ;;
+        --shard) shard="$2"; shift 2 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -171,6 +176,19 @@ repeated=$(LC_ALL=C sort <<< "$known" | uniq -d | paste -s -d ' ' -)
 if [ -n "$repeated" ]; then
     echo "Mutation names are used more than once: $repeated" >&2
     exit 1
+fi
+if [ -n "$shard" ]; then
+    if [ ${#only[@]} -ne 0 ] || ! [[ $shard =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] ||
+        [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+        echo "--shard takes k/n with 1 <= k <= n, without --only or --proof-system" >&2
+        exit 2
+    fi
+    while IFS= read -r name; do only+=("$name"); done \
+        < <(awk -v k="${BASH_REMATCH[1]}" -v n="${BASH_REMATCH[2]}" 'NR % n == k % n' <<< "$known")
+    if [ ${#only[@]} -eq 0 ]; then
+        echo "shard $shard holds no entry" >&2
+        exit 2
+    fi
 fi
 if [ "$replay" = ON ] && [ ${#only[@]} -eq 0 ]; then
     while IFS= read -r name; do only+=("$name"); done <<< "$known"

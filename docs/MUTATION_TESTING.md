@@ -211,6 +211,7 @@ happens to fail.
 ```sh
 make test-mutations JOBS=4                               # every entry
 scripts/test-mutations.sh --only hypothesis-scope --only substitution-capture
+scripts/test-mutations.sh --shard 2/3 --jobs 2           # the second third of the entries
 scripts/test-mutations.sh --list                         # every entry's name
 scripts/test-mutations.sh --check-anchors                # every anchor, nothing built
 ```
@@ -223,6 +224,10 @@ scripts/test-mutations.sh --check-anchors                # every anchor, nothing
 - A whole run is long — every entry rebuilds part of the tree and runs its
   tests — so it is not part of `make check` or of CI. It runs before a release
   and after a change to a check with an entry.
+- `--shard k/n` runs every n-th entry from the k-th on, as a selection of its
+  own: `n` runs, started side by side and each in its own run directory, cover
+  every entry between them in a fraction of the time one run takes. Each
+  checks the tests of its own entries green before it starts.
 - Bound a run as every test is bounded, so a mutation that goes wrong cannot
   exhaust the machine: `bash tests/support/bounded.sh scripts/test-mutations.sh`.
 - Artifacts are kept under `build/mutations/run-*`: each entry's diff, build log
