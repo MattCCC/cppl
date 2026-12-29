@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableBuildQuotient.
+Print Assumptions NativeUnrTableBuildQuotient.division_suffix
+  NativeUnrTableBuildQuotient.finish_guard
+  NativeUnrTableBuildQuotient.guard_response
+  NativeUnrTableBuildQuotient.guard_cache
+  NativeUnrTableBuildQuotient.guard_recorded
+  NativeUnrTableBuildQuotient.guarded_quotient
+  NativeUnrTableBuildQuotient.rejected_guard
+  NativeUnrTableBuildQuotient.guard_to_rest.
