@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildTruthDispatch.
+Print Assumptions NativeUnrTableBuildTruthDispatch.comparison_result
+  NativeUnrTableBuildTruthDispatch.fits_result
+  NativeUnrTableBuildTruthDispatch.test_binary
+  NativeUnrTableBuildTruthDispatch.select_truth.

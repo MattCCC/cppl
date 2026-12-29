@@ -78,6 +78,70 @@ Lemma negation_number : NativeCxxSemantics.enumerator kernel_names division_scop
   Some (VEnum E_PrimOp 7).
 Proof. vm_compute. reflexivity. Qed.
 
+Lemma primitive_marks : forall b,
+  NativeUnrMarks.iterator_here NativeUnrRun.kernel_marks division_scope
+    (EId "primitive" []) = false /\
+  NativeUnrMarks.table_here NativeUnrRun.kernel_marks division_scope
+    (EArrow (EId "primitive" []) "arguments") = false /\
+  NativeCxxValue.path (NativeCxxValue.member b F_arguments) <> [].
+Proof.
+  intro b. split;[vm_compute;reflexivity|]. split;[vm_compute;reflexivity|].
+  unfold NativeCxxValue.member. cbn [NativeCxxValue.path]. destruct (NativeCxxValue.path b);discriminate.
+Qed.
+
+Definition rest_truth a p n body :=
+  run_statement division_kind None (prim_env a p n) body (fun _ => done CNext)
+    (fun u => Leave (truth_exit u)).
+Definition branch_truth a p n code (test : bool) :=
+  match code with
+  | SSeq (SIf _ _ _ yes _) rest =>
+    if test then
+       run_statement division_kind None (prim_env a p n) yes (fun _ => done CNext)
+         (fun z => then_ (done z)
+            (run_statement division_kind None (prim_env a p n) rest (fun _ => done CNext))
+            (fun u => Leave (truth_exit u)))
+    else rest_truth a p n rest
+  | _ => fault Control Return
+  end.
+Lemma test_negation : forall E a p cl M n h o w s ts k K,
+  let b := primitive_pointer p cl in let N := primitive_heap M n h p cl in
+  let J := prim_frames n k K in
+  primitive_data a p cl M n h o w s ts ->
+  fits_size (List.length ts) ->
+  passage E [] (Running (prim_body a p n) J (State N (S (S (S n)))))
+    (Running (branch_truth a p n prim_tail
+      (Z.eqb (Z.of_nat (op_number o)) 7 && Nat.eqb (List.length ts) 1)) J (State N (S (S (S (S n)))))).
+Proof.
+  intros E a p cl M n h o w s ts k K b N J H Size.
+  unfold primitive_data in H. destruct H as (At & Live & Prim & Flag & fields & Builder).
+  assert (Op : fetch N (NativeCxxValue.member b F_op) = Some (VEnum E_PrimOp (Z.of_nat (op_number o)))).
+  { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
+  assert (Args : fetch N (NativeCxxValue.member b F_arguments) = Some (VVec (RClass C_Term) (map enc_of_term ts))).
+  { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
+  expose_source.
+  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply pass_order. intro op_digit. cbv beta.
+  bounds_arguments E op_digit [RLoc (NativeCxxValue.member b F_op); RVal (VEnum E_PrimOp 7)].
+  - apply Forall2_cons;[intro|apply Forall2_cons;[intro;expose_source;rewrite negation_number;apply resting|constructor]].
+    expose_source. apply pass_remember. expose_source.
+    do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+    apply pass_unchanged;[reflexivity|apply resting].
+  - expose_source.
+    eapply pass_load;[exact Op|reflexivity|reflexivity|expose_source].
+    destruct (Z.eqb (Z.of_nat (op_number o)) 7);expose_source;[|apply resting].
+    destruct (primitive_marks b) as (Plain & Vector & Field).
+    rewrite Plain. expose_source.
+    do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+    rewrite Vector. expose_source.
+    eapply pass_inside_load;[exact Args|reflexivity|exact Field|expose_source].
+    change (if (32 <=? 64)%Z then KU 64 else KI 32) with (KU 64).
+    rewrite map_length,(size_converted _ Size),(NativeCxxInteger.convert_in_kind (KU 64) 1 eq_refl).
+    replace (Z.eqb (Z.of_nat (List.length ts)) 1) with (Nat.eqb (List.length ts) 1).
+    2: { destruct (List.length ts) as [|[|m]];try reflexivity.
+         symmetry. apply Z.eqb_neq. lia. }
+    destruct (Nat.eqb (List.length ts) 1);apply resting.
+Qed.
+
 Lemma negation_call : forall E a p cl M n h w s x k K,
   let b := primitive_pointer p cl in let N := primitive_heap M n h p cl in
   let J := prim_frames n k K in
@@ -86,43 +150,25 @@ Lemma negation_call : forall E a p cl M n h w s x k K,
   passage E [] (Running (prim_body a p n) J (State N (S (S (S n)))))
     (Running (ask_truth a (value_argument b cl 0) (negb h) ret) J (State N (S (S (S (S (S n))))))).
 Proof.
-  intros * (At & Live & Prim & Flag & fields & Builder).
-  assert (Op : fetch N (NativeCxxValue.member b F_op) = Some (VEnum E_PrimOp 7)).
-  { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
+  intros * Data.
+  pose proof (test_negation E a p cl M n h Syntax.ONot w s [x] k K Data
+      ltac:(unfold fits_size;cbn;lia)) as Test.
+  destruct Data as (At & Live & Prim & Flag & fields & Builder).
   assert (Args : fetch N (NativeCxxValue.member b F_arguments) = Some (VVec (RClass C_Term) [enc_of_term x])).
   { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
   eexists. split.
-  2: { expose_source.
-    eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-    apply pass_order. intro op_digit. cbv beta.
-    bounds_arguments E op_digit [RLoc (NativeCxxValue.member b F_op); RVal (VEnum E_PrimOp 7)].
-    - apply Forall2_cons;[intro|apply Forall2_cons;[intro;expose_source;rewrite negation_number;apply resting|constructor]].
-      expose_source. apply pass_remember. expose_source.
-      do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-      apply pass_unchanged;[reflexivity|apply resting].
-    - expose_source.
-      eapply pass_load;[exact Op|reflexivity|reflexivity|expose_source].
-      assert (Plain : NativeUnrMarks.iterator_here NativeUnrRun.kernel_marks division_scope
-        (EId "primitive" []) = false) by (vm_compute; reflexivity).
-      rewrite Plain. expose_source.
-      do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-      assert (Vector : NativeUnrMarks.table_here NativeUnrRun.kernel_marks division_scope
-         (EArrow (EId "primitive" []) "arguments") = false) by (vm_compute; reflexivity).
-      rewrite Vector. expose_source.
-      assert (Field : NativeCxxValue.path (NativeCxxValue.member b F_arguments) <> []).
-      { unfold NativeCxxValue.member. cbn [NativeCxxValue.path]. destruct (NativeCxxValue.path b);discriminate. }
-      eapply pass_inside_load;[exact Args|reflexivity|exact Field|expose_source].
-      do 2 rewrite NativeCxxInteger.convert_in_kind by reflexivity. expose_source.
-      apply pass_order. intro digit. cbv beta.
-      bounds_arguments E digit [RLoc (value_argument b cl 0);RVal (VBool (negb h))].
-      + apply Forall2_cons;[intro|apply Forall2_cons;[intro|constructor]].
-        * expose_source. rewrite Plain. expose_source.
-          do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-          rewrite Vector. expose_source.
-          do 2 (eapply pass_inside_load;[exact Args|reflexivity|exact Field|expose_source]).
-          eapply pass_part;[exact At|exact Live|apply resting].
-        * expose_source. eapply pass_load;[exact Flag|reflexivity|reflexivity|destruct h;apply resting].
-      + expose_source. eapply pass_peek;[exact Builder|reflexivity|apply resting]. }
+  2: { eapply (passage_join E [] _ _ [] _ Test). expose_source.
+    destruct (primitive_marks b) as (Plain & Vector & Field).
+    apply pass_order. intro digit. cbv beta.
+    bounds_arguments E digit [RLoc (value_argument b cl 0);RVal (VBool (negb h))].
+    + apply Forall2_cons;[intro|apply Forall2_cons;[intro|constructor]].
+      * expose_source. rewrite Plain. expose_source.
+        do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+        rewrite Vector. expose_source.
+        do 2 (eapply pass_inside_load;[exact Args|reflexivity|exact Field|expose_source]).
+        eapply pass_part;[exact At|exact Live|apply resting].
+      * expose_source. eapply pass_load;[exact Flag|reflexivity|reflexivity|destruct h;apply resting].
+    + expose_source. eapply pass_peek;[exact Builder|reflexivity|apply resting]. }
   intros [] v;reflexivity.
 Qed.
 
