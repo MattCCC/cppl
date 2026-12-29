@@ -19,6 +19,8 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
 From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
   NativeUnrTableBirth NativeUnrTableArguments NativeUnrTablePathStep NativeUnrTableRegistrationHost NativeUnrTableSubtractCalls
   NativeUnrTableSubtractBridge NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableClientPath NativeUnrTableRegistrationConstrain.
+From CppL Require NativeUnrTablePathSingleton.
+From CppL Require Import NativeUnrTableLoan.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -102,6 +104,45 @@ Definition coefficient_failure kind ret :=
     NativeUnrSource.finish kernel_layout kind r ret).
 
 Local Opaque NativeCxxInteger.convert.
+Lemma subtraction_steps : forall {D : Type} (ask : nat -> nat -> list need -> list D)
+    (write : bool -> place -> NativeCxxValue.value -> list D) E M n a env donor kind cur ret K j g x y N,
+  let p := referenced_term (result_terms a) g j in
+  fetch M p = Some (V_wide x) -> fetch M (coefficient_field donor) = Some (V_wide y) ->
+  fits_wide y ->
+  let writes := write false p (V_wide (converted x y)) in
+  (forall k F, @following ClientOnly D ask write E writes
+    (Running (Invoke 427 [RLoc p;RVal (V_wide y)] k) F (State M (S n)))
+    (ends k F (State N (S (S (S n)))) (Normal (RVal (VBool (fits x y)))))) ->
+  fetch N p = Some (V_wide (converted x y)) ->
+  exists failure, (forall t, kind = ByValue t -> failure = coefficient_failure kind ret) /\
+  @following ClientOnly D ask write E writes (Running (after_subscript a env donor kind cur ret (RLoc p)) K (State M n))
+    (Running (next_term a donor ret (fits x y) (converted x y) failure) K (State N (S (S (S n))))).
+Proof.
+  intros * Dest Coeff Fit writes Sub Last.
+  eexists. split.
+  2: { expose_source. eapply (seen_pass_peek ask write); [exact Dest|reflexivity|].
+  expose_source. apply (seen_pass_order ask write). intro digit. cbv beta. binary_arguments.
+  expose_source. eapply (seen_pass_load ask write); [exact Coeff|reflexivity|reflexivity|].
+  expose_source.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
+  lazymatch goal with |- following _ _ _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 427%positive end.
+  rewrite <- (app_nil_r writes). eapply (seen_passage_join ask write _ _ _ _ [] _ (Sub _ _)).
+  cbn [ends]. destruct (fits x y) eqn:Safe.
+  2: { expose_source. apply (seen_resting ask write). }
+  expose_source. eapply (seen_pass_load ask write); [exact Last|reflexivity|reflexivity|].
+  expose_source.
+  change (Z.max 128 32) with 128%Z.
+  assert (Zero : NativeCxxInteger.convert (KI 128) 0 = 0%Z)
+    by (apply NativeCxxInteger.convert_in_kind; reflexivity).
+  rewrite Zero, !(NativeCxxInteger.convert_in_kind _ _ Safe).
+  cbn [next_term]. destruct (Z.eqb (x-y) 0) eqn:Decision.
+  2: { expose_source. apply (seen_resting ask write). }
+  expose_source. rewrite (proj1 (proj2 range_marks)). expose_source.
+  lazymatch goal with |- context [NativeUnrSource.forms ?rs] => change (NativeUnrSource.forms rs) with [false] end.
+  rewrite (proj2 subtract_entries). apply (seen_resting ask write). }
+  intros t Eq. subst kind. reflexivity.
+Qed.
+
 Lemma after_reference : forall E M n a env donor kind cur ret K j g x y N,
   let p := referenced_term (result_terms a) g j in
   fetch M p = Some (V_wide x) -> fetch M (coefficient_field donor) = Some (V_wide y) ->
@@ -112,31 +153,7 @@ Lemma after_reference : forall E M n a env donor kind cur ret K j g x y N,
   exists failure, (forall t, kind = ByValue t -> failure = coefficient_failure kind ret) /\
   passage E [] (Running (after_subscript a env donor kind cur ret (RLoc p)) K (State M n))
     (Running (next_term a donor ret (fits x y) (converted x y) failure) K (State N (S (S (S n))))).
-Proof.
-  intros * Dest Coeff Fit Sub Last.
-  eexists. split.
-  2: { expose_source. eapply pass_peek; [exact Dest|reflexivity|].
-  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
-  expose_source. eapply pass_load; [exact Coeff|reflexivity|reflexivity|].
-  expose_source.
-  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
-  lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 427%positive end.
-  eapply (passage_join _ [] _ _ _ _ (Sub _ _)).
-  cbn [ends]. destruct (fits x y) eqn:Safe.
-  2: { expose_source. apply resting. }
-  expose_source. eapply pass_load; [exact Last|reflexivity|reflexivity|].
-  expose_source.
-  change (Z.max 128 32) with 128%Z.
-  assert (Zero : NativeCxxInteger.convert (KI 128) 0 = 0%Z)
-    by (apply NativeCxxInteger.convert_in_kind; reflexivity).
-  rewrite Zero, !(NativeCxxInteger.convert_in_kind _ _ Safe).
-  cbn [next_term]. destruct (Z.eqb (x-y) 0) eqn:Decision.
-  2: { expose_source. apply resting. }
-  expose_source. rewrite (proj1 (proj2 range_marks)). expose_source.
-  lazymatch goal with |- context [NativeUnrSource.forms ?rs] => change (NativeUnrSource.forms rs) with [false] end.
-  rewrite (proj2 subtract_entries). apply resting. }
-  intros t Eq. subst kind. reflexivity.
-Qed.
+Proof. exact (subtraction_steps (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
@@ -237,6 +254,9 @@ Definition completed_adjust i u A sigma own h K a env donor kind cur ret v f t' 
     nth_error (rows t') j = Some (V_index v,V_wide x) /\
     requests es = [] /\ requests events = [] /\
     host_walk (at_host i sigma own h (cont entry_value) K) events (at_host i sigma own after cmd K) /\
+    walk (bool * segment)%type event loan_step
+      (true,AtClient (loan_site p cq A full) (at_host i sigma own h (cont entry_value) K))
+      events (false,AtClient (loan_site p cq A saved) (at_host i sigma own after cmd K)) /\
     through_call i origin (table_reply i u) (pre ++ es) target /\
     client_at i (at_host i sigma own after cmd K) target /\
     spot_assign false full (mapped_spot b) (V_wide z) = Some saved /\
@@ -276,21 +296,34 @@ Proof.
   destruct (Sub (RVal (V_wide y)) y eq_refl Fit) as
     (saved & N & _ & Put & Write & Tbl & Updated & Written & Here & Live & ReadBack).
   destruct (term_container _ _ _ _ _ Map Own) as (obj & Root & Plain).
-  pose proof (wide_reference (actual i) M (S f) (referenced_term p g' j) obj x
+  pose proof (arithmetic_write true (actual i) M (S f) (referenced_term p g' j) obj x
     (RVal (V_wide y)) y N (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _))
     Root Plain Read eq_refl Fit Write) as Ordered.
   pose proof (map_clock _ _ _ _ _ (S (S (S f))) Updated) as NewMap.
   pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide y) Pair eq_refl) as Coeff.
-  destruct (after_reference (actual i) M f a env donor kind cur ret K j g' x y N Read Coeff Fit Ordered ReadBack)
+  destruct (subtraction_steps ask_event write_event (actual i) M f a env donor kind cur ret K j g' x y N Read Coeff Fit Ordered ReadBack)
     as (failure & Report & Pass).
   set (cmd := next_term a donor ret (fits x y) (converted x y) failure).
   unfold p in Entry. rewrite <- Entry in Pass.
-  destruct (client_progress i origin pre u sigma own h (cont entry_value) K M f
-      (fun _ => cmd) K (State N (S (S (S f)))) (Normal (RVal VUnit)) [] Before At Pass)
-    as (es & events & after & Paid & Bill & Walk & Through & Back).
+  destruct (Pass u) as (es & Tail & Paid).
+  destruct (Pass (turn (actual i))) as (events & Run & Bill).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Run
+    by (generalize (actual i);intros [];reflexivity).
+  destruct (NativeUnrTablePathSingleton.trace_client i sigma own h _ _ _ Run I At)
+    as (after & Walk & _ & Back).
+  assert (Through : through_call i origin (table_reply i u) (pre ++ es)
+       (sigma,Running cmd K (State N (S (S (S f)))))).
+  { apply keep_course;[eapply course_app;[exact (proj1 Before)|exact (trace_course _ _ _ _ _ Tail sigma)]
+    |intros [Bad|Bad];discriminate]. }
+  assert (WriteBack : write_through (loan_site p cq A full) (referenced_term p g' j)
+        (V_wide (converted x y)) = Some (loan_site p cq A saved)).
+  { exact (write_through_exact _ _ _ _ _ _ _ _ _ _ _ (proj1 (proj2 (proj2 Table))) Slot Put). }
+  pose proof (loan_store _ _ _ _ _ _ _ Walk Bill WriteBack) as Loan.
   exists j,b,x,rs',saved,N,failure,es,events,after.
-  split; [exact Entry|]. split; [exact Eq|]. split; [exact Row|]. split; [exact Paid|].
-  split; [exact Bill|]. split; [exact Walk|]. split; [exact Through|]. split; [exact Back|].
+  split; [exact Entry|]. split; [exact Eq|]. split; [exact Row|].
+  split; [rewrite <- (effect_requests es);unfold effects;now rewrite Paid|].
+  split; [rewrite <- (effect_requests events);unfold effects;now rewrite Bill|].
+  split; [exact Walk|]. split;[exact Loan|]. split; [exact Through|]. split; [exact Back|].
   split; [exact Put|]. split; [exact Tbl|]. split; [exact NewMap|].
   split; [exact Report|]. split; [exact Write|]. split; [exact Enc|]. split; [exact Written|].
   split; [exact Here|]. split; [exact Rank|].

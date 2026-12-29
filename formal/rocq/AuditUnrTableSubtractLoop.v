@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableSubtractLoop.
 Print Assumptions NativeUnrTableSubtractLoop.iteration_site
   NativeUnrTableSubtractLoop.to_subscript
+  NativeUnrTableSubtractLoop.subtraction_steps
   NativeUnrTableSubtractLoop.after_reference
   NativeUnrTableSubtractLoop.donor_before
   NativeUnrTableSubtractLoop.retained_donor

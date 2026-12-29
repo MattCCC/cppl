@@ -5,21 +5,22 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrTableAgreement NativeUnrTableTree NativeUnrTableStored NativeUnrTableMachine NativeUnrTableProjection NativeUnrTableQuestions
   NativeUnrTableMembers NativeUnrTableSites NativeUnrTableSubtractCalls NativeUnrTableClientPath
   NativeUnrTablePickedHost NativeUnrTablePicks NativeUnrTableRangeSteps NativeUnrSpecialSource NativeUnrTableResident NativeUnrTableSubtractReference.
-From CppL Require NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrRun.
+From CppL Require NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrRun NativeCxxFrames.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 Module B := NativeUnrBufferEndpoint.
 Module H := NativeUnrBufferHost.
 
-(* While a subscript result is borrowed, the next client store writes
+(* A receiver can be a field of an expression or a complete object.
+   While a subscript result is borrowed, the next client store writes
    through the stamped row into the receiver's actual mapped object.
    The client step checks the generation. The node identity comes from
    the tree still in the slot, not a reconstruction from the client map. *)
 Definition write_through (s : site) (p : place) (v : value) : option site :=
-  match p with
-  | Place a (Some _) [PRow j; PField f] =>
-    if (same_place (receiver s) (at_cell a) && Pos.eqb f s_second)%bool then
+  match version p, skipn (List.length (NativeCxxValue.path (receiver s))) (NativeCxxValue.path p) with
+  | Some g, [PRow j; PField _] =>
+    if same_place (referenced_term (receiver s) g j) p then
       let B := node_store s in
       match read_table (memory B) (slot s) with
       | Some t =>
@@ -32,22 +33,27 @@ Definition write_through (s : site) (p : place) (v : value) : option site :=
         | None => None end
       | None => None end
     else None
-  | _ => None
+  | _,_ => None
   end.
 
 Definition loan_site p cq A h := Site p cq A (blocks h) (operation h) (asked h).
 
-Lemma write_through_exact : forall a cq A full gq t j n g v updated,
+Lemma write_through_exact : forall p cq A full gq t j n g v updated,
   table_in (memory (blocks full)) cq gq t ->
   nth_error (cells t) j = Some n ->
   spot_assign false full (mapped_spot n) v = Some updated ->
-  write_through (loan_site (at_cell a) cq A full) (referenced_term (at_cell a) g j) v =
-    Some (loan_site (at_cell a) cq A updated).
+  write_through (loan_site p cq A full) (referenced_term p g j) v =
+    Some (loan_site p cq A updated).
 Proof.
   intros * Table Slot Put.
-  change (referenced_term (at_cell a) g j) with (Place a (Some g) [PRow j;PField s_second]).
-  cbv beta iota zeta delta [write_through loan_site same_place receiver node_store slot root at_cell NativeCxxValue.path].
-  rewrite Nat.eqb_refl. try rewrite Pos.eqb_refl. cbn [andb].
+  unfold write_through. cbn [loan_site receiver].
+  assert (Path : NativeCxxValue.path (referenced_term p g j) =
+    NativeCxxValue.path p ++ [PRow j;PField s_second]).
+  { unfold referenced_term,NativeCxxValue.member,row_at,stamped. cbn [NativeCxxValue.path].
+    now rewrite <- app_assoc. }
+  rewrite Path,skipn_app,skipn_all,Nat.sub_diag.
+  change (version (referenced_term p g j)) with (Some g). cbn [skipn app].
+  rewrite (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl). cbn [loan_site node_store slot].
   rewrite (read_table_exact _ _ _ _ Table). cbn beta iota. rewrite Slot.
   cbn [mapped_spot spot_assign blocks] in Put |- *.
   match type of Put with context [match ?r with Some _ => _ | None => _ end] =>
@@ -133,4 +139,23 @@ Proof.
   cbn [effects flat_map observed write_event] in Only. inversion Only; subst.
   eapply Move;[|exact (loan_client _ _ _ _ Rest)].
   cbn [loan_step]. now rewrite Outside,Next,Put.
+Qed.
+
+(* Both addition and subtraction expose a loan run ending in a
+   discharged reference. At any prefix still carrying that reference,
+   an actual store by the client has a corresponding physical write. *)
+Lemma loan_write_valid : forall x es z, runs x es (false,z) ->
+  forall prefix s p l v q,
+  runs x prefix (true,AtClient s p) -> List.length prefix <= List.length es ->
+  at_table p = false -> B.stepP p = Some (ChangeCell false l v,q) ->
+  exists t, write_through s l v = Some t.
+Proof.
+  intros x es z Run. remember (false,z) as dest eqn:End.
+  induction Run as [x|x e y es dest One Tail IH].
+  - intros pre s p l v q Steps Bound. destruct pre;[inversion Steps;subst;discriminate|inversion Bound].
+  - intros pre s p l v q Steps Bound Off Write. inversion Steps as [|? f a fs ? Move Rest];subst.
+    + cbn [loan_step] in One. rewrite Off,Write in One.
+      destruct (write_through s l v) as [t|];[now exists t|discriminate].
+    + rewrite One in Move. injection Move as <- <-.
+      exact (IH eq_refl fs s p l v q Rest (le_S_n _ _ Bound) Off Write).
 Qed.

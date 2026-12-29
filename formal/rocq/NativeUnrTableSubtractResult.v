@@ -258,7 +258,7 @@ Proof.
     split; [apply paid_tail; rewrite Same; intros err Eq; injection Eq as <-; apply (Cost e eq_refl)|]. split; [exact Walk|].
     split; [exact Paid|exact (conj Through Back)]. }
   destruct Next as (j & b & x & rs' & adjusted & L & failure & more & events & after &
-    Entry & Eq & Row & No & No' & Steps & Trace & Linked & Put & Updated & EndMap &
+    Entry & Eq & Row & No & No' & Steps & _ & Trace & Linked & Put & Updated & EndMap &
     Report & Write & Enc & Written & Here & Rank & Kept & Live & ReadBack & Erase).
   pose proof (terms_after _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Rows Enc Fit V) as Fit'.
   pose proof (saved_working _ _ _ _ _ _ _ _ _ _ _ _ _ Store Last Enc) as FirstShape.
