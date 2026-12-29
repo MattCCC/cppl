@@ -20,6 +20,7 @@ Print Assumptions NativeUnrTableEndpoint.text_ends
   NativeUnrTableEndpoint.invokes_move
   NativeUnrTableEndpoint.returned_shadow
   NativeUnrTableEndpoint.member_progress
+  NativeUnrTableEndpoint.uniform_progress
   NativeUnrTableEndpoint.term_progress
   NativeUnrTableEndpoint.query_progress
   NativeUnrTableEndpoint.iterator_progress
@@ -29,4 +30,5 @@ Print Assumptions NativeUnrTableEndpoint.text_ends
   NativeUnrTableEndpoint.before_return
   NativeUnrTableEndpoint.resumed_run
   NativeUnrTableEndpoint.natural_progress
-  NativeUnrTableEndpoint.insert_progress.
+  NativeUnrTableEndpoint.insert_progress
+  NativeUnrTableEndpoint.typed_progress.
