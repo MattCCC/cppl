@@ -25,7 +25,7 @@ From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrS
 From CppL Require Import NativeUnrTableLastCache NativeUnrTableFieldFrame
   NativeUnrTableWriteFrame NativeUnrTableChangedStep NativeUnrTableBufferFrame NativeUnrBufferJoin.
 From CppL Require NativeUnrOpaque NativeUnrTableStable NativeUnrTableCacheOrigin NativeUnrTableBuilder.
-From CppL Require Import NativeUnrTableBuilderFrame.
+From CppL Require Import NativeUnrTableBuilderFrame NativeUnrTableCopiedRows.
 From CppL Require NativeUnrBufferAgreement NativeUnrBufferDefinitions.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -195,6 +195,7 @@ Qed.
 
 Definition indexed_source i sigma n R s p T rs :=
   ((rs = [] /\ known_read i sigma n R s p) \/
+  copied_origin i sigma n R p rs \/
   exists prefix u v tau own h K id key ix args k site fs returned back after N pre x es z,
     let cmd := Invoke id (inserting p key args) k in
     let start := at_host i tau own h cmd K in
@@ -226,6 +227,10 @@ Proof.
       as (slot & tag & Addr & Table).
     exists slot,tag,Leaf,[],gen. split;[exact Addr|]. split;[exact Table|].
     split;[repeat split;constructor|exact (conj Map eq_refl)]. }
+  destruct From as [Copy|From].
+  { destruct (copied_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Copy)
+      as (slot & t & keys & Addr & Header & Sorted & Rows).
+    exists slot,0,t,keys,gen. rewrite Rows. exact (conj Addr (conj Header (conj Sorted (conj Map eq_refl)))). }
   destruct From as (prefix & u & v & tau & own & h & K & id & key & ix & args & k & site & fs &
     returned & back & after & N & pre & x & es & z & Lt & Run & Call & Put & Key & Site & Path & Done & Bound & Prefix &
     Saved & Walk & <- & Safe & Response).
@@ -621,7 +626,7 @@ Proof.
       as (slot & tag & t & keys & T & _ & _ & _ & At).
     destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _
       Begin Walk Bound End At Live Window) as [Get|Change];[|now right].
-    left. exists T,(rows t). left. split;[exact Get|]. right.
+    left. exists T,(rows t). left. split;[exact Get|]. right. right.
     exists prefix,u,v,tau,own,h,K,op,key,ix,tail,cont,site,fs,returned,back,
       returned,(response_memory back),pre,x,post,z.
     cbn zeta. rewrite Start.

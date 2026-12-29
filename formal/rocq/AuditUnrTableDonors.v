@@ -15,6 +15,7 @@ Print Assumptions NativeUnrTableDonors.place_paths
   NativeUnrTableDonors.payload_view
   NativeUnrTableDonors.mapped_index
   NativeUnrTableDonors.mapped_payload
+  NativeUnrTableDonors.located_rows
   NativeUnrTableDonors.located_donor
   NativeUnrTableDonors.acquired_owner
   NativeUnrTableDonors.from_owners.

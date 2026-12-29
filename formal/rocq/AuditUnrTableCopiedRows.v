@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableCopiedRows.
+Print Assumptions NativeUnrTableCopiedRows.before_copy
+  NativeUnrTableCopiedRows.acquired_rows
+  NativeUnrTableCopiedRows.copied_rows.

@@ -8,6 +8,7 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.table_step_frame
   NativeUnrTableRevisit.table_path_frame
   NativeUnrTableRevisit.installed_leaf
+  NativeUnrTableRevisit.placed_tree
   NativeUnrTableRevisit.placed_count
   NativeUnrTableRevisit.member_size
   NativeUnrTableRevisit.size_cases

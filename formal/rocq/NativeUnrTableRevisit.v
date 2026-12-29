@@ -222,6 +222,21 @@ Proof.
   split;[constructor;[intro Bad;inversion Bad|constructor]|]. exact (conj I I).
 Qed.
 
+Lemma placed_tree : forall R p t,
+  owned_heap R -> C.below (next (space R)) (store R) -> outgoing R = Some t ->
+  let D := place_tree (Heap (headers R) (space R) (calls R) (claims R) None) p t in
+  addresses D p = Some (next (space R)) /\ table_in (store D) (next (space R)) 0 t.
+Proof.
+  intros R p t (regions & Layout & Unique & Tree) Low Out D.
+  unfold detached in Unique,Tree. rewrite Out in Unique,Tree.
+  split;[exact (placed_at (Heap (headers R) (space R) (calls R) (claims R) None) p t)|].
+  split;[apply lookup_cons_eq|].
+  split;[exact (nodes_in_cons _ _ _ _ _ (proj1 Tree) Low)|].
+  split;[|exact (proj2 Tree)]. constructor;[|exact (nodup_app_left _ _ Unique)].
+  intro Used. destruct (nodes_in_cells _ _ _ _ (proj1 Tree) Used) as (cell & Read).
+  exact (Nat.lt_irrefl _ (Low _ _ Read)).
+Qed.
+
 Lemma placed_count : forall R a v p n,
   owned_heap R -> C.below (next (space R)) (store R) ->
   installed_count R a v p n ->
@@ -232,15 +247,8 @@ Proof.
   destruct (expression (at_cell a) v) as [[l clear]|] eqn:Place.
   - intros [-> Size]. unfold take_tree.
     destruct (outgoing R) as [t|] eqn:Out.
-    + destruct Own as (regions & Layout & Unique & Tree).
-      unfold detached in Unique,Tree. rewrite Out in Unique,Tree.
-      exists (next (space R)),t. split.
-      { exact (placed_at (Heap (headers R) (space R) (calls R) (claims R) None) l t). }
-      split;[|exact Size]. split;[apply lookup_cons_eq|].
-      split;[exact (nodes_in_cons _ _ _ _ _ (proj1 Tree) Low)|].
-      split;[|exact (proj2 Tree)]. constructor;[|exact (nodup_app_left _ _ Unique)].
-      intro Used. destruct (nodes_in_cells _ _ _ _ (proj1 Tree) Used) as (cell & Read).
-      exact (Nat.lt_irrefl _ (Low _ _ Read)).
+    + destruct (placed_tree R l t Own Low Out) as [Addr Table].
+      exists (next (space R)),t. exact (conj Addr (conj Table Size)).
     + destruct Size as [-> ->]. exists (next (space R)),Leaf.
       split;[apply placed_at|]. exact (conj (installed_leaf _ _) eq_refl).
   - destruct v;try contradiction.

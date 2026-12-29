@@ -219,11 +219,15 @@ Definition owner r src l rows :=
      addresses r (field a F_values_) = Some slot /\ table_in B slot tag t /\
      values_kept B t entries /\ map_at T_values entries g src (field a F_values_)).
 
-Lemma located_donor : forall r src l x rows ds,
+Lemma located_rows : forall r src l x rows ds,
   shaped r -> NativeCxxLogic.below (next (space r)) (memory (space r)) ->
   fetch (memory src) l = Some (enc_expression rows x) -> owner r src l rows ->
   rows <> [] -> ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rows) ->
-  donor_at r src l x ds.
+  exists h at_ t, source_spot r src l x = Some (h,at_) /\
+    blocks h = space r /\ next (client h) = next src /\
+    spot_fetch h at_ = Some (expression_at t x) /\ holds_terms (memory (space r)) t rows /\
+    NativeCxxLogic.below (next (space r)) (memory (space r)) /\
+    owns_storage (enc_expression rows x) = true /\ ds = copy_needs (enc_expression rows x).
 Proof.
   intros r src l x rows ds Shape Low Read Owned Present Ask.
   assert (Wants : owns_storage (enc_expression rows x) = true /\ ds = copy_needs (enc_expression rows x)).
@@ -232,7 +236,7 @@ Proof.
     (a & g & j & slot & tag & t & entries & -> & At & Table & Kept & Values)].
   - destruct (payload_view _ _ _ (expression_at t x) (header_path _ _ _ Shape At) Read)
       as (M & Project & ReadBack).
-    exists (copying_from r (State M (next src))),(Auto l),t,rows.
+    exists (copying_from r (State M (next src))),(Auto l),t.
     split;[unfold source_spot;now rewrite At,(read_table_exact _ _ _ _ Table),Project|].
     exact (conj eq_refl (conj eq_refl (conj ReadBack (conj Held (conj Low Wants))))).
   - assert (No : addresses r (NativeCxxValue.member (cached a g j) F_terms) = None).
@@ -240,12 +244,23 @@ Proof.
       pose proof (header_path _ _ _ Shape Found) as Bad. inversion Bad. discriminate. }
     destruct (mapped_payload _ _ _ _ _ _ _ _ _ _ _ Table Kept Values Read)
       as (b & te & Index & Actual & Held).
-    exists (copying_from r src),(NativeUnrTableMembers.mapped_spot b),te,rows.
+    exists (copying_from r src),(NativeUnrTableMembers.mapped_spot b),te.
     split.
     + unfold source_spot. rewrite No.
       cbn [NativeCxxValue.member row_at stamped at_cell root version NativeCxxValue.path app].
       rewrite !Pos.eqb_refl. cbn [andb]. now rewrite At,(read_table_exact _ _ _ _ Table),Index.
     + exact (conj eq_refl (conj eq_refl (conj Actual (conj Held (conj Low Wants))))).
+Qed.
+
+Lemma located_donor : forall r src l x rows ds,
+  shaped r -> NativeCxxLogic.below (next (space r)) (memory (space r)) ->
+  fetch (memory src) l = Some (enc_expression rows x) -> owner r src l rows ->
+  rows <> [] -> ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rows) ->
+  donor_at r src l x ds.
+Proof.
+  intros * Shape Low Read Owned Present Ask.
+  destruct (located_rows _ _ _ _ _ _ Shape Low Read Owned Present Ask) as (h & loc & t & Witness).
+  exists h,loc,t,rows. exact Witness.
 Qed.
 
 Definition own_copy r src l x ds :=
