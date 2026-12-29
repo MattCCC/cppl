@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTablePathWrapExit.
+Print Assumptions NativeUnrTablePathWrapExit.replace_frame
+  NativeUnrTablePathWrapExit.peel_wrap
+  NativeUnrTablePathWrapExit.finish_wrap
+  NativeUnrTablePathWrapExit.return_equal.

@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathWrapEntry.
+Print Assumptions NativeUnrTablePathWrapEntry.rejoin_return
+  NativeUnrTablePathWrapEntry.without_limits.

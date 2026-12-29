@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathWrapCopy.
+Print Assumptions NativeUnrTablePathWrapCopy.reduced_reply
+  NativeUnrTablePathWrapCopy.copy_operand.

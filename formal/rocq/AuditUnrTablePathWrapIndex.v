@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathWrapIndex.
+Print Assumptions NativeUnrTablePathWrapIndex.index_case
+  NativeUnrTablePathWrapIndex.run_index.

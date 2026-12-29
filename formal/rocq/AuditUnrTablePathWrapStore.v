@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathWrapStore.
+Print Assumptions NativeUnrTablePathWrapStore.append_issued
+  NativeUnrTablePathWrapStore.push_wrap.

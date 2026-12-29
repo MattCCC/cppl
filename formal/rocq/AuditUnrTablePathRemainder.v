@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTablePathRemainder.
+Print Assumptions NativeUnrTablePathRemainder.repeated_input
+  NativeUnrTablePathRemainder.dispose_quotient
+  NativeUnrTablePathRemainder.refuse_rest
+  NativeUnrTablePathRemainder.ready_rest
+  NativeUnrTablePathRemainder.resume_first.

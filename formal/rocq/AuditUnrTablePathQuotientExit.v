@@ -1,0 +1,14 @@
+From CppL Require NativeUnrTablePathQuotientExit.
+Print Assumptions NativeUnrTablePathQuotientExit.extend_observation
+  NativeUnrTablePathQuotientExit.join_observation
+  NativeUnrTablePathQuotientExit.extend_gate
+  NativeUnrTablePathQuotientExit.second_selection
+  NativeUnrTablePathQuotientExit.quotient_bound
+  NativeUnrTablePathQuotientExit.registered_write
+  NativeUnrTablePathQuotientExit.quotient_registration
+  NativeUnrTablePathQuotientExit.recorded_limit
+  NativeUnrTablePathQuotientExit.recorded_failure
+  NativeUnrTablePathQuotientExit.recorded_write
+  NativeUnrTablePathQuotientExit.temporary_terminal
+  NativeUnrTablePathQuotientExit.terminal_kept
+  NativeUnrTablePathQuotientExit.recursive_terminal.

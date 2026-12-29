@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTablePathConvertDispatch.
+Print Assumptions NativeUnrTablePathConvertDispatch.inspect_under
+  NativeUnrTablePathConvertDispatch.inspect_conversion
+  NativeUnrTablePathConvertDispatch.filled_under
+  NativeUnrTablePathConvertDispatch.filled_target
+  NativeUnrTablePathConvertDispatch.effect_under
+  NativeUnrTablePathConvertDispatch.operand_effect
+  NativeUnrTablePathConvertDispatch.registered_conversion.

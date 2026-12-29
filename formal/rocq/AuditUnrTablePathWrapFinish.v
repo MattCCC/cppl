@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTablePathWrapFinish.
+Print Assumptions NativeUnrTablePathWrapFinish.gate_exit
+  NativeUnrTablePathWrapFinish.close_rows
+  NativeUnrTablePathWrapFinish.close_copy
+  NativeUnrTablePathWrapFinish.close_push
+  NativeUnrTablePathWrapFinish.close_index
+  NativeUnrTablePathWrapFinish.finish_no_limits.

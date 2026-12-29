@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTablePathFloorHost.
+Print Assumptions NativeUnrTablePathFloorHost.run_floor
+  NativeUnrTablePathFloorHost.both_limits.

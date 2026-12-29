@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTablePathWrapPush.
+Print Assumptions NativeUnrTablePathWrapPush.pushed_site
+  NativeUnrTablePathWrapPush.before_factory
+  NativeUnrTablePathWrapPush.wrap_variable.
