@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableBuildSystemCall.start_system
   NativeUnrTableBuildSystemCall.guard_report
   NativeUnrTableBuildSystemCall.size_branches
   NativeUnrTableBuildSystemCall.depth_branches
+  NativeUnrTableBuildSystemCall.diagnostic_return
   NativeUnrTableBuildSystemCall.guard_exit
   NativeUnrTableBuildSystemCall.system_return
   NativeUnrTableBuildSystemCall.checked_system_invoked.
