@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableBuildFactCompare.
+Print Assumptions NativeUnrTableBuildFactCompare.call_compare
+  NativeUnrTableBuildFactCompare.expression_donor
+  NativeUnrTableBuildFactCompare.fact_compare
+  NativeUnrTableBuildFactCompare.compared_links
+  NativeUnrTableBuildFactCompare.finish_comparison
+  NativeUnrTableBuildFactCompare.operand_cases
+  NativeUnrTableBuildFactCompare.compared_operands
+  NativeUnrTableBuildFactCompare.compare_direct
+  NativeUnrTableBuildFactCompare.fact_direct.
