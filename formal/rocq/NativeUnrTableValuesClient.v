@@ -22,7 +22,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeUnrTableSource NativeUnrTableRank NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind NativeUnrTablePathMove.
-From CppL Require Import NativeUnrTableIterators NativeUnrTablePathEmplace NativeUnrTableValuesPhysical NativeUnrTableValuesSource.
+From CppL Require Import NativeUnrTableIterators NativeUnrTablePathEmplace NativeUnrTableValuesPhysical NativeUnrTableValuesSource NativeUnrTableRecorded.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -80,6 +80,8 @@ Definition values_capture i sigma c M p g t addr expr x
       (InTable c sigma x) events (InTable clock tau (lands TReturn [] h physical)) /\
     Forall defined events /\ NativeUnrTableStack.charged (actual i) r (requests fs) /\
     copy_cost (actual i) fs events /\
+    u = finish_code (collected (actual i) (Context addr t M p key g)
+        (InTable c sigma x) events (turn (actual i))) clock /\
     post N f r h physical.
 
 Definition values_run i sigma c M A B p g cq gq t rs row addr expr x :=
@@ -121,6 +123,7 @@ Proof.
       (lands TReturn [TCaller TReturn] h physical) ->
     search_result ks X t ms res -> script ks (cells t) ms qs last ->
     taken_script (actual i) u M (List.length (cells t)) p key g c qs last d ->
+    (forall j, d <= j -> u j = 0) ->
     reports (turning (actual i) u) (find_row compare_key p (RLoc key) (List.length (cells t)))
       (State M c) (search_trace (actual i) M (List.length (cells t)) p key g c qs last d)
       (State M d) res ->
@@ -132,15 +135,39 @@ Proof.
     (forall q i made, r = Normal (put_answer q i made) -> res = Normal (i,negb made)) ->
     values_outcome c M A B p g cq gq t rs (kv,ex) N f r h physical ->
     values_ranked i sigma c M A B p g cq gq t rs (kv,ex) addr expr start).
-  { intros ms ns h physical u qs last res d N f r common copies Steps Result Script Taken Find
+  { intros ms ns h physical u qs last res d N f r common copies Steps Result Script Taken Silence Find
       Price Tail Charge End Position Outcome.
     pose proof (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ Steps) as Full.
     destruct (values_scheduled i u t addr expr c M p g w s v rs start _ _ Full ms ns qs last
       res d _ N f r Unique Low Key Size Mp eq_refl Result Script Taken Find Tail Charge End sigma)
-      as (events & fs & tau & clock & Walk & Safe & Paid & (first & Bill & Cost) & Source).
-    exists u,fs,tau,N,f,r,events,clock,h,physical.
-    split; [exact Source|]. split; [exact Walk|]. split; [exact Safe|]. split; [exact Paid|].
-    split; [exists (first ++ common),copies;now rewrite Bill, Price, Cost, !app_assoc|].
+      as (events & fs & tau & clock & Walk & Follow & Safe & Paid & (first & Bill & Cost) & Source).
+    destruct (collected_script i addr t M p key g c _ _ _ Full sigma events tau Unique Follow Low ms ns
+      qs last d u eq_refl Script Taken (turn (actual i)) (fun _ _ => eq_refl))
+      as (cut & Recorded & Range & _ & Replay).
+    destruct (same_receipt _ _ _ _ _ _ _ _ Walk _ _ _ Recorded) as (_ & <- & _).
+    set (plan := finish_code (collected (actual i) (Context addr t M p key g)
+      (InTable c sigma start) events (turn (actual i))) clock).
+    assert (Use : taken_script (actual i) plan M (List.length (cells t)) p key g c qs last d).
+    { apply Replay. intros j _. reflexivity. }
+    assert (Finish : forall pick, carries i plan pick (ends (values_put p key expr rs) [] (State M d) res)
+       (common ++ copies) (pick,at_exit N f r)).
+    { intros pick. destruct (End pick) as (rest & Run & Due). exists rest. split;[|exact Due].
+      destruct (course_interval _ _ _ _ _ Run ltac:(intros [Bad|Bad];destruct r;discriminate)) as (_ & _ & Again).
+      apply Again. intros j Span.
+      assert (Lo : d <= j) by (destruct res;exact (proj1 Span)).
+      assert (Reads : plan j = u j).
+      { unfold plan,finish_code. rewrite (proj2 (Nat.ltb_ge j clock) ltac:(lia)). symmetry. apply Silence. exact Lo. }
+      unfold table_reply,reply_at. cbn [turning turn]. now rewrite Reads. }
+    destruct (values_events i plan t addr expr c M p g w s v rs start _ _ Full ms ns qs last
+      res d _ N f r Unique Low Key Size Mp eq_refl Result Script Use Finish sigma)
+      as (events' & fs' & tau' & clock' & Actual & _ & (paid & Price' & Bill') & Replayed).
+    destruct (same_receipt _ _ _ _ _ _ _ _ Walk _ _ _ Actual) as (<- & <- & <-).
+    rewrite Bill in Price'. apply app_inv_tail in Price'. subst paid.
+    assert (Same : requests fs' = requests fs) by now rewrite Bill',Cost.
+    exists plan,fs',tau,N,f,r,events,clock,h,physical.
+    split; [exact Replayed|]. split; [exact Walk|]. split; [exact Safe|]. split; [now rewrite Same|].
+    split; [exists (first ++ common),copies;now rewrite Bill, Price, Bill', !app_assoc|].
+    split; [reflexivity|].
     split; [|exact Outcome]. intros q rank made Answer.
     exists ks,ms. split; [rewrite <- (Position _ _ _ Answer);exact Result|].
     pose proof (walk_marks _ _ _ _ _ _ _ _ _ _ _ Steps) as Typed.
@@ -152,11 +179,11 @@ Proof.
   - assert (Hit : search_result ks X t ms (Normal (j,true))) by (exists b; exact Found).
     destruct (Leads ms [] _ (next C) (conj (eq_sym (app_nil_r _))
       (conj Hit (or_introl (conj eq_refl eq_refl))))) as (qs & last & Script & _ & Pick).
-    destruct (Pick (fun _ => 0)) as (u & _ & Use).
+    destruct (Pick (fun _ => 0)) as (u & Out & Use).
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [] (HStore C (State A n) (State B m) op part)
       (Normal (NativeUnrTableInsertCalls.present b)) u qs last _ (next C) M (next C)
-      (Normal (put_answer (stamped g p) j false)) [] [] _ Hit Script Taken Find eq_refl _ _ _ _ _).
+      (Normal (put_answer (stamped g p) j false)) [] [] _ Hit Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _).
     + now rewrite app_nil_r.
     + exact (library_put_there _ _ _ T_values compare_key p (RLoc key) (obtain (RLoc expr))
         rs j g (State M (next C)) (map_clock _ _ _ _ _ _ Mp)).
@@ -173,10 +200,10 @@ Proof.
   - assert (Fail : search_result ks X t ms (Thrown e)) by exact Failed.
     destruct (Leads ms [] _ (next C) (conj (eq_sym (app_nil_r _))
       (conj Fail (or_introl (conj eq_refl eq_refl))))) as (qs & last & Script & _ & Pick).
-    destruct (Pick (fun _ => 0)) as (u & _ & Use).
+    destruct (Pick (fun _ => 0)) as (u & Out & Use).
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [] (HStore C (State A n) (State B m) op part) (Thrown e)
-      u qs last _ (next C) M (next C) (Thrown e) [] [] _ Fail Script Taken Find eq_refl _ _ _ _ _).
+      u qs last _ (next C) M (next C) (Thrown e) [] [] _ Fail Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _).
     + now rewrite app_nil_r.
     + repeat split.
     + intros ? ? Bad. discriminate.
@@ -190,12 +217,12 @@ Proof.
     destruct (Leads ms [Acquired (next C) row_need (Some e)] _ (next C)
       (conj eq_refl (conj Missed (or_intror (ex_intro _ _ (ex_intro _ _ eq_refl))))))
       as (qs & last & Script & _ & Pick).
-    destruct (Pick (fun _ => 0)) as (u & _ & Use).
+    destruct (Pick (fun _ => 0)) as (u & Out & Use).
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [Acquired (next C) row_need (Some e)]
       (HStore (tick C) (State A n) (State B m) op part) (Thrown e) u qs last _
       (next C) M (S (next C)) (Thrown e) [(next C,0,row_need)] []
-      Walk Missed Script Taken Find eq_refl _ _ _ _ _).
+      Walk Missed Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _).
     + exact (library_put_refused (turning (actual i) u) entry opening T_values compare_key p
         (RLoc key) (obtain (RLoc expr)) rs j (State M (next C)) e Serve).
     + intros ? ? ? exc Eq _. injection Eq as <-. exists (next C),0,row_need.
@@ -214,13 +241,12 @@ Proof.
       as (qs & last & Script & _ & Pick).
     set (begin := after ex (after kv (S (next C)))).
     set (f := begin + digits (List.length (cells t))).
-    destruct (quiet_digits (actual i) (List.length (cells t)) M begin (fun _ => 0))
-      as (quiet & _ & Silent).
-    destruct (Pick quiet) as (u & Out & Use).
+    destruct (Pick (fun _ => 0)) as (u & Out & Use).
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     assert (Quiet : settles (turning (actual i) u) (List.length (cells t)) (State M begin) (State M f)).
-    { apply Silent. intros z R. apply Out. right. clear - R. unfold begin,after in R.
-      destruct (owns_storage ex), (owns_storage kv); lia. }
+    { apply (finish_quiet (actual i) (turn (actual i))). intros z R.
+      unfold finish_code. rewrite (proj2 (Nat.ltb_ge z begin) (proj1 R)). apply Out. right.
+      clear - R. unfold begin,after in R. destruct (owns_storage ex), (owns_storage kv);lia. }
     destruct (values_granted (actual i) u B m cq gq t c j [TCaller TReturn] J n k1 K1 (tick C)
       A op part addr idx w s v te rows x rs g M p f Up Table Bound
       (NativeUnrTableRank.descent_within _ _ _ _ _ _ Miss) Held Fresh Low Phys Physical
@@ -231,7 +257,7 @@ Proof.
     destruct (replay_copy i u M (S (next C)) key expr p rs j g w s v rows x f rq N d r
       Key Expr (map_clock _ _ _ _ _ _ Mp) Own Quiet Lib) as (Paid & Index & Schedule).
     refine (Join ms (Acquired (next C) row_need None :: ns) h physical u qs last _
-      (next C) N d r [(next C,0,row_need)] rq _ Missed Script Taken Find _ _ _ _ _ _).
+      (next C) N d r [(next C,0,row_need)] rq _ Missed Script Taken (fun z L => Out z (or_intror L)) Find _ _ _ _ _ _).
     + pose proof (finish_notes _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Run Safe) as Done.
       now rewrite <- app_assoc in Done.
     + exact (f_equal (cons (next C,0,row_need)) Cost).
@@ -276,7 +302,7 @@ Proof.
     key expr ks kv ex X start Table Depth Held Names Fit Good Low Bound Key Phys Expr Physical Terms Mp Own.
   destruct (values_body_ranked i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
     Table Depth Held Names Fit Good Low Bound Key Phys Expr Physical Terms Mp Own)
-    as (u & fs & tau & N & f & r & events & clock & h & physical & Run & Walk & Safe & Paid & Cost & _ & Outcome).
+    as (u & fs & tau & N & f & r & events & clock & h & physical & Run & Walk & Safe & Paid & Cost & Read & _ & Outcome).
   exists u,fs,tau,N,f,r,events,clock,h,physical.
-  exact (conj Run (conj Walk (conj Safe (conj Paid (conj Cost Outcome))))).
+  exact (conj Run (conj Walk (conj Safe (conj Paid (conj Cost (conj Read Outcome)))))).
 Qed.

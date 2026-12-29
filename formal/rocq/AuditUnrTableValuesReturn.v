@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableValuesReturn.
+Print Assumptions NativeUnrTableValuesReturn.values_return.

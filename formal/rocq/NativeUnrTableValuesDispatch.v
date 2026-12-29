@@ -26,7 +26,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableSource NativeUnrTableRank NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind NativeUnrTablePathMove.
 From CppL Require Import NativeUnrTableIterators NativeUnrTablePathEmplace NativeUnrTableValuesPhysical NativeUnrTableValuesClient.
-From CppL Require Import NativeUnrTableValuesReceipt.
+From CppL Require Import NativeUnrTableValuesReceipt NativeUnrTableRecorded.
 From CppL Require NativeUnrTablePathCoverage.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -51,6 +51,7 @@ Lemma receive_values : forall E tau own h saved A p g cq gq t rs addr idx k K
   table_in (memory (blocks final)) cq gq t' ->
   ends_alike t' (stamped g' p) physical r ->
   values_saved own h saved rs t M p g (kv,ex) rs' t' N g' f final r ->
+  read_end w final physical = Some (saved,r,f - b) /\
   receive_site E tau w (exit_state final physical) =
     Some (Site p cq A (blocks final) (operation final) (asked final), back) /\
   host_walk back (List.repeat Tick (f - b)) (response_point E tau own (at_clock saved f) k K r 0).
@@ -78,7 +79,7 @@ Proof.
       destruct Stored as (-> & _ & _ & _ & _ & Time).
       change (f = b) in Time. rewrite Time,Nat.sub_diag.
       split; [reflexivity|]. split; [lia|auto]. }
-  destruct End as (Read & Time & No). split.
+  destruct End as (Read & Time & No). split; [exact Read|]. split.
   - destruct physical; cbn [receive_site exit_state]; unfold resume_site; rewrite Read; reflexivity.
   - pose proof (finish_digits E tau own (at_clock saved b) k K r (f - b) No) as Done.
     rewrite digits_store in Done.
@@ -134,6 +135,9 @@ Theorem values_insert_segment_ranked : forall i a ds L G budget st rs M c B m op
     let ready := response_point (actual i) tau own (at_clock saved f) k K r 0 in
     let emitted := fs ++ exit_event physical :: List.repeat Tick (f - d) in
     value_position t (enc_typed w s v) r /\
+    receipt (AtSite site_at (at_host i sigma own h cmd K)) (fs ++ [exit_event physical]) (f - d) /\
+    through_call i start (table_reply i (answers site_at (at_host i sigma own h cmd K)
+      (fs ++ [exit_event physical]))) es target /\
     walk segment event segment_step (AtSite site_at (at_host i sigma own h cmd K))
       (fs ++ [exit_event physical]) (AtClient after back) /\
     host_walk back (List.repeat Tick (f - d)) ready /\
@@ -160,22 +164,29 @@ Proof.
   destruct (values_emplace_ranked i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
     x te rows sigma own h k K base Builder Table Depth Kept Map Small Fit Key Phys Expr Physical Terms At)
     as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' &
-        Position & Walk & Safe & Cost & Cause & Same & Autos & Later & Below & Keep & Out & Time & Charged & Paid &
+        Position & Recorded & Walk & Safe & Cost & Cause & Same & Autos & Later & Below & Keep & Out & Time & Charged & Paid &
         Call & Back & Table' & Kept' & Map' & Store).
   pose proof (shown_length _ _ _ _ (proj1 Kept)) as Size.
   destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & View & _).
   destruct (receive_values (actual i) tau own h saved (State A c) p g cq gq t rs addr idx k K
-    c M kv ex full physical rs' t' N g' f r View Map Key Expr Size Table' Same Store) as [Leave Finish].
+    c M kv ex full physical rs' t' N g' f r View Map Key Expr Size Table' Same Store) as (Read & Leave & Finish).
+  set (site := Site p cq (State A c) (State B m) op part).
+  set (here := at_host i sigma own h cmd K).
+  pose proof (dispatch_values (actual i) sigma p cq (State A c) (State B m) op part g addr idx k K own h M c t rs
+    Size Map View) as Send.
+  assert (Setup : context_at site (waiting_values p cq g t (State A c) addr idx k K own h) =
+    Some (Context addr t M p key g)).
+  { unfold context_at,waiting_values,site.
+    cbn [node_store NativeUnrTableProjection.slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
+         NativeUnrBufferHost.p_held at_cell].
+    rewrite (read_table_exact _ _ _ _ Table),View. reflexivity. }
   exists full,physical,policy,es,fs,tau,saved,N,f,r,rs',t',g'. split; [exact Position|]. split.
-  { eapply member_complete with (ctx := Context addr t M p key g) (last := clock).
-    - exact (dispatch_values (actual i) sigma p cq (State A c) (State B m) op part g addr idx k K own h M c t rs
-        Size Map View).
-    - unfold context_at,waiting_values.
-      cbn [node_store NativeUnrTableProjection.slot memory saved_call NativeUnrBufferHost.p_store NativeUnrBufferHost.p_args
-           NativeUnrBufferHost.p_held at_cell].
-      rewrite (read_table_exact _ _ _ _ Table),View. reflexivity.
-    - exact Walk.
-    - exact Leave. }
+  { exact (receipt_member site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Walk _ _ _ Read). }
+  split.
+  { change (through_call i start (table_reply i (answers site here (fs ++ [exit_event physical]))) es
+      (tau, ends k K (State N f) r)).
+    rewrite (answers_member site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Walk). exact Recorded. }
+  split; [exact (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Walk _ _ Leave)|].
   split; [exact Finish|]. split.
   { apply Forall_app. split; [exact Safe|]. constructor; [destruct physical; exact I|].
     apply Forall_forall. intros ev InTicks. apply repeat_spec in InTicks. subst ev. exact I. }
@@ -231,6 +242,6 @@ Proof.
   destruct (values_insert_segment_ranked i a ds L G budget st rs M c B m op part cq gq t w s v addr idx g
     x te rows sigma own h k K base count
     Builder Room Bound Table Kept Map Small Fit Key Expr Terms At)
-    as (full & physical & policy & es & fs & tau & saved & N & f & r & rs' & t' & g' & _ & Run).
+    as (full & physical & policy & es & fs & tau & saved & N & f & r & rs' & t' & g' & _ & _ & _ & Run).
   exists full,physical,policy,es,fs,tau,saved,N,f,r,rs',t',g'. exact Run.
 Qed.

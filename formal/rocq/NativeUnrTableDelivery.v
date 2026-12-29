@@ -26,32 +26,52 @@ Module B := NativeUnrBufferEndpoint.
 
 (* On insertion the library consults again, after the physical write.
    Receipt reports the exact number of ticks for this second interval. *)
-Definition posted (E : platform) (base : nat -> nat) b n :=
+Definition posted (base : nat -> nat) b n :=
   match n with
   | 0 => base
-  | S _ => turn (spelling (turning E base) b n 0)
+  | S _ => finish_code base b
   end.
 
-Lemma posted_before : forall E base b n j, j < b ->
-  posted E base b n j = base j.
+Lemma posted_before : forall base b n j, j < b ->
+  posted base b n j = base j.
 Proof.
   intros * Before. destruct n;[reflexivity|].
-  cbn [posted]. exact (spelling_outside (turning E base) b (S n) 0 j (or_introl Before)).
+  unfold posted,finish_code. now rewrite (proj2 (Nat.ltb_lt _ _) Before).
 Qed.
 
 Lemma posted_quiet : forall E base b n M,
-  settles (turning E (posted E base b (digits n))) n (State M b) (State M (b + digits n)).
+  settles (turning E (posted base b (digits n))) n (State M b) (State M (b + digits n)).
 Proof.
   intros. eapply (finish_quiet E base). intros j Bound.
-  unfold finish_code, posted. destruct (digits n);[lia|reflexivity].
+  unfold posted. destruct (digits n);[lia|reflexivity].
 Qed.
 
 Lemma last_posted : forall i t key c M ns b f, f = b + final_digits t ns ->
-  forall u, last_consult i (posted (actual i) u b (f - b)) t key c M ns b f.
+  forall u, last_consult i (posted u b (f - b)) t key c M ns b f.
 Proof.
   intros * -> u. rewrite Nat.add_comm, Nat.add_sub, Nat.add_comm.
   destruct ns as [|[l x|l x|l x y|p|j a ds denial|j ds [e|]] [|extra rest]]; try exact I.
   apply posted_quiet.
+Qed.
+
+(* The comparison cursor precedes the writeback. Its answer already
+   specifies all later turns, including any remaining clock ticks. *)
+Lemma recorded_call : forall i x es z code cursor b ticks,
+  cursor <= b ->
+  through_call i x (table_reply i (posted (finish_code code cursor) b ticks)) es z ->
+  through_call i x (table_reply i (finish_code code cursor)) es z.
+Proof.
+  intros * Before (_ & Led & Shift).
+  assert (Same : forall j, table_reply i (finish_code code cursor) j =
+    table_reply i (posted (finish_code code cursor) b ticks) j).
+  { intros j. destruct ticks;[reflexivity|].
+    assert (Read : finish_code code cursor j = finish_code (finish_code code cursor) b j).
+    { unfold finish_code. destruct (Nat.ltb j b) eqn:Lt;[reflexivity|].
+      apply Nat.ltb_ge in Lt. now rewrite (proj2 (Nat.ltb_ge j cursor) ltac:(lia)). }
+    unfold table_reply,reply_at,posted. cbn [turning NativeCxxOrderBridge.turning turn].
+    now rewrite <- Read. }
+  split;[exact (proj1 (Shift _ (fun j _ => Same j)))|].
+  split;[exact Led|]. intros pi Agree. apply Shift. intros j Time. now rewrite Agree,Same.
 Qed.
 
 Lemma search_answers : forall i n t M p q g c x ms y
@@ -62,17 +82,17 @@ Lemma search_answers : forall i n t M p q g c x ms y
   taken_script (actual i) u M (List.length (cells t)) p q g c qs last d ->
   let ctx := Context n t M p q g in
   exists es tau f, runs_table (actual i) ctx (InTable c sigma x) es (InTable f tau y) /\
-    forall b number, d <= b ->
+    f <= d /\ forall b number, d <= b ->
     let code := collected (actual i) ctx (InTable c sigma x) es (turn (actual i)) in
-    let plan := posted (actual i) (finish_code (actual i) code f (width ctx)) b number in
+    let plan := posted (finish_code code f) b number in
     taken_script (actual i) plan M (width ctx) p q g c qs last d.
 Proof.
   intros i n t M p q g c x ms y Walk T rows pre ns qs last d u sigma Unique Low Mp Split Script Taken ctx.
   destruct (drawn_dialogue i u _ _ _ _ _ _ _ _ _ _ _ _ Walk I Unique Low Mp pre ns qs last d
     Split Script Taken sigma) as (es & _ & tau & Follow & _).
   destruct (collected_script i n _ _ _ _ _ _ _ _ _ Walk _ _ _ Unique Follow Low pre ns qs last d u
-    Split Script Taken (turn (actual i)) (fun _ _ => eq_refl)) as (f & Run & _ & _ & Replay).
-  exists es,tau,f. split;[exact Run|]. intros b number Bound code plan.
+    Split Script Taken (turn (actual i)) (fun _ _ => eq_refl)) as (f & Run & Range & _ & Replay).
+  exists es,tau,f. split;[exact Run|]. split;[exact (proj2 Range)|]. intros b number Bound code plan.
   apply Replay. intros j Time. apply posted_before. lia.
 Qed.
 
@@ -143,8 +163,9 @@ Theorem recorded_division : forall i A n B m op j cq gq t dt key M c p g sigma k
     let back := response_point E tau own (at_clock saved b) k K r' (f - b) in
     let final := response_point E tau own (at_clock saved f) k K r' 0 in
     let w := waiting_for p cq g t v k K own entry in
-    let plan := posted E (answers s y es) b (f - b) in
+    let plan := answers s y es in
     walk segment event segment_step (AtSite s y) es (AtClient (stored_at p cq h) back) /\
+    receipt (AtSite s y) es (f - b) /\
     read_end w h r = Some (saved,r',f - b) /\
     walk B.point event non_table_step back (List.repeat Tick (f - b)) final /\
     through_call i start (table_reply i plan) fs target /\
@@ -171,11 +192,11 @@ Proof.
     - exact (Nat.lt_succ_diag_r _). }
   pose proof (fresh_map _ _ _ _ _ _ _ (Cell 0 v) (S c) Apart Mp) as Src.
   destruct (search_answers i n t _ _ _ _ _ _ _ _ Walk _ _ pre ns qs last d old sigma
-    Unique Temp Src eq_refl Script (Pick old (fun _ _ => eq_refl))) as (first & picks & z & Initial & Replay).
+    Unique Temp Src eq_refl Script (Pick old (fun _ _ => eq_refl))) as (first & picks & z & Initial & Cut & Replay).
   pose proof (answers_member s y _ _ _ _ _ _ _ _ _ _ _ Send Setup Initial) as Digest.
   set (b := next (client h)) in *.
   set (answer := answers s y (first ++ [exit_event r])).
-  set (u := posted E answer b (f - b)).
+  set (u := posted answer b (f - b)).
   assert (Taken : taken_script E u (held_key key c M) (List.length (cells t)) p (at_cell c) g (S c) qs last d).
   { unfold u,answer. rewrite Digest. exact (Replay b (f - b) Order). }
   destruct (scheduled_call i u t key n c M p g _ pre ns _ Walk qs last res d t' M' g' b f r'
@@ -194,8 +215,13 @@ Proof.
   pose proof (segment_complete _ _ _ _ _ _ events clock tau h r Send Setup Run _ _ (Return tau)) as Path.
   pose proof (proj1 (one_receipt _ _ _ Before eq_refl _ _ Path eq_refl)) as Same.
   exists h,r,saved,r',M',f,tau,(events ++ [exit_event r]),(Action Control :: body).
-  split;[exact Path|]. split;[exact End|]. split;[exact Moves|].
-  split;[rewrite <- Same; exact Through|]. split;[exact Last|].
+  split;[exact Path|]. split.
+  { rewrite <- Same. exact (receipt_member s y _ _ _ _ _ _ _ _ _ _ _ Send Setup Initial _ _ _ End). }
+  split;[exact End|]. split;[exact Moves|].
+  split.
+  { unfold u,answer in Through. rewrite <- Same,Digest. rewrite Digest in Through.
+    exact (recorded_call _ _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Cut Order) Through). }
+  split;[exact Last|].
   split;[exact (eq_trans (eq_sym Cost) (eq_sym (exit_requests events r 0)))|].
   split;[|lia]. change (charged E r' (requests body)). rewrite <- Cost.
   eapply division_charge;[exact Follow|exact Res|exact Change].
@@ -252,10 +278,14 @@ Theorem division_return : forall i A n B m op j cq gq t dt key M c p g sigma k K
   exists h saved r M' f tau es fs,
     let target := (tau, ends k K (State M' f) r) in
     let b := next (client h) in
-    let plan := posted E (answers s y es) b (f - b) in
+    let plan := answers s y es in
     let emitted := es ++ List.repeat Tick (f - b) in
     let last := response_point E tau own (at_clock saved f) k K r 0 in
     through_call i start (table_reply i plan) fs target /\
+    receipt (AtSite s y) es (f - b) /\
+    (let back := response_point E tau own (at_clock saved b) k K r (f - b) in
+      walk segment event segment_step (AtSite s y) es (AtClient (stored_at p cq h) back) /\
+      walk B.point event non_table_step back (List.repeat Tick (f - b)) last) /\
     requests fs = requests emitted /\ charged E r (requests emitted) /\
     Host.returns_to i (Host.outside false s y) emitted (stored_at p cq h) last target.
 Proof.
@@ -264,14 +294,14 @@ Proof.
   { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
   destruct (recorded_division i A n B m op j cq gq t dt key M c p g sigma k K own entry
     Table Bl Depth Rows Fit Key Mp Own Client) as (h & r & saved & r' & M' & f & tau & es & fs &
-      Run & _ & Wait & Call & Back & Same & Paid & Order).
+      Run & Due & _ & Wait & Call & Back & Same & Paid & Order).
   set (b := next (client h)) in *.
   assert (Rest : requests fs = requests (es ++ List.repeat Tick (f - b))).
   { rewrite Same. unfold requests. rewrite flat_map_app.
     replace (flat_map question (List.repeat Tick (f - b))) with (@nil request) by
       (generalize (f - b);intros l;induction l;[reflexivity|exact IHl]).
     now rewrite app_nil_r. }
-  exists h,saved,r',M',f,tau,es,fs. split;[exact Call|]. split;[exact Rest|].
+  exists h,saved,r',M',f,tau,es,fs. split;[exact Call|]. split;[exact Due|]. split;[exact (conj Run Wait)|]. split;[exact Rest|].
   split;[rewrite Rest in Paid;exact Paid|].
   eapply inserted_return;[exact Ready|exact View|exact Past|reflexivity|exact Run|exact Wait| |exact Call|exact Back|exact Paid].
   exists (requests fs),[]. cbn [flat_map]. rewrite app_nil_r. exact (conj eq_refl (eq_sym Rest)).

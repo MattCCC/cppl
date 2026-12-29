@@ -9,4 +9,5 @@ Print Assumptions NativeUnrTableValuesSource.acquire_more
   NativeUnrTableValuesSource.replay_copy
   NativeUnrTableValuesSource.values_put_is
   NativeUnrTableValuesSource.values_call
+  NativeUnrTableValuesSource.values_events
   NativeUnrTableValuesSource.values_scheduled.

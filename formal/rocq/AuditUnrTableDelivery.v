@@ -2,6 +2,7 @@ From CppL Require NativeUnrTableDelivery.
 Print Assumptions NativeUnrTableDelivery.posted_before
   NativeUnrTableDelivery.posted_quiet
   NativeUnrTableDelivery.last_posted
+  NativeUnrTableDelivery.recorded_call
   NativeUnrTableDelivery.search_answers
   NativeUnrTableDelivery.followed_failure
   NativeUnrTableDelivery.division_charge

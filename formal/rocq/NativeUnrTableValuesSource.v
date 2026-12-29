@@ -229,6 +229,43 @@ Definition tail_report i u p key expr rs M d res extra N f r :=
 (* The very same picks are consumed by the comparator callbacks and the
    actual member. The prefix of allocator requests is identical, and
    the tail records each need of a copy individually. *)
+Lemma values_events : forall i u t addr expr c M p g w s v rs x ms y
+    (Walk : picked_walk (actual i) (key_by addr) t M p (at_cell addr) g c x ms y)
+    pre notes qs last res d extra N f r,
+  let key := at_cell addr in let kv := enc_typed w s v in
+  NoDup (cells t) -> NativeCxxLogic.below c M -> fetch M key = Some kv ->
+  List.length rs = List.length (cells t) -> map_at T_values rs g (State M c) p ->
+  ms = pre ++ noting notes -> search_result (key_by addr) (eq (Some kv)) t pre res ->
+  script (key_by addr) (cells t) pre qs last ->
+  taken_script (actual i) u M (List.length (cells t)) p key g c qs last d ->
+  (forall tau, carries i u tau (ends (values_put p key expr rs) [] (State M d) res)
+    extra (tau,at_exit N f r)) ->
+  forall sigma, exists es fs tau clock,
+    walk cursor event (table_step (actual i) (Context addr t M p key g))
+      (InTable c sigma x) es (InTable clock tau y) /\
+    followed i Walk sigma es tau /\
+    (exists first, requests es = first ++ wanted notes /\ requests fs = first ++ extra) /\
+    course drawing reply event count (stepping i) (table_reply i u)
+      (sigma,Running (entry 137 [RLoc p;RLoc key;RLoc expr]) [] (State M c)) fs
+      (tau,at_exit N f r).
+Proof.
+  intros i u t addr expr c M p g w s v rs x ms y Walk pre notes qs last res d extra N f r key kv
+    Unique Low Read Size Mp Split Result Script Taken Finish sigma.
+  destruct (result_script _ _ _ _ _ Result) as (questions & other & bounds & S & W & Pin & Cons & End).
+  destruct (one_script (key_by addr) t _ _ _ I Unique Script _ _ S) as [<- <-].
+  destruct (drawn_dialogue i u _ _ _ _ _ _ _ _ _ _ _ _ Walk I Unique Low Mp pre notes qs last d
+             Split Script Taken sigma) as (es & price & tau & Follow & Cost & Talk).
+  pose proof (scheduled_find _ _ _ _ _ _ _ _ _ _ _ _ _ _ Talk W Pin Cons
+                (values_put p key expr rs) []) as Search.
+  rewrite End in Search. rewrite <- Size in Search.
+  destruct (values_call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mp Read
+    (carries_app _ _ _ _ _ _ _ _ _ Search (Finish tau))) as (fs & Call & Paid).
+  destruct (followed_driver _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Unique Follow) as (clock & Path).
+  exists es,fs,tau,clock. split; [exact Path|]. split.
+  - exact Follow.
+  - exact (conj (ex_intro _ price (conj Cost Paid)) Call).
+Qed.
+
 Lemma values_scheduled : forall i u t addr expr c M p g w s v rs x ms y
     (Walk : picked_walk (actual i) (key_by addr) t M p (at_cell addr) g c x ms y)
     pre notes qs last res d extra N f r,
@@ -248,7 +285,7 @@ Lemma values_scheduled : forall i u t addr expr c M p g w s v rs x ms y
   forall sigma, exists es fs tau clock,
     walk cursor event (table_step (actual i) (Context addr t M p key g))
       (InTable c sigma x) es (InTable clock tau y) /\
-    Forall defined es /\ charged (actual i) r (requests fs) /\
+    followed i Walk sigma es tau /\ Forall defined es /\ charged (actual i) r (requests fs) /\
     (exists first, requests es = first ++ wanted notes /\ requests fs = first ++ extra) /\
     course drawing reply event count (stepping i) (table_reply i u)
       (sigma,Running (entry 137 [RLoc p;RLoc key;RLoc expr]) [] (State M c)) fs
@@ -256,17 +293,10 @@ Lemma values_scheduled : forall i u t addr expr c M p g w s v rs x ms y
 Proof.
   intros i u t addr expr c M p g w s v rs x ms y Walk pre notes qs last res d extra N f r key kv trace
     Unique Low Read Size Mp Split Result Script Taken Find Tail Charge Finish sigma.
-  destruct (result_script _ _ _ _ _ Result) as (questions & other & bounds & S & W & Pin & Cons & End).
-  destruct (one_script (key_by addr) t _ _ _ I Unique Script _ _ S) as [<- <-].
-  destruct (drawn_dialogue i u _ _ _ _ _ _ _ _ _ _ _ _ Walk I Unique Low Mp pre notes qs last d
-             Split Script Taken sigma) as (es & price & tau & Follow & Cost & Talk).
-  pose proof (scheduled_find _ _ _ _ _ _ _ _ _ _ _ _ _ _ Talk W Pin Cons
-                (values_put p key expr rs) []) as Search.
-  rewrite End in Search. rewrite <- Size in Search.
-  destruct (values_call _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Mp Read
-    (carries_app _ _ _ _ _ _ _ _ _ Search (Finish tau))) as (fs & Call & Paid).
-  destruct (followed_driver _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Unique Follow) as (clock & Path).
-  exists es,fs,tau,clock. split; [exact Path|]. split.
+  destruct (values_events i u t addr expr c M p g w s v rs x ms y Walk pre notes qs last res d extra N f r
+    Unique Low Read Size Mp Split Result Script Taken Finish sigma)
+    as (es & fs & tau & clock & Path & Follow & (price & Cost & Paid) & Call).
+  exists es,fs,tau,clock. split;[exact Path|]. split;[exact Follow|]. split.
   - exact (emitted_safe _ _ _ _ _ _ _ _ _ _ _ Walk _ (followed_emitted _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Follow)).
   - split; [|exact (conj (ex_intro _ price (conj Cost Paid)) Call)].
     destruct res as [[j b]|e].

@@ -207,7 +207,7 @@ Proof.
     x te ys sigma own h (save_resume env ret) F base count Builder Room Bound Table Kept Map Small Fit Key
     (NativeCxxLogic.fetch_here _ _ _ [] _) Terms At)
     as (full & physical & policy & es & fs & tau & saved & Q & f & r & rs' & t' & g' &
-        Position & Walk & Ticks & _ & Price & Cause & Same & _ & _ & Low & Keep & Out & Time & Charged & Paid &
+        Position & _ & _ & Walk & Ticks & _ & Price & Cause & Same & _ & _ & Low & Keep & Out & Time & Charged & Paid &
         Call & Back & Table' & Kept' & Map' & Store).
   destruct (returned_locals own h saved rs t idx tag ys x M a g row rs' t' Q g' f full r c Map Store) as (N & -> & Store').
   pose proof (save_end (actual i) N f a ty term frame norm key read idx ft nt rt ret K tag ys x r) as Text.

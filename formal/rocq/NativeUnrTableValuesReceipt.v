@@ -22,7 +22,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
   NativeUnrTableSource NativeUnrTableRank NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind NativeUnrTablePathMove.
-From CppL Require Import NativeUnrTableIterators NativeUnrTablePathEmplace NativeUnrTableValuesPhysical NativeUnrTableValuesClient.
+From CppL Require Import NativeUnrTableIterators NativeUnrTablePathEmplace NativeUnrTableValuesPhysical NativeUnrTableValuesClient NativeUnrTableRecorded.
 From CppL Require NativeUnrTableValues.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -75,20 +75,33 @@ Proof.
       discriminate Step.
 Qed.
 
+Definition accounted E fs rs :=
+  forall c q ds, In (RequestAt c q ds) fs -> forall x, serve E c q ds = Some x ->
+    exists k needs, In (c,k,needs) rs /\ serve E c k needs = Some x.
+
+Lemma copy_accounted : forall E E' enter open x es y fs,
+  NativeUnrMachine.runs E' enter open x es y -> copy_cost E es fs ->
+  accounted E es (requests fs).
+Proof.
+  intros * Run (common & copies & Src & Bill) c q ds At ex Refused.
+  pose proof (request_start _ _ _ _ _ _ Run _ _ _ At) as ->.
+  assert (Member : In (c,0,ds) (requests es)).
+  { apply in_flat_map. exists (RequestAt c 0 ds). split;[exact At|now left]. }
+  rewrite Src in Member. rewrite Bill. apply in_app_or in Member. destruct Member as [Same|Copy].
+  - exists 0,ds. split;[apply in_or_app;now left|exact Refused].
+  - destruct (claimed_cause _ _ _ _ _ Refused) as (k & d & Item & Fail).
+    exists k,[d]. split;[|exact Fail]. apply in_or_app. right.
+    apply in_flat_map. exists (c,0,ds). split;[exact Copy|now right].
+Qed.
+
 Lemma refused_copy : forall E E' enter open x es y fs,
   NativeUnrMachine.runs E' enter open x es y -> copy_cost E es fs ->
   forall e, caused E es e -> caused E fs e.
 Proof.
-  intros E E' enter open x es y fs Run (first & copies & Src & Pay) e
-    (c & j & ds & At & Serve).
-  pose proof (request_start _ _ _ _ _ _ Run _ _ _ At) as ->.
-  assert (Member : In (c,0,ds) (requests es)).
-  { apply in_flat_map. exists (RequestAt c 0 ds). split; [exact At|now left]. }
-  rewrite Src in Member. apply in_app_or in Member. destruct Member as [Same|Copy].
-  - exists c,0,ds. split; [apply asked_for; rewrite Pay; apply in_or_app; now left|exact Serve].
-  - destruct (claimed_cause _ _ _ _ _ Serve) as (k & d & In & Fail).
-    exists c,k,[d]. split; [|exact Fail]. apply asked_for. rewrite Pay. apply in_or_app. right.
-    apply in_flat_map. exists (c,0,ds). split; [exact Copy|now right].
+  intros E E' enter open x es y fs Run Cost e (c & j & ds & At & Serve).
+  destruct (copy_accounted _ _ _ _ _ _ _ _ Run Cost c j ds At e Serve)
+    as (k & needs & In & Fail).
+  exists c,k,needs. split;[now apply asked_for|exact Fail].
 Qed.
 
 (* Choose the outside policy only after the actual exit clock is
@@ -176,6 +189,8 @@ Theorem values_emplace_ranked : forall i a ds L G budget st rs A M c B m op part
     let called := values_start [] A c B m op part cq key expr TReturn [] in
     let target := (tau,ends k K (State N f) r) in
     value_position t (enc_typed w s v) r /\
+    through_call i start (table_reply i (finish_code
+      (collected (actual i) (Context addr t M p key g) (InTable c sigma called) fs (turn (actual i))) clock)) es target /\
     walk cursor event (table_step (actual i) (Context addr t M p key g))
       (InTable c sigma called) fs (InTable clock tau (lands TReturn [] full physical)) /\
     Forall defined fs /\ copy_cost (actual i) es fs /\
@@ -201,7 +216,7 @@ Proof.
   assert (Own : own_object p) by (split; [reflexivity|constructor; [eexists; reflexivity|constructor]]).
   destruct (values_body_ranked i sigma c M A p g cq gq t rs names B m op part addr idx w s v x te rows
     Table Depth Kept Names Good Fit Low Bound Key Phys Expr Physical Terms Map Own)
-    as (u & ns & tau & N & f & r & fs & clock & full & physical & Run & Walk & Safe & Price & Cost & Position &
+    as (u & ns & tau & N & f & r & fs & clock & full & physical & Run & Walk & Safe & Price & Cost & Recorded & Position &
        Autos & Later & Below & Keep & rs' & t' & g' & Table' & Kept' & Map' & Alike & Update).
   destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ Run k K) as [Through Restore].
   set (target := (tau,ends k K (State N f) r)).
@@ -217,6 +232,7 @@ Proof.
   assert (Cause : forall e, caused (actual i) es e -> caused (actual i) fs e).
   { exact (refused_copy _ _ _ _ _ _ _ _ (course_runs _ _ _ _ _ _ _ (proj1 Through)) Cost). }
   exists full,physical,policy,es,fs,tau,clock,saved,N,f,r,rs',t',g'. split; [exact Position|].
+  split; [rewrite Recorded in Through;exact Through|].
   split; [exact Walk|]. split; [exact Safe|]. split; [exact Cost|]. split; [exact Cause|].
   split; [exact Alike|]. split; [exact Autos|]. split; [exact Later|]. split; [exact Below|].
   split; [exact Keep|]. split; [exact Out|]. split; [exact Time|]. split; [exact Price|]. split.
@@ -265,6 +281,6 @@ Proof.
   destruct (values_emplace_ranked i a ds L G budget st rs A M c B m op part cq gq t w s v addr idx g
     x te rows sigma own h k K base
     Builder Table Depth Kept Map Bound Fit Key Phys Expr Physical Terms At)
-    as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' & _ & Run).
+    as (full & physical & policy & es & fs & tau & clock & saved & N & f & r & rs' & t' & g' & _ & _ & Run).
   exists full,physical,policy,es,fs,tau,clock,saved,N,f,r,rs',t',g'. exact Run.
 Qed.

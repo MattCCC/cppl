@@ -164,6 +164,7 @@ Lemma receive_variable : forall E tau a cq A g vt addr idx k K own h M c kv save
   caller_view own h = State M c -> fetch M (at_cell addr) = Some kv ->
   table_in (memory (blocks final)) cq gen vt' ->
   variable_outcome own h saved a addr kv g vt vt' physical f b r ->
+  read_end w final physical = Some (saved,r,f - b) /\
   receive_site E tau w (exit_state final physical) =
     Some (Site (vars a) cq A (blocks final) (operation final) (asked final), back) /\
   host_walk back (List.repeat Tick (f - b)) (response_point E tau own (at_clock saved f) k K r 0).
@@ -185,7 +186,7 @@ Proof.
         split; [reflexivity|]. split; [lia|auto].
     - destruct Outcome as (-> & -> & ->). rewrite Nat.sub_diag.
       split; [reflexivity|]. split; [lia|auto]. }
-  destruct End as (Read & Time & No). split.
+  destruct End as (Read & Time & No). split; [exact Read|]. split.
   - destruct physical; cbn [receive_site exit_state]; unfold resume_site; rewrite Read; reflexivity.
   - pose proof (finish_digits E tau own (at_clock saved b) k K r (f - b) No) as Done.
     rewrite digits_store in Done.
@@ -259,7 +260,7 @@ Proof.
     res d extra r physical version D m slot gen final View Tags New Builder Key (proj2 (proj2 Link))
     Change Written Equal Next More) as Outcome.
   destruct (receive_variable (actual i) tau a slot A g vt addr idx k K own h M c kv saved f
-    final physical gen vt' r View Key (proj1 Next) Outcome) as (Leave & Finish).
+    final physical gen vt' r View Key (proj1 Next) Outcome) as (_ & Leave & Finish).
   split.
   { destruct (invocation_prefix i (table_reply i policy) sigma 137 [RLoc p;RMove key;RLoc index] k K
        (State M c) es tau (State N f) r [] _ (proj1 InvokeCall)

@@ -42,7 +42,7 @@ Lemma variable_posted : forall E M a addr vt kv ix vg res d extra N f r
     own h saved vt' physical b,
   variable_result E M a addr vt kv ix vg res d extra N f r ->
   variable_outcome own h saved a addr kv vg vt vt' physical f b r ->
-  d <= b /\ forall base, variable_turns E (posted E base b (f - b)) M (at_cell addr) vt kv res d f.
+  d <= b /\ forall base, variable_turns E (posted base b (f - b)) M (at_cell addr) vt kv res d f.
 Proof.
   intros * Change Written.
   set (width := digits (List.length (rows vt))).
@@ -86,11 +86,15 @@ Theorem variables_return : forall i sigma own h k K M c
   exists saved N f r final vt' tau es fs,
     let target := (tau, ends k K (State N f) r) in
     let b := next (client final) in
-    let plan := posted (actual i) (answers site here es) b (f - b) in
+    let plan := answers site here es in
     let emitted := es ++ List.repeat Tick (f - b) in
     let last := response_point (actual i) tau own (at_clock saved f) k K r 0 in
     let after := Site p slot A (blocks final) (operation final) (asked final) in
     through_call i start (table_reply i plan) fs target /\
+    receipt (AtSite site here) es (f - b) /\
+    (let back := response_point (actual i) tau own (at_clock saved b) k K r (f - b) in
+      walk segment event segment_step (AtSite site here) es (AtClient after back) /\
+      walk B.point event non_table_step back (List.repeat Tick (f - b)) last) /\
     requests fs = requests emitted /\ NativeUnrTableStack.charged (actual i) r (requests emitted) /\
     variable_link a N (memory (blocks final)) (next (blocks final)) slot gen vt' /\
     Host.returns_to i (Host.outside false site here) emitted after last target.
@@ -121,9 +125,9 @@ Proof.
          NativeUnrBufferHost.p_held at_cell].
     rewrite (read_table_exact _ _ _ _ (proj1 Link)),View. reflexivity. }
   destruct (search_answers i addr vt _ _ _ _ _ _ _ _ Steps _ _ earlier notes qs last d policy sigma
-    Unique Low Map Split Script Taken) as (first & picks & z & Initial & Replay).
+    Unique Low Map Split Script Taken) as (first & picks & z & Initial & Cut & Replay).
   pose proof (answers_member site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Initial) as Digest.
-  set (plan := posted (actual i) (answers site here (first ++ [exit_event physical])) b (f - b)).
+  set (plan := posted (answers site here (first ++ [exit_event physical])) b (f - b)).
   assert (Take : taken_script (actual i) plan M (List.length (cells vt)) p key g c qs last d).
   { unfold plan. rewrite Digest. exact (Replay b (f - b) Order). }
   assert (Apart : a <> addr).
@@ -134,22 +138,26 @@ Proof.
   destruct (scheduled_invocation _ _ _ _ _ _ _ _ _ _ Call k K) as [Through _].
   pose proof (fun pick => receive_variable (actual i) pick a slot A g vt addr idx k K own h M c kv saved f
     final physical gen vt' r View Key (proj1 Next) Outcome) as Return.
-  pose proof (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Initial _ _ (proj1 (Return picks))) as Base.
-  pose proof (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Run _ _ (proj1 (Return tau))) as Actual.
-  pose proof (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Path _ _ (proj1 (Return rho))) as Picked.
+  pose proof (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Initial _ _ (proj1 (proj2 (Return picks)))) as Base.
+  pose proof (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Run _ _ (proj1 (proj2 (Return tau)))) as Actual.
+  pose proof (member_complete site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Path _ _ (proj1 (proj2 (Return rho)))) as Picked.
   pose proof (proj1 (one_receipt _ _ _ Base eq_refl _ _ Actual eq_refl)) as Same.
   destruct (one_receipt _ _ _ Picked eq_refl _ _ Actual eq_refl) as (Eq & Who).
   apply app_inv_tail in Eq. subst ev.
   assert (Id : rho = tau) by (injection Who;intros;assumption).
-  subst rho. unfold plan in Through. rewrite Same in Through.
+  subst rho. unfold plan in Through. rewrite Digest in Through.
+  apply recorded_call in Through;[|exact (Nat.le_trans _ _ _ Cut Order)].
+  rewrite <- Digest, Same in Through.
   set (src := Action Control :: body).
   assert (Bill : requests src = requests es) by (change (requests body = requests es); now rewrite <- Invoice).
   assert (Rest : requests src = requests ((events ++ [exit_event physical]) ++ List.repeat Tick (f - b))).
   { rewrite <- app_assoc. exact (eq_sym (eq_trans (exit_requests events physical (f - b)) Invoice)). }
   exists saved,N,f,r,final,vt',tau,(events ++ [exit_event physical]),src.
-  split;[exact Through|]. split;[exact Rest|].
+  split;[exact Through|]. split.
+  { rewrite <- Same. exact (receipt_member site here _ _ _ _ _ _ _ _ _ _ _ Send Setup Initial _ _ _ (proj1 (Return tau))). }
+  split;[exact (conj Actual (proj2 (proj2 (Return tau))))|]. split;[exact Rest|].
   split;[rewrite <- Bill,Rest in Paid;exact Paid|]. split;[exact Next|].
   eapply inserted_return;[exact Ready|exact Observed|exact Past|reflexivity|exact Actual|
-    exact (proj2 (Return tau))| |exact Through|exact Back|change (NativeUnrTableStack.charged (actual i) r (requests src));now rewrite Bill].
+    exact (proj2 (proj2 (Return tau)))| |exact Through|exact Back|change (NativeUnrTableStack.charged (actual i) r (requests src));now rewrite Bill].
   exists (requests src),[]. cbn [flat_map]. rewrite app_nil_r. exact (conj eq_refl (eq_sym Rest)).
 Qed.

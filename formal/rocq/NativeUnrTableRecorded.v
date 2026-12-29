@@ -43,8 +43,10 @@ Local Abbreviation runs_table E ctx := (walk cursor event (table_step E ctx)).
 Local Abbreviation turns := (nat -> nat).
 Definition set_code (E : platform) (base : turns) c n z :=
   turn (spelling (turning E base) c (code_width n) (code_of z)).
-Definition finish_code (E : platform) (base : turns) c n :=
-  turn (spelling (turning E base) c (digits n) 0).
+(* Once the last actual comparator has returned the library may consult
+   again, including after copying a freshly acquired row. No subsequent
+   digit in this member may name another comparator. *)
+Definition finish_code (base : turns) c := fun j => if j <? c then base j else 0.
 
 (* Record exactly the question that starts an actual comparator. *)
 Definition remember_row E (ctx : context) (st : cursor) (base : turns) :=
@@ -127,14 +129,14 @@ Proof.
     rewrite (query_exact _ _ _ _ _ Unique Pos). exact Eq.
 Qed.
 
-Lemma finish_quiet : forall E base n M c v, inside c (c + digits n) (finish_code E base c n) v ->
+Lemma finish_quiet : forall E base n M c v, inside c (c + digits n) (finish_code base c) v ->
   settles (turning E v) n (State M c) (State M (c + digits n)).
 Proof.
   intros * Same. unfold finish_code,digits in Same. unfold settles,digits. destruct (Nat.eqb n 0).
   - rewrite Nat.add_0_r. reflexivity.
   - split;[|symmetry;exact (turned_is n (State M c))].
     apply named_silent. intros i Hi. cbn [next]. change (turn (turning E v)) with v.
-    rewrite Same by lia. rewrite (spelling_there _ _ _ _ _ Hi), NativeCxxDirected.in_binary_zero. reflexivity.
+    rewrite Same by lia. rewrite (proj2 (Nat.ltb_ge (c+i) c) ltac:(lia)). reflexivity.
 Qed.
 
 Lemma read_code : forall E u M n p q g c z f r base v,
@@ -173,7 +175,7 @@ Theorem collected_script : forall i n t M p q g c x ms y
   let code := collected (actual i) ctx (InTable c sigma x) es base in
   exists f, runs_table (actual i) ctx (InTable c sigma x) es (InTable f tau y) /\
     c <= f <= d /\ outside c f base code /\
-    forall v, inside c d (finish_code (actual i) code f (width ctx)) v ->
+    forall v, inside c d (finish_code code f) v ->
       taken_script (actual i) v M (width ctx) p q g c qs last d.
 Proof.
   intros * Unique Follow.
@@ -208,7 +210,7 @@ Proof.
         exists f. split;[eapply runs_join;[exact Prefix|eapply runs_join;[exact Call|exact Stop]]|].
         rewrite Quiet. split;[lia|]. split;[exact Earlier|].
         intros v' Reads. constructor. eapply read_code; [exact Done|exact Fit|exact Le|exact Future|].
-        intros j Time. rewrite Reads by exact Time. unfold finish_code. rewrite spelling_outside by lia. reflexivity.
+        intros j Time. rewrite Reads by exact Time. unfold finish_code. rewrite (proj2 (Nat.ltb_lt j f) ltac:(lia)). reflexivity.
       * inversion Script; subst. destruct r,ns; discriminate.
     + destruct (script_step _ _ _ _ _ _ _ Script) as (l & v & s & w & marks & -> & Pos & Tail).
       destruct r as [bit'|ex]; [|discriminate]. injection Eq as -> -> _ _ -> ->.
@@ -225,7 +227,7 @@ Proof.
       * intros j Time. rewrite Outside,Earlier by lia. reflexivity.
       * intros v' Reads. eapply Another;[|apply Read;intros j Time;apply Reads;lia].
         eapply read_code;[exact First|exact Fit|exact Le|exact Future|].
-        intros j Time. rewrite Reads by lia. unfold finish_code. rewrite spelling_outside by lia.
+        intros j Time. rewrite Reads by lia. unfold finish_code. rewrite (proj2 (Nat.ltb_lt j finish) ltac:(lia)).
         apply Outside. lia.
 Qed.
 
@@ -236,7 +238,7 @@ Definition heard x base :=
   end.
 Definition at_receipt x base :=
   match x with
-  | AtText E _ ctx (InTable c _ _) => finish_code E base c (width ctx)
+  | AtText E _ ctx (InTable c _ _) => finish_code base c
   | _ => base
   end.
 
@@ -265,9 +267,9 @@ Proof.
   cbn [answers_on]. now rewrite Step.
 Qed.
 
-Lemma one_receipt : forall x es z, walk segment event segment_step x es z ->
-  segment_step z = None -> forall fs y, walk segment event segment_step x fs y ->
-  segment_step y = None -> es = fs /\ z = y.
+Lemma one_finish : forall X (step : X -> option (event * X)) x es z, walk X event step x es z ->
+  step z = None -> forall fs y, walk X event step x fs y ->
+  step y = None -> es = fs /\ z = y.
 Proof.
   intros * Run. induction Run as [x|x e a es z Step Tail IH]; intros End fs y Path Stop.
   - inversion Path;subst;[auto|congruence].
@@ -276,10 +278,29 @@ Proof.
     destruct (IH End _ _ Later Stop) as [-> ->]. auto.
 Qed.
 
+Lemma one_receipt : forall x es z, walk segment event segment_step x es z ->
+  segment_step z = None -> forall fs y, walk segment event segment_step x fs y ->
+  segment_step y = None -> es = fs /\ z = y.
+Proof. exact (one_finish segment segment_step). Qed.
+
+Lemma same_receipt : forall E ctx x es c sigma h r,
+  runs_table E ctx x es (InTable c sigma (lands TReturn [] h r)) ->
+  forall fs d tau, runs_table E ctx x fs (InTable d tau (lands TReturn [] h r)) ->
+  es = fs /\ c = d /\ sigma = tau.
+Proof.
+  intros * First fs d tau Second.
+  assert (End : forall k picks, runs_table E ctx (InTable k picks (lands TReturn [] h r))
+      [exit_event r] (InTable k picks (exit_state h r))).
+  { intros. eapply Move; [cbn [table_step]; rewrite exit_step; reflexivity|constructor]. }
+  destruct (one_finish _ _ _ _ _ (runs_join _ _ _ _ _ _ _ First (End c sigma)) eq_refl
+    _ _ (runs_join _ _ _ _ _ _ _ Second (End d tau)) eq_refl) as (Eq & Who).
+  split;[now apply app_inv_tail in Eq|]. injection Who as -> ->. auto.
+Qed.
+
 Lemma answers_text : forall E ctx x es z, runs_table E ctx x es z ->
   forall w c tau h r, z = InTable c tau (lands TReturn [] h r) ->
   forall base, answers_on (deliver E w ctx x) (es ++ [exit_event r]) base =
-    finish_code E (collected E ctx x es base) c (width ctx).
+    finish_code (collected E ctx x es base) c.
 Proof.
   intros * Run. induction Run as [x|x e y es z Step Tail IH]; intros w c tau h r End base.
   - subst. destruct r;reflexivity.
@@ -292,6 +313,53 @@ Proof.
     unfold deliver. rewrite Active. reflexivity.
 Qed.
 
+(* The duration comes from the same receipt that restores the caller.
+   No turn, pick or subsequent caller command is examined to infer it. *)
+Definition due x :=
+  match x with
+  | AtText _ w _ (InTable _ _ st) =>
+      match st with
+      | TRunning (TReturn v) [] h =>
+          match read_end w h (Normal v) with Some (_,_,n) => n | None => 0 end
+      | _ => 0
+      end
+  | _ => 0
+  end.
+
+Definition receipt x es ticks :=
+  exists prefix e y, es = prefix ++ [e] /\ walk segment event segment_step x prefix y /\ due y = ticks.
+
+Lemma receipt_member : forall s p w ctx T id args initial es c tau h r,
+  dispatch_site s p = Some (w,TRunning (TCall false T id args TReturn) [] initial) ->
+  context_at s w = Some ctx ->
+  let x := InTable (next (client initial)) (fst (snd p))
+    (TRunning (TCall false T id args TReturn) [] initial) in
+  runs_table (fst p) ctx x es (InTable c tau (lands TReturn [] h r)) ->
+  forall saved a n, read_end w h r = Some (saved,a,n) ->
+  receipt (AtSite s p) (es ++ [exit_event r]) n.
+Proof.
+  intros * Send Setup x Run saved a n Read.
+  exists es,(exit_event r),(AtText (fst p) w ctx (InTable c tau (lands TReturn [] h r))).
+  split;[reflexivity|]. split.
+  - destruct es as [|e es];[destruct r;inversion Run|].
+    inversion Run as [|? ? y ? ? Step Tail];subst.
+    change (Some (Action Control,InTable (next (client initial)) (fst (snd p))
+      (TRunning (kernel_special false T id args) [TCaller TReturn] initial)) = Some (e,y)) in Step.
+    injection Step as <- <-.
+    assert (Launch : segment_step (AtSite s p) =
+      Some (Action Control, AtText (fst p) w ctx (InTable (next (client initial)) (fst (snd p))
+        (TRunning (kernel_special false T id args) [TCaller TReturn] initial)))).
+    { cbn [segment_step]. assert (Start : launch_site s p = Some (Action Control,w,
+        TRunning (kernel_special false T id args) [TCaller TReturn] initial)).
+      { unfold launch_site. rewrite Send. reflexivity. }
+      rewrite Start,Setup. reflexivity. }
+    eapply Move;[exact Launch|].
+    pose proof (segment_body _ _ _ _ _ Tail w) as More. destruct r;exact More.
+  - destruct r as [v|ex].
+    + cbn [due lands]. now rewrite Read.
+    + cbn [read_end] in Read. now injection Read as _ _ <-.
+Qed.
+
 Lemma answers_member : forall s p w ctx T id args initial es c tau h r,
   dispatch_site s p = Some (w,TRunning (TCall false T id args TReturn) [] initial) ->
   context_at s w = Some ctx ->
@@ -299,7 +367,7 @@ Lemma answers_member : forall s p w ctx T id args initial es c tau h r,
     (TRunning (TCall false T id args TReturn) [] initial) in
   runs_table (fst p) ctx x es (InTable c tau (lands TReturn [] h r)) ->
   answers s p (es ++ [exit_event r]) =
-    finish_code (fst p) (collected (fst p) ctx x es (turn (fst p))) c (width ctx).
+    finish_code (collected (fst p) ctx x es (turn (fst p))) c.
 Proof.
   intros * Send Setup x Run. destruct es as [|e es];[destruct r;inversion Run|].
   inversion Run as [|? ? y ? ? Step Tail];subst.

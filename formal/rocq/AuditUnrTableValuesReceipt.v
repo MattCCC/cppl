@@ -1,8 +1,9 @@
 From CppL Require NativeUnrTableValuesReceipt.
 Print Assumptions NativeUnrTableValuesReceipt.claimed_cause
   NativeUnrTableValuesReceipt.request_start
+  NativeUnrTableValuesReceipt.copy_accounted
   NativeUnrTableValuesReceipt.refused_copy
   NativeUnrTableValuesReceipt.values_policy
   NativeUnrTableValuesReceipt.values_written
-  NativeUnrTableValuesReceipt.values_emplace
-  NativeUnrTableValuesReceipt.values_emplace_ranked.
+  NativeUnrTableValuesReceipt.values_emplace_ranked
+  NativeUnrTableValuesReceipt.values_emplace.
