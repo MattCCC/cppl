@@ -17,6 +17,15 @@ readonly max_file_kib=1048576
 # Far past what any one process a test starts takes, under a sanitizer too, so
 # only a runaway reaches it. A test's own bound is CTest's timeout.
 readonly max_cpu_seconds=3600
+# One process is known to take more. The library check proves the whole
+# mathematical library in one unit, 234 seconds in a plain build, and
+# AddressSanitizer slows the prover sixteenfold: about 3950 seconds, measured.
+# That test alone, under that sanitizer alone, is given twice the budget, so a
+# runaway in it is still stopped.
+cpu_seconds=$max_cpu_seconds
+if [[ ${CPPL_ASAN_MATH_LIBRARY:-} == 1 && " $* " == *"/tools/math/check.sh "* ]]; then
+    cpu_seconds=$((2 * max_cpu_seconds))
+fi
 
 lower() {
     local flag="$1" value="$2" current
@@ -33,7 +42,7 @@ case "$(uname -s)" in
         ;;
     *)
         lower -f "$max_file_kib"
-        lower -t "$max_cpu_seconds"
+        lower -t "$cpu_seconds"
         # The ASan depth test exercises the full internal recursion limit.
         # Leave the hard stack limit and every other test unchanged.
         if [[ ${CPPL_ASAN_DEPTH_TEST:-} == 1 && ${1##*/} == kernel_limits_test ]]; then

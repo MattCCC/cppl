@@ -1696,6 +1696,14 @@ add_test(NAME e2e_math_library
                  $<TARGET_FILE:cppl> $<TARGET_FILE:cppl-recheck> "${CPPL_TEST_WORK}/e2e_math_library")
 set_tests_properties(e2e_math_library PROPERTIES LABELS "e2e;script" TIMEOUT ${CPPL_TEST_TIMEOUT}
                      PROCESSORS ${CPPL_TEST_JOBS} ENVIRONMENT "CPPL_MATH_JOBS=${CPPL_TEST_JOBS}")
+# Under AddressSanitizer the unit that holds the whole library takes about 3950
+# CPU seconds in one process and the test some 70 minutes, past both bounds
+# every other test keeps. This one is given twice the CPU budget
+# (support/bounded.sh) and the longest timeout; nothing else is.
+if(CPPL_ENABLE_ASAN)
+    set_tests_properties(e2e_math_library PROPERTIES TIMEOUT 7200)
+    set_property(TEST e2e_math_library APPEND PROPERTY ENVIRONMENT "CPPL_ASAN_MATH_LIBRARY=1")
+endif()
 # Offline specialization is candidate discovery only. The driver accepts
 # source Laws without selecting an alternate verification mode.
 add_executable(cppl_math_test_expand e2e/math_expand.cpp)

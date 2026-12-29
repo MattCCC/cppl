@@ -197,6 +197,12 @@ only bound. That timeout is 600 seconds a test, 2400 under AddressSanitizer or
 UndefinedBehaviorSanitizer and 7200 under ThreadSanitizer, since a sanitizer
 slows every process it instruments several times over.
 
+One test has bounds of its own. Under AddressSanitizer `e2e_math_library`
+proves the whole mathematical library in one unit, about 3950 CPU seconds in
+one process where a plain build takes 234, so there it may use 7200 CPU seconds
+a process and 7200 seconds in all. A run started through `make`, which bounds
+CTest itself, keeps the 3600 seconds for every process.
+
 The heaviest script tests run their independent cases side by side through
 `tests/support/parallel.sh`: among them the proof evidence of every fixture,
 the proof-cache corpus, which deals each group's fixtures into shards with a
