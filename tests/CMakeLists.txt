@@ -1679,6 +1679,17 @@ cppl_add_script_test(e2e_named_modules e2e/named_modules.sh)
 cppl_add_script_test(negative_module_exports negative/module_exports.sh $<TARGET_FILE:cppl-recheck>)
 cppl_add_script_test(e2e_imported_offsets e2e/imported_offsets.sh)
 cppl_add_script_test(negative_imported_offsets negative/imported_offsets.sh)
+# A unit that imports a Clang module has Clang build that module on a thread of
+# its own, where LLVM installs a signal stack it allocated. On Linux
+# AddressSanitizer keeps a signal stack for every thread as well and, when the
+# thread ends, unmaps the one installed: LLVM's, which was never mapped, so the
+# run dies inside the sanitizer's runtime. Its signal stack is switched off for
+# these two tests alone. It only serves the report of a stack overflow; every
+# check of the sanitizer stays.
+if(CPPL_ENABLE_ASAN)
+    set_property(TEST e2e_imported_offsets negative_imported_offsets APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                 "ASAN_OPTIONS=string_append::use_sigaltstack=0")
+endif()
 add_test(NAME e2e_math_library
          COMMAND bash "${CPPL_BOUNDED}" bash "${CPPL_SCRATCH}" "${CPPL_TEST_WORK}/e2e_math_library"
                  bash "${CMAKE_CURRENT_SOURCE_DIR}/../tools/math/check.sh"
