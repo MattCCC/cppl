@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableBuildVectorWrite.
+Print Assumptions NativeUnrTableBuildVectorWrite.vector_written.

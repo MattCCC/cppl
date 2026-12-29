@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableBuildVectorInsert.
+Print Assumptions NativeUnrTableBuildVectorInsert.vector_release
+  NativeUnrTableBuildVectorInsert.vector_report
+  NativeUnrTableBuildVectorInsert.vector_insert.
