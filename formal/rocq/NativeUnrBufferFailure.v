@@ -105,3 +105,21 @@ Proof.
   destruct (same_stop _ _ _ _ _ _ _ _ Run Run') as (_ & <- & Eq).
   destruct r, s; try discriminate Eq; injection Eq as <- <-; exact Post'.
 Qed.
+
+Lemma raised_frame : forall i sigma m gs ns h x,
+  let E := allocator (environment i) in
+  bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped (Raised h x)) ->
+  Forall defined gs ->
+  (storage_failure x = true -> denied (next (client (p_store m))) (next (client h)) ns x) ->
+  tidy E (p_held m) h -> frame_result (p_held m) (memory (view F (p_held m) (p_store m)))
+     (memory (view F (p_held m) h)) ->
+  restored i sigma m (p_held m) ->
+  comes_back i (answers i m) (p_index m) (p_args m) (view F (p_held m) (p_store m))
+    (Raised (view F (p_held m) h) x) -> framed_member i sigma m.
+Proof.
+  intros i sigma m gs ns h x E Run Safe Denied T [Tags Keep] Rest Back.
+  right. split.
+  - exact (raised_return i sigma m gs ns h x Run Safe Denied T Tags Rest Back).
+  - intros fs ms o Stop. destruct (same_stop _ _ _ _ _ _ _ _ Run Stop) as (_ & _ & <-).
+    exact Keep.
+Qed.

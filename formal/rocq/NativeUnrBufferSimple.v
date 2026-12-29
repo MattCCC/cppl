@@ -100,15 +100,15 @@ Proof.
     injection Lib as _ Eq. rewrite <- Eq. exact Names.
 Qed.
 
-Theorem simple_certified : forall i sigma j mk d p k K own h G, simple j mk d ->
+Theorem simple_frame : forall i sigma j mk d p k K own h G, simple j mk d ->
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke j [RLoc p] k) K (view F own h)) ->
-  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending j [RLoc p] k K own h).
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> framed_member i sigma (Pending j [RLoc p] k K own h).
 Proof.
   intros i sigma j mk d p k K own h G D T Le A Tags W.
   set (m := Pending j [RLoc p] k K own h). set (E := allocator (environment i)).
   destruct (simple_marked _ _ _ D) as (Mk & De & Nb).
   destruct (held_cell E own h p T W) as [Missing|(t & g & data & xs & cap & B & Vec)].
-  { apply lost_call. exact (simple_missing i _ _ _ _ _ _ D Missing). }
+  { apply lost_frame. exact (simple_missing i _ _ _ _ _ _ D Missing). }
   apply andb_prop in W as [Ow Wh].
   assert (Path : NativeCxxValue.path p = []) by (destruct (NativeCxxValue.path p); [reflexivity | discriminate Wh]).
   assert (Back : forall pi o, operation_of i pi d (at_cell (root p)) 0 (view F own h) = Some o ->
@@ -120,28 +120,36 @@ Proof.
     unfold join. rewrite Mk. assert (W : whole own p = true) by (unfold whole; rewrite Ow, Path; reflexivity).
     destruct D; cbn [Marks.mark_role]; rewrite W; reflexivity. }
   destruct (simple_run i (answers i m) _ _ _ own h _ _ _ _ _ _ D T Ow B) as [Bad|(gs & ns & h' & r & v & Run & Safe & Hand & T' & Ev)].
-  { apply lost_call. fold E. rewrite Entry. exact (Back _ _ Bad). }
+  { apply lost_frame. fold E. rewrite Entry. exact (Back _ _ Bad). }
   assert (Joint : joint_of (member E) m =
     Joint (text_of j d own h (root p) t BReturn)
       (room_of (header F t data (List.length xs) cap))
       (fun h' r => option_map (fun v => (v,own,h')) (handed (root p) g data (List.length xs) r))).
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold member.
     rewrite Mk, (proj1 B). destruct D; cbn [Marks.mark_role]; rewrite header_parts_header, Nat2Z.id; reflexivity. }
-  refine (normal_return i sigma m gs ns h' r v own h' _ Safe _ T' _ _ (Back _ _ Ev)).
+  refine (normal_frame i sigma m gs ns h' r v own h' _ Safe _ T' _ _ (Back _ _ Ev)).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. cbn [j_back]. rewrite Hand. reflexivity.
   - pose proof (view_buffer E own _ _ _ _ _ _ _ Ow B) as L.
     set (P := replying (environment i) (answers i m)) in *.
     destruct D; cbn [operation_of] in Ev; fold P in Ev.
     + unfold X.chain in Ev. rewrite (library_span P _ _ _ _ _ 0 L) in Ev.
-      exact (tagged_return _ _ _ _ _ Ev Tags).
+      exact (frame_return _ _ _ _ _ _ Ev (conj Tags (retains_same _))).
     + destruct xs as [|x xs].
       * rewrite (library_pop_back_empty P _ _ _ _ 0 L) in Ev. discriminate.
-      * rewrite (library_pop_back P _ _ _ _ _ _ 0 L) in Ev. refine (tagged_return _ _ _ _ _ Ev _).
-        exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
-    + rewrite (library_clear P _ _ _ _ _ 0 L) in Ev. refine (tagged_return _ _ _ _ _ Ev _).
-      exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
+      * rewrite (library_pop_back P _ _ _ _ _ _ 0 L) in Ev. refine (frame_return _ _ _ _ _ _ Ev _).
+        exact (frame_update _ _ _ _ _ _ _ Tags Ow L).
+    + rewrite (library_clear P _ _ _ _ _ 0 L) in Ev. refine (frame_return _ _ _ _ _ _ Ev _).
+      exact (frame_update _ _ _ _ _ _ _ Tags Ow L).
   - exact (unchanged_grants i sigma m G Le A Nb).
+Qed.
+
+Theorem simple_certified : forall i sigma j mk d p k K own h G, simple j mk d ->
+  tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke j [RLoc p] k) K (view F own h)) ->
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending j [RLoc p] k K own h).
+Proof.
+  intros * D T Le A Tags Wh. apply frame_certificate.
+  exact (simple_frame _ _ _ _ _ _ _ _ _ _ _ D T Le A Tags Wh).
 Qed.
 
 (* Compute the dispatch inventory from the marked source. For each

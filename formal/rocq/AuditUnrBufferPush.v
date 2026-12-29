@@ -11,3 +11,5 @@ Print Assumptions NativeUnrBufferPush.move_run.
 Print Assumptions NativeUnrBufferPush.copy_run.
 Print Assumptions NativeUnrBufferPush.push_certified.
 Print Assumptions NativeUnrBufferPush.after_push.
+Print Assumptions NativeUnrBufferPush.append_frame
+  NativeUnrBufferPush.push_frame.

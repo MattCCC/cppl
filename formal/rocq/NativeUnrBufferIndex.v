@@ -94,14 +94,14 @@ Proof.
     injection Idx as <-; apply Z.leb_le in N; rewrite <- (Z2Nat.id z N) at 1; apply count_size; exact W.
 Qed.
 
-Theorem index_certified : forall i sigma p n k K own h G,
+Theorem index_frame : forall i sigma p n k K own h G,
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke 93 [RLoc p;n] k) K (view F own h)) ->
-  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending 93 [RLoc p;n] k K own h).
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> framed_member i sigma (Pending 93 [RLoc p;n] k K own h).
 Proof.
   intros i sigma p n k K own h G T Le A Tags W.
   set (m := Pending 93 [RLoc p;n] k K own h). set (E := allocator (environment i)).
   destruct (held_cell E own h p T W) as [Missing|(t & g & data & xs & cap & B & Vec)].
-  { apply lost_call. exact (index_missing i _ _ _ _ Missing). }
+  { apply lost_frame. exact (index_missing i _ _ _ _ Missing). }
   apply andb_prop in W as [Ow Wh].
   assert (Path : NativeCxxValue.path p = []) by (destruct (NativeCxxValue.path p); [reflexivity | discriminate Wh]).
   assert (Back : forall pi o, X.chain (X.read n) (X.subscript (RLoc p)) 0 (view F own h) = Some o ->
@@ -110,11 +110,11 @@ Proof.
         (ex_intro _ t (ex_intro _ xs Vec)) _).
     cbn [operation_of]. unfold X.chain, X.load. rewrite Vec. exact Ev. }
   destruct (read_outcome n (view F own h)) as [Bad|(v & R)].
-  { apply lost_call. apply Back. unfold X.chain. rewrite Bad. reflexivity. }
+  { apply lost_frame. apply Back. unfold X.chain. rewrite Bad. reflexivity. }
   specialize (subscript_whole p _ _ _ _ v Path (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec) as Sub.
   unfold X.chain in Back. rewrite R in Back. cbv beta iota in Back. rewrite Sub in Back.
-  destruct (X.index_value v) as [j|] eqn:Idx; [|apply lost_call; apply Back; reflexivity].
-  destruct (Nat.ltb_spec j (List.length xs)) as [Lt|Ge]; [|apply lost_call; apply Back; reflexivity].
+  destruct (X.index_value v) as [j|] eqn:Idx; [|apply lost_frame; apply Back; reflexivity].
+  destruct (Nat.ltb_spec j (List.length xs)) as [Lt|Ge]; [|apply lost_frame; apply Back; reflexivity].
   destruct (in_bounds_count E own h _ _ _ _ _ _ _ _ _ T B R Idx Lt) as [Count Word].
   destruct (NativeUnrBufferBound.ends _ _ _ _ _ (index_agrees E own _ _ _ _ _ _ _ _ Ow B Word))
     as (gs & ns & h' & res & Run & Safe & Same & Out).
@@ -126,20 +126,36 @@ Proof.
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold member.
     rewrite index_marked, (proj1 B). cbn [index_mark Marks.mark_role].
     rewrite header_parts_header, Nat2Z.id, <- Count. reflexivity. }
-  refine (normal_return i sigma m gs ns h' r (RLoc (Place (root p) (Some g) [PIdx j])) own h' _ Safe _ _ _ _ _).
+  refine (normal_frame i sigma m gs ns h' r (RLoc (Place (root p) (Some g) [PIdx j])) own h' _ Safe _ _ _ _ _).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. cbn [j_back]. rewrite Hand. reflexivity.
   - split; [exact (kept_seen E own _ _ Same (proj1 T))|]. rewrite (proj1 Same). exact (proj2 T).
-  - rewrite (view_same own h h' Same). exact Tags.
+  - rewrite (view_same own h h' Same). exact (conj Tags (retains_same _)).
   - apply (unchanged_grants i sigma m G Le A). vm_compute. reflexivity.
   - rewrite (view_same own h h' Same). apply Back. reflexivity.
 Qed.
 
+Theorem index_certified : forall i sigma p n k K own h G,
+  tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke 93 [RLoc p;n] k) K (view F own h)) ->
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> certified i sigma (Pending 93 [RLoc p;n] k K own h).
+Proof.
+  intros * T Le A Tags W. apply frame_certificate.
+  exact (index_frame _ _ _ _ _ _ _ _ _ T Le A Tags W).
+Qed.
+
 (* Split the remaining proof at the five actual entry points. *)
-Definition handles (j : positive) := forall own args, remaining own j args ->
+Definition handles_with (result : invocation -> (nat -> nat) -> pending -> Prop) (j : positive) := forall own args, remaining own j args ->
   forall i sigma k K h G, owed i -> fit (environment i) -> tidy (allocator (environment i)) own h ->
   led i G (sigma,Running (Invoke j args k) K (view F own h)) -> accounts own G ->
-  tagged own (memory (view F own h)) -> certified i sigma (Pending j args k K own h).
+  tagged own (memory (view F own h)) -> result i sigma (Pending j args k K own h).
+Definition handles := handles_with certified.
+Definition handles_frame := handles_with framed_member.
+
+Lemma handles_certificate : forall j, handles_frame j -> handles j.
+Proof.
+  intros j Done own args Shape i sigma k K h G Owed Fit T Le A Tags.
+  exact (frame_certificate _ _ _ (Done own args Shape i sigma k K h G Owed Fit T Le A Tags)).
+Qed.
 
 Theorem after_index : handles 83 -> handles 88 -> handles 95 -> handles 96 -> handles 97 ->
   stays -> m7 host.

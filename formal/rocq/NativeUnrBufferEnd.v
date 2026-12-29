@@ -105,7 +105,7 @@ Proof.
   unfold NativeUnrSource.member_program, death. cbn [Marks.mark_role]. apply meets_ret.
 Qed.
 
-Theorem end_certified : live_at_end -> handles 88.
+Theorem end_frame : live_at_end -> handles_frame 88.
 Proof.
   intros Live own args Shape. inversion Shape as [|p Wh| | | | ]; subst.
   intros i sigma k K [[M c] A [B u] op q] G Owed Fit T Le Ac Tags.
@@ -129,14 +129,19 @@ Proof.
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold member.
     rewrite death_marked. unfold h. rewrite (proj1 H). cbn [death Marks.mark_role].
     rewrite header_parts_header. reflexivity. }
-  rewrite Eq in Run. refine (normal_return i sigma m gs [] _ (HVal VUnit) (RVal VUnit) (without own (root p)) _
+  rewrite Eq in Run. refine (normal_frame i sigma m gs [] _ (HVal VUnit) (RVal VUnit) (without own (root p)) _
     _ Safe _ T' _ _ _).
   - unfold started_at. fold E. rewrite Joint. exact Run.
   - fold E. rewrite Joint. reflexivity.
-  - rewrite View. intros a cl' I X. exact (Tags a cl' I (proj2 (without_old _ _ _ X))).
+  - rewrite View. split;[|apply retains_same]. intros a cl' I X. exact (Tags a cl' I (proj2 (without_old _ _ _ X))).
   - destruct (unchanged_grants i sigma m G Le Ac (ltac:(vm_compute; reflexivity))) as (G' & Le' & A').
     exists G'. split; [exact Le'|]. intros x X. exact (A' x (proj2 (without_old _ _ _ X))).
   - rewrite View. apply end_back.
+Qed.
+
+Theorem end_certified : live_at_end -> handles 88.
+Proof.
+  intro Live. exact (handles_certificate 88 (end_frame Live)).
 Qed.
 
 Theorem after_end : live_at_end -> handles 95 -> handles 96 -> handles 97 -> stays -> m7 host.

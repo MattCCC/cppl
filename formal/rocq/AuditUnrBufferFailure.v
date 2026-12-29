@@ -2,3 +2,4 @@ From CppL Require NativeUnrBufferFailure.
 Print Assumptions NativeUnrBufferFailure.denied_at.
 Print Assumptions NativeUnrBufferFailure.raised_return.
 Print Assumptions NativeUnrBufferFailure.ends_together.
+Print Assumptions NativeUnrBufferFailure.raised_frame.

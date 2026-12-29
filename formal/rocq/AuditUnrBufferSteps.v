@@ -8,3 +8,11 @@ Print Assumptions NativeUnrBufferReturn.normal_return.
 Print Assumptions NativeUnrBufferSize.size_certified.
 Print Assumptions NativeUnrBufferSize.with_size.
 Print Assumptions NativeUnrBufferSize.after_size.
+Print Assumptions NativeUnrBufferReturn.retains_same
+  NativeUnrBufferReturn.frame_update
+  NativeUnrBufferReturn.frame_return
+  NativeUnrBufferReturn.frame_certificate
+  NativeUnrBufferReturn.normal_frame
+  NativeUnrBufferSize.lost_frame
+  NativeUnrBufferSize.size_frame
+  NativeUnrBufferSize.size_join.

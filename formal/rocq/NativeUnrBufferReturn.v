@@ -5,7 +5,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrAdaptive NativeUnrPlatforms
   NativeUnrHost NativeUnrEveryPlatform NativeUnrBufferMachine NativeUnrBufferSource NativeUnrBufferLogic NativeUnrBufferHost
   NativeUnrBufferJoin NativeUnrKernelMembers NativeUnrBufferCalls NativeUnrBufferEndpoint NativeUnrBufferSteps.
-From CppL Require NativeUnrBufferBound.
+From CppL Require NativeUnrBufferBound NativeCxxHeapLogic.
 From CppL Require Import NativeUnrBufferTags.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -92,4 +92,64 @@ Proof.
       * pose proof (course_runs (environment i) enter open (answers i m) _ _ _ C) as Runs.
         refine (proj2 (proj2 (requests_between _ _ _ _ Runs _))). intros [Bad|Bad]; discriminate Bad.
       * intros es' x _ Ca. exfalso. exact (Paid x Ca).
+Qed.
+
+(* A completed member can change a vector cell. Its caller retains every
+   other live value, at the same address and generation. *)
+Definition retains_cells (M N : list (nat * cell)) :=
+  forall a g v, lookup a M = Some (Cell g v) ->
+    (forall t xs, v <> VVec t xs) -> lookup a N = Some (Cell g v).
+
+Lemma retains_same : forall M, retains_cells M M.
+Proof. intros M a g v Read _. exact Read. Qed.
+
+Definition frame_result own M N := tagged own N /\ retains_cells M N.
+
+Lemma frame_update : forall own a g t xs ys M,
+  tagged own M -> own a = true -> lookup a M = Some (Cell g (VVec t xs)) ->
+  frame_result own M (update a (Cell (S g) (VVec t ys)) M).
+Proof.
+  intros * Tags Owned At. split;[exact (tagged_update _ _ _ _ _ _ _ Tags Owned At)|].
+  intros b j v Get NotVec. destruct (Nat.eq_dec b a) as [->|Other].
+  - rewrite At in Get. injection Get as _ <-. exfalso. apply (NotVec t xs). reflexivity.
+  - rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. exact Get.
+Qed.
+
+Lemma frame_return : forall own M (s s' : state) (v v' : rv),
+  Some (Returned s v) = Some (Returned s' v') -> frame_result own M (memory s) ->
+  frame_result own M (memory s').
+Proof. intros * Eq. now injection Eq as <- <-. Qed.
+
+Definition member_frame (i : invocation) (m : pending) :=
+  let E := allocator (environment i) in
+  let M := memory (view kernel_anatomy (p_held m) (p_store m)) in
+  forall gs ns o, bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped o) ->
+    match o with
+    | Returned h r => forall v own z, j_back (joint_of (member E) m) h r = Some (v,own,z) ->
+        retains_cells M (memory (view kernel_anatomy own z))
+    | Raised h _ => retains_cells M (memory (view kernel_anatomy (p_held m) h))
+    | _ => False
+    end.
+
+Definition framed_member i sigma m :=
+  amissed i (policy (allocator (environment i),(sigma,invoked m))) (sigma,call_site m) \/
+  (certified i sigma m /\ member_frame i m).
+
+Lemma frame_certificate : forall i sigma m, framed_member i sigma m -> certified i sigma m.
+Proof. intros * [Bad|[Done _]];[now left|exact Done]. Qed.
+
+Lemma normal_frame : forall i sigma m gs ns h r v own h',
+  let E := allocator (environment i) in
+  bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped (Returned h r)) ->
+  Forall defined gs -> j_back (joint_of (member E) m) h r = Some (v,own,h') ->
+  tidy E own h' -> frame_result own (memory (view kernel_anatomy (p_held m) (p_store m)))
+    (memory (view kernel_anatomy own h')) -> restored i sigma m own ->
+  comes_back i (answers i m) (p_index m) (p_args m) (view kernel_anatomy (p_held m) (p_store m))
+    (Returned (view kernel_anatomy own h') v) -> framed_member i sigma m.
+Proof.
+  intros i sigma m gs ns h r v own h' E Run Safe Hand T [Tags Keep] Rest Back.
+  right. split.
+  - exact (normal_return i sigma m gs ns h r v own h' Run Safe Hand T Tags Rest Back).
+  - intros fs ms o Stop. destruct (same_stop _ _ _ _ _ _ _ _ Run Stop) as (_ & _ & <-).
+    intros v' own' z Done. subst E. rewrite Hand in Done. injection Done as _ <- <-. exact Keep.
 Qed.

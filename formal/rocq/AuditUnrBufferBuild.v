@@ -2,3 +2,4 @@ From CppL Require NativeUnrBufferBuild.
 Print Assumptions NativeUnrBufferBuild.constructed.
 Print Assumptions NativeUnrBufferBuild.build_certified.
 Print Assumptions NativeUnrBufferBuild.after_build.
+Print Assumptions NativeUnrBufferBuild.build_frame.

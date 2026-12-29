@@ -268,31 +268,40 @@ Proof.
     exact (conj Fl (conj Old (conj Pv (conj Cm (conj eq_refl I))))).
 Qed.
 
-Lemma append_tagged : forall P own h j arg d a g c xs h',
+Lemma append_frame : forall P own h j arg d a g c xs h',
   push j arg d -> tagged own (memory (view F own h)) -> own a = true ->
   lookup a (memory (view F own h)) = Some (Cell g (VVec (RClass c) xs)) ->
   append_at P own h a arg = Some (Returned (view F own h') (RVal VUnit)) ->
-  tagged own (memory (view F own h')).
+  frame_result own (memory (view F own h)) (memory (view F own h')).
 Proof.
   intros P own h j arg d a g c xs h' D Tags Ow L Ev. unfold append_at in Ev.
   rewrite (library_push_back P _ _ _ _ _ _ _ L) in Ev.
   destruct (serve _ _ _ _); [discriminate|].
   destruct (X.into _ _ _ _ _ _) as [[s w| | |]|] eqn:Into; try discriminate.
   rewrite (into_class_memory _ _ _ _ _ _ _ _ D Into) in Ev. cbn [memory] in Ev.
-  rewrite (assign_cell_bump _ _ _ _ _ L) in Ev. refine (tagged_return _ _ _ _ _ Ev _).
-  exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
+  rewrite (assign_cell_bump _ _ _ _ _ L) in Ev. refine (frame_return _ _ _ _ _ _ Ev _).
+  exact (frame_update _ _ _ _ _ _ _ Tags Ow L).
 Qed.
 
-Theorem push_certified : forall i sigma j arg d p k K own h G,
+Lemma append_tagged : forall P own h j arg d a g c xs h',
+  push j arg d -> tagged own (memory (view F own h)) -> own a = true ->
+  lookup a (memory (view F own h)) = Some (Cell g (VVec (RClass c) xs)) ->
+  append_at P own h a arg = Some (Returned (view F own h') (RVal VUnit)) ->
+  tagged own (memory (view F own h')).
+Proof.
+  intros * D Tags Ow L Ev. exact (proj1 (append_frame _ _ _ _ _ _ _ _ _ _ _ D Tags Ow L Ev)).
+Qed.
+
+Theorem push_frame : forall i sigma j arg d p k K own h G,
   push j arg d ->
   tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke j [RLoc p;arg] k) K (view F own h)) ->
   accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> fair own d = true ->
-  certified i sigma (Pending j [RLoc p;arg] k K own h).
+  framed_member i sigma (Pending j [RLoc p;arg] k K own h).
 Proof.
   intros i sigma j arg d p k K own h G D T Le A Tags Wh Fair.
   set (m := Pending j [RLoc p;arg] k K own h). set (E := allocator (environment i)).
   destruct (held_cell E own h p T Wh) as [Missing|(t & g & data & xs & cap & B & Vec)].
-  { apply lost_call. exact (push_missing i _ _ _ _ _ _ D Missing). }
+  { apply lost_frame. exact (push_missing i _ _ _ _ _ _ D Missing). }
   pose proof (proj1 (andb_prop _ _ Wh)) as Own.
   destruct (tagged_class _ _ _ _ _ _ Tags Own (view_buffer E own _ _ _ _ _ _ _ Own B)) as [c ->].
   set (t := RClass c) in *. destruct (push_marked j arg d D) as (Mk & De & Nb).
@@ -323,18 +332,28 @@ Proof.
       + apply negb_true_iff. exact Fair.
     - exact (move_run E P own h c _ _ _ _ _ v (allocator_space _) T Ow B Ans). }
   destruct Run as [Bad|(gs & ns & h' & res & Run & Safe & T' & Time & Out)].
-  { apply lost_call. fold E. rewrite Entry. exact (Back _ Bad). }
+  { apply lost_frame. fold E. rewrite Entry. exact (Back _ Bad). }
   assert (Start : bruns E (kernel_buffer E) (started_at E m) gs ns (NativeUnrBufferBound.finish h' res))
     by (unfold started_at; rewrite Joint; exact Run).
   pose proof (unchanged_grants i sigma m G Le A Nb) as Rest.
   destruct res as [r|x].
   - destruct Out as [-> Ev].
-    refine (normal_return i sigma m gs ns h' (HVal VUnit) (RVal VUnit) own h'
-      Start Safe _ T' (append_tagged P own h _ _ _ _ _ _ _ h' D Tags Ow
+    refine (normal_frame i sigma m gs ns h' (HVal VUnit) (RVal VUnit) own h'
+      Start Safe _ T' (append_frame P own h _ _ _ _ _ _ _ h' D Tags Ow
         (view_buffer E own _ _ _ _ _ _ _ Ow B) Ev) Rest (Back _ Ev)).
     fold E. rewrite Joint. reflexivity.
-  - destruct Out as [Mem Ev]. refine (raised_return i sigma m gs ns h' x Start Safe (proj2 Time) T' _ Rest (Back _ Ev)).
-    cbn [m p_held]. rewrite Mem. exact Tags.
+  - destruct Out as [Mem Ev]. refine (raised_frame i sigma m gs ns h' x Start Safe (proj2 Time) T' _ Rest (Back _ Ev)).
+    cbn [m p_held]. rewrite Mem. exact (conj Tags (retains_same _)).
+Qed.
+
+Theorem push_certified : forall i sigma j arg d p k K own h G,
+  push j arg d ->
+  tidy (allocator (environment i)) own h -> led i G (sigma,Running (Invoke j [RLoc p;arg] k) K (view F own h)) ->
+  accounts own G -> tagged own (memory (view F own h)) -> whole own p = true -> fair own d = true ->
+  certified i sigma (Pending j [RLoc p;arg] k K own h).
+Proof.
+  intros * D T Le A Tags Wh Fair. apply frame_certificate.
+  exact (push_frame _ _ _ _ _ _ _ _ _ _ _ D T Le A Tags Wh Fair).
 Qed.
 
 Theorem after_push : live_at_end -> stays -> m7 host.

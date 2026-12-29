@@ -106,13 +106,13 @@ Proof.
   intros i m t room E <-. exact (member_pol_answers E (answers i m) _ _ _ eq_refl).
 Qed.
 
-Theorem reserve_certified : handles 95.
+Theorem reserve_frame : handles_frame 95.
 Proof.
   intros own args Shape. inversion Shape as [| | |p n Wh| | ]; subst.
   intros i sigma k K h G Owed Fit T Le A Tags.
   set (m := Pending 95 [RLoc p;n] k K own h). set (E := allocator (environment i)).
   destruct (held_cell E own h p T Wh) as [Missing|(t & g & data & xs & cap & B & Vec)].
-  { apply lost_call. exact (reserve_missing i _ _ _ _ Missing). }
+  { apply lost_frame. exact (reserve_missing i _ _ _ _ Missing). }
   pose proof (object_held own G p (fun a X => proj1 (A a X)) Wh) as Obj.
   apply andb_prop in Wh as [Ow Path].
   assert (Empty : NativeCxxValue.path p = []) by (destruct (NativeCxxValue.path p); [reflexivity | discriminate Path]).
@@ -121,7 +121,7 @@ Proof.
   { intros pi o Ev. refine (deed_back i pi 95 reserve_mark [n] (DReserve n) p _ _ reserve_marked eq_refl
         (ex_intro _ t (ex_intro _ xs Vec)) Ev). }
   destruct (reserve_input i (policy (E,(sigma,invoked m))) p n _ _ _ Vec) as [Bad|(l & z & Read & Ask)].
-  { apply lost_call. apply Back. exact Bad. }
+  { apply lost_frame. apply Back. exact Bad. }
   destruct (roomy (environment i) t (convert (KU 64) z)) eqn:Room.
   2: { left. exists [], (sigma,call_site m). split; [constructor|]. right.
        exists G. split; [exact Le | exact (WayReserved _ G 95 reserve_mark p n k K _ t xs z
@@ -149,21 +149,26 @@ Proof.
   pose proof (unchanged_grants i sigma m G Le A (ltac:(vm_compute; reflexivity))) as Rest.
   destruct res as [r|x].
   - destruct Post as (-> & _ & K' & Lib).
-    refine (normal_return i sigma m gs ns h' (HVal VUnit) (RVal VUnit) own h'
+    refine (normal_frame i sigma m gs ns h' (HVal VUnit) (RVal VUnit) own h'
       Start Safe _ (conj K' Names) _ Rest _).
     + fold E. rewrite Joint. reflexivity.
     + pose proof (view_buffer E own _ _ _ _ _ _ _ Ow B) as L. specialize (Lib 0).
       rewrite (library_reserve_count P _ _ n l z 0 (Read 0)),
         (library_reserve P _ _ _ _ _ _ _ L (count_word z)) in Lib.
-      destruct (serve _ _ _ _); [discriminate|]. refine (tagged_return _ _ _ _ _ Lib _).
-      exact (tagged_update _ _ _ _ _ _ _ Tags Ow L).
+      destruct (serve _ _ _ _); [discriminate|]. refine (frame_return _ _ _ _ _ _ Lib _).
+      exact (frame_update _ _ _ _ _ _ _ Tags Ow L).
     + apply Back. rewrite (reserve_current i _ _ _ _ _ _ _ Empty (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec).
       exact (Lib 0).
   - destruct Post as (_ & K' & Mem & Lib).
-    refine (raised_return i sigma m gs ns h' x Start Safe (fun _ => Denied) (conj K' Names) _ Rest _).
-    { cbn [m p_held]. rewrite Mem. exact Tags. }
+    refine (raised_frame i sigma m gs ns h' x Start Safe (fun _ => Denied) (conj K' Names) _ Rest _).
+    { cbn [m p_held]. rewrite Mem. exact (conj Tags (retains_same _)). }
     apply Back. rewrite (reserve_current i _ _ _ _ _ _ _ Empty (view_buffer E own _ _ _ _ _ _ _ Ow B) Vec).
     exact (Lib 0).
+Qed.
+
+Theorem reserve_certified : handles 95.
+Proof.
+  exact (handles_certificate 95 reserve_frame).
 Qed.
 
 Theorem after_reserve : live_at_end -> handles 96 -> handles 97 -> stays -> m7 host.
