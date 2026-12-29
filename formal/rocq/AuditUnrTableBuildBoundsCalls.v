@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableBuildBoundsCalls.
+Print Assumptions NativeUnrTableBuildBoundsCalls.subtract_called
+  NativeUnrTableBuildBoundsCalls.to_bound_call
+  NativeUnrTableBuildBoundsCalls.last_sign
+  NativeUnrTableBuildBoundsCalls.constrain_called
+  NativeUnrTableBuildBoundsCalls.unknown_start.
