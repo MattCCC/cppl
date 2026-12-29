@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableChangedStep.
+Print Assumptions NativeUnrTableChangedStep.response_store
+  NativeUnrTableChangedStep.response_at
+  NativeUnrTableChangedStep.client_seen
+  NativeUnrTableChangedStep.observed_memory
+  NativeUnrTableChangedStep.selected_client
+  NativeUnrTableChangedStep.ends_at_client
+  NativeUnrTableChangedStep.changed_client_step
+  NativeUnrTableChangedStep.first_changed_step
+  NativeUnrTableChangedStep.response_change.

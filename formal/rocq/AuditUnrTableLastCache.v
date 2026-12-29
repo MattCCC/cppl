@@ -4,9 +4,6 @@ Print Assumptions NativeUnrTableLastCache.returned_edit
   NativeUnrTableLastCache.cache_suffix
   NativeUnrTableLastCache.last_cache
   NativeUnrTableLastCache.history_at_last
-  NativeUnrTableLastCache.response_store
-  NativeUnrTableLastCache.response_at
-  NativeUnrTableLastCache.response_change
   NativeUnrTableLastCache.declared_cache_value
   NativeUnrTableLastCache.cache_after_event
   NativeUnrTableLastCache.cache_recovered
