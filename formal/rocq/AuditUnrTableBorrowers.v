@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBorrowers.
+Print Assumptions NativeUnrTableBorrowers.term_served
+  NativeUnrTableBorrowers.loan_repaid
+  NativeUnrTableBorrowers.addition_served
+  NativeUnrTableBorrowers.subtraction_served.
