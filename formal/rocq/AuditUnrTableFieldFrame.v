@@ -1,0 +1,6 @@
+From CppL Require NativeUnrTableFieldFrame.
+Print Assumptions NativeUnrTableFieldFrame.loan_separate
+  NativeUnrTableFieldFrame.slot_field
+  NativeUnrTableFieldFrame.client_or_member
+  NativeUnrTableFieldFrame.field_change
+  NativeUnrTableFieldFrame.field_interval.

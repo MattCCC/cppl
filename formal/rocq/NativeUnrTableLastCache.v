@@ -17,7 +17,7 @@ From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrS
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableBuilder NativeUnrTableStable NativeUnrOpaque NativeCxxOperands NativeUnrBufferAgreement NativeUnrBufferClient.
 From CppL Require Import NativeUnrTableRevisit NativeUnrBufferJoin.
 From CppL Require Import NativeUnrTableWriteFrame.
-From CppL Require Import NativeUnrTableChangedStep NativeUnrTableBufferFrame.
+From CppL Require Import NativeUnrTableChangedStep NativeUnrTableBufferFrame NativeUnrTableFieldFrame.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -39,26 +39,7 @@ Lemma returned_edit : forall r v e t w,
   exists s, writes_site v e w s /\ fst t = save (fst r) s /\
     (exists b E waiting ctx st, A.active (fst v) = (b,AtText E waiting ctx st)).
 Proof.
-  intros * Step. unfold outside_cache,text_preserves.
-  destruct (A.active (fst v)) as [b [s p|E waiting ctx st|s p]] eqn:Here;try (left;exact (fun _ => conj I I)).
-  destruct (A.active (fst w)) as [b' [u q|E' wait' ctx' st'|u q]] eqn:Next;try (left;exact (fun _ => conj I I)).
-  right. exists u.
-  assert (Pick : select (fst r) v = Some v).
-  { unfold select,calling. destruct v as [[active client notes policy] num].
-    cbn [fst A.active] in Here. subst active. now destruct num. }
-  assert (Prep : prepare r v = Some (fst r)).
-  { unfold prepare,copying. rewrite Here. now destruct (snd r) as [[l x]|]. }
-  unfold stepP in Step. rewrite Pick,Prep in Step.
-  destruct (P.stepP v) as [[j y]|] eqn:Move;[|discriminate].
-  injection Step as -> <- <-. split.
-  - exists q. split;[now rewrite Next|]. rewrite Here.
-    pose proof (loan_transition _ _ _ Move) as Loan.
-    rewrite Here,Next in Loan. cbn [loan_step segment_step] in Loan.
-    destruct (table_step E ctx st) as [[j final]|] eqn:One;[|discriminate].
-    unfold deliver in Loan. destruct (receive E waiting final) as [[x y']|] eqn:Back;[|discriminate].
-    injection Loan as -> _ -> ->. destruct b;exists final;now split.
-  - split;[cbn [fst];unfold commit;now rewrite Here,Next|].
-    exists b,E,waiting,ctx,st. reflexivity.
+  intros * Step. destruct (client_or_member _ _ _ _ _ Step) as [[Off _]|Return];[now left|now right].
 Qed.
 
 Definition cache_event i sigma n a r v e t (w : P.point) value :=
@@ -91,7 +72,7 @@ Proof.
   2: { right. eexists. left. exact (conj Decl eq_refl). }
   assert (Keep : (forall s, writes_site v e w s -> slot s = q -> memory (node_store s) = store (fst r)) ->
     addresses (fst r) p = Some q /\ leaves_table p (fst r) v e (fst t) w q).
-  { intro Flat. split;[exact Start|]. split;[right;exists a;exact (conj eq_refl Addr)|].
+  { intro Flat. split;[exact Start|]. split;[right;exists a,F_values_;split;[reflexivity|split;[discriminate|exact Addr]]|].
     intros site Write. destruct (Nat.eq_dec (slot site) q) as [Eq|Other];[right;exact (Flat _ Write Eq)|now left]. }
   destruct (returned_edit _ _ _ _ _ Step) as [Outside|(s & Write & Save & b & E & wait & ctx & st & Text)].
   { left. destruct (Outside a) as [Out Kept]. destruct Keep as [A B].
@@ -252,14 +233,14 @@ Proof.
     rewrite Addr in Got. now injection Got as <-.
 Qed.
 
-Lemma declared_cache_value : forall i r v d e t w a,
+Lemma declared_field_value : forall i r v d e t w a f,
   P.observes i v d -> stepP (r,v) = Some (e,(t,w)) ->
-  NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e ->
+  NativeUnrTableCacheOrigin.declared_at (field a f) v e ->
   exists fs site back, e = BeginCell (VObj C_Builder fs) /\
     snd (A.active (fst w)) = AtClient site back /\
-    fetch (response_memory back) (field a F_values_) = field_get F_values_ fs.
+    fetch (response_memory back) (field a f) = field_get f fs.
 Proof.
-  intros i [R pending] [[active side notes policy] num] d e t w a View Step
+  intros i [R pending] [[active side notes policy] num] d e t w a f View Step
     (b & site & E & tau & K & own & h & fs & k & Act & Root & Eq).
   cbn [fst A.active] in Act. subst active. change (a = next (client h)) in Root. subst a.
   destruct num as [|num].
@@ -279,13 +260,21 @@ Proof.
   destruct b;injection Step as <- <- <-.
   all: eexists _,_; split;[reflexivity|];split;[reflexivity|];
     change (fetch (memory (src own (NativeUnrBufferClient.declared val h)))
-      (field (next (client h)) F_values_) = field_get F_values_ fs);
+      (field (next (client h)) f) = field_get f fs);
     rewrite NativeUnrBufferClient.declared_view by exact Free;
     unfold fetch;cbn [memory born NativeCxxValue.member root at_cell next view lookup];
-    rewrite Nat.eqb_refl;change (match field_get F_values_ fs with Some x => Some x | None => None end =
-      field_get F_values_ fs);
-    destruct (field_get F_values_ fs);reflexivity.
+    rewrite Nat.eqb_refl;change (match field_get f fs with Some x => Some x | None => None end =
+      field_get f fs);
+    destruct (field_get f fs);reflexivity.
 Qed.
+
+Lemma declared_cache_value : forall i r v d e t w a,
+  P.observes i v d -> stepP (r,v) = Some (e,(t,w)) ->
+  NativeUnrTableCacheOrigin.declared_at (field a F_values_) v e ->
+  exists fs site back, e = BeginCell (VObj C_Builder fs) /\
+    snd (A.active (fst w)) = AtClient site back /\
+    fetch (response_memory back) (field a F_values_) = field_get F_values_ fs.
+Proof. intros. exact (declared_field_value i r v d e t w a F_values_ H H0 H1). Qed.
 
 Lemma cache_after_event : forall i sigma n a r v e t w value d,
   P.observes i v d -> stepP (r,v) = Some (e,(t,w)) ->

@@ -10,6 +10,9 @@ Print Assumptions NativeUnrTableWriteFrame.other_root
   NativeUnrTableWriteFrame.assigned_writes
   NativeUnrTableWriteFrame.other_update
   NativeUnrTableWriteFrame.key_separate
+  NativeUnrTableWriteFrame.other_field
   NativeUnrTableWriteFrame.keep_sibling
+  NativeUnrTableWriteFrame.received_slot
+  NativeUnrTableWriteFrame.write_footprint
   NativeUnrTableWriteFrame.write_return
   NativeUnrTableWriteFrame.include_return.

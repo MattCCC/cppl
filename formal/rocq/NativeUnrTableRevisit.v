@@ -117,7 +117,7 @@ Proof.
 Qed.
 
 Definition leaves_table p R v e U w q :=
-  (leaves_entry p v e \/ (exists a, p = field a F_values_ /\ addresses U p = Some q)) /\ forall site, writes_site v e w site ->
+  (leaves_entry p v e \/ (exists a f, p = field a f /\ f <> F_terms /\ addresses U p = Some q)) /\ forall site, writes_site v e w site ->
     slot site <> q \/ memory (node_store site) = store R.
 
 Lemma table_step_frame : empty_at_launch ->
@@ -131,7 +131,7 @@ Lemma table_step_frame : empty_at_launch ->
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e u w p q g t Lt Run One Addr Table (Idle & Other).
   split.
-  { destruct Idle as [Idle|(_ & _ & Next)];[now rewrite (entry_step _ _ _ _ _ _ One Idle)|exact Next]. }
+  { destruct Idle as [Idle|(_ & _ & _ & _ & Next)];[now rewrite (entry_step _ _ _ _ _ _ One Idle)|exact Next]. }
   pose proof (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) as Short.
   assert (Previous : receivers_before i sigma (List.length pre)).
   { intros es Bound. exact (Inputs es (Nat.lt_trans _ _ _ Bound Lt)). }
@@ -147,13 +147,13 @@ Proof.
     destruct raw;try exact (retained_same _ _ _ _ _ Table);destruct e;try exact (retained_same _ _ _ _ _ Table);
       try exact (retained_more _ _ _ _ _ _ (space_older _ _ _ Small) Table);
       try (refine (retained_end _ _ _ _ _ _ (directory_owned _ Owned) Addr _ Table);
-        destruct Idle as [Away|(_ & _ & Next)];[exact Away|intro Same;rewrite (ends_at _ _ _ Same) in Next;discriminate]);
+        destruct Idle as [Away|(_ & _ & _ & _ & Next)];[exact Away|intro Same;rewrite (ends_at _ _ _ Same) in Next;discriminate]);
       destruct b0;try exact (retained_same _ _ _ _ _ Table);
       (refine (moved_table _ _ _ _ _ _ _ (directory_owned _ Owned) Addr Table _);
-      destruct Idle as [Safe|(a & -> & _)];[exact Safe|];
+      destruct Idle as [Safe|(a & f & -> & Apart & _)];[exact Safe|];
       intros _ middle EqPath;
-      change ([] ++ [PField F_values_] = NativeCxxValue.path p0 ++ middle ++ [PField F_terms]) in EqPath;
-      rewrite app_assoc in EqPath;apply app_inj_tail in EqPath;destruct EqPath as [_ Bad];discriminate).
+      change ([] ++ [PField f] = NativeCxxValue.path p0 ++ middle ++ [PField F_terms]) in EqPath;
+      rewrite app_assoc in EqPath;apply app_inj_tail in EqPath;destruct EqPath as [_ Bad];apply Apart;now injection Bad).
   - rewrite Eq.
     assert (Changed : saves_except (fst r) s (slot s)).
     { pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Text.
@@ -702,7 +702,7 @@ Proof.
     assert (Here : addresses (fst u) (field a F_values_) = Some q) by (rewrite Same;exact Addr).
     intros before y j out post Eq Run Step. destruct before as [|first before].
     + inversion Run;subst. injection Eq as <- <-. rewrite One in Step. injection Step as <-.
-      split;[right;now exists a|]. intros site Wrote.
+      split;[right;exists a,F_values_;split;[reflexivity|split;[discriminate|exact Here]]|]. intros site Wrote.
       destruct (Nat.eq_dec (slot site) q) as [Equal|Other];[right;subst q|now left].
       exact (cache_writes Empty _ _ _ Ready Ow Fit Earlier Inputs pre _ _ _ _ a site
         ltac:(lia) Prefix Wrote Addr (Off [] _ _ _ fs eq_refl (Stay _ _ _ _) One)).

@@ -9,5 +9,8 @@ Print Assumptions NativeUnrTableLoanGuard.passive_step
   NativeUnrTableLoanGuard.guarded_client
   NativeUnrTableLoanGuard.coefficient_prefix
   NativeUnrTableLoanGuard.difference_prefix
+  NativeUnrTableLoanGuard.guarded_receiver
   NativeUnrTableLoanGuard.guarded_result
+  NativeUnrTableLoanGuard.loan_at
+  NativeUnrTableLoanGuard.subscript_loan
   NativeUnrTableLoanGuard.subscript_borrowed.

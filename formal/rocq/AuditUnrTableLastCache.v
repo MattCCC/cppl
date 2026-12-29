@@ -4,6 +4,7 @@ Print Assumptions NativeUnrTableLastCache.returned_edit
   NativeUnrTableLastCache.cache_suffix
   NativeUnrTableLastCache.last_cache
   NativeUnrTableLastCache.history_at_last
+  NativeUnrTableLastCache.declared_field_value
   NativeUnrTableLastCache.declared_cache_value
   NativeUnrTableLastCache.cache_after_event
   NativeUnrTableLastCache.only_client_loss

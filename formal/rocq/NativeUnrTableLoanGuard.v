@@ -191,6 +191,51 @@ Qed.
 Definition borrowed R t q :=
   addresses R (receiver t) = Some (slot t) /\ ordinary (receiver t) /\ guarded q.
 
+Definition term_place p := NativeCxxValue.path p = [] \/ NativeCxxValue.path p = [PField F_terms].
+
+Definition term_loan R t q :=
+  addresses R (receiver t) = Some (slot t) /\ ordinary (receiver t) /\ guarded q /\ term_place (receiver t).
+
+Lemma guarded_receiver : forall i R sigma own h k K M c D m cq gq t keys g p q ix seq op y s es out back,
+  let stored := HStore (State [] c) (State M c) (State D m) (calls R) (claims R) in
+  let cmd := Invoke 138 [RLoc p;RLoc q] k in
+  let first := at_host i sigma own h cmd K in
+  let d := (sigma,Running cmd K (State M c)) in
+  space R = State D m -> addresses R p = Some cq -> ordinary p ->
+  natural_table T_terms stored cq gq t keys -> map_at T_terms (rows t) g (State M c) p ->
+  own_object p -> rows t = enc_terms seq -> fetch M q = Some (V_index ix) -> fits_index ix -> fits_wide y ->
+  (forall N f saved g' tree dest x base L,
+    term_saved own h saved M N p g g' tree -> NativeCxxLogic.below f N ->
+    fetch N (at_cell (root dest)) = Some base -> nonvector base = true ->
+    fetch N dest = Some (V_wide x) ->
+    assign false N dest (V_wide (converted op x y)) = Some L ->
+    before_store (actual i) (Running (k (RLoc dest)) K (State N f))
+      (ChangeCell false dest (V_wide (converted op x y)))) ->
+  B.observes i first d -> locate R first = Some s ->
+  body (AtSite s first) es (AtClient out back) -> delivered true (AtClient out back) = true ->
+  borrowed R out back /\ receiver out = p.
+Proof.
+  intros * Mem Addr Plain Table Map Object Rows Key Fit Wide Prefix View Found Run Armed.
+  assert (Client : B.client_at i first d).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  rewrite (located_at R (actual i) sigma own h 138 [RLoc p;RLoc q] k K p cq s eq_refl Addr Found),Mem in Run.
+  destruct (term_segment i (turn (actual i)) (local_store s) sigma own h k K M c D m (calls R) (claims R)
+    cq gq t keys g p q ix false Table Map Object Key Fit ltac:(discriminate) Client)
+    as (full & physical & fs & steps & saved & N & f & r & t' & keys' & g' &
+      Raw & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Back & New & Last & Store & Change).
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Raw eq_refl) as [_ Eq].
+  injection Eq as -> ->. destruct r as [v|e];[|discriminate Armed].
+  split;[|reflexivity]. split;[exact Addr|]. split;[exact Plain|].
+  pose proof (running_below _ _ _ _ _ _ _ _ Back) as Low.
+  assert (Index : indexed t keys) by exact (proj1 (proj1 (proj2 (proj2 (proj2 Table))))).
+  destruct (held_arithmetic op _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows New Last Object Low)
+    as (j & b & x & rs & -> & _ & _ & _ & _ & _ & _ & Read & ChangeField).
+  destruct (ChangeField (RVal (V_wide y)) y eq_refl Wide) as (updated & L & _ & _ & Written & _).
+  destruct (term_container _ _ _ _ _ Last Object) as (base & Root & Scalar).
+  exact (guarded_client i sigma own (at_clock saved f) _ K N f _ _ Back
+    (Prefix N f saved g' t' (referenced_term p g' j) x base L Store Low Root Scalar Read Written)).
+Qed.
+
 Lemma guarded_result : forall i R sigma own h k K M c D m cq gq t keys g p q ix seq op y s es out back,
   let stored := HStore (State [] c) (State M c) (State D m) (calls R) (claims R) in
   let cmd := Invoke 138 [RLoc p;RLoc q] k in
@@ -211,33 +256,21 @@ Lemma guarded_result : forall i R sigma own h k K M c D m cq gq t keys g p q ix 
   borrowed R out back.
 Proof.
   intros * Mem Addr Plain Table Map Object Rows Key Fit Wide Prefix View Found Run Armed.
-  assert (Client : B.client_at i first d).
-  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
-  rewrite (located_at R (actual i) sigma own h 138 [RLoc p;RLoc q] k K p cq s eq_refl Addr Found),Mem in Run.
-  destruct (term_segment i (turn (actual i)) (local_store s) sigma own h k K M c D m (calls R) (claims R)
-    cq gq t keys g p q ix false Table Map Object Key Fit ltac:(discriminate) Client)
-    as (full & physical & fs & steps & saved & N & f & r & t' & keys' & g' &
-      Raw & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Back & New & Last & Store & Change).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Raw eq_refl) as [_ Eq].
-  injection Eq as -> ->. destruct r as [v|e];[|discriminate Armed].
-  split;[exact Addr|]. split;[exact Plain|].
-  pose proof (running_below _ _ _ _ _ _ _ _ Back) as Low.
-  assert (Index : indexed t keys) by exact (proj1 (proj1 (proj2 (proj2 (proj2 Table))))).
-  destruct (held_arithmetic op _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows New Last Object Low)
-    as (j & b & x & rs & -> & _ & _ & _ & _ & _ & _ & Read & ChangeField).
-  destruct (ChangeField (RVal (V_wide y)) y eq_refl Wide) as (updated & L & _ & _ & Written & _).
-  destruct (term_container _ _ _ _ _ Last Object) as (base & Root & Scalar).
-  exact (guarded_client i sigma own (at_clock saved f) _ K N f _ _ Back
-    (Prefix N f saved g' t' (referenced_term p g' j) x base L Store Low Root Scalar Read Written)).
+  exact (proj1 (guarded_receiver i R sigma own h k K M c D m cq gq t keys g p q ix seq op y
+    s es out back Mem Addr Plain Table Map Object Rows Key Fit Wide Prefix View Found Run Armed)).
 Qed.
 
-Theorem subscript_borrowed : forall i R tau own h K M c D m cmd s es out back,
+Lemma loan_at : forall R p out back, term_place p ->
+  borrowed R out back /\ receiver out = p -> term_loan R out back.
+Proof. intros * Home [(Addr & Plain & Protected) <-]. exact (conj Addr (conj Plain (conj Protected Home))). Qed.
+
+Theorem subscript_loan : forall i R tau own h K M c D m cmd s es out back,
   let y := at_host i tau own h cmd K in
   let d := (tau,Running cmd K (State M c)) in
   B.observes i y d -> space R = State D m -> NativeCxxLogic.below m D ->
   linked R M c D cmd -> subscript y = true -> locate R y = Some s ->
   body (AtSite s y) es (AtClient out back) -> delivered true (AtClient out back) = true ->
-  borrowed R out back.
+  term_loan R out back.
 Proof.
   intros * View Mem Small Link Sub Found Run Armed.
   unfold y,d in *. clear y d.
@@ -252,7 +285,8 @@ Proof.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - destruct Args;discriminate Sub.
-  - refine (guarded_result i R tau own h cont K M c D m slot tag t keys g p q v seq false y
+  - refine (loan_at R p out back (or_introl eq_refl) _).
+    refine (guarded_receiver i R tau own h cont K M c D m slot tag t keys g p q v seq false y
       s es out back Mem Addr ltac:(unfold ordinary,same_place;apply andb_false_r)
       (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map
       (conj eq_refl (Forall_nil _)) Rows Got Fit FitY _ View Found Run Armed).
@@ -264,7 +298,8 @@ Proof.
         exact Scaled. }
     exact (coefficient_prefix _ N f kind cur env ret K dest scale x y L base Low Root Plain Read Kept FitY Written).
   - pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index v) Pair eq_refl) as Key.
-    refine (guarded_result i R tau own h cont K M c D m slot tag t keys g p q v seq true y
+    refine (loan_at R p out back (or_intror eq_refl) _).
+    refine (guarded_receiver i R tau own h cont K M c D m slot tag t keys g p q v seq true y
       s es out back Mem Addr (terms_not_values (at_cell a))
       (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map
       ltac:(split;[reflexivity|constructor;[eexists;reflexivity|constructor]]) Rows Key Fit FitY _ View Found Run Armed).
@@ -272,4 +307,18 @@ Proof.
     pose proof (S.retained_donor _ _ _ _ _ _ _ _ _ _ _ _ Store Apart Pair) as Kept.
     pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide y) Kept eq_refl) as Coeff.
     exact (difference_prefix _ N f a env donor kind cur ret K dest x y L base Low Root Plain Read Coeff FitY Written).
+Qed.
+
+Theorem subscript_borrowed : forall i R tau own h K M c D m cmd s es out back,
+  let y := at_host i tau own h cmd K in
+  let d := (tau,Running cmd K (State M c)) in
+  B.observes i y d -> space R = State D m -> NativeCxxLogic.below m D ->
+  linked R M c D cmd -> subscript y = true -> locate R y = Some s ->
+  body (AtSite s y) es (AtClient out back) -> delivered true (AtClient out back) = true ->
+  borrowed R out back.
+Proof.
+  intros * View Mem Small Link Sub Found Run Armed.
+  destruct (subscript_loan i R tau own h K M c D m cmd s es out back View Mem Small Link
+    Sub Found Run Armed) as (Addr & Plain & Guard & _).
+  exact (conj Addr (conj Plain Guard)).
 Qed.

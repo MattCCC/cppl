@@ -26,13 +26,13 @@ Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSour
 
 Definition promised R b x :=
   forall fs t q, body x fs (AtClient t q) ->
-  delivered b (AtClient t q) = true -> borrowed R t q.
+  delivered b (AtClient t q) = true -> term_loan R t q.
 
 Definition secured R active :=
   let '(b,x) := active in
   match x with
   | AtClient s p => b = true ->
-      borrowed R s p /\ memory (node_store s) = memory (space R)
+      term_loan R s p /\ memory (node_store s) = memory (space R)
   | _ => promised R b x
   end.
 
@@ -86,7 +86,7 @@ Proof.
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (space (fst u)) as [D m] eqn:Heap.
   cbn [memory next] in Link. rewrite Sub in Armed.
-  exact (subscript_borrowed i (fst u) tau own h K M c D m _ s fs t q Base Heap Small Link Sub Site Path Armed).
+  exact (subscript_loan i (fst u) tau own h K M c D m _ s fs t q Base Heap Small Link Sub Site Path Armed).
 Qed.
 
 Lemma promised_at_call : owned_receivers -> forall i sigma, ready i ->
@@ -139,14 +139,14 @@ Proof.
       destruct (A.outside_move _ _ _ _ _ _ Off Loan) as (site & q & -> & Move).
       cbn [fst A.active loan_step] in Loan. rewrite Off,Move in Loan.
       destruct b.
-      * destruct (Guard eq_refl) as [(Addr & Plain & Protected) Space].
+      * destruct (Guard eq_refl) as [(Addr & Plain & Protected & Home) Space].
         destruct (guard_move _ _ _ Protected Move) as [(l & x & ->)|[Idle Tail]].
         -- destruct (write_through _ _ _) as [updated|];[|discriminate]. injection Loan as <- <-.
            intros Bad. discriminate.
         -- destruct (passive_client _ _ p _ _ _ Full Idle) as [Prep Still].
            rewrite Prep in Do. injection Do as <-.
            destruct j;try contradiction;injection Loan as <- <-;
-             cbn [fst A.active commit];rewrite Still;intro;exact (conj (conj Addr (conj Plain Tail)) Space).
+             cbn [fst A.active commit];rewrite Still;intro;exact (conj (conj Addr (conj Plain (conj Tail Home))) Space).
       * injection Loan as <- <-. intros Bad. discriminate.
 Qed.
 
