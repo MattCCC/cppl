@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildVectorCall.
+Print Assumptions NativeUnrTableBuildVectorCall.vector_lookup
+  NativeUnrTableBuildVectorCall.vector_invoked.
