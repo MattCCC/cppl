@@ -6,7 +6,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxSemantics Nati
   NativeUnrTableMachine NativeUnrTableProjection NativeUnrTablePickedHost NativeUnrTablePicks NativeUnrTableRangeSteps NativeUnrTableLoan
   NativeUnrTableTree NativeUnrTableStored NativeUnrSpecialSource NativeUnrTableStorage.
 From CppL Require NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferSource NativeUnrBufferClosed
-  NativeUnrTableValuesDispatch NativeUnrTableEndpoint NativeUnrTablePosted.
+  NativeCxxLogic NativeUnrTableMembers NativeUnrTableSubtractCopy NativeUnrTableSubtractText
+  NativeUnrTableCopyRun NativeUnrTableValuesDispatch NativeUnrTableEndpoint NativeUnrTablePosted.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -74,7 +75,108 @@ Definition commit (r : heap) (v : P.point) e (w : P.point) :=
     | _,_ => client_event r p e end
   | _,_ => r end.
 
-Definition point := (heap * P.point)%type.
+(* A reference read and a copy are different source operations.
+   Remember the lvalue for exactly one transition. The physical
+   constructor consumes its allocation decisions at Acquire. *)
+Fixpoint expression_load p v :=
+  match v with
+  | VExp _ _ true w | VOpt _ (Some w) => expression_load (extend 0 p PSome) w
+  | VObj c [(_,VMap _ _ _ _);(_,VInt _ x)] =>
+    if Pos.eqb c C_Expression then Some (p,x) else None
+  | _ => None end.
+Definition saved_load (v : P.point) :=
+  match snd (A.active (fst v)) with
+  | AtClient _ p =>
+    match snd (snd p) with
+    | H.PRunning (Load l _) _ own h =>
+      match fetch (memory (store_view own h)) l with
+      | Some a => expression_load l a
+      | None => None end
+    | _ => None end
+  | _ => None end.
+
+Definition copying_from (r : heap) (src : state) :=
+  HStore (State [] (next src)) src (space r) (calls r) (claims r).
+
+Definition source_spot (r : heap) (src : state) p x : option (hstore * spot) :=
+  match addresses r (NativeCxxValue.member p F_terms) with
+  | Some q =>
+    match read_table (memory (space r)) q with
+    | Some t =>
+      match assign false (memory src) p (expression_at t x) with
+      | Some M => Some (copying_from r (State M (next src)),Auto p)
+      | None => None end
+    | None => None end
+  | None =>
+    match p with
+    | Place a (Some _) [PField f; PRow j; PField side] =>
+      if Pos.eqb f F_values_ && Pos.eqb side s_second then
+        match addresses r (field a f) with
+        | Some q =>
+          match read_table (memory (space r)) q with
+          | Some t =>
+            match nth_error (cells t) j with
+            | Some b => Some (copying_from r src,NativeUnrTableMembers.mapped_spot b)
+            | None => None end
+          | None => None end
+        | None => None end
+      else None
+    | _ => None end
+  end.
+
+Definition store := (heap * option (place * Z))%type.
+Definition copying (u : store) (v : P.point) :=
+  match snd u,snd (A.active (fst v)) with
+  | Some (l,x),AtClient _ p =>
+    match snd (snd p) with
+    | H.PRunning (Acquire ds _) _ own h => Some (fst p,store_view own h,l,x,ds)
+    | _ => None end
+  | _,_ => None end.
+Definition prepare (u : store) (v : P.point) :=
+  match copying u v with
+  | None => Some (fst u)
+  | Some (E,src,p,x,_) =>
+    match source_spot (fst u) src p x with
+    | Some (h,l) => NativeUnrTableCopyRun.copied E (fst u) h l
+    | None => None end
+  end.
+
+Definition donor_at r src p x ds := exists h l t rs,
+  source_spot r src p x = Some (h,l) /\ blocks h = space r /\ next (client h) = next src /\
+  spot_fetch h l = Some (expression_at t x) /\ holds_terms (memory (space r)) t rs /\
+  NativeCxxLogic.below (next (space r)) (memory (space r)) /\
+  owns_storage (enc_expression rs x) = true /\ ds = copy_needs (enc_expression rs x).
+Definition supplied_copy u v :=
+  forall E src p x ds, copying u v = Some (E,src,p,x,ds) -> donor_at (fst u) src p x ds.
+
+Lemma prepared_copy : forall u v E src p x ds,
+  copying u v = Some (E,src,p,x,ds) -> donor_at (fst u) src p x ds ->
+  exists h l t rs y after,
+    prepare u v = Some after /\ source_spot (fst u) src p x = Some (h,l) /\
+    NativeUnrTableSubtractCopy.copied_to E h l t rs x y /\
+    NativeUnrTableSubtractText.copy_questions (next (client h)) rs x = [(next src,0,ds)] /\
+    NativeUnrTableSubtractText.copy_refusal E (next (client h)) rs x = serve E (next src) 0 ds /\
+    NativeUnrTableSubtractText.copied_clock (next (client h)) rs x = S (next src).
+Proof.
+  intros * Active (h & l & t & rs & Spot & Blocks & Clock & Read & Held & Low & Own & ->).
+  rewrite <- Blocks in Held,Low.
+  destruct (NativeUnrTableCopyRun.carried_copy E (fst u) h l t rs x Read Held Low)
+    as (y & after & Exec & Took & _).
+  exists h,l,t,rs,y,after. unfold prepare. rewrite Active,Spot,Took.
+  split;[reflexivity|]. split;[reflexivity|]. split;[exact Exec|].
+  unfold NativeUnrTableSubtractText.copy_questions,NativeUnrTableSubtractText.copy_refusal,
+    NativeUnrTableSubtractText.copied_clock. now rewrite Own,Clock.
+Qed.
+
+Lemma prepared : forall u v, supplied_copy u v -> exists t, prepare u v = Some t.
+Proof.
+  intros u v Have. destruct (copying u v) as [[[[[E src] p] x] ds]|] eqn:Call.
+  - destruct (prepared_copy _ _ _ _ _ _ _ Call (Have _ _ _ _ _ Call))
+      as (h & l & t & rs & y & after & Ok & _). now exists after.
+  - unfold prepare. rewrite Call. eauto.
+Qed.
+
+Definition point := (store * P.point)%type.
 Definition launch s p : P.point := (A.outside false s p,0).
 Definition calling (v : P.point) :=
   match v with
@@ -86,14 +188,17 @@ Definition select (r : heap) (v : P.point) :=
   | Some p => option_map (fun s => launch s p) (locate r p) end.
 Definition stepP (y : point) :=
   let '(r,v) := y in
-  match select r v with
+  match select (fst r) v with
   | Some a =>
     match P.stepP a with
-    | Some (e,w) => Some (e,(commit r a e w,w))
+    | Some (e,w) =>
+      match prepare r v with
+      | Some t => Some (e,((commit t a e w,saved_load a),w))
+      | None => None end
     | None => None end
   | None => None end.
 Definition initial i sigma : point :=
-  (empty,launch (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) (B.initial i sigma)).
+  ((empty,None),launch (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) (B.initial i sigma)).
 Local Abbreviation runs := (walk (bool * segment)%type event loan_step).
 Definition repaid x := fst x = true -> exists es z, runs x es (false,z).
 Definition returns_loan s p := subscript p = true ->
@@ -119,7 +224,7 @@ Definition writable (v : P.point) :=
 Definition covered := forall i sigma, ready i -> forall pi es r v d,
   walk point event stepP (initial i sigma) es (r,v) ->
   reaches drawing reply event count (stepping i) pi (begun i sigma) d ->
-  P.observes i v d -> launchable i r v d.
+  P.observes i v d -> launchable i (fst r) v d /\ supplied_copy r v.
 
 Lemma called : forall v p, calling v = Some p ->
   exists b s a rs u, v = (A.Point (b,AtClient s p) a rs u,0) /\ at_table p = true.
@@ -136,16 +241,16 @@ Proof.
 Qed.
 
 Lemma picked : forall r v e t w, stepP (r,v) = Some (e,(t,w)) ->
-  exists a, select r v = Some a /\ P.stepP a = Some (e,w).
+  exists a, select (fst r) v = Some a /\ P.stepP a = Some (e,w).
 Proof.
   intros * Step. unfold stepP in Step.
-  destruct (select r v) as [a|] eqn:At;[|discriminate].
+  destruct (select (fst r) v) as [a|] eqn:At;[|discriminate].
   destruct (P.stepP a) as [[j x]|] eqn:One;[|discriminate].
-  injection Step as -> _ ->. exists a. auto.
+  destruct (prepare r v);[|discriminate]. injection Step as -> _ ->. exists a. auto.
 Qed.
 
 Lemma simulated : forall i r v d e t w,
-  P.observes i v d -> stepP (r,v) = Some (e,(t,w)) -> launchable i r v d ->
+  P.observes i v d -> stepP (r,v) = Some (e,(t,w)) -> launchable i (fst r) v d ->
   P.simulated i v d e w.
 Proof.
   intros * View Step Can.
@@ -164,9 +269,9 @@ Proof.
 Qed.
 
 Lemma stops_exit : forall i r v d, P.observes i v d -> stepP (r,v) = None ->
-  launchable i r v d -> writable v -> exists o, exitP (r,v) = Some o.
+  launchable i (fst r) v d -> (exists t, prepare r v = Some t) -> writable v -> exists o, exitP (r,v) = Some o.
 Proof.
-  intros * View Stop Can Write. unfold stepP,select in Stop.
+  intros * View Stop Can [new Good] Write. unfold stepP,select in Stop. rewrite Good in Stop.
   destruct (calling v) as [p|] eqn:Call.
   - destruct (Can p Call) as (s & Found & (j & z & Start & _) & _).
     rewrite Found in Stop. cbn [option_map] in Stop. rewrite Start in Stop. discriminate.
@@ -179,7 +284,7 @@ Lemma final : forall y o, exitP y = Some o -> stepP y = None.
 Proof.
   intros [r v] o Exit. unfold stepP,select.
   destruct (calling v) as [p|] eqn:Call.
-  - destruct (locate r p) as [s|];[|reflexivity].
+  - destruct (locate (fst r) p) as [s|];[|reflexivity].
     cbn [option_map]. destruct (called _ _ Call) as (b & t & a & rs & u & -> & _).
     rewrite (P.final (launch s p) o Exit). reflexivity.
   - rewrite (P.final v o Exit). reflexivity.
@@ -197,7 +302,7 @@ Proof.
   destruct (picked _ _ _ _ _ Step) as (a & Chosen & One).
   eapply P.record_step;[|exact One].
   unfold select in Chosen. destruct (calling v) as [p|] eqn:Call.
-  - destruct (locate r p) as [s|];[|discriminate]. injection Chosen as <-.
+  - destruct (locate (fst r) p) as [s|];[|discriminate]. injection Chosen as <-.
     destruct (called _ _ Call) as (b & old & c & rs & u & -> & _).
     split;[intros j Empty;contradiction|]. exact (conj eq_refl (proj2 (proj2 Past))).
   - injection Chosen as <-. exact Past.
@@ -216,7 +321,7 @@ Proof.
 Qed.
 
 Lemma below_ends : well_founded below.
-Proof. exact (wf_inverse_image _ _ P.below (@snd heap P.point) P.below_ends). Qed.
+Proof. exact (wf_inverse_image _ _ P.below (@snd store P.point) P.below_ends). Qed.
 
 Lemma stored_reference : forall v, repaid (A.active (fst v)) -> writable v.
 Proof.
@@ -252,7 +357,7 @@ Proof.
 Qed.
 
 Lemma carry_loan : forall i r v d e t w,
-  observes i (r,v) d -> stepP (r,v) = Some (e,(t,w)) -> launchable i r v d ->
+  observes i (r,v) d -> stepP (r,v) = Some (e,(t,w)) -> launchable i (fst r) v d ->
   repaid (A.active (fst w)).
 Proof.
   intros * [View Released] Step Can. destruct (picked _ _ _ _ _ Step) as (a & Chosen & One).
@@ -284,7 +389,8 @@ Proof.
 Qed.
 (* A launch has to justify its actual receiver. For operator[] it also
    supplies the continuation through the assignment or unwind. The
-   write-through property for all later prefixes then follows by induction. *)
+   write-through property for all later prefixes then follows by induction.
+   At a copy the donor must be available to the actual constructor. *)
 Theorem from_coverage : covered -> m7 host.
 Proof.
   intro Cover.
@@ -296,7 +402,7 @@ Proof.
     record_step (fun i pi y es e z d fs _ x Rec Sn St R _ => reflected i pi y es e z d fs x Rec Sn St R)
     plain_fit plain_fit).
   - intros i sigma Ready pi es [r v] d e [t w] Run Past View Step.
-    pose proof (Cover i sigma Ready pi es r v d Run Past (proj1 View)) as Can.
+    destruct (Cover i sigma Ready pi es r v d Run Past (proj1 View)) as [Can _].
     pose proof (carry_loan i r v d e t w View Step Can) as Paid.
     destruct (simulated _ _ _ _ _ _ _ (proj1 View) Step Can)
       as [Bad|[[End Less]|(fs & d' & More & Text & Back & Same)]].
@@ -305,6 +411,7 @@ Proof.
     + right. right. exists fs,d'. exact (conj More (conj Text (conj (conj Back Paid) Same))).
   - intros i sigma Owed Fit. split;[apply P.first;assumption|intros Bad;discriminate].
   - intros i sigma pi es [r v] d Ready Run View Past Stop.
-    exact (stops_exit _ _ _ _ (proj1 View) Stop (Cover i sigma Ready pi es r v d Run Past (proj1 View))
+    destruct (Cover i sigma Ready pi es r v d Run Past (proj1 View)) as [Can Good].
+    exact (stops_exit _ _ _ _ (proj1 View) Stop Can (prepared _ _ Good)
       (stored_reference v (proj2 View))).
 Qed.
