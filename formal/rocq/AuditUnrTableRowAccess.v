@@ -1,7 +1,13 @@
 From CppL Require NativeUnrTableRowAccess.
-Print Assumptions NativeUnrTableRowAccess.indexed_reply
+Print Assumptions NativeUnrTableRowAccess.write_term_row
+  NativeUnrTableRowAccess.loan_recorded
+  NativeUnrTableRowAccess.term_rows
+  NativeUnrTableRowAccess.indexed_reply
   NativeUnrTableRowAccess.indexed_table
+  NativeUnrTableRowAccess.indexed_order
   NativeUnrTableRowAccess.indexed_terms
+  NativeUnrTableRowAccess.indexed_coefficients
+  NativeUnrTableRowAccess.adjust_at_receiver
   NativeUnrTableRowAccess.use_index
   NativeUnrTableRowAccess.expression_table
   NativeUnrTableRowAccess.save_at_receiver

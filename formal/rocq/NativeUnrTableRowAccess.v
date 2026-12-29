@@ -1,4 +1,4 @@
-From Stdlib Require Import List Arith Bool ZArith Lia.
+From Stdlib Require Import List String Arith Bool ZArith Lia.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxLogic NativeCxxHeapLogic NativeCxxSemantics NativeCxxMachine NativeCxxPlatform
   NativeKernelProgram NativeKernelLinearState NativeKernelEncoding NativeKernelObjects NativeKernelOrderedTable
   NativeKernelOrderedTableRotate NativeUnrTarget
@@ -12,11 +12,16 @@ From CppL Require Import NativeUnrTableAlive NativeUnrTableOwnership NativeUnrTa
 From CppL Require Import NativeUnrTableCompared NativeUnrTableHeaderFrame NativeUnrTableCopyFrame
   NativeUnrTableStored NativeUnrTableDonors NativeUnrTableCopyReceipt NativeUnrTableAddressPath NativeUnrTableReclamation
   NativeUnrTableRegionUpdate NativeUnrTableSecured NativeUnrTableTermRegions NativeUnrTableNaturalInsert.
+From CppL Require Import NativeCxxSyntax NativeCxxParser NativeUnrTableCoefficients
+  NativeArithmeticCertificate NativeKernelCertificate.
+From CppL Require NativeUnrTableSubtractLoop.
 From CppL Require Import NativeUnrTableRevisit.
-From CppL Require NativeUnrTablePathCoverage NativeKernelLinear.
+From CppL Require NativeUnrTablePathCoverage NativeKernelLinear NativeUnrTableRecorded.
+From CppL Require Import NativeUnrTableSubtractDispatch NativeUnrTableSubtractBridge NativeUnrTableSubtractCalls.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCacheRegions NativeKernelLinearValues.
 From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrSource.
 Import ListNotations.
+Local Open Scope string_scope.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 Local Abbreviation actual i := (allocator (environment i)).
@@ -30,48 +35,170 @@ Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSour
 Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
 Local Abbreviation store R := (memory (space R)).
 
-Lemma indexed_reply : forall i R tau own h K M c D m id p q args k ix site es out back,
+(* The intervening client instructions may allocate temporaries. Use
+   the actual write-through, with the update on the returned map checked
+   separately from any unrelated locals. *)
+Definition row_finish id p returned back out N :=
+  (out = returned /\ N = response_memory back) \/
+  (id = 138%positive /\ exists g j value before after,
+    loan_step (true,AtClient returned before) =
+      Some (ChangeCell false (referenced_term p g j) value,(false,AtClient out after)) /\
+    assign false (response_memory back) (referenced_term p g j) value = Some N).
+
+Lemma write_term_row : forall p A full slot tag t keys g M c g' j v out N,
+  natural_table T_terms full slot tag t keys ->
+  map_at T_terms (rows t) g (State M c) p -> own_object p ->
+  write_through (loan_site p slot A full) (referenced_term p g' j) v = Some out ->
+  assign false M (referenced_term p g' j) v = Some N ->
+  exists tree, table_in (memory (node_store out)) slot tag tree /\
+    keyed_by tree keys /\ fetch N p = Some (map_value T_terms (rows tree)).
+Proof.
+  intros * Table Map Object Write Assigned.
+  assert (Eq : g' = g).
+  { destruct Map as (base & Here & _). cbn [memory] in Here.
+    unfold assign,current in Assigned.
+    cbn [version root referenced_term NativeCxxValue.member row_at stamped] in Assigned.
+    rewrite Here in Assigned. cbn [generation] in Assigned.
+    destruct (Nat.eqb g' g) eqn:Now;[now apply Nat.eqb_eq|discriminate]. }
+  subst g'.
+  pose proof (proj1 (proj2 (proj2 Table))) as Stored.
+  assert (Hit : exists n, nth_error (cells t) j = Some n).
+  { unfold write_through in Write. cbn [loan_site receiver] in Write.
+    assert (Path : NativeCxxValue.path (referenced_term p g j) =
+       NativeCxxValue.path p ++ [PRow j;PField s_second]).
+    { unfold referenced_term,NativeCxxValue.member,row_at,stamped. cbn [NativeCxxValue.path].
+      now rewrite <- app_assoc. }
+    rewrite Path,skipn_app,skipn_all,Nat.sub_diag in Write.
+    change (version (referenced_term p g j)) with (Some g) in Write.
+    cbn [skipn app] in Write.
+    rewrite (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl) in Write.
+    cbn [loan_site node_store NativeUnrTableProjection.slot] in Write.
+    rewrite (read_table_exact _ _ _ _ Stored) in Write.
+    destruct (nth_error (cells t) j);[now eexists|discriminate]. }
+  destruct Hit as [n At].
+  destruct (mapped_write_agrees _ _ _ _ _ _ _ _ _ _ _ v Table Map Object At)
+    as (updated & post & Physical & _ & _ & (_ & _ & After & Sorted & _) & _ & Logical & Reach).
+  rewrite (write_through_exact p slot A full tag t j n g v updated Stored At Physical) in Write.
+  injection Write as <-. unfold referenced_term in Assigned. cbn [memory] in Logical.
+  rewrite Logical in Assigned. injection Assigned as <-.
+  exists (remapped n v t). exact (conj After (conj Sorted (map_fetch _ _ _ _ _ Reach))).
+Qed.
+
+Lemma loan_recorded : forall returned before out after p v,
+  loan_step (true,AtClient returned before) = Some (ChangeCell false p v,(false,AtClient out after)) ->
+  write_through returned p v = Some out.
+Proof.
+  intros * Step. cbn [loan_step] in Step.
+  destruct (at_table before) eqn:Call.
+  - cbn [segment_step] in Step. destruct (launch_site _ _) as [[[e wait] body]|];[|discriminate].
+    destruct (context_at _ _),(NativeUnrTableQuestions.table_clock body);discriminate.
+  - destruct (B.stepP before) as [[e q]|];[|discriminate].
+    destruct e;try discriminate. destruct b;[discriminate|].
+    destruct (write_through _ _ _) as [site|] eqn:Write;[|discriminate].
+    injection Step as <- <- <- <-. exact Write.
+Qed.
+
+Lemma term_rows : forall i R tau own h K M c D m p q ix k site es returned back out N
+    erase slot tag t keys g,
+  let cmd := Invoke (term_id erase) [RLoc p;RLoc q] k in
+  let y := at_host i tau own h cmd K in
+  space R = State D m -> NativeCxxLogic.below m D ->
+  B.observes i y (tau,Running cmd K (State M c)) -> addresses R p = Some slot ->
+  table_in D slot tag t -> keyed_by t keys -> map_at T_terms (rows t) g (State M c) p ->
+  own_object p -> fetch M q = Some (V_index ix) -> fits_index ix ->
+  (erase = true -> rows_inert (actual i) t) -> locate R y = Some site ->
+  body (AtSite site y) es (AtClient returned back) ->
+  row_finish (term_id erase) p returned back out N ->
+  exists slot tag t keys T, addresses R p = Some slot /\
+    table_in (memory (node_store out)) slot tag t /\ keyed_by t keys /\
+    fetch N p = Some (map_value T (rows t)).
+Proof.
+  intros * Mem Small View Addr Table Keys Map Object Read Fit Inert Found Run Done.
+  assert (Client : B.client_at i y (tau,Running cmd K (State M c))).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  pose proof (located_at R (actual i) tau own h (term_id erase) [RLoc p;RLoc q] k K
+    p slot site ltac:(destruct erase;reflexivity) Addr Found) as Site.
+  rewrite Site,Mem in Run.
+  destruct (term_segment i tau (local_store site) tau own h k K M c D m (calls R) (claims R)
+    slot tag t keys g p q ix erase (conj eq_refl (conj eq_refl (conj Table (conj Keys Small))))
+    Map Object Read Fit Inert Client)
+    as (full & physical & fs & steps & saved & M' & f & r & tree & keys' & g' &
+      Raw & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Back & New & Last & _).
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Run eq_refl _ _ Raw eq_refl) as [_ Eq].
+  injection Eq as -> ->.
+  assert (Seen : response_memory (response_point (actual i) tau own
+    (NativeUnrTableCallbacks.at_clock saved f) k K r 0) = M').
+  { destruct Back as [[_ See] _]. destruct r;inversion See;reflexivity. }
+  destruct Done as [[-> ->]|(_ & stamp & j & value & before & after & Loan & Assigned)].
+  - rewrite Seen. exists slot,tag,tree,keys',T_terms.
+    destruct New as (_ & _ & Table' & Sorted & _).
+    exact (conj Addr (conj Table' (conj Sorted (map_fetch _ _ _ _ _ Last)))).
+  - rewrite Seen in Assigned.
+    destruct (write_term_row p (local_store site) full slot tag tree keys' g' M' f stamp j value out N
+      New Last Object (loan_recorded _ _ _ _ _ _ Loan) Assigned) as (updated & Table' & Sorted & Read').
+    exists slot,tag,updated,keys',T_terms. exact (conj Addr (conj Table' (conj Sorted Read'))).
+Qed.
+
+Lemma indexed_reply : forall i R tau own h K M c D m id p q args k ix site es returned back out N,
   let cmd := Invoke id (inserting p q args) k in
   let y := at_host i tau own h cmd K in
   owned_heap R -> space R = State D m -> NativeCxxLogic.below m D ->
   B.observes i y (tau,Running cmd K (State M c)) ->
-  NativeUnrTableCacheRegions.empty_cache M cmd -> linked R M c D cmd -> putting cmd = true ->
+  (putting cmd = true -> NativeUnrTableCacheRegions.empty_cache M cmd) -> linked R M c D cmd -> mutates cmd = true ->
   fetch M q = Some (V_index ix) -> locate R y = Some site ->
-  body (AtSite site y) es (AtClient out back) ->
+  body (AtSite site y) es (AtClient returned back) -> row_finish id p returned back out N ->
   exists slot tag t keys T, addresses R p = Some slot /\
     table_in (memory (node_store out)) slot tag t /\ keyed_by t keys /\
-    fetch (response_memory back) p = Some (map_value T (rows t)).
+    fetch N p = Some (map_value T (rows t)).
 Proof.
-  intros * Own Mem Small View Cache Link Put Get Found Run.
+  intros * Own Mem Small View Cache Link Put Get Found Run Done.
   remember cmd as op eqn:Eq in Link,Put.
   destruct Link as
     [ | | | |T slot tag t keys g l r j id' args' raw z k' Addr Order Key Tabled Keys Map Object Got Fit Args Coerce
     | | |a ds L G budget st rs slot tag t w sign v u m' g x te seq limit k' q' tg Addr Terms
         Physical Builder Room Bound Table Kept Map Fit Key Expr Held
-    | | | ];try discriminate Eq;try discriminate Put.
+    |slot tag t keys g l r j seq k' Addr Table Keys Map Object Read Fit Rows
+    |slot tag t keys g seq a env r scale kind cur ret v' y' acc l scope cont Addr Table Keys Map Rows Tab Bind Std Apart Read Fit Scaled FitY
+    |slot tag t keys g seq a env donor kind cur ret v' y' l r cont Addr Table Keys Map Rows Apart Pair Fit FitY];
+    try discriminate Eq;try discriminate Put.
   - unfold cmd,inserting in Eq. injection Eq as -> -> -> -> ->.
     assert (Stored : table_in (store R) slot tag t) by (rewrite Mem;exact Tabled).
+    specialize (Cache ltac:(destruct Args;reflexivity)).
     pose proof (NativeUnrTableCacheRegions.numeric_ordinary _ _ _ _ _ _ _ _ _ _ Own Addr Stored Keys Map Order Cache) as Plain.
-    destruct (numeric_return i R tau own h k K M c D m T slot tag t keys g p q j id args raw z site es out back
+    destruct Done as [[-> ->]|[Eq _]].
+    2: { destruct Args;discriminate. }
+    destruct (numeric_return i R tau own h k K M c D m T slot tag t keys g p q j id args raw z site es returned back
       Own Mem Addr Plain ltac:(rewrite Mem;exact (conj Order (conj Key (conj Tabled (conj Keys Small))))) Map Object Got Fit Args Coerce
       View Found Run) as [_ (tree & ns & After & Sorted & At)].
     exists slot,tag,tree,ns,T. exact (conj Addr (conj After (conj Sorted At))).
   - unfold cmd,inserting in Eq. injection Eq as _ _ <- _ _. rewrite Key in Get. discriminate.
+  - unfold cmd,inserting in Eq. injection Eq as <- <- <- <- <-.
+    exact (term_rows i R tau own h K M c D m l r j k' site es returned back out N true slot tag t keys g
+      Mem Small View Addr Table Keys Map Object Read Fit (fun _ => terms_inert _ _ _ Rows) Found Run Done).
+  - unfold cmd,inserting in Eq. injection Eq as <- <- <- <- <-.
+    exact (term_rows i R tau own h K M c D m l r v' cont site es returned back out N false slot tag t keys g
+      Mem Small View Addr Table Keys Map (conj eq_refl (Forall_nil _)) Read Fit ltac:(discriminate) Found Run Done).
+  - unfold cmd,inserting in Eq. injection Eq as <- <- <- <- <-.
+    pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index v') Pair eq_refl) as Read.
+    exact (term_rows i R tau own h K M c D m l r v' cont site es returned back out N false slot tag t keys g
+      Mem Small View Addr Table Keys Map
+      ltac:(split;[reflexivity|constructor;[eexists;reflexivity|constructor]]) Read Fit ltac:(discriminate) Found Run Done).
 Qed.
 
 Definition indexed_source i sigma n R s p T rs :=
   ((rs = [] /\ known_read i sigma n R s p) \/
-  exists prefix u v tau own h K id key ix args k site fs returned back pre x es z,
+  exists prefix u v tau own h K id key ix args k site fs returned back after N pre x es z,
     let cmd := Invoke id (inserting p key args) k in
     let start := at_host i tau own h cmd K in
     List.length prefix < n /\ runs (initial i sigma) prefix (u,v) /\ calling v = Some start /\
-    putting cmd = true /\ fetch (memory (src own h)) key = Some (V_index ix) /\
+    mutates cmd = true /\ fetch (memory (src own h)) key = Some (V_index ix) /\
     locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned back) /\
+    row_finish id p returned back after N /\
     List.length pre + List.length es <= n /\
-    runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) returned /\
+    runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) after /\
     runs x es z /\ fst (fst z) = R /\
     (forall q, addresses (fst u) p = Some q -> passes_table p q x es) /\
-    fetch (response_memory back) p = Some (map_value T rs)).
+    fetch N p = Some (map_value T rs)).
 
 Definition indexed_history i sigma n R s p T rs :=
   fetch (memory s) p = Some (map_value T rs) /\ indexed_source i sigma n R s p T rs.
@@ -92,17 +219,17 @@ Proof.
     exists slot,tag,Leaf,[],gen. split;[exact Addr|]. split;[exact Table|].
     split;[repeat split;constructor|exact (conj Map eq_refl)]. }
   destruct From as (prefix & u & v & tau & own & h & K & id & key & ix & args & k & site & fs &
-    returned & back & pre & x & es & z & Lt & Run & Call & Put & Key & Site & Path & Bound & Prefix &
+    returned & back & after & N & pre & x & es & z & Lt & Run & Call & Put & Key & Site & Path & Done & Bound & Prefix &
     Saved & Walk & <- & Safe & Response).
   destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
     as (pi & Past & Base & Owned & Link).
   pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past Base
-    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Link Put) as Typed.
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Owned Link) as Typed.
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (src own h) as [M c] eqn:Start.
   destruct (space (fst u)) as [D m] eqn:Heap.
-  destruct (indexed_reply i (fst u) tau own h K M c D m id p key args k ix site fs returned back
-    Owned Heap Small Base Typed Link Put Key Site Path) as
+  destruct (indexed_reply i (fst u) tau own h K M c D m id p key args k ix site fs returned back after N
+    Owned Heap Small Base Typed Link Put Key Site Path Done) as
     (slot & tag & t & keys & T & Addr & Table & Sorted & At).
   rewrite Response in At. unfold map_value in At. injection At as _ _ _ ->.
   assert (Begin : addresses (fst (fst x)) p = Some slot) by (rewrite Saved;exact Addr).
@@ -112,18 +239,80 @@ Proof.
   exists slot,tag,t,keys,gen. exact (conj Next (conj Held (conj Sorted (conj Map eq_refl)))).
 Qed.
 
-Lemma indexed_terms : forall M q tag t keys rs,
-  table_in M q tag t -> keyed_by t keys ->
-  rows t = enc_terms rs -> rows_fit rs -> holds_terms M t rs.
+Lemma indexed_order : forall t keys rs,
+  keyed_by t keys -> rows t = enc_terms rs -> LinearCanonical.increasing rs.
 Proof.
-  intros * (_ & Nodes & _ & Height & Balanced) (Keys & Sorted & _) Rows Fit.
-  split;[exact Nodes|]. split;[exact Height|]. split;[exact Balanced|].
-  split;[exact Rows|]. split;[exact Fit|].
+  intros * (Keys & Sorted & _) Rows.
   pose proof (indexed_rise _ _ Keys Sorted) as Rise. rewrite Rows in Rise.
   exact (proj2 (sorted_mapped _ _ (fun r : nat * Z => (V_index (fst r),V_wide (snd r)))
     (fun a b => fst a < fst b)
     (fun a b => (NativeUnrTableRank.key_of a < NativeUnrTableRank.key_of b)%Z) rs
     (fun a b => Nat2Z.inj_lt _ _)) Rise).
+Qed.
+
+Lemma indexed_terms : forall M q tag t keys rs,
+  table_in M q tag t -> keyed_by t keys ->
+  rows t = enc_terms rs -> rows_fit rs -> holds_terms M t rs.
+Proof.
+  intros * (_ & Nodes & _ & Height & Balanced) Keys Rows Fit.
+  split;[exact Nodes|]. split;[exact Height|]. split;[exact Balanced|].
+  split;[exact Rows|]. split;[exact Fit|].
+  exact (indexed_order _ _ _ Keys Rows).
+Qed.
+
+Lemma indexed_coefficients : forall t keys rs,
+  keyed_by t keys -> rows t = enc_terms rs -> tabulates rs rs.
+Proof.
+  intros * Keys Rows. pose proof (indexed_order _ _ _ Keys Rows) as Sorted.
+  split;[exact Sorted|]. clear -Sorted.
+  assert (Unique : NoDup (map fst rs)).
+  { induction Sorted as [|[a x] tail Order IH Larger].
+    - constructor.
+    - constructor;[|exact IH]. intro Bad. apply in_map_iff in Bad as (entry & Same & Here).
+      rewrite Forall_forall in Larger. specialize (Larger entry Here). lia. }
+  split;[exact Unique|]. intros v z. split.
+  - intro Here. split;[exact (in_map fst _ _ Here)|].
+    clear Sorted. induction rs as [|[u w] tail IH];[contradiction|].
+    inversion Unique as [|? ? Fresh Rest];subst.
+    cbn [coeff_at]. destruct Here as [Eq|Here].
+    + injection Eq as -> ->. now rewrite Nat.eqb_refl.
+    + destruct (Nat.eqb_spec u v) as [->|Other].
+      * exfalso. apply Fresh. exact (in_map fst _ _ Here).
+      * exact (IH Rest Here).
+  - intros [Here <-]. exact (coeff_at_in _ _ Here).
+Qed.
+
+Definition adjusting s cmd p T rs :=
+  T = T_terms /\ exists seq, rs = enc_terms seq /\
+    ((exists a env q scale kind cur ret v y,
+      let scope := with_scaled env scale in
+      let cont := after_coefficient kind cur scope (fun _ => NativeUnrLibrary.done CNext) ret in
+      p = at_cell a /\ cmd = Invoke 138 [RLoc p;RLoc q] cont /\
+      coefficient_bindings scope p q /\ assoc "std::unexpected" env = None /\ root scale <> a /\
+      fetch (memory s) q = Some (V_index v) /\ fits_index v /\
+      fetch (memory s) scale = Some (V_wide y) /\ NativeKernelObjects.fits_wide y) \/
+     exists a env donor kind cur ret v y,
+      let q := NativeUnrTableSubtractLoop.variable_field donor in
+      let cont := NativeUnrTableSubtractLoop.after_subscript a env donor kind cur ret in
+      p = NativeUnrTableSubtractLoop.result_terms a /\ cmd = Invoke 138 [RLoc p;RLoc q] cont /\
+      root donor <> a /\ fetch (memory s) donor = Some (VPair (V_index v) (V_wide y)) /\
+      fits_index v /\ NativeKernelObjects.fits_wide y).
+
+Lemma adjust_at_receiver : forall i R s p T rs cmd slot tag t keys g,
+  addresses R p = Some slot -> table_in (store R) slot tag t -> keyed_by t keys ->
+  map_at T (rows t) g s p -> rows t = rs -> adjusting s cmd p T rs ->
+  local_attachment i R cmd s.
+Proof.
+  intros * Addr Table Keys Map <- (-> & seq & Rows & Use).
+  destruct s as [M c].
+  destruct Use as [(a & env & q & scale & kind & cur & ret & v & y & -> & -> &
+      Bind & Std & Apart & Read & Fit & Scaled & Wide)|
+    (a & env & donor & kind & cur & ret & v & y & -> & -> & Apart & Read & Fit & Wide)];
+    intros _ _ _ _.
+  - exact (AtAddition _ _ _ _ slot tag t keys g seq a env q scale kind cur ret v y seq
+      Addr Table Keys Map Rows (indexed_coefficients _ _ _ Keys Rows) Bind Std Apart Read Fit Scaled Wide).
+  - exact (AtSubtraction _ _ _ _ slot tag t keys g seq a env donor kind cur ret v y
+      Addr Table Keys Map Rows Apart Read Fit Wide).
 Qed.
 
 Definition uses_index s cmd p T rs :=
@@ -140,11 +329,13 @@ Lemma use_index : empty_at_launch -> forall i sigma n,
   ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
   forall R s p T rs cmd, indexed_history i sigma n R s p T rs ->
-  uses_index s cmd p T rs -> local_attachment i R cmd s.
+  (uses_index s cmd p T rs \/ adjusting s cmd p T rs) -> local_attachment i R cmd s.
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p T rs cmd History Use.
   destruct (indexed_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ History)
     as (slot & tag & t & keys & g & Addr & Table & Keys & Map & <-).
+  destruct Use as [Use|Edit].
+  2: { exact (adjust_at_receiver _ _ _ _ _ _ _ _ _ _ _ _ Addr Table Keys Map eq_refl Edit). }
   destruct s as [M c].
   destruct Use as [(Order & Index & q & ix & Read & Fits & [(k & ->)|
       (Object & id & args & k & raw & x & -> & Args & Coerce)])|
@@ -224,7 +415,8 @@ Qed.
 
 Definition row_origins := first_with (fun i sigma n R cmd s =>
   origin i sigma n R cmd s \/
-  (exists p T rs, indexed_history i sigma n R s p T rs /\ uses_index s cmd p T rs) \/
+  (exists p T rs, indexed_history i sigma n R s p T rs /\
+    (uses_index s cmd p T rs \/ adjusting s cmd p T rs)) \/
   saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd).
 
 Theorem table_refined_from_rows : row_origins -> m7 host.
