@@ -1,6 +1,11 @@
 From CppL Require NativeUnrTableBuildSystemCall.
 Print Assumptions NativeUnrTableBuildSystemCall.start_system
-  NativeUnrTableBuildSystemCall.check_size
-  NativeUnrTableBuildSystemCall.check_depth
+  NativeUnrTableBuildSystemCall.guard_before
+  NativeUnrTableBuildSystemCall.guard_order
+  NativeUnrTableBuildSystemCall.guard_acquire
+  NativeUnrTableBuildSystemCall.guard_report
+  NativeUnrTableBuildSystemCall.size_branches
+  NativeUnrTableBuildSystemCall.depth_branches
+  NativeUnrTableBuildSystemCall.guard_exit
   NativeUnrTableBuildSystemCall.system_return
   NativeUnrTableBuildSystemCall.checked_system_invoked.

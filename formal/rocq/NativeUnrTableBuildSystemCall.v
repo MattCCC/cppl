@@ -20,9 +20,9 @@ Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
   NativeUnrMarks.table_entry NativeUnrMarks.given_here.
 From CppL Require Import NativeUnrTableBuildOperand NativeUnrTableBuildAdmission NativeUnrTableBuildFacts NativeUnrTableBuildSystem
-  NativeUnrTableBuildBoundsReturn NativeUnrTableIndexGuard NativeUnrTableExecution
+  NativeUnrTablePathRepeat NativeUnrTableBuildBoundsReturn NativeUnrTableIndexGuard NativeUnrTableExecution
   NativeUnrTableRegistrationHost NativeUnrTablePathOutcome NativeUnrTableBuildEntry NativeUnrTableCompared.
-From CppL Require NativeUnrTableStack NativeKernelLinearSystem NativeKernelLinearSystemMain.
+From CppL Require NativeKernelSubtractDiagnostic NativeUnrTableStack NativeKernelLinearSystem NativeKernelLinearSystemMain.
 Local Abbreviation actual_plan i := (turn (actual i)).
 Local Abbreviation charged := NativeUnrTableStack.charged.
 Local Opaque NativeCxxInteger.convert.
@@ -89,63 +89,249 @@ Definition depth_main pc goal pl n :=
     (builder_env pc pl (at_cell (S n)) goal (at_cell n)) depth_code (fun _ => done CNext).
 Definition guard_next pc goal pl n :=
   enter_tests pc pl (at_cell (S n)) goal (at_cell n).
-Lemma check_size : forall E pc goal pl M n d limits k K sp offset len,
+
+(* Both operands can allocate while the rejection text is built. Keep
+   the actual choices in the trace, including a refusal before fail. *)
+Definition guard_failure E M K ret cmd n :=
+  exists es d result,
+    client_trace E (Running cmd K (State M n)) es
+      (ends (fun v => ret (CReturn v)) K (State M d) result) /\
+    charged E result (requests es) /\ n <= d /\
+    match result with
+    | Normal v => exists err, v = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false err) /\ core_error err
+    | Thrown e => NativeCxxLogic.only_allocation e
+    end.
+
+Lemma guard_before : forall E M K ret cmd n after d req,
+  passage E req (Running cmd K (State M n)) (Running after K (State M d)) ->
+  n <= d -> guard_failure E M K ret after d -> guard_failure E M K ret cmd n.
+Proof.
+  intros * Run Early (fs & f & result & Later & Charge & Last & Good).
+  destruct (Run (turn E)) as (es & Steps & _).
+  replace (NativeCxxOrderBridge.turning E (turn E)) with E in Steps by (destruct E; reflexivity).
+  exists (es ++ fs),f,result. split.
+  - clear Run. induction Steps; [exact Later|econstructor; eauto].
+  - split;[|split;[lia|exact Good]]. intros e Bad Fail.
+    destruct (Charge e Bad Fail) as (op & j & ns & Present & Serve).
+    exists op,j,ns. split;[|exact Serve].
+    unfold requests. rewrite flat_map_app. apply in_or_app. now right.
+Qed.
+
+Lemma guard_order : forall E M K ret c n,
+  (forall j, guard_failure E M K ret (c j) (S n)) ->
+  guard_failure E M K ret (Choose c) n.
+Proof.
+  intros * Order. destruct (Order (turn E n)) as (es & d & r & Go & Charge & Last & Good).
+  exists (Tick::es),d,r. split;[|split;[exact Charge|split;[lia|exact Good]]].
+  econstructor; [split;[reflexivity|intros;exact (conj I eq_refl)]|intros;reflexivity|exact Go].
+Qed.
+
+Lemma guard_acquire : forall E M K ret next n ns,
+  guard_failure E M K ret next (S n) ->
+  guard_failure E M K ret (Acquire ns next) n.
+Proof.
+  intros * Tail.
+  destruct (serve E n 0 ns) as [ex|] eqn:Serve.
+  - exists [RequestAt n 0 ns],(S n),(Thrown ex). split.
+    + econstructor; [split;[reflexivity|intros;exact (conj I eq_refl)]|
+        intros;cbn [step NativeUnrMachine.perform NativeCxxValue.next];rewrite Serve;reflexivity|constructor].
+    + split;[|split;[lia|exact (serve_kind _ _ _ _ _ Serve)]].
+      intros e Bad _. injection Bad as ->. do 3 eexists. split;[left;reflexivity|exact Serve].
+  - destruct Tail as (es & d & r & Go & Charge & Last & Good).
+    exists (RequestAt n 0 ns::es),d,r. split.
+    + econstructor; [split;[reflexivity|intros;exact (conj I eq_refl)]|
+        intros;cbn [step NativeUnrMachine.perform NativeCxxValue.next];rewrite Serve;reflexivity|exact Go].
+    + split;[|split;[lia|exact Good]]. intros e Bad Fail.
+      destruct (Charge e Bad Fail) as (op & j & ds & Present & Said).
+      exists op,j,ds. split;[right;exact Present|exact Said].
+Qed.
+
+Local Ltac guard_open :=
+  lazymatch goal with |- guard_failure ?E ?M ?K ?ret ?cmd ?n =>
+    let hd := eval hnf in cmd in change (guard_failure E M K ret hd n)
+  end.
+Local Ltac guard_pair :=
+  guard_open; apply guard_order; let digit := fresh "digit" in intro digit;cbv beta;
+  lazymatch goal with |- guard_failure _ _ _ _ (in_any_order ?j ?us ?fn ?k) _ =>
+    let head := eval hnf in us in
+    let args := lazymatch head with ?x :: ?tail =>
+       let rest := eval hnf in tail in
+       lazymatch rest with ?y :: ?endargs => constr:([x;y]) end end in
+    change us with args;
+    let Order := fresh "Order" in
+    assert (Order : j mod 2 = 0 \/ j mod 2 = 1)
+      by (pose proof (Nat.mod_upper_bound j 2 ltac:(discriminate)); lia);
+    unfold in_any_order;
+    cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered];
+    destruct Order as [-> | ->]; cbn [NativeCxxOperands.taken_out];
+    guard_open
+  end.
+Local Ltac guard_step tac :=
+  lazymatch goal with |- guard_failure _ _ _ _ _ ?n =>
+    refine (guard_before _ _ _ _ _ _ _ n [] _ (le_n _) _);[tac; apply resting|guard_open]
+  end.
+Local Ltac guard_remember := guard_step ltac:(apply pass_remember).
+Local Ltac guard_unchanged := guard_step ltac:(apply pass_unchanged;[reflexivity|]).
+Local Ltac guard_acquisition := apply guard_acquire;guard_open.
+
+Lemma guard_report : forall E M K ret fail n msg,
+  let err := NativeKernelSubtractDiagnostic.malformed msg in
+  let v := RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false err) in
+  fail (malformed_reply msg) = ret (CReturn v) ->
+  guard_failure E M K ret (Invoke 426 [RVal (VStr msg)] fail) n.
+Proof.
+  intros * Reply. eapply guard_before;[apply report_reply|apply Nat.le_succ_diag_r|].
+  rewrite Reply. exists [],(S n),(Normal v).
+  split;[constructor|]. split;[intros e Bad;discriminate Bad|]. split;[lia|].
+  exists err. split;[reflexivity|]. exists 6%Z,msg. split;[lia|reflexivity].
+Qed.
+
+Local Ltac guard_send :=
+  lazymatch goal with |- guard_failure _ _ _ _ (Invoke ?id _ _) _ =>
+    change id with 426%positive; apply guard_report;reflexivity
+  end.
+
+Lemma size_branches : forall E pc goal pl M n d limits k K sp offset len,
   fetch M (at_cell n) = Some (VSpan sp offset len) ->
   fetch M pl = Some (enc_limits limits) ->
   fits_size len -> limits_fit limits ->
-  len <= max_arithmetic_facts limits ->
-  passage E [] (Running (system_main pc goal pl n k) K (State M d))
-    (Running (depth_main pc goal pl n k) K (State M (S d))).
+  (len <= max_arithmetic_facts limits ->
+   passage E [] (Running (system_main pc goal pl n k) K (State M d))
+     (Running (depth_main pc goal pl n k) K (State M (S d)))) /\
+  (max_arithmetic_facts limits < len -> guard_failure E M K k (system_main pc goal pl n k) d).
 Proof.
-  intros * Span Limits Size Fits Small.
+  intros * Span Limits Size Fits.
   set (limit := NativeCxxValue.member pl F_max_arithmetic_facts).
   assert (Field : fetch M limit = Some (V_index (max_arithmetic_facts limits))).
   { eapply NativeCxxLogic.fetch_member;[exact Limits|reflexivity]. }
-  expose_source. apply pass_order. intro digit. cbv beta.
-  bounds_arguments E digit [RVal (VInt (KU 64) (Z.of_nat len));RLoc limit].
-  - constructor;[intro cb|constructor;[intro cb|constructor]].
-    + expose_source.
-      apply pass_remember. expose_source.
-      assert (Mark : NativeUnrMarks.table_here NativeUnrRun.kernel_marks NativeUnrTableBuilder.builder_scope
-          (EId "facts" []) = false) by (vm_compute;reflexivity).
-      rewrite Mark. expose_source.
-      eapply pass_load;[exact Span|reflexivity|reflexivity|expose_source].
-      apply pass_unchanged;[reflexivity|apply resting].
-    + expose_source. apply resting.
-  - expose_source.
-    eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
-    destruct Fits as (_ & _ & _ & _ & Fit & _).
-    assert (L : fits_size (max_arithmetic_facts limits)) by (unfold fits_size;unfold fits_index in Fit;lia).
-    change (Z.max 64 32) with 64%Z.
-    rewrite (size_converted _ Size),(size_converted _ L).
-    rewrite (proj2 (Z.ltb_ge _ _) (proj1 (Nat2Z.inj_le _ _) Small)). apply resting.
+  cut (exists c, passage E [] (Running (system_main pc goal pl n k) K (State M d))
+    (Running c K (State M (S d))) /\
+    (len <= max_arithmetic_facts limits -> c = depth_main pc goal pl n k) /\
+    (max_arithmetic_facts limits < len -> guard_failure E M K k c (S d))).
+  { intros (c & Go & Yes & No). split.
+    - intro Small. now rewrite <- (Yes Small).
+    - intro Large. exact (guard_before _ _ _ _ _ _ _ _ _ Go (Nat.le_succ_diag_r _) (No Large)). }
+  eexists. split.
+  {
+    expose_source. apply pass_order. intro digit. cbv beta.
+    bounds_arguments E digit [RVal (VInt (KU 64) (Z.of_nat len));RLoc limit].
+    - constructor;[intro cb|constructor;[intro cb|constructor]].
+      + expose_source.
+        apply pass_remember. expose_source.
+        assert (Mark : NativeUnrMarks.table_here NativeUnrRun.kernel_marks NativeUnrTableBuilder.builder_scope
+            (EId "facts" []) = false) by (vm_compute;reflexivity).
+        rewrite Mark. expose_source.
+        eapply pass_load;[exact Span|reflexivity|reflexivity|expose_source].
+        apply pass_unchanged;[reflexivity|apply resting].
+      + expose_source. apply resting.
+    - expose_source.
+      eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
+      destruct Fits as (_ & _ & _ & _ & Fit & _).
+      assert (L : fits_size (max_arithmetic_facts limits)) by (unfold fits_size;unfold fits_index in Fit;lia).
+      change (Z.max 64 32) with 64%Z.
+      rewrite (size_converted _ Size),(size_converted _ L).
+      apply resting. }
+  split.
+  - intro Small. rewrite (proj2 (Z.ltb_ge _ _) (proj1 (Nat2Z.inj_le _ _) Small)). reflexivity.
+  - intro Large. rewrite (proj2 (Z.ltb_lt _ _) (proj1 (Nat2Z.inj_lt _ _) Large)).
+    guard_pair.
+    all: guard_remember.
+    2: guard_acquisition;guard_unchanged;guard_remember.
+    all: guard_pair;guard_remember.
+    Local Ltac load_limit Arg := guard_step ltac:(eapply pass_load;[exact Arg|reflexivity|reflexivity|]).
+    all: try load_limit Field.
+    all: guard_acquisition;guard_unchanged;guard_remember.
+    all: try load_limit Field.
+    all: guard_acquisition;guard_unchanged.
+    all: guard_acquisition;guard_unchanged.
+    1,2: guard_remember;guard_acquisition;guard_unchanged.
+    all: guard_acquisition.
+    all: guard_send.
 Qed.
-Lemma check_depth : forall E pc goal pl M n d limits k K,
+
+Lemma depth_branches : forall E pc goal pl M n d limits k K,
   fetch M pl = Some (enc_limits limits) ->
   limits_fit limits ->
-  (Z.of_nat (max_term_depth limits) <> 4294967295)%Z ->
-  passage E [] (Running (depth_main pc goal pl n k) K (State M d))
-    (Running (guard_next pc goal pl n k) K (State M (S d))).
+  ((Z.of_nat (max_term_depth limits) <> 4294967295)%Z ->
+   passage E [] (Running (depth_main pc goal pl n k) K (State M d))
+     (Running (guard_next pc goal pl n k) K (State M (S d)))) /\
+  ((Z.of_nat (max_term_depth limits) = 4294967295)%Z ->
+   guard_failure E M K k (depth_main pc goal pl n k) d).
 Proof.
-  intros * Limits Fits OK.
+  intros * Limits Fits.
   set (limit := NativeCxxValue.member pl F_max_term_depth).
   assert (Field : fetch M limit = Some (V_index (max_term_depth limits))).
   { eapply NativeCxxLogic.fetch_member;[exact Limits|reflexivity]. }
-  expose_source. apply pass_order. intro digit. cbv beta.
-  bounds_arguments E digit [RLoc limit;RVal (VInt (KU 32) 4294967295)].
-  - constructor;[intro cb|constructor;[intro cb|constructor]].
-    + expose_source. apply resting.
-    + expose_source. apply pass_remember. expose_source. apply pass_unchanged;[reflexivity|apply resting].
-  - expose_source.
-    eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
-    destruct Fits as (_ & Fit & _).
-    change (Z.max 32 32) with 32%Z.
-    rewrite (NativeCxxInteger.convert_in_kind (KU 32) 4294967295 eq_refl).
-    assert (Good : NativeCxxInteger.in_kind (KU 32) (Z.of_nat (max_term_depth limits)) = true).
-    { unfold NativeCxxInteger.in_kind. unfold fits_index in Fit.
-      apply andb_true_iff. split; [apply Z.leb_le|apply Z.ltb_lt]; lia. }
-    rewrite (NativeCxxInteger.convert_in_kind _ _ Good),(proj2 (Z.eqb_neq _ _) OK).
-    apply resting.
+  cut (exists c, passage E [] (Running (depth_main pc goal pl n k) K (State M d))
+    (Running c K (State M (S d))) /\
+    ((Z.of_nat (max_term_depth limits) <> 4294967295)%Z -> c = guard_next pc goal pl n k) /\
+    ((Z.of_nat (max_term_depth limits) = 4294967295)%Z -> guard_failure E M K k c (S d))).
+  { intros (c & Go & Yes & No). split.
+    - intro OK. now rewrite <- (Yes OK).
+    - intro Max. exact (guard_before _ _ _ _ _ _ _ _ _ Go (Nat.le_succ_diag_r _) (No Max)). }
+  eexists. split.
+  {
+    expose_source. apply pass_order. intro digit. cbv beta.
+    bounds_arguments E digit [RLoc limit;RVal (VInt (KU 32) 4294967295)].
+    - constructor;[intro cb|constructor;[intro cb|constructor]].
+      + expose_source. apply resting.
+      + expose_source. apply pass_remember. expose_source. apply pass_unchanged;[reflexivity|apply resting].
+    - expose_source.
+      eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
+      destruct Fits as (_ & Fit & _).
+      change (Z.max 32 32) with 32%Z.
+      rewrite (NativeCxxInteger.convert_in_kind (KU 32) 4294967295 eq_refl).
+      assert (Good : NativeCxxInteger.in_kind (KU 32) (Z.of_nat (max_term_depth limits)) = true).
+      { unfold NativeCxxInteger.in_kind. unfold fits_index in Fit.
+        apply andb_true_iff. split; [apply Z.leb_le|apply Z.ltb_lt]; lia. }
+      rewrite (NativeCxxInteger.convert_in_kind _ _ Good). apply resting. }
+  split.
+  - intro OK. rewrite (proj2 (Z.eqb_neq _ _) OK). reflexivity.
+  - intro Max. rewrite (proj2 (Z.eqb_eq _ _) Max). guard_open. guard_acquisition. guard_send.
+Qed.
+
+Lemma guard_exit : forall i sigma own h c K M n N F ret ds limits G Fs P cmd d,
+  let start := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  client_at i first start ->
+  passage (actual i) [] (snd start) (Running cmd F (State N d)) ->
+  n < d -> guard_failure (actual i) N F ret cmd d ->
+  builder_exit i start first own ret F N n ds limits G Fs P.
+Proof.
+  intros * Client Run Early (fs & f & result & Later & Charge & Last & Good).
+  destruct (Run (actual_plan i)) as (es & Steps & _).
+  assert (Same : NativeCxxOrderBridge.turning (actual i) (actual_plan i) = actual i)
+    by (generalize (actual i);intros [];reflexivity).
+  rewrite Same in Steps.
+  set (k := fun v => ret (CReturn v)).
+  set (z := ends k F (State N f) result).
+  assert (Trace : client_trace (actual i) (snd start) (es ++ fs) z).
+  { clear Run. induction Steps; [exact Later|econstructor; eauto]. }
+  destruct Client as ((_ & Seen) & (H & Lead & Accounts & Tags) & _).
+  assert (Earlier : forall a, own a = true -> a < n).
+  { inversion Seen;subst. match goal with Tidy : NativeUnrBufferHost.tidy _ _ _ |- _ =>
+      exact (proj2 Tidy) end. }
+  assert (Alive : live_client z) by (unfold z;destruct result;exact I).
+  destruct (replayed _ _ _ _ Trace Alive sigma own h Seen Tags)
+    as (held & Walk & _ & Visible & Marked).
+  rewrite <- Same in Trace.
+  destruct (trace_grants i (actual_plan i) _ _ _ Trace Alive own H sigma Lead Accounts Tags Earlier)
+    as (J & Reached & Charged).
+  exists (actual_plan i),(es ++ fs),sigma,held,f,result.
+  split.
+  - apply followed_copy. exists (es ++ fs). split;[|reflexivity].
+    unfold z in Walk. destruct result;exact (physical_client _ _ _ Walk).
+  - split.
+    + apply keep_course;[exact (trace_course _ _ _ _ _ Trace sigma)|].
+      destruct result;intros [Lost|Lost];discriminate Lost.
+    + split.
+      * unfold z in *. destruct result;refine (conj (conj eq_refl Visible) (conj _ I));
+           exists J;exact (conj Reached (conj Charged Marked)).
+      * split.
+        -- intros e Bad Fail. destruct (Charge e Bad Fail) as (op & j & ns & Present & Serve).
+           exists op,j,ns. split;[|exact Serve].
+           unfold requests. rewrite flat_map_app. apply in_or_app. now right.
+        -- split;[lia|]. destruct result;[right|];exact Good.
 Qed.
 
 Lemma system_return : forall E h n k K ret M rows locals d result,
@@ -179,8 +365,6 @@ Theorem checked_system_invoked : forall i init old sigma own h k K M n pc pl goa
   NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
-  List.length Fs <= max_arithmetic_facts limits ->
-  (Z.of_nat (max_term_depth limits) <> 4294967295)%Z ->
   exists policy full tau held d result,
     let target := (tau,ends k K (State M d) result) in
     let final := response_point (actual i) tau own held k K result 0 in
@@ -189,8 +373,7 @@ Theorem checked_system_invoked : forall i init old sigma own h k K M n pc pl goa
     through_call i start (table_reply i policy) full target /\ client_at i final target.
 Proof.
   intros * Ready Ow Fit Past Client (Contexts & rev & Context) (Fits & Limits)
-    (q' & f' & ty & head & tail & Arg & Len & Back & Size & Types) Origin Window Goal Valid Bound Facts
-    Small Depth.
+    (q' & f' & ty & head & tail & Arg & Len & Back & Size & Types) Origin Window Goal Valid Bound Facts.
   pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
   change (fetch M pc = Some (enc_context ds rev)) in Context.
   change (fetch M pl = Some (enc_limits limits)) in Limits.
@@ -210,23 +393,33 @@ Proof.
     exact (conj Len (conj (Kept _ _ Back) (conj Size Types))). }
   assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
   { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
-  set (cmd := guard_next pc goal pl n ret).
-  set (d0 := S (S (S (S n)))).
-  assert (Go : passage (actual i) [] (snd start) (Running cmd F (State N d0))).
-  { eapply (passage_join _ [] _ _ [] _ Entry).
-    eapply (passage_join _ [] _ _ [] _ (check_size (actual i) pc goal pl N n (S (S n)) limits ret F
-      sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits Small)).
-    exact (check_depth _ _ _ _ _ _ _ _ _ _ (Kept _ _ Limits) Fits Depth). }
-  destruct (client_progress i start [] (actual_plan i) sigma own h c K M n (fun _ => cmd)
-    F (State N d0) (Normal (RVal VUnit)) []
-    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate Lost]) Client Go)
-    as (pre & out & live & Cost & Price & Move & Done & Seen).
-  assert (At : at_test i start first own F N n cmd).
-  { exists pre,sigma,live,d0. split;[unfold d0;lia|]. split;[|exact (conj Done Seen)].
-    apply followed_copy. exists out. exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
-  destruct (checked_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
-    ds limits G Fs P sp before rest v t Ready Ow Fit Past (conj Contexts (ex_intro _ rev (Kept _ _ Context)))
-    Loc (conj Fits (Kept _ _ Limits)) Rows Orig Window (Kept _ _ Goal) Valid Bound Facts At)
+  assert (ExitBody : builder_exit i start first own ret F N n ds limits G Fs P).
+  { destruct (size_branches (actual i) pc goal pl N n (S (S n)) limits ret F
+      sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits) as [Yes No].
+    destruct (le_lt_dec (List.length Fs) (max_arithmetic_facts limits)) as [Small|Large].
+    2: { eapply (guard_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Entry ltac:(lia)).
+         exact (No Large). }
+    pose proof (passage_join _ [] _ _ [] _ Entry (Yes Small)) as Sized.
+    destruct (depth_branches (actual i) pc goal pl N n (S (S (S n))) limits ret F
+      (Kept _ _ Limits) Fits) as [Succ Fail].
+    destruct (Z.eq_dec (Z.of_nat (max_term_depth limits)) 4294967295) as [Max|Depth].
+    { eapply (guard_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Sized ltac:(lia)).
+      exact (Fail Max). }
+    set (cmd := guard_next pc goal pl n ret).
+    set (d0 := S (S (S (S n)))).
+    assert (Go : passage (actual i) [] (snd start) (Running cmd F (State N d0))).
+    { exact (passage_join _ [] _ _ [] _ Sized (Succ Depth)). }
+    destruct (client_progress i start [] (actual_plan i) sigma own h c K M n (fun _ => cmd)
+      F (State N d0) (Normal (RVal VUnit)) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate Lost]) Client Go)
+      as (pre & out & live & Cost & Price & Move & Done & Seen).
+    assert (At : at_test i start first own F N n cmd).
+    { exists pre,sigma,live,d0. split;[unfold d0;lia|]. split;[|exact (conj Done Seen)].
+      apply followed_copy. exists out. exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
+    exact (checked_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
+      ds limits G Fs P sp before rest v t Ready Ow Fit Past (conj Contexts (ex_intro _ rev (Kept _ _ Context)))
+      Loc (conj Fits (Kept _ _ Limits)) Rows Orig Window (Kept _ _ Goal) Valid Bound Facts At). }
+  destruct ExitBody
     as (policy & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good).
   pose proof (system_return (actual i) handler n k K ret M rows locals d result Reply Catch
     ltac:(intros e Thrown;subst result;exact Good)) as Exit.
