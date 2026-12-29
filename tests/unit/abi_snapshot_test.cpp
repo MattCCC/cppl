@@ -88,6 +88,37 @@ CPPL_TEST(reference_layout_includes_bit_widths_enumerators_and_base_subobjects) 
     }
 }
 
+// SPEC: TUBOUND-004, ABI-001. A directive in the source can change where a
+// record keeps a field, how wide the field is, or how large the record is,
+// and leave every name, every type and the symbol as they were.
+CPPL_TEST(source_directives_that_change_a_layout_are_told_apart) {
+    const auto packed = [](std::string_view limit, std::string_view record) {
+        return "#pragma pack(push, " + std::string(limit) + ")\n" + std::string(record) + "\n#pragma pack(pop)";
+    };
+    // Packing to two bytes keeps both offsets and shrinks the record.
+    constexpr std::string_view sized = "struct Row { unsigned long long wide; unsigned narrow; };";
+    // In the Microsoft layout the alignment that is written keeps the record's
+    // size and alignment, and packing moves only the fields after the first.
+    constexpr std::string_view placed = "struct Row { alignas(8) unsigned char tag; unsigned value; long long wide; };";
+    // There likewise only the second base moves.
+    const std::string bases = "struct A { unsigned char tag; }; struct B { unsigned value; };\n";
+    constexpr std::string_view derived = "struct alignas(8) Row : A, B {};";
+    for (const auto target : targets) {
+        for (const auto function : {"void inspect(const Row&) {}", "void inspect(Row*) {}", "void inspect(Row) {}"}) {
+            CPPL_CHECK(corresponding(target, packed("2", sized), packed("2", sized), function));
+            CPPL_CHECK(!corresponding(target, sized, packed("2", sized), function));
+            CPPL_CHECK(!corresponding(target, placed, packed("1", placed), function));
+            CPPL_CHECK(!corresponding(target, bases + std::string(derived), bases + packed("1", derived), function));
+            CPPL_CHECK(!corresponding(target, "struct Row { unsigned char tag; unsigned value; };",
+                                      "struct Row { unsigned char tag; [[gnu::packed]] unsigned value; };", function));
+            CPPL_CHECK(!corresponding(target, "struct Row { unsigned a:3, b:5; };",
+                                      "struct Row { unsigned a:3, b:6; };", function));
+            CPPL_CHECK(!corresponding(target, "enum Row : unsigned char { low = 1 };",
+                                      "enum Row : unsigned { low = 1 };", function));
+        }
+    }
+}
+
 // SPEC: ABI-001, ABI-002. The C symbol is identical under the
 // two calling conventions, even for an aggregate result.
 CPPL_TEST(c_linkage_does_not_hide_a_different_calling_convention) {

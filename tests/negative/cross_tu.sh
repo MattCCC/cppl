@@ -117,6 +117,12 @@ CPP
 struct Row { unsigned flag, value; };
 verified unsigned read(const Row& r) ensures(result == 7u);
 CPP
+    cat > other_packing.cpp <<'CPP'
+#pragma pack(push, 1)
+struct Row { unsigned value, flag; };
+#pragma pack(pop)
+verified unsigned read(const Row& r) ensures(result == 7u);
+CPP
     cat > other_exception.cpp <<'CPP'
 verified unsigned long amount() noexcept ensures(result == 12ul);
 CPP
@@ -124,7 +130,7 @@ CPP
     for mode in c++17 c++20 c++23 c++26; do
         accept native_producer "-std=$mode" signature.cpp --cppl-emit-interface=native.cppli
         accept native_equal "-std=$mode" equal.cpp --cppl-import-interface=native.cppli
-        for test in other_result other_parameter other_layout other_exception; do
+        for test in other_result other_parameter other_layout other_packing other_exception; do
             refuse "$test" "is not the one 'native.cppli' records as verified" \
                 "-std=$mode" "$test.cpp" --cppl-import-interface=native.cppli
             grep -q 'canonical C++ signature' "$test.err"
