@@ -61,7 +61,7 @@ Definition constrain_tail := Eval vm_compute in
   match kernel_function 459 with
   | Some f => match fn_body f with Some (SBlock (SSeq _ rest)) => rest | _ => SSkip end
   | None => SSkip end.
-Definition constrain_after a q n r :=
+Definition constrain_resume a q n (done_with : rv -> command) r :=
   let env := constrain_env a q n in
   let init := IEq (ECall (EFunction 463) [EId "expression" []; EId "extra" []]) in
   let ty := declared_type kernel_names kernel_global kernel_tables division_scope (NativeUnrSource.declared env) RAny init in
@@ -69,7 +69,9 @@ Definition constrain_after a q n r :=
     NativeUnrSource.with_object kernel_tables kernel_marks None RAny v
       (fun p => run_statement division_kind None (("constraint",LObj ty p)::env) constrain_tail (fun _ => done CNext))
       (fun c => then_ (done c) (done CNext)
-         (fun u => NativeUnrSource.returned division_kind u (fun x => Leave (Return x))))).
+         (fun u => NativeUnrSource.returned division_kind u (fun x => Leave (done_with x))))).
+
+Definition constrain_after a q n := constrain_resume a q n Return.
 
 Lemma constrain_start_integer : forall E M n a q rows x arg kind y ret K,
   let N := factor_memory n y M in
@@ -110,12 +112,12 @@ Definition pushed_constraint E cs d :=
   | None => Normal (accepted VUnit)
   end.
 
-Lemma constrain_push : forall E M n a q y g H cs rows z d ret K,
+Lemma constrain_insert : forall E M n a q y g H cs rows z d ret K,
   let N := factor_memory n y M in let v := constraint_value rows z in
   let L := constraint_heap E M a g H cs v d in
   a < n -> a < d -> lookup a M = Some (Cell g (around H cs)) ->
   passage E [(S d,0,insert_constraint cs)]
-    (ends (constrain_after a q n) (result_stack n ret K) (State N d) (constraint_reply true v))
+    (ends (constrain_resume a q n ret) (Automatic n :: K) (State N d) (constraint_reply true v))
     (ends ret K (State L (S (S d))) (pushed_constraint E cs d)).
 Proof.
   intros * Early Before Old.
@@ -143,7 +145,7 @@ Proof.
       unfold L,constraint_heap,pushed_constraint.
       change [Append (RClass C_LinearConstraint) (S (List.length cs))] with (insert_constraint cs).
       destruct (serve E (S d) 0 (insert_constraint cs)) as [err|].
-      * apply pass_drop. apply linear_throw.
+      * apply pass_drop. apply pass_drop. apply resting.
       * expose_source.
         eapply pass_load with (v:=v);
           [unfold fetch; cbn [tick born memory next root extend at_cell];
@@ -158,7 +160,24 @@ Proof.
              rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia; rewrite Old; reflexivity|].
         rewrite !NativeUnrTableTree.update_cons_ne by lia.
         expose_source. apply pass_leave. expose_source. apply pass_leave.
-        expose_source. step_control. apply resting.
+        apply resting.
+Qed.
+
+Lemma constrain_push : forall E M n a q y g H cs rows z d ret K,
+  let N := factor_memory n y M in let v := constraint_value rows z in
+  let L := constraint_heap E M a g H cs v d in
+  a < n -> a < d -> lookup a M = Some (Cell g (around H cs)) ->
+  passage E [(S d,0,insert_constraint cs)]
+    (ends (constrain_after a q n) (result_stack n ret K) (State N d) (constraint_reply true v))
+    (ends ret K (State L (S (S d))) (pushed_constraint E cs d)).
+Proof.
+  intros * Early Before Old.
+  pose proof (constrain_insert E M n a q y g H cs rows z d Return (Caller ret::K)
+    Early Before Old) as Push.
+  refine (passage_join E _ _ _ [] _ Push _).
+  unfold pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)).
+  - cbn [ends]. refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros; reflexivity].
+  - cbn [ends]. step_control. apply resting.
 Qed.
 
 Definition constraint_failure E n msg :=

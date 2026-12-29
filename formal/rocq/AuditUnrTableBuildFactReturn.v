@@ -2,7 +2,9 @@ From CppL Require NativeUnrTableBuildFactReturn.
 Print Assumptions NativeUnrTableBuildFactReturn.scope_clock
   NativeUnrTableBuildFactReturn.stop_client
   NativeUnrTableBuildFactReturn.finished_passage
+  NativeUnrTableBuildFactReturn.scoped_result_at
   NativeUnrTableBuildFactReturn.scoped_result
+  NativeUnrTableBuildFactReturn.scoped_unit_at
   NativeUnrTableBuildFactReturn.scoped_unit
   NativeUnrTableBuildFactReturn.proposition_finish
   NativeUnrTableBuildFactReturn.operand_declined.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableBuildTruthEntry.
+Print Assumptions NativeUnrTableBuildTruthEntry.truth_enter
+  NativeUnrTableBuildTruthEntry.prim_enter
+  NativeUnrTableBuildTruthEntry.truth_finish
+  NativeUnrTableBuildTruthEntry.lit_enter.

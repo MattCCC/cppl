@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableBuildConstrain.
 Print Assumptions NativeUnrTableBuildConstrain.constrain_start_integer
   NativeUnrTableBuildConstrain.constrain_start
+  NativeUnrTableBuildConstrain.constrain_insert
   NativeUnrTableBuildConstrain.constrain_push
   NativeUnrTableBuildConstrain.constrain_error
   NativeUnrTableBuildConstrain.constrain_close

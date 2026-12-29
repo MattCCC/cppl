@@ -81,7 +81,7 @@ From CppL Require NativeUnrTableStable NativeUnrBufferAgreement.
 
 (* The active local locates the physical prefix inside the full invocation.
    Compare the two remaining executions at Stopped, before resuming the caller. *)
-Lemma scoped_result : forall i sigma own h k K M n a id args plan pre picks entry ret F L f prior
+Lemma scoped_result_at : forall mark i sigma own h k K M n a id args plan pre picks entry ret F L f prior
     price t result u r,
   let c := Invoke id args k in let site := (sigma,Running c K (State M n)) in
   let first := at_host i sigma own h c K in
@@ -91,9 +91,9 @@ Lemma scoped_result : forall i sigma own h k K M n a id args plan pre picks entr
   let pi := table_reply i plan in
   owed i -> client_at i first site ->
   copy_walk (actual i) first pre point -> through_call i site pi pre node ->
-  client_at i point node -> scope_on n (snd node) ->
+  client_at i point node -> n <= S mark -> scope_on mark (snd node) ->
   passage (actual i) price cfg (ends Return [] t result) ->
-  NativeKernelLinearMembers.moved a M (memory u) -> S n < next u ->
+  NativeKernelLinearMembers.moved a M (memory u) -> S mark < next u ->
   reports (replying (environment i) pi) (Invoke id args) (State M n)
     (charged (replying (environment i) pi) r) u r ->
   u = t /\ r = result /\ exists full held,
@@ -102,16 +102,16 @@ Lemma scoped_result : forall i sigma own h k K M n a id args plan pre picks entr
     copy_walk (actual i) first full final /\ through_call i site pi full target /\
     client_at i final target /\ charged (actual i) r (requests full).
 Proof.
-  intros * Ow At Copy Path Seen Scope Text (cell & Put) Time Report.
+  intros * Ow At Copy Path Seen Fresh Scope Text (cell & Put) Time Report.
   destruct (invocation_body i pi id args (State M n) _ u r Report sigma k K)
     as (body & tau & _ & Paid & Run & Body & _).
   destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & G0 & Led & _).
-  assert (Gone : NativeUnrTableStable.retired (S n) (snd (tau,ends k K u r))).
-  { assert (Old : NativeUnrTableStable.past (S n) u).
+  assert (Gone : NativeUnrTableStable.retired (S mark) (snd (tau,ends k K u r))).
+  { assert (Old : NativeUnrTableStable.past (S mark) u).
     { split;[exact Time|].
       destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (ghost & (_ & _ & Below & _) & _).
       rewrite Put,NativeUnrBufferAgreement.keys_update.
-      intro InUse. specialize (Below (S n) InUse). change (S n < n) in Below. lia. }
+      intro InUse. specialize (Below (S mark) InUse). change (S mark < n) in Below. lia. }
     destruct r;exact Old. }
   destruct (finish_prefix _ _ _ _ _ _ _ _ _ Ow Led Path Scope Run Gone
     ltac:(destruct r;intros [Lost|Lost];discriminate Lost)) as (qs & Eq & Tail).
@@ -134,6 +134,32 @@ Proof.
   - rewrite Eq in Run,Paid. exact (conj Run (conj Back Paid)).
 Qed.
 
+Lemma scoped_result : forall i sigma own h k K M n a id args plan pre picks entry ret F L f prior
+    price t result u r,
+  let c := Invoke id args k in let site := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  let J := F ++ Caller k :: K in let cfg := ends ret F (State L f) prior in
+  let node := (picks,ends ret J (State L f) prior) in
+  let point := response_point (actual i) picks own entry ret J prior 0 in
+  let pi := table_reply i plan in
+  owed i -> client_at i first site ->
+  copy_walk (actual i) first pre point -> through_call i site pi pre node ->
+  client_at i point node -> scope_on n (snd node) ->
+  passage (actual i) price cfg (ends Return [] t result) ->
+  NativeKernelLinearMembers.moved a M (memory u) -> S n < next u ->
+  reports (replying (environment i) pi) (Invoke id args) (State M n)
+    (charged (replying (environment i) pi) r) u r ->
+  u = t /\ r = result /\ exists full held,
+    let target := (picks,ends k K u r) in
+    let final := response_point (actual i) picks own held k K r 0 in
+    copy_walk (actual i) first full final /\ through_call i site pi full target /\
+    client_at i final target /\ charged (actual i) r (requests full).
+Proof.
+  intros * Ow At Copy Path Seen Scope Text Moved Time Report.
+  exact (scoped_result_at n i sigma own h k K M n a id args plan pre picks entry ret F L f prior
+    price t result u r Ow At Copy Path Seen (Nat.le_succ_diag_r n) Scope Text Moved Time Report).
+Qed.
+
 Definition completed_unit i own site first k K M n a ds limits G r post slot gen cq gq xc xg rc rg :=
   exists plan full picks held N d result,
     let target := (picks,ends k K (State N d) result) in
@@ -143,6 +169,46 @@ Definition completed_unit i own site first k K M n a ds limits G r post slot gen
     NativeKernelLinearMembers.moved a M N /\ n <= d /\
     unit_outcome i a ds limits G r post full N result /\
     (result = Normal (accepted VUnit) -> builder_links a N slot gen cq gq xc xg rc rg).
+
+Lemma scoped_unit_at : forall mark i sigma own h k K M n a id args ds limits G r (post : Linear.state -> Prop)
+    plan pre picks entry ret F L f prior price t result slot gen cq gq xc xg rc rg,
+  let c := Invoke id (RLoc (at_cell a)::args) k in let site := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  let J := F ++ Caller k :: K in let cfg := ends ret F (State L f) prior in
+  let node := (picks,ends ret J (State L f) prior) in
+  let point := response_point (actual i) picks own entry ret J prior 0 in
+  owed i -> client_at i first site ->
+  NativeKernelLinear.member_call ds limits G id args M n a r RUnit (fun v U => v = VUnit /\ post U) ->
+  (exists cmd frame0 frames heap clock, S mark < clock /\
+    passage (actual i) [] (Running (Invoke id (RLoc (at_cell a)::args) Return) [] (State M n))
+      (Running cmd (frame0::frames) (State heap clock))) ->
+  copy_walk (actual i) first pre point -> through_call i site (table_reply i plan) pre node ->
+  client_at i point node -> n <= S mark -> scope_on mark (snd node) ->
+  passage (actual i) price cfg (ends Return [] t result) ->
+  (result = Normal (accepted VUnit) -> builder_links a (memory t) slot gen cq gq xc xg rc rg) ->
+  completed_unit i own site first k K M n a ds limits G r post slot gen cq gq xc xg rc rg.
+Proof.
+  intros * Ow At Method (cmd & frame0 & frames & heap & clock & Lower & Test) Walk Run Back Fresh Alive Close Links.
+  set (E := replying (environment i) (table_reply i plan)).
+  destruct (Method (NativeUnrRun.choosing_as E)) as ([[N d] v|[N d] e| |] & (limit & Stop) & Result);
+    try contradiction.
+  all: destruct Result as (cell & Put & Later & Good).
+  all: first [set (answer := @Normal rv v) | set (answer := @Thrown rv e)].
+  all: pose proof (evaluated_report E id (RLoc (at_cell a)::args) limit (State M n)
+    (State N d) answer (Stop limit (le_n limit))) as Report.
+  all: pose proof (scope_clock _ _ _ _ _ _ _ _ _ _ _ _ _ _ Report Test) as Time.
+  all: destruct (scoped_result_at mark i sigma own h k K M n a id (RLoc (at_cell a)::args) plan pre picks entry
+    ret F L f prior price t result (State N d) answer Ow At Walk Run Back Fresh Alive Close
+    (ex_intro _ cell Put) (Nat.lt_le_trans _ _ _ Lower Time) Report) as (<- & <- & full & held & Copy & Done & Seen & Paid).
+  all: exists plan,full,picks,held,N,d,answer;split;[exact Copy|];split;[exact Done|];
+    split;[exact Seen|];split;[exact Paid|];split;[now exists cell|];split;[exact Later|];split;[|exact Links].
+  - destruct Good as [(v' & U & -> & Built & -> & Progress)|Bad].
+    + left. exists U. exact (conj eq_refl (conj Built Progress)).
+    + now right.
+  - destruct Good as [Storage Level]. split;[exact Storage|]. split;[|exact Level].
+    destruct (Paid e eq_refl Storage) as (stamp & j & ns & Present & Fault).
+    exists stamp,j,ns. exact (conj (asked_for _ _ _ _ Present) Fault).
+Qed.
 
 Lemma scoped_unit : forall i sigma own h k K M n a id args ds limits G r (post : Linear.state -> Prop)
     plan pre picks entry ret F L f prior price t result slot gen cq gq xc xg rc rg,
@@ -163,25 +229,11 @@ Lemma scoped_unit : forall i sigma own h k K M n a id args ds limits G r (post :
   completed_unit i own site first k K M n a ds limits G r post slot gen cq gq xc xg rc rg.
 Proof.
   intros * Ow At Method (cmd & frame0 & frames & heap & Test) Walk Run Back Alive Close Links.
-  set (E := replying (environment i) (table_reply i plan)).
-  destruct (Method (NativeUnrRun.choosing_as E)) as ([[N d] v|[N d] e| |] & (limit & Stop) & Result);
-    try contradiction.
-  all: destruct Result as (cell & Put & Later & Good).
-  all: first [set (answer := @Normal rv v) | set (answer := @Thrown rv e)].
-  all: pose proof (evaluated_report E id (RLoc (at_cell a)::args) limit (State M n)
-    (State N d) answer (Stop limit (le_n limit))) as Report.
-  all: pose proof (scope_clock _ _ _ _ _ _ _ _ _ _ _ _ _ _ Report Test) as Time.
-  all: destruct (scoped_result i sigma own h k K M n a id (RLoc (at_cell a)::args) plan pre picks entry
-    ret F L f prior price t result (State N d) answer Ow At Walk Run Back Alive Close
-    (ex_intro _ cell Put) Time Report) as (<- & <- & full & held & Copy & Done & Seen & Paid).
-  all: exists plan,full,picks,held,N,d,answer;split;[exact Copy|];split;[exact Done|];
-    split;[exact Seen|];split;[exact Paid|];split;[now exists cell|];split;[exact Later|];split;[|exact Links].
-  - destruct Good as [(v' & U & -> & Built & -> & Progress)|Bad].
-    + left. exists U. exact (conj eq_refl (conj Built Progress)).
-    + now right.
-  - destruct Good as [Storage Level]. split;[exact Storage|]. split;[|exact Level].
-    destruct (Paid e eq_refl Storage) as (stamp & j & ns & Present & Fault).
-    exists stamp,j,ns. exact (conj (asked_for _ _ _ _ Present) Fault).
+  eapply (scoped_unit_at n i sigma own h k K M n a id args ds limits G r post
+    plan pre picks entry ret F L f prior price t result);
+    [exact Ow|exact At| | |exact Walk|exact Run|exact Back|lia|exact Alive|exact Close|exact Links].
+  - exact Method.
+  - exists cmd,frame0,frames,heap,(S (S n)). split;[lia|exact Test].
 Qed.
 
 Definition proposition_post (refute : bool) ds limits G St P :=
