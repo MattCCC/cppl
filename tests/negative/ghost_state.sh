@@ -88,6 +88,8 @@ refuse ghost_impure_call \
     "ghost_impure_call.cpp:14:24: error [cppl-syntax]: the initializer of ghost 'g' calls 'read_sensor', which is not pure"
 refuse ghost_verified_call \
     "ghost_verified_call.cpp:16:24: error [cppl-syntax]: the initializer of ghost 'g' calls 'next', which is not pure"
+refuse ghost_temporary_destructor \
+    "ghost_temporary_destructor.cpp:12:24: error [cppl-syntax]: the initializer of ghost 'g' has a temporary whose destructor the program provides"
 
 # SPEC: GHOST-001, INTERACT-016, INTERACT-017
 # Ghost state is a local value: no class whose copy or destruction runs code of
