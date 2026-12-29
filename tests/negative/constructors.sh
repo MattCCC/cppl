@@ -220,6 +220,12 @@ refuse constructor_nonconstant_default \
 refuse constructor_aggregate_initializer \
     "constructor_aggregate_initializer.cpp:8:23: $unmodeled: its mem-initializer of member 'text', of class or array type, is neither a braced list, a value of its class nor implicit value-initialization"
 
+# SPEC: CLASS-004, CONSTRUCT-078
+# A lambda called in a mem-initializer, which stands outside the body where
+# the calls of lambdas are followed.
+refuse constructor_lambda_initializer \
+    "constructor_lambda_initializer.cpp:6:23: error [unsupported-semantics]: verified function 'Counter::Counter' has a body this implementation cannot state as a value: a lambda called in the initializer at line 9 is not modeled; call it in the constructor's body (SPEC.md CLASS-004, CONSTRUCT-078)"
+
 # SPEC: CLASS-015
 # Storage and parameters the model does not track.
 refuse constructor_pointer_member \
