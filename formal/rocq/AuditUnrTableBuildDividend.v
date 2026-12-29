@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableBuildDividend.
+Print Assumptions NativeUnrTableBuildDividend.division_operand
+  NativeUnrTableBuildDividend.guard_dividend.
