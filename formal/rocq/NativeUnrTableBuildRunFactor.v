@@ -100,7 +100,9 @@ Definition recursive_factor i origin first own K n a term ty f key d ret w s pol
     client_at i point site /\ S d < c /\ NativeCxxLogic.below d M /\
     NativeKernelLinear.builder_at M a ds limits G budget St /\
     accounted prior /\ progress_at ds limits G prior w s (fst poly) j St ts rs /\
-    nth_error (fst poly) j = Some (fs,cf) /\
+    nth_error (fst poly) j = Some (fs,cf) /\ fs <> [] /\
+    fetch N ty = Some (type_value w s) /\ root ty <> a /\
+    fetch N p = Some (NativeKernelLinear.enc_monomial (fs,cf)) /\ root p <> a /\
     variable_nested i site point own a N c k K ty q ds limits G budget St w s fs
       slot gen cq gq tree dt A B method part xc xg rc rg close.
 
@@ -184,7 +186,8 @@ Proof.
   2: { left. exists base,(prefix ++ es),sigma,last,M,b,j,g,rs,route,St,fs,cf,ts,B,tree,dt.
        split; [exact Reached|]. split; [exact Through|]. split; [exact Seen|]. split; [exact Later|].
        split; [exact Below|]. split; [exact Builder|]. split; [exact Account|]. split; [exact Past|].
-       exact (conj Pos Nested). }
+       split; [exact Pos|]. split; [exact Nonempty|]. split; [exact Get|]. split; [exact Away|].
+       split; [exact Item|]. split; [change (d <> a);lia|exact Nested]. }
   pose proof (NativeKernelLinearSteps.residue_wide _ _ _ OK
     (proj1 (proj2 (proj2 (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly))) Pos))))) as Wide.
   destruct (factor_response i _ _ plan history rho own entry K M b n a term ty f key d w s poly g rs endc

@@ -5,4 +5,5 @@ Print Assumptions NativeUnrTableVariableReturn.body_remainder
   NativeUnrTableVariableReturn.scoped_remainder
   NativeUnrTableVariableReturn.invocation_remainder
   NativeUnrTableVariableReturn.local_suffix
+  NativeUnrTableVariableReturn.variable_suffix
   NativeUnrTableVariableReturn.variable_finish.

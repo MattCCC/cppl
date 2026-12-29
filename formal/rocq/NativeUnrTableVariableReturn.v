@@ -179,7 +179,7 @@ Qed.
 (* The complete method is evaluated with the turns already used by
    dispatch, then the platform turns for the local suffix. Its unsuspended
    body determines exactly where the suffix stops. *)
-Theorem variable_finish : forall i sigma own h k K M n a ty p ds limits G budget St prior w s
+Theorem variable_suffix : forall i sigma own h k K M n a ty p ds limits G budget St prior w s
     poly index fs coefficient ts terms history base picks x entry,
   let c := borrow_call a ty (factor_slot p) k in
   let site := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
@@ -194,12 +194,12 @@ Theorem variable_finish : forall i sigma own h k K M n a ty p ds limits G budget
   fetch M ty = Some (type_value w s) -> root ty <> a ->
   fetch M p = Some (NativeKernelLinear.enc_monomial (fs,coefficient)) -> root p <> a ->
   Syntax.int_ty_ok w s = true ->
-  followed first history point -> through_call i site (table_reply i base) history node ->
+  through_call i site (table_reply i base) history node ->
   client_at i point node -> scope_on n (snd node) -> live_client x -> route x ->
   exists suffix tau held u r,
     let target := (tau, ends k K u r) in
     let final := response_point (actual i) tau own held k K r 0 in
-    host_walk point suffix final /\ followed first (history ++ suffix) final /\
+    host_walk point suffix final /\
     through_call i site (table_reply i policy) (history ++ suffix) target /\
     client_at i final target /\
     source i (table_reply i policy) (picks,x) suffix (tau,Stopped (NativeUnrTableStack.returned u r)) /\
@@ -207,7 +207,7 @@ Theorem variable_finish : forall i sigma own h k K M n a ty p ds limits G budget
       a M n (history ++ suffix) u r.
 Proof.
   intros * Ow Well At Builder Before Past Fit Position Nonempty Ty Away Mono Far OK
-    Reached Prefix Seen Scope Open Code.
+    Prefix Seen Scope Open Code.
   assert (Safe : ~ lost node) by (destruct x; [| |contradiction]; intros [Bad|Bad]; discriminate).
   assert (Prior : through_call i site (table_reply i policy) history node).
   { apply keep_course; [|exact Safe].
@@ -240,5 +240,42 @@ Proof.
   destruct (local_suffix i k K base picks x tau u r suffix own entry Ow Well Open Code Remaining Seen)
     as (held & Walk & Back).
   exists suffix,tau,held,u,r.
-  exact (conj Walk (conj (follow_client _ _ _ _ _ Reached Walk) (conj Run (conj Back (conj Remaining Post))))).
+  exact (conj Walk (conj Run (conj Back (conj Remaining Post)))).
+Qed.
+
+Theorem variable_finish : forall i sigma own h k K M n a ty p ds limits G budget St prior w s
+    poly index fs coefficient ts terms history base picks x entry,
+  let c := borrow_call a ty (factor_slot p) k in
+  let site := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
+  let node := under_caller k K (picks,x) in
+  let point := staged i picks own entry (snd node) in
+  let policy := combine_turns node base (turn (actual i)) in
+  owed i -> fit (environment i) -> client_at i first site ->
+  NativeKernelLinear.builder_at M a ds limits G budget St ->
+  accounted prior -> progress_at ds limits G prior w s (fst poly) index St ts terms ->
+  NativeKernelLinear.polynomial_fits w s poly ->
+  nth_error (fst poly) index = Some (fs,coefficient) -> fs <> [] ->
+  fetch M ty = Some (type_value w s) -> root ty <> a ->
+  fetch M p = Some (NativeKernelLinear.enc_monomial (fs,coefficient)) -> root p <> a ->
+  Syntax.int_ty_ok w s = true ->
+  followed first history point -> through_call i site (table_reply i base) history node ->
+  client_at i point node -> scope_on n (snd node) -> live_client x -> route x ->
+  exists suffix tau held u r,
+    let target := (tau, ends k K u r) in
+    let final := response_point (actual i) tau own held k K r 0 in
+    host_walk point suffix final /\ followed first (history ++ suffix) final /\
+    through_call i site (table_reply i policy) (history ++ suffix) target /\
+    client_at i final target /\
+    source i (table_reply i policy) (picks,x) suffix (tau,Stopped (NativeUnrTableStack.returned u r)) /\
+    variable_result i ds limits G budget St prior w s (fst poly) index fs coefficient ts terms
+      a M n (history ++ suffix) u r.
+Proof.
+  intros * Ow Well At Builder Before Past Fit Position Nonempty Ty Away Mono Far OK
+    Reached Prefix Seen Scope Open Code.
+  destruct (variable_suffix i sigma own h k K M n a ty p ds limits G budget St prior w s
+    poly index fs coefficient ts terms history base picks x entry Ow Well At Builder Before Past Fit Position
+    Nonempty Ty Away Mono Far OK Prefix Seen Scope Open Code)
+    as (suffix & tau & held & u & r & Walk & Rest).
+  exists suffix,tau,held,u,r.
+  exact (conj Walk (conj (follow_client _ _ _ _ _ Reached Walk) Rest)).
 Qed.

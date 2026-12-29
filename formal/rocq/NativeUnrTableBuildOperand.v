@@ -43,7 +43,7 @@ From CppL Require Import NativeUnrTableSubtractResult NativeUnrTablePathConverte
   NativeUnrTableValueLookup NativeUnrTablePathRanges NativeUnrTableVariableResult
   NativeUnrTableVariableConversion NativeUnrTableValuesClient NativeUnrTablePathDuplicate
   NativeUnrTableVariableInvocation NativeUnrTablePathSelector NativeUnrTableBuildPrefixKey
-  NativeUnrTableBuildConvertReturn NativeUnrTableBuildRunValue NativeUnrTableBuildPoly NativeUnrTableBuildMonomials.
+  NativeUnrTableBuildConvertReturn NativeUnrTableVariableRejoin NativeUnrTableBuildRunValue NativeUnrTableBuildPoly NativeUnrTableBuildMonomials.
 Import BodySteps.
 From CppL Require LinearConsistency NativeUnrTablePathConvertDispatch NativeUnrTablePathConvertEqual
   NativeUnrTablePathConvertTarget NativeUnrTablePathDivisionReturn.
@@ -409,7 +409,22 @@ Definition selected_term i origin first own K n a term ty f key d ret w s poly
     accounted prior /\ progress_at ds limits G prior w s (fst poly) j St ts rs /\
     nth_error (fst poly) j = Some (fs,cf) /\
     selected_factor i site point own a N c k K ty q ds limits G budget St w s fs
-      slot gen cq gq tree dt A B method part xc xg rc rg close.
+      slot gen cq gq tree dt A B method part xc xg rc rg close /\
+    ((exists head events middle,
+        physical_path point events middle /\ copy_cost (actual i) head events /\
+        (forall e, caused (actual i) head e -> caused (actual i) events e) /\
+        variable_end i site (middle,head) own k K a N c ds limits G budget St prior w s
+          (fst poly) j fs cf ts rs) \/
+     (exists val inner base before local stack arg T X time U fw fs' fuel,
+        branch w s fs = Convert val /\ budget = S (S fuel) /\
+        let node := (inner,Running (builder_value a arg T local) stack (State X time)) in
+        exists last,
+          let dest := at_host i inner own last (builder_value a arg T local) stack in
+          followed point before dest /\ through_call i site (table_reply i base) before node /\
+          client_at i dest node /\
+          value_waiting i node dest own local stack X time a arg T ds limits G fuel U val fw fs'
+            slot gen cq gq A method part xc xg rc rg) \/
+     (exists op lhs rhs, branch w s fs = Divide op lhs rhs)).
 
 Definition selected_value i origin first own k K M n a term ty ds limits G r St x w s
     slot gen cq gq A method part xc xg rc rg :=
@@ -452,7 +467,7 @@ Proof.
   destruct Waiting as (budget & N & f & v & poly & d & Level & Took & Early & Later & KeyBound &
     VFit & Norm & Miss & OK & Read & Nonempty & Poly & Model & Key & Got &
     plan & prefix & tau & held & L & c & j & g & rs & route & U & fs & cf & ts & B' & t & dt &
-    Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Nested).
+    Follow & Run & Seen & Late & Below & Built & Before & Past & Position & Parts & TypeN & Far & Item & Different & Nested).
   exists budget,N,f,v,poly,d.
   split; [exact Level|]. split; [exact Took|]. split; [exact Early|]. split; [exact Later|].
   split; [exact KeyBound|]. split; [exact VFit|]. split; [exact Norm|]. split; [exact Miss|].
@@ -467,6 +482,32 @@ Proof.
   pose proof (proj2 (each_accounts _ _ _ _ l w s _ _ _ _
     (proj1 (proj2 (translation_accounts _ _ _ _ l))) (Steps l (le_n l)) (proj1 Before))) as Growth.
   pose proof (cache_after _ _ _ _ Room Growth) as Space. rewrite Nat.add_0_r in Space.
-  exact (factor_selected i _ _ own a _ c _ _ ty _ ds limits G budget U w s fs slot gen
-    cq gq t dt A B' method part xc xg rc rg _ extra Ow Fit Now Space Max Nested).
+  pose proof (factor_selected i _ _ own a _ c _ _ ty _ ds limits G budget U w s fs slot gen
+    cq gq t dt A B' method part xc xg rc rg _ extra Ow Fit Now Space Max Nested) as Selected.
+  split; [exact Selected|].
+  destruct Selected as
+    (fuel & policy & trace & rho & last & H & tick & R & key & idx & b & sf & single & u & y & z & ix &
+     D' & m' & vt' & X' & mx' & xt' & C' & mc' & ct' & history & past & initial & Budget & _ &
+     _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Case).
+  destruct (branch w s fs) as [|val|op lhs rhs] eqn:Pick; [contradiction| |].
+  2: { right. right. now exists op,lhs,rhs. }
+  destruct Case as (r' & cl & Smaller & _ & N' & f' & fw & fs' & rest & ret & picks & last' & arg &
+    base & pre & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Walk & Through & AtCall & [Answered|Waiting]).
+  - left.
+    destruct Answered as (turns & head & events & final & saved & heap & endc & reply &
+      Path & Cost & Causes & _ & _ & _ & _ & _ & _ & _ & Reached & _).
+    exists head,events. eexists.
+    split; [exact Path|]. split; [exact Cost|]. split; [exact Causes|].
+    assert (ModelN : NativeKernelLinear.builder_at (expression_cells L d w s poly g rs 0)
+      a ds limits G budget U).
+    { refine (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Built _).
+      unfold expression_cells. do 2 (eapply NativeCxxLogic.extends_cons; [|exact Below|lia]).
+      apply NativeCxxLogic.extends_refl. }
+    exact (finish_definition i tau own held _ _ _ c a ty (P.item_at d 0 j)
+      ds limits G budget U St w s poly j fs cf ts rs _ false key idx b sf (S tick) r'
+      Ow Fit Seen ModelN Before Past Poly Position Parts TypeN Far Item Different OK Reached).
+  - right. left.
+    exists val,picks,base,pre,ret. eexists. exists arg,(at_cell (S f')). eexists.
+    exists (S (S (S f'))). eexists. exists fw,fs',r'. split; [reflexivity|]. split; [rewrite Budget,Smaller;reflexivity|].
+    exists last'. split; [exact Walk|]. split; [exact Through|]. exact (conj AtCall Waiting).
 Qed.

@@ -1,0 +1,3 @@
+From CppL Require NativeUnrTableVariableRejoin.
+Print Assumptions NativeUnrTableVariableRejoin.resume_scope
+  NativeUnrTableVariableRejoin.finish_definition.
