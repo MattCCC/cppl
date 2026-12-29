@@ -11,12 +11,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-
-#if defined(__unix__) || defined(__APPLE__)
-#include <pthread.h>
-#else
 #include <thread>
-#endif
 
 namespace cppl::lsp {
 
@@ -45,7 +40,9 @@ class CompileThread {
     // Kept where it is while the thread runs it, wherever this object moves.
     std::unique_ptr<std::function<void()>> body_;
 #if defined(__unix__) || defined(__APPLE__)
-    pthread_t thread_{};
+    // The POSIX thread it is: one made with a stack size, which `std::thread`
+    // has no way to ask for.
+    std::thread::native_handle_type thread_{};
 #else
     std::thread thread_;
 #endif
