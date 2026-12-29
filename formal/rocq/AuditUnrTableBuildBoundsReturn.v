@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableBuildBoundsReturn.
+Print Assumptions NativeUnrTableBuildBoundsReturn.remainder_codes
+  NativeUnrTableBuildBoundsReturn.ready_bounds
+  NativeUnrTableBuildBoundsReturn.remainder_fields
+  NativeUnrTableBuildBoundsReturn.use_stored_sign
+  NativeUnrTableBuildBoundsReturn.unknown_enter
+  NativeUnrTableBuildBoundsReturn.gather_bounds
+  NativeUnrTableBuildBoundsReturn.unknown_return
+  NativeUnrTableBuildBoundsReturn.bounds_from_identity
+  NativeUnrTableBuildBoundsReturn.value_to_identity.
