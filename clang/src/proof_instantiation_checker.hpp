@@ -52,6 +52,10 @@ bool is_function(CXCursorKind kind);
 
 bool is_operator_name(std::string_view name);
 
+// Whether a function of this name may be found by a call the standard
+// library makes without qualification (SPEC.md ERASE-019).
+bool library_lookup_name(std::string_view name);
+
 std::string qualified(CXCursor cursor);
 
 CXCursor template_of(CXCursor pattern);
@@ -150,6 +154,25 @@ class Checker {
     // A built-in operator with an operand of class or enumeration type was
     // chosen by overload resolution over every operator function in scope.
     void check_operator(CXCursor expression, CXCursorKind kind);
+
+    // A specialization of the standard library at a class or an enumeration
+    // of the program looks functions up for it where it is instantiated. One
+    // the unit first declares after `use` is found in the program run alone.
+    std::optional<Hazard> library_lookup_hazard(std::optional<CXCursor> subject, std::size_t use);
+
+    // Whether instantiating a template may look functions up for its
+    // arguments: one of the library's that is not modeled, or one of the
+    // program's whose definition names such a template.
+    bool looks_up(CXCursor declaration, unsigned depth);
+
+    // What the arguments written beside a library template's name, and what a
+    // library declaration an expression names, are instantiated at.
+    void check_library_arguments(CXCursor holder, CXCursor name, std::size_t use);
+    void check_library_reference(CXCursor expression, CXCursor referenced, std::size_t use);
+
+    // A function argument-dependent lookup may find for the library, noted
+    // where the unit first declares it.
+    void note_lookup(CXCursor function, const std::string& name, std::optional<std::size_t> at);
 
     std::optional<Hazard> namespace_candidates(const std::function<bool(std::string_view)>& matches);
 
@@ -275,6 +298,16 @@ class Checker {
     std::map<std::string, std::vector<CXCursor>> functions_;
     std::set<std::string> partially_specialized_;
     std::map<std::string, bool> inert_;
+
+    // Where the unit first declares each function the library may look up, by
+    // USR, as an offset in the analysed text.
+    struct Found {
+        std::size_t position;
+        CXCursor declaration;
+    };
+    std::map<std::string, Found> found_;
+    std::map<std::string, bool> looks_up_;
+    CXCursor parent_ = clang_getNullCursor();
 
     // The specializations of class templates that enclose the function whose
     // contract or body is being walked, by USR. The program run instantiates

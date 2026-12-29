@@ -4,13 +4,16 @@
 #include "cppl/clang/ast.hpp"
 #include "cppl/clang/bridge.hpp"
 #include "cppl/source/location.hpp"
+#include "cppl/source/representation.hpp"
 #include "domains.hpp"
 #include "entry_values.hpp"
 #include "implementation_entities.hpp"
 #include "places.hpp"
 #include "proof_instantiation_checker.hpp"
+#include "types.hpp"
 
 #include <algorithm>
+#include <array>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/Index.h>
 #include <cstddef>
@@ -37,6 +40,7 @@ using instantiation::is_operator_name;
 using instantiation::is_record;
 using instantiation::kind_of;
 using instantiation::kMaxDepth;
+using instantiation::library_lookup_name;
 using instantiation::qualified;
 using instantiation::spelling;
 using instantiation::usr;
@@ -87,8 +91,10 @@ std::vector<Diagnostic> Checker::take_findings() {
     return std::move(findings_);
 }
 
-CXChildVisitResult Checker::visit(CXCursor cursor, CXCursor, CXClientData data) {
-    return static_cast<Checker*>(data)->enter(cursor);
+CXChildVisitResult Checker::visit(CXCursor cursor, CXCursor parent, CXClientData data) {
+    auto& self = *static_cast<Checker*>(data);
+    self.parent_ = parent;
+    return self.enter(cursor);
 }
 
 void Checker::visit_subtree(CXCursor cursor) {
@@ -252,9 +258,294 @@ std::optional<Hazard> lookup_hazard(CXType type, std::size_t use, bool in_concep
     return std::nullopt;
 }
 
+// The first class or enumeration of the program a type involves.
+std::optional<CXCursor> program_type(CXType type, unsigned depth, std::set<std::string>& seen) {
+    if (depth > kMaxDepth)
+        return std::nullopt;
+    const auto canonical = clang_getCanonicalType(type);
+    const auto any_of = [&](int count, const auto& at) -> std::optional<CXCursor> {
+        for (int i = 0; i < count; ++i) {
+            if (const CXType inner = at(static_cast<unsigned>(i)); inner.kind != CXType_Invalid) {
+                if (auto found = program_type(inner, depth + 1, seen))
+                    return found;
+            }
+        }
+        return std::nullopt;
+    };
+    switch (canonical.kind) {
+        case CXType_Pointer:
+        case CXType_LValueReference:
+        case CXType_RValueReference:
+        case CXType_MemberPointer:
+            return program_type(clang_getPointeeType(canonical), depth + 1, seen);
+        case CXType_ConstantArray:
+        case CXType_IncompleteArray:
+            return program_type(clang_getArrayElementType(canonical), depth + 1, seen);
+        case CXType_FunctionProto:
+            if (auto found = program_type(clang_getResultType(canonical), depth + 1, seen))
+                return found;
+            return any_of(clang_getNumArgTypes(canonical), [&](unsigned i) { return clang_getArgType(canonical, i); });
+        case CXType_Record:
+        case CXType_Enum:
+            break;
+        default:
+            return std::nullopt;
+    }
+    const auto declaration = clang_getTypeDeclaration(canonical);
+    if (const auto key = usr(declaration); !key.empty() && !seen.insert(key).second)
+        return std::nullopt;
+    if (!is_null(declaration) && !implementation_entity(declaration))
+        return declaration;
+    return any_of(clang_Type_getNumTemplateArguments(canonical),
+                  [&](unsigned i) { return clang_Type_getTemplateArgumentAsType(canonical, i); });
+}
+
+std::optional<CXCursor> program_type(CXType type) {
+    std::set<std::string> seen;
+    return program_type(type, 0, seen);
+}
+
+// The class templates of the library this implementation models. Their
+// definitions are trusted to look nothing up for their arguments where they
+// are instantiated (TRUST.md TCB-SOURCE-010).
+bool modeled_class(CXCursor specialization) {
+    return library_kind(specialization) != source::RepresentationKind::Record;
+}
+
+bool modeled_template(CXCursor primary) {
+    constexpr auto modeled =
+        std::to_array<std::string_view>({"variant", "optional", "expected", "pair", "tuple", "array", "vector",
+                                         "basic_string", "basic_string_view", "span"});
+    CXCursor scope = bridge::enclosing_scope(clang_getCanonicalCursor(primary));
+    while (kind_of(scope) == CXCursor_Namespace && clang_Cursor_isInlineNamespace(scope) != 0)
+        scope = bridge::enclosing_scope(scope);
+    return kind_of(scope) == CXCursor_Namespace && spelling(scope) == "std" &&
+           kind_of(bridge::enclosing_scope(scope)) == CXCursor_TranslationUnit &&
+           std::ranges::contains(modeled, spelling(primary));
+}
+
+// The first class or enumeration of the program that a type hands to a
+// template of the library which may look functions up for it: an argument of
+// one that is not modeled, written out or held by a specialization of a
+// template of the program's. A class of the program's that is no
+// specialization was completed where the program's text defines it.
+std::optional<CXCursor> handed_to_library(CXType type, unsigned depth, std::set<std::string>& seen) {
+    if (depth > kMaxDepth)
+        return std::nullopt;
+    const auto canonical = clang_getCanonicalType(type);
+    switch (canonical.kind) {
+        case CXType_Pointer:
+        case CXType_LValueReference:
+        case CXType_RValueReference:
+            return handed_to_library(clang_getPointeeType(canonical), depth + 1, seen);
+        case CXType_ConstantArray:
+        case CXType_IncompleteArray:
+            return handed_to_library(clang_getArrayElementType(canonical), depth + 1, seen);
+        case CXType_Record:
+            break;
+        default:
+            return std::nullopt;
+    }
+    const auto declaration = clang_getTypeDeclaration(canonical);
+    const int arguments = clang_Type_getNumTemplateArguments(canonical);
+    if (is_null(declaration) || arguments <= 0)
+        return std::nullopt;
+    if (const auto key = usr(declaration); !key.empty() && !seen.insert(key).second)
+        return std::nullopt;
+    if (!implementation_entity(declaration)) {
+        struct Fields {
+            unsigned depth;
+            std::set<std::string>& seen;
+            std::optional<CXCursor> found;
+        } fields{depth, seen, std::nullopt};
+        clang_Type_visitFields(
+            canonical,
+            [](CXCursor field, CXClientData data) {
+                auto& state = *static_cast<Fields*>(data);
+                state.found = handed_to_library(clang_getCursorType(field), state.depth + 1, state.seen);
+                return state.found ? CXVisit_Break : CXVisit_Continue;
+            },
+            &fields);
+        return fields.found;
+    }
+    const bool modeled = modeled_class(declaration);
+    for (int i = 0; i < arguments; ++i) {
+        const CXType argument = clang_Type_getTemplateArgumentAsType(canonical, static_cast<unsigned>(i));
+        if (argument.kind == CXType_Invalid)
+            continue;
+        if (auto found = modeled ? handed_to_library(argument, depth + 1, seen) : program_type(argument))
+            return found;
+    }
+    return std::nullopt;
+}
+
+// A data member, or a member function that is no template and whose result
+// and exception specification are written out, was declared in full where
+// its class was instantiated.
+bool declared_with_class(CXCursor member) {
+    const CXCursorKind kind = kind_of(member);
+    if (kind == CXCursor_FieldDecl)
+        return true;
+    if (kind != CXCursor_CXXMethod)
+        return false;
+    const CXCursor pattern = clang_getSpecializedCursorTemplate(member);
+    if (!is_null(pattern) && (kind_of(pattern) != CXCursor_CXXMethod ||
+                              clang_getCanonicalType(clang_getCursorResultType(pattern)).kind == CXType_Auto))
+        return false;
+    switch (clang_getCursorExceptionSpecificationType(member)) {
+        case CXCursor_ExceptionSpecificationKind_None:
+        case CXCursor_ExceptionSpecificationKind_DynamicNone:
+        case CXCursor_ExceptionSpecificationKind_BasicNoexcept:
+        case CXCursor_ExceptionSpecificationKind_NoThrow:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Whether a member is selected from an object of a modeled class, whose
+// bases were completed with it: the library declares what it models in them.
+bool of_modeled_object(CXCursor expression, unsigned depth) {
+    for (const CXCursor operand : children_of(expression)) {
+        if (clang_isExpression(kind_of(operand)) == 0)
+            continue;
+        CXType type = clang_getCanonicalType(clang_getNonReferenceType(clang_getCursorType(operand)));
+        if (type.kind == CXType_Pointer)
+            type = clang_getCanonicalType(clang_getPointeeType(type));
+        if (type.kind == CXType_Record && modeled_class(clang_getTypeDeclaration(type)))
+            return true;
+        if (depth < 3 && of_modeled_object(operand, depth + 1))
+            return true;
+    }
+    return false;
+}
+
 } // namespace
 
+bool Checker::looks_up(CXCursor declaration, unsigned depth) {
+    if (is_null(declaration))
+        return false;
+    if (depth > kMaxDepth)
+        return true;
+    if (implementation_entity(declaration))
+        return !modeled_template(declaration);
+    const std::string key = usr(declaration);
+    if (const auto known = looks_up_.find(key); known != looks_up_.end())
+        return known->second;
+    // A template that names itself adds nothing to what else it names.
+    looks_up_[key] = false;
+    struct Search {
+        Checker* self = nullptr;
+        unsigned depth = 0;
+        bool found = false;
+    } search{this, depth};
+    clang_visitChildren(
+        declaration,
+        [](CXCursor cursor, CXCursor, CXClientData data) {
+            auto& state = *static_cast<Search*>(data);
+            if (kind_of(cursor) == CXCursor_TemplateRef &&
+                state.self->looks_up(clang_getCursorReferenced(cursor), state.depth + 1)) {
+                state.found = true;
+                return CXChildVisit_Break;
+            }
+            return CXChildVisit_Recurse;
+        },
+        &search);
+    return looks_up_[key] = search.found;
+}
+
+std::optional<Hazard> Checker::library_lookup_hazard(std::optional<CXCursor> subject, std::size_t use) {
+    // A type the unit was told of already is not refused a second time.
+    if (!subject || generated(*subject) || reported_.contains(usr(*subject)))
+        return std::nullopt;
+    inventory();
+    for (const auto& [key, found] : found_) {
+        if (found.position > use) {
+            return Hazard{key, "a template of the standard library for '" + qualified(*subject) +
+                                   "' before the declaration of '" + qualified(found.declaration) +
+                                   "', which the library may find for it"};
+        }
+    }
+    return std::nullopt;
+}
+
+void Checker::check_library_arguments(CXCursor holder, CXCursor name, std::size_t use) {
+    // A member of the specialization, such as `type` or an enumeration, is
+    // written beside the template's name as its arguments are, and is none.
+    const std::string named = usr(clang_getCursorReferenced(name));
+    const auto member = [&](CXCursor declaration) {
+        CXCursor scope = clang_getCursorSemanticParent(declaration);
+        for (unsigned level = 0; level < kMaxDepth && !is_null(scope) && !named.empty(); ++level) {
+            const CXCursor pattern = clang_getSpecializedCursorTemplate(scope);
+            if (usr(scope) == named || (!is_null(pattern) && usr(pattern) == named))
+                return true;
+            scope = clang_getCursorSemanticParent(scope);
+        }
+        return false;
+    };
+    for (const CXCursor argument : children_of(holder)) {
+        const CXCursorKind kind = kind_of(argument);
+        if (kind == CXCursor_TypeRef) {
+            const CXCursor declaration = clang_getCursorReferenced(argument);
+            if (!member(declaration))
+                report(argument, library_lookup_hazard(program_type(clang_getCursorType(declaration)), use));
+        } else if (clang_isExpression(kind) != 0) {
+            report(argument, library_lookup_hazard(program_type(clang_getCursorType(argument)), use));
+        }
+    }
+}
+
+void Checker::check_library_reference(CXCursor expression, CXCursor referenced, std::size_t use) {
+    CXCursor scope = clang_getCursorSemanticParent(referenced);
+    if (is_record(kind_of(scope)) && declared_with_class(referenced) &&
+        (modeled_class(scope) || (implementation_entity(scope) && of_modeled_object(expression, 0))))
+        return;
+    report(expression, library_lookup_hazard(program_type(clang_getCursorType(referenced)), use));
+    const int arguments = clang_Cursor_getNumTemplateArguments(referenced);
+    for (int index = 0; index < arguments; ++index) {
+        const auto position = static_cast<unsigned>(index);
+        if (clang_Cursor_getTemplateArgumentKind(referenced, position) == CXTemplateArgumentKind_Type) {
+            report(expression, library_lookup_hazard(
+                                   program_type(clang_Cursor_getTemplateArgumentType(referenced, position)), use));
+        }
+    }
+    for (unsigned level = 0; level < kMaxDepth && !is_null(scope) && is_record(kind_of(scope)); ++level) {
+        report(expression, library_lookup_hazard(program_type(clang_getCursorType(scope)), use));
+        scope = clang_getCursorSemanticParent(scope);
+    }
+}
+
+void Checker::note_lookup(CXCursor function, const std::string& name, std::optional<std::size_t> at) {
+    std::string key = usr(function);
+    if (key.empty())
+        key = "using " + name + "@" + std::to_string(found_.size());
+    // The unit is walked in the order it declares, so the first is the
+    // earliest. The analysed text is one preprocessed buffer, which holds what
+    // a header declares where it is included; a declaration with no place in
+    // it, such as one a module exports, counts as declared after all of it.
+    found_.try_emplace(key, Found{at.value_or(std::string::npos), function});
+}
+
 void Checker::check(CXCursor cursor, CXCursorKind kind) {
+    if (const auto at = main_file_offset(clang_getCursorLocation(cursor))) {
+        // A template's name is followed by what it is instantiated at; one of
+        // the program's may hold the library's.
+        if (kind == CXCursor_TemplateRef && looks_up(clang_getCursorReferenced(cursor), 0))
+            check_library_arguments(parent_, cursor, *at);
+        // An alias declared in the program's text names a specialization
+        // that only its use completes.
+        if (kind == CXCursor_TypeRef) {
+            std::set<std::string> seen;
+            report(cursor,
+                   library_lookup_hazard(
+                       handed_to_library(clang_getCursorType(clang_getCursorReferenced(cursor)), 0, seen), *at));
+        }
+        if (clang_isExpression(kind) != 0) {
+            const CXCursor named = clang_getCursorReferenced(cursor);
+            if (!is_null(named) && clang_equalCursors(named, cursor) == 0 && implementation_entity(named))
+                check_library_reference(cursor, named, *at);
+        }
+    }
     if (kind == CXCursor_TypeRef || kind == CXCursor_ConceptSpecializationExpr) {
         const auto at = main_file_offset(clang_getCursorLocation(cursor));
         std::set<std::string> seen;
@@ -444,12 +735,19 @@ void Checker::inventory() {
         [](CXCursor cursor, CXCursor, CXClientData data) {
             auto& self = *static_cast<Checker*>(data);
             const CXCursorKind kind = kind_of(cursor);
+            const std::optional<std::size_t> at = main_file_offset(clang_getCursorLocation(cursor));
             // A namespace of the implementation's may hold specializations the
             // program or a third party's header gives.
             if (kind == CXCursor_Namespace || kind == CXCursor_LinkageSpec || kind == CXCursor_UnexposedDecl) {
                 return CXChildVisit_Recurse;
             }
             if (clang_isDeclaration(kind) == 0 || implementation_entity(cursor)) {
+                return CXChildVisit_Continue;
+            }
+            // A using-declaration gives its namespace the name it names.
+            if (kind == CXCursor_UsingDeclaration) {
+                if (const std::string name = spelling(cursor); library_lookup_name(name))
+                    self.note_lookup(cursor, name, at);
                 return CXChildVisit_Continue;
             }
             if (kind == CXCursor_ClassTemplatePartialSpecialization) {
@@ -470,6 +768,8 @@ void Checker::inventory() {
                      scope_kind == CXCursor_LinkageSpec) &&
                     !self.generated_name(name) && !entry_marker(cursor) && !mathematical_namespace(cursor)) {
                     self.functions_[name].push_back(cursor);
+                    if (library_lookup_name(name))
+                        self.note_lookup(cursor, name, at);
                 }
             }
             return CXChildVisit_Continue;

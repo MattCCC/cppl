@@ -69,6 +69,21 @@ case_run refuse proof_instantiation_completion \
 case_run refuse proof_instantiation_lookup \
     "proof-only text may instantiate a concept whose lookup can change for 'S', $because"
 
+# A class or an enumeration of the program handed to the standard library: the
+# library looks functions up for it where it is instantiated, and one the unit
+# first declares after the proof-only text is found in the program run alone.
+found_later() {
+    echo "proof-only text may instantiate a template of the standard library for 'S' before the declaration of \
+'$1', which the library may find for it, $because"
+}
+case_run refuse proof_instantiation_library_lookup "$(found_later swap)"
+case_run refuse proof_instantiation_library_call "$(found_later operator==)" c++17
+case_run refuse proof_instantiation_library_alias "$(found_later swap)" c++17
+case_run refuse proof_instantiation_library_using "$(found_later swap)"
+case_run refuse proof_instantiation_library_header "$(found_later swap)" c++23
+case_run refuse proof_instantiation_library_member "$(found_later swap)"
+case_run refuse proof_instantiation_library_held "$(found_later swap)" c++17
+
 case_run refuse proof_instantiation_explicit_receiver \
     "proof-only text may instantiate 'Tally::holds', a member template of 'Tally', $because" c++23
 set_zero="error [unsupported-semantics]: proof-only text may instantiate 'Set<0>', a specialization of 'Set', a template \
@@ -177,6 +192,16 @@ accept() {
     "$CPPL" -std=c++17 -DCOMPLETE_FIRST -c "$FIXTURES/negative/proof_instantiation_completion.cpp" \
         -o "$run/complete.o" --cppl-trust-report > "$run/complete.log"
     grep -Eq '^Function contracts proven: +2$' "$run/complete.log"
+    local declared
+    for declared in proof_instantiation_library_lookup proof_instantiation_library_header; do
+        "$CPPL" -std=c++20 -DDECLARED_FIRST -c "$FIXTURES/negative/$declared.cpp" \
+            -o "$run/$declared.o" --cppl-trust-report > "$run/$declared.log"
+        grep -Eq '^Function contracts proven: +2$' "$run/$declared.log"
+    done
+    # A modeled class and a member declared in full with it look nothing up.
+    "$CPPL" -std=c++20 -DPLAIN_MEMBER -c "$FIXTURES/negative/proof_instantiation_library_member.cpp" \
+        -o "$run/plain_member.o" --cppl-trust-report > "$run/plain_member.log"
+    grep -Eq '^Function contracts proven: +2$' "$run/plain_member.log"
     if ! "$CPPL" -std=c++20 "$FIXTURES/proof_instantiation.cpp" -o "$run/accepted" --cppl-trust-report \
         > "$run/accepted.log" 2>&1; then
         echo "the accepted half was refused" >&2

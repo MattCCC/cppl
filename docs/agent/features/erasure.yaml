@@ -59,6 +59,11 @@ implementation:
   erasure:
     - compiler/erasure/src/erase.cpp
     - compiler/erasure/src/header.cpp
+  clang:
+    - clang/src/proof_instantiation.cpp
+    - clang/src/proof_instantiation_cursors.cpp
+    - clang/src/proof_instantiation_hazards.cpp
+    - clang/src/proof_instantiation_checker.hpp
   driver:
     - compiler/driver/src/pipeline.cpp
     - compiler/driver/src/pipeline.hpp
@@ -98,6 +103,7 @@ tests:
   negative:
     - tests/negative/erasure.sh
     - tests/negative/ghost_state.sh
+    - tests/negative/proof_instantiation.sh
     - tests/negative/third_party_headers.sh
     - tests/fixtures/negative/third_party_friend_operator.cpp
     - tests/fixtures/negative/third_party_friend_member.cpp

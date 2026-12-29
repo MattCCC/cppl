@@ -8026,7 +8026,21 @@ has a value of, or may consider in overload resolution:
   whose definitions only a use that names them instantiates. A use that names
   such a specialization, or a member of it, is held to the first item;
 - a specialization of the standard library at an argument that involves what
-  this rule refuses.
+  this rule refuses;
+- a template of the standard library, or a template of the program's whose
+  definition names one, at an argument that involves a class or an
+  enumeration of the program, and a function or a member of the standard
+  library whose type or class involves one, where the unit first declares
+  after that text a function, not a member, that the library may find for the
+  type by argument-dependent lookup: an overloaded operator, a function named
+  as the C++ standard names what the library calls without qualification, a
+  function whose name is reserved to the implementation, or a
+  using-declaration of such a name. The library keeps what it found where it
+  was first instantiated, which is that text in the program verified alone.
+  Excepted are the class templates of the standard library this
+  implementation models, and a data member or a member function of an object
+  of one that is no template and whose result and exception specification its
+  declaration writes out.
 
 [ERASE-020] A clause's restatement of its function's parameters and return type is not held
 to the rule where it completes nothing the function's declaration has not

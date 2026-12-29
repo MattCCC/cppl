@@ -7,6 +7,7 @@
 #include "proof_instantiation_checker.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
@@ -208,6 +209,59 @@ bool is_operator_name(std::string_view name) {
     constexpr std::string_view word = "operator";
     return name.starts_with(word) && name.size() > word.size() &&
            std::isalnum(static_cast<unsigned char>(name[word.size()])) == 0 && name[word.size()] != '_';
+}
+
+// The standard library calls without qualification the operators, the names
+// C++ gives to that lookup, and names reserved to it. [swappable.requirements],
+// [range.access], [iterator.cust], [cmp.alg], [syserr], [time.parse],
+// [mdspan.sub], [valarray.transcend], [linalg.reqs.val], [tuple.like].
+bool library_lookup_name(std::string_view name) {
+    constexpr auto named = std::to_array<std::string_view>({"swap",
+                                                            "begin",
+                                                            "end",
+                                                            "cbegin",
+                                                            "cend",
+                                                            "rbegin",
+                                                            "rend",
+                                                            "crbegin",
+                                                            "crend",
+                                                            "size",
+                                                            "ssize",
+                                                            "data",
+                                                            "cdata",
+                                                            "empty",
+                                                            "iter_move",
+                                                            "iter_swap",
+                                                            "strong_order",
+                                                            "weak_order",
+                                                            "partial_order",
+                                                            "get",
+                                                            "make_error_code",
+                                                            "make_error_condition",
+                                                            "from_stream",
+                                                            "to_stream",
+                                                            "submdspan_mapping",
+                                                            "tag_invoke",
+                                                            "abs",
+                                                            "acos",
+                                                            "asin",
+                                                            "atan",
+                                                            "atan2",
+                                                            "cos",
+                                                            "cosh",
+                                                            "exp",
+                                                            "log",
+                                                            "log10",
+                                                            "pow",
+                                                            "sin",
+                                                            "sinh",
+                                                            "sqrt",
+                                                            "tan",
+                                                            "tanh",
+                                                            "conj",
+                                                            "real",
+                                                            "imag"});
+    return is_operator_name(name) || name.starts_with('_') || name.contains("__") || std::ranges::contains(named, name);
 }
 
 // The name of a declaration with every scope enclosing it, for a diagnostic.
