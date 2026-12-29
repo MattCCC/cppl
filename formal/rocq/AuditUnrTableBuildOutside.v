@@ -1,0 +1,12 @@
+From CppL Require NativeUnrTableBuildOutside.
+Print Assumptions NativeUnrTableBuildOutside.outside_pair
+  NativeUnrTableBuildOutside.outside_first
+  NativeUnrTableBuildOutside.outside_negate
+  NativeUnrTableBuildOutside.outside_last
+  NativeUnrTableBuildOutside.outside_append
+  NativeUnrTableBuildOutside.outside_rejected
+  NativeUnrTableBuildOutside.finished_status
+  NativeUnrTableBuildOutside.outside_machine
+  NativeUnrTableBuildOutside.zero_limit
+  NativeUnrTableBuildOutside.zero_outside
+  NativeUnrTableBuildOutside.exact_invoked.

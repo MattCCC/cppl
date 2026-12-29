@@ -137,30 +137,36 @@ Definition disj_change a M H cs L result :=
   (exists tag ds, L = update a (Cell tag (around (with_disjunctions H ds) cs)) M /\
     result = Normal (accepted VUnit)).
 
-(* Both either and differ append two completed constraints. The return
-   continuation accounts for the by-value parameters of either. *)
-Definition pair_after after a p q n d r :=
+(* outside keeps the negated expression alive between its two constraints.
+   either and differ hold only the two constraints here. *)
+Definition pair_with (extra : option (nat * cell)) after a p q n d r :=
   NativeUnrLibrary.into kernel_layout RAny r (fun v =>
     NativeUnrSource.with_object kernel_tables kernel_marks None RAny v
       (fun slot => run_statement division_kind None
         (("other",LObj finished_type slot) :: ("one",LObj finished_type (at_cell d)) ::
          either_env a p q n) either_push (fun _ => done CNext))
-      (fun c => Leave (then_ (done c) (done CNext) (fun u => NativeUnrSource.returned division_kind u after)))).
+      (fun c => let tail := then_ (done c) (done CNext) (fun u => NativeUnrSource.returned division_kind u after) in
+        Leave (match extra with Some _ => Leave tail | None => tail end))).
 
-Lemma push_pair : forall E M n a p q ret K d f g H cs ds xs x ys y,
+Definition pair_after := pair_with None.
+Definition around_local (extra : option (nat * cell)) (M : list (nat * cell)) :=
+  match extra with Some item => item::M | None => M end.
+Lemma append_locals : forall (extra : option (nat * cell)) E M n a p q ret K d f g H cs ds xs x ys y,
   let v := constraint_value xs x in let w := constraint_value ys y in
-  let L := one_memory M d v in
-  let J := Automatic d :: K in
-  let node := ends (pair_after ret a p q n d) J (State L f) (constraint_reply true w) in
-  a < d -> d < f ->
+  let L := around_local extra (one_memory M d v) in
+  let J := match extra with Some (j,_) => Automatic j :: Automatic d :: K | None => Automatic d :: K end in
+  let node := ends (pair_with extra ret a p q n d) J (State L f) (constraint_reply true w) in
+  a < d -> d < f -> (match extra with Some (j,_) => d < j < f | None => True end) ->
   lookup a M = Some (Cell g (around (with_disjunctions H ds) cs)) ->
   exists price N tick result,
     passage E price node (ends ret K (State N tick) result) /\ disj_change a M H cs N result.
 Proof.
-  intros * Before Later Old.
+  intros * Before Later Between Old.
   pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Get.
   pose proof (NativeCxxLogic.fetch_member _ _ F_system_ _ _ Get eq_refl) as System.
   pose proof (NativeCxxLogic.fetch_member _ _ F_disjunctions _ (VVec disj_element ds) System eq_refl) as Vector.
+  assert (Skip : forall ix heap, ix <= d -> lookup ix (around_local extra heap) = lookup ix heap).
+  { intros ix heap Le. destruct extra as [[j obj]|];[apply NativeCxxHeapLogic.lookup_cons_ne;cbn in Between;lia|reflexivity]. }
   unfold node,L,J,one_memory.
   cbn [ends constraint_reply].
   set (arg := VVec (RClass C_LinearConstraint) [v;w]).
@@ -185,24 +191,30 @@ Proof.
     expose_source. apply pass_begin. expose_source.
     eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
     eapply pass_peek.
-    + cbn [born memory next]. do 2 rewrite NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia).
+    + cbn [born memory next]. destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
+        rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia);
       exact System.
     + reflexivity.
     + cbn [born memory next].
-      assert (One : lookup d ((f,Cell 0 (finished_local true w)) :: (d,Cell 0 (finished_local true v)) ::
-          M) = Some (Cell 0 (finished_local true v))).
-      { rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. apply NativeCxxHeapLogic.lookup_cons_eq. }
+      assert (One : lookup d ((f,Cell 0 (finished_local true w)) ::
+          around_local extra ((d,Cell 0 (finished_local true v)) :: M)) = Some (Cell 0 (finished_local true v))).
+      { destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
+        repeat rewrite NativeCxxHeapLogic.lookup_cons_ne by lia; apply NativeCxxHeapLogic.lookup_cons_eq. }
       pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ One) as Located.
       do 2 (expose_source; eapply pass_load; [exact Located|reflexivity|reflexivity|]).
       expose_source. eapply pass_part; [exact One|reflexivity|].
       expose_source. eapply pass_load with (v:=v).
       { unfold fetch. cbn [born next memory root at_cell extend]. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
-        rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+        rewrite Skip by lia. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
       { reflexivity. } { reflexivity. }
       expose_source. eapply pass_write; [exact Located|reflexivity| |].
       { unfold assign. cbn [born next memory root extend at_cell]. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
-        rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
-      rewrite NativeUnrTableTree.update_cons_ne by lia. rewrite NativeUnrTableTree.update_cons_eq.
+        rewrite Skip by lia. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+      assert (Write : forall item, update d item (around_local extra ((d,Cell 0 (finished_local true v)) :: M)) =
+          around_local extra ((d,item)::M)).
+      { intro item. destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
+          try rewrite NativeUnrTableTree.update_cons_ne by lia;rewrite NativeUnrTableTree.update_cons_eq;reflexivity. }
+      rewrite NativeUnrTableTree.update_cons_ne by lia. rewrite Write.
       do 2 (expose_source; eapply pass_load;
         [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|]).
       expose_source. eapply pass_part; [apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|].
@@ -217,31 +229,49 @@ Proof.
         (EMember (EId "system_" []) "disjunctions") = false) by (vm_compute; reflexivity).
       expose_source. rewrite Mark. expose_source.
       eapply pass_inside_load with (v:= VVec disj_element ds).
-      * cbn [memory]. do 2 rewrite NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia).
+      * cbn [memory]. destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
+        rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia);
         exact Vector.
       * reflexivity.
       * discriminate.
       * expose_source. apply pass_acquire. cbn [born next memory tick]. fold need.
         destruct (serve E (S f) 0 need) as [err|].
-        { do 2 apply pass_drop. apply resting. }
+        { destruct extra as [[j obj]|];repeat apply pass_drop;apply resting. }
         change (NativeUnrLibrary.into kernel_layout disj_element (RVal (VInit [v;w]))) with
           (NativeUnrLibrary.copy arg).
         unfold NativeUnrLibrary.copy. rewrite Safe.
         change (owns_storage arg) with true.
         expose_source. apply pass_acquire. cbn [tick next memory]. fold copy.
         destruct (serve E (S (S f)) 0 copy) as [err|].
-        { do 2 apply pass_drop. apply resting. }
+        { destruct extra as [[j obj]|];repeat apply pass_drop;apply resting. }
         expose_source. eapply pass_write.
-        { cbn [born tick next memory]. do 2 rewrite NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia).
+        { cbn [born tick next memory]. destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
+        rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia);
           exact Get. }
         { reflexivity. }
         { unfold assign. cbn [tick born memory next root member at_cell].
-          do 2 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. rewrite Old. reflexivity. }
-        do 2 rewrite NativeUnrTableTree.update_cons_ne by lia.
-        do 2 (expose_source;apply pass_leave). expose_source. apply resting.
+          rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. rewrite Skip by lia.
+          rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. rewrite Old. reflexivity. }
+        destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
+          rewrite !NativeUnrTableTree.update_cons_ne by lia;
+          repeat (expose_source;apply pass_leave);expose_source;apply resting.
   - unfold answer. destruct (serve E (S f) 0 need) as [err|]; [left;split;[reflexivity|now exists err]|].
     destruct (serve E (S (S f)) 0 copy) as [err|]; [left;split;[reflexivity|now exists err]|].
     right. exists (S g),(ds ++ [arg]). split;reflexivity.
+Qed.
+
+Lemma push_pair : forall E M n a p q ret K d f g H cs ds xs x ys y,
+  let v := constraint_value xs x in let w := constraint_value ys y in
+  let L := one_memory M d v in
+  let J := Automatic d :: K in
+  let node := ends (pair_after ret a p q n d) J (State L f) (constraint_reply true w) in
+  a < d -> d < f ->
+  lookup a M = Some (Cell g (around (with_disjunctions H ds) cs)) ->
+  exists price N tick result,
+    passage E price node (ends ret K (State N tick) result) /\ disj_change a M H cs N result.
+Proof.
+  intros * Early Later Read.
+  exact (append_locals None E M n a p q ret K d f g H cs ds xs x ys y Early Later I Read).
 Qed.
 
 Lemma either_append : forall E M n a p q j k ret K d f g H cs ds xs x ys y,
