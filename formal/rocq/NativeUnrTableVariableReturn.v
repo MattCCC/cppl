@@ -179,6 +179,51 @@ Qed.
 (* The complete method is evaluated with the turns already used by
    dispatch, then the platform turns for the local suffix. Its unsuspended
    body determines exactly where the suffix stops. *)
+Lemma invocation_suffix : forall i sigma own h k K M n a id args history base picks x entry
+    full tau u r body mark,
+  let c := Invoke id args k in let site := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in let node := under_caller k K (picks,x) in
+  let point := staged i picks own entry (snd node) in
+  let policy := combine_turns node base (turn (actual i)) in
+  owed i -> fit (environment i) -> client_at i first site ->
+  through_call i site (table_reply i base) history node ->
+  client_at i point node -> scope_on mark (snd node) -> live_client x -> route x ->
+  n <= S mark -> S mark < next u -> (exists cl, memory u = update a cl M) ->
+  through_call i site (table_reply i policy) full (tau, ends k K u r) ->
+  full = Action Control :: body ->
+  source i (table_reply i policy) (sigma,Running (NativeUnrRun.kernel_enter id args) [] (State M n))
+    body (tau,Stopped (NativeUnrTableStack.returned u r)) ->
+  exists suffix held,
+    let target := (tau, ends k K u r) in
+    let final := response_point (actual i) tau own held k K r 0 in
+    full = history ++ suffix /\ host_walk point suffix final /\ client_at i final target /\
+    source i (table_reply i policy) (picks,x) suffix (tau,Stopped (NativeUnrTableStack.returned u r)).
+Proof.
+  intros * Ow Well At Prefix Seen Scope Open Code Early Time PutAt Run BodyEq Body.
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & G0 & Led & _).
+  assert (Safe : ~ lost node) by (destruct x; [| |contradiction]; intros [Bad|Bad]; discriminate).
+  assert (Prior : through_call i site (table_reply i policy) history node).
+  { apply keep_course; [|exact Safe].
+    refine (proj1 (proj2 (proj2 Prefix) (table_reply i policy) _)).
+    intros j Bounds. unfold table_reply,reply_at.
+    cbn [NativeCxxOrderBridge.turning turn]. unfold policy,combine_turns.
+    rewrite (proj2 (Nat.ltb_lt _ _) (proj2 Bounds)). reflexivity. }
+  assert (Gone : NativeUnrTableStable.retired (S mark) (snd (tau,ends k K u r))).
+  { assert (Old : NativeUnrTableStable.past (S mark) u).
+    { split; [exact Time|].
+      destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (ghost & (_ & _ & Below & _) & _).
+      destruct PutAt as [cell Put]. rewrite Put,NativeUnrBufferAgreement.keys_update.
+      intro InUse. specialize (Below (S mark) InUse). change (S mark < n) in Below. lia. }
+    destruct r; exact Old. }
+  assert (Alive : ~lost (tau,ends k K u r)) by (destruct r; intros [Bad|Bad]; discriminate).
+  destruct (finish_prefix _ _ _ _ _ _ _ _ _ Ow Led Prior Scope Run Gone Alive) as (suffix & -> & End).
+  pose proof (invocation_remainder i (table_reply i policy) id args k K sigma (State M n) history picks x
+    suffix tau u r body Open (proj1 Prior) (eq_sym BodyEq) Body) as Remaining.
+  destruct (local_suffix i k K base picks x tau u r suffix own entry Ow Well Open Code Remaining Seen)
+    as (held & Walk & Back).
+  exists suffix,held. exact (conj eq_refl (conj Walk (conj Back Remaining))).
+Qed.
+
 Theorem variable_suffix : forall i sigma own h k K M n a ty p ds limits G budget St prior w s
     poly index fs coefficient ts terms history base picks x entry,
   let c := borrow_call a ty (factor_slot p) k in
@@ -208,37 +253,19 @@ Theorem variable_suffix : forall i sigma own h k K M n a ty p ds limits G budget
 Proof.
   intros * Ow Well At Builder Before Past Fit Position Nonempty Ty Away Mono Far OK
     Prefix Seen Scope Open Code.
-  assert (Safe : ~ lost node) by (destruct x; [| |contradiction]; intros [Bad|Bad]; discriminate).
-  assert (Prior : through_call i site (table_reply i policy) history node).
-  { apply keep_course; [|exact Safe].
-    refine (proj1 (proj2 (proj2 Prefix) (table_reply i policy) _)).
-    intros j Bounds. unfold table_reply,reply_at.
-    cbn [NativeCxxOrderBridge.turning turn]. unfold policy,combine_turns.
-    rewrite (proj2 (Nat.ltb_lt _ _) (proj2 Bounds)). reflexivity. }
   destruct (variable_response_body i policy sigma own h k K M n a ty p ds limits G budget St prior w s
     poly index fs coefficient ts terms At Builder Before Past Fit Position Nonempty Ty Away Mono Far OK)
     as (full & tau & u & r & Run & _ & Post & body & BodyEq & Body).
-  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & G0 & Led & _).
   destruct (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Builder) as (Value & _ & Bound).
   assert (Arg : fetch M (factor_slot p) = Some (factor_vector fs))
     by (eapply NativeCxxLogic.fetch_member; [exact Mono|reflexivity]).
   assert (Small : (Z.of_nat budget < 4294967296)%Z) by (change (budget <= 4096) in Bound; lia).
   pose proof (variable_clock i (table_reply i policy) sigma a ty (factor_slot p) k K M n
     w s fs budget full tau u r (running_below _ _ _ _ _ _ _ _ At) Ty Arg Value Small (proj1 Run)) as Time.
-  assert (Gone : NativeUnrTableStable.retired (S n) (snd (tau,ends k K u r))).
-  { assert (Old : NativeUnrTableStable.past (S n) u).
-    { split; [exact Time|].
-      destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (ghost & (_ & _ & Below & _) & _).
-      destruct (proj1 Post) as [cell Put]. rewrite Put,NativeUnrBufferAgreement.keys_update.
-      intro InUse. specialize (Below (S n) InUse). change (S n < n) in Below. lia. }
-    destruct r; exact Old. }
-  assert (Alive : ~lost (tau,ends k K u r)) by (destruct r; intros [Bad|Bad]; discriminate).
-  destruct (finish_prefix _ _ _ _ _ _ _ _ _ Ow Led Prior Scope Run Gone Alive) as (suffix & -> & End).
-  pose proof (invocation_remainder i (table_reply i policy) 443
-    [RLoc (at_cell a); RLoc ty; RLoc (factor_slot p)] k K sigma (State M n) history picks x
-    suffix tau u r body Open (proj1 Prior) (eq_sym BodyEq) Body) as Remaining.
-  destruct (local_suffix i k K base picks x tau u r suffix own entry Ow Well Open Code Remaining Seen)
-    as (held & Walk & Back).
+  destruct (invocation_suffix i sigma own h k K M n a 443
+    [RLoc (at_cell a); RLoc ty; RLoc (factor_slot p)] history base picks x entry full tau u r body n
+    Ow Well At Prefix Seen Scope Open Code (Nat.le_succ_diag_r n) Time (proj1 Post) Run BodyEq Body)
+    as (suffix & held & -> & Walk & Back & Remaining).
   exists suffix,tau,held,u,r.
   exact (conj Walk (conj Run (conj Back (conj Remaining Post)))).
 Qed.

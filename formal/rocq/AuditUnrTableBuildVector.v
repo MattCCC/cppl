@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableBuildVector.
+Print Assumptions NativeUnrTableBuildVector.vector_entry
+  NativeUnrTableBuildVector.vector_clock
+  NativeUnrTableBuildVector.vector_suffix
+  NativeUnrTableBuildVector.vector_stack
+  NativeUnrTableBuildVector.vector_throw
+  NativeUnrTableBuildVector.vector_return_scope
+  NativeUnrTableBuildVector.vector_clean.
