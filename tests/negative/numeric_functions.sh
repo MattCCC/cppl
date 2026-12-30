@@ -27,10 +27,14 @@ for standard in c++17 c++20 c++23 c++26; do
         grep -Eq "error \[(kernel-rejection|proof-failure)\]: (verified function|return path) '$name( path [0-9]+)?' does not satisfy its contract" \
             "$log" || fail "'$name' was not refused for its false claim in $standard"
     done
-    for call in 'steps -> std::abs' 'larger -> std::max' 'limited -> std::clamp'; do
+    for call in 'steps -> std::abs' 'larger -> std::max' 'limited -> std::clamp' 'reversed -> std::clamp'; do
         grep -q "call-site precondition for '$call' is not proven" "$log" ||
             fail "'$call' did not owe its precondition in $standard"
     done
+    grep -q "the precondition of verified function 'magnitude_in_a_clause' is not modeled by this implementation: 'std::abs' of an integer owes that its type holds the result where it is evaluated, which a contract clause is not" "$log" ||
+        fail "an integer's magnitude was taken in a contract clause in $standard"
+    grep -q "the precondition of verified function 'greatest_in_a_clause' is not modeled by this implementation: 'std::max' of floating values owes that none is a NaN where it is evaluated, which a contract clause is not" "$log" ||
+        fail "the greatest of floating values was taken in a contract clause in $standard"
     grep -q "an operation in verified function 'doubled' is not shown to have defined behavior: floating overflow" "$log" ||
         fail "'doubled' did not owe its range in $standard"
     grep -q "verified function 'own_classification' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'mine::isnan'" "$log" ||

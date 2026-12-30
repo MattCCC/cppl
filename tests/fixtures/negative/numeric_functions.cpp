@@ -54,6 +54,31 @@ verified double limited(double x)
     return std::clamp(x, 0.0, 1.0);
 }
 
+// The bounds of a clamp are owed in their order, also where the value clamped is
+// known and no NaN is in sight.
+verified double reversed(double x)
+    expects (x == 0.5)
+    ensures (true)
+{
+    return std::clamp(x, 1.0, 0.0);
+}
+
+// A contract clause is evaluated nowhere, so it cannot owe what these calls
+// owe where they run.
+verified int magnitude_in_a_clause(int n)
+    expects (std::abs(n) < 5)
+    ensures (true)
+{
+    return n;
+}
+
+verified double greatest_in_a_clause(double a, double b)
+    expects (std::max(a, b) <= 1.0)
+    ensures (true)
+{
+    return a;
+}
+
 // A function of the program named as a classification of the library is not
 // the library's: it may answer anything, so a call to it is a call to an
 // unverified function and no model stands for it.
