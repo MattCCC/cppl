@@ -461,11 +461,11 @@ Qed.
 
 From CppL Require NativeUnrBufferBound NativeUnrBufferSimple.
 Local Abbreviation returned_view a g xs := (RVal (VSpan (Place a (Some g) []) 0 (List.length xs))).
-Lemma inside_return : forall E sigma m c es ns h r v own,
+Lemma inside_restored : forall E sigma m c es ns h r v own out,
   bruns E (kernel_buffer E) c es ns (BStopped (Returned h r)) ->
-  H.j_back (H.joint_of (member E) m) h r = Some (v,own,h) ->
+  H.j_back (H.joint_of (member E) m) h r = Some (v,own,out) ->
   host_walk (E,(sigma,H.inside m c)) (es ++ [Action Control])
-    (E,(sigma,H.PRunning (H.p_next m v) (H.p_frames m) own h)).
+    (E,(sigma,H.PRunning (H.p_next m v) (H.p_frames m) own out)).
 Proof.
   intros * Run Back. remember (BStopped (Returned h r)) as stop eqn:Final in Run.
   induction Run as [x|x e y fs notes z One Rest IH].
@@ -477,6 +477,13 @@ Proof.
       unfold non_table_step,B.stepP,B.advance,H.ppace;
       cbn [at_table snd fst H.inside H.pstep H.pleave H.parranges];now rewrite One.
 Qed.
+
+Lemma inside_return : forall E sigma m c es ns h r v own,
+  bruns E (kernel_buffer E) c es ns (BStopped (Returned h r)) ->
+  H.j_back (H.joint_of (member E) m) h r = Some (v,own,h) ->
+  host_walk (E,(sigma,H.inside m c)) (es ++ [Action Control])
+    (E,(sigma,H.PRunning (H.p_next m v) (H.p_frames m) own h)).
+Proof. intros. eapply inside_restored;eassumption. Qed.
 
 Lemma span_route : forall E sigma own h k K a g t data xs cap,
   own a = true -> buffer_at E t a g data xs cap h ->

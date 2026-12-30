@@ -393,6 +393,36 @@ From CppL Require Import NativeUnrScope NativeUnrTableSorted NativeUnrTableReque
 Local Abbreviation past_to i init pi d :=
   (reaches drawing reply event count (stepping i) pi (begun i init) d).
 
+Theorem checker_induction :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (at_table p = true -> needs_caller i init es z cmd s) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply first_or_unpaid_induction.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More.
+  destruct (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More)
+    as [Read|[FirstSum|[Paid|[Due|[Active|Checker]]]]].
+  - now left.
+  - right;now left.
+  - right;right;now left.
+  - right;right;now right.
+  - left. exact (active_sum_origin _ _ _ _ Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
+      Earlier Prior _ _ _ Active).
+  - left. exact (live_checker_origin _ _ _ _ _ _ _ Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
+      Earlier Prior Checker).
+Qed.
+
 Theorem table_with_checkers :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
@@ -408,16 +438,7 @@ Theorem table_with_checkers :
    active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
   m7 sorted_table.
 Proof.
-  intro Other. apply first_or_unpaid_induction.
-  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More.
-  destruct (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request More)
-    as [Read|[FirstSum|[Paid|[Due|[Active|Checker]]]]].
-  - now left.
-  - right;now left.
-  - right;right;now left.
-  - right;right;now right.
-  - left. exact (active_sum_origin _ _ _ _ Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
-      Earlier Prior _ _ _ Active).
-  - left. exact (live_checker_origin _ _ _ _ _ _ _ Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
-      Earlier Prior Checker).
+  intro Other. apply checker_induction.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request _.
+  exact (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request).
 Qed.
