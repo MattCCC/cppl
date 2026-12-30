@@ -178,14 +178,16 @@ Proof.
         -- destruct (proj2 View) as (Ep & tau & own & h & cmd & K & bits & -> & _). discriminate.
 Qed.
 
-Lemma retains_map : forall M N a f T rows,
-  Frame.retains_cells M N -> fetch M (field a f) = Some (map_value T rows) ->
-  fetch N (field a f) = Some (map_value T rows).
+Lemma retains_map : forall M N p T rows,
+  Frame.retains_cells M N -> own_object p -> fetch M p = Some (map_value T rows) ->
+  fetch N p = Some (map_value T rows).
 Proof.
-  intros * Keep Get. unfold fetch in Get|-*. change (root (field a f)) with a in *.
-  destruct (lookup a M) as [[g v]|] eqn:Look;[|discriminate].
-  assert (Plain : forall t xs, v <> VVec t xs) by (intros t xs ->;discriminate).
-  rewrite (Keep a g v Look Plain). exact Get.
+  intros * Keep [Plain Fields] Get. unfold fetch in Get|-*.
+  destruct (lookup (root p) M) as [[g v]|] eqn:Look;[|discriminate].
+  assert (NotVec : forall t xs, v <> VVec t xs).
+  { intros t xs ->. unfold current in Get. rewrite Plain in Get.
+    destruct Fields as [|j rest [f ->] _];discriminate. }
+  rewrite (Keep _ _ _ Look NotVec). exact Get.
 Qed.
 
 Definition direct_change i sigma client p T rows e :=
@@ -197,23 +199,22 @@ Definition direct_change i sigma client p T rows e :=
     root p = root q /\ NativeKernelProjectionApart.divergent
       (NativeCxxValue.path q) (NativeCxxValue.path p) = false.
 
-Lemma direct_client_change : forall i sigma pi p d e q fs z s T rows a f g,
-  let addr := field a f in
-  ready i -> past_to i sigma pi d -> B.observes i p d ->
+Lemma direct_client_change : forall i sigma pi p d e q fs z s T rows addr g,
+  version addr = None -> ready i -> past_to i sigma pi d -> B.observes i p d ->
   H.outside join (snd (snd p)) = true -> B.stepP p = Some (e,q) ->
-  via i (B.policy p) d fs z -> fs <> [] -> ~ S.retired a (snd z) ->
+  via i (B.policy p) d fs z -> fs <> [] -> ~ S.retired (root addr) (snd z) ->
   NativeUnrOpaque.store_of (snd d) = Some s -> map_at T rows g s addr ->
-  a < count d -> fetch (client_memory q) addr <> Some (map_value T rows) ->
+  root addr < count d -> fetch (client_memory q) addr <> Some (map_value T rows) ->
   direct_change i sigma p addr T rows e.
 Proof.
-  intros i sigma pi p d e q fs z s T rows a f g addr Ready Past View Out Step Path NE Live Store Map Low Lost.
+  intros i sigma pi p d e q fs z s T rows addr g Plain Ready Past View Out Step Path NE Live Store Map Low Lost.
   destruct (client_pace _ _ _ _ _ _ _ Ready Past View Out Step) as (G & d' & Lead & Pace & Image).
   pose proof (proj1 (proj2 View)) as Ow.
   assert (Tail : exists rest, fs = e :: rest /\ via i (B.policy p) d' rest z).
   { inversion Path as [|? j ? es ? First];subst;[contradiction|].
     rewrite Pace in First. injection First as <- <-. exists es. now split. }
   destruct Tail as (rest & -> & Tail).
-  assert (Alive : ~ S.retired a (snd d')).
+  assert (Alive : ~ S.retired (root addr) (snd d')).
   { intro Dead. apply Live. exact (S.retired_along _ _ _ _ _ Tail _ _ Ow
       (LedNext i G d _ _ _ Lead Pace) (or_intror Dead)). }
   assert (After : exists t, NativeUnrOpaque.store_of (snd d') = Some t /\ memory t = client_memory q).
@@ -223,7 +224,7 @@ Proof.
   destruct After as (t & Read & Memory).
   assert (Single : via i (B.policy p) d [e] d') by (econstructor;[exact Pace|constructor]).
   assert (Harm : S.damaging i (B.policy p) d [e] d' T rows addr).
-  { eapply (S.damage_course _ _ _ _ _ Single _ _ _ _ _ _ Store Read Map eq_refl Low).
+  { eapply (S.damage_course _ _ _ _ _ Single _ _ _ _ _ _ Store Read Map Plain Low).
     - intro Retired. apply Alive. exact (S.retired_along _ _ _ _ _ Single _ _ Ow Lead (or_introl Retired)).
     - rewrite Memory. exact Lost. }
   destruct Harm as (pre & suffix & tau & K & x & b & l & v & k & N & j & Split & Before & _ & Hit).
@@ -238,16 +239,16 @@ Proof.
   econstructor;[exact Step|exact (IH Tail)].
 Qed.
 
-Lemma client_assignment : forall i sigma n, ready i -> owed i -> fit (environment i) ->
-  earlier i sigma n -> forall es y e w a f T rows,
+Lemma client_store : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall es y e w addr T rows, own_object addr ->
   List.length es <= n -> runs (initial i sigma) es y ->
-  changed_step i sigma T rows (field a f) y e w ->
-  changed_client i sigma (snd y) e (snd w) (field a f) T rows ->
+  changed_step i sigma T rows addr y e w ->
+  changed_client i sigma (snd y) e (snd w) addr T rows ->
   forall b start, A.active (fst (snd y)) = (b,AtClient start (A.client_point (fst (snd y)))) ->
   let p := A.client_point (fst (snd y)) in
-  H.outside join (snd (snd p)) = true /\ direct_change i sigma p (field a f) T rows e.
+  H.outside join (snd (snd p)) = true /\ direct_change i sigma p addr T rows e.
 Proof.
-  intros i sigma n Ready Ow Fit Earlier es [r v] e w a f T rows Bound Path
+  intros i sigma n Ready Ow Fit Earlier es [r v] e w addr T rows Object Bound Path
     (pi & d & fs & z & s & g & t & Past & View & Step & NE & Follow & End & Store & Map & Low & Image & Live & _)
     (b' & site & back & Exit & Eq & Get & Lost & Empty & Cases) b start Here p.
   cbn [snd] in Here,Get,Empty,Cases,View,Follow,p.
@@ -260,10 +261,24 @@ Proof.
   assert (Via : via i (B.policy p) d fs z).
   { unfold P.policy,A.policy in Follow. rewrite Here in Follow. exact Follow. }
   destruct (H.outside join (snd (snd p))) eqn:Out.
-  - split;[reflexivity|]. exact (direct_client_change i sigma pi p d e back fs z s T rows a f g
-      Ready Past Base Out Move Via NE Live Store Map Low Lost).
+  - split;[reflexivity|]. exact (direct_client_change i sigma pi p d e back fs z s T rows addr g
+      (proj1 Object) Ready Past Base Out Move Via NE Live Store Map Low Lost).
   - pose proof (routed_frame _ _ _ Ready Ow Fit Earlier _ _ _ Bound Path) as Keep.
     unfold buffer_at_client in Keep. rewrite Here in Keep.
     pose proof (proj2 (member_transfer _ _ _ _ _ _ _ Ready Past Base Keep Out Move)) as Stable.
-    exfalso. exact (Lost (retains_map _ _ _ _ _ _ Stable Get)).
+    exfalso. exact (Lost (retains_map _ _ _ _ _ Stable Object Get)).
+Qed.
+
+Lemma client_assignment : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall es y e w a f T rows,
+  List.length es <= n -> runs (initial i sigma) es y ->
+  changed_step i sigma T rows (field a f) y e w ->
+  changed_client i sigma (snd y) e (snd w) (field a f) T rows ->
+  forall b start, A.active (fst (snd y)) = (b,AtClient start (A.client_point (fst (snd y)))) ->
+  let p := A.client_point (fst (snd y)) in
+  H.outside join (snd (snd p)) = true /\ direct_change i sigma p (field a f) T rows e.
+Proof.
+  intros * Ready Ow Fit Earlier es y e w a f T rows.
+  apply (client_store _ _ _ Ready Ow Fit Earlier).
+  split;[reflexivity|]. constructor;[now exists f|constructor].
 Qed.

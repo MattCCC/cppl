@@ -925,8 +925,9 @@ Definition row_origin i sigma n R cmd s :=
   saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd \/
   (exists p T rs, typed_history i sigma n R s p T rs /\ uses_typed s cmd p T rs) \/
   builder_use i sigma n R cmd s \/
-  (exists p T rs, observed_receiver s cmd = Some p /\
-    (indexed_history i sigma n R s p T rs \/ typed_history i sigma n R s p T rs)).
+  (exists p, observed_receiver s cmd = Some p /\
+    (after_read i sigma n R s p \/ exists T rs,
+      indexed_history i sigma n R s p T rs \/ typed_history i sigma n R s p T rs)).
 
 Definition row_origins := first_with row_origin.
 
@@ -936,7 +937,7 @@ Proof.
   pose proof NativeUnrTableCacheTag.launched_cache as Empty.
   refine (attached_from_cases _ Empty _ Sites).
   intros i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
-    [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|[Build|(p & T & rs & Read & Hist)]]]]]].
+    [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|[Build|(p & Read & Source)]]]]]].
   - destruct Known as [Done|(a & Contents & Use)];[exact Done|].
     exact (use_cache Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ Past
       (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Contents) Use).
@@ -946,7 +947,11 @@ Proof.
   - exact (use_typed Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
   - exact (use_builder Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Past Build).
   - assert (Size : read_size R (memory s) (next s) p).
-    { destruct (physical_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Hist)
+    { destruct Source as [Again|(T & rs & Hist)].
+      { destruct (observed_visible _ _ _ _ _ _ _ _ Ready Past Read) as [v Visible].
+        exact (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _
+          (reobserved Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Again Visible)). }
+      destruct (physical_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Hist)
         as (slot & tag & t & g & Addr & Table & Map & <-).
       destruct s. exists T,(rows t),g,slot,tag,t. exact (conj Addr (conj Map (conj Table (eq_sym (cells_length t))))). }
     pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Read Size) as Link.

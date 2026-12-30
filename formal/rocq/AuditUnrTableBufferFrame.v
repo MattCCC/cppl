@@ -8,4 +8,5 @@ Print Assumptions NativeUnrTableBufferFrame.entered_frame
   NativeUnrTableBufferFrame.retains_map
   NativeUnrTableBufferFrame.direct_client_change
   NativeUnrTableBufferFrame.routed_join
+  NativeUnrTableBufferFrame.client_store
   NativeUnrTableBufferFrame.client_assignment.
