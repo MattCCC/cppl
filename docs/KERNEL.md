@@ -2,7 +2,7 @@
 
 **The core calculus the trusted proof kernel checks, as implemented**
 
-Formal core: `cppl-core-0.18.0` — Kernel: `cppl-kernel-0.18.0`
+Formal core: `cppl-core-0.19.0` — Kernel: `cppl-kernel-0.19.0`
 (`kernel/include/cppl/kernel/version.hpp`)
 
 **Status:** Active kernel reference. The kernel implementation, formal model
@@ -1070,14 +1070,16 @@ exclusion of NaN for both operands.
 
 **The integer lemma table** (`int_row` in `formal/rocq/IntFacts.v`, RFC 0033).
 Each row takes a single integer type. Rows 0 through 5 apply to signed
-machine types, rows 6 through 8 to unsigned machine types, and row 9 to both.
-Machine widths range from 1 through 64. Rows 4, 5 and 9 also apply to `@Z`.
-No `k` of 10 or more has a row (`int_rows` and
+machine types, rows 6 through 8 to unsigned machine types, and rows 9
+through 11 to both, except that row 11 does not apply to the signed type of
+width 1. Machine widths range from 1 through 64. Rows 4, 5 and 9 through 11
+also apply to `@Z`.
+No `k` of 12 or more has a row (`int_rows` and
 `int_row_beyond` in `IntFacts.v`, `kIntRows` in
 `kernel/include/cppl/kernel/integer_facts.hpp`). With `T` that type, `T1` and
 `T0` as above, `op(a, b)` is `prim(op, T, [a, b])` and `lit(v)` is
-`lit(T, v)`; `∀2` binds `x` (#1) and `d` (#0), and `∀3` binds `#2`, `#1` and
-`#0`, named per row.
+`lit(T, v)`; `∀1` binds `x` (#0), `∀2` binds `x` (#1) and `d` (#0), and `∀3`
+binds `#2`, `#1` and `#0`, named per row.
 
 | Row | Name | Statement |
 | --- | --- | --- |
@@ -1091,6 +1093,8 @@ No `k` of 10 or more has a row (`int_rows` and
 | 7 | `mul_fits_smaller` | `∀3 (a, c, b) T1(le(a, c)) -> T1(mul_fits(c, b)) -> T1(mul_fits(a, b))` |
 | 8 | `quot_antitone_unsigned` | `∀3 (x, d, e) T1(lt(lit(0), d)) -> T1(le(d, e)) -> T1(le(quot(x, e), quot(x, d)))` |
 | 9 | `quot_rem` | `∀2 Eq(T, add_wrap(mul_wrap(quot(x, d), d), rem(x, d)), x)` |
+| 10 | `rem_self` | `∀1 Eq(T, rem(x, x), lit(0))` |
+| 11 | `quot_self` | `∀1 T0(eq(x, lit(0))) -> Eq(T, quot(x, x), lit(1))` |
 
 Rows 0 and 1 hold because the quotient by `d` other than zero stays in range
 unless it is `min(T) / -1`, and its product with `d` lies between zero and
@@ -1098,9 +1102,11 @@ unless it is `min(T) / -1`, and its product with `d` lies between zero and
 `|x|`. Linear arithmetic reads a quotient by an unknown as an unknown
 (section 12), so these rows are what relates it to its operands.
 
-Rows 6 and 9 hold even at zero in the total core operations, where the
+Rows 6, 9 and 10 hold even at zero in the total core operations, where the
 quotient is zero and the remainder is the dividend. Row 9 uses wrapping
 operations, including for the least signed integer divided by −1.
+Row 11 excludes zero, whose quotient by itself is 0, and is not stated at
+the signed type of width 1, which has no 1: there `-1 / -1` wraps to `-1`.
 Executable C++ division and remainder still require a nonzero divisor and
 a representable quotient.
 
@@ -1386,7 +1392,7 @@ assistant is Rocq 9.3.0 (Stdlib 9.2.0), replacing Coq 8.18.0
 (`tools/formal/check.sh`, CTest `formal_kernel_model`, CI job *Formal model*).
 Earlier audit records apply to their original toolchain; a clean Rocq audit
 is required after the migration.
-The model states `cppl-core-0.18.0` (`core_version` in `Syntax.v`), and
+The model states `cppl-core-0.19.0` (`core_version` in `Syntax.v`), and
 `tests/architecture/formal_model.sh` fails if the kernel's core version or its
 number of term formers, primitives, float primitives, float lemma rows,
 integer lemma rows or evidence formers differs from the model's,
@@ -1507,8 +1513,10 @@ The integer lemma table (RFC 0033) is `EInt` in `Checker.v`, rule 19's
 evidence. `IntFacts.v` proves each row from `Z.quot`'s properties in Coq's
 standard library: `quot_in_range` (the quotient stays in range unless it is
 the least value over -1), `mul_quot_in_range` (its product with the divisor
-does), `quot_antitone_nonneg`, `quot_antitone_nonpos` and `quot_rem_wrap`. `int_row_sound`
-proves every row and `int_row_beyond` that no `k` of 10 or more has one.
+does), `quot_antitone_nonneg`, `quot_antitone_nonpos`, `quot_rem_wrap`,
+`rem_self_value` and `quot_self_value` (a value over itself, with
+`one_in_range` for the types that have a 1). `int_row_sound`
+proves every row and `int_row_beyond` that no `k` of 12 or more has one.
 
 `Domains.v` states `@N` and the conversions between the machine integers and
 `@Z` as the obligations generator lowers them, and proves what each statement

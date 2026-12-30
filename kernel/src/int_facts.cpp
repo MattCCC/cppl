@@ -98,6 +98,19 @@ std::optional<Proposition> int_row(std::uint32_t row, std::span<const Type> type
                                                 p2(PrimOp::Remainder, t, var(1), var(0))),
                                              var(1)));
     }
+    if (row == 10) { // rem_self: at x = 0 the remainder is the dividend
+        return Proposition::for_all(Type{t},
+                                    Proposition::equality(Type{t}, p2(PrimOp::Remainder, t, var(0), var(0)), zero));
+    }
+    if (row == 11) { // quot_self: unless x is 0; the signed type of width 1 has no 1
+        if (t.signedness == Signedness::Signed && t.width == 1) {
+            return std::nullopt;
+        }
+        return Proposition::for_all(
+            Type{t},
+            implies(is0(p2(PrimOp::Equal, t, var(0), zero)),
+                    Proposition::equality(Type{t}, p2(PrimOp::Quotient, t, var(0), var(0)), Term::literal(t, 1))));
+    }
     if (t.signedness == Signedness::Unsigned) {
         switch (row) {
             case 6: // quot_mul_fits_unsigned

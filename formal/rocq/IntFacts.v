@@ -105,17 +105,30 @@ Definition int_row (k : nat) (ts : list ty) : option prop :=
                 (ip AddWrap w s (ip MulWrap w s (ip OQuot w s (Var 1) (Var 0)) (Var 0)) (ip ORem w s (Var 1) (Var 0)))
                 (Var 1)))
       else None
+  (* rem_self: x % x = 0 at every integer type and every x: at x = 0 the
+     remainder is the dividend *)
+  | 10%nat, [TInt w s] =>
+      if int_ty_ok w s then
+        Some (PAll (TInt w s) (PEq (TInt w s) (ip ORem w s (Var 0) (Var 0)) (Lit w s 0)))
+      else None
+  (* quot_self: x / x = 1 unless x is 0, where the quotient is 0; not at the
+     signed type of width 1, which has no 1 *)
+  | 11%nat, [TInt w s] =>
+      if int_ty_ok w s && negb (s && Nat.eqb w 1) then
+        Some (PAll (TInt w s) (PImp (is0 (ip OEq w s (Var 0) (Lit w s 0)))
+                (PEq (TInt w s) (ip OQuot w s (Var 0) (Var 0)) (Lit w s 1))))
+      else None
   | _, _ => None
   end.
 
 (* The number of rows, which kernel/include/cppl/kernel/integer_facts.hpp's
    kIntRows is compared with (tests/architecture/formal_model.sh). *)
-Definition int_rows : nat := 10.
+Definition int_rows : nat := 12.
 
 Theorem int_row_beyond : forall k ts, (int_rows <= k)%nat -> int_row k ts = None.
 Proof.
   intros k ts Hk. unfold int_rows in Hk.
-  do 10 (destruct k as [|k]; [lia|]). reflexivity.
+  do 12 (destruct k as [|k]; [lia|]). reflexivity.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
@@ -241,6 +254,35 @@ Proof.
       f_equal. lia.
 Qed.
 
+(* x % x = 0 at every x: the total remainder of 0 by 0 is the dividend. *)
+Lemma rem_self_value : forall x, (if x =? 0 then x else Z.rem x x) = 0.
+Proof.
+  intros x. destruct (Z.eqb_spec x 0) as [->|Hx]; [reflexivity|]. apply Z.rem_same. exact Hx.
+Qed.
+
+(* 1 is a value of every integer type but the signed one of width 1. *)
+Lemma one_in_range : forall w s, negb (s && Nat.eqb w 1) = true -> tin_range w s 1.
+Proof.
+  intros w s Hn. destruct w as [|w']; [exact I|].
+  assert (Hw : (1 <= S w')%nat) by lia. destruct s.
+  - apply (tin_range_machine _ _ _ Hw). apply (proj2 (srange _ _ Hw)).
+    destruct w' as [|w'']; [cbn in Hn; discriminate Hn|].
+    assert (H2 : 2 ^ 1 <= 2 ^ (Z.of_nat (S (S w'')) - 1)) by (apply Z.pow_le_mono_r; lia).
+    change (2 ^ 1) with 2 in H2. lia.
+  - apply (proj2 (urange _ _ Hw)).
+    assert (H2 : 2 ^ 1 <= 2 ^ Z.of_nat (S w')) by (apply Z.pow_le_mono_r; lia).
+    change (2 ^ 1) with 2 in H2. lia.
+Qed.
+
+(* x / x = 1 where x is not 0 and the type has 1, which the quotient does
+   not wrap. *)
+Lemma quot_self_value : forall w s x, negb (s && Nat.eqb w 1) = true -> x <> 0 ->
+  (if x =? 0 then 0 else twrap w s (Z.quot x x)) = 1.
+Proof.
+  intros w s x Hn Hx. destruct (Z.eqb_spec x 0) as [E|_]; [contradiction|].
+  rewrite Z.quot_same by exact Hx. apply twrap_small. apply one_in_range. exact Hn.
+Qed.
+
 Section Sound.
 
 Variable Abs : Type.
@@ -287,7 +329,7 @@ Theorem int_row_sound : forall k ts P rho,
   int_row k ts = Some P -> holds Abs I rho P.
 Proof.
   intros k ts P rho E.
-  destruct k as [|[|[|[|[|[|[|[|[|[|k]]]]]]]]]];
+  destruct k as [|[|[|[|[|[|[|[|[|[|[|[|k]]]]]]]]]]]];
     destruct ts as [|[w s| | |F] [|? ?]]; try destruct s; cbn in E; try discriminate;
     match type of E with (if ?c then _ else _) = _ => destruct c eqn:Hw; [|discriminate] end;
     injection E as <-;
@@ -333,6 +375,14 @@ Proof.
     apply quot_antitone_nonneg; [apply (urange w _ Hw) in Hn; lia | assumption | assumption].
   - (* 9 *) f_equal. apply quot_rem_wrap. assumption.
   - (* 9 *) f_equal. apply quot_rem_wrap. assumption.
+  - (* 10 *) f_equal. apply rem_self_value.
+  - (* 10 *) f_equal. apply rem_self_value.
+  - (* 11 *) f_equal. apply Z.eqb_neq in H.
+    assert (Hc : int_ty_ok w true && negb (true && Nat.eqb w 1) = true) by exact Hw.
+    apply andb_prop in Hc. apply (quot_self_value w true); [exact (proj2 Hc)|exact H].
+  - (* 11 *) f_equal. apply Z.eqb_neq in H.
+    assert (Hc : int_ty_ok w false && negb (false && Nat.eqb w 1) = true) by exact Hw.
+    apply andb_prop in Hc. apply (quot_self_value w false); [exact (proj2 Hc)|exact H].
 Qed.
 
 End Sound.

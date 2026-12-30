@@ -194,7 +194,7 @@ int main() try {
         if (n < 6)
             for (std::uint16_t w = 1; w <= 64; ++w)
                 require_refused(k::int_row, n, {k::Type::integer(w, k::Signedness::Unsigned)});
-        if (n != 4 && n != 5 && n != 9)
+        if (n != 4 && n != 5 && n < 9)
             require_refused(k::int_row, n, {k::Type{k::kMathInteger}});
     }
     require_refused(k::int_row, k::kIntRows, {good_int});

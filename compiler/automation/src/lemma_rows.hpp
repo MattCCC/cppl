@@ -18,5 +18,7 @@ inline constexpr std::uint32_t quot_mul_fits_unsigned = 6;
 inline constexpr std::uint32_t mul_fits_smaller = quot_mul_fits_unsigned + 1;
 inline constexpr std::uint32_t quot_antitone_unsigned = mul_fits_smaller + 1;
 inline constexpr std::uint32_t quot_rem = quot_antitone_unsigned + 1;
+inline constexpr std::uint32_t rem_self = quot_rem + 1;
+inline constexpr std::uint32_t quot_self = rem_self + 1;
 
 } // namespace cppl::automation::rows

@@ -11,7 +11,7 @@ evidence in [`docs/STATUS.md`](docs/STATUS.md), "V1 closure".
 It extends 1.1.0's verified subset and its proof system, and amends the language
 specification and the kernel calculus through the RFCs below. The specification
 and grammar remain open to changes until release. The
-kernel is `cppl-kernel-0.18.0`, the formal core `cppl-core-0.18.0` and the verification
+kernel is `cppl-kernel-0.19.0`, the formal core `cppl-core-0.19.0` and the verification
 semantics `cppl-verification-29`. The compiler rejects older interfaces and
 ignores older proof-cache entries. Interface format 6 records definitions
 for comparison across translation units. Rebuild interfaces before linking.
@@ -26,6 +26,12 @@ extensions, APIs and formats are unchanged.
 For negative variable divisors the kernel now bounds the signed remainder
 strictly between the divisor and its mathematical negation. Rebuild evidence
 because the two additional disjunctions change certificate positions.
+
+A value divided by itself is now proven to leave the remainder 0 and, where
+the value is not zero, the quotient 1 (`v % v == 0`, `v / v == 1`). The
+integer lemma table gains rows 10 and 11 for it, each proven in
+`formal/rocq/IntFacts.v`, so the kernel and the formal core are now 0.19.0.
+The division itself still owes its nonzero divisor.
 
 Verification interfaces now distinguish Clang's effective RTTI and C++
 exception modes independently in C++ and Objective-C++. Rebuild producers

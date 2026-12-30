@@ -16,3 +16,5 @@ unsigned-product-limit	compiler/automation/src/quotients.cpp	k::divide(limit_, d
 unsigned-product-order	compiler/automation/src/quotients.cpp	return finish(ordered->statement, ordered->proof, x_, quotient(y_));	return std::nullopt;	^e2e_unsigned_quotients$
 signed-product-zero	compiler/automation/src/quotients.cpp	edge_ = unit;	edge_ = 0;	^unit_nonlinear_arithmetic_test$
 signed-product-interval	compiler/automation/src/quotients.cpp	auto proof = intervals(0, bits);	auto proof = intervals(0, bits - 1);	^unit_nonlinear_arithmetic_test$
+quotient-self-division	compiler/automation/src/quotients.cpp	primitive->arguments.size() == 2 && primitive->arguments[0] == primitive->arguments[1] &&	primitive->arguments.size() == 2 && primitive->arguments[0] != primitive->arguments[1] &&	^scenario_arithmetic_quotients$
+quotient-self-rows-supposed	compiler/automation/src/quotients.cpp	search.suppose(self.row, self.type, {self.operand});	static_cast<void>(self);	^scenario_arithmetic_quotients$

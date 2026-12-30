@@ -126,3 +126,60 @@ verified unsigned false_divisor_that_wraps_to_zero(unsigned x, unsigned y)
 {
     return x / (y + 1u);
 }
+
+// A value divided by itself leaves no remainder, and its quotient is 1.
+verified unsigned true_self_remainder(unsigned v)
+    expects (v != 0u)
+    ensures (result == 0u)
+{
+    return v % v;
+}
+
+verified unsigned true_self_quotient(unsigned v)
+    expects (v != 0u)
+    ensures (result == 1u)
+{
+    return v / v;
+}
+
+verified int true_self_remainder_of_a_negative_value(int v)
+    expects (v < 0)
+    ensures (result == 0)
+{
+    return v % v;
+}
+
+verified int true_self_quotient_of_a_negative_value(int v)
+    expects (v < 0)
+    ensures (result == 1)
+{
+    return v / v;
+}
+
+verified long long true_self_division_of_a_sum(long long a, long long b)
+    expects (a > 0 && b > 0 && a < 1000 && b < 1000)
+    ensures (result == 1)
+{
+    return (a + b) / (a + b) + (a + b) % (a + b);
+}
+
+verified unsigned false_self_remainder_is_one(unsigned v)
+    expects (v != 0u)
+    ensures (result == 1u)
+{
+    return v % v;
+}
+
+verified unsigned false_self_quotient_is_the_value(unsigned v)
+    expects (v != 0u)
+    ensures (result == v)
+{
+    return v / v;
+}
+
+verified int false_self_quotient_is_zero(int v)
+    expects (v > 0)
+    ensures (result == 0)
+{
+    return v / v;
+}

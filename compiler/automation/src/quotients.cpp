@@ -60,6 +60,13 @@ bool signed_machine(const k::IntType& type) {
     return k::is_machine(type) && type.signedness == k::Signedness::Signed;
 }
 
+// A value divided by itself: the row that states its quotient or remainder.
+struct SelfDivision {
+    std::uint32_t row = 0;
+    k::IntType type;
+    k::Term operand;
+};
+
 // Record where the reconstruction identity may help while traversing the
 // normal terms. A product can have the quotient on either side.
 struct Uses {
@@ -70,6 +77,7 @@ struct Uses {
     std::vector<k::Term> remainders;
     std::vector<k::Term> factors;
     std::vector<Quotient> literal_quotients;
+    std::vector<SelfDivision> selves;
 
     [[nodiscard]] bool mentions(const Quotient& quotient) const {
         return std::ranges::contains(factors, quotient.term) ||
@@ -97,6 +105,18 @@ void collect(const k::Term& term, std::vector<Quotient>& found, Uses& uses) {
         }
         if (primitive->op == k::PrimOp::Remainder) {
             uses.remainders.push_back(term);
+        }
+        if ((primitive->op == k::PrimOp::Quotient || primitive->op == k::PrimOp::Remainder) &&
+            primitive->arguments.size() == 2 && primitive->arguments[0] == primitive->arguments[1] &&
+            !std::holds_alternative<k::Literal>(primitive->arguments[0].node) && k::is_supported(primitive->type) &&
+            uses.selves.size() < kMaxQuotients) {
+            const std::uint32_t row = primitive->op == k::PrimOp::Quotient ? rows::quot_self : rows::rem_self;
+            if (std::ranges::none_of(uses.selves, [&](const SelfDivision& known) {
+                    return known.row == row && known.type == primitive->type &&
+                           known.operand == primitive->arguments[0];
+                })) {
+                uses.selves.push_back(SelfDivision{row, primitive->type, primitive->arguments[0]});
+            }
         }
         for (const k::Term& argument : primitive->arguments) {
             if (primitive->op == k::PrimOp::MulWrap) {
@@ -660,13 +680,20 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     for (const k::ArithmeticFact& fact : facts) {
         collect(refuter.context(), fact.proposition, quotients, fact_uses);
     }
-    if (quotients.empty()) {
+    if (quotients.empty() && goal_uses.selves.empty() && fact_uses.selves.empty()) {
         return std::nullopt;
     }
     if (quotients.size() > kMaxQuotients) {
         quotients.resize(kMaxQuotients);
     }
     Search search(refuter, binders, facts);
+    // SPEC: ARITH-007. A value divided by itself leaves no remainder, and its
+    // quotient is 1 where a linear step shows the value is not 0.
+    for (const Uses* uses : {&goal_uses, &fact_uses}) {
+        for (const SelfDivision& self : uses->selves) {
+            search.suppose(self.row, self.type, {self.operand});
+        }
+    }
     for (const Quotient& quotient : quotients) {
         search.quotient_product(quotient);
     }

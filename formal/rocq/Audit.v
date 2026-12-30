@@ -245,6 +245,9 @@ Print Assumptions IntFacts.quot_pos_value.
 Print Assumptions IntFacts.wrap_mod.
 Print Assumptions IntFacts.wrap_congr.
 Print Assumptions IntFacts.quot_rem_wrap.
+Print Assumptions IntFacts.rem_self_value.
+Print Assumptions IntFacts.one_in_range.
+Print Assumptions IntFacts.quot_self_value.
 
 (* Each part prints its own assumptions. check.sh verifies the count
    and the answers separately for every part of this audit. *)
