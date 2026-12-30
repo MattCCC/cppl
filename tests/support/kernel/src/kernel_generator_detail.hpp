@@ -3,6 +3,7 @@
 // The generator of kernel derivations, and what the files that implement
 // it share: the scope a derivation is built in and the rules it draws.
 
+#include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -75,6 +76,12 @@ enum class Rule : std::uint8_t {
     NaturalInduction,
 };
 inline constexpr std::uint32_t kRuleCount = static_cast<std::uint32_t>(Rule::NaturalInduction) + 1;
+
+// What the untrusted automation may spend on one goal. A sample is one of very
+// many and tests the kernel's answer to whatever is proposed, so a search that
+// asks the refutation search for more than this proposes nothing instead: a
+// goal of two comparisons was once searched for ten seconds under sanitizers.
+inline constexpr automation::Effort kAutomationEffort{.refutations = 32};
 
 class Generator {
   public:

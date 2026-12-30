@@ -197,7 +197,8 @@ bool recallable(std::string_view strategy) {
 // Strategies are tried in a fixed order and each candidate is put to the
 // kernel. Trying one proves nothing: only the kernel's acceptance, obtained
 // again when the obligation is verified, does.
-std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal, SearchCache* cache) {
+std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal, SearchCache* cache,
+                                Effort effort) {
     if (auto definitional =
             accepted(context, goal, obligations::definitional_evidence(goal), "definitional-equality")) {
         return definitional;
@@ -215,7 +216,7 @@ std::optional<Evidence> propose(const kernel::Context& context, const kernel::Pr
         }
     }
     kernel::ProofTerm rewritten = obligations::automatic_evidence(context, goal);
-    Refuter refuter(context);
+    Refuter refuter(context, effort.refutations);
     if (std::optional<Evidence> found = search(context, goal, rewritten, refuter)) {
         if (cache != nullptr) {
             cache->remember(context, goal, *found);

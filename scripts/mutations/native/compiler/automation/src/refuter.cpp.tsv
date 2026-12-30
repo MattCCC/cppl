@@ -3,3 +3,4 @@ refuter-answers-by-fact	compiler/automation/src/refuter.cpp	question.push_back(n
 refuter-step-names-needed-facts	compiler/automation/src/refuter.cpp	                drawn_.push_back(first);	                static_cast<void>(first);	^unit_refuter_test$
 refuter-restated-nodes-counted	compiler/automation/src/refuter.cpp	        stated_nodes_ += proposition_size(fact, kMaxStatedNodes);	        static_cast<void>(fact);	^unit_refuter_test$
 refuter-given-up-answers-nothing	compiler/automation/src/refuter.cpp	    if (!system || given_up_) {	    if (!system) {	^unit_refuter_test$
+refuter-refutations-allowed	compiler/automation/src/refuter.cpp	    if (refutations_left_ == 0) {	    if (false) {	^unit_refuter_test$

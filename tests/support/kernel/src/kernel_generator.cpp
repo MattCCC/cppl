@@ -185,7 +185,7 @@ Sample Generator::run(Mode mode) {
         }
         case Mode::Automation: {
             sample.goal = automation_goal();
-            if (auto proposed = automation::propose(context_, sample.goal)) {
+            if (auto proposed = automation::propose(context_, sample.goal, nullptr, detail::kAutomationEffort)) {
                 sample.proof = std::move(proposed->proof);
             }
             break;

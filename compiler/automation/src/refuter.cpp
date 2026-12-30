@@ -470,6 +470,11 @@ std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type>
     if (!fresh || falsified(scope, facts, goal)) {
         return answer->second;
     }
+    if (refutations_left_ == 0) {
+        give_up();
+        return std::nullopt;
+    }
+    --refutations_left_;
     const auto& system = stated(answer->first, binders, facts, goal);
     if (!system || given_up_) {
         return std::nullopt;

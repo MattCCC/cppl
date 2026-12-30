@@ -8,6 +8,7 @@
 #include "cppl/obligations/status.hpp"
 
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -31,11 +32,21 @@ struct Evidence {
 
 class SearchCache;
 
+// How much one goal's search may do before it gives up. The compiler searches
+// with the defaults. A caller that tries very many goals, each for a short
+// time, asks for less: it is then offered fewer proofs and no other ones.
+struct Effort {
+    // The systems of linear arithmetic the search may put to the refutation
+    // search. Each is answered within fixed bounds of its own, so this bounds
+    // what the whole search spends there.
+    std::size_t refutations = std::numeric_limits<std::size_t>::max();
+};
+
 // `cache`, when given, is asked for an earlier answer to any goal the first
 // strategy does not close, and told every answer a search finds; what it
 // recalls is checked by the kernel like any candidate (search_cache.hpp).
 [[nodiscard]] std::optional<Evidence> propose(const kernel::Context& context, const kernel::Proposition& goal,
-                                              SearchCache* cache = nullptr);
+                                              SearchCache* cache = nullptr, Effort effort = {});
 
 // Submits every obligation to the kernel and records what came back.
 //

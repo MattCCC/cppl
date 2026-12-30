@@ -219,10 +219,10 @@ Derivation Generator::unsigned_induction(Scope& scope) {
                        *range.premise,
                        k::ProofTerm::implication_introduction(*hypothesis.premise, k::ProofTerm::reflexivity())));
     } else {
-        if (auto proposed = automation::propose(context_, base_goal)) {
+        if (auto proposed = automation::propose(context_, base_goal, nullptr, kAutomationEffort)) {
             base = std::move(proposed->proof);
         }
-        if (auto proposed = automation::propose(context_, step_goal)) {
+        if (auto proposed = automation::propose(context_, step_goal, nullptr, kAutomationEffort)) {
             step = std::move(proposed->proof);
         }
     }

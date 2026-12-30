@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <deque>
 #include <expected>
+#include <limits>
 #include <map>
 #include <optional>
 #include <span>
@@ -29,7 +30,11 @@ namespace cppl::automation {
 // where its premises hold, since it has no proof.
 class Refuter {
   public:
-    explicit Refuter(const kernel::Context& context) : context_(context) {}
+    // `refutations` is how many systems the search may put to the refutation
+    // search (`Effort`, evidence.hpp); asked for one more, it gives up.
+    explicit Refuter(const kernel::Context& context, std::size_t refutations = std::numeric_limits<std::size_t>::max())
+        : context_(context),
+          refutations_left_(refutations) {}
 
     [[nodiscard]] const kernel::Context& context() const {
         return context_;
@@ -164,6 +169,7 @@ class Refuter {
     std::optional<Stated> stated_;
     std::size_t searched_nodes_ = 0;
     std::size_t stated_nodes_ = 0;
+    std::size_t refutations_left_;
     bool given_up_ = false;
     std::optional<WitnessesTried> witnesses_;
 };

@@ -1103,6 +1103,14 @@ to the sanitizer checks.
 | `kernel_certificate` | an integer system and a certificate decoded directly | the verdict is deterministic; a refusal says why; an accepted certificate leaves no point of a searched box satisfying the system |
 | `kernel_definitions` | a recursive equation, rank and inputs used as a family index | the emitted definitions agree with independent integer iteration, the adjacent nonmember is refused and malformed equations leave the context unchanged |
 
+The samples of `kernel_proof` and `kernel_arithmetic` that take their evidence
+from the automation allow each goal's search 32 systems of the refutation
+search (`kAutomationEffort` in `tests/support/kernel`). The compiler's own
+searches are not bounded this way. The property tested is the kernel's answer
+to what is proposed, and an unbounded search for one goal of two comparisons
+took 10 s under the sanitizers
+(`tests/fuzz/corpus/kernel_arithmetic/many-refutations`).
+
 Every build supports corpus replay. The fuzz preset also runs a search.
 
 - Every build links it with `tests/fuzz/replay.cpp` and registers

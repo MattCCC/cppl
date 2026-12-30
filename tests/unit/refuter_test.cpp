@@ -4,6 +4,7 @@
 // and a goal is said to fail only where values make it false and every premise
 // true, so a goal that holds, or whose premises do not evaluate, never is.
 
+#include "cppl/automation/evidence.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proposition.hpp"
@@ -168,4 +169,40 @@ CPPL_TEST(a_search_that_restates_too_much_gives_up) {
     CPPL_CHECK(refuter.given_up());
     CPPL_CHECK(!refuter.refute(kTwo, facts, goal(0)).has_value());
     CPPL_CHECK(!refuter.step(kTwo, facts, goal(answered + 1)).has_value());
+}
+
+// A caller may allow so many systems to be searched (`Effort`, evidence.hpp).
+// Each new question is one and a question asked again is none; asked for one
+// more, the search ends.
+CPPL_TEST(a_search_allowed_two_refutations_gives_up_at_the_third) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context, 2);
+    const std::vector<k::Proposition> facts{holds(k::PrimOp::Less, var(1), lit(5))};
+    const auto goal = [](k::Wide bound) {
+        return holds(k::PrimOp::Less, var(1), lit(bound));
+    };
+    for (int asked = 0; asked < 2; ++asked) {
+        CPPL_CHECK(refuter.refute(kTwo, facts, goal(6)).has_value());
+        CPPL_CHECK(refuter.refute(kTwo, facts, goal(7)).has_value());
+    }
+    CPPL_CHECK(!refuter.given_up());
+    CPPL_CHECK(!refuter.refute(kTwo, facts, goal(8)).has_value());
+    CPPL_CHECK(refuter.given_up());
+    CPPL_CHECK(!refuter.refute(kTwo, facts, goal(6)).has_value());
+}
+
+// The effort a caller allows is that of the search for the goal it proposes
+// for: `x < y -> y < 5 -> x < 5` is proven with the compiler's, and with none
+// what comes back is a candidate the kernel refused.
+CPPL_TEST(a_proposal_searches_no_more_than_its_caller_allows) {
+    const k::Context context;
+    k::Proposition goal = k::Proposition::implication(
+        holds(k::PrimOp::Less, var(1), var(0)),
+        k::Proposition::implication(holds(k::PrimOp::Less, var(0), lit(5)), holds(k::PrimOp::Less, var(1), lit(5))));
+    goal = k::Proposition::for_all(k::Type{kU32}, k::Proposition::for_all(k::Type{kU32}, std::move(goal)));
+    const auto proven = cppl::automation::propose(context, goal);
+    CPPL_CHECK(proven && proven->acceptance.has_value());
+    const auto refused = cppl::automation::propose(context, goal, nullptr, {.refutations = 0});
+    CPPL_CHECK(refused.has_value());
+    CPPL_CHECK(!refused->acceptance.has_value());
 }
