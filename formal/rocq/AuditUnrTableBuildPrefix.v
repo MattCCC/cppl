@@ -3,5 +3,7 @@ Print Assumptions NativeUnrTableBuildPrefix.builder_above
   NativeUnrTableBuildPrefix.builder_scope
   NativeUnrTableBuildPrefix.enter_value
   NativeUnrTableBuildPrefix.call_normal
+  NativeUnrTableBuildPrefix.activate_client
   NativeUnrTableBuildPrefix.activate_value
+  NativeUnrTableBuildPrefix.normal_client
   NativeUnrTableBuildPrefix.normal_response.

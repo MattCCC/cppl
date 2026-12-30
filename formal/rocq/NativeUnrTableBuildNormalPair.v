@@ -87,7 +87,7 @@ Proof.
 Qed.
 
 From CppL Require Import NativeUnrTableClientCalls NativeUnrTableRegistrationHost NativeUnrTablePathReturn NativeUnrTablePathGuard.
-From CppL Require NativeKernelLinearTranslation NativeKernelCheckRefinement NativeUnrBufferStack.
+From CppL Require NativeUnrBufferStack.
 Local Abbreviation actual_plan i := (turn (actual i)).
 
 Lemma normal_operand : forall i origin first pre sigma own h k K M c a term ds limits G r St x,
@@ -108,25 +108,13 @@ Lemma normal_operand : forall i origin first pre sigma own h k K M c a term ds l
     end.
 Proof.
   intros * Ow Ready Prefix Before At Model Read Fit.
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
-  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) as Same.
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Earlier.
-  set (E := replying (environment i) pi).
-  pose proof (NativeKernelLinearTranslation.normal_at ds limits G M c a r St (RLoc term) x
-    (NativeUnrRun.choosing_as E) NativeKernelCheckRefinement.normalizer Low Earlier Model Read Fit) as Method.
-  destruct Method as ([[N f] v|[N f] e| |] & (depth & Stop) & Post); try contradiction.
-  all: destruct Post as (Eq & Later & Good); change (N = M) in Eq; subst N.
-  all: first [set (result := @Normal rv v) | set (result := @Thrown rv e)].
-  all: pose proof (evaluated_report E 438 [RLoc (at_cell a);RLoc term] depth (State M c)
-       (State M f) result (Stop depth (le_n depth))) as Report.
-  all: destruct (project_local i pi sigma own h 438 _ k K M c _ a _ _ M f _
-       At Obj Same Later (conj eq_refl eq_refl) (normal_entry a term) Report)
-      as (es & tau & cl & _ & Run & Back & Moves).
-  all: exists (pre ++ es),tau,(replaced a cl f h),f,result.
-  all: split;[eapply follow_part;[exact Prefix|exact (physical_client _ _ _ (Moves Ow Ready eq_refl))|reflexivity]|].
-  all: split;[|exact (conj Back (conj Later Good))].
-  all: apply keep_course;[eapply course_app;[exact (proj1 Before)|exact (proj1 Run)]|intros [Lost|Lost];discriminate Lost].
+  destruct (normal_client i (actual_plan i) sigma own h a term k K M c ds limits G r St x At Model Read Fit)
+    as (es & tau & f & result & held & Run & Back & Moves & Later & _ & Good).
+  exists (pre ++ es),tau,held,f,result.
+  split;[eapply follow_part;[exact Prefix|exact (physical_client _ _ _ (Moves Ow Ready eq_refl))|reflexivity]|].
+  split;[|exact (conj Back (conj Later Good))].
+  apply keep_course;[eapply course_app;[exact (proj1 Before)|exact (proj1 Run)]|].
+  destruct result;intros [Lost|Lost];discriminate Lost.
 Qed.
 
 Definition normal_cont refute a p n loc :=

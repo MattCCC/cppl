@@ -264,6 +264,15 @@ Qed.
 
 (* On the path that returned from normal, every successful key
    construction reaches the physical lookup. *)
+Local Abbreviation prefix_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Lemma physical_value_exit : forall i u origin history first sigma own M n k K cost f result,
+  value_exit_on prefix_walk i u origin history first sigma own M n k K cost f result ->
+  value_exited i u origin history first sigma own M n k K cost f result.
+Proof.
+  intros * (es & out & held & Walk & More).
+  exists es,out,held. exact (conj (physical_client _ _ _ Walk) More).
+Qed.
+
 Theorem value_lookup_width : forall i u sigma own h k K M n a term ty ds limits G r St x w s
     A B m op j cq gq t,
   let cmd := builder_value a term ty k in let origin := (sigma,Running cmd K (State M n)) in
@@ -304,25 +313,28 @@ Proof.
   destruct (value_prefix i u sigma own h k K M n a term ty ds limits G r St x w s At Model Term T Fit Ty Y)
     as (N & pre & events & held & Take & Walk & Free & Empty & Run & Linked & After).
   exists N,pre,events,held.
-  split; [exact Take|]. split; [exact Walk|]. split; [exact Free|]. split; [exact Empty|].
+  split; [exact Take|]. split; [exact (physical_client _ _ _ Walk)|]. split; [exact Free|]. split; [exact Empty|].
   split; [exact Run|]. split; [exact Linked|].
-  destruct r as [|r]; [exact After|].
+  destruct r as [|r]; [exact (physical_value_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ After)|].
   destruct After as (es & tau & f & prior & returned & Called & Combined & End & Physical & Later & Charge & Done).
   exists es,tau,f,prior,returned.
-  split; [exact Called|]. split; [exact Combined|]. split; [exact End|]. split; [exact Physical|].
+  split; [exact Called|]. split; [exact Combined|]. split; [exact End|]. split.
+  { intros Ow Fit' Turn. exact (physical_client _ _ _ (Physical Ow Fit' Turn)). }
   split; [exact Later|]. split; [exact Charge|].
   unfold after_normal in Done. cbv zeta in Done.
   destruct prior as [value|err].
-  2: { left. do 3 eexists. exact Done. }
+  2: { left. do 3 eexists. apply physical_value_exit. exact Done. }
   destruct Done as [(err & _ & _ & Exit)|(v & -> & Valid & Exact & Step)].
-  { left. do 3 eexists. exact Exit. }
+  { left. do 3 eexists. apply physical_value_exit. exact Exit. }
   destruct (refusal (actual i) (enc_of_term v) (S f)) as [err|] eqn:Copy.
-  { left. do 3 eexists. exact Step. }
+  { left. do 3 eexists. apply physical_value_exit. exact Step. }
   right. exists v. split; [reflexivity|]. split; [exact Valid|]. split; [exact Exact|]. split; [exact Copy|].
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
-  exact (consult_cache_width i origin u (pre ++ es) _ tau own M N n a term ty ds limits G r St f w s v k K
-    A B m op j cq gq t (NativeCxxLogic.fetch_root _ _ _ _ Obj Below) Later Model Take Cache Ok Valid Step).
+  apply (consult_cache_width i origin u (pre ++ es) _ tau own M N n a term ty ds limits G r St f w s v k K
+    A B m op j cq gq t (NativeCxxLogic.fetch_root _ _ _ _ Obj Below) Later Model Take Cache Ok Valid).
+  destruct Step as (steps & out & final & Move & More).
+  exists steps,out,final. exact (conj (physical_client _ _ _ Move) More).
 Qed.
 
 Corollary value_lookup : forall i u sigma own h k K M n a term ty ds limits G r St x w s
@@ -364,4 +376,58 @@ Proof.
   intros * At Model Term T Fit Ty Y Ok Cache.
   exact (value_lookup_width i u sigma own h k K M n a term ty ds limits G r St x w s
     A B m op j cq gq t At Model Term T Fit Ty Y (NativeKernelLinearValues.int_ty_ok_width w s Ok) Cache).
+Qed.
+
+(* Stop before the first physical member. No table dispatch can be
+   hidden between entering value and reaching the cache or an exit. *)
+Theorem value_before_table : forall i sigma own h k K M n a term ty ds limits G r St x w s,
+  let c := builder_value a term ty k in let first := at_host i sigma own h c K in
+  let origin := (sigma,Running c K (State M n)) in let policy := table_reply i (turn (actual i)) in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> fits_width w ->
+  (exists events tau held d result es,
+    let target := (tau,ends k K (State M d) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    prefix_walk first events final /\ through_call i origin policy es target /\
+    client_at i final target /\ n <= d /\ charged (actual i) result (requests es) /\ early_value result) \/
+  (exists events tau held f t N es,
+    let key := key_cell t f in let L := prepared_memory (frame_heap a N n) f w s t in
+    let cmd := cache_find a key (cache_resume (prepared_env a term ty n f key) (prepared_exit n)) in
+    let F := prepared_stack f key (division_stack n k K) in
+    let target := (tau,Running cmd F (State L (S key))) in let final := at_host i tau own held cmd F in
+    prefix_walk first events final /\ through_call i origin policy es target /\ client_at i final target /\
+    S (S n) <= f /\ f < key /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
+    NativeKernelLinearValues.key_fits (w,s,t) /\ fetch L (at_cell key) = Some (enc_typed w s t) /\
+    fetch L (at_cell f) = Some (norm_value t) /\
+    t = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x).
+Proof.
+  intros * Ow Fit At Model Term T Size Ty Y Width.
+  destruct (value_prefix i (turn (actual i)) sigma own h k K M n a term ty ds limits G r St x w s
+    At Model Term T Size Ty Y)
+    as (N & pre & before & live & Take & Walk & _ & _ & _ & _ & After).
+  destruct r as [|r].
+  { left. destruct After as (es & out & held & Move & _ & _ & Run & More).
+    eexists (before ++ out),sigma,held,_,_,(pre ++ es).
+    exact (conj (walks_together _ _ _ Walk _ _ Move) (conj Run More)). }
+  destruct After as (es & tau & f & prior & returned & _ & _ & _ & Go & Later & _ & Done).
+  specialize (Go Ow Fit eq_refl).
+  unfold after_normal in Done. cbv zeta in Done.
+  destruct prior as [v|err].
+  1: destruct Done as [(err & _ & _ & Done)|(t & -> & Valid & Exact & Done)].
+  2: destruct (refusal (actual i) (enc_of_term t) (S f)) as [err|] eqn:Copy.
+  1,2,4: left;destruct Done as (steps & out & held & Move & _ & _ & Run & More);
+    eexists ((before ++ es) ++ out),tau,held,_,_,((pre ++ es) ++ steps);
+    exact (conj (walks_together _ _ _ Go _ _ Move) (conj Run More)).
+  right. destruct Done as (steps & out & held & Move & _ & _ & Run & Seen & Fresh & Builder & Key & Norm).
+  exists ((before ++ es) ++ out),tau,held,f,t,N,((pre ++ es) ++ steps).
+  assert (Find : prepared_command a term ty n f (key_cell t f) =
+     cache_find a (key_cell t f) (cache_resume (prepared_env a term ty n f (key_cell t f)) (prepared_exit n))).
+  { exact (enter_cache a ty term (at_cell (S n)) (at_cell f) (key_cell t f) (RClass 9%positive)
+      (normalized_type (frame_env a term ty n)) (prepared_exit n)). }
+  cbv zeta. rewrite <- Find. split;[exact (walks_together _ _ _ Go _ _ Move)|].
+  split;[exact Run|]. split;[exact Seen|]. split;[exact Later|]. split;[exact Fresh|].
+  split;[exact Builder|]. split;[exact (conj Width Valid)|exact (conj Key (conj Norm Exact))].
 Qed.

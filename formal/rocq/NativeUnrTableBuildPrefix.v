@@ -153,7 +153,8 @@ Qed.
 
 Definition after_frame a term ty n r :=
   if has_level r then normal_call a term ty n else report_limit (limit_after a term ty n).
-Lemma activate_value : forall i u sigma own a term ty k K M n ds limits G r St x w s,
+Local Abbreviation prefix_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Lemma activate_client : forall i u sigma own a term ty k K M n ds limits G r St x w s,
   NativeCxxLogic.below n M ->
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M term = Some (enc_of_term x) -> fetch M ty = Some (type_value w s) ->
@@ -161,8 +162,15 @@ Lemma activate_value : forall i u sigma own a term ty k K M n ds limits G r St x
     let st := frame_at a N n (has_level r) in
     took_level a M r N /\ NativeKernelLinear.builder_at (memory st) a ds limits G (Nat.pred r) St /\
     NativeKernelLinearMembers.away a M (memory st) /\
-    reads_to i u sigma own (builder_value a term ty k) K (State M n)
-      (after_frame a term ty n r) (division_stack n k K) st.
+    forall h, let run := builder_value a term ty k in
+      let F := division_stack n k K in let cmd := after_frame a term ty n r in
+      let origin := (sigma,Running run K (State M n)) in
+      client_at i (at_host i sigma own h run K) origin ->
+      exists es events held,
+        prefix_walk (at_host i sigma own h run K) events (at_host i sigma own held cmd F) /\
+        requests es = [] /\ requests events = [] /\
+        through_call i origin (table_reply i u) es (sigma,Running cmd F st) /\
+        client_at i (at_host i sigma own held cmd F) (sigma,Running cmd F st).
 Proof.
   intros * Below Model Arg Ty.
   destruct (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model) as (Fuel & Level & Bound).
@@ -182,22 +190,49 @@ Proof.
     + destruct r; [now rewrite (Put : N = M)|].
       unfold fetch. rewrite (NativeCxxHeapLogic.assign_other _ _ _ _ _ Put Apart). exact Read.
     + pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below). lia.
-  - eapply reads_join.
-    + intros h At. destruct (Steps i sigma own h At) as (es & saved & No & Walk & All & Back).
-      exists es,es,saved. split; [exact (physical_client _ _ _ Walk)|]. split; [exact No|].
-      split; [exact No|]. split; [|exact Back].
-      apply keep_course; [apply All|intros [Bad|Bad]; discriminate].
-    + apply reads_client. unfold after_frame. destruct (has_level r); [|apply resting].
+  - intros h run F cmd origin At.
+    destruct (Steps i sigma own h At) as (es & saved & No & Walk & All & Back).
+    set (body := if has_level r then normal_code a term ty n else report_limit (limit_after a term ty n)).
+    set (st := frame_at a N n (has_level r)).
+    assert (Move : passage (actual i) [] (Running body F st) (Running cmd F st)).
+    { unfold body,cmd,after_frame. destruct (has_level r); [|apply resting].
       destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Current) as (fields & Obj).
-      exact (call_normal _ _ _ _ _ _ _ _ _ Obj).
+      exact (call_normal _ _ _ _ _ _ _ _ _ Obj). }
+    destruct (client_progress i origin es u sigma own saved body F (memory st) (next st)
+      (fun _ => cmd) F st (Normal (RVal VUnit)) []
+      ltac:(apply keep_course;[apply All|intros [Bad|Bad];discriminate]) Back Move)
+      as (pre & out & live & Free & Empty & More & Path & Seen).
+    exists (es ++ pre),(es ++ out),live.
+    split;[exact (walks_together _ _ _ Walk _ _ More)|].
+    split;[unfold requests in *;now rewrite flat_map_app,No,Free|].
+    split;[unfold requests in *;now rewrite flat_map_app,No,Empty|exact (conj Path Seen)].
+Qed.
+
+Lemma activate_value : forall i u sigma own a term ty k K M n ds limits G r St x w s,
+  NativeCxxLogic.below n M ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term x) -> fetch M ty = Some (type_value w s) ->
+  exists N,
+    let st := frame_at a N n (has_level r) in
+    took_level a M r N /\ NativeKernelLinear.builder_at (memory st) a ds limits G (Nat.pred r) St /\
+    NativeKernelLinearMembers.away a M (memory st) /\
+    reads_to i u sigma own (builder_value a term ty k) K (State M n)
+      (after_frame a term ty n r) (division_stack n k K) st.
+Proof.
+  intros * Below Model Arg Ty.
+  destruct (activate_client i u sigma own a term ty k K M n ds limits G r St x w s Below Model Arg Ty)
+    as (N & Take & Current & Away & Steps).
+  exists N. split;[exact Take|]. split;[exact Current|]. split;[exact Away|].
+  intros h At. destruct (Steps h At) as (es & out & held & Walk & Rest).
+  exists es,out,held. exact (conj (physical_client _ _ _ Walk) Rest).
 Qed.
 
 Definition normal_reply ds limits x v := expects (RClass C_Term) enc_of_term
   (fun t => NativeKernelTrees.term_fits t /\
      t = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x) v.
 
-Lemma normal_response : forall i u sigma own h a term ty n K M c ds limits G r St x,
-  let cmd := normal_call a term ty n in let k := normalized_after a term ty n in
+Lemma normal_client : forall i u sigma own h a term k K M c ds limits G r St x,
+  let cmd := Invoke 438 [RLoc (at_cell a);RLoc term] k in
   let origin := (sigma,Running cmd K (State M c)) in
   client_at i (at_host i sigma own h cmd K) origin ->
   NativeKernelLinear.builder_at M a ds limits G r St ->
@@ -207,7 +242,7 @@ Lemma normal_response : forall i u sigma own h a term ty n K M c ds limits G r S
     let final := response_point (actual i) tau own held k K result 0 in
     through_call i origin (table_reply i u) es target /\ client_at i final target /\
     (owed i -> fit (environment i) -> u = turn (actual i) ->
-      physical_path (at_host i sigma own h cmd K) es final) /\
+      prefix_walk (at_host i sigma own h cmd K) es final) /\
     c <= f /\ charged (actual i) result (requests es) /\
     match result with
     | Normal v => normal_reply ds limits x v
@@ -231,7 +266,7 @@ Proof.
       as (es & tau & cl & Cost & Run & Back & Moves).
     exists es,tau,f,(Normal v),(replaced a cl f h).
     split; [exact Run|]. split; [exact Back|]. split; [|exact (conj Later (conj Cost Good))].
-    intros Ow Ready ->. apply physical_client, Moves; [exact Ow|exact Ready|reflexivity].
+    intros Ow Ready ->. apply Moves; [exact Ow|exact Ready|reflexivity].
   - pose proof (evaluated_report E 438 [RLoc (at_cell a);RLoc term] depth (State M c)
        (State M f) (Thrown e) (Stop depth (le_n depth))) as Report.
     destruct (project_local i pi sigma own h 438 _ k K M c _ a _ _ M f _
@@ -239,5 +274,31 @@ Proof.
       as (es & tau & cl & Cost & Run & Back & Moves).
     exists es,tau,f,(Thrown e),(replaced a cl f h).
     split; [exact Run|]. split; [exact Back|]. split; [|exact (conj Later (conj Cost Good))].
-    intros Ow Ready ->. apply physical_client, Moves; [exact Ow|exact Ready|reflexivity].
+    intros Ow Ready ->. apply Moves; [exact Ow|exact Ready|reflexivity].
+Qed.
+
+Lemma normal_response : forall i u sigma own h a term ty n K M c ds limits G r St x,
+  let cmd := normal_call a term ty n in let k := normalized_after a term ty n in
+  let origin := (sigma,Running cmd K (State M c)) in
+  client_at i (at_host i sigma own h cmd K) origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term x) -> NativeKernelTrees.term_fits x ->
+  exists es tau f result held,
+    let target := (tau,ends k K (State M f) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    through_call i origin (table_reply i u) es target /\ client_at i final target /\
+    (owed i -> fit (environment i) -> u = turn (actual i) ->
+      physical_path (at_host i sigma own h cmd K) es final) /\
+    c <= f /\ charged (actual i) result (requests es) /\
+    match result with
+    | Normal v => normal_reply ds limits x v
+    | Thrown e => NativeCxxLogic.only_allocation e
+    end.
+Proof.
+  intros * At Model Read Fit.
+  destruct (normal_client i u sigma own h a term k K M c ds limits G r St x At Model Read Fit)
+    as (es & tau & f & result & held & Run & Seen & Walk & Rest).
+  exists es,tau,f,result,held.
+  split;[exact Run|]. split;[exact Seen|]. split;[|exact Rest].
+  intros Ow Ready Turn. exact (physical_client _ _ _ (Walk Ow Ready Turn)).
 Qed.
