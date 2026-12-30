@@ -163,6 +163,30 @@ Proof.
     (or_intror (or_intror eq_refl)) At Addr Stored Found Text Map).
 Qed.
 
+(* The same cache header survives every client-only continuation of
+   end(). This does not constrain the client's allocations or writes to
+   the expression being constructed. *)
+Lemma client_no_put : forall a p events q, host_walk p events q ->
+  forall x site, snd x = (A.outside false site p,0) -> no_cache_return a x events.
+Proof.
+  intros * Walk. induction Walk as [p|p j mid events q One More IH];intros x site At pre y e w post Eq Run Next.
+  - destruct pre;discriminate.
+  - destruct pre as [|i pre].
+    + assert (Same : y = x) by now inversion Run. destruct x as [r cur]. cbn [snd] in At. subst cur. rewrite Same. exact I.
+    + injection Eq as <- Rest.
+      inversion Run as [|? l [t v] ? ? Step Tail];subst.
+      destruct x as [r cur]. cbn [snd] in At. subst cur.
+      refine (IH (t,v) site (unarmed_step _ _ _ _ _ _ _ One Step) pre y e w post eq_refl Tail Next).
+Qed.
+
+Definition cache_before_write i init bound a (prefix : list event) entry p :=
+  forall events y tau own h cmd K,
+    let last := at_host i tau own h cmd K in
+    List.length prefix + List.length events <= bound ->
+    runs entry events y -> host_walk p events last ->
+    fetch (memory (src own h)) (cache_field a) = Some (map_value T_values []) ->
+    cache_access i init bound (fst (fst y)) (src own h) a.
+
 Definition miss_at i init (es : list event) z a own ret J M size :=
   exists prefix entry suffix picks held F L key term ty n f w sign t ds limits G r St d,
     let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
@@ -174,7 +198,8 @@ Definition miss_at i init (es : list event) z a own ret J M size :=
     fetch L (cache_field a) = Some (map_value T_values []) /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
-    failed_lookup (actual i) n F L ret J M /\ size <= List.length prefix.
+    failed_lookup (actual i) n F L ret J M /\ size <= List.length prefix /\
+    cache_before_write i init (List.length es) a prefix entry final.
 
 Definition resumed_miss i init es z a :=
   exists own ret J M size, miss_at i init es z a own ret J M size.
@@ -204,7 +229,7 @@ Proof.
     (cache_field a) T_values ltac:(rewrite Cut,length_app;cbn [List.length];lia)
     Beg Here Tail End Source eq_refl eq_refl (map_fetch _ _ _ _ _ Map))
     as (At & site & slot & tag & fs & x & post & out & back & Split & Head & Rest & Found & Text &
-      Returned & _ & _ & Addr & Stored).
+      Returned & Saved & _ & Addr & Stored).
   destruct (end_empty_back i (fst u) picks own live (Automatic d::F) a resume
     (cache_memory L d a g 0) (S (S d)) g slot tag site fs out back At Addr Stored Found Text Map)
     as (saved & Same & Seen). subst back.
@@ -219,8 +244,31 @@ Proof.
   split;[now rewrite Cut,Split,Parts,!app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))|].
   assert (Len : size <= List.length (prefix ++ fs ++ events)) by (rewrite length_app;lia).
-  exact (conj Rem (conj There (conj Done (conj Model (conj Low
-    (conj Time (conj Empty (conj Valid (conj Key (conj Norm (conj Ty (conj Back Len)))))))))))).
+  split;[exact Rem|]. split;[exact There|]. split;[exact Done|]. split;[exact Model|].
+  split;[exact Low|]. split;[exact Time|]. split;[exact Empty|]. split;[exact Valid|].
+  split;[exact Key|]. split;[exact Norm|]. split;[exact Ty|]. split;[exact Back|]. split;[exact Len|].
+  intros trail at_call rho owner mem action K final Budget After Pass Fresh.
+  pose proof (routed_join _ _ _ _ _ Skip After) as Route.
+  pose proof (walks_together _ _ _ Walk _ _ Pass) as Full.
+  destruct (client_gap _ _ _ Full x false out at_call Returned Route) as (_ & armed & st & AtCall).
+  left. left. left. left. split;[|exact Fresh].
+  exists (prefix ++ fs),x,(events ++ trail),at_call.
+  split;[rewrite !length_app in *;lia|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
+  split;[exact Route|]. split;[reflexivity|]. split.
+  - left. exists a,armed,st,(turn (actual i)),rho,action,K,owner,mem.
+    split;[reflexivity|]. split.
+    + unfold clock. rewrite Returned. unfold P.clock. rewrite Nat.add_0_r. change (a < next (src own saved)).
+      destruct Seen as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown.
+      change (a < next (client saved)). lia.
+    + split;[exact (client_no_put a _ _ _ Full x out Returned)|]. exact (conj AtCall eq_refl).
+  - left. exists prefix,u,v,picks,own,live,(Automatic d::F),134%positive,[RLoc (cache_field a)],resume,
+      site,fs,out,(at_host i picks own saved c (Automatic d::F)),(cache_field a).
+    split;[rewrite Cut,length_app;cbn [List.length];lia|].
+    split;[exact Beg|]. split;[exact Here|]. split;[reflexivity|].
+    split;[apply NativeKernelCells.same_place_refl|]. split;[reflexivity|].
+    split;[exact Found|]. split;[exact Text|]. split.
+    + rewrite Saved. intros. now split.
+    + rewrite Fresh,Source. symmetry. exact (map_fetch _ _ _ _ _ Map).
 Qed.
 
 Lemma current_end : forall i init n,
@@ -479,6 +527,55 @@ Proof.
   rewrite <- Save. exact (conj (walks_together _ _ _ Walk _ _ Go) Here).
 Qed.
 
+Lemma empty_cache_room : forall M a ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M (cache_field a) = Some (map_value T_values []) ->
+  NativeUnrTablePathCoverage.cache_room 0 St.
+Proof.
+  intros * Builder Empty.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
+    as (gen & pc & pl & lv & hints & vt & xt & dt & rt & At & Parts & _).
+  unfold fetch in Empty. change (root (cache_field a)) with a in Empty. rewrite At in Empty.
+  change (Some (map_value T_values (map value_row xt)) = Some (map_value T_values [])) in Empty.
+  destruct xt;[|discriminate].
+  destruct Parts as (_ & _ & (_ & _ & Complete) & _).
+  unfold NativeUnrTablePathCoverage.cache_room.
+  destruct (Linear.svalues St) as [|[[[w s] t] e] rest];[apply Nat.le_0_l|].
+  destruct (Complete w s t e) as (rs & z & Lost).
+  - cbn [Linear.find_value]. change (Linear.key_eqb w s t w s t) with (NativeKernelLinearValues.same_key (w,s,t) (w,s,t)). rewrite NativeKernelLinearValues.same_key_refl. reflexivity.
+  - contradiction.
+Qed.
+
+Lemma literal_origin : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
+  let L := operand_cells M d w sign ([],z) in
+  let s := State L tick in
+  NativeCxxLogic.below d M ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M ty = Some (type_value w sign) ->
+  fetch M (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> key < d ->
+  fetch M (at_cell key) = Some (enc_typed w sign t) ->
+  cache_access i init bound R s a ->
+  empty_source i init bound R s (NativeCxxValue.member (at_cell (S d)) F_terms) ->
+  row_origin i init bound R (next_operand a term ty n f key d w ([],z)) s.
+Proof.
+  intros * Below Model Ty Empty Valid Time Key Access Header.
+  right. right. left.
+  exists a,key,(S d),(save_resume (expression_names (prepared_env a term ty n f key) d)
+    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,0.
+  split;[reflexivity|]. split;[exact Access|]. split.
+  - split;[apply NativeCxxLogic.fetch_here|]. split;[exact I|].
+    apply IndexedHere. left. exact (conj eq_refl Header).
+  - split.
+    + exact (proj1 (expression_builder M a d ds limits G r St ty w sign ([],z) 0 []
+        (Semantics.twrap w sign z) Below Model Ty)).
+    + split;[exact (empty_cache_room _ _ _ _ _ _ _ Model Empty)|].
+      split;[vm_compute;discriminate|]. split;[exact Valid|].
+      unfold s,L,operand_cells,expression_cells. cbn [memory].
+      rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
+      exact Key.
+Qed.
+
 Definition expression_started i init es z a :=
   exists prefix entry suffix tau own held F M key term ty n f w sign t ds limits G r St d,
     let poly := Normalize.read w sign t in
@@ -499,7 +596,12 @@ Definition expression_started i init es z a :=
         let point := at_host i picks own out action J in
         suffix = history ++ post /\ runs entry history at_call /\ runs at_call post z /\
         host_walk last history point /\ on_client at_call point /\ S (S d) <= tick /\
-        client_at i point (picks,Running action J (State (operand_cells M d w sign poly) tick))).
+        client_at i point (picks,Running action J (State (operand_cells M d w sign poly) tick)) /\
+        cache_access i init (List.length es) (fst (fst at_call)) (src own out) a /\
+        (fst poly = [] ->
+          empty_source i init (List.length es) (fst (fst at_call)) (src own out)
+            (NativeCxxValue.member (at_cell (S d)) F_terms) ->
+          row_origin i init (List.length es) (fst (fst at_call)) action (src own out))).
 
 Theorem polynomial_result : forall i init es z a dest own ret K N size,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
@@ -509,7 +611,7 @@ Proof.
   intros * Ow Fit Call
     (prefix & entry & suffix & picks & held & F & M & key & term & ty & n & f & w & sign & t &
      ds & limits & G & r & St & c & Cut & Beg & Rest & Here & At & Model & Low & Time & Empty &
-     Valid & Key & Norm & Ty & Restore & Length).
+     Valid & Key & Norm & Ty & Restore & Length & Supply).
   assert (Exit : forall tau d answer events last,
       S (S c) <= d -> early_value answer ->
       host_walk (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F)
@@ -564,5 +666,19 @@ Proof.
       split;[exact Below|]. split;[exact There|]. split;[exact Back|].
       split;[exact Active|]. split;[exact Read|].
       exists trail,call,tail,rho,tick,out.
-      exact (conj Suffix (conj Steps (conj End (conj More (conj AtCall (conj Late Done)))))).
+      split;[exact Suffix|]. split;[exact Steps|]. split;[exact End|]. split;[exact More|].
+      split;[exact AtCall|]. split;[exact Late|]. split;[exact Done|].
+      assert (Memory : src own out = State (operand_cells M d w sign (Normalize.read w sign t)) tick).
+      { destruct Done as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+      assert (Cache : cache_access i init (List.length es) (fst (fst call)) (src own out) a).
+      { refine (Supply (events ++ trail) call rho own out (next_operand a term ty n f key d w (Normalize.read w sign t))
+          (expression_stack d F) _ (routed_join _ _ _ _ _ Skip Steps) (walks_together _ _ _ Walk _ _ More) _).
+        - rewrite Cut,Parts,Suffix,!length_app. lia.
+        - rewrite Memory. unfold operand_cells,expression_cells. cbn [memory].
+          rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a; lia).
+          exact Empty. }
+      split;[exact Cache|]. rewrite Memory in Cache |- *.
+      destruct (Normalize.read w sign t) as [ps z0]. cbn [fst]. intros ->.
+      exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G r St d tick z0
+        Below Model Ty Empty Valid ltac:(lia) Key Cache).
 Qed.

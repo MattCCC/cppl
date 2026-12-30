@@ -4,9 +4,12 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.find_empty_back
   NativeUnrTableCacheMiss.query_empty_back
   NativeUnrTableCacheMiss.end_empty_back
+  NativeUnrTableCacheMiss.client_no_put
   NativeUnrTableCacheMiss.after_end
   NativeUnrTableCacheMiss.current_end
   NativeUnrTableCacheMiss.empty_lookup_in_run
   NativeUnrTableCacheMiss.polynomial_in_run
   NativeUnrTableCacheMiss.expression_operand
+  NativeUnrTableCacheMiss.empty_cache_room
+  NativeUnrTableCacheMiss.literal_origin
   NativeUnrTableCacheMiss.polynomial_result.
