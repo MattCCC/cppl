@@ -16,6 +16,7 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.expression_consumed
   NativeUnrTableSingleReturn.recorded_parts
   NativeUnrTableSingleReturn.scaled_item
+  NativeUnrTableSingleReturn.scaled_key
   NativeUnrTableSingleReturn.scaled_receiver
   NativeUnrTableSingleReturn.product_in_run
   NativeUnrTableSingleReturn.bound_in_run

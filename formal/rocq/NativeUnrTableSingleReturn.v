@@ -17,6 +17,7 @@ From CppL Require Import NativeUnrTableAllocation NativeUnrTableSecured NativeUn
   NativeUnrTablePathSingleton NativeUnrTableSearch.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableRecorded NativeUnrTablePosted NativeCxxHeapLogic
   NativeUnrTableCallbacks NativeUnrMarks NativeUnrRun NativeCxxOperands NativeKernelCells.
+From CppL Require Import NativeUnrTableCoefficientReturn.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -66,15 +67,8 @@ Lemma single_leaf : forall R M c D f idx k,
   fetch M (terms f) = Some (map_value T_terms []) ->
   exists slot tag, addresses R (terms f) = Some slot /\ table_in D slot tag Leaf.
 Proof.
-  intros * Link Empty.
-  inversion Link;subst.
-  match goal with At : map_at _ (rows ?t) _ _ _ |- _ =>
-    pose proof (map_fetch _ _ _ _ _ At) as Get;
-    cbn [memory] in Get; rewrite Empty in Get; unfold map_value in Get;
-    injection Get as _ _ _ Zero; destruct t
-  end.
-  - do 2 eexists. split;eassumption.
-  - cbn [rows] in Zero. destruct (rows t1);discriminate.
+  intros *.
+  exact (coefficient_leaf R M c D f (at_cell idx) (RVal (V_wide 1)) (fun _ => k)).
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
@@ -98,60 +92,19 @@ Lemma single_return : forall i init n,
     exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Empty.
-  assert (Call : calling (snd x) = Some first) by reflexivity.
-  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
-    _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) tau own h K 137
-    [RLoc (terms f);RLoc (at_cell idx);RVal (V_wide 1)] (fun _ => k) Lt Run Call)
-    as (pi & Past & View & _ & Link).
-  rewrite Source in Link,View.
-  assert (Client : client_at i first (tau,Running cmd K (State M c))).
-  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
-  destruct (single_leaf (fst data) M c _ f idx k Link Empty) as (slot & tag & Addr & Stored).
-  destruct (member_until _ _ _ _ _ _ Path Call End)
-    as (s & fs & y & post & out & back & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & Time).
-  specialize (Time (NativeUnrTablePosted.put_mode i tau own h (fun _ => k) K M c 137
-     (terms f) [RLoc (at_cell idx);RVal (V_wide 1)] T_terms [] View Empty)).
-  subst num.
-  pose proof (located_at (fst data) (actual i) tau own h 137
-    [RLoc (terms f);RLoc (at_cell idx);RVal (V_wide 1)] (fun _ => k) K
-    (terms f) slot s eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
-  pose proof Text as Raw. rewrite Located in Text.
-  destruct (space (fst data)) as [D m] eqn:Heap.
-  set (stored := HStore (State [] c) (State M c) (State D m) (calls (fst data)) (claims (fst data))).
-  assert (Natural : natural_table T_terms stored slot tag Leaf []).
-  { split;[reflexivity|]. split;[reflexivity|]. split;[exact Stored|].
-    split;[|exact Small]. split;[reflexivity|]. split;constructor. }
-  assert (Map : map_at T_terms (rows Leaf) 0 (State M c) (terms f)).
-  { exists (enc_expression [] 0). split;[apply NativeCxxHeapLogic.lookup_cons_eq|].
-    split;[now left|reflexivity]. }
-  assert (Own : own_object (terms f)).
-  { split;[reflexivity|]. constructor;[eexists;reflexivity|constructor]. }
-  assert (Wide : NativeKernelObjects.fits_wide 1) by (unfold NativeKernelObjects.fits_wide;lia).
-  assert (Size : fits_index 0) by (unfold fits_index;cbn;lia).
-  destruct (insert_segment i (turn (actual i)) (local_store s) T_terms tau own h (fun _ => k) K
-     M c D m (calls (fst data)) (claims (fst data)) slot tag Leaf [] 0 (terms f) (at_cell idx) 0 137
-     [RVal (V_wide 1)] (V_wide 1) (V_wide 1) Natural Map Own Index Size
-     (EmplaceValue T_terms M _ (simple_wide _ Wide)) (wide_coerces _ Wide) Client)
-    as (full & answer & es & physical & ns & saved & N & d & r & tree & keys & version &
-       Walk & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & At & _ & _ & _ & _ & _ & body & _ & Trace).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Walk eq_refl) as [_ Same].
-  injection Same as -> ->.
-  assert (Result : (State N d,r) = reply).
-  { pose proof (coefficient_passage (actual i) (State M c) f (at_cell idx) 0 (RVal (V_wide 1)) 1
-      (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Index Size (or_introl eq_refl) Wide) as Insert.
-    unfold coefficient_result in Insert. cbn [next memory] in Insert.
-    unfold reply,single_result. fold c.
+  assert (Reply : coefficient_result (actual i) (State M c) f 0 1 = reply).
+  { unfold reply,single_result,coefficient_result. cbn [next memory]. fold c.
     change [Row (i_key T_terms) (i_value T_terms)] with [Row (RInt (KU 32)) (RInt (KI 128))].
-    destruct (serve (actual i) c 0 [Row (RInt (KU 32)) (RInt (KI 128))]) as [err|].
-    2: unfold M in Insert;rewrite NativeUnrTableTree.update_cons_eq in Insert.
-    all: destruct (stopped_table _ _ _ _ _ _ _ _ _ _ _ _ Insert Trace) as (Eq & -> & _);
-      rewrite Eq;reflexivity. }
-  rewrite <- Result.
-  eexists fs,y,post,_,(NativeUnrTableCallbacks.at_clock saved d).
-  split;[exact Cut|]. split;[exact Head|]. split;[exact Tail|].
-  split;[rewrite Back;destruct r;reflexivity|]. split;[exact Saved|]. split;[exact At|].
-  exists s. split;[exact Found|]. destruct r;exact Raw.
+    destruct (serve (actual i) c 0 [Row (RInt (KU 32)) (RInt (KI 128))]); [reflexivity|].
+    unfold M. now rewrite NativeUnrTableTree.update_cons_eq. }
+  destruct (coefficient_return i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
+    tau own h K (fun _ => k) M c f (at_cell idx) (RVal (V_wide 1)) 1 Lt Run Path End Source Index
+    (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (or_introl eq_refl)
+    ltac:(unfold NativeKernelObjects.fits_wide;lia))
+    as (events & y & suffix & out & saved & Cut & Head & Tail & Back & Save & At & _ & Found).
+  rewrite Reply in Back,At,Found.
+  exists events,y,suffix,out,saved. exact (conj Cut (conj Head (conj Tail
+    (conj Back (conj Save (conj At Found)))))).
 Qed.
 
 From CppL Require Import NativeUnrTableCopiedRows NativeUnrTableRegionUpdate NativeUnrTableLogic.
@@ -535,6 +488,17 @@ Proof.
   exact (seen_passage_join ask_event write_event E [ChangeCell false (at_cell c) (V_wide (-1))] _ _ [] _ Head Tail).
 Qed.
 
+Lemma scaled_key : forall f n M,
+  let c := S (S n) in let N := product_memory M c (-1) in
+  f < n -> map_at T_terms [(V_index 0,V_wide 1)] 1 (State M c) (terms f) ->
+  fetch N (variable_field (coefficient_at f)) = Some (V_index 0).
+Proof.
+  intros * Older Map.
+  pose proof (map_row _ _ _ _ _ 0 (V_index 0) (V_wide 1) Map eq_refl) as Pair.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index 0) Pair eq_refl) as Key.
+  unfold N,product_memory. rewrite NativeCxxLogic.fetch_there by (change (f <> c);unfold c;lia). exact Key.
+Qed.
+
 Lemma scaled_receiver : forall i R f n M slot tag,
   let c := S (S n) in let N := product_memory M c (-1) in
   let st := State N (product_clock c) in
@@ -545,10 +509,7 @@ Lemma scaled_receiver : forall i R f n M slot tag,
   local_attachment i R (scaled_put f n) st.
 Proof.
   intros * Older Addr Table Empty Map.
-  pose proof (map_row _ _ _ _ _ 0 (V_index 0) (V_wide 1) Map eq_refl) as Pair.
-  pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index 0) Pair eq_refl) as Key.
-  assert (Ix : fetch N (variable_field (coefficient_at f)) = Some (V_index 0)).
-  { unfold N,product_memory. rewrite NativeCxxLogic.fetch_there by (change (f <> c);unfold c;lia). exact Key. }
+  pose proof (scaled_key f n M Older Map) as Ix.
   assert (Get : fetch N (terms (S n)) = Some (map_value T_terms [])).
   { unfold N,product_memory. rewrite NativeCxxLogic.fetch_there by (change (S n <> c);unfold c;lia).
     eapply NativeCxxLogic.fetch_member;[exact Empty|reflexivity]. }
@@ -570,25 +531,36 @@ Definition product_request i init es z f n M tau own K :=
     let first := at_host i tau own h cmd F in let x := (data,(A.outside false site first,0)) in
     es = prefix ++ e :: rest /\ runs (initial i init) prefix x /\ runs x (e::rest) z /\
     src own h = State N (product_clock c) /\ addresses (fst data) (terms (S n)) = Some slot /\
-    table_in (memory (space (fst data))) slot tag Leaf /\ local_attachment i (fst data) cmd (src own h).
+    table_in (memory (space (fst data))) slot tag Leaf /\ local_attachment i (fst data) cmd (src own h) /\
+    exists events y suffix out saved donor version tree,
+      let reply := coefficient_result (actual i) (State N (product_clock c)) (S n) 0 (-1) in
+      let k := drop_product (bound_loop f n) in
+      let back := response_point (actual i) tau own saved k F (snd reply) 0 in
+      e :: rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
+      snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+      client_at i back (tau,ends k F (fst reply) (snd reply)) /\
+      addresses (fst (fst y)) (terms f) = Some donor /\
+      table_in (memory (space (fst (fst y)))) donor version tree /\ rows tree = [(V_index 0,V_wide 1)].
 
 Lemma product_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix entry suffix site tau own h K M f n slot tag r b st u rho cmd J held mem,
+  forall prefix entry suffix site tau own h K M f n slot tag donor version tree r b st u rho cmd J held mem,
   let c := S (S n) in let item := bound_item f n 1 in let first := at_host i tau own h item K in
   let dest := at_host i rho held mem cmd J in
   es = prefix ++ suffix -> runs (initial i init) prefix entry -> runs entry suffix z ->
   snd entry = (A.outside false site first,0) -> client_at i first (tau,Running item K (State M c)) ->
   f < n -> fetch M (at_cell n) = Some (V_wide (-1)) ->
-  fetch M (at_cell (S n)) = Some (enc_expression [] 0) ->
+  lookup (S n) M = Some (Cell 0 (enc_expression [] 0)) ->
   map_at T_terms [(V_index 0,V_wide 1)] 1 (State M c) (terms f) ->
   addresses (fst (fst entry)) (terms (S n)) = Some slot ->
   table_in (memory (space (fst (fst entry)))) slot tag Leaf ->
+  addresses (fst (fst entry)) (terms f) = Some donor ->
+  table_in (memory (space (fst (fst entry)))) donor version tree -> rows tree = [(V_index 0,V_wide 1)] ->
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> calling (snd z) = Some dest ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/ product_request i init es z f n M tau own K.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Len Start Tail Here At Old Factor Empty Map Addr Table End Call.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Start Tail Here At Old Factor Init Map Addr Table Location Reading Rows End Call.
   set (N := product_memory M c (-1)). set (F := Automatic c :: K).
   set (put := scaled_put f n). set (writes := [ChangeCell false (at_cell c) (V_wide (-1))]).
   pose proof (scaled_item (actual i) f n M K (running_below _ _ _ _ _ _ _ _ At) Map Factor) as Execute.
@@ -605,20 +577,30 @@ Proof.
   assert (Length : es = (prefix ++ gap) ++ rest) by now rewrite Len,Parts,app_assoc.
   assert (Short : List.length prefix + List.length gap <= List.length es)
     by (rewrite Length,!length_app;lia).
-  assert (Obj : fetch (memory (src own live)) (at_cell (S n)) = Some (enc_expression [] 0)).
-  { rewrite StateAt. unfold N,product_memory. cbn [memory].
-    rewrite NativeCxxLogic.fetch_there by (change (S n <> c);unfold c;lia). exact Empty. }
-  pose proof (live_terms _ _ _ Ready Ow Fit Earlier prefix _ gap pt site first (S n) false site
-    (turn (actual i)) tau own live put F _ 0 Start More Short eq_refl Path eq_refl New Obj) as Frame.
-  assert (Quiet : client_suffix (terms (S n)) (data,(A.outside false site first,0)) gap).
-  { exists site,first,prior. split;[reflexivity|]. split;[exact Path|].
-    refine (unchanged_field _ _ _ (terms (S n)) Path _ (data,(A.outside false site first,0)) site pt eq_refl More Frame).
-    rewrite Cost. change ((S n =? c)%nat && true || false = false).
-    rewrite (proj2 (Nat.eqb_neq (S n) c) ltac:(unfold c;lia)). reflexivity. }
-  destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
-    _ _ _ Ready Ow Fit Earlier Prior _ _ pt More prefix (terms (S n)) slot tag Leaf Short Start
-    (client_table_frame _ _ _ Ready Ow Fit Earlier _ _ _ More _ (terms (S n)) slot Start Short New Quiet)
-    Addr Table) as (Found & Stored & _).
+  assert (Preserve : forall a q g t value, a < c -> fetch M (at_cell a) = Some value ->
+    addresses (fst data) (terms a) = Some q -> table_in (memory (space (fst data))) q g t ->
+    addresses (fst now) (terms a) = Some q /\ table_in (memory (space (fst now))) q g t).
+  { intros a q g t value Early Get Address Physical.
+    assert (Live : a < clock (data,(A.outside false site first,0))) by (apply (Nat.le_lt_trans a (S n));[unfold c in Early;lia|exact New]).
+    assert (Obj : fetch (memory (src own live)) (at_cell a) = Some value).
+    { rewrite StateAt. unfold N,product_memory. cbn [memory].
+      rewrite NativeCxxLogic.fetch_there by (change (a <> c);lia). exact Get. }
+    pose proof (live_terms _ _ _ Ready Ow Fit Earlier prefix _ gap pt site first a false site
+      (turn (actual i)) tau own live put F _ 0 Start More Short eq_refl Path eq_refl Live Obj) as Frame.
+    assert (Quiet : client_suffix (terms a) (data,(A.outside false site first,0)) gap).
+    { exists site,first,prior. split;[reflexivity|]. split;[exact Path|].
+      refine (unchanged_field _ _ _ (terms a) Path _ (data,(A.outside false site first,0)) site pt eq_refl More Frame).
+      rewrite Cost. change ((a =? c)%nat && true || false = false).
+      rewrite (proj2 (Nat.eqb_neq a c) ltac:(lia)). reflexivity. }
+    destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
+      _ _ _ Ready Ow Fit Earlier Prior _ _ pt More prefix (terms a) q g t Short Start
+      (client_table_frame _ _ _ Ready Ow Fit Earlier _ _ _ More _ (terms a) q Start Short Live Quiet)
+      Address Physical) as (Found & Stored & _). exact (conj Found Stored). }
+  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Init) as Empty.
+  destruct (Preserve (S n) slot tag Leaf _ ltac:(unfold c;lia) Empty Addr Table) as [Found Stored].
+  pose proof Map as [object [CellAt _]].
+  destruct (Preserve f donor version tree _ ltac:(unfold c;lia)
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ CellAt) Location Reading) as [Ref Present].
   assert (Link : local_attachment i (fst now) put (src own live)).
   { rewrite StateAt. exact (scaled_receiver i (fst now) f n M slot tag Old Found Stored Empty Map). }
   destruct rest as [|e rest].
@@ -631,7 +613,30 @@ Proof.
     rewrite Heap. left. left. now left.
   - right. exists (prefix ++ gap),now,e,rest,site,live,slot,tag.
     split;[exact Length|]. split;[exact (routed_join _ _ _ _ _ Start More)|].
-    exact (conj Remaining (conj StateAt (conj Found (conj Stored Link)))).
+    split;[exact Remaining|]. split;[exact StateAt|]. split;[exact Found|]. split;[exact Stored|]. split;[exact Link|].
+    assert (Lt : List.length (prefix ++ gap) < List.length es)
+      by (rewrite Length,!length_app;cbn [List.length];lia).
+    assert (Born : lookup (S n) N = Some (Cell 0 (enc_expression [] 0))).
+    { unfold N,product_memory. rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold c;lia). exact Init. }
+    assert (Val : coefficient_argument N (RLoc (at_cell c)) (-1)).
+    { right. exists (at_cell c). exact (conj eq_refl (NativeCxxLogic.fetch_here _ _ _ [] _)). }
+    destruct (coefficient_return i init (List.length es) Ready Ow Fit Earlier Prior
+      (prefix ++ gap) now site e rest z dest tau own live F (drop_product (bound_loop f n)) N (product_clock c)
+      (S n) (variable_field (coefficient_at f)) (RLoc (at_cell c)) (-1) Lt
+      (routed_join _ _ _ _ _ Start More) Remaining Call StateAt (scaled_key _ _ _ Old Map) Born Val
+      ltac:(unfold NativeKernelObjects.fits_wide;lia))
+      as (events & y & suffix0 & out & saved & Cut & Head & Tail0 & Back & Save & AtBack & Safe & _).
+    specialize (Safe slot Found). destruct Safe as [Spared _].
+    assert (Different : donor <> slot).
+    { intro Same. rewrite Same in Ref.
+      pose proof (slot_unique (save (fst now) out) (terms (S n)) (terms f) slot
+        (directory_owned _ (proj1 Spared)) Found Ref) as Equal.
+      change ((f =? S n)%nat && true = true) in Equal.
+      rewrite (proj2 (Nat.eqb_neq f (S n)) ltac:(lia)) in Equal. discriminate. }
+    exists events,y,suffix0,out,saved,donor,version,tree.
+    split;[exact Cut|]. split;[exact Head|]. split;[exact Tail0|]. split;[exact Back|].
+    split;[exact Save|]. split;[exact AtBack|]. rewrite Save.
+    exact (conj Ref (conj (saved_table _ _ _ _ _ _ _ Spared Ref Different Present) Rows)).
 Qed.
 
 Definition bound_request i init es z f M :=
@@ -764,10 +769,13 @@ Proof.
     assert (Factor : fetch N (at_cell (S n)) = Some (V_wide (-1))).
     { unfold N,working. rewrite NativeCxxLogic.fetch_there by (change (S n <> S (S n));lia).
       exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    destruct (indexed_table NativeUnrTableCacheTag.launched_cache _ _ _ Ready Ow Fit Earlier Prior
+        _ _ _ _ _ History) as (donor & version0 & source & _ & _ & Ref & TableAt & _ & _ & Content).
     destruct (product_in_run i init es z Ready Ow Fit Earlier Prior beforeItem atItem later where_
-      tau own current F N f (S n) slot tag r b st u rho cmd J held mem Split Before Keep Here Seen
-      ltac:(unfold n;lia) Factor Obj Map ltac:(unfold addresses;rewrite Headers;exact Addr)
-      ltac:(rewrite Blocks;exact Stored) End Call) as [Done|Posted];[now left|].
+      tau own current F N f (S n) slot tag donor version0 source r b st u rho cmd J held mem Split Before Keep Here Seen
+      ltac:(unfold n;lia) Factor (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Map ltac:(unfold addresses;rewrite Headers;exact Addr)
+      ltac:(rewrite Blocks;exact Stored) ltac:(unfold addresses;rewrite Headers;exact Ref)
+      ltac:(rewrite Blocks;exact TableAt) Content End Call) as [Done|Posted];[now left|].
     right. exists ((prefix ++ events) ++ gap),now,e,rest,out,tau,own,final,F.
     split;[exact Length|]. split;[exact Start|]. split;[exact Remaining|]. split;[exact History|].
     exists beforeItem,atItem,later,where_,current.
