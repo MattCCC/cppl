@@ -808,7 +808,8 @@ Definition after_registration i init es z a :=
                variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
            past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\
            registered_limit i init es z a tau own J L d w ty next /\
-           registered_bounds i init es z a tau own J L d w ty next)
+           selection_reached i init es z a tau own J L d w ty (at_cell idx) (at_cell f) (at_cell (S n))
+             (RClass 9%positive) q cv result yes no SSkip (after_selected a arg n f final_index idx) (index_exit Return n) b)
       | Thrown _ => L = M'
       end).
 
@@ -871,7 +872,8 @@ Proof.
            match answer with
            | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty /\ root ty <> a /\
                registered_limit i init es z a tau1 held F T d w ty next /\
-               registered_bounds i init es z a tau1 held F T d w ty next
+               selection_reached i init es z a tau1 held F T d w ty (at_cell (S c)) (at_cell f) (at_cell (S n))
+                 (RClass 9%positive) q cv result yes no SSkip cont (index_exit Return n) loc
            | Thrown _ => T = L
            end).
          { destruct answer as [v|err];[|right;exact Changed].
@@ -893,9 +895,10 @@ Proof.
                Ready Ow Fit Earlier Prior End Apart
                (registered_layout _ _ _ a f (S c) loc _ _ _ _ _ _ _ _ _
                  Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update) Single)
-               as [Done|Returned].
-             + left. now rewrite Eq in Done.
-             + right. right. exact (conj Single (conj Apart Returned)). }
+               as [Done|[Limit Bounds]];[left;now rewrite Eq in Done|].
+             right. right. refine (conj Single (conj Apart (conj Limit _))).
+             exact (selection_in_run i init es z a tau1 held F T d w ty (at_cell (S c)) (at_cell f)
+               (at_cell (S n)) (RClass 9%positive) q cv result yes no SSkip cont (index_exit Return n) loc p End Bounds). }
          destruct Next as [Done|Later];[now left|].
          right. right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
            fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.
@@ -909,10 +912,9 @@ Proof.
          split;[exact Save|]. split;[exact EndAt|]. split;[exact Time|]. split;[exact Update|].
          destruct answer;[exact (conj Changed Later)|exact Changed]. }
     rewrite app_nil_r in Parts. rewrite Parts in Cut. rewrite <- Cut in Read.
-    assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p).
-    { intros x Run. inversion Run;subst;exact End. }
-    pose proof (Seen _ Remaining) as Hit.
-    destruct (calling_client _ _ Hit) as [where_at Place].
+    assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p)
+      by (intros x Run; inversion Run;subst;exact End).
+    destruct (calling_client _ _ (Seen _ Remaining)) as [where_at Place].
     cbn [snd A.outside A.active] in Place. unfold p in Place.
     injection Place as Eq1 Eq2 Eq3 Eq4 Eq5 Eq6.
     subst tau cmd K own h.

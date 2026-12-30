@@ -267,14 +267,56 @@ Qed.
 
 From CppL Require Import NativeUnrTableSingleReturn.
 
+Definition past_result i init es z tau own ret K u r :=
+  exists pre y suffix out saved,
+    let target := response_point (actual i) tau own saved ret K r 0 in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false out target,0) /\ client_at i target (tau,ends ret K u r).
+
+Lemma advance_result : forall i init es z tau own k K M d prior ret J u result cost dest,
+  calling (snd z) = Some dest ->
+  past_result i init es z tau own k K (State M d) prior ->
+  passage (actual i) cost (ends k K (State M d) prior) (ends ret J u result) ->
+  past_result i init es z tau own ret J u result.
+Proof.
+  intros * End (pre & [data point] & post & out & h & Cut & Beg & Tail & Here & At) Text.
+  cbn [snd] in Here. subst point.
+  destruct (returned_in_run i init es z pre data out post tau own h k K M d prior ret J u result cost dest
+    Cut Beg Tail End At Text) as (prefix & y & suffix & site & saved & Split & Before & After & Back & Live & _).
+  exists prefix,y,suffix,site,saved. exact (conj Split (conj Before (conj After (conj Back Live)))).
+Qed.
+
+Lemma negation_aborted : forall i init es z f n L tau own ret resume K e dest,
+  calling (snd z) = Some dest ->
+  serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] = Some e ->
+  negation_reached i init es z f n L tau own ret (Caller resume :: K) ->
+  past_result i init es z tau own resume K (State L (after_product n)) (Thrown e).
+Proof.
+  intros * End Failure Reached.
+  unfold negation_reached in Reached. cbv zeta in Reached. rewrite Failure in Reached.
+  destruct Reached as (prefix & data & post & site & h & Cut & Beg & Tail & At).
+  set (c := S (S n)).
+  set (M := product_memory (working (S n) (factor_memory n (-1) L) 0 [] 0) c (-1)).
+  set (F := Automatic c :: scale_stack n negated_return (Caller ret :: Caller resume :: K)).
+  refine (advance_result i init es z tau own resume F M (after_product n) (Thrown e)
+    resume K _ _ [] dest End _ _).
+  - exists prefix, (data,(A.outside false site (actual i,(tau,NativeUnrBufferHost.PUnwound e F own h)),0)),post,site,h.
+    exact (conj Cut (conj Beg (conj Tail (conj eq_refl At)))).
+  - unfold F,M. do 3 apply pass_drop.
+    do 3 (refine (crossing _ _ (Action Unwind) _ _ [] _ _ _);[exact I|intros;reflexivity|]).
+    apply resting.
+Qed.
+
 Definition registered_bounds i init es z a tau own K M f w ty k :=
   let n := S (S (S (S f))) in
   let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
   match snd (single_result i M f 0) with
-  | Thrown _ => True
+  | Thrown e => past_result i init es z tau own (fun _ => k) (Automatic f :: K)
+      (fst (single_result i M f 0)) (Thrown e)
   | Normal _ => (w = 0 /\ zero_bound i init es z a tau own (Automatic f :: K) M f ty k) \/
     match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
-    | Some _ => True
+    | Some e => past_result i init es z tau own (fun _ => k) (Automatic f :: K)
+        (State L (after_product n)) (Thrown e)
     | None => exists resume sign g H cs, bound_continues a f ty k resume /\
         fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
         lookup a L = Some (Cell g (around H cs)) /\
@@ -296,13 +338,19 @@ Proof.
   intros * Ready Ow Fit Earlier Prior End Apart Layout Single.
   pose proof (registered_in_run i init es z a idx tau own K k M f w ty dest
     Ready Ow Fit Earlier Prior End Layout Single) as Limit.
-  destruct Single as (prefix & data & site & e & rest & h & _ & _ & _ & _ & Early & Old & _).
+  destruct Single as (prefix & data & site & e & rest & h & Cut & Beg & Steps & _ & Early & Old & _ & _ &
+    events & y & suffix & out & saved & Pieces & Mid & Tail & Here & _ & Live & _).
   pose proof Limit as Response. unfold registered_limit in Response. unfold registered_bounds.
-  cbv zeta in Response |- *. destruct (snd (single_result i M f 0));[|right;now split].
+  cbv zeta in Response |- *. destruct (snd (single_result i M f 0)) as [v|err].
+  2: { right. split;[exact Limit|].
+       exists (prefix ++ events),y,suffix,out,saved. split;[now rewrite Cut,Pieces,app_assoc|].
+       split;[exact (routed_join _ _ _ _ _ Beg Mid)|].
+       exact (conj Tail (conj Here Live)). }
   destruct Response as [Zero|Bound];[right;split;[exact Limit|now left]|].
   set (n := S (S (S (S f)))) in *.
-  destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);
-    [right;split;[exact Limit|right;exact I]|].
+  destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]) as [err|] eqn:Alloc.
+  { right. split;[exact Limit|]. right. destruct Bound as (resume & Reached).
+    exact (negation_aborted _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Alloc Reached). }
   destruct Bound as (resume & sign & R & Resume & Low & Donor & TypeAt & Width & Change).
   set (L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M).
   destruct (bounds_in_run i init es z Ready Ow Fit Earlier Prior
@@ -311,4 +359,104 @@ Proof.
     as [Done|(g & H & cs & Read & Returned)];[now left|].
   right. split;[exact Limit|]. right. exists resume,sign,g,H,cs. split;[exact Resume|].
   exact (conj TypeAt (conj Width (conj Read Returned))).
+Qed.
+
+From CppL Require Import NativeUnrTableVariableFailure NativeUnrTablePathRecurse NativeUnrTableCompared.
+
+Lemma resume_after_bound : forall a index key frame t ty factors conversion result yes no rest cont ret b f resume,
+  let tail := SSeq (division_selection conversion result yes no) rest in
+  let c := with_bound a index key frame t ty factors variable_kind None tail cont ret (at_cell b) f in
+  let dest := select_code a index key frame t ty factors (at_cell b) (at_cell f) variable_kind None
+    conversion result yes no (fun env => run_statement variable_kind None env rest cont) (fun u => Leave (Leave (ret u))) in
+  bound_continues a f ty c resume ->
+  forall E K M d,
+    passage E [] (Running (resume (accepted VUnit)) K (State M d)) (Running dest K (State M (S d))) /\
+    forall err, NativeKernelInterface.core_error err ->
+      passage E (copy_request err (S d)) (Running (resume (rejected err)) K (State M d))
+        (ends (fun v => Leave (Leave (ret (CReturn v)))) K
+          (State M (after err (S d))) (refused_index E d err)).
+Proof.
+  intros a index key frame t ty factors conversion result yes no rest cont ret b f resume tail c dest (peek & Start & Apply) E K M d.
+  let hd := eval hnf in c in change c with hd in Start.
+  injection Start as <-. specialize (Apply []).
+  lazymatch type of Apply with ?lhs = _ => let hd := eval hnf in lhs in change lhs with hd in Apply end.
+  unfold bound_code in Apply. injection Apply as <-.
+  split.
+  - expose_source. apply pass_begin. expose_source.
+    eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+    apply pass_leave. apply resting.
+  - intros err Error. expose_source. apply pass_begin. expose_source.
+    eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+    exact (handle_rejected E a index key frame t ty factors tail cont ret b f d K M err Error).
+Qed.
+
+Definition selected_response i init es z tau own K select ret M c (r : ending rv) :=
+  match r with
+  | Normal (RVal (VExp _ _ false err)) =>
+      past_result i init es z tau own (fun v => Leave (Leave (ret (CReturn v)))) K
+        (State M (after err (S c))) (refused_index (actual i) c err)
+  | Normal _ => past_result i init es z tau own (fun _ => select) K (State M (S c)) r
+  | Thrown _ => past_result i init es z tau own (fun _ => select) K (State M c) r
+  end.
+
+Definition selection_reached i init es z a tau own K M f w ty index key frame t factors
+    conversion result yes no rest cont ret b :=
+  let select := select_code a index key frame t ty factors (at_cell b) (at_cell f) variable_kind None
+    conversion result yes no (fun env => run_statement variable_kind None env rest cont) (fun u => Leave (Leave (ret u))) in
+  let k := with_bound a index key frame t ty factors variable_kind None
+    (SSeq (division_selection conversion result yes no) rest) cont ret (at_cell b) f in
+  registered_bounds i init es z a tau own K M f w ty k /\
+  let n := S (S (S (S f))) in let F := Automatic f :: K in
+  let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
+  match snd (single_result i M f 0) with
+  | Thrown e => past_result i init es z tau own (fun _ => select) F (fst (single_result i M f 0)) (Thrown e)
+  | Normal _ => (w = 0 /\ selected_response i init es z tau own F select ret L (S (S (S f))) (Normal (accepted VUnit))) \/
+    match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
+    | Some e => past_result i init es z tau own (fun _ => select) F (State L (after_product n)) (Thrown e)
+    | None => exists sign g H cs N c r,
+        fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
+        lookup a L = Some (Cell g (around H cs)) /\ limit_reply r /\
+        limit_state a L H (bounds_written g cs [(0,1%Z)] 0 w sign negative_terms 0) N r /\
+        selected_response i init es z tau own F select ret N c r
+    end
+  end.
+
+Lemma selection_in_run : forall i init es z a tau own K M f w ty index key frame t factors
+    conversion result yes no rest cont ret b dest,
+  let tail := SSeq (division_selection conversion result yes no) rest in
+  let k := with_bound a index key frame t ty factors variable_kind None tail cont ret (at_cell b) f in
+  let sel := select_code a index key frame t ty factors (at_cell b) (at_cell f) variable_kind None
+    conversion result yes no (fun env => run_statement variable_kind None env rest cont) (fun u => Leave (Leave (ret u))) in
+  calling (snd z) = Some dest ->
+  registered_bounds i init es z a tau own K M f w ty k ->
+  selection_reached i init es z a tau own K M f w ty index key frame t factors conversion result yes no rest cont ret b.
+Proof.
+  intros i init es z a tau own K M f w ty index key frame t factors conversion result yes no rest cont ret b dest
+    tail k sel End Bounds. unfold selection_reached. cbv zeta. split;[exact Bounds|].
+  fold sel. unfold registered_bounds in Bounds. cbv zeta in Bounds.
+  set (F := Automatic f :: K) in *. set (L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M) in *.
+  destruct (snd (single_result i M f 0));[|exact Bounds].
+  pose proof (resume_after_bound a index key frame t ty factors conversion result yes no rest cont ret b f) as Next.
+  destruct Bounds as [(Zero & resume & pre & y & post & out & saved & Resume & Run)|Positive].
+  - left. split;[exact Zero|]. set (c := S (S (S f))).
+    refine (advance_result i init es z tau own resume F L c (Normal (accepted VUnit)) (fun _ => sel)
+      F (State L (S c)) (Normal (accepted VUnit)) [] dest End _ (proj1 (Next resume Resume (actual i) F L c))).
+    now exists pre,y,post,out,saved.
+  - right. set (n := S (S (S (S f)))) in *.
+    destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);[exact Positive|].
+    destruct Positive as (resume & sign & g & H & cs & Resume & TypeAt & Width & Get & N & c & r &
+      pre & y & post & out & saved & Cut & Beg & Tail & Here & At & Reply & Change).
+    exists sign,g,H,cs,N,c,r. split;[exact TypeAt|]. split;[exact Width|]. split;[exact Get|].
+    split;[exact Reply|]. split;[exact Change|].
+    assert (Returned : past_result i init es z tau own resume F (State N c) r)
+      by (exists pre,y,post,out,saved; exact (conj Cut (conj Beg (conj Tail (conj Here At))))).
+    destruct r as [v|err];[|exact Returned].
+    destruct (Next resume Resume (actual i) F N c) as [Pass Reject].
+    destruct Reply as [->|(msg & -> & _)].
+    + exact (advance_result i init es z tau own resume F N c _ (fun _ => sel) F (State N (S c))
+        (Normal (accepted VUnit)) [] dest End Returned Pass).
+    + set (err := NativeKernelSubtractDiagnostic.malformed msg) in *.
+      assert (Error : NativeKernelInterface.core_error err) by (exists 6%Z,msg;split;[lia|reflexivity]).
+      exact (advance_result i init es z tau own resume F N c _ (fun v => Leave (Leave (ret (CReturn v))))
+        F (State N (after err (S c))) (refused_index (actual i) c err) _ dest End Returned (Reject err Error)).
 Qed.

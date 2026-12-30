@@ -957,7 +957,8 @@ Definition registered_limit i init es z a tau own K M f w ty k :=
   | Thrown _ => True
   | Normal _ => (w = 0 /\ zero_bound i init es z a tau own (Automatic f :: K) M f ty k) \/
     match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
-    | Some _ => True
+    | Some _ => exists resume, negation_reached i init es z f n L tau own
+        (below_entry a (at_cell f) ty) (Caller resume :: Automatic f :: K)
     | None => exists resume sign R, bound_continues a f ty k resume /\
         NativeCxxLogic.below d L /\ stored_terms R f [(0,1%Z)] /\
         fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
@@ -981,11 +982,11 @@ Proof.
   destruct Later as [Zero|Bound];[now left|]. right.
   destruct Bound as (before & entry & j & tail & st & live & F & _ & _ & _ & _ &
     pre & u & post & ret & actual_h & _ & _ & _ & _ & _ & _ & resume & sign & fields &
-    Resume & _ & _ & TypeAt & Width & _ & Read).
+    Resume & _ & _ & TypeAt & Width & Neg & Read).
   unfold read_negation in Read.
   set (n := S (S (S (S f)))) in *.
   destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);
-    [exact I|].
+    [now exists resume|].
   destruct Read as (t & keys & R & Below & Donor & _ & _ & _ & Finish).
   exists resume,sign,R. split;[exact Resume|].
   split;[exact Below|]. split;[exact Donor|]. split;[exact TypeAt|]. split;[exact Width|].
