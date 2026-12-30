@@ -1,0 +1,9 @@
+From CppL Require NativeUnrImportedHistory.
+Print Assumptions NativeUnrImportedHistory.exact_limit
+  NativeUnrImportedHistory.least_clock
+  NativeUnrImportedHistory.includes_tokens
+  NativeUnrImportedHistory.clock_unchanged
+  NativeUnrImportedHistory.reserved
+  NativeUnrImportedHistory.imported_ready
+  NativeUnrImportedHistory.fresh_import
+  NativeUnrImportedHistory.imported_history.
