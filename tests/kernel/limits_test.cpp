@@ -2,6 +2,7 @@
 // refuses one more, at its default and at a small value, and no limit ever makes
 // the kernel accept what it refuses without it: running out is a refusal.
 
+#include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -87,6 +88,7 @@ std::vector<k::Term> monomials(std::size_t count) {
 
 std::vector<k::Term> factors(std::size_t count) {
     std::vector<k::Term> found;
+    found.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
         found.push_back(variable(i % 3 == 0 ? 1 : 0));
     }
@@ -257,7 +259,8 @@ CPPL_TEST(normalization_ends_at_its_budget_with_the_same_result_or_none) {
         const auto expected = k::Term::literal(u32.integer_type(), id + 1);
         const auto needed =
             least(4096, [&](std::uint32_t value) { return k::normalize(context, call, with(0, value)).has_value(); });
-        CPPL_CHECK(needed > before && needed < 4096);
+        CPPL_CHECK(needed > before);
+        CPPL_CHECK(needed < 4096);
         before = needed;
         CPPL_CHECK(k::normalize(context, call, with(0, needed)) == expected);
         CPPL_CHECK(k::normalize(context, call, with(0, needed + 1)) == expected);
@@ -283,11 +286,13 @@ CPPL_TEST(a_limit_only_ever_refuses) {
             bool admitted = false;
             for (const auto value : values) {
                 const bool now = k::check(sample.context, sample.goal, sample.proof, with(limit, value)).has_value();
-                CPPL_CHECK(!admitted || now);
+                const bool kept = now || !admitted;
+                CPPL_CHECK(kept);
                 admitted = now;
                 refused.at(limit) += holds && !now ? 1 : 0;
             }
-            CPPL_CHECK(!admitted || holds);
+            const bool sound = holds || !admitted;
+            CPPL_CHECK(sound);
         }
     }
     CPPL_CHECK(accepted > 300);
