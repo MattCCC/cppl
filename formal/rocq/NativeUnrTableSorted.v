@@ -58,11 +58,11 @@ Proof.
     cbn [valid]. rewrite Eq. exact I.
 Qed.
 
+Lemma sorted_from_host : m7 plain -> m7 sorted_table.
+Proof. intro Ref. exact (guarded_m7 plain valid fail (live_table Ref) Ref). Qed.
+
 Theorem sorted_table_refined : row_origins -> m7 sorted_table.
-Proof.
-  intro Rows. pose proof (table_refined_from_rows Rows) as Ref.
-  exact (guarded_m7 plain valid fail (live_table Ref) Ref).
-Qed.
+Proof. intro Rows. exact (sorted_from_host (table_refined_from_rows Rows)). Qed.
 
 Theorem same_table_paths : row_origins -> forall f s, start plain source_octets f s -> forall es t,
   NativeUnrTarget.path sorted_table s es t <-> NativeUnrTarget.path plain s es t.
@@ -227,20 +227,25 @@ Definition row_requests :=
   first_with (fun i sigma n R cmd s => requests_rows i sigma n R cmd s ->
     row_origin i sigma n R cmd s).
 
-Theorem origins_at_requests : row_requests -> row_origins.
+Lemma request_if_needed : forall i sigma, ready i ->
+  forall pi es r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let d := (tau,Running cmd K (src own h)) in
+  runs (initial i sigma) es (r,(A.Point (b,AtClient site p) p [] u,0)) ->
+  past_to i sigma pi d -> B.observes i p d ->
+  local_attachment i (fst r) cmd (src own h) \/
+  requests_rows i sigma (List.length es) (fst r) cmd (src own h).
 Proof.
-  intros Resolve i sigma Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First.
-  pose proof (Resolve i sigma Ready pi es r b site u tau cmd K own h
-    Run Past View Earlier Owned First) as Active.
-  destruct cmd;try solve [left;left;exact I].
+  intros * Ready. intros * Run Past View.
+  destruct cmd;try solve [left;exact I].
   - destruct (reached_read _ _ _ _ _ _ _ _ Ready Past) as (z & Read & After).
     destruct (expression_load p0 z) as [[l x]|] eqn:Expr.
-    2: { left;left. intros val _l _x ds cont Fetch Value. rewrite Read in Fetch.
+    2: { left. intros val _l _x ds cont Fetch Value. rewrite Read in Fetch.
          injection Fetch as <-. rewrite Expr in Value. discriminate. }
     destruct (k z) eqn:Call;try solve [
-      left;left;intros val _l _x ds cont Fetch Value Ask;
+      left;intros val _l _x ds cont Fetch Value Ask;
       rewrite Read in Fetch;injection Fetch as <-;rewrite Call in Ask;discriminate].
-    apply Active.
+    right.
     destruct (acquiring_load _ _ _ r b site u _ _ _ _ _ _ _ _ _ _ _ Ready Past View Read Expr Call)
       as (Step & Copy & Seen).
     eexists z,l,x,_,_,es,r,_,_,_,tau,own,h,K.
@@ -250,9 +255,17 @@ Proof.
       exact (conj Copy (conj eq_refl Seen)).
   - destruct (table_member i0) eqn:Mark.
     + pose proof (calls_on_checks i p d View Mark) as Check.
-      apply Active. exact (conj Mark (conj Check
+      right. exact (conj Mark (conj Check
         (receiver_input _ _ _ _ _ _ _ _ _ _ Ready Past View Mark Check))).
-    + left;left. intros Hit. congruence.
+    + left. intros Hit. congruence.
+Qed.
+
+Theorem origins_at_requests : row_requests -> row_origins.
+Proof.
+  intros Resolve i sigma Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First.
+  destruct (request_if_needed i sigma Ready pi es r b site u tau cmd K own h Run Past View)
+    as [Done|Ask];[left;now left|].
+  exact (Resolve i sigma Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Ask).
 Qed.
 
 Theorem requested_table_refined : row_requests -> m7 sorted_table.
@@ -663,4 +676,67 @@ Proof.
   split;[now rewrite Parts,Cut,app_assoc|].
   exact (conj (routed_join _ _ _ _ _ Skip Trace) (conj After (conj Returned
     (conj Seen (conj Later (conj Same Good)))))).
+Qed.
+
+From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate
+  NativeKernelContradiction NativeUnrTableCheckSum NativeUnrTableSumRequest.
+Local Open Scope nat_scope.
+Local Abbreviation on_client y p :=
+  (exists site, snd (A.active (fst (snd y))) = AtClient site p).
+
+(* A source witness for the first table access in a live Farkas
+   branch. No receiver, physical address or table image is supplied. *)
+Definition sum_caller i init len R cmd current :=
+  exists pre post x tau own h k K M0 a q g ps pl act nodes L kind d ms r b s u rho J held mem,
+  let first := at_host i tau own h (depth_call a q kind d k) K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let dest := at_host i rho held mem cmd J in
+  let z := (r,(A.Point (b,AtClient s dest) dest [] u,0)) in
+  len = List.length (pre ++ post) /\ R = fst r /\ current = src held mem /\
+  runs (initial i init) pre x /\ on_client x first /\ runs x post z /\ at_table dest = true /\
+  NativeCxxLogic.extends M0 M /\ NativeCxxLogic.below a M0 /\
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) /\
+  fetch M0 pl = Some (enc_limits L) /\ limits_fit L /\
+  fetch M0 q = Some (enc_certificate (FarkasSum ms)) /\ fits_certificate (FarkasSum ms) /\
+  every constraint_fits act /\ fits_size (List.length act) /\
+  nodes <= max_certificate_nodes L /\ (Z.of_nat d < 4294967296)%Z /\
+  before_dispatch x post /\ In n (map fst (memory current)).
+
+Lemma sum_origin : forall i init len R cmd current,
+  ready i -> owed i -> fit (NativeUnrTarget.environment i) -> earlier i init len ->
+  receivers_before i init len -> sum_caller i init len R cmd current ->
+  row_origin i init len R cmd current.
+Proof.
+  intros * Ready Ow Fit Earlier Prior
+    (pre & post & x & tau & own & h & k & K & M0 & a & q & g & ps & pl & act & nodes & L & kind & d & ms &
+     r & b & s & u & rho & J & held & mem & Eq & -> & State & Start & Here & Tail & Table & Ext & Below &
+     Obj & Limits & Fits & Cert & Size & Valid & Len & Count & Safe & First & Live).
+  subst len current.
+  exact (active_farkas _ _ _ _ Ready Ow Fit Earlier Prior pre post x tau own h k K M0 a q g ps pl
+    act nodes L kind d ms r b s u rho cmd J held mem eq_refl Start Here Tail eq_refl Table Ext Below
+    Obj Limits Fits Cert Size Valid Len Count Safe First Live).
+Qed.
+
+Definition source_requests :=
+  first_with (fun i init n R cmd s => requests_rows i init n R cmd s ->
+    row_origin i init n R cmd s \/ sum_caller i init n R cmd s).
+
+Theorem source_table_refined : source_requests -> m7 sorted_table.
+Proof.
+  intro Sites.
+  assert (Ref : m7 host).
+  { apply NativeUnrTableCacheTag.table_refined_from_ownership.
+    pose proof NativeUnrTableCacheTag.launched_cache as Empty.
+    refine (attached_from_cases (fun i init n R cmd s =>
+      row_origin i init n R cmd s \/ sum_caller i init n R cmd s) Empty _ _).
+    - intros i init n Ready Ow Fit Earlier Prior pi tau K R s cmd Past Case.
+      refine (receive_row Empty _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ Past _).
+      destruct Case as [Known|Live];[exact Known|].
+      exact (sum_origin _ _ _ _ _ _ Ready Ow Fit Earlier Prior Live).
+    - intros i init Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First.
+      destruct (request_if_needed i init Ready pi es r b site u tau cmd K own h Run Past View)
+        as [Done|Ask].
+      + left;left;now left.
+      + exact (Sites i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Ask). }
+  exact (sorted_from_host Ref).
 Qed.

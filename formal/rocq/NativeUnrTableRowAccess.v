@@ -951,11 +951,13 @@ Definition row_origin i sigma n R cmd s :=
 
 Definition row_origins := first_with row_origin.
 
-Theorem table_refined_from_rows : row_origins -> m7 host.
+Lemma receive_row : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+    earlier i sigma n -> receivers_before i sigma n ->
+    forall pi tau K R s cmd, past_to i sigma pi (tau,Running cmd K s) ->
+    row_origin i sigma n R cmd s -> local_attachment i R cmd s.
 Proof.
-  intro Sites. apply NativeUnrTableCacheTag.table_refined_from_ownership.
-  pose proof NativeUnrTableCacheTag.launched_cache as Empty.
-  refine (attached_from_cases _ Empty _ Sites).
+  intro Empty.
   intros i sigma n Ready Ow Fit Earlier Inputs pi tau K R s cmd Past
     [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|[Build|(p & Read & Source)]]]]]].
   - destruct Known as [Done|(a & Contents & Use)];[exact Done|].
@@ -978,4 +980,11 @@ Proof.
       destruct s. exists T,(rows t),g,slot,tag,t. exact (conj Addr (conj Map (conj Table (eq_sym (cells_length t))))). }
     pose proof (observed_link _ _ _ _ _ _ _ _ _ Ready Past Read Size) as Link.
     destruct cmd;try discriminate Read. intros _ _ _ _. exact Link.
+Qed.
+
+Theorem table_refined_from_rows : row_origins -> m7 host.
+Proof.
+  intro Sites. apply NativeUnrTableCacheTag.table_refined_from_ownership.
+  pose proof NativeUnrTableCacheTag.launched_cache as Empty.
+  exact (attached_from_cases _ Empty (receive_row Empty) Sites).
 Qed.
