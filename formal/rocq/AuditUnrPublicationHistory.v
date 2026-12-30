@@ -1,0 +1,10 @@
+From CppL Require NativeUnrPublicationHistory.
+Print Assumptions NativeUnrPublicationHistory.claim_shape
+  NativeUnrPublicationHistory.free_carries
+  NativeUnrPublicationHistory.prop_carries
+  NativeUnrPublicationHistory.revision_apart
+  NativeUnrPublicationHistory.no_matching_claim
+  NativeUnrPublicationHistory.fresh_before_check
+  NativeUnrPublicationHistory.only_publication
+  NativeUnrPublicationHistory.matching_member_reads
+  NativeUnrPublicationHistory.first_publication.
