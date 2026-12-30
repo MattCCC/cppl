@@ -104,6 +104,202 @@ Definition accept_after E after ret :=
     (Running (ret (CReturn accepted_lin)) K (State M (S f))).
 
 
+From CppL Require Import NativeUnrTableBuildAdmission NativeUnrTablePathSingleton.
+From CppL Require NativeKernelDescriptions NativeUnrBufferReview NativeUnrBufferAccessScopes
+  NativeUnrBufferAccessUnderPrefix NativeUnrBufferAccessPayloadScope.
+
+(* Diagnostic concatenation may allocate before or after a nested call.
+   Keep the actual order and the request responsible for any exception. *)
+Local Abbreviation pending i sigma own h x :=
+  ((actual i,(sigma,replay own h x)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation client_path := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Definition rejection kind msg := VObj C_Rejection [(F_kind,VEnum E_RejectionKind kind);(F_detail,VStr msg)].
+Definition reject_call kind msg := Invoke 319 [RVal (VEnum E_RejectionKind kind);RVal (VStr msg)].
+Definition declined i M K ret kind own first :=
+  exists events rho out clock answer,
+    let k := fun v => ret (CReturn v) in
+    let final := response_point (actual i) rho own out k K answer 0 in
+    client_path first events final /\
+    client_at i final (rho,ends k K (State M clock) answer) /\
+    NativeUnrTableStack.charged (actual i) answer (requests events) /\
+    match answer with
+    | Normal v => exists msg, v = RVal (VExp RUnit (RClass C_Rejection) false (rejection kind msg))
+    | Thrown _ => True
+    end.
+Definition declines i M K ret kind x :=
+  forall tau own h, client_at i (pending i tau own h x) (tau,x) ->
+  declined i M K ret kind own (pending i tau own h x).
+
+Lemma rejecting_call : forall E kind msg n M k K,
+  passage E [] (Running (reject_call kind msg k) K (State M n))
+    (Running (k (RVal (VUnexpected (rejection kind msg)))) K (State M (S (S n)))).
+Proof.
+  intros. unfold reject_call. nested_call. expose_source.
+  do 2 (apply pass_begin;expose_source).
+  eapply pass_load;[unfold fetch;cbn [born memory next root at_cell];rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|reflexivity|expose_source].
+  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  eapply pass_write;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|apply NativeCxxHeapLogic.assign_cell_here|expose_source].
+  do 2 (apply pass_leave;expose_source).
+  step_control. apply resting.
+Qed.
+
+Local Abbreviation pending_join := NativeUnrTableArguments.walks_together.
+Lemma before_decline : forall i M K ret kind x y,
+  NativeUnrTableClientPath.live_client y -> (exists es, client_trace (actual i) x es y) ->
+  declines i M K ret kind y -> declines i M K ret kind x.
+Proof.
+  intros * Live (es & Steps) Next tau own h At.
+  destruct (trace_client i tau own h _ _ _ Steps Live At) as (held & Prefix & _ & Here).
+  destruct (Next tau own held Here) as (fs & rho & out & d & r & Walk & End & Paid & Result).
+  exists (es ++ fs),rho,out,d,r.
+  exact (conj (pending_join _ _ _ Prefix _ _ Walk) (conj End (conj (paid_tail _ _ _ es fs Paid) Result))).
+Qed.
+
+Lemma decline_segment : forall i M K ret kind x y,
+  passage (actual i) [] x y -> NativeUnrTableClientPath.live_client y ->
+  declines i M K ret kind y -> declines i M K ret kind x.
+Proof.
+  intros * Path Live. apply before_decline;[exact Live|].
+  destruct (Path (turn (actual i))) as (es & Steps & _). exists es.
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+    by (generalize (actual i);intros [];reflexivity). exact Steps.
+Qed.
+
+Lemma decline_order : forall i M K ret kind n N J k,
+  declines i M K ret kind (Running (k (turn (actual i) n)) J (State N (S n))) ->
+  declines i M K ret kind (Running (Choose k) J (State N n)).
+Proof.
+  intros * Next. eapply before_decline;[| |exact Next];[exact I|].
+  exists [Tick]. econstructor;[split;[reflexivity|intros;exact (conj I eq_refl)]|intros;reflexivity|constructor].
+Qed.
+
+Definition unwind_to E M K N J := forall e f,
+  passage E [] (Unwound e J (State N f)) (Unwound e K (State M f)).
+
+Lemma decline_unwind : forall i M K ret kind n N J tau own h e es first,
+  unwind_to (actual i) M K N J ->
+  client_path first es (pending i tau own h (Unwound e J (State N n))) ->
+  client_at i (pending i tau own h (Unwound e J (State N n))) (tau,Unwound e J (State N n)) ->
+  NativeUnrTableStack.charged (actual i) (@Thrown rv e) (requests es) ->
+  declined i M K ret kind own first.
+Proof.
+  intros * Unwind Walk At Paid.
+  destruct (Unwind e n (turn (actual i))) as (fs & Steps & Clear).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+    by (generalize (actual i);intros [];reflexivity).
+  destruct (trace_client i tau own h _ _ _ Steps I At) as (out & Trail & _ & End).
+  exists (es ++ fs),tau,out,n,(Thrown e).
+  split;[exact (pending_join _ _ _ Walk _ _ Trail)|]. split;[exact End|]. split;[|exact I].
+  unfold requests in *. rewrite flat_map_app,Clear,app_nil_r. exact Paid.
+Qed.
+
+Lemma decline_pay : forall i M K ret kind n N J ds k,
+  unwind_to (actual i) M K N J ->
+  (serve (actual i) n 0 ds = None ->
+    declines i M K ret kind (Running k J (State N (S n)))) ->
+  declines i M K ret kind (Running (Acquire ds k) J (State N n)).
+Proof.
+  intros * Drop Next.
+  destruct (serve (actual i) n 0 ds) as [e|] eqn:Serve.
+  - intros tau own h At.
+    assert (Steps : client_trace (actual i) (Running (Acquire ds k) J (State N n)) [RequestAt n 0 ds]
+        (Unwound e J (State N (S n)))).
+    { econstructor;[split;[reflexivity|intros;exact (conj I eq_refl)]| |constructor].
+      intros. cbn [step NativeUnrMachine.perform next]. rewrite Serve. reflexivity. }
+    destruct (trace_client i tau own h _ _ _ Steps I At) as (out & Trail & _ & End).
+    refine (decline_unwind i M K ret kind (S n) N J tau own out e _ _ Drop Trail End _).
+    intros err Eq _. injection Eq as <-. exists n,0,ds. exact (conj (or_introl eq_refl) Serve).
+  - eapply before_decline;[| |exact (Next eq_refl)];[exact I|].
+    exists [RequestAt n 0 ds]. econstructor;[split;[reflexivity|intros;exact (conj I eq_refl)]| |constructor].
+    intros. cbn [step NativeUnrMachine.perform next]. rewrite Serve. reflexivity.
+Qed.
+
+Lemma decline_text : forall i M K ret kind n N J j a k,
+  owed i -> fit (environment i) -> unwind_to (actual i) M K N J ->
+  NativeUnrBufferReview.client_number j = true ->
+  (NativeCxxLogic.below n N ->
+   NativeCxxLogic.pure (kernel (NativeUnrRun.choosing_as (replying (environment i)
+       (table_reply i (turn (actual i))))) j [a]) N n some_text NativeCxxLogic.only_allocation) ->
+  (forall d msg, n <= d -> declines i M K ret kind (Running (k (RVal (VStr msg))) J (State N d))) ->
+  declines i M K ret kind (Running (Invoke j [a] k) J (State N n)).
+Proof.
+  intros * Ow Fit Drop Number Text Next tau own h At.
+  destruct (pure_client i tau own h k J N n j [a] some_text NativeCxxLogic.only_allocation Ow Fit At Number
+    (Text (running_below _ _ _ _ _ _ _ _ At)))
+    as (es & rho & held & d & [v|e] & Body & _ & Seen & Paid & Later & Good).
+  - destruct Good as [msg ->].
+    destruct (Next d msg Later rho own held Seen) as (fs & sig & saved & f & r & Walk & End & Cost & Result).
+    exists (es ++ fs),sig,saved,f,r.
+    exact (conj (pending_join _ _ _ Body _ _ Walk) (conj End (conj (paid_tail _ _ _ es fs Cost) Result))).
+  - exact (decline_unwind i M K ret kind d N J rho own held e _ _ Drop Body Seen Paid).
+Qed.
+
+Lemma decline_done : forall i M K ret kind f msg,
+  declines i M K ret kind
+    (Running (ret (CReturn (RVal (VExp RUnit (RClass C_Rejection) false (rejection kind msg))))) K (State M f)).
+Proof.
+  intros * tau own h At.
+  exists [],tau,h,f,(Normal (RVal (VExp RUnit (RClass C_Rejection) false (rejection kind msg)))).
+  split;[constructor|]. split;[exact At|]. split;[intros ? Eq;discriminate|now exists msg].
+Qed.
+
+Lemma no_handoff : forall j sc env es, NativeUnrMarks.spans_of marks j = [] ->
+  NativeUnrMarks.variant (NativeUnrMarks.mk_limit marks) j (NativeUnrSource.handed marks sc env j es) = j.
+Proof.
+  intros * Plain. unfold NativeUnrSource.handed. rewrite Plain. destruct (filter _ _);reflexivity.
+Qed.
+
+Definition decline_after after env ret :=
+  forall i B d obj f msg frames V goal P, owed i -> fit (environment i) ->
+  assoc "proposition" env = Some (LRef V goal) ->
+  assoc "RejectionKind::ProofShapeMismatch" env = None ->
+  NativeCxxLogic.below d B -> d < f -> fetch B goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P ->
+  declines i B frames ret 2%Z (Running (after (RVal (VExp RUnit RStr false (VStr msg))))
+    (Automatic d :: frames) (State (system_store B d obj) f)).
+
+Local Ltac expose_decline :=
+  lazymatch goal with |- declines ?i ?M ?K ?ret ?kind (Running ?cmd ?J ?s) =>
+    let hd := eval hnf in cmd in change (declines i M K ret kind (Running hd J s))
+  end.
+
+Local Ltac reject_order :=
+  apply decline_order; cbv beta;
+  lazymatch goal with |- declines _ _ _ _ _ (Running (in_any_order ?n ?us ?fn ?k) _ _) =>
+    let head := eval hnf in us in
+    let args := lazymatch head with ?x :: ?tail =>
+       let rest := eval hnf in tail in
+       lazymatch rest with ?y :: ?endargs => constr:([x;y]) end end in
+    change us with args;
+    let Order := fresh "Order" in
+    assert (Order : n mod 2 = 0 \/ n mod 2 = 1)
+      by (pose proof (Nat.mod_upper_bound n 2 ltac:(discriminate)); lia);
+    unfold in_any_order at 1;
+    cbn [map List.length NativeCxxOperands.indexed NativeCxxOperands.ordered];
+    destruct Order as [-> | ->]; cbn [NativeCxxOperands.taken_out];expose_decline
+  end.
+
+Local Ltac decline_read :=
+  eapply decline_segment;
+  [lazymatch goal with
+    | |- ?path (Running (Inspect _ _) _ _) _ => apply pass_remember
+    | |- ?path (Running (Unchanged _ _) _ _) _ => apply pass_unchanged;[reflexivity|]
+    | |- ?path (Running (Load _ _) _ _) _ =>
+        eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|]
+   end;apply resting|exact I|expose_decline].
+
+Local Ltac decline_allocate :=
+  lazymatch goal with |- declines _ _ _ _ _ (Running (Acquire _ _) _ _) => idtac end;
+  apply decline_pay;
+    [intros ? ?;repeat apply pass_drop;apply resting|intros _;expose_decline].
+
+Local Ltac decline_error :=
+  change (NativeUnrSource.object_class marks _ _ _) with (@None string);expose_decline;
+       change (NativeUnrMarks.table_here marks _ _) with false;expose_decline;
+       eapply decline_segment;[eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];
+         eapply pass_part;[cbn [born memory next root at_cell];apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|expose_source];
+         apply pass_unchanged;[reflexivity|expose_source];apply resting|exact I|].
+
 Lemma start_refutation : forall E M n env ty a p w pl v k ret K,
   NativeCxxLogic.below n M ->
   assoc "arithmetic" env = Some (LObj ty a) -> assoc "limits" env = Some (LRef w pl) ->
@@ -111,7 +307,7 @@ Lemma start_refutation : forall E M n env ty a p w pl v k ret K,
   exists after, passage E []
     (Running (after_translation env k ret (RVal (system_value v))) K (State M n))
     (Running (refutes_call (extend 0 (at_cell n) PSome) (NativeCxxValue.member p F_certificate) pl after)
-      (Automatic n :: K) (State (system_store M n v) (S (S n)))) /\ accept_after E after ret.
+      (Automatic n :: K) (State (system_store M n v) (S (S n)))) /\ accept_after E after ret /\ decline_after after env ret.
 Proof.
   intros * Below Arith Lim Ptr. eexists. split.
   { unfold after_translation. expose_source.
@@ -142,9 +338,71 @@ Proof.
         apply resting.
       + expose_source. rewrite LimitsName. apply resting.
     - expose_source. apply resting. }
-  intros B d obj f out frames. expose_source. apply pass_begin. expose_source.
+  split.
+  { intros B d obj f out frames. expose_source. apply pass_begin. expose_source.
   eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
   apply pass_leave. expose_source. apply pass_leave. expose_source. apply resting.
+  }
+  intros i B d obj f msg frames V goal P Ow Fit PropAt Kind Low Later Input Valid.
+  assert (Reviewed : NativeUnrBufferReview.client_number 476 = true) by (vm_compute;reflexivity).
+  assert (Plain : NativeUnrMarks.spans_of marks 476 = []) by (vm_compute;reflexivity).
+  assert (Clear : NativeUnrMarks.spans_of marks 319 = []) by (vm_compute;reflexivity).
+  set (N := (f,Cell 0 (VExp RUnit RStr false (VStr msg)))::system_store B d obj).
+  assert (Given : NativeCxxLogic.gives N (RLoc goal) (enc_of_prop P)).
+  { unfold N,system_store. cbn [NativeCxxLogic.gives].
+    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Input Low).
+    rewrite !NativeCxxLogic.fetch_there by lia. exact Input. }
+  eapply decline_segment.
+  { expose_source. apply pass_begin. expose_source.
+  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  cbn [with_system NativeUnrSource.drops_self assoc filter].
+  rewrite ?PropAt,?Kind. expose_source.
+  unfold NativeUnrSource.roles_in. cbn [NativeUnrSource.drops_self NativeUnrSource.rests NativeUnrSource.resting
+    NativeUnrSource.operand_of existsb spends]. rewrite ?PropAt,?Kind. expose_source.
+  cbn [with_system NativeUnrSource.drops_self assoc filter].
+  rewrite ?PropAt,?Kind. expose_source.
+  cbn [with_system NativeUnrSource.drops_self assoc filter].
+  rewrite ?PropAt,?Kind. expose_source. apply resting. }
+  { exact I. }
+  (* The enum and message, then each binary concatenation, in both orders. *)
+  reject_order.
+  all: cbn [with_system assoc];rewrite ?PropAt,?Kind;expose_decline.
+  all: reject_order; decline_read.
+  all: lazymatch goal with
+    | |- declines _ _ _ _ _ (Running (Choose _) _ _) => idtac
+    | _ => decline_error;decline_read
+    end.
+  all: reject_order; decline_read.
+  all: try (decline_allocate;decline_read;decline_read).
+  all: reject_order; decline_read.
+  all: try (decline_allocate;decline_read;decline_read).
+  all: cbn [with_system assoc];rewrite ?PropAt,?Kind;expose_decline.
+  all: cbn [with_system NativeUnrSource.drops_self assoc filter];rewrite ?PropAt;expose_decline.
+  all: unfold NativeUnrSource.roles_in; cbn [NativeUnrSource.drops_self NativeUnrSource.rests NativeUnrSource.resting
+    NativeUnrSource.operand_of existsb spends with_system assoc filter];rewrite ?PropAt;expose_decline.
+  all: cbn [with_system NativeUnrSource.drops_self assoc filter];rewrite ?PropAt;expose_decline.
+  (* Describe the proposition on the same heap, under both local objects. *)
+  all: rewrite (no_handoff _ _ _ _ Plain);
+    apply decline_text;[exact Ow|exact Fit|intros ? ?;apply pass_drop;apply pass_drop;apply resting|exact Reviewed|
+      intro Bound; exact (NativeKernelDescriptions.describe_statement_spec _ _ _ _ _ Bound Given Valid)|].
+  all: intros clock statement After;expose_decline;decline_read.
+  all: repeat lazymatch goal with
+    | |- declines _ _ _ _ _ (Running (Acquire _ _) _ _) => decline_allocate
+    | |- declines _ _ _ _ _ (Running (Inspect _ _) _ _) => decline_read
+    | |- declines _ _ _ _ _ (Running (Unchanged _ _) _ _) => decline_read
+  end.
+  all: lazymatch goal with
+    | |- declines _ _ _ _ _ (Running (Load _ _) _ _) => idtac
+    | _ => decline_error
+    end.
+  all: eapply decline_segment;[eapply pass_load;[exact (NativeCxxLogic.fetch_here_at _ _ _ [PError] _)|reflexivity|reflexivity|apply resting]|exact I|expose_decline].
+  all: repeat decline_allocate.
+  all: cbn [with_system assoc];rewrite ?Kind;expose_decline.
+  all: rewrite (no_handoff 319 _ _ _ Clear).
+  all: eapply decline_segment;
+    [refine (passage_join _ [] _ _ [] _ _ _);
+     [apply rejecting_call|expose_source;apply pass_leave;expose_source;apply pass_leave;expose_source;apply resting]
+    |exact I|apply decline_done].
 Qed.
 
 Definition arithmetic_payload facts proof :=
@@ -170,7 +428,7 @@ Lemma refutation_at_request : forall i tau own h env k ret K M n v ty a p w pl f
     fetch N ps = Some v /\ fetch N q = Some (enc_certificate proof) /\ fetch N pl = Some (enc_limits L) /\
     passage (actual i) []
       (Running (response (RVal (system_value v))) K (State M n))
-      (Running (refutes_call ps q pl after) (Automatic n :: K) (State N (S (S n)))) /\ accept_after (actual i) after ret.
+      (Running (refutes_call ps q pl after) (Automatic n :: K) (State N (S (S n)))) /\ accept_after (actual i) after ret /\ decline_after after env ret.
 Proof.
   intros * At Here Tail End Table Arith Lim Ptr Value Limits.
   pose proof (response_below i tau own h response K M n (system_ok v) Here) as Low.
@@ -253,6 +511,43 @@ Proof.
     rewrite (Translate j Later). exact (LinearCanonical.check_certificate_canonical _ _ Cert).
 Qed.
 
+(* The lexical scope at the declaration of system extends check_under's
+   parameters with the selected arithmetic pointer and the facts buffer. *)
+Definition fact_names i env :=
+  exists z path a u v, NativeUnrBufferAccessScopes.scoped_names z path i a
+    NativeUnrBufferReview.check_scope
+    (("facts",u)::("arithmetic",v)::NativeUnrBufferAccessUnderPrefix.under_names) env.
+
+Lemma rejection_names : forall i env, fact_names i env ->
+  assoc "RejectionKind::ProofShapeMismatch" env = None /\
+  assoc "RejectionKind::CoreFailure" env = None.
+Proof.
+  intros * (z & path & a & u & v & Names). split;
+    (eapply NativeUnrBufferAccessPayloadScope.locally_free;[exact Names|reflexivity]).
+Qed.
+
+Definition rejected_before i M K ret kind own x post z :=
+  exists es mid rest rho out clock answer,
+    let k := fun v => ret (CReturn v) in
+    let final := response_point (actual i) rho own out k K answer 0 in
+    post = es ++ rest /\ runs x es mid /\ runs mid rest z /\ on_client mid final /\
+    client_at i final (rho,ends k K (State M clock) answer) /\
+    NativeUnrTableStack.charged (actual i) answer (requests es) /\
+    match answer with
+    | Normal v => exists msg, v = RVal (VExp RUnit (RClass C_Rejection) false (rejection kind msg))
+    | Thrown _ => True
+    end.
+
+Lemma decline_at_request : forall i M K ret kind own x post z dest first,
+  runs x post z -> on_client x first -> calling (snd z) = Some dest ->
+  declined i M K ret kind own first ->
+  rejected_before i M K ret kind own x post z.
+Proof.
+  intros * Tail At Call (es & rho & out & d & answer & Walk & Done).
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail At Call) as (mid & rest & Cut & Trace & After & On).
+  exists es,mid,rest,rho,out,d,answer. exact (conj Cut (conj Trace (conj After (conj On Done)))).
+Qed.
+
 Theorem arithmetic_at_request : forall i init es z,
   ready i -> owed i -> fit (NativeUnrTarget.environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -314,6 +609,8 @@ Theorem arithmetic_at_request : forall i init es z,
            let raised := response_point (actual i) tau own saved after K (Thrown err) 0 in
            last = cleanup ++ tail /\ runs back cleanup done_at /\ runs done_at tail z /\
            on_client done_at raised /\ client_at i raised (tau,Unwound err K (State M clock))) /\
+         (forall msg, result = Normal (RVal (VExp RUnit RStr false (VStr msg))) ->
+           fact_names i env -> rejected_before i M K ret 2%Z own back last z) /\
          (forall w, result = Normal (RVal (VExp RUnit RStr true w)) ->
            exists e cleanup done_at tail saved,
            let returned := at_host i tau own saved (ret (CReturn accepted_lin)) K in
@@ -351,7 +648,7 @@ Proof.
   destruct (refutation_at_request i tau own out env k ret K M d v A0 ar p W pl facts proof limits
     mid suffix z r b site u rho cmd J held mem At Here After End Table Arith L Ptr Value Limits)
     as (events & y & rest & live & after & Parts & Next & Rest & There & State' &
-        System & Cert & Limit & Reach & Back).
+        System & Cert & Limit & Reach & Back & Decline).
   set (ps := extend 0 (at_cell d) PSome).
   set (q := NativeCxxValue.member p F_certificate).
   set (F := Automatic d :: K).
@@ -392,6 +689,12 @@ Proof.
     destruct (to_next_call _ _ _ Walk _ _ _ _ Later' On Call)
       as (done_at & tail & Cut' & Run & Remain & Outside).
     exists ev,done_at,tail,saved. exact (conj Cut' (conj Run (conj Remain (conj Outside Done)))). }
+  split.
+  { intros msg -> Names. change (S (S d) < clock) in Clock.
+    pose proof (response_below i tau own out f K M d (system_ok v) Here) as Low.
+    refine (decline_at_request i M K ret 2%Z own back last z dest _ Later' On Call _).
+    exact (Decline i M d v clock msg K V goal P Ow Fit Q (proj1 (rejection_names i env Names)) Low
+      ltac:(lia) Goal Valid tau own store Seen). }
   intros w Ok. destruct (Answer _ Ok) as [(value & _ & Refutes)|(msg & Absurd)];[|discriminate].
   destruct (accepted_evidence ds limits G assumptions facts proof P Fs s Checked Same Translate Refutes)
     as (e & Decoded & Checks).

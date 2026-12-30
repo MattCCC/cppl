@@ -1,8 +1,19 @@
 From CppL Require NativeUnrTableCheckArithmetic.
 Print Assumptions NativeUnrTableCheckArithmetic.translation_in_under
   NativeUnrTableCheckArithmetic.translated
+  NativeUnrTableCheckArithmetic.rejecting_call
+  NativeUnrTableCheckArithmetic.before_decline
+  NativeUnrTableCheckArithmetic.decline_segment
+  NativeUnrTableCheckArithmetic.decline_order
+  NativeUnrTableCheckArithmetic.decline_unwind
+  NativeUnrTableCheckArithmetic.decline_pay
+  NativeUnrTableCheckArithmetic.decline_text
+  NativeUnrTableCheckArithmetic.decline_done
+  NativeUnrTableCheckArithmetic.no_handoff
   NativeUnrTableCheckArithmetic.start_refutation
   NativeUnrTableCheckArithmetic.refutation_at_request
   NativeUnrTableCheckArithmetic.checker_at_request
   NativeUnrTableCheckArithmetic.accepted_evidence
+  NativeUnrTableCheckArithmetic.rejection_names
+  NativeUnrTableCheckArithmetic.decline_at_request
   NativeUnrTableCheckArithmetic.arithmetic_at_request.

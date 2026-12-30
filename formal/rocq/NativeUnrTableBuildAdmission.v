@@ -41,6 +41,47 @@ Local Abbreviation admitted := NativeKernelLinearSystem.admitted.
 
 Definition test_fact pc ps p pl := Invoke 464 [RLoc pc;RVal ps;RLoc p;RLoc pl].
 
+(* Project the complete invocation of a reviewed, heap-preserving helper.
+   Its source proof supplies the answer or exception and the client traversal
+   rules out nested table dispatch, including on diagnostic paths. *)
+Lemma pure_client : forall i sigma own h k K M n j args P X,
+  let c := Invoke j args k in let site := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in let pi := table_reply i (actual_plan i) in
+  owed i -> fit (environment i) -> client_at i first site ->
+  NativeUnrBufferReview.client_number j = true ->
+  NativeCxxLogic.pure (kernel (NativeUnrRun.choosing_as (replying (environment i) pi)) j args) M n P X ->
+  exists es tau held d result,
+    let target := (tau,ends k K (State M d) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    walk NativeUnrBufferEndpoint.point event non_table_step first es final /\ through_call i site pi es target /\ client_at i final target /\
+    charged (actual i) result (requests es) /\ n <= d /\
+    match result with Normal v => P v | Thrown e => X e end.
+Proof.
+  intros * Ow Fit At Number Method.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  set (E := replying (environment i) pi).
+  destruct Method as ([[N d] v|[N d] e| |] & (depth & Stop) & Post);try contradiction.
+  all: destruct Post as (Eq & Later & Good);change (N = M) in Eq;subst N.
+  all: first [set (result := @Normal rv v) | set (result := @Thrown rv e)].
+  all: pose proof (evaluated_report E j args depth (State M n) (State M d) result
+       (Stop depth (le_n depth))) as Report.
+  all: destruct (invocation_body i pi j args _ _ _ _ Report sigma k K)
+    as (fs & tau & _ & Paid & Path & Body & _).
+  all: destruct (helper_entry j args [] Number) as (Unmarked & Code).
+  all: assert (Safe : before_return i site (S (List.length fs))).
+  1,3: refine (local_step i site (Action Control)
+      (under_caller k K (sigma,Running (NativeUnrRun.kernel_enter j args) [] (State M n)))
+      _ _ Unmarked _);
+    [unfold stepping;rewrite pace_on,NativeUnrCalls.same_entered,NativeUnrCalls.same_opened;reflexivity|
+     eapply body_without_members;[exact Body|];rewrite NativeUnrCalls.same_entered in Code;
+     apply helper_start;[exact Low|exact Code]].
+  all: destruct (client_route _ _ _ _ (proj1 Path) Ow Fit Safe I own h At)
+    as (held & Steps & _ & Seen).
+  all: exists (Action Control::fs),tau,held,d,result.
+  all: split;[exact Steps|].
+  all: exact (conj Path (conj Seen (conj Paid (conj Later Good)))).
+Qed.
+
 Lemma admission_client : forall i sigma own h k K M n pc ps p pl ds limits G P,
   let c := test_fact pc ps p pl k in let site := (sigma,Running c K (State M n)) in
   let first := at_host i sigma own h c K in let pi := table_reply i (actual_plan i) in
@@ -59,32 +100,12 @@ Lemma admission_client : forall i sigma own h k K M n pc ps p pl ds limits G P,
     end.
 Proof.
   intros * Ow Fit At Context Locals Input Size Limits.
-  set (args := [RLoc pc;RVal ps;RLoc p;RLoc pl]).
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  set (E := replying (environment i) pi).
-  pose proof (NativeKernelLinearSystem.admit_at_given (NativeUnrRun.choosing_as E)
+  apply (pure_client i sigma own h k K M n 464 [RLoc pc;RVal ps;RLoc p;RLoc pl]
+    (fun v => (v = accepted VUnit /\ admitted P) \/ (exists err, v = rejected err /\ core_error err))
+    NativeCxxLogic.only_allocation Ow Fit At ltac:(vm_compute;reflexivity)).
+  exact (NativeKernelLinearSystem.admit_at_given (NativeUnrRun.choosing_as (replying (environment i) pi))
     NativeKernelCheckRefinement.type_of_ok pc (RVal ps) p pl ds G P limits M n
-    Low Context Locals Input Size Limits) as Method.
-  destruct Method as ([[N d] v|[N d] e| |] & (depth & Stop) & Post);try contradiction.
-  all: destruct Post as (Eq & Later & Good);change (N = M) in Eq;subst N.
-  all: first [set (result := @Normal rv v) | set (result := @Thrown rv e)].
-  all: pose proof (evaluated_report E 464 args depth (State M n) (State M d) result
-       (Stop depth (le_n depth))) as Report.
-  all: destruct (invocation_body i pi 464 args _ _ _ _ Report sigma k K)
-    as (fs & tau & _ & Paid & Path & Body & _).
-  all: destruct (helper_entry 464 args [] ltac:(vm_compute;reflexivity)) as (Unmarked & Code).
-  all: assert (Safe : before_return i site (S (List.length fs))).
-  1,3: refine (local_step i site (Action Control)
-      (under_caller k K (sigma,Running (NativeUnrRun.kernel_enter 464 args) [] (State M n)))
-      _ _ Unmarked _);
-    [unfold stepping;rewrite pace_on,NativeUnrCalls.same_entered,NativeUnrCalls.same_opened;reflexivity|
-     eapply body_without_members;[exact Body|];rewrite NativeUnrCalls.same_entered in Code;
-     apply helper_start;[exact Low|exact Code]].
-  all: destruct (client_route _ _ _ _ (proj1 Path) Ow Fit Safe I own h At)
-    as (held & Steps & _ & Seen).
-  all: exists (Action Control::fs),tau,held,d,result.
-  all: split;[exact Steps|].
-  all: exact (conj Path (conj Seen (conj Paid (conj Later Good)))).
+    (running_below _ _ _ _ _ _ _ _ At) Context Locals Input Size Limits).
 Qed.
 
 Lemma admission_invoked : forall i sigma own h k K M n pc ps p pl ds limits G P,
