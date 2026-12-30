@@ -291,7 +291,8 @@ Lemma declaration_at_request : forall i init es z,
   fetch M pc = Some (VObj C_Context fc) -> fetch M ps = Some (VSpan q f amount) ->
   fetch M pl = Some (VObj C_CoreLimits fl) ->
   z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
-  declaration_path i init es z (src held mem) (S (S (S (S n)))).
+  declaration_path i init es z (src held mem) (S (S (S (S n)))) /\
+  exists pi, past_to i init pi (tau,Running c K (State M n)).
 Proof.
   intros * Ready Ow Fit Earlier. intros * Split Start Tail Active Walk Here Context Span Limits End Table.
   assert (Call : calling (snd z) = Some dest).
@@ -311,13 +312,14 @@ Proof.
          as (read & Load & _).
        unfold here,c in Pending.
        rewrite Load in Pending. discriminate Pending. }
-  destruct View as [_ [Eq Empty]]. cbn [snd fst A.client_point A.active A.sent] in Eq,Empty.
+  destruct View as [Base [Eq Empty]]. cbn [snd fst A.client_point A.active A.sent] in Eq,Empty.
   subst client notes.
   assert (Memory : State M n = src own h).
   { assert (StateAt : forall op, B.client_at i (at_host i tau own h op K)
         (tau,Running op K (State M n)) -> State M n = src own h).
     { intros op ([_ Seen] & _). cbn [snd] in Seen. inversion Seen. reflexivity. }
     exact (StateAt c Here). }
+  split;[|exists pi;rewrite Memory, <- (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Base);exact Past].
   exists (prefix ++ fs),store,flag,s,policy,tau,own,h,k,ret,K,pc,pl,ps,goal,facts,kind,current,
     q,f,amount,fc,fl,rest,r,b,site,u,rho,cmd,J,held,mem.
   split;[exact Equals|]. split;[exact Prefix|]. split;[exact Suffix|].
@@ -326,9 +328,38 @@ Qed.
 
 Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
 
+From CppL Require NativeUnrTableBuildProposition NativeUnrTableBuildLinks NativeUnrTableBirth
+  NativeUnrTableArguments NativeCxxLogic NativeKernelLinear Linear.
+
+(* The first fact, or the goal when there are no facts, is reached
+   on this same routed execution before the observed table operation. *)
+Definition first_builder_call i init es z a :=
+  exists prefix mid post tau own h K k pc pl ps goal facts ret q f count M ds limits G Fs P places refute p Q,
+    let N := memory (born (NativeUnrTableBuilder.empty_builder pc pl q f count) (State M a)) in
+    let cmd := NativeUnrTableBuildProposition.proposition_call refute a p k in
+    let frames := Automatic a :: K in let here := at_host i tau own h cmd frames in
+    es = prefix ++ post /\ runs (initial i init) prefix mid /\ runs mid post z /\
+    (exists st, snd (A.active (fst (snd mid))) = AtClient st here) /\
+    B.client_at i here (tau,Running cmd frames (State N (S a))) /\
+    NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty /\
+    NativeUnrTableBuildLinks.builder_links a N 1 0 0 0 2 0 3 0 /\
+    fetch N p = Some (enc_of_prop Q) /\ root p < a /\
+    NativeKernelTrees.prop_fits Q /\ NativeKernelLinearSystem.admitted Q /\
+    builder_request a goal places k = cmd /\
+    builder_answer a (in_builder pc pl ps goal facts a) places (fun u => Leave (ret u)) k /\
+    fetch M goal = Some (enc_of_prop P) /\ root goal < a /\
+    NativeKernelTrees.prop_fits P /\ NativeKernelLinearSystem.admitted P /\
+    fits_size (List.length Fs) /\ every NativeKernelTrees.prop_fits Fs /\ every NativeKernelLinearSystem.admitted Fs /\
+    List.length places = List.length Fs /\
+    (forall j l R, nth_error places j = Some l -> nth_error Fs j = Some R ->
+       root l < a /\ fetch M l = Some (enc_of_prop R)) /\
+    ((places = [] /\ refute = true /\ Q = P) \/
+     (exists tail, places = p :: tail /\ refute = false /\ nth_error Fs 0 = Some Q)).
+
 Definition builder_at_request i init (es : list event) (z : point) held mem cmd :=
   exists a, let s := src held mem in let R := fst (fst z) in
     declaration_path i init es z s a /\
+    first_builder_call i init es z a /\
     (In a (map fst (memory s)) ->
       exists base, addresses R (field a F_divisions_) = Some base /\
         addresses R (field a F_variables_) = Some (S base) /\
@@ -396,11 +427,39 @@ Proof.
     exists fs,mid,suffix,tau,out,d,answer.
     exact (conj Parts (conj Skip (conj Suffix (conj Arrived (conj Seen (conj Later Good)))))).
   - right. set (a := S (S (S (S clock)))). exists a.
-    pose proof (declaration_at_request i init es z Ready Ow Fit Earlier prefix x post first tau0 held0 state0
+    destruct ReadL as (ReadL & ds0 & lim0 & G0 & Fs0 & P0 & sp0 & before0 & rest0 & v0 & t0 &
+      AtContext & AtLimits & Locals0 & Rows & Orig & Window0 & Goal0 & Size & Ok & Limit & Sizes & All).
+    destruct (declaration_at_request i init es z Ready Ow Fit Earlier prefix x post first tau0 held0 state0
       frames context limit ps goal0 facts arithmetic_kind None (after_builder arithmetic_kind) ret
       addr offset count fc fl N clock fs r b site u rho cmd J held mem Split Start Tail
-      (ex_intro _ entry eq_refl) Walk At ReadC ReadS ReadL End Table) as Path.
+      (ex_intro _ entry eq_refl) Walk At ReadC ReadS ReadL End Table) as (Path & pi0 & Reached0).
+    destruct (dispatch_builder i init pi0 (turn (actual i)) tau0 held0 state0 ret frames N clock
+      context limit ps goal0 facts addr offset count ds0 lim0 G0 sp0 before0 Fs0 rest0 v0 t0
+      Ready Ow Fit Reached0 At AtContext AtLimits Locals0 ReadS Rows Orig Window0)
+      as (Builder & Links & places & k0 & _ & h0 & Len & Points & Answer & _ & _ & Here & route & Go).
+    assert (Early : root goal0 < a).
+    { pose proof (NativeCxxLogic.fetch_root _ _ _ _ Goal0
+        (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ At)). unfold a. lia. }
+    pose proof (fun j l R A B => proj2 (Points j l R A B)) as Found.
+    destruct (builder_choice N a goal0 Fs0 P0 places 0 k0 Goal0 Early Size Ok Sizes All Len Found)
+      as (refute & argument & Q & Choice & Read & Low & FitsQ & OkQ & Which).
+    assert (Call : calling (snd z) = Some dest).
+    { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+    destruct (to_next_call _ _ _ (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go)
+      _ _ _ _ Tail (ex_intro _ entry eq_refl) Call) as (mid & rest1 & Parts & Skip & Suffix & Arrived).
     split;[exact Path|]. split.
+    { exists (prefix ++ (fs ++ route)),mid,rest1,tau0,held0,h0,frames,k0,context,limit,ps,goal0,facts,ret,
+        addr,offset,count,N,ds0,lim0,G0,Fs0,P0,places,refute,argument,Q.
+      split;[now rewrite Split,Parts,app_assoc|].
+      split;[exact (routed_join _ _ _ _ _ Start Skip)|]. split;[exact Suffix|].
+      rewrite <- Choice. split;[exact Arrived|]. split;[exact Here|].
+      split;[exact Builder|]. split;[exact Links|].
+      split;[cbn [born memory next];now rewrite NativeCxxLogic.fetch_there by lia|].
+      split;[exact Low|]. split;[exact FitsQ|]. split;[exact OkQ|]. split;[reflexivity|].
+      split;[exact Answer|]. split;[exact Goal0|]. split;[exact Early|].
+      split;[exact Size|]. split;[exact Ok|]. split;[exact Limit|].
+      exact (conj Sizes (conj All (conj Len (conj Found Which)))). }
+    split.
     + intro Live. pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.
       exact (proj1 (NativeUnrTableLastCache.builder_field _ _ _ _ _ _ Ready Ow Fit Earlier Life)).
     + split.

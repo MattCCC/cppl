@@ -225,7 +225,8 @@ Theorem dispatch_builder : forall i init old plan sigma own h ret K M c pc pl ps
     builder_answer a env places (fun u => Leave (ret u)) k /\
     resumed_execution i init old start initial plan es sigma own held (fun _ => cmd) F N (S a)
       (Normal (RVal VUnit)) /\
-    through_call i start (table_reply i plan) es site /\ client_at i final site.
+    through_call i start (table_reply i plan) es site /\ client_at i final site /\
+    exists route, walk NativeUnrBufferEndpoint.point event non_table_step initial route final.
 Proof.
   intros i init old plan sigma own h ret K M c pc pl ps goal facts q first count ds L G
     sp before Fs rest v t run start initial Ready Ow Fit Past Client Context Limits Locals Span
@@ -233,7 +234,7 @@ Proof.
   destruct (builder_tables_created i init old sigma own h (after_builder arithmetic_kind) ret K M c
     pc pl ps goal facts arithmetic_kind None q first count ds L G
     Ready Ow Fit Past Client Context Limits Locals Span)
-    as (Builder & Links & _ & pre & entry & At & Live).
+    as (Builder & Links & _ & pre & entry & At & First & Live).
   split;[exact Builder|]. split;[exact Links|].
   destruct (Live plan) as (Before & events & pi & Walk & _ & _ & Cost & Cause & _).
   pose proof (running_below _ _ _ _ _ _ _ _ Client) as Low.
@@ -270,7 +271,7 @@ Proof.
     (passage_join _ _ _ _ _ _ Text Dispatch))
     as (es & out & held & Free & Charge & Steps & End & Seen).
   exists places,k,(pre ++ es),held. split;[exact Size|]. split;[exact Points|]. split;[exact Reply|].
-  split;[|exact (conj End Seen)].
+  split;[|exact (conj End (conj Seen (ex_intro _ _ (walks_together _ _ _ First _ _ Steps))))].
   eapply resume_copy;[exact Ready|exact Ow|exact Fit|exact Past| |exact End|exact Seen|intros e Bad;discriminate Bad].
   eapply copy_join;[exists events;exact (conj Walk (conj Cost Cause))|].
   apply followed_copy. exists out. exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).

@@ -43,6 +43,7 @@ Theorem builder_tables_created : forall i init old sigma own h k ret K M c pc pl
   (forall j, j < 4 -> table_in (memory nodes) j 0 Leaf) /\
   exists es entry, let last := at_host i sigma own entry call frames in
     client_at i last target /\
+    walk NativeUnrBufferEndpoint.point event non_table_step initial es last /\
     forall plan, through_call i start (table_reply i plan) es target /\
       resumed_execution i init old start initial plan es sigma own entry
         (fun _ => call) frames after (S a) (Normal (RVal VUnit)).
@@ -78,6 +79,7 @@ Proof.
           ltac:(intros c' [<-|[]];apply Nat.le_refl) Keep).
       * exact (conj (Tables 3 ltac:(lia)) (conj Below Ranges)).
   - split;[exact Tables|]. exists es,entry. split;[exact Seen|].
+    split;[exact Walk|].
     intro plan. pose proof (proj1 (All plan)) as Through. split;[exact Through|].
     eapply resume_copy;[exact Ready|exact Ow|exact Fit|exact Past| |exact Through|exact Seen|].
     + apply followed_copy. exists es. split;[exact (physical_client _ _ _ Walk)|reflexivity].

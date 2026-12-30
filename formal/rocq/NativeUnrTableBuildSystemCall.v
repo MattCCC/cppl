@@ -386,7 +386,17 @@ Definition system_declaration i first :=
     walk NativeUnrBufferEndpoint.point event non_table_step first es here /\
     client_at i here (tau,Running cmd K (State M n)) /\
     fetch M pc = Some (VObj C_Context fc) /\ fetch M ps = Some (VSpan q f count) /\
-    fetch M pl = Some (VObj C_CoreLimits fl).
+    fetch M pl = Some (VObj C_CoreLimits fl) /\
+    exists ds limits G Fs P sp before rest v t,
+      NativeKernelInterface.context_at M (RLoc pc) ds /\ limits_at M (RLoc pl) limits /\
+      locals_at M (RLoc ps) G /\
+      fetch M facts = Some (VSpan sp (List.length before) (List.length Fs)) /\
+      NativeKernelLinearSystemMain.fact_origin M sp v /\
+      NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest /\
+      fetch M goal = Some (enc_of_prop P) /\
+      NativeKernelTrees.prop_fits P /\ NativeKernelLinearSystem.admitted P /\
+      fits_size (List.length Fs) /\ every NativeKernelTrees.prop_fits Fs /\
+      every NativeKernelLinearSystem.admitted Fs.
 
 Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t,
@@ -472,7 +482,12 @@ Proof.
     - destruct Tests as (evs & tau & held & d & _ & _ & _ & Here & route & Walk).
       exists route,tau,own,held,F,pc,pl,(at_cell (S n)),goal,(at_cell n),ret,q,f,(List.length G).
       eexists _,_,N,d. split;[exact Walk|]. split;[exact Here|].
-      exact (conj (Kept _ _ Context) (conj Span (Kept _ _ Limits))). }
+      split;[exact (Kept _ _ Context)|]. split;[exact Span|]. split;[exact (Kept _ _ Limits)|].
+      exists ds,limits,G,Fs,P,sp,before,rest,v,t.
+      split;[exact AtContext|]. split;[exact AtLimits|].
+      split;[exact (NativeKernelLinearSystem.locals_span_at _ _ _ Loc)|].
+      split;[exact Rows|]. split;[exact Orig|]. split;[exact Window|].
+      split;[exact (Kept _ _ Goal)|]. exact (conj Valid (conj Ok (conj Bound (conj Facts All)))). }
   assert (Finish : exists policy es tau held d result,
     let final := response_point (actual i) tau own held (fun v => ret (CReturn v)) F result 0 in
     let target := (tau,ends (fun v => ret (CReturn v)) F (State N d) result) in

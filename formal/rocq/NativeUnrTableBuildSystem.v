@@ -162,6 +162,32 @@ Proof.
         right. exists err. now split.
 Qed.
 
+Lemma builder_choice : forall M a goal Fs P places j k,
+  let cmd := builder_request a goal places k in
+  fetch M goal = Some (enc_of_prop P) -> root goal < a ->
+  NativeKernelTrees.prop_fits P -> admitted P ->
+  every NativeKernelTrees.prop_fits Fs -> every admitted Fs ->
+  j + List.length places = List.length Fs ->
+  (forall l p Q, nth_error places l = Some p -> nth_error Fs (j+l) = Some Q ->
+    root p < a /\ fetch M p = Some (enc_of_prop Q)) ->
+  exists refute p Q,
+    cmd = proposition_call refute a p k /\ fetch M p = Some (enc_of_prop Q) /\ root p < a /\
+    NativeKernelTrees.prop_fits Q /\ admitted Q /\
+    ((places = [] /\ refute = true /\ Q = P) \/
+     (exists tail, places = p::tail /\ refute = false /\ nth_error Fs j = Some Q)).
+Proof.
+  intros * Goal Earlier Fits Admit Sizes Valid Len Points.
+  unfold cmd. destruct places as [|p tail].
+  - exists true,goal,P. split;[reflexivity|]. split;[exact Goal|]. split;[exact Earlier|].
+    split;[exact Fits|]. split;[exact Admit|]. left. now repeat split.
+  - assert (Bound : j < List.length Fs) by (cbn [List.length] in Len;lia).
+    destruct (nth_error Fs j) as [Q|] eqn:Nth;[|apply nth_error_None in Nth;lia].
+    destruct (Points 0 p Q eq_refl ltac:(now rewrite Nat.add_0_r)) as (Off & Read).
+    exists false,p,Q. split;[reflexivity|]. split;[exact Read|]. split;[exact Off|].
+    split;[exact (every_nth _ _ _ _ _ Sizes Nth)|]. split;[exact (every_nth _ _ _ _ _ Valid Nth)|].
+    right. exists tail. now repeat split.
+Qed.
+
 Lemma builder_calls : forall i origin first own ret K M a pc pl ps goal facts ds limits G Fs P,
   let env := in_builder pc pl ps goal facts a in let F := Automatic a::K in
   let leave := fun u => Leave (ret u) in
@@ -186,21 +212,9 @@ Proof.
   intros * Ow Fit Goal Earlier Fits Admit Limit Sizes Valid.
   induction fuel as [|fuel IH];intros places j base pre sigma h k cell n r St N cmd site here
     More Len Points Old Reply Copy Begin At Builder Links Prefix;[lia|].
-  assert (Pick : exists refute p Q,
-    cmd = proposition_call refute a p k /\ fetch M p = Some (enc_of_prop Q) /\ root p < a /\
-    NativeKernelTrees.prop_fits Q /\ admitted Q /\
-    ((places = [] /\ refute = true /\ Q = P) \/
-     (exists tail, places = p::tail /\ refute = false /\ nth_error Fs j = Some Q))).
-  { unfold cmd. destruct places as [|p tail].
-    - exists true,goal,P. split;[reflexivity|]. split;[exact Goal|]. split;[exact Earlier|].
-      split;[exact Fits|]. split;[exact Admit|]. left. now repeat split.
-    - assert (Bound : j < List.length Fs) by (cbn [List.length] in Len;lia).
-      destruct (nth_error Fs j) as [Q|] eqn:Nth;[|apply nth_error_None in Nth;lia].
-      destruct (Points 0 p Q eq_refl ltac:(now rewrite Nat.add_0_r)) as (Off & Read).
-      exists false,p,Q. split;[reflexivity|]. split;[exact Read|]. split;[exact Off|].
-      split;[exact (every_nth _ _ _ _ _ Sizes Nth)|]. split;[exact (every_nth _ _ _ _ _ Valid Nth)|].
-      right. exists tail. now repeat split. }
-  destruct Pick as (refute & p & Q & Eq & Read & Off & Size & Ok & Which).
+  destruct (builder_choice M a goal Fs P places j k Goal Earlier Fits Admit Sizes Valid Len Points)
+    as (refute & p & Q & Eq & Read & Off & Size & Ok & Which).
+  change (cmd = proposition_call refute a p k) in Eq.
   assert (Now : fetch N p = Some (enc_of_prop Q)).
   { unfold N. rewrite NativeCxxLogic.fetch_there by lia. exact Read. }
   assert (Short : fits_size (List.length (firstn j Fs))).
@@ -289,7 +303,7 @@ Proof.
     q first count ds L G sp before Fs rest v t Ready Ow Fit Past Client Context Limits Locals Span
     Read Origin Window)
     as (Builder & Links & places & k & es & live & Len & Points & Reply &
-      (out & pi & Walk & _ & _ & Cost & Cause & _) & Begin & Here).
+      (out & pi & Walk & _ & _ & Cost & Cause & _) & Begin & Here & _).
   set (a := S (S (S (S c)))).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Goal (running_below _ _ _ _ _ _ _ _ Client)) as Early.
   destruct (builder_calls i start initial own ret K M a pc pl ps goal facts ds L G Fs P
