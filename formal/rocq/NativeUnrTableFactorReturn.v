@@ -596,7 +596,123 @@ Proof.
   - unfold fits_index. lia.
 Qed.
 
-Definition factor_paid i init es z own M n a term ty f key d F w s poly b cf route :=
+From CppL Require NativeUnrTableBuildCacheExact NativeUnrTableSave.
+
+Definition factor_next a ty term n f key d w route :=
+  let env := prepared_env a term ty n f key in
+  match route,w with
+  | None,_ | Some [],0 => NativeUnrTableSave.save_call a key (S d)
+      (NativeUnrTableSave.save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)))
+  | Some ps,_ => after_operand env (prepared_exit n) d w (Some ps) CNext
+  end.
+
+Definition factor_constant (poly : Normalize.poly) (w : nat) (route : option (list place)) :=
+  match route,w with Some [],0 => snd poly | _,_ => 0%Z end.
+
+Lemma factor_tail : forall E M n a term ty f key d F w s poly rows c route,
+  let env := prepared_env a term ty n f key in let K := expression_stack d F in
+  let op := after_operand env (prepared_exit n) d w route CNext in
+  let cmd := factor_next a ty term n f key d w route in
+  let L := expression_cells M d w s poly 1 rows in
+  fits_wide (snd poly) ->
+  passage E [] (Running op K (State (L 0%Z) c))
+    (Running cmd K (State (L (factor_constant poly w route)) c)).
+Proof.
+  intros * Wide.
+  assert (Save : after_read env (prepared_exit n) d =
+    NativeUnrTableSave.save_call a key (S d)
+      (NativeUnrTableSave.save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)))).
+  { exact (NativeUnrTableSave.save_begin a ty term (at_cell (S n)) (at_cell f) key (at_cell d) (S d) (RClass 9%positive)
+      (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (prepared_exit n u))). }
+  unfold cmd,op,factor_next,factor_constant. fold env. destruct route as [[|p ps]|].
+  - destruct w;[|apply resting]. cbn beta iota zeta. rewrite <- Save.
+    exact (NativeUnrTableBuildCacheExact.exact_stored E M n a term ty f key d K 0 s poly 1 rows c (prepared_exit n) Wide).
+  - destruct w;apply resting.
+  - cbn beta iota zeta. rewrite <- Save. apply resting.
+Qed.
+
+Local Abbreviation term_need := ([Row (RInt (KU 32)) (RInt (KI 128))]).
+
+Definition coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount :=
+  match serve (actual i) c 0 term_need with
+  | Some err => past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M (S c)) (Thrown err)
+  | None =>
+    let rows := [(0,amount)] in let v := factor_constant poly w route in
+    let state := State (expression_cells M d w s poly 1 rows v) (S c) in
+    let cmd := factor_next a ty term n f key d w route in let J := expression_stack d F in
+    exists pre data suffix out h,
+      let p := at_host i tau own h cmd J in
+      let x := (data,(A.outside false out p,0)) in
+      es = pre ++ suffix /\ runs (initial i init) pre x /\ runs x suffix z /\
+      client_at i p (tau,Running cmd J state) /\
+      expression_source i init (List.length es) (fst data) state (at_cell (S d)) rows v
+  end.
+
+Lemma coefficient_resume : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall tau own M n a term ty f key d F w s poly route c amount b prefix y suffix out saved dest,
+  let env := prepared_env a term ty n f key in let K := Automatic b :: expression_stack d F in
+  let L := factor_cells M d w s poly 0 [] b 0 in
+  let next := after_factor (after_operand env (prepared_exit n) d w route) in
+  let reply := coefficient_result (actual i) (State L c) (S d) 0 amount in
+  let back := response_point (actual i) tau own saved next K (snd reply) 0 in
+  calling (snd z) = Some dest -> fits_wide (snd poly) -> fits_wide amount -> S d < b ->
+  es = prefix ++ suffix -> runs (initial i init) prefix y -> runs y suffix z ->
+  snd y = (A.outside false out back,0) ->
+  client_at i back (tau,ends next K (fst reply) (snd reply)) ->
+  (forall trail last state rows, List.length prefix + List.length trail <= List.length es ->
+     runs y trail last ->
+     (forall slot, addresses (fst (fst y)) (terms (S d)) = Some slot -> passes_table (terms (S d)) slot y trail) ->
+     fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rows) ->
+     indexed_source i init (List.length es) (fst (fst last)) state (terms (S d)) T_terms rows) ->
+  coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End Constant Wide Fresh Split Start Rem Here At Supply.
+  unfold coefficient_exit. unfold back,reply,coefficient_result in Here,At,Supply. cbn [NativeCxxValue.next memory] in Here,At,Supply.
+  destruct (serve (actual i) c 0 term_need) as [err|] eqn:Serve.
+  { refine (advance_result i init es z tau own next K L (S c) (Thrown err) _ _ _ _ [] dest End _ _).
+    - exists prefix,y,suffix,out,saved. exact (conj Split (conj Start (conj Rem (conj Here At)))).
+    - apply pass_drop. apply pass_drop. apply pass_drop. apply resting. }
+  set (rows := [(0,amount)]) in *.
+  set (v := factor_constant poly w route).
+  set (J := expression_stack d F).
+  set (P := factor_cells M d w s poly 1 rows b 0).
+  set (N := expression_cells M d w s poly 1 rows v).
+  set (op := Leave (after_operand env (prepared_exit n) d w route CNext)).
+  set (cmd := factor_next a ty term n f key d w route).
+  assert (Write : update (S d) (Cell 1 (enc_expression rows 0)) L = P).
+  { unfold L,factor_cells. rewrite NativeCxxHeapLogic.update_cons_ne by lia.
+    unfold expression_cells. rewrite NativeCxxHeapLogic.update_cons_eq. reflexivity. }
+  destruct y as [data node].
+  change (node = (A.outside false out (at_host i tau own saved op K),0)) in Here. subst node.
+  change (client_at i (at_host i tau own saved op K)
+    (tau,Running op K (State (update (S d) (Cell 1 (enc_expression rows 0)) L) (S c)))) in At.
+  rewrite Write in At.
+  destruct (client_passage i tau own saved op K P (S c) cmd J N (S c) [] At
+    ltac:(apply pass_leave;exact (factor_tail (actual i) M n a term ty f key d F w s poly rows (S c) route Constant)))
+    as (trail & h & Walk & Course & Seen).
+  destruct (client_prefix _ _ _ Walk data out suffix z dest Rem End) as (R & post & Cut & Go & Tail).
+  assert (Bound : List.length prefix + List.length trail <= List.length es) by (rewrite Split,Cut,!length_app;lia).
+  assert (Get : lookup (S d) P = Some (Cell 1 (enc_expression rows 0))).
+  { unfold P,factor_cells. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. apply NativeCxxHeapLogic.lookup_cons_eq. }
+  assert (Last : lookup (S d) N = Some (Cell 1 (enc_expression rows v))) by apply NativeCxxHeapLogic.lookup_cons_eq.
+  exists (prefix ++ trail),R,post,out,h.
+  split;[now rewrite Split,Cut,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Start Go)|].
+  split;[exact Tail|]. split;[exact Seen|].
+  split;[exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Last)|].
+  split;[split;[split;[unfold fits_index;cbn;lia|exact Wide]|exact I]|].
+  refine (Supply trail _ (State N (S c)) (enc_terms rows) Bound Go _ _).
+  - intros slot Addr. exact (expression_preserved _ _ _ Ready Ow Fit Earlier
+      prefix data out trail _ tau own saved op K P (S c) tau h cmd J N (S c)
+      Start Go Bound eq_refl At Seen Course Walk (S d) 1 _ rows v slot Get Last).
+  - change (fetch (memory (src own saved)) (terms (S d)) = Some (map_value T_terms (enc_terms rows))).
+    rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At).
+    exact (NativeCxxLogic.fetch_member P (at_cell (S d)) F_terms _ (map_value T_terms (enc_terms rows))
+      (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get) eq_refl).
+Qed.
+
+Definition factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
+    (finish : (nat -> nat) -> nat -> Prop) :=
   let env := prepared_env a term ty n f key in let K := Automatic b :: expression_stack d F in
   let L := factor_cells M d w s poly 0 [] b 0 in let amount := operand_amount route w cf in
   let next := after_factor (after_operand env (prepared_exit n) d w route) in
@@ -611,7 +727,17 @@ Definition factor_paid i init es z own M n a term ty f key d F w s poly b cf rou
     client_at i back (tau,ends next K (fst reply) (snd reply)) /\
     fits_wide amount /\ S d < b /\
     (forall rs, fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rs) ->
-      indexed_source i init (List.length es) (fst (fst y)) (fst reply) (terms (S d)) T_terms rs).
+      indexed_source i init (List.length es) (fst (fst y)) (fst reply) (terms (S d)) T_terms rs) /\
+    finish tau c.
+
+Definition factor_paid i init es z own M n a term ty f key d F w s poly b cf route :=
+  factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
+    (fun tau c => fits_wide (snd poly) ->
+      coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c (operand_amount route w cf)).
+
+Definition factor_finished i init es z own M n a term ty f key d F w s poly b cf route :=
+  factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
+    (fun tau c => coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c (operand_amount route w cf)).
 
 Lemma paid_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -658,20 +784,36 @@ Proof.
     destruct (coefficient_return i init (List.length es) Ready Ow Fit Earlier Prior pre data st e tail z dest
       rho own mem J next L c (S d) (payload b) arg amount Lt Start Rem End Source Key Read Value Wide)
       as (events & y & post & out & saved & Cut & Head & Tail & Back & Save & Seen & _ & from & Found & Text).
+    set (reply := coefficient_result (actual i) (State L c) (S d) 0 amount) in *.
+    set (back := response_point (actual i) rho own saved next J (snd reply) 0) in *.
+    assert (Supply : forall trail last state rows,
+      List.length (pre ++ events) + List.length trail <= List.length es ->
+      runs y trail last ->
+      (forall slot, addresses (fst (fst y)) (terms (S d)) = Some slot -> passes_table (terms (S d)) slot y trail) ->
+      fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rows) ->
+      indexed_source i init (List.length es) (fst (fst last)) state (terms (S d)) T_terms rows).
+    { intros trail last state rows Bound Go Pass Get.
+      constructor. right. right.
+      eexists pre,data,_,rho,own,mem,J,137%positive,(payload b),0,[arg],next,from,events,out,_,out,_,
+        (pre ++ events),y,trail,last.
+      split;[exact Lt|]. split;[exact Start|]. split;[reflexivity|]. split;[reflexivity|].
+      split;[rewrite Source;exact Key|]. split;[exact Found|]. split;[exact Text|].
+      split;[left;split;[left;now split|exact Save]|].
+      split;[exact Bound|]. split;[exact (routed_join _ _ _ _ _ Start Head)|].
+      split;[exact Go|]. split;[reflexivity|]. left. split;[|exact Get].
+      intros slot Addr. apply Pass. rewrite Save. exact Addr. }
     right. right. right.
     exists rho,c,(pre ++ events),y,post,out,saved.
     split;[now rewrite Split,Cut,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Start Head)|].
     split;[exact Tail|]. split;[exact Back|]. split;[exact Seen|].
-    split;[exact Wide|]. split;[exact Fresh|]. intros rows Get.
-    constructor. right. right.
-    eexists pre,data,_,rho,own,mem,J,137%positive,(payload b),0,[arg],next,from,events,out,_,out,_,
-      (pre ++ events),y,[],y.
-    split;[exact Lt|]. split;[exact Start|]. split;[reflexivity|]. split;[reflexivity|].
-    split;[rewrite Source;exact Key|]. split;[exact Found|]. split;[exact Text|].
-    split;[left;split;[left;now split|exact Save]|].
-    split;[rewrite Split,Cut,!length_app;cbn [List.length];lia|].
-    split;[exact (routed_join _ _ _ _ _ Start Head)|]. split;[constructor|]. split;[reflexivity|].
-    left. split;[intros slot Addr prefix x j u suffix Bad;destruct prefix;discriminate|exact Get].
+    split;[exact Wide|]. split;[exact Fresh|]. split.
+    + intros rows Get. refine (Supply [] y _ rows _ _ _ Get).
+      * rewrite Split,Cut,!length_app;cbn [List.length];lia.
+      * constructor.
+      * intros slot Addr prefix x j u suffix Bad;destruct prefix;discriminate.
+    + intro Constant. exact (coefficient_resume _ _ _ _ Ready Ow Fit Earlier rho own M n a term ty f key d F w s poly route c
+        amount b (pre ++ events) y post out saved dest End Constant Wide Fresh ltac:(now rewrite Split,Cut,app_assoc)
+        (routed_join _ _ _ _ _ Start Head) Tail Back Seen Supply).
 Qed.
 
 Definition selection_outcome i init es z a tau own k K ty w s parts :=
@@ -683,7 +825,7 @@ Definition selection_outcome i init es z a tau own k K ty w s parts :=
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    (factor_paid i init es z own U n a term ty f key d F w s poly b cf route \/
+    (factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
      (exists err, NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
      exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
@@ -706,7 +848,7 @@ Proof.
      _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
   set (poly := ((parts,cf)::ms,v)) in *.
   set (route := first_route poly d) in *.
-  assert (Finish : factor_paid i init es z own U count a term ty addr key d F w s poly c cf route \/
+  assert (Finish : factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
       (exists err, NativeKernelInterface.core_error err /\
         past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
           (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
@@ -727,7 +869,15 @@ Proof.
   destruct (paid_in_run _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     End Opened Fresh Operand) as [Done|Later].
   - now left.
-  - right. apply Finish. now left.
+  - right. apply Finish. left.
+    destruct Later as [Early|[Detach|(picks & clock & prefix & last & suffix & out & saved &
+      Split & Start & Rem & Here & At & Wide & Below & Origin & Exit)]].
+    + now left.
+    + right. now left.
+    + right. right. exists picks,clock,prefix,last,suffix,out,saved.
+      split;[exact Split|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|].
+      split;[exact At|]. split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|].
+      exact (Exit (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
 Qed.
 
 Definition registration_result

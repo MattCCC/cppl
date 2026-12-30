@@ -12,5 +12,7 @@ Print Assumptions NativeUnrTableFactorReturn.direct_in_run
   NativeUnrTableFactorReturn.selected_in_run
   NativeUnrTableFactorReturn.registration_unwind
   NativeUnrTableFactorReturn.coefficient_now
+  NativeUnrTableFactorReturn.factor_tail
+  NativeUnrTableFactorReturn.coefficient_resume
   NativeUnrTableFactorReturn.paid_in_run
   NativeUnrTableFactorReturn.selected_operand.
