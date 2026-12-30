@@ -8,4 +8,5 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.current_end
   NativeUnrTableCacheMiss.empty_lookup_in_run
   NativeUnrTableCacheMiss.polynomial_in_run
+  NativeUnrTableCacheMiss.expression_operand
   NativeUnrTableCacheMiss.polynomial_result.

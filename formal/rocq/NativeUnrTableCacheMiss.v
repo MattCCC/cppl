@@ -398,6 +398,87 @@ Definition rejected_read i init es z a own ret K N size :=
     size <= List.length prefix /\ a < d /\ on_client entry final /\
     client_at i final (picks,ends leave K (State N d) answer) /\ rejected_system answer.
 
+From CppL Require Import NativeUnrTableSave NativeUnrTablePathBorrow NativeUnrTablePathState NativeUnrTableBuildMonomials
+  NativeUnrTableBuildRead NativeUnrTableBuildReturn NativeUnrTablePathValue NativeUnrTablePathConvertText.
+From CppL Require Semantics NativeKernelLinearSteps.
+
+Definition next_operand a term ty n f key d w (poly : Normalize.poly) :=
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  match fst poly with
+  | [] => save_call a key (S d) (save_resume (expression_names env d) (fun u => Leave (ret u)))
+  | _::_ => borrow_call a ty (factor_slot (NativeUnrTablePathValue.item_at d 0 0))
+      (factor_callback env ret d w 0 (first_route poly d))
+  end.
+
+Definition operand_cells M d w sign poly :=
+  let x := match fst poly with [] => Semantics.twrap w sign (snd poly) | _::_ => 0%Z end in
+  expression_cells M d w sign poly 0 [] x.
+
+(* Only the literal helper can leave before the next operand. For a
+   product, every ordering reaches the same first factor slot. *)
+Lemma expression_operand : forall i tau own h F M a term ty n f key d w sign poly ds limits G r St,
+  let c := S (S d) in let J := expression_stack d F in
+  let L := expression_cells M d w sign poly 0 [] 0 in let env := prepared_env a term ty n f key in
+  let ret := prepared_exit n in let cmd := expression_body env ret d in let first := at_host i tau own h cmd J in
+  let origin := (tau,Running cmd J (State L c)) in
+  owed i -> fit (environment i) -> NativeKernelLinear.builder_at L a ds limits G r St ->
+  fetch L ty = Some (type_value w sign) -> Syntax.int_ty_ok w sign = true ->
+  NativeKernelLinear.polynomial_fits w sign poly -> client_at i first origin ->
+  (exists picks t e events out,
+    let last := step_client i picks own out ret F (Thrown e) in
+    c <= t /\ NativeCxxLogic.only_allocation e /\ host_walk first events last /\
+    client_at i last (picks,Unwound e F (State M t))) \/
+  (exists picks t events out,
+    let next := next_operand a term ty n f key d w poly in let last := at_host i picks own out next J in
+    c <= t /\ host_walk first events last /\
+    client_at i last (picks,Running next J (State (operand_cells M d w sign poly) t))).
+Proof.
+  intros * Ow Fit Model Ty Width Items At.
+  destruct poly as [[|[fs cf] ms] z].
+  2: { right.
+       destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+       pose proof (first_factor_call (actual i) M n a term ty f key d J w sign fs cf ms z c ret fields
+          Obj Ty Width Items) as Get.
+       set (j := NativeUnrTablePathValue.entry_clock (first_route ((fs,cf)::ms,z) d) c).
+       set (next := next_operand a term ty n f key d w ((fs,cf)::ms,z)).
+       destruct (client_progress i origin [] (turn (actual i)) tau own h cmd J L c (fun _ => next)
+         J (State L j) (Normal (RVal VUnit)) []
+         ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Get)
+         as (_ & events & out & _ & _ & Go & _ & Seen).
+       exists tau,j,events,out. split;[|exact (conj Go Seen)].
+       unfold j,NativeUnrTablePathValue.entry_clock. destruct (first_route _ _);lia. }
+  set (k := literal_store env ret d).
+  pose proof (NativeKernelLinearSteps.residue_wide w sign z Width (proj1 (proj2 Items))) as Wide.
+  pose proof (begin_literal (actual i) M n a term ty f key d J w sign z c ret Wide) as Get.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Small.
+  destruct (scalar_report (replying (environment i) (table_reply i (turn (actual i)))) false L (S c) ty w sign z
+    (NativeCxxLogic.below_later _ (S c) _ Small (Nat.le_succ_diag_r _)) Ty Width Wide)
+    as (t & result & Later & Good & Report).
+  destruct (helper_on_client i tau own h cmd J L c k t result a ds limits G r St
+    308 _ Ow Fit Model At Later Get ltac:(vm_compute;reflexivity) Report)
+    as (picks & held & es & events & Walk & _ & Run & Seen & _).
+  destruct result as [v|e].
+  2: { left. destruct (response_progress i origin es (turn (actual i)) picks own held k J L t
+         (Thrown e) (fun v => ret (CReturn v)) F (State M t) (Thrown e) [] Run Seen
+         ltac:(apply pass_drop;apply pass_drop;apply resting))
+         as (_ & trail & out & _ & _ & Go & _ & Here).
+       exists picks,t,e,(events ++ trail),out.
+       split;[lia|]. split;[exact Good|]. split;[exact (walks_together _ _ _ Walk _ _ Go)|exact Here]. }
+  right. change (v = RVal (V_wide (Semantics.twrap w sign z))) in Good. subst v.
+  pose proof (NativeKernelLinearSteps.twrap_wide w sign z Width Wide) as Fits.
+  set (N := operand_cells M d w sign ([],z)).
+  destruct (response_progress i origin es (turn (actual i)) picks own held k J L t
+    (Normal (RVal (V_wide (Semantics.twrap w sign z)))) (fun _ => NativeUnrTableBuildRead.after_read env ret d)
+    J (State N t) (Normal (RVal VUnit)) [] Run Seen
+    (literal_stored (actual i) M n a term ty f key d J w sign z _ t ret Fits))
+    as (_ & fs & out & _ & _ & Go & _ & Here).
+  exists picks,t,(events ++ fs),out. split;[lia|].
+  assert (Save : NativeUnrTableBuildRead.after_read env ret d = next_operand a term ty n f key d w ([],z)).
+  { exact (save_begin a ty term (at_cell (S n)) (at_cell f) key (at_cell d) (S d) (RClass 9%positive)
+      (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (ret u))). }
+  rewrite <- Save. exact (conj (walks_together _ _ _ Walk _ _ Go) Here).
+Qed.
+
 Definition expression_started i init es z a :=
   exists prefix entry suffix tau own held F M key term ty n f w sign t ds limits G r St d,
     let poly := Normalize.read w sign t in
@@ -412,7 +493,13 @@ Definition expression_started i init es z a :=
       Syntax.int_ty_ok w sign = true /\ NativeKernelLinear.polynomial_fits w sign poly /\
       NativeCxxLogic.below d M /\ on_client entry last /\
       client_at i last (tau,Running cmd J (State L (S (S d)))) /\
-      NativeKernelLinear.builder_at L a ds limits G r St /\ fetch L ty = Some (type_value w sign)).
+      NativeKernelLinear.builder_at L a ds limits G r St /\ fetch L ty = Some (type_value w sign) /\
+      exists history at_call post picks tick out,
+        let action := next_operand a term ty n f key d w poly in
+        let point := at_host i picks own out action J in
+        suffix = history ++ post /\ runs entry history at_call /\ runs at_call post z /\
+        host_walk last history point /\ on_client at_call point /\ S (S d) <= tick /\
+        client_at i point (picks,Running action J (State (operand_cells M d w sign poly) tick))).
 
 Theorem polynomial_result : forall i init es z a dest own ret K N size,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
@@ -423,11 +510,15 @@ Proof.
     (prefix & entry & suffix & picks & held & F & M & key & term & ty & n & f & w & sign & t &
      ds & limits & G & r & St & c & Cut & Beg & Rest & Here & At & Model & Low & Time & Empty &
      Valid & Key & Norm & Ty & Restore & Length).
-  destruct (read_miss_on_client i picks own held M (S (S c)) a term ty n f key F t w sign ds limits G r St
-    Ow Fit Model Norm (proj2 Valid) Ty (proj1 Valid) At)
-    as [(tau & d & answer & events & last & Later & Early & Walk & Back & _)|
-        (Width & Poly & d & tau & steps & events & last & Later & Below & Walk & _ & _ & Back)].
-  - left. destruct (Restore d answer Early) as (price & clock & result & Large & Error & Route).
+  assert (Exit : forall tau d answer events last,
+      S (S c) <= d -> early_value answer ->
+      host_walk (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F)
+        events (step_client i tau own last (prepared_exit n) F (miss_status answer)) ->
+      client_at i (step_client i tau own last (prepared_exit n) F (miss_status answer))
+        (tau,step_finish (prepared_exit n) F (State M d) (miss_status answer)) ->
+      rejected_read i init es z a own ret K N size).
+  { intros tau d answer events last Later Early Walk Back.
+    destruct (Restore d answer Early) as (price & clock & result & Large & Error & Route).
     set (cb := fun v => prepared_exit n (CReturn v)).
     set (leave := fun v => Leave (ret (CReturn v))).
     set (origin := (tau,ends cb F (State M d) answer)).
@@ -446,15 +537,32 @@ Proof.
     exists (prefix ++ events ++ out),y,post,tau,live,clock,result.
     split;[now rewrite Cut,Parts,app_assoc|].
     split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
-    split;[rewrite length_app;lia|]. split;[lia|]. exact (conj There (conj Done Error)).
-  - right. destruct (to_next_call _ _ _ Walk _ _ _ _ Rest Here Call)
-      as (y & post & Parts & Skip & Rem & There).
-    exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,ty,n,f,w,sign,t,ds,limits,G,r,St,d.
-    split;[now rewrite Cut,Parts,app_assoc|].
-    split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
-    split;[exact Low|]. split;[lia|]. split;[exact Model|].
-    split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
-    split;[exact Ty|]. split;[exact Empty|].
-    exact (conj Width (conj Poly (conj Below (conj There (conj Back
-      (expression_builder _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Below Model Ty)))))).
+    split;[rewrite length_app;lia|]. split;[lia|]. exact (conj There (conj Done Error)). }
+  destruct (read_miss_on_client i picks own held M (S (S c)) a term ty n f key F t w sign ds limits G r St
+    Ow Fit Model Norm (proj2 Valid) Ty (proj1 Valid) At)
+    as [(tau & d & answer & events & last & Later & Early & Walk & Back & _)|
+        (Width & Poly & d & tau & steps & events & last & Later & Below & Walk & _ & _ & Back)].
+  - left. exact (Exit tau d answer events last ltac:(lia) Early Walk Back).
+  - destruct (expression_builder M a d ds limits G r St ty w sign (Normalize.read w sign t) 0 [] 0 Below Model Ty)
+      as [Active Read].
+    destruct (expression_operand i tau own last F M a term ty n f key d w sign (Normalize.read w sign t)
+      ds limits G r St Ow Fit Active Read Width Poly Back)
+      as [(rho & tick & e & trail & out & Late & Error & Drop & Done)|
+          (rho & tick & trail & out & Late & More & Done)].
+    + left. exact (Exit rho tick (Thrown e) (events ++ trail) out ltac:(lia) Error
+        (walks_together _ _ _ Walk _ _ Drop) Done).
+    + right. destruct (to_next_call _ _ _ Walk _ _ _ _ Rest Here Call)
+        as (y & post & Parts & Skip & Rem & There).
+      destruct (to_next_call _ _ _ More _ _ _ _ Rem There Call)
+        as (call & tail & Suffix & Steps & End & AtCall).
+      exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,ty,n,f,w,sign,t,ds,limits,G,r,St,d.
+      split;[now rewrite Cut,Parts,app_assoc|].
+      split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
+      split;[exact Low|]. split;[lia|]. split;[exact Model|].
+      split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
+      split;[exact Ty|]. split;[exact Empty|]. split;[exact Width|]. split;[exact Poly|].
+      split;[exact Below|]. split;[exact There|]. split;[exact Back|].
+      split;[exact Active|]. split;[exact Read|].
+      exists trail,call,tail,rho,tick,out.
+      exact (conj Suffix (conj Steps (conj End (conj More (conj AtCall (conj Late Done)))))).
 Qed.
