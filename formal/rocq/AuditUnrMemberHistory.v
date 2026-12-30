@@ -1,0 +1,8 @@
+From CppL Require NativeUnrMemberHistory.
+Print Assumptions NativeUnrMemberHistory.member_source
+  NativeUnrMemberHistory.run_member
+  NativeUnrMemberHistory.origin_trans
+  NativeUnrMemberHistory.origin_passes
+  NativeUnrMemberHistory.next_member
+  NativeUnrMemberHistory.members_preserve
+  NativeUnrMemberHistory.members_preserve_claims.
