@@ -1443,7 +1443,9 @@ Lemma progress_or : forall i init es z,
   (exists t, Normalize.read w s t = poly) -> route = first_route poly d ->
   amount = operand_amount route w (first_coefficient poly) ->
   gathered_at a M w s poly 1 [(0,Linear.centered w (first_coefficient poly))] ->
-  forall (done : Prop) finish, (forall ps, next_factor i init es z a own M n F w s poly 1 1 [(0,amount)]
+  forall (done : Prop) finish, (forall ps,
+    ps = term_locations d 2 (List.length (skipn 2 (fst poly))) ->
+    next_factor i init es z a own M n F w s poly 1 1 [(0,amount)]
     term ty f key d ps (S c) -> done \/ finish term ty f key d s ps) ->
   cache_exit i init es z state tau own M n a term ty f key d F w s poly route c amount ->
   done \/ progress_with finish i init es z state a own M n F w poly route c amount.
@@ -1467,7 +1469,7 @@ Proof.
   unfold coefficient_exit in Continue. rewrite Paid in Continue.
   destruct Continue as (pre & data & suffix & site & h & Cut & Beg & Rem & At & Source).
   enough (H : next_factor i init es z a own M n F w s poly 1 1 [(0,amount)] term ty f key d ps (S c)).
-  { destruct (Complete ps H) as [Done|Later];[now left|right].
+  { destruct (Complete ps Tail H) as [Done|Later];[now left|right].
     split;[exact Single|]. intros q qs Same _. injection Same as <- <-.
     exists term,ty,f,key,d,s.
     split;[reflexivity|]. split;[exact Tail|]. split;[exact Frame|]. split;[exact Input|].
@@ -1500,7 +1502,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Norm Low Away Ty Valid Read Route Cost Progress finish Complete Next.
   destruct (progress_or i init es z Ready Ow Fit Earlier Prior state a tau own M n term ty f key d F w s poly
     route c amount dest End Frame Input Norm Low Away Ty Valid Read Route Cost Progress
-    False finish (fun ps H => or_intror (Complete ps H)) Next) as [Bad|Done];[contradiction|exact Done].
+    False finish (fun ps _ H => or_intror (Complete ps H)) Next) as [Bad|Done];[contradiction|exact Done].
 Qed.
 
 Lemma first_progress : forall i init es z,
