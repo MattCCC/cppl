@@ -3,4 +3,5 @@ Print Assumptions NativeUnrTableFactorLoop.routed_choice
   NativeUnrTableFactorLoop.loop_coefficient
   NativeUnrTableFactorLoop.coefficient_in_run
   NativeUnrTableFactorLoop.exact_loop_exit
+  NativeUnrTableFactorLoop.loop_both
   NativeUnrTableFactorLoop.loop_in_run.

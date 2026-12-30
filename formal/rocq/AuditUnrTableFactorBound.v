@@ -1,3 +1,6 @@
 From CppL Require NativeUnrTableFactorBound.
 Print Assumptions NativeUnrTableFactorBound.start_bound
-  NativeUnrTableFactorBound.register_bound_in_run.
+  NativeUnrTableFactorBound.register_bound_in_run
+  NativeUnrTableFactorBound.rejoin_factor
+  NativeUnrTableFactorBound.return_indexed
+  NativeUnrTableFactorBound.resume_unbounded.

@@ -42,6 +42,41 @@ From CppL Require Import NativeUnrTableBuildFactor NativeUnrTableBuildFactorCall
   NativeUnrTableClientCalls NativeUnrTableRegistrationConstrain NativeUnrTableSubtractResult.
 From CppL Require NativeCxxOrderBridge NativeKernelLinearSteps NativeUnrTableCallbacks NativeUnrTablePathValue.
 
+Lemma direct_path : forall i tau own held a ty q n f idx b sf cv result yes no M d K w s parts ix,
+  let arg := borrowed ty q in
+  let cont := after_selected a arg n f final_index idx in
+  let ret := index_exit Return n in
+  let cmd := select_code a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
+    (at_cell b) (at_cell sf) variable_kind None cv result yes no
+    (fun env => run_statement variable_kind None env SSkip cont) (fun v => Leave (Leave (ret v))) in
+  let done := fun v => Leave (Leave (ret (CReturn v))) in
+  NativeCxxValue.path q <> [] ->
+  fetch M (at_cell b) = Some (enc_of_term (Normalize.rfactors w s parts)) ->
+  fetch M q = Some (factor_vector parts) -> fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
+  fetch M ty = Some (type_value w s) ->
+  parts <> [] -> fits_size (List.length parts) -> every NativeKernelTrees.term_fits parts ->
+  branch w s parts = Direct ->
+  client_at i (at_host i tau own held cmd K) (tau,Running cmd K (State M d)) ->
+  exists h events saved,
+    let target := done (as_index ix) in
+    client_at i (at_host i tau own saved target K) (tau,Running target K (State M h)) /\
+    (forall pi, course drawing reply event count (stepping i) pi
+      (tau,Running cmd K (State M d)) events (tau,Running target K (State M h))) /\
+    walk NativeUnrBufferEndpoint.point event non_table_step
+      (at_host i tau own held cmd K) events (at_host i tau own saved target K).
+Proof.
+  intros * Path Term Facts Index Fit TypeAt Nonempty Size Good DirectCase At.
+  assert (Open : NativeUnrBufferHost.whole own q = false).
+  { unfold NativeUnrBufferHost.whole. destruct (NativeCxxValue.path q);[contradiction|now rewrite andb_false_r]. }
+  destruct (NativeUnrTableVariableSelect.direct_selection a ty q n f idx b sf Return cv result yes no
+    M d K w s parts ix (running_below _ _ _ _ _ _ _ _ At) Term Facts Index TypeAt
+    Fit Nonempty Size Good DirectCase) as (h & Read).
+  destruct (NativeUnrTableRegistrationClient.read_factors _ _ _ _ _ _ _ Read i tau own held At)
+    as (events & saved & _ & Last & Course & Walk & _).
+  unfold NativeUnrTableRegistrationClient.physical in Walk. rewrite Open in Walk.
+  exists h,events,saved. exact (conj Last (conj Course Walk)).
+Qed.
+
 Lemma direct_in_run : forall i init es z tau own a ty q n f idx b sf cv result yes no M d K w s parts dest,
   let arg := borrowed ty q in
   let cont := after_selected a arg n f final_index idx in
@@ -63,14 +98,9 @@ Proof.
   intros * End Path Term Facts Index TypeAt Nonempty Size Good DirectCase
     (pre & [data point] & post & out & held & Cut & Beg & Tail & Here & At).
   cbn [snd] in Here. subst point.
-  assert (Open : NativeUnrBufferHost.whole own q = false).
-  { unfold NativeUnrBufferHost.whole. destruct (NativeCxxValue.path q);[contradiction|now rewrite andb_false_r]. }
-  destruct (NativeUnrTableVariableSelect.direct_selection a ty q n f idx b sf Return cv result yes no
-    M d K w s parts 0 (running_below _ _ _ _ _ _ _ _ At) Term Facts Index TypeAt
-    ltac:(unfold fits_index;lia) Nonempty Size Good DirectCase) as (h & Read).
-  destruct (NativeUnrTableRegistrationClient.read_factors _ _ _ _ _ _ _ Read i tau own held At)
-    as (events & saved & _ & Last & _ & Walk & _).
-  unfold NativeUnrTableRegistrationClient.physical in Walk. rewrite Open in Walk.
+  destruct (direct_path i tau own held a ty q n f idx b sf cv result yes no M d K w s parts 0
+    Path Term Facts Index ltac:(unfold fits_index;lia) TypeAt Nonempty Size Good DirectCase At)
+    as (h & events & saved & Last & _ & Walk).
   destruct (client_prefix _ _ _ Walk data out post z dest Tail End)
     as (final & suffix & Parts & Steps & Rest).
   eexists h,(pre ++ events),_,suffix,out,saved.

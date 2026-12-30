@@ -126,7 +126,7 @@ Proof.
   apply length_zero_iff_nil in Len. subst extra. inversion End. unfold finish. congruence.
 Qed.
 
-Lemma variable_endpoint : forall i pi sigma own h k K M n a ty q ds L G budget St w s fs
+Lemma indexed_endpoint : forall index i pi sigma own h k K M n a ty q ds L G budget St w s fs
     rho x N b prefix depth u r,
   let cmd := borrow_call a ty q k in let site := (sigma,Running cmd K (State M n)) in
   let here := under_caller k K (rho,x) in let E := replying (environment i) pi in
@@ -134,11 +134,11 @@ Lemma variable_endpoint : forall i pi sigma own h k K M n a ty q ds L G budget S
   NativeKernelLinear.builder_at M a ds L G budget St ->
   fetch M ty = Some (type_value w s) -> fetch M q = Some (factor_vector fs) ->
   source i pi site prefix here -> scope_on n (snd here) ->
-  passage E [] x (Stopped (Returned (State N b) (as_index 0))) ->
+  passage E [] x (Stopped (Returned (State N b) (as_index index))) ->
   kernel (NativeUnrRun.choosing_as E) 443
     [RLoc (at_cell a);RLoc ty;RLoc q] depth (State M n) = Some (bare_return u r) ->
   (exists cell, memory u = update a cell M) ->
-  exists v, r = Normal v /\ k v = k (as_index 0) /\ u = State N b.
+  exists v, r = Normal v /\ k v = k (as_index index) /\ u = State N b.
 Proof.
   intros * Ow At Model Ty Arg Pre Scope Exit Full Changed.
   destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & g & Led & _).
@@ -158,28 +158,92 @@ Proof.
     destruct r;exact Old. }
   destruct (leads_course i pi _ _ _ (passage_source E _ _ _ Exit) rho) as (trail & theta & Done & _).
   pose proof (scoped_exit i pi sigma 443 [RLoc (at_cell a);RLoc ty;RLoc q] k K (State M n)
-    prefix rho x n g body picks u r trail theta (State N b) (Normal (as_index 0))
+    prefix rho x n g body picks u r trail theta (State N b) (Normal (as_index index))
     Ow Led Pre Scope Resume Gone Done) as Same.
   destruct r as [v|e];[exists v|discriminate].
   injection Same as _ Call Eq. exact (conj eq_refl (conj Call Eq)).
+Qed.
+
+Lemma variable_endpoint : forall i pi sigma own h k K M n a ty q ds L G budget St w s fs
+    rho x N b prefix depth u r,
+  let cmd := borrow_call a ty q k in let site := (sigma,Running cmd K (State M n)) in
+  let here := under_caller k K (rho,x) in let E := replying (environment i) pi in
+  owed i -> client_at i (at_host i sigma own h cmd K) site ->
+  NativeKernelLinear.builder_at M a ds L G budget St ->
+  fetch M ty = Some (type_value w s) -> fetch M q = Some (factor_vector fs) ->
+  source i pi site prefix here -> scope_on n (snd here) ->
+  passage E [] x (Stopped (Returned (State N b) (as_index 0))) ->
+  kernel (NativeUnrRun.choosing_as E) 443
+    [RLoc (at_cell a);RLoc ty;RLoc q] depth (State M n) = Some (bare_return u r) ->
+  (exists cell, memory u = update a cell M) ->
+  exists v, r = Normal v /\ k v = k (as_index 0) /\ u = State N b.
+Proof. exact (indexed_endpoint 0). Qed.
+
+Lemma indexed_factor_injective : forall index, fits_index index -> forall env ret d w j route t b v,
+  let k := factor_callback env ret d w j route in
+  k (RVal (VExp t (RClass C_CoreError) b v)) = k (as_index index) ->
+  b = true /\ v = V_index index.
+Proof.
+  intros index Size. intros * Eq.
+  unfold as_index in Eq. rewrite (NativeKernelLinearMembers.convert_index _ Size) in Eq.
+  apply (f_equal (fun c => match c with Begin val _ => val | _ => VUnit end)) in Eq.
+  destruct route;change (VExp t (RClass C_CoreError) b v =
+    VExp (RInt (KU 32)) (RClass C_CoreError) true (V_index index)) in Eq;
+    injection Eq as _ -> ->;split;reflexivity.
 Qed.
 
 Lemma factor_injective : forall env ret d w j route t b v,
   let k := factor_callback env ret d w j route in
   k (RVal (VExp t (RClass C_CoreError) b v)) = k (as_index 0) ->
   b = true /\ v = V_index 0.
-Proof.
-  intros * Eq.
-  apply (f_equal (fun c => match c with Begin val _ => val | _ => VUnit end)) in Eq.
-  destruct route;change (VExp t (RClass C_CoreError) b v =
-    VExp (RInt (KU 32)) (RClass C_CoreError) true (V_index 0)) in Eq;
-    injection Eq as _ -> ->;split;reflexivity.
-Qed.
+Proof. exact (indexed_factor_injective 0 ltac:(unfold fits_index;cbn;lia)). Qed.
 
-Definition variable_state a ds L G budget St w s fs N :=
+Definition variable_state_at index a ds L G budget St w s fs N :=
   exists U, NativeKernelLinear.builder_at N a ds L G budget U /\
     NativeKernelLinear.eventually (fun n =>
-      Linear.variable (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds) G (S (max_term_depth L)) n St w s fs) (U,0).
+      Linear.variable (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds) G (S (max_term_depth L)) n St w s fs) (U,index).
+
+Definition variable_state a ds L G budget St w s fs N := variable_state_at 0 a ds L G budget St w s fs N.
+
+Lemma at_index_exit : forall index i pi sigma own h k K M n a ty q ds L G budget St w s fs
+    rho x N b prefix,
+  let cmd := borrow_call a ty q k in let site := (sigma,Running cmd K (State M n)) in
+  let here := under_caller k K (rho,x) in let E := replying (environment i) pi in
+  owed i -> client_at i (at_host i sigma own h cmd K) site ->
+  NativeKernelLinear.builder_at M a ds L G budget St ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  fetch M q = Some (factor_vector fs) -> root q <> a -> fs <> [] ->
+  fits_size (List.length fs) -> every NativeKernelTrees.term_fits fs ->
+  (forall t ok v, k (RVal (VExp t (RClass C_CoreError) ok v)) = k (as_index index) ->
+     ok = true /\ v = V_index index) ->
+  source i pi site prefix here -> scope_on n (snd here) ->
+  passage E [] x (Stopped (Returned (State N b) (as_index index))) ->
+  NativeKernelLinearMembers.moved a M N /\ variable_state_at index a ds L G budget St w s fs N.
+Proof.
+  intros * Ow At Model Ty Away Valid Arg Other Nonempty Size Good Inject Pre Scope Exit.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Earlier.
+  pose proof (NativeKernelLinearLevels.variable_at ds L G (NativeUnrRun.choosing_as E)
+    NativeKernelCheckRefinement.type_of_ok NativeKernelCheckRefinement.normalizer budget
+    M n a St (RLoc ty) (RLoc q) w s fs Low Earlier Model Ty Away Valid
+    (or_introl Arg) Other Nonempty Size Good) as Method.
+  pose proof (indexed_endpoint index i pi sigma own h k K M n a ty q ds L G budget St w s fs
+    rho x N b prefix) as Endpoint.
+  destruct Method as ([[P f] v|[P f] e| |] & (depth & Stop) & Post);try contradiction.
+  - destruct Post as (cell & Changed & _ & Result).
+    destruct (Endpoint depth (State P f) (Normal v) Ow At Model Ty Arg Pre Scope Exit
+      (Stop depth (le_n depth)) (ex_intro _ cell Changed)) as (actualV & Eq & Equal & Same).
+    injection Eq as <-. injection Same as -> ->.
+    destruct Result as [(val & U & -> & After & ix & -> & Compute)|(err & -> & _)].
+    + destruct (Inject _ _ _ Equal) as [_ Index].
+      injection Index as Eq. apply (Nat2Z.inj ix index) in Eq. subst ix.
+      split;[now exists cell|]. exists U. exact (conj After Compute).
+    + discriminate (proj1 (Inject _ _ _ Equal)).
+  - destruct Post as (cell & Changed & _).
+    destruct (Endpoint depth (State P f) (Thrown e) Ow At Model Ty Arg Pre Scope Exit
+      (Stop depth (le_n depth)) (ex_intro _ cell Changed)) as (v & Bad & _). discriminate.
+Qed.
 
 Lemma at_variable_exit : forall i pi sigma own h k K M n a ty q ds L G budget St w s fs
     rho x N b prefix,
@@ -195,33 +259,9 @@ Lemma at_variable_exit : forall i pi sigma own h k K M n a ty q ds L G budget St
   source i pi site prefix here -> scope_on n (snd here) ->
   passage E [] x (Stopped (Returned (State N b) (as_index 0))) ->
   NativeKernelLinearMembers.moved a M N /\ variable_state a ds L G budget St w s fs N.
-Proof.
-  intros * Ow At Model Ty Away Valid Arg Other Nonempty Size Good Inject Pre Scope Exit.
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Obj].
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Earlier.
-  pose proof (NativeKernelLinearLevels.variable_at ds L G (NativeUnrRun.choosing_as E)
-    NativeKernelCheckRefinement.type_of_ok NativeKernelCheckRefinement.normalizer budget
-    M n a St (RLoc ty) (RLoc q) w s fs Low Earlier Model Ty Away Valid
-    (or_introl Arg) Other Nonempty Size Good) as Method.
-  pose proof (variable_endpoint i pi sigma own h k K M n a ty q ds L G budget St w s fs
-    rho x N b prefix) as Endpoint.
-  destruct Method as ([[P f] v|[P f] e| |] & (depth & Stop) & Post);try contradiction.
-  - destruct Post as (cell & Changed & _ & Result).
-    destruct (Endpoint depth (State P f) (Normal v) Ow At Model Ty Arg Pre Scope Exit
-      (Stop depth (le_n depth)) (ex_intro _ cell Changed)) as (actualV & Eq & Equal & Same).
-    injection Eq as <-. injection Same as -> ->.
-    destruct Result as [(val & U & -> & After & ix & -> & Compute)|(err & -> & _)].
-    + destruct (Inject _ _ _ Equal) as [_ Index].
-      injection Index as Eq. apply (Nat2Z.inj ix 0) in Eq. subst ix.
-      split;[now exists cell|]. exists U. exact (conj After Compute).
-    + discriminate (proj1 (Inject _ _ _ Equal)).
-  - destruct Post as (cell & Changed & _).
-    destruct (Endpoint depth (State P f) (Thrown e) Ow At Model Ty Arg Pre Scope Exit
-      (Stop depth (le_n depth)) (ex_intro _ cell Changed)) as (v & Bad & _). discriminate.
-Qed.
+Proof. exact (at_index_exit 0). Qed.
 
-Definition live_index i init (es : list event) k K n N b :=
+Definition live_index_at index i init (es : list event) k K n N b :=
   exists prefix entry out tau own h op J P,
     let X := Running op J (State P b) in
     let A0 := J ++ Caller k :: K in let p := at_host i tau own h op A0 in
@@ -230,7 +270,31 @@ Definition live_index i init (es : list event) k K n N b :=
     client_at i p (tau,Running op A0 (State P b)) /\
     NativeUnrBufferHost.outside NativeUnrBufferJoin.join (snd (snd p)) = true /\
     S n < b /\ scope_on n (Running op A0 (State P b)) /\
-    (forall E, passage E [] X (Stopped (Returned (State N b) (as_index 0)))).
+    (forall E, passage E [] X (Stopped (Returned (State N b) (as_index index)))).
+
+Definition live_index i init es k K n N b := live_index_at 0 i init es k K n N b.
+
+Lemma record_index_at : forall index i init es z a tau own k K n f idx b sf x y t cell R r V d,
+  let N := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
+  let F := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
+  let ret := fun v => Leave (Leave (index_exit Return n (CReturn v))) in
+  a < n -> NativeKernelLinear.level_at R a r ->
+  assign false R (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some V ->
+  past_result i init es z tau own ret F (State N d) (Normal (as_index index)) ->
+  live_index_at index i init es k K n V d.
+Proof.
+  intros * Low Level Put (pre & entry & suffix & out & saved & Cut & Start & Rem & Here & At).
+  set (J := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: short_stack n []).
+  exists pre,entry,out,tau,own,saved,(ret (as_index index)),J,N.
+  split;[rewrite Cut,length_app;lia|]. split;[exact Start|]. split;[exact Here|]. split;[exact At|].
+  split;[reflexivity|]. split.
+  - pose proof (running_below i tau own saved (ret (as_index index)) F N d At) as Small.
+    unfold N in Small. do 4 apply NativeKernelOrderedTableInsert.below_tail in Small.
+    exact (Small (S n) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)).
+  - split;[do 4 right;now left|]. intro E.
+    exact (NativeUnrTableVariableLayout.returned_locals E a R n r V f t idx y b x sf cell d (as_index index)
+      Low Level Put).
+Qed.
 
 Lemma record_index : forall i init es z a tau own k K n f idx b sf x y t cell R r V d,
   let N := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
@@ -240,18 +304,37 @@ Lemma record_index : forall i init es z a tau own k K n f idx b sf x y t cell R 
   assign false R (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some V ->
   past_result i init es z tau own ret F (State N d) (Normal (as_index 0)) ->
   live_index i init es k K n V d.
+Proof. exact (record_index_at 0). Qed.
+
+Lemma indexed_in_run : forall index i init es,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall pre x armed site sigma own h k K M n a ty q ds L G budget St w s fs N b,
+  let cmd := borrow_call a ty q k in let first := at_host i sigma own h cmd K in
+  List.length pre <= List.length es -> runs (initial i init) pre x ->
+  snd x = (A.outside armed site first,0) ->
+  client_at i first (sigma,Running cmd K (State M n)) ->
+  NativeKernelLinear.builder_at M a ds L G budget St ->
+  fetch M ty = Some (type_value w s) -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  fetch M q = Some (factor_vector fs) -> root q <> a -> fs <> [] ->
+  fits_size (List.length fs) -> every NativeKernelTrees.term_fits fs ->
+  (forall t ok v, k (RVal (VExp t (RClass C_CoreError) ok v)) = k (as_index index) ->
+     ok = true /\ v = V_index index) ->
+  live_index_at index i init es k K n N b ->
+  NativeKernelLinearMembers.moved a M N /\ variable_state_at index a ds L G budget St w s fs N.
 Proof.
-  intros * Low Level Put (pre & entry & suffix & out & saved & Cut & Start & Rem & Here & At).
-  set (J := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: short_stack n []).
-  exists pre,entry,out,tau,own,saved,(ret (as_index 0)),J,N.
-  split;[rewrite Cut,length_app;lia|]. split;[exact Start|]. split;[exact Here|]. split;[exact At|].
-  split;[reflexivity|]. split.
-  - pose proof (running_below i tau own saved (ret (as_index 0)) F N d At) as Small.
-    unfold N in Small. do 4 apply NativeKernelOrderedTableInsert.below_tail in Small.
-    exact (Small (S n) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)).
-  - split;[do 4 right;now left|]. intro E.
-    exact (NativeUnrTableVariableLayout.returned_locals E a R n r V f t idx y b x sf cell d (as_index 0)
-      Low Level Put).
+  intros * Ready Ow Fit Earlier. intros * Small Start Here At Model Ty Away Valid Arg Other Nonempty Size Good Inject
+    (post & y & out & rho & held & mem & op & J & P & Bound & Last & End & Now & Out & Time & Scope & Passage).
+  set (F := J ++ Caller k :: K) in *.
+  set (final := at_host i rho held mem op F) in *.
+  assert (View : B.observes i first (sigma,Running cmd K (State M n))).
+  { exact (conj eq_refl (conj Ow (conj Fit (conj (proj1 At) (proj1 (proj2 At)))))). }
+  assert (Next : B.observes i final (rho,Running op F (State P b))).
+  { exact (conj eq_refl (conj Ow (conj Fit (conj (proj1 Now) (proj1 (proj2 Now)))))). }
+  destruct (ordered_clients _ _ _ Ready Ow Fit Earlier pre x post y armed site first out final _ _
+    Start Last Small Bound Here End eq_refl Out View Next ltac:(change (n < b);lia)) as (pi & events & Path).
+  exact (at_index_exit index i pi sigma own h k K M n a ty q ds L G budget St w s fs rho
+    (Running op J (State P b)) N b events Ow At Model Ty Away Valid Arg Other Nonempty Size Good Inject
+    Path Scope (Passage _)).
 Qed.
 
 Lemma variable_in_run : forall i init es,
@@ -269,21 +352,7 @@ Lemma variable_in_run : forall i init es,
      ok = true /\ v = V_index 0) ->
   live_index i init es k K n N b ->
   NativeKernelLinearMembers.moved a M N /\ variable_state a ds L G budget St w s fs N.
-Proof.
-  intros * Ready Ow Fit Earlier. intros * Small Start Here At Model Ty Away Valid Arg Other Nonempty Size Good Inject
-    (post & y & out & rho & held & mem & op & J & P & Bound & Last & End & Now & Out & Time & Scope & Passage).
-  set (F := J ++ Caller k :: K) in *.
-  set (final := at_host i rho held mem op F) in *.
-  assert (View : B.observes i first (sigma,Running cmd K (State M n))).
-  { exact (conj eq_refl (conj Ow (conj Fit (conj (proj1 At) (proj1 (proj2 At)))))). }
-  assert (Next : B.observes i final (rho,Running op F (State P b))).
-  { exact (conj eq_refl (conj Ow (conj Fit (conj (proj1 Now) (proj1 (proj2 Now)))))). }
-  destruct (ordered_clients _ _ _ Ready Ow Fit Earlier pre x post y armed site first out final _ _
-    Start Last Small Bound Here End eq_refl Out View Next ltac:(change (n < b);lia)) as (pi & events & Path).
-  exact (at_variable_exit i pi sigma own h k K M n a ty q ds L G budget St w s fs rho
-    (Running op J (State P b)) N b events Ow At Model Ty Away Valid Arg Other Nonempty Size Good Inject
-    Path Scope (Passage _)).
-Qed.
+Proof. exact (indexed_in_run 0). Qed.
 
 From CppL Require Import NativeUnrTablePathCoverage NativeUnrTableBuildReturn.
 
