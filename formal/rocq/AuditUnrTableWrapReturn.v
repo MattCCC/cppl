@@ -7,5 +7,11 @@ Print Assumptions NativeUnrTableWrapReturn.return_in_run
   NativeUnrTableWrapReturn.range_return
   NativeUnrTableWrapReturn.constrain_range
   NativeUnrTableWrapReturn.bound_range
+  NativeUnrTableWrapReturn.scan_wrap_from
   NativeUnrTableWrapReturn.scan_wrap
+  NativeUnrTableWrapReturn.registered_with_room
+  NativeUnrTableWrapReturn.save_wrapped
+  NativeUnrTableWrapReturn.exit_from_bound
+  NativeUnrTableWrapReturn.range_exit
+  NativeUnrTableWrapReturn.scan_exit
   NativeUnrTableWrapReturn.selection_registered.

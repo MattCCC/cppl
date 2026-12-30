@@ -86,7 +86,7 @@ Proof.
     (fun t => first_key t amount) Source).
 Qed.
 
-Definition wrap_request i init es z a own M n term ty f key d F w s poly amount :=
+Definition wrap_request_by (keep : Linear.state -> Prop) i init es z a own M n term ty f key d F w s poly amount :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let ret := after_range env (prepared_exit n) d in
   let ps := [(0,amount)] in let x := Linear.centered w (snd poly) in
@@ -106,22 +106,26 @@ Definition wrap_request i init es z a own M n term ty f key d F w s poly amount 
     NativeKernelLinearMembers.moved a P N /\
     NativeKernelLinear.builder_at N a ds limits G (Nat.pred fuel_bound)
       (with_wrap St w s v (Linear.mkE ps x)) /\
-    stored_terms (fst data) (S d) ps.
+    stored_terms (fst data) (S d) ps /\ keep St.
 
-Lemma register_in_run : forall i init es z,
+Definition wrap_request := wrap_request_by (fun _ => True).
+
+Lemma register_from : forall (keep : Linear.state -> Prop) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a own M n term ty f key d F w s poly amount rho held mem op J,
   calling (snd z) = Some (at_host i rho held mem op J) ->
   a < d -> NativeCxxLogic.below d M -> fetch M ty = Some (type_value w s) -> root ty <> a ->
-  Syntax.int_ty_ok w s = true -> w <> 0 -> registered_factor a M ->
+  Syntax.int_ty_ok w s = true -> w <> 0 -> (exists ds limits G St,
+    NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) St /\
+    0 < List.length (Linear.svars St) /\ keep St) ->
   NativeUnrTableFreshTerms.normalized_slot f M ->
   wrap_returned i init es z a own M n term ty f key d F w s poly amount ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  wrap_request i init es z a own M n term ty f key d F w s poly amount.
+  wrap_request_by keep i init es z a own M n term ty f key d F w s poly amount.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Low Small Ty Other OK Nonzero
-    (ds & limits & G & St & Builder & Index) (v & Fits & Norm)
+    (ds & limits & G & St & Builder & Index & CarrySt) (v & Fits & Norm)
     (tau & b & lo & hi & pre & data & site & suffix & saved & Cut & Beg & Tail & At & Fresh & Lo & Hi & Table).
   set (env := prepared_env a term ty n f key) in *.
   set (K := expression_stack d F) in *.
@@ -191,7 +195,25 @@ Proof.
   - right. right. right. exists tau,b,lo,hi,prefix,r,site,e,rest,live,(S endc),N,ds,limits,G,St,v.
     split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Seen|].
     split;[exact Fresh|]. split;[exact Index|]. split;[exact Valid|]. split;[exact Width|].
-    exact (conj Get (conj Move (conj Published Stored))).
+    exact (conj Get (conj Move (conj Published (conj Stored CarrySt)))).
+Qed.
+
+Lemma register_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a own M n term ty f key d F w s poly amount rho held mem op J,
+  calling (snd z) = Some (at_host i rho held mem op J) ->
+  a < d -> NativeCxxLogic.below d M -> fetch M ty = Some (type_value w s) -> root ty <> a ->
+  Syntax.int_ty_ok w s = true -> w <> 0 -> registered_factor a M ->
+  NativeUnrTableFreshTerms.normalized_slot f M ->
+  wrap_returned i init es z a own M n term ty f key d F w s poly amount ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  wrap_request i init es z a own M n term ty f key d F w s poly amount.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Small Ty Other OK Nonzero (ds & limits & G & St & Builder & Index).
+  refine (register_from (fun _ => True) _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F w s
+    poly amount rho held mem op J End Low Small Ty Other OK Nonzero _).
+  exists ds,limits,G,St. exact (conj Builder (conj Index I)).
 Qed.
 
 Lemma appended_in_run : forall i init es z,
@@ -244,7 +266,7 @@ Definition wrap_continues i b J K ret k :=
     (step_finish ret K (State N (S (S m))) (wrap_exception (actual i) m msg)).
 
 
-Definition wrap_received i init es z a own M n term ty f key d F w s poly amount :=
+Definition wrap_received_by (keep : Linear.state -> Prop) i init es z a own M n term ty f key d F w s poly amount :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let ret := after_range env (prepared_exit n) d in
   let ps := [(0,amount)] in let x := Linear.centered w (snd poly) in
@@ -267,22 +289,24 @@ Definition wrap_received i init es z a own M n term ty f key d F w s poly amount
       NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound)
         (with_wrap St w s v (Linear.mkE ps x)) /\
       stored_terms (fst data) (S d) ys /\
-      wrap_continues i b J K ret k.
+      wrap_continues i b J K ret k /\ keep St.
 
-Lemma wrap_reply : forall i init es z,
+Definition wrap_received := wrap_received_by (fun _ => True).
+
+Lemma wrap_reply_from : forall keep i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a own M n term ty f key d F w s poly amount dest,
   calling (snd z) = Some dest -> a < d ->
-  wrap_request i init es z a own M n term ty f key d F w s poly amount ->
-  wrap_received i init es z a own M n term ty f key d F w s poly amount.
+  wrap_request_by keep i init es z a own M n term ty f key d F w s poly amount ->
+  wrap_received_by keep i init es z a own M n term ty f key d F w s poly amount.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Low [Full|[Raised|Ask]].
   - now left.
   - right;now left.
   - right;right.
     destruct Ask as (tau & b & lo & hi & pre & data & site & e & rest & h & c & N & ds & limits &
-      G & St & v & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Get & Move & Published & Source).
+      G & St & v & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Get & Move & Published & Source & Held).
     set (env := prepared_env a term ty n f key) in *.
     set (K := expression_stack d F) in *.
     set (ret := after_range env (prepared_exit n) d) in *.
@@ -328,8 +352,17 @@ Proof.
     exists tau,b,lo,hi,prefix,data2,out,suffix,live,(S c),ds,limits,G,St,v,g,k.
     split;[exact Eq|]. split;[exact First|]. split;[exact Last|]. split;[exact Client|].
     split;[exact Fresh|]. split;[exact Index|]. split;[exact Valid|]. split;[exact Width|].
-    exact (conj Model (conj Table After)).
+    exact (conj Model (conj Table (conj After Held))).
 Qed.
+
+Lemma wrap_reply : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a own M n term ty f key d F w s poly amount dest,
+  calling (snd z) = Some dest -> a < d ->
+  wrap_request i init es z a own M n term ty f key d F w s poly amount ->
+  wrap_received i init es z a own M n term ty f key d F w s poly amount.
+Proof. exact (wrap_reply_from (fun _ => True)). Qed.
 
 Lemma declared_at : forall i init es z pre data site tau own h K k M d dest,
   let c := Begin (enc_expression [] 0) k in

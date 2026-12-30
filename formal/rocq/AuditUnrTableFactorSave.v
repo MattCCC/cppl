@@ -2,8 +2,10 @@ From CppL Require NativeUnrTableFactorSave.
 Print Assumptions NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.values_at_write
   NativeUnrTableFactorSave.cache_in_run
+  NativeUnrTableFactorSave.current_physical_save
   NativeUnrTableFactorSave.current_save
   NativeUnrTableFactorSave.release_read
+  NativeUnrTableFactorSave.save_stored_in_run
   NativeUnrTableFactorSave.save_in_run
   NativeUnrTableFactorSave.exit_in_run
   NativeUnrTableFactorSave.first_in_run
@@ -17,6 +19,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.follow_expressions
   NativeUnrTableFactorSave.follow_terms
   NativeUnrTableFactorSave.wrap_in_run
+  NativeUnrTableFactorSave.written_centered
   NativeUnrTableFactorSave.written_with
   NativeUnrTableFactorSave.written_selection
   NativeUnrTableFactorSave.selection_in_cache.

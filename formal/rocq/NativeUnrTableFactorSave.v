@@ -205,6 +205,41 @@ Proof.
       ret (Automatic d :: F) tag ys x r).
 Qed.
 
+Definition physical_expression R s idx ys x :=
+  fetch (memory s) (at_cell idx) = Some (enc_expression ys x) /\
+  exists q tag t, addresses R (terms idx) = Some q /\
+    table_in (memory (space R)) q tag t /\ holds_terms (memory (space R)) t ys.
+
+Lemma current_physical_save : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall s key d k ds limits G budget st w sign v ys x,
+  let cmd := save_call a key (S d) k in
+  runs (initial i init) es z -> declaration_path i init es z s a ->
+  physical_expression (fst (fst z)) s (S d) ys x ->
+  NativeKernelLinear.builder_at (memory s) a ds limits G budget st ->
+  NativeUnrTablePathCoverage.cache_room 0 st -> NativeKernelLinearValues.key_fits (w,sign,v) ->
+  fetch (memory s) (at_cell key) = Some (enc_typed w sign v) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd s \/ cache_write i init es z s a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Run Path Source Builder Room Valid Key.
+  destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Builder) as [cell Here].
+  assert (Life : builder_lifetime i init es z s a).
+  { apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
+  destruct (cache_at_builder launched_cache _ _ Ready Ow Fit _ _ _ _ Run Earlier Prior Life)
+    as [Known|Written];[|now right].
+  assert (History : cache_access i init (List.length es) (fst (fst z)) s a) by (left;left;now left).
+  apply (cache_from_access launched_cache _ _ _ Ready Ow Fit Earlier Prior) in History.
+  2: { exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
+  destruct (cached_table launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ History)
+    as (slot & tag & t & rs & g & Addr & Table & Values & Keys & Map).
+  destruct Source as (Read & q & tg & te & Terms & Physical & Held).
+  left;left;left. unfold cmd,save_call,local_attachment. intros. destruct s as [M c].
+  exact (AtValue _ _ _ _ a ds limits G budget st rs slot tag t w sign v key (S d) g x te ys 0 k q tg
+    Addr Terms Physical Builder Room ltac:(vm_compute;discriminate) Table Values Map Valid Key Read Held).
+Qed.
+
 Lemma current_save : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -218,15 +253,9 @@ Lemma current_save : forall i init es z a,
   row_origin i init (List.length es) (fst (fst z)) cmd s \/ cache_write i init es z s a.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Run Path Source Builder Room Valid Key.
-  destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Builder) as [cell Here].
-  assert (Life : builder_lifetime i init es z s a).
-  { apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
-    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
-  destruct (cache_at_builder launched_cache _ _ Ready Ow Fit _ _ _ _ Run Earlier Prior Life)
-    as [Known|Written];[|now right].
-  left. right. right. left. exists a,key,(S d),k,w,sign,v,ys,x,ds,limits,G,budget,st,0.
-  split;[reflexivity|]. split;[left;left;now left|]. split;[exact Source|].
-  split;[exact Builder|]. split;[exact Room|]. split;[vm_compute;discriminate|]. exact (conj Valid Key).
+  exact (current_physical_save _ _ _ _ _ Ready Ow Fit Earlier Prior s key d k ds limits G budget st
+    w sign v ys x Run Path (conj (proj1 Source) (expression_table launched_cache _ _ _ Ready Ow Fit Earlier Prior
+      _ _ _ _ _ Source)) Builder Room Valid Key).
 Qed.
 
 Definition read_exit i init es z a own n F M ys x :=
@@ -263,12 +292,58 @@ Proof.
   destruct r;[apply pass_leave|apply pass_drop];apply resting.
 Qed.
 
-Definition after_save i init es z a state own M term ty n f key d F w s poly ys x :=
+Definition after_save_at tag i init es z a state own M term ty n f key d F w s poly ys x :=
   let L := (d,Cell 0 (NativeUnrTablePathValue.read_object w s poly))::M in
   (cache_write i init es z state a /\
-   exists c, state = State (save_heap (S d) 1 ys x L) c) \/
+   exists c, state = State (save_heap (S d) tag ys x L) c) \/
   (read_exit i init es z a own n F M ys x /\
-   exists pre entry tau h c, cache_result i init es z a pre entry tau own h F d term ty n f key L 1 ys x c).
+   exists pre entry tau h c, cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c).
+
+Lemma save_stored_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall own M term ty n f key d F w sign poly tag ys x pre data suffix out tau h c rho held mem op J,
+  let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
+  let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
+  let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
+  let entry := (data,(A.outside false out first,0)) in
+  let P := expression_cells M d w sign poly tag ys x in
+  let dest := at_host i rho held mem op J in
+  calling (snd z) = Some dest -> declaration_path i init es z (src held mem) a ->
+  a < d -> fetch M ty = Some (type_value w sign) -> save_input a d key M w sign ->
+  es = pre ++ suffix -> runs (initial i init) pre entry -> runs entry suffix z ->
+  client_at i first (tau,Running cmd K (State P c)) ->
+  physical_expression (fst data) (State P c) (S d) ys x ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  after_save_at tag i init es z a (src held mem) own M term ty n f key d F w sign poly ys x.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty
+    (KeyLow & Below & ds & limits & G & U & t & Builder & Room & Valid & Key) Cut Beg Rem At Source.
+  pose proof (proj1 (expression_builder M a d ds limits G _ U ty w sign poly tag ys x Below Builder Ty)) as Model.
+  assert (Get : fetch P (at_cell key) = Some (enc_typed w sign t)).
+  { unfold P,expression_cells. rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
+    exact Key. }
+  destruct suffix as [|e rest].
+  - assert (Eq : z = entry) by (inversion Rem;reflexivity).
+    rewrite app_nil_r in Cut. subst pre z.
+    change (Some first = Some dest) in End. unfold first,dest in End.
+    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
+    rewrite View in Path |- *.
+    destruct (current_physical_save _ _ _ _ _ Ready Ow Fit Earlier Prior (State P c) key d k ds limits G _ U
+      w sign t ys x Beg Path Source Model Room Valid Get) as [Done|Changed].
+    + left. exact Done.
+    + right. left. split;[exact Changed|exists c;reflexivity].
+  - set (L := (d,Cell 0 (NativeUnrTablePathValue.read_object w sign poly))::M).
+    pose proof (cache_in_run i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty n f key
+      L tag ys x c ds limits G _ U w sign t End Cut Beg Rem eq_refl At Model Room Valid Get) as Served.
+    right. right. split.
+    + exact (release_read i init es z dest a pre entry tau own h F d term ty n f key _ M tag ys x c End Low
+        (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Served).
+    + exists pre,entry,tau,h,c. exact Served.
+Qed.
+
+Definition after_save := after_save_at 1.
 
 Lemma save_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -288,30 +363,10 @@ Lemma save_in_run : forall i init es z a,
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   after_save i init es z a (src held mem) own M term ty n f key d F w sign poly ys x.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty
-    (KeyLow & Below & ds & limits & G & U & t & Builder & Room & Valid & Key) Cut Beg Rem At Source.
-  pose proof (proj1 (expression_builder M a d ds limits G _ U ty w sign poly 1 ys x Below Builder Ty)) as Model.
-  assert (Get : fetch P (at_cell key) = Some (enc_typed w sign t)).
-  { unfold P,expression_cells. rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
-    exact Key. }
-  destruct suffix as [|e rest].
-  - assert (Eq : z = entry) by (inversion Rem;reflexivity).
-    rewrite app_nil_r in Cut. subst pre z.
-    change (Some first = Some dest) in End. unfold first,dest in End.
-    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
-    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
-    rewrite View in Path |- *.
-    destruct (current_save _ _ _ _ _ Ready Ow Fit Earlier Prior (State P c) key d k ds limits G _ U
-      w sign t ys x Beg Path Source Model Room Valid Get) as [Done|Changed].
-    + left. exact Done.
-    + right. left. split;[exact Changed|exists c;reflexivity].
-  - set (L := (d,Cell 0 (NativeUnrTablePathValue.read_object w sign poly))::M).
-    pose proof (cache_in_run i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty n f key
-      L 1 ys x c ds limits G _ U w sign t End Cut Beg Rem eq_refl At Model Room Valid Get) as Served.
-    right. right. split.
-    + exact (release_read i init es z dest a pre entry tau own h F d term ty n f key _ M 1 ys x c End Low
-        (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Served).
-    + exists pre,entry,tau,h,c. exact Served.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty Input Cut Beg Rem At Source.
+  exact (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F w sign poly 1
+    ys x pre data suffix out tau h c rho held mem op J End Path Low Ty Input Cut Beg Rem At
+    (conj (proj1 Source) (expression_table launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Source))).
 Qed.
 
 Local Abbreviation term_need := ([Row (RInt (KU 32)) (RInt (KI 128))]).
@@ -860,7 +915,7 @@ Definition cache_selection_with i init es z state a wrap tau own k K ty w s part
 Definition cache_selection i init es z state a :=
   cache_selection_with i init es z state a (wrap_item i init es z a).
 
-Lemma written_with : forall i init es z a,
+Lemma written_centered : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall tau own k K ty w s parts rho held mem op J,
@@ -869,7 +924,8 @@ Lemma written_with : forall i init es z a,
   (forall d j f U, access d j f U -> save_input a d j U w s) ->
   (forall U n term f key d F poly amount, access d key f U -> a < d -> root ty <> a ->
      fetch U ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
-     fits_wide amount -> wrap_item i init es z a own U n term ty f key d F w s poly amount ->
+     fits_wide amount -> (exists cf, amount = Linear.centered w cf) ->
+     wrap_item i init es z a own U n term ty f key d F w s poly amount ->
      row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
        wrap own U n term ty f key d F w s poly amount) ->
   selection_with access i init es z a tau own k K ty w s parts ->
@@ -914,9 +970,32 @@ Proof.
     destruct (serve (actual i) clock 0 term_need);[right;intros _ _ Bad;discriminate|].
     destruct (Finite eq_refl Width eq_refl) as [Raised|Item].
     { right. intros. now left. }
-    destruct (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide Item)
+    destruct (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide (ex_intro _ cf eq_refl) Item)
       as [Now|After];[now left|right;intros;now right].
   - right. now right.
+Qed.
+
+Lemma written_with : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall tau own k K ty w s parts rho held mem op J,
+  calling (snd z) = Some (at_host i rho held mem op J) -> declaration_path i init es z (src held mem) a ->
+  forall (access : nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) wrap,
+  (forall d j f U, access d j f U -> save_input a d j U w s) ->
+  (forall U n term f key d F poly amount, access d key f U -> a < d -> root ty <> a ->
+     fetch U ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
+     fits_wide amount -> wrap_item i init es z a own U n term ty f key d F w s poly amount ->
+     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+       wrap own U n term ty f key d F w s poly amount) ->
+  selection_with access i init es z a tau own k K ty w s parts ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  cache_selection_with i init es z (src held mem) a wrap tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path access wrap Input Resume.
+  refine (written_centered _ _ _ _ _ Ready Ow Fit Earlier Prior tau own k K ty w s parts rho held mem op J
+    End Path access wrap Input _).
+  intros U n term f key d F poly amount Grant Low Away Read Valid Width Wide _.
+  exact (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide).
 Qed.
 
 Lemma written_selection : forall i init es z a,
