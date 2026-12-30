@@ -53,13 +53,13 @@ Qed.
 Definition placed_rows (rs : list (nat * Z)) (j ix : nat) (z : Z) (answer : ending rv) :=
   match answer with Normal _ => insert_at j (ix,z) rs | Thrown _ => rs end.
 
-Lemma place_missing : forall E h cq t rs keys ix z ns full physical t' res p rank,
-  table_in (memory (blocks h)) cq 0 t ->
-  table_in (memory (blocks full)) cq 0 t' ->
+Lemma place_missing : forall E h cq t rs keys ix z ns full physical t' res p rank {tag : nat},
+  table_in (memory (blocks h)) cq tag t ->
+  table_in (memory (blocks full)) cq tag t' ->
   rows t = enc_terms rs -> (forall j hit, stands keys ix j hit -> hit = false /\ j = rank) ->
   ends_alike t' p physical res ->
   put_natural E T_terms ix (V_wide z) (fun a => HVal (emplaced (Some (at_cell a)) 0))
-    made_answer h cq 0 t keys ns full physical ->
+    made_answer h cq tag t keys ns full physical ->
   let c := next (client h) in
   ns = [Acquired c [Row (i_key T_terms) (i_value T_terms)]
     (serve E c 0 [Row (i_key T_terms) (i_value T_terms)])] /\
@@ -80,13 +80,13 @@ Proof.
     rewrite Added,Rows,NativeKernelLinear.insert_terms. reflexivity.
 Qed.
 
-Lemma reduced_append : forall E h cq t rs ix z ns full physical t' res p,
-  table_in (memory (blocks h)) cq 0 t ->
-  table_in (memory (blocks full)) cq 0 t' ->
+Lemma reduced_append : forall E h cq t rs ix z ns full physical t' res p {tag : nat},
+  table_in (memory (blocks h)) cq tag t ->
+  table_in (memory (blocks full)) cq tag t' ->
   rows t = enc_terms rs -> Forall (fun n => n < ix) (map fst rs) ->
   ends_alike t' p physical res ->
   put_natural E T_terms ix (V_wide z) (fun a => HVal (emplaced (Some (at_cell a)) 0))
-    made_answer h cq 0 t (map fst rs) ns full physical ->
+    made_answer h cq tag t (map fst rs) ns full physical ->
   let c := next (client h) in
   ns = [Acquired c [Row (i_key T_terms) (i_value T_terms)]
     (serve E c 0 [Row (i_key T_terms) (i_value T_terms)])] /\

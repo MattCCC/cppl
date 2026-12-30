@@ -1,4 +1,7 @@
 From CppL Require NativeUnrTableWrapRegistration.
-Print Assumptions NativeUnrTableWrapRegistration.wrap_link
+Print Assumptions NativeUnrTableWrapRegistration.first_key
+  NativeUnrTableWrapRegistration.wrap_link
   NativeUnrTableWrapRegistration.register_in_run
+  NativeUnrTableWrapRegistration.appended_in_run
+  NativeUnrTableWrapRegistration.wrap_reply
   NativeUnrTableWrapRegistration.selection_registered.
