@@ -43,22 +43,30 @@ Definition term_source a M (d : place) (r : nat * Z) :=
 Definition accumulated y start terms rs := exists out,
   checked_terms y terms start = Some out /\ tabulates rs out.
 
+Lemma sum_prefix_on : forall R, path_join R ->
+  forall i u sigma own K M a cq gq ret origin initial p d es fs before mid post,
+  R a cq before initial fs mid p -> requests fs = requests es ->
+  through_call i origin (table_reply i u) es d ->
+  term_ready_on R i u sigma own K M a cq gq ret d p mid post ->
+  term_ready_on R i u sigma own K M a cq gq ret origin initial before post.
+Proof.
+  intros R Join. intros * Path Cost Trace (more & events & h & f & full & t & keys & g & rs & r &
+    Table & Rows & Fit & Sorted & Result & Charge & Walk & Bill & Through & At).
+  exists (es ++ more),(fs ++ events),h,f,full,t,keys,g,rs,r.
+  split; [exact Table|]. split; [exact Rows|]. split; [exact Fit|]. split; [exact Sorted|].
+  split; [exact Result|]. split; [apply paid_tail; exact Charge|].
+  split; [exact (Join _ _ _ _ _ _ _ _ _ _ Path Walk)|].
+  split; [exact (charges_app _ _ _ _ Cost Bill)|]. split; [|exact At].
+  apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Through)]
+    |intros [Bad|Bad]; destruct r; discriminate].
+Qed.
+
 Lemma sum_prefix : forall i u sigma own K M a cq gq ret origin initial p d es fs before mid post,
   terms_run a cq before initial fs mid p -> requests fs = requests es ->
   through_call i origin (table_reply i u) es d ->
   term_ready i u sigma own K M a cq gq ret d p mid post ->
   term_ready i u sigma own K M a cq gq ret origin initial before post.
-Proof.
-  intros * Path Cost Trace (more & events & h & f & full & t & keys & g & rs & r &
-    Table & Rows & Fit & Sorted & Result & Charge & Walk & Bill & Through & At).
-  exists (es ++ more),(fs ++ events),h,f,full,t,keys,g,rs,r.
-  split; [exact Table|]. split; [exact Rows|]. split; [exact Fit|]. split; [exact Sorted|].
-  split; [exact Result|]. split; [apply paid_tail; exact Charge|].
-  split; [exact (terms_join _ _ _ _ _ _ _ _ _ _ Path Walk)|].
-  split; [exact (charges_app _ _ _ _ Cost Bill)|]. split; [|exact At].
-  apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Through)]
-    |intros [Bad|Bad]; destruct r; discriminate].
-Qed.
+Proof. exact (sum_prefix_on terms_run terms_join). Qed.
 
 Lemma sum_each : forall i u sigma own K pos ix c ty a sum this ct m y ret cq gq start,
   let env := sum_env pos ix c ty a sum this in
@@ -72,7 +80,7 @@ Lemma sum_each : forall i u sigma own K pos ix c ty a sum this ct m y ret cq gq 
   lookup a M = Some (table_cell g rs) -> tabulates rs acc -> checked_terms y prefix start = Some acc ->
   fetch M m = Some (V_wide y) -> Forall2 (term_source a M) ps rest ->
   client_at i initial origin ->
-  term_ready i u sigma own K M a cq gq ret origin initial full (accumulated y start (prefix ++ rest)).
+  term_ready_on coefficient_path i u sigma own K M a cq gq ret origin initial full (accumulated y start (prefix ++ rest)).
 Proof.
   intros i u sigma own K pos ix c ty a sum this ct m y ret cq gq start env body Other Y.
   induction rest as [|[v x] rest IH]; intros ps prefix h M n full t keys g rs acc cmd initial origin
@@ -82,7 +90,7 @@ Proof.
     split; [exact Table|]. split; [exact Rows|]. split; [exact Fit|]. split; [exact (proj1 Tab)|].
     split; [exists acc; exact (conj Prev Tab)|]. split; [intros e Bad; discriminate|].
     rewrite (NativeUnrTableSites.update_same _ _ _ At).
-    split; [apply terms_client; constructor|]. split; [reflexivity|]. split; [|exact Here].
+    split; [apply coefficient_client; constructor|]. split; [reflexivity|]. split; [|exact Here].
     apply keep_course; [constructor|intros [Bad|Bad]; discriminate].
   - inversion Donors as [|d r tail later First More]; subst ps r later.
     destruct First as (Apart & Read & V & X).
@@ -112,7 +120,7 @@ Proof.
       constructor; [|exact IH]. split; [exact Away|]. split; [|exact Bound].
       unfold N,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Get. }
     pose proof (NativeCxxHeapLogic.lookup_update_same a (table_cell g' ys) M _ At) as Cell.
-    eapply sum_prefix; [exact Walk|exact Bill|exact Through|].
+    eapply (sum_prefix_on coefficient_path coefficient_join); [exact Walk|exact Bill|exact Through|].
     specialize (IH tail (prefix ++ [(v,x)]) next N f saved t' keys' g' ys nowacc
       New Enc Valid Cell Sum Step Kept Live Back).
     rewrite <- app_assoc in IH. cbn [app] in IH.
@@ -195,7 +203,7 @@ Theorem checked_constraint : forall i u sigma own h K M n pos ix c ty a sum this
   root m <> a -> root q <> a -> fetch M m = Some (V_wide y) ->
   NativeKernelObjects.fits_wide y -> fetch M q = Some (enc_constraint row) ->
   constraint_fits row -> client_at i initial origin ->
-  term_ready i u sigma own K M a cq gq (follow_loop k scope ret) origin initial full
+  term_ready_on coefficient_path i u sigma own K M a cq gq (follow_loop k scope ret) origin initial full
     (accumulated y acc (terms row)).
 Proof.
   intros * Table Rows Fit At Tab Away Other Mul Y Ct (_ & Inputs & _) Here.
@@ -208,7 +216,7 @@ Proof.
     by (apply keep_course; [constructor|intros [Bad|Bad]; discriminate]).
   destruct (client_progress i origin [] u sigma own h cmd K M n (fun _ => stage) K (State M n)
     (Normal (RVal VUnit)) [] Before Here Read) as (es & fs & next & Free & FFree & Walk & Through & Back).
-  eapply sum_prefix; [exact (terms_client _ _ _ _ _ _ Walk)|exact (eq_trans FFree (eq_sym Free))|exact Through|].
+  eapply (sum_prefix_on coefficient_path coefficient_join); [exact (coefficient_client _ _ _ _ _ _ Walk)|exact (eq_trans FFree (eq_sym Free))|exact Through|].
   assert (Donors : Forall2 (term_source a M) ps (terms row)).
   { eapply (term_visits a M (constraint_terms q) cl (terms row) Other Live Get (terms row) 0 Inputs).
     intros; assumption. }

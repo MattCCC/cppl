@@ -3,7 +3,11 @@ Print Assumptions NativeUnrTableCombination.scale_term
   NativeUnrTableCombination.coefficient_heap
   NativeUnrTableCombination.retire_scaled
   NativeUnrTableCombination.fitted_coefficient
-  NativeUnrTableCombination.finish_term
-  NativeUnrTableCombination.checked_term
   NativeUnrTableCombination.terms_client
-  NativeUnrTableCombination.terms_join.
+  NativeUnrTableCombination.terms_join
+  NativeUnrTableCombination.coefficient_client
+  NativeUnrTableCombination.coefficient_join
+  NativeUnrTableCombination.coefficient_here
+  NativeUnrTableCombination.finish_term_on
+  NativeUnrTableCombination.finish_term
+  NativeUnrTableCombination.checked_term.

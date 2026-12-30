@@ -261,3 +261,114 @@ Proof.
   - now rewrite End.
   - split; reflexivity.
 Qed.
+
+From Stdlib Require Import String.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+From CppL Require Import NativeKernelInterface NativeUnrTableIndexGuard NativeUnrTableIteration
+  NativeUnrTableCombination NativeUnrTableContradiction NativeUnrTableSumExit
+  NativeUnrTableCoefficients NativeKernelCertificate NativeArithmeticCertificate Certificate.
+From CppL Require NativeUnrTableRegistrationRange NativeUnrTableSearch.
+Local Abbreviation F_active_ := ltac:(kernel_symbol "active_") (only parsing).
+
+Lemma first_call_unique : forall x es y, host_walk x es y -> at_table y = true ->
+  forall fs z, host_walk x fs z -> at_table z = true -> y = z.
+Proof.
+  intros x es y Run. induction Run as [x|x e y es t Step _ IH];intros Stop fs z Rest End.
+  - inversion Rest as [|p j q tail u One More];subst;[reflexivity|].
+    destruct (non_table_step_exact _ _ _ One). congruence.
+  - inversion Rest as [|p j q tail u One More];subst.
+    + destruct (non_table_step_exact _ _ _ Step). congruence.
+    + rewrite Step in One. injection One as <- <-. exact (IH Stop _ _ More End).
+Qed.
+
+Lemma coefficient_call : forall a p,
+  coefficient_access a p -> at_table p = true.
+Proof.
+  intros a [E [sigma [cmd K own h| | |]]] Read;try contradiction.
+  destruct Read as [_ [(k & ->)|(env & q & scale & kind & cur & ret & v & y & -> & _)]]; reflexivity.
+Qed.
+
+(* Follow the actual first table request from #317. If no coefficient
+   access is reached, the entire invocation returns or unwinds before
+   the request. The source walk selects the branch, key and continuation. *)
+Theorem contradiction_at_request : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall pre post r site tau own h pc q k K act ms r' b s u rho cmd J held mem,
+  let c := check_call pc q k in
+  let first := at_host i tau own h c K in
+  let x := (r,(A.outside false site first,0)) in
+  let a := next (src own h) in let M := memory (src own h) in
+  let dest := at_host i rho held mem cmd J in
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
+  z = (r',(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  fetch M (NativeCxxValue.member pc F_active_) = Some (act_vector act) ->
+  fetch M q = Some (sum_input ms) ->
+  every constraint_fits act -> fits_size (List.length act) ->
+  fits_size (List.length ms) -> fitting_positions ms ->
+  before_dispatch x post ->
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists st, snd (A.active (fst (snd mid))) = AtClient st final) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends k K (State M f) answer) /\
+     contradiction_answer act ms answer) \/
+  row_origin i init (List.length es) (fst r') cmd (src held mem).
+Proof.
+  intros * Ready Ow Fit Earlier.
+  intros pre post r site tau own h pc q k K act ms r' b s u rho cmd J held mem
+    c first x a M dest Split Start Tail End Table Act Sum Valid Size Len Positions First.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(rewrite Split,length_app;cbn [List.length];lia)
+    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  assert (See : B.observes i first d) by exact (proj1 View).
+  pose proof (running_source i tau own h c K d See) as Same. subst d.
+  set (origin := (tau,Running c K (State M a))).
+  assert (Here : B.client_at i first origin).
+  { destruct See as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  lazymatch goal with |- ?answer \/ _ =>
+    assert (Finish : forall fs out f result,
+      let final := response_point (actual i) tau own out k K result 0 in
+      host_walk first fs final ->
+      B.client_at i final (tau,NativeUnrTableSearch.ends k K (State M f) result) ->
+      contradiction_answer act ms result -> answer)
+  end.
+  { intros fs out f result final Trace Done Good.
+    destruct (to_next_call _ _ _ Trace _ _ _ _ Tail (ex_intro _ site eq_refl) Call)
+      as (mid & suffix & Cut & Prefix & Rest & Last).
+    exists fs,mid,suffix,out,f,result. exact (conj Cut (conj Prefix (conj Rest
+      (conj Last (conj Done Good))))). }
+  destruct ms as [|m ms].
+  { left. assert (Nil : through_call i origin (table_reply i (turn (actual i))) [] origin)
+      by (apply keep_course;[constructor|intros [Bad|Bad];discriminate]).
+    destruct (client_progress i origin [] (turn (actual i)) tau own h c K M a k K
+      (State M (S a)) (empty_outcome (actual i) a) _ Nil Here
+      (reject_empty (actual i) M a pc q k K Sum)) as (fs & events & last & _ & _ & Walk & _ & Done).
+    refine (Finish events last (S a) (empty_outcome (actual i) a) Walk Done _).
+    unfold empty_outcome. destruct (serve _ _ _ _);[exact I|right;exists empty_diagnostic;reflexivity]. }
+  set (R := fst r).
+  set (D := HStore (client h) (autos h) (space R) (calls R) (claims R)).
+  pose proof (proj2 (numbered_run _ _ _ _ _ Start)) as Low.
+  destruct (coefficient_run i tau own h M a pc q act (m::ms) k K D Act Sum Valid Size Len
+    Positions Here Low) as (fs & events & out & f & result & full & Good & _ & [_ Access] &
+    _ & _ & _ & _ & Done).
+  pose proof (NativeUnrTableRegistrationRange.empty_terms D Low) as LeafAt.
+  destruct (Access (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 LeafAt)))))
+    as [[Trace _]|(steps & atCall & Trace & Use)].
+  - left. exact (Finish events out f result Trace Done Good).
+  - destruct (unarmed_prefix _ _ _ Tail site first eq_refl First) as (p & Walk & Seen).
+    rewrite End in Seen. injection Seen as _ _ Eq _ _. subst p.
+    pose proof (first_call_unique _ _ _ Trace (coefficient_call _ _ Use) _ _ Walk Table) as Eq.
+    subst atCall. right.
+    destruct Use as [Empty [(key & Eq)|Add]].
+    + refine (first_sum_table _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h pc q k K
+        m ms r' b s u rho cmd J held mem Split Start Tail End Table Sum First Empty _).
+      left. rewrite Eq. reflexivity.
+    + refine (first_sum_table _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h pc q k K
+        m ms r' b s u rho cmd J held mem Split Start Tail End Table Sum First Empty _).
+      right. split;[reflexivity|]. exists []. split;[reflexivity|]. left.
+      destruct Add as (env & key & scale & kind & cur & ret & v & y & Facts).
+      exists a,env,key,scale,kind,cur,ret,v,y. exact (conj eq_refl Facts).
+Qed.

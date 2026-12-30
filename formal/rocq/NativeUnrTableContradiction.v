@@ -52,38 +52,93 @@ Definition contradiction_answer act ms (r : ending rv) :=
   | Thrown _ => True
   end.
 
-Definition contradiction_finished i sigma own M ret K act ms cq a before initial origin :=
+Definition contradiction_on (R : term_path) i sigma own M ret K act ms cq a before initial origin :=
   exists es events final f out full,
     let target := (sigma,ends ret K (State M f) out) in
     let ready := response_point (actual i) sigma own final ret K out 0 in
     contradiction_answer act ms out /\
     (ms <> [] -> exists t ks, natural_table T_terms full cq 0 t ks /\
       table_gone (actual i) full cq t out) /\
-    terms_run a cq before initial events full ready /\
+    R a cq before initial events full ready /\
     NativeUnrTableStack.charged (actual i) out (requests es) /\
     physical_path initial events ready /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\
     client_at i ready target.
+
+Definition contradiction_finished := contradiction_on terms_run.
+
+Definition path_physical (R : term_path) := forall a cq full x es last y,
+  R a cq full x es last y -> physical_path x es y.
+Lemma coefficient_physical : path_physical coefficient_path.
+Proof. intros a cq full x es last y [[Steps _] _]. exact Steps. Qed.
+
+Lemma before_contradiction_on : forall R, path_join R -> path_physical R ->
+  forall i sigma own M ret K act ms cq a before mid initial origin p d es events,
+  R a cq before initial events mid p -> requests events = requests es ->
+  through_call i origin (table_reply i (turn (actual i))) es d ->
+  contradiction_on R i sigma own M ret K act ms cq a mid p d ->
+  contradiction_on R i sigma own M ret K act ms cq a before initial origin.
+Proof.
+  intros R Join Phys.
+  intros * Path Bill Trace (more & tail & final & f & out & full & Answer & Gone & Last & Cost & Walk & Same & Through & At).
+  exists (es ++ more),(events ++ tail),final,f,out,full.
+  split; [exact Answer|]. split;[exact Gone|].
+  split; [exact (Join _ _ _ _ _ _ _ _ _ _ Path Last)|].
+  split; [apply paid_tail; exact Cost|].
+  split; [exact (physical_join _ _ _ _ _ (Phys _ _ _ _ _ _ _ Path) Walk)|].
+  split; [exact (charges_app _ _ _ _ Bill Same)|]. split; [|exact At].
+  apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Through)]
+    |intros [Bad|Bad]; destruct out; discriminate].
+Qed.
 
 Lemma before_contradiction : forall i sigma own M ret K act ms cq a before mid initial origin p d es events,
   terms_run a cq before initial events mid p -> requests events = requests es ->
   through_call i origin (table_reply i (turn (actual i))) es d ->
   contradiction_finished i sigma own M ret K act ms cq a mid p d ->
   contradiction_finished i sigma own M ret K act ms cq a before initial origin.
-Proof.
-  intros * Path Bill Trace (more & tail & final & f & out & full & Answer & Gone & Last & Cost & Walk & Same & Through & At).
-  exists (es ++ more),(events ++ tail),final,f,out,full.
-  split; [exact Answer|]. split;[exact Gone|].
-  split; [exact (terms_join _ _ _ _ _ _ _ _ _ _ Path Last)|].
-  split; [apply paid_tail; exact Cost|].
-  split; [exact (physical_join _ _ _ _ _ (proj1 Path) Walk)|].
-  split; [exact (charges_app _ _ _ _ Bill Same)|]. split; [|exact At].
-  apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Through)]
-    |intros [Bad|Bad]; destruct out; discriminate].
-Qed.
+Proof. exact (before_contradiction_on terms_run terms_join (fun _ _ _ _ _ _ _ path => proj1 path)). Qed.
 
 Local Abbreviation sum_type := (table_type T_terms).
 Local Abbreviation policy i := (table_reply i (turn (actual i))).
+
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Local Abbreviation visible own h :=
+  (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+
+(* The loop can finish without ever calling operator[]. In that case
+   the first access is the begin() of the final range, after its load. *)
+Lemma scan_access : forall i sigma own h K M c constant ty a sum this (k : links -> prog control) reply g,
+  let env := scan_env constant ty a sum this in
+  let ret := fun ctl => match ctl with CNext => k env | _ => done ctl end reply in
+  let cmd := combine_run sum_kind None env final_scan k reply in
+  let initial := at_host i sigma own h cmd K in
+  map_at T_terms [] g (State M c) (at_cell a) ->
+  client_at i initial (sigma,Running cmd K (State M c)) ->
+  exists pre p, host_walk initial pre p /\ coefficient_access a p.
+Proof.
+  intros i sigma own h K M c constant ty a sum this k reply g env ret cmd initial Map At.
+  assert (View : visible own h = State M c).
+  { assert (See : forall op, client_at i (at_host i sigma own h op K)
+       (sigma,Running op K (State M c)) -> visible own h = State M c).
+    { intros op ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
+    exact (See cmd At). }
+  set (p := at_cell a).
+  set (cont := fun it => Invoke 134 [RLoc p] (fun last =>
+    NativeUnrSource.turns_over 123 125 0 it last (scan_row env) ret)).
+  set (beg := Invoke 133 [RLoc p] cont).
+  assert (Step : non_table_step initial = Some (Action Access, at_host i sigma own h beg K)).
+  { assert (Shape : cmd = NativeUnrSource.range_from kernel_marks checker_scope
+      (EId "coefficients" []) (RLoc p) (scan_row env) ret) by reflexivity.
+    destruct coefficient_site as (_ & _ & _ & _ & Mark).
+    destruct range_marks as (_ & _ & First & Past & Star & Next).
+    unfold initial in At |- *. rewrite Shape in At |- *.
+    unfold NativeUnrSource.range_from in At |- *. rewrite Mark,First,Past,Star,Next in At |- *.
+    cbn [sequel load] in At |- *. exact (proj1 (loaded_map _ _ _ _ _ _ _ _ _ _ _ _ Map At)). }
+  exists [Action Access],(at_host i sigma own h beg K).
+  split;[econstructor;[exact Step|constructor]|].
+  unfold coefficient_access. cbn [snd]. rewrite View.
+  split;[exact (map_fetch _ _ _ _ _ Map)|]. left. exists cont. reflexivity.
+Qed.
 
 Lemma complete_scan : forall i sigma own h M a g rs c q pc n ret K act ms full cq t ks,
   let N := sum_heap M a g rs c in let F := scale_stack a ret K in
@@ -93,9 +148,10 @@ Lemma complete_scan : forall i sigma own h M a g rs c q pc n ret K act ms full c
   natural_table T_terms full cq 0 t ks -> rows t = enc_terms rs -> rows_fit rs ->
   ms <> [] -> prefix_checked act ms (List.length ms) rs c ->
   client_at i initial origin ->
-  contradiction_finished i sigma own M ret K act ms cq a full initial origin.
+  contradiction_on coefficient_path i sigma own M ret K act ms cq a full initial origin.
 Proof.
-  intros * Table Rows Fit Nonempty [(acc & All & Tab & Wide) Inc] Here.
+  intros i sigma own h M a g rs c q pc n ret K act ms full cq t ks N F cmd initial origin
+    Table Rows Fit Nonempty [(acc & All & Tab & Wide) Inc] Here.
   rewrite firstn_all in All,Inc.
   destruct (finish_sum i sigma own h M a g rs n c sum_type (sum_local q) (checker pc)
     ret K full cq t ks acc Table Rows Fit Tab Wide Here)
@@ -105,10 +161,22 @@ Proof.
     split; [|exact Eq]. unfold native_farkas. destruct ms; [contradiction|].
     rewrite Inc,All. cbn [andb]. destruct (Z.leb_spec c 0); destruct (Z.ltb_spec 0 c); try lia; exact Ok.
   - split; [intros _; exists t,ks; exact (conj Kept Done)|].
-    exact (conj (conj (proj1 (proj2 Rest)) (proj2 Run)) Rest).
+    split;[|exact Rest]. split;[exact (conj (proj1 (proj2 Rest)) (proj2 Run))|].
+    intro Empty. right.
+    pose proof (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Table)))) as Seen.
+    rewrite Empty in Seen. injection Seen as Eq. rewrite <- Eq in Rows.
+    assert (Map : map_at T_terms [] g (State N n) (at_cell a)).
+    { change (map_at T_terms (rows Leaf) g (State N n) (at_cell a)). rewrite Rows.
+      exists (coefficient_table rs). split.
+      - cbn [N sum_heap lookup at_cell root memory].
+        rewrite (proj2 (Nat.eqb_neq a (S a)) (Nat.neq_succ_diag_r a)),Nat.eqb_refl. reflexivity.
+      - split; [left|];reflexivity. }
+    exact (scan_access i sigma own h F N n (LObj (RInt (KI 128)) (at_cell (S a)))
+      sum_type a (sum_local q) (checker pc) test_constant leave_sum g Map Here).
 Qed.
 
-Lemma early_close : forall i sigma own h M a g rs c j q pc n ret K act ms full cq t ks r,
+Lemma early_close_on : forall R, path_join R -> path_client R -> path_physical R ->
+  forall i sigma own h M a g rs c j q pc n ret K act ms full cq t ks r,
   let N := indexed_sum M a g rs c j in
   let env := index_scope a sum_type q pc in let F := turn_frames a sum_type q pc ret K in
   let k := more_control env in
@@ -118,12 +186,12 @@ Lemma early_close : forall i sigma own h M a g rs c j q pc n ret K act ms full c
   test_passed false r ->
   forall before entry start pre path,
   NativeUnrTableStack.charged (actual i) r (requests pre) ->
-  terms_run a cq before entry path full initial -> requests path = requests pre ->
+  R a cq before entry path full initial -> requests path = requests pre ->
   through_call i start (policy i) pre origin ->
   client_at i initial origin ->
-  contradiction_finished i sigma own M ret K act ms cq a before entry start.
+  contradiction_on R i sigma own M ret K act ms cq a before entry start.
 Proof.
-  intros * Table Rows Fit Fail before entry start pre path Cost Walk Bill Through At.
+  intros R Join Client Phys. intros * Table Rows Fit Fail before entry start pre path Cost Walk Bill Through At.
   pose proof (turn_failed (actual i) M n a sum_type g rs c j q pc ret K r Fail) as Done.
   assert (Result : sum_outcome false (turn_error r)).
   { destruct Fail as [[msg ->]|[err ->]]; [right; split; [reflexivity|exists msg; reflexivity]|exact I]. }
@@ -142,13 +210,29 @@ Proof.
   { destruct (turn_error r); [destruct Result as [[Bad _]|[_ Error]]; [discriminate|now right]|exact I]. }
   split; [intros _; exists t,ks; exact (conj Table Gone)|].
   split.
-  { eapply terms_join;[exact Walk|apply terms_client;destruct r;exact Steps]. }
+  { eapply Join;[exact Walk|apply Client;destruct r;exact Steps]. }
   split.
   { unfold requests. rewrite flat_map_app. change (NativeUnrTableStack.charged
       (actual i) (turn_error r) (requests pre ++ requests es)). now rewrite Paid,app_nil_r. }
-  split; [eapply physical_join; [exact (proj1 Walk)|apply physical_client; destruct r; exact Steps]|].
+  split; [eapply physical_join; [exact (Phys _ _ _ _ _ _ _ Walk)|apply physical_client; destruct r; exact Steps]|].
   split; [apply charges_app; [exact Bill|now rewrite Paid]|exact (conj Together End)].
 Qed.
+
+Lemma early_close : forall i sigma own h M a g rs c j q pc n ret K act ms full cq t ks r,
+  let N := indexed_sum M a g rs c j in
+  let env := index_scope a sum_type q pc in let F := turn_frames a sum_type q pc ret K in
+  let k := more_control env in
+  let initial := step_client i sigma own h k F r in
+  let origin := (sigma,step_finish k F (State N n) r) in
+  natural_table T_terms full cq 0 t ks -> rows t = enc_terms rs -> rows_fit rs ->
+  test_passed false r ->
+  forall before entry start pre path,
+  NativeUnrTableStack.charged (actual i) r (requests pre) ->
+  terms_run a cq before entry path full initial -> requests path = requests pre ->
+  through_call i start (policy i) pre origin ->
+  client_at i initial origin ->
+  contradiction_finished i sigma own M ret K act ms cq a before entry start.
+Proof. exact (early_close_on terms_run terms_join terms_client (fun _ _ _ _ _ _ _ path => proj1 path)). Qed.
 
 Lemma fetch_in_sum : forall M a g rs c j p v,
   root p < a -> fetch M p = Some v ->
@@ -172,7 +256,7 @@ Lemma sum_turns : forall i sigma own M a q pc ret K act ms cq,
     j + left = List.length ms -> natural_table T_terms full cq 0 t ks ->
     rows t = enc_terms rs -> rows_fit rs -> prefix_checked act ms j rs c ->
     client_at i initial origin ->
-    contradiction_finished i sigma own M ret K act ms cq a full initial origin.
+    contradiction_on coefficient_path i sigma own M ret K act ms cq a full initial origin.
 Proof.
   intros i sigma own M a q pc ret K act ms cq env F cmd Q Pc Mult Active Nonempty All Size L Inputs.
   induction left as [|left IH]; intros j g rs c n h full t ks N initial origin Count Table Rows Fit Sum Here.
@@ -186,8 +270,9 @@ Proof.
       (fun _ => scan_start a sum_type (sum_local q) (checker pc)) (scale_stack a ret K)
       (State (sum_heap M a g rs c) (S n)) (Normal (RVal VUnit)) [] Nil Here Stop)
       as (es & events & last & Paid & Charged & Steps & Together & End).
-    exact (before_contradiction i sigma own M ret K act ms cq a full full initial origin _ _ es events
-      (terms_client _ _ _ _ _ _ Steps) (eq_trans Charged (eq_sym Paid)) Together
+    exact (before_contradiction_on coefficient_path coefficient_join coefficient_physical
+      i sigma own M ret K act ms cq a full full initial origin _ _ es events
+      (coefficient_client _ _ _ _ _ _ Steps) (eq_trans Charged (eq_sym Paid)) Together
       (complete_scan i sigma own last M a g rs c q pc (S n) ret K act ms full cq t ks
         Table Rows Fit Nonempty Sum End)).
   - assert (Bound : j < List.length ms) by lia.
@@ -200,12 +285,15 @@ Proof.
       as (es & events & mid & f & saved & tree & keys & gen & ys & v & r &
         New & Enc & Good & Result & Cost & Walk & Bill & Through & At).
     destruct r as [ctl|err].
-    2: { refine (early_close i sigma own mid M a gen ys v j q pc f ret K act ms saved cq tree keys
+    2: { refine (early_close_on coefficient_path coefficient_join coefficient_client coefficient_physical
+           i sigma own mid M a gen ys v j q pc f ret K act ms saved cq tree keys
            (Thrown err) New Enc Good _ full initial origin es events Cost Walk Bill Through At).
          right. exists err. reflexivity. }
     destruct ctl as [| | |val].
     2-4: destruct Result as [msg Eq]; try discriminate.
-    2: { unfold problem in Eq. injection Eq as E. subst val. refine (early_close i sigma own mid M a gen ys v j q pc f ret K act ms
+    2: { unfold problem in Eq. injection Eq as E. subst val.
+         refine (early_close_on coefficient_path coefficient_join coefficient_client coefficient_physical
+           i sigma own mid M a gen ys v j q pc f ret K act ms
            saved cq tree keys (Normal (problem msg)) New Enc Good _ full initial origin es events
            Cost Walk Bill Through At).
          left. exists msg. reflexivity. }
@@ -217,12 +305,13 @@ Proof.
       as (more & steps & last & Paid & Charged & Next & Together & End).
     assert (Costed : requests (events ++ steps) = requests (es ++ more))
       by (apply charges_app; [exact Bill|now rewrite Paid]).
-    eapply before_contradiction;
-      [exact (terms_join _ _ _ _ _ _ _ _ _ _ Walk (terms_client _ _ _ _ _ _ Next))|exact Costed|exact Together|].
+    eapply (before_contradiction_on coefficient_path coefficient_join coefficient_physical);
+
+      [exact (coefficient_join _ _ _ _ _ _ _ _ _ _ Walk (coefficient_client _ _ _ _ _ _ Next))|exact Costed|exact Together|].
     exact (IH (S j) gen ys v f last saved tree keys ltac:(lia) New Enc Good Result End).
 Qed.
 
-Theorem contradiction_in_store : forall i sigma own h M n pc q act ms ret K D,
+Theorem coefficient_run : forall i sigma own h M n pc q act ms ret K D,
   let cmd := check_call pc q ret in
   let initial := at_host i sigma own h cmd K in
   let origin := (sigma,Running cmd K (State M n)) in
@@ -232,7 +321,7 @@ Theorem contradiction_in_store : forall i sigma own h M n pc q act ms ret K D,
   fits_size (List.length ms) -> fitting_positions ms ->
   client_at i initial origin ->
   NativeCxxLogic.below (next (blocks D)) (memory (blocks D)) ->
-  contradiction_finished i sigma own M ret K act ms (next (blocks D)) n
+  contradiction_on coefficient_path i sigma own M ret K act ms (next (blocks D)) n
     (placed (table_object Leaf) D) initial origin.
 Proof.
   intros * Act Get Valid L Size All Here Bound.
@@ -246,7 +335,7 @@ Proof.
     exists es,events,last,(S n),(empty_outcome (actual i) n),(placed (table_object Leaf) D).
     split.
     { unfold empty_outcome. destruct (serve _ _ _ _); [exact I|right; exists empty_diagnostic; reflexivity]. }
-    split; [intros Bad; contradiction|]. split; [exact (terms_client _ _ _ _ _ _ Steps)|]. split.
+    split; [intros Bad; contradiction|]. split; [exact (coefficient_client _ _ _ _ _ _ Steps)|]. split.
     { rewrite Paid. unfold empty_outcome. destruct (serve _ _ _ _) as [err|] eqn:Denied.
       - intros e Eq _. injection Eq as <-. exists n,0,empty_reason. split; [left; reflexivity|exact Denied].
       - intros e Bad. discriminate. }
@@ -268,11 +357,31 @@ Proof.
       unfold NativeKernelObjects.fits_wide. lia. }
     pose proof (NativeUnrTableRegistrationRange.empty_terms D Bound) as Table.
     assert (Empty : rows_fit []) by constructor.
-    eapply before_contradiction; [exact (terms_client _ _ _ _ _ _ Steps)|exact (eq_trans Charged (eq_sym Paid))|exact Together|].
+    eapply (before_contradiction_on coefficient_path coefficient_join coefficient_physical);
+      [exact (coefficient_client _ _ _ _ _ _ Steps)|exact (eq_trans Charged (eq_sym Paid))|exact Together|].
     exact (sum_turns i sigma own M n q pc ret K act (m::ms) (next (blocks D))
       Q Pc Mult Act ltac:(discriminate) All Size L Valid
       (List.length (m::ms)) 0 0 [] 0 (S (S (S n))) mid (placed (table_object Leaf) D) Leaf []
       eq_refl Table eq_refl Empty Sum Back).
+Qed.
+
+Theorem contradiction_in_store : forall i sigma own h M n pc q act ms ret K D,
+  let cmd := check_call pc q ret in
+  let initial := at_host i sigma own h cmd K in
+  let origin := (sigma,Running cmd K (State M n)) in
+  fetch M (read_active pc) = Some (act_vector act) ->
+  fetch M q = Some (sum_input ms) ->
+  every constraint_fits act -> fits_size (List.length act) ->
+  fits_size (List.length ms) -> fitting_positions ms ->
+  client_at i initial origin ->
+  NativeCxxLogic.below (next (blocks D)) (memory (blocks D)) ->
+  contradiction_finished i sigma own M ret K act ms (next (blocks D)) n
+    (placed (table_object Leaf) D) initial origin.
+Proof.
+  intros * Act Get Valid L Size All Here Bound.
+  destruct (coefficient_run i sigma own h M n pc q act ms ret K D Act Get Valid L Size All Here Bound)
+    as (es & events & final & f & out & full & Answer & Gone & [Trace _] & Rest).
+  exists es,events,final,f,out,full. exact (conj Answer (conj Gone (conj Trace Rest))).
 Qed.
 
 Definition sum_table (h : hstore) n :=

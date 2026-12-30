@@ -201,21 +201,88 @@ Proof.
   - exact (loan_join _ _ _ _ _ Start End).
 Qed.
 
+(* Record the first access while the coefficient slot still holds the
+   leaf installed by the declaration. Segments without table calls carry
+   that same leaf forward, including on an exceptional exit. *)
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Local Abbreviation visible own h :=
+  (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+
+Definition coefficient_access a (p : NativeUnrBufferEndpoint.point) :=
+  match snd (snd p) with
+  | NativeUnrBufferHost.PRunning cmd _ own h =>
+      let M := memory (visible own h) in
+      fetch M (at_cell a) = Some (map_value T_terms []) /\
+      ((exists k, cmd = Invoke 133 [RLoc (at_cell a)] k) \/
+       exists env q scale kind cur ret v y,
+         let scope := with_scaled env scale in
+         let cont := after_coefficient kind cur scope (fun _ => done CNext) ret in
+         cmd = Invoke 138 [RLoc (at_cell a);RLoc q] cont /\
+         coefficient_bindings scope (at_cell a) q /\ assoc "std::unexpected" env = None /\
+         root scale <> a /\ fetch M q = Some (V_index v) /\ fits_index v /\
+         fetch M scale = Some (V_wide y) /\ NativeKernelObjects.fits_wide y)
+  | _ => False
+  end.
+
+Definition coefficient_path a cq before x es after y :=
+  terms_run a cq before x es after y /\
+  (read_table (memory (blocks before)) cq = Some Leaf ->
+    (host_walk x es y /\ read_table (memory (blocks after)) cq = Some Leaf) \/
+    exists pre p, host_walk x pre p /\ coefficient_access a p).
+
+Lemma coefficient_client : forall a cq full x es y,
+  host_walk x es y -> coefficient_path a cq full x es full y.
+Proof.
+  intros * Walk. split;[exact (terms_client _ _ _ _ _ _ Walk)|]. intro. left. now split.
+Qed.
+
+Lemma coefficient_join : forall a cq A x es B y fs C z,
+  coefficient_path a cq A x es B y -> coefficient_path a cq B y fs C z ->
+  coefficient_path a cq A x (es ++ fs) C z.
+Proof.
+  intros * [One Front] [Two Back]. split;[exact (terms_join _ _ _ _ _ _ _ _ _ _ One Two)|].
+  intro LeafAt. destruct (Front LeafAt) as [[Steps Next]|Found];[|now right].
+  destruct (Back Next) as [[More Last]|(pre & p & Prefix & Access)].
+  - left. exact (conj (NativeUnrTableArguments.walks_together _ _ _ Steps _ _ More) Last).
+  - right. exists (es ++ pre),p. split;[|exact Access].
+    exact (NativeUnrTableArguments.walks_together _ _ _ Steps _ _ Prefix).
+Qed.
+
+Lemma coefficient_here : forall a cq full x es last y,
+  (read_table (memory (blocks full)) cq = Some Leaf -> coefficient_access a x) ->
+  terms_run a cq full x es last y -> coefficient_path a cq full x es last y.
+Proof.
+  intros * First Path. split;[exact Path|]. intro Empty.
+  right. exists [],x. split;[constructor|exact (First Empty)].
+Qed.
+
+Definition term_path := nat -> nat -> hstore -> NativeUnrBufferEndpoint.point ->
+  list event -> hstore -> NativeUnrBufferEndpoint.point -> Prop.
+
+Definition path_client (R : term_path) := forall a cq full x es y,
+  host_walk x es y -> R a cq full x es full y.
+
+Definition path_join (R : term_path) := forall a cq A x es B y fs C z,
+  R a cq A x es B y -> R a cq B y fs C z -> R a cq A x (es ++ fs) C z.
+
 (* Member temporaries are gone at receipt. Keep the suspended locals
    and take the blocks and the request counters from the returned store. *)
 Definition taken_back A h := HStore (client h) A (blocks h) (operation h) (asked h).
 
-Definition term_ready i u sigma own K M a cq gq ret origin initial before (post : list (nat * Z) -> Prop) :=
+Definition term_ready_on (R : term_path) i u sigma own K M a cq gq ret origin initial before (post : list (nat * Z) -> Prop) :=
   exists es events h f full t keys g rs r,
     let target := (sigma,step_finish ret K (State (update a (table_cell g rs) M) f) r) in
     natural_table T_terms full cq gq t keys /\ rows t = enc_terms rs /\ rows_fit rs /\
     StronglySorted (fun x y => fst x < fst y) rs /\
     (match r with Normal CNext => post rs | Normal c => c = sum_report | Thrown _ => True end) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
-    terms_run a cq before initial events full (step_client i sigma own h ret K r) /\ requests events = requests es /\
+    R a cq before initial events full (step_client i sigma own h ret K r) /\ requests events = requests es /\
     through_call i origin (table_reply i u) es target /\ client_at i (step_client i sigma own h ret K r) target.
 
-Lemma finish_term : forall i u sigma own K M a cq gq ret origin initial before (post : list (nat * Z) -> Prop)
+Definition term_ready := term_ready_on terms_run.
+
+Lemma finish_term_on : forall R, path_join R -> path_client R ->
+  forall i u sigma own K M a cq gq ret origin initial before (post : list (nat * Z) -> Prop)
     full t keys g rs pre prefix h f n z (r : ending bool),
   let L := update a (table_cell g rs) M in
   let F := Automatic n :: K in let s := State (product_heap n z L) f in
@@ -226,11 +293,11 @@ Lemma finish_term : forall i u sigma own K M a cq gq ret origin initial before (
   natural_table T_terms full cq gq t keys -> rows t = enc_terms rs -> rows_fit rs ->
   StronglySorted (fun x y => fst x < fst y) rs ->
   (r = Normal true -> post rs) -> NativeUnrTableStack.charged (actual i) r (requests pre) ->
-  terms_run a cq before initial prefix full point -> requests prefix = requests pre ->
+  R a cq before initial prefix full point -> requests prefix = requests pre ->
   through_call i origin (table_reply i u) pre now -> client_at i point now ->
-  term_ready i u sigma own K M a cq gq ret origin initial before post.
+  term_ready_on R i u sigma own K M a cq gq ret origin initial before post.
 Proof.
-  intros * Table Rows Fit Sorted Ok Cost Walk Free Trace At.
+  intros R Join Client. intros * Table Rows Fit Sorted Ok Cost Walk Free Trace At.
   set (result := computation_end (actual i) f r).
   set (out := State L (end_clock f r)).
   assert (Exit : passage (actual i) (end_reqs f r) (snd now)
@@ -253,11 +320,27 @@ Proof.
       + intros e Bad. discriminate.
     - intros e Eq Storage. injection Eq as <-. destruct (Cost err eq_refl Storage) as (c & j & ask & Told & Rejected).
       exists c,j,ask. split; [unfold requests; rewrite flat_map_app; apply in_or_app; now left|exact Rejected]. }
-  pose proof (terms_join _ _ _ _ _ _ _ _ _ _ Walk (terms_client _ _ _ _ _ _ Steps)) as All.
+  pose proof (Join _ _ _ _ _ _ _ _ _ _ Walk (Client _ _ _ _ _ _ Steps)) as All.
   split; [destruct result; exact All|]. split.
   - apply charges_app; [exact Free|now rewrite Paid].
   - destruct result; exact (conj Together End).
 Qed.
+
+Lemma finish_term : forall i u sigma own K M a cq gq ret origin initial before (post : list (nat * Z) -> Prop)
+    full t keys g rs pre prefix h f n z (r : ending bool),
+  let L := update a (table_cell g rs) M in
+  let F := Automatic n :: K in let s := State (product_heap n z L) f in
+  let cont := fun _ : rv => sum_return ret (match r with Normal b => b | _ => false end) in
+  let prior := match r with Normal _ => Normal (RVal VUnit) | Thrown e => Thrown e end in
+  let point := response_point (actual i) sigma own h cont F prior 0 in
+  let now := (sigma,ends cont F s prior) in
+  natural_table T_terms full cq gq t keys -> rows t = enc_terms rs -> rows_fit rs ->
+  StronglySorted (fun x y => fst x < fst y) rs ->
+  (r = Normal true -> post rs) -> NativeUnrTableStack.charged (actual i) r (requests pre) ->
+  terms_run a cq before initial prefix full point -> requests prefix = requests pre ->
+  through_call i origin (table_reply i u) pre now -> client_at i point now ->
+  term_ready i u sigma own K M a cq gq ret origin initial before post.
+Proof. exact (finish_term_on terms_run terms_join terms_client). Qed.
 
 (* An entire iteration in the inner loop of Checker::contradiction,
    starting at the structured binding and ending outside the lifetime of
@@ -274,7 +357,7 @@ Theorem checked_term : forall i u sigma own h K M n pos ix c ty a sum this ct m 
   lookup a M = Some (table_cell g rs) -> tabulates rs acc -> checked_terms y prefix start = Some acc ->
   fetch M d = Some (VPair (V_index v) (V_wide x)) -> fetch M m = Some (V_wide y) ->
   fits_index v -> NativeKernelObjects.fits_wide x -> NativeKernelObjects.fits_wide y ->
-  client_at i initial origin -> term_ready i u sigma own K M a cq gq ret origin initial full post.
+  client_at i initial origin -> term_ready_on coefficient_path i u sigma own K M a cq gq ret origin initial full post.
 Proof.
   intros i u sigma own h K M n pos ix c ty a sum this ct m d v x y ret [C D [B b] op part]
     cq gq t keys g rs prefix start acc env body initial origin post Table Rows Fit At Tab Prev Pair Mul V X Y Here.
@@ -290,11 +373,12 @@ Proof.
     (scale_term (actual i) M n pos ix c ty a sum this ct m d v x y ret K Low Pair Mul X Y))
     as (pre & first & held & Free & FFree & Walk & Trace & Linked).
   set (start_heap := HStore C D (State B b) op part) in *.
-  pose proof (terms_client a cq start_heap _ _ _ Walk) as Open.
+  pose proof (coefficient_client a cq start_heap _ _ _ Walk) as Open.
   pose proof (eq_trans FFree (eq_sym Free)) as Paid.
   pose proof (NativeUnrTableSites.update_same _ _ _ At) as Same.
   unfold cmd in *. destruct (wide (x*y)%Z) eqn:Product.
-  2: { eapply (finish_term i u sigma own K M a cq gq ret origin initial start_heap post
+  2: { eapply (finish_term_on coefficient_path coefficient_join coefficient_client
+    i u sigma own K M a cq gq ret origin initial start_heap post
          _ t keys g rs pre first held f n z (Normal false) Table Rows Fit (proj1 Tab)).
        - discriminate.
        - intros e Bad. discriminate.
@@ -319,6 +403,24 @@ Proof.
   assert (Read : fetch N (at_cell n) = Some (V_wide z)) by apply NativeCxxLogic.fetch_here.
   assert (Zfit : NativeKernelObjects.fits_wide z).
   { rewrite Scaled. exact (proj1 (NativeKernelLinear.wide_in_kind _) Product). }
+  assert (Access : read_table (memory (blocks start_heap)) cq = Some Leaf ->
+      coefficient_access a (at_host i sigma own held (add_scaled env ct m d n ret) F)).
+  { intro Empty.
+    pose proof (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Table)))) as Seen.
+    change (read_table B cq = Some t) in Seen. change (read_table B cq = Some Leaf) in Empty.
+    rewrite Empty in Seen. injection Seen as SameTree. rewrite <- SameTree in Map.
+    assert (View : visible own held = State N f).
+    { assert (Recover : forall operator, client_at i (at_host i sigma own held operator F)
+          (sigma,Running operator F (State N f)) -> visible own held = State N f).
+      { intros operator ([_ SeenAt] & _). cbn [snd] in SeenAt. inversion SeenAt. reflexivity. }
+      exact (Recover (add_scaled env ct m d n ret) Linked). }
+    unfold coefficient_access;cbn [snd]. rewrite View.
+    split;[exact (map_fetch _ _ _ _ _ Map)|].
+    right. exists scope,(variable_field d),(at_cell n),sum_kind,None,(left_scaled ret),v,z.
+    split;[exact (combine_invoke sum_kind None (with_scaled scope (at_cell n)) (fun _ => done CNext)
+      (left_scaled ret) _ _ Bind)|].
+    exact (conj Bind (conj eq_refl (conj (not_eq_sym Apart)
+      (conj Key (conj V (conj Read Zfit)))))). }
   destruct (combine_turn i u D sigma own held F N f B b op part cq gq t keys g rs a scope
     (variable_field d) (at_cell n) sum_kind None (left_scaled ret) v z acc Ready Map Rows Tab Bind
     eq_refl (not_eq_sym Apart) Key V Read Zfit Linked)
@@ -328,12 +430,14 @@ Proof.
   2: { destruct Case as [Denied ->].
        assert (Unchanged : tree = t /\ names = keys) by (inversion Change; now split).
        destruct Unchanged as [-> ->].
-       eapply (finish_term i u sigma own K M a cq gq ret origin initial start_heap post
+       eapply (finish_term_on coefficient_path coefficient_join coefficient_client
+    i u sigma own K M a cq gq ret origin initial start_heap post
          (taken_back D mem) t keys g rs (pre ++ es) (first ++ fs) (at_clock saved j) j n z (Thrown err)
          Tbl Rows Fit (proj1 Tab)).
        - discriminate.
        - apply paid_tail. rewrite <- SameCost. intros e Eq Storage. injection Eq as <-. exact (Cost err eq_refl Storage).
-       - exact (terms_join _ _ _ _ _ _ _ _ (taken_back D mem) _ Open (conj Segment Loan)).
+       - exact (coefficient_join _ _ _ _ _ _ _ _ (taken_back D mem) _ Open
+          (coefficient_here _ _ _ _ _ (taken_back D mem) _ Access (conj Segment Loan))).
        - apply charges_app; assumption.
        - rewrite Same. apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Part)]
          |intros [Bad|Bad]; discriminate].
@@ -346,7 +450,8 @@ Proof.
     as Shape.
   rewrite Shape in Together,End.
   set (ok := wide (coeff_at v acc + z)%Z).
-  eapply (finish_term i u sigma own K M a cq gq ret origin initial start_heap post (taken_back D updated) _ names gen _
+  eapply (finish_term_on coefficient_path coefficient_join coefficient_client
+    i u sigma own K M a cq gq ret origin initial start_heap post (taken_back D updated) _ names gen _
     (pre ++ (es ++ more)) (first ++ (fs ++ events)) after _ n z (Normal ok)
     New Data (fitted_coefficient _ _ _ _ Tab Fit V) (row_set_sorted _ _ _ (proj1 Tab))).
   - intro Yes. injection Yes as Good. exists (add_coeff v z acc). split.
@@ -354,7 +459,8 @@ Proof.
       apply checked_madd_kinds; [exact Product|]. unfold ok in Good. now rewrite Scaled in Good.
     + exact (Valid Good).
   - intros e Bad. discriminate.
-  - exact (terms_join _ _ _ _ _ _ _ _ (taken_back D updated) _ Open (conj Both WriteBack)).
+  - exact (coefficient_join _ _ _ _ _ _ _ _ (taken_back D updated) _ Open
+          (coefficient_here _ _ _ _ _ (taken_back D updated) _ Access (conj Both WriteBack))).
   - apply charges_app; assumption.
   - apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Together)]
     |intros [Bad|Bad]; discriminate].

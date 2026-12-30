@@ -4,4 +4,7 @@ Print Assumptions NativeUnrTableSumRequest.buffer_not_end
   NativeUnrTableSumRequest.standalone_frame
   NativeUnrTableSumRequest.unarmed_prefix
   NativeUnrTableSumRequest.installed_map
-  NativeUnrTableSumRequest.first_sum_table.
+  NativeUnrTableSumRequest.first_sum_table
+  NativeUnrTableSumRequest.first_call_unique
+  NativeUnrTableSumRequest.coefficient_call
+  NativeUnrTableSumRequest.contradiction_at_request.

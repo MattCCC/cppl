@@ -1,8 +1,13 @@
 From CppL Require NativeUnrTableContradiction.
-Print Assumptions NativeUnrTableContradiction.before_contradiction
+Print Assumptions NativeUnrTableContradiction.coefficient_physical
+  NativeUnrTableContradiction.before_contradiction_on
+  NativeUnrTableContradiction.before_contradiction
+  NativeUnrTableContradiction.scan_access
   NativeUnrTableContradiction.complete_scan
+  NativeUnrTableContradiction.early_close_on
   NativeUnrTableContradiction.early_close
   NativeUnrTableContradiction.fetch_in_sum
   NativeUnrTableContradiction.sum_turns
+  NativeUnrTableContradiction.coefficient_run
   NativeUnrTableContradiction.contradiction_in_store
   NativeUnrTableContradiction.contradiction_invoked.

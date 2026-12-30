@@ -81,7 +81,7 @@ Theorem checked_row : forall i u sigma own h K M a g rs c j n pos ix ty sum this
     (match r with Normal CNext => combined act ms (S j) ys v
                 | Normal ctl => ctl = sum_report | Thrown _ => True end) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
-    terms_run a cq full initial events saved (step_client i sigma own h' ret K r) /\ requests events = requests es /\
+    coefficient_path a cq full initial events saved (step_client i sigma own h' ret K r) /\ requests events = requests es /\
     through_call i origin (table_reply i u) es target /\ client_at i (step_client i sigma own h' ret K r) target.
 Proof.
   intros * Table Rows Fit Tab Prev Item Pos Active Away Other Mul Y Ct Valid Here.
@@ -139,7 +139,7 @@ Proof.
     - exact (combination_step act ms j p y row acc c out v Item Prev Pos Active Step Add).
     - exact (conj Sum FitV). }
   split; [apply paid_tail; now rewrite Paid|].
-  pose proof (terms_join _ _ _ _ _ _ _ _ _ _ Walk (terms_client _ _ _ _ _ _ Steps)) as All.
+  pose proof (coefficient_join _ _ _ _ _ _ _ _ _ _ Walk (coefficient_client _ _ _ _ _ _ Steps)) as All.
   split; [destruct r; exact All|]. split.
   - apply charges_app; [exact Bill|now rewrite Paid].
   - destruct r; exact (conj Together End).
