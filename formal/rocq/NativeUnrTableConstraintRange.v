@@ -712,3 +712,66 @@ Proof.
     + right. exists t,keys,D. split;[exact (running_below _ _ _ _ _ _ _ _ At)|].
       exact (conj Donor (conj Keys (conj Rows (conj Read Finished)))).
 Qed.
+
+From CppL Require Import NativeUnrTableBuildOutside.
+
+Definition bound_continues a f ty c resume :=
+  exists peek, c = Peek (at_cell a) peek /\
+    forall fields, peek (VObj C_Builder fields) = bound_code a ty f resume.
+
+Lemma bound_start : forall mode E M n a index key frame t ty factors kind cur tail cont ret q f K fields,
+  let c := with_bound a index key frame t ty factors kind cur tail cont ret q f in
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  exists resume, bound_continues a f ty c resume /\
+    @following mode event ask_event write_event E [] (Running c K (State M n)) (Running (bound_code a ty f resume) K (State M n)).
+Proof.
+  intros * Get. eexists. split.
+  2: { unfold c. expose_source.
+    eapply (seen_pass_peek ask_event write_event);[exact Get|reflexivity|apply (seen_resting ask_event write_event)]. }
+  let first := eval hnf in c in change c with first.
+  eexists. split;[reflexivity|intros;reflexivity].
+Qed.
+
+Definition zero_bound i init es z a tau own K M f ty k :=
+  let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
+  let c := S (S (S f)) in
+  exists resume pre w suffix out saved,
+    let target := at_host i tau own saved (resume (accepted VUnit)) K in
+    bound_continues a f ty k resume /\
+    es = pre ++ suffix /\ runs (initial i init) pre w /\ runs w suffix z /\
+    snd w = (A.outside false out target,0) /\
+    client_at i target (tau,Running (resume (accepted VUnit)) K (State L c)).
+
+Lemma zero_in_run : forall i init es z a tau own K M f ty s index key frame t factors kind cur tail cont ret q
+    prefix entry post site h fields dest,
+  let k := with_bound a index key frame t ty factors kind cur tail cont ret q f in
+  let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
+  let c := S (S (S f)) in let first := at_host i tau own h k K in
+  es = prefix ++ post -> runs (initial i init) prefix entry -> runs entry post z ->
+  snd entry = (A.outside false site first,0) -> calling (snd z) = Some dest ->
+  client_at i first (tau,Running k K (State L c)) ->
+  NativeCxxLogic.below f M -> a < f -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M ty = Some (type_value 0 s) -> Syntax.int_ty_ok 0 s = true ->
+  zero_bound i init es z a tau own K M f ty k.
+Proof.
+  intros * Cut Beg Tail Here End At Low Early Builder Ty Width.
+  destruct s;[|discriminate].
+  destruct entry as [data state]. cbn [snd] in Here. subst state.
+  assert (Build : fetch L (at_cell a) = Some (VObj C_Builder fields)).
+  { unfold L. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Builder. }
+  assert (Typed : fetch L ty = Some (type_value 0 true)).
+  { unfold L. rewrite NativeCxxLogic.fetch_there by exact
+      (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ty Low)). exact Ty. }
+  destruct (bound_start ClientOnly (actual i) L c a index key frame t ty factors kind cur tail cont ret q f K fields Build)
+    as (resume & Resume & Initial).
+  assert (Text : passage (actual i) [] (Running k K (State L c))
+    (Running (resume (accepted VUnit)) K (State L c))).
+  { exact (passage_join _ [] _ _ [] _ (recording_cost _ _ _ _ Initial)
+      (zero_limit (actual i) L c a (at_cell f) ty [(0,1%Z)] 0 resume K
+        (NativeCxxLogic.fetch_here _ _ _ [] _) Typed)). }
+  destruct (returned_in_run i init es z prefix data site post tau own h (fun _ => k) K L c
+    (Normal (RVal VUnit)) resume K (State L c) (Normal (accepted VUnit)) [] dest Cut Beg Tail End At Text)
+    as (pre & x & suffix & out & saved & Eq & Before & After & Back & Done & _).
+  exists resume,pre,x,suffix,out,saved. split;[exact Resume|].
+  exact (conj Eq (conj Before (conj After (conj Back Done)))).
+Qed.

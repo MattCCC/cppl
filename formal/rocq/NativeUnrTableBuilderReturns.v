@@ -804,11 +804,11 @@ Definition after_registration i init es z a :=
       match answer with
       | Normal _ => fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)]) /\
           (pending_expression i init es z \/
-           past_single i init es z a idx tau own J
-             (with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
-               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d w ty /\
-           root ty <> a /\ registered_limit i init es z a tau own J L d w ty /\
-           registered_bounds i init es z a tau own J L d w ty)
+           let next := with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
+               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
+           past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\
+           registered_limit i init es z a tau own J L d w ty next /\
+           registered_bounds i init es z a tau own J L d w ty next)
       | Thrown _ => L = M'
       end).
 
@@ -870,8 +870,8 @@ Proof.
          assert (Next : row_origin i init (List.length es) (fst r) cmd s \/
            match answer with
            | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty /\ root ty <> a /\
-               registered_limit i init es z a tau1 held F T d w ty /\
-               registered_bounds i init es z a tau1 held F T d w ty
+               registered_limit i init es z a tau1 held F T d w ty next /\
+               registered_bounds i init es z a tau1 held F T d w ty next
            | Thrown _ => T = L
            end).
          { destruct answer as [v|err];[|right;exact Changed].

@@ -267,15 +267,15 @@ Qed.
 
 From CppL Require Import NativeUnrTableSingleReturn.
 
-Definition registered_bounds i init es z a tau own K M f w ty :=
+Definition registered_bounds i init es z a tau own K M f w ty k :=
   let n := S (S (S (S f))) in
   let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
   match snd (single_result i M f 0) with
   | Thrown _ => True
-  | Normal _ => w = 0 \/
+  | Normal _ => (w = 0 /\ zero_bound i init es z a tau own (Automatic f :: K) M f ty k) \/
     match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
     | Some _ => True
-    | None => exists resume sign g H cs,
+    | None => exists resume sign g H cs, bound_continues a f ty k resume /\
         fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
         lookup a L = Some (Cell g (around H cs)) /\
         bound_response i init es z a L tau own resume (Automatic f :: K) H
@@ -290,8 +290,8 @@ Lemma registered_return : forall i init es z a idx tau own K k M f w ty rho held
   calling (snd z) = Some dest -> root ty <> a -> arranged a M ->
   past_single i init es z a idx tau own K k M f w ty ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-    (registered_limit i init es z a tau own K M f w ty /\
-     registered_bounds i init es z a tau own K M f w ty).
+    (registered_limit i init es z a tau own K M f w ty k /\
+     registered_bounds i init es z a tau own K M f w ty k).
 Proof.
   intros * Ready Ow Fit Earlier Prior End Apart Layout Single.
   pose proof (registered_in_run i init es z a idx tau own K k M f w ty dest
@@ -303,12 +303,12 @@ Proof.
   set (n := S (S (S (S f)))) in *.
   destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);
     [right;split;[exact Limit|right;exact I]|].
-  destruct Bound as (resume & sign & R & Low & Donor & TypeAt & Width & Change).
+  destruct Bound as (resume & sign & R & Resume & Low & Donor & TypeAt & Width & Change).
   set (L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M).
   destruct (bounds_in_run i init es z Ready Ow Fit Earlier Prior
     a L f ty w sign (after_negation n) tau own resume (Automatic f :: K) R rho held mem cmd J
     End Low ltac:(lia) Apart (NativeCxxHeapLogic.lookup_cons_eq _ _ _) TypeAt Width Donor Change)
     as [Done|(g & H & cs & Read & Returned)];[now left|].
-  right. split;[exact Limit|]. right. exists resume,sign,g,H,cs.
+  right. split;[exact Limit|]. right. exists resume,sign,g,H,cs. split;[exact Resume|].
   exact (conj TypeAt (conj Width (conj Read Returned))).
 Qed.

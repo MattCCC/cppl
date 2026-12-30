@@ -9,4 +9,6 @@ Print Assumptions NativeUnrTableConstraintRange.one_dereference
   NativeUnrTableConstraintRange.finish_item_in_run
   NativeUnrTableConstraintRange.lower_finish
   NativeUnrTableConstraintRange.constraint_in_run
-  NativeUnrTableConstraintRange.negative_in_run.
+  NativeUnrTableConstraintRange.negative_in_run
+  NativeUnrTableConstraintRange.bound_start
+  NativeUnrTableConstraintRange.zero_in_run.
