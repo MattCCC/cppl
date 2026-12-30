@@ -429,7 +429,7 @@ Proof.
   exact (conj eq_refl (conj eq_refl (conj End (conj Got Use)))).
 Qed.
 
-Theorem first_or_unpaid_table :
+Theorem first_or_unpaid_induction :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
    let p := at_host i tau own h cmd K in let s := src own h in
@@ -438,7 +438,8 @@ Theorem first_or_unpaid_table :
    runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
    earlier i init n -> owned_heap (fst r) ->
    (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
-   requests_rows i init n (fst r) cmd s -> (at_table p = true -> needs_caller i init es z cmd s) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (at_table p = true -> needs_caller i init es z cmd s) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
      after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s) ->
   m7 sorted_table.
@@ -446,7 +447,7 @@ Proof.
   intro Other. apply source_table_induction.
   intros i init Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First Request.
   intro Prior.
-  pose proof (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request) as Left.
+  pose proof (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior) as Left.
   assert (Use : (at_table p = true -> needs_caller i init es (r,(A.Point (b,AtClient site p) p [] u,0)) cmd (src own h)) ->
     row_origin i init (List.length es) (fst r) cmd (src own h) \/ sum_caller i init (List.length es) (fst r) cmd (src own h) \/
     after_payment i init (List.length es) (fst r) cmd (src own h)).
@@ -462,6 +463,25 @@ Proof.
     + now left.
     + exact (Use (fun _ => Remaining)).
   - apply Use. intro Hit. discriminate Hit.
+Qed.
+
+Theorem first_or_unpaid_table :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> (at_table p = true -> needs_caller i init es z cmd s) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+     after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply first_or_unpaid_induction.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior.
+  exact (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request).
 Qed.
 
 Theorem first_or_changed_table :

@@ -4,18 +4,22 @@ Print Assumptions NativeUnrTableSumRequest.buffer_not_end
   NativeUnrTableSumRequest.standalone_frame
   NativeUnrTableSumRequest.unarmed_prefix
   NativeUnrTableSumRequest.installed_map
+  NativeUnrTableSumRequest.client_gap
+  NativeUnrTableSumRequest.client_prefix
   NativeUnrTableSumRequest.before_invocation
   NativeUnrTableSumRequest.coefficient_origin
   NativeUnrTableSumRequest.first_sum_table
   NativeUnrTableSumRequest.first_call_unique
   NativeUnrTableSumRequest.coefficient_call
   NativeUnrTableSumRequest.contradiction_at_request
+  NativeUnrTableSumRequest.farkas_from_sum
   NativeUnrTableSumRequest.farkas_at_request
   NativeUnrTableSumRequest.depth_parameter
   NativeUnrTableSumRequest.loan_before_object
   NativeUnrTableSumRequest.client_state
   NativeUnrTableSumRequest.depth_entry
   NativeUnrTableSumRequest.retired_response
+  NativeUnrTableSumRequest.live_depth
   NativeUnrTableSumRequest.active_farkas
   NativeUnrTableSumRequest.disarmed_write
   NativeUnrTableSumRequest.paid_rows

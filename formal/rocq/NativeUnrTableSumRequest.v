@@ -186,6 +186,53 @@ Qed.
 
 From CppL Require Import NativeUnrTableBufferFrame NativeUnrTableLogic NativeUnrTableStored NativeUnrTablePathStep NativeUnrTableSumLoop.
 
+Lemma client_gap : forall p es q, host_walk p es q ->
+  forall x b s z, snd x = (A.outside b s p,0) -> runs x es z ->
+  before_dispatch x es /\ exists flag site, snd z = (A.outside flag site q,0).
+Proof.
+  intros * Walk. induction Walk as [p|p e y fs q One More IH];intros x b s z At Path.
+  - inversion Path;subst. split;[intros [|] * Eq;discriminate|now exists b,s].
+  - destruct x as [r v]. cbn [snd] in At. subst v.
+    inversion Path as [|? j [t w] ? ? Step Rest];subst.
+    destruct (non_table_step_exact _ _ _ One) as [Off Move].
+    assert (No : calling (A.outside b s p,0) = None).
+    { cbn [calling A.outside]. now rewrite Off. }
+    assert (Mid : exists flag site, w = (A.outside flag site y,0)).
+    { destruct (picked _ _ _ _ _ Step) as (a & Selected & Next).
+      unfold select in Selected. rewrite No in Selected. injection Selected as <-.
+      unfold P.stepP,A.stepP,loan_step in Next. cbn [A.active A.outside] in Next.
+      rewrite Off,Move in Next. destruct b.
+      - destruct e;try (injection Next as <-; do 2 eexists;reflexivity).
+        destruct b;[injection Next as <-;do 2 eexists;reflexivity|].
+        destruct (write_through _ _ _);[|discriminate]. injection Next as <-. do 2 eexists;reflexivity.
+      - injection Next as <-. do 2 eexists;reflexivity. }
+    destruct Mid as (flag & site & ->).
+    destruct (IH (t,(A.outside flag site y,0)) flag site z eq_refl Rest) as [Quiet End]. split;[|exact End].
+    intros [|j pre] m ev post Cut Prefix.
+    + inversion Prefix;subst. exact No.
+    + inversion Prefix as [|? h a ? ? Tick Lead];subst.
+      rewrite Step in Tick. injection Tick as <- <-. injection Cut as Cut.
+      exact (Quiet pre m ev post Cut Lead).
+Qed.
+
+Lemma client_prefix : forall first events prior, host_walk first events prior ->
+  forall r site post z dest,
+  let x := (r,(A.outside false site first,0)) in
+  runs x post z -> calling (snd z) = Some dest ->
+  exists data rest,
+    let y := (data,(A.outside false site prior,0)) in
+    post = events ++ rest /\ runs x events y /\ runs y rest z.
+Proof.
+  intros * Walk r site post z dest x Tail Call.
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail (ex_intro _ site eq_refl) Call)
+    as (y & rest & Parts & Head & Rest & entry & AtY).
+  destruct (unarmed_prefix _ _ _ Head site first eq_refl (proj1 (client_gap _ _ _ Walk x false site y eq_refl Head)))
+    as (p & _ & Y).
+  rewrite Y in AtY. injection AtY as _ Same. subst p.
+  destruct y as [data active]. cbn [snd] in Y. subst active.
+  exists data,rest. exact (conj Parts (conj Head Rest)).
+Qed.
+
 Lemma before_invocation : forall first events prior, host_walk first events prior ->
   forall r site post z dest,
   let x := (r,(A.outside false site first,0)) in
@@ -195,14 +242,8 @@ Lemma before_invocation : forall first events prior, host_walk first events prio
     post = events ++ rest /\ runs x events y /\ runs y rest z /\ before_dispatch y rest.
 Proof.
   intros * Walk r site post z dest x Tail Call First.
-  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail (ex_intro _ site eq_refl) Call)
-    as (y & rest & Parts & Head & Rest & entry & AtY).
-  destruct (unarmed_prefix _ _ _ Head site first eq_refl) as (p & _ & Y).
-  { intros prefix w j suffix Cut Run. apply (First prefix w j (suffix ++ rest)).
-    - rewrite Parts,Cut,<-app_assoc. reflexivity.
-    - exact Run. }
-  rewrite Y in AtY. injection AtY as _ Same. subst p.
-  destruct y as [data active]. cbn [snd] in Y. subst active.
+  destruct (client_prefix _ _ _ Walk _ _ _ _ _ Tail Call)
+    as (data & rest & Parts & Head & Rest).
   exists data,rest. split;[exact Parts|]. split;[exact Head|]. split;[exact Rest|].
   intros prefix w j suffix Cut Run. apply (First (events ++ prefix) w j suffix).
   - now rewrite Parts,Cut,app_assoc.
@@ -402,6 +443,118 @@ Local Open Scope nat_scope.
 
 (* At a #315 Farkas branch obtain the receiver from the routed call, or
    return to the parent after rejection, completion or unwinding. *)
+Theorem farkas_from_sum : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall pre post r site tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem,
+  let c := depth_call a q kind d k in
+  let first := at_host i tau own h c K in
+  let x := (r,(A.outside false site first,0)) in
+  let n := next (src own h) in let M := memory (src own h) in
+  let N := counted_store M a g ps pl act nodes in
+  let dest := at_host i rho held mem cmd J in
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
+  z = (r',(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  let memory_after := if nodes <? max_certificate_nodes L then N else M in
+  NativeCxxLogic.extends M0 M -> NativeCxxLogic.below a M0 ->
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
+  fetch M0 q = Some (enc_certificate (FarkasSum ms)) -> fits_certificate (FarkasSum ms) ->
+  every constraint_fits act -> fits_size (List.length act) ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+  forall result : Prop,
+  (forall events data rest p ret live,
+    let F := checker_frame n k K in
+    let prior := at_host i tau own live (check_call (at_cell a) p ret) F in
+    let y := (data,(A.outside false site prior,0)) in
+    let A := memory (src own live) in
+    post = events ++ rest -> runs x events y ->
+    es = (pre ++ events) ++ rest -> runs (initial i init) (pre ++ events) y -> runs y rest z ->
+    next (src own live) = S (S n) ->
+    fetch A (NativeCxxValue.member (at_cell a) F_active_) = Some (act_vector act) ->
+    fetch A p = Some (sum_input ms) ->
+    (exists fs mid suffix out f answer,
+      let final := response_point (actual i) tau own out ret F answer 0 in
+      rest = fs ++ suffix /\ runs y fs mid /\ runs mid suffix z /\
+      (exists flag st, snd mid = (A.outside flag st final,0)) /\
+      B.client_at i final (tau,NativeUnrTableSearch.ends ret F (State A f) answer) /\
+      contradiction_answer act ms answer) \/ result) ->
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists flag st, snd mid = (A.outside flag st final,0)) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) /\
+     n < f /\ (forall s v, answer = Normal v -> NativeKernelRefutes.answers s act (FarkasSum ms) v)) \/
+  result.
+Proof.
+  intros * Ready Ow Fit Earlier.
+  intros pre post r site tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem
+    c first x n M N dest Split Start Tail End Table memory_after Ext Below Obj Limits Fits Cert
+    [Size All] Valid Len Count Safe outcome Continue.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(rewrite Split,length_app;cbn [List.length];lia)
+    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & source & Past & View & _).
+  assert (See : B.observes i first source) by exact (proj1 View).
+  pose proof (running_source i tau own h c K source See) as Same. subst source.
+  set (origin := (tau,Running c K (State M n))).
+  assert (Here : B.client_at i first origin).
+  { destruct See as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+
+  destruct (enter_farkas i tau own h k K M0 M n a q g ps pl act nodes L kind d ms
+    Here Ext Below Obj Limits Fits Cert Count Safe)
+    as [[Blocked Fail]|[Stored (p & ret & events & live & Reply & Pc & Sum & _ & Move & _ & Seen)]].
+  { left. destruct (rejected_walk _ _ _ _ _ _ _ _ _ _ _ Here Fail)
+      as (full & out & f & result & fs & Bad & _ & _ & _ & _ & At & Walk & Grew).
+    destruct (to_next_call _ _ _ Walk _ _ _ _ Tail (ex_intro _ site eq_refl) Call)
+      as (mid & suffix & Cut & Prefix & Rest & Last).
+    exists fs,mid,suffix,out,f,result. refine (conj Cut (conj Prefix (conj Rest
+      (conj (proj2 (client_gap _ _ _ Walk x false site mid eq_refl Prefix)) (conj At (conj Grew _)))))). intros st v Eq. right. exact (Bad v Eq). }
+  set (F := checker_frame n k K).
+  set (store := sum_store N n d p).
+  set (op := check_call (at_cell a) p ret).
+  set (prior := at_host i tau own live op F).
+  change (host_walk first events prior) in Move.
+  destruct (client_prefix _ _ _ Move _ _ _ _ _ Tail Call)
+    as (data & rest & Parts & Head & Rest).
+  pose proof (routed_join _ _ _ _ _ Start Head) as Prefix.
+  assert (ViewAt : src own live = State store (S (S n))).
+  { assert (Recover : forall operator, B.client_at i (at_host i tau own live operator F)
+        (tau,Running operator F (State store (S (S n)))) -> src own live = State store (S (S n))).
+    { intros operator ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
+    exact (Recover op Seen). }
+  assert (Total : es = (pre ++ events) ++ rest) by now rewrite Split,Parts,app_assoc.
+  pose proof (Continue events data rest p ret live Parts Head Total Prefix Rest) as Route.
+  rewrite ViewAt in Route. cbn [memory next] in Route.
+  specialize (Route eq_refl (NativeCxxLogic.fetch_member _ _ F_active_ _ (act_vector act) Pc eq_refl) Sum).
+  destruct Route as [(fs & mid & suffix & out & f & answer & Cut & Body & Later & (flag & st & Last) & At & Good)|Done].
+  2: { right. exact Done. }
+  left.
+  set (endSum := (tau,NativeUnrTableSearch.ends ret F (State store f) answer)).
+  assert (Nil : through_call i endSum (table_reply i (turn (actual i))) [] endSum).
+  { apply keep_course;[constructor|]. unfold endSum. destruct answer;intros [Lost|Lost];discriminate. }
+  destruct (response_progress i endSum [] (turn (actual i)) tau own out ret F store f answer
+    k K (State N f) answer [] Nil At (leave_branch _ _ _ _ _ _ _ _ _ _ _ _ Reply Good))
+    as (post0 & finish & last & _ & _ & Walk & _ & AtEnd).
+  assert (There : exists t, snd (A.active (fst (snd mid))) =
+      AtClient t (response_point (actual i) tau own out ret F answer 0))
+    by (rewrite Last;exists st;reflexivity).
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Later There Call)
+    as (final & more & Back & Frame & Suffix & Arrived).
+  exists ((events ++ fs) ++ finish),final,more,last,f,answer.
+  split;[now rewrite Parts,Cut,Back,!app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Head Body) Frame)|].
+  split;[exact Suffix|]. split;[exact (proj2 (client_gap _ _ _ Walk _ _ _ _ Last Frame))|].
+  change (memory_after = N) in Stored. rewrite Stored. split;[exact AtEnd|].
+  split.
+  { pose proof (response_below i tau own out ret F store f answer At) as Low.
+    exact (Low n (Cell 0 (V_index d))
+      ltac:(unfold store,sum_store,depth_store;cbn [lookup];rewrite (proj2 (Nat.eqb_neq _ _) (Nat.neq_succ_diag_r n));now rewrite Nat.eqb_refl)). }
+  intros world v Eq. subst answer. destruct Good as [[Ok ->]|[text ->]].
+  - left. exists VUnit. split;[reflexivity|exact (native_farkas_refines _ _ Ok)].
+  - right. now exists text.
+Qed.
+
 Theorem farkas_at_request : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall pre post r site tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem,
@@ -432,69 +585,36 @@ Proof.
   intros * Ready Ow Fit Earlier.
   intros pre post r site tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem
     c first x n M N dest Split Start Tail End Table memory_after Ext Below Obj Limits Fits Cert
-    [Size All] Valid Len Count Safe First.
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
-    (begun i init) (Stay _ _ _ _) ltac:(rewrite Split,length_app;cbn [List.length];lia)
-    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & source & Past & View & _).
-  assert (See : B.observes i first source) by exact (proj1 View).
-  pose proof (running_source i tau own h c K source See) as Same. subst source.
-  set (origin := (tau,Running c K (State M n))).
-  assert (Here : B.client_at i first origin).
-  { destruct See as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
-  assert (Call : calling (snd z) = Some dest).
-  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-
-  destruct (enter_farkas i tau own h k K M0 M n a q g ps pl act nodes L kind d ms
-    Here Ext Below Obj Limits Fits Cert Count Safe)
-    as [[Blocked Fail]|[Stored (p & ret & events & live & Reply & Pc & Sum & _ & Move & _ & Seen)]].
-  { left. destruct (rejected_walk _ _ _ _ _ _ _ _ _ _ _ Here Fail)
-      as (full & out & f & result & fs & Bad & _ & _ & _ & _ & At & Walk & Grew).
-    destruct (to_next_call _ _ _ Walk _ _ _ _ Tail (ex_intro _ site eq_refl) Call)
-      as (mid & suffix & Cut & Prefix & Rest & Last).
-    exists fs,mid,suffix,out,f,result. refine (conj Cut (conj Prefix (conj Rest
-      (conj Last (conj At (conj Grew _)))))). intros st v Eq. right. exact (Bad v Eq). }
-  set (F := checker_frame n k K).
-  set (store := sum_store N n d p).
-  set (op := check_call (at_cell a) p ret).
-  set (prior := at_host i tau own live op F).
-  change (host_walk first events prior) in Move.
-  destruct (before_invocation _ _ _ Move _ _ _ _ _ Tail Call First)
-    as (data & rest & Parts & Head & Rest & NoCall).
-  pose proof (routed_join _ _ _ _ _ Start Head) as Prefix.
-  assert (ViewAt : src own live = State store (S (S n))).
-  { assert (Recover : forall operator, B.client_at i (at_host i tau own live operator F)
-        (tau,Running operator F (State store (S (S n)))) -> src own live = State store (S (S n))).
-    { intros operator ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
-    exact (Recover op Seen). }
-  assert (Total : es = (pre ++ events) ++ rest) by now rewrite Split,Parts,app_assoc.
-  pose proof (contradiction_at_request _ _ _ _ Ready Ow Fit Earlier _ _ data site tau own live
-    (at_cell a) p ret F act ms r' b s u rho cmd J held mem Total Prefix Rest End Table) as Route.
-  rewrite ViewAt in Route. cbn [memory] in Route.
-  specialize (Route (NativeCxxLogic.fetch_member _ _ F_active_ _ (act_vector act) Pc eq_refl)
-    Sum Valid Len Size All NoCall).
-  destruct Route as [(fs & mid & suffix & out & f & answer & Cut & Body & Later & Last & At & Good)|Done].
-  2: { right. exact Done. }
-  left.
-  set (endSum := (tau,NativeUnrTableSearch.ends ret F (State store f) answer)).
-  assert (Nil : through_call i endSum (table_reply i (turn (actual i))) [] endSum).
-  { apply keep_course;[constructor|]. unfold endSum. destruct answer;intros [Lost|Lost];discriminate. }
-  destruct (response_progress i endSum [] (turn (actual i)) tau own out ret F store f answer
-    k K (State N f) answer [] Nil At (leave_branch _ _ _ _ _ _ _ _ _ _ _ _ Reply Good))
-    as (post0 & finish & last & _ & _ & Walk & _ & AtEnd).
-  destruct (to_next_call _ _ _ Walk _ _ _ _ Later Last Call)
-    as (final & more & Back & Frame & Suffix & Arrived).
-  exists ((events ++ fs) ++ finish),final,more,last,f,answer.
-  split;[now rewrite Parts,Cut,Back,!app_assoc|].
-  split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Head Body) Frame)|].
-  split;[exact Suffix|]. split;[exact Arrived|].
-  change (memory_after = N) in Stored. rewrite Stored. split;[exact AtEnd|].
-  split.
-  { pose proof (response_below i tau own out ret F store f answer At) as Low.
-    exact (Low n (Cell 0 (V_index d))
-      ltac:(unfold store,sum_store,depth_store;cbn [lookup];rewrite (proj2 (Nat.eqb_neq _ _) (Nat.neq_succ_diag_r n));now rewrite Nat.eqb_refl)). }
-  intros st v Eq. subst answer. destruct Good as [[Ok ->]|[text ->]].
-  - left. exists VUnit. split;[reflexivity|exact (native_farkas_refines _ _ Ok)].
-  - right. now exists text.
+    Size Valid Len Count Safe First.
+  pose proof (farkas_from_sum _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h k K M0
+    a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem Split Start Tail End Table
+    Ext Below Obj Limits Fits Cert Size Valid Len Count Safe
+    (row_origin i init (List.length es) (fst r') cmd (src held mem))) as Branch.
+  lazymatch type of Branch with ?P -> _ => assert (Go : P) end.
+  { intros events data rest p ret live F prior y A Parts Head Total Prefix Rest _ Pc Sum.
+    assert (NoCall : before_dispatch y rest).
+    { intros fs w e suffix Cut Run. apply (First (events ++ fs) w e suffix).
+      - now rewrite Parts,Cut,app_assoc.
+      - exact (routed_join _ _ _ _ _ Head Run). }
+    destruct Size as [Extent All].
+    destruct (contradiction_at_request _ _ _ _ Ready Ow Fit Earlier _ _ data site tau own live
+      (at_cell a) p ret F act ms r' b s u rho cmd J held mem Total Prefix Rest End Table
+      Pc Sum Valid Len Extent All NoCall)
+      as [(fs & mid & suffix & out & f & answer & Cut & Body & Later & [st Last] & At & Good)|Done].
+    2: { now right. }
+    destruct (unarmed_prefix _ _ _ Body site prior eq_refl) as (p0 & _ & Actual).
+    { intros before w j after Split' Run. apply (NoCall before w j (after ++ suffix)).
+      - rewrite Cut,Split',<-app_assoc. reflexivity.
+      - exact Run. }
+    rewrite Actual in Last. injection Last as _ Eq. subst p0.
+    left. exists fs,mid,suffix,out,f,answer.
+    split;[exact Cut|]. split;[exact Body|]. split;[exact Later|]. split;[now exists false,site|now split]. }
+  destruct (Branch Go)
+    as [(fs & mid & suffix & out & f & answer & Cut & Head & Rest & (flag & st & At) & Done)|Done].
+  - left. exists fs,mid,suffix,out,f,answer.
+    split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|].
+    split;[exists st; now rewrite At|exact Done].
+  - now right.
 Qed.
 
 From CppL Require Import NativeUnrTableClientPath NativeUnrTableRegistrationConstrain
@@ -618,6 +738,48 @@ Qed.
 
 (* A live depth cell excludes a request made later by the parent.
    The directory and operand order at entry come from this same run. *)
+Lemma live_depth : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall pre post r site tau own h c K a g ps pl act nodes L k r' b s u rho cmd J held mem
+    fs mid suffix out f answer flag st,
+  let first := at_host i tau own h c K in
+  let x := (r,(A.outside false site first,0)) in
+  let n := next (src own h) in let M := memory (src own h) in
+  let memory_after := if nodes <? max_certificate_nodes L then counted_store M a g ps pl act nodes else M in
+  let final := response_point (actual i) tau own out k K answer 0 in
+  es = pre ++ post -> runs (initial i init) pre x ->
+  z = (r',(A.Point (b,AtClient s (at_host i rho held mem cmd J)) (at_host i rho held mem cmd J) [] u,0)) ->
+  In n (map fst (memory (src held mem))) ->
+  post = fs ++ suffix -> runs x fs mid -> runs mid suffix z ->
+  snd mid = (A.outside flag st final,0) ->
+  B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) ->
+  n < f -> False.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Split Start End Live Cut Head Rest Final Done Grew.
+  assert (Bound : List.length pre <= List.length es) by (rewrite Split,length_app;lia).
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) Bound (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & source & Past & View & _).
+  assert (See : B.observes i first source) by exact (proj1 View).
+  pose proof (running_source i tau own h c K source See) as Same. subst source.
+  assert (Base : NativeCxxLogic.below n M).
+  { destruct See as (_ & _ & _ & Raw & Track).
+    exact (NativeUnrTableBirth.running_below i tau own h c K M n (conj Raw (conj Track I))). }
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Head _ _ _ Start
+    ltac:(rewrite Split,Cut,!length_app;lia) Past View) as (theta & here & Then & Seen & _).
+  assert (Retired : n < count here /\ NativeUnrTableStable.retired n (snd here)).
+  { rewrite Final in Seen.
+    refine (retired_response _ _ _ _ _ _ _ _ _ here n Done (proj1 Seen) _ Grew).
+    destruct (nodes <? max_certificate_nodes L);[apply NativeCxxHeapLogic.below_update|];exact Base. }
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Rest _ _ _
+    (routed_join _ _ _ _ _ Start Head) ltac:(rewrite Split,Cut,!length_app;lia)
+    Then Seen) as (pi' & endState & _ & ViewEnd & Kept).
+  destruct Retired as [Old Gone].
+  exfalso. enough (Active : ~ NativeUnrTableStable.retired n (snd endState)) by exact (proj1 (Kept n Old Active) Gone).
+  rewrite End in ViewEnd. rewrite (running_source i rho held mem cmd J endState (proj1 ViewEnd)).
+  intros [_ Lost]. exact (Lost Live).
+Qed.
+
 Theorem active_farkas : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -656,27 +818,9 @@ Proof.
     - rewrite Cut,Parts,<-app_assoc. reflexivity.
     - exact Run. }
   rewrite Final in At. injection At as _ Eq. subst p.
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
-    (begun i init) (Stay _ _ _ _) Bound (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
-    as (pi & source & Past & View & _).
-  assert (See : B.observes i first source) by exact (proj1 View).
-  pose proof (running_source i tau own h c K source See) as Same. subst source.
-  assert (Base : NativeCxxLogic.below n M).
-  { destruct See as (_ & _ & _ & Raw & Track).
-    exact (NativeUnrTableBirth.running_below i tau own h c K M n (conj Raw (conj Track I))). }
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Head _ _ _ Start
-    ltac:(rewrite Split,Cut,!length_app;lia) Past View) as (theta & here & Then & Seen & _).
-  assert (Retired : n < count here /\ NativeUnrTableStable.retired n (snd here)).
-  { rewrite Final in Seen.
-    refine (retired_response _ _ _ _ _ _ _ _ _ here n Done (proj1 Seen) _ Grew).
-    destruct (nodes <? max_certificate_nodes L);[apply NativeCxxHeapLogic.below_update|];exact Base. }
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Rest _ _ _
-    (routed_join _ _ _ _ _ Start Head) ltac:(rewrite Split,Cut,!length_app;lia)
-    Then Seen) as (pi' & endState & _ & ViewEnd & Kept).
-  destruct Retired as [Old Gone].
-  exfalso. enough (Active : ~ NativeUnrTableStable.retired n (snd endState)) by exact (proj1 (Kept n Old Active) Gone).
-  rewrite End in ViewEnd. rewrite (running_source i rho held mem cmd J endState (proj1 ViewEnd)).
-  intros [_ Lost]. exact (Lost Live).
+  exfalso. exact (live_depth i init es z Ready Ow Fit Earlier pre post r site tau own h c K a g ps pl
+    act nodes L k r' b s u rho cmd J held mem fs mid suffix out f answer _ _
+    Split Start End Live Cut Head Rest Final Done Grew).
 Qed.
 
 From CppL Require Import NativeUnrTableRegionUpdate NativeUnrTableSubtractCalls.
