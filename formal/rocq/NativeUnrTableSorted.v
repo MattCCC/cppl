@@ -148,3 +148,112 @@ Proof.
     _ _ _ Run) as (z & Eq & Walk).
   rewrite B in Eq. injection Eq as <-. exact (numbered_run i sigma rest r q Walk).
 Qed.
+
+From CppL Require Import NativeCxxSemantics NativeUnrTarget NativeUnrMachine NativeUnrAdaptive NativeUnrEveryPlatform NativeUnrTableAlive
+  NativeUnrTableInput NativeUnrTableReceivers NativeUnrTableChecking NativeUnrTableRevisit NativeUnrTablePickedHost
+  NativeUnrTableProjection NativeUnrTablePicks NativeUnrTableLoan NativeUnrTableRouting.
+From CppL Require NativeUnrBufferCountOrigin NativeUnrBufferDefinitions.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Abbreviation actual i := (allocator (NativeUnrTarget.environment i)).
+Local Abbreviation past_to i sigma pi d :=
+  (reaches drawing reply event count (stepping i) pi (begun i sigma) d).
+Local Abbreviation runs := (walk point event stepP).
+Local Abbreviation at_host i tau own h cmd K :=
+  ((actual i,(tau,H.PRunning cmd K own h)) : B.point).
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+
+Lemma acquiring_load : forall i sigma pi r b site u tau q f K own h z l x ds k,
+  let p := at_host i tau own h (Load q f) K in
+  let d := (tau,Running (Load q f) K (src own h)) in
+  let v := (A.Point (b,AtClient site p) p [] u,0) in
+  let after := at_host i tau own h (Acquire ds k) K in
+  let w := (A.outside b site after,0) in
+  let t := (fst r,Some (l,x)) in
+  ready i -> past_to i sigma pi d -> B.observes i p d ->
+  fetch (memory (src own h)) q = Some z -> expression_load q z = Some (l,x) -> f z = Acquire ds k ->
+  stepP (r,v) = Some (Action Access,(t,w)) /\
+  copying t w = Some (actual i,src own h,l,x,ds) /\
+  B.observes i after (tau,Running (Acquire ds k) K (src own h)).
+Proof.
+  intros * Ready Past View Read Expr Continue.
+  assert (Move : B.stepP p = Some (Action Access,after)).
+  { destruct (read_step (actual i) tau q f K own h z l x Read Expr) as [Move|Fault].
+    - rewrite Continue in Move. exact Move.
+    - destruct (client_pace i sigma pi p d _ _ Ready Past View eq_refl Fault)
+        as (G & last & Led & Step & _).
+      unfold d,on,stepping in Step. cbn [pace NativeUnrMachine.step NativeUnrMachine.perform rest_of snd fst] in Step.
+      rewrite Read in Step. destruct z;try discriminate Expr;discriminate Step. }
+  assert (Step : stepP (r,v) = Some (Action Access,(t,w))).
+  { assert (Sel : select (fst r) v = Some v) by reflexivity.
+    assert (Do : prepare r v = Some (fst r))
+      by (unfold prepare,copying;destruct (snd r) as [[m y]|];reflexivity).
+    assert (Save : saved_load v = Some (l,x)).
+    { change (match fetch (memory (src own h)) q with
+          Some val => expression_load q val | None => None end = Some (l,x)). now rewrite Read. }
+    assert (Advance : P.stepP v = Some (Action Access,w)).
+    { unfold v,P.stepP,A.stepP,loan_step. cbn [fst snd A.active].
+      assert (Off : at_table p = false) by reflexivity. rewrite Off,Move. destruct b;reflexivity. }
+    unfold stepP. rewrite Sel,Do,Advance,Save. destruct b;reflexivity. }
+  split;[exact Step|]. split;[reflexivity|].
+  assert (Observed : P.observes i v d) by (exact (conj View (conj eq_refl eq_refl))).
+  destruct (taken _ _ _ _ _ _ _ _ _ Ready Past Observed Step ltac:(intros ? Call;discriminate))
+    as (events & finish & _ & Final & _).
+  assert (Base : B.observes i after finish) by (exact (proj1 Final)).
+  rewrite (running_source _ _ _ _ _ _ _ Base) in Base. exact Base.
+Qed.
+
+(* The owner test is needed precisely at a table invocation or at a
+   load followed by a real copy demand. All other instructions, including
+   ordinary expression reads, are settled by their actual entry step. *)
+Definition requests_rows i sigma n R cmd s : Prop :=
+  match cmd with
+  | Invoke id args _ =>
+      table_member id = true /\ NativeUnrBufferDefinitions.checking i /\
+      operands id args /\ search_receiver i s id args
+  | Load q f =>
+      exists z l x ds k es r v t w tau own h K,
+        let next := at_host i tau own h (Acquire ds k) K in
+        fetch (memory s) q = Some z /\ expression_load q z = Some (l,x) /\ f z = Acquire ds k /\
+        (NativeUnrBufferDefinitions.checking i -> ~ NativeUnrBufferCountOrigin.argument_slot i q) /\
+        List.length es = n /\ runs (initial i sigma) es (r,v) /\
+        stepP (r,v) = Some (Action Access,(t,w)) /\ fst t = R /\
+        copying t w = Some (actual i,s,l,x,ds) /\ A.client_point (fst w) = next /\
+        B.observes i next (tau,Running (Acquire ds k) K s)
+  | _ => False
+  end.
+
+Definition row_requests :=
+  first_with (fun i sigma n R cmd s => requests_rows i sigma n R cmd s ->
+    row_origin i sigma n R cmd s).
+
+Theorem origins_at_requests : row_requests -> row_origins.
+Proof.
+  intros Resolve i sigma Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First.
+  pose proof (Resolve i sigma Ready pi es r b site u tau cmd K own h
+    Run Past View Earlier Owned First) as Active.
+  destruct cmd;try solve [left;left;exact I].
+  - destruct (reached_read _ _ _ _ _ _ _ _ Ready Past) as (z & Read & After).
+    destruct (expression_load p0 z) as [[l x]|] eqn:Expr.
+    2: { left;left. intros val _l _x ds cont Fetch Value. rewrite Read in Fetch.
+         injection Fetch as <-. rewrite Expr in Value. discriminate. }
+    destruct (k z) eqn:Call;try solve [
+      left;left;intros val _l _x ds cont Fetch Value Ask;
+      rewrite Read in Fetch;injection Fetch as <-;rewrite Call in Ask;discriminate].
+    apply Active.
+    destruct (acquiring_load _ _ _ r b site u _ _ _ _ _ _ _ _ _ _ _ Ready Past View Read Expr Call)
+      as (Step & Copy & Seen).
+    eexists z,l,x,_,_,es,r,_,_,_,tau,own,h,K.
+    split;[exact Read|]. split;[exact Expr|]. split;[exact Call|]. split.
+    + intro Check. exact (no_input_copy _ _ _ _ _ _ _ _ _ _ Check View Read Expr).
+    + split;[reflexivity|]. split;[exact Run|]. split;[exact Step|]. split;[reflexivity|].
+      exact (conj Copy (conj eq_refl Seen)).
+  - destruct (table_member i0) eqn:Mark.
+    + pose proof (calls_on_checks i p d View Mark) as Check.
+      apply Active. exact (conj Mark (conj Check
+        (receiver_input _ _ _ _ _ _ _ _ _ _ Ready Past View Mark Check))).
+    + left;left. intros Hit. congruence.
+Qed.
+
+Theorem requested_table_refined : row_requests -> m7 sorted_table.
+Proof. intro Requests. exact (sorted_table_refined (origins_at_requests Requests)). Qed.

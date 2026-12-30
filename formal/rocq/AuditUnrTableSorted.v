@@ -6,4 +6,7 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.live_invocation
   NativeUnrTableSorted.table_reserve
   NativeUnrTableSorted.table_append
-  NativeUnrTableSorted.table_recovery.
+  NativeUnrTableSorted.table_recovery
+  NativeUnrTableSorted.acquiring_load
+  NativeUnrTableSorted.origins_at_requests
+  NativeUnrTableSorted.requested_table_refined.
