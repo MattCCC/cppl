@@ -7,11 +7,11 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeKernelProgram KernelEntry NativeObligations NativeKernelCapabilityMembers
   NativeKernelReachedTokens NativeKernelCallPoints NativeKernelLent NativeKernelLentDefine
   NativeKernelLentCallers NativeKernelLentCheck NativeSourceOctets
-  NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrHost NativeUnrContextBoundary
+  NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrHost NativeUnrContextBoundary NativeUnrInPlaceHost
   NativeUnrLocation NativeUnrRevisionHistory NativeUnrMemberHistory NativeUnrLentPublication
   NativeUnrPublicationHistory NativeUnrRepeatedPublication NativeUnrObservedPublication
   NativeUnrNestedHistory NativeUnrStaleAcceptance.
-From CppL Require NativeKernelTokens ContextAdmission NativeUnrContextPlace.
+From CppL Require NativeUnrInPlace NativeKernelTokens ContextAdmission NativeUnrContextPlace.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -45,17 +45,34 @@ Qed.
 
 (* The state to be used in the next call is the one reached by
    running the caller continuation. It is not a chosen post-state. *)
-Definition invoked x g f es o t :=
+Definition through_caller x g f es o t :=
   (is_loan x g f -> lendable x g f) /\ f <> F_revision /\
   observed (Define (receiver x g f)) es o /\
   exists fs out, runs (host x) kernel_enter kernel_open (back x g f o) fs (Stopped out) /\ ends_on out t.
+
+Definition in_place x g f es o t :=
+  lendable x g f /\ is_loan x g f /\
+  exists N,
+    assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N /\
+    observed (Define (NativeUnrInPlace.in_cell x g f N)) es o /\
+    ends_on (NativeUnrInPlace.resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t.
+
+Definition invoked x g f es o t :=
+  through_caller x g f es o t \/ in_place x g f es o t.
 
 Theorem invoked_history : forall x g f es o t,
   reached (store_before x) -> invoked x g f es o t ->
   revision_exit x g t /\
   (forall u, o = Returned u success -> issued kernel_beyond x g f t /\ publication_history x g t).
 Proof.
-  intros x g f es o t R (Ready & Name & (s & u & Start & Args & Walk & Exit) & fs & out & Continue & End).
+  intros x g f es o t R [Call|(Ready & Loan & N & A & (s & u & Start & Args & Walk & Exit) & End)].
+  2: { destruct (observed_in_cell _ _ _ _ _ _ _ _ Ready A Start Args Walk Exit)
+         as (_ & _ & v & At & _ & Done).
+       assert (v = t).
+       { destruct (NativeUnrInPlace.resume _ _ _ _ o); try contradiction; exact (eq_trans (eq_sym At) End). }
+       subst v. destruct (Done R) as [History Kept].
+       split; [exact History|]. intros inner Eq. exact (Kept inner Eq Loan). }
+  destruct Call as (Ready & Name & (s & u & Start & Args & Walk & Exit) & fs & out & Continue & End).
   destruct (source_definition _ _ _ _ _ _ _ Start Args Walk Exit R Ready Name)
     as (reply & v & Back & At & _ & History & _ & Done).
   destruct (leads_ends _ _ _ _ _ _ (back_ends _ _ _ _ _ Back) _ _ Continue) as [-> _].
