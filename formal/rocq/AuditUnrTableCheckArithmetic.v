@@ -16,4 +16,6 @@ Print Assumptions NativeUnrTableCheckArithmetic.translation_in_under
   NativeUnrTableCheckArithmetic.accepted_evidence
   NativeUnrTableCheckArithmetic.rejection_names
   NativeUnrTableCheckArithmetic.decline_at_request
-  NativeUnrTableCheckArithmetic.arithmetic_at_request.
+  NativeUnrTableCheckArithmetic.system_failure
+  NativeUnrTableCheckArithmetic.arithmetic_at_request
+  NativeUnrTableCheckArithmetic.arithmetic_until_return.
