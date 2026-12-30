@@ -1,0 +1,6 @@
+From CppL Require NativeKernelLentDefine NativeUnrContextPlace.
+Print Assumptions NativeKernelLentDefine.plain_define_is
+  NativeUnrContextPlace.write_through
+  NativeUnrContextPlace.grow_retains
+  NativeUnrContextPlace.commit_in_place
+  NativeUnrContextPlace.define_every_place.

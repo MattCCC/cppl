@@ -350,6 +350,27 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* The other calls of define, and the next one.                              *)
 
+Lemma plain_define_is : forall x call beyond d, extendable x ->
+  lent beyond call define_point [RLoc (context_place x); definition_argument x] d (store_before x) =
+  call define_point [RLoc (context_place x); definition_argument x] d (store_before x).
+Proof.
+  intros x call beyond d (_ & F & _ & Arg & _).
+  apply lent_nothing.
+  - assert (A : loans (memory (store_before x)) [definition_argument x] = []).
+    { destruct (definition_argument x) as [w|q|q]; [reflexivity| |];
+        [pose proof (argument_reads _ _ _ (or_introl Arg)) as R | pose proof (argument_reads _ _ _ (or_intror Arg)) as R];
+        cbn [loans]; rewrite R; reflexivity. }
+    set (p := context_place x) in *.
+    change (loans (memory (store_before x)) [RLoc p; definition_argument x]) with
+      (let ls := loans (memory (store_before x)) [definition_argument x] in
+       match fetch (memory (store_before x)) p with
+       | Some v => if is_lent p v && negb (existsb (fun l => place_same p (fst l)) ls) then (p, v) :: ls else ls
+       | None => ls end).
+    rewrite A, F. reflexivity.
+  - constructor; [exact I|]. constructor; [|constructor]. destruct (definition_argument x) as [w|q|q]; try exact I.
+    pose proof (Arg 0%nat) as E. cbn [read] in E. unfold ret in E. injection E as ->. intros h K. discriminate K.
+Qed.
+
 Theorem lent_or_plain : forall beyond x g f, f <> F_revision ->
   is_loan x g f \/
   (reached_by x g = context_place x /\ f = F_definitions /\ (lendable x g f -> extendable x /\ forall k,
@@ -359,21 +380,7 @@ Proof.
   intros beyond x g f N. destruct (is_lent (reached_by x g) (under f (context_before x))) eqn:L; [left; exact L|]. right.
   unfold is_lent in L. rewrite (context_named x f N) in L. destruct (Pos.eqb_spec f F_definitions) as [->|]; [|discriminate L].
   destruct g as [g|]; [discriminate L|]. split; [reflexivity|]. split; [reflexivity|]. intros Hx.
-  assert (Plain : extendable x) by exact Hx. split; [exact Plain|]. intros k. destruct Hx as (B & F & _ & Arg & _).
-  apply lent_nothing.
-  - assert (A : loans (memory (store_before x)) [definition_argument x] = []).
-    { destruct (definition_argument x) as [w|q|q]; [reflexivity| |];
-        [pose proof (argument_reads _ _ _ (or_introl Arg)) as R | pose proof (argument_reads _ _ _ (or_intror Arg)) as R];
-        cbn [loans]; rewrite R; reflexivity. }
-    change (reached_by x None) with (context_place x) in F. set (p := context_place x) in *.
-    change (loans (memory (store_before x)) [RLoc p; definition_argument x]) with
-      (let ls := loans (memory (store_before x)) [definition_argument x] in
-       match fetch (memory (store_before x)) p with
-       | Some v => if is_lent p v && negb (existsb (fun l => place_same p (fst l)) ls) then (p, v) :: ls else ls
-       | None => ls end).
-    rewrite A, F. reflexivity.
-  - constructor; [exact I|]. constructor; [|constructor]. destruct (definition_argument x) as [w|q|q]; try exact I.
-    pose proof (Arg 0%nat) as E. cbn [read] in E. unfold ret in E. injection E as ->. intros h K. discriminate K.
+  split; [exact Hx|]. intro k. exact (plain_define_is x (kernel_at (host x) k) beyond (host_depth x) Hx).
 Qed.
 Theorem later_is_lent : forall beyond x g f, past_names kernel_names beyond -> is_loan x g (renewed beyond f).
 Proof.

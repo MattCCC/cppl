@@ -8,6 +8,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeKernelLentDefine
   NativeKernelLentCheck NativeUnrTarget NativeUnrMachine NativeUnrRealize NativeUnrRun NativeUnrCompose.
 From CppL Require NativeUnrLibrary Linear.
+From CppL Require NativeKernelDefinitionRefinement.
 Import ListNotations.
 Module L := NativeUnrLibrary.
 Local Open Scope nat_scope.
@@ -139,8 +140,45 @@ Proof.
     + intros es Paid. exact (Paid Good).
 Qed.
 
-(* No change of the caller's place is required at the public entry.
-   The machine receives that place, including its original generation. *)
+(* Keep the evaluator witness for histories of the caller. The depth
+   belongs to the proof, and the place still has its original version. *)
+Definition define_result beyond x g f o :=
+  if is_lent (reached_by x g) (under f (context_before x))
+  then extends_in_place beyond x g f (Some o)
+  else extends_well x (Some o).
+
+Theorem define_evaluated : forall beyond x g f, lendable x g f -> f <> F_revision ->
+  exists d o,
+    lent beyond (kernel (choosing_as (host x))) define_point
+      [RLoc (reached_by x g); definition_argument x] d (store_before x) = Some o /\
+    define_result beyond x g f o.
+Proof.
+  intros beyond x g f H Name. pose (turns := turn (choosing_as (host x))).
+  unfold define_result.
+  destruct (lent_or_plain beyond x g f Name) as [L|(Place & -> & Plain)].
+  - unfold is_loan in L. rewrite L.
+    destruct (lent_define_terminates beyond (with_choice x turns 0) g f H L) as [d Ends].
+    specialize (Ends 0). rewrite Nat.add_0_r in Ends.
+    pose proof (lent_define_refines beyond (with_choice x turns d) g f d H L) as W.
+    unfold lent_define in W.
+    rewrite (lent_define_is beyond (with_choice x turns d) g f _ _ H L) in W.
+    exists d. destruct (lent beyond (kernel (choosing_as (host x))) define_point
+      [RLoc (reached_by x g); definition_argument x] d (store_before x)) as [o|] eqn:Eval;
+      [|exact (False_rect _ (Ends Eval))].
+    exists o. split; [reflexivity|]. rewrite <- Eval, (lent_define_is beyond x g f _ _ H L). exact W.
+  - destruct (Plain H) as [Ready _]. rewrite Place.
+    destruct (NativeKernelDefinitionRefinement.source_definition_terminates
+      (with_choice x turns 0) (choice_extendable _ _ _ Ready)) as [d Ends].
+    specialize (Ends 0). rewrite Nat.add_0_r in Ends.
+    pose proof (NativeKernelDefinitionRefinement.source_definition_refinement
+      (with_choice x turns d) (choice_extendable _ _ _ Ready)) as W.
+    exists d. rewrite (plain_define_is x _ _ _ Ready).
+    change (run_define (with_choice x turns d) <> None) in Ends.
+    change (exists o, run_define (with_choice x turns d) = Some o /\ extends_well x (Some o)).
+    destruct (run_define (with_choice x turns d)) as [o|]; [|contradiction].
+    exists o. exact (conj eq_refl (choice_well x turns d _ W)).
+Qed.
+
 Theorem define_at_caller : forall beyond x g f, lendable x g f -> is_loan x g f ->
   exists o, extends_in_place beyond x g f (Some o) /\
     leads (host x) kernel_enter kernel_open
@@ -149,21 +187,9 @@ Theorem define_at_caller : forall beyond x g f, lendable x g f -> is_loan x g f 
         (store_before x)) (Stopped o).
 Proof.
   intros beyond x g f H L.
-  pose (turns := turn (choosing_as (host x))).
-  destruct (lent_define_terminates beyond (with_choice x turns 0) g f H L) as [d Ends].
-  specialize (Ends 0). rewrite Nat.add_0_r in Ends.
-  pose proof (lent_define_refines beyond (with_choice x turns d) g f d H L) as W.
-  assert (W' : extends_in_place beyond x g f
-    (lent beyond (kernel (choosing_as (host x))) define_point
-      [RLoc (reached_by x g); definition_argument x] d (store_before x))).
-  { unfold lent_define in W.
-    rewrite (lent_define_is beyond (with_choice x turns d) g f _ _ H L) in W.
-    rewrite (lent_define_is beyond x g f _ _ H L). exact W. }
-  clear W. rename W' into W.
-  destruct (lent beyond (kernel (choosing_as (host x))) define_point
-    [RLoc (reached_by x g); definition_argument x] d (store_before x)) as [o|] eqn:Eval;
-    [|exact (False_rect _ (Ends Eval))].
-  exists o. split; [exact W|]. eapply lent_ends; [exact Eval|].
+  destruct (define_evaluated beyond x g f H (lent_named _ _ _ L)) as (d & o & Eval & W).
+  unfold define_result in W. unfold is_loan in L. rewrite L in W.
+  exists o. split; [exact W|]. eapply lent_ends with (d := d); [exact Eval|].
   destruct o as [t r|t e| |]; [exact I|exact (proj1 W)|exact W|exact W].
 Qed.
 
