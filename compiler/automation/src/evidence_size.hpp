@@ -28,6 +28,10 @@ inline constexpr std::size_t kMaxKeptEvidence = std::size_t{1} << 22U;
 // fact is derived, and past the second the goal is left unproven.
 inline constexpr std::size_t kMaxScopeNodes = std::size_t{1} << 20U;
 inline constexpr std::size_t kMaxSearchedNodes = std::size_t{1} << 30U;
+// The nodes of the questions one goal's search states to the refuter in all;
+// past it the goal is left unproven. The proofs of the test suites stay under
+// a sixth of it.
+inline constexpr std::size_t kMaxStatedNodes = std::size_t{1} << 24U;
 
 // What is left of such a bound.
 class EvidenceBudget {

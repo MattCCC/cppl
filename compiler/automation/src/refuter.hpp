@@ -136,6 +136,9 @@ class Refuter {
     // The scope of `binders`, then the numbers of `goal` and of each fact.
     std::vector<std::size_t> question_of(std::span<const kernel::Type> binders,
                                          std::span<const kernel::Proposition> facts, const kernel::Proposition& goal);
+    // Counts the nodes of a question about to be stated; false once the goal's
+    // search has stated `kMaxStatedNodes` (evidence_size.hpp) and gives up.
+    bool state(std::span<const kernel::Proposition> facts, const kernel::Proposition& goal);
     const std::expected<kernel::ArithmeticSystem, kernel::CoreError>& stated(std::vector<std::size_t> question,
                                                                              std::span<const kernel::Type> binders,
                                                                              std::span<const kernel::Proposition> facts,
@@ -160,6 +163,7 @@ class Refuter {
     std::map<std::vector<std::size_t>, Step> steps_;
     std::optional<Stated> stated_;
     std::size_t searched_nodes_ = 0;
+    std::size_t stated_nodes_ = 0;
     bool given_up_ = false;
     std::optional<WitnessesTried> witnesses_;
 };

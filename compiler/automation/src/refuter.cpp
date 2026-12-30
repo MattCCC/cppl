@@ -421,11 +421,25 @@ std::vector<std::size_t> Refuter::question_of(std::span<const k::Type> binders, 
     return question;
 }
 
+// Stating a question reads every fact again, and a search may ask very many,
+// so what they come to is bounded for the goal as a whole.
+bool Refuter::state(std::span<const k::Proposition> facts, const k::Proposition& goal) {
+    stated_nodes_ += proposition_size(goal, kMaxStatedNodes);
+    for (const k::Proposition& fact : facts) {
+        stated_nodes_ += proposition_size(fact, kMaxStatedNodes);
+    }
+    if (stated_nodes_ > kMaxStatedNodes) {
+        give_up();
+    }
+    return !given_up_;
+}
+
 const std::expected<k::ArithmeticSystem, k::CoreError>& Refuter::stated(std::vector<std::size_t> question,
                                                                         std::span<const k::Type> binders,
                                                                         std::span<const k::Proposition> facts,
                                                                         const k::Proposition& goal) {
     if (!stated_ || stated_->question != question) {
+        state(facts, goal);
         stated_ = Stated{std::move(question), k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)};
     }
     return stated_->system;
@@ -436,7 +450,7 @@ std::optional<Refuter::Extent> Refuter::extent(std::span<const k::Type> binders,
     bound();
     const k::Proposition goal = k::Proposition::falsity();
     const auto [known, fresh] = extents_.try_emplace(question_of(binders, facts, goal), std::nullopt);
-    if (fresh) {
+    if (fresh && state(facts, goal)) {
         if (const auto system = k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)) {
             known->second = Extent{system->constraints.size(), system->disjunctions.size()};
         }
@@ -447,6 +461,9 @@ std::optional<Refuter::Extent> Refuter::extent(std::span<const k::Type> binders,
 std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type> binders,
                                                         std::span<const k::Proposition> facts,
                                                         const k::Proposition& goal) {
+    if (given_up_) {
+        return std::nullopt;
+    }
     bound();
     const auto [answer, fresh] = answered_.try_emplace(question_of(binders, facts, goal), std::nullopt);
     Scope& scope = scopes_[answer->first.front()];
@@ -454,7 +471,7 @@ std::optional<k::ArithmeticCertificate> Refuter::refute(std::span<const k::Type>
         return answer->second;
     }
     const auto& system = stated(answer->first, binders, facts, goal);
-    if (!system) {
+    if (!system || given_up_) {
         return std::nullopt;
     }
     refutation::Outcome outcome = refutation::examine(*system);

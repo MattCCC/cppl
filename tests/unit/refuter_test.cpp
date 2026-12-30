@@ -137,3 +137,35 @@ CPPL_TEST(a_search_past_its_bound_gives_up) {
     refuter.charge(1);
     CPPL_CHECK(refuter.given_up());
 }
+
+// Each new question states its facts again, however long they are. A search
+// may state so many nodes in all, and after that no question is answered.
+CPPL_TEST(a_search_that_restates_too_much_gives_up) {
+    const k::Context context;
+    cppl::automation::Refuter refuter(context);
+    k::Term sum = var(0);
+    for (int doubled = 0; doubled < 10; ++doubled) {
+        sum = k::Term::primitive(k::PrimOp::AddWrap, kU32, {sum, sum});
+    }
+    const std::vector<k::Proposition> facts{holds(k::PrimOp::Less, sum, lit(7)),
+                                            holds(k::PrimOp::Less, var(1), lit(5))};
+    const auto goal = [](std::size_t asked) {
+        return holds(k::PrimOp::Less, var(1), lit(static_cast<k::Wide>(asked) + 6));
+    };
+    std::size_t question = cppl::automation::proposition_size(goal(0), cppl::automation::kMaxStatedNodes);
+    for (const k::Proposition& fact : facts) {
+        question += cppl::automation::proposition_size(fact, cppl::automation::kMaxStatedNodes);
+    }
+    CPPL_CHECK(question > 2048);
+    const std::size_t answered = cppl::automation::kMaxStatedNodes / question;
+    for (std::size_t asked = 0; asked < answered; ++asked) {
+        CPPL_CHECK(refuter.refute(kTwo, facts, goal(asked)).has_value());
+        // The same question again is recalled, not stated.
+        CPPL_CHECK(refuter.refute(kTwo, facts, goal(asked)).has_value());
+    }
+    CPPL_CHECK(!refuter.given_up());
+    CPPL_CHECK(!refuter.refute(kTwo, facts, goal(answered)).has_value());
+    CPPL_CHECK(refuter.given_up());
+    CPPL_CHECK(!refuter.refute(kTwo, facts, goal(0)).has_value());
+    CPPL_CHECK(!refuter.step(kTwo, facts, goal(answered + 1)).has_value());
+}
