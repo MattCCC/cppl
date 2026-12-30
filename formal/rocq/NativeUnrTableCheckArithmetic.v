@@ -41,7 +41,7 @@ From CppL Require Import NativeKernelContradiction NativeUnrTableCheckSum.
 From CppL Require NativeKernelRefutes.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
   NativeUnrMarks.table_entry NativeUnrMarks.given_here NativeCxxInteger.convert.
-From CppL Require Import NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
+From CppL Require Import NativeUnrTableCheckDescend NativeUnrTableCheckCases NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
 From CppL Require NativeUnrBufferFactSource.
 Local Abbreviation scope := NativeUnrBufferFactSource.under_scope.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
@@ -192,7 +192,7 @@ Proof.
 Qed.
 
 (* A returned check retains the actual refusal, if any, and otherwise
-   retires the automatic Checker. Only recursive certificates can still
+   retires the automatic Checker. Only certificates containing an integer split can still
    be in the body of check at a request without a known receiver. *)
 Definition checker_progress i tau own x post z M n ps q pl k K sys cert :=
   let act := constraints sys in
@@ -204,7 +204,7 @@ Definition checker_progress i tau own x post z M n ps q pl k K sys cert :=
      refutes_answer sys cert answer /\
      ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
-  ((forall ms, cert <> FarkasSum ms) /\ exists fs mid suffix live ret handler,
+  (includes_split cert /\ (forall ms, cert <> FarkasSum ms) /\ exists fs mid suffix live ret handler,
     let check := depth_call a q (KI 32) 0 ret in
     let F := Automatic a :: Handler handler :: Caller k :: K in
     let p := at_host i tau own live check F in
@@ -234,11 +234,9 @@ Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem c first n M dest act a
     Split Start At Tail End Table System Shape Cert Limits Fits Size Good.
-  assert (Kinds : (exists ms, cert = FarkasSum ms) \/ (forall ms, cert <> FarkasSum ms)).
-  { destruct cert;[left;eexists;reflexivity|right;intros;discriminate|right;intros;discriminate]. }
-  destruct Kinds as [(ms & ->)|Nested].
-  - destruct (refutes_until_return _ _ _ _ Ready Ow Fit Earlier Prior pre post x tau own h ps q pl k K sys v
-      ms L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits Fits Size Good)
+  destruct (checking_cases i init es z Ready Ow Fit Earlier Prior cert) as [Checked|Nested].
+  - destruct (refutes_from_checks _ _ _ _ Ready Ow Fit Earlier cert Checked pre post x tau own h ps q pl k K sys v
+      L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits Fits Size Good)
       as [Return|Known];[left;now left|now right].
   - left. destruct (refutes_at_request _ _ _ _ Ready Ow Fit Earlier pre post x tau own h ps q pl k K sys v
       cert L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits)
@@ -247,7 +245,7 @@ Proof.
       split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|]. split;[exact There|].
       split;[exact Done|]. split;[unfold a;destruct act;lia|].
       split;[intros w Eq;discriminate|left;now exists e].
-    + right. exact (conj Nested Check).
+    + right. split;[exact Nested|]. split;[|exact Check]. intros ms ->. exact Nested.
 Qed.
 
 Theorem arithmetic_at_request : forall i init es z,

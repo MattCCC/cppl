@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableCheckCases.
+Print Assumptions NativeUnrTableCheckCases.pass_box
+  NativeUnrTableCheckCases.copied_argument
+  NativeUnrTableCheckCases.prepare_case
+  NativeUnrTableCheckCases.case_selection
+  NativeUnrTableCheckCases.recursive_limits
+  NativeUnrTableCheckCases.one_case
+  NativeUnrTableCheckCases.disjunction_checks
+  NativeUnrTableCheckCases.checking_cases.
