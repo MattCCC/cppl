@@ -7,7 +7,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxPlatform
   KernelEntry NativeObligations NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelLentCheck NativeKernelReachedTokens NativeKernelCapabilityMembers
   NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrLentMachine NativeUnrContextPlace NativeUnrRevisionHistory
-  NativeUnrLentPublication NativeUnrMemberHistory NativeUnrOwnedPublication.
+  NativeUnrLocation NativeUnrLentPublication NativeUnrMemberHistory NativeUnrOwnedPublication.
 From CppL Require NativeKernelLentCallers NativeKernelTokens.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -80,6 +80,38 @@ Qed.
 
 Definition success := RVal (VExp RUnit (RClass C_CoreError) true VUnit).
 
+Lemma successful_write : forall beyond x g f es t,
+  past_names kernel_names beyond -> lendable x g f -> f <> F_revision ->
+  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned t success)) ->
+  installed x g f t.
+Proof.
+  intros beyond x g f es t Past H Name Steps.
+  destruct (proj2 (proj2 (define_exit _ _ _ _ _ _ t Past H Name Steps eq_refl)))
+    as [[_ Write]|[Bad _]]; [exact Write|now destruct (Bad eq_refl)].
+Qed.
+
+Lemma fresh_at_location : forall beyond x g f es c h,
+  past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> f <> F_revision ->
+  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
+  reads_at c (reached_by x g) h ->
+  reached (before c) /\ exists token, revision c = Some token /\
+    fresh_for_history (store_before x) (before c) token /\
+    forall a obj v, lookup a (memory (before c)) = Some obj -> claim (contents obj) <> Some (v,revision c).
+Proof.
+  intros beyond x g f es c h Past R Ready Name Define Ref.
+  destruct (define_run_history beyond x g f _ _ (before c) R Ready Name Define eq_refl) as (Rc & _ & Fresh & _).
+  destruct (successful_write _ _ _ _ _ _ Past Ready Name Define)
+    as (d & token & k & M & _ & _ & [_ Prior] & As & F & Bound).
+  pose proof (proj1 (reads_value _ _ _ Ref)) as Read.
+  unfold context_held in Read. rewrite Read in F. apply some_same in F.
+  pose proof (proj1 (NativeKernelLentCallers.same_revision _ _ _ _ _ _ F)) as Rev.
+  split; [exact Rc|]. exists token. split; [exact Rev|]. rewrite Rev in Read |- *.
+  rewrite Rev in F. rewrite F in Read.
+  split; [exact (Fresh _ d token Read)|].
+  eapply no_matching_claim; [exact Bound| |exact As|exact Read].
+  exists (State M (next (store_before x))). exact (conj (Prior R) (conj eq_refl eq_refl)).
+Qed.
+
 Lemma fresh_before_check : forall beyond x g f es c h,
   past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> is_loan x g f ->
   runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
@@ -88,25 +120,8 @@ Lemma fresh_before_check : forall beyond x g f es c h,
     fresh_for_history (store_before x) (before c) token /\
     forall a obj v, lookup a (memory (before c)) = Some obj -> claim (contents obj) <> Some (v,revision c).
 Proof.
-  intros beyond x g f es c h Past R Ready Loan Define [_ (_ & _ & _ & Read & _)].
-  pose proof (lent_named _ _ _ Loan) as Name.
-  destruct (define_run_history beyond x g f _ _ (before c) R Ready Name Define eq_refl) as (Rc & _ & Fresh & _).
-  destruct (define_every_place beyond x g f Past Ready Name) as (o & W & _ & Steps).
-  destruct (leads_ends _ _ _ _ _ _ Steps _ _ Define) as [<- _].
-  unfold define_result in W. unfold is_loan in Loan. rewrite Loan in W.
-  destruct W as (_ & M & Passed & [(d & token & _ & _ & _ & As & F & Bound)|(e & Bad & _)]); [|discriminate].
-  change (fetch (memory (before c)) (reached_by x g) =
-    Some (under h (enc_context (definitions c) (revision c)))) in Read.
-  assert (Same : under h (enc_context (definitions c) (revision c)) =
-    under (renewed beyond f) (enc_context (context_definitions x ++ [d]) (Some token))) by congruence.
-  pose proof (proj1 (NativeKernelLentCallers.same_revision _ _ _ _ _ _ Same)) as Rev.
-  split; [exact Rc|]. exists token. split; [exact Rev|]. split; [exact (Fresh _ d token F)|].
-  rewrite Rev. eapply no_matching_claim; [exact Bound| |exact As|exact F].
-  exists (State M (next (store_before x))). split; [|split; reflexivity].
-  unfold handed_over in Passed. destruct (definition_argument x) as [v|q|q].
-  - subst M. now destruct (store_before x).
-  - subst M. now destruct (store_before x).
-  - exact (reached_assign _ false q VMoved M R ltac:(discriminate) Passed).
+  intros beyond x g f es c h Past R Ready Loan Define Ref.
+  exact (fresh_at_location _ _ _ _ _ _ _ Past R Ready (lent_named _ _ _ Loan) Define (or_introl Ref)).
 Qed.
 
 Definition unique_origin t cap v r :=
@@ -180,6 +195,32 @@ Proof.
   - discriminate (proj1 Good).
 Qed.
 
+Theorem first_at_location : forall beyond x g f es c h fs t r v,
+  past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> f <> F_revision ->
+  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
+  reads_at c (reached_by x g) h ->
+  runs (machine c) kernel_enter kernel_open (check_start beyond c) fs (Stopped (Returned t r)) ->
+  verdict_of r = Publishes v ->
+  memory t = memory (before c) /\ reached t /\ next (before c) <= next t /\
+  publication c r v /\ owned c r v t /\ proposition_object v /\
+  exists token cap, revision c = Some token /\ fresh_for_history (store_before x) (before c) token /\
+    r = RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true cap) /\
+    claim cap = Some (v,revision c) /\ unique_origin t cap v (revision c).
+Proof.
+  intros beyond x g f es c h fs t r v Past R Ready Name Define Ref Check Verdict.
+  destruct (fresh_at_location _ _ _ _ _ _ _ Past R Ready Name Define Ref)
+    as (Rc & token & Rev & Fresh & No).
+  destruct (location_then_check _ _ _ _ _ _ _ _ _ _ _ _ Past Ready Name Define eq_refl Ref Check Verdict)
+    as [[M Later] [_ Pub]].
+  pose proof (proj1 (resume_unchanged _ _ Rc M Later)) as Rt.
+  split; [exact M|]. split; [exact Rt|]. split; [exact Later|].
+  split; [exact Pub|]. split; [exact (publication_owned _ _ _ Pub t)|]. split.
+  - destruct Pub as (P & k & cap & _ & _ & -> & _). apply encoded_proposition_object.
+  - rewrite <- M in No.
+    destruct (only_publication c r v t token Pub Rev (Nat.lt_le_trans _ _ _ (proj2 (proj1 Fresh)) Later) Rt No)
+      as [cap Result]. exists token, cap. exact (conj Rev (conj Fresh Result)).
+Qed.
+
 Theorem first_publication : forall beyond x g f es c h fs t r v,
   past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> is_loan x g f ->
   runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
@@ -192,14 +233,6 @@ Theorem first_publication : forall beyond x g f es c h fs t r v,
     claim cap = Some (v,revision c) /\ unique_origin t cap v (revision c).
 Proof.
   intros beyond x g f es c h fs t r v Past R Ready Loan Define Ref Check Verdict.
-  destruct (fresh_before_check _ _ _ _ _ _ _ Past R Ready Loan Define Ref)
-    as (Rc & token & Rev & Fresh & No).
-  destruct (defined_result_owned _ _ _ _ _ _ _ _ _ _ _ _ Past Ready Loan Define eq_refl Ref Check Verdict)
-    as (M & Later & Pub & Own).
-  split; [exact Pub|]. split; [exact Own|]. split.
-  - destruct Pub as (P & k & cap & _ & _ & -> & _). apply encoded_proposition_object.
-  - pose proof (proj1 (resume_unchanged _ _ Rc M (Nat.lt_le_incl _ _ Later))) as Rt.
-    rewrite <- M in No.
-    destruct (only_publication c r v t token Pub Rev (Nat.lt_trans _ _ _ (proj2 (proj1 Fresh)) Later) Rt No)
-      as [cap Result]. exists token, cap. exact (conj Rev (conj Fresh Result)).
+  destruct (first_at_location _ _ _ _ _ _ _ _ _ _ _ Past R Ready (lent_named _ _ _ Loan) Define
+    (or_introl Ref) Check Verdict) as (_ & _ & _ & Result). exact Result.
 Qed.

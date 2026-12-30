@@ -8,7 +8,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxMachine 
   KernelEntry NativeObligations NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelLentCheck NativeKernelReachedTokens NativeKernelCapabilityMembers
   NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrLentMachine NativeUnrContextPlace
-  NativeUnrRevisionHistory NativeUnrLentPublication NativeUnrOwnedPublication NativeUnrMemberHistory
+  NativeUnrRevisionHistory NativeUnrLocation NativeUnrLentPublication NativeUnrOwnedPublication NativeUnrMemberHistory
   NativeUnrPublicationHistory NativeUnrCapabilityMove NativeCxxHeap NativeUnrBufferMachine
   NativeUnrTableMachine NativeUnrTableLogic NativeUnrSpecialSource NativeUnrSpecialGoals
   NativeUnrSpecialAcceptance.
@@ -34,27 +34,23 @@ Qed.
 
 (* Once the receiver has moved out, the rest of the caller store can
    already be accounted for at the clock from before the definition. *)
+Lemma after_move : forall x g f t M, reached (store_before x) -> installed x g f t ->
+  assign false (memory t) (reached_by x g) VMoved = Some M ->
+  reached (State M (next (store_before x))).
+Proof.
+  intros x g f t M R (d & token & k & N & _ & _ & [Read Prior] & As & _) Move.
+  rewrite (overwrite _ _ _ _ _ Read (context_differs x f) As) in Move.
+  exact (reached_assign _ false _ VMoved _ (Prior R) ltac:(discriminate) Move).
+Qed.
+
 Lemma remainder : forall beyond x g f es t M,
   past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> is_loan x g f ->
   runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned t success)) ->
   assign false (memory t) (reached_by x g) VMoved = Some M ->
   reached (State M (next (store_before x))).
 Proof.
-  intros beyond x g f es t M Past R H Loan Define Move.
-  destruct (define_every_place beyond x g f Past H (lent_named _ _ _ Loan)) as (o & W & _ & Run).
-  destruct (leads_ends _ _ _ _ _ _ Run _ _ Define) as [<- _].
-  unfold define_result in W. unfold is_loan in Loan. rewrite Loan in W.
-  destruct W as (_ & N & Passed & [(d & token & _ & _ & _ & As & _)|(e & Bad & _)]); [|discriminate].
-  destruct H as (_ & F & _ & _ & Apart & _).
-  assert (Before : reached (State N (next (store_before x))) /\
-    fetch N (reached_by x g) = Some (under f (context_before x))).
-  { unfold handed_over in Passed. destruct (definition_argument x) as [v|q|q] eqn:D;
-      try (subst N; split; [now destruct (store_before x)|exact F]).
-    split; [exact (reached_assign _ false q VMoved N R ltac:(discriminate) Passed)|].
-    rewrite (apart_reads_as_before _ _ _ _ _ Passed); [exact F|].
-    intros Same. destruct (Apart _ eq_refl (eq_sym Same)) as [X Y]. exact (conj Y X). }
-  rewrite (overwrite _ _ _ _ _ (proj2 Before) (context_differs x f) As) in Move.
-  exact (reached_assign _ false _ VMoved _ (proj1 Before) ltac:(discriminate) Move).
+  intros beyond x g f es t M Past R H Loan Define.
+  exact (after_move _ _ _ _ _ R (successful_write _ _ _ _ _ _ Past H (lent_named _ _ _ Loan) Define)).
 Qed.
 
 Definition placed c M t :=
@@ -106,12 +102,7 @@ Proof.
       cbn [contents enc_context carries] in Old. rewrite Nat.eqb_refl, Bool.orb_true_r in Old. discriminate.
 Qed.
 
-Theorem moved_publication : forall beyond x g f es c h fs t r v,
-  past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> is_loan x g f ->
-  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
-  at_reference c (reached_by x g) h ->
-  runs (machine c) kernel_enter kernel_open (check_start beyond c) fs (Stopped (Returned t r)) ->
-  verdict_of r = Publishes v ->
+Definition transferred_result beyond x g c h t r v :=
   publication c r v /\ owned c r v t /\ proposition_object v /\
   forall a D op j, let z := HStore t a D op j in
   exists M cap, moved_at t (reached_by x g) (under h (context_held c)) M /\
@@ -123,30 +114,43 @@ Theorem moved_publication : forall beyond x g f es c h fs t r v,
         ns = [] /\ x' = Normal (context_held c) /\ blocks u = D /\
         (forall points, stands points (memory (blocks u)) VMoved (enc_context [] None) []) /\
         returned_empty beyond t (reached_by x g) h (under h (context_held c)) (client u)).
+
+Theorem moved_at_location : forall beyond x g f es c h fs t r v,
+  past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> f <> F_revision ->
+  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
+  reads_at c (reached_by x g) h ->
+  runs (machine c) kernel_enter kernel_open (check_start beyond c) fs (Stopped (Returned t r)) ->
+  verdict_of r = Publishes v ->
+  transferred_result beyond x g c h t r v.
 Proof.
-  intros beyond x g f es c h fs t r v Past R H Loan Define Ref Check Verdict.
-  destruct (defined_result_owned _ _ _ _ _ _ _ _ _ _ _ _ Past H Loan Define eq_refl Ref Check Verdict)
-    as (Mem & Later & Pub & Own).
-  destruct (fresh_before_check _ _ _ _ _ _ _ Past R H Loan Define Ref)
-    as (Rc & token & Rev & Fresh & _).
-  split; [exact Pub|]. split; [exact Own|]. split.
-  - destruct Pub as (P & k & cap & _ & _ & -> & _). apply encoded_proposition_object.
-  - intros a D op j z. pose proof (proj1 (resume_unchanged _ _ Rc Mem (Nat.lt_le_incl _ _ Later))) as Rt.
-    pose proof (held_named _ _ _ (proj2 Ref)) as K.
-    destruct Ref as [_ (_ & _ & _ & F & _)].
-    change (fetch (memory (before c)) (reached_by x g) = Some (under h (context_held c))) in F.
-    rewrite <- Mem in F.
-    destruct (context_transfer beyond z (reached_by x g) h (definitions c) (revision c)
-      (reached_cells_below _ Rt) F K) as (M & Get & Named & Transfer).
-    assert (Move : assign false (memory (before c)) (reached_by x g) VMoved = Some M)
-      by (rewrite <- Mem; exact (proj1 Get)).
-    pose proof (remainder _ _ _ _ _ _ _ Past R H Loan Define Move) as Left.
-    pose proof (proj1 (proj2 Fresh _ Left (le_n _))) as Old.
-    assert (Placed : reached (placed c M t)).
-    { apply reached_keep.
-      - exact (reached_assign _ false _ VMoved _ Rt ltac:(discriminate) (proj1 Get)).
-      - exact (context_passes _ _ _ _ Rt F). }
-    destruct (bind_objects c M t r v token Rev (Nat.lt_trans _ _ _ (proj2 (proj1 Fresh)) Later) Pub Placed Old)
-      as (cap & Eq & Claim & Bound).
-    exists M, cap. exact (conj Get (conj Named (conj Eq (conj Claim (conj Bound Transfer))))).
+  intros beyond x g f es c h fs t r v Past R H Name Define Ref Check Verdict.
+  destruct (first_at_location _ _ _ _ _ _ _ _ _ _ _ Past R H Name Define Ref Check Verdict)
+    as (Mem & Rt & Later & Pub & Own & PropV & token & cap & Rev & Fresh & _).
+  split; [exact Pub|]. split; [exact Own|]. split; [exact PropV|].
+  intros a D op j z. destruct (reads_value _ _ _ Ref) as [F K]. rewrite <- Mem in F.
+  destruct (context_transfer beyond z (reached_by x g) h (definitions c) (revision c)
+    (reached_cells_below _ Rt) F K) as (M & Get & Named & Transfer).
+  assert (Move : assign false (memory (before c)) (reached_by x g) VMoved = Some M)
+    by (rewrite <- Mem; exact (proj1 Get)).
+  pose proof (after_move _ _ _ _ _ R (successful_write _ _ _ _ _ _ Past H Name Define) Move) as Left.
+  pose proof (proj1 (proj2 Fresh _ Left (le_n _))) as Old.
+  assert (Placed : reached (placed c M t)).
+  { apply reached_keep.
+    - exact (reached_assign _ false _ VMoved _ Rt ltac:(discriminate) (proj1 Get)).
+    - exact (context_passes _ _ _ _ Rt F). }
+  destruct (bind_objects c M t r v token Rev (Nat.lt_le_trans _ _ _ (proj2 (proj1 Fresh)) Later) Pub Placed Old)
+    as (w & Eq & Claim & Bound).
+  exists M, w. exact (conj Get (conj Named (conj Eq (conj Claim (conj Bound Transfer))))).
+Qed.
+
+Theorem moved_publication : forall beyond x g f es c h fs t r v,
+  past_names kernel_names beyond -> reached (store_before x) -> lendable x g f -> is_loan x g f ->
+  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped (Returned (before c) success)) ->
+  at_reference c (reached_by x g) h ->
+  runs (machine c) kernel_enter kernel_open (check_start beyond c) fs (Stopped (Returned t r)) ->
+  verdict_of r = Publishes v ->
+  transferred_result beyond x g c h t r v.
+Proof.
+  intros beyond x g f es c h fs t r v Past R H Loan Define Ref.
+  exact (moved_at_location _ _ _ _ _ _ _ _ _ _ _ Past R H (lent_named _ _ _ Loan) Define (or_introl Ref)).
 Qed.

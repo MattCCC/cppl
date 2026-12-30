@@ -4,9 +4,12 @@ Print Assumptions NativeUnrPublicationHistory.claim_shape
   NativeUnrPublicationHistory.prop_carries
   NativeUnrPublicationHistory.revision_apart
   NativeUnrPublicationHistory.no_matching_claim
+  NativeUnrPublicationHistory.successful_write
+  NativeUnrPublicationHistory.fresh_at_location
   NativeUnrPublicationHistory.fresh_before_check
   NativeUnrPublicationHistory.only_publication
   NativeUnrPublicationHistory.matching_member_reads
+  NativeUnrPublicationHistory.first_at_location
   NativeUnrPublicationHistory.first_publication
   NativeUnrContextBoundary.settle_runs
   NativeUnrContextBoundary.delivered
@@ -14,7 +17,9 @@ Print Assumptions NativeUnrPublicationHistory.claim_shape
   NativeUnrContextBoundary.source_boundary
   NativeUnrContextBoundary.raw_growth_ends_receiver
   NativeUnrBoundPublication.overwrite
+  NativeUnrBoundPublication.after_move
   NativeUnrBoundPublication.remainder
   NativeUnrBoundPublication.context_passes
   NativeUnrBoundPublication.bind_objects
+  NativeUnrBoundPublication.moved_at_location
   NativeUnrBoundPublication.moved_publication.
