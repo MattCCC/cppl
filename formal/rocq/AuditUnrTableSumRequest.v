@@ -5,6 +5,7 @@ Print Assumptions NativeUnrTableSumRequest.buffer_not_end
   NativeUnrTableSumRequest.unarmed_prefix
   NativeUnrTableSumRequest.installed_map
   NativeUnrTableSumRequest.before_invocation
+  NativeUnrTableSumRequest.coefficient_origin
   NativeUnrTableSumRequest.first_sum_table
   NativeUnrTableSumRequest.first_call_unique
   NativeUnrTableSumRequest.coefficient_call
@@ -15,4 +16,7 @@ Print Assumptions NativeUnrTableSumRequest.buffer_not_end
   NativeUnrTableSumRequest.client_state
   NativeUnrTableSumRequest.depth_entry
   NativeUnrTableSumRequest.retired_response
-  NativeUnrTableSumRequest.active_farkas.
+  NativeUnrTableSumRequest.active_farkas
+  NativeUnrTableSumRequest.disarmed_write
+  NativeUnrTableSumRequest.paid_rows
+  NativeUnrTableSumRequest.payment_origin.

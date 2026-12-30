@@ -767,3 +767,125 @@ Proof.
     exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Look)).
   - right. exact (conj (ex_intro _ _ At) (conj Safe No)).
 Qed.
+
+Local Abbreviation is_sub := NativeUnrTableRangeSteps.subscript.
+
+(* Record the real call while the subscript reference is outstanding.
+   Keep the intervening events so that the later store can be charged
+   to this receipt, including the temporary wide argument. *)
+Definition origin_of_loan i init n (pre : list event) (y : point) :=
+  let '(flag,seg) := A.active (fst (snd y)) in
+  match seg with
+  | AtText _ _ _ _ => flag = is_sub (A.client_point (fst (snd y)))
+  | AtClient returned _ => if flag then
+      exists R entry back prefix x gap,
+        launched_by i init n R entry (AtClient returned back) /\ is_sub entry = true /\
+        delivered true (AtClient returned back) = true /\
+        pre = prefix ++ gap /\ runs (initial i init) prefix x /\
+        snd x = (A.outside true returned back,0) /\ fst (fst x) = save R returned /\
+        runs x gap y /\ forall l v, ~ In (ChangeCell false l v) gap
+      else True
+  | _ => True
+  end.
+
+Lemma sub_immediate : forall p, is_sub p = true -> P.compared_put p = false.
+Proof.
+  intros p Sub. unfold NativeUnrTableRangeSteps.subscript in Sub. unfold P.compared_put.
+  destruct (snd (snd p)) as [cmd K own h| | |];try discriminate.
+  destruct cmd;try discriminate.
+  repeat match type of Sub with context [match ?id with _ => _ end] =>
+    destruct id;try discriminate Sub end.
+  destruct args as [|[ | | ]];reflexivity.
+Qed.
+
+Lemma loan_record : forall i init n pre r v d e t w,
+  List.length pre < n -> runs (initial i init) pre (r,v) ->
+  in_text i init n r v -> P.observes i v d ->
+  origin_of_loan i init n pre (r,v) -> stepP (r,v) = Some (e,(t,w)) ->
+  origin_of_loan i init n (pre ++ [e]) (t,w).
+Proof.
+  intros * Lt Run Origin View Credit Step. pose proof (one_more _ _ _ _ _ Run Step) as Full.
+  unfold stepP in Step.
+  destruct (select _ _) as [x|] eqn:Pick;[|discriminate].
+  destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
+  destruct (prepare _ _) as [R|] eqn:Do;[|discriminate].
+  injection Step as <- <- <-. pose proof (loan_transition _ _ _ One) as Loan.
+  unfold select in Pick. destruct (calling v) as [p|] eqn:Call.
+  - destruct (locate _ _) as [s|] eqn:Found;[|discriminate]. injection Pick as <-.
+    destruct (called _ _ Call) as (b & old & c & rs & u & Eq & Table).
+    cbn [launch A.outside fst A.active loan_step] in Loan. rewrite Table in Loan.
+    destruct y as [[[b' seg] z notes replies] m].
+    destruct (A.launch_text _ _ _ _ _ _ Loan) as [_ (E & wait & ctx & st & Eq')].
+    subst seg. pose proof (text_caller _ _ _ b' E wait ctx st One eq_refl) as Caller.
+    change (z = p) in Caller. subst z.
+    destruct (segment_step _) as [[ev segment']|] eqn:First;[|discriminate].
+    injection Loan as -> <- ->. cbn [origin_of_loan delivered fst snd A.active A.client_point]. reflexivity.
+  - injection Pick as <-.
+    destruct v as [[[b [s p|E wait ctx st|s p]] c rs u] m];[contradiction| |].
+    + assert (Keep : R = fst r).
+      { destruct r as [R0 [[l val]|]];change (Some R0 = Some R) in Do;now injection Do. }
+      subst R. cbn [fst A.active loan_step] in Loan.
+      destruct (segment_step _) as [[ev segment']|] eqn:Inner;[|discriminate].
+      destruct y as [[[b' target] z notes replies] ticks]. injection Loan as -> <- ->.
+      change (b = is_sub c) in Credit.
+      destruct target as [s p|E' wait' ctx' st'|s p];[exact I| |].
+      * pose proof (text_caller _ _ _ _ E' wait' ctx' st' One eq_refl) as Caller.
+        change (z = c) in Caller. subst z. exact Credit.
+      * destruct (delivered b (AtClient s p)) eqn:Flag;[|exact I].
+        assert (Sub : is_sub c = true).
+        { rewrite <- Credit. unfold delivered in Flag. destruct (snd (snd p));try discriminate;assumption. }
+        rewrite Credit,Sub in Flag.
+        pose proof (append_by _ _ _ _ _ _ _ _ Origin Inner) as Launch.
+        eexists (fst r),c,p,(pre ++ [j]),_,[]. split;[exact Launch|].
+        split;[exact Sub|]. split;[exact Flag|]. split;[now rewrite app_nil_r|].
+        split;[exact Full|]. split.
+        -- unfold P.stepP,A.stepP in One.
+           cbn [A.active] in One. cbn [loan_step] in One. rewrite Inner in One. unfold forward in One. rewrite Credit,Sub,Flag in One.
+           injection One as <- <- <- <-. destruct m;[|contradiction]. cbn [P.advance P.duration A.active A.advance A.outside fst snd].
+           cbn [A.client_point]. now rewrite (sub_immediate _ Sub).
+        -- split;[reflexivity|]. split;[constructor|intros l v Bad;exact Bad].
+    + pose proof (no_pending_call _ _ _ _ _ _ _ _ _ View Call) as Off.
+      destruct y as [[[b' target] z notes replies] ticks].
+      destruct (A.outside_move _ _ _ _ _ _ Off Loan) as (site & q & -> & Move).
+      cbn [fst A.active loan_step] in Loan. rewrite Off,Move in Loan.
+      destruct b';[|exact I]. destruct b;[|discriminate].
+      assert (No : forall l val, j <> ChangeCell false l val).
+      { intros l val ->. destruct (write_through _ _ _);discriminate. }
+      assert (Same : s = site).
+      { destruct j;try solve [injection Loan as <-;reflexivity].
+        destruct b;[now injection Loan|exfalso;exact (No _ _ eq_refl)]. }
+      subst site. destruct Credit as
+        (heap0 & entry & back & prefix & start & gap & By & Sub & Flag & Cut & Begin & At & Saved & Walk & Quiet).
+      exists heap0,entry,back,prefix,start,(gap ++ [j]).
+      split;[exact By|]. split;[exact Sub|]. split;[exact Flag|].
+      split;[now rewrite Cut,app_assoc|]. split;[exact Begin|]. split;[exact At|]. split;[exact Saved|].
+      split.
+      * eapply one_more;[exact Walk|]. unfold stepP,select. rewrite Call,One,Do. reflexivity.
+      * intros l val Bad. apply in_app_or in Bad. destruct Bad as [Hit|[Hit|Gone]].
+        -- exact (Quiet _ _ Hit).
+        -- exact (No _ _ Hit).
+        -- exact Gone.
+Qed.
+
+Lemma loan_prefix : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall es y, List.length es <= n -> runs (initial i init) es y ->
+  origin_of_loan i init n es y.
+Proof.
+  intros i init n Ready Ow Fit Earlier es y Len Run.
+  enough (Follow : forall x fs z, runs x fs z -> forall pre,
+    runs (initial i init) pre x -> List.length pre + List.length fs <= n ->
+    origin_of_loan i init n pre x -> origin_of_loan i init n (pre ++ fs) z)
+    by exact (Follow _ _ _ Run [] (Stay _ _ _ _) Len I).
+  clear es y Len Run. intros * Path.
+  induction Path as [x|[r v] j [t w] fs z Step Tail IH];intros pre Prefix Len Credit.
+  - now rewrite app_nil_r.
+  - cbn [List.length] in Len.
+    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i))
+      (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia)
+      (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & _ & View & _).
+    replace (pre ++ j :: fs) with ((pre ++ [j]) ++ fs) by now rewrite <- app_assoc.
+    exact (IH _ (one_more _ _ _ _ _ Prefix Step) ltac:(rewrite length_app;cbn [List.length];lia)
+      (loan_record i init n pre r v d j t w ltac:(lia) Prefix
+        (text_origin _ _ _ Ready Ow Fit Earlier pre r v ltac:(lia) Prefix) View Credit Step)).
+Qed.

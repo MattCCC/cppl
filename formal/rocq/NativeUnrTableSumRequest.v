@@ -209,6 +209,18 @@ Proof.
   - exact (routed_join _ _ _ _ _ Head Run).
 Qed.
 
+Lemma coefficient_origin : forall i init n R cmd s p rs,
+  indexed_history i init n R s p T_terms rs ->
+  (observed_receiver s cmd = Some p \/ adjusting s cmd p T_terms rs) ->
+  row_origin i init n R cmd s.
+Proof.
+  intros * Rows [Read|Add].
+  - right;right;right;right;right;right. exists p. split;[exact Read|].
+    right. exists p,T_terms,rs. split;[|now left].
+    exact (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl).
+  - right;left. exists p,T_terms,rs. split;[exact Rows|now right].
+Qed.
+
 (* Locate the actual declaration in #317, even if the remaining
    prefix contains arbitrary client allocations or writes. *)
 Theorem first_sum_table : forall i init es z,
@@ -230,13 +242,8 @@ Theorem first_sum_table : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier. intros * Split Start Tail End Table Sum First Empty Use.
   enough (Known : known_read i init (List.length es) (fst r') (src held mem) (at_cell a)).
-  { assert (Rows : indexed_history i init (List.length es) (fst r') (src held mem) (at_cell a) T_terms []).
-    { split;[exact Empty|]. apply IndexedHere. left. split;[reflexivity|now left]. }
-    destruct Use as [Read|Add].
-    - right;right;right;right;right;right. exists (at_cell a). split;[exact Read|].
-      right. exists (at_cell a),T_terms,[]. split;[|now left].
-      exact (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl).
-    - right;left. exists (at_cell a),T_terms,[]. split;[exact Rows|now right]. }
+  { refine (coefficient_origin _ _ _ _ _ _ _ _ _ Use).
+    split;[exact Empty|]. apply IndexedHere. left. split;[reflexivity|now left]. }
   destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
     (begun i init) (Stay _ _ _ _) ltac:(rewrite Split,length_app;cbn [List.length];lia)
     (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
@@ -670,4 +677,118 @@ Proof.
   exfalso. enough (Active : ~ NativeUnrTableStable.retired n (snd endState)) by exact (proj1 (Kept n Old Active) Gone).
   rewrite End in ViewEnd. rewrite (running_source i rho held mem cmd J endState (proj1 ViewEnd)).
   intros [_ Lost]. exact (Lost Live).
+Qed.
+
+From CppL Require Import NativeUnrTableRegionUpdate NativeUnrTableSubtractCalls.
+From CppL Require NativeUnrBufferClient.
+Local Abbreviation store R := (memory (space R)).
+
+Lemma disarmed_write : forall i r returned tau own h K k p value x,
+  let before := at_host i tau own h (Write false p value k) K in
+  stepP (r,(A.outside true returned before,0)) = Some (ChangeCell false p value,x) ->
+  exists out after, snd x = (A.outside false out after,0) /\ client_memory after = response_memory after.
+Proof.
+  intros * Step. destruct x as [t w].
+  destruct (picked _ _ _ _ _ Step) as (choice & Which & Next).
+  change (Some (A.outside true returned before,0) = Some choice) in Which. injection Which as <-.
+  unfold P.stepP,A.stepP,loan_step in Next.
+  cbn [A.active A.outside] in Next.
+  assert (Off : at_table before = false) by reflexivity. rewrite Off in Next.
+  destruct (B.stepP before) as [[e after]|] eqn:Move;[|discriminate].
+  destruct e;try discriminate. destruct b;[discriminate|].
+  destruct (write_through _ _ _) as [out|];[|discriminate].
+  injection Next as <- <- <-. exists out,after. split;[reflexivity|].
+  unfold before,B.stepP,B.advance,H.ppace in Move.
+  cbn [fst snd H.pstep H.pperform] in Move.
+  destruct (NativeUnrBufferClient.assigned own false h p0 v) as [h'|];[|discriminate].
+  injection Move as <-. reflexivity.
+Qed.
+
+Lemma paid_rows : empty_at_launch ->
+  forall i init n, ready i -> owed i -> fit (environment i) ->
+  earlier i init n -> receivers_before i init n ->
+  forall pre r returned tau own h K k g j value x out after post z s T rs,
+  let p := receiver returned in let dest := referenced_term p g j in
+  let before := at_host i tau own h (Write false dest value k) K in
+  let y := (r,(A.outside true returned before,0)) in
+  List.length pre + S (List.length post) <= n ->
+  runs (initial i init) pre y -> stepP y = Some (ChangeCell false dest value,x) ->
+  snd x = (A.outside false out after,0) -> runs x post z ->
+  NativeUnrTableCopiedRows.client_return i x post z s p (client_memory after) ->
+  direct_rows i init n (fst (fst z)) s p T rs.
+Proof.
+  intros Empty i init n Ready Ow Fit Earlier Prior. intros * Len Start Step End Rest Client.
+  destruct (loan_prefix i init n Ready Ow Fit Earlier pre y ltac:(lia) Start)
+    as (R & entry & back & recorded & previous & gap & By & Sub & Flag & Cut & Prefix & At & Saved & Walk & Quiet).
+  destruct By as (prefix & u & v & site & fs & Lt & Run & Eq & Call & Located & Body).
+  subst R.
+  destruct (prior_call (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Prior
+    _ _ _ _ Lt Run Call) as (pi & rho & held & mem & stack & id & args & cont & Point & Past & View & Owned & Link).
+  subst entry.
+  set (cmd := Invoke id args cont).
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src held mem) as [M c] eqn:Source.
+  unfold store in Link. destruct (space (fst u)) as [D m] eqn:Space.
+  pose proof (NativeUnrTableLoanGuard.subscript_origin i (fst u) rho held mem stack
+    M c D m
+    cmd site fs returned back View Space Small Link Sub Located Body Flag)
+    as [_ (key & ix & k0 & Shape & Read)].
+  unfold cmd in Shape. injection Shape as -> -> ->.
+  right;right.
+  exists prefix,u,v,rho,held,mem,stack,138%positive,key,ix,[],k0,site,fs,returned,back,
+    out,(client_memory after),(pre ++ [ChangeCell false dest value]),x,post,z.
+  split;[exact Lt|]. split;[exact Run|]. split;[exact Call|].
+  split;[reflexivity|]. split;[rewrite Source;exact Read|]. split;[exact Located|]. split;[exact Body|]. split.
+  - right. split;[reflexivity|].
+    exists recorded,previous,gap,r,g,j,value,tau,own,h,K,k,after.
+    split;[rewrite Cut,length_app in Len;lia|]. split;[exact Prefix|]. split;[exact Saved|].
+    split;[exact At|]. split;[exact Walk|]. split;[exact Quiet|].
+    exact (conj Step (conj End eq_refl)).
+  - split;[rewrite length_app;cbn [List.length];lia|].
+    split;[exact (one_more _ _ _ _ _ Start Step)|]. split;[exact Rest|].
+    split;[reflexivity|]. now right.
+Qed.
+
+(* The next subscript or read needs only the actual repayment event
+   and the intervening client steps. Its issuing call is recovered from
+   the run even when the caller uses a field of an expression. *)
+Definition after_payment i init n R cmd s :=
+  exists pre r returned tau own h K k g j value x post z b site u rho held mem J rs,
+  let p := receiver returned in let dest := referenced_term p g j in
+  let before := at_host i tau own h (Write false dest value k) K in
+  let y := (r,(A.outside true returned before,0)) in
+  let current := at_host i rho held mem cmd J in
+  List.length pre + S (List.length post) <= n /\
+  runs (initial i init) pre y /\ stepP y = Some (ChangeCell false dest value,x) /\
+  runs x post z /\ before_dispatch x post /\ existsb (NativeUnrTableBuilder.affects p) post = false /\
+  R = fst (fst z) /\ s = src held mem /\ snd z = (A.Point (b,AtClient site current) current [] u,0) /\
+  fetch (memory s) p = Some (map_value T_terms rs) /\
+  (observed_receiver s cmd = Some p \/ adjusting s cmd p T_terms rs).
+
+Theorem payment_origin : forall i init n R cmd s,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  after_payment i init n R cmd s -> row_origin i init n R cmd s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior
+    (pre & r & returned & tau & own & h & K & k & g & j & value & x & post & z & b & site & u & rho & held &
+     mem & J & rs & Len & Start & Step & Rest & Quiet & Clear & -> & -> & End & Fetch & Use).
+  pose proof NativeUnrTableCacheTag.launched_cache as Empty.
+  refine (coefficient_origin _ _ _ _ _ _ _ _ _ Use).
+  split;[exact Fetch|]. apply IndexedHere.
+  destruct (disarmed_write i _ _ _ _ _ _ _ _ _ _ Step) as (out & after & Place & Same).
+  refine (paid_rows Empty _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ g j _ _ _ _ _ _ _ _ _
+    Len Start Step Place Rest _).
+  split.
+  { assert (Smaller : List.length pre <= n) by lia.
+    pose proof (proj2 (secured_before (storage_at_launch Empty) _ _ Ready Ow Fit pre r _
+      (fun es Lt => Prior es (Nat.lt_le_trans _ _ _ Lt Smaller)) (prior_dispatch _ _ _ _ Earlier Smaller) Start)) as Guard.
+    destruct (Guard eq_refl) as [[_ [_ [_ Home]]] _].
+    unfold NativeUnrTableLoanGuard.term_place in Home.
+    unfold outside_vector. destruct Home as [Eq|Eq];now rewrite Eq. }
+  split.
+  { destruct (unarmed_prefix _ _ _ Rest _ _ Place Quiet) as (last & Walk & _).
+    exists out,after,last. exact (conj Place (conj Walk Clear)). }
+  split.
+  { exists out,after. split;[|exact Same]. exact (f_equal (fun v => snd (A.active (fst v))) Place). }
+  exists b,site,u,rho,held,mem,cmd,J. exact (conj eq_refl End).
 Qed.

@@ -12,5 +12,7 @@ Print Assumptions NativeUnrTableLoanGuard.passive_step
   NativeUnrTableLoanGuard.guarded_receiver
   NativeUnrTableLoanGuard.guarded_result
   NativeUnrTableLoanGuard.loan_at
+  NativeUnrTableLoanGuard.loan_from_key
+  NativeUnrTableLoanGuard.subscript_origin
   NativeUnrTableLoanGuard.subscript_loan
   NativeUnrTableLoanGuard.subscript_borrowed.

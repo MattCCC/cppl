@@ -264,13 +264,25 @@ Lemma loan_at : forall R p out back, term_place p ->
   borrowed R out back /\ receiver out = p -> term_loan R out back.
 Proof. intros * Home [(Addr & Plain & Protected) <-]. exact (conj Addr (conj Plain (conj Protected Home))). Qed.
 
-Theorem subscript_loan : forall i R tau own h K M c D m cmd s es out back,
+Lemma loan_from_key : forall R p out back M q ix k, term_place p ->
+  fetch M q = Some (V_index ix) ->
+  borrowed R out back /\ receiver out = p ->
+  term_loan R out back /\
+  exists key j cont, Invoke 138 [RLoc p; RLoc q] k =
+    Invoke 138 [RLoc (receiver out); RLoc key] cont /\ fetch M key = Some (V_index j).
+Proof.
+  intros * Home Key Kept. split;[exact (loan_at _ _ _ _ Home Kept)|].
+  exists q,ix,k. now rewrite (proj2 Kept).
+Qed.
+
+Theorem subscript_origin : forall i R tau own h K M c D m cmd s es out back,
   let y := at_host i tau own h cmd K in
   let d := (tau,Running cmd K (State M c)) in
   B.observes i y d -> space R = State D m -> NativeCxxLogic.below m D ->
   linked R M c D cmd -> subscript y = true -> locate R y = Some s ->
   body (AtSite s y) es (AtClient out back) -> delivered true (AtClient out back) = true ->
-  term_loan R out back.
+  term_loan R out back /\
+  exists key ix k, cmd = Invoke 138 [RLoc (receiver out); RLoc key] k /\ fetch M key = Some (V_index ix).
 Proof.
   intros * View Mem Small Link Sub Found Run Armed.
   unfold y,d in *. clear y d.
@@ -285,7 +297,7 @@ Proof.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - destruct Id as [-> | [-> | ->]];discriminate.
   - destruct Args;discriminate Sub.
-  - refine (loan_at R p out back (or_introl eq_refl) _).
+  - refine (loan_from_key R p out back M q v cont (or_introl eq_refl) Got _).
     refine (guarded_receiver i R tau own h cont K M c D m slot tag t keys g p q v seq false y
       s es out back Mem Addr ltac:(unfold ordinary,same_place;apply andb_false_r)
       (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map
@@ -298,7 +310,7 @@ Proof.
         exact Scaled. }
     exact (coefficient_prefix _ N f kind cur env ret K dest scale x y L base Low Root Plain Read Kept FitY Written).
   - pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index v) Pair eq_refl) as Key.
-    refine (loan_at R p out back (or_intror eq_refl) _).
+    refine (loan_from_key R p out back M q v cont (or_intror eq_refl) Key _).
     refine (guarded_receiver i R tau own h cont K M c D m slot tag t keys g p q v seq true y
       s es out back Mem Addr (terms_not_values (at_cell a))
       (conj eq_refl (conj eq_refl (conj Tabled (conj Keys Small)))) Map
@@ -307,6 +319,19 @@ Proof.
     pose proof (S.retained_donor _ _ _ _ _ _ _ _ _ _ _ _ Store Apart Pair) as Kept.
     pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide y) Kept eq_refl) as Coeff.
     exact (difference_prefix _ N f a env donor kind cur ret K dest x y L base Low Root Plain Read Coeff FitY Written).
+Qed.
+
+Theorem subscript_loan : forall i R tau own h K M c D m cmd s es out back,
+  let y := at_host i tau own h cmd K in
+  let d := (tau,Running cmd K (State M c)) in
+  B.observes i y d -> space R = State D m -> NativeCxxLogic.below m D ->
+  linked R M c D cmd -> subscript y = true -> locate R y = Some s ->
+  body (AtSite s y) es (AtClient out back) -> delivered true (AtClient out back) = true ->
+  term_loan R out back.
+Proof.
+  intros * View Mem Small Link Sub Found Run Armed.
+  exact (proj1 (subscript_origin _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    View Mem Small Link Sub Found Run Armed)).
 Qed.
 
 Theorem subscript_borrowed : forall i R tau own h K M c D m cmd s es out back,

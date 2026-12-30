@@ -23,4 +23,7 @@ Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.install_read
   NativeUnrTableCopiedRows.initial_leaf
   NativeUnrTableCopiedRows.read_size_same
-  NativeUnrTableCopiedRows.delivered_finish.
+  NativeUnrTableCopiedRows.delivered_finish
+  NativeUnrTableCopiedRows.sub_immediate
+  NativeUnrTableCopiedRows.loan_record
+  NativeUnrTableCopiedRows.loan_prefix.
