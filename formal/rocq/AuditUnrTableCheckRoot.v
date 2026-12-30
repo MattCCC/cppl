@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableCheckRoot.
+Print Assumptions NativeUnrTableCheckRoot.refutes_entry
+  NativeUnrTableCheckRoot.refutes_leave
+  NativeUnrTableCheckRoot.refutes_at_request
+  NativeUnrTableCheckRoot.refutes_until_return
+  NativeUnrTableCheckRoot.live_checker_origin
+  NativeUnrTableCheckRoot.table_with_checkers.
