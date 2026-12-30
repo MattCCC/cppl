@@ -97,6 +97,24 @@ Definition received x h l w empty points cells t :=
     (aside l cells -> forall E k K, reach E kernel_special (TRunning (TDelete w k) K t)
       (fun ns y => ns = [] /\ y = TRunning k K (without cells t)))).
 
+Lemma received_from : forall x h l w empty points cells t, NoDup cells ->
+  leaves l empty h t -> settled_at t l empty ->
+  stands points (memory (blocks t)) (moved_from x) empty [] ->
+  (aside l cells -> stands points (memory (blocks t)) x w cells) ->
+  received x h l w empty points cells t.
+Proof.
+  intros x h l w empty points cells t Distinct Left At Empty Rep.
+  split; [exact Left|]. split; [exact At|]. split; [exact Empty|]. split; [exact Rep|]. intro N.
+  pose proof (leaves_numbered _ _ _ _ Left (proj2 (proj2 (proj2 At))) N) as Nt.
+  split; [exact Nt|]. split.
+  - intros F k K.
+    eapply (end_goal_holds points F _ _ _ _ _ _ _ Empty (NoDup_nil _) Nt).
+    apply reach_here. split; [reflexivity|now rewrite without_nil].
+  - intros Apart F k K.
+    eapply (end_goal_holds points F _ _ _ _ _ _ _ (Rep Apart) Distinct Nt).
+    apply reach_here. split; reflexivity.
+Qed.
+
 Definition argument h l w ty (Q : hstore -> Prop) :=
   forall (D : Type) E batch T sc p env (body : B.benv -> tprog D) k K,
     htyped kernel_names [("T", i_key T)] sc (par_type p) = Some ty ->
@@ -113,6 +131,18 @@ Definition argument h l w ty (Q : hstore -> Prop) :=
             (fun a => TLeave (last (fun _ => TLeave (k a)))))
           (TCleanup (last (fun _ => TResume)) :: TAutomatic n :: K) (pushed w t)).
 
+Lemma bind_move : forall (D : Type) batch T sc p l env (body : B.benv -> tprog D) ty,
+  htyped kernel_names [("T", i_key T)] sc (par_type p) = Some ty ->
+  is_reference (par_type p) = false ->
+  NativeUnrSpecialSource.bind kernel_names kernel_written B.kernel_shape kernel_layout batch T
+    sc p (HMove l) env body =
+    (z <- NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty (HMove l) ;
+      scoped z (fun m => body ((par_name p, B.BObj (NativeCxxHeap.declared ty z) m) :: env))).
+Proof.
+  intros D batch T sc p l env body ty Ty Val. unfold NativeUnrSpecialSource.bind.
+  destruct (par_type p); try discriminate Val; rewrite Ty; reflexivity.
+Qed.
+
 Lemma written_parameter : forall h l x w ty (Q : hstore -> Prop), value_shape ty x w ->
   (forall E batch, twp E kernel_special
     (NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty (HMove l))
@@ -121,13 +151,7 @@ Lemma written_parameter : forall h l x w ty (Q : hstore -> Prop), value_shape ty
 Proof.
   intros h l x w ty Q Kind Run D E batch T sc p env body k K Ty Val.
   assert (Decl : NativeCxxHeap.declared ty w = ty) by (destruct Kind; reflexivity).
-  assert (Step : NativeUnrSpecialSource.bind kernel_names kernel_written B.kernel_shape
-      kernel_layout batch T sc p (HMove l) env body k =
-    NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty (HMove l)
-      (fun z => scoped z (fun m => body ((par_name p, B.BObj (NativeCxxHeap.declared ty z) m) :: env)) k)).
-  { unfold NativeUnrSpecialSource.bind.
-    destruct (par_type p); try discriminate Val; rewrite Ty; reflexivity. }
-  cbn zeta. rewrite Step. eapply reach_twp; [apply Run|].
+  cbn zeta. rewrite (bind_move _ batch T sc p l env body ty Ty Val). unfold sequel. eapply reach_twp; [apply Run|].
   intros ns t y (-> & -> & Get). cbn [lands]. rewrite Decl. unfold scoped, with_auto, destroying.
   apply reach_begin. apply reach_enter. apply reach_here. split; [reflexivity|].
   exists t. split; [exact Get|]. split; [exact (settled_top _ 0 w 0 t eq_refl)|reflexivity].
@@ -156,16 +180,8 @@ Proof.
     eapply twp_sequel; [exact (Written E batch)|].
     intros ns t y (-> & -> & Left & At & _ & _ & _ & _ & Empty & Rep).
     rewrite (proj2 (shape_cast _ _ _ Kind)). apply twp_done.
-    split; [reflexivity|]. split; [reflexivity|]. split; [exact Left|]. split; [exact At|].
-    split; [exact Empty|]. split; [exact Rep|]. intro N.
-    pose proof (leaves_numbered _ _ _ _ Left (proj2 (proj2 (proj2 At))) N) as Nt.
-    split; [exact Nt|]. split.
-    + intros F k K.
-      eapply (end_goal_holds points F _ _ _ _ _ _ _ Empty (NoDup_nil _) Nt).
-      apply reach_here. split; [reflexivity|now rewrite without_nil].
-    + intros Apart F k K.
-      eapply (end_goal_holds points F _ _ _ _ _ _ _ (Rep Apart) Distinct Nt).
-      apply reach_here. split; reflexivity.
+    split; [reflexivity|]. split; [reflexivity|].
+    exact (received_from _ _ _ _ _ _ _ _ Distinct Left At Empty Rep).
 Qed.
 
 (* The payload may be arbitrarily deep in a represented container.
