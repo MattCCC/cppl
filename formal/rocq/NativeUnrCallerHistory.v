@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrLocation NativeUnrRevisionHistory NativeUnrMemberHistory NativeUnrLentPublication
   NativeUnrPublicationHistory NativeUnrRepeatedPublication NativeUnrObservedPublication
   NativeUnrNestedHistory NativeUnrStaleAcceptance.
-From CppL Require NativeUnrInPlace NativeKernelTokens ContextAdmission NativeUnrContextPlace.
+From CppL Require NativeUnrInPlace NativeUnrInPlaceCalls NativeKernelTokens ContextAdmission NativeUnrContextPlace.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -129,7 +129,8 @@ Inductive follows (s : state) : state -> Prop :=
 | Checks t seen u : follows s t -> checked_since t seen u -> follows s u
 | Program E N global layout T functions outside m i args d t o u :
     follows s t -> token_free N global layout ->
-    (outside = kernel_at E \/ exists beyond, outside = lent_kernel beyond E) ->
+    (outside = kernel_at E \/ (exists beyond, outside = lent_kernel beyond E) \/
+      outside = NativeUnrInPlaceCalls.dispatch E) ->
     Forall (fun r => match r with RVal v => from_objects t v | _ => True end) args ->
     caller_at E N global layout T functions outside m i args d t = Some o -> ends_on o u ->
     follows s u.
@@ -152,7 +153,8 @@ Proof.
     exact (conj Rt (Nat.le_trans _ _ _ Le Later)).
   - destruct (checks_preserve _ _ _ Rt Actions) as [Ru Later]. exact (conj Ru (Nat.le_trans _ _ _ Le Later)).
   - assert (Safe : forall k, keep_tokens (outside k)).
-    { destruct Route as [->|[beyond ->]]; [apply kernel_keeps|apply lent_kernel_keeps]. }
+    { destruct Route as [->|[[beyond ->]| ->]];
+        [apply kernel_keeps|apply lent_kernel_keeps|apply NativeUnrInPlaceCalls.dispatch_keeps]. }
     assert (Pass : Forall (passes_below (next t)) args).
     { rewrite Forall_forall in *. intros [v|p|p] InArg; try exact I.
       exact (objects_pass _ _ Rt (Inputs _ InArg)). }
