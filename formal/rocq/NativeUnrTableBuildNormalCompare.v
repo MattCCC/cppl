@@ -75,6 +75,14 @@ Qed.
 
 From CppL Require Import NativeUnrTableBuildDiffer NativeUnrTableBuildNormalized.
 
+Definition at_comparison i first own M n refute a p k K x y :=
+  exists cl tau held f events,
+    let q := equality_part p cl in let N := eq_store M n q 1 false in
+    let cmd := eq_command refute a p n in let F := equality_frame n (Caller k::K) in
+    fetch M q = Some (eq_value 1 false x y) /\ n < f /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first events (at_host i tau own held cmd F) /\
+    client_at i (at_host i tau own held cmd F) (tau,Running cmd F (State N f)).
+
 Lemma compare_after_tests : forall i sigma own h k K M n refute a p ds limits G r St x y
     slot gen cq gq xc xg rc rg Fs cl hist tau held f d lhs rhs,
   let c := proposition_call refute a p k in let site := (sigma,Running c K (State M n)) in
@@ -93,7 +101,9 @@ Lemma compare_after_tests : forall i sigma own h k K M n refute a p ds limits G 
   followed first hist last -> through_call i site (table_reply i (turn (actual i))) hist target ->
   client_at i last target -> not_literal rhs -> not_literal lhs ->
   completed_unit i own site first k K M n a ds limits G r
-     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg.
+     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg /\
+  (forall events, walk NativeUnrBufferEndpoint.point event non_table_step first events last ->
+    at_comparison i first own M n refute a p k K x y).
 Proof.
   intros * Ow Fit At Builder Links Input Away Size Limit Prefix EqObj Early Later Walk Run Last NotR NotL.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
@@ -106,6 +116,10 @@ Proof.
   destruct (client_progress i site hist (turn (actual i)) tau own held cmd F L d
     (fun _ => eq_command refute a p n) J (State N t) (Normal (RVal VUnit)) [] Run Last Text)
     as (es & out & live & Cost & Paid & Step & End & Here).
+  split.
+  2: { intros events Client. exists cl,tau,live,t,(events ++ out).
+       split;[exact EqObj|]. split;[unfold t;lia|].
+       exact (conj (walks_together _ _ _ Client _ _ Step) Here). }
   pose proof (follow_part _ _ _ _ _ _ Walk (physical_client _ _ _ Step) (eq_trans Paid (eq_sym Cost))) as Whole.
   destruct (prefix_count _ _ _ _ _ _ Prefix) as (Acc & Room).
   assert (Max : (Z.of_nat (3 * List.length Fs + 1) <= 3 * 2 ^ 63)%Z).

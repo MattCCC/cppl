@@ -65,6 +65,16 @@ Proof.
   setoid_rewrite NativeCxxLogic.fetch_there in Links;[exact Links|..];cbn;lia.
 Qed.
 
+Definition at_truth i first own M n a k K ds limits G r St slot gen cq gq xc xg rc rg :=
+  exists tau live q f lhs d rhs j source term t holds ret events,
+    let H := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
+    let J := truth_stack (Caller k::K) n f d j in let test := ask_truth a term holds ret in
+    walk NativeUnrBufferEndpoint.point event non_table_step first events (at_host i tau own live test J) /\
+    client_at i (at_host i tau own live test J) (tau,Running test J (State H (S (S j)))) /\
+    a < n /\ S n < f /\ f < d /\ d < j /\
+    NativeKernelLinear.builder_at H a ds limits G r St /\ builder_links a H slot gen cq gq xc xg rc rg /\
+    fetch H term = Some (enc_of_term t) /\ root term <> a /\ NativeKernelTrees.term_fits t /\ truth_return ret.
+
 Lemma truth_used : forall i sigma own h k K M n refute a p ds limits G r St x y
     slot gen cq gq xc xg rc rg extra q hist tau held f d lhs rhs j source term t holds ret,
   let c := proposition_call refute a p k in let site := (sigma,Running c K (State M n)) in
@@ -86,7 +96,9 @@ Lemma truth_used : forall i sigma own h k K M n refute a p ds limits G r St x y
   passage (actual i) [] (snd target) (Running test J (State H (S (S j)))) ->
   truth_at i own a ds limits G r slot gen cq gq xc xg rc rg t ->
   completed_unit i own site first k K M n a ds limits G r
-     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg.
+     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg /\
+  (forall events, walk NativeUnrBufferEndpoint.point event non_table_step first events last ->
+    at_truth i first own M n a k K ds limits G r St slot gen cq gq xc xg rc rg).
 Proof.
   intros * Ow Fit At Builder Links Input Away Size Acc Room Bound Earlier Early Later Time
     Walk Run Last Read Off Fits Result Text Truth.
@@ -100,6 +112,12 @@ Proof.
   assert (Current : builder_links a H slot gen cq gq xc xg rc rg).
   { unfold H,truth_store,eq_memory,normalized_pair,normal_slot,N,eq_store.
     do 5 (apply links_above;[|lia]). exact Links. }
+  split.
+  2: { intros events Client. exists tau,live,q,f,lhs,d,rhs,j,source,term,t,holds,ret,(events ++ out).
+       split;[exact (walks_together _ _ _ Client _ _ Step)|]. split;[exact Here|].
+       split;[exact Earlier|]. split;[exact Early|]. split;[exact Later|]. split;[exact Time|].
+       split;[exact Model|]. split;[exact Current|].
+       exact (conj Read (conj Off (conj Fits Result))). }
   destruct (Truth tau live ret J H (S (S j)) St term holds extra Ow Fit Here Model Current Acc Room Bound Read Off Fits)
     as (plan & qs & picks & top & R & clock & answer & Copy & Path & Seen & _ & (cell & Put) & _ & Unit & Keep).
   set (B := update a cell M).
@@ -137,13 +155,16 @@ Theorem boolean_equation : forall i sigma own h k K M n refute a p ds limits G r
   NativeKernelLinear.eventually (fun j => Linear.facts (signature_of ds) (body_of ds) G
     (S (max_term_depth limits)) j Linear.empty Fs) St ->
   completed_unit i own site first k K M n a ds limits G r
-     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg.
+     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg /\
+  (failed_normal i first own k K M n refute a p \/ at_comparison i first own M n refute a p k K x y \/
+   at_truth i first own M n a k K ds limits G r St slot gen cq gq xc xg rc rg).
 Proof.
   intros * Truth Ow Fit At Builder Links Input Away Size Limit Prefix.
   destruct (normalized_equation i sigma own h k K M n refute a p ds limits G r St x y
     slot gen cq gq xc xg rc rg Ow Fit At Builder Links Input Away Size)
-    as [Done|(cl & hist & tau & held & f & d & lhs & rhs & EqObj & Early & Later & Lhs & Rhs & Walk & Run & Last)].
-  { exact Done. }
+    as [(Done & Failure)|(cl & hist & tau & held & f & d & lhs & rhs & EqObj & Early & Later & Lhs & Rhs &
+        Walk & Run & Last & interval & Before)].
+  { split;[exact Done|now left]. }
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Older. change (a < n) in Older.
@@ -153,10 +174,15 @@ Proof.
   destruct (prefix_count _ _ _ _ _ _ Prefix) as (Acc & Room).
   assert (Max : (Z.of_nat (3 * List.length Fs + 3) <= 3 * 2 ^ 63)%Z).
   { unfold fits_size in Limit. rewrite Nat2Z.inj_add,Nat2Z.inj_mul. lia. }
+  assert (Use : forall U V : Prop, (U /\ (forall events, walk NativeUnrBufferEndpoint.point event
+      non_table_step first events (at_host i tau own held
+        (boolean_rhs refute a p n f (RVal (normalized rhs))) (Automatic f :: eq_frames n (Caller k::K))) -> V)) ->
+      forall A B : Prop, U /\ (A \/ B \/ V)).
+  { intros U V (Value & Test) A B. split;[exact Value|]. right. right. exact (Test interval Before). }
   destruct (NativeKernelLiteral.term_literal_cases rhs) as [(w & s & z & ->)|(NotR & _)].
   - destruct (right_literal (actual i) refute a p n f d lhs w s z N (Caller k::K) fields
       ltac:(lia) Later (proj2 Rhs) There) as (ret & Valid & Text).
-    eapply (truth_used i sigma own h k K M n refute a p ds limits G r St x y
+    apply Use. eapply (truth_used i sigma own h k K M n refute a p ds limits G r St x y
       slot gen cq gq xc xg rc rg (3 * List.length Fs) q hist tau held f d lhs (Syntax.Lit w s z)
       (S d) d (box f) lhs (truth_value refute z) ret);
       [exact Ow|exact Fit|exact At|exact Builder|exact Links|exact Input|exact Away|exact Size|
@@ -168,7 +194,7 @@ Proof.
   - destruct (NativeKernelLiteral.term_literal_cases lhs) as [(w & s & z & ->)|(NotL & _)].
     + destruct (left_literal (actual i) refute a p n f d rhs w s z N (Caller k::K) fields
         ltac:(lia) Later (proj2 Lhs) There NotR) as (ret & Valid & Text).
-      eapply (truth_used i sigma own h k K M n refute a p ds limits G r St x y
+      apply Use. eapply (truth_used i sigma own h k K M n refute a p ds limits G r St x y
         slot gen cq gq xc xg rc rg (3 * List.length Fs) q hist tau held f d (Syntax.Lit w s z) rhs
         (S (S d)) f (box d) rhs (truth_value refute z) ret);
         [exact Ow|exact Fit|exact At|exact Builder|exact Links|exact Input|exact Away|exact Size|
@@ -177,7 +203,8 @@ Proof.
       unfold fetch,truth_store,eq_memory,normalized_pair,normal_slot. change (root _) with d.
       rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
       rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity.
-    + exact (compare_after_tests i sigma own h k K M n refute a p ds limits G r St x y
+    + destruct (compare_after_tests i sigma own h k K M n refute a p ds limits G r St x y
         slot gen cq gq xc xg rc rg Fs cl hist tau held f d lhs rhs Ow Fit At Builder Links
-        Input Away Size Limit Prefix EqObj Early Later Walk Run Last NotR NotL).
+        Input Away Size Limit Prefix EqObj Early Later Walk Run Last NotR NotL) as (Done & Compare).
+      split;[exact Done|]. right. left. exact (Compare interval Before).
 Qed.

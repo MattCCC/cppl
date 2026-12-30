@@ -159,6 +159,31 @@ Proof.
   - exact Width.
 Qed.
 
+Lemma direct_equality_entry : forall E refute a p k K M n w s x y,
+  root p < n -> fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w s) x y)) ->
+  (Nat.eqb w 1 && negb s) = false ->
+  exists cl, let q := equality_part p cl in
+    lookup (root p) M = Some cl /\ fetch M q = Some (eq_value w s x y) /\
+    passage E [] (Running (proposition_call refute a p k) K (State M n))
+      (Running (eq_command refute a p n) (equality_frame n (Caller k::K))
+        (State (eq_store M n q w s) (S (S n)))).
+Proof.
+  intros * Back Input Bit.
+  pose proof Input as Get. unfold fetch in Get.
+  destruct (lookup (root p) M) as [cl|] eqn:Found;[|discriminate Get].
+  destruct (current p cl) eqn:Live;[|discriminate Get].
+  set (q := equality_part p cl).
+  assert (Node : fetch M (NativeCxxValue.member p F_node) = Some (VAlt 0 (eq_value w s x y)))
+    by (eapply NativeCxxLogic.fetch_member; [exact Input|reflexivity]).
+  assert (EqObj : fetch M q = Some (eq_value w s x y))
+    by (eapply NativeCxxLogic.fetch_extend;[exact Found|exact Node|reflexivity]).
+  exists cl. split;[reflexivity|]. split;[exact EqObj|].
+  pose proof (equality_enter E refute a p k K M n w s x y cl Back Found Live Input) as Test.
+  set (F := equality_frame n (Caller k::K)).
+  pose proof (go_values E refute a p n M q w s F (S (S n)) Bit) as Next.
+  exact (passage_join _ _ _ _ _ _ Test Next).
+Qed.
+
 Theorem equality_from_facts : forall i sigma own h k K M n refute a p ds limits G r St
     x y w s slot gen cq gq xc xg rc rg Fs,
   let cmd := proposition_call refute a p k in let origin := (sigma,Running cmd K (State M n)) in
@@ -182,20 +207,13 @@ Proof.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Low) as Earlier.
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Input Low) as Back.
-  pose proof Input as Get. unfold fetch in Get.
-  destruct (lookup (root p) M) as [cl|] eqn:Found;[|discriminate Get].
-  destruct (current p cl) eqn:Live;[|discriminate Get].
+  destruct (direct_equality_entry (actual i) refute a p k K M n w s x y Back Input Bit)
+    as (cl & Found & EqObj & Entry).
   set (q := equality_part p cl).
-  assert (Node : fetch M (NativeCxxValue.member p F_node) = Some (VAlt 0 (eq_value w s x y)))
-    by (eapply NativeCxxLogic.fetch_member; [exact Input|reflexivity]).
-  assert (EqObj : fetch M q = Some (eq_value w s x y))
-    by (eapply NativeCxxLogic.fetch_extend;[exact Found|exact Node|reflexivity]).
-  exists cl. split;[reflexivity|]. split;[exact EqObj|].
-  pose proof (equality_enter (actual i) refute a p k K M n w s x y cl Back Found Live Input) as Test.
+  exists cl. split;[exact Found|]. split;[exact EqObj|].
   set (F := equality_frame n (Caller k::K)).
-  pose proof (go_values (actual i) refute a p n M q w s F (S (S n)) Bit) as Next.
   destruct (reads_client i (turn (actual i)) sigma own cmd K (State M n) (eq_command refute a p n) F
-    (State (eq_store M n q w s) (S (S n))) (passage_join _ _ _ _ _ _ Test Next) h At)
+    (State (eq_store M n q w s) (S (S n))) Entry h At)
     as (pre & out & held & Walk & Free & Charge & Path & Seen).
   destruct (prefix_count _ _ _ _ _ _ Prefix) as (Acc & Room).
   assert (Bound : (Z.of_nat (3 * List.length Fs) <= 3 * 2 ^ 63)%Z).

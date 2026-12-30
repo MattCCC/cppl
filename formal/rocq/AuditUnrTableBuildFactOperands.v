@@ -4,5 +4,6 @@ Print Assumptions NativeUnrTableBuildFactOperands.links_above
   NativeUnrTableBuildFactOperands.reject_expression
   NativeUnrTableBuildFactOperands.equality_builder
   NativeUnrTableBuildFactOperands.equality_lhs
+  NativeUnrTableBuildFactOperands.direct_equality_entry
   NativeUnrTableBuildFactOperands.equality_from_facts
   NativeUnrTableBuildFactOperands.equality_rhs.

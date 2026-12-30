@@ -88,6 +88,17 @@ Proof.
      rewrite Frames;exact Scope|exact Exit|intros Accept;contradiction].
 Qed.
 
+Local Abbreviation client_interval := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Definition failed_normal i first own k K M n refute a p :=
+  exists picks out q f loc prior events,
+    let where_ := option_map fst loc in
+    let ret := normal_cont refute a p n where_ in
+    let J := normal_frames where_ (equality_frame n (Caller k::K)) in
+    let R := normal_locals loc (eq_store M n q 1 false) in
+    let point := response_point (actual i) picks own out ret J prior 0 in
+    client_interval first events point /\ client_at i point (picks,ends ret J (State R f) prior) /\
+    n < f /\ normalization_stopped prior.
+
 Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits G r St x y
     slot gen cq gq xc xg rc rg,
   let c := proposition_call refute a p k in let site := (sigma,Running c K (State M n)) in
@@ -95,8 +106,9 @@ Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits 
   owed i -> fit (environment i) -> client_at i first site ->
   NativeKernelLinear.builder_at M a ds limits G r St -> builder_links a M slot gen cq gq xc xg rc rg ->
   fetch M p = Some (enc_of_prop P) -> root p <> a -> NativeKernelTrees.prop_fits P ->
-  completed_unit i own site first k K M n a ds limits G r
-     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg \/
+  (completed_unit i own site first k K M n a ds limits G r
+     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg /\
+   failed_normal i first own k K M n refute a p) \/
   exists cl hist tau held f d lhs rhs,
     let q := equality_part p cl in let N := eq_store M n q 1 false in
     let L := normal_slot f lhs N in let F := Automatic f :: equality_frame n (Caller k::K) in
@@ -105,7 +117,7 @@ Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits 
     fetch M q = Some (eq_value 1 false x y) /\ S n < f /\ f < d /\
     NativeKernelTrees.term_fits lhs /\ NativeKernelTrees.term_fits rhs /\
     followed first hist last /\ through_call i site (table_reply i (actual_plan i)) hist target /\
-    client_at i last target.
+    client_at i last target /\ exists events, client_interval first events last.
 Proof.
   intros * Ow Fit At Builder Links Input Away Size.
   pose proof Size as (_ & X & Y).
@@ -130,17 +142,24 @@ Proof.
   { unfold N,eq_store,eq_memory. rewrite !NativeCxxLogic.fetch_there by (unfold q,equality_part;cbn [root NativeCxxValue.member extend];lia). exact EqObj. }
   pose proof (equality_enter (actual i) refute a p k K M n 1 false x y cl Back Found Live Input) as Test.
   pose proof (boolean_first (actual i) refute a p n M q J (S (S n)) fs Read) as Next.
-  destruct (reads_client i (actual_plan i) sigma own c K (State M n) _ J (State N (S (S n)))
-    (passage_join _ _ _ _ _ _ Test Next) h At) as (pre & out & live & Walk & Free & Charge & Path & Seen).
   set (l := NativeCxxValue.member q F_lhs). set (t := NativeCxxValue.member q F_rhs).
+  set (left := Invoke 438 [RLoc (at_cell a);RLoc l] (boolean_lhs refute a p n)).
+  destruct (client_progress i site [] (actual_plan i) sigma own h c K M n (fun _ => left)
+    J (State N (S (S n))) (Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At
+    (passage_join _ _ _ _ _ _ Test Next)) as (pre & out & live & Free & Charge & Walk & Path & Seen).
   assert (Lhs : fetch N l = Some (enc_of_term x))
     by (eapply NativeCxxLogic.fetch_member;[exact FetchEq|reflexivity]).
   destruct (normal_operand i site first pre sigma own live (boolean_lhs refute a p n) J N (S (S n))
-    a l ds limits G r St x Ow Fit (ex_intro _ out (conj Walk (eq_trans Charge (eq_sym Free))))
-    Path Seen Model Lhs X) as (es & picks & top & f & prior & ToFirst & First & Ready & Time & One).
+    a l ds limits G r St x Ow Fit (ex_intro _ out (conj (physical_client _ _ _ Walk) (eq_trans Charge (eq_sym Free))))
+    Path Seen Model Lhs X) as (es & picks & top & f & prior & ToFirst & First & Ready & (fs1 & OnePath) & Time & One).
+  pose proof (walks_together _ _ _ Walk _ _ OnePath) as Path1.
   destruct (normalization_cases _ _ _ _ One) as [Error|(lhs & -> & Left)].
-  { left. exact (normal_declined i sigma own h k K M n refute a p ds limits G r St x y
-      es picks top q f None prior slot gen cq gq xc xg rc rg Ow At Builder Input Away Size ToFirst First Ready Error). }
+  { left. split.
+    - exact (normal_declined i sigma own h k K M n refute a p ds limits G r St x y
+        es picks top q f None prior slot gen cq gq xc xg rc rg Ow At Builder Input Away Size ToFirst First Ready Error).
+    - exists picks,top,q,f,None,prior,(out ++ fs1).
+      split;[exact Path1|]. split;[exact Ready|]. split;[lia|exact Error]. }
   set (L := normal_slot f lhs N). set (F := Automatic f :: J).
   pose proof (boolean_second (actual i) refute a p n M q J f lhs fs Read ltac:(lia) ltac:(lia)) as Text.
   set (cmd := Invoke 438 [RLoc (at_cell a);RLoc t] (boolean_rhs refute a p n f)).
@@ -153,11 +172,16 @@ Proof.
   destruct (normal_operand i site first (es ++ extra) picks own H (boolean_rhs refute a p n f) F L (S f)
     a t ds limits G r St y Ow Fit ToSecond More Current
     (builder_above N a ds limits G r St f (Cell 0 (normalized lhs)) Model ltac:(lia)) Rhs Y)
-    as (hist & tau & held & d & result & End & Run & Last & Later & Two).
+    as (hist & tau & held & d & result & End & Run & Last & (fs2 & TwoPath) & Later & Two).
+  pose proof (walks_together _ _ _ Path1 _ _ (walks_together _ _ _ Moves _ _ TwoPath)) as Path2.
   destruct (normalization_cases _ _ _ _ Two) as [Error|(rhs & -> & Right)].
-  { left. exact (normal_declined i sigma own h k K M n refute a p ds limits G r St x y
-      hist tau held q d (Some (f,lhs)) result slot gen cq gq xc xg rc rg
-      Ow At Builder Input Away Size End Run Last Error). }
+  { left. split.
+    - exact (normal_declined i sigma own h k K M n refute a p ds limits G r St x y
+        hist tau held q d (Some (f,lhs)) result slot gen cq gq xc xg rc rg
+        Ow At Builder Input Away Size End Run Last Error).
+    - exists tau,held,q,d,(Some (f,lhs)),result,((out ++ fs1) ++ ev ++ fs2).
+      split;[exact Path2|]. split;[exact Last|]. split;[lia|exact Error]. }
   right. exists cl,hist,tau,held,f,d,lhs,rhs. split;[exact EqObj|].
-  split;[lia|]. exact (conj Later (conj Left (conj Right (conj End (conj Run Last))))).
+  split;[lia|]. split;[exact Later|]. split;[exact Left|]. split;[exact Right|].
+  split;[exact End|]. split;[exact Run|]. split;[exact Last|]. eexists. exact Path2.
 Qed.

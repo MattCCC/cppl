@@ -141,9 +141,9 @@ Proof.
   destruct (Nat.eqb w 1 && negb s) eqn:Bit.
   - apply andb_true_iff in Bit. destruct Bit as [Width Sign].
     apply Nat.eqb_eq in Width. apply negb_true_iff in Sign. subst w s.
-    exact (boolean_equation i sigma own h k K M n refute a p ds limits G r St x y
+    exact (proj1 (boolean_equation i sigma own h k K M n refute a p ds limits G r St x y
       slot gen cq gq xc xg rc rg Fs (truth_invoked _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
-      Ow Fit At Builder Links Input Away Size Limit Prefix).
+      Ow Fit At Builder Links Input Away Size Limit Prefix)).
   - assert (Direct : direct_equation refute) by (destruct refute;[exact refuted_direct|exact fact_direct]).
     exact (Direct i sigma own h k K M n a p ds limits G r St x y w s slot gen cq gq xc xg rc rg Fs
       Ow Fit At Builder Links Limit Prefix Input Away Size Bit).

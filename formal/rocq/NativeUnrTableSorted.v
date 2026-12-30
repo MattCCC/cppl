@@ -292,7 +292,7 @@ Lemma declaration_at_request : forall i init es z,
   fetch M pl = Some (VObj C_CoreLimits fl) ->
   z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
   declaration_path i init es z (src held mem) (S (S (S (S n)))) /\
-  exists pi, past_to i init pi (tau,Running c K (State M n)).
+  NativeUnrTableRouting.clock x <= n /\ exists pi, past_to i init pi (tau,Running c K (State M n)).
 Proof.
   intros * Ready Ow Fit Earlier. intros * Split Start Tail Active Walk Here Context Span Limits End Table.
   assert (Call : calling (snd z) = Some dest).
@@ -312,6 +312,7 @@ Proof.
          as (read & Load & _).
        unfold here,c in Pending.
        rewrite Load in Pending. discriminate Pending. }
+  pose proof (P.on_time _ _ _ View) as Clock.
   destruct View as [Base [Eq Empty]]. cbn [snd fst A.client_point A.active A.sent] in Eq,Empty.
   subst client notes.
   assert (Memory : State M n = src own h).
@@ -319,7 +320,13 @@ Proof.
         (tau,Running op K (State M n)) -> State M n = src own h).
     { intros op ([_ Seen] & _). cbn [snd] in Seen. inversion Seen. reflexivity. }
     exact (StateAt c Here). }
-  split;[|exists pi;rewrite Memory, <- (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Base);exact Past].
+  split.
+  2: { rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Base), <- Memory in Clock.
+       split;[|exists pi;rewrite Memory, <- (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Base);exact Past].
+       refine (Nat.le_trans (NativeUnrTableRouting.clock x) _ n
+         (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Skip _ Start _) _).
+       - rewrite Equals,!length_app. lia.
+       - exact (Nat.eq_le_incl _ _ (eq_sym Clock)). }
   exists (prefix ++ fs),store,flag,s,policy,tau,own,h,k,ret,K,pc,pl,ps,goal,facts,kind,current,
     q,f,amount,fc,fl,rest,r,b,site,u,rho,cmd,J,held,mem.
   split;[exact Equals|]. split;[exact Prefix|]. split;[exact Suffix|].
@@ -333,12 +340,17 @@ From CppL Require NativeUnrTableBuildProposition NativeUnrTableBuildLinks Native
 
 (* The first fact, or the goal when there are no facts, is reached
    on this same routed execution before the observed table operation. *)
-Definition first_builder_call i init es z a :=
-  exists prefix mid post tau own h K k pc pl ps goal facts ret q f count M ds limits G Fs P places refute p Q,
+Definition first_builder_call_for i init es z a Q :=
+  exists prefix mid post tau own h K k pc pl ps goal facts ret q f count M ds limits G Fs P places refute p,
     let N := memory (born (NativeUnrTableBuilder.empty_builder pc pl q f count) (State M a)) in
     let cmd := NativeUnrTableBuildProposition.proposition_call refute a p k in
     let frames := Automatic a :: K in let here := at_host i tau own h cmd frames in
     es = prefix ++ post /\ runs (initial i init) prefix mid /\ runs mid post z /\
+    (exists front y start arm site route replies,
+       prefix = front ++ route /\ runs (initial i init) front y /\
+       snd y = (A.Point (arm,AtClient site start) start [] replies,0) /\
+       NativeUnrTableRouting.clock y <= a /\ runs y route mid /\
+       walk B.point event non_table_step start route here) /\
     (exists st, snd (A.active (fst (snd mid))) = AtClient st here) /\
     B.client_at i here (tau,Running cmd frames (State N (S a))) /\
     NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty /\
@@ -355,6 +367,8 @@ Definition first_builder_call i init es z a :=
        root l < a /\ fetch M l = Some (enc_of_prop R)) /\
     ((places = [] /\ refute = true /\ Q = P) \/
      (exists tail, places = p :: tail /\ refute = false /\ nth_error Fs 0 = Some Q)).
+
+Definition first_builder_call i init es z a := exists Q, first_builder_call_for i init es z a Q.
 
 Definition builder_at_request i init (es : list event) (z : point) held mem cmd :=
   exists a, let s := src held mem in let R := fst (fst z) in
@@ -432,7 +446,7 @@ Proof.
     destruct (declaration_at_request i init es z Ready Ow Fit Earlier prefix x post first tau0 held0 state0
       frames context limit ps goal0 facts arithmetic_kind None (after_builder arithmetic_kind) ret
       addr offset count fc fl N clock fs r b site u rho cmd J held mem Split Start Tail
-      (ex_intro _ entry eq_refl) Walk At ReadC ReadS ReadL End Table) as (Path & pi0 & Reached0).
+      (ex_intro _ entry eq_refl) Walk At ReadC ReadS ReadL End Table) as (Path & Initial & pi0 & Reached0).
     destruct (dispatch_builder i init pi0 (turn (actual i)) tau0 held0 state0 ret frames N clock
       context limit ps goal0 facts addr offset count ds0 lim0 G0 sp0 before0 Fs0 rest0 v0 t0
       Ready Ow Fit Reached0 At AtContext AtLimits Locals0 ReadS Rows Orig Window0)
@@ -448,11 +462,15 @@ Proof.
     destruct (to_next_call _ _ _ (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go)
       _ _ _ _ Tail (ex_intro _ entry eq_refl) Call) as (mid & rest1 & Parts & Skip & Suffix & Arrived).
     split;[exact Path|]. split.
-    { exists (prefix ++ (fs ++ route)),mid,rest1,tau0,held0,h0,frames,k0,context,limit,ps,goal0,facts,ret,
-        addr,offset,count,N,ds0,lim0,G0,Fs0,P0,places,refute,argument,Q.
+    { exists Q,(prefix ++ (fs ++ route)),mid,rest1,tau0,held0,h0,frames,k0,context,limit,ps,goal0,facts,ret,
+        addr,offset,count,N,ds0,lim0,G0,Fs0,P0,places,refute,argument.
       split;[now rewrite Split,Parts,app_assoc|].
       split;[exact (routed_join _ _ _ _ _ Start Skip)|]. split;[exact Suffix|].
-      rewrite <- Choice. split;[exact Arrived|]. split;[exact Here|].
+      rewrite <- Choice. split.
+      { exists prefix,x,first,armed,entry,(fs ++ route),replies.
+        split;[reflexivity|]. split;[exact Start|]. split;[reflexivity|]. split;[unfold a;lia|].
+        exact (conj Skip (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go)). }
+      split;[exact Arrived|]. split;[exact Here|].
       split;[exact Builder|]. split;[exact Links|].
       split;[cbn [born memory next];now rewrite NativeCxxLogic.fetch_there by lia|].
       split;[exact Low|]. split;[exact FitsQ|]. split;[exact OkQ|]. split;[reflexivity|].

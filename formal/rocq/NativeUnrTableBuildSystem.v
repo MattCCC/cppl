@@ -39,12 +39,12 @@ Local Abbreviation reached i := (reaches drawing reply event count (stepping i))
 Local Abbreviation admitted := NativeKernelLinearSystem.admitted.
 Definition system_ok v := Normal (RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v)).
 
-Lemma take_system : forall E M n a cell ds limits G r St ret K,
+Lemma system_before_leave : forall E M n a cell ds limits G r St ret K,
   let N := (a,cell)::M in
   NativeKernelLinear.builder_at N a ds limits G r St ->
-  exists v, passage E []
+  exists v cl, passage E []
     (Running (final_value a (fun u => Leave (ret u))) (Automatic a::K) (State N n))
-    (ends (fun v => ret (CReturn v)) K (State M n) (system_ok v)) /\
+    (ends (fun v => Leave (ret (CReturn v))) (Automatic a::K) (State ((a,cl)::M) n) (system_ok v)) /\
     system_object (LinearCanonical.canonical_system (NativeKernelLinearSystemMain.system_of St)) v.
 Proof.
   intros * Builder.
@@ -54,7 +54,7 @@ Proof.
     Some (enc_system (NativeKernelLinearValues.enc_vars (Linear.svars St) hints)
         (map LinearCanonical.canonical (Linear.scons St)) (map LinearCanonical.canonical_pair (Linear.sdisj St)))).
   { unfold fetch. change (root _) with a. rewrite Get. reflexivity. }
-  eexists. split;[|apply NativeKernelLinearSystemMain.take_object;exact Count].
+  do 2 eexists. split;[|apply NativeKernelLinearSystemMain.take_object;exact Count].
   unfold final_value. nested_call. expose_source.
   eapply pass_peek;[exact View|reflexivity|expose_source].
   eapply pass_load;[exact View|reflexivity|reflexivity|expose_source].
@@ -62,7 +62,21 @@ Proof.
     [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|
      unfold assign;cbn [memory root NativeCxxValue.member extend at_cell];
      rewrite Get;unfold N;cbn [update];rewrite Nat.eqb_refl;reflexivity|expose_source].
-  step_control. expose_source. apply pass_leave. apply resting.
+  step_control. expose_source. apply resting.
+Qed.
+
+Lemma take_system : forall E M n a cell ds limits G r St ret K,
+  let N := (a,cell)::M in
+  NativeKernelLinear.builder_at N a ds limits G r St ->
+  exists v, passage E []
+    (Running (final_value a (fun u => Leave (ret u))) (Automatic a::K) (State N n))
+    (ends (fun v => ret (CReturn v)) K (State M n) (system_ok v)) /\
+    system_object (LinearCanonical.canonical_system (NativeKernelLinearSystemMain.system_of St)) v.
+Proof.
+  intros * Builder.
+  destruct (system_before_leave E M n a cell ds limits G r St ret K Builder) as (v & cl & Move & Object).
+  exists v. split;[|exact Object].
+  eapply (passage_join E [] _ _ [] _ Move). apply pass_leave. apply resting.
 Qed.
 
 Definition system_result ds limits G Fs P (result : ending rv) :=

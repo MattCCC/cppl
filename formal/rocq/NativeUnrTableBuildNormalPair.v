@@ -102,6 +102,8 @@ Lemma normal_operand : forall i origin first pre sigma own h k K M c a term ds l
     let target := (tau,ends k K (State M f) result) in
     let final := response_point (actual i) tau own held k K result 0 in
     followed first history final /\ through_call i origin pi history target /\ client_at i final target /\
+    (exists events, walk NativeUnrBufferEndpoint.point event non_table_step
+      (at_host i sigma own h cmd K) events final) /\
     c <= f /\ match result with
     | Normal v => normal_reply ds limits x v
     | Thrown e => NativeCxxLogic.only_allocation e
@@ -112,7 +114,7 @@ Proof.
     as (es & tau & f & result & held & Run & Back & Moves & Later & _ & Good).
   exists (pre ++ es),tau,held,f,result.
   split;[eapply follow_part;[exact Prefix|exact (physical_client _ _ _ (Moves Ow Ready eq_refl))|reflexivity]|].
-  split;[|exact (conj Back (conj Later Good))].
+  split;[|split;[exact Back|split;[exists es;exact (Moves Ow Ready eq_refl)|exact (conj Later Good)]]].
   apply keep_course;[eapply course_app;[exact (proj1 Before)|exact (proj1 Run)]|].
   destruct result;intros [Lost|Lost];discriminate Lost.
 Qed.

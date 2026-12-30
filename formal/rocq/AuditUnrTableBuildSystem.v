@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableBuildSystem.
-Print Assumptions NativeUnrTableBuildSystem.take_system
+Print Assumptions NativeUnrTableBuildSystem.system_before_leave
+  NativeUnrTableBuildSystem.take_system
   NativeUnrTableBuildSystem.answer_request
   NativeUnrTableBuildSystem.builder_choice
   NativeUnrTableBuildSystem.builder_calls
