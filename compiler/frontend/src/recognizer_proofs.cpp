@@ -39,8 +39,18 @@ bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size
     std::size_t depth = 0;
     std::size_t angles = 0;
     std::size_t begin = open + 1;
+    std::vector<std::size_t> opened;
     for (std::size_t index = open + 1; index <= close; ++index) {
         const Token& token = tokens[index];
+        // The list ends inside what one of its arguments opened: nothing
+        // delimits that argument, so none is handed on.
+        if (index == close && depth != 0) {
+            report(engine, stream, tokens[opened.back()], diagnostics::Category::CpplSyntax,
+                   "'" + std::string(tokens[opened.back()].text) +
+                       "' is not closed in this "
+                       "instantiation argument list");
+            return false;
+        }
         const bool separator = depth == 0 && (index == close || (angles == 0 && token.is_punctuator(",")));
 
         if (!separator) {
@@ -53,6 +63,7 @@ bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size
                 angles -= std::min<std::size_t>(angles, 2);
             } else if (token.is_punctuator("(") || token.is_punctuator("[") || token.is_punctuator("{")) {
                 ++depth;
+                opened.push_back(index);
             } else if (token.is_punctuator(")") || token.is_punctuator("]") || token.is_punctuator("}")) {
                 if (depth == 0) {
                     report(engine, stream, token, diagnostics::Category::CpplSyntax,
@@ -62,6 +73,7 @@ bool read_proof_arguments(const TokenStream& stream, std::size_t open, std::size
                     return false;
                 }
                 --depth;
+                opened.pop_back();
             } else if (depth == 0 && angles == 0) {
                 // Two arguments may compare, as in `p(a < b, c > (d))`.
                 index = detail::templates::arguments_end(tokens, index, close, true).value_or(index + 1) - 1;

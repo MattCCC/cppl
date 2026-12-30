@@ -32,6 +32,7 @@ const std::vector<std::string> seeds{
     "verified unsigned f(unsigned x) ensures (result == x) <% unsigned a<:2:> = <%x, x%>; return a<:0:>; %>",
     "verified auto f(unsigned x) -> decltype(x) ensures (result == x) { return x; }",
     "type P = int where (self > 0); verified int f(int x) ensures (result > 0) { return validate<P>(x}) ? x : 1; }",
+    "verified int f() ensures (true) { contradiction p([); return 0; }",
 };
 } // namespace
 
