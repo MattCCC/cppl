@@ -952,8 +952,8 @@ Definition row_origin i sigma n R cmd s :=
   (exists p T rs, typed_history i sigma n R s p T rs /\ uses_typed s cmd p T rs) \/
   builder_use i sigma n R cmd s \/
   (exists p, observed_receiver s cmd = Some p /\
-    (after_read i sigma n R s p \/ exists T rs,
-      indexed_history i sigma n R s p T rs \/ typed_history i sigma n R s p T rs)).
+    (after_read i sigma n R s p \/ exists l T rs, same_place l p = true /\
+      (indexed_history i sigma n R s l T rs \/ typed_history i sigma n R s l T rs))).
 
 Definition row_origins := first_with row_origin.
 
@@ -974,10 +974,11 @@ Proof.
   - exact (use_typed Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
   - exact (use_builder Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Past Build).
   - assert (Size : read_size R (memory s) (next s) p).
-    { destruct Source as [Again|(T & rs & Hist)].
-      { destruct (observed_visible _ _ _ _ _ _ _ _ Ready Past Read) as [v Visible].
-        exact (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _
+    { destruct (observed_visible _ _ _ _ _ _ _ _ Ready Past Read) as [v Visible].
+      destruct Source as [Again|(l & T & rs & Same & Hist)].
+      { exact (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _
           (reobserved Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Again Visible)). }
+      refine (read_size_same _ _ _ _ _ Same _ Visible).
       destruct (physical_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Hist)
         as (slot & tag & t & g & Addr & Table & Map & <-).
       destruct s. exists T,(rows t),g,slot,tag,t. exact (conj Addr (conj Map (conj Table (eq_sym (cells_length t))))). }

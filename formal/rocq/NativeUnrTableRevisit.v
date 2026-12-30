@@ -372,16 +372,18 @@ Qed.
 (* The body is a walk of the member selected at the earlier call.
    Other members of the enclosing object may change. The iterator
    generation is checked in the current state. *)
+(* Iterators retain the path. Both actual reads still check their own generations. *)
 Definition read_again i sigma n R s p :=
-  exists pre u v tau own h K id args k site fs returned q,
+  exists pre u v tau own h K id args k site fs returned q raw,
     let start := at_host i tau own h (Invoke id args k) K in
     List.length pre < n /\ runs (initial i sigma) pre (u,v) /\ calling v = Some start /\
-    target (memory (src own h)) id args = Some p /\ mutates (Invoke id args k) = false /\
+    target (memory (src own h)) id args = Some raw /\ same_place raw p = true /\
+    mutates (Invoke id args k) = false /\
     locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned q) /\
-    (forall slot g t, addresses (fst u) p = Some slot ->
+    (forall slot g t, addresses (fst u) raw = Some slot ->
       table_in (memory (node_store returned)) slot g t ->
       addresses R p = Some slot /\ table_in (memory (space R)) slot g t) /\
-    fetch (memory s) p = fetch (memory (src own h)) p.
+    fetch (memory s) p = fetch (memory (src own h)) raw.
 
 Lemma repeat_size : prior_change -> forall i sigma n,
   ready i -> owed i -> fit (environment i) ->
@@ -389,8 +391,8 @@ Lemma repeat_size : prior_change -> forall i sigma n,
   forall R s p, read_again i sigma n R s p -> read_size R (memory s) (next s) p.
 Proof.
   intros Changed i sigma n Ready Ow Fit Earlier Inputs R s p
-    (pre & u & v & tau & own & h & K & id & args & k & site & fs & ret & q &
-     Lt & Run & Call & Receiver & Read & Site & Path & Blocks & Object).
+    (pre & u & v & tau & own & h & K & id & args & k & site & fs & ret & q & raw &
+     Lt & Run & Call & Receiver & _ & Read & Site & Path & Blocks & Object).
   destruct (prior_link Changed _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
     as (pi & Past & Base & Owned & Link).
   destruct (member_size _ _ _ _ _ _ _ Link Read Receiver)

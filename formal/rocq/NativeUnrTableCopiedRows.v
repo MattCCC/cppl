@@ -355,7 +355,7 @@ Lemma client_map_frame : empty_at_launch ->
   forall prefix x post z t back p T rows s,
   runs (initial i sigma) prefix x -> runs x post z ->
   List.length prefix + List.length post <= n ->
-  snd (A.active (fst (snd x))) = AtClient t back -> own_object p ->
+  snd (A.active (fst (snd x))) = AtClient t back -> version p = None -> outside_vector p ->
   fetch (response_memory back) p = Some (map_value T rows) ->
   (forall last, P.observes i (snd z) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
     ~ NativeUnrTableStable.retired (root p) (snd last)) ->
@@ -363,11 +363,11 @@ Lemma client_map_frame : empty_at_launch ->
   fetch (memory s) p = Some (map_value T rows).
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs prefix x post z t back p T rows s
-    Start Tail Bound Here Object Get End Suffix.
-  destruct (NativeUnrTableStable.current_map T rows s p (proj1 Object)) as [[g Map]|Lost].
+    Start Tail Bound Here Plain Object Get End Suffix.
+  destruct (NativeUnrTableStable.current_map T rows s p Plain) as [[g Map]|Lost].
   { exact (map_fetch _ _ _ _ _ Map). }
   destruct (response_change Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ t back p
-    T rows s Start Tail Bound Here (proj1 Object) Get End Lost)
+    T rows s Start Tail Bound Here Plain Get End Lost)
     as (pre & y & e & out & rest & Split & Before & Change & Client & Run).
   assert (Step : stepP y = Some (e,out)).
   { destruct Change as (? & ? & ? & ? & ? & ? & ? & _ & _ & One & _). exact One. }
@@ -375,7 +375,7 @@ Proof.
     as (site & l & v & At & To & No).
   assert (Size : List.length (prefix ++ pre) <= n).
   { rewrite length_app. rewrite Split,length_app in Bound. lia. }
-  destruct (client_store _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ Object Size
+  destruct (client_store _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ Plain Object Size
     (routed_join _ _ _ _ _ Start Before) Change Client false site ltac:(rewrite At;reflexivity))
     as [_ (pi & G & tau & K & s0 & b & q & w & k & N & g & Eq & _ & _ & _ & _ & _ & _ & Root & Same)].
   rewrite Eq in No. cbn [NativeUnrTableBuilder.affects] in No.
@@ -386,19 +386,37 @@ Local Abbreviation body := (walk segment event segment_step).
 Local Abbreviation at_host i tau own h cmd K :=
   (actual i,(tau,H.PRunning cmd K own h)).
 
+(* A range hands its iterator a stamped place. The directory uses
+   the same root and path. Project only after the actual fetch has
+   succeeded, so this never makes a stale iterator readable. *)
+Definition table_location p := Place (root p) None (NativeCxxValue.path p).
+
+Lemma project_read : forall M p v,
+  fetch M p = Some v -> fetch M (table_location p) = Some v.
+Proof.
+  intros * Get. unfold fetch in *. change (root (table_location p)) with (root p).
+  destruct (lookup (root p) M) as [c|];[|discriminate].
+  destruct (current p c);[exact Get|discriminate].
+Qed.
+
+Lemma same_location : forall l p, same_place l p = true -> table_location l = table_location p.
+Proof.
+  intros * Eq. unfold table_location. now rewrite (same_root _ _ Eq),(place_paths _ _ Eq).
+Qed.
+
 Definition client_return i x post (z : point) s p N :=
-  own_object p /\ client_suffix p x post /\
+  outside_vector p /\ client_suffix p x post /\
   (exists ret q, snd (A.active (fst (snd x))) = AtClient ret q /\ N = response_memory q) /\
   exists b active policy now held mem cmd stack,
     let dest := at_host i now held mem cmd stack in
     s = src held mem /\ snd z = (A.Point (b,AtClient active dest) dest [] policy,0).
 
-Lemma returned_map : empty_at_launch ->
+Lemma projected_return : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
   forall prefix x post z s p N T rs val,
   List.length prefix + List.length post <= n -> runs (initial i sigma) prefix x -> runs x post z ->
-  client_return i x post z s p N -> fetch N p = Some (map_value T rs) -> fetch (memory s) p = Some val ->
+  client_return i x post z s p N -> fetch N (table_location p) = Some (map_value T rs) -> fetch (memory s) p = Some val ->
   (forall slot, passes_table p slot x post) /\ fetch (memory s) p = Some (map_value T rs).
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs prefix x post z s p N T rs val Bound Start Tail
@@ -420,8 +438,23 @@ Proof.
     destruct (response_at _ _ _ _ _ _ _ View Here Get) as (st & Store & Eq & Low).
     rewrite <- Eq in Get. unfold clock. rewrite <- (P.on_time _ _ _ View).
     exact (NativeCxxLogic.fetch_root _ _ _ _ Get Low).
-  - exact (client_map_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _
-      _ _ _ _ _ _ Start Tail Bound Here Object Get End Guard).
+  - pose proof (client_map_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _
+      _ _ (table_location p) _ _ _ Start Tail Bound Here eq_refl Object Get End Guard) as Kept.
+    rewrite (project_read _ _ _ Visible) in Kept. now rewrite Visible.
+Qed.
+
+Lemma returned_map : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall prefix x post z s p N T rs val,
+  List.length prefix + List.length post <= n -> runs (initial i sigma) prefix x -> runs x post z ->
+  client_return i x post z s p N -> fetch N p = Some (map_value T rs) -> fetch (memory s) p = Some val ->
+  (forall slot, passes_table p slot x post) /\ fetch (memory s) p = Some (map_value T rs).
+Proof.
+  intros * Empty i sigma n Ready Ow Fit Earlier Inputs prefix x post z s p N T rs val
+    Bound Start Tail Return Get Visible.
+  exact (projected_return Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _
+    Bound Start Tail Return (project_read _ _ _ Get) Visible).
 Qed.
 
 (* For a mutating call the reply determines the new tree. Transport its
@@ -449,12 +482,13 @@ Qed.
 (* A later query can reuse a previous read without restating the size,
    the rows or the identity of its physical nodes at the later call. *)
 Definition after_read i sigma n R s p :=
-  own_object p /\
-  exists pre u v tau own h K id args k site fs returned q prefix x post z
+  outside_vector p /\
+  exists pre u v tau own h K id args k site fs returned q raw prefix x post z
          b active policy now held memory0 cmd stack,
     let start := at_host i tau own h (Invoke id args k) K in
     List.length pre < n /\ runs (initial i sigma) pre (u,v) /\ calling v = Some start /\
-    target (memory (src own h)) id args = Some p /\ mutates (Invoke id args k) = false /\
+    target (memory (src own h)) id args = Some raw /\ same_place raw p = true /\
+    mutates (Invoke id args k) = false /\
     locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned q) /\
     (match snd (snd q) with H.PRunning _ _ _ _ | H.PUnwound _ _ _ _ => True | _ => False end) /\
     List.length prefix + List.length post <= n /\ runs (initial i sigma) prefix x /\ runs x post z /\
@@ -470,9 +504,9 @@ Lemma reobserved : empty_at_launch ->
   fetch (memory s) p = Some val -> known_read i sigma n R s p.
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p val
-    [Object (pre & u & v & tau & own & h & K & id & args & k & site & fs & ret & q &
+    [Object (pre & u & v & tau & own & h & K & id & args & k & site & fs & ret & q & raw &
        prefix & x & post & z & b & active & policy & now & held & mem & cmd & stack &
-       Lt & Run & Call & Receiver & Read & Site & Path & Back & Bound & Start & Tail & Saved &
+       Lt & Run & Call & Receiver & Related & Read & Site & Path & Back & Bound & Start & Tail & Saved &
        At & Guard & Same & StateEq & Final)] Visible.
   destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _
     Lt Run Call) as (pi & Past & Base & Owned & Link).
@@ -484,7 +518,7 @@ Proof.
     pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
     destruct (space (fst u)) as [D m] eqn:Heap. cbn [memory next] in Link.
     exact (proj2 (read_return_memory _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Heap Small Link Read Site Path)). }
-  assert (Get : fetch (response_memory q) p = Some (map_value T rs)).
+  assert (Get : fetch (response_memory q) raw = Some (map_value T rs)).
   { rewrite <- Result in ReadMap. unfold response_memory,client_memory in *.
     destruct (snd (snd q));try contradiction;exact ReadMap. }
   assert (Here : snd (A.active (fst (snd x))) = AtClient ret q) by (rewrite At;reflexivity).
@@ -492,15 +526,19 @@ Proof.
   { split;[exact Object|]. split;[exact Guard|]. split.
     - exists ret,q. exact (conj Here eq_refl).
     - exists b,active,policy,now,held,mem,cmd,stack. exact (conj StateEq Final). }
-  destruct (returned_map Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Bound Start Tail
-    Return Get Visible) as [Keep Now].
+  pose proof (project_read _ _ _ Get) as Projected.
+  rewrite (same_location _ _ Related) in Projected.
+  destruct (projected_return Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Bound Start Tail
+    Return Projected Visible) as [Keep Now].
   exists prefix,x,post,z. split;[exact Bound|]. split;[exact Start|]. split;[exact Tail|].
   split;[exact Same|]. split.
   - right. intros header Found. exact (Keep header).
-  - left. exists pre,u,v,tau,own,h,K,id,args,k,site,fs,ret,q.
+  - left. exists pre,u,v,tau,own,h,K,id,args,k,site,fs,ret,q,raw.
     split;[exact Lt|]. split;[exact Run|]. split;[exact Call|]. split;[exact Receiver|].
-    split;[exact Read|]. split;[exact Site|]. split;[exact Path|]. split.
-    + rewrite Saved. intros header gen tree Found Held. exact (conj Found Held).
+    split;[exact Related|]. split;[exact Read|]. split;[exact Site|]. split;[exact Path|]. split.
+    + rewrite Saved. intros header gen tree Found Held. split;[|exact Held].
+      change (addresses (fst u) (table_location p) = Some header).
+      rewrite <- (same_location _ _ Related). exact Found.
     + now rewrite ReadMap.
 Qed.
 
@@ -559,4 +597,19 @@ Proof.
   destruct From as [Known|[Read|Begin]];[exact Known| |].
   - exact (reobserved Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Read Get).
   - exact (install_read _ _ _ Ready Ow Fit Earlier R s p T [] Begin Get).
+Qed.
+
+Lemma read_size_same : forall R s p l v, same_place l p = true ->
+  read_size R (memory s) (next s) l -> fetch (memory s) p = Some v ->
+  read_size R (memory s) (next s) p.
+Proof.
+  intros R [M c] p l v Related ([key val ord] & rs & g & slot & tag & t & Addr & Map & Table & Size) Visible.
+  pose proof (same_location _ _ Related) as Eq.
+  pose proof (project_read _ _ _ (map_fetch _ _ _ _ _ Map)) as Get.
+  rewrite Eq in Get. pose proof (project_read _ _ _ Visible) as Current.
+  cbn [memory] in Get,Current. rewrite Get in Current. injection Current as <-.
+  destruct (fetched_rows (State M c) p ord key val rs Visible) as [gen Actual].
+  exists (Instance key val ord),rs,gen,slot,tag,t. split.
+  - change (addresses R (table_location p) = Some slot). rewrite <- Eq. exact Addr.
+  - exact (conj Actual (conj Table Size)).
 Qed.

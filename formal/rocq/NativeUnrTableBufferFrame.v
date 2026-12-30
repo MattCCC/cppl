@@ -178,15 +178,22 @@ Proof.
         -- destruct (proj2 View) as (Ep & tau & own & h & cmd & K & bits & -> & _). discriminate.
 Qed.
 
+(* Optional and expected payloads are ordinary projections of the
+   root object. A vector element would require the buffer's own frame. *)
+Definition outside_vector (p : place) : Prop :=
+  match NativeCxxValue.path p with PIdx _ :: _ => False | _ => True end.
+
 Lemma retains_map : forall M N p T rows,
-  Frame.retains_cells M N -> own_object p -> fetch M p = Some (map_value T rows) ->
+  Frame.retains_cells M N -> outside_vector p -> fetch M p = Some (map_value T rows) ->
   fetch N p = Some (map_value T rows).
 Proof.
-  intros * Keep [Plain Fields] Get. unfold fetch in Get|-*.
+  intros * Keep Outside Get. unfold fetch in Get|-*.
   destruct (lookup (root p) M) as [[g v]|] eqn:Look;[|discriminate].
   assert (NotVec : forall t xs, v <> VVec t xs).
-  { intros t xs ->. unfold current in Get. rewrite Plain in Get.
-    destruct Fields as [|j rest [f ->] _];discriminate. }
+  { intros t xs ->. destruct (current p _) eqn:Cur;[|discriminate].
+    unfold outside_vector in Outside.
+    destruct (NativeCxxValue.path p) as [|j rest];[discriminate|].
+    destruct j;try contradiction;discriminate. }
   rewrite (Keep _ _ _ Look NotVec). exact Get.
 Qed.
 
@@ -240,7 +247,7 @@ Proof.
 Qed.
 
 Lemma client_store : forall i sigma n, ready i -> owed i -> fit (environment i) ->
-  earlier i sigma n -> forall es y e w addr T rows, own_object addr ->
+  earlier i sigma n -> forall es y e w addr T rows, version addr = None -> outside_vector addr ->
   List.length es <= n -> runs (initial i sigma) es y ->
   changed_step i sigma T rows addr y e w ->
   changed_client i sigma (snd y) e (snd w) addr T rows ->
@@ -248,7 +255,7 @@ Lemma client_store : forall i sigma n, ready i -> owed i -> fit (environment i) 
   let p := A.client_point (fst (snd y)) in
   H.outside join (snd (snd p)) = true /\ direct_change i sigma p addr T rows e.
 Proof.
-  intros i sigma n Ready Ow Fit Earlier es [r v] e w addr T rows Object Bound Path
+  intros i sigma n Ready Ow Fit Earlier es [r v] e w addr T rows Plain Object Bound Path
     (pi & d & fs & z & s & g & t & Past & View & Step & NE & Follow & End & Store & Map & Low & Image & Live & _)
     (b' & site & back & Exit & Eq & Get & Lost & Empty & Cases) b start Here p.
   cbn [snd] in Here,Get,Empty,Cases,View,Follow,p.
@@ -262,7 +269,7 @@ Proof.
   { unfold P.policy,A.policy in Follow. rewrite Here in Follow. exact Follow. }
   destruct (H.outside join (snd (snd p))) eqn:Out.
   - split;[reflexivity|]. exact (direct_client_change i sigma pi p d e back fs z s T rows addr g
-      (proj1 Object) Ready Past Base Out Move Via NE Live Store Map Low Lost).
+      Plain Ready Past Base Out Move Via NE Live Store Map Low Lost).
   - pose proof (routed_frame _ _ _ Ready Ow Fit Earlier _ _ _ Bound Path) as Keep.
     unfold buffer_at_client in Keep. rewrite Here in Keep.
     pose proof (proj2 (member_transfer _ _ _ _ _ _ _ Ready Past Base Keep Out Move)) as Stable.
@@ -279,6 +286,5 @@ Lemma client_assignment : forall i sigma n, ready i -> owed i -> fit (environmen
   H.outside join (snd (snd p)) = true /\ direct_change i sigma p (field a f) T rows e.
 Proof.
   intros * Ready Ow Fit Earlier es y e w a f T rows.
-  apply (client_store _ _ _ Ready Ow Fit Earlier).
-  split;[reflexivity|]. constructor;[now exists f|constructor].
+  apply (client_store _ _ _ Ready Ow Fit Earlier);[reflexivity|exact I].
 Qed.
