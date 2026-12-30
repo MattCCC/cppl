@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.cleanup_walk
   NativeUnrTableCopiedRows.copied_rows
   NativeUnrTableCopiedRows.moved_rows
+  NativeUnrTableCopiedRows.pending_loan
   NativeUnrTableCopiedRows.client_map_frame
   NativeUnrTableCopiedRows.project_read
   NativeUnrTableCopiedRows.same_location
@@ -21,4 +22,5 @@ Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.installed_root
   NativeUnrTableCopiedRows.install_read
   NativeUnrTableCopiedRows.initial_leaf
-  NativeUnrTableCopiedRows.read_size_same.
+  NativeUnrTableCopiedRows.read_size_same
+  NativeUnrTableCopiedRows.delivered_finish.

@@ -13,7 +13,7 @@ From CppL Require Import NativeUnrTableCompared NativeUnrTableHeaderFrame Native
   NativeUnrTableStored NativeUnrTableDonors NativeUnrTableCopyReceipt NativeUnrTableAddressPath NativeUnrTableReclamation
   NativeUnrTableRegionUpdate NativeUnrTableSecured.
 From CppL Require Import NativeUnrTableChecking NativeUnrTableRevisit NativeUnrTableBufferFrame.
-From CppL Require NativeUnrTableBuilder NativeUnrOpaque NativeUnrBufferAgreement.
+From CppL Require NativeUnrTableBuilder NativeUnrOpaque NativeUnrBufferAgreement NativeUnrTableLoanGuard.
 From CppL Require Import NativeUnrTableChangedStep.
 From CppL Require Import NativeUnrTableLastCache.
 From CppL Require NativeKernelOrderedTableCopy NativeUnrTableSubtractText.
@@ -349,6 +349,43 @@ Proof.
     F time val cont J current held clear j first after post z p tree Len Reached Detached Take Begin Walk Safe).
 Qed.
 
+(* The next unrecorded write terminates the loan. Before then the
+   actual client can only run the passive part of its guarded trace. *)
+Lemma pending_loan : forall x es z, runs x es z ->
+  forall s p, snd x = (A.outside true s p,0) -> NativeUnrTableLoanGuard.guarded p ->
+  (forall l v, ~ In (ChangeCell false l v) es) ->
+  exists q, snd z = (A.outside true s q,0) /\ NativeUnrTableLoanGuard.guarded q /\ fst (fst z) = fst (fst x).
+Proof.
+  intros x es z Run. induction Run as [x|[r a] e [t w] fs z Step Tail IH];
+    intros s p Here Safe No.
+  - exists p. exact (conj Here (conj Safe eq_refl)).
+  - cbn [snd] in Here. subst a. pose proof Safe as (es & l & v & last & Path & Idle).
+    inversion Path as [|p0 j mid rest h One Steps];subst.
+    { destruct es;discriminate. }
+    destruct (non_table_step_exact _ _ _ One) as [Off Move].
+    assert (Pick : select (fst r) (A.outside true s p,0) = Some (A.outside true s p,0)).
+    { unfold select. cbn [calling A.outside]. now rewrite Off. }
+    destruct (picked _ _ _ _ _ Step) as (a & Selected & Next).
+    rewrite Pick in Selected. injection Selected as <-.
+    unfold P.stepP,A.stepP,loan_step in Next. cbn [A.active A.outside] in Next.
+    rewrite Off,Move in Next.
+    destruct (guard_move _ _ _ Safe Move) as [(d & value & ->)|[Quiet More]].
+    { destruct (write_through _ _ _);[|discriminate].
+      injection Next as <- _. exfalso. apply (No d value). now left. }
+    assert (At : snd (t,w) = (A.outside true s mid,0)).
+    { destruct j;try contradiction;injection Next as _ <-;reflexivity. }
+    destruct (IH s mid At More) as (q & Eq & Remain & Kept).
+    { intros d value Hit. apply (No d value). now right. }
+    exists q. split;[exact Eq|]. split;[exact Remain|]. rewrite Kept.
+    assert (IdleStep : NativeUnrTableLoanGuard.passive e).
+    { destruct j;try contradiction;injection Next as <- _;exact Quiet. }
+    destruct (passive_client _ _ p _ _ _ Step IdleStep) as [Prep Still].
+    unfold stepP in Step. rewrite Pick,Prep in Step.
+    destruct (P.stepP _) as [[ev a]|];[|discriminate]. injection Step as -> <- Eq'.
+    cbn [snd] in At. subst w. subst a. cbn [fst commit A.outside A.active].
+    destruct e;try contradiction;exact Still.
+Qed.
+
 Lemma client_map_frame : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
@@ -359,7 +396,9 @@ Lemma client_map_frame : empty_at_launch ->
   fetch (response_memory back) p = Some (map_value T rows) ->
   (forall last, P.observes i (snd z) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
     ~ NativeUnrTableStable.retired (root p) (snd last)) ->
-  client_suffix p x post ->
+  (client_suffix p x post \/
+    ((exists site, snd x = (A.outside true site back,0)) /\ NativeUnrTableLoanGuard.guarded back /\
+       forall l v, ~ In (ChangeCell false l v) post)) ->
   fetch (memory s) p = Some (map_value T rows).
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs prefix x post z t back p T rows s
@@ -371,12 +410,27 @@ Proof.
     as (pre & y & e & out & rest & Split & Before & Change & Client & Run).
   assert (Step : stepP y = Some (e,out)).
   { destruct Change as (? & ? & ? & ? & ? & ? & ? & _ & _ & One & _). exact One. }
-  destruct (unarmed_event _ _ _ Suffix _ _ _ _ _ Split Before Step)
-    as (site & l & v & At & To & No).
+  assert (Safe : exists flag site l, snd y = (A.outside flag site l,0) /\
+      NativeUnrTableBuilder.affects p e = false).
+  { destruct Suffix as [Quiet|[(site & At) [Guard No]]].
+    - destruct (unarmed_event _ _ _ Quiet _ _ _ _ _ Split Before Step)
+        as (site & l & v & At & To & Spare).
+      exists false,site,l. now split.
+    - rewrite Split in No.
+      destruct (pending_loan _ _ _ Before _ _ At Guard) as (active & Here' & G & _).
+      { intros q v Hit. apply (No q v),in_or_app. now left. }
+      exists true,site,active. split;[exact Here'|].
+      destruct Client as (b & site' & after & _ & _ & _ & _ & _ & Cases).
+      rewrite Here' in Cases. destruct Cases as [(? & ? & ? & ? & ? & ? & Bad & _)
+        |(? & ? & ? & ? & Eq & _ & _ & _ & Move)];[discriminate|].
+      destruct (guard_move _ _ _ G Move) as [(q & v & ->)|[Idle _]].
+      + exfalso. apply (No q v),in_or_app. right. now left.
+      + destruct e;try contradiction;reflexivity. }
+  destruct Safe as (flag & site & l & At & No).
   assert (Size : List.length (prefix ++ pre) <= n).
   { rewrite length_app. rewrite Split,length_app in Bound. lia. }
   destruct (client_store _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ Plain Object Size
-    (routed_join _ _ _ _ _ Start Before) Change Client false site ltac:(rewrite At;reflexivity))
+    (routed_join _ _ _ _ _ Start Before) Change Client flag site ltac:(rewrite At;reflexivity))
     as [_ (pi & G & tau & K & s0 & b & q & w & k & N & g & Eq & _ & _ & _ & _ & _ & _ & Root & Same)].
   rewrite Eq in No. cbn [NativeUnrTableBuilder.affects] in No.
   rewrite Root,Nat.eqb_refl,Same in No. discriminate.
@@ -439,7 +493,7 @@ Proof.
     rewrite <- Eq in Get. unfold clock. rewrite <- (P.on_time _ _ _ View).
     exact (NativeCxxLogic.fetch_root _ _ _ _ Get Low).
   - pose proof (client_map_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _
-      _ _ (table_location p) _ _ _ Start Tail Bound Here eq_refl Object Get End Guard) as Kept.
+      _ _ (table_location p) _ _ _ Start Tail Bound Here eq_refl Object Get End (or_introl Guard)) as Kept.
     rewrite (project_read _ _ _ Visible) in Kept. now rewrite Visible.
 Qed.
 
@@ -612,4 +666,104 @@ Proof.
   exists (Instance key val ord),rs,gen,slot,tag,t. split.
   - change (addresses R (table_location p) = Some slot). rewrite <- Eq. exact Addr.
   - exact (conj Actual (conj Table Size)).
+Qed.
+
+
+From CppL Require Import NativeUnrTableSubtractCalls.
+(* A routed subscript can execute client instructions between delivery
+   of the reference and the write. Use its actual memory at the write. *)
+Definition row_finish id p returned back out N :=
+  (out = returned /\ N = response_memory back) \/
+  (id = 138%positive /\ exists g j value before after M,
+    loan_step (true,AtClient returned before) =
+      Some (ChangeCell false (referenced_term p g j) value,(false,AtClient out after)) /\
+    (own_object p -> forall rs, fetch (response_memory back) p = Some (map_value T_terms rs) ->
+      fetch M p = Some (map_value T_terms rs)) /\
+    assign false M (referenced_term p g j) value = Some N).
+
+Definition delivered_rows i sigma n R id p returned back out N (z : point) :=
+  (((out = returned /\ N = response_memory back) \/
+    (id = 138%positive /\ exists g j value before after,
+      loan_step (true,AtClient returned before) =
+        Some (ChangeCell false (referenced_term p g j) value,(false,AtClient out after)) /\
+      assign false (response_memory back) (referenced_term p g j) value = Some N)) /\
+    fst (fst z) = save R out) \/
+  (id = 138%positive /\ exists pre x gap r g j value tau own h K k after,
+    let dest := referenced_term p g j in
+    let cmd := Write false dest value k in
+    let before := at_host i tau own h cmd K in
+    let y := (r,(A.outside true returned before,0)) in
+    List.length pre + List.length gap < n /\
+    runs (initial i sigma) pre x /\ fst (fst x) = save R returned /\
+    snd x = (A.outside true returned back,0) /\ runs x gap y /\
+    (forall l v, ~ In (ChangeCell false l v) gap) /\
+    stepP y = Some (ChangeCell false dest value,z) /\
+    snd z = (A.outside false out after,0) /\ N = client_memory after).
+
+Lemma delivered_finish : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R id p returned back out N z,
+  delivered_rows i sigma n R id p returned back out N z ->
+  row_finish id p returned back out N /\ fst (fst z) = save R out.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R id p returned back out N z
+    [[Result Saved]|(-> & pre & x & gap & r & g & j & value & tau & own & h & K & k & after &
+      Bound & Start & Saved & At & Path & No & Step & End & ->)].
+  { split;[|exact Saved]. destruct Result as [Done|(-> & g & j & value & before & after & Loan & Assigned)].
+    - now left.
+    - right. split;[reflexivity|]. exists g,j,value,before,after,(response_memory back).
+      exact (conj Loan (conj (fun _ _ H => H) Assigned)). }
+  set (dest := referenced_term p g j) in *.
+  set (cmd := Write false dest value k) in *.
+  set (before := at_host i tau own h cmd K) in *.
+  set (v := (A.outside true returned before,0)) in *.
+  assert (Safe : NativeUnrTableLoanGuard.guarded back).
+  { destruct x as [t a]. cbn [snd] in At. subst a.
+    assert (Previous : receivers_before i sigma (List.length pre)).
+    { intros es Size. exact (Inputs es ltac:(lia)). }
+    destruct (secured_before (storage_at_launch Empty) i sigma Ready Ow Fit pre t _ Previous
+      (prior_dispatch i sigma n (List.length pre) Earlier ltac:(lia)) Start) as [_ Guard].
+    exact (proj1 (proj2 (proj2 (proj1 (Guard eq_refl))))). }
+  destruct (pending_loan _ _ _ Path _ _ At Safe No) as (q & _ & _ & Kept).
+  destruct z as [t a]. cbn [snd] in End. subst a.
+  assert (Pick : select (fst r) v = Some v) by reflexivity.
+  destruct (picked _ _ _ _ _ Step) as (choice & Which & Next).
+  rewrite Pick in Which. injection Which as <-.
+  pose proof (loan_transition _ _ _ Next) as Loan.
+  change (loan_step (true,AtClient returned before) =
+    Some (ChangeCell false dest value,(false,AtClient out after))) in Loan.
+  split.
+  2: { assert (Prepare : prepare r v = Some (fst r)).
+       { unfold prepare,copying. destruct (snd r) as [[m a]|];reflexivity. }
+       unfold stepP in Step. rewrite Pick,Next,Prepare in Step. injection Step as <-.
+       change (save (fst (fst (r,v))) out = save R out).
+       change (fst r = fst (fst x)) in Kept. cbn [fst]. rewrite Kept,Saved. reflexivity. }
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ (routed_join _ _ _ _ _ Start Path)
+    [] (reply_at (actual i)) (begun i sigma) (Stay _ _ _ _)
+    ltac:(rewrite length_app;cbn [List.length];lia) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & d & Past & View & _).
+  pose proof (proj1 View) as Base.
+  pose proof (running_source i tau own h cmd K d Base) as Eq. subst d.
+  destruct (client_pace _ _ _ _ _ _ _ Ready Past Base eq_refl (proj2 (off_table _ _ _ _ _ _ _ Loan)))
+    as (G & last & Led & Pace & Image).
+  unfold on,stepping,cmd in Pace. cbn [pace NativeUnrMachine.step NativeUnrMachine.perform rest_of snd fst] in Pace.
+  destruct (assign false (memory (src own h)) dest value) as [L|] eqn:Assigned;[|discriminate].
+  injection Pace as <-.
+  assert (Memory : client_memory after = L).
+  { destruct Image as [_ See]. destruct after as [E [rho code]]. cbn [snd] in See.
+    inversion See;subst;reflexivity. }
+  right. split;[reflexivity|]. exists g,j,value,before,after,(memory (src own h)).
+  split;[exact Loan|]. split;[|now rewrite Memory].
+  intros [Plain Fields] rs Get.
+  assert (Outside : outside_vector p).
+  { unfold outside_vector. inversion Fields as [|a rest [f ->] More];subst;exact I. }
+  eapply (client_map_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ returned back p T_terms
+    rs (src own h) Start Path ltac:(lia) ltac:(rewrite At;reflexivity) Plain Outside Get).
+  - intros last Seen.
+    pose proof (running_source i tau own h cmd K last (proj1 Seen)) as Eq. subst last.
+    split;[reflexivity|]. intros [_ Gone]. apply Gone. unfold assign in Assigned.
+    destruct (lookup (root dest) (memory (src own h))) as [c|] eqn:Look;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Look)).
+  - right. exact (conj (ex_intro _ _ At) (conj Safe No)).
 Qed.

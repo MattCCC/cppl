@@ -41,18 +41,6 @@ Local Abbreviation at_host i tau own h cmd K :=
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
 Local Abbreviation store R := (memory (space R)).
-
-
-(* The intervening client instructions may allocate temporaries. Use
-   the actual write-through, with the update on the returned map checked
-   separately from any unrelated locals. *)
-Definition row_finish id p returned back out N :=
-  (out = returned /\ N = response_memory back) \/
-  (id = 138%positive /\ exists g j value before after,
-    loan_step (true,AtClient returned before) =
-      Some (ChangeCell false (referenced_term p g j) value,(false,AtClient out after)) /\
-    assign false (response_memory back) (referenced_term p g j) value = Some N).
-
 Lemma write_term_row : forall p A full slot tag t keys g M c g' j v out N,
   natural_table T_terms full slot tag t keys ->
   map_at T_terms (rows t) g (State M c) p -> own_object p ->
@@ -137,13 +125,16 @@ Proof.
   assert (Seen : response_memory (response_point (actual i) tau own
     (NativeUnrTableCallbacks.at_clock saved f) k K r 0) = M').
   { destruct Back as [[_ See] _]. destruct r;inversion See;reflexivity. }
-  destruct Done as [[-> ->]|(_ & stamp & j & value & before & after & Loan & Assigned)].
+  destruct Done as [[-> ->]|(_ & stamp & j & value & before & after & M0 & Loan & Keep & Assigned)].
   - rewrite Seen. exists slot,tag,tree,keys',T_terms.
     destruct New as (_ & _ & Table' & Sorted & _).
     exact (conj Addr (conj Table' (conj Sorted (map_fetch _ _ _ _ _ Last)))).
-  - rewrite Seen in Assigned.
-    destruct (write_term_row p (local_store site) full slot tag tree keys' g' M' f stamp j value out N
-      New Last Object (loan_recorded _ _ _ _ _ _ Loan) Assigned) as (updated & Table' & Sorted & Read').
+  - assert (ReadNow : fetch M0 p = Some (map_value T_terms (rows tree))).
+    { apply (Keep Object). rewrite Seen. exact (map_fetch _ _ _ _ _ Last). }
+    destruct (fetched_rows (State M0 f) p (i_order T_terms) (i_key T_terms) (i_value T_terms)
+      (rows tree) ReadNow) as (nowG & MapNow).
+    destruct (write_term_row p (local_store site) full slot tag tree keys' nowG M0 f stamp j value out N
+      New MapNow Object (loan_recorded _ _ _ _ _ _ Loan) Assigned) as (updated & Table' & Sorted & Read').
     exists slot,tag,updated,keys',T_terms. exact (conj Addr (conj Table' (conj Sorted Read'))).
 Qed.
 
@@ -202,9 +193,9 @@ Definition direct_rows i sigma n R s p T rs :=
     List.length prefix < n /\ runs (initial i sigma) prefix (u,v) /\ calling v = Some start /\
     mutates cmd = true /\ fetch (memory (src own h)) key = Some (V_index ix) /\
     locate (fst u) start = Some site /\ body (AtSite site start) fs (AtClient returned back) /\
-    row_finish id p returned back after N /\
+    delivered_rows i sigma n (fst u) id p returned back after N x /\
     List.length pre + List.length es <= n /\
-    runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) after /\
+    runs (initial i sigma) pre x /\
     runs x es z /\ fst (fst z) = R /\
     row_transfer i (fst u) x es z s p N T rs).
 
@@ -249,7 +240,9 @@ Proof.
     exists slot,0,t,keys,gen. rewrite Rows. exact (conj Addr (conj Header (conj Sorted (conj Map eq_refl)))). }
   destruct From as (prefix & u & v & tau & own & h & K & id & key & ix & args & k & site & fs &
     returned & back & after & N & pre & x & es & z & Lt & Run & Call & Put & Key & Site & Path & Done & Bound & Prefix &
-    Saved & Walk & <- & Transfer).
+    Walk & <- & Transfer).
+  destruct (delivered_finish Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ Done)
+    as [Finish Saved].
   destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
     as (pi & Past & Base & Owned & Link).
   pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past Base
@@ -258,7 +251,7 @@ Proof.
   destruct (src own h) as [M c] eqn:Start.
   destruct (space (fst u)) as [D m] eqn:Heap.
   destruct (indexed_reply i (fst u) tau own h K M c D m id p key args k ix site fs returned back after N
-    Owned Heap Small Base Typed Link Put Key Site Path Done) as
+    Owned Heap Small Base Typed Link Put Key Site Path Finish) as
     (slot & tag & t & keys & T & Addr & Table & Sorted & At).
   destruct (transfer_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _ _
     Bound Prefix Walk Addr Transfer At Get) as [Safe Response].
@@ -652,7 +645,8 @@ Proof.
       returned,(response_memory back),pre,x,post,z.
     cbn zeta. rewrite Start.
     exact (conj Lt (conj Run (conj Call (conj Put (conj Key (conj Found (conj Path
-      (conj Done (conj Bound (conj Begin (conj Saved (conj Walk (conj eq_refl (or_introl (conj Safe At))))))))))))))).
+      (conj (or_introl (conj (or_introl (conj eq_refl eq_refl)) Saved))
+        (conj Bound (conj Begin (conj Walk (conj eq_refl (or_introl (conj Safe At)))))))))))))).
   - assert (Tag : exists T, i_order T <> None /\ typed_target (Invoke id args k) = Some (field a f,T)).
     { destruct Typed as [(key & cont & Eq)|(b & ad & idx & cont & _ & Eq)];rewrite Eq.
       - exists T_divisions. split;[discriminate|reflexivity].
