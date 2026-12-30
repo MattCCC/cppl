@@ -10,4 +10,5 @@ Print Assumptions NativeUnrTableFreshTerms.leaf_returned
   NativeUnrTableFreshTerms.leaf_entry
   NativeUnrTableFreshTerms.leaf_path
   NativeUnrTableFreshTerms.declared_factor
-  NativeUnrTableFreshTerms.declared_empty.
+  NativeUnrTableFreshTerms.declared_empty
+  NativeUnrTableFreshTerms.normalized_slot_kept.

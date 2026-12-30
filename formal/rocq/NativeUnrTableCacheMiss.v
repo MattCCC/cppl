@@ -812,7 +812,7 @@ Definition factor_at_with (carry : nat -> (rv -> command) -> list NativeUnrMachi
     reads_from i init a (List.length prefix).
 Definition factor_at := factor_at_with (fun _ _ _ _ _ _ _ => True).
 Definition factor_request i init es z a := exists suffix,
-  factor_at_with (NativeUnrTableFreshTerms.factor_site i init es a) i init es z a suffix.
+  factor_at_with (NativeUnrTableFreshTerms.normalized_site i init es a) i init es z a suffix.
 Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   miss_at i init es z a own ret K N size ty r St since ->
@@ -985,7 +985,9 @@ Proof.
                split;[rewrite Cut,Parts,Suffix,!length_app;lia|]. split;[exact Reach|]. split;[exact Entry|].
                split;[exact Done|]. split;[exact Active|]. split;[exact Read|]. split;[exact Apart|].
                split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
-               split;[reflexivity|]. split;[lia|]. split;[lia|]. exact (conj Below (conj Valid (conj Key Ty))). }
+               split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
+               split;[exact Key|]. split;[exact Ty|].
+               exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid)). }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here

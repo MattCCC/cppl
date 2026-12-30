@@ -818,7 +818,7 @@ Proof.
         (routed_join _ _ _ _ _ Start Head) Tail Back Seen Supply).
 Qed.
 
-Definition selection_with (access : nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
+Definition selection_with (access : nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
   branch w s parts <> Direct \/
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -827,13 +827,13 @@ Definition selection_with (access : nat -> nat -> NativeCxxLogic.heap -> Prop) i
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    (access d key U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
+    (access d key f U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
      (exists err, NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
      exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
-Definition selection_outcome := selection_with (fun _ _ _ => True).
+Definition selection_outcome := selection_with (fun _ _ _ _ => True).
 Definition selected_cache i init es z a tau own k K ty w s parts :=
-  selection_with (fun d key U => save_input a d key U w s) i init es z a tau own k K ty w s parts.
+  selection_with (fun d key _ U => save_input a d key U w s) i init es z a tau own k K ty w s parts.
 
 Lemma selected_from : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -841,14 +841,14 @@ Lemma selected_from : forall i init es z,
   forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
   calling (snd z) = Some (at_host i rho held h cmd J) ->
   factor_declaration i init es K ->
-  forall access : nat -> nat -> NativeCxxLogic.heap -> Prop,
-  ((forall d key U, access d key U) \/ (factor_site i init es a n k K ty w s parts /\
-    forall d key U, save_input a d key U w s -> registered_factor a U -> access d key U)) ->
+  forall carry (access : nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
+  ((forall d key j U, access d key j U) \/ (factor_site_with carry i init es a n k K ty w s parts /\
+    forall d key j U, save_input a d key U w s -> registered_factor a U -> carry j U -> access d key j U)) ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
   selection_with access i init es z a tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Opened access Context
+  intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context
     [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned & Live)|[Other _]])].
   2: { right. now left. }
   destruct Returned as (R & N & _ & _ & _ & Past &
@@ -856,7 +856,7 @@ Proof.
      _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
   set (poly := ((parts,cf)::ms,v)) in *.
   set (route := first_route poly d) in *.
-  assert (Finish : access d key U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
+  assert (Finish : access d key addr U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
       (exists err, NativeKernelInterface.core_error err /\
         past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
           (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
@@ -874,21 +874,21 @@ Proof.
     K = expression_stack d F /\ k = factor_callback (prepared_env a term ty count addr key) (prepared_exit count) d w 0 route /\
     a < d /\ root ty <> a /\ fetch P ty = Some (type_value w s) /\ Syntax.int_ty_ok w s = true /\
     NativeKernelLinear.polynomial_fits w s poly /\ N = expression_cells U d w s poly 0 [] 0 /\
-    NativeKernelLinearMembers.moved a P U /\ access d key U /\
+    NativeKernelLinearMembers.moved a P U /\ access d key addr U /\
     past_result i init es z tau own k K (State N c) (Normal (as_index 0)) /\
     factor_operand i init es z own U count a term ty addr key d F w s poly c cf route).
   { destruct Context as [Any|[Site Preserve]].
     - exists term,count,addr,key,d,P,cf,ms,v,F,U,N.
       exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good
-        (conj Store (conj Moved (conj (Any _ _ _) (conj Past Operand))))))))))).
+        (conj Store (conj Moved (conj (Any _ _ _ _) (conj Past Operand))))))))))).
     - destruct (Live eq_refl) as (L1 & At & First).
-      destruct (registered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ Site At)
+      destruct (registered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ carry Site At)
         as (t & r1 & f1 & j & d1 & P1 & cf1 & ms1 & v1 & F1 & U1 &
-          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg).
+          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg & Local).
       exists t,r1,f1,j,d1,P1,cf1,ms1,v1,F1,U1,L1.
       split;[exact Stack|]. split;[exact Next|]. split;[exact Low1|]. split;[exact Away|].
       split;[exact Ty|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Eq|]. split;[exact Move|].
-      split;[exact (Preserve _ _ _ Saved Reg)|]. split;[exact First|].
+      split;[exact (Preserve _ _ _ _ Saved Reg Local)|]. split;[exact First|].
       rewrite Stack,Next,Eq in First.
       assert (TypeAt : fetch U1 ty = Some (type_value w s)).
       { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Ty. }
@@ -935,7 +935,7 @@ Lemma selected_operand : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Opened Selection.
   exact (selected_from _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result yes no w s parts
-    M T rho held h cmd J End Opened (fun _ _ _ => True) (or_introl (fun _ _ _ => I)) Selection).
+    M T rho held h cmd J End Opened (fun _ _ => True) (fun _ _ _ _ => True) (or_introl (fun _ _ _ _ => I)) Selection).
 Qed.
 
 Definition registration_result

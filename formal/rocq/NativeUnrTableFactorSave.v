@@ -785,9 +785,9 @@ Lemma written_with : forall i init es z a,
   receivers_before i init (List.length es) ->
   forall tau own k K ty w s parts rho held mem op J,
   calling (snd z) = Some (at_host i rho held mem op J) -> declaration_path i init es z (src held mem) a ->
-  forall (access : nat -> nat -> NativeCxxLogic.heap -> Prop) wrap,
-  (forall d j U, access d j U -> save_input a d j U w s) ->
-  (forall U n term f key d F poly amount, access d key U -> a < d ->
+  forall (access : nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) wrap,
+  (forall d j f U, access d j f U -> save_input a d j U w s) ->
+  (forall U n term f key d F poly amount, access d key f U -> a < d -> root ty <> a ->
      fetch U ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
      fits_wide amount -> wrap_item i init es z a own U n term ty f key d F w s poly amount ->
      row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
@@ -809,9 +809,9 @@ Proof.
     exact (conj Stack (conj Callback (conj Low (conj Away (conj Typed (conj Valid (conj Poly (conj Move After)))))))). }
   destruct Done as [[Grant [Early|[Debt|(
     picks & clock & prefix & last & suffix & out & saved & Cut & Start & Rem & Here & At & Wide & Below & Origin & Exit)]]]|Rest].
-  - right. left. split;[exact (InputOf _ _ _ Grant)|now left].
-  - right. left. split;[exact (InputOf _ _ _ Grant)|right;now left].
-  - pose proof (InputOf _ _ _ Grant) as Input.
+  - right. left. split;[exact (InputOf _ _ _ _ Grant)|now left].
+  - right. left. split;[exact (InputOf _ _ _ _ Grant)|right;now left].
+  - pose proof (InputOf _ _ _ _ Grant) as Input.
     assert (Read : fetch U ty = Some (type_value w s)).
     { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Typed. }
     destruct (exit_in_run i init es z a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
@@ -834,7 +834,7 @@ Proof.
     destruct (serve (actual i) clock 0 term_need);[right;intros _ _ Bad;discriminate|].
     destruct (Finite eq_refl Width eq_refl) as [Raised|Item].
     { right. intros. now left. }
-    destruct (Resume U n term f key d F poly amount Grant Low Read Valid Width Wide Item)
+    destruct (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide Item)
       as [Now|After];[now left|right;intros;now right].
   - right. now right.
 Qed.
@@ -850,8 +850,8 @@ Lemma written_selection : forall i init es z a,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path Selected.
   exact (written_with i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts rho held mem op J
-    End Path (fun d j U => save_input a d j U w s) (wrap_item i init es z a)
-    (fun _ _ _ H => H) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Item => or_intror Item) Selected).
+    End Path (fun d j _ U => save_input a d j U w s) (wrap_item i init es z a)
+    (fun _ _ _ _ H => H) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Item => or_intror Item) Selected).
 Qed.
 
 Definition wrapped_cache i init es z a own U n term ty f key d F w s poly amount :=
@@ -871,14 +871,14 @@ Lemma selection_in_cache : forall i init es z a,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Selection.
   destruct (selected_from _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
-    yes no w s parts M T rho held mem op J End (proj1 Site)
-    (fun d j U => save_input a d j U w s /\ registered_factor a U)
-    (or_intror (conj Site (fun _ _ _ Saved Reg => conj Saved Reg))) Selection)
+    yes no w s parts M T rho held mem op J End (proj1 Site) (fun _ _ => True)
+    (fun d j _ U => save_input a d j U w s /\ registered_factor a U)
+    (or_intror (conj Site (fun _ _ _ _ Saved Reg _ => conj Saved Reg))) Selection)
     as [Done|Later];[now left|].
   refine (written_with i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path (fun d j U => save_input a d j U w s /\ registered_factor a U)
-    (wrapped_cache i init es z a) (fun _ _ _ H => proj1 H) _ Later).
-  intros U count term addr key d F poly amount [Input Reg] Low Read Valid Width Wide Item.
+    rho held mem op J End Path (fun d j _ U => save_input a d j U w s /\ registered_factor a U)
+    (wrapped_cache i init es z a) (fun _ _ _ _ H => proj1 H) _ Later).
+  intros U count term addr key d F poly amount [Input Reg] Low _ Read Valid Width Wide Item.
   destruct (wrap_in_run i init es z Ready Ow Fit Earlier Prior a own U count term ty addr key d F w s
     poly amount rho held mem op J End Low (proj1 (proj2 Input)) Read Valid Width Wide Reg Item)
     as [Now|After];[now left|right;now split].

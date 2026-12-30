@@ -303,8 +303,8 @@ Definition registered_factor a M :=
 
 Lemma registered_state : forall i init es,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall a tick k K ty w s parts N b,
-  factor_site i init es a tick k K ty w s parts ->
+  forall a tick k K ty w s parts N b carry,
+  factor_site_with carry i init es a tick k K ty w s parts ->
   live_index i init es k K tick N b ->
   exists term n f key d M cf ms v F U,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -312,12 +312,12 @@ Lemma registered_state : forall i init es,
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
-    save_input a d key U w s /\ registered_factor a U.
+    save_input a d key U w s /\ registered_factor a U /\ carry f U.
 Proof.
   intros * Ready Ow Fit Earlier. intros *
     [_ (pre & x & armed & site & sigma & own & h & M & d & term & n & f & key & F & cf & ms & v &
         ds & limits & G & t & Small & Run & Here & At & Model & Ty & Away & Valid & Nonempty & Poly & Stack &
-        Call & Low & KeyLow & Below & Good & Key & Typed)] Live.
+        Call & Low & KeyLow & Below & Good & Key & Typed & Carried)] Live.
   set (poly := ((parts,cf)::ms,v)) in *.
   set (L := expression_cells M d w s poly 0 [] 0) in *.
   set (p := NativeUnrTablePathValue.item_at d 0 0).
@@ -343,7 +343,7 @@ Proof.
   pose proof (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _
     (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _ State ltac:(lia)) Low) as After.
   split.
-  2: { exists ds,limits,G,B. split;[exact After|].
+  2: { split;[|exact (Carried cl)]. exists ds,limits,G,B. split;[exact After|].
        destruct (proj1 (proj2 (LinearConsistency.translation_keeps
          (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds) G
          (S (max_term_depth limits)) r)) Linear.empty w s parts B 0 (Steps r (le_n r)) (proj1 accounted_empty))
