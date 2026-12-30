@@ -185,8 +185,8 @@ Proof.
   intros * Ow Well Input Builder Ty Apart Get Away Field OK Nonempty Size Fit.
   destruct (variable_key_lookup i sigma own h k K M n a D m slot gen vt cq gq t dt g A B method j
     ty q w s parts ds limits G fuel St Ow Well Input Builder Ty Apart Get Away Field OK Nonempty Size Fit)
-    as [Early|(pre & tau & held & L & r & f & tail & Site & -> & Low & Later & Take & Level &
-       Still & Good & TyN & Other & GetN & New & Prior & Before)].
+    as [[Early _]|(pre & tau & held & L & r & f & tail & Site & -> & Low & Later & Take & Level &
+       Still & Good & TyN & Other & GetN & New & Prior & _ & Before)].
   { now left. }
   set (arg := borrowed ty q). set (u := Normalize.rfactors w s parts).
   set (N := (f,Cell 0 (enc_typed w s u)) :: frame_heap a L n).

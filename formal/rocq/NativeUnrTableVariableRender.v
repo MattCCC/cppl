@@ -56,7 +56,9 @@ Lemma render_path : forall i sigma own h k K M n ty q w s parts a ds limits G r 
   exists es tau held d result,
     let target := (tau, ends k K (State M d) result) in
     let final := response_point (actual i) tau own held k K result 0 in
-    followed first es final /\ through_call i origin (table_reply i (turn (actual i))) es target /\
+    followed first es final /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first es final /\
+    through_call i origin (table_reply i (turn (actual i))) es target /\
     client_at i final target /\ n <= d /\ charged (actual i) result (requests es) /\
     match result with
     | Normal v => v = RVal (enc_of_term (Normalize.rfactors w s parts)) /\
@@ -82,6 +84,7 @@ Proof.
       At Obj Same Later Client Report) as (es & tau & cl & Charge & Run & Seen & Walk).
     exists es,tau,(replaced a cl f h),f,(Normal v).
     split; [exists es; exact (conj (physical_client _ _ _ (Walk Ow Fit eq_refl)) eq_refl)|].
+    split;[exact (Walk Ow Fit eq_refl)|].
     split; [exact Run|]. split; [exact Seen|]. split; [exact Later|]. split; [exact Charge|].
     exact (conj (proj1 Hold) (conj (NativeKernelLinearValues.int_ty_ok_width _ _ OK) (proj2 Hold))).
   - pose proof (evaluated_report E 311 [RLoc ty; RLoc q] depth (State M n)
@@ -90,6 +93,7 @@ Proof.
       At Obj Same Later Client Report) as (es & tau & cl & Charge & Run & Seen & Walk).
     exists es,tau,(replaced a cl f h),f,(Thrown e).
     split; [exists es; exact (conj (physical_client _ _ _ (Walk Ow Fit eq_refl)) eq_refl)|].
+    split;[exact (Walk Ow Fit eq_refl)|].
     exact (conj Run (conj Seen (conj Later (conj Charge Hold)))).
 Qed.
 
@@ -103,7 +107,11 @@ Lemma render_refused : forall i origin first plan es sigma own h k K M n a ds li
   followed first es response -> through_call i origin (table_reply i plan) es target ->
   client_at i response target -> NativeCxxLogic.only_allocation e ->
   charged (actual i) (Thrown e : ending rv) (requests es) ->
-  variable_failure i origin first own M n k K.
+  variable_failure i origin first own M n k K /\
+  exists events final,
+    walk NativeUnrBufferEndpoint.point event non_table_step response events (response_point (actual i) sigma own final k K (Thrown e) 0) /\
+    client_at i (response_point (actual i) sigma own final k K (Thrown e) 0)
+      (sigma,ends k K (State M f) (Thrown e)).
 Proof.
   intros * Low Later Builder Put Level Prior Run Seen Err Charge.
   pose proof (undo_level _ _ _ _ _ _ _ _ Builder Put) as Undo.
@@ -111,6 +119,7 @@ Proof.
     (frame_heap a L n) f (Thrown e) k K (State M f) (Thrown e) []
     Run Seen (release_raised _ _ _ _ _ _ _ _ _ _ Low Level Undo))
     as (more & events & final & Cost & Paid & Walk & Done & Back).
+  split;[|exists events,final;exact (conj Walk Back)].
   exists plan,(es ++ more),sigma,final,f,(Thrown e).
   split; [eapply follow_part; [exact Prior|exact (physical_client _ _ _ Walk)|now rewrite Cost]|].
   split; [exact Done|]. split; [exact Back|]. split; [exact Later|]. split; [|exact Err].
@@ -133,6 +142,7 @@ Definition variable_prepared i origin first own k K M n a D m slot gen vt cq gq 
     fetch N ty = Some (type_value w s) /\ root ty <> f /\
     fetch N q = Some (factor_vector parts) /\ root q <> f /\
     followed first es (at_host i tau own held cmd F) /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first es (at_host i tau own held cmd F) /\
     carrying i origin plan es tau own held cmd F N (S f)
       a 0 D m slot gen vt cq gq t dt g A B method j.
 
@@ -148,7 +158,12 @@ Theorem variable_key_lookup : forall i sigma own h k K M n
   fetch M q = Some (factor_vector parts) -> root q <> a -> NativeCxxValue.path q <> [] ->
   Syntax.int_ty_ok w s = true -> parts <> [] -> fits_size (List.length parts) ->
   every NativeKernelTrees.term_fits parts ->
-  variable_failure i origin first own M n k K \/
+  (variable_failure i origin first own M n k K /\
+   (fuel = 0 \/ exists events tau held d e,
+     let final := response_point (actual i) tau own held k K (Thrown e) 0 in
+     n <= d /\ NativeCxxLogic.only_allocation e /\
+     walk NativeUnrBufferEndpoint.point event non_table_step first events final /\
+     client_at i final (tau,ends k K (State M d) (Thrown e)))) \/
   variable_prepared i origin first own k K M n a D m slot gen vt cq gq t dt g A B method j
     ty q w s parts ds limits G fuel St.
 Proof.
@@ -156,21 +171,25 @@ Proof.
     fuel St c origin first plan Ow Well Input Builder Ty Apart Get Away Field OK Nonempty Size Fit.
   pose proof (variable_entry i plan sigma own h k K M n a D m slot gen vt cq gq t dt g A B method j
     ty q w s parts ds limits G fuel St Input Builder Ty Apart Get Away Field) as Entry.
-  destruct fuel as [|r]; [now left|].
+  destruct fuel as [|r]; [left;split;[exact Entry|now left]|].
   destruct Entry as (L & tail & ret & pre & before & Site & Call & Low & Put & Level & Scoped &
-      TyP & GetP & Body & Through & At & Link & Count & Live).
+      TyP & GetP & Body & Enter & Through & At & Link & Count & Live).
   set (P := frame_heap a L n). set (F := division_stack n k K). set (u := Normalize.rfactors w s parts).
   destruct (render_path i sigma own before ret F P (S (S n)) ty q w s parts a ds limits G r St
     Ow Well At Scoped TyP GetP OK Nonempty Size Fit)
-    as (es & tau & held & f & answer & (events & Walk & Price) & Run & Back & Later & Charge & Post).
+    as (es & tau & held & f & answer & (events & Walk & Price) & Render & Run & Back & Later & Charge & Post).
   pose proof (follow_part _ _ _ _ _ _ Body Walk Price) as Rendered.
   assert (Full : through_call i origin (table_reply i plan) (pre ++ es) (tau, ends ret F (State P f) answer)).
   { apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (proj1 Run)]|].
     destruct answer; intros [Bad|Bad]; discriminate. }
   destruct answer as [v|e].
-  2: { left. eapply render_refused with (ret:=ret) (L:=L) (f:=f) (e:=e);
-       [exact Low|lia|exact Builder|exact Put|exact Level|exact Rendered|exact Full|exact Back|exact Post|].
-       exact (paid_tail _ _ _ _ _ Charge). }
+  2: { left.
+       destruct (render_refused i origin first plan (pre ++ es) tau own held k K M n a ds limits G r St
+         L f ret e Low ltac:(lia) Builder Put Level Rendered Full Back Post (paid_tail _ _ _ _ _ Charge))
+         as [Fail (trail & last & Drop & Done)].
+       split;[exact Fail|]. right. exists (pre ++ es ++ trail),tau,last,f,e.
+       split;[lia|]. split;[exact Post|]. split;[|exact Done].
+       exact (walks_together _ _ _ Enter _ _ (walks_together _ _ _ Render _ _ Drop)). }
   destruct Post as [-> Good].
   set (arg := borrowed ty q).
   destruct (resolve_key a arg n tail w s u f ret Call) as [search Resume].
@@ -190,6 +209,7 @@ Proof.
   split; [exact (NativeCxxLogic.fetch_extends _ _ _ _ GetP Fresh)|].
   split; [exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ GetP Below))|].
   split; [exact (follow_client _ _ _ _ _ Rendered Into)|].
+  split; [exact (walks_together _ _ _ (walks_together _ _ _ Enter _ _ Render) _ _ Into)|].
   refine (fresh_client i origin plan (pre ++ es) sigma own before F P (S (S n)) (call_render ty q ret)
     a 0 D m slot gen vt cq gq t dt g A B method j more tau final (find_call a f after)
     (Automatic f :: F) f kv At Link Count Live Later _ Seen).

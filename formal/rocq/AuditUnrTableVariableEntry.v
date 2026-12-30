@@ -1,3 +1,6 @@
 From CppL Require NativeUnrTableVariableEntry.
-Print Assumptions NativeUnrTableVariableEntry.variable_entry
+Print Assumptions NativeUnrTableVariableEntry.reject_variable
+  NativeUnrTableVariableEntry.variable_exhaustion
+  NativeUnrTableVariableEntry.out_of_levels
+  NativeUnrTableVariableEntry.variable_entry
   NativeUnrTableVariableEntry.variable_failed.

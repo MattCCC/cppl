@@ -189,6 +189,7 @@ Theorem variable_entry : forall i plan sigma own h k K M n
       NativeKernelLinear.level_at L a r /\ NativeKernelLinear.builder_at P a ds limits G r St /\
       fetch P ty = Some (type_value w s) /\ fetch P q = Some (factor_vector parts) /\
       followed first history (at_host i sigma own saved cmd F) /\
+      walk NativeUnrBufferEndpoint.point event non_table_step first history (at_host i sigma own saved cmd F) /\
       carrying i origin plan history sigma own saved cmd F P (S (S n))
         a 0 D m slot gen vt cq gq t dt g A B method j
   end.
@@ -222,7 +223,8 @@ Proof.
   split; [exact Site|]. split; [exact Call|]. split; [exact Earlier|]. split; [exact Put|].
   split; [exact (proj2 (NativeKernelLinearMembers.level_assigned _ _ r _ Put))|].
   split; [exact Scoped|]. split; [exact (Keep _ _ Apart Ty)|]. split; [exact (Keep _ _ Away Get)|].
-  split; [exact (follow_client _ _ _ _ _ Prior Walk)|exact Current].
+  split; [exact (follow_client _ _ _ _ _ Prior Walk)|].
+  split; [exact (walks_together _ _ _ Begin _ _ Walk)|exact Current].
 Qed.
 
 Lemma variable_failed : forall i origin first own M n k K a ds L G budget St prior w s ms index fs cf ts terms,
