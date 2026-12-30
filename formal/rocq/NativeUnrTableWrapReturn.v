@@ -807,8 +807,8 @@ Proof.
     assert (Size : 1 < List.length (fst poly)).
     { destruct Next as (pre & data & site & tau0 & h & suffix & fs & cf & _ & _ & _ & _ & _ & Pos & _).
       apply nth_error_Some. rewrite Pos. discriminate. }
-    exact (loop_both i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
-      own U count F w s poly term ty addr key d Frame Input Low Away Ty Valid Read Poly
+    exact (loop_after_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+      own U count F w s poly term ty addr key d Frame Input Norm Low Away Ty Valid Read Poly
       (List.length (skipn 2 (fst poly))) 1 1 [(0,amount)] (S clock)
       ltac:(rewrite skipn_length;lia) Next). }
   intros U count term addr key d F poly amount (Input & Reg & ((Norm & Frame) & _) & _)

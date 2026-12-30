@@ -16,14 +16,18 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.exit_in_run
   NativeUnrTableFactorSave.first_in_run
   NativeUnrTableFactorSave.one_in_run
+  NativeUnrTableFactorSave.finite_scan_at
   NativeUnrTableFactorSave.finite_scan
   NativeUnrTableFactorSave.carried_terms
+  NativeUnrTableFactorSave.centered_rows
   NativeUnrTableFactorSave.centered_in_run
   NativeUnrTableFactorSave.finite_in_run
   NativeUnrTableFactorSave.next_in_run
   NativeUnrTableFactorSave.one_return
   NativeUnrTableFactorSave.follow_expressions
   NativeUnrTableFactorSave.follow_terms
+  NativeUnrTableFactorSave.range_rows_in_run
+  NativeUnrTableFactorSave.wrap_rows_in_run
   NativeUnrTableFactorSave.wrap_in_run
   NativeUnrTableFactorSave.single_to_caller
   NativeUnrTableFactorSave.release_scalar
