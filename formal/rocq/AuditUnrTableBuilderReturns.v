@@ -1,6 +1,3 @@
 From CppL Require NativeUnrTableBuilderReturns.
-Print Assumptions NativeUnrTableBuilderReturns.boundary_prefix
-  NativeUnrTableBuilderReturns.proposition_boundary
-  NativeUnrTableBuilderReturns.facts_before_member
-  NativeUnrTableBuilderReturns.builder_until_dispatch
+Print Assumptions NativeUnrTableBuilderReturns.builder_until_dispatch
   NativeUnrTableBuilderReturns.table_with_builder_returns.

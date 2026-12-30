@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableBuildFactReturn.
-Print Assumptions NativeUnrTableBuildFactReturn.scope_clock
+Print Assumptions NativeUnrTableBuildFactReturn.scope_clock_at
+  NativeUnrTableBuildFactReturn.scope_clock
   NativeUnrTableBuildFactReturn.stop_client
   NativeUnrTableBuildFactReturn.finished_passage
   NativeUnrTableBuildFactReturn.scoped_result_at

@@ -34,6 +34,12 @@ From CppL Require NativeUnrBufferStack.
 Local Abbreviation actual_plan i := (turn (actual i)).
 
 From CppL Require Import NativeUnrTableBuildQuotient.
+Definition allocation_exit (result : ending rv) :=
+  match result with
+  | Normal _ => True
+  | Thrown e => NativeCxxLogic.only_allocation e
+  end.
+
 Definition normalization_stopped result :=
   match result with
   | Normal v => exists err, v = RVal (VExp (RClass C_Term) (RClass C_CoreError) false err) /\ core_error err
@@ -97,7 +103,7 @@ Definition failed_normal i first own k K M n refute a p :=
     let R := normal_locals loc (eq_store M n q 1 false) in
     let point := response_point (actual i) picks own out ret J prior 0 in
     client_interval first events point /\ client_at i point (picks,ends ret J (State R f) prior) /\
-    n < f /\ normalization_stopped prior.
+    n < f /\ normalization_stopped prior /\ allocation_exit prior.
 
 Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits G r St x y
     slot gen cq gq xc xg rc rg,
@@ -159,7 +165,8 @@ Proof.
     - exact (normal_declined i sigma own h k K M n refute a p ds limits G r St x y
         es picks top q f None prior slot gen cq gq xc xg rc rg Ow At Builder Input Away Size ToFirst First Ready Error).
     - exists picks,top,q,f,None,prior,(out ++ fs1).
-      split;[exact Path1|]. split;[exact Ready|]. split;[lia|exact Error]. }
+      split;[exact Path1|]. split;[exact Ready|]. split;[lia|]. split;[exact Error|].
+      destruct prior;[exact I|exact One]. }
   set (L := normal_slot f lhs N). set (F := Automatic f :: J).
   pose proof (boolean_second (actual i) refute a p n M q J f lhs fs Read ltac:(lia) ltac:(lia)) as Text.
   set (cmd := Invoke 438 [RLoc (at_cell a);RLoc t] (boolean_rhs refute a p n f)).
@@ -180,7 +187,8 @@ Proof.
         hist tau held q d (Some (f,lhs)) result slot gen cq gq xc xg rc rg
         Ow At Builder Input Away Size End Run Last Error).
     - exists tau,held,q,d,(Some (f,lhs)),result,((out ++ fs1) ++ ev ++ fs2).
-      split;[exact Path2|]. split;[exact Last|]. split;[lia|exact Error]. }
+      split;[exact Path2|]. split;[exact Last|]. split;[lia|]. split;[exact Error|].
+      destruct result;[exact I|exact Two]. }
   right. exists cl,hist,tau,held,f,d,lhs,rhs. split;[exact EqObj|].
   split;[lia|]. split;[exact Later|]. split;[exact Left|]. split;[exact Right|].
   split;[exact End|]. split;[exact Run|]. split;[exact Last|]. eexists. exact Path2.

@@ -337,6 +337,8 @@ Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
 
 From CppL Require NativeUnrTableBuildProposition NativeUnrTableBuildLinks NativeUnrTableBirth
   NativeUnrTableArguments NativeCxxLogic NativeKernelLinear Linear.
+From CppL Require Import NativeUnrTableBuildBoundary NativeUnrTableBuildSystemExit.
+From CppL Require NativeUnrTableStored.
 
 (* The first fact, or the goal when there are no facts, is reached
    on this same routed execution before the observed table operation. *)
@@ -365,6 +367,7 @@ Definition first_builder_call_for i init es z a Q :=
     List.length places = List.length Fs /\
     (forall j l R, nth_error places j = Some l -> nth_error Fs j = Some R ->
        root l < a /\ fetch M l = Some (enc_of_prop R)) /\
+    first_operation i here own a /\
     ((places = [] /\ refute = true /\ Q = P) \/
      (exists tail, places = p :: tail /\ refute = false /\ nth_error Fs 0 = Some Q)).
 
@@ -389,9 +392,8 @@ Definition builder_at_request i init (es : list event) (z : point) held mem cmd 
     (untouched_since i init (List.length es) z a F_values_ ->
       cache_access i init (List.length es) R s a).
 
-(* The system invocation is in the actual routed prefix. Even when its
-   diagnostic allocates or throws, no table request can occur before
-   the client has either returned or reached the Builder declaration. *)
+(* A Builder that returns before a member operation resumes the actual
+   caller. In the remaining branch the first operation is on this path. *)
 Theorem system_at_request : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
@@ -432,16 +434,18 @@ Proof.
   destruct (checked_system_path i init pi sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t Ready Ow Fit Past Client Context Limits Locals Origin Window Goal Valid Bound Facts)
     as (policy & full & tau & out & d & answer & Later & Good & _ & _ & _ & Seen & Branch).
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   destruct Branch as [(fs & Run)|(fs & tau0 & held0 & state0 & frames & context & limit & ps & goal0 &
     facts & ret & addr & offset & count & fc & fl & N & clock & Walk & At & ReadC & ReadS & ReadL)].
-  - left. assert (Call : calling (snd z) = Some dest).
-    { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  - left.
     destruct (to_next_call _ _ _ Run _ _ _ _ Tail (ex_intro _ entry eq_refl) Call)
       as (mid & suffix & Parts & Skip & Suffix & Arrived).
     exists fs,mid,suffix,tau,out,d,answer.
     exact (conj Parts (conj Skip (conj Suffix (conj Arrived (conj Seen (conj Later Good)))))).
-  - right. set (a := S (S (S (S clock)))). exists a.
-    destruct ReadL as (ReadL & ds0 & lim0 & G0 & Fs0 & P0 & sp0 & before0 & rest0 & v0 & t0 &
+  - set (a := S (S (S (S clock)))).
+    destruct ReadL as (ReadL & Owner & Store & Since & ReturnTo & (handler & Frames & Handles) &
+      ds0 & lim0 & G0 & Fs0 & P0 & sp0 & before0 & rest0 & v0 & t0 &
       AtContext & AtLimits & Locals0 & Rows & Orig & Window0 & Goal0 & Size & Ok & Limit & Sizes & All).
     destruct (declaration_at_request i init es z Ready Ow Fit Earlier prefix x post first tau0 held0 state0
       frames context limit ps goal0 facts arithmetic_kind None (after_builder arithmetic_kind) ret
@@ -455,10 +459,28 @@ Proof.
     { pose proof (NativeCxxLogic.fetch_root _ _ _ _ Goal0
         (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ At)). unfold a. lia. }
     pose proof (fun j l R A B => proj2 (Points j l R A B)) as Found.
+    set (cell := Cell 0 (NativeUnrTableBuilder.empty_builder context limit addr offset count)).
+    assert (Empty : fetch ((a,cell)::N) (field a F_values_) = Some (map_value NativeUnrTableStored.T_values [])).
+    { unfold cell,fetch. cbn [root NativeCxxValue.member at_cell lookup]. now rewrite Nat.eqb_refl. }
+    destruct (facts_before_member i held0 ret frames N a context limit ps goal0 facts
+      ds0 lim0 G0 Fs0 P0 cell Ow Fit Goal0 Early Size Ok Sizes All Builder Links Empty
+      places 0 tau0 h0 k0 (S a) Len Found (Nat.lt_succ_diag_r a) Answer Here)
+      as [(events & picks & finish & L & tick & result & Exit & AtEnd & Late & Only & cl & Cells)|Operation].
+    { subst held0 frames N L.
+      destruct (leaving_system i init pi sigma own h k K M n pc pl goal ds limits G Fs P
+        q f sp before rest v t a ret handler ((fs ++ route) ++ events) picks finish cl tick result
+        Ready Ow Fit Past Client Context Limits Locals Origin Window Goal Valid Bound Facts
+        ReturnTo Handles (NativeUnrTableArguments.walks_together _ _ _
+          (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go) _ _ Exit) AtEnd Only)
+        as (Result & path & final & Back & Last).
+      left. destruct (to_next_call _ _ _ Back _ _ _ _ Tail (ex_intro _ entry eq_refl) Call)
+        as (mid & suffix & Parts & Skip & Suffix & Arrived).
+      exists path,mid,suffix,picks,final,tick,result.
+      split;[exact Parts|]. split;[exact Skip|]. split;[exact Suffix|]. split;[exact Arrived|].
+      split;[exact Last|]. split;[unfold a in Late;lia|exact Result]. }
+    right. exists a.
     destruct (builder_choice N a goal0 Fs0 P0 places 0 k0 Goal0 Early Size Ok Sizes All Len Found)
       as (refute & argument & Q & Choice & Read & Low & FitsQ & OkQ & Which).
-    assert (Call : calling (snd z) = Some dest).
-    { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
     destruct (to_next_call _ _ _ (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go)
       _ _ _ _ Tail (ex_intro _ entry eq_refl) Call) as (mid & rest1 & Parts & Skip & Suffix & Arrived).
     split;[exact Path|]. split.
@@ -476,7 +498,7 @@ Proof.
       split;[exact Low|]. split;[exact FitsQ|]. split;[exact OkQ|]. split;[reflexivity|].
       split;[exact Answer|]. split;[exact Goal0|]. split;[exact Early|].
       split;[exact Size|]. split;[exact Ok|]. split;[exact Limit|].
-      exact (conj Sizes (conj All (conj Len (conj Found Which)))). }
+      exact (conj Sizes (conj All (conj Len (conj Found (conj Operation Which))))). }
     split.
     + intro Live. pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.
       exact (proj1 (NativeUnrTableLastCache.builder_field _ _ _ _ _ _ Ready Ow Fit Earlier Life)).

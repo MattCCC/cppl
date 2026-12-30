@@ -2,17 +2,9 @@ From CppL Require NativeUnrTableFirstLookup.
 Print Assumptions NativeUnrTableFirstLookup.no_prior_table
   NativeUnrTableFirstLookup.put_after_birth
   NativeUnrTableFirstLookup.fresh_cache
-  NativeUnrTableFirstLookup.builder_unwind
-  NativeUnrTableFirstLookup.builder_rejection
-  NativeUnrTableFirstLookup.decline_operand
-  NativeUnrTableFirstLookup.decline_normal
-  NativeUnrTableFirstLookup.direct_until_lookup
   NativeUnrTableFirstLookup.lookup_in_run
   NativeUnrTableFirstLookup.builder_left
-  NativeUnrTableFirstLookup.failed_before_leave
-  NativeUnrTableFirstLookup.equation_prefix
   NativeUnrTableFirstLookup.equation_request
-  NativeUnrTableFirstLookup.false_leaves
   NativeUnrTableFirstLookup.builder_first_request
   NativeUnrTableFirstLookup.first_arithmetic_request
   NativeUnrTableFirstLookup.table_with_first_lookup.

@@ -379,7 +379,7 @@ Qed.
 Local Abbreviation reached i := (reaches drawing reply event count (stepping i)).
 (* The successful branch reaches the declaration in the caller's own
    buffer host. All earlier rejections and exceptions stay in the client. *)
-Definition system_declaration i first :=
+Definition system_declaration i first owner caller frames base clock rows locals :=
   exists es tau own h K pc pl ps goal facts ret q f count fc fl M n,
     let cmd := launch_builder pc pl ps goal facts ret in
     let here := at_host i tau own h cmd K in
@@ -387,6 +387,9 @@ Definition system_declaration i first :=
     client_at i here (tau,Running cmd K (State M n)) /\
     fetch M pc = Some (VObj C_Context fc) /\ fetch M ps = Some (VSpan q f count) /\
     fetch M pl = Some (VObj C_CoreLimits fl) /\
+    own = owner /\ M = system_cells base clock rows locals /\ clock < n /\ system_reply ret /\
+    (exists handler, K = system_stack handler clock caller frames /\
+      forall e, NativeCxxLogic.only_allocation e -> handler e = None) /\
     exists ds limits G Fs P sp before rest v t,
       NativeKernelInterface.context_at M (RLoc pc) ds /\ limits_at M (RLoc pl) limits /\
       locals_at M (RLoc ps) G /\
@@ -420,7 +423,7 @@ Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal d
     resumed_execution i init old start first policy full tau own held k K M d result /\
     through_call i start (table_reply i policy) full target /\ client_at i final target /\
     ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
-     system_declaration i first).
+     system_declaration i first own k K M n rows locals).
 Proof.
   intros * Ready Ow Fit Past Client (Contexts & rev & Context) (Fits & Limits)
     (q' & f' & ty & head & tail & Arg & Len & Back & Size & Types) Origin Window Goal Valid Bound Facts.
@@ -444,7 +447,7 @@ Proof.
   assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
   { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
   assert (ExitBody : exit_before_builder first i start first own ret F N n ds limits G Fs P \/
-    (builder_exit i start first own ret F N n ds limits G Fs P /\ system_declaration i first)).
+    (builder_exit i start first own ret F N n ds limits G Fs P /\ system_declaration i first own k K M n rows locals)).
   { destruct (size_branches (actual i) pc goal pl N n (S (S n)) limits ret F
       sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits) as [Yes No].
     destruct (le_lt_dec (List.length Fs) (max_arithmetic_facts limits)) as [Small|Large].
@@ -479,10 +482,12 @@ Proof.
     - exact (accepted_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
         ds limits G Fs P sp before rest v t Ready Ow Fit Past AtContext Loc AtLimits Rows Orig Window
         (Kept _ _ Goal) Valid Bound Facts All Ok (test_site _ _ _ _ _ _ _ _ _ Tests)).
-    - destruct Tests as (evs & tau & held & d & _ & _ & _ & Here & route & Walk).
+    - destruct Tests as (evs & tau & held & d & Later & _ & _ & Here & route & Walk).
       exists route,tau,own,held,F,pc,pl,(at_cell (S n)),goal,(at_cell n),ret,q,f,(List.length G).
       eexists _,_,N,d. split;[exact Walk|]. split;[exact Here|].
       split;[exact (Kept _ _ Context)|]. split;[exact Span|]. split;[exact (Kept _ _ Limits)|].
+      split;[reflexivity|]. split;[reflexivity|]. split;[exact Later|]. split;[exact Reply|].
+      split;[exists handler;exact (conj eq_refl Catch)|].
       exists ds,limits,G,Fs,P,sp,before,rest,v,t.
       split;[exact AtContext|]. split;[exact AtLimits|].
       split;[exact (NativeKernelLinearSystem.locals_span_at _ _ _ Loc)|].
@@ -495,7 +500,7 @@ Proof.
     client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
     system_result ds limits G Fs P result /\
     ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
-      system_declaration i first)).
+      system_declaration i first own k K M n rows locals)).
   { destruct ExitBody as [(plan & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good & Path)
       |[(plan & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good) Decl]];
       exists plan,es,tau,held,d,result;

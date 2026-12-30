@@ -35,17 +35,17 @@ Local Abbreviation source i pi := (course drawing reply event count (stepping i)
 
 (* Run the body once with a terminal caller. No later caller step can then
    be mistaken for the initialization of one of this method's locals. *)
-Lemma scope_clock : forall i plan id args M n P u r cmd frame0 F L f,
-  reports (replying (environment i) (table_reply i plan)) (Invoke id args) (State M n) P u r ->
-  passage (actual i) [] (Running (Invoke id args Return) [] (State M n))
+Lemma scope_clock_at : forall i plan id args M n P u r cmd frame0 F L f,
+  reports (replying (environment i) plan) (Invoke id args) (State M n) P u r ->
+  goes (replying (environment i) plan) NativeUnrRun.kernel_enter NativeUnrRun.kernel_open [] (Running (Invoke id args Return) [] (State M n))
     (Running cmd (frame0 :: F) (State L f)) ->
   f <= next u.
 Proof.
   intros i plan id args M n P u r cmd frame0 F L f Run Text. set (sigma := fun _ : nat => 0).
   destruct (invocation_course i _ id args (State M n) _ u r Run sigma Return [])
     as (fs & tau & _ & _ & Full & _).
-  destruct (Text plan) as (es & Steps & _).
-  destruct (common_prefix _ _ _ _ _ (trace_course _ _ _ _ _ Steps sigma) _ _ (proj1 Full))
+  destruct (leads_course i plan _ _ _ Text sigma) as (es & picks & Steps & _).
+  destruct (common_prefix _ _ _ _ _ Steps _ _ (proj1 Full))
     as [(rest & _ & Tail)|(rest & _ & Tail)].
   - pose proof (proj1 (proj2 (course_interval _ _ _ _ _ Tail
       ltac:(destruct r;intros [Lost|Lost];discriminate Lost)))) as Later.
@@ -53,6 +53,17 @@ Proof.
   - destruct r; inversion Tail as [|? evt y ? ? Step More];subst.
     all: unfold stepping in Step; rewrite pace_on in Step; injection Step as <- <-.
     all: inversion More as [|? ? ? ? ? Stop _]; discriminate Stop.
+Qed.
+
+Lemma scope_clock : forall i plan id args M n P u r cmd frame0 F L f,
+  reports (replying (environment i) (table_reply i plan)) (Invoke id args) (State M n) P u r ->
+  passage (actual i) [] (Running (Invoke id args Return) [] (State M n))
+    (Running cmd (frame0 :: F) (State L f)) ->
+  f <= next u.
+Proof.
+  intros * Run Text. eapply scope_clock_at;[exact Run|].
+  destruct (Text plan) as (es & Steps & <-).
+  exact (ordinary_trace _ _ _ _ Steps).
 Qed.
 
 Local Abbreviation stop u r := (Stopped (NativeUnrTableStack.returned u r)).

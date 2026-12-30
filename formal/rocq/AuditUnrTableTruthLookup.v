@@ -1,14 +1,3 @@
 From CppL Require NativeUnrTableTruthLookup.
-Print Assumptions NativeUnrTableTruthLookup.truth_refusal
-  NativeUnrTableTruthLookup.suspended_refusal
-  NativeUnrTableTruthLookup.fallback_prefix
-  NativeUnrTableTruthLookup.literal_prefix
-  NativeUnrTableTruthLookup.negation_prefix
-  NativeUnrTableTruthLookup.failed_unbounded_prefix
-  NativeUnrTableTruthLookup.paired_prefix
-  NativeUnrTableTruthLookup.truth_until_value
-  NativeUnrTableTruthLookup.truth_declined
-  NativeUnrTableTruthLookup.truth_passed
-  NativeUnrTableTruthLookup.truth_before_table
-  NativeUnrTableTruthLookup.truth_request
+Print Assumptions NativeUnrTableTruthLookup.truth_request
   NativeUnrTableTruthLookup.truth_arithmetic_request.

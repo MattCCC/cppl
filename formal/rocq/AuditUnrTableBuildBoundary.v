@@ -1,0 +1,26 @@
+From CppL Require NativeUnrTableBuildBoundary.
+Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
+  NativeUnrTableBuildBoundary.copied_failure
+  NativeUnrTableBuildBoundary.rejected_failure
+  NativeUnrTableBuildBoundary.translation_exit
+  NativeUnrTableBuildBoundary.builder_rejection
+  NativeUnrTableBuildBoundary.decline_operand
+  NativeUnrTableBuildBoundary.decline_normal
+  NativeUnrTableBuildBoundary.direct_until_lookup
+  NativeUnrTableBuildBoundary.failed_before_leave
+  NativeUnrTableBuildBoundary.equation_prefix
+  NativeUnrTableBuildBoundary.false_leaves
+  NativeUnrTableBuildBoundary.truth_refusal
+  NativeUnrTableBuildBoundary.suspended_refusal
+  NativeUnrTableBuildBoundary.fallback_prefix
+  NativeUnrTableBuildBoundary.literal_prefix
+  NativeUnrTableBuildBoundary.negation_prefix
+  NativeUnrTableBuildBoundary.failed_unbounded_prefix
+  NativeUnrTableBuildBoundary.paired_prefix
+  NativeUnrTableBuildBoundary.truth_until_value
+  NativeUnrTableBuildBoundary.truth_declined
+  NativeUnrTableBuildBoundary.truth_passed
+  NativeUnrTableBuildBoundary.truth_before_table
+  NativeUnrTableBuildBoundary.boundary_prefix
+  NativeUnrTableBuildBoundary.proposition_boundary
+  NativeUnrTableBuildBoundary.facts_before_member.

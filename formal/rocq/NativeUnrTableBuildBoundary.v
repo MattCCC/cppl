@@ -1,0 +1,828 @@
+From Stdlib Require Import List String Bool ZArith Arith Lia.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
+  NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeKernelProgram NativeKernelObjects
+  NativeKernelEncoding NativeKernelInterface NativeKernelLinearState NativeKernelOrderedTable
+  NativeUnrTarget NativeUnrMachine NativeUnrLibrary NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform
+  NativeUnrKernelMembers NativeUnrPlatforms NativeUnrBufferMachine
+  NativeUnrTableLogic NativeUnrTableSearch NativeUnrTablePickedHost NativeUnrTablePicks NativeUnrTableProjection
+  NativeUnrTableClientPath NativeUnrTableBuildProposition NativeUnrTableBuildEqualityInputs
+  NativeUnrTableBuildLinks NativeUnrTableBuildFactOperands NativeUnrTableBuildPrefix NativeUnrTableValueLookup
+  NativeUnrTableBuildPrefixKey NativeUnrTableBuildPrefixFlow NativeUnrTableBirth NativeUnrTableCache
+  NativeUnrTablePathStep NativeUnrTableRegistrationConstrain NativeUnrTableBuildFacts NativeUnrTableBuildEntry
+  NativeUnrTableAgreement NativeUnrTableStored NativeUnrTableRegistrationInput
+  NativeUnrTableCompared NativeUnrTablePathConvertText NativeUnrTableRegistrationBound
+  NativeUnrTableBuildRequest NativeUnrTableBuildSystem NativeUnrTableBuildNormalPair
+  NativeUnrTableBuildNormalized NativeUnrTableBuildNormalCompare NativeUnrTableBuildTruthTests
+  NativeUnrTableBuildTruthCall NativeUnrTableBuildTruth NativeUnrTableBuildTruthEntry NativeUnrTableBuildTruthNegation
+  NativeUnrTableBuildTruthComparison NativeUnrTableBuildRepresentable NativeUnrTableBuildTruthDispatch
+  NativeUnrTableBuildTruthLiteral NativeUnrTableArguments
+  NativeUnrTableRangeSteps NativeUnrTableIndexGuard.
+From CppL Require NativeCxxLogic NativeKernelTrees NativeKernelLinear NativeKernelLinearValues
+  NativeKernelLinearSystem NativeUnrTableLastCache NativeUnrTableArguments NativeUnrTableBuilder
+  NativeUnrSource NativeUnrRun NativeUnrBufferHost NativeUnrBufferEndpoint NativeUnrTableStack
+  NativeUnrBufferSource NativeUnrBufferAgreement NativeUnrTableSecured NativeKernelSubtractDiagnostic NativeUnrTablePathRepeat Linear Syntax.
+Import BodySteps ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
+
+Lemma builder_unwind : forall E d err k K M,
+  passage E [] (Unwound err (Caller k :: K) (State M d)) (Unwound err K (State M d)).
+Proof. intros. refine (crossing _ _ (Action Unwind) _ _ _ _ _ _);[exact I|intros;reflexivity|apply resting]. Qed.
+
+Lemma copied_failure : forall E v c e,
+  refusal E v c = Some e -> NativeCxxLogic.only_allocation e.
+Proof.
+  intros * Err. unfold refusal in Err. destruct (owns_storage v);[exact (serve_kind _ _ _ _ _ Err)|discriminate].
+Qed.
+
+Lemma rejected_failure : forall E f err e,
+  rejected_type E f err = Thrown e -> NativeCxxLogic.only_allocation e.
+Proof.
+  intros * Eq. unfold rejected_type in Eq. destruct (owns_storage err);[|discriminate].
+  destruct (serve E (S f) 0 (copy_needs err)) eqn:Bad;[|discriminate].
+  injection Eq as ->. exact (serve_kind _ _ _ _ _ Bad).
+Qed.
+
+Lemma translation_exit : forall E c err, allocation_exit (translation_failure E c err).
+Proof.
+  intros. unfold translation_failure. destruct (refusal E err (S c)) eqn:Bad;
+    [exact (copied_failure _ _ _ _ Bad)|exact I].
+Qed.
+
+Lemma builder_rejection : forall E a err f k K M env places ret start,
+  let leave := fun v => Leave (ret (CReturn v)) in
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  core_error err ->
+  passage E (rejection_cost f err) start
+    (ends Return (Caller k::K) (State M (rejection_clock f err)) (rejected_type E f err)) ->
+  exists price d result, f <= d /\ allocation_exit result /\ passage E price start (ends leave K (State M d) result).
+Proof.
+  intros * (_ & Refuse) Error Exit.
+  set (d := rejection_clock f err) in *.
+  assert (Later : f < d) by (unfold d,rejection_clock;destruct (owns_storage err);lia).
+  destruct (rejected_type E f err) as [v|e] eqn:Decision.
+  - assert (Eq : v = rejected err).
+    { unfold rejected_type in Decision. destruct (owns_storage err);[destruct (serve E (S f) 0 (copy_needs err))|];
+        congruence. }
+    subst v. exists (rejection_cost f err ++ copy_request err (S d)),(after err (S d)),(translation_failure E d err).
+    split;[unfold after;destruct (owns_storage err);lia|].
+    split;[apply translation_exit|].
+    eapply passage_join;[exact Exit|].
+    eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|].
+    exact (Refuse E K M d err Error).
+  - exists (rejection_cost f err),d,(Thrown e). split;[lia|].
+    split;[exact (rejected_failure _ _ _ _ Decision)|].
+    rewrite <- (app_nil_r (rejection_cost f err)). exact (passage_join _ _ _ _ _ _ Exit (builder_unwind E d e k K M)).
+Qed.
+
+Lemma decline_operand : forall E refute a p n M q w s K k f prior env places ret,
+  let N := eq_store M n q w s in
+  let F := equality_frame n (Caller k::K) in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  early_value prior ->
+  exists price d result, f <= d /\ allocation_exit result /\
+    passage E price (ends (proposition_lhs refute a p n) F (State N f) prior)
+      (ends leave K (State M d) result).
+Proof.
+  intros * Reply Declined.
+  destruct prior as [v|e].
+  2: { exists [],f,(Thrown e). split;[lia|]. split;[exact Declined|]. apply pass_drop,pass_drop,builder_unwind. }
+  destruct Declined as (err & -> & Error).
+  exact (builder_rejection E a err f k K M env places ret _ Reply Error
+    (reject_expression refute E a p n M q w s (Caller k::K) f err LeftValue Error)).
+Qed.
+
+Lemma decline_normal : forall E refute a p n M q K k f prior loc env places ret,
+  let where_ := option_map fst loc in
+  let R := normal_locals loc (eq_store M n q 1 false) in
+  let J := normal_frames where_ (equality_frame n (Caller k::K)) in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  normalization_stopped prior ->
+  exists price d result, f <= d /\ (allocation_exit prior -> allocation_exit result) /\
+    passage E price (ends (normal_cont refute a p n where_) J (State R f) prior)
+      (ends leave K (State M d) result).
+Proof.
+  intros * Reply Declined. destruct prior as [v|e].
+  - destruct Declined as (err & -> & Error).
+    destruct (builder_rejection E a err f k K M env places ret _ Reply Error
+      (reject_normal refute E a p n M q (Caller k::K) f err loc Error)) as (qs & d & result & Later & Only & Exit).
+    exists qs,d,result. exact (conj Later (conj (fun _ => Only) Exit)).
+  - exists [],f,(Thrown e). split;[lia|].
+    split;[exact (fun x => x)|].
+    destruct loc as [[j t]|];cbn [J R ends where_ option_map normal_frames normal_locals equality_frame
+      eq_store eq_memory normal_slot]; repeat apply pass_drop; apply builder_unwind.
+Qed.
+
+Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
+  let c := proposition_call refute a p k in let first := at_host i tau own h c K in
+  let origin := (tau,Running c K (State M n)) in let leave := fun v => Leave (ret (CReturn v)) in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  builder_links a M 1 0 0 0 2 0 3 0 ->
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) x y)) -> root p < a ->
+  NativeKernelTrees.prop_fits (Syntax.PEq (Syntax.TInt w sign) x y) ->
+  ((Nat.eqb w 1 && negb sign) = false \/
+   (w = 1 /\ sign = false /\ at_comparison i first own M n refute a p k K x y)) ->
+  (exists events picks held d answer,
+    let final := response_point (actual i) picks own held leave K answer 0 in
+    host_walk first events final /\ client_at i final (picks,ends leave K (State M d) answer) /\ a < d /\ allocation_exit answer) \/
+  (exists events picks held L key t F next,
+    let cmd := cache_find a key next in let final := at_host i picks own held cmd F in
+    host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t)).
+Proof.
+  intros * Ow Fit At Builder Links Reply Read Low (Width & Size & _) Bit.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Below) as Early.
+  change (a < n) in Early.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below) as Back.
+  set (F := equality_frame n (Caller k::K)).
+  set (command := eq_command refute a p n).
+  assert (Ready : exists cl picks held tick events,
+    let q := equality_part p cl in let H := eq_store M n q w sign in
+    let dest := at_host i picks own held command F in
+    fetch M q = Some (eq_value w sign x y) /\ n < tick /\ host_walk first events dest /\
+    client_at i dest (picks,Running command F (State H tick))).
+  { destruct Bit as [Bit|(-> & -> & Test)];[|exact Test].
+    destruct (direct_equality_entry (actual i) refute a p k K M n w sign x y Back Read Bit)
+      as (cl & _ & Eq & Enter).
+    set (N := eq_store M n (equality_part p cl) w sign).
+    destruct (client_progress i origin [] (turn (actual i)) tau own h c K M n (fun _ => command)
+      F (State N (S (S n))) (Normal (RVal VUnit)) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Enter)
+      as (steps & events & held & _ & _ & Walk & _ & Seen).
+    exists cl,tau,held,(S (S n)),events. split;[exact Eq|]. split;[lia|exact (conj Walk Seen)]. }
+  destruct Ready as (cl & sigma & saved & tick & head & Eq & TimeAt & Start & Ready).
+  set (q := equality_part p cl) in *. change (root q < n) in Back.
+  set (N := eq_store M n q w sign).
+  set (term := NativeCxxValue.member q F_lhs).
+  set (invoke := builder_value a term (at_cell (S n)) (proposition_lhs refute a p n)).
+  destruct (equality_builder _ _ _ q w sign _ _ _ _ _ _ _ _ _ _ _ _ _ Builder Links Early)
+    as (Current & _).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Current) as (fs & Value).
+  pose proof (NativeUnrTableBuildEqualityInputs.first_operand (actual i) refute a p n M q w sign F
+    tick fs Value) as Get.
+  assert (Arg : fetch N term = Some (enc_of_term x)).
+  { assert (EqN : fetch N q = Some (eq_value w sign x y)).
+    { unfold N,eq_store,eq_memory. rewrite !NativeCxxLogic.fetch_there by (first [exact (Nat.lt_neq _ _ Back)|exact (Nat.lt_neq _ _ (Nat.lt_trans _ _ _ Back (Nat.lt_succ_diag_r n)))]). exact Eq. }
+    eapply NativeCxxLogic.fetch_member;[exact EqN|reflexivity]. }
+  set (initial := (sigma,Running command F (State N tick))).
+  destruct (client_progress i initial [] (turn (actual i)) sigma own saved command F N tick (fun _ => invoke) F
+    (State N (S tick)) (Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Ready Get)
+    as (pre & out & live & _ & _ & Operand & _ & Seen).
+  pose proof (NativeUnrTableArguments.walks_together _ _ _ Start _ _ Operand) as Walk.
+  destruct (value_before_table i sigma own live (proposition_lhs refute a p n) F N (S tick)
+    a term (at_cell (S n)) ds limits G r St x w sign Ow Fit Seen Current Arg (Nat.lt_neq _ _ Low) Size
+    (NativeCxxLogic.fetch_here _ _ _ [] _) ltac:(change (S n <> a);lia) Width)
+    as [(events & picks & held & d & result & es & Move & Run & Here & Later & _ & Exit)|
+        (events & picks & held & f & t & R & es & Move & _ & Here & _ & _ & Model & Key & Got & _)].
+  - left. destruct (decline_operand (actual i) refute a p n M q w sign K k d result env places ret Reply Exit)
+      as (price & clock & answer & Time & Only & Done).
+    destruct (response_progress i _ es (turn (actual i)) picks own held (proposition_lhs refute a p n)
+      F N d result leave K (State M clock) answer price Run Here Done)
+      as (steps & tail & new & _ & _ & Last & _ & Final).
+    exists ((head ++ out) ++ events ++ tail),picks,new,clock,answer. split;[|split;[exact Final|split;[lia|exact Only]]].
+    eapply NativeUnrTableArguments.walks_together;[exact Walk|].
+    exact (NativeUnrTableArguments.walks_together _ _ _ Move _ _ Last).
+  - right. eexists ((head ++ out) ++ events),picks,held,_,_,t,_,_.
+    split;[exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Move)|].
+    exact (conj Here (conj Model (conj Key Got))).
+Qed.
+
+Lemma failed_before_leave : forall i first own k K M n refute a p env places ret,
+  let leave := fun v => Leave (ret (CReturn v)) in
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  failed_normal i first own k K M n refute a p ->
+  exists events picks held d answer,
+    let final := response_point (actual i) picks own held leave K answer 0 in
+    host_walk first events final /\ client_at i final (picks,ends leave K (State M d) answer) /\ n < d /\ allocation_exit answer.
+Proof.
+  intros * Reply (picks & out & q & f & loc & prior & before & Walk & Seen & Early & Error & Kind).
+  set (where_ := option_map fst loc).
+  set (callback := normal_cont refute a p n where_).
+  set (R := normal_locals loc (eq_store M n q 1 false)).
+  set (J := normal_frames where_ (equality_frame n (Caller k::K))).
+  set (origin := (picks,ends callback J (State R f) prior)).
+  destruct (decline_normal (actual i) refute a p n M q K k f prior loc env places ret Reply Error)
+    as (price & d & result & Later & Only & Exit).
+  assert (StayHere : through_call i origin (table_reply i (turn (actual i))) [] origin).
+  { apply keep_course;[constructor|]. unfold origin. destruct prior;intros [Lost|Lost];discriminate. }
+  destruct (response_progress i origin [] (turn (actual i)) picks own out callback J R f
+    prior leave K (State M d) result price StayHere Seen Exit)
+    as (steps & events & held & _ & _ & Move & _ & End).
+  exists (before ++ events),picks,held,d,result.
+  split;[exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Move)|].
+  split;[exact End|split;[lia|exact (Only Kind)]].
+Qed.
+
+Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G w sign x y env places ret,
+  let c := proposition_call refute a p k in let first := at_host i tau own h c K in
+  let origin := (tau,Running c K (State M n)) in let leave := fun v => Leave (ret (CReturn v)) in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
+  builder_links a M 1 0 0 0 2 0 3 0 ->
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) x y)) -> root p < a ->
+  NativeKernelTrees.prop_fits (Syntax.PEq (Syntax.TInt w sign) x y) ->
+  a < n ->
+  ((exists events picks held d answer,
+    let final := response_point (actual i) picks own held leave K answer 0 in
+    host_walk first events final /\ client_at i final (picks,ends leave K (State M d) answer) /\ a < d /\ allocation_exit answer) \/
+  (exists events picks held L key t F next,
+    let cmd := cache_find a key next in let final := at_host i picks own held cmd F in
+    host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t))) \/
+  ((Nat.eqb w 1 && negb sign) = true /\
+   at_truth i first own M n a k K ds limits G fuel_bound Linear.empty 1 0 0 0 2 0 3 0).
+Proof.
+  intros * Ow Fit At Builder Links Reply Read Low Size Early.
+  pose proof (direct_until_lookup i tau own h K k refute p a M n ds limits G fuel_bound Linear.empty
+    w sign x y env places ret Ow Fit At Builder Links Reply Read Low Size) as Direct.
+  destruct (Nat.eqb w 1 && negb sign) eqn:Bit;[|left;exact (Direct (or_introl eq_refl))].
+  apply andb_true_iff in Bit. destruct Bit as [Width Sign].
+  apply Nat.eqb_eq in Width. apply negb_true_iff in Sign. subst w sign.
+  destruct (boolean_equation i tau own h k K M n refute a p ds limits G
+    fuel_bound Linear.empty x y 1 0 0 0 2 0 3 0 [] (truth_invoked _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
+    Ow Fit At Builder Links Read (Nat.lt_neq _ _ Low) Size ltac:(unfold fits_size;cbn;lia)
+    ltac:(exists 0;intros;reflexivity)) as (_ & [Fail|[Compare|Truth]]).
+  - destruct (failed_before_leave i first own k K M n refute a p env places ret Reply Fail)
+      as (events & picks & out & d & answer & Walk & Seen & Later & Only).
+    left. left. exists events,picks,out,d,answer. split;[exact Walk|]. split;[exact Seen|split;[lia|exact Only]].
+  - left. exact (Direct (or_intror (conj eq_refl (conj eq_refl Compare)))).
+  - right. exact (conj eq_refl Truth).
+Qed.
+
+Lemma false_leaves : forall E refute p a M cell n K k env places ret ds limits G r St,
+  let N := (a,cell)::M in let F := Automatic a::K in
+  let c := proposition_call refute a p k in let leave := fun v => Leave (ret (CReturn v)) in
+  NativeKernelLinear.builder_at N a ds limits G r St ->
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  (refute = true -> places = []) ->
+  fetch N p = Some (enc_of_prop Syntax.PFalse) ->
+  exists price L d answer, n <= d /\ (exists cl, L = (a,cl)::M) /\ allocation_exit answer /\
+    passage E price (Running c F (State N n)) (ends leave F (State L d) answer).
+Proof.
+  intros * Builder (Yes & No) Last Read.
+  pose proof (false_calls E a p k F N n refute Read) as Entry.
+  destruct refute.
+  - specialize (Last eq_refl). subst places.
+    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+    destruct (system_before_leave E M (S n) a cell ds limits G r St ret K Builder)
+      as (v & cl & Move & Object).
+    exists [],((a,cl)::M),(S n),(system_ok v). split;[lia|].
+    split;[now exists cl|]. split;[exact I|].
+    exact (passage_join E [] _ _ [] _ Entry
+      (passage_join E [] _ _ [] _ (Yes E F N n VUnit fields Obj) Move)).
+  - unfold false_result in Entry.
+    set (d := NativeUnrTablePathRepeat.diagnostic_clock E (S n) false_message) in *.
+    assert (Later : n <= d).
+    { unfold d,NativeUnrTablePathRepeat.diagnostic_clock. destruct (serve _ _ _ _);lia. }
+    destruct (serve E (S n) 0 [Text (String.length false_message)]) eqn:Bad.
+    + exists (NativeUnrTablePathRepeat.diagnostic_cost (S n) false_message),N,d,(Thrown e).
+      split;[exact Later|]. split;[now exists cell|]. split;[exact (serve_kind _ _ _ _ _ Bad)|exact Entry].
+    + set (err := NativeKernelSubtractDiagnostic.malformed false_message).
+      exists (NativeUnrTablePathRepeat.diagnostic_cost (S n) false_message ++ copy_request err (S d)),
+        N,(after err (S d)),(translation_failure E d err).
+      split;[unfold after;destruct (owns_storage err);lia|].
+      split;[now exists cell|]. split;[apply translation_exit|].
+      eapply passage_join;[exact Entry|]. apply No. exists 6%Z,false_message. split;[lia|reflexivity].
+Qed.
+
+Definition truth_rejected (answer : ending rv) :=
+  match answer with
+  | Normal v => exists err, v = rejected err /\ core_error err
+  | Thrown _ => True
+  end.
+
+Definition reject_to E k K M f start :=
+  exists price d answer, f <= d /\ truth_rejected answer /\ allocation_exit answer /\
+    passage E price start (ends k K (State M d) answer).
+
+Lemma truth_refusal : forall E f err k K M start,
+  core_error err ->
+  passage E (rejection_cost f err) start
+    (ends Return (Caller k::K) (State M (rejection_clock f err)) (rejected_type E f err)) ->
+  reject_to E k K M f start.
+Proof.
+  intros * Error Exit.
+  set (d := rejection_clock f err) in *.
+  exists (rejection_cost f err),d,(rejected_type E f err).
+  split;[unfold d,rejection_clock;destruct (owns_storage err);lia|].
+  destruct (rejected_type E f err) as [v|e] eqn:Decision.
+  - split.
+    + exists err. split;[|exact Error]. unfold rejected_type in Decision.
+      destruct (owns_storage err);[destruct (serve E (S f) 0 (copy_needs err))|];congruence.
+    + split;[exact I|]. rewrite <- (app_nil_r (rejection_cost f err)). eapply passage_join;[exact Exit|].
+      eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
+  - split;[exact I|]. split;[exact (rejected_failure _ _ _ _ Decision)|]. rewrite <- (app_nil_r (rejection_cost f err)).
+    exact (passage_join _ _ _ _ _ _ Exit (builder_unwind E d e k K M)).
+Qed.
+
+(* Between entry and the first call of value, truth only visits
+   temporaries. A literal can return directly or impose 1 <= 0. *)
+Definition truth_prefix E a ds limits G k K M n start :=
+  (exists d, n < d /\ passage E [] start (ends k K (State M d) (Normal (accepted VUnit)))) \/
+  (exists ret J L d,
+    n < d /\ passage E [] start (Running (impossible_call a ret) J (State L d)) /\
+    NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty) \/
+  (exists p ty x w s ret J L d,
+    n < d /\ passage E [] start (Running (builder_value a p ty ret) J (State L d)) /\
+    NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\
+    fetch L p = Some (enc_of_term x) /\ root p <> a /\ NativeKernelTrees.term_fits x /\
+    fetch L ty = Some (type_value w s) /\ root ty <> a /\ fits_width w /\
+    forall f result, early_value result -> reject_to E k K M f (ends ret J (State L f) result)).
+
+Definition truth_input E a ds limits G t :=
+  forall k K M n p holds,
+    let start := Running (ask_truth a p holds k) K (State M n) in
+    a < n -> root p < n ->
+    NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
+    fetch M p = Some (enc_of_term t) -> root p <> a -> NativeKernelTrees.term_fits t ->
+    truth_prefix E a ds limits G k K M n start.
+
+Lemma suspended_refusal : forall E f err k K M start,
+  core_error err ->
+  passage E (rejection_cost f err) start
+    (ends Return [] (State M (rejection_clock f err)) (rejected_type E f err)) ->
+  reject_to E k K M f (NativeUnrTableStack.suspend k K start).
+Proof.
+  intros * Error Exit.
+  apply (truth_refusal E f err k K M _ Error).
+  pose proof (passage_stack E _ _ _ k K Exit) as Raised.
+  destruct (rejected_type E f err);exact Raised.
+Qed.
+
+Lemma fallback_prefix : forall E a ds limits G t j val,
+  enc_of_term t = VObj C_Term [(F_node,VAlt j val)] ->
+  has_type (RClass C_Literal) val = false ->
+  (has_type (RClass C_Prim) val = false \/
+   exists o w s ts, t = Syntax.Prim o w s ts /\
+     (Z.eqb (Z.of_nat (op_number o)) 7 && Nat.eqb (List.length ts) 1) = false /\
+     compares o ts = false /\ represents o ts = false) ->
+  truth_input E a ds limits G t.
+Proof.
+  intros * Shape NotLiteral Kind.
+  intros k K M n p holds start Early Back Builder Input Away Size.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  pose proof Input as Get. unfold fetch in Get.
+  destruct (lookup (root p) M) as [cl|] eqn:Found;[|discriminate Get].
+  destruct (current p cl) eqn:Live;[|discriminate Get].
+  set (addr := if has_type (RClass C_Prim) val then Some (prim_part p cl j) else None).
+  set (N := prim_heap M n holds addr).
+  destruct (fallback_entry E a p holds k K M n t j val fields cl
+    Shape NotLiteral Kind Back Found Live Input Early Obj Size) as (d & Later & Entry).
+  assert (Model : NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty).
+  { unfold N,prim_heap,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder. }
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fs & This).
+  right. right. exists p,(at_cell d),t,1,false,(boolean_reply a p n d),
+    (Automatic d::prim_frames n k K),(bool_heap N d),(S d).
+  split;[lia|]. split.
+  - exact (passage_join _ _ _ _ _ _ Entry (fallback_call E a p N n _ d fs This ltac:(lia))).
+  - split;[apply builder_above;[exact Model|lia]|].
+    split;[unfold bool_heap,N,prim_heap,holds_heap;do 3 rewrite NativeCxxLogic.fetch_there by lia;exact Input|].
+    split;[exact Away|]. split;[exact Size|]. split;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
+    split;[change (d <> a);lia|]. split;[unfold fits_width;lia|].
+    intros f [v|e] Bad.
+    + destruct Bad as (err & -> & Error).
+      exact (suspended_refusal E f err k K M _ Error
+        (reject_boolean E a p n d M holds addr f err Error)).
+    + exists [],f,(Thrown e). split;[lia|]. split;[exact I|]. split;[exact Bad|]. do 3 apply pass_drop. apply builder_unwind.
+Qed.
+
+Lemma literal_prefix : forall E a ds limits G w s z,
+  truth_input E a ds limits G (Syntax.Lit w s z).
+Proof.
+  intros E a ds limits G w s z.
+  intros k K M n p holds start Early Back Builder Input Away Size.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  pose proof Input as Get. unfold fetch in Get.
+  destruct (lookup (root p) M) as [cl|] eqn:Found;[|discriminate Get].
+  destruct (current p cl) eqn:Live;[|discriminate Get].
+  set (N := lit_heap M n holds p cl).
+  assert (This : fetch N (at_cell a) = Some (VObj C_Builder fields)).
+  { unfold N,lit_heap,eq_memory,holds_heap. do 2 rewrite NativeCxxLogic.fetch_there by (cbn;lia). exact Obj. }
+  destruct (lit_enter E a p k K M n w s z holds cl fields Back Found Live Input (proj2 Size) This)
+    as (ret & Reply & Entry).
+  destruct (Bool.eqb (negb (Z.eqb z 0)) holds).
+  - left. exists (S (S (S n))). split;[lia|].
+    unfold accepted in Entry. rewrite (Reply true VUnit) in Entry. refine (passage_join _ [] _ _ [] _ Entry _).
+    do 2 apply pass_leave.
+    eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
+  - right. left. exists ret,(lit_frames n k K),N,(S (S (S (S n)))).
+    split;[lia|]. split;[exact Entry|].
+    unfold N,lit_heap,eq_memory,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder.
+Qed.
+
+Lemma negation_prefix : forall E a ds limits G w s x,
+  truth_input E a ds limits G x ->
+  truth_input E a ds limits G (Syntax.Prim Syntax.ONot w s [x]).
+Proof.
+  intros * IH.
+  intros k K M n p holds start Early Back Builder Input Away Size.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  pose proof Input as Get. unfold fetch in Get.
+  destruct (lookup (root p) M) as [cl|] eqn:Found;[|discriminate Get].
+  destruct (current p cl) eqn:Live;[|discriminate Get].
+  set (b := primitive_pointer p cl). set (term := value_argument b cl 0).
+  set (N := primitive_heap M n holds p cl).
+  set (F := [Automatic (S (S n));Automatic n]).
+  set (J := F ++ Caller k::K).
+  set (d := S (S (S (S (S n))))).
+  pose proof (primitive_fields a p cl M n holds Syntax.ONot w s [x] fields Back Found Live Input Early Obj) as Data.
+  destruct (negation_call E a p cl M n holds w s x k K Data) as (ret & Exit & Text).
+  pose proof (prim_enter E a p k K M n _ holds cl 3 (NativeKernelLinear.enc_prim Syntax.ONot w s [x])
+      Back Found Live Input eq_refl eq_refl) as Start.
+  pose proof (passage_join _ _ _ _ _ _ Start Text) as Test.
+  destruct Data as (Slot & _ & Prim & _).
+  assert (Args : fetch N (NativeCxxValue.member b F_arguments) = Some (VVec (RClass C_Term) [enc_of_term x])).
+  { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
+  assert (Read : fetch N term = Some (enc_of_term x)).
+  { eapply NativeCxxLogic.fetch_extend;[exact Slot|exact Args|reflexivity]. }
+  assert (Model : NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty).
+  { unfold N,primitive_heap,prim_heap,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder. }
+  pose proof Size as (_ & _ & Fits & _).
+  destruct (IH ret J N d term (negb holds) ltac:(lia) ltac:(change (root p < d);lia) Model Read Away Fits)
+    as [(g & Later & Done)|[(next & frames & L & g & Later & Call & Kept)|
+      (q & ty & t & u & sign & next & frames & L & g & Later & Call & Kept & Fetch & Other & Small &
+       TypeOf & Off & Width & Reply)]].
+  - left. exists g. split;[lia|].
+    refine (passage_join _ [] _ _ [] _ (passage_join _ _ _ _ _ _ Test Done) _).
+    cbn [ends]. unfold accepted. rewrite (Exit true VUnit). do 2 apply pass_leave.
+    eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
+  - right. left. exists next,frames,L,g. split;[lia|].
+    exact (conj (passage_join _ _ _ _ _ _ Test Call) Kept).
+  - right. right. exists q,ty,t,u,sign,next,frames,L,g. split;[lia|].
+    split;[exact (passage_join _ _ _ _ _ _ Test Call)|].
+    refine (conj Kept (conj Fetch (conj Other (conj Small (conj TypeOf (conj Off (conj Width _))))))).
+    intros f prior Bad. destruct (Reply f prior Bad) as (price & c & result & Time & Error & Only & End).
+    exists price,c,result. split;[exact Time|]. split;[exact Error|].
+    split;[exact Only|].
+    rewrite <- (app_nil_r price). eapply passage_join;[exact End|].
+    destruct result as [v|e].
+    + destruct Error as (err & -> & _). cbn [ends]. unfold rejected. rewrite (Exit false err). do 2 apply pass_leave.
+      eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
+    + do 2 apply pass_drop. apply builder_unwind.
+Qed.
+
+Lemma failed_unbounded_prefix : forall E a p cl M n holds k K f result,
+  let N := primitive_heap M n holds p cl in
+  let b := primitive_pointer p cl in let ret := fit_exact a p n in
+  let F := prim_frames n k K in
+  early_value result ->
+  reject_to E k K M f (ends (from_lhs (at_cell a) b) (Caller ret::F) (State N f) result).
+Proof.
+  intros * Bad. destruct result as [v|e].
+  2: { exists [],f,(Thrown e). split;[lia|]. split;[exact I|]. split;[exact Bad|].
+       refine (passage_join _ [] _ _ [] _ _ _);[exact (value_unwinds E N f (at_cell a) b LeftValue e ret F)|].
+       do 2 apply pass_drop. apply builder_unwind. }
+  destruct Bad as (err & -> & Error).
+  pose proof (value_rejected E N f (at_cell a) b LeftValue err ret F Error) as Exit.
+  set (d := after err (S f)) in *.
+  assert (Time : f < d) by (unfold d,after;destruct (owns_storage err);lia).
+  unfold forwarded in Exit. destruct (refusal E err (S f)) as [e|] eqn:BadCopy.
+  - exists (copy_request err (S f)),d,(Thrown e). split;[lia|]. split;[exact I|].
+    split;[exact (copied_failure _ _ _ _ BadCopy)|].
+    rewrite <- (app_nil_r (copy_request err (S f))). eapply passage_join;[exact Exit|].
+    do 2 apply pass_drop. apply builder_unwind.
+  - destruct (suspended_refusal E d err k K M _ Error
+      (fit_rejected E M n a p cl holds None d err Error)) as (price & c & r & Later & Failure & Only & Out).
+    exists (copy_request err (S f) ++ price),c,r. split;[lia|]. split;[exact Failure|].
+    split;[exact Only|].
+    exact (passage_join _ _ _ _ _ _ Exit Out).
+Qed.
+
+Lemma paired_prefix : forall E a ds limits G o w s x y,
+  Linear.is_comparison o = true \/ Linear.is_fits o = true ->
+  truth_input E a ds limits G (Syntax.Prim o w s [x;y]).
+Proof.
+  intros * Op.
+  intros k K M n p holds start Early Back Builder Input Away Size.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  pose proof Input as Get. unfold fetch in Get.
+  destruct (lookup (root p) M) as [cl|] eqn:Found;[|discriminate Get].
+  destruct (current p cl) eqn:Live;[|discriminate Get].
+  set (b := primitive_pointer p cl). set (N := primitive_heap M n holds p cl).
+  set (F := prim_frames n k K). set (d := S (S (S (S (S n))))).
+  pose proof Size as (Width & Count & X & Y & _).
+  pose proof (primitive_fields a p cl M n holds o w s [x;y] fields Back Found Live Input Early Obj) as Data.
+  pose proof (select_truth E a p cl M n holds o w s [x;y] k K Back Found Live Input
+    Data Count (andb_false_r _)) as Dispatch.
+  unfold selected_command,selected_clock,compares,represents in Dispatch.
+  pose proof Data as (Slot & Current & Prim & _ & fs & This).
+  assert (Args : fetch N (NativeCxxValue.member b F_arguments) =
+      Some (VVec (RClass C_Term) [enc_of_term x;enc_of_term y])).
+  { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
+  right. right.
+  assert (Call : exists ret J c, n < c /\
+    passage E [] start (Running (value_call (at_cell a) b cl 0 ret) J (State N c)) /\
+    forall f result, early_value result -> reject_to E k K M f (ends ret J (State N f) result)).
+  { destruct Op as [Cmp|Fits].
+    - rewrite Cmp in Dispatch.
+      exists (compare_lhs a p n),F,(S d). split;[lia|].
+      split;[exact (passage_join _ _ _ _ _ _ Dispatch (compare_first E a p cl M n holds o w s x y F d Data))|].
+      intros f [v|e] Bad.
+      + destruct Bad as (err & -> & Error). exact (truth_refusal E f err k K M _ Error
+          (reject_comparison E a p n M holds cl (Caller k::K) f err LeftValue Error)).
+      + exists [],f,(Thrown e). split;[lia|]. split;[exact I|]. split;[exact Bad|].
+        do 2 apply pass_drop. apply builder_unwind.
+    - assert (No : Linear.is_comparison o = false) by (destruct o;discriminate Fits || reflexivity).
+      rewrite No,Fits in Dispatch.
+      exists (from_lhs (at_cell a) b),(Caller (fit_exact a p n)::F),(S (S d)).
+      split;[lia|]. split;[|exact (failed_unbounded_prefix E a p cl M n holds k K)].
+      refine (passage_join _ [] _ _ [] _ (passage_join _ _ _ _ _ _ Dispatch
+        (exact_called E a p cl M n holds o w s x y F (S d) Data)) _).
+      exact (unbounded_first E N (S d) (at_cell a) b o w s x y (fit_exact a p n) F fs cl This Prim Slot Current). }
+  destruct Call as (ret & J & c & Later & Text & BackTo).
+  exists (value_argument b cl 0),(NativeCxxValue.member b F_type),x,w,s,ret,J,N,c.
+  split;[exact Later|]. split;[exact Text|]. split.
+  - unfold N,primitive_heap,prim_heap,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder.
+  - split;[eapply NativeCxxLogic.fetch_extend;[exact Slot|exact Args|reflexivity]|].
+    split;[exact Away|]. split;[exact X|].
+    split;[eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]|].
+    exact (conj Away (conj Width BackTo)).
+Qed.
+
+Theorem truth_until_value : forall E a ds limits G t, truth_input E a ds limits G t.
+Proof.
+  intros E a ds limits G. apply truth_cases.
+  - exact (fallback_prefix E a ds limits G).
+  - exact (literal_prefix E a ds limits G).
+  - exact (negation_prefix E a ds limits G).
+  - intros. apply paired_prefix. now left.
+  - intros. apply paired_prefix. now right.
+Qed.
+
+Lemma truth_declined : forall E a M n q f lhs d rhs j source k K cb env places ret c result,
+  let N := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
+  let F := truth_stack (Caller k::K) n f d j in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  truth_return cb -> builder_answer a env places (fun u => Leave (ret u)) k ->
+  truth_rejected result ->
+  exists price g answer, c <= g /\ (allocation_exit result -> allocation_exit answer) /\
+    passage E price (ends cb F (State N c) result) (ends leave K (State M g) answer).
+Proof.
+  intros * Reply (_ & Refuse) Error.
+  destruct result as [v|e].
+  - destruct Error as (err & -> & Kind).
+    exists (copy_request err (S c)),(after err (S c)),(translation_failure E c err).
+    split;[unfold after;destruct (owns_storage err);lia|].
+    split;[intro;apply translation_exit|].
+    cbn [ends]. unfold rejected. rewrite (Reply false err). do 5 apply pass_leave.
+    eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|].
+    exact (Refuse E K M c err Kind).
+  - exists [],c,(Thrown e). split;[lia|]. split;[exact (fun x => x)|]. do 5 apply pass_drop. apply builder_unwind.
+Qed.
+
+Lemma truth_passed : forall E a M n q f lhs d rhs j source k K cb env places ret c fields,
+  let N := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
+  let F := truth_stack (Caller k::K) n f d j in
+  let cmd := request_done a env places (fun u => Leave (ret u)) in
+  a < n -> S n < f -> f < d -> d < j ->
+  fetch N (at_cell a) = Some (VObj C_Builder fields) ->
+  truth_return cb -> builder_answer a env places (fun u => Leave (ret u)) k ->
+  passage E [] (ends cb F (State N c) (Normal (accepted VUnit))) (Running cmd K (State M (S c))).
+Proof.
+  intros * Early Before Later Last Obj Reply (Yes & _).
+  assert (This : fetch M (at_cell a) = Some (VObj C_Builder fields)).
+  { unfold N,truth_store,eq_store,eq_memory,NativeUnrTableBuildNormalCompare.normalized_pair,
+      NativeUnrTableBuildNormalPair.normal_slot in Obj.
+    do 5 rewrite NativeCxxLogic.fetch_there in Obj by (cbn;lia). exact Obj. }
+  cbn [ends]. unfold accepted. rewrite (Reply true VUnit). do 5 apply pass_leave.
+  eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|].
+  exact (Yes E K M c VUnit fields This).
+Qed.
+
+Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f lhs d rhs j source
+    ds limits G term t holds,
+  let N := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
+  let F := truth_stack (Caller k::K) n f d j in
+  let test := ask_truth a term holds cb in let here := at_host i tau own h test F in
+  let entry := (tau,Running test F (State N (S (S j)))) in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  let next := request_done a env places (fun u => Leave (ret u)) in
+  owed i -> fit (environment i) -> client_at i here entry ->
+  a < n -> S n < f -> f < d -> d < j ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty ->
+  fetch N (cache_field a) = Some (map_value T_values []) ->
+  fetch N term = Some (enc_of_term t) -> root term <> a -> NativeKernelTrees.term_fits t ->
+  truth_return cb -> builder_answer a env places (fun u => Leave (ret u)) k ->
+  (exists events picks out L key x w s frames resume,
+     let cmd := cache_find a key resume in let call := at_host i picks own out cmd frames in
+     host_walk here events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
+     fetch L (cache_field a) = Some (map_value T_values []) /\
+     NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x)) \/
+  (exists events picks out clock answer,
+     let final := response_point (actual i) picks own out leave K answer 0 in
+     host_walk here events final /\ client_at i final (picks,ends leave K (State M clock) answer) /\
+     a < clock /\ allocation_exit answer) \/
+  (exists events out clock,
+     let call := at_host i tau own out next K in
+     host_walk here events call /\ client_at i call (tau,Running next K (State M clock)) /\ j < clock) \/
+  (exists events out clock continuation frames L,
+     let cmd := impossible_call a continuation in let call := at_host i tau own out cmd frames in
+     host_walk here events call /\ client_at i call (tau,Running cmd frames (State L clock)) /\
+     NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\ j < clock).
+Proof.
+  intros * Ow Fit At Early Before Later Last Model Empty Input Away Size Reply Answer.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Input (running_below _ _ _ _ _ _ _ _ At)) as Back.
+  assert (Begin : through_call i entry (table_reply i (turn (actual i))) [] entry).
+  { apply keep_course;[constructor|intros [Lost|Lost];discriminate]. }
+  destruct (truth_until_value (actual i) a ds limits G t cb F N (S (S j)) term holds
+    ltac:(lia) Back Model Input Away Size)
+    as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current)|
+      (p & ty & x & w & s & cont & J & L & g & Time & Get & Current & Read & Off & Small &
+       TypeOf & Other & Width & Decline)]].
+  - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+    pose proof (truth_passed (actual i) a M n q f lhs d rhs j source k K cb env places ret g fields
+      Early Before Later Last Obj Reply Answer) as Done.
+    destruct (client_progress i entry [] (turn (actual i)) tau own h test F N (S (S j)) (fun _ => next)
+      K (State M (S g)) (Normal (RVal VUnit)) [] Begin At (passage_join _ _ _ _ _ _ Success Done))
+      as (steps & events & out & _ & _ & Move & _ & Seen).
+    right. right. left. exists events,out,(S g). split;[exact Move|]. split;[exact Seen|lia].
+  - destruct (client_progress i entry [] (turn (actual i)) tau own h test F N (S (S j))
+      (fun _ => impossible_call a cont) J (State L g) (Normal (RVal VUnit)) [] Begin At Impossible)
+      as (steps & events & out & _ & _ & Move & _ & Seen).
+    right. right. right. exists events,out,g,cont,J,L.
+    split;[exact Move|]. split;[exact Seen|]. split;[exact Current|lia].
+  - destruct (client_progress i entry [] (turn (actual i)) tau own h test F N (S (S j))
+      (fun _ => builder_value a p ty cont) J (State L g) (Normal (RVal VUnit)) [] Begin At Get)
+      as (steps & events & out & _ & _ & Move & _ & Seen).
+    destruct (value_before_table i tau own out cont J L g a p ty ds limits G fuel_bound Linear.empty
+      x w s Ow Fit Seen Current Read Off Small TypeOf Other Width)
+      as [(hist & picks & held & c & prior & es & Walk & Run & Linked & TimeAt & _ & Failure)|
+          (hist & picks & held & c & y & R & es & Walk & _ & Linked & _ & _ & End & Valid & Key & _)].
+    + destruct (Decline c prior Failure) as (price & b & r & Large & Error & Only & Old).
+      destruct (truth_declined (actual i) a M n q f lhs d rhs j source k K cb env places ret b r Reply Answer Error)
+        as (tail & clock & answer & Final & Preserve & Exit).
+      destruct (response_progress i _ es (turn (actual i)) picks own held cont J L c prior leave K
+        (State M clock) answer (price ++ tail) Run Linked (passage_join _ _ _ _ _ _ Old Exit))
+        as (pre & more & saved & _ & _ & Drop & _ & There).
+      right. left. exists (events ++ hist ++ more),picks,saved,clock,answer. split;[|split;[exact There|split;[lia|exact (Preserve Only)]]].
+      eapply walks_together;[exact Move|exact (walks_together _ _ _ Walk _ _ Drop)].
+    + left. eexists (events ++ hist),picks,held,_,_,y,w,s,_,_.
+      split;[exact (walks_together _ _ _ Move _ _ Walk)|]. split;[exact Linked|].
+      split;[|exact (conj Valid Key)].
+      destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Model End eq_refl eq_refl eq_refl) as (_ & Same & _).
+      now rewrite Same.
+Qed.
+
+Definition first_operation i first own a :=
+  (exists events picks out L key x w s frames resume,
+     let cmd := cache_find a key resume in let call := at_host i picks own out cmd frames in
+     host_walk first events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
+     fetch L (cache_field a) = Some (map_value T_values []) /\
+     NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x)) \/
+  (exists events picks out L n frames resume,
+    let cmd := impossible_call a resume in let call := at_host i picks own out cmd frames in
+    host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n))).
+
+Definition builder_boundary i first own a ret K M :=
+  let leave := fun v => Leave (ret (CReturn v)) in let F := Automatic a::K in
+  (exists events picks out L d answer,
+    let final := response_point (actual i) picks own out leave F answer 0 in
+    host_walk first events final /\ client_at i final (picks,ends leave F (State L d) answer) /\ a < d /\
+    allocation_exit answer /\ exists cl, L = (a,cl)::M) \/
+  first_operation i first own a.
+
+Lemma boundary_prefix : forall i first steps mid own a ret K M,
+  host_walk first steps mid -> builder_boundary i mid own a ret K M ->
+  builder_boundary i first own a ret K M.
+Proof.
+  intros * Before [(events & picks & out & L & d & answer & Walk & Seen)|
+      [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen)|
+       (events & picks & out & L & n & frames & resume & Walk & Seen)]].
+  - left. exists (steps ++ events),picks,out,L,d,answer.
+    exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
+  - right. left. exists (steps ++ events),picks,out,L,key,x,w,s,frames,resume.
+    exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
+  - right. right. exists (steps ++ events),picks,out,L,n,frames,resume.
+    exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
+Qed.
+
+Lemma proposition_boundary : forall i tau own h K k refute p a M cell n ds limits G Q env places ret,
+  let N := (a,cell)::M in let F := Automatic a::K in let c := proposition_call refute a p k in
+  let first := at_host i tau own h c F in let entry := (tau,Running c F (State N n)) in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  let next := request_done a env places (fun u => Leave (ret u)) in
+  owed i -> fit (environment i) -> client_at i first entry -> a < n ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty ->
+  builder_links a N 1 0 0 0 2 0 3 0 ->
+  fetch N (cache_field a) = Some (map_value T_values []) ->
+  fetch N p = Some (enc_of_prop Q) -> root p < a ->
+  NativeKernelTrees.prop_fits Q -> NativeKernelLinearSystem.admitted Q ->
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  (refute = true -> places = []) ->
+  builder_boundary i first own a ret K M \/
+  exists events picks out d,
+    let call := at_host i picks own out next F in
+    host_walk first events call /\ client_at i call (picks,Running next F (State N d)) /\ a < d.
+Proof.
+  intros * leave next Ow Fit At Early Builder Links Empty Read Low Size Allowed Answer Last.
+  destruct Q as [T x y| | | | | |];try contradiction.
+  - destruct T as [w sign| | |];try contradiction.
+    destruct (equation_prefix i tau own h F k refute p a N n ds limits G w sign x y env places ret
+      Ow Fit At Builder Links Answer Read Low Size Early)
+      as [[(events & picks & out & d & result & Exit & Seen0 & Time & Only)|
+           (events & picks & out & L & key & t & J & cb & Walk & Seen & Current & Valid & Key)]|
+          (_ & picks & out & q & f & lhs & d & rhs & j & source & term & t & holds & cb &
+           start & Head & Seen & _ & Before & Later & End & Current & _ & Arg & Away & Small & Reply)].
+    + left. left. exists events,picks,out,N,d,result.
+      exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
+    + left. right. left. exists events,picks,out,L,key,t,w,sign,J,cb.
+      split;[exact Walk|]. split;[exact Seen|]. split;[|exact (conj Valid Key)].
+      destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
+      now rewrite Same.
+    + destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
+      destruct (truth_before_table i picks own out F k cb env places ret a N n q f lhs d rhs j source
+        ds limits G term t holds Ow Fit Seen Early Before Later End Current
+        (eq_trans Same Empty) Arg Away Small Reply Answer)
+        as [Find|[(history & rho & last & clock & answer & Exit & Seen0 & Time & Only)|
+            [(history & last & clock & Walk & Here & Time)|
+             (history & last & clock & continuation & frames & L & Walk & Here & _)]]].
+      * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). right. now left.
+      * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). left.
+        exists history,rho,last,N,clock,answer.
+        exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
+      * right. exists (start ++ history),picks,last,clock.
+        split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|lia].
+      * left. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
+        exact (conj (walks_together _ _ _ Head _ _ Walk) Here).
+  - destruct (false_leaves (actual i) refute p a M cell n K k env places ret ds limits G fuel_bound
+      Linear.empty Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
+    destruct (client_progress i entry [] (turn (actual i)) tau own h c F N n leave F (State L d) answer price
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Exit)
+      as (steps & events & out & _ & _ & Move & _ & Seen).
+    left. left. exists events,tau,out,L,d,answer. split;[exact Move|].
+    split;[exact Seen|]. split;[lia|exact (conj Only Head)].
+Qed.
+
+(* Successful literal tests consume a fact without accessing a table.
+   The same Builder, including its empty cache, is passed to the next fact. *)
+Theorem facts_before_member : forall i own ret K M a pc pl ps goal facts ds limits G Fs P cell,
+  let N := (a,cell)::M in let F := Automatic a::K in let env := in_builder pc pl ps goal facts a in
+  let leave := fun u => Leave (ret u) in
+  owed i -> fit (environment i) ->
+  fetch M goal = Some (enc_of_prop P) -> root goal < a ->
+  NativeKernelTrees.prop_fits P -> NativeKernelLinearSystem.admitted P ->
+  every NativeKernelTrees.prop_fits Fs -> every NativeKernelLinearSystem.admitted Fs ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty ->
+  builder_links a N 1 0 0 0 2 0 3 0 ->
+  fetch N (cache_field a) = Some (map_value T_values []) ->
+  forall places j tau h k n,
+    let cmd := builder_request a goal places k in let first := at_host i tau own h cmd F in
+    j + List.length places = List.length Fs ->
+    (forall l p Q, nth_error places l = Some p -> nth_error Fs (j+l) = Some Q ->
+      root p < a /\ fetch M p = Some (enc_of_prop Q)) ->
+    a < n -> builder_answer a env places leave k ->
+    client_at i first (tau,Running cmd F (State N n)) -> builder_boundary i first own a ret K M.
+Proof.
+  intros i own ret K M a pc pl ps goal facts ds limits G Fs P cell N F env leave Ow Fit Goal Earlier
+    Fits Admit Sizes Valid Builder Links Empty places.
+  induction places as [|p tail IH];intros j tau h k n cmd first Len Points Old Reply At.
+  all: destruct (builder_choice M a goal Fs P _ j k Goal Earlier Fits Admit Sizes Valid Len Points)
+    as (refute & q & Q & Eq & Read & Off & Size & Ok & Which).
+  all: assert (Now : fetch ((a,cell)::M) q = Some (enc_of_prop Q))
+    by (rewrite NativeCxxLogic.fetch_there by lia;exact Read).
+  all: unfold first,cmd in At |- *;rewrite Eq in At |- *.
+  all: destruct (proposition_boundary i tau own h K k refute q a M cell n ds limits G Q env _ ret
+      Ow Fit At Old Builder Links Empty Now Off Size Ok Reply
+      ltac:(destruct Which as [(Equal & _)|(rem & _ & Nope & _)];congruence))
+    as [Done|(events & picks & held & d & Walk & Seen & Time)];[exact Done|].
+  - destruct (system_before_leave (actual i) M d a cell ds limits G fuel_bound Linear.empty ret K Builder)
+      as (v & cl & Move & Object).
+    set (c := final_value a leave).
+    set (entry := (picks,Running c F (State N d))).
+    destruct (client_progress i entry [] (turn (actual i)) picks own held c F N d
+      (fun z => Leave (ret (CReturn z))) F (State ((a,cl)::M) d) (system_ok v) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Move)
+      as (steps & out & live & _ & _ & Pass & _ & AtEnd).
+    left. exists (events ++ out),picks,live,((a,cl)::M),d,(system_ok v).
+    split;[exact (walks_together _ _ _ Walk _ _ Pass)|exact (conj AtEnd (conj Time (conj I (ex_intro _ cl eq_refl))))].
+  - destruct (fact_tail a M cell j p tail Fs Len Points) as (LaterPoints & Typed).
+    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+    destruct (builder_turn (actual i) pc pl ps goal facts a tail leave F N d fields Obj Typed)
+      as (cb & Text & Reply').
+    set (c := visit_facts arithmetic_kind env tail leave).
+    set (entry := (picks,Running c F (State N d))).
+    set (next := builder_request a goal tail cb).
+    destruct (client_progress i entry [] (turn (actual i)) picks own held c F N d
+      (fun _ => next) F (State N d) (Normal (RVal VUnit)) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
+      as (steps & out & live & _ & _ & Pass & _ & Here).
+    exact (boundary_prefix _ _ _ _ _ _ _ _ _ (walks_together _ _ _ Walk _ _ Pass)
+      (IH (S j) picks live cb d ltac:(cbn [List.length] in Len;lia) LaterPoints Time Reply' Here)).
+Qed.
