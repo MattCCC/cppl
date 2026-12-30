@@ -447,3 +447,24 @@ Proof.
     exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Read)).
   - exists (State M c),(enc_expression [] 0). exact (conj eq_refl (conj Read eq_refl)).
 Qed.
+
+From CppL Require Import NativeUnrTableBuildPrefix NativeUnrTableBuildPrefixKey NativeUnrTableBuildPrefixExit
+  NativeUnrTableBuildPrefixFlow NativeUnrTableBuildMonomials NativeUnrTablePathState
+  NativeUnrTablePathFind NativeUnrTablePathBorrow NativeUnrTablePathProduct NativeUnrTablePathConvertText.
+From CppL Require NativeUnrTablePathValue NativeKernelLinear NativeKernelLinearValues Normalize Linear.
+
+Definition factor_site i init (es : list event) a tick k K ty w sign parts :=
+  factor_declaration i init es K /\
+  exists pre x armed site tau own h M d term n f key F cf ms v ds limits G t,
+    let poly := ((parts,cf)::ms,v) in let L := expression_cells M d w sign poly 0 [] 0 in
+    let env := prepared_env a term ty n f key in let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
+    let cmd := borrow_call a ty q k in let first := at_host i tau own h cmd K in
+    List.length pre <= List.length es /\ runs (initial i init) pre x /\ snd x = (A.outside armed site first,0) /\
+    client_at i first (tau,Running cmd K (State L tick)) /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
+    fetch L ty = Some (type_value w sign) /\ root ty <> a /\ Syntax.int_ty_ok w sign = true /\
+    parts <> [] /\ NativeKernelLinear.polynomial_fits w sign poly /\
+    K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
+    a < d /\ key < d /\ NativeCxxLogic.below d M /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
+    fetch M ty = Some (type_value w sign).

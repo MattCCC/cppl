@@ -1,0 +1,9 @@
+From CppL Require NativeUnrTableVariableState.
+Print Assumptions NativeUnrTableVariableState.ordered_clients
+  NativeUnrTableVariableState.scoped_exit
+  NativeUnrTableVariableState.variable_endpoint
+  NativeUnrTableVariableState.factor_injective
+  NativeUnrTableVariableState.at_variable_exit
+  NativeUnrTableVariableState.record_index
+  NativeUnrTableVariableState.variable_in_run
+  NativeUnrTableVariableState.registered_state.

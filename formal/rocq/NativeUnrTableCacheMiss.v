@@ -318,10 +318,8 @@ Definition miss_at i init (es : list event) z a own ret J M size ty r St since :
     failed_lookup (actual i) n F L ret J M /\ size <= List.length prefix /\
     cache_before_write i init (List.length es) a prefix entry final /\
     (reads_from i init a since -> reads_from i init a (List.length prefix)).
-
 Definition resumed_miss i init es z a :=
   exists own ret J M size ty r St since, miss_at i init es z a own ret J M size ty r St since.
-
 Lemma after_end : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -703,7 +701,6 @@ Proof.
   exists D,m,vt,B,tree. split;[exact (conj Stored (conj Small (eq_trans Vars Get)))|].
   exact (conj Found (conj Low (eq_trans Divs Read))).
 Qed.
-
 Lemma first_variable : forall i init es z a,
   owed i -> fit (environment i) -> first_builder_call i init es z a ->
   forall tau own h K k M n ty d w sign t poly fs cf ds limits G,
@@ -771,7 +768,6 @@ Definition literal_frame i a tau own h K key d k :=
     k = save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)) /\
     client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M c)) /\
     fetch M (cache_field a) = Some (map_value T_values []).
-
 Definition literal_request i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
@@ -782,7 +778,6 @@ Definition literal_request i init es z a :=
     (empty_source i init (List.length es) (fst (fst entry)) (src own h)
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
      saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd).
-
 Definition factor_caller a base k K ty w s parts :=
   exists term n f key d M cf ms v F,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -790,7 +785,6 @@ Definition factor_caller a base k K ty w s parts :=
     K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\ NativeCxxLogic.below d M.
-
 Definition factor_frame a M n f w sign parts r ty k K :=
   parts <> [] /\ fits_size (List.length parts) /\ every NativeKernelTrees.term_fits parts /\
   exists base L,
@@ -799,8 +793,7 @@ Definition factor_frame a M n f w sign parts r ty k K :=
     a < n /\ S (S n) <= f /\ took_level a base (S r) L /\
     NativeKernelLinear.level_at L a r /\ Nat.pred fuel_bound = S r /\
     factor_caller a base k K ty w sign parts.
-
-Definition factor_at_with (carry : list NativeUnrMachine.frame -> Prop) i init es z a suffix :=
+Definition factor_at_with (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a suffix :=
   exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
     let after := found_after a (borrowed ty q) n tail w s u f in
     let cmd := find_call a f after in let frames := Automatic f :: division_stack n k K in
@@ -815,13 +808,11 @@ Definition factor_at_with (carry : list NativeUnrMachine.frame -> Prop) i init e
     Syntax.int_ty_ok w s = true /\
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
-      factor_frame a M n f w s parts r ty k K) /\
-    carry K /\ reads_from i init a (List.length prefix).
-
-Definition factor_at := factor_at_with (fun _ => True).
+      factor_frame a M n f w s parts r ty k K /\ carry n k K ty w s parts) /\
+    reads_from i init a (List.length prefix).
+Definition factor_at := factor_at_with (fun _ _ _ _ _ _ _ => True).
 Definition factor_request i init es z a := exists suffix,
-  factor_at_with (NativeUnrTableFreshTerms.factor_declaration i init es) i init es z a suffix.
-
+  factor_at_with (NativeUnrTableFreshTerms.factor_site i init es a) i init es z a suffix.
 Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   miss_at i init es z a own ret K N size ty r St since ->
@@ -980,16 +971,21 @@ Proof.
                rewrite PolyRead. now left. }
              destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
                (eq_refl : nth_error (fst poly) 0 = Some (fs,cf))) as (Size & Terms & _).
-             split;[exact Nonempty|]. split;[exact Size|]. split;[exact Terms|].
+             split. { split;[exact Nonempty|]. split;[exact Size|]. split;[exact Terms|].
              exists L,L1. split;[reflexivity|].
              split;[exact Before1|]. split;[exact Later1|]. split;[exact Put|]. split;[exact Bound|].
              split;[exact Level1|]. exists term,n,f,key,d,M,cf,ms,v,F.
              split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
              split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
-           split.
-           { destruct entry as [data node]. cbn [snd] in Point. subst node.
-             exact (NativeUnrTableFreshTerms.declared_factor i init es z prefix data st _ events y post dest d F
-               tau own last _ _ ltac:(now rewrite Cut,Parts) Beg Skip Rem Call Launch Back). }
+             split.
+             - destruct entry as [data node]. cbn [snd] in Point. subst node.
+               exact (NativeUnrTableFreshTerms.declared_factor i init es z prefix data st _ events y post dest d F
+                 tau own last _ _ ltac:(now rewrite Cut,Parts) Beg Skip Rem Call Launch Back).
+             - exists (prefix ++ events ++ trail),call,armed,site,rho,own,out,M,d,term,n,f,key,F,cf,ms,v,ds,limits,G,t.
+               split;[rewrite Cut,Parts,Suffix,!length_app;lia|]. split;[exact Reach|]. split;[exact Entry|].
+               split;[exact Done|]. split;[exact Active|]. split;[exact Read|]. split;[exact Apart|].
+               split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
+               split;[reflexivity|]. split;[lia|]. split;[lia|]. exact (conj Below (conj Valid (conj Key Ty))). }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here

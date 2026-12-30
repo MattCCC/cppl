@@ -261,7 +261,6 @@ Proof.
       ret F (State U b) (Thrown err) [] dest End Past _).
     apply pass_drop. apply pass_drop. apply resting.
 Qed.
-
 Definition variable_return i init es z a tau own k K r base ty w s parts d res :=
   exists R N,
     NativeKernelLinearMembers.moved a base R /\
@@ -287,7 +286,12 @@ Proof.
   destruct (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Put) as [cl ->].
   now apply NativeKernelLinearMembers.moved_step.
 Qed.
+From CppL Require Import NativeUnrTableVariableState.
 
+Definition index_result i init es z a tau own k K r base ty w s parts n b res :=
+  variable_return i init es z a tau own k K r base ty w s parts b res /\
+  (res = Normal (as_index 0) ->
+   exists N, live_index i init es k K n N b /\ past_result i init es z tau own k K (State N b) res).
 Lemma index_exit_in_run : forall i init es z a tau own k K r base ty w s parts n f idx b sf x y t cell R d res dest,
   let N := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
   let F := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
@@ -297,21 +301,24 @@ Lemma index_exit_in_run : forall i init es z a tau own k K r base ty w s parts n
   (res = Normal (as_index 0) \/ (exists err, res = Normal (factor_error err) /\ NativeKernelInterface.core_error err) \/
      exists e, res = Thrown e) ->
   past_result i init es z tau own ret F (State N d) res ->
-  exists b answer, variable_return i init es z a tau own k K r base ty w s parts b answer.
+  exists b answer, index_result i init es z a tau own k K r base ty w s parts n b answer.
 Proof.
   intros * Ow Fit End Low Origin Moved Level Kind Past.
   destruct (level_raise _ _ _ Level) as [V Put]. exists d,res.
-  refine (return_to_factor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ d _ _ Ow Fit End Origin Moved Level Put Kind _).
-  refine (advance_result i init es z tau own ret F N d res k K (State V d) res [] dest End Past _).
-  destruct res as [v|err].
-  - exact (passage_stack (actual i) [] _ _ k K (NativeUnrTableVariableLayout.returned_locals
-      (actual i) a R n r V f t idx y b x sf cell d v Low Level Put)).
-  - unfold N. cbn [ends]. do 4 apply pass_drop.
-    exact (release_raised (actual i) a R n V r d k K err Low Level Put).
+  assert (Exit : past_result i init es z tau own k K (State V d) res).
+  { refine (advance_result i init es z tau own ret F N d res k K (State V d) res [] dest End Past _).
+    destruct res as [v|err].
+    - exact (passage_stack (actual i) [] _ _ k K (NativeUnrTableVariableLayout.returned_locals
+        (actual i) a R n r V f t idx y b x sf cell d v Low Level Put)).
+    - unfold N. cbn [ends]. do 4 apply pass_drop.
+      exact (release_raised (actual i) a R n V r d k K err Low Level Put). }
+  split;[exact (return_to_factor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ d _ _ Ow Fit End Origin Moved Level Put Kind Exit)|].
+  intros ->. exists V. split;[|exact Exit].
+  exact (record_index i init es z a tau own k K n f idx b sf x y t cell R r V d Low Level Put Past).
 Qed.
 
 Definition factor_return i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts :=
-  (exists d res, variable_return i init es z a tau own k K r base ty w s parts d res) \/
+  (exists d res, index_result i init es z a tau own k K r base ty w s parts n d res) \/
   (branch w s parts <> Direct /\
    exists R x y t cell d,
      let M := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
@@ -595,7 +602,6 @@ Proof.
   - split;[reflexivity|]. constructor;[eexists;reflexivity|constructor].
   - unfold fits_index. lia.
 Qed.
-
 From CppL Require NativeUnrTableBuildCacheExact NativeUnrTableSave.
 
 Definition factor_next a ty term n f key d w route :=
@@ -605,7 +611,6 @@ Definition factor_next a ty term n f key d w route :=
       (NativeUnrTableSave.save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)))
   | Some ps,_ => after_operand env (prepared_exit n) d w (Some ps) CNext
   end.
-
 Definition factor_constant (poly : Normalize.poly) (w : nat) (route : option (list place)) :=
   match route,w with Some [],0 => snd poly | _,_ => 0%Z end.
 
@@ -632,7 +637,6 @@ Proof.
 Qed.
 
 Local Abbreviation term_need := ([Row (RInt (KU 32)) (RInt (KI 128))]).
-
 Definition coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount :=
   match serve (actual i) c 0 term_need with
   | Some err => past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M (S c)) (Thrown err)
@@ -729,12 +733,10 @@ Definition factor_paid_with i init es z own M n a term ty f key d F w s poly b c
     (forall rs, fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rs) ->
       indexed_source i init (List.length es) (fst (fst y)) (fst reply) (terms (S d)) T_terms rs) /\
     finish tau c.
-
 Definition factor_paid i init es z own M n a term ty f key d F w s poly b cf route :=
   factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
     (fun tau c => fits_wide (snd poly) ->
       coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c (operand_amount route w cf)).
-
 Definition factor_finished i init es z own M n a term ty f key d F w s poly b cf route :=
   factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
     (fun tau c => coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c (operand_amount route w cf)).
@@ -816,7 +818,7 @@ Proof.
         (routed_join _ _ _ _ _ Start Head) Tail Back Seen Supply).
 Qed.
 
-Definition selection_outcome i init es z a tau own k K ty w s parts :=
+Definition selection_with (access : nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
   branch w s parts <> Direct \/
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -825,10 +827,101 @@ Definition selection_outcome i init es z a tau own k K ty w s parts :=
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    (factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
+    (access d key U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
      (exists err, NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
      exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
+Definition selection_outcome := selection_with (fun _ _ _ => True).
+Definition selected_cache i init es z a tau own k K ty w s parts :=
+  selection_with (fun d key U => save_input a d key U w s) i init es z a tau own k K ty w s parts.
+
+Lemma selected_from : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
+  calling (snd z) = Some (at_host i rho held h cmd J) ->
+  factor_declaration i init es K ->
+  forall access : nat -> nat -> NativeCxxLogic.heap -> Prop,
+  ((forall d key U, access d key U) \/ (factor_site i init es a n k K ty w s parts /\
+    forall d key U, save_input a d key U w s -> access d key U)) ->
+  after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
+  selection_with access i init es z a tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Opened access Context
+    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned & Live)|[Other _]])].
+  2: { right. now left. }
+  destruct Returned as (R & N & _ & _ & _ & Past &
+    (term & count & addr & key & d & P & cf & ms & v & F & U &
+     _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
+  set (poly := ((parts,cf)::ms,v)) in *.
+  set (route := first_route poly d) in *.
+  assert (Finish : access d key U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
+      (exists err, NativeKernelInterface.core_error err /\
+        past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
+          (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
+      (exists e, past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
+        (State U c) (Thrown e)) ->
+    selection_with access i init es z a tau own k K ty w s parts).
+  { intro Done. right. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
+    exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good (conj Moved Done)))))))). }
+  destruct res as [x|e].
+  2: { right. apply Finish. right. right. now exists e. }
+  destruct Answer as [[-> Operand]|(err & _ & Error & Failed)].
+  2: { right. apply Finish. right. left. exists err. now split. }
+  assert (Charge : exists term count addr key d P cf ms v F U N,
+    let poly := ((parts,cf)::ms,v) in let route := first_route poly d in
+    K = expression_stack d F /\ k = factor_callback (prepared_env a term ty count addr key) (prepared_exit count) d w 0 route /\
+    a < d /\ root ty <> a /\ fetch P ty = Some (type_value w s) /\ Syntax.int_ty_ok w s = true /\
+    NativeKernelLinear.polynomial_fits w s poly /\ N = expression_cells U d w s poly 0 [] 0 /\
+    NativeKernelLinearMembers.moved a P U /\ access d key U /\
+    past_result i init es z tau own k K (State N c) (Normal (as_index 0)) /\
+    factor_operand i init es z own U count a term ty addr key d F w s poly c cf route).
+  { destruct Context as [Any|[Site Preserve]].
+    - exists term,count,addr,key,d,P,cf,ms,v,F,U,N.
+      exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good
+        (conj Store (conj Moved (conj (Any _ _ _) (conj Past Operand))))))))))).
+    - destruct (Live eq_refl) as (L1 & At & First).
+      destruct (registered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ Site At)
+        as (t & r1 & f1 & j & d1 & P1 & cf1 & ms1 & v1 & F1 & U1 &
+          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved).
+      exists t,r1,f1,j,d1,P1,cf1,ms1,v1,F1,U1,L1.
+      split;[exact Stack|]. split;[exact Next|]. split;[exact Low1|]. split;[exact Away|].
+      split;[exact Ty|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Eq|]. split;[exact Move|].
+      split;[exact (Preserve _ _ _ Saved)|]. split;[exact First|].
+      rewrite Stack,Next,Eq in First.
+      assert (TypeAt : fetch U1 ty = Some (type_value w s)).
+      { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Ty. }
+      destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
+        (eq_refl : nth_error ((parts,cf1)::ms1) 0 = Some (parts,cf1))) as (_ & _ & Wide).
+      exact (factor_operand_in_run i init es z tau own U1 r1 a t ty f1 j d1 F1 w s ((parts,cf1)::ms1,v1) c cf1 parts
+        _ _ Ow Fit End (proj1 (proj2 Saved)) TypeAt Valid eq_refl
+        (NativeKernelLinearSteps.residue_wide w s cf1 Valid (proj1 Wide)) First). }
+  clear Finish Operand Store Moved Past Frame Call Typed Width Good Low Apart Live route poly.
+  clear term count addr key d P cf ms v F U N.
+  destruct Charge as (term & count & addr & key & d & P & cf & ms & v & F & U & N & Frame & Call &
+    Low & Apart & Typed & Width & Good & Store & Moved & Access & Past & Operand).
+  set (poly := ((parts,cf)::ms,v)) in *.
+  assert (Fresh : S d < c).
+  { destruct Past as (pre & x & post & out & mem & _ & _ & _ & _ & At).
+    rewrite Store in At.
+    exact (running_below _ _ _ _ _ _ _ _ At (S d) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
+  rewrite Frame in Opened.
+  destruct (paid_in_run _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    End Opened Fresh Operand) as [Done|Later].
+  - now left.
+  - right. right. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
+    split;[exact Frame|]. split;[exact Call|]. split;[exact Low|]. split;[exact Apart|]. split;[exact Typed|].
+    split;[exact Width|]. split;[exact Good|]. split;[exact Moved|]. left. split;[exact Access|].
+    destruct Later as [Early|[Detach|(picks & clock & prefix & last & suffix & out & saved &
+      Split & Start & Rem & Here & At & Wide & Below & Origin & Exit)]].
+    + now left.
+    + right. now left.
+    + right. right. exists picks,clock,prefix,last,suffix,out,saved.
+      split;[exact Split|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|].
+      split;[exact At|]. split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|].
+      exact (Exit (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
+Qed.
 
 Lemma selected_operand : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -840,44 +933,9 @@ Lemma selected_operand : forall i init es z,
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
   selection_outcome i init es z a tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Opened
-    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
-  2: { right. now left. }
-  destruct Returned as (R & N & _ & _ & _ & Past &
-    (term & count & addr & key & d & P & cf & ms & v & F & U &
-     _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
-  set (poly := ((parts,cf)::ms,v)) in *.
-  set (route := first_route poly d) in *.
-  assert (Finish : factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
-      (exists err, NativeKernelInterface.core_error err /\
-        past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
-          (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
-      (exists e, past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
-        (State U c) (Thrown e)) ->
-    selection_outcome i init es z a tau own k K ty w s parts).
-  { intro Done. right. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
-    exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good (conj Moved Done)))))))). }
-  destruct res as [x|e].
-  2: { right. apply Finish. right. right. now exists e. }
-  destruct Answer as [[-> Operand]|(err & _ & Error & Failed)].
-  2: { right. apply Finish. right. left. exists err. now split. }
-  assert (Fresh : S d < c).
-  { destruct Past as (pre & x & post & out & mem & _ & _ & _ & _ & At).
-    rewrite Store in At.
-    exact (running_below _ _ _ _ _ _ _ _ At (S d) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
-  rewrite Frame in Opened.
-  destruct (paid_in_run _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    End Opened Fresh Operand) as [Done|Later].
-  - now left.
-  - right. apply Finish. left.
-    destruct Later as [Early|[Detach|(picks & clock & prefix & last & suffix & out & saved &
-      Split & Start & Rem & Here & At & Wide & Below & Origin & Exit)]].
-    + now left.
-    + right. now left.
-    + right. right. exists picks,clock,prefix,last,suffix,out,saved.
-      split;[exact Split|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|].
-      split;[exact At|]. split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|].
-      exact (Exit (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
+  intros * Ready Ow Fit Earlier Prior. intros * End Opened Selection.
+  exact (selected_from _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result yes no w s parts
+    M T rho held h cmd J End Opened (fun _ _ _ => True) (or_introl (fun _ _ _ => I)) Selection).
 Qed.
 
 Definition registration_result
@@ -935,8 +993,6 @@ Definition registration_result
       | Thrown err => L = M' /\ exists r base,
           variable_return i init es z a tau own k K r base ty w sign parts d (Thrown err)
       end).
-
-
 Definition after_registration := registration_result (fun _ _ _ _ _ _ _ _ => True).
 Definition after_operand_registration i init es z a :=
-  registration_result (selection_outcome i init es z a) i init es z a.
+  registration_result (selected_cache i init es z a) i init es z a.
