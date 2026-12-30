@@ -141,12 +141,12 @@ Definition failed_lookup E n F L ret K M :=
     passage E price (ends (fun v => prepared_exit n (CReturn v)) F (State L d) answer)
       (ends (fun v => Leave (ret (CReturn v))) K (State M clock) result).
 
-Definition prepared_lookup a key L k w sign t E F ret K M :=
-  exists term ty n f ds limits G r St,
+Definition prepared_lookup a key L k w sign t E F ret K M r St :=
+  exists term ty n f ds limits G,
     k = cache_resume (prepared_env a term ty n f key) (prepared_exit n) /\
     NativeKernelLinear.builder_at L a ds limits G r St /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
-    failed_lookup E n F L ret K M.
+    root ty <> a /\ failed_lookup E n F L ret K M.
 
 Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in
@@ -167,7 +167,7 @@ Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r 
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
-      prepared_lookup a key L next w sign t (actual i) F ret K M).
+      prepared_lookup a key L next w sign t (actual i) F ret K M (Nat.pred r) St).
 Proof.
   intros * Ow Fit At Builder Links Reply Read Low (Width & Size & _) Bit.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
@@ -227,8 +227,8 @@ Proof.
   - right. eexists ((head ++ out) ++ events),picks,held,_,_,t,_,_.
     split;[exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Move)|].
     split;[exact Here|]. split;[exact Model|]. split;[exact Key|]. split;[exact Got|].
-    do 9 eexists. split;[reflexivity|]. split;[exact Model|]. split;[exact Normalized|].
-    split;[exact TypeRead|]. intros g answer Failed.
+    do 7 eexists. split;[reflexivity|]. split;[exact Model|]. split;[exact Normalized|].
+    split;[exact TypeRead|]. split;[change (S n <> a);lia|]. intros g answer Failed.
     destruct (decline_operand (actual i) refute a p n M q w sign K k g answer env places ret Reply Failed)
       as (price & clock & result & Later & Only & Exit).
     exists price,clock,result. split;[exact Later|]. split;[exact Only|].
@@ -279,7 +279,7 @@ Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G w sign
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
-      prepared_lookup a key L next w sign t (actual i) F ret K M)) \/
+      prepared_lookup a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) Linear.empty)) \/
   ((Nat.eqb w 1 && negb sign) = true /\
    at_truth i first own M n a k K ds limits G fuel_bound Linear.empty 1 0 0 0 2 0 3 0).
 Proof.
@@ -659,7 +659,7 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
      host_walk here events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
-      prepared_lookup a key L resume w s x (actual i) frames ret K M) \/
+      prepared_lookup a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) Linear.empty) \/
   (exists events picks out clock answer,
      let final := response_point (actual i) picks own out leave K answer 0 in
      host_walk here events final /\ client_at i final (picks,ends leave K (State M clock) answer) /\
@@ -711,8 +711,8 @@ Proof.
     + left. eexists (events ++ hist),picks,held,_,_,y,w,s,_,_.
       split;[exact (walks_together _ _ _ Move _ _ Walk)|]. split;[exact Linked|].
       split.
-      2: { split;[exact Valid|]. split;[exact Key|]. do 9 eexists.
-           split;[reflexivity|]. split;[exact End|]. split;[exact Normalized|]. split;[exact TypeRead|].
+      2: { split;[exact Valid|]. split;[exact Key|]. do 7 eexists.
+           split;[reflexivity|]. split;[exact End|]. split;[exact Normalized|]. split;[exact TypeRead|]. split;[exact Other|].
            intros g0 result Failed.
            destruct (Decline g0 result Failed) as (price & b & r & Large & Error & Only & Old).
            destruct (truth_declined (actual i) a M n q f lhs d rhs j source k K cb env places ret b r Reply Answer Error)
@@ -729,7 +729,7 @@ Definition first_operation i first own a ret K M :=
      host_walk first events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
-      (exists cell, prepared_lookup a key L resume w s x (actual i) frames ret (Automatic a::K) ((a,cell)::M))) \/
+      (exists cell, prepared_lookup a key L resume w s x (actual i) frames ret (Automatic a::K) ((a,cell)::M) (Nat.pred fuel_bound) Linear.empty)) \/
   (exists events picks out L n frames resume,
     let cmd := impossible_call a resume in let call := at_host i picks own out cmd frames in
     host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n)) /\

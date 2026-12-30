@@ -172,7 +172,8 @@ Qed.
 (* Classify a table reached by this invocation, before resuming the
    suspended execution of the checker. *)
 Definition after_reading i init es z a :=
-  (resumed_miss i init es z a /\ expression_started i init es z a) \/
+  (resumed_miss i init es z a /\ exists ty, root ty <> a /\
+    expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty) \/
   exists prefix entry suffix arm site picks own held F resume L n,
     let cmd := impossible_call a resume in let call := at_host i picks own held cmd F in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\
@@ -213,11 +214,11 @@ Proof.
     destruct Lookup as (pre & y & e & rest & EqRun & Run & After & AtLookup & Len).
     destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
       pre y e rest picks own out F next0 key w sign t L rho held mem cmd J ret (Automatic a::K) ((a,cl)::N)
-      (List.length prefix) EqRun Run After AtLookup Call Back Cache Valid Key Len Prepared) as [Done|Miss].
+      (List.length prefix) (Nat.pred fuel_bound) Linear.empty EqRun Run After AtLookup Call Back Cache Valid Key Len Prepared) as [Done|(ty & Away & Miss)].
     + rewrite End in Done. now left.
-    + right. destruct (polynomial_result _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|Read].
+    + right. destruct (polynomial_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|Read].
       * right. now exists cl.
-      * left. left. split;[|exact Read]. do 5 eexists. exact Miss.
+      * left. left. split;[do 8 eexists;exact Miss|exists ty;exact (conj Away Read)].
   - right. left. right.
     pose proof (walks_together _ _ _ Walk _ _ Move) as Both.
     assert (At : on_client x start) by (exists entry;now rewrite Here).

@@ -83,10 +83,10 @@ Proof.
     destruct Lookup as (pre & x & e & rest & EqRun & Run & After & AtLookup & Len0).
     destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
       pre x e rest picks own out F next0 key w sign t L rho held mem cmd J
-      ret (Automatic a::K) ((a,cl)::M) (List.length front)
-      EqRun Run After AtLookup Call Back Cache Valid Key Len0 Prepared) as [Done|Miss].
+      ret (Automatic a::K) ((a,cl)::M) (List.length front) (Nat.pred fuel_bound) Linear.empty
+      EqRun Run After AtLookup Call Back Cache Valid Key Len0 Prepared) as [Done|(ty & _ & Miss)].
     + rewrite End in Done. now left.
-    + right. split;[left;do 5 eexists;exact Miss|]. intro Quiet.
+    + right. split;[left;do 8 eexists;exact Miss|]. intro Quiet.
       rewrite (Quiet pre x e rest EqRun Run) in AtLookup. discriminate.
   - destruct (to_next_call _ _ _ Walk _ _ _ _ Tail On Call) as (pt & rest & Parts & Head & After & AtBegin).
     assert (At0 : on_client origin entry) by (exists st;now rewrite Here).
@@ -300,7 +300,8 @@ Theorem table_with_expression :
       row_origin i init n (fst r) cmd s \/
       (after_truth i init es z own h cmd /\
        (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
-         (resumed_miss i init es z a /\ expression_started i init es z a \/ reached_impossible i init es z a /\
+         (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
+           expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty) \/ reached_impossible i init es z a /\
            (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
