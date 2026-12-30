@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableFactorMiss.
+Print Assumptions NativeUnrTableFactorMiss.variables_in_builder
+  NativeUnrTableFactorMiss.full_in_run
+  NativeUnrTableFactorMiss.miss_in_run.

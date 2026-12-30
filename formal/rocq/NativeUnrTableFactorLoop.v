@@ -44,7 +44,7 @@ From CppL Require NativeUnrTablePathValue NativeUnrTablePathState
   NativeUnrTablePathCoverage NativeUnrTableRegistrationPhysical NativeKernelInterface.
 Local Opaque NativeUnrMarks.given_here NativeUnrMarks.table_here NativeUnrMarks.table_entry.
 
-From CppL Require Import NativeUnrTableBuildRead NativeUnrTableBuildBounded
+From CppL Require Import NativeUnrTableFactorMiss NativeUnrTableBuildRead NativeUnrTableBuildBounded
   NativeUnrTableBuildWrapTools NativeUnrTableBuildFactor NativeUnrTableBuildFactorCalls
   NativeUnrTableBuildFactorResult NativeUnrTableFactorLookup NativeUnrTablePathBound
   NativeUnrTableRegistrationTerms NativeUnrTableRangeSteps.
@@ -325,9 +325,10 @@ Qed.
 Definition loop_result i init es z state a own M n F w s poly term ty f key d :=
   field_write i init (List.length es) z a F_variables_ \/
   raised_to_caller i init es z a own M n F \/
-  (exists j g rows c remaining,
+  (rejected_at_limit i init es z a own M n F \/
+   exists j g rows c remaining,
      S j + remaining = List.length (fst poly) /\
-     missing_variable i init es z a own M n F w s poly j g rows term ty f key d
+     indexed_variable i init es z a own M n F w s poly j g rows term ty f key d
        (term_locations d (S j) remaining) c) \/
   (exists tau clock gen rows,
      let env := prepared_env a term ty n f key in
@@ -360,8 +361,12 @@ Proof.
     as [Raised|Lookup];[right;right;now left|].
   destruct (lookup_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own M n F w s poly j g rows term ty f key d tail c Frame Input Low Valid Poly Next Lookup)
-    as [Done|[Bad|[Raised|[Found|Miss]]]];[now left|right;now left|right;right;now left| |
-      right;right;right;left;exists j,g,rows,c,remaining;exact (conj Size Miss)].
+    as [Done|[Bad|[Raised|[Found|Miss]]]];
+    [now left|right;now left|right;right;now left| |].
+  2: { right;right;right;left.
+       destruct (miss_in_run i init es z a Ready Ow Fit Earlier Prior _ own M n F w s poly j g rows
+         term ty f key d tail c End Frame Input Low Next Miss) as [Full|Resume];[now left|].
+       right. exists j,g,rows,c,remaining. exact (conj Size Resume). }
   destruct Found as (tau & b & idx & fs & cf & Pos & Time & Index & Absent & Gather & Resume).
   destruct Next as (pre & data & site & tau0 & h & suffix & parts & factor & _ & _ & _ & _ & _ &
       _ & _ & _ & _ & ds0 & limits0 & G0 & St0 & ts0 & _ & _ & _ & _ & Sorted & _ & FitRows).
