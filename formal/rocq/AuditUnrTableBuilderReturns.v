@@ -14,7 +14,17 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.first_registration
   NativeUnrTableBuilderReturns.variable_leaf
   NativeUnrTableBuilderReturns.coefficient_immediate
+  NativeUnrTableBuilderReturns.first_write_model
   NativeUnrTableBuilderReturns.first_write_return
+  NativeUnrTableBuilderReturns.selection_forget
+  NativeUnrTableBuilderReturns.registration_at
   NativeUnrTableBuilderReturns.registration_with
   NativeUnrTableBuilderReturns.registration_in_run
+  NativeUnrTableBuilderReturns.paired_in_run
+  NativeUnrTableBuilderReturns.paired_selection
+  NativeUnrTableBuilderReturns.nested_debit
+  NativeUnrTableBuilderReturns.conversion_in_run
+  NativeUnrTableBuilderReturns.division_in_run
+  NativeUnrTableBuilderReturns.nested_in_run
+  NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.

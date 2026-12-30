@@ -999,27 +999,26 @@ Definition registered_cache i init es z a state own U n term ty f key d F w s po
     (fun N rho c r => value_released i init es z a own n F U rho N c r)
     i init es z state a own U n term ty f key d F w s poly amount.
 
-Lemma selection_registered : forall i init es z a,
+Lemma index_registered : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall tau own k K ty q n f idx b sf cv result yes no w s parts M T,
+  forall tau own k K ty n w s parts,
   framed_site i init es a n k K ty w s parts ->
-  after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at (raised_to_caller i init es z a) (delivered_progress i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_after_index (raised_to_caller i init es z a) (delivered_progress i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Selection.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site budget initial_heap tick0 res Selection.
   pose (access := fun poly count F d j addr U =>
     save_input a d j U w s /\ registered_factor a U /\ read_slot a w s poly count F addr U /\
     gathered_at a U w s poly 1 [(0,Linear.centered w (first_coefficient poly))]).
-  destruct (selected_progress _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
-    yes no w s parts M T rho held mem op J End (proj1 Site) (read_slot a w s) access
+  destruct (index_progress _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty n w s parts rho held mem op J End (proj1 Site) (read_slot a w s) access
     (or_intror (conj Site (fun _ _ _ _ _ _ _ _ _ Saved Reg Norm Step =>
-      conj Saved (conj Reg (conj Norm Step))))) Selection)
+      conj Saved (conj Reg (conj Norm Step))))) budget initial_heap tick0 res Selection)
     as [Done|Later];[now left|].
-  refine (written_or i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
+  refine (written_index i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
     rho held mem op J End Path access (raised_to_caller i init es z a) (delivered_progress i init es z (src held mem) a)
     (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
   { intros poly count F d j addr U (Input & _ & ((_ & Frame) & _) & _).
@@ -1065,6 +1064,25 @@ Proof.
     split;[exact Index|]. split;[exact ValidIndex|]. split;[exact Saved|].
     exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
       (value_frame_moved _ _ _ _ _ Frame Moved) Saved).
+Qed.
+
+Lemma selection_registered : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall tau own k K ty q n f idx b sf cv result yes no w s parts M T,
+  framed_site i init es a n k K ty w s parts ->
+  after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  cache_selection_at (raised_to_caller i init es z a) (delivered_progress i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site
+    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
+  2: { right. now left. }
+  destruct (index_registered _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+    tau own k K ty n w s parts Site r base c res Returned)
+    as [Done|Later];[now left|right;now right].
 Qed.
 
 Definition after_wrap_registration i init es z state a :=

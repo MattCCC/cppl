@@ -7,15 +7,21 @@ Print Assumptions NativeUnrTableFactorReturn.direct_path
   NativeUnrTableFactorReturn.factor_in_caller
   NativeUnrTableFactorReturn.return_to_factor
   NativeUnrTableFactorReturn.index_exit_in_run
+  NativeUnrTableFactorReturn.factor_selected_at
   NativeUnrTableFactorReturn.factor_selected
   NativeUnrTableFactorReturn.level_field
+  NativeUnrTableFactorReturn.selection_return_at
   NativeUnrTableFactorReturn.selection_return
+  NativeUnrTableFactorReturn.selected_in_run_at
   NativeUnrTableFactorReturn.selected_in_run
+  NativeUnrTableFactorReturn.model_at_index
+  NativeUnrTableFactorReturn.first_index_kept
   NativeUnrTableFactorReturn.registration_unwind
   NativeUnrTableFactorReturn.coefficient_now
   NativeUnrTableFactorReturn.factor_tail
   NativeUnrTableFactorReturn.coefficient_resume
   NativeUnrTableFactorReturn.paid_in_run
+  NativeUnrTableFactorReturn.index_progress
   NativeUnrTableFactorReturn.selected_progress
   NativeUnrTableFactorReturn.selected_from
   NativeUnrTableFactorReturn.selected_operand.

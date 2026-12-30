@@ -37,6 +37,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.progress_or
   NativeUnrTableFactorSave.progress_from
   NativeUnrTableFactorSave.first_progress
+  NativeUnrTableFactorSave.written_index
   NativeUnrTableFactorSave.written_or
   NativeUnrTableFactorSave.written_progress
   NativeUnrTableFactorSave.written_centered_at

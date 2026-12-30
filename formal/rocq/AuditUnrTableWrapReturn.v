@@ -18,4 +18,5 @@ Print Assumptions NativeUnrTableWrapReturn.return_in_run
   NativeUnrTableWrapReturn.scan_exit
   NativeUnrTableWrapReturn.finite_to_caller
   NativeUnrTableWrapReturn.loop_to_caller
+  NativeUnrTableWrapReturn.index_registered
   NativeUnrTableWrapReturn.selection_registered.

@@ -1275,8 +1275,7 @@ Definition cache_payment_with := cache_payment_by (fun _ _ _ _ _ _ _ _ _ => True
 Definition cache_payment i init es z state a :=
   cache_payment_with i init es z state a (wrap_item i init es z a).
 
-Definition cache_selection_at escape finish i init es z state a wrap tau own k K ty w s parts :=
-  branch w s parts <> Direct \/
+Definition cache_after_index escape finish i init es z state a wrap tau own k K ty w s parts :=
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
     let route := first_route poly d in
@@ -1285,6 +1284,8 @@ Definition cache_selection_at escape finish i init es z state a wrap tau own k K
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
     cache_payment_at escape finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route.
+Definition cache_selection_at escape finish i init es z state a wrap tau own k K ty w s parts :=
+  branch w s parts <> Direct \/ cache_after_index escape finish i init es z state a wrap tau own k K ty w s parts.
 
 Definition cache_selection_by finish i init es z :=
   cache_selection_at (scalar_raised i init es z) finish i init es z.
@@ -1646,7 +1647,7 @@ Proof.
     (fun _ _ _ _ _ _ _ => True) (fun _ _ => I)).
 Qed.
 
-Lemma written_or : forall i init es z a,
+Lemma written_index : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall tau own k K ty w s parts rho held mem op J,
@@ -1667,19 +1668,18 @@ Lemma written_or : forall i init es z a,
      wrap_item i init es z a own U n term ty f key d F w s poly amount ->
      row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
        wrap own U n term ty f key d F w s poly amount) ->
-  selection_by access i init es z a tau own k K ty w s parts ->
+  index_selection access i init es z a tau own k K ty w s parts ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at escape finish i init es z (src held mem) a wrap tau own k K ty w s parts.
+  cache_after_index escape finish i init es z (src held mem) a wrap tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path access escape finish wrap InputOf Release Complete Resume
-    [Other|(term & n & f & key & d & M & cf & ms & v & F & U & b &
-    Stack & Callback & Low & Away & Typed & Valid & Poly & Move & Done)].
-  { right. now left. }
+    (term & n & f & key & d & M & cf & ms & v & F & U & b &
+    Stack & Callback & Low & Away & Typed & Valid & Poly & Move & Done).
   set (poly := ((parts,cf)::ms,v)) in *.
   set (route := first_route poly d) in *.
   enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
     cache_payment_at escape finish i init es z (src held mem) a wrap tau own U n term ty f key d F w s poly b cf route).
-  { destruct Later as [Now|After];[now left|right;right].
+  { destruct Later as [Now|After];[now left|right].
     exists term,n,f,key,d,M,cf,ms,v,F,U,b.
     exact (conj Stack (conj Callback (conj Low (conj Away (conj Typed (conj Valid (conj Poly (conj Move After)))))))). }
   destruct Done as [[Grant [Early|[Debt|(
@@ -1715,6 +1715,38 @@ Proof.
     destruct (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide (ex_intro _ cf eq_refl) Item)
       as [Now|After];[now left|right;intros;now right].
   - right. now right.
+Qed.
+
+Lemma written_or : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall tau own k K ty w s parts rho held mem op J,
+  calling (snd z) = Some (at_host i rho held mem op J) -> declaration_path i init es z (src held mem) a ->
+  forall (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) escape finish wrap,
+  (forall poly n F d j f U, access poly n F d j f U -> save_input a d j U w s) ->
+  (forall poly n F d j f U, access poly n F d j f U -> scalar_raised i init es z own U n F -> escape own U n F) ->
+  (forall picks U n term f key d F poly route clock amount, access poly n F d key f U ->
+     a < d -> root ty <> a -> fetch U ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true ->
+     NativeKernelLinear.polynomial_fits w s poly ->
+     route = first_route poly d -> amount = operand_amount route w (first_coefficient poly) ->
+     cache_exit i init es z (src held mem) picks own U n a term ty f key d F w s poly route clock amount ->
+     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+     finish own U n F w poly route clock amount) ->
+  (forall U n term f key d F poly amount, access poly n F d key f U -> a < d -> root ty <> a ->
+     fetch U ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
+     fits_wide amount -> (exists cf, amount = Linear.centered w cf) ->
+     wrap_item i init es z a own U n term ty f key d F w s poly amount ->
+     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+       wrap own U n term ty f key d F w s poly amount) ->
+  selection_by access i init es z a tau own k K ty w s parts ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  cache_selection_at escape finish i init es z (src held mem) a wrap tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path access escape finish wrap InputOf Release Complete Resume
+    [Other|After];[right;now left|].
+  destruct (written_index _ _ _ _ _ Ready Ow Fit Earlier Prior tau own k K ty w s parts rho held mem op J
+    End Path access escape finish wrap InputOf Release Complete Resume After)
+    as [Done|Later];[now left|right;now right].
 Qed.
 
 Lemma written_progress : forall i init es z a,
