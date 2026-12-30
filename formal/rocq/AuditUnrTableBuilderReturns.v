@@ -30,5 +30,16 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.operand_in_run
   NativeUnrTableBuilderReturns.failed_index
   NativeUnrTableBuilderReturns.selection_caller
+  NativeUnrTableBuilderReturns.first_division_map
+  NativeUnrTableBuilderReturns.first_division_link
+  NativeUnrTableBuilderReturns.argument_in_run
+  NativeUnrTableBuilderReturns.quotient_in_run
+  NativeUnrTableBuilderReturns.division_site_at
+  NativeUnrTableBuilderReturns.fresh_division
+  NativeUnrTableBuilderReturns.first_division_put
+  NativeUnrTableBuilderReturns.advance_posted
+  NativeUnrTableBuilderReturns.division_origin
+  NativeUnrTableBuilderReturns.division_insertion
+  NativeUnrTableBuilderReturns.division_operand_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
