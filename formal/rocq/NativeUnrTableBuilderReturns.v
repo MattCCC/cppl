@@ -408,7 +408,7 @@ Definition variable_miss i init es z a :=
     Syntax.int_ty_ok w s = true /\
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
-      factor_frame a M n f w s parts r) /\
+      factor_frame a M n f w s parts r ty k K) /\
     reads_from i init a (List.length prefix).
 
 Lemma variable_find_in_run : forall i init es z a,
@@ -758,55 +758,6 @@ Proof.
 Qed.
 From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableFactorReturn.
 Import NativeUnrTableLiteralReturn.
-Definition after_registration i init es z a :=
-  (exists pre data tail site tau own h K k n f idx M P w sign key err d,
-    let J := Automatic idx :: Automatic f :: division_stack n k K in
-    let at_error := (actual i, (tau,NativeUnrBufferHost.PUnwound err J own h)) in
-    let x := (data,(A.outside false site at_error,0)) in
-    es = pre ++ tail /\ runs (initial i init) pre x /\ runs x tail z /\
-    client_at i at_error (tau,Unwound err J (State P d)) /\
-    fetch M (at_cell f) = Some (enc_typed w sign key) /\
-    (P = new_local M idx [] \/
-     assign true (new_local M idx []) (variables_at a) (appended [] (variable_fields w sign key)) = Some P)) \/
-  (exists pre data e rest site picks own mem b N test ok bad result yes no fields
-      K k n f idx M ty q w sign parts,
-    let arg := borrowed ty q in let u := Normalize.rfactors w sign parts in
-    let cv := conversion_branch test ok bad in
-    let tail := SSeq (division_selection cv result yes no) SSkip in
-    let after := after_variables a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive)
-      ty q variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) in
-    let M' := (b,Cell 0 (enc_of_term u)) :: N in
-    let cmd := vars_call a (at_cell idx) (at_cell f) after in
-    let J := Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
-    let target := at_host i picks own mem cmd J in
-    let x := (data,(A.outside false site target,0)) in
-    es = pre ++ e :: rest /\ runs (initial i init) pre x /\ runs x (e :: rest) z /\
-    client_at i target (picks,Running cmd J (State M' (S b))) /\
-    kernel_function 443 = Some (variable_method (SSeq find_stmt
-      (index_code (SSeq (division_selection cv result yes no) final_index)))) /\
-    assign true (new_local M idx []) (variables_at a) (appended [] (variable_fields w sign u)) = Some N /\
-    a < f /\ f < idx /\ idx < b /\ NativeKernelLinearValues.key_fits (w,sign,u) /\
-    fetch M' (at_cell a) = Some (VObj C_Builder fields) /\
-    fetch M' (at_cell f) = Some (enc_typed w sign u) /\ fetch M' (at_cell idx) = Some (V_index 0) /\
-    fetch M' (vars a) = Some (map_value T_variables []) /\
-    reads_from i init a (List.length pre) /\
-    exists fs y post out tau saved L d answer,
-      let returned := (tau, ends (fun _ => after) J (State L d) answer) in
-      let back := response_point (actual i) tau own saved (fun _ => after) J answer 0 in
-      e::rest = fs ++ post /\ runs x fs y /\ runs y post z /\
-      snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
-      client_at i back returned /\ S b <= d /\
-      NativeUnrTableRegistrationFlow.recorded a f Leaf (enc_typed w sign u) 0 M' L /\
-      match answer with
-      | Normal _ => fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)]) /\
-          (pending_expression i init es z \/
-           let next := with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
-               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
-           past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\
-           registered_limit i init es z a tau own J L d w ty next /\
-           after_selection i init es z a tau own k K ty q n f idx b d cv result yes no w sign parts M L)
-      | Thrown _ => L = M'
-      end).
 
 Lemma registration_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -835,7 +786,13 @@ Proof.
       (Normalize.rfactors w sign parts),err,d.
     split;[now rewrite Cut,Parts,app_assoc|].
     split;[exact (routed_join _ _ _ _ _ Start Skip)|].
-    exact (conj Remaining (conj Raised (conj Key Change))).
+    split;[exact Remaining|]. split;[exact Raised|]. split;[exact Key|]. split;[exact Change|].
+    destruct (registration_unwind i init es z a rho held k J ty n f (S c) w sign parts M budget L d err
+      p _ End FactorFrame ltac:(lia) Change) as [base Back].
+    + eexists (prefix ++ trail),_,rest,out,entry.
+      split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Start Skip)|].
+      exact (conj Remaining (conj eq_refl Raised)).
+    + exists ty,parts,budget,base. exact (conj eq_refl Back).
   - destruct (client_prefix _ _ _ Way data out suffix z p Rem End)
       as (final & rest & Parts & Skip & Remaining).
     pose proof (routed_join _ _ _ _ _ Start Skip) as Reach.
@@ -868,9 +825,20 @@ Proof.
            | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty /\ root ty <> a /\
                registered_limit i init es z a tau1 held F T d w ty next /\
                after_selection i init es z a tau1 held k J ty q n f (S c) loc d cv result yes no w sign parts M T
-           | Thrown _ => T = L
+           | Thrown err => T = L /\ exists r base,
+               variable_return i init es z a tau1 held k J r base ty w sign parts d (Thrown err)
            end).
-         { destruct answer as [v|err];[|right;exact Changed].
+         { destruct answer as [v|err].
+           2: { right. split;[exact Changed|]. exists budget.
+                refine (registration_unwind i init es z a tau1 held k J ty n f (S c) w sign parts M
+                  budget N d err p _ End FactorFrame ltac:(lia) (or_intror Put) _).
+                refine (advance_result i init es z tau1 held (fun _ => after) F T d (Thrown err)
+                  Return _ (State N d) (Thrown err) [] p End _ _).
+                - exists ((prefix ++ trail) ++ fs),y,post,out1,saved.
+                  split;[now rewrite Cut,Parts,Back,!app_assoc|].
+                  split;[exact (routed_join _ _ _ _ _ Reach Steps)|].
+                  exact (conj Post (conj ReturnAt EndAt)).
+                - rewrite Changed. apply pass_drop. apply resting. }
            destruct (registered_type M N T a f c loc (Cell 0 (enc_of_term key)) _ ty w sign key fields
              (running_below _ _ _ _ _ _ _ _ At) Bound Typed Apart TKey Put Update
              (running_below _ _ _ _ _ _ _ _ Live) Builder Get) as (Below & (built & Build) & Ty).
@@ -906,7 +874,7 @@ Proof.
          exists fs,y,post,out1,tau1,saved,T,d,answer.
          split;[exact Back|]. split;[exact Steps|]. split;[exact Post|]. split;[exact ReturnAt|].
          split;[exact Save|]. split;[exact EndAt|]. split;[exact Time|]. split;[exact Update|].
-         destruct answer;[exact (conj Changed Later)|exact Changed]. }
+         destruct answer;[exact (conj Changed Later)|exact Later]. }
     rewrite app_nil_r in Parts. rewrite Parts in Cut. rewrite <- Cut in Read.
     assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p)
       by (intros x Run; inversion Run;subst;exact End).
