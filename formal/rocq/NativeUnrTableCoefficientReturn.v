@@ -26,20 +26,31 @@ Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSour
 Local Abbreviation runs := (walk NativeUnrTableRouting.point event NativeUnrTableRouting.stepP).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
 
+
+Lemma prior_rows : forall R M c D f idx arg k ps,
+  linked R M c D (Invoke 137 [RLoc (terms f);RLoc idx;arg] k) ->
+  fetch M (terms f) = Some (map_value T_terms (enc_terms ps)) ->
+  exists slot tag t, addresses R (terms f) = Some slot /\ table_in D slot tag t /\ rows t = enc_terms ps.
+Proof.
+  intros * Link Stored.
+  inversion Link;subst.
+  match goal with At : map_at _ (rows ?t) _ _ _ |- _ =>
+    pose proof (map_fetch _ _ _ _ _ At) as Get;
+    cbn [memory] in Get; rewrite Stored in Get; unfold map_value in Get;
+    injection Get as _ _ _ Same; do 3 eexists;split;[eassumption|];split;[eassumption|now symmetry]
+  end.
+Qed.
+
 Lemma coefficient_leaf : forall R M c D f idx arg k,
   NativeUnrTableReceivers.linked R M c D (Invoke 137 [RLoc (terms f);RLoc idx;arg] k) ->
   fetch M (terms f) = Some (map_value T_terms []) ->
   exists slot tag, addresses R (terms f) = Some slot /\ table_in D slot tag Leaf.
 Proof.
   intros * Link Empty.
-  inversion Link;subst.
-  match goal with At : map_at _ (rows ?t) _ _ _ |- _ =>
-    pose proof (map_fetch _ _ _ _ _ At) as Get;
-    cbn [memory] in Get; rewrite Empty in Get; unfold map_value in Get;
-    injection Get as _ _ _ Zero; destruct t
-  end.
-  - do 2 eexists. split;eassumption.
-  - cbn [rows] in Zero. destruct (rows t1);discriminate.
+  destruct (prior_rows _ _ _ _ _ _ _ _ [] Link Empty) as (slot & tag & t & Addr & Stored & Rows).
+  exists slot,tag. split;[exact Addr|]. destruct t.
+  - exact Stored.
+  - cbn [rows] in Rows. destruct (rows t1);discriminate.
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).

@@ -12,4 +12,8 @@ Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.one_advance
   NativeUnrTableScaleReturn.advance_bound
   NativeUnrTableScaleReturn.coefficient_history
-  NativeUnrTableScaleReturn.product_resumed.
+  NativeUnrTableScaleReturn.product_resumed
+  NativeUnrTableScaleReturn.other_terms
+  NativeUnrTableScaleReturn.append_link
+  NativeUnrTableScaleReturn.appended_rows
+  NativeUnrTableScaleReturn.posted_product.
