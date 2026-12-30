@@ -41,7 +41,7 @@ Local Abbreviation admitted := NativeKernelLinearSystem.admitted.
 
 Definition test_fact pc ps p pl := Invoke 464 [RLoc pc;RVal ps;RLoc p;RLoc pl].
 
-Lemma admission_invoked : forall i sigma own h k K M n pc ps p pl ds limits G P,
+Lemma admission_client : forall i sigma own h k K M n pc ps p pl ds limits G P,
   let c := test_fact pc ps p pl k in let site := (sigma,Running c K (State M n)) in
   let first := at_host i sigma own h c K in let pi := table_reply i (actual_plan i) in
   owed i -> fit (environment i) -> client_at i first site ->
@@ -51,7 +51,7 @@ Lemma admission_invoked : forall i sigma own h k K M n pc ps p pl ds limits G P,
   exists es tau held d result,
     let target := (tau,ends k K (State M d) result) in
     let final := response_point (actual i) tau own held k K result 0 in
-    followed first es final /\ through_call i site pi es target /\ client_at i final target /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first es final /\ through_call i site pi es target /\ client_at i final target /\
     charged (actual i) result (requests es) /\ n <= d /\
     match result with
     | Normal v => (v = accepted VUnit /\ admitted P) \/ (exists err, v = rejected err /\ core_error err)
@@ -83,8 +83,32 @@ Proof.
   all: destruct (client_route _ _ _ _ (proj1 Path) Ow Fit Safe I own h At)
     as (held & Steps & _ & Seen).
   all: exists (Action Control::fs),tau,held,d,result.
-  all: split;[exists (Action Control::fs);exact (conj (physical_client _ _ _ Steps) eq_refl)|].
+  all: split;[exact Steps|].
   all: exact (conj Path (conj Seen (conj Paid (conj Later Good)))).
+Qed.
+
+Lemma admission_invoked : forall i sigma own h k K M n pc ps p pl ds limits G P,
+  let c := test_fact pc ps p pl k in let site := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in let pi := table_reply i (actual_plan i) in
+  owed i -> fit (environment i) -> client_at i first site ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.span_argument M (RVal ps) G ->
+  fetch M p = Some (enc_of_prop P) -> NativeKernelTrees.prop_fits P ->
+  limits_at M (RLoc pl) limits ->
+  exists es tau held d result,
+    let target := (tau,ends k K (State M d) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    followed first es final /\ through_call i site pi es target /\ client_at i final target /\
+    charged (actual i) result (requests es) /\ n <= d /\
+    match result with
+    | Normal v => (v = accepted VUnit /\ admitted P) \/ (exists err, v = rejected err /\ core_error err)
+    | Thrown e => NativeCxxLogic.only_allocation e
+    end.
+Proof.
+  intros * Ow Fit At Context Locals Input Size Limits.
+  destruct (admission_client i sigma own h k K M n pc ps p pl ds limits G P
+    Ow Fit At Context Locals Input Size Limits) as (es & tau & held & d & result & Steps & Good).
+  exists es,tau,held,d,result. split;[|exact Good].
+  exists es. exact (conj (physical_client _ _ _ Steps) eq_refl).
 Qed.
 
 Definition gate_loop := Eval vm_compute in match kernel_function 465 with
@@ -191,6 +215,126 @@ Definition at_test i origin first own K M c next :=
     c < n /\ copy_walk (actual i) first pre here /\
     through_call i origin (table_reply i (actual_plan i)) pre site /\ client_at i here site.
 
+(* The admission checks use only ordinary client steps. Retain the
+   client interval so the routed host can find the real declaration. *)
+Local Abbreviation client_path := (walk NativeUnrBufferEndpoint.point event non_table_step).
+Definition test_from anchor i origin first own K M c next :=
+  exists pre sigma h n,
+    let site := (sigma,Running next K (State M n)) in let here := at_host i sigma own h next K in
+    c < n /\ copy_walk (actual i) first pre here /\
+    through_call i origin (table_reply i (actual_plan i)) pre site /\ client_at i here site /\
+    exists es, client_path anchor es here.
+
+Definition exit_before_builder anchor i origin first own ret K M a ds limits G Fs P :=
+  exists plan full picks held d answer,
+    let k := fun v => ret (CReturn v) in
+    let final := response_point (actual i) picks own held k K answer 0 in
+    let target := (picks,ends k K (State M d) answer) in
+    copy_walk (actual i) first full final /\ through_call i origin (table_reply i plan) full target /\
+    client_at i final target /\ charged (actual i) answer (requests full) /\ a < d /\
+    system_result ds limits G Fs P answer /\ exists es, client_path anchor es final.
+
+Lemma tested_exit : forall x i origin first own ret K M a ds limits G Fs P,
+  exit_before_builder x i origin first own ret K M a ds limits G Fs P ->
+  builder_exit i origin first own ret K M a ds limits G Fs P.
+Proof.
+  intros * (plan & full & picks & held & d & answer & Copy & Run & At & Paid & Later & Good & _).
+  exists plan,full,picks,held,d,answer. exact (conj Copy (conj Run (conj At (conj Paid (conj Later Good))))).
+Qed.
+
+Lemma test_here : forall i origin first own K M c next,
+  at_test i origin first own K M c next -> exists anchor, test_from anchor i origin first own K M c next.
+Proof.
+  intros * (pre & sigma & h & n & Early & Copy & Run & At).
+  exists (at_host i sigma own h next K),pre,sigma,h,n.
+  exact (conj Early (conj Copy (conj Run (conj At (ex_intro _ [] (Stay _ _ _ _)))))).
+Qed.
+
+Lemma test_site : forall anchor i origin first own K M c next,
+  test_from anchor i origin first own K M c next -> at_test i origin first own K M c next.
+Proof.
+  intros * (pre & sigma & h & n & Early & Copy & Run & At & _).
+  exists pre,sigma,h,n. exact (conj Early (conj Copy (conj Run At))).
+Qed.
+
+Lemma step_before_builder : forall anchor i origin first own ret K M c cmd next pc ps pl ds limits G Fs P p Q span,
+  owed i -> fit (environment i) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.locals_span M ps G ->
+  fetch M ps = Some span -> limits_at M (RLoc pl) limits ->
+  fetch M p = Some (enc_of_prop Q) -> NativeKernelTrees.prop_fits Q ->
+  test_from anchor i origin first own K M c cmd ->
+  (forall n, (admitted Q /\ passage (actual i) [] (Running cmd K (State M n)) (Running next K (State M n))) \/
+    exists k, passage (actual i) [] (Running cmd K (State M n))
+      (Running (test_fact pc span p pl k) K (State M n)) /\ admission_answer next ret k) ->
+  exit_before_builder anchor i origin first own ret K M c ds limits G Fs P \/
+  (admitted Q /\ test_from anchor i origin first own K M c next).
+Proof.
+  intros * Ow Fit Context Locals Span Limits Read Size (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before)
+    Source.
+  set (base := actual_plan i).
+  destruct (Source n) as [(Valid & Skip)|(k & Text & Yes & No)].
+  { right. split;[exact Valid|].
+    destruct (client_progress i origin pre base sigma own h cmd K M n (fun _ => next) K (State M n)
+      (Normal (RVal VUnit)) [] Begin Here Skip) as (es & out & live & Cost & Price & Move & Done & Ready).
+    exists (pre ++ es),sigma,live,n. split;[exact Early|].
+    split;[|exact (conj Done (conj Ready (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move))))].
+    eapply copy_join;[exact Copy|]. apply followed_copy. exists out.
+    exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
+  set (ask := test_fact pc span p pl k).
+  destruct (client_progress i origin pre base sigma own h cmd K M n (fun _ => ask) K (State M n)
+    (Normal (RVal VUnit)) [] Begin Here Text)
+    as (es & out & live & Cost & Price & Move & Done & Ready).
+  assert (Argument : NativeKernelLinearSystem.span_argument M (RVal span) G).
+  { destruct Locals as (q & b & t & before & tail & Get & Rest).
+    rewrite Span in Get. injection Get as ->. exists q,b,t,before,tail. now split. }
+  destruct (admission_client i sigma own live k K M n pc span p pl ds limits G Q
+    Ow Fit Ready Context Argument Read Size Limits)
+    as (qs & tau & held & d & result & Walk & Path & Seen & Paid & Later & Good).
+  pose proof (NativeUnrTableArguments.walks_together _ _ _
+    (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move) _ _ Walk) as Walked.
+  set (history := (pre ++ es) ++ qs).
+  assert (All : copy_walk (actual i) first history (response_point (actual i) tau own held k K result 0)).
+  { eapply copy_join;[|apply followed_copy;exists qs;exact (conj (physical_client _ _ _ Walk) eq_refl)]. eapply copy_join;[exact Copy|].
+    apply followed_copy. exists out. exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
+  assert (Full : through_call i origin (table_reply i base) history (tau,ends k K (State M d) result)).
+  { apply keep_course;[eapply course_app;[exact (proj1 Done)|exact (proj1 Path)]|].
+    destruct result;intros [Lost|Lost];discriminate Lost. }
+  set (exit := fun w => ret (CReturn w)).
+  destruct result as [v|e].
+  2: { left. exists base,history,tau,held,d,(Thrown e).
+    split;[exact All|]. split;[exact Full|]. split;[exact Seen|].
+    split;[|split;[lia|exact (conj Good (ex_intro _ _ Walked))]]. intros err Eq Failure.
+    destruct (Paid err Eq Failure) as (op & j & ns & Present & Serve).
+    exists op,j,ns. split;[|exact Serve].
+    unfold history,requests. rewrite flat_map_app. apply in_or_app. now right. }
+  destruct Good as [(-> & Ok)|(err & -> & Error)].
+  - right. split;[exact Ok|].
+    destruct (response_progress i origin history base tau own held k K M d (Normal (accepted VUnit))
+      (fun _ => next) K (State M (S d)) (Normal (RVal VUnit)) [] Full Seen (Yes _ _ _ _))
+      as (tail & events & entry & Free & Charge & Steps & End & Now).
+    exists (history ++ tail),tau,entry,(S d). split;[lia|].
+    split;[|exact (conj End (conj Now (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps))))].
+    eapply copy_join;[exact All|]. apply followed_copy.
+    exists events. exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).
+  - left. set (f := after err (S d)). set (answer := translation_failure (actual i) d err).
+    destruct (response_progress i origin history base tau own held k K M d (Normal (rejected err))
+      exit K (State M f) answer (copy_request err (S d)) Full Seen (No _ _ _ _ _ Error))
+      as (tail & events & entry & Free & Charge & Steps & End & Now).
+    exists base,(history ++ tail),tau,entry,f,answer.
+    split.
+    + eapply copy_join;[exact All|]. apply followed_copy. exists events.
+      exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).
+    + split;[exact End|]. split;[exact Now|].
+      assert (Time : c < f) by (unfold f,after;destruct (owns_storage err);lia).
+      unfold answer,translation_failure in Steps |- *.
+      destruct (refusal (actual i) err (S d)) eqn:Serve.
+      * destruct (copied_error_charge _ history _ _ _ _ Serve Free) as (Charge' & Only).
+        exact (conj Charge' (conj Time (conj Only (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps))))).
+      * split;[intros e Bad;discriminate Bad|]. split;[exact Time|].
+        split;[right;exists err;now split|].
+        exact (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps)).
+Qed.
+
 Lemma admission_step : forall i origin first own ret K M c cmd next pc ps pl ds limits G Fs P p Q span,
   owed i -> fit (environment i) ->
   NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.locals_span M ps G ->
@@ -203,64 +347,12 @@ Lemma admission_step : forall i origin first own ret K M c cmd next pc ps pl ds 
   builder_exit i origin first own ret K M c ds limits G Fs P \/
   (admitted Q /\ at_test i origin first own K M c next).
 Proof.
-  intros * Ow Fit Context Locals Span Limits Read Size (pre & sigma & h & n & Early & Copy & Begin & Here)
-    Source.
-  set (base := actual_plan i).
-  destruct (Source n) as [(Valid & Skip)|(k & Text & Yes & No)].
-  { right. split;[exact Valid|].
-    destruct (client_progress i origin pre base sigma own h cmd K M n (fun _ => next) K (State M n)
-      (Normal (RVal VUnit)) [] Begin Here Skip) as (es & out & live & Cost & Price & Move & Done & Ready).
-    exists (pre ++ es),sigma,live,n. split;[exact Early|]. split;[|exact (conj Done Ready)].
-    eapply copy_join;[exact Copy|]. apply followed_copy. exists out.
-    exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
-  set (ask := test_fact pc span p pl k).
-  destruct (client_progress i origin pre base sigma own h cmd K M n (fun _ => ask) K (State M n)
-    (Normal (RVal VUnit)) [] Begin Here Text)
-    as (es & out & live & Cost & Price & Move & Done & Ready).
-  assert (Argument : NativeKernelLinearSystem.span_argument M (RVal span) G).
-  { destruct Locals as (q & b & t & before & tail & Get & Rest).
-    rewrite Span in Get. injection Get as ->. exists q,b,t,before,tail. now split. }
-  destruct (admission_invoked i sigma own live k K M n pc span p pl ds limits G Q
-    Ow Fit Ready Context Argument Read Size Limits)
-    as (qs & tau & held & d & result & Walk & Path & Seen & Paid & Later & Good).
-  set (history := (pre ++ es) ++ qs).
-  assert (All : copy_walk (actual i) first history (response_point (actual i) tau own held k K result 0)).
-  { eapply copy_join;[|apply followed_copy;exact Walk]. eapply copy_join;[exact Copy|].
-    apply followed_copy. exists out. exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
-  assert (Full : through_call i origin (table_reply i base) history (tau,ends k K (State M d) result)).
-  { apply keep_course;[eapply course_app;[exact (proj1 Done)|exact (proj1 Path)]|].
-    destruct result;intros [Lost|Lost];discriminate Lost. }
-  set (exit := fun w => ret (CReturn w)).
-  destruct result as [v|e].
-  2: { left. exists base,history,tau,held,d,(Thrown e).
-    split;[exact All|]. split;[exact Full|]. split;[exact Seen|].
-    split;[|split;[lia|exact Good]]. intros err Eq Failure.
-    destruct (Paid err Eq Failure) as (op & j & ns & Present & Serve).
-    exists op,j,ns. split;[|exact Serve].
-    unfold history,requests. rewrite flat_map_app. apply in_or_app. now right. }
-  destruct Good as [(-> & Ok)|(err & -> & Error)].
-  - right. split;[exact Ok|].
-    destruct (response_progress i origin history base tau own held k K M d (Normal (accepted VUnit))
-      (fun _ => next) K (State M (S d)) (Normal (RVal VUnit)) [] Full Seen (Yes _ _ _ _))
-      as (tail & events & entry & Free & Charge & Steps & End & Now).
-    exists (history ++ tail),tau,entry,(S d). split;[lia|].
-    split;[|exact (conj End Now)]. eapply copy_join;[exact All|]. apply followed_copy.
-    exists events. exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).
-  - left. set (f := after err (S d)). set (answer := translation_failure (actual i) d err).
-    destruct (response_progress i origin history base tau own held k K M d (Normal (rejected err))
-      exit K (State M f) answer (copy_request err (S d)) Full Seen (No _ _ _ _ _ Error))
-      as (tail & events & entry & Free & Charge & Steps & End & Now).
-    exists base,(history ++ tail),tau,entry,f,answer.
-    split.
-    + eapply copy_join;[exact All|]. apply followed_copy. exists events.
-      exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).
-    + split;[exact End|]. split;[exact Now|].
-      assert (Time : c < f) by (unfold f,after;destruct (owns_storage err);lia).
-      unfold answer,translation_failure. destruct (refusal (actual i) err (S d)) eqn:Serve.
-      * destruct (copied_error_charge _ history _ _ _ _ Serve Free) as (Charge' & Only).
-        exact (conj Charge' (conj Time Only)).
-      * split;[intros e Bad;discriminate Bad|]. split;[exact Time|].
-        right. exists err. now split.
+  intros * Ow Fit Context Locals Span Limits Read Size At Source.
+  destruct (test_here _ _ _ _ _ _ _ _ At) as (anchor & Start).
+  destruct (step_before_builder anchor i origin first own ret K M c cmd next pc ps pl ds limits G Fs P p Q span
+    Ow Fit Context Locals Span Limits Read Size Start Source) as [Bad|[Ok Next]].
+  - left. exact (tested_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad).
+  - right. exact (conj Ok (test_site _ _ _ _ _ _ _ _ _ Next)).
 Qed.
 
 Definition enter_tests pc pl ps goal facts :=
@@ -268,7 +360,7 @@ Definition enter_tests pc pl ps goal facts :=
     NativeUnrRun.kernel_marks NativeUnrTableBuilder.builder_scope arithmetic_kind None
     (builder_env pc pl ps goal facts) gate_loop (fun _ => done CNext).
 
-Lemma admission_loop : forall i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+Lemma tests_before_builder : forall anchor i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
     sp before rest v t q offset,
   owed i -> fit (environment i) ->
   NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.locals_span M ps G ->
@@ -278,12 +370,12 @@ Lemma admission_loop : forall i origin first own ret K M c pc ps pl facts goal d
   NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> every NativeKernelTrees.prop_fits Fs ->
-  at_test i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
-  builder_exit i origin first own ret K M c ds limits G Fs P \/
-  (every admitted Fs /\ admitted P /\ at_test i origin first own K M c (launch_builder pc pl ps goal facts ret)).
+  test_from anchor i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
+  exit_before_builder anchor i origin first own ret K M c ds limits G Fs P \/
+  (every admitted Fs /\ admitted P /\ test_from anchor i origin first own K M c (launch_builder pc pl ps goal facts ret)).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes
-    (pre & sigma & h & n & Early & Copy & Begin & Here).
+    (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before).
   set (env := builder_env pc pl ps goal facts).
   set (base := actual_plan i).
   destruct (fact_addresses (actual i) K M n sp before (map enc_of_prop Fs) rest v t
@@ -302,8 +394,9 @@ Proof.
   destruct (client_progress i origin pre base sigma own h _ K M n (fun _ => testing env places ret)
     K (State M n) (Normal (RVal VUnit)) [] Begin Here ToList)
     as (es & out & live & Cost & Price & Move & Done & Ready).
-  assert (Start : at_test i origin first own K M c (testing env places ret)).
-  { exists (pre ++ es),sigma,live,n. split;[exact Early|]. split;[|exact (conj Done Ready)].
+  assert (Start : test_from anchor i origin first own K M c (testing env places ret)).
+  { exists (pre ++ es),sigma,live,n. split;[exact Early|].
+    split;[|exact (conj Done (conj Ready (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move))))].
     eapply copy_join;[exact Copy|]. apply followed_copy. exists out.
     exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
   assert (Loop : forall items rows,
@@ -311,14 +404,14 @@ Proof.
     (forall j p Q, nth_error rows j = Some p -> nth_error items j = Some Q ->
       fetch M p = Some (enc_of_prop Q)) ->
     every NativeKernelTrees.prop_fits items ->
-    at_test i origin first own K M c (testing env rows ret) ->
-    builder_exit i origin first own ret K M c ds limits G Fs P \/
-      (every admitted items /\ at_test i origin first own K M c (testing env [] ret))).
+    test_from anchor i origin first own K M c (testing env rows ret) ->
+    exit_before_builder anchor i origin first own ret K M c ds limits G Fs P \/
+      (every admitted items /\ test_from anchor i origin first own K M c (testing env [] ret))).
   { induction items as [|Q items IH];intros [|p rows] Count Points All At;try discriminate Count.
     - right. exact (conj I At).
     - destruct All as (Ok & All).
       pose proof (Points 0 p Q eq_refl eq_refl) as Access.
-      destruct (admission_step i origin first own ret K M c (testing env (p::rows) ret)
+      destruct (step_before_builder anchor i origin first own ret K M c (testing env (p::rows) ret)
         (testing env rows ret) pc ps pl ds limits G Fs P p Q _ Ow Fit Context Locals Span Limits Access Ok At
         (fun d => or_intror (fact_test (actual i) pc pl ps goal facts p rows ret K M d
           _ q offset (List.length G) Span Access))) as [Bad|(Allowed & Now)];[now left|].
@@ -329,15 +422,38 @@ Proof.
   destruct (Loop Fs places Len
     (fun j p Q Nth At => proj2 (Get j p _ Nth ltac:(now rewrite nth_error_map,At))) Sizes Start)
     as [Bad|(All & Finish)];[now left|].
-  destruct (admission_step i origin first own ret K M c (testing env [] ret)
+  destruct (step_before_builder anchor i origin first own ret K M c (testing env [] ret)
     (launch_builder pc pl ps goal facts ret) pc ps pl ds limits G Fs P goal P _
     Ow Fit Context Locals Span Limits Goal Size Finish
     (fun d => test_goal (actual i) pc pl ps goal facts P ret K M d q offset (List.length G) Span Goal))
     as [Bad|Next];[now left|right;now split].
 Qed.
 
+Lemma admission_loop : forall i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+    sp before rest v t q offset,
+  owed i -> fit (environment i) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.locals_span M ps G ->
+  fetch M ps = Some (VSpan q offset (List.length G)) -> limits_at M (RLoc pl) limits ->
+  fetch M facts = Some (VSpan sp (List.length before) (List.length Fs)) ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> every NativeKernelTrees.prop_fits Fs ->
+  at_test i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
+  builder_exit i origin first own ret K M c ds limits G Fs P \/
+  (every admitted Fs /\ admitted P /\ at_test i origin first own K M c (launch_builder pc pl ps goal facts ret)).
+Proof.
+  intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes At.
+  destruct (test_here _ _ _ _ _ _ _ _ At) as (anchor & Start).
+  destruct (tests_before_builder anchor i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+    sp before rest v t q offset Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes Start)
+    as [Bad|(All & Ok & Next)].
+  - left. exact (tested_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad).
+  - right. exact (conj All (conj Ok (test_site _ _ _ _ _ _ _ _ _ Next))).
+Qed.
+
 Local Abbreviation reached i := (reaches drawing reply event count (stepping i)).
-Theorem checked_builder : forall i init old origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+Lemma accepted_builder : forall i init old origin first own ret K M c pc ps pl facts goal ds limits G Fs P
     sp before rest v t,
   ready i -> owed i -> fit (environment i) -> reached i old (begun i init) origin ->
   NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.locals_span M ps G ->
@@ -347,14 +463,13 @@ Theorem checked_builder : forall i init old origin first own ret K M c pc ps pl 
   NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
-  at_test i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
+  every admitted Fs -> admitted P ->
+  at_test i origin first own K M c (launch_builder pc pl ps goal facts ret) ->
   builder_exit i origin first own ret K M c ds limits G Fs P.
 Proof.
-  intros * Ready Ow Fit Past Context Locals Limits Read Origin Window Goal Size Limit Sizes At.
+  intros * Ready Ow Fit Past Context Locals Limits Read Origin Window Goal Size Limit Sizes All Ok
+    (pre & sigma & h & n & Early & Copy & Begin & Here).
   pose proof Locals as (q & offset & ty & head & tail & Span & _).
-  destruct (admission_loop i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
-    sp before rest v t q offset Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes At)
-    as [Bad|(All & Ok & pre & sigma & h & n & Early & Copy & Begin & Here)];[exact Bad|].
   set (base := actual_plan i).
   set (cmd := launch_builder pc pl ps goal facts ret).
   set (site := (sigma,Running cmd K (State M n))).
@@ -375,4 +490,26 @@ Proof.
     destruct (Paid e eq_refl Fail) as (op & j & ns & Present & Serve).
     exists op,j,ns. split;[|exact Serve].
     unfold requests. rewrite flat_map_app. apply in_or_app. now right.
+Qed.
+
+Theorem checked_builder : forall i init old origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+    sp before rest v t,
+  ready i -> owed i -> fit (environment i) -> reached i old (begun i init) origin ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> NativeKernelLinearSystem.locals_span M ps G ->
+  limits_at M (RLoc pl) limits ->
+  fetch M facts = Some (VSpan sp (List.length before) (List.length Fs)) ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  at_test i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
+  builder_exit i origin first own ret K M c ds limits G Fs P.
+Proof.
+  intros * Ready Ow Fit Past Context Locals Limits Read Origin Window Goal Size Limit Sizes At.
+  pose proof Locals as (q & offset & ty & head & tail & Span & _).
+  destruct (admission_loop i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+    sp before rest v t q offset Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes At)
+    as [Bad|(All & Ok & ReadyAt)];[exact Bad|].
+  exact (accepted_builder i init old origin first own ret K M c pc ps pl facts goal ds limits G Fs P
+    sp before rest v t Ready Ow Fit Past Context Locals Limits Read Origin Window Goal Size Limit Sizes All Ok ReadyAt).
 Qed.

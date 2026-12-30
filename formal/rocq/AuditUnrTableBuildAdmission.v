@@ -1,7 +1,14 @@
 From CppL Require NativeUnrTableBuildAdmission.
-Print Assumptions NativeUnrTableBuildAdmission.admission_invoked
+Print Assumptions NativeUnrTableBuildAdmission.admission_client
+  NativeUnrTableBuildAdmission.admission_invoked
   NativeUnrTableBuildAdmission.fact_test
   NativeUnrTableBuildAdmission.test_goal
+  NativeUnrTableBuildAdmission.tested_exit
+  NativeUnrTableBuildAdmission.test_here
+  NativeUnrTableBuildAdmission.test_site
+  NativeUnrTableBuildAdmission.step_before_builder
   NativeUnrTableBuildAdmission.admission_step
+  NativeUnrTableBuildAdmission.tests_before_builder
   NativeUnrTableBuildAdmission.admission_loop
+  NativeUnrTableBuildAdmission.accepted_builder
   NativeUnrTableBuildAdmission.checked_builder.

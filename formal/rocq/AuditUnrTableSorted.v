@@ -9,4 +9,6 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.table_recovery
   NativeUnrTableSorted.acquiring_load
   NativeUnrTableSorted.origins_at_requests
-  NativeUnrTableSorted.requested_table_refined.
+  NativeUnrTableSorted.requested_table_refined
+  NativeUnrTableSorted.declaration_at_request
+  NativeUnrTableSorted.system_at_request.
