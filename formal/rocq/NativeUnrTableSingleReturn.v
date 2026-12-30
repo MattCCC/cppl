@@ -17,7 +17,7 @@ From CppL Require Import NativeUnrTableAllocation NativeUnrTableSecured NativeUn
   NativeUnrTablePathSingleton NativeUnrTableSearch.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableRecorded NativeUnrTablePosted NativeCxxHeapLogic
   NativeUnrTableCallbacks NativeUnrMarks NativeUnrRun NativeCxxOperands NativeKernelCells.
-From CppL Require Import NativeUnrTableCoefficientReturn NativeUnrTableScaleReturn NativeUnrTableConstraintRange.
+From CppL Require Import NativeUnrTableCoefficientReturn NativeUnrTableScaleReturn NativeUnrTableConstraintRange NativeUnrTableExpressionFrame.
 From CppL Require NativeKernelLinearConstraints.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -588,7 +588,7 @@ Proof.
     rewrite StateAt. exact (scaled_key _ _ _ Old Map).
 Qed.
 
-Definition bound_request i init es z a tau own K f M w :=
+Definition bound_request i init es z a tau own K f M w ty :=
   exists prefix data e rest site h F,
     let start := at_host i tau own h (bound_first f (S (S (S (S f))))) F in
     let x := (data,(A.outside false site start,0)) in
@@ -602,11 +602,11 @@ Definition bound_request i init es z a tau own K f M w :=
       es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
       snd y = (A.outside false out point,0) /\ client_at i point (tau,Running item F (State N (S (S n)))) /\
       product_request i init es z f n N tau own F /\
-      exists resume ty sign fields,
+      exists resume sign fields,
         let ret := below_entry a (at_cell f) ty in let J := Caller resume :: K in
         F = scale_stack n negated_return (Caller ret :: J) /\
         fetch L (at_cell a) = Some (VObj C_Builder fields) /\ fetch L ty = Some (type_value w sign) /\
-        NativeKernelLinear.machine_width w /\ negation_reached i init es z n L tau own ret J /\
+        NativeKernelLinear.machine_width w /\ negation_reached i init es z f n L tau own ret J /\
         read_negation i init es z n L tau own a (at_cell f) ty w sign resume K.
 
 Lemma bound_in_run : forall i init es z,
@@ -635,7 +635,7 @@ Lemma bound_in_run : forall i init es z,
   fetch M ty = Some (type_value (S w) sign) ->
   Syntax.int_ty_ok (S w) sign = true ->
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> calling (snd z) = Some dest ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/ bound_request i init es z a tau own K f M (S w).
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/ bound_request i init es z a tau own K f M (S w) ty.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Len Lt Run Ix Cleared Found Text Head Store Back Tail Client
     Below Low Builder Typed Width End Call.
@@ -747,12 +747,12 @@ Proof.
     split;[exact Length|]. split;[exact Start|]. split;[exact Remaining|]. split;[exact History|].
     exists beforeItem,atItem,later,where_,current.
     split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Here|].
-    split;[exact Seen|]. split;[exact Posted|]. exists resume,ty,sign,fields.
+    split;[exact Seen|]. split;[exact Posted|]. exists resume,sign,fields.
     exact (conj eq_refl (conj Build (conj Ty
       (conj Machine (conj Resumed ReadBack))))).
 Qed.
 
-Definition past_single i init es z a idx tau own K k L f (w : nat) :=
+Definition past_single i init es z a idx tau own K k L f (w : nat) ty :=
   exists prefix data site e rest h,
     let cmd := single_call f (at_cell idx) k in
     let first := at_host i tau own h cmd (Automatic f :: K) in
@@ -771,7 +771,7 @@ Definition past_single i init es z a idx tau own K k L f (w : nat) :=
       snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
       client_at i back target /\
       match snd r with
-      | Normal _ => w = 0 \/ bound_request i init es z a tau own F f L w
+      | Normal _ => w = 0 \/ bound_request i init es z a tau own F f L w ty
       | Thrown _ => True
       end.
 
@@ -791,7 +791,7 @@ Lemma single_in_run : forall i init es z a idx,
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> calling (snd z) = Some dest ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
   pending_expression i init es z \/ past_single i init es z a idx tau own K
-    (with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f) M f w.
+    (with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f) M f w ty.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At Older Fresh Index Below Builder Typed Width End Call.
   destruct (single_ready (actual i) a (at_cell idx) key frame t ty factors kind cur tail cont ret q K M f)
@@ -829,7 +829,7 @@ Proof.
          exact (expression_consumed i tau own h K resume data site events _ request Prefix NoGive Safe eq_refl). }
        assert (Next : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
          match snd (single_result i M f 0) with
-         | Normal _ => w = 0 \/ bound_request i init es z a tau own F f M w
+         | Normal _ => w = 0 \/ bound_request i init es z a tau own F f M w ty
          | Thrown _ => True
          end).
        { unfold single_result in ReturnAt, EndAt, Text |- *.
@@ -943,7 +943,7 @@ Proof.
   now exists tag,live,cs.
 Qed.
 
-Definition registered_limit i init es z a tau own K M f w :=
+Definition registered_limit i init es z a tau own K M f w ty :=
   let n := S (S (S (S f))) in let d := after_negation n in
   let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
   match snd (single_result i M f 0) with
@@ -951,35 +951,37 @@ Definition registered_limit i init es z a tau own K M f w :=
   | Normal _ => w = 0 \/
     match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
     | Some _ => True
-    | None => exists resume ty sign,
+    | None => exists resume sign R, stored_terms R f [(0,1%Z)] /\
         fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
         constraint_response i init es z a (S (S d)) (held_sub d negative_terms 0 L) negative_terms
           (Semantics.min_int w sign) tau own (lower_entry a (at_cell f) ty d)
-          (result_stack d resume (Automatic f :: K))
+          (result_stack d resume (Automatic f :: K)) L R
     end
   end.
 
-Lemma registered_in_run : forall i init es z a idx tau own K k M f w dest,
+Lemma registered_in_run : forall i init es z a idx tau own K k M f w ty dest,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
   calling (snd z) = Some dest -> arranged a M ->
-  past_single i init es z a idx tau own K k M f w ->
-  registered_limit i init es z a tau own K M f w.
+  past_single i init es z a idx tau own K k M f w ty ->
+  registered_limit i init es z a tau own K M f w ty.
 Proof.
-  intros * End Layout (prefix & data & site & e & rest & h & _ & _ & _ & _ & Early & Old & _ & _ &
+  intros * Ready Ow Fit Earlier Prior End Layout (prefix & data & site & e & rest & h & _ & _ & _ & _ & Early & Old & _ & _ &
     events & y & suffix & out & saved & _ & _ & _ & _ & _ & _ & Later).
   unfold registered_limit. cbv zeta.
   destruct (snd (single_result i M f 0));[|exact I].
   destruct Later as [Zero|Bound];[now left|]. right.
   destruct Bound as (before & entry & j & tail & st & live & F & _ & _ & _ & _ &
-    pre & u & post & ret & actual_h & _ & _ & _ & _ & _ & _ & resume & ty & sign & fields &
+    pre & u & post & ret & actual_h & _ & _ & _ & _ & _ & _ & resume & sign & fields &
     _ & _ & TypeAt & Width & _ & Read).
   unfold read_negation in Read.
   set (n := S (S (S (S f)))) in *.
   destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);
     [exact I|].
-  destruct Read as (t & keys & _ & _ & _ & Finish).
-  exists resume,ty,sign. split;[exact TypeAt|]. split;[exact Width|].
-  assert (Prior : a < after_negation n) by (unfold after_negation,after_product,product_clock,n;lia).
-  refine (constraint_in_run _ _ _ _ a _ _ _ _ negative_terms 0 tau own _ _ dest End _ _ Finish).
+  destruct Read as (t & keys & R & Donor & _ & _ & _ & Finish).
+  exists resume,sign,R. split;[exact Donor|]. split;[exact TypeAt|]. split;[exact Width|].
+  assert (EarlyAt : a < after_negation n) by (unfold after_negation,after_product,product_clock,n;lia).
+  refine (constraint_in_run _ _ _ _ a _ _ _ _ negative_terms 0 tau own _ _ _ R dest Ready Ow Fit Earlier Prior End _ _ Finish).
   - lia.
   - apply arranged_fresh;[lia|]. apply arranged_fresh;[lia|exact Layout].
 Qed.

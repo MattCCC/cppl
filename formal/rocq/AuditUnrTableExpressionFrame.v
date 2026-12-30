@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableExpressionFrame.
+Print Assumptions NativeUnrTableExpressionFrame.whole_change
+  NativeUnrTableExpressionFrame.changed_expression
+  NativeUnrTableExpressionFrame.expression_step
+  NativeUnrTableExpressionFrame.expression_course
+  NativeUnrTableExpressionFrame.client_lifetime
+  NativeUnrTableExpressionFrame.expression_passes
+  NativeUnrTableExpressionFrame.expression_frame.

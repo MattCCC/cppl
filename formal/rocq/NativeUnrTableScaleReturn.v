@@ -36,6 +36,7 @@ Local Abbreviation range_loop := (NativeUnrSource.turns_over 123 125).
 From CppL Require Import NativeUnrTableScaleMultiply NativeUnrTableArguments NativeUnrTableRegistrationConstrain
   NativeUnrTableCopyReceipt NativeUnrTableRegionUpdate NativeUnrTableSubtractRange NativeUnrTableRouting.
 From CppL Require NativeUnrRun NativeUnrCalls NativeUnrBufferClient NativeUnrBufferTags NativeCxxOrderBridge.
+From CppL Require Import NativeUnrTableExpressionFrame.
 Import BodySteps.
 Local Abbreviation kernel_marks := NativeUnrRun.kernel_marks.
 Definition bound_loop f n :=
@@ -326,6 +327,7 @@ Lemma advance_bound : forall i init es z,
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false out start,0) /\
     client_at i start (tau,Running (ret (successful negative_terms 0)) K (State L (after_negation n))) /\
+    (stored_terms (fst data) f [(0,1%Z)] -> stored_terms (fst (fst y)) f [(0,1%Z)]) /\
     forall slot tag t, addresses (fst data) (terms (S n)) = Some slot ->
       table_in (memory (space (fst data))) slot tag t -> outgoing (fst (fst y)) = Some t.
 Proof.
@@ -363,31 +365,34 @@ Proof.
   split;[now rewrite Cut,Parts,Split,Cut',!app_assoc|].
   split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Before Next) Hand)|].
   split;[exact Remaining|]. split;[reflexivity|]. split;[exact Last|].
-  intros addr version result FoundAt Physical.
   assert (Len : List.length (prefix ++ fs) + List.length gap <= List.length es)
     by (rewrite Cut,Parts,Split,!length_app;lia).
-  assert (OldEnough : S n < clock start).
-  { change (S n < next (client h) + 0).
-    rewrite <- (NativeUnrBufferHost.view_next own h),Source. cbn [next].
-    unfold c,after_product,product_clock. lia. }
-  assert (Fetch : fetch (memory (src own live)) (at_cell (S n)) = Some (enc_expression negative_terms 0)).
-  { assert (Eq : src own live = State M d) by (destruct AtGive as ([_ Base] & _);inversion Base;reflexivity).
-    rewrite Eq. exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-  pose proof (live_terms _ _ _ Ready Ow Fit Earlier (prefix ++ fs) start gap pt out prior (S n) false out
-    (turn (actual i)) tau own live give F _ 0 Before Next Len eq_refl Walk eq_refl OldEnough Fetch) as Frame.
-  assert (Safe : client_suffix (terms (S n)) start gap).
-  { exists out,prior,middle. split;[reflexivity|]. split;[exact Walk|].
-    refine (unchanged_field _ _ _ (terms (S n)) Walk _ start out pt eq_refl Next Frame).
-    unfold effects. rewrite Cost. change ((S n =? S n)%nat && false || false = false). now rewrite andb_false_r. }
   cbn [fst] in Headers,Blocks.
-  assert (Address : addresses (fst before) (terms (S n)) = Some addr) by (unfold addresses;now rewrite Headers).
-  assert (Kept : table_in (memory (space (fst before))) addr version result) by now rewrite Blocks.
-  destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
-    _ _ _ Ready Ow Fit Earlier Prior start gap pt Next (prefix ++ fs) (terms (S n)) addr version result Len Before
-    (client_table_frame _ _ _ Ready Ow Fit Earlier start gap pt Next _ (terms (S n)) addr Before Len OldEnough Safe)
-    Address Kept) as (Slot & Table & _).
-  exact (result_given i tau own live K L n ret k now out _ endpt addr version result
-    Give AtGive Exit Hand Slot Table).
+  pose proof (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
+    (prefix ++ fs) before out gap pt tau own h (leave CNext) F M c live give F M d
+    Before Next Len eq_refl AtLeave AtGive Steps Walk) as Kept.
+  split.
+  - intros (slot & tag & t & Found & Table & Rows).
+    assert (Read : lookup f M = Some (Cell 1 (enc_expression [(0,1%Z)] 0))).
+    { unfold M,product_frame,working,factor_memory.
+      do 2 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact CellAt. }
+    destruct (Kept f _ _ _ _ slot tag t Read Read ltac:(unfold addresses;now rewrite Headers)
+      ltac:(now rewrite Blocks)) as [Addr Held].
+    assert (Bound : List.length ((prefix ++ fs) ++ gap) + List.length (exit_events n) <= List.length es)
+      by (rewrite Cut,Parts,Split,Cut',!length_app;lia).
+    destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
+      ((prefix ++ fs) ++ gap) now out (exit_events n) endpt tau own live give F M d final after K L d
+      (routed_join _ _ _ _ _ Before Next) Hand Bound eq_refl AtGive Last
+      (give_trace (actual i) L n ret K k Give) Exit f _ _ _ _ slot tag t Read CellAt Addr Held)
+      as [Location Stored].
+    exists slot,tag,t. exact (conj Location (conj Stored Rows)).
+  - intros addr version result FoundAt Physical.
+    assert (Read : lookup (S n) M = Some (Cell 1 (enc_expression negative_terms 0)))
+      by apply NativeCxxHeapLogic.lookup_cons_eq.
+    destruct (Kept (S n) _ _ _ _ addr version result Read Read
+      ltac:(unfold addresses;now rewrite Headers) ltac:(now rewrite Blocks)) as [Slot Table].
+    exact (result_given i tau own live K L n ret k now out _ endpt addr version result
+      Give AtGive Exit Hand Slot Table).
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
@@ -453,7 +458,7 @@ Definition product_request i init es z f n M tau own K :=
       exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back) /\
         fetch (memory (src own h)) (variable_field (coefficient_at f)) = Some (V_index 0).
 
-Definition negation_reached i init es z n L tau own ret K :=
+Definition negation_reached i init es z f n L tau own ret K :=
   let c := S (S n) in let d := after_product n in
   let M := product_memory (working (S n) (factor_memory n (-1) L) 0 [] 0) c (-1) in
   let F := Automatic c :: scale_stack n negated_return (Caller ret :: K) in
@@ -470,6 +475,7 @@ Definition negation_reached i init es z n L tau own ret K :=
         es = prefix ++ post /\ runs (initial i init) prefix y /\ runs y post z /\
         snd y = (A.outside false site next,0) /\
         client_at i next (tau,Running (ret (successful negative_terms 0)) K (State L (after_negation n))) /\
+        stored_terms (fst (fst y)) f [(0,1%Z)] /\
         exists t keys, outgoing (fst (fst y)) = Some t /\ keyed_by t keys /\ rows t = enc_terms negative_terms
   end.
 
@@ -483,7 +489,7 @@ Lemma product_resumed : forall i init es z,
   f < n -> lookup f L = Some (Cell 1 (enc_expression [(0,1%Z)] 0)) ->
   product_request i init es z f n N tau own F ->
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> calling (snd z) = Some dest ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/ negation_reached i init es z n L tau own ret K.
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/ negation_reached i init es z f n L tau own ret K.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Old CellAt Posted End Call.
   destruct Posted as (pre & data & e & rest & site & h & slot & tag & Split & Before & _ & _ & _ & _ & _ &
@@ -523,13 +529,26 @@ Proof.
     assert (Time : next (client saved) = d).
     { destruct At as ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
     rewrite Time. unfold d,after_product,product_clock. lia. }
+  destruct (retained_single f n L Old CellAt) as [Map Zero].
+  assert (OldEnough : f < P.clock (snd entry)) by lia.
+  assert (Kept : client_suffix (terms f) entry gap).
+  { exists out,client0,current. split;[reflexivity|]. split;[exact Path|].
+    refine (terms_quiet _ _ _ Ready Ow Fit Earlier (pre ++ events) entry out client0 gap pt
+      false out (turn (actual i)) tau turning F own live current f [(V_index 0,V_wide 1)]
+      Small Start More eq_refl Path Quiet OldEnough eq_refl _).
+    rewrite StateAt. exact (map_fetch _ _ _ _ _ Map). }
+  destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
+    _ _ _ Ready Ow Fit Earlier Prior entry gap pt More (pre ++ events) (terms f) donor version tree Small Start
+    (client_table_frame _ _ _ Ready Ow Fit Earlier entry gap pt More _ (terms f) donor Start Small OldEnough Kept)
+    Addr Stored) as (Found & DonorTable & _).
   destruct suffix as [|e0 rest0].
   2: { right. destruct (advance_bound i init es z Ready Ow Fit Earlier Prior ((pre ++ events) ++ gap)
       now out e0 rest0 tau own live K f n L ret dest Length (routed_join _ _ _ _ _ Start More)
       Remaining Call StateAt Old CellAt)
-      as (prefix & y & rest' & where_ & final & Split' & Lead & After & Place & Last & Out).
+      as (prefix & y & rest' & where_ & final & Split' & Lead & After & Place & Last & Preserve & Out).
     exists prefix,y,rest',where_,final.
     refine (conj Split' (conj Lead (conj After (conj Place (conj Last _))))).
+    split;[apply Preserve;exists donor,version,tree;exact (conj Found (conj DonorTable Rows))|].
     assert (History : indexed_history i init (List.length es) (fst now) (src own live)
       (terms (S n)) T_terms (enc_terms negative_terms)).
     { refine (coefficient_history i init (List.length es) Ready Ow Fit Earlier pre data site tau own h
@@ -548,21 +567,9 @@ Proof.
   { assert (Eq : pt = z) by (inversion Remaining;reflexivity).
     rewrite End in Eq. inversion Eq. reflexivity. }
   rewrite Heap. left. left. left. rewrite StateAt.
-  destruct (retained_single f n L Old CellAt) as [Map Zero].
-  assert (OldEnough : f < P.clock (snd entry)) by lia.
-  assert (Kept : client_suffix (terms f) entry gap).
-  { exists out,client0,current. split;[reflexivity|]. split;[exact Path|].
-    refine (terms_quiet _ _ _ Ready Ow Fit Earlier (pre ++ events) entry out client0 gap pt
-      false out (turn (actual i)) tau turning F own live current f [(V_index 0,V_wide 1)]
-      Small Start More eq_refl Path Quiet OldEnough eq_refl _).
-    rewrite StateAt. exact (map_fetch _ _ _ _ _ Map). }
-  destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
-    _ _ _ Ready Ow Fit Earlier Prior entry gap pt More (pre ++ events) (terms f) donor version tree Small Start
-    (client_table_frame _ _ _ Ready Ow Fit Earlier entry gap pt More _ (terms f) donor Start Small OldEnough Kept)
-    Addr Stored) as (Found & Table & _).
   intros _ _ _ _. refine (AtCursor _ _ _ _ T_terms [(V_index 0,V_wide 1)] 1 (terms f) 125 tree donor version
     (fun it => range_loop 0 it (row_iter (stamped 1 (terms f)) 1) (scale_body (S n) n (at_cell f))
-      (scale_ret n (at_cell f))) (at_cell f) 0 Found (or_intror (or_intror eq_refl)) eq_refl _ Map Table _ _).
+      (scale_ret n (at_cell f))) (at_cell f) 0 Found (or_intror (or_intror eq_refl)) eq_refl _ Map DonorTable _ _).
   - now rewrite <- rows_cells,Rows.
   - cbn [List.length];lia.
   - discriminate.
