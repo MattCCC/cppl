@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableSumRequest.
+Print Assumptions NativeUnrTableSumRequest.buffer_not_end
+  NativeUnrTableSumRequest.end_outside
+  NativeUnrTableSumRequest.standalone_frame
+  NativeUnrTableSumRequest.unarmed_prefix
+  NativeUnrTableSumRequest.installed_map
+  NativeUnrTableSumRequest.first_sum_table.

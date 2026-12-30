@@ -71,6 +71,26 @@ Proof.
   intros * Get. unfold check_call. nested_call. expose_source.
   eapply pass_peek; [exact Get|reflexivity|]. apply resting.
 Qed.
+Lemma start_sum_split : forall E M n K pc q m ms ret,
+  fetch M q = Some (sum_input (m::ms)) ->
+  let ty := table_type T_terms in
+  exists k F,
+    passage E [] (Running (check_call pc q ret) K (State M n))
+      (Running (Begin (map_value T_terms []) k) F (State M n)) /\
+    passage E [] (Running (Begin (map_value T_terms []) k) F (State M n))
+      (Running (outer_turn (index_scope n ty q pc)) (turn_frames n ty q pc ret K)
+        (State (indexed_sum M n 0 [] 0 0) (S (S (S n))))).
+Proof.
+  intros * Get ty. eexists _,_. split.
+  - refine (passage_join _ _ _ _ [] _ (call_sum E M n pc q _ ret K Get) _).
+    expose_source.
+    rewrite vector_unmarked. expose_source.
+    eapply pass_load; [exact (NativeCxxLogic.fetch_member _ _ F_multipliers _ _ Get eq_refl)|reflexivity|reflexivity|].
+    expose_source. apply resting.
+  - unfold ty. apply pass_begin. expose_source. apply pass_begin. expose_source.
+    apply pass_begin. expose_source. step_control. apply resting.
+Qed.
+
 Lemma start_sum : forall E M n K pc q m ms ret,
   fetch M q = Some (sum_input (m::ms)) ->
   let ty := table_type T_terms in
@@ -78,13 +98,9 @@ Lemma start_sum : forall E M n K pc q m ms ret,
     (Running (outer_turn (index_scope n ty q pc)) (turn_frames n ty q pc ret K)
       (State (indexed_sum M n 0 [] 0 0) (S (S (S n))))).
 Proof.
-  intros * Get. refine (passage_join _ _ _ _ [] _ (call_sum E M n pc q _ ret K Get) _).
-  expose_source.
-  rewrite vector_unmarked. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_member _ _ F_multipliers _ _ Get eq_refl)|reflexivity|reflexivity|].
-  expose_source.
-  apply pass_begin. expose_source. apply pass_begin. expose_source.
-  apply pass_begin. expose_source. step_control. apply resting.
+  intros * Get ty.
+  destruct (start_sum_split E M n K pc q m ms ret Get) as (k & F & Before & After).
+  exact (passage_join _ _ _ _ [] _ Before After).
 Qed.
 
 Definition empty_diagnostic := "a contradiction must combine at least one constraint".
