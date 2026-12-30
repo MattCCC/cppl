@@ -10,8 +10,12 @@ Print Assumptions NativeUnrTableWrapReturn.return_in_run
   NativeUnrTableWrapReturn.scan_wrap_from
   NativeUnrTableWrapReturn.scan_wrap
   NativeUnrTableWrapReturn.registered_with_room
+  NativeUnrTableWrapReturn.save_wrapped_rows
   NativeUnrTableWrapReturn.save_wrapped
+  NativeUnrTableWrapReturn.exit_from_bound_rows
   NativeUnrTableWrapReturn.exit_from_bound
   NativeUnrTableWrapReturn.range_exit
   NativeUnrTableWrapReturn.scan_exit
+  NativeUnrTableWrapReturn.finite_to_caller
+  NativeUnrTableWrapReturn.loop_to_caller
   NativeUnrTableWrapReturn.selection_registered.

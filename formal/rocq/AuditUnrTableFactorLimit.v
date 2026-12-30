@@ -4,4 +4,8 @@ Print Assumptions NativeUnrTableFactorLimit.indexed_scan
   NativeUnrTableFactorLimit.indexed_product
   NativeUnrTableFactorLimit.indexed_limits
   NativeUnrTableFactorLimit.release_limit
-  NativeUnrTableFactorLimit.resume_registered.
+  NativeUnrTableFactorLimit.resume_registered
+  NativeUnrTableFactorLimit.scaled_rows_fit
+  NativeUnrTableFactorLimit.product_iteration
+  NativeUnrTableFactorLimit.scale_rows_in_run
+  NativeUnrTableFactorLimit.scaled_limits.
