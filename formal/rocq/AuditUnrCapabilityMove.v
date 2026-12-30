@@ -1,0 +1,6 @@
+From CppL Require NativeUnrCapabilityMove.
+Print Assumptions NativeUnrCapabilityMove.obtain_at
+  NativeUnrCapabilityMove.acceptance_transfer
+  NativeUnrCapabilityMove.context_transferred
+  NativeUnrCapabilityMove.return_empty
+  NativeUnrCapabilityMove.context_transfer.
