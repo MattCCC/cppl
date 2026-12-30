@@ -1,0 +1,2 @@
+From CppL Require NativeUnrTableLiteralReturn.
+Print Assumptions NativeUnrTableLiteralReturn.literal_in_run.

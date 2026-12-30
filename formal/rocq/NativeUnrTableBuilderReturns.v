@@ -761,7 +761,7 @@ Proof.
       * destruct Change as (_ & Eq & _). discriminate.
     + exact (proj1 (proj2 Change)).
 Qed.
-From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn.
+From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableLiteralReturn.
 Definition after_registration i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
     let J := Automatic idx :: Automatic f :: division_stack n k K in
@@ -950,7 +950,7 @@ Theorem table_with_expression :
        (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
          (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
            expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
-           (literal_request i init es z a \/ after_registration i init es z a)) \/ reached_impossible i init es z a /\
+           (after_literal i init es z a \/ after_registration i init es z a)) \/ reached_impossible i init es z a /\
            (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
@@ -977,17 +977,17 @@ Proof.
      Split & Start & At & Tail & Seen & Model)].
   - destruct Hit as (History & ty & Apart & Read & Next).
     assert (Remaining : row_origin i init n (fst r) cmd s \/
-       literal_request i init es z a \/ after_registration i init es z a).
+       after_literal i init es z a \/ after_registration i init es z a).
     { destruct Next as [Literal|([|j tail] & Find)].
-      - right. now left.
+      - destruct (literal_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
+          as [Done|Later];[now left|right;now left].
       - left. exact (first_variable_origin i init es z a Ready Ow Fit Earlier Prior
           r b site u tau cmd K own h eq_refl Path Find).
       - destruct (variable_find_in_run i init es z a Ready Ow Fit Earlier Prior
           r b site u tau cmd K own h j tail eq_refl Current Path Find) as [Done|Miss];[now left|].
         destruct (registration_in_run i init es z a Ready Ow Fit Earlier Prior
           r b site u tau cmd K own h eq_refl Current Path Call Miss) as [Done|Later];[now left|right;now right]. }
-    destruct Remaining as [Done|Later];[now left|].
-    right. split;[exact Active|]. split;[|exact FirstAt].
+    destruct Remaining as [Done|Later];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
     exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
     exists ty. exact (conj Apart (conj Read Later)).
   - destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior pre x rest arm st picks owner held F

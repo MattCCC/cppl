@@ -156,6 +156,21 @@ Definition expression_cells M d w s poly g rs z :=
   (S d,Cell g (enc_expression rs z))::(d,Cell 0 (NativeUnrTablePathValue.read_object w s poly))::M.
 Definition expression_stack (d : nat) K := Automatic (S d) :: Automatic d :: K.
 
+Lemma polynomial_declaration : forall E M n a term ty f key d K w s poly,
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  let value := NativeUnrTablePathValue.read_object w s poly in
+  exists k,
+    passage E [] (Running (polynomial_after env ret (RVal value)) K (State M d))
+      (Running (Begin (enc_expression [] 0) k) (Automatic d :: K) (born value (State M d))) /\
+    k (at_cell (S d)) = expression_body env ret d.
+Proof.
+  intros. eexists. split.
+  - expose_source. apply pass_begin. expose_source.
+    eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+    apply resting.
+  - reflexivity.
+Qed.
+
 Lemma polynomial_ready : forall E M n a term ty f key d K w s poly,
   let env := prepared_env a term ty n f key in let ret := prepared_exit n in
   passage E []
@@ -163,7 +178,7 @@ Lemma polynomial_ready : forall E M n a term ty f key d K w s poly,
     (Running (expression_body env ret d) (expression_stack d K)
       (State (expression_cells M d w s poly 0 [] 0) (S (S d)))).
 Proof.
-  intros. expose_source. apply pass_begin. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  apply pass_begin. apply resting.
+  intros. destruct (polynomial_declaration E M n a term ty f key d K w s poly) as (k & Start & Bind).
+  refine (passage_join _ [] _ _ [] _ Start _). apply pass_begin.
+  cbn [next born]. rewrite Bind. apply resting.
 Qed.

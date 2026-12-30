@@ -88,6 +88,64 @@ Qed.
 (* The prefix evaluates only the arguments. The helper is an actual
    reviewed callee, so the complete response, including exceptions, has
    the same trace as the physical client. *)
+Lemma client_from_trace : forall i tau own h cmd K M n events next J L d,
+  client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M n)) ->
+  @client_trace_in ClientOnly (actual i) (Running cmd K (State M n)) events (Running next J (State L d)) ->
+  exists final, walk NativeUnrBufferEndpoint.point event non_table_step
+    (at_host i tau own h cmd K) events (at_host i tau own final next J) /\
+    client_at i (at_host i tau own final next J) (tau,Running next J (State L d)).
+Proof.
+  intros * ((_ & Seen) & (G & Lead & Accounts & Tags) & _) Run.
+  assert (Tidy : NativeUnrBufferHost.tidy (actual i) own h) by (inversion Seen;assumption).
+  assert (Early : forall a, own a = true -> a < n).
+  { assert (Eq : n = NativeCxxValue.next (client h)) by (inversion Seen;reflexivity).
+    rewrite Eq. exact (proj2 Tidy). }
+  pose proof Run as Trace.
+  assert (Same : actual i = NativeCxxOrderBridge.turning (actual i) (turn (actual i)))
+    by (generalize (actual i);intros [];reflexivity).
+  rewrite Same in Trace.
+  destruct (trace_grants i (turn (actual i)) _ _ _ Trace I own G tau Lead Accounts Tags Early)
+    as (F & Path & Keeps).
+  destruct (replayed _ _ _ _ Run I tau own h Seen Tags)
+    as (final & Walk & _ & Visible & Marked).
+  exists final. split;[exact Walk|]. split;[exact (conj eq_refl Visible)|].
+  split;[exists F;exact (conj Path (conj Keeps Marked))|exact I].
+Qed.
+
+Lemma helper_synchronized : forall i sigma own h cmd K M c k f result a ds limits G r St j args,
+  let origin := (sigma,Running cmd K (State M c)) in
+  owed i -> fit (environment i) -> NativeKernelLinear.builder_at M a ds limits G r St ->
+  client_at i (at_host i sigma own h cmd K) origin -> S c <= f ->
+  passage (actual i) [] (Running cmd K (State M c)) (Running (Invoke j args k) K (State M (S c))) ->
+  NativeUnrBufferReview.client_number j = true ->
+  reports (replying (environment i) (choices i)) (Invoke j args) (State M (S c))
+    (charged (actual i) result) (State M f) result ->
+  exists tau held es,
+    let target := (tau,ends k K (State M f) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    walk NativeUnrBufferEndpoint.point event non_table_step (at_host i sigma own h cmd K) es final /\
+    through_call i origin (choices i) es target /\ client_at i final target /\
+    charged (actual i) result (requests es).
+Proof.
+  intros * Ow Fit Builder At Time Start Number Evaluated.
+  destruct (Start (turn (actual i))) as (pre & Steps & No).
+  pose proof (trace_course _ _ _ _ _ Steps sigma) as Trace.
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+    by (generalize (actual i);intros [];reflexivity).
+  destruct (client_from_trace _ _ _ _ _ _ _ _ _ _ _ _ _ At Steps) as (entry & Walk & Link).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Obj].
+  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) as Same.
+  destruct (project_client i (choices i) sigma own entry j args k K M (S c) _ a _ _ M f result
+     Link Obj Same Time Number Evaluated)
+    as (es & tau & cl & Paid & Run & Back & Path).
+  exists tau,(replaced a cl f entry),(pre ++ es).
+  split; [exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ (Path Ow Fit eq_refl))|].
+  split.
+  { apply keep_course; [eapply course_app; [exact Trace|exact (proj1 Run)]|].
+    destruct result;intros [Bad|Bad];discriminate Bad. }
+  split; [exact Back|]. now apply paid_tail.
+Qed.
+
 Lemma helper_on_client : forall i sigma own h cmd K M c k f result a ds limits G r St j args,
   let origin := (sigma,Running cmd K (State M c)) in
   owed i -> fit (environment i) -> NativeKernelLinear.builder_at M a ds limits G r St ->
@@ -99,22 +157,9 @@ Lemma helper_on_client : forall i sigma own h cmd K M c k f result a ds limits G
   helper_client i sigma own h cmd K M c k f result.
 Proof.
   intros * Ow Fit Builder At Time Start Number Evaluated.
-  destruct (client_progress i origin [] (turn (actual i)) sigma own h cmd K M c
-    (fun _ => Invoke j args k) K (State M (S c)) (Normal (RVal VUnit)) []
-    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Start)
-    as (pre & out & entry & No & Free & Walk & Trace & Link).
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Obj].
-  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) as Same.
-  destruct (project_client i (choices i) sigma own entry j args k K M (S c) _ a _ _ M f result
-     Link Obj Same Time Number Evaluated)
-    as (es & tau & cl & Paid & Run & Back & Path).
-  exists tau,(replaced a cl f entry),(pre ++ es),(out ++ es).
-  split; [exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ (Path Ow Fit eq_refl))|].
-  split; [unfold requests in *;now rewrite !flat_map_app,No,Free|].
-  split.
-  { apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Run)]|].
-    destruct result;intros [Bad|Bad];discriminate Bad. }
-  split; [exact Back|]. now apply paid_tail.
+  destruct (helper_synchronized i sigma own h cmd K M c k f result a ds limits G r St j args
+    Ow Fit Builder At Time Start Number Evaluated) as (tau & held & es & Walk & Run).
+  exists tau,held,es,es. exact (conj Walk (conj eq_refl Run)).
 Qed.
 
 Lemma helper_evaluated : forall i sigma own h cmd K M c k f result a ds limits G r St j args,

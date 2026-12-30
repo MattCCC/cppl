@@ -98,6 +98,14 @@ Definition expression_started i sigma own h M c a term ty n f key K w s poly :=
     physical_path first events final /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\ client_at i final target.
 
+Definition expression_launch i first events last d :=
+  exists front tau own h K k,
+    let start := at_host i tau own h (Begin (enc_expression [] 0) k) K in
+    events = front ++ [BeginCell (enc_expression [] 0)] /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first front start /\
+    non_table_step start = Some (BeginCell (enc_expression [] 0),last) /\
+    next (client h) = S d.
+
 Theorem read_miss_on_client : forall i sigma own h M c a term ty n f key K v w s ds limits G r St,
   let cmd := value_miss a term ty n f key in
   let env := prepared_env a term ty n f key in
@@ -121,7 +129,8 @@ Theorem read_miss_on_client : forall i sigma own h M c a term ty n f key K v w s
     let target := (tau,Running start F (State (expression_cells M d w s poly 0 [] 0) (S (S d)))) in
     let final := at_host i tau own last start F in
     S c <= d /\ NativeCxxLogic.below d M /\
-    walk NativeUnrBufferEndpoint.point event non_table_step first events final /\ requests events = requests es /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first events final /\
+    expression_launch i first events final d /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\ client_at i final target).
 Proof.
   intros i sigma own h M c a term ty n f key K v w s ds limits G r St
@@ -139,16 +148,39 @@ Proof.
   - right. split; [exact OK|]. split; [exact Items|].
     set (start := expression_body env (prepared_exit n) d).
     set (L := expression_cells M d w s poly 0 [] 0).
+    set (value := NativeUnrTablePathValue.read_object w s poly).
+    set (V := (d,Cell 0 value)::M).
+    destruct (polynomial_declaration (actual i) M n a term ty f key d K w s poly)
+      as (bind & Text & Binds).
+    set (cmd0 := Begin (enc_expression [] 0) bind).
     destruct (response_progress i origin es (turn (actual i)) tau own held k K M d
-      (Normal (RVal (NativeUnrTablePathValue.read_object w s poly)))
-      (fun _ => start) (expression_stack d K) (State L (S (S d))) (Normal (RVal VUnit)) []
-      Run Here (polynomial_ready _ _ _ _ _ _ _ _ _ _ _ _ _))
-      as (ns & fs & final & No & Free & Walk & Through & Ready).
-    exists d,tau,(es ++ ns),(events ++ fs),final.
+      (Normal (RVal value)) (fun _ => cmd0) (Automatic d :: K) (State V (S d)) (Normal (RVal VUnit)) []
+      Run Here Text) as (ns & fs & before & No & Free & Walk & Through & Ready).
+    set (ev := BeginCell (enc_expression [] 0)).
+    assert (Step : @client_trace_in ClientOnly (actual i) (Running cmd0 (Automatic d :: K) (State V (S d)))
+      [ev] (Running start (expression_stack d K) (State L (S (S d))))).
+    { econstructor.
+      - split;[reflexivity|intros;exact (conj I eq_refl)].
+      - intros;reflexivity.
+      - cbn [born next]. rewrite Binds. constructor. }
+    destruct (client_from_trace i tau own before cmd0 (Automatic d :: K) V (S d) [ev] start
+      (expression_stack d K) L (S (S d)) Ready Step) as (final & Birth & AtBody).
+    pose proof (NativeUnrTableArguments.walks_together _ _ _ Path _ _ Walk) as Pre.
+    exists d,tau,((es ++ ns) ++ [ev]),((events ++ fs) ++ [ev]),final.
     split; [exact Time|]. split.
     + exact (NativeCxxLogic.below_later _ d _ (running_below _ _ _ _ _ _ _ _ At) ltac:(lia)).
-    + split; [exact (NativeUnrTableArguments.walks_together _ _ _ Path _ _ Walk)|].
-      split; [unfold requests in *;now rewrite !flat_map_app,Cost,No,Free|exact (conj Through Ready)].
+    + split; [exact (NativeUnrTableArguments.walks_together _ _ _ Pre _ _ Birth)|].
+      split.
+      * exists (events ++ fs),tau,own,before,(Automatic d :: K),bind.
+        split;[reflexivity|]. split;[exact Pre|]. split.
+        -- inversion Birth as [|? j mid ? ? One Rest];subst. inversion Rest;subst. exact One.
+        -- destruct Ready as ([_ Seen] & _). inversion Seen. reflexivity.
+      * split;[unfold requests in *;now rewrite !flat_map_app,Cost,No,Free|]. split;[|exact AtBody].
+        apply keep_course;[|intros [Lost|Lost];discriminate].
+        eapply course_app;[exact (proj1 Through)|].
+        replace (actual i) with (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) in Step
+          by (generalize (actual i);intros [];reflexivity).
+        exact (trace_course _ _ _ _ _ Step tau).
   - left.
     destruct (response_progress i origin es (turn (actual i)) tau own held k K M d
       (Normal (polynomial_error err)) (fun v => prepared_exit n (CReturn v)) K
@@ -193,7 +225,7 @@ Proof.
   destruct (read_miss_on_client i sigma own h M c a term ty n f key K v w s ds limits G r St
     Ow Fit Builder Norm Size Ty Width At)
     as [(tau & nextc & answer & events & held & Time & Early & _ & _ & Path)|
-        (Ok & Fits & d & tau & es & events & last & Time & Low & Walk & Rest)].
+        (Ok & Fits & d & tau & es & events & last & Time & Low & Walk & _ & Rest)].
   - left. exists tau,nextc,answer. exact (conj Time (conj Early Path)).
   - right. split;[exact Ok|]. split;[exact Fits|]. exists d,tau,es,events,last.
     exact (conj Time (conj Low (conj (physical_client _ _ _ Walk) Rest))).

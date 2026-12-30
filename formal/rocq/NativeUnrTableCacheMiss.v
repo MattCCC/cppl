@@ -23,6 +23,7 @@ From CppL Require NativeUnrTableCacheTag NativeUnrTableLoanGuard NativeUnrBuffer
 From CppL Require Import NativeUnrTableBuildBoundary
   NativeUnrTableSubtractResult NativeUnrTableBuildPoly NativeUnrTableBuildCacheRead NativeUnrTableBuildReturn
   NativeUnrTableBuildCached NativeUnrTableBuildRead NativeUnrTableBuildPrefixFlow.
+From CppL Require Export NativeUnrTableExpressionFrame.
 Import BodySteps ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -307,7 +308,7 @@ Definition miss_at i init (es : list event) z a own ret J M size ty r St since :
     let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
     let final := at_host i picks own held cmd F in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
-    (exists site, snd (A.active (fst (snd entry))) = AtClient site final) /\
+    (exists site, snd entry = (A.outside false site final,0)) /\
     client_at i final (picks,Running cmd F (State L (S (S d)))) /\
     NativeKernelLinear.builder_at L a ds limits G r St /\ a < S key /\ S key <= d /\
     fetch L (cache_field a) = Some (map_value T_values []) /\
@@ -355,12 +356,13 @@ Proof.
     ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Exit)
     as (qs & events & held & _ & _ & Walk & _ & Done).
   destruct (to_next_call _ _ _ Walk _ _ _ _ Rest (ex_intro _ out
-    (f_equal (fun v => snd (A.active (fst v))) Returned)) End) as (y & suffix & Parts & Skip & Rem & There).
+    (f_equal (fun v => snd (A.active (fst v))) Returned)) End) as (y & suffix & Parts & Skip & Rem & _).
+  pose proof (unarmed_gap _ _ _ Walk x out y Returned Skip) as There.
   exists (prefix ++ fs ++ events),y,suffix,picks,held,F,L,key,term,n,f,w,sign,t,ds,limits,G,d.
   split;[now rewrite Cut,Split,Parts,!app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))|].
   assert (Len : size <= List.length (prefix ++ fs ++ events)) by (rewrite length_app;lia).
-  split;[exact Rem|]. split;[exact There|]. split;[exact Done|]. split;[exact Model|].
+  split;[exact Rem|]. split;[now exists out|]. split;[exact Done|]. split;[exact Model|].
   split;[exact Low|]. split;[exact Time|]. split;[exact Empty|]. split;[exact Valid|].
   split;[exact Key|]. split;[exact Norm|]. split;[exact Ty|]. split;[exact Back|]. split;[exact Len|].
   split.
@@ -372,19 +374,16 @@ Proof.
        exact (client_reads _ _ _ (prefix ++ fs) x _ _ _ (routed_join _ _ _ _ _ Beg Head)
          (ex_intro _ out (f_equal (fun v => snd (A.active (fst v))) Returned)) Walk FromEnd). }
   intros trail at_call rho owner mem action K final Budget After Pass Fresh.
-  pose proof (routed_join _ _ _ _ _ Skip After) as Route.
   pose proof (walks_together _ _ _ Walk _ _ Pass) as Full.
-  destruct (client_gap _ _ _ Full x false out at_call Returned Route) as (_ & armed & st & AtCall).
-  split;[|now exists armed,st].
-  left. left. left. left. split;[|exact Fresh].
+  pose proof (unarmed_gap _ _ _ Full x out at_call Returned (routed_join _ _ _ _ _ Skip After)) as AtCall.
+  split;[|now exists false,out]. do 4 left. split;[|exact Fresh].
   exists (prefix ++ fs),x,(events ++ trail),at_call.
   split;[rewrite !length_app in *;lia|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
-  split;[exact Route|]. split;[reflexivity|]. split.
-  - left. exists a,armed,st,(turn (actual i)),rho,action,K,owner,mem.
+  split;[exact (routed_join _ _ _ _ _ Skip After)|]. split;[reflexivity|]. split.
+  - left. exists a,false,out,(turn (actual i)),rho,action,K,owner,mem.
     split;[reflexivity|]. split.
     + unfold clock. rewrite Returned. unfold P.clock. rewrite Nat.add_0_r. change (a < next (src own saved)).
-      destruct Seen as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown.
-      change (a < next (client saved)). lia.
+      destruct Seen as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. change (a < next (client saved)). lia.
     + split;[exact (client_no_put a _ _ _ Full x out Returned)|]. exact (conj AtCall eq_refl).
   - left. exists prefix,u,v,picks,own,live,(Automatic d::F),134%positive,[RLoc (cache_field a)],resume,
       site,fs,out,(at_host i picks own saved c (Automatic d::F)),(cache_field a).
@@ -518,10 +517,6 @@ Proof.
     exact (client_reads _ _ _ (prefix ++ fs) _ _ _ _ (routed_join _ _ _ _ _ Beg Head)
       (ex_intro _ out eq_refl) Walk FromFind).
 Qed.
-
-
-
-
 (* Carry the normalized operand and its actual type lvalue across both
    calls. The polynomial helper either delivers its exception or rejection
    to this frame, or initializes the local Expression used for the rows. *)
@@ -552,13 +547,14 @@ Lemma polynomial_in_run : forall i init es z a dest,
 Proof.
   intros * Ow Fit Call
     (own & ret & J & N & size & ty & r & St & since & prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
-     ds & limits & G & c & Cut & Beg & Rest & Here & At & Model & Low & Time & Empty &
+     ds & limits & G & c & Cut & Beg & Rest & (out & Point) & At & Model & Low & Time & Empty &
      Valid & Key & Norm & Ty & _).
   destruct (read_miss_on_client i picks own held M (S (S c)) a term ty n f key F t w sign ds limits G r St
     Ow Fit Model Norm (proj2 Valid) Ty (proj1 Valid) At)
     as [(tau & d & answer & events & last & Later & Early & Walk & Back & _)|
-        (Width & Poly & d & tau & steps & events & last & Later & Below & Walk & _ & _ & Back)].
-  all: destruct (to_next_call _ _ _ Walk _ _ _ _ Rest Here Call)
+        (Width & Poly & d & tau & steps & events & last & Later & Below & Walk & _ & _ & _ & Back)].
+  all: destruct (to_next_call _ _ _ Walk _ _ _ _ Rest
+    (ex_intro _ out (f_equal (fun v => snd (A.active (fst v))) Point)) Call)
     as (y & post & Parts & Skip & Rem & There).
   all: exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,ty,n,f,w,sign,t,ds,limits,G,r,St,d.
   all: split;[now rewrite Cut,Parts,app_assoc|].
@@ -586,83 +582,6 @@ From CppL Require Import NativeUnrTableSave NativeUnrTablePathBorrow NativeUnrTa
   NativeUnrTableBuildRead NativeUnrTableBuildReturn NativeUnrTablePathValue NativeUnrTablePathConvertText.
 From CppL Require Semantics NativeKernelLinearSteps.
 
-Definition next_operand a term ty n f key d w (poly : Normalize.poly) :=
-  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
-  match fst poly with
-  | [] => save_call a key (S d) (save_resume (expression_names env d) (fun u => Leave (ret u)))
-  | _::_ => borrow_call a ty (factor_slot (NativeUnrTablePathValue.item_at d 0 0))
-      (factor_callback env ret d w 0 (first_route poly d))
-  end.
-
-Definition operand_cells M d w sign poly :=
-  let x := match fst poly with [] => Semantics.twrap w sign (snd poly) | _::_ => 0%Z end in
-  expression_cells M d w sign poly 0 [] x.
-
-(* Only the literal helper can leave before the next operand. For a
-   product, every ordering reaches the same first factor slot. *)
-Lemma expression_operand : forall i tau own h F M a term ty n f key d w sign poly ds limits G r St,
-  let c := S (S d) in let J := expression_stack d F in
-  let L := expression_cells M d w sign poly 0 [] 0 in let env := prepared_env a term ty n f key in
-  let ret := prepared_exit n in let cmd := expression_body env ret d in let first := at_host i tau own h cmd J in
-  let origin := (tau,Running cmd J (State L c)) in
-  owed i -> fit (environment i) -> NativeKernelLinear.builder_at L a ds limits G r St ->
-  fetch L ty = Some (type_value w sign) -> Syntax.int_ty_ok w sign = true ->
-  NativeKernelLinear.polynomial_fits w sign poly -> client_at i first origin ->
-  (exists picks t e events out,
-    let last := step_client i picks own out ret F (Thrown e) in
-    c <= t /\ NativeCxxLogic.only_allocation e /\ host_walk first events last /\
-    client_at i last (picks,Unwound e F (State M t))) \/
-  (exists picks t events out,
-    let next := next_operand a term ty n f key d w poly in let last := at_host i picks own out next J in
-    c <= t /\ host_walk first events last /\
-    client_at i last (picks,Running next J (State (operand_cells M d w sign poly) t))).
-Proof.
-  intros * Ow Fit Model Ty Width Items At.
-  destruct poly as [[|[fs cf] ms] z].
-  2: { right.
-       destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
-       pose proof (first_factor_call (actual i) M n a term ty f key d J w sign fs cf ms z c ret fields
-          Obj Ty Width Items) as Get.
-       set (j := NativeUnrTablePathValue.entry_clock (first_route ((fs,cf)::ms,z) d) c).
-       set (next := next_operand a term ty n f key d w ((fs,cf)::ms,z)).
-       destruct (client_progress i origin [] (turn (actual i)) tau own h cmd J L c (fun _ => next)
-         J (State L j) (Normal (RVal VUnit)) []
-         ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Get)
-         as (_ & events & out & _ & _ & Go & _ & Seen).
-       exists tau,j,events,out. split;[|exact (conj Go Seen)].
-       unfold j,NativeUnrTablePathValue.entry_clock. destruct (first_route _ _);lia. }
-  set (k := literal_store env ret d).
-  pose proof (NativeKernelLinearSteps.residue_wide w sign z Width (proj1 (proj2 Items))) as Wide.
-  pose proof (begin_literal (actual i) M n a term ty f key d J w sign z c ret Wide) as Get.
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Small.
-  destruct (scalar_report (replying (environment i) (table_reply i (turn (actual i)))) false L (S c) ty w sign z
-    (NativeCxxLogic.below_later _ (S c) _ Small (Nat.le_succ_diag_r _)) Ty Width Wide)
-    as (t & result & Later & Good & Report).
-  destruct (helper_on_client i tau own h cmd J L c k t result a ds limits G r St
-    308 _ Ow Fit Model At Later Get ltac:(vm_compute;reflexivity) Report)
-    as (picks & held & es & events & Walk & _ & Run & Seen & _).
-  destruct result as [v|e].
-  2: { left. destruct (response_progress i origin es (turn (actual i)) picks own held k J L t
-         (Thrown e) (fun v => ret (CReturn v)) F (State M t) (Thrown e) [] Run Seen
-         ltac:(apply pass_drop;apply pass_drop;apply resting))
-         as (_ & trail & out & _ & _ & Go & _ & Here).
-       exists picks,t,e,(events ++ trail),out.
-       split;[lia|]. split;[exact Good|]. split;[exact (walks_together _ _ _ Walk _ _ Go)|exact Here]. }
-  right. change (v = RVal (V_wide (Semantics.twrap w sign z))) in Good. subst v.
-  pose proof (NativeKernelLinearSteps.twrap_wide w sign z Width Wide) as Fits.
-  set (N := operand_cells M d w sign ([],z)).
-  destruct (response_progress i origin es (turn (actual i)) picks own held k J L t
-    (Normal (RVal (V_wide (Semantics.twrap w sign z)))) (fun _ => NativeUnrTableBuildRead.after_read env ret d)
-    J (State N t) (Normal (RVal VUnit)) [] Run Seen
-    (literal_stored (actual i) M n a term ty f key d J w sign z _ t ret Fits))
-    as (_ & fs & out & _ & _ & Go & _ & Here).
-  exists picks,t,(events ++ fs),out. split;[lia|].
-  assert (Save : NativeUnrTableBuildRead.after_read env ret d = next_operand a term ty n f key d w ([],z)).
-  { exact (save_begin a ty term (at_cell (S n)) (at_cell f) key (at_cell d) (S d) (RClass 9%positive)
-      (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (ret u))). }
-  rewrite <- Save. exact (conj (walks_together _ _ _ Walk _ _ Go) Here).
-Qed.
-
 Lemma empty_cache_room : forall M a ds limits G r St,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M (cache_field a) = Some (map_value T_values []) ->
@@ -682,6 +601,35 @@ Proof.
   - contradiction.
 Qed.
 
+Lemma literal_saving : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
+  let L := operand_cells M d w sign ([],z) in
+  let s := State L tick in
+  NativeCxxLogic.below d M ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M ty = Some (type_value w sign) ->
+  fetch M (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> key < d ->
+  fetch M (at_cell key) = Some (enc_typed w sign t) ->
+  cache_access i init bound R s a ->
+  empty_source i init bound R s (NativeCxxValue.member (at_cell (S d)) F_terms) ->
+  saving_value i init bound R s (next_operand a term ty n f key d w ([],z)).
+Proof.
+  intros * Below Model Ty Empty Valid Time Key Access Header.
+  exists a,key,(S d),(save_resume (expression_names (prepared_env a term ty n f key) d)
+    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,0.
+  split;[reflexivity|]. split;[exact Access|]. split.
+  - split;[apply NativeCxxLogic.fetch_here|]. split;[exact I|].
+    apply IndexedHere. left. exact (conj eq_refl Header).
+  - split.
+    + exact (proj1 (expression_builder M a d ds limits G r St ty w sign ([],z) 0 []
+        (Semantics.twrap w sign z) Below Model Ty)).
+    + split;[exact (empty_cache_room _ _ _ _ _ _ _ Model Empty)|].
+      split;[vm_compute;discriminate|]. split;[exact Valid|].
+      unfold s,L,operand_cells,expression_cells. cbn [memory].
+      rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
+      exact Key.
+Qed.
+
 Lemma literal_origin : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
   let L := operand_cells M d w sign ([],z) in
   let s := State L tick in
@@ -697,19 +645,8 @@ Lemma literal_origin : forall i init bound R a M key term ty n f w sign t ds lim
 Proof.
   intros * Below Model Ty Empty Valid Time Key Access Header.
   right. right. left.
-  exists a,key,(S d),(save_resume (expression_names (prepared_env a term ty n f key) d)
-    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,0.
-  split;[reflexivity|]. split;[exact Access|]. split.
-  - split;[apply NativeCxxLogic.fetch_here|]. split;[exact I|].
-    apply IndexedHere. left. exact (conj eq_refl Header).
-  - split.
-    + exact (proj1 (expression_builder M a d ds limits G r St ty w sign ([],z) 0 []
-        (Semantics.twrap w sign z) Below Model Ty)).
-    + split;[exact (empty_cache_room _ _ _ _ _ _ _ Model Empty)|].
-      split;[vm_compute;discriminate|]. split;[exact Valid|].
-      unfold s,L,operand_cells,expression_cells. cbn [memory].
-      rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
-      exact Key.
+  exact (literal_saving i init bound R a M key term ty n f w sign t ds limits G r St d tick z
+    Below Model Ty Empty Valid Time Key Access Header).
 Qed.
 
 Definition expression_started i init es z a ty r St :=
@@ -824,14 +761,26 @@ Proof.
   - pose proof (proj1 (Listed w s t j) (or_introl eq_refl)) as Bad. discriminate.
 Qed.
 
+Definition literal_frame i a tau own h K key d k :=
+  exists term ty n f F L c x,
+    let env := prepared_env a term ty n f key in
+    let cmd := save_call a key (S d) k in
+    let M := save_heap (S d) 0 [] x L in
+    K = expression_stack d F /\
+    k = save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)) /\
+    client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M c)) /\
+    fetch M (cache_field a) = Some (map_value T_values []).
+
 Definition literal_request i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     calling (snd entry) = Some first /\
+    literal_birth i init prefix entry tau own h cmd K d /\
+    literal_frame i a tau own h K key d k /\
     (empty_source i init (List.length es) (fst (fst entry)) (src own h)
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
-     row_origin i init (List.length es) (fst (fst entry)) cmd (src own h)).
+     saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd).
 
 Definition factor_at i init es z a suffix :=
   exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
@@ -864,8 +813,10 @@ Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St s
 Proof.
   intros * Ow Fit Call
     (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
-     ds & limits & G & c & Cut & Beg & Rest & Here & At & Model & Low & Time & Empty &
+     ds & limits & G & c & Cut & Beg & Rest & (st & Point) & At & Model & Low & Time & Empty &
      Valid & Key & Norm & Ty & Restore & Length & Supply & Continue).
+  assert (Here : on_client entry (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F))
+    by (exists st;now rewrite Point).
   assert (Exit : forall tau d answer events last,
       S (S c) <= d -> early_value answer ->
       host_walk (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F)
@@ -897,14 +848,14 @@ Proof.
   destruct (read_miss_on_client i picks own held M (S (S c)) a term ty n f key F t w sign ds limits G r St
     Ow Fit Model Norm (proj2 Valid) Ty (proj1 Valid) At)
     as [(tau & d & answer & events & last & Later & Early & Walk & Back & _)|
-        (Width & Poly & d & tau & steps & events & last & Later & Below & Walk & _ & _ & Back)].
+        (Width & Poly & d & tau & steps & events & last & Later & Below & Walk & Launch & _ & _ & Back)].
   - left. exact (Exit tau d answer events last ltac:(lia) Early Walk Back).
   - destruct (expression_builder M a d ds limits G r St ty w sign (Normalize.read w sign t) 0 [] 0 Below Model Ty)
       as [Active Read].
     destruct (expression_operand i tau own last F M a term ty n f key d w sign (Normalize.read w sign t)
       ds limits G r St Ow Fit Active Read Width Poly Back)
       as [(rho & tick & e & trail & out & Late & Error & Drop & Done)|
-          (rho & tick & trail & out & Late & More & Done)].
+          (rho & tick & trail & out & Late & More & Course & Done)].
     + left. exact (Exit rho tick (Thrown e) (events ++ trail) out ltac:(lia) Error
         (walks_together _ _ _ Walk _ _ Drop) Done).
     + right. destruct (to_next_call _ _ _ Walk _ _ _ _ Rest Here Call)
@@ -949,8 +900,20 @@ Proof.
         exists (prefix ++ events ++ trail),call,tail,rho,own,out,J,key,d,
           (save_resume (expression_names env d) (fun u => Leave (prepared_exit n u))).
         split;[now rewrite Cut,Parts,Suffix,!app_assoc|]. split;[exact Reach|].
-        split;[exact End|]. split;[rewrite Entry;reflexivity|]. rewrite Memory in Cache |- *.
-        exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
+        split;[exact End|]. split;[rewrite Entry;reflexivity|]. split.
+        { destruct entry as [data node]. cbn [snd] in Point. subst node.
+          eexists prefix,data,st,_,events,y,tau,last,_,_,trail,_,tick,(Semantics.twrap w sign v).
+          split;[reflexivity|]. split;[exact Beg|]. split;[exact Skip|]. split;[exact Launch|].
+          split;[exact Steps|]. split;[exact More|]. split;[exact Back|]. split;[exact Done|].
+          split;[exact Course|]. split;apply NativeCxxHeapLogic.lookup_cons_eq. }
+        split.
+        { exists term,ty,n,f,F,((d,Cell 0 (NativeUnrTablePathValue.read_object w sign ([],v)))::M),
+            tick,(Semantics.twrap w sign v).
+          split;[reflexivity|]. split;[reflexivity|]. split;[exact Done|].
+          unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
+          exact Empty. }
+        rewrite Memory in Cache |- *.
+        exact (literal_saving _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
           Below Model Ty Empty Valid ltac:(lia) Key Cache).
       * set (poly := ((fs,cf)::ms,v)) in *.
         set (p := NativeUnrTablePathValue.item_at d 0 0).
@@ -993,7 +956,6 @@ Proof.
              split;[change (d <> a);lia|]. split;[exact FKey|discriminate]. }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
-           rewrite length_app.
-           exact (client_reads _ _ _ _ _ _ _ _ Beg Here (walks_together _ _ _ Walk _ _ More)
-             (Continue Reads)).
+           rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
+             (walks_together _ _ _ Walk _ _ More) (Continue Reads)).
 Qed.

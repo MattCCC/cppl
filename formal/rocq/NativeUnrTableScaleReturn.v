@@ -155,6 +155,7 @@ Proof.
       constructor.
 Qed.
 
+From CppL Require NativeUnrTableBuildReturn.
 Lemma traced_client : forall i tau own h cmd K M n events next J L d,
   client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M n)) ->
   @client_trace_in ClientOnly (actual i) (Running cmd K (State M n)) events (Running next J (State L d)) ->
@@ -162,21 +163,7 @@ Lemma traced_client : forall i tau own h cmd K M n events next J L d,
     (at_host i tau own h cmd K) events (at_host i tau own final next J) /\
     client_at i (at_host i tau own final next J) (tau,Running next J (State L d)).
 Proof.
-  intros * ((_ & Seen) & (G & Lead & Accounts & Tags) & _) Run.
-  assert (Tidy : H.tidy (actual i) own h) by (inversion Seen;assumption).
-  assert (Early : forall a, own a = true -> a < n).
-  { assert (Eq : n = NativeCxxValue.next (client h)) by (inversion Seen;reflexivity).
-    rewrite Eq. exact (proj2 Tidy). }
-  pose proof Run as Trace.
-  assert (Same : actual i = NativeCxxOrderBridge.turning (actual i) (turn (actual i)))
-    by (generalize (actual i);intros [];reflexivity).
-  rewrite Same in Trace.
-  destruct (trace_grants i (turn (actual i)) _ _ _ Trace I own G tau Lead Accounts Tags Early)
-    as (F & Path & Keeps).
-  destruct (replayed _ _ _ _ Run I tau own h Seen Tags)
-    as (final & Walk & _ & Visible & Marked).
-  exists final. split;[exact Walk|]. split;[exact (conj eq_refl Visible)|].
-  split;[exists F;exact (conj Path (conj Keeps Marked))|exact I].
+  exact NativeUnrTableBuildReturn.client_from_trace.
 Qed.
 
 Lemma give_steps : forall i tau own h K p k M d,

@@ -5,4 +5,9 @@ Print Assumptions NativeUnrTableExpressionFrame.whole_change
   NativeUnrTableExpressionFrame.expression_course
   NativeUnrTableExpressionFrame.client_lifetime
   NativeUnrTableExpressionFrame.expression_passes
-  NativeUnrTableExpressionFrame.expression_frame.
+  NativeUnrTableExpressionFrame.expression_preserved
+  NativeUnrTableExpressionFrame.expression_frame
+  NativeUnrTableExpressionFrame.unarmed_gap
+  NativeUnrTableExpressionFrame.client_passage
+  NativeUnrTableExpressionFrame.literal_history
+  NativeUnrTableExpressionFrame.expression_operand.
