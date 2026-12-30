@@ -202,6 +202,27 @@ Proof.
     right. exists tail. now repeat split.
 Qed.
 
+Lemma fact_tail : forall a M (cl : cell) j p tail (Fs : list Syntax.prop),
+  j + List.length (p::tail) = List.length Fs ->
+  (forall l q Q, nth_error (p::tail) l = Some q -> nth_error Fs (j+l) = Some Q ->
+      root q < a /\ fetch M q = Some (enc_of_prop Q)) ->
+  (forall l q T, nth_error tail l = Some q -> nth_error Fs (S j+l) = Some T ->
+      root q < a /\ fetch M q = Some (enc_of_prop T)) /\
+  (forall q rest, tail = q::rest -> exists fs, fetch ((a,cl)::M) q = Some (VObj C_Proposition fs)).
+Proof.
+  intros * Len Points.
+  assert (LaterPoints : forall l q T, nth_error tail l = Some q -> nth_error Fs (S j+l) = Some T ->
+     root q < a /\ fetch M q = Some (enc_of_prop T)).
+  { intros l q T Place PropAt. apply (Points (S l) q T Place).
+    replace (j + S l) with (S j + l) by lia. exact PropAt. }
+  split;[exact LaterPoints|]. cbn [List.length] in Len.
+  intros q rest EqTail.
+  assert (Bound : S j < List.length Fs) by (rewrite EqTail in Len;cbn [List.length] in Len;lia).
+  destruct (nth_error Fs (S j)) as [T|] eqn:Place;[|apply nth_error_None in Place;lia].
+  destruct (LaterPoints 0 q T ltac:(now rewrite EqTail) ltac:(now rewrite Nat.add_0_r)) as (Off' & Read').
+  rewrite NativeCxxLogic.fetch_there by lia. eexists. exact Read'.
+Qed.
+
 Lemma builder_calls : forall i origin first own ret K M a pc pl ps goal facts ds limits G Fs P,
   let env := in_builder pc pl ps goal facts a in let F := Automatic a::K in
   let leave := fun u => Leave (ret u) in
@@ -261,17 +282,8 @@ Proof.
         exact (NativeKernelLinearConstraints.builder_state_fits _ _ _ _ _ _ _ Model)|].
       eapply (NativeKernelLinearSystemMain.eventually_system _ _ _ _ _ _ St U);[|exact Post].
       rewrite length_map. replace (List.length Fs) with j by (cbn [List.length] in Len;lia). exact Prefix.
-  - assert (LaterPoints : forall l q T, nth_error tail l = Some q -> nth_error Fs (S j+l) = Some T ->
-       root q < a /\ fetch M q = Some (enc_of_prop T)).
-    { intros l q T Place PropAt. apply (Points (S l) q T Place).
-      replace (j + S l) with (S j + l) by lia. exact PropAt. }
+  - destruct (fact_tail a M cl j p tail Fs Len Points) as (LaterPoints & Typed).
     cbn [List.length] in More,Len.
-    assert (Typed : forall q rest, tail = q::rest -> exists fs, fetch R q = Some (VObj C_Proposition fs)).
-    { intros q rest EqTail.
-      assert (Bound : S j < List.length Fs) by (rewrite EqTail in Len;cbn [List.length] in Len;lia).
-      destruct (nth_error Fs (S j)) as [T|] eqn:Place;[|apply nth_error_None in Place;lia].
-      destruct (LaterPoints 0 q T ltac:(now rewrite EqTail) ltac:(now rewrite Nat.add_0_r)) as (Off' & Read').
-      unfold R. rewrite NativeCxxLogic.fetch_there by lia. eexists. exact Read'. }
     destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
     destruct (builder_turn (actual i) pc pl ps goal facts a tail leave F R d fields Obj Typed)
       as (cb & Text & Reply').

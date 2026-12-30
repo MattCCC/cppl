@@ -377,6 +377,44 @@ Definition asking_truth i init es z a :=
     fetch R term = Some (enc_of_term t) /\ root term <> a /\ NativeKernelTrees.term_fits t /\
     truth_return cb /\ builder_answer a env places (fun u => Leave (ret u)) k.
 
+Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G w sign x y env places ret,
+  let c := proposition_call refute a p k in let first := at_host i tau own h c K in
+  let origin := (tau,Running c K (State M n)) in let leave := fun v => Leave (ret (CReturn v)) in
+  owed i -> fit (environment i) -> client_at i first origin ->
+  NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
+  builder_links a M 1 0 0 0 2 0 3 0 ->
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) x y)) -> root p < a ->
+  NativeKernelTrees.prop_fits (Syntax.PEq (Syntax.TInt w sign) x y) ->
+  a < n ->
+  ((exists events picks held d answer,
+    let final := response_point (actual i) picks own held leave K answer 0 in
+    host_walk first events final /\ client_at i final (picks,ends leave K (State M d) answer) /\ a < d) \/
+  (exists events picks held L key t F next,
+    let cmd := cache_find a key next in let final := at_host i picks own held cmd F in
+    host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t))) \/
+  ((Nat.eqb w 1 && negb sign) = true /\
+   at_truth i first own M n a k K ds limits G fuel_bound Linear.empty 1 0 0 0 2 0 3 0).
+Proof.
+  intros * Ow Fit At Builder Links Reply Read Low Size Early.
+  pose proof (direct_until_lookup i tau own h K k refute p a M n ds limits G fuel_bound Linear.empty
+    w sign x y env places ret Ow Fit At Builder Links Reply Read Low Size) as Direct.
+  destruct (Nat.eqb w 1 && negb sign) eqn:Bit;[|left;exact (Direct (or_introl eq_refl))].
+  apply andb_true_iff in Bit. destruct Bit as [Width Sign].
+  apply Nat.eqb_eq in Width. apply negb_true_iff in Sign. subst w sign.
+  destruct (boolean_equation i tau own h k K M n refute a p ds limits G
+    fuel_bound Linear.empty x y 1 0 0 0 2 0 3 0 [] (truth_invoked _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
+    Ow Fit At Builder Links Read (Nat.lt_neq _ _ Low) Size ltac:(unfold fits_size;cbn;lia)
+    ltac:(exists 0;intros;reflexivity)) as (_ & [Fail|[Compare|Truth]]).
+  - destruct (failed_before_leave i first own k K M n refute a p env places ret Reply Fail)
+      as (events & picks & out & d & answer & Walk & Seen & Later).
+    left. left. exists events,picks,out,d,answer. split;[exact Walk|]. split;[exact Seen|lia].
+  - left. exact (Direct (or_intror (conj eq_refl (conj eq_refl Compare)))).
+  - right. exact (conj eq_refl Truth).
+Qed.
+
 Theorem equation_request : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall r b site u rho cmd J held mem w sign x y,
@@ -393,44 +431,26 @@ Proof.
      (front & origin & entry & arm & st & route & replies & Cut & Begin & Here & Time & Skip & Moves) &
      On & At & Builder & Links & Read & Low & Size & _ & _ & Reply & _).
   set (N := memory (born (NativeUnrTableBuilder.empty_builder pc pl q f count) (State M a))) in *.
-  set (first := at_host i tau own h (proposition_call refute a p k) (Automatic a::K)).
-  assert (Use : ((Nat.eqb w 1 && negb sign) = false \/
-    (w = 1 /\ sign = false /\ at_comparison i first own N (S a) refute a p k (Automatic a::K) x y)) ->
-    row_origin i init (List.length es) (fst r) cmd (src held mem) \/ previous_lookup i init es z a).
-  { intro Bit.
-    destruct (direct_until_lookup i tau own h (Automatic a::K) k refute p a N (S a) ds limits G
-      fuel_bound Linear.empty w sign x y (in_builder pc pl ps goal facts a) places ret
-      Ow Fit At Builder Links Reply Read Low Size Bit)
-      as [(events & picks & out & d & answer & Walk & Seen & Later)|
-          (events & picks & out & L & key & t & F & next0 & Walk & Seen & Model & Valid & Key)].
-    - exfalso. exact (builder_left i init es z a Ready Ow Fit Earlier prefix post mid _ events
-        picks own out K ret d answer N r b site u rho cmd J held mem Split Start Tail On
-        Walk Seen Later End Table Live).
-    - assert (Empty : fetch L (cache_field a) = Some (map_value T_values [])).
-      { destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Model eq_refl eq_refl eq_refl) as (_ & Same & _).
-        rewrite Same. unfold N,fetch. cbn [born memory next root NativeCxxValue.member at_cell lookup].
-        now rewrite Nat.eqb_refl. }
-      refine (lookup_in_run i init es z a Ready Ow Fit Earlier front origin (route ++ events)
-        entry arm st replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
-        Begin Here Time (NativeUnrTableArguments.walks_together _ _ _ Moves _ _ Walk) _
-        Seen Empty Valid Key End Table Path).
-      exists (route ++ post). split;[now rewrite Split,Cut,app_assoc|].
-      exact (routed_join _ _ _ _ _ Skip Tail). }
-  destruct (Nat.eqb w 1 && negb sign) eqn:Bit;[|left;exact (Use (or_introl eq_refl))].
-  apply andb_true_iff in Bit. destruct Bit as [Width Sign].
-  apply Nat.eqb_eq in Width. apply negb_true_iff in Sign. subst w sign.
-  destruct (boolean_equation i tau own h k (Automatic a::K) N (S a) refute a p ds limits G
-    fuel_bound Linear.empty x y 1 0 0 0 2 0 3 0 [] (truth_invoked _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
-    Ow Fit At Builder Links Read (Nat.lt_neq _ _ Low) Size ltac:(unfold fits_size;cbn;lia)
-    ltac:(exists 0;intros;reflexivity)) as (_ & [Fail|[Compare|Truth]]).
-  - destruct (failed_before_leave i first own k (Automatic a::K) N (S a) refute a p
-      (in_builder pc pl ps goal facts a) places ret Reply Fail)
-      as (events & picks & out & d & answer & Walk & Seen & Later).
-    exfalso. refine (builder_left i init es z a Ready Ow Fit Earlier prefix post mid _ events
+  destruct (equation_prefix i tau own h (Automatic a::K) k refute p a N (S a) ds limits G
+    w sign x y (in_builder pc pl ps goal facts a) places ret
+    Ow Fit At Builder Links Reply Read Low Size (Nat.lt_succ_diag_r a))
+    as [[(events & picks & out & d & answer & Walk & Seen & Later)|
+          (events & picks & out & L & key & t & F & next0 & Walk & Seen & Model & Valid & Key)]|
+         (Bit & Truth)].
+  - exfalso. exact (builder_left i init es z a Ready Ow Fit Earlier prefix post mid _ events
       picks own out K ret d answer N r b site u rho cmd J held mem Split Start Tail On
-      Walk Seen _ End Table Live). lia.
-  - left. exact (Use (or_intror (conj eq_refl (conj eq_refl Compare)))).
-  - right. split;[reflexivity|].
+      Walk Seen Later End Table Live).
+  - left. assert (Empty : fetch L (cache_field a) = Some (map_value T_values [])).
+    { destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Model eq_refl eq_refl eq_refl) as (_ & Same & _).
+      rewrite Same. unfold N,fetch. cbn [born memory next root NativeCxxValue.member at_cell lookup].
+      now rewrite Nat.eqb_refl. }
+    refine (lookup_in_run i init es z a Ready Ow Fit Earlier front origin (route ++ events)
+      entry arm st replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
+      Begin Here Time (NativeUnrTableArguments.walks_together _ _ _ Moves _ _ Walk) _
+      Seen Empty Valid Key End Table Path).
+    exists (route ++ post). split;[now rewrite Split,Cut,app_assoc|].
+    exact (routed_join _ _ _ _ _ Skip Tail).
+  - right. split;[exact Bit|].
     destruct Truth as (picks & saved & part & g & lhs & d & rhs & j & source & term & t & holds & cb &
       events & Walk & Seen & _ & Early & Later & Last & Model & Kept & Arg & Off & Fits & Result).
     assert (Call : calling (snd z) = Some dest).

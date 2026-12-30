@@ -10,6 +10,7 @@ Print Assumptions NativeUnrTableFirstLookup.no_prior_table
   NativeUnrTableFirstLookup.lookup_in_run
   NativeUnrTableFirstLookup.builder_left
   NativeUnrTableFirstLookup.failed_before_leave
+  NativeUnrTableFirstLookup.equation_prefix
   NativeUnrTableFirstLookup.equation_request
   NativeUnrTableFirstLookup.false_leaves
   NativeUnrTableFirstLookup.builder_first_request
