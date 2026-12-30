@@ -761,8 +761,7 @@ Proof.
       * destruct Change as (_ & Eq & _). discriminate.
     + exact (proj1 (proj2 Change)).
 Qed.
-
-From CppL Require Import NativeUnrTableSingleReturn.
+From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn.
 Definition after_registration i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
     let J := Automatic idx :: Automatic f :: division_stack n k K in
@@ -808,7 +807,8 @@ Definition after_registration i init es z a :=
            past_single i init es z a idx tau own J
              (with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
                variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d w ty /\
-           root ty <> a /\ registered_limit i init es z a tau own J L d w ty)
+           root ty <> a /\ registered_limit i init es z a tau own J L d w ty /\
+           registered_bounds i init es z a tau own J L d w ty)
       | Thrown _ => L = M'
       end).
 
@@ -869,24 +869,33 @@ Proof.
            ty q variable_kind None body cont (index_exit Return n) (at_cell loc) d).
          assert (Next : row_origin i init (List.length es) (fst r) cmd s \/
            match answer with
-           | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty
+           | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty /\ root ty <> a /\
+               registered_limit i init es z a tau1 held F T d w ty /\
+               registered_bounds i init es z a tau1 held F T d w ty
            | Thrown _ => T = L
            end).
          { destruct answer as [v|err];[|right;exact Changed].
            destruct (registered_type M N T a f c loc (Cell 0 (enc_of_term key)) _ ty w sign key fields
              (running_below _ _ _ _ _ _ _ _ At) Bound Typed Apart TKey Put Update
              (running_below _ _ _ _ _ _ _ _ Live) Builder Get) as (Below & (built & Build) & Ty).
-           refine (single_in_run i init es z a (S c) Ready Ow Fit Earlier Prior
+           destruct (single_in_run i init es z a (S c) Ready Ow Fit Earlier Prior
              ((prefix ++ trail) ++ fs) y post out1 tau1 held saved F T d
              (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q variable_kind None body cont
-             (index_exit Return n) (at_cell loc) r b site u tau cmd K own h w sign built _
-             (routed_join _ _ _ _ _ Reach Steps) ReturnAt Post EndAt _ _ _
-             (NativeCxxLogic.below_later _ _ _ Below Time) Build Ty Width Eq End).
-           - now rewrite Cut,Parts,Back,!app_assoc.
-           - lia.
-           - lia.
-           - exact (kept_index _ _ _ _ _ w sign key fields (S loc) Update
-               (running_below _ _ _ _ _ _ _ _ Live) Builder Get Index Low ltac:(lia)). }
+             (index_exit Return n) (at_cell loc) r b site u tau cmd K own h w sign built
+             ltac:(now rewrite Cut,Parts,Back,!app_assoc)
+             (routed_join _ _ _ _ _ Reach Steps) ReturnAt Post EndAt ltac:(lia) ltac:(lia)
+             (kept_index _ _ _ _ _ w sign key fields (S loc) Update
+               (running_below _ _ _ _ _ _ _ _ Live) Builder Get Index Low ltac:(lia))
+             (NativeCxxLogic.below_later _ _ _ Below Time) Build Ty Width Eq End) as [Done|[Pending|Single]].
+           - now left.
+           - right. now left.
+           - destruct (registered_return i init es z a (S c) tau1 held F next T d w ty tau own h cmd K
+               Ready Ow Fit Earlier Prior End Apart
+               (registered_layout _ _ _ a f (S c) loc _ _ _ _ _ _ _ _ _
+                 Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update) Single)
+               as [Done|Returned].
+             + left. now rewrite Eq in Done.
+             + right. right. exact (conj Single (conj Apart Returned)). }
          destruct Next as [Done|Later];[now left|].
          right. right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
            fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.
@@ -898,11 +907,7 @@ Proof.
          exists fs,y,post,out1,tau1,saved,T,d,answer.
          split;[exact Back|]. split;[exact Steps|]. split;[exact Post|]. split;[exact ReturnAt|].
          split;[exact Save|]. split;[exact EndAt|]. split;[exact Time|]. split;[exact Update|].
-         destruct answer;[|exact Changed]. split;[exact Changed|].
-         destruct Later as [Pending|Single];[now left|]. right. split;[exact Single|]. split;[exact Apart|].
-         refine (registered_in_run i init es z a (S c) tau1 held F next T d w ty p Ready Ow Fit Earlier Prior End _ Single).
-         exact (registered_layout _ _ _ a f (S c) loc _ _ _ _ _ _ _ _ _
-           Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update). }
+         destruct answer;[exact (conj Changed Later)|exact Changed]. }
     rewrite app_nil_r in Parts. rewrite Parts in Cut. rewrite <- Cut in Read.
     assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p).
     { intros x Run. inversion Run;subst;exact End. }

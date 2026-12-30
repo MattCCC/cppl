@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableConstraintRange.
 Print Assumptions NativeUnrTableConstraintRange.one_dereference
   NativeUnrTableConstraintRange.one_body
+  NativeUnrTableConstraintRange.constrain_scan
   NativeUnrTableConstraintRange.lower_scan
   NativeUnrTableConstraintRange.returned_rows
   NativeUnrTableConstraintRange.lower_in_run

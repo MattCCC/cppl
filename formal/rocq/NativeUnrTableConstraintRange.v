@@ -154,6 +154,30 @@ Definition lower_start d :=
   let f := S (S (S (S d))) in let q := difference_at d in
   one_begin (terms_member q) (finish_body f q) (finish_ret f q).
 
+Lemma constrain_scan : forall E P n a q ix v x y ret K g,
+  let ps := [(ix,v)] in
+  let j := S (S n) in let c := S (S j) in
+  let L := building j y (factor_memory n y P) 0 [] 0 in
+  let F := scale_stack j (constrain_after a q n) (result_stack n ret K) in
+  fetch P q = Some (enc_expression ps x) -> fits_wide y ->
+  fetch (factor_memory n y P) q = Some (enc_expression ps x) ->
+  map_at T_terms (enc_terms ps) g (State L c) (terms_member q) ->
+  recording E [] (Running (Invoke 459 (argument_code a q (RVal (V_wide y))) ret) K (State P n))
+    (Running (one_begin (terms_member q) (finish_body j q) (finish_ret j q)) F (State L c)).
+Proof.
+  intros * Read Safe Here Map.
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _
+    (constrain_reads E P n a q ps x (RVal (V_wide y)) (KI 128) y ret K Read eq_refl Safe) _).
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _
+    (finish_reads E (factor_memory n y P) j q ps x (RVal (V_wide y)) (KI 128) y
+      (constrain_after a q n) (result_stack n ret K)
+      Here eq_refl Safe) _).
+  destruct range_marks as (Mark & _ & First & Past & Star & Next).
+  unfold finish_range,scale_terms,NativeUnrSource.range_from. rewrite Mark,First,Past,Star,Next.
+  cbn [sequel load]. eapply (seen_pass_load ask_event write_event);
+    [exact (map_fetch _ _ _ _ _ Map)|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma lower_scan : forall E M d a p ty w s ix v x ret K fields,
   let ps := [(ix,v)] in let q := difference_at d in
   let L := lower_memory M d w s ps x in let F := lower_stack a p ty d ret K in
@@ -186,17 +210,8 @@ Proof.
   split;[|exact Map].
   refine (seen_passage_join ask_event write_event E [] _ _ [] _
     (lower_reads E M d a p ty w s ps x ret K fields Low Get Ty Width) _).
-  refine (seen_passage_join ask_event write_event E [] _ _ [] _
-    (constrain_reads E P n a q ps x (RVal (V_wide y)) (KI 128) y (lower_entry a p ty d)
-      (result_stack d ret K) Read eq_refl Safe) _).
-  refine (seen_passage_join ask_event write_event E [] _ _ [] _
-    (finish_reads E (factor_memory n y P) j q ps x (RVal (V_wide y)) (KI 128) y
-      (constrain_after a q n) (result_stack n (lower_entry a p ty d) (result_stack d ret K))
-      Here eq_refl Safe) _).
-  destruct range_marks as (Mark & _ & First & Past & Star & Next).
-  unfold finish_range,scale_terms,NativeUnrSource.range_from. rewrite Mark,First,Past,Star,Next.
-  cbn [sequel load]. eapply (seen_pass_load ask_event write_event);
-    [exact (map_fetch _ _ _ _ _ Map)|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
+  exact (constrain_scan E P n a q ix v x y (lower_entry a p ty d) (result_stack d ret K)
+    0 Read Safe Here Map).
 Qed.
 
 (* A returned expression lends the tree that was physically moved out of
@@ -659,7 +674,7 @@ Definition read_negation i init es z n L tau own a p ty w s ret K :=
   match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
   | Some _ => True
   | None => exists t keys R,
-      stored_terms R (root p) [(0,1%Z)] /\
+      NativeCxxLogic.below (after_negation n) L /\ stored_terms R (root p) [(0,1%Z)] /\
       keyed_by t keys /\ rows t = enc_terms negative_terms /\
       lower_read i init es z L (after_negation n) a p ty w s 0 (-1) 0 tau own ret K t R /\
       let d := after_negation n in
@@ -694,5 +709,6 @@ Proof.
   - destruct (lower_finish i init es z Ready Ow Fit Earlier Prior L (after_negation n) tau own a p ty w s
       ret K t D rho held mem cmd J End (running_below _ _ _ _ _ _ _ _ At) Width Rows Read) as [Done|Finished].
     + now left.
-    + right. exists t,keys,D. exact (conj Donor (conj Keys (conj Rows (conj Read Finished)))).
+    + right. exists t,keys,D. split;[exact (running_below _ _ _ _ _ _ _ _ At)|].
+      exact (conj Donor (conj Keys (conj Rows (conj Read Finished)))).
 Qed.

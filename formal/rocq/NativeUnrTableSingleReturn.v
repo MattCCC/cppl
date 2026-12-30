@@ -951,7 +951,7 @@ Definition registered_limit i init es z a tau own K M f w ty :=
   | Normal _ => w = 0 \/
     match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
     | Some _ => True
-    | None => exists resume sign R, stored_terms R f [(0,1%Z)] /\
+    | None => exists resume sign R, NativeCxxLogic.below d L /\ stored_terms R f [(0,1%Z)] /\
         fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
         constraint_response i init es z a (S (S d)) (held_sub d negative_terms 0 L) negative_terms
           (Semantics.min_int w sign) tau own (lower_entry a (at_cell f) ty d)
@@ -978,8 +978,8 @@ Proof.
   set (n := S (S (S (S f)))) in *.
   destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);
     [exact I|].
-  destruct Read as (t & keys & R & Donor & _ & _ & _ & Finish).
-  exists resume,sign,R. split;[exact Donor|]. split;[exact TypeAt|]. split;[exact Width|].
+  destruct Read as (t & keys & R & Below & Donor & _ & _ & _ & Finish).
+  exists resume,sign,R. split;[exact Below|]. split;[exact Donor|]. split;[exact TypeAt|]. split;[exact Width|].
   assert (EarlyAt : a < after_negation n) by (unfold after_negation,after_product,product_clock,n;lia).
   refine (constraint_in_run _ _ _ _ a _ _ _ _ negative_terms 0 tau own _ _ _ R dest Ready Ow Fit Earlier Prior End _ _ Finish).
   - lia.

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableLimitReturn.
+Print Assumptions NativeUnrTableLimitReturn.upper_constraint
+  NativeUnrTableLimitReturn.upper_return
+  NativeUnrTableLimitReturn.bounds_in_run
+  NativeUnrTableLimitReturn.registered_return.
