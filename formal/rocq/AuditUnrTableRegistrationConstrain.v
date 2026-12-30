@@ -1,6 +1,8 @@
 From CppL Require NativeUnrTableRegistrationConstrain.
-Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
+Print Assumptions NativeUnrTableRegistrationConstrain.machine_observed
+  NativeUnrTableRegistrationConstrain.machine_passage
   NativeUnrTableRegistrationConstrain.range_marks
+  NativeUnrTableRegistrationConstrain.range_passage_in
   NativeUnrTableRegistrationConstrain.range_passage
   NativeUnrTableRegistrationConstrain.fetched_terms
   NativeUnrTableRegistrationConstrain.finish_argument
@@ -22,5 +24,4 @@ Print Assumptions NativeUnrTableRegistrationConstrain.machine_passage
   NativeUnrTableRegistrationConstrain.complete_pop
   NativeUnrTableRegistrationConstrain.complete_leave
   NativeUnrTableRegistrationConstrain.complete_return
-  NativeUnrTableRegistrationConstrain.bound_machine_entry
-  NativeUnrTableRegistrationConstrain.range_passage_in.
+  NativeUnrTableRegistrationConstrain.bound_machine_entry.

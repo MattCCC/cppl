@@ -101,19 +101,20 @@ Local Abbreviation active n ix M :=
    allocations or automatic slots, including the short-circuit case. *)
 Section Machine.
 Context {mode : path_mode}.
-Lemma machine_passage : forall E s ty w sign k K,
+Lemma machine_observed : forall {D : Type} (asking : nat -> nat -> list need -> list D)
+    (writing : bool -> place -> value -> list D) E s ty w sign k K,
   fetch (memory s) ty = Some (type_value (S w) sign) ->
   Syntax.int_ty_ok (S w) sign = true ->
-  @passage_in mode E [] (Running (Invoke 500 [RLoc ty] k) K s)
+  @following mode D asking writing E [] (Running (Invoke 500 [RLoc ty] k) K s)
     (Running (k (RVal (VBool true))) K s).
 Proof.
   intros * Read OK.
   nested_call.
-  expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  expose_source. eapply (seen_pass_peek asking writing); [exact Read|reflexivity|].
   call_number 495%positive.
-  expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  expose_source. eapply (seen_pass_peek asking writing); [exact Read|reflexivity|].
   pose proof (NativeCxxLogic.fetch_member _ _ F_width _ (VInt (KU 16) (Z.of_nat (S w))) Read eq_refl) as Width.
-  expose_source. eapply pass_load; [exact Width|reflexivity|reflexivity|].
+  expose_source. eapply (seen_pass_load asking writing); [exact Width|reflexivity|reflexivity|].
   pose proof (NativeKernelLinearConstraints.type_machine _ _ OK (Nat.neq_succ_0 _)) as Range.
   unfold NativeKernelLinear.machine_width in Range.
   assert (Promote : NativeCxxInteger.convert (KI (Z.max 32 32)) (Z.of_nat (S w)) = Z.of_nat (S w)).
@@ -122,20 +123,29 @@ Proof.
   expose_source. rewrite Promote.
   change (NativeCxxInteger.convert (KI (Z.max 32 32)) 1) with 1%Z.
   rewrite (proj2 (Z.leb_le 1 (Z.of_nat (S w))) ltac:(lia)).
-  expose_source. eapply pass_load; [exact Width|reflexivity|reflexivity|].
+  expose_source. eapply (seen_pass_load asking writing); [exact Width|reflexivity|reflexivity|].
   expose_source. rewrite Promote.
   change (NativeCxxInteger.convert (KI (Z.max 32 32)) 64) with 64%Z.
   rewrite (proj2 (Z.leb_le (Z.of_nat (S w)) 64) ltac:(lia)).
   expose_source. step_control.
   pose proof (NativeCxxLogic.fetch_member _ _ F_signedness _
     (VEnum E_Signedness (Z.of_nat (sign_number sign))) Read eq_refl) as Sign.
-  expose_source. eapply pass_load; [exact Sign|reflexivity|reflexivity|].
+  expose_source. eapply (seen_pass_load asking writing); [exact Sign|reflexivity|reflexivity|].
   destruct sign.
-  all: try (expose_source; eapply pass_load; [exact Sign|reflexivity|reflexivity|]).
+  all: try (expose_source; eapply (seen_pass_load asking writing); [exact Sign|reflexivity|reflexivity|]).
   all: expose_source; step_control.
-  all: apply resting.
+  all: apply (seen_resting asking writing).
 Qed.
 
+
+Lemma machine_passage : forall E s ty w sign k K,
+  fetch (memory s) ty = Some (type_value (S w) sign) ->
+  Syntax.int_ty_ok (S w) sign = true ->
+  @passage_in mode E [] (Running (Invoke 500 [RLoc ty] k) K s)
+    (Running (k (RVal (VBool true))) K s).
+Proof.
+  exact (machine_observed (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])).
+Qed.
 End Machine.
 
 (* Keep the marked call lookup opaque during symbolic execution of

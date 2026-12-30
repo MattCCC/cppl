@@ -2,5 +2,12 @@ From CppL Require NativeUnrTableSingleReturn.
 Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.single_leaf
   NativeUnrTableSingleReturn.single_return
+  NativeUnrTableSingleReturn.machine_bound_reads
+  NativeUnrTableSingleReturn.negation_reads
+  NativeUnrTableSingleReturn.negative_scale_reads
+  NativeUnrTableSingleReturn.bound_scan
+  NativeUnrTableSingleReturn.single_history
+  NativeUnrTableSingleReturn.bound_in_run
   NativeUnrTableSingleReturn.single_in_run
+  NativeUnrTableSingleReturn.registered_type
   NativeUnrTableSingleReturn.kept_index.

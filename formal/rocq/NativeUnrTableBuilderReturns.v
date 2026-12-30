@@ -807,7 +807,7 @@ Definition after_registration i init es z a :=
           (pending_expression i init es z \/
            past_single i init es z a idx tau own J
              (with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
-               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d)
+               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d w)
       | Thrown _ => L = M'
       end).
 
@@ -868,15 +868,19 @@ Proof.
            ty q variable_kind None body cont (index_exit Return n) (at_cell loc) d).
          assert (Next : row_origin i init (List.length es) (fst r) cmd s \/
            match answer with
-           | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d
+           | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w
            | Thrown _ => T = L
            end).
          { destruct answer as [v|err];[|right;exact Changed].
+           destruct (registered_type M N T a f c loc (Cell 0 (enc_of_term key)) _ ty w sign key fields
+             (running_below _ _ _ _ _ _ _ _ At) Bound Typed Apart TKey Put Update
+             (running_below _ _ _ _ _ _ _ _ Live) Builder Get) as (Below & (built & Build) & Ty).
            refine (single_in_run i init es z a (S c) Ready Ow Fit Earlier Prior
              ((prefix ++ trail) ++ fs) y post out1 tau1 held saved F T d
              (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q variable_kind None body cont
-             (index_exit Return n) (at_cell loc) r b site u tau cmd K own h _
-             (routed_join _ _ _ _ _ Reach Steps) ReturnAt Post EndAt _ _ _ Eq End).
+             (index_exit Return n) (at_cell loc) r b site u tau cmd K own h w sign built _
+             (routed_join _ _ _ _ _ Reach Steps) ReturnAt Post EndAt _ _ _
+             (NativeCxxLogic.below_later _ _ _ Below Time) Build Ty Width Eq End).
            - now rewrite Cut,Parts,Back,!app_assoc.
            - lia.
            - lia.

@@ -222,6 +222,41 @@ Qed.
 
 From CppL Require Export NativeUnrTableCacheMiss.
 
+Lemma terms_quiet : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre x site mid events z flag st u rho cmd J held mem last a rows,
+  let l := terms_member (at_cell a) in
+  let dest := at_host i rho held mem cmd J in
+  List.length pre + List.length events <= n ->
+  runs (initial i init) pre x -> runs x events z ->
+  snd x = (A.outside false site mid,0) ->
+  host_walk mid events last -> effects events = [] -> a < P.clock (snd x) ->
+  z = (fst z,(A.Point (flag,AtClient st dest) dest [] u,0)) ->
+  fetch (memory (src held mem)) l = Some (map_value T_terms rows) ->
+  existsb (NativeUnrTableBuilder.affects l) events = false.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Bound Run More At Rest Passive Old End Get.
+  assert (Live : forall d, P.observes i (snd z) d -> ~ NativeUnrTableAlive.S.retired a (snd d)).
+  { intros d Seen. rewrite End in Seen.
+    rewrite (running_source i rho held mem cmd J d (proj1 Seen)).
+    intros [_ Gone]. apply Gone. unfold fetch in Get. change (root l) with a in Get.
+    destruct (lookup a (memory (src held mem))) as [c|] eqn:Here;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia)
+    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  rewrite <- (P.on_time _ _ _ View) in Old.
+  pose proof (standalone_frame _ _ _ Ready Ow Fit Earlier _ _ _ More _ _ _ _ 0 site _ last Run
+    Bound Past View Old Live At Rest) as Frame.
+  pose proof (unchanged_gap _ _ _ Rest Passive x site _ a At More Frame) as Safe.
+  clear -Safe. induction events as [|ev events IH];[reflexivity|].
+  cbn [existsb] in *. apply orb_false_iff in Safe as [One Many].
+  rewrite (IH Many),orb_false_r. destruct ev;try reflexivity;try exact One.
+  unfold NativeUnrTableBuilder.affects in *. cbn [l terms_member root at_cell NativeCxxValue.member] in *.
+  rewrite andb_false_iff in One. destruct One as [Off|Bad];[now rewrite Off|].
+  destruct (NativeCxxValue.path p);discriminate Bad.
+Qed.
+
 Lemma kept_expression_at : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n ->
   forall pre r site tau own h k K events z flag st u rho cmd J held mem last,
@@ -252,31 +287,13 @@ Proof.
   - unfold installed_count. unfold detached in Empty. destruct (outgoing (fst r)) as [tree|];[subst tree|];now split.
   - split;[exact More|]. split;[reflexivity|].
     exists site,mid,last. split;[reflexivity|]. split;[exact Rest|].
-    assert (Live : forall d, P.observes i (snd z) d -> ~ NativeUnrTableAlive.S.retired a (snd d)).
-    { intros d Seen. rewrite End in Seen.
-      rewrite (running_source i rho held mem cmd J d (proj1 Seen)).
-      intros [_ Gone]. apply Gone. unfold fetch in Get. change (root l) with a in Get.
-      destruct (lookup a (memory (src held mem))) as [c|] eqn:Here;[|discriminate].
-      exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
-    assert (Bound : List.length (pre ++ [e]) + List.length events <= n)
-      by (rewrite length_app;cbn [List.length];lia).
-    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i))
-      (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia)
-      (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
-    assert (Old : a < count d).
-    { rewrite (P.on_time _ _ _ View). destruct r as [R old].
+    refine (terms_quiet _ _ _ Ready Ow Fit Earlier _ _ site _ _ _ flag st u rho cmd J held mem last a []
+      _ Run More eq_refl Rest _ _ End Get).
+    + rewrite length_app;cbn [List.length];lia.
+    + destruct e;exact Quiet || discriminate.
+    + destruct r as [R old].
       exact (declaration_time R old false site first [] (turn (actual i)) 0 (actual i)
-        tau val k K own h e t _ Step). }
-    pose proof (standalone_frame _ _ _ Ready Ow Fit Earlier _ _ _ More _ _ _ _ 0 site _ last Run
-      Bound Past View Old Live eq_refl Rest) as Frame.
-    assert (Passive : effects events = []) by (destruct e;exact Quiet || discriminate).
-    pose proof (unchanged_gap _ _ _ Rest Passive (t,(A.outside false site mid,0)) site _ a eq_refl More Frame) as Safe.
-    clear -Safe. induction events as [|ev events IH];[reflexivity|].
-    cbn [existsb] in *. apply orb_false_iff in Safe as [One Many].
-    rewrite (IH Many),orb_false_r. destruct ev;try reflexivity;try exact One.
-    unfold NativeUnrTableBuilder.affects in *. cbn [l terms_member root at_cell NativeCxxValue.member] in *.
-    rewrite andb_false_iff in One. destruct One as [Off|Bad];[now rewrite Off|].
-    destruct (NativeCxxValue.path p);discriminate Bad.
+        tau val k K own h e t _ Step).
 Qed.
 
 Lemma kept_expression : forall i init n,
