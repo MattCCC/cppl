@@ -1,4 +1,5 @@
 From CppL Require NativeUnrOwnedPublication.
-Print Assumptions NativeUnrOwnedPublication.publication_owned
+Print Assumptions NativeUnrOwnedPublication.transfer_at
+  NativeUnrOwnedPublication.publication_owned
   NativeUnrOwnedPublication.defined_result_owned
   NativeUnrOwnedPublication.source_result_owned.
