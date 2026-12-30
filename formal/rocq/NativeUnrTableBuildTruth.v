@@ -257,6 +257,36 @@ Proof.
     exact (compared_links _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ GetT Kept).
 Qed.
 
+Lemma fallback_entry : forall E a term holds k K M n t j val fields cl,
+  enc_of_term t = VObj C_Term [(F_node,VAlt j val)] ->
+  has_type (RClass C_Literal) val = false ->
+  (has_type (RClass C_Prim) val = false \/
+   exists o w s ts, t = Syntax.Prim o w s ts /\
+     (Z.eqb (Z.of_nat (op_number o)) 7 && Nat.eqb (List.length ts) 1) = false /\
+     compares o ts = false /\ represents o ts = false) ->
+  root term < n -> lookup (root term) M = Some cl -> current term cl = true ->
+  fetch M term = Some (enc_of_term t) ->
+  a < n -> fetch M (at_cell a) = Some (VObj C_Builder fields) -> NativeKernelTrees.term_fits t ->
+  let addr := if has_type (RClass C_Prim) val then Some (prim_part term cl j) else None in
+  exists f, S (S n) < f /\
+    passage E [] (Running (ask_truth a term holds k) K (State M n))
+      (Running (fallback_body a term n) (prim_frames n k K) (State (prim_heap M n holds addr) f)).
+Proof.
+  intros * Shape NotLiteral Kind Back Found Live Input Early Obj Size addr.
+  destruct Kind as [Nonprim|(o & w & s & ts & -> & Not & Cmp & Rep)].
+  - exists (S (S (S n))). split;[lia|]. unfold addr. rewrite Nonprim.
+    pose proof (prim_enter E a term k K M n t holds cl j val Back Found Live Input
+      Shape NotLiteral) as Start. cbv zeta in Start. rewrite Nonprim in Start.
+    exact (passage_join _ _ _ _ _ _ Start (plain_boolean _ _ _ _ _ _ _ _)).
+  - rewrite NativeKernelTrees.enc_term_prim in Shape. injection Shape as <- <-.
+    pose proof (primitive_fields a term cl M n holds o w s ts fields Back Found Live Input Early Obj) as Data.
+    pose proof (select_truth E a term cl M n holds o w s ts k K Back Found Live Input
+      Data (proj1 (proj2 Size)) Not) as Start.
+    exists (selected_clock n o ts). split;[unfold selected_clock;destruct (compares o ts);lia|].
+    unfold selected_command in Start. rewrite Cmp,Rep in Start.
+    exact Start.
+Qed.
+
 Lemma other_truth : forall i own a ds limits G r slot gen cq gq xc xg rc rg t j val,
   enc_of_term t = VObj C_Term [(F_node,VAlt j val)] ->
   has_type (RClass C_Literal) val = false ->
@@ -286,21 +316,8 @@ Proof.
     split;[lia|]. exact (prim_enter (actual i) a term Return [] M n t holds cl j val
       Back Found Live Input Shape NotLiteral). }
   set (N := prim_heap M n holds addr).
-  assert (ToBody : exists f,
-    passage (actual i) [] (Running cmd K (State M n))
-      (Running (fallback_body a term n) J (State N f))).
-  { destruct Kind as [Nonprim|(o & w & s & ts & -> & Not & Cmp & Rep)].
-    - exists (S (S (S n))). unfold N,addr. rewrite Nonprim.
-      pose proof (prim_enter (actual i) a term k K M n t holds cl j val Back Found Live Input
-        Shape NotLiteral) as Start. cbv zeta in Start. rewrite Nonprim in Start.
-      exact (passage_join _ _ _ _ _ _ Start (plain_boolean _ _ _ _ _ _ _ _)).
-    - rewrite NativeKernelTrees.enc_term_prim in Shape. injection Shape as <- <-.
-      pose proof (primitive_fields a term cl M n holds o w s ts fields Back Found Live Input Early Obj) as Data.
-      pose proof (select_truth (actual i) a term cl M n holds o w s ts k K Back Found Live Input
-        Data (proj1 (proj2 Size)) Not) as Start.
-      exists (selected_clock n o ts). unfold selected_command in Start. rewrite Cmp,Rep in Start.
-      exact Start. }
-  destruct ToBody as (f & ToBody).
+  destruct (fallback_entry (actual i) a term holds k K M n t j val fields cl
+    Shape NotLiteral Kind Back Found Live Input Early Obj Size) as (f & _ & ToBody).
   destruct (reads_client i (actual_plan i) sigma own cmd K (State M n) _ J (State N f) ToBody h At)
     as (pre & out & live & Walk & Free & Charge & End & Here).
   exists (actual_plan i),pre,sigma,live,M,addr,f,St,extra.
@@ -325,28 +342,52 @@ Proof.
     slot gen cq gq xc xg rc rg Ow Fit At Builder Input Away Size Tail).
 Qed.
 
-Theorem truth_invoked : forall i own a ds limits G r slot gen cq gq xc xg rc rg t,
-  truth_at i own a ds limits G r slot gen cq gq xc xg rc rg t.
+Lemma truth_cases : forall C : Syntax.term -> Prop,
+  (forall t j val,
+    enc_of_term t = VObj C_Term [(F_node,VAlt j val)] ->
+    has_type (RClass C_Literal) val = false ->
+    (has_type (RClass C_Prim) val = false \/
+     exists o w s ts, t = Syntax.Prim o w s ts /\
+       (Z.eqb (Z.of_nat (op_number o)) 7 && Nat.eqb (List.length ts) 1) = false /\
+       compares o ts = false /\ represents o ts = false) ->
+    C t) ->
+  (forall w s z, C (Syntax.Lit w s z)) ->
+  (forall w s x, C x -> C (Syntax.Prim Syntax.ONot w s [x])) ->
+  (forall o w s x y, Linear.is_comparison o = true -> C (Syntax.Prim o w s [x;y])) ->
+  (forall o w s x y, Linear.is_fits o = true -> C (Syntax.Prim o w s [x;y])) ->
+  forall t, C t.
 Proof.
-  intros *. remember (NativeKernelSizes.term_size t) as j.
+  intros C Other Literal Negate Comparison Fits t. remember (NativeKernelSizes.term_size t) as j.
   assert (Size : NativeKernelSizes.term_size t <= j) by lia. clear Heqj. revert t Size.
   induction j as [|j IH];intros t Size.
   { destruct t;cbn [NativeKernelSizes.term_size] in Size;lia. }
   destruct t as [v|w s v|d ts|o w s ts|D l t|D t u|F b|o T ts].
-  all: try solve [eapply other_truth;[reflexivity|reflexivity|left;reflexivity]].
-  - apply literal_truth.
+  all: try solve [eapply Other;[reflexivity|reflexivity|left;reflexivity]].
+  - apply Literal.
   - destruct ts as [|x [|y [|z ts]]].
     2: { destruct (Z.eqb (Z.of_nat (op_number o)) 7) eqn:Op.
       - assert (o = Syntax.ONot) by (destruct o;discriminate Op || reflexivity).
-        subst o. apply negated_truth. apply IH. cbn [NativeKernelSizes.term_size fold_right] in Size;lia.
-      - eapply other_truth;[reflexivity|reflexivity|right].
+        subst o. apply Negate. apply IH. cbn [NativeKernelSizes.term_size fold_right] in Size;lia.
+      - eapply Other;[reflexivity|reflexivity|right].
         exists o,w,s,[x]. rewrite Op. split;[reflexivity|].
         split;[reflexivity|]. split;apply andb_false_r. }
-    2: { destruct (Linear.is_comparison o) eqn:Cmp;[now apply comparison_truth|].
-      destruct (Linear.is_fits o) eqn:Rep;[now apply fits_truth|].
-      eapply other_truth;[reflexivity|reflexivity|right].
+    2: { destruct (Linear.is_comparison o) eqn:Cmp;[now apply Comparison|].
+      destruct (Linear.is_fits o) eqn:Rep;[now apply Fits|].
+      eapply Other;[reflexivity|reflexivity|right].
       exists o,w,s,[x;y]. unfold compares,represents. rewrite Cmp,Rep.
       split;[reflexivity|]. split;[apply andb_false_r|]. now split. }
-    all: eapply other_truth;[reflexivity|reflexivity|right];do 4 eexists;
+    all: eapply Other;[reflexivity|reflexivity|right];do 4 eexists;
       split;[reflexivity|];split;[apply andb_false_r|split;apply andb_false_r].
+Qed.
+
+Theorem truth_invoked : forall i own a ds limits G r slot gen cq gq xc xg rc rg t,
+  truth_at i own a ds limits G r slot gen cq gq xc xg rc rg t.
+Proof.
+  intros i own a ds limits G r slot gen cq gq xc xg rc rg.
+  apply truth_cases.
+  - exact (other_truth i own a ds limits G r slot gen cq gq xc xg rc rg).
+  - exact (literal_truth i own a ds limits G r slot gen cq gq xc xg rc rg).
+  - exact (negated_truth i own a ds limits G r slot gen cq gq xc xg rc rg).
+  - exact (comparison_truth i own a ds limits G r slot gen cq gq xc xg rc rg).
+  - exact (fits_truth i own a ds limits G r slot gen cq gq xc xg rc rg).
 Qed.

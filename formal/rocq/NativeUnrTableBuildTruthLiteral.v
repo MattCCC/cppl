@@ -47,17 +47,33 @@ Definition impossible_result a n :=
   constrain_resume a (at_cell n) (S n) (fun u => Leave (Return u)).
 Definition impossible_frames n ret K := Automatic (S n) :: result_stack n ret K.
 
+From CppL Require Import NativeUnrTableSubtractReference.
+
+Lemma impossible_declare : forall E M n a ret K,
+  let N := factor_memory (S n) 1 (impossible_heap M n) in
+  exists resume,
+    let start := Running (Begin (enc_expression [] 0) resume) (Caller ret::K) (State M n) in
+    passage E [] (Running (impossible_call a ret) K (State M n)) start /\
+    recording E [] start
+      (Running (Invoke 463 [RLoc (at_cell n);RVal (V_wide 1)] (impossible_result a n))
+        (impossible_frames n ret K) (State N (S (S (S n))))).
+Proof.
+  intros *. eexists. split.
+  - unfold impossible_call. nested_call. expose_source. apply resting.
+  - apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+    apply (seen_pass_order ask_event write_event). intro digit. cbv beta. binary_arguments. expose_source.
+    eapply (seen_pass_load ask_event write_event);[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+    apply (seen_resting ask_event write_event).
+Qed.
+
 Lemma impossible_start : forall E M n a ret K,
   let N := factor_memory (S n) 1 (impossible_heap M n) in
   passage E [] (Running (impossible_call a ret) K (State M n))
     (Running (Invoke 463 [RLoc (at_cell n);RVal (V_wide 1)] (impossible_result a n))
       (impossible_frames n ret K) (State N (S (S (S n))))).
 Proof.
-  intros *. unfold impossible_call. nested_call. expose_source.
-  apply pass_begin. expose_source. apply pass_begin. expose_source.
-  apply pass_order. intro digit. cbv beta. binary_arguments. expose_source.
-  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  apply resting.
+  intros *. destruct (impossible_declare E M n a ret K) as (resume & Before & After).
+  exact (passage_join _ _ _ _ _ _ Before (recording_cost _ _ _ _ After)).
 Qed.
 
 Theorem impossible_invoked : forall i u sigma own h k K M n a tag H old cs,

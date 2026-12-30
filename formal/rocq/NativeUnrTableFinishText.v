@@ -71,6 +71,23 @@ Definition finish_ret p q c :=
   end (fun u => Leave (then_ (done u) (done CNext)
       (fun r => NativeUnrSource.returned finish_kind r (fun x => Leave (Return x))))).
 
+Lemma finish_reads : forall E M n q rhs x arg kind y ret K,
+  let N := building n y M 0 [] 0 in
+  fetch M q = Some (enc_expression rhs x) ->
+  NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
+  recording E [] (Running (Invoke 463 [RLoc q;arg] ret) K (State M n))
+    (Running (finish_range n q (finish_ret n q)) (scale_stack n ret K) (State N (S (S n)))).
+Proof.
+  intros * Get Arg Y.
+  refine (seen_passage_join ask_event write_event E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
+  - destruct arg as [v|p|p]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
+    all: nested_call; expose_source; eapply (seen_pass_peek ask_event write_event); [exact Get|reflexivity|]; expose_source.
+    2: eapply (seen_pass_load ask_event write_event); [exact Arg|reflexivity|reflexivity|expose_source].
+    all: rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Y));
+      apply (seen_resting ask_event write_event).
+  - apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_resting ask_event write_event).
+Qed.
+
 Lemma begin_finish : forall E M n q rhs x arg kind y ret K,
   let N := building n y M 0 [] 0 in
   fetch M q = Some (enc_expression rhs x) ->
@@ -78,14 +95,7 @@ Lemma begin_finish : forall E M n q rhs x arg kind y ret K,
   passage E [] (Running (Invoke 463 [RLoc q;arg] ret) K (State M n))
     (Running (finish_range n q (finish_ret n q)) (scale_stack n ret K) (State N (S (S n)))).
 Proof.
-  intros * Get Arg Y.
-  refine (passage_join E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
-  - destruct arg as [v|p|p]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
-    all: nested_call; expose_source; eapply pass_peek; [exact Get|reflexivity|]; expose_source.
-    2: eapply pass_load; [exact Arg|reflexivity|reflexivity|expose_source].
-    all: rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Y));
-      apply resting.
-  - apply pass_begin. expose_source. apply pass_begin. expose_source. apply resting.
+  intros * Get Arg Y. exact (recording_cost _ _ _ _ (finish_reads E M n q rhs x arg kind y ret K Get Arg Y)).
 Qed.
 
 Local Ltac unwind_call :=

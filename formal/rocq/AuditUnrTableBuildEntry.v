@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableBuildEntry.
-Print Assumptions NativeUnrTableBuildEntry.operand_entries
+Print Assumptions NativeUnrTableBuildEntry.unbounded_first
+  NativeUnrTableBuildEntry.operand_entries
   NativeUnrTableBuildEntry.value_unwinds
   NativeUnrTableBuildEntry.value_rejected
   NativeUnrTableBuildEntry.failed_operand.

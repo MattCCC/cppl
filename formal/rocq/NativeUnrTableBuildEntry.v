@@ -80,6 +80,19 @@ Ltac value_reads prim Args At Live Builder :=
   eapply pass_part; [exact At|exact Live|expose_source];
   eapply pass_peek; [exact Builder|reflexivity|expose_source]; apply resting.
 
+Lemma unbounded_first : forall E M n this prim o w s x y ret K fields cl,
+  fetch M this = Some (VObj C_Builder fields) ->
+  fetch M prim = Some (NativeKernelLinear.enc_prim o w s [x;y]) ->
+  lookup (root prim) M = Some cl -> current prim cl = true ->
+  passage E [] (Running (Invoke 444 [RLoc this;RLoc prim] ret) K (State M n))
+    (Running (value_call this prim cl 0 (from_lhs this prim)) (Caller ret::K) (State M (S n))).
+Proof.
+  intros * Builder Get At Live.
+  pose proof (primitive_parts _ _ _ _ _ _ _ Get) as [_ Args].
+  nested_call. expose_source.
+  eapply pass_peek;[exact Get|reflexivity|expose_source]. value_reads prim Args At Live Builder.
+Qed.
+
 (* Specialize once on entry, then again at the clock and store
    returned by value. These are allowed to differ. *)
 Lemma operand_entries : forall i u sigma own M n this prim o w s x y ret K fields,
@@ -105,9 +118,8 @@ Proof.
   split; [eapply NativeCxxLogic.fetch_extend; [exact At|exact Args|reflexivity]|].
   split; [eapply NativeCxxLogic.fetch_extend; [exact At|exact Args|reflexivity]|].
   split.
-  - apply reads_client. nested_call. expose_source.
-    eapply pass_peek; [exact Get|reflexivity|expose_source].
-    value_reads prim Args At Live Builder.
+  - apply reads_client.
+    exact (unbounded_first (actual i) M n this prim o w s x y ret K fields cl Builder Get At Live).
   - intros lhs a h Seen. pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
     set (N := held_sub n lhs a M).
     assert (Args' : fetch N (NativeCxxValue.member prim F_arguments) = Some (arguments_value x y)).

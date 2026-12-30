@@ -1,0 +1,18 @@
+From CppL Require NativeUnrTableInitialBuilder.
+Print Assumptions NativeUnrTableInitialBuilder.headers_drop
+  NativeUnrTableInitialBuilder.header_read
+  NativeUnrTableInitialBuilder.empty_reclaim
+  NativeUnrTableInitialBuilder.empty_start
+  NativeUnrTableInitialBuilder.empty_begin
+  NativeUnrTableInitialBuilder.empty_moved
+  NativeUnrTableInitialBuilder.cannot_copy_empty
+  NativeUnrTableInitialBuilder.empty_client_event
+  NativeUnrTableInitialBuilder.no_tables_yet
+  NativeUnrTableInitialBuilder.impossible_reads
+  NativeUnrTableInitialBuilder.read_only_walk
+  NativeUnrTableInitialBuilder.kept_expression
+  NativeUnrTableInitialBuilder.quiet_prefix
+  NativeUnrTableInitialBuilder.fresh_first_call
+  NativeUnrTableInitialBuilder.impossible_first
+  NativeUnrTableInitialBuilder.initial_arithmetic
+  NativeUnrTableInitialBuilder.table_with_initial_builder.

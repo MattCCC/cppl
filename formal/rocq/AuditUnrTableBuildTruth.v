@@ -5,6 +5,8 @@ Print Assumptions NativeUnrTableBuildTruth.plain_boolean
   NativeUnrTableBuildTruth.reject_boolean
   NativeUnrTableBuildTruth.expected_invoked
   NativeUnrTableBuildTruth.boolean_complete
+  NativeUnrTableBuildTruth.fallback_entry
   NativeUnrTableBuildTruth.other_truth
   NativeUnrTableBuildTruth.fits_truth
+  NativeUnrTableBuildTruth.truth_cases
   NativeUnrTableBuildTruth.truth_invoked.
