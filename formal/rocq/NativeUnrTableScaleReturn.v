@@ -508,7 +508,7 @@ Proof.
     Cut Beg Tail End Source Map (Nat.lt_0_succ _) (or_intror eq_refl)).
 Qed.
 
-Lemma scale_given : forall i init es z,
+Lemma scale_given_frame : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix data site post tau own h K f n L ret dest stamp ps v g rs c,
@@ -525,7 +525,8 @@ Lemma scale_given : forall i init es z,
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false site start,0) /\
     client_at i start (tau,Running (ret (successful rs u)) K (State L d)) /\
-    (stored_terms (fst data) f ps -> stored_terms (fst (fst y)) f ps) /\
+    (forall p gen ys amount, p < n -> lookup p L = Some (Cell gen (enc_expression ys amount)) ->
+      stored_terms (fst data) p ys -> stored_terms (fst (fst y)) p ys) /\
     forall slot tag t, addresses (fst data) (terms (S n)) = Some slot ->
       table_in (memory (space (fst data))) slot tag t -> outgoing (fst (fst y)) = Some t.
 Proof.
@@ -533,8 +534,6 @@ Proof.
   set (N := working (S n) (factor_memory n (-1) L) g rs u).
   assert (Read : lookup f M = Some (Cell stamp (enc_expression ps v))).
   { unfold M,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
-  assert (Read' : lookup f N = Some (Cell stamp (enc_expression ps v))).
-  { unfold N,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
   pose proof (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide v)
     (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read) eq_refl) as Const.
   destruct (scale_ready (actual i) L f n ret K g rs v c (running_below _ _ _ _ _ _ _ _ AtLeave) Const Wide Neg)
@@ -565,14 +564,18 @@ Proof.
     prefix data site gap pt tau own h (leave CNext) F M c live give F N d
     Beg Next Len eq_refl AtLeave AtGive Steps Walk) as Kept.
   split.
-  - intros (slot & tag & t & Found & Table & Rows).
-    destruct (Kept f _ _ _ _ slot tag t Read Read' Found Table) as [Addr Held].
+  - intros p gen ys amount Low CellP (slot & tag & t & Found & Table & Rows).
+    assert (Before : lookup p M = Some (Cell gen (enc_expression ys amount))).
+    { unfold M,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+    assert (After : lookup p N = Some (Cell gen (enc_expression ys amount))).
+    { unfold N,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+    destruct (Kept p _ _ _ _ slot tag t Before After Found Table) as [Addr Held].
     assert (Bound : List.length (prefix ++ gap) + List.length (exit_events n) <= List.length es)
       by (rewrite Cut,Split,Cut',!length_app;lia).
     destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
       (prefix ++ gap) now site (exit_events n) endpt tau own live give F N d final after K L d
       (routed_join _ _ _ _ _ Beg Next) Hand Bound eq_refl AtGive Last
-      Giving Exit f _ _ _ _ slot tag t Read' CellAt Addr Held) as [Location Stored].
+      Giving Exit p _ _ _ _ slot tag t After CellP Addr Held) as [Location Stored].
     exists slot,tag,t. exact (conj Location (conj Stored Rows)).
   - intros addr version result FoundAt Physical.
     assert (Src : lookup (S n) M = Some (Cell g (enc_expression rs 0))) by apply NativeCxxHeapLogic.lookup_cons_eq.
@@ -580,6 +583,36 @@ Proof.
     destruct (Kept (S n) _ _ _ _ addr version result Src New FoundAt Physical) as [Slot Table].
     exact (rows_given i tau own live K L n ret k now site _ endpt addr version result g rs u d
       Give AtGive Exit Hand Slot Table).
+Qed.
+
+Lemma scale_given : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K f n L ret dest stamp ps v g rs c,
+  let M := working (S n) (factor_memory n (-1) L) g rs 0 in
+  let F := scale_stack n negated_return (Caller ret::K) in
+  let leave := scale_ret n (at_cell f) in let first := at_host i tau own h (leave CNext) F in
+  let x := (data,(A.outside false site first,0)) in
+  let u := (v * -1)%Z in let d := S (S (S (S c))) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running (leave CNext) F (State M c)) ->
+  f < n -> lookup f L = Some (Cell stamp (enc_expression ps v)) -> fits_wide v -> fits_wide u ->
+  exists pre y suffix saved,
+    let start := at_host i tau own saved (ret (successful rs u)) K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false site start,0) /\
+    client_at i start (tau,Running (ret (successful rs u)) K (State L d)) /\
+    (stored_terms (fst data) f ps -> stored_terms (fst (fst y)) f ps) /\
+    forall slot tag t, addresses (fst data) (terms (S n)) = Some slot ->
+      table_in (memory (space (fst data))) slot tag t -> outgoing (fst (fst y)) = Some t.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End AtLeave Old CellAt Wide Neg.
+  destruct (scale_given_frame i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h K f n L
+    ret dest stamp ps v g rs c Cut Beg Tail End AtLeave Old CellAt Wide Neg)
+    as (pre & y & suffix & saved & Split & Start & Path & Place & At & Keep & Given).
+  exists pre,y,suffix,saved.
+  split;[exact Split|]. split;[exact Start|]. split;[exact Path|]. split;[exact Place|].
+  exact (conj At (conj (Keep _ _ _ _ Old CellAt) Given)).
 Qed.
 
 Lemma advance_bound : forall i init es z,

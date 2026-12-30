@@ -44,7 +44,7 @@ From CppL Require NativeUnrTablePathValue NativeUnrTablePathState
   NativeUnrTablePathCoverage NativeUnrTableRegistrationPhysical NativeKernelInterface.
 Local Opaque NativeUnrMarks.given_here NativeUnrMarks.table_here NativeUnrMarks.table_entry.
 
-From CppL Require Import NativeUnrTableFactorBound NativeUnrTableFactorMiss NativeUnrTableBuildRead NativeUnrTableBuildBounded
+From CppL Require Import NativeUnrTableFactorBound NativeUnrTableFactorLimit NativeUnrTableFactorMiss NativeUnrTableBuildRead NativeUnrTableBuildBounded
   NativeUnrTableBuildWrapTools NativeUnrTableBuildFactor NativeUnrTableBuildFactorCalls
   NativeUnrTableBuildFactorResult NativeUnrTableFactorLookup NativeUnrTablePathBound
   NativeUnrTableRegistrationTerms NativeUnrTableRangeSteps.
@@ -346,7 +346,7 @@ Definition loop_result := loop_until (fun _ P => P).
 Definition loop_continued i init es z state a own M n F w s poly term ty f key d :=
   loop_result i init es z state a own M n F w s poly term ty f key d /\
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
-    loop_until (fun j P => selection_required w s poly j /\ P)
+    loop_until (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
       i init es z state a own U n F w s poly term ty f key d.
 
 Lemma loop_both : forall i init es z a,
@@ -366,7 +366,7 @@ Lemma loop_both : forall i init es z a,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Away Ty Valid Read Poly.
   assert (Here : forall W, save_input a d key W w s ->
-    loop_until (fun j P => selection_required w s poly j /\ P)
+    loop_until (fun j P => selection_stop i init es z a own n F W w s poly j /\ P)
       i init es z (src held mem) a own W n F w s poly term ty f key d ->
     loop_continued i init es z (src held mem) a own W n F w s poly term ty f key d).
   { intros W InW Done. split.
@@ -454,9 +454,9 @@ Proof.
          + right;apply (Here M Input);right;right;left;right;right. exists j,g,rows,c,remaining.
            exact (conj Size (or_introl (conj Pending Stored))).
          + right;apply (Here M Input);right;right;left;right;now left.
-         + destruct (resume_unbounded i init es z Ready Ow Fit Earlier Prior _ a own M n F w s poly j g rows
-             term ty f key d tail c End Input Low Away Valid Poly Next Bound)
-             as [Needed|(U & Moved & InU & Found)].
+         + destruct (resume_registered i init es z Ready Ow Fit Earlier Prior rho held mem op J a own M n F w s poly j g rows
+             term ty f key d tail c End Frame Input Low Away Valid Poly Next Bound)
+             as [Done|[Needed|(U & Moved & InU & Found)]];[now left| |].
            { right;apply (Here M Input);right;right;left;right;right. exists j,g,rows,c,remaining.
              exact (conj Size (or_intror (conj Needed Bound))). }
            assert (TyU : fetch U ty = Some (type_value w s)).

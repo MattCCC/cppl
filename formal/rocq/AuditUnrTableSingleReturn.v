@@ -7,6 +7,7 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.negation_reads
   NativeUnrTableSingleReturn.negative_scale_start
   NativeUnrTableSingleReturn.negative_scale_reads
+  NativeUnrTableSingleReturn.bound_declaration_at
   NativeUnrTableSingleReturn.bound_declaration
   NativeUnrTableSingleReturn.bound_scan
   NativeUnrTableSingleReturn.single_history

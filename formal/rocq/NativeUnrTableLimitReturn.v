@@ -48,7 +48,7 @@ From CppL Require Import NativeUnrTableConstraintRange NativeUnrTablePathStep
   NativeUnrTableRegistrationBound NativeUnrTableBuildLimitRun.
 
 (* The upper constraint reads the original rows retained across the lower call. *)
-Lemma upper_rows : forall i init es z,
+Lemma upper_rows_framed : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix data site post tau own h K M c a f ty d w s H g cs stamp ix val more value rho held mem cmd J,
@@ -64,7 +64,7 @@ Lemma upper_rows : forall i init es z,
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
   stored_terms (fst data) f ps -> rows_fit ps -> fits_wide value ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  exists R, stored_terms R f ps /\
+  exists R, keeps_terms M (fst data) R /\
     constraint_response i init es z a n P ps (value + y) tau own high_entry G (factor_memory n y P) R.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Ty Width
@@ -137,12 +137,47 @@ Proof.
       eq_refl eq_refl Split Before Keep Live ltac:(unfold addresses;now rewrite Headers) ltac:(now rewrite Blocks))
       as [Done|Finished];[now left|].
     right. exists (fst entry). split.
-    { exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows]. }
+    { intros p0 stamp0 ys x0 Field (slot' & tag' & t' & Addr' & Store' & Rows').
+      pose proof (Low _ _ Field) as Bound.
+      assert (Other : lookup p0 L = Some (Cell stamp0 (enc_expression ys x0))).
+      { unfold L,building,N,P,upper_frame,factor_memory. unfold j,n,upper_clock.
+        now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+      destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
+        prefix data site gap pt tau own h code K M c live start F L k
+        Beg More Length eq_refl At Seen Steps Walk p0 stamp0 _ ys x0 slot' tag' t' Field Other Addr' Store')
+        as [Location' Table'].
+      exists slot',tag',t'. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows']. }
     refine (constraint_in_run _ _ _ _ a q n y P ps value tau own high_entry G N (fst entry) dest
       Ready Ow Fit Earlier Prior End _ _ Finished).
     + unfold n,upper_clock;lia.
     + exists g,H,cs. unfold P,upper_frame,factor_memory.
       rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Get.
+Qed.
+
+Lemma upper_rows : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a f ty d w s H g cs stamp ix val more value rho held mem cmd J,
+  let ps := (ix,val)::more in let q := at_cell f in
+  let code := lower_entry a q ty d (accepted VUnit) in
+  let first := at_host i tau own h code K in let x := (data,(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  let n := upper_clock c in let y := high_amount w s in
+  let P := upper_frame c w s M in let G := Automatic (S c)::K in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running code K (State M c)) ->
+  lookup a M = Some (Cell g (around H cs)) -> lookup f M = Some (Cell stamp (enc_expression ps value)) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  stored_terms (fst data) f ps -> rows_fit ps -> fits_wide value ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists R, stored_terms R f ps /\
+    constraint_response i init es z a n P ps (value + y) tau own high_entry G (factor_memory n y P) R.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Ty Width Donor Valid Wide.
+  destruct (upper_rows_framed i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h K M
+    c a f ty d w s H g cs stamp ix val more value rho held mem cmd J Cut Beg Tail End At Get Read Ty Width
+    Donor Valid Wide) as [Done|(R & Keep & Response)];[now left|right].
+  exists R. exact (conj (Keep _ _ _ _ Read Donor) Response).
 Qed.
 
 Lemma upper_constraint : forall i init es z,
@@ -199,7 +234,7 @@ Proof.
   exact (conj Cut (conj Beg (conj Tail (conj Back (conj At (conj Reply Result)))))).
 Qed.
 
-Lemma upper_rows_return : forall i init es z a M tau own ret K d w s c H g cs R dest ps x rs u,
+Lemma upper_return_framed : forall i init es z a M tau own ret K d w s c H g cs R dest ps x rs u,
   let P := limit_frame c d w s rs u M in
   let G := limit_stack c d ret K in let n := upper_clock c in let y := high_amount w s in
   calling (snd z) = Some dest -> a < d -> d < c -> lookup a M = Some (Cell g (around H cs)) ->
@@ -207,8 +242,8 @@ Lemma upper_rows_return : forall i init es z a M tau own ret K d w s c H g cs R 
   bound_response_kept i init es z a M tau own ret K H (upper_written g cs ps x w s)
     (fun U => ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
       receivers_before i init (List.length es) ->
-      forall addr stamp, a < addr -> addr < d -> lookup addr M = Some (Cell stamp (enc_expression ps x)) ->
-        stored_terms R addr ps -> stored_terms U addr ps).
+      forall addr stamp terms0 value, a < addr -> addr < d -> lookup addr M = Some (Cell stamp (enc_expression terms0 value)) ->
+        stored_terms R addr terms0 -> stored_terms U addr terms0).
 Proof.
   intros * End Early Later Read (gen & header & other & N & f & r & prefix & [data state] & post &
     site & h & Seen & Cut & Beg & Tail & Place & At & Time & Record & Frame).
@@ -235,20 +270,49 @@ Proof.
   split;[exact Back|]. split;[exact Done|]. split.
   - destruct r;[destruct Bound as [->| ->];[now left|right;exists constant_message;now split;[|left]]|exact I].
   - split.
-    { intros Ok Ready Ow Fit Earlier Prior addr stamp Other Small CellAt Held.
+    { intros Ok Ready Ow Fit Earlier Prior addr stamp terms0 value Other Small CellAt Held.
       subst r. rewrite Changed in Frame.
-      assert (Base : lookup addr L = Some (Cell stamp (enc_expression ps x))).
+      assert (Base : lookup addr L = Some (Cell stamp (enc_expression terms0 value))).
       { unfold L. now rewrite NativeCxxHeapLogic.lookup_update_other by lia. }
-      assert (Next : lookup addr (limit_frame c d w s rs u L) = Some (Cell stamp (enc_expression ps x))).
+      assert (Next : lookup addr (limit_frame c d w s rs u L) = Some (Cell stamp (enc_expression terms0 value))).
       { unfold limit_frame,upper_frame,factor_memory,held_sub.
         now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
-      assert (Old : lookup addr P = Some (Cell stamp (enc_expression ps x))).
+      assert (Old : lookup addr P = Some (Cell stamp (enc_expression terms0 value))).
       { unfold P,limit_frame,upper_frame,factor_memory,held_sub.
         now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
-      refine (Keep _ _ eq_refl eq_refl Ready Ow Fit Earlier Prior addr stamp _ ps x Next Base _).
-      refine (Frame _ eq_refl addr stamp ps x ltac:(unfold n,upper_clock;lia) _ Old Next Held).
+      refine (Keep _ _ eq_refl eq_refl Ready Ow Fit Earlier Prior addr stamp _ terms0 value Next Base _).
+      refine (Frame _ eq_refl addr stamp terms0 value ltac:(unfold n,upper_clock;lia) _ Old Next Held).
       unfold factor_memory. now rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold n,upper_clock;lia). }
     exists j,list. exact (conj eq_refl Exact).
+Qed.
+
+Lemma kept_response_mono : forall i init es z a M tau own ret K H P (keep result : heap -> Prop),
+  (forall R, keep R -> result R) ->
+  bound_response_kept i init es z a M tau own ret K H P keep ->
+  bound_response_kept i init es z a M tau own ret K H P result.
+Proof.
+  intros * Apply (N & c & r & pre & w & post & out & h & Cut & Beg & Tail & Back & At & Reply & Keep & Result).
+  exists N,c,r,pre,w,post,out,h.
+  split;[exact Cut|]. split;[exact Beg|]. split;[exact Tail|]. split;[exact Back|]. split;[exact At|].
+  split;[exact Reply|]. split;[intros OK;exact (Apply _ (Keep OK))|exact Result].
+Qed.
+
+Lemma upper_rows_return : forall i init es z a M tau own ret K d w s c H g cs R dest ps x rs u,
+  let P := limit_frame c d w s rs u M in
+  let G := limit_stack c d ret K in let n := upper_clock c in let y := high_amount w s in
+  calling (snd z) = Some dest -> a < d -> d < c -> lookup a M = Some (Cell g (around H cs)) ->
+  constraint_response i init es z a n P ps (x + y) tau own high_entry G (factor_memory n y P) R ->
+  bound_response_kept i init es z a M tau own ret K H (upper_written g cs ps x w s)
+    (fun U => ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+      receivers_before i init (List.length es) ->
+      forall addr stamp, a < addr -> addr < d -> lookup addr M = Some (Cell stamp (enc_expression ps x)) ->
+        stored_terms R addr ps -> stored_terms U addr ps).
+Proof.
+  intros * End Early Later Read Upper.
+  refine (kept_response_mono _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (upper_return_framed i init es z a M tau own ret K d w s c H g cs R dest ps x rs u End Early Later Read Upper)).
+  intros U Keep Ready Ow Fit Earlier Prior addr stamp.
+  exact (Keep Ready Ow Fit Earlier Prior addr stamp ps x).
 Qed.
 
 Lemma upper_return : forall i init es z a M tau own ret K d w s c H g cs R dest,
@@ -263,7 +327,7 @@ Proof.
     End Early Later Read Upper).
 Qed.
 
-Lemma bounds_rows : forall i init es z,
+Lemma bounds_framed : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a M f ty w s d tau own ret K R stamp ix val more value rs u rho held mem cmd J,
@@ -278,7 +342,8 @@ Lemma bounds_rows : forall i init es z,
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists g H cs, lookup a M = Some (Cell g (around H cs)) /\
     bound_response_kept i init es z a M tau own ret K H (bounds_written g cs ps value w s rs u)
-      (fun last => stored_terms last f ps).
+      (fun last => forall addr gen ys v, a < addr -> lookup addr M = Some (Cell gen (enc_expression ys v)) ->
+        stored_terms R addr ys -> stored_terms last addr ys).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Low Early Apart CellAt Ty Width Donor Valid Safe FitRows Order
     (g & H & cs & N & c & r & prefix & [data state] & post & site & h &
@@ -304,20 +369,27 @@ Proof.
         unfold U,L,held_sub,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Apart.
         rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Ty. }
       pose proof (Frame _ eq_refl f stamp ps value ltac:(lia) CellAt Stored New Donor) as Held.
-      destruct (upper_rows i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h F
+      destruct (upper_rows_framed i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h F
         U c a f ty d w s H (S g) ys stamp ix val more value rho held mem cmd J Cut Beg Tail End At
         (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Get) New TypeAt Width Held Valid Safe) as [Done|(RR & Available & Upper)].
       { now left. }
       right. exists g,H,cs. split;[exact Read|].
       rewrite Layout in Upper.
-      destruct (upper_rows_return i init es z a (update a next M) tau own ret K d w s c H (S g) ys RR dest ps value rs u
+      destruct (upper_return_framed i init es z a (update a next M) tau own ret K d w s c H (S g) ys RR dest ps value rs u
         End ltac:(lia) ltac:(lia) (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Read) Upper)
         as (B & n & ans & pre & point & suffix & out & saved & Split & Before & After & Here & Live &
             Reply & Preserved & gen & list & Change & Exact).
       exists B,n,ans,pre,point,suffix,out,saved. split;[exact Split|]. split;[exact Before|].
       split;[exact After|]. split;[exact Here|]. split;[exact Live|]. split;[exact Reply|].
       split.
-      { intros Ok. refine (Preserved Ok Ready Ow Fit Earlier Prior f stamp Early Old _ Available).
+      { intros Ok addr gen0 terms0 val0 Apart0 Cell0 Held0.
+        pose proof (Low _ _ Cell0) as Before0.
+        assert (InL : lookup addr L = Some (Cell gen0 (enc_expression terms0 val0))).
+        { unfold L,held_sub. now rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. }
+        assert (InU : lookup addr U = Some (Cell gen0 (enc_expression terms0 val0))).
+        { unfold U. now rewrite NativeCxxHeapLogic.lookup_update_other by lia. }
+        refine (Preserved Ok Ready Ow Fit Earlier Prior addr gen0 terms0 val0 Apart0 Before0 _
+          (Available _ _ _ _ InU (Frame _ eq_refl addr gen0 terms0 val0 ltac:(lia) Cell0 InL InU Held0))).
         now rewrite NativeCxxHeapLogic.lookup_update_other by lia. }
       exists gen,list. rewrite NativeCxxHeapLogic.update_update in Change. split;[exact Change|].
       intro OK. split.
@@ -344,6 +416,32 @@ Proof.
     exists M,c,(Thrown err),pre,x,suffix,out,saved. split;[exact Split|]. split;[exact Before|].
     split;[exact After|]. split;[exact Here|]. split;[exact Live|]. split;[exact I|].
     split;[discriminate|]. eapply failed_limit;[exact Read|discriminate].
+Qed.
+
+Lemma bounds_rows : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a M f ty w s d tau own ret K R stamp ix val more value rs u rho held mem cmd J,
+  let ps := (ix,val)::more in let q := at_cell f in let L := held_sub d rs u M in
+  let k := lower_entry a q ty d in let F := result_stack d ret K in
+  let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> NativeCxxLogic.below d M ->
+  a < f -> root ty <> a -> lookup f M = Some (Cell stamp (enc_expression ps value)) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w -> stored_terms R f ps ->
+  rows_fit ps -> fits_wide value -> rows_fit rs -> LinearCanonical.increasing rs ->
+  constraint_response i init es z a (S (S d)) L rs (u + Semantics.min_int w s) tau own k F M R ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists g H cs, lookup a M = Some (Cell g (around H cs)) /\
+    bound_response_kept i init es z a M tau own ret K H (bounds_written g cs ps value w s rs u)
+      (fun last => stored_terms last f ps).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Early Apart CellAt Ty Width Donor Valid Safe FitRows Order Response.
+  destruct (bounds_framed i init es z Ready Ow Fit Earlier Prior a M f ty w s d tau own ret K R stamp ix val
+    more value rs u rho held mem cmd J End Low Early Apart CellAt Ty Width Donor Valid Safe FitRows Order Response)
+    as [Done|(g & H & cs & Read & Both)];[now left|right].
+  exists g,H,cs. split;[exact Read|].
+  refine (kept_response_mono _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Both).
+  intros last Keep. exact (Keep f stamp ps value Early CellAt Donor).
 Qed.
 
 Lemma bounds_in_run : forall i init es z,

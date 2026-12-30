@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableFactorLimit.
+Print Assumptions NativeUnrTableFactorLimit.indexed_scan
+  NativeUnrTableFactorLimit.indexed_negation
+  NativeUnrTableFactorLimit.indexed_product
+  NativeUnrTableFactorLimit.indexed_limits
+  NativeUnrTableFactorLimit.release_limit
+  NativeUnrTableFactorLimit.resume_registered.

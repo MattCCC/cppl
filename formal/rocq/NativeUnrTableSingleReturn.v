@@ -214,6 +214,48 @@ Definition bound_first f n :=
     Invoke 134 [RLoc (terms f)] (fun last =>
       NativeUnrSource.turns_over 123 125 1 first last (scale_body (S n) n p) (scale_ret n p))).
 
+Lemma bound_declaration_at : forall ix E M n a f ty w sign fields K index key frame t factors kind cur tail cont ret q,
+  let c := with_bound a index key frame t ty factors kind cur tail cont ret q f in
+  let p := at_cell f in let next := S n in
+  let N := working (S next) (factor_memory next (-1) M) 0 [] 0 in
+  f < n ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M p = Some (enc_expression [(ix,1%Z)] 0) ->
+  fetch M ty = Some (type_value (S w) sign) ->
+  Syntax.int_ty_ok (S w) sign = true ->
+  exists resume k,
+    let start := Running c K (State M n) in
+    let cmd := bound_first f next in
+    let F := scale_stack next negated_return (Caller (below_entry a p ty) :: Caller resume :: K) in
+    let G := Automatic next :: Caller negated_return :: Caller (below_entry a p ty) :: Caller resume :: K in
+    let cut := Running (Begin (enc_expression [] 0) k) G (State (factor_memory next (-1) M) (S next)) in
+    bound_continues a f ty c resume /\
+    direct_recording E [] start cut /\ direct_recording E [] cut (Running cmd F (State N (S (S next)))) /\
+    fetch N (terms f) = Some (map_value T_terms [(V_index ix,V_wide 1)]).
+Proof.
+  intros * Fresh Builder Get Typed OK.
+  assert (Rows : fetch N (terms f) = Some (map_value T_terms [(V_index ix,V_wide 1)])).
+  { unfold N,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (cbn;lia).
+    eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
+  destruct (bound_start BeforeGive E M n a index key frame t ty factors kind cur tail cont ret q f K fields Builder)
+    as (resume & Resume & Initial).
+  assert (Into : direct_recording E [] (Running c K (State M n))
+    (Running (negate_call p) (Caller (below_entry a p ty) :: Caller resume :: K) (State M next))).
+  { exact (seen_passage_join ask_event write_event E [] _ _ [] _ Initial
+      (seen_passage_join ask_event write_event E [] _ _ [] _
+        (machine_bound_reads E M n a p ty w sign _ _ resume K Get Typed OK)
+        (negation_reads E M n p _ _ _ _ Get))). }
+  destruct (negative_scale_start E M next p _ _ (Caller (below_entry a p ty) :: Caller resume :: K) Get)
+    as (k & Start & After).
+  exists resume,k. split;[exact Resume|]. split;[exact (seen_passage_join ask_event write_event E [] _ _ [] _ Into Start)|].
+  split;[|exact Rows].
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _ After _).
+  destruct range_marks as (Here & _ & First & Past & Star & Next).
+  unfold scale_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
+  cbn [sequel load]. eapply (seen_pass_load ask_event write_event);
+    [exact Rows|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma bound_declaration : forall E M n a f ty w sign fields K index key frame t factors kind cur tail cont ret q,
   let c := with_bound a index key frame t ty factors kind cur tail cont ret q f in
   let p := at_cell f in let next := S n in
@@ -234,26 +276,8 @@ Lemma bound_declaration : forall E M n a f ty w sign fields K index key frame t 
     fetch N (terms f) = Some (map_value T_terms [(V_index 0,V_wide 1)]).
 Proof.
   intros * Fresh Builder Get Typed OK.
-  assert (Rows : fetch N (terms f) = Some (map_value T_terms [(V_index 0,V_wide 1)])).
-  { unfold N,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (cbn;lia).
-    eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
-  destruct (bound_start BeforeGive E M n a index key frame t ty factors kind cur tail cont ret q f K fields Builder)
-    as (resume & Resume & Initial).
-  assert (Into : direct_recording E [] (Running c K (State M n))
-    (Running (negate_call p) (Caller (below_entry a p ty) :: Caller resume :: K) (State M next))).
-  { exact (seen_passage_join ask_event write_event E [] _ _ [] _ Initial
-      (seen_passage_join ask_event write_event E [] _ _ [] _
-        (machine_bound_reads E M n a p ty w sign _ _ resume K Get Typed OK)
-        (negation_reads E M n p _ _ _ _ Get))). }
-  destruct (negative_scale_start E M next p _ _ (Caller (below_entry a p ty) :: Caller resume :: K) Get)
-    as (k & Start & After).
-  exists resume,k. split;[exact Resume|]. split;[exact (seen_passage_join ask_event write_event E [] _ _ [] _ Into Start)|].
-  split;[|exact Rows].
-  refine (seen_passage_join ask_event write_event E [] _ _ [] _ After _).
-  destruct range_marks as (Here & _ & First & Past & Star & Next).
-  unfold scale_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
-  cbn [sequel load]. eapply (seen_pass_load ask_event write_event);
-    [exact Rows|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
+  exact (bound_declaration_at 0 E M n a f ty w sign fields K index key frame t factors kind cur tail cont ret q
+    Fresh Builder Get Typed OK).
 Qed.
 
 Lemma bound_scan : forall E M n a f ty w sign fields K index key frame t factors kind cur tail cont ret q,
