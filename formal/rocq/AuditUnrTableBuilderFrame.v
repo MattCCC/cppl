@@ -17,4 +17,7 @@ Print Assumptions NativeUnrTableBuilderFrame.advance_allocation
   NativeUnrTableBuilderFrame.lifetime_at_call
   NativeUnrTableBuilderFrame.builder_alive
   NativeUnrTableBuilderFrame.preserved_field
-  NativeUnrTableBuilderFrame.cache_from_builder.
+  NativeUnrTableBuilderFrame.cache_from_builder
+  NativeUnrTableBuilderFrame.earlier_event
+  NativeUnrTableBuilderFrame.untouched_field
+  NativeUnrTableBuilderFrame.cache_from_access.

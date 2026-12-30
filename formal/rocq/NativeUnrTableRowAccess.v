@@ -18,7 +18,7 @@ From CppL Require NativeUnrTableSubtractLoop.
 From CppL Require Import NativeUnrTableRevisit NativeUnrTableRegistrationFlow
   NativeUnrTablePathMove NativeUnrTableRegistrationNext NativeUnrTableVariableDelivery.
 From CppL Require NativeUnrTableBirth NativeUnrTableEndpoint.
-From CppL Require NativeUnrTablePathCoverage NativeKernelLinear NativeUnrTableRecorded.
+From CppL Require NativeUnrTablePathCoverage NativeKernelLinear NativeKernelLinearMembers NativeUnrTableRecorded.
 From CppL Require Import NativeUnrTableSubtractDispatch NativeUnrTableSubtractBridge NativeUnrTableSubtractCalls.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableCache NativeUnrTableCacheRegions NativeKernelLinearValues.
 From CppL Require NativeKernelObjectMatch NativeUnrRun NativeUnrMarks NativeUnrSource.
@@ -402,7 +402,7 @@ Qed.
 Definition saving_value i sigma n R s cmd :=
   exists a addr idx k w sign v seq x ds L G budget st limit,
     cmd = Invoke 137 [RLoc (field a F_values_);RLoc (at_cell addr);RLoc (at_cell idx)] k /\
-    builder_cache i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
+    cache_access i sigma n R s a /\ expression_source i sigma n R s (at_cell idx) seq x /\
     NativeKernelLinear.builder_at (memory s) a ds L G budget st /\
     NativeUnrTablePathCoverage.cache_room limit st /\ (Z.of_nat limit <= 3 * 2 ^ 63)%Z /\
     NativeKernelLinearValues.key_fits (w,sign,v) /\
@@ -416,7 +416,9 @@ Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s cmd
     (a & addr & idx & k & w & sign & v & seq & x & ds & L & G & budget & st & limit &
      -> & History & Source & Builder & Room & Bound & Valid & Key).
-  apply (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs) in History.
+  destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Builder) as [cell Here].
+  apply (cache_from_access Empty _ _ _ Ready Ow Fit Earlier Inputs) in History.
+  2: { exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
   destruct (cached_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ History)
     as (slot & tag & t & rs & g & Addr & Table & Values & Keys & Map).
   destruct (expression_table Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ Source)
@@ -843,11 +845,31 @@ Proof.
       exact (query_visible _ _ _ _ _ _ _ _ _ Ready Past ltac:(tauto)).
 Qed.
 
+Lemma cache_visible : forall i sigma pi tau K s cmd a,
+  ready i -> past_to i sigma pi (tau,Running cmd K s) ->
+  uses_cache s cmd a -> In a (map fst (memory s)).
+Proof.
+  intros * Ready Past Use.
+  assert (Seen : forall p v, fetch (memory s) p = Some v -> root p = a -> In a (map fst (memory s))).
+  { intros p v Get Root. unfold fetch in Get. rewrite Root in Get.
+    destruct (lookup a (memory s)) as [c|] eqn:Here;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
+  destruct Use as [Read|[(idx & w & sign & v & k & -> & _)|(g & j & k & ret & Load & ->)]].
+  - destruct (observed_visible _ _ _ _ _ _ _ _ Ready Past Read) as [v Fetch].
+    exact (Seen _ _ Fetch eq_refl).
+  - destruct (searched_map _ _ _ _ _ _ _ _ _ _ _ Ready Past (or_introl eq_refl) I)
+      as (order & ty & val & rs & Fetch).
+    exact (Seen _ _ Fetch eq_refl).
+  - destruct (Load (NativeUnrSource.row_at (stamped g (field a F_values_)) j)) as (next & Eq & _).
+    rewrite Eq in Past. destruct (reached_read _ _ _ _ _ _ _ _ Ready Past) as (v & Fetch & _).
+    exact (Seen _ _ Fetch eq_refl).
+Qed.
+
 Definition builder_use i sigma n R cmd s :=
   exists es z a f, let p := field a f in
     List.length es = n /\ fst (fst z) = R /\
     (builder_lifetime i sigma es z s a \/ declaration_path i sigma es z s a) /\
-    (~ field_write i sigma n z a f \/ ~ targeted i sigma n z a f) /\
+    (~ field_write i sigma n z a f \/ ~ targeted i sigma n z a f \/ untouched_since i sigma n z a f) /\
     ((other_table f \/ f = F_values_) /\ observed_receiver s cmd = Some p \/
      other_table f /\ exists T rs, fetch (memory s) p = Some (map_value T rs) /\
        (uses_index s cmd p T rs \/ uses_typed s cmd p T rs)).
@@ -887,7 +909,9 @@ Proof.
     destruct (lookup a (memory s)) as [cell|] eqn:Here;[|discriminate].
     exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
   assert (Safe : protected_at i sigma es z s a f).
-  { destruct Writes as [Apart|Away];[now left|]. right.
+  { destruct Writes as [Apart|[Away|Guard]];[now left| |].
+    2: { left. exact (untouched_field _ _ _ Ready Ow Fit Earlier _ _ _ Guard). }
+    right.
     exact (conj Check (conj (ex_intro _ f (ex_intro _ v Read)) Away)). }
   clear Read v Check.
   destruct Use as [[[Field|Eq] Read]|[Field Call]].
@@ -921,7 +945,7 @@ Proof.
 Qed.
 
 Definition row_origin i sigma n R cmd s :=
-  (local_attachment i R cmd s \/ exists a, builder_cache i sigma n R s a /\ uses_cache s cmd a) \/
+  (local_attachment i R cmd s \/ exists a, cache_access i sigma n R s a /\ uses_cache s cmd a) \/
   (exists p T rs, indexed_history i sigma n R s p T rs /\
     (uses_index s cmd p T rs \/ adjusting s cmd p T rs)) \/
   saving_value i sigma n R s cmd \/ copying_terms i sigma n R s cmd \/
@@ -942,7 +966,8 @@ Proof.
     [Known|[(p & T & rs & Hist & Use)|[Save|[Copy|[(p & T & rs & Hist & Use)|[Build|(p & Read & Source)]]]]]].
   - destruct Known as [Done|(a & Contents & Use)];[exact Done|].
     exact (use_cache Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ Past
-      (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Contents) Use).
+      (cache_from_access Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Contents
+        (cache_visible _ _ _ _ _ _ _ _ Ready Past Use)) Use).
   - exact (use_index Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ Hist Use).
   - exact (save_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Save).
   - exact (copy_at_receiver Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Copy).

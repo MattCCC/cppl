@@ -545,3 +545,69 @@ Proof.
           ((pre ++ [e]) ++ before) y j out a F_values_ T_values rows
           ltac:(exact (Nat.le_trans _ _ _ (Nat.le_add_r _ _) Size)) Head Change Client b start Here).
 Qed.
+
+(* A valid write to a field must be later than a prefix whose clock
+   has not yet reached the object. Only the suffix needs inspection. *)
+Definition untouched_since i sigma n z a f :=
+  exists first x rest, List.length first + List.length rest = n /\
+    runs (initial i sigma) first x /\ runs x rest z /\ clock x <= a /\
+    existsb (NativeUnrTableBuilder.affects (field a f)) rest = false.
+
+Lemma earlier_event : forall x es y, runs x es y ->
+  forall fs z e w, runs x fs z -> List.length es < List.length fs ->
+  stepP y = Some (e,w) -> In e fs.
+Proof.
+  intros * Run. induction Run as [x|x j v es y First Tail IH];
+    intros fs z e w Other Short Step;inversion Other;subst;try (cbn [List.length] in Short;lia).
+  - match goal with H : stepP _ = _ |- _ => rewrite Step in H; injection H as <- _ end. now left.
+  - match goal with H : stepP _ = _ |- _ => rewrite First in H; injection H as <- <- end.
+    right. eapply IH;[eassumption|cbn [List.length] in Short;lia|exact Step].
+Qed.
+
+Theorem untouched_field : forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> forall z a f, untouched_since i sigma n z a f ->
+  ~ field_write i sigma n z a f.
+Proof.
+  intros * Ready Ow Fit Earlier z a f (first & x & rest & Len & Start & Path & Time & No)
+    (pre & y & e & out & post & b & site & T & rows & Size & Prefix & Step & End & Here &
+     (pi & d & events & last & t & gen & t' & Past & View & _ & _ & _ & _ & _ & _ & Low & _) &
+     Zero & Outside & rho & G & tau & K & u & flag & q & w & k & N & j &
+     Eq & _ & _ & _ & _ & _ & _ & Root & Same).
+  change (a < count d) in Low. rewrite (P.on_time _ _ _ View) in Low. change (a < clock y) in Low.
+  destruct (routed_order _ _ _ _ _ Start Prefix) as [->|[(i0 & v & fs & One & Run & Split)|
+      (i0 & v & fs & One & Run & Split)]].
+  - lia.
+  - assert (Segment : runs x (i0::fs) y) by (econstructor;eassumption).
+    assert (InRest : In e rest).
+    { refine (earlier_event _ _ _ Segment _ _ _ _ Path _ Step).
+      rewrite Split,length_app in Size. lia. }
+    assert (Hit : existsb (NativeUnrTableBuilder.affects (field a f)) rest = true).
+    { apply existsb_exists. exists e. split;[exact InRest|].
+      rewrite Eq. cbn [NativeUnrTableBuilder.affects]. now rewrite Root,Nat.eqb_refl,Same. }
+    congruence.
+  - assert (Segment : runs y (i0::fs) x) by (econstructor;eassumption).
+    pose proof (routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Segment _ Prefix
+      ltac:(rewrite Split,length_app in Len;lia)). lia.
+Qed.
+
+(* The cache address can come from the declaration preceding the actual
+   request. Its read (or the Builder invariant at insertion) supplies
+   liveness. No saved cache contents are required in that case. *)
+Definition cache_access i sigma n R s a :=
+  builder_cache i sigma n R s a \/
+  exists es z, List.length es = n /\ fst (fst z) = R /\
+    declaration_path i sigma es z s a /\ untouched_since i sigma n z a F_values_.
+
+Lemma cache_from_access : NativeUnrTableSecured.empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall R s a, cache_access i sigma n R s a -> In a (map fst (memory s)) ->
+  cache_history i sigma n R s a.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs R s a Access Visible.
+  apply (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs).
+  destruct Access as [Before|(es & z & <- & Same & Start & Guard)];[exact Before|].
+  right. exists es,z. split;[reflexivity|]. split;[exact Same|]. split.
+  - right. exact (conj Start Visible).
+  - left. exact (untouched_field _ _ _ Ready Ow Fit Earlier _ _ _ Guard).
+Qed.
