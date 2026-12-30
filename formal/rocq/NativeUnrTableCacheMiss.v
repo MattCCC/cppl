@@ -90,29 +90,31 @@ Proof.
     (conj Back (conj Saved (conj Done (conj Addr Stored))))))))).
 Qed.
 
-Lemma find_empty_back : forall i R tau own h K a key k w sign t L g slot tag s fs returned back ret J M r St,
-  let p := cache_field a in let cmd := cache_find a key k in let y := at_host i tau own h cmd K in
+Lemma find_empty_back : forall i R tau own h K p T key k w sign t L g slot tag s fs returned back,
+  let cmd := Invoke 135 [RLoc p;RLoc (at_cell key)] k in let y := at_host i tau own h cmd K in
+  i_order T = Some C_TypedTermOrder -> i_key T = RClass C_TypedTerm ->
   client_at i y (tau,Running cmd K (State L (S key))) ->
   addresses R p = Some slot -> table_in (memory (space R)) slot tag Leaf ->
   locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
-  map_at T_values [] g (State L (S key)) p ->
+  map_at T [] g (State L (S key)) p ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
-  prepared_lookup a key L k w sign t (actual i) K ret J M r St ->
   exists picks out d,
-    let c := k (RVal (cached_value a g 0)) in
+    let c := k (RVal (VIter (stamped g p) 0)) in
     S key <= d /\ back = at_host i picks own out c K /\
     client_at i back (picks,Running c K (State L d)).
 Proof.
-  intros * At Addr Stored Found Text Map Valid Key
-    (term & ty & n & f & ds & limits & G & _ & Builder & _).
+  intros * Order TypeKey At Addr Stored Found Text Map Valid Key.
   pose proof (located_at R (actual i) tau own h 135 [RLoc p;RLoc (at_cell key)] k K
      p slot s eq_refl Addr Found) as Site. rewrite Site in Text.
   destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
-  destruct (values_segment_ordered i a ds limits G r St [] (local_store s) L (S key)
-    D m (calls R) (claims R) slot tag Leaf w sign t key g tau own h k K (turn (actual i))
-    Builder Stored (values_kept_empty D) Map Valid Key At)
-    as (full & b & res & policy & es & raw & picks & Step & _ & _ & _ & _ & _ & _ & Time & _ &
-        _ & Seen & _ & (ms & Search & _) & _).
+  destruct (borrowed_find i T plain_shown [] [] L (S key) D m (calls R) (claims R)
+    slot tag Leaf w sign t p key g TReturn [] tau own h k K (turn (actual i)) Order TypeKey Stored
+    (proj2 (shown_plain D Leaf []) eq_refl) (ex_intro _ [] (conj eq_refl I)) Valid Key Map At)
+    as (ms & full & physical & res & policy & qs & last & es & raw & picks & tick & _ & _ &
+        Blocks & _ & Search & Same & _ & Time & _ & _ & _ & _ & Seen & Run & _).
+  pose proof (lookup_segment i T [] D m (calls R) (claims R) slot tag Leaf p key g L (S key)
+    tau own h k K full physical res raw picks tick Order TypeKey eq_refl Map Stored At Blocks
+    Same Run (local_store s)) as Step.
   destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
   injection Eq as E1 E2. subst back.
   destruct res as [[ix [|]]|ex]; cbn [search_result] in Search.
@@ -185,7 +187,8 @@ Definition cache_before_write i init bound a (prefix : list event) entry p :=
     List.length prefix + List.length events <= bound ->
     runs entry events y -> host_walk p events last ->
     fetch (memory (src own h)) (cache_field a) = Some (map_value T_values []) ->
-    cache_access i init bound (fst (fst y)) (src own h) a.
+    cache_access i init bound (fst (fst y)) (src own h) a /\
+    exists flag site, snd y = (A.outside flag site last,0).
 
 Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
 
@@ -333,6 +336,7 @@ Proof.
   pose proof (routed_join _ _ _ _ _ Skip After) as Route.
   pose proof (walks_together _ _ _ Walk _ _ Pass) as Full.
   destruct (client_gap _ _ _ Full x false out at_call Returned Route) as (_ & armed & st & AtCall).
+  split;[|now exists armed,st].
   left. left. left. left. split;[|exact Fresh].
   exists (prefix ++ fs),x,(events ++ trail),at_call.
   split;[rewrite !length_app in *;lia|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
@@ -425,8 +429,8 @@ Proof.
     as (_ & site & slot & tag & fs & x & post & out & back & Split & Head & Rest & Found & Text &
       Returned & Saved & Done & Addr & Stored).
   destruct (fetched_rows (State L (S key)) (cache_field a) _ _ _ [] Empty) as (g & Map).
-  destruct (find_empty_back i (fst u) tau own h K a key k w sign t L g slot tag site fs out back ret P M r St
-    At Addr Stored Found Text Map Valid Key Prepared) as (picks & saved & d & Time & Same & Seen).
+  destruct (find_empty_back i (fst u) tau own h K (cache_field a) T_values key k w sign t L g slot tag site fs out back
+    eq_refl eq_refl At Addr Stored Found Text Map Valid Key) as (picks & saved & d & Time & Same & Seen).
   subst back. destruct Prepared as (term & ty & n & f & ds & limits & G & Eq & Model & Norm & Ty & Apart & Restore).
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At)) as Low.
@@ -785,7 +789,7 @@ Definition literal_request i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
-    on_client entry first /\
+    calling (snd entry) = Some first /\
     (empty_source i init (List.length es) (fst (fst entry)) (src own h)
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
      row_origin i init (List.length es) (fst (fst entry)) cmd (src own h)).
@@ -796,7 +800,7 @@ Definition factor_at i init es z a suffix :=
     let cmd := find_call a f after in let frames := Automatic f :: division_stack n k K in
     let first := at_host i tau own h cmd frames in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
-    on_client entry first /\ client_at i first (tau,Running cmd frames (State M c)) /\
+    calling (snd entry) = Some first /\ client_at i first (tau,Running cmd frames (State M c)) /\
     NativeKernelLinear.builder_at M a ds limits G r Linear.empty /\
     NativeKernelLinearValues.key_fits (w,s,u) /\ fetch M (at_cell f) = Some (enc_typed w s u) /\
     fetch M (vars a) = Some (map_value T_variables []) /\ c = S f /\ a < f /\
@@ -866,13 +870,16 @@ Proof.
         as (call & tail & Suffix & Steps & End & AtCall).
       assert (Memory : src own out = State (operand_cells M d w sign (Normalize.read w sign t)) tick).
       { destruct Done as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-      assert (Cache : cache_access i init (List.length es) (fst (fst call)) (src own out) a).
+      assert (Cache : cache_access i init (List.length es) (fst (fst call)) (src own out) a /\
+        exists flag site, snd call = (A.outside flag site
+          (at_host i rho own out (next_operand a term ty n f key d w (Normalize.read w sign t)) (expression_stack d F)),0)).
       { refine (Supply (events ++ trail) call rho own out (next_operand a term ty n f key d w (Normalize.read w sign t))
           (expression_stack d F) _ (routed_join _ _ _ _ _ Skip Steps) (walks_together _ _ _ Walk _ _ More) _).
         - rewrite Cut,Parts,Suffix,!length_app. lia.
         - rewrite Memory. unfold operand_cells,expression_cells. cbn [memory].
           rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a; lia).
           exact Empty. }
+      destruct Cache as [Cache (armed & site & Entry)].
       split.
       { exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
         split;[now rewrite Cut,Parts,app_assoc|].
@@ -899,7 +906,7 @@ Proof.
         exists (prefix ++ events ++ trail),call,tail,rho,own,out,J,key,d,
           (save_resume (expression_names env d) (fun u => Leave (prepared_exit n u))).
         split;[now rewrite Cut,Parts,Suffix,!app_assoc|]. split;[exact Reach|].
-        split;[exact End|]. split;[exact AtCall|]. rewrite Memory in Cache |- *.
+        split;[exact End|]. split;[rewrite Entry;reflexivity|]. rewrite Memory in Cache |- *.
         exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
           Below Model Ty Empty Valid ltac:(lia) Key Cache).
       * set (poly := ((fs,cf)::ms,v)) in *.
@@ -932,7 +939,8 @@ Proof.
              (Normalize.rfactors w sign fs),k,_,(S j),ds,limits,G,r1.
            split;[now rewrite Cut,Parts,Suffix,Route,!app_assoc|].
            split;[exact (routed_join _ _ _ _ _ Reach Lead)|]. split;[exact After|].
-           split;[exact Reached|]. split;[exact Seen|]. split;[exact Scoped|].
+           destruct (client_gap _ _ _ Way call armed site x Entry Lead) as (_ & arm1 & st1 & Actual).
+           split;[rewrite Actual;reflexivity|]. split;[exact Seen|]. split;[exact Scoped|].
            split;[exact Good|]. split;[apply NativeCxxLogic.fetch_here|].
            split;[exact (initial_variables _ _ _ _ _ _ Scoped)|].
            split;[reflexivity|]. split;[lia|]. split;[exact Site|].

@@ -8,5 +8,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.table_with_builder_returns
   NativeUnrTableBuilderReturns.receiver_read
   NativeUnrTableBuilderReturns.no_variable_receipt
+  NativeUnrTableBuilderReturns.variable_at_birth
   NativeUnrTableBuilderReturns.first_variable_origin
+  NativeUnrTableBuilderReturns.variable_find_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
