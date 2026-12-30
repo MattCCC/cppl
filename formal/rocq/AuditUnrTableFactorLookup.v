@@ -2,10 +2,13 @@ From CppL Require NativeUnrTableFactorLookup.
 Print Assumptions NativeUnrTableFactorLookup.variable_contents
   NativeUnrTableFactorLookup.variable_at_request
   NativeUnrTableFactorLookup.variable_linked
+  NativeUnrTableFactorLookup.variable_back_at
   NativeUnrTableFactorLookup.variable_back
   NativeUnrTableFactorLookup.saved_terms
   NativeUnrTableFactorLookup.variable_observed
   NativeUnrTableFactorLookup.paired_terms
   NativeUnrTableFactorLookup.query_in_run
   NativeUnrTableFactorLookup.through_end
+  NativeUnrTableFactorLookup.arrow_in_run
+  NativeUnrTableFactorLookup.reference_in_run
   NativeUnrTableFactorLookup.lookup_in_run.

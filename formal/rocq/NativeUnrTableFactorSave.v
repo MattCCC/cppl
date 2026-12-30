@@ -1317,6 +1317,7 @@ Definition reached_key i init es z a own M n F w s poly j g rows term ty f key d
     a < c /\ S (S c) <= b /\ took_level a L (Nat.pred fuel_bound) P /\
     NativeKernelLinearValues.key_fits (w,s,u) /\
     NativeKernelLinear.builder_at N a ds limits G (Nat.pred (Nat.pred fuel_bound)) St /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
       (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
@@ -1405,7 +1406,7 @@ Proof.
   split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|]. split;[exact Old|].
   split;[exact Later|]. split;[exact Debit|]. split;[exact Key|].
   split;[exact (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Scoped Fresh)|].
-  exact (conj Paid (conj Room Gather)).
+  exact (conj Builder (conj Paid (conj Room Gather))).
 Qed.
 
 Definition first_coefficient (poly : Normalize.poly) := snd (List.hd ([],0%Z) (fst poly)).

@@ -807,7 +807,7 @@ Proof.
       1 1 [(0,amount)] term ty addr key d ps (S clock) _ End Frame Input Low Away Valid Poly Next)
       as [Raised|Lookup];[right;right;now left|].
     exact (lookup_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
-      own U count F w s poly 1 1 [(0,amount)] term ty addr key d ps (S clock) Frame Input Low Next Lookup). }
+      own U count F w s poly 1 1 [(0,amount)] term ty addr key d ps (S clock) Frame Input Low Valid Poly Next Lookup). }
   intros U count term addr key d F poly amount (Input & Reg & ((Norm & Frame) & _) & _)
     Low Other Read Valid Width Wide [cf Centered] Item.
   pose proof (proj1 (proj2 Input)) as Small.

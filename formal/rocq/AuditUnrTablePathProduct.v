@@ -8,6 +8,7 @@ Print Assumptions NativeUnrTablePathProduct.factors_entry
   NativeUnrTablePathProduct.sorted_keys
   NativeUnrTablePathProduct.key_parts
   NativeUnrTablePathProduct.typed_position
+  NativeUnrTablePathProduct.variable_position_by_keys
   NativeUnrTablePathProduct.variable_position
   NativeUnrTablePathProduct.register_prefix
   NativeUnrTablePathProduct.local_prefix

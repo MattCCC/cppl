@@ -44,6 +44,9 @@ From CppL Require NativeUnrTablePathValue NativeUnrTablePathState
   NativeUnrTablePathCoverage NativeUnrTableRegistrationPhysical NativeKernelInterface.
 Local Opaque NativeUnrMarks.given_here NativeUnrMarks.table_here NativeUnrMarks.table_entry.
 
+From CppL Require NativeUnrTableBuildCacheModel NativeUnrTablePathProduct NativeUnrTableVariableMonomial.
+From CppL Require Import NativeUnrTableIterators.
+
 Lemma variable_contents : forall M a ds limits G r St,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   exists vt, fetch M (vars a) = Some (map_value T_variables (map var_row vt)) /\
@@ -112,7 +115,7 @@ Qed.
 
 From CppL Require NativeUnrTableVariableSearch.
 
-Lemma variable_back : forall i R tau own h K p b k M n w sign v rs s fs returned back,
+Lemma variable_back_at : forall i R tau own h K p b k M n w sign v rs s fs returned back,
   let cmd := Invoke 135 [RLoc p;RLoc (at_cell b)] k in let y := at_host i tau own h cmd K in
   client_at i y (tau,Running cmd K (State M n)) ->
   linked R M n (memory (space R)) cmd ->
@@ -123,7 +126,13 @@ Lemma variable_back : forall i R tau own h K p b k M n w sign v rs s fs returned
     n <= d /\ map_at T_variables rs g (State M n) p /\
     back = response_point (actual i) picks own out k K r 0 /\
     client_at i back (picks,ends k K (State M d) r) /\
-    ((exists ix, ix <= List.length rs /\ r = Normal (RVal (VIter (stamped g p) ix))) \/
+    ((exists ix, ix <= List.length rs /\ r = Normal (RVal (VIter (stamped g p) ix)) /\
+       forall a ds limits G budget St, p = vars a ->
+       NativeKernelLinear.builder_at M a ds limits G budget St ->
+       if Nat.eqb ix (List.length rs)
+       then Linear.find_var (Linear.svarmap St) w sign v = None
+       else exists j, Linear.find_var (Linear.svarmap St) w sign v = Some j /\
+         nth_error rs ix = Some (enc_typed w sign v,V_index j)) \/
      exists e, NativeCxxLogic.only_allocation e /\ r = Thrown e).
 Proof.
   intros * At Link Get Key Valid Found Text.
@@ -144,13 +153,47 @@ Proof.
   injection Eq as E1 E2. subst back.
   eexists picks,_,(next (client full)),(found_at t g p res),g.
   split;[exact Time|]. split;[exact Map|]. split;[reflexivity|]. split;[exact Seen|].
+  assert (Correct : forall ix, location t res = Normal ix ->
+    forall a ds limits G budget St, p = vars a ->
+    NativeKernelLinear.builder_at M a ds limits G budget St ->
+    if Nat.eqb ix (List.length rs)
+    then Linear.find_var (Linear.svarmap St) w sign v = None
+    else exists j, Linear.find_var (Linear.svarmap St) w sign v = Some j /\
+      nth_error rs ix = Some (enc_typed w sign v,V_index j)).
+  { intros ix Pos a ds limits G budget St EqP Model. subst p.
+    pose proof (NativeUnrTablePathProduct.variable_position_by_keys _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      Model Get (NativeUnrTableBuildCacheModel.shown_order _ _ _ _ Shown)
+      Valid Search Pos (walk_marks _ _ _ _ _ _ _ _ _ _ _ Pick)) as Result.
+    destruct (Nat.eqb ix (List.length rs));[exact Result|].
+    destruct Result as (j & node & Known & Row & _). now exists j. }
   destruct res as [[ix [|]]|e];cbn [search_result] in Search.
-  - destruct Search as [b0 Path]. left. exists ix. split;[|reflexivity].
+  - destruct Search as [b0 Path]. left. exists ix. split;[|exact (conj eq_refl (Correct _ eq_refl))].
     rewrite Length. apply Nat.lt_le_incl. apply (proj1 (nth_error_Some _ _)).
     rewrite (descent_here _ _ _ _ _ _ Path). discriminate.
-  - left. exists (List.length (cells t)). split;[now rewrite Length|reflexivity].
+  - left. exists (List.length (cells t)). split;[now rewrite Length|exact (conj eq_refl (Correct _ eq_refl))].
   - right. exists e. split;[|reflexivity].
     exact (NativeUnrTableVariableSearch.variable_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ Pick Search).
+Qed.
+
+Lemma variable_back : forall i R tau own h K p b k M n w sign v rs s fs returned back,
+  let cmd := Invoke 135 [RLoc p;RLoc (at_cell b)] k in let y := at_host i tau own h cmd K in
+  client_at i y (tau,Running cmd K (State M n)) ->
+  linked R M n (memory (space R)) cmd ->
+  fetch M p = Some (map_value T_variables rs) ->
+  fetch M (at_cell b) = Some (enc_typed w sign v) -> NativeKernelLinearValues.key_fits (w,sign,v) ->
+  locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
+  exists picks out d r g,
+    n <= d /\ map_at T_variables rs g (State M n) p /\
+    back = response_point (actual i) picks own out k K r 0 /\
+    client_at i back (picks,ends k K (State M d) r) /\
+    ((exists ix, ix <= List.length rs /\ r = Normal (RVal (VIter (stamped g p) ix))) \/
+     exists e, NativeCxxLogic.only_allocation e /\ r = Thrown e).
+Proof.
+  intros * At Link Get Key Valid Found Text.
+  destruct (variable_back_at i R tau own h K p b k M n w sign v rs s fs returned back At Link Get Key Valid Found Text)
+    as (picks & out & d & r & g & Time & Map & Back & Seen & [(ix & Bound & Eq & _)|Raised]).
+  - exists picks,out,d,r,g. do 4 (split;[assumption|]). left. now exists ix.
+  - exists picks,out,d,r,g. do 4 (split;[assumption|]). now right.
 Qed.
 
 Lemma saved_terms : forall R p rows out,
@@ -316,12 +359,141 @@ Proof.
     exists read. split;[exact Hit|]. now exists first,L,remain,out,last.
 Qed.
 
-Definition found_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+From CppL Require NativeUnrTableAllocation NativeUnrTableRangeSteps NativeKernelObjectMatch.
+
+Lemma arrow_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall tau own M clock frames gen rs ix p rows k c,
+  let U := holding M clock ix gen a in let top := Automatic clock :: frames in let d := S (S clock) in
+  let selected := NativeUnrSource.row_at (stamped gen (vars a)) ix in
+  a < clock -> map_at T_variables rs gen (State M clock) (vars a) -> ix < List.length rs ->
+  hit_index Return c k ->
+  routed_term i init es z tau own (NativeUnrTablePathFind.found_key clock k) top U d p rows ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  field_write i init (List.length es) z a F_variables_ \/
+  routed_term i init es z tau own (k (RLoc selected)) top U d p rows.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Map Bound Hit
+    (pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
+  set (cmd := NativeUnrTablePathFind.found_key clock k) in *.
+  set (start := at_host i tau own h cmd top) in *.
+  set (dest := at_host i rho held mem op J) in *.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Mem.
+  assert (Get : fetch U (at_cell clock) = Some (VIter (stamped gen (vars a)) ix))
+    by exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+  assert (Fresh : map_at T_variables rs gen (State U d) (vars a)).
+  { unfold U,holding. eapply fresh_map;[exact (Nat.lt_neq _ _ Low)|exact Map]. }
+  destruct suffix as [|e events].
+  { assert (Eq : (data,(A.outside false site start,0)) = z) by now inversion Rem.
+    rewrite <- Eq in End. change (Some start = Some dest) in End. unfold start,dest in End.
+    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    assert (Read : observed_receiver (src own h) cmd = Some (vars a)).
+    { destruct (Hit selected) as (load & Select & _).
+      rewrite Mem. change (arrow_receiver (State U d) (at_cell clock) k = Some (vars a)).
+      unfold arrow_receiver. cbn [memory]. rewrite Get.
+      change (match k (RLoc selected) with
+        | Load l _ => if NativeKernelObjectMatch.place_dec l (NativeCxxValue.member selected F_second)
+                      then Some (vars a) else None
+        | _ => None end = Some (vars a)).
+      rewrite Select. destruct NativeKernelObjectMatch.place_dec;[reflexivity|contradiction]. }
+    destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) cmd
+      rs gen Path ltac:(rewrite Mem;exact Fresh) Read) as [Done|Write];[now left|right;now left]. }
+  right. right.
+  assert (Target : target U 124 [RLoc (at_cell clock)] = Some (vars a)).
+  { change (owner_at (fetch U (at_cell clock)) = Some (vars a)). now rewrite Get. }
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
+    e events z dest tau own h top 124 [RLoc (at_cell clock)] k U d (vars a) T_variables rs
+    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl Target
+    (map_fetch _ _ _ _ _ Fresh))
+    as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
+        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+  pose proof (located_at (fst data) (actual i) tau own h 124 [RLoc (at_cell clock)] k top
+    (vars a) slot atSite ltac:(rewrite Mem;exact Target) Addr Found) as Located.
+  pose proof (proj2 (NativeUnrTableAllocation.numbered_run _ _ _ _ _ Beg)) as Below.
+  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
+  destruct (nth_error (cells tree) ix) as [node|] eqn:Here.
+  2: { apply nth_error_None in Here. lia. }
+  destruct (iterator_segment i (turn (actual i)) tau T_variables rs gen (vars a) U d 124 tree slot tag
+    (local_store atSite) D m (calls (fst data)) (claims (fst data)) k top own h (at_cell clock) ix node
+    (or_intror (or_introl eq_refl)) Count Fresh Below Stored Here (fun _ => Get) At)
+    as (events0 & ns & Receipt & _ & _ & _ & _ & Seen).
+  rewrite (NativeUnrTableRangeSteps.caller_clock _ _ _ _ _ _ _ _ At) in Receipt,Seen.
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Receipt eq_refl) as [_ Eq].
+  injection Eq as Site Result. subst back.
+  destruct x as [R X]. cbn [snd] in Back. subst X.
+  exists (pre ++ trace),R,post,out,h.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
+  split;[exact Tail|]. split;[exact Seen|].
+  cbn [fst] in Saved. rewrite Saved. apply saved_terms;[exact Terms|]. now rewrite Heap.
+Qed.
+
+Lemma reference_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall tau own L c P b clock k K key rs gen ix resume p g rows idx ds limits G r St,
+  let N := (b,Cell 0 key) :: memory (frame_at a P c true) in
+  let frames := Automatic b :: division_stack c k K in
+  let top := Automatic clock :: frames in let U := holding N clock ix gen a in
+  let d := S (S clock) in
+  a < c -> a < clock -> p < clock ->
+  NativeKernelLinear.builder_at L a ds limits G (S r) St ->
+  took_level a L (S r) P ->
+  map_at T_variables rs gen (State N clock) (vars a) ->
+  nth_error rs ix = Some (key,V_index idx) ->
+  lookup p N = Some (Cell g (enc_expression rows 0)) ->
+  lookup p L = Some (Cell g (enc_expression rows 0)) ->
+  hit_index Return c resume ->
+  routed_term i init es z tau own (NativeUnrTablePathFind.found_key clock resume) top U d p rows ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  field_write i init (List.length es) z a F_variables_ \/
+  routed_term i init es z tau own (k (as_index idx)) K L d p rows.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Fresh Away Builder Debit Map
+    Row Kept Orig Hit Next.
+  assert (Bound : ix < List.length rs).
+  { apply nth_error_Some. rewrite Row. discriminate. }
+  destruct (arrow_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+    tau own N clock frames gen rs ix p rows resume c Fresh Map Bound Hit Next)
+    as [Done|[Bad|(prefix & R & suffix & site & h & Cut & Beg & Rem & At & Terms)]];
+    [now left|right;now left|right;right].
+  set (selected := NativeUnrSource.row_at (stamped gen (vars a)) ix) in *.
+  assert (Source : fetch U (NativeCxxValue.member selected F_second) = Some (V_index idx)).
+  { unfold U,holding,selected. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Fresh).
+    exact (NativeCxxLogic.fetch_member _ _ F_second _ (V_index idx) (map_row _ _ _ _ _ _ _ _ Map Row) eq_refl). }
+  pose proof (return_reference (actual i) a c P r L b key clock ix gen k K resume selected idx
+    Low (proj2 (NativeKernelLinearMembers.level_assigned _ _ r _ Debit))
+    (undo_level _ _ _ _ _ _ r _ Builder Debit) Hit Source ltac:(discriminate)) as Leave.
+  assert (Old : lookup p U = Some (Cell g (enc_expression rows 0))).
+  { unfold U,holding. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Kept. }
+  destruct (follow_terms i init es z Ready Ow Fit Earlier Prior prefix R site suffix tau own h
+    top U d p g _ rows 0 (resume (RLoc selected)) (k (as_index idx)) K L d [] _
+    Cut Beg Rem End At Old Orig Terms Leave) as (pre & data & post & live & Facts).
+  now exists pre,data,post,site,live.
+Qed.
+
+Definition factor_index i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+  let env := prepared_env a term ty n f key in let K := expression_stack d F in
+  let k := factor_callback env (prepared_exit n) d w j (Some tail) in
+  let L := expression_cells M d w s poly g rows 0 in
+  exists tau clock idx fs cf,
+    let amount := Linear.centered w cf in
+    nth_error (fst poly) j = Some (fs,cf) /\ S (S c) <= clock /\
+    fits_index idx /\ NativeKernelLinear.has_key idx rows = false /\
+    gathered_at a L w s poly (S j)
+      (insert_at (NativeKernelLinear.below_count idx rows) (idx,amount) rows) /\
+    routed_term i init es z tau own (k (as_index idx)) K L clock (S d) rows.
+
+Definition missing_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
   let L := expression_cells M d w s poly g rows 0 in
-  exists tau fs cf P b rest ds limits G St ts vt ix gen clock,
+  exists tau fs cf P b rest ds limits G St ts clock,
     let u := Normalize.rfactors w s fs in
     let frames := Automatic b :: division_stack c k K in
     let N := (b,Cell 0 (enc_typed w s u)) :: memory (frame_at a P c true) in
@@ -330,13 +502,17 @@ Definition found_variable i init es z a own M n F w s poly j g rows term ty f ke
     a < c /\ S (S c) <= b /\ took_level a L (Nat.pred fuel_bound) P /\
     NativeKernelLinearValues.key_fits (w,s,u) /\
     NativeKernelLinear.builder_at N a ds limits G (Nat.pred (Nat.pred fuel_bound)) St /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
       (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
       j St ts rows /\
-    S b <= clock /\ map_at T_variables (map var_row vt) gen (State N clock) (vars a) /\
-    ix <= List.length (map var_row vt) /\
-    searched_term i init es z tau own a arg c rest b N clock frames gen (map var_row vt) ix (S d) rows.
+    S b <= clock /\ Linear.find_var (Linear.svarmap St) w s u = None /\
+    routed_term i init es z tau own (on_miss a arg c b rest) frames N (S (S clock)) (S d) rows.
+
+Definition found_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+  factor_index i init es z a own M n F w s poly j g rows term ty f key d tail c \/
+  missing_variable i init es z a own M n F w s poly j g rows term ty f key d tail c.
 
 Lemma lookup_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -345,6 +521,7 @@ Lemma lookup_in_run : forall i init es z a,
   declaration_path i init es z (src held mem) a ->
   forall own M n F w s poly j g rows term ty f key d tail c,
   value_frame a n F M -> save_input a d key M w s -> a < d ->
+  Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
   next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   reached_key i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
@@ -352,9 +529,9 @@ Lemma lookup_in_run : forall i init es z a,
   raised_to_caller i init es z a own M n F \/
   found_variable i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Next
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Valid Poly Next
     (pre & data & site & tau & h & suffix & fs & cf & P & b & rest & ds & limits & G & St & ts &
-      Cut & Beg & Rem & At & Terms & Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Paid & Room & Gather).
+      Cut & Beg & Rem & At & Terms & Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather).
   set (env := prepared_env a term ty n f key) in *.
   set (k := factor_callback env (prepared_exit n) d w j (Some tail)) in *.
   set (p := NativeUnrTablePathValue.item_at d 0 j) in *.
@@ -391,9 +568,9 @@ Proof.
     tau own h frames 135 [RLoc (vars a);RLoc (at_cell b)] after Lt Beg eq_refl)
     as (_ & _ & _ & _ & Link).
   rewrite Mem in Link.
-  destruct (variable_back i (fst data) tau own h frames (vars a) b after N (S b) w s u
+  destruct (variable_back_at i (fst data) tau own h frames (vars a) b after N (S b) w s u
     (map var_row vt) atSite trace out back At Link Vars Get Key Found Text)
-    as (picks & live & clock & answer & gen & Time & Map & -> & Seen & [(ix & Bound & ->)|(err & Kind & ->)]).
+    as (picks & live & clock & answer & gen & Time & Map & -> & Seen & [(ix & Bound & -> & Correct)|(err & Kind & ->)]).
   - destruct x as [D X]. cbn [snd] in Back. subst X.
     assert (Size : S d < c).
     { destruct Next as (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & Launch & _).
@@ -414,11 +591,31 @@ Proof.
       cbn [fst] in Saved. rewrite Saved. exact (saved_terms _ _ _ _ Terms Unchanged). }
     { now left. }
     { right. now left. }
-    right. right. right. exists picks,fs,cf,P,b,rest,ds,limits,G,St,ts,vt,ix,gen,clock.
-    split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|]. split;[exact Old|].
-    split;[exact Later|]. split;[exact Debit|]. split;[exact Key|]. split;[exact Model|].
-    split;[exact Paid|]. split;[exact Room|]. split;[exact Gather|]. split;[exact Time|].
-    exact (conj Updated (conj Bound After)).
+    specialize (Correct a ds limits G r St eq_refl Model).
+    unfold searched_term in After. destruct (Nat.eqb ix (List.length (map var_row vt))).
+    { right. right. right. right. exists picks,fs,cf,P,b,rest,ds,limits,G,St,ts,clock.
+      split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|]. split;[exact Old|].
+      split;[exact Later|]. split;[exact Debit|]. split;[exact Key|]. split;[exact Model|].
+      split;[exact Builder|]. split;[exact Paid|]. split;[exact Room|]. split;[exact Gather|].
+      exact (conj Time (conj Correct After)). }
+    destruct Correct as (idx & Known & Row).
+    destruct After as (resume & Hit & Start).
+    destruct (reference_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+      picks own L c P b clock k K (enc_typed w s u) (map var_row vt) gen ix resume (S d) g rows idx
+      ds limits G r St Old ltac:(lia) ltac:(lia) Builder Debit Updated Row Kept
+      (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Hit Start)
+      as [FoundNow|[Write|Returned]];[now left|right;now left|].
+    destruct (NativeUnrTableVariableMonomial.variable_found i ds limits G (Nat.pred fuel_bound) St
+      Linear.empty w s poly j fs cf ts rows a L c es (S (S clock)) idx
+      Builder NativeUnrTablePathCoverage.accounted_empty Gather Poly Pos Valid ltac:(lia) Known)
+      as (_ & _ & [(v & Result & Eq & Restored & Account & Growth & _ & Fits & _ & Fresh & Step)|
+        (err & Eq & _)]);[|discriminate].
+    right. right. right. left. exists picks,(S (S clock)),v,fs,cf.
+    split;[exact Pos|]. split;[lia|]. split;[exact Fits|]. split;[exact Fresh|]. split.
+    { exists ds,limits,G,Result,(ts ++ [(v,Linear.centered w cf)]).
+      exact (conj Restored (conj Account (conj
+        (NativeUnrTablePathCoverage.cache_after 0 0 _ _ Room Growth) Step))). }
+    rewrite <- Eq. exact Returned.
   - right. right. left. apply (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input).
     exists picks,clock,err. split;[exact Kind|].
     refine (advance_result i init es z picks own after frames N clock (Thrown err)
@@ -426,9 +623,7 @@ Proof.
     + exists (pre ++ trace),x,post,out,live.
       split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
       exact (conj Tail (conj Back Seen)).
-    + destruct Next as (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & _ & _ &
-        _ & _ & _ & _ & ds0 & limits0 & G0 & St0 & ts0 & Builder & _).
-      apply pass_drop.
+    + apply pass_drop.
       refine (passage_join _ _ _ _ [] _
         (NativeUnrTablePathStep.release_raised _ _ _ _ _ _ _ _ _ _ Old
           (proj2 (NativeKernelLinearMembers.level_assigned _ _ r _ Debit))

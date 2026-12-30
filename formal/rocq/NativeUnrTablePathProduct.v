@@ -332,6 +332,59 @@ Proof.
     rewrite length_map, NativeUnrTableInsert.rows_cells, Nat.sub_diag. reflexivity.
 Qed.
 
+Theorem variable_position_by_keys : forall M a ds L G budget St vt rs ks w s u ms z res,
+  NativeKernelLinear.builder_at M a ds L G budget St ->
+  fetch M (vars a) = Some (map_value T_variables rs) -> map fst (rows vt) = map fst rs ->
+  Keys.key_fits (w,s,u) ->
+  search_result ks (eq (Some (enc_typed w s u))) vt ms res ->
+  location vt res = Normal z -> Forall typed_mark ms ->
+  if Nat.eqb z (List.length rs)
+  then Linear.find_var (Linear.svarmap St) w s u = None
+  else exists ix node, Linear.find_var (Linear.svarmap St) w s u = Some ix /\
+       nth_error rs z = Some (enc_typed w s u,V_index ix) /\
+       nth_error (cells vt) z = Some node.
+Proof.
+  intros * Builder Vars Order Fit Search Place Marks.
+  destruct (Keys.builder_at_parts _ _ _ _ _ _ _ Builder)
+    as (g & pc & pl & lv & hints & v & x & d & r & Look & (_ & V & _ & _ & _ & _ & Tables & _) & _).
+  assert (Names : rs = map var_row v).
+  { unfold fetch in Vars. change (root (vars a)) with a in Vars. rewrite Look in Vars.
+    change (Some (map_value T_variables (map var_row v)) =
+            Some (map_value T_variables rs)) in Vars.
+    injection Vars as Eq. exact (eq_sym Eq). }
+  pose proof (Keys.var_keys_fit _ _ _ _ Tables) as Good.
+  assert (Sorted : StronglySorted ordered_key (map fst (rows vt))).
+  { rewrite Order,Names,Keys.var_rows_keys.
+    exact (sorted_keys _ Good (Keys.sorted_rows _ _ (proj1 V))). }
+  destruct res as [[j [|]]|e]; [| |discriminate].
+  - injection Place as ->. destruct Search as [node Walk].
+    pose proof (descent_here _ _ _ _ _ _ Walk) as Chosen.
+    pose proof (typed_position _ _ _ _ _ _ Walk Marks Sorted) as Key.
+    assert (Length : List.length rs = List.length (cells vt)).
+    { rewrite <- (length_map fst rs),<- Order,length_map. apply NativeUnrTableInsert.rows_cells. }
+    assert (Earlier : z < List.length rs).
+    { rewrite Length. apply nth_error_Some. rewrite Chosen. discriminate. }
+    rewrite (proj2 (Nat.eqb_neq _ _) (Nat.lt_neq _ _ Earlier)).
+    rewrite Order,Names,Keys.var_rows_keys,nth_error_map,nth_error_map in Key.
+    destruct (nth_error v z) as [[[[w' s'] t] ix]|] eqn:Here; [|discriminate].
+    assert (Row : nth_error (map key_of v) z = Some (w',s',t))
+      by (rewrite nth_error_map,Here; reflexivity).
+    assert (Same : Keys.enc_key (w',s',t) = Keys.enc_key (w,s,u))
+      by exact (f_equal (fun x => match x with Some v => v | None => VUnit end) Key).
+    apply encoded_key_identity in Same; [|exact (every_nth _ _ _ _ _ Good Row)|exact Fit].
+    injection Same as -> -> ->. exists ix,node. split.
+    + exact (proj1 (proj2 V _ _ _ _) (nth_error_In _ _ Here)).
+    + split; [rewrite Names,nth_error_map,Here; reflexivity|exact Chosen].
+  - injection Place as <-.
+    rewrite <- (NativeUnrTableInsert.rows_cells vt),<- (length_map fst (rows vt)),Order,length_map,Nat.eqb_refl.
+    pose proof (typed_position _ _ _ _ _ _ Search Marks Sorted) as Missing.
+    destruct (Linear.find_var _ _ _ _) as [ix|] eqn:Found; [|reflexivity].
+    exfalso. apply Missing. rewrite Order,Names,Keys.var_rows_keys.
+    apply in_map_iff. exists (w,s,u). split; [reflexivity|].
+    apply in_map_iff. exists (w,s,u,ix). split; [reflexivity|].
+    exact (proj2 (proj2 V _ _ _ _) Found).
+Qed.
+
 Theorem variable_position : forall M a ds L G budget St vt ks w s u ms z res,
   NativeKernelLinear.builder_at M a ds L G budget St ->
   fetch M (vars a) = Some (map_value T_variables (rows vt)) ->
@@ -345,41 +398,8 @@ Theorem variable_position : forall M a ds L G budget St vt ks w s u ms z res,
        nth_error (cells vt) z = Some node.
 Proof.
   intros * Builder Vars Fit Search Place Marks.
-  destruct (Keys.builder_at_parts _ _ _ _ _ _ _ Builder)
-    as (g & pc & pl & lv & hints & v & x & d & r & Look & (_ & V & _ & _ & _ & _ & Tables & _) & _).
-  assert (Names : rows vt = map var_row v).
-  { unfold fetch in Vars. change (root (vars a)) with a in Vars. rewrite Look in Vars.
-    change (Some (map_value T_variables (map var_row v)) =
-            Some (map_value T_variables (rows vt))) in Vars.
-    injection Vars as Eq. exact (eq_sym Eq). }
-  pose proof (Keys.var_keys_fit _ _ _ _ Tables) as Good.
-  assert (Sorted : StronglySorted ordered_key (map fst (rows vt))).
-  { rewrite Names,Keys.var_rows_keys.
-    exact (sorted_keys _ Good (Keys.sorted_rows _ _ (proj1 V))). }
-  destruct res as [[j [|]]|e]; [| |discriminate].
-  - injection Place as ->. destruct Search as [node Walk].
-    pose proof (descent_here _ _ _ _ _ _ Walk) as Chosen.
-    pose proof (typed_position _ _ _ _ _ _ Walk Marks Sorted) as Key.
-    assert (Earlier : z < List.length (rows vt)).
-    { rewrite NativeUnrTableInsert.rows_cells. apply nth_error_Some. rewrite Chosen. discriminate. }
-    rewrite (proj2 (Nat.eqb_neq _ _) (Nat.lt_neq _ _ Earlier)).
-    rewrite Names,Keys.var_rows_keys,nth_error_map,nth_error_map in Key.
-    destruct (nth_error v z) as [[[[w' s'] t] ix]|] eqn:Here; [|discriminate].
-    assert (Row : nth_error (map key_of v) z = Some (w',s',t))
-      by (rewrite nth_error_map,Here; reflexivity).
-    assert (Same : Keys.enc_key (w',s',t) = Keys.enc_key (w,s,u))
-      by exact (f_equal (fun x => match x with Some v => v | None => VUnit end) Key).
-    apply encoded_key_identity in Same; [|exact (every_nth _ _ _ _ _ Good Row)|exact Fit].
-    injection Same as -> -> ->. exists ix,node. split.
-    + exact (proj1 (proj2 V _ _ _ _) (nth_error_In _ _ Here)).
-    + split; [rewrite Names,nth_error_map,Here; reflexivity|exact Chosen].
-  - injection Place as <-. rewrite NativeUnrTableInsert.rows_cells, Nat.eqb_refl.
-    pose proof (typed_position _ _ _ _ _ _ Search Marks Sorted) as Missing.
-    destruct (Linear.find_var _ _ _ _) as [ix|] eqn:Found; [|reflexivity].
-    exfalso. apply Missing. rewrite Names,Keys.var_rows_keys.
-    apply in_map_iff. exists (w,s,u). split; [reflexivity|].
-    apply in_map_iff. exists (w,s,u,ix). split; [reflexivity|].
-    exact (proj2 (proj2 V _ _ _ _) Found).
+  exact (variable_position_by_keys _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Builder Vars eq_refl Fit Search Place Marks).
 Qed.
 
 (* Both key.term copies use the represented Term's storage test.
