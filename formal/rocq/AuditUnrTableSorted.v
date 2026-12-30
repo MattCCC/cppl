@@ -16,6 +16,7 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.system_conversion
   NativeUnrTableSorted.inside_return
   NativeUnrTableSorted.span_route
+  NativeUnrTableSorted.ordinary_span
   NativeUnrTableSorted.current_span
   NativeUnrTableSorted.ready_client
   NativeUnrTableSorted.facts_at_request.

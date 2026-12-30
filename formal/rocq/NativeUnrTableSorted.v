@@ -497,10 +497,47 @@ Proof.
   now rewrite Joint.
 Qed.
 
-From CppL Require NativeUnrBufferSize.
+From CppL Require NativeUnrBufferSize NativeUnrBufferCalls NativeUnrBufferClient.
+
+(* An unheld cell takes the ordinary marked entry. Its projection also
+   uses the generation of the client cell, including for an empty vector. *)
+Lemma ordinary_span : forall E sigma own h k K a g t xs,
+  own a = false ->
+  lookup a (memory (client h)) = Some (Cell g (VVec t xs)) ->
+  host_walk (E,(sigma,H.PRunning (Invoke 92 [RLoc (at_cell a)] k) K own h))
+    [Action Control; Action Access; Action Access; Action Control]
+    (E,(sigma,H.PRunning (k (returned_view a g xs)) K own h)).
+Proof.
+  intros * Plain Read.
+  destruct (NativeUnrBufferSimple.simple_marked _ _ _ NativeUnrBufferSimple.Span) as [Mark _].
+  assert (Whole : H.whole own (at_cell a) = false).
+  { unfold H.whole. cbn [root at_cell]. now rewrite Plain. }
+  assert (Member : join own 92 [RLoc (at_cell a)] = H.JOutside).
+  { unfold join. rewrite Mark. cbn [Marks.mark_role]. now rewrite Whole. }
+  assert (Outside : table_member 92 = false) by (vm_compute; reflexivity).
+  econstructor.
+  { unfold non_table_step,B.stepP,B.advance,H.ppace.
+    cbn [at_table calls_table snd fst H.pstep H.pperform H.parranges].
+    rewrite Outside,Member. reflexivity. }
+  rewrite (NativeUnrBufferCalls.entered_member _ _ _ Mark).
+  cbv beta iota zeta delta [NativeUnrSource.member_program Marks.mark_role NativeUnrLibrary.into
+    NativeUnrLibrary.sequel NativeUnrLibrary.load NativeUnrLibrary.part NativeUnrLibrary.done].
+  econstructor.
+  { unfold non_table_step,B.stepP,B.advance,H.ppace.
+    cbn [at_table calls_table snd fst H.pstep H.pperform H.parranges].
+    rewrite Whole. unfold NativeUnrBufferMachine.resolve.
+    cbn [at_cell root]. rewrite Read,Plain.
+    cbn [current version at_cell NativeUnrBufferMachine.spot_fetch].
+    unfold fetch. cbn [at_cell root]. rewrite Read. reflexivity. }
+  econstructor.
+  { unfold non_table_step,B.stepP,B.advance,H.ppace.
+    cbn [at_table calls_table snd fst H.pstep H.pperform H.parranges].
+    cbn [contents calls_table H.pperform root at_cell]. rewrite Read. reflexivity. }
+  econstructor; [reflexivity|constructor].
+Qed.
 
 Lemma current_span : forall E sigma own h k K a t xs,
-  H.tidy E own h -> own a = true ->
+  H.tidy E own h ->
   fetch (memory (src own h)) (at_cell a) = Some (VVec t xs) ->
   exists g es,
     let p := Place a (Some g) [] in
@@ -508,7 +545,15 @@ Lemma current_span : forall E sigma own h k K a t xs,
     host_walk (E,(sigma,H.PRunning (Invoke 92 [RLoc (at_cell a)] k) K own h)) es
       (E,(sigma,H.PRunning (k (RVal (VSpan p 0 (List.length xs)))) K own h)).
 Proof.
-  intros * Tidy Own Read.
+  intros * Tidy Read. destruct (own a) eqn:Own.
+  2: { unfold fetch in Read. cbn [root at_cell] in Read.
+       rewrite (NativeUnrBufferClient.view_plain _ _ _ Own) in Read.
+       destruct (lookup a (memory (client h))) as [[g v]|] eqn:At; [|discriminate].
+       change (Some v = Some (VVec t xs)) in Read. injection Read as ->.
+       exists g,[Action Control; Action Access; Action Access; Action Control].
+       split;[|exact (ordinary_span E sigma own h k K a g t xs Own At)].
+       unfold fetch. cbn [root]. rewrite (NativeUnrBufferClient.view_plain _ _ _ Own),At.
+       cbn [current version generation]. now rewrite Nat.eqb_refl. }
   assert (Whole : H.whole own (at_cell a) = true) by (unfold H.whole;cbn [root at_cell];now rewrite Own).
   destruct (NativeUnrBufferSize.held_cell _ _ _ _ Tidy Whole)
     as [Bad|(t' & g & data & seq & cap & Buffer & Visible)].
@@ -548,7 +593,6 @@ Theorem facts_at_request : forall i init es z,
   assoc "proposition" env = Some (LRef V goal) ->
   assoc "limits" env = Some (LRef W pl) ->
   assoc "locals" env = Some (LRef X (at_cell l)) ->
-  own a = true -> own l = true ->
   fetch M (at_cell a) = Some (VVec t (NativeKernelFactObjects.statements facts)) ->
   fetch M (at_cell l) = Some (VVec ty (map enc_ty (rev G))) ->
   NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
@@ -563,7 +607,7 @@ Theorem facts_at_request : forall i init es z,
      n < d /\ map native_of_prop Fs = map fst facts /\ system_result ds limits G Fs P answer) \/
   builder_at_request i init es z held mem cmd.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * Split Start Tail End Table C A Q L S0 OwnA OwnL
+  intros * Ready Ow Fit Earlier. intros * Split Start Tail End Table C A Q L S0
     Values Binders Context Limits Goal Valid Size Types Fits Checked.
   destruct (NativeKernelFactEvidence.decoded_rows _ _ _ _ _ _ Fits Checked)
     as (Fs & Same & Rows & Bound & Each). rewrite Rows in Values.
@@ -575,13 +619,13 @@ Proof.
     Invoke 9681 [RLoc pc;rows;RLoc goal;RLoc pl;locals] k)).
   pose proof (system_conversion _ _ _ _ _ _ _ _ _ _ _ k C A Q L S0) as Form.
   destruct (current_span (actual i) sigma own h two K a t (map enc_of_prop Fs)
-    Tidy OwnA Values) as (g & left & Facts & First).
+    Tidy Values) as (g & left & Facts & First).
   rewrite length_map in First.
   set (sp := Place a (Some g) []) in *.
   set (rows := VSpan sp 0 (List.length Fs)).
   set (one := fun locals => Invoke 9681 [RLoc pc;RVal rows;RLoc goal;RLoc pl;locals] k).
   destruct (current_span (actual i) sigma own h one K l ty (map enc_ty (rev G))
-    Tidy OwnL Binders) as (gen & right & Locals & Second).
+    Tidy Binders) as (gen & right & Locals & Second).
   rewrite length_map,length_rev in Second.
   set (q := Place l (Some gen) []) in *.
   set (locals := VSpan q 0 (List.length G)).
