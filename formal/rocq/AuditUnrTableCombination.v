@@ -8,6 +8,9 @@ Print Assumptions NativeUnrTableCombination.scale_term
   NativeUnrTableCombination.coefficient_client
   NativeUnrTableCombination.coefficient_join
   NativeUnrTableCombination.coefficient_here
+  NativeUnrTableCombination.coefficient_local
+  NativeUnrTableCombination.coefficient_append
+  NativeUnrTableCombination.running_view
   NativeUnrTableCombination.finish_term_on
   NativeUnrTableCombination.finish_term
   NativeUnrTableCombination.checked_term.

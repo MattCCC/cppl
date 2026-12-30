@@ -374,7 +374,7 @@ Proof.
   set (D := HStore (client h) (autos h) (space R) (calls R) (claims R)).
   pose proof (proj2 (numbered_run _ _ _ _ _ Start)) as Low.
   destruct (coefficient_run i tau own h M a pc q act (m::ms) k K D Act Sum Valid Size Len
-    Positions Here Low) as (fs & events & out & f & result & full & Good & _ & [_ Access] &
+    Positions Here Low) as (fs & events & out & f & result & full & Good & _ & [[_ Access] _] &
     _ & _ & _ & _ & Done).
   pose proof (NativeUnrTableRegistrationRange.empty_terms D Low) as LeafAt.
   destruct (Access (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 LeafAt)))))

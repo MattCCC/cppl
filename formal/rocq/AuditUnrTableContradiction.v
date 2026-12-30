@@ -1,7 +1,9 @@
 From CppL Require NativeUnrTableContradiction.
 Print Assumptions NativeUnrTableContradiction.coefficient_physical
+  NativeUnrTableContradiction.course_physical
   NativeUnrTableContradiction.before_contradiction_on
   NativeUnrTableContradiction.before_contradiction
+  NativeUnrTableContradiction.scan_table
   NativeUnrTableContradiction.scan_access
   NativeUnrTableContradiction.complete_scan
   NativeUnrTableContradiction.early_close_on

@@ -208,11 +208,11 @@ Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_ta
 Local Abbreviation visible own h :=
   (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 
-Definition coefficient_access a (p : NativeUnrBufferEndpoint.point) :=
+Definition coefficient_at a rs (p : NativeUnrBufferEndpoint.point) :=
   match snd (snd p) with
   | NativeUnrBufferHost.PRunning cmd _ own h =>
       let M := memory (visible own h) in
-      fetch M (at_cell a) = Some (map_value T_terms []) /\
+      fetch M (at_cell a) = Some (map_value T_terms rs) /\
       ((exists k, cmd = Invoke 133 [RLoc (at_cell a)] k) \/
        exists env q scale kind cur ret v y,
          let scope := with_scaled env scale in
@@ -223,6 +223,8 @@ Definition coefficient_access a (p : NativeUnrBufferEndpoint.point) :=
          fetch M scale = Some (V_wide y) /\ NativeKernelObjects.fits_wide y)
   | _ => False
   end.
+
+Definition coefficient_access a := coefficient_at a [].
 
 Definition coefficient_path a cq before x es after y :=
   terms_run a cq before x es after y /\
@@ -255,6 +257,66 @@ Proof.
   intros * First Path. split;[exact Path|]. intro Empty.
   right. exists [],x. split;[constructor|exact (First Empty)].
 Qed.
+
+(* Host steps following a subscript use the clock, value and store
+   selected by the source. Keep the table rows between calls without
+   requiring equal node addresses at different dispatch sites. *)
+Local Abbreviation point := NativeUnrBufferEndpoint.point.
+Local Abbreviation running := NativeUnrBufferHost.PRunning.
+Definition settled_sum a cq full (y : point) :=
+  match snd (snd y) with
+  | running _ _ own h =>
+    exists t, read_table (memory (blocks full)) cq = Some t /\
+      fetch (memory (visible own h)) (at_cell a) = Some (map_value T_terms (rows t))
+  | _ => False
+  end.
+
+Inductive coefficient_flow (a cq : nat) : hstore -> point -> hstore -> point -> Prop :=
+| FlowClient : forall full x es y, host_walk x es y -> coefficient_flow a cq full x full y
+| FlowJoin : forall A x B y C z,
+    coefficient_flow a cq A x B y -> coefficient_flow a cq B y C z -> coefficient_flow a cq A x C z
+| FlowAdd : forall E sigma own h k K q ix t keys g saved N f r tree next_keys gen physical reqs first last y,
+    let p := at_cell a in let start := visible own h in
+    let x := ((E,(sigma,running (Invoke 138 [RLoc p;RLoc q] k) K own h)) : point) in
+    let back := response_point E sigma own (at_clock saved f) k K r 0 in
+    read_table (memory (blocks first)) cq = Some t ->
+    coefficient_at a (rows t) x -> (exists seq, rows t = enc_terms seq) ->
+    indexed t keys -> map_at T_terms (rows t) g start p ->
+    fetch (memory start) q = Some (V_index ix) -> fits_index ix ->
+    term_saved own h saved (memory start) N p g gen tree ->
+    term_change E (next start) p g t keys ix false f tree next_keys gen physical r reqs ->
+    (match r with
+     | Normal _ => exists events l v, host_walk back events y /\
+         effects events = [ChangeCell false l v] /\ settled_sum a cq last y
+     | Thrown _ => y = back /\ read_table (memory (blocks last)) cq = Some t
+     end) ->
+    coefficient_flow a cq first x last y
+| FlowScan : forall full x last y t,
+    read_table (memory (blocks full)) cq = Some t ->
+    coefficient_at a (rows t) x ->
+    (exists E sigma own h k K, x = (E,(sigma,running (Invoke 133 [RLoc (at_cell a)] k) K own h))) ->
+    coefficient_flow a cq full x last y.
+
+Definition coefficient_course a cq before x es after y :=
+  coefficient_path a cq before x es after y /\ coefficient_flow a cq before x after y.
+
+Lemma coefficient_local : forall a cq full x es y,
+  host_walk x es y -> coefficient_course a cq full x es full y.
+Proof.
+  intros * Run. split;[exact (coefficient_client _ _ _ _ _ _ Run)|exact (FlowClient _ _ _ _ _ _ Run)].
+Qed.
+
+Lemma coefficient_append : forall a cq A x es B y fs C z,
+  coefficient_course a cq A x es B y -> coefficient_course a cq B y fs C z ->
+  coefficient_course a cq A x (es ++ fs) C z.
+Proof.
+  intros * [One Front] [Two Back].
+  exact (conj (coefficient_join _ _ _ _ _ _ _ _ _ _ One Two) (FlowJoin _ _ _ _ _ _ _ _ Front Back)).
+Qed.
+
+Lemma running_view : forall i tau own h cmd K s,
+  client_at i (at_host i tau own h cmd K) (tau,Running cmd K s) -> visible own h = s.
+Proof. intros * ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. Qed.
 
 Definition term_path := nat -> nat -> hstore -> NativeUnrBufferEndpoint.point ->
   list event -> hstore -> NativeUnrBufferEndpoint.point -> Prop.
@@ -357,7 +419,7 @@ Theorem checked_term : forall i u sigma own h K M n pos ix c ty a sum this ct m 
   lookup a M = Some (table_cell g rs) -> tabulates rs acc -> checked_terms y prefix start = Some acc ->
   fetch M d = Some (VPair (V_index v) (V_wide x)) -> fetch M m = Some (V_wide y) ->
   fits_index v -> NativeKernelObjects.fits_wide x -> NativeKernelObjects.fits_wide y ->
-  client_at i initial origin -> term_ready_on coefficient_path i u sigma own K M a cq gq ret origin initial full post.
+  client_at i initial origin -> term_ready_on coefficient_course i u sigma own K M a cq gq ret origin initial full post.
 Proof.
   intros i u sigma own h K M n pos ix c ty a sum this ct m d v x y ret [C D [B b] op part]
     cq gq t keys g rs prefix start acc env body initial origin post Table Rows Fit At Tab Prev Pair Mul V X Y Here.
@@ -373,11 +435,11 @@ Proof.
     (scale_term (actual i) M n pos ix c ty a sum this ct m d v x y ret K Low Pair Mul X Y))
     as (pre & first & held & Free & FFree & Walk & Trace & Linked).
   set (start_heap := HStore C D (State B b) op part) in *.
-  pose proof (coefficient_client a cq start_heap _ _ _ Walk) as Open.
+  pose proof (coefficient_local a cq start_heap _ _ _ Walk) as Open.
   pose proof (eq_trans FFree (eq_sym Free)) as Paid.
   pose proof (NativeUnrTableSites.update_same _ _ _ At) as Same.
   unfold cmd in *. destruct (wide (x*y)%Z) eqn:Product.
-  2: { eapply (finish_term_on coefficient_path coefficient_join coefficient_client
+  2: { eapply (finish_term_on coefficient_course coefficient_append coefficient_local
     i u sigma own K M a cq gq ret origin initial start_heap post
          _ t keys g rs pre first held f n z (Normal false) Table Rows Fit (proj1 Tab)).
        - discriminate.
@@ -403,54 +465,68 @@ Proof.
   assert (Read : fetch N (at_cell n) = Some (V_wide z)) by apply NativeCxxLogic.fetch_here.
   assert (Zfit : NativeKernelObjects.fits_wide z).
   { rewrite Scaled. exact (proj1 (NativeKernelLinear.wide_in_kind _) Product). }
-  assert (Access : read_table (memory (blocks start_heap)) cq = Some Leaf ->
-      coefficient_access a (at_host i sigma own held (add_scaled env ct m d n ret) F)).
-  { intro Empty.
-    pose proof (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Table)))) as Seen.
-    change (read_table B cq = Some t) in Seen. change (read_table B cq = Some Leaf) in Empty.
-    rewrite Empty in Seen. injection Seen as SameTree. rewrite <- SameTree in Map.
-    assert (View : visible own held = State N f).
-    { assert (Recover : forall operator, client_at i (at_host i sigma own held operator F)
-          (sigma,Running operator F (State N f)) -> visible own held = State N f).
-      { intros operator ([_ SeenAt] & _). cbn [snd] in SeenAt. inversion SeenAt. reflexivity. }
-      exact (Recover (add_scaled env ct m d n ret) Linked). }
-    unfold coefficient_access;cbn [snd]. rewrite View.
+  pose proof (running_view _ _ _ _ _ _ _ Linked) as View.
+  pose proof (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Table)))) as Seen.
+  change (read_table (memory (blocks start_heap)) cq = Some t) in Seen.
+  assert (Current : coefficient_at a (rows t) (at_host i sigma own held (add_scaled env ct m d n ret) F)).
+  { unfold coefficient_at;cbn [snd]. rewrite View.
     split;[exact (map_fetch _ _ _ _ _ Map)|].
     right. exists scope,(variable_field d),(at_cell n),sum_kind,None,(left_scaled ret),v,z.
     split;[exact (combine_invoke sum_kind None (with_scaled scope (at_cell n)) (fun _ => done CNext)
       (left_scaled ret) _ _ Bind)|].
     exact (conj Bind (conj eq_refl (conj (not_eq_sym Apart)
       (conj Key (conj V (conj Read Zfit)))))). }
+  assert (Access : read_table (memory (blocks start_heap)) cq = Some Leaf ->
+      coefficient_access a (at_host i sigma own held (add_scaled env ct m d n ret) F)).
+  { intro Empty. rewrite Empty in Seen. injection Seen as Eq. rewrite <- Eq in Current. exact Current. }
   destruct (combine_turn i u D sigma own held F N f B b op part cq gq t keys g rs a scope
     (variable_field d) (at_cell n) sum_kind None (left_scaled ret) v z acc Ready Map Rows Tab Bind
     eq_refl (not_eq_sym Apart) Key V Read Zfit Linked)
     as (mem & physical & es & fs & saved & U & j & r & tree & names & gen &
       Loan & Segment & Safe & SameCost & Part & AtNext & Cost & Store & Change & Tbl & Next & Case).
+  set (cont := after_coefficient sum_kind None (with_scaled scope (at_cell n))
+      (fun _ => done CNext) (left_scaled ret)).
+  assert (Called : add_scaled env ct m d n ret =
+      Invoke 138 [RLoc (at_cell a);RLoc (variable_field d)] cont)
+    by exact (combine_invoke _ _ _ _ _ _ _ Bind).
+  pose proof (proj1 (proj1 (proj2 (proj2 (proj2 Table))))) as Index.
+  assert (Turn : forall last target,
+     (match r with
+      | Normal _ => exists events l v0, host_walk
+          (response_point (actual i) sigma own (at_clock saved j) cont F r 0) events target /\
+          effects events = [ChangeCell false l v0] /\ settled_sum a cq last target
+      | Thrown _ => target = response_point (actual i) sigma own (at_clock saved j) cont F r 0 /\
+          read_table (memory (blocks last)) cq = Some t
+      end) ->
+      coefficient_flow a cq start_heap (at_host i sigma own held (add_scaled env ct m d n ret) F) last target).
+  { intros last target After. rewrite Called in Current |- *.
+    refine (FlowAdd a cq (actual i) sigma own held cont F (variable_field d) v t keys g saved U j
+      r tree names gen physical (requests fs) start_heap last target Seen Current (ex_intro _ rs Rows) Index _ _ V _ _ After);
+      rewrite View;assumption. }
   destruct r as [loc|err].
   2: { destruct Case as [Denied ->].
        assert (Unchanged : tree = t /\ names = keys) by (inversion Change; now split).
        destruct Unchanged as [-> ->].
-       eapply (finish_term_on coefficient_path coefficient_join coefficient_client
+       eapply (finish_term_on coefficient_course coefficient_append coefficient_local
     i u sigma own K M a cq gq ret origin initial start_heap post
          (taken_back D mem) t keys g rs (pre ++ es) (first ++ fs) (at_clock saved j) j n z (Thrown err)
          Tbl Rows Fit (proj1 Tab)).
        - discriminate.
        - apply paid_tail. rewrite <- SameCost. intros e Eq Storage. injection Eq as <-. exact (Cost err eq_refl Storage).
-       - exact (coefficient_join _ _ _ _ _ _ _ _ (taken_back D mem) _ Open
-          (coefficient_here _ _ _ _ _ (taken_back D mem) _ Access (conj Segment Loan))).
+       - exact (coefficient_append _ _ _ _ _ _ _ _ (taken_back D mem) _ Open
+           (conj (coefficient_here _ _ _ _ _ (taken_back D mem) _ Access (conj Segment Loan)) (Turn (taken_back D mem) _ (conj eq_refl (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Tbl)))))))).
        - apply charges_app; assumption.
        - rewrite Same. apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Part)]
          |intros [Bad|Bad]; discriminate].
        - rewrite Same. exact AtNext. }
   destruct Case as (cell & updated & L & more & events & after &
-    Entry & Eq & Slot & WriteBack & Both & Bill & Together & End & Put & Write & New & Mp & Data & Live & ReadBack & Valid).
-  pose proof (proj1 (proj1 (proj2 (proj2 (proj2 Table))))) as Index.
+    Entry & Eq & Slot & WriteBack & Both & Bill & Together & End & PaidSteps & Single & Put & Write & New & Mp & Data & Live & ReadBack & Valid).
   destruct (coefficient_entry _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change Index Rows Tab) as [_ EntryRows].
   pose proof (coefficient_heap _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Apart At Tab Store Next EntryRows Write)
     as Shape.
   rewrite Shape in Together,End.
   set (ok := wide (coeff_at v acc + z)%Z).
-  eapply (finish_term_on coefficient_path coefficient_join coefficient_client
+  eapply (finish_term_on coefficient_course coefficient_append coefficient_local
     i u sigma own K M a cq gq ret origin initial start_heap post (taken_back D updated) _ names gen _
     (pre ++ (es ++ more)) (first ++ (fs ++ events)) after _ n z (Normal ok)
     New Data (fitted_coefficient _ _ _ _ Tab Fit V) (row_set_sorted _ _ _ (proj1 Tab))).
@@ -459,8 +535,12 @@ Proof.
       apply checked_madd_kinds; [exact Product|]. unfold ok in Good. now rewrite Scaled in Good.
     + exact (Valid Good).
   - intros e Bad. discriminate.
-  - exact (coefficient_join _ _ _ _ _ _ _ _ (taken_back D updated) _ Open
-          (coefficient_here _ _ _ _ _ (taken_back D updated) _ Access (conj Both WriteBack))).
+  - refine (coefficient_append _ _ _ _ _ _ _ _ (taken_back D updated) _ Open
+      (conj (coefficient_here _ _ _ _ _ (taken_back D updated) _ Access (conj Both WriteBack)) (Turn _ _ _))).
+    eexists _,_,_. split;[exact PaidSteps|]. split;[exact Single|].
+    unfold settled_sum. cbn [snd]. rewrite (running_view _ _ _ _ _ _ _ End).
+    eexists. split;[exact (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 New))))|].
+    rewrite <- Shape. exact (map_fetch _ _ _ _ _ Mp).
   - apply charges_app; assumption.
   - apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Together)]
     |intros [Bad|Bad]; discriminate].

@@ -294,6 +294,8 @@ Theorem combine_turn : forall i u (A : state) sigma own h K M c B m op part cq g
           (false,AtClient (loan_site p cq A updated) last) /\
         physical_path initial (fs ++ events) last /\ requests (fs ++ events) = requests (es ++ more) /\
         through_call i origin (table_reply i u) (es ++ more) final /\ client_at i last final /\
+        walk NativeUnrBufferEndpoint.point event non_table_step ready events last /\
+        effects events = [ChangeCell false dest (V_wide z)] /\
         spot_assign false full (mapped_spot b) (V_wide z) = Some updated /\
         assign false N dest (V_wide z) = Some L /\
         natural_table T_terms updated cq gq adjusted keys' /\
@@ -365,7 +367,8 @@ Proof.
   split; [exact (loan_join _ _ _ _ _ Loan (loan_store _ _ _ _ _ _ _ Steps Bill WriteBack))|].
   split; [exact (physical_join _ _ _ _ _ Walk (physical_client _ _ _ Steps))|].
   split; [apply charges_app; [symmetry;exact Same|exact Equal]|].
-  split; [exact Together|]. split; [exact End|]. split; [exact Put|]. split; [exact Write|].
+  split; [exact Together|]. split; [exact End|]. split; [exact Steps|]. split; [exact Bill|].
+  split; [exact Put|]. split; [exact Write|].
   split; [exact New|]. split; [exact Mp|]. split; [exact Data|]. split; [exact Live|].
   exact (conj ReadBack Valid).
 Qed.

@@ -212,7 +212,7 @@ Theorem checked_iteration : forall i u sigma own h K M a g rs c j n ty pc q
     (match r with Normal CNext => prefix_checked act ms (S j) ys v
                 | Normal ctl => exists msg, ctl = problem msg | Thrown _ => True end) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
-    coefficient_path a cq full initial events saved (step_client i sigma own h' ret K r) /\ requests events = requests es /\
+    coefficient_course a cq full initial events saved (step_client i sigma own h' ret K r) /\ requests events = requests es /\
     through_call i origin (table_reply i u) es target /\ client_at i (step_client i sigma own h' ret K r) target.
 Proof.
   intros * Table Rows Fit [(acc & Prev & Tab & Wide) Inc] Item Away Other Ms Act All Size L Inputs Here.
@@ -237,7 +237,7 @@ Proof.
     { rewrite Paid. unfold r,invalid_end. destruct (serve _ _ _ _) as [err|] eqn:Denied.
       - intros e Eq _. injection Eq as <-. do 3 eexists. split; [left; reflexivity|exact Denied].
       - intros e Bad. discriminate. }
-    split; [destruct r; exact (coefficient_client a cq full _ _ _ Steps)|].
+    split; [destruct r; exact (coefficient_local a cq full _ _ _ Steps)|].
     split; [now rewrite Paid|destruct r; exact (conj Together End)].
   - set (k := enter_constraint a ty pc q d cl p ret).
     destruct (client_progress i origin [] u sigma own h cmd K N n (fun _ => k) K
@@ -259,7 +259,7 @@ Proof.
       - exists NativeUnrTableCoefficients.overflow. exact Result.
       - exact I. }
     split; [apply paid_tail; exact Cost|].
-    pose proof (coefficient_join _ _ _ _ _ _ _ _ _ _ (coefficient_client _ _ _ _ _ _ Steps) Walk) as AllSteps.
+    pose proof (coefficient_append _ _ _ _ _ _ _ _ _ _ (coefficient_local _ _ _ _ _ _ Steps) Walk) as AllSteps.
     assert (Time : requests path = requests pre) by now rewrite Paid.
     split; [destruct r as [[| | |z]|e]; exact AllSteps|].
     split; [exact (charges_app _ _ _ _ Time Bill)|].
