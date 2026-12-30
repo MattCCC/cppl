@@ -2,6 +2,7 @@ From CppL Require NativeUnrTableConstraintReturn.
 Print Assumptions NativeUnrTableConstraintReturn.write_prefix
   NativeUnrTableConstraintReturn.reads_from_launch
   NativeUnrTableConstraintReturn.unarmed_reader
+  NativeUnrTableConstraintReturn.range_in_run
   NativeUnrTableConstraintReturn.empty_range_in_run
   NativeUnrTableConstraintReturn.finish_impossible
   NativeUnrTableConstraintReturn.scan_return

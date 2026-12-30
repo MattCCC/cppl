@@ -1,7 +1,9 @@
 From CppL Require NativeUnrTableCacheMiss.
 Print Assumptions NativeUnrTableCacheMiss.read_only_walk
+  NativeUnrTableCacheMiss.read_rows
   NativeUnrTableCacheMiss.empty_read
   NativeUnrTableCacheMiss.find_empty_back
+  NativeUnrTableCacheMiss.query_back
   NativeUnrTableCacheMiss.query_empty_back
   NativeUnrTableCacheMiss.end_empty_back
   NativeUnrTableCacheMiss.client_no_put

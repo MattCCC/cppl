@@ -131,36 +131,37 @@ Proof.
   apply app_eq_nil in No. destruct No as [_ Bad]. discriminate.
 Qed.
 
-Lemma empty_range_in_run : forall i init es z,
+Lemma range_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix entry e rest tau own h K p k M c T done rho held mem cmd J,
+  forall prefix entry e rest tau own h K p k M c T rows g done rho held mem cmd J,
   let first := at_host i tau own h (Invoke 133 [RLoc p] k) K in
   let dest := at_host i rho held mem cmd J in
   es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
   calling (snd entry) = Some first -> calling (snd z) = Some dest ->
-  src own h = State M c -> fetch M p = Some (map_value T []) -> outside_vector p ->
-  (forall g, let val := RVal (VIter (stamped g p) 0) in
-     exists next, k val = Invoke 134 [RLoc p] next /\ next val = done) ->
+  src own h = State M c -> map_at T rows g (State M c) p -> outside_vector p ->
+  (exists next, k (RVal (VIter (stamped g p) 0)) = Invoke 134 [RLoc p] next /\
+     next (RVal (VIter (stamped g p) (List.length rows))) = done) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  exists pre y suffix live,
+  exists pre y suffix live site,
     let last := at_host i tau own live done K in
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
-    on_client y last /\ client_at i last (tau,Running done K (State M c)).
+    snd y = (A.outside false site last,0) /\ client_at i last (tau,Running done K (State M c)) /\
+    (suffix = [] -> reads_again M 134 [RLoc p] [] done (State M c) = false).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Empty Outside Resume.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Outside Resume.
+  pose proof (map_fetch _ _ _ _ _ Map) as Get. cbn [memory] in Get.
   destruct entry as [u v].
   assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
-  destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest tau own h K
-    133 [RLoc p] k M c p T Lt Beg Here Tail End Source eq_refl eq_refl Empty)
-    as (At & site & slot & tag & fs & x & post & out & back & Split & Head & Rest & Found & Text &
-      Returned & Saved & Done & Addr & Stored).
-  destruct (fetched_rows (State M c) p _ _ _ [] Empty) as (g & Map).
-  destruct (query_empty_back i (fst u) tau own h K p T 133 k M c g slot tag site fs out back
-    (or_intror (or_introl eq_refl)) At Addr Stored Found Text Map)
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest tau own h K
+    133 [RLoc p] k M c p T rows Lt Beg Here Tail End Source eq_refl eq_refl Get)
+    as (At & site & slot & tag & fs & x & post & out & back & tree & Split & Head & Rest & Found & Text &
+      Returned & Saved & Done & Addr & Stored & Count).
+  destruct (query_back i (fst u) tau own h K p T 133 k M c g slot tag site fs out back rows tree
+    (or_intror (or_introl eq_refl)) At Addr Stored Found Text Count Map)
     as (saved & Same & Seen).
-  destruct (Resume g) as (cb & Step & Finish).
-  change (k (query_result 133 Leaf g p) = Invoke 134 [RLoc p] cb) in Step.
+  destruct Resume as (cb & Step & Finish).
+  change (k (query_result 133 tree g p) = Invoke 134 [RLoc p] cb) in Step.
   subst back. rewrite Step in Returned,Seen,Text,Done.
   set (next := at_host i tau own saved (Invoke 134 [RLoc p] cb) K).
   assert (Call : calling (snd x) = Some next) by (rewrite Returned;reflexivity).
@@ -183,18 +184,65 @@ Proof.
     pose proof (routed_join _ _ _ _ _ Beg Head) as Start.
     assert (Short : List.length (prefix ++ fs) < List.length es)
       by (rewrite Cut,Split,!length_app;cbn [List.length];lia).
-    destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior (prefix ++ fs) data state j tail z dest
-      tau own saved K 134 [RLoc p] cb M c p T Short Start Call Rest End View eq_refl eq_refl Empty)
-      as (Here0 & s0 & slot0 & tag0 & gs & y & suffix & ret & q & Parts & Begin & More & Place &
-        Body & After & _ & _ & Header & Tree).
-    destruct (query_empty_back i (fst data) tau own saved K p T 134 cb M c g slot0 tag0 s0 gs ret q
-      (or_intror (or_intror eq_refl)) Here0 Header Tree Place Body Map) as (live & Eq & Last).
-    change (cb (query_result 134 Leaf g p) = done) in Finish.
-    subst q. rewrite Finish in After,Last.
-    right. exists ((prefix ++ fs) ++ gs),y,suffix,live.
-    split;[now rewrite Cut,Split,Parts,!app_assoc|].
-    split;[exact (routed_join _ _ _ _ _ Start Begin)|].
-    split;[exact More|]. split;[exists ret;now rewrite After|exact Last].
+    destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior (prefix ++ fs) data state j tail z dest
+      tau own saved K 134 [RLoc p] cb M c p T rows Short Start Call Rest End View eq_refl eq_refl Get)
+      as (Here0 & s0 & slot0 & tag0 & gs & y & suffix & ret & q & tree0 & Parts & Begin & More & Place &
+        Body & After & Save0 & Done0 & Header & Tree & Count0).
+    destruct (query_back i (fst data) tau own saved K p T 134 cb M c g slot0 tag0 s0 gs ret q rows tree0
+      (or_intror (or_intror eq_refl)) Here0 Header Tree Place Body Count0 Map) as (live & Eq & Last).
+    rewrite Count0 in Finish. change (cb (query_result 134 tree0 g p) = done) in Finish.
+    subst q. rewrite Finish in After,Last,Body,Done0.
+    pose proof (routed_join _ _ _ _ _ Start Begin) as Until.
+    assert (Length : es = ((prefix ++ fs) ++ gs) ++ suffix) by now rewrite Cut,Split,Parts,!app_assoc.
+    destruct suffix as [|j' suffix].
+    + destruct (reads_again M 134 [RLoc p] [] done (State M c)) eqn:Test.
+      * assert (Equal : y = z) by now inversion More. subst z.
+        assert (Hit : Some dest = Some (at_host i tau own live done K)).
+        { rewrite After in End. change ((if at_table (at_host i tau own live done K)
+            then Some (at_host i tau own live done K) else None) = Some dest) in End.
+          destruct (at_table _);[symmetry;exact End|discriminate]. }
+        unfold dest in Hit. injection Hit as Rho Op Stack Held Mem. subst rho cmd J held mem.
+        left. refine (same_reader i init (prefix ++ fs) data state tau own saved K 134 [RLoc p] cb
+          s0 gs ret _ y [] y false ret (turn (actual i)) tau own live done K
+          (List.length es) Short Start Call Place Body Done0 After Save0 Begin More _ _ After eq_refl _).
+        -- intros [|] * Parts';discriminate.
+        -- rewrite Length,!length_app. lia.
+        -- assert (View' : src own live = State M c).
+           { destruct Last as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+           now rewrite View,View'.
+      * right. exists ((prefix ++ fs) ++ gs),y,[],live,ret.
+        exact (conj Length (conj Until (conj More (conj After (conj Last (fun _ => eq_refl)))))).
+    + right. exists ((prefix ++ fs) ++ gs),y,(j'::suffix),live,ret.
+      split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
+      split;[exact Last|]. discriminate.
+Qed.
+
+Lemma empty_range_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry e rest tau own h K p k M c T done rho held mem cmd J,
+  let first := at_host i tau own h (Invoke 133 [RLoc p] k) K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some first -> calling (snd z) = Some dest ->
+  src own h = State M c -> fetch M p = Some (map_value T []) -> outside_vector p ->
+  (forall g, let val := RVal (VIter (stamped g p) 0) in
+     exists next, k val = Invoke 134 [RLoc p] next /\ next val = done) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre y suffix live,
+    let last := at_host i tau own live done K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    on_client y last /\ client_at i last (tau,Running done K (State M c)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Empty Outside Resume.
+  destruct T as [key value order].
+  destruct (fetched_rows (State M c) p _ _ _ [] Empty) as (g & Map).
+  destruct (range_in_run i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K p k
+    M c _ [] g done rho held mem cmd J Cut Beg Tail Here End Source Map Outside (Resume g))
+    as [Done|(pre & y & suffix & live & site & Length & Start & Path & Back & At & _)].
+  - now left.
+  - right. exists pre,y,suffix,live. split;[exact Length|]. split;[exact Start|]. split;[exact Path|].
+    split;[exists site;now rewrite Back|exact At].
 Qed.
 
 Lemma finish_impossible : forall E M n a k K tag H old cs,

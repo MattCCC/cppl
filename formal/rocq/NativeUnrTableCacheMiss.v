@@ -52,32 +52,32 @@ Proof.
   exists events,final. split;[exact Walk|]. split;[exact NoneAt|]. inversion Visible. reflexivity.
 Qed.
 
-Lemma empty_read : forall i init n,
+Lemma read_rows : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
-  forall pre u v e es z dest tau own h K id args k M c p T,
+  forall pre u v e es z dest tau own h K id args k M c p T rows,
   let cmd := Invoke id args k in let y := at_host i tau own h cmd K in
   List.length pre < n -> runs (initial i init) pre (u,v) -> calling v = Some y ->
   runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
-  src own h = State M c ->
-  mutates cmd = false -> target M id args = Some p ->
-  fetch M p = Some (map_value T []) ->
+  src own h = State M c -> mutates cmd = false -> target M id args = Some p ->
+  fetch M p = Some (map_value T rows) ->
   client_at i y (tau,Running cmd K (State M c)) /\
-  exists s slot tag fs x post returned back,
+  exists s slot tag fs x post returned back tree,
     e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
-    locate (fst u) y = Some s /\
-    body (AtSite s y) fs (AtClient returned back) /\
+    locate (fst u) y = Some s /\ body (AtSite s y) fs (AtClient returned back) /\
     snd x = (A.outside false returned back,0) /\
-    fst (fst x) = save (fst u) returned /\ client_ending back /\
-    addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag Leaf.
+    fst (fst x) = save (fst u) returned /\ client_ending back /\ addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag tree /\
+    List.length rows = List.length (cells tree).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End Source Read Target Empty.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End Source Read Target ReadAt.
   destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
     _ _ _ Ready Ow Fit Earlier Prior pre u v tau own h K id args k Lt Run Call)
     as (pi & Past & View & Owned & Link).
   rewrite Source in Link. split.
   { rewrite <- Source. destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
   pose proof (member_size _ _ _ _ _ _ _ Link Read Target) as Size.
-  destruct (known_empty (fst u) (State M c) p T Size Empty) as (slot & tag & Addr & Stored).
+  destruct Size as (U & rs & g & slot & tag & tree & Addr & Map & Stored & Count).
+  pose proof (map_fetch _ _ _ _ _ Map) as Get. cbn [memory] in Get.
+  rewrite ReadAt in Get. unfold map_value in Get. injection Get as _ _ _ <-.
   destruct (member_until _ _ _ _ _ _ Path Call End)
     as (s & fs & x & post & out & last & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & Time).
   destruct (read_flags i tau own h K id args k Read) as [Off No].
@@ -85,7 +85,33 @@ Proof.
   assert (Free : delivered false (AtClient out last) = false)
     by (unfold delivered;destruct (snd (snd last));reflexivity).
   rewrite Free in Back.
-  exists s,slot,tag,fs,x,post,out,last.
+  exists s,slot,tag,fs,x,post,out,last,tree.
+  exact (conj Cut (conj Head (conj Tail (conj Found (conj Text
+    (conj Back (conj Saved (conj Done (conj Addr (conj Stored Count)))))))))).
+Qed.
+
+Lemma empty_read : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre u v e es z dest tau own h K id args k M c p T,
+  let cmd := Invoke id args k in let y := at_host i tau own h cmd K in
+  List.length pre < n -> runs (initial i init) pre (u,v) -> calling v = Some y ->
+  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> mutates cmd = false -> target M id args = Some p ->
+  fetch M p = Some (map_value T []) ->
+  client_at i y (tau,Running cmd K (State M c)) /\
+  exists s slot tag fs x post returned back,
+    e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
+    locate (fst u) y = Some s /\ body (AtSite s y) fs (AtClient returned back) /\
+    snd x = (A.outside false returned back,0) /\
+    fst (fst x) = save (fst u) returned /\ client_ending back /\ addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag Leaf.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End Source Read Target Empty.
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre u v e es z dest tau own h K id args k M c p T []
+    Lt Run Call Path End Source Read Target Empty)
+    as (At & s & slot & tag & fs & x & post & out & last & tree & Cut & Head & Tail & Found & Text &
+      Back & Saved & Done & Addr & Stored & Count).
+  destruct tree;[|cbn [cells] in Count;rewrite length_app in Count;cbn [List.length] in Count;lia].
+  split;[exact At|]. exists s,slot,tag,fs,x,post,out,last.
   exact (conj Cut (conj Head (conj Tail (conj Found (conj Text
     (conj Back (conj Saved (conj Done (conj Addr Stored))))))))).
 Qed.
@@ -124,29 +150,41 @@ Proof.
   - inversion Search.
 Qed.
 
+Lemma query_back : forall i R tau own h K p T id k L c g slot tag s fs returned back rows tree,
+  let cmd := Invoke id [RLoc p] k in let y := at_host i tau own h cmd K in
+  id = 132%positive \/ id = 133%positive \/ id = 134%positive ->
+  client_at i y (tau,Running cmd K (State L c)) ->
+  addresses R p = Some slot -> table_in (memory (space R)) slot tag tree ->
+  locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
+  List.length rows = List.length (cells tree) -> map_at T rows g (State L c) p ->
+  exists out, let next := k (query_result id tree g p) in
+    back = at_host i tau own out next K /\ client_at i back (tau,Running next K (State L c)).
+Proof.
+  intros * Cases At Addr Stored Found Text Count Map.
+  assert (To : target (memory (src own h)) id [RLoc p] = Some p) by
+    (destruct Cases as [-> | [-> | ->]];reflexivity).
+  pose proof (located_at R (actual i) tau own h id [RLoc p] k K
+     p slot s To Addr Found) as Site. rewrite Site in Text.
+  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
+  destruct (query_segment i (turn (actual i)) tau T rows g p L c id tree slot tag
+    (local_store s) D m (calls R) (claims R) k K own h Cases Count Map Stored At)
+    as (raw & es & Step & _ & _ & _ & _ & Seen).
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
+  injection Eq as E1 E2. subst back. eexists. split;[reflexivity|exact Seen].
+Qed.
+
 Lemma query_empty_back : forall i R tau own h K p T id k L c g slot tag s fs returned back,
   let cmd := Invoke id [RLoc p] k in let y := at_host i tau own h cmd K in
   id = 132%positive \/ id = 133%positive \/ id = 134%positive ->
   client_at i y (tau,Running cmd K (State L c)) ->
   addresses R p = Some slot -> table_in (memory (space R)) slot tag Leaf ->
   locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
-  map_at T [] g (State L c) p ->
-  exists out,
-    let next := k (query_result id Leaf g p) in
-    back = at_host i tau own out next K /\
-    client_at i back (tau,Running next K (State L c)).
+  map_at T [] g (State L c) p -> exists out, let next := k (query_result id Leaf g p) in
+    back = at_host i tau own out next K /\ client_at i back (tau,Running next K (State L c)).
 Proof.
   intros * Cases At Addr Stored Found Text Map.
-  assert (To : target (memory (src own h)) id [RLoc p] = Some p) by
-    (destruct Cases as [-> | [-> | ->]];reflexivity).
-  pose proof (located_at R (actual i) tau own h id [RLoc p] k K
-     p slot s To Addr Found) as Site. rewrite Site in Text.
-  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
-  destruct (query_segment i (turn (actual i)) tau T [] g p L c id Leaf slot tag
-    (local_store s) D m (calls R) (claims R) k K own h Cases eq_refl Map Stored At)
-    as (raw & es & Step & _ & _ & _ & _ & Seen).
-  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
-  injection Eq as E1 E2. subst back. eexists. split;[reflexivity|exact Seen].
+  exact (query_back i R tau own h K p T id k L c g slot tag s fs returned back [] Leaf
+    Cases At Addr Stored Found Text eq_refl Map).
 Qed.
 
 Lemma end_empty_back : forall i R tau own h K a k L c g slot tag s fs returned back,
