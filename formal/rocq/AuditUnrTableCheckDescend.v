@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableCheckDescend.
+Print Assumptions NativeUnrTableCheckDescend.unwind_descend
+  NativeUnrTableCheckDescend.descend_entry
+  NativeUnrTableCheckDescend.sum_invocations
+  NativeUnrTableCheckDescend.before_request
+  NativeUnrTableCheckDescend.checking_client
+  NativeUnrTableCheckDescend.descend_until_return
+  NativeUnrTableCheckDescend.by_certificate.

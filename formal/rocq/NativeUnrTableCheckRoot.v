@@ -175,6 +175,7 @@ From CppL Require Import NativeUnrTableRouting NativeUnrTablePicks NativeUnrTabl
   NativeUnrTableRevisit NativeUnrTableBuilderFrame NativeUnrTableRowAccess NativeUnrTableSumRequest
   NativeUnrTableSumCalls NativeUnrTableBufferFrame NativeUnrTableSecured NativeUnrTableStorage.
 From CppL Require NativeUnrTablePathSingleton.
+From CppL Require Import NativeUnrTableCheckDescend.
 Local Abbreviation runs := (walk point event stepP).
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
@@ -207,16 +208,9 @@ Theorem refutes_at_request : forall i init es z,
     (forall ok z, ret (RVal (VExp RUnit RStr ok z)) = Leave (Leave (Return (RVal (VExp RUnit RStr ok z)))))).
 Proof.
   intros * Ready Ow Fit Earlier. intros * Split Start At Tail End Table System Shape Cert Limits.
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i))
-    (begun i init) (Stay _ _ _ _) ltac:(rewrite Split,length_app;cbn [List.length];lia)
-    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & source & Past & View & _).
-  destruct (client_state _ _ _ _ Start _ At) as (arm & entry & count' & Header).
-  rewrite Header in View. destruct count' as [|m].
-  2: { destruct View as [_ (E & d & h' & m' & op & frames & bits & Eq & _)]. discriminate. }
-  assert (See : B.observes i first source) by exact (proj1 View).
-  pose proof (running_source i tau own h c K source See) as Same. subst source.
-  assert (Here : client_at i first (tau,Running c K (State M n))).
-  { destruct See as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  assert (Bound : List.length pre <= List.length es) by (rewrite Split,length_app;lia).
+  destruct (checking_client i init pre x Ready Ow Fit (prior_dispatch _ _ _ _ Earlier Bound)
+    tau own h 318 [RLoc ps;RLoc q;RLoc pl] k K Start At) as [_ Here].
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   pose proof (running_below i tau own h c K M n Here) as Low.
@@ -245,6 +239,74 @@ Proof.
     split;[apply (NativeCxxLogic.below_later _ a _ Low);unfold a;destruct act;lia|exact (conj Catch Back)].
 Qed.
 
+Theorem refutes_from_checks : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall cert, check_invocations i init es z cert ->
+  forall pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem,
+  let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let dest := at_host i rho held mem cmd J in
+  let act := constraints sys in
+  let a := match act with [] => S n | _ => S (S n) end in
+  es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
+  z = (r,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  fetch M ps = Some v -> system_object sys v ->
+  fetch M q = Some (enc_certificate cert) -> fetch M pl = Some (enc_limits L) ->
+  system_fits sys -> fits_certificate cert -> limits_fit L ->
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+     client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
+     refutes_answer sys cert answer /\
+     ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+       (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
+  row_origin i init (List.length es) (fst r) cmd (src held mem).
+Proof.
+  intros * Ready Ow Fit Earlier cert Checked.
+  intros pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem c first n M dest act a
+    Split Start At Tail End Table System Shape Cert Limits Fits Size Good.
+  assert (Lt : n < a) by (unfold a;destruct act;lia).
+  destruct (refutes_at_request _ _ _ _ Ready Ow Fit Earlier pre post x tau own h ps q pl k K sys v
+    cert L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits)
+    as [(fs & mid & rest & out & e & Cut & Head & Rest & There & Done & Denied)|
+        (fs & mid & rest & live & ret & handler & Cut & Head & Rest & There & Vis & Low & Catch & Back)].
+  { left. exists fs,mid,rest,out,a,(Thrown e).
+    split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|]. split;[exact There|].
+    split;[exact Done|]. split;[exact Lt|]. split;[intros w Eq;discriminate|left;now exists e]. }
+  set (F := Automatic a :: Handler handler :: Caller k :: K).
+  set (N := checker_store M a ps pl act).
+  change (src own live = State N (S a)) in Vis.
+  assert (Store : memory (src own live) = N) by now rewrite Vis.
+  assert (Clock : next (src own live) = S a) by now rewrite Vis.
+  assert (Ext : NativeCxxLogic.extends M (memory (src own live))).
+  { rewrite Store. exact (NativeCxxLogic.extends_cons _ _ _ _ _ (NativeCxxLogic.extends_refl M) Low (le_n _)). }
+  assert (Obj : lookup a (memory (src own live)) = Some (Cell 0 (checker_object ps pl act 0))).
+  { rewrite Store. apply NativeCxxHeapLogic.lookup_cons_eq. }
+  pose proof Fits as (_ & Len & Valid & _).
+  destruct (Checked (pre ++ fs) rest mid tau own live ret F
+    M a q 0 ps pl act 0 L (KI 32) 0 sys v r b s u rho cmd J held mem
+    ltac:(now rewrite Split,Cut,app_assoc) (routed_join _ _ _ _ _ Start Head)
+    There Rest End Table Ext Low Obj System Shape Fits Limits Good Cert Size Valid Len (Nat.le_0_l _) ltac:(lia))
+    as [(events & w & tail & out & f & answer & cl & Cut' & Run & Later &
+        (flag & st & Last) & Done & Grew & Right)|Read].
+  2: { now right. }
+  left. rewrite Clock in Grew. rewrite Store in Done.
+  unfold N,checker_store in Done. rewrite NativeUnrTableTree.update_cons_eq in Done.
+  destruct (refutes_leave (actual i) M f a cl ret handler k K sys cert answer Catch Back (fun v Eq => proj2 (Right v Eq)))
+    as (rs & d & reply & After & Exit & Result).
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  destruct (before_request i tau own out ret F ((a,cl)::M) f answer w flag st tail z dest
+    rs k K M d reply Last Later Call Done Exit)
+    as (back & final & suffix & last & Cut'' & Leave & Suffix & (flag' & name & Final) & Seen).
+  exists ((fs ++ events) ++ back),final,suffix,last,d,reply.
+  split;[now rewrite Cut,Cut',Cut'',!app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Head Run) Leave)|].
+  split;[exact Suffix|]. split;[rewrite Final;now exists name|].
+  split;[exact Seen|]. split;[lia|]. split;[exact Result|].
+  right. split;[lia|]. split;[exact Low|]. now exists flag',name.
+Qed.
+
 Theorem refutes_until_return : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -269,58 +331,10 @@ Theorem refutes_until_return : forall i init es z,
   row_origin i init (List.length es) (fst r) cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
-  intros pre post x tau own h ps q pl k K sys v ms L r b s u rho cmd J held mem c first n M dest act a
-    Split Start At Tail End Table System Shape Cert Limits Fits Size Good.
-  assert (Lt : n < a) by (unfold a;destruct act;lia).
-  destruct (refutes_at_request _ _ _ _ Ready Ow Fit Earlier pre post x tau own h ps q pl k K sys v
-    (FarkasSum ms) L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits)
-    as [(fs & mid & rest & out & e & Cut & Head & Rest & There & Done & Denied)|
-        (fs & mid & rest & live & ret & handler & Cut & Head & Rest & There & Vis & Low & Catch & Back)].
-  { left. exists fs,mid,rest,out,a,(Thrown e).
-    split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|]. split;[exact There|].
-    split;[exact Done|]. split;[exact Lt|]. split;[intros w Eq;discriminate|left;now exists e]. }
-  set (F := Automatic a :: Handler handler :: Caller k :: K).
-  set (N := checker_store M a ps pl act).
-  change (src own live = State N (S a)) in Vis.
-  assert (Store : memory (src own live) = N) by now rewrite Vis.
-  assert (Clock : next (src own live) = S a) by now rewrite Vis.
-  assert (Ext : NativeCxxLogic.extends M (memory (src own live))).
-  { rewrite Store. exact (NativeCxxLogic.extends_cons _ _ _ _ _ (NativeCxxLogic.extends_refl M) Low (le_n _)). }
-  assert (Obj : lookup a (memory (src own live)) = Some (Cell 0 (checker_object ps pl act 0))).
-  { rewrite Store. apply NativeCxxHeapLogic.lookup_cons_eq. }
-  destruct Fits as (_ & Len & Valid & _).
-  destruct (farkas_until_return _ _ _ _ Ready Ow Fit Earlier Prior (pre ++ fs) rest mid tau own live ret F
-    M a q 0 ps pl act 0 L (KI 32) 0 ms r b s u rho cmd J held mem
-    ltac:(now rewrite Split,Cut,app_assoc) (routed_join _ _ _ _ _ Start Head)
-    There Rest End Table Ext Low Obj Limits Good Cert Size Valid Len (Nat.le_0_l _) ltac:(lia))
-    as [(events & w & tail & out & f & answer & Cut' & Run & Later &
-        (flag & st & Last) & Done & Grew & Right)|Read].
-  2: { now right. }
-  left. rewrite Clock in Grew. rewrite Store in Done.
-  assert (Visible : exists cl,
-      (if 0 <? max_certificate_nodes L then counted_store N a 0 ps pl act 0 else N) = (a,cl)::M).
-  { destruct (0 <? max_certificate_nodes L);[unfold counted_store,N,checker_store;
-       rewrite NativeUnrTableTree.update_cons_eq|];eexists;reflexivity. }
-  destruct Visible as (cl & Updated). rewrite Updated in Done.
-  destruct (refutes_leave (actual i) M f a cl ret handler k K sys (FarkasSum ms) answer Catch Back (Right sys))
-    as (rs & d & reply & After & Exit & Result).
-  set (from := (tau,ends ret F (State ((a,cl)::M) f) answer)).
-  assert (Nil : through_call i from (table_reply i (turn (actual i))) [] from).
-  { apply keep_course;[constructor|]. unfold from. destruct answer;intros [Lost|Lost];discriminate. }
-  destruct (response_progress i from [] (turn (actual i)) tau own out ret F ((a,cl)::M) f answer
-    k K (State M d) reply rs Nil Done Exit)
-    as (steps & back & last & _ & _ & Walk & _ & Seen).
-  assert (Call : calling (snd z) = Some dest).
-  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-  assert (Returned : on_client w (response_point (actual i) tau own out ret F answer 0))
-    by (rewrite Last;exists st;reflexivity).
-  destruct (to_next_call _ _ _ Walk _ _ _ _ Later Returned Call)
-    as (final & suffix & Cut'' & Leave & Suffix & Arrived).
-  exists ((fs ++ events) ++ back),final,suffix,last,d,reply.
-  split;[now rewrite Cut,Cut',Cut'',!app_assoc|].
-  split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Head Run) Leave)|].
-  split;[exact Suffix|]. split;[exact Arrived|]. split;[exact Seen|]. split;[lia|]. split;[exact Result|].
-  right. split;[lia|]. split;[exact Low|]. exact (proj2 (client_gap _ _ _ Walk _ _ _ _ Last Leave)).
+  intros pre post x tau own h ps q pl k K sys v ms L r b s u rho cmd J held mem.
+  exact (refutes_from_checks _ _ _ _ Ready Ow Fit Earlier _
+    (sum_invocations _ _ _ _ Ready Ow Fit Earlier Prior ms)
+    pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem).
 Qed.
 
 (* This is the live Checker constructed by refutes. The empty vector
