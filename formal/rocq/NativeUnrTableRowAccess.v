@@ -194,7 +194,7 @@ Proof.
 Qed.
 
 Definition direct_rows i sigma n R s p T rs :=
-  ((rs = [] /\ known_read i sigma n R s p) \/
+  ((rs = [] /\ empty_source i sigma n R s p) \/
   copied_origin i sigma n R p rs \/
   exists prefix u v tau own h K id key ix args k site fs returned back after N pre x es z,
     let cmd := Invoke id (inserting p key args) k in
@@ -206,8 +206,7 @@ Definition direct_rows i sigma n R s p T rs :=
     List.length pre + List.length es <= n /\
     runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) after /\
     runs x es z /\ fst (fst z) = R /\
-    (forall q, addresses (fst u) p = Some q -> passes_table p q x es) /\
-    fetch N p = Some (map_value T rs)).
+    row_transfer i (fst u) x es z s p N T rs).
 
 (* A move consumes the old header. Induction follows the provenance
    of this one table, even across nested optional and expected values. *)
@@ -240,7 +239,7 @@ Proof.
        exists q,0,t,keys,gen. rewrite Rows. exact (conj Live (conj Table (conj Sorted (conj Map eq_refl)))). }
   destruct (fetched_rows s p order keyT valT rs Get) as (gen & Map).
   destruct From as [[-> First]|From].
-  { destruct (known_empty _ _ _ _ (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First) Get)
+  { destruct (initial_leaf Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ First Get)
       as (slot & tag & Addr & Table).
     exists slot,tag,Leaf,[],gen. split;[exact Addr|]. split;[exact Table|].
     split;[repeat split;constructor|exact (conj Map eq_refl)]. }
@@ -250,7 +249,7 @@ Proof.
     exists slot,0,t,keys,gen. rewrite Rows. exact (conj Addr (conj Header (conj Sorted (conj Map eq_refl)))). }
   destruct From as (prefix & u & v & tau & own & h & K & id & key & ix & args & k & site & fs &
     returned & back & after & N & pre & x & es & z & Lt & Run & Call & Put & Key & Site & Path & Done & Bound & Prefix &
-    Saved & Walk & <- & Safe & Response).
+    Saved & Walk & <- & Transfer).
   destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
     as (pi & Past & Base & Owned & Link).
   pose proof (Empty _ _ Ready _ _ _ _ _ _ _ _ _ Run Call Past Base
@@ -261,11 +260,13 @@ Proof.
   destruct (indexed_reply i (fst u) tau own h K M c D m id p key args k ix site fs returned back after N
     Owned Heap Small Base Typed Link Put Key Site Path Done) as
     (slot & tag & t & keys & T & Addr & Table & Sorted & At).
+  destruct (transfer_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _ _
+    Bound Prefix Walk Addr Transfer At Get) as [Safe Response].
   rewrite Response in At. unfold map_value in At. injection At as _ _ _ ->.
   assert (Begin : addresses (fst (fst x)) p = Some slot) by (rewrite Saved;exact Addr).
   assert (Here : table_in (store (fst (fst x))) slot tag t) by (rewrite Saved;exact Table).
   destruct (table_path_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Walk _ _ _ _ _ Bound
-    Prefix (Safe _ Addr) Begin Here) as (Next & Held & _).
+    Prefix Safe Begin Here) as (Next & Held & _).
   exists slot,tag,t,keys,gen. exact (conj Next (conj Held (conj Sorted (conj Map eq_refl)))).
 Qed.
 
@@ -506,7 +507,7 @@ Qed.
 
 Definition typed_history i sigma n R s p T rs :=
   fetch (memory s) p = Some (map_value T rs) /\
-  ((rs = [] /\ known_read i sigma n R s p) \/
+  ((rs = [] /\ empty_source i sigma n R s p) \/
   exists prefix u v tau own h K id args k site fs returned back pre x es z,
     let cmd := Invoke id args k in let start := at_host i tau own h cmd K in
     List.length prefix < n /\ runs (initial i sigma) prefix (u,v) /\ calling v = Some start /\
@@ -515,8 +516,7 @@ Definition typed_history i sigma n R s p T rs :=
     List.length pre + List.length es <= n /\
     runs (initial i sigma) pre x /\ fst (fst x) = save (fst u) returned /\
     runs x es z /\ fst (fst z) = R /\
-    (forall q, addresses (fst u) p = Some q -> passes_table p q x es) /\
-    fetch (response_memory back) p = Some (map_value T rs)).
+    row_transfer i (fst u) x es z s p (response_memory back) T rs).
 
 Lemma typed_table : empty_at_launch -> forall i sigma n,
   ready i -> owed i -> fit (environment i) ->
@@ -528,23 +528,25 @@ Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs R s p [keyT valT order] rs [Get From].
   destruct (fetched_rows s p order keyT valT rs Get) as (gen & Map).
   destruct From as [[-> First]|From].
-  { destruct (known_empty _ _ _ _ (known_size Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ First) Get)
+  { destruct (initial_leaf Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ First Get)
       as (slot & tag & Addr & Table).
     exists slot,tag,Leaf,gen. exact (conj Addr (conj Table (conj Map eq_refl))). }
   destruct From as (prefix & u & v & tau & own & h & K & id & args & k & site & fs & returned &
     back & pre & x & es & z & Lt & Run & Call & Put & Site & Path & Bound & Prefix &
-    Saved & Walk & <- & Safe & Response).
+    Saved & Walk & <- & Transfer).
   destruct (prior_link (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ Lt Run Call)
     as (pi & Past & Base & Owned & Link).
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (src own h) as [M c] eqn:Start. destruct (space (fst u)) as [D m] eqn:Heap.
   destruct (typed_reply i (fst u) sigma pi tau own h K M c D m _ p _ site fs returned back
     Ready Heap Small Link Put Base Past Site Path) as (slot & tag & t & Addr & Table & At).
+  destruct (transfer_rows Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ _ _
+    Bound Prefix Walk Addr Transfer At Get) as [Safe Response].
   rewrite Response in At. unfold map_value in At. injection At as ->.
   assert (Begin : addresses (fst (fst x)) p = Some slot) by (rewrite Saved;exact Addr).
   assert (Here : table_in (store (fst (fst x))) slot tag t) by (rewrite Saved;exact Table).
   destruct (table_path_frame Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Walk _ _ _ _ _ Bound
-    Prefix (Safe _ Addr) Begin Here) as (Next & Held & _).
+    Prefix Safe Begin Here) as (Next & Held & _).
   exists slot,tag,t,gen. exact (conj Next (conj Held (conj Map eq_refl))).
 Qed.
 
@@ -648,7 +650,7 @@ Proof.
       returned,(response_memory back),pre,x,post,z.
     cbn zeta. rewrite Start.
     exact (conj Lt (conj Run (conj Call (conj Put (conj Key (conj Found (conj Path
-      (conj Done (conj Bound (conj Begin (conj Saved (conj Walk (conj eq_refl (conj Safe At)))))))))))))).
+      (conj Done (conj Bound (conj Begin (conj Saved (conj Walk (conj eq_refl (or_introl (conj Safe At))))))))))))))).
   - assert (Tag : exists T, i_order T <> None /\ typed_target (Invoke id args k) = Some (field a f,T)).
     { destruct Typed as [(key & cont & Eq)|(b & ad & idx & cont & _ & Eq)];rewrite Eq.
       - exists T_divisions. split;[discriminate|reflexivity].
@@ -661,7 +663,7 @@ Proof.
     left. exists T,(rows t). right. split;[exact Order|]. split;[exact Get|]. right.
     exists prefix,u,v,tau,own,h,K,id,args,k,site,fs,returned,back,pre,x,post,z.
     exact (conj Lt (conj Run (conj Call (conj Shape (conj Found (conj Path
-      (conj Bound (conj Begin (conj Saved (conj Walk (conj eq_refl (conj Safe At)))))))))))).
+      (conj Bound (conj Begin (conj Saved (conj Walk (conj eq_refl (or_introl (conj Safe At))))))))))))).
   - exfalso. apply Other. now injection Eq.
 Qed.
 
@@ -724,7 +726,7 @@ Proof.
   destruct Initial as [T Init].
   destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ out back a f T [] s slot
     Through Tail Len Active Init Live Safe) as [Fetch|Bad];[|now right].
-  left. exists T,[]. left. split;[exact Fetch|]. apply IndexedHere. left. split;[reflexivity|].
+  left. exists T,[]. left. split;[exact Fetch|]. apply IndexedHere. left. split;[reflexivity|]. left.
   exists (pre ++ [e]),(t,w),post,z.
   split;[exact Len|]. split;[exact Through|]. split;[exact Tail|]. split;[reflexivity|]. split.
   - right. intros j SomeJ. change (addresses (fst t) (field a f) = Some j) in SomeJ.

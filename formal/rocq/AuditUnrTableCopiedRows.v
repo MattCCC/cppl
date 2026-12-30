@@ -12,4 +12,9 @@ Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.copied_rows
   NativeUnrTableCopiedRows.moved_rows
   NativeUnrTableCopiedRows.client_map_frame
-  NativeUnrTableCopiedRows.reobserved.
+  NativeUnrTableCopiedRows.returned_map
+  NativeUnrTableCopiedRows.transfer_rows
+  NativeUnrTableCopiedRows.reobserved
+  NativeUnrTableCopiedRows.installed_root
+  NativeUnrTableCopiedRows.install_read
+  NativeUnrTableCopiedRows.initial_leaf.
