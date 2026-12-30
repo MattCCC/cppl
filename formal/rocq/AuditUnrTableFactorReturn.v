@@ -1,5 +1,8 @@
 From CppL Require NativeUnrTableFactorReturn.
 Print Assumptions NativeUnrTableFactorReturn.direct_in_run
+  NativeUnrTableFactorReturn.choose_in_run
+  NativeUnrTableFactorReturn.scalar_in_run
+  NativeUnrTableFactorReturn.factor_operand_in_run
   NativeUnrTableFactorReturn.factor_in_caller
   NativeUnrTableFactorReturn.return_to_factor
   NativeUnrTableFactorReturn.index_exit_in_run

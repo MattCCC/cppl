@@ -788,7 +788,7 @@ Definition factor_caller a base k K ty w s parts :=
     base = expression_cells M d w s poly 0 [] 0 /\
     K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
-    Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly.
+    Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\ NativeCxxLogic.below d M.
 
 Definition factor_frame a M n f w sign parts r ty k K :=
   parts <> [] /\ fits_size (List.length parts) /\ every NativeKernelTrees.term_fits parts /\
@@ -982,7 +982,7 @@ Proof.
              split;[exact Before1|]. split;[exact Later1|]. split;[exact Put|]. split;[exact Bound|].
              split;[exact Level1|]. exists term,n,f,key,d,M,cf,ms,v,F.
              split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
-             split;[lia|]. exact (conj Apart (conj Ty (conj Width Poly))). }
+             split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here

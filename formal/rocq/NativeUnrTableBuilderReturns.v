@@ -788,7 +788,7 @@ Proof.
     split;[exact (routed_join _ _ _ _ _ Start Skip)|].
     split;[exact Remaining|]. split;[exact Raised|]. split;[exact Key|]. split;[exact Change|].
     destruct (registration_unwind i init es z a rho held k J ty n f (S c) w sign parts M budget L d err
-      p _ End FactorFrame ltac:(lia) Change) as [base Back].
+      p _ Ow Fit End FactorFrame ltac:(lia) Change) as [base Back].
     + eexists (prefix ++ trail),_,rest,out,entry.
       split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Start Skip)|].
       exact (conj Remaining (conj eq_refl Raised)).
@@ -831,7 +831,7 @@ Proof.
          { destruct answer as [v|err].
            2: { right. split;[exact Changed|]. exists budget.
                 refine (registration_unwind i init es z a tau1 held k J ty n f (S c) w sign parts M
-                  budget N d err p _ End FactorFrame ltac:(lia) (or_intror Put) _).
+                  budget N d err p _ Ow Fit End FactorFrame ltac:(lia) (or_intror Put) _).
                 refine (advance_result i init es z tau1 held (fun _ => after) F T d (Thrown err)
                   Return _ (State N d) (Thrown err) [] p End _ _).
                 - exists ((prefix ++ trail) ++ fs),y,post,out1,saved.
@@ -860,7 +860,7 @@ Proof.
                as [Done|[Limit Bounds]];[left;now rewrite Eq in Done|].
              right. right. refine (conj Single (conj Apart (conj Limit _))).
              exact (selected_in_run i init es z a tau1 held k J ty q n f c loc d cv result yes no w sign parts
-               M T N ds limits G budget _ p End FactorFrame ltac:(lia) Bound Time Model
+               M T N ds limits G budget _ p Ow Fit End FactorFrame ltac:(lia) Bound Time Model
                (running_below _ _ _ _ _ _ _ _ At) (running_below _ _ _ _ _ _ _ _ Live)
                (NativeCxxLogic.below_later _ _ _ Below Time) Apart Other FKey Proper Factors Ty Get Index Put Update Bounds). }
          destruct Next as [Done|Later];[now left|].
