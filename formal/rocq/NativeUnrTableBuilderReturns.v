@@ -407,7 +407,8 @@ Definition variable_miss i init es z a :=
     fetch M ty = Some (type_value w s) /\ root ty <> a /\ root ty <> f /\
     Syntax.int_ty_ok w s = true /\
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
-      root q <> a /\ root q <> f /\ NativeCxxValue.path q <> []) /\
+      root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
+      factor_frame a M n f w s parts r) /\
     reads_from i init a (List.length prefix).
 
 Lemma variable_find_in_run : forall i init es z a,
@@ -755,7 +756,7 @@ Proof.
       * destruct Change as (_ & Eq & _). discriminate.
     + exact (proj1 (proj2 Change)).
 Qed.
-From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn.
+From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableFactorReturn.
 Import NativeUnrTableLiteralReturn.
 Definition after_registration i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
@@ -803,8 +804,7 @@ Definition after_registration i init es z a :=
                variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
            past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\
            registered_limit i init es z a tau own J L d w ty next /\
-           selection_reached i init es z a tau own J L d w ty (at_cell idx) (at_cell f) (at_cell (S n))
-             (RClass 9%positive) q cv result yes no SSkip (after_selected a arg n f final_index idx) (index_exit Return n) b)
+           after_selection i init es z a tau own k K ty q n f idx b d cv result yes no w sign parts M L)
       | Thrown _ => L = M'
       end).
 
@@ -822,7 +822,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First
     (prefix & [data node] & suffix & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k &
      M & c & ds & limits & G & budget & Cut & Start & Rem & (out & Here) & At & Model & Valid & Key &
-     Empty & Tick & Low & Site & Typed & Apart & TKey & Width & (parts & -> & Factors & Other & FKey & Proper) & Reads).
+     Empty & Tick & Low & Site & Typed & Apart & TKey & Width & (parts & -> & Factors & Other & FKey & Proper & FactorFrame) & Reads).
   cbn [snd] in Here. subst node.
   destruct (first_registration i init es z a Ow First rho held mem J f tail ty q n w sign parts k M c
     ds limits G budget At Model Valid Key Empty Tick Low Site Typed Apart TKey Width Factors Other FKey Proper)
@@ -867,8 +867,7 @@ Proof.
            match answer with
            | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty /\ root ty <> a /\
                registered_limit i init es z a tau1 held F T d w ty next /\
-               selection_reached i init es z a tau1 held F T d w ty (at_cell (S c)) (at_cell f) (at_cell (S n))
-                 (RClass 9%positive) q cv result yes no SSkip cont (index_exit Return n) loc
+               after_selection i init es z a tau1 held k J ty q n f (S c) loc d cv result yes no w sign parts M T
            | Thrown _ => T = L
            end).
          { destruct answer as [v|err];[|right;exact Changed].
@@ -892,8 +891,10 @@ Proof.
                  Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update) Single)
                as [Done|[Limit Bounds]];[left;now rewrite Eq in Done|].
              right. right. refine (conj Single (conj Apart (conj Limit _))).
-             exact (selection_in_run i init es z a tau1 held F T d w ty (at_cell (S c)) (at_cell f)
-               (at_cell (S n)) (RClass 9%positive) q cv result yes no SSkip cont (index_exit Return n) loc p End Bounds). }
+             exact (selected_in_run i init es z a tau1 held k J ty q n f c loc d cv result yes no w sign parts
+               M T N ds limits G budget _ p End FactorFrame ltac:(lia) Bound Time Model
+               (running_below _ _ _ _ _ _ _ _ At) (running_below _ _ _ _ _ _ _ _ Live)
+               (NativeCxxLogic.below_later _ _ _ Below Time) Apart Other FKey Proper Factors Ty Get Index Put Update Bounds). }
          destruct Next as [Done|Later];[now left|].
          right. right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
            fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.

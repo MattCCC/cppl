@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableFactorReturn.
+Print Assumptions NativeUnrTableFactorReturn.direct_in_run
+  NativeUnrTableFactorReturn.index_exit_in_run
+  NativeUnrTableFactorReturn.factor_selected
+  NativeUnrTableFactorReturn.level_field
+  NativeUnrTableFactorReturn.selection_return
+  NativeUnrTableFactorReturn.selected_in_run.

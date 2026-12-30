@@ -679,7 +679,7 @@ Definition expression_started i init es z a ty r St :=
 From CppL Require Import NativeUnrTableBuildLinks NativeUnrTableSorted
   NativeUnrTableVariableRender NativeUnrTablePathProduct NativeUnrTablePathRecurse NativeUnrTablePathState
   NativeUnrTablePathCoverage NativeUnrTableRegistrationFlow NativeUnrTableRegistrationInput NativeUnrTableRegistrationNext.
-From CppL Require NativeCxxHeapLogic NativeKernelLinearValueModel.
+From CppL Require NativeCxxHeapLogic NativeKernelLinearValueModel NativeKernelTrees.
 
 (* The translation entry supplies both table models. Their contents depend
    only on the linear state. The routed addresses are resolved separately
@@ -782,6 +782,14 @@ Definition literal_request i init es z a :=
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
      saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd).
 
+Definition factor_frame a M n f w sign parts r :=
+  parts <> [] /\ fits_size (List.length parts) /\ every NativeKernelTrees.term_fits parts /\
+  exists base L,
+    M = (f,Cell 0 (enc_typed w sign (Normalize.rfactors w sign parts))) ::
+      memory (frame_at a L n true) /\
+    a < n /\ S (S n) <= f /\ took_level a base (S r) L /\
+    NativeKernelLinear.level_at L a r /\ Nat.pred fuel_bound = S r.
+
 Definition factor_at i init es z a suffix :=
   exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
     let after := found_after a (borrowed ty q) n tail w s u f in
@@ -796,7 +804,8 @@ Definition factor_at i init es z a suffix :=
     fetch M ty = Some (type_value w s) /\ root ty <> a /\ root ty <> f /\
     Syntax.int_ty_ok w s = true /\
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
-      root q <> a /\ root q <> f /\ NativeCxxValue.path q <> []) /\
+      root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
+      factor_frame a M n f w s parts r) /\
     reads_from i init a (List.length prefix).
 
 Definition factor_request i init es z a := exists suffix, factor_at i init es z a suffix.
@@ -953,7 +962,15 @@ Proof.
            split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
            split.
            { exists fs. split;[reflexivity|]. split;[exact Factors|].
-             split;[change (d <> a);lia|]. split;[exact FKey|discriminate]. }
+             split;[change (d <> a);lia|]. split;[exact FKey|]. split;[discriminate|].
+             assert (Nonempty : fs <> []).
+             { apply (NativeKernelLinearValueModel.read_monomial w sign t fs cf).
+               rewrite PolyRead. now left. }
+             destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
+               (eq_refl : nth_error (fst poly) 0 = Some (fs,cf))) as (Size & Terms & _).
+             split;[exact Nonempty|]. split;[exact Size|]. split;[exact Terms|].
+             exists L,L1. split;[reflexivity|].
+             exact (conj Before1 (conj Later1 (conj Put (conj Bound Level1)))). }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
