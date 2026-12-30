@@ -17,6 +17,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.first_write_model
   NativeUnrTableBuilderReturns.first_write_return
   NativeUnrTableBuilderReturns.selection_forget
+  NativeUnrTableBuilderReturns.registration_ordered
   NativeUnrTableBuilderReturns.registration_at
   NativeUnrTableBuilderReturns.registration_with
   NativeUnrTableBuilderReturns.registration_in_run
@@ -41,5 +42,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.division_origin
   NativeUnrTableBuilderReturns.division_insertion
   NativeUnrTableBuilderReturns.division_operand_in_run
+  NativeUnrTableBuilderReturns.failed_after_insert
+  NativeUnrTableBuilderReturns.release_insert
+  NativeUnrTableBuilderReturns.quotient_render_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
