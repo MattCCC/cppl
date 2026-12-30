@@ -659,6 +659,7 @@ Lemma coefficient_immediate : forall a index key frame t ty factors kind cur tai
     NativeUnrLibrary.turn_number (S n) bits (fun _ => cmd).
 Proof. intros. discriminate. Qed.
 
+From CppL Require NativeUnrTableLiteralReturn.
 Lemma first_write_return : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest sigma own h K a addr idx M c w s t fields after,
@@ -726,18 +727,11 @@ Proof.
     - exact (Nat.sub_diag _).
     - change (next (client final) + 0 - next (client final) = 0). lia. }
   rewrite Width in Back.
-  assert (Zero : num = 0).
-  { destruct num as [|num];[reflexivity|].
-    assert (Short : List.length pre + List.length fs <= n)
-      by (rewrite Cut,length_app in Len;lia).
-    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ (routed_join _ _ _ _ _ Run Head) []
-        (reply_at (actual i)) (begun i init) (Stay _ _ _ _)
-        ltac:(rewrite length_app;exact Short) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
-      as (plan & node & _ & Observed & _).
-    rewrite Back in Observed.
-    destruct Observed as [_ (E & picks & owner & store & code & frames & bits & Eq & _)].
-    destruct r;[|discriminate].
-    exfalso. apply (Plain num bits code). injection Eq. intros. assumption. }
+  assert (Short : List.length (pre ++ fs) <= n).
+  { rewrite length_app. rewrite Cut,length_app in Len. lia. }
+  pose proof (NativeUnrTableLiteralReturn.immediate_reply _ _ _ Ready Ow Fit Earlier
+    _ (pre ++ fs) x _ tau own (NativeUnrTableCallbacks.at_clock saved (next (client final)))
+    (fun _ => after) K r num Short (routed_join _ _ _ _ _ Run Head) Back (fun _ => Plain)) as Zero.
   subst num.
   eexists fs,x,post,_,tau,(NativeUnrTableCallbacks.at_clock saved f),N,f,r.
   split;[exact Cut|]. split;[exact Head|]. split;[exact Tail|].
@@ -761,7 +755,8 @@ Proof.
       * destruct Change as (_ & Eq & _). discriminate.
     + exact (proj1 (proj2 Change)).
 Qed.
-From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableLiteralReturn.
+From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn.
+Import NativeUnrTableLiteralReturn.
 Definition after_registration i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
     let J := Automatic idx :: Automatic f :: division_stack n k K in
