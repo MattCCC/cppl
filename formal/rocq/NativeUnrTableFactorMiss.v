@@ -259,6 +259,29 @@ Proof.
     apply pass_drop. apply pass_drop. apply resting.
 Qed.
 
+Lemma pushed_frame_layout : forall a L P c b idx w s u xs N v r,
+  let W := (b,Cell 0 (enc_typed w s u)) :: memory (frame_at a P c true) in
+  let U := new_local W idx xs in
+  a < c -> S (S c) <= b -> S b <= idx -> took_level a L (S r) P ->
+  (N = U \/ assign true U (variables_at a) v = Some N) ->
+  exists R, N = (idx,Cell 0 (V_index (List.length xs))) ::
+      (b,Cell 0 (enc_typed w s u)) :: memory (frame_at a R c true) /\
+      NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a r.
+Proof.
+  intros * Old Later Time Debit Change.
+  destruct (NativeKernelLinearMembers.level_assigned _ _ r _ Debit) as [Moved Level].
+  change (NativeKernelLinearMembers.moved a L P) in Moved.
+  destruct Change as [->|Push].
+  - exists P. exact (conj eq_refl (conj Moved Level)).
+  - unfold U,new_local,W,frame_at in Push. cbn [born memory next] in Push.
+    rewrite !assign_beside in Push by (change (root (variables_at a)) with a;lia).
+    destruct (assign true P (variables_at a) v) as [R|] eqn:Write;[|discriminate].
+    injection Push as <-. exists R. split;[reflexivity|]. split.
+    + destruct (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Write) as [cl ->].
+      now apply NativeKernelLinearMembers.moved_step.
+    + exact (level_field _ _ _ _ (fuel_sibling a (variables_at a) P true v R eq_refl eq_refl Write) Level).
+Qed.
+
 Lemma failed_registration : forall i init es z a own M n F w s poly g rows term ty f key d j tail tau
     c P b u idx xs N v clock err dest,
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
@@ -275,21 +298,7 @@ Lemma failed_registration : forall i init es z a own M n F w s poly g rows term 
 Proof.
   intros * End Frame Low Old Later Time Debit Change Past.
   set (r := Nat.pred (Nat.pred fuel_bound)) in *.
-  destruct (NativeKernelLinearMembers.level_assigned _ _ r _ Debit) as [Moved Level].
-  change (NativeKernelLinearMembers.moved a L P) in Moved.
-  assert (Heap : exists R, N = (idx,Cell 0 (V_index (List.length xs))) ::
-      (b,Cell 0 (enc_typed w s u)) :: memory (frame_at a R c true) /\
-      NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a r).
-  { destruct Change as [->|Push].
-    - exists P. exact (conj eq_refl (conj Moved Level)).
-    - unfold U,new_local,W,frame_at in Push. cbn [born memory next] in Push.
-      rewrite !assign_beside in Push by (change (root (variables_at a)) with a;lia).
-      destruct (assign true P (variables_at a) v) as [R|] eqn:Write;[|discriminate].
-      injection Push as <-. exists R. split;[reflexivity|]. split.
-      + destruct (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Write) as [cl ->].
-        now apply NativeKernelLinearMembers.moved_step.
-      + exact (level_field _ _ _ _ (fuel_sibling a (variables_at a) P true v R eq_refl eq_refl Write) Level). }
-  destruct Heap as (R & -> & Move & At).
+  destruct (pushed_frame_layout a L P c b idx w s u xs N v r Old Later Time Debit Change) as (R & -> & Move & At).
   destruct (level_raise _ _ _ At) as [V Put].
   pose proof (release_raised (actual i) a R c V r clock k K err Old At Put) as Release.
   rewrite fuel_restored in Put by (vm_compute;reflexivity).

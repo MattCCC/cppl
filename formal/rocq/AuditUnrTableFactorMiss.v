@@ -3,6 +3,7 @@ Print Assumptions NativeUnrTableFactorMiss.variables_in_builder
   NativeUnrTableFactorMiss.full_in_run
   NativeUnrTableFactorMiss.miss_in_run
   NativeUnrTableFactorMiss.failed_factor
+  NativeUnrTableFactorMiss.pushed_frame_layout
   NativeUnrTableFactorMiss.failed_registration
   NativeUnrTableFactorMiss.registration_prefix
   NativeUnrTableFactorMiss.record_in_run

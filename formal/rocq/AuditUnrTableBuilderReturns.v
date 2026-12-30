@@ -44,6 +44,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.division_insertion
   NativeUnrTableBuilderReturns.division_operand_in_run
   NativeUnrTableBuilderReturns.failed_after_insert
+  NativeUnrTableBuilderReturns.restored_level
+  NativeUnrTableBuilderReturns.release_insert_after
   NativeUnrTableBuilderReturns.release_insert
   NativeUnrTableBuilderReturns.quotient_render_in_run
   NativeUnrTableBuilderReturns.render_in_run
@@ -51,5 +53,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.read_in_run
   NativeUnrTableBuilderReturns.quotient_search
   NativeUnrTableBuilderReturns.quotient_in_context
+  NativeUnrTableBuilderReturns.failed_temporary
+  NativeUnrTableBuilderReturns.quotient_registered
+  NativeUnrTableBuilderReturns.indexed_quotient_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
