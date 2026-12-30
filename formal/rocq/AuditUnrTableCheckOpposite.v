@@ -1,0 +1,15 @@
+From CppL Require NativeUnrTableCheckOpposite.
+Print Assumptions NativeUnrTableCheckOpposite.opposite_begin
+  NativeUnrTableCheckOpposite.opposite_wide
+  NativeUnrTableCheckOpposite.opposite_row
+  NativeUnrTableCheckOpposite.opposite_loop
+  NativeUnrTableCheckOpposite.one_argument
+  NativeUnrTableCheckOpposite.add_one_literal
+  NativeUnrTableCheckOpposite.opposite_constant
+  NativeUnrTableCheckOpposite.split_pair
+  NativeUnrTableCheckOpposite.split_call_site
+  NativeUnrTableCheckOpposite.prepare_split
+  NativeUnrTableCheckOpposite.update_slots
+  NativeUnrTableCheckOpposite.one_split
+  NativeUnrTableCheckOpposite.split_checks
+  NativeUnrTableCheckOpposite.checking_cases.

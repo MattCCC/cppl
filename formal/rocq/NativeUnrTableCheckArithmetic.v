@@ -41,7 +41,7 @@ From CppL Require Import NativeKernelContradiction NativeUnrTableCheckSum.
 From CppL Require NativeKernelRefutes.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
   NativeUnrMarks.table_entry NativeUnrMarks.given_here NativeCxxInteger.convert.
-From CppL Require Import NativeUnrTableCheckDescend NativeUnrTableCheckCases NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
+From CppL Require Import NativeUnrTableCheckDescend NativeUnrTableCheckCases NativeUnrTableCheckOpposite NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
 From CppL Require NativeUnrBufferFactSource.
 Local Abbreviation scope := NativeUnrBufferFactSource.under_scope.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
@@ -191,10 +191,9 @@ Proof.
     exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Bound Low)). exact Bound.
 Qed.
 
-(* A returned check retains the actual refusal, if any, and otherwise
-   retires the automatic Checker. Only certificates containing an integer split can still
-   be in the body of check at a request without a known receiver. *)
-Definition checker_progress i tau own x post z M n ps q pl k K sys cert :=
+(* A check either failed to copy the active constraints or retired
+   the automatic Checker. Both outcomes retain the actual response. *)
+Definition checker_progress i tau own x post z M n k K sys cert :=
   let act := constraints sys in
   let a := match act with [] => S n | _ => S (S n) end in
   (exists fs mid suffix out f answer,
@@ -203,16 +202,7 @@ Definition checker_progress i tau own x post z M n ps q pl k K sys cert :=
      client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
      refutes_answer sys cert answer /\
      ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
-       (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
-  (includes_split cert /\ (forall ms, cert <> FarkasSum ms) /\ exists fs mid suffix live ret handler,
-    let check := depth_call a q (KI 32) 0 ret in
-    let F := Automatic a :: Handler handler :: Caller k :: K in
-    let p := at_host i tau own live check F in
-    post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid p /\
-    src own live = State (checker_store M a ps pl act) (S a) /\
-    NativeCxxLogic.below a M /\
-    (forall e, handler e = root_handler e) /\
-    (forall ok z, ret (RVal (VExp RUnit RStr ok z)) = Leave (Leave (Return (RVal (VExp RUnit RStr ok z)))))).
+       (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))).
 
 Theorem checker_at_request : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -228,24 +218,16 @@ Theorem checker_at_request : forall i init es z,
   fetch M ps = Some v -> system_object sys v ->
   fetch M q = Some (enc_certificate cert) -> fetch M pl = Some (enc_limits L) ->
   system_fits sys -> fits_certificate cert -> limits_fit L ->
-  checker_progress i tau own x post z M n ps q pl k K sys cert \/
+  checker_progress i tau own x post z M n k K sys cert \/
   row_origin i init (List.length es) (fst r) cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem c first n M dest act a
     Split Start At Tail End Table System Shape Cert Limits Fits Size Good.
-  destruct (checking_cases i init es z Ready Ow Fit Earlier Prior cert) as [Checked|Nested].
-  - destruct (refutes_from_checks _ _ _ _ Ready Ow Fit Earlier cert Checked pre post x tau own h ps q pl k K sys v
-      L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits Fits Size Good)
-      as [Return|Known];[left;now left|now right].
-  - left. destruct (refutes_at_request _ _ _ _ Ready Ow Fit Earlier pre post x tau own h ps q pl k K sys v
-      cert L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits)
-      as [(fs & mid & rest & out & e & Cut & Head & Rest & There & Done & Denied)|Check].
-    + left. exists fs,mid,rest,out,a,(Thrown e).
-      split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|]. split;[exact There|].
-      split;[exact Done|]. split;[unfold a;destruct act;lia|].
-      split;[intros w Eq;discriminate|left;now exists e].
-    + right. split;[exact Nested|]. split;[|exact Check]. intros ms ->. exact Nested.
+  exact (refutes_from_checks i init es z Ready Ow Fit Earlier cert
+    (checking_cases i init es z Ready Ow Fit Earlier Prior cert)
+    pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem
+    Split Start At Tail End Table System Shape Cert Limits Fits Size Good).
 Qed.
 
 Theorem arithmetic_at_request : forall i init es z,
@@ -294,7 +276,7 @@ Theorem arithmetic_at_request : forall i init es z,
        on_client y (at_host i tau own live call F) /\ src own live = State N (S (S d)) /\
        passage (actual i) [] (Running (f (RVal (system_value v))) K (State M d))
          (Running call F (State N (S (S d)))) /\
-       checker_progress i tau own y rest z N (S (S d)) ps q pl after F sys proof).
+       checker_progress i tau own y rest z N (S (S d)) after F sys proof).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros prefix post previous armed entry replies sigma own h k ret K env pc a goal pl l R U V W X

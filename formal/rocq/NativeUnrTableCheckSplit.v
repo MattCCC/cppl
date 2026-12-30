@@ -391,7 +391,7 @@ Lemma split_select : forall env d ret,
   index_eval (split_bound env d) split_test_text (split_choice (split_bound env d) ret).
 Proof. reflexivity. Qed.
 
-Local Ltac split_unwind :=
+Ltac split_unwind :=
   refine (crossing _ _ (Action Unwind) _ _ [] _ _ _);
     [exact I|intros;reflexivity|].
 
