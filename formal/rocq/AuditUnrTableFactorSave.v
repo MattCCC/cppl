@@ -12,7 +12,9 @@ Print Assumptions NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.carried_terms
   NativeUnrTableFactorSave.centered_in_run
   NativeUnrTableFactorSave.finite_in_run
+  NativeUnrTableFactorSave.next_in_run
   NativeUnrTableFactorSave.one_return
+  NativeUnrTableFactorSave.follow_expressions
   NativeUnrTableFactorSave.follow_terms
   NativeUnrTableFactorSave.wrap_in_run
   NativeUnrTableFactorSave.written_with

@@ -257,6 +257,103 @@ Proof.
   now rewrite (retire_factor _ _ _ _ Done Post).
 Qed.
 
+From CppL Require Import NativeUnrTableIterators.
+
+Lemma cursor_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site e rest tau own h K M c p g T rows index id k dest,
+  let q := stamped g p in let arg := row_iter q index in let cmd := Invoke id [arg] k in
+  let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
+  let run := k (iterator_reply id q index) in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix x -> runs x (e::rest) z ->
+  calling (snd z) = Some dest -> src own h = State M c ->
+  map_at T rows g (State M c) p -> index < List.length rows ->
+  (id = 123%positive \/ id = 125%positive) ->
+  exists fs y post out,
+    let start := at_host i tau own h run K in
+    e :: rest = fs ++ post /\ runs x fs y /\ runs y post z /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running run K (State M c)) /\
+    headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map Valid Id.
+  assert (Base : map_at T rows g (State M c) (table_location p)).
+  { destruct Map as (obj & Read & _ & Found). exists obj. split;[exact Read|]. split;[now left|exact Found]. }
+  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
+  assert (Call : calling (snd x) = Some first) by (unfold x,first,cmd;destruct Id as [->| ->];reflexivity).
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h K
+    id [arg] k M c (table_location p) T rows Lt Beg Call Tail End Source
+    ltac:(destruct Id as [->| ->];reflexivity) ltac:(destruct Id as [->| ->];reflexivity)
+    (map_fetch _ _ _ _ _ Base))
+    as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
+      Returned & Saved & _ & Addr & Stored & Count & Blocks).
+  pose proof (located_at (fst data) (actual i) tau own h id [arg] k K
+    (table_location p) slot s ltac:(destruct Id as [->| ->];reflexivity) Addr Found) as Located.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
+  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
+  destruct (nth_error (cells tree) index) as [node|] eqn:Here.
+  2: { apply nth_error_None in Here. lia. }
+  assert (Arg : iterator_arg id p (stamped g (table_location p)) index = arg)
+    by (destruct Id as [->| ->];reflexivity).
+  destruct (iterator_segment i (turn (actual i)) tau T rows g (table_location p) M c id tree slot tag
+    (local_store s) D m (calls (fst data)) (claims (fst data)) k K own h p index node
+    ltac:(destruct Id;[now left|right;now right]) Count Base Low Stored Here
+    ltac:(destruct Id as [->| ->];discriminate) ltac:(rewrite Arg;exact At))
+    as (events & ns & Path & _ & _ & _ & Trace & Seen).
+  rewrite Arg in Path. rewrite (caller_clock _ _ _ _ _ _ _ _ At) in Path,Seen.
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
+  injection Eq as Site Back. subst back.
+  exists fs,y,post,out. split;[exact Parts|]. split;[exact Head|]. split;[exact More|].
+  split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
+Qed.
+
+Lemma terms_cursor : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a g ps index id k rho held mem cmd J,
+  let p := terms a in let q := stamped g p in
+  let op := Invoke id [row_iter q index] k in
+  let first := at_host i tau own h op K in let x := (data,(A.outside false site first,0)) in
+  let run := k (iterator_reply id q index) in let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running op K (State M c)) ->
+  map_at T_terms (enc_terms ps) g (State M c) p -> stored_terms (fst data) a ps ->
+  index < List.length (enc_terms ps) -> (id = 123%positive \/ id = 125%positive) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre R suffix out,
+    let start := at_host i tau own h run K in let y := (R,(A.outside false out start,0)) in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i start (tau,Running run K (State M c)) /\
+    (forall f rows, stored_terms (fst data) f rows -> stored_terms (fst R) f rows).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Source Valid Id.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
+  destruct post as [|e post].
+  - assert (Eq : x = z) by now inversion Tail.
+    assert (Same : Some dest = Some first).
+    { rewrite <- End,<- Eq. unfold x,first,op. destruct Id as [->| ->];reflexivity. }
+    unfold dest,first in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
+    left. left. left. rewrite <- Eq. unfold local_attachment,op. rewrite View. intros.
+    destruct Source as (slot & tag & t & Addr & Stored & Rows).
+    assert (Arg : iterator_arg id p q index = row_iter q index) by (destruct Id as [->| ->];reflexivity).
+    rewrite <- Arg.
+    refine (AtCursor _ _ _ _ T_terms (enc_terms ps) g p id t slot tag k p index
+      Addr _ eq_refl _ Map Stored Valid _).
+    + destruct Id;[now left|right;now right].
+    + rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
+    + destruct Id as [->| ->];discriminate.
+  - destruct (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e post tau own h K M c
+      p g T_terms (enc_terms ps) index id k dest Cut Beg Tail End View Map Valid Id)
+      as (fs & [r node] & suffix & out & Split & Before & Keep & Call & Live & Headers & Blocks).
+    cbn [snd] in Call. subst node.
+    right. exists (prefix ++ fs),r,suffix,out.
+    split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Before)|].
+    split;[exact Keep|]. split;[exact Live|].
+    intros f rows (slot & tag & t & Addr & Stored & Rows).
+    cbn [fst] in Headers,Blocks.
+    exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+Qed.
+
 Lemma one_advance : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -274,29 +371,9 @@ Lemma one_advance : forall i init es z,
     headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map.
-  assert (Base : map_at T [(key,val)] g (State M c) (table_location p)).
-  { destruct Map as (obj & Read & _ & Found). exists obj. split;[exact Read|]. split;[now left|exact Found]. }
-  set (resume := fun it => range_loop 0 it (row_iter q 1) code leave).
-  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h F
-    125 [row_iter q 0] resume M c (table_location p) T [(key,val)] Lt Beg eq_refl Tail End
-    Source eq_refl eq_refl (map_fetch _ _ _ _ _ Base))
-    as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
-      Returned & Saved & _ & Addr & Stored & Count & Blocks).
-  pose proof (located_at (fst data) (actual i) tau own h 125 [row_iter q 0] resume F
-    (table_location p) slot s eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
-  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
-  destruct (nth_error (cells tree) 0) as [node|] eqn:Here.
-  2: { apply nth_error_None in Here. cbn [List.length] in Count. lia. }
-  destruct (range_continue i (turn (actual i)) (local_store s) tau own h F M c T _ g (table_location p) D m
-     (calls (fst data)) (claims (fst data)) slot tag tree 0 node 0 code leave CNext
-      Count Base Low Stored Here (or_introl eq_refl) At)
-    as (events & ns & Path & _ & _ & _ & Trace & Seen).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
-  injection Eq as Site Back. subst back.
-  exists fs,y,post,out. split;[exact Parts|]. split;[exact Head|]. split;[exact More|].
-  split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
+  exact (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h F M c
+    p g T [(key,val)] 0 125 (fun it => range_loop 0 it (row_iter q 1) code leave) dest
+    Cut Beg Tail End Source Map (Nat.lt_0_succ _) (or_intror eq_refl)).
 Qed.
 
 Lemma advance_bound : forall i init es z,

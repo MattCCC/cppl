@@ -12,5 +12,7 @@ Print Assumptions NativeUnrTableWrapRegistration.first_key
   NativeUnrTableWrapRegistration.coefficient_written
   NativeUnrTableWrapRegistration.store_first_product
   NativeUnrTableWrapRegistration.scaled_in_run
+  NativeUnrTableWrapRegistration.scale_continue
+  NativeUnrTableWrapRegistration.product_in_range
   NativeUnrTableWrapRegistration.scan_wrap
   NativeUnrTableWrapRegistration.selection_registered.

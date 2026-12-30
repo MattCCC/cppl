@@ -81,28 +81,12 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map.
   set (resume := fun x => (match x with RLoc l => code l | _ => fault Control end)
     (turn_cont q 0 (S n) n code ret)).
-  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
-  assert (Base : map_at T ((key,val)::rs) g (State M c) (table_location p)).
-  { destruct Map as (obj & Read & _ & Found). exists obj. split;[exact Read|]. split;[now left|exact Found]. }
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h K
-    123 [RVal (VIter q 0)] resume M c (table_location p) T ((key,val)::rs) Lt Beg eq_refl Tail End
-    Source eq_refl eq_refl (map_fetch _ _ _ _ _ Base))
-    as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
-      Returned & Saved & _ & Addr & Stored & Count & Blocks).
-  pose proof (located_at (fst data) (actual i) tau own h 123 [RVal (VIter q 0)] resume K
-    (table_location p) slot s eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
-  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
-  destruct (nth_error (cells tree) 0) as [node|] eqn:Here.
-  2: { apply nth_error_None in Here. cbn [List.length] in Count. lia. }
-  destruct (range_read i (turn (actual i)) (local_store s) tau own h K M c T _ g (table_location p) D m
-     (calls (fst data)) (claims (fst data)) slot tag tree 0 node n code ret Count Base Low Stored Here At)
-    as (events & ns & Path & _ & _ & _ & _ & Seen).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
-  injection Eq as Site Back. subst back.
+  destruct (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h K M c
+    p g T ((key,val)::rs) 0 123 resume dest Cut Beg Tail End Source Map (Nat.lt_0_succ _) (or_introl eq_refl))
+    as (fs & y & post & out & Parts & Head & More & Returned & Seen & Headers & Blocks).
   exists (prefix ++ fs),y,post,out. split;[now rewrite Cut,Parts,app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Beg Head)|]. split;[exact More|].
-  split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
+  exact (conj Returned (conj Seen (conj Headers Blocks))).
 Qed.
 
 Lemma first_body : forall i init es z,

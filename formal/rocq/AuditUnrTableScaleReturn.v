@@ -7,6 +7,8 @@ Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.unarmed_head
   NativeUnrTableScaleReturn.retire_factor
   NativeUnrTableScaleReturn.result_given
+  NativeUnrTableScaleReturn.cursor_in_run
+  NativeUnrTableScaleReturn.terms_cursor
   NativeUnrTableScaleReturn.one_advance
   NativeUnrTableScaleReturn.advance_bound
   NativeUnrTableScaleReturn.coefficient_history

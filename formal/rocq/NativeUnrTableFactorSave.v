@@ -607,6 +607,54 @@ Qed.
 From CppL Require Import NativeUnrTableScaleReturn NativeUnrTableBuildWrapRow NativeUnrTablePathGuard.
 From CppL Require NativeUnrTableBuildWrapSums.
 
+From CppL Require Import NativeUnrTableIterators.
+Local Abbreviation row_iter q j := (RVal (VIter q j)).
+Local Abbreviation range_loop := (NativeUnrSource.turns_over 123 125).
+
+Definition cursor_body p g index count remaining (code : place -> prog control) ret :=
+  let q := stamped g p in code (NativeUnrSource.row_at q index) (turn_cont q index count remaining code ret).
+
+Lemma next_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a g ps index remaining code ret rho held mem cmd J,
+  let p := terms a in let q := stamped g p in let n := List.length (enc_terms ps) in
+  let op := turn_cont q index n (S remaining) code ret CNext in
+  let first := at_host i tau own h op K in let x := (data,(A.outside false site first,0)) in
+  let run := cursor_body p g (S index) n remaining code ret in let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running op K (State M c)) ->
+  map_at T_terms (enc_terms ps) g (State M c) p -> stored_terms (fst data) a ps -> S index < n ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre R suffix out,
+    let start := at_host i tau own h run K in let y := (R,(A.outside false out start,0)) in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i start (tau,Running run K (State M c)) /\
+    (forall f rows, stored_terms (fst data) f rows -> stored_terms (fst R) f rows).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Source Valid.
+  set (next := fun it => range_loop (S remaining) it (row_iter q n) code ret).
+  destruct (terms_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    a g ps index 125 next rho held mem cmd J Cut Beg Tail End At Map Source
+    (Nat.lt_trans _ _ _ (Nat.lt_succ_diag_r _) Valid) (or_intror eq_refl))
+    as [Done|(before & r & suffix & out & Split & Before & Keep & Seen & Saved)];[now left|].
+  set (resume := fun x => (match x with RLoc l => code l | _ => fault Control end)
+    (turn_cont q (S index) n remaining code ret)).
+  assert (Eq : next (iterator_reply 125 q index) = Invoke 123 [row_iter q (S index)] resume).
+  { unfold next. change (range_loop (S remaining) (row_iter q (S index)) (row_iter q n) code ret = Invoke 123 [row_iter q (S index)] resume).
+    cbn [NativeUnrSource.turns_over NativeUnrSource.same_spot].
+    rewrite (proj2 (Nat.eqb_neq _ _) (Nat.lt_neq _ _ Valid)). reflexivity. }
+  change (es = before ++ suffix) in Split.
+  unfold q,p in Eq. rewrite Eq in Before,Keep,Seen.
+  destruct (terms_cursor _ _ _ _ Ready Ow Fit Earlier Prior before r out suffix tau own h K M c
+    a g ps (S index) 123 resume rho held mem cmd J Split Before Keep End Seen Map
+    (Saved _ _ Source) Valid (or_introl eq_refl))
+    as [Done|(pre & R & rest & last & Length & Start & Path & AtItem & Preserved)];[now left|].
+  right. exists pre,R,rest,last.
+  split;[exact Length|]. split;[exact Start|]. split;[exact Path|]. split;[exact AtItem|].
+  intros f rows Stored. exact (Preserved _ _ (Saved _ _ Stored)).
+Qed.
+
 Lemma one_return : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -628,26 +676,41 @@ Lemma one_return : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Source [->|[ans ->]].
   2: { right. exists prefix,x,post,site. exact (conj Cut (conj Beg (conj Tail (conj eq_refl (conj At Source))))). }
-  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
-  destruct Source as (slot & tag & t & Addr & Stored & Rows).
-  destruct post as [|e post].
-  - assert (Eq : x = z) by now inversion Tail.
-    assert (Same : Some dest = Some first) by (rewrite <- End,<- Eq;reflexivity).
-    unfold dest,first in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
-    left. left. left. rewrite <- Eq. unfold local_attachment,op,turn_cont. cbn [sequel NativeUnrSource.call].
-    rewrite View. intros.
-    refine (AtCursor _ _ _ _ T_terms (enc_terms ps) g p 125 t slot tag _
-      p 0 Addr (or_intror (or_intror eq_refl)) eq_refl _ Map Stored _ _).
-    + rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
-    + exact (Nat.lt_0_succ _).
-    + discriminate.
-  - destruct (one_advance i init es z Ready Ow Fit Earlier Prior prefix data site e post tau own h K
-      M c p g T_terms (V_index ix) (V_wide v) code ret dest Cut Beg Tail End View Map)
-      as (fs & y & suffix & out & Split & Before & Keep & Call & Live & Headers & Blocks).
-    right. exists (prefix ++ fs),y,suffix,out.
-    split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Before)|].
-    split;[exact Keep|]. split;[exact Call|]. split;[exact Live|].
-    exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+  set (next := fun it => NativeUnrSource.turns_over 123 125 0 it (RVal (VIter (stamped g p) 1)) code ret).
+  destruct (terms_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    a g ps 0 125 next rho held mem cmd J Cut Beg Tail End At Map Source (Nat.lt_0_succ _) (or_intror eq_refl))
+    as [Done|(before & r & suffix & out & Split & Before & Keep & Seen & Saved)];[now left|].
+  right. exists before,(r,(A.outside false out (at_host i tau own h (ret CNext) K),0)),suffix,out.
+  exact (conj Split (conj Before (conj Keep (conj eq_refl (conj Seen (Saved _ _ Source)))))).
+Qed.
+
+Lemma follow_expressions : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c cmd op J N d cost dest,
+  let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running cmd K (State M c)) ->
+  passage (actual i) cost (Running cmd K (State M c)) (Running op J (State N d)) ->
+  exists pre R suffix saved,
+    let target := at_host i tau own saved op J in
+    let y := (R,(A.outside false site target,0)) in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i target (tau,Running op J (State N d)) /\
+    forall a g old ps v, lookup a M = Some (Cell g old) -> lookup a N = Some (Cell g (enc_expression ps v)) ->
+      stored_terms (fst data) a ps -> stored_terms (fst R) a ps.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Steps.
+  destruct (client_passage _ _ _ _ _ _ _ _ _ _ _ _ _ At Steps)
+    as (gap & live & Walk & Course & Seen).
+  destruct (client_prefix _ _ _ Walk data site post z dest Tail End) as (R & after & Split & Go & Rest).
+  exists (prefix ++ gap),R,after,live.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
+  split;[exact Rest|]. split;[exact Seen|].
+  intros * Old New Table.
+  exact (carried_terms _ _ _ Ready Ow Fit Earlier Prior prefix data site gap _ tau own h cmd K M c
+    tau live op J N d Beg Go ltac:(rewrite Cut,Split,!length_app;lia) eq_refl At Seen Course Walk
+    a g old ps v Old New Table).
 Qed.
 
 Lemma follow_terms : forall i init es z,
@@ -667,15 +730,10 @@ Lemma follow_terms : forall i init es z,
     client_at i target (tau,Running op J (State N d)) /\ stored_terms (fst R) a ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Old New Table Steps.
-  destruct (client_passage _ _ _ _ _ _ _ _ _ _ _ _ _ At Steps)
-    as (gap & live & Walk & Course & Seen).
-  destruct (client_prefix _ _ _ Walk data site post z dest Tail End) as (R & after & Split & Go & Rest).
-  exists (prefix ++ gap),R,after,live.
-  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
-  split;[exact Rest|]. split;[exact Seen|].
-  exact (carried_terms _ _ _ Ready Ow Fit Earlier Prior prefix data site gap _ tau own h cmd K M c
-    tau live op J N d Beg Go ltac:(rewrite Cut,Split,!length_app;lia) eq_refl At Seen Course Walk
-    a g old ps v Old New Table).
+  destruct (follow_expressions _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    cmd op J N d cost dest Cut Beg Tail End At Steps) as (pre & R & suffix & saved & Eq & First & Last & Live & Keep).
+  exists pre,R,suffix,saved. split;[exact Eq|]. split;[exact First|]. split;[exact Last|].
+  exact (conj Live (Keep a g old ps v Old New Table)).
 Qed.
 
 Definition wrap_returned i init es z (a : nat) own M n term ty f key d F w s poly amount :=
