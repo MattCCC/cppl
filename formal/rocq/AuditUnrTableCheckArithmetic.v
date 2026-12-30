@@ -4,4 +4,5 @@ Print Assumptions NativeUnrTableCheckArithmetic.translation_in_under
   NativeUnrTableCheckArithmetic.start_refutation
   NativeUnrTableCheckArithmetic.refutation_at_request
   NativeUnrTableCheckArithmetic.checker_at_request
+  NativeUnrTableCheckArithmetic.accepted_evidence
   NativeUnrTableCheckArithmetic.arithmetic_at_request.

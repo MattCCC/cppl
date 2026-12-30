@@ -57,7 +57,7 @@ From CppL Require NativeUnrTablePathSingleton.
 Local Abbreviation runs := (walk point event stepP).
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
-From CppL Require NativeKernelFactObjects NativeKernelCheckLin.
+From CppL Require NativeKernelFactObjects NativeKernelCheckLin NativeKernelChecker NativeKernelEvidence Linear LinearCanonical.
 From CppL Require Import NativeUnrScope NativeUnrTableSorted NativeUnrTableRequests.
 
 Fixpoint system_blocks (s : stmt) : list stmt :=
@@ -94,9 +94,14 @@ Definition after_translation env k ret r :=
 Lemma translated : forall env k ret,
   under env translate_block k ret = text env translate_facts (after_translation env k ret).
 Proof. reflexivity. Qed.
-
 Definition system_value v := VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v.
 Definition system_store M a v : NativeCxxLogic.heap := (a,Cell 0 (system_value v))::M.
+
+Definition accepted_lin := RVal (VExp RUnit (RClass C_Rejection) true VUnit).
+Definition accept_after E after ret :=
+  forall M n v f w K, passage E []
+    (Running (after (RVal (VExp RUnit RStr true w))) (Automatic n :: K) (State (system_store M n v) f))
+    (Running (ret (CReturn accepted_lin)) K (State M (S f))).
 
 
 Lemma start_refutation : forall E M n env ty a p w pl v k ret K,
@@ -106,36 +111,40 @@ Lemma start_refutation : forall E M n env ty a p w pl v k ret K,
   exists after, passage E []
     (Running (after_translation env k ret (RVal (system_value v))) K (State M n))
     (Running (refutes_call (extend 0 (at_cell n) PSome) (NativeCxxValue.member p F_certificate) pl after)
-      (Automatic n :: K) (State (system_store M n v) (S (S n)))).
+      (Automatic n :: K) (State (system_store M n v) (S (S n)))) /\ accept_after E after ret.
 Proof.
-  intros * Below Arith Lim Ptr. eexists. unfold after_translation. expose_source.
-  apply pass_begin. expose_source.
-  assert (System : fetch (system_store M n v) (at_cell n) = Some (system_value v)).
-  { unfold fetch,system_store. cbn [root at_cell]. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
-  eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
-  cbn [with_system NativeUnrSource.drops_self assoc filter].
-  rewrite ?Arith,?Lim. expose_source.
-  unfold NativeUnrSource.roles_in. cbn [NativeUnrSource.drops_self NativeUnrSource.rests NativeUnrSource.resting
-    NativeUnrSource.operand_of existsb spends]. rewrite ?Arith,?Lim. expose_source.
-  assert (LimitsName : assoc "limits" (with_system env (at_cell n)) = Some (LRef w pl)) by exact Lim.
-  assert (ArithName : assoc "arithmetic" (with_system env (at_cell n)) = Some (LObj ty a)) by exact Arith.
-  cbn [next]. rewrite LimitsName. expose_source.
-  apply pass_order. intro digit. cbv beta.
-  bounds_arguments E digit [RLoc (extend 0 (at_cell n) PSome); RLoc (NativeCxxValue.member p F_certificate);RLoc pl].
-  - constructor;[intro cb|constructor;[intro cb|constructor;[intro cb|constructor]]].
-    + expose_source.
-      eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
-      eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
-      eapply pass_part;[cbn [tick born memory root at_cell];apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|apply resting].
-    + assert (Ptr' : fetch (system_store M n v) a = Some (VPtr (Some p))).
-      { unfold system_store. rewrite NativeCxxLogic.fetch_there by
-          exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ptr Below)). exact Ptr. }
-      expose_source. rewrite ArithName. expose_source.
-      eapply pass_load;[exact Ptr'|reflexivity|reflexivity|expose_source].
-      eapply pass_load;[exact Ptr'|reflexivity|reflexivity|expose_source].
-      apply resting.
-    + expose_source. rewrite LimitsName. apply resting.
-  - expose_source. apply resting.
+  intros * Below Arith Lim Ptr. eexists. split.
+  { unfold after_translation. expose_source.
+    apply pass_begin. expose_source.
+    assert (System : fetch (system_store M n v) (at_cell n) = Some (system_value v)).
+    { unfold fetch,system_store. cbn [root at_cell]. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+    eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
+    cbn [with_system NativeUnrSource.drops_self assoc filter].
+    rewrite ?Arith,?Lim. expose_source.
+    unfold NativeUnrSource.roles_in. cbn [NativeUnrSource.drops_self NativeUnrSource.rests NativeUnrSource.resting
+      NativeUnrSource.operand_of existsb spends]. rewrite ?Arith,?Lim. expose_source.
+    assert (LimitsName : assoc "limits" (with_system env (at_cell n)) = Some (LRef w pl)) by exact Lim.
+    assert (ArithName : assoc "arithmetic" (with_system env (at_cell n)) = Some (LObj ty a)) by exact Arith.
+    cbn [next]. rewrite LimitsName. expose_source.
+    apply pass_order. intro digit. cbv beta.
+    bounds_arguments E digit [RLoc (extend 0 (at_cell n) PSome); RLoc (NativeCxxValue.member p F_certificate);RLoc pl].
+    - constructor;[intro cb|constructor;[intro cb|constructor;[intro cb|constructor]]].
+      + expose_source.
+        eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
+        eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
+        eapply pass_part;[cbn [tick born memory root at_cell];apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|apply resting].
+      + assert (Ptr' : fetch (system_store M n v) a = Some (VPtr (Some p))).
+        { unfold system_store. rewrite NativeCxxLogic.fetch_there by
+            exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ptr Below)). exact Ptr. }
+        expose_source. rewrite ArithName. expose_source.
+        eapply pass_load;[exact Ptr'|reflexivity|reflexivity|expose_source].
+        eapply pass_load;[exact Ptr'|reflexivity|reflexivity|expose_source].
+        apply resting.
+      + expose_source. rewrite LimitsName. apply resting.
+    - expose_source. apply resting. }
+  intros B d obj f out frames. expose_source. apply pass_begin. expose_source.
+  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply pass_leave. expose_source. apply pass_leave. expose_source. apply resting.
 Qed.
 
 Definition arithmetic_payload facts proof :=
@@ -161,11 +170,11 @@ Lemma refutation_at_request : forall i tau own h env k ret K M n v ty a p w pl f
     fetch N ps = Some v /\ fetch N q = Some (enc_certificate proof) /\ fetch N pl = Some (enc_limits L) /\
     passage (actual i) []
       (Running (response (RVal (system_value v))) K (State M n))
-      (Running (refutes_call ps q pl after) (Automatic n :: K) (State N (S (S n)))).
+      (Running (refutes_call ps q pl after) (Automatic n :: K) (State N (S (S n)))) /\ accept_after (actual i) after ret.
 Proof.
   intros * At Here Tail End Table Arith Lim Ptr Value Limits.
   pose proof (response_below i tau own h response K M n (system_ok v) Here) as Low.
-  destruct (start_refutation (actual i) M n env ty a p w pl v k ret K Low Arith Lim Ptr) as (after & Reach).
+  destruct (start_refutation (actual i) M n env ty a p w pl v k ret K Low Arith Lim Ptr) as (after & Reach & Back).
   destruct (Reach (turn (actual i))) as (fs & Work & _).
   replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Work
     by (generalize (actual i);intros [];reflexivity).
@@ -185,7 +194,7 @@ Proof.
     { exact (NativeCxxLogic.fetch_member _ _ F_certificate _ _ Value eq_refl). }
     unfold N,system_store. rewrite NativeCxxLogic.fetch_there by
       exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Cert Low)). exact Cert. }
-  split;[|exact Reach].
+  split;[|exact (conj Reach Back)].
   assert (Bound : fetch M pl = Some (enc_limits L)) by exact (proj2 Limits).
   unfold N,system_store. rewrite NativeCxxLogic.fetch_there by
     exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Bound Low)). exact Bound.
@@ -223,6 +232,25 @@ Theorem checker_at_request : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   exact (refutes_until_return i init es z Ready Ow Fit Earlier Prior).
+Qed.
+
+Lemma accepted_evidence : forall ds limits G assumptions facts proof P Fs s,
+  Forall (NativeKernelCheckLin.fact_ok ds limits G assumptions) facts ->
+  map native_of_prop Fs = map fst facts ->
+  NativeKernelLinear.eventually (fun j => Linear.arithmetic_system_at
+    (signature_of ds) (body_of ds) G (S (max_term_depth limits)) j Fs P) s ->
+  check_certificate (LinearCanonical.canonical_system s) proof = true ->
+  exists e, NativeKernelEvidence.evid_of_native (NELin facts proof) = Some e /\
+    NativeKernelChecker.checks ds limits G assumptions P e.
+Proof.
+  intros * Checked Same (bound & Translate) Cert.
+  apply (NativeKernelCheckLin.lin_checks ds limits G assumptions P facts proof Fs Checked Same).
+  - pose proof (Translate bound (le_n _)) as Built.
+    cbv beta in Built. unfold Linear.arithmetic_system_at in Built.
+    destruct (Linear.facts _ _ _ _ _ _ _) as [start|];[|discriminate].
+    destruct P;try reflexivity;discriminate.
+  - exists bound. intros j Later. unfold NativeKernelChecker.linear_at,Linear.lin_ok_at_normal.
+    rewrite (Translate j Later). exact (LinearCanonical.check_certificate_canonical _ _ Cert).
 Qed.
 
 Theorem arithmetic_at_request : forall i init es z,
@@ -271,7 +299,29 @@ Theorem arithmetic_at_request : forall i init es z,
        on_client y (at_host i tau own live call F) /\ src own live = State N (S (S d)) /\
        passage (actual i) [] (Running (f (RVal (system_value v))) K (State M d))
          (Running call F (State N (S (S d)))) /\
-       checker_progress i tau own y rest z N (S (S d)) after F sys proof).
+       exists trail back last store clock result,
+         let finish := response_point (actual i) tau own store after F result 0 in
+         let count := S (S d) in let act := constraints sys in
+         let addr := match act with [] => S count | _ => S (S count) end in
+         rest = trail ++ last /\ runs y trail back /\ runs back last z /\ on_client back finish /\
+         client_at i finish (tau,ends after F (State N clock) result) /\ count < clock /\
+         refutes_answer sys proof result /\
+         ((exists e, result = Thrown e /\ act <> [] /\
+             serve (actual i) (S count) 0 (root_copy act) = Some e) \/
+           (addr < clock /\ NativeCxxLogic.below addr N /\ exists flag st, snd back = (A.outside flag st finish,0))) /\
+         (forall err, result = Thrown err ->
+           exists cleanup done_at tail saved,
+           let raised := response_point (actual i) tau own saved after K (Thrown err) 0 in
+           last = cleanup ++ tail /\ runs back cleanup done_at /\ runs done_at tail z /\
+           on_client done_at raised /\ client_at i raised (tau,Unwound err K (State M clock))) /\
+         (forall w, result = Normal (RVal (VExp RUnit RStr true w)) ->
+           exists e cleanup done_at tail saved,
+           let returned := at_host i tau own saved (ret (CReturn accepted_lin)) K in
+           NativeKernelEvidence.evid_of_native (NELin facts proof) = Some e /\
+           NativeKernelChecker.checks ds limits G assumptions P e /\
+           last = cleanup ++ tail /\ runs back cleanup done_at /\ runs done_at tail z /\
+           on_client done_at returned /\
+           client_at i returned (tau,Running (ret (CReturn accepted_lin)) K (State M (S clock))))).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
   intros prefix post previous armed entry replies sigma own h k ret K env pc a goal pl l R U V W X
@@ -285,19 +335,23 @@ Proof.
     as [(fs & mid & suffix & tau & out & d & answer & Fs & Cut & Trace & After & At & Here &
          Later & Same & Result)|Builder];[|right;now left].
   assert (Kinds : (forall v, answer <> system_ok v) \/
-      exists v sys, answer = system_ok v /\ system_object sys v /\ system_fits sys).
+      exists v s, let sys := LinearCanonical.canonical_system s in
+        answer = system_ok v /\ system_object sys v /\ system_fits sys /\
+        NativeKernelLinear.eventually (fun j => Linear.arithmetic_system_at
+          (signature_of ds) (body_of ds) G (S (max_term_depth limits)) j Fs P) s).
   { destruct answer as [v|e];[|left;intros;discriminate].
-    destruct Result as [(s & w & Eq & Obj & Fits' & _)|(err & -> & _)].
-    - right. exists w,(LinearCanonical.canonical_system s). exact (conj Eq (conj Obj Fits')).
+    destruct Result as [(s & w & Eq & Obj & Fits' & Translate)|(err & -> & _)].
+    - right. exists w,s. exact (conj Eq (conj Obj (conj Fits' Translate))).
     - left;intros;discriminate. }
-  destruct Kinds as [Failed|(v & sys & -> & Obj & Fits')].
+  destruct Kinds as [Failed|(v & s & -> & Obj & Fits' & Translate)].
   { right;right. exists fs,mid,suffix,tau,out,d,answer,Fs.
     exact (conj Cut (conj Trace (conj After (conj At (conj Here (conj Later (conj Same
       (conj Result (or_introl Failed))))))))). }
+  set (sys := LinearCanonical.canonical_system s).
   destruct (refutation_at_request i tau own out env k ret K M d v A0 ar p W pl facts proof limits
     mid suffix z r b site u rho cmd J held mem At Here After End Table Arith L Ptr Value Limits)
     as (events & y & rest & live & after & Parts & Next & Rest & There & State' &
-        System & Cert & Limit & Reach).
+        System & Cert & Limit & Reach & Back).
   set (ps := extend 0 (at_cell d) PSome).
   set (q := NativeCxxValue.member p F_certificate).
   set (F := Automatic d :: K).
@@ -316,6 +370,38 @@ Proof.
   split;[exact Cut|]. split;[exact Trace|]. split;[exact After|]. split;[exact At|].
   split;[exact Here|]. split;[exact Later|]. split;[exact Same|]. split;[exact Result|].
   right. exists v,sys,events,y,rest,live,after.
-  exact (conj eq_refl (conj Obj (conj Fits' (conj Parts (conj Next (conj Rest
-    (conj There (conj State' (conj Reach Progress))))))))).
+  split;[reflexivity|]. split;[exact Obj|]. split;[exact Fits'|]. split;[exact Parts|].
+  split;[exact Next|]. split;[exact Rest|]. split;[exact There|]. split;[exact State'|].
+  split;[exact Reach|].
+  destruct Progress as (trail & back & last & store & clock & result & Exit & Body & Later' & On &
+    Seen & Clock & Answer & Ended).
+  exists trail,back,last,store,clock,result.
+  split;[exact Exit|]. split;[exact Body|]. split;[exact Later'|]. split;[exact On|].
+  split;[exact Seen|]. split;[exact Clock|]. split;[exact Answer|]. split;[exact Ended|].
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  split.
+  { intros err ->.
+    assert (Step : passage (actual i) [] (Unwound err F (State N clock)) (Unwound err K (State M clock)))
+      by (apply pass_drop;apply resting).
+    destruct (Step (turn (actual i))) as (ev & Steps & _).
+    replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+      by (generalize (actual i);intros [];reflexivity).
+    destruct (NativeUnrTablePathSingleton.trace_client i tau own store _ _ _ Steps I Seen)
+      as (saved & Walk & Hidden & Done).
+    destruct (to_next_call _ _ _ Walk _ _ _ _ Later' On Call)
+      as (done_at & tail & Cut' & Run & Remain & Outside).
+    exists ev,done_at,tail,saved. exact (conj Cut' (conj Run (conj Remain (conj Outside Done)))). }
+  intros w Ok. destruct (Answer _ Ok) as [(value & _ & Refutes)|(msg & Absurd)];[|discriminate].
+  destruct (accepted_evidence ds limits G assumptions facts proof P Fs s Checked Same Translate Refutes)
+    as (e & Decoded & Checks).
+  destruct Ended as [(err & Denied & _)|(_ & _ & flag & st & Point)];[congruence|].
+  subst result.
+  destruct (before_request i tau own store after F N clock (Normal (RVal (VExp RUnit RStr true w)))
+    back flag st last z dest [] (fun _ => ret (CReturn accepted_lin)) K M (S clock) (Normal (RVal VUnit))
+    Point Later' Call Seen (Back M d v clock w K))
+    as (cleanup & done_at & tail & saved & Cut' & Run & Remain & (arm & name & Final) & Here').
+  exists e,cleanup,done_at,tail,saved. split;[exact Decoded|]. split;[exact Checks|].
+  split;[exact Cut'|]. split;[exact Run|]. split;[exact Remain|].
+  split;[rewrite Final;exists name;reflexivity|exact Here'].
 Qed.
