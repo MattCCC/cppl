@@ -821,7 +821,7 @@ Proof.
         (routed_join _ _ _ _ _ Start Head) Tail Back Seen Supply).
 Qed.
 
-Definition selection_with (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
+Definition selection_by (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
   branch w s parts <> Direct \/
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -830,26 +830,31 @@ Definition selection_with (access : nat -> list NativeUnrMachine.frame -> nat ->
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    (access n F d key f U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
+    (access poly n F d key f U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
      (exists err, NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
      exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
+Definition selection_with (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) :=
+  selection_by (fun _ => access).
 Definition selection_outcome := selection_with (fun _ _ _ _ _ _ => True).
 Definition selected_cache i init es z a tau own k K ty w s parts :=
   selection_with (fun _ _ d key _ U => save_input a d key U w s) i init es z a tau own k K ty w s parts.
 
-Lemma selected_from : forall i init es z,
+Lemma selected_progress : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
   calling (snd z) = Some (at_host i rho held h cmd J) ->
   factor_declaration i init es K ->
-  forall carry (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
-  ((forall count F d key j U, access count F d key j U) \/ (factor_site_with carry i init es a n k K ty w s parts /\
-    forall count F d key j U, save_input a d key U w s -> registered_factor a U -> carry count F j U -> access count F d key j U)) ->
+  forall carry (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
+  ((forall poly count F d key j U, access poly count F d key j U) \/
+   (factor_site_by carry i init es a n k K ty w s parts /\
+    forall cf ms v count F d key j U, let poly := ((parts,cf)::ms,v) in
+      save_input a d key U w s -> registered_factor a U -> carry poly count F j U ->
+      gathered_at a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
-  selection_with access i init es z a tau own k K ty w s parts.
+  selection_by access i init es z a tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context
     [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned & Live)|[Other _]])].
@@ -859,13 +864,13 @@ Proof.
      _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
   set (poly := ((parts,cf)::ms,v)) in *.
   set (route := first_route poly d) in *.
-  assert (Finish : access count F d key addr U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
+  assert (Finish : access poly count F d key addr U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
       (exists err, NativeKernelInterface.core_error err /\
         past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
           (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
       (exists e, past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
         (State U c) (Thrown e)) ->
-    selection_with access i init es z a tau own k K ty w s parts).
+    selection_by access i init es z a tau own k K ty w s parts).
   { intro Done. right. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
     exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good (conj Moved Done)))))))). }
   destruct res as [x|e].
@@ -877,21 +882,21 @@ Proof.
     K = expression_stack d F /\ k = factor_callback (prepared_env a term ty count addr key) (prepared_exit count) d w 0 route /\
     a < d /\ root ty <> a /\ fetch P ty = Some (type_value w s) /\ Syntax.int_ty_ok w s = true /\
     NativeKernelLinear.polynomial_fits w s poly /\ N = expression_cells U d w s poly 0 [] 0 /\
-    NativeKernelLinearMembers.moved a P U /\ access count F d key addr U /\
+    NativeKernelLinearMembers.moved a P U /\ access poly count F d key addr U /\
     past_result i init es z tau own k K (State N c) (Normal (as_index 0)) /\
     factor_operand i init es z own U count a term ty addr key d F w s poly c cf route).
   { destruct Context as [Any|[Site Preserve]].
     - exists term,count,addr,key,d,P,cf,ms,v,F,U,N.
       exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good
-        (conj Store (conj Moved (conj (Any _ _ _ _ _ _) (conj Past Operand))))))))))).
+        (conj Store (conj Moved (conj (Any _ _ _ _ _ _ _) (conj Past Operand))))))))))).
     - destruct (Live eq_refl) as (L1 & At & First).
-      destruct (registered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ carry Site At)
+      destruct (gathered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ carry Site At)
         as (t & r1 & f1 & j & d1 & P1 & cf1 & ms1 & v1 & F1 & U1 &
-          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg & Local).
+          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg & Local & Acc).
       exists t,r1,f1,j,d1,P1,cf1,ms1,v1,F1,U1,L1.
       split;[exact Stack|]. split;[exact Next|]. split;[exact Low1|]. split;[exact Away|].
       split;[exact Ty|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Eq|]. split;[exact Move|].
-      split;[exact (Preserve _ _ _ _ _ _ Saved Reg Local)|]. split;[exact First|].
+      split;[exact (Preserve _ _ _ _ _ _ _ _ _ Saved Reg Local Acc)|]. split;[exact First|].
       rewrite Stack,Next,Eq in First.
       assert (TypeAt : fetch U1 ty = Some (type_value w s)).
       { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Ty. }
@@ -924,6 +929,28 @@ Proof.
       split;[exact Split|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|].
       split;[exact At|]. split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|].
       exact (Exit (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
+Qed.
+
+Lemma selected_from : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
+  calling (snd z) = Some (at_host i rho held h cmd J) ->
+  factor_declaration i init es K ->
+  forall carry (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
+  ((forall count F d key j U, access count F d key j U) \/ (factor_site_with carry i init es a n k K ty w s parts /\
+    forall count F d key j U, save_input a d key U w s -> registered_factor a U -> carry count F j U -> access count F d key j U)) ->
+  after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
+  selection_with access i init es z a tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context.
+  refine (selected_progress _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
+    yes no w s parts M T rho held h cmd J End Opened (fun _ => carry) (fun _ => access) _).
+  destruct Context as [Any|[Site Preserve]].
+  - left. intros. apply Any.
+  - right. split;[exact Site|]. intros cf ms v count F d key j U poly Saved Reg Local _.
+    exact (Preserve _ _ _ _ _ _ Saved Reg Local).
 Qed.
 
 Lemma selected_operand : forall i init es z,

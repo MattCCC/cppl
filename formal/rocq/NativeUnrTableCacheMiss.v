@@ -827,8 +827,11 @@ Qed.
 Definition framed_slot a n F f U :=
   NativeUnrTableFreshTerms.normalized_slot f U /\ value_frame a n F U.
 
-Definition framed_site i init es a :=
-  NativeUnrTableFreshTerms.factor_site_with (framed_slot a) i init es a.
+Definition read_slot a w s poly n F f U :=
+  framed_slot a n F f U /\ exists t, Normalize.read w s t = poly.
+
+Definition framed_site i init es a tick k K ty w s parts :=
+  NativeUnrTableFreshTerms.factor_site_by (read_slot a w s) i init es a tick k K ty w s parts.
 
 Definition factor_request i init es z a := exists suffix,
   factor_at_with (framed_site i init es a) i init es z a suffix.
@@ -1008,7 +1011,7 @@ Proof.
                split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
                split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
                split;[exact Key|]. split;[exact Ty|].
-               intro cl. split.
+               intro cl. split;[|now exists t]. split.
                + exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid) cl).
                + exact (value_frame_moved _ _ _ _ _ Frame (ex_intro _ cl eq_refl)). }
            rewrite length_app.

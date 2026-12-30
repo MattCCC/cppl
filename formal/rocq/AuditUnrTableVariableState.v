@@ -6,4 +6,5 @@ Print Assumptions NativeUnrTableVariableState.ordered_clients
   NativeUnrTableVariableState.at_variable_exit
   NativeUnrTableVariableState.record_index
   NativeUnrTableVariableState.variable_in_run
+  NativeUnrTableVariableState.gathered_state
   NativeUnrTableVariableState.registered_state.

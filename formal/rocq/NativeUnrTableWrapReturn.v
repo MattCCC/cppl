@@ -781,24 +781,29 @@ Lemma selection_registered : forall i init es z a,
   framed_site i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at (raised_to_caller i init es z a) (single_caller i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_selection_at (raised_to_caller i init es z a) (factor_progress i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Selection.
-  pose (access := fun count F d j addr U => save_input a d j U w s /\ registered_factor a U /\
-     framed_slot a count F addr U).
-  destruct (selected_from _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
-    yes no w s parts M T rho held mem op J End (proj1 Site) (framed_slot a) access
-    (or_intror (conj Site (fun _ _ _ _ _ _ Saved Reg Norm => conj Saved (conj Reg Norm)))) Selection)
+  pose (access := fun poly count F d j addr U =>
+    save_input a d j U w s /\ registered_factor a U /\ read_slot a w s poly count F addr U /\
+    gathered_at a U w s poly 1 [(0,Linear.centered w (first_coefficient poly))]).
+  destruct (selected_progress _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
+    yes no w s parts M T rho held mem op J End (proj1 Site) (read_slot a w s) access
+    (or_intror (conj Site (fun _ _ _ _ _ _ _ _ _ Saved Reg Norm Step =>
+      conj Saved (conj Reg (conj Norm Step))))) Selection)
     as [Done|Later];[now left|].
-  refine (written_centered_at i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (raised_to_caller i init es z a) (single_caller i init es z (src held mem) a)
-    (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
-  { intros count F d j addr U (Input & _ & _ & Frame).
+  refine (written_progress i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
+    rho held mem op J End Path access (raised_to_caller i init es z a) (factor_progress i init es z (src held mem) a)
+    (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
+  { intros poly count F d j addr U (Input & _ & ((_ & Frame) & _) & _).
     exact (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input). }
-  { intros picks U count term addr key d F poly route clock amount (Input & _ & _ & Frame) Save.
-    exact (single_to_caller i init es z (src held mem) a picks own U count term ty addr key d F w s poly route
-      clock amount (at_host i rho held mem op J) End Frame Input Save). }
-  intros U count term addr key d F poly amount (Input & Reg & Norm & Frame) Low Other Read Valid Width Wide [cf Centered] Item.
+  { intros picks U count term addr key d F poly route clock amount
+      (Input & _ & ((Norm & Frame) & Read) & Step) Low Away Ty Valid Route Amount Save.
+    exact (first_progress i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
+      term ty addr key d F w s poly route clock amount (at_host i rho held mem op J)
+      End Frame Input Norm Low Away Ty Valid Read Route Amount Step Save). }
+  intros U count term addr key d F poly amount (Input & Reg & ((Norm & Frame) & _) & _)
+    Low Other Read Valid Width Wide [cf Centered] Item.
   pose proof (proj1 (proj2 Input)) as Small.
   destruct (wrap_in_run i init es z Ready Ow Fit Earlier Prior a own U count term ty addr key d F w s
     poly amount rho held mem op J End Low Small Read Valid Width Wide Reg Item)
@@ -828,4 +833,4 @@ Proof.
 Qed.
 
 Definition after_wrap_registration i init es z state a :=
-  registration_result (cache_selection_at (raised_to_caller i init es z a) (single_caller i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
+  registration_result (cache_selection_at (raised_to_caller i init es z a) (factor_progress i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
