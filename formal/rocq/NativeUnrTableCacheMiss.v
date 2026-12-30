@@ -805,6 +805,10 @@ Definition factor_at i init es z a suffix :=
     NativeKernelLinearValues.key_fits (w,s,u) /\ fetch M (at_cell f) = Some (enc_typed w s u) /\
     fetch M (vars a) = Some (map_value T_variables []) /\ c = S f /\ a < f /\
     kernel_function 443 = Some (variable_method (SSeq find_stmt tail)) /\
+    fetch M ty = Some (type_value w s) /\ root ty <> a /\ root ty <> f /\
+    Syntax.int_ty_ok w s = true /\
+    (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
+      root q <> a /\ root q <> f /\ NativeCxxValue.path q <> []) /\
     reads_from i init a (List.length prefix).
 
 Definition factor_request i init es z a := exists suffix, factor_at i init es z a suffix.
@@ -921,7 +925,7 @@ Proof.
           ds limits G Done Active Read Apart ltac:(lia) Width Poly (eq_sym PolyRead) eq_refl Look)
           as [(route & sigma & held1 & b & e & Time1 & Only & Way & Seen)|
               (D & m & vt & B & tree & dt & g & route & sigma & held1 & L1 & r1 & j & rest & Site &
-               Level1 & Before1 & Later1 & Put & Bound & Scoped & Good & _ & _ & _ & _ & _ & Way & _ & Seen & _)].
+               Level1 & Before1 & Later1 & Put & Bound & Scoped & Good & Typed & TKey & Factors & FKey & _ & Way & _ & Seen & _)].
         -- right.
            set (popped := (sigma,ends k J (State L b) (Thrown e))).
            destruct (response_progress i popped [] (turn (actual i)) sigma own held1 k J L b
@@ -944,6 +948,10 @@ Proof.
            split;[exact Good|]. split;[apply NativeCxxLogic.fetch_here|].
            split;[exact (initial_variables _ _ _ _ _ _ Scoped)|].
            split;[reflexivity|]. split;[lia|]. split;[exact Site|].
+           split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
+           split.
+           { exists fs. split;[reflexivity|]. split;[exact Factors|].
+             split;[change (d <> a);lia|]. split;[exact FKey|discriminate]. }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app.
