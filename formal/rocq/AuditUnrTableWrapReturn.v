@@ -1,9 +1,11 @@
 From CppL Require NativeUnrTableWrapReturn.
 Print Assumptions NativeUnrTableWrapReturn.return_in_run
   NativeUnrTableWrapReturn.constrain_returned
+  NativeUnrTableWrapReturn.advance_range_prefix
   NativeUnrTableWrapReturn.advance_range
   NativeUnrTableWrapReturn.centered_bounds
   NativeUnrTableWrapReturn.range_return
   NativeUnrTableWrapReturn.constrain_range
+  NativeUnrTableWrapReturn.bound_range
   NativeUnrTableWrapReturn.scan_wrap
   NativeUnrTableWrapReturn.selection_registered.
