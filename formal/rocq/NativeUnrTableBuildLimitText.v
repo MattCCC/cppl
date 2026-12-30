@@ -110,6 +110,42 @@ Definition lower_call a p ty d w s :=
   Invoke 459 (argument_code a (difference_at d) (RVal (V_wide (Semantics.min_int w s))))
    (lower_entry a p ty d).
 
+Lemma lower_reads : forall E M d a p ty w s rows x ret K fields,
+  let N := held_sub d rows x M in
+  NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  recording E [] (Running (below_entry a p ty (successful rows x)) (Caller ret::K) (State M d))
+    (Running (lower_call a p ty d w s) (result_stack d ret K) (State N (S (S d)))).
+Proof.
+  intros * Low Get Ty Width.
+  pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Ty Low).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Get Low) as Older.
+  change (a < d) in Older.
+  assert (Stored : fetch N (at_cell a) = Some (VObj C_Builder fields))
+    by (unfold N,held_sub;rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Older);exact Get).
+  assert (Read : fetch N ty = Some (type_value w s))
+    by (unfold N,held_sub;rewrite NativeCxxLogic.fetch_there by lia;exact Ty).
+  expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply (seen_pass_order ask_event write_event). intro digit. cbv beta.
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _
+    (NativeUnrTablePathConvertScope.arguments_observed ask_event write_event E _ _
+       _ [RLoc (difference_at d);RVal (V_wide (Semantics.min_int w s))] digit _ _ _ _) _).
+  - constructor.
+    + intro k. expose_source.
+      do 2 (eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+      eapply (seen_pass_part ask_event write_event); [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|apply (seen_resting ask_event write_event)].
+    + constructor; [|constructor]. intro k. expose_source.
+      refine (seen_passage_join ask_event write_event E [] _ _ [] _
+        (minimum_observed ask_event write_event E (State N (S (S d))) _ _ _ Read Width _ _) _).
+      cbn [ends]. expose_source.
+      rewrite (NativeCxxInteger.convert_in_kind _ _
+        (proj2 (NativeKernelLinear.wide_in_kind (Semantics.min_int w s)) ltac:(unfold fits_wide;lia))).
+      apply (seen_resting ask_event write_event).
+  - expose_source. eapply (seen_pass_peek ask_event write_event); [exact Stored|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma limit_lower : forall E M d a p ty w s rows x ret K H g cs,
   let N := held_sub d rows x M in
   NativeCxxLogic.below d M -> lookup a M = Some (Cell g (around H cs)) ->
@@ -118,31 +154,8 @@ Lemma limit_lower : forall E M d a p ty w s rows x ret K H g cs,
     (Running (lower_call a p ty d w s) (result_stack d ret K) (State N (S (S d)))).
 Proof.
   intros * Low Get Ty Width.
-  pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width).
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Ty Low).
-  pose proof (Low _ _ Get).
-  assert (Stored : lookup a N = Some (Cell g (around H cs)))
-    by (unfold N,held_sub;rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Get).
-  assert (Read : fetch N ty = Some (type_value w s))
-    by (unfold N,held_sub;rewrite NativeCxxLogic.fetch_there by lia;exact Ty).
-  expose_source. apply pass_begin. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  apply pass_order. intro digit. cbv beta.
-  refine (passage_join E [] _ _ [] _
-    (NativeUnrTablePathConvertScope.arguments_in_order E _ _
-       _ [RLoc (difference_at d);RVal (V_wide (Semantics.min_int w s))] digit _ _ _ _) _).
-  - constructor.
-    + intro k. expose_source.
-      do 2 (eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-      eapply pass_part; [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|apply resting].
-    + constructor; [|constructor]. intro k. expose_source.
-      refine (passage_join E [] _ _ [] _
-        (minimum_passage E (State N (S (S d))) _ _ _ Read Width _ _) _).
-      cbn [ends]. expose_source.
-      rewrite (NativeCxxInteger.convert_in_kind _ _
-        (proj2 (NativeKernelLinear.wide_in_kind (Semantics.min_int w s)) ltac:(unfold fits_wide;lia))).
-      apply resting.
-  - expose_source. eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Stored)|reflexivity|apply resting].
+  exact (recording_cost _ _ _ _ (lower_reads E M d a p ty w s rows x ret K _ Low
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get) Ty Width)).
 Qed.
 
 Definition high_entry r :=

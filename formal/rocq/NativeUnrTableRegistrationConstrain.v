@@ -596,17 +596,20 @@ Local Abbreviation power w := (2 ^ Z.of_nat w)%Z.
 
 Section Limits.
 Context {mode : path_mode}.
-Lemma modulus_passage : forall E s ty w sign, fetch (memory s) ty = Some (type_value w sign) ->
-  NativeKernelLinear.machine_width w ->
-  @table_path_in mode E 429 [RLoc ty] s [] s (Normal (RVal (V_wide (power w)))).
+Lemma modulus_observed : forall {D : Type} (asking : nat -> nat -> list need -> list D)
+    (writing : bool -> place -> value -> list D) E s ty w sign,
+  fetch (memory s) ty = Some (type_value w sign) ->
+  NativeKernelLinear.machine_width w -> forall k K,
+  @following mode D asking writing E [] (Running (Invoke 429 [RLoc ty] k) K s)
+    (Running (k (RVal (V_wide (power w)))) K s).
 Proof.
   intros * Read Width k K.
   pose proof (NativeKernelLinear.machine_powers _ Width) as Powers.
   unfold NativeKernelLinear.machine_width in Width.
   nested_call.
-  expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  expose_source. eapply (seen_pass_peek asking writing); [exact Read|reflexivity|].
   pose proof (NativeCxxLogic.fetch_member _ _ F_width _ (VInt (KU 16) (Z.of_nat w)) Read eq_refl) as Get.
-  expose_source. eapply pass_load; [exact Get|reflexivity|reflexivity|]. expose_source.
+  expose_source. eapply (seen_pass_load asking writing); [exact Get|reflexivity|reflexivity|]. expose_source.
 
   assert (Range : NativeCxxInteger.in_kind (KI 128) (power w) = true).
   { apply NativeKernelLinear.wide_in_kind. unfold fits_wide. lia. }
@@ -615,8 +618,13 @@ Proof.
   { eapply (NativeCxxLogic.arith_shift_left _ _ _ _ _ (KI 32)); [reflexivity|reflexivity| |apply Z.mul_1_l|exact Range].
     apply andb_true_iff. split; [apply Z.leb_le|apply Z.ltb_lt]; lia. }
   rewrite Shift. expose_source.
-  rewrite (NativeCxxInteger.convert_in_kind _ _ Range). step_control. apply resting.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ Range). step_control. apply (seen_resting asking writing).
 Qed.
+
+Lemma modulus_passage : forall E s ty w sign, fetch (memory s) ty = Some (type_value w sign) ->
+  NativeKernelLinear.machine_width w ->
+  @table_path_in mode E 429 [RLoc ty] s [] s (Normal (RVal (V_wide (power w)))).
+Proof. exact (modulus_observed (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma divide_modulus : forall w, NativeKernelLinear.machine_width w ->
   NativeCxxInteger.arith BDiv (KI 128) (power w) (KI 32) 2 =
@@ -631,23 +639,26 @@ Proof.
   - apply NativeKernelLinear.wide_in_kind. unfold fits_wide; lia.
 Qed.
 
-Lemma minimum_passage : forall E s ty w sign, fetch (memory s) ty = Some (type_value w sign) ->
-  NativeKernelLinear.machine_width w ->
-  @table_path_in mode E 430 [RLoc ty] s [] s (Normal (RVal (V_wide (Semantics.min_int w sign)))).
+Lemma minimum_observed : forall {D : Type} (asking : nat -> nat -> list need -> list D)
+    (writing : bool -> place -> value -> list D) E s ty w sign,
+  fetch (memory s) ty = Some (type_value w sign) ->
+  NativeKernelLinear.machine_width w -> forall k K,
+  @following mode D asking writing E [] (Running (Invoke 430 [RLoc ty] k) K s)
+    (Running (k (RVal (V_wide (Semantics.min_int w sign)))) K s).
 Proof.
   intros * Read Width k K.
   pose proof (NativeKernelLinear.machine_powers _ Width) as Powers.
-  pose proof (modulus_passage E s ty w sign Read Width) as Modulus.
+  pose proof (modulus_observed asking writing E s ty w sign Read Width) as Modulus.
   nested_call.
-  expose_source. eapply pass_peek; [exact Read|reflexivity|].
+  expose_source. eapply (seen_pass_peek asking writing); [exact Read|reflexivity|].
   pose proof (NativeCxxLogic.fetch_member _ _ F_signedness _
     (VEnum E_Signedness (Z.of_nat (sign_number sign))) Read eq_refl) as Sign.
-  expose_source. eapply pass_load; [exact Sign|reflexivity|reflexivity|].
+  expose_source. eapply (seen_pass_load asking writing); [exact Sign|reflexivity|reflexivity|].
   destruct sign; expose_source.
 
-  2: step_control; apply resting.
-  lazymatch goal with |- @passage_in _ _ _ (Running (Invoke ?j _ _) _ _) _ => change j with 429%positive end.
-  eapply (passage_join E [] _ _ [] _ (Modulus _ _)). cbn [ends].
+  2: step_control; apply (seen_resting asking writing).
+  lazymatch goal with |- @following _ _ _ _ _ _ (Running (Invoke ?j _ _) _ _) _ => change j with 429%positive end.
+  eapply (seen_passage_join asking writing E [] _ _ [] _ (Modulus _ _)). cbn [ends].
   expose_source.
 
   rewrite (divide_modulus _ Width). expose_source.
@@ -658,8 +669,13 @@ Proof.
   change (NativeCxxInteger.promote (KI 128)) with (Some (KI 128)).
   cbv beta iota. rewrite (NativeCxxInteger.represent_in_kind _ _ Range).
   expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ Range).
-  step_control. apply resting.
+  step_control. apply (seen_resting asking writing).
 Qed.
+
+Lemma minimum_passage : forall E s ty w sign, fetch (memory s) ty = Some (type_value w sign) ->
+  NativeKernelLinear.machine_width w ->
+  @table_path_in mode E 430 [RLoc ty] s [] s (Normal (RVal (V_wide (Semantics.min_int w sign)))).
+Proof. exact (minimum_observed (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma maximum_passage : forall E s ty w sign, fetch (memory s) ty = Some (type_value w sign) ->
   NativeKernelLinear.machine_width w ->

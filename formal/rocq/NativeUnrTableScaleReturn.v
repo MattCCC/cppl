@@ -269,6 +269,48 @@ Proof.
   now rewrite (retire_factor _ _ _ _ Done Post).
 Qed.
 
+Lemma one_advance : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site e rest tau own h F M c p g T key val code leave dest,
+  let q := stamped g p in
+  let cmd := turn_cont q 0 1 0 code leave CNext in
+  let first := at_host i tau own h cmd F in let x := (data,(A.outside false site first,0)) in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix x -> runs x (e::rest) z ->
+  calling (snd z) = Some dest -> src own h = State M c ->
+  map_at T [(key,val)] g (State M c) p ->
+  exists fs y post out,
+    let start := at_host i tau own h (leave CNext) F in
+    e :: rest = fs ++ post /\ runs x fs y /\ runs y post z /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (leave CNext) F (State M c)) /\
+    headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map.
+  assert (Base : map_at T [(key,val)] g (State M c) (table_location p)).
+  { destruct Map as (obj & Read & _ & Found). exists obj. split;[exact Read|]. split;[now left|exact Found]. }
+  set (resume := fun it => range_loop 0 it (row_iter q 1) code leave).
+  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h F
+    125 [row_iter q 0] resume M c (table_location p) T [(key,val)] Lt Beg eq_refl Tail End
+    Source eq_refl eq_refl (map_fetch _ _ _ _ _ Base))
+    as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
+      Returned & Saved & _ & Addr & Stored & Count & Blocks).
+  pose proof (located_at (fst data) (actual i) tau own h 125 [row_iter q 0] resume F
+    (table_location p) slot s eq_refl Addr Found) as Located.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
+  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
+  destruct (nth_error (cells tree) 0) as [node|] eqn:Here.
+  2: { apply nth_error_None in Here. cbn [List.length] in Count. lia. }
+  destruct (range_continue i (turn (actual i)) (local_store s) tau own h F M c T _ g (table_location p) D m
+     (calls (fst data)) (claims (fst data)) slot tag tree 0 node 0 code leave CNext
+      Count Base Low Stored Here (or_introl eq_refl) At)
+    as (events & ns & Path & _ & _ & _ & Trace & Seen).
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
+  injection Eq as Site Back. subst back.
+  exists fs,y,post,out. split;[exact Parts|]. split;[exact Head|]. split;[exact More|].
+  split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
+Qed.
+
 Lemma advance_bound : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -291,27 +333,9 @@ Proof.
   destruct (retained_single f n L Old CellAt) as [Map Zero].
   set (p := terms f). set (q := stamped 1 p).
   set (code := scale_body (S n) n (at_cell f)). set (leave := scale_ret n (at_cell f)).
-  set (resume := fun it => range_loop 0 it (row_iter q 1) code leave).
-  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h F
-    125 [row_iter q 0] resume M c p T_terms [(V_index 0,V_wide 1)] Lt Beg eq_refl Tail End
-    Source eq_refl eq_refl (map_fetch _ _ _ _ _ Map))
-    as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
-      Returned & Saved & _ & Addr & Stored & Count & Blocks).
-  pose proof (located_at (fst data) (actual i) tau own h 125 [row_iter q 0] resume F
-    p slot s eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
-  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
-  destruct (nth_error (cells tree) 0) as [node|] eqn:Here.
-  2: { apply nth_error_None in Here. cbn [List.length] in Count. lia. }
-  destruct (range_continue i (turn (actual i)) (local_store s) tau own h F M c T_terms _ 1 p D m
-     (calls (fst data)) (claims (fst data)) slot tag tree 0 node 0 code leave CNext
-      Count Map Low Stored Here (or_introl eq_refl) At)
-    as (events & ns & Path & _ & _ & _ & Trace & Seen).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
-  injection Eq as Site Back. subst back.
-  assert (AtLeave : client_at i (at_host i tau own h (leave CNext) F) (tau,Running (leave CNext) F (State M c))).
-  { exact Seen. }
+  destruct (one_advance i init es z Ready Ow Fit Earlier Prior prefix data site e rest tau own h F M c
+    p 1 T_terms (V_index 0) (V_wide 1) code leave dest Cut Beg Tail End Source Map)
+    as (fs & y & post & out & Parts & Head & More & Returned & AtLeave & Headers & Blocks).
   destruct (ready_to_give (actual i) L f n ret K (running_below _ _ _ _ _ _ _ _ AtLeave) Zero)
     as (k & Start & Give).
   destruct (Start (turn (actual i))) as (gap & Steps & Cost).
@@ -355,11 +379,9 @@ Proof.
   { exists out,prior,middle. split;[reflexivity|]. split;[exact Walk|].
     refine (unchanged_field _ _ _ (terms (S n)) Walk _ start out pt eq_refl Next Frame).
     unfold effects. rewrite Cost. change ((S n =? S n)%nat && false || false = false). now rewrite andb_false_r. }
-  cbn [fst] in Saved.
-  assert (Address : addresses (fst before) (terms (S n)) = Some addr) by (rewrite Saved;exact FoundAt).
-  assert (Kept : table_in (memory (space (fst before))) addr version result).
-  { rewrite Saved. change (table_in (memory (node_store out)) addr version result).
-    rewrite Blocks. exact Physical. }
+  cbn [fst] in Headers,Blocks.
+  assert (Address : addresses (fst before) (terms (S n)) = Some addr) by (unfold addresses;now rewrite Headers).
+  assert (Kept : table_in (memory (space (fst before))) addr version result) by now rewrite Blocks.
   destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
     _ _ _ Ready Ow Fit Earlier Prior start gap pt Next (prefix ++ fs) (terms (S n)) addr version result Len Before
     (client_table_frame _ _ _ Ready Ow Fit Earlier start gap pt Next _ (terms (S n)) addr Before Len OldEnough Safe)

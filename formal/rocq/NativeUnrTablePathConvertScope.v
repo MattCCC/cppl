@@ -203,27 +203,31 @@ Qed.
 
 (* Every operand here only reads the same heap. Evaluate the live picks
    in their chosen order and gather those reads by formal parameter. *)
-Definition reads_argument E K s u r :=
-  forall k, passage E [] (Running (act u k) K s) (Running (k r) K s).
+Section ObservedArguments.
+Context {D : Type} (asking : nat -> nat -> list need -> list D)
+  (writing : bool -> place -> value -> list D).
 
-Lemma argument_reads : forall E K s rs p,
-  Forall (fun x => reads_argument E K s (snd x) (NativeUnrOrder.table rs (fst x))) p ->
+Definition observing_argument E K s u r :=
+  forall k, @NativeUnrTableClientPath.following ClientOnly D asking writing E [] (Running (act u k) K s) (Running (k r) K s).
+
+Lemma arguments_observed_each : forall E K s rs p,
+  Forall (fun x => observing_argument E K s (snd x) (NativeUnrOrder.table rs (fst x))) p ->
   forall A got (k : list (nat * rv) -> prog A) c,
-    passage E [] (Running (each p got k c) K s)
+    @NativeUnrTableClientPath.following ClientOnly D asking writing E [] (Running (each p got k c) K s)
       (Running (k (rev (NativeUnrOrder.noted rs p) ++ got) c) K s).
 Proof.
   intros * Read. induction Read as [|[i u] p Head _ IH]; intros A got k c.
-  - apply resting.
+  - apply (seen_resting asking writing).
   - cbn [each NativeUnrOrder.noted map rev fst snd sequel] in Head |- *.
     rewrite <- app_assoc.
-    refine (passage_join E [] _ _ [] _ (Head _) _).
+    refine (seen_passage_join asking writing E [] _ _ [] _ (Head _) _).
     exact (IH A _ k c).
 Qed.
 
-Lemma arguments_in_order : forall E K s us rs digit,
-  Forall2 (reads_argument E K s) us rs ->
+Lemma arguments_observed : forall E K s us rs digit,
+  Forall2 (observing_argument E K s) us rs ->
   forall A (k : list rv -> prog A) c,
-  passage E [] (Running (in_any_order digit us k c) K s) (Running (k rs c) K s).
+  @NativeUnrTableClientPath.following ClientOnly D asking writing E [] (Running (in_any_order digit us k c) K s) (Running (k rs c) K s).
 Proof.
   intros * Read A k c.
   set (p := NativeCxxOperands.ordered (List.length us) digit (NativeCxxOperands.indexed 0 us)).
@@ -231,7 +235,7 @@ Proof.
   { apply NativeCxxOrder.ordered_perm. apply NativeCxxOrder.indexed_length. }
   assert (Len : List.length us = List.length rs).
   { clear p Perm. induction Read; cbn; congruence. }
-  assert (Each : Forall (fun x => reads_argument E K s (snd x)
+  assert (Each : Forall (fun x => observing_argument E K s (snd x)
     (NativeUnrOrder.table rs (fst x))) p).
   { apply Forall_forall. intros [i u] Here. cbn [fst snd].
     apply (Permutation_in _ Perm), NativeCxxOrder.indexed_in in Here as [_ Here].
@@ -252,9 +256,26 @@ Proof.
       + apply (Permutation_in _ (Permutation_sym Perm)). apply NativeCxxOrder.indexed_in.
         split; [lia|now rewrite Nat.sub_0_r]. }
   unfold in_any_order. fold p.
-  refine (passage_join E [] _ _ [] _ (argument_reads _ _ _ _ _ Each A [] _ _) _).
-  rewrite app_nil_r,Result. apply resting.
+  refine (seen_passage_join asking writing E [] _ _ [] _ (arguments_observed_each _ _ _ _ _ Each A [] _ _) _).
+  rewrite app_nil_r,Result. apply (seen_resting asking writing).
 Qed.
+End ObservedArguments.
+
+Definition reads_argument E K s u r :=
+  forall k, passage E [] (Running (act u k) K s) (Running (k r) K s).
+
+Lemma argument_reads : forall E K s rs p,
+  Forall (fun x => reads_argument E K s (snd x) (NativeUnrOrder.table rs (fst x))) p ->
+  forall A got (k : list (nat * rv) -> prog A) c,
+    passage E [] (Running (each p got k c) K s)
+      (Running (k (rev (NativeUnrOrder.noted rs p) ++ got) c) K s).
+Proof. exact (arguments_observed_each (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
+
+Lemma arguments_in_order : forall E K s us rs digit,
+  Forall2 (reads_argument E K s) us rs ->
+  forall A (k : list rv -> prog A) c,
+  passage E [] (Running (in_any_order digit us k c) K s) (Running (k rs c) K s).
+Proof. exact (arguments_observed (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma load_element : forall E K s p x k z,
   NativeCxxValue.path p <> [] ->

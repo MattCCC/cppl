@@ -17,7 +17,7 @@ From CppL Require Import NativeUnrTableAllocation NativeUnrTableSecured NativeUn
   NativeUnrTablePathSingleton NativeUnrTableSearch.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableRecorded NativeUnrTablePosted NativeCxxHeapLogic
   NativeUnrTableCallbacks NativeUnrMarks NativeUnrRun NativeCxxOperands NativeKernelCells.
-From CppL Require Import NativeUnrTableCoefficientReturn NativeUnrTableScaleReturn.
+From CppL Require Import NativeUnrTableCoefficientReturn NativeUnrTableScaleReturn NativeUnrTableConstraintRange.
 From CppL Require NativeKernelLinearConstraints.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -301,29 +301,9 @@ Lemma bound_dereference : forall i init es z,
     snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (bound_item f n g) K (State M c)) /\
     headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map.
-  set (resume := fun x => (match x with RLoc l => code l | _ => fault Control end)
-    (turn_cont q 0 1 0 code ret)).
-  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h K
-    123 [RVal (VIter q 0)] resume M c p T_terms [(V_index 0,V_wide 1)] Lt Beg eq_refl Tail End
-    Source eq_refl eq_refl (map_fetch _ _ _ _ _ Map))
-    as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
-      Returned & Saved & _ & Addr & Stored & Count & Blocks).
-  pose proof (located_at (fst data) (actual i) tau own h 123 [RVal (VIter q 0)] resume K
-    p slot s eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
-  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
-  destruct (nth_error (cells tree) 0) as [node|] eqn:Here.
-  2: { apply nth_error_None in Here. cbn [List.length] in Count. lia. }
-  destruct (range_read i (turn (actual i)) (local_store s) tau own h K M c T_terms _ g p D m
-     (calls (fst data)) (claims (fst data)) slot tag tree 0 node 0 code ret Count Map Low Stored Here At)
-    as (events & ns & Path & _ & _ & _ & _ & Seen).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
-  injection Eq as Site Back. subst back.
-  exists (prefix ++ fs),y,post,out. split;[now rewrite Cut,Parts,app_assoc|].
-  split;[exact (routed_join _ _ _ _ _ Beg Head)|]. split;[exact More|].
-  split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
+  intros * Ready Ow Fit Earlier Prior. intros *.
+  exact (one_dereference i init es z Ready Ow Fit Earlier Prior prefix data site e rest tau own h K
+    M c p g T_terms (V_index 0) (V_wide 1) code ret dest).
 Qed.
 
 Lemma bound_body : forall i init es z,
@@ -344,33 +324,9 @@ Lemma bound_body : forall i init es z,
     memory (space (fst (fst y))) = memory (space (fst (fst entry))).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map.
-  set (p := terms f). set (q := stamped g p).
-  set (code := scale_body (S n) n (at_cell f)). set (ret := scale_ret n (at_cell f)).
-  set (k := fun it => Invoke 134 [RLoc p] (fun last => NativeUnrSource.turns_over 123 125 1 it last code ret)).
-  set (read := NativeUnrSource.turns_over 123 125 1 (RVal (VIter q 0)) (RVal (VIter q 1)) code ret).
-  destruct (range_in_run i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K p k
-    M c T_terms _ g read rho held mem cmd J Cut Beg Tail Here End Source Map I
-    ltac:(eexists;split;reflexivity))
-    as [Done|(pre & [r state] & suffix & saved & site & Length & Start & Path & Back & At & Hdr & Mem & Test)].
-  { now left. }
-  cbn [snd] in Back. subst state.
-  destruct suffix as [|j post].
-  - specialize (Test eq_refl).
-    pose proof (map_row _ _ _ _ _ 0 (V_index 0) (V_wide 1) Map eq_refl) as Hit.
-    change (fetch M (NativeUnrSource.row_at q 0) = Some (VPair (V_index 0) (V_wide 1))) in Hit.
-    assert (Obs : observed_receiver (State M c) read = Some p).
-    { change (match fetch M (NativeUnrSource.row_at q 0) with
-      | Some _ => Some p | None => None end = Some p). now rewrite Hit. }
-    unfold reads_again in Test. rewrite Obs in Test.
-    change (same_place p p && true = false) in Test.
-    rewrite NativeKernelCells.same_place_refl in Test. discriminate.
-  - assert (View : src own saved = State M c).
-    { destruct At as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-    destruct (bound_dereference i init es z Ready Ow Fit Earlier Prior pre r site j post tau own saved K
-      M c f n g dest Length Start Path End View Map)
-      as (before & y & later & out & Cut' & Beg' & Path' & Return & Seen & Headers & Blocks).
-    right. exists before,y,later,out,saved. split;[exact Cut'|]. split;[exact Beg'|]. split;[exact Path'|].
-    split;[exact Return|]. split;[exact Seen|]. exact (conj (eq_trans Headers Hdr) (eq_trans Blocks Mem)).
+  exact (one_body i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K
+    M c (terms f) g T_terms (V_index 0) (V_wide 1) (scale_body (S n) n (at_cell f))
+    (scale_ret n (at_cell f)) rho held mem cmd J Cut Beg Tail Here End Source Map I).
 Qed.
 
 Lemma begin_outgoing : forall R a v, outgoing R = None -> outgoing (begin_cell R a v) = None.
@@ -650,7 +606,8 @@ Definition bound_request i init es z a tau own K f M w :=
         let ret := below_entry a (at_cell f) ty in let J := Caller resume :: K in
         F = scale_stack n negated_return (Caller ret :: J) /\
         fetch L (at_cell a) = Some (VObj C_Builder fields) /\ fetch L ty = Some (type_value w sign) /\
-        NativeKernelLinear.machine_width w /\ negation_reached i init es z n L tau own ret J.
+        NativeKernelLinear.machine_width w /\ negation_reached i init es z n L tau own ret J /\
+        read_negation i init es z n L tau own a (at_cell f) ty w sign resume K.
 
 Lemma bound_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -782,13 +739,17 @@ Proof.
     destruct (product_resumed i init es z Ready Ow Fit Earlier Prior tau own (Caller resume :: K)
       f (S n) L (below_entry a (at_cell f) ty) r b st u rho cmd J held mem ltac:(unfold n;lia)
       (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Posted End Call) as [Done|Resumed];[now left|].
+    pose proof (NativeKernelLinearConstraints.type_machine _ _ Width (Nat.neq_succ_0 _)) as Machine.
+    destruct (negative_in_run i init es z Ready Ow Fit Earlier Prior (S n) L tau own a (at_cell f) ty
+      (S w) sign fields resume K rho held mem cmd J Call Build Ty Machine Resumed) as [Done|ReadBack].
+    { left. now rewrite End in Done. }
     right. exists ((prefix ++ events) ++ gap),now,e,rest,out,final,F.
     split;[exact Length|]. split;[exact Start|]. split;[exact Remaining|]. split;[exact History|].
     exists beforeItem,atItem,later,where_,current.
     split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Here|].
     split;[exact Seen|]. split;[exact Posted|]. exists resume,ty,sign,fields.
     exact (conj eq_refl (conj Build (conj Ty
-      (conj (NativeKernelLinearConstraints.type_machine _ _ Width (Nat.neq_succ_0 _)) Resumed)))).
+      (conj Machine (conj Resumed ReadBack))))).
 Qed.
 
 Definition past_single i init es z a idx tau own K k L f (w : nat) :=
@@ -959,4 +920,66 @@ Proof.
   intros * Update Below Builder Key Index Older Newer.
   destruct (recording_frame _ _ _ _ _ _ _ _ _ Update Below Builder Key) as (_ & _ & Keep & _).
   rewrite Keep by lia. exact Index.
+Qed.
+
+From CppL Require Import NativeUnrTablePathStep NativeUnrTableRegistrationBound NativeUnrTableBuildText.
+From CppL Require NativeUnrTablePathEqualityCall Semantics.
+
+Lemma registered_layout : forall M N T a addr idx b cl v ty key ds limits G r U,
+  a < addr -> addr < idx -> idx < b ->
+  NativeKernelLinear.builder_at M a ds limits G r U ->
+  assign true (new_local M idx []) (variables_at a) v = Some N ->
+  NativeCxxLogic.below (S b) ((b,cl)::N) ->
+  fetch ((b,cl)::N) (at_cell addr) = Some (VObj C_TypedTerm ty) ->
+  NativeUnrTableRegistrationFlow.recorded a addr Leaf (VObj C_TypedTerm ty) key ((b,cl)::N) T ->
+  arranged a T.
+Proof.
+  intros * Early Key Index Model Put Low Read Update.
+  assert (Base : arranged a ((b,cl)::N)).
+  { apply arranged_fresh;[lia|]. eapply arranged_append;[exact Put|].
+    apply arranged_fresh;[lia|]. exact (NativeUnrTablePathEqualityCall.builder_arranged _ _ _ _ _ _ _ Model). }
+  destruct Base as (g & H & cs & Old).
+  destruct (recorded_view _ _ _ _ _ _ _ _ _ _ _ Low Old Read Update) as (_ & (tag & live & Seen) & _).
+  now exists tag,live,cs.
+Qed.
+
+Definition registered_limit i init es z a tau own K M f w :=
+  let n := S (S (S (S f))) in let d := after_negation n in
+  let L := (f,Cell 1 (enc_expression [(0,1%Z)] 0)) :: M in
+  match snd (single_result i M f 0) with
+  | Thrown _ => True
+  | Normal _ => w = 0 \/
+    match serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))] with
+    | Some _ => True
+    | None => exists resume ty sign,
+        fetch L ty = Some (type_value w sign) /\ NativeKernelLinear.machine_width w /\
+        constraint_response i init es z a (S (S d)) (held_sub d negative_terms 0 L) negative_terms
+          (Semantics.min_int w sign) tau own (lower_entry a (at_cell f) ty d)
+          (result_stack d resume (Automatic f :: K))
+    end
+  end.
+
+Lemma registered_in_run : forall i init es z a idx tau own K k M f w dest,
+  calling (snd z) = Some dest -> arranged a M ->
+  past_single i init es z a idx tau own K k M f w ->
+  registered_limit i init es z a tau own K M f w.
+Proof.
+  intros * End Layout (prefix & data & site & e & rest & h & _ & _ & _ & _ & Early & Old & _ & _ &
+    events & y & suffix & out & saved & _ & _ & _ & _ & _ & _ & Later).
+  unfold registered_limit. cbv zeta.
+  destruct (snd (single_result i M f 0));[|exact I].
+  destruct Later as [Zero|Bound];[now left|]. right.
+  destruct Bound as (before & entry & j & tail & st & live & F & _ & _ & _ & _ &
+    pre & u & post & ret & actual_h & _ & _ & _ & _ & _ & _ & resume & ty & sign & fields &
+    _ & _ & TypeAt & Width & _ & Read).
+  unfold read_negation in Read.
+  set (n := S (S (S (S f)))) in *.
+  destruct (serve (actual i) (product_clock (S (S n))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]);
+    [exact I|].
+  destruct Read as (t & keys & _ & _ & _ & Finish).
+  exists resume,ty,sign. split;[exact TypeAt|]. split;[exact Width|].
+  assert (Prior : a < after_negation n) by (unfold after_negation,after_product,product_clock,n;lia).
+  refine (constraint_in_run _ _ _ _ a _ _ _ _ negative_terms 0 tau own _ _ dest End _ _ Finish).
+  - lia.
+  - apply arranged_fresh;[lia|]. apply arranged_fresh;[lia|exact Layout].
 Qed.

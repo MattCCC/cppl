@@ -73,6 +73,26 @@ Definition constrain_resume a q n (done_with : rv -> command) r :=
 
 Definition constrain_after a q n := constrain_resume a q n Return.
 
+Lemma constrain_reads : forall E M n a q rows x arg kind y ret K,
+  let N := factor_memory n y M in
+  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
+  recording E [] (Running (Invoke 459 (argument_code a q arg) ret) K (State M n))
+    (Running (Invoke 463 [RLoc q;RVal (V_wide y)] (constrain_after a q n))
+      (result_stack n ret K) (State N (S (S n)))).
+Proof.
+  intros * Get Arg Wide.
+  refine (seen_passage_join ask_event write_event E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
+  - destruct arg as [v|loc|loc]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
+    all: nested_call; expose_source; eapply (seen_pass_peek ask_event write_event); [exact Get|reflexivity|]; expose_source.
+    2: eapply (seen_pass_load ask_event write_event); [exact Arg|reflexivity|reflexivity|expose_source].
+    all: rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Wide));
+      apply (seen_resting ask_event write_event).
+  - apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_pass_order ask_event write_event). intro digit. cbv beta. binary_arguments. expose_source.
+    eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+    rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Wide)).
+    apply (seen_resting ask_event write_event).
+Qed.
+
 Lemma constrain_start_integer : forall E M n a q rows x arg kind y ret K,
   let N := factor_memory n y M in
   fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
@@ -81,16 +101,7 @@ Lemma constrain_start_integer : forall E M n a q rows x arg kind y ret K,
       (result_stack n ret K) (State N (S (S n)))).
 Proof.
   intros * Get Arg Wide.
-  refine (passage_join E [] _ (Running (Begin (V_wide y) _) _ (State M n)) _ _ _ _).
-  - destruct arg as [v|loc|loc]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
-    all: nested_call; expose_source; eapply pass_peek; [exact Get|reflexivity|]; expose_source.
-    2: eapply pass_load; [exact Arg|reflexivity|reflexivity|expose_source].
-    all: rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Wide));
-      apply resting.
-  - apply pass_begin. expose_source. apply pass_order. intro digit. cbv beta. binary_arguments. expose_source.
-    eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-    rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Wide)).
-    apply resting.
+  exact (recording_cost _ _ _ _ (constrain_reads E M n a q rows x arg kind y ret K Get Arg Wide)).
 Qed.
 
 Lemma constrain_start : forall E M n a q rows x arg y ret K,

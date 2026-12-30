@@ -14,6 +14,9 @@ Print Assumptions NativeUnrTableClientPath.transfers_excluded
   NativeUnrTableClientPath.seen_pass_order
   NativeUnrTableClientPath.seen_pass_control
   NativeUnrTableClientPath.seen_pass_invoke
+  NativeUnrTableClientPath.seen_pass_part
+  NativeUnrTableClientPath.seen_pass_acquire
+  NativeUnrTableClientPath.seen_pass_drop
   NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.passage_source
   NativeUnrTableClientPath.resting

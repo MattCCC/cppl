@@ -108,6 +108,65 @@ Definition pair_error E c rs z := if Z.eqb z 0 then None else serve E c 0 (add_p
 Definition advance_when z n := if Z.eqb z 0 then n else S n.
 Definition store_pair rs (ix : nat) z := if Z.eqb z 0 then rs else rs ++ [(ix,z)].
 
+Definition pair_events E n p rs ix z :=
+  if Z.eqb z 0 then [] else
+  RequestAt n 0 (add_pair rs) ::
+  match serve E n 0 (add_pair rs) with
+  | Some _ => []
+  | None => [ChangeCell true (terms_member (at_cell (S p)))
+      (VVec (RPair (RInt (KU 32)) (RInt (KI 128)))
+        (map (enc_row (KI 128)) rs ++ [VPair (V_index ix) (V_wide z)]))]
+  end.
+
+Lemma finish_changes : forall E M n p q g rs y donor ix z k ret K,
+  let N := building p y M g rs 0 in let F := scale_stack p ret K in
+  fetch N donor = Some (VPair (V_index ix) (V_wide z)) ->
+  fits_index ix -> fits_wide z ->
+  recording E (pair_events E n p rs ix z)
+    (Running (finish_body p q donor k) F (State N n))
+    (match pair_error E n rs z with
+     | Some err => ends ret K (State M (S n)) (Thrown err)
+     | None => Running (k CNext) F
+        (State (building p y M (advance_when z g) (store_pair rs ix z) 0) (advance_when z n))
+     end).
+Proof.
+  intros * Row Fit Wide.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide z) Row eq_refl) as Second.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index ix) Row eq_refl) as FirstKey.
+  expose_source. eapply (seen_pass_load ask_event write_event); [exact Row|reflexivity|reflexivity|].
+  expose_source. eapply (seen_pass_load ask_event write_event); [exact Second|reflexivity|reflexivity|]. expose_source.
+  change (Z.max 128 32) with 128%Z.
+  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
+  change (NativeCxxInteger.convert (KI 128) 0) with 0%Z.
+  unfold pair_events,pair_error,advance_when,store_pair.
+  destruct (Z.eqb z 0); expose_source; [apply (seen_resting ask_event write_event)|].
+  assert (Vector : NativeUnrMarks.table_here kernel_marks division_scope
+    (EMember (EId "constraint" []) "terms") = false) by (vm_compute; reflexivity).
+  rewrite Vector. expose_source.
+  set (t := RPair (RInt (KU 32)) (RInt (KI 128))).
+  pose proof (NativeCxxLogic.fetch_here (S p) g (constraint_value rs 0) [] (factor_memory p y M)) as Root.
+  eapply (seen_pass_load ask_event write_event) with (v:=VVec t (map (enc_row (KI 128)) rs)).
+  { exact (NativeCxxLogic.fetch_member _ _ F_terms _ _ Root eq_refl). }
+  { reflexivity. } { reflexivity. }
+  expose_source. rewrite length_map. refine (seen_pass_acquire ask_event write_event E _ _ _ _ _ _ _).
+  cbn [next]. unfold add_pair. fold t.
+  destruct (serve E n 0 [Append t (S (List.length rs))]) as [err|].
+  - apply (seen_pass_drop ask_event write_event). apply (seen_pass_drop ask_event write_event).
+    refine (seen_crossing ask_event write_event _ _ (Action Unwind) _ _ [] _ _
+      (seen_resting ask_event write_event _ _)); [exact I|intros; reflexivity].
+  - expose_source. eapply (seen_pass_load ask_event write_event); [exact FirstKey|reflexivity|reflexivity|].
+    expose_source. eapply (seen_pass_load ask_event write_event); [exact Second|reflexivity|reflexivity|]. expose_source.
+    rewrite (NativeCxxInteger.convert_in_kind _ _ (index_kind _ Fit)),
+      (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
+    assert (Put : assign true N (terms_member (at_cell (S p)))
+        (VVec t (map (enc_row (KI 128)) rs ++ [VPair (V_index ix) (V_wide z)])) =
+       Some (building p y M (S g) (rs ++ [(ix,z)]) 0)).
+    { unfold building,constraint_value,enc_constraint. cbn [Certificate.terms].
+      rewrite map_app. apply NativeCxxLogic.assign_here. reflexivity. }
+    eapply (seen_pass_write ask_event write_event _ _ _ _ _ _ _ _ _ []); [exact Root|reflexivity|exact Put|].
+    expose_source. apply (seen_resting ask_event write_event).
+Qed.
+
 Lemma finish_step : forall E M n p q g rs y donor ix z k ret K,
   let N := building p y M g rs 0 in let F := scale_stack p ret K in
   fetch N donor = Some (VPair (V_index ix) (V_wide z)) ->
@@ -121,38 +180,10 @@ Lemma finish_step : forall E M n p q g rs y donor ix z k ret K,
      end).
 Proof.
   intros * Row Fit Wide.
-  pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide z) Row eq_refl) as Second.
-  pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index ix) Row eq_refl) as FirstKey.
-  expose_source. eapply pass_load; [exact Row|reflexivity|reflexivity|].
-  expose_source. eapply pass_load; [exact Second|reflexivity|reflexivity|]. expose_source.
-  change (Z.max 128 32) with 128%Z.
-  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
-  change (NativeCxxInteger.convert (KI 128) 0) with 0%Z.
-  unfold pair_cost,pair_error,advance_when,store_pair.
-  destruct (Z.eqb z 0); expose_source; [apply resting|].
-  assert (Vector : NativeUnrMarks.table_here kernel_marks division_scope
-    (EMember (EId "constraint" []) "terms") = false) by (vm_compute; reflexivity).
-  rewrite Vector. expose_source.
-  set (t := RPair (RInt (KU 32)) (RInt (KI 128))).
-  pose proof (NativeCxxLogic.fetch_here (S p) g (constraint_value rs 0) [] (factor_memory p y M)) as Root.
-  eapply pass_load with (v:=VVec t (map (enc_row (KI 128)) rs)).
-  { exact (NativeCxxLogic.fetch_member _ _ F_terms _ _ Root eq_refl). }
-  { reflexivity. } { reflexivity. }
-  expose_source. rewrite length_map. refine (pass_acquire E _ _ _ _ [] _ _).
-  cbn [next]. unfold add_pair. fold t.
-  destruct (serve E n 0 [Append t (S (List.length rs))]) as [err|].
-  - apply pass_drop. apply pass_drop. unwind_call.
-  - expose_source. eapply pass_load; [exact FirstKey|reflexivity|reflexivity|].
-    expose_source. eapply pass_load; [exact Second|reflexivity|reflexivity|]. expose_source.
-    rewrite (NativeCxxInteger.convert_in_kind _ _ (index_kind _ Fit)),
-      (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
-    assert (Put : assign true N (terms_member (at_cell (S p)))
-        (VVec t (map (enc_row (KI 128)) rs ++ [VPair (V_index ix) (V_wide z)])) =
-       Some (building p y M (S g) (rs ++ [(ix,z)]) 0)).
-    { unfold building,constraint_value,enc_constraint. cbn [Certificate.terms].
-      rewrite map_app. apply NativeCxxLogic.assign_here. reflexivity. }
-    eapply pass_write; [exact Root|reflexivity|exact Put|].
-    expose_source. apply resting.
+  pose proof (recording_cost _ _ _ _ (finish_changes E M n p q g rs y donor ix z k ret K Row Fit Wide)) as Run.
+  replace (pair_cost n rs z) with (requests (pair_events E n p rs ix z)); [exact Run|].
+  unfold pair_cost,pair_events. destruct (Z.eqb z 0); [reflexivity|].
+  destruct (serve E n 0 (add_pair rs)); reflexivity.
 Qed.
 
 Definition constraint_reply (ok : bool) v :=

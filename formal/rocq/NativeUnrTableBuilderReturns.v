@@ -807,7 +807,8 @@ Definition after_registration i init es z a :=
           (pending_expression i init es z \/
            past_single i init es z a idx tau own J
              (with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
-               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d w)
+               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d w /\
+           registered_limit i init es z a tau own J L d w)
       | Thrown _ => L = M'
       end).
 
@@ -897,7 +898,11 @@ Proof.
          exists fs,y,post,out1,tau1,saved,T,d,answer.
          split;[exact Back|]. split;[exact Steps|]. split;[exact Post|]. split;[exact ReturnAt|].
          split;[exact Save|]. split;[exact EndAt|]. split;[exact Time|]. split;[exact Update|].
-         destruct answer;[exact (conj Changed Later)|exact Changed]. }
+         destruct answer;[|exact Changed]. split;[exact Changed|].
+         destruct Later as [Pending|Single];[now left|]. right. split;[exact Single|].
+         refine (registered_in_run i init es z a (S c) tau1 held F next T d w p End _ Single).
+         exact (registered_layout _ _ _ a f (S c) loc _ _ _ _ _ _ _ _ _
+           Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update). }
     rewrite app_nil_r in Parts. rewrite Parts in Cut. rewrite <- Cut in Read.
     assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p).
     { intros x Run. inversion Run;subst;exact End. }

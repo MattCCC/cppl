@@ -14,8 +14,10 @@ Print Assumptions NativeUnrTableRegistrationConstrain.machine_observed
   NativeUnrTableRegistrationConstrain.recorded_pop
   NativeUnrTableRegistrationConstrain.recorded_leave
   NativeUnrTableRegistrationConstrain.recorded_return
+  NativeUnrTableRegistrationConstrain.modulus_observed
   NativeUnrTableRegistrationConstrain.modulus_passage
   NativeUnrTableRegistrationConstrain.divide_modulus
+  NativeUnrTableRegistrationConstrain.minimum_observed
   NativeUnrTableRegistrationConstrain.minimum_passage
   NativeUnrTableRegistrationConstrain.maximum_passage
   NativeUnrTableRegistrationConstrain.multiply_width

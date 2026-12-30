@@ -257,6 +257,41 @@ Proof.
   - intros. reflexivity.
 Qed.
 
+Lemma seen_pass_part : forall E p st cl k K s rs z,
+  lookup (root p) (memory s) = Some cl -> current p cl = true ->
+  following E rs (Running (k (extend (generation cl) p st)) K s) z ->
+  following E rs (Running (Part p st k) K s) z.
+Proof.
+  intros * Get Valid Tail. refine (seen_crossing _ _ (Action Access) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros; exact (conj I eq_refl)].
+  - intros. cbn [step NativeUnrMachine.perform]. now rewrite Get,Valid.
+Qed.
+
+Lemma seen_pass_acquire : forall E ds k K s rs z,
+   (match serve E (next s) 0 ds with
+    | Some e => following E rs (Unwound e K (tick s)) z
+    | None => following E rs (Running k K (tick s)) z
+    end) ->
+   following E (asking (next s) 0 ds ++ rs) (Running (Acquire ds k) K s) z.
+Proof.
+  intros * Run.
+  destruct (serve E (next s) 0 ds) as [ex|] eqn:Serve;
+    refine (seen_crossing _ _ (RequestAt (next s) 0 ds) _ _ _ _ _ Run);
+    [split; [reflexivity|intros; exact (conj I eq_refl)]| |split; [reflexivity|intros; exact (conj I eq_refl)]|].
+  all: intros u pick; cbn [step NativeUnrMachine.perform];
+    change (serve (NativeCxxOrderBridge.turning E u) (next s) 0 ds) with (serve E (next s) 0 ds);
+    now rewrite Serve.
+Qed.
+
+Lemma seen_pass_drop : forall E a cl M n e K rs z,
+  following E rs (Unwound e K (State M n)) z ->
+  following E rs (Unwound e (Automatic a :: K) (State ((a,cl)::M) n)) z.
+Proof.
+  intros * Tail. refine (seen_crossing _ _ (EndCell a) _ _ _ _ _ Tail).
+  - exact I.
+  - intros. cbn [step NativeUnrMachine.unwind release memory next]. now rewrite Nat.eqb_refl.
+Qed.
+
 End Effects.
 
 Definition passage_in E rs x z := forall u, exists es,
@@ -645,11 +680,7 @@ Lemma pass_part : forall E p st cl k K s rs z,
   lookup (root p) (memory s) = Some cl -> current p cl = true ->
   passage_in E rs (Running (k (extend (generation cl) p st)) K s) z ->
   passage_in E rs (Running (Part p st k) K s) z.
-Proof.
-  intros * Get Valid Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
-  - split; [reflexivity|intros; exact (conj I eq_refl)].
-  - intros. cbn [step NativeUnrMachine.perform]. now rewrite Get,Valid.
-Qed.
+Proof. exact (@seen_pass_part request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_acquire : forall E ds k K s rs z,
    (match serve E (next s) 0 ds with
@@ -657,15 +688,7 @@ Lemma pass_acquire : forall E ds k K s rs z,
     | None => passage_in E rs (Running k K (tick s)) z
     end) ->
    passage_in E ((next s,0,ds)::rs) (Running (Acquire ds k) K s) z.
-Proof.
-  intros * Run.
-  destruct (serve E (next s) 0 ds) as [ex|] eqn:Serve;
-    refine (crossing _ _ (RequestAt (next s) 0 ds) _ _ _ _ _ Run);
-    [split; [reflexivity|intros; exact (conj I eq_refl)]| |split; [reflexivity|intros; exact (conj I eq_refl)]|].
-  all: intros u pick; cbn [step NativeUnrMachine.perform];
-    change (serve (NativeCxxOrderBridge.turning E u) (next s) 0 ds) with (serve E (next s) 0 ds);
-    now rewrite Serve.
-Qed.
+Proof. exact (@seen_pass_acquire request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_inside_load : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> NativeCxxValue.path p <> [] ->
@@ -682,11 +705,7 @@ Qed.
 Lemma pass_drop : forall E a cl M n e K rs z,
   passage_in E rs (Unwound e K (State M n)) z ->
   passage_in E rs (Unwound e (Automatic a :: K) (State ((a,cl)::M) n)) z.
-Proof.
-  intros * Tail. refine (crossing _ _ (EndCell a) _ _ _ _ _ Tail).
-  - exact I.
-  - intros. cbn [step NativeUnrMachine.unwind release memory next]. now rewrite Nat.eqb_refl.
-Qed.
+Proof. exact (@seen_pass_drop request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Definition completed_path_in E x := exists rs u r,
   passage_in E rs x (Stopped (NativeUnrTableStack.returned u r)).

@@ -4,6 +4,8 @@ Print Assumptions NativeUnrTablePathConvertScope.conversion_site
   NativeUnrTablePathConvertScope.indexed_level
   NativeUnrTablePathConvertScope.opens_conversion_exact
   NativeUnrTablePathConvertScope.opens_conversion
+  NativeUnrTablePathConvertScope.arguments_observed_each
+  NativeUnrTablePathConvertScope.arguments_observed
   NativeUnrTablePathConvertScope.argument_reads
   NativeUnrTablePathConvertScope.arguments_in_order
   NativeUnrTablePathConvertScope.load_element
