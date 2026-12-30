@@ -43,7 +43,10 @@ if [ -n "$foreign" ]; then
 fi
 
 # 2. The built tool defines the kernel's check and the resource checker's, and
-#    no symbol of any other CPPL component but the digest.
+#    no symbol of any other CPPL component but the digest. The digest's own
+#    are named one by one: its types, its round constants, the processor's
+#    SHA-256 instructions where it uses them, and the switch its test turns
+#    them off with (digest.hpp).
 symbols=$(nm -C --defined-only "$RECHECK")
 if grep -Eq 'cppl::kernel::(apply_family|expand_membership|lowering::open_membership|define_recursive)\(' <<< "$symbols"; then
     echo "the rechecker links the derived definition builder" >&2
@@ -58,7 +61,7 @@ if ! grep -q 'cppl::resource::check(' <<< "$symbols"; then
     exit 1
 fi
 others=$(grep -E 'cppl::' <<< "$symbols" |
-    grep -vE 'cppl::(kernel|resource|artifact)::|cppl::source::(Digest::|Hasher::|hash_bytes\(|\(anonymous namespace\)::(kRoundConstants|rotate_right\())' ||
+    grep -vE 'cppl::(kernel|resource|artifact)::|cppl::source::(Digest::|Hasher::|hash_bytes\(|detail::compress_portably\(|\(anonymous namespace\)::(kRoundConstants|rotate_right\(|portable_only\(|has_sha256_instructions\(|compress_with_instructions\())' ||
     true)
 if [ -n "$others" ]; then
     echo "the rechecker links CPPL components other than the kernel, the resource checker and the formats:" >&2

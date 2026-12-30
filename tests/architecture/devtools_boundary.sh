@@ -10,7 +10,10 @@ for tool in "$@"; do
         echo "'$tool' does not link the developer tools' library" >&2
         exit 1
     fi
-    others=$(grep -oE 'cppl::[a-z_]+::[A-Za-z_]+' <<< "$symbols" | sort -u |
+    # The digest comes with the switch its test turns the processor's SHA-256
+    # instructions off with (digest.hpp); nothing else of `source::detail` does.
+    others=$(grep -vE 'cppl::source::detail::compress_portably\(' <<< "$symbols" |
+        grep -oE 'cppl::[a-z_]+::[A-Za-z_]+' | sort -u |
         grep -vE '^cppl::(devtools|json)::|^cppl::source::(Digest|Hasher|hash_bytes)$' || true)
     if [ -n "$others" ]; then
         echo "'$tool' links components of the compiler:" >&2
