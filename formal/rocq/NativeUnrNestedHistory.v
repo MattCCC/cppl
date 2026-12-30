@@ -7,7 +7,8 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeKernelObjects NativeKernelEncoding NativeKernelProgram KernelEntry NativeObligations
   NativeKernelReachedTokens NativeKernelCallPoints NativeKernelLent NativeKernelLentCalls
   NativeKernelLentDefine NativeKernelLentCallers NativeUnrLentMachine NativeUnrRevisionHistory
-  NativeUnrContextPlace NativeUnrLocation NativeKernelCapabilityMembers NativeUnrStaleAcceptance.
+  NativeUnrContextPlace NativeUnrLocation NativeKernelCapabilityMembers NativeUnrStaleAcceptance
+  NativeUnrRepeatedPublication.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -104,15 +105,8 @@ Proof.
   { intro L. apply commit_in_place; try assumption.
     unfold is_loan in L. unfold define_result in W. now rewrite L in W. }
   split; [exact Kept|].
-  assert (Read : exists d h token, fetch (memory t) (reached_by x g) =
-    Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\ denoted x d).
-  { destruct (lent_or_plain beyond x g f Name) as [L|(Eq & -> & Plain)].
-    - destruct (Kept L) as (M & B & d & k & _ & D & _ & _ & _ & _ & F & _).
-      exists d, (renewed beyond f), k. exact (conj F D).
-    - assert (g = None) by (unfold reached_by, context_place in Eq; congruence). subst g.
-      destruct (direct_install x t H W) as (d & k & h & M & D & _ & _ & _ & F & _).
-      exists d, h, k. exact (conj F D). }
-  destruct Read as (d & h & token & F & D). specialize (Fresh h d token F).
+  destruct (installed_reply _ _ _ _ _ H Name W) as (d & token & h & M & D & _ & _ & _ & F & _).
+  specialize (Fresh h d token F).
   exists d, h, token. split; [exact F|]. split; [exact D|]. split; [exact Fresh|].
   intros old p v r valid. exact (prior_acceptance_refused _ _ _ old p v r valid Fresh).
 Qed.
@@ -136,7 +130,8 @@ Theorem nested_definition : forall beyond x g f N global layout T functions outs
   reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
   exists reply t, outside k define_point bs e (store_before x) = Some reply /\
     ends_on reply t /\ define_result beyond x g f reply /\ revision_exit x g t /\
-    (reply = Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) -> issued beyond x g f t).
+    (reply = Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) ->
+      issued beyond x g f t /\ publication_history x g t).
 Proof.
   intros beyond x g f N global layout T functions outside above i args d s k e o u
     Past Route External Free R A run bs Call Done End H Name.
@@ -158,5 +153,6 @@ Proof.
     unfold lent_kernel. rewrite (plain_define_is x _ beyond e H). exact Answer. }
   destruct (reply_at_depth beyond x g f k e reply t Rx H Name Actual Ended) as [W History].
   split; [exact W|]. split; [exact History|]. intros ->.
-  exact (commit_issued _ _ _ _ _ Past H Name History W).
+  split; [exact (commit_issued _ _ _ _ _ Past H Name History W)|].
+  exact (installed_history _ _ _ _ Rx H (installed_reply _ _ _ _ _ H Name W) History).
 Qed.

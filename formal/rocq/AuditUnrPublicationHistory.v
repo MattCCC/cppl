@@ -8,6 +8,7 @@ Print Assumptions NativeUnrPublicationHistory.claim_shape
   NativeUnrPublicationHistory.fresh_at_location
   NativeUnrPublicationHistory.fresh_before_check
   NativeUnrPublicationHistory.only_publication
+  NativeUnrPublicationHistory.matching_reads
   NativeUnrPublicationHistory.matching_member_reads
   NativeUnrPublicationHistory.first_at_location
   NativeUnrPublicationHistory.first_publication

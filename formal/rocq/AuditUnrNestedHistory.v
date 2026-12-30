@@ -1,5 +1,16 @@
-From CppL Require NativeUnrNestedHistory.
-Print Assumptions NativeUnrNestedHistory.nested_answer
+From CppL Require NativeUnrRepeatedPublication NativeUnrNestedHistory.
+Print Assumptions NativeUnrRepeatedPublication.context_bound
+  NativeUnrRepeatedPublication.nested_context
+  NativeUnrRepeatedPublication.installed_unique
+  NativeUnrRepeatedPublication.linked_read
+  NativeUnrRepeatedPublication.linked_members
+  NativeUnrRepeatedPublication.payload_context
+  NativeUnrRepeatedPublication.link_more
+  NativeUnrRepeatedPublication.subsequent_checks
+  NativeUnrRepeatedPublication.installed_history
+  NativeUnrRepeatedPublication.repeated_publication
+  NativeUnrRepeatedPublication.matching_history_reads
+  NativeUnrNestedHistory.nested_answer
   NativeUnrNestedHistory.reply_at_depth
   NativeUnrNestedHistory.commit_issued
   NativeUnrNestedHistory.nested_definition.

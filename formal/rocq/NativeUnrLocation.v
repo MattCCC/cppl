@@ -73,22 +73,13 @@ Proof.
     rewrite Put, NativeCxxFrames.update_update, End. reflexivity.
 Qed.
 
-(* On a refusal or exception the original name and receiver still
-   work. Keep the exact result for both routes, including the moved
-   argument and the allocation request that caused an exception. *)
-Theorem define_exit : forall beyond x g f es o t, past_names kernel_names beyond ->
-  lendable x g f -> f <> F_revision ->
-  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped o) -> ends_on o t ->
-  define_result beyond x g f o /\
-  (match o with Raised _ e => caused (host x) es e | _ => True end) /\
+Lemma reply_effect : forall beyond x g f o t,
+  lendable x g f -> f <> F_revision -> define_result beyond x g f o -> ends_on o t ->
   ((o = Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) /\ installed x g f t) \/
    (o <> Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) /\
     fetch (memory t) (reached_by x g) = Some (under f (context_before x)))).
 Proof.
-  intros beyond x g f es o t Past H Name Steps End.
-  destruct (define_every_place beyond x g f Past H Name) as (out & W & _ & Run).
-  destruct (leads_ends _ _ _ _ _ _ Run _ _ Steps) as [-> Paid].
-  split; [exact W|]. split; [exact Paid|].
+  intros beyond x g f out t H Name W End.
   destruct (lent_or_plain beyond x g f Name) as [L|(P & -> & Plain)].
   - unfold define_result in W. unfold is_loan in L. rewrite L in W.
     destruct out as [u r|u e| |]; try contradiction; cbn [ends_on] in End; subst u.
@@ -105,4 +96,33 @@ Proof.
       * left. split; [reflexivity|exact (direct_install x t H Well)].
       * right. split; [discriminate|exact F].
     + right. split; [discriminate|exact (proj2 (proj2 (proj2 (proj2 W))))].
+Qed.
+
+Lemma installed_reply : forall beyond x g f t,
+  lendable x g f -> f <> F_revision ->
+  define_result beyond x g f (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit))) ->
+  installed x g f t.
+Proof.
+  intros beyond x g f t H Name W.
+  destruct (reply_effect _ _ _ _ _ t H Name W eq_refl) as [[_ Write]|[Bad _]];
+    [exact Write|now destruct (Bad eq_refl)].
+Qed.
+
+(* On a refusal or exception the original name and receiver still
+   work. Keep the exact result for both routes, including the moved
+   argument and the allocation request that caused an exception. *)
+Theorem define_exit : forall beyond x g f es o t, past_names kernel_names beyond ->
+  lendable x g f -> f <> F_revision ->
+  runs (host x) kernel_enter kernel_open (define_start beyond x g) es (Stopped o) -> ends_on o t ->
+  define_result beyond x g f o /\
+  (match o with Raised _ e => caused (host x) es e | _ => True end) /\
+  ((o = Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) /\ installed x g f t) \/
+   (o <> Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) /\
+    fetch (memory t) (reached_by x g) = Some (under f (context_before x)))).
+Proof.
+  intros beyond x g f es o t Past H Name Steps End.
+  destruct (define_every_place beyond x g f Past H Name) as (out & W & _ & Run).
+  destruct (leads_ends _ _ _ _ _ _ Run _ _ Steps) as [-> Paid].
+  split; [exact W|]. split; [exact Paid|].
+  exact (reply_effect _ _ _ _ _ _ H Name W End).
 Qed.

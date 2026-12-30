@@ -5,6 +5,8 @@ Print Assumptions NativeUnrLentGaps.prepare_check
   NativeUnrLocation.handed_memory
   NativeUnrLocation.generation_only
   NativeUnrLocation.direct_install
+  NativeUnrLocation.reply_effect
+  NativeUnrLocation.installed_reply
   NativeUnrLocation.define_exit
   NativeUnrLentPublication.publication_admitted
   NativeUnrLentPublication.lent_reference

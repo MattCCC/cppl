@@ -86,8 +86,7 @@ Lemma successful_write : forall beyond x g f es t,
   installed x g f t.
 Proof.
   intros beyond x g f es t Past H Name Steps.
-  destruct (proj2 (proj2 (define_exit _ _ _ _ _ _ t Past H Name Steps eq_refl)))
-    as [[_ Write]|[Bad _]]; [exact Write|now destruct (Bad eq_refl)].
+  exact (installed_reply _ _ _ _ _ H Name (proj1 (define_exit _ _ _ _ _ _ t Past H Name Steps eq_refl))).
 Qed.
 
 Lemma fresh_at_location : forall beyond x g f es c h,
@@ -164,6 +163,39 @@ Definition reads_publication E t a v :=
 (* The caller can test any retained handle against the new Context.
    Whenever the source test returns true the source accessor succeeds
    and reads exactly the published proposition. *)
+Lemma matching_reads : forall u E a g p token valid b j ds r,
+  reached u ->
+  (claim (acceptance_object p token valid) = Some (p,r) -> proposition_object p) ->
+  lookup a (memory u) = Some (Cell g (acceptance_object p token valid)) ->
+  lookup b (memory u) = Some (Cell j (enc_context ds r)) ->
+  exists z ok, comes E kernel_enter kernel_open
+    (member_start u (acceptance_member "Acceptance::matches_context" 0)
+      [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
+    memory z = memory u /\ next u <= next z /\ (ok = true ->
+      claim (acceptance_object p token valid) = Some (p,r) /\ reads_publication E z a p).
+Proof.
+  intros u E a g p token valid b j ds r R Object L Ctx.
+  pose proof (reached_cells_below _ R) as B.
+  destruct (matches_context_spec (choosing_as E) _ _ _ _ _ _ _ _ _ _ _ L Ctx B)
+    as ([z res|z e| |] & [d Run] & Post); try contradiction.
+  destruct Post as (-> & Same & Le).
+  replace (State (memory u) (next u)) with u in Run by (destruct u; reflexivity).
+  exists z, (valid && same_revision token r). split; [exact (call_runs E _ _ _ _ _ (Run d (le_n d)))|].
+  split; [exact Same|]. split; [exact Le|]. intro Yes.
+  apply andb_true_iff in Yes as [-> Eq]. apply same_revision_iff in Eq. subst token.
+  pose proof (claim_acceptance p r true) as C. split; [exact C|].
+  pose proof (Object C) as Pr.
+  rewrite <- Same in L. assert (Bz : below (next z) (memory z)).
+  { rewrite Same. intros i c F. exact (Nat.lt_le_trans _ _ _ (B _ _ F) Le). }
+  destruct (proposition_spec (choosing_as E) _ _ _ _ _ _ _ L Bz Pr)
+    as ([y x|y e| |] & [m Get] & Good); try contradiction.
+  - destruct Good as (_ & -> & Read & M & Time).
+    replace (State (memory z) (next z)) with z in Get by (destruct z; reflexivity).
+    exists y. split; [exact (call_runs E _ _ _ _ _ (Get m (le_n m)))|].
+    split; [exact M|]. split; [exact Time|]. now rewrite M.
+  - discriminate (proj1 Good).
+Qed.
+
 Theorem matching_member_reads : forall t cap v r u E a g p token valid b j ds,
   unique_origin t cap v r -> proposition_object v -> member_history (born cap t) u ->
   lookup a (memory u) = Some (Cell g (acceptance_object p token valid)) ->
@@ -175,24 +207,12 @@ Theorem matching_member_reads : forall t cap v r u E a g p token valid b j ds,
 Proof.
   intros t cap v r u E a g p token valid b j ds Unique Pr Hist L Ctx.
   destruct (Unique _ Hist) as (R & _ & Orig).
-  pose proof (reached_cells_below _ R) as B.
-  destruct (matches_context_spec (choosing_as E) _ _ _ _ _ _ _ _ _ _ _ L Ctx B)
-    as ([z res|z e| |] & [d Run] & Post); try contradiction.
-  destruct Post as (-> & Same & Le).
-  replace (State (memory u) (next u)) with u in Run by (destruct u; reflexivity).
-  exists z, (valid && same_revision token r). split; [exact (call_runs E _ _ _ _ _ (Run d (le_n d)))|].
-  split; [exact Same|]. split; [exact Le|]. intro Yes.
-  apply andb_true_iff in Yes as [-> Eq]. apply same_revision_iff in Eq. subst token.
-  destruct (Orig _ _ p L (claim_acceptance p r true)) as [_ ->].
-  rewrite <- Same in L. assert (Bz : below (next z) (memory z)).
-  { rewrite Same. intros i c F. exact (Nat.lt_le_trans _ _ _ (B _ _ F) Le). }
-  destruct (proposition_spec (choosing_as E) _ _ _ _ _ _ _ L Bz Pr)
-    as ([y x|y e| |] & [m Get] & Good); try contradiction.
-  - destruct Good as (_ & -> & Read & M & Time).
-    replace (State (memory z) (next z)) with z in Get by (destruct z; reflexivity).
-    exists y. split; [exact (call_runs E _ _ _ _ _ (Get m (le_n m)))|].
-    split; [exact M|]. split; [exact Time|]. now rewrite M.
-  - discriminate (proj1 Good).
+  assert (Same : claim (acceptance_object p token valid) = Some (p,r) -> p = v).
+  { intro C. exact (proj2 (Orig _ _ p L C)). }
+  destruct (matching_reads _ E _ _ _ _ _ _ _ _ r R
+    (fun C => eq_ind_r proposition_object Pr (Same C)) L Ctx) as (z & ok & Run & M & Time & Read).
+  exists z, ok. split; [exact Run|]. split; [exact M|]. split; [exact Time|].
+  intro Yes. destruct (Read Yes) as [C Get]. now rewrite <- (Same C).
 Qed.
 
 Theorem first_at_location : forall beyond x g f es c h fs t r v,
