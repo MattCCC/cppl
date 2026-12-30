@@ -983,7 +983,7 @@ Proof.
           r b site u tau cmd K own h j tail eq_refl Current Path (framed_site i init es a) Find) as [Done|Miss];[now left|].
         destruct (registration_with i init es z a Ready Ow Fit Earlier Prior
           r b site u tau cmd K own h eq_refl Current Path Call (framed_site i init es a)
-          (cache_selection_with i init es z s a (registered_cache i init es z a s))
+          (cache_selection_by (single_caller i init es z s a) i init es z s a (registered_cache i init es z a s))
           (selection_registered i init es z a Ready Ow Fit Earlier Prior tau own h cmd K Current Path) Miss) as [Done|Later];[now left|right;now right]. }
     destruct Remaining as [Done|Later];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
     exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
