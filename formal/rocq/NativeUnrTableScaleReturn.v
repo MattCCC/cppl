@@ -369,6 +369,52 @@ Proof.
   split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
 Qed.
 
+Lemma table_cursor : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c p g ps slot tag t index id k rho held mem cmd J,
+  let q := stamped g p in
+  let op := Invoke id [row_iter q index] k in
+  let first := at_host i tau own h op K in let x := (data,(A.outside false site first,0)) in
+  let run := k (iterator_reply id q index) in let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running op K (State M c)) ->
+  map_at T_terms (enc_terms ps) g (State M c) p -> addresses (fst data) p = Some slot ->
+  table_in (memory (space (fst data))) slot tag t -> rows t = enc_terms ps ->
+  index < List.length (enc_terms ps) -> (id = 123%positive \/ id = 125%positive) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre R suffix out,
+    let start := at_host i tau own h run K in let y := (R,(A.outside false out start,0)) in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i start (tau,Running run K (State M c)) /\
+    headers (fst R) = headers (fst data) /\ memory (space (fst R)) = memory (space (fst data)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Addr Stored Rows Valid Id.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
+  destruct post as [|e post].
+  - assert (Eq : x = z) by now inversion Tail.
+    assert (Same : Some dest = Some first).
+    { rewrite <- End,<- Eq. unfold x,first,op. destruct Id as [->| ->];reflexivity. }
+    unfold dest,first in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
+    left. left. left. rewrite <- Eq. unfold local_attachment,op. rewrite View. intros.
+    assert (Arg : iterator_arg id p q index = row_iter q index) by (destruct Id as [->| ->];reflexivity).
+    rewrite <- Arg.
+    refine (AtCursor _ _ _ _ T_terms (enc_terms ps) g (table_location p) id t slot tag k p index
+      Addr _ eq_refl _ _ Stored Valid _).
+    + destruct Id;[now left|right;now right].
+    + rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
+    + destruct Map as (o & Look & _ & Found). exists o. split;[exact Look|]. split;[now left|exact Found].
+    + destruct Id as [->| ->];discriminate.
+  - destruct (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e post tau own h K M c
+      p g T_terms (enc_terms ps) index id k dest Cut Beg Tail End View Map Valid Id)
+      as (fs & [r node] & suffix & out & Split & Before & Keep & Call & Live & Headers & Blocks).
+    cbn [snd] in Call. subst node.
+    right. exists (prefix ++ fs),r,suffix,out.
+    split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Before)|].
+    split;[exact Keep|]. split;[exact Live|].
+    exact (conj Headers Blocks).
+Qed.
+
 Lemma terms_cursor : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -388,32 +434,14 @@ Lemma terms_cursor : forall i init es z,
     client_at i start (tau,Running run K (State M c)) /\
     (forall f rows, stored_terms (fst data) f rows -> stored_terms (fst R) f rows).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Source Valid Id.
-  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
-  destruct post as [|e post].
-  - assert (Eq : x = z) by now inversion Tail.
-    assert (Same : Some dest = Some first).
-    { rewrite <- End,<- Eq. unfold x,first,op. destruct Id as [->| ->];reflexivity. }
-    unfold dest,first in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
-    left. left. left. rewrite <- Eq. unfold local_attachment,op. rewrite View. intros.
-    destruct Source as (slot & tag & t & Addr & Stored & Rows).
-    assert (Arg : iterator_arg id p q index = row_iter q index) by (destruct Id as [->| ->];reflexivity).
-    rewrite <- Arg.
-    refine (AtCursor _ _ _ _ T_terms (enc_terms ps) g p id t slot tag k p index
-      Addr _ eq_refl _ Map Stored Valid _).
-    + destruct Id;[now left|right;now right].
-    + rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
-    + destruct Id as [->| ->];discriminate.
-  - destruct (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e post tau own h K M c
-      p g T_terms (enc_terms ps) index id k dest Cut Beg Tail End View Map Valid Id)
-      as (fs & [r node] & suffix & out & Split & Before & Keep & Call & Live & Headers & Blocks).
-    cbn [snd] in Call. subst node.
-    right. exists (prefix ++ fs),r,suffix,out.
-    split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Before)|].
-    split;[exact Keep|]. split;[exact Live|].
-    intros f rows (slot & tag & t & Addr & Stored & Rows).
-    cbn [fst] in Headers,Blocks.
-    exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map (loc & stamp & tree & Find & Live & Read) Valid Id.
+  destruct (table_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c p g ps
+    loc stamp tree index id k rho held mem cmd J Cut Beg Tail End At Map Find Live Read Valid Id)
+    as [Done|(before & r & after & current & Split & Before & Keep & Seen & Headers & Blocks)];[now left|].
+  right. exists before,r,after,current.
+  split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Seen|].
+  intros f rows (slot & tag & t & Addr & Stored & Rows).
+  exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
 Qed.
 
 Lemma one_advance : forall i init es z,

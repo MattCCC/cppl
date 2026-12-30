@@ -190,8 +190,7 @@ Definition lower_start d :=
   let f := S (S (S (S d))) in let q := difference_at d in
   one_begin (terms_member q) (finish_body f q) (finish_ret f q).
 
-Lemma constrain_scan : forall E P n a q ix v x y ret K g,
-  let ps := [(ix,v)] in
+Lemma constrain_scan_rows : forall E P n a q ps x y ret K g,
   let j := S (S n) in let c := S (S j) in
   let L := building j y (factor_memory n y P) 0 [] 0 in
   let F := scale_stack j (constrain_after a q n) (result_stack n ret K) in
@@ -199,7 +198,7 @@ Lemma constrain_scan : forall E P n a q ix v x y ret K g,
   fetch (factor_memory n y P) q = Some (enc_expression ps x) ->
   map_at T_terms (enc_terms ps) g (State L c) (terms_member q) ->
   recording E [] (Running (Invoke 459 (argument_code a q (RVal (V_wide y))) ret) K (State P n))
-    (Running (one_begin (terms_member q) (finish_body j q) (finish_ret j q)) F (State L c)).
+    (Running (scan_begin (terms_member q) (List.length (enc_terms ps)) (finish_body j q) (finish_ret j q)) F (State L c)).
 Proof.
   intros * Read Safe Here Map.
   refine (seen_passage_join ask_event write_event E [] _ _ [] _
@@ -214,14 +213,30 @@ Proof.
     [exact (map_fetch _ _ _ _ _ Map)|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
 Qed.
 
-Lemma lower_scan : forall E M d a p ty w s ix v x ret K fields,
-  let ps := [(ix,v)] in let q := difference_at d in
+Lemma constrain_scan : forall E P n a q ix v x y ret K g,
+  let ps := [(ix,v)] in
+  let j := S (S n) in let c := S (S j) in
+  let L := building j y (factor_memory n y P) 0 [] 0 in
+  let F := scale_stack j (constrain_after a q n) (result_stack n ret K) in
+  fetch P q = Some (enc_expression ps x) -> fits_wide y ->
+  fetch (factor_memory n y P) q = Some (enc_expression ps x) ->
+  map_at T_terms (enc_terms ps) g (State L c) (terms_member q) ->
+  recording E [] (Running (Invoke 459 (argument_code a q (RVal (V_wide y))) ret) K (State P n))
+    (Running (one_begin (terms_member q) (finish_body j q) (finish_ret j q)) F (State L c)).
+Proof. intros. exact (constrain_scan_rows E P n a q ps x y ret K g H H0 H1 H2). Qed.
+
+Definition lower_start_for d ps :=
+  let f := S (S (S (S d))) in let q := difference_at d in
+  scan_begin (terms_member q) (List.length (enc_terms ps)) (finish_body f q) (finish_ret f q).
+
+Lemma lower_scan_rows : forall E M d a p ty w s ps x ret K fields,
+  let q := difference_at d in
   let L := lower_memory M d w s ps x in let F := lower_stack a p ty d ret K in
   let c := S (S (S (S (S (S d))))) in
   NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
   recording E [] (Running (below_entry a p ty (successful ps x)) (Caller ret::K) (State M d))
-    (Running (lower_start d) F (State L c)) /\
+    (Running (lower_start_for d ps) F (State L c)) /\
   map_at T_terms (enc_terms ps) 0 (State L c) (terms_member q).
 Proof.
   intros * Low Get Ty Width.
@@ -246,9 +261,20 @@ Proof.
   split;[|exact Map].
   refine (seen_passage_join ask_event write_event E [] _ _ [] _
     (lower_reads E M d a p ty w s ps x ret K fields Low Get Ty Width) _).
-  exact (constrain_scan E P n a q ix v x y (lower_entry a p ty d) (result_stack d ret K)
+  exact (constrain_scan_rows E P n a q ps x y (lower_entry a p ty d) (result_stack d ret K)
     0 Read Safe Here Map).
 Qed.
+
+Lemma lower_scan : forall E M d a p ty w s ix v x ret K fields,
+  let ps := [(ix,v)] in let q := difference_at d in
+  let L := lower_memory M d w s ps x in let F := lower_stack a p ty d ret K in
+  let c := S (S (S (S (S (S d))))) in
+  NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  recording E [] (Running (below_entry a p ty (successful ps x)) (Caller ret::K) (State M d))
+    (Running (lower_start d) F (State L c)) /\
+  map_at T_terms (enc_terms ps) 0 (State L c) (terms_member q).
+Proof. intros. exact (lower_scan_rows E M d a p ty w s ps x ret K fields H H0 H1 H2). Qed.
 
 (* A returned expression lends the tree that was physically moved out of
    its source. Its first reader can be inside an expected payload. *)
@@ -313,11 +339,27 @@ Definition lower_read i init es z M d a p ty w s ix v x tau own ret K t R :=
     addresses (fst (fst y)) (terms_member (difference_at d)) = Some slot /\
     table_in (memory (space (fst (fst y)))) slot 0 t /\ keeps_terms M R (fst (fst y)).
 
-Lemma lower_in_run : forall i init es z,
+Definition lower_item_for d more :=
+  let f := S (S (S (S d))) in let q := difference_at d in
+  scan_item (terms_member q) 0 (List.length (enc_terms more)) (finish_body f q) (finish_ret f q).
+
+Definition lower_read_from i init es z M d a p ty w s ix v more x tau own ret K t R :=
+  let F := lower_stack a p ty d ret K in
+  let L := lower_memory M d w s ((ix,v)::more) x in
+  let c := S (S (S (S (S (S d))))) in
+  exists pre y suffix site h slot,
+    let start := at_host i tau own h (lower_item_for d more) F in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false site start,0) /\
+    client_at i start (tau,Running (lower_item_for d more) F (State L c)) /\
+    addresses (fst (fst y)) (terms_member (difference_at d)) = Some slot /\
+    table_in (memory (space (fst (fst y)))) slot 0 t /\ keeps_terms M R (fst (fst y)).
+
+Lemma lower_rows_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix D pending site post tau own h M d a p ty w s ix v x ret K t rho held mem cmd J,
-  let ps := [(ix,v)] in let code := below_entry a p ty (successful ps x) in
+  forall prefix D pending site post tau own h M d a p ty w s ix v more x ret K t rho held mem cmd J,
+  let ps := ((ix,v)::more) in let code := below_entry a p ty (successful ps x) in
   let first := at_host i tau own h code (Caller ret :: K) in
   let y := ((D,pending),(A.outside false site first,0)) in
   let dest := at_host i rho held mem cmd J in
@@ -327,22 +369,22 @@ Lemma lower_in_run : forall i init es z,
   (exists fields, fetch M (at_cell a) = Some (VObj C_Builder fields)) ->
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  lower_read i init es z M d a p ty w s ix v x tau own ret K t D.
+  lower_read_from i init es z M d a p ty w s ix v more x tau own ret K t D.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Moved Rows [fields Get] Ty Width.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  destruct (lower_scan (actual i) M d a p ty w s ix v x ret K fields Low Get Ty Width) as [Text Map].
+  destruct (lower_scan_rows (actual i) M d a p ty w s ps x ret K fields Low Get Ty Width) as [Text Map].
   destruct (Text (turn (actual i))) as (gap & Steps & Cost).
   replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
     by (generalize (actual i);intros [];reflexivity).
   set (F := lower_stack a p ty d ret K). set (L := lower_memory M d w s ps x).
   set (c := S (S (S (S (S (S d)))))).
   set (l := terms_member (difference_at d)).
-  destruct (traced_client i tau own h code (Caller ret :: K) M d gap (lower_start d) F L c At Steps)
+  destruct (traced_client i tau own h code (Caller ret :: K) M d gap (lower_start_for d ps) F L c At Steps)
     as (live & Walk & Seen).
   destruct (client_prefix _ _ _ Walk (D,pending) site post z dest Tail End)
     as (now & rest & Parts & More & Remaining).
-  set (last := at_host i tau own live (lower_start d) F).
+  set (last := at_host i tau own live (lower_start_for d ps) F).
   set (pt := (now,(A.outside false site last,0))).
   assert (Len : es = (prefix ++ gap) ++ rest) by now rewrite Cut,Parts,app_assoc.
   pose proof (routed_join _ _ _ _ _ Beg More) as Start.
@@ -361,7 +403,7 @@ Proof.
   { unfold y,first in Beg,More. unfold first in Walk.
     rewrite Form in Beg,More,Walk.
     refine (returned_rows _ _ _ Ready Ow Fit Earlier Prior prefix D pending site tau own h
-      (Caller ret :: K) _ k gap live (lower_start d) F T_terms (enc_terms ps) 0 l false t now
+      (Caller ret :: K) _ k gap live (lower_start_for d ps) F T_terms (enc_terms ps) 0 l false t now
       _ Beg More Walk Cost eq_refl Moved _ _ _).
     - rewrite Len,!length_app. lia.
     - rewrite Base. reflexivity.
@@ -372,13 +414,13 @@ Proof.
   - assert (Eq : pt = z) by now inversion Remaining.
     assert (Same : Some dest = Some last) by (rewrite <- End,<- Eq;reflexivity).
     unfold dest,last in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
-    left. left. left. rewrite <- Eq. unfold local_attachment,lower_start,one_begin. rewrite View. intros.
+    left. left. left. rewrite <- Eq. unfold local_attachment,lower_start_for,scan_begin. rewrite View. intros.
     refine (AtQuery _ _ _ _ T_terms (enc_terms ps) 0 l 133 t (next (space D)) 0 _
       Addr (or_intror (or_introl eq_refl)) _ Map Stored).
     rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
   - set (q := difference_at d). set (j := S (S (S (S d)))).
-    destruct (one_body i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) pt e rest tau own live F
-      L c l 0 T_terms (V_index ix) (V_wide v) (finish_body j q) (finish_ret j q)
+    destruct (first_body i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) pt e rest tau own live F
+      L c l 0 T_terms (V_index ix) (V_wide v) (enc_terms more) (finish_body j q) (finish_ret j q)
       rho held mem cmd J Len Start Remaining eq_refl End View Map I)
       as [Done|(before & u & suffix & out & saved & Split & Before & Keep & Here & Live & Headers & Blocks)].
     { now left. }
@@ -394,11 +436,32 @@ Proof.
     assert (Length : List.length prefix + List.length gap <= List.length es)
       by (rewrite Len,!length_app;lia).
     destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
-      prefix (D,pending) site gap pt tau own h code (Caller ret :: K) M d live (lower_start d) F L c
+      prefix (D,pending) site gap pt tau own h code (Caller ret :: K) M d live (lower_start_for d ps) F L c
       Beg More Length eq_refl At Seen Steps Walk f _ _ _ _ slot tag tree Read Found Ref Table)
       as [Location StoredAt].
     exists slot,tag,tree. split;[unfold addresses;now rewrite Headers|].
     split;[now rewrite Blocks|exact Values].
+Qed.
+
+Lemma lower_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix D pending site post tau own h M d a p ty w s ix v x ret K t rho held mem cmd J,
+  let ps := [(ix,v)] in let code := below_entry a p ty (successful ps x) in
+  let first := at_host i tau own h code (Caller ret :: K) in
+  let y := ((D,pending),(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix y -> runs y post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running code (Caller ret :: K) (State M d)) ->
+  outgoing D = Some t -> rows t = enc_terms ps ->
+  (exists fields, fetch M (at_cell a) = Some (VObj C_Builder fields)) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  lower_read i init es z M d a p ty w s ix v x tau own ret K t D.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Moved Rows Get Ty Width.
+  exact (lower_rows_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix D pending site post tau own h
+    M d a p ty w s ix v [] x ret K t rho held mem cmd J Cut Beg Tail End At Moved Rows Get Ty Width).
 Qed.
 
 From CppL Require Import NativeUnrTablePathStep.
@@ -459,6 +522,169 @@ Proof.
   exists slot,tag,t. exact (conj Location (conj Table Rows)).
 Qed.
 
+Lemma finish_rows_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall tau own K M j q y ret g ps x slot tag t rho held mem cmd J,
+  let p := terms_member q in let r := stamped g p in let n := List.length (enc_terms ps) in
+  let F := scale_stack j ret K in let code := finish_body j q in let back := finish_ret j q in
+  let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> NativeCxxLogic.below j M -> fetch M q = Some (enc_expression ps x) ->
+  map_at T_terms (enc_terms ps) g (State M j) p -> rows t = enc_terms ps ->
+  rows_fit ps -> fits_wide x -> fits_wide y ->
+  forall todo done ix v index ver rs c prefix data site post h,
+  let L := building j y M ver rs 0 in let rem := List.length (enc_terms todo) in
+  let start := code (NativeUnrSource.row_at r index) (turn_cont r index n rem code back) in
+  let first := at_host i tau own h start F in let u := (data,(A.outside false site first,0)) in
+  let plan := snd (finish_plan (actual i) c rs ((ix,v)::todo) (x+y)) in
+  ps = done ++ (ix,v)::todo -> List.length done = index ->
+  es = prefix ++ post -> runs (initial i init) prefix u -> runs u post z ->
+  client_at i first (tau,Running start F (State L c)) ->
+  addresses (fst data) p = Some slot -> table_in (memory (space (fst data))) slot tag t ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre w suffix out saved,
+    let target := response_point (actual i) tau own saved ret K (snd plan) 0 in
+    es = pre ++ suffix /\ runs (initial i init) pre w /\ runs w suffix z /\
+    snd w = (A.outside false out target,0) /\
+    client_at i target (tau,ends ret K (State M (fst plan)) (snd plan)) /\
+    (forall answer, snd plan = Normal answer -> keeps_terms M (fst data) (fst (fst w))).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Get Map Rows Valid X Y.
+  unfold rows_fit in Valid. apply every_forall in Valid.
+  assert (Size : n = List.length ps) by (unfold n,enc_terms;now rewrite length_map).
+  fix IH 1.
+  intros todo done ix v index ver rs c prefix data site post h L rem start first u plan
+    Split Count Cut Beg Tail At Addr Input.
+  assert (Row : nth_error ps index = Some (ix,v)).
+  { rewrite Split, <- Count, nth_error_app2 by lia. now rewrite Nat.sub_diag. }
+  destruct (proj1 (Forall_forall _ _) Valid _ (nth_error_In _ _ Row)) as [Ix V].
+  assert (Bound : index < n).
+  { rewrite Size,Split,length_app. cbn [List.length]. lia. }
+  pose proof (map_under_constraint j y M p _ g ver rs c Low Map) as Source.
+  set (donor := NativeUnrSource.row_at r index).
+  set (cont := turn_cont r index n rem code back).
+  pose proof (map_row _ _ _ _ _ index _ _ Source (NativeKernelLinear.nth_terms _ _ _ Row)) as Pair.
+  pose proof (finish_changes (actual i) M c j q ver rs y donor ix v cont ret K Pair Ix V) as Text.
+  unfold plan. cbn [finish_plan].
+  destruct (pair_error (actual i) c rs v) as [err|] eqn:Decision.
+  - right. destruct (returned_in_run i init es z prefix data site post tau own h (fun _ => start) F L c
+      (Normal (RVal VUnit)) ret K (State M (S c)) (Thrown err) _ dest Cut Beg Tail End At (recording_cost _ _ _ _ Text))
+      as (pre & z0 & suffix & returned & saved & Eq & Before & After & Here & Done & _).
+    exists pre,z0,suffix,returned,saved. split;[exact Eq|]. split;[exact Before|]. split;[exact After|].
+    split;[exact Here|]. split;[exact Done|intros;discriminate].
+  - set (N := building j y M (advance_when v ver) (store_pair rs ix v) 0).
+    set (f := advance_when v c).
+    destruct (Text (turn (actual i))) as (gap & Steps & Cost).
+    replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+      by (generalize (actual i);intros [];reflexivity).
+    destruct (traced_client i tau own h start F L c gap (cont CNext) F N f At Steps)
+      as (live & Walk & AtNext).
+    destruct (client_prefix _ _ _ Walk data site post z dest Tail End)
+      as (now & rest & Parts & More & Remaining).
+    set (last := at_host i tau own live (cont CNext) F).
+    set (pt := (now,(A.outside false site last,0))).
+    assert (Len : es = (prefix ++ gap) ++ rest) by now rewrite Cut,Parts,app_assoc.
+    pose proof (routed_join _ _ _ _ _ Beg More) as Start.
+    assert (View : src own live = State N f).
+    { destruct AtNext as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+    pose proof (map_under_constraint j y M p _ g (advance_when v ver) (store_pair rs ix v) f Low Map) as Stored.
+    assert (Length : List.length prefix + List.length gap <= List.length es)
+      by (rewrite Len,!length_app;lia).
+    assert (Passed : addresses (fst now) p = Some slot /\ table_in (memory (space (fst now))) slot tag t).
+    {
+      destruct Map as (obj & Read & _).
+      pose proof (Low _ _ Read) as Early.
+      assert (Old : root p < clock u).
+      { change (root p < next (client h) + 0). rewrite <- (NativeUnrBufferHost.view_next own h).
+        change (root p < next (src own h) + 0).
+        rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At). cbn [next]. pose proof (running_below _ _ _ _ _ _ _ _ At) as Small.
+        pose proof (Small _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)) as Later. lia. }
+      assert (Fetch : fetch (memory (src own live)) (at_cell (root p)) = Some obj).
+      { rewrite View. cbn [memory]. unfold N,building,factor_memory.
+        do 2 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+        exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read). }
+      pose proof (live_terms _ _ _ Ready Ow Fit Earlier prefix u gap pt site first (root p) false site
+        (turn (actual i)) tau own live (cont CNext) F obj 0 Beg More Length eq_refl Walk eq_refl Old Fetch) as Frame.
+      assert (Safe : client_suffix p u gap).
+      { exists site,first,last. split;[reflexivity|]. split;[exact Walk|].
+        refine (unchanged_field _ _ _ p Walk _ u site pt eq_refl More Frame).
+        unfold effects. rewrite Cost. unfold pair_events.
+        destruct (Z.eqb v 0);[reflexivity|]. destruct (serve (actual i) c 0 (add_pair rs));[reflexivity|].
+        cbn [existsb NativeUnrTableBuilder.affects terms_member NativeCxxValue.member at_cell root].
+        rewrite (proj2 (Nat.eqb_neq (root p) (S j)) ltac:(lia)). reflexivity. }
+      destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
+        _ _ _ Ready Ow Fit Earlier Prior u gap pt More prefix p slot tag t Length Beg
+        (client_table_frame _ _ _ Ready Ow Fit Earlier u gap pt More _ p slot Beg Length Old Safe)
+        Addr Input) as (Location & Table & _).
+      exact (conj Location Table). }
+    destruct Passed as [Location Table].
+    destruct (table_cursor _ _ _ _ Ready Ow Fit Earlier Prior (prefix ++ gap) now site rest tau own live F N f
+      p g ps slot tag t index 125 (fun it => NativeUnrSource.turns_over 123 125 rem it (RVal (VIter r n)) code back)
+      rho held mem cmd J Len Start Remaining End AtNext Stored Location Table Rows Bound (or_intror eq_refl))
+      as [Known|(pre & before & suffix & out & Eq & Before & After & Seen & Headers & Blocks)];[now left|].
+    assert (Carry : keeps_terms M (fst data) (fst before)).
+    { intros a stamp other value Read (pos & vt & tree & Ref & Owned & Values).
+      pose proof (Low _ _ Read) as Early.
+      assert (Prev : lookup a L = Some (Cell stamp (enc_expression other value))).
+      { unfold L,building,factor_memory. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact Read. }
+      assert (Later : lookup a N = Some (Cell stamp (enc_expression other value))).
+      { unfold N,building,factor_memory. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact Read. }
+      destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
+        prefix data site gap pt tau own h start F L c live (cont CNext) F N f
+        Beg More Length eq_refl At AtNext Steps Walk a stamp _ other value pos vt tree Prev Later Ref Owned)
+        as [Located StoredAt].
+      exists pos,vt,tree. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Values]. }
+    rewrite (eq_refl : NativeUnrTableIterators.iterator_reply 125 (stamped g p) index = RVal (VIter r (S index))) in Before,After,Seen.
+    destruct todo as [|[key val] more].
+    + assert (Last : S index = n).
+      { rewrite Size,Split,length_app. cbn [List.length]. lia. }
+      rewrite Last in Before,After,Seen.
+      pose proof (proj2 (proj2 (range_stop r index n rem code back (RVal VUnit)))) as Stop.
+      rewrite Stop in Before,After,Seen.
+      assert (Const : fetch N (constant_field q) = Some (V_wide x)).
+      { pose proof (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide x) Get eq_refl) as Read.
+        pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Early.
+        change (root (constant_field q) < j) in Early.
+        unfold N,building,factor_memory. rewrite !NativeCxxLogic.fetch_there by lia. exact Read. }
+      right. destruct (returned_in_run i init es z pre before out suffix
+        tau own live (fun _ => back CNext) F N f (Normal (RVal VUnit)) ret K (State M (finish_clock (actual i) f (x+y)))
+        (closing_finish (actual i) f (store_pair rs ix v) (x+y)) _ dest Eq Before After End Seen
+        (end_finish _ _ _ _ _ _ _ _ _ _ _ (running_below _ _ _ _ _ _ _ _ Seen) Const X Y))
+        as (past & endpt & rest0 & returned & saved & Cut0 & Beg0 & Tail0 & Place & Done & Frame).
+      exists past,endpt,rest0,returned,saved. split;[exact Cut0|]. split;[exact Beg0|]. split;[exact Tail0|].
+      split;[exact Place|]. split;[exact Done|].
+      intros answer Ok a stamp other value Read Held.
+      pose proof (Low _ _ Read) as Early.
+      assert (Later : lookup a N = Some (Cell stamp (enc_expression other value))).
+      { unfold N,building,factor_memory. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact Read. }
+      exact (Frame _ _ eq_refl Ok Ready Ow Fit Earlier Prior a stamp _ other value Later Read (Carry _ _ _ _ Read Held)).
+    + assert (Next : S index < n).
+      { rewrite Size,Split,length_app. cbn [List.length]. lia. }
+      set (restlen := List.length (enc_terms more)).
+      set (resume := fun x => (match x with RLoc l => code l | _ => fault Control end)
+        (turn_cont r (S index) n restlen code back)).
+      assert (Again : NativeUnrSource.turns_over 123 125 rem (RVal (VIter r (S index))) (RVal (VIter r n))
+          code back = Invoke 123 [RVal (VIter r (S index))] resume).
+      { change rem with (S restlen). cbn [NativeUnrSource.turns_over NativeUnrSource.same_spot].
+        rewrite (proj2 (Nat.eqb_neq _ _) (Nat.lt_neq _ _ Next)). reflexivity. }
+      rewrite Again in Before,After,Seen.
+      destruct (table_cursor _ _ _ _ Ready Ow Fit Earlier Prior pre before out suffix tau own live F N f
+        p g ps slot tag t (S index) 123 resume rho held mem cmd J Eq Before After End Seen Stored
+        ltac:(unfold addresses;now rewrite Headers) ltac:(now rewrite Blocks) Rows Next (or_introl eq_refl))
+        as [Known|(pre0 & now0 & suffix0 & out0 & Eq0 & Before0 & After0 & Seen0 & Head0 & Blocks0)];[now left|].
+      destruct (IH more (done ++ [(ix,v)]) key val (S index) (advance_when v ver) (store_pair rs ix v)
+        f pre0 now0 out0 suffix0 live ltac:(now rewrite <- app_assoc) ltac:(rewrite length_app;cbn;lia)
+        Eq0 Before0 After0 Seen0 ltac:(unfold addresses;now rewrite Head0,Headers) ltac:(now rewrite Blocks0,Blocks))
+        as [Known|(past & endpt & rest0 & returned & saved & Cut0 & Beg0 & Tail0 & Place & Done & Frame)].
+      { now left. }
+      right. exists past,endpt,rest0,returned,saved. split;[exact Cut0|]. split;[exact Beg0|]. split;[exact Tail0|].
+      split;[exact Place|]. split;[exact Done|].
+      intros answer Ok a stamp other value Read Held.
+      destruct (Carry _ _ _ _ Read Held) as (pos & vt & tree & Ref & Owned & Values).
+      refine (Frame _ Ok a stamp other value Read _).
+      exists pos,vt,tree. split;[unfold addresses;now rewrite Head0|]. split;[now rewrite Blocks0|exact Values].
+Qed.
+
 Lemma finish_item_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -485,105 +711,9 @@ Lemma finish_item_in_run : forall i init es z,
     (forall answer, snd plan = Normal answer -> keeps_terms M (fst data) (fst (fst w))).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Low Get Map Addr Input Rows Ix V X Y.
-  pose proof (map_under_constraint j y M p _ g 0 [] c Low Map) as Source.
-  set (r := stamped g p).
-  set (donor := NativeUnrSource.row_at r 0).
-  set (cont := turn_cont r 0 1 0 code back).
-  pose proof (map_row _ _ _ _ _ 0 (V_index ix) (V_wide v) Source eq_refl) as Pair.
-  pose proof (finish_changes (actual i) M c j q 0 [] y donor ix v cont ret K Pair Ix V) as Text.
-  unfold plan,ps. cbn [finish_plan].
-  destruct (pair_error (actual i) c [] v) as [err|] eqn:Decision.
-  - right. destruct (returned_in_run i init es z prefix data site post tau own h (fun _ => start) F L c
-      (Normal (RVal VUnit)) ret K (State M (S c)) (Thrown err) _ dest Cut Beg Tail End At (recording_cost _ _ _ _ Text))
-      as (pre & z0 & suffix & returned & saved & Eq & Before & After & Here & Done & _).
-    exists pre,z0,suffix,returned,saved. split;[exact Eq|]. split;[exact Before|]. split;[exact After|].
-    split;[exact Here|]. split;[exact Done|intros;discriminate].
-  - set (N := building j y M (advance_when v 0) (store_pair [] ix v) 0).
-    set (f := advance_when v c).
-    destruct (Text (turn (actual i))) as (gap & Steps & Cost).
-    replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
-      by (generalize (actual i);intros [];reflexivity).
-    destruct (traced_client i tau own h start F L c gap (cont CNext) F N f At Steps)
-      as (live & Walk & AtNext).
-    destruct (client_prefix _ _ _ Walk data site post z dest Tail End)
-      as (now & rest & Parts & More & Remaining).
-    set (last := at_host i tau own live (cont CNext) F).
-    set (pt := (now,(A.outside false site last,0))).
-    assert (Len : es = (prefix ++ gap) ++ rest) by now rewrite Cut,Parts,app_assoc.
-    pose proof (routed_join _ _ _ _ _ Beg More) as Start.
-    assert (View : src own live = State N f).
-    { destruct AtNext as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-    pose proof (map_under_constraint j y M p _ g (advance_when v 0) (store_pair [] ix v) f Low Map) as Stored.
-    destruct rest as [|e rest].
-    + assert (Eq : pt = z) by now inversion Remaining.
-      assert (Same : Some dest = Some last) by (rewrite <- End,<- Eq;reflexivity).
-      unfold dest,last in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
-      left. left. left. rewrite <- Eq. unfold local_attachment,cont,turn_cont. cbn [sequel NativeUnrSource.call].
-      rewrite View. intros.
-      assert (Length : List.length prefix + List.length gap <= List.length es)
-        by (rewrite Len,!length_app;lia).
-      destruct Map as (obj & Read & _).
-      pose proof (Low _ _ Read) as Early.
-      assert (Old : root p < clock u).
-      { change (root p < next (client h) + 0). rewrite <- (NativeUnrBufferHost.view_next own h).
-        change (root p < next (src own h) + 0).
-        rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At). cbn [next]. unfold c. lia. }
-      assert (Fetch : fetch (memory (src own live)) (at_cell (root p)) = Some obj).
-      { rewrite View. cbn [memory]. unfold N,building,factor_memory.
-        do 2 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-        exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read). }
-      pose proof (live_terms _ _ _ Ready Ow Fit Earlier prefix u gap pt site first (root p) false site
-        (turn (actual i)) tau own live (cont CNext) F obj 0 Beg More Length eq_refl Walk eq_refl Old Fetch) as Frame.
-      assert (Safe : client_suffix p u gap).
-      { exists site,first,last. split;[reflexivity|]. split;[exact Walk|].
-        refine (unchanged_field _ _ _ p Walk _ u site pt eq_refl More Frame).
-        unfold effects. rewrite Cost. unfold pair_events.
-        destruct (Z.eqb v 0);[reflexivity|]. destruct (serve (actual i) c 0 (add_pair []));[reflexivity|].
-        cbn [existsb NativeUnrTableBuilder.affects terms_member NativeCxxValue.member at_cell root].
-        rewrite (proj2 (Nat.eqb_neq (root p) (S j)) ltac:(lia)). reflexivity. }
-      destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
-        _ _ _ Ready Ow Fit Earlier Prior u gap pt More prefix p slot tag t Length Beg
-        (client_table_frame _ _ _ Ready Ow Fit Earlier u gap pt More _ p slot Beg Length Old Safe)
-        Addr Input) as (Location & Table & _).
-      refine (AtCursor _ _ _ _ T_terms (enc_terms ps) g (table_location p) 125 t slot tag _
-        p 0 Location (or_intror (or_intror eq_refl)) eq_refl _ _ Table _ _).
-      * rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
-      * destruct Stored as (o & Look & _ & Found). exists o. split;[exact Look|]. split;[now left|exact Found].
-      * exact (Nat.lt_0_succ _).
-      * discriminate.
-    + destruct (one_advance i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) now site e rest
-        tau own live F N f p g T_terms (V_index ix) (V_wide v) code back dest
-        Len Start Remaining End View Stored)
-        as (fs & [before state] & rem & out & Split & Head & Keep & Here & Seen & Headers & Blocks).
-      cbn [snd] in Here. subst state.
-      assert (Const : fetch N (constant_field q) = Some (V_wide x)).
-      { pose proof (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide x) Get eq_refl) as Read.
-        pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Low) as Early.
-        change (root (constant_field q) < j) in Early.
-        unfold N,building,factor_memory. rewrite !NativeCxxLogic.fetch_there by lia. exact Read. }
-      right. destruct (returned_in_run i init es z ((prefix ++ gap) ++ fs) before out rem
-        tau own live (fun _ => back CNext) F N f (Normal (RVal VUnit)) ret K (State M (finish_clock (actual i) f (x+y)))
-        (closing_finish (actual i) f (store_pair [] ix v) (x+y)) _ dest ltac:(now rewrite Len,Split,app_assoc)
-        (routed_join _ _ _ _ _ Start Head) Keep End Seen
-        (end_finish _ _ _ _ _ _ _ _ _ _ _ (running_below _ _ _ _ _ _ _ _ Seen) Const X Y))
-        as (pre & endpt & suffix & returned & saved & Eq & Before & After & Place & Done & Frame).
-      exists pre,endpt,suffix,returned,saved. split;[exact Eq|]. split;[exact Before|]. split;[exact After|].
-      split;[exact Place|]. split;[exact Done|].
-      intros answer Ok a stamp other value Read (pos & ver & tree & Ref & Table & Values).
-      pose proof (Low _ _ Read) as Early.
-      assert (Prev : lookup a L = Some (Cell stamp (enc_expression other value))).
-      { unfold L,building,factor_memory. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact Read. }
-      assert (Later : lookup a N = Some (Cell stamp (enc_expression other value))).
-      { unfold N,building,factor_memory. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact Read. }
-      assert (Length : List.length prefix + List.length gap <= List.length es)
-        by (rewrite Len,!length_app;lia).
-      destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
-        prefix data site gap pt tau own h start F L c live (cont CNext) F N f
-        Beg More Length eq_refl At AtNext Steps Walk a stamp _ other value pos ver tree Prev Later Ref Table)
-        as [Location StoredAt].
-      refine (Frame _ _ eq_refl Ok Ready Ow Fit Earlier Prior a stamp _ other value Later Read _).
-      exists pos,ver,tree. cbn [fst] in Headers,Blocks.
-      split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Values].
+  exact (finish_rows_in_run _ _ _ _ Ready Ow Fit Earlier Prior tau own K M j q y ret g ps x
+    slot tag t rho held mem cmd J End Low Get Map Rows (conj (conj Ix V) I) X Y
+    [] [] ix v 0 0 [] c prefix data site post h eq_refl eq_refl Cut Beg Tail At Addr Input).
 Qed.
 Definition finish_response i init es z a q n y M ps x tau own ret K input R :=
   let c := S (S (S (S n))) in let data := factor_memory n y M in
@@ -595,6 +725,54 @@ Definition finish_response i init es z a q n y M ps x tau own ret K input R :=
     snd w = (A.outside false out target,0) /\
     client_at i target (tau,ends k F (State data (fst plan)) (snd plan)) /\
     (forall answer, snd plan = Normal answer -> keeps_terms input R (fst (fst w))).
+
+Lemma lower_finish_rows : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall L d tau own a p ty w s ret K t R ix v more x rho held mem cmd J,
+  let ps := (ix,v)::more in
+  let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> NativeCxxLogic.below d L ->
+  NativeKernelLinear.machine_width w -> rows t = enc_terms ps -> rows_fit ps -> fits_wide x ->
+  lower_read_from i init es z L d a p ty w s ix v more x tau own ret K t R ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  finish_response i init es z a (difference_at d) (S (S d)) (Semantics.min_int w s)
+    (held_sub d ps x L) ps x tau own (lower_entry a p ty d) (result_stack d ret K) L R.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Width Rows Valid X
+    (pre & [data state] & suffix & site & h & slot & Cut & Beg & Tail & Here & At & Addr & Stored & Preserved).
+  cbn [snd] in Here. subst state.
+  set (q := difference_at d). set (n := S (S d)). set (j := S (S n)).
+  set (y := Semantics.min_int w s).
+  set (M := factor_memory n y (held_sub d ps x L)).
+  assert (Bound : NativeCxxLogic.below j M).
+  { unfold M,factor_memory,held_sub. apply NativeCxxLogic.below_cons;[|unfold j;lia].
+    apply NativeCxxLogic.below_cons;[|unfold j,n;lia].
+    exact (NativeCxxLogic.below_later d j L Low ltac:(unfold j,n;lia)). }
+  assert (Get : fetch M q = Some (enc_expression ps x)).
+  { unfold M,factor_memory. rewrite NativeCxxLogic.fetch_there by (change (d <> n);unfold n;lia).
+    unfold held_sub,fetch,q,difference_at. cbn [root extend at_cell].
+    rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+  assert (Map : map_at T_terms (enc_terms ps) 0 (State M j) (terms_member q)).
+  { exists (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression ps x)).
+    split;[|split;[now right|reflexivity]]. change (root (terms_member q)) with d.
+    cbn [memory]. unfold M,factor_memory,held_sub.
+    rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). apply NativeCxxHeapLogic.lookup_cons_eq. }
+  assert (Safe : fits_wide y).
+  { pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width). unfold fits_wide,y;lia. }
+  destruct (finish_rows_in_run i init es z Ready Ow Fit Earlier Prior tau own
+    (result_stack n (lower_entry a p ty d) (result_stack d ret K)) M j q y (constrain_after a q n)
+    0 ps x slot 0 t rho held mem cmd J End Bound Get Map Rows Valid X Safe
+    more [] ix v 0 0 [] (S (S j)) pre data site suffix h eq_refl eq_refl Cut Beg Tail At Addr Stored)
+    as [Done|(prefix & w0 & rest & out & saved & Eq & Before & After & Place & Done & Keep)].
+  - now left.
+  - right. exists prefix,w0,rest,out,saved. split;[exact Eq|]. split;[exact Before|].
+    split;[exact After|]. split;[exact Place|]. split;[exact Done|].
+    intros answer OK f g other value Read Held.
+    refine (Keep answer OK f g other value _ (Preserved _ _ _ _ Read Held)).
+    pose proof (Low _ _ Read) as Early.
+    unfold M,factor_memory,held_sub. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). exact Read.
+Qed.
 
 Lemma lower_finish : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -608,41 +786,11 @@ Lemma lower_finish : forall i init es z,
   finish_response i init es z a (difference_at d) (S (S d)) (Semantics.min_int w s)
     (held_sub d negative_terms 0 L) negative_terms 0 tau own (lower_entry a p ty d) (result_stack d ret K) L R.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Low Width Rows
-    (pre & [data state] & suffix & site & h & slot & Cut & Beg & Tail & Here & At & Addr & Stored & Preserved).
-  cbn [snd] in Here. subst state.
-  set (q := difference_at d). set (n := S (S d)). set (j := S (S n)).
-  set (y := Semantics.min_int w s).
-  set (M := factor_memory n y (held_sub d negative_terms 0 L)).
-  assert (Bound : NativeCxxLogic.below j M).
-  { unfold M,factor_memory,held_sub. apply NativeCxxLogic.below_cons;[|unfold j;lia].
-    apply NativeCxxLogic.below_cons;[|unfold j,n;lia].
-    exact (NativeCxxLogic.below_later d j L Low ltac:(unfold j,n;lia)). }
-  assert (Get : fetch M q = Some (enc_expression negative_terms 0)).
-  { unfold M,factor_memory. rewrite NativeCxxLogic.fetch_there by (change (d <> n);unfold n;lia).
-    unfold held_sub,fetch,q,difference_at. cbn [root extend at_cell].
-    rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
-  assert (Map : map_at T_terms (enc_terms negative_terms) 0 (State M j) (terms_member q)).
-  { exists (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression negative_terms 0)).
-    split;[|split;[now right|reflexivity]]. change (root (terms_member q)) with d.
-    cbn [memory]. unfold M,factor_memory,held_sub.
-    rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). apply NativeCxxHeapLogic.lookup_cons_eq. }
-  destruct (finish_item_in_run i init es z Ready Ow Fit Earlier Prior pre data site suffix tau own h
-    (result_stack n (lower_entry a p ty d) (result_stack d ret K)) M j q y (constrain_after a q n)
-    0 0 (-1) 0 slot 0 t rho held mem cmd J Cut Beg Tail End At Bound Get Map Addr Stored Rows)
-    as [Done|(prefix & w0 & rest & out & saved & Eq & Before & After & Place & Done & Keep)].
-  - unfold fits_index;cbn;lia.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Width Rows.
+  refine (lower_finish_rows _ _ _ _ Ready Ow Fit Earlier Prior L d tau own a p ty w s ret K t R
+    0 (-1)%Z [] 0%Z rho held mem cmd J End Low Width Rows _ _).
+  - split;[split;[unfold fits_index;cbn;lia|cbn [snd];unfold fits_wide;lia]|exact I].
   - unfold fits_wide;lia.
-  - unfold fits_wide;lia.
-  - pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width).
-    unfold fits_wide,y;lia.
-  - now left.
-  - right. exists prefix,w0,rest,out,saved. split;[exact Eq|]. split;[exact Before|].
-    split;[exact After|]. split;[exact Place|]. split;[exact Done|].
-    intros answer OK f g other value Read Held.
-    refine (Keep answer OK f g other value _ (Preserved _ _ _ _ Read Held)).
-    pose proof (Low _ _ Read) as Early.
-    unfold M,factor_memory,held_sub. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). exact Read.
 Qed.
 
 From CppL Require Import NativeUnrTableRegistrationBound.

@@ -12,6 +12,7 @@ Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.rows_given
   NativeUnrTableScaleReturn.result_given
   NativeUnrTableScaleReturn.cursor_in_run
+  NativeUnrTableScaleReturn.table_cursor
   NativeUnrTableScaleReturn.terms_cursor
   NativeUnrTableScaleReturn.one_advance
   NativeUnrTableScaleReturn.scale_given

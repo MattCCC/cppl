@@ -155,6 +155,90 @@ Definition returned_in_range i init es z a M c f ty k J v ix w tau own g x :=
   after_first_with (returned_product i init es z a M c f ty k J v ix w tau own x)
     i init es z a M c f ty k J v ix (neg_mod w) [] tau own g.
 
+From CppL Require Import NativeUnrTablePathStep NativeUnrTableBuildText.
+
+Definition constrained_product i init es z a M c f ty k J v ix w s tau own x
+    (nrow : nat) xs clock :=
+  let n := S c in let d := S (S (S (S (S (product_clock clock))))) in
+  let ps := [(0,v);(ix,neg_mod w)] in
+  let rs := xs ++ [(ix,(neg_mod w * -1)%Z)] in
+  let u := (x * -1)%Z in let b := S (S d) in
+  prior_tree i init es n \/
+  match serve (actual i) (product_clock clock) 0 [Row (i_key T_terms) (i_value T_terms)] with
+  | Some err => exists gen, past_result i init es z tau own (fun _ => Return (RVal VUnit))
+      (negative_stack n a (at_cell f) ty k J)
+      (State (working (S n) (factor_memory n (-1) M) gen xs 0) (S (product_clock clock))) (Thrown err)
+  | None =>
+    exists R, stored_terms R f ps /\
+      constraint_response i init es z a b (held_sub d rs u M) rs (u + Semantics.min_int w s)
+        tau own (lower_entry a (at_cell f) ty d) (result_stack d k J) M R
+  end.
+
+Lemma constrain_returned : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a M c f ty k J v ix w s tau own x rho held mem cmd K,
+  calling (snd z) = Some (at_host i rho held mem cmd K) ->
+  arranged a M -> fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  fits_wide (x * -1) ->
+  forall nrow xs clk, rows_fit (xs ++ [(ix,(neg_mod w * -1)%Z)]) ->
+  returned_product i init es z a M c f ty k J v ix w tau own x nrow xs clk ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  constrained_product i init es z a M c f ty k J v ix w s tau own x nrow xs clk.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Layout Ty Width Safe. intros * Valid [Lost|Post].
+  { right;now left. }
+  destruct (serve (actual i) (product_clock clk) 0 [Row (i_key T_terms) (i_value T_terms)]) eqn:Decision.
+  { right;right. now rewrite Decision. }
+  destruct Post as (pre & [[R pending] state] & suffix & site & h & t & Cut & Beg & Tail & Back & At & Donor & Moved & Rows).
+  cbn [snd] in Back. subst state.
+  destruct Layout as (stamp & H & cs & Lookup).
+  assert (Get : exists fields, fetch M (at_cell a) = Some (VObj C_Builder fields)).
+  { unfold fetch. cbn [root at_cell]. rewrite Lookup. eexists. reflexivity. }
+  set (d := S (S (S (S (S (product_clock clk)))))).
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  pose proof (Low _ _ Lookup) as Early.
+  remember (xs ++ [(ix,(neg_mod w * -1)%Z)]) as rs eqn:Eq in *.
+  destruct rs as [|[key val] more];[symmetry in Eq;apply app_eq_nil in Eq;destruct Eq as [_ Bad];discriminate|].
+  destruct (lower_rows_in_run _ _ _ _ Ready Ow Fit Earlier Prior pre R pending site suffix tau own h
+    M d a (at_cell f) ty w s key val more (x * -1)%Z k J t rho held mem cmd K Cut Beg Tail End At Moved Rows Get Ty Width)
+    as [Done|Read];[now left|].
+  destruct (lower_finish_rows _ _ _ _ Ready Ow Fit Earlier Prior M d tau own a (at_cell f) ty w s k J t R
+    key val more (x * -1)%Z rho held mem cmd K End Low Width Rows Valid Safe Read) as [Done|Finish];[now left|].
+  right;right. rewrite Decision,<- Eq. exists R. split;[exact Donor|].
+  refine (constraint_in_run _ _ _ _ a _ _ _ _ _ _ tau own _ _ _ R _ Ready Ow Fit Earlier Prior End _ _ Finish).
+  - fold d in Early. lia.
+  - fold d in Early. apply arranged_fresh;[lia|]. exists stamp,H,cs. exact Lookup.
+Qed.
+
+Lemma advance_range : forall i init es z a M c f ty k J v ix w tau own g (known : Prop)
+    (from into : nat -> list (nat * Z) -> nat -> Prop),
+  (forall nrow xs clk, S (S c) < clk -> rows_fit xs -> from nrow xs clk -> known \/ into nrow xs clk) ->
+  after_first_with from i init es z a M c f ty k J v ix w [] tau own g ->
+  known \/ after_first_with into i init es z a M c f ty k J v ix w [] tau own g.
+Proof.
+  intros * Step. unfold after_first_with.
+  destruct (NativeCxxInteger.in_kind (KI 128) (v * -1)) eqn:Bound;[|intro;now right].
+  destruct (Z.eqb (v * -1) 0).
+  - exact (Step 0 [] (product_clock (S (S (S c)))) ltac:(unfold product_clock;lia) I).
+  - intros [Lost|Done];[right;now left|].
+    match type of Done with context [match ?r with _ => _ end] => destruct r as [err|] end.
+    + right;now right.
+    + assert (Valid : rows_fit [(0,(v * -1)%Z)]).
+      { split;[split;[unfold fits_index;cbn;lia|exact (proj1 (NativeKernelLinear.wide_in_kind _) Bound)]|exact I]. }
+      destruct (Step 1 [(0,(v * -1)%Z)] (S (product_clock (S (S (S c)))))
+        ltac:(unfold product_clock;lia) Valid Done) as [Known|Post];[now left|right;now right].
+Qed.
+
+Lemma centered_bounds : forall w value, NativeKernelLinear.machine_width w ->
+  let x := Linear.centered w value in fits_wide x /\ fits_wide (x * -1).
+Proof.
+  intros w value Width x. unfold x. rewrite NativeKernelLinear.centered_machine by exact Width.
+  pose proof (NativeKernelLinear.machine_powers _ Width) as (P1 & P2).
+  pose proof (Z.mod_pos_bound value (2 ^ Z.of_nat w) ltac:(lia)).
+  destruct (2 ^ (Z.of_nat w - 1) <? value mod 2 ^ Z.of_nat w)%Z; unfold fits_wide; lia.
+Qed.
+
 Lemma range_return : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -168,22 +252,34 @@ Lemma range_return : forall i init es z,
   returned_in_range i init es z a M c f ty k J v ix w tau own g x.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Old Field Width.
-  assert (Safe : fits_wide x /\ fits_wide (x * -1)).
-  { unfold x. rewrite NativeKernelLinear.centered_machine by exact Width.
-    pose proof (NativeKernelLinear.machine_powers _ Width) as (P1 & P2).
-    pose proof (Z.mod_pos_bound value (2 ^ Z.of_nat w) ltac:(lia)).
-    destruct (2 ^ (Z.of_nat w - 1) <? value mod 2 ^ Z.of_nat w)%Z; unfold fits_wide; lia. }
-  unfold last_in_range,returned_in_range,after_first_with.
-  pose proof (return_in_run i init es z Ready Ow Fit Earlier Prior a M c f ty k J v ix w tau own g) as Give.
-  destruct (NativeCxxInteger.in_kind (KI 128) (v * -1));[|intro;now right].
-  destruct (Z.eqb (v * -1) 0).
-  - exact (Give 0 [] (product_clock (S (S (S c)))) x rho held mem cmd K End Old Field
-      ltac:(unfold product_clock;lia) (proj1 Safe) (proj2 Safe)).
-  - intros [Lost|Done];[right;now left|].
-    match type of Done with context [match ?r with _ => _ end] => destruct r as [err|] end.
-    + right;now right.
-    + destruct (Give 1 [(0,(v * -1)%Z)] (S (product_clock (S (S (S c))))) x rho held mem cmd K End Old Field
-        ltac:(unfold product_clock;lia) (proj1 Safe) (proj2 Safe) Done) as [Known|Post];[now left|right;now right].
+  destruct (centered_bounds w value Width) as [Wide Neg].
+  unfold last_in_range,returned_in_range. apply advance_range. intros nrow xs clk Fresh Valid.
+  exact (return_in_run i init es z Ready Ow Fit Earlier Prior a M c f ty k J v ix w tau own g
+    nrow xs clk x rho held mem cmd K End Old Field Fresh Wide Neg).
+Qed.
+
+Definition constrained_range i init es z a M c f ty k J v ix w s tau own g x :=
+  after_first_with (constrained_product i init es z a M c f ty k J v ix w s tau own x)
+    i init es z a M c f ty k J v ix (neg_mod w) [] tau own g.
+
+Lemma constrain_range : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a M c f ty k J v ix w s tau own g value rho held mem cmd K,
+  let x := Linear.centered w value in
+  calling (snd z) = Some (at_host i rho held mem cmd K) ->
+  arranged a M -> fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w -> fits_index ix ->
+  returned_in_range i init es z a M c f ty k J v ix w tau own g x ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  constrained_range i init es z a M c f ty k J v ix w s tau own g x.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Layout Ty Width Index.
+  unfold returned_in_range,constrained_range. apply advance_range. intros nrow xs clk Fresh Valid.
+  refine (constrain_returned _ _ _ _ Ready Ow Fit Earlier Prior a M c f ty k J v ix w s tau own x
+    rho held mem cmd K End Layout Ty Width (proj2 (centered_bounds w value Width)) nrow xs clk _).
+  unfold rows_fit in *. apply every_forall. apply Forall_app. split;[now apply every_forall|].
+  constructor;[|constructor]. split;[exact Index|]. cbn [snd].
+  pose proof (NativeKernelLinear.machine_powers _ Width). unfold fits_wide,NativeUnrTablePathWrapText.negative_modulus;lia.
 Qed.
 
 Definition wrap_scan i init es z a own M n term ty f key d F w s poly amount :=
@@ -208,7 +304,8 @@ Definition wrap_scan i init es z a own M n term ty f key d F w s poly amount :=
       (fits_wide amount -> negative_product i init es z a L c (S d) ty k J amount [(ix,neg_mod w)] tau own g /\
        after_first_product i init es z a L c (S d) ty k J amount ix (neg_mod w) [] tau own g /\
         last_in_range i init es z a L c (S d) ty k J amount ix w tau own g /\
-         returned_in_range i init es z a L c (S d) ty k J amount ix w tau own g x).
+         returned_in_range i init es z a L c (S d) ty k J amount ix w tau own g x /\
+         constrained_range i init es z a L c (S d) ty k J amount ix w s tau own g x).
 
 Lemma scan_wrap : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -248,7 +345,8 @@ Proof.
        (fits_wide amount -> negative_product i init es z a L c (S d) ty k K amount [(ix,neg_mod w)] tau own g /\
         after_first_product i init es z a L c (S d) ty k K amount ix (neg_mod w) [] tau own g /\
         last_in_range i init es z a L c (S d) ty k K amount ix w tau own g /\
-         returned_in_range i init es z a L c (S d) ty k K amount ix w tau own g x)).
+         returned_in_range i init es z a L c (S d) ty k K amount ix w tau own g x /\
+         constrained_range i init es z a L c (S d) ty k K amount ix w s tau own g x)).
     { destruct (NativeCxxInteger.in_kind (KI 128) amount) eqn:Bound.
       - destruct (scaled_in_run _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
           [(ix,neg_mod w)] tau own g rho held mem cmd J End
@@ -261,7 +359,15 @@ Proof.
         destruct (range_return _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
            ix w tau own g (snd poly) rho held mem cmd J End (proj1 (proj2 Item)) Field Width Last)
            as [Done|Give];[now left|].
-         right. intro. exact (conj Product (conj Next (conj Last Give))).
+         assert (Layout : arranged a L).
+         { destruct (NativeUnrTableBuildWrapBound.builder_arranged _ _ _ _ _ _ _ Model) as (v0 & H & cs & Old).
+           pose proof (NativeCxxHeapLogic.below_update _ _ a cl Below _ _ Old) as Early.
+           exists v0,H,cs. unfold L,wrap_frame,registration_cells,range_cells,expression_cells,wrap_index.
+           now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+         destruct (constrain_range _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
+           ix w s tau own g (snd poly) rho held mem cmd J End Layout Read Width Valid Give)
+           as [Done|Bounded];[now left|].
+         right. intro. exact (conj Product (conj Next (conj Last (conj Give Bounded)))).
       - right. intro Wide. rewrite (proj2 (NativeKernelLinear.wide_in_kind amount) Wide) in Bound. discriminate. }
     destruct Turn as [Done|Paid];[now left|].
     right;right;right. exists cl. right. exists tau,b,lo,hi,c,ds,limits,G,St,v,g,k.

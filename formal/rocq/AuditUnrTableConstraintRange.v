@@ -3,12 +3,17 @@ Print Assumptions NativeUnrTableConstraintRange.first_dereference
   NativeUnrTableConstraintRange.first_body
   NativeUnrTableConstraintRange.one_dereference
   NativeUnrTableConstraintRange.one_body
+  NativeUnrTableConstraintRange.constrain_scan_rows
   NativeUnrTableConstraintRange.constrain_scan
+  NativeUnrTableConstraintRange.lower_scan_rows
   NativeUnrTableConstraintRange.lower_scan
   NativeUnrTableConstraintRange.returned_rows
+  NativeUnrTableConstraintRange.lower_rows_in_run
   NativeUnrTableConstraintRange.lower_in_run
   NativeUnrTableConstraintRange.returned_in_run
+  NativeUnrTableConstraintRange.finish_rows_in_run
   NativeUnrTableConstraintRange.finish_item_in_run
+  NativeUnrTableConstraintRange.lower_finish_rows
   NativeUnrTableConstraintRange.lower_finish
   NativeUnrTableConstraintRange.constraint_in_run
   NativeUnrTableConstraintRange.negative_in_run
