@@ -26,5 +26,9 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.conversion_in_run
   NativeUnrTableBuilderReturns.division_in_run
   NativeUnrTableBuilderReturns.nested_in_run
+  NativeUnrTableBuilderReturns.type_in_run
+  NativeUnrTableBuilderReturns.operand_in_run
+  NativeUnrTableBuilderReturns.failed_index
+  NativeUnrTableBuilderReturns.selection_caller
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.

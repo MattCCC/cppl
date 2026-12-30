@@ -101,6 +101,49 @@ Proof.
   rewrite !NativeCxxLogic.fetch_there; [exact Vars|change (a <> f); lia|change (a <> S f); lia].
 Qed.
 
+Lemma integer_inputs : forall E a n p tail f M K fw fs w s x ds limits G r St k,
+  source_callback a n p (inspect_source tail) k ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) ->
+  NativeCxxLogic.below f M ->
+  let st := after_types M f fw fs in let L := memory st in
+  a < f /\ root p < f /\ NativeKernelLinear.builder_at L a ds limits G r St /\
+  fetch L p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) /\
+  exists cl ret,
+    let operand := first_operand p cl in
+    operand_callback a n p f tail ret /\
+    passage E [] (Running (k (RVal (accepted_type (Syntax.TInt fw fs)))) K (State M f))
+      (Running (value_site a operand f ret) (reading_stack f K) st) /\
+    fetch L operand = Some (enc_of_term x) /\ fetch L (at_cell (S f)) = Some (type_value fw fs).
+Proof.
+  intros * Callback Model Prim Below st L.
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+  assert (Earlier : a < f) by exact (NativeCxxLogic.fetch_root _ _ _ _ Obj Below).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Prim Below) as Older.
+  assert (Builder : NativeKernelLinear.builder_at L a ds limits G r St).
+  { unfold L,st,after_types,typed_state. cbn [tick born memory next].
+    apply builder_above; [apply builder_above; assumption|lia]. }
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (new & Seen).
+  assert (Here : fetch L p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x])).
+  { unfold L,st,after_types,typed_state. cbn [tick born memory next].
+    now rewrite !NativeCxxLogic.fetch_there by lia. }
+  assert (Args : fetch L (NativeCxxValue.member p F_arguments) = Some (VVec (RClass C_Term) [enc_of_term x])).
+  { eapply NativeCxxLogic.fetch_member; [exact Here|reflexivity]. }
+  pose proof Here as PrimAt. unfold fetch in PrimAt.
+  destruct (lookup (root p) L) as [cl|] eqn:Found; [|discriminate].
+  destruct (current p cl) eqn:Version; [|discriminate].
+  destruct (integer_source E a n p tail f M K fw fs x cl new Args Found Version Seen)
+    as (ret & Next & Text).
+  set (operand := first_operand p cl).
+  unfold accepted_type in Text. rewrite <- (Callback true (enc_ty (Syntax.TInt fw fs))) in Text.
+  assert (Input : fetch L operand = Some (enc_of_term x)).
+  { unfold operand,first_operand. eapply NativeCxxLogic.fetch_extend; [exact Found|exact Args|reflexivity]. }
+  assert (Ty : fetch L (at_cell (S f)) = Some (type_value fw fs)).
+  { exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+  split;[exact Earlier|]. split;[exact Older|]. split;[exact Builder|]. split;[exact Here|].
+  exists cl,ret. exact (conj Next (conj Text (conj Input Ty))).
+Qed.
+
 Theorem value_query : forall i entry plan head sigma own h k K M f
     a n p tail w s x fw fs ds limits G r St pending D m slot gen vt cq gq t dt g A B method j done stamp,
   let c := k (RVal (accepted_type (Syntax.TInt fw fs))) in
@@ -118,34 +161,14 @@ Proof.
   set (st := after_types M f fw fs). set (L := memory st).
   pose proof (proj1 (proj2 StateAt)) as At.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
-  assert (Earlier : a < f) by exact (NativeCxxLogic.fetch_root _ _ _ _ Obj Below).
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Prim Below) as Older.
-  assert (Builder : NativeKernelLinear.builder_at L a ds limits G r St).
-  { unfold L,st,after_types,typed_state. cbn [tick born memory next].
-    apply builder_above; [apply builder_above; assumption|lia]. }
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (new & Seen).
-  assert (Here : fetch L p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x])).
-  { unfold L,st,after_types,typed_state. cbn [tick born memory next].
-    now rewrite !NativeCxxLogic.fetch_there by lia. }
-  assert (Args : fetch L (NativeCxxValue.member p F_arguments) = Some (VVec (RClass C_Term) [enc_of_term x])).
-  { eapply NativeCxxLogic.fetch_member; [exact Here|reflexivity]. }
-  pose proof Here as PrimAt. unfold fetch in PrimAt.
-  destruct (lookup (root p) L) as [cl|] eqn:Found; [|discriminate].
-  destruct (current p cl) eqn:Version; [|discriminate].
-  destruct (integer_source (actual i) a n p tail f M K fw fs x cl new Args Found Version Seen)
-    as (ret & Next & Text).
+  destruct (integer_inputs (actual i) a n p tail f M K fw fs w s x ds limits G r St k
+    Callback Model Prim Below) as (Earlier & Older & Builder & Here & cl & ret & Next & Text & Input & Ty).
   set (operand := first_operand p cl).
   set (cmd := value_site a operand f ret).
   set (F := reading_stack f K).
-  unfold accepted_type in Text. rewrite <- (Callback true (enc_ty (Syntax.TInt fw fs))) in Text.
   destruct (client_progress i entry head plan sigma own h c K M f (fun _ => cmd) F st
     (Normal (RVal VUnit)) [] (proj1 StateAt) At Text)
     as (es & events & held & Free & Paid & Walk & Run & Ready).
-  assert (Input : fetch L operand = Some (enc_of_term x)).
-  { unfold operand,first_operand. eapply NativeCxxLogic.fetch_extend; [exact Found|exact Args|reflexivity]. }
-  assert (Ty : fetch L (at_cell (S f)) = Some (type_value fw fs)).
-  { exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
   exists cl,ret,es,events,held. split; [exact Free|]. split; [exact Paid|]. split; [exact Walk|].
   split; [exact Next|]. split.
   { exact (value_links i entry plan head sigma own h c K M f a fw fs pending D m slot gen vt

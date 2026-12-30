@@ -13,5 +13,6 @@ Print Assumptions NativeUnrTablePathConvertScope.conversion_site
   NativeUnrTablePathConvertScope.source_reads
   NativeUnrTablePathConvertScope.type_response_client
   NativeUnrTablePathConvertScope.type_response
+  NativeUnrTablePathConvertScope.conversion_inputs
   NativeUnrTablePathConvertScope.advance_to_type
   NativeUnrTablePathConvertScope.conversion_scope.

@@ -505,18 +505,19 @@ Definition selecting_type i origin pre base sigma own h K M n a p rest x r
       | Thrown e => NativeCxxLogic.only_allocation e /\ caused (actual i) fs e
       end.
 
-Lemma advance_to_type : forall i origin pre base sigma own h K M n a p rest w s x r
-    pending D m slot gen vt cq gq t dt g A B method j ds limits G budget St mark close,
-  let c := conversion_code a n p rest in
-  carrying i origin base pre sigma own h c K M r
-    a pending D m slot gen vt cq gq t dt g A B method j ->
+Lemma conversion_inputs : forall E K M r a n p rest w s x ds limits G budget St,
   NativeKernelLinear.builder_at M a ds limits G budget St ->
   fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) ->
-  NativeKernelTrees.term_fits x -> resumes i origin mark close -> anchored mark K ->
-  selecting_type i origin pre base sigma own h K M n a p rest x r
-    pending D m slot gen vt cq gq t dt g A B method j ds limits G close.
+  exists k pc q addr pl enter,
+    let args := convert_inputs pc q addr (List.length G) enter pl in
+    passage E [] (Running (conversion_code a n p rest) K (State M r))
+      (Running (Invoke type_of_call args k) K (State M (S r))) /\
+    source_callback a n p rest k /\
+    NativeKernelInterface.context_at M (RLoc pc) ds /\
+    NativeKernelInterface.locals_at M (RVal (VSpan q addr (List.length G))) G /\
+    fetch M enter = Some (enc_of_term x) /\ NativeKernelInterface.limits_at M (RLoc pl) limits.
 Proof.
-  intros * (Through & At & Link & Count & Vars) Model Prim Fit Finish Slot.
+  intros * Model Prim.
   pose proof Model as (stamp & b & pc & pl & lv & rev & q & addr & carrier & before & after &
     Builder & Form & _ & CT & Good & _ & Lim & Valid & Env & _ & Size & Sequence & Len & Types).
   destruct Form as (hints & names & vals & divs & ranges & _ & -> & _). subst lv.
@@ -533,14 +534,9 @@ Proof.
     by (eapply NativeCxxLogic.fetch_member; [exact Prim|reflexivity]).
   unfold fetch in Prim. destruct (lookup (root p) M) as [cl|] eqn:Found; [|discriminate].
   destruct (current p cl) eqn:Version; [|discriminate].
-  destruct (source_reads_with (actual i) K M r a n p rest w s x pc q addr (List.length G) pl cl
+  destruct (source_reads_with E K M r a n p rest w s x pc q addr (List.length G) pl cl
     Ctx Loc Lmt Ty Arg Found Version) as (k & Text & Callback).
   set (enter := extend (generation cl) (NativeCxxValue.member p F_arguments) (PIdx 0)).
-  set (args := convert_inputs pc q addr (List.length G) enter pl).
-  set (call := Invoke type_of_call args k).
-  destruct (client_progress i origin pre base sigma own h c K M r (fun _ => call) K
-    (State M (S r)) (Normal (RVal VUnit)) [] Through At Text)
-    as (es & events & held & Cost & Paid & Walk & Run & Seen).
   assert (GivenCtx : NativeKernelInterface.context_at M (RLoc pc) ds)
     by (split; [exact Good|exists rev; exact CT]).
   assert (Locals : NativeKernelInterface.locals_at M (RVal (VSpan q addr (List.length G))) G).
@@ -550,6 +546,29 @@ Proof.
   assert (Operand : fetch M enter = Some (enc_of_term x)).
   { unfold enter. eapply NativeCxxLogic.fetch_extend; [exact Found|exact Arg|reflexivity]. }
   assert (Limits : NativeKernelInterface.limits_at M (RLoc pl) limits) by exact (conj Valid Lim).
+  exists k,pc,q,addr,pl,enter.
+  exact (conj Text (conj Callback (conj GivenCtx (conj Locals (conj Operand Limits))))).
+Qed.
+
+Lemma advance_to_type : forall i origin pre base sigma own h K M n a p rest w s x r
+    pending D m slot gen vt cq gq t dt g A B method j ds limits G budget St mark close,
+  let c := conversion_code a n p rest in
+  carrying i origin base pre sigma own h c K M r
+    a pending D m slot gen vt cq gq t dt g A B method j ->
+  NativeKernelLinear.builder_at M a ds limits G budget St ->
+  fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) ->
+  NativeKernelTrees.term_fits x -> resumes i origin mark close -> anchored mark K ->
+  selecting_type i origin pre base sigma own h K M n a p rest x r
+    pending D m slot gen vt cq gq t dt g A B method j ds limits G close.
+Proof.
+  intros * (Through & At & Link & Count & Vars) Model Prim Fit Finish Slot.
+  destruct (conversion_inputs (actual i) K M r a n p rest w s x ds limits G budget St Model Prim)
+    as (k & pc & q & addr & pl & enter & Text & Callback & GivenCtx & Locals & Operand & Limits).
+  set (args := convert_inputs pc q addr (List.length G) enter pl).
+  set (call := Invoke type_of_call args k).
+  destruct (client_progress i origin pre base sigma own h c K M r (fun _ => call) K
+    (State M (S r)) (Normal (RVal VUnit)) [] Through At Text)
+    as (es & events & held & Cost & Paid & Walk & Run & Seen).
   exists k,pc,q,addr,pl,enter,es,events,held.
   split; [exact Cost|]. split; [exact Paid|]. split; [exact Walk|]. split.
   { split; [exact Run|]. split; [exact Seen|]. split; [|exact (conj Count Vars)].

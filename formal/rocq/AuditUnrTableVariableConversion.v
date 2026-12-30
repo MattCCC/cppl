@@ -1,3 +1,4 @@
 From CppL Require NativeUnrTableVariableConversion.
-Print Assumptions NativeUnrTableVariableConversion.checked_conversion
+Print Assumptions NativeUnrTableVariableConversion.conversion_type_cases
+  NativeUnrTableVariableConversion.checked_conversion
   NativeUnrTableVariableConversion.variable_conversion.
