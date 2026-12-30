@@ -4,7 +4,13 @@ Print Assumptions NativeUnrTableWrapRegistration.first_key
   NativeUnrTableWrapRegistration.register_in_run
   NativeUnrTableWrapRegistration.appended_in_run
   NativeUnrTableWrapRegistration.wrap_reply
+  NativeUnrTableWrapRegistration.declared_at
+  NativeUnrTableWrapRegistration.no_giving_cost
+  NativeUnrTableWrapRegistration.limit_parts
   NativeUnrTableWrapRegistration.limit_scan
   NativeUnrTableWrapRegistration.limit_in_run
+  NativeUnrTableWrapRegistration.coefficient_written
+  NativeUnrTableWrapRegistration.store_first_product
+  NativeUnrTableWrapRegistration.scaled_in_run
   NativeUnrTableWrapRegistration.scan_wrap
   NativeUnrTableWrapRegistration.selection_registered.

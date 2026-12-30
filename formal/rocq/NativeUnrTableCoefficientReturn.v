@@ -43,7 +43,7 @@ Proof.
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
-Lemma coefficient_return : forall i init n,
+Lemma coefficient_post : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall prefix data site e rest z dest tau own h K k M c f idx arg v,
   let cmd := Invoke 137 [RLoc (terms f);RLoc idx;arg] k in let first := at_host i tau own h cmd K in
@@ -61,6 +61,10 @@ Lemma coefficient_return : forall i init n,
     snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
     client_at i back target /\
     (forall slot, addresses (fst data) (terms f) = Some slot -> ordinary_update (fst data) out slot) /\
+    (exists slot tag t version,
+       addresses (fst data) (terms f) = Some slot /\
+       table_in (memory (space (fst (fst y)))) slot tag t /\
+       map_at T_terms (rows t) version (fst reply) (terms f)) /\
     exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Obj Value Wide.
@@ -105,7 +109,7 @@ Proof.
      [arg] (V_wide v) (V_wide v) Natural Map Own Index Size
      Args (wide_coerces _ Wide) Client)
     as (full & answer & es & physical & ns & saved & N & d & r & tree & keys & version &
-       Walk & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & At & _ & _ & _ & _ & Put & body & _ & Trace).
+       Walk & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & At & New & Field & _ & _ & Put & body & _ & Trace).
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Walk eq_refl) as [_ Same].
   injection Same as -> ->.
   assert (Result : (State N d,r) = reply).
@@ -121,5 +125,37 @@ Proof.
   { intros q Also. rewrite Addr in Also. injection Also as <-.
     refine (natural_put _ _ _ _ _ _ stored _ _ _ _ _ full _ _ _ (terms f) Owned
       (eq_sym Heap) Addr ltac:(change ((f =? f)%nat && false = false);apply andb_false_r) Natural Put _). reflexivity. }
+  split.
+  { exists slot,tag,tree,version. split;[exact Addr|].
+    split;[rewrite Saved;exact (proj1 (proj2 (proj2 New)))|exact Field]. }
   exists s. split;[exact Found|]. destruct r;exact Raw.
+Qed.
+
+Lemma coefficient_return : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall prefix data site e rest z dest tau own h K k M c f idx arg v,
+  let cmd := Invoke 137 [RLoc (terms f);RLoc idx;arg] k in let first := at_host i tau own h cmd K in
+  let x := (data,(A.outside false site first,0)) in
+  let reply := coefficient_result (actual i) (State M c) f 0 v in
+  List.length prefix < n -> runs (initial i init) prefix x ->
+  runs x (e::rest) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> fetch M idx = Some (V_index 0) ->
+  lookup f M = Some (Cell 0 (enc_expression [] 0)) ->
+  coefficient_argument M arg v -> NativeKernelObjects.fits_wide v ->
+  exists events y suffix out saved,
+    let target := (tau, ends k K (fst reply) (snd reply)) in
+    let back := response_point (actual i) tau own saved k K (snd reply) 0 in
+    e::rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
+    snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+    client_at i back target /\
+    (forall slot, addresses (fst data) (terms f) = Some slot -> ordinary_update (fst data) out slot) /\
+    exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Obj Value Wide.
+  destruct (coefficient_post i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest tau own h K k
+    M c f idx arg v Lt Run Path End Source Index Obj Value Wide)
+    as (events & y & post & out & saved & Cut & Head & Tail & Back & Save & Seen & Safe & _ & Text).
+  exists events,y,post,out,saved.
+  split;[exact Cut|]. split;[exact Head|]. split;[exact Tail|]. split;[exact Back|].
+  split;[exact Save|]. exact (conj Seen (conj Safe Text)).
 Qed.
