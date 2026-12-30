@@ -294,6 +294,13 @@ Definition save_input a d key M w s :=
     cache_room 0 U /\ NativeKernelLinearValues.key_fits (w,s,t) /\
     fetch M (at_cell key) = Some (enc_typed w s t).
 
+From CppL Require LinearConsistency.
+
+Definition registered_factor a M :=
+  exists ds limits G U,
+    NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) U /\
+    0 < List.length (Linear.svars U).
+
 Lemma registered_state : forall i init es,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall a tick k K ty w s parts N b,
@@ -305,7 +312,7 @@ Lemma registered_state : forall i init es,
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
-    save_input a d key U w s.
+    save_input a d key U w s /\ registered_factor a U.
 Proof.
   intros * Ready Ow Fit Earlier. intros *
     [_ (pre & x & armed & site & sigma & own & h & M & d & term & n & f & key & F & cf & ms & v &
@@ -332,20 +339,26 @@ Proof.
   exists term,n,f,key,d,M,cf,ms,v,F,U.
   split;[exact Stack|]. split;[exact Call|]. split;[exact Low|]. split;[exact Away|].
   split;[exact Typed|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Eq|]. split;[now exists cl|].
+  rewrite Eq in State. unfold expression_cells in State.
+  pose proof (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _
+    (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _ State ltac:(lia)) Low) as After.
+  split.
+  2: { exists ds,limits,G,B. split;[exact After|].
+       destruct (proj1 (proj2 (LinearConsistency.translation_keeps
+         (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds) G
+         (S (max_term_depth limits)) r)) Linear.empty w s parts B 0 (Steps r (le_n r)) (proj1 accounted_empty))
+         as (OK & _ & Found).
+       exact (LinearConsistency.variable_bound _ _ _ _ _ OK Found). }
   split;[exact KeyLow|]. split;[exact (NativeCxxHeapLogic.below_update _ _ _ _ Below)|].
-  exists ds,limits,G,B,t. split.
-  - rewrite Eq in State. unfold expression_cells in State.
-    exact (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _
-      (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _ State ltac:(lia)) Low).
-  - split.
-    + pose proof (proj2 (proj1 (proj2 (translation_accounts _ _ _ _ r)) _ _ _ _ _ _
-        (Steps r (le_n r)) (proj1 accounted_empty))) as Growth.
-      exact (cache_after 0 0 Linear.empty B (Nat.le_refl 0) Growth).
-    + split;[exact Good|].
-      assert (Other : key <> a).
-      { intros ->. destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
-        unfold L,expression_cells in Get.
-        rewrite !NativeCxxLogic.fetch_there in Get by (change (root (at_cell a)) with a;lia).
-        rewrite Key in Get. discriminate. }
-      unfold U,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. exact Key.
+  exists ds,limits,G,B,t. split;[exact After|]. split.
+  - pose proof (proj2 (proj1 (proj2 (translation_accounts _ _ _ _ r)) _ _ _ _ _ _
+      (Steps r (le_n r)) (proj1 accounted_empty))) as Growth.
+    exact (cache_after 0 0 Linear.empty B (Nat.le_refl 0) Growth).
+  - split;[exact Good|].
+    assert (Other : key <> a).
+    { intros ->. destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
+      unfold L,expression_cells in Get.
+      rewrite !NativeCxxLogic.fetch_there in Get by (change (root (at_cell a)) with a;lia).
+      rewrite Key in Get. discriminate. }
+    unfold U,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. exact Key.
 Qed.

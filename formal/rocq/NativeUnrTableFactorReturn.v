@@ -843,7 +843,7 @@ Lemma selected_from : forall i init es z,
   factor_declaration i init es K ->
   forall access : nat -> nat -> NativeCxxLogic.heap -> Prop,
   ((forall d key U, access d key U) \/ (factor_site i init es a n k K ty w s parts /\
-    forall d key U, save_input a d key U w s -> access d key U)) ->
+    forall d key U, save_input a d key U w s -> registered_factor a U -> access d key U)) ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
   selection_with access i init es z a tau own k K ty w s parts.
@@ -884,11 +884,11 @@ Proof.
     - destruct (Live eq_refl) as (L1 & At & First).
       destruct (registered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ Site At)
         as (t & r1 & f1 & j & d1 & P1 & cf1 & ms1 & v1 & F1 & U1 &
-          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved).
+          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg).
       exists t,r1,f1,j,d1,P1,cf1,ms1,v1,F1,U1,L1.
       split;[exact Stack|]. split;[exact Next|]. split;[exact Low1|]. split;[exact Away|].
       split;[exact Ty|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Eq|]. split;[exact Move|].
-      split;[exact (Preserve _ _ _ Saved)|]. split;[exact First|].
+      split;[exact (Preserve _ _ _ Saved Reg)|]. split;[exact First|].
       rewrite Stack,Next,Eq in First.
       assert (TypeAt : fetch U1 ty = Some (type_value w s)).
       { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Ty. }
