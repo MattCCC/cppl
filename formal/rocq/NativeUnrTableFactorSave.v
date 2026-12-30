@@ -352,13 +352,246 @@ Qed.
 From CppL Require Import NativeUnrTableBuildPrefixExit NativeUnrTableBuildFactorResult NativeUnrTablePathBound.
 From CppL Require NativeKernelInterface.
 
+From CppL Require Import NativeUnrTableBuildWrapRange NativeUnrTableBuildWrapTail
+  NativeUnrTableBuildBounded NativeUnrTableRangeSteps NativeUnrTableBuildWrapTools NativeUnrTableBuildWrapRow
+  NativeUnrTableConstraintRange NativeUnrTableRegistrationTerms NativeUnrTableScaleText
+  NativeUnrTableSubtractRange NativeUnrTableBuildWrapProduct NativeUnrTableBuildWrapSums.
+From CppL Require NativeUnrSource NativeUnrMarks NativeUnrTableInsert.
+Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.declared_class.
+
+Lemma one_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry post tau own h K M c a g ix v code ret rho held mem cmd J,
+  let ps := [(ix,v)] in let p := terms a in
+  let first := at_host i tau own h (one_begin p code ret) K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix entry -> runs entry post z ->
+  calling (snd entry) = Some first -> calling (snd z) = Some dest -> src own h = State M c ->
+  map_at T_terms (enc_terms ps) g (State M c) p -> stored_terms (fst (fst entry)) a ps ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre y suffix out saved,
+    let start := at_host i tau own saved (one_item p g code ret) K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (one_item p g code ret) K (State M c)) /\
+    stored_terms (fst (fst y)) a ps.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End View Map (slot & tag & t & Addr & Stored & Rows).
+  destruct post as [|e post].
+  - assert (Eq : entry = z) by now inversion Tail.
+    rewrite Eq,End in Here. unfold dest,first in Here. injection Here as Rho Op Stack Held Mem.
+    subst rho cmd J held mem.
+    left. left. left. rewrite <- Eq. unfold local_attachment,one_begin. rewrite View. intros.
+    refine (AtQuery _ _ _ _ T_terms (enc_terms ps) g p 133 t slot tag _
+      Addr (or_intror (or_introl eq_refl)) _ Map Stored).
+    rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
+  - destruct (one_body i init es z Ready Ow Fit Earlier Prior prefix entry e post tau own h K
+      M c p g T_terms (V_index ix) (V_wide v) code ret rho held mem cmd J Cut Beg Tail Here End View Map I)
+      as [Done|(before & y & suffix & out & saved & Split & Before & Keep & Call & Live & Headers & Blocks)].
+    { now left. }
+    right. exists before,y,suffix,out,saved.
+    split;[exact Split|]. split;[exact Before|]. split;[exact Keep|].
+    split;[exact Call|]. split;[exact Live|].
+    exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+Qed.
+
+Local Abbreviation at_range a ty d b := (wrap_body a (at_cell (S d)) ty b).
+Local Abbreviation wrap_after a ty d b := (wrap_next a (at_cell (S d)) ty b).
+Local Abbreviation range_stack env d b ret K :=
+  (pair_stack b (Caller (finite_result env d ret) :: K)).
+
+Lemma finite_scan : forall E M n a term ty f key d K w s poly c ret x fields amount,
+  let ps := [(0,amount)] in let env := prepared_env a term ty n f key in
+  let P := expression_cells M d w s poly 1 ps x in
+  let N := wide_pair c x x P in let y := S (S c) in
+  let code := one_begin (terms (S d)) (at_range a ty d c) (wrap_after a ty d c) in
+  let F := range_stack env d c ret K in
+  S d < c -> NativeCxxLogic.below c P -> fits_wide x ->
+  fetch P (at_cell a) = Some (VObj C_Builder fields) -> fetch P ty = Some (type_value w s) ->
+  lookup (S d) N = Some (Cell 1 (enc_expression ps x)) /\
+  passage E [] (Running (finite_store env d ret (RVal (V_wide x))) K
+      (State (expression_cells M d w s poly 1 ps 0) c))
+    (Running code F (State N y)).
+Proof.
+  intros * Low Small Fit Builder Ty.
+  assert (Read : lookup (S d) N = Some (Cell 1 (enc_expression ps x))).
+  { unfold N,wide_pair. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
+    apply NativeCxxHeapLogic.lookup_cons_eq. }
+  split;[exact Read|].
+  refine (passage_join E [] _ _ [] _
+    (finite_call E M n a term ty f key d K w s poly 1 ps c ret x fields Fit Builder) _).
+  refine (passage_join E [] _ _ [] _
+    (begin_wrap E P c a (at_cell (S d)) ty (finite_result env d ret) K ps x w s Small
+      (NativeCxxLogic.fetch_here _ _ _ [] _) Fit Ty) _).
+  destruct range_marks as (Mark & _ & First & Past & Star & Next).
+  unfold wrap_range,scale_terms,NativeUnrSource.range_from. rewrite Mark,First,Past,Star,Next.
+  cbn [sequel load]. eapply pass_load.
+  - exact (NativeCxxLogic.fetch_member N (at_cell (S d)) F_terms _ (map_value T_terms (enc_terms ps))
+      (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read) eq_refl).
+  - reflexivity.
+  - reflexivity.
+  - apply resting.
+Qed.
+
+Lemma carried_terms : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre data site es z tau own h cmd K M c rho saved op F N d,
+  let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
+  let last := at_host i rho own saved op F in
+  runs (initial i init) pre x -> runs x es z -> List.length pre + List.length es <= n ->
+  snd z = (A.outside false site last,0) ->
+  client_at i first (tau,Running cmd K (State M c)) ->
+  client_at i last (rho,Running op F (State N d)) ->
+  course drawing reply event count (stepping i) (table_reply i (turn (actual i)))
+    (tau,Running cmd K (State M c)) es (rho,Running op F (State N d)) ->
+  host_walk first es last ->
+  forall a g old ps v, lookup a M = Some (Cell g old) ->
+  lookup a N = Some (Cell g (enc_expression ps v)) ->
+  stored_terms (fst data) a ps -> stored_terms (fst (fst z)) a ps.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Beg Tail Len End At Done Course Walk.
+  intros * Read Found (slot & tag & t & Addr & Stored & Rows).
+  pose proof (expression_preserved _ _ _ Ready Ow Fit Earlier pre data site es z tau own h cmd K M c
+    rho saved op F N d Beg Tail Len End At Done Course Walk a g old ps v slot Read Found) as Preserved.
+  destruct (table_path_frame NativeUnrTableCacheTag.launched_cache
+    _ _ _ Ready Ow Fit Earlier Prior x es z Tail pre (terms a) slot tag t Len Beg
+    Preserved Addr Stored) as (Address & Table & _).
+  exists slot,tag,t. exact (conj Address (conj Table Rows)).
+Qed.
+
+Definition wrap_item i init es z a own M n term ty f key d F w s poly amount :=
+  let env := prepared_env a term ty n f key in let K := expression_stack d F in
+  let ret := after_range env (prepared_exit n) d in
+  let ps := [(0,amount)] in let x := Linear.centered w (snd poly) in
+  let P := expression_cells M d w s poly 1 ps x in
+  exists tau b pre y suffix out saved,
+    let start := one_item (terms (S d)) 1 (at_range a ty d b) (wrap_after a ty d b) in
+    let J := range_stack env d b ret K in let last := at_host i tau own saved start J in
+    let N := wide_pair b x x P in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false out last,0) /\ client_at i last (tau,Running start J (State N (S (S b)))) /\
+    S d < b /\ NativeCxxLogic.below b P /\ stored_terms (fst (fst y)) (S d) ps.
+
+Definition scalar_raised i init es z own M n F :=
+  exists tau b err, NativeCxxLogic.only_allocation err /\
+    past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M b) (Thrown err).
+
+Lemma centered_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall pre data site post tau own h M c a term ty n f key d F w s poly amount
+    ds limits G r St rho held mem op J,
+  let env := prepared_env a term ty n f key in let K := expression_stack d F in
+  let ret := after_range env (prepared_exit n) d in
+  let ps := [(0,amount)] in let L := expression_cells M d w s poly 1 ps 0 in
+  let cmd := finite_end env d ret in let first := at_host i tau own h cmd K in
+  let y := (data,(A.outside false site first,0)) in let dest := at_host i rho held mem op J in
+  es = pre ++ post -> runs (initial i init) pre y -> runs y post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running cmd K (State L c)) ->
+  expression_source i init (List.length es) (fst data) (State L c) (at_cell (S d)) ps 0 ->
+  NativeCxxLogic.below d M -> NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> fits_wide (snd poly) ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  scalar_raised i init es z own M n F \/ wrap_item i init es z a own M n term ty f key d F w s poly amount.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Source Low Builder Ty Width Wide.
+  destruct (expression_builder M a d ds limits G r St ty w s poly 1 ps 0 Low Builder Ty) as [Model Read].
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Small.
+  set (k := finite_store env d ret).
+  destruct (scalar_report (replying (environment i) (table_reply i (turn (actual i)))) true L (S c) ty w s
+    (snd poly) (NativeCxxLogic.below_later _ (S c) _ Small (Nat.le_succ_diag_r _)) Read Width Wide)
+    as (b & result & Later & Good & Report).
+  destruct (helper_synchronized i tau own h cmd K L c k b result a ds limits G r St 432 _
+    Ow Fit Model At Later (begin_centered (actual i) M n a term ty f key d K w s poly 1 ps c ret Wide)
+    ltac:(vm_compute;reflexivity) Report) as (picks & live & gap & Walk & Through & Seen & _).
+  destruct result as [answer|err].
+  2: { right. left. exists picks,b,err. split;[exact Good|].
+       destruct (client_prefix _ _ _ Walk data site post z dest Tail End) as (R & after & Split & Go & Rest).
+       refine (advance_result i init es z picks own k K L b (Thrown err) _ _ _ _ [] dest End _ _).
+       - exists (pre ++ gap),(R,(A.outside false site (response_point (actual i) picks own live k K (Thrown err) 0),0)),after,site,live.
+         split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
+         exact (conj Rest (conj eq_refl Seen)).
+       - apply pass_drop. apply pass_drop. apply resting. }
+  set (x := Linear.centered w (snd poly)).
+  change (answer = RVal (V_wide x)) in Good. subst answer.
+  pose proof (NativeKernelLinearSteps.centered_wide _ _ _ Width Wide) as Zfit.
+  set (P := expression_cells M d w s poly 1 ps x).
+  destruct (expression_builder M a d ds limits G r St ty w s poly 1 ps x Low Builder Ty) as [Next TypeAt].
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Next) as [fs Get].
+  assert (Old : lookup (S d) L = Some (Cell 1 (enc_expression ps 0))) by apply NativeCxxHeapLogic.lookup_cons_eq.
+  pose proof (Small _ _ Old) as Bound.
+  assert (Fresh : S d < b) by lia.
+  assert (Below : NativeCxxLogic.below b P).
+  { unfold P,expression_cells. do 2 (apply NativeCxxLogic.below_cons;[|lia]).
+    exact (NativeCxxLogic.below_later d b M Low ltac:(lia)). }
+  destruct (finite_scan (actual i) M n a term ty f key d K w s poly b ret x fs amount Fresh Below Zfit Get TypeAt)
+    as [Found Step].
+  set (N := wide_pair b x x P).
+  set (code := one_begin (terms (S d)) (at_range a ty d b) (wrap_after a ty d b)).
+  set (U := range_stack env d b ret K).
+  destruct (client_passage i picks own live (k (RVal (V_wide x))) K L b code U N (S (S b)) [] Seen Step)
+    as (suffix & saved & Scan & Trace & Access).
+  pose proof (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Scan) as Full.
+  destruct (client_prefix _ _ _ Full data site post z dest Tail End) as (R & after & Split & Go & Rest).
+  set (last := at_host i picks own saved code U).
+  set (point := (R,(A.outside false site last,0))).
+  assert (Len : es = (pre ++ (gap ++ suffix)) ++ after) by now rewrite Cut,Split,app_assoc.
+  assert (Size : List.length pre + List.length (gap ++ suffix) <= List.length es)
+    by (rewrite Cut,Split,!length_app;lia).
+  destruct (expression_table launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Source)
+    as (slot & tag & t & Addr & Stored & _ & _ & _ & Rows & _).
+  assert (Physical : stored_terms (fst (fst point)) (S d) ps).
+  { refine (carried_terms _ _ _ Ready Ow Fit Earlier Prior pre data site (gap ++ suffix) point
+      tau own h cmd K L c picks saved code U N (S (S b)) Beg Go Size eq_refl At Access _ Full
+      (S d) 1 _ ps x Old Found _).
+    - eapply course_app;[exact (proj1 Through)|exact Trace].
+    - exists slot,tag,t. exact (conj Addr (conj Stored Rows)). }
+  assert (Map : map_at T_terms (enc_terms ps) 1 (State N (S (S b))) (terms (S d))).
+  { exists (enc_expression ps x). split;[exact Found|]. split;[now left|reflexivity]. }
+  destruct (one_in_run i init es z Ready Ow Fit Earlier Prior (pre ++ (gap ++ suffix)) point after picks own
+    saved U N (S (S b)) (S d) 1 0 amount (at_range a ty d b) (wrap_after a ty d b) rho held mem op J
+    Len (routed_join _ _ _ _ _ Beg Go) Rest eq_refl End
+    (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Access) Map Physical)
+    as [Done|(before & y0 & tail & out & h0 & Eq & Start & Rem & Here & Live & Table)].
+  { now left. }
+  right. right. exists picks,b,before,y0,tail,out,h0.
+  split;[exact Eq|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|].
+  exact (conj Live (conj Fresh (conj Below Table))).
+Qed.
+
+Lemma finite_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall tau own M term ty n f key d F w s poly route c amount rho held mem op J,
+  calling (snd z) = Some (at_host i rho held mem op J) ->
+  fetch M ty = Some (type_value w s) -> save_input a d key M w s ->
+  Syntax.int_ty_ok w s = true -> fits_wide (snd poly) ->
+  coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  (route = Some [] -> w <> 0 -> serve (actual i) c 0 term_need = None ->
+   scalar_raised i init es z own M n F \/ wrap_item i init es z a own M n term ty f key d F w s poly amount).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Ty
+    (_ & Low & ds & limits & G & St & t & Builder & _) Width Wide Exit.
+  destruct route as [[|p ps]|];try solve [right;discriminate].
+  destruct w as [|w];[right;intros _ Bad;contradiction|].
+  unfold coefficient_exit in Exit. destruct (serve (actual i) c 0 term_need) as [err|] eqn:Paid.
+  { right. intros _ _ Bad. discriminate. }
+  destruct Exit as (pre & data & post & out & h & Cut & Start & Rem & At & Source).
+  destruct (centered_in_run _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h M (S c)
+    a term ty n f key d F (S w) s poly amount ds limits G _ St rho held mem op J
+    Cut Start Rem End At Source Low Builder Ty Width Wide) as [Done|Next];[now left|right;intros;exact Next].
+Qed.
+
 Definition cache_payment i init es z state a tau own U n term ty f key d F w s poly b cf route :=
   let ret := fun v => prepared_exit n (CReturn v) in
     (save_input a d key U w s /\
      factor_paid_with i init es z own U n a term ty f key d F w s poly b cf route
        (fun picks clock => let amount := operand_amount route w cf in
           coefficient_exit i init es z picks own U n a term ty f key d F w s poly route clock amount /\
-          cache_exit i init es z state picks own U n a term ty f key d F w s poly route clock amount) \/
+          cache_exit i init es z state picks own U n a term ty f key d F w s poly route clock amount /\
+          (route = Some [] -> w <> 0 -> serve (actual i) clock 0 term_need = None ->
+           scalar_raised i init es z own U n F \/ wrap_item i init es z a own U n term ty f key d F w s poly amount)) \/
      (exists err, NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
      exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
@@ -401,10 +634,14 @@ Proof.
     { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Typed. }
     destruct (exit_in_run i init es z a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
       (operand_amount route w cf) rho held mem op J End Path Low Read Input Exit) as [Now|Next];[now left|].
+    destruct (finite_in_run _ _ _ _ a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
+      (operand_amount route w cf) rho held mem op J End Read Input Valid
+      (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly))) Exit)
+      as [Now|Finite];[now left|].
     right. left. split;[exact Input|right;right].
     exists picks,clock,prefix,last,suffix,out,saved.
     split;[exact Cut|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|]. split;[exact At|].
-    split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|]. now split.
+    split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|]. exact (conj Exit (conj Next Finite)).
   - right. now right.
 Qed.
 
