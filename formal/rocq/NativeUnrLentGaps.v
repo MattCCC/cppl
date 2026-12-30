@@ -29,6 +29,41 @@ Proof.
   destruct (Nat.eqb_spec a (next s)) as [->|N]; [lia|]. specialize (B a c L). lia.
 Qed.
 
+(* The same loan protects the Context in a whole call and on the
+   refusal path. Const references may be bound to either value category. *)
+Lemma prepare_check : forall s p f ds r a b c d P e L,
+  (a = RLoc p \/ a = RMove p) -> below (next s) (memory s) ->
+  fetch (memory s) p = Some (under f (enc_context ds r)) ->
+  is_lent p (under f (enc_context ds r)) = true ->
+  argument_is s P b -> argument_is s e c -> argument_is s (enc_limits L) d ->
+  kept_under P = None -> kept_under e = None ->
+  (forall q, P <> VPtr (Some q)) -> (forall q, e <> VPtr (Some q)) ->
+  let v := under f (enc_context ds r) in
+  let given := for_loan s p f v in
+  loans (memory s) [a;b;c;d] = [(p,v)] /\ kept_under v = Some f /\
+  argument_is (with_loan s v) (enc_context ds r) (given a) /\
+  argument_is (with_loan s v) P (given b) /\ argument_is (with_loan s v) e (given c) /\
+  argument_is (with_loan s v) (enc_limits L) (given d).
+Proof.
+  intros s p f ds r a b c d P e L Ref B F Loan B1 C1 D1 Np Ne NotP NotE v given.
+  pose proof (loan_named _ _ _ _ Loan) as K. fold v in F, Loan, K.
+  split.
+  { destruct Ref as [->| ->]; change (let rest := loans (memory s) [b;c;d] in
+      match fetch (memory s) p with
+      | Some u => if is_lent p u && negb (existsb (fun l => place_same p (fst l)) rest)
+          then (p,u) :: rest else rest
+      | None => rest end = [(p,v)]);
+    rewrite (none_lent _ _ _ _ B1 Np), (none_lent _ _ _ _ C1 Ne),
+      (none_lent _ _ _ _ D1 eq_refl), F, Loan; reflexivity. }
+  split; [exact K|]. split.
+  { intros depth. unfold given. destruct Ref as [->| ->].
+    all: first [rewrite (proj1 (loan_itself _ _ f _ B F))|rewrite (proj2 (loan_itself _ _ f _ B F))];
+      cbn [read]; unfold load, fetch; cbn [at_cell root]; rewrite loan_there; reflexivity. }
+  split; [exact (for_loan_is _ _ _ _ _ _ B F K Np NotP B1)|].
+  split; [exact (for_loan_is _ _ _ _ _ _ B F K Ne NotE C1)|].
+  exact (for_loan_is _ _ _ _ (enc_limits L) _ B F K eq_refl ltac:(discriminate) D1).
+Qed.
+
 Theorem check_gap_at_caller : forall beyond E s p f ds r a b c d P e L,
   (a = RLoc p \/ a = RMove p) ->
   below (next s) (memory s) ->
@@ -48,31 +83,16 @@ Theorem check_gap_at_caller : forall beyond E s p f ds r a b c d P e L,
 Proof.
   intros beyond E s p f ds r a b c d P e L Ref B F Loan B1 C1 D1 Fits Gap.
   set (v := under f (enc_context ds r)) in *.
-  pose proof (loan_named _ _ _ _ Loan) as K. fold v in K.
-  assert (Np : kept_under (enc_any_prop P) = None) by (destruct P; reflexivity).
-  assert (Ne : kept_under (enc_any_evid e) = None) by (destruct e; reflexivity).
+  destruct (prepare_check _ _ _ _ _ _ _ _ _ _ _ _ Ref B F Loan B1 C1 D1
+    ltac:(destruct P; reflexivity) ltac:(destruct e; reflexivity)
+    ltac:(discriminate) ltac:(discriminate)) as (Loans & K & G & Gb & Gc & Gd).
   pose (given := for_loan s p f v).
-  assert (G : argument_is (with_loan s v) (enc_context ds r) (given a)).
-  { intros depth. unfold given. destruct Ref as [->| ->].
-    all: first [rewrite (proj1 (loan_itself _ _ f _ B F))|rewrite (proj2 (loan_itself _ _ f _ B F))];
-      cbn [read]; unfold load, fetch; cbn [at_cell root]; rewrite loan_there; reflexivity. }
   destruct (gap_refused (choosing_as E) _ (given b) (given c) (given d) ds r P e L
-    (memory (with_loan s v)) (next (with_loan s v)) (loan_added _ _ B) Fits G
-    (for_loan_is _ _ _ _ (enc_any_prop P) _ B F K Np ltac:(discriminate) B1)
-    (for_loan_is _ _ _ _ (enc_any_evid e) _ B F K Ne ltac:(discriminate) C1)
-    (for_loan_is _ _ _ _ (enc_limits L) _ B F K eq_refl ltac:(discriminate) D1) Gap)
+    (memory (with_loan s v)) (next (with_loan s v)) (loan_added _ _ B) Fits G Gb Gc Gd Gap)
     as (o & [N Ends] & Good).
-  assert (Loans : loans (memory s) [a;b;c;d] = [(p,v)]).
-  { destruct Ref as [->| ->]; change (let rest := loans (memory s) [b;c;d] in
-      match fetch (memory s) p with
-      | Some u => if is_lent p u && negb (existsb (fun l => place_same p (fst l)) rest)
-          then (p,u) :: rest else rest
-      | None => rest end = [(p,v)]);
-    rewrite (none_lent _ _ _ _ B1 Np), (none_lent _ _ _ _ C1 Ne),
-      (none_lent _ _ _ _ D1 eq_refl), F, Loan; reflexivity. }
   pose proof (lent_one beyond (kernel (choosing_as E)) entry_point _ N s p f v Loans K) as Run.
   cbn [map] in Run.
-  specialize (Ends N (le_n N)). unfold given in Ends.
+  specialize (Ends N (le_n N)). unfold given in Ends. fold v in Ends.
   replace (State (memory (with_loan s v)) (next (with_loan s v))) with (with_loan s v) in Ends by reflexivity.
   rewrite Ends in Run.
   destruct o as [t answer|t x| |]; try contradiction Good; destruct Good as [Mem [Time Out]].

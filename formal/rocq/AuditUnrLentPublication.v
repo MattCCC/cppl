@@ -1,0 +1,9 @@
+From CppL Require NativeUnrLentGaps NativeUnrLentPublication.
+Print Assumptions NativeUnrLentGaps.prepare_check
+  NativeUnrLentGaps.check_gap_at_caller
+  NativeUnrLentGaps.define_gap_at_caller
+  NativeUnrLentPublication.publication_admitted
+  NativeUnrLentPublication.lent_reference
+  NativeUnrLentPublication.check_every_reference
+  NativeUnrLentPublication.reference_after_define
+  NativeUnrLentPublication.define_then_check.
