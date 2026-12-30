@@ -71,6 +71,12 @@ refuse unsafe_stale_alias \
     "unsafe_stale_alias.cpp:27:12: error [kernel-rejection]: return path 'stale path 1' does not satisfy its contract"
 
 # SPEC: UNSAFE-005
+# A `const` reference the block casts the `const` away from writes what it is
+# bound to.
+refuse unsafe_const_binding_written \
+    "unsafe_const_binding_written.cpp:14:12: error [kernel-rejection]: return path 'cast_away path 1' does not satisfy its contract"
+
+# SPEC: UNSAFE-005
 # Storage a reference parameter designates is reachable from the block unnamed.
 refuse unsafe_reference_parameter \
     "unsafe_reference_parameter.cpp:15:5: error [kernel-rejection]: return path 'through_reference path 1' does not satisfy its contract"

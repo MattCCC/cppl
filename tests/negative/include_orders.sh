@@ -36,4 +36,8 @@ refuse std_lookalike_in_linkage "std_lookalike_in_linkage.cpp:26:25: error [unsu
 # SPEC: STDMODEL-010
 refuse std_lookalike_body "std_lookalike_body.cpp:26:22: error [unsupported-semantics]: verified function 'measured' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'mine::std::basic_string::size'"
 
+# SPEC: STDMODEL-010
+# A sequence of the same name is no more the library's, without a linkage block.
+refuse std_lookalike_array "std_lookalike_array.cpp:19:22: error [unsupported-semantics]: verified function 'counted' has a body this implementation cannot state as a value: it calls a function that is not declared pure, so its value is not a mathematical function of its arguments: 'mine::std::array::size'"
+
 echo 'a std lookalike in a nested linkage block is not the standard library'
