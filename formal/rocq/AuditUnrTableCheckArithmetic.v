@@ -1,0 +1,7 @@
+From CppL Require NativeUnrTableCheckArithmetic.
+Print Assumptions NativeUnrTableCheckArithmetic.translation_in_under
+  NativeUnrTableCheckArithmetic.translated
+  NativeUnrTableCheckArithmetic.start_refutation
+  NativeUnrTableCheckArithmetic.refutation_at_request
+  NativeUnrTableCheckArithmetic.checker_at_request
+  NativeUnrTableCheckArithmetic.arithmetic_at_request.

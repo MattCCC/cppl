@@ -1,0 +1,346 @@
+From Stdlib Require Import Sorting.Sorted List String Bool ZArith Arith Lia Sorting.Permutation.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics
+  NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelInterface NativeKernelLinearState NativeKernelOrderedTable
+  NativeUnrTarget NativeUnrMachine NativeUnrLibrary NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform
+  NativeUnrKernelMembers NativeUnrPlatforms NativeUnrBufferMachine NativeUnrTableStored
+  NativeUnrTableMachine NativeUnrTableTree NativeUnrTableLogic NativeUnrTableSearch NativeUnrTableAgreement
+  NativeUnrTableCompared NativeUnrTablePickedPolicy NativeUnrTablePickedWalk NativeUnrTableCallbacks
+  NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
+  NativeUnrSpecialSource NativeUnrSpecialCode NativeUnrTableQuestions NativeUnrTableMembers
+  NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
+From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues NativeKernelLinearMembers
+  NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
+  NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
+  NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource
+  NativeUnrTableInsert NativeUnrTableStack NativeUnrTableStable NativeKernelLinearValues NativeUnrOpaque
+  NativeUnrTableRank NativeUnrTableValues NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
+From CppL Require Import NativeUnrTableDispatch NativeUnrTableSource
+  NativeUnrTableBirth NativeUnrTableArguments NativeUnrTablePathStep NativeUnrTableRegistrationHost NativeUnrTableSubtractCalls
+  NativeUnrTableSubtractBridge NativeUnrTableClientPath NativeUnrTableRegistrationConstrain.
+From CppL Require Import NativeUnrTableSubtractReference NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps NativeUnrTableSubtractResult
+  NativeUnrTableSubtractLoop NativeUnrTableCoefficients NativeUnrTableCombination NativeUnrTableAccumulate NativeUnrTableConstant NativeUnrTableSumExit
+  NativeUnrTableCombineRows NativeUnrTableIndexGuard NativeUnrTableIteration NativeUnrTableScaleText NativeUnrTableZeroScan NativeUnrTableSumLoop.
+From CppL Require NativeKernelContradiction NativeUnrTableRegistrationRange.
+From CppL Require Import NativeKernelCertificate NativeArithmeticCertificate Certificate.
+Import BodySteps.
+Import ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+
+From CppL Require Import NativeUnrTableContradiction NativeUnrTablePathGuard NativeUnrTableBuildOperand
+  NativeUnrTableExecution NativeUnrTableBuildSystemCall.
+From CppL Require Import NativeKernelContradiction NativeUnrTableCheckSum.
+From CppL Require NativeKernelRefutes.
+Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
+  NativeUnrMarks.table_entry NativeUnrMarks.given_here NativeCxxInteger.convert.
+From CppL Require Import NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
+From CppL Require NativeUnrBufferFactSource.
+Local Abbreviation scope := NativeUnrBufferFactSource.under_scope.
+Local Abbreviation marks := NativeUnrRun.kernel_marks.
+Local Abbreviation check_kind := (ByValue (RExp RUnit (RClass C_Rejection))).
+Local Abbreviation under := (NativeUnrSource.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks scope check_kind None).
+Local Abbreviation text := (NativeUnrSource.eval kernel_names kernel_global kernel_layout kernel_tables marks scope).
+From CppL Require Import NativeUnrTableBuildBoundsReturn NativeUnrTablePathConvertScope.
+From CppL Require Import NativeUnrTableRouting NativeUnrTablePicks NativeUnrTableOrigin NativeUnrTableAlive
+  NativeUnrTableReceivers NativeUnrTableOwnership
+  NativeUnrTableRevisit NativeUnrTableBuilderFrame NativeUnrTableRowAccess NativeUnrTableSumRequest
+  NativeUnrTableSumCalls NativeUnrTableBufferFrame NativeUnrTableSecured NativeUnrTableStorage.
+From CppL Require NativeUnrTablePathSingleton.
+Local Abbreviation runs := (walk point event stepP).
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
+From CppL Require NativeKernelFactObjects NativeKernelCheckLin.
+From CppL Require Import NativeUnrScope NativeUnrTableSorted NativeUnrTableRequests.
+
+Fixpoint system_blocks (s : stmt) : list stmt :=
+  match s with
+  | SSeq (SDecl _ "system" _) _ => [s]
+  | SSeq a b | SIf _ _ _ a b => system_blocks a ++ system_blocks b
+  | SBlock a | STry a _ => system_blocks a
+  | _ => []
+  end.
+Definition linear_tail := Eval vm_compute in
+  match kernel_function 321 with
+  | Some f => match fn_body f with
+    | Some s => match system_blocks s with [SSeq _ tail] => tail | _ => SSkip end
+    | _ => SSkip end
+  | _ => SSkip end.
+Definition translate_block := SSeq (SDecl (TyConst TyAuto) "system" (IEq translate_facts)) linear_tail.
+
+Lemma translation_in_under :
+  match kernel_function 321 with
+  | Some f => match fn_body f with
+    | Some s => (scope_of f,kind_of kernel_names (scope_of f) (fn_return f),system_blocks s)
+    | _ => (scope,None,[]) end
+  | _ => (scope,None,[]) end = (scope,Some check_kind,[translate_block]).
+Proof. vm_compute. reflexivity. Qed.
+
+Definition with_system env p :=
+  let ty := NativeCxxSemantics.declared_type kernel_names kernel_global kernel_tables scope
+    (NativeUnrSource.declared env) RAny (IEq translate_facts) in
+  ("system",LObj ty p)::env.
+Definition after_translation env k ret r :=
+  NativeUnrLibrary.into kernel_layout RAny r (fun v =>
+    NativeUnrSource.with_object kernel_tables marks None RAny v
+      (fun p => under (with_system env p) linear_tail k) ret).
+Lemma translated : forall env k ret,
+  under env translate_block k ret = text env translate_facts (after_translation env k ret).
+Proof. reflexivity. Qed.
+
+Definition system_value v := VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) true v.
+Definition system_store M a v : NativeCxxLogic.heap := (a,Cell 0 (system_value v))::M.
+
+
+Lemma start_refutation : forall E M n env ty a p w pl v k ret K,
+  NativeCxxLogic.below n M ->
+  assoc "arithmetic" env = Some (LObj ty a) -> assoc "limits" env = Some (LRef w pl) ->
+  fetch M a = Some (VPtr (Some p)) ->
+  exists after, passage E []
+    (Running (after_translation env k ret (RVal (system_value v))) K (State M n))
+    (Running (refutes_call (extend 0 (at_cell n) PSome) (NativeCxxValue.member p F_certificate) pl after)
+      (Automatic n :: K) (State (system_store M n v) (S (S n)))).
+Proof.
+  intros * Below Arith Lim Ptr. eexists. unfold after_translation. expose_source.
+  apply pass_begin. expose_source.
+  assert (System : fetch (system_store M n v) (at_cell n) = Some (system_value v)).
+  { unfold fetch,system_store. cbn [root at_cell]. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+  eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
+  cbn [with_system NativeUnrSource.drops_self assoc filter].
+  rewrite ?Arith,?Lim. expose_source.
+  unfold NativeUnrSource.roles_in. cbn [NativeUnrSource.drops_self NativeUnrSource.rests NativeUnrSource.resting
+    NativeUnrSource.operand_of existsb spends]. rewrite ?Arith,?Lim. expose_source.
+  assert (LimitsName : assoc "limits" (with_system env (at_cell n)) = Some (LRef w pl)) by exact Lim.
+  assert (ArithName : assoc "arithmetic" (with_system env (at_cell n)) = Some (LObj ty a)) by exact Arith.
+  cbn [next]. rewrite LimitsName. expose_source.
+  apply pass_order. intro digit. cbv beta.
+  bounds_arguments E digit [RLoc (extend 0 (at_cell n) PSome); RLoc (NativeCxxValue.member p F_certificate);RLoc pl].
+  - constructor;[intro cb|constructor;[intro cb|constructor;[intro cb|constructor]]].
+    + expose_source.
+      eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
+      eapply pass_load;[exact System|reflexivity|reflexivity|expose_source].
+      eapply pass_part;[cbn [tick born memory root at_cell];apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|apply resting].
+    + assert (Ptr' : fetch (system_store M n v) a = Some (VPtr (Some p))).
+      { unfold system_store. rewrite NativeCxxLogic.fetch_there by
+          exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Ptr Below)). exact Ptr. }
+      expose_source. rewrite ArithName. expose_source.
+      eapply pass_load;[exact Ptr'|reflexivity|reflexivity|expose_source].
+      eapply pass_load;[exact Ptr'|reflexivity|reflexivity|expose_source].
+      apply resting.
+    + expose_source. rewrite LimitsName. apply resting.
+  - expose_source. apply resting.
+Qed.
+
+Definition arithmetic_payload facts proof :=
+  match enc_evid_node (NELin facts proof) with VAlt _ v => v | _ => VUnit end.
+
+Lemma refutation_at_request : forall i tau own h env k ret K M n v ty a p w pl facts proof L
+    x post z r b site u rho cmd J held mem,
+  let response := after_translation env k ret in
+  let first := response_point (actual i) tau own h response K (system_ok v) 0 in
+  let dest := at_host i rho held mem cmd J in
+  let ps := extend 0 (at_cell n) PSome in
+  let q := NativeCxxValue.member p F_certificate in
+  let N := system_store M n v in
+  on_client x first -> client_at i first (tau,ends response K (State M n) (system_ok v)) ->
+  runs x post z -> z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  assoc "arithmetic" env = Some (LObj ty a) -> assoc "limits" env = Some (LRef w pl) ->
+  fetch M a = Some (VPtr (Some p)) -> fetch M p = Some (arithmetic_payload facts proof) ->
+  limits_at M (RLoc pl) L ->
+  exists events mid suffix live after,
+    let start := at_host i tau own live (refutes_call ps q pl after) (Automatic n :: K) in
+    post = events ++ suffix /\ runs x events mid /\ runs mid suffix z /\ on_client mid start /\
+    src own live = State N (S (S n)) /\
+    fetch N ps = Some v /\ fetch N q = Some (enc_certificate proof) /\ fetch N pl = Some (enc_limits L) /\
+    passage (actual i) []
+      (Running (response (RVal (system_value v))) K (State M n))
+      (Running (refutes_call ps q pl after) (Automatic n :: K) (State N (S (S n)))).
+Proof.
+  intros * At Here Tail End Table Arith Lim Ptr Value Limits.
+  pose proof (response_below i tau own h response K M n (system_ok v) Here) as Low.
+  destruct (start_refutation (actual i) M n env ty a p w pl v k ret K Low Arith Lim Ptr) as (after & Reach).
+  destruct (Reach (turn (actual i))) as (fs & Work & _).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Work
+    by (generalize (actual i);intros [];reflexivity).
+  destruct (NativeUnrTablePathSingleton.trace_client i tau own h _ _ _ Work I Here)
+    as (live & Walk & Hidden & Done).
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail At Call)
+    as (mid & suffix & Cut & Head & Rest & There).
+  exists fs,mid,suffix,live,after. split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|].
+  split;[exact There|]. split;[exact (running_view _ _ _ _ _ _ _ Done)|].
+  split.
+  { unfold fetch,ps,N,system_store. cbn [root at_cell extend]. rewrite NativeCxxHeapLogic.lookup_cons_eq.
+    reflexivity. }
+  split.
+  { assert (Cert : fetch M q = Some (enc_certificate proof)).
+    { exact (NativeCxxLogic.fetch_member _ _ F_certificate _ _ Value eq_refl). }
+    unfold N,system_store. rewrite NativeCxxLogic.fetch_there by
+      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Cert Low)). exact Cert. }
+  split;[|exact Reach].
+  assert (Bound : fetch M pl = Some (enc_limits L)) by exact (proj2 Limits).
+  unfold N,system_store. rewrite NativeCxxLogic.fetch_there by
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Bound Low)). exact Bound.
+Qed.
+
+(* A returned check retains the actual refusal, if any, and otherwise
+   retires the automatic Checker. Only recursive certificates can still
+   be in the body of check at a request without a known receiver. *)
+Definition checker_progress i tau own x post z M n ps q pl k K sys cert :=
+  let act := constraints sys in
+  let a := match act with [] => S n | _ => S (S n) end in
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+     client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
+     refutes_answer sys cert answer /\
+     ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+       (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
+  ((forall ms, cert <> FarkasSum ms) /\ exists fs mid suffix live ret handler,
+    let check := depth_call a q (KI 32) 0 ret in
+    let F := Automatic a :: Handler handler :: Caller k :: K in
+    let p := at_host i tau own live check F in
+    post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid p /\
+    src own live = State (checker_store M a ps pl act) (S a) /\
+    NativeCxxLogic.below a M /\
+    (forall e, handler e = root_handler e) /\
+    (forall ok z, ret (RVal (VExp RUnit RStr ok z)) = Leave (Leave (Return (RVal (VExp RUnit RStr ok z)))))).
+
+Theorem checker_at_request : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem,
+  let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let dest := at_host i rho held mem cmd J in
+  let act := constraints sys in
+  let a := match act with [] => S n | _ => S (S n) end in
+  es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
+  z = (r,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  fetch M ps = Some v -> system_object sys v ->
+  fetch M q = Some (enc_certificate cert) -> fetch M pl = Some (enc_limits L) ->
+  system_fits sys -> fits_certificate cert -> limits_fit L ->
+  checker_progress i tau own x post z M n ps q pl k K sys cert \/
+  row_origin i init (List.length es) (fst r) cmd (src held mem).
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem c first n M dest act a
+    Split Start At Tail End Table System Shape Cert Limits Fits Size Good.
+  assert (Kinds : (exists ms, cert = FarkasSum ms) \/ (forall ms, cert <> FarkasSum ms)).
+  { destruct cert;[left;eexists;reflexivity|right;intros;discriminate|right;intros;discriminate]. }
+  destruct Kinds as [(ms & ->)|Nested].
+  - destruct (refutes_until_return _ _ _ _ Ready Ow Fit Earlier Prior pre post x tau own h ps q pl k K sys v
+      ms L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits Fits Size Good)
+      as [Return|Known];[left;now left|now right].
+  - left. destruct (refutes_at_request _ _ _ _ Ready Ow Fit Earlier pre post x tau own h ps q pl k K sys v
+      cert L r b s u rho cmd J held mem Split Start At Tail End Table System Shape Cert Limits)
+      as [(fs & mid & rest & out & e & Cut & Head & Rest & There & Done & Denied)|Check].
+    + left. exists fs,mid,rest,out,a,(Thrown e).
+      split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|]. split;[exact There|].
+      split;[exact Done|]. split;[unfold a;destruct act;lia|].
+      split;[intros w Eq;discriminate|left;now exists e].
+    + right. exact (conj Nested Check).
+Qed.
+
+Theorem arithmetic_at_request : forall i init es z,
+  ready i -> owed i -> fit (NativeUnrTarget.environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix post previous armed entry replies sigma own h k ret K env pc a goal pl l R U V W X
+      ds limits G assumptions facts proof P t ty A ar p r b site u rho cmd J held mem,
+  let M := memory (src own h) in
+  let n := next (src own h) in
+  let f := after_translation env k ret in
+  let c := under env translate_block k ret in
+  let first := at_host i sigma own h c K in
+  let x := (previous,(A.Point (armed,AtClient entry first) first [] replies,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  assoc "context" env = Some (LRef R pc) ->
+  assoc "facts" env = Some (LObj U (at_cell a)) ->
+  assoc "proposition" env = Some (LRef V goal) ->
+  assoc "limits" env = Some (LRef W pl) ->
+  assoc "locals" env = Some (LRef X (at_cell l)) ->
+  assoc "arithmetic" env = Some (LObj A ar) -> fetch M ar = Some (VPtr (Some p)) ->
+  fetch M p = Some (arithmetic_payload facts proof) ->
+  fetch M (at_cell a) = Some (VVec t (NativeKernelFactObjects.statements facts)) ->
+  fetch M (at_cell l) = Some (VVec ty (map enc_ty (rev G))) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length G) -> every NativeKernelTrees.ty_fits G ->
+  fits_evid (NELin facts proof) -> Forall (NativeKernelCheckLin.fact_ok ds limits G assumptions) facts ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  builder_at_request i init es z held mem cmd \/
+  exists fs mid suffix tau out d answer Fs,
+    let final := response_point (actual i) tau own out f K answer 0 in
+    post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+    client_at i final (tau,ends f K (State M d) answer) /\ n < d /\
+    map native_of_prop Fs = map fst facts /\ system_result ds limits G Fs P answer /\
+    ((forall v, answer <> system_ok v) \/
+     exists v sys events y rest live after,
+       let ps := extend 0 (at_cell d) PSome in
+       let q := NativeCxxValue.member p F_certificate in
+       let N := system_store M d v in
+       let F := Automatic d :: K in
+       let call := refutes_call ps q pl after in
+       answer = system_ok v /\ system_object sys v /\ system_fits sys /\
+       suffix = events ++ rest /\ runs mid events y /\ runs y rest z /\
+       on_client y (at_host i tau own live call F) /\ src own live = State N (S (S d)) /\
+       passage (actual i) [] (Running (f (RVal (system_value v))) K (State M d))
+         (Running call F (State N (S (S d)))) /\
+       checker_progress i tau own y rest z N (S (S d)) ps q pl after F sys proof).
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  intros prefix post previous armed entry replies sigma own h k ret K env pc a goal pl l R U V W X
+    ds limits G assumptions facts proof P t ty A0 ar p r b site u rho cmd J held mem
+    M n f c first x dest Split Start Tail End Table C A Q L S0 Arith Ptr Value
+    Values Binders Context Limits Goal Valid Size Types Fits Checked.
+  destruct (facts_at_request i init es z Ready Ow Fit Earlier
+    prefix post previous armed entry replies sigma own h f K env pc a goal pl l R U V W X
+    ds limits G assumptions facts proof P t ty r b site u rho cmd J held mem
+    Split Start Tail End Table C A Q L S0 Values Binders Context Limits Goal Valid Size Types Fits Checked)
+    as [(fs & mid & suffix & tau & out & d & answer & Fs & Cut & Trace & After & At & Here &
+         Later & Same & Result)|Builder];[|right;now left].
+  assert (Kinds : (forall v, answer <> system_ok v) \/
+      exists v sys, answer = system_ok v /\ system_object sys v /\ system_fits sys).
+  { destruct answer as [v|e];[|left;intros;discriminate].
+    destruct Result as [(s & w & Eq & Obj & Fits' & _)|(err & -> & _)].
+    - right. exists w,(LinearCanonical.canonical_system s). exact (conj Eq (conj Obj Fits')).
+    - left;intros;discriminate. }
+  destruct Kinds as [Failed|(v & sys & -> & Obj & Fits')].
+  { right;right. exists fs,mid,suffix,tau,out,d,answer,Fs.
+    exact (conj Cut (conj Trace (conj After (conj At (conj Here (conj Later (conj Same
+      (conj Result (or_introl Failed))))))))). }
+  destruct (refutation_at_request i tau own out env k ret K M d v A0 ar p W pl facts proof limits
+    mid suffix z r b site u rho cmd J held mem At Here After End Table Arith L Ptr Value Limits)
+    as (events & y & rest & live & after & Parts & Next & Rest & There & State' &
+        System & Cert & Limit & Reach).
+  set (ps := extend 0 (at_cell d) PSome).
+  set (q := NativeCxxValue.member p F_certificate).
+  set (F := Automatic d :: K).
+  set (N := system_store M d v).
+  pose proof (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Start Trace) Next) as Prefix.
+  assert (Whole : es = ((prefix ++ fs) ++ events) ++ rest) by now rewrite Split,Cut,Parts,!app_assoc.
+  assert (Presented : let H := memory (src own live) in
+      fetch H ps = Some v /\ fetch H q = Some (enc_certificate proof) /\ fetch H pl = Some (enc_limits limits)).
+  { rewrite State'. exact (conj System (conj Cert Limit)). }
+  destruct Presented as [Sys [Proof Lim]].
+  destruct (checker_at_request _ _ _ _ Ready Ow Fit Earlier Prior _ rest y tau own live
+    ps q pl after F sys v proof limits r b site u rho cmd J held mem Whole Prefix There Rest End Table
+    Sys Obj Proof Lim Fits' (proj2 (proj2 Fits)) (proj1 Limits)) as [Progress|Known];[|now left].
+  rewrite State' in Progress.
+  right;right. exists fs,mid,suffix,tau,out,d,(system_ok v),Fs.
+  split;[exact Cut|]. split;[exact Trace|]. split;[exact After|]. split;[exact At|].
+  split;[exact Here|]. split;[exact Later|]. split;[exact Same|]. split;[exact Result|].
+  right. exists v,sys,events,y,rest,live,after.
+  exact (conj eq_refl (conj Obj (conj Fits' (conj Parts (conj Next (conj Rest
+    (conj There (conj State' (conj Reach Progress))))))))).
+Qed.
