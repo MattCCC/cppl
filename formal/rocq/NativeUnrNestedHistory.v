@@ -1,0 +1,162 @@
+(* The answer seen by the caller, at the caller's own depth. A caller
+   that finishes on a store cannot have got past a callee that halted.
+   This recovers the inner return or unwind from the OUTER run. *)
+From Stdlib Require Import List ZArith Arith.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform
+  NativeCxxMachine NativeCxxSemantics NativeCxxTokens NativeCxxCallPoints
+  NativeKernelObjects NativeKernelEncoding NativeKernelProgram KernelEntry NativeObligations
+  NativeKernelReachedTokens NativeKernelCallPoints NativeKernelLent NativeKernelLentCalls
+  NativeKernelLentDefine NativeKernelLentCallers NativeUnrLentMachine NativeUnrRevisionHistory
+  NativeUnrContextPlace NativeUnrLocation NativeKernelCapabilityMembers NativeUnrStaleAcceptance.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+
+Section Caller.
+Variable E : platform.
+Variable N : names.
+Variable global : String.string -> option value.
+Variable layout : sym -> option (list (sym * rty * option value)).
+Variable T : tables.
+Variable functions : positive -> option func.
+Variable outside : nat -> positive -> list rv -> exec rv.
+Hypothesis Free : token_free N global layout.
+Hypothesis Keeps : forall m, keep_tokens (outside m).
+Local Abbreviation run := (caller_at E N global layout T functions outside).
+Local Abbreviation higher := (caller_above E N global layout T functions outside).
+
+Theorem nested_answer : forall k above i args d s j bs e t o u,
+  reached s -> Forall (passes_below (next s)) args ->
+  makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
+  run (above + k) i args d s = Some o -> ends_on o u ->
+  reached t /\ next s <= next t /\
+  exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
+    reached after /\ next t <= next after.
+Proof.
+  intros k above i args d s j bs e t o u R A Call Done End.
+  destruct (caller_made_call E N global layout T functions outside Free Keeps
+    _ _ _ _ _ _ _ _ _ _ R A Call) as [[[Rt Time] Args] Halt].
+  pose proof (caller_keeps E N global layout T functions outside Free Keeps k) as Safe.
+  assert (Continued : forall h, run k j bs e t <> halted h).
+  { intros h Stop.
+    pose proof (runs_alike _ rv (next s) _
+      (caller_only_calls E N global layout T functions outside Free Keeps _ k
+        (reached_stores (next s)) above i args _ (proj1 (passed_under _ _) A))
+      (run k) Safe (answering (run k) j bs e t (halted h)) d s) as Same.
+    assert (Agree : forall b rs m z, answering (run k) j bs e t (halted h) b rs m z = run k b rs m z).
+    { intros b rs m z. unfold answering. destruct (is_call _ _ _ _ _ _ _ _) eqn:Test; [|reflexivity].
+      apply is_call_iff in Test as (-> & -> & -> & ->). exact (eq_sym Stop). }
+    specialize (Same (fun b rs m z _ _ => Agree b rs m z) (le_n _) (conj R (le_n _))).
+    cbv beta in Same. rewrite (Halt h), caller_above_level, Done in Same.
+    destruct o, h; try contradiction; discriminate. }
+  split; [exact Rt|]. split; [exact Time|].
+  assert (Finished : exists reply after, run k j bs e t = Some reply /\ ends_on reply after).
+  { destruct (run k j bs e t) as [[a r|a x| |]|].
+    - exists (Returned a r), a. split; reflexivity.
+    - exists (Raised a x), a. split; reflexivity.
+    - exact (False_rect _ (Continued HaltUndefined eq_refl)).
+    - exact (False_rect _ (Continued HaltTerminated eq_refl)).
+    - exact (False_rect _ (Continued HaltDeep eq_refl)). }
+  destruct Finished as (reply & after & Reply & Ends).
+  exists reply, after. split; [exact Reply|]. split; [exact Ends|].
+  exact (resumes _ _ _ _ _ _ _ Safe Rt Args Reply Ends).
+Qed.
+End Caller.
+
+(* The outer program and the inner call need not run at the same
+   depth. No run at a second depth, or choice of a second outcome,
+   is required of the caller. *)
+Lemma reply_at_depth : forall beyond x g f k e reply t,
+  reached (store_before x) -> lendable x g f -> f <> F_revision ->
+  lent_kernel beyond (host x) k define_point [RLoc (reached_by x g); definition_argument x] e
+    (store_before x) = Some reply -> ends_on reply t ->
+  define_result beyond x g f reply /\ revision_exit x g t.
+Proof.
+  intros beyond [E low depth s b path cs rev id name Ps Result body arg] g f k e reply t R H Name Answer End.
+  set (y := Extension E low e s b path cs rev id name Ps Result body arg).
+  change (lent_define beyond y g k = Some reply) in Answer.
+  split; [|exact (defined_history beyond y g f k reply t R H Name Answer End)].
+  change (define_result beyond y g f reply). unfold define_result.
+  destruct (lent_or_plain beyond y g f Name) as [L|(P & -> & Plain)].
+  - unfold is_loan in L. rewrite L.
+    pose proof (lent_define_refines beyond y g f k H L) as W. now rewrite Answer in W.
+  - destruct (Plain H) as [Ready Eq]. rewrite Eq in Answer.
+    assert (g = None) by (unfold reached_by, context_place in P; congruence). subst g.
+    exact (plain_ends y k reply Ready Answer).
+Qed.
+
+Definition issued beyond x g f t :=
+  (is_loan x g f -> committed beyond x g f t) /\
+  exists d h token,
+    fetch (memory t) (reached_by x g) =
+      Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\
+    denoted x d /\ fresh_for_history (store_before x) t token /\
+    forall old p v r valid, reached old -> next old <= next (store_before x) ->
+      fetch (memory old) p = Some (acceptance_object v r valid) -> refuses_match token r.
+
+Lemma commit_issued : forall beyond x g f t, past_names kernel_names beyond ->
+  lendable x g f -> f <> F_revision -> revision_exit x g t ->
+  define_result beyond x g f (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit))) ->
+  issued beyond x g f t.
+Proof.
+  intros beyond x g f t Past H Name (_ & _ & Fresh & _) W.
+  assert (Kept : is_loan x g f -> committed beyond x g f t).
+  { intro L. apply commit_in_place; try assumption.
+    unfold is_loan in L. unfold define_result in W. now rewrite L in W. }
+  split; [exact Kept|].
+  assert (Read : exists d h token, fetch (memory t) (reached_by x g) =
+    Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\ denoted x d).
+  { destruct (lent_or_plain beyond x g f Name) as [L|(Eq & -> & Plain)].
+    - destruct (Kept L) as (M & B & d & k & _ & D & _ & _ & _ & _ & F & _).
+      exists d, (renewed beyond f), k. exact (conj F D).
+    - assert (g = None) by (unfold reached_by, context_place in Eq; congruence). subst g.
+      destruct (direct_install x t H W) as (d & k & h & M & D & _ & _ & _ & F & _).
+      exists d, h, k. exact (conj F D). }
+  destruct Read as (d & h & token & F & D). specialize (Fresh h d token F).
+  exists d, h, token. split; [exact F|]. split; [exact D|]. split; [exact Fresh|].
+  intros old p v r valid. exact (prior_acceptance_refused _ _ _ old p v r valid Fresh).
+Qed.
+
+(* The dispatch is either the ordinary kernel for a direct object,
+   or the caller adapter for any location. The function number
+   resolves to the external entry when the local lookup misses. *)
+Theorem nested_definition : forall beyond x g f N global layout T functions outside
+    above i args d s k e o u,
+  past_names kernel_names beyond ->
+  (outside = lent_kernel beyond (host x) \/
+    (g = None /\ f = F_definitions /\ outside = kernel_at (host x))) ->
+  functions define_point = None -> token_free N global layout ->
+  reached s -> Forall (passes_below (next s)) args ->
+  let run := caller_at (host x) N global layout T functions outside in
+  let bs := [RLoc (reached_by x g); definition_argument x] in
+  makes_call (fun call => caller_above (host x) N global layout T functions outside
+    (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
+  run (above + S k) i args d s = Some o -> ends_on o u ->
+  lendable x g f -> f <> F_revision ->
+  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
+  exists reply t, outside k define_point bs e (store_before x) = Some reply /\
+    ends_on reply t /\ define_result beyond x g f reply /\ revision_exit x g t /\
+    (reply = Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) -> issued beyond x g f t).
+Proof.
+  intros beyond x g f N global layout T functions outside above i args d s k e o u
+    Past Route External Free R A run bs Call Done End H Name.
+  assert (Safe : forall m, keep_tokens (outside m)).
+  { destruct Route as [->|(_ & _ & ->)]; [apply lent_kernel_keeps|apply kernel_keeps]. }
+  destruct (nested_answer _ _ _ _ _ _ _ Free Safe _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
+    as (Rx & Time & reply & t & Answer & Ended & _).
+  split.
+  { exact (proj1 (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free Safe _)
+      R (proj1 (passed_under _ _) A) Done End)). }
+  split; [exact Rx|]. split; [exact Time|].
+  change (match functions define_point with
+    | Some fn => run_function N global layout (host x) T (run k) fn bs
+    | None => outside k define_point bs end e (store_before x) = Some reply) in Answer.
+  rewrite External in Answer.
+  exists reply, t. split; [exact Answer|]. split; [exact Ended|].
+  assert (Actual : lent_kernel beyond (host x) k define_point bs e (store_before x) = Some reply).
+  { unfold bs in *. destruct Route as [->|(-> & -> & ->)]; [exact Answer|].
+    unfold lent_kernel. rewrite (plain_define_is x _ beyond e H). exact Answer. }
+  destruct (reply_at_depth beyond x g f k e reply t Rx H Name Actual Ended) as [W History].
+  split; [exact W|]. split; [exact History|]. intros ->.
+  exact (commit_issued _ _ _ _ _ Past H Name History W).
+Qed.

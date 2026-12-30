@@ -1,0 +1,5 @@
+From CppL Require NativeUnrNestedHistory.
+Print Assumptions NativeUnrNestedHistory.nested_answer
+  NativeUnrNestedHistory.reply_at_depth
+  NativeUnrNestedHistory.commit_issued
+  NativeUnrNestedHistory.nested_definition.
