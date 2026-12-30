@@ -51,13 +51,15 @@ Local Abbreviation host_walk := (walk B.point event non_table_step).
 From CppL Require Import NativeUnrTableVariableState NativeUnrTableFactorReturn.
 From CppL Require NativeUnrTablePathValue NativeKernelLinearMembers NativeUnrTableVariableLayout
   NativeUnrTableFreshTerms NativeUnrTablePathMove NativeKernelLinearSteps Normalize Linear.
+From CppL Require NativeUnrTableScaleReturn NativeUnrTableRegionUpdate NativeUnrTableCopyReceipt NativeUnrTableDonors.
 
-Lemma counted_gap : forall p events q, host_walk p events q ->
+Lemma counted_frame : forall p events q, host_walk p events q ->
   forall x site n y, snd x = (A.outside false site p,n) -> runs x events y ->
-  exists m, snd y = (A.outside false site q,m).
+  exists m, snd y = (A.outside false site q,m) /\
+     (Forall cleanup_event events -> fst (fst y) = fst (fst x)).
 Proof.
   intros * Walk. induction Walk as [p|p e w fs q One More IH];intros x site n y At Path.
-  - inversion Path;subst. now exists n.
+  - inversion Path;subst. exists n. now split.
   - destruct x as [data state]. cbn [snd] in At. subst state.
     inversion Path as [|? j [t v] ? ? Step Rest];subst.
     destruct (non_table_step_exact _ _ _ One) as [Off Move].
@@ -67,7 +69,26 @@ Proof.
     unfold select in Selected. rewrite No in Selected. injection Selected as <-.
     unfold P.stepP,A.stepP,NativeUnrTableLoan.loan_step in Next. cbn [A.active A.outside] in Next.
     rewrite Off,Move in Next.
-    injection Next as <-. refine (IH _ site _ y _ Rest). reflexivity.
+    injection Next as <-.
+    destruct (IH (t,(A.outside false site w,_)) site _ y eq_refl Rest) as (m & Last & Kept).
+    exists m. split;[exact Last|]. intros All. inversion All as [|? ? Safe Tail];subst.
+    rewrite (Kept Tail). cbn [fst].
+    destruct (step_edit _ _ _ _ _ Step) as [(E & st & l & v & ds & Copy)|
+      [(l & out & raw & _ & _ & -> & _)|[Eq|[(b & out & raw & _ & Eq)|(s & (z & _ & Bad) & Eq)]]]].
+    + rewrite (proj1 (NativeUnrTableCopyReceipt.acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy Step)) in Safe. contradiction.
+    + contradiction.
+    + exact Eq.
+    + rewrite Eq. unfold client_event. destruct (snd (snd raw));try reflexivity;
+        destruct e;try reflexivity;try contradiction;destruct b0;try reflexivity;contradiction.
+    + contradiction.
+Qed.
+
+Lemma counted_gap : forall p events q, host_walk p events q ->
+  forall x site n y, snd x = (A.outside false site p,n) -> runs x events y ->
+  exists m, snd y = (A.outside false site q,m).
+Proof.
+  intros * Walk * At Path. destruct (counted_frame _ _ _ Walk _ _ _ _ At Path) as (m & Last & _).
+  now exists m.
 Qed.
 
 Lemma values_at_write : forall R M c D a key idx k w sign v,
@@ -115,6 +136,7 @@ Definition cache_result i init es z a pre entry tau own h F d term ty n f key L 
     table_in (memory (space (fst (fst y)))) slot generation tree /\
     values_kept (memory (space (fst (fst y)))) tree rs /\
     map_at T_values rs gen (State (save_heap (S d) tag ys x N) clock) p /\
+    runs (initial i init) pre entry /\ stored_terms (fst (fst last)) (S d) ys /\
     past_result i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
       (Automatic d :: F) (State N clock) (NativeUnrTableCombination.sum_reply result).
 
@@ -172,6 +194,20 @@ Proof.
     as (full & physical & policy & prior & events & rho & saved & Q & clock & r & rs & tree & gen' &
       Position & _ & _ & Move & Ticks & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
       Next & After & Values & Map' & Update).
+  rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) in Base.
+  destruct (value_region i R tau own h k K M c D m a ds limits G budget st original
+    slot gen t w sign v key (S d) g x' te seq 0 q tg _ fs site back
+    Owned Heap Addr Terms Physical Builder Room ltac:(vm_compute;discriminate) Table Kept
+    Small Map Valid Key Expr Held Base Located1 Text) as (Spared & Slot).
+  assert (Preserved : stored_terms (fst (fst y)) (S d) ys).
+  { rewrite Save. exists q,tg,te. split;[exact Terms|]. split.
+    - refine (NativeUnrTableRegionUpdate.saved_table _ _ _ _ _ _ _ Spared Terms _ _).
+      + rewrite Slot. intros Eq. rewrite Eq in Terms.
+        pose proof (NativeUnrTableDonors.place_paths _ _ (NativeUnrTableRegionUpdate.slot_unique _ _ _ _ (directory_owned _ Owned) Addr Terms)) as Bad.
+        discriminate Bad.
+      + change (table_in (memory (space R)) q tg te). rewrite Heap. exact Physical.
+    - pose proof (proj1 (proj2 (proj2 (proj2 Held)))) as Rows.
+      unfold enc_expression in Ex. injection Ex as Same _. exact (eq_trans Rows (eq_sym Same)). }
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Move eq_refl) as [_ Same].
   injection Same as -> ->.
   destruct (returned_locals _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Map Update)
@@ -180,7 +216,7 @@ Proof.
   set (ticks := List.repeat Tick (clock - next (client full))) in *.
   destruct (to_next_call _ _ _ Ticks y post z dest Tail ltac:(rewrite Back;eexists;reflexivity) End)
     as (last & rest1 & Split & Go & Rest & _).
-  destruct (counted_gap _ _ _ Ticks _ _ _ _ Back Go) as [count Last].
+  destruct (counted_frame _ _ _ Ticks _ _ _ _ Back Go) as (count & Last & Frame).
   pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
   pose proof (routed_join _ _ _ _ _ Before Go) as Reached.
   assert (Whole : es = ((pre ++ fs) ++ ticks) ++ rest1) by (now rewrite Cut,Parts,Split,!app_assoc).
@@ -194,6 +230,9 @@ Proof.
   split;[exact Located1|]. split;[exact Text|]. split;[reflexivity|]. split;[exact Split|].
   split;[exact Go|]. split;[exact Rest|]. split;[exact Last|]. split;[exact Next|]. split;[exact Position|].
   split;[exact Store|]. split;[rewrite Save;exact After|]. split;[rewrite Save;exact Values|]. split;[exact Map'|].
+  split;[exact Beg|]. split.
+  { rewrite Frame;[exact Preserved|]. apply Forall_forall. intros j InJ.
+    apply repeat_spec in InJ. subst j. exact I. }
   set (result := saved_return ys x r).
   refine (advance_result i init es z rho own k K (save_heap (S d) tag ys x N) clock r
      (NativeUnrTableCombination.sum_resumed ret result) (Automatic d :: F) (State N clock)
@@ -258,11 +297,52 @@ Proof.
       _ _ _ _ _ Source)) Builder Room Valid Key).
 Qed.
 
+Definition returned_rows i init es z rho own n F U clock ys x :=
+  let cmd := prepared_exit n (CReturn (successful ys x)) in
+  exists pre data site h post tree,
+    let target := at_host i rho own h cmd F in let y := (data,(A.outside false site target,0)) in
+    es = pre ++ post /\ runs (initial i init) pre y /\ runs y post z /\
+    client_at i target (rho,Running cmd F (State U clock)) /\
+    outgoing (fst data) = Some tree /\ rows tree = enc_terms ys.
+
+Lemma saved_rows : forall i init es z rho own n F U clock ys x,
+  forall dest pre data site h post a term ty f key d tag V y,
+    let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
+    let k := save_resume (expression_names env d) ret in
+    let cmd := k y in let K := expression_stack d F in
+    let M := save_heap (S d) tag ys x ((d,V)::U) in
+    let first := at_host i rho own h cmd K in let pt := (data,(A.outside false site first,0)) in
+    calling (snd z) = Some dest -> es = pre ++ post ->
+    runs (initial i init) pre pt -> runs pt post z ->
+    client_at i first (rho,Running cmd K (State M clock)) ->
+    stored_terms (fst data) (S d) ys -> returned_rows i init es z rho own n F U clock ys x.
+Proof.
+  intros * End Cut Beg Rem At (q & gen & tree & Addr & Stored & Rows).
+  destruct (saved_move_call a ty term (at_cell (S n)) (at_cell f) key (at_cell d)
+    (S d) (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
+    ret ys x y) as (give & Call & Next).
+  set (op := Invoke 129 [RMove (at_cell (S d))] give).
+  set (after := prepared_exit n (CReturn (successful ys x))).
+  change (cmd = op) in Call. unfold pt,first in Beg,Rem. unfold first in At. rewrite Call in Beg,Rem,At.
+  pose proof (NativeUnrTableScaleReturn.local_give_trace (actual i) U d V F give tag ys x clock
+    after [] (Running after F (State U clock)) Next ltac:(constructor)) as Trace.
+  destruct (NativeUnrTableScaleReturn.traced_client i rho own h op K M clock _ after F U clock At Trace)
+    as (final & Walk & Seen).
+  destruct (client_prefix _ _ _ Walk data site post z dest Rem End)
+    as (out & tail & Split & Move & Last).
+  exists (pre ++ NativeUnrTableScaleReturn.give_events d []),out,site,final,tail,tree.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Move)|].
+  split;[exact Last|]. split;[exact Seen|]. split;[|exact Rows].
+  exact (NativeUnrTableScaleReturn.local_rows_given i rho own h F U d V after give data site _ _
+    q gen tree tag ys x clock [] Next (Forall_nil _) At Walk Move Addr Stored).
+Qed.
+
 Definition read_exit i init es z a own n F M ys x :=
   exists rho N c r,
     NativeKernelLinearMembers.moved a M N /\
     (r = Normal (successful ys x) \/ exists err, r = Thrown err) /\
-    past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State N c) r.
+    past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State N c) r /\
+    (r = Normal (successful ys x) -> returned_rows i init es z rho own n F N c ys x).
 
 Lemma release_read : forall i init es z dest a pre entry tau own h F d term ty n f key V M tag ys x c,
   calling (snd z) = Some dest -> a < d ->
@@ -273,7 +353,8 @@ Proof.
   intros * End Low Same
     (slot & generation & t & original & g & w & s & v & fs & y & tail & start & site & full &
      saved & N & clock & r & rs & tree & gen & rho & ticks & last & rest &
-     _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Update & _ & _ & _ & Past).
+     _ & _ & _ & _ & Cut & Head & _ & _ & _ & _ & Split & Gap & Rest & Last & At & _ &
+     Update & _ & _ & _ & Beg & Stored & Past).
   assert (Kept : exists U, N = (d,V)::U /\ NativeKernelLinearMembers.moved a M U).
   { assert (Cases : N = (d,V)::M \/ NativeKernelLinearMembers.moved a ((d,V)::M) N).
     { destruct r;[|left;exact (proj1 (proj2 (proj2 (proj2 Update))))].
@@ -287,9 +368,16 @@ Proof.
   set (result := saved_return ys x r) in *.
   exists rho,U,clock,(match r with Normal _ => Normal (successful ys x) | Thrown e => Thrown e end).
   split;[exact Move|]. split;[destruct r;[now left|right;now eexists]|].
-  refine (advance_result i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
+  split.
+  - refine (advance_result i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
     (Automatic d :: F) _ clock (NativeUnrTableCombination.sum_reply result) _ _ _ _ [] dest End Past _).
-  destruct r;[apply pass_leave|apply pass_drop];apply resting.
+    destruct r;[apply pass_leave|apply pass_drop];apply resting.
+  - destruct r as [value|err];[intros _|discriminate].
+    destruct last as [data state]. cbn [snd] in Last. subst state.
+    refine (saved_rows i init es z rho own n F U clock ys x dest ((pre ++ fs) ++ ticks)
+      data site (at_clock saved clock) rest a term ty f key d tag V value End _ _ Rest At Stored).
+    + now rewrite Cut,Split,app_assoc.
+    + exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Beg Head) Gap).
 Qed.
 
 Definition after_save_at tag i init es z a state own M term ty n f key d F w s poly ys x :=

@@ -2,13 +2,16 @@ From CppL Require NativeUnrTableScaleReturn.
 Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.scale_ready
   NativeUnrTableScaleReturn.ready_to_give
+  NativeUnrTableScaleReturn.local_give_trace
   NativeUnrTableScaleReturn.scale_give_trace
   NativeUnrTableScaleReturn.give_trace
   NativeUnrTableScaleReturn.traced_client
   NativeUnrTableScaleReturn.expression_give_steps
   NativeUnrTableScaleReturn.give_steps
   NativeUnrTableScaleReturn.unarmed_head
+  NativeUnrTableScaleReturn.retire_local
   NativeUnrTableScaleReturn.retire_factor
+  NativeUnrTableScaleReturn.local_rows_given
   NativeUnrTableScaleReturn.rows_given
   NativeUnrTableScaleReturn.result_given
   NativeUnrTableScaleReturn.cursor_in_run

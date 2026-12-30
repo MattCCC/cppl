@@ -81,6 +81,23 @@ Qed.
 
 Definition saved_return ys x (r : ending rv) :=
   match r with Normal _ => Normal (CReturn (successful ys x)) | Thrown e => Thrown e end.
+Lemma saved_move_call : forall a ty term frame norm key read idx ft nt rt ret ys x y,
+  let env := save_env a ty term frame norm key read idx ft nt rt in
+  exists k, save_resume env ret y = Invoke 129 [RMove (at_cell idx)] k /\
+    k (RVal (enc_expression ys x)) = Leave (ret (CReturn (successful ys x))).
+Proof.
+  intros *. eexists. split.
+  - unfold save_resume.
+    lazymatch goal with |- context [resolver ?cmd] =>
+        let hd := eval hnf in cmd in change cmd with hd end.
+    rewrite cache_mark.
+    lazymatch goal with |- ?cmd = _ => let hd := eval hnf in cmd in change cmd with hd end.
+    rewrite save_mark.
+    lazymatch goal with |- ?cmd = _ => let hd := eval hnf in cmd in change cmd with hd end.
+    rewrite save_move, save_give. reflexivity.
+  - reflexivity.
+Qed.
+
 Lemma save_end : forall E M n a ty term frame norm key read idx ft nt rt ret K tag ys x r,
   let env := save_env a ty term frame norm key read idx ft nt rt in
   let s := State ((idx,Cell tag (enc_expression ys x)) :: M) n in
@@ -89,14 +106,12 @@ Lemma save_end : forall E M n a ty term frame norm key read idx ft nt rt ret K t
     (ends (NativeUnrTableCombination.sum_resumed ret out) K (State M n)
       (NativeUnrTableCombination.sum_reply out)).
 Proof.
-  intros *. unfold save_resume. destruct r as [y|e]; [|apply pass_drop; apply resting].
-  lazymatch goal with |- context [resolver ?cmd] =>
-      let hd := eval hnf in cmd in change cmd with hd end.
-  rewrite cache_mark. cbn [ends]. expose_source. rewrite save_mark. expose_source.
-  rewrite save_move, save_give. expose_source. apply pass_invoke; [vm_compute; reflexivity|].
+  intros *. destruct r as [y|e]; [|apply pass_drop; apply resting].
+  destruct (saved_move_call a ty term frame norm key read idx ft nt rt ret ys x y) as (k & Start & Give).
+  unfold env. cbn [ends]. rewrite Start. apply pass_invoke; [vm_compute; reflexivity|].
   rewrite (NativeUnrRun.kernel_tabled _ _ _ (NativeUnrMarks.table_entry_found _ _ _ _ save_give)).
   expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-  expose_source. step_control. expose_source. apply pass_leave. apply resting.
+  step_control. rewrite Give. apply pass_leave. apply resting.
 Qed.
 
 Definition save_heap (idx : nat) tag ys x M := (idx, Cell tag (enc_expression ys x)) :: M.

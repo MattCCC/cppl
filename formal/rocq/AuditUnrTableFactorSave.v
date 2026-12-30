@@ -1,9 +1,11 @@
 From CppL Require NativeUnrTableFactorSave.
-Print Assumptions NativeUnrTableFactorSave.counted_gap
+Print Assumptions NativeUnrTableFactorSave.counted_frame
+  NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.values_at_write
   NativeUnrTableFactorSave.cache_in_run
   NativeUnrTableFactorSave.current_physical_save
   NativeUnrTableFactorSave.current_save
+  NativeUnrTableFactorSave.saved_rows
   NativeUnrTableFactorSave.release_read
   NativeUnrTableFactorSave.save_stored_in_run
   NativeUnrTableFactorSave.save_in_run
