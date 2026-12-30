@@ -1,5 +1,7 @@
 From CppL Require NativeUnrTableFactorLookup.
-Print Assumptions NativeUnrTableFactorLookup.variable_contents
+Print Assumptions NativeUnrTableFactorLookup.bounded_variables
+  NativeUnrTableFactorLookup.variable_contents
+  NativeUnrTableFactorLookup.variable_request
   NativeUnrTableFactorLookup.variable_at_request
   NativeUnrTableFactorLookup.variable_linked
   NativeUnrTableFactorLookup.variable_back_at

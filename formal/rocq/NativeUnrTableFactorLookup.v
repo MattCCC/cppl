@@ -47,30 +47,46 @@ Local Opaque NativeUnrMarks.given_here NativeUnrMarks.table_here NativeUnrMarks.
 From CppL Require NativeUnrTableBuildCacheModel NativeUnrTablePathProduct NativeUnrTableVariableMonomial.
 From CppL Require Import NativeUnrTableIterators.
 
+Lemma bounded_variables : forall M a ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  exists vt, fetch M (vars a) = Some (map_value T_variables (map var_row vt)) /\
+    every NativeKernelLinearValues.key_fits (map key_of vt) /\
+    (Z.of_nat (List.length (map var_row vt)) <= 2^32)%Z.
+Proof.
+  intros * (g & b & pc & pl & lv & rev & q & first & t0 & before & after & Old & Of & _).
+  destruct Of as (hints & vt & xt & dt & rt & _ & -> & Table & _ & _ & _ & Fits & Tables & _).
+  exists vt. split.
+  - unfold fetch. change (root (vars a)) with a. rewrite Old. reflexivity.
+  - split;[exact (NativeKernelLinearValues.var_keys_fit _ _ _ _ Tables)|].
+    destruct Fits as (Small & _ & _ & _ & _ & _ & _ & Good & _).
+    pose proof (NativeUnrTableRegistrationPhysical.variable_rows_bound _ _ Table Good) as Narrow.
+    rewrite map_length. lia.
+Qed.
+
 Lemma variable_contents : forall M a ds limits G r St,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   exists vt, fetch M (vars a) = Some (map_value T_variables (map var_row vt)) /\
     every NativeKernelLinearValues.key_fits (map key_of vt).
 Proof.
-  intros * (g & b & pc & pl & lv & rev & q & first & t0 & before & after & Old & Of & _).
-  destruct Of as (hints & vt & xt & dt & rt & _ & -> & _ & _ & _ & _ & _ & Tables & _).
-  exists vt. split;[|exact (NativeKernelLinearValues.var_keys_fit _ _ _ _ Tables)].
-  unfold fetch. change (root (vars a)) with a. rewrite Old. reflexivity.
+  intros. destruct (bounded_variables _ _ _ _ _ _ _ H) as (vt & Vars & Keys & _).
+  exists vt. exact (conj Vars Keys).
 Qed.
 
-Lemma variable_at_request : forall i init es z a,
+Lemma variable_request : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall s cmd b k w sign v ds limits G r St,
+  forall s cmd b w sign v ds limits G r St,
   declaration_path i init es z s a ->
   NativeKernelLinear.builder_at (memory s) a ds limits G r St ->
-  cmd = find_call a b k -> fetch (memory s) (at_cell b) = Some (enc_typed w sign v) ->
+  ((exists k, cmd = find_call a b k) \/ exists idx ix k, cmd = vars_call a (at_cell idx) (at_cell b) k /\
+     fetch (memory s) (at_cell idx) = Some (V_index ix) /\ fits_index ix) ->
+  fetch (memory s) (at_cell b) = Some (enc_typed w sign v) ->
   NativeKernelLinearValues.key_fits (w,sign,v) ->
   row_origin i init (List.length es) (fst (fst z)) cmd s \/
   field_write i init (List.length es) z a F_variables_.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Path Model -> Key Valid.
-  destruct (variable_contents _ _ _ _ _ _ _ Model) as (vt & Vars & Keys).
+  intros * Ready Ow Fit Earlier Prior. intros * Path Model Which Key Valid.
+  destruct (bounded_variables _ _ _ _ _ _ _ Model) as (vt & Vars & Keys & Small).
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
   assert (Life : builder_lifetime i init es z s a).
   { apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
@@ -89,7 +105,26 @@ Proof.
   injection Read as <- <- <- <-.
   right. split;[reflexivity|]. exists vt,b,w,sign,v.
   split;[reflexivity|]. split;[exact Keys|]. split;[exact Key|]. split;[exact Valid|].
-  left. now exists k.
+  destruct Which as [(k & ->)|(idx & ix & k & -> & Ix & Size)].
+  - left. now exists k.
+  - right. exists a,idx,ix,fields,(fun _ => k). split;[reflexivity|]. split;[reflexivity|].
+    split;[exact Get|]. split;[exact Ix|]. split;[exact Size|lia].
+Qed.
+
+Lemma variable_at_request : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall s cmd b k w sign v ds limits G r St,
+  declaration_path i init es z s a ->
+  NativeKernelLinear.builder_at (memory s) a ds limits G r St ->
+  cmd = find_call a b k -> fetch (memory s) (at_cell b) = Some (enc_typed w sign v) ->
+  NativeKernelLinearValues.key_fits (w,sign,v) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd s \/
+  field_write i init (List.length es) z a F_variables_.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Path Model Site Key Valid.
+  exact (variable_request _ _ _ _ _ Ready Ow Fit Earlier Prior s cmd b w sign v ds limits G r St
+    Path Model (or_introl (ex_intro _ k Site)) Key Valid).
 Qed.
 
 Lemma variable_linked : forall R M c D p n k rs,
