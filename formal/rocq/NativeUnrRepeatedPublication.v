@@ -10,7 +10,8 @@ From CppL Require Import Syntax Linear EvidenceReplay ContextAdmission NativeExe
   NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrContexts NativeUnrContextPlace
   NativeUnrLocation NativeUnrRevisionHistory NativeUnrLentPublication NativeUnrMemberHistory
   NativeUnrOwnedPublication NativeUnrPublicationHistory.
-From CppL Require NativeKernelAdmittedContexts NativeKernelTokens.
+From CppL Require NativeKernelAdmittedContexts NativeKernelTokens NativeKernelCallPoints
+  NativeUnrReturnMoves NativeUnrValueMoves NativeUnrCapabilityMove NativeUnrBufferMachine NativeUnrSpecialGoals.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -19,20 +20,55 @@ Local Open Scope list_scope.
 Definition accepted_result w :=
   RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true w).
 
+(* The parameter occupies one automatic cell. The caller either
+   discards the result or retains it as a new object. *)
+Definition after_return t a g x (keep : bool) :=
+  let M := update a (Cell g (moved_from x)) (memory t) in
+  let u := State M (S (next t)) in
+  if keep then born x u else u.
+
 (* Recording an exit does not require the caller to keep its result. *)
 Inductive checked_since (s : state) : list (call * list event * outcome state rv) -> state -> Prop :=
 | Start : checked_since s [] s
 | Members seen t u : checked_since s seen t -> member_history t u -> checked_since s seen u
+| Forward seen t a g x keep :
+    checked_since s seen t -> lookup a (memory t) = Some (Cell g x) ->
+    checked_since s seen (after_return t a g x keep)
 | Checked seen c p h beyond es o t u :
     checked_since s seen (before c) -> reads_at c p h ->
     runs (machine c) kernel_enter kernel_open (check_start beyond c) es (Stopped o) -> ends_on o t ->
     (u = t \/ exists w, o = Returned t (accepted_result w) /\ u = born w t) ->
     checked_since s ((c,es,o) :: seen) u.
 
+(* Realize the history step at the same place and clock as the
+   caller's return. The written constructor keeps the same blocks. *)
+Theorem record_return : forall s seen t a g x h l w points cells ty,
+  checked_since s seen t -> lookup a (memory t) = Some (Cell g x) ->
+  NativeUnrValueMoves.value_shape ty x w ->
+  NativeUnrSpecialGoals.settled_at h l w ->
+  NativeUnrSpecialGoals.stands points (memory (NativeUnrBufferMachine.blocks h)) x w cells ->
+  NativeUnrSpecialGoals.movable x = true -> NoDup cells ->
+  NativeUnrReturnMoves.written_return x h l w (NativeUnrSpecialGoals.left_by w) points cells ty /\
+  exists M, NativeUnrCapabilityMove.moved_at t (at_cell a) x M /\
+    NativeUnrReturnMoves.returned_parameter t (at_cell a) x ty M /\
+    let u := State M (S (next t)) in
+    checked_since s seen u /\ checked_since s seen (born x u).
+Proof.
+  intros s seen t a g x h l w points cells ty Earlier L Shape Here Rep Mov Unique.
+  assert (F : fetch (memory t) (at_cell a) = Some x).
+  { unfold fetch. cbn [root at_cell]. now rewrite L. }
+  destruct (NativeUnrReturnMoves.stored_return t _ _ _ _ _ _ _ _ Shape F Here Rep Mov Unique)
+    as [(M & Move & Ret) Run].
+  split; [exact Run|]. exists M. split; [exact Move|]. split; [exact Ret|].
+  pose proof (proj1 Move) as Put. unfold assign in Put. cbn [root at_cell] in Put.
+  rewrite L in Put. injection Put as <-.
+  split; [exact (Forward _ _ _ _ _ _ false Earlier L)|exact (Forward _ _ _ _ _ _ true Earlier L)].
+Qed.
+
 Definition published ds token seen w v :=
   exists c (es : list event) t, let r := accepted_result w in
     In (c,es,Returned t r) seen /\ definitions c = ds /\ revision c = Some token /\
-    publication c r v /\ owned c r v t.
+    publication c r v /\ owned c r v t /\ NativeUnrReturnMoves.publication_returns c r v.
 
 Definition identifies ds token w :=
   forall q h ds', path_get q w = Some (under h (enc_context ds' (Some token))) -> ds' = ds.
@@ -95,6 +131,49 @@ Proof.
   destruct (current p obj); [|discriminate]. exact (proj1 (Link _ _ L) _ _ _ F).
 Qed.
 
+Lemma moved_free : forall x, value_under 0 (moved_from x).
+Proof.
+  intros x. apply under_free. intros k. revert x. fix IH 1.
+  intros [| | |c fs|t xs|t [x|]|t e g x|x|i x|[x|]|[j|]|o a b rs| | | | | |xs| | |];
+    cbn [moved_from is_scalar]; try reflexivity; try exact (IH x).
+  destruct (Pos.eqb c s_pair); [|reflexivity]. rewrite mentions_obj.
+  induction fs as [|[f x] fs Rest]; [reflexivity|].
+  cbn [existsb snd]. rewrite IH, Rest. reflexivity.
+Qed.
+
+Lemma linked_free : forall ds token seen x, value_under 0 x ->
+  identifies ds token x /\
+  forall v, claim x = Some (v,Some token) -> published ds token seen x v.
+Proof.
+  intros ds token seen x Free. split.
+  - intros q h other Read. pose proof (context_bound _ _ _ _ (under_path_get _ _ _ _ Read Free)). lia.
+  - intros v Claim. apply claim_shape in Claim. rewrite Claim in Free.
+    exfalso. apply (Nat.nlt_0_r token). apply Free. rewrite <- NativeKernelTokens.carries_same.
+    cbn [acceptance_object carries]. rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity.
+Qed.
+
+Lemma linked_return : forall ds token seen t a g x keep,
+  reached t -> linked ds token seen (memory t) -> lookup a (memory t) = Some (Cell g x) ->
+  let u := after_return t a g x keep in reached u /\ linked ds token seen (memory u).
+Proof.
+  intros ds token seen t a g x keep R Link L. unfold after_return.
+  set (M := update a (Cell g (moved_from x)) (memory t)).
+  assert (W : assign false (memory t) (at_cell a) (moved_from x) = Some M).
+  { unfold assign. cbn [at_cell root]. now rewrite L. }
+  assert (Rt : reached (State M (S (next t)))).
+  { apply (NativeKernelCallPoints.reached_later_counter (State M (next t))); [|apply Nat.le_succ_diag_r].
+    refine (reached_assign _ _ _ _ _ R _ W).
+    intros k. rewrite NativeKernelTokens.carries_same. exact (under_zero _ _ (moved_free x) k). }
+  assert (New : linked ds token seen M).
+  { intros b obj F. destruct (lookup_update_cases _ _ _ _ _ F) as [[_ ->]|Old].
+    - apply linked_free, moved_free.
+    - exact (Link _ _ Old). }
+  destruct keep; [|exact (conj Rt New)]. split.
+  - apply reached_keep; [exact Rt|]. intros k C. exact (Nat.lt_lt_succ_r _ _ (reached_below _ R _ _ L k C)).
+  - intros b obj F. cbn [born memory lookup next] in F.
+    destruct (Nat.eqb b (S (next t))); [injection F as <-; exact (Link _ _ L)|exact (New _ _ F)].
+Qed.
+
 Lemma linked_members : forall ds token seen s t,
   reached s -> linked ds token seen (memory s) -> member_history s t ->
   reached t /\ linked ds token seen (memory t).
@@ -106,13 +185,8 @@ Proof.
     exists b j, lookup b (memory s) = Some (Cell j (contents obj))).
   { destruct Origin as [E|[E|Old]]; [left; now left|left; right; now left|now right]. }
   destruct Empty as [Empty|(b & j & Old)]; [|exact (Link _ _ Old)].
-  assert (Free : value_under 0 (contents obj)).
-  { intros k. rewrite <- NativeKernelTokens.carries_same. exact (origin_passes _ _ reached_start Empty k). }
-  split.
-  - intros q h other Read. pose proof (context_bound _ _ _ _ (under_path_get _ _ _ _ Read Free)). lia.
-  - intros v Claim. apply claim_shape in Claim. rewrite Claim in Free.
-    exfalso. apply (Nat.nlt_0_r token). apply Free. rewrite <- NativeKernelTokens.carries_same.
-    cbn [acceptance_object carries]. rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity.
+  apply linked_free. intros k. rewrite <- NativeKernelTokens.carries_same.
+  exact (origin_passes _ _ reached_start Empty k).
 Qed.
 
 Lemma payload_context : forall ds token P r, identifies ds token (acceptance_object (enc_of_prop P) r true).
@@ -141,9 +215,11 @@ Lemma subsequent_checks : forall s ds token,
   forall seen u, checked_since s seen u -> reached u /\ linked ds token seen (memory u).
 Proof.
   intros s ds token Rows R Link seen u History.
-  induction History as [|seen t u _ [Rt Old] MembersRun|seen c p h beyond es o t u _ [Rc Old] Ref Run End Kept].
+  induction History as [|seen t u _ [Rt Old] MembersRun|
+    seen t a g x keep _ [Rt Old] L|seen c p h beyond es o t u _ [Rc Old] Ref Run End Kept].
   - exact (conj R Link).
   - exact (linked_members _ _ _ _ _ Rt Old MembersRun).
+  - exact (linked_return _ _ _ _ _ _ _ keep Rt Old L).
   - destruct (check_at_location beyond _ _ _ Ref) as (out & Steps).
     destruct (leads_ends _ _ _ _ _ _ Steps _ _ Run) as [-> [Facts [_ Accept]]].
     assert (Store : memory t = memory (before c) /\ next (before c) <= next t).
@@ -174,7 +250,7 @@ Proof.
         assert (A : admitted (rows_of (definitions c))) by now rewrite Same.
         pose proof (proj2 (Accept v eq_refl) A) as Pub.
         exists c, es, t. split; [now left|]. split; [exact Same|]. split; [exact Rev|].
-        exact (conj Pub (publication_owned _ _ _ Pub t)).
+        exact (conj Pub (conj (publication_owned _ _ _ Pub t) (NativeUnrReturnMoves.publication_return _ _ _ Pub))).
 Qed.
 
 Definition publication_history x g t :=

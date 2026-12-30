@@ -1,8 +1,12 @@
 From CppL Require NativeUnrRepeatedPublication NativeUnrNestedHistory.
-Print Assumptions NativeUnrRepeatedPublication.context_bound
+Print Assumptions NativeUnrRepeatedPublication.record_return
+  NativeUnrRepeatedPublication.context_bound
   NativeUnrRepeatedPublication.nested_context
   NativeUnrRepeatedPublication.installed_unique
   NativeUnrRepeatedPublication.linked_read
+  NativeUnrRepeatedPublication.moved_free
+  NativeUnrRepeatedPublication.linked_free
+  NativeUnrRepeatedPublication.linked_return
   NativeUnrRepeatedPublication.linked_members
   NativeUnrRepeatedPublication.payload_context
   NativeUnrRepeatedPublication.link_more
