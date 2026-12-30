@@ -1,0 +1,6 @@
+From CppL Require NativeUnrObservedPublication.
+Print Assumptions NativeUnrObservedPublication.outer_reply
+  NativeUnrObservedPublication.observed_definition
+  NativeUnrObservedPublication.source_definition
+  NativeUnrObservedPublication.direct_source
+  NativeUnrObservedPublication.lent_source.
