@@ -1,4 +1,4 @@
-From CppL Require NativeUnrPublicationHistory.
+From CppL Require NativeUnrPublicationHistory NativeUnrContextBoundary NativeUnrBoundPublication.
 Print Assumptions NativeUnrPublicationHistory.claim_shape
   NativeUnrPublicationHistory.free_carries
   NativeUnrPublicationHistory.prop_carries
@@ -7,4 +7,14 @@ Print Assumptions NativeUnrPublicationHistory.claim_shape
   NativeUnrPublicationHistory.fresh_before_check
   NativeUnrPublicationHistory.only_publication
   NativeUnrPublicationHistory.matching_member_reads
-  NativeUnrPublicationHistory.first_publication.
+  NativeUnrPublicationHistory.first_publication
+  NativeUnrContextBoundary.settle_runs
+  NativeUnrContextBoundary.delivered
+  NativeUnrContextBoundary.host_boundary
+  NativeUnrContextBoundary.source_boundary
+  NativeUnrContextBoundary.raw_growth_ends_receiver
+  NativeUnrBoundPublication.overwrite
+  NativeUnrBoundPublication.remainder
+  NativeUnrBoundPublication.context_passes
+  NativeUnrBoundPublication.bind_objects
+  NativeUnrBoundPublication.moved_publication.
