@@ -258,7 +258,7 @@ Theorem refutes_from_checks : forall i init es z,
      post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
      client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
      refutes_answer sys cert answer /\
-     ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+     ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
   row_origin i init (List.length es) (fst r) cmd (src held mem).
 Proof.
@@ -272,7 +272,7 @@ Proof.
         (fs & mid & rest & live & ret & handler & Cut & Head & Rest & There & Vis & Low & Catch & Back)].
   { left. exists fs,mid,rest,out,a,(Thrown e).
     split;[exact Cut|]. split;[exact Head|]. split;[exact Rest|]. split;[exact There|].
-    split;[exact Done|]. split;[exact Lt|]. split;[intros w Eq;discriminate|left;now exists e]. }
+    split;[exact Done|]. split;[exact Lt|]. split;[intros w Eq;discriminate|left;exists e;exact (conj eq_refl Denied)]. }
   set (F := Automatic a :: Handler handler :: Caller k :: K).
   set (N := checker_store M a ps pl act).
   change (src own live = State N (S a)) in Vis.
@@ -307,10 +307,12 @@ Proof.
   right. split;[lia|]. split;[exact Low|]. now exists flag',name.
 Qed.
 
+From CppL Require Import NativeUnrTableCheckOpposite.
+
 Theorem refutes_until_return : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall pre post x tau own h ps q pl k K sys v ms L r b s u rho cmd J held mem,
+  forall pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem,
   let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
   let n := next (src own h) in let M := memory (src own h) in
   let dest := at_host i rho held mem cmd J in
@@ -319,21 +321,21 @@ Theorem refutes_until_return : forall i init es z,
   es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
   z = (r,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
   fetch M ps = Some v -> system_object sys v ->
-  fetch M q = Some (enc_certificate (FarkasSum ms)) -> fetch M pl = Some (enc_limits L) ->
-  system_fits sys -> fits_certificate (FarkasSum ms) -> limits_fit L ->
+  fetch M q = Some (enc_certificate cert) -> fetch M pl = Some (enc_limits L) ->
+  system_fits sys -> fits_certificate cert -> limits_fit L ->
   (exists fs mid suffix out f answer,
      let final := response_point (actual i) tau own out k K answer 0 in
      post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
      client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
-     refutes_answer sys (FarkasSum ms) answer /\
-     ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+     refutes_answer sys cert answer /\
+     ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
   row_origin i init (List.length es) (fst r) cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
-  intros pre post x tau own h ps q pl k K sys v ms L r b s u rho cmd J held mem.
+  intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem.
   exact (refutes_from_checks _ _ _ _ Ready Ow Fit Earlier _
-    (sum_invocations _ _ _ _ Ready Ow Fit Earlier Prior ms)
+    (checking_cases i init es z Ready Ow Fit Earlier Prior cert)
     pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem).
 Qed.
 
@@ -341,7 +343,7 @@ Qed.
    bypasses acquisition altogether. A declined copy returns at the
    prefix handled by refutes_at_request. *)
 Definition live_checker i init es z R cmd current :=
-  exists pre post x tau own h ps q pl k K sys v ms L r b s u rho J held mem,
+  exists pre post x tau own h ps q pl k K sys v cert L r b s u rho J held mem,
   let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
   let n := next (src own h) in let M := memory (src own h) in
   let dest := at_host i rho held mem cmd J in
@@ -349,8 +351,8 @@ Definition live_checker i init es z R cmd current :=
   let a := match act with [] => S n | _ => S (S n) end in
   es = pre ++ post /\ runs (initial i init) pre x /\ on_client x first /\ runs x post z /\
   z = (r,(A.Point (b,AtClient s dest) dest [] u,0)) /\ at_table dest = true /\
-  fetch M ps = Some v /\ system_object sys v /\ fetch M q = Some (enc_certificate (FarkasSum ms)) /\
-  fetch M pl = Some (enc_limits L) /\ system_fits sys /\ fits_certificate (FarkasSum ms) /\ limits_fit L /\
+  fetch M ps = Some v /\ system_object sys v /\ fetch M q = Some (enc_certificate cert) /\
+  fetch M pl = Some (enc_limits L) /\ system_fits sys /\ fits_certificate cert /\ limits_fit L /\
   (act <> [] -> serve (actual i) (S n) 0 (root_copy act) = None) /\
   R = fst r /\ current = src held mem /\ In a (map fst (memory current)).
 
@@ -361,13 +363,13 @@ Lemma live_checker_origin : forall i init es z R cmd current,
   row_origin i init (List.length es) R cmd current.
 Proof.
   intros * Ready Ow Fit Earlier Prior
-    (pre & post & x & tau & own & h & ps & q & pl & k & K & sys & v & ms & L & r & b & s & u &
+    (pre & post & x & tau & own & h & ps & q & pl & k & K & sys & v & cert & L & r & b & s & u &
       rho & J & held & mem & Split & Start & Here & Tail & End & Table & System & Shape & Cert &
       Limits & Fits & Size & Good & Paid & -> & -> & Live).
   destruct (refutes_until_return _ _ _ _ Ready Ow Fit Earlier Prior pre post x tau own h ps q pl k K sys v
-    ms L r b s u rho cmd J held mem Split Start Here Tail End Table System Shape Cert Limits Fits Size Good)
+    cert L r b s u rho cmd J held mem Split Start Here Tail End Table System Shape Cert Limits Fits Size Good)
     as [(fs & mid & suffix & out & f & answer & Cut & Head & Rest & _ & Done & _ & _ &
-       [(e & More & Denied)|(Grew & Bound & (flag & st & Final))])|Known].
+       [(e & _ & More & Denied)|(Grew & Bound & (flag & st & Final))])|Known].
   - rewrite (Paid More) in Denied. discriminate.
   - pose (n := next (src own h)).
     pose (a := match constraints sys with [] => S n | _ => S (S n) end).

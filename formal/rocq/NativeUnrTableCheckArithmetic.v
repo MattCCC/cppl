@@ -41,7 +41,7 @@ From CppL Require Import NativeKernelContradiction NativeUnrTableCheckSum.
 From CppL Require NativeKernelRefutes.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
   NativeUnrMarks.table_entry NativeUnrMarks.given_here NativeCxxInteger.convert.
-From CppL Require Import NativeUnrTableCheckDescend NativeUnrTableCheckCases NativeUnrTableCheckOpposite NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
+From CppL Require Import NativeUnrTableCheckDescend NativeUnrTableCheckRoot NativeUnrTableBuildSystem.
 From CppL Require NativeUnrBufferFactSource.
 Local Abbreviation scope := NativeUnrBufferFactSource.under_scope.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
@@ -201,7 +201,7 @@ Definition checker_progress i tau own x post z M n k K sys cert :=
      post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
      client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
      refutes_answer sys cert answer /\
-     ((exists e, act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+     ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))).
 
 Theorem checker_at_request : forall i init es z,
@@ -222,12 +222,7 @@ Theorem checker_at_request : forall i init es z,
   row_origin i init (List.length es) (fst r) cmd (src held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior.
-  intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem c first n M dest act a
-    Split Start At Tail End Table System Shape Cert Limits Fits Size Good.
-  exact (refutes_from_checks i init es z Ready Ow Fit Earlier cert
-    (checking_cases i init es z Ready Ow Fit Earlier Prior cert)
-    pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem
-    Split Start At Tail End Table System Shape Cert Limits Fits Size Good).
+  exact (refutes_until_return i init es z Ready Ow Fit Earlier Prior).
 Qed.
 
 Theorem arithmetic_at_request : forall i init es z,
