@@ -43,9 +43,14 @@ case "$(uname -s)" in
     *)
         lower -f "$max_file_kib"
         lower -t "$cpu_seconds"
-        # The ASan depth test exercises the full internal recursion limit.
-        # Leave the hard stack limit and every other test unchanged.
-        if [[ ${CPPL_ASAN_DEPTH_TEST:-} == 1 && ${1##*/} == kernel_limits_test ]]; then
+        # The ASan depth test exercises the full internal recursion limit, and
+        # the compiler reads a body by recursion as deep as the body is long:
+        # its limits are set for the 8 MiB a first thread has, and a sanitizer
+        # makes each frame several times larger, so a body at the limit needs
+        # between 8 and 16 MiB there. Under AddressSanitizer a test is given
+        # 32 MiB, or what the hard limit allows; the hard limit is left alone.
+        if [[ ${CPPL_SANITIZER_STACK:-} == 1 ||
+            (${CPPL_ASAN_DEPTH_TEST:-} == 1 && ${1##*/} == kernel_limits_test) ]]; then
             current=$(ulimit -S -s)
             maximum=$(ulimit -H -s)
             stack=32768

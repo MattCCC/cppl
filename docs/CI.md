@@ -203,6 +203,13 @@ one process where a plain build takes 234, so there it may use 7200 CPU seconds
 a process and 7200 seconds in all. A run started through `make`, which bounds
 CTest itself, keeps the 3600 seconds for every process.
 
+Under AddressSanitizer every test also runs with a stack of 32 MiB, or what the
+hard limit allows. The compiler reads a body by recursion as deep as the body
+is long, its limits on a body are set for the 8 MiB a first thread has, and the
+sanitizer's frames are several times larger: a body at the limit of 128
+statements needs between 8 and 16 MiB there
+(`scenario_control_flow_long_straight_body`).
+
 The heaviest script tests run their independent cases side by side through
 `tests/support/parallel.sh`: among them the proof evidence of every fixture,
 the proof-cache corpus, which deals each group's fixtures into shards with a
