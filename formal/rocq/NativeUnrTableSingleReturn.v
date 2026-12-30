@@ -74,6 +74,46 @@ Proof.
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
+Lemma single_return_at : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall prefix data site e rest z dest tau own h K k L f idx ix,
+  let c := S (S f) in let M := (f,Cell 0 (enc_expression [] 0)) :: L in
+  let cmd := single_call f (at_cell idx) k in let first := at_host i tau own h cmd K in
+  let x := (data,(A.outside false site first,0)) in
+  let reply := single_result i L f ix in
+  List.length prefix < n -> runs (initial i init) prefix x ->
+  runs x (e::rest) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
+  fetch M (terms f) = Some (map_value T_terms []) ->
+  exists events y suffix out saved,
+    let target := (tau, ends (fun _ => k) K (fst reply) (snd reply)) in
+    let back := response_point (actual i) tau own saved (fun _ => k) K (snd reply) 0 in
+    e::rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
+    snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+    client_at i back target /\
+    (forall slot, addresses (fst data) (terms f) = Some slot -> NativeUnrTableRegionUpdate.ordinary_update (fst data) out slot) /\
+    (exists slot tag t version,
+       addresses (fst data) (terms f) = Some slot /\
+       table_in (memory (space (fst (fst y)))) slot tag t /\
+       map_at T_terms (rows t) version (fst reply) (terms f)) /\
+    exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Size Empty.
+  assert (Reply : coefficient_result (actual i) (State M c) f ix 1 = reply).
+  { unfold reply,single_result,coefficient_result. cbn [next memory]. fold c.
+    change [Row (i_key T_terms) (i_value T_terms)] with [Row (RInt (KU 32)) (RInt (KI 128))].
+    destruct (serve (actual i) c 0 [Row (RInt (KU 32)) (RInt (KI 128))]); [reflexivity|].
+    unfold M. now rewrite NativeUnrTableTree.update_cons_eq. }
+  destruct (coefficient_post_at i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
+    tau own h K (fun _ => k) M c f (at_cell idx) (RVal (V_wide 1)) 1 ix Lt Run Path End Source Index Size
+    (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (or_introl eq_refl)
+    ltac:(unfold NativeKernelObjects.fits_wide;lia))
+    as (events & y & suffix & out & saved & Cut & Head & Tail & Back & Save & At & Changed & Store & Found).
+  rewrite Reply in Back,At,Store,Found.
+  exists events,y,suffix,out,saved. exact (conj Cut (conj Head (conj Tail
+    (conj Back (conj Save (conj At (conj Changed (conj Store Found)))))))).
+Qed.
+
 Lemma single_return : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall prefix data site e rest z dest tau own h K k L f idx,
@@ -94,17 +134,9 @@ Lemma single_return : forall i init n,
     exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Empty.
-  assert (Reply : coefficient_result (actual i) (State M c) f 0 1 = reply).
-  { unfold reply,single_result,coefficient_result. cbn [next memory]. fold c.
-    change [Row (i_key T_terms) (i_value T_terms)] with [Row (RInt (KU 32)) (RInt (KI 128))].
-    destruct (serve (actual i) c 0 [Row (RInt (KU 32)) (RInt (KI 128))]); [reflexivity|].
-    unfold M. now rewrite NativeUnrTableTree.update_cons_eq. }
-  destruct (coefficient_return i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
-    tau own h K (fun _ => k) M c f (at_cell idx) (RVal (V_wide 1)) 1 Lt Run Path End Source Index
-    (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (or_introl eq_refl)
-    ltac:(unfold NativeKernelObjects.fits_wide;lia))
-    as (events & y & suffix & out & saved & Cut & Head & Tail & Back & Save & At & _ & Found).
-  rewrite Reply in Back,At,Found.
+  destruct (single_return_at i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest tau own h K k L f idx 0
+    Lt Run Path End Source Index ltac:(unfold fits_index;cbn;lia) Empty)
+    as (events & y & suffix & out & saved & Cut & Head & Tail & Back & Save & At & _ & _ & Found).
   exists events,y,suffix,out,saved. exact (conj Cut (conj Head (conj Tail
     (conj Back (conj Save (conj At Found)))))).
 Qed.
@@ -776,6 +808,97 @@ Definition past_single i init es z a idx tau own K k L f (w : nat) ty :=
       | Thrown _ => True
       end.
 
+Lemma single_to_insert : forall i init es z a idx ix,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data post site tau own h K M f key frame t ty factors kind cur tail cont ret q
+    rho cmd J held mem,
+  let c := after_variables a (at_cell idx) key frame t ty factors kind cur tail cont ret q in
+  let first := at_host i tau own h c K in let dest := at_host i rho held mem cmd J in
+  let x := (data,(A.outside false site first,0)) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  client_at i first (tau,Running c K (State M f)) ->
+  idx < f -> fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
+  calling (snd z) = Some dest ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  pending_expression i init es z \/
+  exists events final x' e suffix,
+    let k := with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f in
+    let member := single_call f (at_cell idx) k in
+    let F := Automatic f :: K in let L := (f,Cell 0 (enc_expression [] 0)) :: M in
+    let request := at_host i tau own final member F in
+    let y := (x',(A.outside false site request,0)) in
+    es = (prefix ++ events) ++ e :: suffix /\ runs x events y /\ runs y (e :: suffix) z /\
+    walk NativeUnrBufferEndpoint.point event non_table_step first events request /\ effects events = [] /\
+    src own final = State L (S (S f)) /\
+    fetch L (at_cell idx) = Some (V_index ix) /\ fetch L (terms f) = Some (map_value T_terms []) /\
+    outgoing (fst x') = None.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Split Start Tail At Fresh Index Size Call.
+  destruct (single_ready (actual i) a (at_cell idx) key frame t ty factors kind cur tail cont ret q K M f)
+    as (resume & BeginAt & Read).
+  set (k := with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f).
+  set (member := single_call f (at_cell idx) k).
+  set (F := Automatic f :: K).
+  set (L := (f,Cell 0 (enc_expression [] 0)) :: M).
+  destruct (recorded_parts BeforeGive i tau own h c K M f member F L (S (S f)) member F L (S (S f))
+    [] [] At Read (seen_resting ask_event write_event _ _))
+    as (events & final & _ & _ & NoGive & Safe & StateAt & _).
+  pose proof (ordinary_walk _ _ _ NoGive) as Move.
+  assert (Addr : f = next (client h)).
+  { destruct At as ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
+  assert (Get : fetch L (terms f) = Some (map_value T_terms [])).
+  { unfold L,terms. eapply NativeCxxLogic.fetch_member;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity]. }
+  assert (Ix : fetch L (at_cell idx) = Some (V_index ix)).
+  { unfold L. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Fresh). exact Index. }
+  unfold x in Start,Tail |- *. clear x.
+  destruct (client_prefix _ _ _ Move data site post z dest Tail Call)
+    as (x & suffix & Cut & Prefix & Rest).
+  set (request := at_host i tau own final member F).
+  assert (Length : es = (prefix ++ events) ++ suffix) by now rewrite Split,Cut,app_assoc.
+  destruct suffix as [|e suffix].
+  2: { right. right. exists events,final,x,e,suffix.
+       split;[exact Length|]. split;[exact Prefix|]. split;[exact Rest|]. split;[exact Move|].
+       split;[exact Safe|]. split;[exact StateAt|]. split;[exact Ix|]. split;[exact Get|].
+       change (c = Begin (enc_expression [] 0) resume) in BeginAt.
+       unfold first in Prefix. rewrite BeginAt in Prefix,NoGive.
+       exact (expression_consumed i tau own h K resume data site events _ request Prefix NoGive Safe eq_refl). }
+  assert (End : z = (x,(A.outside false site request,0))) by now inversion Rest.
+  rewrite app_nil_r in Cut,Length. subst post.
+  assert (Same : Some dest = Some request).
+  { rewrite <- Call. inversion Rest;subst. reflexivity. }
+  unfold dest,request in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
+  assert (Done : runs (data,(A.outside false site first,0)) events z) by exact Tail.
+  change (c = Begin (enc_expression [] 0) resume) in BeginAt.
+  unfold first in Start,Done. rewrite BeginAt in Start,Done,Move.
+  assert (Short : List.length prefix <= List.length es) by (rewrite Length,length_app;lia).
+  destruct (detached (fst data)) as [|left0 pos key0 val height right0] eqn:Clean.
+  2: { right. left. eexists prefix,_,events,tau,own,h,K,resume,(at_host i tau own final member F).
+       split;[exact Length|]. split;[exact Start|]. split;[exact Done|].
+       split;[now exists site|]. split;[exact Move|]. split;[exact Call|]. split;[exact Safe|]. split.
+       - destruct (reads_from_launch _ _ _ Ready Ow Fit Earlier Prior _ _ _ Start Short
+           (ex_intro _ site eq_refl)) as [Write|[[_ Empty] _]];[exact Write|].
+         change (detached (fst data) = Leaf) in Empty. congruence.
+       - change (detached (fst data) <> Leaf). congruence. }
+  left.
+  assert (History : indexed_history i init (List.length es) (fst (fst z)) (src own final) (terms f) T_terms []).
+  { unfold terms. rewrite Addr.
+    refine (kept_expression_at _ _ _ Ready Ow Fit Earlier prefix data site tau own h resume K events z
+      false site (turn (actual i)) tau member F own final _ _ Start Done Move Safe eq_refl _ Clean _).
+    - now rewrite Length,length_app.
+    - now rewrite End.
+    - rewrite <- Addr,StateAt. exact Get. }
+  right. left. exists (terms f),T_terms,[]. split;[exact History|]. left. left.
+  split;[reflexivity|]. split;[reflexivity|]. exists (at_cell idx),ix.
+  split;[rewrite StateAt;exact Ix|]. split;[exact Size|]. right.
+  split.
+  - split;[reflexivity|]. constructor;[eexists;reflexivity|constructor].
+  - exists 137%positive,[RVal (V_wide 1)],(fun _ => k),(V_wide 1),(V_wide 1).
+    split;[reflexivity|]. split.
+    + apply EmplaceValue. exact (simple_wide 1 ltac:(unfold NativeKernelObjects.fits_wide;lia)).
+    + exact (wide_coerces 1 ltac:(unfold NativeKernelObjects.fits_wide;lia)).
+Qed.
+
 Lemma single_in_run : forall i init es z a idx,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -795,98 +918,48 @@ Lemma single_in_run : forall i init es z a idx,
     (with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f) M f w ty.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At Older Fresh Index Below Builder Typed Width End Call.
-  destruct (single_ready (actual i) a (at_cell idx) key frame t ty factors kind cur tail cont ret q K M f)
-    as (resume & BeginAt & Read).
-  set (k := with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f).
-  set (member := single_call f (at_cell idx) k).
-  set (F := Automatic f :: K).
-  set (L := (f,Cell 0 (enc_expression [] 0)) :: M).
-  destruct (recorded_parts BeforeGive i tau own h c K M f member F L (S (S f)) member F L (S (S f))
-    [] [] At Read (seen_resting ask_event write_event _ _))
-    as (events & final & _ & _ & NoGive & Safe & StateAt & _).
-  pose proof (ordinary_walk _ _ _ NoGive) as Move.
-  assert (Addr : f = next (client h)).
-  { destruct At as ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
-  assert (Get : fetch L (terms f) = Some (map_value T_terms [])).
-  { unfold L,terms. eapply NativeCxxLogic.fetch_member;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity]. }
-  assert (Ix : fetch L (at_cell idx) = Some (V_index 0)).
-  { unfold L. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Fresh). exact Index. }
   destruct x as [data state]. cbn [snd] in Place. subst state.
-  destruct (client_prefix _ _ _ Move data site post z dest Tail Call)
-    as (x & suffix & Cut & Prefix & Rest).
-  set (request := at_host i tau own final member F).
-  assert (Length : es = (prefix ++ events) ++ suffix) by now rewrite Split,Cut,app_assoc.
-  destruct suffix as [|e suffix].
-  2: { pose proof (routed_join _ _ _ _ _ Start Prefix) as Reach.
-       assert (Lt : List.length (prefix ++ events) < List.length es)
-         by (rewrite Length,!length_app;cbn [List.length];lia).
-       destruct (single_return i init (List.length es) Ready Ow Fit Earlier Prior
-         (prefix ++ events) x site e suffix z dest tau own final F k M f idx
-         Lt Reach Rest Call StateAt Ix Get)
-         as (fs & y & afterPut & out & saved & Back & Head & Tail' & ReturnAt & Save & EndAt & from & Found & Text).
-       assert (Clear : outgoing (fst x) = None).
-       { change (c = Begin (enc_expression [] 0) resume) in BeginAt.
-         unfold first in Prefix. rewrite BeginAt in Prefix,NoGive.
-         exact (expression_consumed i tau own h K resume data site events _ request Prefix NoGive Safe eq_refl). }
-       assert (Next : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-         match snd (single_result i M f 0) with
-         | Normal _ => (w = 0 /\ zero_bound i init es z a tau own F M f ty k) \/
-             bound_request i init es z a tau own F f M w ty k
-         | Thrown _ => True
-         end).
-       { unfold single_result in ReturnAt, EndAt, Text |- *.
-         destruct (serve (actual i) (S (S f)) 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|];[now right|].
-         destruct w as [|w].
-         { right. left. split;[reflexivity|].
-           exact (zero_in_run i init es z a tau own F M f ty sign (at_cell idx) key frame t factors
-             kind cur tail cont ret q ((prefix ++ events) ++ fs) y afterPut out saved fields dest
-             ltac:(now rewrite Length,Back,app_assoc) (routed_join _ _ _ _ _ Reach Head) Tail'
-             ReturnAt Call EndAt Below ltac:(lia) Builder Typed Width). }
-         destruct (bound_in_run i init es z Ready Ow Fit Earlier Prior
-           (prefix ++ events) x site tau own final F idx f from fs y afterPut out saved
-           a key frame t ty factors kind cur tail cont ret q M w sign fields r b st u rho cmd J held mem
-           ltac:(now rewrite Length,Back,app_assoc) Lt Reach ltac:(rewrite StateAt;exact Ix) Clear Found Text
-           Head Save ReturnAt Tail' EndAt Below ltac:(lia) Builder Typed Width End Call)
-           as [Done|Later];[now left|right;now right]. }
-       destruct Next as [Done|Later];[now left|].
-       right. right. exists (prefix ++ events),x,site,e,suffix,final.
-       split;[exact Length|]. split;[exact Reach|]. split;[exact Rest|]. split;[exact StateAt|].
-       split;[exact Older|]. split;[exact Fresh|]. split;[exact Ix|]. split;[exact Get|].
-       exists fs,y,afterPut,out,saved. split;[exact Back|]. split;[exact Head|]. split;[exact Tail'|].
-       split;[exact ReturnAt|]. split;[exact Save|]. exact (conj EndAt Later). }
-  rewrite app_nil_r in Cut,Length. subst post.
-  assert (Same : Some dest = Some request).
-  { rewrite <- Call. inversion Rest;subst. reflexivity. }
-  unfold dest,request in Same. injection Same as Rho Op Stack Held Mem. subst rho cmd J held mem.
-  assert (Done : runs (data,(A.outside false site first,0)) events z) by exact Tail.
-  change (c = Begin (enc_expression [] 0) resume) in BeginAt.
-  unfold first in Start,Done. rewrite BeginAt in Start,Done,Move.
-  assert (Short : List.length prefix <= List.length es) by (rewrite Length,length_app;lia).
-  destruct (detached (fst data)) as [|left0 pos key0 val height right0] eqn:Clean.
-  2: { right. left. eexists prefix,_,events,tau,own,h,K,resume,(at_host i tau own final member F).
-       split;[exact Length|]. split;[exact Start|]. split;[exact Done|].
-       split;[now exists site|]. split;[exact Move|]. split;[exact Call|]. split;[exact Safe|]. split.
-       - destruct (reads_from_launch _ _ _ Ready Ow Fit Earlier Prior _ _ _ Start Short
-           (ex_intro _ site eq_refl)) as [Write|[[_ Empty] _]];[exact Write|].
-         change (detached (fst data) = Leaf) in Empty. congruence.
-       - change (detached (fst data) <> Leaf). congruence. }
-  left.
-  assert (History : indexed_history i init (List.length es) (fst r) (src own final) (terms f) T_terms []).
-  { unfold terms. rewrite Addr. replace (fst r) with (fst (fst z)) by now rewrite End.
-    refine (kept_expression_at _ _ _ Ready Ow Fit Earlier prefix data site tau own h resume K events z
-      b st u tau member F own final _ _ Start Done Move Safe eq_refl _ Clean _).
-    - now rewrite Length,length_app.
-    - now rewrite End.
-    - rewrite <- Addr,StateAt. exact Get. }
-  right. left. exists (terms f),T_terms,[]. split;[exact History|]. left. left.
-  split;[reflexivity|]. split;[reflexivity|]. exists (at_cell idx),0.
-  split;[rewrite StateAt;exact Ix|]. split;[unfold fits_index;cbn;lia|]. right.
-  split.
-  - split;[reflexivity|]. constructor;[eexists;reflexivity|constructor].
-  - exists 137%positive,[RVal (V_wide 1)],(fun _ => k),(V_wide 1),(V_wide 1).
-    split;[reflexivity|]. split.
-    + apply EmplaceValue. exact (simple_wide 1 ltac:(unfold NativeKernelObjects.fits_wide;lia)).
-    + exact (wide_coerces 1 ltac:(unfold NativeKernelObjects.fits_wide;lia)).
+  destruct (single_to_insert i init es z a idx 0 Ready Ow Fit Earlier Prior prefix data post site tau own h K M f
+    key frame t ty factors kind cur tail cont ret q rho cmd J held mem Split Start Tail At Fresh Index
+    ltac:(unfold fits_index;cbn;lia) Call)
+    as [Done|[Pending|(events & final & x & e & suffix & Length & Prefix & Rest & Move & Safe & StateAt & Ix & Get & Clear)]].
+  - left. now rewrite End in Done.
+  - right. now left.
+  - set (k := with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f).
+    set (F := Automatic f :: K).
+    pose proof (routed_join _ _ _ _ _ Start Prefix) as Reach.
+    assert (Lt : List.length (prefix ++ events) < List.length es)
+      by (rewrite Length,!length_app;cbn [List.length];lia).
+    destruct (single_return i init (List.length es) Ready Ow Fit Earlier Prior
+      (prefix ++ events) x site e suffix z dest tau own final F k M f idx
+      Lt Reach Rest Call StateAt Ix Get)
+      as (fs & y & afterPut & out & saved & Back & Head & Tail' & ReturnAt & Save & EndAt & from & Found & Text).
+    assert (Next : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+      match snd (single_result i M f 0) with
+      | Normal _ => (w = 0 /\ zero_bound i init es z a tau own F M f ty k) \/
+          bound_request i init es z a tau own F f M w ty k
+      | Thrown _ => True
+      end).
+    { unfold single_result in ReturnAt, EndAt, Text |- *.
+      destruct (serve (actual i) (S (S f)) 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|];[now right|].
+      destruct w as [|w].
+      { right. left. split;[reflexivity|].
+        exact (zero_in_run i init es z a tau own F M f ty sign (at_cell idx) key frame t factors
+          kind cur tail cont ret q ((prefix ++ events) ++ fs) y afterPut out saved fields dest
+          ltac:(now rewrite Length,Back,app_assoc) (routed_join _ _ _ _ _ Reach Head) Tail'
+          ReturnAt Call EndAt Below ltac:(lia) Builder Typed Width). }
+      destruct (bound_in_run i init es z Ready Ow Fit Earlier Prior
+        (prefix ++ events) x site tau own final F idx f from fs y afterPut out saved
+        a key frame t ty factors kind cur tail cont ret q M w sign fields r b st u rho cmd J held mem
+        ltac:(now rewrite Length,Back,app_assoc) Lt Reach ltac:(rewrite StateAt;exact Ix) Clear Found Text
+        Head Save ReturnAt Tail' EndAt Below ltac:(lia) Builder Typed Width End Call)
+        as [Done|Later];[now left|right;now right]. }
+    destruct Next as [Done|Later];[now left|].
+    right. right. exists (prefix ++ events),x,site,e,suffix,final.
+    split;[exact Length|]. split;[exact Reach|]. split;[exact Rest|]. split;[exact StateAt|].
+    split;[exact Older|]. split;[exact Fresh|]. split;[exact Ix|]. split;[exact Get|].
+    exists fs,y,afterPut,out,saved. split;[exact Back|]. split;[exact Head|]. split;[exact Tail'|].
+    split;[exact ReturnAt|]. split;[exact Save|]. exact (conj EndAt Later).
 Qed.
 
 From CppL Require Import NativeUnrTablePathMove NativeUnrTableDepth NativeUnrTableRegistrationPhysical.

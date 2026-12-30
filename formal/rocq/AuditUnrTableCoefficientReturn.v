@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableCoefficientReturn.
 Print Assumptions NativeUnrTableCoefficientReturn.prior_rows
   NativeUnrTableCoefficientReturn.coefficient_leaf
+  NativeUnrTableCoefficientReturn.coefficient_post_at
   NativeUnrTableCoefficientReturn.coefficient_post
   NativeUnrTableCoefficientReturn.coefficient_return.

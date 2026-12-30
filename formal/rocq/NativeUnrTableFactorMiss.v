@@ -706,6 +706,8 @@ Definition recorded_factor i init es z a own M n F w s poly j g rows term ty f k
       NativeCxxLogic.below (S clock) R /\
       NativeUnrTableRegistrationFlow.recorded a b tree (enc_typed w s u) (List.length xs) R T /\
       NativeKernelLinear.builder_at T a ds limits G (Nat.pred (Nat.pred fuel_bound)) (indexed_state St w s u) /\
+      fetch R (at_cell b) = Some (enc_typed w s u) /\
+      fetch R (at_cell idx) = Some (V_index (List.length xs)) /\
       routed_term i init es z rho own cont J T tick (S d) rows.
 
 Lemma emplace_in_run : forall i init es z a,
@@ -772,6 +774,7 @@ Proof.
   exists tree,T,rho,tick. split;[exact Size|]. split;[exact Elapsed|].
   split;[exact (running_below _ _ _ _ _ _ _ _ At)|]. split;[exact Update|].
   split;[exact (proj2 Done _ _ _ _ _ StateR Missing Size ltac:(lia))|].
+  split;[exact Typed|]. split;[exact Index|].
   pose proof (Preserve _ _ Terms) as Kept.
   destruct x as [D X]. cbn [snd] in Back. subst X.
   exists (pre ++ events),D,rest,out,live.

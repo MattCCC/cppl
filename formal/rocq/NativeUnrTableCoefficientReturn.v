@@ -54,15 +54,15 @@ Proof.
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
-Lemma coefficient_post : forall i init n,
+Lemma coefficient_post_at : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
-  forall prefix data site e rest z dest tau own h K k M c f idx arg v,
+  forall prefix data site e rest z dest tau own h K k M c f idx arg v ix,
   let cmd := Invoke 137 [RLoc (terms f);RLoc idx;arg] k in let first := at_host i tau own h cmd K in
   let x := (data,(A.outside false site first,0)) in
-  let reply := coefficient_result (actual i) (State M c) f 0 v in
+  let reply := coefficient_result (actual i) (State M c) f ix v in
   List.length prefix < n -> runs (initial i init) prefix x ->
   runs x (e::rest) z -> calling (snd z) = Some dest ->
-  src own h = State M c -> fetch M idx = Some (V_index 0) ->
+  src own h = State M c -> fetch M idx = Some (V_index ix) -> fits_index ix ->
   lookup f M = Some (Cell 0 (enc_expression [] 0)) ->
   coefficient_argument M arg v -> NativeKernelObjects.fits_wide v ->
   exists events y suffix out saved,
@@ -78,7 +78,7 @@ Lemma coefficient_post : forall i init n,
        map_at T_terms (rows t) version (fst reply) (terms f)) /\
     exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Obj Value Wide.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Size Obj Value Wide.
   assert (Empty : fetch M (terms f) = Some (map_value T_terms [])).
   { eapply NativeCxxLogic.fetch_member;[exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Obj)|reflexivity]. }
   assert (Call : calling (snd x) = Some first) by reflexivity.
@@ -114,9 +114,8 @@ Proof.
   { destruct Value as [->|(p & -> & Get)].
     - exact (EmplaceValue T_terms M _ (simple_wide _ Wide)).
     - exact (EmplaceLocal T_terms M _ _ Get (simple_wide _ Wide)). }
-  assert (Size : fits_index 0) by (unfold fits_index;cbn;lia).
   destruct (insert_segment i (turn (actual i)) (local_store s) T_terms tau own h k K
-     M c D m (calls (fst data)) (claims (fst data)) slot tag Leaf [] 0 (terms f) idx 0 137
+     M c D m (calls (fst data)) (claims (fst data)) slot tag Leaf [] 0 (terms f) idx ix 137
      [arg] (V_wide v) (V_wide v) Natural Map Own Index Size
      Args (wide_coerces _ Wide) Client)
     as (full & answer & es & physical & ns & saved & N & d & r & tree & keys & version &
@@ -124,7 +123,7 @@ Proof.
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Walk eq_refl) as [_ Same].
   injection Same as -> ->.
   assert (Result : (State N d,r) = reply).
-  { pose proof (coefficient_passage (actual i) (State M c) f idx 0 arg v Obj Index Size Value Wide) as Insert.
+  { pose proof (coefficient_passage (actual i) (State M c) f idx ix arg v Obj Index Size Value Wide) as Insert.
     fold reply in Insert. destruct reply as [state value].
     destruct (stopped_table _ _ _ _ _ _ _ _ _ _ _ _ Insert Trace) as (Eq & -> & _).
     rewrite Eq;reflexivity. }
@@ -140,6 +139,36 @@ Proof.
   { exists slot,tag,tree,version. split;[exact Addr|].
     split;[rewrite Saved;exact (proj1 (proj2 (proj2 New)))|exact Field]. }
   exists s. split;[exact Found|]. destruct r;exact Raw.
+Qed.
+
+Lemma coefficient_post : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall prefix data site e rest z dest tau own h K k M c f idx arg v,
+  let cmd := Invoke 137 [RLoc (terms f);RLoc idx;arg] k in let first := at_host i tau own h cmd K in
+  let x := (data,(A.outside false site first,0)) in
+  let reply := coefficient_result (actual i) (State M c) f 0 v in
+  List.length prefix < n -> runs (initial i init) prefix x ->
+  runs x (e::rest) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> fetch M idx = Some (V_index 0) ->
+  lookup f M = Some (Cell 0 (enc_expression [] 0)) ->
+  coefficient_argument M arg v -> NativeKernelObjects.fits_wide v ->
+  exists events y suffix out saved,
+    let target := (tau, ends k K (fst reply) (snd reply)) in
+    let back := response_point (actual i) tau own saved k K (snd reply) 0 in
+    e::rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
+    snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+    client_at i back target /\
+    (forall slot, addresses (fst data) (terms f) = Some slot -> ordinary_update (fst data) out slot) /\
+    (exists slot tag t version,
+       addresses (fst data) (terms f) = Some slot /\
+       table_in (memory (space (fst (fst y)))) slot tag t /\
+       map_at T_terms (rows t) version (fst reply) (terms f)) /\
+    exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Obj Value Wide.
+  exact (coefficient_post_at i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
+    tau own h K k M c f idx arg v 0 Lt Run Path End Source Index ltac:(unfold fits_index;cbn;lia)
+    Obj Value Wide).
 Qed.
 
 Lemma coefficient_return : forall i init n,
