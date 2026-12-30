@@ -185,26 +185,32 @@ Proof.
   exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Found)).
 Qed.
 
-Lemma unchanged_gap : forall p es q, host_walk p es q -> effects es = [] ->
-  forall x site z a, snd x = (A.outside false site p,0) -> runs x es z ->
-  passes_table (at_cell a) 0 x es ->
-  existsb (NativeUnrTableBuilder.affects (at_cell a)) es = false.
+Lemma unchanged_field : forall p es q l, host_walk p es q ->
+  existsb (NativeUnrTableBuilder.affects l) (effects es) = false ->
+  forall x site z, snd x = (A.outside false site p,0) -> runs x es z ->
+  passes_table (at_cell (root l)) 0 x es -> existsb (NativeUnrTableBuilder.affects l) es = false.
 Proof.
-  intros * Walk. induction Walk as [p|p e y fs q One More IH];intros None x site z a At Path Frame.
+  intros * Walk. induction Walk as [p|p e y fs q One More IH];intros None x site z At Path Frame.
   - reflexivity.
   - destruct x as [r v]. cbn [snd] in At. subst v.
     inversion Path as [|? j [t w] ? ? Step Rest];subst.
     pose proof (unarmed_step _ _ _ _ _ _ _ One Step) as Eq. subst w.
     pose proof (proj1 (Frame [] _ _ _ _ eq_refl (Stay _ _ _ _) Step)) as Left.
     destruct Left as [Spare|(k & f & Bad & _)];[|discriminate Bad].
-    assert (Kept : NativeUnrTableBuilder.affects (at_cell a) e = false /\ effects fs = []).
-    { destruct e;try discriminate None;split;try reflexivity;try exact None.
+    assert (Kept : NativeUnrTableBuilder.affects l e = false /\
+      existsb (NativeUnrTableBuilder.affects l) (effects fs) = false).
+    { destruct e;try (apply orb_false_iff in None;exact None);split;try reflexivity;try exact None.
       apply Nat.eqb_neq. exact Spare. }
     cbn [existsb]. rewrite (proj1 Kept).
-    refine (IH (proj2 Kept) (t,(A.outside false site y,0)) site _ a eq_refl Rest _).
+    refine (IH (proj2 Kept) (t,(A.outside false site y,0)) site _ eq_refl Rest _).
     intros prefix u j w suffix Cut Lead Tick.
     apply (Frame (e :: prefix) u j w suffix);[now rewrite Cut|econstructor;eassumption|assumption].
 Qed.
+
+Lemma unchanged_gap : forall p es q, host_walk p es q -> effects es = [] ->
+  forall x site z a, snd x = (A.outside false site p,0) -> runs x es z ->
+  passes_table (at_cell a) 0 x es -> existsb (NativeUnrTableBuilder.affects (at_cell a)) es = false.
+Proof. intros * Walk Free x site z a. apply (unchanged_field _ _ _ (at_cell a) Walk). now rewrite Free. Qed.
 
 Lemma paid_split : forall gap, Forall NativeUnrTableLoanGuard.passive gap ->
   forall events suffix l value d v rest, effects events = [ChangeCell false l value] ->

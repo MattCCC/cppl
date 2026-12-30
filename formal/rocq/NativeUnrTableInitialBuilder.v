@@ -248,13 +248,7 @@ Proof.
   rewrite <- (P.on_time _ _ _ View) in Old.
   pose proof (standalone_frame _ _ _ Ready Ow Fit Earlier _ _ _ More _ _ _ _ 0 site _ last Run
     Bound Past View Old Live At Rest) as Frame.
-  pose proof (unchanged_gap _ _ _ Rest Passive x site _ a At More Frame) as Safe.
-  clear -Safe. induction events as [|ev events IH];[reflexivity|].
-  cbn [existsb] in *. apply orb_false_iff in Safe as [One Many].
-  rewrite (IH Many),orb_false_r. destruct ev;try reflexivity;try exact One.
-  unfold NativeUnrTableBuilder.affects in *. cbn [l terms_member root at_cell NativeCxxValue.member] in *.
-  rewrite andb_false_iff in One. destruct One as [Off|Bad];[now rewrite Off|].
-  destruct (NativeCxxValue.path p);discriminate Bad.
+  exact (unchanged_field _ _ _ l Rest ltac:(now rewrite Passive) x site _ At More Frame).
 Qed.
 
 Lemma kept_expression_at : forall i init n,

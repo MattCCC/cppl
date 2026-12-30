@@ -66,7 +66,7 @@ Lemma read_rows : forall i init n,
     locate (fst u) y = Some s /\ body (AtSite s y) fs (AtClient returned back) /\
     snd x = (A.outside false returned back,0) /\
     fst (fst x) = save (fst u) returned /\ client_ending back /\ addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag tree /\
-    List.length rows = List.length (cells tree).
+    List.length rows = List.length (cells tree) /\ memory (node_store returned) = memory (space (fst u)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End Source Read Target ReadAt.
   destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
@@ -74,8 +74,7 @@ Proof.
     as (pi & Past & View & Owned & Link).
   rewrite Source in Link. split.
   { rewrite <- Source. destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
-  pose proof (member_size _ _ _ _ _ _ _ Link Read Target) as Size.
-  destruct Size as (U & rs & g & slot & tag & tree & Addr & Map & Stored & Count).
+  destruct (member_size _ _ _ _ _ _ _ Link Read Target) as (U & rs & g & slot & tag & tree & Addr & Map & Stored & Count).
   pose proof (map_fetch _ _ _ _ _ Map) as Get. cbn [memory] in Get.
   rewrite ReadAt in Get. unfold map_value in Get. injection Get as _ _ _ <-.
   destruct (member_until _ _ _ _ _ _ Path Call End)
@@ -84,10 +83,12 @@ Proof.
   specialize (Time No). subst num. change (NativeUnrTableRangeSteps.subscript y = false) in Off. rewrite Off in Back.
   assert (Free : delivered false (AtClient out last) = false)
     by (unfold delivered;destruct (snd (snd last));reflexivity).
-  rewrite Free in Back.
-  exists s,slot,tag,fs,x,post,out,last,tree.
-  exact (conj Cut (conj Head (conj Tail (conj Found (conj Text
-    (conj Back (conj Saved (conj Done (conj Addr (conj Stored Count)))))))))).
+  rewrite Free in Back. exists s,slot,tag,fs,x,post,out,last,tree.
+  refine (conj Cut (conj Head (conj Tail (conj Found (conj Text
+    (conj Back (conj Saved (conj Done (conj Addr (conj Stored (conj Count _))))))))))).
+  rewrite Source in View. pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (space (fst u)) as [D m] eqn:Heap.
+  exact (NativeUnrTableOrigin.read_return i (fst u) tau own h K M c D m cmd s fs out last View Heap Small Link Read Found Text).
 Qed.
 
 Lemma empty_read : forall i init n,
@@ -109,7 +110,7 @@ Proof.
   destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre u v e es z dest tau own h K id args k M c p T []
     Lt Run Call Path End Source Read Target Empty)
     as (At & s & slot & tag & fs & x & post & out & last & tree & Cut & Head & Tail & Found & Text &
-      Back & Saved & Done & Addr & Stored & Count).
+      Back & Saved & Done & Addr & Stored & Count & _).
   destruct tree;[|cbn [cells] in Count;rewrite length_app in Count;cbn [List.length] in Count;lia].
   split;[exact At|]. exists s,slot,tag,fs,x,post,out,last.
   exact (conj Cut (conj Head (conj Tail (conj Found (conj Text

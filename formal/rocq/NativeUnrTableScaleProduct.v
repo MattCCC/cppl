@@ -63,6 +63,68 @@ Definition report_product (ret : control -> command) (_ : rv) := ret (CReturn (d
 
 (* The loop temporary survives until the member has returned.
    Its scope ends before forwarding an overflow or unwinding. *)
+Lemma product_evaluation : forall E M c a p q donor ix x y ret K,
+  let f := product_clock c in let z := (x*y)%Z in
+  NativeCxxLogic.below c M ->
+  fetch M donor = Some (VPair (V_index ix) (V_wide x)) ->
+  fetch M (at_cell p) = Some (V_wide y) -> fits_wide x -> fits_wide y ->
+  exists next,
+    recording E [ChangeCell false (at_cell c) (V_wide (NativeCxxInteger.convert (KI 128) z))]
+      (Running (scale_body a p q donor ret) K (State M c)) next /\
+    if fits z then
+      recording E [] next
+        (if Z.eqb z 0 then Running (ret CNext) K (State M f)
+         else Running (put_product a donor c ret) (Automatic c :: K) (State (product_memory M c z) f))
+    else passage E (diagnostic_cost f overflow_text) next
+      (ends (report_product ret) K (State M (diagnostic_clock E f overflow_text))
+        (diagnostic_result E f overflow_text)).
+Proof.
+  intros * Low Row Factor X Y.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide x) Row eq_refl) as Coeff.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Coeff Low) as Early.
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Factor Low) as Prior.
+  eexists. split.
+  { expose_source. eapply (seen_pass_load ask_event write_event); [exact Row|reflexivity|reflexivity|].
+  expose_source. rewrite (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl).
+  apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (product_order_observed ask_event write_event (coefficient_field donor) (at_cell p) (at_cell c) x y).
+  { intro; reflexivity. } { intro; reflexivity. } { intro; reflexivity. }
+  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Coeff. }
+  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Prior). exact Factor. }
+  { exact X. } { exact Y. }
+  set (B := (c,Cell 0 (V_wide 0)) :: M).
+  assert (Small : NativeCxxLogic.below (S (S c)) B).
+  { apply NativeCxxLogic.below_cons;[eapply NativeCxxLogic.below_later;[exact Low|lia]|lia]. }
+  pose proof (@multiply_given_observed ClientOnly event ask_event write_event E B (S (S c)) (at_cell c)
+    (V_wide 0) 0 x y ((c,Cell 0 (V_wide (NativeCxxInteger.convert (KI 128) z))) :: M)
+    (RVal (V_wide x)) (RVal (V_wide y)) Small
+    (NativeCxxLogic.fetch_here _ _ _ [] _) eq_refl (NativeCxxLogic.fetch_here _ _ _ [] _)
+    eq_refl eq_refl X Y ltac:(apply NativeCxxLogic.assign_here;reflexivity)) as Mul.
+  expose_source.
+  lazymatch goal with |- recording _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
+  exact (Mul _ _). }
+  fold z. destruct (fits z) eqn:Safe.
+  - rewrite (NativeCxxInteger.convert_in_kind _ _ Safe).
+    expose_source. eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+    expose_source. change (Z.max 128 32) with 128%Z.
+    rewrite (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl),
+      (NativeCxxInteger.convert_in_kind _ _ Safe).
+    destruct (Z.eqb z 0) eqn:Zero.
+    + expose_source. apply (seen_pass_leave ask_event write_event). apply (seen_resting ask_event write_event).
+    + expose_source. rewrite (proj1 (proj2 range_marks)). expose_source.
+      lazymatch goal with |- context [NativeUnrSource.forms [?l;?r]] =>
+        rewrite (insert_entry "emplace" 137 l r (or_introl (conj eq_refl eq_refl)))
+      end. apply (seen_resting ask_event write_event).
+  - expose_source. apply pass_acquire. cbn [next].
+    unfold diagnostic_clock,diagnostic_result,f,product_clock.
+    change "an arithmetic coefficient overflows the core's integers" with overflow_text.
+    destruct (serve E (S (S (S (S (S c))))) 0 [Text (String.length overflow_text)]).
+    + apply pass_drop. apply resting.
+    + expose_source. eapply (passage_join _ [] _ _ _ _
+        (NativeUnrTablePathRepeat.report_reply E overflow_text _ _ _ _)).
+      expose_source. apply pass_leave. apply resting.
+Qed.
+
 Lemma product_step : forall E M c a p q donor ix x y ret K,
   let f := product_clock c in let z := (x*y)%Z in
   NativeCxxLogic.below c M ->
@@ -77,42 +139,11 @@ Lemma product_step : forall E M c a p q donor ix x y ret K,
             (diagnostic_result E f overflow_text)).
 Proof.
   intros * Low Row Factor X Y.
-  pose proof (NativeCxxLogic.fetch_member _ _ F_second _ (V_wide x) Row eq_refl) as Coeff.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Coeff Low) as Early.
-  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Factor Low) as Prior.
-  expose_source. eapply pass_load; [exact Row|reflexivity|reflexivity|].
-  expose_source. rewrite (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl).
-  apply pass_begin. expose_source.
-  eapply (product_order (coefficient_field donor) (at_cell p) (at_cell c) x y).
-  { intro; reflexivity. } { intro; reflexivity. } { intro; reflexivity. }
-  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Coeff. }
-  { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Prior). exact Factor. }
-  { exact X. } { exact Y. }
-  pose proof (@multiply_local ClientOnly E M (S (S c)) c x y
-    (NativeCxxLogic.below_later c (S (S c)) M Low ltac:(lia)) ltac:(lia) X Y) as Mul.
-  expose_source.
-  lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
-  eapply (passage_join _ [] _ _ _ _ (Mul _ _)).
-  cbn [ends]. fold z. destruct (fits z) eqn:Safe.
-  - rewrite (NativeCxxInteger.convert_in_kind _ _ Safe).
-    expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-    expose_source. change (Z.max 128 32) with 128%Z.
-    rewrite (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl),
-      (NativeCxxInteger.convert_in_kind _ _ Safe).
-    destruct (Z.eqb z 0) eqn:Zero.
-    + expose_source. apply pass_leave. apply resting.
-    + expose_source. rewrite (proj1 (proj2 range_marks)). expose_source.
-      lazymatch goal with |- context [NativeUnrSource.forms [?l;?r]] =>
-        rewrite (insert_entry "emplace" 137 l r (or_introl (conj eq_refl eq_refl)))
-      end. apply resting.
-  - expose_source. apply pass_acquire. cbn [next].
-    unfold diagnostic_clock,diagnostic_result,f,product_clock.
-    change "an arithmetic coefficient overflows the core's integers" with overflow_text.
-    destruct (serve E (S (S (S (S (S c))))) 0 [Text (String.length overflow_text)]).
-    + apply pass_drop. apply resting.
-    + expose_source. eapply (passage_join _ [] _ _ _ _
-        (NativeUnrTablePathRepeat.report_reply E overflow_text _ _ _ _)).
-      expose_source. apply pass_leave. apply resting.
+  destruct (product_evaluation E M c a p q donor ix x y ret K Low Row Factor X Y) as (next & First & Last).
+  pose proof (recording_cost _ _ _ _ First) as Prefix.
+  fold f z in Last. destruct (fits z).
+  - exact (passage_join _ [] _ _ [] _ Prefix (recording_cost _ _ _ _ Last)).
+  - exact (passage_join _ [] _ _ _ _ Prefix Last).
 Qed.
 
 (* Recover the coefficient rows from the physical outcome of emplace.

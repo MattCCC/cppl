@@ -1,7 +1,10 @@
 From CppL Require NativeUnrTableScaleMultiply.
-Print Assumptions NativeUnrTableScaleMultiply.multiply_given
+Print Assumptions NativeUnrTableScaleMultiply.multiply_given_observed
+  NativeUnrTableScaleMultiply.multiply_given
   NativeUnrTableScaleMultiply.multiply_reference
   NativeUnrTableScaleMultiply.multiply_local_given
   NativeUnrTableScaleMultiply.multiply_local
+  NativeUnrTableScaleMultiply.wide_argument_observed
   NativeUnrTableScaleMultiply.wide_argument
+  NativeUnrTableScaleMultiply.product_order_observed
   NativeUnrTableScaleMultiply.product_order.

@@ -5,6 +5,7 @@ Print Assumptions NativeUnrTableSumCalls.term_result
   NativeUnrTableSumCalls.term_return
   NativeUnrTableSumCalls.routed_subscript
   NativeUnrTableSumCalls.live_terms
+  NativeUnrTableSumCalls.unchanged_field
   NativeUnrTableSumCalls.unchanged_gap
   NativeUnrTableSumCalls.paid_split
   NativeUnrTableSumCalls.drop_walk

@@ -4,11 +4,20 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.single_return
   NativeUnrTableSingleReturn.machine_bound_reads
   NativeUnrTableSingleReturn.negation_reads
+  NativeUnrTableSingleReturn.negative_scale_start
   NativeUnrTableSingleReturn.negative_scale_reads
+  NativeUnrTableSingleReturn.bound_declaration
   NativeUnrTableSingleReturn.bound_scan
   NativeUnrTableSingleReturn.single_history
   NativeUnrTableSingleReturn.bound_dereference
   NativeUnrTableSingleReturn.bound_body
+  NativeUnrTableSingleReturn.begin_outgoing
+  NativeUnrTableSingleReturn.no_detach
+  NativeUnrTableSingleReturn.expression_consumed
+  NativeUnrTableSingleReturn.recorded_parts
+  NativeUnrTableSingleReturn.scaled_item
+  NativeUnrTableSingleReturn.scaled_receiver
+  NativeUnrTableSingleReturn.product_in_run
   NativeUnrTableSingleReturn.bound_in_run
   NativeUnrTableSingleReturn.single_in_run
   NativeUnrTableSingleReturn.registered_type

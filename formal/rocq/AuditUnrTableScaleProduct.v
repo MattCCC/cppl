@@ -1,4 +1,5 @@
 From CppL Require NativeUnrTableScaleProduct.
-Print Assumptions NativeUnrTableScaleProduct.product_step
+Print Assumptions NativeUnrTableScaleProduct.product_evaluation
+  NativeUnrTableScaleProduct.product_step
   NativeUnrTableScaleProduct.inserted_terms
   NativeUnrTableScaleProduct.product_saved.

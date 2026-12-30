@@ -147,6 +147,8 @@ Lemma range_in_run : forall i init es z,
     let last := at_host i tau own live done K in
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false site last,0) /\ client_at i last (tau,Running done K (State M c)) /\
+    headers (fst (fst y)) = headers (fst (fst entry)) /\
+    memory (space (fst (fst y))) = memory (space (fst (fst entry))) /\
     (suffix = [] -> reads_again M 134 [RLoc p] [] done (State M c) = false).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Outside Resume.
@@ -156,7 +158,7 @@ Proof.
   destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest tau own h K
     133 [RLoc p] k M c p T rows Lt Beg Here Tail End Source eq_refl eq_refl Get)
     as (At & site & slot & tag & fs & x & post & out & back & tree & Split & Head & Rest & Found & Text &
-      Returned & Saved & Done & Addr & Stored & Count).
+      Returned & Saved & Done & Addr & Stored & Count & Blocks).
   destruct (query_back i (fst u) tau own h K p T 133 k M c g slot tag site fs out back rows tree
     (or_intror (or_introl eq_refl)) At Addr Stored Found Text Count Map)
     as (saved & Same & Seen).
@@ -187,13 +189,18 @@ Proof.
     destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior (prefix ++ fs) data state j tail z dest
       tau own saved K 134 [RLoc p] cb M c p T rows Short Start Call Rest End View eq_refl eq_refl Get)
       as (Here0 & s0 & slot0 & tag0 & gs & y & suffix & ret & q & tree0 & Parts & Begin & More & Place &
-        Body & After & Save0 & Done0 & Header & Tree & Count0).
+        Body & After & Save0 & Done0 & Header & Tree & Count0 & Blocks0).
     destruct (query_back i (fst data) tau own saved K p T 134 cb M c g slot0 tag0 s0 gs ret q rows tree0
       (or_intror (or_intror eq_refl)) Here0 Header Tree Place Body Count0 Map) as (live & Eq & Last).
     rewrite Count0 in Finish. change (cb (query_result 134 tree0 g p) = done) in Finish.
     subst q. rewrite Finish in After,Last,Body,Done0.
     pose proof (routed_join _ _ _ _ _ Start Begin) as Until.
     assert (Length : es = ((prefix ++ fs) ++ gs) ++ suffix) by now rewrite Cut,Split,Parts,!app_assoc.
+    assert (Keep : headers (fst (fst y)) = headers (fst u) /\
+      memory (space (fst (fst y))) = memory (space (fst u))).
+    { change (fst data = save (fst u) out) in Saved. rewrite Save0.
+      change (headers (fst data) = headers (fst u) /\ memory (node_store ret) = memory (space (fst u))).
+      rewrite Blocks0,Saved. exact (conj eq_refl Blocks). }
     destruct suffix as [|j' suffix].
     + destruct (reads_again M 134 [RLoc p] [] done (State M c)) eqn:Test.
       * assert (Equal : y = z) by now inversion More. subst z.
@@ -211,10 +218,11 @@ Proof.
            { destruct Last as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
            now rewrite View,View'.
       * right. exists ((prefix ++ fs) ++ gs),y,[],live,ret.
-        exact (conj Length (conj Until (conj More (conj After (conj Last (fun _ => eq_refl)))))).
+        split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
+        split;[exact Last|]. exact (conj (proj1 Keep) (conj (proj2 Keep) (fun _ => eq_refl))).
     + right. exists ((prefix ++ fs) ++ gs),y,(j'::suffix),live,ret.
       split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
-      split;[exact Last|]. discriminate.
+      split;[exact Last|]. split;[exact (proj1 Keep)|]. split;[exact (proj2 Keep)|]. discriminate.
 Qed.
 
 Lemma empty_range_in_run : forall i init es z,
