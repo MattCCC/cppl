@@ -635,6 +635,133 @@ Proof.
     rewrite Spared. exact (NativeCxxLogic.fetch_extends _ _ _ _ Empty Extend).
 Qed.
 
+From CppL Require Import NativeUnrTablePathWrite NativeUnrTablePathEmplace NativeUnrTablePathMove
+  NativeUnrTableRegistrationInput NativeUnrTableRegistrationHost NativeUnrTableRegistrationNext
+  NativeUnrTableRegistrationFlow NativeUnrTableMachine NativeUnrTableAllocation NativeUnrTableTree
+  NativeUnrTableStorage NativeUnrTableReceivers NativeUnrTableSites.
+From CppL Require NativeUnrTableTurns NativeUnrTablePosted NativeUnrTableCacheTag NativeUnrTableRecorded.
+Lemma variable_leaf : forall R M c D a f idx k,
+  NativeUnrTableReceivers.linked R M c D (vars_call a (at_cell idx) (at_cell f) k) ->
+  fetch M (vars a) = Some (map_value T_variables []) ->
+  exists slot tag, addresses R (vars a) = Some slot /\ table_in D slot tag Leaf.
+Proof.
+  intros * Link Empty.
+  inversion Link;subst.
+  match goal with Get : fetch M (vars a) = Some (map_value T_variables (rows ?t)) |- _ =>
+    rewrite Empty in Get; injection Get as Zero; destruct t
+  end.
+  - do 2 eexists. split;eassumption.
+  - cbn [rows] in Zero. destruct (rows t1);discriminate.
+Qed.
+
+Lemma coefficient_immediate : forall a index key frame t ty factors kind cur tail cont ret q n bits cmd,
+  after_variables a index key frame t ty factors kind cur tail cont ret q <>
+    NativeUnrLibrary.turn_number (S n) bits (fun _ => cmd).
+Proof. intros. discriminate. Qed.
+
+Lemma first_write_return : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre u v e es z dest sigma own h K a addr idx M c w s t fields after,
+  let cmd := vars_call a (at_cell idx) (at_cell addr) after in
+  let first := at_host i sigma own h cmd K in
+  List.length pre + List.length (e::es) <= n ->
+  runs (initial i init) pre (u,v) -> calling v = Some first ->
+  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  client_at i first (sigma,Running cmd K (State M c)) ->
+  NativeKernelLinearValues.key_fits (w,s,t) ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M (at_cell addr) = Some (enc_typed w s t) ->
+  fetch M (at_cell idx) = Some (V_index 0) ->
+  fetch M (vars a) = Some (map_value T_variables []) ->
+  (forall n bits cmd, after <> NativeUnrLibrary.turn_number (S n) bits (fun _ => cmd)) ->
+  exists fs x post out tau saved N f r,
+    let target := (tau, ends (fun _ => after) K (State N f) r) in
+    let back := response_point (actual i) tau own saved (fun _ => after) K r 0 in
+    e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
+    snd x = (A.outside false out back,0) /\ fst (fst x) = save (fst u) out /\
+    client_at i back target /\ c <= f /\
+    NativeUnrTableRegistrationFlow.recorded a addr Leaf (enc_typed w s t) 0 M N /\
+    match r with
+    | Normal _ => fetch N (vars a) = Some (map_value T_variables [(enc_typed w s t,V_index 0)])
+    | Thrown _ => N = M
+    end.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Empty Plain.
+  assert (Lt : List.length pre < n) by (cbn [List.length] in Len;lia).
+  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
+    _ _ _ Ready Ow Fit Earlier Prior pre u v sigma own h K 137
+    [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after) Lt Run Call)
+    as (pi & Past & View & _ & Link).
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Source.
+  rewrite Source in Link.
+  destruct (variable_leaf (fst u) M c _ a addr idx after Link Empty) as (slot & tag & Addr & Stored).
+  destruct (member_until _ _ _ _ _ _ Path Call End)
+    as (site & fs & x & post & out & back & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & _).
+  pose proof (located_at (fst u) (actual i) sigma own h 137
+    [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after) K
+    (vars a) slot site eq_refl Addr Found) as Located.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  rewrite Located in Text.
+  destruct (space (fst u)) as [D m] eqn:Heap.
+  assert (Live : variable_link a M D m slot tag Leaf).
+  { split;[exact Stored|]. split;[exact Small|exact Empty]. }
+  assert (Budget : variable_budget Leaf 0).
+  { exists []. split;[reflexivity|]. split;[exact I|cbn;lia]. }
+  destruct (variables_emplace i (turn (actual i)) sigma own h (fun _ => after) K M c a D m slot tag Leaf
+    addr idx 0 w s t [] (calls (fst u)) (claims (fst u)) TReturn [] 0 fields At Live Builder Key Index
+    ltac:(unfold fits_index;cbn;lia) Budget Good)
+    as (g & marks & earlier & notes & res & d & policy & qs & last & extra & N & f & r & trace & tau &
+      saved & final & vt' & physical & version & events & clock & Map & Split & Result & Script & _ & _ & _ & Le &
+      Cost & Paid & Change & Written & Steps & Equal & InvokeCall & BackAt & Marked & Next & Walk & Safe &
+      Price & Nonempty & More).
+  pose proof (selected_write i sigma own h (fun _ => after) K M c a (local_store site) D m
+    (calls (fst u)) (claims (fst u)) slot tag Leaf addr idx 0 w s t fields g res d extra policy trace tau
+    saved N f r final vt' physical version events clock At Live Builder Key Map Change Written Equal
+    InvokeCall BackAt Next Walk Safe Price Nonempty More) as Delivered.
+  destruct Delivered as (_ & _ & Actual & _ & _ & _ & _ & _ & _ & Last & _).
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Actual eq_refl) as [_ Same].
+  injection Same as -> ->.
+  assert (Width : f - next (client final) = 0).
+  { destruct More as [(_ & _ & _ & Same)|(_ & _ & _ & _ & Same)];rewrite Same.
+    - exact (Nat.sub_diag _).
+    - change (next (client final) + 0 - next (client final) = 0). lia. }
+  rewrite Width in Back.
+  assert (Zero : num = 0).
+  { destruct num as [|num];[reflexivity|].
+    assert (Short : List.length pre + List.length fs <= n)
+      by (rewrite Cut,length_app in Len;lia).
+    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ (routed_join _ _ _ _ _ Run Head) []
+        (reply_at (actual i)) (begun i init) (Stay _ _ _ _)
+        ltac:(rewrite length_app;exact Short) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+      as (plan & node & _ & Observed & _).
+    rewrite Back in Observed.
+    destruct Observed as [_ (E & picks & owner & store & code & frames & bits & Eq & _)].
+    destruct r;[|discriminate].
+    exfalso. apply (Plain num bits code). injection Eq. intros. assumption. }
+  subst num.
+  eexists fs,x,post,_,tau,(NativeUnrTableCallbacks.at_clock saved f),N,f,r.
+  split;[exact Cut|]. split;[exact Head|]. split;[exact Tail|].
+  split.
+  { rewrite Back. assert (Same : next (client final) = f).
+    { destruct More as [(_ & _ & _ & Same)|(_ & _ & _ & _ & Same)]; rewrite Same;[reflexivity|].
+      change (next (client final) = next (client final) + 0). lia. }
+    rewrite Same. destruct r;reflexivity. }
+  split;[exact Saved|]. split;[exact Last|]. split;[exact Le|].
+  split;[exact (result_writes _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change)|].
+  destruct r as [v'|err].
+  - specialize (Nonempty v' eq_refl).
+    destruct More as [(_ & -> & _ & _)|(j & _ & _ & Rows & _)].
+    + exfalso. apply (proj1 Nonempty). reflexivity.
+    + pose proof (proj2 (proj2 Next)) as Get. rewrite Rows in Get.
+      destruct j;exact Get.
+  - destruct res as [[j [|]]|exception];cbn [variable_result] in Change.
+    + destruct Change as (_ & _ & _ & Eq). discriminate.
+    + destruct Change as [_ Change]. destruct (serve (actual i) d 0 _) in Change.
+      * exact (proj1 Change).
+      * destruct Change as (_ & Eq & _). discriminate.
+    + exact (proj1 (proj2 Change)).
+Qed.
+
 Definition after_registration i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
     let J := Automatic idx :: Automatic f :: division_stack n k K in
@@ -666,7 +793,18 @@ Definition after_registration i init es z a :=
     fetch M' (at_cell a) = Some (VObj C_Builder fields) /\
     fetch M' (at_cell f) = Some (enc_typed w sign u) /\ fetch M' (at_cell idx) = Some (V_index 0) /\
     fetch M' (vars a) = Some (map_value T_variables []) /\
-    reads_from i init a (List.length pre)).
+    reads_from i init a (List.length pre) /\
+    exists fs y post out tau saved L d answer,
+      let returned := (tau, ends (fun _ => after) J (State L d) answer) in
+      let back := response_point (actual i) tau own saved (fun _ => after) J answer 0 in
+      e::rest = fs ++ post /\ runs x fs y /\ runs y post z /\
+      snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+      client_at i back returned /\ S b <= d /\
+      NativeUnrTableRegistrationFlow.recorded a f Leaf (enc_typed w sign u) 0 M' L /\
+      match answer with
+      | Normal _ => fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)])
+      | Thrown _ => L = M'
+      end).
 
 Lemma registration_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -707,7 +845,25 @@ Proof.
          split;[now rewrite Cut,Parts,app_assoc|]. split;[exact Reach|]. split;[exact Remaining|].
          split;[exact Live|]. split;[exact Branch|]. split;[exact Put|].
          split;[exact Low|]. split;[lia|]. split;[exact Bound|]. split;[exact Valid|].
-         exact (conj Builder (conj Get (conj Index (conj Vars Read)))). }
+         split;[exact Builder|]. split;[exact Get|]. split;[exact Index|].
+         split;[exact Vars|]. split;[exact Read|].
+         set (arg := borrowed ty q).
+         set (cv := conversion_branch test ok bad).
+         set (body := SSeq (division_selection cv result yes no) SSkip).
+         set (cont := after_selected a arg n f final_index (S c)).
+         set (after := after_variables a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
+           ty q variable_kind None body cont (index_exit Return n) (at_cell loc)).
+         assert (Length : List.length (prefix ++ trail) + List.length (e::rest) <= List.length es).
+         { rewrite Cut,Parts,app_assoc. now rewrite <- length_app. }
+         set (F := Automatic loc :: Automatic (S c) :: Automatic f :: division_stack n k J).
+         set (key := Normalize.rfactors w sign parts).
+         set (L := (loc,Cell 0 (enc_of_term key)) :: N).
+         pose proof (first_write_return i init (List.length es) Ready Ow Fit Earlier Prior
+           (prefix ++ trail) final _ e rest z p picks held entry F a f (S c) L (S loc) w sign key fields after
+           Length Reach eq_refl Remaining End Live Valid Builder Get Index Vars
+           (coefficient_immediate a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
+             ty q variable_kind None body cont (index_exit Return n) (at_cell loc))) as Written.
+         exact Written. }
     rewrite app_nil_r in Parts. rewrite Parts in Cut. rewrite <- Cut in Read.
     assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p).
     { intros x Run. inversion Run;subst;exact End. }

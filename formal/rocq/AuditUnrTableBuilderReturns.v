@@ -12,5 +12,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.first_variable_origin
   NativeUnrTableBuilderReturns.variable_find_in_run
   NativeUnrTableBuilderReturns.first_registration
+  NativeUnrTableBuilderReturns.variable_leaf
+  NativeUnrTableBuilderReturns.coefficient_immediate
+  NativeUnrTableBuilderReturns.first_write_return
   NativeUnrTableBuilderReturns.registration_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
