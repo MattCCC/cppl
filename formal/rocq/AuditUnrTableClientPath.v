@@ -1,11 +1,25 @@
 From CppL Require NativeUnrTableClientPath.
-Print Assumptions NativeUnrTableClientPath.ordinary_trace
+Print Assumptions NativeUnrTableClientPath.transfers_excluded
+  NativeUnrTableClientPath.ordinary_walk
+  NativeUnrTableClientPath.client_outside
+  NativeUnrTableClientPath.outside_number
+  NativeUnrTableClientPath.seen_resting
+  NativeUnrTableClientPath.seen_crossing
+  NativeUnrTableClientPath.seen_passage_join
+  NativeUnrTableClientPath.seen_pass_peek
+  NativeUnrTableClientPath.seen_pass_load
+  NativeUnrTableClientPath.seen_pass_write
+  NativeUnrTableClientPath.seen_pass_begin
+  NativeUnrTableClientPath.seen_pass_leave
+  NativeUnrTableClientPath.seen_pass_order
+  NativeUnrTableClientPath.seen_pass_control
+  NativeUnrTableClientPath.seen_pass_invoke
+  NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.passage_source
   NativeUnrTableClientPath.resting
   NativeUnrTableClientPath.crossing
   NativeUnrTableClientPath.passage_join
   NativeUnrTableClientPath.passage_stack
-  NativeUnrTableClientPath.passage_call
   NativeUnrTableClientPath.kept_here
   NativeUnrTableClientPath.kept_next
   NativeUnrTableClientPath.concealed_write
@@ -25,8 +39,9 @@ Print Assumptions NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.pass_leave
   NativeUnrTableClientPath.pass_order
   NativeUnrTableClientPath.pass_control
-  NativeUnrTableClientPath.outside_number
   NativeUnrTableClientPath.pass_invoke
+  NativeUnrTableClientPath.pass_member
+  NativeUnrTableClientPath.passage_call
   NativeUnrTableClientPath.trace_course
   NativeUnrTableClientPath.trace_grants
   NativeUnrTableClientPath.pass_anchor
@@ -38,16 +53,4 @@ Print Assumptions NativeUnrTableClientPath.ordinary_trace
   NativeUnrTableClientPath.reported_body
   NativeUnrTableClientPath.reported_path
   NativeUnrTableClientPath.walked_path
-  NativeUnrTableClientPath.client_outside
-  NativeUnrTableClientPath.pass_member
-  NativeUnrTableClientPath.seen_resting
-  NativeUnrTableClientPath.seen_crossing
-  NativeUnrTableClientPath.seen_passage_join
-  NativeUnrTableClientPath.seen_pass_peek
-  NativeUnrTableClientPath.seen_pass_load
-  NativeUnrTableClientPath.seen_pass_write
-  NativeUnrTableClientPath.seen_pass_begin
-  NativeUnrTableClientPath.seen_pass_leave
-  NativeUnrTableClientPath.seen_pass_order
-  NativeUnrTableClientPath.seen_pass_control
-  NativeUnrTableClientPath.seen_pass_invoke.
+  NativeUnrTableClientPath.before_give_client.

@@ -328,11 +328,11 @@ Lemma split_command : forall x, @client_command_in Coefficients x ->
 Proof.
   intros [c K s|e K s|o] Plain; [|now left|contradiction].
   destruct c; try (left;exact Plain).
-  destruct Plain as [Permit Outside]. unfold local_step,permitted in Permit.
+  destruct Plain as [Permit Outside]. unfold local_step,permitted,reserved_call in Permit.
   lazymatch goal with |- _ (Running (Invoke ?j ?args ?k) _ _) \/ _ =>
     destruct (table_member j) eqn:Test;
     [right; do 5 eexists; exact (conj eq_refl Permit)
-    |left; split; [unfold local_step,permitted;rewrite Test;exact I|exact Outside]]
+    |left; split; [unfold local_step,permitted,reserved_call;rewrite Test,andb_false_r;exact I|exact Outside]]
   end.
 Qed.
 
@@ -409,7 +409,7 @@ Proof.
       [Action Control] (Running (NativeUnrRun.kernel_enter j args) (Caller k :: K) (State M n))).
   { injection Plain as Free Ordinary.
     econstructor; [|intros;reflexivity|constructor].
-    split; [unfold local_step,permitted;rewrite Ordinary;exact I|intros owns _].
+    split; [unfold local_step,permitted,reserved_call;rewrite Ordinary,andb_false_r;exact I|intros owns _].
     split;[now apply outside_number|].
     cbn [NativeUnrBufferHost.strayb]. now rewrite (outside_number j Free). }
   destruct (trace_client _ _ _ _ _ _ _ First I At) as (next & Head & Hidden & Seen).

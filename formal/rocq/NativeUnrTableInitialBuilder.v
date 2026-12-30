@@ -154,7 +154,10 @@ Proof.
   { cbn [fst snd] in Empty,Idle. unfold NativeUnrTableRouting.stepP,NativeUnrTableRouting.select in Step.
     change (calling (A.outside false site p,0) = None) in No.
     rewrite No,Next in Step. unfold prepare in Step. rewrite Idle in Step.
-    injection Step as <-. apply empty_client_event. exact Empty. }
+    injection Step as <-. cbn [fst]. unfold finish_event.
+    destruct (returning_local _ _ _) as [l|];[|now apply empty_client_event].
+    pose proof (empty_moved VMoved (fst u) l Empty) as [Headers Detached].
+    split;[apply empty_reclaim;exact Headers|exact Detached]. }
   pose proof (one_more _ _ _ _ _ Prefix Step) as Through.
   cbn [List.length] in Len.
   refine (IH _ site q Through ltac:(rewrite length_app;cbn [List.length];lia) eq_refl _ After _).

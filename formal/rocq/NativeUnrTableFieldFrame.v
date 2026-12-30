@@ -93,7 +93,7 @@ Proof.
   { unfold select,calling. destruct v as [[active client notes policy] num].
     cbn [fst A.active] in Here. subst active. now destruct num. }
   assert (Prep : prepare r v = Some (fst r)).
-  { unfold prepare,copying. rewrite Here. now destruct (snd r) as [[l x]|]. }
+  { unfold prepare,copying. rewrite Here. now destruct (fst (snd r)) as [[l x]|]. }
   unfold stepP in Step. rewrite Pick,Prep in Step.
   destruct (P.stepP v) as [[j y]|] eqn:Move;[|discriminate].
   injection Step as -> <- <-. split.
@@ -103,7 +103,8 @@ Proof.
     destruct (table_step E ctx st) as [[j final]|] eqn:One;[|discriminate].
     unfold deliver in Loan. destruct (receive E waiting final) as [[x y']|] eqn:Back;[|discriminate].
     injection Loan as -> _ -> ->. destruct b;exists final;now split.
-  - split;[cbn [fst];unfold commit;now rewrite Here,Next|].
+  - split.
+    { cbn [fst]. erewrite finish_text by now rewrite Here. unfold commit. now rewrite Here,Next. }
     exists b,E,waiting,ctx,st. reflexivity.
 Qed.
 

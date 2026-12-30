@@ -86,7 +86,7 @@ Lemma call_step : forall E j args k K s last,
 Proof.
   intros * Both Tail. injection Both as Missing Outside.
   refine (passive_step _ _ (Action Control) _ _ I _ _ Tail).
-  - split;[unfold local_step,permitted;rewrite Outside;exact I|intros own _].
+  - split;[unfold local_step,permitted,reserved_call;rewrite Outside,andb_false_r;exact I|intros own _].
     split;[apply outside_number;assumption|].
     cbn [H.strayb]. now rewrite (outside_number j Missing).
   - intros;reflexivity.

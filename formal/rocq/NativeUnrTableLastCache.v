@@ -253,7 +253,7 @@ Proof.
   assert (Skip : prepare (R,pending)
     (A.Point (b,AtClient site (E,(tau,H.PRunning (Begin val k) K own h)))
      (E,(tau,H.PRunning (Begin val k) K own h)) notes policy,0) = Some R)
-    by (destruct pending as [[p j]|];reflexivity).
+    by (destruct pending as [[[p j]|] mark];reflexivity).
   unfold stepP in Step. rewrite Skip in Step.
   exists fs. unfold select,calling in Step. cbn [at_table calls_table] in Step.
   unfold P.stepP,A.stepP,loan_step in Step. cbn [A.active at_table calls_table snd] in Step.

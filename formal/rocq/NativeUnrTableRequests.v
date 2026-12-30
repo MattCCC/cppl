@@ -58,7 +58,7 @@ Lemma text_until_client : forall x es z, runs x es z ->
     es = fs ++ post /\ runs x fs y /\ runs y post z /\
     body seg fs (AtClient site back) /\
     snd y = (A.outside (delivered flag (AtClient site back)) site back,num) /\
-    fst (fst y) = save R site /\ snd (fst y) = None /\
+    fst (fst y) = save R site /\ snd (fst y) = (None,None) /\
     client_ending back /\ (P.compared_put entry = false -> num = 0).
 Proof.
   intros * Run. induction Run as [x|[r [[ [b seg] c rs u] m]] e [t w] es z One Tail IH];
@@ -71,7 +71,7 @@ Proof.
     set (v := (A.Point (flag,AtText E wait ctx st) entry rs u,m)) in *.
     assert (Select : select (fst r) v = Some v) by (destruct m;reflexivity).
     assert (Prepare : prepare r v = Some (fst r)).
-    { destruct r as [R [[l value]|]];reflexivity. }
+    { destruct r as [R [[[l value]|] mark]];reflexivity. }
     rewrite Select,Prepare in One.
     destruct (P.stepP v) as [[j a]|] eqn:Step;[|discriminate].
     injection One as -> <- <-.
@@ -81,7 +81,8 @@ Proof.
     destruct next as [s p|env pending context cursor|s p].
     + cbn [segment_step] in Move. destruct (table_step E ctx st) as [[j' final]|];[|discriminate].
       unfold deliver in Move. destruct (receive E wait final) as [[t' p']|];discriminate.
-    + destruct (IH entry (fst r) flag env pending context cursor dest eq_refl eq_refl eq_refl ltac:(now subst m) Last)
+    + destruct (IH entry (fst r) flag env pending context cursor dest eq_refl eq_refl
+        ltac:(cbn [fst];erewrite finish_text by reflexivity;reflexivity) ltac:(now subst m) Last)
         as (fs & y & post & site & back & num & Cut & Prefix & Rest & Text & AtY & Keep & Time).
       exists (e::fs),y,post,site,back,num. split;[now rewrite Cut|]. split.
       * econstructor;[|exact Prefix]. exact Actual.
@@ -89,7 +90,8 @@ Proof.
     + eexists [e],_,es,s,p,_. split;[reflexivity|]. split.
       * econstructor;[exact Actual|constructor].
       * split;[exact Tail|]. split;[econstructor;[exact Move|constructor]|].
-        do 3 (split;[reflexivity|]). split;[exact (text_ending _ _ _ _ _ _ _ Move)|]. intro No.
+        split;[reflexivity|]. split;[cbn [fst];erewrite finish_text by reflexivity;reflexivity|].
+        split;[reflexivity|]. split;[exact (text_ending _ _ _ _ _ _ _ Move)|]. intro No.
         subst m. cbn [P.advance P.duration A.active A.advance A.outside A.client_point fst snd]. now rewrite No.
 Qed.
 
@@ -118,7 +120,7 @@ Lemma member_until_client : forall x e es z start dest,
     e::es = fs ++ post /\ runs x fs y /\ runs y post z /\
     body (AtSite s start) fs (AtClient site back) /\
     snd y = (A.outside (delivered (is_sub start) (AtClient site back)) site back,num) /\
-    fst (fst y) = save (fst (fst x)) site /\ snd (fst y) = None /\
+    fst (fst y) = save (fst (fst x)) site /\ snd (fst y) = (None,None) /\
     client_ending back /\ (P.compared_put start = false -> num = 0).
 Proof.
   intros [r v] e es z start dest Run Call Last.
@@ -137,7 +139,7 @@ Proof.
   destruct (A.launch_text _ _ _ _ _ _ Text) as [_ (E & wait & ctx & st & ->)].
   injection One as -> <-.
   destruct (text_until_client _ _ _ Tail start (fst r) (is_sub start) E wait ctx st dest
-    eq_refl eq_refl eq_refl eq_refl Last)
+    eq_refl eq_refl ltac:(cbn [fst];rewrite (finish_launch _ _ _ _ _ _ Table);reflexivity) eq_refl Last)
     as (events & y & post & site & back & num & Cut & Prefix & Rest & Member & At & Saved & Time).
   exists s,(e::events),y,post,site,back,num. split;[exact Found|]. split;[now rewrite Cut|].
   split;[econstructor;eassumption|]. split;[exact Rest|].
@@ -196,7 +198,7 @@ Lemma after_member_client : forall x e w es z p q,
     e::es = fs ++ post /\ runs x fs y /\ runs y post z /\
     body (AtSite s p) fs (AtClient site back) /\
     snd y = (A.outside (delivered (is_sub p) (AtClient site back)) site back,num) /\
-    fst (fst y) = save (fst (fst x)) site /\ snd (fst y) = None /\
+    fst (fst y) = save (fst (fst x)) site /\ snd (fst y) = (None,None) /\
     client_ending back /\ (P.compared_put p = false -> num = 0) /\
     before_dispatch y post.
 Proof.

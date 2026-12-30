@@ -169,7 +169,7 @@ Lemma acquiring_load : forall i sigma pi r b site u tau q f K own h z l x ds k,
   let v := (A.Point (b,AtClient site p) p [] u,0) in
   let after := at_host i tau own h (Acquire ds k) K in
   let w := (A.outside b site after,0) in
-  let t := (fst r,Some (l,x)) in
+  let t := (fst r,(Some (l,x),next_return (snd (snd r)) v (Action Access))) in
   ready i -> past_to i sigma pi d -> B.observes i p d ->
   fetch (memory (src own h)) q = Some z -> expression_load q z = Some (l,x) -> f z = Acquire ds k ->
   stepP (r,v) = Some (Action Access,(t,w)) /\
@@ -187,7 +187,7 @@ Proof.
   assert (Step : stepP (r,v) = Some (Action Access,(t,w))).
   { assert (Sel : select (fst r) v = Some v) by reflexivity.
     assert (Do : prepare r v = Some (fst r))
-      by (unfold prepare,copying;destruct (snd r) as [[m y]|];reflexivity).
+      by (unfold prepare,copying;destruct (fst (snd r)) as [[m y]|];reflexivity).
     assert (Save : saved_load v = Some (l,x)).
     { change (match fetch (memory (src own h)) q with
           Some val => expression_load q val | None => None end = Some (l,x)). now rewrite Read. }

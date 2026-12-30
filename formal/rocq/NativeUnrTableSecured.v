@@ -125,15 +125,16 @@ Proof.
     destruct y as [[[b' seg] z notes replies] m].
     destruct (A.launch_text _ _ _ _ _ _ Loan) as [_ (E & wait & ctx & st & Eq')].
     subst seg. destruct (segment_step _) as [[ev segment']|] eqn:First;[|discriminate].
-    injection Loan as -> <- ->. exact (promise_next _ _ _ _ _ Due First).
+    injection Loan as -> <- ->. cbn [fst]. rewrite (finish_launch _ _ _ _ _ _ Table).
+    exact (promise_next _ _ _ _ _ Due First).
   - injection Pick as <-.
     destruct v as [[[b [s p|E wait ctx st|s p]] c rs num] n];[exact (False_rect _ Origin)| |].
     + assert (Keep : R = fst u).
-      { destruct u as [R0 [[l val]|]];change (Some R0 = Some R) in Do;now injection Do. }
+      { destruct u as [R0 [[[l val]|] mark]];change (Some R0 = Some R) in Do;now injection Do. }
       subst R. cbn [fst A.active loan_step] in Loan.
       destruct (segment_step _) as [[ev segment']|] eqn:Inner;[|discriminate].
       destruct y as [[[b' target] z notes replies] ticks]. injection Loan as -> <- ->.
-      exact (promise_next _ _ _ _ _ Guard Inner).
+      cbn [fst]. erewrite finish_text by reflexivity. exact (promise_next _ _ _ _ _ Guard Inner).
     + pose proof (no_pending_call _ _ _ _ _ _ _ _ _ View Call) as Off.
       destruct y as [[[b' target] z notes replies] ticks].
       destruct (A.outside_move _ _ _ _ _ _ Off Loan) as (site & q & -> & Move).
@@ -146,7 +147,7 @@ Proof.
         -- destruct (passive_client _ _ p _ _ _ Full Idle) as [Prep Still].
            rewrite Prep in Do. injection Do as <-.
            destruct j;try contradiction;injection Loan as <- <-;
-             cbn [fst A.active commit];rewrite Still;intro;exact (conj (conj Addr (conj Plain (conj Tail Home))) Space).
+             cbn [fst A.active finish_event returning_local commit];rewrite Still;intro;exact (conj (conj Addr (conj Plain (conj Tail Home))) Space).
       * injection Loan as <- <-. intros Bad. discriminate.
 Qed.
 

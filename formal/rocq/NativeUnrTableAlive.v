@@ -183,6 +183,7 @@ Proof.
   destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
   destruct (prepare _ _) as [R|] eqn:Do;[|discriminate].
   injection Step as <- <- <-. cbn [fst].
+  rewrite (finish_addresses _ _ _ _ _ _ One).
   transitivity (addresses R (field a f));[|unfold addresses;now rewrite (prepared_headers _ _ _ Do)].
   unfold select in Pick. destruct (calling v) as [p|] eqn:Call.
   - destruct (locate _ _) as [s|];[|discriminate]. injection Pick as <-.
@@ -246,7 +247,7 @@ Lemma declaration_time : forall R old b s c rs u n E tau v k K own h e t w,
   next (client h) < P.clock w.
 Proof.
   intros * Step. assert (Pick : select R y = Some y) by (destruct n;reflexivity).
-  assert (Skip : prepare (R,old) y = Some R) by (destruct old as [[l x]|];reflexivity).
+  assert (Skip : prepare (R,old) y = Some R) by (destruct old as [[[l x]|] mark];reflexivity).
   unfold stepP in Step. change (fst (R,old)) with R in Step. rewrite Pick,Skip in Step.
   unfold y,P.stepP,A.stepP,loan_step in Step. cbn [A.active at_table calls_table snd] in Step.
   destruct b;injection Step as <- <- <-.

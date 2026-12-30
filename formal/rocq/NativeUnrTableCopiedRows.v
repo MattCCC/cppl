@@ -32,7 +32,7 @@ Lemma before_copy : empty_at_launch ->
   copying t w = Some (E,mem,l,x,ds) -> own_copy (fst t) mem l x ds.
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e t w E mem l x ds Lt Run Step Copy.
-  destruct (snd t) as [[p j]|] eqn:From;[|unfold copying in Copy;rewrite From in Copy;discriminate].
+  destruct (fst (snd t)) as [[p j]|] eqn:From;[|unfold copying in Copy;rewrite From in Copy;discriminate].
   destruct (load_source _ _ _ _ _ _ _ Step From)
     as (b & site & a & notes & u & ticks & F & tau & q & f & K & own & h & z & -> & Read & Value).
   destruct (read_next _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Read Value Step)
@@ -225,7 +225,7 @@ Lemma moved_header : forall R pending site a notes u n E tau p val k K own h t w
 Proof.
   intros * Place Addr Table Step.
   assert (Pick : select R v = Some v) by (destruct n;reflexivity).
-  assert (Skip : prepare (R,pending) v = Some R) by (destruct pending as [[r y]|];reflexivity).
+  assert (Skip : prepare (R,pending) v = Some R) by (destruct pending as [[[r y]|] mark];reflexivity).
   unfold stepP in Step. change (fst (R,pending)) with R in Step. rewrite Pick,Skip in Step.
   unfold v,P.stepP,P.A.stepP,loan_step in Step. cbn [P.A.active at_table calls_table snd] in Step.
   destruct (B.stepP _) as [[ev y]|] eqn:Move;[|discriminate].
@@ -235,11 +235,72 @@ Proof.
   now rewrite Addr,(read_table_exact _ _ _ _ Table).
 Qed.
 
-(* Ending the old cell or unwinding a frame leaves a detached tree
-   available. A new copy, move or expression construction can consume it. *)
+(* A named result uses the marked move constructor, then a read and
+   the constructor's return. Only destruction of that local detaches
+   the physical tree. A read without the marked call cannot do so. *)
+Lemma return_step : forall r site p e t q,
+  let v := (A.outside false site p,0) in let w := (A.outside false site q,0) in
+  at_table p = false -> copying r v = None ->
+  stepP (r,v) = Some (e,(t,w)) ->
+  fst t = finish_event (fst r) (snd (snd r)) v e w /\
+  snd (snd t) = next_return (snd (snd r)) v e.
+Proof.
+  intros * Off Idle One.
+  assert (Pick : select (fst r) v = Some v).
+  { unfold select,v. cbn [calling A.outside]. now rewrite Off. }
+  unfold stepP,prepare in One. rewrite Pick,Idle in One.
+  destruct (P.stepP v) as [[j a]|];[|discriminate].
+  injection One as -> <- ->. split;reflexivity.
+Qed.
+
+Lemma given_header : forall r site E tau own h K p k val c x y z t w q g tree,
+  let F := Automatic (root p) :: K in let J := Caller k :: F in
+  let host := fun cmd stack => (E,(tau,H.PRunning cmd stack own h)) in
+  let start := host (Invoke 129 [RMove p] k) F in
+  let read := host (Load p (fun v => Return (RVal v))) J in
+  let back := host (Return (RVal val)) J in
+  let leave := host (Leave c) F in
+  let at_client := fun s a => (s,(A.outside false site a,0)) in
+  stepP (at_client r start) = Some (Action Control,at_client x read) ->
+  stepP (at_client x read) = Some (Action Access,at_client y back) ->
+  stepP (at_client y back) = Some (Action Control,at_client z leave) ->
+  stepP (at_client z leave) = Some (EndCell (root p),at_client t w) ->
+  addresses (fst r) (NativeCxxValue.member p F_terms) = Some q ->
+  table_in (memory (space (fst r))) q g tree ->
+  outgoing (fst t) = Some tree /\ snd (snd t) = None.
+Proof.
+  intros * Start Read Back End Addr Header.
+  destruct (return_step r site start _ _ _ eq_refl
+    ltac:(unfold copying;destruct (fst (snd r)) as [[l a]|];reflexivity) Start)
+    as [Kept Mark].
+  change (fst x = fst r) in Kept. change (snd (snd x) = Some p) in Mark.
+  destruct (return_step x site read _ _ _ eq_refl
+    ltac:(unfold copying;destruct (fst (snd x)) as [[l a]|];reflexivity) Read)
+    as [Kept' Mark'].
+  change (fst y = fst x) in Kept'. rewrite Mark in Mark'.
+  change (snd (snd y) = if same_place p p then Some p else None) in Mark'.
+  rewrite (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl) in Mark'.
+  destruct (return_step y site back _ _ _ eq_refl
+    ltac:(unfold copying;destruct (fst (snd y)) as [[l a]|];reflexivity) Back)
+    as [Kept'' Mark''].
+  change (fst z = fst y) in Kept''. rewrite Mark' in Mark''.
+  change (snd (snd z) = Some p) in Mark''.
+  destruct (return_step z site leave _ _ _ eq_refl
+    ltac:(unfold copying;destruct (fst (snd z)) as [[l a]|];reflexivity) End)
+    as [Transfer Done].
+  rewrite Mark'' in Transfer,Done.
+  unfold finish_event,returning_local in Transfer. unfold next_return in Done.
+  cbn [fst snd A.active A.outside host leave] in Transfer,Done.
+  rewrite Nat.eqb_refl in Transfer,Done. split;[|exact Done].
+  rewrite Transfer,Kept'',Kept',Kept. change (outgoing (vacate (fst r) (NativeCxxValue.member p F_terms)) = Some tree).
+  unfold vacate. now rewrite Addr,(read_table_exact _ _ _ _ Header).
+Qed.
+
+(* A named return can detach a different tree at EndCell. For longer
+   cleanup paths use the outgoing equality in copied_origin or moved_origin. *)
 Definition cleanup_event e :=
   match e with
-  | RequestAt _ _ _ | ChangeCell false _ _ | BeginCell _ => False
+  | RequestAt _ _ _ | ChangeCell false _ _ | BeginCell _ | EndCell _ => False
   | _ => True end.
 
 Lemma cleanup_step : forall x e y, stepP x = Some (e,y) ->
@@ -247,8 +308,10 @@ Lemma cleanup_step : forall x e y, stepP x = Some (e,y) ->
 Proof.
   intros [r v] e [t w] One Safe.
   destruct (step_edit _ _ _ _ _ One)
-    as [(E & st & l & x & ds & Copy)|[Eq|[(b & site & y & Active & Eq)|(s & Wrote & Eq)]]].
+    as [(E & st & l & x & ds & Copy)|
+       [(l & site & client & _ & _ & -> & _)|[Eq|[(b & site & y & Active & Eq)|(s & Wrote & Eq)]]]].
   - rewrite (proj1 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy One)) in Safe. contradiction.
+  - contradiction.
   - cbn [fst]. now rewrite Eq.
   - cbn [fst]. rewrite Eq. destruct y as [E [tau raw]].
     unfold client_event. cbn [snd]. destruct raw;try reflexivity;
@@ -749,7 +812,7 @@ Proof.
     Some (ChangeCell false dest value,(false,AtClient out after))) in Loan.
   split.
   2: { assert (Prepare : prepare r v = Some (fst r)).
-       { unfold prepare,copying. destruct (snd r) as [[m a]|];reflexivity. }
+       { unfold prepare,copying. destruct (fst (snd r)) as [[m a]|];reflexivity. }
        unfold stepP in Step. rewrite Pick,Next,Prepare in Step. injection Step as <-.
        change (save (fst (fst (r,v))) out = save R out).
        change (fst r = fst (fst x)) in Kept. cbn [fst]. rewrite Kept,Saved. reflexivity. }
@@ -837,7 +900,7 @@ Proof.
   - injection Pick as <-.
     destruct v as [[[b [s p|E wait ctx st|s p]] c rs u] m];[contradiction| |].
     + assert (Keep : R = fst r).
-      { destruct r as [R0 [[l val]|]];change (Some R0 = Some R) in Do;now injection Do. }
+      { destruct r as [R0 [[[l val]|] mark]];change (Some R0 = Some R) in Do;now injection Do. }
       subst R. cbn [fst A.active loan_step] in Loan.
       destruct (segment_step _) as [[ev segment']|] eqn:Inner;[|discriminate].
       destruct y as [[[b' target] z notes replies] ticks]. injection Loan as -> <- ->.
@@ -857,7 +920,9 @@ Proof.
            cbn [A.active] in One. cbn [loan_step] in One. rewrite Inner in One. unfold forward in One. rewrite Credit,Sub,Flag in One.
            injection One as <- <- <- <-. destruct m;[|contradiction]. cbn [P.advance P.duration A.active A.advance A.outside fst snd].
            cbn [A.client_point]. now rewrite (sub_immediate _ Sub).
-        -- split;[reflexivity|]. split;[constructor|intros l v Bad;exact Bad].
+        -- split.
+           { cbn [fst]. erewrite finish_text by reflexivity. reflexivity. }
+           split;[constructor|intros l v Bad;exact Bad].
     + pose proof (no_pending_call _ _ _ _ _ _ _ _ _ View Call) as Off.
       destruct y as [[[b' target] z notes replies] ticks].
       destruct (A.outside_move _ _ _ _ _ _ Off Loan) as (site & q & -> & Move).

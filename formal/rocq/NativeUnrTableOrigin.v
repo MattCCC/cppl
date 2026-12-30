@@ -80,7 +80,7 @@ Qed.
 Lemma no_copy_at_call : forall u v p, calling v = Some p -> prepare u v = Some (fst u).
 Proof.
   intros [R old] v p Call. destruct (called _ _ Call) as (b & s & c & rs & t & -> & Table).
-  destruct old as [[l y]|];[|reflexivity].
+  destruct old as [[[l y]|] mark];[|reflexivity].
   destruct p as [E [tau [cmd K own h| | |]]];try discriminate Table.
   destruct cmd;try discriminate Table;reflexivity.
 Qed.
@@ -91,6 +91,22 @@ Definition in_text i sigma n r (v : P.point) :=
   | AtClient _ _ => True
   | x => launched_by i sigma n (fst (r : store)) (A.client_point (fst v)) x
   end.
+
+Lemma finish_launch : forall R mark s p e w,
+  at_table p = true -> finish_event R mark (launch s p) e w = commit R (launch s p) e w.
+Proof.
+  intros * Table. unfold finish_event.
+  destruct p as [E [tau [cmd K own h| | |]]];try discriminate.
+  destruct cmd;try discriminate;destruct e;destruct mark;reflexivity.
+Qed.
+
+Lemma finish_text : forall R mark v e w E wait ctx st,
+  snd (A.active (fst v)) = AtText E wait ctx st ->
+  finish_event R mark v e w = commit R v e w.
+Proof.
+  intros * At. unfold finish_event. destruct e;try reflexivity.
+  unfold returning_local. rewrite At. destruct mark;reflexivity.
+Qed.
 
 Lemma text_step : forall i sigma n pre r v d e t w,
   List.length pre < n -> runs (initial i sigma) pre (r,v) ->
@@ -110,7 +126,8 @@ Proof.
     cbn [launch A.outside fst A.active loan_step] in Loan. rewrite Table in Loan.
     destruct y as [[[b' seg] z notes replies] m].
     destruct (A.launch_text _ _ _ _ _ _ Loan) as [_ (E & wait & ctx & st & Eq')].
-    subst seg. cbn [in_text fst snd A.active commit launch A.outside].
+    subst seg. cbn [fst]. rewrite (finish_launch _ _ _ _ _ _ Table).
+    cbn [in_text fst snd A.active commit launch A.outside].
     pose proof (text_caller _ _ _ b' E wait ctx st One eq_refl) as Caller.
     change (z = p) in Caller. subst z. exists pre,r,v,s,[j]. split;[exact Lt|]. split;[exact Run|]. split;[reflexivity|].
     split;[exact Call|]. split;[exact Found|].
@@ -119,8 +136,9 @@ Proof.
   - injection Pick as <-.
     destruct v as [[[b [s p|E wait ctx st|s p]] c rs u] m];[contradiction| |].
     + assert (Keep : R = fst r).
-      { destruct r as [R0 [[l val]|]];change (Some R0 = Some R) in Do;now injection Do. }
+      { destruct r as [R0 [[[l val]|] mark]];change (Some R0 = Some R) in Do;now injection Do. }
       subst R. cbn [fst A.active loan_step] in Loan.
+      cbn [fst]. erewrite finish_text by reflexivity.
       destruct (segment_step _) as [[ev segment']|] eqn:Inner;[|discriminate].
       destruct y as [[[b' target] z notes replies] ticks]. injection Loan as -> _ ->.
       destruct target as [s p|E' wait' ctx' st'|s p];[| |exact I].

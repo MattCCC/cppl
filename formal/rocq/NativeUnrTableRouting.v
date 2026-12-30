@@ -8,6 +8,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxSemantics Nati
 From CppL Require NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferSource NativeUnrBufferClosed
   NativeCxxLogic NativeUnrTableMembers NativeUnrTableSubtractCopy NativeUnrTableSubtractText
   NativeUnrTableCopyRun NativeUnrTableValuesDispatch NativeUnrTableEndpoint NativeUnrTablePosted.
+From CppL Require NativeUnrTableClientPath.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -124,9 +125,60 @@ Definition source_spot (r : heap) (src : state) p x : option (hstore * spot) :=
     | _ => None end
   end.
 
-Definition store := (heap * option (place * Z))%type.
+(* A named return invokes Gives, which reads the object without a
+   ChangeCell. Keep its source separate from a possible copy read. The
+   header stays live until the returning local is destroyed. *)
+Definition next_return (mark : option place) (v : P.point) (e : event) :=
+  match snd (A.active (fst v)) with
+  | AtClient _ p =>
+    match e with
+    | Action Control =>
+      match NativeUnrTableClientPath.giving p with
+      | Some l => Some l
+      | None => match snd (snd p) with
+                | H.PRunning (Return _) _ _ _ => mark
+                | _ => None end
+      end
+    | Action Access =>
+      match snd (snd p),mark with
+      | H.PRunning (Load q _) _ _ _,Some l => if same_place l q then Some l else None
+      | _,_ => None end
+    | EndCell a =>
+      match mark with Some l => if Nat.eqb (root l) a then None else mark | None => None end
+    | _ => None end
+  | _ => None end.
+
+Definition returning_local (mark : option place) (v : P.point) e :=
+  match e with
+  | EndCell a =>
+    match mark,snd (A.active (fst v)) with
+    | Some l,AtClient _ (_,(_,H.PRunning (Leave _) _ _ _)) =>
+      if Nat.eqb (root l) a then Some l else None
+    | _,_ => None end
+  | _ => None end.
+
+Lemma returning_end : forall mark v e l, returning_local mark v e = Some l ->
+  e = EndCell (root l) /\ exists site p, snd (A.active (fst v)) = AtClient site p.
+Proof.
+  intros mark v e l Held. destruct e;try discriminate.
+  destruct mark as [q|];[|discriminate].
+  unfold returning_local in Held.
+  destruct (snd (A.active (fst v))) as [| |site [E [tau raw]]] eqn:Now;try discriminate.
+  destruct raw;try discriminate. destruct c;try discriminate.
+  match type of Held with context [Nat.eqb (root q) ?addr] =>
+    destruct (Nat.eqb (root q) addr) eqn:Same;[|discriminate] end.
+  injection Held as ->. apply Nat.eqb_eq in Same. split;[now rewrite Same|do 2 eexists;reflexivity].
+Qed.
+
+Definition finish_event (r : heap) (mark : option place) (v : P.point) e w :=
+  match returning_local mark v e with
+  | Some l => end_cell (moved r l VMoved) (root l)
+  | None => commit r v e w
+  end.
+
+Definition store := (heap * (option (place * Z) * option place))%type.
 Definition copying (u : store) (v : P.point) :=
-  match snd u,snd (A.active (fst v)) with
+  match fst (snd u),snd (A.active (fst v)) with
   | Some (l,x),AtClient _ p =>
     match snd (snd p) with
     | H.PRunning (Acquire ds _) _ own h => Some (fst p,store_view own h,l,x,ds)
@@ -193,12 +245,13 @@ Definition stepP (y : point) :=
     match P.stepP a with
     | Some (e,w) =>
       match prepare r v with
-      | Some t => Some (e,((commit t a e w,saved_load a),w))
+      | Some t => Some (e,((finish_event t (snd (snd r)) a e w,
+                            (saved_load a,next_return (snd (snd r)) a e)),w))
       | None => None end
     | None => None end
   | None => None end.
 Definition initial i sigma : point :=
-  ((empty,None),launch (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) (B.initial i sigma)).
+  ((empty,(None,None)),launch (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) (B.initial i sigma)).
 Local Abbreviation runs := (walk (bool * segment)%type event loan_step).
 Definition repaid x := fst x = true -> exists es z, runs x es (false,z).
 Definition returns_loan s p := subscript p = true ->

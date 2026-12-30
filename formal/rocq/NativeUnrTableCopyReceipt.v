@@ -70,9 +70,9 @@ Qed.
 
 Lemma acquire_prepared : forall u v e t w E src p x ds,
   copying u v = Some (E,src,p,x,ds) -> stepP (u,v) = Some (e,(t,w)) ->
-  e = RequestAt (next src) 0 ds /\ prepare u v = Some (fst t) /\ snd t = None.
+  e = RequestAt (next src) 0 ds /\ prepare u v = Some (fst t) /\ snd t = (None,None).
 Proof.
-  intros [R [[l y]|]] [[[b [s q|E' m ctx st|s [platform [tau raw]]]] a rs u] n]
+  intros [R [[[l y]|] prior]] [[[b [s q|E' m ctx st|s [platform [tau raw]]]] a rs u] n]
     e t w E src p x ds Active Step;try discriminate.
   destruct raw as [c K own h| | |];try discriminate.
   destruct c;try discriminate. injection Active as <- <- <- <- <-.
@@ -91,7 +91,7 @@ Lemma begin_committed : forall R pending b site a rs u n E tau val k K own h e t
   e = BeginCell val /\ fst t = begin_cell R (next (client h)) val.
 Proof.
   intros * Step. assert (Pick : select R v = Some v) by (destruct n;reflexivity).
-  assert (Skip : prepare (R,pending) v = Some R) by (destruct pending as [[l y]|];reflexivity).
+  assert (Skip : prepare (R,pending) v = Some R) by (destruct pending as [[[l y]|] mark];reflexivity).
   unfold stepP in Step. change (fst (R,pending)) with R in Step. rewrite Pick,Skip in Step.
   unfold v,P.stepP,P.A.stepP,loan_step in Step. cbn [P.A.active at_table calls_table snd] in Step.
   destruct b;injection Step as <- <- <-;split;reflexivity.
@@ -138,7 +138,7 @@ Qed.
 Theorem installed_owner : forall R fresh rows b site a rs u n E tau val k K own h e t w p clear,
   received_terms R fresh rows ->
   expression (at_cell (next (client h))) val = Some (NativeCxxValue.member p F_terms,clear) ->
-  stepP ((R,None),here b site a rs u n E tau (Begin val k) K own h) = Some (e,(t,w)) ->
+  stepP ((R,(None,None)),here b site a rs u n E tau (Begin val k) K own h) = Some (e,(t,w)) ->
   e = BeginCell val /\ outgoing (fst t) = None /\
   addresses (fst t) (NativeCxxValue.member p F_terms) = Some (next (space R)) /\
   table_in (memory (space (fst t))) (next (space R)) 0 fresh /\
@@ -159,7 +159,7 @@ Theorem copy_on_run : receivers -> forall i sigma es u v e t w E src p x ds,
   ready i -> owed i -> fit (environment i) ->
   walk point event stepP (initial i sigma) es (u,v) ->
   copying u v = Some (E,src,p,x,ds) -> stepP (u,v) = Some (e,(t,w)) ->
-  e = RequestAt (next src) 0 ds /\ snd t = None /\
+  e = RequestAt (next src) 0 ds /\ snd t = (None,None) /\
   exists h l tree rs, source_spot (fst u) src p x = Some (h,l) /\
     spot_fetch h l = Some (expression_at tree x) /\
     holds_terms (memory (space (fst u))) tree rs /\

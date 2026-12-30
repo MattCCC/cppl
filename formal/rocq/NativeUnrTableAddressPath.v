@@ -103,6 +103,30 @@ Proof.
   destruct b;[exact (client_spares p R _ _ _ _ _ _ _ _ Safe)|reflexivity].
 Qed.
 
+(* An implicit return removes the same directory entries as an ordinary
+   end of lifetime. Only the detached tree and its node storage differ. *)
+Lemma finish_addresses : forall R mark v e w p, P.stepP v = Some (e,w) ->
+  addresses (finish_event R mark v e w) p = addresses (commit R v e w) p.
+Proof.
+  intros * Step. unfold finish_event.
+  destruct (returning_local mark v e) as [l|] eqn:Found;[|reflexivity].
+  destruct (returning_end _ _ _ _ Found) as [-> (site & client & At)].
+  pose proof (loan_transition _ _ _ Step) as Loan.
+  unfold returning_local in Found. rewrite At in Found.
+  destruct mark;try discriminate. destruct client as [E [tau raw]].
+  destruct raw;try discriminate. destruct c;try discriminate.
+  unfold commit. destruct (A.active (fst v)) as [b src] eqn:In.
+  cbn [snd] in At. subst src.
+  destruct (A.active (fst w)) as [flag target].
+  destruct (A.outside_move _ _ _ _ _ _
+    (eq_refl : at_table (E,(tau,NativeUnrBufferHost.PRunning (Leave c) K own h)) = false) Loan) as (s & q & Hit & _).
+  rewrite Hit. cbn [snd]. destruct b;
+    change (addresses (end_cell (moved R l VMoved) (root l)) p = addresses (end_cell R (root l)) p).
+  all: destruct (Nat.eq_dec (root p) (root l)) as [Same|Other].
+  all: try now rewrite !ends_at by exact Same.
+  all: rewrite !end_spares by exact Other; apply moved_spares;intros Eq;contradiction.
+Qed.
+
 Lemma entry_step : forall u v e t w p, stepP (u,v) = Some (e,(t,w)) ->
   leaves_entry p v e -> addresses (fst t) p = addresses (fst u) p.
 Proof.
@@ -115,7 +139,7 @@ Proof.
   { unfold select in Pick. destruct (calling v) as [y|] eqn:Call;[|now injection Pick as <-].
     destruct (locate _ _) as [site|];[|discriminate]. injection Pick as <-.
     destruct (called _ _ Call) as (b & s & previous & rs & u' & -> & _). exact Safe. }
-  rewrite (commit_spares _ _ _ _ _ Protected).
+  rewrite (finish_addresses _ _ _ _ _ _ Next), (commit_spares _ _ _ _ _ Protected).
   unfold addresses. now rewrite (prepared_headers _ _ _ Do).
 Qed.
 

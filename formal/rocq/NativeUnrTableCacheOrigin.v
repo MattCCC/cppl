@@ -140,6 +140,7 @@ Proof.
   destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
   destruct (prepare _ _) as [R|] eqn:Do;[|discriminate].
   injection Step as <- <- <-. cbn [fst] in Got.
+  rewrite (finish_addresses _ _ _ _ _ _ One) in Got.
   destruct (cache_commit _ _ _ _ _ _ Cache One Got) as [Old|[Slot Decl]].
   - left. unfold addresses in Old. rewrite (prepared_headers _ _ _ Do) in Old. exact Old.
   - assert (Eq : x = v).
@@ -151,7 +152,7 @@ Proof.
     subst x. right. split;[exact Decl|].
     destruct Decl as (old & sn & E & tau & K & own & h & fs & k & Active & _).
     unfold prepare,copying in Do. rewrite Active in Do.
-    destruct (snd u) as [[l x]|];injection Do as <-;exact Slot.
+    destruct (fst (snd u)) as [[l x]|];injection Do as <-;exact Slot.
 Qed.
 
 Lemma cache_prefix : forall x es z p q,

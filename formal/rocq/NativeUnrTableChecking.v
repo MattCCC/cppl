@@ -93,7 +93,7 @@ Proof.
 Qed.
 
 Lemma load_source : forall r v e t w l x,
-  stepP (r,v) = Some (e,(t,w)) -> snd t = Some (l,x) ->
+  stepP (r,v) = Some (e,(t,w)) -> fst (snd t) = Some (l,x) ->
   exists b s a rs u n E tau q f K own h z,
     v = (A.Point (b,AtClient s (at_run E tau (Load q f) K own h)) a rs u,n) /\
     fetch (memory (store_view own h)) q = Some z /\ expression_load q z = Some (l,x).
@@ -150,7 +150,7 @@ Proof.
   unfold stepP in Step. rewrite Pick in Step.
   unfold P.stepP,P.A.stepP,loan_step in Step. cbn [P.A.active at_table calls_table snd] in Step.
   assert (Do : prepare r (at_read b s a rs u n E tau q f K own h) = Some (fst r))
-    by (unfold prepare,copying;destruct (snd r);[destruct p|];reflexivity).
+    by (unfold prepare,copying;destruct (fst (snd r));[destruct p|];reflexivity).
   rewrite Do in Step.
   destruct (read_step E tau q f K own h z l x Read Value) as [Ok|Faulted];
     [rewrite Ok in Step|rewrite Faulted in Step];destruct b;injection Step as _ <- <-;
@@ -171,7 +171,7 @@ Theorem dispatch_copies : copy_sites -> forall i sigma, ready i ->
   P.observes i v d -> supplied_copy r v.
 Proof.
   intros Sites i sigma Ready pi es t w d Run Past View platform src l x ds Copy.
-  destruct (snd t) as [[p j]|] eqn:From;[|unfold copying in Copy;rewrite From in Copy;discriminate].
+  destruct (fst (snd t)) as [[p j]|] eqn:From;[|unfold copying in Copy;rewrite From in Copy;discriminate].
   destruct (before_last _ _ _ Run) as [Start|(fs & [r v] & e & Pre & Step)].
   { injection Start as <- _. discriminate. }
   destruct (load_source _ _ _ _ _ _ _ Step From)

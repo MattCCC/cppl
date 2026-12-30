@@ -5,6 +5,8 @@ Print Assumptions NativeUnrTableOrigin.launched_site
   NativeUnrTableOrigin.text_caller
   NativeUnrTableOrigin.no_pending_call
   NativeUnrTableOrigin.no_copy_at_call
+  NativeUnrTableOrigin.finish_launch
+  NativeUnrTableOrigin.finish_text
   NativeUnrTableOrigin.text_step
   NativeUnrTableOrigin.routed_induction
   NativeUnrTableOrigin.text_origin

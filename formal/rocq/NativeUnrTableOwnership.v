@@ -361,6 +361,9 @@ Qed.
 
 Lemma step_edit : forall r v e t w, stepP (r,v) = Some (e,(t,w)) ->
   (exists E src p x ds, copying r v = Some (E,src,p,x,ds)) \/
+  (exists l site p, snd (snd r) = Some l /\
+    snd (A.active (fst v)) = AtClient site p /\ e = EndCell (root l) /\
+    fst t = end_cell (moved (fst r) l VMoved) (root l)) \/
   edited (fst r) v e w (fst t).
 Proof.
   intros * Step. destruct (copying r v) as [[[[[E src] p] x] ds]|] eqn:Copy.
@@ -369,7 +372,19 @@ Proof.
   destruct (select _ _) as [a|] eqn:Pick;[|discriminate].
   destruct (P.stepP _) as [[j y]|] eqn:One;[|discriminate].
   unfold prepare in Step. rewrite Copy in Step. injection Step as <- <- <-.
-  pose proof (commit_edit (fst r) _ _ _ One) as Edit.
+  cbn [fst]. unfold finish_event.
+  destruct (returning_local _ _ _) as [l|] eqn:Returned.
+  { left. destruct (returning_end _ _ _ _ Returned) as (-> & site & p & Now).
+    assert (Marked : snd (snd r) = Some l).
+    { unfold returning_local in Returned. rewrite Now in Returned.
+      destruct (snd (snd r)) as [q|];[|discriminate].
+      destruct p as [E [tau raw]]. destruct raw;try discriminate. destruct c;try discriminate.
+      destruct (Nat.eqb _ _) eqn:Eq;[exact Returned|discriminate]. }
+    unfold select in Pick. destruct (calling v) as [z|] eqn:Call.
+    - destruct (called _ _ Call) as (b & old & c & rs & u & Eq & _). rewrite Eq.
+      exists l,old,z. exact (conj Marked (conj eq_refl (conj eq_refl eq_refl))).
+    - injection Pick as <-. exists l,site,p. exact (conj Marked (conj Now (conj eq_refl eq_refl))). }
+  right. pose proof (commit_edit (fst r) _ _ _ One) as Edit.
   unfold select in Pick. destruct (calling v) as [z|] eqn:Call;[|now injection Pick as <-].
   destruct (locate _ _) as [start|];[|discriminate]. injection Pick as <-.
   destruct Edit as [Eq|[(b & s & p & Bad & Act)|(s & (q & _ & Bad) & _)]].
@@ -386,9 +401,11 @@ Theorem ownership_step : forall r v e t w,
   owned_heap (fst t) \/ exists s, writes_site v e w s /\ fst t = save (fst r) s.
 Proof.
   intros * Step Own Apart.
-  destruct (step_edit _ _ _ _ _ Step) as [(E & src & p & x & ds & Copy)|[Eq|[(b & s & y & _ & Eq)|Write]]].
+  destruct (step_edit _ _ _ _ _ Step) as [(E & src & p & x & ds & Copy)|
+    [(l & site & p & _ & _ & _ & Eq)|[Eq|[(b & s & y & _ & Eq)|Write]]]].
   - left. exact (owned_prepared _ _ _
       (proj1 (proj2 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy Step))) Own).
+  - left. rewrite Eq. apply owned_end. now apply owned_moved.
   - left. now rewrite Eq.
   - left. rewrite Eq. exact (owned_event _ _ _ Own (proj2 Apart)).
   - now right.

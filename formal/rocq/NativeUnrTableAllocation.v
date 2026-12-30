@@ -282,7 +282,11 @@ Proof.
   destruct (prepare r v) as [t|] eqn:Build;[|discriminate].
   injection Step as _ <-.
   pose proof (table_cells _ _ _ Inside (selected_cells _ _ _ Choice Good Prev)) as After.
-  split;[|exact After]. exact (committed_cells t x j w (prepared_cells _ _ _ Build Good) After).
+  split;[|exact After]. cbn [fst]. unfold finish_event.
+  destruct (returning_local _ _ _) as [l|].
+  - exact (reclaimed (headers (moved t l VMoved)) (root l) _ _
+      (moved_cells _ _ _ (prepared_cells _ _ _ Build Good))).
+  - exact (committed_cells t x j w (prepared_cells _ _ _ Build Good) After).
 Qed.
 
 Theorem numbered_run : forall i sigma es r v,

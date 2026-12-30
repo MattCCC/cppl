@@ -131,7 +131,11 @@ Proof.
   destruct (select _ _) as [x|];[|discriminate].
   destruct (P.stepP x) as [[j w]|];[|discriminate].
   destruct (prepare r v) as [t|] eqn:Build;[|discriminate].
-  injection Step as _ <-. exact (committed_shape _ _ _ _ (prepared_shape _ _ _ Build Prev)).
+  injection Step as _ <-. cbn [fst]. unfold finish_event.
+  destruct (returning_local _ _ _) as [l|].
+  - intros q slot Hit. apply filter_In in Hit.
+    exact (moved_shape VMoved _ l (prepared_shape _ _ _ Build Prev) q slot (proj1 Hit)).
+  - exact (committed_shape _ _ _ _ (prepared_shape _ _ _ Build Prev)).
 Qed.
 
 Theorem run_shape : forall i sigma es r v,

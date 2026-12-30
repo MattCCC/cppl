@@ -7,6 +7,7 @@ Print Assumptions NativeUnrTableAddressPath.find_held
   NativeUnrTableAddressPath.affects_terms
   NativeUnrTableAddressPath.client_spares
   NativeUnrTableAddressPath.commit_spares
+  NativeUnrTableAddressPath.finish_addresses
   NativeUnrTableAddressPath.entry_step
   NativeUnrTableAddressPath.address_path
   NativeUnrTableAddressPath.address_outside

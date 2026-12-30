@@ -7,6 +7,8 @@ Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.placed_rows
   NativeUnrTableCopiedRows.expression_vacated
   NativeUnrTableCopiedRows.moved_header
+  NativeUnrTableCopiedRows.return_step
+  NativeUnrTableCopiedRows.given_header
   NativeUnrTableCopiedRows.cleanup_step
   NativeUnrTableCopiedRows.cleanup_walk
   NativeUnrTableCopiedRows.copied_rows

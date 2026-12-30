@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableRouting.
-Print Assumptions NativeUnrTableRouting.prepared_copy
+Print Assumptions NativeUnrTableRouting.returning_end
+  NativeUnrTableRouting.prepared_copy
   NativeUnrTableRouting.prepared
   NativeUnrTableRouting.called
   NativeUnrTableRouting.not_shown

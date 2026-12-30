@@ -29,6 +29,7 @@ Local Abbreviation at_host i sigma own h cmd K :=
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation runs := (walk NativeUnrTableRouting.point event NativeUnrTableRouting.stepP).
 Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+Local Abbreviation direct_recording := (@following BeforeGive event ask_event write_event).
 
 Lemma single_ready : forall E a index key frame t ty factors kind cur tail cont ret q K M f,
   let c := after_variables a index key frame t ty factors kind cur tail cont ret q in
@@ -36,7 +37,7 @@ Lemma single_ready : forall E a index key frame t ty factors kind cur tail cont 
   let s := born (enc_expression [] 0) (State M f) in
   exists resume,
     c = Begin (enc_expression [] 0) resume /\
-    recording E [] (Running c K (State M f)) (Running (single_call f index k) (Automatic f :: K) (tick s)).
+    direct_recording E [] (Running c K (State M f)) (Running (single_call f index k) (Automatic f :: K) (tick s)).
 Proof.
   intros. eexists. split;[reflexivity|].
   apply (seen_pass_begin ask_event write_event).
@@ -122,7 +123,7 @@ Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMar
 Lemma machine_bound_reads : forall E M n a p ty w s rows x ret K,
   fetch M p = Some (enc_expression rows x) -> fetch M ty = Some (type_value (S w) s) ->
   Syntax.int_ty_ok (S w) s = true ->
-  recording E [] (Running (limit_call a p ty ret) K (State M n))
+  direct_recording E [] (Running (limit_call a p ty ret) K (State M n))
     (Running (Invoke 461 [RLoc p] (below_entry a p ty)) (Caller ret::K) (State M n)).
 Proof.
   intros * Get Ty OK. unfold limit_call. nested_call. expose_source.
@@ -135,7 +136,7 @@ Qed.
 
 Lemma negation_reads : forall E M n q rhs x ret K,
   fetch M q = Some (enc_expression rhs x) ->
-  recording E [] (Running (Invoke 461 [RLoc q] ret) K (State M n))
+  direct_recording E [] (Running (Invoke 461 [RLoc q] ret) K (State M n))
     (Running (negate_call q) (Caller ret :: K) (State M (S n))).
 Proof.
   intros * Get. nested_call. expose_source.
@@ -150,7 +151,7 @@ Lemma negative_scale_start : forall E M n q rhs x K,
   exists k,
   let cut := Running (Begin (enc_expression [] 0) k) (Automatic n :: Caller negated_return :: K)
     (State (factor_memory n (-1) M) (S n)) in
-  recording E [] (Running (negate_call q) K (State M n)) cut /\ recording E [] cut
+  direct_recording E [] (Running (negate_call q) K (State M n)) cut /\ direct_recording E [] cut
     (Running (scale_range n q (scale_ret n q)) (scale_stack n negated_return K) (State N (S (S n)))).
 Proof.
   intros * Get. eexists. split.
@@ -168,7 +169,7 @@ Qed.
 Lemma negative_scale_reads : forall E M n q rhs x K,
   let N := working (S n) (factor_memory n (-1) M) 0 [] 0 in
   fetch M q = Some (enc_expression rhs x) ->
-  recording E [] (Running (negate_call q) K (State M n))
+  direct_recording E [] (Running (negate_call q) K (State M n))
     (Running (scale_range n q (scale_ret n q)) (scale_stack n negated_return K) (State N (S (S n)))).
 Proof.
   intros * Get. destruct (negative_scale_start E M n q rhs x K Get) as (k & Enter & Exit).
@@ -196,14 +197,14 @@ Lemma bound_declaration : forall E M n a f ty w sign fields K index key frame t 
     let F := scale_stack next negated_return (Caller (below_entry a p ty) :: Caller resume :: K) in
     let G := Automatic next :: Caller negated_return :: Caller (below_entry a p ty) :: Caller resume :: K in
     let cut := Running (Begin (enc_expression [] 0) k) G (State (factor_memory next (-1) M) (S next)) in
-    recording E [] start cut /\ recording E [] cut (Running cmd F (State N (S (S next)))) /\
+    direct_recording E [] start cut /\ direct_recording E [] cut (Running cmd F (State N (S (S next)))) /\
     fetch N (terms f) = Some (map_value T_terms [(V_index 0,V_wide 1)]).
 Proof.
   intros * Fresh Builder Get Typed OK.
   assert (Rows : fetch N (terms f) = Some (map_value T_terms [(V_index 0,V_wide 1)])).
   { unfold N,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (cbn;lia).
     eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
-  assert (Enter : exists resume, recording E [] (Running c K (State M n))
+  assert (Enter : exists resume, direct_recording E [] (Running c K (State M n))
     (Running (negate_call p) (Caller (below_entry a p ty) :: Caller resume :: K) (State M next))).
   { eexists.
   refine (seen_passage_join ask_event write_event E [] _ _ [] _
@@ -237,7 +238,7 @@ Lemma bound_scan : forall E M n a f ty w sign fields K index key frame t factors
     let start := Running c K (State M n) in
     let cmd := bound_first f next in
     let F := scale_stack next negated_return (Caller (below_entry a p ty) :: Caller resume :: K) in
-    recording E [] start (Running cmd F (State N (S (S next)))) /\
+    direct_recording E [] start (Running cmd F (State N (S (S next)))) /\
     fetch N (terms f) = Some (map_value T_terms [(V_index 0,V_wide 1)]).
 Proof.
   intros * Fresh Builder Get Typed OK.
@@ -268,21 +269,9 @@ Lemma single_history : forall i init n,
   indexed_history i init n (fst (fst z)) (src held mem) (terms f) T_terms rows.
 Proof.
   intros * Ready Ow Fit Earlier. intros * Lt Run Ix Found Text Head Store Back Bound Tail Walk Safe Old End Get.
-  pose proof (routed_join _ _ _ _ _ Run Head) as Before.
-  split;[exact Get|]. apply IndexedHere. right. right.
-  exists prefix,data,(snd x),tau,own,h,K,137%positive,(at_cell idx),0,[RVal (V_wide 1)],(fun _ => k),
-    from,events,out,back,out,(response_memory back),(prefix ++ events),y,gap,z.
-  split;[exact Lt|]. split;[exact Run|]. split;[reflexivity|]. split;[reflexivity|].
-  split;[exact Ix|]. split;[exact Found|]. split;[exact Text|]. split.
-  - left. exact (conj (or_introl (conj eq_refl eq_refl)) Store).
-  - split;[exact Bound|]. split;[exact Before|]. split;[exact Tail|]. split;[reflexivity|].
-    right. split;[exact I|]. split.
-    + exists out,back,last. split;[exact Back|]. split;[exact Walk|].
-      exact (terms_quiet _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ flag st u rho cmd J held mem last f rows
-        Bound Before Tail Back Walk Safe Old End Get).
-    + split.
-      * exists out,back. now rewrite Back.
-      * exists flag,st,u,rho,held,mem,cmd,J. split;[reflexivity|]. now rewrite End.
+  exact (coefficient_history i init n Ready Ow Fit Earlier prefix data site tau own h K
+    (fun _ => k) (at_cell idx) (RVal (V_wide 1)) f from events y out back gap z
+    flag st u rho cmd J held mem last rows Lt Run Ix Found Text Head Store Back Bound Tail Walk Safe Old End Get).
 Qed.
 
 From CppL Require Import NativeUnrTableCopyReceipt NativeUnrTableInput NativeUnrTableOrigin
@@ -393,39 +382,59 @@ Proof.
     + destruct rows;exact Clear.
 Qed.
 
-Lemma no_detach : forall x es z, runs x es z -> effects es = [] ->
-  outgoing (fst (fst x)) = None -> outgoing (fst (fst z)) = None.
+Lemma no_detach : forall first es last, without_gives first es last ->
+  forall r site z, runs (r,(A.outside false site first,0)) es z -> effects es = [] ->
+  (snd (snd r) = None \/ exists E tau p k K own h, first = (E,(tau,H.PRunning (Peek p k) K own h))) ->
+  outgoing (fst r) = None -> outgoing (fst (fst z)) = None.
 Proof.
-  intros * Path. induction Path as [x|[r v] e [t w] fs z One Rest IH];
-    intros Safe Empty;[exact Empty|].
-  apply IH;[destruct e;exact Safe || discriminate|].
-  destruct (step_edit _ _ _ _ _ One)
-    as [(E & st & l & x & ds & Copy)|[Eq|[(b & site & y & Active & Eq)|(s & Wrote & Eq)]]].
-  - rewrite (proj1 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy One)) in Safe. discriminate.
-  - cbn [fst]. now rewrite Eq.
-  - cbn [fst]. rewrite Eq. destruct y as [E [tau raw]].
-    unfold client_event. cbn [snd]. destruct raw;try exact Empty;
+  intros * Path. induction Path as [first|first e mid rest last Plain Tail IH];
+    intros r site z Run Safe Start Empty.
+  - inversion Run. exact Empty.
+  - inversion Run as [|? j [t w] fs ? One More];subst j fs.
+    destruct (transfers_excluded _ _ _ Plain) as [Skip Host].
+    pose proof (unarmed_step _ _ _ _ _ _ _ Host One) as Eq. subst w.
+    assert (Pick : select (fst r) (A.outside false site first,0) = Some (A.outside false site first,0)).
+    { unfold select. cbn [calling A.outside]. now rewrite (proj1 (non_table_step_exact _ _ _ Host)). }
+    assert (Idle : prepare r (A.outside false site first,0) = Some (fst r)).
+    { unfold prepare. destruct (copying _ _) as [[[[[E src] p] x] ds]|] eqn:Copy;[|reflexivity].
+      rewrite (proj1 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy One)) in Safe. discriminate. }
+    unfold stepP in One. rewrite Pick,Idle in One.
+    destruct (P.stepP _) as [[ev v]|];[|discriminate]. injection One as -> <- ->.
+    assert (Clear : next_return (snd (snd r)) (A.outside false site first,0) e = None /\
+      returning_local (snd (snd r)) (A.outside false site first,0) e = None).
+    { unfold next_return,returning_local. cbn [fst snd A.active A.outside]. rewrite Skip.
+      destruct Start as [Clear|(E & tau & p & k & K & own & h & ->)].
+      - rewrite Clear. destruct e;try (destruct o);try (split;reflexivity).
+        all: destruct (snd (snd first));try (split;reflexivity);destruct c;split;reflexivity.
+      - pose proof (proj2 (non_table_step_exact _ _ _ Host)) as Act.
+        unfold B.stepP,B.advance,H.ppace,H.pstep,H.pperform in Act. cbn [fst snd] in Act.
+        destruct (H.whole own p);[injection Act as <- _;split;reflexivity|].
+        destruct (resolve _ own h p) as [l|];[destruct (spot_fetch h l)|];
+          injection Act as <- _;split;reflexivity. }
+    destruct Clear as [Next Done]. unfold finish_event in More |- *. rewrite Done in More.
+    refine (IH _ site _ More _ (or_introl Next) _);[destruct e;exact Safe || discriminate|].
+    change (outgoing (client_event (fst r) first e) = None).
+    unfold client_event. destruct (snd (snd first));try exact Empty;
       destruct e;try exact Empty;try discriminate Safe;now apply begin_outgoing.
-  - cbn [fst]. now rewrite Eq.
 Qed.
 
 Lemma expression_consumed : forall i tau own h K k r site es z last,
   let c := Begin (enc_expression [] 0) k in
   let first := at_host i tau own h c K in
   let y := (r,(A.outside false site first,0)) in
-  runs y es z -> walk NativeUnrBufferEndpoint.point event non_table_step first es last ->
+  runs y es z -> without_gives first es last ->
   effects es = [] -> at_table last = true -> outgoing (fst (fst z)) = None.
 Proof.
   intros * Tail Path Quiet Here.
   destruct es as [|e es].
   { inversion Path;subst. discriminate Here. }
-  inversion Path as [|? j mid fs ? Head Rest];subst j fs.
+  inversion Path as [|? j mid fs ? No Rest];subst j fs.
+  destruct (transfers_excluded _ _ _ No) as [_ Head].
   inversion Tail as [|? j [t w] fs ? Step More];subst j fs.
   pose proof (unarmed_step _ _ _ _ _ _ _ Head Step) as Eq. subst w.
-  refine (no_detach _ _ _ More _ _);[destruct e;exact Quiet || discriminate|].
   destruct r as [R old].
   assert (Pick : select R (snd y) = Some (snd y)) by reflexivity.
-  assert (Idle : prepare (R,old) (snd y) = Some R) by (destruct old as [[l x]|];reflexivity).
+  assert (Idle : prepare (R,old) (snd y) = Some R) by (destruct old as [[[l x]|] mark];reflexivity).
   unfold y,stepP in Step. cbn [fst] in Step. cbn [snd y] in Pick,Idle.
   rewrite Pick,Idle in Step.
   destruct (P.stepP _) as [[ev v]|] eqn:One;[|discriminate].
@@ -433,20 +442,25 @@ Proof.
   assert (Event : e = BeginCell (enc_expression [] 0)).
   { unfold non_table_step in Head. cbn [at_table] in Head.
     injection Head as <- _. reflexivity. }
-  rewrite Event. change (outgoing (begin_cell R (next (client h)) (enc_expression [] 0)) = None).
+  subst e. refine (no_detach _ _ _ Rest _ site _ More Quiet (or_introl eq_refl) _).
+  change (outgoing (begin_cell R (next (client h)) (enc_expression [] 0)) = None).
   unfold begin_cell. change (outgoing (take_tree R (terms (next (client h))) true) = None).
   unfold take_tree. destruct (outgoing R) eqn:Clear;[reflexivity|exact Clear].
 Qed.
 
-Lemma recorded_parts : forall i tau own h c K M n mid J U d cmd F L f xs ys,
+Lemma recorded_parts : forall (mode : path_mode) i tau own h c K M n mid J U d cmd F L f xs ys,
   client_at i (at_host i tau own h c K) (tau,Running c K (State M n)) ->
-  recording (actual i) xs (Running c K (State M n)) (Running mid J (State U d)) ->
-  recording (actual i) ys (Running mid J (State U d)) (Running cmd F (State L f)) ->
+  @following mode event ask_event write_event (actual i) xs (Running c K (State M n)) (Running mid J (State U d)) ->
+  @following mode event ask_event write_event (actual i) ys (Running mid J (State U d)) (Running cmd F (State L f)) ->
   exists pre live post final,
-    walk NativeUnrBufferEndpoint.point event non_table_step
+    walk NativeUnrBufferEndpoint.point event
+      (match mode with ClientOnly => non_table_step | BeforeGive => non_giving_step
+       | _ => NativeUnrBufferEndpoint.stepP end)
       (at_host i tau own h c K) pre (at_host i tau own live mid J) /\
     effects pre = xs /\ src own live = State U d /\
-    walk NativeUnrBufferEndpoint.point event non_table_step
+    walk NativeUnrBufferEndpoint.point event
+      (match mode with ClientOnly => non_table_step | BeforeGive => non_giving_step
+       | _ => NativeUnrBufferEndpoint.stepP end)
       (at_host i tau own live mid J) post (at_host i tau own final cmd F) /\
     effects post = ys /\ src own final = State L f.
 Proof.
@@ -541,7 +555,7 @@ Proof.
   set (N := product_memory M c (-1)). set (F := Automatic c :: K).
   set (put := scaled_put f n). set (writes := [ChangeCell false (at_cell c) (V_wide (-1))]).
   pose proof (scaled_item (actual i) f n M K (running_below _ _ _ _ _ _ _ _ At) Map Factor) as Execute.
-  destruct (recorded_parts i tau own h item K M c put F N (product_clock c) put F N (product_clock c)
+  destruct (recorded_parts ClientOnly i tau own h item K M c put F N (product_clock c) put F N (product_clock c)
     writes [] At Execute (seen_resting ask_event write_event _ _))
     as (gap & live & _ & _ & Path & Cost & StateAt & _).
   assert (New : S n < clock entry).
@@ -602,7 +616,7 @@ Proof.
       (S n) (variable_field (coefficient_at f)) (RLoc (at_cell c)) (-1) Lt
       (routed_join _ _ _ _ _ Start More) Remaining Call StateAt (scaled_key _ _ _ Old Map) Born Val
       ltac:(unfold NativeKernelObjects.fits_wide;lia))
-      as (events & y & suffix0 & out & saved & Cut & Head & Tail0 & Back & Save & AtBack & Safe & _).
+      as (events & y & suffix0 & out & saved & Cut & Head & Tail0 & Back & Save & AtBack & Safe & from & FoundAt & Text).
     specialize (Safe slot Found). destruct Safe as [Spared _].
     assert (Different : donor <> slot).
     { intro Same. rewrite Same in Ref.
@@ -612,8 +626,10 @@ Proof.
       rewrite (proj2 (Nat.eqb_neq f (S n)) ltac:(lia)) in Equal. discriminate. }
     exists events,y,suffix0,out,saved,donor,version,tree.
     split;[exact Cut|]. split;[exact Head|]. split;[exact Tail0|]. split;[exact Back|].
-    split;[exact Save|]. split;[exact AtBack|]. rewrite Save.
-    exact (conj Ref (conj (saved_table _ _ _ _ _ _ _ Spared Ref Different Present) Rows)).
+    split;[exact Save|]. split;[exact AtBack|]. split;[now rewrite Save|]. split.
+    { rewrite Save. exact (saved_table _ _ _ _ _ _ _ Spared Ref Different Present). }
+    split;[exact Rows|]. exists from. split;[exact FoundAt|]. split;[exact Text|].
+    rewrite StateAt. exact (scaled_key _ _ _ Old Map).
 Qed.
 
 Definition bound_request i init es z a tau own K f M w :=
@@ -678,9 +694,11 @@ Proof.
   set (N := working (S (S n)) (factor_memory (S n) (-1) L) 0 [] 0).
   set (G := Automatic (S n) :: Caller negated_return :: Caller (below_entry a (at_cell f) ty)::Caller resume::K).
   set (mid := Begin (enc_expression [] 0) build).
-  destruct (recorded_parts i tau own saved k K L n mid G (factor_memory (S n) (-1) L) (S (S n))
+  destruct (recorded_parts BeforeGive i tau own saved k K L n mid G (factor_memory (S n) (-1) L) (S (S n))
     (bound_first f (S n)) F N (S (S (S n))) [] [] Client Enter Read)
-    as (left0 & middle & right0 & final & StartGap & Quiet & Mid & FinishGap & Passive & StateAt).
+    as (left0 & middle & right0 & final & InitialPart & Quiet & Mid & FinalPart & Passive & StateAt).
+  pose proof (ordinary_walk _ _ _ InitialPart) as StartGap.
+  pose proof (ordinary_walk _ _ _ FinalPart) as FinishGap.
   set (gap := left0 ++ right0).
   pose proof (walks_together _ _ _ StartGap _ _ FinishGap) as Walk.
   assert (Safe : effects gap = []) by (unfold gap;unfold effects in Quiet,Passive|-*;now rewrite flat_map_app,Quiet,Passive).
@@ -728,7 +746,10 @@ Proof.
         Here & Seen & Headers & Blocks)].
     { left. now rewrite End in Done. }
     assert (Empty : outgoing (fst data0) = None).
-    { refine (no_detach _ _ _ ToMid Quiet _). cbn [fst] in Store |- *. rewrite Store. exact Cleared. }
+    { refine (no_detach _ _ _ InitialPart _ out _ ToMid Quiet _ _).
+      - right. exists (actual i),tau. let cmd := (eval hnf in k) in change k with cmd.
+        do 5 eexists. reflexivity.
+      - cbn [fst] in Store |- *. rewrite Store. exact Cleared. }
     assert (Address : S (S n) = next (client middle)).
     { rewrite <- (NativeUnrBufferHost.view_next own middle),Mid. reflexivity. }
     assert (Obj : fetch N (at_cell (S (S n))) = Some (enc_expression [] 0))
@@ -818,8 +839,10 @@ Proof.
   set (member := single_call f (at_cell idx) k).
   set (F := Automatic f :: K).
   set (L := (f,Cell 0 (enc_expression [] 0)) :: M).
-  destruct (read_only_walk i tau own h c K M f member F L (S (S f)) At Read)
-    as (events & final & Move & Safe & StateAt).
+  destruct (recorded_parts BeforeGive i tau own h c K M f member F L (S (S f)) member F L (S (S f))
+    [] [] At Read (seen_resting ask_event write_event _ _))
+    as (events & final & _ & _ & NoGive & Safe & StateAt & _).
+  pose proof (ordinary_walk _ _ _ NoGive) as Move.
   assert (Addr : f = next (client h)).
   { destruct At as ([_ Base] & _). cbn [snd] in Base. inversion Base. reflexivity. }
   assert (Get : fetch L (terms f) = Some (map_value T_terms [])).
@@ -841,8 +864,8 @@ Proof.
          as (fs & y & afterPut & out & saved & Back & Head & Tail' & ReturnAt & Save & EndAt & from & Found & Text).
        assert (Clear : outgoing (fst x) = None).
        { change (c = Begin (enc_expression [] 0) resume) in BeginAt.
-         unfold first in Prefix,Move. rewrite BeginAt in Prefix,Move.
-         exact (expression_consumed i tau own h K resume data site events _ request Prefix Move Safe eq_refl). }
+         unfold first in Prefix. rewrite BeginAt in Prefix,NoGive.
+         exact (expression_consumed i tau own h K resume data site events _ request Prefix NoGive Safe eq_refl). }
        assert (Next : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
          match snd (single_result i M f 0) with
          | Normal _ => w = 0 \/ bound_request i init es z a tau own F f M w

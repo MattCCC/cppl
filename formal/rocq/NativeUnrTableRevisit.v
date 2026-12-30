@@ -139,8 +139,20 @@ Proof.
     as [Owned Guard].
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (step_edit _ _ _ _ _ One)
-    as [(E & src & l & x & ds & Copy)|[Eq|[(b & site & y & Active & Eq)|(s & Wrote & Eq)]]].
+    as [(E & src & l & x & ds & Copy)|
+       [(l & site & client & _ & Active & -> & Eq)|[Eq|[(b & site & y & Active & Eq)|(s & Wrote & Eq)]]]].
   - exact (retained_more _ _ _ _ _ _ (proj1 (copy_frame _ _ _ _ _ _ _ _ _ _ Copy One)) Table).
+  - assert (OtherRoot : root p <> root l).
+    { destruct Idle as [Spare|(_ & _ & _ & _ & Next)].
+      - unfold leaves_entry in Spare. rewrite Active in Spare. exact Spare.
+      - rewrite Eq in Next. intro Same. rewrite (ends_at _ _ _ Same) in Next. discriminate. }
+    assert (Apart : misses_terms p l) by (intros Same;contradiction).
+    destruct (moved_table VMoved _ _ _ _ _ _ (directory_owned _ Owned) Addr Table Apart)
+      as [Present Keep].
+    rewrite Eq. destruct (retained_end _ _ _ (root l) _ _
+      (directory_owned _ (owned_moved VMoved _ l Owned))
+      (eq_trans (moved_spares VMoved _ _ _ Apart) Addr) OtherRoot Present) as [Final Safe].
+    split;[exact Final|]. intros a rows Field Cache. exact (Safe a rows Field (Keep a rows Field Cache)).
   - rewrite Eq. now apply retained_same.
   - rewrite Eq. unfold leaves_entry in Idle. rewrite Active,Eq in Idle. cbn [snd] in Idle.
     destruct y as [E [tau raw]]. unfold client_event in *. cbn [snd] in Idle |- *.

@@ -56,12 +56,41 @@ Inductive coefficient_call : positive -> list rv -> state -> Prop :=
     (arg = RVal (V_wide z) \/ exists p, arg = RLoc p /\ fetch (memory s) p = Some (V_wide z)) ->
     fits_wide z -> coefficient_call 137 [RLoc (terms f);RLoc index;arg] s.
 
-Inductive path_mode := ClientOnly | Projection | Coefficients.
-Definition checking mode := match mode with ClientOnly => true | _ => false end.
+(* Gives consumes an expression header at the implicit return move. A
+   recorded prefix used for a frame proof must account for that transfer
+   even though the source machine labels the dispatch Action Control. *)
+Definition gives_table j :=
+  match NativeUnrMarks.table_at NativeUnrRun.kernel_marks j with
+  | Some NativeUnrMarks.Gives => true
+  | _ => false end.
+Definition giving (p : NativeUnrBufferEndpoint.point) :=
+  match snd (snd p) with
+  | H.PRunning (Invoke j [RMove l] _) _ _ _ => if gives_table j then Some l else None
+  | _ => None end.
+Definition non_giving_step p :=
+  match giving p with Some _ => None | None => non_table_step p end.
+Definition without_gives := walk NativeUnrBufferEndpoint.point event non_giving_step.
+Lemma transfers_excluded : forall p e q, non_giving_step p = Some (e,q) ->
+  giving p = None /\ non_table_step p = Some (e,q).
+Proof.
+  intros * Step. unfold non_giving_step in Step. destruct (giving p); [discriminate|now split].
+Qed.
+Lemma ordinary_walk : forall p es q, without_gives p es q ->
+  walk NativeUnrBufferEndpoint.point event non_table_step p es q.
+Proof.
+  intros * Steps. induction Steps as [|p e y es z One _ More].
+  - constructor.
+  - econstructor; [exact (proj2 (transfers_excluded _ _ _ One))|exact More].
+Qed.
+
+Inductive path_mode := ClientOnly | Projection | Coefficients | BeforeGive.
+Definition checking mode := match mode with ClientOnly | BeforeGive => true | _ => false end.
+Definition reserved_call mode j :=
+  table_member j || (gives_table j && match mode with BeforeGive => true | _ => false end).
 Definition permitted mode j args s : Prop :=
-  if table_member j then
+  if reserved_call mode j then
     match mode with
-    | ClientOnly => False
+    | ClientOnly | BeforeGive => False
     | Projection => True
     | Coefficients => coefficient_call j args s
     end
@@ -75,7 +104,8 @@ Definition local_step mode cmd K s :=
 Section Traces.
 Context {mode : path_mode}.
 Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event
-  (if checking mode then non_table_step else NativeUnrBufferEndpoint.stepP)).
+  (match mode with ClientOnly => non_table_step | BeforeGive => non_giving_step
+   | _ => NativeUnrBufferEndpoint.stepP end)).
 
 Definition client_command_in x :=
   match x with
@@ -92,7 +122,7 @@ Proof.
   intros [] K s OK; try exact (conj OK eq_refl).
   split; [reflexivity|]. cbn [calls_table]. unfold local_step,permitted in OK.
   lazymatch goal with |- (table_member ?j && _)%bool = false =>
-    destruct (table_member j), mode; reflexivity || contradiction end.
+    destruct mode; unfold reserved_call in OK; destruct (table_member j); reflexivity || contradiction end.
 Qed.
 
 Inductive client_trace_in E : config -> list event -> config -> Prop :=
@@ -215,7 +245,7 @@ Proof. intros * OK Step Run. exact (seen_crossing _ _ _ _ _ _ OK Step Run). Qed.
 
 Lemma seen_pass_invoke : forall E j args k K s rs z,
   (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
-   table_member j) = (None,false) ->
+   reserved_call mode j) = (None,false) ->
   following E rs (Running (run_entry j args) (Caller k :: K) s) z ->
   following E rs (Running (Invoke j args k) K s) z.
 Proof.
@@ -467,10 +497,24 @@ Proof.
     + econstructor; [|exact Walk].
       assert (OutsideTable : (at_table (staged E sigma own h x) && checking mode)%bool = false).
       { destruct x;[exact (proj2 (client_outside _ _ _ (proj1 Plain)))|reflexivity|contradiction]. }
-      destruct mode; cbn [checking] in OutsideTable |- *;
-        [rewrite Bool.andb_true_r in OutsideTable;
-        unfold non_table_step; rewrite OutsideTable| |];
-        unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, H.ppace;
+      destruct mode eqn:Mode; cbn [checking] in OutsideTable |- *.
+      4: { assert (Skip : giving (staged E sigma own h x) = None).
+           { destruct x as [c K s| |];try reflexivity.
+             destruct Plain as [Local _]. destruct c;try reflexivity.
+             unfold local_step,permitted,reserved_call in Local. rewrite Mode in Local.
+             match type of Local with
+             | context [gives_table ?j] =>
+                 destruct (table_member j) eqn:NoTable;[exfalso;exact Local|];
+                 destruct (gives_table j) eqn:Give;[exfalso;exact Local|]
+             end.
+             unfold giving. cbn [snd replay]. rewrite Give.
+             match goal with args : list rv |- _ => destruct args as [|[| |] [|a rest]];reflexivity end. }
+           unfold non_giving_step. rewrite Skip.
+           rewrite Bool.andb_true_r in OutsideTable. unfold non_table_step. rewrite OutsideTable.
+           unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, H.ppace;
+             cbn [fst snd]; rewrite Step, Fixed; reflexivity. }
+      1: rewrite Bool.andb_true_r in OutsideTable; unfold non_table_step; rewrite OutsideTable.
+      all: unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance, H.ppace;
         cbn [fst snd]; rewrite Step, Fixed; reflexivity.
     + exact (conj (kept_next _ _ _ _ Keeps Hidden) Final).
 Qed.
@@ -514,7 +558,7 @@ Proof. exact (@seen_pass_control request (fun a i ns => [(a,i,ns)]) (fun _ _ _ =
 
 Lemma pass_invoke : forall E j args k K s rs z,
   (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
-   table_member j) = (None,false) ->
+   reserved_call mode j) = (None,false) ->
   passage_in E rs (Running (run_entry j args) (Caller k :: K) s) z ->
   passage_in E rs (Running (Invoke j args k) K s) z.
 Proof. exact (@seen_pass_invoke request (fun a i ns => [(a,i,ns)]) (fun _ _ _ => [])). Qed.
@@ -532,7 +576,7 @@ Qed.
 
 Lemma passage_call : forall E j args k K s rs t r,
   (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
-   table_member j) = (None,false) ->
+   reserved_call mode j) = (None,false) ->
   passage_in E rs (Running (run_entry j args) [] s) (Stopped (returned t r)) ->
   passage_in E rs (Running (Invoke j args k) K s) (ends k K t r).
 Proof.
@@ -656,7 +700,7 @@ Qed.
    two projected return points, which may have equal continuations. *)
 Lemma reported_body : forall E u j args s P t r (Q : list request -> ending rv -> Prop),
   (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
-   table_member j) = (None,false) ->
+   reserved_call mode j) = (None,false) ->
   (exists qs v a, passage_in E qs (Running (run_entry j args) [] s)
     (Stopped (returned v a)) /\ Q qs a) ->
   reports (turning E u) (Invoke j args) s P t r ->
@@ -675,7 +719,7 @@ Qed.
 
 Lemma reported_path : forall E u j args s P t r,
   (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j,
-   table_member j) = (None,false) ->
+   reserved_call mode j) = (None,false) ->
   completed_path_in E (Running (run_entry j args) [] s) ->
   reports (turning E u) (Invoke j args) s P t r ->
   exists rs, P rs /\ table_path_in E j args s rs t r.
@@ -736,6 +780,18 @@ Proof.
       exists physical. split; [destruct r; exact Moves|now rewrite Paid,Cost].
 Qed.
 End Traces.
+
+Lemma before_give_client : forall E x es z, @client_trace_in BeforeGive E x es z ->
+  @client_trace_in ClientOnly E x es z.
+Proof.
+  intros * Trace. induction Trace as [|x e y es z Guard Step Rest IH];[constructor|].
+  econstructor;[|exact Step|exact IH]. destruct x as [cmd K s| |];try exact Guard.
+  destruct Guard as [Local Clean]. split;[|exact Clean].
+  destruct cmd;try exact Local. unfold local_step,permitted,reserved_call in Local |- *.
+  match type of Local with context [table_member ?j] =>
+    destruct (table_member j);[exfalso;exact Local|destruct (gives_table j);exact I] end.
+Qed.
+
 
 Abbreviation client_command := (@client_command_in ClientOnly).
 Abbreviation client_trace := (@client_trace_in ClientOnly).
