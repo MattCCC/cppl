@@ -21,4 +21,5 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.first_factor_tables
   NativeUnrTableCacheMiss.first_variable
   NativeUnrTableCacheMiss.initial_variables
+  NativeUnrTableCacheMiss.value_frame_moved
   NativeUnrTableCacheMiss.polynomial_result.

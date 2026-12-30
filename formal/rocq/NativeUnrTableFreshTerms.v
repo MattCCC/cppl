@@ -453,7 +453,7 @@ From CppL Require Import NativeUnrTableBuildPrefix NativeUnrTableBuildPrefixKey 
   NativeUnrTablePathFind NativeUnrTablePathBorrow NativeUnrTablePathProduct NativeUnrTablePathConvertText.
 From CppL Require NativeUnrTablePathValue NativeKernelLinear NativeKernelLinearValues Normalize Linear.
 
-Definition factor_site_with (carry : nat -> NativeCxxLogic.heap -> Prop) i init (es : list event) a tick k K ty w sign parts :=
+Definition factor_site_with (carry : nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) i init (es : list event) a tick k K ty w sign parts :=
   factor_declaration i init es K /\
   exists pre x armed site tau own h M d term n f key F cf ms v ds limits G t,
     let poly := ((parts,cf)::ms,v) in let L := expression_cells M d w sign poly 0 [] 0 in
@@ -467,15 +467,15 @@ Definition factor_site_with (carry : nat -> NativeCxxLogic.heap -> Prop) i init 
     K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
     a < d /\ key < d /\ NativeCxxLogic.below d M /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
-    fetch M ty = Some (type_value w sign) /\ forall cl, carry f (update a cl M).
+    fetch M ty = Some (type_value w sign) /\ forall cl, carry n F f (update a cl M).
 
-Definition factor_site := factor_site_with (fun _ _ => True).
+Definition factor_site := factor_site_with (fun _ _ _ _ => True).
 
 From CppL Require NativeKernelTrees.
 Definition normalized_slot (f : nat) M :=
   exists t, NativeKernelTrees.term_fits t /\ fetch M (at_cell f) = Some (norm_value t).
 
-Definition normalized_site := factor_site_with normalized_slot.
+Definition normalized_site := factor_site_with (fun _ _ => normalized_slot).
 
 Lemma normalized_slot_kept : forall M a f ds limits G r St t,
   NativeKernelLinear.builder_at M a ds limits G r St ->

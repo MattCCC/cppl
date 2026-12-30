@@ -813,8 +813,25 @@ Definition factor_at_with (carry : nat -> (rv -> command) -> list NativeUnrMachi
       factor_frame a M n f w s parts r ty k K /\ carry n k K ty w s parts) /\
     reads_from i init a (List.length prefix).
 Definition factor_at := factor_at_with (fun _ _ _ _ _ _ _ => True).
+From CppL Require NativeUnrTableBuildCacheRestore NativeKernelLinearMembers.
+
+Lemma value_frame_moved : forall a n F M U,
+  value_frame a n F M -> NativeKernelLinearMembers.moved a M U -> value_frame a n F U.
+Proof.
+  intros * (f & w & s & t & k & J & L & Low & Later & -> & ->) Move.
+  destruct (NativeUnrTableBuildCacheRestore.caller_cell _ _ _ _ _ _ _ _ Low Later Move)
+    as (P & -> & _).
+  exists f,w,s,t,k,J,P. exact (conj Low (conj Later (conj eq_refl eq_refl))).
+Qed.
+
+Definition framed_slot a n F f U :=
+  NativeUnrTableFreshTerms.normalized_slot f U /\ value_frame a n F U.
+
+Definition framed_site i init es a :=
+  NativeUnrTableFreshTerms.factor_site_with (framed_slot a) i init es a.
+
 Definition factor_request i init es z a := exists suffix,
-  factor_at_with (NativeUnrTableFreshTerms.normalized_site i init es a) i init es z a suffix.
+  factor_at_with (framed_site i init es a) i init es z a suffix.
 Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   miss_at i init es z a own ret K N size ty r St since ->
@@ -991,7 +1008,9 @@ Proof.
                split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
                split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
                split;[exact Key|]. split;[exact Ty|].
-               exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid)). }
+               intro cl. split.
+               + exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid) cl).
+               + exact (value_frame_moved _ _ _ _ _ Frame (ex_intro _ cl eq_refl)). }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here

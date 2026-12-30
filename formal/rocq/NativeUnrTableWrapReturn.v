@@ -492,7 +492,8 @@ Qed.
 From CppL Require Import NativeUnrTableScaleInvocation.
 From CppL Require NativeUnrTablePathCoverage.
 
-Definition wrap_exit i init es z state a own M n term ty f key d F w s poly amount :=
+Definition wrap_exit_with (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop)
+    i init es z state a own M n term ty f key d F w s poly amount :=
   let x := Linear.centered w (snd poly) in
   (exists clock, prior_tree i init es clock) \/
   exists N, NativeKernelLinearMembers.moved a M N /\
@@ -503,7 +504,9 @@ Definition wrap_exit i init es z state a own M n term ty f key d F w s poly amou
       past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State N b) r) \/
      exists gen ix, 0 < ix /\ fits_index ix /\
        after_save_at gen i init es z a state own N term ty n f key d F w s poly
-         [(0,amount);(ix,neg_mod w)] x).
+         [(0,amount);(ix,neg_mod w)] x /\ finish N [(0,amount);(ix,neg_mod w)] x).
+
+Definition wrap_exit := wrap_exit_with (fun _ _ _ => True).
 
 Lemma save_wrapped : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -569,7 +572,7 @@ Proof.
     ys x pre data suffix out tau h m rho held mem cmd J End Path Low Typed InputN Cut Beg Tail At Source)
     as [Done|Later];[now left|].
   right;right. exists N. split;[apply NativeKernelLinearMembers.moved_step;now exists cl|].
-  right. exists g,ix. exact (conj Index (conj Valid Later)).
+  right. exists g,ix. exact (conj Index (conj Valid (conj Later I))).
 Qed.
 
 Lemma exit_from_bound : forall i init es z a,
@@ -748,7 +751,8 @@ Definition registered_cache i init es z a state own U n term ty f key d F w s po
   wrap_request_by room i init es z a own U n term ty f key d F w s poly amount /\
   wrap_received_by room i init es z a own U n term ty f key d F w s poly amount /\
   fits_wide amount /\ wrap_scan_by room i init es z a own U n term ty f key d F w s poly amount /\
-  wrap_exit i init es z state a own U n term ty f key d F w s poly amount.
+  wrap_exit_with (fun N ys x => cache_write i init es z state a \/ caller_read i init es z a own n F N ys x)
+    i init es z state a own U n term ty f key d F w s poly amount.
 
 Lemma selection_registered : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -756,21 +760,21 @@ Lemma selection_registered : forall i init es z a,
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
   forall tau own k K ty q n f idx b sf cv result yes no w s parts M T,
-  NativeUnrTableFreshTerms.normalized_site i init es a n k K ty w s parts ->
+  framed_site i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   cache_selection_with i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Selection.
-  pose (access := fun d j addr U => save_input a d j U w s /\ registered_factor a U /\
-     NativeUnrTableFreshTerms.normalized_slot addr U).
+  pose (access := fun count F d j addr U => save_input a d j U w s /\ registered_factor a U /\
+     framed_slot a count F addr U).
   destruct (selected_from _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
-    yes no w s parts M T rho held mem op J End (proj1 Site) NativeUnrTableFreshTerms.normalized_slot access
-    (or_intror (conj Site (fun _ _ _ _ Saved Reg Norm => conj Saved (conj Reg Norm)))) Selection)
+    yes no w s parts M T rho held mem op J End (proj1 Site) (framed_slot a) access
+    (or_intror (conj Site (fun _ _ _ _ _ _ Saved Reg Norm => conj Saved (conj Reg Norm)))) Selection)
     as [Done|Later];[now left|].
   refine (written_centered i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (registered_cache i init es z a (src held mem)) (fun _ _ _ _ H => proj1 H) _ Later).
-  intros U count term addr key d F poly amount (Input & Reg & Norm) Low Other Read Valid Width Wide [cf Centered] Item.
+    rho held mem op J End Path access (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ H => proj1 H) _ Later).
+  intros U count term addr key d F poly amount (Input & Reg & Norm & Frame) Low Other Read Valid Width Wide [cf Centered] Item.
   pose proof (proj1 (proj2 Input)) as Small.
   destruct (wrap_in_run i init es z Ready Ow Fit Earlier Prior a own U count term ty addr key d F w s
     poly amount rho held mem op J End Low Small Read Valid Width Wide Reg Item)
@@ -785,7 +789,15 @@ Proof.
   subst amount.
   destruct (scan_exit _ _ _ _ _ Ready Ow Fit Earlier Prior own U count term ty addr key d F w s poly cf
     rho held mem op J End Path Low Other Read Input Scan) as [Now|Exit];[now left|].
-  right. exact (conj (conj Item After) (conj Write (conj Bound (conj Wide (conj Scan Exit))))).
+  right. split;[exact (conj Item After)|]. split;[exact Write|]. split;[exact Bound|].
+  split;[exact Wide|]. split;[exact Scan|].
+  destruct Exit as [Pending|(N & Moved & [Error|(gen & ix & Index & ValidIndex & Saved & _)])].
+  - now left.
+  - right. exists N. split;[exact Moved|now left].
+  - right. exists N. split;[exact Moved|]. right. exists gen,ix.
+    split;[exact Index|]. split;[exact ValidIndex|]. split;[exact Saved|].
+    exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
+      (value_frame_moved _ _ _ _ _ Frame Moved) Saved).
 Qed.
 
 Definition after_wrap_registration i init es z state a :=

@@ -312,7 +312,7 @@ Lemma registered_state : forall i init es,
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
-    save_input a d key U w s /\ registered_factor a U /\ carry f U.
+    save_input a d key U w s /\ registered_factor a U /\ carry n F f U.
 Proof.
   intros * Ready Ow Fit Earlier. intros *
     [_ (pre & x & armed & site & sigma & own & h & M & d & term & n & f & key & F & cf & ms & v &
