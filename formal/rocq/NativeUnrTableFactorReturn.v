@@ -715,13 +715,12 @@ Proof.
       (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get) eq_refl).
 Qed.
 
-Definition factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
+Definition factor_charge (failure : Prop) i init es z own M n a term ty f key d F w s poly b cf route
     (finish : (nat -> nat) -> nat -> Prop) :=
   let env := prepared_env a term ty n f key in let K := Automatic b :: expression_stack d F in
   let L := factor_cells M d w s poly 0 [] b 0 in let amount := operand_amount route w cf in
   let next := after_factor (after_operand env (prepared_exit n) d w route) in
-  (exists tau c e, NativeCxxLogic.only_allocation e /\
-     past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M c) (Thrown e)) \/
+  failure \/
   (prior_tree i init es d /\ previous_write i init es) \/
   exists tau c prefix y suffix out saved,
     let reply := coefficient_result (actual i) (State L c) (S d) 0 amount in
@@ -733,6 +732,10 @@ Definition factor_paid_with i init es z own M n a term ty f key d F w s poly b c
     (forall rs, fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rs) ->
       indexed_source i init (List.length es) (fst (fst y)) (fst reply) (terms (S d)) T_terms rs) /\
     finish tau c.
+Definition factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route :=
+  factor_charge (exists tau c e, NativeCxxLogic.only_allocation e /\
+    past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M c) (Thrown e))
+    i init es z own M n a term ty f key d F w s poly b cf route.
 Definition factor_paid i init es z own M n a term ty f key d F w s poly b cf route :=
   factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
     (fun tau c => fits_wide (snd poly) ->

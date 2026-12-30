@@ -781,7 +781,7 @@ Lemma selection_registered : forall i init es z a,
   framed_site i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_by (single_caller i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_selection_at (raised_to_caller i init es z a) (single_caller i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Selection.
   pose (access := fun count F d j addr U => save_input a d j U w s /\ registered_factor a U /\
@@ -790,9 +790,11 @@ Proof.
     yes no w s parts M T rho held mem op J End (proj1 Site) (framed_slot a) access
     (or_intror (conj Site (fun _ _ _ _ _ _ Saved Reg Norm => conj Saved (conj Reg Norm)))) Selection)
     as [Done|Later];[now left|].
-  refine (written_centered i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (single_caller i init es z (src held mem) a)
-    (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ H => proj1 H) _ _ Later).
+  refine (written_centered_at i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
+    rho held mem op J End Path access (raised_to_caller i init es z a) (single_caller i init es z (src held mem) a)
+    (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
+  { intros count F d j addr U (Input & _ & _ & Frame).
+    exact (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input). }
   { intros picks U count term addr key d F poly route clock amount (Input & _ & _ & Frame) Save.
     exact (single_to_caller i init es z (src held mem) a picks own U count term ty addr key d F w s poly route
       clock amount (at_host i rho held mem op J) End Frame Input Save). }
@@ -826,4 +828,4 @@ Proof.
 Qed.
 
 Definition after_wrap_registration i init es z state a :=
-  registration_result (cache_selection_by (single_caller i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
+  registration_result (cache_selection_at (raised_to_caller i init es z a) (single_caller i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.

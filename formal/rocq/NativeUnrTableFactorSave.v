@@ -1110,7 +1110,25 @@ Proof.
     + exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Exit).
 Qed.
 
-Definition cache_payment_by (finish : (nat -> bool) -> NativeCxxLogic.heap -> nat ->
+Definition raised_to_caller i init es z a own M n F :=
+  exists tau c err, NativeCxxLogic.only_allocation err /\
+    past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M c) (Thrown err) /\
+    value_released i init es z a own n F M tau M c (Thrown err).
+
+Lemma release_scalar : forall i init es z a own M n F d key w s dest,
+  calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s ->
+  scalar_raised i init es z own M n F -> raised_to_caller i init es z a own M n F.
+Proof.
+  intros * End Frame (_ & _ & ds & limits & G & St & t & Builder & _) (tau & c & err & Kind & Past).
+  exists tau,c,err. split;[exact Kind|]. split;[exact Past|].
+  exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame
+    (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder)
+    (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder) Past).
+Qed.
+
+Definition cache_payment_at (escape : (nat -> bool) -> NativeCxxLogic.heap -> nat ->
+    list NativeUnrMachine.frame -> Prop)
+    (finish : (nat -> bool) -> NativeCxxLogic.heap -> nat ->
     list NativeUnrMachine.frame -> nat -> Normalize.poly -> option (list place) -> nat -> Z -> Prop)
     i init es z state a
     (wrap : (nat -> bool) -> NativeCxxLogic.heap -> nat -> place -> place -> nat -> nat -> nat ->
@@ -1118,22 +1136,24 @@ Definition cache_payment_by (finish : (nat -> bool) -> NativeCxxLogic.heap -> na
     tau own U n term ty f key d F w s poly b cf route :=
   let ret := fun v => prepared_exit n (CReturn v) in
     (save_input a d key U w s /\
-     factor_paid_with i init es z own U n a term ty f key d F w s poly b cf route
+     factor_charge (escape own U n F) i init es z own U n a term ty f key d F w s poly b cf route
        (fun picks clock => let amount := operand_amount route w cf in
           coefficient_exit i init es z picks own U n a term ty f key d F w s poly route clock amount /\
           cache_exit i init es z state picks own U n a term ty f key d F w s poly route clock amount /\
           finish own U n F w poly route clock amount /\
           (route = Some [] -> w <> 0 -> serve (actual i) clock 0 term_need = None ->
-           scalar_raised i init es z own U n F \/ wrap own U n term ty f key d F w s poly amount)) \/
+           escape own U n F \/ wrap own U n term ty f key d F w s poly amount)) \/
      (exists err, NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
      exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
 
+Definition cache_payment_by finish i init es z :=
+  cache_payment_at (scalar_raised i init es z) finish i init es z.
 Definition cache_payment_with := cache_payment_by (fun _ _ _ _ _ _ _ _ _ => True).
 Definition cache_payment i init es z state a :=
   cache_payment_with i init es z state a (wrap_item i init es z a).
 
-Definition cache_selection_by finish i init es z state a wrap tau own k K ty w s parts :=
+Definition cache_selection_at escape finish i init es z state a wrap tau own k K ty w s parts :=
   branch w s parts <> Direct \/
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -1142,11 +1162,78 @@ Definition cache_selection_by finish i init es z state a wrap tau own k K ty w s
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    cache_payment_by finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route.
+    cache_payment_at escape finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route.
 
+Definition cache_selection_by finish i init es z :=
+  cache_selection_at (scalar_raised i init es z) finish i init es z.
 Definition cache_selection_with := cache_selection_by (fun _ _ _ _ _ _ _ _ _ => True).
 Definition cache_selection i init es z state a :=
   cache_selection_with i init es z state a (wrap_item i init es z a).
+
+Lemma written_centered_at : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall tau own k K ty w s parts rho held mem op J,
+  calling (snd z) = Some (at_host i rho held mem op J) -> declaration_path i init es z (src held mem) a ->
+  forall (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) escape finish wrap,
+  (forall n F d j f U, access n F d j f U -> save_input a d j U w s) ->
+  (forall n F d j f U, access n F d j f U -> scalar_raised i init es z own U n F -> escape own U n F) ->
+  (forall picks U n term f key d F poly route clock amount, access n F d key f U ->
+     cache_exit i init es z (src held mem) picks own U n a term ty f key d F w s poly route clock amount ->
+     finish own U n F w poly route clock amount) ->
+  (forall U n term f key d F poly amount, access n F d key f U -> a < d -> root ty <> a ->
+     fetch U ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
+     fits_wide amount -> (exists cf, amount = Linear.centered w cf) ->
+     wrap_item i init es z a own U n term ty f key d F w s poly amount ->
+     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+       wrap own U n term ty f key d F w s poly amount) ->
+  selection_with access i init es z a tau own k K ty w s parts ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  cache_selection_at escape finish i init es z (src held mem) a wrap tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path access escape finish wrap InputOf Release Complete Resume
+    [Other|(term & n & f & key & d & M & cf & ms & v & F & U & b &
+    Stack & Callback & Low & Away & Typed & Valid & Poly & Move & Done)].
+  { right. now left. }
+  set (poly := ((parts,cf)::ms,v)) in *.
+  set (route := first_route poly d) in *.
+  enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+    cache_payment_at escape finish i init es z (src held mem) a wrap tau own U n term ty f key d F w s poly b cf route).
+  { destruct Later as [Now|After];[now left|right;right].
+    exists term,n,f,key,d,M,cf,ms,v,F,U,b.
+    exact (conj Stack (conj Callback (conj Low (conj Away (conj Typed (conj Valid (conj Poly (conj Move After)))))))). }
+  destruct Done as [[Grant [Early|[Debt|(
+    picks & clock & prefix & last & suffix & out & saved & Cut & Start & Rem & Here & At & Wide & Below & Origin & Exit)]]]|Rest].
+  - right. left. split;[exact (InputOf _ _ _ _ _ _ Grant)|left;exact (Release _ _ _ _ _ _ Grant Early)].
+  - right. left. split;[exact (InputOf _ _ _ _ _ _ Grant)|right;now left].
+  - pose proof (InputOf _ _ _ _ _ _ Grant) as Input.
+    assert (Read : fetch U ty = Some (type_value w s)).
+    { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Typed. }
+    destruct (exit_in_run i init es z a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
+      (operand_amount route w cf) rho held mem op J End Path Low Read Input Exit) as [Now|Next];[now left|].
+    destruct (finite_in_run _ _ _ _ a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
+      (operand_amount route w cf) rho held mem op J End Read Input Valid
+      (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly))) Exit)
+      as [Now|Finite];[now left|].
+    set (amount := operand_amount route w cf) in *.
+    enough (Current : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+      (route = Some [] -> w <> 0 -> serve (actual i) clock 0 term_need = None ->
+       escape own U n F \/ wrap own U n term ty f key d F w s poly amount)).
+    { destruct Current as [Now|ReadyAt];[now left|].
+      right. left. split;[exact Input|right;right].
+      exists picks,clock,prefix,last,suffix,out,saved.
+      split;[exact Cut|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|]. split;[exact At|].
+      split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|]. split;[exact Exit|]. split;[exact Next|].
+      exact (conj (Complete _ _ _ _ _ _ _ _ _ _ _ _ Grant Next) ReadyAt). }
+    destruct route as [[|p ps]|];try solve [right;discriminate].
+    destruct (Nat.eq_dec w 0) as [Zero|Width];[right;intros _ Bad;contradiction|].
+    destruct (serve (actual i) clock 0 term_need);[right;intros _ _ Bad;discriminate|].
+    destruct (Finite eq_refl Width eq_refl) as [Raised|Item].
+    { right. intros. left. exact (Release _ _ _ _ _ _ Grant Raised). }
+    destruct (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide (ex_intro _ cf eq_refl) Item)
+      as [Now|After];[now left|right;intros;now right].
+  - right. now right.
+Qed.
 
 Lemma written_centered : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -1168,48 +1255,9 @@ Lemma written_centered : forall i init es z a,
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   cache_selection_by finish i init es z (src held mem) a wrap tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path access finish wrap InputOf Complete Resume
-    [Other|(term & n & f & key & d & M & cf & ms & v & F & U & b &
-    Stack & Callback & Low & Away & Typed & Valid & Poly & Move & Done)].
-  { right. now left. }
-  set (poly := ((parts,cf)::ms,v)) in *.
-  set (route := first_route poly d) in *.
-  enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-    cache_payment_by finish i init es z (src held mem) a wrap tau own U n term ty f key d F w s poly b cf route).
-  { destruct Later as [Now|After];[now left|right;right].
-    exists term,n,f,key,d,M,cf,ms,v,F,U,b.
-    exact (conj Stack (conj Callback (conj Low (conj Away (conj Typed (conj Valid (conj Poly (conj Move After)))))))). }
-  destruct Done as [[Grant [Early|[Debt|(
-    picks & clock & prefix & last & suffix & out & saved & Cut & Start & Rem & Here & At & Wide & Below & Origin & Exit)]]]|Rest].
-  - right. left. split;[exact (InputOf _ _ _ _ _ _ Grant)|now left].
-  - right. left. split;[exact (InputOf _ _ _ _ _ _ Grant)|right;now left].
-  - pose proof (InputOf _ _ _ _ _ _ Grant) as Input.
-    assert (Read : fetch U ty = Some (type_value w s)).
-    { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Typed. }
-    destruct (exit_in_run i init es z a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
-      (operand_amount route w cf) rho held mem op J End Path Low Read Input Exit) as [Now|Next];[now left|].
-    destruct (finite_in_run _ _ _ _ a Ready Ow Fit Earlier Prior picks own U term ty n f key d F w s poly route clock
-      (operand_amount route w cf) rho held mem op J End Read Input Valid
-      (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly))) Exit)
-      as [Now|Finite];[now left|].
-    set (amount := operand_amount route w cf) in *.
-    enough (Current : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-      (route = Some [] -> w <> 0 -> serve (actual i) clock 0 term_need = None ->
-       scalar_raised i init es z own U n F \/ wrap own U n term ty f key d F w s poly amount)).
-    { destruct Current as [Now|ReadyAt];[now left|].
-      right. left. split;[exact Input|right;right].
-      exists picks,clock,prefix,last,suffix,out,saved.
-      split;[exact Cut|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|]. split;[exact At|].
-      split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|]. split;[exact Exit|]. split;[exact Next|].
-      exact (conj (Complete _ _ _ _ _ _ _ _ _ _ _ _ Grant Next) ReadyAt). }
-    destruct route as [[|p ps]|];try solve [right;discriminate].
-    destruct (Nat.eq_dec w 0) as [Zero|Width];[right;intros _ Bad;contradiction|].
-    destruct (serve (actual i) clock 0 term_need);[right;intros _ _ Bad;discriminate|].
-    destruct (Finite eq_refl Width eq_refl) as [Raised|Item].
-    { right. intros. now left. }
-    destruct (Resume U n term f key d F poly amount Grant Low Away Read Valid Width Wide (ex_intro _ cf eq_refl) Item)
-      as [Now|After];[now left|right;intros;now right].
-  - right. now right.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path access finish wrap Input.
+  exact (written_centered_at _ _ _ _ _ Ready Ow Fit Earlier Prior tau own k K ty w s parts rho held mem op J
+    End Path access (scalar_raised i init es z) finish wrap Input (fun _ _ _ _ _ _ _ Raise => Raise)).
 Qed.
 
 Lemma written_with : forall i init es z a,
