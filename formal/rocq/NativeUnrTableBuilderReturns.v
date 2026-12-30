@@ -762,6 +762,7 @@ Proof.
     + exact (proj1 (proj2 Change)).
 Qed.
 
+From CppL Require Import NativeUnrTableSingleReturn.
 Definition after_registration i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
     let J := Automatic idx :: Automatic f :: division_stack n k K in
@@ -802,7 +803,11 @@ Definition after_registration i init es z a :=
       client_at i back returned /\ S b <= d /\
       NativeUnrTableRegistrationFlow.recorded a f Leaf (enc_typed w sign u) 0 M' L /\
       match answer with
-      | Normal _ => fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)])
+      | Normal _ => fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)]) /\
+          (pending_expression i init es z \/
+           past_single i init es z a idx tau own J
+             (with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
+               variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d) L d)
       | Thrown _ => L = M'
       end).
 
@@ -840,13 +845,7 @@ Proof.
     assert (Read : reads_from i init a (List.length (prefix ++ trail))).
     { rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start (ex_intro _ out eq_refl) Way Reads). }
     destruct rest as [|e rest].
-    2: { right. right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
-           fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.
-         split;[now rewrite Cut,Parts,app_assoc|]. split;[exact Reach|]. split;[exact Remaining|].
-         split;[exact Live|]. split;[exact Branch|]. split;[exact Put|].
-         split;[exact Low|]. split;[lia|]. split;[exact Bound|]. split;[exact Valid|].
-         split;[exact Builder|]. split;[exact Get|]. split;[exact Index|].
-         split;[exact Vars|]. split;[exact Read|].
+    2: {
          set (arg := borrowed ty q).
          set (cv := conversion_branch test ok bad).
          set (body := SSeq (division_selection cv result yes no) SSkip).
@@ -863,7 +862,38 @@ Proof.
            Length Reach eq_refl Remaining End Live Valid Builder Get Index Vars
            (coefficient_immediate a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
              ty q variable_kind None body cont (index_exit Return n) (at_cell loc))) as Written.
-         exact Written. }
+         destruct Written as (fs & y & post & out1 & tau1 & saved & T & d & answer &
+           Back & Steps & Post & ReturnAt & Save & EndAt & Time & Update & Changed).
+         set (next := with_bound a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
+           ty q variable_kind None body cont (index_exit Return n) (at_cell loc) d).
+         assert (Next : row_origin i init (List.length es) (fst r) cmd s \/
+           match answer with
+           | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d
+           | Thrown _ => T = L
+           end).
+         { destruct answer as [v|err];[|right;exact Changed].
+           refine (single_in_run i init es z a (S c) Ready Ow Fit Earlier Prior
+             ((prefix ++ trail) ++ fs) y post out1 tau1 held saved F T d
+             (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q variable_kind None body cont
+             (index_exit Return n) (at_cell loc) r b site u tau cmd K own h _
+             (routed_join _ _ _ _ _ Reach Steps) ReturnAt Post EndAt _ _ _ Eq End).
+           - now rewrite Cut,Parts,Back,!app_assoc.
+           - lia.
+           - lia.
+           - exact (kept_index _ _ _ _ _ w sign key fields (S loc) Update
+               (running_below _ _ _ _ _ _ _ _ Live) Builder Get Index Low ltac:(lia)). }
+         destruct Next as [Done|Later];[now left|].
+         right. right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
+           fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.
+         split;[now rewrite Cut,Parts,app_assoc|]. split;[exact Reach|]. split;[exact Remaining|].
+         split;[exact Live|]. split;[exact Branch|]. split;[exact Put|].
+         split;[exact Low|]. split;[lia|]. split;[exact Bound|]. split;[exact Valid|].
+         split;[exact Builder|]. split;[exact Get|]. split;[exact Index|].
+         split;[exact Vars|]. split;[exact Read|].
+         exists fs,y,post,out1,tau1,saved,T,d,answer.
+         split;[exact Back|]. split;[exact Steps|]. split;[exact Post|]. split;[exact ReturnAt|].
+         split;[exact Save|]. split;[exact EndAt|]. split;[exact Time|]. split;[exact Update|].
+         destruct answer;[exact (conj Changed Later)|exact Changed]. }
     rewrite app_nil_r in Parts. rewrite Parts in Cut. rewrite <- Cut in Read.
     assert (Seen : forall x, runs x [] z -> calling (snd x) = Some p).
     { intros x Run. inversion Run;subst;exact End. }

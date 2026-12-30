@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableSingleReturn.
+Print Assumptions NativeUnrTableSingleReturn.single_ready
+  NativeUnrTableSingleReturn.single_in_run
+  NativeUnrTableSingleReturn.kept_index.
