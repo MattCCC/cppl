@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableCopiedRows.before_copy
   NativeUnrTableCopiedRows.cleanup_walk
   NativeUnrTableCopiedRows.copied_rows
   NativeUnrTableCopiedRows.moved_rows
+  NativeUnrTableCopiedRows.pending_prefix
   NativeUnrTableCopiedRows.pending_loan
   NativeUnrTableCopiedRows.client_map_frame
   NativeUnrTableCopiedRows.project_read

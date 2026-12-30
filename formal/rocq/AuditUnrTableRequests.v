@@ -8,4 +8,10 @@ Print Assumptions NativeUnrTableRequests.text_ending
   NativeUnrTableRequests.read_flags
   NativeUnrTableRequests.same_reader
   NativeUnrTableRequests.classify_request
+  NativeUnrTableRequests.payment_at_next
+  NativeUnrTableRequests.loan_due
+  NativeUnrTableRequests.due_walk
+  NativeUnrTableRequests.payment_in_run
+  NativeUnrTableRequests.from_subscript
+  NativeUnrTableRequests.first_or_unpaid_table
   NativeUnrTableRequests.first_or_changed_table.

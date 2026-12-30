@@ -351,14 +351,15 @@ Qed.
 
 (* The next unrecorded write terminates the loan. Before then the
    actual client can only run the passive part of its guarded trace. *)
-Lemma pending_loan : forall x es z, runs x es z ->
+Lemma pending_prefix : forall x es z, runs x es z ->
   forall s p, snd x = (A.outside true s p,0) -> NativeUnrTableLoanGuard.guarded p ->
   (forall l v, ~ In (ChangeCell false l v) es) ->
-  exists q, snd z = (A.outside true s q,0) /\ NativeUnrTableLoanGuard.guarded q /\ fst (fst z) = fst (fst x).
+  exists q, snd z = (A.outside true s q,0) /\ NativeUnrTableLoanGuard.guarded q /\ fst (fst z) = fst (fst x) /\
+    walk B.point event non_table_step p es q.
 Proof.
   intros x es z Run. induction Run as [x|[r a] e [t w] fs z Step Tail IH];
     intros s p Here Safe No.
-  - exists p. exact (conj Here (conj Safe eq_refl)).
+  - exists p. split;[exact Here|]. split;[exact Safe|]. split;constructor.
   - cbn [snd] in Here. subst a. pose proof Safe as (es & l & v & last & Path & Idle).
     inversion Path as [|p0 j mid rest h One Steps];subst.
     { destruct es;discriminate. }
@@ -374,9 +375,12 @@ Proof.
       injection Next as <- _. exfalso. apply (No d value). now left. }
     assert (At : snd (t,w) = (A.outside true s mid,0)).
     { destruct j;try contradiction;injection Next as _ <-;reflexivity. }
-    destruct (IH s mid At More) as (q & Eq & Remain & Kept).
+    destruct (IH s mid At More) as (q & Eq & Remain & Kept & After).
     { intros d value Hit. apply (No d value). now right. }
-    exists q. split;[exact Eq|]. split;[exact Remain|]. rewrite Kept.
+    exists q. split;[exact Eq|]. split;[exact Remain|]. split.
+    2: { assert (EqStep : e = j) by (destruct j;try contradiction;injection Next as -> _;reflexivity).
+         subst e. econstructor;eassumption. }
+    rewrite Kept.
     assert (IdleStep : NativeUnrTableLoanGuard.passive e).
     { destruct j;try contradiction;injection Next as <- _;exact Quiet. }
     destruct (passive_client _ _ p _ _ _ Step IdleStep) as [Prep Still].
@@ -384,6 +388,16 @@ Proof.
     destruct (P.stepP _) as [[ev a]|];[|discriminate]. injection Step as -> <- Eq'.
     cbn [snd] in At. subst w. subst a. cbn [fst commit A.outside A.active].
     destruct e;try contradiction;exact Still.
+Qed.
+
+Lemma pending_loan : forall x es z, runs x es z ->
+  forall s p, snd x = (A.outside true s p,0) -> NativeUnrTableLoanGuard.guarded p ->
+  (forall l v, ~ In (ChangeCell false l v) es) ->
+  exists q, snd z = (A.outside true s q,0) /\ NativeUnrTableLoanGuard.guarded q /\ fst (fst z) = fst (fst x).
+Proof.
+  intros * Run s p At Guard No.
+  destruct (pending_prefix _ _ _ Run _ _ At Guard No) as (q & Eq & Remain & Kept & _).
+  exists q. exact (conj Eq (conj Remain Kept)).
 Qed.
 
 Lemma client_map_frame : empty_at_launch ->

@@ -23,4 +23,5 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.ready_client
   NativeUnrTableSorted.facts_at_request
   NativeUnrTableSorted.sum_origin
+  NativeUnrTableSorted.source_table_induction
   NativeUnrTableSorted.source_table_refined.

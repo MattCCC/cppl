@@ -721,23 +721,34 @@ Definition source_requests :=
   first_with (fun i init n R cmd s => requests_rows i init n R cmd s ->
     row_origin i init n R cmd s \/ sum_caller i init n R cmd s \/ after_payment i init n R cmd s).
 
-Theorem source_table_refined : source_requests -> m7 sorted_table.
+Theorem source_table_induction :
+  first_with (fun i init n R cmd s => requests_rows i init n R cmd s ->
+    receivers_before i init n ->
+    row_origin i init n R cmd s \/ sum_caller i init n R cmd s \/ after_payment i init n R cmd s) ->
+  m7 sorted_table.
 Proof.
   intro Sites.
   assert (Ref : m7 host).
   { apply NativeUnrTableCacheTag.table_refined_from_ownership.
     pose proof NativeUnrTableCacheTag.launched_cache as Empty.
     refine (attached_from_cases (fun i init n R cmd s =>
-      row_origin i init n R cmd s \/ sum_caller i init n R cmd s \/ after_payment i init n R cmd s) Empty _ _).
+      receivers_before i init n -> row_origin i init n R cmd s \/ sum_caller i init n R cmd s \/ after_payment i init n R cmd s) Empty _ _).
     - intros i init n Ready Ow Fit Earlier Prior pi tau K R s cmd Past Case.
       refine (receive_row Empty _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ Past _).
-      destruct Case as [Known|[Live|Paid]];[exact Known| |].
+      destruct (Case Prior) as [Known|[Live|Paid]];[exact Known| |].
       + exact (sum_origin _ _ _ _ _ _ Ready Ow Fit Earlier Prior Live).
       + exact (payment_origin _ _ _ _ _ _ Ready Ow Fit Earlier Prior Paid).
     - intros i init Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First.
       destruct (request_if_needed i init Ready pi es r b site u tau cmd K own h Run Past View)
         as [Done|Ask].
-      + left;left;now left.
+      + intro Prior. left;left;now left.
       + exact (Sites i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Ask). }
   exact (sorted_from_host Ref).
+Qed.
+
+Theorem source_table_refined : source_requests -> m7 sorted_table.
+Proof.
+  intro Sites. apply source_table_induction.
+  intros i init Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First Ask Prior.
+  exact (Sites i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Ask).
 Qed.

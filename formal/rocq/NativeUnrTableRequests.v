@@ -296,6 +296,173 @@ Proof.
       (List.length es) Lt Start Call Found Path Back At Saved Head Tail Private
       ltac:(rewrite All,!length_app;lia) ltac:(now rewrite End) Read Hit).
 Qed.
+From CppL Require Import NativeUnrTableLoanGuard NativeUnrTableBuilderFrame NativeUnrTableSubtractCalls
+  NativeUnrTableSecured NativeUnrTableStored NativeUnrTableAgreement NativeUnrTableAllocation.
+From CppL Require NativeUnrTableCacheTag.
+
+(* A pending reference must be consumed by the indicated source write
+   before another table can be called. Keep the actual client state. *)
+Definition paid_before i x post z returned :=
+  exists gap r tau own h K k g j value w rest,
+  let dest := referenced_term (receiver returned) g j in
+  let before := at_host i tau own h (Write false dest value k) K in
+  let y := (r,(A.outside true returned before,0)) in
+  post = gap ++ ChangeCell false dest value :: rest /\
+  runs x gap y /\ Forall passive gap /\ stepP y = Some (ChangeCell false dest value,w) /\
+  runs w rest z /\ before_dispatch w rest.
+
+Lemma payment_at_next : forall i x post z returned q dest,
+  runs x post z -> before_dispatch x post -> calling (snd z) = Some dest ->
+  snd x = (A.outside true returned q,0) -> guarded q -> payment_due i returned q ->
+  paid_before i x post z returned.
+Proof.
+  intros * Run Quiet End At Guard
+    (gap & tau & own & h & K & k & g & j & value & last & Path & Idle & Move).
+  assert (Here : exists site, snd (A.active (fst (snd x))) = AtClient site q)
+    by (rewrite At; exists returned;reflexivity).
+  destruct (to_next_call _ _ _ Path _ _ _ _ Run Here End)
+    as ([r v] & tail & -> & Prefix & Suffix & site & Active).
+  destruct (pending_loan _ _ _ Prefix _ _ At Guard)
+    as (back & Where & _).
+  { intros l val InGap. rewrite Forall_forall in Idle. exact (Idle _ InGap). }
+  cbn [snd] in Where. subst v. cbn [fst snd A.active A.outside] in Active.
+  injection Active as <- ->.
+  destruct (non_table_step_exact _ _ _ Move) as [Off Step].
+  destruct (client_match _ _ _ Suffix _ (ex_intro _ returned eq_refl) Off _ End)
+    as (e & w & mid & rest & -> & Take & Rest & _ & Actual).
+  rewrite Step in Actual. injection Actual as <- <-.
+  exists gap,r,tau,own,h,K,k,g,j,value,w,rest.
+  split;[reflexivity|]. split;[exact Prefix|]. split;[exact Idle|].
+  split;[exact Take|]. split;[exact Rest|].
+  refine (before_suffix _ _ _ _ (one_more _ _ _ _ _ Prefix Take) _).
+  rewrite <- app_assoc. exact Quiet.
+Qed.
+
+Lemma loan_due : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall R p returned q, launched_by i init n R p (AtClient returned q) ->
+  is_sub p = true -> delivered true (AtClient returned q) = true ->
+  guarded q /\ payment_due i returned q.
+Proof.
+  intros * Ready Ow Fit Earlier Prior R p returned q
+    (pre & u & v & t & fs & Lt & Run & <- & Call & Found & Text) Sub Flag.
+  pose proof NativeUnrTableCacheTag.launched_cache as Empty.
+  destruct (prior_call (storage_at_launch Empty) _ _ _ Ready Ow Fit Earlier Prior
+    _ _ _ _ Lt Run Call) as (pi & rho & held & mem & stack & id & args & cont & Point & Past & View & Owned & Link).
+  subst p.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src held mem) as [M c] eqn:Source.
+  destruct (space (fst u)) as [D m] eqn:Space.
+  destruct (subscript_due i (fst u) rho held mem stack M c D m
+    (Invoke id args cont) t fs returned q View Space Small Link Sub Found Text Flag)
+    as [[[Addr [Object [Guard _]]] _] Due].
+  exact (conj Guard Due).
+Qed.
+
+Lemma due_walk : forall i returned p fs q,
+  walk B.point event non_table_step p fs q ->
+  payment_due i returned p ->
+  (forall l v, ~ In (ChangeCell false l v) fs) -> payment_due i returned q.
+Proof.
+  intros * Path. induction Path as [p|p e y fs z Step Tail IH];intros Due No.
+  - exact Due.
+  - refine (IH _ (fun l v InTail => No l v (or_intror InTail))).
+    destruct Due as ([|j gap] & tau & own & h & K & k & g & ix & value & last & Run & Idle & MoveAt).
+    + inversion Run;subst. rewrite MoveAt in Step. injection Step as <- _.
+      exfalso. apply (No (referenced_term (receiver returned) g ix) value). now left.
+    + inversion Run as [|? ? mid ? ? One Rest];subst.
+      rewrite One in Step. injection Step as <- <-.
+      inversion Idle;subst. exists gap,tau,own,h,K,k,g,ix,value,last.
+      split;[exact Rest|]. now split.
+Qed.
+
+Theorem payment_in_run : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r returned q post z dest,
+  let x := (r,(A.outside true returned q,0)) in
+  List.length pre <= n -> runs (initial i init) pre x ->
+  runs x post z -> before_dispatch x post -> calling (snd z) = Some dest ->
+  paid_before i x post z returned.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Start Tail Quiet End.
+  destruct (loan_prefix i init n Ready Ow Fit Earlier pre x Len Start)
+    as (R & entry & back & recorded & previous & gap & By & Sub & Flag & Cut & Prefix & At & Saved & Walk & No).
+  destruct (loan_due _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ By Sub Flag) as [Guard Due].
+  destruct (pending_prefix _ _ _ Walk _ _ At Guard No) as (p & Back & Safe & _ & Route).
+  change ((A.outside true returned q,0) = (A.outside true returned p,0)) in Back.
+  injection Back as Eq. subst p.
+  exact (payment_at_next i _ _ _ _ _ _ Tail Quiet End eq_refl Safe (due_walk _ _ _ _ _ Route Due No)).
+Qed.
+
+(* The caller can start at any point with the returned reference,
+   including the instant it receives that reference. The runtime supplies
+   the actual destination, generation, value and intervening client steps. *)
+Definition after_subscript i init n R cmd s :=
+  exists pre r returned q post z b site u tau own h K rs,
+  let p := receiver returned in let x := (r,(A.outside true returned q,0)) in
+  let current := at_host i tau own h cmd K in
+  List.length pre + List.length post <= n /\ runs (initial i init) pre x /\
+  runs x post z /\ before_dispatch x post /\
+  (forall gap l v rest, post = gap ++ ChangeCell false l v :: rest ->
+    Forall passive gap -> existsb (NativeUnrTableBuilder.affects p) rest = false) /\
+  R = fst (fst z) /\ s = src own h /\ snd z = (A.Point (b,AtClient site current) current [] u,0) /\
+  at_table current = true /\ fetch (memory s) p = Some (map_value T_terms rs) /\
+  (observed_receiver s cmd = Some p \/ adjusting s cmd p T_terms rs).
+
+Theorem from_subscript : forall i init n R cmd s,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  after_subscript i init n R cmd s -> after_payment i init n R cmd s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior
+    (pre & r & returned & q & post & z & b & site & u & tau & own & h & K & rs &
+      Len & Run & Tail & Quiet & Clear & -> & -> & End & Table & Got & Use).
+  set (current := at_host i tau own h cmd K) in *.
+  assert (Call : calling (snd z) = Some current).
+  { rewrite End. change ((if at_table current then Some current else None) = Some current). now rewrite Table. }
+  destruct (payment_in_run _ _ _ Ready Ow Fit Earlier Prior pre r returned q post z current ltac:(lia) Run Tail Quiet Call)
+    as (gap & t & rho & held & mem & J & k & g & j & value & w & rest &
+      Parts & Head & Idle & Step & Rest & Private).
+  exists (pre ++ gap),t,returned,rho,held,mem,J,k,g,j,value,w,rest,z,b,site,u,tau,own,h,K,rs.
+  split;[rewrite Parts,length_app in Len;rewrite length_app;cbn [List.length] in Len;lia|].
+  split;[exact (routed_join _ _ _ _ _ Run Head)|]. split;[exact Step|].
+  split;[exact Rest|]. split;[exact Private|]. split;[exact (Clear _ _ _ _ Parts Idle)|].
+  exact (conj eq_refl (conj eq_refl (conj End (conj Got Use)))).
+Qed.
+
+Theorem first_or_unpaid_table :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> (at_table p = true -> needs_caller i init es z cmd s) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+     after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply source_table_induction.
+  intros i init Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First Request.
+  intro Prior.
+  pose proof (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request) as Left.
+  assert (Use : (at_table p = true -> needs_caller i init es (r,(A.Point (b,AtClient site p) p [] u,0)) cmd (src own h)) ->
+    row_origin i init (List.length es) (fst r) cmd (src own h) \/ sum_caller i init (List.length es) (fst r) cmd (src own h) \/
+    after_payment i init (List.length es) (fst r) cmd (src own h)).
+  { intro More. destruct (Left More) as [Known|[Active|[Paid|Due]]].
+    - now left.
+    - right;now left.
+    - right;right;assumption.
+    - right;right. exact (from_subscript _ _ _ _ _ _ Ready (proj1 (proj2 View))
+        (proj1 (proj2 (proj2 View))) Earlier Prior Due). }
+  destruct (at_table p) eqn:Call.
+  - destruct (classify_request _ _ _ _ Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View))) Earlier
+      r b site u tau cmd K own h Run eq_refl Call) as [Read|Remaining].
+    + now left.
+    + exact (Use (fun _ => Remaining)).
+  - apply Use. intro Hit. discriminate Hit.
+Qed.
 
 Theorem first_or_changed_table :
   (forall i init, ready i ->
@@ -310,13 +477,11 @@ Theorem first_or_changed_table :
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/ after_payment i init n (fst r) cmd s) ->
   m7 sorted_table.
 Proof.
-  intro Other. apply source_table_refined.
-  intros i init Ready pi es r b site u tau cmd K own h p d Run Past View Earlier Owned First Request.
-  pose proof (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request) as Left.
-  destruct (at_table p) eqn:Call.
-  - destruct (classify_request _ _ _ _ Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View))) Earlier
-      r b site u tau cmd K own h Run eq_refl Call) as [Read|Remaining].
-    + now left.
-    + exact (Left (fun _ => Remaining)).
-  - apply Left. intro Hit. change (at_table p = true) in Hit. congruence.
+  intro Other. apply first_or_unpaid_table.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Remaining.
+  destruct (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Remaining)
+    as [Known|[Active|Paid]].
+  - now left.
+  - right;now left.
+  - right;right;now left.
 Qed.
