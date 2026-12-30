@@ -53,8 +53,13 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.read_in_run
   NativeUnrTableBuilderReturns.quotient_search
   NativeUnrTableBuilderReturns.quotient_in_context
+  NativeUnrTableBuilderReturns.release_changed_temporary
   NativeUnrTableBuilderReturns.failed_temporary
   NativeUnrTableBuilderReturns.quotient_registered
   NativeUnrTableBuilderReturns.indexed_quotient_in_run
+  NativeUnrTableBuilderReturns.initial_terms_frame
+  NativeUnrTableBuilderReturns.declared_in_prefix
+  NativeUnrTableBuilderReturns.quotient_limits_in_run
+  NativeUnrTableBuilderReturns.limited_quotient_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.

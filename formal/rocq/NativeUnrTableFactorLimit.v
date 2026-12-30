@@ -416,6 +416,58 @@ Proof.
     intros last Retained. exact (Retained p gen ps 0%Z Early Source Framed).
 Qed.
 
+Definition index_limits ix w s stamp cs :=
+  match w with
+  | 0 => fun gen ys => gen = stamp /\ ys = cs
+  | S _ => bounds_written stamp cs [(ix,1%Z)] 0 w s [(ix,(-1)%Z)] 0
+  end.
+
+Lemma index_limits_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall tau own K M f ix p gen ps a index key frame t ty factors kind cur tail cont ret q w s fields
+    rho held mem cmd J,
+  let k := with_bound a index key frame t ty factors kind cur tail cont ret q f in
+  let xs := [(ix,1%Z)] in let L := (f,Cell 1 (enc_expression xs 0)) :: M in
+  let T := Automatic f :: K in let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> a < p -> p < f -> lookup p M = Some (Cell gen (enc_expression ps 0)) ->
+  arranged a L -> fetch L (at_cell a) = Some (VObj C_Builder fields) -> fetch L ty = Some (type_value w s) ->
+  root ty <> a -> Syntax.int_ty_ok w s = true -> fits_index ix ->
+  bound_started i init es z tau own k K M f ix p ps ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists resume stamp H cs,
+    bound_continues a f ty k resume /\ lookup a L = Some (Cell stamp (around H cs)) /\
+    bound_response_kept i init es z a L tau own resume T H (index_limits ix w s stamp cs)
+      (fun last => stored_terms last p ps).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Early Old CellP Layout Model TypeAt Away Valid Index Entry.
+  destruct w as [|w].
+  2: { exact (indexed_limits i init es z Ready Ow Fit Earlier Prior tau own K M f ix p gen ps a index
+         key frame t ty factors kind cur tail cont ret q w s fields rho held mem cmd J
+         End Early Old CellP Layout Model TypeAt Away Valid Index Entry). }
+  destruct s;[|discriminate].
+  destruct Entry as (pre & data & post & out & live & Cut & Beg & Rem & At & Terms & _).
+  set (d := S (S (S f))) in *.
+  destruct (bound_start ClientOnly (actual i) L d a index key frame t ty factors kind cur tail cont ret q f T
+    fields Model) as (resume & Resume & Initial).
+  assert (Text : passage (actual i) [] (Running k T (State L d)) (Running (resume (accepted VUnit)) T (State L d))).
+  { refine (passage_join _ [] _ _ [] _ (recording_cost _ _ _ _ Initial) _).
+    exact (zero_limit (actual i) L d a (at_cell f) ty xs 0 resume T (NativeCxxLogic.fetch_here _ _ _ [] _) TypeAt). }
+  assert (Here : lookup p L = Some (Cell gen (enc_expression ps 0))).
+  { unfold L. now rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. }
+  destruct (follow_terms i init es z Ready Ow Fit Earlier Prior pre data out post tau own live T L d
+    p gen _ ps 0 k _ T L d [] dest Cut Beg Rem End At Here Here Terms Text)
+    as (before & D & after & saved & Split & Start & Tail & Seen & Kept).
+  destruct Layout as (stamp & H & cs & Get).
+  right. exists resume,stamp,H,cs. split;[exact Resume|]. split;[exact Get|].
+  exists L,d,(Normal (accepted VUnit)),before,(D,(A.outside false out
+    (at_host i tau own saved (resume (accepted VUnit)) T),0)),after,out,saved.
+  split;[exact Split|]. split;[exact Start|]. split;[exact Tail|]. split;[reflexivity|].
+  split;[exact Seen|]. split;[now left|]. split;[intros;exact Kept|].
+  exists stamp,cs. split;[symmetry;exact (NativeUnrTableSites.update_same _ _ _ Get)|].
+  intros. now split.
+Qed.
+
 Definition bound_failure i init es z a own n F M :=
   registration_failure i init es z a own n F M \/
   exists tau N clock msg,

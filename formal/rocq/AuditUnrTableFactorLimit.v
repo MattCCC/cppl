@@ -3,6 +3,7 @@ Print Assumptions NativeUnrTableFactorLimit.indexed_scan
   NativeUnrTableFactorLimit.indexed_negation
   NativeUnrTableFactorLimit.indexed_product
   NativeUnrTableFactorLimit.indexed_limits
+  NativeUnrTableFactorLimit.index_limits_in_run
   NativeUnrTableFactorLimit.release_limit
   NativeUnrTableFactorLimit.resume_registered
   NativeUnrTableFactorLimit.scaled_rows_fit
