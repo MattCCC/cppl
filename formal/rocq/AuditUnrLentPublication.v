@@ -1,9 +1,19 @@
-From CppL Require NativeUnrLentGaps NativeUnrLentPublication.
+From CppL Require NativeUnrLentGaps NativeUnrLocation NativeUnrLentPublication.
 Print Assumptions NativeUnrLentGaps.prepare_check
   NativeUnrLentGaps.check_gap_at_caller
   NativeUnrLentGaps.define_gap_at_caller
+  NativeUnrLocation.handed_memory
+  NativeUnrLocation.generation_only
+  NativeUnrLocation.direct_install
+  NativeUnrLocation.define_exit
   NativeUnrLentPublication.publication_admitted
   NativeUnrLentPublication.lent_reference
   NativeUnrLentPublication.check_every_reference
+  NativeUnrLentPublication.reads_value
+  NativeUnrLentPublication.no_rename
+  NativeUnrLentPublication.direct_check
+  NativeUnrLentPublication.check_at_location
+  NativeUnrLentPublication.admitted_after
+  NativeUnrLentPublication.location_then_check
   NativeUnrLentPublication.reference_after_define
   NativeUnrLentPublication.define_then_check.
