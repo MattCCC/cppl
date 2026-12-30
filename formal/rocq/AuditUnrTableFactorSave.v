@@ -30,8 +30,10 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.next_factor_in_run
   NativeUnrTableFactorSave.factor_render
   NativeUnrTableFactorSave.factor_search
+  NativeUnrTableFactorSave.progress_or
   NativeUnrTableFactorSave.progress_from
   NativeUnrTableFactorSave.first_progress
+  NativeUnrTableFactorSave.written_or
   NativeUnrTableFactorSave.written_progress
   NativeUnrTableFactorSave.written_centered_at
   NativeUnrTableFactorSave.written_centered

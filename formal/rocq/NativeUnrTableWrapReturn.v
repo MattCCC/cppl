@@ -53,6 +53,7 @@ From CppL Require NativeUnrSource NativeUnrMarks.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.declared_class.
 From CppL Require Import NativeUnrTableBuildWrapEnd NativeUnrTableBuildWrapInsert NativeUnrTableBuildPush
   NativeUnrTableBuildRecord NativeUnrTablePathWrapTerm NativeUnrTableBuildPrefixExit NativeUnrTableFactorSave.
+From CppL Require Import NativeUnrTableFactorLookup.
 From CppL Require NativeUnrTablePathWrapText.
 Local Abbreviation neg_mod := NativeUnrTablePathWrapText.negative_modulus.
 From CppL Require Import NativeUnrTableBuildWrapBound NativeUnrTableRegistrationBound NativeUnrTablePathSingleton
@@ -781,7 +782,7 @@ Lemma selection_registered : forall i init es z a,
   framed_site i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at (raised_to_caller i init es z a) (key_progress i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_selection_at (raised_to_caller i init es z a) (looked_up_progress i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Selection.
   pose (access := fun poly count F d j addr U =>
@@ -792,18 +793,21 @@ Proof.
     (or_intror (conj Site (fun _ _ _ _ _ _ _ _ _ Saved Reg Norm Step =>
       conj Saved (conj Reg (conj Norm Step))))) Selection)
     as [Done|Later];[now left|].
-  refine (written_progress i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (raised_to_caller i init es z a) (key_progress i init es z (src held mem) a)
+  refine (written_or i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
+    rho held mem op J End Path access (raised_to_caller i init es z a) (looked_up_progress i init es z (src held mem) a)
     (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
   { intros poly count F d j addr U (Input & _ & ((_ & Frame) & _) & _).
     exact (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input). }
   { intros picks U count term addr key d F poly route clock amount
       (Input & _ & ((Norm & Frame) & Read) & Step) Low Away Ty Valid Poly Route Amount Save.
-    refine (progress_from i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
+    refine (progress_or i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
       term ty addr key d F w s poly route clock amount (at_host i rho held mem op J)
-      End Frame Input Norm Low Away Ty Valid Read Route Amount Step _ _ Save).
-    intros ps Next. exact (factor_search i init es z Ready Ow Fit Earlier Prior a own U count F w s poly
-      1 1 [(0,amount)] term ty addr key d ps (S clock) _ End Frame Input Low Away Valid Poly Next). }
+      End Frame Input Norm Low Away Ty Valid Read Route Amount Step _ _ _ Save).
+    intros ps Next. destruct (factor_search i init es z Ready Ow Fit Earlier Prior a own U count F w s poly
+      1 1 [(0,amount)] term ty addr key d ps (S clock) _ End Frame Input Low Away Valid Poly Next)
+      as [Raised|Lookup];[right;right;now left|].
+    exact (lookup_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+      own U count F w s poly 1 1 [(0,amount)] term ty addr key d ps (S clock) Frame Input Low Next Lookup). }
   intros U count term addr key d F poly amount (Input & Reg & ((Norm & Frame) & _) & _)
     Low Other Read Valid Width Wide [cf Centered] Item.
   pose proof (proj1 (proj2 Input)) as Small.
@@ -835,4 +839,4 @@ Proof.
 Qed.
 
 Definition after_wrap_registration i init es z state a :=
-  registration_result (cache_selection_at (raised_to_caller i init es z a) (key_progress i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
+  registration_result (cache_selection_at (raised_to_caller i init es z a) (looked_up_progress i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
