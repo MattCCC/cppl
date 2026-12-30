@@ -1,0 +1,10 @@
+From CppL Require NativeUnrTableFactorSave.
+Print Assumptions NativeUnrTableFactorSave.counted_gap
+  NativeUnrTableFactorSave.values_at_write
+  NativeUnrTableFactorSave.cache_in_run
+  NativeUnrTableFactorSave.current_save
+  NativeUnrTableFactorSave.release_read
+  NativeUnrTableFactorSave.save_in_run
+  NativeUnrTableFactorSave.exit_in_run
+  NativeUnrTableFactorSave.written_selection
+  NativeUnrTableFactorSave.selection_in_cache.

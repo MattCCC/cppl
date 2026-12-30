@@ -760,6 +760,7 @@ Proof.
 Qed.
 From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableFactorReturn.
 Import NativeUnrTableLiteralReturn.
+From CppL Require Import NativeUnrTableFactorSave.
 
 Lemma registration_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -943,7 +944,7 @@ Theorem table_with_expression :
        (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
          (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
            expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
-           (after_literal i init es z a \/ after_operand_registration i init es z a)) \/ reached_impossible i init es z a /\
+           (after_literal i init es z a \/ after_cache_registration i init es z s a)) \/ reached_impossible i init es z a /\
            (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
@@ -970,7 +971,7 @@ Proof.
      Split & Start & At & Tail & Seen & Model)].
   - destruct Hit as (History & ty & Apart & Read & Next).
     assert (Remaining : row_origin i init n (fst r) cmd s \/
-       after_literal i init es z a \/ after_operand_registration i init es z a).
+       after_literal i init es z a \/ after_cache_registration i init es z s a).
     { destruct Next as [Literal|([|j tail] & Find)].
       - destruct (literal_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
           as [Done|Later];[now left|right;now left].
@@ -980,12 +981,8 @@ Proof.
           r b site u tau cmd K own h j tail eq_refl Current Path (NativeUnrTableFreshTerms.factor_site i init es a) Find) as [Done|Miss];[now left|].
         destruct (registration_with i init es z a Ready Ow Fit Earlier Prior
           r b site u tau cmd K own h eq_refl Current Path Call (NativeUnrTableFreshTerms.factor_site i init es a)
-          (selected_cache i init es z a)
-          (fun rho held k J ty q f g idx b' d cv res yes no w sign parts M T Site =>
-             selected_from _ _ _ _ Ready Ow Fit Earlier Prior a rho held k J ty q f g idx b' d cv res
-               yes no w sign parts M T tau own h cmd K Current (proj1 Site)
-               (fun d j U => NativeUnrTableVariableState.save_input a d j U w sign)
-               (or_intror (conj Site (fun _ _ _ Saved => Saved)))) Miss) as [Done|Later];[now left|right;now right]. }
+          (cache_selection i init es z s a)
+          (selection_in_cache i init es z a Ready Ow Fit Earlier Prior tau own h cmd K Current Path) Miss) as [Done|Later];[now left|right;now right]. }
     destruct Remaining as [Done|Later];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
     exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
     exists ty. exact (conj Apart (conj Read Later)).
