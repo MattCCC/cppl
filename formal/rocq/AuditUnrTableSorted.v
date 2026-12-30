@@ -11,4 +11,11 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.origins_at_requests
   NativeUnrTableSorted.requested_table_refined
   NativeUnrTableSorted.declaration_at_request
-  NativeUnrTableSorted.system_at_request.
+  NativeUnrTableSorted.system_at_request
+  NativeUnrTableSorted.system_operand_site
+  NativeUnrTableSorted.system_conversion
+  NativeUnrTableSorted.inside_return
+  NativeUnrTableSorted.span_route
+  NativeUnrTableSorted.current_span
+  NativeUnrTableSorted.ready_client
+  NativeUnrTableSorted.facts_at_request.
