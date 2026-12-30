@@ -80,13 +80,13 @@ Proof.
       (ex_intro _ (route ++ post) (conj All
         (routed_join _ _ _ _ _ Skip Tail)))
       Back Cache Valid Key End Table Path) as [Done|Lookup];[now left|].
-    destruct Lookup as (pre & x & e & rest & EqRun & Run & After & AtLookup & Len0).
+    destruct Lookup as (pre & x & e & rest & EqRun & Run & After & AtLookup & Len0 & _).
     destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
       pre x e rest picks own out F next0 key w sign t L rho held mem cmd J
       ret (Automatic a::K) ((a,cl)::M) (List.length front) (Nat.pred fuel_bound) Linear.empty
       EqRun Run After AtLookup Call Back Cache Valid Key Len0 Prepared) as [Done|(ty & _ & Miss)].
     + rewrite End in Done. now left.
-    + right. split;[left;do 8 eexists;exact Miss|]. intro Quiet.
+    + right. split;[left;do 9 eexists;exact Miss|]. intro Quiet.
       rewrite (Quiet pre x e rest EqRun Run) in AtLookup. discriminate.
   - destruct (to_next_call _ _ _ Walk _ _ _ _ Tail On Call) as (pt & rest & Parts & Head & After & AtBegin).
     assert (At0 : on_client origin entry) by (exists st;now rewrite Here).
@@ -285,6 +285,92 @@ Qed.
 (* The failed polynomial branch has already gone back through this
    invocation's checker. A request still in the miss uses a live,
    initialized Expression. *)
+From CppL Require Import NativeUnrTableRegistrationFlow NativeUnrTableFieldFrame NativeUnrTableCombination
+  NativeUnrTablePathBorrow NativeUnrTablePathFind NativeUnrTablePathRecurse NativeUnrTableSecured.
+From CppL Require NativeUnrTableCacheTag NativeUnrBufferAgreement.
+Local Opaque found_after NativeUnrTableRegistrationInput.division_stack.
+
+Lemma receiver_read : forall R M c D p id arg args k,
+  NativeUnrTableReceivers.linked R M c D (Invoke id (RLoc p :: arg :: args) k) ->
+  exists v, fetch M p = Some v.
+Proof.
+  intros * Link. inversion Link;subst.
+  all: first [match goal with H : map_at _ _ _ (State ?L ?n) ?place |- exists v, fetch ?L ?place = _ =>
+              eexists;exact (map_fetch _ _ _ _ _ H) end
+             |eexists;eassumption].
+Qed.
+
+Lemma no_variable_receipt : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall a R v back, reads_from i init a n ->
+  ~ NativeUnrTableFieldFrame.member_saved i init n (vars a) R v back.
+Proof.
+  intros * Ready Ow Fit Earlier Prior a R v back No
+    (pre & u & node & tau & own & h & K & id & args & k & site & fs & out &
+     Lt & Run & Call & _ & _ & Mut & Target & _).
+  assert (Args : exists val tail, args = RLoc (vars a) :: val :: tail).
+  { destruct Target as [[_ [(j & q & vs & done & _ & Eq & _)|
+        [(key & done & Eq)|(c & addr & idx & done & _ & Eq)]]]|(c & addr & idx & done & _ & Eq)];
+      injection Eq as _ -> _;do 2 eexists;reflexivity. }
+  destruct Args as (val & tail & ->).
+  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
+     _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ Lt Run Call)
+    as (pi & Past & View & _ & Link).
+  destruct (receiver_read _ _ _ _ _ _ _ _ _ Link) as [obj Read].
+  assert (Seen : client_at i (at_host i tau own h (Invoke id (RLoc (vars a)::val::tail) k) K)
+      (tau,Running (Invoke id (RLoc (vars a)::val::tail) k) K (src own h))).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read (running_below _ _ _ _ _ _ _ _ Seen)) as Time.
+  assert (Old : a < NativeUnrTableRouting.clock (u,node)).
+  { destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i init)
+      (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _)
+      (P.first _ _ _ Ow Fit)) as (pi1 & d & _ & Actual & _).
+    destruct (called _ _ Call) as (b & old & p & rs & replies & -> & Table).
+    unfold NativeUnrTableRouting.clock. rewrite <- (P.on_time _ _ _ Actual).
+    set (cmd := Invoke id (RLoc (vars a)::val::tail) k) in *.
+    change (B.observes i p d /\ p = at_host i tau own h cmd K /\ rs = []) in Actual.
+    destruct Actual as [Base [-> _]].
+    rewrite (running_source i tau own h cmd K d Base). exact Time. }
+  specialize (No _ _ _ _ _ _ _ _ _ Run Lt Old Call). congruence.
+Qed.
+Lemma first_variable_origin : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
+  declaration_path i init es z s a ->
+  factor_at i init es z a [] ->
+  row_origin i init (List.length es) (fst r) cmd s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path
+    (prefix & x & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k & M & c &
+     ds & limits & G & budget & Cut & Start & Rem & (st & At) & Here & Model & Valid & Key &
+     Empty & Tick & Low & Site & Reads).
+  assert (Same : x = z) by now inversion Rem. rewrite Same,End in At. unfold p in At.
+  cbn [snd fst A.active] in At. injection At as Eq1 Eq2 Eq3 Eq4 Eq5 Eq6.
+  subst rho cmd K held mem.
+  assert (Memory : s = State M c)
+    by exact (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Here).
+  assert (Get : fetch (memory s) (vars a) = Some (map_value T_variables [])) by (rewrite Memory;exact Empty).
+  assert (Live : In a (map fst (memory s))).
+  { unfold fetch in Get. change (root (vars a)) with a in Get.
+    destruct (lookup a (memory s)) as [cell|] eqn:Look;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Look)). }
+  pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.
+  rewrite app_nil_r in Cut. subst prefix.
+  pose proof (proj2 (builder_rows NativeUnrTableCacheTag.launched_cache i init Ready Ow Fit
+    es z s a F_variables_ Earlier Prior Life (or_intror (or_introl eq_refl)))
+    (fun R v back => no_variable_receipt i init _ Ready Ow Fit Earlier Prior a R v back Reads)
+    T_variables Get) as Known.
+  rewrite End in Known. right. right. right. right. left.
+  exists (vars a),T_variables,[]. split.
+  - split;[exact Get|]. left. split;[reflexivity|]. left. exact Known.
+  - right. split;[reflexivity|]. exists [],f,w,sign,key.
+    split;[reflexivity|]. split;[exact I|]. split;[rewrite Memory;exact Key|].
+    split;[exact Valid|]. left. eexists. reflexivity.
+Qed.
+
 Theorem table_with_expression :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
@@ -302,7 +388,7 @@ Theorem table_with_expression :
        (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
          (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
            expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
-           (literal_request i init es z a \/ factor_request i init es z a)) \/ reached_impossible i init es z a /\
+           (literal_request i init es z a \/ exists j tail, factor_at i init es z a (j::tail))) \/ reached_impossible i init es z a /\
            (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
@@ -319,8 +405,18 @@ Proof.
     as [Done|[_ (a & Path & Call & Next)]];[now left|].
   destruct Next as [Hit|(pre & x & rest & arm & st & picks & owner & held & F & resume & L & clock &
      Split & Start & At & Tail & Seen & Model)].
-  - right. split;[exact Active|]. split;[|exact FirstAt].
-    exists a. split;[exact Path|]. split;[exact Call|now left].
+  - destruct Hit as (History & ty & Apart & Read & Next).
+    assert (Remaining : row_origin i init n (fst r) cmd s \/
+       literal_request i init es z a \/ exists j tail, factor_at i init es z a (j::tail)).
+    { destruct Next as [Literal|([|j tail] & Find)].
+      - right. now left.
+      - left. exact (first_variable_origin i init es z a Ready Ow Fit Earlier Prior
+          r b site u tau cmd K own h eq_refl Path Find).
+      - right. right. now exists j,tail. }
+    destruct Remaining as [Done|Later];[now left|].
+    right. split;[exact Active|]. split;[|exact FirstAt].
+    exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
+    exists ty. exact (conj Apart (conj Read Later)).
   - assert (Table : at_table p = true).
     { destruct Path as (prefix & r0 & flag & site0 & us & sigma & old & h0 & k & ret & frames &
         pc & pl & ps & goal & facts & kind & current & q & f & amount & fc & fl & post &

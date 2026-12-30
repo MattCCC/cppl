@@ -187,7 +187,80 @@ Definition cache_before_write i init bound a (prefix : list event) entry p :=
     fetch (memory (src own h)) (cache_field a) = Some (map_value T_values []) ->
     cache_access i init bound (fst (fst y)) (src own h) a.
 
-Definition miss_at i init (es : list event) z a own ret J M size ty r St :=
+Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
+
+(* Completed readers cannot contain an intervening table call. Comparing
+   the two complete segments also covers all evaluation policies. *)
+Definition reads_from i init a n :=
+  forall pre x tau own h K id args k,
+    runs (initial i init) pre x -> List.length pre < n -> a < NativeUnrTableRouting.clock x ->
+    calling (snd x) = Some (at_host i tau own h (Invoke id args k) K) ->
+    mutates (Invoke id args k) = false.
+
+Lemma advance_reads : forall i init a prefix x n,
+  runs (initial i init) prefix x -> reads_from i init a (List.length prefix) ->
+  (forall es y tau own h K id args k,
+    runs x es y -> List.length es < n ->
+    calling (snd y) = Some (at_host i tau own h (Invoke id args k) K) ->
+    mutates (Invoke id args k) = false) ->
+  reads_from i init a (List.length prefix + n).
+Proof.
+  intros * Run First Next pre y tau own h K id args k Start Short Time Call.
+  destruct (lt_dec (List.length pre) (List.length prefix)) as [Before|After].
+  - exact (First _ _ _ _ _ _ _ _ _ Start Before Time Call).
+  - destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Run Start)
+      as [Same|[(j & mid & more & One & Rest & Eq)|(j & mid & more & One & Rest & Eq)]].
+    + subst y. exact (Next [] x _ _ _ _ _ _ _ (Stay _ _ _ _) ltac:(cbn [List.length];lia) Call).
+    + exact (Next (j::more) _ _ _ _ _ _ _ _ ltac:(econstructor;eassumption)
+        ltac:(rewrite Eq,length_app in Short;lia) Call).
+    + rewrite Eq,length_app in After. cbn [List.length] in After. lia.
+Qed.
+
+Lemma client_reads : forall i init a prefix x p events q,
+  runs (initial i init) prefix x -> on_client x p -> host_walk p events q ->
+  reads_from i init a (List.length prefix) ->
+  reads_from i init a (List.length prefix + List.length events).
+Proof.
+  intros * Run Here Walk Seen. apply (advance_reads _ _ _ _ _ _ Run Seen).
+  intros * Start Short Call.
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Start Here Call) as (y1 & rest & Parts & _).
+  rewrite Parts,length_app in Short. lia.
+Qed.
+
+Lemma member_reads : forall i init a prefix x p site fs out back tau own h K id args k,
+  runs (initial i init) prefix x -> calling (snd x) = Some p ->
+  p = at_host i tau own h (Invoke id args k) K -> mutates (Invoke id args k) = false ->
+  locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
+  reads_from i init a (List.length prefix) ->
+  reads_from i init a (List.length prefix + List.length fs).
+Proof.
+  intros * Run Here -> Reader Found Text Seen. apply (advance_reads _ _ _ _ _ _ Run Seen).
+  intros [|j rest] y rho held mem J n vs done Start Short Call.
+  - assert (Same : y = x) by now inversion Start. rewrite Same,Here in Call.
+    injection Call. intros. subst. exact Reader.
+  - destruct (member_until _ _ _ _ _ _ Start Here Call)
+      as (s & events & last & post & st & final & num & At & Parts & _ & _ & Body & _).
+    rewrite Found in At. injection At as <-.
+    destruct (one_receipt _ _ _ Text eq_refl _ _ Body eq_refl) as [Eq _].
+    rewrite Parts,length_app,Eq in Short. lia.
+Qed.
+
+Lemma reads_before_birth : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall prefix x a, runs (initial i init) prefix x -> List.length prefix <= n ->
+  NativeUnrTableRouting.clock x <= a -> reads_from i init a (List.length prefix).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Run Len Old pre y tau own h K id args k Start Short Time Call.
+  destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Start Run)
+    as [Same|[(j & mid & more & One & Rest & Eq)|(j & mid & more & One & Rest & Eq)]].
+  - rewrite Same in Time. lia.
+  - assert (Walk : runs y (j::more) x) by (econstructor;eassumption).
+    pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Walk _ Start
+      ltac:(now rewrite <- length_app,<- Eq)). lia.
+  - rewrite Eq,length_app in Short. lia.
+Qed.
+
+Definition miss_at i init (es : list event) z a own ret J M size ty r St since :=
   exists prefix entry suffix picks held F L key term n f w sign t ds limits G d,
     let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
     let final := at_host i picks own held cmd F in
@@ -199,10 +272,11 @@ Definition miss_at i init (es : list event) z a own ret J M size ty r St :=
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
     failed_lookup (actual i) n F L ret J M /\ size <= List.length prefix /\
-    cache_before_write i init (List.length es) a prefix entry final.
+    cache_before_write i init (List.length es) a prefix entry final /\
+    (reads_from i init a since -> reads_from i init a (List.length prefix)).
 
 Definition resumed_miss i init es z a :=
-  exists own ret J M size ty r St, miss_at i init es z a own ret J M size ty r St.
+  exists own ret J M size ty r St since, miss_at i init es z a own ret J M size ty r St since.
 
 Lemma after_end : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -221,7 +295,7 @@ Lemma after_end : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
   failed_lookup (actual i) n F L ret J M -> size <= List.length prefix ->
-  miss_at i init es z a own ret J M size ty r St.
+  miss_at i init es z a own ret J M size ty r St (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound.
   destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest picks own live
@@ -247,6 +321,14 @@ Proof.
   split;[exact Rem|]. split;[exact There|]. split;[exact Done|]. split;[exact Model|].
   split;[exact Low|]. split;[exact Time|]. split;[exact Empty|]. split;[exact Valid|].
   split;[exact Key|]. split;[exact Norm|]. split;[exact Ty|]. split;[exact Back|]. split;[exact Len|].
+  split.
+  2: { intro Reads.
+       pose proof (member_reads i init a prefix (u,v) call site fs out _ picks own live (Automatic d::F)
+         134 [RLoc (cache_field a)] resume Beg Here eq_refl eq_refl Found Text Reads) as FromEnd.
+       rewrite length_app,length_app. rewrite Nat.add_assoc.
+       rewrite <- length_app in FromEnd |- *.
+       exact (client_reads _ _ _ (prefix ++ fs) x _ _ _ (routed_join _ _ _ _ _ Beg Head)
+         (ex_intro _ out (f_equal (fun v => snd (A.active (fst v))) Returned)) Walk FromEnd). }
   intros trail at_call rho owner mem action K final Budget After Pass Fresh.
   pose proof (routed_join _ _ _ _ _ Skip After) as Route.
   pose proof (walks_together _ _ _ Walk _ _ Pass) as Full.
@@ -329,7 +411,7 @@ Theorem empty_lookup_in_run : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   size <= List.length prefix -> prepared_lookup a key L k w sign t (actual i) K ret P M r St ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-    exists ty, root ty <> a /\ miss_at i init es z a own ret P M size ty r St.
+    exists ty, root ty <> a /\ miss_at i init es z a own ret P M size ty r St (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared.
   assert (Source : src own h = State L (S key)).
@@ -377,14 +459,24 @@ Proof.
     left. exact (current_end _ _ _ Ready Ow Fit Earlier prefix u v tau own h K a key k site fs out picks
       saved next (data,(A.outside false out (at_host i picks own saved next K),0)) events pt live resume d L g _ Lt Beg Here Found Text Done eq_refl Saved Head Skip
       ltac:(rewrite Whole,!length_app;lia) Seen Early Walk Passive Store Obj).
-  - right. exists ty. split;[exact Apart|]. exact (after_end i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
+  - right. exists ty. split;[exact Apart|]. pose proof (after_end i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
       j tail dest picks own live L d g resume K key term ty n f w sign t ds limits G r St ret P M size
       Whole (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))
-      Rem Call End Store Fresh Exit Model Low Time Empty Valid Key Norm Ty Restore ltac:(rewrite length_app;lia)).
+      Rem Call End Store Fresh Exit Model Low Time Empty Valid Key Norm Ty Restore ltac:(rewrite length_app;lia)) as Miss.
+    destruct Miss as (pre & x1 & post1 & tau1 & held1 & F1 & L1 & key1 & term1 & n1 & f1 & w1 & s1 &
+      t1 & ds1 & limits1 & G1 & d1 & Cut1 & Start1 & Rest1 & Here1 & At1 & Model1 & Low1 & Time1 &
+      Empty1 & Valid1 & Key1 & Norm1 & Ty1 & Exit1 & Bound1 & Supply & Continue).
+    exists pre,x1,post1,tau1,held1,F1,L1,key1,term1,n1,f1,w1,s1,t1,ds1,limits1,G1,d1.
+    do 16 (split;[assumption|]).
+    intro Reads. apply Continue.
+    pose proof (member_reads i init a prefix (u,v) y site fs out _ tau own h K 135
+      [RLoc (cache_field a);RLoc (at_cell key)] k Beg Here eq_refl eq_refl Found Text Reads) as FromFind.
+    rewrite !length_app,Nat.add_assoc. rewrite <- length_app in FromFind |- *.
+    exact (client_reads _ _ _ (prefix ++ fs) _ _ _ _ (routed_join _ _ _ _ _ Beg Head)
+      (ex_intro _ out eq_refl) Walk FromFind).
 Qed.
 
 
-Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
 
 
 (* Carry the normalized operand and its actual type lvalue across both
@@ -416,7 +508,7 @@ Lemma polynomial_in_run : forall i init es z a dest,
   resumed_miss i init es z a -> after_polynomial i init es z a.
 Proof.
   intros * Ow Fit Call
-    (own & ret & J & N & size & ty & r & St & prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
+    (own & ret & J & N & size & ty & r & St & since & prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
      ds & limits & G & c & Cut & Beg & Rest & Here & At & Model & Low & Time & Empty &
      Valid & Key & Norm & Ty & _).
   destruct (read_miss_on_client i picks own held M (S (S c)) a term ty n f key F t w sign ds limits G r St
@@ -698,8 +790,8 @@ Definition literal_request i init es z a :=
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
      row_origin i init (List.length es) (fst (fst entry)) cmd (src own h)).
 
-Definition factor_request i init es z a :=
-  exists prefix entry suffix tau own h K f tail ty q n w s u k M c ds limits G r,
+Definition factor_at i init es z a suffix :=
+  exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
     let after := found_after a (borrowed ty q) n tail w s u f in
     let cmd := find_call a f after in let frames := Automatic f :: division_stack n k K in
     let first := at_host i tau own h cmd frames in
@@ -708,21 +800,25 @@ Definition factor_request i init es z a :=
     NativeKernelLinear.builder_at M a ds limits G r Linear.empty /\
     NativeKernelLinearValues.key_fits (w,s,u) /\ fetch M (at_cell f) = Some (enc_typed w s u) /\
     fetch M (vars a) = Some (map_value T_variables []) /\ c = S f /\ a < f /\
-    kernel_function 443 = Some (variable_method (SSeq find_stmt tail)).
+    kernel_function 443 = Some (variable_method (SSeq find_stmt tail)) /\
+    reads_from i init a (List.length prefix).
 
-Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St,
+Definition factor_request i init es z a := exists suffix, factor_at i init es z a suffix.
+
+Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
-  miss_at i init es z a own ret K N size ty r St ->
+  miss_at i init es z a own ret K N size ty r St since ->
   rejected_read i init es z a own ret K N size \/
   (expression_started i init es z a ty r St /\
-   (r = Nat.pred fuel_bound -> St = Linear.empty -> root ty <> a -> first_builder_call i init es z a ->
+   (r = Nat.pred fuel_bound -> St = Linear.empty -> root ty <> a -> reads_from i init a since ->
+    first_builder_call i init es z a ->
     (literal_request i init es z a \/ factor_request i init es z a) \/
     rejected_read i init es z a own ret K N size)).
 Proof.
   intros * Ow Fit Call
     (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
      ds & limits & G & c & Cut & Beg & Rest & Here & At & Model & Low & Time & Empty &
-     Valid & Key & Norm & Ty & Restore & Length & Supply).
+     Valid & Key & Norm & Ty & Restore & Length & Supply & Continue).
   assert (Exit : forall tau d answer events last,
       S (S c) <= d -> early_value answer ->
       host_walk (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F)
@@ -793,7 +889,7 @@ Proof.
         destruct (Normalize.read w sign t) as [ps z0]. cbn [fst]. intros ->.
         exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G r St d tick z0
           Below Model Ty Empty Valid ltac:(lia) Key Cache). }
-      intros Level Start Apart First. subst r St.
+      intros Level Start Apart Reads First. subst r St.
       set (J := expression_stack d F) in *.
       set (env := prepared_env a term ty n f key) in *.
       assert (Reach : runs (initial i init) (prefix ++ events ++ trail) call)
@@ -832,12 +928,17 @@ Proof.
         -- left. right.
            destruct (to_next_call _ _ _ Way _ _ _ _ End AtCall Call)
              as (x & tail1 & Route & Lead & After & Reached).
-           eexists ((prefix ++ events ++ trail) ++ route),x,tail1,sigma,own,held1,J,j,rest,ty,q,tick,w,sign,
+           eexists tail1,((prefix ++ events ++ trail) ++ route),x,sigma,own,held1,J,j,rest,ty,q,tick,w,sign,
              (Normalize.rfactors w sign fs),k,_,(S j),ds,limits,G,r1.
            split;[now rewrite Cut,Parts,Suffix,Route,!app_assoc|].
            split;[exact (routed_join _ _ _ _ _ Reach Lead)|]. split;[exact After|].
            split;[exact Reached|]. split;[exact Seen|]. split;[exact Scoped|].
            split;[exact Good|]. split;[apply NativeCxxLogic.fetch_here|].
            split;[exact (initial_variables _ _ _ _ _ _ Scoped)|].
-           split;[reflexivity|]. split;[lia|exact Site].
+           split;[reflexivity|]. split;[lia|]. split;[exact Site|].
+           rewrite length_app.
+           refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
+           rewrite length_app.
+           exact (client_reads _ _ _ _ _ _ _ _ Beg Here (walks_together _ _ _ Walk _ _ More)
+             (Continue Reads)).
 Qed.

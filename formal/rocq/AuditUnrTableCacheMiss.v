@@ -5,6 +5,10 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.query_empty_back
   NativeUnrTableCacheMiss.end_empty_back
   NativeUnrTableCacheMiss.client_no_put
+  NativeUnrTableCacheMiss.advance_reads
+  NativeUnrTableCacheMiss.client_reads
+  NativeUnrTableCacheMiss.member_reads
+  NativeUnrTableCacheMiss.reads_before_birth
   NativeUnrTableCacheMiss.after_end
   NativeUnrTableCacheMiss.current_end
   NativeUnrTableCacheMiss.empty_lookup_in_run

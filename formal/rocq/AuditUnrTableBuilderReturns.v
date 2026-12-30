@@ -6,4 +6,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.table_with_constraint_returns
   NativeUnrTableBuilderReturns.table_with_cache_miss
   NativeUnrTableBuilderReturns.table_with_builder_returns
+  NativeUnrTableBuilderReturns.receiver_read
+  NativeUnrTableBuilderReturns.no_variable_receipt
+  NativeUnrTableBuilderReturns.first_variable_origin
   NativeUnrTableBuilderReturns.table_with_expression.

@@ -671,8 +671,11 @@ Theorem builder_rows : empty_at_launch ->
   forall i sigma, ready i -> owed i -> fit (environment i) ->
   forall es z s a f, earlier i sigma (List.length es) -> receivers_before i sigma (List.length es) ->
   builder_lifetime i sigma es z s a -> other_table f ->
-  (exists T rows, field_rows i sigma (List.length es) (fst (fst z)) s (field a f) T rows) \/
-  field_write i sigma (List.length es) z a f.
+  ((exists T rows, field_rows i sigma (List.length es) (fst (fst z)) s (field a f) T rows) \/
+  field_write i sigma (List.length es) z a f) /\
+  ((forall R v back, ~ member_saved i sigma (List.length es) (field a f) R v back) ->
+   forall T, fetch (memory s) (field a f) = Some (map_value T []) ->
+   known_read i sigma (List.length es) (fst (fst z)) s (field a f)).
 Proof.
   intros Empty i sigma Ready Ow Fit es z s a f Earlier Inputs Builder Kind.
   pose proof (proj1 (proj2 (builder_field _ _ _ _ _ _ Ready Ow Fit Earlier Builder))) as Live.
@@ -702,11 +705,25 @@ Proof.
   destruct (field_interval Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Tail
     _ _ _ a f slot Through Len Moved Next Old Away (fun last End => proj2 (Live last End)) Addr)
     as [Safe|(prior & y & rest & back & Parts & Reach & Run & Found & Receipt & Safe)].
-  2: { assert (Other : f <> F_values_) by (destruct Kind as [->|[->| ->]];discriminate).
+  2: { split;[|intro No;exfalso;exact (No _ _ _ Receipt)].
+       assert (Other : f <> F_values_) by (destruct Kind as [->|[->| ->]];discriminate).
        exact (saved_rows Empty i sigma (List.length es) Ready Ow Fit Earlier Inputs
          ((pre ++ [e]) ++ prior) y rest z back a f s slot Other
          (routed_join _ _ _ _ _ Through Reach) Run
          ltac:(rewrite Parts,(length_app prior rest) in Len;rewrite (length_app (pre ++ [e]) prior);lia) Receipt Found Safe Live). }
+  assert (AtBirth : forall T, fetch (memory s) (field a f) = Some (map_value T []) ->
+      known_read i sigma (List.length es) (fst (fst z)) s (field a f)).
+  { intros T Fetch.
+    exists (pre ++ [e]),(t,w),post,z.
+    split;[exact Len|]. split;[exact Through|]. split;[exact Tail|]. split;[reflexivity|]. split.
+    - right. intros j SomeJ. change (addresses (fst t) (field a f) = Some j) in SomeJ.
+      rewrite Addr in SomeJ. injection SomeJ as <-. exact (proj1 Safe).
+    - right. exists pre,(R,old),b,site,E,tau,val,k,K,own,h,c,notes,policy,m,e,
+        (i_order T),(i_key T),(i_value T),[].
+      split;[rewrite Split,length_app;cbn [List.length];lia|].
+      split;[exact Prefix|]. split;[exact Step|]. split;[exact Fetch|].
+      split;[reflexivity|]. split;[reflexivity|]. destruct Kind as [->|[->| ->]];cbn [In];auto. }
+  split;[|intros _;exact AtBirth].
   assert (Is : NativeUnrTableCacheOrigin.declared_at (field a f)
     (A.Point (b,AtClient site (E,(tau,H.PRunning (Begin val k) K own h))) c notes policy,m) e).
   { exists b,site,E,tau,K,own,h. unfold val,NativeUnrTableBuilder.empty_builder,enc_builder in Started.
@@ -723,15 +740,7 @@ Proof.
   destruct (field_response Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ out back a f T [] s slot
     Through Tail Len Active Init Live Safe) as [Fetch|Bad];[|now right].
   left. exists T,[]. left. split;[exact Fetch|]. apply IndexedHere. left. split;[reflexivity|]. left.
-  exists (pre ++ [e]),(t,w),post,z.
-  split;[exact Len|]. split;[exact Through|]. split;[exact Tail|]. split;[reflexivity|]. split.
-  - right. intros j SomeJ. change (addresses (fst t) (field a f) = Some j) in SomeJ.
-    rewrite Addr in SomeJ. injection SomeJ as <-. exact (proj1 Safe).
-  - right. exists pre,(R,old),b,site,E,tau,val,k,K,own,h,c,notes,policy,m,e,
-      (i_order T),(i_key T),(i_value T),[].
-    split;[rewrite Split,length_app;cbn [List.length];lia|].
-    split;[exact Prefix|]. split;[exact Step|]. split;[exact Fetch|].
-    split;[reflexivity|]. split;[reflexivity|]. destruct Kind as [->|[->| ->]];cbn [In];auto.
+  exact (AtBirth T Fetch).
 Qed.
 
 Lemma physical_rows : empty_at_launch -> forall i sigma n,
@@ -913,7 +922,7 @@ Proof.
        - apply (cache_from_builder Empty _ _ _ Ready Ow Fit Earlier Inputs).
          right. exists es,z. exact (conj eq_refl (conj eq_refl (conj (or_introl Life) Safe))).
        - now left. }
-  all: destruct (builder_rows Empty _ _ Ready Ow Fit _ _ _ _ _ Earlier Inputs Life Field)
+  all: destruct (proj1 (builder_rows Empty _ _ Ready Ow Fit _ _ _ _ _ Earlier Inputs Life Field))
     as [(T & rs & Origin)|Bad].
   all: try solve [exfalso;exact (preserved_field _ _ _ _ _ _ _ Ready Ow Fit Earlier Life Safe Bad)].
   all: assert (History : indexed_history i sigma (List.length es) (fst (fst z)) s (field a f) T rs \/

@@ -143,7 +143,8 @@ Lemma lookup_position : forall i init es z a,
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
   exists prefix entry e suffix,
     es = prefix ++ e :: suffix /\ runs (initial i init) prefix entry /\
-    runs entry (e::suffix) z /\ calling (snd entry) = Some call /\ List.length front <= List.length prefix.
+    runs entry (e::suffix) z /\ calling (snd entry) = Some call /\ List.length front <= List.length prefix /\
+    reads_from i init a (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier. intros * Start Here Time Walk (post & Split & Tail) Seen Empty Valid Key End Table Path.
   assert (Call : calling (snd z) = Some dest).
@@ -158,7 +159,10 @@ Proof.
   destruct rest as [|e rest].
   2: { right. exists (front ++ before),y,e,rest.
        split;[now rewrite Split,Parts,app_assoc|].
-       split;[exact (routed_join _ _ _ _ _ Start Skip)|]. split;[exact Suffix|]. split;[exact Hit|]. rewrite length_app. lia. }
+       split;[exact (routed_join _ _ _ _ _ Start Skip)|]. split;[exact Suffix|]. split;[exact Hit|]. rewrite length_app.
+       split;[lia|]. exact (client_reads _ _ _ _ _ _ _ _ Start At Walk
+         (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Start
+           ltac:(rewrite Split,length_app;lia) Time)). }
   assert (Same : y = z) by now inversion Suffix. rewrite Same in Hit,Skip. rewrite Call in Hit. unfold dest,call in Hit.
   injection Hit as E1 E2 E3 E4 E5. subst rho cmd J held mem.
   assert (Memory : src own h = State L (S key)).
@@ -214,16 +218,16 @@ Proof.
       start armed entry replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
       Start Here Time (walks_together _ _ _ Walk _ _ Move) (ex_intro _ post (conj Split Tail))
       Back Cache Valid Key End Table Path) as [Done|Lookup];[now left|].
-    destruct Lookup as (pre & y & e & rest & EqRun & Run & After & AtLookup & Len).
+    destruct Lookup as (pre & y & e & rest & EqRun & Run & After & AtLookup & Len & Reads).
     destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
       pre y e rest picks own out F next0 key w sign t L rho held mem cmd J ret (Automatic a::K) ((a,cl)::N)
       (List.length prefix) (Nat.pred fuel_bound) Linear.empty EqRun Run After AtLookup Call Back Cache Valid Key Len Prepared) as [Done|(ty & Away & Miss)].
     + rewrite End in Done. now left.
-    + right. destruct (polynomial_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|[Read Next]].
+    + right. destruct (polynomial_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|[Read Next]].
       * right. now exists cl.
-      * left. left. split;[do 8 eexists;exact Miss|]. exists ty.
+      * left. left. split;[do 9 eexists;exact Miss|]. exists ty.
          split;[exact Away|]. split;[exact Read|]. intro Builder.
-         destruct (Next eq_refl eq_refl Away Builder) as [Live|Fail];[now left|right;now exists cl].
+         destruct (Next eq_refl eq_refl Away Reads Builder) as [Live|Fail];[now left|right;now exists cl].
   - right. left. right.
     pose proof (walks_together _ _ _ Walk _ _ Move) as Both.
     assert (At : on_client x start) by (exists entry;now rewrite Here).
