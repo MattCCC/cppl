@@ -28,6 +28,9 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.single_to_caller
   NativeUnrTableFactorSave.release_scalar
   NativeUnrTableFactorSave.next_factor_in_run
+  NativeUnrTableFactorSave.factor_render
+  NativeUnrTableFactorSave.factor_search
+  NativeUnrTableFactorSave.progress_from
   NativeUnrTableFactorSave.first_progress
   NativeUnrTableFactorSave.written_progress
   NativeUnrTableFactorSave.written_centered_at
