@@ -290,12 +290,7 @@ Inductive coefficient_flow (a cq : nat) : hstore -> point -> hstore -> point -> 
          effects events = [ChangeCell false l v] /\ settled_sum a cq last y
      | Thrown _ => y = back /\ read_table (memory (blocks last)) cq = Some t
      end) ->
-    coefficient_flow a cq first x last y
-| FlowScan : forall full x last y t,
-    read_table (memory (blocks full)) cq = Some t ->
-    coefficient_at a (rows t) x ->
-    (exists E sigma own h k K, x = (E,(sigma,running (Invoke 133 [RLoc (at_cell a)] k) K own h))) ->
-    coefficient_flow a cq full x last y.
+    coefficient_flow a cq first x last y.
 
 Definition coefficient_course a cq before x es after y :=
   coefficient_path a cq before x es after y /\ coefficient_flow a cq before x after y.

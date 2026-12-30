@@ -19,6 +19,10 @@ Print Assumptions NativeUnrTableSumCalls.term_result
   NativeUnrTableSumCalls.issued_clock
   NativeUnrTableSumCalls.through_subscript
   NativeUnrTableSumCalls.before_scan
-  NativeUnrTableSumCalls.contradiction_until_scan
-  NativeUnrTableSumCalls.active_until_scan
-  NativeUnrTableSumCalls.table_until_scan.
+  NativeUnrTableSumCalls.scan_read
+  NativeUnrTableSumCalls.scan_return
+  NativeUnrTableSumCalls.through_read
+  NativeUnrTableSumCalls.scan_until_return
+  NativeUnrTableSumCalls.contradiction_until_return
+  NativeUnrTableSumCalls.active_sum_origin
+  NativeUnrTableSumCalls.table_with_active_sums.

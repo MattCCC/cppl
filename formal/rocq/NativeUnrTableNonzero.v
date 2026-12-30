@@ -224,7 +224,8 @@ Theorem scan_checked : forall i sigma own h K M c B m A (op part : nat) cq gq t 
      else exists index v x, nth_error rs index = Some (v,x) /\ x <> 0%Z /\ zero_prefix rs index /\
        match r with Normal ctl => ctl = remaining_variable v | Thrown _ => True end) /\
     NativeUnrTableStack.charged (actual i) r (requests es) /\
-    scan_run B cq p A op part m initial events final /\ requests events = requests es /\
+    scan_run B cq p A op part m initial events final /\
+    scan_path p (enc_terms rs) initial final /\ requests events = requests es /\
     through_call i origin (table_reply i (turn (actual i))) es target /\
     client_at i final target.
 Proof.
@@ -232,12 +233,12 @@ Proof.
     Table Low Rows Fit Tab Map At.
   destruct (scan_terms i (turn (actual i)) sigma own h K M c B m A op part cq gq t rs g a constant
     ty sum this k reply acc Table Low Rows Fit Tab Map At)
-    as (front & pre & cur & last & Outcome & Free & Paid & Path & Before & Here).
+    as (front & pre & cur & last & Outcome & Free & Paid & Path & Route & Before & Here).
   unfold scan_outcome in Outcome. destruct (all_zero acc).
   - subst last. exists front,pre,cur,c,(Normal CNext).
     split; [exact (conj eq_refl (conj eq_refl Paid))|].
     split; [intros ? Eq; discriminate|].
-    exact (conj Path (conj (eq_trans Free (eq_sym Paid)) (conj Before Here))).
+    split;[exact Path|]. exact (conj Route (conj (eq_trans Free (eq_sym Paid)) (conj Before Here))).
   - destruct Outcome as (idx & v & x & rem & Row & Nonzero & First & Until & ->).
     pose proof (map_row _ _ _ _ _ _ _ _ Map (NativeKernelLinear.nth_terms _ _ _ Row)) as Pair.
     pose proof (NativeCxxLogic.fetch_member _ _ F_first _ (V_index v) Pair eq_refl) as Read.
@@ -251,6 +252,7 @@ Proof.
     split.
     { destruct Path as (clock & Later & Scan).
       exists clock. split;[exact Later|]. eapply read_append;[exact Scan|now apply read_client]. }
+    split; [exact (ScanJoin _ _ _ _ _ Route (ScanClient _ _ _ _ _ Walk))|].
     split; [exact (charges_app _ _ _ _ (eq_trans Free (eq_sym Paid)) eq_refl)|].
     split; [|exact Back]. apply keep_course;
       [eapply course_app; [exact (proj1 Before)|exact (proj1 Through)]

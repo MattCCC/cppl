@@ -151,6 +151,59 @@ Proof.
   exact (conj (resident_join _ _ _ _ _ Run Tail) (loan_join _ _ _ _ _ Loan End)).
 Qed.
 
+(* Record the source continuation independently of the physical iterator.
+   In particular the row number is retained, never the address of a node
+   chosen in a different store. *)
+From CppL Require NativeUnrTableIterators.
+Local Abbreviation visible own h :=
+  (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+Local Abbreviation scan_point E sigma own h cmd K :=
+  ((E,(sigma,NativeUnrBufferHost.PRunning cmd K own h)) : NativeUnrBufferEndpoint.point).
+
+Definition range_answer p g n id args v :=
+  let q := stamped g p in
+  ((id = 133%positive \/ id = 134%positive) /\ args = [RLoc p] /\
+    v = item q (if Pos.eqb id 133 then 0 else n)) \/
+  (id = 123%positive \/ id = 125%positive) /\
+    exists j, j < n /\ args = [item q j] /\ v = NativeUnrTableIterators.iterator_reply id q j.
+
+Inductive scan_path p rs : NativeUnrBufferEndpoint.point -> NativeUnrBufferEndpoint.point -> Prop :=
+| ScanClient : forall x es y, walk NativeUnrBufferEndpoint.point event non_table_step x es y ->
+    scan_path p rs x y
+| ScanJoin : forall x y z, scan_path p rs x y -> scan_path p rs y z -> scan_path p rs x z
+| ScanCall : forall E sigma own h K id args k g v,
+    map_at T_terms rs g (visible own h) p ->
+    range_answer p g (List.length rs) id args v ->
+    scan_path p rs (scan_point E sigma own h (Invoke id args k) K) (scan_point E sigma own h (k v) K).
+
+Lemma scan_open : forall i sigma own h K M c rs g p sc e body ret,
+  let q := stamped g p in let n := List.length rs in
+  let cmd := NativeUnrSource.range_from kernel_marks sc e (RLoc p) body ret in
+  let run := range_loop n (item q 0) (item q n) body ret in
+  NativeUnrMarks.table_here kernel_marks sc e = true ->
+  map_at T_terms rs g (State M c) p ->
+  client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K (State M c)) ->
+  scan_path p rs (at_host i sigma own h cmd K) (at_host i sigma own h run K).
+Proof.
+  intros * Here Map At.
+  pose proof (running_view _ _ _ _ _ _ _ At) as Same.
+  destruct range_marks as (_ & _ & First & Past & Star & Next).
+  set (k := fun it => Invoke 134 [RLoc p] (fun last => range_loop n it last body ret)).
+  set (beg := Invoke 133 [RLoc p] k).
+  assert (Head : non_table_step (at_host i sigma own h cmd K) =
+      Some (Action Access, at_host i sigma own h beg K)).
+  { unfold cmd,NativeUnrSource.range_from in At |- *. rewrite Here,First,Past,Star,Next in At |- *.
+    cbn [sequel load] in At |- *. exact (proj1 (loaded_map _ _ _ _ _ _ _ _ _ _ _ _ Map At)). }
+  rewrite <- Same in Map.
+  eapply ScanJoin.
+  - eapply ScanClient. econstructor; [exact Head|constructor].
+  - refine (ScanJoin _ _ _ _ _ (ScanCall _ _ (actual i) sigma own h K 133 [RLoc p] k g
+    (item q 0) Map (or_introl (conj (or_introl eq_refl) (conj eq_refl eq_refl)))) _).
+  exact (ScanCall _ _ (actual i) sigma own h K 134 [RLoc p]
+    (fun last => range_loop n (item q 0) last body ret) g (item q n) Map
+    (or_introl (conj (or_intror eq_refl) (conj eq_refl eq_refl)))).
+Qed.
+
 Definition scan_run B cq base A op part m x es y :=
   exists last, m <= last /\ read_steps
     (AtClient (Site base cq A (State B m) op part) x) es
@@ -173,6 +226,7 @@ Theorem scan_terms : forall i u sigma own h K M c B m A (op part : nat) cq gq t 
     scan_outcome env q ret rs acc last /\
     requests events = [] /\ requests es = [] /\
     scan_run B cq p A op part m initial events (at_host i sigma own after last K) /\
+    scan_path p (enc_terms rs) initial (at_host i sigma own after last K) /\
     through_call i origin (table_reply i u) es target /\
     client_at i (at_host i sigma own after last K) target.
 Proof.
@@ -194,17 +248,19 @@ Proof.
     m <= f ->
     read_steps (AtClient (Site p cq A (State B m) op part) initial)
       front (AtClient (Site p cq A (State B f) op part) (at_host i sigma own cur (run index remaining) K)) ->
+    scan_path p (enc_terms rs) initial (at_host i sigma own cur (run index remaining) K) ->
     through_call i origin (table_reply i u) prefix (sigma,Running (run index remaining) K (State M c)) ->
     client_at i (at_host i sigma own cur (run index remaining) K)
       (sigma,Running (run index remaining) K (State M c)) ->
     answer).
   2: { eapply (Begin n 0 h first pre m);
-         [reflexivity|intros j r Less; lia|exact Low|exact Free|exact Paid|lia| |exact Trace|exact Linked].
-       rewrite Shape. eapply read_append with (es := [Action Access]).
-       - apply read_client. econstructor;[exact Head|constructor].
-       - exact (read_append _ _ _ _ _ (read_segment _ _ _ _ _ First BeginRead) (read_segment _ _ _ _ _ Past PastRead)). }
+         [reflexivity|intros j r Less; lia|exact Low|exact Free|exact Paid|lia| | |exact Trace|exact Linked].
+       + rewrite Shape. eapply read_append with (es := [Action Access]).
+         * apply read_client. econstructor;[exact Head|constructor].
+         * exact (read_append _ _ _ _ _ (read_segment _ _ _ _ _ First BeginRead) (read_segment _ _ _ _ _ Past PastRead)).
+       + exact (scan_open i sigma own h K M c (enc_terms rs) g p checker_scope (EId "coefficients" []) body ret Mark Map At). }
   clear At Low Free Paid Path Trace Linked a0 b0 left right Shape Head First Past BeginRead PastRead.
-  induction remaining as [|rem IH]; intros index cur front prefix f Until Done Bound NoF NoE Growth Walk Before Here.
+  induction remaining as [|rem IH]; intros index cur front prefix f Until Done Bound NoF NoE Growth Walk Route Before Here.
   - assert (Stop : run index 0 = ret CNext).
     { unfold run. rewrite Nat.add_0_r in Until. rewrite Until.
       exact (proj2 (proj2 (range_stop q n n 0 body ret (RVal VUnit)))). }
@@ -214,7 +270,7 @@ Proof.
       rewrite Until,Size. apply nth_error_Some. rewrite Row. discriminate. }
     exists front,prefix,cur,(ret CNext).
     split; [unfold scan_outcome; now rewrite Zero|]. split; [exact NoF|]. split; [exact NoE|].
-    rewrite Stop in Walk,Before,Here. split;[exists f;exact (conj Growth Walk)|exact (conj Before Here)].
+    rewrite Stop in Walk,Route,Before,Here. split;[exists f;exact (conj Growth Walk)|exact (conj Route (conj Before Here))].
   - destruct (nth_error (cells t) index) as [node|] eqn:Node.
     2: { apply nth_error_None in Node. clear -Until Len Node. lia. }
     destruct (nth_error rs index) as [[v x]|] eqn:Row.
@@ -242,6 +298,20 @@ Proof.
         ltac:(cbn [subscript snd NativeUnrSource.turns_over NativeUnrSource.same_spot];
           rewrite (proj2 (Nat.eqb_neq index (List.length (enc_terms rs))) ltac:(unfold n in Until;lia)); reflexivity)))
       (read_client _ _ _ _ Test)) as All.
+    assert (Inspected : scan_path p (enc_terms rs) initial (at_host i sigma own after next K)).
+    { refine (ScanJoin _ _ _ _ _ _ (ScanClient _ _ _ _ _ Test)).
+      refine (ScanJoin _ _ _ _ _ Route _).
+      pose proof (running_view _ _ _ _ _ _ _ Here) as Same.
+      set (resume := fun x => (match x with
+         | RLoc l => body l
+         | _ => fault Control end) cont).
+      assert (Eq : run index (S rem) = Invoke 123 [item q index] resume).
+      { unfold run. cbn [NativeUnrSource.turns_over NativeUnrSource.same_spot].
+        rewrite (proj2 (Nat.eqb_neq index n) ltac:(lia)). reflexivity. }
+      rewrite Eq.
+      refine (ScanCall _ _ (actual i) sigma own cur K 123 [item q index] resume g (RLoc d) _ _).
+      - now rewrite Same.
+      - right. split;[now left|]. exists index. split;[change (index < n);lia|now split]. }
     assert (Free : requests ((front ++ fs) ++ events) = []) by
       (unfold requests in *; rewrite !flat_map_app,NoF,FreeF,Cost; reflexivity).
     assert (Paid : requests ((prefix ++ es) ++ more) = []) by
@@ -249,7 +319,7 @@ Proof.
     unfold next in *. destruct (Z.eqb x 0) eqn:Decision.
     2: { exists ((front ++ fs) ++ events),((prefix ++ es) ++ more),after,(scan_failed env d cont).
          split; [|split;[exact Free|];split;[exact Paid|];split;
-              [exists (S f);split;[lia|exact All]|exact (conj Through Back)]].
+              [exists (S f);split;[lia|exact All]|exact (conj Inspected (conj Through Back))]].
          unfold scan_outcome. apply Z.eqb_neq in Decision.
          destruct (all_zero acc) eqn:Zero.
          - destruct (proj1 (proj2 (proj2 Tab) _ _) (nth_error_In _ _ Row)) as [_ Value].
@@ -270,6 +340,12 @@ Proof.
     + unfold requests in *. rewrite flat_map_app,Paid,NoE'. reflexivity.
     + lia.
     + exact (read_append _ _ _ _ _ All (read_segment _ _ _ _ _ Again eq_refl)).
+    + refine (ScanJoin _ _ _ _ _ Inspected _).
+      pose proof (running_view _ _ _ _ _ _ _ Back) as Same.
+      refine (ScanCall _ _ (actual i) sigma own after K 125 [item q index]
+        (fun it => range_loop rem it (item q n) body ret) g (item q (S index)) _ _).
+      * now rewrite Same.
+      * right. split;[now right|]. exists index. split;[change (index < n);lia|now split].
     + apply keep_course; [eapply course_app; [exact (proj1 Through)|exact (proj1 Continued)]
         |intros [Bad|Bad]; discriminate].
     + exact Client.

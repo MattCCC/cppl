@@ -75,14 +75,41 @@ Proof. intros a cq full x es last y [[Steps _] _]. exact Steps. Qed.
 Lemma course_physical : path_physical coefficient_course.
 Proof. intros a cq full x es last y [Path _]. exact (coefficient_physical _ _ _ _ _ _ _ Path). Qed.
 
-Lemma before_contradiction_on : forall R, path_join R -> path_physical R ->
+From CppL Require Import NativeUnrTableZeroScan.
+
+(* The last table operation of a coefficient run can only be followed
+   by the remaining reads and the return to the parent. *)
+Definition coefficient_finish a cq first x events last y :=
+  coefficient_path a cq first x events last y /\
+  exists mid v, coefficient_flow a cq first x mid v /\
+    (v = y \/ exists t, read_table (memory (blocks mid)) cq = Some t /\
+      scan_path (at_cell a) (rows t) v y).
+
+Lemma without_scan : forall a cq first x events last y,
+  coefficient_course a cq first x events last y ->
+  coefficient_finish a cq first x events last y.
+Proof.
+  intros * [Path Run]. split;[exact Path|]. exists last,y. split;[exact Run|now left].
+Qed.
+
+Lemma failed_sum : forall i sigma own M ret K act ms cq a full initial origin,
+  contradiction_on coefficient_course i sigma own M ret K act ms cq a full initial origin ->
+  contradiction_on coefficient_finish i sigma own M ret K act ms cq a full initial origin.
+Proof.
+  intros * (es & events & final & f & out & last & Answer & Gone & Run & Rest).
+  exists es,events,final,f,out,last. exact (conj Answer (conj Gone (conj (without_scan _ _ _ _ _ _ _ Run) Rest))).
+Qed.
+
+Lemma before_contradiction_tail : forall R Q : term_path,
+  (forall a cq A x es B y fs C z,
+    R a cq A x es B y -> Q a cq B y fs C z -> Q a cq A x (es ++ fs) C z) -> path_physical R ->
   forall i sigma own M ret K act ms cq a before mid initial origin p d es events,
   R a cq before initial events mid p -> requests events = requests es ->
   through_call i origin (table_reply i (turn (actual i))) es d ->
-  contradiction_on R i sigma own M ret K act ms cq a mid p d ->
-  contradiction_on R i sigma own M ret K act ms cq a before initial origin.
+  contradiction_on Q i sigma own M ret K act ms cq a mid p d ->
+  contradiction_on Q i sigma own M ret K act ms cq a before initial origin.
 Proof.
-  intros R Join Phys.
+  intros R Q Join Phys.
   intros * Path Bill Trace (more & tail & final & f & out & full & Answer & Gone & Last & Cost & Walk & Same & Through & At).
   exists (es ++ more),(events ++ tail),final,f,out,full.
   split; [exact Answer|]. split;[exact Gone|].
@@ -92,6 +119,26 @@ Proof.
   split; [exact (charges_app _ _ _ _ Bill Same)|]. split; [|exact At].
   apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Through)]
     |intros [Bad|Bad]; destruct out; discriminate].
+Qed.
+
+Lemma before_contradiction_on : forall R, path_join R -> path_physical R ->
+  forall i sigma own M ret K act ms cq a before mid initial origin p d es events,
+  R a cq before initial events mid p -> requests events = requests es ->
+  through_call i origin (table_reply i (turn (actual i))) es d ->
+  contradiction_on R i sigma own M ret K act ms cq a mid p d ->
+  contradiction_on R i sigma own M ret K act ms cq a before initial origin.
+Proof. intros R Join. exact (before_contradiction_tail R R Join). Qed.
+
+Lemma before_scan_tail : forall i sigma own M ret K act ms cq a before mid initial origin p d es events,
+  coefficient_course a cq before initial events mid p -> requests events = requests es ->
+  through_call i origin (table_reply i (turn (actual i))) es d ->
+  contradiction_on coefficient_finish i sigma own M ret K act ms cq a mid p d ->
+  contradiction_on coefficient_finish i sigma own M ret K act ms cq a before initial origin.
+Proof.
+  apply (before_contradiction_tail coefficient_course coefficient_finish); [|exact course_physical].
+  intros * [Path One] [More (mid & v & Two & Last)].
+  split;[exact (coefficient_join _ _ _ _ _ _ _ _ _ _ Path More)|].
+  exists mid,v. exact (conj (FlowJoin _ _ _ _ _ _ _ _ One Two) Last).
 Qed.
 
 Lemma before_contradiction : forall i sigma own M ret K act ms cq a before mid initial origin p d es events,
@@ -167,14 +214,14 @@ Lemma complete_scan : forall i sigma own h M a g rs c q pc n ret K act ms full c
   natural_table T_terms full cq 0 t ks -> rows t = enc_terms rs -> rows_fit rs ->
   ms <> [] -> prefix_checked act ms (List.length ms) rs c ->
   client_at i initial origin ->
-  contradiction_on coefficient_course i sigma own M ret K act ms cq a full initial origin.
+  contradiction_on coefficient_finish i sigma own M ret K act ms cq a full initial origin.
 Proof.
   intros i sigma own h M a g rs c q pc n ret K act ms full cq t ks N F cmd initial origin
     Table Rows Fit Nonempty [(acc & All & Tab & Wide) Inc] Here.
   rewrite firstn_all in All,Inc.
   destruct (finish_sum i sigma own h M a g rs n c sum_type (sum_local q) (checker pc)
     ret K full cq t ks acc Table Rows Fit Tab Wide Here)
-    as (events & es & final & f & out & last & Result & _ & _ & Kept & Done & Run & Rest).
+    as (events & es & final & f & out & last & Result & _ & _ & Kept & Done & Route & Run & Rest).
   exists es,events,final,f,out,(NativeUnrTableFinishInvocation.after_reads full last). split.
   - destruct out as [v|e]; [|exact I]. destruct Result as [[Ok Eq]|[_ Error]]; [left|now right].
     split; [|exact Eq]. unfold native_farkas. destruct ms; [contradiction|].
@@ -190,13 +237,14 @@ Proof.
       - split; [left|];reflexivity. }
     destruct (scan_table i sigma own h F N n (LObj (RInt (KI 128)) (at_cell (S a)))
       sum_type a (sum_local q) (checker pc) test_constant leave_sum g (rows t) Map Here)
-      as (pre & x & Steps & Access & Begin).
+      as (pre & x & Steps & Access & _).
     split.
     + split;[exact (conj (proj1 (proj2 Rest)) (proj2 Run))|].
       intro Empty. right. rewrite Empty in Seen. injection Seen as Eq. rewrite <- Eq in Access.
       exists pre,x. exact (conj Steps Access).
-    + exact (FlowJoin _ _ _ _ _ _ _ _ (FlowClient _ _ _ _ _ _ Steps)
-        (FlowScan _ _ _ _ _ _ _ (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Table)))) Access Begin)).
+    + exists full,initial. split.
+      * exact (FlowClient _ _ _ _ _ _ (Stay _ _ _ _)).
+      * right. exists t. exact (conj (read_table_exact _ _ _ _ (proj1 (proj2 (proj2 Table)))) Route).
 Qed.
 
 Lemma early_close_on : forall R, path_join R -> path_client R -> path_physical R ->
@@ -280,7 +328,7 @@ Lemma sum_turns : forall i sigma own M a q pc ret K act ms cq,
     j + left = List.length ms -> natural_table T_terms full cq 0 t ks ->
     rows t = enc_terms rs -> rows_fit rs -> prefix_checked act ms j rs c ->
     client_at i initial origin ->
-    contradiction_on coefficient_course i sigma own M ret K act ms cq a full initial origin.
+    contradiction_on coefficient_finish i sigma own M ret K act ms cq a full initial origin.
 Proof.
   intros i sigma own M a q pc ret K act ms cq env F cmd Q Pc Mult Active Nonempty All Size L Inputs.
   induction left as [|left IH]; intros j g rs c n h full t ks N initial origin Count Table Rows Fit Sum Here.
@@ -294,7 +342,7 @@ Proof.
       (fun _ => scan_start a sum_type (sum_local q) (checker pc)) (scale_stack a ret K)
       (State (sum_heap M a g rs c) (S n)) (Normal (RVal VUnit)) [] Nil Here Stop)
       as (es & events & last & Paid & Charged & Steps & Together & End).
-    exact (before_contradiction_on coefficient_course coefficient_append course_physical
+    exact (before_scan_tail
       i sigma own M ret K act ms cq a full full initial origin _ _ es events
       (coefficient_local _ _ _ _ _ _ Steps) (eq_trans Charged (eq_sym Paid)) Together
       (complete_scan i sigma own last M a g rs c q pc (S n) ret K act ms full cq t ks
@@ -309,14 +357,14 @@ Proof.
       as (es & events & mid & f & saved & tree & keys & gen & ys & v & r &
         New & Enc & Good & Result & Cost & Walk & Bill & Through & At).
     destruct r as [ctl|err].
-    2: { refine (early_close_on coefficient_course coefficient_append coefficient_local course_physical
+    2: { apply failed_sum. refine (early_close_on coefficient_course coefficient_append coefficient_local course_physical
            i sigma own mid M a gen ys v j q pc f ret K act ms saved cq tree keys
            (Thrown err) New Enc Good _ full initial origin es events Cost Walk Bill Through At).
          right. exists err. reflexivity. }
     destruct ctl as [| | |val].
     2-4: destruct Result as [msg Eq]; try discriminate.
     2: { unfold problem in Eq. injection Eq as E. subst val.
-         refine (early_close_on coefficient_course coefficient_append coefficient_local course_physical
+         apply failed_sum. refine (early_close_on coefficient_course coefficient_append coefficient_local course_physical
            i sigma own mid M a gen ys v j q pc f ret K act ms
            saved cq tree keys (Normal (problem msg)) New Enc Good _ full initial origin es events
            Cost Walk Bill Through At).
@@ -329,7 +377,7 @@ Proof.
       as (more & steps & last & Paid & Charged & Next & Together & End).
     assert (Costed : requests (events ++ steps) = requests (es ++ more))
       by (apply charges_app; [exact Bill|now rewrite Paid]).
-    eapply (before_contradiction_on coefficient_course coefficient_append course_physical);
+    eapply (before_scan_tail);
 
       [exact (coefficient_append _ _ _ _ _ _ _ _ _ _ Walk (coefficient_local _ _ _ _ _ _ Next))|exact Costed|exact Together|].
     exact (IH (S j) gen ys v f last saved tree keys ltac:(lia) New Enc Good Result End).
@@ -345,7 +393,7 @@ Theorem coefficient_run : forall i sigma own h M n pc q act ms ret K D,
   fits_size (List.length ms) -> fitting_positions ms ->
   client_at i initial origin ->
   NativeCxxLogic.below (next (blocks D)) (memory (blocks D)) ->
-  contradiction_on coefficient_course i sigma own M ret K act ms (next (blocks D)) n
+  contradiction_on coefficient_finish i sigma own M ret K act ms (next (blocks D)) n
     (placed (table_object Leaf) D) initial origin.
 Proof.
   intros * Act Get Valid L Size All Here Bound.
@@ -359,7 +407,7 @@ Proof.
     exists es,events,last,(S n),(empty_outcome (actual i) n),(placed (table_object Leaf) D).
     split.
     { unfold empty_outcome. destruct (serve _ _ _ _); [exact I|right; exists empty_diagnostic; reflexivity]. }
-    split; [intros Bad; contradiction|]. split; [exact (coefficient_local _ _ _ _ _ _ Steps)|]. split.
+    split; [intros Bad; contradiction|]. split; [apply without_scan; exact (coefficient_local _ _ _ _ _ _ Steps)|]. split.
     { rewrite Paid. unfold empty_outcome. destruct (serve _ _ _ _) as [err|] eqn:Denied.
       - intros e Eq _. injection Eq as <-. exists n,0,empty_reason. split; [left; reflexivity|exact Denied].
       - intros e Bad. discriminate. }
@@ -381,7 +429,7 @@ Proof.
       unfold NativeKernelObjects.fits_wide. lia. }
     pose proof (NativeUnrTableRegistrationRange.empty_terms D Bound) as Table.
     assert (Empty : rows_fit []) by constructor.
-    eapply (before_contradiction_on coefficient_course coefficient_append course_physical);
+    eapply (before_scan_tail);
       [exact (coefficient_local _ _ _ _ _ _ Steps)|exact (eq_trans Charged (eq_sym Paid))|exact Together|].
     exact (sum_turns i sigma own M n q pc ret K act (m::ms) (next (blocks D))
       Q Pc Mult Act ltac:(discriminate) All Size L Valid

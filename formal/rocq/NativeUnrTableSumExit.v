@@ -207,6 +207,7 @@ Theorem finish_sum : forall i sigma own h M a g rs n c ty sum this ret K full cq
     table_gone (actual i) full cq t out /\
     next (blocks full) <= last /\ natural_table T_terms (after_reads full last) cq 0 t keys /\
     table_gone (actual i) (after_reads full last) cq t out /\
+    scan_path (at_cell a) (rows t) initial ready /\
     read_steps
       (AtClient (stored_at (at_cell a) cq full) initial) events
       (AtClient (stored_at (at_cell a) cq (after_reads full last)) ready) /\
@@ -225,7 +226,7 @@ Proof.
   destruct (scan_checked i sigma own h F N n (memory (blocks full)) (next (blocks full))
     (autos full) (operation full) (asked full) cq 0 t rs g a (LObj (RInt (KI 128)) (at_cell (S a))) ty sum this test_constant
     leave_sum acc Cells Low Rows Fit Tab Map At)
-    as (front & pre & mid & d & r & Result & Cost & Walk & Free & Trace & Here).
+    as (front & pre & mid & d & r & Result & Cost & Walk & Route & Free & Trace & Here).
   assert (Test : test_passed (all_zero acc) r).
   { unfold test_passed. destruct (all_zero acc); [exact (proj1 Result)|].
     destruct Result as (idx & v & x & _ & _ & _ & Answer).
@@ -245,6 +246,7 @@ Proof.
   split;[exact Answer|]. split;[exact (destroy_sum _ _ _ _ _ _ _ _ Table Rows Fit Answer)|].
   split;[exact Later|]. split;[exact Kept|].
   split;[exact (destroy_sum _ _ _ _ _ _ _ _ Kept Rows Fit Answer)|].
+  split;[rewrite Rows;exact (ScanJoin _ _ _ _ _ Route (ScanClient _ _ _ _ _ Rest))|].
   split;[|split;[exact Charge|]].
   - unfold stored_at. destruct full as [? ? [] ? ?]. exact Whole.
   - split;[exact (resident_path _ _ _ _ _ (proj1 Whole))|].
