@@ -51,4 +51,11 @@ class Hasher {
 
 Digest hash_bytes(std::string_view text);
 
+namespace detail {
+// For tests: digests are computed without the processor's SHA-256 instructions
+// while `only` holds, so the two ways can be compared. Not for use while
+// another thread digests.
+void compress_portably(bool only);
+} // namespace detail
+
 } // namespace cppl::source

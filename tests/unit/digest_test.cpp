@@ -23,6 +23,23 @@ CPPL_TEST(digest_matches_the_published_sha256_vectors) {
                   std::string("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"));
 }
 
+// The processor's SHA-256 instructions, where the compiler uses them, give the
+// digest the portable rounds give, at every length around the block borders.
+CPPL_TEST(digest_is_the_same_with_and_without_the_processors_instructions) {
+    std::string text;
+    for (std::size_t length = 0; length < 300; ++length) {
+        const std::string with = digest_of(text);
+        cppl::source::detail::compress_portably(true);
+        const std::string without = digest_of(text);
+        cppl::source::detail::compress_portably(false);
+        CPPL_CHECK_EQ(with, without);
+        text.push_back(static_cast<char>('a' + (length * 7) % 26));
+    }
+    cppl::source::detail::compress_portably(true);
+    CPPL_CHECK_EQ(digest_of("abc"), std::string("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+    cppl::source::detail::compress_portably(false);
+}
+
 CPPL_TEST(digest_spans_more_than_one_block) {
     std::string long_message(1000, 'a');
     CPPL_CHECK_EQ(digest_of(long_message).size(), std::size_t{64});

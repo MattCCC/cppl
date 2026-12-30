@@ -90,6 +90,11 @@ std::optional<std::filesystem::path> executable_path() {
 // is bounded like any other hostile input.
 constexpr std::uintmax_t kMaxSourceBytes = std::uintmax_t{1} << 30U;
 
+// The compiler's own executable is not such an input: it is the program that
+// runs, however large its debug information makes it. The bound only keeps a
+// read from going on without end.
+constexpr std::uintmax_t kMaxOwnBytes = std::uintmax_t{1} << 36U;
+
 // The size of a regular file, or why it is not one. A device, a FIFO or a
 // directory is never read: an interface naming one could make a read that
 // never ends, or never starts.
@@ -336,7 +341,8 @@ std::expected<artifact::Configuration, std::string> current_configuration(const 
                                                                           const std::vector<std::string>& arguments,
                                                                           Language language) {
     const std::optional<std::filesystem::path> self = executable_path();
-    const std::optional<source::Digest> build = self.has_value() ? digest_of_file(*self) : std::nullopt;
+    const std::optional<source::Digest> build =
+        self.has_value() ? digest_of_regular_file(*self, kMaxOwnBytes) : std::nullopt;
     if (!build.has_value()) {
         return std::unexpected("this compiler cannot identify its own build, which a verification interface "
                                "records");

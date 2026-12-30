@@ -2,10 +2,30 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <string_view>
+
+// The compression of one block by the processor's own SHA-256 instructions,
+// where the target has them (64-bit Arm). The digest is the same to the bit;
+// only the time differs, some tenfold on a file as large as the compiler.
+#if defined(__aarch64__) && (defined(__APPLE__) || defined(__linux__)) && (defined(__clang__) || defined(__GNUC__))
+#define CPPL_SHA256_ARM 1
+#include <arm_neon.h>
+#if defined(__linux__)
+#include <sys/auxv.h>
+#ifndef HWCAP_SHA2
+#define HWCAP_SHA2 (1UL << 6)
+#endif
+#endif
+#if defined(__clang__)
+#define CPPL_SHA256_TARGET __attribute__((target("sha2")))
+#else
+#define CPPL_SHA256_TARGET __attribute__((target("+sha2")))
+#endif
+#endif
 
 namespace cppl::source {
 
@@ -25,13 +45,69 @@ constexpr std::uint32_t rotate_right(std::uint32_t value, std::uint32_t amount) 
     return (value >> amount) | (value << (32u - amount));
 }
 
+#ifdef CPPL_SHA256_ARM
+// Whether this processor has the instructions. Every Apple one has; Linux
+// says so in the auxiliary vector.
+bool has_sha256_instructions() {
+#if defined(__APPLE__)
+    return true;
+#else
+    static const bool has = (getauxval(AT_HWCAP) & HWCAP_SHA2) != 0;
+    return has;
+#endif
+}
+
+CPPL_SHA256_TARGET void compress_with_instructions(std::array<std::uint32_t, 8>& state, const std::uint8_t* block) {
+    uint32x4_t low = vld1q_u32(state.data());
+    uint32x4_t high = vld1q_u32(state.data() + 4);
+    const uint32x4_t low_before = low;
+    const uint32x4_t high_before = high;
+    std::array<uint32x4_t, 4> words{};
+    for (std::size_t index = 0; index < 4; ++index) {
+        words[index] = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(block + 16 * index)));
+    }
+    // Four rounds at a time; the schedule of the next sixteen words is made
+    // from the last sixteen as the rounds go.
+    for (std::size_t group = 0; group < 16; ++group) {
+        const std::size_t at = group % 4;
+        const uint32x4_t keyed = vaddq_u32(words[at], vld1q_u32(kRoundConstants.data() + 4 * group));
+        const uint32x4_t carried = low;
+        low = vsha256hq_u32(low, high, keyed);
+        high = vsha256h2q_u32(high, carried, keyed);
+        if (group < 12) {
+            words[at] = vsha256su1q_u32(vsha256su0q_u32(words[at], words[(at + 1) % 4]), words[(at + 2) % 4],
+                                        words[(at + 3) % 4]);
+        }
+    }
+    vst1q_u32(state.data(), vaddq_u32(low, low_before));
+    vst1q_u32(state.data() + 4, vaddq_u32(high, high_before));
+}
+#endif
+
+std::atomic<bool>& portable_only() {
+    static std::atomic<bool> only{false};
+    return only;
+}
+
 } // namespace
+
+namespace detail {
+void compress_portably(bool only) {
+    portable_only() = only;
+}
+} // namespace detail
 
 Hasher::Hasher() {
     state_ = {0x6a09e667u, 0xbb67ae85u, 0x3c6ef372u, 0xa54ff53au, 0x510e527fu, 0x9b05688cu, 0x1f83d9abu, 0x5be0cd19u};
 }
 
 void Hasher::compress(const std::uint8_t block[64]) {
+#ifdef CPPL_SHA256_ARM
+    if (!portable_only() && has_sha256_instructions()) {
+        compress_with_instructions(state_, block);
+        return;
+    }
+#endif
     std::array<std::uint32_t, 64> schedule{};
     for (std::size_t index = 0; index < 16; ++index) {
         schedule[index] = (static_cast<std::uint32_t>(block[index * 4]) << 24) |
