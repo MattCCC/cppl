@@ -10,7 +10,6 @@ Print Assumptions NativeUnrTableInitialBuilder.headers_drop
   NativeUnrTableInitialBuilder.no_tables_yet
   NativeUnrTableInitialBuilder.impossible_scan
   NativeUnrTableInitialBuilder.impossible_reads
-  NativeUnrTableInitialBuilder.read_only_walk
   NativeUnrTableInitialBuilder.kept_expression_at
   NativeUnrTableInitialBuilder.kept_expression
   NativeUnrTableInitialBuilder.quiet_prefix

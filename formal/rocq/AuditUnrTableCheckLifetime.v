@@ -3,5 +3,6 @@ Print Assumptions NativeUnrTableCheckLifetime.destroy_route
   NativeUnrTableCheckLifetime.facts_continuation
   NativeUnrTableCheckLifetime.finish_buffer
   NativeUnrTableCheckLifetime.left_before_request
+  NativeUnrTableCheckLifetime.live_arithmetic_read
   NativeUnrTableCheckLifetime.live_arithmetic_request
   NativeUnrTableCheckLifetime.table_with_arithmetic.

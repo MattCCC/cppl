@@ -24,7 +24,7 @@ From CppL Require NativeCxxLogic NativeKernelTrees NativeKernelLinear NativeKern
   NativeUnrTableBuilder
   NativeUnrSource NativeUnrRun NativeUnrBufferHost NativeUnrBufferEndpoint NativeUnrTableStack
   NativeUnrBufferSource Linear Syntax.
-From CppL Require Import NativeUnrTableCheckRoot NativeUnrTableCheckLifetime NativeUnrTableFirstLookup
+From CppL Require Import NativeUnrTableCheckRoot NativeUnrTableCheckLifetime NativeUnrTableFirstLookup NativeUnrTableSystemResume
   NativeUnrTableTruthLookup NativeUnrTableInitialBuilder NativeUnrTableCacheMiss NativeUnrTableConstraintReturn.
 Import BodySteps ListNotations.
 Local Open Scope string_scope.
@@ -71,7 +71,7 @@ Proof.
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   destruct Operation as
-    [(events & picks & out & L & key & t & w & sign & F & next0 & Walk & Back & Cache & Valid & Key & Prepared)|
+    [(events & picks & out & L & key & t & w & sign & F & next0 & Walk & Back & Cache & Valid & Key & cl & Prepared)|
      (events & picks & out & L & n & F & resume & Walk & Back & Model)].
   - assert (All : es = front ++ route ++ post) by now rewrite Split,Cut,app_assoc.
     destruct (lookup_position i init es z a Ready Ow Fit Earlier front origin (route ++ events)
@@ -80,12 +80,13 @@ Proof.
       (ex_intro _ (route ++ post) (conj All
         (routed_join _ _ _ _ _ Skip Tail)))
       Back Cache Valid Key End Table Path) as [Done|Lookup];[now left|].
-    destruct Lookup as (pre & x & e & rest & EqRun & Run & After & AtLookup).
+    destruct Lookup as (pre & x & e & rest & EqRun & Run & After & AtLookup & Len0).
     destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
       pre x e rest picks own out F next0 key w sign t L rho held mem cmd J
-      EqRun Run After AtLookup Call Back Cache Valid Key Prepared) as [Done|Miss].
+      ret (Automatic a::K) ((a,cl)::M) (List.length front)
+      EqRun Run After AtLookup Call Back Cache Valid Key Len0 Prepared) as [Done|Miss].
     + rewrite End in Done. now left.
-    + right. split;[now left|]. intro Quiet.
+    + right. split;[left;do 5 eexists;exact Miss|]. intro Quiet.
       rewrite (Quiet pre x e rest EqRun Run) in AtLookup. discriminate.
   - destruct (to_next_call _ _ _ Walk _ _ _ _ Tail On Call) as (pt & rest & Parts & Head & After & AtBegin).
     assert (At0 : on_client origin entry) by (exists st;now rewrite Here).
@@ -279,4 +280,56 @@ Proof.
   apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
   intro Live. destruct (Linear Live) as [Done|(Active & _ & FirstAt)];[now left|].
   right. exact (conj Active FirstAt).
+Qed.
+
+(* The failed polynomial branch has already gone back through this
+   invocation's checker. A request still in the miss uses a live,
+   initialized Expression. *)
+Theorem table_with_expression :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (at_table p = true -> needs_caller i init es z cmd s) ->
+   (live_arithmetic i init es z (fst r) cmd own h ->
+      row_origin i init n (fst r) cmd s \/
+      (after_truth i init es z own h cmd /\
+       (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
+         (resumed_miss i init es z a /\ expression_started i init es z a \/ reached_impossible i init es z a /\
+           (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
+       (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply table_with_polynomial.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Linear.
+  apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
+  intro Live. destruct (Linear Live) as [Done|(Active & _ & FirstAt)];[now left|].
+  pose proof (proj1 (proj2 View)) as Ow. pose proof (proj1 (proj2 (proj2 View))) as Fit.
+  destruct (live_arithmetic_read i init es z (fst r) cmd own h Ready Ow Fit Earlier Prior Live)
+    as [Done|[_ (a & Path & Call & Next)]];[now left|].
+  destruct Next as [Hit|(pre & x & rest & arm & st & picks & owner & held & F & resume & L & clock &
+     Split & Start & At & Tail & Seen & Model)].
+  - right. split;[exact Active|]. split;[|exact FirstAt].
+    exists a. split;[exact Path|]. split;[exact Call|now left].
+  - assert (Table : at_table p = true).
+    { destruct Path as (prefix & r0 & flag & site0 & us & sigma & old & h0 & k & ret & frames &
+        pc & pl & ps & goal & facts & kind & current & q & f & amount & fc & fl & post &
+        r1 & b1 & s1 & u1 & rho & cmd1 & J & held1 & mem & _ & _ & _ & _ & _ & _ & _ & End & Here & _).
+      exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
+        at_table (A.client_point (fst (snd state)))) End) Here). }
+    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior pre x rest arm st picks owner held F
+      resume L clock r b site u tau cmd K own h Split Start At Tail Seen eq_refl Table Model)
+      as [Done|Pending];[now left|].
+    right. split;[exact Active|]. split;[|exact FirstAt].
+    exists a. split;[exact Path|]. split;[exact Call|]. right. split;[|exact Pending].
+    exists pre,x,rest,picks,owner,held,F,resume,L,clock. split;[exact Split|]. split;[exact Start|].
+    split;[exists st;now rewrite At|exact (conj Tail Seen)].
 Qed.

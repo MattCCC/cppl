@@ -58,7 +58,7 @@ Local Abbreviation runs := (walk point event stepP).
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
 From CppL Require NativeKernelFactObjects NativeKernelCheckLin NativeKernelChecker NativeKernelEvidence Linear LinearCanonical.
-From CppL Require Import NativeUnrScope NativeUnrTableSorted NativeUnrTableRequests.
+From CppL Require Import NativeUnrScope NativeUnrTableSorted NativeUnrTableSystemResume NativeUnrTableRequests.
 
 Fixpoint system_blocks (s : stmt) : list stmt :=
   match s with
@@ -612,7 +612,7 @@ Theorem arithmetic_at_request : forall i init es z,
   NativeKernelTrees.prop_fits P -> fits_size (List.length G) -> every NativeKernelTrees.ty_fits G ->
   fits_evid (NELin facts proof) -> Forall (NativeKernelCheckLin.fact_ok ds limits G assumptions) facts ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  builder_at_request i init es z held mem cmd \/
+  (builder_at_request i init es z held mem cmd /\ pending_builder i init es z held mem) \/
   exists fs mid suffix tau out d answer Fs,
     let final := response_point (actual i) tau own out f K answer 0 in
     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
@@ -664,12 +664,24 @@ Proof.
     ds limits G assumptions facts proof P t ty A0 ar p r b site u rho cmd J held mem
     M n f c first x dest Split Start Tail End Table C A Q L S0 Arith Ptr Value
     Values Binders Context Limits Goal Valid Size Types Fits Checked.
-  destruct (facts_at_request i init es z Ready Ow Fit Earlier
+  assert (Reading :
+  (exists fs mid suffix tau out d answer Fs,
+     let final := response_point (actual i) tau own out f K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists st, snd (A.active (fst (snd mid))) = AtClient st final) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends f K (State M d) answer) /\
+     n < d /\ map native_of_prop Fs = map fst facts /\ system_result ds limits G Fs P answer) \/
+    row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+    (builder_at_request i init es z held mem cmd /\ pending_builder i init es z held mem)).
+  { destruct (facts_read_at_request i init es z Ready Ow Fit Earlier
     prefix post previous armed entry replies sigma own h f K env pc a goal pl l R U V W X
     ds limits G assumptions facts proof P t ty r b site u rho cmd J held mem
     Split Start Tail End Table C A Q L S0 Values Binders Context Limits Goal Valid Size Types Fits Checked)
-    as [(fs & mid & suffix & tau & out & d & answer & Fs & Cut & Trace & After & At & Here &
-         Later & Same & Result)|Builder];[|right;now left].
+      as [Done|[Build Step]];[now left|].
+    destruct (Step Prior) as [Done|[Origin|Pending]];[now left|right;now left|].
+    right. right. exact (conj Build Pending). }
+  destruct Reading as [(fs & mid & suffix & tau & out & d & answer & Fs & Cut & Trace & After & At & Here &
+         Later & Same & Result)|[Origin|Builder]];[|now left|right;now left].
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   assert (Kinds : (forall v, answer <> system_ok v) \/
@@ -784,7 +796,7 @@ Theorem arithmetic_until_return : forall i init es z,
   NativeKernelTrees.prop_fits P -> fits_size (List.length G) -> every NativeKernelTrees.ty_fits G ->
   fits_evid (NELin facts proof) -> Forall (NativeKernelCheckLin.fact_ok ds limits G assumptions) facts ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  builder_at_request i init es z held mem cmd \/
+  (builder_at_request i init es z held mem cmd /\ pending_builder i init es z held mem) \/
   exists trace back tail picks saved clock result,
     let send := fun v => ret (CReturn v) in
     let final := response_point (actual i) picks own saved send K result 0 in

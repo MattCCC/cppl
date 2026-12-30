@@ -1,9 +1,11 @@
 From CppL Require NativeUnrTableCacheMiss.
-Print Assumptions NativeUnrTableCacheMiss.empty_read
+Print Assumptions NativeUnrTableCacheMiss.read_only_walk
+  NativeUnrTableCacheMiss.empty_read
   NativeUnrTableCacheMiss.find_empty_back
   NativeUnrTableCacheMiss.query_empty_back
   NativeUnrTableCacheMiss.end_empty_back
   NativeUnrTableCacheMiss.after_end
   NativeUnrTableCacheMiss.current_end
   NativeUnrTableCacheMiss.empty_lookup_in_run
-  NativeUnrTableCacheMiss.polynomial_in_run.
+  NativeUnrTableCacheMiss.polynomial_in_run
+  NativeUnrTableCacheMiss.polynomial_result.

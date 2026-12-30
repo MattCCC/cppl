@@ -36,131 +36,7 @@ Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) =
 Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
 
-Lemma no_prior_table : forall x es z, runs x es z -> before_dispatch x es ->
-  forall prefix y, runs x prefix y -> List.length prefix < List.length es ->
-  calling (snd y) = None.
-Proof.
-  intros * Run. induction Run as [x|x j v es z Step Tail IH];intros First prefix y Path Short.
-  - cbn [List.length] in Short. lia.
-  - inversion Path as [|u e w fs t One More];subst.
-    + exact (First [] y j es eq_refl (Stay _ _ _ _)).
-    + rewrite Step in One. injection One as <- <-.
-      apply (IH (before_suffix x [j] v es ltac:(econstructor;[exact Step|constructor]) First) fs y More).
-      cbn [List.length] in Short. lia.
-Qed.
-
-Lemma put_after_birth : forall i init n,
-  ready i -> owed i -> fit (environment i) -> earlier i init n ->
-  forall pre u v tau own h K a addr idx k,
-  let c := Invoke 137 [RLoc (cache_field a); RLoc (at_cell addr); RLoc (at_cell idx)] k in
-  runs (initial i init) pre (u,v) -> List.length pre < n ->
-  calling v = Some (at_host i tau own h c K) ->
-  a < NativeUnrTableRouting.clock (u,v).
-Proof.
-  intros * Ready Ow Fit Earlier. intros * Start Short Call.
-  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Start [] (reply_at (actual i)) (begun i init)
-    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Short) (Reached _ _ _ _ _ _ _)
-    (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
-  destruct (called _ _ Call) as (b & old & p & rs & replies & -> & Table).
-  pose proof (P.on_time _ _ _ View) as Clock.
-  change (B.observes i p d /\ p = at_host i tau own h c K /\ rs = []) in View.
-  destruct View as [Base [-> ->]].
-  pose proof (running_source i tau own h c K d Base) as Eq. subst d.
-  unfold NativeUnrTableRouting.clock. rewrite <- Clock.
-  destruct (searched_map _ _ _ _ _ _ _ _ _ _ _ Ready Past (or_intror (or_intror (or_introl eq_refl))) I)
-    as (order & ty & val & rows & Read).
-  assert (Seen : client_at i (at_host i tau own h c K) (tau,Running c K (src own h))).
-  { destruct Base as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
-  exact (NativeCxxLogic.fetch_root _ _ _ _ Read (running_below _ _ _ _ _ _ _ _ Seen)).
-Qed.
-
-Lemma fresh_cache : forall i init es z s a,
-  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall front x rest, es = front ++ rest -> runs (initial i init) front x -> runs x rest z ->
-  NativeUnrTableRouting.clock x <= a -> before_dispatch x rest ->
-  declaration_path i init es z s a ->
-  fetch (memory s) (cache_field a) = Some (map_value T_values []) ->
-  cache_access i init (List.length es) (fst (fst z)) s a.
-Proof.
-  intros * Ready Ow Fit Earlier front x rest Parts Run Tail Time First Path Empty.
-  pose proof (routed_join _ _ _ _ _ Run Tail) as Full. rewrite <- Parts in Full.
-  assert (Live : In a (map fst (memory s))).
-  { unfold fetch in Empty. change (root (cache_field a)) with a in Empty.
-    destruct (lookup a (memory s)) as [c|] eqn:Here;[|discriminate].
-    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
-  pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.
-  left. left. right. right. exists es,z. split;[exact Full|]. split;[reflexivity|].
-  split;[reflexivity|]. split;[exact Life|].
-  intros (pre & r & v & e & t & w & post & q & rows & _ & _ & _ & _ & _ & Event & _ & Changed & _).
-  destruct Event as [(_ & Born)|(prefix & u & node & tau & own & h & K & addr & idx & k & site & fs &
-    returned & back & Short & Start & Call & _)].
-  - apply Changed. exact (eq_trans Empty (eq_sym Born)).
-  - pose proof (put_after_birth _ _ _ Ready Ow Fit Earlier prefix u node tau own h K a addr idx k
-      Start Short Call) as New.
-    destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Run Start)
-      as [Same|[(j & mid & more & One & Rest & Eq)|(j & mid & more & One & Rest & Eq)]].
-    + rewrite Same in Time. lia.
-    + assert (Span : runs x (j::more) (u,node)) by (econstructor;eassumption).
-      pose proof (no_prior_table _ _ _ Tail First _ _ Span
-        ltac:(rewrite Eq,Parts,!length_app in Short;lia)) as No.
-      change (calling node = None) in No. congruence.
-    + assert (Span : runs (u,node) (j::more) x) by (econstructor;eassumption).
-      pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Span _ Start
-        ltac:(rewrite Parts,Eq,!length_app;lia)). lia.
-Qed.
-
-Definition previous_lookup i init (es : list event) z a :=
-  exists prefix entry suffix tau own h K k key w sign t L,
-    let cmd := cache_find a key k in let p := at_host i tau own h cmd K in
-    List.length prefix < List.length es /\ es = prefix ++ suffix /\
-    runs (initial i init) prefix entry /\ runs entry suffix z /\ calling (snd entry) = Some p /\
-    client_at i p (tau,Running cmd K (State L (S key))) /\
-    fetch L (cache_field a) = Some (map_value T_values []) /\
-    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t).
-
-Lemma lookup_position : forall i init es z a,
-  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall front x before start arm site replies tau own h K k key w sign t L
-    r b st u rho cmd J held mem,
-  let c := cache_find a key k in let call := at_host i tau own h c K in
-  let dest := at_host i rho held mem cmd J in
-  runs (initial i init) front x -> snd x = (A.Point (arm,AtClient site start) start [] replies,0) ->
-  NativeUnrTableRouting.clock x <= a -> host_walk start before call ->
-  (exists post, es = front ++ post /\ runs x post z) ->
-  client_at i call (tau,Running c K (State L (S key))) ->
-  fetch L (cache_field a) = Some (map_value T_values []) ->
-  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
-  z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
-  declaration_path i init es z (src held mem) a ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  exists prefix entry e suffix,
-    es = prefix ++ e :: suffix /\ runs (initial i init) prefix entry /\
-    runs entry (e::suffix) z /\ calling (snd entry) = Some call.
-Proof.
-  intros * Ready Ow Fit Earlier. intros * Start Here Time Walk (post & Split & Tail) Seen Empty Valid Key End Table Path.
-  assert (Call : calling (snd z) = Some dest).
-  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-  assert (At : on_client x start) by (rewrite Here;exists site;reflexivity).
-  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail At Call)
-    as (y & rest & Parts & Skip & Suffix & Arrived).
-  destruct (client_state i init front x Start start At) as (flag & old & n & Base).
-  assert (Nil : n = 0) by (rewrite Here in Base;now injection Base). subst n.
-  destruct (client_gap _ _ _ Walk _ _ _ _ Base Skip) as (Quiet & flag1 & site1 & On).
-  assert (Hit : calling (snd y) = Some call) by (rewrite On;reflexivity).
-  destruct rest as [|e rest].
-  2: { right. exists (front ++ before),y,e,rest.
-       split;[now rewrite Split,Parts,app_assoc|].
-       exact (conj (routed_join _ _ _ _ _ Start Skip) (conj Suffix Hit)). }
-  assert (Same : y = z) by now inversion Suffix. rewrite Same in Hit,Skip. rewrite Call in Hit. unfold dest,call in Hit.
-  injection Hit as E1 E2 E3 E4 E5. subst rho cmd J held mem.
-  assert (Memory : src own h = State L (S key)).
-  { destruct Seen as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-  rewrite app_nil_r in Parts. subst post.
-  pose proof (fresh_cache i init es z (src own h) a Ready Ow Fit Earlier front x before
-    Split Start Skip Time Quiet Path ltac:(rewrite Memory;exact Empty)) as History.
-  rewrite End in History. left. left. right. exists a. split;[exact History|].
-  right. left. exists key,w,sign,t,k. split;[reflexivity|]. split;[exact Valid|now rewrite Memory].
-Qed.
+From CppL Require Export NativeUnrTableSystemResume.
 
 Lemma lookup_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -182,7 +58,7 @@ Proof.
   destruct (lookup_position i init es z a Ready Ow Fit Earlier front x before start arm site replies
     tau own h K k key w sign t L r b st u rho cmd J held mem
     Start Here Time Walk Path Seen Empty Valid Key End Table Decl)
-    as [Done|(prefix & entry & e & suffix & Cut & Run & Tail & Call)];[now left|].
+    as [Done|(prefix & entry & e & suffix & Cut & Run & Tail & Call & _)];[now left|].
   right. exists prefix,entry,(e::suffix),tau,own,h,K,k,key,w,sign,t,L.
   split;[rewrite Cut,length_app;cbn [List.length];lia|].
   exact (conj Cut (conj Run (conj Tail (conj Call (conj Seen (conj Empty (conj Valid Key))))))).

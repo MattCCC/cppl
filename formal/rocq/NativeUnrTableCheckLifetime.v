@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTableClientPath NativeUnrTableRouting NativeUnrTableOrigin NativeUnrTableAlive
   NativeUnrTableReceivers NativeUnrTableOwnership NativeUnrTableRevisit NativeUnrTableBuilderFrame
   NativeUnrTableRowAccess NativeUnrTableSumRequest NativeUnrTableSumCalls NativeUnrTableBufferFrame
-  NativeUnrTableSorted NativeUnrTableRequests NativeUnrTableCheckSum NativeUnrTableCheckRoot NativeUnrTableCheckArithmetic.
+  NativeUnrTableSorted NativeUnrTableSystemResume NativeUnrTableRequests NativeUnrTableCheckSum NativeUnrTableCheckRoot NativeUnrTableCheckArithmetic.
 From CppL Require NativeCxxLogic NativeKernelTrees NativeKernelFactObjects NativeKernelCheckLin
   NativeUnrSource NativeUnrRun NativeUnrBufferClient NativeUnrBufferFactSource NativeUnrBufferHost
   NativeUnrBufferEndpoint NativeUnrTableStable NativeUnrTableArguments.
@@ -210,11 +210,11 @@ Definition live_arithmetic i init es z R0 cmd held mem :=
   fits_evid (NELin facts proof) /\ Forall (NativeKernelCheckLin.fact_ok ds limits G assumptions) facts /\
   R0 = fst r /\ In a (map fst (memory (src held mem))).
 
-Lemma live_arithmetic_request : forall i init es z R cmd held mem,
+Lemma live_arithmetic_read : forall i init es z R cmd held mem,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   live_arithmetic i init es z R cmd held mem ->
-  row_origin i init (List.length es) R cmd (src held mem) \/ builder_at_request i init es z held mem cmd.
+  row_origin i init (List.length es) R cmd (src held mem) \/ (builder_at_request i init es z held mem cmd /\ pending_builder i init es z held mem).
 Proof.
   intros * Ready Ow Fit Earlier Prior
     (prefix & post & previous & armed & entry & replies & sigma & own & h & k & ret & K & env &
@@ -240,6 +240,17 @@ Proof.
       r b site u rho cmd J held mem _ _ After At Lt End Table Live).
     + now rewrite Split,Cut,Parts,!app_assoc.
     + exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Start Run) Head).
+Qed.
+
+Lemma live_arithmetic_request : forall i init es z R cmd held mem,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  live_arithmetic i init es z R cmd held mem ->
+  row_origin i init (List.length es) R cmd (src held mem) \/ builder_at_request i init es z held mem cmd.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Live.
+  destruct (live_arithmetic_read i init es z R cmd held mem Ready Ow Fit Earlier Prior Live)
+    as [Done|[Build _]];[now left|now right].
 Qed.
 
 Local Abbreviation past_to i init pi d :=

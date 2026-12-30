@@ -220,20 +220,7 @@ Proof.
   exists resume,k. exact (conj Head (conj Text Empty)).
 Qed.
 
-Lemma read_only_walk : forall i tau own h c K M n cmd F L d,
-  client_at i (at_host i tau own h c K) (tau,Running c K (State M n)) ->
-  recording (actual i) [] (Running c K (State M n)) (Running cmd F (State L d)) ->
-  exists events final, host_walk (at_host i tau own h c K) events (at_host i tau own final cmd F) /\
-    effects events = [] /\ src own final = State L d.
-Proof.
-  intros * ((_ & Seen) & (_ & _ & _ & Tags) & _) Text.
-  destruct (Text (turn (actual i))) as (events & Run & NoneAt).
-  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Run
-    by (generalize (actual i); intros []; reflexivity).
-  destruct (replayed _ _ _ _ Run I tau own h Seen Tags)
-    as (final & Walk & _ & Visible & _).
-  exists events,final. split;[exact Walk|]. split;[exact NoneAt|]. inversion Visible. reflexivity.
-Qed.
+From CppL Require Export NativeUnrTableCacheMiss.
 
 Lemma kept_expression_at : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n ->

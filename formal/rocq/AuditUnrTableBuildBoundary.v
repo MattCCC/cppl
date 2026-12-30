@@ -3,6 +3,7 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.copied_failure
   NativeUnrTableBuildBoundary.rejected_failure
   NativeUnrTableBuildBoundary.translation_exit
+  NativeUnrTableBuildBoundary.translation_rejected
   NativeUnrTableBuildBoundary.builder_rejection
   NativeUnrTableBuildBoundary.decline_operand
   NativeUnrTableBuildBoundary.decline_normal

@@ -1,0 +1,20 @@
+From CppL Require NativeUnrTableSystemResume.
+Print Assumptions NativeUnrTableSystemResume.no_prior_table
+  NativeUnrTableSystemResume.put_after_birth
+  NativeUnrTableSystemResume.fresh_cache
+  NativeUnrTableSystemResume.lookup_position
+  NativeUnrTableSystemResume.read_position
+  NativeUnrTableSystemResume.between_prefixes
+  NativeUnrTableSystemResume.resume_rejection
+  NativeUnrTableSystemResume.system_read_at_request
+  NativeUnrTableSystemResume.system_at_request
+  NativeUnrTableSystemResume.system_operand_site
+  NativeUnrTableSystemResume.system_conversion
+  NativeUnrTableSystemResume.inside_restored
+  NativeUnrTableSystemResume.inside_return
+  NativeUnrTableSystemResume.span_route
+  NativeUnrTableSystemResume.ordinary_span
+  NativeUnrTableSystemResume.current_span
+  NativeUnrTableSystemResume.ready_client
+  NativeUnrTableSystemResume.facts_read_at_request
+  NativeUnrTableSystemResume.facts_at_request.

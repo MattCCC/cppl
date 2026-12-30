@@ -1,9 +1,5 @@
 From CppL Require NativeUnrTableFirstLookup.
-Print Assumptions NativeUnrTableFirstLookup.no_prior_table
-  NativeUnrTableFirstLookup.put_after_birth
-  NativeUnrTableFirstLookup.fresh_cache
-  NativeUnrTableFirstLookup.lookup_position
-  NativeUnrTableFirstLookup.lookup_in_run
+Print Assumptions NativeUnrTableFirstLookup.lookup_in_run
   NativeUnrTableFirstLookup.builder_left
   NativeUnrTableFirstLookup.equation_request
   NativeUnrTableFirstLookup.builder_first_request

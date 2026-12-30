@@ -403,7 +403,10 @@ Theorem value_before_table : forall i sigma own h k K M n a term ty ds limits G 
     NativeKernelLinearValues.key_fits (w,s,t) /\ fetch L (at_cell key) = Some (enc_typed w s t) /\
     fetch L (at_cell f) = Some (norm_value t) /\
     t = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
-    fetch L ty = Some (type_value w s)).
+    fetch L ty = Some (type_value w s) /\
+    (forall d answer, passage (actual i) []
+      (ends (fun v => prepared_exit n (CReturn v)) F (State L d) answer)
+      (ends k K (State M d) answer))).
 Proof.
   intros * Ow Fit At Model Term T Size Ty Y Width.
   destruct (value_prefix i (turn (actual i)) sigma own h k K M n a term ty ds limits G r St x w s
@@ -432,6 +435,13 @@ Proof.
   split;[exact Run|]. split;[exact Seen|]. split;[exact Later|]. split;[exact Fresh|].
   split;[exact Builder|]. split;[exact (conj Width Valid)|].
   split;[exact Key|]. split;[exact Norm|]. split;[exact Exact|].
+  split.
+  2: { intros d answer.
+       destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+       exact (release_prepared (actual i) a N n M r f d w s t k K answer
+         (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At))
+         (proj2 (NativeKernelLinearMembers.level_assigned M a r N Take))
+         (undo_level _ _ _ _ _ _ _ _ Model Take)). }
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Ty (running_below _ _ _ _ _ _ _ _ At)) as Low.
   unfold prepared_memory,norm_memory. cbn [frame_at born memory next].
   do 3 rewrite NativeCxxLogic.fetch_there by lia.

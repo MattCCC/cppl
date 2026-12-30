@@ -5,4 +5,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.table_with_polynomial
   NativeUnrTableBuilderReturns.table_with_constraint_returns
   NativeUnrTableBuilderReturns.table_with_cache_miss
-  NativeUnrTableBuilderReturns.table_with_builder_returns.
+  NativeUnrTableBuilderReturns.table_with_builder_returns
+  NativeUnrTableBuilderReturns.table_with_expression.
