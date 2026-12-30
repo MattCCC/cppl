@@ -94,6 +94,28 @@ Proof.
     (Extension E low (Nat.max k deep) t a path ds rev id name Ps Rt body arg) Hx) as W.
   rewrite <- Run'. exact W.
 Qed.
+(* The bound is independent of the caller and of where the call occurs. *)
+Lemma lent_revision_bound : forall beyond x g f h k after r given revision,
+  lendable x g f -> f <> F_revision ->
+  lent_define beyond x g k = Some (Returned after r) ->
+  fetch (memory after) (reached_by x g) = Some (under h (enc_context (context_definitions x ++ [given]) (Some revision))) ->
+  (next (store_before x) <= revision)%nat.
+Proof.
+  intros beyond x g f h k after r given revision Hx Nf Run F.
+  destruct (lent_or_plain beyond x g f Nf) as [L|(P & -> & Plain)].
+  - pose proof (lent_define_refines beyond x g f k Hx L) as W. rewrite Run in W.
+    destruct W as (_ & M' & _ & [(d' & revision' & _ & _ & _ & _ & F' & Le)|(e' & _ & _ & F')]); rewrite F in F'; apply some_same in F'.
+    + apply same_revision in F' as (Same & _). injection Same as ->. lia.
+    + unfold context_before in F'. apply same_revision in F' as (_ & Len). destruct (one_more _ _ (eq_sym Len)).
+  - destruct (Plain Hx) as [Hz Is]. rewrite Is in Run. pose proof (plain_ends x k _ Hz Run) as W. rewrite P in F.
+    destruct W as (_ & M' & _ & [(d' & revision' & g0 & v & g' & v' & _ & _ & _ & _ & _ & _ & F' & Le)|(e' & _ & _ & F')]); rewrite F in F'; apply some_same in F'.
+    + change (enc_context (context_definitions x ++ [d']) (Some revision')) with
+        (under F_definitions (enc_context (context_definitions x ++ [d']) (Some revision'))) in F'.
+      apply same_revision in F' as (Same & _). injection Same as ->. lia.
+    + change (context_before x) with (under F_definitions (enc_context (context_definitions x) (context_revision x))) in F'.
+      apply same_revision in F' as (_ & Len). destruct (one_more _ _ (eq_sym Len)).
+Qed.
+
 Theorem lent_middle_revision_is_new : forall beyond x g f h N global layout T functions above i args d s k e after r given revision,
   token_free N global layout -> reached s -> Forall (passes_below (next s)) args ->
   calls_lent_define beyond x g N global layout T functions above i args d s k e ->
@@ -105,21 +127,8 @@ Proof.
   intros beyond x g f h N global layout T functions above i args d s k e after r given revision Free R A M Hx Nf Run F a c La.
   destruct (lent_middle_reached beyond x g N global layout T functions above i args d s k e Free R A M) as [Rx _].
   destruct (carries revision (contents c)) eqn:C; [|reflexivity]. pose proof (reached_below _ Rx a c La revision C) as Old.
-  destruct x as [E low deep t b path ds rev id name Ps Rt body arg]. set (y := Extension E low e t b path ds rev id name Ps Rt body arg).
-  assert (Hy : lendable y g f) by exact Hx.
-  assert (Runs : lent_define beyond y g k = Some (Returned after r)) by exact Run.
-  change (fetch (memory after) (reached_by y g) = Some (under h (enc_context (context_definitions y ++ [given]) (Some revision)))) in F.
-  change (revision < next (store_before y))%nat in Old. clearbody y. clear - F Old Hy Runs Nf.
-  destruct (lent_or_plain beyond y g f Nf) as [L|(P & -> & Plain)].
-  - pose proof (lent_define_refines beyond y g f k Hy L) as W. rewrite Runs in W.
-    destruct W as (_ & M' & _ & [(d' & revision' & _ & _ & _ & _ & F' & Le)|(e' & _ & _ & F')]); rewrite F in F'; apply some_same in F'.
-    + apply same_revision in F' as (Same & _). injection Same as ->. lia.
-    + unfold context_before in F'. apply same_revision in F' as (_ & Len). destruct (one_more _ _ (eq_sym Len)).
-  - destruct (Plain Hy) as [Hz Is]. rewrite Is in Runs. pose proof (plain_ends y k _ Hz Runs) as W. rewrite P in F.
-    destruct W as (_ & M' & _ & [(d' & revision' & g0 & v & g' & v' & _ & _ & _ & _ & _ & _ & F' & Le)|(e' & _ & _ & F')]); rewrite F in F'; apply some_same in F'.
-    + change (enc_context (context_definitions y ++ [d']) (Some revision')) with
-        (under F_definitions (enc_context (context_definitions y ++ [d']) (Some revision'))) in F'.
-      apply same_revision in F' as (Same & _). injection Same as ->. lia.
-    + change (context_before y) with (under F_definitions (enc_context (context_definitions y) (context_revision y))) in F'.
-      apply same_revision in F' as (_ & Len). destruct (one_more _ _ (eq_sym Len)).
+  destruct x as [E low deep t b path ds rev id name Ps Rt body arg].
+  exfalso. apply (Nat.lt_irrefl revision). eapply Nat.lt_le_trans; [exact Old|].
+  exact (lent_revision_bound beyond (Extension E low e t b path ds rev id name Ps Rt body arg)
+    g f h k after r given revision Hx Nf Run F).
 Qed.

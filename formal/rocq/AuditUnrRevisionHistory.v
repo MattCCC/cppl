@@ -1,0 +1,15 @@
+From CppL Require NativeKernelLentCallers NativeUnrRevisionHistory.
+Print Assumptions NativeKernelLentCallers.lent_revision_bound
+  NativeUnrRevisionHistory.type_free
+  NativeUnrRevisionHistory.term_free
+  NativeUnrRevisionHistory.definition_passes
+  NativeUnrRevisionHistory.resumes
+  NativeUnrRevisionHistory.history_interval
+  NativeUnrRevisionHistory.lent_level
+  NativeUnrRevisionHistory.defined_history
+  NativeUnrRevisionHistory.define_run_history
+  NativeUnrRevisionHistory.resume_unchanged
+  NativeUnrRevisionHistory.resume_gap
+  NativeUnrRevisionHistory.observed_history
+  NativeUnrRevisionHistory.source_history
+  NativeUnrRevisionHistory.middle_history.
