@@ -17,7 +17,8 @@ From CppL Require Import NativeUnrTableAllocation NativeUnrTableSecured NativeUn
   NativeUnrTablePathSingleton NativeUnrTableSearch.
 From CppL Require NativeUnrTableCacheTag NativeUnrTableRecorded NativeUnrTablePosted NativeCxxHeapLogic
   NativeUnrTableCallbacks NativeUnrMarks NativeUnrRun NativeCxxOperands NativeKernelCells.
-From CppL Require Import NativeUnrTableCoefficientReturn.
+From CppL Require Import NativeUnrTableCoefficientReturn NativeUnrTableScaleReturn.
+From CppL Require NativeKernelLinearConstraints.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -462,12 +463,6 @@ Proof.
   split;[exact Stop|]. split;[exact Give|]. inversion End. reflexivity.
 Qed.
 
-Definition coefficient_at f := NativeUnrSource.row_at (stamped 1 (terms f)) 0.
-Definition bound_loop f n :=
-  let q := stamped 1 (terms f) in
-  turn_cont q 0 1 0 (scale_body (S n) n (at_cell f)) (scale_ret n (at_cell f)).
-Definition scaled_put f n := put_product (S n) (coefficient_at f) (S (S n)) (bound_loop f n).
-
 Lemma scaled_item : forall E f n M K,
   let c := S (S n) in let state := State M c in
   NativeCxxLogic.below c M ->
@@ -523,24 +518,6 @@ Proof.
   - unfold fits_index;cbn;lia.
   - apply EmplaceLocal;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|exact (simple_wide _ Wide)].
 Qed.
-
-Definition product_request i init es z f n M tau own K :=
-  exists prefix data e rest site h slot tag,
-    let c := S (S n) in let N := product_memory M c (-1) in
-    let cmd := scaled_put f n in let F := Automatic c :: K in
-    let first := at_host i tau own h cmd F in let x := (data,(A.outside false site first,0)) in
-    es = prefix ++ e :: rest /\ runs (initial i init) prefix x /\ runs x (e::rest) z /\
-    src own h = State N (product_clock c) /\ addresses (fst data) (terms (S n)) = Some slot /\
-    table_in (memory (space (fst data))) slot tag Leaf /\ local_attachment i (fst data) cmd (src own h) /\
-    exists events y suffix out saved donor version tree,
-      let reply := coefficient_result (actual i) (State N (product_clock c)) (S n) 0 (-1) in
-      let k := drop_product (bound_loop f n) in
-      let back := response_point (actual i) tau own saved k F (snd reply) 0 in
-      e :: rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
-      snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
-      client_at i back (tau,ends k F (fst reply) (snd reply)) /\
-      addresses (fst (fst y)) (terms f) = Some donor /\
-      table_in (memory (space (fst (fst y)))) donor version tree /\ rows tree = [(V_index 0,V_wide 1)].
 
 Lemma product_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -639,8 +616,8 @@ Proof.
     exact (conj Ref (conj (saved_table _ _ _ _ _ _ _ Spared Ref Different Present) Rows)).
 Qed.
 
-Definition bound_request i init es z f M :=
-  exists prefix data e rest site tau own h F,
+Definition bound_request i init es z a tau own K f M w :=
+  exists prefix data e rest site h F,
     let start := at_host i tau own h (bound_first f (S (S (S (S f))))) F in
     let x := (data,(A.outside false site start,0)) in
     es = prefix ++ e :: rest /\ runs (initial i init) prefix x /\ runs x (e::rest) z /\
@@ -652,7 +629,12 @@ Definition bound_request i init es z f M :=
       let point := at_host i tau own saved item F in
       es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
       snd y = (A.outside false out point,0) /\ client_at i point (tau,Running item F (State N (S (S n)))) /\
-      product_request i init es z f n N tau own F.
+      product_request i init es z f n N tau own F /\
+      exists resume ty sign fields,
+        let ret := below_entry a (at_cell f) ty in let J := Caller resume :: K in
+        F = scale_stack n negated_return (Caller ret :: J) /\
+        fetch L (at_cell a) = Some (VObj C_Builder fields) /\ fetch L ty = Some (type_value w sign) /\
+        NativeKernelLinear.machine_width w /\ negation_reached i init es z n L tau own ret J.
 
 Lemma bound_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -680,7 +662,7 @@ Lemma bound_in_run : forall i init es z,
   fetch M ty = Some (type_value (S w) sign) ->
   Syntax.int_ty_ok (S w) sign = true ->
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> calling (snd z) = Some dest ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/ bound_request i init es z f M.
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/ bound_request i init es z a tau own K f M (S w).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Len Lt Run Ix Cleared Found Text Head Store Back Tail Client
     Below Low Builder Typed Width End Call.
@@ -776,10 +758,16 @@ Proof.
       ltac:(unfold n;lia) Factor (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Map ltac:(unfold addresses;rewrite Headers;exact Addr)
       ltac:(rewrite Blocks;exact Stored) ltac:(unfold addresses;rewrite Headers;exact Ref)
       ltac:(rewrite Blocks;exact TableAt) Content End Call) as [Done|Posted];[now left|].
-    right. exists ((prefix ++ events) ++ gap),now,e,rest,out,tau,own,final,F.
+    destruct (product_resumed i init es z Ready Ow Fit Earlier Prior tau own (Caller resume :: K)
+      f (S n) L (below_entry a (at_cell f) ty) r b st u rho cmd J held mem ltac:(unfold n;lia)
+      (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Posted End Call) as [Done|Resumed];[now left|].
+    right. exists ((prefix ++ events) ++ gap),now,e,rest,out,final,F.
     split;[exact Length|]. split;[exact Start|]. split;[exact Remaining|]. split;[exact History|].
     exists beforeItem,atItem,later,where_,current.
-    exact (conj Split (conj Before (conj Keep (conj Here (conj Seen Posted))))).
+    split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Here|].
+    split;[exact Seen|]. split;[exact Posted|]. exists resume,ty,sign,fields.
+    exact (conj eq_refl (conj Build (conj Ty
+      (conj (NativeKernelLinearConstraints.type_machine _ _ Width (Nat.neq_succ_0 _)) Resumed)))).
 Qed.
 
 Definition past_single i init es z a idx tau own K k L f (w : nat) :=
@@ -801,7 +789,7 @@ Definition past_single i init es z a idx tau own K k L f (w : nat) :=
       snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
       client_at i back target /\
       match snd r with
-      | Normal _ => w = 0 \/ bound_request i init es z f L
+      | Normal _ => w = 0 \/ bound_request i init es z a tau own F f L w
       | Thrown _ => True
       end.
 
@@ -857,7 +845,7 @@ Proof.
          exact (expression_consumed i tau own h K resume data site events _ request Prefix Move Safe eq_refl). }
        assert (Next : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
          match snd (single_result i M f 0) with
-         | Normal _ => w = 0 \/ bound_request i init es z f M
+         | Normal _ => w = 0 \/ bound_request i init es z a tau own F f M w
          | Thrown _ => True
          end).
        { unfold single_result in ReturnAt, EndAt, Text |- *.

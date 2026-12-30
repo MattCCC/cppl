@@ -1,0 +1,4 @@
+From CppL Require NativeUnrTableScaleReturn.
+Print Assumptions NativeUnrTableScaleReturn.retained_single
+  NativeUnrTableScaleReturn.advance_bound
+  NativeUnrTableScaleReturn.product_resumed.
