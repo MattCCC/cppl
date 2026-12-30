@@ -171,9 +171,9 @@ Proof.
 Qed.
 (* Classify a table reached by this invocation, before resuming the
    suspended execution of the checker. *)
-Definition after_reading i init es z a :=
+Definition after_reading i init es z a (next : Prop) :=
   (resumed_miss i init es z a /\ exists ty, root ty <> a /\
-    expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty) \/
+    expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\ next) \/
   exists prefix entry suffix arm site picks own held F resume L n,
     let cmd := impossible_call a resume in let call := at_host i picks own held cmd F in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\
@@ -183,7 +183,8 @@ Definition after_reading i init es z a :=
 
 Definition pending_builder i init es z held mem :=
   exists a, declaration_path i init es z (src held mem) a /\
-    first_builder_call i init es z a /\ after_reading i init es z a.
+    first_builder_call i init es z a /\ after_reading i init es z a
+      (literal_request i init es z a \/ factor_request i init es z a).
 
 Lemma read_position : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -198,7 +199,9 @@ Lemma read_position : forall i init es z a,
   declaration_path i init es z (src held mem) a ->
   first_operation i first own a ret K N ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  after_reading i init es z a \/
+  after_reading i init es z a (first_builder_call i init es z a ->
+    (literal_request i init es z a \/ factor_request i init es z a) \/
+    exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix)) \/
   exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Start Here Time Walk (post & Split & Tail) End Table Path Operation.
@@ -216,9 +219,11 @@ Proof.
       pre y e rest picks own out F next0 key w sign t L rho held mem cmd J ret (Automatic a::K) ((a,cl)::N)
       (List.length prefix) (Nat.pred fuel_bound) Linear.empty EqRun Run After AtLookup Call Back Cache Valid Key Len Prepared) as [Done|(ty & Away & Miss)].
     + rewrite End in Done. now left.
-    + right. destruct (polynomial_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|Read].
+    + right. destruct (polynomial_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|[Read Next]].
       * right. now exists cl.
-      * left. left. split;[do 8 eexists;exact Miss|exists ty;exact (conj Away Read)].
+      * left. left. split;[do 8 eexists;exact Miss|]. exists ty.
+         split;[exact Away|]. split;[exact Read|]. intro Builder.
+         destruct (Next eq_refl eq_refl Away Builder) as [Live|Fail];[now left|right;now exists cl].
   - right. left. right.
     pose proof (walks_together _ _ _ Walk _ _ Move) as Both.
     assert (At : on_client x start) by (exists entry;now rewrite Here).
@@ -400,11 +405,14 @@ Proof.
            Start eq_refl ltac:(unfold a;lia)
            (walks_together _ _ _ Walk _ _ Go) (ex_intro _ post (conj Split Tail)) End Table Path Operation)
            as [Origin0|[Pending0|(cl & Exit0)]].
-         - right. now left.
-         - right. right. exists a. exact (conj Path (conj FirstCall Pending0)).
-         - subst held0 frames N. left.
-           exact (resume_rejection i init es z a own ret handler M n k K rows locals cl
-             prefix x post dest ds limits G Fs P Split Start ltac:(unfold a;lia) Call ReturnTo Handles Exit0). }
+         { right. now left. }
+         1: destruct Pending0 as [[History (ty1 & Apart1 & Read1 & Next1)]|Scan].
+         2: { right. right. exists a. split;[exact Path|]. split;[exact FirstCall|now right]. }
+         1: destruct (Next1 FirstCall) as [Request|(cl & Exit0)].
+         { right. right. exists a. split;[exact Path|]. split;[exact FirstCall|].
+           left. split;[exact History|]. exists ty1. exact (conj Apart1 (conj Read1 Request)). }
+         all: subst held0 frames N;left;exact (resume_rejection i init es z a own ret handler M n k K rows locals cl
+           prefix x post dest ds limits G Fs P Split Start ltac:(unfold a;lia) Call ReturnTo Handles Exit0). }
     exists a. split;[exact Path|]. split;[exact FirstCall|].
     split.
     + intro Live. pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.

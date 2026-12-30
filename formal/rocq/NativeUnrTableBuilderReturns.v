@@ -301,7 +301,8 @@ Theorem table_with_expression :
       (after_truth i init es z own h cmd /\
        (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
          (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
-           expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty) \/ reached_impossible i init es z a /\
+           expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
+           (literal_request i init es z a \/ factor_request i init es z a)) \/ reached_impossible i init es z a /\
            (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/

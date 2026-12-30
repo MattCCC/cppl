@@ -89,9 +89,9 @@ Proof.
   - intros [j v]. now rewrite One,Two,Ranges.
 Qed.
 
-Lemma builder_tables : forall L M a ds limits G r b U V,
+Lemma builder_tables : forall L M a ds limits G r b U V {ds' limits' G'},
   NativeKernelLinear.builder_at L a ds limits G r U ->
-  NativeKernelLinear.builder_at M a ds limits G b V ->
+  NativeKernelLinear.builder_at M a ds' limits' G' b V ->
   Linear.svarmap U = Linear.svarmap V -> Linear.svalues U = Linear.svalues V ->
   Linear.sdivs U = Linear.sdivs V ->
   fetch M (member (at_cell a) F_variables_) = fetch L (member (at_cell a) F_variables_) /\

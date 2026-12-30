@@ -12,4 +12,7 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.expression_operand
   NativeUnrTableCacheMiss.empty_cache_room
   NativeUnrTableCacheMiss.literal_origin
+  NativeUnrTableCacheMiss.first_factor_tables
+  NativeUnrTableCacheMiss.first_variable
+  NativeUnrTableCacheMiss.initial_variables
   NativeUnrTableCacheMiss.polynomial_result.
