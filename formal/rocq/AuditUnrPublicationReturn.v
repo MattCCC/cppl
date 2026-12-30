@@ -1,0 +1,6 @@
+From CppL Require NativeUnrPublicationReturn.
+Print Assumptions NativeUnrPublicationReturn.unwind_after
+  NativeUnrPublicationReturn.resume_after
+  NativeUnrPublicationReturn.return_then_recover
+  NativeUnrPublicationReturn.checked_return
+  NativeUnrPublicationReturn.history_return.
