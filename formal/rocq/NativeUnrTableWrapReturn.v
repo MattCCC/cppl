@@ -365,7 +365,7 @@ Definition wrap_scan_by (keep : Linear.state -> Prop) i init es z a own M n term
      (Normal (diagnostic_value NativeUnrTablePathMove.full_message))) \/
   scalar_raised i init es z own M n F \/
   exists cl, let U := update a cl M in
-    scalar_raised i init es z own U n F \/
+    (scalar_raised i init es z own U n F /\ NativeKernelLinear.level_at U a (Nat.pred fuel_bound)) \/
     exists tau b lo hi c ds limits G St v g k,
       let ix := List.length (Linear.svars St) in
       let ys := ps ++ [(ix,neg_mod w)] in
@@ -493,6 +493,7 @@ From CppL Require Import NativeUnrTableScaleInvocation.
 From CppL Require NativeUnrTablePathCoverage.
 
 Definition wrap_exit_with (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop)
+    (failed : NativeCxxLogic.heap -> (nat -> nat) -> nat -> ending rv -> Prop)
     i init es z state a own M n term ty f key d F w s poly amount :=
   let x := Linear.centered w (snd poly) in
   (exists clock, prior_tree i init es clock) \/
@@ -501,12 +502,15 @@ Definition wrap_exit_with (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -
       ((exists msg, r = Normal (diagnostic_value msg) /\
           (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text)) \/
         exists err, r = Thrown err) /\
+      failed N tau b r /\
       past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State N b) r) \/
      exists gen ix, 0 < ix /\ fits_index ix /\
        after_save_at gen i init es z a state own N term ty n f key d F w s poly
          [(0,amount);(ix,neg_mod w)] x /\ finish N [(0,amount);(ix,neg_mod w)] x).
 
-Definition wrap_exit := wrap_exit_with (fun _ _ _ => True).
+Definition wrap_exit i init es z state a :=
+  wrap_exit_with (fun _ _ _ => True) (fun N _ _ _ => NativeKernelLinear.level_at N a (Nat.pred fuel_bound))
+    i init es z state a.
 
 Lemma save_wrapped : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -613,12 +617,17 @@ Proof.
   rewrite Layout in At.
   assert (Move : NativeKernelLinearMembers.moved a M N)
     by (apply NativeKernelLinearMembers.moved_step;now exists cl).
+  assert (Level : NativeKernelLinear.level_at N a (Nat.pred fuel_bound)).
+  { destruct (completed_view a H tag cs U 0 (State N 0) Get
+      (ex_intro _ j (ex_intro _ list (conj eq_refl (le_n 0))))) as (_ & _ & _ & Fuel & _).
+    exact (level_field _ _ _ _ Fuel (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)). }
   assert (Start : past_result i init es z tau own k T (State V m) r).
   { exists pre,(data,(A.outside false out (response_point (actual i) tau own h k T r 0),0)),post,out,h.
     exact (conj Cut (conj Beg (conj Tail (conj eq_refl At)))). }
   destruct (Next P lo hi ix m) as [OK Fail].
   destruct r as [answer|err].
   2:{ right;right. exists N. split;[exact Move|]. left. exists tau,m,(Thrown err). split;[right;now exists err|].
+      split;[exact Level|].
       refine (advance_result _ _ _ _ tau own k T V m (Thrown err) _ _ _ _ [] dest End Start _).
       do 4 apply pass_drop. apply resting. }
   destruct Reply as [->|(msg & -> & Kind)].
@@ -639,12 +648,14 @@ Proof.
     right;right. exists N. split;[exact Move|]. left.
     destruct (serve (actual i) (S m) 0 [Text (String.length msg)]) as [err|].
     + exists tau,(S (S m)),(Thrown err). split;[right;now exists err|].
+      split;[exact Level|].
       refine (advance_result _ _ _ _ tau own k T V m _ _ _ _ _
         (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg) dest End Start _).
       rewrite <- (app_nil_r (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg)).
       refine (passage_join _ _ _ _ [] _ Fail _). apply pass_drop,pass_drop,resting.
     + exists tau,(S (S m)),(Normal (diagnostic_value msg)).
       split;[left;exists msg;split;[reflexivity|now right]|].
+      split;[exact Level|].
       refine (advance_result _ _ _ _ tau own k T V m _ _ _ _ _
         (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg) dest End Start _).
       rewrite <- (app_nil_r (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg)).
@@ -682,6 +693,7 @@ Proof.
        (State (working (S j) (factor_memory j (-1) L) gen xs 0) m) (Thrown err) -> Closure).
   { intros * Raised. right. exists U. split;[now exists cl|]. left.
     exists tau,m,(Thrown err). split;[right;now exists err|].
+    split;[exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)|].
     refine (advance_result _ _ _ _ tau own _ R _ _ _ _ _ _ _ [] dest End Raised _).
     do 2 apply pass_drop.
     do 3 (refine (crossing _ _ (Action Unwind) _ _ [] _ _ _);[exact I|intros;reflexivity|]).
@@ -728,18 +740,23 @@ Proof.
   assert (Same : NativeKernelLinearMembers.moved a M M).
   { destruct Input as (_ & _ & ds & limits & G & St & t & Builder & _).
     exact (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder). }
-  assert (Raised : forall U, NativeKernelLinearMembers.moved a M U -> scalar_raised i init es z own U n F ->
+  assert (Level : NativeKernelLinear.level_at M a (Nat.pred fuel_bound)).
+  { destruct Input as (_ & _ & ds & limits & G & St & t & Builder & _).
+    exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder). }
+  assert (Raised : forall U, NativeKernelLinearMembers.moved a M U ->
+    NativeKernelLinear.level_at U a (Nat.pred fuel_bound) -> scalar_raised i init es z own U n F ->
     wrap_exit i init es z (src held mem) a own M n term ty f key d F w s poly amount).
-  { intros U Move (tau & c & err & _ & Past).
-    right. exists U. split;[exact Move|]. left. exists tau,c,(Thrown err). split;[right;now exists err|exact Past]. }
+  { intros U Move Paid (tau & c & err & _ & Past).
+    right. exists U. split;[exact Move|]. left. exists tau,c,(Thrown err).
+    split;[right;now exists err|exact (conj Paid Past)]. }
   destruct Scan as [(tau & c & Full)|[Fail|(cl & Next)]].
   - right;right. exists M. split;[exact Same|]. left.
     exists tau,c,(Normal (diagnostic_value NativeUnrTablePathMove.full_message)).
-    split;[left;exists NativeUnrTablePathMove.full_message;split;[reflexivity|now left]|exact Full].
-  - right. exact (Raised _ Same Fail).
+    split;[left;exists NativeUnrTablePathMove.full_message;split;[reflexivity|now left]|exact (conj Level Full)].
+  - right. exact (Raised _ Same Level Fail).
   - destruct Next as [Fail|(tau & b & lo & hi & c & ds & limits & G & St & v & g & k &
       Fresh & Index & Valid & Width & Model & _ & After & Room & Paid)].
-    + right. exact (Raised _ (ex_intro _ cl eq_refl) Fail).
+    + right. exact (Raised _ (ex_intro _ cl eq_refl) (proj2 Fail) (proj1 Fail)).
     + destruct (Paid (proj1 (centered_bounds _ cf Width))) as (_ & _ & _ & _ & _ & Bound).
       exact (range_exit _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly cf cl
         ds limits G St v g tau b lo hi k c rho held mem cmd J End Path Low Away Ty Input Model Room
@@ -752,6 +769,7 @@ Definition registered_cache i init es z a state own U n term ty f key d F w s po
   wrap_received_by room i init es z a own U n term ty f key d F w s poly amount /\
   fits_wide amount /\ wrap_scan_by room i init es z a own U n term ty f key d F w s poly amount /\
   wrap_exit_with (fun N ys x => cache_write i init es z state a \/ caller_read i init es z a own n F N ys x)
+    (fun N rho c r => value_released i init es z a own n F U rho N c r)
     i init es z state a own U n term ty f key d F w s poly amount.
 
 Lemma selection_registered : forall i init es z a,
@@ -797,7 +815,10 @@ Proof.
   split;[exact Wide|]. split;[exact Scan|].
   destruct Exit as [Pending|(N & Moved & [Error|(gen & ix & Index & ValidIndex & Saved & _)])].
   - now left.
-  - right. exists N. split;[exact Moved|now left].
+  - right. exists N. split;[exact Moved|]. left.
+    destruct Error as (picks & clk & r & Kind & Paid & Past).
+    exists picks,clk,r. split;[exact Kind|]. split;[|exact Past].
+    exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved Paid Past).
   - right. exists N. split;[exact Moved|]. right. exists gen,ix.
     split;[exact Index|]. split;[exact ValidIndex|]. split;[exact Saved|].
     exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End

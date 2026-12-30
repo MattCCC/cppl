@@ -7,6 +7,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.current_save
   NativeUnrTableFactorSave.saved_rows
   NativeUnrTableFactorSave.release_read
+  NativeUnrTableFactorSave.prepared_to_caller
   NativeUnrTableFactorSave.read_to_caller
   NativeUnrTableFactorSave.literal_to_caller
   NativeUnrTableFactorSave.save_stored_in_run

@@ -274,7 +274,7 @@ Definition wrap_received_by (keep : Linear.state -> Prop) i init es z a own M n 
      (Normal (diagnostic_value NativeUnrTablePathMove.full_message))) \/
   scalar_raised i init es z own M n F \/
   exists cl, let U := update a cl M in
-    scalar_raised i init es z own U n F \/
+    (scalar_raised i init es z own U n F /\ NativeKernelLinear.level_at U a (Nat.pred fuel_bound)) \/
     exists tau b lo hi pre data site rest h c ds limits G St v g k,
       let ix := List.length (Linear.svars St) in
       let ys := ps ++ [(ix,neg_mod w)] in
@@ -328,7 +328,8 @@ Proof.
     assert (Total : es = (pre ++ fs) ++ post) by now rewrite Cut,Split,app_assoc.
     pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
     destruct result as [answer|err].
-    2: { left. exists tau,(S c),err. split;[exact (serve_kind _ _ _ _ _ Serve)|].
+    2: { left. split;[|exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model)].
+         exists tau,(S c),err. split;[exact (serve_kind _ _ _ _ _ Serve)|].
          refine (advance_result i init es z tau own (fun _ => wrap_bound env d b ret) J _ (S c)
            (Thrown err) _ _ _ _ [] dest End _ _).
          - exists (pre ++ fs),r,post,out,saved. exact (conj Total (conj Before (conj Rest (conj Back Seen)))).

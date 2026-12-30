@@ -396,6 +396,39 @@ Qed.
 From CppL Require Import NativeUnrTableBuildBoundary.
 From CppL Require NativeUnrTableBuildCacheRestore NativeUnrTablePathStep NativeKernelLinearRanges.
 
+Definition value_released i init es z a own n F M rho N c r :=
+  exists f w s t k K L R,
+    a < n /\ S (S n) <= f /\
+    F = prepared_stack f (key_cell t f) (division_stack n k K) /\
+    M = prepared_memory (memory (frame_at a L n true)) f w s t /\
+    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a fuel_bound /\
+    NativeUnrTableBuildCacheRestore.retained a N R /\
+    past_result i init es z rho own k K (State R c) r.
+
+Lemma prepared_to_caller : forall i init es z a own n F M rho Q c r dest,
+  calling (snd z) = Some dest -> value_frame a n F M ->
+  NativeKernelLinearMembers.moved a M Q -> NativeKernelLinear.level_at Q a (Nat.pred fuel_bound) ->
+  past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State Q c) r ->
+  value_released i init es z a own n F M rho Q c r.
+Proof.
+  intros * End (f & w & s & t & k & K & L & Low & Later & -> & ->) Moved Level Done.
+  destruct (NativeUnrTableBuildCacheRestore.caller_cell _ _ _ _ _ _ _ _ Low Later Moved)
+    as (P & -> & Move).
+  pose proof (NativeUnrTableBuildCacheRestore.returned_level _ _ _ _ _ _ _ _ Low Later Level) as Paid.
+  destruct (NativeUnrTablePathStep.level_raise _ _ _ Paid) as (R & Restore).
+  exists f,w,s,t,k,K,L,R.
+  split;[exact Low|]. split;[exact Later|]. split;[reflexivity|]. split;[reflexivity|].
+  pose proof (release_prepared (actual i) a P n R _ f c w s t k K r Low Paid Restore) as Leave.
+  rewrite NativeUnrTablePathStep.fuel_restored in Restore by (vm_compute;reflexivity).
+  destruct (NativeKernelLinearMembers.level_assigned _ _ _ _ Restore) as [[saved Put] Full].
+  split;[rewrite Put;now apply NativeKernelLinearMembers.moved_step|]. split;[exact Full|].
+  split.
+  { exact (NativeUnrTableBuildCacheRestore.retain_next _ _ _ _
+      (proj1 (NativeUnrTableBuildCacheRestore.close_local _ _ _ _ _ _ _ Low Later))
+      (NativeUnrTableBuildCacheRestore.retain_fuel _ _ _ _ Restore)). }
+  exact (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Done Leave).
+Qed.
+
 Definition caller_read i init es z a own n F M ys x :=
   exists f w s t k K L rho N c r R,
     a < n /\ S (S n) <= f /\
@@ -413,24 +446,12 @@ Lemma read_to_caller : forall i init es z a own n F M ys x dest,
   read_exit i init es z a own n F M ys x ->
   caller_read i init es z a own n F M ys x.
 Proof.
-  intros * End (f & w & s & t & k & K & L & Low & Later & -> & ->) Level
-    (rho & Q & c & r & Moved & Result & Done & Keep & Rows).
-  destruct (NativeUnrTableBuildCacheRestore.caller_cell _ _ _ _ _ _ _ _ Low Later Moved)
-    as (P & -> & Move).
-  pose proof (NativeUnrTableBuildCacheRestore.returned_level _ _ _ _ _ _ _ _ Low Later (Keep _ Level)) as Paid.
-  destruct (NativeUnrTablePathStep.level_raise _ _ _ Paid) as (R & Restore).
-  exists f,w,s,t,k,K,L,rho,(prepared_memory (memory (frame_at a P n true)) f w s t),c,r,R.
-  split;[exact Low|]. split;[exact Later|]. split;[reflexivity|]. split;[reflexivity|].
-  pose proof (release_prepared (actual i) a P n R _ f c w s t k K r Low Paid Restore) as Leave.
-  rewrite NativeUnrTablePathStep.fuel_restored in Restore by (vm_compute;reflexivity).
-  destruct (NativeKernelLinearMembers.level_assigned _ _ _ _ Restore) as [[saved Put] Full].
-  split;[rewrite Put;now apply NativeKernelLinearMembers.moved_step|]. split;[exact Full|].
-  split.
-  { exact (NativeUnrTableBuildCacheRestore.retain_next _ _ _ _
-      (proj1 (NativeUnrTableBuildCacheRestore.close_local _ _ _ _ _ _ _ Low Later))
-      (NativeUnrTableBuildCacheRestore.retain_fuel _ _ _ _ Restore)). }
-  split;[exact Result|]. split;[exact Rows|].
-  exact (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Done Leave).
+  intros * End Frame Level (rho & Q & c & r & Moved & Result & Done & Keep & Rows).
+  destruct (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved (Keep _ Level) Done)
+    as (f & w & s & t & k & K & L & R & Low & Later & Stack & Locals & Move & Full & Held & Past).
+  exists f,w,s,t,k,K,L,rho,Q,c,r,R.
+  split;[exact Low|]. split;[exact Later|]. split;[exact Stack|]. split;[exact Locals|].
+  exact (conj Move (conj Full (conj Held (conj Result (conj Rows Past))))).
 Qed.
 
 Definition literal_caller i init es z a :=
