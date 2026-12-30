@@ -2,6 +2,7 @@ From CppL Require NativeUnrTableBuilderReturns.
 Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.builder_until_miss
   NativeUnrTableBuilderReturns.builder_until_dispatch
+  NativeUnrTableBuilderReturns.table_with_polynomial
   NativeUnrTableBuilderReturns.table_with_constraint_returns
   NativeUnrTableBuilderReturns.table_with_cache_miss
   NativeUnrTableBuilderReturns.table_with_builder_returns.

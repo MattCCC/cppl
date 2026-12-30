@@ -5,4 +5,5 @@ Print Assumptions NativeUnrTableCacheMiss.empty_read
   NativeUnrTableCacheMiss.end_empty_back
   NativeUnrTableCacheMiss.after_end
   NativeUnrTableCacheMiss.current_end
-  NativeUnrTableCacheMiss.empty_lookup_in_run.
+  NativeUnrTableCacheMiss.empty_lookup_in_run
+  NativeUnrTableCacheMiss.polynomial_in_run.

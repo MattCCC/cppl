@@ -1,5 +1,8 @@
 From CppL Require NativeUnrTableBuildReturn.
-Print Assumptions NativeUnrTableBuildReturn.helper_evaluated
+Print Assumptions NativeUnrTableBuildReturn.helper_physical
+  NativeUnrTableBuildReturn.helper_on_client
+  NativeUnrTableBuildReturn.helper_evaluated
+  NativeUnrTableBuildReturn.polynomial_on_client
   NativeUnrTableBuildReturn.polynomial_invoked
   NativeUnrTableBuildReturn.scalar_invoked
   NativeUnrTableBuildReturn.expression_builder

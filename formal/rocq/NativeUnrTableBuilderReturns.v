@@ -149,6 +149,48 @@ Local Abbreviation past_to i init pi d :=
 
 (* A completed empty lookup has passed both physical receivers. The remaining
    client is exactly the miss branch of the captured Builder::value body. *)
+Theorem table_with_polynomial :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (at_table p = true -> needs_caller i init es z cmd s) ->
+   (live_arithmetic i init es z (fst r) cmd own h ->
+      row_origin i init n (fst r) cmd s \/
+      (after_truth i init es z own h cmd /\
+       (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
+         (resumed_miss i init es z a /\ after_polynomial i init es z a \/ reached_impossible i init es z a /\
+           (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
+       (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply table_with_initial_builder.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Linear.
+  apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
+  intro Live. destruct (Linear Live) as [Done|(Active & _)];[now left|].
+  pose proof Active as ((a & Path & Call & _) & _).
+  assert (Table : at_table p = true).
+  { destruct Live as (prefix & post & prev & armed & entry & replies & sigma & old & h0 & k & ret & frames & env &
+      pc & addr & goal & pl & l & U & V & W & X & Y & ds & limits & G & assumptions & facts & proof & P &
+      t & ty & A & ar & arg & r0 & flag & site0 & us & rho & J & _ & _ & _ & End & Here & _).
+    exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
+      at_table (A.client_point (fst (snd state)))) End) Here). }
+  destruct (builder_until_constraint i init es z a Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
+    Earlier Prior r b site u tau cmd K own h eq_refl Table Path Call) as [Done|[Next FirstAt]];[now left|].
+  right. split;[exact Active|]. split;[|exact FirstAt]. exists a. split;[exact Path|]. split;[exact Call|].
+  destruct Next as [Miss|Scan];[left|now right]. split;[exact Miss|].
+  refine (polynomial_in_run i init es z a p (proj1 (proj2 View)) (proj1 (proj2 (proj2 View))) _ Miss).
+  change ((if at_table p then Some p else None) = Some p). now rewrite Table.
+Qed.
+
 Theorem table_with_constraint_returns :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
@@ -172,20 +214,12 @@ Theorem table_with_constraint_returns :
    active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
   m7 sorted_table.
 Proof.
-  intro Other. apply table_with_initial_builder.
+  intro Other. apply table_with_polynomial.
   intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Linear.
   apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
-  intro Live. destruct (Linear Live) as [Done|(Active & _)];[now left|].
-  pose proof Active as ((a & Path & Call & _) & _).
-  assert (Table : at_table p = true).
-  { destruct Live as (prefix & post & prev & armed & entry & replies & sigma & old & h0 & k & ret & frames & env &
-      pc & addr & goal & pl & l & U & V & W & X & Y & ds & limits & G & assumptions & facts & proof & P &
-      t & ty & A & ar & arg & r0 & flag & site0 & us & rho & J & _ & _ & _ & End & Here & _).
-    exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
-      at_table (A.client_point (fst (snd state)))) End) Here). }
-  destruct (builder_until_constraint i init es z a Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
-    Earlier Prior r b site u tau cmd K own h eq_refl Table Path Call) as [Done|[Next FirstAt]];[now left|].
-  right. split;[exact Active|]. split;[|exact FirstAt]. exists a. exact (conj Path (conj Call Next)).
+  intro Live. destruct (Linear Live) as [Done|(Active & (a & Path & Call & Next) & FirstAt)];[now left|].
+  right. split;[exact Active|]. split;[|exact FirstAt]. exists a. split;[exact Path|]. split;[exact Call|].
+  destruct Next as [[Miss _]|Scan];[now left|now right].
 Qed.
 
 Theorem table_with_cache_miss :

@@ -67,9 +67,56 @@ Definition helper_reply i sigma own h cmd K M c k f result :=
     through_call i origin (choices i) es target /\ client_at i final target /\
     charged (actual i) result (requests es).
 
+Definition helper_client i sigma own h cmd K M c k f result :=
+  let origin := (sigma,Running cmd K (State M c)) in
+  let first := at_host i sigma own h cmd K in
+  exists tau held es events,
+    let target := (tau,ends k K (State M f) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    walk NativeUnrBufferEndpoint.point event non_table_step first events final /\ requests es = requests events /\
+    through_call i origin (choices i) es target /\ client_at i final target /\
+    charged (actual i) result (requests es).
+
+Lemma helper_physical : forall i sigma own h cmd K M c k f result,
+  helper_client i sigma own h cmd K M c k f result ->
+  helper_reply i sigma own h cmd K M c k f result.
+Proof.
+  intros * (tau & held & es & events & Walk & Rest).
+  exists tau,held,es,events. exact (conj (physical_client _ _ _ Walk) Rest).
+Qed.
+
 (* The prefix evaluates only the arguments. The helper is an actual
    reviewed callee, so the complete response, including exceptions, has
    the same trace as the physical client. *)
+Lemma helper_on_client : forall i sigma own h cmd K M c k f result a ds limits G r St j args,
+  let origin := (sigma,Running cmd K (State M c)) in
+  owed i -> fit (environment i) -> NativeKernelLinear.builder_at M a ds limits G r St ->
+  client_at i (at_host i sigma own h cmd K) origin -> S c <= f ->
+  passage (actual i) [] (Running cmd K (State M c)) (Running (Invoke j args k) K (State M (S c))) ->
+  NativeUnrBufferReview.client_number j = true ->
+  reports (replying (environment i) (choices i)) (Invoke j args) (State M (S c))
+    (charged (actual i) result) (State M f) result ->
+  helper_client i sigma own h cmd K M c k f result.
+Proof.
+  intros * Ow Fit Builder At Time Start Number Evaluated.
+  destruct (client_progress i origin [] (turn (actual i)) sigma own h cmd K M c
+    (fun _ => Invoke j args k) K (State M (S c)) (Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Start)
+    as (pre & out & entry & No & Free & Walk & Trace & Link).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Obj].
+  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) as Same.
+  destruct (project_client i (choices i) sigma own entry j args k K M (S c) _ a _ _ M f result
+     Link Obj Same Time Number Evaluated)
+    as (es & tau & cl & Paid & Run & Back & Path).
+  exists tau,(replaced a cl f entry),(pre ++ es),(out ++ es).
+  split; [exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ (Path Ow Fit eq_refl))|].
+  split; [unfold requests in *;now rewrite !flat_map_app,No,Free|].
+  split.
+  { apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Run)]|].
+    destruct result;intros [Bad|Bad];discriminate Bad. }
+  split; [exact Back|]. now apply paid_tail.
+Qed.
+
 Lemma helper_evaluated : forall i sigma own h cmd K M c k f result a ds limits G r St j args,
   let origin := (sigma,Running cmd K (State M c)) in
   owed i -> fit (environment i) -> NativeKernelLinear.builder_at M a ds limits G r St ->
@@ -81,20 +128,29 @@ Lemma helper_evaluated : forall i sigma own h cmd K M c k f result a ds limits G
   helper_reply i sigma own h cmd K M c k f result.
 Proof.
   intros * Ow Fit Builder At Time Start Number Evaluated.
-  destruct (reads_client i (turn (actual i)) sigma own _ _ _ _ _ _ Start h At)
-    as (pre & out & entry & Walk & No & Free & Trace & Link).
-  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Obj].
-  pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) as Same.
-  destruct (project_client i (choices i) sigma own entry j args k K M (S c) _ a _ _ M f result
-     Link Obj Same Time Number Evaluated)
-    as (es & tau & cl & Paid & Run & Back & Path).
-  exists tau,(replaced a cl f entry),(pre ++ es),(out ++ es).
-  split; [exact (physical_join _ _ _ _ _ Walk (physical_client _ _ _ (Path Ow Fit eq_refl)))|].
-  split; [unfold requests in *;now rewrite !flat_map_app,No,Free|].
-  split.
-  { apply keep_course; [eapply course_app; [exact (proj1 Trace)|exact (proj1 Run)]|].
-    destruct result;intros [Bad|Bad];discriminate Bad. }
-  split; [exact Back|]. now apply paid_tail.
+  exact (helper_physical _ _ _ _ _ _ _ _ _ _ _
+    (helper_on_client i sigma own h cmd K M c k f result a ds limits G r St j args
+      Ow Fit Builder At Time Start Number Evaluated)).
+Qed.
+
+Theorem polynomial_on_client : forall i sigma own h M c a term ty n f key K v w s ds limits G r St,
+  let cmd := value_miss a term ty n f key in
+  let k := polynomial_after (prepared_env a term ty n f key) (prepared_exit n) in
+  owed i -> fit (environment i) -> NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M (at_cell f) = Some (norm_value v) -> NativeKernelTrees.term_fits v ->
+  fetch M ty = Some (type_value w s) -> fits_width w ->
+  client_at i (at_host i sigma own h cmd K) (sigma,Running cmd K (State M c)) ->
+  exists d result, S c <= d /\ polynomial_reply w s v result /\
+    helper_client i sigma own h cmd K M c k d result.
+Proof.
+  intros * Ow Fit Builder Norm Size Ty Width At.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Small.
+  destruct (polynomial_report (replying (environment i) (choices i)) M c a term ty n f key K
+    v w s ds limits G r St Small Builder Norm Size Ty Width)
+    as (g & p & d & result & Enter & Time & Good & Report).
+  exists d,result. split; [exact Time|]. split; [exact Good|].
+  exact (helper_on_client i sigma own h cmd K M c k d result a ds limits G r St 310
+    (polynomial_args f g w s p) Ow Fit Builder At Time (Enter _) ltac:(vm_compute;reflexivity) Report).
 Qed.
 
 Theorem polynomial_invoked : forall i sigma own h M c a term ty n f key K v w s ds limits G r St,
@@ -108,13 +164,9 @@ Theorem polynomial_invoked : forall i sigma own h M c a term ty n f key K v w s 
     helper_reply i sigma own h cmd K M c k d result.
 Proof.
   intros * Ow Fit Builder Norm Size Ty Width At.
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Small.
-  destruct (polynomial_report (replying (environment i) (choices i)) M c a term ty n f key K
-    v w s ds limits G r St Small Builder Norm Size Ty Width)
-    as (g & p & d & result & Enter & Time & Good & Report).
-  exists d,result. split; [exact Time|]. split; [exact Good|].
-  exact (helper_evaluated i sigma own h cmd K M c k d result a ds limits G r St 310
-    (polynomial_args f g w s p) Ow Fit Builder At Time (Enter _) ltac:(vm_compute;reflexivity) Report).
+  destruct (polynomial_on_client i sigma own h M c a term ty n f key K v w s ds limits G r St
+    Ow Fit Builder Norm Size Ty Width At) as (d & result & Time & Good & Hit).
+  exists d,result. exact (conj Time (conj Good (helper_physical _ _ _ _ _ _ _ _ _ _ _ Hit))).
 Qed.
 
 Lemma scalar_invoked : forall i sigma own h cmd K M c k a ds limits G r St ty w s z center,
