@@ -7,7 +7,7 @@ unsafe-call-in-an-earlier-round	clang/src/unsafe_calls.cpp	keep_handed(part, hea
 unsafe-call-before-a-handler	clang/src/unsafe_calls.cpp	watch->ran = run;	static_cast<void>(run);	^negative_unsafe_reach$
 unsafe-call-cause-told	clang/src/unsafe_calls.cpp	causes.insert_or_assign(place.version, cause);	static_cast<void>(cause);	^negative_unsafe_reach$
 unsafe-call-keeps-handed	clang/src/unsafe_calls.cpp	unsafe_effects->kept_by(evaluated, state.kept);	static_cast<void>(evaluated);	^negative_unsafe_reach$
-unsafe-call-keeps-made	clang/src/unsafe_calls.cpp	return unsafe_effects->holds_declared(declaration, initializer, held);	return false;	^negative_unsafe_reach$
+unsafe-call-keeps-made	clang/src/unsafe_calls.cpp	return unsafe_effects->holds_declared(declaration, initializer, held);	return (static_cast<void>(initializer), false);	^negative_unsafe_reach$
 unsafe-constant-object-kept	clang/src/unsafe_calls.cpp	if (constant_storage(place)) {	if (false && constant_storage(place)) {	^negative_unsafe_reach$
 unsafe-refined-container-refused	clang/src/unsafe_calls.cpp	held.has_value() && !held->element.refinements.empty() &&	held.has_value() && false && !held->element.refinements.empty() &&	^negative_sequence_attacks$|^negative_sequence_boundaries$
 unsafe-block-new-generation	clang/src/unsafe_calls.cpp	new_generation(place, run.what);	static_cast<void>(run.what);	^negative_containers$|^negative_sequence_attacks$

@@ -20,7 +20,7 @@ driver-dependencies-handed-first	compiler/driver/src/options.cpp	if (handed.empt
 driver-dependencies-not-a-value	compiler/driver/src/options.cpp	values_left == 0 ? dependency_options(argument)	true ? dependency_options(argument)	^unit_driver_options_test$
 driver-dependencies-file-a-value	compiler/driver/src/options.cpp	options.option_value.push_back(at == 2);	options.option_value.push_back(false);	^unit_driver_options_test$
 driver-handed-values-empty	compiler/driver/src/options.cpp	if (!value.empty()) {	if (true) {	^unit_driver_options_test$
-driver-handed-known	compiler/driver/src/options.cpp	return alone ? 1 : 0;	return 1;	^integration_handed_options$|^unit_driver_options_test$
-driver-handed-value-apart	compiler/driver/src/options.cpp	if (std::ranges::contains(kBeforeValue, option)) {	if (false) {	^unit_driver_options_test$
+driver-handed-known	compiler/driver/src/options.cpp	return alone ? 1 : 0;	return (static_cast<void>(alone), 1);	^integration_handed_options$|^unit_driver_options_test$
+driver-handed-value-apart	compiler/driver/src/options.cpp	if (std::ranges::contains(kBeforeValue, option)) {	if (std::ranges::contains(kBeforeValue, option) && false) {	^unit_driver_options_test$
 driver-printing-value	compiler/driver/src/options.cpp	const std::size_t end = options ? std::min(given.size(), index + 1 + separate_values(given[index])) : index + 1;	const std::size_t end = index + 1;	^unit_driver_options_test$
 bind-link-beside-verbose	compiler/driver/src/options.cpp	constexpr std::array<std::string_view, 10> kPassthroughOptions = {"-E",	constexpr std::array<std::string_view, 11> kPassthroughOptions = {"-v", "-E",	^negative_link_binding$|^unit_driver_options_test$
