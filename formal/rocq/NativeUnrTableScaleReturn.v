@@ -63,41 +63,48 @@ Proof.
       (NativeCxxHeapLogic.fetch_cell _ _ _ _ There) eq_refl).
 Qed.
 
-Lemma ready_to_give : forall E L f n ret K,
-  let N := product_frame L n in let F := scale_stack n negated_return (Caller ret :: K) in
+From CppL Require NativeCxxInteger NativeKernelLinear.
+Lemma scale_ready : forall E L f n ret K g rs x c,
+  let N := working (S n) (factor_memory n (-1) L) g rs 0 in
+  let F := scale_stack n negated_return (Caller ret :: K) in
   let src := at_cell (S n) in let out := constant_field src in
-  let v := enc_expression negative_terms 0 in
-  NativeCxxLogic.below (after_product n) N ->
-  fetch N (constant_field (at_cell f)) = Some (V_wide 0) ->
+  let z := (x * -1)%Z in
+  NativeCxxLogic.below c N ->
+  fetch N (constant_field (at_cell f)) = Some (V_wide x) ->
+  fits_wide x -> fits_wide z ->
   exists k,
-    recording E [ChangeCell false out (V_wide 0)]
-      (Running (scale_ret n (at_cell f) CNext) F (State N (after_product n)))
-      (Running (Invoke 129 [RMove src] k) F (State N (after_negation n))) /\
-    k (RVal v) = Leave (Leave (Return (successful negative_terms 0))).
+    recording E [ChangeCell false out (V_wide z)]
+      (Running (scale_ret n (at_cell f) CNext) F (State N c))
+      (Running (Invoke 129 [RMove src] k) F
+        (State (working (S n) (factor_memory n (-1) L) g rs z) (S (S (S (S c)))))) /\
+    k (RVal (enc_expression rs z)) = Leave (Leave (Return (successful rs z))).
 Proof.
-  intros * Low Read.
-  pose proof (NativeCxxLogic.fetch_here (S n) 1 v [] (factor_memory n (-1)%Z L)) as Root.
+  intros * Low Read X ZOK.
+  set (v := enc_expression rs 0).
+  pose proof (NativeCxxLogic.fetch_here (S n) g v [] (factor_memory n (-1)%Z L)) as Root.
   assert (Old : fetch N out = Some (V_wide 0)).
   { exact (NativeCxxLogic.fetch_member _ _ F_constant _ _ Root eq_refl). }
   assert (Factor : fetch N (at_cell n) = Some (V_wide (-1)%Z)).
-  { unfold N,product_frame,working. rewrite NativeCxxLogic.fetch_there by (change (n <> S n);lia).
+  { unfold N,working. rewrite NativeCxxLogic.fetch_there by (change (n <> S n);lia).
     exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-  assert (Put : assign false N out (V_wide 0) = Some N).
+  assert (Put : assign false N out (V_wide (NativeCxxInteger.convert (KI 128) z)) =
+      Some (working (S n) (factor_memory n (-1) L) g rs (NativeCxxInteger.convert (KI 128) z))).
   { apply NativeCxxLogic.assign_here. reflexivity. }
-  assert (X : NativeKernelObjects.fits_wide 0) by (unfold NativeKernelObjects.fits_wide;lia).
   assert (Y : NativeKernelObjects.fits_wide (-1)%Z) by (unfold NativeKernelObjects.fits_wide;lia).
   eexists. split.
   - expose_source. eapply (product_order_observed ask_event write_event
-      (constant_field (at_cell f)) (at_cell n) out 0%Z (-1)%Z).
+      (constant_field (at_cell f)) (at_cell n) out x (-1)%Z).
     { intro;reflexivity. } { intro;reflexivity. } { intro;reflexivity. }
     { exact Read. } { exact Factor. } { exact X. } { exact Y. }
     expose_source.
     lazymatch goal with |- recording _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 425%positive end.
-    pose proof (@multiply_given_observed ClientOnly event ask_event write_event E N (S (after_product n))
-      out v 0 0 (-1)%Z N (RVal (V_wide 0)) (RVal (V_wide (-1)%Z))
+    pose proof (@multiply_given_observed ClientOnly event ask_event write_event E N (S c)
+      out v 0 x (-1)%Z _ (RVal (V_wide x)) (RVal (V_wide (-1)%Z))
       (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root eq_refl Old
       eq_refl eq_refl X Y Put) as Mul.
-    refine (seen_passage_join ask_event write_event E [ChangeCell false out (V_wide 0)] _ _ [] _ (Mul _ _) _).
+    pose proof (proj2 (NativeKernelLinear.wide_in_kind z) ZOK) as Fit.
+    fold z in Mul. rewrite (NativeCxxInteger.convert_in_kind _ _ Fit),Fit in Mul.
+    refine (seen_passage_join ask_event write_event E [ChangeCell false out (V_wide z)] _ _ [] _ (Mul _ _) _).
     assert (Move : NativeUnrMarks.given_here kernel_marks division_scope "result" = true)
       by (vm_compute; reflexivity).
     assert (Give : NativeUnrMarks.table_entry kernel_marks NativeUnrMarks.Gives [true] = Some 129%positive)
@@ -110,13 +117,29 @@ Proof.
   - reflexivity.
 Qed.
 
+Lemma ready_to_give : forall E L f n ret K,
+  let N := product_frame L n in let F := scale_stack n negated_return (Caller ret :: K) in
+  let src := at_cell (S n) in let out := constant_field src in
+  let v := enc_expression negative_terms 0 in
+  NativeCxxLogic.below (after_product n) N ->
+  fetch N (constant_field (at_cell f)) = Some (V_wide 0) ->
+  exists k,
+    recording E [ChangeCell false out (V_wide 0)]
+      (Running (scale_ret n (at_cell f) CNext) F (State N (after_product n)))
+      (Running (Invoke 129 [RMove src] k) F (State N (after_negation n))) /\
+    k (RVal v) = Leave (Leave (Return (successful negative_terms 0))).
+Proof.
+  intros * Low Read. exact (scale_ready E L f n ret K 1 negative_terms 0%Z (after_product n)
+    Low Read ltac:(unfold fits_wide;lia) ltac:(unfold fits_wide;lia)).
+Qed.
+
 Definition exit_events n :=
   [Action Control;Action Access;Action Control;EndCell (S n);EndCell n;Action Control;Action Control].
 
-Lemma give_trace : forall E L n ret K k,
-  let N := product_frame L n in let F := scale_stack n negated_return (Caller ret :: K) in
-  let p := at_cell (S n) in let v := enc_expression negative_terms 0 in
-  let result := successful negative_terms 0 in let d := after_negation n in
+Lemma scale_give_trace : forall E L n ret K k g rs x d,
+  let N := working (S n) (factor_memory n (-1) L) g rs x in let F := scale_stack n negated_return (Caller ret :: K) in
+  let p := at_cell (S n) in let v := enc_expression rs x in
+  let result := successful rs x in
   k (RVal v) = Leave (Leave (Return result)) ->
   @client_trace_in ClientOnly E (Running (Invoke 129 [RMove p] k) F (State N d))
     (exit_events n) (Running (ret result) K (State L d)).
@@ -155,6 +178,15 @@ Proof.
       constructor.
 Qed.
 
+Lemma give_trace : forall E L n ret K k,
+  let N := product_frame L n in let F := scale_stack n negated_return (Caller ret :: K) in
+  let p := at_cell (S n) in let v := enc_expression negative_terms 0 in
+  let result := successful negative_terms 0 in let d := after_negation n in
+  k (RVal v) = Leave (Leave (Return result)) ->
+  @client_trace_in ClientOnly E (Running (Invoke 129 [RMove p] k) F (State N d))
+    (exit_events n) (Running (ret result) K (State L d)).
+Proof. intros * Give. exact (scale_give_trace E L n ret K k 1 negative_terms 0%Z d Give). Qed.
+
 From CppL Require NativeUnrTableBuildReturn.
 Lemma traced_client : forall i tau own h cmd K M n events next J L d,
   client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M n)) ->
@@ -166,9 +198,9 @@ Proof.
   exact NativeUnrTableBuildReturn.client_from_trace.
 Qed.
 
-Lemma give_steps : forall i tau own h K p k M d,
+Lemma expression_give_steps : forall i tau own h K p k M d rs amount,
   let c := Invoke 129 [RMove p] k in
-  let v := enc_expression negative_terms 0 in let J := Caller k :: K in
+  let v := enc_expression rs amount in let J := Caller k :: K in
   let read := Load p (fun x => Return (RVal x)) in
   let back := Return (RVal v) in
   client_at i (at_host i tau own h c K) (tau,Running c K (State M d)) ->
@@ -200,6 +232,20 @@ Proof.
     + rewrite (NativeUnrBufferClient.resolve_none _ _ _ Place) in Get. discriminate.
 Qed.
 
+Lemma give_steps : forall i tau own h K p k M d,
+  let c := Invoke 129 [RMove p] k in
+  let v := enc_expression negative_terms 0 in let J := Caller k :: K in
+  let read := Load p (fun x => Return (RVal x)) in
+  let back := Return (RVal v) in
+  client_at i (at_host i tau own h c K) (tau,Running c K (State M d)) ->
+  fetch M p = Some v ->
+  non_table_step (at_host i tau own h c K) = Some (Action Control,at_host i tau own h read J) /\
+  non_table_step (at_host i tau own h read J) = Some (Action Access,at_host i tau own h back J) /\
+  non_table_step (at_host i tau own h back J) = Some (Action Control,at_host i tau own h (k (RVal v)) K).
+Proof.
+  intros * At Read. exact (expression_give_steps i tau own h K p k M d negative_terms 0%Z At Read).
+Qed.
+
 Lemma unarmed_head : forall p e next, non_table_step p = Some (e,next) ->
   forall r site events z, runs (r,(A.outside false site p,0)) (e::events) z ->
   exists t, stepP (r,(A.outside false site p,0)) = Some (e,(t,(A.outside false site next,0))) /\
@@ -225,6 +271,37 @@ Proof.
   - cbn [fst]. now rewrite Eq.
 Qed.
 
+Lemma rows_given : forall i tau own h K L n ret k r site last z q g tree stamp rs amount d,
+  let N := working (S n) (factor_memory n (-1) L) stamp rs amount in let F := scale_stack n negated_return (Caller ret :: K) in
+  let p := at_cell (S n) in let v := enc_expression rs amount in
+  let c := Invoke 129 [RMove p] k in let first := at_host i tau own h c F in
+  k (RVal v) = Leave (Leave (Return (successful rs amount))) ->
+  client_at i first (tau,Running c F (State N d)) ->
+  walk NativeUnrBufferEndpoint.point event non_table_step first (exit_events n) last ->
+  runs (r,(A.outside false site first,0)) (exit_events n) z ->
+  addresses (fst r) (terms (S n)) = Some q -> table_in (memory (space (fst r))) q g tree ->
+  outgoing (fst (fst z)) = Some tree.
+Proof.
+  intros * Give At Walk Run Addr Header.
+  destruct (expression_give_steps i tau own h F p k N d rs amount At (NativeCxxLogic.fetch_here _ _ _ [] _))
+    as (First & Second & Third).
+  unfold v in Give. rewrite Give in Third.
+  destruct (unarmed_head _ _ _ First _ _ _ _ Run) as (x & Call & Next).
+  destruct (unarmed_head _ _ _ Second _ _ _ _ Next) as (y & Read & Tail).
+  destruct (unarmed_head _ _ _ Third _ _ _ _ Tail) as (t & Back & More).
+  set (leave := Leave (Leave (Return (successful rs amount)))).
+  assert (Steps : walk NativeUnrBufferEndpoint.point event non_table_step first
+    [Action Control;Action Access;Action Control] (at_host i tau own h leave F)).
+  { econstructor;[exact First|]. econstructor;[exact Second|]. econstructor;[exact Third|constructor]. }
+  pose proof (drop_walk _ _ _ _ _ Steps [EndCell (S n);EndCell n;Action Control;Action Control] last Walk) as Ends.
+  inversion Ends as [|? j after fs ? Last Rest];subst j fs.
+  destruct (unarmed_head _ _ _ Last _ _ _ _ More) as (u & End & Post).
+  destruct (given_header r site (actual i) tau own h (Automatic n :: Caller negated_return :: Caller ret :: K)
+    p k v (Leave (Return (successful rs amount))) x y t u after q g tree
+    Call Read Back End Addr Header) as [Out Done].
+  now rewrite (retire_factor _ _ _ _ Done Post).
+Qed.
+
 Lemma result_given : forall i tau own h K L n ret k r site last z q g tree,
   let N := product_frame L n in let F := scale_stack n negated_return (Caller ret :: K) in
   let p := at_cell (S n) in let v := enc_expression negative_terms 0 in
@@ -238,23 +315,8 @@ Lemma result_given : forall i tau own h K L n ret k r site last z q g tree,
   outgoing (fst (fst z)) = Some tree.
 Proof.
   intros * Give At Walk Run Addr Header.
-  destruct (give_steps i tau own h F p k N d At (NativeCxxLogic.fetch_here _ _ _ [] _))
-    as (First & Second & Third).
-  unfold v in Give. rewrite Give in Third.
-  destruct (unarmed_head _ _ _ First _ _ _ _ Run) as (x & Call & Next).
-  destruct (unarmed_head _ _ _ Second _ _ _ _ Next) as (y & Read & Tail).
-  destruct (unarmed_head _ _ _ Third _ _ _ _ Tail) as (t & Back & More).
-  set (leave := Leave (Leave (Return (successful negative_terms 0)))).
-  assert (Steps : walk NativeUnrBufferEndpoint.point event non_table_step first
-    [Action Control;Action Access;Action Control] (at_host i tau own h leave F)).
-  { econstructor;[exact First|]. econstructor;[exact Second|]. econstructor;[exact Third|constructor]. }
-  pose proof (drop_walk _ _ _ _ _ Steps [EndCell (S n);EndCell n;Action Control;Action Control] last Walk) as Ends.
-  inversion Ends as [|? j after fs ? Last Rest];subst j fs.
-  destruct (unarmed_head _ _ _ Last _ _ _ _ More) as (u & End & Post).
-  destruct (given_header r site (actual i) tau own h (Automatic n :: Caller negated_return :: Caller ret :: K)
-    p k v (Leave (Return (successful negative_terms 0))) x y t u after q g tree
-    Call Read Back End Addr Header) as [Out Done].
-  now rewrite (retire_factor _ _ _ _ Done Post).
+  exact (rows_given i tau own h K L n ret k r site last z q g tree 1 negative_terms 0%Z d
+    Give At Walk Run Addr Header).
 Qed.
 
 From CppL Require Import NativeUnrTableIterators.
@@ -376,6 +438,80 @@ Proof.
     Cut Beg Tail End Source Map (Nat.lt_0_succ _) (or_intror eq_refl)).
 Qed.
 
+Lemma scale_given : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K f n L ret dest stamp ps v g rs c,
+  let M := working (S n) (factor_memory n (-1) L) g rs 0 in
+  let F := scale_stack n negated_return (Caller ret::K) in
+  let leave := scale_ret n (at_cell f) in let first := at_host i tau own h (leave CNext) F in
+  let x := (data,(A.outside false site first,0)) in
+  let u := (v * -1)%Z in let d := S (S (S (S c))) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running (leave CNext) F (State M c)) ->
+  f < n -> lookup f L = Some (Cell stamp (enc_expression ps v)) -> fits_wide v -> fits_wide u ->
+  exists pre y suffix saved,
+    let start := at_host i tau own saved (ret (successful rs u)) K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false site start,0) /\
+    client_at i start (tau,Running (ret (successful rs u)) K (State L d)) /\
+    (stored_terms (fst data) f ps -> stored_terms (fst (fst y)) f ps) /\
+    forall slot tag t, addresses (fst data) (terms (S n)) = Some slot ->
+      table_in (memory (space (fst data))) slot tag t -> outgoing (fst (fst y)) = Some t.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End AtLeave Old CellAt Wide Neg.
+  set (N := working (S n) (factor_memory n (-1) L) g rs u).
+  assert (Read : lookup f M = Some (Cell stamp (enc_expression ps v))).
+  { unfold M,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+  assert (Read' : lookup f N = Some (Cell stamp (enc_expression ps v))).
+  { unfold N,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+  pose proof (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide v)
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read) eq_refl) as Const.
+  destruct (scale_ready (actual i) L f n ret K g rs v c (running_below _ _ _ _ _ _ _ _ AtLeave) Const Wide Neg)
+    as (k & Start & Give).
+  destruct (Start (turn (actual i))) as (gap & Steps & Cost).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+    by (generalize (actual i);intros [];reflexivity).
+  set (give := Invoke 129 [RMove (at_cell (S n))] k).
+  destruct (traced_client i tau own h (leave CNext) F M c gap give F N d AtLeave Steps)
+    as (live & Walk & AtGive).
+  set (after := ret (successful rs u)).
+  pose proof (scale_give_trace (actual i) L n ret K k g rs u d Give) as Giving.
+  destruct (traced_client i tau own live give F N d (exit_events n) after K L d AtGive Giving)
+    as (final & Exit & Last).
+  destruct (client_prefix _ _ _ Walk data site post z dest Tail End)
+    as (now & later & Split & Next & Remain).
+  destruct (client_prefix _ _ _ Exit now site later z dest Remain End)
+    as (passed & suffix & Cut' & Hand & Remaining).
+  set (pt := (now,(A.outside false site (at_host i tau own live give F),0))).
+  set (endpt := (passed,(A.outside false site (at_host i tau own final after K),0))).
+  exists ((prefix ++ gap) ++ exit_events n),endpt,suffix,final.
+  split;[now rewrite Cut,Split,Cut',!app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Beg Next) Hand)|].
+  split;[exact Remaining|]. split;[reflexivity|]. split;[exact Last|].
+  assert (Len : List.length prefix + List.length gap <= List.length es)
+    by (rewrite Cut,Split,!length_app;lia).
+  pose proof (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
+    prefix data site gap pt tau own h (leave CNext) F M c live give F N d
+    Beg Next Len eq_refl AtLeave AtGive Steps Walk) as Kept.
+  split.
+  - intros (slot & tag & t & Found & Table & Rows).
+    destruct (Kept f _ _ _ _ slot tag t Read Read' Found Table) as [Addr Held].
+    assert (Bound : List.length (prefix ++ gap) + List.length (exit_events n) <= List.length es)
+      by (rewrite Cut,Split,Cut',!length_app;lia).
+    destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
+      (prefix ++ gap) now site (exit_events n) endpt tau own live give F N d final after K L d
+      (routed_join _ _ _ _ _ Beg Next) Hand Bound eq_refl AtGive Last
+      Giving Exit f _ _ _ _ slot tag t Read' CellAt Addr Held) as [Location Stored].
+    exists slot,tag,t. exact (conj Location (conj Stored Rows)).
+  - intros addr version result FoundAt Physical.
+    assert (Src : lookup (S n) M = Some (Cell g (enc_expression rs 0))) by apply NativeCxxHeapLogic.lookup_cons_eq.
+    assert (New : lookup (S n) N = Some (Cell g (enc_expression rs u))) by apply NativeCxxHeapLogic.lookup_cons_eq.
+    destruct (Kept (S n) _ _ _ _ addr version result Src New FoundAt Physical) as [Slot Table].
+    exact (rows_given i tau own live K L n ret k now site _ endpt addr version result g rs u d
+      Give AtGive Exit Hand Slot Table).
+Qed.
+
 Lemma advance_bound : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -402,61 +538,17 @@ Proof.
   destruct (one_advance i init es z Ready Ow Fit Earlier Prior prefix data site e rest tau own h F M c
     p 1 T_terms (V_index 0) (V_wide 1) code leave dest Cut Beg Tail End Source Map)
     as (fs & y & post & out & Parts & Head & More & Returned & AtLeave & Headers & Blocks).
-  destruct (ready_to_give (actual i) L f n ret K (running_below _ _ _ _ _ _ _ _ AtLeave) Zero)
-    as (k & Start & Give).
-  destruct (Start (turn (actual i))) as (gap & Steps & Cost).
-  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
-    by (generalize (actual i);intros [];reflexivity).
-  set (give := Invoke 129 [RMove (at_cell (S n))] k).
-  set (d := after_negation n).
-  destruct (traced_client i tau own h (leave CNext) F M c gap give F M d AtLeave Steps)
-    as (live & Walk & AtGive).
-  set (after := ret (successful negative_terms 0)).
-  destruct (traced_client i tau own live give F M d (exit_events n) after K L d AtGive
-    (give_trace (actual i) L n ret K k Give)) as (final & Exit & Last).
   destruct y as [before state]. cbn [snd] in Returned. subst state.
-  destruct (client_prefix _ _ _ Walk before out post z dest More End)
-    as (now & later & Split & Next & Remain).
-  destruct (client_prefix _ _ _ Exit now out later z dest Remain End)
-    as (passed & suffix & Cut' & Hand & Remaining).
-  set (prior := at_host i tau own h (leave CNext) F).
-  set (start := (before,(A.outside false out prior,0))).
-  set (middle := at_host i tau own live give F).
-  set (pt := (now,(A.outside false out middle,0))).
-  set (endpt := (passed,(A.outside false out (at_host i tau own final after K),0))).
-  pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
-  exists (((prefix ++ fs) ++ gap) ++ exit_events n),endpt,suffix,out,final.
-  split;[now rewrite Cut,Parts,Split,Cut',!app_assoc|].
-  split;[exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Before Next) Hand)|].
-  split;[exact Remaining|]. split;[reflexivity|]. split;[exact Last|].
-  assert (Len : List.length (prefix ++ fs) + List.length gap <= List.length es)
-    by (rewrite Cut,Parts,Split,!length_app;lia).
-  cbn [fst] in Headers,Blocks.
-  pose proof (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
-    (prefix ++ fs) before out gap pt tau own h (leave CNext) F M c live give F M d
-    Before Next Len eq_refl AtLeave AtGive Steps Walk) as Kept.
+  destruct (scale_given _ _ _ _ Ready Ow Fit Earlier Prior (prefix ++ fs) before out post tau own h K
+    f n L ret dest 1 [(0,1%Z)] 0%Z 1 negative_terms c ltac:(now rewrite Cut,Parts,app_assoc)
+    (routed_join _ _ _ _ _ Beg Head) More End AtLeave Old CellAt ltac:(unfold fits_wide;lia) ltac:(unfold fits_wide;lia))
+    as (pre & z0 & suffix & saved & Length & Start & Rest & Point & Seen & Kept & Given).
+  exists pre,z0,suffix,out,saved. split;[exact Length|]. split;[exact Start|]. split;[exact Rest|].
+  split;[exact Point|]. split;[exact Seen|]. cbn [fst] in Headers,Blocks.
   split.
-  - intros (slot & tag & t & Found & Table & Rows).
-    assert (Read : lookup f M = Some (Cell 1 (enc_expression [(0,1%Z)] 0))).
-    { unfold M,product_frame,working,factor_memory.
-      do 2 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact CellAt. }
-    destruct (Kept f _ _ _ _ slot tag t Read Read ltac:(unfold addresses;now rewrite Headers)
-      ltac:(now rewrite Blocks)) as [Addr Held].
-    assert (Bound : List.length ((prefix ++ fs) ++ gap) + List.length (exit_events n) <= List.length es)
-      by (rewrite Cut,Parts,Split,Cut',!length_app;lia).
-    destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
-      ((prefix ++ fs) ++ gap) now out (exit_events n) endpt tau own live give F M d final after K L d
-      (routed_join _ _ _ _ _ Before Next) Hand Bound eq_refl AtGive Last
-      (give_trace (actual i) L n ret K k Give) Exit f _ _ _ _ slot tag t Read CellAt Addr Held)
-      as [Location Stored].
-    exists slot,tag,t. exact (conj Location (conj Stored Rows)).
-  - intros addr version result FoundAt Physical.
-    assert (Read : lookup (S n) M = Some (Cell 1 (enc_expression negative_terms 0)))
-      by apply NativeCxxHeapLogic.lookup_cons_eq.
-    destruct (Kept (S n) _ _ _ _ addr version result Read Read
-      ltac:(unfold addresses;now rewrite Headers) ltac:(now rewrite Blocks)) as [Slot Table].
-    exact (result_given i tau own live K L n ret k now out _ endpt addr version result
-      Give AtGive Exit Hand Slot Table).
+  - intros (slot & tag & t & Found & Table & Rows). apply Kept. exists slot,tag,t.
+    split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+  - intros slot tag t Found Table. apply (Given slot tag t);[unfold addresses;now rewrite Headers|now rewrite Blocks].
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).

@@ -1,0 +1,5 @@
+From CppL Require NativeUnrTableWrapReturn.
+Print Assumptions NativeUnrTableWrapReturn.return_in_run
+  NativeUnrTableWrapReturn.range_return
+  NativeUnrTableWrapReturn.scan_wrap
+  NativeUnrTableWrapReturn.selection_registered.

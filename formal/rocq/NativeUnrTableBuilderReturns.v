@@ -760,7 +760,7 @@ Proof.
 Qed.
 From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableFactorReturn.
 Import NativeUnrTableLiteralReturn.
-From CppL Require Import NativeUnrTableFactorSave NativeUnrTableWrapRegistration.
+From CppL Require Import NativeUnrTableFactorSave NativeUnrTableWrapRegistration NativeUnrTableWrapReturn.
 
 Lemma registration_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
