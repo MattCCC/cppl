@@ -5,4 +5,7 @@ Print Assumptions NativeUnrTableFactorMiss.variables_in_builder
   NativeUnrTableFactorMiss.failed_factor
   NativeUnrTableFactorMiss.failed_registration
   NativeUnrTableFactorMiss.registration_prefix
-  NativeUnrTableFactorMiss.record_in_run.
+  NativeUnrTableFactorMiss.record_in_run
+  NativeUnrTableFactorMiss.variable_site
+  NativeUnrTableFactorMiss.indexed_write_return
+  NativeUnrTableFactorMiss.emplace_in_run.

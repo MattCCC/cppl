@@ -663,6 +663,7 @@ Lemma coefficient_immediate : forall a index key frame t ty factors kind cur tai
 Proof. intros. discriminate. Qed.
 
 From CppL Require NativeUnrTableLiteralReturn.
+From CppL Require Import NativeUnrTableFactorMiss.
 Lemma first_write_return : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest sigma own h K a addr idx M c w s t fields after,
@@ -691,72 +692,18 @@ Lemma first_write_return : forall i init n,
     end.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Empty Plain.
-  assert (Lt : List.length pre < n) by (cbn [List.length] in Len;lia).
-  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
-    _ _ _ Ready Ow Fit Earlier Prior pre u v sigma own h K 137
-    [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after) Lt Run Call)
-    as (pi & Past & View & _ & Link).
-  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Source.
-  rewrite Source in Link.
-  destruct (variable_leaf (fst u) M c _ a addr idx after Link Empty) as (slot & tag & Addr & Stored).
-  destruct (member_until _ _ _ _ _ _ Path Call End)
-    as (site & fs & x & post & out & back & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & _).
-  pose proof (located_at (fst u) (actual i) sigma own h 137
-    [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after) K
-    (vars a) slot site eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
-  rewrite Located in Text.
-  destruct (space (fst u)) as [D m] eqn:Heap.
-  assert (Live : variable_link a M D m slot tag Leaf).
-  { split;[exact Stored|]. split;[exact Small|exact Empty]. }
-  assert (Budget : variable_budget Leaf 0).
-  { exists []. split;[reflexivity|]. split;[exact I|cbn;lia]. }
-  destruct (variables_emplace i (turn (actual i)) sigma own h (fun _ => after) K M c a D m slot tag Leaf
-    addr idx 0 w s t [] (calls (fst u)) (claims (fst u)) TReturn [] 0 fields At Live Builder Key Index
-    ltac:(unfold fits_index;cbn;lia) Budget Good)
-    as (g & marks & earlier & notes & res & d & policy & qs & last & extra & N & f & r & trace & tau &
-      saved & final & vt' & physical & version & events & clock & Map & Split & Result & Script & _ & _ & _ & Le &
-      Cost & Paid & Change & Written & Steps & Equal & InvokeCall & BackAt & Marked & Next & Walk & Safe &
-      Price & Nonempty & More).
-  pose proof (selected_write i sigma own h (fun _ => after) K M c a (local_store site) D m
-    (calls (fst u)) (claims (fst u)) slot tag Leaf addr idx 0 w s t fields g res d extra policy trace tau
-    saved N f r final vt' physical version events clock At Live Builder Key Map Change Written Equal
-    InvokeCall BackAt Next Walk Safe Price Nonempty More) as Delivered.
-  destruct Delivered as (_ & _ & Actual & _ & _ & _ & _ & _ & _ & Last & _).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Actual eq_refl) as [_ Same].
-  injection Same as -> ->.
-  assert (Width : f - next (client final) = 0).
-  { destruct More as [(_ & _ & _ & Same)|(_ & _ & _ & _ & Same)];rewrite Same.
-    - exact (Nat.sub_diag _).
-    - change (next (client final) + 0 - next (client final) = 0). lia. }
-  rewrite Width in Back.
-  assert (Short : List.length (pre ++ fs) <= n).
-  { rewrite length_app. rewrite Cut,length_app in Len. lia. }
-  pose proof (NativeUnrTableLiteralReturn.immediate_reply _ _ _ Ready Ow Fit Earlier
-    _ (pre ++ fs) x _ tau own (NativeUnrTableCallbacks.at_clock saved (next (client final)))
-    (fun _ => after) K r num Short (routed_join _ _ _ _ _ Run Head) Back (fun _ => Plain)) as Zero.
-  subst num.
-  eexists fs,x,post,_,tau,(NativeUnrTableCallbacks.at_clock saved f),N,f,r.
-  split;[exact Cut|]. split;[exact Head|]. split;[exact Tail|].
-  split.
-  { rewrite Back. assert (Same : next (client final) = f).
-    { destruct More as [(_ & _ & _ & Same)|(_ & _ & _ & _ & Same)]; rewrite Same;[reflexivity|].
-      change (next (client final) = next (client final) + 0). lia. }
-    rewrite Same. destruct r;reflexivity. }
-  split;[exact Saved|]. split;[exact Last|]. split;[exact Le|].
-  split;[exact (result_writes _ _ _ _ _ _ _ _ _ _ _ _ _ _ Change)|].
-  destruct r as [v'|err].
-  - specialize (Nonempty v' eq_refl).
-    destruct More as [(_ & -> & _ & _)|(j & _ & _ & Rows & _)].
-    + exfalso. apply (proj1 Nonempty). reflexivity.
-    + pose proof (proj2 (proj2 Next)) as Get. rewrite Rows in Get.
-      destruct j;exact Get.
-  - destruct res as [[j [|]]|exception];cbn [variable_result] in Change.
-    + destruct Change as (_ & _ & _ & Eq). discriminate.
-    + destruct Change as [_ Change]. destruct (serve (actual i) d 0 _) in Change.
-      * exact (proj1 Change).
-      * destruct Change as (_ & Eq & _). discriminate.
-    + exact (proj1 (proj2 Change)).
+  destruct (indexed_write_return i init n Ready Ow Fit Earlier Prior pre u v e es z dest sigma own h
+    K a addr idx 0 M c w s t fields after Len Run Call Path End At Good Builder Key Index
+    ltac:(unfold fits_index;cbn;lia) Plain)
+    as (vt & fs & x & post & out & tau & saved & N & f & r &
+      Cut & Head & Tail & Back & Same & Client & Le & Vars & Change & _ & Result).
+  rewrite Empty in Vars. injection Vars as Rows.
+  assert (IsLeaf : vt = Leaf).
+  { destruct vt;[reflexivity|]. cbn [rows] in Rows. destruct (rows vt1);discriminate. }
+  subst vt. exists fs,x,post,out,tau,saved,N,f,r.
+  refine (conj Cut (conj Head (conj Tail (conj Back (conj Same
+    (conj Client (conj Le (conj Change _)))))))).
+  destruct r;[exact (proj1 Result eq_refl)|exact Result].
 Qed.
 From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableFactorReturn.
 Import NativeUnrTableLiteralReturn.
