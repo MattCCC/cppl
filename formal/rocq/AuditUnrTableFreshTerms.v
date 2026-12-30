@@ -1,0 +1,13 @@
+From CppL Require NativeUnrTableFreshTerms.
+Print Assumptions NativeUnrTableFreshTerms.leaf_returned
+  NativeUnrTableFreshTerms.leaf_at_slot
+  NativeUnrTableFreshTerms.leaf_member
+  NativeUnrTableFreshTerms.leaf_loan
+  NativeUnrTableFreshTerms.leaf_inside
+  NativeUnrTableFreshTerms.leaf_step
+  NativeUnrTableFreshTerms.dispatch_action
+  NativeUnrTableFreshTerms.fresh_client_step
+  NativeUnrTableFreshTerms.leaf_entry
+  NativeUnrTableFreshTerms.leaf_path
+  NativeUnrTableFreshTerms.declared_factor
+  NativeUnrTableFreshTerms.declared_empty.

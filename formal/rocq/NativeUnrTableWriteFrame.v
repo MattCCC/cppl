@@ -283,14 +283,50 @@ Definition writes_at (M : NativeCxxLogic.heap) cmd p :=
     (exists a addr idx k, p = vars a /\ cmd = Invoke 137 [RLoc p;RMove (at_cell addr);RLoc (at_cell idx)] k))) \/
    exists a addr idx k, p = values_field a /\
      cmd = Invoke 137 [RLoc p;RLoc (at_cell addr);RLoc (at_cell idx)] k.
-Theorem write_footprint : forall i R sigma own h K M c D cmd s es E wait ctx st final site back,
+Lemma assigned_generation : forall (M N : NativeCxxLogic.heap) q x v,
+  assign true M q x = Some N -> lookup (root q) N <> Some (Cell 0 v).
+Proof.
+  intros * Write Read. unfold assign in Write.
+  destruct (lookup (root q) M) as [[h w]|] eqn:Found;[|discriminate].
+  destruct (current q (Cell h w));[|discriminate].
+  destruct (path_set (NativeCxxValue.path q) x w) eqn:New;
+    cbn [contents] in Write;rewrite New in Write;[|discriminate].
+  injection Write as <-. rewrite (lookup_update_same _ _ _ _ Found) in Read. discriminate.
+Qed.
+
+Lemma fresh_reply : forall wait saved M c q U rs g a v,
+  let m := saved_call wait in let own := H.p_held m in
+  updated wait saved -> object wait = q ->
+  src own (H.p_store m) = State M c ->
+  NativeUnrBufferTags.tagged own M ->
+  map_at U rs g (State M c) q -> own_object q ->
+  q = field a F_terms ->
+  lookup a (memory (src own saved)) = Some (Cell 0 v) ->
+  memory (src own saved) = M.
+Proof.
+  intros wait saved M c q U rs g a v m own Put Receiver View Tags Map Obj Eq Read.
+  assert (Free : own (root (object wait)) = false).
+  { rewrite Receiver. exact (separate_map _ _ _ _ _ _ _ Tags Map Obj). }
+  destruct Put as [->|[(x & Put)|(temp & key & idx & kv & moved & x & _ & _ & _ & Put)]].
+  { unfold own,m in *. now rewrite View. }
+  all: exfalso;pose proof (assigned_writes _ _ _ _ _ _ Put Free) as Write;
+    apply (assigned_generation _ _ _ _ v Write);rewrite Receiver,Eq;exact Read.
+Qed.
+
+Definition fresh_footprint (M D N : NativeCxxLogic.heap) slot p :=
+  forall a v, p = field a F_terms -> lookup a N = Some (Cell 0 v) ->
+  N = M /\ exists tag t T, table_in D slot tag t /\
+    fetch M p = Some (map_value T (rows t)).
+
+Theorem write_at_generation : forall i R sigma own h K M c D cmd s es E wait ctx st final site back,
   let start := (sigma,Running cmd K (State M c)) in
   let here := at_host i sigma own h cmd K in
   B.observes i here start -> linked R M c D cmd -> mutates cmd = true ->
   locate R here = Some s ->
   body (AtSite s here) es (AtText E wait ctx st) ->
   receive E wait final = Some (site,back) ->
-  exists p, addresses R p = Some (slot site) /\ own_object p /\ writes_at M cmd p /\
+  exists p, addresses R p = Some (slot site) /\ own_object p /\
+    fresh_footprint M D (client_memory back) (slot site) p /\ writes_at M cmd p /\
     forall b f T, p <> field b f -> keeps_field M (client_memory back) b f T.
 Proof.
   intros i R sigma own h K M c D cmd s es E wait ctx st final site back start here View Link Change Found Path Receive.
@@ -323,6 +359,10 @@ Proof.
       (space R) (calls R) (claims R) g q k K own h M c t Args Order Key Map See) as Dispatch.
     pose proof (text_pending _ _ _ _ _ _ _ _ _ Dispatch Path) as Eq. subst wait.
     exists p. split;[exact Addr|]. split;[exact Object|]. split.
+    { intros z val Eq ReadCell. split.
+      - exact (fresh_reply _ _ _ _ _ _ _ _ _ _ Put eq_refl See Tags Map Object Eq ReadCell).
+      - exists tag,t. eexists. exact (conj Tabled (map_fetch _ _ _ _ _ Map)). }
+    split.
     + left. split.
       * intros rs Get. pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
         rewrite Get in At. unfold map_value in At. rewrite Order in At. discriminate.
@@ -338,6 +378,10 @@ Proof.
       (separate_map _ _ _ _ _ _ _ Tags Map Object)) as Dispatch.
     pose proof (text_pending _ _ _ _ _ _ _ _ _ Dispatch Path) as Eq. subst wait.
     exists p. split;[exact Addr|]. split;[exact Object|]. split.
+    { intros z val Eq ReadCell. split.
+      - exact (fresh_reply _ _ _ _ _ _ _ _ _ _ Put eq_refl See Tags Map Object Eq ReadCell).
+      - exists tag,t. eexists. exact (conj Table (map_fetch _ _ _ _ _ Map)). }
+    split.
     + left. split.
       * intros rs Get. pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
         rewrite Get in At. discriminate.
@@ -356,6 +400,8 @@ Proof.
     assert (Object : own_object (vars a)).
     { split;[reflexivity|]. constructor;[eexists;reflexivity|constructor]. }
     exists (vars a). split;[exact Addr|]. split;[exact Object|]. split.
+    { intros z v0 Bad. discriminate. }
+    split.
     { left. split.
       - intros rs Get. rewrite Read in Get. discriminate.
       - right. right. exists a,addr,idx,k. auto. }
@@ -378,6 +424,8 @@ Proof.
     assert (Object : own_object (values_field a)).
     { split;[reflexivity|]. constructor;[eexists;reflexivity|constructor]. }
     exists (values_field a). split;[exact Addr|]. split;[exact Object|]. split.
+    { intros z v0 Bad. discriminate. }
+    split.
     + right. exists a,addr,idx,k. auto.
     + intros b f U Apart. apply (other_field _ _ _ _ (values_field a) _ _ _ b f U Put eq_refl See Tags Map Object).
       * intros. exact Apart.
@@ -388,6 +436,10 @@ Proof.
       (space R) (calls R) (claims R) g q k K own h M c t (or_intror eq_refl) Map See) as Dispatch.
     pose proof (text_pending _ _ _ _ _ _ _ _ _ Dispatch Path) as Eq. subst wait.
     exists p. split;[exact Addr|]. split;[exact Object|]. split.
+    { intros z val Eq ReadCell. split.
+      - exact (fresh_reply _ _ _ _ _ _ _ _ _ _ Put eq_refl See Tags Map Object Eq ReadCell).
+      - exists tag,t. eexists. exact (conj Tabled (map_fetch _ _ _ _ _ Map)). }
+    split.
     + left. split.
       * intros rs Get. pose proof (map_fetch _ _ _ _ _ Map) as At. cbn [memory] in At.
         rewrite Get in At. discriminate.
@@ -403,11 +455,32 @@ Proof.
     assert (Object : own_object p) by
       (split;[reflexivity|];first [exact (Forall_nil _)|constructor;[eexists;reflexivity|constructor]]);
     exists p; split;[exact Addr|];split;[exact Object|];split.
+  1,3: intros z val Eq ReadCell;split;
+    [exact (fresh_reply _ _ _ _ _ _ _ _ _ _ Put eq_refl See Tags Map Object Eq ReadCell)|
+     exists tag,t,T_terms;exact (conj Tabled (map_fetch _ _ _ _ _ Map))].
+  all: split.
   1,3: left; split;[intros rs Get;pose proof (map_fetch _ _ _ _ _ Map) as At;cbn [memory] in At;rewrite Get in At;discriminate|left; exists 138%positive,q,[],cont,v; split;[reflexivity|]].
   all: first [exact Got|exact (NativeCxxLogic.fetch_member _ _ F_first _ (V_index v) Pair eq_refl)|
     intros b f U Apart;apply (other_field _ _ _ _ p _ _ _ b f U Put eq_refl See Tags Map Object);
     [intros;exact Apart|intros * Args _;discriminate]].
 Qed.
+
+Theorem write_footprint : forall i R sigma own h K M c D cmd s es E wait ctx st final site back,
+  let start := (sigma,Running cmd K (State M c)) in
+  let here := at_host i sigma own h cmd K in
+  B.observes i here start -> linked R M c D cmd -> mutates cmd = true ->
+  locate R here = Some s ->
+  body (AtSite s here) es (AtText E wait ctx st) ->
+  receive E wait final = Some (site,back) ->
+  exists p, addresses R p = Some (slot site) /\ own_object p /\ writes_at M cmd p /\
+    forall b f T, p <> field b f -> keeps_field M (client_memory back) b f T.
+Proof.
+  intros * View Link Change Found Path Receive.
+  destruct (write_at_generation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ View Link Change Found Path Receive)
+    as (p & Addr & Owner & _ & Rest).
+  exists p. exact (conj Addr (conj Owner Rest)).
+Qed.
+
 Theorem write_return : forall i R sigma own h K M c D cmd s es E wait ctx st final site back b,
   let start := (sigma,Running cmd K (State M c)) in
   let here := at_host i sigma own h cmd K in

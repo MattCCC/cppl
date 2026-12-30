@@ -368,13 +368,13 @@ Lemma first_variable_origin : forall i init es z a,
   let p := at_host i tau own h cmd K in let s := src own h in
   z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
   declaration_path i init es z s a ->
-  factor_at i init es z a [] ->
+  forall {carry}, factor_at_with carry i init es z a [] ->
   row_origin i init (List.length es) (fst r) cmd s.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path
+  intros * Ready Ow Fit Earlier Prior. intros * End Path carry
     (prefix & x & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k & M & c &
      ds & limits & G & budget & Cut & Start & Rem & Call & Here & Model & Valid & Key &
-     Empty & Tick & Low & Site & _ & _ & _ & _ & _ & Reads).
+     Empty & Tick & Low & Site & _ & _ & _ & _ & _ & _ & Reads).
   destruct (calling_client _ _ Call) as [st At].
   assert (Same : x = z) by now inversion Rem. rewrite Same,End in At. unfold p in At.
   cbn [snd fst A.active] in At. injection At as Eq1 Eq2 Eq3 Eq4 Eq5 Eq6.
@@ -392,7 +392,7 @@ Proof.
     split;[exact Valid|]. left. eexists. reflexivity.
 Qed.
 
-Definition variable_miss i init es z a :=
+Definition variable_miss_with (carry : list NativeUnrMachine.frame -> Prop) i init es z a :=
   exists prefix entry suffix tau own h K f tail ty q n w s u k M c ds limits G r,
     let cmd := on_miss a (borrowed ty q) n f tail in
     let frames := Automatic f :: division_stack n k K in
@@ -409,7 +409,9 @@ Definition variable_miss i init es z a :=
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
       factor_frame a M n f w s parts r ty k K) /\
-    reads_from i init a (List.length prefix).
+    carry K /\ reads_from i init a (List.length prefix).
+
+Definition variable_miss := variable_miss_with (fun _ => True).
 
 Lemma variable_find_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -419,13 +421,13 @@ Lemma variable_find_in_run : forall i init es z a,
   z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
   calling (snd z) = Some p ->
   declaration_path i init es z s a ->
-  factor_at i init es z a (e::rest) ->
-  row_origin i init (List.length es) (fst r) cmd s \/ variable_miss i init es z a.
+  forall {carry}, factor_at_with carry i init es z a (e::rest) ->
+  row_origin i init (List.length es) (fst r) cmd s \/ variable_miss_with carry i init es z a.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Eq End Path
+  intros * Ready Ow Fit Earlier Prior. intros * Eq End Path carry
     (prefix & [data node] & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k & M & c &
      ds & limits & G & budget & Cut & Start & Rem & Here & At & Model & Valid & Key &
-     Empty & Tick & Low & Site & Typed & Apart & TKey & Width & Factors & Reads).
+     Empty & Tick & Low & Site & Typed & Apart & TKey & Width & Factors & Opened & Reads).
   subst c. set (arg := borrowed ty q) in *.
   set (next := found_after a arg n tail w sign key f) in *.
   set (frames := Automatic f :: division_stack n k J) in *.
@@ -500,7 +502,7 @@ Proof.
     split;[exact Model|]. split;[exact Valid|]. split;[exact Key|]. split;[exact Empty|].
     split;[lia|]. split;[exact Low|]. split;[exact Site|].
     split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
-    split;[exact Factors|].
+    split;[exact Factors|]. split;[exact Opened|].
     pose proof (member_reads i init a pre pt last st1 fs1 out1 _ picks held live top 134
       [RLoc (vars a)] resume Reach Call eq_refl eq_refl Found1 Text1 Read) as FromEnd.
     rewrite !length_app,Nat.add_assoc. rewrite <- length_app in FromEnd |- *.
@@ -759,7 +761,7 @@ Qed.
 From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableLimitReturn NativeUnrTableFactorReturn.
 Import NativeUnrTableLiteralReturn.
 
-Lemma registration_in_run : forall i init es z a,
+Lemma registration_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall r b site u tau cmd K own h,
@@ -767,13 +769,20 @@ Lemma registration_in_run : forall i init es z a,
   z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
   calling (snd z) = Some p ->
   declaration_path i init es z s a -> first_builder_call i init es z a ->
-  variable_miss i init es z a ->
-  row_origin i init (List.length es) (fst r) cmd s \/ after_registration i init es z a.
+  forall (carry : list NativeUnrMachine.frame -> Prop)
+    (outcome : (nat -> nat) -> (nat -> bool) -> (rv -> command) ->
+      list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
+  (forall rho held k J ty q n f idx b' d cv result yes no w sign parts M T,
+    carry J ->
+    after_selection i init es z a rho held k J ty q n f idx b' d cv result yes no w sign parts M T ->
+    row_origin i init (List.length es) (fst (fst z)) cmd s \/ outcome rho held k J ty w sign parts) ->
+  variable_miss_with carry i init es z a ->
+  row_origin i init (List.length es) (fst r) cmd s \/ registration_result outcome i init es z a.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First
+  intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First carry outcome Close
     (prefix & [data node] & suffix & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k &
      M & c & ds & limits & G & budget & Cut & Start & Rem & (out & Here) & At & Model & Valid & Key &
-     Empty & Tick & Low & Site & Typed & Apart & TKey & Width & (parts & -> & Factors & Other & FKey & Proper & FactorFrame) & Reads).
+     Empty & Tick & Low & Site & Typed & Apart & TKey & Width & (parts & -> & Factors & Other & FKey & Proper & FactorFrame) & Opened & Reads).
   cbn [snd] in Here. subst node.
   destruct (first_registration i init es z a Ow First rho held mem J f tail ty q n w sign parts k M c
     ds limits G budget At Model Valid Key Empty Tick Low Site Typed Apart TKey Width Factors Other FKey Proper)
@@ -824,7 +833,8 @@ Proof.
            match answer with
            | Normal _ => pending_expression i init es z \/ past_single i init es z a (S c) tau1 held F next T d w ty /\ root ty <> a /\
                registered_limit i init es z a tau1 held F T d w ty next /\
-               after_selection i init es z a tau1 held k J ty q n f (S c) loc d cv result yes no w sign parts M T
+               after_selection i init es z a tau1 held k J ty q n f (S c) loc d cv result yes no w sign parts M T /\
+                outcome tau1 held k J ty w sign parts
            | Thrown err => T = L /\ exists r base,
                variable_return i init es z a tau1 held k J r base ty w sign parts d (Thrown err)
            end).
@@ -858,11 +868,14 @@ Proof.
                (registered_layout _ _ _ a f (S c) loc _ _ _ _ _ _ _ _ _
                  Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update) Single)
                as [Done|[Limit Bounds]];[left;now rewrite Eq in Done|].
-             right. right. refine (conj Single (conj Apart (conj Limit _))).
-             exact (selected_in_run i init es z a tau1 held k J ty q n f c loc d cv result yes no w sign parts
+             pose proof (selected_in_run i init es z a tau1 held k J ty q n f c loc d cv result yes no w sign parts
                M T N ds limits G budget _ p Ow Fit End FactorFrame ltac:(lia) Bound Time Model
                (running_below _ _ _ _ _ _ _ _ At) (running_below _ _ _ _ _ _ _ _ Live)
-               (NativeCxxLogic.below_later _ _ _ Below Time) Apart Other FKey Proper Factors Ty Get Index Put Update Bounds). }
+               (NativeCxxLogic.below_later _ _ _ Below Time) Apart Other FKey Proper Factors Ty Get Index Put Update Bounds) as Selected.
+             destruct (Close tau1 held k J ty q n f (S c)
+               loc d cv result yes no w sign parts M T Opened Selected) as [Done|Later].
+             + left. now rewrite Eq in Done.
+             + right. right. exact (conj Single (conj Apart (conj Limit (conj Selected Later)))). }
          destruct Next as [Done|Later];[now left|].
          right. right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
            fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.
@@ -897,6 +910,23 @@ Proof.
       split;[unfold fits_index;cbn;lia|cbn;lia].
 Qed.
 
+Lemma registration_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
+  calling (snd z) = Some p ->
+  declaration_path i init es z s a -> first_builder_call i init es z a ->
+  variable_miss i init es z a ->
+  row_origin i init (List.length es) (fst r) cmd s \/ after_registration i init es z a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First Miss.
+  refine (registration_with _ _ _ _ _ Ready Ow Fit Earlier Prior r b site u tau cmd K own h
+    Eq End Path First (fun _ => True) (fun _ _ _ _ _ _ _ _ => True) _ Miss).
+  intros. now right.
+Qed.
+
 Theorem table_with_expression :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
@@ -914,7 +944,7 @@ Theorem table_with_expression :
        (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
          (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
            expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
-           (after_literal i init es z a \/ after_registration i init es z a)) \/ reached_impossible i init es z a /\
+           (after_literal i init es z a \/ after_operand_registration i init es z a)) \/ reached_impossible i init es z a /\
            (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
@@ -941,16 +971,20 @@ Proof.
      Split & Start & At & Tail & Seen & Model)].
   - destruct Hit as (History & ty & Apart & Read & Next).
     assert (Remaining : row_origin i init n (fst r) cmd s \/
-       after_literal i init es z a \/ after_registration i init es z a).
+       after_literal i init es z a \/ after_operand_registration i init es z a).
     { destruct Next as [Literal|([|j tail] & Find)].
       - destruct (literal_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
           as [Done|Later];[now left|right;now left].
       - left. exact (first_variable_origin i init es z a Ready Ow Fit Earlier Prior
-          r b site u tau cmd K own h eq_refl Path Find).
+          r b site u tau cmd K own h eq_refl Path (NativeUnrTableFreshTerms.factor_declaration i init es) Find).
       - destruct (variable_find_in_run i init es z a Ready Ow Fit Earlier Prior
-          r b site u tau cmd K own h j tail eq_refl Current Path Find) as [Done|Miss];[now left|].
-        destruct (registration_in_run i init es z a Ready Ow Fit Earlier Prior
-          r b site u tau cmd K own h eq_refl Current Path Call Miss) as [Done|Later];[now left|right;now right]. }
+          r b site u tau cmd K own h j tail eq_refl Current Path (NativeUnrTableFreshTerms.factor_declaration i init es) Find) as [Done|Miss];[now left|].
+        destruct (registration_with i init es z a Ready Ow Fit Earlier Prior
+          r b site u tau cmd K own h eq_refl Current Path Call (NativeUnrTableFreshTerms.factor_declaration i init es)
+          (selection_outcome i init es z a)
+          (fun rho held k J ty q f g idx b' d cv res yes no w sign parts M T =>
+             selected_operand _ _ _ _ Ready Ow Fit Earlier Prior a rho held k J ty q f g idx b' d cv res
+               yes no w sign parts M T tau own h cmd K Current) Miss) as [Done|Later];[now left|right;now right]. }
     destruct Remaining as [Done|Later];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
     exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
     exists ty. exact (conj Apart (conj Read Later)).

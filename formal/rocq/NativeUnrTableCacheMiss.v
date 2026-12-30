@@ -24,6 +24,7 @@ From CppL Require Import NativeUnrTableBuildBoundary
   NativeUnrTableSubtractResult NativeUnrTableBuildPoly NativeUnrTableBuildCacheRead NativeUnrTableBuildReturn
   NativeUnrTableBuildCached NativeUnrTableBuildRead NativeUnrTableBuildPrefixFlow.
 From CppL Require Export NativeUnrTableExpressionFrame.
+From CppL Require NativeUnrTableFreshTerms.
 Import BodySteps ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -799,7 +800,7 @@ Definition factor_frame a M n f w sign parts r ty k K :=
     NativeKernelLinear.level_at L a r /\ Nat.pred fuel_bound = S r /\
     factor_caller a base k K ty w sign parts.
 
-Definition factor_at i init es z a suffix :=
+Definition factor_at_with (carry : list NativeUnrMachine.frame -> Prop) i init es z a suffix :=
   exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
     let after := found_after a (borrowed ty q) n tail w s u f in
     let cmd := find_call a f after in let frames := Automatic f :: division_stack n k K in
@@ -815,9 +816,11 @@ Definition factor_at i init es z a suffix :=
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
       factor_frame a M n f w s parts r ty k K) /\
-    reads_from i init a (List.length prefix).
+    carry K /\ reads_from i init a (List.length prefix).
 
-Definition factor_request i init es z a := exists suffix, factor_at i init es z a suffix.
+Definition factor_at := factor_at_with (fun _ => True).
+Definition factor_request i init es z a := exists suffix,
+  factor_at_with (NativeUnrTableFreshTerms.factor_declaration i init es) i init es z a suffix.
 
 Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
@@ -983,6 +986,10 @@ Proof.
              split;[exact Level1|]. exists term,n,f,key,d,M,cf,ms,v,F.
              split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
              split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
+           split.
+           { destruct entry as [data node]. cbn [snd] in Point. subst node.
+             exact (NativeUnrTableFreshTerms.declared_factor i init es z prefix data st _ events y post dest d F
+               tau own last _ _ ltac:(now rewrite Cut,Parts) Beg Skip Rem Call Launch Back). }
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here

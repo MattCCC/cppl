@@ -13,6 +13,9 @@ Print Assumptions NativeUnrTableWriteFrame.other_root
   NativeUnrTableWriteFrame.other_field
   NativeUnrTableWriteFrame.keep_sibling
   NativeUnrTableWriteFrame.received_slot
+  NativeUnrTableWriteFrame.assigned_generation
+  NativeUnrTableWriteFrame.fresh_reply
+  NativeUnrTableWriteFrame.write_at_generation
   NativeUnrTableWriteFrame.write_footprint
   NativeUnrTableWriteFrame.write_return
   NativeUnrTableWriteFrame.include_return.

@@ -10,4 +10,7 @@ Print Assumptions NativeUnrTableFactorReturn.direct_in_run
   NativeUnrTableFactorReturn.level_field
   NativeUnrTableFactorReturn.selection_return
   NativeUnrTableFactorReturn.selected_in_run
-  NativeUnrTableFactorReturn.registration_unwind.
+  NativeUnrTableFactorReturn.registration_unwind
+  NativeUnrTableFactorReturn.coefficient_now
+  NativeUnrTableFactorReturn.paid_in_run
+  NativeUnrTableFactorReturn.selected_operand.

@@ -557,7 +557,182 @@ Proof.
   exact (release_raised (actual i) a R n V r d k K err Low At Put).
 Qed.
 
-Definition after_registration i init es z a :=
+From CppL Require Import NativeUnrTableRegistrationTerms NativeUnrTableCoefficientReturn
+  NativeUnrTablePathConvertText NativeUnrTableFreshTerms.
+
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+
+Lemma coefficient_now : forall i init es,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall d F data site tau own h K k M c idx args amount,
+  let cmd := Invoke 137 (inserting (terms (S d)) idx args) k in
+  let p := at_host i tau own h cmd K in let z := (data,(A.outside false site p,0)) in
+  factor_declaration i init es (expression_stack d F) ->
+  runs (initial i init) es z -> client_at i p (tau,Running cmd K (State M c)) ->
+  lookup (S d) M = Some (Cell 0 (enc_expression [] 0)) ->
+  fetch M idx = Some (V_index 0) -> fits_wide amount ->
+  insert_arguments T_terms M 137 args (V_wide amount) (V_wide amount) ->
+  row_origin i init (List.length es) (fst data) cmd (src own h) \/
+  (prior_tree i init es d /\ previous_write i init es).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Beg Run At Read Key Wide Args.
+  destruct (declared_empty _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ Beg Run At Read)
+    as [Before|(slot & tag & Addr & Stored)].
+  { right. split;[exact Before|].
+    destruct Before as (pre & tail & r & st & rho & held & saved & J & next & Split & Start & Clock & Tree).
+    rewrite Split. apply write_prefix.
+    destruct (reads_from_launch _ _ _ Ready Ow Fit Earlier Prior _ _ _ Start
+      ltac:(rewrite Split,length_app;lia) (ex_intro _ st eq_refl)) as [Done|[[_ Empty] _]].
+    - exact Done.
+    - exfalso. apply Tree. exact Empty. }
+  left. left. left. intros _ _ _ _.
+  rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At).
+  refine (AtNumericInsert _ _ _ _ T_terms slot tag Leaf [] 0 (terms (S d)) idx 0 137 args
+    (V_wide amount) (V_wide amount) k Addr eq_refl eq_refl Stored _ _ _ Key _ Args (wide_coerces _ Wide)).
+  - repeat split;constructor.
+  - exists (enc_expression [] 0). split;[exact Read|]. split;[left|];reflexivity.
+  - split;[reflexivity|]. constructor;[eexists;reflexivity|constructor].
+  - unfold fits_index. lia.
+Qed.
+
+Definition factor_paid i init es z own M n a term ty f key d F w s poly b cf route :=
+  let env := prepared_env a term ty n f key in let K := Automatic b :: expression_stack d F in
+  let L := factor_cells M d w s poly 0 [] b 0 in let amount := operand_amount route w cf in
+  let next := after_factor (after_operand env (prepared_exit n) d w route) in
+  (exists tau c e, NativeCxxLogic.only_allocation e /\
+     past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M c) (Thrown e)) \/
+  (prior_tree i init es d /\ previous_write i init es) \/
+  exists tau c prefix y suffix out saved,
+    let reply := coefficient_result (actual i) (State L c) (S d) 0 amount in
+    let back := response_point (actual i) tau own saved next K (snd reply) 0 in
+    es = prefix ++ suffix /\ runs (initial i init) prefix y /\ runs y suffix z /\
+    snd y = (A.outside false out back,0) /\
+    client_at i back (tau,ends next K (fst reply) (snd reply)) /\
+    fits_wide amount /\ S d < b /\
+    (forall rs, fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rs) ->
+      indexed_source i init (List.length es) (fst (fst y)) (fst reply) (terms (S d)) T_terms rs).
+
+Lemma paid_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall own M n a term ty f key d F w s poly b cf route tau held h op K,
+  let dest := at_host i tau held h op K in
+  calling (snd z) = Some dest -> factor_declaration i init es (expression_stack d F) -> S d < b ->
+  factor_operand i init es z own M n a term ty f key d F w s poly b cf route ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held h) \/
+  factor_paid i init es z own M n a term ty f key d F w s poly b cf route.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Beg Fresh
+    [(rho & c & args & Wide & Args & pre & [data node] & tail & st & mem & Split & Start & Rem & Here & At)|Early].
+  2: { right. now left. }
+  set (L := factor_cells M d w s poly 0 [] b 0) in *.
+  set (env := prepared_env a term ty n f key) in *.
+  set (next := after_factor (after_operand env (prepared_exit n) d w route)) in *.
+  set (J := Automatic b :: expression_stack d F) in *.
+  set (cmd := factor_write d b args next) in *.
+  set (p := at_host i rho own mem cmd J) in *.
+  set (amount := operand_amount route w cf) in *.
+  change (node = (A.outside false st p,0)) in Here. subst node.
+  change (client_at i p (rho,Running cmd J (State L c))) in At.
+  assert (Key : fetch L (payload b) = Some (V_index 0)).
+  { unfold L,factor_cells,fetch. change (root _) with b. rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+  assert (Read : lookup (S d) L = Some (Cell 0 (enc_expression [] 0))).
+  { unfold L,factor_cells,expression_cells. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
+    apply NativeCxxHeapLogic.lookup_cons_eq. }
+  destruct tail as [|e tail].
+  - assert (Eq : z = (data,(A.outside false st p,0))) by (inversion Rem;reflexivity).
+    rewrite app_nil_r in Split. subst pre z.
+    change (Some p = Some dest) in End. unfold p,dest in End.
+    injection End as E1 E2 E3 E4 E5. subst tau op K held h.
+    destruct (coefficient_now i init es Ready Ow Fit Earlier Prior d F data st rho own mem J next L c
+      (payload b) args amount Beg Start At Read Key Wide Args) as [Done|Before].
+    + exact (or_introl Done).
+    + right. right. now left.
+  - assert (Lt : List.length pre < List.length es) by (rewrite Split,length_app;cbn [List.length];lia).
+    assert (Value : exists arg, args = [arg] /\ coefficient_argument L arg amount).
+    { inversion Args;subst;[eexists;split;[reflexivity|now left]|].
+      eexists. split;[reflexivity|]. right. eexists. split;[reflexivity|eassumption]. }
+    destruct Value as (arg & -> & Value).
+    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Source.
+    destruct (coefficient_return i init (List.length es) Ready Ow Fit Earlier Prior pre data st e tail z dest
+      rho own mem J next L c (S d) (payload b) arg amount Lt Start Rem End Source Key Read Value Wide)
+      as (events & y & post & out & saved & Cut & Head & Tail & Back & Save & Seen & _ & from & Found & Text).
+    right. right. right.
+    exists rho,c,(pre ++ events),y,post,out,saved.
+    split;[now rewrite Split,Cut,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Start Head)|].
+    split;[exact Tail|]. split;[exact Back|]. split;[exact Seen|].
+    split;[exact Wide|]. split;[exact Fresh|]. intros rows Get.
+    constructor. right. right.
+    eexists pre,data,_,rho,own,mem,J,137%positive,(payload b),0,[arg],next,from,events,out,_,out,_,
+      (pre ++ events),y,[],y.
+    split;[exact Lt|]. split;[exact Start|]. split;[reflexivity|]. split;[reflexivity|].
+    split;[rewrite Source;exact Key|]. split;[exact Found|]. split;[exact Text|].
+    split;[left;split;[left;now split|exact Save]|].
+    split;[rewrite Split,Cut,!length_app;cbn [List.length];lia|].
+    split;[exact (routed_join _ _ _ _ _ Start Head)|]. split;[constructor|]. split;[reflexivity|].
+    left. split;[intros slot Addr prefix x j u suffix Bad;destruct prefix;discriminate|exact Get].
+Qed.
+
+Definition selection_outcome i init es z a tau own k K ty w s parts :=
+  branch w s parts <> Direct \/
+  exists term n f key d M cf ms v F U b,
+    let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
+    let route := first_route poly d in let ret := fun v => prepared_exit n (CReturn v) in
+    K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 route /\
+    a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
+    Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
+    NativeKernelLinearMembers.moved a M U /\
+    (factor_paid i init es z own U n a term ty f key d F w s poly b cf route \/
+     (exists err, NativeKernelInterface.core_error err /\
+       past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
+     exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
+
+Lemma selected_operand : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
+  calling (snd z) = Some (at_host i rho held h cmd J) ->
+  factor_declaration i init es K ->
+  after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
+  selection_outcome i init es z a tau own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Opened
+    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
+  2: { right. now left. }
+  destruct Returned as (R & N & _ & _ & _ & Past &
+    (term & count & addr & key & d & P & cf & ms & v & F & U &
+     _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
+  set (poly := ((parts,cf)::ms,v)) in *.
+  set (route := first_route poly d) in *.
+  assert (Finish : factor_paid i init es z own U count a term ty addr key d F w s poly c cf route \/
+      (exists err, NativeKernelInterface.core_error err /\
+        past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
+          (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
+      (exists e, past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
+        (State U c) (Thrown e)) ->
+    selection_outcome i init es z a tau own k K ty w s parts).
+  { intro Done. right. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
+    exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good (conj Moved Done)))))))). }
+  destruct res as [x|e].
+  2: { right. apply Finish. right. right. now exists e. }
+  destruct Answer as [[-> Operand]|(err & _ & Error & Failed)].
+  2: { right. apply Finish. right. left. exists err. now split. }
+  assert (Fresh : S d < c).
+  { destruct Past as (pre & x & post & out & mem & _ & _ & _ & _ & At).
+    rewrite Store in At.
+    exact (running_below _ _ _ _ _ _ _ _ At (S d) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
+  rewrite Frame in Opened.
+  destruct (paid_in_run _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    End Opened Fresh Operand) as [Done|Later].
+  - now left.
+  - right. apply Finish. now left.
+Qed.
+
+Definition registration_result
+    (outcome : (nat -> nat) -> (nat -> bool) -> (rv -> command) ->
+      list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a :=
   (exists pre data tail site tau own h K k n f idx M P w sign key err d,
     let J := Automatic idx :: Automatic f :: division_stack n k K in
     let at_error := (actual i, (tau,NativeUnrBufferHost.PUnwound err J own h)) in
@@ -605,7 +780,13 @@ Definition after_registration i init es z a :=
                variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
            past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\
            registered_limit i init es z a tau own J L d w ty next /\
-           after_selection i init es z a tau own k K ty q n f idx b d cv result yes no w sign parts M L)
+           after_selection i init es z a tau own k K ty q n f idx b d cv result yes no w sign parts M L /\
+           outcome tau own k K ty w sign parts)
       | Thrown err => L = M' /\ exists r base,
           variable_return i init es z a tau own k K r base ty w sign parts d (Thrown err)
       end).
+
+
+Definition after_registration := registration_result (fun _ _ _ _ _ _ _ _ => True).
+Definition after_operand_registration i init es z a :=
+  registration_result (selection_outcome i init es z a) i init es z a.
