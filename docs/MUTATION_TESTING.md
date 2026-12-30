@@ -144,6 +144,7 @@ Every entry ends in exactly one of these:
 | `killed (nontermination)` | a selected test timed out or crashed                             | pass            |
 | `equivalent`              | the tests pass and the entry has a justification (section 5)     | pass            |
 | `survived`                | the tests pass and there is no justification                     | **failure**     |
+| `not-run`                 | every selected test was skipped on this host; run the entry where its tests run | **failure**     |
 | `build-error`             | the mutated copy does not build                                  | **failure**     |
 | `test-error`              | anything else: no test selected, a test not run, another status  | **failure**     |
 

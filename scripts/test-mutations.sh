@@ -599,7 +599,11 @@ while IFS= read -r name <&3; do
             # Passing under mutation is only acceptable where the mutated
             # program's required behavior is genuinely indistinguishable, and
             # the justification has to name what still enforces the invariant.
-            if justification=$(equivalent_justification "$name"); then
+            if ! grep -q ' Passed ' "$log_dir/tests.log"; then
+                # Every selected test was skipped: this host cannot run what
+                # the entry needs, so nothing was asked of the mutant here.
+                outcome="not-run"
+            elif justification=$(equivalent_justification "$name"); then
                 outcome="equivalent"
             else
                 outcome="survived"
