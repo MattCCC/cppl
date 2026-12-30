@@ -1,0 +1,5 @@
+From CppL Require NativeUnrRevisionBoundary NativeUnrStaleAcceptance.
+Print Assumptions NativeUnrRevisionBoundary.unrestricted_caller_can_preempt
+  NativeUnrStaleAcceptance.stale_refused
+  NativeUnrStaleAcceptance.prior_acceptance_refused
+  NativeUnrStaleAcceptance.middle_acceptance_refused.
