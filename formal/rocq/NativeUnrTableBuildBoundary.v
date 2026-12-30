@@ -122,6 +122,11 @@ Proof.
       eq_store eq_memory normal_slot]; repeat apply pass_drop; apply builder_unwind.
 Qed.
 
+Definition prepared_lookup a key L k :=
+  exists term ty n f ds limits G r St,
+    k = cache_resume (prepared_env a term ty n f key) (prepared_exit n) /\
+    NativeKernelLinear.builder_at L a ds limits G r St.
+
 Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in
   let origin := (tau,Running c K (State M n)) in let leave := fun v => Leave (ret (CReturn v)) in
@@ -140,7 +145,8 @@ Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r 
     let cmd := cache_find a key next in let final := at_host i picks own held cmd F in
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
-    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t)).
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+      prepared_lookup a key L next).
 Proof.
   intros * Ow Fit At Builder Links Reply Read Low (Width & Size & _) Bit.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
@@ -199,7 +205,8 @@ Proof.
     exact (NativeUnrTableArguments.walks_together _ _ _ Move _ _ Last).
   - right. eexists ((head ++ out) ++ events),picks,held,_,_,t,_,_.
     split;[exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Move)|].
-    exact (conj Here (conj Model (conj Key Got))).
+    split;[exact Here|]. split;[exact Model|]. split;[exact Key|]. split;[exact Got|].
+    do 9 eexists. split;[reflexivity|exact Model].
 Qed.
 
 Lemma failed_before_leave : forall i first own k K M n refute a p env places ret,
@@ -245,7 +252,8 @@ Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G w sign
     let cmd := cache_find a key next in let final := at_host i picks own held cmd F in
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
-    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t))) \/
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+      prepared_lookup a key L next)) \/
   ((Nat.eqb w 1 && negb sign) = true /\
    at_truth i first own M n a k K ds limits G fuel_bound Linear.empty 1 0 0 0 2 0 3 0).
 Proof.
@@ -624,7 +632,8 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
      let cmd := cache_find a key resume in let call := at_host i picks own out cmd frames in
      host_walk here events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
-     NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x)) \/
+     NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
+      prepared_lookup a key L resume) \/
   (exists events picks out clock answer,
      let final := response_point (actual i) picks own out leave K answer 0 in
      host_walk here events final /\ client_at i final (picks,ends leave K (State M clock) answer) /\
@@ -675,7 +684,8 @@ Proof.
       eapply walks_together;[exact Move|exact (walks_together _ _ _ Walk _ _ Drop)].
     + left. eexists (events ++ hist),picks,held,_,_,y,w,s,_,_.
       split;[exact (walks_together _ _ _ Move _ _ Walk)|]. split;[exact Linked|].
-      split;[|exact (conj Valid Key)].
+      split.
+      2: { split;[exact Valid|]. split;[exact Key|]. do 9 eexists. split;[reflexivity|exact End]. }
       destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Model End eq_refl eq_refl eq_refl) as (_ & Same & _).
       now rewrite Same.
 Qed.
@@ -685,7 +695,8 @@ Definition first_operation i first own a :=
      let cmd := cache_find a key resume in let call := at_host i picks own out cmd frames in
      host_walk first events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
-     NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x)) \/
+     NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
+      prepared_lookup a key L resume) \/
   (exists events picks out L n frames resume,
     let cmd := impossible_call a resume in let call := at_host i picks own out cmd frames in
     host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n))).
@@ -737,13 +748,13 @@ Proof.
     destruct (equation_prefix i tau own h F k refute p a N n ds limits G w sign x y env places ret
       Ow Fit At Builder Links Answer Read Low Size Early)
       as [[(events & picks & out & d & result & Exit & Seen0 & Time & Only)|
-           (events & picks & out & L & key & t & J & cb & Walk & Seen & Current & Valid & Key)]|
+           (events & picks & out & L & key & t & J & cb & Walk & Seen & Current & Valid & Key & Prepared)]|
           (_ & picks & out & q & f & lhs & d & rhs & j & source & term & t & holds & cb &
            start & Head & Seen & _ & Before & Later & End & Current & _ & Arg & Away & Small & Reply)].
     + left. left. exists events,picks,out,N,d,result.
       exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
     + left. right. left. exists events,picks,out,L,key,t,w,sign,J,cb.
-      split;[exact Walk|]. split;[exact Seen|]. split;[|exact (conj Valid Key)].
+      split;[exact Walk|]. split;[exact Seen|]. split;[|exact (conj Valid (conj Key Prepared))].
       destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
       now rewrite Same.
     + destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).

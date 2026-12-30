@@ -1,0 +1,292 @@
+From Stdlib Require Import List String Bool ZArith Arith Lia.
+From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeKernelProgram
+  NativeKernelObjects NativeKernelEncoding NativeKernelLinearState NativeKernelOrderedTable
+  NativeCxxValue NativeCxxMachine NativeCxxPlatform NativeUnrTarget
+  NativeUnrLibrary NativeUnrMachine NativeUnrHost NativeUnrAdaptive NativeUnrEveryPlatform NativeUnrKernelMembers
+  NativeUnrPlatforms NativeUnrBufferMachine NativeUnrTableStored NativeUnrTableMachine
+  NativeUnrTableProjection NativeUnrTablePickedHost NativeUnrTablePicks NativeUnrTableLoan
+  NativeUnrTableSites NativeUnrTableSearch NativeUnrTableAgreement NativeUnrTableLogic NativeUnrTableTree
+  NativeUnrTableSubtractCalls NativeUnrTableSubtractBridge NativeUnrTableSubtractDispatch NativeUnrTableRangeSteps
+  NativeUnrTableCoefficients NativeKernelCertificate NativeArithmeticCertificate Certificate
+  NativeUnrTableStorage NativeUnrTableRouting.
+From CppL Require NativeUnrTableCallbacks NativeUnrBufferSource NativeUnrTableSubtractLoop NativeCxxLogic.
+From CppL Require Import NativeUnrTableReceivers NativeUnrTableOwnership NativeUnrTableOrigin
+  NativeUnrTableInput NativeUnrTableBufferFrame NativeUnrTableChangedStep NativeUnrTableRegionUpdate NativeUnrTableAddressPath
+  NativeUnrTableAlive NativeUnrTableClientPath NativeUnrTableSubtractReference NativeUnrTableLastCache NativeUnrTableBuilderFrame NativeUnrTableSumRequest
+  NativeUnrTableRowAccess NativeUnrTableCombination NativeUnrTableRequests NativeUnrTableCopiedRows NativeUnrTableAllocation NativeUnrTableRecorded NativeUnrTableSecured NativeUnrTableRevisit.
+From CppL Require Import NativeUnrTablePathFind NativeUnrTableQueries NativeUnrTableCompared NativeUnrTablePickedPolicy
+  NativeUnrTablePathStep NativeUnrTableBuildPrefixKey NativeUnrTableRegistrationConstrain NativeUnrTableBirth NativeUnrTableSumCalls
+  NativeUnrTableCache NativeUnrTableBuildPrefix NativeUnrTableValueLookup NativeUnrTableDispatch NativeUnrTableIndexGuard NativeUnrTableArguments NativeUnrTableSubtractText NativeUnrTableBuildEmpty NativeUnrTableIterators.
+From CppL Require NativeKernelLinear NativeKernelLinearValues.
+From CppL Require NativeUnrTableCacheTag NativeUnrTableLoanGuard NativeUnrBufferEndpoint
+  NativeUnrTableInsert NativeUnrTableBuilder NativeUnrTableArguments NativeUnrTableStable NativeUnrOpaque NativeUnrBufferAgreement.
+From CppL Require Import NativeUnrTableBuildBoundary NativeUnrTableInitialBuilder.
+Import BodySteps ListNotations.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation at_host i sigma own h cmd K :=
+  ((actual i,(sigma,H.PRunning cmd K own h)) : B.point).
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+Local Abbreviation runs := (walk point event stepP).
+Local Abbreviation host_walk := (walk B.point event non_table_step).
+Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
+Local Abbreviation client_at := NativeUnrBufferEndpoint.client_at.
+Local Abbreviation body := (walk segment event segment_step).
+
+Lemma empty_read : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre u v e es z dest tau own h K id args k M c p T,
+  let cmd := Invoke id args k in let y := at_host i tau own h cmd K in
+  List.length pre < n -> runs (initial i init) pre (u,v) -> calling v = Some y ->
+  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  src own h = State M c ->
+  mutates cmd = false -> target M id args = Some p ->
+  fetch M p = Some (map_value T []) ->
+  client_at i y (tau,Running cmd K (State M c)) /\
+  exists s slot tag fs x post returned back,
+    e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
+    locate (fst u) y = Some s /\
+    body (AtSite s y) fs (AtClient returned back) /\
+    snd x = (A.outside false returned back,0) /\
+    fst (fst x) = save (fst u) returned /\ client_ending back /\
+    addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag Leaf.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End Source Read Target Empty.
+  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
+    _ _ _ Ready Ow Fit Earlier Prior pre u v tau own h K id args k Lt Run Call)
+    as (pi & Past & View & Owned & Link).
+  rewrite Source in Link. split.
+  { rewrite <- Source. destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  pose proof (member_size _ _ _ _ _ _ _ Link Read Target) as Size.
+  destruct (known_empty (fst u) (State M c) p T Size Empty) as (slot & tag & Addr & Stored).
+  destruct (member_until _ _ _ _ _ _ Path Call End)
+    as (s & fs & x & post & out & last & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & Time).
+  destruct (read_flags i tau own h K id args k Read) as [Off No].
+  specialize (Time No). subst num. change (NativeUnrTableRangeSteps.subscript y = false) in Off. rewrite Off in Back.
+  assert (Free : delivered false (AtClient out last) = false)
+    by (unfold delivered;destruct (snd (snd last));reflexivity).
+  rewrite Free in Back.
+  exists s,slot,tag,fs,x,post,out,last.
+  exact (conj Cut (conj Head (conj Tail (conj Found (conj Text
+    (conj Back (conj Saved (conj Done (conj Addr Stored))))))))).
+Qed.
+
+Lemma find_empty_back : forall i R tau own h K a key k w sign t L g slot tag s fs returned back,
+  let p := cache_field a in let cmd := cache_find a key k in let y := at_host i tau own h cmd K in
+  client_at i y (tau,Running cmd K (State L (S key))) ->
+  addresses R p = Some slot -> table_in (memory (space R)) slot tag Leaf ->
+  locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
+  map_at T_values [] g (State L (S key)) p ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  prepared_lookup a key L k ->
+  exists picks out d,
+    let c := k (RVal (cached_value a g 0)) in
+    S key <= d /\ back = at_host i picks own out c K /\
+    client_at i back (picks,Running c K (State L d)).
+Proof.
+  intros * At Addr Stored Found Text Map Valid Key
+    (term & ty & n & f & ds & limits & G & r & St & _ & Builder).
+  pose proof (located_at R (actual i) tau own h 135 [RLoc p;RLoc (at_cell key)] k K
+     p slot s eq_refl Addr Found) as Site. rewrite Site in Text.
+  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
+  destruct (values_segment_ordered i a ds limits G r St [] (local_store s) L (S key)
+    D m (calls R) (claims R) slot tag Leaf w sign t key g tau own h k K (turn (actual i))
+    Builder Stored (values_kept_empty D) Map Valid Key At)
+    as (full & b & res & policy & es & raw & picks & Step & _ & _ & _ & _ & _ & _ & Time & _ &
+        _ & Seen & _ & (ms & Search & _) & _).
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
+  injection Eq as E1 E2. subst back.
+  destruct res as [[ix [|]]|ex]; cbn [search_result] in Search.
+  - destruct Search as [b0 Path]. inversion Path.
+  - eexists picks,_,(next (client full)).
+    split;[exact Time|]. split;[reflexivity|exact Seen].
+  - inversion Search.
+Qed.
+
+Lemma end_empty_back : forall i R tau own h K a k L c g slot tag s fs returned back,
+  let p := cache_field a in let cmd := cache_end a k in let y := at_host i tau own h cmd K in
+  client_at i y (tau,Running cmd K (State L c)) ->
+  addresses R p = Some slot -> table_in (memory (space R)) slot tag Leaf ->
+  locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
+  map_at T_values [] g (State L c) p ->
+  exists out,
+    let next := k (RVal (cached_value a g 0)) in
+    back = at_host i tau own out next K /\
+    client_at i back (tau,Running next K (State L c)).
+Proof.
+  intros * At Addr Stored Found Text Map.
+  pose proof (located_at R (actual i) tau own h 134 [RLoc p] k K
+     p slot s eq_refl Addr Found) as Site. rewrite Site in Text.
+  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
+  destruct (query_segment i (turn (actual i)) tau T_values [] g p L c 134 Leaf slot tag
+    (local_store s) D m (calls R) (claims R) k K own h
+    (or_intror (or_intror eq_refl)) eq_refl Map Stored At)
+    as (raw & es & Step & _ & _ & _ & _ & Seen).
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
+  injection Eq as E1 E2. subst back. eexists. split;[reflexivity|exact Seen].
+Qed.
+
+Definition resumed_miss i init (es : list event) z a :=
+  exists prefix entry suffix picks own held F L key term ty n f w sign t ds limits G r St d,
+    let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
+    let final := at_host i picks own held cmd F in
+    es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
+    (exists site, snd (A.active (fst (snd entry))) = AtClient site final) /\
+    client_at i final (picks,Running cmd F (State L (S (S d)))) /\
+    NativeKernelLinear.builder_at L a ds limits G r St /\ a < S key /\ S key <= d /\
+    fetch L (cache_field a) = Some (map_value T_values []) /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t).
+
+Lemma after_end : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix u v e rest dest picks own live L d g resume F key term ty n f w sign t ds limits G r St,
+  let cmd := cache_end a resume in let call := at_host i picks own live cmd (Automatic d::F) in
+  let c := resume (RVal (cached_value a g 0)) in
+  let start := cache_clock L d a g 0 in
+  let last := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
+  es = prefix ++ e::rest -> runs (initial i init) prefix (u,v) ->
+  runs (u,v) (e::rest) z -> calling v = Some call -> calling (snd z) = Some dest ->
+  src own live = start -> map_at T_values [] g start (cache_field a) ->
+  passage (actual i) [] (Running c (Automatic d::F) start) (Running last F (State L (S (S d)))) ->
+  NativeKernelLinear.builder_at L a ds limits G r St -> a < S key -> S key <= d ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  resumed_miss i init es z a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key.
+  destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest picks own live
+    (Automatic d::F) 134 [RLoc (cache_field a)] resume (cache_memory L d a g 0) (S (S d))
+    (cache_field a) T_values ltac:(rewrite Cut,length_app;cbn [List.length];lia)
+    Beg Here Tail End Source eq_refl eq_refl (map_fetch _ _ _ _ _ Map))
+    as (At & site & slot & tag & fs & x & post & out & back & Split & Head & Rest & Found & Text &
+      Returned & _ & _ & Addr & Stored).
+  destruct (end_empty_back i (fst u) picks own live (Automatic d::F) a resume
+    (cache_memory L d a g 0) (S (S d)) g slot tag site fs out back At Addr Stored Found Text Map)
+    as (saved & Same & Seen). subst back.
+  set (origin := (picks,Running c (Automatic d::F) start)).
+  destruct (client_progress i origin [] (turn (actual i)) picks own saved c (Automatic d::F)
+    (cache_memory L d a g 0) (S (S d)) (fun _ => last) F (State L (S (S d))) (Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Exit)
+    as (qs & events & held & _ & _ & Walk & _ & Done).
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Rest (ex_intro _ out
+    (f_equal (fun v => snd (A.active (fst v))) Returned)) End) as (y & suffix & Parts & Skip & Rem & There).
+  exists (prefix ++ fs ++ events),y,suffix,picks,own,held,F,L,key,term,ty,n,f,w,sign,t,ds,limits,G,r,St,d.
+  split;[now rewrite Cut,Split,Parts,!app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))|].
+  exact (conj Rem (conj There (conj Done (conj Model (conj Low
+    (conj Time (conj Empty (conj Valid Key)))))))).
+Qed.
+
+Lemma current_end : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall prefix u v tau own h K a key k s fs returned picks saved c x events z live resume d L g val,
+  let cmd := cache_find a key k in let prev := at_host i tau own h cmd K in
+  let back := at_host i picks own saved c K in
+  let top := Automatic d::K in let call := cache_end a resume in let last := at_host i picks own live call top in
+  List.length prefix < n -> runs (initial i init) prefix (u,v) -> calling v = Some prev ->
+  locate (fst u) prev = Some s -> body (AtSite s prev) fs (AtClient returned back) ->
+  client_ending back -> snd x = (A.outside false returned back,0) ->
+  fst (fst x) = save (fst u) returned -> runs (u,v) fs x -> runs x events z ->
+  List.length (prefix ++ fs) + List.length events <= n ->
+  client_at i back (picks,Running c K (State L d)) -> a < d ->
+  host_walk back events last -> effects events = [] ->
+  src own live = cache_clock L d a g 0 -> fetch L (at_cell a) = Some val ->
+  row_origin i init n (fst (fst z)) call (src own live).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Lt Run Here Found Body Done At Saved Head Tail Len
+    Seen Early Walk Passive Store Read.
+  destruct (client_gap _ _ _ Walk _ _ _ _ At Tail) as (Quiet & flag & site & End).
+  assert (Old : a < NativeUnrTableRouting.clock x).
+  { change (a < NativeUnrTablePosted.clock (snd x)). rewrite At. change (a < next (src own saved) + 0).
+    destruct Seen as ([_ Shown] & _). cbn [snd] in Shown.
+    assert (Eq : src own saved = State L d) by (inversion Shown;reflexivity).
+    now rewrite Eq,Nat.add_0_r. }
+  assert (Current : fetch (memory (src own live)) (at_cell a) = Some val).
+  { rewrite Store. unfold cache_clock,cache_memory. cbn [memory].
+    rewrite NativeCxxLogic.fetch_there by exact (Nat.lt_neq _ _ Early). exact Read. }
+  pose proof (live_terms _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ a _ _ _ picks own live call top _ 0
+    (routed_join _ _ _ _ _ Run Head) Tail Len At Walk End Old Current) as Frame.
+  pose proof (unchanged_gap _ _ _ Walk Passive _ _ _ _ At Tail Frame) as Clear.
+  refine (same_reader i init prefix u v tau own h K 135 [RLoc (cache_field a); RLoc (at_cell key)] k
+    s fs returned back x events z flag site _ picks own live call top n
+    Lt Run Here Found Body Done _ Saved Head Tail Quiet Len End eq_refl _).
+  - unfold delivered. exact At.
+  - change (same_place (cache_field a) (cache_field a) &&
+      negb (existsb (NativeUnrTableBuilder.affects (cache_field a)) events) = true).
+    rewrite NativeKernelCells.same_place_refl. apply negb_true_iff.
+    clear -Clear. induction events as [|ev events IH];[reflexivity|].
+    cbn [existsb] in *. apply orb_false_iff in Clear as [One Many].
+    rewrite (IH Many),orb_false_r. destruct ev;try reflexivity;try exact One.
+    unfold NativeUnrTableBuilder.affects in *. cbn [root at_cell NativeCxxValue.member] in *.
+    rewrite andb_false_iff in One. destruct One as [Off|Bad];[now rewrite Off|].
+    destruct (NativeCxxValue.path p);discriminate Bad.
+Qed.
+
+Theorem empty_lookup_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J,
+  let c := cache_find a key k in let y := at_host i tau own h c K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some y -> calling (snd z) = Some dest ->
+  client_at i y (tau,Running c K (State L (S key))) ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  prepared_lookup a key L k ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/ resumed_miss i init es z a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Prepared.
+  assert (Source : src own h = State L (S key)).
+  { destruct At as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+  destruct entry as [u v].
+  assert (Lt : List.length prefix < List.length es)
+    by (rewrite Cut,length_app;cbn [List.length];lia).
+  destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest tau own h
+    K 135 [RLoc (cache_field a); RLoc (at_cell key)] k L (S key) (cache_field a) T_values
+    Lt Beg Here Tail End Source eq_refl eq_refl Empty)
+    as (_ & site & slot & tag & fs & x & post & out & back & Split & Head & Rest & Found & Text &
+      Returned & Saved & Done & Addr & Stored).
+  destruct (fetched_rows (State L (S key)) (cache_field a) _ _ _ [] Empty) as (g & Map).
+  destruct (find_empty_back i (fst u) tau own h K a key k w sign t L g slot tag site fs out back
+    At Addr Stored Found Text Map Valid Key Prepared) as (picks & saved & d & Time & Same & Seen).
+  subst back. destruct Prepared as (term & ty & n & f & ds & limits & G & r & St & Eq & Model).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At)) as Low.
+  change (a < S key) in Low. assert (Early : a < d) by lia.
+  assert (AtD : map_at T_values [] g (State L d) (cache_field a)).
+  { exact (map_clock _ _ _ _ _ d Map). }
+  pose proof (fresh_map _ _ _ _ _ (values_field a) d (Cell 0 (cached_value a g 0)) (S (S d))
+    (Nat.lt_neq _ _ Early) AtD) as Fresh.
+  destruct (cache_branch_observed (actual i) a ty term (at_cell (S n)) (at_cell f) key (RClass 9%positive)
+    (normalized_type (frame_env a term ty n)) (prepared_exit n) L d K [] g 0 AtD Early)
+    as (resume & Start & Exit).
+  set (next := k (RVal (cached_value a g 0))).
+  set (query := cache_end a resume).
+  set (top := Automatic d::K).
+  destruct (read_only_walk i picks own saved next K L d query top (cache_memory L d a g 0)
+    (S (S d)) Seen ltac:(unfold next;rewrite Eq;exact Start))
+    as (events & live & Walk & Passive & Store).
+  destruct x as [data state]. cbn [snd] in Returned. subst state.
+  destruct (client_prefix _ _ _ Walk data out post z dest Rest End)
+    as (after & suffix & Parts & Skip & Rem).
+  set (last := at_host i picks own live query top).
+  set (pt := (after,(A.outside false out last,0))) in *.
+  assert (Call : calling (snd pt) = Some last) by reflexivity.
+  assert (Whole : es = (prefix ++ fs ++ events) ++ suffix) by now rewrite Cut,Split,Parts,!app_assoc.
+  destruct suffix as [|j tail].
+  - assert (Same : pt = z) by now inversion Rem.
+    assert (EqCall : Some dest = Some last) by (rewrite <- End,<- Same;exact Call).
+    subst z. unfold dest,last in EqCall.
+    injection EqCall as E1 E2 E3 E4 E5. subst rho cmd J held mem.
+    left. exact (current_end _ _ _ Ready Ow Fit Earlier prefix u v tau own h K a key k site fs out picks
+      saved next (data,(A.outside false out (at_host i picks own saved next K),0)) events pt live resume d L g _ Lt Beg Here Found Text Done eq_refl Saved Head Skip
+      ltac:(rewrite Whole,!length_app;lia) Seen Early Walk Passive Store Obj).
+  - right. exact (after_end i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
+      j tail dest picks own live L d g resume K key term ty n f w sign t ds limits G r St
+      Whole (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))
+      Rem Call End Store Fresh Exit Model Low Time Empty Valid Key).
+Qed.

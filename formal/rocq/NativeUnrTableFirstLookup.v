@@ -118,6 +118,50 @@ Definition previous_lookup i init (es : list event) z a :=
     fetch L (cache_field a) = Some (map_value T_values []) /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t).
 
+Lemma lookup_position : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall front x before start arm site replies tau own h K k key w sign t L
+    r b st u rho cmd J held mem,
+  let c := cache_find a key k in let call := at_host i tau own h c K in
+  let dest := at_host i rho held mem cmd J in
+  runs (initial i init) front x -> snd x = (A.Point (arm,AtClient site start) start [] replies,0) ->
+  NativeUnrTableRouting.clock x <= a -> host_walk start before call ->
+  (exists post, es = front ++ post /\ runs x post z) ->
+  client_at i call (tau,Running c K (State L (S key))) ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
+  declaration_path i init es z (src held mem) a ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  exists prefix entry e suffix,
+    es = prefix ++ e :: suffix /\ runs (initial i init) prefix entry /\
+    runs entry (e::suffix) z /\ calling (snd entry) = Some call.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Start Here Time Walk (post & Split & Tail) Seen Empty Valid Key End Table Path.
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  assert (At : on_client x start) by (rewrite Here;exists site;reflexivity).
+  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail At Call)
+    as (y & rest & Parts & Skip & Suffix & Arrived).
+  destruct (client_state i init front x Start start At) as (flag & old & n & Base).
+  assert (Nil : n = 0) by (rewrite Here in Base;now injection Base). subst n.
+  destruct (client_gap _ _ _ Walk _ _ _ _ Base Skip) as (Quiet & flag1 & site1 & On).
+  assert (Hit : calling (snd y) = Some call) by (rewrite On;reflexivity).
+  destruct rest as [|e rest].
+  2: { right. exists (front ++ before),y,e,rest.
+       split;[now rewrite Split,Parts,app_assoc|].
+       exact (conj (routed_join _ _ _ _ _ Start Skip) (conj Suffix Hit)). }
+  assert (Same : y = z) by now inversion Suffix. rewrite Same in Hit,Skip. rewrite Call in Hit. unfold dest,call in Hit.
+  injection Hit as E1 E2 E3 E4 E5. subst rho cmd J held mem.
+  assert (Memory : src own h = State L (S key)).
+  { destruct Seen as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+  rewrite app_nil_r in Parts. subst post.
+  pose proof (fresh_cache i init es z (src own h) a Ready Ow Fit Earlier front x before
+    Split Start Skip Time Quiet Path ltac:(rewrite Memory;exact Empty)) as History.
+  rewrite End in History. left. left. right. exists a. split;[exact History|].
+  right. left. exists key,w,sign,t,k. split;[reflexivity|]. split;[exact Valid|now rewrite Memory].
+Qed.
+
 Lemma lookup_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall front x before start arm site replies tau own h K k key w sign t L
@@ -134,31 +178,14 @@ Lemma lookup_in_run : forall i init es z a,
   declaration_path i init es z (src held mem) a ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/ previous_lookup i init es z a.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * Start Here Time Walk (post & Split & Tail) Seen Empty Valid Key End Table Path.
-  assert (Call : calling (snd z) = Some dest).
-  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-  assert (At : on_client x start) by (rewrite Here;exists site;reflexivity).
-  destruct (to_next_call _ _ _ Walk _ _ _ _ Tail At Call)
-    as (y & rest & Parts & Skip & Suffix & Arrived).
-  destruct (client_state i init front x Start start At) as (flag & old & n & Base).
-  assert (Nil : n = 0) by (rewrite Here in Base;now injection Base). subst n.
-  destruct (client_gap _ _ _ Walk _ _ _ _ Base Skip) as (Quiet & flag1 & site1 & On).
-  assert (Hit : calling (snd y) = Some call) by (rewrite On;reflexivity).
-  destruct rest as [|e rest].
-  2: { right. exists (front ++ before),y,(e::rest),tau,own,h,K,k,key,w,sign,t,L.
-       split;[rewrite Split,Parts,!length_app;cbn [List.length];lia|].
-       split;[now rewrite Split,Parts,app_assoc|].
-       split;[exact (routed_join _ _ _ _ _ Start Skip)|].
-       exact (conj Suffix (conj Hit (conj Seen (conj Empty (conj Valid Key))))). }
-  assert (Same : y = z) by now inversion Suffix. rewrite Same in Hit,Skip. rewrite Call in Hit. unfold dest,call in Hit.
-  injection Hit as E1 E2 E3 E4 E5. subst rho cmd J held mem.
-  assert (Memory : src own h = State L (S key)).
-  { destruct Seen as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-  rewrite app_nil_r in Parts. subst post.
-  pose proof (fresh_cache i init es z (src own h) a Ready Ow Fit Earlier front x before
-    Split Start Skip Time Quiet Path ltac:(rewrite Memory;exact Empty)) as History.
-  rewrite End in History. left. left. right. exists a. split;[exact History|].
-  right. left. exists key,w,sign,t,k. split;[reflexivity|]. split;[exact Valid|now rewrite Memory].
+  intros * Ready Ow Fit Earlier. intros * Start Here Time Walk Path Seen Empty Valid Key End Table Decl.
+  destruct (lookup_position i init es z a Ready Ow Fit Earlier front x before start arm site replies
+    tau own h K k key w sign t L r b st u rho cmd J held mem
+    Start Here Time Walk Path Seen Empty Valid Key End Table Decl)
+    as [Done|(prefix & entry & e & suffix & Cut & Run & Tail & Call)];[now left|].
+  right. exists prefix,entry,(e::suffix),tau,own,h,K,k,key,w,sign,t,L.
+  split;[rewrite Cut,length_app;cbn [List.length];lia|].
+  exact (conj Cut (conj Run (conj Tail (conj Call (conj Seen (conj Empty (conj Valid Key))))))).
 Qed.
 
 Lemma builder_left : forall i init es z a,
@@ -226,7 +253,7 @@ Proof.
     w sign x y (in_builder pc pl ps goal facts a) places ret
     Ow Fit At Builder Links Reply Read Low Size (Nat.lt_succ_diag_r a))
     as [[(events & picks & out & d & answer & Walk & Seen & Later & _)|
-          (events & picks & out & L & key & t & F & next0 & Walk & Seen & Model & Valid & Key)]|
+          (events & picks & out & L & key & t & F & next0 & Walk & Seen & Model & Valid & Key & _)]|
          (Bit & Truth)].
   - exfalso. exact (builder_left i init es z a Ready Ow Fit Earlier prefix post mid _ events
       picks own out K ret d answer N r b site u rho cmd J held mem Split Start Tail On

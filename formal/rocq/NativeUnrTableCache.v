@@ -99,12 +99,20 @@ Definition reads_cached (ret : control -> command) (k : rv -> command) :=
       copy (enc_expression rs x) (fun v =>
         initialize kernel_layout (RExp (RClass C_Expression) (RClass C_CoreError)) v (fun out => Leave (ret (CReturn (RVal out))))).
 
-Lemma cache_branch : forall E a ty term frame norm key ft nt ret M c K rs g ix,
+Local Lemma remember_recording : forall E k K s rs z,
+  recording E rs (Running (k (memory s)) K s) z ->
+  recording E rs (Running (Remember k) K s) z.
+Proof.
+  intros * Tail. refine (seen_crossing ask_event write_event _ _ (Action Access) _ _ _ _ _ Tail);
+    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity].
+Qed.
+
+Lemma cache_branch_observed : forall E a ty term frame norm key ft nt ret M c K rs g ix,
   let env := cache_env a ty term frame norm key ft nt in
   let top := Automatic c :: K in let s := cache_clock M c a g ix in
   map_at T_values rs g (State M c) (values_field a) -> a < c ->
   exists k,
-    passage E [] (Running (cache_resume env ret (RVal (cached_value a g ix))) K (State M c))
+    recording E [] (Running (cache_resume env ret (RVal (cached_value a g ix))) K (State M c))
       (Running (cache_end a k) top s) /\
     let cmd := k (RVal (cached_value a g (List.length rs))) in
     if Nat.eqb ix (List.length rs)
@@ -117,12 +125,12 @@ Proof.
   - lazymatch goal with |- context [resolver ?cmd] =>
       let hd := eval hnf in cmd in change cmd with hd end.
     rewrite cache_mark. expose_source. rewrite NativeUnrTableDispatch.find_entry.
-    expose_source. apply pass_begin. expose_source. apply pass_order. intro ticket. binary_arguments.
-    expose_source. apply pass_remember. expose_source. rewrite cache_mark. expose_source.
+    expose_source. apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_pass_order ask_event write_event). intro ticket. binary_arguments.
+    expose_source. apply remember_recording. expose_source. rewrite cache_mark. expose_source.
     assert (Past : NativeUnrMarks.table_entry marks (NativeUnrMarks.Calls "end")
       (NativeUnrSource.forms []) = Some 134%positive)
       by exact (proj1 (proj2 (proj2 (proj2 range_marks)))).
-    rewrite Past. apply resting.
+    rewrite Past. apply (seen_resting ask_event write_event).
   - cbv zeta. destruct (Nat.eqb ix (List.length rs)) eqn:Test; [|eexists; split].
     1,2: expose_source; apply pass_unchanged; [reflexivity|].
     1,2: expose_source; eapply pass_load;
@@ -137,6 +145,25 @@ Proof.
     + apply pass_leave. apply resting.
     + rewrite cache_arrow. expose_source. rewrite follows_cache. apply resting.
     + intro selected. eexists. split; [reflexivity|]. intros. reflexivity.
+Qed.
+
+Lemma cache_branch : forall E a ty term frame norm key ft nt ret M c K rs g ix,
+  let env := cache_env a ty term frame norm key ft nt in
+  let top := Automatic c :: K in let s := cache_clock M c a g ix in
+  map_at T_values rs g (State M c) (values_field a) -> a < c ->
+  exists k,
+    passage E [] (Running (cache_resume env ret (RVal (cached_value a g ix))) K (State M c))
+      (Running (cache_end a k) top s) /\
+    let cmd := k (RVal (cached_value a g (List.length rs))) in
+    if Nat.eqb ix (List.length rs)
+    then passage E [] (Running cmd top s) (Running (cache_missing env ret) K (State M (S (S c))))
+    else exists next, passage E [] (Running cmd top s) (Running (cached_arrow c next) top s) /\
+      reads_cached ret next.
+Proof.
+  intros * Map Bound.
+  destruct (cache_branch_observed E a ty term frame norm key ft nt ret M c K rs g ix Map Bound)
+    as (k & Start & Branch).
+  exists k. split;[exact (recording_cost _ _ _ _ Start)|exact Branch].
 Qed.
 
 Definition cache_result E n rs x : ending control :=
