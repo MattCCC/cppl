@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.release_read
   NativeUnrTableFactorSave.save_in_run
   NativeUnrTableFactorSave.exit_in_run
+  NativeUnrTableFactorSave.first_in_run
   NativeUnrTableFactorSave.one_in_run
   NativeUnrTableFactorSave.finite_scan
   NativeUnrTableFactorSave.carried_terms

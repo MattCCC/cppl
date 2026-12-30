@@ -45,6 +45,14 @@ From CppL Require NativeCxxOrderBridge Semantics.
 From CppL Require Import NativeUnrTableCopyReceipt NativeUnrTableInput.
 From CppL Require Import NativeUnrTableBirth NativeUnrTableSubtractRange NativeUnrTableSubtractLoop.
 
+Definition scan_begin p count body ret :=
+  Invoke 133 [RLoc p] (fun first =>
+    Invoke 134 [RLoc p] (fun last => NativeUnrSource.turns_over 123 125 count first last body ret)).
+
+Definition scan_item p g remaining (body : place -> prog control) ret :=
+  let q := stamped g p in
+  body (NativeUnrSource.row_at q 0) (turn_cont q 0 (S remaining) remaining body ret).
+
 Definition one_begin p body ret :=
   Invoke 133 [RLoc p] (fun first =>
     Invoke 134 [RLoc p] (fun last => NativeUnrSource.turns_over 123 125 1 first last body ret)).
@@ -53,30 +61,31 @@ Definition one_item p g (body : place -> prog control) ret :=
   let q := stamped g p in
   body (NativeUnrSource.row_at q 0) (turn_cont q 0 1 0 body ret).
 
-Lemma one_dereference : forall i init es z,
+
+Lemma first_dereference : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix data site e rest tau own h K M c p g T key val code ret dest,
-  let q := stamped g p in
-  let cmd := NativeUnrSource.turns_over 123 125 1 (RVal (VIter q 0)) (RVal (VIter q 1)) code ret in
+  forall prefix data site e rest tau own h K M c p g T key val rs code ret dest,
+  let q := stamped g p in let n := List.length rs in
+  let cmd := NativeUnrSource.turns_over 123 125 (S n) (RVal (VIter q 0)) (RVal (VIter q (S n))) code ret in
   let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
   es = prefix ++ e :: rest -> runs (initial i init) prefix x -> runs x (e::rest) z ->
   calling (snd z) = Some dest -> src own h = State M c ->
-  map_at T [(key,val)] g (State M c) p ->
+  map_at T ((key,val)::rs) g (State M c) p ->
   exists pre y suffix out,
-    let start := at_host i tau own h (one_item p g code ret) K in
+    let start := at_host i tau own h (scan_item p g n code ret) K in
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
-    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (one_item p g code ret) K (State M c)) /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (scan_item p g n code ret) K (State M c)) /\
     headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map.
   set (resume := fun x => (match x with RLoc l => code l | _ => fault Control end)
-    (turn_cont q 0 1 0 code ret)).
+    (turn_cont q 0 (S n) n code ret)).
   assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
-  assert (Base : map_at T [(key,val)] g (State M c) (table_location p)).
+  assert (Base : map_at T ((key,val)::rs) g (State M c) (table_location p)).
   { destruct Map as (obj & Read & _ & Found). exists obj. split;[exact Read|]. split;[now left|exact Found]. }
   destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data (snd x) e rest z dest tau own h K
-    123 [RVal (VIter q 0)] resume M c (table_location p) T [(key,val)] Lt Beg eq_refl Tail End
+    123 [RVal (VIter q 0)] resume M c (table_location p) T ((key,val)::rs) Lt Beg eq_refl Tail End
     Source eq_refl eq_refl (map_fetch _ _ _ _ _ Base))
     as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
       Returned & Saved & _ & Addr & Stored & Count & Blocks).
@@ -87,7 +96,7 @@ Proof.
   destruct (nth_error (cells tree) 0) as [node|] eqn:Here.
   2: { apply nth_error_None in Here. cbn [List.length] in Count. lia. }
   destruct (range_read i (turn (actual i)) (local_store s) tau own h K M c T _ g (table_location p) D m
-     (calls (fst data)) (claims (fst data)) slot tag tree 0 node 0 code ret Count Base Low Stored Here At)
+     (calls (fst data)) (claims (fst data)) slot tag tree 0 node n code ret Count Base Low Stored Here At)
     as (events & ns & Path & _ & _ & _ & _ & Seen).
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
   injection Eq as Site Back. subst back.
@@ -96,27 +105,27 @@ Proof.
   split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
 Qed.
 
-Lemma one_body : forall i init es z,
+Lemma first_body : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix entry e rest tau own h K M c p g T key val code ret rho held mem cmd J,
-  let first := at_host i tau own h (one_begin p code ret) K in
+  forall prefix entry e rest tau own h K M c p g T key val rs code ret rho held mem cmd J,
+  let n := List.length rs in let first := at_host i tau own h (scan_begin p (S n) code ret) K in
   let dest := at_host i rho held mem cmd J in
   es = prefix ++ e :: rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
   calling (snd entry) = Some first -> calling (snd z) = Some dest -> src own h = State M c ->
-  map_at T [(key,val)] g (State M c) p -> outside_vector p ->
+  map_at T ((key,val)::rs) g (State M c) p -> outside_vector p ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists pre y suffix out saved,
-    let start := at_host i tau own saved (one_item p g code ret) K in
+    let start := at_host i tau own saved (scan_item p g n code ret) K in
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
-    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (one_item p g code ret) K (State M c)) /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (scan_item p g n code ret) K (State M c)) /\
     headers (fst (fst y)) = headers (fst (fst entry)) /\
     memory (space (fst (fst y))) = memory (space (fst (fst entry))).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Outside.
   set (q := stamped g p).
-  set (k := fun it => Invoke 134 [RLoc p] (fun last => NativeUnrSource.turns_over 123 125 1 it last code ret)).
-  set (read := NativeUnrSource.turns_over 123 125 1 (RVal (VIter q 0)) (RVal (VIter q 1)) code ret).
+  set (k := fun it => Invoke 134 [RLoc p] (fun last => NativeUnrSource.turns_over 123 125 (S n) it last code ret)).
+  set (read := NativeUnrSource.turns_over 123 125 (S n) (RVal (VIter q 0)) (RVal (VIter q (S n))) code ret).
   destruct (range_in_run i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K p k
     M c T _ g read rho held mem cmd J Cut Beg Tail Here End Source Map Outside
     ltac:(eexists;split;reflexivity))
@@ -137,11 +146,54 @@ Proof.
     destruct (NativeCxxValue.path p) as [|[] more];try discriminate;contradiction.
   - assert (View : src own saved = State M c).
     { destruct At as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-    destruct (one_dereference i init es z Ready Ow Fit Earlier Prior pre r site j post tau own saved K
-      M c p g T key val code ret dest Length Start Path End View Map)
+    destruct (first_dereference i init es z Ready Ow Fit Earlier Prior pre r site j post tau own saved K
+      M c p g T key val rs code ret dest Length Start Path End View Map)
       as (before & y & later & out & Cut' & Beg' & Path' & Return & Seen & Headers & Blocks).
     right. exists before,y,later,out,saved. split;[exact Cut'|]. split;[exact Beg'|]. split;[exact Path'|].
     split;[exact Return|]. split;[exact Seen|]. exact (conj (eq_trans Headers Hdr) (eq_trans Blocks Mem)).
+Qed.
+
+Lemma one_dereference : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site e rest tau own h K M c p g T key val code ret dest,
+  let q := stamped g p in
+  let cmd := NativeUnrSource.turns_over 123 125 1 (RVal (VIter q 0)) (RVal (VIter q 1)) code ret in
+  let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix x -> runs x (e::rest) z ->
+  calling (snd z) = Some dest -> src own h = State M c ->
+  map_at T [(key,val)] g (State M c) p ->
+  exists pre y suffix out,
+    let start := at_host i tau own h (one_item p g code ret) K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (one_item p g code ret) K (State M c)) /\
+    headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End View Map.
+  exact (first_dereference i init es z Ready Ow Fit Earlier Prior prefix data site e rest tau own h K
+    M c p g T key val [] code ret dest Cut Beg Tail End View Map).
+Qed.
+
+Lemma one_body : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry e rest tau own h K M c p g T key val code ret rho held mem cmd J,
+  let first := at_host i tau own h (one_begin p code ret) K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some first -> calling (snd z) = Some dest -> src own h = State M c ->
+  map_at T [(key,val)] g (State M c) p -> outside_vector p ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre y suffix out saved,
+    let start := at_host i tau own saved (one_item p g code ret) K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (one_item p g code ret) K (State M c)) /\
+    headers (fst (fst y)) = headers (fst (fst entry)) /\
+    memory (space (fst (fst y))) = memory (space (fst (fst entry))).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End View Map Outside.
+  exact (first_body i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K
+    M c p g T key val [] code ret rho held mem cmd J Cut Beg Tail Here End View Map Outside).
 Qed.
 
 Definition lower_memory M d w s rows x :=

@@ -4,4 +4,7 @@ Print Assumptions NativeUnrTableWrapRegistration.first_key
   NativeUnrTableWrapRegistration.register_in_run
   NativeUnrTableWrapRegistration.appended_in_run
   NativeUnrTableWrapRegistration.wrap_reply
+  NativeUnrTableWrapRegistration.limit_scan
+  NativeUnrTableWrapRegistration.limit_in_run
+  NativeUnrTableWrapRegistration.scan_wrap
   NativeUnrTableWrapRegistration.selection_registered.

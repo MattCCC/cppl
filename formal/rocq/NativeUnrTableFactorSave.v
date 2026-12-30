@@ -359,6 +359,42 @@ From CppL Require Import NativeUnrTableBuildWrapRange NativeUnrTableBuildWrapTai
 From CppL Require NativeUnrSource NativeUnrMarks NativeUnrTableInsert.
 Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.declared_class.
 
+Lemma first_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry post tau own h K M c a g ix v more code ret rho held mem cmd J,
+  let ps := (ix,v)::more in let n := List.length (enc_terms more) in let p := terms a in
+  let first := at_host i tau own h (scan_begin p (S n) code ret) K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix entry -> runs entry post z ->
+  calling (snd entry) = Some first -> calling (snd z) = Some dest -> src own h = State M c ->
+  map_at T_terms (enc_terms ps) g (State M c) p -> stored_terms (fst (fst entry)) a ps ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre y suffix out saved,
+    let start := at_host i tau own saved (scan_item p g n code ret) K in
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (scan_item p g n code ret) K (State M c)) /\
+    stored_terms (fst (fst y)) a ps.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End View Map (slot & tag & t & Addr & Stored & Rows).
+  destruct post as [|e post].
+  - assert (Eq : entry = z) by now inversion Tail.
+    rewrite Eq,End in Here. unfold dest,first in Here. injection Here as Rho Op Stack Held Mem.
+    subst rho cmd J held mem.
+    left. left. left. rewrite <- Eq. unfold local_attachment,scan_begin. rewrite View. intros.
+    refine (AtQuery _ _ _ _ T_terms (enc_terms ps) g p 133 t slot tag _
+      Addr (or_intror (or_introl eq_refl)) _ Map Stored).
+    rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
+  - destruct (first_body i init es z Ready Ow Fit Earlier Prior prefix entry e post tau own h K
+      M c p g T_terms (V_index ix) (V_wide v) (enc_terms more) code ret rho held mem cmd J Cut Beg Tail Here End View Map I)
+      as [Done|(before & y & suffix & out & saved & Split & Before & Keep & Call & Live & Headers & Blocks)].
+    { now left. }
+    right. exists before,y,suffix,out,saved.
+    split;[exact Split|]. split;[exact Before|]. split;[exact Keep|].
+    split;[exact Call|]. split;[exact Live|].
+    exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+Qed.
+
 Lemma one_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -376,23 +412,9 @@ Lemma one_in_run : forall i init es z,
     snd y = (A.outside false out start,0) /\ client_at i start (tau,Running (one_item p g code ret) K (State M c)) /\
     stored_terms (fst (fst y)) a ps.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End View Map (slot & tag & t & Addr & Stored & Rows).
-  destruct post as [|e post].
-  - assert (Eq : entry = z) by now inversion Tail.
-    rewrite Eq,End in Here. unfold dest,first in Here. injection Here as Rho Op Stack Held Mem.
-    subst rho cmd J held mem.
-    left. left. left. rewrite <- Eq. unfold local_attachment,one_begin. rewrite View. intros.
-    refine (AtQuery _ _ _ _ T_terms (enc_terms ps) g p 133 t slot tag _
-      Addr (or_intror (or_introl eq_refl)) _ Map Stored).
-    rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
-  - destruct (one_body i init es z Ready Ow Fit Earlier Prior prefix entry e post tau own h K
-      M c p g T_terms (V_index ix) (V_wide v) code ret rho held mem cmd J Cut Beg Tail Here End View Map I)
-      as [Done|(before & y & suffix & out & saved & Split & Before & Keep & Call & Live & Headers & Blocks)].
-    { now left. }
-    right. exists before,y,suffix,out,saved.
-    split;[exact Split|]. split;[exact Before|]. split;[exact Keep|].
-    split;[exact Call|]. split;[exact Live|].
-    exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End View Map Stored.
+  exact (first_in_run i init es z Ready Ow Fit Earlier Prior prefix entry post tau own h K M c
+    a g ix v [] code ret rho held mem cmd J Cut Beg Tail Here End View Map Stored).
 Qed.
 
 Local Abbreviation at_range a ty d b := (wrap_body a (at_cell (S d)) ty b).
