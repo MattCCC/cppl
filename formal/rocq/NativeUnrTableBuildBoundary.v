@@ -141,12 +141,17 @@ Definition failed_lookup E n F L ret K M :=
     passage E price (ends (fun v => prepared_exit n (CReturn v)) F (State L d) answer)
       (ends (fun v => Leave (ret (CReturn v))) K (State M clock) result).
 
+Definition value_frame a n F L :=
+  exists f w sign t k K M, a < n /\ S (S n) <= f /\
+    F = prepared_stack f (key_cell t f) (division_stack n k K) /\
+    L = prepared_memory (memory (frame_at a M n true)) f w sign t.
+
 Definition prepared_lookup a key L k w sign t E F ret K M r St :=
   exists term ty n f ds limits G,
     k = cache_resume (prepared_env a term ty n f key) (prepared_exit n) /\
     NativeKernelLinear.builder_at L a ds limits G r St /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
-    root ty <> a /\ failed_lookup E n F L ret K M.
+    root ty <> a /\ failed_lookup E n F L ret K M /\ value_frame a n F L.
 
 Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in
@@ -215,7 +220,7 @@ Proof.
     a term (at_cell (S n)) ds limits G r St x w sign Ow Fit Seen Current Arg (Nat.lt_neq _ _ Low) Size
     (NativeCxxLogic.fetch_here _ _ _ [] _) ltac:(change (S n <> a);lia) Width)
     as [(events & picks & held & d & result & es & Move & Run & Here & Later & _ & Exit)|
-        (events & picks & held & f & t & R & es & Move & _ & Here & _ & _ & Model & Key & Got & Normalized & _ & TypeRead & Restore)].
+        (events & picks & held & f & t & R & es & Move & _ & Here & Fresh & _ & Model & Key & Got & Normalized & _ & TypeRead & Restore)].
   - left. destruct (decline_operand (actual i) refute a p n M q w sign K k d result env places ret Reply Exit)
       as (price & clock & answer & Time & Only & Done).
     destruct (response_progress i _ es (turn (actual i)) picks own held (proposition_lhs refute a p n)
@@ -228,7 +233,10 @@ Proof.
     split;[exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Move)|].
     split;[exact Here|]. split;[exact Model|]. split;[exact Key|]. split;[exact Got|].
     do 7 eexists. split;[reflexivity|]. split;[exact Model|]. split;[exact Normalized|].
-    split;[exact TypeRead|]. split;[change (S n <> a);lia|]. intros g answer Failed.
+    split;[exact TypeRead|]. split;[change (S n <> a);lia|]. split.
+    2: { exists f,w,sign,t,(proposition_lhs refute a p n),F,R.
+         split;[lia|]. exact (conj Fresh (conj eq_refl eq_refl)). }
+    intros g answer Failed.
     destruct (decline_operand (actual i) refute a p n M q w sign K k g answer env places ret Reply Failed)
       as (price & clock & result & Later & Only & Exit).
     exists price,clock,result. split;[exact Later|]. split;[exact Only|].
@@ -699,7 +707,7 @@ Proof.
     destruct (value_before_table i tau own out cont J L g a p ty ds limits G fuel_bound Linear.empty
       x w s Ow Fit Seen Current Read Off Small TypeOf Other Width)
       as [(hist & picks & held & c & prior & es & Walk & Run & Linked & TimeAt & _ & Failure)|
-          (hist & picks & held & c & y & R & es & Walk & _ & Linked & _ & _ & End & Valid & Key & Normalized & _ & TypeRead & Restore)].
+          (hist & picks & held & c & y & R & es & Walk & _ & Linked & Fresh & _ & End & Valid & Key & Normalized & _ & TypeRead & Restore)].
     + destruct (Decline c prior Failure) as (price & b & r & Large & Error & Only & Old).
       destruct (truth_declined (actual i) a M n q f lhs d rhs j source k K cb env places ret b r Reply Answer Error)
         as (tail & clock & answer & Final & Preserve & Exit).
@@ -713,7 +721,12 @@ Proof.
       split.
       2: { split;[exact Valid|]. split;[exact Key|]. do 7 eexists.
            split;[reflexivity|]. split;[exact End|]. split;[exact Normalized|]. split;[exact TypeRead|]. split;[exact Other|].
-           intros g0 result Failed.
+            split.
+            2: { exists c,w,s,y,cont,J,R. split.
+                 - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Current) as (fields & Obj).
+                   exact (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ Seen)).
+                 - exact (conj Fresh (conj eq_refl eq_refl)). }
+            intros g0 result Failed.
            destruct (Decline g0 result Failed) as (price & b & r & Large & Error & Only & Old).
            destruct (truth_declined (actual i) a M n q f lhs d rhs j source k K cb env places ret b r Reply Answer Error)
              as (tail & clock & answer & Final & Preserve & Exit).

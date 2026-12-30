@@ -315,7 +315,7 @@ Definition miss_at i init (es : list event) z a own ret J M size ty r St since :
     fetch L (cache_field a) = Some (map_value T_values []) /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
-    failed_lookup (actual i) n F L ret J M /\ size <= List.length prefix /\
+    (failed_lookup (actual i) n F L ret J M /\ value_frame a n F L) /\ size <= List.length prefix /\
     cache_before_write i init (List.length es) a prefix entry final /\
     (reads_from i init a since -> reads_from i init a (List.length prefix)).
 Definition resumed_miss i init es z a :=
@@ -336,7 +336,7 @@ Lemma after_end : forall i init es z a,
   fetch L (cache_field a) = Some (map_value T_values []) ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
-  failed_lookup (actual i) n F L ret J M -> size <= List.length prefix ->
+  (failed_lookup (actual i) n F L ret J M /\ value_frame a n F L) -> size <= List.length prefix ->
   miss_at i init es z a own ret J M size ty r St (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound.
@@ -767,7 +767,9 @@ Definition literal_frame i a tau own h K key d k :=
     K = expression_stack d F /\
     k = save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)) /\
     client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M c)) /\
-    fetch M (cache_field a) = Some (map_value T_values []).
+    fetch M (cache_field a) = Some (map_value T_values []) /\
+    exists V U ds limits G, L = (d,V)::U /\ a < d /\ value_frame a n F U /\
+      NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound) Linear.empty.
 Definition literal_request i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
@@ -826,7 +828,7 @@ Proof.
   intros * Ow Fit Call
     (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
      ds & limits & G & c & Cut & Beg & Rest & (st & Point) & At & Model & Low & Time & Empty &
-     Valid & Key & Norm & Ty & Restore & Length & Supply & Continue).
+     Valid & Key & Norm & Ty & [Restore Frame] & Length & Supply & Continue).
   assert (Here : on_client entry (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F))
     by (exists st;now rewrite Point).
   assert (Exit : forall tau d answer events last,
@@ -922,8 +924,10 @@ Proof.
         { exists term,ty,n,f,F,((d,Cell 0 (NativeUnrTablePathValue.read_object w sign ([],v)))::M),
             tick,(Semantics.twrap w sign v).
           split;[reflexivity|]. split;[reflexivity|]. split;[exact Done|].
-          unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
-          exact Empty. }
+          split.
+          - unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
+            exact Empty.
+          - eexists _,M,ds,limits,G. split;[reflexivity|]. split;[lia|]. exact (conj Frame Model). }
         rewrite Memory in Cache |- *.
         exact (literal_saving _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
           Below Model Ty Empty Valid ltac:(lia) Key Cache).

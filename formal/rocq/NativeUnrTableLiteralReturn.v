@@ -116,7 +116,7 @@ Lemma literal_write : forall i init es z a,
   literal_written i init es z a pre entry fs y post site tau own h K key d k.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Cut Beg Head Tail
-    (term & ty & n & f & F & L & c & x & Stack & Resume & At & Empty)
+    (term & ty & n & f & F & L & c & x & Stack & Resume & At & Empty & _)
     (a' & addr & idx & cb & w & sign & v & seq & x' & ds & limits & G & budget & st & limit &
      Eq & Access & Source & Builder & Room & Bound & Valid & Key) Found Text Back Save.
   unfold cmd,save_call,values_field in Eq. injection Eq as <- <- <- <-.
