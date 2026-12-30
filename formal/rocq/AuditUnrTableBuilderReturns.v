@@ -21,6 +21,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.registration_at
   NativeUnrTableBuilderReturns.registration_with
   NativeUnrTableBuilderReturns.registration_in_run
+  NativeUnrTableBuilderReturns.client_walk_in_run
   NativeUnrTableBuilderReturns.paired_in_run
   NativeUnrTableBuilderReturns.paired_selection
   NativeUnrTableBuilderReturns.nested_debit
@@ -45,5 +46,10 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.failed_after_insert
   NativeUnrTableBuilderReturns.release_insert
   NativeUnrTableBuilderReturns.quotient_render_in_run
+  NativeUnrTableBuilderReturns.render_in_run
+  NativeUnrTableBuilderReturns.release_temporary
+  NativeUnrTableBuilderReturns.read_in_run
+  NativeUnrTableBuilderReturns.quotient_search
+  NativeUnrTableBuilderReturns.quotient_in_context
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.

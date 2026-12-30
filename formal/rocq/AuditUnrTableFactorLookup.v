@@ -9,8 +9,11 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.saved_terms
   NativeUnrTableFactorLookup.variable_observed
   NativeUnrTableFactorLookup.paired_terms
+  NativeUnrTableFactorLookup.query_with
   NativeUnrTableFactorLookup.query_in_run
   NativeUnrTableFactorLookup.through_end
+  NativeUnrTableFactorLookup.arrow_with
   NativeUnrTableFactorLookup.arrow_in_run
   NativeUnrTableFactorLookup.reference_in_run
+  NativeUnrTableFactorLookup.find_with
   NativeUnrTableFactorLookup.lookup_in_run.
