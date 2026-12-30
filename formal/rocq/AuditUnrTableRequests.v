@@ -1,9 +1,13 @@
 From CppL Require NativeUnrTableRequests.
 Print Assumptions NativeUnrTableRequests.text_ending
+  NativeUnrTableRequests.calling_client
+  NativeUnrTableRequests.text_until_client
   NativeUnrTableRequests.text_until
+  NativeUnrTableRequests.member_until_client
   NativeUnrTableRequests.member_until
   NativeUnrTableRequests.before_suffix
   NativeUnrTableRequests.last_request
+  NativeUnrTableRequests.after_member_client
   NativeUnrTableRequests.after_member
   NativeUnrTableRequests.read_flags
   NativeUnrTableRequests.same_reader

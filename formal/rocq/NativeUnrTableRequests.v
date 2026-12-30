@@ -40,22 +40,31 @@ Qed.
 
 (* Stop at the first return to the client. A later request cannot
    overtake an executing member, including on an exceptional exit. *)
-Lemma text_until : forall x es z, runs x es z ->
+Definition at_client (z : point) (p : B.point) :=
+  exists site, snd (A.active (fst (snd z))) = AtClient site p.
+
+Lemma calling_client : forall v p, calling (snd (v : point)) = Some p -> at_client v p.
+Proof.
+  intros * Call. destruct (called _ _ Call) as (flag & site & c & notes & u & Eq & _).
+  exists site. now rewrite Eq.
+Qed.
+
+Lemma text_until_client : forall x es z, runs x es z ->
   forall entry R flag E wait ctx st dest,
   let seg := AtText E wait ctx st in
   A.active (fst (snd x)) = (flag,seg) -> A.client_point (fst (snd x)) = entry ->
-  fst (fst x) = R -> snd (snd x) = 0 -> calling (snd z) = Some dest ->
+  fst (fst x) = R -> snd (snd x) = 0 -> at_client z dest ->
   exists fs y post site back num,
     es = fs ++ post /\ runs x fs y /\ runs y post z /\
     body seg fs (AtClient site back) /\
     snd y = (A.outside (delivered flag (AtClient site back)) site back,num) /\
-    fst (fst y) = save R site /\
+    fst (fst y) = save R site /\ snd (fst y) = None /\
     client_ending back /\ (P.compared_put entry = false -> num = 0).
 Proof.
   intros * Run. induction Run as [x|[r [[ [b seg] c rs u] m]] e [t w] es z One Tail IH];
     intros entry R flag E wait ctx st dest current At Caller Saved NoDigits Last.
   - destruct x as [r [[[b a] c rs u] m]]. cbn [fst snd A.active] in At.
-    injection At as -> ->. destruct m;discriminate Last.
+    injection At as -> ->. destruct Last as [site Last]. discriminate Last.
   - cbn [fst snd A.active A.client_point] in At,Caller,Saved,NoDigits. subst c R.
     injection At as -> ->. unfold current in *.
     pose proof One as Actual. unfold stepP in One.
@@ -80,18 +89,36 @@ Proof.
     + eexists [e],_,es,s,p,_. split;[reflexivity|]. split.
       * econstructor;[exact Actual|constructor].
       * split;[exact Tail|]. split;[econstructor;[exact Move|constructor]|].
-        split;[reflexivity|]. split;[reflexivity|]. split;[exact (text_ending _ _ _ _ _ _ _ Move)|]. intro No.
+        do 3 (split;[reflexivity|]). split;[exact (text_ending _ _ _ _ _ _ _ Move)|]. intro No.
         subst m. cbn [P.advance P.duration A.active A.advance A.outside A.client_point fst snd]. now rewrite No.
 Qed.
 
-Lemma member_until : forall x e es z start dest,
-  runs x (e::es) z -> calling (snd x) = Some start -> calling (snd z) = Some dest ->
+Lemma text_until : forall x es z, runs x es z ->
+  forall entry R flag E wait ctx st dest,
+  let seg := AtText E wait ctx st in
+  A.active (fst (snd x)) = (flag,seg) -> A.client_point (fst (snd x)) = entry ->
+  fst (fst x) = R -> snd (snd x) = 0 -> calling (snd z) = Some dest ->
+  exists fs y post site back num,
+    es = fs ++ post /\ runs x fs y /\ runs y post z /\
+    body seg fs (AtClient site back) /\
+    snd y = (A.outside (delivered flag (AtClient site back)) site back,num) /\
+    fst (fst y) = save R site /\
+    client_ending back /\ (P.compared_put entry = false -> num = 0).
+Proof.
+  intros * Run. intros * At Caller Saved Time Last.
+  destruct (text_until_client _ _ _ Run entry R flag E wait ctx st dest At Caller Saved Time
+    (calling_client _ _ Last)) as (fs & y & post & site & back & num & Cut & Head & Tail & Path & End & Keep & _ & Done).
+  exists fs,y,post,site,back,num. exact (conj Cut (conj Head (conj Tail (conj Path (conj End (conj Keep Done)))))).
+Qed.
+
+Lemma member_until_client : forall x e es z start dest,
+  runs x (e::es) z -> calling (snd x) = Some start -> at_client z dest ->
   exists s fs y post site back num,
     locate (fst (fst x)) start = Some s /\
     e::es = fs ++ post /\ runs x fs y /\ runs y post z /\
     body (AtSite s start) fs (AtClient site back) /\
     snd y = (A.outside (delivered (is_sub start) (AtClient site back)) site back,num) /\
-    fst (fst y) = save (fst (fst x)) site /\
+    fst (fst y) = save (fst (fst x)) site /\ snd (fst y) = None /\
     client_ending back /\ (P.compared_put start = false -> num = 0).
 Proof.
   intros [r v] e es z start dest Run Call Last.
@@ -109,12 +136,29 @@ Proof.
       Some (j,(delivered (is_sub start) seg,seg))) by now rewrite Inner.
   destruct (A.launch_text _ _ _ _ _ _ Text) as [_ (E & wait & ctx & st & ->)].
   injection One as -> <-.
-  destruct (text_until _ _ _ Tail start (fst r) (is_sub start) E wait ctx st dest
+  destruct (text_until_client _ _ _ Tail start (fst r) (is_sub start) E wait ctx st dest
     eq_refl eq_refl eq_refl eq_refl Last)
     as (events & y & post & site & back & num & Cut & Prefix & Rest & Member & At & Saved & Time).
   exists s,(e::events),y,post,site,back,num. split;[exact Found|]. split;[now rewrite Cut|].
   split;[econstructor;eassumption|]. split;[exact Rest|].
   split;[econstructor;eassumption|]. exact (conj At (conj Saved Time)).
+Qed.
+
+Lemma member_until : forall x e es z start dest,
+  runs x (e::es) z -> calling (snd x) = Some start -> calling (snd z) = Some dest ->
+  exists s fs y post site back num,
+    locate (fst (fst x)) start = Some s /\
+    e::es = fs ++ post /\ runs x fs y /\ runs y post z /\
+    body (AtSite s start) fs (AtClient site back) /\
+    snd y = (A.outside (delivered (is_sub start) (AtClient site back)) site back,num) /\
+    fst (fst y) = save (fst (fst x)) site /\
+    client_ending back /\ (P.compared_put start = false -> num = 0).
+Proof.
+  intros * Run Call Last.
+  destruct (member_until_client _ _ _ _ _ _ Run Call (calling_client _ _ Last))
+    as (s & fs & y & post & site & back & num & Found & Cut & Head & Tail & Path & At & Saved & _ & Done).
+  exists s,fs,y,post,site,back,num.
+  exact (conj Found (conj Cut (conj Head (conj Tail (conj Path (conj At (conj Saved Done))))))).
 Qed.
 
 Lemma before_suffix : forall x pre y es, runs x pre y ->
@@ -144,6 +188,29 @@ Proof.
       split;[econstructor;eassumption|]. exact (conj Call (conj Next (conj Run Quiet))).
 Qed.
 
+Lemma after_member_client : forall x e w es z p q,
+  stepP x = Some (e,w) -> runs w es z -> before_dispatch w es ->
+  calling (snd x) = Some p -> at_client z q ->
+  exists s fs y post site back num,
+    locate (fst (fst x)) p = Some s /\
+    e::es = fs ++ post /\ runs x fs y /\ runs y post z /\
+    body (AtSite s p) fs (AtClient site back) /\
+    snd y = (A.outside (delivered (is_sub p) (AtClient site back)) site back,num) /\
+    fst (fst y) = save (fst (fst x)) site /\ snd (fst y) = None /\
+    client_ending back /\ (P.compared_put p = false -> num = 0) /\
+    before_dispatch y post.
+Proof.
+  intros * Step Run Quiet Call Last.
+  destruct (member_until_client _ _ _ _ _ _ (Move _ _ _ _ _ _ _ _ Step Run) Call Last)
+    as (s & fs & y & post & site & back & num & Found & Cut & Head & Tail & Path & At & Saved & Idle & Live & Time).
+  exists s,fs,y,post,site,back,num. split;[exact Found|]. split;[exact Cut|].
+  split;[exact Head|]. split;[exact Tail|]. split;[exact Path|].
+  split;[exact At|]. split;[exact Saved|]. split;[exact Idle|]. split;[exact Live|]. split;[exact Time|].
+  destruct fs as [|j fs];[inversion Path|].
+  injection Cut as <- Eq. inversion Head as [|? ? a ? ? One More];subst.
+  rewrite Step in One. injection One as <-. exact (before_suffix _ _ _ _ More Quiet).
+Qed.
+
 Lemma after_member : forall x e w es z p q,
   stepP x = Some (e,w) -> runs w es z -> before_dispatch w es ->
   calling (snd x) = Some p -> calling (snd z) = Some q ->
@@ -157,14 +224,10 @@ Lemma after_member : forall x e w es z p q,
     before_dispatch y post.
 Proof.
   intros * Step Run Quiet Call Last.
-  destruct (member_until _ _ _ _ _ _ (Move _ _ _ _ _ _ _ _ Step Run) Call Last)
-    as (s & fs & y & post & site & back & num & Found & Cut & Head & Tail & Path & At & Saved & Live & Time).
-  exists s,fs,y,post,site,back,num. split;[exact Found|]. split;[exact Cut|].
-  split;[exact Head|]. split;[exact Tail|]. split;[exact Path|].
-  split;[exact At|]. split;[exact Saved|]. split;[exact Live|]. split;[exact Time|].
-  destruct fs as [|j fs];[inversion Path|].
-  injection Cut as <- Eq. inversion Head as [|? ? a ? ? One More];subst.
-  rewrite Step in One. injection One as <-. exact (before_suffix _ _ _ _ More Quiet).
+  destruct (after_member_client _ _ _ _ _ _ _ Step Run Quiet Call (calling_client _ _ Last))
+    as (s & fs & y & post & site & back & num & Found & Cut & Head & Tail & Text & At & Saved & _ & Done).
+  exists s,fs,y,post,site,back,num.
+  exact (conj Found (conj Cut (conj Head (conj Tail (conj Text (conj At (conj Saved Done))))))).
 Qed.
 
 (* The read filter is on the intervening client events only. Internal

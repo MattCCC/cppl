@@ -1,0 +1,8 @@
+From CppL Require NativeUnrTableConstraintReturn.
+Print Assumptions NativeUnrTableConstraintReturn.write_prefix
+  NativeUnrTableConstraintReturn.reads_from_launch
+  NativeUnrTableConstraintReturn.unarmed_reader
+  NativeUnrTableConstraintReturn.empty_range_in_run
+  NativeUnrTableConstraintReturn.finish_impossible
+  NativeUnrTableConstraintReturn.scan_return
+  NativeUnrTableConstraintReturn.impossible_in_run.

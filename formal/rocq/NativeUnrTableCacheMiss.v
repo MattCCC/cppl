@@ -105,6 +105,31 @@ Proof.
   - inversion Search.
 Qed.
 
+Lemma query_empty_back : forall i R tau own h K p T id k L c g slot tag s fs returned back,
+  let cmd := Invoke id [RLoc p] k in let y := at_host i tau own h cmd K in
+  id = 132%positive \/ id = 133%positive \/ id = 134%positive ->
+  client_at i y (tau,Running cmd K (State L c)) ->
+  addresses R p = Some slot -> table_in (memory (space R)) slot tag Leaf ->
+  locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
+  map_at T [] g (State L c) p ->
+  exists out,
+    let next := k (query_result id Leaf g p) in
+    back = at_host i tau own out next K /\
+    client_at i back (tau,Running next K (State L c)).
+Proof.
+  intros * Cases At Addr Stored Found Text Map.
+  assert (To : target (memory (src own h)) id [RLoc p] = Some p) by
+    (destruct Cases as [-> | [-> | ->]];reflexivity).
+  pose proof (located_at R (actual i) tau own h id [RLoc p] k K
+     p slot s To Addr Found) as Site. rewrite Site in Text.
+  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
+  destruct (query_segment i (turn (actual i)) tau T [] g p L c id Leaf slot tag
+    (local_store s) D m (calls R) (claims R) k K own h Cases eq_refl Map Stored At)
+    as (raw & es & Step & _ & _ & _ & _ & Seen).
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
+  injection Eq as E1 E2. subst back. eexists. split;[reflexivity|exact Seen].
+Qed.
+
 Lemma end_empty_back : forall i R tau own h K a k L c g slot tag s fs returned back,
   let p := cache_field a in let cmd := cache_end a k in let y := at_host i tau own h cmd K in
   client_at i y (tau,Running cmd K (State L c)) ->
@@ -117,15 +142,8 @@ Lemma end_empty_back : forall i R tau own h K a k L c g slot tag s fs returned b
     client_at i back (tau,Running next K (State L c)).
 Proof.
   intros * At Addr Stored Found Text Map.
-  pose proof (located_at R (actual i) tau own h 134 [RLoc p] k K
-     p slot s eq_refl Addr Found) as Site. rewrite Site in Text.
-  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored.
-  destruct (query_segment i (turn (actual i)) tau T_values [] g p L c 134 Leaf slot tag
-    (local_store s) D m (calls R) (claims R) k K own h
-    (or_intror (or_intror eq_refl)) eq_refl Map Stored At)
-    as (raw & es & Step & _ & _ & _ & _ & Seen).
-  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
-  injection Eq as E1 E2. subst back. eexists. split;[reflexivity|exact Seen].
+  exact (query_empty_back i R tau own h K p T_values 134 k L c g slot tag s fs returned back
+    (or_intror (or_intror eq_refl)) At Addr Stored Found Text Map).
 Qed.
 
 Definition resumed_miss i init (es : list event) z a :=

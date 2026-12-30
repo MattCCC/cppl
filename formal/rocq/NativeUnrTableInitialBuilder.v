@@ -169,6 +169,41 @@ Proof.
       pre _ _ _ _ _ _ _ _ _ _ ltac:(lia) Prefix Step Copy).
 Qed.
 
+Lemma impossible_scan : forall E M n a ret K,
+  let N := factor_memory (S n) 1 (impossible_heap M n) in
+  let d := S (S (S n)) in let L := building d 1 N 0 [] 0 in
+  let F := scale_stack d (impossible_result a n) (impossible_frames n ret K) in
+  exists resume k,
+    let start := Running (Begin (enc_expression [] 0) resume) (Caller ret::K) (State M n) in
+    let cmd := Invoke 133 [RLoc (terms_member (at_cell n))] k in
+    passage E [] (Running (impossible_call a ret) K (State M n)) start /\
+    recording E [] start (Running cmd F (State L (S (S d)))) /\
+    fetch L (terms_member (at_cell n)) = Some (map_value T_terms []) /\
+    forall g, let l := terms_member (at_cell n) in let val := RVal (VIter (stamped g l) 0) in
+      exists done, k val = Invoke 134 [RLoc l] done /\ done val = finish_ret d (at_cell n) CNext.
+Proof.
+  intros *.
+  destruct (impossible_declare E M n a ret K) as (resume & Before & Call).
+  assert (Read : fetch N (at_cell n) = Some (enc_expression [] 0)).
+  { unfold N,factor_memory. rewrite NativeCxxLogic.fetch_there by (change (n <> S n);lia).
+    exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+  pose proof (finish_reads E N d (at_cell n) [] 0 (RVal (V_wide 1)) (KI 128) 1
+    (impossible_result a n) (impossible_frames n ret K) Read eq_refl ltac:(unfold fits_wide;lia)) as Finish.
+  assert (Get : fetch L (terms_member (at_cell n)) = Some (map_value T_terms [])).
+  { unfold L,building,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (cbn;lia).
+    eapply NativeCxxLogic.fetch_member;[exact Read|reflexivity]. }
+  exists resume. eexists. split;[exact Before|]. split;[|split;[exact Get|]].
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _
+    (seen_passage_join ask_event write_event E [] _ _ [] _ Call Finish) _).
+  destruct range_marks as (Here & _ & First & Past & Star & Next).
+  unfold finish_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
+  cbn [sequel load]. eapply (seen_pass_load ask_event write_event);
+    [exact Get|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
+  intros g l val. eexists. split;[reflexivity|].
+  exact (proj2 (proj2 (range_stop (stamped g l) 0 0 0 (finish_body d (at_cell n))
+    (finish_ret d (at_cell n)) (RVal VUnit)))).
+Qed.
+
 Lemma impossible_reads : forall E M n a ret K,
   let N := factor_memory (S n) 1 (impossible_heap M n) in
   let d := S (S (S n)) in let L := building d 1 N 0 [] 0 in
@@ -181,22 +216,8 @@ Lemma impossible_reads : forall E M n a ret K,
     fetch L (terms_member (at_cell n)) = Some (map_value T_terms []).
 Proof.
   intros *.
-  destruct (impossible_declare E M n a ret K) as (resume & Before & Call).
-  assert (Read : fetch N (at_cell n) = Some (enc_expression [] 0)).
-  { unfold N,factor_memory. rewrite NativeCxxLogic.fetch_there by (change (n <> S n);lia).
-    exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-  pose proof (finish_reads E N d (at_cell n) [] 0 (RVal (V_wide 1)) (KI 128) 1
-    (impossible_result a n) (impossible_frames n ret K) Read eq_refl ltac:(unfold fits_wide;lia)) as Finish.
-  assert (Get : fetch L (terms_member (at_cell n)) = Some (map_value T_terms [])).
-  { unfold L,building,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (cbn;lia).
-    eapply NativeCxxLogic.fetch_member;[exact Read|reflexivity]. }
-  exists resume. eexists. split;[exact Before|]. split;[|exact Get].
-  refine (seen_passage_join ask_event write_event E [] _ _ [] _
-    (seen_passage_join ask_event write_event E [] _ _ [] _ Call Finish) _).
-  destruct range_marks as (Here & _ & First & Past & Star & Next).
-  unfold finish_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
-  cbn [sequel load]. eapply (seen_pass_load ask_event write_event);
-    [exact Get|reflexivity|reflexivity|apply (seen_resting ask_event write_event)].
+  destruct (impossible_scan E M n a ret K) as (resume & k & Head & Text & Empty & _).
+  exists resume,k. exact (conj Head (conj Text Empty)).
 Qed.
 
 Lemma read_only_walk : forall i tau own h c K M n cmd F L d,
@@ -214,7 +235,7 @@ Proof.
   exists events,final. split;[exact Walk|]. split;[exact NoneAt|]. inversion Visible. reflexivity.
 Qed.
 
-Lemma kept_expression : forall i init n,
+Lemma kept_expression_at : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n ->
   forall pre r site tau own h k K events z flag st u rho cmd J held mem last,
   let a := next (client h) in let l := terms_member (at_cell a) in
@@ -225,11 +246,11 @@ Lemma kept_expression : forall i init n,
   runs (initial i init) pre y -> runs y events z ->
   host_walk first events last -> effects events = [] -> at_table last = true ->
   z = (fst z,(A.Point (flag,AtClient st dest) dest [] u,0)) ->
-  empty_tables (fst r) ->
+  detached (fst r) = Leaf ->
   fetch (memory (src held mem)) l = Some (map_value T_terms []) ->
   indexed_history i init n (fst (fst z)) (src held mem) l T_terms [].
 Proof.
-  intros * Ready Ow Fit Earlier. intros * Len Prefix Tail Walk Quiet Table End (_ & Empty) Get.
+  intros * Ready Ow Fit Earlier. intros * Len Prefix Tail Walk Quiet Table End Empty Get.
   split;[exact Get|]. apply IndexedHere. left. split;[reflexivity|]. right. right.
   destruct events as [|e events].
   { inversion Walk;subst. discriminate Table. }
@@ -269,6 +290,26 @@ Proof.
     unfold NativeUnrTableBuilder.affects in *. cbn [l terms_member root at_cell NativeCxxValue.member] in *.
     rewrite andb_false_iff in One. destruct One as [Off|Bad];[now rewrite Off|].
     destruct (NativeCxxValue.path p);discriminate Bad.
+Qed.
+
+Lemma kept_expression : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre r site tau own h k K events z flag st u rho cmd J held mem last,
+  let a := next (client h) in let l := terms_member (at_cell a) in
+  let val := enc_expression [] 0 in let first := at_host i tau own h (Begin val k) K in
+  let y := (r,(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  List.length pre + List.length events <= n ->
+  runs (initial i init) pre y -> runs y events z ->
+  host_walk first events last -> effects events = [] -> at_table last = true ->
+  z = (fst z,(A.Point (flag,AtClient st dest) dest [] u,0)) ->
+  empty_tables (fst r) ->
+  fetch (memory (src held mem)) l = Some (map_value T_terms []) ->
+  indexed_history i init n (fst (fst z)) (src held mem) l T_terms [].
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Len Prefix Tail Walk Quiet Table End Clean Get.
+  exact (kept_expression_at _ _ _ Ready Ow Fit Earlier pre r site tau own h k K events z flag st u
+    rho cmd J held mem last Len Prefix Tail Walk Quiet Table End (proj2 Clean) Get).
 Qed.
 
 Lemma quiet_prefix : forall x es tail,

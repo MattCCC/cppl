@@ -76,6 +76,30 @@ Proof.
   exact (passage_join _ _ _ _ _ _ Before (recording_cost _ _ _ _ After)).
 Qed.
 
+Lemma impossible_insert : forall E M n a k K tag H old cs,
+  let N := factor_memory (S n) 1 (impossible_heap M n) in
+  let d := S (S (S n)) in let f := S (S (S (S (S d)))) in
+  let result := constraint_reply true (constraint_value [] 1) in
+  let out := constraint_heap E M a tag (with_disjunctions H old) cs (constraint_value [] 1) f in
+  a < n -> lookup a M = Some (Cell tag (around (with_disjunctions H old) cs)) ->
+  passage E [(S f,0,insert_constraint cs)]
+    (ends (impossible_result a n) (impossible_frames n k K) (State N f) result)
+    (ends k K (State out (S (S f))) (pushed_constraint E cs f)).
+Proof.
+  intros * Early Get. set (B := impossible_heap M n).
+  assert (Obj : lookup a B = Some (Cell tag (around (with_disjunctions H old) cs))).
+  { unfold B,impossible_heap. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Get. }
+  pose proof (constrain_insert E B (S n) a (at_cell n) 1 tag (with_disjunctions H old) cs
+    [] 1 f (fun u => Leave (Return u)) (result_stack n k K) ltac:(lia) ltac:(unfold f,d;lia) Obj) as Push.
+  unfold out.
+  refine (passage_join E _ _ _ [] _ Push _).
+  unfold pushed_constraint,constraint_heap. destruct (serve E (S f) 0 (insert_constraint cs)).
+  * cbn [ends]. apply pass_drop.
+    refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros;reflexivity].
+  * unfold B,impossible_heap. rewrite update_cons_ne by lia.
+    cbn [ends]. apply pass_leave. step_control. apply resting.
+Qed.
+
 Theorem impossible_invoked : forall i u sigma own h k K M n a tag H old cs,
   let c := impossible_call a k in
   let site := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
@@ -111,20 +135,11 @@ Proof.
     unfold requests in *. now rewrite !flat_map_app,No,Free,Same.
   - apply keep_course;[eapply course_app;[exact (proj1 Begin)|exact (proj1 Through)]|].
     intros [Bad|Bad];discriminate Bad.
-  - assert (Obj : lookup a B = Some (Cell tag (around (with_disjunctions H old) cs))).
-    { unfold B,impossible_heap. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Get. }
-    pose proof (constrain_insert (actual i) B (S n) a (at_cell n) 1 tag (with_disjunctions H old) cs
-      [] 1 f (fun u => Leave (Return u)) (result_stack n k K) ltac:(lia) ltac:(unfold f,d;lia) Obj) as Push.
-    exists [(S f,0,insert_constraint cs)],
+  - exists [(S f,0,insert_constraint cs)],
       (constraint_heap (actual i) M a tag (with_disjunctions H old) cs (constraint_value [] 1) f),
       (S (S f)),(pushed_constraint (actual i) cs f).
     split.
-    + refine (passage_join (actual i) _ _ _ [] _ Push _).
-      unfold pushed_constraint,constraint_heap. destruct (serve (actual i) (S f) 0 (insert_constraint cs)).
-      * cbn [ends]. apply pass_drop.
-        refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros;reflexivity].
-      * unfold B,impossible_heap. rewrite update_cons_ne by lia.
-        cbn [ends]. apply pass_leave. step_control. apply resting.
+    + exact (impossible_insert (actual i) M n a k K tag H old cs Early Get).
     + unfold pushed_constraint,constraint_heap. destruct (serve (actual i) (S f) 0 (insert_constraint cs)).
       * split;[exact I|]. exists tag,old,cs. symmetry. now apply update_same.
       * split;[now exists true,VUnit|]. do 3 eexists. reflexivity.

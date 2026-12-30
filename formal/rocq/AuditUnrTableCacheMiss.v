@@ -1,6 +1,7 @@
 From CppL Require NativeUnrTableCacheMiss.
 Print Assumptions NativeUnrTableCacheMiss.empty_read
   NativeUnrTableCacheMiss.find_empty_back
+  NativeUnrTableCacheMiss.query_empty_back
   NativeUnrTableCacheMiss.end_empty_back
   NativeUnrTableCacheMiss.after_end
   NativeUnrTableCacheMiss.current_end

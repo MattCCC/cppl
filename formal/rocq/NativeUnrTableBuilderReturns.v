@@ -25,7 +25,7 @@ From CppL Require NativeCxxLogic NativeKernelTrees NativeKernelLinear NativeKern
   NativeUnrSource NativeUnrRun NativeUnrBufferHost NativeUnrBufferEndpoint NativeUnrTableStack
   NativeUnrBufferSource Linear Syntax.
 From CppL Require Import NativeUnrTableCheckRoot NativeUnrTableCheckLifetime NativeUnrTableFirstLookup
-  NativeUnrTableTruthLookup NativeUnrTableInitialBuilder NativeUnrTableCacheMiss.
+  NativeUnrTableTruthLookup NativeUnrTableInitialBuilder NativeUnrTableCacheMiss NativeUnrTableConstraintReturn.
 Import BodySteps ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -49,7 +49,7 @@ Definition reached_impossible i init (es : list event) z a :=
 
 (* The system path reaches a real lookup or contradiction before this
    member. All earlier completed Builders have resumed their callers. *)
-Theorem builder_until_miss : forall i init es z a,
+Theorem builder_until_constraint : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall r b site u rho cmd J held mem,
@@ -58,7 +58,8 @@ Theorem builder_until_miss : forall i init es z a,
   declaration_path i init es z (src held mem) a ->
   first_builder_call i init es z a ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  ((resumed_miss i init es z a \/ reached_impossible i init es z a) /\
+  ((resumed_miss i init es z a \/ reached_impossible i init es z a /\
+      (pending_expression i init es z \/ resumed_constraint i init es z a)) /\
    (before_dispatch (initial i init) es -> row_origin i init (List.length es) (fst r) cmd (src held mem))).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Table Path
@@ -71,7 +72,7 @@ Proof.
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   destruct Operation as
     [(events & picks & out & L & key & t & w & sign & F & next0 & Walk & Back & Cache & Valid & Key & Prepared)|
-     (events & picks & out & L & n & F & resume & Walk & Back)].
+     (events & picks & out & L & n & F & resume & Walk & Back & Model)].
   - assert (All : es = front ++ route ++ post) by now rewrite Split,Cut,app_assoc.
     destruct (lookup_position i init es z a Ready Ow Fit Earlier front origin (route ++ events)
       entry arm st replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
@@ -87,14 +88,43 @@ Proof.
     + right. split;[now left|]. intro Quiet.
       rewrite (Quiet pre x e rest EqRun Run) in AtLookup. discriminate.
   - destruct (to_next_call _ _ _ Walk _ _ _ _ Tail On Call) as (pt & rest & Parts & Head & After & AtBegin).
+    assert (At0 : on_client origin entry) by (exists st;now rewrite Here).
+    destruct (client_state i init front origin Begin entry At0) as (flag & old & number & Base).
+    assert (Zero : number = 0) by (rewrite Here in Base;now injection Base). subst number.
+    destruct (client_gap _ _ _ Moves _ _ _ _ Base Skip) as (_ & first & owner & AtMid).
+    destruct (client_gap _ _ _ Walk _ _ _ _ AtMid Head) as (_ & armed & site0 & AtCall).
+    assert (Shape : es = (prefix ++ events) ++ rest) by now rewrite Split,Parts,app_assoc.
+    pose proof (routed_join _ _ _ _ _ Start Head) as Before.
+    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
+      (prefix ++ events) pt rest armed site0 picks own out F resume L n r b site u rho cmd J held mem
+      Shape Before AtCall After Back End Table Model) as [Done|Next];[now left|].
     right. split.
-    + right. exists (prefix ++ events),pt,rest,picks,own,out,F,resume,L,n.
-      split;[now rewrite Split,Parts,app_assoc|].
-      exact (conj (routed_join _ _ _ _ _ Start Head) (conj AtBegin (conj After Back))).
+    + right. split;[|exact Next]. exists (prefix ++ events),pt,rest,picks,own,out,F,resume,L,n.
+      exact (conj Shape (conj Before (conj AtBegin (conj After Back)))).
     + intro Quiet.
       refine (impossible_first i init es z a Ready Ow Fit Earlier Prior Quiet
         (prefix ++ events) pt rest picks own out F resume L n r b site u rho cmd J held mem _
         (routed_join _ _ _ _ _ Start Head) AtBegin After Back End Table). now rewrite Split,Parts,app_assoc.
+Qed.
+
+(* The system path reaches a real lookup or contradiction before this
+   member. All earlier completed Builders have resumed their callers. *)
+Theorem builder_until_miss : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u rho cmd J held mem,
+  let dest := at_host i rho held mem cmd J in
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  declaration_path i init es z (src held mem) a ->
+  first_builder_call i init es z a ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  ((resumed_miss i init es z a \/ reached_impossible i init es z a) /\
+   (before_dispatch (initial i init) es -> row_origin i init (List.length es) (fst r) cmd (src held mem))).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Table Path Call.
+  destruct (builder_until_constraint i init es z a Ready Ow Fit Earlier Prior
+    r b site u rho cmd J held mem End Table Path Call) as [Done|[Next First]];[now left|].
+  right. split;[|exact First]. destruct Next as [Miss|[Scan _]];[now left|now right].
 Qed.
 
 Theorem builder_until_dispatch : forall i init es z a,
@@ -119,6 +149,45 @@ Local Abbreviation past_to i init pi d :=
 
 (* A completed empty lookup has passed both physical receivers. The remaining
    client is exactly the miss branch of the captured Builder::value body. *)
+Theorem table_with_constraint_returns :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (at_table p = true -> needs_caller i init es z cmd s) ->
+   (live_arithmetic i init es z (fst r) cmd own h ->
+      row_origin i init n (fst r) cmd s \/
+      (after_truth i init es z own h cmd /\
+       (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
+         (resumed_miss i init es z a \/ reached_impossible i init es z a /\
+           (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
+       (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply table_with_initial_builder.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Linear.
+  apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
+  intro Live. destruct (Linear Live) as [Done|(Active & _)];[now left|].
+  pose proof Active as ((a & Path & Call & _) & _).
+  assert (Table : at_table p = true).
+  { destruct Live as (prefix & post & prev & armed & entry & replies & sigma & old & h0 & k & ret & frames & env &
+      pc & addr & goal & pl & l & U & V & W & X & Y & ds & limits & G & assumptions & facts & proof & P &
+      t & ty & A & ar & arg & r0 & flag & site0 & us & rho & J & _ & _ & _ & End & Here & _).
+    exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
+      at_table (A.client_point (fst (snd state)))) End) Here). }
+  destruct (builder_until_constraint i init es z a Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
+    Earlier Prior r b site u tau cmd K own h eq_refl Table Path Call) as [Done|[Next FirstAt]];[now left|].
+  right. split;[exact Active|]. split;[|exact FirstAt]. exists a. exact (conj Path (conj Call Next)).
+Qed.
+
 Theorem table_with_cache_miss :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
@@ -141,20 +210,12 @@ Theorem table_with_cache_miss :
    active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
   m7 sorted_table.
 Proof.
-  intro Other. apply table_with_initial_builder.
+  intro Other. apply table_with_constraint_returns.
   intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Linear.
   apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
-  intro Live. destruct (Linear Live) as [Done|(Active & _)];[now left|].
-  pose proof Active as ((a & Path & Call & _) & _).
-  assert (Table : at_table p = true).
-  { destruct Live as (prefix & post & prev & armed & entry & replies & sigma & old & h0 & k & ret & frames & env &
-      pc & addr & goal & pl & l & U & V & W & X & Y & ds & limits & G & assumptions & facts & proof & P &
-      t & ty & A & ar & arg & r0 & flag & site0 & us & rho & J & _ & _ & _ & End & Here & _).
-    exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
-      at_table (A.client_point (fst (snd state)))) End) Here). }
-  destruct (builder_until_miss i init es z a Ready (proj1 (proj2 View)) (proj1 (proj2 (proj2 View)))
-    Earlier Prior r b site u tau cmd K own h eq_refl Table Path Call) as [Done|[Next FirstAt]];[now left|].
-  right. split;[exact Active|]. split;[|exact FirstAt]. exists a. exact (conj Path (conj Call Next)).
+  intro Live. destruct (Linear Live) as [Done|(Active & (a & Path & Call & Next) & FirstAt)];[now left|].
+  right. split;[exact Active|]. split;[|exact FirstAt]. exists a. split;[exact Path|]. split;[exact Call|].
+  destruct Next as [Miss|[Scan _]];[now left|now right].
 Qed.
 
 (* Every first member request inside a live arithmetic Builder now has

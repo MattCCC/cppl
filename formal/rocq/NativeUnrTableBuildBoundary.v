@@ -699,7 +699,8 @@ Definition first_operation i first own a :=
       prepared_lookup a key L resume) \/
   (exists events picks out L n frames resume,
     let cmd := impossible_call a resume in let call := at_host i picks own out cmd frames in
-    host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n))).
+    host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n)) /\
+    exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St).
 
 Definition builder_boundary i first own a ret K M :=
   let leave := fun v => Leave (ret (CReturn v)) in let F := Automatic a::K in
@@ -763,7 +764,7 @@ Proof.
         (eq_trans Same Empty) Arg Away Small Reply Answer)
         as [Find|[(history & rho & last & clock & answer & Exit & Seen0 & Time & Only)|
             [(history & last & clock & Walk & Here & Time)|
-             (history & last & clock & continuation & frames & L & Walk & Here & _)]]].
+             (history & last & clock & continuation & frames & L & Walk & Here & Model & _)]]].
       * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). right. now left.
       * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). left.
         exists history,rho,last,N,clock,answer.
@@ -771,7 +772,8 @@ Proof.
       * right. exists (start ++ history),picks,last,clock.
         split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|lia].
       * left. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
-        exact (conj (walks_together _ _ _ Head _ _ Walk) Here).
+        split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|].
+        do 5 eexists. exact Model.
   - destruct (false_leaves (actual i) refute p a M cell n K k env places ret ds limits G fuel_bound
       Linear.empty Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
     destruct (client_progress i entry [] (turn (actual i)) tau own h c F N n leave F (State L d) answer price

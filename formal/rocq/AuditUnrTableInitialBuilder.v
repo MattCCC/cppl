@@ -8,8 +8,10 @@ Print Assumptions NativeUnrTableInitialBuilder.headers_drop
   NativeUnrTableInitialBuilder.cannot_copy_empty
   NativeUnrTableInitialBuilder.empty_client_event
   NativeUnrTableInitialBuilder.no_tables_yet
+  NativeUnrTableInitialBuilder.impossible_scan
   NativeUnrTableInitialBuilder.impossible_reads
   NativeUnrTableInitialBuilder.read_only_walk
+  NativeUnrTableInitialBuilder.kept_expression_at
   NativeUnrTableInitialBuilder.kept_expression
   NativeUnrTableInitialBuilder.quiet_prefix
   NativeUnrTableInitialBuilder.fresh_first_call
