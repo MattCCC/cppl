@@ -3,7 +3,7 @@
 # one. The proofs over it are left out, so that it is the lock that answers.
 #
 #id	module	definition	anchor	replacement
-undefined-allowed	NativeObligations	NativeObligations.ends_well	| Some Undefined => False	| Some Undefined => True
+undefined-allowed	NativeObligations	NativeObligations.ends_well	| Some Undefined => False\n  | Some Terminated => False\n  end.\nDefinition native_kernel_refinement	| Some Undefined => True\n  | Some Terminated => False\n  end.\nDefinition native_kernel_refinement
 publishes-unchecked	NativeObligations	NativeObligations.ends_well	published = enc_prop (goal c) /\\ exists P, model_accepts c P	published = enc_prop (goal c)
 exhaustion-unexplained	NativeObligations	NativeObligations.ends_well	=> memory after = memory (before c) /\\ failure_of (machine c) e	=> memory after = memory (before c)
 only-model-goals	NativeObligations	NativeObligations.callable	lies c (enc_prop (goal c)) /\\	lies c (enc_prop (goal c)) /\\ (exists P, goal c = native_of_prop P) /\\
