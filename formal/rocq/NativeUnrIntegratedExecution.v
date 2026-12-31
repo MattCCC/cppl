@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrBufferContracts NativeUnrKernelMembers NativeUnrBufferEndpoint
   NativeUnrTableNames NativeUnrTableLogic NativeUnrIntegrated NativeUnrIntegratedPolicy
   NativeUnrIntegratedAllocation NativeUnrIntegratedContinuation NativeUnrPublishedHeap.
-From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes.
+From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrPrimitiveReads.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -73,7 +73,8 @@ Definition finished prior f i sigma pi es u :=
   let E := allocator (environment i) in let rho := fixed_by E pi in
   let j := named i rho in let F := environment j in
   let b := launch i sigma rho in
-  checked_growth u /\ start H source_octets f b /\
+  checked_growth u /\ NativeUnrPrimitiveReads.initialized prior i sigma pi es u /\
+  start H source_octets f b /\
   addressable F /\ refuses F = refuses E /\ turn F = turn (environment i) /\
   exists tail z t r,
     let trace := es ++ tail in let o := observed t r in
@@ -109,6 +110,7 @@ Proof.
   split.
   { destruct u as [|[P [tau [c K own h| | |]]]]; try exact I.
     destruct c; try exact I. exact (frame_length prior _ _ _ _ _ _ _ _ _ _ _ Begin Prefix). }
+  split; [exact (NativeUnrPrimitiveReads.by_value prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact Start|]. split; [exact Addr|]. split; [exact Refuse|]. split; [exact Turn|].
   destruct (original prior _ _ Begin) as (a & _ & Symbol & _).
   assert (Pub : f = entry_point \/ f = define_point)
