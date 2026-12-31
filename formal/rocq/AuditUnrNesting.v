@@ -20,6 +20,7 @@ Print Assumptions NativeUnrProgramWithin.linked_plain.
 Print Assumptions NativeUnrProgramWithin.realizes_marked_method.
 Print Assumptions NativeUnrProgramWithin.realizes_marked_index.
 Print Assumptions NativeUnrProgramWithin.realizes_operands.
+Print Assumptions NativeUnrProgramWithin.corresponding_units.
 Print Assumptions NativeUnrProgramWithin.realizes_operator.
 Print Assumptions NativeUnrTextWithin.syntax_realized.
 Print Assumptions NativeUnrTextWithin.realizes_run_function.

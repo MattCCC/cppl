@@ -52,6 +52,7 @@ Print Assumptions NativeCxxSimpleCalls.simple_role.
 Print Assumptions NativeCxxSimpleCalls.simple_read.
 Print Assumptions NativeCxxSimpleCalls.simple_arguments.
 Print Assumptions NativeCxxSimpleCalls.simple_call_order.
+Print Assumptions NativeCxxSimpleCalls.unprepared_call_order.
 
 From CppL Require NativeCxxOrderExamples.
 Print Assumptions NativeCxxOrderExamples.literal_contract.

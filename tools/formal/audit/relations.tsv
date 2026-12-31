@@ -10,6 +10,7 @@
 # open         assumed and not proven; keeps --complete from passing
 #
 #relation	status	by	why
+universal_native_refinement	discharged	NativeUnrKernel.refinement_from_steps	the caller boundary for Context::define uses the refinement of source_host obtained from NativeUnrClosed.host_simulated
 native_host_simulation	discharged	NativeUnrClosed.host_simulated	both entries of the host that runs the text of the kernel sources one operation at a time (NativeUnrHost)
 native_entry_contract	discharged	NativeUnrClosed.entered_from_callers	every state in which a caller may call check or Context::define, with a Context that earlier calls made
 native_transition_simulation	discharged	NativeUnrClosed.simulated	progress, definedness, descent and the boundary at every step of that host
