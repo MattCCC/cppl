@@ -66,8 +66,44 @@ Proof.
     rewrite Nat.eqb_refl. reflexivity.
 Qed.
 
-(* The special-member interpreter receives the implicit xvalue as
-   std::move(x). The ordinary source above has no call to std::move. *)
+(* The statement interpreter already recognizes the name of a local
+   object in a by-value return. Give its initialization operation the
+   written members. A const xvalue still selects the copy constructor. *)
+Fixpoint constant (u : cty) : bool :=
+  match u with TyConst _ => true | TyPack t => constant t | _ => false end.
+
+Definition return_ops batch T u :=
+  let ops := B.real_ops kernel_layout B.kernel_shape batch T in
+  let init ty r := NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty
+    (match r with HMove l => if constant u then HLoc l else r | _ => r end) in
+  B.Ops init (B.o_element ops) (B.o_obtain ops) (B.o_initialize ops)
+    (B.o_truth ops) (B.o_combine ops) (B.o_unary ops) (B.o_compound ops)
+    (B.o_assign ops) (B.o_cast ops) (B.o_arm ops) (B.o_order ops)
+    (B.o_node ops) (B.o_fresh ops) (B.o_blank ops).
+
+Definition named_body batch T sc p ty env :=
+  B.exec_stmt kernel_names batch T (return_ops batch T (par_type p)) sc (ByValue ty) env
+    (named (par_name p)) (fun _ => done HNext).
+
+Lemma named_result : forall batch T sc p ty l env,
+  named_body batch T sc p ty ((par_name p, B.BObj ty l) :: env) =
+  (v <- NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty
+    (if constant (par_type p) then HLoc l else HMove l) ; done (HReturn (HVal v))).
+Proof.
+  intros. cbn [named_body named B.exec_stmt NativeCxxParser.assoc]. rewrite String.eqb_refl. reflexivity.
+Qed.
+
+Lemma reference_result : forall batch T sc p ty l env,
+  named_body batch T sc p ty ((par_name p, B.BLvalue ty l) :: env) =
+  (v <- NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty
+    (HLoc l) ; done (HReturn (HVal v))).
+Proof.
+  intros. cbn [named_body named B.exec_stmt B.eval B.name NativeCxxParser.assoc].
+  rewrite String.eqb_refl. unfold B.name. cbn [NativeCxxParser.assoc]. rewrite String.eqb_refl. reflexivity.
+Qed.
+
+(* Keep the explicit expression as a second, independently evaluated
+   spelling. Neither the parser nor the named return uses this call. *)
 Definition moved_name name :=
   SReturn (Some (ECall (EId "std::move" []) [EId name []])).
 
@@ -75,13 +111,15 @@ Definition written_return x h l w empty points cells ty :=
   forall E batch T sc p env,
     htyped kernel_names [("T", i_key T)] sc (par_type p) = Some ty ->
     is_reference (par_type p) = false ->
-    twp E kernel_special
+    let run body := twp E kernel_special
       (NativeUnrSpecialSource.bind kernel_names kernel_written B.kernel_shape kernel_layout batch T
-        sc p (HMove l) env (fun e => NativeUnrSpecialSource.exec_stmt kernel_names kernel_written
-          B.kernel_shape kernel_table_assignment kernel_layout batch T sc (ByValue ty) e
-          (moved_name (par_name p)) (fun _ => done HNext)))
+        sc p (HMove l) env body)
       h (fun ns u y => ns = [] /\ y = Normal (HReturn (HVal w)) /\
-        received x h l w empty points cells u).
+        received x h l w empty points cells u) in
+    (constant (par_type p) = false -> run (named_body batch T sc p ty)) /\
+    run (fun e => NativeUnrSpecialSource.exec_stmt kernel_names kernel_written
+      B.kernel_shape kernel_table_assignment kernel_layout batch T sc (ByValue ty) e
+      (moved_name (par_name p)) (fun _ => done HNext)).
 
 Lemma local_result : forall N W F G layout batch T sc ty name l env,
   NativeUnrSpecialSource.exec_stmt N W F G layout batch T sc (ByValue ty)
@@ -111,13 +149,20 @@ Lemma return_storage : forall s q x h l w empty points cells ty,
   value_shape ty x w -> takeable w -> NoDup cells -> by_value s q x h l w empty points cells ty ->
   written_return x h l w empty points cells ty.
 Proof.
-  intros s q x h l w empty points cells ty Shape Tk Distinct [_ [Run _]] E batch T sc p env Ty Val.
+  intros s q x h l w empty points cells ty Shape Tk Distinct [_ [Run _]] E batch T sc p env Ty Val run.
+  assert (Both : forall body, (forall m, body ((par_name p, B.BObj ty m) :: env) =
+      (v <- NativeUnrSpecialSource.into kernel_written B.kernel_shape kernel_layout batch ty (HMove m) ;
+       done (HReturn (HVal v)))) -> run body).
+  2: { split; [intro Mutable|]; apply Both; intro m.
+       - now rewrite named_result, Mutable.
+       - apply local_result. }
+  intros body Rule. unfold run.
   assert (Decl : NativeCxxHeap.declared ty w = ty) by (destruct Shape; reflexivity).
   rewrite (bind_move _ batch T sc p l env _ ty Ty Val).
   eapply twp_sequel; [exact (Run E batch)|].
   intros ns t y (-> & -> & Left & Here & Empty & Rep & _). rewrite Decl.
   eapply twp_scoped; [reflexivity|].
-  rewrite local_result.
+  rewrite Rule.
   set (n := next (autos t)).
   eapply twp_sequel; [exact (into_local E batch ty x w _ _ Shape Tk (settled_top n 0 w 0 t eq_refl))|].
   intros ms z y (-> & -> & i & j & u & Put & ->).
@@ -191,7 +236,7 @@ Qed.
    by-value branches on both machines. *)
 Definition argument_type u ty :=
   let sc := Scope [""] "" "" [] in
-  resolved kernel_names sc u = Some ty /\ is_reference u = false /\
+  resolved kernel_names sc u = Some ty /\ is_reference u = false /\ constant u = false /\
   forall T, htyped kernel_names [("T", i_key T)] sc u = Some ty.
 
 Definition result_syntax (wrapper : bool) :=

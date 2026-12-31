@@ -1,5 +1,7 @@
 From CppL Require NativeUnrReturnMoves.
 Print Assumptions NativeUnrReturnMoves.named_parameter
+  NativeUnrReturnMoves.named_result
+  NativeUnrReturnMoves.reference_result
   NativeUnrReturnMoves.local_result
   NativeUnrReturnMoves.into_local
   NativeUnrReturnMoves.return_storage
