@@ -14,6 +14,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessSteps NativeUnrBufferAccessSpecial NativeUnrBufferAccessControl
   NativeUnrBufferEndpoint NativeUnrBufferDefinitions NativeUnrBufferActive
   NativeUnrBufferOrigins NativeUnrBufferProjections NativeUnrBufferStructural.
+From CppL Require NativeCxxUnitRules.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrRun NativeUnrBufferWholeUses
   NativeUnrBufferUpdateDeclaration NativeCxxUnits.
 Import ListNotations.
@@ -208,7 +209,7 @@ Lemma field_conversion : forall site n v q f count,
   coerce kernel_layout n (member_type site) v <> Some (VSpan q f count).
 Proof.
   intros site [|n] v q f count Eq; [discriminate|].
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Eq 0) as Test.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Eq 0) as Test.
   destruct site; discriminate Test.
 Qed.
 

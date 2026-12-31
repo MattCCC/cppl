@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferAccessPrograms NativeUnrBufferAccessBuiltins NativeUnrBufferAccessIndirect
   NativeUnrBufferAccessSteps.
 From CppL Require NativeUnrBufferEmplace NativeUnrBufferOperands.
-From CppL Require NativeCxxUnits NativeCxxLogic NativeUnrLibrary NativeUnrSource NativeUnrRun
+From CppL Require NativeCxxUnits NativeCxxUnitRules NativeCxxLogic NativeUnrLibrary NativeUnrSource NativeUnrRun
   NativeUnrArgumentPositions.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -260,7 +260,7 @@ Proof.
       (fixed_value t)).
   { apply frame_given. intros w Eq. split.
     - exact (permitted_conversion _ _ _ _ _ _ Eq Value).
-    - exact (NativeCxxUnits.coerce_fixed _ _ _ _ _ Eq 0). }
+    - exact (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Eq 0). }
   destruct t; try discriminate Ty; try exact Conversion.
   unfold L.initialize.
   repeat lazymatch goal with

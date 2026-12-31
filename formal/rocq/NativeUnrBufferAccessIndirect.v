@@ -14,7 +14,7 @@ From CppL Require Import NativeExecution NativeCxxInteger NativeCxxSyntax Native
   NativeUnrBufferDistance NativeUnrBufferReview NativeUnrMarks NativeUnrBufferAccessSteps
   NativeUnrBufferAccessControl NativeUnrBufferAccessPrograms NativeUnrBufferAccessOperands
   NativeUnrBufferAccessArithmetic NativeUnrBufferAccessRoute.
-From CppL Require NativeUnrBufferOperandOrigin NativeUnrBufferOperandHistory NativeCxxUnits
+From CppL Require NativeUnrBufferOperandOrigin NativeUnrBufferOperandHistory NativeCxxUnits NativeCxxUnitRules
   NativeUnrLibrary NativeUnrSource NativeUnrRun NativeUnrBufferDecl NativeUnrBufferWholeUses.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -37,8 +37,8 @@ Lemma converted_self : forall layout n t v w, owner_type t = true ->
   coerce layout n t v = Some w -> self_contained w = true.
 Proof.
   intros layout [|n] t v w Owner Co; [discriminate|].
-  pose proof (NativeCxxUnits.coerce_not_braced _ _ _ _ _ Co) as NotList.
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Co 0) as Test.
+  pose proof (NativeCxxUnitRules.coerce_not_braced _ _ _ _ _ Co) as NotList.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Co 0) as Test.
   destruct t; try discriminate Owner.
   all: destruct w; try reflexivity.
   all: try match goal with xs : list value |- _ => exact (False_rect _ (NotList xs eq_refl)) end.

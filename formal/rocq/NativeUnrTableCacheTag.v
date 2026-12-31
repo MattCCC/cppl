@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferOrigins NativeUnrBufferEmplace NativeUnrBufferUnwind NativeUnrBufferCountOrigin
   NativeUnrBufferGeneration NativeUnrBufferRecovery NativeUnrBufferRepairShape
   NativeUnrBufferStoreSites NativeUnrBufferPlacement NativeUnrBufferClosures.
+From CppL Require NativeCxxUnitRules.
 From CppL Require NativeUnrBufferAgreement NativeUnrBufferUpdateEntry NativeUnrBufferUpdateScan
   NativeUnrBufferSelectorPointer.
 From CppL Require Import NativeKernelLinearState NativeKernelOrderedTable
@@ -383,7 +384,7 @@ Proof.
       all: destruct old;try discriminate Before;cbv beta iota zeta in Co.
       all: try match type of Co with coerce _ _ (if ?b then _ else _) _ = _ => destruct b end.
       all: try match type of Co with coerce _ _ _ _ = _ =>
-        pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Co 0) as C;discriminate C end.
+        pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Co 0) as C;discriminate C end.
       all: destruct v;try discriminate Co.
       all: try match type of Co with (if ?b then _ else _) = _ => destruct b;discriminate Co end.
   - destruct old;try reflexivity;try discriminate.

@@ -14,7 +14,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferCalls NativeUnrBufferAgreement NativeUnrBufferProtection
   NativeUnrBufferMemberAccess NativeUnrBufferGrants NativeUnrBufferStoreSites
   NativeUnrBufferHeldWrite NativeUnrBufferPrecedingWrite NativeUnrBufferProjections.
-From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeCxxUnits.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeCxxUnits NativeCxxUnitRules.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -411,8 +411,8 @@ Lemma converted_class_shape : forall layout n t cl v w,
   coerce layout n t v = Some w -> exists fs, w = VObj cl fs.
 Proof.
   intros layout [|n] t cl v w Kind Ok; [discriminate Ok|].
-  pose proof (NativeCxxUnits.coerce_not_braced _ _ _ _ _ Ok) as Unbraced.
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Ok 0) as Reuse.
+  pose proof (NativeCxxUnitRules.coerce_not_braced _ _ _ _ _ Ok) as Unbraced.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Ok 0) as Reuse.
   destruct Kind as [->|[-> ->]]; destruct w; try discriminate Reuse;
     try solve [exfalso; eapply Unbraced; reflexivity].
   all: cbn [coerce has_type] in Reuse;

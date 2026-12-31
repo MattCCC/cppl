@@ -9,6 +9,7 @@ From CppL Require Import IntFacts FloatFacts NativeExecution NativeCxxValue Nati
   NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
   NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes NativeKernelMoveReadOnly NativeKernelMovedPartition NativeKernelFloatLiteralClock NativeKernelConstantTiming NativeKernelExtendedTiming NativeKernelConstantSites NativeKernelExtendedPartition NativeKernelFactorySupply NativeKernelFactorySchedules NativeKernelFactoryLeaves NativeKernelFactoryOutcomes NativeKernelFloatFactoryTypes NativeKernelFloatFactoryCheck NativeKernelFloatFactoryNames NativeKernelFloatFactoryLeaves NativeKernelFloatFactoryTree NativeKernelFloatFactoryStrategy NativeKernelFloatFactorySites NativeKernelFloatFactoryCalls NativeKernelFloatFactoryComplete NativeKernelFloatFactoryResults NativeKernelBuilderGrammar NativeKernelTypedFloatParts NativeKernelTypedFloatBuilder NativeKernelTypedFloatSites NativeKernelRowClasses NativeKernelIntegerFactoryParts NativeKernelIntegerFactoryLiterals NativeKernelIntegerFactoryNames NativeKernelIntegerFactorySteps NativeKernelIntegerFactoryProps NativeKernelIntegerFactoryShape NativeKernelIntegerFactoryCheck NativeKernelIntegerFactoryWidths NativeKernelIntegerFactoryLive NativeKernelIntegerFactoryZero NativeKernelIntegerFactorySchedules NativeKernelNestedRowResults NativeKernelIntegerFactoryFrame NativeKernelIntegerFactoryReturn NativeKernelRowRemainder NativeKernelFactoryLists NativeKernelFloatMonotonicity NativeKernelMonoInput NativeKernelMonoFactory NativeKernelMonoPremises NativeKernelMonoSchedules NativeKernelCondition NativeKernelPropositions NativeKernelRecursivePremiseSites NativeKernelRelativeOrder NativeKernelPremiseHeap NativeKernelRelativeDepth NativeKernelPremiseBox NativeKernelPremisePlaces NativeKernelPremiseEvidence NativeKernelClassifiedSites NativeKernelPremiseArguments NativeKernelRelativeReads NativeKernelRelativeTrials NativeKernelPremiseTrials CheckedSubstitution NativeKernelQuantifiedConstructors NativeKernelQuantifiedMap NativeKernelCheckedChain NativeKernelQuantifiedInvocation NativeKernelQuantifiedExits NativeKernelQuantifiedPartition NativeKernelFinalDepth NativeKernelQuantifiedFrame NativeKernelQuantifiedReads NativeKernelQuantifiedIncrement NativeKernelQuantifiedCalls NativeKernelFinalTrial NativeKernelBoxedField NativeKernelQuantifiedSites NativeKernelRemainingTargets NativeKernelIndexSyntax NativeKernelSubstitution NativeKernelRecursiveExits NativeKernelRecursiveResults NativeKernelPremiseDepth NativeKernelPremiseOperands NativeCxxParameterCell NativeKernelIndexInterleave NativeKernelIndexSiteFrames NativeKernelRowOwners NativeKernelFactoryTypeCalls NativeKernelFactoryDisjunction NativeKernelFactoryRoutes NativeKernelValues NativeKernelTrees NativeKernelTypes NativeKernelFactSteps.
+From CppL Require NativeCxxUnitRules.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -47,7 +48,7 @@ Lemma statement_arguments : forall E M n i c u v p w
   all_spent [u;v] = [] ->
   (forall j, n <= j -> ends (act u) (State M j) (Returned (State M j) (RLoc p))) ->
   fetch M p = Some w -> proper w = true -> copying w = CopyOk ->
-  NativeCxxUnits.settled kernel_layout (RClass c) w ->
+  NativeCxxUnitRules.settled kernel_layout (RClass c) w ->
   (forall j, n <= j -> pure (act v) M j P X) ->
   (forall r, P r -> exists fs, r = RVal (VObj C_Proposition fs)) ->
   (forall j r, n <= j -> P r -> pure (kernel E i [RVal w;r]) M j Q X) ->
@@ -59,16 +60,16 @@ Proof.
   intros * Clean Read Get Good Copy Ready Action Shape Body Raise us.
   eapply (argument_orders rv E us (kernel E i) M n X [eq (RVal w);P]);[|exact Clean| |].
   - constructor.
-    + intros j Le. apply NativeCxxUnits.wp_unit.
+    + intros j Le. apply NativeCxxUnitRules.wp_unit.
       exists (Returned (State M j) (RLoc p)). split;[exact (Read j Le)|].
-      apply (NativeCxxUnits.wp_unit_read E kernel_layout (RClass c) p w M M Name []
+      apply (NativeCxxUnitRules.wp_unit_read E kernel_layout (RClass c) p w M M Name []
         (returns M j (eq (RVal w))) (returns M j X) j ltac:(discriminate) eq_refl Get Good Copy Ready).
       * split;[reflexivity|]. split;[cbn [next];destruct (owns_storage w);lia|reflexivity].
       * intros e Err. exact (conj eq_refl (conj (Nat.le_succ_diag_r j) (Raise e Err))).
-    + constructor;[|constructor]. intros j Le. apply NativeCxxUnits.wp_unit.
+    + constructor;[|constructor]. intros j Le. apply NativeCxxUnitRules.wp_unit.
       eapply wp_pure;[exact (Action j Le)| |].
       * intros k r L Post. destruct (Shape r Post) as [fs ->].
-        apply (NativeCxxUnits.wp_unit_constant E kernel_layout (RClass C_Proposition)
+        apply (NativeCxxUnitRules.wp_unit_constant E kernel_layout (RClass C_Proposition)
           (VObj C_Proposition fs) (VObj C_Proposition fs) Name []
           (returns M j P) (returns M j X) (State M k) ltac:(discriminate) eq_refl).
         exact (conj eq_refl (conj L Post)).

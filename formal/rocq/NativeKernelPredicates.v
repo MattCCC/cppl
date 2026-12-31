@@ -5,7 +5,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelPolynomials.
 From CppL Require Import NativeCxxDepth NativeCxxProgramDepth NativeKernelSizes.
-From CppL Require NativeCxxSingleAction NativeCxxOrderBridge NativeCxxOperands NativeCxxUnits NativeKernelFactSteps.
+From CppL Require NativeCxxSingleAction NativeCxxOrderBridge NativeCxxOperands NativeCxxUnits NativeCxxUnitRules NativeKernelFactSteps.
 From CppL Require NativeComparatorLaws NativeTermIdentity NativeTermOrder.
 From CppL Require Export NativeKernelComparison.
 Import ListNotations.
@@ -24,7 +24,7 @@ Lemma wp_one_action : forall A c us (k : list rv -> exec A) Q X s,
   wp (NativeCxxOperands.in_any_order c us k) Q X s.
 Proof.
   intros * One Run. destruct (NativeCxxOrderBridge.chosen_arranged A c us) as (order & run & Plan & Same).
-  eapply NativeCxxUnits.wp_same; [|exact Run].
+  eapply NativeCxxUnitRules.wp_same; [|exact Run].
   intros d. rewrite Same. symmetry. now apply (NativeCxxSingleAction.single_action_order _ _ _ _ Plan One).
 Qed.
 

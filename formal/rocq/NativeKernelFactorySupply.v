@@ -1,5 +1,5 @@
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation FMapPositive.
-From CppL Require NativeCxxUnits NativeCxxOrderBridge.
+From CppL Require NativeCxxUnits NativeCxxUnitRules NativeCxxOrderBridge.
 From CppL Require Import IntFacts FloatFacts NativeExecution NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxOperands NativeCxxLogic NativeCxxOrder NativeCxxPermutations NativeCxxArgumentOrder NativeCxxReadOrder
   NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxEquations NativeCxxSimpleCalls NativeKernelProgram
@@ -152,21 +152,21 @@ Proof.
   assert (Now : pending_view (NativeCxxUnits.ByValue t) (RVal v) = false)
     by (destruct t; first [reflexivity|contradiction]).
   cbv zeta. cbn [argument_mode]. rewrite Now.
-  exact (NativeCxxUnits.wp_unit_constant E kernel_layout t v w Name []
+  exact (NativeCxxUnitRules.wp_unit_constant E kernel_layout t v w Name []
     (returns M j (eq (RVal w))) (returns M j only_allocation) (State M j)
     Kind C (conj eq_refl (conj (le_n j) eq_refl))).
 Qed.
 
 Lemma delivery_cell : forall E M n t p v, t <> RSpan ->
   fetch M p = Some v -> proper v = true -> copying v = CopyOk ->
-  NativeCxxUnits.settled kernel_layout t v ->
+  NativeCxxUnitRules.settled kernel_layout t v ->
   delivery E M n (false,Some t) (RLoc p) (RVal v).
 Proof.
   intros E M n t p v Nt Read Proper Copy Fixed e _ j _.
   assert (Now : pending_view (NativeCxxUnits.ByValue t) (RLoc p) = false)
     by (destruct t; reflexivity).
   cbv zeta. cbn [argument_mode]. rewrite Now.
-  apply (NativeCxxUnits.wp_unit_read E kernel_layout t p v M M Name []
+  apply (NativeCxxUnitRules.wp_unit_read E kernel_layout t p v M M Name []
     (returns M j (eq (RVal v))) (returns M j only_allocation) j Nt eq_refl Read Proper Copy Fixed).
   - split; [reflexivity|]. split; [cbn [next]; destruct (owns_storage v); lia | reflexivity].
   - intros x X. exact (conj eq_refl (conj (Nat.le_succ_diag_r j) X)).
@@ -197,7 +197,7 @@ Qed.
 
 Lemma delivery_given : forall E M n t r v, t <> RSpan ->
   gives M r v -> proper v = true -> copying v = CopyOk ->
-  NativeCxxUnits.settled kernel_layout t v ->
+  NativeCxxUnitRules.settled kernel_layout t v ->
   delivery E M n (false,Some t) r (RVal v).
 Proof.
   intros E M n t [w|p|p] v Nt Read Proper Copy Fixed; cbn [gives] in Read; [subst w | |contradiction].

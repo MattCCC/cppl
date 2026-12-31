@@ -156,12 +156,9 @@ does to the registered obligations. For the host this means:
   short program over whole objects, not a sequence of accesses to their
   representation (`library-primitives`, `standard-library`, `special-members`,
   `frame-length`, `sorted-merge`).
-* Parameters are initialized after all arguments (`evaluation-order`). The
-  arguments themselves are evaluated in every order: that of a group without a
-  moved operand is the platform's, and a group with one runs in the order its
-  step picks, because at most one of its operands takes a step. The machine
-  would run a group with two such operands in source order. The kernel has
-  none.
+* Calls can combine argument evaluation and parameter initialization.
+  The remaining timing question concerns deferred initialization
+  (`evaluation-order`).
 * Compiler, ABI, stack depth, exception storage, single thread and data model
   (`host-compiler`, `limits`, `exception-storage`, `single-thread`,
   `data-model`) lie below the machine.
@@ -192,7 +189,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 | `revision-tokens` | That the store a function is on in the middle of its run, where a caller that is itself a program calls `define`, is one of those `NativeKernelReachedTokens.reached` names: a theorem over the evaluator beside `NativeCxxProgramTokens.run_function_keeps` that changes no definition | closed. `NativeKernelCallPoints.caller_calls_reached`: each call in the run of a caller whose tables carry no token, of one of its own functions or of one outside, at any depth and whatever the run does afterwards, is on a reached store, with arguments that carry only tokens below the counter. `middle_reached` says it of a call of `define`; `middle_extendable` and `middle_revision_is_new` say of that call what is said of one between two runs. A run makes a call where what it ends in depends on the answer (`NativeCxxCallPoints.makes_call`), so a call that ends the run counts. `reached` has no new step: its stores are exactly those whose tokens are below the counter and whose objects lie in the order of their age (`reached_iff`). `NativeKernelCallPointWitnesses` runs a caller, read from C++ text, that calls `define` between two copies of its Context. The row stays in the trust inventory for a caller the semantics does not run |
 | `limits` | That the stack a run needs is a stated demand on the platform, and that a platform which does not meet it changes no answer. The limits alone do not bound the nesting (`NativeUnrNestingReached.limit_is_no_depth`), and a bound by the limits and the arguments together says little ([below](#how-deep-the-calls-of-a-run-nest)) | closed. The demand is room for `D * S lambdas + turns` calls that wait, for any depth `D` at which the interpreter ends the call: every start has such a `D`, and the refinement holds of that start on a platform with that room (`NativeUnrStopped.enough_room`). Where the platform stops the thread, at a call or within a copy, an end or a comparison (each is one step here, and compiled it recurses as deep as the object is nested), the run ends, no operation before the stop is undefined, and at an exit that is reached holds what `kernel_refined` says of it (`any_stop`, `any_stop_callable`). The row stays in the trust inventory for one sentence: a used-up stack stops the thread |
 
-### The groups that stay as written
+### The groups with a moved operand
 
 An operand rests if it takes no step: a literal, `this`, the name of an
 object, a member that is no reference, such a name given to `std::move` or
@@ -204,36 +201,19 @@ step takes the order from its pick, every permutation is the order of some
 pick (`picks_are_orders`, `orders_are_picks`), and in each of them the machine
 ends as the interpreter ends in source order (`realizes_any_order`).
 
-`NativeUnrOrderSurvey` counts the groups of the kernel by the form of their
-operands, with a name taken for an object. The 457 functions that run from
-their text have 81 groups with a moved operand. In 65 of them at most one
-operand does not rest (`counted`). The 16 others run as written
-(`as_written`):
+`NativeUnrOrderSurvey.counted` and `as_written` find no group with a
+moved operand and two working operands in the captured kernel. This check
+concerns argument expressions. Timing of parameter initialization is a
+separate obligation.
 
-| Functions | Group | Times |
-| --- | --- | --- |
-| `Reader::read`, `normalize_primitive` | `sum(std::move(*lhs), *rhs, ...)` | 3 |
-| `normalize_primitive` | `less(type, std::move(operands[i]), std::move(operands[j]))` | 4 |
-| `f1`, `f2` | `Term::float_primitive(op, Type::floating(f), {std::move(a), ...})` | 2 |
-| `all2`, `all3`, `induction_step` | `Proposition::for_all(Type{t}, ...)` over a call with a moved argument | 3 |
-| `strip_natural_guard` | `Proposition::for_all(all->binder, std::move(*rest))`, `Proposition::implication(*implication->premise, std::move(*rest))` | 2 |
-| `shift`, `instantiate` | `Term::primitive(primitive->op, primitive->type, std::move(arguments))` | 2 |
-
-`realizes_any_order` is false of such a group as it stands. The interpreter has
-an outcome for the source order alone, and that does not fix the outcome of
-another order where two operands take steps: the first may throw in a store in
-which the second, taken first, has no meaning. Two changes would close these
-groups:
-
-* The interpreter takes the order of such a group from the platform, as
-  `NativeCxxOperands.among` does where nothing is moved from. The bottom-up
-  proofs then have to hold in every order of the sixteen groups, and the
-  machine asks the platform as it does for the other groups.
-* The text names all operands but one before the call. That is a change in
-  `kernel/`.
-
-Parameters are still initialized after all arguments. `NativeCxxUnits` has the
-rule for arguments as units, and no host runs them so.
+`NativeCxxUnits` defines a unit of argument evaluation and parameter
+initialization. `NativeCxxUnitRules.wp_effects` handles commuting effects
+when each unit remains safe after any subset of the others. For direct
+calls, `NativeUnrProgram.corresponding_units` and
+`NativeUnrProgramWithin.corresponding_units` relate `argument_units` and
+`parameter_units`. With `Some ms`, both prepare each argument with its
+parameter. With `None`, the machine uses `operands false`. Any deferred
+initialization there still needs a justification for its timing.
 
 ### How deep the calls of a run nest
 

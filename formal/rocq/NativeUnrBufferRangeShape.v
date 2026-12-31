@@ -12,7 +12,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferOrigins NativeUnrBufferWorld NativeUnrBufferStored
   NativeUnrBufferTransfers NativeUnrBufferElementLink NativeUnrBufferStoreSites
   NativeUnrBufferStructural NativeUnrBufferClosures.
-From CppL Require NativeUnrRun NativeUnrBufferTags NativeUnrContexts NativeKernelDefine NativeCxxUnits.
+From CppL Require NativeUnrRun NativeUnrBufferTags NativeUnrContexts NativeKernelDefine NativeCxxUnits NativeCxxUnitRules.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -49,7 +49,7 @@ Proof.
   destruct t, d; try discriminate Decl.
   all: destruct From as [Eq|[[[|n] Eq]|[[[|n] Eq]|([|n] & x & Eq)]]]; try discriminate Eq;
     try now injection Eq as <-.
-  all: pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Eq 0) as Test;
+  all: pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Eq 0) as Test;
     destruct v; first [reflexivity|discriminate Test].
 Qed.
 
@@ -96,10 +96,10 @@ Proof.
     + destruct (converted_container _ _ _ _ Co) as [_ Impossible]. contradiction.
     + change (coerce layout conversion_depth (ROpt t) v = Some (VSpan p first count)) in Co.
       generalize dependent conversion_depth. intros [|n] E; [discriminate|].
-      pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ E 0); discriminate.
+      pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ E 0); discriminate.
     + change (coerce layout conversion_depth (RExp t e) v = Some (VSpan p first count)) in Co.
       generalize dependent conversion_depth. intros [|n] E; [discriminate|].
-      pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ E 0); discriminate.
+      pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ E 0); discriminate.
   - destruct old; try discriminate Good; try reflexivity.
     cbn [moved_from]. destruct (Pos.eqb _ _); reflexivity.
 Qed.

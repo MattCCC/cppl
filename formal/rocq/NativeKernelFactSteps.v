@@ -6,6 +6,7 @@ From CppL Require Import Syntax Semantics Typing FloatFacts IntFacts NativeTypeA
   NativeCxxParser NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxOperands NativeCxxOrder NativeCxxSemantics NativeCxxLogic NativeCxxFrames
   NativeKernelProgram NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic
   NativeKernelTypes NativeKernelInterface NativeKernelBoxes.
+From CppL Require NativeCxxUnitRules.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
@@ -361,7 +362,7 @@ Lemma wp_argument_result : forall E A us (k : list rv -> exec A) Q X M n M' args
     (State (memory s) (S (next s)))) Q X (State M n).
 Proof.
   intros E A us k Q X M n M' args Run K.
-  apply (NativeCxxUnits.wp_same _ (chain (fun d s =>
+  apply (NativeCxxUnitRules.wp_same _ (chain (fun d s =>
     in_any_order (NativeCxxPlatform.turn E (next s)) us ret d (State (memory s) (S (next s)))) k)).
   - intros d. symmetry. exact (argument_result _ (NativeCxxPlatform.turn E n) us k d (State M (S n))).
   - apply wp_chain. eapply wp_mono; [exact Run | |auto].

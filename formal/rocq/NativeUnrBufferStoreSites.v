@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferOrigins NativeUnrBufferCountOrigin NativeUnrBufferOperandOrigin
   NativeUnrBufferGeneration NativeUnrBufferRecovery NativeUnrBufferFirst
   NativeUnrBufferFactSubject NativeUnrBufferRepairShape.
-From CppL Require NativeCxxUnits NativeUnrBufferFields NativeUnrBufferDirect.
+From CppL Require NativeCxxUnits NativeCxxUnitRules NativeUnrBufferFields NativeUnrBufferDirect.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -146,8 +146,8 @@ Lemma converted_vector : forall layout n t v w, coerce layout n (RVec t) v = Som
   negb (is_scalar w) = true /\ container_value w.
 Proof.
   intros layout [|n] t v w Eq; [discriminate|].
-  pose proof (NativeCxxUnits.coerce_not_braced _ _ _ _ _ Eq) as NotList.
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Eq 0) as Test.
+  pose proof (NativeCxxUnitRules.coerce_not_braced _ _ _ _ _ Eq) as NotList.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Eq 0) as Test.
   destruct w; try discriminate Test; [exact (conj eq_refl I)|exfalso; eapply NotList; reflexivity].
 Qed.
 

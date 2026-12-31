@@ -10,6 +10,7 @@ From CppL Require Import Syntax Semantics Typing Checker Certificate Linear Norm
   NativeKernelEvidence NativeTypeAdmission NativeKernelChecker NativeKernelSizes NativeKernelUnder NativeKernelValidation
   NativeKernelRefutes NativeKernelContextAgreement KernelEntry NativeObligations NativeKernelSoundness
   NativeCxxPlatform NativeKernelGuardEntry NativeKernelAcceptance NativeKernelPublicBindings NativeCxxOperands NativeCxxOrder.
+From CppL Require NativeCxxUnitRules.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -141,7 +142,7 @@ Lemma acceptance_group : forall E p q ds rev P M n,
 Proof.
   intros * Fresh C G Fit. unfold pure, among. cbn [free all_spent joined spent].
   apply wp_unit_codes. intros c.
-  apply (NativeCxxUnits.wp_same _ (v <- into E kernel_layout (RClass C_Proposition) (RLoc q);
+  apply (NativeCxxUnitRules.wp_same _ (v <- into E kernel_layout (RClass C_Proposition) (RLoc q);
     kernel E (acceptance_function "Acceptance::constructor" 1) [RLoc p;RVal v])).
   - intros d. symmetry. exact (acceptance_codes E p q c M (S n) d).
   - repeat lazymatch goal with

@@ -23,6 +23,7 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeUnrTarget NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
   NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxInduction NativeCxxEquations NativeCxxDepth
   NativeCxxProgramDepth NativeUnrMachine NativeUnrRealize.
+From CppL Require NativeCxxUnitRules.
 From CppL Require NativeUnrLibrary NativeUnrMarks NativeUnrSource NativeUnrOrder.
 Module Marks := NativeUnrMarks.
 Module Text := NativeUnrSource.
@@ -1415,7 +1416,7 @@ Qed.
 (* A completed value, including the temporary for a list supplied to a
    reference, is installed at entry without a second copy, move or conversion.
    The continuation can observe the cell and the single Begin that opened it. *)
-Lemma parameter_ready : forall layout u v, NativeCxxUnits.settled layout u v ->
+Lemma parameter_ready : forall layout u v, NativeCxxUnitRules.settled layout u v ->
   L.initialize layout u v = L.done v /\ L.into layout u (RVal v) = L.done v.
 Proof.
   intros layout u v [N C].
@@ -1437,13 +1438,13 @@ Proof.
   unfold NativeCxxUnits.settle, chain in Done.
   destruct (into E layout u r d s) as [[a w|a ex| |]|] eqn:R; try discriminate Done.
   unfold ret in Done. injection Done as _ V. subst w.
-  pose proof (NativeCxxUnits.into_settled _ _ _ _ _ _ _ _ R) as Ok.
+  pose proof (NativeCxxUnitRules.into_settled _ _ _ _ _ _ _ _ R) as Ok.
   destruct (parameter_ready _ _ _ Ok) as [Init Into].
   assert (D : @Text.declare_handed N layout Mk A sc code t x (RVal v) ls k' =
               @Text.declare N layout Mk A sc t x (RVal v) ls k') by (destruct code; reflexivity).
   rewrite D. unfold declare, Text.declare. rewrite T. destruct (is_reference t).
   - split.
-    + intros n b. cbn [bind_reference]. unfold chain. rewrite (NativeCxxUnits.settled_initialize _ _ _ _ Ok). reflexivity.
+    + intros n b. cbn [bind_reference]. unfold chain. rewrite (NativeCxxUnitRules.settled_initialize _ _ _ _ Ok). reflexivity.
     + destruct (Marks.named_class (Marks.mk_classes Mk) t);
         cbn [Text.bind_present L.bind_reference]; rewrite Init; reflexivity.
   - assert (H : u = RSpan -> forall j : rv -> exec A, spanned (RVal v) j = j (RVal v)).
@@ -1453,7 +1454,7 @@ Proof.
     split.
     + intros n b.
       assert (I : into E layout u (RVal v) n b = Some (Returned b v)).
-      { rewrite NativeCxxUnits.into_value. exact (NativeCxxUnits.settled_initialize _ _ _ _ Ok n b). }
+      { rewrite NativeCxxUnitRules.into_value. exact (NativeCxxUnitRules.settled_initialize _ _ _ _ Ok n b). }
       destruct u; try (unfold chain; rewrite I; reflexivity).
       rewrite (H eq_refl). unfold chain. rewrite I. reflexivity.
     + destruct u; try (rewrite Into; reflexivity).

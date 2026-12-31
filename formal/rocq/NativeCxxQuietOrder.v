@@ -13,7 +13,7 @@
 From Stdlib Require Import String List Bool Arith ZArith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeCxxValue NativeCxxInteger
   NativeCxxPlatform NativeCxxMachine NativeCxxOperands NativeCxxSemantics NativeCxxEquations NativeCxxPermutations.
-From CppL Require NativeCxxUnits NativeCxxSingleAction NativeCxxReadOrder.
+From CppL Require NativeCxxUnits NativeCxxUnitRules NativeCxxSingleAction NativeCxxReadOrder.
 Import ListNotations.
 Local Open Scope exec_scope.
 Local Open Scope string_scope.
@@ -515,10 +515,10 @@ Proof.
   intros * Scalar Fixed Hit. exists r. intros h a. rewrite unit_shape in Hit |- *.
   cbn [act] in Hit |- *. unfold chain at 1 in Hit. unfold chain at 1. rewrite Fixed in Hit |- *. cbv beta iota in Hit |- *.
   destruct (pending_view _ _) eqn:Pending; [injection Hit as <- <-;reflexivity|].
-  destruct (NativeCxxUnits.initialize_shape refuse layout ty v)
+  destruct (NativeCxxUnitRules.initialize_shape refuse layout ty v)
     as [Init|[(p & q & j & -> & _)|[(u' & p & q & j & -> & _)|(u' & -> & _)]]]; try discriminate Scalar.
   cbn [NativeCxxUnits.settle] in Hit |- *. unfold chain in Hit |- *.
-  rewrite NativeCxxUnits.into_value,Init in Hit |- *.
+  rewrite NativeCxxUnitRules.into_value,Init in Hit |- *.
   destruct (coerce layout conversion_depth ty v); [injection Hit as <- <-; reflexivity|discriminate].
 Qed.
 
@@ -547,7 +547,7 @@ Proof.
       apply plain_parameter_role in Role as [Scalar Role]; [|discriminate].
       destruct (named_success sc env e d s q a Role Empty Read) as [-> Plain].
       destruct (pending_view _ _) eqn:Pending; [now injection Raw|].
-      destruct (NativeCxxUnits.scalar_settle_still _ _ _ _ _ _ _ _ Scalar Raw) as [->|(p & xs & Eq & _)]; [reflexivity|].
+      destruct (NativeCxxUnitRules.scalar_settle_still _ _ _ _ _ _ _ _ Scalar Raw) as [->|(p & xs & Eq & _)]; [reflexivity|].
       exfalso;exact (Plain _ Eq).
 Qed.
 
@@ -639,7 +639,7 @@ Lemma scalar_copy : forall ty v w, NativeCxxUnits.scalar_type ty = true ->
   coerce layout conversion_depth ty v = Some w -> copying v <> CopyEmptyBox.
 Proof.
   intros * Scalar Good.
-  destruct (NativeCxxUnits.scalar_coerce _ _ _ _ _ Scalar Good)
+  destruct (NativeCxxUnitRules.scalar_coerce _ _ _ _ _ Scalar Good)
     as [_ [Plain | [(xs & ->) | (k & ->)]]].
   - destruct v; discriminate.
   - destruct ty; try discriminate Scalar.
@@ -652,7 +652,7 @@ Lemma scalar_initialize : forall ty v, NativeCxxUnits.scalar_type ty = true ->
   forall d s, initialize refuse layout ty v d s = of_option (coerce layout conversion_depth ty v) d s.
 Proof.
   intros ty v Scalar.
-  destruct (NativeCxxUnits.initialize_shape refuse layout ty v)
+  destruct (NativeCxxUnitRules.initialize_shape refuse layout ty v)
     as [Init|[(p & q & j & -> & _)|[(u & p & q & j & -> & _)|(u & -> & _)]]]; try discriminate Scalar.
   exact Init.
 Qed.
@@ -669,7 +669,7 @@ Lemma scalar_read : forall ty r d s, NativeCxxUnits.scalar_type ty = true ->
   into refuse layout ty r d s = Some Undefined \/ malformed_scalar ty r s.
 Proof.
   intros ty [v|p|p] d s Scalar Plain; [| |exfalso; exact (Plain p eq_refl)].
-  - rewrite NativeCxxUnits.into_value, scalar_initialize by exact Scalar.
+  - rewrite NativeCxxUnitRules.into_value, scalar_initialize by exact Scalar.
     destruct (coerce _ _ _ _); [left;eexists|right;left]; reflexivity.
   - destruct (reading_load p d s) as [[v Load]|Bad].
     2: { right; left. destruct ty; cbn [into obtain]; unfold chain; now rewrite Bad. }
@@ -678,13 +678,13 @@ Proof.
     + cbn [into]. unfold chain. rewrite Load. destruct v; try (right;left;reflexivity); try (left;eexists;reflexivity).
       cbv beta iota. unfold chain,part. destruct (lookup (root p) (memory s)) as [c|];
         [destruct (current p c); [left;eexists|right;left]|right;left]; reflexivity.
-    + rewrite NativeCxxUnits.into_plain by exact Other. cbn [obtain]. unfold chain. rewrite Load.
+    + rewrite NativeCxxUnitRules.into_plain by exact Other. cbn [obtain]. unfold chain. rewrite Load.
       assert (Fault : copying v = CopyEmptyBox \/ owns_storage v = true -> malformed_scalar ty (RLoc p) s).
       { intros Copy. split; [exact Scalar|]. split; [exact Other|].
-        exists p,v. split; [reflexivity|]. split; [exact (proj1 (proj2 (NativeCxxUnits.load_state _ _ _ _ _ Load)))|].
+        exists p,v. split; [reflexivity|]. split; [exact (proj1 (proj2 (NativeCxxUnitRules.load_state _ _ _ _ _ Load)))|].
         split; [|exact Copy]. destruct (coerce _ _ _ _) as [w|] eqn:C; [|reflexivity].
         exfalso. destruct Copy as [Empty|Own]; [exact (scalar_copy _ _ _ Scalar C Empty)|].
-        rewrite (proj1 (NativeCxxUnits.scalar_coerce _ _ _ _ _ Scalar C)) in Own. discriminate. }
+        rewrite (proj1 (NativeCxxUnitRules.scalar_coerce _ _ _ _ _ Scalar C)) in Own. discriminate. }
       unfold copy. destruct (copying v) eqn:Copy; [|right;right;apply Fault;now left|right;left;reflexivity].
       destruct (owns_storage v) eqn:Own; [right;right;apply Fault;now right|].
       cbn [ret]. rewrite scalar_initialize by exact Scalar.
@@ -720,9 +720,9 @@ Proof.
     + left. exists (RVal v). intros. cbn [act operand_of]. unfold chain. now rewrite Fixed,Pending.
     + destruct (coerce layout conversion_depth ty v) as [w|] eqn:C.
       * left. exists (RVal w). intros. cbn [act operand_of NativeCxxUnits.settle]. unfold chain.
-        now rewrite Fixed,Pending,NativeCxxUnits.into_value,scalar_initialize,C.
+        now rewrite Fixed,Pending,NativeCxxUnitRules.into_value,scalar_initialize,C.
       * right. intros d s. cbn [act operand_of NativeCxxUnits.settle]. unfold chain.
-        now rewrite Fixed,Pending,NativeCxxUnits.into_value,scalar_initialize,C.
+        now rewrite Fixed,Pending,NativeCxxUnitRules.into_value,scalar_initialize,C.
 Qed.
 
 Lemma clean_name : forall sc env e d s, role_of e = Name ->

@@ -5,6 +5,7 @@ From CppL Require Import Syntax Semantics Typing Normalize NativeTypeAdmission N
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelLogic NativeKernelTypes
   NativeKernelInterface NativeKernelTerms NativeKernelDescriptions NativeKernelSubstitution NativeKernelContext
   NativeKernelPrimitiveTypes NativeKernelSizes NativeKernelNormalizationSubstitute.
+From CppL Require NativeCxxUnitRules.
 From CppL Require NativeKernelPrimitiveMoves NativeCxxOperands NativeCxxPlatform.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -435,7 +436,7 @@ Ltac normalization_units :=
   [ normalization_unit | normalization_read | normalization_read | intros j L; cbv beta iota ];
   lazymatch goal with
   | |- wp (kernel _ _ _) _ _ _ =>
-      eapply NativeCxxUnits.wp_same; [intros d; apply primitive_entry_source | ]
+      eapply NativeCxxUnitRules.wp_same; [intros d; apply primitive_entry_source | ]
   | _ => idtac
   end;
   eapply wp_primitive_entry;

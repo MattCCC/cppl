@@ -10,6 +10,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeUnrBufferBindings NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferExpressions
   NativeUnrBufferControl NativeUnrBufferStatements NativeUnrBufferDirect NativeUnrBufferDestinations
   NativeUnrBufferUpdateExpr NativeUnrBufferUpdateLocals.
+From CppL Require NativeCxxUnitRules.
 From CppL Require NativeUnrArgumentPositions NativeUnrRun NativeUnrLibrary NativeUnrSource.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -76,7 +77,7 @@ Lemma key_converted : forall layout n v w,
   coerce layout n (RClass C_TypedTerm) v = Some w -> non_index w = true.
 Proof.
   intros layout [|n] v w Conv;[discriminate|].
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Conv 0) as Fixed.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Conv 0) as Fixed.
   destruct w;try reflexivity;discriminate Fixed.
 Qed.
 

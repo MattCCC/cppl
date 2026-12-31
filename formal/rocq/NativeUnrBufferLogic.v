@@ -28,7 +28,7 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxInteger NativeCxxPlatform
   NativeCxxMachine NativeCxxSemantics NativeCxxLogic NativeCxxHeap NativeCxxHeapLogic NativeUnrTarget
   NativeUnrBufferMachine NativeUnrBufferLibrary.
-From CppL Require NativeCxxUnits.
+From CppL Require NativeCxxUnits NativeCxxUnitRules.
 Import ListNotations.
 Local Open Scope list_scope.
 
@@ -333,7 +333,7 @@ Qed.
 (* The types of which every value a conversion gives is settled: the value has
    the outermost constructor of its type, so it is neither moved from nor a
    std::unique_ptr that owns a node, and converting it again changes nothing
-   (NativeCxxUnits.coerce_fixed). Four types are not such. An integer: an
+   (NativeCxxUnitRules.coerce_fixed). Four types are not such. An integer: an
    uninitialized one converts to itself. A std::unique_ptr: it may own a node.
    The type of any value: every value converts to itself. A std::span is no
    element. The element types of the kernel's buffers are classes. *)
@@ -342,7 +342,7 @@ Definition elemental (t : rty) : bool :=
 Lemma coerce_shape : forall f t v w, elemental t = true -> coerce L (S f) t v = Some w ->
   proper w = true /\ node_of w = None.
 Proof.
-  intros f t v w El H. destruct t; try discriminate El; destruct v; NativeCxxUnits.coerce_cases H.
+  intros f t v w El H. destruct t; try discriminate El; destruct v; NativeCxxUnitRules.coerce_cases H.
   all: cbn [has_type] in *; try discriminate.
   all: repeat match goal with
        | Hx : match ?x with _ => _ end = true |- _ => is_var x; destruct x; cbv beta iota in Hx; try discriminate Hx
@@ -354,8 +354,8 @@ Lemma coerce_elemental : forall t v w, elemental t = true -> coerce L conversion
   settled L t w.
 Proof.
   intros t v w El H. split; [intros ->; discriminate El|]. split; [exact (coerce_shape _ t v w El H)|].
-  pose proof (NativeCxxUnits.coerce_not_braced L _ t v w H) as Nb.
-  pose proof (NativeCxxUnits.coerce_fixed L _ t v w H 11) as Fx.
+  pose proof (NativeCxxUnitRules.coerce_not_braced L _ t v w H) as Nb.
+  pose proof (NativeCxxUnitRules.coerce_fixed L _ t v w H 11) as Fx.
   destruct w; try exact Fx. exfalso. exact (Nb _ eq_refl).
 Qed.
 (* So what a successful initialization of an element of such a type returns is
@@ -364,7 +364,7 @@ Qed.
 Theorem initialize_elemental : forall E t v d s s' w, elemental t = true ->
   NativeCxxMachine.initialize E L t v d s = Some (Returned s' w) -> settled L t w.
 Proof.
-  intros E t v d s s' w El H. destruct (NativeCxxUnits.initialize_settled E L t v d s s' w H) as [_ Fx].
+  intros E t v d s s' w El H. destruct (NativeCxxUnitRules.initialize_settled E L t v d s s' w H) as [_ Fx].
   exact (coerce_elemental t w w El Fx).
 Qed.
 

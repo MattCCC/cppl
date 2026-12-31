@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrBufferDefinitions NativeUnrBufferCountOrigin NativeUnrBufferOrigins
   NativeUnrBufferOperandOrigin NativeUnrBufferGeneration NativeUnrBufferRecovery
   NativeUnrBufferFirst NativeUnrBufferFactSubject.
-From CppL Require NativeCxxUnits NativeKernelDefine NativeUnrContexts NativeUnrBufferFields
+From CppL Require NativeCxxUnits NativeCxxUnitRules NativeKernelDefine NativeUnrContexts NativeUnrBufferFields
   NativeUnrBufferActive.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -33,7 +33,7 @@ Lemma non_scalar : forall layout n t v w,
   match t with RClass _ | RPair _ _ | RVec _ | ROpt _ | RExp _ _ => False | _ => True end.
 Proof.
   intros layout [|n] t v w Co S; [discriminate|].
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Co 0) as One.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Co 0) as One.
   destruct t; try exact I; destruct w; try discriminate S; discriminate One.
 Qed.
 

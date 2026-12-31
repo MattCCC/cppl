@@ -9,6 +9,7 @@ From CppL Require Import IntFacts FloatFacts NativeExecution NativeCxxValue Nati
   NativeKernelVariableClock NativeCxxTimedArguments NativeKernelVariableTiming NativeKernelCompletedOrder NativeKernelDepth
   NativeCxxFrames NativeKernelBoxes NativeKernelObserverTruth NativeKernelObserverBox NativeKernelObserverPlaces NativeKernelObserverOrder NativeKernelCallCoverage
   NativeKernelArithmeticReads NativeKernelGuardReads NativeKernelInterface NativeKernelIndexedRead NativeKernelGuardOrder NativeKernelOrderScope NativeKernelIndexedSites NativeKernelNonMapIndex NativeKernelNonMapOrder NativeKernelSubscriptInventory NativeKernelIndexBindings NativeKernelConditionalReturn NativeKernelRemainingShapes NativeKernelMoveReadOnly NativeKernelMovedPartition NativeKernelFloatLiteralClock NativeKernelConstantTiming NativeKernelExtendedTiming NativeKernelConstantSites NativeKernelExtendedPartition NativeKernelFactorySupply NativeKernelFactorySchedules NativeKernelFactoryLeaves NativeKernelFactoryOutcomes NativeKernelFloatFactoryTypes NativeKernelFloatFactoryCheck NativeKernelFloatFactoryNames NativeKernelFloatFactoryLeaves NativeKernelFloatFactoryTree NativeKernelValues NativeKernelTrees NativeKernelTypes NativeKernelFactSteps.
+From CppL Require NativeCxxUnitRules.
 From CppL Require Import NativeKernelFloatFactoryStrategy NativeKernelFactoryRoutes NativeKernelFloatFactoryResults NativeKernelIntegerFactoryParts NativeKernelPremiseHeap NativeKernelPremisePlaces NativeKernelPredicateLiteral.
 From CppL Require Import NativeKernelQuantifierPartition NativeKernelQuantifierSites NativeKernelPropositions NativeKernelSubstitution NativeKernelConnectiveConstructors NativeKernelFactoryTypeCalls NativeKernelBoxedField NativeKernelSpendingOrders NativeKernelCleanActions NativeKernelCleanInterleave NativeKernelTwoEvaluations NativeKernelRecursiveExits NativeKernelRowOwners.
 From CppL Require Import CheckedSubstitution.
@@ -124,7 +125,7 @@ Proof.
       * intros n Le. apply (wp_now _ _ (State M n) (RVal (V_fmt F))); [|exact (conj eq_refl (conj (le_n _) eq_refl))].
         intros d. cbn [value_unit NativeCxxUnits.unit_of act]. unfold chain at 1. rewrite Field.
         cbv beta iota zeta delta [NativeCxxUnits.settle into chain obtain load memory]. now rewrite Format.
-      * constructor; [|constructor]. intros n Le. apply NativeCxxUnits.wp_unit_reference.
+      * constructor; [|constructor]. intros n Le. apply NativeCxxUnitRules.wp_unit_reference.
         exact (int_method_read E sc env M second_type q w (sign_number s) j Read Get B n Le).
   - reflexivity.
   - intros m rs Le Values. inversion Values; subst. match goal with

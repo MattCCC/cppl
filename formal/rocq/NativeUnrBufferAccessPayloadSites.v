@@ -14,6 +14,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrBufferGeneration NativeUnrBufferRecovery NativeUnrBufferRepairShape
   NativeUnrBufferDamage NativeUnrBufferExchangeRoots
   NativeUnrBufferAccessPayload.
+From CppL Require NativeCxxUnitRules.
 From CppL Require NativeUnrBufferFactPath NativeUnrRun NativeUnrSource NativeUnrLibrary NativeUnrBufferSelected NativeUnrBufferWholeUses.
 Module L := NativeUnrLibrary.
 Module Text := NativeUnrSource.
@@ -143,8 +144,8 @@ Lemma integer_field : forall layout n k x y,
   coerce layout n (RInt k) x = Some y -> payload y.
 Proof.
   intros layout [|n] k x y Convert; [discriminate Convert|].
-  pose proof (NativeCxxUnits.coerce_fixed _ _ _ _ _ Convert 0) as Test.
-  pose proof (NativeCxxUnits.coerce_not_braced _ _ _ _ _ Convert) as No.
+  pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ Convert 0) as Test.
+  pose proof (NativeCxxUnitRules.coerce_not_braced _ _ _ _ _ Convert) as No.
   destruct y; try discriminate Test; try solve [exfalso; eapply No; reflexivity].
   all: intros [|st tail] w Read; [now injection Read as <-|destruct st; discriminate Read].
 Qed.

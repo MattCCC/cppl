@@ -8,7 +8,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxSyntax NativeCxxParser 
   NativeKernelObjects NativeKernelEncoding NativeKernelValues NativeKernelTrees NativeKernelProgram NativeKernelInterface
   NativeKernelLogic NativeKernelBoxes NativeKernelFactSteps
   NativeKernelCallSites NativeUnrTarget NativeUnrMachine NativeUnrPlatforms NativeUnrRealize NativeUnrProgram NativeUnrRun.
-From CppL Require NativeCxxUnits NativeCxxOrderBridge NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeCxxUnits NativeCxxUnitRules NativeCxxOrderBridge NativeUnrLibrary NativeUnrSource.
 From CppL Require NativeCxxSimpleCalls NativeUnrMarks.
 Module U := NativeCxxUnits.
 Module L := NativeUnrLibrary.
@@ -48,9 +48,9 @@ Lemma reads_prop : forall E M n q P (Q : state -> rv -> Prop) (X : state -> exce
   wp (U.settle E kernel_layout (U.ByValue (RClass C_Proposition)) (RLoc q)) Q X (State M n).
 Proof.
   intros * Get Fit Done Fail.
-  assert (St : U.settled kernel_layout (RClass C_Proposition) (enc_of_prop P)).
+  assert (St : NativeCxxUnitRules.settled kernel_layout (RClass C_Proposition) (enc_of_prop P)).
   { split; [intros xs; discriminate | reflexivity]. }
-  pose proof (U.wp_unit_read E kernel_layout (RClass C_Proposition) q (enc_of_prop P) M M Name [] Q X n
+  pose proof (NativeCxxUnitRules.wp_unit_read E kernel_layout (RClass C_Proposition) q (enc_of_prop P) M M Name [] Q X n
     ltac:(discriminate) eq_refl Get eq_refl (statement_copies P Fit) St Done Fail) as Read.
   cbn [U.unit_of act] in Read.
   exact Read.
