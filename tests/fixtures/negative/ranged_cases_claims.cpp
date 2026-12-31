@@ -57,6 +57,26 @@ verified int bounded_share_inside(int value, int low, int high)
     return share_inside(value, low, high);
 }
 
+// The greater product reaches 30000.
+verified int scaled_share(int value, int low, int high, int a)
+    expects (a >= 0 && a <= 100)
+    ensures ((value >= low && value < high ==> result == 3 * a * a) &&
+             (value < low || value >= high ==> result == 2 * a * a))
+{
+    if (value >= low && value < high) {
+        return 3 * a * a;
+    }
+    return 2 * a * a;
+}
+
+verified int scaled_share_below(int value, int low, int high, int a)
+    expects (a >= 0 && a <= 100)
+    ensures (result >= 0 && result <= 29999)
+{
+    return scaled_share(value, low, high, a);
+}
+
 int main() {
-    return static_cast<int>(named_band_with_gap(5u) + three_bands(5u)) + bounded_share_inside(1, 0, 2) - 12;
+    return static_cast<int>(named_band_with_gap(5u) + three_bands(5u)) + bounded_share_inside(1, 0, 2) +
+           scaled_share_below(1, 0, 2, 0) - 12;
 }

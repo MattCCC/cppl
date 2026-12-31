@@ -4,7 +4,8 @@
 #
 # `ranged_cases_claims` holds the twins of `fixtures/ranged_cases.cpp` (driven by
 # `e2e/ranged_cases.sh`): ranges with a gap nothing is stated of, a bound below
-# the last range's value, and a premise of which only one outcome is stated.
+# the last range's value, a premise of which only one outcome is stated, and a
+# bound below the greater of two products the cases state.
 # Each is refused where its claim fails, in each standard, and nothing else is.
 set -euo pipefail
 
@@ -37,14 +38,15 @@ for standard in c++17 c++20 c++23 c++26; do
     for refused in \
         "$name.cpp:21:12: error \[[a-z-]*\]: verified function 'named_band_with_gap' does not satisfy its contract" \
         "$name.cpp:41:12: error \[[a-z-]*\]: verified function 'three_bands' does not satisfy its contract" \
-        "$name.cpp:57:12: error \[[a-z-]*\]: verified function 'bounded_share_inside' does not satisfy its contract"; do
+        "$name.cpp:57:12: error \[[a-z-]*\]: verified function 'bounded_share_inside' does not satisfy its contract" \
+        "$name.cpp:76:12: error \[[a-z-]*\]: return path 'scaled_share_below path 1' does not satisfy its contract"; do
         if ! grep -q -- "$refused" "$run/$name.log"; then
             echo "$name did not fail in $standard for the stated reason: $refused" >&2
             cat "$run/$name.log" >&2
             exit 1
         fi
     done
-    if [ "$(grep -c 'error \[' "$run/$name.log")" -ne 3 ]; then
+    if [ "$(grep -c 'error \[' "$run/$name.log")" -ne 4 ]; then
         echo "$name was refused in $standard for more reasons than its cases state" >&2
         cat "$run/$name.log" >&2
         exit 1

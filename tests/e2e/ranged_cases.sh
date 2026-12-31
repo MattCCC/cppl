@@ -25,9 +25,9 @@ for standard in c++17 c++20 c++23 c++26; do
     "$CPPL" "-std=$standard" "$FIXTURES/ranged_cases.cpp" -o "$run/program" \
         --cppl-trust-report "--cppl-emit-projection=$run/runtime.cpp" > "$run/report"
     # SPEC: VERIFIED-008, CASE-015
-    expect '^Function contracts proven: +7$'
+    expect '^Function contracts proven: +9$'
     expect '^  partial correctness only: +0$'
-    expect '^  assumption-free: +7$'
+    expect '^  assumption-free: +9$'
     expect '^Unresolved obligations: +0$'
     expect '^Trusted solvers: +0$'
     expect '^Trusted external axioms: +0$'

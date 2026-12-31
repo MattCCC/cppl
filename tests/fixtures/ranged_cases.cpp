@@ -78,6 +78,27 @@ verified int bounded_share(int value, int low, int high)
     return share(value, low, high);
 }
 
+// Connected premises whose cases state products: a bound on them needs each
+// case supposed as a premise of its own, once each part is decided, since
+// arithmetic alone does not bound a product it meets inside a conclusion.
+verified int scaled_share(int value, int low, int high, int a)
+    expects (a >= 0 && a <= 100)
+    ensures ((value >= low && value < high ==> result == 3 * a * a) &&
+             (value < low || value >= high ==> result == 2 * a * a))
+{
+    if (value >= low && value < high) {
+        return 3 * a * a;
+    }
+    return 2 * a * a;
+}
+
+verified int bounded_scaled_share(int value, int low, int high, int a)
+    expects (a >= 0 && a <= 100)
+    ensures (result >= 0 && result <= 30000)
+{
+    return scaled_share(value, low, high, a);
+}
+
 int main() {
     if (named_band(0u) != 1u || named_band(99u) != 1u || named_band(100u) != 2u || named_band(1999u) != 3u ||
         named_band(8999u) != 4u || named_band(4294967295u) != 5u) {
@@ -93,6 +114,10 @@ int main() {
     if (bounded_share(5, 5, 6) != 10 || bounded_share(6, 5, 6) != 2 || bounded_share(4, 5, 6) != 2 ||
         bounded_share(5, 6, 5) != 2) {
         return 4;
+    }
+    if (bounded_scaled_share(5, 5, 6, 100) != 30000 || bounded_scaled_share(6, 5, 6, 100) != 20000 ||
+        bounded_scaled_share(5, 5, 6, 0) != 0) {
+        return 5;
     }
     return 0;
 }
