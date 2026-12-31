@@ -3,6 +3,8 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.element
   NativeUnrBoxProjection.table_entry
   NativeUnrBoxProjection.nested
+  NativeUnrBoxProjection.physical
+  NativeUnrBoxProjection.copy_then_assign
   NativeUnrBoxProjection.after_conversion.
 Print Assumptions NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.retirement
