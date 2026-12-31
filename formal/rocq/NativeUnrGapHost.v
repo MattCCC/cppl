@@ -10,35 +10,22 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeKernelReachedTokens NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrHost
   NativeUnrContexts NativeUnrInPlace NativeUnrInPlaceGap NativeUnrInPlaceHost
   NativeUnrRevisionHistory NativeUnrCallerHistory.
-From CppL Require NativeUnrCalls NativeCxxHeapLogic NativeKernelTokens NativeUnrProgress NativeUnrClosed NativeUnrAdequacy.
+From CppL Require NativeCxxHeapLogic NativeKernelTokens NativeUnrClosed NativeUnrAdequacy.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-(* The exact result of a terminating invocation for this sequence of
-   choices, using determinism of source_host only after fixing it. *)
+(* The exact result of a terminating invocation. *)
 Lemma observed_result : forall i es o depth reply, observed i es o ->
   kernel (choosing_as (NativeUnrTarget.environment i)) (symbol i) (arguments i)
     depth (store_at i) = Some reply ->
   (match reply with Returned _ _ | Raised _ _ => True | _ => False end) ->
   o = reply.
 Proof.
-  intros i es o depth reply (s & u & Start & Args & Walk & Exit) Eval Good.
-  destruct (NativeUnrClosed.beginnings _ _ Start) as (j & sigma & -> & _).
-  change (Some j = Some i) in Args. injection Args as ->.
-  assert (Steps : comes (NativeUnrTarget.environment i) kernel_enter kernel_open
-      (launched i (symbol i)) (Stopped reply)).
-  { pose proof (call_runs _ _ _ _ _ _ Eval) as Run.
-    destruct reply; try contradiction Good; [exact Run|exact (leads_comes _ _ _ _ _ _ Run)]. }
-  destruct (leads_drawn _ _ _ _ _ _ Steps sigma 0) as (trace & Draw & _).
-  assert (D : NativeUnrClosed.drawn_to i sigma trace reply).
-  { unfold NativeUnrClosed.drawn_to. rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened. exact Draw. }
-  destruct (NativeUnrClosed.follows source_host NativeUnrClosed.moves_once NativeUnrClosed.exits_last
-    (fun _ z => z = reply) _ _ _ reply (NativeUnrClosed.whole_path _ _ _ _ D) eq_refl
-    (NativeUnrClosed.whole_defined _ _ _ _ D ltac:(intros ->; contradiction)) eq_refl)
-    as (inv & W & lt & rank & _ & Init & Each).
-  pose proof (proj2 (NativeUnrProgress.preserve _ _ _ _ _ _ Each _ _ _ Walk [] Init)) as At.
-  specialize (Each _ _ At). rewrite Exit in Each. exact (proj2 Each).
+  intros i es o depth reply Obs Eval Good.
+  destruct (observed_steps _ _ _ Obs) as (_ & fs & _ & Run).
+  pose proof (call_runs _ _ _ _ _ _ Eval) as All.
+  destruct reply; try contradiction Good; exact (proj1 (leads_ends _ _ _ _ _ _ All _ _ Run)).
 Qed.
 
 Definition gap_cell E low depth s p f ds r arg d N :=

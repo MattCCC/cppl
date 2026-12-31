@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrLocation NativeUnrRevisionHistory NativeUnrMemberHistory NativeUnrLentPublication
   NativeUnrPublicationHistory NativeUnrRepeatedPublication NativeUnrObservedPublication
   NativeUnrNestedHistory NativeUnrStaleAcceptance.
-From CppL Require NativeUnrInPlace NativeUnrInPlaceCalls NativeKernelTokens ContextAdmission NativeUnrContextPlace.
+From CppL Require NativeUnrClosed NativeUnrCalls NativeUnrInPlace NativeUnrInPlaceCalls NativeKernelTokens ContextAdmission NativeUnrContextPlace.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -20,6 +20,25 @@ Definition observed i es o :=
   exists s u, start source_host source_octets (symbol i) s /\
     observe_arguments source_host s = Some i /\
     NativeUnrTarget.path source_host s es u /\ observe_exit source_host u = Some o.
+
+(* Invert a whole path without choosing new operand orders. *)
+Lemma observed_steps : forall i es o, observed i es o ->
+  owed i /\ exists fs, es = Action Control :: fs /\
+    runs (NativeUnrTarget.environment i) kernel_enter kernel_open
+      (launched i (symbol i)) fs (Stopped o).
+Proof.
+  intros i es o (s & u & Start & Args & Walk & Exit).
+  destruct (NativeUnrClosed.beginnings _ _ Start) as (j & sigma & -> & _ & O & _).
+  change (Some j = Some i) in Args. injection Args as ->.
+  split; [exact O|]. inversion Walk as [|w t z e fs Move Tail]; subst; [discriminate Exit|].
+  destruct Move as [-> ->]. exists fs. split; [reflexivity|].
+  rewrite <- NativeUnrCalls.same_entered, <- NativeUnrCalls.same_opened.
+  clear Walk. revert Tail. generalize 0%nat, (launched i (symbol i)).
+  induction fs as [|a fs IH]; intros n x Tail.
+  - inversion Tail; subst. destruct x; try discriminate Exit. injection Exit as ->. constructor.
+  - inversion Tail as [|w t z e rest Move More]; subst.
+    destruct Move as (y & Step & ->). eapply Next; [exact Step|exact (IH _ _ More)].
+Qed.
 
 Definition back x g f (o : outcome state rv) :=
   let s := store_before x in let p := reached_by x g in let v := under f (context_before x) in
