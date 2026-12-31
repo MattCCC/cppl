@@ -12,7 +12,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrFreshHost NativeUnrIntegrated.
 From CppL Require NativeUnrIntegratedOrder NativeUnrRun NativeUnrMarks NativeUnrBufferActive NativeUnrBufferStack
   NativeUnrPublicationReturn NativeUnrSpecialReturn NativeUnrSpecialRecovery NativeUnrSpecialGoals.
-From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes.
+From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinitionParameter.
 From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAcceptanceStorage
   NativeUnrTableLogic NativeUnrTableTree NativeUnrTableMachine NativeKernelCapabilityMembers.
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
@@ -400,6 +400,8 @@ Theorem defined_context : forall n past extra x s es u t,
   NativeUnrFreshHost.history n past ->
   start G source_octets define_point s -> observe_arguments G s = Some (Define x) ->
   NativeUnrTarget.path G s es u -> observe_exit G u = Some (Returned t success) ->
+  NativeUnrDefinitionParameter.delivered (NativeObligations.host x) (bare (store_before (imported x prior)))
+    (context_place x) (context_before x) (definition_argument x) (given_definition x) /\
   extends_well (imported x prior) (Some (Returned t success)) /\
   NativeUnrFreshHost.history (next t) (exit_context x t ++ incoming (store_before x) extra ++ past) /\
   exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
@@ -433,8 +435,12 @@ Proof.
   destruct (define_storage n past extra x s es u _ t History Start Args Run Exit eq_refl)
     as (_ & Result & Advanced & Success).
   destruct (Success eq_refl) as (d & token & D & Read & Fresh & Earlier).
-  destruct (exit_blocks prior define_point _ _ _ t (Normal success) Start Run Exit)
-    as (fs & E & sigma & own & h & Eq & Before & Names & State & Low & _).
+  destruct (caller_exit prior define_point _ _ _ _ Start Run Exit)
+    as (i & Entry & _ & y & [r|e] & End & fs & E & sigma & own & h & Eq & Before &
+        Names & State & Low & _ & Delivery & _); [|discriminate End].
+  injection End as <- <-. change (observe_arguments G s = Some i) in Entry.
+  rewrite Args in Entry. injection Entry as <-.
+  split; [exact (Delivery (bare (store_before (imported x prior))) eq_refl (numbered_none _ _ _ _ _))|].
   split; [exact Result|]. split; [exact Advanced|]. exists fs,E,sigma,own,h.
   split; [exact Eq|]. split; [exact Before|]. split; [exact Names|].
   split; [exact State|]. split; [exact Low|]. exists d,token.

@@ -331,6 +331,8 @@ Proof.
       At Slot Stand Pl (Children _ _ Path)).
 Qed.
 
+From CppL Require NativeUnrDefinitionParameter.
+
 Definition inputs i h :=
   match i with
   | NativeUnrTarget.Check c _ =>
@@ -339,7 +341,7 @@ Definition inputs i h :=
   | NativeUnrTarget.CheckGap c _ =>
       readable (open_machine c) h (open_goal_argument c) (enc_any_prop (open_goal c)) /\
       readable (open_machine c) h (open_evidence_argument c) (enc_any_evid (open_evidence c))
-  | _ => True
+  | _ => NativeUnrDefinitionParameter.on_entry i
   end.
 
 Theorem from_image : forall i h, numbered h -> NativeUnrTarget.represented i ->
@@ -348,7 +350,9 @@ Theorem from_image : forall i h, numbered h -> NativeUnrTarget.represented i ->
   | NativeUnrTarget.CheckGap c im => open_caller c im (client h) = true
   | _ => True end -> inputs i h.
 Proof.
-  intros [c im|x|c im|x] h Nu Represented Image; [|exact I| |exact I].
+  intros [c im|x|c im|x] h Nu Represented Image.
+  2: exact (NativeUnrDefinitionParameter.from_caller (NativeUnrTarget.Define x) Represented).
+  3: exact (NativeUnrDefinitionParameter.from_caller (NativeUnrTarget.DefineGap x) Represented).
   - destruct (caller_supplied c im (proj1 Represented)) as (_ & _ & _ & _ & _ & _ & Goal & Proof & _).
     apply lies_representable, prop_fits' in Goal.
     apply lies_representable, evidence_fits in Proof.

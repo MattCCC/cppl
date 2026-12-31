@@ -1,4 +1,4 @@
-From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrPublishedHeap.
+From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinitionParameter NativeUnrPublishedHeap.
 Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.element
   NativeUnrBoxProjection.table_entry
@@ -7,6 +7,11 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.copy_then_assign
   NativeUnrBoxProjection.at_exit
   NativeUnrBoxProjection.after_conversion
+  NativeUnrDefinitionParameter.live
+  NativeUnrDefinitionParameter.inline_argument
+  NativeUnrDefinitionParameter.by_value
+  NativeUnrDefinitionParameter.open_entry
+  NativeUnrDefinitionParameter.from_caller
   NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.retirement
   NativeUnrPublishedHeap.member_back
