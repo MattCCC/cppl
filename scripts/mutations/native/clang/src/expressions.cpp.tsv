@@ -17,7 +17,7 @@ base-branch-projection	clang/src/expressions.cpp	while (const auto base = upcast
 base-field-selected	clang/src/expressions.cpp	record ? position == i : components[i].name == name	record ? position == 0 && i == 0 : components[i].name == name	^e2e_base_conversion$
 base-prefix-member-access	clang/src/expressions.cpp	while (const auto base = upcast_operand(object))	while (const auto base = std::optional<CXCursor>{})	^e2e_base_conversion$
 base-prefix-reference-cast	clang/src/expressions.cpp	            if (kind != CXCursor_CXXFunctionalCastExpr && upcast_operand(*operand).has_value()) {	            if (kind != CXCursor_CXXFunctionalCastExpr && false) {	^e2e_base_conversion$
-object-reference-read-whole	clang/src/expressions.cpp	return build_expression(bound->named, signature, locals, depth + 1);	(void)bound;	^e2e_object_references$
+object-reference-read-whole	clang/src/expressions.cpp	return build_expression(bound->named, signature, locals, depth + 1);	(void)bound;	^(e2e|negative)_object_references$
 complement-all-ones	clang/src/expressions.cpp	static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 1u)};	static_cast<std::int64_t>((std::uint64_t{1} << type.width) - 2u)};	^(e2e_bit_operations|e2e_bit_operations_adversarial|negative_bit_operations|negative_bit_operations_adversarial|e2e_safety_subset)$
 unsafe-callee-call-sequenced	clang/src/expressions.cpp	if (auto refused = sequenced_call ? std::nullopt : unsafe_call_refusal(signature, locals, referenced)) {	if (auto refused = std::optional<std::string>{}) {	^negative_unsafe_callees$
 braced-scalar-zero	clang/src/expressions.cpp	            zero.node = IntLiteral{0};	            zero.node = IntLiteral{1};	^negative_braced_values$

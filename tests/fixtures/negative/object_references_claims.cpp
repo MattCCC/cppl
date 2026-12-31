@@ -176,6 +176,16 @@ verified unsigned out_of_order_pointee(Ordered* p)
     return pair.a;
 }
 
+// A parameter the body never writes, read whole through a reference to it, is
+// the object as passed, not another member of it.
+verified unsigned other_member(Pair pair)
+    ensures (result == pair.b)
+{
+    const Pair& same = pair;
+    Pair copy = same;
+    return copy.a;
+}
+
 int main() {
     std::printf("%u\n", stale_object(2u));
     return 0;

@@ -98,7 +98,8 @@ for standard in c++17 c++20 c++23 c++26; do
         "$(unmet Meter::reset 142 147)" \
         "claims\\.cpp:158:5: $owed" \
         "claims\\.cpp:166:20: $owed" \
-        "claims\\.cpp:175:5: $owed"
+        "claims\\.cpp:175:5: $owed" \
+        "$(unmet other_member 181 186)"
 
     refuse object_references_refused "$standard" \
         "$(unstated chosen 24:19 "$unbound")" \

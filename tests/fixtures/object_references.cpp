@@ -87,6 +87,16 @@ verified unsigned own_parameter(Outer outer, unsigned v)
     return outer.right.b;
 }
 
+// One the body never writes is read whole, through the reference, as it was
+// passed.
+verified unsigned unwritten_parameter(Pair pair)
+    ensures (result == pair.a)
+{
+    const Pair& same = pair;
+    Pair copy = same;
+    return copy.a;
+}
+
 // A reference to a reference's object, and one to a member of it.
 verified unsigned chained(unsigned v)
     ensures (result == v)
@@ -343,6 +353,6 @@ int main() {
     Meter meter{1u, {2u, 3u}};
     meter.reset(27u);
     std::printf("%u %u %u %u %u\n", meter.level(), meter.held.a, meter.held.b, guarded(28u), refined(29u));
-    std::printf("%u\n", constructed(31u));
+    std::printf("%u %u\n", constructed(31u), unwritten_parameter(Pair{32u, 2u}));
     return 0;
 }
