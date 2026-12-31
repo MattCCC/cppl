@@ -129,4 +129,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.advance_insert
   NativeUnrTableBuilderReturns.ranges_unwritten
   NativeUnrTableBuilderReturns.no_saved_ranges
-  NativeUnrTableBuilderReturns.lift_origin.
+  NativeUnrTableBuilderReturns.lift_origin
+  NativeUnrTableBuilderReturns.range_linked_at
+  NativeUnrTableBuilderReturns.range_return_in_run
+  NativeUnrTableBuilderReturns.advance_equal.
