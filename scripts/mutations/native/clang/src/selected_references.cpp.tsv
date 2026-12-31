@@ -1,1 +1,1 @@
-object-reference-fixed	clang/src/selected_references.cpp	fixed.fixes_indices = true;	fixed.fixes_indices = false;	^(e2e|negative)_object_references$
+object-reference-fixed	clang/src/selected_references.cpp	fixed.fixes_indices = true;	fixed.fixes_indices = false;	^((e2e|negative)_object_references|negative_selected_references|negative_refined_references|negative_range_elements)$

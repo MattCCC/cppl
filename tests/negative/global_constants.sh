@@ -100,6 +100,20 @@ enum { kCount = 7 };
 verified unsigned count() ensures (result == 8u) { return kCount; }
 CPP
 
+# A constant an enumerator initializes holds that enumerator's value as one a
+# literal initializes holds the literal: a false claim about it is reported at
+# the value the function returns, not at the constant.
+refuse false_claim_about_a_constant_named_by_an_enumerator \
+    "false_claim_about_a_constant_named_by_an_enumerator.cpp:6:12: error [proof-failure]: verified function 'named' does not satisfy its contract" <<'CPP'
+enum Colour : unsigned { Red, Green, Blue };
+const unsigned blue = Blue;
+verified unsigned named()
+    ensures (result == 1u)
+{
+    return blue;
+}
+CPP
+
 # SPEC: EDGECASE-015
 # An unscoped enumeration's object holds any value of its underlying type, not
 # only its enumerators.
