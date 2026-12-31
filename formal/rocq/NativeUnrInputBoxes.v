@@ -10,7 +10,9 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
 From CppL Require Import NativeCxxRepresentation NativeKernelRepresentation NativeObligations
   NativeKernelOpenCoverage NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSoundness.
 From CppL Require NativeUnrMachine NativeUnrSpecialBoxAccess NativeUnrBoxProjection NativeUnrTarget
-  NativeKernelObjectMatch NativeKernelLentPlaces NativeCxxTokens NativeKernelOpenDefinition NativeKernelValues.
+  NativeKernelObjectMatch NativeKernelLentPlaces NativeCxxTokens NativeKernelOpenDefinition NativeKernelValues
+  NativeUnrSpecialCapability NativeUnrSpecialBoxFactory NativeUnrSpecialBox NativeUnrSpecialEnd
+  NativeUnrSource NativeUnrRealize NativeUnrRun.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -18,21 +20,24 @@ Local Open Scope list_scope.
 (* A null unique_ptr is a defined failure on copy. An uninitialized
    cell would fault instead. The rule has to hold beneath *every* Box,
    including siblings after the first missing child. *)
-Definition copyable v := copying v <> CopyMoved /\
+Definition copyable v := copying v <> CopyMoved /\ movable v = true /\
   forall route o, path_get route v = Some (enc_box o) -> copying (enc_box o) <> CopyMoved.
 
-Local Lemma through : forall v, copying v <> CopyMoved ->
+Local Lemma through : forall v, copying v <> CopyMoved -> movable v = true ->
   (forall st x, step_get st v = Some x -> copyable x) -> copyable v.
 Proof.
-  intros v Ok Children. split; [exact Ok|]. intros [|st route] o Read.
+  intros v Ok Move Children. split; [exact Ok|]. split; [exact Move|]. intros [|st route] o Read.
   - now injection Read as <-.
   - cbn [path_get] in Read. destruct (step_get st v) as [x|] eqn:Step; [|discriminate].
-    exact (proj2 (Children _ _ Step) _ _ Read).
+    exact (proj2 (proj2 (Children _ _ Step)) _ _ Read).
 Qed.
 
 Local Lemma in_place : forall v, inline v -> copying v = CopyOk -> copyable v.
 Proof.
-  intros v Self Ok. split; [congruence|]. intros route o Path.
+  intros v Self Ok. split; [congruence|]. split.
+  { exact (NativeUnrSpecialCapability.copy_movable _ _ _ _ _
+      (stands_lies _ _ _ _ _ (inline_stands _ Self eq [])) Ok). }
+  intros route o Path.
   set (base := State [] 0).
   set (h := HStore base base base 0 0).
   destruct (NativeUnrBoxProjection.nested eq (pushed v h) o [] route v v [] (newest h)
@@ -48,6 +53,8 @@ Proof.
     induction fs as [|[f x] fs IH]; [discriminate|].
     inversion Ready as [|? ? [One _] Rest]; subst. cbn [copying_fields].
     destruct (copying x); [apply IH; exact Rest|discriminate|contradiction One; reflexivity].
+  - cbn [movable]. apply forallb_forall. intros x I.
+    exact (proj1 (proj2 (proj1 (Forall_forall _ _) Ready _ (in_map snd _ x I)))).
   - intros [f| | | | | | |] x Step; try discriminate Step.
     apply (proj1 (Forall_forall _ _) Ready x).
     exact (in_map snd _ (f,x) (NativeCxxTokens.field_get_in _ _ _ Step)).
@@ -58,12 +65,13 @@ Proof.
   intros v Obj Valid. apply fields_copyable. constructor; [|constructor]. cbn [snd].
   apply through.
   - destruct v; try contradiction Obj; exact (proj1 Valid).
+  - reflexivity.
   - intros [] x Step; try discriminate Step. now injection Step as <-.
 Qed.
 
 Local Lemma variant_copyable : forall i x, copyable x -> copyable (VAlt i x).
 Proof.
-  intros i x One. apply through; [exact (proj1 One)|].
+  intros i x One. apply through; [exact (proj1 One)|exact (proj1 (proj2 One))|].
   intros [|j| | | | | |] y Step; try discriminate Step. cbn [step_get] in Step.
   destruct (Nat.eqb j i); [now injection Step as <-|discriminate].
 Qed.
@@ -98,6 +106,7 @@ Proof.
     - change (copying_all xs <> CopyMoved). clear P All.
       induction F as [|x xs [_ [_ [Ok _]]] F IH]; [discriminate|].
       cbn [copying_all]. destruct (copying x); congruence.
+    - reflexivity.
     - intros [| |j| | | | |] x Step; try discriminate Step.
       exact (proj2 (proj2 (proj1 (Forall_forall _ _) F x (nth_error_In xs j Step)))). }
   intro h. destruct (All h) as (n & u & ys & More & Parts).
@@ -137,7 +146,7 @@ Qed.
 Local Lemma empty_copyable : copyable empty_box.
 Proof.
   apply fields_copyable. constructor; [|constructor]. cbn [snd].
-  apply through; [discriminate|intros [] u Step; discriminate Step].
+  apply through; [discriminate|reflexivity|intros [] u Step; discriminate Step].
 Qed.
 
 Local Lemma optional : forall (X : Type) (enc : X -> value) (o : option X),
@@ -332,6 +341,78 @@ Proof.
   all: exact (conj (NativeUnrSpecialReturn.give_back_new h n b Nu More) (proj1 More)).
 Qed.
 
+Module Factory := NativeUnrSpecialBoxFactory.
+Module Machine := NativeUnrMachine.
+Module Code := NativeUnrSource.
+
+(* One local parameter of a factory owns the representation of the
+   supplied value. The named constructor uses its next two private
+   names for the shell and parameter. Its single request can fail
+   after the move. Destruction in either case must release every
+   block of this value and leave all older blocks in place. *)
+Definition boxed E h n b v w :=
+  let p := at_cell (next (client b)) in let s := Machine.born v (client b) in
+  let c := S (S (next s)) in let cells := seq (next (blocks h)) n in
+  let t := HStore (State (memory (Machine.born w (client b))) c)
+    (autos b) (blocks b) (operation b) (asked b) in
+  let source := Code.call 10 [RMove p] in
+  let target := memory (Machine.born (moved_from v) (client b)) in
+  NativeUnrRealize.reaches E NativeUnrRun.kernel_enter NativeUnrRun.kernel_open
+    (Factory.after_call E (next s) v target) source s /\
+  twp E kernel_special (call false of_any 10%positive [HMove (Raw p)]) t
+    (fun ns d z =>
+      let req := [Object (object_type v)] in let answer := serve E c 0 req in
+      ns = [Acquired c req answer] /\ next (client d) = S c /\
+      settled_at d (Raw p) (left_by w) /\ stands eq (memory (blocks d)) (moved_from v) (left_by w) [] /\
+      numbered d /\
+      match answer with
+      | Some ex => z = Thrown ex /\ restored h d
+      | None => exists y, z = Normal (HVal y) /\ enlarged (n+1) h d /\
+          stands eq (memory (blocks d)) (box v) y (next (blocks b) :: cells) /\
+          forall k K, reach E kernel_special (TRunning (TDelete y k) K d)
+            (fun ms x => ms = [] /\ exists f, x = TRunning k K f /\ restored h f /\ numbered f)
+      end).
+
+Local Lemma boxed_argument : forall E h n b v w, numbered h -> enlarged n h b ->
+  is_object v -> movable v = true -> stands eq (memory (blocks b)) v w (seq (next (blocks h)) n) ->
+  boxed E h n b v w.
+Proof.
+  intros * Nu More Obj Move Rep. cbv beta delta [boxed]. intros p s c cells t source target.
+  pose proof (numbered_enlarged _ _ _ More Nu) as Names.
+  assert (Build : Factory.factory E source s p target t v w cells eq).
+  { apply Factory.move_to_box; [exact Obj|exact Move| | | |reflexivity| |exact Rep| |exact Names].
+    - eapply fetch_cell. apply lookup_cons_eq.
+    - unfold p,s. exact (Nat.neq_succ_diag_r _).
+    - apply assign_cell_here.
+    - apply raw_cell with (g := 0). apply lookup_cons_eq.
+    - apply seq_NoDup. }
+  destruct Build as [Entered Run]. split; [exact Entered|].
+  eapply twp_mono; [exact (numbered_twp _ _ _ _ _ _ Run Names)|].
+  intros ns d z [(u & _ & Blocks & Clock & Spent & Left & Made) Nd] req answer.
+  change (blocks u = blocks b) in Blocks. fold c in Clock.
+  destruct Made as (Trace & _ & Count & End).
+  rewrite Clock in Count,Trace,End. fold req answer in Trace,End.
+  split; [exact Trace|]. split; [exact Count|]. split; [exact Spent|].
+  split; [exact Left|]. split; [exact Nd|].
+  assert (Prior : enlarged n h u) by (unfold enlarged; rewrite Blocks; exact More).
+  destruct z as [a|ex],answer as [e|]; try contradiction.
+  - destruct End as (y & -> & New & Stored).
+    rewrite Blocks in Stored. pose proof (enlarged_trans _ _ _ _ _ Prior New) as All.
+    exists y. split; [reflexivity|]. split; [exact All|]. split; [exact Stored|]. intros k K.
+    assert (Fresh : NoDup (next (blocks b) :: cells)).
+    { constructor; [|apply seq_NoDup]. intros Inc. apply in_seq in Inc. rewrite (proj1 More) in Inc. lia. }
+    eapply NativeUnrSpecialEnd.end_goal_holds; [exact Stored|exact Fresh|exact Nd|].
+    rewrite (without_same _ (seq (next (blocks h)) (n+1))).
+    2: { intros a. change (next (blocks b) = a \/ In a cells <-> In a (seq (next (blocks h)) (n+1))).
+      unfold cells. rewrite !in_seq, (proj1 More). lia. }
+    apply reach_here. split; [reflexivity|]. eexists. split; [reflexivity|].
+    split; [exact (NativeUnrSpecialReturn.give_back_new h (n+1) d Nu All)|].
+    exact (numbered_without _ d Nd).
+  - destruct End as (-> & Back & Time). split; [reflexivity|].
+    unfold restored. rewrite Back, Time.
+    exact (NativeUnrSpecialReturn.give_back_new h n u Nu Prior).
+Qed.
+
 Definition readable E h r v :=
   let s := fst (located (client h) r) in let p := snd (located (client h) r) in
   exists c n t w,
@@ -339,7 +420,7 @@ Definition readable E h r v :=
     enlarged n h t /\ numbered t /\
     let cells := seq (next (blocks h)) n in
     let b := HStore s (autos h) (blocks t) (operation h) (asked h) in
-    stands eq (memory (blocks t)) v w cells /\
+    stands eq (memory (blocks t)) v w cells /\ boxed E h n b v w /\
     forall route o, path_get route v = Some (enc_box o) ->
       exists l A, incl A cells /\
         NativeUnrSpecialBoxAccess.matching_access E s
@@ -351,9 +432,10 @@ Definition readable E h r v :=
 
 Local Lemma reads : forall E h r v, numbered h ->
   NativeKernelObjectMatch.matches_argument (memory (client h)) r v = true ->
-  backed v -> readable E h r v.
+  is_object v -> backed v -> readable E h r v.
 Proof.
-  intros E h r v Nu Matched [Plain [Stores [_ Children]]]. apply NativeKernelObjectMatch.exact_argument in Matched.
+  intros E h r v Nu Matched Obj [Plain [Stores [_ [Move Children]]]].
+  apply NativeKernelObjectMatch.exact_argument in Matched.
   unfold readable. set (s := fst (located (client h) r)). set (p := snd (located (client h) r)).
   assert (Read : fetch (memory s) p = Some v).
   { unfold s,p. destruct r; [|exact Matched|exact Matched].
@@ -363,8 +445,10 @@ Proof.
   destruct (Stores h) as (n & t & w & More & Rep & Store).
   exists c,n,t,w. split; [reflexivity|]. split; [exact Read|]. split; [exact More|].
   split; [exact (numbered_enlarged _ _ _ More Nu)|].
-  split; [exact (lies_stands _ _ _ _ _ (Store eq))|].
-  intros route o Path. set (b := HStore s (autos h) (blocks t) (operation h) (asked h)).
+  set (b := HStore s (autos h) (blocks t) (operation h) (asked h)).
+  pose proof (lies_stands _ _ _ _ _ (Store eq)) as Heap.
+  split; [exact Heap|]. split; [exact (boxed_argument E h n b v w Nu More Obj Move Heap)|].
+  intros route o Path.
   destruct (NativeUnrBoxProjection.nested eq (pushed w b) o _ route _ _ _ (newest b)
     (Store eq) Plain (incl_refl _) (settled_newest _ _) Path)
     as (l & a & A & Slot & Inc & Stand & Pl & _).
@@ -405,11 +489,11 @@ Proof.
     unfold check_caller, check_slots in Image. rewrite !andb_true_iff in Image.
     destruct Image as [[_ [[[_ G] K] _]] _].
     split.
-    + apply reads; [exact Nu|exact G|]. rewrite <- (proj2 (prop_is_open _ Goal)). apply proposition_input.
-    + apply reads; [exact Nu|exact K|]. rewrite <- (proj2 (evid_is_open _ Proof)). apply evidence_input.
+    + apply reads; [exact Nu|exact G|exact I|]. rewrite <- (proj2 (prop_is_open _ Goal)). apply proposition_input.
+    + apply reads; [exact Nu|exact K|exact I|]. rewrite <- (proj2 (evid_is_open _ Proof)). apply evidence_input.
   - unfold open_caller, open_slots in Image. rewrite !andb_true_iff in Image.
     destruct Image as [[_ [[[_ G] K] _]] _]. split;
-      apply reads; [exact Nu|exact G|apply proposition_input|exact Nu|exact K|apply evidence_input].
+      apply reads; [exact Nu|exact G|exact I|apply proposition_input|exact Nu|exact K|exact I|apply evidence_input].
 Qed.
 
 (* Compare the actual caller goal with the accepted claim.  The two

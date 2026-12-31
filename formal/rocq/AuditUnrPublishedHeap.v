@@ -47,6 +47,7 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrInputBoxes.evidence_input
   NativeUnrInputBoxes.selected_copy
   NativeUnrInputBoxes.scoped_read
+  NativeUnrInputBoxes.boxed_argument
   NativeUnrInputBoxes.reads
   NativeUnrInputBoxes.from_image
   NativeUnrInputBoxes.checked_goal.

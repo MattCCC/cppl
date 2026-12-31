@@ -105,7 +105,8 @@ Definition constructed_box points E h v A ns h' (x : ending hrv) :=
   match x, serve E c 0 [d] with
   | Normal r, None => exists b, r = HVal b /\ enlarged 1 h h' /\
       stands points (memory (blocks h')) (box v) b (next (blocks h) :: A)
-  | Thrown e, Some e' => e = e' /\ memory (blocks h') = memory (blocks (without A h))
+  | Thrown e, Some e' => e = e' /\ memory (blocks h') = memory (blocks (without A h)) /\
+      next (blocks h') = next (blocks h)
   | _, _ => False
   end.
 
@@ -147,7 +148,7 @@ Proof.
     change (serve E c 0 [d] = Some e) in Refused. rewrite Refused.
     split; [reflexivity|]. split.
     + split; [reflexivity|]. split; [reflexivity|]. cbn [bared without ticked pushed base topped autos next]. lia.
-    + split; [reflexivity|]. split; reflexivity.
+    + repeat split.
   - intro Granted. apply (reach_twp E kernel_special _ _ _ _ _ _ _
       (housed_move E (ticked base) w Good Take)).
     intros ns h' x (-> & -> & j & g & ->). cbn [lands app].
@@ -181,5 +182,8 @@ Theorem box_goal_holds : box_goal.
 Proof.
   intros points E h v w A c d Obj Rep Move Distinct Numbered.
   eapply twp_mono; [exact (box_forwarded points E h (HVal w) v w A eq_refl Obj Rep Move Distinct Numbered)|].
-  intros ns t x (u & Same & _ & _ & H). change (u = h) in Same. subst u. exact H.
+  intros ns t x (u & Same & _ & _ & Trace & Rest & Clock & End).
+  change (u = h) in Same. subst u. split; [exact Trace|]. split; [exact Rest|]. split; [exact Clock|].
+  subst c d. destruct x, (serve E (next (client h)) 0 [Object (object_type v)]);
+    first [exact End | exact (conj (proj1 End) (proj1 (proj2 End)))].
 Qed.
