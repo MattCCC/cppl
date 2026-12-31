@@ -47,6 +47,76 @@ Local Opaque NativeUnrMarks.given_here NativeUnrMarks.table_here NativeUnrMarks.
 From CppL Require NativeUnrTableBuildCacheModel NativeUnrTablePathProduct NativeUnrTableVariableMonomial.
 From CppL Require Import NativeUnrTableIterators.
 
+From Stdlib Require Import Sorting.Sorted.
+
+Lemma variable_order_unique : forall (left right : list (nat * bool * Syntax.term * nat)),
+  keys_increasing left -> keys_increasing right ->
+  (forall v, In v left <-> In v right) -> left = right.
+Proof.
+  induction left as [|x xs IH]; intros [|y ys] Left Right Same.
+  - reflexivity.
+  - exfalso. exact (proj2 (Same y) (or_introl eq_refl)).
+  - exfalso. exact (proj1 (Same x) (or_introl eq_refl)).
+  - inversion Left as [|? ? SX X];subst. inversion Right as [|? ? SY Y];subst.
+    rewrite Forall_forall in X,Y.
+    assert (Heads : y = x).
+    { destruct (proj1 (Same x) (or_introl eq_refl)) as [E|InY];[exact E|].
+      destruct (proj2 (Same y) (or_introl eq_refl)) as [E|InX];[symmetry;exact E|].
+      exfalso. exact (NativeKernelLinearValues.key_lt_asym (key_of x) (key_of y) (X _ InX) (Y _ InY)). }
+    subst y. f_equal. apply IH;[exact SX|exact SY|].
+    intro v. split; intro Present.
+    + destruct (proj1 (Same v) (or_intror Present)) as [->|Hit];[|exact Hit].
+      exfalso. exact (NativeKernelLinearValues.key_lt_irrefl (key_of v) (X v Present)).
+    + destruct (proj2 (Same v) (or_intror Present)) as [->|Hit];[|exact Hit].
+      exfalso. exact (NativeKernelLinearValues.key_lt_irrefl (key_of v) (Y v Present)).
+Qed.
+
+Definition variables_recorded i init es z a M pre :=
+  forall rs, fetch M (vars a) = Some (map_value T_variables rs) ->
+    recorded_field i init es z a F_variables_ T_variables rs pre.
+
+Definition variable_guard i init es z a keys pre :=
+  forall St vt, Linear.svarmap St = keys -> var_table vt St ->
+    recorded_field i init es z a F_variables_ T_variables (map var_row vt) pre.
+
+Lemma variable_guard_from : forall i init es z a M pre ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  variables_recorded i init es z a M pre ->
+  variable_guard i init es z a (Linear.svarmap St) pre.
+Proof.
+  intros * Model Known state table Keys [Order Entries].
+  destruct Model as (g & b & pc & pl & lv & rev & q & first & t0 & before & after & Old & Of & _).
+  destruct Of as (hints & vt & xt & dt & rt & _ & -> & [Sorted Map] & _).
+  assert (Same : table = vt).
+  { apply variable_order_unique;[exact Order|exact Sorted|].
+    intros [[[w s] t] j]. now rewrite Entries,Map,Keys. }
+  subst table. apply Known. unfold fetch. change (root (vars a)) with a. rewrite Old. reflexivity.
+Qed.
+
+Lemma variable_guard_at : forall i init es z a M pre ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  variable_guard i init es z a (Linear.svarmap St) pre ->
+  variables_recorded i init es z a M pre.
+Proof.
+  intros * Model Known rs Get.
+  destruct Model as (g & b & pc & pl & lv & rev & q & first & t0 & before & after & Old & Of & _).
+  destruct Of as (hints & vt & xt & dt & rt & _ & -> & Table & _).
+  assert (Here : fetch M (vars a) = Some (map_value T_variables (map var_row vt))).
+  { unfold fetch. change (root (vars a)) with a. rewrite Old. reflexivity. }
+  rewrite Here in Get. injection Get as <-. exact (Known St vt eq_refl Table).
+Qed.
+
+Lemma variable_rows_at : forall i init es z a state rs,
+  builder_lifetime i init es z state a ->
+  fetch (memory state) (vars a) = Some (map_value T_variables rs) ->
+  variables_recorded i init es z a (memory state) es ->
+  exists T rows, field_rows i init (List.length es) (fst (fst z)) state (vars a) T rows.
+Proof.
+  intros * Life Get Known. exists T_variables,rs. right. split;[discriminate|].
+  refine (Known rs Get state Life _ Get).
+  intros pre x tau own h K id args k Run Lt Lower. lia.
+Qed.
+
 Lemma bounded_variables : forall M a ds limits G r St,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   exists vt, fetch M (vars a) = Some (map_value T_variables (map var_row vt)) /\
@@ -83,7 +153,9 @@ Lemma variable_request : forall i init es z a,
   fetch (memory s) (at_cell b) = Some (enc_typed w sign v) ->
   NativeKernelLinearValues.key_fits (w,sign,v) ->
   row_origin i init (List.length es) (fst (fst z)) cmd s \/
-  field_write i init (List.length es) z a F_variables_.
+  (field_write i init (List.length es) z a F_variables_ /\
+   (variables_recorded i init es z a (memory s) es ->
+    row_origin i init (List.length es) (fst (fst z)) cmd s)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Path Model Which Key Valid.
   destruct (bounded_variables _ _ _ _ _ _ _ Model) as (vt & Vars & Keys & Small).
@@ -93,9 +165,9 @@ Proof.
     unfold fetch in Get. change (root (at_cell a)) with a in Get.
     destruct (lookup a (memory s)) as [cell|] eqn:Here;[|discriminate].
     exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
-  destruct (proj1 (builder_rows NativeUnrTableCacheTag.launched_cache _ _ Ready Ow Fit _ _ _ _ F_variables_ Earlier Prior
-    Life (or_intror (or_introl eq_refl)))) as [(T & rows & View)|Bad];[|now right].
-  left. left. left.
+  assert (Origin : (exists T rows, field_rows i init (List.length es) (fst (fst z)) s (vars a) T rows) ->
+      row_origin i init (List.length es) (fst (fst z)) cmd s).
+  { intros (T & rows & View). left. left.
   refine (use_typed_rows NativeUnrTableCacheTag.launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ (vars a) T rows _ _ _).
   { destruct View as [A|[_ B]];[now left|now right]. }
   assert (Read : fetch (memory s) (vars a) = Some (map_value T rows)).
@@ -108,7 +180,10 @@ Proof.
   destruct Which as [(k & ->)|(idx & ix & k & -> & Ix & Size)].
   - left. now exists k.
   - right. exists a,idx,ix,fields,(fun _ => k). split;[reflexivity|]. split;[reflexivity|].
-    split;[exact Get|]. split;[exact Ix|]. split;[exact Size|lia].
+    split;[exact Get|]. split;[exact Ix|]. split;[exact Size|lia]. }
+  destruct (proj1 (builder_rows NativeUnrTableCacheTag.launched_cache _ _ Ready Ow Fit _ _ _ _ F_variables_ Earlier Prior
+    Life (or_intror (or_introl eq_refl)))) as [Known|Bad];[left;exact (Origin Known)|].
+  right. split;[exact Bad|]. intro Seen. exact (Origin (variable_rows_at _ _ _ _ _ _ _ Life Vars Seen)).
 Qed.
 
 Lemma variable_at_request : forall i init es z a,
@@ -120,7 +195,9 @@ Lemma variable_at_request : forall i init es z a,
   cmd = find_call a b k -> fetch (memory s) (at_cell b) = Some (enc_typed w sign v) ->
   NativeKernelLinearValues.key_fits (w,sign,v) ->
   row_origin i init (List.length es) (fst (fst z)) cmd s \/
-  field_write i init (List.length es) z a F_variables_.
+  (field_write i init (List.length es) z a F_variables_ /\
+   (variables_recorded i init es z a (memory s) es ->
+    row_origin i init (List.length es) (fst (fst z)) cmd s)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Path Model Site Key Valid.
   exact (variable_request _ _ _ _ _ Ready Ow Fit Earlier Prior s cmd b w sign v ds limits G r St
@@ -247,17 +324,23 @@ Lemma variable_observed : forall i init es z a,
   declaration_path i init es z s a -> map_at T_variables rs g s (vars a) ->
   observed_receiver s cmd = Some (vars a) ->
   row_origin i init (List.length es) (fst (fst z)) cmd s \/
-  field_write i init (List.length es) z a F_variables_.
+  (field_write i init (List.length es) z a F_variables_ /\
+   (variables_recorded i init es z a (memory s) es ->
+    row_origin i init (List.length es) (fst (fst z)) cmd s)).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Path (val & Get & _) Here.
+  intros * Ready Ow Fit Earlier Prior. intros * Path Map Here.
+  pose proof (map_fetch _ _ _ _ _ Map) as Vars. destruct Map as (val & Get & _).
   assert (Life : builder_lifetime i init es z s a).
   { apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
     exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get)). }
-  destruct (proj1 (builder_rows NativeUnrTableCacheTag.launched_cache _ _ Ready Ow Fit _ _ _ _ F_variables_ Earlier Prior
-    Life (or_intror (or_introl eq_refl)))) as [(T & rows & View)|Bad];[|now right].
-  left. do 6 right. exists (vars a). split;[exact Here|].
+  assert (Origin : (exists T rows, field_rows i init (List.length es) (fst (fst z)) s (vars a) T rows) ->
+      row_origin i init (List.length es) (fst (fst z)) cmd s).
+  { intros (T & rows & View). do 6 right. exists (vars a). split;[exact Here|].
   right. exists (vars a),T,rows. split;[apply NativeKernelCells.same_place_refl|].
-  destruct View as [A|[_ B]];[now left|now right].
+  destruct View as [A|[_ B]];[now left|now right]. }
+  destruct (proj1 (builder_rows NativeUnrTableCacheTag.launched_cache _ _ Ready Ow Fit _ _ _ _ F_variables_ Earlier Prior
+    Life (or_intror (or_introl eq_refl)))) as [Known|Bad];[left;exact (Origin Known)|].
+  right. split;[exact Bad|]. intro Seen. exact (Origin (variable_rows_at _ _ _ _ _ _ _ Life Vars Seen)).
 Qed.
 
 Lemma paired_terms : forall i init es z,
@@ -308,7 +391,9 @@ Lemma query_with : forall i init es z a,
   map_at T_variables rs gen (State M c) (vars a) ->
   read_at i init es z tau own (end_call a resume) K M c keep ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  field_write i init (List.length es) z a F_variables_ \/
+  (field_write i init (List.length es) z a F_variables_ /\ keep es (fst (fst z)) /\
+   (variables_recorded i init es z a M es ->
+    row_origin i init (List.length es) (fst (fst z)) op (src held mem))) \/
   read_at i init es z tau own
     (resume (RVal (VIter (stamped gen (vars a)) (List.length rs)))) K M c keep.
 Proof.
@@ -323,7 +408,10 @@ Proof.
     rewrite <- Eq in End. change (Some start = Some dest) in End. unfold start,dest in End.
     injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
     destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) cmd
-      rs gen Path ltac:(rewrite Mem;exact Map) eq_refl) as [Done|Write];[now left|right;now left]. }
+      rs gen Path ltac:(rewrite Mem;exact Map) eq_refl) as [Done|[Write Recover]];[now left|right;left].
+    split;[exact Write|]. split.
+    - rewrite <- Eq. rewrite app_nil_r in Cut. now subst pre.
+    - intros Known. apply Recover. now rewrite Mem. }
   right. right.
   destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
     e events z dest tau own h K 134 [RLoc (vars a)] resume M c (vars a) T_variables rs
@@ -360,10 +448,10 @@ Lemma query_in_run : forall i init es z a,
   routed_term i init es z tau own
     (resume (RVal (VIter (stamped gen (vars a)) (List.length rs)))) K M c p rows.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros *.
-  refine (query_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Map Read.
+  destruct (query_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
     (fun _ R => stored_terms R p rows) (fun _ _ R out Old _ => saved_terms R p rows out Old)
-    tau own M c K rs gen resume).
+    tau own M c K rs gen resume Map Read) as [Done|[[Bad _]|Later]];[now left|right;now left|right;now right].
 Qed.
 
 Definition searched_term i init es z tau own a arg c rest b M clock frames gen (rs : list (value * value)) ix p rows :=
@@ -439,7 +527,9 @@ Lemma arrow_with : forall i init es z a,
   hit_index finish c k ->
   read_at i init es z tau own (NativeUnrTablePathFind.found_key clock k) top U d keep ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  field_write i init (List.length es) z a F_variables_ \/
+  (field_write i init (List.length es) z a F_variables_ /\ keep es (fst (fst z)) /\
+   (variables_recorded i init es z a U es ->
+    row_origin i init (List.length es) (fst (fst z)) op (src held mem))) \/
   read_at i init es z tau own (k (RLoc selected)) top U d keep.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path keep Save. intros * Low Map Bound Hit
@@ -466,7 +556,10 @@ Proof.
         | _ => None end = Some (vars a)).
       rewrite Select. destruct NativeKernelObjectMatch.place_dec;[reflexivity|contradiction]. }
     destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) cmd
-      rs gen Path ltac:(rewrite Mem;exact Fresh) Read) as [Done|Write];[now left|right;now left]. }
+      rs gen Path ltac:(rewrite Mem;exact Fresh) Read) as [Done|[Write Recover]];[now left|right;left].
+    split;[exact Write|]. split.
+    - rewrite <- Eq. rewrite app_nil_r in Cut. now subst pre.
+    - intros Known. apply Recover. now rewrite Mem. }
   right. right.
   assert (Target : target U 124 [RLoc (at_cell clock)] = Some (vars a)).
   { change (owner_at (fetch U (at_cell clock)) = Some (vars a)). now rewrite Get. }
@@ -514,10 +607,11 @@ Lemma arrow_in_run : forall i init es z a,
   field_write i init (List.length es) z a F_variables_ \/
   routed_term i init es z tau own (k (RLoc selected)) top U d p rows.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros *.
-  refine (arrow_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Map Bound Hit Read.
+  destruct (arrow_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
     (fun _ R => stored_terms R p rows) (fun _ _ R out Old _ => saved_terms R p rows out Old)
-    tau own M clock frames gen rs ix Return k c).
+    tau own M clock frames gen rs ix Return k c Low Map Bound Hit Read) as [Done|[[Bad _]|Later]];
+    [now left|right;now left|right;now right].
 Qed.
 
 Lemma reference_in_run : forall i init es z a,
@@ -618,7 +712,9 @@ Lemma find_with : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,s,u) ->
   read_at i init es z tau own (find_call a b after) frames N c keep ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  field_write i init (List.length es) z a F_variables_ \/
+  (field_write i init (List.length es) z a F_variables_ /\ keep es (fst (fst z)) /\
+   (variables_recorded i init es z a N es ->
+    row_origin i init (List.length es) (fst (fst z)) op (src held mem))) \/
   exists picks clock, c <= clock /\
     ((exists rs gen ix,
       map_at T_variables rs gen (State N clock) (vars a) /\ ix <= List.length rs /\
@@ -642,7 +738,10 @@ Proof.
     injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
     destruct (variable_at_request _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) cmd
       b after w s u ds limits G r St Path ltac:(rewrite Mem;exact Model) eq_refl
-      ltac:(rewrite Mem;exact Get) Key) as [Done|Write];[now left|right;now left]. }
+      ltac:(rewrite Mem;exact Get) Key) as [Done|[Write Recover]];[now left|right;left].
+    split;[exact Write|]. split.
+    - rewrite <- Eq. rewrite app_nil_r in Cut. now subst pre.
+    - intros Known. apply Recover. now rewrite Mem. }
   destruct (variable_contents _ _ _ _ _ _ _ Model) as (vt & Vars & Keys).
   assert (Lt : List.length pre < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
   destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
@@ -712,7 +811,7 @@ Proof.
   destruct (find_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
     (fun _ R => stored_terms R (S d) rows) (fun _ _ R out Old _ => saved_terms R (S d) rows out Old)
     tau own N (S b) frames b after ds limits G r St w s u Model Get Key)
-    as [Done|[Bad|(picks & clock & Time & [(rs & gen & ix & Updated & Bound & Correct & ReadAt)|(err & Kind & Failed)])]].
+    as [Done|[[Bad _]|(picks & clock & Time & [(rs & gen & ix & Updated & Bound & Correct & ReadAt)|(err & Kind & Failed)])]].
   { exists pre,data,suffix,site,h. exact (conj Cut (conj Beg (conj Rem (conj At Terms)))). }
   { now left. }
   { right. now left. }

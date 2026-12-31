@@ -16,4 +16,8 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.arrow_in_run
   NativeUnrTableFactorLookup.reference_in_run
   NativeUnrTableFactorLookup.find_with
-  NativeUnrTableFactorLookup.lookup_in_run.
+  NativeUnrTableFactorLookup.lookup_in_run
+  NativeUnrTableFactorLookup.variable_order_unique
+  NativeUnrTableFactorLookup.variable_guard_from
+  NativeUnrTableFactorLookup.variable_guard_at
+  NativeUnrTableFactorLookup.variable_rows_at.

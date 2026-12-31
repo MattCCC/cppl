@@ -522,6 +522,100 @@ Proof.
     rewrite At in Start. discriminate.
 Qed.
 
+Lemma member_tail : forall i init pre x p site fs out back y,
+  runs (initial i init) pre x -> calling (snd x) = Some p ->
+  locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
+  runs x fs y ->
+  forall a f lo, List.length pre < lo ->
+  field_since i init a f lo (List.length (pre ++ fs)).
+Proof.
+  intros * Run Call Found Text Head a f lo Later.
+  destruct fs as [|e fs].
+  { rewrite app_nil_r. intros pref z tau own h K id args k Beg Short Low. lia. }
+  inversion Head as [|x0 ev next rest final Step Tail];subst.
+  change (pre ++ e :: fs) with (pre ++ [e] ++ fs). rewrite app_assoc,length_app.
+  refine (advance_selected _ _ _ _ _ _ _ (one_more _ _ _ _ _ Run Step) _ _).
+  - intros pref z tau own h K id args k Beg Short Low. rewrite length_app in Short.
+    cbn [List.length] in Short. lia.
+  - intros events last tau own h K id args k Start Short At.
+    assert (All : runs x (e :: events) last) by (econstructor;eassumption).
+    destruct (member_until _ _ _ _ _ _ All Call At)
+      as (s & path & mid & post & st & response & num & Here & Parts & _ & _ & Body & _).
+    rewrite Found in Here. injection Here as <-.
+    destruct (one_receipt _ _ _ Text eq_refl _ _ Body eq_refl) as [Eq _].
+    rewrite <- Eq in Parts. apply (f_equal (@List.length _)) in Parts.
+    rewrite length_app in Parts. cbn [List.length] in Parts. lia.
+Qed.
+
+Lemma field_since_join : forall i init a f lo mid n,
+  field_since i init a f lo mid -> field_since i init a f mid n ->
+  field_since i init a f lo n.
+Proof.
+  intros * Earlier Later prefix x tau own h K id args k Run Lt Lower Call.
+  destruct (lt_dec (List.length prefix) mid) as [Short|Late].
+  - exact (Earlier _ _ _ _ _ _ _ _ _ Run Short Lower Call).
+  - exact (Later _ _ _ _ _ _ _ _ _ Run Lt (proj1 (Nat.nlt_ge _ _) Late) Call).
+Qed.
+
+Lemma active_member_clock : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre u v sigma own h cmd K M c,
+  let first := at_host i sigma own h cmd K in
+  runs (initial i init) pre (u,v) -> List.length pre < n -> calling v = Some first ->
+  client_at i first (sigma,Running cmd K (State M c)) ->
+  NativeUnrTableRouting.clock (u,v) = c.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Run Lt Call At.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i init)
+    (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (pi1 & d1 & _ & Actual & _).
+  destruct (called _ _ Call) as (b1 & old & r1 & rs & replies & -> & Table).
+  unfold NativeUnrTableRouting.clock. rewrite <- (P.on_time _ _ _ Actual).
+  change (B.observes i r1 d1 /\ r1 = first /\ rs = []) in Actual.
+  destruct Actual as [Base [-> _]].
+  rewrite (running_source i sigma own h cmd K d1 Base).
+  now rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At).
+Qed.
+
+Definition recorded_field i init es z a f T rows (pre : list event) :=
+  forall s, builder_lifetime i init es z s a ->
+  field_since i init a f (List.length pre) (List.length es) ->
+  let p := NativeCxxValue.member (at_cell a) f in
+  fetch (memory s) p = Some (map_value T rows) ->
+  typed_history i init (List.length es) (fst (fst z)) s p T rows.
+
+Lemma field_recorded : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall pre u v sigma own h K id args k site fs returned back x post a f T rows,
+  let start := at_host i sigma own h (Invoke id args k) K in
+  let p := NativeCxxValue.member (at_cell a) f in
+  f <> F_terms -> a < NativeUnrTableRouting.clock (u,v) ->
+  List.length pre < List.length es -> es = (pre ++ fs) ++ post ->
+  runs (initial i init) pre (u,v) -> calling v = Some start ->
+  typed_target (Invoke id args k) = Some (p,T) ->
+  locate (fst u) start = Some site -> body (AtSite site start) fs (AtClient returned back) ->
+  runs (u,v) fs x -> fst (fst x) = save (fst u) returned ->
+  runs x post z -> on_client x back ->
+  fetch (response_memory back) p = Some (map_value T rows) ->
+  recorded_field i init es z a f T rows (pre ++ fs).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Other Low Lt Cut Run Call Target Found Text Head Saved Tail Next At.
+  intros state Life Keep field Get. split;[exact Get|]. right.
+  exists pre,u,v,sigma,own,h,K,id,args,k,site,fs,returned,back,(pre ++ fs),x,post,z.
+  assert (Size : List.length (pre ++ fs) + List.length post <= List.length es)
+    by (now rewrite <- length_app,<- Cut).
+  pose proof (routed_join _ _ _ _ _ Run Head) as Before.
+  split;[exact Lt|]. split;[exact Run|]. split;[exact Call|]. split;[exact Target|].
+  split;[exact Found|]. split;[exact Text|]. split;[exact Size|]. split;[exact Before|].
+  split;[exact Saved|]. split;[exact Tail|]. split;[reflexivity|]. left. split;[|exact At].
+  intros q Address. refine (field_passes _ _ _ _ _ _ Ready Ow Fit Earlier Prior Life f
+    (pre ++ fs) x post _ Other Cut Before Tail Next _ Keep q _).
+  - exact (Nat.lt_le_trans _ _ _ Low (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier
+      _ _ _ Head _ Run ltac:(rewrite length_app in Size;lia))).
+  - rewrite Saved. exact Address.
+Qed.
+
 Lemma reads_before_birth : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n ->
   forall prefix x a, runs (initial i init) prefix x -> List.length prefix <= n ->

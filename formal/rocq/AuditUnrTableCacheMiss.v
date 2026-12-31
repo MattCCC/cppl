@@ -45,4 +45,8 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.writing_arguments
   NativeUnrTableCacheMiss.text_write_step
   NativeUnrTableCacheMiss.text_write_free
-  NativeUnrTableCacheMiss.field_passes.
+  NativeUnrTableCacheMiss.field_passes
+  NativeUnrTableCacheMiss.member_tail
+  NativeUnrTableCacheMiss.field_since_join
+  NativeUnrTableCacheMiss.active_member_clock
+  NativeUnrTableCacheMiss.field_recorded.

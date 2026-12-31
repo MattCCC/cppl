@@ -522,7 +522,7 @@ Proof.
       destruct (variable_request _ _ _ _ _ Ready Ow Fit Earlier Prior (src own live) cmd b w s u
         ds limits G r (pushed_state St w s u) Path ltac:(rewrite Mem;exact StateR)
         (or_intror (ex_intro _ idx (ex_intro _ (List.length xs) (ex_intro _ cont
-          (conj eq_refl (conj ReadIndex Fits)))))) ReadKey Key) as [Done|Bad];[now left|right;now left].
+          (conj eq_refl (conj ReadIndex Fits)))))) ReadKey Key) as [Done|[Bad _]];[now left|right;now left].
     + right;right.
       exists tau,fs,cf,P,b,ds,limits,G,St,ts,idx,xs,test,ok,bad,result,yes,no,Q,clock.
       split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|].
@@ -578,6 +578,13 @@ Proof.
     + exact (IHWalk _ _ _ Seen).
 Qed.
 
+Definition recorded_variables i init n z a pre suffix fs N :=
+  let now := (pre ++ fs)%list in
+  ~ calls_before (reads_field (vars a)) i init a (List.length now) /\
+  (forall lo, List.length pre < lo -> field_since i init a F_variables_ lo (List.length now)) /\
+  (forall full, full = pre ++ suffix -> n = List.length full ->
+     variables_recorded i init full z a N now).
+
 Lemma indexed_write_return : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest sigma own h K a addr idx ix M c w s t fields after,
@@ -604,6 +611,7 @@ Lemma indexed_write_return : forall i init n,
     (forall p ps, stored_terms (fst u) p ps -> stored_terms (fst (fst x)) p ps) /\
     (forall p select, p <> vars a -> calls_in (reads_field p) i init select (List.length pre) ->
        calls_in (reads_field p) i init select (List.length (pre ++ fs))) /\
+    recorded_variables i init n z a pre (e::es) fs N /\
     match r with
     | Normal _ =>
         (rows vt = [] -> fetch N (vars a) = Some (map_value T_variables [(enc_typed w s t,V_index ix)])) /\
@@ -644,7 +652,7 @@ Proof.
     refine (member_selected (reads_field p) i init choose pre (u,v) first site fs out back sigma own h K 137
       [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after) Run Call eq_refl _ Found Text Before).
     intros tail Eq. exfalso. injection Eq as Same _. exact (Away (eq_sym Same)). }
-  rewrite Located in Text.
+  pose proof Text as ActualAt. rewrite Located in Text.
   destruct (space (fst u)) as [D m] eqn:Heap.
   assert (Live : variable_link a M D m slot tag vt).
   { split;[exact Stored|]. split;[exact Small|exact Vars]. }
@@ -689,6 +697,34 @@ Proof.
   split.
   { intros p choose Away Seen. rewrite app_assoc,length_app.
     exact (client_selected _ _ _ _ _ _ _ _ _ Before ltac:(rewrite Back;eexists;reflexivity) Ticks (Fields _ choose Away Seen)). }
+  split.
+  { assert (Old : a < NativeUnrTableRouting.clock (u,v)).
+    { rewrite (active_member_clock _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ Run Lt Call At).
+      exact (NativeCxxLogic.fetch_root _ _ _ _ Builder (running_below _ _ _ _ _ _ _ _ At)). }
+    assert (Pass : forall lo, List.length pre < lo ->
+        field_since i init a F_variables_ lo (List.length (pre ++ (fs ++ ticks)))).
+    { intros lo Bound. rewrite app_assoc,length_app.
+      refine (client_selected _ _ _ _ _ _ _ _ _ Before ltac:(rewrite Back;eexists;reflexivity) Ticks _).
+      exact (member_tail _ _ _ _ _ _ _ _ _ _ Run Call Found ActualAt Head a F_variables_ _ Bound). }
+    split.
+    - intro No. assert (Larger : List.length pre < List.length (pre ++ (fs ++ ticks))).
+      { rewrite !length_app. destruct fs;[inversion ActualAt|cbn [List.length];lia]. }
+      specialize (No pre (u,v) sigma own h K 137%positive
+        [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after)
+        Run Larger Old Call _ eq_refl). discriminate.
+    - split;[exact Pass|]. intros full Total Eq rs Get. subst n.
+      intros state Life Keep field Here.
+      assert (Recorded : recorded_field i init full z a F_variables_ T_variables rs (pre ++ fs)).
+      { refine (field_recorded i init full z Ready Ow Fit Earlier Prior pre u v sigma own h K 137
+          [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after)
+          site fs _ _ x post a F_variables_ T_variables rs ltac:(discriminate) Old Lt
+          ltac:(now rewrite Total,Cut,app_assoc) Run Call eq_refl Found ActualAt Head Saved Tail
+          ltac:(rewrite Back;eexists;reflexivity) _).
+        rewrite (NativeUnrTableCacheRegions.response_seen _ _ _ _ _ _ _ _ _ _ Last). exact Get. }
+      refine (Recorded state Life (field_since_join _ _ _ _ _ _ _ _ Keep) Here).
+      rewrite app_assoc,(length_app (pre ++ fs) ticks).
+      refine (client_selected _ _ _ _ _ _ _ _ _ Before ltac:(rewrite Back;eexists;reflexivity) Ticks _).
+      intros pref y who held mem J id args k Start0 Short0 Lower0. lia. }
   destruct r as [v'|err].
   - split.
     + intro Empty. specialize (Nonempty v' eq_refl).
@@ -794,7 +830,7 @@ Proof.
     ltac:(rewrite Cut,length_app;lia) Beg eq_refl Rem End At Key Read Typed Index Fits
     ltac:(intros;discriminate))
     as (tree & events & x & rest & out & rho & live & T & tick & answer &
-      Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & _ & Done).
+      Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & _ & _ & Done).
   assert (Whole : es = (pre ++ events) ++ rest) by now rewrite Cut,Split,app_assoc.
   pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
   destruct answer as [v|err];[|contradiction].

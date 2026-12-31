@@ -547,14 +547,18 @@ Proof.
 Qed.
 
 Definition clear_fields i init a (prefix : list event) :=
-  forall f, f <> F_terms -> f <> F_variables_ ->
-    calls_before (reads_field (NativeCxxValue.member (at_cell a) f)) i init a (List.length prefix).
+  (forall f, f <> F_terms -> f <> F_variables_ ->
+    calls_before (reads_field (NativeCxxValue.member (at_cell a) f)) i init a (List.length prefix)) /\
+  (forall lo, ~ calls_before (reads_field (NativeCxxValue.member (at_cell a) F_variables_)) i init a lo ->
+    field_since i init a F_variables_ lo (List.length prefix)).
 
 Lemma clear_through_terms : forall i init a pre post,
   clear_fields i init a pre -> terms_only i init pre post -> clear_fields i init a post.
 Proof.
-  intros * Before Steps f Terms Vars.
-  exact (other_fields _ _ _ _ Steps a f Terms (Before f Terms Vars)).
+  intros * [Before Registered] Steps. split.
+  - intros f Terms Vars. exact (other_fields _ _ _ _ Steps a f Terms (Before f Terms Vars)).
+  - intros lo Known. exact (other_fields_selected _ _ _ _ Steps _ a F_variables_ ltac:(discriminate)
+      (Registered lo Known)).
 Qed.
 
 Lemma clear_through_reads : forall i init a pre post,
