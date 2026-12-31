@@ -20,6 +20,62 @@ Local Open Scope list_scope.
 Module D := NativeKernelDefine.
 Module G := NativeUnrSpecialGoals.
 
+From CppL Require NativeUnrRun NativeUnrRealize NativeUnrLibrary NativeUnrSource NativeUnrMachine.
+Module R := NativeUnrRun.
+Module M := NativeUnrMachine.
+Module L := NativeUnrLibrary.
+
+Local Lemma binder : forall c r, exists body,
+  R.kernel_enter define_point [RLoc c;r] =
+    L.into kernel_layout (RClass C_Definition) r (fun v => M.Begin v body).
+Proof.
+  intros c r. eexists. lazy -[L.into NativeUnrSource.body_in kernel_layout]. reflexivity.
+Qed.
+
+Definition initialized E c r s u x :=
+  let ty := RClass C_Definition in
+  let out := Some match x with Normal w => Returned u w | Thrown ex => Raised u ex end in
+  (forall d, NativeCxxMachine.obtain E r d s = out /\
+    NativeCxxMachine.into E kernel_layout ty r d s = out) /\
+  exists body, R.kernel_enter define_point [RLoc c;r] =
+    L.into kernel_layout ty r (fun v => M.Begin v body) /\
+    forall K,
+      let cmd := M.Running (M.Invoke define_point [RLoc c;r] M.Return) K s in
+      let stack := M.Caller M.Return :: K in
+      match x with
+      | Normal w => M.comes E R.kernel_enter R.kernel_open cmd
+          (M.Running (body (at_cell (next u))) (M.Automatic (next u) :: stack) (M.born w u))
+      | Thrown ex => M.leads E R.kernel_enter R.kernel_open (NativeUnrRealize.paid E ex) cmd
+          (M.Unwound ex stack u)
+      end.
+
+Local Lemma enter : forall E c r s u x d,
+  (forall j, NativeCxxMachine.obtain E r j s =
+    Some match x with Normal w => Returned u w | Thrown ex => Raised u ex end) ->
+  (forall w, x = Normal w -> w = enc_any_definition d) ->
+  initialized E c r s u x.
+Proof.
+  intros * Get Value.
+  assert (Typed : forall j, NativeCxxMachine.into E kernel_layout (RClass C_Definition) r j s =
+    Some match x with Normal w => Returned u w | Thrown ex => Raised u ex end).
+  { intros j. unfold NativeCxxMachine.into, chain. rewrite Get.
+    destruct x as [w|ex]; [rewrite (Value w eq_refl)|]; reflexivity. }
+  split; [intros j; exact (conj (Get j) (Typed j))|].
+  destruct (binder c r) as [body Eq]. exists body. split; [exact Eq|]. intros K cmd stack.
+  pose proof (NativeUnrRealize.realizes_into E E (fun _ _ _ => eq_refl) R.kernel_enter R.kernel_open
+    0 kernel_layout (RClass C_Definition) r s) as Run.
+  rewrite Typed in Run.
+  assert (Start : M.comes E R.kernel_enter R.kernel_open cmd
+    (M.Running (L.into kernel_layout (RClass C_Definition) r (fun v => M.Begin v body)) stack s)).
+  { rewrite <- Eq. apply M.comes_one with (e := NativeUnrTarget.Action Control). intros. reflexivity. }
+  destruct x as [w|ex].
+  - eapply M.comes_trans; [exact Start|].
+    eapply M.comes_trans; [exact (Run (fun v => M.Begin v body) stack)|].
+    eapply M.comes_one. intros. reflexivity.
+  - eapply M.leads_before; [apply NativeUnrRealize.paid_lasting|exact Start|].
+    exact (Run (fun v => M.Begin v body) stack).
+Qed.
+
 Definition local_view p := Raw (Place (root p) None (NativeCxxValue.path p)).
 Definition handing r :=
   match r with
@@ -35,9 +91,7 @@ Definition delivered E h c ctx r v :=
     truns E kernel_special (TRunning (code k) K h) es ns (lands k K t x) /\ Forall defined es /\
     D.passed (memory s) r N /\ fetch N c = Some ctx /\
     settled_at t (Raw c) ctx /\ numbered t /\
-    (forall d, let u := State N (next (client t)) in
-     NativeCxxMachine.obtain E r d s = Some
-       match x with Normal w => Returned u w | Thrown ex => Raised u ex end) /\
+    initialized E c r s (State N (next (client t))) x /\
     match x with
     | Normal w => w = v /\ blocks t = blocks h /\
         match r with
@@ -91,7 +145,9 @@ Proof.
     exists fs,h,(Normal v),(memory s). split; [exact Step|]. split; [exact Safe|].
     split; [reflexivity|]. split; [exact (Stay _ eq_refl)|].
     split; [exact Receiver|]. split; [exact Nu|].
-    unfold s. destruct (client h). split; [intros; reflexivity|]. repeat split; try reflexivity; try lia.
+    unfold s. destruct (client h). split.
+    + apply (enter _ _ _ _ _ _ d); [intros; reflexivity|intros z Same; now injection Same].
+    + repeat split; try reflexivity; try lia.
   - cbv beta delta [delivered]. intros s ns code k K.
     pose proof (live _ _ _ Pass) as Slot.
     pose proof (copy_goal_holds eq E h (local_view p) v v [] (proj1 Slot) Rep Nu Can (proj1 In)) as Copy.
@@ -107,18 +163,21 @@ Proof.
     split; [exact Nt|].
     pose proof (NativeUnrSpecialBoxAssign.gives_case E (next s) v a v) as Result.
     fold s in Clock,Post,Run.
+    assert (Same : G.gives E (next s) v a = G.gives E (next s) v v).
+    { destruct (G.gives E (next s) v a) as [w|e]; [|symmetry; exact Result].
+      destruct Result as [-> Answer]. destruct Post as [_ Child].
+      destruct (proj1 (proj2 In _ _ _ _) Child) as [-> _]. symmetry. exact Answer. }
     split.
-    { intro j.
+    { apply (enter _ _ _ _ _ _ d).
+      2: { intros w End. rewrite End in Result,Post.
+        destruct Result as [-> _]. exact (proj1 (proj1 (proj2 In _ _ _ _) (proj2 Post))). }
+      intro j.
       assert (Get : NativeCxxMachine.load p j s = Some (Returned s v)).
       { unfold NativeCxxMachine.load. fold s in Pass. now rewrite Pass. }
       unfold NativeCxxMachine.obtain, chain. rewrite Get. cbv beta iota.
-      rewrite (G.library_copy E v j s Can), Clock.
-      destruct (G.gives E (next s) v a) as [z|e].
-      - destruct Result as [-> Same]. destruct Post as [More Child].
-        destruct (proj1 (proj2 In _ _ _ _) Child) as [-> _]. now rewrite Same.
-      - now rewrite Result. }
+      now rewrite (G.library_copy E v j s Can), Clock, Same. }
     destruct (G.gives E (next s) v a) as [z|e] eqn:Answer.
-    + destruct Result as [-> Same]. destruct Post as [More Child].
+    + destruct Result as [-> _]. destruct Post as [More Child].
       destruct (proj1 (proj2 In _ _ _ _) Child) as [-> _]. split; [reflexivity|].
       split; [exact (no_new_blocks _ _ More)|]. split; [|exact Rest].
       unfold s. rewrite <- (proj1 Rest). now destruct (client t).
@@ -146,7 +205,8 @@ Proof.
     split; [exact (leaves_numbered _ _ _ _ Left eq_refl Nu)|].
     pose proof (proj1 (proj2 (proj2 (leaves_clocks _ _ _ _ Left)))) as Clock. fold s in Clock.
     split.
-    { intro j.
+    { apply (enter _ _ _ _ _ _ d); [|intros w Same; now injection Same].
+      intro j.
       assert (Get : NativeCxxMachine.load p j s = Some (Returned s v)).
       { unfold NativeCxxMachine.load. fold s in Pass. now rewrite Pass. }
       unfold NativeCxxMachine.obtain, chain, NativeCxxMachine.store. rewrite Get. cbv beta iota.

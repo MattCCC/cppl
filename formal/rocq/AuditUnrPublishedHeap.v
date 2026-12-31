@@ -7,6 +7,8 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.copy_then_assign
   NativeUnrBoxProjection.at_exit
   NativeUnrBoxProjection.after_conversion
+  NativeUnrDefinitionParameter.binder
+  NativeUnrDefinitionParameter.enter
   NativeUnrDefinitionParameter.live
   NativeUnrDefinitionParameter.inline_argument
   NativeUnrDefinitionParameter.by_value
