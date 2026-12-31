@@ -1296,8 +1296,9 @@ Qed.
 Definition framed_slot a n F f U :=
   NativeUnrTableFreshTerms.normalized_slot f U /\ value_frame a n F U.
 
-Definition read_slot a w s poly n F f U :=
-  framed_slot a n F f U /\ exists t, Normalize.read w s t = poly.
+Definition read_slot a w s key poly n F f U :=
+  framed_slot a n F f U /\ exists t, Normalize.read w s t = poly /\
+    NativeKernelLinearValues.key_fits (w,s,t) /\ fetch U (at_cell key) = Some (enc_typed w s t).
 
 Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
   NativeUnrTableFreshTerms.factor_site_by prefix_rows (read_slot a w s) i init es a tick k K ty w s parts.
@@ -1496,7 +1497,14 @@ Proof.
                split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
                split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
                split;[exact Key|]. split;[exact Ty|].
-               intro cl. split;[|now exists t]. split.
+               intro cl. split.
+               2: { exists t. split;[exact PolyRead|]. split;[exact Valid|].
+                    assert (Diff : key <> a).
+                    { intro Same. subst key.
+                      destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
+                      rewrite Key in Get. discriminate. }
+                    unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Diff. exact Key. }
+               split.
                + exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid) cl).
                + exact (value_frame_moved _ _ _ _ _ Frame (ex_intro _ cl eq_refl)). }
            rewrite length_app.

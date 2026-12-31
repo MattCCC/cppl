@@ -1109,7 +1109,7 @@ Lemma index_progress : forall prefix_rows i init es z,
   ((forall poly count F d key j U, access poly count F d key j U) \/
    (factor_site_by prefix_rows carry i init es a n k K ty w s parts /\
     forall cf ms v count F d key j U, let poly := ((parts,cf)::ms,v) in
-      save_input a d key U w s -> registered_factor a U -> carry poly count F j U ->
+      save_input a d key U w s -> registered_factor a U -> carry key poly count F j U ->
       gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
@@ -1199,7 +1199,7 @@ Lemma selected_progress : forall prefix_rows i init es z,
   ((forall poly count F d key j U, access poly count F d key j U) \/
    (factor_site_by prefix_rows carry i init es a n k K ty w s parts /\
     forall cf ms v count F d key j U, let poly := ((parts,cf)::ms,v) in
-      save_input a d key U w s -> registered_factor a U -> carry poly count F j U ->
+      save_input a d key U w s -> registered_factor a U -> carry key poly count F j U ->
       gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
@@ -1228,7 +1228,7 @@ Lemma selected_from : forall prefix_rows i init es z,
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context.
   refine (selected_progress prefix_rows _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
-    yes no w s parts M T rho held h cmd J End Opened (fun _ => carry) (fun _ => access) _).
+    yes no w s parts M T rho held h cmd J End Opened (fun _ _ => carry) (fun _ => access) _).
   destruct Context as [Any|[Site Preserve]].
   - left. intros. apply Any.
   - right. split;[exact Site|]. intros cf ms v count F d key j U poly Saved Reg Local _.

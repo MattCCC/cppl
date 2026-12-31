@@ -964,7 +964,7 @@ Proof.
     exact (conj Gather (conj Exact (conj Return (fun NZ => conj (Wrap NZ) (Exit NZ))))).
 Qed.
 
-From CppL Require NativeKernelLinearVariable.
+From CppL Require NativeKernelLinearVariable LinearConsistency.
 Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
 
 Lemma no_saved_values : forall M a ds limits G r St,
@@ -983,17 +983,21 @@ Qed.
 Lemma direct_first_values : forall prefix_rows a M w s poly rows parts cf ms,
   gathered_at prefix_rows a M w s poly 1 rows ->
   fst poly = (parts,cf)::ms -> branch w s parts = Direct ->
-  fetch M (cache_field a) = Some (map_value T_values []).
+  fetch M (cache_field a) = Some (map_value T_values []) /\
+  exists ds limits G, NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound)
+    (NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows)
+      w s (Normalize.rfactors w s parts)).
 Proof.
   intros * (ds & limits & G & U & ts & Model & _ & _ & [l Run] & _) Start Plain.
-  apply (no_saved_values _ _ _ _ _ _ _ Model).
   specialize (Run (S l) (Nat.le_succ_diag_r _)). rewrite Start in Run.
   cbn [firstn Linear.each_var] in Run.
   set (B := NativeUnrTableFreshTerms.constraints_only prefix_rows) in *.
   set (reg := NativeKernelLinearVariable.variable_registered B w s (Normalize.rfactors w s parts)).
   enough (Eq : Linear.variable (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds)
       G (S (max_term_depth limits)) (S l) B w s parts = Some (reg,0)).
-  { rewrite Eq in Run. injection Run as <- _. unfold reg. destruct w;reflexivity. }
+  { rewrite Eq in Run. injection Run as <- _. split.
+    - apply (no_saved_values _ _ _ _ _ _ _ Model). unfold reg. destruct w;reflexivity.
+    - exists ds,limits,G. exact Model. }
   rewrite (NativeKernelLinearVariable.variable_new_model _ _ _ _ _ B w s parts _ eq_refl eq_refl).
   unfold reg. destruct parts as [|t [|u fs]];[reflexivity| |reflexivity].
   cbn [Normalize.rfactors Normalize.rmul].
@@ -1006,13 +1010,69 @@ Proof.
       cbn [Linear.is_division andb];now rewrite ?Same.
 Qed.
 
+Lemma direct_description : forall prefix_rows w sign t poly d parts cf ms route amount,
+  let reg := NativeKernelLinearVariable.variable_registered
+    (NativeUnrTableFreshTerms.constraints_only prefix_rows) w sign (Normalize.rfactors w sign parts) in
+  let x := factor_constant poly w route in
+  Normalize.read w sign t = poly -> fst poly = (parts,cf)::ms ->
+  route = first_route poly d -> amount = operand_amount route w (first_coefficient poly) ->
+  (route = None \/ (route = Some [] /\ w = 0)) ->
+  NativeKernelLinear.polynomial_fits w sign poly ->
+  rows_fit [(0,Linear.centered w (first_coefficient poly))] ->
+  expr_same [(0,amount)] x (Linear.mkE [(0,amount)] x) /\
+  rows_fit [(0,amount)] /\ fits_wide x /\
+  LinearConsistency.described reg w sign t (Linear.mkE [(0,amount)] x).
+Proof.
+  intros * Read First Route Amount One Fit Rows.
+  assert (Bound : List.length (Linear.svars reg) = 1) by (unfold reg;destruct w;reflexivity).
+  assert (OK : Linear.bounded (List.length (Linear.svars reg)) (Linear.mkE [(0,amount)] x)).
+  { rewrite Bound. constructor;[exact (le_n 1)|constructor]. }
+  unfold first_route in Route.
+  destruct One as [->|[-> ->]].
+  - destruct (Linear.single (fst poly) (snd poly)) as [fs|] eqn:Shape;[|discriminate].
+    change (amount = 1%Z) in Amount. subst amount.
+    split;[exact (NativeKernelLinearVariable.evar_same 0)|].
+    split;[apply NativeKernelLinearVariable.evar_rows_fit;unfold fits_index;cbn;lia|].
+    split;[unfold x,factor_constant,fits_wide;lia|].
+    split;[exact OK|]. rewrite Read.
+    destruct (NativeKernelLinearValueModel.single_shape _ _ _ Shape) as [Only Zero].
+    rewrite First in Only. assert (fs = parts) by congruence. subst fs.
+    rewrite First in Shape |- *. cbv beta iota zeta.
+    lazymatch goal with |- context [Linear.single ?terms ?c] =>
+      assert (Eq : Linear.single terms c = Some parts) by exact Shape; rewrite Eq end.
+    exists 0. split;[|reflexivity].
+    change (Linear.find_var (Linear.svarmap reg) w sign (Normalize.rfactors w sign parts) = Some 0).
+    assert (Vars : Linear.svarmap reg = [(w,sign,Normalize.rfactors w sign parts,0)])
+      by (unfold reg;destruct w;reflexivity).
+    rewrite Vars. cbn [Linear.find_var]. now rewrite LinearConsistency.key_eqb_refl.
+  - destruct (Linear.single (fst poly) (snd poly)) as [fs|] eqn:Shape;[discriminate|].
+    split;[split;[repeat constructor|split;reflexivity]|].
+    split;[rewrite Amount;exact Rows|]. split;[exact (proj1 (proj2 Fit))|].
+    split;[exact OK|]. rewrite Read. rewrite First in Shape |- *. cbv beta iota zeta.
+    lazymatch goal with |- context [Linear.single ?terms ?c] =>
+      assert (Eq : Linear.single terms c = None) by exact Shape; rewrite Eq end. now left.
+Qed.
+
+Definition direct_saved prefix_rows i init es z a sign own M n F w poly route amount parts :=
+  let reg := NativeKernelLinearVariable.variable_registered
+    (NativeUnrTableFreshTerms.constraints_only prefix_rows) w sign (Normalize.rfactors w sign parts) in
+  let rows := [(0,amount)] in let x := factor_constant poly w route in
+  caller_read_at (Nat.pred fuel_bound) i init es z a own n F M rows x
+    (fun _ _ R pre _ _ => exists start d key ds limits G t,
+      through_calls i init start pre (cache_put a) /\
+      Normalize.read w sign t = poly /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
+      NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) reg /\
+      saved_model a M d key rows x (Nat.pred fuel_bound) fuel_bound R /\
+      NativeKernelLinear.builder_at R a ds limits G fuel_bound
+        (Linear.with_value reg w sign t (Linear.mkE rows x))).
+
 Definition delivered_progress prefix_rows i init es z state a sign own M n F w poly route c amount :=
   progress_with prefix_rows (fun term ty f key d s _ =>
     loop_delivered prefix_rows i init es z state a own M n F w s poly term ty f key d)
     i init es z state a own M n F w poly route c amount /\
   (forall parts cf ms, fst poly = (parts,cf)::ms -> branch w sign parts = Direct ->
     route = None \/ (route = Some [] /\ w = 0) ->
-    caller_read i init es z a own n F M [(0,amount)] (factor_constant poly w route)).
+    direct_saved prefix_rows i init es z a sign own M n F w poly route amount parts).
 
 Definition registered_cache i init es z a state own U n term ty f key d F w s poly amount :=
   wrapped_cache i init es z a own U n term ty f key d F w s poly amount /\
@@ -1036,7 +1096,7 @@ Lemma index_registered : forall prefix_rows i init es z a,
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site budget initial_heap tick0 res Selection.
   pose (access := fun poly count F d j addr U =>
-    save_input a d j U w s /\ registered_factor a U /\ read_slot a w s poly count F addr U /\
+    save_input a d j U w s /\ registered_factor a U /\ read_slot a w s j poly count F addr U /\
     gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w (first_coefficient poly))]).
   destruct (index_progress prefix_rows _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty n w s parts rho held mem op J End (proj1 Site) (read_slot a w s) access
     (or_intror (conj Site (fun _ _ _ _ _ _ _ _ _ Saved Reg Norm Step =>
@@ -1048,7 +1108,8 @@ Proof.
   { intros poly count F d j addr U Grant.
     exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End). }
   { intros picks U count term addr key d F poly route clock amount
-      (Input & _ & ((Norm & Frame) & Read) & Step) Low Away Ty Valid Poly Route Amount Save.
+      (Input & _ & ((Norm & Frame) & (t & PolyRead & Typed & Key)) & Step) Low Away Ty Valid Poly Route Amount Save.
+    assert (Read : exists u, Normalize.read w s u = poly) by (exists t;exact PolyRead).
     assert (Continued : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
         progress_with prefix_rows (fun t ty' f j d' sign _ =>
           loop_delivered prefix_rows i init es z (src held mem) a own U count F w sign poly t ty' f j d')
@@ -1066,8 +1127,25 @@ Proof.
       ltac:(rewrite skipn_length;lia) Next). }
     destruct Continued as [Done|Completed];[now left|right]. split;[exact Completed|].
     intros fs cf ms Pos DirectCase Single.
-    destruct (proj2 (proj1 Completed) Single) as [[_ Nonempty]|Delivered];[|exact Delivered].
-    exfalso. apply Nonempty. exact (direct_first_values _ _ _ _ _ _ _ _ _ _ Step Pos DirectCase). }
+    destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step Pos DirectCase)
+      as (Empty & ds & limits & G & Model).
+    pose proof (proj1 (proj1 Completed)) as Paid.
+    unfold cache_exit in Save. rewrite Paid in Save.
+    assert (Stored : after_save i init es z a (src held mem) own U term ty count addr key d F w s poly
+        [(0,amount)] (factor_constant poly w route)).
+    { destruct Single as [->|[-> ->]];exact Save. }
+    destruct Stored as [[[Written Nonempty] _]|([start Ended] & Level & _)].
+    { exfalso. exact (Nonempty Empty). }
+    destruct Step as (ds0 & L0 & G0 & St & ts & _ & _ & _ & _ & _ & _ & Rows).
+    destruct (direct_description prefix_rows w s t poly d fs cf ms route amount
+      PolyRead Pos Route Amount Single Poly Rows) as (Same & Fits & Wide & Desc).
+    refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
+      (Nat.le_refl _) End Frame Level Ended _).
+    intros f' w' s' t' k' K' L R Stack Heap Move Update pre who tick Returned Flow.
+    exists start,d,key,ds,limits,G,t.
+    split;[exact Flow|]. split;[exact PolyRead|]. split;[exact Key|]. split;[exact Model|].
+    split;[exact Update|].
+    exact (Update _ _ _ _ _ _ _ _ Model (proj1 Input) Key Typed Same Fits Wide Desc Valid). }
   intros U count term addr key d F poly amount (Input & Reg & ((Norm & Frame) & _) & _)
     Low Other Read Valid Width Wide [cf Centered] Item.
   pose proof (proj1 (proj2 Input)) as Small.

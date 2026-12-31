@@ -5547,8 +5547,24 @@ Qed.
 
 Definition dispatched_selection prefix_rows i init es z state a own k K ty w s parts :=
   (rejected_factor i init es z a own k K ty w s parts \/
-   branch w s parts = Direct /\ exists picks, cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a s)
-    i init es z state a (registered_cache i init es z a state) picks own k K ty w s parts (Normal (as_index 0))) \/
+   branch w s parts = Direct /\
+   exists picks term count addr key d M cf ms v F U b,
+     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty count addr key in
+     let route := first_route poly d in let amount := operand_amount route w cf in
+     K = expression_stack d F /\ k = factor_callback env (prepared_exit count) d w 0 route /\
+     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
+     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
+     NativeKernelLinearMembers.moved a M U /\
+     cache_payment_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a s)
+       i init es z state a (registered_cache i init es z a state) picks own U count term ty addr key d F
+       w s poly b cf route (Normal (as_index 0)) /\
+     ((prior_tree i init es d /\ previous_write i init es) \/
+      match route,w with
+      | None,_ | Some [],0 => direct_saved prefix_rows i init es z a s own U count F w poly route amount parts
+      | Some [],S _ => registered_cache i init es z a state own U count term ty addr key d F w s poly amount
+      | Some (_::_),_ => exists t p j k' d' sign,
+          loop_delivered prefix_rows i init es z state a own U count F w sign poly t p j k' d'
+      end)) \/
   exists q n f idx b sf ds limits G r base R x y t cell d cl,
     let key := Normalize.rfactors w s parts in
     let St := NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s key in
@@ -5598,7 +5614,28 @@ Proof.
            _ _ _ _ _ _ _ _ _ _ _ _ _ Failure Returned). }
     destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
       tau own k K ty n w s parts Site fuel base c (Normal (as_index 0)) Returned)
-      as [Done|Later];[now left|right;left;right;split;[exact DirectCase|now exists tau]].
+      as [Done|Later];[now left|right;left;right;split;[exact DirectCase|]].
+    destruct Later as (term & count & addr & key & d & M0 & cf & ms & v & F & U & b0 &
+      Stack & Callback & Early & Away & Typed & ValidType & Poly & Move & Payment).
+    exists tau,term,count,addr,key,d,M0,cf,ms,v,F,U,b0.
+    split;[exact Stack|]. split;[exact Callback|]. split;[exact Early|]. split;[exact Away|].
+    split;[exact Typed|]. split;[exact ValidType|]. split;[exact Poly|]. split;[exact Move|].
+    split;[exact Payment|].
+    destruct Payment as [[_ [_ [Bad|[Pending|Charged]]]]|[(err & Bad & _)|(err & Bad & _)]];
+      try contradiction;try discriminate.
+    { now left. }
+    right. destruct Charged as (picks & clock & prefix & last & suffix & out & saved &
+      _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & ((Receipt & More) & Delivered) & Wrapped).
+    pose proof (proj1 Receipt) as Served.
+    specialize (Delivered parts cf ms eq_refl DirectCase).
+    destruct (first_route ((parts,cf)::ms,v) d) as [[|p ps]|].
+    + destruct w as [|w].
+      * exact (Delivered (or_intror (conj eq_refl eq_refl))).
+      * destruct (Wrapped eq_refl (Nat.neq_succ_0 _) Served) as [Bad|Back];[contradiction|exact Back].
+    + destruct (More p ps eq_refl Served) as
+        (t & pos & j & k' & d' & sign & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & DeliveredLoop).
+      exists t,pos,j,k',d',sign. exact DeliveredLoop.
+    + exact (Delivered (or_introl eq_refl)).
   - destruct budget as [|r];[discriminate|].
     assert (EqFuel : fuel = S r) by congruence. subst fuel.
     destruct (selection_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Frame Layout Debit Moved)

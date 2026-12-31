@@ -389,7 +389,7 @@ Lemma gathered_state : forall prefix_rows i init es,
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
-    save_input a d key U w s /\ registered_factor a U /\ carry poly n F f U /\
+    save_input a d key U w s /\ registered_factor a U /\ carry key poly n F f U /\
     gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)].
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier. intros *
@@ -471,7 +471,7 @@ Lemma registered_state : forall prefix_rows i init es,
     save_input a d key U w s /\ registered_factor a U /\ carry n F f U.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier. intros * Site Live.
-  destruct (gathered_state prefix_rows _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ (fun _ => carry) Site Live)
+  destruct (gathered_state prefix_rows _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ (fun _ _ => carry) Site Live)
     as (term & n & f & key & d & M & cf & ms & v & F & U &
       Stack & Call & Low & Apart & Read & Valid & Poly & Eq & Move & Saved & Reg & Local & _).
   exists term,n,f,key,d,M,cf,ms,v,F,U.

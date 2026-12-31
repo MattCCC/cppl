@@ -457,7 +457,7 @@ From CppL Require NativeUnrTablePathValue NativeKernelLinear NativeKernelLinearV
    appended constraints. All four tables are still empty. *)
 Definition constraints_only cs := Linear.mkS [] [] [] [] [] cs [].
 
-Definition factor_site_by prefix_rows (carry : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) i init (es : list event) a tick k K ty w sign parts :=
+Definition factor_site_by prefix_rows (carry : nat -> Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) i init (es : list event) a tick k K ty w sign parts :=
   factor_declaration i init es K /\
   exists pre x armed site tau own h M d term n f key F cf ms v ds limits G t,
     let poly := ((parts,cf)::ms,v) in let L := expression_cells M d w sign poly 0 [] 0 in
@@ -471,10 +471,10 @@ Definition factor_site_by prefix_rows (carry : Normalize.poly -> nat -> list Nat
     K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
     a < d /\ key < d /\ NativeCxxLogic.below d M /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
-    fetch M ty = Some (type_value w sign) /\ forall cl, carry poly n F f (update a cl M).
+    fetch M ty = Some (type_value w sign) /\ forall cl, carry key poly n F f (update a cl M).
 
 Definition factor_site_with prefix_rows (carry : nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) :=
-  factor_site_by prefix_rows (fun _ => carry).
+  factor_site_by prefix_rows (fun _ _ => carry).
 Definition factor_site prefix_rows := factor_site_with prefix_rows (fun _ _ _ _ => True).
 
 From CppL Require NativeKernelTrees.

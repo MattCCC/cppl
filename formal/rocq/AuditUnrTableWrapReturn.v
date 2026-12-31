@@ -21,4 +21,5 @@ Print Assumptions NativeUnrTableWrapReturn.return_in_run
   NativeUnrTableWrapReturn.index_registered
   NativeUnrTableWrapReturn.selection_registered
   NativeUnrTableWrapReturn.no_saved_values
-  NativeUnrTableWrapReturn.direct_first_values.
+  NativeUnrTableWrapReturn.direct_first_values
+  NativeUnrTableWrapReturn.direct_description.
