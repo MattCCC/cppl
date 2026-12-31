@@ -19,9 +19,11 @@
 #
 # fixtures/case_tables.cpp states a callee's result as a table of twenty-four
 # cases, outright and of a switch that is on, and a table of eight products of
-# that switch, and its callers bound every one of them; the twins in
+# that switch, and its callers bound every one of them, and one bounds the
+# argument at which the first table states its greatest result; the twins in
 # fixtures/negative/case_tables_false_claims.cpp claim a bound one case is
-# past, the bound where the switch may be off, and a bound one product is past.
+# past, the bound where the switch may be off, a bound one product is past, and
+# that argument past where it is.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"
@@ -74,14 +76,24 @@ for standard in c++17 c++20 c++23 c++26; do
     # products stated of that switch, bounded only with each supposed in turn.
     "$CPPL" "-std=$standard" "$FIXTURES/case_tables.cpp" -o "$run/tables" \
         --cppl-trust-report "--cppl-emit-projection=$run/tables.cpp" > "$run/report"
-    expect '^Function contracts proven: +6$'
-    expect '^  assumption-free: +6$'
+    expect '^Function contracts proven: +7$'
+    expect '^  assumption-free: +7$'
     expect '^Unresolved obligations: +0$'
-    if [ "$("$run/tables")" != '11 95 95 80000' ]; then
+    if [ "$("$run/tables")" != '11 95 95 80000 18' ]; then
         echo "the table's program printed: $("$run/tables")" >&2
         exit 1
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/tables.cpp" -o "$run/tables-erased"
-    [ "$("$run/tables-erased")" = '11 95 95 80000' ]
+    [ "$("$run/tables-erased")" = '11 95 95 80000 18' ]
+    # A claim that bounds only the argument the cases are taken on begins the
+    # chain as well: each case before the one stating the greatest result is
+    # refuted in turn, by linear arithmetic alone.
+    "$CPPL" prove "-std=$standard" "$FIXTURES/case_tables.cpp" > "$run/methods"
+    if ! grep -Eq "PROVEN return path 'greatest_at path 1' \[obligation [0-9a-f]+\]: .* by linear-arithmetic\$" \
+        "$run/methods"; then
+        echo "the bound on the table's argument is not closed by its cases ($standard)" >&2
+        grep -F "'greatest_at path 1'" "$run/methods" >&2 || true
+        exit 1
+    fi
 done
 echo 'cases of a count bounded only by its last case, verified, with the runtime program unchanged'

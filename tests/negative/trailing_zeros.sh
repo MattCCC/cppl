@@ -71,12 +71,14 @@ for standard in c++17 c++20 c++23 c++26; do
         "trailing_zeros_false_claims.cpp:85:42: error [kernel-rejection]: loop measure 'any_value loop at line 83 measure' is not shown to decrease on every iteration" \
         "trailing_zeros_false_claims.cpp:106:5: error [kernel-rejection]: loop invariant 'wrong_guard loop at line 106 invariant 1' is not preserved by an iteration"
     # SPEC: VERIFIED-008 -- a bound that one case of a callee's table is past,
-    # the bound of a table stated of a switch that may be off, and a bound that
-    # one product of a table of products is past.
+    # the bound of a table stated of a switch that may be off, a bound that one
+    # product of a table of products is past, and the argument of a table's
+    # greatest result claimed past where it is.
     refuse "$standard" case_tables_false_claims \
-        "case_tables_false_claims.cpp:27:12: error [proof-failure]: verified function 'bounded_too_tightly' does not satisfy its contract" \
-        "case_tables_false_claims.cpp:48:12: error [proof-failure]: verified function 'bounded_when_off' does not satisfy its contract" \
-        "case_tables_false_claims.cpp:65:12: error [proof-failure]: verified function 'scaled_too_tightly' does not satisfy its contract"
+        "case_tables_false_claims.cpp:28:12: error [proof-failure]: verified function 'bounded_too_tightly' does not satisfy its contract" \
+        "case_tables_false_claims.cpp:49:12: error [proof-failure]: verified function 'bounded_when_off' does not satisfy its contract" \
+        "case_tables_false_claims.cpp:66:12: error [proof-failure]: verified function 'scaled_too_tightly' does not satisfy its contract" \
+        "case_tables_false_claims.cpp:74:16: error [kernel-rejection]: return path 'greatest_past path 1' does not satisfy its contract"
 done
 
 echo 'cases of a count claiming past what the loop establishes are refused in every standard'

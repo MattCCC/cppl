@@ -8,7 +8,9 @@
 // from that before it takes them. A third states, of the switch again, cases
 // that are each a product: the caller's bound needs every one of them supposed
 // as a premise of its own, since arithmetic alone does not bound a product it
-// meets inside a conclusion. The refused twins are in
+// meets inside a conclusion. One more caller bounds the argument instead of
+// the result: where the first table's result is its greatest, every case before
+// the one that states it is refuted in turn. The refused twins are in
 // `negative/case_tables_false_claims.cpp`.
 #include <cstdio>
 
@@ -74,8 +76,18 @@ verified unsigned scaled_when_on(unsigned k, unsigned a, bool on)
     return scaled(k, a, on);
 }
 
+verified unsigned greatest_at(unsigned k)
+    expects (k < 24u)
+    ensures (result >= 18u)
+{
+    if (code(k) == 95u) {
+        return k;
+    }
+    return 18u;
+}
+
 int main() {
-    std::printf("%u %u %u %u\n", bounded(0u), bounded(18u), bounded_when_on(18u, true),
-                scaled_when_on(7u, 100u, true));
+    std::printf("%u %u %u %u %u\n", bounded(0u), bounded(18u), bounded_when_on(18u, true),
+                scaled_when_on(7u, 100u, true), greatest_at(18u));
     return 0;
 }

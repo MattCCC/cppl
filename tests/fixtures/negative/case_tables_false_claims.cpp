@@ -1,8 +1,9 @@
 // SPEC: VERIFIED-008
 // The tables of fixtures/case_tables.cpp with a bound the case at 18 is past,
 // which states 95, with the bound claimed where the switch may be off, of
-// which the second table states nothing, and with a bound the last product of
-// the third is past, which reaches 80000.
+// which the second table states nothing, with a bound the last product of
+// the third is past, which reaches 80000, and with the argument of the first
+// table's greatest result claimed past 18, where it is.
 verified unsigned code(unsigned k)
     expects (k < 24u)
     ensures ((k == 0u ==> result == 11u) && (k == 1u ==> result == 48u) && (k == 2u ==> result == 85u) &&
@@ -65,7 +66,17 @@ verified unsigned scaled_too_tightly(unsigned k, unsigned a, bool on)
     return scaled(k, a, on);
 }
 
+verified unsigned greatest_past(unsigned k)
+    expects (k < 24u)
+    ensures (result >= 19u)
+{
+    if (code(k) == 95u) {
+        return k;
+    }
+    return 19u;
+}
+
 int main() {
     return static_cast<int>(bounded_too_tightly(0u) + bounded_when_off(0u, false) +
-                            scaled_too_tightly(0u, 1u, true));
+                            scaled_too_tightly(0u, 1u, true) + greatest_past(0u));
 }
