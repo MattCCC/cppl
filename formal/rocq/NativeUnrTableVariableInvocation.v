@@ -229,7 +229,7 @@ Proof.
   set (F := Automatic idx :: Automatic f :: division_stack n k K).
   set (start := registration_command a arg n f idx (conversion_branch test ok bad) result yes no final_index).
   set (initial := at_host i picks own entry start F).
-  destruct Reg as [(N & d & err & saved & _ & es & Walk & Source & Ready)|(P & b & Put & Written)].
+  destruct Reg as [(N & d & err & saved & _ & _ & es & Walk & Source & Ready)|(P & b & Put & Written)].
   - left. refine (Unwind plan (history ++ es) picks saved [idx;f] err (State N d) _ _ Ready).
     + exact (follow_client _ _ _ _ _ Prefix Walk).
     + apply keep_course; [|intros [Lost|Lost];discriminate].

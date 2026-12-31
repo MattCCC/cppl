@@ -1160,17 +1160,7 @@ Qed.
 Definition registration_result
     (outcome : (nat -> nat) -> (nat -> bool) -> (rv -> command) ->
       list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a :=
-  (exists pre data tail site tau own h K k n f idx M P w sign key err d,
-    let J := Automatic idx :: Automatic f :: division_stack n k K in
-    let at_error := (actual i, (tau,NativeUnrBufferHost.PUnwound err J own h)) in
-    let x := (data,(A.outside false site at_error,0)) in
-    es = pre ++ tail /\ runs (initial i init) pre x /\ runs x tail z /\
-    client_at i at_error (tau,Unwound err J (State P d)) /\
-    fetch M (at_cell f) = Some (enc_typed w sign key) /\
-    (P = new_local M idx [] \/
-     assign true (new_local M idx []) (variables_at a) (appended [] (variable_fields w sign key)) = Some P) /\
-    exists ty parts r base, key = Normalize.rfactors w sign parts /\
-      variable_return i init es z a tau own k K r base ty w sign parts d (Thrown err)) \/
+
   (exists pre data e rest site picks own mem b N test ok bad result yes no fields
       K k n f idx M ty q w sign parts,
     let arg := borrowed ty q in let u := Normalize.rfactors w sign parts in
@@ -1193,25 +1183,22 @@ Definition registration_result
     fetch M' (at_cell f) = Some (enc_typed w sign u) /\ fetch M' (at_cell idx) = Some (V_index 0) /\
     fetch M' (vars a) = Some (map_value T_variables []) /\
     reads_from i init a (List.length pre) /\
-    exists fs y post out tau saved L d answer,
+    exists fs y post out tau saved L d value,
+      let answer := Normal value in
       let returned := (tau, ends (fun _ => after) J (State L d) answer) in
       let back := response_point (actual i) tau own saved (fun _ => after) J answer 0 in
       e::rest = fs ++ post /\ runs x fs y /\ runs y post z /\
       snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
       client_at i back returned /\ S b <= d /\
       NativeUnrTableRegistrationFlow.recorded a f Leaf (enc_typed w sign u) 0 M' L /\
-      match answer with
-      | Normal _ => fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)]) /\
+      fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)]) /\
           (pending_expression i init es z \/
            let next := with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
                variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
            past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\
            registered_limit i init es z a tau own J L d w ty next /\
            after_selection i init es z a tau own k K ty q n f idx b d cv result yes no w sign parts M L /\
-           outcome tau own k K ty w sign parts)
-      | Thrown err => L = M' /\ exists r base,
-          variable_return i init es z a tau own k K r base ty w sign parts d (Thrown err)
-      end).
+           outcome tau own k K ty w sign parts)).
 Definition after_registration := registration_result (fun _ _ _ _ _ _ _ _ => True).
 Definition after_operand_registration i init es z a :=
   registration_result (selected_cache i init es z a) i init es z a.

@@ -197,7 +197,7 @@ Lemma register_bound_in_run : forall prefix_rows i init es z a,
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  pending_expression i init es z \/ registration_failure i init es z a own n F M \/
+  pending_expression i init es z \/
   registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End. intros * Frame Low
@@ -249,19 +249,10 @@ Proof.
     (at_cell b) (at_cell (S c)) (RClass 9%positive) ty q variable_kind None tail0 ret
     (index_exit Return c) (at_cell clock) (S d) rows _ rho cmd stack held mem IxLow Ix Fits OldD Expr End At)
     as [Done|[Pending|Next]];[now left|right;now left|right;right].
-  destruct (serve (actual i) (S (S tick)) 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|].
-  - left.
-    destruct (level_raise _ _ _ Level) as [W Put].
-    pose proof (release_raised (actual i) a V c W r (S (S (S tick))) k K err Old Level Put) as Release.
-    rewrite fuel_restored in Put by (vm_compute;reflexivity).
-    destruct (NativeKernelLinearMembers.level_assigned _ _ _ _ Put) as [[saved SetW] Full].
-    refine (failed_factor i init es z a own M n F w s poly g rows term ty f key d j tail tau
-      (S (S (S tick))) err W _ End Frame Low _ Full _).
-    + rewrite SetW. now apply NativeKernelLinearMembers.moved_step.
-    + refine (advance_result _ _ _ _ _ _ _ _ _ _ _ k K (State W (S (S (S tick)))) (Thrown err)
-        [] _ End Next _).
-      rewrite Layout. apply pass_drop. apply pass_drop. apply pass_drop. apply pass_drop. exact Release.
-  - right. exists fs,cf,b,ds,limits,G,St,ts,idx,cv,result,yes,no,clock,T,tau,tick,V,x,y,h.
+  destruct (serve (actual i) (S (S tick)) 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|] eqn:Cost.
+  - exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+      (serve_kind _ _ _ _ _ Cost) Next).
+  - exists fs,cf,b,ds,limits,G,St,ts,idx,cv,result,yes,no,clock,T,tau,tick,V,x,y,h.
     rewrite <- Size. split;[exact Pos|]. split;[exact Nonempty|].
     split;[exact Before|]. split;[exact Later|]. split;[exact Time|].
     split;[exact After|]. split;[exact Elapsed|]. split;[exact Fits|]. split;[exact Missing|].

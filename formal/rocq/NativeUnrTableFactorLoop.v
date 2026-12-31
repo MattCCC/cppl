@@ -461,9 +461,7 @@ Qed.
 Definition loop_cases prefix_rows (finish : nat -> list (nat * Z) -> Prop -> Prop)
     (accept : nat -> Prop -> Prop) i init es z state a own M n F w s poly term ty f key d :=
   field_write i init (List.length es) z a F_variables_ \/
-  raised_to_caller i init es z a own M n F \/
   (rejected_at_limit i init es z a own M n F \/
-   registration_failure i init es z a own n F M \/
    exists j g rows c remaining,
      S j + remaining = List.length (fst poly) /\
      ((pending_expression i init es z /\ recorded_factor prefix_rows i init es z a own M n F w s poly j g rows
@@ -509,14 +507,12 @@ Proof.
       i init es z (src held mem) a own W n F w s poly term ty f key d ->
     loop_continued prefix_rows i init es z (src held mem) a own W n F w s poly term ty f key d).
   { intros W InW Done. split.
-    - destruct Done as [Bad|[Raise|[[Full|[Failed|(j & g & rows & c & remaining & Size & [Pending|[_ Bound]])]]|Finish]]].
+    - destruct Done as [Bad|[[Full|(j & g & rows & c & remaining & Size & [Pending|[_ Bound]])]|Finish]].
       + now left.
-      + right;now left.
-      + right;right;left;now left.
-      + right;right;left;right;now left.
-      + right;right;left;right;right. exists j,g,rows,c,remaining. exact (conj Size (or_introl Pending)).
-      + right;right;left;right;right. exists j,g,rows,c,remaining. exact (conj Size (or_intror Bound)).
-      + right;right;now right.
+      + right;left;now left.
+      + right;left;right. exists j,g,rows,c,remaining. exact (conj Size (or_introl Pending)).
+      + right;left;right. exists j,g,rows,c,remaining. exact (conj Size (or_intror Bound)).
+      + right;now right.
     - exists W. split;[|exact (conj InW Done)].
       destruct InW as (_ & _ & ds & limits & G & St & t & Builder & _).
       exact (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder). }
@@ -538,13 +534,14 @@ Proof.
     destruct (loop_coefficient i init es z Ready Ow Fit Earlier Prior tau own M n a term ty f key d F
       w s poly j g rows b idx tail fs cf _ ds limits G _ St End Small Builder Ty Valid Pos
       (NativeKernelLinearSteps.residue_wide _ _ _ Valid Residue) Index Resume)
-      as [Raised|Request];[right;apply (Here M Input);right;left;exact (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input Raised)|].
+      as [(ts & clk & err & Kind & Past)|Request].
+    { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
     set (amount := Linear.centered w cf) in *.
     set (ps := insert_at (NativeKernelLinear.below_count idx rows) (idx,amount) rows) in *.
     destruct (coefficient_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
       own M n a term ty f key d F w s poly g rows b idx tail amount Index Absent Sorted FitRows Request)
-      as [Done|[Raised|(picks & clock & gen & Progress)]];
-      [now left|right;apply (Here M Input);right;left;exact (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input Raised)|].
+      as [Done|[(ts & clk & err & Kind & Past)|(picks & clock & gen & Progress)]];[now left| |].
+    { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
     assert (Growth : gathered_at prefix_rows a M w s poly (S j) ps).
     { destruct Gather as (ds' & limits' & G' & U & ts & Model & Rest).
       exists ds',limits',G',U,ts. split;[|exact Rest].
@@ -555,7 +552,7 @@ Proof.
       enough (Finish : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
         (w = 0 -> cache_write i init es z (src held mem) a \/
           caller_read i init es z a own n F M ps (snd poly))).
-      { destruct Finish as [Done|Return];[now left|right;apply (Here M Input);right;right;right].
+      { destruct Finish as [Done|Return];[now left|right;apply (Here M Input);right;right].
         exists picks,clock,gen,ps. exact (conj Growth (conj Return Progress)). }
       destruct w as [|w];[|right;discriminate].
       destruct (exact_loop_exit prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
@@ -572,38 +569,37 @@ Proof.
   rename M0 into M. rename Frame0 into Frame. rename Input0 into Input. rename Ty0 into Ty.
   destruct (factor_search prefix_rows i init es z Ready Ow Fit Earlier Prior a own M n F w s poly
     j g rows term ty f key d tail c _ End Frame Input Low Away Valid Poly Next)
-    as [Raised|Lookup];[right;apply (Here M Input);right;now left|].
+    as [(ts & clk & err & Kind & Past & _)|Lookup].
+  { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
   destruct (lookup_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own M n F w s poly j g rows term ty f key d tail c Frame Input Low Valid Poly Next Lookup)
-    as [Done|[Bad|[Raised|[Found|Miss]]]];
-    [now left|right;apply (Here M Input);now left|right;apply (Here M Input);right;now left| |].
+    as [Done|[Bad|[(ts & clk & err & Kind & Past & _)|[Found|Miss]]]];
+    [now left|right;apply (Here M Input);now left| | |].
+  { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
   2: { destruct (miss_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior _ own M n F w s poly j g rows
          term ty f key d tail c End Frame Input Low Next Miss) as [Full|Resume].
-       { right;apply (Here M Input);right;right;left;now left. }
+       { right;apply (Here M Input);right;left;now left. }
        destruct (record_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
          own M n F w s poly j g rows term ty f key d tail c Frame Low Away Valid Next Resume)
-         as [Done|[Bad|[Failed|Write]]];[now left|right;apply (Here M Input);now left| |].
-       - right;apply (Here M Input);right;right;left;right;now left.
-       - destruct (emplace_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior _ own M n F w s poly j g rows
-           term ty f key d tail c End Frame Low Write) as [Failed|Stored].
-         { right;apply (Here M Input);right;right;left;right;now left. }
+         as [Done|[Bad|Write]];[now left|right;apply (Here M Input);now left|].
+       - pose proof (emplace_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior _ own M n F w s poly j g rows
+           term ty f key d tail c End Frame Low Write) as Stored.
          destruct (register_bound_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
            own M n F w s poly j g rows term ty f key d tail c Frame Low Next Stored)
-           as [Done|[Pending|[Failed|Bound]]];[now left| | |].
-         + right;apply (Here M Input);right;right;left;right;right. exists j,g,rows,c,remaining.
+           as [Done|[Pending|Bound]];[now left| |].
+         + right;apply (Here M Input);right;left;right. exists j,g,rows,c,remaining.
            exact (conj Size (or_introl (conj Pending Stored))).
-         + right;apply (Here M Input);right;right;left;right;now left.
          + destruct (resume_registered prefix_rows i init es z Ready Ow Fit Earlier Prior rho held mem op J a own M n F w s poly j g rows
              term ty f key d tail c End Frame Input Low Away Valid Poly Next Bound)
              as [Done|[Needed|(U & Moved & InU & Found)]];[now left| |].
-           { right;apply (Here M Input);right;right;left;right;right. exists j,g,rows,c,remaining.
+           { right;apply (Here M Input);right;left;right. exists j,g,rows,c,remaining.
              exact (conj Size (or_intror (conj Needed Bound))). }
            assert (TyU : fetch U ty = Some (type_value w s)).
            { destruct Moved as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away.
              exact Ty. }
            destruct (Continue U (value_frame_moved _ _ _ _ _ Frame Moved) InU TyU Found)
              as [Done|[_ (W & [cl Eq] & Stop)]];[now left|right;split].
-           * right;right;left;right;right. exists j,g,rows,c,remaining. exact (conj Size (or_intror Bound)).
+           * right;left;right. exists j,g,rows,c,remaining. exact (conj Size (or_intror Bound)).
            * exists W. split;[rewrite Eq;now apply NativeKernelLinearMembers.moved_step|exact Stop]. }
   exact (Continue M Frame Input Ty Found).
 Qed.
@@ -666,10 +662,9 @@ Proof.
       (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly ps))
       (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
       i init es z (src held mem) a own U n F w s poly term ty f key d).
-  { destruct Outcome as [Bad|[Raised|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return)]]].
+  { destruct Outcome as [Bad|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return)]].
     - right;now left.
     - right;right;now left.
-    - right;right;right;now left.
     - assert (Reach : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
         (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly ps)).
       { destruct w as [|w];[right;contradiction|].
@@ -684,7 +679,7 @@ Proof.
           own U n F w s poly term ty f key d tau clock gen ps (value_frame_moved _ _ _ _ _ Frame Move)
           InU NormU Low Away TyU Valid (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly)))
           ltac:(lia) Gather Return) as [Done|Exit];[now left|right;intros _;exact Exit]. }
-      destruct Reach as [Done|Exit];[now left|]. right;right;right;right.
+      destruct Reach as [Done|Exit];[now left|]. right;right;right.
       exists tau,clock,gen,ps. exact (conj Gather (conj Exact (conj Return Exit))). }
   destruct Later as [Done|Exit];[now left|]. right. split;[exact Original|]. exists U.
   exact (conj Move (conj InU Exit)).

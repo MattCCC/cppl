@@ -345,7 +345,7 @@ Definition registered_here i origin history start initial a D m action part slot
     budget cq A B method j gq tree dt ds L G St close sigma own K M contents
     frame t ty factors kind cur test ok bad result yes no rest cont ret :=
   let v := appended contents (variable_fields w s (Normalize.rfactors w s parts)) in
-  (exists N f err entry,
+  (exists N f err entry, NativeCxxLogic.only_allocation err /\
     (N = M \/ assign true M (variables_at a) v = Some N) /\
     joint_prefix i start initial (sigma,Unwound err K (State N f))
       ((actual i,(sigma,NativeUnrBufferHost.PUnwound err K own entry)) : NativeUnrBufferEndpoint.point)) \/
@@ -393,16 +393,16 @@ Proof.
   set (push := variable_push a (variable_fields w s u) (fun _ => local)).
   destruct (joint_copy_on_exact i start initial sigma own h code K M c (enc_of_term u) push First
     (register_prefix M c K a index key frame t ty factors (fun _ => local) xs _ _ w s u
-      System Ty Term (proj2 Good))) as [(err & entry & Raised)|(n & entry & Before)].
-  { left. exists M,(S c),err,entry. exact (conj (or_introl eq_refl) Raised). }
+      System Ty Term (proj2 Good))) as [(err & entry & Failure & Raised)|(n & entry & Before)].
+  { left. exists M,(S c),err,entry. split; [exact Failure|]. exact (conj (or_introl eq_refl) Raised). }
 
   pose proof Before as (_ & _ & _ & Seen).
   destruct (register_step _ _ _ _ _ _ _ _ _ _ _ _ Seen Count)
     as (ys & N & saved & Read & Walk & Call & Back & _ & Changed).
   pose proof (joint_step _ _ _ _ _ _ _ _ Before Walk (fun b => proj1 (Call b)) Back) as Written.
   unfold granted in Written,Changed.
-  destruct (serve (actual i) n 0 (variable_cost ys)) as [err|].
-  { left. exists N,(S n),err,saved. exact (conj (or_introl (proj1 Changed)) Written). }
+  destruct (serve (actual i) n 0 (variable_cost ys)) as [err|] eqn:Grant.
+  { left. exists N,(S n),err,saved. split; [exact (serve_kind _ _ _ _ _ Grant)|]. exact (conj (or_introl (proj1 Changed)) Written). }
   destruct Changed as [Put Live].
   rewrite Read in Read0. injection Read0 as <-.
   destruct (pushed_builder _ _ _ _ _ _ _ _ _ _ _ _ Builder Read Put
@@ -411,8 +411,8 @@ Proof.
   set (decl := Begin (enc_of_term u) (term_live a index key frame t ty factors next ret)).
   destruct (joint_copy_on_exact i start initial sigma own saved local K N (S n) (enc_of_term u) decl Written
     (local_prefix N (S n) K a index key frame t ty factors kind cur next ret u Term (proj2 Good)))
-    as [(err & entry' & Raised)|(b & ready & Open)].
-  { left. exists N,(S (S n)),err,entry'. exact (conj (or_intror Put) Raised). }
+    as [(err & entry' & Failure & Raised)|(b & ready & Open)].
+  { left. exists N,(S (S n)),err,entry'. split; [exact Failure|]. exact (conj (or_intror Put) Raised). }
   destruct (registered_layout _ _ _ _ _ _ _ _ _ Builder Put) as ((g & layout & cs & New) & Fuel & Small).
   destruct (registered_variables _ _ _ _ Put) as [Spared Outside].
   assert (KeyOther : root key <> a).
@@ -464,7 +464,7 @@ Proof.
     a idx addr frame t ty factors kind cur test ok bad result yes no rest cont ret w s parts ix
     D m action part slot gen vt ds L G budget St cq A B method j gq tree dt version contents stamp close
     Active Builder Ty Apart TKey Factors Other FKey Proper OK Key Ix Fit Good Read Size Missing Older Resume Slot)
-    as [(N & f & err & entry & _ & Raised)|(N & b & _ & Done)].
+    as [(N & f & err & entry & _ & _ & Raised)|(N & b & _ & Done)].
   - left. exists K,stamp. split; [|exact (conj Resume Slot)].
     exists sigma,own,entry,(State N f),err. exact Raised.
   - right. eapply written_context; exact Done.

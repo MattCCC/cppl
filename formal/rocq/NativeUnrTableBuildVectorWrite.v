@@ -117,7 +117,7 @@ Proof.
     unfold dest,node in Walk,Run,End. rewrite Stack in Walk,Run,End.
     exact (vector_throw i sigma own h k K M n a p ds limits G (S r) St w s t slot gen cq gq xc xg rc rg
       trace policy tau locals e v held Ow Well At Builder Ty Away OK Fit Walk Run End). }
-  destruct Reg as [(Q & d & err & saved & _ & es & Walk & Source & Ready)|(Q & b & Put & Written)].
+  destruct Reg as [(Q & d & err & saved & _ & _ & es & Walk & Source & Ready)|(Q & b & Put & Written)].
   - refine (Unwind plan (history ++ es) picks saved [idx;f] err (State Q d) _ _ Ready).
     + exact (follow_client _ _ _ _ _ Prefix Walk).
     + apply keep_course; [|intros [Lost|Lost];discriminate].

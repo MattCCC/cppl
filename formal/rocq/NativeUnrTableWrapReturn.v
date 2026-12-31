@@ -967,10 +967,9 @@ Proof.
   destruct (loop_after_rows prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own M n F w s poly term ty f key d Frame Input Norm Low Away Ty Valid Read Poly remaining j g rows c Size Next)
     as [Done|[Original (U & Move & InU & Outcome)]];[now left|].
-  destruct Outcome as [Bad|[Raised|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return & Wrap)]]].
+  destruct Outcome as [Bad|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return & Wrap)]].
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. now left.
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. right;now left.
-  - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. right;right;now left.
   - assert (Reach : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
       (w <> 0 -> finite_caller i init es z (src held mem) a own U n F w poly ps)).
     { destruct (Nat.eq_dec w 0) as [->|NZ];[right;contradiction|].
@@ -982,7 +981,7 @@ Proof.
         as [Done|Exit];[now left|right;intros _;exact Exit]. }
     destruct Reach as [Done|Exit];[now left|].
     right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|].
-    right;right;right. exists tau,clock,gen,ps.
+    right;right. exists tau,clock,gen,ps.
     exact (conj Gather (conj Exact (conj Return (fun NZ => conj (Wrap NZ) (Exit NZ))))).
 Qed.
 
@@ -1009,7 +1008,7 @@ Lemma index_registered : forall prefix_rows i init es z a,
   framed_site prefix_rows i init es a n k K ty w s parts ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_after_index (raised_to_caller i init es z a) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site budget initial_heap tick0 res Selection.
   pose (access := fun poly count F d j addr U =>
@@ -1020,10 +1019,10 @@ Proof.
       conj Saved (conj Reg (conj Norm Step))))) budget initial_heap tick0 res Selection)
     as [Done|Later];[now left|].
   refine (written_index i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (raised_to_caller i init es z a) (delivered_progress prefix_rows i init es z (src held mem) a)
+    rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a)
     (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
-  { intros poly count F d j addr U (Input & _ & ((_ & Frame) & _) & _).
-    exact (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input). }
+  { intros poly count F d j addr U Grant (ts & clk & err & Kind & Past).
+    exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
   { intros picks U count term addr key d F poly route clock amount
       (Input & _ & ((Norm & Frame) & Read) & Step) Low Away Ty Valid Poly Route Amount Save.
     refine (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
@@ -1076,7 +1075,7 @@ Lemma selection_registered : forall prefix_rows i init es z a,
   framed_site prefix_rows i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at (raised_to_caller i init es z a) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site
     [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
@@ -1087,4 +1086,4 @@ Proof.
 Qed.
 
 Definition after_wrap_registration prefix_rows i init es z state a :=
-  registration_result (cache_selection_at (raised_to_caller i init es z a) (delivered_progress prefix_rows i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
+  registration_result (cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.

@@ -331,7 +331,7 @@ Lemma registration_prefix : forall i tau own h K M a arg c b idx test ok bad res
   fetch M (at_cell idx) = Some (V_index (List.length xs)) ->
   fetch M field = Some (variables xs) -> fits_index (List.length xs) ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinearValues.key_fits (w,s,u) -> a < idx ->
-  (exists N d err saved,
+  (exists N d err saved, NativeCxxLogic.only_allocation err /\
      (N = M \/ assign true M field pushed = Some N) /\
      joint_prefix i start initial (tau,Unwound err K (State N d))
        ((actual i,(tau,NativeUnrBufferHost.PUnwound err K own saved)) : NativeUnrBufferEndpoint.point)) \/
@@ -366,15 +366,15 @@ Proof.
   pose proof (NativeCxxLogic.fetch_member _ _ F_term _ (enc_of_term u) Key eq_refl) as Term.
   destruct (joint_copy_on_exact i start initial tau own h reg K M (S idx) (enc_of_term u) push First
     (register_prefix M (S idx) K a index key frame t ty q (fun _ => local) xs _ _ w s u
-      System Ty Term (proj2 Good))) as [(err & entry & Raised)|(n & entry & Before)].
-  { left. exists M,(S (S idx)),err,entry. exact (conj (or_introl eq_refl) Raised). }
+      System Ty Term (proj2 Good))) as [(err & entry & Failure & Raised)|(n & entry & Before)].
+  { left. exists M,(S (S idx)),err,entry. split;[exact Failure|]. exact (conj (or_introl eq_refl) Raised). }
   pose proof Before as (_ & _ & _ & Seen).
   destruct (register_step _ _ _ _ _ _ _ _ _ _ _ _ Seen Count)
     as (ys & N & saved & Read & Walk & Call & Back & _ & Changed).
   pose proof (joint_step _ _ _ _ _ _ _ _ Before Walk (fun b => proj1 (Call b)) Back) as Written.
   unfold granted in Written,Changed.
-  destruct (serve (actual i) n 0 (variable_cost ys)) as [err|].
-  { left. exists N,(S n),err,saved. exact (conj (or_introl (proj1 Changed)) Written). }
+  destruct (serve (actual i) n 0 (variable_cost ys)) as [err|] eqn:Grant.
+  { left. exists N,(S n),err,saved. split;[exact (serve_kind _ _ _ _ _ Grant)|]. exact (conj (or_introl (proj1 Changed)) Written). }
   destruct Changed as [Put Live].
   rewrite Get in Read. injection Read as <-.
   destruct (pushed_builder _ _ _ _ _ _ _ _ _ _ _ _ Builder Get Put Fit OK Good) as [_ Model].
@@ -382,8 +382,8 @@ Proof.
   set (decl := Begin (enc_of_term u) (term_live a index key frame t ty q next ret)).
   destruct (joint_copy_on_exact i start initial tau own saved local K N (S n) (enc_of_term u) decl Written
     (local_prefix N (S n) K a index key frame t ty q variable_kind None next ret u Term (proj2 Good)))
-    as [(err & entry' & Raised)|(clock & held & Open)].
-  { left. exists N,(S (S n)),err,entry'. exact (conj (or_intror Put) Raised). }
+    as [(err & entry' & Failure & Raised)|(clock & held & Open)].
+  { left. exists N,(S (S n)),err,entry'. split;[exact Failure|]. exact (conj (or_intror Put) Raised). }
   pose proof Open as (_ & _ & _ & Client).
   destruct (NativeUnrTableBuilder.declares_cell _ _ _ _ _ _ _ _ _ Client) as (Step & BeginStep & Born).
   set (v := enc_of_term u).
@@ -450,7 +450,6 @@ Lemma record_in_run : forall prefix_rows i init es z a,
   indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   field_write i init (List.length es) z a F_variables_ \/
-  registration_failure i init es z a own n F M \/
   recording_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Low Away Valid
@@ -492,15 +491,13 @@ Proof.
   destruct (registration_prefix i tau own h H U a arg c b idx test ok bad result yes no
     w s u ds limits G r St xs At Start Read Typed Ix
     (NativeCxxLogic.fetch_extends _ _ _ _ Get Extend) Fits Valid Key ltac:(lia))
-    as [(Q & clock & err & live & Change & events & Walk & _ & Seen)|
+    as [(Q & clock & err & live & Failure & Change & events & Walk & _ & Seen)|
         (Q & clock & live & Push & After & StateR & events & Walk & Course & Seen)].
-  - right;right;left.
-    destruct (client_prefix _ _ _ Walk data site suffix z dest Rem End) as (R & after & Split & Go & Rest).
-    refine (failed_registration i init es z a own M n F w s poly g rows term ty f key d j tail tau
-      c P b u idx xs Q _ clock err dest End Frame Low Old Later Time Debit Change _).
-    eexists (pre ++ events),_,after,site,live.
-    split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
-    exact (conj Rest (conj eq_refl Seen)).
+  - destruct (client_prefix _ _ _ Walk data site suffix z dest Rem End) as (R & after & Split & Go & Rest).
+    exfalso. refine (no_storage_before_table _ _ _ Ready Ow Fit Earlier (pre ++ events) _ after z
+      site tau own live H (State Q clock) err dest _ (routed_join _ _ _ _ _ Beg Go)
+      Rest eq_refl Seen End Failure).
+    now rewrite Cut,Split,app_assoc,<- length_app.
   - set (R := (clock,Cell 0 (enc_of_term u)) :: Q) in *.
     set (cont := registration_continuation a arg c b idx test ok bad result yes no clock) in *.
     set (cmd := vars_call a (at_cell idx) (at_cell b) cont) in *.
@@ -526,7 +523,7 @@ Proof.
         ds limits G r (pushed_state St w s u) Path ltac:(rewrite Mem;exact StateR)
         (or_intror (ex_intro _ idx (ex_intro _ (List.length xs) (ex_intro _ cont
           (conj eq_refl (conj ReadIndex Fits)))))) ReadKey Key) as [Done|Bad];[now left|right;now left].
-    + right;right;right.
+    + right;right.
       exists tau,fs,cf,P,b,ds,limits,G,St,ts,idx,xs,test,ok,bad,result,yes,no,Q,clock.
       split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|].
       split;[exact Old|]. split;[exact Later|]. split;[exact Debit|]. split;[exact Key|].
@@ -562,6 +559,25 @@ Proof.
   do 4 eexists. split;[eassumption|]. split;[eassumption|]. split;eassumption.
 Qed.
 
+From CppL Require NativeUnrTablePickedWalk.
+
+(* The last comparison in a refused search is an actual callback, even
+   when a prefix of either subtree has already been inspected. *)
+Lemma comparison_storage : forall E ks t M p q g c start ms out,
+  NativeUnrTablePickedWalk.picked_walk E ks t M p q g c start ms out ->
+  forall a b err, In (Refused a b err) ms -> NativeCxxLogic.only_allocation err.
+Proof.
+  intros * Walk. induction Walk;intros x1 x2 err Seen.
+  - apply in_map_iff in Seen as (n & Eq & _). discriminate.
+  - destruct Seen as [Eq|Seen].
+    + destruct r as [bit|ex];[discriminate|]. injection Eq as _ _ ->.
+      match goal with
+      | H : NativeUnrTableCallbacks.typed_reply _ _ _ _ |- _ =>
+         destruct H as (_ & _ & _ & _ & _ & _ & Kind);exact Kind
+      end.
+    + exact (IHWalk _ _ _ Seen).
+Qed.
+
 Lemma indexed_write_return : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest sigma own h K a addr idx ix M c w s t fields after,
@@ -594,7 +610,7 @@ Lemma indexed_write_return : forall i init n,
           Linear.find_var (Linear.svarmap St) w s t = None ->
           ix = List.length (Linear.svars St) -> a < addr ->
           NativeKernelLinear.builder_at N a ds limits G fuel (indexed_state St w s t))
-    | Thrown _ => N = M
+    | Thrown _ => False
     end.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Size Plain.
@@ -673,12 +689,19 @@ Proof.
       rewrite Split in Typed. apply Forall_app in Typed as [PrefixMarks _].
       exact (builder_after_emplace _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         Model Vars Missing Length Older Size Good Result PrefixMarks Change).
-  - destruct res as [[j [|]]|exception];cbn [variable_result] in Change.
-    + destruct Change as (_ & _ & _ & Eq). discriminate.
-    + destruct Change as [_ Change]. destruct (serve (actual i) d 0 _) in Change.
-      * exact (proj1 Change).
-      * destruct Change as (_ & Eq & _). discriminate.
-    + exact (proj1 (proj2 Change)).
+  - refine (no_storage_before_table _ _ _ Ready Ow Fit Earlier ((pre ++ fs) ++ ticks) last0 rest z
+      _ tau own (NativeUnrTableCallbacks.at_clock saved f) K (State N f) err dest _
+      Reached Rest LastAt Last End _).
+    + rewrite !length_app. rewrite Cut,Parts,!length_app in Len. lia.
+    + destruct res as [[j [|]]|exception];cbn [variable_result] in Change.
+      * destruct Change as (_ & _ & _ & Eq). discriminate.
+      * destruct Change as [_ Change]. destruct (serve (actual i) d 0 [Row (i_key T_variables) (i_value T_variables)]) eqn:Serve in Change.
+        -- destruct Change as (_ & _ & Eq). injection Eq as <-. exact (serve_kind _ _ _ _ _ Serve).
+        -- destruct Change as (_ & Eq & _). discriminate.
+      * destruct Change as (_ & _ & _ & Eq). injection Eq as <-.
+        destruct (refused_walks _ _ _ _ _ Result) as (front & l & other & _ & _ & _ & Same & _).
+        apply (comparison_storage _ _ _ _ _ _ _ _ _ _ _ Steps l other).
+        rewrite Split,Same. apply in_or_app. left. apply in_or_app. right. now left.
 Qed.
 
 Definition recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
@@ -725,7 +748,6 @@ Lemma emplace_in_run : forall prefix_rows i init es z a,
   forall dest own M n F w s poly j g rows term ty f key d tail c,
   calling (snd z) = Some dest -> value_frame a n F M -> a < d ->
   recording_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  registration_failure i init es z a own n F M \/
   recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Low
@@ -764,15 +786,8 @@ Proof.
       Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & Done).
   assert (Whole : es = (pre ++ events) ++ rest) by now rewrite Cut,Split,app_assoc.
   pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
-  destruct answer as [v|err].
-  2: { left. refine (failed_registration i init es z a own M n F w s poly g rows term ty f key d j tail rho
-         c P b u idx xs Q _ tick err dest End Frame Low Old Later Time Debit (or_intror Push) _).
-       refine (advance_result i init es z rho own (fun _ => cont) J T tick (Thrown err) Return _
-         (State Q tick) (Thrown err) [] dest End _ _).
-       - exists (pre ++ events),x,rest,out,live.
-         exact (conj Whole (conj Before (conj Tail (conj Back EndAt)))).
-       - rewrite Done. apply pass_drop. apply resting. }
-  right. destruct (variables_in_builder _ _ _ _ _ _ _ Model) as (ys & Check & _ & Size & _).
+  destruct answer as [v|err];[|contradiction].
+  destruct (variables_in_builder _ _ _ _ _ _ _ Model) as (ys & Check & _ & Size & _).
   rewrite Get in Check. injection Check as <-.
   exists fs,cf,P,b,ds,limits,G,St,ts,idx,xs,test,ok,bad,result,yes,no,Q,clock.
   split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|].

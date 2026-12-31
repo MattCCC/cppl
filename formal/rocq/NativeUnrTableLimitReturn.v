@@ -480,6 +480,144 @@ Definition past_result i init es z tau own ret K u r :=
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false out target,0) /\ client_at i target (tau,ends ret K u r).
 
+From CppL Require Import NativeKernelSourceDispatch.
+From CppL Require NativeUnrBufferReview NativeUnrBufferClosures NativeUnrBufferStack
+  NativeUnrBufferJoin NativeUnrBufferHandlers NativeUnrBufferUnwind NativeUnrBufferAgreement
+  NativeUnrTableClientCalls NativeUnrTableStack NativeUnrTableBuilderFrame NativeUnrTableCacheOrigin.
+
+Section UnwindingCalls.
+Import NativeUnrBufferReview.
+Local Abbreviation table_call := NativeUnrTableRouting.calling.
+(* The suspended cleanup may itself have arbitrary local calls. Only
+   after its return is the original exception back on the caller stack. *)
+Local Abbreviation helper_frames := (@NativeUnrBufferClosures.in_frames
+  NativeUnrBufferReview.unobserved NativeUnrBufferReview.ClientRegion).
+Local Abbreviation cleanup_body ex K := (NativeUnrTableStack.suspend
+  (fun _ => Cleaned) (Unwinding ex :: K)).
+
+Inductive storage_cleanup : config -> Prop :=
+| UnwindStorage : forall ex K s, storage_failure ex = true ->
+    storage_cleanup (Unwound ex K s)
+| InvokeCleanup : forall ex last K s, storage_failure ex = true ->
+    NativeUnrBufferStack.cleanup_call last ->
+    storage_cleanup (Running last (Unwinding ex :: K) s)
+| InCleanup : forall ex K x, storage_failure ex = true -> helper_frames x ->
+    storage_cleanup (cleanup_body ex K x)
+| CleanupStopped : forall o, storage_cleanup (Stopped o).
+
+Lemma cleanup_outside_table : forall x, storage_cleanup x ->
+  match x with Running c _ _ => calls_table c = false | _ => True end.
+Proof.
+  intros x H. destruct H as [|ex last K s Fail (j & p & [->| ->] & ->)|ex K x Fail Local|];
+    try exact I; try reflexivity.
+  destruct x as [c J s| |[]];try exact I;try reflexivity.
+  destruct c;try reflexivity.
+  pose proof (NativeUnrTableClientCalls.local_invoke _ _ _ _ _ Local) as Client.
+  destruct (NativeUnrTableClientCalls.helper_entry _ [] [] Client) as [[_ Free] _].
+  change (table_member i = false). unfold table_member. now rewrite Free.
+Qed.
+
+Lemma cleanup_step_closed : forall i G sigma x E pick ev y,
+  owed i -> NativeUnrBufferJoin.led i G (sigma,x) ->
+  storage_cleanup x ->
+  NativeUnrMachine.step E (NativeUnrHost.entered captured) (NativeUnrHost.opened captured)
+    pick x = Some (ev,y) -> storage_cleanup y.
+Proof.
+  intros * Ow Run H Step.
+  destruct H as [ex K s Fail|ex last K s Fail Code|ex K x Fail Local|o];[| | |discriminate].
+  - destruct (@NativeUnrBufferClosures.frames_from NativeUnrBufferReview.with_exits
+      NativeUnrBufferReview.with_closures i Ow (NativeUnrBufferReview.include_all _ _)
+      (@NativeUnrBufferClosures.entry_reviewed NativeUnrBufferReview.with_exits)
+      G _ Run) as [g [Stack _]].
+    destruct K as [|f K];[injection Step as _ <-;constructor|].
+    pose proof (NativeUnrBufferHandlers.saved_exit _ _ (proj1 Stack)) as Frame.
+    destruct f as [a|h| |last| | |];unfold NativeUnrMachine.step,NativeUnrMachine.unwind in Step.
+    + destruct (NativeCxxMachine.release a s);unfold NativeUnrMachine.wrong in Step;
+        inversion Step;subst;[now apply UnwindStorage|constructor].
+    + rewrite (Frame ex Fail) in Step. injection Step as _ <-. now apply UnwindStorage.
+    + injection Step as _ <-. constructor.
+    + injection Step as _ <-. exact (InvokeCleanup _ _ _ _ Fail Frame).
+    + injection Step as _ <-. constructor.
+    + injection Step as _ <-. now apply UnwindStorage.
+    + injection Step as _ <-. now apply UnwindStorage.
+  - destruct Code as (j & p & Kind & ->). injection Step as _ <-.
+    destruct s as [M n].
+    refine (InCleanup ex K (Running (NativeUnrHost.entered captured j [RLoc p]) []
+      (State M n)) Fail _).
+    apply NativeUnrTableClientCalls.helper_start.
+    + destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Run) as (g & (_ & _ & Bound & _) & _).
+      intros a cell Get. exact (Bound a (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))).
+    + destruct Kind as [->| ->].
+      * rewrite NativeUnrBufferUnwind.death_return. exact I.
+      * exact (proj2 (NativeUnrTableClientCalls.helper_entry 25 [RLoc p] [] ltac:(vm_compute;reflexivity))).
+  - destruct (NativeUnrMachine.progress E (NativeUnrHost.entered captured)
+      (NativeUnrHost.opened captured) pick x) as [[o ->]|(e & next & One)].
+    + destruct o;try discriminate Step;injection Step as _ <-;[now apply UnwindStorage|constructor].
+    + rewrite (NativeUnrTableStack.suspended_step _ _ _ _ _ _ _ _ _ One) in Step.
+      injection Step as _ <-. apply InCleanup;[exact Fail|].
+      exact (@NativeUnrBufferClosures.in_frames_step NativeUnrBufferReview.unobserved
+        NativeUnrBufferReview.ClientRegion _ _ _ _ _ Local
+        (NativeUnrTableClientCalls.helper_body _ Local) One).
+Qed.
+
+Lemma cleanup_course : forall i pi d fs z,
+  course drawing reply event count (stepping i) pi d fs z ->
+  forall G, owed i -> NativeUnrBufferJoin.led i G d ->
+  storage_cleanup (snd d) -> storage_cleanup (snd z).
+Proof.
+  intros * Path. induction Path as [d|[sigma x] ev y fs z Step Tail IH];intros G Ow Run Clean;[exact Clean|].
+  apply (IH _ Ow (NativeUnrBufferJoin.LedNext i _ _ _ _ _ Run Step)).
+  unfold on,stepping,pace in Step.
+  destruct (NativeUnrMachine.step _ _ _ _ _) as [[e v]|] eqn:One;[|discriminate].
+  injection Step as <- <-. exact (cleanup_step_closed _ _ _ _ _ _ _ _ Ow Run Clean One).
+Qed.
+
+Lemma no_storage_before_table : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre y suffix z out tau own h K u ex dest,
+  let target := (actual i,(tau,NativeUnrBufferHost.PUnwound ex K own h)) in
+  List.length pre + List.length suffix <= n -> runs (initial i init) pre y ->
+  runs y suffix z -> snd y = (A.outside false out target,0) ->
+  client_at i target (tau,Unwound ex K u) ->
+  table_call (snd z) = Some dest -> NativeCxxLogic.only_allocation ex -> False.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Len Beg Tail Here (Raw & Track & _) Call Fail.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i)) (begun i init)
+    (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (NativeUnrTablePosted.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  assert (Eq : d = (tau,Unwound ex K u)).
+  { rewrite Here in View. exact (NativeUnrTableBuilderFrame.single_view i (A.outside false out target,0) d
+      (tau,Unwound ex K u) eq_refl eq_refl View
+      (conj eq_refl (conj Ow (conj Fit (conj Raw Track))))). }
+  subst d.
+  destruct (NativeUnrTableCacheOrigin.source_interval i init n Ready Earlier
+    y suffix z Tail pre pi _ Beg Len Past View) as (theta & events & last & _ & Path & Seen).
+  destruct Track as (G & Run & _).
+  pose proof (cleanup_outside_table _ (cleanup_course _ _ _ _ _ Path G Ow Run
+    (UnwindStorage _ _ _ Fail))) as Quiet.
+  destruct (called _ _ Call) as (b & old & p & rs & replies & Place & Table).
+  rewrite Place in Seen.
+  change (NativeUnrBufferEndpoint.observes i p last /\ p = dest /\ rs = []) in Seen.
+  destruct Seen as [Base [-> _]].
+  destruct dest as [E [rho [cmd J held mem| | |]]];try discriminate Table.
+  pose proof (proj1 Base) as Env. cbn [fst] in Env. subst E.
+  rewrite (running_source i rho held mem cmd J last Base) in Quiet.
+  change (calls_table cmd = false) in Quiet. exact (Bool.diff_true_false (eq_trans (eq_sym Table) Quiet)).
+Qed.
+
+Lemma no_thrown_result : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall tau own ret K u ex dest, table_call (snd z) = Some dest ->
+  NativeCxxLogic.only_allocation ex ->
+  ~ past_result i init es z tau own ret K u (Thrown ex).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Call Fail (pre & y & post & out & h & Cut & Beg & Tail & Here & At).
+  exact (no_storage_before_table _ _ _ Ready Ow Fit Earlier pre y post z out tau own h K u ex dest
+    ltac:(now rewrite Cut,length_app) Beg Tail Here At Call Fail).
+Qed.
+
+End UnwindingCalls.
+
 Lemma advance_result : forall i init es z tau own k K M d prior ret J u result cost dest,
   calling (snd z) = Some dest ->
   past_result i init es z tau own k K (State M d) prior ->

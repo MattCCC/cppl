@@ -478,7 +478,7 @@ Definition raised_on i origin initial K :=
 Lemma joint_copy_on_exact : forall i origin initial sigma own h c K M n v k,
   joint_prefix i origin initial (sigma,Running c K (State M n)) (at_host i sigma own h c K) ->
   paired c K (State M n) (copy_before v k) K (State M n) ->
-  (exists e entry, joint_prefix i origin initial (sigma,Unwound e K (State M (S n)))
+  (exists e entry, NativeCxxLogic.only_allocation e /\ joint_prefix i origin initial (sigma,Unwound e K (State M (S n)))
     ((actual i,(sigma,NativeUnrBufferHost.PUnwound e K own entry)) : NativeUnrBufferEndpoint.point)) \/
   exists f saved, joint_prefix i origin initial (sigma,Running k K (State M f)) (at_host i sigma own saved k K).
 Proof.
@@ -493,9 +493,12 @@ Proof.
   { intros b. econstructor; [exact (Source _)|constructor]. }
   pose proof (joint_step _ _ _ _ _ _ _ _ Next
     (walk_last _ _ _ ltac:(constructor) _ _ Paid) Move After) as Final.
-  destruct (granted i n (copy_needs v)) as [r|e].
+  destruct (granted i n (copy_needs v)) as [r|e] eqn:Grant.
   - right. exists (S n),(ticked saved). exact Final.
-  - left. exists e,(ticked saved). exact Final.
+  - left. exists e,(ticked saved). split; [|exact Final].
+    unfold granted in Grant.
+    destruct (serve (actual i) n 0 (copy_needs v)) eqn:Denied; [|discriminate].
+    injection Grant as ->. exact (serve_kind _ _ _ _ _ Denied).
 Qed.
 
 Lemma joint_copy_on : forall i origin initial sigma own h c K M n v k,
@@ -506,7 +509,7 @@ Lemma joint_copy_on : forall i origin initial sigma own h c K M n v k,
 Proof.
   intros * Prior Ready.
   destruct (joint_copy_on_exact i origin initial sigma own h c K M n v k Prior Ready)
-    as [(e & entry & Failed)|Completed].
+    as [(e & entry & _ & Failed)|Completed].
   - left. exists sigma,own,entry,(State M (S n)),e. exact Failed.
   - now right.
 Qed.
