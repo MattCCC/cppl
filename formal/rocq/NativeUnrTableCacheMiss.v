@@ -632,7 +632,10 @@ Proof.
   - rewrite Eq,length_app in Short. lia.
 Qed.
 
-Definition miss_under (carry : list event -> Prop) i init (es : list event) z a own ret J M size ty r St accept :=
+(* Keep the caller's stack, local cells and typed key on the same prefix. *)
+Local Abbreviation lookup_invariant :=
+  (list event -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> (nat * bool * Syntax.term)%type -> Prop).
+Definition miss_under (carry : lookup_invariant) i init (es : list event) z a own ret J M size ty r St accept :=
   exists prefix entry suffix picks held F L key term n f w sign t ds limits G d,
     let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
     let final := at_host i picks own held cmd F in
@@ -645,10 +648,10 @@ Definition miss_under (carry : list event -> Prop) i init (es : list event) z a 
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
     (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) /\ size <= List.length prefix /\
     cache_before_write i init (List.length es) a prefix entry final /\
-    carry prefix.
+    carry prefix F L (w,sign,t).
 
 Definition miss_at_for i init es z a own ret J M size ty r St since accept :=
-  miss_under (fun pre => reads_from i init a since -> reads_from i init a (List.length pre))
+  miss_under (fun pre _ _ _ => reads_from i init a since -> reads_from i init a (List.length pre))
     i init es z a own ret J M size ty r St accept.
 
 Definition miss_at i init es z a own ret J M size ty r St since :=
@@ -673,7 +676,7 @@ Lemma after_end_with : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
   (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) -> size <= List.length prefix ->
-  forall carry : list event -> Prop, (forall later, only_reads i init prefix later -> carry later) ->
+  forall carry : lookup_invariant, (forall later, only_reads i init prefix later -> carry later F L (w,sign,t)) ->
   miss_under carry i init es z a own ret J M size ty r St accept.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound carry Keep.
@@ -838,7 +841,7 @@ Theorem empty_lookup_with : forall i init es z a,
   fetch L (cache_field a) = Some (map_value T_values []) ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   size <= List.length prefix -> prepared_lookup_for a key L k w sign t (actual i) K ret P M r St accept term ty ->
-  forall carry : list event -> Prop, (forall later, only_reads i init prefix later -> carry later) ->
+  forall carry : lookup_invariant, (forall later, only_reads i init prefix later -> carry later K L (w,sign,t)) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
     miss_under carry i init es z a own ret P M size ty r St accept.
 Proof.
@@ -1093,7 +1096,7 @@ Proof.
     Below Model Ty Empty Valid Time Key Access Header).
 Qed.
 
-Definition expression_from (before : list event -> Prop) i init es z a ty r St
+Definition expression_from (before : lookup_invariant) i init es z a ty r St
     (carry : _ -> nat -> list NativeUnrMachine.frame -> list (nat * cell) -> Prop) :=
   exists prefix entry suffix tau own held F M key term n f w sign t ds limits G d,
     let poly := Normalize.read w sign t in
@@ -1102,7 +1105,7 @@ Definition expression_from (before : list event -> Prop) i init es z a ty r St
     a < S key /\ S key < d /\ NativeKernelLinear.builder_at M a ds limits G r St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
     fetch M (at_cell f) = Some (norm_value t) /\ fetch M ty = Some (type_value w sign) /\
-    fetch M (cache_field a) = Some (map_value T_values []) /\ (carry own n F M /\ before prefix) /\
+    fetch M (cache_field a) = Some (map_value T_values []) /\ (carry own n F M /\ before prefix F M (w,sign,t)) /\
      (let cmd := expression_body env (prepared_exit n) d in let J := expression_stack d F in
       let L := expression_cells M d w sign poly 0 [] 0 in let last := at_host i tau own held cmd J in
       Syntax.int_ty_ok w sign = true /\ NativeKernelLinear.polynomial_fits w sign poly /\
@@ -1123,7 +1126,7 @@ Definition expression_from (before : list event -> Prop) i init es z a ty r St
             (NativeCxxValue.member (at_cell (S d)) F_terms) ->
           row_origin i init (List.length es) (fst (fst at_call)) action (src own out))).
 
-Definition expression_under := expression_from (fun _ => True).
+Definition expression_under := expression_from (fun _ _ _ _ => True).
 
 Definition expression_started i init es z a ty r St :=
   expression_under i init es z a ty r St (fun _ _ _ _ => True).
@@ -1232,7 +1235,10 @@ Definition literal_frame prefix_rows i a tau own h K key d k :=
     client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M c)) /\
     fetch M (cache_field a) = Some (map_value T_values []) /\
     exists V U ds limits G, L = (d,V)::U /\ a < d /\ value_frame a n F U /\
-      NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows).
+      NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows) /\
+      exists w sign t v, key < d /\ fetch U (at_cell key) = Some (enc_typed w sign t) /\
+        NativeKernelLinearValues.key_fits (w,sign,t) /\ Normalize.read w sign t = ([],v) /\
+        Syntax.int_ty_ok w sign = true /\ NativeKernelObjects.fits_wide v /\ x = Semantics.twrap w sign v.
 Definition literal_request prefix_rows i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
@@ -1298,14 +1304,14 @@ Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
 
 Definition factor_request prefix_rows i init es z a := exists suffix,
   factor_at_with prefix_rows (framed_site prefix_rows i init es a) i init es z a suffix.
-Theorem polynomial_result_with : forall (before after_read : list event -> Prop) i init es z a dest own ret K N size ty r St accept,
+Theorem polynomial_result_with : forall (before after_read : lookup_invariant) i init es z a dest own ret K N size ty r St accept,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   miss_under before i init es z a own ret K N size ty r St accept ->
-  (forall pre later, before pre -> only_reads i init pre later -> after_read later) ->
+  (forall pre later F M u, before pre F M u -> only_reads i init pre later -> after_read later F M u) ->
   returned_read i init es z a own ret K N size accept \/
   (expression_from after_read i init es z a ty r St
      (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
-   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre, before pre -> reads_from i init a (List.length pre)) ->
+   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre F M u, before pre F M u -> reads_from i init a (List.length pre)) ->
     initial_links a ->
     (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
     returned_read i init es z a own ret K N size accept)).
@@ -1394,7 +1400,7 @@ Proof.
         split;[exact Low|]. split;[lia|]. split;[exact Model|].
         split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
         split;[exact Ty|]. split;[exact Empty|]. split;[exact (conj (conj eq_refl (conj Restore Frame))
-          (Track _ _ Continue (through_client _ _ _ _ _ _ _ _ Beg Here Walk)))|].
+          (Track _ _ F M _ Continue (through_client _ _ _ _ _ _ _ _ Beg Here Walk)))|].
         split;[exact Width|]. split;[exact Poly|].
         split;[exact Below|]. split;[exists st;exact (unarmed_gap _ _ _ Walk entry st y Point Skip)|]. split;[exact Back|].
         split;[exact Active|]. split;[exact Read|].
@@ -1424,7 +1430,11 @@ Proof.
           split.
           - unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
             exact Empty.
-          - eexists _,M,ds,limits,G. split;[reflexivity|]. split;[lia|]. exact (conj Frame Model). }
+          - eexists _,M,ds,limits,G. split;[reflexivity|]. split;[lia|].
+            split;[exact Frame|]. split;[exact Model|]. exists w,sign,t,v.
+            split;[lia|]. split;[exact Key|]. split;[exact Valid|]. split;[exact PolyRead|].
+            split;[exact Width|]. split;[|reflexivity].
+            exact (NativeKernelLinearSteps.residue_wide _ _ _ Width (proj1 (proj2 Poly))). }
         rewrite Memory in Cache |- *.
         exact (literal_saving _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
           Below Model Ty Empty Valid ltac:(lia) Key Cache).
@@ -1492,7 +1502,7 @@ Proof.
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
-             (walks_together _ _ _ Walk _ _ More) (Reads _ Continue)).
+             (walks_together _ _ _ Walk _ _ More) (Reads _ F M _ Continue)).
 Qed.
 
 Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,
@@ -1507,11 +1517,11 @@ Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r 
     returned_read i init es z a own ret K N size accept)).
 Proof.
   intros * Ow Fit Call Miss.
-  destruct (polynomial_result_with _ (fun _ => True) i init es z a dest own ret K N size ty r St accept Ow Fit Call Miss (fun _ _ _ _ => I))
+  destruct (polynomial_result_with _ (fun _ _ _ _ => True) i init es z a dest own ret K N size ty r St accept Ow Fit Call Miss (fun _ _ _ _ _ _ _ => I))
     as [Done|[Read Next]];[now left|right]. split.
   - exact Read.
   - intros cs Level Start Apart Reads. apply (Next cs Level Start Apart).
-    intros pre Preserve. exact (Preserve Reads).
+    intros pre F M u Preserve. exact (Preserve Reads).
 Qed.
 
 Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,

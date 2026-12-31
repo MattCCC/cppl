@@ -398,7 +398,7 @@ Theorem value_before_table : forall i sigma own h k K M n a term ty ds limits G 
     let F := prepared_stack f key (division_stack n k K) in
     let target := (tau,Running cmd F (State L (S key))) in let final := at_host i tau own held cmd F in
     prefix_walk first events final /\ through_call i origin policy es target /\ client_at i final target /\
-    S (S n) <= f /\ f < key /\
+    S (S n) <= f /\ f < key /\ took_level a M r N /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
     NativeKernelLinearValues.key_fits (w,s,t) /\ fetch L (at_cell key) = Some (enc_typed w s t) /\
     fetch L (at_cell f) = Some (norm_value t) /\
@@ -433,6 +433,7 @@ Proof.
       (normalized_type (frame_env a term ty n)) (prepared_exit n)). }
   cbv zeta. rewrite <- Find. split;[exact (walks_together _ _ _ Go _ _ Move)|].
   split;[exact Run|]. split;[exact Seen|]. split;[exact Later|]. split;[exact Fresh|].
+  split;[exact Take|].
   split;[exact Builder|]. split;[exact (conj Width Valid)|].
   split;[exact Key|]. split;[exact Norm|]. split;[exact Exact|].
   split.

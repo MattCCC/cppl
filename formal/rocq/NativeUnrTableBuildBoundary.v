@@ -229,7 +229,7 @@ Proof.
     a term (at_cell (S n)) ds limits G r St x w sign Ow Fit Seen Current Arg (Nat.lt_neq _ _ Low) Size
     (NativeCxxLogic.fetch_here _ _ _ [] _) ltac:(change (S n <> a);lia) Width)
     as [(events & picks & held & d & result & es & Move & Run & Here & Later & _ & Exit)|
-        (events & picks & held & f & t & R & es & Move & _ & Here & Fresh & _ & Model & Key & Got & Normalized & _ & TypeRead & Restore)].
+        (events & picks & held & f & t & R & es & Move & _ & Here & Fresh & _ & _ & Model & Key & Got & Normalized & _ & TypeRead & Restore)].
   - left. destruct (decline_operand (actual i) refute a p n M q w sign K k d result env places ret Reply Exit)
       as (price & clock & answer & Time & Only & Done).
     destruct (response_progress i _ es (turn (actual i)) picks own held (proposition_lhs refute a p n)
@@ -771,7 +771,7 @@ Proof.
     destruct (value_before_table i tau own out cont J L g a p ty ds limits G fuel_bound St
       x w s Ow Fit Seen Current Read Off Small TypeOf Other Width)
       as [(hist & picks & held & c & prior & es & Walk & Run & Linked & TimeAt & _ & Failure)|
-          (hist & picks & held & c & y & R & es & Walk & _ & Linked & Fresh & _ & End & Valid & Key & Normalized & _ & TypeRead & Restore)].
+          (hist & picks & held & c & y & R & es & Walk & _ & Linked & Fresh & _ & _ & End & Valid & Key & Normalized & _ & TypeRead & Restore)].
     + destruct (Decline c prior Failure) as (price & b & r & Large & Error & Only & Old).
       destruct (truth_declined (actual i) a M n q f lhs d rhs j source k K cb env places ret b r Reply Answer Error)
         as (tail & clock & answer & Final & Preserve & Exit).
