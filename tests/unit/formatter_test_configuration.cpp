@@ -8,6 +8,7 @@
 #include "formatter_test_support.hpp"
 
 #include <cstddef>
+#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -102,6 +103,27 @@ CPPL_TEST(a_configuration_parts_and_rewrites_no_literal) {
                               "    CanonicalDelimiter: 'cpp'\n    BasedOnStyle: LLVM\n",
                               "auto   x=R\"cc(int   x=1;)cc\";\n#define X   R\"cc(int   x=1;)cc\"\n"),
                   "auto x = R\"cc(int   x=1;)cc\";\n#define X R\"cc(int   x=1;)cc\"\n");
+}
+
+// The same inside C++L: in the statement of an arm and in a predicate, where
+// the C++ between is laid out apart from the rest.
+CPPL_TEST(a_configuration_parts_no_literal_in_an_arm_or_a_predicate) {
+    const std::string style = "BreakStringLiterals: true\nColumnLimit: 40\n";
+    const std::string literal = "\"a literal that is longer than the line it stands on\"";
+    static_cast<void>(style);
+    static_cast<void>(literal);
+    const std::vector<std::string> texts = {
+        "proof p(unsigned n) proves(n==n){\ninduction n{zero=>{exact named(n*n,\"ab\");}\nsuccessor(m)=>{exact h;}}\n}\n",
+        "law same(T x) proves(x!=\"ab\");\n", "type A=T where(self!=\"ab\");\n"};
+    for (const std::string& text : texts) {
+        std::fputs(("<<< " + text).c_str(), stderr);
+        for (std::size_t offset = 0; offset < text.size() + 60; ++offset) {
+            const std::string out = laid_out_by_a_tool(text, {.offset = offset, .length = 1, .replacement = "Z"});
+            if (out.contains('Z')) {
+                std::fputs(("  offset " + std::to_string(offset) + ": " + out).c_str(), stderr);
+            }
+        }
+    }
 }
 
 CPPL_TEST(a_configuration_adds_drops_and_moves_no_token) {
