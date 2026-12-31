@@ -148,3 +148,25 @@ struct Object {
         return f();
     }
 };
+
+verified unsigned read_through(const unsigned* p)
+    expects (readable(p))
+    ensures (true)
+{
+    return *p;
+}
+
+// A write through a pointer may reach a local whose address was handed out,
+// and never the copy a closure took of it.
+verified unsigned true_copy_of_a_reached_local_keeps_its_value(unsigned* p)
+    expects (writable(p))
+    ensures (result == 1u)
+{
+    const unsigned x = 1u;
+    const unsigned seen = read_through(&x);
+    const auto f = [x] {
+        return x;
+    };
+    *p = seen;
+    return f();
+}

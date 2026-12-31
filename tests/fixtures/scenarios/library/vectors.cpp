@@ -155,3 +155,40 @@ verified bool false_size_minus_one_of_an_empty_vector(const std::vector<unsigned
 {
     return 0u < v.size() - 1u;
 }
+
+// What a lambda called in a loop writes, the loop writes.
+verified std::size_t true_size_stays_while_a_lambda_writes_an_element(unsigned n)
+    expects (n <= 4u)
+    ensures (result == 1u)
+{
+    std::vector<unsigned> v;
+    v.push_back(7u);
+    const auto set = [&v](unsigned value) {
+        v[0u] = value;
+    };
+    for (unsigned i = 0u; i < n; ++i)
+        invariant (i <= n && v.size() == 1u)
+        decreases (n - i)
+    {
+        set(i);
+    }
+    return v.size();
+}
+
+verified unsigned false_element_stays_while_a_lambda_writes_it(unsigned n)
+    expects (n <= 4u)
+    ensures (result == 7u)
+{
+    std::vector<unsigned> v;
+    v.push_back(7u);
+    const auto set = [&v](unsigned value) {
+        v[0u] = value;
+    };
+    for (unsigned i = 0u; i < n; ++i)
+        invariant (i <= n && v.size() == 1u)
+        decreases (n - i)
+    {
+        set(i);
+    }
+    return v[0u];
+}

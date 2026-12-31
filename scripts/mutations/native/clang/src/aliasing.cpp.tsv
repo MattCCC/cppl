@@ -4,5 +4,5 @@ selected-element-first-object	clang/src/aliasing.cpp	if (member != (other.path.f
 record-field-preserve	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other) &&	return target.external && other.external &&	^e2e_entry_values$
 record-field-same	clang/src/aliasing.cpp	if (!direct(left) || !direct(right) || !left.diverges_from(right))	if (!direct(left) || !direct(right))	^negative_entry_values$
 record-field-scalar	clang/src/aliasing.cpp	return target.external && other.external && !separate_record_fields(target, other) &&	return target.external && other.external && target.path.size() == other.path.size() && !separate_record_fields(target, other) &&	^negative_entry_values$
-lambda-loop-sequence-writes	clang/src/aliasing.cpp	mark_sequence_writes(body_of(lambda->call_operator), locals, written, depth + 1);	(void)lambda;	^e2e_lambdas$
-lambda-copy-unaliased	clang/src/aliasing.cpp	if (target.captured || other.captured || target.fixes_indices || other.fixes_indices) {	if (target.fixes_indices || other.fixes_indices) {	^e2e_lambdas$
+lambda-loop-sequence-writes	clang/src/aliasing.cpp	mark_sequence_writes(body_of(lambda->call_operator), locals, written, depth + 1);	(void)lambda;	^e2e_lambdas$|^scenario_library_vectors$
+lambda-copy-unaliased	clang/src/aliasing.cpp	if (target.captured || other.captured || target.fixes_indices || other.fixes_indices) {	if (target.fixes_indices || other.fixes_indices) {	^e2e_lambdas$|^scenario_lambdas_captures$

@@ -140,6 +140,7 @@ tests:
     - tests/negative/objective_cpp_interfaces.sh
     - tests/fixtures/negative/base_conversion_bases.cpp
     - tests/fixtures/negative/base_conversion_uses.cpp
+    - tests/fixtures/negative/base_conversion_untracked.cpp
     - tests/fixtures/negative/multiple_inheritance_claims.cpp
     - tests/fixtures/negative/multiple_inheritance_refused.cpp
     - tests/fixtures/negative/base_objects_claims.cpp

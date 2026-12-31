@@ -107,3 +107,20 @@ verified unsigned true_slicing_keeps_the_base_part()
     const Base b = h;
     return b.value;
 }
+
+// A copy of the derived object is sliced as the object itself is.
+verified unsigned true_slicing_a_copy_keeps_the_base_part()
+    ensures (result == 1u)
+{
+    const Hiding h;
+    const Base b{Hiding{h}};
+    return b.value;
+}
+
+verified unsigned false_slicing_a_copy_keeps_the_derived_part()
+    ensures (result == 2u)
+{
+    const Hiding h;
+    const Base b{Hiding{h}};
+    return b.value;
+}

@@ -98,3 +98,11 @@ refuse base_conversion_uses \
     "base_conversion_uses.cpp:135:5: error [kernel-rejection]: this value is not shown to satisfy refinement type 'Ordered'" \
     "out after copy_tag(..., out) == const Plain{...}.tag" \
     "base_conversion_uses.cpp:142:2: error [kernel-rejection]: return path 'marked_whole path 1' does not satisfy its contract"
+
+# SPEC: CLASS-015, CLASS-021
+# A base that holds a pointer is no value assembled from its members: a derived
+# object handed on as it to a callee that may write it, or read as it while the
+# same call writes what may be it, is refused by name.
+refuse base_conversion_untracked \
+    "base_conversion_untracked.cpp:28:15: error [unsupported-semantics]: verified function 'handed_to_a_writer' $body: 'touch' may write the derived object handed to it as its base 'Held', which this body does not track member by member (SPEC.md CLASS-015)" \
+    "base_conversion_untracked.cpp:34:19: error [unsupported-semantics]: verified function 'read_while_written' $body: 'tag_then_set' reads 'holding' as its base 'Held', and a write the call makes may reach it; the post-state of a base subobject is not modeled (SPEC.md CLASS-015)"
