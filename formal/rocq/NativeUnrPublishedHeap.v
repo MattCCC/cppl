@@ -15,7 +15,7 @@ From CppL Require NativeUnrIntegratedOrder NativeUnrRun NativeUnrMarks NativeUnr
 From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAcceptanceStorage
   NativeUnrTableLogic NativeUnrTableTree NativeUnrTableMachine NativeKernelCapabilityMembers.
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
-  NativeKernelReachedTokens NativeKernelTokens NativeUnrImportedHistory NativeUnrPublicationHistory
+  NativeKernelReachedTokens NativeUnrImportedHistory NativeUnrPublicationHistory
   NativeUnrTableLibrary NativeUnrSpecialLibrary NativeUnrSpecialStores NativeUnrSpecialEffects
   NativeUnrSpecialCapability NativeUnrSpecialContext NativeUnrCapabilityMove NativeUnrReturnMoves.
 Import ListNotations.
@@ -77,6 +77,9 @@ Definition returned_from p (e : event) q :=
   | PStopped (Returned t r) => exists own h,
       p = PRunning (Return r) [] own h /\ numbered h /\ t = view kernel_anatomy own h /\
       e = NativeUnrTarget.Action Control
+  | PStopped (Raised t ex) => exists own h,
+      p = PUnwound ex [] own h /\ numbered h /\ t = view kernel_anatomy own h /\
+      e = NativeUnrTarget.Action Unwind
   | _ => present q end.
 
 Lemma member_step : forall E m x e y,
@@ -103,7 +106,8 @@ Proof.
   - unfold punwind in Step.
     repeat match type of Step with context [match ?t with _ => _ end] => destruct t eqn:? end;
       unfold pwrong in Step; injection Step as <- <-;
-      first [exact I | exact Names | eapply retirement; eassumption].
+      first [exact I | exact Names | eapply retirement; eassumption |
+             exists own,h; exact (conj eq_refl (conj Names (conj eq_refl eq_refl)))].
   - destruct x as [b K h|ex K h|[h r|h ex| |]]; cbn [pleave] in Step.
     1,2: destruct (bstep _ _ _) as [[op y]|] eqn:Move; [|discriminate Step];
       injection Step as <- <-; exact (member_step _ _ _ _ _ Move Names).
@@ -118,13 +122,22 @@ Qed.
 Local Abbreviation walks := (walk point event stepP).
 Local Abbreviation running E sigma own h r := (E,(sigma,PRunning (Return r) [] own h)).
 
-(* A stopped configuration only exposes the returned client state. Read
+Import NativeUnrTableLogic.
+Definition observed (t : state) (r : ending rv) := match r with
+  | Normal v => Returned t v | Thrown ex => Raised t ex end.
+Definition last_action (r : ending rv) := NativeUnrTarget.Action
+  (match r with Normal _ => Control | Thrown _ => Unwind end).
+Definition leaving E sigma own h (r : ending rv) : point :=
+  (E,(sigma,match r with
+   | Normal v => PRunning (Return v) [] own h | Thrown ex => PUnwound ex [] own h end)).
+
+(* A stopped configuration only exposes the client's final state. Read
    the member store from its real predecessor before projecting that state. *)
 Theorem last_store : forall y es z, walks y es z ->
   exitP y = None -> present (snd (snd y)) ->
-  forall t r, exitP z = Some (Returned t r) ->
-  exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
-    walks y fs (running E sigma own h r) /\ numbered h /\ t = view kernel_anatomy own h.
+  forall t r, exitP z = Some (observed t r) ->
+  exists fs E sigma own h, es = fs ++ [last_action r] /\
+    walks y fs (leaving E sigma own h r) /\ numbered h /\ t = view kernel_anatomy own h.
 Proof.
   intros y es z Reach. induction Reach as [y|y e y' es z Step Tail IH];
     intros Live Names t r End; [congruence|].
@@ -133,58 +146,75 @@ Proof.
     destruct (one B (tau 0) p) as [[op q]|] eqn:One; [|discriminate Step].
     injection Step as <- <-. exact (carried _ _ _ _ _ One Names). }
   destruct (exitP y') as [o|] eqn:Now.
-  - assert (Stop : stepP y' = None).
-    { destruct y' as [B [tau p]]. cbn [exitP] in Now.
-      destruct p; try discriminate Now. reflexivity. }
+  - pose proof (NativeUnrBufferEndpoint.final _ _ Now) as Stop.
     assert (Final : es = [] /\ z = y').
     { inversion Tail; subst; [now split|congruence]. }
     destruct Final as [-> ->]. destruct y' as [B [tau p]].
     cbn [exitP] in End. destruct p; try discriminate End. injection End as ->.
-    destruct y as [E [sigma x]]. destruct Next as (own & h & Before & Num & Eq & Event).
-    cbn [fst snd] in Before. subst x e.
-    exists [],E,sigma,own,h. split; [reflexivity|]. split; [constructor|now split].
+    destruct y as [E [sigma x]]. destruct r.
+    all: destruct Next as (own & h & Before & Num & Eq & Event);
+      cbn [fst snd] in Before; subst x e; exists [],E,sigma,own,h.
+    all: split; [reflexivity|].
+    all: split; [exact (Stay point event stepP _)|exact (conj Num Eq)].
   - assert (Num : present (snd (snd y'))).
     { unfold exitP in Now. destruct (snd (snd y')); first [exact Next|discriminate Now]. }
     destruct (IH eq_refl Num t r End) as (fs & E & sigma & own & h & -> & Earlier & N & Eq).
     exists (e :: fs),E,sigma,own,h. split; [reflexivity|]. split; [econstructor; eassumption|now split].
 Qed.
 
-(* If a cell visible to the caller still held a buffer, the active
-   object invariant would put its automatic frame on the empty stack. *)
+(* The caller can see no surviving buffer. All of its client names are
+   the original ones, while buffer names start at the incoming clock. *)
 Lemma visible_client : forall i E sigma own h r d,
-  observes i (running E sigma own h r) d ->
-  view kernel_anatomy own h = client h.
+  observes i (leaving E sigma own h r) d ->
+  view kernel_anatomy own h = client h /\
+  NativeCxxLogic.below (next (client h)) (memory (client h)) /\
+  forall a cl, In (a,cl) (memory (client h)) -> own a = false.
 Proof.
   intros i E sigma own h r [tau x] (_ & Owed & _ & [_ Seen] & Tracked).
-  cbn [snd] in Seen, Tracked.
-  inversion Seen; subst x. destruct Tracked as (G & Prefix & Accounts & _).
+  set (s := view kernel_anatomy own h).
+  assert (Kept : forall a cl, In (a,cl) (memory (client h)) -> a < next (client h)).
+  { destruct r; cbn [leaving snd] in Seen; inversion Seen; subst;
+      match goal with H : tidy _ _ _ |- _ => exact (proj1 (proj2 (proj1 H))) end. }
+  assert (Active : exists G, accounts own G /\ led i G (tau,
+    match r with Normal v => Running (Return v) [] s | Thrown e => Unwound e [] s end)).
+  { destruct r; cbn [leaving snd] in Seen,Tracked; inversion Seen; subst x;
+      destruct Tracked as (G & Prefix & Accounts & _); exists G; exact (conj Accounts Prefix). }
+  destruct Active as (G & Accounts & Prefix).
+  pose proof (NativeUnrBufferActive.prefix_names _ _ _ Owed Prefix) as Layout.
+  assert (Base : map fst (memory s) = map fst (memory (store_at i)))
+    by (destruct r; exact Layout).
   assert (Clear : forall a cl, In (a,cl) (memory (client h)) -> own a = false).
   { intros a cl Inc. destruct (own a) eqn:Held; [|reflexivity].
+    pose proof (proj1 (Accounts _ Held)) as Object.
     destruct (NativeUnrBufferDefinitions.split_call i) as [Def|Check].
-    { pose proof (proj1 (Accounts _ Held)) as Object.
-      rewrite (NativeUnrBufferDefinitions.definition_objects _ _ _ Owed Def Prefix) in Object.
+    { rewrite (NativeUnrBufferDefinitions.definition_objects _ _ _ Owed Def Prefix) in Object.
       contradiction. }
-    assert (Name : In a (map fst (memory (view kernel_anatomy own h)))).
-    { unfold view. cbn [memory]. rewrite map_map. exact (in_map fst _ (a,cl) Inc). }
-    destruct (NativeKernelReachedTokens.root_lookup _ _ Name) as [[g v] Read].
-    exact (False_rect _ (proj1 (NativeUnrBufferActive.held_automatic _ _ _ _ _ _
-      (at_cell a) v Check Owed Prefix (proj1 (Accounts _ Held)) (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read)))). }
-  rewrite (view_owned (fun _ => false) own h Clear).
-  change (view kernel_anatomy (fun _ => false) (bare (client h)) = client h).
-  apply bare_view.
+    assert (Name : In a (map fst (memory s))).
+    { unfold s,view. cbn [memory]. rewrite map_map. exact (in_map fst _ (a,cl) Inc). }
+    rewrite Base in Name.
+    destruct (NativeUnrBufferActive.checking_history _ _ _ Check Owed Prefix) as [_ [_ [Bad|[_ Names]]]].
+    { destruct r; destruct Bad; discriminate. }
+    exact (False_rect _ (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ (proj1 (Names _ Object))
+      (NativeUnrBufferActive.checking_below i Check Owed a Name)))). }
+  split.
+  - unfold s. rewrite (view_owned (fun _ => false) own h Clear).
+    change (view kernel_anatomy (fun _ => false) (bare (client h)) = client h).
+    apply bare_view.
+  - split; [|exact Clear]. intros a cl Read.
+    exact (Kept _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Read)).
 Qed.
 
-(* No side heap is chosen by this theorem. The prefix ends immediately
-   before Return, so the client cells and both allocator counters are
-   those of the original execution. *)
-Theorem returned_blocks : forall prior f s es u t r,
+(* The prefix ends immediately before return or unwind. Both allocator
+   counters come from the physical store on that execution. *)
+Theorem exit_blocks : forall prior f s es u t r,
   let G := integrated prior in
   start G source_octets f s ->
   NativeUnrTarget.path G s es u ->
-  observe_exit G u = Some (Returned t r) ->
-  exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
-    NativeUnrTarget.path G s fs (Within point (running E sigma own h r)) /\
-    numbered h /\ t = client h.
+  observe_exit G u = Some (observed t r) ->
+  exists fs E sigma own h, es = fs ++ [last_action r] /\
+    NativeUnrTarget.path G s fs (Within point (leaving E sigma own h r)) /\
+    numbered h /\ t = client h /\ NativeCxxLogic.below (next t) (memory t) /\
+    forall a cl, In (a,cl) (memory t) -> own a = false.
 Proof.
   intros prior f [i sigma pi|y] es u t r G Start Run Exit; [|exact (False_rect _ (proj2 Start))].
   destruct (original prior _ _ Start) as (j & Read & Symbol & _).
@@ -193,8 +223,8 @@ Proof.
   pose proof (proj1 Start) as Begin.
   pose proof (launch_paths sorted_buffer (enters prior) (reserve prior) (fixed prior) _ _ _ Run) as Path.
   apply (proj1 (same_buffer_paths (symbol i) _ Begin _ _)) in Path.
-  assert (End : observe_exit NativeUnrBufferEndpoint.host (reserve prior u) = Some (Returned t r)).
-  { change (observe_exit sorted_buffer (reserve prior u) = Some (Returned t r)). now rewrite exits. }
+  assert (End : observe_exit NativeUnrBufferEndpoint.host (reserve prior u) = Some (observed t r)).
+  { change (observe_exit sorted_buffer (reserve prior u) = Some (observed t r)). now rewrite exits. }
   destruct Begin as (checker & j & tau & rho & _ & _ & _ & _ & _ & Match & Eq).
   cbn [reserve] in Eq. injection Eq as <- <- <-.
   remember (reserve prior (Calling point i sigma pi)) as a eqn:A in Path.
@@ -208,7 +238,67 @@ Proof.
   exists (NativeUnrTarget.Action Control :: fs),E,picks,own,h. split; [reflexivity|]. split.
   - apply NativeUnrIntegratedOrder.launch_walk; [exact Start|exact Prefix].
   - destruct Match as [_ All]. destruct (All _ _ Prefix) as (gs & d & View & _).
-    exact (conj Names (eq_trans Final (visible_client _ _ _ _ _ _ _ View))).
+    destruct (visible_client _ _ _ _ _ _ _ View) as (Client & Low & Clear).
+    rewrite Client in Final. subst t. exact (conj Names (conj eq_refl (conj Low Clear))).
+Qed.
+
+(* The same prefix supplies the actual storage refusal. The terminal
+   unwind event itself cannot account for an allocator request. *)
+Theorem caller_exit : forall prior f s es u o,
+  let G := integrated prior in
+  start G source_octets f s -> NativeUnrTarget.path G s es u ->
+  observe_exit G u = Some o ->
+  exists i, observe_arguments G s = Some i /\ post i es o /\
+    exists t r, o = observed t r /\
+    exists fs E sigma own h, es = fs ++ [last_action r] /\
+      NativeUnrTarget.path G s fs (Within point (leaving E sigma own h r)) /\
+      numbered h /\ t = client h /\ NativeCxxLogic.below (next t) (memory t) /\
+      (forall a cl, In (a,cl) (memory t) -> own a = false) /\
+      match r with Normal _ => True | Thrown ex => caused (environment i) fs ex end.
+Proof.
+  intros prior f s es u o G Start Run Exit.
+  destruct (original prior _ _ Start) as (j & _ & Sym & _).
+  assert (Pub : f = entry_point \/ f = define_point)
+    by (rewrite <- Sym; destruct j; first [left; reflexivity|right; reflexivity]).
+  destruct (proj2 (proj1 (integrated_refined prior) f Pub) _ Start)
+    as (i & Read & _ & _ & _ & All).
+  destruct (All _ _ Run) as [_ Tail].
+  change (observe_exit (integrated prior) u = Some o) in Exit. rewrite Exit in Tail.
+  destruct Tail as [_ Post]. exists i. split; [exact Read|]. split; [exact Post|].
+  assert (Ends : exists t r, o = observed t r).
+  { destruct o as [t v|t ex| |].
+    - exists t,(Normal v). reflexivity.
+    - exists t,(Thrown ex). reflexivity.
+    - destruct i; first [exact (False_rect _ (proj2 Post))|exact (False_rect _ (proj1 (proj2 Post)))].
+    - destruct i; first [exact (False_rect _ (proj2 Post))|exact (False_rect _ (proj1 (proj2 Post)))]. }
+  destruct Ends as (t & r & ->).
+  destruct (exit_blocks prior f s es u t r Start Run Exit)
+    as (fs & E & sigma & own & h & Eq & Before & Names & State & Low & Clear).
+  exists t,r. split; [reflexivity|]. exists fs,E,sigma,own,h.
+  split; [exact Eq|]. split; [exact Before|]. split; [exact Names|].
+  split; [exact State|]. split; [exact Low|]. split; [exact Clear|].
+  destruct r as [v|ex]; [exact I|].
+  destruct (proj1 Post) as (op & part & ds & Request & Refused).
+  exists op,part,ds. split; [|exact Refused].
+  rewrite Eq in Request. apply in_app_or in Request as [First|[Bad|Bad]];
+    [exact First|discriminate Bad|contradiction].
+Qed.
+
+Theorem returned_blocks : forall prior f s es u t r,
+  let G := integrated prior in
+  start G source_octets f s ->
+  NativeUnrTarget.path G s es u ->
+  observe_exit G u = Some (Returned t r) ->
+  exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
+    NativeUnrTarget.path G s fs (Within point (running E sigma own h r)) /\
+    numbered h /\ t = client h.
+Proof.
+  intros prior f s es u t r G Start Run Exit.
+  destruct (caller_exit prior f s es u _ Start Run Exit)
+    as (i & _ & _ & y & [v|ex] & Last & fs & E & sigma & own & h & Eq & Path & Names & State & _).
+  2: discriminate Last.
+  injection Last as <- <-.
+  exists fs,E,sigma,own,h. exact (conj Eq (conj Path (conj Names State))).
 Qed.
 
 Theorem checked_blocks : forall prior c im s es u t r,
@@ -325,17 +415,10 @@ Theorem defined_context : forall n past extra x s es u t,
 Proof.
   intros n past extra x s es u t prior G History Start Args Run Exit.
   destruct (define_storage n past extra x s es u _ t History Start Args Run Exit eq_refl)
-    as (Frame & Result & Advanced & Success).
+    as (_ & Result & Advanced & Success).
   destruct (Success eq_refl) as (d & token & D & Read & Fresh & Earlier).
-  destruct (returned_blocks prior define_point _ _ _ _ _ Start Run Exit)
-    as (fs & E & sigma & own & h & Eq & Before & Names & State).
-  destruct (original prior _ _ Start) as (i & I & _ & Claimed & _).
-  change (observe_arguments G s = Some i) in I. rewrite Args in I. injection I as <-.
-  destruct Frame as (_ & Le & Same).
-  assert (Low : below (next t) (memory t)).
-  { eapply below_objects; [exact (proj1 Claimed)| |].
-    - exact (NativeKernelTokens.frame_objects (bring_in (store_before x) prior) t Same).
-    - exact (Nat.le_trans _ _ _ (proj1 (includes_tokens (store_before x) prior)) Le). }
+  destruct (exit_blocks prior define_point _ _ _ t (Normal success) Start Run Exit)
+    as (fs & E & sigma & own & h & Eq & Before & Names & State & Low & _).
   split; [exact Result|]. split; [exact Advanced|]. exists fs,E,sigma,own,h.
   split; [exact Eq|]. split; [exact Before|]. split; [exact Names|].
   split; [exact State|]. split; [exact Low|]. exists d,token.
