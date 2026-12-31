@@ -4250,6 +4250,7 @@ Definition value_declined i init es z own k K M :=
     past_result i init es z tau own k K (State M d) answer.
 
 Definition value_continued_from before i init es z a own r St ty k K st :=
+  r <= fuel_bound /\
   expression_from before i init es z a ty (Nat.pred r) St
     (fun who n F L => who = own /\
       NativeUnrTableBuildBoundary.return_lookup (actual i) n F L k K (memory st) early_value /\
@@ -4354,7 +4355,8 @@ Proof.
              [site Actual] & Back & Error)|[Advanced _]].
       * right. left. exists sigma,d,answer. split;[exact Error|].
         exists prefix,entry,rest,site,saved. exact (conj Shape (conj Start (conj Remain (conj Actual Back)))).
-      * right. right. right. exact Advanced.
+      * right. right. right. split;[|exact Advanced].
+        exact (proj2 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))).
 Qed.
 
 Definition reading_value i init es z own a state op r St tau term ty ret K st :=
@@ -4461,8 +4463,10 @@ Definition recursive_result i init es z a own r St ty ret K st :=
     NativeCxxLogic.below d M /\ factor_declaration i init es J /\
     match fst poly with
     | [] => (prior_tree i init es d /\ previous_write i init es) \/
-        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly)) /\
+        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly)) d key /\
         caller_read_at (S r) i init es z a own n F M [] (Semantics.twrap w sign (snd poly))
+          (fun R => NativeKernelLinear.builder_at R a ds limits G (S (S r))
+            (Linear.with_value St w sign t (Linear.enone (Semantics.twrap w sign (snd poly)))))
     | (fs,_) :: _ =>
         let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
         let k := factor_callback env (prepared_exit n) d w 0 (first_route poly d) in
@@ -4483,10 +4487,10 @@ Lemma recursive_expression : forall i init es z a,
   recursive_result i init es z a own fuel St ty ret K st.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Level Apart
-    (prefix & entry & suffix & tau & who & saved & F & M & key & term & n & f & w & sign & t & ds & limits & G & d &
+    [Bound (prefix & entry & suffix & tau & who & saved & F & M & key & term & n & f & w & sign & t & ds & limits & G & d &
       Cut & Beg & Rest & Low & Time & Model & Valid & Key & Norm & Ty & Empty & [[-> [Restore Frame]] Guard] &
       Width & Poly & Below & [site Point] & At & Active & Read & Declared & events & [D node] & post &
-      picks & tick & out & Parts & Steps & Ended & Walk & _ & Late & Done & Cache & Literal & Origin).
+      picks & tick & out & Parts & Steps & Ended & Walk & _ & Late & Done & Cache & Literal & Origin)].
   pose proof (unarmed_gap _ _ _ Walk entry site (D,node) Point Steps) as Here.
   cbn [snd] in Here. subst node.
   pose proof (routed_join _ _ _ _ _ Beg Steps) as Reach.
@@ -4500,8 +4504,10 @@ Proof.
   enough (Result : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
     match fst poly with
     | [] => (prior_tree i init es d /\ previous_write i init es) \/
-        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly)) /\
+        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly)) d key /\
         caller_read_at (S fuel) i init es z a own n F M [] (Semantics.twrap w sign (snd poly))
+          (fun R => NativeKernelLinear.builder_at R a ds limits G (S (S fuel))
+            (Linear.with_value St w sign t (Linear.enone (Semantics.twrap w sign (snd poly)))))
     | (fs,_) :: _ =>
         let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
         let k := factor_callback env (prepared_exit n) d w 0 (first_route poly d) in
@@ -4543,9 +4549,16 @@ Proof.
       pose proof (release_read i init es z (at_host i rho held mem op J) a (prefix ++ events) pt picks own out F d term ty n f key V M 0 [] x tick
         End ltac:(lia) (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) Saved) as Back.
       split;[exact Back|].
-      exact (read_to_caller_at _ _ _ _ _ _ _ _ _ _ _ _ _
-        (proj2 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))) End Frame
-        (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Back).
+      assert (Amount : S (S fuel) <= fuel_bound) by lia.
+      refine (read_to_caller_at (S fuel) _ _ _ _ _ _ _ _ _ _ _ _ d key _ Amount End Frame
+        (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Back _).
+      intros R Update.
+      refine (Update ds limits G St w sign t (Linear.enone x) Model ltac:(lia) Key Valid
+        _ I _ _ Width).
+      * repeat constructor.
+      * exact (NativeKernelLinearSteps.twrap_wide w sign value Width
+          (NativeKernelLinearSteps.residue_wide _ _ _ Width (proj1 (proj2 Poly)))).
+      * split;[constructor|]. rewrite Shape. reflexivity.
   - set (poly := ((fs,cf)::ms,value)) in *.
     set (p := NativeUnrTablePathValue.item_at d 0 0).
     set (q := factor_slot p).
