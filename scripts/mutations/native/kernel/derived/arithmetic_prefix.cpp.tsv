@@ -1,0 +1,6 @@
+prefix-context-key	kernel/derived/arithmetic_prefix.cpp	std::ranges::equal(definitions, context.definitions(), same_definition)	(std::ranges::equal(definitions, context.definitions(), same_definition) || true)	^kernel_arithmetic_prefix_test$
+prefix-binders-key	kernel/derived/arithmetic_prefix.cpp	std::ranges::equal(binders, locals)	(std::ranges::equal(binders, locals) || true)	^kernel_arithmetic_prefix_test$
+prefix-fact-identity	kernel/derived/arithmetic_prefix.cpp	facts[common] == state_->facts[common]	true	^kernel_arithmetic_prefix_test$
+prefix-discard-suffix	kernel/derived/arithmetic_prefix.cpp	state_->points.back().count > common	state_->points.back().count > facts.size()	^kernel_arithmetic_prefix_test$
+prefix-recheck-goal	kernel/derived/arithmetic_prefix.cpp	!std::holds_alternative<Falsity>(goal.node)	false && !std::holds_alternative<Falsity>(goal.node)	^kernel_arithmetic_prefix_test$
+prefix-check-fact-cap	kernel/derived/arithmetic_prefix.cpp	facts.size() > limits_.max_arithmetic_facts	false	^kernel_arithmetic_prefix_test$

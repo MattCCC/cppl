@@ -1,0 +1,5 @@
+prefix-variable-numbering	kernel/derived/arithmetic_checkpoint.hpp	builder.variables_ = variables;	builder.variables_ = {};	^kernel_arithmetic_prefix_test$
+prefix-division-history	kernel/derived/arithmetic_checkpoint.hpp	builder.divisions_ = divisions;	builder.divisions_ = {};	^kernel_arithmetic_prefix_test$
+prefix-restore-system	kernel/derived/arithmetic_checkpoint.hpp	builder.system_ = system;	builder.system_ = {};	^kernel_arithmetic_prefix_test$
+prefix-value-cache	kernel/derived/arithmetic_checkpoint.hpp	builder.values_ = values;	builder.values_ = {};	^kernel_arithmetic_prefix_test$
+prefix-ranges	kernel/derived/arithmetic_checkpoint.hpp	builder.ranges_ = ranges;	builder.ranges_ = {};	^kernel_arithmetic_prefix_test$

@@ -1,4 +1,4 @@
-// Full kernel test. The probe is the production linear.cpp with only
+// Full kernel test. The probe is the production linear_builder.hpp with only
 // Builder's private access specifier changed. Other kernel objects are real.
 #include "native_builder_probe.cpp"
 

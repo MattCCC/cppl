@@ -35,7 +35,7 @@ target_include_directories(cppl_kernel_testing PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/support/kernel/include>)
 target_link_libraries(cppl_kernel_testing
     PUBLIC cppl_kernel
-    PRIVATE cppl_refutation cppl_automation cppl_project_options)
+    PRIVATE cppl_refutation cppl_automation cppl_kernel_derived cppl_project_options)
 cppl_check_headers(cppl_kernel_testing support/kernel)
 
 # Labels are what CTest selects a tier with (`ctest -L unit`). They are applied
@@ -223,6 +223,9 @@ target_link_libraries(kernel_paths_test PRIVATE cppl_kernel)
 
 cppl_add_unit_test(kernel_arithmetic_test kernel/arithmetic_test.cpp)
 target_link_libraries(kernel_arithmetic_test PRIVATE cppl_kernel)
+cppl_add_unit_test(kernel_arithmetic_prefix_test kernel/arithmetic_prefix_test.cpp)
+target_link_libraries(kernel_arithmetic_prefix_test PRIVATE cppl_kernel_derived cppl_kernel_testing)
+target_include_directories(kernel_arithmetic_prefix_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../kernel/derived)
 
 # The edge table of the kernel's normalization, which tools/formal/check.sh
 # also proves of the Coq model (docs/KERNEL.md 17).
@@ -777,12 +780,12 @@ target_include_directories(unit_counterexample_test PRIVATE
 cppl_add_unit_test(unit_arithmetic_test unit/arithmetic_test.cpp unit/arithmetic_test_reasoning.cpp
                    unit/arithmetic_test_authority.cpp unit/arithmetic_test_obligations.cpp
                    unit/arithmetic_test_booleans.cpp unit/arithmetic_test_bitvectors.cpp)
-target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation)
+target_link_libraries(unit_arithmetic_test PRIVATE cppl_automation cppl_kernel_derived)
 target_include_directories(unit_arithmetic_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
 cppl_add_unit_test(unit_smt_test unit/smt_test.cpp)
-target_link_libraries(unit_smt_test PRIVATE cppl_automation)
+target_link_libraries(unit_smt_test PRIVATE cppl_automation cppl_kernel_derived)
 target_include_directories(unit_smt_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
@@ -794,12 +797,12 @@ target_link_libraries(unit_refutation_test PRIVATE cppl_refutation)
 # The answers one goal's search keeps, and the values it finds a goal to fail
 # at, read from the automation's own header.
 cppl_add_unit_test(unit_refuter_test unit/refuter_test.cpp)
-target_link_libraries(unit_refuter_test PRIVATE cppl_automation)
+target_link_libraries(unit_refuter_test PRIVATE cppl_automation cppl_kernel_derived)
 target_include_directories(unit_refuter_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
 cppl_add_unit_test(unit_nonlinear_arithmetic_test unit/nonlinear_arithmetic_test.cpp)
-target_link_libraries(unit_nonlinear_arithmetic_test PRIVATE cppl_automation)
+target_link_libraries(unit_nonlinear_arithmetic_test PRIVATE cppl_automation cppl_kernel_derived)
 target_include_directories(unit_nonlinear_arithmetic_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src)
 
@@ -821,7 +824,7 @@ cppl_add_unit_test(unit_readable_goal_test unit/readable_goal_test.cpp)
 target_link_libraries(unit_readable_goal_test PRIVATE cppl_obligations)
 
 cppl_add_unit_test(unit_bit_bounds_test unit/bit_bounds_test.cpp)
-target_link_libraries(unit_bit_bounds_test PRIVATE cppl_automation cppl_obligations)
+target_link_libraries(unit_bit_bounds_test PRIVATE cppl_automation cppl_obligations cppl_kernel_derived)
 target_include_directories(unit_bit_bounds_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/automation/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../compiler/obligations/src)

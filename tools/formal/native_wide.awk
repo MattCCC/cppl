@@ -24,12 +24,12 @@ BEGIN {
     start[1] = 117
     size[1] = 30
     expected[1] = 7
-    branch[1] = 867
+    branch[1] = 859
     name[2] = "constant_code"
     start[2] = 212
     size[2] = 34
     expected[2] = 7
-    branch[2] = 874
+    branch[2] = 866
     name[3] = "copy_code"
     start[3] = 44
     size[3] = 45
@@ -131,10 +131,10 @@ $2 == "<" clone ">:" {
     in_clone = 1
     next
 }
-/^; .*\/kernel\/src\/linear\.cpp:[0-9]+$/ {
+/^; .*\/kernel\/include\/cppl\/kernel\/linear_builder\.hpp:[0-9]+$/ {
     split($0, part, ":")
     line = part[2] + 0
-    if (!in_clone && line == 49 && ++copies > 2) refuse("extra subtraction")
+    if (!in_clone && line == 40 && ++copies > 2) refuse("extra subtraction")
     next
 }
 /^;/ { line = 0; next }
@@ -167,7 +167,7 @@ $1 ~ /^[0-9a-f]+:$/ && (found || clones) {
         if (off != start[site] + count[site]) refuse("gap, duplicate or relocation")
         if (!rows[site]) entry[site] = off
         ++rows[site]
-        if (site <= 2 && (copies != site || line != (rows[site] == 7 ? branch[site] : 49)))
+        if (site <= 2 && (copies != site || line != (rows[site] == 7 ? branch[site] : 40)))
             refuse("unexpected inline location")
         row = ""
         for (i = 2; i <= NF && $i ~ /^[0-9a-f][0-9a-f]$/; ++i) {

@@ -384,6 +384,7 @@ void Refuter::bound() {
         extents_.clear();
         steps_.clear();
         stated_.reset();
+        prefix_.clear();
     }
 }
 
@@ -440,7 +441,7 @@ const std::expected<k::ArithmeticSystem, k::CoreError>& Refuter::stated(std::vec
                                                                         const k::Proposition& goal) {
     if (!stated_ || stated_->question != question) {
         state(facts, goal);
-        stated_ = Stated{std::move(question), k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)};
+        stated_ = Stated{std::move(question), prefix_.system(context_, facts, goal, binders)};
     }
     return stated_->system;
 }
@@ -451,7 +452,7 @@ std::optional<Refuter::Extent> Refuter::extent(std::span<const k::Type> binders,
     const k::Proposition goal = k::Proposition::falsity();
     const auto [known, fresh] = extents_.try_emplace(question_of(binders, facts, goal), std::nullopt);
     if (fresh && state(facts, goal)) {
-        if (const auto system = k::arithmetic_system(context_, facts, goal, k::CoreLimits{}, binders)) {
+        if (const auto system = prefix_.system(context_, facts, goal, binders)) {
             known->second = Extent{system->constraints.size(), system->disjunctions.size()};
         }
     }

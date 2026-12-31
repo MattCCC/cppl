@@ -7,8 +7,9 @@
 // they choose. Either way the kernel states the arithmetic system itself and
 // checks the certificate against it.
 //
-// Properties: those of kernel_proof. A producer that proposes a certificate for
-// a false goal is not a finding; the kernel accepting it is.
+// The shared oracle also compares every variable, constraint, disjunction
+// and refusal of resumed arithmetic questions with fresh translation.
+// A producer may propose a bad certificate. The kernel must reject it.
 
 #include "cppl/testing/fuzz.hpp"
 #include "cppl/testing/kernel_generator.hpp"

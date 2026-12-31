@@ -746,13 +746,44 @@ Definition parse_file (file : string) (lines : list string) : parsed program :=
   | None => PErr "not a token" []
   end.
 
-Fixpoint parse_files (files : list (string * list string)) : parsed program :=
+(* An unnamed namespace in a header belongs to the translation unit
+   including it. Expand its text at the include, before computing the
+   declaration order or looking up imports. The native source profile uses
+   each such header directly once. Refuse missing or ambiguous placement. *)
+Definition internal_header (f : string * list string) : bool :=
+  existsb (String.eqb "#pragma once") (snd f) && existsb (String.eqb "namespace {") (snd f).
+
+Definition place_header (h : string * list string) (files : list (string * list string))
+  : option (list (string * list string)) :=
+  match strip_prefix "kernel/include/" (fst h) with
+  | None => None
+  | Some name =>
+    let directive := "#include """ ++ name ++ """" in
+    let count := fold_left (fun n f => (n + count_occ string_dec (snd f) directive)%nat) files 0%nat in
+    if Nat.eqb count 1 then
+      Some (map (fun '(file, lines) =>
+        (file, flat_map (fun line => if String.eqb line directive then snd h else [line]) lines)) files)
+    else None
+  end.
+
+Definition translation_units (files : list (string * list string)) :=
+  let '(headers, units) := partition internal_header files in
+  fold_left (fun acc h => match acc with Some fs => place_header h fs | None => None end)
+    headers (Some units).
+
+Fixpoint parse_units (files : list (string * list string)) : parsed program :=
   match files with
   | [] => POk empty_program []
   | (file, lines) :: rest =>
-      match parse_file file lines, parse_files rest with
+      match parse_file file lines, parse_units rest with
       | POk a _, POk b _ => POk (append_program a b) []
       | PErr m e, _ => PErr (file ++ ": " ++ m) e
       | _, PErr m e => PErr m e
       end
+  end.
+
+Definition parse_files (files : list (string * list string)) : parsed program :=
+  match translation_units files with
+  | Some units => parse_units units
+  | None => PErr "unresolved internal header" []
   end.

@@ -415,7 +415,7 @@ class with a constructor and a member, and a caller that keeps a pointer into
 its object and reads through it. `Builder` meets them for an object of a
 second class that keeps such a span beside a count its member writes, in a
 cell that is not lax: the shape of the one object of the kernel that keeps a
-span over a buffer (`linear.cpp`). A class that is copied or moved as a whole
+span over a buffer (`linear_builder.hpp`). A class that is copied or moved as a whole
 has no rule yet.
 
 ### Where the text meets a class a host runs
@@ -1201,7 +1201,7 @@ representation.
 The kernel declares six tables. `coefficients` in `certificate.cpp`, the
 `terms` of an `Expression` and `ranges_` are under `std::less`; `variables_`,
 `divisions_` and `values_` are under `TypedTermOrder`. `NativeUnrTableStored`
-proves these premises of the rows that the proofs about `linear.cpp` write the
+proves these premises of the rows that the proofs about `linear_builder.hpp` write the
 state of the `Builder` with.
 
 * Under `std::less` the keys are 32-bit integers, so they are of one kind
@@ -1362,12 +1362,12 @@ standard is the search of some platform; that is not proved. The examples of
 `NativeCxxDirected` follow both on three rows.
 
 `source_host` searches so where the order of a map is a comparison of the
-program (`TypedTermOrder` in `linear.cpp`, `FactorOrder` in `arithmetic.cpp`),
+program (`TypedTermOrder` in `linear_builder.hpp`, `FactorOrder` in `arithmetic.cpp`),
 and `kernel_refined` is proved for it:
 
 * `find` and `try_emplace` run the search (`NativeCxxMachine.compared_find`,
   `compared_emplace`; `NativeUnrLibrary` has the same two for the host). The
-  proofs about `linear.cpp` and `arithmetic.cpp` that took a run of `position`
+  proofs about `linear_builder.hpp` and `arithmetic.cpp` that took a run of `position`
   as given take the rule above.
 * The comparison gets the two keys where they are: the key of the row as an
   lvalue of the row, the caller's key as it was given. A key given as a

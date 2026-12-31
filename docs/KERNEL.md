@@ -1120,6 +1120,15 @@ whose integer solutions include every machine valuation that makes the facts
 true and the goal false. The translation is the kernel's; the producer supplies
 only the certificate.
 
+For proof search, `kernel/derived/arithmetic_prefix.cpp` uses the same
+`Builder` in `kernel/include/cppl/kernel/linear_builder.hpp`. A checkpoint
+owns the ordered system and the variable, value, division and range tables
+after a successful fact. The depth budget is restored between facts.
+Reuse requires identical definitions, binders, limits and prefix facts.
+The producer checks the remaining inputs before translation and negates
+each goal on a private copy. Search charges the whole question, including
+the reused prefix. Certificate checking always starts with an empty builder.
+
 **Variables.** A *value* variable stands for the machine value of a product of
 opaque factors (a monomial of section 9) at an integer type `T`, and is
 constrained to `range(T)`; at `@Z`, whose range is every integer, it is
@@ -1723,7 +1732,7 @@ placement from the kernel's; that bears on which reflexivity steps the two
 accept, not on soundness, since placement never changes a value.
 
 `Linear.v` models the translation of section 12 (`arithmetic_system` and its
-`Builder` in `kernel/src/linear.cpp`) step for step: `value`, `variable`,
+`Builder` in `linear_builder.hpp`) step for step: `value`, `variable`,
 `define_conversion`, `define_division` and `truth` as one recursion, `fact`,
 `refuted` and `arithmetic_system` over them, and rule 9's check, `lin_ok`, as
 the system it builds refuted by the certificate checker of `Certificate.v`. The
@@ -1732,7 +1741,10 @@ loop over monomials and the constraints of a division (`each_var`,
 recursion as functions that compute what the kernel computes. Variables and
 constraints are made in the kernel's order, and one normal term at one type
 gets one variable, so a certificate naming the kernel's positions and
-variables names the model's. `lin_sound_model` proves for this translation
+variables names the model's. `NativeConfiguredCheck.resume_build_exact`
+proves that resuming at any fact boundary in the configured model gives
+the same ordered system or refusal for any remaining facts and goal.
+`lin_sound_model` proves for this translation
 what `Checker.v` supposes as `lin_sound`: if `lin_ok` accepts, every fact and
 the goal are well formed, the environment is well typed and every fact holds,
 then the goal holds. A valuation making the facts true and the goal false gives
@@ -1859,7 +1871,7 @@ What the model does not establish is that the C++ kernel implements it. The
 model's checker is transcribed rule by rule from `check_under`, with the C++
 function each definition restates named beside it, and its normalizer and its
 translation are transcribed the same way from `kernel/src/context.cpp`,
-`kernel/src/arithmetic.cpp` and `kernel/src/linear.cpp`. The drift test
+`kernel/src/arithmetic.cpp`, `linear_builder.hpp` and `kernel/src/linear.cpp`. The drift test
 catches a changed set of formers, not a changed rule, and the three tables
 check normalization, translation and the rules on their rows only. The C++ kernel
 therefore stays in the logical TCB (TCB-META-002). Running an extracted
@@ -2060,7 +2072,7 @@ links; each is listed with what checks it.
    capture modes write line slices of
    the same files into the source-fragment inputs (`Native*Input.v.in`) used by
    the earlier fragment proofs.
-2. **Pinned identity.** `tools/formal/native-source.blobs` lists the 32 kernel
+2. **Pinned identity.** `tools/formal/native-source.blobs` lists the kernel
    files with their Git blob object IDs, which this repository computes with
    SHA-1 (`git hash-object`); twelve rows also carry a SHA-256 digest of the
    file contents. `tools/formal/verify_native_source.sh` refuses any file whose
@@ -2068,7 +2080,9 @@ links; each is listed with what checks it.
    detects change to the reviewed text; it is evidence of identity, not of
    meaning, and it is no stronger than those hash functions.
 3. **Formal execution.** `NativeCxxLexer.v` and `NativeCxxParser.v` read the
-   captured text. `source-is-parsed` proves that parsing consumes all of
+   captured text. Headers containing an unnamed namespace are expanded at
+   their unique include site so internal names belong to the including
+   translation unit. `source-is-parsed` proves that parsing consumes all of
    `kernel_sources` and overload resolution produces exactly the interpreted
    program (`NativeKernelParsing.v`). `entry-point` identifies `check` in
    `kernel/src/check.cpp`. Starting at the independent byte input,
@@ -4125,7 +4139,7 @@ Lookup, begin, end, comparison and dereference use this numbering.
 single placement of the surviving nodes. Each successful erasure advances
 the map generation once and invalidates old row places. A miss changes
 neither store. The checker returns a count of zero or one and the source
-returns a Boolean. The proof records both results. The call in `linear.cpp`
+returns a Boolean. The proof records both results. The call in `linear_builder.hpp`
 discards the result.
 
 `NativeKernelOrderedTableBorrow.v` covers the erasures in a traversal of
@@ -4136,7 +4150,7 @@ disjoint storage. For any selection of those keys, including repeats,
 placement of surviving nodes. It relates each Boolean to its count and
 counts the rows removed.
 
-The subtraction loop in `linear.cpp` first takes a reference to
+The subtraction loop in `linear_builder.hpp` first takes a reference to
 `result.terms[variable]`. On a normal return from the captured
 `operator[]`, `subscript_step` follows the checker lookup of the
 same key. If both return, the mapped member in the tree and the

@@ -3033,10 +3033,10 @@ Definition source_18 : list string := [
   "#include ""cppl/kernel/box.hpp""";
   "#include ""cppl/kernel/context.hpp""";
   "#include ""cppl/kernel/linear.hpp""";
+  "#include ""cppl/kernel/linear_arithmetic.hpp""";
   "#include ""cppl/kernel/ordered_table.hpp""";
   "#include ""cppl/kernel/proof.hpp""";
   "#include ""cppl/kernel/types.hpp""";
-  "#include ""linear_arithmetic.hpp""";
   "";
   "#include <cstddef>";
   "#include <cstdint>";
@@ -5990,25 +5990,17 @@ Definition source_24 : list string := [
 Definition source_25 : list string := [
   "#include ""cppl/kernel/linear.hpp""";
   "";
-  "#include ""cppl/kernel/arithmetic.hpp""";
-  "#include ""cppl/kernel/builder_fuel.hpp""";
   "#include ""cppl/kernel/context.hpp""";
-  "#include ""cppl/kernel/ordered_table.hpp""";
+  "#include ""cppl/kernel/linear_arithmetic.hpp""";
   "#include ""cppl/kernel/proposition.hpp""";
-  "#include ""cppl/kernel/term.hpp""";
   "#include ""cppl/kernel/types.hpp""";
-  "#include ""linear_arithmetic.hpp""";
   "";
-  "#include <compare>";
   "#include <cstdint>";
   "#include <expected>";
   "#include <limits>";
-  "#include <optional>";
   "#include <span>";
   "#include <string>";
-  "#include <utility>";
   "#include <variant>";
-  "#include <vector>";
   "";
   "namespace cppl::kernel {";
   "";
@@ -6024,6 +6016,87 @@ Definition source_25 : list string := [
   "";
   "} // namespace detail";
   "";
+  "} // namespace cppl::kernel";
+  "";
+  "#include ""cppl/kernel/linear_builder.hpp""";
+  "";
+  "namespace cppl::kernel {";
+  "";
+  "std::expected<ArithmeticSystem, CoreError> arithmetic_system(const Context& context, std::span<const Proposition> facts,";
+  "                                                             const Proposition& goal, const CoreLimits& limits,";
+  "                                                             std::span<const Type> locals) try {";
+  "    if (facts.size() > limits.max_arithmetic_facts) {";
+  "        return fail(""an arithmetic step uses more than "" + std::to_string(limits.max_arithmetic_facts) + "" facts"");";
+  "    }";
+  "    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {";
+  "        return fail(""depth limit leaves no room for a checked successor"");";
+  "    }";
+  "    for (const Proposition& fact : facts) {";
+  "        if (auto admitted = admit_arithmetic_equality(context, locals, fact, limits); !admitted) {";
+  "            return std::unexpected(admitted.error());";
+  "        }";
+  "    }";
+  "    if (!std::holds_alternative<Falsity>(goal.node)) {";
+  "        if (auto admitted = admit_arithmetic_equality(context, locals, goal, limits); !admitted) {";
+  "            return std::unexpected(admitted.error());";
+  "        }";
+  "    }";
+  "    Builder builder(context, locals, limits);";
+  "    for (const Proposition& fact : facts) {";
+  "        if (auto added = builder.fact(fact); !added) {";
+  "            return std::unexpected(added.error());";
+  "        }";
+  "    }";
+  "    if (auto negated = builder.refuted(goal); !negated) {";
+  "        return std::unexpected(negated.error());";
+  "    }";
+  "    return builder.take();";
+  "} catch (const std::bad_variant_access&) {";
+  "    return fail(""invalid variant in arithmetic input"");";
+  "}";
+  "";
+  "} // namespace cppl::kernel"
+].
+Definition source_26 : list string := [
+  "#pragma once";
+  "";
+  "#include ""cppl/kernel/types.hpp""";
+  "";
+  "namespace cppl::kernel::detail {";
+  "";
+  "[[nodiscard]] bool add(Wide& into, Wide value);";
+  "[[nodiscard]] bool multiply(Wide lhs, Wide rhs, Wide& out);";
+  "";
+  "} // namespace cppl::kernel::detail"
+].
+Definition source_27 : list string := [
+  "#pragma once";
+  "";
+  "#include ""cppl/kernel/arithmetic.hpp""";
+  "#include ""cppl/kernel/builder_fuel.hpp""";
+  "#include ""cppl/kernel/context.hpp""";
+  "#include ""cppl/kernel/linear.hpp""";
+  "#include ""cppl/kernel/linear_arithmetic.hpp""";
+  "#include ""cppl/kernel/ordered_table.hpp""";
+  "#include ""cppl/kernel/proposition.hpp""";
+  "#include ""cppl/kernel/term.hpp""";
+  "#include ""cppl/kernel/types.hpp""";
+  "";
+  "#include <compare>";
+  "#include <cstdint>";
+  "#include <expected>";
+  "#include <limits>";
+  "#include <optional>";
+  "#include <span>";
+  "#include <string>";
+  "#include <utility>";
+  "#include <variant>";
+  "#include <vector>";
+  "";
+  "namespace cppl::kernel {";
+  "";
+  "// The checker and producer each have a translation-unit-local Builder.";
+  "// Only the producer retains snapshots between translation requests.";
   "namespace {";
   "";
   "using detail::add;";
@@ -6175,6 +6248,7 @@ Definition source_25 : list string := [
   "    }";
   "";
   "  private:";
+  "    friend struct SavedBuilder;";
   "    std::expected<Term, CoreError> normal(const Term& term) {";
   "        return normalize(context_, term, limits_);";
   "    }";
@@ -6921,54 +6995,9 @@ Definition source_25 : list string := [
   "";
   "} // namespace";
   "";
-  "std::expected<ArithmeticSystem, CoreError> arithmetic_system(const Context& context, std::span<const Proposition> facts,";
-  "                                                             const Proposition& goal, const CoreLimits& limits,";
-  "                                                             std::span<const Type> locals) try {";
-  "    if (facts.size() > limits.max_arithmetic_facts) {";
-  "        return fail(""an arithmetic step uses more than "" + std::to_string(limits.max_arithmetic_facts) + "" facts"");";
-  "    }";
-  "    if (limits.max_term_depth == std::numeric_limits<std::uint32_t>::max()) {";
-  "        return fail(""depth limit leaves no room for a checked successor"");";
-  "    }";
-  "    for (const Proposition& fact : facts) {";
-  "        if (auto admitted = admit_arithmetic_equality(context, locals, fact, limits); !admitted) {";
-  "            return std::unexpected(admitted.error());";
-  "        }";
-  "    }";
-  "    if (!std::holds_alternative<Falsity>(goal.node)) {";
-  "        if (auto admitted = admit_arithmetic_equality(context, locals, goal, limits); !admitted) {";
-  "            return std::unexpected(admitted.error());";
-  "        }";
-  "    }";
-  "    Builder builder(context, locals, limits);";
-  "    for (const Proposition& fact : facts) {";
-  "        if (auto added = builder.fact(fact); !added) {";
-  "            return std::unexpected(added.error());";
-  "        }";
-  "    }";
-  "    if (auto negated = builder.refuted(goal); !negated) {";
-  "        return std::unexpected(negated.error());";
-  "    }";
-  "    return builder.take();";
-  "} catch (const std::bad_variant_access&) {";
-  "    return fail(""invalid variant in arithmetic input"");";
-  "}";
-  "";
   "} // namespace cppl::kernel"
 ].
-Definition source_26 : list string := [
-  "#pragma once";
-  "";
-  "#include ""cppl/kernel/types.hpp""";
-  "";
-  "namespace cppl::kernel::detail {";
-  "";
-  "[[nodiscard]] bool add(Wide& into, Wide value);";
-  "[[nodiscard]] bool multiply(Wide lhs, Wide rhs, Wide& out);";
-  "";
-  "} // namespace cppl::kernel::detail"
-].
-Definition source_27 : list string := [
+Definition source_28 : list string := [
   "#include ""cppl/kernel/proof.hpp""";
   "";
   "#include ""cppl/kernel/proposition.hpp""";
@@ -7145,7 +7174,7 @@ Definition source_27 : list string := [
   "";
   "} // namespace cppl::kernel"
 ].
-Definition source_28 : list string := [
+Definition source_29 : list string := [
   "#include ""cppl/kernel/proposition.hpp""";
   "";
   "#include ""cppl/kernel/term.hpp""";
@@ -7204,7 +7233,7 @@ Definition source_28 : list string := [
   "";
   "} // namespace cppl::kernel"
 ].
-Definition source_29 : list string := [
+Definition source_30 : list string := [
   "#include ""cppl/kernel/substitution.hpp""";
   "";
   "#include ""cppl/kernel/proposition.hpp""";
@@ -7425,7 +7454,7 @@ Definition source_29 : list string := [
   "";
   "} // namespace cppl::kernel"
 ].
-Definition source_30 : list string := [
+Definition source_31 : list string := [
   "#include ""cppl/kernel/term.hpp""";
   "";
   "#include <cstddef>";
@@ -7668,7 +7697,7 @@ Definition source_30 : list string := [
   "";
   "} // namespace cppl::kernel"
 ].
-Definition source_31 : list string := [
+Definition source_32 : list string := [
   "#include ""cppl/kernel/types.hpp""";
   "";
   "#include <cstddef>";
@@ -7878,4 +7907,4 @@ Definition source_31 : list string := [
   "} // namespace cppl::kernel"
 ].
 Definition kernel_sources : list (string * list string) := [
-  ("kernel/include/cppl/kernel/arithmetic.hpp", source_0);("kernel/include/cppl/kernel/box.hpp", source_1);("kernel/include/cppl/kernel/builder_fuel.hpp", source_2);("kernel/include/cppl/kernel/check.hpp", source_3);("kernel/include/cppl/kernel/context.hpp", source_4);("kernel/include/cppl/kernel/floating.hpp", source_5);("kernel/include/cppl/kernel/frame_buffer.hpp", source_6);("kernel/include/cppl/kernel/integer_facts.hpp", source_7);("kernel/include/cppl/kernel/linear.hpp", source_8);("kernel/include/cppl/kernel/ordered_table.hpp", source_9);("kernel/include/cppl/kernel/proof.hpp", source_10);("kernel/include/cppl/kernel/proposition.hpp", source_11);("kernel/include/cppl/kernel/substitution.hpp", source_12);("kernel/include/cppl/kernel/term.hpp", source_13);("kernel/include/cppl/kernel/term_rebuild.hpp", source_14);("kernel/include/cppl/kernel/types.hpp", source_15);("kernel/include/cppl/kernel/version.hpp", source_16);("kernel/src/arithmetic.cpp", source_17);("kernel/src/certificate.cpp", source_18);("kernel/src/check.cpp", source_19);("kernel/src/context.cpp", source_20);("kernel/src/float_facts.cpp", source_21);("kernel/src/float_terms.cpp", source_22);("kernel/src/floating.cpp", source_23);("kernel/src/int_facts.cpp", source_24);("kernel/src/linear.cpp", source_25);("kernel/src/linear_arithmetic.hpp", source_26);("kernel/src/proof.cpp", source_27);("kernel/src/proposition.cpp", source_28);("kernel/src/substitution.cpp", source_29);("kernel/src/term.cpp", source_30);("kernel/src/types.cpp", source_31)].
+  ("kernel/include/cppl/kernel/arithmetic.hpp", source_0);("kernel/include/cppl/kernel/box.hpp", source_1);("kernel/include/cppl/kernel/builder_fuel.hpp", source_2);("kernel/include/cppl/kernel/check.hpp", source_3);("kernel/include/cppl/kernel/context.hpp", source_4);("kernel/include/cppl/kernel/floating.hpp", source_5);("kernel/include/cppl/kernel/frame_buffer.hpp", source_6);("kernel/include/cppl/kernel/integer_facts.hpp", source_7);("kernel/include/cppl/kernel/linear.hpp", source_8);("kernel/include/cppl/kernel/ordered_table.hpp", source_9);("kernel/include/cppl/kernel/proof.hpp", source_10);("kernel/include/cppl/kernel/proposition.hpp", source_11);("kernel/include/cppl/kernel/substitution.hpp", source_12);("kernel/include/cppl/kernel/term.hpp", source_13);("kernel/include/cppl/kernel/term_rebuild.hpp", source_14);("kernel/include/cppl/kernel/types.hpp", source_15);("kernel/include/cppl/kernel/version.hpp", source_16);("kernel/src/arithmetic.cpp", source_17);("kernel/src/certificate.cpp", source_18);("kernel/src/check.cpp", source_19);("kernel/src/context.cpp", source_20);("kernel/src/float_facts.cpp", source_21);("kernel/src/float_terms.cpp", source_22);("kernel/src/floating.cpp", source_23);("kernel/src/int_facts.cpp", source_24);("kernel/src/linear.cpp", source_25);("kernel/include/cppl/kernel/linear_arithmetic.hpp", source_26);("kernel/include/cppl/kernel/linear_builder.hpp", source_27);("kernel/src/proof.cpp", source_28);("kernel/src/proposition.cpp", source_29);("kernel/src/substitution.cpp", source_30);("kernel/src/term.cpp", source_31);("kernel/src/types.cpp", source_32)].

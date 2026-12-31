@@ -37,16 +37,11 @@ done
 "$cxx" "${flags[@]}" "$root/tests/formal/native_builder_ordered_differential.cpp" "${objects[@]}" \
     "$work/linear_reference.o" "$work/certificate_reference.o" -o "$work/native_builder_ordered_differential"
 "$work/native_builder_ordered_differential"
-# Reuse every actual kernel object except linear.cpp: the probe is that
-# translation unit, with only the Builder access specifier changed.
+# The probe uses its own translation-unit-local Builder. Link every real
+# object, including the checked wide operations in linear.cpp.
 bash tools/formal/capture_native_sources.sh probe "$root" "$work/native_builder_probe.cpp"
-other_objects=()
-for obj in "${objects[@]}"; do
-    [[ $(basename "$obj") == linear.o ]] || other_objects+=("$obj")
-done
-[ "${#other_objects[@]}" = 13 ]
 "$cxx" "${flags[@]}" -I"$work" -I"$root/kernel/src" \
-    "$root/tests/formal/native_builder_recursive_guard.cpp" "${other_objects[@]}" -o "$work/native_builder_recursive_guard"
+    "$root/tests/formal/native_builder_recursive_guard.cpp" "${objects[@]}" -o "$work/native_builder_recursive_guard"
 "$work/native_builder_recursive_guard"
 
 "$work/native_typing" --capture > "$work/NativeTypingRowsInput.v"

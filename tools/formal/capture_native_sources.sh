@@ -55,10 +55,10 @@ case $mode in
         for path in kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating,term_rebuild}.hpp; do pin "$path"; done
         template=NativeTypingInput.v.in ;;
     certificate)
-        for path in kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear,ordered_table,builder_fuel}.hpp; do pin "$path"; done
+        for path in kernel/src/{certificate.cpp,linear.cpp} kernel/include/cppl/kernel/{types,proof,context,linear,ordered_table,builder_fuel,linear_arithmetic,linear_builder}.hpp; do pin "$path"; done
         template=NativeCertificateInput.v.in ;;
     builder|probe)
-        for path in kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp,arithmetic.cpp,context.cpp,float_terms.cpp,term.cpp} kernel/include/cppl/kernel/{types,term,linear,context,floating,term_rebuild,ordered_table,builder_fuel}.hpp; do pin "$path"; done
+        for path in kernel/src/{linear.cpp,types.cpp,arithmetic.cpp,context.cpp,float_terms.cpp,term.cpp} kernel/include/cppl/kernel/{types,term,linear,context,floating,term_rebuild,ordered_table,builder_fuel,linear_arithmetic,linear_builder}.hpp; do pin "$path"; done
         template=NativeBuilderInput.v.in ;;
     program)
         native_inventory "$root"
@@ -88,7 +88,7 @@ elif [[ $mode == probe ]]; then
         inside && /^  private:$/ {$0="  public:"; edits++}
         {print}
         END {if(builders!=1 || ends!=1 || edits!=1) exit 1}
-    ' "$root/kernel/src/linear.cpp" > "$work/output"
+    ' "$root/kernel/include/cppl/kernel/linear_builder.hpp" > "$work/output"
 else
     while IFS= read -r line; do
         case $line in
@@ -143,36 +143,44 @@ else
             @@captured_certificate_entry@@) fragment captured_certificate_entry kernel/src/certificate.cpp 147 154 ;;
             @@captured_certificate_support@@)
                 {
-                    slice kernel/src/linear.cpp 26 33
+                    slice kernel/src/linear.cpp 18 25
                     slice kernel/include/cppl/kernel/types.hpp 21 23
                     slice kernel/include/cppl/kernel/proof.hpp 294 326
                     slice kernel/include/cppl/kernel/context.hpp 123 135
                     slice kernel/include/cppl/kernel/linear.hpp 20 54
                 } > "$work/support"
                 native_coq_list captured_certificate_support "$work/support" ;;
-            @@builder_entry_source@@) fragment captured_builder_entry_source kernel/src/linear.cpp 906 967 ;;
+            @@builder_entry_source@@)
+                {
+                    slice kernel/include/cppl/kernel/linear_builder.hpp 898 924
+                    slice kernel/src/linear.cpp 33 68
+                } > "$work/entry"
+                native_coq_list captured_builder_entry_source "$work/entry" ;;
             @@ordered_table_source@@) whole captured_ordered_table_source kernel/include/cppl/kernel/ordered_table.hpp ;;
-            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/src/linear.cpp 773 789 ;;
-            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/src/linear.cpp 862 878 ;;
-            @@captured_builder_finish@@) fragment captured_builder_finish kernel/src/linear.cpp 879 892 ;;
-            @@captured_builder_linear@@) fragment captured_builder_linear kernel/src/linear.cpp 850 857 ;;
-            @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/src/linear.cpp 483 516 ;;
-            @@captured_allocation_0@@) fragment captured_allocation_0 kernel/src/linear.cpp 314 318 ;;
-            @@captured_allocation_1@@) fragment captured_allocation_1 kernel/src/linear.cpp 376 380 ;;
-            @@captured_allocation_2@@) fragment captured_allocation_2 kernel/src/linear.cpp 573 577 ;;
-            @@captured_allocation_3@@) fragment captured_allocation_3 kernel/src/linear.cpp 593 597 ;;
+            @@captured_builder_scaled@@) fragment captured_builder_scaled kernel/include/cppl/kernel/linear_builder.hpp 765 781 ;;
+            @@captured_builder_subtract@@) fragment captured_builder_subtract kernel/include/cppl/kernel/linear_builder.hpp 854 870 ;;
+            @@captured_builder_finish@@) fragment captured_builder_finish kernel/include/cppl/kernel/linear_builder.hpp 871 884 ;;
+            @@captured_builder_linear@@) fragment captured_builder_linear kernel/include/cppl/kernel/linear_builder.hpp 842 849 ;;
+            @@captured_builder_static_range@@) fragment captured_builder_static_range kernel/include/cppl/kernel/linear_builder.hpp 475 508 ;;
+            @@captured_allocation_0@@) fragment captured_allocation_0 kernel/include/cppl/kernel/linear_builder.hpp 306 310 ;;
+            @@captured_allocation_1@@) fragment captured_allocation_1 kernel/include/cppl/kernel/linear_builder.hpp 368 372 ;;
+            @@captured_allocation_2@@) fragment captured_allocation_2 kernel/include/cppl/kernel/linear_builder.hpp 565 569 ;;
+            @@captured_allocation_3@@) fragment captured_allocation_3 kernel/include/cppl/kernel/linear_builder.hpp 585 589 ;;
             @@builder_fuel_header@@) whole captured_builder_fuel_header kernel/include/cppl/kernel/builder_fuel.hpp ;;
             @@builder_fuel_prologues@@)
                 {
-                    for bounds in '263 267' '368 372' '543 547' '618 622'; do
-                        read -r a b <<< "$bounds"; slice kernel/src/linear.cpp "$a" "$b"
+                    for bounds in '255 259' '360 364' '535 539' '610 614'; do
+                        read -r a b <<< "$bounds"; slice kernel/include/cppl/kernel/linear_builder.hpp "$a" "$b"
                     done
                 } > "$work/fuel-prologues"
                 native_coq_list captured_builder_fuel_prologues "$work/fuel-prologues" ;;
             @@captured_builder_support@@)
                 {
-                    for bounds in '41 44' '26 29' '30 33' '47 50' '56 59' '60 63' '64 67' '79 95' '97 101' '894 905'; do
-                        read -r a b <<< "$bounds"; slice kernel/src/linear.cpp "$a" "$b"
+                    slice kernel/include/cppl/kernel/linear_builder.hpp 32 35
+                    slice kernel/src/linear.cpp 18 21
+                    slice kernel/src/linear.cpp 22 25
+                    for bounds in '38 41' '47 50' '51 54' '55 58' '70 86' '88 92' '886 897'; do
+                        read -r a b <<< "$bounds"; slice kernel/include/cppl/kernel/linear_builder.hpp "$a" "$b"
                     done
                     slice kernel/include/cppl/kernel/types.hpp 21 23
                     slice kernel/include/cppl/kernel/types.hpp 38 44

@@ -7,9 +7,11 @@ Import ListNotations.
 Lemma parsed_completely : forall files p rest,
   parse_files files = POk p rest -> rest = [].
 Proof.
-  intros [|[file lines] tail] p rest H; cbn [parse_files] in H.
+  intros files p rest H. unfold parse_files in H.
+  destruct (translation_units files) as [[|[file lines] tail]|]; try discriminate.
+  all: cbn [parse_units] in H.
   - now injection H.
-  - destruct (parse_file file lines), (parse_files tail); try discriminate. now injection H.
+  - destruct (parse_file file lines), (parse_units tail); try discriminate. now injection H.
 Qed.
 
 Lemma elaborated_source : forall files p,

@@ -1,5 +1,5 @@
 // Test-only access to the actual Builder helpers. The generated include is
-// exactly linear.cpp with Builder's one access specifier changed to public.
+// exactly linear_builder.hpp with Builder's one access specifier changed to public.
 #include "native_builder_probe.cpp"
 
 #include <cassert>

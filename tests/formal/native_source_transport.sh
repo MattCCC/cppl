@@ -69,8 +69,8 @@ for row in 'source 30' 'storage 8' 'layout 17' 'induction 7' 'builder 71' 'certi
         storage) paths=(kernel/include/cppl/kernel/box.hpp kernel/src/proposition.cpp) ;;
         layout) paths=(kernel/include/cppl/kernel/{types,term,proposition,proof}.hpp kernel/src/proof.cpp) ;;
         induction) paths=(kernel/src/proof.cpp kernel/include/cppl/kernel/{proof,proposition,substitution,term,types}.hpp) ;;
-        builder) paths=(kernel/src/{linear.cpp,linear_arithmetic.hpp,types.cpp,arithmetic.cpp,context.cpp,float_terms.cpp,term.cpp} kernel/include/cppl/kernel/{types,term,linear,context,floating,term_rebuild,ordered_table,builder_fuel}.hpp) ;;
-        certificate) paths=(kernel/src/{certificate.cpp,linear.cpp,linear_arithmetic.hpp} kernel/include/cppl/kernel/{types,proof,context,linear,ordered_table,builder_fuel}.hpp) ;;
+        builder) paths=(kernel/src/{linear.cpp,types.cpp,arithmetic.cpp,context.cpp,float_terms.cpp,term.cpp} kernel/include/cppl/kernel/{types,term,linear,context,floating,term_rebuild,ordered_table,builder_fuel,linear_arithmetic,linear_builder}.hpp) ;;
+        certificate) paths=(kernel/src/{certificate.cpp,linear.cpp} kernel/include/cppl/kernel/{types,proof,context,linear,ordered_table,builder_fuel,linear_arithmetic,linear_builder}.hpp) ;;
         substitution) paths=(kernel/src/substitution.cpp kernel/include/cppl/kernel/{substitution,term,proposition,types,box,term_rebuild}.hpp) ;;
         frames) paths=(kernel/src/check.cpp kernel/include/cppl/kernel/{check,context,proof,proposition,types,term,box,substitution,frame_buffer}.hpp) ;;
         typing) paths=(kernel/src/{context,float_terms,term}.cpp kernel/include/cppl/kernel/{context,term,types,floating,term_rebuild}.hpp) ;;
@@ -92,5 +92,5 @@ bash "$native_tools/capture_native_sources.sh" probe "$source_root" "$work/probe
 awk '/^class Builder \{/ {inside=1} /^};$/ {inside=0}
      inside && /^  public:$/ {seen++; if(seen==2) $0="  private:"} {print}
      END {if(seen!=2) exit 1}' "$work/probe.cpp" > "$work/restored.cpp"
-cmp "$work/restored.cpp" "$source_root/kernel/src/linear.cpp"; pass
+cmp "$work/restored.cpp" "$source_root/kernel/include/cppl/kernel/linear_builder.hpp"; pass
 printf '%s\n' "$checks native source transport checks passed (Git/shell, no semantic proof implied)."

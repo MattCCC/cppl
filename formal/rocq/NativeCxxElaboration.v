@@ -1534,7 +1534,11 @@ Definition import_name (line : string) : option string :=
   end.
 Definition imports_of (files : list (string * list string)) : list (string * list string) :=
   map (fun f => (fst f, List.concat (map (fun l => match import_name l with Some n => [n] | None => [] end) (snd f)))) files.
-Definition directives_of (files : list (string * list string)) : directives := Directives (includes_of files) (imports_of files).
+Definition directives_of (files : list (string * list string)) : directives :=
+  match translation_units files with
+  | Some units => Directives (includes_of units) (imports_of units)
+  | None => Directives [] []
+  end.
 (* The program that a set of sources is. *)
 Definition source_program (files : list (string * list string)) : checked program :=
   match parse_files files with

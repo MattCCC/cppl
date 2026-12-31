@@ -829,10 +829,12 @@ The logical kernel operates on the formal core, not on C++ source.
 
 `kernel/derived` builds propositions and ordered definitions from the
 formal core (RFC 0040). The obligations target links this library to
-expand dependent membership and index requirements. Both it and the
-standalone rechecker depend on the kernel. The kernel and rechecker
-have no dependency on the expansion library. Only the ordinary core
-inputs cross the artifact boundary.
+expand dependent membership and index requirements. Automation uses its
+`ArithmeticPrefix` to resume translation of facts during proof search.
+The producer and checker compile the same arithmetic builder. Only the
+producer retains checkpoints. The kernel and standalone rechecker have
+no dependency on the derived library. Only ordinary core inputs cross the
+artifact boundary.
 
 ---
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cppl/kernel/arithmetic_prefix.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -167,6 +168,7 @@ class Refuter {
     // The steps given, kept as the answers are.
     std::map<std::vector<std::size_t>, Step> steps_;
     std::optional<Stated> stated_;
+    kernel::ArithmeticPrefix prefix_;
     std::size_t searched_nodes_ = 0;
     std::size_t stated_nodes_ = 0;
     std::size_t refutations_left_;

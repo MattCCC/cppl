@@ -1,13 +1,16 @@
 #include "cppl/testing/kernel_oracle.hpp"
 
+#include "cppl/kernel/arithmetic_prefix.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
+#include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
+#include "cppl/testing/arithmetic_comparison.hpp"
 #include "cppl/testing/kernel_generator.hpp"
 #include "cppl/testing/kernel_model.hpp"
 
@@ -34,6 +37,47 @@ using kernel_model::Truth;
 using kernel_model::Value;
 
 namespace {
+
+// Exercise the producer on quantified arithmetic samples in both the
+// seeded suite and the byte-driven fuzzer, even for refused proofs.
+bool prefix_agrees(const Sample& sample) {
+    std::vector<k::Type> locals;
+    std::vector<k::Proposition> facts;
+    const auto* goal = &sample.goal;
+    while (const auto* all = std::get_if<k::Forall>(&goal->node)) {
+        locals.push_back(all->binder);
+        goal = &*all->body;
+    }
+    while (const auto* step = std::get_if<k::Implies>(&goal->node)) {
+        facts.push_back(*step->premise);
+        goal = &*step->conclusion;
+    }
+    k::ArithmeticPrefix prefix;
+    const auto agrees = [&](const k::Proposition& target) {
+        return same_arithmetic_result(prefix.system(sample.context, facts, target, locals),
+                                      k::arithmetic_system(sample.context, facts, target, {}, locals));
+    };
+    if (!agrees(k::Proposition::falsity()) || !agrees(*goal)) {
+        return false;
+    }
+    if (!facts.empty()) {
+        const auto last = facts.back();
+        facts.push_back(facts.front());
+        if (!agrees(*goal)) {
+            return false;
+        }
+        facts.back() = last;
+        if (!agrees(*goal)) {
+            return false;
+        }
+        facts.pop_back();
+        facts.pop_back();
+        if (!agrees(last)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 // The interpretations every accepted goal is evaluated in: carriers of two and
 // three elements, under different observation functions.
@@ -276,6 +320,10 @@ k::ProofTerm minimize_proof(k::ProofTerm proof, const Reproduces& reproduces, st
 std::optional<std::string> examine(const Sample& sample, Statistics& statistics, kernel_generator::Choices* mutations) {
     const auto mode = static_cast<std::size_t>(sample.mode);
     ++statistics.generated[mode];
+
+    if (sample.mode == Mode::Arithmetic && !prefix_agrees(sample)) {
+        return "incremental arithmetic differs from fresh translation" + show(sample);
+    }
 
     const k::CoreLimits limits;
     const auto check_candidate = [&](const k::ProofTerm& candidate) {

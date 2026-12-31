@@ -30,10 +30,10 @@ allowed+='|evidence_quantifiers\.hpp|evidence_definitions\.hpp'
 allowed+='|evidence_schema_reader\.hpp|evidence_schema_types\.hpp'
 allowed+='|evidence_reads\.hpp|evidence_terminal\.hpp|evidence_collection_terms\.hpp'
 foreign=$(grep -hoE '#include[[:space:]]+"[^"]+"' "${sources[@]}" | grep -vE "\"($allowed)\"" || true)
-# RFC 0040. Derived operations construct the obligations being checked.
+# Derived operations construct obligations and resume arithmetic queries.
 # They share the kernel namespace but belong only on the producer side.
-if grep -nE '#include[[:space:]]+[<"]cppl/kernel/derived\.hpp[>"]' "${sources[@]}"; then
-    echo "the rechecker includes the derived definition builder" >&2
+if grep -nE '#include[[:space:]]+[<"]cppl/kernel/(derived|arithmetic_prefix)\.hpp[>"]' "${sources[@]}"; then
+    echo "the rechecker includes a producer-only kernel header" >&2
     exit 1
 fi
 if [ -n "$foreign" ]; then
@@ -48,8 +48,8 @@ fi
 #    SHA-256 instructions where it uses them, and the switch its test turns
 #    them off with (digest.hpp).
 symbols=$(nm -C --defined-only "$RECHECK")
-if grep -Eq 'cppl::kernel::(apply_family|expand_membership|lowering::open_membership|define_recursive)\(' <<< "$symbols"; then
-    echo "the rechecker links the derived definition builder" >&2
+if grep -Eq 'cppl::kernel::(ArithmeticPrefix::|(apply_family|expand_membership|lowering::open_membership|define_recursive)\()' <<< "$symbols"; then
+    echo "the rechecker links a producer-only kernel operation" >&2
     exit 1
 fi
 if ! grep -q 'cppl::kernel::check(' <<< "$symbols"; then
