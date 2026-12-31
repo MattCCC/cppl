@@ -14,6 +14,53 @@ Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
+Section Launch.
+Variable H : semantics.
+Variable starts : list (list N * list N) -> positive -> configuration H -> Prop.
+Variable reserve : configuration H -> configuration H.
+Definition at_launch : semantics :=
+  Machine (configuration H) starts (observe_arguments H)
+    (fun s => transition H (reserve s)) (observe_exit H).
+
+Hypothesis fixed : forall s e u, transition H s e u -> reserve u = u.
+Hypothesis exits : forall s, observe_exit H (reserve s) = observe_exit H s.
+
+Lemma launch_paths : forall s es t, NativeUnrTarget.path at_launch s es t ->
+  NativeUnrTarget.path H (reserve s) es (reserve t).
+Proof.
+  intros s es t Walk. induction Walk as [s|s u t e es Move Tail IH].
+  - constructor.
+  - rewrite (fixed (reserve s) _ _ Move) in IH. exact (More H (reserve s) u (reserve t) e es Move IH).
+Qed.
+
+(* Transfer the full universal path obligation, including progress on
+   every prefix. The same argument applies to the two callable cuts. *)
+Definition finishes G s (P : list event -> outcome state rv -> Prop) :=
+  Acc (successor G) s /\
+  forall es t, NativeUnrTarget.path G s es t ->
+    Forall defined es /\
+    match observe_exit G t with
+    | None => exists u, successor G u t
+    | Some o => (forall u, ~ successor G u t) /\ P es o
+    end.
+
+Lemma launch_transfer : forall s P (Q : list event -> outcome state rv -> Prop),
+  finishes H (reserve s) P ->
+  (forall es o, P es o -> Q es o) -> finishes at_launch s Q.
+Proof.
+  intros s P Q [Finite All] Post. split.
+  - clear All. remember (reserve s) as u in Finite. revert s Hequ.
+    induction Finite as [u Before IH]. intros s ->. constructor. intros t [e Move].
+    exact (IH t (ex_intro _ e Move) t (eq_sym (fixed (reserve s) _ _ Move))).
+  - intros es t Walk. destruct (All _ _ (launch_paths _ _ _ Walk)) as [Safe End]. split; [exact Safe|].
+    assert (Exit : observe_exit H (reserve t) = observe_exit at_launch t)
+      by exact (exits t).
+    rewrite Exit in End. destruct (observe_exit at_launch t) as [o|]; [|exact End].
+    exact (conj (proj1 End) (Post _ _ (proj2 End))).
+Qed.
+
+End Launch.
+
 Section Entry.
 Variable prior : list value.
 
@@ -24,17 +71,21 @@ Definition ready (s : situation) :=
   match s with Entry d f i sigma => Entry d f (prepare i) sigma | _ => s end.
 
 Definition fresh_host : semantics :=
-  Machine situation begins (observe_arguments source_host)
-    (fun s => moves (ready s)) (observe_exit source_host).
+  at_launch source_host begins ready.
+
+Lemma prepare_owed : forall i, owed i -> owed (prepare i).
+Proof.
+  intros [|x| |] O; try exact O.
+  split; [|exact (proj2 O)].
+  exact (below_later _ _ _ (proj1 O) (proj1 (includes_tokens (store_before x) prior))).
+Qed.
 
 Lemma launch : forall f s, start source_host source_octets f s ->
   start source_host source_octets f (ready s).
 Proof.
   intros f s S. destruct (beginnings _ _ S) as (i & sigma & -> & -> & O & M).
-  destruct i as [|x| |]; try exact S.
-  apply (may_begin (Define (imported x prior)) sigma); [|exact M].
-  split; [|exact (proj2 O)].
-  exact (below_later _ _ _ (proj1 O) (proj1 (includes_tokens (store_before x) prior))).
+  pose proof (may_begin (prepare i) sigma (prepare_owed i O) ltac:(destruct i; exact M)) as Begin.
+  destruct i; exact Begin.
 Qed.
 
 Lemma after_launch : forall s e u, moves s e u -> ready u = u.
@@ -46,36 +97,13 @@ Qed.
 
 Lemma paths : forall s es t, NativeUnrTarget.path fresh_host s es t ->
   NativeUnrTarget.path source_host (ready s) es (ready t).
-Proof.
-  intros s es t Walk. induction Walk as [s|s u t e es Move Tail IH].
-  - constructor.
-  - rewrite (after_launch (ready s) _ _ Move) in IH. exact (More source_host (ready s) u (ready t) e es Move IH).
-Qed.
-
-(* Transfer the full universal path obligation, including progress on
-   every prefix. The same argument applies to the two callable cuts. *)
-Definition finishes H s (P : list event -> outcome state rv -> Prop) :=
-  Acc (successor H) s /\
-  forall es t, NativeUnrTarget.path H s es t ->
-    Forall defined es /\
-    match observe_exit H t with
-    | None => exists u, successor H u t
-    | Some o => (forall u, ~ successor H u t) /\ P es o
-    end.
+Proof. exact (launch_paths source_host begins ready after_launch). Qed.
 
 Lemma transfer : forall s P (Q : list event -> outcome state rv -> Prop),
   finishes source_host (ready s) P ->
   (forall es o, P es o -> Q es o) -> finishes fresh_host s Q.
 Proof.
-  intros s P Q [Finite All] Post. split.
-  - clear All. remember (ready s) as u in Finite. revert s Hequ.
-    induction Finite as [u Before IH]. intros s ->. constructor. intros t [e Move].
-    exact (IH t (ex_intro _ e Move) t (eq_sym (after_launch (ready s) _ _ Move))).
-  - intros es t Walk. destruct (All _ _ (paths _ _ _ Walk)) as [Safe End]. split; [exact Safe|].
-    assert (Exit : observe_exit source_host (ready t) = observe_exit fresh_host t)
-      by (destruct t; reflexivity).
-    rewrite Exit in End. destruct (observe_exit fresh_host t) as [o|]; [|exact End].
-    exact (conj (proj1 End) (Post _ _ (proj2 End))).
+  apply (launch_transfer source_host begins ready after_launch). intros []; reflexivity.
 Qed.
 
 Lemma post_original : forall i es o, post (prepare i) es o -> post i es o.

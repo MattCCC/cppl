@@ -1,5 +1,8 @@
 From CppL Require NativeUnrFreshHost.
-Print Assumptions NativeUnrFreshHost.launch
+Print Assumptions NativeUnrFreshHost.launch_paths
+  NativeUnrFreshHost.launch_transfer
+  NativeUnrFreshHost.prepare_owed
+  NativeUnrFreshHost.launch
   NativeUnrFreshHost.after_launch
   NativeUnrFreshHost.paths
   NativeUnrFreshHost.transfer
