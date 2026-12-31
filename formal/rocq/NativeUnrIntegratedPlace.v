@@ -69,11 +69,8 @@ Proof.
   intros prior x g f owners Hx Name Layout Given Fit Made.
   destruct (in_cell_owed _ _ _ _ Hx Name Layout Given) as (N & Put & Owed).
   exists N. split; [exact Put|]. intros sigma.
-  destruct (NativeUnrIntegrated.starts prior _ sigma Owed Fit Made) as (pi & Begin).
+  destruct (ready_call prior _ sigma Owed Fit Made) as (pi & Begin & Done).
   exists pi. cbv zeta.
-  destruct (proj2 (proj1 (integrated_refined prior) define_point (or_intror eq_refl)) _ Begin)
-    as (i & Args & _ & _ & Done).
-  change (Some (answered (Define (in_cell x g f N)) pi) = Some i) in Args. injection Args as <-.
   split; [exact Begin|]. split; [exact Done|].
   intros es z o Path Exit.
   destruct (project_exit prior _ _ (Define (in_cell (caller x pi) g f N)) _ _ _ Begin eq_refl Path Exit)
@@ -126,12 +123,9 @@ Proof.
   destruct (gap_owed E low dep s p f ds r arg d owners Below F Name Arg Ap Gap Layout Given)
     as (N & A & Owed).
   exists N. split; [exact A|]. intros sigma.
-  destruct (NativeUnrIntegrated.starts prior _ sigma Owed Fit Made) as (pi & Begin).
+  destruct (ready_call prior _ sigma Owed Fit Made) as (pi & Begin & Done).
   exists pi. cbv zeta.
-  destruct (proj2 (proj1 (integrated_refined prior) define_point (or_intror eq_refl)) _ Begin)
-    as (i & Args & _ & _ & Done).
   set (j := DefineGap (gap_cell (NativeUnrPlatforms.replying E pi) low dep s p f ds r arg d N)).
-  change (Some j = Some i) in Args. injection Args as <-.
   split; [exact Begin|]. split; [exact Done|].
   intros es z o Path Exit.
   destruct (project_exit prior _ _ j _ _ _ Begin eq_refl Path Exit)

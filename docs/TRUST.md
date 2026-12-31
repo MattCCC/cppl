@@ -1321,6 +1321,13 @@ physical address-space bound. The represented relocation proof exposes a state
 with both owners live and disjoint, and the raw reservation rollback releases
 its temporary token without modifying the old slots, cells or layout.
 
+The integrated host uses the kernel member layout bound
+(`NativeUnrKernelMembers.fit`) and an allocator that rejects blocks of
+2^62 bytes or more. At every dispatched FrameBuffer reserve or push,
+`NativeUnrIntegratedAllocation.frame_length` derives both the platform
+limit and the source count bound on the same execution. Correspondence
+of these layout and allocator bounds with the target remains external.
+
 `NativeKernelFrameBufferSteps.v` relates the captured source and checker
 operations on a represented buffer. Reservation and push use the actual
 capacity and allocation decisions at the relevant requests, including a

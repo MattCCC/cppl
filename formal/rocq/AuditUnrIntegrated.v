@@ -6,6 +6,8 @@ Print Assumptions NativeUnrIntegrated.source_exit
   NativeUnrIntegrated.starts
   NativeUnrIntegrated.original
   NativeUnrIntegrated.integrated_refined
+  NativeUnrIntegrated.ready_call
+  NativeUnrIntegrated.inside
   NativeUnrIntegrated.project_exit
   NativeUnrIntegrated.check_storage
   NativeUnrIntegrated.define_storage.

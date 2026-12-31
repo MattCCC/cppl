@@ -150,17 +150,10 @@ Theorem reschedule : forall i sigma pi es E rho c K own h,
     forall e z, stepP y = Some (e,z) ->
       NativeUnrTarget.path G s (es ++ [e]) (Within point z).
 Proof.
-  intros i sigma pi es E rho c K own h [Begin O] Path t tau Same j y.
-  pose proof (launch_paths sorted_buffer (enters prior) (reserve prior) (fixed prior) _ _ _ Path) as P.
-  apply (proj1 (same_buffer_paths _ _ Begin _ _)) in P.
-  destruct Begin as (checker & a & r & l & _ & _ & O' & Fit & Made & [_ All] & Eq).
-  cbn [reserve] in Eq. injection Eq as <- <- <-.
-  remember (reserve prior (call i sigma pi)) as a eqn:A in P.
-  remember (reserve prior (Within point (E,(rho,PRunning c K own h)))) as b eqn:D in P.
-  destruct P as [a|a m b e es Move Steps]; subst a; [discriminate D|].
-  destruct Move as [-> ->]. subst b.
-  destruct (walking point stepP exitP initial observes B.clock policy smaller reflects fit _ _ _ Steps)
-    as (z & Z & W). cbn [reserve] in Z. injection Z as <-.
+  intros i sigma pi trace E rho c K own h Start Path t tau Same j y.
+  destruct (inside prior _ _ _ _ _ _ Start Path)
+    as (es & -> & _ & O' & Fit & Made & [_ All] & W).
+  pose proof (proj2 Start) as O.
   destruct (All _ _ W) as (gs & d & View & _ & Shadow).
   assert (Safe : ~ lost d).
   { destruct View as (_ & _ & _ & [_ Seen] & _). inversion Seen; subst;
@@ -169,15 +162,11 @@ Proof.
     ltac:(destruct i; exact Same)) as [init R].
   assert (Walk : walk point event stepP (initial (prepare prior j) init) es y)
     by (unfold j, ordered_call; destruct i; exact R).
-  destruct (starts prior j init (NativeUnrAdequacy.owed_answered _ _ i O)
+  destruct (ready_call prior j init (NativeUnrAdequacy.owed_answered _ _ i O)
     ltac:(unfold j, ordered_call; destruct i; exact Fit)
-    ltac:(apply unlabel; unfold j, ordered_call; destruct i; exact Made)) as (label & S).
+    ltac:(apply unlabel; unfold j, ordered_call; destruct i; exact Made)) as (label & S & Done).
   exists init, label. cbv zeta.
   split; [unfold j, ordered_call in *; destruct i; exact S|].
-  assert (Pub : symbol j = entry_point \/ symbol j = define_point)
-    by (destruct j; first [left; reflexivity|right; reflexivity]).
-  destruct (proj2 (proj1 (integrated_refined prior) _ Pub) _ S) as (a & Read & _ & _ & Done).
-  change (Some (NativeUnrEveryPlatform.answered j label) = Some a) in Read. injection Read as <-.
   split; [exact Done|]. split; [exact (launch_walk _ _ _ _ _ S Walk)|].
   assert (Extend : forall op u, stepP y = Some (op,u) ->
     walk point event stepP (initial (prepare prior j) init) (es ++ [op]) u).

@@ -127,6 +127,44 @@ Proof.
       [exact (Gaps c im _ (proj1 S) Read Call)|auto].
 Qed.
 
+Theorem ready_call : forall i sigma, owed i -> fit (environment i) ->
+  made_plainly point stepP exitP initial fit (context_given i) ->
+  exists pi, let s := Calling point i sigma pi in
+    start integrated source_octets (symbol i) s /\ completes integrated (answered i pi) s.
+Proof.
+  intros i sigma O F M. destruct (starts _ sigma O F M) as (pi & S).
+  assert (Pub : symbol i = entry_point \/ symbol i = define_point)
+    by (destruct i; first [left; reflexivity|right; reflexivity]).
+  destruct (proj2 (proj1 integrated_refined _ Pub) _ S) as (a & Read & _ & _ & Done).
+  change (Some (answered i pi) = Some a) in Read. injection Read as <-.
+  exists pi. exact (conj S Done).
+Qed.
+
+(* The concrete prefix including all member steps, with its original
+   allocator label and the Context history used at this launch. *)
+Lemma inside : forall f i sigma pi trace y,
+  start integrated source_octets f (Calling point i sigma pi) ->
+  NativeUnrTarget.path integrated (Calling point i sigma pi) trace (Within point y) ->
+  let j := prepare prior i in
+  exists es, trace = Action Control :: es /\ symbol j = f /\
+    owed j /\ fit (environment j) /\ history (context_given j) /\
+    matched j sigma pi /\ walk point event stepP (initial j sigma) es y.
+Proof.
+  intros f i sigma pi trace y [Begin _] Run j.
+  pose proof (launch_paths sorted_buffer enters reserve fixed _ _ _ Run) as Path.
+  apply (proj1 (same_buffer_paths f _ Begin _ _)) in Path.
+  destruct Begin as (checker & a & r & l & _ & Found & O & Fit & M & Match & Eq).
+  cbn [reserve] in Eq. injection Eq as <- <- <-.
+  rewrite entries_found in Found. injection Found as <-.
+  remember (reserve (Calling point i sigma pi)) as a eqn:A in Path.
+  remember (reserve (Within point y)) as b eqn:D in Path.
+  destruct Path as [a|a m b e es Move Steps]; subst a; [discriminate D|].
+  destruct Move as [-> ->]. subst b.
+  destruct (walking point stepP exitP initial observes clock policy smaller reflects fit _ _ _ Steps)
+    as (z & Z & W). cbn [reserve] in Z. injection Z as <-.
+  exists es. exact (conj eq_refl (conj eq_refl (conj O (conj Fit (conj M (conj Match W)))))).
+Qed.
+
 (* The abstract run consumes a pick at each step. The concrete
    machine consumes one only at Arrange. runs_drawn indexes the
    choices already present in the single matching run by step. *)
@@ -137,35 +175,24 @@ Theorem project_exit : forall f s i es u o,
     observe_arguments (fresh_host prior) a = Some i /\
     NativeUnrTarget.path (fresh_host prior) a gs b /\ observe_exit (fresh_host prior) b = Some o.
 Proof.
-  intros f [i sigma pi|y] j es u o [Begin O] Args Run Exit; [|contradiction].
+  intros f [i sigma pi|z] j trace [a r l|y] o Start Args Run End; try discriminate End;
+    [|exact (False_rect _ (proj2 Start))].
   change (Some (answered i pi) = Some j) in Args. injection Args as <-.
-  pose proof (launch_paths sorted_buffer enters reserve fixed _ _ _ Run) as Path.
-  apply (proj1 (same_buffer_paths f _ Begin _ _)) in Path.
-  assert (End : observe_exit NativeUnrBufferEndpoint.host (reserve u) = Some o).
-  { change (observe_exit sorted_buffer (reserve u) = Some o). now rewrite exits. }
-  destruct Begin as (checker & j & tau & rho & _ & Found & _ & _ & M & Match & Eq).
-  cbn [reserve] in Eq. injection Eq as <- <- <-.
-  rewrite entries_found in Found. injection Found as <-.
-  remember (reserve (Calling point i sigma pi)) as a eqn:A in Path.
-  remember (reserve u) as b in Path, End.
-  destruct Path as [a|a m b e es Move Steps]; subst a.
-  - discriminate End.
-  - destruct Move as [_ ->].
-    destruct (walking point stepP exitP initial observes clock policy smaller reflects fit _ _ _ Steps)
-      as (z & -> & W).
-    destruct (source_exit _ _ _ _ _ _ Match W End) as (gs & Trace).
-    assert (R : runs (environment (prepare prior (answered i pi))) (entered captured) (opened captured)
-      (launched (prepare prior (answered i pi)) (symbol (answered i pi))) gs (Stopped o)).
-    { destruct i; exact Trace. }
-    destruct (runs_drawn _ _ _ _ _ _ R 0 sigma) as (tau & _ & D).
-    exists (before_call (answered i pi) tau), (Action Control :: gs),
-      (At captured (environment (prepare prior (answered i pi))) tau (length gs) (Stopped o)).
-    replace (symbol (prepare prior i)) with (symbol (answered i pi)) by (destruct i; reflexivity).
-    split.
-    + apply may_begin; [exact (owed_every i pi O)|]. apply source_history. destruct i; exact M.
-    + split; [reflexivity|]. split; [|reflexivity].
-      econstructor; [split; reflexivity|].
-      apply (proj2 (body_paths prior _ eq_refl _ _)). exact (NativeUnrClosed.walks _ _ _ _ _ _ _ D).
+  destruct (inside _ _ _ _ _ _ Start Run) as (es & _ & <- & _ & _ & M & Match & W).
+  pose proof (proj2 Start) as O.
+  destruct (source_exit _ _ _ _ _ _ Match W End) as (gs & Trace).
+  assert (R : runs (environment (prepare prior (answered i pi))) (entered captured) (opened captured)
+    (launched (prepare prior (answered i pi)) (symbol (answered i pi))) gs (Stopped o)).
+  { destruct i; exact Trace. }
+  destruct (runs_drawn _ _ _ _ _ _ R 0 sigma) as (tau & _ & D).
+  exists (before_call (answered i pi) tau), (Action Control :: gs),
+    (At captured (environment (prepare prior (answered i pi))) tau (length gs) (Stopped o)).
+  replace (symbol (prepare prior i)) with (symbol (answered i pi)) by (destruct i; reflexivity).
+  split.
+  + apply may_begin; [exact (owed_every i pi O)|]. apply source_history. destruct i; exact M.
+  + split; [reflexivity|]. split; [|reflexivity].
+    econstructor; [split; reflexivity|].
+    apply (proj2 (body_paths prior _ eq_refl _ _)). exact (NativeUnrClosed.walks _ _ _ _ _ _ _ D).
 Qed.
 
 (* The allocation failure, if any, is attributed to the actual request

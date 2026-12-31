@@ -1,0 +1,2 @@
+From CppL Require NativeUnrIntegratedContinuation.
+Print Assumptions NativeUnrIntegratedContinuation.continue_after.
