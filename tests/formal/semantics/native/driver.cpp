@@ -16,6 +16,7 @@
 #include <array>
 #include <cerrno>
 #include <charconv>
+#include <climits>
 #include <csetjmp>
 #include <csignal>
 #include <cstddef>
@@ -39,6 +40,8 @@
 namespace semantics::native {
 
 namespace {
+
+static_assert(CHAR_MIN == -128 && CHAR_MAX == 127, "The native semantics profile requires signed 8-bit char");
 
 constexpr int undefined_exit = 86;
 constexpr int terminated_exit = 87;

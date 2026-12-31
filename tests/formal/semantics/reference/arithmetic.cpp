@@ -7,8 +7,8 @@
 //   [expr.add], [expr.mul]/4, [expr.shift]/1-3, [expr.bit.and], [expr.xor], [expr.or]
 //   [expr.rel], [expr.eq], [expr.ass]/6, [expr.unary.op], [expr.pre.incr]
 //
-// char is signed and int has 32 bits, as on every target the kernel is built
-// for. The overflow builtins are GCC's and Clang's documented contract: the
+// The native semantics profile uses signed plain char and 32-bit int.
+// The overflow builtins are GCC's and Clang's documented contract: the
 // exact result, whether it fits the object, and the object holding it wrapped.
 #include "integer.hpp"
 #include "rows.hpp"

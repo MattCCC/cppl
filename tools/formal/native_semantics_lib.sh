@@ -9,6 +9,9 @@ semantics="$root/tests/formal/semantics"
 source "$root/tools/formal/native_source_lib.sh"
 
 semantic_suites=(arithmetic language kernel)
+# NativeCxxInteger gives KChar the range -128 to 127. Some hosts default to
+# unsigned plain char, including AArch64 GNU/Linux.
+semantic_target=(-fsigned-char)
 semantic_areas="arithmetic object-representation allocation pointer-validity lifetime copying moves destruction \
 exceptions unwinding resource-exhaustion publication evaluation-order control-flow containers"
 semantic_seed=${CPPL_SEMANTICS_SEED:-1}
@@ -82,7 +85,7 @@ semantic_references() {
     mkdir -p "$out/reference"
     for file in "$semantics"/reference/*.cpp; do
         objects+=("$out/reference/$(basename "$file" .cpp).o")
-        semantic_submit pids "$cxx" -std=c++23 -O2 -Wall -Wextra -Wpedantic -Wconversion -c "$file" \
+        semantic_submit pids "$cxx" "${semantic_target[@]}" -std=c++23 -O2 -Wall -Wextra -Wpedantic -Wconversion -c "$file" \
             -o "${objects[-1]}" || return 1
     done
     semantic_wait "${pids[@]}" || return 1
@@ -149,7 +152,7 @@ semantic_driver() {
         local source=$1
         shift
         objects+=("$work/$(basename "$(dirname "$source")")-$(basename "$source" .cpp).o")
-        semantic_submit pids "$cxx" "$@" -c "$source" -o "${objects[-1]}"
+        semantic_submit pids "$cxx" "${semantic_target[@]}" "$@" -c "$source" -o "${objects[-1]}"
     }
     for file in "${sources[@]}" "$work/registry.cpp"; do
         semantic_object "$file" "${common[@]}" "${flags[@]}" || return 1
