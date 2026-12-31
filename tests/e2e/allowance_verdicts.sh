@@ -36,6 +36,17 @@ for standard in c++17 c++20 c++23 c++26; do
     expect '^Trusted external axioms: +0$'
     "$run/program"
 
+    # SPEC: CASE-015. The premise of an implication a path supposes is proven
+    # without cases of its own, so the path that states the verdicts closes by
+    # linear arithmetic alone.
+    "$CPPL" prove "-std=$standard" "$FIXTURES/allowance_verdicts.cpp" > "$run/methods"
+    if ! grep -Eq "PROVEN return path 'compare path 2' \[obligation [0-9a-f]+\]: .* by linear-arithmetic\$" \
+        "$run/methods"; then
+        echo "the second path of 'compare' is not closed by linear arithmetic alone ($standard)" >&2
+        grep -F "'compare path 2'" "$run/methods" >&2 || true
+        exit 1
+    fi
+
     # SPEC: ERASE-003
     if ! grep -Fq -e '__builtin_sub_overflow(seen, wanted, &gap)' "$run/runtime.cpp"; then
         echo 'the runtime program lost its overflow check' >&2

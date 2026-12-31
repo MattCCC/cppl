@@ -60,6 +60,12 @@ refuse nonlinear_overflowing_product \
     "C++ leaves a signed multiplication undefined" \
     "nonlinear_overflowing_product.cpp:9:12: note: counterexample: the goal is false when x = -100000, y = -50000"
 
+# SPEC: ARITH-003, ARITH-006
+# A square inside a sum is zero where its operand is.
+refuse nonlinear_square_in_a_sum \
+    "nonlinear_square_in_a_sum.cpp:9:12: error [kernel-rejection]: return path 'square_offset_past path 1' does not satisfy its contract" \
+    "nonlinear_square_in_a_sum.cpp:9:12: note: counterexample: the goal is false when x = 0, y = 0"
+
 # SPEC: ARITH-003, ARITH-006, ARITH-007
 # A wrapped product, a square at zero, a factor that may be negative, a factor
 # that may be zero, a product of ones, bounds one past under a guard and an

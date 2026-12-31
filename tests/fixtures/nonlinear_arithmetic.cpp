@@ -109,6 +109,15 @@ verified unsigned square_unsigned(unsigned x)
     return x * x;
 }
 
+// A square inside a sum keeps the range of a square: none of it is below zero,
+// though the product of its operand's range with itself reaches there.
+verified int square_offset(int x, int y)
+    expects (x >= -100 && x <= 70 && y >= 0 && y <= 9)
+    ensures (result >= y && result <= 10009)
+{
+    return x * x + y;
+}
+
 verified unsigned cube(unsigned x)
     expects (x <= 100u)
     ensures (result <= 1000000u)
@@ -227,6 +236,8 @@ int main() {
     check(wide_corners(3037000499LL, -3037000499LL) == -9223372030926249001LL);
     check(square(-1000) == 1000000);
     check(square_unsigned(65535u) == 4294836225u);
+    check(square_offset(-100, 9) == 10009);
+    check(square_offset(0, 3) == 3);
     check(cube(100u) == 1000000u);
     check(triple(-10, 10, 10) == -1000);
     check(scaled_in_order(3u, 7u, 5u));

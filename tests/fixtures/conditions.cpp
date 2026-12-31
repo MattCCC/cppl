@@ -315,6 +315,17 @@ verified int median(int a, int b, int c)
     return max_of(min_of(a, b), min_of(max_of(a, b), c));
 }
 
+// No order of the arguments decides this claim, so the cases of the callee's
+// disjunction are still to take: the lesser is one of the two, and so is its
+// square.
+verified unsigned least_squared(unsigned a, unsigned b)
+    expects (a <= 1000u && b <= 1000u)
+    ensures (result == a * a || result == b * b)
+{
+    const unsigned least = min_of(a, b);
+    return least * least;
+}
+
 // A caller relies on a callee's implication by proving its premise, which it
 // does not suppose as written: the event it passes is not the button.
 enum class Event : unsigned char { button, sensor, timeout };
@@ -407,6 +418,6 @@ int main() {
     std::printf("%u %u %u %u %d\n", gcd(12u, 18u), gcd(5u, 0u), clamp(9u, 2u, 4u), clamp(3u, 2u, 4u), median(3, 1, 2));
     std::printf("%u %u %u %u\n", either(0u, 4u), either(0u, 0u), bump(7u, 2u), bump(7u, 0u));
     std::printf("%u %u\n", idle(0u), next_state(0u, Event::button));
-    std::printf("%d %d %d\n", agrees_when_positive(3), positive_product(2, 3), agreed(4, -1));
+    std::printf("%d %d %d %u\n", agrees_when_positive(3), positive_product(2, 3), agreed(4, -1), least_squared(7u, 3u));
     return 0;
 }

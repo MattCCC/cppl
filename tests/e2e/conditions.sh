@@ -44,7 +44,7 @@ expected='4 -1 2 3
 6 5 4 3 2
 1 0 8 7
 0 1
-1 1 0'
+1 1 0 9'
 
 fail() {
     echo "$1" >&2
@@ -62,7 +62,7 @@ for standard in c++20 c++23 c++26; do
         cat "$base.err" >&2
         fail "verifying the conditions warned ($standard)"
     fi
-    for line in 'Laws proven: +3' 'Function contracts proven: +38' '  partial correctness only: +0' 'Loop invariants proven: +19' \
+    for line in 'Laws proven: +3' 'Function contracts proven: +39' '  partial correctness only: +0' 'Loop invariants proven: +19' \
         'Loop measures proven: +10' 'Unresolved obligations: +0' 'Laws trusted: +0'; do
         grep -Eq "^$line\$" "$base.report" || { cat "$base.report" >&2; fail "the report does not state '$line'"; }
     done

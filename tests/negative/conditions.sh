@@ -604,6 +604,24 @@ verified int median(int a, int b, int c)
 int main() { return 0; }
 CPP
 
+# The lesser may be either argument, and so may its square.
+refused least_squared_of_the_first "$false_claim" <<'CPP'
+template <typename T>
+verified T min_of(T a, T b)
+    ensures (result <= a && result <= b && (result == a || result == b))
+{
+    return b < a ? b : a;
+}
+verified unsigned least_squared(unsigned a, unsigned b)
+    expects (a <= 1000u && b <= 1000u)
+    ensures (result == a * a)
+{
+    const unsigned least = min_of(a, b);
+    return least * least;
+}
+int main() { return 0; }
+CPP
+
 # Where `b0 > 0u` fails the loop has not run, but `a` need not be 0.
 refused snapshot_case_false_on_entry "does not hold on entry" <<'CPP'
 verified unsigned gcd(unsigned a, unsigned b)
