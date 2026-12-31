@@ -92,5 +92,11 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.complete_quotient_in_run
   NativeUnrTableBuilderReturns.remainder_in_run
   NativeUnrTableBuilderReturns.dividend_in_run
+  NativeUnrTableBuilderReturns.no_saved_values
+  NativeUnrTableBuilderReturns.choice_values
+  NativeUnrTableBuilderReturns.recursive_value_in_run
+  NativeUnrTableBuilderReturns.rejected_type_result
+  NativeUnrTableBuilderReturns.recursive_operand_in_run
+  NativeUnrTableBuilderReturns.recursive_dividend_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.

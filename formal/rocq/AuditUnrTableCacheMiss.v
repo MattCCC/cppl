@@ -11,10 +11,13 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.client_reads
   NativeUnrTableCacheMiss.member_reads
   NativeUnrTableCacheMiss.reads_before_birth
+  NativeUnrTableCacheMiss.after_end_for
   NativeUnrTableCacheMiss.after_end
   NativeUnrTableCacheMiss.current_end
+  NativeUnrTableCacheMiss.empty_lookup_for
   NativeUnrTableCacheMiss.empty_lookup_in_run
   NativeUnrTableCacheMiss.polynomial_in_run
+  NativeUnrTableCacheMiss.system_read
   NativeUnrTableCacheMiss.empty_cache_room
   NativeUnrTableCacheMiss.literal_saving
   NativeUnrTableCacheMiss.literal_origin
@@ -22,4 +25,5 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.first_variable
   NativeUnrTableCacheMiss.initial_variables
   NativeUnrTableCacheMiss.value_frame_moved
+  NativeUnrTableCacheMiss.polynomial_result_for
   NativeUnrTableCacheMiss.polynomial_result.

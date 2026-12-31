@@ -135,23 +135,32 @@ Proof.
       eq_store eq_memory normal_slot]; repeat apply pass_drop; apply builder_unwind.
 Qed.
 
-Definition failed_lookup E n F L ret K M :=
+(* Missing entries can occur under another call to value.  Restore that
+   caller's continuation and stack before propagating its result. *)
+Definition return_lookup E n F L k K M (accept : ending rv -> Prop) :=
   forall d answer, early_value answer ->
-  exists price clock result, d <= clock /\ rejected_system result /\
+  exists price clock result, d <= clock /\ accept result /\
     passage E price (ends (fun v => prepared_exit n (CReturn v)) F (State L d) answer)
-      (ends (fun v => Leave (ret (CReturn v))) K (State M clock) result).
+      (ends k K (State M clock) result).
+
+Definition failed_lookup E n F L ret K M :=
+  return_lookup E n F L (fun v => Leave (ret (CReturn v))) K M rejected_system.
 
 Definition value_frame a n F L :=
   exists f w sign t k K M, a < n /\ S (S n) <= f /\
     F = prepared_stack f (key_cell t f) (division_stack n k K) /\
     L = prepared_memory (memory (frame_at a M n true)) f w sign t.
 
-Definition prepared_lookup a key L k w sign t E F ret K M r St :=
-  exists term ty n f ds limits G,
+Definition prepared_lookup_for a key L k w sign t E F ret K M r St accept term ty :=
+  exists n f ds limits G,
     k = cache_resume (prepared_env a term ty n f key) (prepared_exit n) /\
     NativeKernelLinear.builder_at L a ds limits G r St /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
-    root ty <> a /\ failed_lookup E n F L ret K M /\ value_frame a n F L.
+    root ty <> a /\ return_lookup E n F L ret K M accept /\ value_frame a n F L.
+
+Definition prepared_lookup a key L k w sign t E F ret K M r St :=
+  exists term ty, prepared_lookup_for a key L k w sign t E F
+    (fun v => Leave (ret (CReturn v))) K M r St rejected_system term ty.
 
 Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in

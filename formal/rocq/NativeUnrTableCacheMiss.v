@@ -304,7 +304,7 @@ Proof.
   - rewrite Eq,length_app in Short. lia.
 Qed.
 
-Definition miss_at i init (es : list event) z a own ret J M size ty r St since :=
+Definition miss_at_for i init (es : list event) z a own ret J M size ty r St since accept :=
   exists prefix entry suffix picks held F L key term n f w sign t ds limits G d,
     let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
     let final := at_host i picks own held cmd F in
@@ -315,15 +315,19 @@ Definition miss_at i init (es : list event) z a own ret J M size ty r St since :
     fetch L (cache_field a) = Some (map_value T_values []) /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
-    (failed_lookup (actual i) n F L ret J M /\ value_frame a n F L) /\ size <= List.length prefix /\
+    (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) /\ size <= List.length prefix /\
     cache_before_write i init (List.length es) a prefix entry final /\
     (reads_from i init a since -> reads_from i init a (List.length prefix)).
+
+Definition miss_at i init es z a own ret J M size ty r St since :=
+  miss_at_for i init es z a own (fun v => Leave (ret (CReturn v))) J M size ty r St since rejected_system.
+
 Definition resumed_miss i init es z a :=
   exists own ret J M size ty r St since, miss_at i init es z a own ret J M size ty r St since.
-Lemma after_end : forall i init es z a,
+Lemma after_end_for : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix u v e rest dest picks own live L d g resume F key term ty n f w sign t ds limits G r St ret J M size,
+  forall prefix u v e rest dest picks own live L d g resume F key term ty n f w sign t ds limits G r St ret J M size accept,
   let cmd := cache_end a resume in let call := at_host i picks own live cmd (Automatic d::F) in
   let c := resume (RVal (cached_value a g 0)) in
   let start := cache_clock L d a g 0 in
@@ -336,8 +340,8 @@ Lemma after_end : forall i init es z a,
   fetch L (cache_field a) = Some (map_value T_values []) ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
-  (failed_lookup (actual i) n F L ret J M /\ value_frame a n F L) -> size <= List.length prefix ->
-  miss_at i init es z a own ret J M size ty r St (List.length prefix).
+  (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) -> size <= List.length prefix ->
+  miss_at_for i init es z a own ret J M size ty r St (List.length prefix) accept.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound.
   destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest picks own live
@@ -394,6 +398,31 @@ Proof.
     + rewrite Fresh,Source. symmetry. exact (map_fetch _ _ _ _ _ Map).
 Qed.
 
+Lemma after_end : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix u v e rest dest picks own live L d g resume F key term ty n f w sign t ds limits G r St ret J M size,
+  let cmd := cache_end a resume in let call := at_host i picks own live cmd (Automatic d::F) in
+  let c := resume (RVal (cached_value a g 0)) in
+  let start := cache_clock L d a g 0 in
+  let last := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
+  es = prefix ++ e::rest -> runs (initial i init) prefix (u,v) ->
+  runs (u,v) (e::rest) z -> calling v = Some call -> calling (snd z) = Some dest ->
+  src own live = start -> map_at T_values [] g start (cache_field a) ->
+  passage (actual i) [] (Running c (Automatic d::F) start) (Running last F (State L (S (S d)))) ->
+  NativeKernelLinear.builder_at L a ds limits G r St -> a < S key -> S key <= d ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
+  (failed_lookup (actual i) n F L ret J M /\ value_frame a n F L) -> size <= List.length prefix ->
+  miss_at i init es z a own ret J M size ty r St (List.length prefix).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound.
+  exact (after_end_for i init es z a Ready Ow Fit Earlier Prior prefix u v e rest dest picks own live L d g resume
+    F key term ty n f w sign t ds limits G r St (fun v => Leave (ret (CReturn v))) J M size rejected_system
+    Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound).
+Qed.
+
 Lemma current_end : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n ->
   forall prefix u v tau own h K a key k s fs returned picks saved c x events z live resume d L g val,
@@ -439,10 +468,10 @@ Proof.
     destruct (NativeCxxValue.path p);discriminate Bad.
 Qed.
 
-Theorem empty_lookup_in_run : forall i init es z a,
+Theorem empty_lookup_for : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J ret P M size r St,
+  forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J ret P M size r St accept term ty,
   let c := cache_find a key k in let y := at_host i tau own h c K in
   let dest := at_host i rho held mem cmd J in
   es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
@@ -450,9 +479,9 @@ Theorem empty_lookup_in_run : forall i init es z a,
   client_at i y (tau,Running c K (State L (S key))) ->
   fetch L (cache_field a) = Some (map_value T_values []) ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
-  size <= List.length prefix -> prepared_lookup a key L k w sign t (actual i) K ret P M r St ->
+  size <= List.length prefix -> prepared_lookup_for a key L k w sign t (actual i) K ret P M r St accept term ty ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-    exists ty, root ty <> a /\ miss_at i init es z a own ret P M size ty r St (List.length prefix).
+    miss_at_for i init es z a own ret P M size ty r St (List.length prefix) accept.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared.
   assert (Source : src own h = State L (S key)).
@@ -468,7 +497,7 @@ Proof.
   destruct (fetched_rows (State L (S key)) (cache_field a) _ _ _ [] Empty) as (g & Map).
   destruct (find_empty_back i (fst u) tau own h K (cache_field a) T_values key k w sign t L g slot tag site fs out back
     eq_refl eq_refl At Addr Stored Found Text Map Valid Key) as (picks & saved & d & Time & Same & Seen).
-  subst back. destruct Prepared as (term & ty & n & f & ds & limits & G & Eq & Model & Norm & Ty & Apart & Restore).
+  subst back. destruct Prepared as (n & f & ds & limits & G & Eq & Model & Norm & Ty & Apart & Restore).
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At)) as Low.
   change (a < S key) in Low. assert (Early : a < d) by lia.
@@ -500,8 +529,8 @@ Proof.
     left. exact (current_end _ _ _ Ready Ow Fit Earlier prefix u v tau own h K a key k site fs out picks
       saved next (data,(A.outside false out (at_host i picks own saved next K),0)) events pt live resume d L g _ Lt Beg Here Found Text Done eq_refl Saved Head Skip
       ltac:(rewrite Whole,!length_app;lia) Seen Early Walk Passive Store Obj).
-  - right. exists ty. split;[exact Apart|]. pose proof (after_end i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
-      j tail dest picks own live L d g resume K key term ty n f w sign t ds limits G r St ret P M size
+  - right. pose proof (after_end_for i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
+      j tail dest picks own live L d g resume K key term ty n f w sign t ds limits G r St ret P M size accept
       Whole (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))
       Rem Call End Store Fresh Exit Model Low Time Empty Valid Key Norm Ty Restore ltac:(rewrite length_app;lia)) as Miss.
     destruct Miss as (pre & x1 & post1 & tau1 & held1 & F1 & L1 & key1 & term1 & n1 & f1 & w1 & s1 &
@@ -515,6 +544,30 @@ Proof.
     rewrite !length_app,Nat.add_assoc. rewrite <- length_app in FromFind |- *.
     exact (client_reads _ _ _ (prefix ++ fs) _ _ _ _ (routed_join _ _ _ _ _ Beg Head)
       (ex_intro _ out eq_refl) Walk FromFind).
+Qed.
+
+Theorem empty_lookup_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J ret P M size r St,
+  let c := cache_find a key k in let y := at_host i tau own h c K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some y -> calling (snd z) = Some dest ->
+  client_at i y (tau,Running c K (State L (S key))) ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  size <= List.length prefix -> prepared_lookup a key L k w sign t (actual i) K ret P M r St ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+    exists ty, root ty <> a /\ miss_at i init es z a own ret P M size ty r St (List.length prefix).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared.
+  destruct Prepared as (term & ty & Prepared).
+  destruct (empty_lookup_for i init es z a Ready Ow Fit Earlier Prior prefix entry e rest tau own h K k key
+    w sign t L rho held mem cmd J (fun v => Leave (ret (CReturn v))) P M size r St rejected_system term ty
+    Cut Beg Tail Here End At Empty Valid Key Bound Prepared) as [Done|Miss];[now left|].
+  destruct Prepared as (n & f & ds & limits & G & _ & _ & _ & _ & Apart & _).
+  right. exists ty. exact (conj Apart Miss).
 Qed.
 (* Carry the normalized operand and its actual type lvalue across both
    calls. The polynomial helper either delivers its exception or rejection
@@ -569,6 +622,13 @@ Qed.
 (* Keep the original continuation and the prefix of this invocation.
    A failed read restores the fuel frame, unwinds both kinds of proposition
    caller and reaches the return of this very system. *)
+Definition returned_read i init es z a own leave K N size (accept : ending rv -> Prop) :=
+  exists prefix entry suffix picks held d answer,
+    let final := response_point (actual i) picks own held leave K answer 0 in
+    es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
+    size <= List.length prefix /\ a < d /\ (exists site, snd entry = (A.outside false site final,0)) /\
+    client_at i final (picks,ends leave K (State N d) answer) /\ accept answer.
+
 Definition rejected_read i init es z a own ret K N size :=
   exists prefix entry suffix picks held d answer,
     let leave := fun v => Leave (ret (CReturn v)) in
@@ -576,6 +636,15 @@ Definition rejected_read i init es z a own ret K N size :=
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     size <= List.length prefix /\ a < d /\ on_client entry final /\
     client_at i final (picks,ends leave K (State N d) answer) /\ rejected_system answer.
+
+Lemma system_read : forall i init es z a own ret K N size,
+  returned_read i init es z a own (fun v => Leave (ret (CReturn v))) K N size rejected_system ->
+  rejected_read i init es z a own ret K N size.
+Proof.
+  intros * (pre & x & tail & picks & held & d & answer & Cut & Beg & Rest & Length & Early & [site At] & Back).
+  exists pre,x,tail,picks,held,d,answer. do 5 (split;[assumption|]).
+  split;[exists site;now rewrite At|exact Back].
+Qed.
 
 From CppL Require Import NativeUnrTableSave NativeUnrTablePathBorrow NativeUnrTablePathState NativeUnrTableBuildMonomials
   NativeUnrTableBuildRead NativeUnrTableBuildReturn NativeUnrTablePathValue NativeUnrTablePathConvertText.
@@ -648,7 +717,8 @@ Proof.
     Below Model Ty Empty Valid Time Key Access Header).
 Qed.
 
-Definition expression_started i init es z a ty r St :=
+Definition expression_under i init es z a ty r St
+    (carry : _ -> nat -> list NativeUnrMachine.frame -> list (nat * cell) -> Prop) :=
   exists prefix entry suffix tau own held F M key term n f w sign t ds limits G d,
     let poly := Normalize.read w sign t in
     let env := prepared_env a term ty n f key in
@@ -656,7 +726,7 @@ Definition expression_started i init es z a ty r St :=
     a < S key /\ S key < d /\ NativeKernelLinear.builder_at M a ds limits G r St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
     fetch M (at_cell f) = Some (norm_value t) /\ fetch M ty = Some (type_value w sign) /\
-    fetch M (cache_field a) = Some (map_value T_values []) /\
+    fetch M (cache_field a) = Some (map_value T_values []) /\ carry own n F M /\
      (let cmd := expression_body env (prepared_exit n) d in let J := expression_stack d F in
       let L := expression_cells M d w sign poly 0 [] 0 in let last := at_host i tau own held cmd J in
       Syntax.int_ty_ok w sign = true /\ NativeKernelLinear.polynomial_fits w sign poly /\
@@ -674,6 +744,9 @@ Definition expression_started i init es z a ty r St :=
           empty_source i init (List.length es) (fst (fst at_call)) (src own out)
             (NativeCxxValue.member (at_cell (S d)) F_terms) ->
           row_origin i init (List.length es) (fst (fst at_call)) action (src own out))).
+
+Definition expression_started i init es z a ty r St :=
+  expression_under i init es z a ty r St (fun _ _ _ _ => True).
 
 From CppL Require Import NativeUnrTableBuildLinks NativeUnrTableSorted
   NativeUnrTableVariableRender NativeUnrTablePathProduct NativeUnrTablePathRecurse NativeUnrTablePathState
@@ -835,15 +908,16 @@ Definition framed_site i init es a tick k K ty w s parts :=
 
 Definition factor_request i init es z a := exists suffix,
   factor_at_with (framed_site i init es a) i init es z a suffix.
-Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
+Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
-  miss_at i init es z a own ret K N size ty r St since ->
-  rejected_read i init es z a own ret K N size \/
-  (expression_started i init es z a ty r St /\
+  miss_at_for i init es z a own ret K N size ty r St since accept ->
+  returned_read i init es z a own ret K N size accept \/
+  (expression_under i init es z a ty r St
+     (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
    (r = Nat.pred fuel_bound -> St = Linear.empty -> root ty <> a -> reads_from i init a since ->
     first_builder_call i init es z a ->
     (literal_request i init es z a \/ factor_request i init es z a) \/
-    rejected_read i init es z a own ret K N size)).
+    returned_read i init es z a own ret K N size accept)).
 Proof.
   intros * Ow Fit Call
     (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
@@ -857,11 +931,11 @@ Proof.
         events (step_client i tau own last (prepared_exit n) F (miss_status answer)) ->
       client_at i (step_client i tau own last (prepared_exit n) F (miss_status answer))
         (tau,step_finish (prepared_exit n) F (State M d) (miss_status answer)) ->
-      rejected_read i init es z a own ret K N size).
+      returned_read i init es z a own ret K N size accept).
   { intros tau d answer events last Later Early Walk Back.
     destruct (Restore d answer Early) as (price & clock & result & Large & Error & Route).
     set (cb := fun v => prepared_exit n (CReturn v)).
-    set (leave := fun v => Leave (ret (CReturn v))).
+    set (leave := ret).
     set (origin := (tau,ends cb F (State M d) answer)).
     assert (Seen : client_at i (response_point (actual i) tau own last cb F answer 0) origin)
       by (destruct answer;exact Back).
@@ -878,7 +952,8 @@ Proof.
     exists (prefix ++ events ++ out),y,post,tau,live,clock,result.
     split;[now rewrite Cut,Parts,app_assoc|].
     split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
-    split;[rewrite length_app;lia|]. split;[lia|]. exact (conj There (conj Done Error)). }
+    split;[rewrite length_app;lia|]. split;[lia|]. split;[|exact (conj Done Error)].
+    exists st. exact (unarmed_gap _ _ _ Go entry st y Point Skip). }
   destruct (read_miss_on_client i picks own held M (S (S c)) a term ty n f key F t w sign ds limits G r St
     Ow Fit Model Norm (proj2 Valid) Ty (proj1 Valid) At)
     as [(tau & d & answer & events & last & Later & Early & Walk & Back & _)|
@@ -914,7 +989,8 @@ Proof.
         split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
         split;[exact Low|]. split;[lia|]. split;[exact Model|].
         split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
-        split;[exact Ty|]. split;[exact Empty|]. split;[exact Width|]. split;[exact Poly|].
+        split;[exact Ty|]. split;[exact Empty|]. split;[exact (conj eq_refl (conj Restore Frame))|].
+        split;[exact Width|]. split;[exact Poly|].
         split;[exact Below|]. split;[exact There|]. split;[exact Back|].
         split;[exact Active|]. split;[exact Read|].
         exists trail,call,tail,rho,tick,out.
@@ -1018,4 +1094,27 @@ Proof.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
              (walks_together _ _ _ Walk _ _ More) (Continue Reads)).
+Qed.
+
+Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
+  owed i -> fit (environment i) -> calling (snd z) = Some dest ->
+  miss_at i init es z a own ret K N size ty r St since ->
+  rejected_read i init es z a own ret K N size \/
+  (expression_started i init es z a ty r St /\
+   (r = Nat.pred fuel_bound -> St = Linear.empty -> root ty <> a -> reads_from i init a since ->
+    first_builder_call i init es z a ->
+    (literal_request i init es z a \/ factor_request i init es z a) \/
+    rejected_read i init es z a own ret K N size)).
+Proof.
+  intros * Ow Fit Call Miss.
+  destruct (polynomial_result_for i init es z a dest own (fun v => Leave (ret (CReturn v))) K N size ty r St
+    since rejected_system Ow Fit Call Miss) as [Exit|[Read Next]].
+  - left. now apply system_read.
+  - right. split.
+    + destruct Read as (prefix & x & tail & tau & who & held & F & M & key & term & n & f & w & sign & t &
+        ds & limits & G & d & Cut & Beg & Rest & Low & Time & Model & Valid & Key & Norm & Ty & Empty & _ & Run).
+      exists prefix,x,tail,tau,who,held,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
+      do 11 (split;[assumption|]). exact (conj I Run).
+    + intros Level Start Apart Reads First.
+      destruct (Next Level Start Apart Reads First) as [Ready|Exit];[now left|right;now apply system_read].
 Qed.
