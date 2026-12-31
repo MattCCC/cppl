@@ -90,5 +90,5 @@ Qed.
 
 Example completed_count :
   (length direct_calls, length (sites_in completed_sites), length (sites_in compound_calls)) =
-    (956, 700, 256).
+    (965, 704, 261).
 Proof. vm_compute. reflexivity. Qed.

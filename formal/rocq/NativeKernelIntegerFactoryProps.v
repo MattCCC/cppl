@@ -64,7 +64,7 @@ Qed.
 Theorem proposition_step_valid : forall E M n p q w s i args v,
   below n M -> gives M (RLoc p) (V_int w s) -> fits_width w ->
   proposition_step w s i args v -> Forall int_fits args ->
-  factory_units E M n i (map (int_result p q) args) (int_result p q v).
+  factory_units E M n i (map (int_result w s p q) args) (int_result w s p q v).
 Proof.
   intros * B Read Width Step All. destruct Step; int_inputs; cbn [map int_result];
     factory_body; (apply yields_factory; [exact B|intros m Bound]).

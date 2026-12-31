@@ -27,7 +27,7 @@ Definition zero_at env M q w s :=
 Lemma unguarded_name : forall E sc env M n p q w s x a,
   int_type_frame env M p w s -> primitive_clear env ->
   (a = ZeroCell -> zero_at env M q w s) -> integer_name sc x = Some a ->
-  live_int_part M q w s a /\ supply E sc env M n (EId x []) (int_result p q a).
+  live_int_part M q w s a /\ supply E sc env M n (EId x []) (int_result w s p q a).
 Proof.
   intros * [TypeAt _] Clear Z H. unfold integer_name in H.
   destruct (String.eqb x "t") eqn:One.
@@ -45,24 +45,32 @@ Theorem guarded_atom_valid : forall E sc env M n p q w s allow,
   below n M -> int_type_frame env M p w s -> primitive_clear env ->
   (allow = true -> zero_at env M q w s) ->
   forall e a, guarded_atom allow sc e = Some a ->
-  live_int_part M q w s a /\ supply E sc env M n e (int_result p q a).
+  live_int_part M q w s a /\ supply E sc env M n e (int_result w s p q a).
 Proof.
   intros * B Frame Clear Live e a H. unfold guarded_atom in H.
   destruct (negb allow && need_zero sc e) eqn:Gate; [discriminate|].
   assert (Safe : a = ZeroCell -> zero_at env M q w s).
   { intros ->. apply Live. unfold need_zero in Gate. rewrite H in Gate.
     now destruct allow. }
-  unfold integer_atom in H. destruct (variable_argument e) eqn:Var.
+  unfold integer_atom in H.
+  destruct (int_brace sc e) eqn:Brace.
+  { injection H as <-. destruct Frame as [Cell [Read _]].
+    split; [split; [exact I|discriminate]|exact (int_brace_supply E sc env M n p w s e Cell Read Brace)]. }
+  destruct (variable_argument e) eqn:Var.
   - destruct (variable_form _ Var) as [i [z [-> Index]]]. injection H as <-.
     destruct (variable_correct E sc env M n p i z B Index) as [Fit Ready].
     split; [split; [exact Fit|discriminate]|exact Ready].
   - destruct e; try discriminate.
+    + repeat lazymatch type of H with
+      | (match ?x with _ => _ end) = _ => destruct x; try discriminate
+      end. injection H as <-. destruct (int_one_valid E sc env M n p q w s) as [Fit Ready].
+      split; [split; [exact Fit|discriminate]|exact Ready].
     + destruct l; try discriminate. exact (unguarded_name E sc env M n p q w s _ _ Frame Clear Safe H).
     + repeat lazymatch type of H with
       | (if Z.eqb ?z 1 then _ else _) = _ =>
          destruct (Z.eqb z 1) eqn:One; [apply Z.eqb_eq in One; subst z|discriminate]
       | (match ?x with _ => _ end) = _ => destruct x; try discriminate
-      end. injection H as <-. destruct (int_minus_one_valid E sc env M n p q) as [Fit Ready].
+      end. injection H as <-. destruct (int_minus_one_valid E sc env M n p q w s) as [Fit Ready].
       split; [split; [exact Fit|discriminate]|exact Ready].
 Qed.
 
@@ -82,9 +90,9 @@ Definition integer_reads id f := filter (needs_local f) (integer_sites id f).
 
 Definition integer_no_zero id f := filter (fun e => negb (needs_local f e)) (integer_sites id f).
 
-Theorem zero_owners : owner_sizes (fun _ => integer_reads) = [("int_row",5)].
+Theorem zero_owners : owner_sizes (fun _ => integer_reads) = [("int_row",9)].
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem zero_counts :
-  (length (by_function integer_reads), length (by_function integer_no_zero)) = (5,11).
+  (length (by_function integer_reads), length (by_function integer_no_zero)) = (9,12).
 Proof. vm_compute. reflexivity. Qed.

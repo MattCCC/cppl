@@ -138,7 +138,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (qu
 
 Theorem quant_totals :
   (length direct_calls,length (by_function quant_body),length (by_function nan_class),
-    length (by_function after_quant_moves)) = (956,852,98,6).
+    length (by_function after_quant_moves)) = (965,856,103,6).
 Proof. vm_compute. reflexivity. Qed.
 
 (* No call is left for the class of this module (quant_sites_none), so a call

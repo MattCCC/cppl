@@ -77,7 +77,7 @@ Proof.
   - refine (planned_call E sc env M n F d _ less_arguments _ _ eq_refl _
       (less_factory E M n a w s B W Get)).
     constructor.
-    + apply planned_name. exact (recognize_primitive_sound E sc env M n a a
+    + apply planned_name. exact (recognize_primitive_sound E sc env M n a a w s
         "PrimOp::LessEqual" OLe Clean Op).
     + constructor.
       * apply planned_name. exact (cell_supplies E sc env M n "n" a ltac:(discriminate) Name).

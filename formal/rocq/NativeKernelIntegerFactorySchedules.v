@@ -62,8 +62,8 @@ Theorem int_schedules : forall id f i es E env M n p q w s,
   In (i,es) (integer_sites id f) -> below n M -> int_type_frame env M p w s ->
   primitive_clear env -> (needs_local f (i,es) = true -> zero_at env M q w s) ->
   exists a, int_fits a /\ forall route j, n <= j ->
-    pure (row_source E f env i es) M j (eq (int_result p q a)) only_allocation /\
-    pure (int_run E f env i es route) M j (eq (int_result p q a)) only_allocation.
+    pure (row_source E f env i es) M j (eq (int_result w s p q a)) only_allocation /\
+    pure (int_run E f env i es route) M j (eq (int_result w s p q a)) only_allocation.
 Proof.
   intros * Site B Frame Clear Local.
   destruct (guarded_site _ _ _ _ Site w s) as [a Check].

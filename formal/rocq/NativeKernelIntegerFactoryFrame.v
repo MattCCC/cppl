@@ -78,7 +78,7 @@ Proof.
   intros * Site B W. destruct (int_locals_ready M n w s B W) as [Fresh [TypeAt Zero]].
   destruct (int_schedules id f i es E _ _ _ _ _ _ _ Site Fresh TypeAt
     (int_locals_clear _ _) (fun _ => Zero)) as [a [_ Good]].
-  exists (int_result (at_cell n) (at_cell (S n)) a). intros route.
+  exists (int_result w s (at_cell n) (at_cell (S n)) a). intros route.
   destruct (Good route _ (le_n _)) as [A D].
   split; apply close_int_locals; assumption.
 Qed.

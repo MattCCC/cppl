@@ -72,5 +72,5 @@ Proof.
 Qed.
 
 Theorem constant_site_counts :
-  (length (by_function constant_sites), length (by_function after_constant)) = (19,148).
+  (length (by_function constant_sites), length (by_function after_constant)) = (19,153).
 Proof. vm_compute. reflexivity. Qed.

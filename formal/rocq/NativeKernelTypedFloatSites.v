@@ -74,7 +74,7 @@ Qed.
 
 Theorem typed_counts :
   (length (by_function typed_sites),length (by_function row_and_typed),
-   length (by_function after_typed)) = (10,52,96).
+   length (by_function after_typed)) = (10,52,101).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem typed_owner_counts : owner_sizes (fun _ => typed_sites) = [("float_row_at",10)].

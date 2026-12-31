@@ -38,7 +38,7 @@ Qed.
 
 Theorem nested_counts :
   (length (by_function extended_body),length (by_function nested_rows),
-   length (by_function after_integer)) = (808,68,80).
+   length (by_function after_integer)) = (812,73,80).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem nested_partition : Permutation direct_calls
@@ -62,7 +62,7 @@ Proof.
   intros * Owner Fresh [[Site [Clear [p [F [Read TypeAt]]]]]|[Site [Clear [p [q [w [s [R Z]]]]]]]].
   - exists (Some F). exact (both_row_classes id f i es E env M n p F Owner Site Fresh Read Clear TypeAt).
   - exists None. destruct (int_schedules id f i es E env M n p q w s Site Fresh R Clear Z)
-      as [a [_ Good]]. now exists (int_result p q a).
+      as [a [_ Good]]. now exists (int_result w s p q a).
 Qed.
 
 Theorem nested_row_exits : forall id f i es E env M n,

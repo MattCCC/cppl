@@ -1,4 +1,6 @@
 From CppL Require NativeKernelBracedInteger.
+Print Assumptions NativeKernelBracedInteger.named_cell.
+Print Assumptions NativeKernelBracedInteger.named_value_supply.
 Print Assumptions NativeKernelBracedInteger.obtain_integer.
 Print Assumptions NativeKernelBracedInteger.braced_integer_step.
 Print Assumptions NativeKernelBracedInteger.braced_integer_read.

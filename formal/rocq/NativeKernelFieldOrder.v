@@ -148,7 +148,7 @@ Qed.
 Example field_inventory :
   (length (flat_map (fun fn => field_calls (snd fn)) kernel_functions),
    length (flat_map (fun fn => isolated_calls (snd fn)) kernel_functions),
-   length (flat_map (fun fn => complex_calls (snd fn)) kernel_functions)) = (32, 339, 294).
+   length (flat_map (fun fn => complex_calls (snd fn)) kernel_functions)) = (32, 340, 299).
 Proof. vm_compute. reflexivity. Qed.
 
 Example field_reference_excluded :

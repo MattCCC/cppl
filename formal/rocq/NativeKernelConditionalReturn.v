@@ -46,7 +46,7 @@ Qed.
 
 Example conditional_counts :
   (length direct_calls, length (by_function covered_body), length (by_function open_body)) =
-  (956,777,179).
+  (965,781,184).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition site_ready id f (p : site) env s :=

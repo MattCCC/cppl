@@ -54,7 +54,7 @@ Definition int_build w s i args :=
 Lemma int_build_valid : forall E env M n p q w s,
   below n M -> integer_frame env M p q w s ->
   forall i args v, int_build w s i args = Some v -> Forall int_fits args ->
-  int_fits v /\ factory_units E M n i (map (int_result p q) args) (int_result p q v).
+  int_fits v /\ factory_units E M n i (map (int_result w s p q) args) (int_result w s p q v).
 Proof.
   intros * B Frame i args v H All. unfold int_build in H.
   destruct (numeric_step _ _ _ _) eqn:Num.
@@ -69,7 +69,7 @@ Definition int_scan sc w s := scan_call (integer_atom sc) (int_build w s).
 Theorem int_scan_sound : forall E sc env M n p q w s,
   below n M -> integer_frame env M p q w s -> primitive_clear env ->
   forall d e v, int_scan sc w s d e = Some v ->
-  checked_tree (integer_atom sc) E sc env M n int_fits (int_result p q) d e v.
+  checked_tree (integer_atom sc) E sc env M n int_fits (int_result w s p q) d e v.
 Proof.
   intros * B R C. apply scan_call_sound.
   - exact (integer_atom_valid E sc env M n p q w s B R C).
@@ -84,11 +84,11 @@ Definition integer_sites id f := filter (integer_site f) (after_typed id f).
 Definition after_integer id f := filter (fun p => negb (integer_site f p)) (after_typed id f).
 
 Theorem integer_owner_counts : owner_sizes (fun _ => integer_sites) =
-  [("quotient_product_fits",1);("toward_zero",1);("int_row",14)].
+  [("quotient_product_fits",1);("toward_zero",1);("int_row",19)].
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem integer_counts :
-  (length (by_function integer_sites), length (by_function after_integer)) = (16,80).
+  (length (by_function integer_sites), length (by_function after_integer)) = (21,80).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem integer_partition : Permutation direct_calls

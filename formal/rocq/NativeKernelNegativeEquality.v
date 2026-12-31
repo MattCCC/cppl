@@ -58,7 +58,7 @@ Lemma compare_supplies : forall E sc env M j p op w s x y,
 Proof.
   intros * Scope Clean Obj. destruct (primitive_names_read E sc env M p op w s x y Obj) as [Ty Vec].
   destruct (predicate_lookup_sound sc Scope) as [_ [_ [_ [_ Op]]]].
-  constructor;[exact (recognize_primitive_sound E sc env M j p p _ OEq Clean Op)|].
+  constructor;[exact (recognize_primitive_sound E sc env M j p p w s _ OEq Clean Op)|].
   constructor;[exact (named_value_supply E sc env M j _ _ Ty eq_refl)|].
   constructor;[exact (named_value_supply E sc env M j _ _ Vec eq_refl)|constructor].
 Qed.

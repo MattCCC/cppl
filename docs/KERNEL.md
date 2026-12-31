@@ -2649,7 +2649,9 @@ to the two floating builders. `float_order_sound` and `int_order_sound`
 prove that a return supplies exactly the optional row of the model,
 including absence, and that any proposition supplied holds in every
 interpretation. The proofs cover unsupported indices and type lists
-and preserve the caller's store on return and storage failure.
+and preserve the caller's store on return and storage failure. The
+integer case includes the zero remainder at a zero dividend and the
+refusal of the quotient row for a signed one-bit type.
 
 `NativeCxxOperandSplits.v` handles groups in which evaluating an
 operand can move an object. `selected_branches` takes each remaining
@@ -2835,10 +2837,10 @@ with one from the original checked interpreter.
 Together these paths cover all 37 standalone source occurrences by
 caller. Other paths to the same functions still need separate proofs.
 Changing the order can change whether an allocation succeeds. The
-general normal-return count stays at 757 of 956.
+general normal-return proof covers 761 of 965 direct calls.
 
 `conditional_return` covers another 20 direct sites under a condition
-on the caller's bindings. The 777 sites comprise the 757 above and
+on the caller's bindings. The 781 sites comprise the 761 above and
 four in integer normalization, one in floating normalization, five
 in `type_of_impl`, one in `compare_lists` and nine in folding.
 The heap must stay below its allocation counter at entry. Given an
@@ -2849,8 +2851,8 @@ caller. In particular, an indexed place must exclude a map. In
 designates a map and the subscript inserts a missing entry. The tag
 alone cannot justify treating the subscript as a read.
 
-`extended_partition` keeps duplicate sites and separates 808 of the
-956 direct calls from the remaining 148. At 12 additional sites a
+`extended_partition` keeps duplicate sites and separates 812 of the
+965 direct calls from the remaining 153. At 12 additional sites a
 `std::move` cast of a read leaves the state unchanged on return.
 The name must have no local binding. At another 19 sites the proof
 uses the actual format at the place denoted by `f`. The three literal
@@ -2858,10 +2860,10 @@ constructors advance the counter by three and `precision` advances it
 by one. These increments are independent of the starting counter
 above the live heap. `extended_result` reproduces the original normal
 return at every argument permutation under the applicable conditions
-in `extended_ready`. The earlier 757 sites need neither new condition.
+in `extended_ready`. The earlier 761 sites need neither new condition.
 
-A separate result covers 52 of the other 148 sites. In `typed_partition`
-the groups have sizes 808, 52 and 96. The middle group contains 51
+A separate result covers 52 of the other 153 sites. In `typed_partition`
+the groups have sizes 812, 52 and 101. The middle group contains 51
 calls in `float_row_at` and one in `float_row_from`. Both binary
 formats pass the expression checks. At each recognized call node a
 strategy chooses an order by the path of argument positions and the
@@ -2882,23 +2884,26 @@ operator names. Ten calls also require the local type `t`.
 `with_reference_frame` permits the additional reference in
 `float_row_from`.
 
-`nested_partition` and `nested_counts` split off 16 more sites, with
-14 in `int_row` and one each in `toward_zero` and
+`nested_partition` and `nested_counts` split off 21 more sites, with
+19 in `int_row` and one each in `toward_zero` and
 `quotient_product_fits`. `scan_shape` proves that recognition is
 independent of width and signedness. The execution proof requires
 a live integer type with representable width and unshadowed operator
-names. Five sites read the local zero. The other eleven can run
+names. Nine sites read the local zero. The other twelve can run
 without a binding for it. `int_locals_value` restores the outer heap
 on success and exceptional exit for a modeled frame containing the
-type and zero. The returned operand is a value.
-`nested_row_exits` gives a common result classification for these 16
+type and zero. The returned operand is a value. The rows for self-division
+use the same schedule proof. It resolves `Type{t}`, tracks the read
+of zero and the construction of the literal one, and checks both the equality and
+its universal quantifier.
+`nested_row_exits` gives a common result classification for these 21
 and the 52 floating sites.
 
 At 14 further sites in `float_row_at`, `mono_results` covers the
 construction of zero, one or two premises. Elements of a braced list
 remain in source order. The order of arguments within each element
 may vary independently. With a readable format and unshadowed operator
-names, `classified_total` extends the outcome classification to 82 sites.
+names, `classified_total` extends the outcome classification to 87 sites.
 
 `recursive_count` locates all 24 direct calls to `check_under` in
 the conditional return group. The last three build a base case, a
@@ -2911,7 +2916,7 @@ dereferencing the box. `premise_site_exits` gives agreement in both
 directions for every outcome at these three sites, including
 exceptions and undefined execution. Equality of outcomes alone
 cannot rule out undefined execution. `exact_counts` partitions the
-956 occurrences into 811 with conditional normal return agreement, 82
+965 occurrences into 815 with conditional normal return agreement, 87
 with the nested outcome classification and 63 outside both groups.
 
 `binder_partition` takes eight more occurrences from the last group.
@@ -2920,7 +2925,7 @@ existential quantifier. Four construct the enclosing proposition.
 The last argument is the checked increment or the recursive call. The
 others are stable reads, and none is moved from. `final_trial_orders`
 then gives source evaluation the outcome of every argument order at
-each sufficient depth. The counts in `binder_counts` are 819, 82 and 55.
+each sufficient depth. The counts in `binder_counts` are 823, 87 and 55.
 
 Under `typed_quantified` and the heap bound, `typed_ordered` gives a
 common checked result for every order. `quantified_defined` excludes
@@ -2950,8 +2955,8 @@ differ in storage failures and allocation counters.
 
 `substitution_safe` excludes eventual undefined and terminated exits
 at all 16 substitution sites under their typed premises. Across the
-956 direct calls, `paired_total` counts 819 with conditional normal
-return agreement, 82 with nested row classifications, eight with
+965 direct calls, `paired_total` counts 823 with conditional normal
+return agreement, 87 with nested row classifications, eight with
 paired substitution results and 47 outside these groups.
 
 The four remaining sites inside `check_under` construct a select term,
@@ -2965,12 +2970,12 @@ the three list elements and permutations of the call arguments.
 an encoded universal proposition. Its postcondition constrains a
 present motive and permits absence.
 
-`through_counts` leaves 43 of the 956 occurrences outside the four
-groups of 819, 82, eight and four. `shared_exits` gives termination
-and a common postcondition for 102 sites under `post_ready` and a
-heap bound. These comprise 82 row sites, 16 substitution sites and
+`through_counts` leaves 43 of the 965 occurrences outside the four
+groups of 823, 87, eight and four. `shared_exits` gives termination
+and a common postcondition for 107 sites under `post_ready` and a
+heap bound. These comprise 87 row sites, 16 substitution sites and
 four in `check_under`. Eight of the substitution sites are already
-among the 819. For the rows the theorem covers the selected nested
+among the 823. For the rows the theorem covers the selected nested
 schedules. For the other 20 it covers all permutations of the outer
 arguments. `plans_defined` excludes eventual undefined and terminated
 outcomes and `plan_heaps` preserves the caller heap on return and
@@ -2997,11 +3002,11 @@ before releasing the frame and restores the caller's heap.
 and remainder. Converting the results back into signed host values
 still requires the corresponding bounds.
 
-`magnitude_totals` counts 842 conditional return sites, 94 sites
+`magnitude_totals` counts 846 conditional return sites, 99 sites
 with other postconditions and 20 outside both groups.
 
 Seven additional occurrences bring the split in `limits_totals` to
-849, 94 and 13. `vector_replay` covers the comparison of the two
+853, 99 and 13. `vector_replay` covers the comparison of the two
 operands in representability, the subscript of the primitive argument
 in conversion and the multiplication by minus one in the bound
 calculation. These require the corresponding vector bindings or a
@@ -3037,8 +3042,8 @@ integer maximum. `above_finish` covers the resulting filtered rows,
 checked constant, error value and storage exceptions for a fitting
 expression.
 
-`scale_totals` now counts 852 sites with conditional return
-agreement, 95 with other results and 9 outside both groups.
+`scale_totals` now counts 856 sites with conditional return
+agreement, 100 with other results and 9 outside both groups.
 `predicate_call_orders` covers the three equality calls in
 `predicate` given the corresponding live branch frame. Two calls
 also have return agreement. For the third the temporary term may
@@ -3071,9 +3076,9 @@ or a storage exception. The theorem needs the corresponding frame,
 unshadowed operator names and a fitting index where used. It
 permits different counters and different occurrences of failure.
 
-`checked_exits` gives a shared postcondition for each of 106
+`checked_exits` gives a shared postcondition for each of 111
 occurrences under the corresponding input and selection premises.
-These include the 102 previously classified occurrences, the
+These include the 107 previously classified occurrences, the
 predicate comparison with a temporary and the three implications.
 The postcondition preserves the caller heap on success and exception.
 Eight occurrences overlap the conditional return group.
@@ -3090,8 +3095,8 @@ the outcome with that of the call on the two values, at every depth.
 `nested_quant_frame` allows independent choices at the two calls. From
 a live type reference and fitting proposition, it gives the same
 outcome at every depth and restores the caller heap on release of the
-local and of the modeled parameter. `quant_totals` gives 852
-conditional returns, 98 other occurrences and 6 outside the two
+local and of the modeled parameter. `quant_totals` gives 856
+conditional returns, 103 other occurrences and 6 outside the two
 groups.
 
 `existential_unique` identifies the same completed outcome for the
@@ -3102,12 +3107,12 @@ a live two-element subspan, binds the caller locals and reads the
 integer type from the second element. The result of the call to
 `float_row_from` agrees with the optional modeled row or reports
 allocation failure. This does not establish entry into that branch.
-`format_totals` gives 854 conditional returns and 100 other sites.
+`format_totals` gives 858 conditional returns and 105 other sites.
 `after_types_shape` identifies the two remaining occurrences in
 `float_row_from`.
 
 `equation_exits` gives a shared conditional exit specification
-for 108 sites including eight from the conditional return group.
+for 113 sites including eight from the conditional return group.
 `scheduled_expression` connects the modeled factory schedules for
 float rows 2 through 9 and 27 through 29 and integer row 9 to
 the soundness proofs of the corresponding fact tables. Under
@@ -3138,11 +3143,11 @@ fresh parameter cells for both helpers. The modeled frame releases
 those cells and the type on successful return and on allocation
 failure, restoring the caller heap.
 
-`classified_partition` preserves multiplicity across all 956 direct
+`classified_partition` preserves multiplicity across all 965 direct
 calls. `all_site_cases` has two conclusions with different premises.
-For 854 occurrences, a successful source evaluation with the stated
+For 858 occurrences, a successful source evaluation with the stated
 bindings implies the same returned value and state for every modeled
-argument permutation. For 102 others the checked schedules have
+argument permutation. For 107 others the checked schedules have
 a common exit specification, including allowed exceptions. Eight
 additional occurrences in the first group also have checked exit
 proofs. `checked_family_runs` excludes undefined and terminated
@@ -3162,13 +3167,13 @@ of the outer argument evaluations has a modeled run. Every such run
 either returns the source value or raises a storage exception. In
 both cases the resulting heap equals the source return heap. The
 fresh counter can differ. The stronger exact-state result still
-applies to the first group. For the 110 sites with checked schedules,
+applies to the first group. For the 115 sites with checked schedules,
 `checked_outer_prediction` obtains a common result specification
 before the source runs. A prediction of `None` means substitution
 failure. An empty optional value can itself be a normal return.
 
 `direct_sites_clean` checks the syntax of the argument expressions
-at all 956 occurrences. For the depth argument, `valid_environment`
+at all 965 occurrences. For the depth argument, `valid_environment`
 requires callbacks to preserve outcomes at greater interpreter depths
 and to justify storage failures by a service request. It follows
 automatically for environments without callbacks. `install_valid`
@@ -3184,7 +3189,7 @@ witness for each storage exception. `order_cutoff` gives a single
 threshold per terminating evaluation at a fixed state and order.
 Smaller limits give no answer and larger limits preserve the exact
 outcome, including the counter. `orders_deliver` derives a threshold
-and an outcome for each outer choice at the 110 sites under
+and an outcome for each outer choice at the 115 sites under
 `comparison_ready`, even when the predicted outcome is exceptional.
 
 `adaptive_order` selects from the remaining operands after each
@@ -3319,7 +3324,7 @@ the entire result at each depth. `named_permutation` applies this
 to 11 direct sites if the names identify objects or references in the
 caller's environment. `field_permutation` also covers nested field
 accesses rooted at such names. The partition counts 12 more sites,
-giving 23 of the 956 direct sites, all with at least two operands.
+giving 23 of the 965 direct sites, all with at least two operands.
 These 23 can overlap the normal-return inventory.
 
 For these sites `field_entry` separates initialization from execution
@@ -4474,12 +4479,13 @@ by themselves establish all machine-level computations, including native
 production float typer and normalizer explicitly reject unknown FloatOp
 tags, whose arity would otherwise be zero.
 
-`NativeFactRows.v` enumerates 1,300 integer configurations (ten rows at
+`NativeFactRows.v` enumerates 1,560 integer configurations (twelve rows at
 both signednesses and widths 0 through 64) and 898 float configurations
 (59 rows in both formats and the conversion combinations at rows 15/16/50,
 both signednesses and widths 0 through 64). The captured list includes
-expected refusals. `capture_native_fact_rows.cpp` obtains full proposition
-trees from the actual row functions; the generated Gallina equality checks
+expected refusals, including row 11 for the signed one-bit type.
+`capture_native_fact_rows.cpp` obtains full proposition trees from the
+native functions. The generated Gallina equality checks
 link these trees to `int_row_sound` and `float_row_sound`. This is finite
 validation, not a proof of arbitrary malformed native inputs or fact-rule
 execution.

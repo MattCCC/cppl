@@ -56,7 +56,7 @@ Example remaining_by_source :
     [("kernel/src/arithmetic.cpp", 6); ("kernel/src/check.cpp", 7);
      ("kernel/src/context.cpp", 5); ("kernel/src/float_facts.cpp", 106);
      ("kernel/src/float_terms.cpp", 10); ("kernel/src/floating.cpp", 1);
-     ("kernel/src/int_facts.cpp", 30); ("kernel/src/linear.cpp", 6);
+     ("kernel/src/int_facts.cpp", 35); ("kernel/src/linear.cpp", 6);
      ("kernel/src/proof.cpp", 3); ("kernel/src/proposition.cpp", 3);
      ("kernel/src/substitution.cpp", 20); ("kernel/src/types.cpp", 2)] /\
   fold_right Nat.add 0 (map snd site_totals) = length (sites_in effect_calls).

@@ -17,7 +17,7 @@ Local Open Scope list_scope.
 
 (* An integer factory call cannot yield the place of either local.
    This fact is independent of the order in which the operands run. *)
-Definition integer_value a := exists v, forall p q, int_result p q a = RVal v.
+Definition integer_value a := exists v, forall w s p q, int_result w s p q a = RVal v.
 
 Lemma numeric_by_value : forall w s i args a, numeric_step w s i args = Some a ->
   integer_value a.
@@ -69,7 +69,7 @@ Proof.
     (needs_local f (i,es)) Fresh TypeAt (int_locals_clear _ _) (fun _ => Zero)) as Atom.
   pose proof (live_build E _ _ _ _ (at_cell (S n)) _ _ Fresh TypeAt) as Build.
   destruct (scan_call_sound _ _ _ _ _ _ _ _ _ Atom Build _ _ _ Scan) as [_ Good].
-  exists v. intros route. rewrite <- (Value (at_cell n) (at_cell (S n))).
+  exists v. intros route. rewrite <- (Value w s (at_cell n) (at_cell (S n))).
   destruct (source_and_schedule _ _ _ _ _ _ _ _ (Good _ [] (indexed_strategy_ok route)) _ (le_n _))
     as [A D]. split; apply close_int_locals; assumption.
 Qed.

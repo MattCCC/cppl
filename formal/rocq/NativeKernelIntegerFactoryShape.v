@@ -20,12 +20,13 @@ Local Open Scope list_scope.
 Definition int_shape a :=
   match a with
   | IntCell => IntCell | ZeroCell => ZeroCell | IntOp _ => IntOp AddWrap
-  | IntTerm _ => IntTerm (Var 0)
+  | TypeBrace => TypeBrace
+  | IntTerm t => IntTerm (match t with Lit _ _ _ => Lit 0 true 0 | _ => Var 0 end)
   | IntProp _ => IntProp (IntFacts.is1 (Var 0))
   | IntNumber _ _ => IntNumber KBool 0 end.
 
 Lemma int_shape_idempotent : forall a, int_shape (int_shape a) = int_shape a.
-Proof. intros []; reflexivity. Qed.
+Proof. intros []; try reflexivity. destruct t; reflexivity. Qed.
 
 Theorem numeric_shape : forall w s i args,
   option_map int_shape (numeric_step w s i args) =

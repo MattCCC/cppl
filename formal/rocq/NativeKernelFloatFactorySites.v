@@ -59,7 +59,7 @@ Proof.
 Qed.
 
 Theorem row_counts :
-  (length (by_function (row_sites 16)),length (by_function (after_rows 16))) = (42,106).
+  (length (by_function (row_sites 16)),length (by_function (after_rows 16))) = (42,111).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem row_site_stable : forall d j f p, d <= j ->

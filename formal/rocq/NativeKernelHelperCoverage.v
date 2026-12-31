@@ -54,7 +54,7 @@ Example arities_and_counts :
   let keys := table_entries ++ helper_keys in
   (length callers, length keys, length (nodup Pos.eq_dec (map fst keys)),
    forallb recorded callers, length table_sites, length helper_sites,
-   length (in_builder (floats "float_row" 0))) = (24, 24, 24, true, 136, 33, 1).
+   length (in_builder (floats "float_row" 0))) = (24, 24, 24, true, 141, 33, 1).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem table_caller_covered : forall i f, In (i,f) kernel_functions ->

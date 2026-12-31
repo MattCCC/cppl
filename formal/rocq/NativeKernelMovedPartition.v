@@ -37,7 +37,7 @@ Qed.
 
 Theorem moved_counts :
   (length direct_calls,length (by_function moved_body),length (by_function after_move_calls)) =
-  (956,789,167).
+  (965,793,172).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition move_ready id f p env s :=

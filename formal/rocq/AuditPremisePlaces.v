@@ -1,6 +1,5 @@
 From CppL Require NativeKernelPremisePlaces.
 Print Assumptions NativeKernelPremisePlaces.part_place.
 Print Assumptions NativeKernelPremisePlaces.live_box_location.
-Print Assumptions NativeKernelPremisePlaces.named_cell.
 Print Assumptions NativeKernelPremisePlaces.named_pointee.
 Print Assumptions NativeKernelPremisePlaces.named_optional.

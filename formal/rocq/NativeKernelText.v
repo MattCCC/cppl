@@ -730,7 +730,7 @@ Definition source_7 : list string := [
   "";
   "// The number of rows of the integer lemma table: every row is below it";
   "// (formal/rocq/IntFacts.v's `int_rows` and `int_row_beyond`).";
-  "inline constexpr std::uint32_t kIntRows = 10;";
+  "inline constexpr std::uint32_t kIntRows = 12;";
   "";
   "// Row `row` of the integer lemma table at `types` (RFC 0033, KERNEL.md 11;";
   "// formal/rocq/IntFacts.v's `int_row`), or nothing when no row has that number";
@@ -2294,8 +2294,8 @@ Definition source_16 : list string := [
   "// The kernel and the formal core it checks are versioned independently of the";
   "// compiler: a change here can invalidate previously accepted evidence even when";
   "// the language and the compiler are unchanged (ARCHITECTURE.md 57).";
-  "inline constexpr std::string_view kKernelVersion = ""cppl-kernel-0.18.0"";";
-  "inline constexpr std::string_view kFormalCoreVersion = ""cppl-core-0.18.0"";";
+  "inline constexpr std::string_view kKernelVersion = ""cppl-kernel-0.19.0"";";
+  "inline constexpr std::string_view kFormalCoreVersion = ""cppl-core-0.19.0"";";
   "";
   "} // namespace cppl::kernel"
 ].
@@ -5929,6 +5929,19 @@ Definition source_24 : list string := [
   "                                                p2(PrimOp::MulWrap, t, p2(PrimOp::Quotient, t, var(1), var(0)), var(0)),";
   "                                                p2(PrimOp::Remainder, t, var(1), var(0))),";
   "                                             var(1)));";
+  "    }";
+  "    if (row == 10) { // rem_self: at x = 0 the remainder is the dividend";
+  "        return Proposition::for_all(Type{t},";
+  "                                    Proposition::equality(Type{t}, p2(PrimOp::Remainder, t, var(0), var(0)), zero));";
+  "    }";
+  "    if (row == 11) { // quot_self: unless x is 0; the signed type of width 1 has no 1";
+  "        if (t.signedness == Signedness::Signed && t.width == 1) {";
+  "            return std::nullopt;";
+  "        }";
+  "        return Proposition::for_all(";
+  "            Type{t},";
+  "            implies(is0(p2(PrimOp::Equal, t, var(0), zero)),";
+  "                    Proposition::equality(Type{t}, p2(PrimOp::Quotient, t, var(0), var(0)), Term::literal(t, 1))));";
   "    }";
   "    if (t.signedness == Signedness::Unsigned) {";
   "        switch (row) {";

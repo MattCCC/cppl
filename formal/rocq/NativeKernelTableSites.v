@@ -37,5 +37,5 @@ Definition construction_counts :=
   let '(a,b,c) := construction_sites in
   (length a, length b, length c, forallb role_test (a ++ b ++ c)).
 
-Example builder_groups : construction_counts = (84, 3, 15, true).
+Example builder_groups : construction_counts = (84, 3, 20, true).
 Proof. vm_compute. reflexivity. Qed.

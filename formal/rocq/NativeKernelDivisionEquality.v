@@ -65,7 +65,7 @@ Proof.
   - cbn [term_fits every List.length]. split;[exact W|]. split;[unfold fits_size;lia|].
     exact (conj X (conj Y I)).
   - eapply planned_call;[reflexivity| |exact (division_factory E M n a w s o x y B Get W X Y)].
-    constructor;[apply planned_name;exact (recognize_primitive_sound E sc env M n a a name o Clear Op)|].
+    constructor;[apply planned_name;exact (recognize_primitive_sound E sc env M n a a w s name o Clear Op)|].
     constructor;[apply planned_cell;[discriminate|exact Name]|].
     constructor;[exact Left|]. constructor;[exact Right|constructor].
 Qed.

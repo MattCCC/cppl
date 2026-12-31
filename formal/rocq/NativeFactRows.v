@@ -14,7 +14,7 @@ Definition row_function := nat -> list ty -> option prop.
 
 Definition int_keys : list fact_key :=
   flat_map (fun k => flat_map (fun w =>
-    map (fun s => (k,[TInt w s])) [true;false]) (seq 0 65)) (seq 0 10).
+    map (fun s => (k,[TInt w s])) [true;false]) (seq 0 65)) (seq 0 12).
 Definition float_formats := [Binary32;Binary64].
 Definition float_unary_keys : list fact_key :=
   flat_map (fun k => map (fun f => (k,[TFloat f])) float_formats) (seq 0 59).
@@ -28,7 +28,7 @@ Definition float_keys := float_unary_keys ++ float_binary_keys.
 Definition reference_snapshot (row : row_function) (keys : list fact_key) : fact_snapshot :=
   map (fun key => (key,row (fst key) (snd key))) keys.
 
-Lemma int_key_in : forall k w s, k < 10 -> w <= 64 -> In (k,[TInt w s]) int_keys.
+Lemma int_key_in : forall k w s, k < 12 -> w <= 64 -> In (k,[TInt w s]) int_keys.
 Proof.
   intros k w s K W. unfold int_keys. apply in_flat_map. exists k. split; [apply in_seq; lia|].
   apply in_flat_map. exists w. split; [apply in_seq; lia|].
@@ -66,15 +66,18 @@ Qed.
 
 Theorem int_model_domain : forall k ts P, IntFacts.int_row k ts = Some P -> In (k,ts) int_keys.
 Proof.
-  intros k ts P E. assert (K : k < 10).
-  { destruct (Nat.lt_ge_cases k 10) as [H|H]; [exact H|].
+  intros k ts P E. assert (K : k < 12).
+  { destruct (Nat.lt_ge_cases k 12) as [H|H]; [exact H|].
     rewrite (IntFacts.int_row_beyond k ts H) in E. discriminate. }
-  destruct k as [|[|[|[|[|[|[|[|[|[|k]]]]]]]]]]; try (exfalso; lia).
+  destruct k as [|[|[|[|[|[|[|[|[|[|[|[|k]]]]]]]]]]]]; try (exfalso; lia).
   all: destruct ts as [|[w s|id obs|U n|f] [|x xs]]; try discriminate E;
     try destruct s; cbn [IntFacts.int_row] in E; try discriminate E.
   all: match type of E with
   | (if int_ty_ok ?w ?s then _ else _) = _ =>
       destruct (int_ty_ok w s) eqn:W; [|discriminate E];
+      apply int_key_in; [lia|eapply int_type_width_bound; eauto]
+  | (if int_ty_ok ?w ?s && _ then _ else _) = _ =>
+      destruct (int_ty_ok w s) eqn:W; [|simpl in E; discriminate E];
       apply int_key_in; [lia|eapply int_type_width_bound; eauto]
   | (if int_ok ?w then _ else _) = _ =>
       destruct (int_ok w) eqn:W; [|discriminate E];
@@ -156,7 +159,7 @@ Proof.
     (k,ts) (float_model_domain _ _ _ E)) as H. simpl in H. rewrite E in H. exact H.
 Qed.
 
-Example int_key_count : length int_keys = 1300.
+Example int_key_count : length int_keys = 1560.
 Proof. vm_compute. reflexivity. Qed.
 Example float_key_count : length float_keys = 898.
 Proof. vm_compute. reflexivity. Qed.

@@ -17,21 +17,12 @@ From CppL Require Import NativeKernelConditionalReturn NativeKernelRowOwners
 From CppL Require Import NativeTypeAdmission NativeKernelOutsideCall NativeKernelLimitsPartition NativeKernelBracedInteger NativeKernelIntegerFactoryNames NativeKernelIntegerFactoryLiterals NativeKernelBoxedField NativeKernelPremiseHeap NativeKernelTypes NativeKernelValues NativeKernelTrees NativeKernelFactSteps NativeKernelFactorySupply NativeKernelFactoryLeaves NativeKernelFactoryTypeCalls NativeKernelRecursiveExits.
 From CppL Require Import NativeKernelPredicateSites.
 From CppL Require Import NativeKernelPredicateNames.
+From CppL Require Export NativeKernelBracedInteger.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope exec_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
-
-Lemma named_value_supply : forall E sc env M j e r,
-  named_argument E sc env M e r -> moved_names e = [] ->
-  supply E sc env M j e r.
-Proof.
-  intros * [Keep Read] NoMoves. split;[exact Keep|]. split;[exact NoMoves|].
-  intros m Le. exists (Returned (State M m) r). split.
-  - exists 0. intros. apply Read.
-  - exact (conj eq_refl (conj (le_n _) eq_refl)).
-Qed.
 
 Definition positive_local env M b :=
   exists a, cell_named env "positive" a /\ fetch M a = Some (VBool b).

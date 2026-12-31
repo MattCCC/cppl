@@ -1,3 +1,7 @@
 From CppL Require NativeKernelIntegerFactorySteps.
+Print Assumptions NativeKernelIntegerFactorySteps.int_brace_form.
+Print Assumptions NativeKernelIntegerFactorySteps.int_brace_supply.
 Print Assumptions NativeKernelIntegerFactorySteps.integer_atom_valid.
+Print Assumptions NativeKernelIntegerFactorySteps.int_equation_units.
+Print Assumptions NativeKernelIntegerFactorySteps.int_binder_units.
 Print Assumptions NativeKernelIntegerFactorySteps.numeric_step_valid.

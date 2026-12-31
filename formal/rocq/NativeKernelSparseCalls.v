@@ -118,5 +118,5 @@ Example order_inventory :
   (length direct_calls, length read_calls,
     length (flat_map (fun fn => single_calls (snd fn)) kernel_functions),
     length (flat_map (fun fn => uncovered_calls (snd fn)) kernel_functions)) =
-  (956, 227, 307, 422).
+  (965, 228, 308, 429).
 Proof. vm_compute. reflexivity. Qed.

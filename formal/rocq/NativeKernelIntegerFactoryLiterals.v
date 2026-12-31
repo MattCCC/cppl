@@ -47,12 +47,22 @@ Qed.
 
 Definition int_minus_one := EUn UNeg (EInt 1 SufNone).
 
-Lemma int_minus_one_valid : forall E sc env M n p q,
+Lemma int_minus_one_valid : forall E sc env M n p q w s,
   let a := IntNumber (KI 32) (-1) in
-  int_fits a /\ supply E sc env M n int_minus_one (int_result p q a).
+  int_fits a /\ supply E sc env M n int_minus_one (int_result w s p q a).
 Proof.
-  intros E sc env M n p q a. split; [unfold a; cbn [int_fits]; unfold fits_wide; lia|].
+  intros E sc env M n p q w s a. split; [unfold a; cbn [int_fits]; unfold fits_wide; lia|].
   split; [reflexivity|]. split; [reflexivity|].
-  intros m Le. exists (Returned (State M m) (int_result p q a)).
+  intros m Le. exists (Returned (State M m) (int_result w s p q a)).
+  split; [exists 0; intros; reflexivity|]. exact (conj eq_refl (conj (le_n _) eq_refl)).
+Qed.
+
+Lemma int_one_valid : forall E sc env M n p q w s,
+  let a := IntNumber (KI 32) 1 in
+  int_fits a /\ supply E sc env M n (EInt 1 SufNone) (int_result w s p q a).
+Proof.
+  intros E sc env M n p q w s a. split; [unfold a; cbn [int_fits]; unfold fits_wide; lia|].
+  split; [reflexivity|]. split; [reflexivity|].
+  intros m Le. exists (Returned (State M m) (int_result w s p q a)).
   split; [exists 0; intros; reflexivity|]. exact (conj eq_refl (conj (le_n _) eq_refl)).
 Qed.

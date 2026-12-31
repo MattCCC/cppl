@@ -64,7 +64,7 @@ Definition owner_count (name : string) :=
 Theorem residual_row_counts :
   (length (owner_sizes after_rows),owner_count "float_row_at",
    owner_count "float_row_from",owner_count "int_row",owner_count "check_under",
-   owner_count "shift",owner_count "instantiate") = (34,24,2,15,7,8,8).
+   owner_count "shift",owner_count "instantiate") = (34,24,2,20,7,8,8).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem row_parameter_names :

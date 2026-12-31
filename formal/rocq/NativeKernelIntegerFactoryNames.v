@@ -35,9 +35,9 @@ Definition recognize_primitive sc x :=
   | _, _ => None
   end.
 
-Theorem recognize_primitive_sound : forall E sc env M n p q x o,
+Theorem recognize_primitive_sound : forall E sc env M n p q w s x o,
   primitive_clear env -> recognize_primitive sc x = Some o ->
-  supply E sc env M n (EId x []) (int_result p q (IntOp o)).
+  supply E sc env M n (EId x []) (int_result w s p q (IntOp o)).
 Proof.
   intros * Clear Check. unfold recognize_primitive in Check.
   destruct (fields_of_class _ _) eqn:No; [|discriminate].
@@ -63,7 +63,7 @@ Definition integer_name sc x :=
 Lemma integer_name_valid : forall E sc env M n p q w s x a,
   integer_frame env M p q w s -> primitive_clear env ->
   integer_name sc x = Some a ->
-  int_fits a /\ supply E sc env M n (EId x []) (int_result p q a).
+  int_fits a /\ supply E sc env M n (EId x []) (int_result w s p q a).
 Proof.
   intros * [TypeAt [ZeroAt _]] Clear H. unfold integer_name in H.
   destruct (String.eqb x "t") eqn:One.
