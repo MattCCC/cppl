@@ -1,0 +1,13 @@
+From CppL Require NativeUnrParameterOrder.
+Print Assumptions NativeUnrParameterOrder.value_parameters
+  NativeUnrParameterOrder.parameter_plan
+  NativeUnrParameterOrder.literal_inert
+  NativeUnrParameterOrder.unplanned_units
+  NativeUnrParameterOrder.earlier_length
+  NativeUnrParameterOrder.with_defaults
+  NativeUnrParameterOrder.at_entry
+  NativeUnrParameterOrder.deferred_result
+  NativeUnrParameterOrder.possible_args
+  NativeUnrParameterOrder.dispatch_shape
+  NativeUnrParameterOrder.deferred_entry
+  NativeUnrParameterOrder.ordinary_parameter_orders.
