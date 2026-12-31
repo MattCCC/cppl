@@ -1,9 +1,11 @@
 From CppL Require NativeUnrTableSystemResume.
 Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.put_after_birth
+  NativeUnrTableSystemResume.cache_after_reads
   NativeUnrTableSystemResume.fresh_cache
   NativeUnrTableSystemResume.lookup_position
   NativeUnrTableSystemResume.resume_constraint
+  NativeUnrTableSystemResume.constraint_loop
   NativeUnrTableSystemResume.read_position
   NativeUnrTableSystemResume.between_prefixes
   NativeUnrTableSystemResume.resume_answer

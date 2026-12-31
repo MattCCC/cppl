@@ -143,7 +143,9 @@ Lemma range_in_run : forall i init es z,
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists pre y suffix live site,
     let last := at_host i tau own live done K in
-    List.length prefix <= List.length pre /\ es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    List.length prefix <= List.length pre /\
+    (forall a, reads_from i init a (List.length prefix) -> reads_from i init a (List.length pre)) /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false site last,0) /\ client_at i last (tau,Running done K (State M c)) /\
     headers (fst (fst y)) = headers (fst (fst entry)) /\
     memory (space (fst (fst y))) = memory (space (fst (fst entry))) /\
@@ -199,6 +201,11 @@ Proof.
     { change (fst data = save (fst u) out) in Saved. rewrite Save0.
       change (headers (fst data) = headers (fst u) /\ memory (node_store ret) = memory (space (fst u))).
       rewrite Blocks0,Saved. exact (conj eq_refl Blocks). }
+    assert (Readers : forall a, reads_from i init a (List.length prefix) ->
+        reads_from i init a (List.length ((prefix ++ fs) ++ gs))).
+    { intros a Before. rewrite length_app.
+      refine (member_reads _ _ _ _ _ _ _ _ _ _ _ _ _ _ 134 _ _ Start Call eq_refl eq_refl Place Body _).
+      rewrite length_app. exact (member_reads _ _ _ _ _ _ _ _ _ _ _ _ _ _ 133 _ _ Beg Here eq_refl eq_refl Found Text Before). }
     destruct suffix as [|j' suffix].
     + destruct (reads_again M 134 [RLoc p] [] done (State M c)) eqn:Test.
       * assert (Equal : y = z) by now inversion More. subst z.
@@ -217,11 +224,11 @@ Proof.
            now rewrite View,View'.
       * right. exists ((prefix ++ fs) ++ gs),y,[],live,ret.
         split;[rewrite !length_app;lia|].
-        split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
+        split;[exact Readers|]. split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
         split;[exact Last|]. exact (conj (proj1 Keep) (conj (proj2 Keep) (fun _ => eq_refl))).
     + right. exists ((prefix ++ fs) ++ gs),y,(j'::suffix),live,ret.
       split;[rewrite !length_app;lia|].
-      split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
+      split;[exact Readers|]. split;[exact Length|]. split;[exact Until|]. split;[exact More|]. split;[exact After|].
       split;[exact Last|]. split;[exact (proj1 Keep)|]. split;[exact (proj2 Keep)|]. discriminate.
 Qed.
 
@@ -239,7 +246,9 @@ Lemma empty_range_in_run : forall i init es z,
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists pre y suffix live,
     let last := at_host i tau own live done K in
-    List.length prefix <= List.length pre /\ es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    List.length prefix <= List.length pre /\
+    (forall a, reads_from i init a (List.length prefix) -> reads_from i init a (List.length pre)) /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     (exists site, snd y = (A.outside false site last,0)) /\ client_at i last (tau,Running done K (State M c)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Empty Outside Resume.
@@ -247,9 +256,9 @@ Proof.
   destruct (fetched_rows (State M c) p _ _ _ [] Empty) as (g & Map).
   destruct (range_in_run i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K p k
     M c _ [] g done rho held mem cmd J Cut Beg Tail Here End Source Map Outside (Resume g))
-    as [Done|(pre & y & suffix & live & site & Later & Length & Start & Path & Back & At & _)].
+    as [Done|(pre & y & suffix & live & site & Later & Readers & Length & Start & Path & Back & At & _)].
   - now left.
-  - right. exists pre,y,suffix,live. split;[exact Later|]. split;[exact Length|].
+  - right. exists pre,y,suffix,live. split;[exact Later|]. split;[exact Readers|]. split;[exact Length|].
     split;[exact Start|]. split;[exact Path|].
     split;[now exists site|exact At].
 Qed.
@@ -292,7 +301,9 @@ Definition constraint_at i init es z a size own k K M n :=
     let value := pushed_constraint (actual i) cs f in
     let last := response_point (actual i) tau own h k K value 0 in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
-    size <= List.length prefix /\ (exists site, snd entry = (A.outside false site last,0)) /\
+    size <= List.length prefix /\
+    (reads_from i init a size -> reads_from i init a (List.length prefix)) /\
+    (exists site, snd entry = (A.outside false site last,0)) /\
     client_at i last (tau,ends k K (State out (S (S f))) value) /\
     lookup a M = Some (Cell tag (around (with_disjunctions H old) cs)) /\ a < n.
 
@@ -328,6 +339,8 @@ Proof.
   split;[now rewrite Cut,Parts,app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Beg Skip)|].
   split;[exact Rem|]. split;[rewrite length_app;lia|].
+  assert (On : on_client x first) by (exists site;now rewrite Here).
+  split;[intro Reads;rewrite length_app;exact (client_reads _ _ _ _ _ _ _ _ Beg On Walk Reads)|].
   split;[exists site;exact (unarmed_gap _ _ _ Walk _ _ _ Here Skip)|].
   exact (conj Done (conj Obj Early)).
 Qed.
@@ -383,14 +396,17 @@ Proof.
         (finish_ret d (at_cell n) CNext) rho held mem cmd J
         ltac:(now rewrite Length,Cut,app_assoc)
         (routed_join _ _ _ _ _ Before Prefix) Rest Hit Call StateAt Get I Resume)
-       as [Done|(front & entry0 & suffix & live0 & Later & Parts0 & Run & Keep & Start0 & Seen0)].
+       as [Done|(front & entry0 & suffix & live0 & Later & Readers & Parts0 & Run & Keep & Start0 & Seen0)].
        - rewrite End in Done. now left.
        - destruct (ready_bounds _ _ _ _ _ _ _ Builder) as (tag & H & old & cs & Obj).
          right. right. destruct (scan_return i init es z a dest Call front entry0 suffix tau own live0 K k L n
            tag H old cs Parts0 Run Keep Start0 Seen0 Obj (running_below _ _ _ _ _ _ _ _ At _ _ Obj))
-           as (pre0 & next0 & tail0 & picks & held0 & gen & obj & rows & values & Eq & Beg & Rest0 & Len & Last).
+           as (pre0 & next0 & tail0 & picks & held0 & gen & obj & rows & values & Eq & Beg & Rest0 & Len & Through & Last).
          exists pre0,next0,tail0,picks,held0,gen,obj,rows,values.
-         split;[exact Eq|]. split;[exact Beg|]. split;[exact Rest0|]. split;[rewrite !length_app in Later;lia|exact Last]. }
+         split;[exact Eq|]. split;[exact Beg|]. split;[exact Rest0|]. split;[rewrite !length_app in Later;lia|].
+         split;[|exact Last]. intro Reads. apply Through,Readers. rewrite length_app.
+         refine (client_reads _ _ _ _ _ _ _ _ Before AtBegin Move _).
+         rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start On Walk Reads). }
   rewrite app_nil_r in Cut. subst rest.
   assert (Eq : y = z) by now inversion Rest. subst y.
   assert (Same : Some dest = Some request) by exact (eq_trans (eq_sym Call) Hit).

@@ -113,7 +113,7 @@ Proof.
   destruct (range_in_run i init es z Ready Ow Fit Earlier Prior prefix entry e rest tau own h K p k
     M c T _ g read rho held mem cmd J Cut Beg Tail Here End Source Map Outside
     ltac:(eexists;split;reflexivity))
-    as [Done|(pre & [r state] & suffix & saved & site & _ & Length & Start & Path & Back & At & Hdr & Mem & Test)].
+    as [Done|(pre & [r state] & suffix & saved & site & _ & _ & Length & Start & Path & Back & At & Hdr & Mem & Test)].
   { now left. }
   cbn [snd] in Back. subst state.
   destruct suffix as [|j post].

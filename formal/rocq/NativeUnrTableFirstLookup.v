@@ -125,7 +125,7 @@ Proof.
      (front & origin & entry & arm & st & route & replies & Cut & Begin & Here & Time & Skip & Moves) &
      On & At & Builder & Links & Read & Low & Size & _ & _ & Reply & _).
   set (N := memory (born (NativeUnrTableBuilder.empty_builder pc pl q f count) (State M a))) in *.
-  destruct (equation_prefix i tau own h (Automatic a::K) k refute p a N (S a) ds limits G
+  destruct (equation_prefix i tau own h (Automatic a::K) k refute p a N (S a) ds limits G Linear.empty
     w sign x y (in_builder pc pl ps goal facts a) places ret
     Ow Fit At Builder Links Reply Read Low Size (Nat.lt_succ_diag_r a))
     as [[(events & picks & out & d & answer & Walk & Seen & Later & _)|

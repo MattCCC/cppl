@@ -70,6 +70,7 @@ Proof.
      Allowed & Len & Points & Operation & _).
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  destruct Operation as [bound Operation].
   destruct Operation as
     [(events & picks & out & L & key & t & w & sign & F & next0 & Walk & Back & Cache & Valid & Key & cl & Prepared)|
      (events & picks & out & L & n & F & resume & Walk & Back & ds1 & lm1 & G1 & cl1 & Current & _)].

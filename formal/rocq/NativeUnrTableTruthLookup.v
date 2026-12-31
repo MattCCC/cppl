@@ -70,7 +70,7 @@ Proof.
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   destruct (truth_before_table i tau own h (Automatic a::K) k cb env places ret a M (S a) q f lhs d rhs j source
-    ds limits G term t holds Ow Fit At (Nat.lt_succ_diag_r a) Before Later Last Model Empty Input Away Size Reply Answer)
+    ds limits G Linear.empty term t holds Ow Fit At (Nat.lt_succ_diag_r a) Before Later Last Model Empty Input Away Size Reply Answer)
     as [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen & Cache & Valid & Key & _)|
         [(events & picks & out & clock & answer & Walk & Seen & Lesser & _)|
         [(events & out & g & Walk & Seen & Lesser)|

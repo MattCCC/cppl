@@ -278,11 +278,11 @@ Proof.
   split;[exact End|split;[lia|exact (Only Kind)]].
 Qed.
 
-Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G w sign x y env places ret,
+Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in
   let origin := (tau,Running c K (State M n)) in let leave := fun v => Leave (ret (CReturn v)) in
   owed i -> fit (environment i) -> client_at i first origin ->
-  NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
+  NativeKernelLinear.builder_at M a ds limits G fuel_bound St ->
   builder_links a M 1 0 0 0 2 0 3 0 ->
   builder_answer a env places (fun u => Leave (ret u)) k ->
   fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) x y)) -> root p < a ->
@@ -294,22 +294,21 @@ Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G w sign
   (exists events picks held L key t F next,
     let cmd := cache_find a key next in let final := at_host i picks own held cmd F in
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
-    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
-      prepared_lookup a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) Linear.empty)) \/
+      prepared_lookup a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) St)) \/
   ((Nat.eqb w 1 && negb sign) = true /\
-   at_truth i first own M n a k K ds limits G fuel_bound Linear.empty 1 0 0 0 2 0 3 0).
+   at_truth i first own M n a k K ds limits G fuel_bound St 1 0 0 0 2 0 3 0).
 Proof.
   intros * Ow Fit At Builder Links Reply Read Low Size Early.
-  pose proof (direct_until_lookup i tau own h K k refute p a M n ds limits G fuel_bound Linear.empty
+  pose proof (direct_until_lookup i tau own h K k refute p a M n ds limits G fuel_bound St
     w sign x y env places ret Ow Fit At Builder Links Reply Read Low Size) as Direct.
   destruct (Nat.eqb w 1 && negb sign) eqn:Bit;[|left;exact (Direct (or_introl eq_refl))].
   apply andb_true_iff in Bit. destruct Bit as [Width Sign].
   apply Nat.eqb_eq in Width. apply negb_true_iff in Sign. subst w sign.
-  destruct (boolean_equation i tau own h k K M n refute a p ds limits G
-    fuel_bound Linear.empty x y 1 0 0 0 2 0 3 0 [] (truth_invoked _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
-    Ow Fit At Builder Links Read (Nat.lt_neq _ _ Low) Size ltac:(unfold fits_size;cbn;lia)
-    ltac:(exists 0;intros;reflexivity)) as (_ & [Fail|[Compare|Truth]]).
+  destruct (boolean_position i tau own h k K M n refute a p ds limits G
+    fuel_bound St x y 1 0 0 0 2 0 3 0 [] (truth_invoked _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
+    Ow Fit At Builder Links Read (Nat.lt_neq _ _ Low) Size) as (_ & [Fail|[Compare|Truth]]).
   - destruct (failed_before_leave i first own k K M n refute a p env places ret Reply Fail)
       as (events & picks & out & d & answer & Walk & Seen & Later & Only).
     left. left. exists events,picks,out,d,answer. split;[exact Walk|]. split;[exact Seen|split;[lia|exact Only]].
@@ -396,25 +395,25 @@ Definition truth_release E a ret F L k K M :=
 
 (* Between entry and the first call of value, truth only visits
    temporaries. A literal can return directly or impose 1 <= 0. *)
-Definition truth_prefix E a ds limits G k K M n start :=
+Definition truth_prefix E a ds limits G St k K M n start :=
   (exists d, n < d /\ passage E [] start (ends k K (State M d) (Normal (accepted VUnit)))) \/
   (exists ret J L d,
     n < d /\ passage E [] start (Running (impossible_call a ret) J (State L d)) /\
-    NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\ truth_release E a ret J L k K M) \/
+    NativeKernelLinear.builder_at L a ds limits G fuel_bound St /\ truth_release E a ret J L k K M) \/
   (exists p ty x w s ret J L d,
     n < d /\ passage E [] start (Running (builder_value a p ty ret) J (State L d)) /\
-    NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\
+    NativeKernelLinear.builder_at L a ds limits G fuel_bound St /\
     fetch L p = Some (enc_of_term x) /\ root p <> a /\ NativeKernelTrees.term_fits x /\
     fetch L ty = Some (type_value w s) /\ root ty <> a /\ fits_width w /\
     forall f result, early_value result -> reject_to E k K M f (ends ret J (State L f) result)).
 
-Definition truth_input E a ds limits G t :=
+Definition truth_input E a ds limits G St t :=
   forall k K M n p holds,
     let start := Running (ask_truth a p holds k) K (State M n) in
     a < n -> root p < n ->
-    NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
+    NativeKernelLinear.builder_at M a ds limits G fuel_bound St ->
     fetch M p = Some (enc_of_term t) -> root p <> a -> NativeKernelTrees.term_fits t ->
-    truth_prefix E a ds limits G k K M n start.
+    truth_prefix E a ds limits G St k K M n start.
 
 Lemma suspended_refusal : forall E f err k K M start,
   core_error err ->
@@ -428,14 +427,14 @@ Proof.
   destruct (rejected_type E f err);exact Raised.
 Qed.
 
-Lemma fallback_prefix : forall E a ds limits G t j val,
+Lemma fallback_prefix : forall E a ds limits G St t j val,
   enc_of_term t = VObj C_Term [(F_node,VAlt j val)] ->
   has_type (RClass C_Literal) val = false ->
   (has_type (RClass C_Prim) val = false \/
    exists o w s ts, t = Syntax.Prim o w s ts /\
      (Z.eqb (Z.of_nat (op_number o)) 7 && Nat.eqb (List.length ts) 1) = false /\
      compares o ts = false /\ represents o ts = false) ->
-  truth_input E a ds limits G t.
+  truth_input E a ds limits G St t.
 Proof.
   intros * Shape NotLiteral Kind.
   intros k K M n p holds start Early Back Builder Input Away Size.
@@ -447,7 +446,7 @@ Proof.
   set (N := prim_heap M n holds addr).
   destruct (fallback_entry E a p holds k K M n t j val fields cl
     Shape NotLiteral Kind Back Found Live Input Early Obj Size) as (d & Later & Entry).
-  assert (Model : NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty).
+  assert (Model : NativeKernelLinear.builder_at N a ds limits G fuel_bound St).
   { unfold N,prim_heap,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder. }
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fs & This).
   right. right. exists p,(at_cell d),t,1,false,(boolean_reply a p n d),
@@ -465,10 +464,10 @@ Proof.
     + exists [],f,(Thrown e). split;[lia|]. split;[exact I|]. split;[exact Bad|]. do 3 apply pass_drop. apply builder_unwind.
 Qed.
 
-Lemma literal_prefix : forall E a ds limits G w s z,
-  truth_input E a ds limits G (Syntax.Lit w s z).
+Lemma literal_prefix : forall E a ds limits G St w s z,
+  truth_input E a ds limits G St (Syntax.Lit w s z).
 Proof.
-  intros E a ds limits G w s z.
+  intros E a ds limits G St w s z.
   intros k K M n p holds start Early Back Builder Input Away Size.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
   pose proof Input as Get. unfold fetch in Get.
@@ -496,9 +495,9 @@ Proof.
         eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
 Qed.
 
-Lemma negation_prefix : forall E a ds limits G w s x,
-  truth_input E a ds limits G x ->
-  truth_input E a ds limits G (Syntax.Prim Syntax.ONot w s [x]).
+Lemma negation_prefix : forall E a ds limits G St w s x,
+  truth_input E a ds limits G St x ->
+  truth_input E a ds limits G St (Syntax.Prim Syntax.ONot w s [x]).
 Proof.
   intros * IH.
   intros k K M n p holds start Early Back Builder Input Away Size.
@@ -521,7 +520,7 @@ Proof.
   { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
   assert (Read : fetch N term = Some (enc_of_term x)).
   { eapply NativeCxxLogic.fetch_extend;[exact Slot|exact Args|reflexivity]. }
-  assert (Model : NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty).
+  assert (Model : NativeKernelLinear.builder_at N a ds limits G fuel_bound St).
   { unfold N,primitive_heap,prim_heap,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder. }
   pose proof Size as (_ & _ & Fits & _).
   destruct (IH ret J N d term (negb holds) ltac:(lia) ltac:(change (root p < d);lia) Model Read Away Fits)
@@ -585,9 +584,9 @@ Proof.
     exact (passage_join _ _ _ _ _ _ Exit Out).
 Qed.
 
-Lemma paired_prefix : forall E a ds limits G o w s x y,
+Lemma paired_prefix : forall E a ds limits G St o w s x y,
   Linear.is_comparison o = true \/ Linear.is_fits o = true ->
-  truth_input E a ds limits G (Syntax.Prim o w s [x;y]).
+  truth_input E a ds limits G St (Syntax.Prim o w s [x;y]).
 Proof.
   intros * Op.
   intros k K M n p holds start Early Back Builder Input Away Size.
@@ -636,12 +635,12 @@ Proof.
     exact (conj Away (conj Width BackTo)).
 Qed.
 
-Theorem truth_until_value : forall E a ds limits G t, truth_input E a ds limits G t.
+Theorem truth_until_value : forall E a ds limits G St t, truth_input E a ds limits G St t.
 Proof.
-  intros E a ds limits G. apply truth_cases.
-  - exact (fallback_prefix E a ds limits G).
-  - exact (literal_prefix E a ds limits G).
-  - exact (negation_prefix E a ds limits G).
+  intros E a ds limits G St. apply truth_cases.
+  - exact (fallback_prefix E a ds limits G St).
+  - exact (literal_prefix E a ds limits G St).
+  - exact (negation_prefix E a ds limits G St).
   - intros. apply paired_prefix. now left.
   - intros. apply paired_prefix. now right.
 Qed.
@@ -686,16 +685,16 @@ Proof.
   exact (Yes E K M c VUnit fields This).
 Qed.
 
-Definition constraint_resume E a cont J L ret K M :=
+Definition constraint_resume E a cont J L ret K M env places :=
   lookup a L = lookup a M /\
   (forall c e, passage E [] (ends cont J (State L c) (Thrown e))
     (ends (fun v => Leave (ret (CReturn v))) K (State M c) (Thrown e))) /\
-  exists env places, forall c cl fields, contents cl = VObj C_Builder fields ->
+  forall c cl fields, contents cl = VObj C_Builder fields ->
     passage E [] (ends cont J (State (update a cl L) c) (Normal (accepted VUnit)))
       (Running (request_done a env places (fun u => Leave (ret u))) K (State (update a cl M) (S c))).
 
 Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f lhs d rhs j source
-    ds limits G term t holds,
+    ds limits G St term t holds,
   let N := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
   let F := truth_stack (Caller k::K) n f d j in
   let test := ask_truth a term holds cb in let here := at_host i tau own h test F in
@@ -704,7 +703,7 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
   let next := request_done a env places (fun u => Leave (ret u)) in
   owed i -> fit (environment i) -> client_at i here entry ->
   a < n -> S n < f -> f < d -> d < j ->
-  NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound St ->
   fetch N (cache_field a) = Some (map_value T_values []) ->
   fetch N term = Some (enc_of_term t) -> root term <> a -> NativeKernelTrees.term_fits t ->
   truth_return cb -> builder_answer a env places (fun u => Leave (ret u)) k ->
@@ -713,7 +712,7 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
      host_walk here events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
-      prepared_lookup a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) Linear.empty) \/
+      prepared_lookup a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) St) \/
   (exists events picks out clock answer,
      let final := response_point (actual i) picks own out leave K answer 0 in
      host_walk here events final /\ client_at i final (picks,ends leave K (State M clock) answer) /\
@@ -724,14 +723,14 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
   (exists events out clock continuation frames L,
      let cmd := impossible_call a continuation in let call := at_host i tau own out cmd frames in
      host_walk here events call /\ client_at i call (tau,Running cmd frames (State L clock)) /\
-     NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\ j < clock /\
-     constraint_resume (actual i) a continuation frames L ret K M).
+     NativeKernelLinear.builder_at L a ds limits G fuel_bound St /\ j < clock /\
+     constraint_resume (actual i) a continuation frames L ret K M env places).
 Proof.
   intros * Ow Fit At Early Before Later Last Model Empty Input Away Size Reply Answer.
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Input (running_below _ _ _ _ _ _ _ _ At)) as Back.
   assert (Begin : through_call i entry (table_reply i (turn (actual i))) [] entry).
   { apply keep_course;[constructor|intros [Lost|Lost];discriminate]. }
-  destruct (truth_until_value (actual i) a ds limits G t cb F N (S (S j)) term holds
+  destruct (truth_until_value (actual i) a ds limits G St t cb F N (S (S j)) term holds
     ltac:(lia) Back Model Input Away Size)
     as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current & Same & Raised & Resume)|
       (p & ty & x & w & s & cont & J & L & g & Time & Get & Current & Read & Off & Small &
@@ -755,7 +754,7 @@ Proof.
     + split.
       * intros clock e. refine (passage_join _ [] _ _ [] _ (Raised clock e) _).
         do 5 apply pass_drop. apply builder_unwind.
-      * exists env,places. intros clock cl fields Value.
+      * intros clock cl fields Value.
         refine (passage_join _ [] _ _ [] _ (Resume clock cl) _).
         assert (Changed : fetch (update a cl N) (at_cell a) = Some (VObj C_Builder fields)).
         { destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Model) as [old Found].
@@ -769,7 +768,7 @@ Proof.
   - destruct (client_progress i entry [] (turn (actual i)) tau own h test F N (S (S j))
       (fun _ => builder_value a p ty cont) J (State L g) (Normal (RVal VUnit)) [] Begin At Get)
       as (steps & events & out & _ & _ & Move & _ & Seen).
-    destruct (value_before_table i tau own out cont J L g a p ty ds limits G fuel_bound Linear.empty
+    destruct (value_before_table i tau own out cont J L g a p ty ds limits G fuel_bound St
       x w s Ow Fit Seen Current Read Off Small TypeOf Other Width)
       as [(hist & picks & held & c & prior & es & Walk & Run & Linked & TimeAt & _ & Failure)|
           (hist & picks & held & c & y & R & es & Walk & _ & Linked & Fresh & _ & End & Valid & Key & Normalized & _ & TypeRead & Restore)].
@@ -801,31 +800,48 @@ Proof.
       now rewrite Same.
 Qed.
 
-Definition first_operation i first own a ret K M :=
+Definition remaining_facts a M bound env places :=
+  List.length places <= bound /\
+  exists pc pl ps goal facts Fs P j,
+    env = in_builder pc pl ps goal facts a /\
+    fetch M goal = Some (enc_of_prop P) /\ root goal < a /\
+    NativeKernelTrees.prop_fits P /\ NativeKernelLinearSystem.admitted P /\
+    every NativeKernelTrees.prop_fits Fs /\ every NativeKernelLinearSystem.admitted Fs /\
+    j + List.length places = List.length Fs /\
+    (forall l p Q, nth_error places l = Some p -> nth_error Fs (j+l) = Some Q ->
+      root p < a /\ fetch M p = Some (enc_of_prop Q)).
+
+Definition first_operation_for i first own a ret K M St (P : links -> list place -> Prop) :=
   (exists events picks out L key x w s frames resume,
      let cmd := cache_find a key resume in let call := at_host i picks own out cmd frames in
      host_walk first events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
-      (exists cell, prepared_lookup a key L resume w s x (actual i) frames ret (Automatic a::K) ((a,cell)::M) (Nat.pred fuel_bound) Linear.empty)) \/
+      (exists cell, prepared_lookup a key L resume w s x (actual i) frames ret (Automatic a::K) ((a,cell)::M) (Nat.pred fuel_bound) St)) \/
   (exists events picks out L n frames resume,
     let cmd := impossible_call a resume in let call := at_host i picks own out cmd frames in
     host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n)) /\
-    exists ds limits G cell, NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\
-      NativeKernelLinear.builder_at ((a,cell)::M) a ds limits G fuel_bound Linear.empty /\
-      constraint_resume (actual i) a resume frames L ret (Automatic a::K) ((a,cell)::M)).
+    exists ds limits G cell, NativeKernelLinear.builder_at L a ds limits G fuel_bound St /\
+      NativeKernelLinear.builder_at ((a,cell)::M) a ds limits G fuel_bound St /\
+      builder_links a ((a,cell)::M) 1 0 0 0 2 0 3 0 /\
+      fetch ((a,cell)::M) (cache_field a) = Some (map_value T_values []) /\
+      exists env places, constraint_resume (actual i) a resume frames L ret (Automatic a::K)
+        ((a,cell)::M) env places /\ P env places).
 
-Definition builder_boundary i first own a ret K M :=
+Definition first_operation i first own a ret K M :=
+  exists bound, first_operation_for i first own a ret K M Linear.empty (remaining_facts a M bound).
+
+Definition builder_boundary i first own a ret K M St P :=
   let leave := fun v => Leave (ret (CReturn v)) in let F := Automatic a::K in
   (exists events picks out L d answer,
     let final := response_point (actual i) picks own out leave F answer 0 in
     host_walk first events final /\ client_at i final (picks,ends leave F (State L d) answer) /\ a < d /\
     allocation_exit answer /\ exists cl, L = (a,cl)::M) \/
-  first_operation i first own a ret K M.
+  first_operation_for i first own a ret K M St P.
 
-Lemma boundary_prefix : forall i first steps mid own a ret K M,
-  host_walk first steps mid -> builder_boundary i mid own a ret K M ->
-  builder_boundary i first own a ret K M.
+Lemma boundary_prefix : forall i first steps mid own a ret K M St P,
+  host_walk first steps mid -> builder_boundary i mid own a ret K M St P ->
+  builder_boundary i first own a ret K M St P.
 Proof.
   intros * Before [(events & picks & out & L & d & answer & Walk & Seen)|
       [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen)|
@@ -838,20 +854,20 @@ Proof.
     exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
 Qed.
 
-Lemma proposition_boundary : forall i tau own h K k refute p a M cell n ds limits G Q env places ret,
+Lemma proposition_boundary : forall i tau own h K k refute p a M cell n ds limits G St Q env places ret,
   let N := (a,cell)::M in let F := Automatic a::K in let c := proposition_call refute a p k in
   let first := at_host i tau own h c F in let entry := (tau,Running c F (State N n)) in
   let leave := fun v => Leave (ret (CReturn v)) in
   let next := request_done a env places (fun u => Leave (ret u)) in
   owed i -> fit (environment i) -> client_at i first entry -> a < n ->
-  NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound St ->
   builder_links a N 1 0 0 0 2 0 3 0 ->
   fetch N (cache_field a) = Some (map_value T_values []) ->
   fetch N p = Some (enc_of_prop Q) -> root p < a ->
   NativeKernelTrees.prop_fits Q -> NativeKernelLinearSystem.admitted Q ->
   builder_answer a env places (fun u => Leave (ret u)) k ->
   (refute = true -> places = []) ->
-  builder_boundary i first own a ret K M \/
+  (forall P : links -> list place -> Prop, P env places -> builder_boundary i first own a ret K M St P) \/
   exists events picks out d,
     let call := at_host i picks own out next F in
     host_walk first events call /\ client_at i call (picks,Running next F (State N d)) /\ a < d.
@@ -859,79 +875,83 @@ Proof.
   intros * leave next Ow Fit At Early Builder Links Empty Read Low Size Allowed Answer Last.
   destruct Q as [T x y| | | | | |];try contradiction.
   - destruct T as [w sign| | |];try contradiction.
-    destruct (equation_prefix i tau own h F k refute p a N n ds limits G w sign x y env places ret
+    destruct (equation_prefix i tau own h F k refute p a N n ds limits G St w sign x y env places ret
       Ow Fit At Builder Links Answer Read Low Size Early)
       as [[(events & picks & out & d & result & Exit & Seen0 & Time & Only)|
            (events & picks & out & L & key & t & J & cb & Walk & Seen & Current & Valid & Key & Prepared)]|
           (_ & picks & out & q & f & lhs & d & rhs & j & source & term & t & holds & cb &
            start & Head & Seen & _ & Before & Later & End & Current & _ & Arg & Away & Small & Reply)].
-    + left. left. exists events,picks,out,N,d,result.
+    + left. intros P Keeps. left. exists events,picks,out,N,d,result.
       exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
-    + left. right. left. exists events,picks,out,L,key,t,w,sign,J,cb.
+    + left. intros P Keeps. right. left. exists events,picks,out,L,key,t,w,sign,J,cb.
       split;[exact Walk|]. split;[exact Seen|]. split;[|split;[exact Valid|];split;[exact Key|];now exists cell].
       destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
       now rewrite Same.
     + destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
       destruct (truth_before_table i picks own out F k cb env places ret a N n q f lhs d rhs j source
-        ds limits G term t holds Ow Fit Seen Early Before Later End Current
+        ds limits G St term t holds Ow Fit Seen Early Before Later End Current
         (eq_trans Same Empty) Arg Away Small Reply Answer)
         as [Find|[(history & rho & last & clock & answer & Exit & Seen0 & Time & Only)|
             [(history & last & clock & Walk & Here & Time)|
              (history & last & clock & continuation & frames & L & Walk & Here & Model & _ & Return)]]].
-      * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). right. left.
+      * left. intros P Keeps. refine (boundary_prefix _ _ _ _ _ _ _ _ _ _ P Head _). right. left.
         destruct Find as (fs & rho & last & L & key & x0 & width & sign0 & J & resume & Run & Link & Cache & Typed & Val & Lookup).
         exists fs,rho,last,L,key,x0,width,sign0,J,resume. split;[exact Run|]. split;[exact Link|].
         split;[exact Cache|]. split;[exact Typed|]. split;[exact Val|]. now exists cell.
-      * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). left.
+      * left. intros P Keeps. refine (boundary_prefix _ _ _ _ _ _ _ _ _ _ P Head _). left.
         exists history,rho,last,N,clock,answer.
         exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
       * right. exists (start ++ history),picks,last,clock.
         split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|lia].
-      * left. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
+      * left. intros P Keeps. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
         split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|].
-        exists ds,limits,G,cell. exact (conj Model (conj Builder Return)).
+        exists ds,limits,G,cell. split;[exact Model|]. split;[exact Builder|].
+        split;[exact Links|]. split;[exact Empty|]. exists env,places. exact (conj Return Keeps).
   - destruct (false_leaves (actual i) refute p a M cell n K k env places ret ds limits G fuel_bound
-      Linear.empty Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
+      St Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
     destruct (client_progress i entry [] (turn (actual i)) tau own h c F N n leave F (State L d) answer price
       ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Exit)
       as (steps & events & out & _ & _ & Move & _ & Seen).
-    left. left. exists events,tau,out,L,d,answer. split;[exact Move|].
+    left. intros P Keeps. left. exists events,tau,out,L,d,answer. split;[exact Move|].
     split;[exact Seen|]. split;[lia|exact (conj Only Head)].
 Qed.
 
 (* Successful literal tests consume a fact without accessing a table.
    The same Builder, including its empty cache, is passed to the next fact. *)
-Theorem facts_before_member : forall i own ret K M a pc pl ps goal facts ds limits G Fs P cell,
+Theorem facts_before_member : forall i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound,
   let N := (a,cell)::M in let F := Automatic a::K in let env := in_builder pc pl ps goal facts a in
   let leave := fun u => Leave (ret u) in
   owed i -> fit (environment i) ->
   fetch M goal = Some (enc_of_prop P) -> root goal < a ->
   NativeKernelTrees.prop_fits P -> NativeKernelLinearSystem.admitted P ->
   every NativeKernelTrees.prop_fits Fs -> every NativeKernelLinearSystem.admitted Fs ->
-  NativeKernelLinear.builder_at N a ds limits G fuel_bound Linear.empty ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound St ->
   builder_links a N 1 0 0 0 2 0 3 0 ->
   fetch N (cache_field a) = Some (map_value T_values []) ->
   forall places j tau h k n,
     let cmd := builder_request a goal places k in let first := at_host i tau own h cmd F in
-    j + List.length places = List.length Fs ->
+    List.length places <= bound -> j + List.length places = List.length Fs ->
     (forall l p Q, nth_error places l = Some p -> nth_error Fs (j+l) = Some Q ->
       root p < a /\ fetch M p = Some (enc_of_prop Q)) ->
     a < n -> builder_answer a env places leave k ->
-    client_at i first (tau,Running cmd F (State N n)) -> builder_boundary i first own a ret K M.
+    client_at i first (tau,Running cmd F (State N n)) ->
+    builder_boundary i first own a ret K M St (remaining_facts a M bound).
 Proof.
-  intros i own ret K M a pc pl ps goal facts ds limits G Fs P cell N F env leave Ow Fit Goal Earlier
+  intros i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound N F env leave Ow Fit Goal Earlier
     Fits Admit Sizes Valid Builder Links Empty places.
-  induction places as [|p tail IH];intros j tau h k n cmd first Len Points Old Reply At.
+  induction places as [|p tail IH];intros j tau h k n cmd first Short Len Points Old Reply At.
   all: destruct (builder_choice M a goal Fs P _ j k Goal Earlier Fits Admit Sizes Valid Len Points)
     as (refute & q & Q & Eq & Read & Off & Size & Ok & Which).
   all: assert (Now : fetch ((a,cell)::M) q = Some (enc_of_prop Q))
     by (rewrite NativeCxxLogic.fetch_there by lia;exact Read).
   all: unfold first,cmd in At |- *;rewrite Eq in At |- *.
-  all: destruct (proposition_boundary i tau own h K k refute q a M cell n ds limits G Q env _ ret
+  all: destruct (proposition_boundary i tau own h K k refute q a M cell n ds limits G St Q env _ ret
       Ow Fit At Old Builder Links Empty Now Off Size Ok Reply
       ltac:(destruct Which as [(Equal & _)|(rem & _ & Nope & _)];congruence))
-    as [Done|(events & picks & held & d & Walk & Seen & Time)];[exact Done|].
-  - destruct (system_before_leave (actual i) M d a cell ds limits G fuel_bound Linear.empty ret K Builder)
+    as [Done|(events & picks & held & d & Walk & Seen & Time)];[apply Done;split;[exact Short|];
+      exists pc,pl,ps,goal,facts,Fs,P,j;exact (conj eq_refl (conj Goal (conj Earlier (conj Fits
+        (conj Admit (conj Sizes (conj Valid (conj Len Points))))))))|].
+  - destruct (system_before_leave (actual i) M d a cell ds limits G fuel_bound St ret K Builder)
       as (v & cl & Move & Object).
     set (c := final_value a leave).
     set (entry := (picks,Running c F (State N d))).
@@ -952,6 +972,6 @@ Proof.
       (fun _ => next) F (State N d) (Normal (RVal VUnit)) []
       ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
       as (steps & out & live & _ & _ & Pass & _ & Here).
-    exact (boundary_prefix _ _ _ _ _ _ _ _ _ (walks_together _ _ _ Walk _ _ Pass)
-      (IH (S j) picks live cb d ltac:(cbn [List.length] in Len;lia) LaterPoints Time Reply' Here)).
+    exact (boundary_prefix _ _ _ _ _ _ _ _ _ _ _ (walks_together _ _ _ Walk _ _ Pass)
+      (IH (S j) picks live cb d ltac:(cbn [List.length] in Short;lia) ltac:(cbn [List.length] in Len;lia) LaterPoints Time Reply' Here)).
 Qed.

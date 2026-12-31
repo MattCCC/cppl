@@ -82,16 +82,14 @@ Proof.
   exact (NativeCxxLogic.fetch_root _ _ _ _ Read (running_below _ _ _ _ _ _ _ _ Seen)).
 Qed.
 
-Lemma fresh_cache : forall i init es z s a,
+Lemma cache_after_reads : forall i init es z s a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall front x rest, es = front ++ rest -> runs (initial i init) front x -> runs x rest z ->
-  NativeUnrTableRouting.clock x <= a -> before_dispatch x rest ->
+  runs (initial i init) es z -> reads_from i init a (List.length es) ->
   declaration_path i init es z s a ->
   fetch (memory s) (cache_field a) = Some (map_value T_values []) ->
   cache_access i init (List.length es) (fst (fst z)) s a.
 Proof.
-  intros * Ready Ow Fit Earlier front x rest Parts Run Tail Time First Path Empty.
-  pose proof (routed_join _ _ _ _ _ Run Tail) as Full. rewrite <- Parts in Full.
+  intros * Ready Ow Fit Earlier Full Reads Path Empty.
   assert (Live : In a (map fst (memory s))).
   { unfold fetch in Empty. change (root (cache_field a)) with a in Empty.
     destruct (lookup a (memory s)) as [c|] eqn:Here;[|discriminate].
@@ -105,16 +103,23 @@ Proof.
   - apply Changed. exact (eq_trans Empty (eq_sym Born)).
   - pose proof (put_after_birth _ _ _ Ready Ow Fit Earlier prefix u node tau own h K a addr idx k
       Start Short Call) as New.
-    destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Run Start)
-      as [Same|[(j & mid & more & One & Rest & Eq)|(j & mid & more & One & Rest & Eq)]].
-    + rewrite Same in Time. lia.
-    + assert (Span : runs x (j::more) (u,node)) by (econstructor;eassumption).
-      pose proof (no_prior_table _ _ _ Tail First _ _ Span
-        ltac:(rewrite Eq,Parts,!length_app in Short;lia)) as No.
-      change (calling node = None) in No. congruence.
-    + assert (Span : runs (u,node) (j::more) x) by (econstructor;eassumption).
-      pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Span _ Start
-        ltac:(rewrite Parts,Eq,!length_app;lia)). lia.
+    pose proof (Reads _ _ _ _ _ _ _ _ _ Start Short New Call) as Never. discriminate.
+Qed.
+
+Lemma fresh_cache : forall i init es z s a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall front x rest, es = front ++ rest -> runs (initial i init) front x -> runs x rest z ->
+  NativeUnrTableRouting.clock x <= a -> before_dispatch x rest ->
+  declaration_path i init es z s a ->
+  fetch (memory s) (cache_field a) = Some (map_value T_values []) ->
+  cache_access i init (List.length es) (fst (fst z)) s a.
+Proof.
+  intros * Ready Ow Fit Earlier front x rest Parts Run Tail Time First Path Empty.
+  pose proof (routed_join _ _ _ _ _ Run Tail) as Full. rewrite <- Parts in Full.
+  refine (cache_after_reads _ _ _ _ _ _ Ready Ow Fit Earlier Full _ Path Empty).
+  rewrite Parts,length_app. refine (advance_reads _ _ _ _ _ _ Run
+    (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Run ltac:(rewrite Parts,length_app;lia) Time) _).
+  intros * Start Short Call. rewrite (no_prior_table _ _ _ Tail First _ _ Start Short) in Call. discriminate.
 Qed.
 
 Definition previous_lookup i init (es : list event) z a :=
@@ -176,24 +181,36 @@ Qed.
 From CppL Require Import NativeUnrTableInitialBuilder NativeUnrTableConstraintReturn
   NativeUnrTableBuildConstrain NativeUnrTableBuildEither NativeUnrTableFinishText NativeUnrTableBuildNormalized
   NativeUnrTableRegistrationBound NativeUnrTableExpressionFrame.
-From CppL Require NativeUnrTableBuildLimitRun NativeKernelLinearConstraints.
+From CppL Require NativeUnrTableBuildLimitRun NativeKernelLinearConstraints NativeUnrTableBuildFactCompare.
+From CppL Require Import NativeUnrTableBuildLinks.
 
 (* Rejoin the same caller with the appended constraint, or with the
    original builder if the allocation threw. *)
-Lemma resume_constraint : forall i init es z a size own k K L n ret F M cl ds limits G dest,
+Lemma resume_constraint : forall i init es z a size own k K L n ret F M cl ds limits G St dest bound env places,
+  owed i -> fit (environment i) ->
   calling (snd z) = Some dest ->
-  NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound Linear.empty ->
-  constraint_resume (actual i) a k K L ret (Automatic a::F) ((a,cl)::M) ->
+  NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St ->
+  builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 ->
+  fetch ((a,cl)::M) (cache_field a) = Some (map_value T_values []) ->
+  constraint_resume (actual i) a k K L ret (Automatic a::F) ((a,cl)::M) env places ->
+  remaining_facts a M bound env places ->
   constraint_at i init es z a size own k K L n ->
   (exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::F) ((a,fresh)::M) size allocation_exit) \/
-  exists env p rest fresh,
-    request_at i init es z a own ret F env (p::rest) ((a,fresh)::M) /\
-    NativeKernelLinear.builder_at ((a,fresh)::M) a ds limits G fuel_bound
-      (Linear.constrain Linear.empty (Linear.enone 0) 1).
+  exists p rest fresh pre y suffix tau live tick site,
+    let cmd := request_done a env (p::rest) (fun u => Leave (ret u)) in
+    let point := at_host i tau own live cmd (Automatic a::F) in
+    let next := Linear.constrain St (Linear.enone 0) 1 in
+    places = p::rest /\ List.length rest < bound /\
+    NativeKernelLinear.builder_at ((a,fresh)::M) a ds limits G fuel_bound next /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    size <= List.length pre /\ (reads_from i init a size -> reads_from i init a (List.length pre)) /\
+    snd y = (A.outside false site point,0) /\
+    client_at i point (tau,Running cmd (Automatic a::F) (State ((a,fresh)::M) tick)) /\ a < tick /\
+    first_operation_for i point own a ret F M next (remaining_facts a M (List.length rest)).
 Proof.
-  intros * Call Builder (Same & Raised & env & places & Passed)
-    (prefix & x & post & tau & h & tag & H & old & cs & Cut & Start & Tail & Len & [site On] & At & Read & Early).
+  intros * Ow Fit Call Builder Links Empty (Same & Raised & Passed) Remaining
+    (prefix & x & post & tau & h & tag & H & old & cs & Cut & Start & Tail & Len & Reads & [site On] & At & Read & Early).
   set (d := S (S (S n))). set (f := S (S (S (S (S d))))).
   set (N := (a,cl)::M). set (J := Automatic a::F).
   set (c := S (S f)).
@@ -220,9 +237,9 @@ Proof.
   - set (fresh := Cell (S tag) (around (with_disjunctions H old) (cs ++ [constraint_value [] 1]))).
     assert (Changed : update a fresh N = (a,fresh)::M) by (unfold N;cbn [update];now rewrite Nat.eqb_refl).
     assert (Model : NativeKernelLinear.builder_at ((a,fresh)::M) a ds limits G fuel_bound
-      (Linear.constrain Linear.empty (Linear.enone 0) 1)).
+      (Linear.constrain St (Linear.enone 0) 1)).
     { rewrite <- Changed. rewrite Same in Read.
-      refine (NativeUnrTableBuildLimitRun.limit_cons ds limits G N a fuel_bound Linear.empty
+      refine (NativeUnrTableBuildLimitRun.limit_cons ds limits G N a fuel_bound St
         (with_disjunctions H old) tag cs [] 0 (Linear.enone 0) 1 (S tag) _
         Builder Read NativeKernelLinearConstraints.equiv_none _ _).
       - constructor.
@@ -234,7 +251,7 @@ Proof.
     pose proof (Passed c fresh _ eq_refl) as Pass. fold N in Pass. rewrite Changed in Pass.
     destruct places as [|p rest].
     + left. destruct (system_before_leave (actual i) M (S c) a fresh ds limits G fuel_bound
-        (Linear.constrain Linear.empty (Linear.enone 0) 1) ret F Model) as (v & last & Exit & Object).
+        (Linear.constrain St (Linear.enone 0) 1) ret F Model) as (v & last & Exit & Object).
       set (leave := fun v => Leave (ret (CReturn v))).
       destruct (response_progress i origin [] (turn (actual i)) tau own h k K (update a fresh L) c
         (Normal (accepted VUnit)) leave J (State ((a,last)::M) (S c)) (system_ok v) []
@@ -248,26 +265,174 @@ Proof.
       split;[exact (routed_join _ _ _ _ _ Start Skip)|]. split;[exact Rem|].
       split;[rewrite length_app;lia|]. split;[unfold c,f,d;lia|].
       split;[exists site;exact (unarmed_gap _ _ _ Move _ _ _ On Skip)|exact (conj Seen I)].
-    + right. set (next := request_done a env (p::rest) (fun u => Leave (ret u))).
+    + set (next := request_done a env (p::rest) (fun u => Leave (ret u))).
       destruct (response_progress i origin [] (turn (actual i)) tau own h k K (update a fresh L) c
         (Normal (accepted VUnit)) (fun _ => next) J (State ((a,fresh)::M) (S c)) (Normal (RVal VUnit)) []
         ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Pass)
         as (steps & events & live & _ & _ & Move & _ & Seen).
       destruct (to_next_call _ _ _ Move _ _ _ _ Tail ltac:(exists site;now rewrite On) Call)
         as (y & suffix & Parts & Skip & Rem & There).
-      exists env,p,rest,fresh. split;[|exact Model].
-      exists (prefix ++ events),y,suffix,tau,live,(S c).
-      split;[now rewrite Cut,Parts,app_assoc|].
-      split;[exact (routed_join _ _ _ _ _ Start Skip)|]. split;[exact Rem|].
-      split;[exact There|]. split;[exact Seen|unfold c,f,d;lia].
+      assert (Point : snd y = (A.outside false site (at_host i tau own live next J),0))
+        by exact (unarmed_gap _ _ _ Move _ _ _ On Skip).
+      pose proof (routed_join _ _ _ _ _ Start Skip) as Reach.
+      assert (Whole : es = (prefix ++ events) ++ suffix) by now rewrite Cut,Parts,app_assoc.
+      assert (Time : a < S c) by (unfold c,f,d;lia).
+      destruct Remaining as (Short & pc & pl & ps & goal & facts & Fs & P & j & Env & Goal &
+        Earlier & Fits & Admit & Sizes & Valid & Length & Points).
+      subst env. cbn [List.length] in Short.
+      destruct (fact_tail a M fresh j p rest Fs Length Points) as (Later & Typed).
+      destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+      set (leave := fun u => Leave (ret u)).
+      destruct (builder_turn (actual i) pc pl ps goal facts a rest leave J ((a,fresh)::M) (S c)
+          fields Obj Typed) as (cb & Text & Reply).
+      set (request := builder_request a goal rest cb).
+      destruct (client_progress i (tau,Running next J (State ((a,fresh)::M) (S c))) [] (turn (actual i))
+        tau own live next J ((a,fresh)::M) (S c) (fun _ => request) J
+        (State ((a,fresh)::M) (S c)) (Normal (RVal VUnit)) []
+        ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
+        as (_ & steps' & live' & _ & _ & Turn & _ & Here).
+      set (U := Linear.constrain St (Linear.enone 0) 1).
+      assert (Active : builder_links a ((a,fresh)::M) 1 0 0 0 2 0 3 0).
+      { rewrite <- Changed. rewrite Same in Read.
+        exact (NativeUnrTableBuildFactCompare.compared_links a N tag H old cs (S tag)
+          old (cs ++ [constraint_value [] 1]) _ _ _ _ _ _ _ _ Read Links). }
+      destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Model eq_refl eq_refl eq_refl)
+        as (_ & Cache & _).
+      pose proof (facts_before_member i own ret F M a pc pl ps goal facts ds limits G U Fs P fresh
+        (List.length rest) Ow Fit Goal Earlier Fits Admit Sizes Valid Model Active (eq_trans Cache Empty)
+        rest (S j) tau live' cb (S c) (Nat.le_refl _) ltac:(cbn [List.length] in Length;lia)
+        Later Time Reply Here) as Next.
+      destruct (boundary_prefix _ _ _ _ _ _ _ _ _ _ _ Turn Next)
+        as [(out' & picks & finish & L' & tick & result & Exit & AtEnd & Late & Only & last & Cells)|Op].
+      * left. subst L'. destruct (to_next_call _ _ _ Exit _ _ _ _ Rem There Call)
+          as (mid & after & Split & Walk & Path & Arrived).
+        exists last,((prefix ++ events) ++ out'),mid,after,picks,finish,tick,result.
+        split;[now rewrite Whole,Split,app_assoc|].
+        split;[exact (routed_join _ _ _ _ _ Reach Walk)|]. split;[exact Path|].
+        split;[rewrite !length_app;lia|]. split;[exact Late|].
+        split;[exists site;exact (unarmed_gap _ _ _ Exit _ _ _ Point Walk)|exact (conj AtEnd Only)].
+      * right. exists p,rest,fresh,(prefix ++ events),y,suffix,tau,live,(S c),site.
+        split;[reflexivity|]. split;[exact Short|]. split;[exact Model|]. split;[exact Whole|].
+        split;[exact Reach|]. split;[exact Rem|]. split;[rewrite length_app;lia|]. split.
+        -- intro From. rewrite length_app. refine (client_reads _ _ _ _ _ _ _ _ Start _ Move (Reads From)).
+           exists site. now rewrite On.
+        -- exact (conj Point (conj Seen (conj Time Op))).
 Qed.
+
+(* The only change made by a failed literal comparison is to the
+   constraint vector. Carry both the original caller and the actual
+   reads up to the first value that needs a polynomial. *)
+Definition after_constraint_from i init es z a own ret K M St :=
+  (exists env p rest cl ds limits G,
+     request_at i init es z a own ret K env (p::rest) ((a,cl)::M) /\
+     NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound
+       (Linear.constrain St (Linear.enone 0) 1)) /\
+  exists cs cell ty since,
+    let U := Linear.mkS [] [] [] [] [] cs [] in
+    root ty <> a /\ reads_from i init a since /\
+    (exists size, miss_at i init es z a own ret (Automatic a::K) ((a,cell)::M) size ty
+       (Nat.pred fuel_bound) U since) /\
+    expression_under i init es z a ty (Nat.pred fuel_bound) U
+      (fun who n F L => who = own /\
+       failed_lookup (actual i) n F L ret (Automatic a::K) ((a,cell)::M) /\ value_frame a n F L).
 
 Definition after_constraint i init es z a :=
   resumed_constraint i init es z a /\
-  exists own ret K env p rest M cl ds limits G,
-    request_at i init es z a own ret K env (p::rest) ((a,cl)::M) /\
-    NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound
-      (Linear.constrain Linear.empty (Linear.enone 0) 1).
+  exists own ret K M, after_constraint_from i init es z a own ret K M Linear.empty.
+
+Theorem constraint_loop : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u rho cmd J held mem,
+  let dest := at_host i rho held mem cmd J in
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  declaration_path i init es z (src held mem) a ->
+  forall own ret K M bound size k F L n ds limits G cl env places cs,
+  let St := Linear.mkS [] [] [] [] [] cs [] in
+  reads_from i init a size ->
+  NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St ->
+  builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 ->
+  fetch ((a,cl)::M) (cache_field a) = Some (map_value T_values []) ->
+  constraint_resume (actual i) a k F L ret (Automatic a::K) ((a,cl)::M) env places ->
+  remaining_facts a M bound env places ->
+  constraint_at i init es z a size own k F L n ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  (pending_expression i init es z \/ after_constraint_from i init es z a own ret K M St) \/
+  exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
+    (Automatic a::K) ((a,fresh)::M) size allocation_exit.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Table Path own ret K M bound.
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  induction bound as [bound IH] using lt_wf_ind.
+  intros * Reads Builder Links Empty Resume Remaining Returned.
+  destruct (resume_constraint i init es z a size own k F L n ret K M cl ds limits G St dest
+    bound env places Ow Fit Call Builder Links Empty Resume Remaining Returned)
+    as [Done|(p & rest & fresh & pre & y & post & tau & live & tick & tag & -> & Smaller & Model &
+        Cut & Start & Tail & Len & Through & On & At & Time & Next)].
+  { right. now right. }
+  set (next := request_done a env (p::rest) (fun u => Leave (ret u))).
+  set (point := at_host i tau own live next (Automatic a::K)).
+  assert (Here : on_client y point) by (exists tag;now rewrite On).
+  assert (First : request_at i init es z a own ret K env (p::rest) ((a,fresh)::M)).
+  { exists pre,y,post,tau,live,tick. exact (conj Cut (conj Start (conj Tail (conj Here (conj At Time))))). }
+  set (rows := cs ++ [Linear.finish (Linear.enone 0) 1]).
+  set (U := Linear.mkS [] [] [] [] [] rows []).
+  destruct Next as
+    [(events & picks & out & H & key & t & w & sign & G' & cb & Walk & Back & Cache & Valid & Key & cell & Prepared)|
+     (events & picks & out & H & d & G' & cb & Walk & Back & ds' & limits' & locals & cell & Current &
+       Kept & Links' & Empty' & env' & places' & Resume' & Remaining')].
+  all: destruct (to_next_call _ _ _ Walk _ _ _ _ Tail Here Call)
+    as (pt & suffix & Parts & Skip & Rem & There).
+  all: pose proof (unarmed_gap _ _ _ Walk _ _ _ On Skip) as AtCall.
+  all: pose proof (routed_join _ _ _ _ _ Start Skip) as Begin.
+  all: assert (Whole : es = (pre ++ events) ++ suffix) by now rewrite Cut,Parts,app_assoc.
+  all: assert (Seen : reads_from i init a (List.length (pre ++ events)))
+    by (rewrite length_app;exact (client_reads _ _ _ _ _ _ _ _ Start Here Walk (Through Reads))).
+  - assert (Hit : calling (snd pt) = Some (at_host i picks own out (cache_find a key cb) G'))
+      by (rewrite AtCall;reflexivity).
+    destruct suffix as [|e suffix].
+    + assert (Same : pt = z) by now inversion Rem. rewrite Same in Hit.
+      pose proof (eq_trans (eq_sym Call) Hit) as Equal. unfold dest in Equal. injection Equal as E1 E2 E3 E4 E5. subst rho cmd J held mem.
+      assert (Source : src own out = State H (S key)).
+      { destruct Back as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+      rewrite app_nil_r in Whole. rewrite Same,<- Whole in Begin. rewrite <- Whole in Seen.
+      pose proof (cache_after_reads _ _ _ _ _ _ Ready Ow Fit Earlier Begin Seen Path
+        ltac:(now rewrite Source)) as History.
+      rewrite End in History. left. left. right. exists a. split;[exact History|].
+      right. left. exists key,w,sign,t,cb. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
+    + destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
+        (pre ++ events) pt e suffix picks own out G' cb key w sign t H rho held mem cmd J
+        ret (Automatic a::K) ((a,cell)::M) size (Nat.pred fuel_bound) U
+        Whole Begin Rem Hit Call Back Cache Valid Key ltac:(rewrite length_app;lia) Prepared)
+        as [Done|(ty & Away & Miss)].
+      { rewrite End in Done. now left. }
+      right. destruct (polynomial_result_for _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss)
+        as [(prefix & entry & tail & sigma & h & c & result & Eq & Run & After & Short & Late & Spot & View & Exit & _)|
+            (Continue & _)].
+      * right. exists cell,prefix,entry,tail,sigma,h,c,result.
+        exact (conj Eq (conj Run (conj After (conj Short (conj Late (conj Spot (conj View Exit))))))).
+      * left. right. split;[exists env,p,rest,fresh,ds,limits,G;now split|].
+        exists rows,cell,ty,(List.length (pre ++ events)).
+        split;[exact Away|]. split;[exact Seen|]. split;[now exists size|exact Continue].
+  - assert (Current' : exists ds limits G r St, NativeKernelLinear.builder_at H a ds limits G r St)
+      by (do 5 eexists;exact Current).
+    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
+      (pre ++ events) pt suffix false tag picks own out G' cb H d r b site u rho cmd J held mem
+      Whole Begin AtCall Rem Back End Table Current') as [Done|[Wait|More]].
+    + now left.
+    + right. left. now left.
+    + destruct (IH (List.length rest) Smaller _ cb G' H d ds' limits' locals cell env' places' rows
+        Seen Kept Links' Empty' Resume' Remaining' More)
+        as [Done|[[Wait|[_ Continue]]|(last & prefix & entry & tail & sigma & h & c & result &
+          Eq & Run & After & Short & Return)]].
+      * now left.
+      * right. left. now left.
+      * right. left. right. split;[exists env,p,rest,fresh,ds,limits,G;now split|exact Continue].
+      * right. right. exists last,prefix,entry,tail,sigma,h,c,result.
+        split;[exact Eq|]. split;[exact Run|]. split;[exact After|].
+        split;[rewrite length_app in Short;lia|exact Return].
+Qed.
 
 (* Classify a table reached by this invocation, before resuming the
    suspended execution of the checker. *)
@@ -310,6 +475,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Start Here Time Walk (post & Split & Tail) End Table Path Operation.
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  destruct Operation as [bound Operation].
   destruct Operation as
     [(events & picks & out & L & key & t & w & sign & F & next0 & Move & Back & Cache & Valid & Key & cl & Prepared)|
      (events & picks & out & L & n & F & resume & Move & Back & Model)].
@@ -327,7 +493,7 @@ Proof.
       * left. left. split;[do 9 eexists;exact Miss|]. exists ty.
          split;[exact Away|]. split;[exact Read|]. intro Builder.
          destruct (Next eq_refl eq_refl Away Reads Builder) as [Live|Fail];[now left|right;now exists cl].
-  - destruct Model as (ds1 & lm1 & G1 & cl1 & Current & Builder & Resume).
+  - destruct Model as (ds1 & lm1 & G1 & cl1 & Current & Builder & Links & Empty & env & places & Resume & Remaining).
     pose proof (walks_together _ _ _ Walk _ _ Move) as Both.
     assert (At : on_client x start) by (exists entry;now rewrite Here).
     destruct (to_next_call _ _ _ Both _ _ _ _ Tail At Call) as (pt & rest & Parts & Head & After & AtBegin).
@@ -341,19 +507,26 @@ Proof.
     destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
       (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
       Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
-    right.
-    assert (Progress : (pending_expression i init es z \/ after_constraint i init es z a) \/
+    assert (Progress : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+      (pending_expression i init es z \/ after_constraint i init es z a) \/
       exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
         (Automatic a::K) ((a,cl)::N) (List.length (prefix ++ route ++ events)) allocation_exit).
-    { destruct Next as [Wait|Returned];[left;now left|].
-      destruct (resume_constraint i init es z a _ own resume F L n ret K N cl1 ds1 lm1 G1 dest
-        Call Builder Resume Returned) as [Fail|(env & p & remaining & fresh & Rejoined)];[now right|].
-      left. right. split;[do 6 eexists;exact Returned|].
-      now exists own,ret,K,env,p,remaining,N,fresh,ds1,lm1,G1. }
-    destruct Progress as [Reached|Fail].
-    + left. right. exists (prefix ++ route ++ events),pt,rest,arm,site0,picks,own,out,F,resume,L,n.
+    { destruct Next as [Wait|Returned];[right;left;now left|].
+      assert (Reads : reads_from i init a (List.length (prefix ++ route ++ events))).
+      { rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start At Both
+          (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Start ltac:(rewrite Split,length_app;lia) Time)). }
+      destruct (constraint_loop i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
+        End Table Path own ret K N bound _ resume F L n ds1 lm1 G1 cl1 env places []
+        Reads Builder Links Empty Resume Remaining Returned) as [Done|[[Wait|More]|Exit]].
+      - now left.
+      - right. left. now left.
+      - right. left. right. split;[do 6 eexists;exact Returned|]. now exists own,ret,K,N.
+      - right. now right. }
+    destruct Progress as [Done|[Reached|Fail]].
+    + now left.
+    + right. left. right. exists (prefix ++ route ++ events),pt,rest,arm,site0,picks,own,out,F,resume,L,n.
       exact (conj Cut (conj Begin (conj AtCall (conj After (conj Back (conj Model Reached)))))).
-    + right. right.
+    + right. right. right.
       destruct Fail as (new & pre & x0 & tail & tau & h & tick & answer & Eq & Run & Rest & Less & Last).
       exists new,pre,x0,tail,tau,h,tick,answer. split;[exact Eq|]. split;[exact Run|]. split;[exact Rest|].
       split;[rewrite length_app in Less;lia|exact Last].
@@ -505,9 +678,9 @@ Proof.
     assert (Empty : fetch ((a,cell)::N) (field a F_values_) = Some (map_value NativeUnrTableStored.T_values [])).
     { unfold cell,fetch. cbn [root NativeCxxValue.member at_cell lookup]. now rewrite Nat.eqb_refl. }
     destruct (facts_before_member i held0 ret frames N a context limit ps goal0 facts
-      ds0 lim0 G0 Fs0 P0 cell Ow Fit Goal0 Early Size Ok Sizes All Builder Links Empty
-      places 0 tau0 h0 k0 (S a) Len Found (Nat.lt_succ_diag_r a) Answer Here)
-      as [(events & picks & finish & L & tick & result & Exit & AtEnd & Late & Only & cl & Cells)|Operation].
+      ds0 lim0 G0 Linear.empty Fs0 P0 cell (List.length places) Ow Fit Goal0 Early Size Ok Sizes All Builder Links Empty
+      places 0 tau0 h0 k0 (S a) (Nat.le_refl _) Len Found (Nat.lt_succ_diag_r a) Answer Here)
+      as [(events & picks & finish & L & tick & result & Exit & AtEnd & Late & Only & cl & Cells)|NextOperation].
     { subst held0 frames N L.
       destruct (leaving_system i init pi sigma own h k K M n pc pl goal ds limits G Fs P
         q f sp before rest v t a ret handler ((fs ++ route) ++ events) picks finish cl tick result
@@ -521,6 +694,9 @@ Proof.
       split;[exact Parts|]. split;[exact Skip|]. split;[exact Suffix|]. split;[exact Arrived|].
       split;[exact Last|]. split;[unfold a in Late;lia|exact Result]. }
     right.
+    pose proof (ex_intro (fun bound => first_operation_for i
+      (at_host i tau0 held0 h0 (builder_request a goal0 places k0) (Automatic a::frames)) held0 a ret frames N
+      Linear.empty (remaining_facts a N bound)) (List.length places) NextOperation) as Operation.
     destruct (builder_choice N a goal0 Fs0 P0 places 0 k0 Goal0 Early Size Ok Sizes All Len Found)
       as (refute & argument & Q & Choice & Read & Low & FitsQ & OkQ & Which).
     destruct (to_next_call _ _ _ (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go)
