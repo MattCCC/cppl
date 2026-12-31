@@ -126,4 +126,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.opened_terms
   NativeUnrTableBuilderReturns.insert_return_in_run
   NativeUnrTableBuilderReturns.resumed_insertion
-  NativeUnrTableBuilderReturns.advance_insert.
+  NativeUnrTableBuilderReturns.advance_insert
+  NativeUnrTableBuilderReturns.ranges_unwritten
+  NativeUnrTableBuilderReturns.no_saved_ranges
+  NativeUnrTableBuilderReturns.lift_origin.
