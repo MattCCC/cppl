@@ -2,4 +2,4 @@ throw-computed-spec	clang/src/noexcept_bodies.cpp	return !exception_in_type || c
 throw-computed-call	clang/src/noexcept_bodies.cpp	non_throwing_specification(canonical_specification(function)));	true);	^negative_exceptions$
 noexcept-catch-all-only	clang/src/noexcept_bodies.cpp	    const std::vector<CXCursor> last = children_of(parts.back());	    const std::vector<CXCursor> last{children_of(parts.back()).back()};	^negative_noexcept_bodies$
 noexcept-handlers-scanned	clang/src/noexcept_bodies.cpp	        clang_visitChildren(parts[index], visitor, data);	        static_cast<void>(parts[index]);	^negative_noexcept_bodies$
-special-member-rethrow	clang/src/noexcept_bodies.cpp	if (parts.size() < 2 || throws_again(function, statement)) {	if (parts.size() < 2 || (false && throws_again(function, statement))) {	^negative_noexcept_bodies$
+special-member-rethrow	clang/src/noexcept_bodies.cpp	if (parts.size() < 2 || throws_again(function, statement)) {	if (parts.size() < 2 || (false && throws_again(function, statement))) {	^(negative_noexcept_bodies|negative_destructors)$

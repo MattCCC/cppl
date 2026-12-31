@@ -102,6 +102,10 @@ refuse unsafe_view_reassigned \
     "the unsafe block at" "unsafe_view_reassigned.cpp:15 may change parameter 's' itself, which this body does not track"
 refuse unsafe_operator_argument \
     "the unsafe block at" "unsafe_operator_argument.cpp:21 may change parameter 's' itself, which this body does not track"
+# A `const` reference the block binds to the parameter is one it may write
+# through once the block casts a `const` away.
+refuse unsafe_const_binding_rebound \
+    "the unsafe block at" "unsafe_const_binding_rebound.cpp:14 may change parameter 's' itself, which this body does not track"
 # A place named through a cast, a choice, a range `for`, a binding, a function
 # pointer or a callee with unsafe code is the parameter's storage all the same.
 refuse unsafe_place_routes \

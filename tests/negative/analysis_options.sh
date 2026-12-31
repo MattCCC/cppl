@@ -252,6 +252,9 @@ refuse nested_host "$nested" "$host" -mllvm=@nested.rsp
 refuse nested_other "$nested" "$other" -mllvm=@nested.rsp
 refuse nested_for_host "$nested" "$host" -Xarch_host -mllvm=@nested.rsp
 refuse nested_directory "$nested" "$host" -I@nested.rsp
+# The file is sought for the argument itself, also where the driver reads no
+# configuration file of its own.
+refuse nested_alone "$nested" "$host" --no-default-config -mllvm=@nested.rsp
 refuse nested_configured "$nested" "$host" --config="$run/nested.cfg"
 "$CPPL" ordinary.cpp -mllvm=@nested.rsp -o nested_ordinary
 "$CLANG" ordinary.cpp -mllvm=@nested.rsp -o nested_ordinary.clang

@@ -123,6 +123,11 @@ cat > "$run/overlay.json" <<JSON
 JSON
 refuse_consumed overlay "$opaque" -vfsoverlay "$run/overlay.json" "$run/virtual.cpp"
 refuse_consumed remap "$opaque" -Xclang -remap-file -Xclang "$run/virtual.cpp;$run/actual.cpp" "$run/virtual.cpp"
+# Each is sought for the option itself, also where the driver reads no
+# configuration file of its own.
+refuse_consumed overlay_alone "$opaque" --no-default-config -vfsoverlay "$run/overlay.json" "$run/virtual.cpp"
+refuse_consumed remap_alone "$opaque" --no-default-config -Xclang -remap-file -Xclang \
+    "$run/virtual.cpp;$run/actual.cpp" "$run/virtual.cpp"
 # One a macro puts together names whatever the macros make of it.
 refuse domain_assembled \
     "protecting mathematical domain tokens (SPEC.md CXXTYPE-008): the domain at " \

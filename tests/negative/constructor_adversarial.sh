@@ -395,6 +395,50 @@ struct S final : Base {
 } // namespace
 CPP
 
+# So does a function handed the object as its base: the virtual call it makes
+# on its parameter runs the same override.
+refuse initializer_override_reads_through_argument \
+    "'read_of' is handed the object under construction as its base" \
+    "a virtual call made on that base runs the override of the class constructed, which may read it" <<'CPP'
+namespace {
+
+struct Base {
+    unsigned base = 0u;
+
+    virtual ~Base() = default;
+
+    virtual verified unsigned reading() const
+        ensures (result <= 100u)
+    {
+        return 0u;
+    }
+};
+
+verified unsigned read_of(const Base& object)
+    ensures (result <= 100u)
+{
+    return object.reading();
+}
+
+struct S final : Base {
+    unsigned b;
+    unsigned a;
+
+    verified explicit S(unsigned v)
+        ensures (b <= 100u) : b(read_of(*this)), a(v)
+    {
+    }
+
+    verified unsigned reading() const override
+        ensures (result <= 100u)
+    {
+        return a > 100u ? 100u : a;
+    }
+};
+
+} // namespace
+CPP
+
 # A mem-initializer calls a member function that reads `a` before its
 # initialization.
 refuse initializer_helper_reads \
