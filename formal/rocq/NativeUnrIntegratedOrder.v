@@ -86,6 +86,21 @@ Proof.
   all: exists sigma; econstructor; eassumption.
 Qed.
 
+Local Lemma last_reply : forall y es v, walk point event stepP y es v ->
+  forall i pi d e fs z w, observes i y d -> follows i pi y d (es ++ [e]) fs z w ->
+  B.clock v < B.clock z -> pi (B.clock v) = policy v (B.clock v).
+Proof.
+  intros y es v W. induction W as [y|y a x es v Step W IH];
+    intros i pi d e fs z w Obs Trace Up; cbn [app] in Trace.
+  - inversion Trace as [|? ? ? u ? ? ? ? Move [Next _] Rest
+      |? ? ? u ? ? ? ? ? ? Move _ _ Next _ Answer Rest]; subst; inversion Rest; subst.
+    + rewrite <- (on_time _ _ _ Obs), <- (on_time _ _ _ Next) in Up. lia.
+    + apply Answer. lia.
+  - inversion Trace as [|? ? ? u ? ? ? ? Move [Next _] Rest
+      |? ? ? u ? ? ? ? ? ? Move _ _ Next _ _ Rest]; subst;
+      rewrite Step in Move; injection Move as <-; eapply IH; eassumption.
+Qed.
+
 Definition ordered_call i t := NativeUnrAdequacy.answered t (refuses (environment i)) i.
 
 Section Reached.
@@ -130,6 +145,8 @@ Theorem reschedule : forall i sigma pi es E rho c K own h,
     start G source_octets (symbol i) s /\
     completes G (NativeUnrEveryPlatform.answered j label) s /\
     NativeUnrTarget.path G s es (Within point y) /\
+    (forall e z, stepP y = Some (e,z) -> B.clock y < B.clock z ->
+      label (B.clock y) = policy y (B.clock y)) /\
     forall e z, stepP y = Some (e,z) ->
       NativeUnrTarget.path G s (es ++ [e]) (Within point z).
 Proof.
@@ -162,8 +179,16 @@ Proof.
   destruct (proj2 (proj1 (integrated_refined prior) _ Pub) _ S) as (a & Read & _ & _ & Done).
   change (Some (NativeUnrEveryPlatform.answered j label) = Some a) in Read. injection Read as <-.
   split; [exact Done|]. split; [exact (launch_walk _ _ _ _ _ S Walk)|].
-  intros op u Last. apply (launch_walk _ _ _ _ _ S).
-  clear - Walk Last. induction Walk; cbn [app]; econstructor; eauto using Stay.
+  assert (Extend : forall op u, stepP y = Some (op,u) ->
+    walk point event stepP (initial (prepare prior j) init) (es ++ [op]) u).
+  { intros op u Last. clear - Walk Last. induction Walk; cbn [app]; econstructor; eauto using Stay. }
+  split.
+  - intros op u Last Up.
+    destruct S as [(checker' & a' & r' & l' & _ & _ & Owed & Fits & _ & [_ Along] & Eq') _].
+    cbn [reserve] in Eq'. injection Eq' as <- <- <-.
+    destruct (Along _ _ (Extend _ _ Last)) as (gs' & d' & _ & _ & Trace).
+    exact (last_reply _ _ _ Walk _ _ _ _ _ _ _ (first _ _ Owed Fits) Trace Up).
+  - intros op u Last. exact (launch_walk _ _ _ _ _ S (Extend _ _ Last)).
 Qed.
 (* The command exposed by parameter_units. With a plan, ws contains
    the complete units, including their initialization. Without a plan
@@ -193,7 +218,7 @@ Proof.
   { intros n Hn. unfold t. destruct pick; [reflexivity|].
     destruct (Nat.eqb_spec n (next (client h))); [destruct Hn; congruence|reflexivity]. }
   destruct (reschedule _ _ _ _ _ _ _ _ _ _ Begin Path t tau ltac:(intros; apply Same; right; lia))
-    as (init & label & Start & Done & _ & Step).
+    as (init & label & Start & Done & _ & _ & Step).
   exists t, init, label. cbv zeta.
   split; [exact Same|]. split; [exact Start|]. split; [exact Done|].
   apply Step. unfold tau, c, select, L.in_any_order, NativeUnrOrder.arrangement.
