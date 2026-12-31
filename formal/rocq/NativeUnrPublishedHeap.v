@@ -14,6 +14,10 @@ From CppL Require NativeUnrIntegratedOrder NativeUnrRun NativeUnrMarks NativeUnr
   NativeUnrPublicationReturn NativeUnrSpecialReturn NativeUnrSpecialRecovery NativeUnrSpecialGoals.
 From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAcceptanceStorage
   NativeUnrTableLogic NativeUnrTableTree NativeUnrTableMachine NativeKernelCapabilityMembers.
+From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
+  NativeKernelReachedTokens NativeKernelTokens NativeUnrImportedHistory NativeUnrPublicationHistory
+  NativeUnrTableLibrary NativeUnrSpecialLibrary NativeUnrSpecialStores NativeUnrSpecialEffects
+  NativeUnrSpecialCapability NativeUnrSpecialContext NativeUnrCapabilityMove NativeUnrReturnMoves.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -148,14 +152,18 @@ Qed.
 (* If a cell visible to the caller still held a buffer, the active
    object invariant would put its automatic frame on the empty stack. *)
 Lemma visible_client : forall i E sigma own h r d,
-  NativeUnrBufferDefinitions.checking i -> observes i (running E sigma own h r) d ->
+  observes i (running E sigma own h r) d ->
   view kernel_anatomy own h = client h.
 Proof.
-  intros i E sigma own h r [tau x] Check (_ & Owed & _ & [_ Seen] & Tracked).
+  intros i E sigma own h r [tau x] (_ & Owed & _ & [_ Seen] & Tracked).
   cbn [snd] in Seen, Tracked.
   inversion Seen; subst x. destruct Tracked as (G & Prefix & Accounts & _).
   assert (Clear : forall a cl, In (a,cl) (memory (client h)) -> own a = false).
   { intros a cl Inc. destruct (own a) eqn:Held; [|reflexivity].
+    destruct (NativeUnrBufferDefinitions.split_call i) as [Def|Check].
+    { pose proof (proj1 (Accounts _ Held)) as Object.
+      rewrite (NativeUnrBufferDefinitions.definition_objects _ _ _ Owed Def Prefix) in Object.
+      contradiction. }
     assert (Name : In a (map fst (memory (view kernel_anatomy own h)))).
     { unfold view. cbn [memory]. rewrite map_map. exact (in_map fst _ (a,cl) Inc). }
     destruct (NativeKernelReachedTokens.root_lookup _ _ Name) as [[g v] Read].
@@ -169,25 +177,22 @@ Qed.
 (* No side heap is chosen by this theorem. The prefix ends immediately
    before Return, so the client cells and both allocator counters are
    those of the original execution. *)
-Theorem checked_blocks : forall prior c im s es u t r,
+Theorem returned_blocks : forall prior f s es u t r,
   let G := integrated prior in
-  start G source_octets entry_point s ->
-  observe_arguments G s = Some (Check c im) ->
+  start G source_octets f s ->
   NativeUnrTarget.path G s es u ->
   observe_exit G u = Some (Returned t r) ->
   exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
     NativeUnrTarget.path G s fs (Within point (running E sigma own h r)) /\
     numbered h /\ t = client h.
 Proof.
-  intros prior c im [i sigma pi|y] es u t r G Start Args Run Exit; [|exact (False_rect _ (proj2 Start))].
-  change (Some (NativeUnrEveryPlatform.answered i pi) = Some (Check c im)) in Args.
-  assert (Check : NativeUnrBufferDefinitions.checking (prepare prior i))
-    by (destruct i; first [exact I|discriminate Args]).
-  assert (Symbol : symbol i = entry_point)
-    by (destruct i; first [reflexivity|discriminate Args]).
+  intros prior f [i sigma pi|y] es u t r G Start Run Exit; [|exact (False_rect _ (proj2 Start))].
+  destruct (original prior _ _ Start) as (j & Read & Symbol & _).
+  change (Some (NativeUnrEveryPlatform.answered i pi) = Some j) in Read.
+  injection Read as <-. rewrite symbol_answered in Symbol. subst f.
   pose proof (proj1 Start) as Begin.
   pose proof (launch_paths sorted_buffer (enters prior) (reserve prior) (fixed prior) _ _ _ Run) as Path.
-  apply (proj1 (same_buffer_paths entry_point _ Begin _ _)) in Path.
+  apply (proj1 (same_buffer_paths (symbol i) _ Begin _ _)) in Path.
   assert (End : observe_exit NativeUnrBufferEndpoint.host (reserve prior u) = Some (Returned t r)).
   { change (observe_exit sorted_buffer (reserve prior u) = Some (Returned t r)). now rewrite exits. }
   destruct Begin as (checker & j & tau & rho & _ & _ & _ & _ & _ & Match & Eq).
@@ -201,9 +206,23 @@ Proof.
   destruct (last_store _ _ _ W eq_refl (numbered_none _ _ _ _ _) t r End)
     as (fs & E & picks & own & h & -> & Prefix & Names & Final).
   exists (NativeUnrTarget.Action Control :: fs),E,picks,own,h. split; [reflexivity|]. split.
-  - apply NativeUnrIntegratedOrder.launch_walk; [now rewrite Symbol|exact Prefix].
+  - apply NativeUnrIntegratedOrder.launch_walk; [exact Start|exact Prefix].
   - destruct Match as [_ All]. destruct (All _ _ Prefix) as (gs & d & View & _).
-    exact (conj Names (eq_trans Final (visible_client _ _ _ _ _ _ _ Check View))).
+    exact (conj Names (eq_trans Final (visible_client _ _ _ _ _ _ _ View))).
+Qed.
+
+Theorem checked_blocks : forall prior c im s es u t r,
+  let G := integrated prior in
+  start G source_octets entry_point s ->
+  observe_arguments G s = Some (Check c im) ->
+  NativeUnrTarget.path G s es u ->
+  observe_exit G u = Some (Returned t r) ->
+  exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
+    NativeUnrTarget.path G s fs (Within point (running E sigma own h r)) /\
+    numbered h /\ t = client h.
+Proof.
+  intros prior c im s es u t r G Start _ Run Exit.
+  exact (returned_blocks prior entry_point _ _ _ _ _ Start Run Exit).
 Qed.
 
 (* Recover and unwind against the physical allocator at the last
@@ -253,4 +272,89 @@ Proof.
   split; [reflexivity|]. exists d. split; [reflexivity|]. split; [exact Age|].
   split; [exact Nd|]. split; [|exact Received].
   intros x Lt. rewrite (proj1 (proj2 Age)). exact (NativeUnrSpecialCopy.enlarged_keeps _ _ _ _ More Lt).
+Qed.
+
+Import NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
+  NativeKernelReachedTokens NativeUnrImportedHistory NativeUnrPublicationHistory NativeUnrTableMachine
+  NativeUnrTableLibrary NativeUnrTableLogic NativeUnrTableTree NativeUnrSpecialLibrary NativeUnrSpecialSource
+  NativeUnrSpecialGoals NativeUnrSpecialStores NativeUnrSpecialEffects NativeUnrSpecialContext NativeUnrSpecialCapability
+  NativeUnrCapabilityMove.
+
+(* Both the source and the destination of the move are caller places.
+   Their roots differ, irrespective of how deep the Context is nested. *)
+Lemma different_roots : forall p q, version p = None -> version q = None ->
+  root p <> root q -> untouched (Raw p) (Raw q).
+Proof.
+  intros p q P Q Ne b h v z Put. rewrite assign_is in Put.
+  eapply putting_other; [exact Put|exact P|exact Q|right; left; exact Ne].
+Qed.
+
+Theorem defined_context : forall n past extra x s es u t,
+  let prior := watermark n :: extra in let G := integrated prior in
+  NativeUnrFreshHost.history n past ->
+  start G source_octets define_point s -> observe_arguments G s = Some (Define x) ->
+  NativeUnrTarget.path G s es u -> observe_exit G u = Some (Returned t success) ->
+  extends_well (imported x prior) (Some (Returned t success)) /\
+  NativeUnrFreshHost.history (next t) (exit_context x t ++ incoming (store_before x) extra ++ past) /\
+  exists fs E sigma own h, es = fs ++ [NativeUnrTarget.Action Control] /\
+    NativeUnrTarget.path G s fs (Within point (running E sigma own h success)) /\
+    numbered h /\ t = client h /\ below (next t) (memory t) /\
+    exists d token, let ds := context_definitions x ++ [d] in
+      let v := enc_context ds (Some token) in let p := context_place x in
+      let m := Raw p in let q := at_cell (next t) in let l := Raw q in
+      let z := lent_store h (enc_context [] None) in
+      denoted x d /\ n <= token < next t /\ earlier_than (store_before x) (extra ++ past) token /\
+      fetch (memory t) p = Some v /\ settled_at h m v /\
+      (forall points, NativeUnrReturnMoves.returned_by_name t p v h m v
+        (enc_context [] None) points [] (RClass C_Context)) /\
+      (forall a, twp a kernel_special (call false of_any 45%positive [HMove m]) z
+        (fun ns y r => ns = [] /\ r = Normal (HVal v) /\ leaves m (enc_context [] None) z y) /\
+        twp a kernel_special (call false of_any 46%positive [HLoc l; HMove m]) z
+        (fun ns y r => ns = [] /\ r = Normal (HLoc l) /\
+          exchanged l v m (enc_context [] None) [] z y)) /\
+      (forall a, let kept := fun ns y r => ns = [] /\ aged h y /\ r = Normal (HLoc m) in
+        twp a kernel_special (call false of_any 44%positive [HLoc m; HLoc m]) h kept /\
+        twp a kernel_special (call false of_any 46%positive [HLoc m; HMove m]) h kept) /\
+      forall a k K depth, exists events y r,
+        truns a kernel_special (TRunning (prepare_context m k) K h) events
+          (spelled a (next t) v) (lands k K y r) /\ Forall defined events /\
+        rested h y /\ memory (blocks y) = memory (blocks h) /\
+        NativeCxxMachine.copy a v depth t = Some
+          match r with Normal w => Returned (client y) w | Thrown e => Raised (client y) e end /\
+        match r with Normal w => w = v /\ blocks y = blocks h | Thrown e => caused a events e end.
+Proof.
+  intros n past extra x s es u t prior G History Start Args Run Exit.
+  destruct (define_storage n past extra x s es u _ t History Start Args Run Exit eq_refl)
+    as (Frame & Result & Advanced & Success).
+  destruct (Success eq_refl) as (d & token & D & Read & Fresh & Earlier).
+  destruct (returned_blocks prior define_point _ _ _ _ _ Start Run Exit)
+    as (fs & E & sigma & own & h & Eq & Before & Names & State).
+  destruct (original prior _ _ Start) as (i & I & _ & Claimed & _).
+  change (observe_arguments G s = Some i) in I. rewrite Args in I. injection I as <-.
+  destruct Frame as (_ & Le & Same).
+  assert (Low : below (next t) (memory t)).
+  { eapply below_objects; [exact (proj1 Claimed)| |].
+    - exact (NativeKernelTokens.frame_objects (bring_in (store_before x) prior) t Same).
+    - exact (Nat.le_trans _ _ _ (proj1 (includes_tokens (store_before x) prior)) Le). }
+  split; [exact Result|]. split; [exact Advanced|]. exists fs,E,sigma,own,h.
+  split; [exact Eq|]. split; [exact Before|]. split; [exact Names|].
+  split; [exact State|]. split; [exact Low|]. exists d,token.
+  intros ds v p m q l z.
+  assert (Source : settled_at h m v).
+  { split; [change (fetch (memory (client h)) p = Some v); now rewrite <- State|repeat split]. }
+  split; [exact D|]. split; [exact Fresh|]. split; [exact Earlier|].
+  split; [exact Read|]. split; [exact Source|].
+  split; [intro points; exact (NativeUnrReturnMoves.context_return t p h m points ds _ Read Source)|].
+  split.
+  - intro a. subst t. pose proof (Nat.lt_neq _ _ (fetch_root _ _ _ _ Read Low)) as Apart.
+    assert (Old : settled_at z m v).
+    { split; [|repeat split]. unfold m,z,p. cbn [spot_fetch lent_store with_loan client memory].
+      rewrite fetch_there by exact Apart. exact Read. }
+    assert (New : settled_at z l (enc_context [] None))
+      by exact (raw_cell z (next (client h)) 0 (enc_context [] None)
+        (loan_there (client h) (enc_context [] None))).
+    eapply context_moves; [exact New|exact Old| |exact Names].
+    split; apply different_roots; try reflexivity; [exact (not_eq_sym Apart)|exact Apart].
+  - split; [intro a; exact (context_self a h m ds _ Source)|].
+    rewrite State. intros a k K depth. exact (context_copied a h m ds _ k K depth Source Names).
 Qed.

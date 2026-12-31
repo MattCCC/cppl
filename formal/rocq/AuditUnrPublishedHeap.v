@@ -6,5 +6,8 @@ Print Assumptions NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.carried
   NativeUnrPublishedHeap.last_store
   NativeUnrPublishedHeap.visible_client
+  NativeUnrPublishedHeap.returned_blocks
   NativeUnrPublishedHeap.checked_blocks
-  NativeUnrPublishedHeap.publication_heap.
+  NativeUnrPublishedHeap.publication_heap
+  NativeUnrPublishedHeap.different_roots
+  NativeUnrPublishedHeap.defined_context.
