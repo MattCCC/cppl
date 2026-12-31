@@ -94,8 +94,9 @@ done
 # function holds by reference gets a new value by routes each charged where it
 # is established: the effect of another unit's contract on a member of the
 # implicit object and on a reference parameter, charged at the call, and a loop,
-# whose head value the return is charged and the invariant shows (TRUST.md
-# TCB-OBJ-009). The refused twins are in tests/negative/cross_feature.sh.
+# which is charged it where it is entered and where an iteration goes on to the
+# next, so its head holds it (LOOP-008, TRUST.md TCB-OBJ-009). The refused twins
+# are in tests/negative/cross_feature.sh.
 "$CPPL" -std=c++20 -c effects.cpp -o effects.o --cppl-emit-interface=effects.cppli --cppl-trust-report \
     > effects.report
 reports effects.report '^Function contracts proven: +2$' '^Unresolved obligations: +0$'

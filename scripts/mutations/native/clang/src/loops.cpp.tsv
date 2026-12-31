@@ -7,7 +7,6 @@ range-for-invariant-before-variable	clang/src/loops.cpp	named_declarations(initi
 range-for-generated-measure	clang/src/loops.cpp	measures.push_back(range_measure(*header.range, frame.head));	(void)frame;	^e2e_range_for$
 do-loop-exit-decided	clang/src/loops.cpp	    if (!frame.condition_last) {	    if (true) {	^negative_termination$
 destructor-loop-decision-outer	clang/src/loops.cpp	deciding.outer = header.exit;	deciding.outer = nullptr;	^negative_destructors$
-loop-head-counted-valid	clang/src/loops.cpp	"the loop at " + describe_location(header.statement) + ", which may change it");	"the loop at " + describe_location(header.statement) + ", which may change it"); valid_versions.insert(frame.head[index].version);	^negative_cross_feature$
 nested-effect-do-carried	clang/src/loops.cpp	                next.operands.push_back(carried_value(state, index, frame.statement));	                next.operands.push_back(carried_value(locals, index, frame.statement));	^e2e_nested_effects$
 loop-variable-decided	clang/src/loops.cpp	    } else if (header.range == nullptr && clang_Cursor_isNull(header.variable) == 0) {	    } else if (false) {	^e2e_loop_variables$
 loop-variable-writes	clang/src/loops.cpp	        mark_writes(header.variable, locals, written);	        static_cast<void>(written);	^e2e_loop_variables$

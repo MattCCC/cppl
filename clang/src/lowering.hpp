@@ -145,14 +145,16 @@ struct BodyLowering {
     // The versions whose refinement validity is established (SPEC.md
     // REFINE-060, CLASS-010): the version a place entered the body with, which
     // the caller established, one a write established while being charged the
-    // place's refinement, one a call left after the caller was charged it, and
-    // one an aliasing write left in a place whose previous version was valid,
-    // the write having been charged that place's refinement too. Any other
-    // version -- left by an unsafe block, a loop head, a write this lowering
-    // could not charge -- is absent, so its validity is never derived: a
-    // normal return is charged the refinement of such a version, and of no
-    // other (REFINE-061, REFINE-062). Absence is the default, so a version
-    // established by a route not listed here fails closed.
+    // place's refinement, one a call left after the caller was charged it, the
+    // one a place a loop may write has at the loop's head, which entering the
+    // loop and each iteration are charged (LOOP-008), and one an aliasing
+    // write left in a place whose previous version was valid, the write having
+    // been charged that place's refinement too. Any other version -- left by
+    // an unsafe block or a write this lowering could not charge -- is absent,
+    // so its validity is never derived: a normal return is charged the
+    // refinement of such a version, and of no other (REFINE-061, REFINE-062).
+    // Absence is the default, so a version established by a route not listed
+    // here fails closed.
     std::unordered_set<std::uint32_t> valid_versions = {};
 
     // Dereference places formed while lowering the statement in hand, awaiting

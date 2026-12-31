@@ -3,8 +3,8 @@
 // value, each shown valid where it is: the effect of another unit's contract,
 // which the caller is charged, on a member of the implicit object and on a
 // reference parameter; and a loop whose every write is charged, where the
-// value leaving the loop is the one at its head, which nothing established, so
-// the return is charged it and the invariant shows it (TRUST.md TCB-OBJ-009).
+// value leaving the loop is the one at its head, which entering the loop and
+// each iteration were charged (SPEC.md LOOP-008, TRUST.md TCB-OBJ-009).
 // The refused twins are in tests/negative/cross_feature.sh.
 #include "effects.hpp"
 

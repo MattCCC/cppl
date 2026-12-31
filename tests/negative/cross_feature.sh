@@ -14,10 +14,10 @@
 # The rest try each route by which a refined place a function holds by
 # reference could be left counted valid without a charge, where TRUST.md
 # TCB-OBJ-009 says it is not: another unit's contract writing a refined member
-# through a plain `unsigned&`, an unsafe block inside a loop, one before a
-# `break` and one before a `return` inside a loop, and a `push_back` through a
-# reference argument that may reach the object. Each could leave a value
-# outside the refinement, and each is charged it where it is shown here.
+# through a plain `unsigned&`, an unsafe block before a loop, one inside it, one
+# before a `break` and one before a `return` inside a loop, and a `push_back`
+# through a reference argument that may reach the object. Each could leave a
+# value outside the refinement, and each is charged it where it is shown here.
 set -euo pipefail
 
 CPPL="$1"
@@ -94,6 +94,10 @@ case_run charged imported_unrefined_effect 15:9 Small --cppl-import-interface=ef
 # leaving a loop is the one at its head, which an unsafe write inside it owes
 # the refinement where the path goes on to another iteration.
 case_run charged loop_unsafe_refined_member 16:9 Small
+# SPEC: CLASS-010, UNSAFE-005, LOOP-008, REFINE-061 -- an unsafe write before
+# the loop owes it where the loop is entered: a loop that runs no iteration
+# returns with what the block wrote.
+case_run charged loop_entry_refined_member 20:9 Small
 # SPEC: LOOP-001, REFINE-061 -- a `break` leaves with what the block wrote.
 case_run charged loop_break_refined_member 28:6 Small
 # SPEC: REFINE-061 -- and so does a `return` inside the loop.
