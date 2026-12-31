@@ -12,7 +12,8 @@ From CppL Require NativeUnrTarget NativeUnrMachine NativeUnrRealize
   NativeUnrHost NativeUnrAnswering NativeUnrBufferMachine NativeUnrBufferHost NativeUnrBufferEndpoint
   NativeUnrIntegrated NativeUnrIntegratedOrder.
 From CppL Require NativeUnrProgram NativeUnrIntegratedParameters NativeUnrDeferredOrders
-  NativeUnrEveryPlatform NativeUnrBufferSource NativeKernelImmediateExpression.
+  NativeUnrEveryPlatform NativeUnrBufferSource NativeKernelImmediateExpression
+  NativeUnrCallCoverage NativeCxxTyping.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -128,12 +129,25 @@ Definition last_unit E f e t :=
        (eval kernel_names kernel_global kernel_layout E kernel_tables
          (kernel E) (scope_of f) [] e)) (NativeCxxUnits.ByValue t).
 
-(* The explicit units can move, allocate, throw, or fail before the
-   default is reached. The comparison uses the numbered callee itself. *)
-Theorem omitted : forall i f args e tail,
-  kernel_function i = Some f -> 2 <= List.length (fn_params f) ->
-  modes_for (param_kinds kernel_tables) i args = None ->
-  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
+(* Completion inspects the arity, never the explicit values.  A single
+   delivery therefore suffices even if a unit moves or throws. *)
+Local Lemma transfer : forall f E call xs rs w,
+  List.length xs = List.length rs ->
+  (forall k : list rv -> exec rv, complete kernel_names kernel_global kernel_layout E kernel_tables
+    call (scope_of f) f xs k = k (xs ++ [w])) ->
+  forall k : list rv -> exec rv, complete kernel_names kernel_global kernel_layout E kernel_tables
+    call (scope_of f) f rs k = k (rs ++ [w]).
+Proof.
+  intros f E call xs rs w. unfold complete. generalize (fn_defaults f).
+  revert xs. induction rs as [|r rs IH]; intros [|x xs] ds Len All k; try discriminate Len.
+  - exact (All k).
+  - destruct ds as [|d ds].
+    + exact (All (fun _ => k ((r::rs) ++ [w]))).
+    + destruct d; exact (IH xs ds (Nat.succ_inj _ _ Len)
+        (fun h => All (fun vs => h (tl vs))) (fun vs => k (r::vs))).
+Qed.
+
+Definition insertion i f (args : list expr) e (tail : list (option expr)) :=
   tail = [] /\ exists p t v, nth_error (fn_params f) (List.length args) = Some p /\
     resolved kernel_names (scope_of f) (par_type p) = Some t /\
     (forall code still, L.act (T.machine_unit kernel_layout code
@@ -144,26 +158,40 @@ Theorem omitted : forall i f args e tail,
       let u := last_unit E f e t in
       exists full, arranged rv (us ++ [u]) (front ++ u :: back) full /\
         forall d s, full (kernel E i) d s = run (kernel E i) d s.
+
+Local Lemma delivered : forall i f (args : list expr) e tail xs,
+  kernel_function i = Some f -> 2 <= List.length (fn_params f) ->
+  List.length xs = List.length args -> default_delivery f xs e tail ->
+  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
+  insertion i f args e tail.
 Proof.
-  intros * Found Enough Mode Missing.
-  destruct (default_at _ _ _ _ _ Found Enough Mode Missing)
-    as (-> & p & t & w & v & Param & Ty & Read & Span & Conv).
-  destruct (silent_initialization _ _ _ _ Read Span Conv) as (Machine & Eval & Init & Pure).
-  split; [reflexivity|]. exists p,t,v. split; [exact Param|]. split; [exact Ty|].
+  intros * Found Enough Len (-> & p & t & w & v & Param & Ty & Done & Machine & Eval & Install) Missing.
+  rewrite Len in Param. split; [reflexivity|]. exists p,t,v. split; [exact Param|]. split; [exact Ty|].
   split; [intros; apply Machine|].
-  intros E us order run Len Plan front back Eq u.
+  intros E us order run Length Plan front back Eq u.
   destruct (insert u (RVal v) (Eval E (kernel E) (scope_of f) []) _ _ _ Plan _ _ Eq)
     as (full & More & Same).
   exists full. split; [exact More|]. intros d s. rewrite Same.
-  apply (arranged_lengths _ _ _ _ Plan). intros rs y Size. rewrite Len in Size.
+  apply (arranged_lengths _ _ _ _ Plan). intros rs y Size. rewrite Length in Size.
   assert (Last : skipn (List.length rs) (fn_defaults f) = [Some e]) by now rewrite Size.
   apply (enter_with_default i f rs e (RVal v) (RVal w) Found Enough Last).
-  - intros B call h. exact (proj2 (completes_last f rs e w Last Read B call rv
-      (fun xs => NativeUnrLibrary.done (RVal VUnit)) h)).
+  - intros B call. apply (transfer f B call xs rs (RVal w)); [now rewrite Len|].
+    intro h. exact (proj2 (Done B call rv (fun _ => NativeUnrLibrary.done (RVal VUnit)) h)).
   - intros B env k depth z. eapply (bind_last f p); [|now rewrite Size].
     intros C ls h fuel x. symmetry.
-    exact (proj2 (default_installed f p t w v Ty Span Init Pure C rv None [] ls
-      (fun _ => NativeUnrLibrary.done (RVal VUnit)) h fuel x)).
+    exact (proj2 (Install C rv None [] ls (fun _ => NativeUnrLibrary.done (RVal VUnit)) h fuel x)).
+Qed.
+
+Theorem omitted : forall i f args e tail,
+  kernel_function i = Some f -> 2 <= List.length (fn_params f) ->
+  modes_for (param_kinds kernel_tables) i args = None ->
+  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
+  insertion i f args e tail.
+Proof.
+  intros * Found Enough Mode Missing.
+  pose proof (repeat_length (RVal VUnit) (List.length args)) as Len.
+  eapply delivered; [exact Found|exact Enough|exact Len| |exact Missing].
+  eapply remaining_default; [exact Found|exact Enough|exact Mode|exact Len|now rewrite Len].
 Qed.
 
 (* When an identifier is lambda self the argument list shrinks. The
@@ -180,15 +208,18 @@ Definition enough_explicit (row : site) :=
 Local Lemma competing : forall method i es ls f e ds,
   In (i,es) (sites method) -> table_lookup i kernel_functions = Some f ->
   skipn (List.length (source_args ls es)) (fn_defaults f) = Some e :: ds ->
-  2 <= List.length (source_args ls es).
+  2 <= List.length (source_args ls es) /\ method = member f.
 Proof.
   intros * Site Found Missing.
-  assert (All : forallb enough_explicit (sites method) = true)
+  assert (All : forallb (fun row => enough_explicit row && shape method row) (sites method) = true)
     by (destruct method; vm_compute; reflexivity).
   pose proof (proj1 (forallb_forall _ _) All _ Site) as Here.
+  apply andb_true_iff in Here as [Here Form].
   unfold enough_explicit in Here. cbn [fst snd] in Here. rewrite Found in Here.
   pose proof (proj1 (forallb_forall _ _) Here _ (NativeUnrParameterOrder.possible_args ls es)) as Good.
-  cbv beta in Good. rewrite Missing in Good. now apply Nat.leb_le.
+  cbv beta in Good. rewrite Missing in Good. split; [now apply Nat.leb_le|].
+  unfold shape in Form. cbn [fst snd] in Form. rewrite Found in Form.
+  apply andb_true_iff in Form as [Form _]. now apply Bool.eqb_true_iff.
 Qed.
 
 Import NativeUnrTarget NativeUnrMachine NativeUnrRealize NativeKernelSourceDispatch
@@ -200,23 +231,13 @@ Module O := NativeUnrDeferredOrders.
 Module I := NativeKernelImmediateExpression.
 Local Abbreviation launch a sigma pi := (Calling point a sigma pi).
 
-(* Keep the original continuation and allocator for each explicit order.
-   Before, between or after its units the initialized default can be
-   inserted without changing which event or refusal is observed. *)
-Theorem reached_omission : forall method sc ls i es f p e tail,
-  In (i,es) (sites method) ->
-  table_lookup i kernel_functions = Some f ->
-  let args := source_args ls es in
-  modes_for (param_kinds kernel_tables) i args = None ->
-  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
-  nth_error (fn_params f) (List.length args) = Some p ->
-  is_reference (par_type p) = false ->
+Definition positions method sc ls i es f e p (tail : list (option expr)) modes ms :=
   method = false /\ tail = [] /\ exists ty,
     resolved kernel_names (scope_of f) (par_type p) = Some ty /\
-    let vs := A.roles sc ls es in let asks := L.interfere vs in
+    let vs := A.group method sc ls i es modes in let asks := L.interfere vs in
     forall prior a sigma pi events E rho K own h c this ret,
     let k := A.dispatch method sc ls i es c this in
-    let cmd := A.entry method sc ls i es c this None ret in
+    let cmd := A.entry method sc ls i es c this modes ret in
     start (integrated prior) source_octets (symbol a) (launch a sigma pi) ->
     NativeUnrTarget.path (integrated prior) (launch a sigma pi) events
       (Within point (E,(rho,PRunning cmd K own h))) ->
@@ -238,29 +259,33 @@ Theorem reached_omission : forall method sc ls i es f p e tail,
           kernel_tables kernel_marks d env ls ->
         let B := choosing_as F in let call := kernel B i in
         let us := I.actual_operands B sc env es in
-        let ws := prepared (value_unit B kernel_layout) (O.plan f args) us in
+        let ws := prepared (value_unit B kernel_layout) ms us in
         let y := NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h in
         let z := if asks then State (memory y) (S (next y)) else y in
         let u := last_unit B f e ty in
         exists order run, arranged rv ws order run /\
-          argument_units B kernel_layout None us call d y = run call d z /\
-          reaches F kernel_enter kernel_open (run call d z) (A.entry method sc ls i es c this None) y /\
+          argument_units B kernel_layout modes us call d y = run call d z /\
+          reaches F kernel_enter kernel_open (run call d z) (A.entry method sc ls i es c this modes) y /\
           forall front back, order = front ++ back ->
             exists full, arranged rv (ws ++ [u]) (front ++ u :: back) full /\
               full call d z = run call d z.
+
+Local Lemma all_positions : forall method sc ls i es f p e tail modes ms xs,
+  let args := source_args ls es in
+  kernel_function i = Some f -> 2 <= List.length args ->
+  method = NativeUnrParameterOrder.member f ->
+  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
+  nth_error (fn_params f) (List.length args) = Some p ->
+  List.length xs = List.length args -> default_delivery f xs e tail ->
+  A.scheduled method sc ls i es modes ms ->
+  positions method sc ls i es f e p tail modes ms.
 Proof.
-  intros method sc ls i es f p e tail Site Look args Mode Missing Param Value.
-  pose proof (competing _ _ _ _ _ _ _ Site Look Missing) as Many.
-  pose proof (A.parameter_orders method sc ls i es) as All.
-  cbv zeta in All. fold args in All. rewrite Mode in All.
-  destruct (All Site Many) as (g & At & Form & Case).
-  rewrite Look in At. injection At as <-.
-  destruct Case as [Refs|[Found Schedule]].
-  { rewrite (Refs _ (nth_error_In _ _ Param)) in Value. discriminate. }
+  intros method sc ls i es f p e tail modes ms xs args Found Many Form Missing Param Length Ready Schedule.
+  cbv beta delta [positions].
   assert (Enough : 2 <= List.length (fn_params f)).
   { apply (Nat.le_trans _ (List.length args)); [exact Many|].
     apply Nat.lt_le_incl, nth_error_Some. rewrite Param. discriminate. }
-  destruct (omitted _ _ _ _ _ Found Enough Mode Missing) as (-> & q & ty & v & At & Ty & _ & Insert).
+  destruct (delivered _ _ _ _ _ _ Found Enough Length Ready Missing) as (-> & q & ty & v & At & Ty & _ & Insert).
   rewrite Param in At. injection At as <-.
   assert (Direct : method = false).
   { rewrite Form. unfold NativeUnrParameterOrder.member.
@@ -282,4 +307,76 @@ Proof.
     rewrite (A.names _ _ _ _ Link). reflexivity. }
   intros front back Eq. destruct (Insert B ws order run Len Plan front back Eq) as (full & More & Same).
   exists full. split; [exact More|]. rewrite Run. exact (Same d z).
+Qed.
+
+(* Keep the original continuation and allocator for each explicit order.
+   Before, between or after its units the initialized default can be
+   inserted without changing which event or refusal is observed. *)
+Theorem reached_omission : forall method sc ls i es f p e tail,
+  In (i,es) (sites method) ->
+  table_lookup i kernel_functions = Some f ->
+  let args := source_args ls es in
+  modes_for (param_kinds kernel_tables) i args = None ->
+  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
+  nth_error (fn_params f) (List.length args) = Some p ->
+  is_reference (par_type p) = false ->
+  positions method sc ls i es f e p tail None (O.plan f args).
+Proof.
+  intros method sc ls i es f p e tail Site Look args Mode Missing Param Value.
+  destruct (competing _ _ _ _ _ _ _ Site Look Missing) as [Many _].
+  pose proof (A.parameter_orders method sc ls i es) as All.
+  cbv zeta in All. fold args in All. rewrite Mode in All.
+  destruct (All Site Many) as (g & At & Form & Case).
+  rewrite Look in At. injection At as <-.
+  destruct Case as [Refs|[Found Schedule]].
+  { rewrite (Refs _ (nth_error_In _ _ Param)) in Value. discriminate. }
+  assert (Enough : 2 <= List.length (fn_params f)).
+  { apply (Nat.le_trans _ (List.length args)); [exact Many|].
+    apply Nat.lt_le_incl, nth_error_Some. rewrite Param. discriminate. }
+  pose proof (repeat_length (RVal VUnit) (List.length args)) as Len.
+  eapply all_positions; [exact Found|exact Many|exact Form|exact Missing|exact Param|exact Len| |exact Schedule].
+  eapply remaining_default; [exact Found|exact Enough|exact Mode|exact Len|now rewrite Len].
+Qed.
+
+(* The call survey supplies either a concrete silent default or a
+   declaration which no completed execution reaches.  This includes
+   an explicit plan, e.g. a computed shift amount and an omitted cutoff. *)
+Module X := NativeUnrCallCoverage.
+
+Theorem captured_omission : forall j body head es method i sc ls f e tail p,
+  In (j,body) kernel_functions ->
+  In (ECall head es) (X.text body) ->
+  X.number head = Some (method,i) -> table_lookup i kernel_functions = Some f ->
+  let args := source_args ls es in
+  skipn (List.length args) (fn_defaults f) = Some e :: tail ->
+  nth_error (fn_params f) (List.length args) = Some p ->
+  is_reference (par_type p) = false ->
+  let modes := modes_for (param_kinds kernel_tables) i args in
+  let ms := match modes with Some plan => plan | None => O.plan f args end in
+  if List.length args <? 2 then List.length (fn_params f) < 2 \/ X.unavailable f args
+  else (forall rs, List.length rs = List.length args -> X.rejected_span f (List.length es) rs e tail) \/
+       positions method sc ls i es f e p tail modes ms.
+Proof.
+  intros * Fn Site Head Look args Missing Param Value modes ms.
+  destruct (X.captured_orders _ _ _ _ _ _ sc ls Fn Site Head) as (g & At & All).
+  rewrite Look in At. injection At as <-. fold args modes in All.
+  destruct (List.length args <? 2) eqn:Small; [exact All|].
+  destruct All as [Defaults Schedule]. apply Nat.ltb_ge in Small.
+  assert (Here : In (ECall head es) (X.syntax body)).
+  { unfold X.syntax, X.body, X.outside. unfold X.text, NativeCxxTyping.function_expressions in Site.
+    repeat rewrite in_app_iff in Site. repeat rewrite in_app_iff. tauto. }
+  assert (Many : 2 <= List.length es).
+  { eapply Nat.le_trans; [exact Small|]. unfold args,source_args.
+    pose proof (filter_length (fun e => negb (T.drops_self ls e)) es) as Len.
+    rewrite <- Len. apply Nat.le_add_r. }
+  destruct (X.scanned _ _ _ _ _ _ Fn Here Head Many) as [Scanned _].
+  pose proof (proj2 (competing _ _ _ _ _ _ _ Scanned Look Missing)) as Form.
+  pose proof (repeat_length (RVal VUnit) (List.length args)) as Len.
+  destruct (Defaults _ Len e tail ltac:(now rewrite Len)) as [Found [Ready|Bad]].
+  - right. eapply all_positions;
+      [exact Found|exact Small|exact Form|exact Missing|exact Param|exact Len|exact Ready|].
+    unfold ms. destruct modes; [exact Schedule|].
+    destruct Schedule as [_ [Refs|[_ Later]]]; [|exact Later].
+    rewrite (Refs _ (nth_error_In _ _ Param)) in Value. discriminate.
+  - left. intros rs Size. unfold X.rejected_span in *. now rewrite Size, <- Len.
 Qed.

@@ -5,6 +5,10 @@ Print Assumptions NativeUnrDefaultOrders.last_result
   NativeUnrDefaultOrders.direct
   NativeUnrDefaultOrders.bind_last
   NativeUnrDefaultOrders.enter_with_default
+  NativeUnrDefaultOrders.transfer
+  NativeUnrDefaultOrders.delivered
   NativeUnrDefaultOrders.omitted
   NativeUnrDefaultOrders.competing
-  NativeUnrDefaultOrders.reached_omission.
+  NativeUnrDefaultOrders.all_positions
+  NativeUnrDefaultOrders.reached_omission
+  NativeUnrDefaultOrders.captured_omission.
