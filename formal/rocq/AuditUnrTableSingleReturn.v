@@ -29,4 +29,6 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.registered_type
   NativeUnrTableSingleReturn.kept_index
   NativeUnrTableSingleReturn.registered_layout
-  NativeUnrTableSingleReturn.registered_in_run.
+  NativeUnrTableSingleReturn.registered_in_run
+  NativeUnrTableSingleReturn.single_return_place
+  NativeUnrTableSingleReturn.opened_expression_consumed.

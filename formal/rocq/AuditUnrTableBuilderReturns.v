@@ -122,4 +122,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.guarded_key_lookup
   NativeUnrTableBuilderReturns.tree_written
   NativeUnrTableBuilderReturns.recursive_factor
-  NativeUnrTableBuilderReturns.recursive_expression.
+  NativeUnrTableBuilderReturns.recursive_expression
+  NativeUnrTableBuilderReturns.opened_terms
+  NativeUnrTableBuilderReturns.insert_return_in_run
+  NativeUnrTableBuilderReturns.resumed_insertion.

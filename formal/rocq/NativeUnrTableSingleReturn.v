@@ -74,6 +74,46 @@ Proof.
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
+Lemma single_return_place : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall prefix data site e rest z dest tau own h K k L f idx ix,
+  let c := S (S f) in let M := (f,Cell 0 (enc_expression [] 0)) :: L in
+  let cmd := single_call f idx k in let first := at_host i tau own h cmd K in
+  let x := (data,(A.outside false site first,0)) in
+  let reply := single_result i L f ix in
+  List.length prefix < n -> runs (initial i init) prefix x ->
+  runs x (e::rest) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> fetch M idx = Some (V_index ix) -> fits_index ix ->
+  fetch M (terms f) = Some (map_value T_terms []) ->
+  exists events y suffix out saved,
+    let target := (tau, ends (fun _ => k) K (fst reply) (snd reply)) in
+    let back := response_point (actual i) tau own saved (fun _ => k) K (snd reply) 0 in
+    e::rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
+    snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+    client_at i back target /\
+    (forall slot, addresses (fst data) (terms f) = Some slot -> NativeUnrTableRegionUpdate.ordinary_update (fst data) out slot) /\
+    (exists slot tag t version,
+       addresses (fst data) (terms f) = Some slot /\
+       table_in (memory (space (fst (fst y)))) slot tag t /\
+       map_at T_terms (rows t) version (fst reply) (terms f)) /\
+    exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Size Empty.
+  assert (Reply : coefficient_result (actual i) (State M c) f ix 1 = reply).
+  { unfold reply,single_result,coefficient_result. cbn [next memory]. fold c.
+    change [Row (i_key T_terms) (i_value T_terms)] with [Row (RInt (KU 32)) (RInt (KI 128))].
+    destruct (serve (actual i) c 0 [Row (RInt (KU 32)) (RInt (KI 128))]); [reflexivity|].
+    unfold M. now rewrite NativeUnrTableTree.update_cons_eq. }
+  destruct (coefficient_post_at i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
+    tau own h K (fun _ => k) M c f idx (RVal (V_wide 1)) 1 ix Lt Run Path End Source Index Size
+    (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (or_introl eq_refl)
+    ltac:(unfold NativeKernelObjects.fits_wide;lia))
+    as (events & y & suffix & out & saved & Cut & Head & Tail & Back & Save & At & Changed & Store & Found).
+  rewrite Reply in Back,At,Store,Found.
+  exists events,y,suffix,out,saved. exact (conj Cut (conj Head (conj Tail
+    (conj Back (conj Save (conj At (conj Changed (conj Store Found)))))))).
+Qed.
+
 Lemma single_return_at : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall prefix data site e rest z dest tau own h K k L f idx ix,
@@ -98,20 +138,9 @@ Lemma single_return_at : forall i init n,
        map_at T_terms (rows t) version (fst reply) (terms f)) /\
     exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Size Empty.
-  assert (Reply : coefficient_result (actual i) (State M c) f ix 1 = reply).
-  { unfold reply,single_result,coefficient_result. cbn [next memory]. fold c.
-    change [Row (i_key T_terms) (i_value T_terms)] with [Row (RInt (KU 32)) (RInt (KI 128))].
-    destruct (serve (actual i) c 0 [Row (RInt (KU 32)) (RInt (KI 128))]); [reflexivity|].
-    unfold M. now rewrite NativeUnrTableTree.update_cons_eq. }
-  destruct (coefficient_post_at i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
-    tau own h K (fun _ => k) M c f (at_cell idx) (RVal (V_wide 1)) 1 ix Lt Run Path End Source Index Size
-    (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (or_introl eq_refl)
-    ltac:(unfold NativeKernelObjects.fits_wide;lia))
-    as (events & y & suffix & out & saved & Cut & Head & Tail & Back & Save & At & Changed & Store & Found).
-  rewrite Reply in Back,At,Store,Found.
-  exists events,y,suffix,out,saved. exact (conj Cut (conj Head (conj Tail
-    (conj Back (conj Save (conj At (conj Changed (conj Store Found)))))))).
+  intros * Ready Ow Fit Earlier Prior. intros *.
+  exact (single_return_place i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest
+    tau own h K k L f (at_cell idx) ix).
 Qed.
 
 Lemma single_return : forall i init n,
@@ -431,16 +460,17 @@ Proof.
       destruct e;try exact Empty;try discriminate Safe;now apply begin_outgoing.
 Qed.
 
-Lemma expression_consumed : forall i tau own h K k r site es z last,
-  let c := Begin (enc_expression [] 0) k in
+Lemma opened_expression_consumed : forall i tau own h K k r site es z last val p clear,
+  let c := Begin val k in
   let first := at_host i tau own h c K in
   let y := (r,(A.outside false site first,0)) in
   runs y es z -> without_gives first es last ->
-  effects es = [] -> at_table last = true -> outgoing (fst (fst z)) = None.
+  effects es = [] -> es <> [] ->
+  NativeUnrTableStorage.expression (at_cell (next (client h))) val = Some (p,clear) ->
+  outgoing (fst (fst z)) = None.
 Proof.
-  intros * Tail Path Quiet Here.
-  destruct es as [|e es].
-  { inversion Path;subst. discriminate Here. }
+  intros * Tail Path Quiet MoreCells Source.
+  destruct es as [|e es];[contradiction|].
   inversion Path as [|? j mid fs ? No Rest];subst j fs.
   destruct (transfers_excluded _ _ _ No) as [_ Head].
   inversion Tail as [|? j [t w] fs ? Step More];subst j fs.
@@ -452,13 +482,26 @@ Proof.
   rewrite Pick,Idle in Step.
   destruct (P.stepP _) as [[ev v]|] eqn:One;[|discriminate].
   injection Step as Ev Data State. subst ev t v.
-  assert (Event : e = BeginCell (enc_expression [] 0)).
+  assert (Event : e = BeginCell val).
   { unfold non_table_step in Head. cbn [at_table] in Head.
     injection Head as <- _. reflexivity. }
   subst e. refine (no_detach _ _ _ Rest _ site _ More Quiet (or_introl eq_refl) _).
-  change (outgoing (begin_cell R (next (client h)) (enc_expression [] 0)) = None).
-  unfold begin_cell. change (outgoing (take_tree R (terms (next (client h))) true) = None).
-  unfold take_tree. destruct (outgoing R) eqn:Clear;[reflexivity|exact Clear].
+  change (outgoing (begin_cell R (next (client h)) val) = None).
+  unfold begin_cell. rewrite Source.
+  unfold take_tree. destruct (outgoing R) eqn:Clear;[reflexivity|destruct clear;exact Clear].
+Qed.
+
+Lemma expression_consumed : forall i tau own h K k r site es z last,
+  let c := Begin (enc_expression [] 0) k in
+  let first := at_host i tau own h c K in
+  let y := (r,(A.outside false site first,0)) in
+  runs y es z -> without_gives first es last ->
+  effects es = [] -> at_table last = true -> outgoing (fst (fst z)) = None.
+Proof.
+  intros * Tail Path Quiet Here.
+  refine (opened_expression_consumed i tau own h K k r site es z last (enc_expression [] 0)
+    (terms (next (client h))) true Tail Path Quiet _ eq_refl).
+  intros ->. inversion Path;subst. discriminate Here.
 Qed.
 
 Lemma recorded_parts : forall (mode : path_mode) i tau own h c K M n mid J U d cmd F L f xs ys,
