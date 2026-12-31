@@ -12,7 +12,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrFreshHost NativeUnrIntegrated.
 From CppL Require NativeUnrIntegratedOrder NativeUnrRun NativeUnrMarks NativeUnrBufferActive NativeUnrBufferStack
   NativeUnrPublicationReturn NativeUnrSpecialReturn NativeUnrSpecialRecovery NativeUnrSpecialGoals.
-From CppL Require NativeUnrBoxProjection.
+From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes.
 From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAcceptanceStorage
   NativeUnrTableLogic NativeUnrTableTree NativeUnrTableMachine NativeKernelCapabilityMembers.
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
@@ -255,17 +255,19 @@ Theorem caller_exit : forall prior f s es u o,
       NativeUnrTarget.path G s fs (Within point (leaving E sigma own h r)) /\
       numbered h /\ t = client h /\ NativeCxxLogic.below (next t) (memory t) /\
       (forall a cl, In (a,cl) (memory t) -> own a = false) /\
+      NativeUnrInputBoxes.inputs i h /\
       match r with Normal _ => True | Thrown ex => caused (environment i) fs ex end.
 Proof.
   intros prior f s es u o G Start Run Exit.
-  destruct (original prior _ _ Start) as (j & _ & Sym & _).
+  destruct (original prior _ _ Start) as (j & Begin & Sym & Rep & _).
   assert (Pub : f = entry_point \/ f = define_point)
     by (rewrite <- Sym; destruct j; first [left; reflexivity|right; reflexivity]).
   destruct (proj2 (proj1 (integrated_refined prior) f Pub) _ Start)
     as (i & Read & _ & _ & _ & All).
   destruct (All _ _ Run) as [_ Tail].
   change (observe_exit (integrated prior) u = Some o) in Exit. rewrite Exit in Tail.
-  destruct Tail as [_ Post]. exists i. split; [exact Read|]. split; [exact Post|].
+  destruct Tail as [_ Post]. rewrite Read in Begin. injection Begin as <-.
+  exists i. split; [exact Read|]. split; [exact Post|].
   assert (Ends : exists t r, o = observed t r).
   { destruct o as [t v|t ex| |].
     - exists t,(Normal v). reflexivity.
@@ -277,7 +279,9 @@ Proof.
     as (fs & E & sigma & own & h & Eq & Before & Names & State & Low & Clear).
   exists t,r. split; [reflexivity|]. exists fs,E,sigma,own,h.
   split; [exact Eq|]. split; [exact Before|]. split; [exact Names|].
-  split; [exact State|]. split; [exact Low|]. split; [exact Clear|].
+  split; [exact State|]. split; [exact Low|]. split; [exact Clear|]. split.
+  { apply NativeUnrInputBoxes.from_image; [exact Names|exact Rep|].
+    destruct i,r; try exact I; rewrite <- State; exact (proj1 (proj2 (proj2 Post))). }
   destruct r as [v|ex]; [exact I|].
   destruct (proj1 Post) as (op & part & ds & Request & Refused).
   exists op,part,ds. split; [|exact Refused].

@@ -20,3 +20,17 @@ Print Assumptions NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.publication_heap
   NativeUnrPublishedHeap.different_roots
   NativeUnrPublishedHeap.defined_context.
+From CppL Require NativeUnrInputBoxes.
+Print Assumptions NativeUnrInputBoxes.direct
+  NativeUnrInputBoxes.many
+  NativeUnrInputBoxes.vector
+  NativeUnrInputBoxes.label
+  NativeUnrInputBoxes.record_fields
+  NativeUnrInputBoxes.variant
+  NativeUnrInputBoxes.optional
+  NativeUnrInputBoxes.proposition_input
+  NativeUnrInputBoxes.certificate_input
+  NativeUnrInputBoxes.facts
+  NativeUnrInputBoxes.evidence_input
+  NativeUnrInputBoxes.reads
+  NativeUnrInputBoxes.from_image.

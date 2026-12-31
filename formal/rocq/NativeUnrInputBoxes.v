@@ -1,0 +1,219 @@
+(* Materialize the recursive inputs to check, including the objects
+   inspected before the gap walk.  Every vector and field extends the
+   same block store in member order. *)
+From Stdlib Require Import List ZArith Bool Arith Lia.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeCxxLogic NativeCxxHeapLogic NativeKernelProgram NativeKernelObjects NativeKernelEncoding
+  NativeKernelOpenObjects NativeUnrBufferMachine NativeUnrTableMachine NativeUnrTableLogic NativeUnrTableNames
+  NativeUnrSpecialGoals NativeUnrSpecialValues NativeUnrSpecialStores NativeUnrSpecialCopy
+  NativeUnrSpecialContext NativeUnrSpecialAcceptanceStorage.
+From CppL Require Import NativeCxxRepresentation NativeKernelRepresentation NativeObligations
+  NativeKernelOpenCoverage NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSoundness.
+From CppL Require NativeUnrMachine NativeUnrSpecialBoxAccess NativeUnrBoxProjection NativeUnrTarget
+  NativeKernelObjectMatch NativeKernelLentPlaces.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+
+Local Abbreviation backed v := (plain_tables v /\ represents v (fun _ => True)).
+Local Lemma direct : forall v, inline v -> backed v.
+Proof. intros v H. exact (conj (proj1 H) (inline_represents _ _ H I)). Qed.
+
+Local Lemma many : forall xs, Forall (fun v => backed v) xs ->
+  plain_elements xs /\
+  forall h, exists n t ys, enlarged n h t /\ forall points,
+    elements (NativeUnrSpecialValues.lies points (memory (blocks t))) xs ys (seq (next (blocks h)) n).
+Proof.
+  intros xs Parts. induction Parts as [|x xs [P S] F [Plain IH]].
+  - split; [exact I|]. intro h. exists 0,h,[]. split; [apply enlarged_refl; reflexivity|].
+    intro. constructor.
+  - split; [exact (conj P Plain)|]. intro h.
+    destruct (S h) as (n & s & y & More & _ & Head).
+    destruct (IH s) as (m & t & ys & After & Rest).
+    exists (n+m), t, (y::ys). split; [eapply enlarged_trans; eassumption|].
+    intro points. rewrite seq_app, <- (proj1 More). constructor; [|exact (Rest points)].
+    eapply lies_frame; [|exact (Head points)].
+    intros a InA. apply (enlarged_keeps m s t a After). apply in_seq in InA. rewrite (proj1 More). lia.
+Qed.
+
+Local Lemma vector : forall t xs, Forall (fun v => backed v) xs -> backed (VVec t xs).
+Proof.
+  intros t xs F. destruct (many _ F) as [P All]. split; [exact P|].
+  intro h. destruct (All h) as (n & u & ys & More & Parts).
+  exists n,u,(VVec t ys). split; [exact More|]. split; [exact I|].
+  intro points. exact (LVector _ _ _ _ _ _ (Parts points)).
+Qed.
+
+Local Lemma label : forall R fs ys A,
+  elements R (map snd fs) ys A -> members R fs (combine (map fst fs) ys) A.
+Proof.
+  intros R fs. induction fs as [|[f x] fs IH]; intros ys A Rel;
+    cbn [map snd] in Rel; inversion Rel; subst; constructor; [assumption|now apply IH].
+Qed.
+
+Local Lemma record_fields : forall c fs, c <> C_Box -> c <> C_Acceptance -> c <> C_Context ->
+  NoDup (map fst fs) -> Forall (fun v => backed v) (map snd fs) -> backed (VObj c fs).
+Proof.
+  intros c fs NB NA NC D F. destruct (many _ F) as [P All]. split.
+  - change (plain_members fs). clear D F All.
+    induction fs as [|[f x] fs IH]; [exact I|]. exact (conj (proj1 P) (IH (proj2 P))).
+  - intro h. destruct (All h) as (n & t & ys & More & Parts).
+    exists n,t,(VObj c (combine (map fst fs) ys)). split; [exact More|]. split; [exact I|].
+    intro points. pose proof (label _ _ _ _ (Parts points)) as Fields.
+    apply LObject; [exact NB| |exact Fields].
+    split; [now rewrite <- (members_names _ _ _ _ Fields)|split; contradiction].
+Qed.
+
+Local Lemma variant : forall i x, backed x -> backed (VAlt i x).
+Proof.
+  intros i x [P S]. split; [exact P|]. intro h.
+  destruct (S h) as (n & t & y & More & _ & Stored).
+  exists n,t,(VAlt i y). split; [exact More|]. split; [exact I|]. intro. apply LAlternative, Stored.
+Qed.
+
+Local Lemma optional : forall (X : Type) (enc : X -> value) (o : option X),
+  (forall x, is_object (enc x)) -> in_box (fun x => backed (enc x)) o ->
+  backed (match o with Some x => box (enc x) | None => empty_box end).
+Proof.
+  intros X enc [x|] Obj Ready.
+  - destruct Ready as [P S]. split; [exact (conj P I)|]. exact (boxed_represents _ _ (Obj x) S).
+  - split; [exact (conj I I)|exact (NativeUnrSpecialBoxAccess.optional_stored None I)].
+Qed.
+
+Local Lemma proposition_input : forall P, backed (enc_any_prop P).
+Proof.
+  intro P. split.
+  - induction P using any_prop_ind';
+      repeat match goal with o : option any_prop |- _ => destruct o end;
+      cbn [in_box] in *; unfold enc_any_prop at 1; cbn [enc_any_prop_node];
+      repeat first [assumption | exact I |
+        apply (proj1 (NativeUnrSpecialBoxAccess.inline_open_type _)) |
+        apply (proj1 (NativeUnrSpecialBoxAccess.inline_open_term _)) | split].
+  - intro h. destruct (NativeUnrSpecialBoxAccess.represented_open_prop P h)
+      as (n & t & y & More & _ & S).
+    exists n,t,y. exact (conj More (conj I S)).
+Qed.
+
+Local Ltac supply :=
+  lazymatch goal with
+  | |- backed (enc_any_prop _) => apply proposition_input
+  | |- backed (enc_any_type _) => apply direct, NativeUnrSpecialBoxAccess.inline_open_type
+  | |- backed (enc_any_term _) => apply direct, NativeUnrSpecialBoxAccess.inline_open_term
+  | |- backed (VAlt _ _) => apply variant; supply
+  | |- backed (VObj _ _) =>
+      apply record_fields; [discriminate | discriminate | discriminate | distinct_names |];
+      cbn [map snd]; repeat apply Forall_cons; try apply Forall_nil; supply
+  | |- backed (VVec _ (map (enc_row _) _)) =>
+      apply direct, inline_map, Forall_forall; intros; unfold enc_row, VPair; encoded_parts
+  | |- backed (VVec _ (map enc_any_type _)) =>
+      apply direct, inline_map, Forall_forall; intros; apply NativeUnrSpecialBoxAccess.inline_open_type
+  | |- backed (match ?o with Some _ => _ | None => _ end) =>
+      lazymatch type of o with
+      | option any_certificate => apply (optional _ enc_any_certificate o); [intros; exact I|assumption]
+      | option any_prop => apply (optional _ enc_any_prop o); [intros; exact I|];
+          destruct o; [apply proposition_input|exact I]
+      | option any_evid => apply (optional _ enc_any_evid o); [intros; exact I|assumption]
+      end
+  | |- backed (VVec _ (map _ _)) =>
+      apply vector, Forall_map; assumption
+  | |- backed _ => first [assumption | apply direct, inline_plain; exact I]
+  end.
+
+Local Lemma certificate_input : forall k, backed (enc_any_certificate k).
+Proof.
+  induction k using any_certificate_ind';
+    unfold enc_any_certificate; cbn [enc_any_certificate_node]; try unfold VValueless.
+  all: supply.
+Qed.
+
+Local Lemma facts : forall fs : list (any_prop * option any_evid),
+  Forall (fun f => in_box (fun x => backed (enc_any_evid x)) (snd f)) fs ->
+  Forall (fun f => backed (VObj C_ArithmeticFact
+    [(F_proposition, enc_any_prop (fst f)); (F_evidence,
+        match snd f with Some x => box (enc_any_evid x) | None => empty_box end)])) fs.
+Proof. intros fs F. induction F; constructor; [supply|exact IHF]. Qed.
+
+Theorem evidence_input : forall e, backed (enc_any_evid e).
+Proof.
+  induction e using any_evid_ind';
+    try match goal with k : any_certificate, F : Forall _ _ |- _ =>
+      pose proof (certificate_input k); pose proof (facts _ F) end;
+    unfold enc_any_evid; cbn [enc_any_evid_node]; try unfold VValueless.
+  all: supply.
+Qed.
+
+(* A reference argument keeps its root, path and generation. A temporary
+   gets the next client cell. No field projection changes the source. *)
+Definition located s r :=
+  match r with
+  | RVal v => (NativeUnrMachine.born v s, at_cell (next s))
+  | RLoc p | RMove p => (s,p)
+  end.
+
+Definition readable E h r v :=
+  let s := fst (located (client h) r) in let p := snd (located (client h) r) in
+  exists c n t w,
+    lookup (root p) (memory s) = Some c /\ fetch (memory s) p = Some v /\
+    enlarged n h t /\ numbered t /\
+    let cells := seq (next (blocks h)) n in
+    let b := HStore s (autos h) (blocks t) (operation h) (asked h) in
+    stands eq (memory (blocks t)) v w cells /\
+    forall route o, path_get route v = Some (enc_box o) ->
+      exists l A, incl A cells /\
+        NativeUnrSpecialBoxAccess.matching_access E s
+          (fold_left (extend (generation c)) route p) o (pushed w b) l A eq.
+
+Local Lemma reads : forall E h r v, numbered h ->
+  NativeKernelObjectMatch.matches_argument (memory (client h)) r v = true ->
+  backed v -> readable E h r v.
+Proof.
+  intros E h r v Nu Matched [Plain Stores]. apply NativeKernelObjectMatch.exact_argument in Matched.
+  unfold readable. set (s := fst (located (client h) r)). set (p := snd (located (client h) r)).
+  assert (Read : fetch (memory s) p = Some v).
+  { unfold s,p. destruct r; [|exact Matched|exact Matched].
+    cbn [located fst snd NativeUnrMachine.born memory]. injection Matched as ->. eapply fetch_cell. apply lookup_cons_eq. }
+  destruct (lookup (root p) (memory s)) as [c|] eqn:Cell.
+  2: { unfold fetch in Read. rewrite Cell in Read. discriminate Read. }
+  destruct (Stores h) as (n & t & w & More & Rep & Store).
+  exists c,n,t,w. split; [reflexivity|]. split; [exact Read|]. split; [exact More|].
+  split; [exact (numbered_enlarged _ _ _ More Nu)|].
+  split; [exact (lies_stands _ _ _ _ _ (Store eq))|].
+  intros route o Path. set (b := HStore s (autos h) (blocks t) (operation h) (asked h)).
+  destruct (NativeUnrBoxProjection.nested eq (pushed w b) o _ route _ _ _ (newest b)
+    (Store eq) Plain (incl_refl _) (settled_newest _ _) Path)
+    as (l & a & A & Slot & Inc & Stand & _).
+  exists l,A. split; [exact Inc|]. eapply NativeUnrSpecialBoxAccess.dispatch;
+    [|exact Slot|exact Stand].
+  now rewrite (NativeKernelLentPlaces.fetch_extended _ _ _ _ _ Cell Read).
+Qed.
+
+Definition inputs i h :=
+  match i with
+  | NativeUnrTarget.Check c _ =>
+      readable (machine c) h (goal_argument c) (enc_prop (goal c)) /\
+      readable (machine c) h (evidence_argument c) (enc_evid (evidence c))
+  | NativeUnrTarget.CheckGap c _ =>
+      readable (open_machine c) h (open_goal_argument c) (enc_any_prop (open_goal c)) /\
+      readable (open_machine c) h (open_evidence_argument c) (enc_any_evid (open_evidence c))
+  | _ => True
+  end.
+
+Theorem from_image : forall i h, numbered h -> NativeUnrTarget.represented i ->
+  match i with
+  | NativeUnrTarget.Check c im => check_caller c im (client h) = true
+  | NativeUnrTarget.CheckGap c im => open_caller c im (client h) = true
+  | _ => True end -> inputs i h.
+Proof.
+  intros [c im|x|c im|x] h Nu Represented Image; [|exact I| |exact I].
+  - destruct (caller_supplied c im (proj1 Represented)) as (_ & _ & _ & _ & _ & _ & Goal & Proof & _).
+    apply lies_representable, prop_fits' in Goal.
+    apply lies_representable, evidence_fits in Proof.
+    unfold check_caller, check_slots in Image. rewrite !andb_true_iff in Image.
+    destruct Image as [[_ [[[_ G] K] _]] _].
+    split.
+    + apply reads; [exact Nu|exact G|]. rewrite <- (proj2 (prop_is_open _ Goal)). apply proposition_input.
+    + apply reads; [exact Nu|exact K|]. rewrite <- (proj2 (evid_is_open _ Proof)). apply evidence_input.
+  - unfold open_caller, open_slots in Image. rewrite !andb_true_iff in Image.
+    destruct Image as [[_ [[[_ G] K] _]] _]. split;
+      apply reads; [exact Nu|exact G|apply proposition_input|exact Nu|exact K|apply evidence_input].
+Qed.
