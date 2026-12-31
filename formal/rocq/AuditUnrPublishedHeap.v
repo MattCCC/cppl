@@ -1,4 +1,9 @@
-From CppL Require NativeUnrPublishedHeap.
+From CppL Require NativeUnrBoxProjection NativeUnrPublishedHeap.
+Print Assumptions NativeUnrBoxProjection.field
+  NativeUnrBoxProjection.element
+  NativeUnrBoxProjection.table_entry
+  NativeUnrBoxProjection.nested
+  NativeUnrBoxProjection.after_conversion.
 Print Assumptions NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.retirement
   NativeUnrPublishedHeap.member_back

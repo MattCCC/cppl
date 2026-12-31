@@ -12,6 +12,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrFreshHost NativeUnrIntegrated.
 From CppL Require NativeUnrIntegratedOrder NativeUnrRun NativeUnrMarks NativeUnrBufferActive NativeUnrBufferStack
   NativeUnrPublicationReturn NativeUnrSpecialReturn NativeUnrSpecialRecovery NativeUnrSpecialGoals.
+From CppL Require NativeUnrBoxProjection.
 From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAcceptanceStorage
   NativeUnrTableLogic NativeUnrTableTree NativeUnrTableMachine NativeKernelCapabilityMembers.
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
@@ -344,6 +345,7 @@ Theorem publication_heap : forall prior c im s es u t result v,
           NativeUnrTableTree.aged init d /\ numbered d /\
           (forall a, a < next (blocks h) ->
             lookup a (memory (blocks d)) = lookup a (memory (blocks h))) /\
+          NativeUnrBoxProjection.returned_boxes (machine c) h n P p r d /\
           NativeUnrPublicationReturn.forwarded (machine c) h n P p r d).
 Proof.
   intros prior c im s es u t result v G Start Args Run Exit Verdict.
@@ -360,8 +362,10 @@ Proof.
   intros w init k K. eapply NativeUnrTableLogic.reach_mono; [exact (After k K)|].
   intros ns y (-> & d & -> & Age & Nd & Received).
   split; [reflexivity|]. exists d. split; [reflexivity|]. split; [exact Age|].
-  split; [exact Nd|]. split; [|exact Received].
-  intros x Lt. rewrite (proj1 (proj2 Age)). exact (NativeUnrSpecialCopy.enlarged_keeps _ _ _ _ More Lt).
+  split; [exact Nd|]. split.
+  - intros x Lt. rewrite (proj1 (proj2 Age)). exact (NativeUnrSpecialCopy.enlarged_keeps _ _ _ _ More Lt).
+  - split; [|exact Received].
+    exact (NativeUnrBoxProjection.after_conversion _ _ _ _ _ _ _ _ Built (proj1 (proj2 Age))).
 Qed.
 
 Import NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
