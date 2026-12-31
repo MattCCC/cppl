@@ -99,4 +99,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.recursive_operand_in_run
   NativeUnrTableBuilderReturns.recursive_dividend_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
+  NativeUnrTableBuilderReturns.polynomial_dispatch
   NativeUnrTableBuilderReturns.table_with_expression.

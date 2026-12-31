@@ -159,7 +159,7 @@ Proof.
   exact (conj Whole (conj Before (conj Tail (conj EndAt (conj Keep (conj New Free)))))).
 Qed.
 
-Definition registered_bound i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -178,7 +178,7 @@ Definition registered_bound i init es z a own M n F w s poly j g rows term ty f 
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
-      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows /\
     T = (clock,x) :: (idx,y) :: (b,h) :: memory (frame_at a V c true) /\
     NativeKernelLinearMembers.moved a L V /\
@@ -188,19 +188,19 @@ Definition registered_bound i init es z a own M n F w s poly j g rows term ty f 
     fetch T (at_cell clock) = Some (enc_of_term u) /\
     bound_started i init es z rho own next J T tick ix (S d) rows.
 
-Lemma register_bound_in_run : forall i init es z a,
+Lemma register_bound_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem cmd stack, calling (snd z) = Some (at_host i rho held mem cmd stack) ->
   forall own M n F w s poly j g rows term ty f key d tail c,
   value_frame a n F M -> a < d ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  recorded_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   pending_expression i init es z \/ registration_failure i init es z a own n F M \/
-  registered_bound i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Frame Low
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End. intros * Frame Low
     (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & Launch & _)
     (fs & cf & P & b & ds & limits & G & St & ts & idx & xs & test & ok & bad & result & yes & no & Q & clock &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
@@ -277,24 +277,24 @@ From CppL Require NativeUnrTableVariableSelect NativeUnrTableRegistrationClient.
 From CppL Require Import NativeUnrTableBuildLimitText NativeUnrTableRegistrationConstrain.
 Import BodySteps.
 
-Definition factor_resumed i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
-    factor_index i init es z a own U n F w s poly j g rows term ty f key d tail c.
+    factor_index prefix_rows i init es z a own U n F w s poly j g rows term ty f key d tail c.
 
-Lemma rejoin_factor : forall i init es z,
+Lemma rejoin_factor : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall a own M n F w s poly j g rows term ty f key d tail c tau N b ix,
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   save_input a d key M w s -> a < d -> root ty <> a ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   fits_index ix -> S (S c) <= b ->
   live_index_at ix i init es k K c N b ->
   routed_term i init es z tau own (k (as_index ix)) K N b (S d) rows ->
-  factor_resumed i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * Input Low Apart OK Poly
+  intros prefix_rows. intros * Ready Ow Fit Earlier. intros * Input Low Apart OK Poly
     (pre & data & site & sigma & h & suffix & fs & cf & Cut & Start & Rem & At & Terms & Pos & Nonempty &
      Mono & Ty & ds & limits & G & St & ts & Model & Paid & Room & Gather)
     Index Time Live Past.
@@ -317,7 +317,8 @@ Proof.
   pose proof (proj2 (proj1 (proj2 (translation_accounts _ _ _ _ r)) _ _ _ _ _ _
     (Steps r (le_n r)) (proj1 Paid))) as Growth.
   pose proof (cache_after 0 0 St B Room Growth) as Room'.
-  destruct (NativeKernelLinearValueModel.gathered_next _ _ _ _ _ _ _ _ (proj1 accounted_empty)
+  destruct (NativeKernelLinearValueModel.gathered_next _ _ _ _
+              (NativeUnrTableFreshTerms.constraints_only prefix_rows) _ _ _ (proj1 accounted_empty)
     (proj2 (proj2 (proj2 Poly))) _ _ _ _ _ _ _ _ Gather Pos (ex_intro _ r Steps) Index
     (NativeKernelLinearSteps.centered_wide _ _ _ OK (NativeKernelLinearSteps.residue_wide _ _ _ OK Small)))
     as [Absent Next].
@@ -400,17 +401,17 @@ Qed.
 Definition selection_required w s (poly : Normalize.poly) j :=
   w <> 0 \/ exists fs cf, nth_error (fst poly) j = Some (fs,cf) /\ branch w s fs <> Direct.
 
-Lemma resume_unbounded : forall i init es z,
+Lemma resume_unbounded : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest a own M n F w s poly j g rows term ty f key d tail c,
   calling (snd z) = Some dest -> save_input a d key M w s -> a < d -> root ty <> a ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  registered_bound i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  selection_required w s poly j \/ factor_resumed i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  selection_required w s poly j \/ factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Input Low Away OK Poly Entry
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Input Low Away OK Poly Entry
     (fs & cf & b & ds & limits & G & St & ts & idx & cv & result & yes & no & clock & T & tau & tick & V & x & y & h &
      Pos & Nonempty & Before & Later & Old & Fresh & Active & Fits & Missing & Builder & Paid & Room & Gather &
      Layout & Move & Level & Model & Bound & Index & Term & pre & data & post & out & live &
@@ -485,6 +486,6 @@ Proof.
     (Retain q _ ltac:(change (d <> a);lia) ltac:(change (d < c);lia) Arg)
     (Have _ _ Index) Fits Typed Nonempty Size Good DirectCase End ltac:(now exists before,D,after,out,saved))
     as (N & time & Elapsed & Live & Done).
-  exact (rejoin_factor i init es z Ready Ow Fit Earlier a own M n F 0 true poly j g rows term ty f key d
+  exact (rejoin_factor prefix_rows i init es z Ready Ow Fit Earlier a own M n F 0 true poly j g rows term ty f key d
     tail c tau N time ix Input Low Away OK Poly Entry Fits Elapsed Live Done).
 Qed.

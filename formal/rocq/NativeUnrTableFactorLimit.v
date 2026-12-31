@@ -530,22 +530,22 @@ Definition selection_stop i init es z a own n F M w s (poly : Normalize.poly) j 
   ((exists fs cf, nth_error (fst poly) j = Some (fs,cf) /\ branch w s fs <> Direct) \/
     bound_failure i init es z a own n F M).
 
-Lemma resume_registered : forall i init es z,
+Lemma resume_registered : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem cmd stack a own M n F w s poly j g rows term ty f key d tail c,
   let dest := at_host i rho held mem cmd stack in
   calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s -> a < d -> root ty <> a ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  registered_bound i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   selection_stop i init es z a own n F M w s poly j \/
-  factor_resumed i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away OK Poly Entry Registered.
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away OK Poly Entry Registered.
   destruct w as [|w].
-  { right. destruct (resume_unbounded i init es z Ready Ow Fit Earlier Prior dest a own M n F 0 s poly
+  { right. destruct (resume_unbounded prefix_rows i init es z Ready Ow Fit Earlier Prior dest a own M n F 0 s poly
       j g rows term ty f key d tail c End Input Low Away OK Poly Entry Registered) as [Need|Found];[left|now right].
     split;[exact Need|left]. destruct Need as [Bad|Need];[contradiction|exact Need]. }
   destruct Registered as
@@ -673,7 +673,7 @@ Proof.
     Old Fresh Active Fuel ltac:(lia) Before InR ltac:(discriminate) ReturnedTerm ReturnedArg ReturnedIx
     Fits ReturnedTy Nonempty Size Good DirectCase End ltac:(now exists before,D,after0,out,saved))
     as (V' & time & Elapsed & Live & Done).
-  exact (rejoin_factor i init es z Ready Ow Fit Earlier a own M n F (S w) s poly j g rows term ty f key d
+  exact (rejoin_factor prefix_rows i init es z Ready Ow Fit Earlier a own M n F (S w) s poly j g rows term ty f key d
     tail c tau V' time ix Input Low Away OK Poly Entry Fits Elapsed Live Done).
 Qed.
 

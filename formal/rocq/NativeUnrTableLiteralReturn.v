@@ -102,20 +102,20 @@ Definition literal_written i init es z a pre (entry : NativeUnrTableRouting.poin
     past_result i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
       (Automatic d :: F) (State N clock) (NativeUnrTableCombination.sum_reply result).
 
-Lemma literal_write : forall i init es z a,
+Lemma literal_write : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest pre entry fs y post site tau own h K key d k s back num,
   let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
   calling (snd z) = Some dest -> es = (pre ++ fs) ++ post ->
   runs (initial i init) pre entry -> runs entry fs y -> runs y post z ->
-  literal_frame i a tau own h K key d k ->
+  literal_frame prefix_rows i a tau own h K key d k ->
   saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd ->
   locate (fst (fst entry)) first = Some s -> body (AtSite s first) fs (AtClient site back) ->
   snd y = (A.outside false site back,num) -> fst (fst y) = save (fst (fst entry)) site ->
   literal_written i init es z a pre entry fs y post site tau own h K key d k.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Cut Beg Head Tail
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Cut Beg Head Tail
     (term & ty & n & f & F & L & c & x & Stack & Resume & At & Empty & _)
     (a' & addr & idx & cb & w & sign & v & seq & x' & ds & limits & G & budget & st & limit &
      Eq & Access & Source & Builder & Room & Bound & Valid & Key) Found Text Back Save.
@@ -200,12 +200,12 @@ Proof.
       ret (Automatic d :: F) 0 [] x r).
 Qed.
 
-Definition after_literal i init es z a :=
+Definition after_literal prefix_rows i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     calling (snd entry) = Some first /\ literal_birth i init prefix entry tau own h cmd K d /\
-    literal_frame i a tau own h K key d k /\
+    literal_frame prefix_rows i a tau own h K key d k /\
     ((prior_tree i init prefix d /\ previous_write i init prefix) \/
      known_read i init (List.length es) (fst (fst entry)) (src own h) (terms (S d)) /\
      saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd /\
@@ -216,14 +216,14 @@ Definition after_literal i init es z a :=
        snd y = (A.outside false site back,num) /\ fst (fst y) = save (fst (fst entry)) site /\
        client_ending back /\ literal_written i init es z a prefix entry fs y post site tau own h K key d k).
 
-Lemma literal_in_run : forall i init es z a,
+Lemma literal_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
-  literal_request i init es z a ->
-  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ after_literal i init es z a.
+  literal_request prefix_rows i init es z a ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ after_literal prefix_rows i init es z a.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End
     (prefix & entry & suffix & tau & own & h & K & key & d & k & Cut & Beg & Tail & Call & Birth & Frame & Saving).
   assert (Len : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
   destruct (literal_history _ _ _ Ready Ow Fit Earlier prefix entry tau own h
@@ -253,6 +253,6 @@ Proof.
       change (snd y = (A.outside (NativeUnrTableLoan.delivered false (AtClient site back)) site back,num)) in Back.
       rewrite Free in Back.
       split;[exact Text|]. split;[exact Back|]. split;[exact Save|]. split;[exact Ended|].
-      exact (literal_write i init es z a Ready Ow Fit Earlier Prior _ prefix entry fs y post site tau own h K key d k
+      exact (literal_write prefix_rows i init es z a Ready Ow Fit Earlier Prior _ prefix entry fs y post site tau own h K key d k
         s back num End ltac:(now rewrite Cut,Parts,app_assoc) Beg Head Rest Frame Saving Found Text Back Save).
 Qed.

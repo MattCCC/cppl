@@ -756,17 +756,27 @@ From CppL Require NativeCxxHeapLogic NativeKernelLinearValueModel NativeKernelTr
 (* The translation entry supplies both table models. Their contents depend
    only on the linear state. The routed addresses are resolved separately
    from actual requests. *)
-Lemma first_factor_tables : forall i init es z a,
-  first_builder_call i init es z a ->
-  forall M ds limits G r, NativeKernelLinear.builder_at M a ds limits G r Linear.empty ->
+Definition initial_links a :=
+  exists M ds limits G cs,
+    NativeKernelLinear.builder_at M a ds limits G fuel_bound (NativeUnrTableFreshTerms.constraints_only cs) /\
+    builder_links a M 1 0 0 0 2 0 3 0.
+
+Lemma links_at_entry : forall i init es z a, first_builder_call i init es z a -> initial_links a.
+Proof.
+  intros * (Q & pre & mid & post & tau & own & h & K & k & pc & pl & ps & goal & facts & ret &
+    q & f & count & N & ds0 & limits0 & G0 & Fs & P & places & refute & p & _ & _ & _ & _ &
+    _ & _ & Model & Links & _).
+  eexists _,ds0,limits0,G0,[]. exact (conj Model Links).
+Qed.
+
+Lemma first_factor_tables : forall prefix_rows a, initial_links a ->
+  forall M ds limits G r, NativeKernelLinear.builder_at M a ds limits G r (NativeUnrTableFreshTerms.constraints_only prefix_rows) ->
   exists D m vt B tree,
     variable_link a M D m 1 0 vt /\ table_in (memory B) 0 0 tree /\
     NativeCxxLogic.below (next B) (memory B) /\
     fetch M (NativeCxxValue.member (at_cell a) F_divisions_) = Some (map_value T_divisions (rows tree)).
 Proof.
-  intros * (Q & pre & mid & post & tau & own & h & K & k & pc & pl & ps & goal & facts & ret &
-    q & f & count & N & ds0 & limits0 & G0 & Fs & P & places & refute & p & _ & _ & _ & _ &
-    _ & _ & Model & Links & _) M ds limits G r Active.
+  intros prefix_rows a (N & ds0 & limits0 & G0 & prior & Model & Links) M ds limits G r Active.
   destruct Links as (D & m & vt & B & tree & X & mx & xt & C & mc & ct & (Stored & Small & Get)
     & Found & Low & Read & _).
   destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Model Active eq_refl eq_refl eq_refl)
@@ -774,14 +784,14 @@ Proof.
   exists D,m,vt,B,tree. split;[exact (conj Stored (conj Small (eq_trans Vars Get)))|].
   exact (conj Found (conj Low (eq_trans Divs Read))).
 Qed.
-Lemma first_variable : forall i init es z a,
-  owed i -> fit (environment i) -> first_builder_call i init es z a ->
+Lemma first_variable : forall prefix_rows i a,
+  owed i -> fit (environment i) -> initial_links a ->
   forall tau own h K k M n ty d w sign t poly fs cf ds limits G,
   let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
   let c := borrow_call a ty q k in let first := at_host i tau own h c K in
   let origin := (tau,Running c K (State M n)) in
   client_at i first origin ->
-  NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) Linear.empty ->
+  NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows) ->
   fetch M ty = Some (type_value w sign) -> root ty <> a -> a < d ->
   Syntax.int_ty_ok w sign = true -> NativeKernelLinear.polynomial_fits w sign poly ->
   poly = Normalize.read w sign t -> nth_error (fst poly) 0 = Some (fs,cf) ->
@@ -792,15 +802,15 @@ Lemma first_variable : forall i init es z a,
      client_at i last (picks,ends k K (State M tick) (Thrown e))) \/
   (exists D m vt B tree dt g,
      variable_prepared i origin first own k K M n a D m 1 0 vt 0 0 tree dt g (State M n) B 0 0
-       ty q w sign fs ds limits G (Nat.pred fuel_bound) Linear.empty).
+       ty q w sign fs ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows)).
 Proof.
-  intros * Ow Fit Call. intros * At Model Ty Apart Earlier Width Fits Read Pos Look.
-  destruct (first_factor_tables i init es z a Call _ _ _ _ _ Model)
+  intros prefix_rows. intros * Ow Fit Call. intros * At Model Ty Apart Earlier Width Fits Read Pos Look.
+  destruct (first_factor_tables prefix_rows a Call _ _ _ _ _ Model)
     as (D & m & vt & B & tree & Vars & Table & Small & Div).
   assert (Course : through_call i origin (table_reply i (turn (actual i))) [] origin)
     by (apply keep_course;[constructor|intros [Lost|Lost];discriminate]).
   destruct (active_tables i origin (turn (actual i)) [] tau own h c K M n a D m 1 0 vt 0 0 tree
-     (State M n) B 0 0 ds limits G (Nat.pred fuel_bound) Linear.empty
+     (State M n) B 0 0 ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows)
      Course At Model accounted_empty Vars Table Small Div) as (_ & _ & dt & g & Input).
   assert (Nonempty : fs <> []).
   { apply (NativeKernelLinearValueModel.read_monomial w sign t fs cf).
@@ -812,7 +822,7 @@ Proof.
   assert (Arg : fetch M q = Some (factor_vector fs))
     by (eapply NativeCxxLogic.fetch_member;[exact Item|reflexivity]).
   destruct (variable_key_lookup i tau own h k K M n a D m 1 0 vt 0 0 tree dt g (State M n) B 0 0
-    ty q w sign fs ds limits G (Nat.pred fuel_bound) Linear.empty Ow Fit Input Model Ty Apart Arg
+    ty q w sign fs ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows) Ow Fit Input Model Ty Apart Arg
     ltac:(change (d <> a);lia) ltac:(discriminate) Width Nonempty Size Good)
     as [[_ [Lost|Fail]]|Found].
   - discriminate.
@@ -820,11 +830,11 @@ Proof.
   - right. exists D,m,vt,B,tree,dt,g. exact Found.
 Qed.
 
-Lemma initial_variables : forall M a ds limits G r,
-  NativeKernelLinear.builder_at M a ds limits G r Linear.empty ->
+Lemma initial_variables : forall prefix_rows M a ds limits G r,
+  NativeKernelLinear.builder_at M a ds limits G r (NativeUnrTableFreshTerms.constraints_only prefix_rows) ->
   fetch M (vars a) = Some (map_value T_variables []).
 Proof.
-  intros * Active.
+  intros prefix_rows. intros * Active.
   destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Active)
     as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & (_ & (_ & Listed) & _) & _).
   destruct vt as [|[[[w s] t] j] vt].
@@ -832,7 +842,7 @@ Proof.
   - pose proof (proj1 (Listed w s t j) (or_introl eq_refl)) as Bad. discriminate.
 Qed.
 
-Definition literal_frame i a tau own h K key d k :=
+Definition literal_frame prefix_rows i a tau own h K key d k :=
   exists term ty n f F L c x,
     let env := prepared_env a term ty n f key in
     let cmd := save_call a key (S d) k in
@@ -842,14 +852,14 @@ Definition literal_frame i a tau own h K key d k :=
     client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M c)) /\
     fetch M (cache_field a) = Some (map_value T_values []) /\
     exists V U ds limits G, L = (d,V)::U /\ a < d /\ value_frame a n F U /\
-      NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound) Linear.empty.
-Definition literal_request i init es z a :=
+      NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows).
+Definition literal_request prefix_rows i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     calling (snd entry) = Some first /\
     literal_birth i init prefix entry tau own h cmd K d /\
-    literal_frame i a tau own h K key d k /\
+    literal_frame prefix_rows i a tau own h K key d k /\
     (empty_source i init (List.length es) (fst (fst entry)) (src own h)
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
      saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd).
@@ -868,14 +878,14 @@ Definition factor_frame a M n f w sign parts r ty k K :=
     a < n /\ S (S n) <= f /\ took_level a base (S r) L /\
     NativeKernelLinear.level_at L a r /\ Nat.pred fuel_bound = S r /\
     factor_caller a base k K ty w sign parts.
-Definition factor_at_with (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a suffix :=
+Definition factor_at_with prefix_rows (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a suffix :=
   exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
     let after := found_after a (borrowed ty q) n tail w s u f in
     let cmd := find_call a f after in let frames := Automatic f :: division_stack n k K in
     let first := at_host i tau own h cmd frames in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     calling (snd entry) = Some first /\ client_at i first (tau,Running cmd frames (State M c)) /\
-    NativeKernelLinear.builder_at M a ds limits G r Linear.empty /\
+    NativeKernelLinear.builder_at M a ds limits G r (NativeUnrTableFreshTerms.constraints_only prefix_rows) /\
     NativeKernelLinearValues.key_fits (w,s,u) /\ fetch M (at_cell f) = Some (enc_typed w s u) /\
     fetch M (vars a) = Some (map_value T_variables []) /\ c = S f /\ a < f /\
     kernel_function 443 = Some (variable_method (SSeq find_stmt tail)) /\
@@ -885,7 +895,7 @@ Definition factor_at_with (carry : nat -> (rv -> command) -> list NativeUnrMachi
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
       factor_frame a M n f w s parts r ty k K /\ carry n k K ty w s parts) /\
     reads_from i init a (List.length prefix).
-Definition factor_at := factor_at_with (fun _ _ _ _ _ _ _ => True).
+Definition factor_at prefix_rows := factor_at_with prefix_rows (fun _ _ _ _ _ _ _ => True).
 From CppL Require NativeUnrTableBuildCacheRestore NativeKernelLinearMembers.
 
 Lemma value_frame_moved : forall a n F M U,
@@ -903,20 +913,20 @@ Definition framed_slot a n F f U :=
 Definition read_slot a w s poly n F f U :=
   framed_slot a n F f U /\ exists t, Normalize.read w s t = poly.
 
-Definition framed_site i init es a tick k K ty w s parts :=
-  NativeUnrTableFreshTerms.factor_site_by (read_slot a w s) i init es a tick k K ty w s parts.
+Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
+  NativeUnrTableFreshTerms.factor_site_by prefix_rows (read_slot a w s) i init es a tick k K ty w s parts.
 
-Definition factor_request i init es z a := exists suffix,
-  factor_at_with (framed_site i init es a) i init es z a suffix.
+Definition factor_request prefix_rows i init es z a := exists suffix,
+  factor_at_with prefix_rows (framed_site prefix_rows i init es a) i init es z a suffix.
 Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   miss_at_for i init es z a own ret K N size ty r St since accept ->
   returned_read i init es z a own ret K N size accept \/
   (expression_under i init es z a ty r St
      (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
-   (r = Nat.pred fuel_bound -> St = Linear.empty -> root ty <> a -> reads_from i init a since ->
-    first_builder_call i init es z a ->
-    (literal_request i init es z a \/ factor_request i init es z a) \/
+   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> reads_from i init a since ->
+    initial_links a ->
+    (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
     returned_read i init es z a own ret K N size accept)).
 Proof.
   intros * Ow Fit Call
@@ -1000,7 +1010,7 @@ Proof.
         destruct (Normalize.read w sign t) as [ps z0]. cbn [fst]. intros ->.
         exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G r St d tick z0
           Below Model Ty Empty Valid ltac:(lia) Key Cache). }
-      intros Level Start Apart Reads First. subst r St.
+      intros prefix_rows Level Start Apart Reads First. subst r St.
       set (J := expression_stack d F) in *.
       set (env := prepared_env a term ty n f key) in *.
       assert (Reach : runs (initial i init) (prefix ++ events ++ trail) call)
@@ -1035,7 +1045,7 @@ Proof.
         assert (Look : lookup d L = Some (Cell 0 (NativeUnrTablePathValue.read_object w sign poly))).
         { unfold L,expression_cells. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
           apply NativeCxxHeapLogic.lookup_cons_eq. }
-        destruct (first_variable i init es z a Ow Fit First rho own out J k L tick ty d w sign t poly fs cf
+        destruct (first_variable prefix_rows i a Ow Fit First rho own out J k L tick ty d w sign t poly fs cf
           ds limits G Done Active Read Apart ltac:(lia) Width Poly (eq_sym PolyRead) eq_refl Look)
           as [(route & sigma & held1 & b & e & Time1 & Only & Way & Seen)|
               (D & m & vt & B & tree & dt & g & route & sigma & held1 & L1 & r1 & j & rest & Site &
@@ -1060,7 +1070,7 @@ Proof.
            destruct (client_gap _ _ _ Way call armed site x Entry Lead) as (_ & arm1 & st1 & Actual).
            split;[rewrite Actual;reflexivity|]. split;[exact Seen|]. split;[exact Scoped|].
            split;[exact Good|]. split;[apply NativeCxxLogic.fetch_here|].
-           split;[exact (initial_variables _ _ _ _ _ _ Scoped)|].
+           split;[exact (initial_variables prefix_rows _ _ _ _ _ _ Scoped)|].
            split;[reflexivity|]. split;[lia|]. split;[exact Site|].
            split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
            split.
@@ -1103,7 +1113,7 @@ Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St s
   (expression_started i init es z a ty r St /\
    (r = Nat.pred fuel_bound -> St = Linear.empty -> root ty <> a -> reads_from i init a since ->
     first_builder_call i init es z a ->
-    (literal_request i init es z a \/ factor_request i init es z a) \/
+    (literal_request [] i init es z a \/ factor_request [] i init es z a) \/
     rejected_read i init es z a own ret K N size)).
 Proof.
   intros * Ow Fit Call Miss.
@@ -1116,5 +1126,5 @@ Proof.
       exists prefix,x,tail,tau,who,held,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
       do 11 (split;[assumption|]). exact (conj I Run).
     + intros Level Start Apart Reads First.
-      destruct (Next Level Start Apart Reads First) as [Ready|Exit];[now left|right;now apply system_read].
+      destruct (Next [] Level Start Apart Reads (links_at_entry _ _ _ _ _ First)) as [Ready|Exit];[now left|right;now apply system_read].
 Qed.

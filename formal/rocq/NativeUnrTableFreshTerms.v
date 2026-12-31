@@ -453,7 +453,11 @@ From CppL Require Import NativeUnrTableBuildPrefix NativeUnrTableBuildPrefixKey 
   NativeUnrTablePathFind NativeUnrTablePathBorrow NativeUnrTablePathProduct NativeUnrTablePathConvertText.
 From CppL Require NativeUnrTablePathValue NativeKernelLinear NativeKernelLinearValues Normalize Linear.
 
-Definition factor_site_by (carry : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) i init (es : list event) a tick k K ty w sign parts :=
+(* Before the first value, failed literal tests may have already
+   appended constraints. All four tables are still empty. *)
+Definition constraints_only cs := Linear.mkS [] [] [] [] [] cs [].
+
+Definition factor_site_by prefix_rows (carry : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) i init (es : list event) a tick k K ty w sign parts :=
   factor_declaration i init es K /\
   exists pre x armed site tau own h M d term n f key F cf ms v ds limits G t,
     let poly := ((parts,cf)::ms,v) in let L := expression_cells M d w sign poly 0 [] 0 in
@@ -461,7 +465,7 @@ Definition factor_site_by (carry : Normalize.poly -> nat -> list NativeUnrMachin
     let cmd := borrow_call a ty q k in let first := at_host i tau own h cmd K in
     List.length pre <= List.length es /\ runs (initial i init) pre x /\ snd x = (A.outside armed site first,0) /\
     client_at i first (tau,Running cmd K (State L tick)) /\
-    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) Linear.empty /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) (constraints_only prefix_rows) /\
     fetch L ty = Some (type_value w sign) /\ root ty <> a /\ Syntax.int_ty_ok w sign = true /\
     parts <> [] /\ NativeKernelLinear.polynomial_fits w sign poly /\
     K = expression_stack d F /\ k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
@@ -469,15 +473,15 @@ Definition factor_site_by (carry : Normalize.poly -> nat -> list NativeUnrMachin
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
     fetch M ty = Some (type_value w sign) /\ forall cl, carry poly n F f (update a cl M).
 
-Definition factor_site_with (carry : nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) :=
-  factor_site_by (fun _ => carry).
-Definition factor_site := factor_site_with (fun _ _ _ _ => True).
+Definition factor_site_with prefix_rows (carry : nat -> list NativeUnrMachine.frame -> nat -> NativeCxxLogic.heap -> Prop) :=
+  factor_site_by prefix_rows (fun _ => carry).
+Definition factor_site prefix_rows := factor_site_with prefix_rows (fun _ _ _ _ => True).
 
 From CppL Require NativeKernelTrees.
 Definition normalized_slot (f : nat) M :=
   exists t, NativeKernelTrees.term_fits t /\ fetch M (at_cell f) = Some (norm_value t).
 
-Definition normalized_site := factor_site_with (fun _ _ => normalized_slot).
+Definition normalized_site prefix_rows := factor_site_with prefix_rows (fun _ _ => normalized_slot).
 
 Lemma normalized_slot_kept : forall M a f ds limits G r St t,
   NativeKernelLinear.builder_at M a ds limits G r St ->

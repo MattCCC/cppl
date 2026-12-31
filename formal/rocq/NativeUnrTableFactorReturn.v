@@ -574,7 +574,7 @@ Definition after_selection_at (keep : NativeCxxLogic.heap -> Prop -> Prop)
 
 Definition after_selection := after_selection_at (fun _ P => P).
 
-Lemma selected_in_run_at : forall (keep : NativeCxxLogic.heap -> Prop -> Prop) i init es z a tau own k K ty q n f c b sf cv result yes no w s parts
+Lemma selected_in_run_at : forall prefix_rows (keep : NativeCxxLogic.heap -> Prop -> Prop) i init es z a tau own k K ty q n f c b sf cv result yes no w s parts
     M T N ds limits G r v dest,
   let key := Normalize.rfactors w s parts in let idx := S c in
   let J := Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
@@ -585,7 +585,7 @@ Lemma selected_in_run_at : forall (keep : NativeCxxLogic.heap -> Prop -> Prop) i
   let P := (b,Cell 0 (enc_of_term key)) :: N in
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   factor_frame a M n f w s parts r ty k K -> f < idx -> idx < b -> b < sf ->
-  NativeKernelLinear.builder_at M a ds limits G r Linear.empty ->
+  NativeKernelLinear.builder_at M a ds limits G r (NativeUnrTableFreshTerms.constraints_only prefix_rows) ->
   NativeCxxLogic.below c M -> NativeCxxLogic.below (S b) P -> NativeCxxLogic.below sf T ->
   root ty <> a -> root q <> a -> root q <> f -> NativeCxxValue.path q <> [] ->
   fetch M q = Some (factor_vector parts) -> fetch T ty = Some (type_value w s) ->
@@ -596,7 +596,7 @@ Lemma selected_in_run_at : forall (keep : NativeCxxLogic.heap -> Prop -> Prop) i
   selection_write keep T sf a w s ->
   after_selection_at keep i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T.
 Proof.
-  intros * Ow Fit End (Nonempty & Size & Good & base & L & Layout & Low & Before & Debit & _ & Budget & Origin)
+  intros prefix_rows. intros * Ow Fit End (Nonempty & Size & Good & base & L & Layout & Low & Before & Debit & _ & Budget & Origin)
     Ix Fresh New Model Small Limit Below Apart Other FKey Path Facts Typed Get Index Put Update Bounds Retain.
   pose proof (selection_in_run i init es z a tau own J T sf w ty (at_cell idx) (at_cell f)
     (at_cell (S n)) (RClass 9%positive) q cv result yes no SSkip cont (index_exit Return n) b dest End Bounds)
@@ -607,7 +607,7 @@ Proof.
   destruct (NativeUnrTableVariableLayout.recorded_layout a base n r L f idx (Cell 0 (enc_typed w s key))
     (Cell 0 (V_index 0)) N v b (Cell 0 (enc_of_term key)) Leaf (enc_typed w s key) 0 T
     Low ltac:(lia) Ix ltac:(lia) Debit Push Update) as (Z & x & y & t & Shape & _ & _ & Moved).
-  assert (Extended : NativeKernelLinear.builder_at (new_local M idx []) a ds limits G r Linear.empty).
+  assert (Extended : NativeKernelLinear.builder_at (new_local M idx []) a ds limits G r (NativeUnrTableFreshTerms.constraints_only prefix_rows)).
   { refine (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Model _).
     exact (NativeCxxLogic.extends_cons _ _ _ _ _ (NativeCxxLogic.extends_refl M) Small (Nat.le_succ_diag_r _)). }
   destruct (NativeUnrTableRegistrationBound.registered_layout _ _ _ _ _ _ _ _ _ Extended Put)
@@ -654,7 +654,7 @@ Lemma selected_in_run : forall i init es z a tau own k K ty q n f c b sf cv resu
 Proof.
   intros * Ow Fit End Frame Ix Fresh New Model Small Limit Below Apart Other FKey Path Facts Typed Get Index
     Put Update Bounds.
-  exact (selected_in_run_at (fun _ P => P) i init es z a tau own k K ty q n f c b sf cv result yes no
+  exact (selected_in_run_at [] (fun _ P => P) i init es z a tau own k K ty q n f c b sf cv result yes no
     w s parts M T N ds limits G r v dest Ow Fit End Frame Ix Fresh New Model Small Limit Below Apart Other
     FKey Path Facts Typed Get Index Put Update Bounds ltac:(split;intros;assumption)).
 Qed.
@@ -680,13 +680,13 @@ Proof.
     (NativeKernelLinearVariable.evar_rows_fit _ Fit) OK Bounds).
 Qed.
 
-Lemma first_index_kept : forall T a ds limits G r w s t sf,
-  NativeKernelLinear.builder_at T a ds limits G r (NativeUnrTablePathRank.indexed_state Linear.empty w s t) ->
+Lemma first_index_kept : forall prefix_rows T a ds limits G r w s t sf,
+  NativeKernelLinear.builder_at T a ds limits G r (NativeUnrTablePathRank.indexed_state (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s t) ->
   a < sf ->
   selection_write (fun M P => NativeKernelLinear.builder_at M a ds limits G r
-    (NativeKernelLinearVariable.variable_registered Linear.empty w s t) /\ P) T sf a w s.
+    (NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s t) /\ P) T sf a w s.
 Proof.
-  intros * Model New.
+  intros prefix_rows. intros * Model New.
   pose proof (NativeUnrTableBuildPrefix.builder_above _ _ _ _ _ _ _ sf (Cell 1 (enc_expression [(0,1%Z)] 0))
     Model ltac:(lia)) as Single.
   split.
@@ -1007,7 +1007,7 @@ Definition selection_outcome := selection_with (fun _ _ _ _ _ _ => True).
 Definition selected_cache i init es z a tau own k K ty w s parts :=
   selection_with (fun _ _ d key _ U => save_input a d key U w s) i init es z a tau own k K ty w s parts.
 
-Lemma index_progress : forall i init es z,
+Lemma index_progress : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a tau own k K ty n w s parts rho held h cmd J,
@@ -1015,15 +1015,15 @@ Lemma index_progress : forall i init es z,
   factor_declaration i init es K ->
   forall carry (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
   ((forall poly count F d key j U, access poly count F d key j U) \/
-   (factor_site_by carry i init es a n k K ty w s parts /\
+   (factor_site_by prefix_rows carry i init es a n k K ty w s parts /\
     forall cf ms v count F d key j U, let poly := ((parts,cf)::ms,v) in
       save_input a d key U w s -> registered_factor a U -> carry poly count F j U ->
-      gathered_at a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
+      gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
   index_selection access i init es z a tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context r base c res [Returned Live].
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context r base c res [Returned Live].
   destruct Returned as (R & N & _ & _ & _ & Past &
     (term & count & addr & key & d & P & cf & ms & v & F & U &
      _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
@@ -1055,7 +1055,7 @@ Proof.
       exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good
         (conj Store (conj Moved (conj (Any _ _ _ _ _ _ _) (conj Past Operand))))))))))).
     - destruct (Live eq_refl) as (L1 & At & First).
-      destruct (gathered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ carry Site At)
+      destruct (gathered_state prefix_rows _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ carry Site At)
         as (t & r1 & f1 & j & d1 & P1 & cf1 & ms1 & v1 & F1 & U1 &
           Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg & Local & Acc).
       exists t,r1,f1,j,d1,P1,cf1,ms1,v1,F1,U1,L1.
@@ -1096,7 +1096,7 @@ Proof.
       exact (Exit (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
 Qed.
 
-Lemma selected_progress : forall i init es z,
+Lemma selected_progress : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
@@ -1104,37 +1104,37 @@ Lemma selected_progress : forall i init es z,
   factor_declaration i init es K ->
   forall carry (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
   ((forall poly count F d key j U, access poly count F d key j U) \/
-   (factor_site_by carry i init es a n k K ty w s parts /\
+   (factor_site_by prefix_rows carry i init es a n k K ty w s parts /\
     forall cf ms v count F d key j U, let poly := ((parts,cf)::ms,v) in
       save_input a d key U w s -> registered_factor a U -> carry poly count F j U ->
-      gathered_at a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
+      gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
   selection_by access i init es z a tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context
     [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
   2: { right. now left. }
-  destruct (index_progress _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty n w s parts
+  destruct (index_progress prefix_rows _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty n w s parts
     rho held h cmd J End Opened carry access Context r base c res Returned)
     as [Done|Later];[now left|right;now right].
 Qed.
 
-Lemma selected_from : forall i init es z,
+Lemma selected_from : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a tau own k K ty q n f idx b sf cv result yes no w s parts M T rho held h cmd J,
   calling (snd z) = Some (at_host i rho held h cmd J) ->
   factor_declaration i init es K ->
   forall carry (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop),
-  ((forall count F d key j U, access count F d key j U) \/ (factor_site_with carry i init es a n k K ty w s parts /\
+  ((forall count F d key j U, access count F d key j U) \/ (factor_site_with prefix_rows carry i init es a n k K ty w s parts /\
     forall count F d key j U, save_input a d key U w s -> registered_factor a U -> carry count F j U -> access count F d key j U)) ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
   selection_with access i init es z a tau own k K ty w s parts.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context.
-  refine (selected_progress _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context.
+  refine (selected_progress prefix_rows _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result
     yes no w s parts M T rho held h cmd J End Opened (fun _ => carry) (fun _ => access) _).
   destruct Context as [Any|[Site Preserve]].
   - left. intros. apply Any.
@@ -1153,7 +1153,7 @@ Lemma selected_operand : forall i init es z,
   selection_outcome i init es z a tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Opened Selection.
-  exact (selected_from _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result yes no w s parts
+  exact (selected_from [] _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty q n f idx b sf cv result yes no w s parts
     M T rho held h cmd J End Opened (fun _ _ _ _ => True) (fun _ _ _ _ _ _ => True) (or_introl (fun _ _ _ _ _ _ => I)) Selection).
 Qed.
 

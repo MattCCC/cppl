@@ -21,6 +21,7 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.empty_cache_room
   NativeUnrTableCacheMiss.literal_saving
   NativeUnrTableCacheMiss.literal_origin
+  NativeUnrTableCacheMiss.links_at_entry
   NativeUnrTableCacheMiss.first_factor_tables
   NativeUnrTableCacheMiss.first_variable
   NativeUnrTableCacheMiss.initial_variables

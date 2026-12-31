@@ -370,18 +370,18 @@ Definition registered_factor a M :=
     NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) U /\
     0 < List.length (Linear.svars U).
 
-Definition gathered_at a M w s (poly : Normalize.poly) j rows :=
+Definition gathered_at prefix_rows a M w s (poly : Normalize.poly) j rows :=
   exists ds limits G U ts,
     NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) U /\
     accounted U /\ cache_room 0 U /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
-      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j U ts rows.
 
-Lemma gathered_state : forall i init es,
+Lemma gathered_state : forall prefix_rows i init es,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall a tick k K ty w s parts N b carry,
-  factor_site_by carry i init es a tick k K ty w s parts ->
+  factor_site_by prefix_rows carry i init es a tick k K ty w s parts ->
   live_index i init es k K tick N b ->
   exists term n f key d M cf ms v F U,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -390,9 +390,9 @@ Lemma gathered_state : forall i init es,
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
     save_input a d key U w s /\ registered_factor a U /\ carry poly n F f U /\
-    gathered_at a U w s poly 1 [(0,Linear.centered w cf)].
+    gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)].
 Proof.
-  intros * Ready Ow Fit Earlier. intros *
+  intros prefix_rows. intros * Ready Ow Fit Earlier. intros *
     [_ (pre & x & armed & site & sigma & own & h & M & d & term & n & f & key & F & cf & ms & v &
         ds & limits & G & t & Small & Run & Here & At & Model & Ty & Away & Valid & Nonempty & Poly & Stack &
         Call & Low & KeyLow & Below & Good & Key & Typed & Carried)] Live.
@@ -408,7 +408,7 @@ Proof.
   destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
     (eq_refl : nth_error (fst poly) 0 = Some (parts,cf))) as (Size & Terms & _).
   destruct (variable_in_run _ _ _ Ready Ow Fit Earlier pre x armed site sigma own h k K L tick a ty
-    (factor_slot p) ds limits G _ Linear.empty w s parts N b Small Run Here At Model Ty Away Valid Arg
+    (factor_slot p) ds limits G _ (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s parts N b Small Run Here At Model Ty Away Valid Arg
     ltac:(change (d <> a);lia) Nonempty Size Terms
     ltac:(rewrite Call;apply factor_injective) Live) as [(cl & Change) (B & State & r & Steps)].
   set (U := update a cl M).
@@ -422,7 +422,7 @@ Proof.
     (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _ State ltac:(lia)) Low) as After.
   pose proof (proj2 (proj1 (proj2 (translation_accounts _ _ _ _ r)) _ _ _ _ _ _
     (Steps r (le_n r)) (proj1 accounted_empty))) as Growth.
-  pose proof (cache_after 0 0 Linear.empty B (Nat.le_refl 0) Growth) as Room.
+  pose proof (cache_after 0 0 (NativeUnrTableFreshTerms.constraints_only prefix_rows) B (Nat.le_refl 0) Growth) as Room.
   split.
   2: { split.
        2: { split;[exact (Carried cl)|].
@@ -432,15 +432,17 @@ Proof.
             split;[exact Room|].
             destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
               (eq_refl : nth_error (fst poly) 0 = Some (parts,cf))) as (_ & _ & SmallCf & _).
-            exact (proj2 (NativeKernelLinearValueModel.gathered_next _ _ _ _ _ _ _ _
+            exact (proj2 (NativeKernelLinearValueModel.gathered_next _ _ _ _
+              (NativeUnrTableFreshTerms.constraints_only prefix_rows) _ _ _
               (proj1 accounted_empty) (proj2 (proj2 (proj2 Poly))) 0 _ _ _ parts cf B 0
-              (NativeKernelLinearValueModel.gathered_none _ _ _ _ _ _ _ _) eq_refl (ex_intro _ r Steps)
+              (NativeKernelLinearValueModel.gathered_none _ _ _ _
+              (NativeUnrTableFreshTerms.constraints_only prefix_rows) _ _ _) eq_refl (ex_intro _ r Steps)
               ltac:(unfold fits_index;lia) (NativeKernelLinearSteps.centered_wide _ _ _ Valid
                 (NativeKernelLinearSteps.residue_wide _ _ _ Valid SmallCf)))). }
        exists ds,limits,G,B. split;[exact After|].
        destruct (proj1 (proj2 (LinearConsistency.translation_keeps
          (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds) G
-         (S (max_term_depth limits)) r)) Linear.empty w s parts B 0 (Steps r (le_n r)) (proj1 accounted_empty))
+         (S (max_term_depth limits)) r)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s parts B 0 (Steps r (le_n r)) (proj1 accounted_empty))
          as (OK & _ & Found).
        exact (LinearConsistency.variable_bound _ _ _ _ _ OK Found). }
   split;[exact KeyLow|]. split;[exact (NativeCxxHeapLogic.below_update _ _ _ _ Below)|].
@@ -455,10 +457,10 @@ Proof.
     unfold U,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. exact Key.
 Qed.
 
-Lemma registered_state : forall i init es,
+Lemma registered_state : forall prefix_rows i init es,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall a tick k K ty w s parts N b carry,
-  factor_site_with carry i init es a tick k K ty w s parts ->
+  factor_site_with prefix_rows carry i init es a tick k K ty w s parts ->
   live_index i init es k K tick N b ->
   exists term n f key d M cf ms v F U,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
@@ -468,8 +470,8 @@ Lemma registered_state : forall i init es,
     N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
     save_input a d key U w s /\ registered_factor a U /\ carry n F f U.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * Site Live.
-  destruct (gathered_state _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ (fun _ => carry) Site Live)
+  intros prefix_rows. intros * Ready Ow Fit Earlier. intros * Site Live.
+  destruct (gathered_state prefix_rows _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ (fun _ => carry) Site Live)
     as (term & n & f & key & d & M & cf & ms & v & F & U &
       Stack & Call & Low & Apart & Read & Valid & Poly & Eq & Move & Saved & Reg & Local & _).
   exists term,n,f,key,d,M,cf,ms,v,F,U.

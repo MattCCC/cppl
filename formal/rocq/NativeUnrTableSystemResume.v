@@ -322,23 +322,27 @@ Qed.
 (* The only change made by a failed literal comparison is to the
    constraint vector. Carry both the original caller and the actual
    reads up to the first value that needs a polynomial. *)
-Definition after_constraint_from i init es z a own ret K M St :=
+Definition polynomial_request i init es z a cs :=
+  literal_request cs i init es z a \/ factor_request cs i init es z a.
+
+Definition after_constraint_from i init es z a own ret K M St (next : list Certificate.constraint -> Prop) :=
   (exists env p rest cl ds limits G,
      request_at i init es z a own ret K env (p::rest) ((a,cl)::M) /\
      NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound
        (Linear.constrain St (Linear.enone 0) 1)) /\
   exists cs cell ty since,
-    let U := Linear.mkS [] [] [] [] [] cs [] in
+    let U := NativeUnrTableFreshTerms.constraints_only cs in
     root ty <> a /\ reads_from i init a since /\
     (exists size, miss_at i init es z a own ret (Automatic a::K) ((a,cell)::M) size ty
        (Nat.pred fuel_bound) U since) /\
     expression_under i init es z a ty (Nat.pred fuel_bound) U
       (fun who n F L => who = own /\
-       failed_lookup (actual i) n F L ret (Automatic a::K) ((a,cell)::M) /\ value_frame a n F L).
+       failed_lookup (actual i) n F L ret (Automatic a::K) ((a,cell)::M) /\ value_frame a n F L) /\
+    next cs.
 
-Definition after_constraint i init es z a :=
+Definition after_constraint i init es z a next :=
   resumed_constraint i init es z a /\
-  exists own ret K M, after_constraint_from i init es z a own ret K M Linear.empty.
+  exists own ret K M, after_constraint_from i init es z a own ret K M Linear.empty next.
 
 Theorem constraint_loop : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -348,7 +352,7 @@ Theorem constraint_loop : forall i init es z a,
   z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
   declaration_path i init es z (src held mem) a ->
   forall own ret K M bound size k F L n ds limits G cl env places cs,
-  let St := Linear.mkS [] [] [] [] [] cs [] in
+  let St := NativeUnrTableFreshTerms.constraints_only cs in
   reads_from i init a size ->
   NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St ->
   builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 ->
@@ -357,7 +361,7 @@ Theorem constraint_loop : forall i init es z a,
   remaining_facts a M bound env places ->
   constraint_at i init es z a size own k F L n ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  (pending_expression i init es z \/ after_constraint_from i init es z a own ret K M St) \/
+  (pending_expression i init es z \/ after_constraint_from i init es z a own ret K M St (polynomial_request i init es z a)) \/
   exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,fresh)::M) size allocation_exit.
 Proof.
@@ -377,7 +381,7 @@ Proof.
   assert (First : request_at i init es z a own ret K env (p::rest) ((a,fresh)::M)).
   { exists pre,y,post,tau,live,tick. exact (conj Cut (conj Start (conj Tail (conj Here (conj At Time))))). }
   set (rows := cs ++ [Linear.finish (Linear.enone 0) 1]).
-  set (U := Linear.mkS [] [] [] [] [] rows []).
+  set (U := NativeUnrTableFreshTerms.constraints_only rows).
   destruct Next as
     [(events & picks & out & H & key & t & w & sign & G' & cb & Walk & Back & Cache & Valid & Key & cell & Prepared)|
      (events & picks & out & H & d & G' & cb & Walk & Back & ds' & limits' & locals & cell & Current &
@@ -407,14 +411,17 @@ Proof.
         Whole Begin Rem Hit Call Back Cache Valid Key ltac:(rewrite length_app;lia) Prepared)
         as [Done|(ty & Away & Miss)].
       { rewrite End in Done. now left. }
+      assert (Basis : initial_links a).
+      { exists ((a,cl)::M),ds,limits,G,cs. exact (conj Builder Links). }
       right. destruct (polynomial_result_for _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss)
-        as [(prefix & entry & tail & sigma & h & c & result & Eq & Run & After & Short & Late & Spot & View & Exit & _)|
-            (Continue & _)].
-      * right. exists cell,prefix,entry,tail,sigma,h,c,result.
-        exact (conj Eq (conj Run (conj After (conj Short (conj Late (conj Spot (conj View Exit))))))).
-      * left. right. split;[exists env,p,rest,fresh,ds,limits,G;now split|].
-        exists rows,cell,ty,(List.length (pre ++ events)).
-        split;[exact Away|]. split;[exact Seen|]. split;[now exists size|exact Continue].
+        as [Exit|(Continue & Next)].
+      2: destruct (Next rows eq_refl eq_refl Away Seen Basis) as [Request|Exit].
+      2: { left. right. split;[exists env,p,rest,fresh,ds,limits,G;now split|].
+           exists rows,cell,ty,(List.length (pre ++ events)).
+           split;[exact Away|]. split;[exact Seen|]. split;[now exists size|exact (conj Continue Request)]. }
+      all: destruct Exit as (prefix & entry & tail & sigma & h & c & result & Eq & Run & After & Short & Late &
+         Spot & View & Only & _);right;exists cell,prefix,entry,tail,sigma,h,c,result;
+         exact (conj Eq (conj Run (conj After (conj Short (conj Late (conj Spot (conj View Only))))))).
   - assert (Current' : exists ds limits G r St, NativeKernelLinear.builder_at H a ds limits G r St)
       by (do 5 eexists;exact Current).
     destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
@@ -445,12 +452,12 @@ Definition after_reading i init es z a (next : Prop) :=
     snd entry = (A.outside arm site call,0) /\ runs entry suffix z /\
     client_at i call (picks,Running cmd F (State L n)) /\
     (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) /\
-    (pending_expression i init es z \/ after_constraint i init es z a).
+    (pending_expression i init es z \/ after_constraint i init es z a (polynomial_request i init es z a)).
 
 Definition pending_builder i init es z held mem :=
   exists a, declaration_path i init es z (src held mem) a /\
     first_builder_call i init es z a /\ after_reading i init es z a
-      (literal_request i init es z a \/ factor_request i init es z a).
+      (literal_request [] i init es z a \/ factor_request [] i init es z a).
 
 Lemma read_position : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -466,7 +473,7 @@ Lemma read_position : forall i init es z a,
   first_operation i first own a ret K N ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
   after_reading i init es z a (first_builder_call i init es z a ->
-    (literal_request i init es z a \/ factor_request i init es z a) \/
+    (literal_request [] i init es z a \/ factor_request [] i init es z a) \/
     exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix)) \/
   (exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix)) \/
   exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
@@ -508,7 +515,7 @@ Proof.
       (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
       Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
     assert (Progress : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-      (pending_expression i init es z \/ after_constraint i init es z a) \/
+      (pending_expression i init es z \/ after_constraint i init es z a (polynomial_request i init es z a)) \/
       exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
         (Automatic a::K) ((a,cl)::N) (List.length (prefix ++ route ++ events)) allocation_exit).
     { destruct Next as [Wait|Returned];[right;left;now left|].

@@ -558,7 +558,7 @@ Proof.
   now exists pre,data,post,site,live.
 Qed.
 
-Definition factor_index i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition factor_index prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let L := expression_cells M d w s poly g rows 0 in
@@ -566,11 +566,11 @@ Definition factor_index i init es z a own M n F w s poly j g rows term ty f key 
     let amount := Linear.centered w cf in
     nth_error (fst poly) j = Some (fs,cf) /\ S (S c) <= clock /\
     fits_index idx /\ NativeKernelLinear.has_key idx rows = false /\
-    gathered_at a L w s poly (S j)
+    gathered_at prefix_rows a L w s poly (S j)
       (insert_at (NativeKernelLinear.below_count idx rows) (idx,amount) rows) /\
     routed_term i init es z tau own (k (as_index idx)) K L clock (S d) rows.
 
-Definition missing_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition missing_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -587,14 +587,14 @@ Definition missing_variable i init es z a own M n F w s poly j g rows term ty f 
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
-      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows /\
     S b <= clock /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     routed_term i init es z tau own (on_miss a arg c b rest) frames N (S (S clock)) (S d) rows.
 
-Definition found_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
-  factor_index i init es z a own M n F w s poly j g rows term ty f key d tail c \/
-  missing_variable i init es z a own M n F w s poly j g rows term ty f key d tail c.
+Definition found_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+  factor_index prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c \/
+  missing_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 
 Lemma find_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -664,7 +664,7 @@ Proof.
     exact (conj Tail (conj Back Seen)).
 Qed.
 
-Lemma lookup_in_run : forall i init es z a,
+Lemma lookup_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
@@ -672,14 +672,14 @@ Lemma lookup_in_run : forall i init es z a,
   forall own M n F w s poly j g rows term ty f key d tail c,
   value_frame a n F M -> save_input a d key M w s -> a < d ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  reached_key i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  reached_key prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   field_write i init (List.length es) z a F_variables_ \/
   raised_to_caller i init es z a own M n F \/
-  found_variable i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  found_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Valid Poly Next
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Valid Poly Next
     (pre & data & site & tau & h & suffix & fs & cf & P & b & rest & ds & limits & G & St & ts &
       Cut & Beg & Rem & At & Terms & Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather).
   set (env := prepared_env a term ty n f key) in *.
@@ -732,7 +732,7 @@ Proof.
       (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Hit Start)
       as [FoundNow|[Write|Returned]];[now left|right;now left|].
     destruct (NativeUnrTableVariableMonomial.variable_found i ds limits G (Nat.pred fuel_bound) St
-      Linear.empty w s poly j fs cf ts rows a L c es (S (S clock)) idx
+      (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s poly j fs cf ts rows a L c es (S (S clock)) idx
       Builder NativeUnrTablePathCoverage.accounted_empty Gather Poly Pos Valid ltac:(lia) Known)
       as (_ & _ & [(v & Result & Eq & Restored & Account & Growth & _ & Fits & _ & Fresh & Step)|
         (err & Eq & _)]);[|discriminate].
@@ -754,9 +754,9 @@ Proof.
     apply pass_drop. apply pass_drop. apply resting.
 Qed.
 
-Definition looked_up_progress i init es z state a own M n F w poly route c amount :=
-  progress_with (fun term ty f key d s ps =>
+Definition looked_up_progress prefix_rows i init es z state a own M n F w poly route c amount :=
+  progress_with prefix_rows (fun term ty f key d s ps =>
     field_write i init (List.length es) z a F_variables_ \/
     raised_to_caller i init es z a own M n F \/
-    found_variable i init es z a own M n F w s poly 1 1 [(0,amount)] term ty f key d ps (S c))
+    found_variable prefix_rows i init es z a own M n F w s poly 1 1 [(0,amount)] term ty f key d ps (S c))
     i init es z state a own M n F w poly route c amount.

@@ -138,7 +138,7 @@ Proof.
       left. exists ex. exact (conj (serve_kind _ _ _ _ _ Throw) eq_refl).
 Qed.
 
-Definition indexed_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -158,24 +158,24 @@ Definition indexed_variable i init es z a own M n F w s poly j g rows term ty f 
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
-      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows /\
     S b <= idx /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     fetch N (variables_at a) = Some (variables xs) /\ fits_index (List.length xs) /\
     NativeCxxLogic.below idx N /\
     routed_term i init es z tau own reg (Automatic idx :: frames) (new_local N idx xs) (S idx) (S d) rows.
 
-Lemma miss_in_run : forall i init es z a,
+Lemma miss_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest own M n F w s poly j g rows term ty f key d tail c,
   calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s -> a < d ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  missing_variable i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  missing_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   rejected_at_limit i init es z a own M n F \/
-  indexed_variable i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Next
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Next
     (tau & fs & cf & P & b & rest & ds & limits & G & St & ts & clock &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
      Time & Missing & pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
@@ -403,7 +403,7 @@ Proof.
   - intros policy. econstructor;[exact (BeginStep _)|]. econstructor;[exact (Shift _)|constructor].
 Qed.
 
-Definition recording_variable i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition recording_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -424,7 +424,7 @@ Definition recording_variable i init es z a own M n F w s poly j g rows term ty 
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
-      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows /\
     S b <= idx /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     fetch N (variables_at a) = Some (variables xs) /\ fits_index (List.length xs) /\
@@ -439,21 +439,21 @@ Definition recording_variable i init es z a own M n F w s poly j g rows term ty 
       es = prefix ++ e :: post /\ runs (initial i init) prefix y /\ runs y (e :: post) z /\
       client_at i first (picks,Running cmd J (State R (S clock))) /\ stored_terms (fst data) (S d) rows.
 
-Lemma record_in_run : forall i init es z a,
+Lemma record_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
   forall own M n F w s poly j g rows term ty f key d tail c,
   value_frame a n F M -> a < d -> root ty <> a -> Syntax.int_ty_ok w s = true ->
-  next_factor i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  indexed_variable i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   field_write i init (List.length es) z a F_variables_ \/
   registration_failure i init es z a own n F M \/
-  recording_variable i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  recording_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Low Away Valid
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Low Away Valid
     (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & Launch & _ & _ & _ & _ & Ty & _)
     (tau & fs & cf & P & b & ds & limits & G & St & ts & idx & xs & test & ok & bad & result & yes & no &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
@@ -681,7 +681,7 @@ Proof.
     + exact (proj1 (proj2 Change)).
 Qed.
 
-Definition recorded_factor i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -701,7 +701,7 @@ Definition recorded_factor i init es z a own M n F w s poly j g rows term ty f k
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeUnrTablePathCoverage.accounted St /\ NativeUnrTablePathCoverage.cache_room 0 St /\
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
-      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) Linear.empty w s (fst poly)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows /\
     S b <= idx /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     fetch N (variables_at a) = Some (variables xs) /\ fits_index (List.length xs) /\
@@ -719,16 +719,16 @@ Definition recorded_factor i init es z a own M n F w s poly j g rows term ty f k
       fetch R (at_cell idx) = Some (V_index (List.length xs)) /\
       routed_term i init es z rho own cont J T tick (S d) rows.
 
-Lemma emplace_in_run : forall i init es z a,
+Lemma emplace_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest own M n F w s poly j g rows term ty f key d tail c,
   calling (snd z) = Some dest -> value_frame a n F M -> a < d ->
-  recording_variable i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  recording_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   registration_failure i init es z a own n F M \/
-  recorded_factor i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Frame Low
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Low
     (tau & fs & cf & P & b & ds & limits & G & St & ts & idx & xs & test & ok & bad & result & yes & no & Q & clock &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
      Time & Missing & Get & Fits & After & Push & StateR &
