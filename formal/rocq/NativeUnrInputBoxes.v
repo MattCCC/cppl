@@ -451,6 +451,17 @@ Definition readable E h r v :=
           stands eq (memory (blocks b)) (enc_box o) y A /\
           selected E (pushed w b) (fold_left (extend (generation c)) route p) l o y A.
 
+Lemma live_location : forall u r v, below (next u) (memory u) ->
+  NativeKernelObjectMatch.argument_value (memory u) r = Some v ->
+  let s := fst (located u r) in let p := snd (located u r) in
+  below (next s) (memory s) /\ fetch (memory s) p = Some v.
+Proof.
+  intros u [w|p|p] v Low Get; [|exact (conj Low Get)|exact (conj Low Get)].
+  injection Get as ->. cbn [located fst snd Machine.born memory next]. split.
+  - apply below_cons; [eapply below_later; [exact Low|]|]; lia.
+  - eapply fetch_cell. apply lookup_cons_eq.
+Qed.
+
 Local Lemma reads : forall E h r v, numbered h -> below (next (client h)) (memory (client h)) ->
   NativeKernelObjectMatch.matches_argument (memory (client h)) r v = true ->
   is_object v -> backed v -> readable E h r v.
@@ -458,9 +469,7 @@ Proof.
   intros E h r v Nu Low Matched Obj [Plain [Stores [_ [Move Children]]]].
   apply NativeKernelObjectMatch.exact_argument in Matched.
   unfold readable. set (s := fst (located (client h) r)). set (p := snd (located (client h) r)).
-  assert (Read : fetch (memory s) p = Some v).
-  { unfold s,p. destruct r; [|exact Matched|exact Matched].
-    cbn [located fst snd NativeUnrMachine.born memory]. injection Matched as ->. eapply fetch_cell. apply lookup_cons_eq. }
+  destruct (live_location (client h) r v Low Matched) as [Fresh Read]. fold s p in Read.
   destruct (lookup (root p) (memory s)) as [c|] eqn:Cell.
   2: { unfold fetch in Read. rewrite Cell in Read. discriminate Read. }
   destruct (Stores h) as (n & t & w & More & Rep & Store).
@@ -468,9 +477,6 @@ Proof.
   split; [exact (numbered_enlarged _ _ _ More Nu)|].
   set (b := HStore s (autos h) (blocks t) (operation h) (asked h)).
   pose proof (lies_stands _ _ _ _ _ (Store eq)) as Heap.
-  assert (Fresh : below (next s) (memory s)).
-  { unfold s. destruct r; [|exact Low|exact Low].
-    cbn [located fst Machine.born memory next]. apply below_cons; [eapply below_later; [exact Low|]|]; lia. }
   split; [exact Heap|]. split; [exact (boxed_argument E h n b v w Nu More Fresh Obj Move Heap)|].
   intros route o Path.
   destruct (NativeUnrBoxProjection.nested eq (pushed w b) o _ route _ _ _ (newest b)

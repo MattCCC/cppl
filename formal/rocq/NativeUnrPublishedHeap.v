@@ -386,30 +386,58 @@ Proof.
   eapply putting_other; [exact Put|exact P|exact Q|right; left; exact Ne].
 Qed.
 
+(* Normalize the physical address only after the actual source read has
+   validated the generation. The original source address is used by
+   return and the two physical roots stay distinct. *)
+Definition context_operations t h p ds rev :=
+  let v := enc_context ds rev in let m := NativeUnrDefinitionParameter.local_view p in
+  let q := at_cell (next t) in let l := Raw q in
+  let z := lent_store h (enc_context [] None) in
+  fetch (memory t) p = Some v /\ settled_at h m v /\
+  (forall points, NativeUnrReturnMoves.returned_by_name t p v h m v
+    (enc_context [] None) points [] (RClass C_Context)) /\
+  (forall a, twp a kernel_special (call false of_any 45%positive [HMove m]) z
+    (fun ns y r => ns = [] /\ r = Normal (HVal v) /\ leaves m (enc_context [] None) z y) /\
+    twp a kernel_special (call false of_any 46%positive [HLoc l; HMove m]) z
+    (fun ns y r => ns = [] /\ r = Normal (HLoc l) /\
+      exchanged l v m (enc_context [] None) [] z y)) /\
+  (forall a, let kept := fun ns y r => ns = [] /\ aged h y /\ r = Normal (HLoc m) in
+    twp a kernel_special (call false of_any 44%positive [HLoc m; HLoc m]) h kept /\
+    twp a kernel_special (call false of_any 46%positive [HLoc m; HMove m]) h kept) /\
+  forall a k K depth, exists events y r,
+    truns a kernel_special (TRunning (prepare_context m k) K h) events
+      (spelled a (next t) v) (lands k K y r) /\ Forall defined events /\
+    rested h y /\ memory (blocks y) = memory (blocks h) /\
+    NativeCxxMachine.copy a v depth t = Some
+      match r with Normal w => Returned (client y) w | Thrown e => Raised (client y) e end /\
+    match r with Normal w => w = v /\ blocks y = blocks h | Thrown e => caused a events e end.
+
+Local Lemma use_context : forall t h p ds rev, numbered h -> t = client h ->
+  below (next t) (memory t) -> fetch (memory t) p = Some (enc_context ds rev) ->
+  context_operations t h p ds rev.
+Proof.
+  intros t h p ds rev Names State Low Read. cbv beta delta [context_operations]. intros v m q l z.
+  assert (Source : settled_at h m v).
+  { apply NativeUnrDefinitionParameter.live. now rewrite <- State. }
+  split; [exact Read|]. split; [exact Source|].
+  split; [intro points; exact (NativeUnrReturnMoves.context_return t p h m points ds _ Read Source)|].
+  split.
+  - intro a. subst t. pose proof (Nat.lt_neq _ _ (fetch_root _ _ _ _ Read Low)) as Apart.
+    assert (Old : settled_at z m v).
+    { split; [|repeat split]. unfold m,z. cbn [spot_fetch NativeUnrDefinitionParameter.local_view lent_store with_loan client memory].
+      rewrite fetch_there by exact Apart. exact (proj1 Source). }
+    assert (New : settled_at z l (enc_context [] None))
+      by exact (raw_cell z (next (client h)) 0 (enc_context [] None)
+        (loan_there (client h) (enc_context [] None))).
+    eapply context_moves; [exact New|exact Old| |exact Names].
+    split; apply different_roots; try reflexivity; [exact (not_eq_sym Apart)|exact Apart].
+  - split; [intro a; exact (context_self a h m ds _ Source)|].
+    rewrite State. intros a k K depth. exact (context_copied a h m ds _ k K depth Source Names).
+Qed.
+
 Definition installed_on n prior x t h :=
-  exists d token, let ds := context_definitions x ++ [d] in
-    let v := enc_context ds (Some token) in let p := context_place x in
-    let m := Raw p in let q := at_cell (next t) in let l := Raw q in
-    let z := lent_store h (enc_context [] None) in
-    denoted x d /\ n <= token < next t /\ earlier_than (store_before x) prior token /\
-    fetch (memory t) p = Some v /\ settled_at h m v /\
-    (forall points, NativeUnrReturnMoves.returned_by_name t p v h m v
-      (enc_context [] None) points [] (RClass C_Context)) /\
-    (forall a, twp a kernel_special (call false of_any 45%positive [HMove m]) z
-      (fun ns y r => ns = [] /\ r = Normal (HVal v) /\ leaves m (enc_context [] None) z y) /\
-      twp a kernel_special (call false of_any 46%positive [HLoc l; HMove m]) z
-      (fun ns y r => ns = [] /\ r = Normal (HLoc l) /\
-        exchanged l v m (enc_context [] None) [] z y)) /\
-    (forall a, let kept := fun ns y r => ns = [] /\ aged h y /\ r = Normal (HLoc m) in
-      twp a kernel_special (call false of_any 44%positive [HLoc m; HLoc m]) h kept /\
-      twp a kernel_special (call false of_any 46%positive [HLoc m; HMove m]) h kept) /\
-    forall a k K depth, exists events y r,
-      truns a kernel_special (TRunning (prepare_context m k) K h) events
-        (spelled a (next t) v) (lands k K y r) /\ Forall defined events /\
-      rested h y /\ memory (blocks y) = memory (blocks h) /\
-      NativeCxxMachine.copy a v depth t = Some
-        match r with Normal w => Returned (client y) w | Thrown e => Raised (client y) e end /\
-      match r with Normal w => w = v /\ blocks y = blocks h | Thrown e => caused a events e end.
+  exists d token, denoted x d /\ n <= token < next t /\ earlier_than (store_before x) prior token /\
+    context_operations t h (context_place x) (context_definitions x ++ [d]) (Some token).
 
 Local Lemma install : forall n prior x t h,
   numbered h -> t = client h -> below (next t) (memory t) ->
@@ -419,25 +447,7 @@ Local Lemma install : forall n prior x t h,
   installed_on n prior x t h.
 Proof.
   intros n prior x t h Names State Low (d & token & D & Read & Fresh & Earlier).
-  exists d,token.
-  intros ds v p m q l z.
-  assert (Source : settled_at h m v).
-  { split; [change (fetch (memory (client h)) p = Some v); now rewrite <- State|repeat split]. }
-  split; [exact D|]. split; [exact Fresh|]. split; [exact Earlier|].
-  split; [exact Read|]. split; [exact Source|].
-  split; [intro points; exact (NativeUnrReturnMoves.context_return t p h m points ds _ Read Source)|].
-  split.
-  - intro a. subst t. pose proof (Nat.lt_neq _ _ (fetch_root _ _ _ _ Read Low)) as Apart.
-    assert (Old : settled_at z m v).
-    { split; [|repeat split]. unfold m,z,p. cbn [spot_fetch lent_store with_loan client memory].
-      rewrite fetch_there by exact Apart. exact Read. }
-    assert (New : settled_at z l (enc_context [] None))
-      by exact (raw_cell z (next (client h)) 0 (enc_context [] None)
-        (loan_there (client h) (enc_context [] None))).
-    eapply context_moves; [exact New|exact Old| |exact Names].
-    split; apply different_roots; try reflexivity; [exact (not_eq_sym Apart)|exact Apart].
-  - split; [intro a; exact (context_self a h m ds _ Source)|].
-    rewrite State. intros a k K depth. exact (context_copied a h m ds _ k K depth Source Names).
+  exists d,token. exact (conj D (conj Fresh (conj Earlier (use_context _ _ _ _ _ Names State Low Read)))).
 Qed.
 
 Theorem defined_context : forall n past extra x s es u t,
@@ -536,4 +546,60 @@ Proof.
       as (_ & _ & Later & qs & F & rho & take & b & Size & Back & _ & _ & _ & Installed).
     pose proof (same_return (watermark n :: extra) _ _ _ _ _ _ h _ _ _ _ b success Start Last Back
       (eq_trans (eq_sym Len) Size)) as ->. exact (conj Later Installed).
+Qed.
+
+From CppL Require NativeUnrIntegratedContinuation NativeKernelObjectMatch NativeKernelPublicStack
+  NativeKernelOpenCaller.
+
+Definition receiver i :=
+  match i with
+  | Check c _ => context_argument c
+  | Define x => RLoc (context_place x)
+  | CheckGap c _ => open_context_argument c
+  | DefineGap x => RLoc (open_context_place x)
+  end.
+
+(* The very Context which can seed the next invocation is available
+   for all the member operations, including after a refusal or unwind. *)
+Definition retained_on i t h :=
+  let loc := NativeUnrInputBoxes.located t (receiver i) in
+  exists ds rev, NativeUnrIntegratedContinuation.retained i t = Some (enc_context ds rev) /\
+    context_operations (fst loc) (with_client (fst loc) h) (snd loc) ds rev.
+
+Local Lemma receiver_value : forall i es t r, post i es (observed t r) ->
+  exists ds rev, NativeUnrIntegratedContinuation.retained i t = Some (enc_context ds rev) /\
+    NativeKernelObjectMatch.argument_value (memory t) (receiver i) = Some (enc_context ds rev).
+Proof.
+  intros [c im|x|c im|x] es t r [_ R].
+  - exists (definitions c),(revision c). split; [reflexivity|].
+    assert (Image : NativeKernelPublicStack.check_caller c im t = true)
+      by (destruct r; exact (proj1 (proj2 R))).
+    unfold NativeKernelPublicStack.check_caller, NativeKernelPublicStack.check_slots in Image.
+    rewrite !andb_true_iff in Image. destruct Image as [[_ [[[Read _] _] _]] _].
+    exact (proj1 (NativeKernelObjectMatch.exact_argument _ _ _) Read).
+  - destruct r as [v|e].
+    + destruct R as [_ (M & _ & [(d & token & g & a & j & b & _ & _ & _ & _ & _ & _ & F & _)|
+        (e & _ & _ & F)])].
+      * exists (context_definitions x ++ [d]),(Some token). exact (conj F F).
+      * exists (context_definitions x),(context_revision x). exact (conj F F).
+    + destruct R as (_ & _ & _ & _ & F). exists (context_definitions x),(context_revision x). exact (conj F F).
+  - exists (open_definitions c),(open_revision c). split; [reflexivity|].
+    assert (Image : NativeKernelOpenCaller.open_caller c im t = true)
+      by (destruct r; exact (proj1 (proj2 R))).
+    unfold NativeKernelOpenCaller.open_caller, NativeKernelOpenCaller.open_slots in Image.
+    rewrite !andb_true_iff in Image. destruct Image as [[_ [[[Read _] _] _]] _].
+    exact (proj1 (NativeKernelObjectMatch.exact_argument _ _ _) Read).
+  - exists (open_held x),(open_held_revision x).
+    destruct r; [destruct R as [[_ [_ F]] _]|destruct R as [[_ [_ [_ F]]] _]]; exact (conj F F).
+Qed.
+
+Theorem retained_context : forall i es t r h, post i es (observed t r) ->
+  numbered h -> below (next t) (memory t) -> retained_on i t h.
+Proof.
+  intros i es t r h Result Names Low.
+  destruct (receiver_value _ _ _ _ Result) as (ds & rev & Get & Match).
+  destruct (NativeUnrInputBoxes.live_location t (receiver i) _ Low Match) as [Fresh Read].
+  set (loc := NativeUnrInputBoxes.located t (receiver i)).
+  exists ds,rev. split; [exact Get|].
+  exact (use_context (fst loc) (with_client (fst loc) h) (snd loc) ds rev Names eq_refl Fresh Read).
 Qed.

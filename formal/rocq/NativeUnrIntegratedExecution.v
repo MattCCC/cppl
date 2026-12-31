@@ -84,7 +84,8 @@ Definition finished prior f i sigma pi es u :=
       NativeUnrTarget.path H b fs (Within point (leaving E picks own h r)) /\
       numbered h /\ t = client h /\ NativeCxxLogic.below (next t) (memory t) /\
       (forall a cl, In (a,cl) (memory t) -> own a = false) /\
-      NativeUnrInputBoxes.inputs j h /\ NativeUnrPublishedHeap.transfers prior j t r h /\
+      NativeUnrInputBoxes.inputs j h /\ retained_on j t h /\
+      NativeUnrPublishedHeap.transfers prior j t r h /\
       match r with Normal _ => True | Thrown ex => refused_at E F fs ex end) /\
     exists v, retained j t = Some v /\
       forall past k picks, context_given k = v -> owed k -> fit (environment k) ->
@@ -134,7 +135,8 @@ Proof.
     assert (Eq : P = E) by (destruct i; exact Platform). subst P.
     exists fs,picks,own,h. split; [exact Length|]. split; [exact Last|].
     split; [exact Names|]. split; [exact Store|]. split; [exact Low|].
-    split; [exact Free|]. split; [exact Inputs|]. split.
+    split; [exact Free|]. split; [exact Inputs|].
+    split; [exact (retained_context _ _ t r h New Names Low)|]. split.
     + exact (transfer_exit prior _ _ j _ _ t r fs E picks own h
         Start eq_refl Full Exit Length Last Names Store Low).
     + destruct r; [exact I|]. apply (physical_failure _ _ _ _ Refuse).
