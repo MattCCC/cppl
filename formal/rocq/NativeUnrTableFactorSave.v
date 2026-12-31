@@ -1470,33 +1470,41 @@ Definition reached_key prefix_rows i init es z a own M n F w s poly j g rows ter
       (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows.
 
-Lemma factor_search : forall prefix_rows i init es z,
+(* The same borrowed-key path is used by the first recursive operand
+   and by the factor loop. The guest stack, heap and choice stream
+   advance together all the way to find. *)
+Lemma factor_key : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  receivers_before i init (List.length es) ->
-  forall a own M n F w s poly j g rows term ty f key d tail c dest,
-  calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s ->
-  a < d -> root ty <> a -> Syntax.int_ty_ok w s = true ->
-  NativeKernelLinear.polynomial_fits w s poly ->
-  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  raised_to_caller i init es z a own M n F \/
-  reached_key prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  forall dest pre data site suffix tau own h k K L c a ty q w s fs ds limits G r St,
+  let cmd := borrow_call a ty q k in let first := at_host i tau own h cmd K in
+  let x := (data,(A.outside false site first,0)) in
+  calling (snd z) = Some dest -> es = pre ++ suffix -> runs (initial i init) pre x -> runs x suffix z ->
+  client_at i first (tau,Running cmd K (State L c)) ->
+  NativeKernelLinear.builder_at L a ds limits G (S r) St ->
+  fetch L ty = Some (type_value w s) -> root ty <> a ->
+  fetch L q = Some (NativeUnrTablePathProduct.factor_vector fs) ->
+  root q <> a -> NativeCxxValue.path q <> [] ->
+  Syntax.int_ty_ok w s = true -> fs <> [] -> fits_size (List.length fs) ->
+  every NativeKernelTrees.term_fits fs ->
+  exists frontier D later picks live P b rest,
+    let u := Normalize.rfactors w s fs in
+    let N := (b,Cell 0 (enc_typed w s u)) :: memory (frame_at a P c true) in
+    let op := find_call a b (found_after a (borrowed ty q) c rest w s u b) in
+    let F := Automatic b :: division_stack c k K in
+    let last := at_host i picks own live op F in let y := (D,(A.outside false site last,0)) in
+    suffix = frontier ++ later /\ runs x frontier y /\ runs y later z /\
+    client_at i last (picks,Running op F (State N (S b))) /\
+    host_walk first frontier last /\
+    course drawing reply event count (stepping i) (table_reply i (turn (actual i)))
+      (tau,Running cmd K (State L c)) frontier (picks,Running op F (State N (S b))) /\
+    kernel_function 443 = Some (variable_method (SSeq find_stmt rest)) /\ a < c /\ S (S c) <= b /\
+    took_level a L (S r) P /\ NativeKernelLinearValues.key_fits (w,s,u) /\
+    NativeKernelLinear.builder_at N a ds limits G r St.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away Valid Poly
-    (pre & data & site & tau & h & suffix & fs & cf & Cut & Beg & Rem & At & Terms & Pos & Nonempty & Mono & Ty &
-      ds & limits & G & St & ts & Builder & Paid & Room & Gather).
-  set (env := prepared_env a term ty n f key) in *.
-  set (k := factor_callback env (prepared_exit n) d w j (Some tail)) in *.
-  set (p := NativeUnrTablePathValue.item_at d 0 j) in *.
-  set (q := NativeUnrTablePathState.factor_slot p) in *.
-  set (K := expression_stack d F) in *.
-  set (L := expression_cells M d w s poly g rows 0) in *.
-  set (r := Nat.pred (Nat.pred fuel_bound)).
-  assert (Arg : fetch L q = Some (NativeUnrTablePathProduct.factor_vector fs))
-    by (eapply NativeCxxLogic.fetch_member;[exact Mono|reflexivity]).
+  intros * Ready Ow Fit Earlier. intros * End Cut Beg Rem At Builder Ty Away Arg Other Path Valid Nonempty Size Good.
   destruct (factor_render i tau own h k K L c a ty q w s fs ds limits G r St At Builder Ty Away Arg
-    ltac:(change (d <> a);lia) ltac:(discriminate))
+    Other Path)
     as (P & rest & ret & front & before & Site & Call & Old & Debit & Level & Scoped & Get & Facts & Enter & View & Open).
-  destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly))) Pos) as (Size & Good & _).
   set (R := memory (frame_at a P c true)) in *.
   set (J := division_stack c k K) in *.
   destruct (NativeUnrTableVariableRender.render_path i tau own before ret J R (S (S c))
@@ -1504,19 +1512,11 @@ Proof.
     as (events & picks & held & b & result & _ & Run & Through & Back & Later & _ & Post).
   pose proof (NativeUnrTableArguments.walks_together _ _ _ Enter _ _ Run) as Walk.
   destruct result as [answer|err].
-  2: { left. apply (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input).
-       exists picks,b,err. split;[exact Post|].
-       destruct (client_prefix _ _ _ Walk data site suffix z dest Rem End) as (D & after & Split & Go & Rest).
-       refine (advance_result i init es z picks own ret J R b (Thrown err)
-         (fun v => prepared_exit n (CReturn v)) F (State M b) (Thrown err) [] dest End _ _).
-       - exists (pre ++ (front ++ events)),
-           (D,(A.outside false site (response_point (actual i) picks own held ret J (Thrown err) 0),0)),after,site,held.
-         split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
-         exact (conj Rest (conj eq_refl Back)).
-       - refine (passage_join _ _ _ _ [] _
-           (NativeUnrTablePathStep.release_raised _ _ _ _ _ _ _ _ _ _ Old Level
-             (undo_level _ _ _ _ _ _ r _ Builder Debit)) _).
-         apply pass_drop. apply pass_drop. apply resting. }
+  2: { destruct (client_prefix _ _ _ Walk data site suffix z dest Rem End) as (D & after & Split & Go & Rest).
+       exfalso. refine (no_storage_before_table _ _ _ Ready Ow Fit Earlier (pre ++ (front ++ events))
+         _ after z site picks own held J (State R b) err dest _ (routed_join _ _ _ _ _ Beg Go)
+         Rest eq_refl Back End Post).
+       rewrite Cut,Split,!length_app. lia. }
   destruct Post as [-> Key].
   set (u := Normalize.rfactors w s fs) in *.
   set (arg := borrowed ty q) in *.
@@ -1531,28 +1531,68 @@ Proof.
   { unfold N. eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|exact Below|apply le_n]. }
   pose proof (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Into) as Full.
   destruct (client_prefix _ _ _ Full data site suffix z dest Rem End) as (D & later & Split & Go & Rest).
-  set (frontier := (front ++ events) ++ more).
+  exists ((front ++ events) ++ more),D,later,picks,live,P,b,rest.
+  split;[exact Split|]. split;[exact Go|]. split;[exact Rest|]. split;[exact Seen|]. split;[exact Full|].
+  split.
+  - eapply course_app;[|exact (Steps _)]. eapply course_app;[exact (Open _)|exact (proj1 Through)].
+  - split;[exact Site|]. split;[exact Old|]. split;[exact Later|]. split;[exact Debit|].
+    exact (conj Key (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Scoped Fresh)).
+Qed.
+
+Lemma factor_search : forall prefix_rows i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a own M n F w s poly j g rows term ty f key d tail c dest,
+  calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s ->
+  a < d -> root ty <> a -> Syntax.int_ty_ok w s = true ->
+  NativeKernelLinear.polynomial_fits w s poly ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+
+  reached_key prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+Proof.
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away Valid Poly
+    (pre & data & site & tau & h & suffix & fs & cf & Cut & Beg & Rem & At & Terms & Pos & Nonempty & Mono & Ty &
+      ds & limits & G & St & ts & Builder & Paid & Room & Gather).
+  set (env := prepared_env a term ty n f key) in *.
+  set (k := factor_callback env (prepared_exit n) d w j (Some tail)) in *.
+  set (p := NativeUnrTablePathValue.item_at d 0 j) in *.
+  set (q := NativeUnrTablePathState.factor_slot p) in *.
+  set (K := expression_stack d F) in *.
+  set (L := expression_cells M d w s poly g rows 0) in *.
+  set (r := Nat.pred (Nat.pred fuel_bound)).
+  assert (Arg : fetch L q = Some (NativeUnrTablePathProduct.factor_vector fs))
+    by (eapply NativeCxxLogic.fetch_member;[exact Mono|reflexivity]).
+  destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly))) Pos) as (Size & Good & _).
+  destruct (factor_key i init es z Ready Ow Fit Earlier dest pre data site suffix tau own h k K L c
+    a ty q w s fs ds limits G r St End Cut Beg Rem At Builder Ty Away Arg
+    ltac:(change (d <> a);lia) ltac:(discriminate) Valid Nonempty Size Good)
+    as (frontier & D & later & picks & live & P & b & rest & Split & Go & Rest & Seen & Full &
+      Route & Site & Old & Later & Debit & Key & New).
+  set (u := Normalize.rfactors w s fs) in *.
+  set (after := found_after a (borrowed ty q) c rest w s u b).
+  set (J := division_stack c k K).
+  set (N := (b,Cell 0 (enc_typed w s u)) :: memory (frame_at a P c true)).
+
   set (last := at_host i picks own live (find_call a b after) (Automatic b :: J)).
   set (y := (D,(A.outside false site last,0))).
-  right. exists (pre ++ frontier),D,site,picks,live,later,fs,cf,P,b,rest,ds,limits,G,St,ts.
-  split;[unfold frontier;now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
+  exists (pre ++ frontier),D,site,picks,live,later,fs,cf,P,b,rest,ds,limits,G,St,ts.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
   split;[exact Rest|]. split;[exact Seen|]. split.
   { assert (Before : lookup (S d) L = Some (Cell g (enc_expression rows 0)))
       by apply NativeCxxHeapLogic.lookup_cons_eq.
     assert (SizeOf : S d < c) by exact (running_below _ _ _ _ _ _ _ _ At _ _ Before).
     assert (After : lookup (S d) N = Some (Cell g (enc_expression rows 0))).
-    { unfold N,R,frame_at. cbn [born memory next].
+    { unfold N,frame_at. cbn [born memory next].
       rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
       destruct (NativeKernelLinearMembers.level_assigned _ _ r _ Debit) as [[saved Put] _].
       rewrite Put,NativeCxxHeapLogic.lookup_update_other by lia. exact Before. }
     refine (carried_terms _ _ _ Ready Ow Fit Earlier Prior pre data site frontier y tau own h
       (borrow_call a ty q k) K L c picks live (find_call a b after) (Automatic b :: J) N (S b)
-      Beg Go _ eq_refl At Seen _ Full (S d) g _ rows 0 Before After Terms).
-    - unfold frontier. rewrite Cut,Split,!length_app. lia.
-    - eapply course_app;[|exact (Steps _)]. eapply course_app;[exact (Open _)|exact (proj1 Through)]. }
+      Beg Go _ eq_refl At Seen Route Full (S d) g _ rows 0 Before After Terms).
+    rewrite Cut,Split,!length_app. lia. }
   split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|]. split;[exact Old|].
   split;[exact Later|]. split;[exact Debit|]. split;[exact Key|].
-  split;[exact (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Scoped Fresh)|].
+  split;[exact New|].
   exact (conj Builder (conj Paid (conj Room Gather))).
 Qed.
 

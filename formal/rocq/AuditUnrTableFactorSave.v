@@ -45,4 +45,5 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.written_with
   NativeUnrTableFactorSave.written_selection
   NativeUnrTableFactorSave.selection_in_cache
-  NativeUnrTableFactorSave.follow_expressions_from.
+  NativeUnrTableFactorSave.follow_expressions_from
+  NativeUnrTableFactorSave.factor_key.

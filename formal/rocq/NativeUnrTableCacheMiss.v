@@ -632,7 +632,7 @@ Proof.
   - rewrite Eq,length_app in Short. lia.
 Qed.
 
-Definition miss_at_for i init (es : list event) z a own ret J M size ty r St since accept :=
+Definition miss_under (carry : list event -> Prop) i init (es : list event) z a own ret J M size ty r St accept :=
   exists prefix entry suffix picks held F L key term n f w sign t ds limits G d,
     let cmd := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
     let final := at_host i picks own held cmd F in
@@ -645,14 +645,18 @@ Definition miss_at_for i init (es : list event) z a own ret J M size ty r St sin
     fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
     (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) /\ size <= List.length prefix /\
     cache_before_write i init (List.length es) a prefix entry final /\
-    (reads_from i init a since -> reads_from i init a (List.length prefix)).
+    carry prefix.
+
+Definition miss_at_for i init es z a own ret J M size ty r St since accept :=
+  miss_under (fun pre => reads_from i init a since -> reads_from i init a (List.length pre))
+    i init es z a own ret J M size ty r St accept.
 
 Definition miss_at i init es z a own ret J M size ty r St since :=
   miss_at_for i init es z a own (fun v => Leave (ret (CReturn v))) J M size ty r St since rejected_system.
 
 Definition resumed_miss i init es z a :=
   exists own ret J M size ty r St since, miss_at i init es z a own ret J M size ty r St since.
-Lemma after_end_for : forall i init es z a,
+Lemma after_end_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix u v e rest dest picks own live L d g resume F key term ty n f w sign t ds limits G r St ret J M size accept,
@@ -669,9 +673,10 @@ Lemma after_end_for : forall i init es z a,
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
   (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) -> size <= List.length prefix ->
-  miss_at_for i init es z a own ret J M size ty r St (List.length prefix) accept.
+  forall carry : list event -> Prop, (forall later, only_reads i init prefix later -> carry later) ->
+  miss_under carry i init es z a own ret J M size ty r St accept.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound carry Keep.
   destruct (empty_read _ _ _ Ready Ow Fit Earlier Prior prefix u v e rest z dest picks own live
     (Automatic d::F) 134 [RLoc (cache_field a)] resume (cache_memory L d a g 0) (S (S d))
     (cache_field a) T_values ltac:(rewrite Cut,length_app;cbn [List.length];lia)
@@ -697,13 +702,12 @@ Proof.
   split;[exact Low|]. split;[exact Time|]. split;[exact Empty|]. split;[exact Valid|].
   split;[exact Key|]. split;[exact Norm|]. split;[exact Ty|]. split;[exact Back|]. split;[exact Len|].
   split.
-  2: { intro Reads.
-       pose proof (member_reads i init a prefix (u,v) call site fs out _ picks own live (Automatic d::F)
-         134 [RLoc (cache_field a)] resume Beg Here eq_refl eq_refl Found Text Reads) as FromEnd.
-       rewrite length_app,length_app. rewrite Nat.add_assoc.
-       rewrite <- length_app in FromEnd |- *.
-       exact (client_reads _ _ _ (prefix ++ fs) x _ _ _ (routed_join _ _ _ _ _ Beg Head)
-         (ex_intro _ out (f_equal (fun v => snd (A.active (fst v))) Returned)) Walk FromEnd). }
+  2: { apply Keep. rewrite app_assoc.
+       refine (through_join _ _ _ (prefix ++ fs) _ _ _ _).
+       - exact (through_member i init prefix (u,v) call site fs out _ picks own live (Automatic d::F)
+           134 [RLoc (cache_field a)] resume _ Beg Here eq_refl (or_introl eq_refl) Found Text).
+       - exact (through_client _ _ _ x _ _ _ _ (routed_join _ _ _ _ _ Beg Head)
+           (ex_intro _ out (f_equal (fun v => snd (A.active (fst v))) Returned)) Walk). }
   intros trail at_call rho owner mem action K final Budget After Pass Fresh.
   pose proof (walks_together _ _ _ Walk _ _ Pass) as Full.
   pose proof (unarmed_gap _ _ _ Full x out at_call Returned (routed_join _ _ _ _ _ Skip After)) as AtCall.
@@ -724,6 +728,32 @@ Proof.
     split;[exact Found|]. split;[exact Text|]. split.
     + rewrite Saved. intros. now split.
     + rewrite Fresh,Source. symmetry. exact (map_fetch _ _ _ _ _ Map).
+Qed.
+
+Lemma after_end_for : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix u v e rest dest picks own live L d g resume F key term ty n f w sign t ds limits G r St ret J M size accept,
+  let cmd := cache_end a resume in let call := at_host i picks own live cmd (Automatic d::F) in
+  let c := resume (RVal (cached_value a g 0)) in
+  let start := cache_clock L d a g 0 in
+  let last := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
+  es = prefix ++ e::rest -> runs (initial i init) prefix (u,v) ->
+  runs (u,v) (e::rest) z -> calling v = Some call -> calling (snd z) = Some dest ->
+  src own live = start -> map_at T_values [] g start (cache_field a) ->
+  passage (actual i) [] (Running c (Automatic d::F) start) (Running last F (State L (S (S d)))) ->
+  NativeKernelLinear.builder_at L a ds limits G r St -> a < S key -> S key <= d ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  fetch L (at_cell f) = Some (norm_value t) -> fetch L ty = Some (type_value w sign) ->
+  (return_lookup (actual i) n F L ret J M accept /\ value_frame a n F L) -> size <= List.length prefix ->
+  miss_at_for i init es z a own ret J M size ty r St (List.length prefix) accept.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound.
+  refine (after_end_with i init es z a Ready Ow Fit Earlier Prior prefix u v e rest dest picks own live
+    L d g resume F key term ty n f w sign t ds limits G r St ret J M size accept
+    Cut Beg Tail Here End Source Map Exit Model Low Time Empty Valid Key Norm Ty Back Bound _ _).
+  intros later Flow. exact (reads_preserved _ _ _ _ Flow a).
 Qed.
 
 Lemma after_end : forall i init es z a,
@@ -796,7 +826,7 @@ Proof.
     destruct (NativeCxxValue.path p);discriminate Bad.
 Qed.
 
-Theorem empty_lookup_for : forall i init es z a,
+Theorem empty_lookup_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J ret P M size r St accept term ty,
@@ -808,10 +838,11 @@ Theorem empty_lookup_for : forall i init es z a,
   fetch L (cache_field a) = Some (map_value T_values []) ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
   size <= List.length prefix -> prepared_lookup_for a key L k w sign t (actual i) K ret P M r St accept term ty ->
+  forall carry : list event -> Prop, (forall later, only_reads i init prefix later -> carry later) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-    miss_at_for i init es z a own ret P M size ty r St (List.length prefix) accept.
+    miss_under carry i init es z a own ret P M size ty r St accept.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared carry Keep.
   assert (Source : src own h = State L (S key)).
   { destruct At as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
   destruct entry as [u v].
@@ -857,21 +888,38 @@ Proof.
     left. exact (current_end _ _ _ Ready Ow Fit Earlier prefix u v tau own h K a key k site fs out picks
       saved next (data,(A.outside false out (at_host i picks own saved next K),0)) events pt live resume d L g _ Lt Beg Here Found Text Done eq_refl Saved Head Skip
       ltac:(rewrite Whole,!length_app;lia) Seen Early Walk Passive Store Obj).
-  - right. pose proof (after_end_for i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
+  - right. refine (after_end_with i init es z a Ready Ow Fit Earlier Prior (prefix ++ fs ++ events) after (A.outside false out last,0)
       j tail dest picks own live L d g resume K key term ty n f w sign t ds limits G r St ret P M size accept
       Whole (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Head Skip))
-      Rem Call End Store Fresh Exit Model Low Time Empty Valid Key Norm Ty Restore ltac:(rewrite length_app;lia)) as Miss.
-    destruct Miss as (pre & x1 & post1 & tau1 & held1 & F1 & L1 & key1 & term1 & n1 & f1 & w1 & s1 &
-      t1 & ds1 & limits1 & G1 & d1 & Cut1 & Start1 & Rest1 & Here1 & At1 & Model1 & Low1 & Time1 &
-      Empty1 & Valid1 & Key1 & Norm1 & Ty1 & Exit1 & Bound1 & Supply & Continue).
-    exists pre,x1,post1,tau1,held1,F1,L1,key1,term1,n1,f1,w1,s1,t1,ds1,limits1,G1,d1.
-    do 16 (split;[assumption|]).
-    intro Reads. apply Continue.
-    pose proof (member_reads i init a prefix (u,v) y site fs out _ tau own h K 135
-      [RLoc (cache_field a);RLoc (at_cell key)] k Beg Here eq_refl eq_refl Found Text Reads) as FromFind.
-    rewrite !length_app,Nat.add_assoc. rewrite <- length_app in FromFind |- *.
-    exact (client_reads _ _ _ (prefix ++ fs) _ _ _ _ (routed_join _ _ _ _ _ Beg Head)
-      (ex_intro _ out eq_refl) Walk FromFind).
+      Rem Call End Store Fresh Exit Model Low Time Empty Valid Key Norm Ty Restore ltac:(rewrite length_app;lia) _ _).
+    intros later Flow. apply Keep. refine (through_join _ _ _ _ _ _ _ Flow).
+    rewrite app_assoc. refine (through_join _ _ _ (prefix ++ fs) _ _ _ _).
+    + exact (through_member i init prefix (u,v) y site fs out _ tau own h K 135
+        [RLoc (cache_field a);RLoc (at_cell key)] k _ Beg Here eq_refl (or_introl eq_refl) Found Text).
+    + exact (through_client _ _ _ _ _ _ _ _ (routed_join _ _ _ _ _ Beg Head)
+        (ex_intro _ out eq_refl) Walk).
+Qed.
+
+Theorem empty_lookup_for : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J ret P M size r St accept term ty,
+  let c := cache_find a key k in let y := at_host i tau own h c K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some y -> calling (snd z) = Some dest ->
+  client_at i y (tau,Running c K (State L (S key))) ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  size <= List.length prefix -> prepared_lookup_for a key L k w sign t (actual i) K ret P M r St accept term ty ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+    miss_at_for i init es z a own ret P M size ty r St (List.length prefix) accept.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound Prepared.
+  refine (empty_lookup_with i init es z a Ready Ow Fit Earlier Prior prefix entry e rest tau own h K k key
+    w sign t L rho held mem cmd J ret P M size r St accept term ty Cut Beg Tail Here End At Empty Valid Key
+    Bound Prepared _ _).
+  intros later Flow. exact (reads_preserved _ _ _ _ Flow a).
 Qed.
 
 Theorem empty_lookup_in_run : forall i init es z a,
@@ -1045,7 +1093,7 @@ Proof.
     Below Model Ty Empty Valid Time Key Access Header).
 Qed.
 
-Definition expression_under i init es z a ty r St
+Definition expression_from (before : list event -> Prop) i init es z a ty r St
     (carry : _ -> nat -> list NativeUnrMachine.frame -> list (nat * cell) -> Prop) :=
   exists prefix entry suffix tau own held F M key term n f w sign t ds limits G d,
     let poly := Normalize.read w sign t in
@@ -1054,13 +1102,14 @@ Definition expression_under i init es z a ty r St
     a < S key /\ S key < d /\ NativeKernelLinear.builder_at M a ds limits G r St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
     fetch M (at_cell f) = Some (norm_value t) /\ fetch M ty = Some (type_value w sign) /\
-    fetch M (cache_field a) = Some (map_value T_values []) /\ carry own n F M /\
+    fetch M (cache_field a) = Some (map_value T_values []) /\ (carry own n F M /\ before prefix) /\
      (let cmd := expression_body env (prepared_exit n) d in let J := expression_stack d F in
       let L := expression_cells M d w sign poly 0 [] 0 in let last := at_host i tau own held cmd J in
       Syntax.int_ty_ok w sign = true /\ NativeKernelLinear.polynomial_fits w sign poly /\
-      NativeCxxLogic.below d M /\ on_client entry last /\
+      NativeCxxLogic.below d M /\ (exists site, snd entry = (A.outside false site last,0)) /\
       client_at i last (tau,Running cmd J (State L (S (S d)))) /\
       NativeKernelLinear.builder_at L a ds limits G r St /\ fetch L ty = Some (type_value w sign) /\
+      NativeUnrTableFreshTerms.factor_declaration i init es J /\
       exists history at_call post picks tick out,
         let action := next_operand a term ty n f key d w poly in
         let point := at_host i picks own out action J in
@@ -1068,10 +1117,13 @@ Definition expression_under i init es z a ty r St
         host_walk last history point /\ on_client at_call point /\ S (S d) <= tick /\
         client_at i point (picks,Running action J (State (operand_cells M d w sign poly) tick)) /\
         cache_access i init (List.length es) (fst (fst at_call)) (src own out) a /\
+        (fst poly = [] -> literal_birth i init (prefix ++ history) at_call picks own out action J d) /\
         (fst poly = [] ->
           empty_source i init (List.length es) (fst (fst at_call)) (src own out)
             (NativeCxxValue.member (at_cell (S d)) F_terms) ->
           row_origin i init (List.length es) (fst (fst at_call)) action (src own out))).
+
+Definition expression_under := expression_from (fun _ => True).
 
 Definition expression_started i init es z a ty r St :=
   expression_under i init es z a ty r St (fun _ _ _ _ => True).
@@ -1246,13 +1298,14 @@ Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
 
 Definition factor_request prefix_rows i init es z a := exists suffix,
   factor_at_with prefix_rows (framed_site prefix_rows i init es a) i init es z a suffix.
-Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,
+Theorem polynomial_result_with : forall (before after_read : list event -> Prop) i init es z a dest own ret K N size ty r St accept,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
-  miss_at_for i init es z a own ret K N size ty r St since accept ->
+  miss_under before i init es z a own ret K N size ty r St accept ->
+  (forall pre later, before pre -> only_reads i init pre later -> after_read later) ->
   returned_read i init es z a own ret K N size accept \/
-  (expression_under i init es z a ty r St
+  (expression_from after_read i init es z a ty r St
      (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
-   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> reads_from i init a since ->
+   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre, before pre -> reads_from i init a (List.length pre)) ->
     initial_links a ->
     (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
     returned_read i init es z a own ret K N size accept)).
@@ -1260,7 +1313,7 @@ Proof.
   intros * Ow Fit Call
     (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
      ds & limits & G & c & Cut & Beg & Rest & (st & Point) & At & Model & Low & Time & Empty &
-     Valid & Key & Norm & Ty & [Restore Frame] & Length & Supply & Continue).
+     Valid & Key & Norm & Ty & [Restore Frame] & Length & Supply & Continue) Track.
   assert (Here : on_client entry (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F))
     by (exists st;now rewrite Point).
   assert (Exit : forall tau d answer events last,
@@ -1321,20 +1374,34 @@ Proof.
           rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a; lia).
           exact Empty. }
       destruct Cache as [Cache (armed & site & Entry)].
+      assert (Declared : NativeUnrTableFreshTerms.factor_declaration i init es (expression_stack d F)).
+      { destruct entry as [data node]. cbn [snd] in Point. subst node.
+        exact (NativeUnrTableFreshTerms.declared_factor i init es z prefix data st _ events y post dest d F
+          tau own last _ _ ltac:(now rewrite Cut,Parts) Beg Skip Rem Call Launch Back). }
+      assert (Birth : fst (Normalize.read w sign t) = [] ->
+        literal_birth i init (prefix ++ events ++ trail) call rho own out
+          (next_operand a term ty n f key d w (Normalize.read w sign t)) (expression_stack d F) d).
+      { destruct (Normalize.read w sign t) as [ps v]. cbn [fst]. intros ->.
+        destruct entry as [data node]. cbn [snd] in Point. subst node.
+        eexists prefix,data,st,_,events,y,tau,last,_,_,trail,_,tick,(Semantics.twrap w sign v).
+        split;[reflexivity|]. split;[exact Beg|]. split;[exact Skip|]. split;[exact Launch|].
+        split;[exact Steps|]. split;[exact More|]. split;[exact Back|]. split;[exact Done|].
+        split;[exact Course|]. split;apply NativeCxxHeapLogic.lookup_cons_eq. }
       split.
       { exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
         split;[now rewrite Cut,Parts,app_assoc|].
         split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
         split;[exact Low|]. split;[lia|]. split;[exact Model|].
         split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
-        split;[exact Ty|]. split;[exact Empty|]. split;[exact (conj eq_refl (conj Restore Frame))|].
+        split;[exact Ty|]. split;[exact Empty|]. split;[exact (conj (conj eq_refl (conj Restore Frame))
+          (Track _ _ Continue (through_client _ _ _ _ _ _ _ _ Beg Here Walk)))|].
         split;[exact Width|]. split;[exact Poly|].
-        split;[exact Below|]. split;[exact There|]. split;[exact Back|].
+        split;[exact Below|]. split;[exists st;exact (unarmed_gap _ _ _ Walk entry st y Point Skip)|]. split;[exact Back|].
         split;[exact Active|]. split;[exact Read|].
-        exists trail,call,tail,rho,tick,out.
+        split;[exact Declared|]. exists trail,call,tail,rho,tick,out.
         split;[exact Suffix|]. split;[exact Steps|]. split;[exact End|]. split;[exact More|].
         split;[exact AtCall|]. split;[exact Late|]. split;[exact Done|].
-        split;[exact Cache|]. rewrite Memory in Cache |- *.
+        split;[exact Cache|]. split;[rewrite <- app_assoc;exact Birth|]. rewrite Memory in Cache |- *.
         destruct (Normalize.read w sign t) as [ps z0]. cbn [fst]. intros ->.
         exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G r St d tick z0
           Below Model Ty Empty Valid ltac:(lia) Key Cache). }
@@ -1349,11 +1416,7 @@ Proof.
           (save_resume (expression_names env d) (fun u => Leave (prepared_exit n u))).
         split;[now rewrite Cut,Parts,Suffix,!app_assoc|]. split;[exact Reach|].
         split;[exact End|]. split;[rewrite Entry;reflexivity|]. split.
-        { destruct entry as [data node]. cbn [snd] in Point. subst node.
-          eexists prefix,data,st,_,events,y,tau,last,_,_,trail,_,tick,(Semantics.twrap w sign v).
-          split;[reflexivity|]. split;[exact Beg|]. split;[exact Skip|]. split;[exact Launch|].
-          split;[exact Steps|]. split;[exact More|]. split;[exact Back|]. split;[exact Done|].
-          split;[exact Course|]. split;apply NativeCxxHeapLogic.lookup_cons_eq. }
+        { exact (Birth eq_refl). }
         split.
         { exists term,ty,n,f,F,((d,Cell 0 (NativeUnrTablePathValue.read_object w sign ([],v)))::M),
             tick,(Semantics.twrap w sign v).
@@ -1416,9 +1479,7 @@ Proof.
              split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
              split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
              split.
-             - destruct entry as [data node]. cbn [snd] in Point. subst node.
-               exact (NativeUnrTableFreshTerms.declared_factor i init es z prefix data st _ events y post dest d F
-                 tau own last _ _ ltac:(now rewrite Cut,Parts) Beg Skip Rem Call Launch Back).
+             - exact Declared.
              - exists (prefix ++ events ++ trail),call,armed,site,rho,own,out,M,d,term,n,f,key,F,cf,ms,v,ds,limits,G,t.
                split;[rewrite Cut,Parts,Suffix,!length_app;lia|]. split;[exact Reach|]. split;[exact Entry|].
                split;[exact Done|]. split;[exact Active|]. split;[exact Read|]. split;[exact Apart|].
@@ -1431,7 +1492,26 @@ Proof.
            rewrite length_app.
            refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
-             (walks_together _ _ _ Walk _ _ More) (Continue Reads)).
+             (walks_together _ _ _ Walk _ _ More) (Reads _ Continue)).
+Qed.
+
+Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,
+  owed i -> fit (environment i) -> calling (snd z) = Some dest ->
+  miss_at_for i init es z a own ret K N size ty r St since accept ->
+  returned_read i init es z a own ret K N size accept \/
+  (expression_under i init es z a ty r St
+     (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
+   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> reads_from i init a since ->
+    initial_links a ->
+    (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
+    returned_read i init es z a own ret K N size accept)).
+Proof.
+  intros * Ow Fit Call Miss.
+  destruct (polynomial_result_with _ (fun _ => True) i init es z a dest own ret K N size ty r St accept Ow Fit Call Miss (fun _ _ _ _ => I))
+    as [Done|[Read Next]];[now left|right]. split.
+  - exact Read.
+  - intros cs Level Start Apart Reads. apply (Next cs Level Start Apart).
+    intros pre Preserve. exact (Preserve Reads).
 Qed.
 
 Theorem polynomial_result : forall i init es z a dest own ret K N size ty r St since,
@@ -1452,7 +1532,7 @@ Proof.
     + destruct Read as (prefix & x & tail & tau & who & held & F & M & key & term & n & f & w & sign & t &
         ds & limits & G & d & Cut & Beg & Rest & Low & Time & Model & Valid & Key & Norm & Ty & Empty & _ & Run).
       exists prefix,x,tail,tau,who,held,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
-      do 11 (split;[assumption|]). exact (conj I Run).
+      do 11 (split;[assumption|]). exact (conj (conj I I) Run).
     + intros Level Start Apart Reads First.
       destruct (Next [] Level Start Apart Reads (links_at_entry _ _ _ _ _ First)) as [Ready|Exit];[now left|right;now apply system_read].
 Qed.

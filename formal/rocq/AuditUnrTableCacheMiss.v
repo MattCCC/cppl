@@ -49,4 +49,7 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.member_tail
   NativeUnrTableCacheMiss.field_since_join
   NativeUnrTableCacheMiss.active_member_clock
-  NativeUnrTableCacheMiss.field_recorded.
+  NativeUnrTableCacheMiss.field_recorded
+  NativeUnrTableCacheMiss.after_end_with
+  NativeUnrTableCacheMiss.empty_lookup_with
+  NativeUnrTableCacheMiss.polynomial_result_with.

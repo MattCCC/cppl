@@ -567,10 +567,9 @@ Proof.
         term ty f key d (term_locations d (S (S j)) m) clock prefix D out picks live post _ fs' cf'
         End Cut Beg Rem At Small Ty Read Pos' Growth Terms). }
   rename M0 into M. rename Frame0 into Frame. rename Input0 into Input. rename Ty0 into Ty.
-  destruct (factor_search prefix_rows i init es z Ready Ow Fit Earlier Prior a own M n F w s poly
+  pose proof (factor_search prefix_rows i init es z Ready Ow Fit Earlier Prior a own M n F w s poly
     j g rows term ty f key d tail c _ End Frame Input Low Away Valid Poly Next)
-    as [(ts & clk & err & Kind & Past & _)|Lookup].
-  { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
+    as Lookup.
   destruct (lookup_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own M n F w s poly j g rows term ty f key d tail c Frame Input Low Valid Poly Next Lookup)
     as [Done|[Bad|[(ts & clk & err & Kind & Past & _)|[Found|Miss]]]];
