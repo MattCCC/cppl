@@ -288,6 +288,50 @@ Proof.
         split; [exact End|reflexivity|exact End|reflexivity].
 Qed.
 
+From CppL Require NativeUnrSpecialReturn NativeUnrSpecialRecovery.
+
+(* The reference or pointer is consumed before its owner leaves scope.
+   Both ordinary return and InvalidBoxAccess destroy the entire object.
+   Names of the released blocks cannot be reused. *)
+Definition read_until_release E h n b w l (o : option value) :=
+  forall i, In i [18;15;16;17]%positive ->
+    let result := if Pos.eqb i 17 then Normal tt else
+      match o with Some _ => Normal tt | None => Thrown InvalidBoxFailure end in
+    twp E kernel_special (scoped w (fun _ =>
+      sequel (call false of_any i [HLoc l]) (fun _ => done tt))) b
+      (fun ns d z => ns = [] /\ z = result /\
+        client d = client b /\ autos d = State (memory (autos b)) (S (next (autos b))) /\
+        operation d = operation b /\ asked d = asked b /\
+        numbered d /\ restored h d /\ next (blocks d) = next (blocks h) + n).
+
+Local Lemma scoped_read : forall E h n b v w l p o A, numbered h -> enlarged n h b ->
+  stands eq (memory (blocks b)) v w (seq (next (blocks h)) n) ->
+  NativeUnrSpecialBoxAccess.matching_access E (client b) p o (pushed w b) l A eq ->
+  read_until_release E h n b w l o.
+Proof.
+  intros * Nu More Rep (q & a & _ & (Get & Star & Arrow & Test) & Same) i Access result.
+  assert (Call : twp E kernel_special (call false of_any i [HLoc l]) (pushed w b)
+    (fun ns t x => ns = [] /\ t = pushed w b /\
+      match x with Normal _ => Normal tt | Thrown ex => Thrown ex end = result)).
+  { destruct Access as [<-|[<-|[<-|[<-|[]]]]].
+    all: eapply twp_mono; [first [exact Get|exact Star|exact Arrow|exact Test]|].
+    all: intros ns t x (-> & -> & ->); destruct o,q,a; first [contradiction | repeat split]. }
+  pose proof (numbered_enlarged _ _ _ More Nu) as Names.
+  set (cells := seq (next (blocks h)) n).
+  eapply NativeUnrSpecialRecovery.owning_local with (v := v) (A := cells); [apply seq_NoDup|].
+  eapply twp_sequel; [exact Call|].
+  intros ns t [r|ex] (-> & -> & End); [apply twp_done|].
+  all: split; [reflexivity|].
+  all: split; [apply Nat.le_refl|].
+  all: split; [exact Names|].
+  all: split; [exact Rep|].
+  all: split; [reflexivity|].
+  all: split; [exact End|].
+  all: do 4 (split; [reflexivity|]).
+  all: split; [exact (numbered_without cells b Names)|].
+  all: exact (conj (NativeUnrSpecialReturn.give_back_new h n b Nu More) (proj1 More)).
+Qed.
+
 Definition readable E h r v :=
   let s := fst (located (client h) r) in let p := snd (located (client h) r) in
   exists c n t w,
@@ -300,6 +344,7 @@ Definition readable E h r v :=
       exists l A, incl A cells /\
         NativeUnrSpecialBoxAccess.matching_access E s
           (fold_left (extend (generation c)) route p) o (pushed w b) l A eq /\
+        read_until_release E h n b w l o /\
         exists y, settled_at (pushed w b) l y /\
           stands eq (memory (blocks b)) (enc_box o) y A /\
           selected E (pushed w b) (fold_left (extend (generation c)) route p) l o y A.
@@ -324,8 +369,9 @@ Proof.
     (Store eq) Plain (incl_refl _) (settled_newest _ _) Path)
     as (l & a & A & Slot & Inc & Stand & Pl & _).
   pose proof (eq_trans (NativeKernelLentPlaces.fetch_extended _ _ _ _ route Cell Read) Path) as At.
-  exists l,A. split; [exact Inc|]. split.
-  - eapply NativeUnrSpecialBoxAccess.dispatch; [exact At|exact Slot|exact Stand].
+  pose proof (NativeUnrSpecialBoxAccess.dispatch E s _ o (pushed w b) l a A eq At Slot Stand) as Both.
+  exists l,A. split; [exact Inc|]. split; [exact Both|]. split.
+  - exact (scoped_read E h n b v w l _ o A Nu More (lies_stands _ _ _ _ _ (Store eq)) Both).
   - exists a. split; [exact Slot|]. split; [exact Stand|].
     exact (selected_copy E (pushed w b) _ _ _ _ _ (numbered_enlarged _ _ _ More Nu)
       At Slot Stand Pl (Children _ _ Path)).
