@@ -60,7 +60,15 @@ std::string normal_path(const std::string& path) {
     if (path.empty()) {
         return path;
     }
-    return std::filesystem::path(path).lexically_normal().string();
+    std::string normal = std::filesystem::path(path).lexically_normal().string();
+#ifdef _WIN32
+    // An editor names a drive in the case it prefers, often the lower one,
+    // and Clang in the case its own path was given in: both name one file.
+    if (normal.size() >= 2 && normal[1] == ':') {
+        normal[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(normal[0])));
+    }
+#endif
+    return normal;
 }
 
 std::string resolve_driver(const std::string& configured) {
