@@ -10,6 +10,13 @@
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 
 namespace {
@@ -79,6 +86,22 @@ int serve(int argc, char** argv) {
     // would corrupt the exact byte counts Content-Length promises.
     _setmode(_fileno(stdin), _O_BINARY);
     _setmode(_fileno(stdout), _O_BINARY);
+
+    // A program this server starts is given the standard handles Windows holds
+    // for this process. The input one is the editor's message stream, on which
+    // the reader thread waits, and Windows serializes the operations on such a
+    // handle: a child that only asks what kind of handle it was given, as a C
+    // runtime does on start-up, would wait for the editor's next message. The
+    // C runtime here already reads the stream as descriptor 0, so the handle
+    // children are given becomes the null device; none of them reads anything.
+    SECURITY_ATTRIBUTES inheritable{};
+    inheritable.nLength = sizeof(inheritable);
+    inheritable.bInheritHandle = TRUE;
+    const HANDLE nothing = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable,
+                                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (nothing != INVALID_HANDLE_VALUE) {
+        static_cast<void>(SetStdHandle(STD_INPUT_HANDLE, nothing));
+    }
 #endif
 
     cppl::lsp::Server server(command_line.clang, command_line.clang_arguments);

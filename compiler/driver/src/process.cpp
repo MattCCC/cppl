@@ -9,6 +9,8 @@
 #ifdef _WIN32
 #include <array>
 #include <cstddef>
+#include <mutex>
+#include <string_view>
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -113,6 +115,46 @@ bool usable(HANDLE handle) {
     return handle != nullptr && handle != INVALID_HANDLE_VALUE;
 }
 
+// The null device, which stands for a standard stream this process was
+// started without.
+HANDLE open_null_device() {
+    SECURITY_ATTRIBUTES inheritable{};
+    inheritable.nLength = sizeof(inheritable);
+    inheritable.bInheritHandle = TRUE;
+    return CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inheritable,
+                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+}
+
+void set_inherited(HANDLE handle, bool inherited) {
+    if (usable(handle)) {
+        static_cast<void>(SetHandleInformation(handle, HANDLE_FLAG_INHERIT, inherited ? HANDLE_FLAG_INHERIT : 0));
+    }
+}
+
+// A child receives every inheritable handle this process holds at the moment
+// it is created, and the language server starts programs from several threads.
+// A file one thread captures into would stay open in a child another thread
+// started meanwhile, and could not be read back until that child ended. So the
+// file is inheritable only while its own child is being created, and one child
+// is created at a time.
+std::mutex& creating_a_child() {
+    static std::mutex one_at_a_time;
+    return one_at_a_time;
+}
+
+// Windows reports the code of the exception that stopped a program where its
+// exit status would be, and those codes have their two highest bits set.
+constexpr DWORD kFirstExceptionCode = 0xC0000000UL;
+
+std::string hexadecimal(DWORD value) {
+    constexpr std::string_view digits = "0123456789ABCDEF";
+    std::string text = "0x";
+    for (int shift = 28; shift >= 0; shift -= 4) {
+        text.push_back(digits[(value >> shift) & 0xFU]);
+    }
+    return text;
+}
+
 } // namespace
 
 namespace {
@@ -126,25 +168,52 @@ ProcessResult spawn_and_wait(const std::string& executable, const std::vector<st
         append(command, argument);
     }
 
-    STARTUPINFOA startup{};
-    startup.cb = sizeof(startup);
-    const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-    const HANDLE output = usable(stdout_handle) ? stdout_handle : GetStdHandle(STD_OUTPUT_HANDLE);
-    const HANDLE error = usable(stderr_handle) ? stderr_handle : GetStdHandle(STD_ERROR_HANDLE);
-    if (usable(input) && usable(output) && usable(error)) {
-        startup.dwFlags = STARTF_USESTDHANDLES;
-        startup.hStdInput = input;
-        startup.hStdOutput = output;
-        startup.hStdError = error;
-    }
-
-    // The executable is named only in the command line, where it is quoted, so
-    // the search for it is unambiguous and '.exe' is supplied by Windows.
     PROCESS_INFORMATION process{};
-    const BOOL started =
-        CreateProcessA(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process);
+    BOOL started = 0;
+    DWORD failure = ERROR_SUCCESS;
+    {
+        const std::lock_guard<std::mutex> one_at_a_time(creating_a_child());
+        set_inherited(stdout_handle, true);
+        set_inherited(stderr_handle, true);
+
+        HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+        HANDLE output = usable(stdout_handle) ? stdout_handle : GetStdHandle(STD_OUTPUT_HANDLE);
+        HANDLE error = usable(stderr_handle) ? stderr_handle : GetStdHandle(STD_ERROR_HANDLE);
+        // Windows takes the three standard handles together or not at all, and
+        // a process started without a console may lack some. The null device
+        // stands for each one missing, so a stream this call redirects still
+        // reaches its file.
+        HANDLE absent = nullptr;
+        if (!usable(input) || !usable(output) || !usable(error)) {
+            absent = open_null_device();
+            input = usable(input) ? input : absent;
+            output = usable(output) ? output : absent;
+            error = usable(error) ? error : absent;
+        }
+
+        STARTUPINFOA startup{};
+        startup.cb = sizeof(startup);
+        if (usable(input) && usable(output) && usable(error)) {
+            startup.dwFlags = STARTF_USESTDHANDLES;
+            startup.hStdInput = input;
+            startup.hStdOutput = output;
+            startup.hStdError = error;
+        }
+
+        // The executable is named only in the command line, where it is quoted,
+        // so the search for it is unambiguous and '.exe' is supplied by Windows.
+        started =
+            CreateProcessA(nullptr, command.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &startup, &process);
+        failure = GetLastError();
+
+        if (usable(absent)) {
+            CloseHandle(absent);
+        }
+        set_inherited(stdout_handle, false);
+        set_inherited(stderr_handle, false);
+    }
     if (started == 0) {
-        return ProcessResult{false, -1, "could not run '" + executable + "': " + describe(GetLastError())};
+        return ProcessResult{false, -1, "could not run '" + executable + "': " + describe(failure)};
     }
     CloseHandle(process.hThread);
 
@@ -163,8 +232,10 @@ ProcessResult spawn_and_wait(const std::string& executable, const std::vector<st
     }
     CloseHandle(process.hProcess);
 
-    // A process killed by an exception reports the exception code, which is
-    // outside the range of an exit status; it stays distinct from success.
+    if (status >= kFirstExceptionCode) {
+        return ProcessResult{true, static_cast<int>(status),
+                             "'" + executable + "' terminated by exception " + hexadecimal(status), true};
+    }
     return ProcessResult{true, static_cast<int>(status), {}};
 }
 
@@ -180,12 +251,9 @@ namespace {
 // its standard error when `errors`, else its standard output.
 ProcessResult run_capturing(const std::string& executable, const std::vector<std::string>& arguments,
                             const std::filesystem::path& output_path, bool errors) {
-    SECURITY_ATTRIBUTES inheritable{};
-    inheritable.nLength = sizeof(inheritable);
-    inheritable.bInheritHandle = TRUE;
-
-    const HANDLE file = CreateFileA(output_path.string().c_str(), GENERIC_WRITE, 0, &inheritable, CREATE_ALWAYS,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    // Not inheritable here: `spawn_and_wait` hands it to its own child alone.
+    const HANDLE file = CreateFileA(output_path.string().c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                                    nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (!usable(file)) {
         return ProcessResult{false, -1, "could not create '" + output_path.string() + "': " + describe(GetLastError())};
     }
