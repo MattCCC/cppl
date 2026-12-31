@@ -77,7 +77,7 @@ Proof.
 Qed.
 
 (* A parameter copy can allocate and a move can change its source.
-   In either case both other operands must admit the same reads on
+   In either case both other operands must allow the same reads on
    either side of that step, including when a copy refuses. *)
 Lemma prepared_argument : forall E M N n f rs (o p q : NativeUnrLibrary.operand)
     r u v A (fn : list rv -> NativeUnrLibrary.prog A) k K,
