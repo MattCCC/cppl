@@ -27,7 +27,10 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrPublishedHeap.checked_blocks
   NativeUnrPublishedHeap.publication_heap
   NativeUnrPublishedHeap.different_roots
+  NativeUnrPublishedHeap.install
   NativeUnrPublishedHeap.defined_context
+  NativeUnrPublishedHeap.same_return
+  NativeUnrPublishedHeap.transfer_exit
   NativeUnrInputBoxes.through
   NativeUnrInputBoxes.in_place
   NativeUnrInputBoxes.fields_copyable
