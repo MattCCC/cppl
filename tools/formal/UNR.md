@@ -267,6 +267,7 @@ allows the steps after which at most `room` calls wait.
 | --- | --- |
 | `NativeUnrStopped.enough_room` | For every start of `check` and of `Context::define` there is a depth at which the interpreter ends the call. For every such `D` and every platform with room for `D * S lambdas + turns` calls or more, the refinement holds of that start as it does on `source_host`: no run is stopped, and each comes to its exit |
 | `NativeUnrStopped.any_room` | With less room, a run that stands still without an exit stopped at a call for which there was no room |
+| `NativeUnrIntegratedLimits.stack` | On the integrated host each start reaches a maximum number of waiting calls, including those inside a member. The entry contract holds for precisely the stack budgets at least that large. |
 | `NativeUnrStopped.any_stop`, `any_stop_callable`, `any_stop_gap` | The platform may stop the thread at any step, in the middle of a copy too: a run ends, no operation of it is undefined, and at an exit that it reaches holds what `kernel_refined` says of that exit. A call whose goal or evidence has a gap still refuses where it answers |
 
 A stack that is too small takes an answer away and makes none wrong. What is
