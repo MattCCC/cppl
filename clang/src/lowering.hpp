@@ -35,22 +35,14 @@
 // statements and the current storage state through the continuation.
 namespace cppl::clangbridge::detail {
 
-// A memory capability the contract of the body being lowered states, resolved
-// to the parameter whose pointee it describes (SPEC.md 12.10).
-//
-// This is what makes a dereference legal inside the body. It is not evidence
-// the body produces: the caller owes it at the call, and here it is a
-// hypothesis with a stated origin.
+// The caller owes this capability for the parameter's pointee. The body
+// uses it as a contract hypothesis to justify dereferences (SPEC.md 12.10).
 struct StatedCapability {
     std::uint32_t parameter = 0;
     Capability::Kind kind = Capability::Kind::Readable;
 
-    // The element count of the sized form, `readable(p, n)`, as the term the
-    // contract stated. Empty for the one-object abbreviation `readable(p)`.
-    //
-    // The term is kept rather than a flag: a subscript through this capability
-    // owes `index < n`, and `n` is a value no literal is available for
-    // (SPEC.md 12.10, VERIFIED-038).
+    // Keep the term n from readable(p, n) to prove index < n even for a
+    // symbolic bound. Empty for readable(p) (SPEC.md 12.10, VERIFIED-038).
     std::vector<Expr> extent;
 
     // Held only on a route where the pointer was tested not null (SPEC.md
