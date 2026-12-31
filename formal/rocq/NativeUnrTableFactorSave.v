@@ -1238,6 +1238,30 @@ Proof.
   now exists pre,R,suffix,saved.
 Qed.
 
+Lemma follow_terms_from : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a g old ps v cmd op J N d cost dest,
+  let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running cmd K (State M c)) ->
+  lookup a M = Some (Cell g old) -> lookup a N = Some (Cell g (enc_expression ps v)) ->
+  stored_terms (fst data) a ps ->
+  passage (actual i) cost (Running cmd K (State M c)) (Running op J (State N d)) ->
+  exists pre R suffix saved,
+    let target := at_host i tau own saved op J in
+    let y := (R,(A.outside false site target,0)) in
+    only_reads i init prefix pre /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i target (tau,Running op J (State N d)) /\ stored_terms (fst R) a ps.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Old New Table Steps.
+  destruct (follow_expressions_from _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    cmd op J N d cost dest Cut Beg Tail End At Steps) as (pre & R & suffix & saved & Flow & Eq & First & Last & Live & Keep).
+  exists pre,R,suffix,saved. split;[exact Flow|]. split;[exact Eq|]. split;[exact First|]. split;[exact Last|].
+  exact (conj Live (Keep a g old ps v Old New Table)).
+Qed.
+
 Lemma follow_terms : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -1255,10 +1279,10 @@ Lemma follow_terms : forall i init es z,
     client_at i target (tau,Running op J (State N d)) /\ stored_terms (fst R) a ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Old New Table Steps.
-  destruct (follow_expressions _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
-    cmd op J N d cost dest Cut Beg Tail End At Steps) as (pre & R & suffix & saved & Eq & First & Last & Live & Keep).
-  exists pre,R,suffix,saved. split;[exact Eq|]. split;[exact First|]. split;[exact Last|].
-  exact (conj Live (Keep a g old ps v Old New Table)).
+  destruct (follow_terms_from _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    a g old ps v cmd op J N d cost dest Cut Beg Tail End At Old New Table Steps)
+    as (pre & R & suffix & saved & _ & Run).
+  now exists pre,R,suffix,saved.
 Qed.
 
 Definition wrap_returned_at i init es z (a : nat) own M n term ty f key d F w s poly gen ps :=
@@ -1511,7 +1535,7 @@ Definition cache_selection i init es z state a :=
 
 From CppL Require NativeUnrTablePathBorrow NativeUnrTablePathState NativeKernelLinearValueModel.
 
-Definition next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition next_factor_by (keep : list event -> Prop) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in
@@ -1521,11 +1545,30 @@ Definition next_factor prefix_rows i init es z a own M n F w s poly j g rows ter
     let start := at_host i tau own h cmd K in let y := (data,(A.outside false site start,0)) in
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     client_at i start (tau,Running cmd K (State L c)) /\
-    stored_terms (fst data) (S d) rows /\
+    (stored_terms (fst data) (S d) rows /\ keep pre) /\
     nth_error (fst poly) j = Some (fs,cf) /\ fs <> [] /\
     fetch L p = Some (NativeKernelLinear.enc_monomial (fs,cf)) /\
     fetch L ty = Some (type_value w s) /\
     gathered_at prefix_rows a L w s poly j rows.
+
+Definition next_factor := next_factor_by (fun _ => True).
+
+Lemma next_factor_keep : forall (P Q : list event -> Prop) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c,
+  (forall pre, P pre -> Q pre) ->
+  next_factor_by P prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor_by Q prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+Proof.
+  intros * Step (pre & data & site & tau & h & suffix & fs & cf & Cut & Start & Rem & At & [Terms Known] & Rest).
+  exists pre,data,site,tau,h,suffix,fs,cf.
+  exact (conj Cut (conj Start (conj Rem (conj At (conj (conj Terms (Step pre Known)) Rest))))).
+Qed.
+
+Lemma next_factor_plain : forall (P : list event -> Prop) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c,
+  next_factor_by P prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+Proof. intros. eapply next_factor_keep;[|eassumption];intros;exact I. Qed.
+
+Arguments next_factor_plain {P prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c} _.
 
 Lemma next_factor_in_run : forall prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -1543,10 +1586,11 @@ Lemma next_factor_in_run : forall prefix_rows i init es z,
   (exists t, Normalize.read w s t = poly) ->
   nth_error (fst poly) j = Some (fs,cf) ->
   gathered_at prefix_rows a M w s poly j rows -> stored_terms (fst data) (S d) rows ->
-  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  forall keep : list event -> Prop, (forall later, only_reads i init pre later -> keep later) ->
+  next_factor_by keep prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Cut Beg Rem At Small Ty [t Read] Pos
-    (ds & limits & G & St & ts & Builder & Paid & Room & Progress) Terms.
+    (ds & limits & G & St & ts & Builder & Paid & Room & Progress) Terms keep Kept.
   destruct (expression_builder M a d ds limits G _ St ty w s poly g rows 0 Small Builder Ty)
     as [Model TypeAt].
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
@@ -1564,12 +1608,12 @@ Proof.
       (after_terms env (prepared_exit n) d (Nat.eqb w 0)) K L c fs cf fields Get Item). }
   assert (Here : lookup (S d) L = Some (Cell g (enc_expression rows 0)))
     by apply NativeCxxHeapLogic.lookup_cons_eq.
-  destruct (follow_terms _ _ _ _ Ready Ow Fit Earlier Prior pre data site suffix tau own h K L c
+  destruct (follow_terms_from _ _ _ _ Ready Ow Fit Earlier Prior pre data site suffix tau own h K L c
     (S d) g _ rows 0 cmd call K L c [] dest Cut Beg Rem End At Here Here Terms Go)
-    as (front & R & rest & live & Split & Start & More & Now & Held).
+    as (front & R & rest & live & Flow & Split & Start & More & Now & Held).
   exists front,R,site,tau,live,rest,fs,cf.
   split;[exact Split|]. split;[exact Start|]. split;[exact More|]. split;[exact Now|].
-  split;[exact Held|]. split;[exact Pos|]. split.
+  split;[exact (conj Held (Kept _ Flow))|]. split;[exact Pos|]. split.
   { apply (NativeKernelLinearValueModel.read_monomial w s t fs cf).
     rewrite Read. exact (nth_error_In _ _ Pos). }
   split;[exact Item|]. split;[exact TypeAt|]. exists ds,limits,G,St,ts.
@@ -1637,7 +1681,7 @@ Proof.
   econstructor;[exact (Step _)|exact (Into pi)].
 Qed.
 
-Definition reached_key prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition reached_key_by (keep : list event -> Prop) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -1650,7 +1694,7 @@ Definition reached_key prefix_rows i init es z a own M n F w s poly j g rows ter
     let start := at_host i tau own h cmd frames in let y := (data,(A.outside false site start,0)) in
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     client_at i start (tau,Running cmd frames (State N (S b))) /\
-    stored_terms (fst data) (S d) rows /\
+    (stored_terms (fst data) (S d) rows /\ keep pre) /\
     nth_error (fst poly) j = Some (fs,cf) /\ fs <> [] /\
     kernel_function 443 = Some (variable_method (SSeq find_stmt rest)) /\
     a < c /\ S (S c) <= b /\ took_level a L (Nat.pred fuel_bound) P /\
@@ -1661,6 +1705,8 @@ Definition reached_key prefix_rows i init es z a own M n F w s poly j g rows ter
     NativeKernelLinearValueModel.gathered (NativeKernelInterface.signature_of ds)
       (NativeKernelInterface.body_of ds) G (S (max_term_depth limits)) (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (fst poly)
       j St ts rows.
+
+Definition reached_key := reached_key_by (fun _ => True).
 
 (* The same borrowed-key path is used by the first recursive operand
    and by the factor loop. The guest stack, heap and choice stream
@@ -1738,12 +1784,13 @@ Lemma factor_search : forall prefix_rows i init es z,
   calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s ->
   a < d -> root ty <> a -> Syntax.int_ty_ok w s = true ->
   NativeKernelLinear.polynomial_fits w s poly ->
-  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  forall keep : list event -> Prop, (forall pre later, keep pre -> only_reads i init pre later -> keep later) ->
+  next_factor_by keep prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
 
-  reached_key prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  reached_key_by keep prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away Valid Poly
-    (pre & data & site & tau & h & suffix & fs & cf & Cut & Beg & Rem & At & Terms & Pos & Nonempty & Mono & Ty &
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away Valid Poly keep Keep
+    (pre & data & site & tau & h & suffix & fs & cf & Cut & Beg & Rem & At & [Terms Known] & Pos & Nonempty & Mono & Ty &
       ds & limits & G & St & ts & Builder & Paid & Room & Gather).
   set (env := prepared_env a term ty n f key) in *.
   set (k := factor_callback env (prepared_exit n) d w j (Some tail)) in *.
@@ -1769,7 +1816,7 @@ Proof.
   set (y := (D,(A.outside false site last,0))).
   exists (pre ++ frontier),D,site,picks,live,later,fs,cf,P,b,rest,ds,limits,G,St,ts.
   split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
-  split;[exact Rest|]. split;[exact Seen|]. split.
+  split;[exact Rest|]. split;[exact Seen|]. split. split.
   { assert (Before : lookup (S d) L = Some (Cell g (enc_expression rows 0)))
       by apply NativeCxxHeapLogic.lookup_cons_eq.
     assert (SizeOf : S d < c) by exact (running_below _ _ _ _ _ _ _ _ At _ _ Before).
@@ -1782,6 +1829,7 @@ Proof.
       (borrow_call a ty q k) K L c picks live (find_call a b after) (Automatic b :: J) N (S b)
       Beg Go _ eq_refl At Seen Route Full (S d) g _ rows 0 Before After Terms).
     rewrite Cut,Split,!length_app. lia. }
+  { exact (Keep _ _ Known (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Full)). }
   split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|]. split;[exact Old|].
   split;[exact Later|]. split;[exact Debit|]. split;[exact Key|].
   split;[exact New|].
@@ -1824,7 +1872,7 @@ Lemma progress_or : forall prefix_rows i init es z,
   gathered_at prefix_rows a M w s poly 1 [(0,Linear.centered w (first_coefficient poly))] ->
   forall (done : Prop) finish, (forall ps,
     ps = term_locations d 2 (List.length (skipn 2 (fst poly))) ->
-    next_factor prefix_rows i init es z a own M n F w s poly 1 1 [(0,amount)]
+    next_factor_by (NativeUnrTableSingleReturn.clear_fields i init a) prefix_rows i init es z a own M n F w s poly 1 1 [(0,amount)]
     term ty f key d ps (S c) -> done \/ finish term ty f key d s ps) ->
   cache_exit i init es z state tau own M n a term ty f key d F w s poly route c amount ->
   done \/ progress_with prefix_rows finish i init es z state a own M n F w poly route c amount.
@@ -1846,20 +1894,21 @@ Proof.
     (Some (NativeUnrTablePathValue.item_at d 0 1::ps)) c amount) by (destruct w;exact Next).
   unfold coefficient_exit in Continue. rewrite Paid in Continue.
   destruct Continue as (pre & data & suffix & site & h & Cut & Beg & Rem & Clear & At & Source).
-  enough (H : next_factor prefix_rows i init es z a own M n F w s poly 1 1 [(0,amount)] term ty f key d ps (S c)).
+  enough (H : next_factor_by (NativeUnrTableSingleReturn.clear_fields i init a) prefix_rows i init es z a own M n F w s poly 1 1 [(0,amount)] term ty f key d ps (S c)).
   { destruct (Complete ps Tail H) as [Done|Later];[now left|right].
     split;[exact Single|]. intros q qs Same _. injection Same as <- <-.
     exists term,ty,f,key,d,s.
     split;[reflexivity|]. split;[exact Tail|]. split;[exact Frame|]. split;[exact Input|].
     split;[exact Norm|]. split;[exact Low|]. split;[exact Away|]. split;[exact Valid|]. split;[exact Read|].
-    exact (conj H Later). }
+    exact (conj (next_factor_plain H) Later). }
   refine (next_factor_in_run prefix_rows i init es z Ready Ow Fit Earlier Prior a own M n F w s poly 1 1
     [(0,amount)] term ty f key d ps (S c) pre data site tau h suffix dest fs cf
-    End Cut Beg Rem _ (proj1 (proj2 Input)) Ty Read Pos Progress _).
+    End Cut Beg Rem _ (proj1 (proj2 Input)) Ty Read Pos Progress _ _ _).
   - destruct w;exact At.
   - destruct (expression_table launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Source)
       as (slot & tag & t & Addr & Stored & _ & _ & _ & Rows & _).
     exists slot,tag,t. exact (conj Addr (conj Stored Rows)).
+  - intros later Flow. exact (NativeUnrTableSingleReturn.clear_through_reads _ _ _ _ _ Clear Flow).
 Qed.
 
 Lemma progress_from : forall prefix_rows i init es z,
@@ -1880,7 +1929,7 @@ Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Norm Low Away Ty Valid Read Route Cost Progress finish Complete Next.
   destruct (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior state a tau own M n term ty f key d F w s poly
     route c amount dest End Frame Input Norm Low Away Ty Valid Read Route Cost Progress
-    False finish (fun ps _ H => or_intror (Complete ps H)) Next) as [Bad|Done];[contradiction|exact Done].
+    False finish (fun ps _ H => or_intror (Complete ps (next_factor_plain H))) Next) as [Bad|Done];[contradiction|exact Done].
 Qed.
 
 Lemma first_progress : forall prefix_rows i init es z,

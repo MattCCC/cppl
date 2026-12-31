@@ -916,16 +916,16 @@ Proof.
       * right;right;right;right. exists N,j. exact (conj Moved (conj Pos (conj FitJ Return))).
 Qed.
 
-Definition loop_delivered prefix_rows i init es z state a own M n F w s poly term ty f key d :=
-  loop_result prefix_rows i init es z state a own M n F w s poly term ty f key d /\
+Definition loop_delivered open_case prefix_rows i init es z state a own M n F w s poly term ty f key d :=
+  loop_until open_case prefix_rows (fun _ P => P) i init es z state a own M n F w s poly term ty f key d /\
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
-    loop_cases prefix_rows (fun _ rows P => P /\
+    loop_cases open_case prefix_rows (fun _ rows P => P /\
       (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly rows /\
                  finite_caller i init es z state a own U n F w poly rows))
       (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
       i init es z state a own U n F w s poly term ty f key d.
 
-Lemma loop_to_caller : forall prefix_rows i init es z a,
+Lemma loop_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
@@ -936,14 +936,14 @@ Lemma loop_to_caller : forall prefix_rows i init es z a,
   fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true ->
   (exists t, Normalize.read w s t = poly) -> NativeKernelLinear.polynomial_fits w s poly ->
   forall remaining j g rows c, S j + remaining = List.length (fst poly) ->
-  next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
+  next_factor_by (current_variables open_case i init es z a M) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
     (term_locations d (S j) remaining) c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  loop_delivered prefix_rows i init es z (src held mem) a own M n F w s poly term ty f key d.
+  loop_delivered open_case prefix_rows i init es z (src held mem) a own M n F w s poly term ty f key d.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Norm Low Away Ty Valid Read Poly.
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Norm Low Away Ty Valid Read Poly.
   intros * Size Next.
-  destruct (loop_after_rows prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+  destruct (loop_after_rows open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own M n F w s poly term ty f key d Frame Input Norm Low Away Ty Valid Read Poly remaining j g rows c Size Next)
     as [Done|[Original (U & Move & InU & Outcome)]];[now left|].
   destruct Outcome as [Bad|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return & Wrap)]].
@@ -1066,9 +1066,9 @@ Definition direct_saved prefix_rows i init es z a sign own M n F w poly route am
       NativeKernelLinear.builder_at R a ds limits G fuel_bound
         (Linear.with_value reg w sign t (Linear.mkE rows x))).
 
-Definition delivered_progress prefix_rows i init es z state a sign own M n F w poly route c amount :=
+Definition delivered_progress open_case prefix_rows i init es z state a sign own M n F w poly route c amount :=
   progress_with prefix_rows (fun term ty f key d s _ =>
-    loop_delivered prefix_rows i init es z state a own M n F w s poly term ty f key d)
+    loop_delivered open_case prefix_rows i init es z state a own M n F w s poly term ty f key d)
     i init es z state a own M n F w poly route c amount /\
   (forall parts cf ms, fst poly = (parts,cf)::ms -> branch w sign parts = Direct ->
     route = None \/ (route = Some [] /\ w = 0) ->
@@ -1083,36 +1083,42 @@ Definition registered_cache i init es z a state own U n term ty f key d F w s po
     (fun N rho c r => value_released i init es z a own n F U rho N c r)
     i init es z state a own U n term ty f key d F w s poly amount.
 
-Lemma index_registered : forall prefix_rows i init es z a,
+Lemma index_registered : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
   forall tau own k K ty n w s parts,
   framed_site prefix_rows i init es a n k K ty w s parts ->
+  ((branch w s parts = Direct /\
+    (forall pre, NativeUnrTableSingleReturn.clear_fields i init a pre ->
+      variable_guard i init es z a (Linear.svarmap (NativeKernelLinearVariable.variable_registered
+        (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (Normalize.rfactors w s parts))) pre)) \/
+    open_case) ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a s) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts res.
+  cache_after_index (fun _ _ _ _ => False) (delivered_progress open_case prefix_rows i init es z (src held mem) a s) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts res.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site budget initial_heap tick0 res Selection.
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site Registered budget initial_heap tick0 res Selection.
   pose (access := fun poly count F d j addr U =>
     save_input a d j U w s /\ registered_factor a U /\ read_slot a w s j poly count F addr U /\
-    gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w (first_coefficient poly))]).
+    gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w (first_coefficient poly))] /\
+    exists cf ms, fst poly = (parts,cf)::ms).
   destruct (index_progress prefix_rows _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty n w s parts rho held mem op J End (proj1 Site) (read_slot a w s) access
-    (or_intror (conj Site (fun _ _ _ _ _ _ _ _ _ Saved Reg Norm Step =>
-      conj Saved (conj Reg (conj Norm Step))))) budget initial_heap tick0 res Selection)
+    (or_intror (conj Site (fun cf ms _ _ _ _ _ _ _ Saved Reg Norm Step =>
+      conj Saved (conj Reg (conj Norm (conj Step (ex_intro _ cf (ex_intro _ ms eq_refl)))))))) budget initial_heap tick0 res Selection)
     as [Done|Later];[now left|].
   refine (written_index i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a s)
+    rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress open_case prefix_rows i init es z (src held mem) a s)
     (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ res Later).
   { intros poly count F d j addr U Grant.
     exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End). }
   { intros picks U count term addr key d F poly route clock amount
-      (Input & _ & ((Norm & Frame) & (t & PolyRead & Typed & Key)) & Step) Low Away Ty Valid Poly Route Amount Save.
+      (Input & _ & ((Norm & Frame) & (t & PolyRead & Typed & Key)) & Step & cf0 & ms0 & First) Low Away Ty Valid Poly Route Amount Save.
     assert (Read : exists u, Normalize.read w s u = poly) by (exists t;exact PolyRead).
     assert (Continued : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
         progress_with prefix_rows (fun t ty' f j d' sign _ =>
-          loop_delivered prefix_rows i init es z (src held mem) a own U count F w sign poly t ty' f j d')
+          loop_delivered open_case prefix_rows i init es z (src held mem) a own U count F w sign poly t ty' f j d')
           i init es z (src held mem) a own U count F w poly route clock amount).
     { refine (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
       term ty addr key d F w s poly route clock amount (at_host i rho held mem op J)
@@ -1121,10 +1127,15 @@ Proof.
     assert (Size : 1 < List.length (fst poly)).
     { destruct Next as (pre & data & site & tau0 & h & suffix & fs & cf & _ & _ & _ & _ & _ & Pos & _).
       apply nth_error_Some. rewrite Pos. discriminate. }
-    exact (loop_to_caller prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+    refine (loop_to_caller open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
       own U count F w s poly term ty addr key d Frame Input Norm Low Away Ty Valid Read Poly
       (List.length (skipn 2 (fst poly))) 1 1 [(0,amount)] (S clock)
-      ltac:(rewrite skipn_length;lia) Next). }
+      ltac:(rewrite skipn_length;lia) _).
+    eapply next_factor_keep;[|exact Next]. intros pre Clear.
+    destruct Registered as [[DirectCase Variables]|Open];[right|now left].
+    destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step First DirectCase)
+      as (_ & ds & limits & G & Current).
+    exact (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ Current (Variables pre Clear)). }
     destruct Continued as [Done|Completed];[now left|right]. split;[exact Completed|].
     intros fs cf ms Pos DirectCase Single.
     destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step Pos DirectCase)
@@ -1185,17 +1196,17 @@ Lemma selection_registered : forall prefix_rows i init es z a,
   framed_site prefix_rows i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a s) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_selection_at (fun _ _ _ _ => False) (delivered_progress True prefix_rows i init es z (src held mem) a s) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site
     [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & _ & Returned)|[Other _]])].
   2: { right. now left. }
-  destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    tau own k K ty n w s parts Site r base c res Returned)
+  destruct (index_registered True prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+    tau own k K ty n w s parts Site (or_intror I) r base c res Returned)
     as [Done|Later];[now left|right;right;now exists res].
 Qed.
 
 Definition after_wrap_registration prefix_rows i init es z state a :=
   registration_result (fun tau own k K ty w s parts =>
-    cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a s)
+    cache_selection_at (fun _ _ _ _ => False) (delivered_progress True prefix_rows i init es z state a s)
       i init es z state a (registered_cache i init es z a state) tau own k K ty w s parts) i init es z a.

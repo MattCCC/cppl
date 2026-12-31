@@ -51,4 +51,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.read_to_caller_at
   NativeUnrTableFactorSave.literal_saved_in_run
   NativeUnrTableFactorSave.after_reads
-  NativeUnrTableFactorSave.prepared_to_caller_from.
+  NativeUnrTableFactorSave.prepared_to_caller_from
+  NativeUnrTableFactorSave.follow_terms_from
+  NativeUnrTableFactorSave.next_factor_keep
+  NativeUnrTableFactorSave.next_factor_plain.

@@ -111,7 +111,6 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.guarded_read
   NativeUnrTableBuilderReturns.guarded_advance
   NativeUnrTableBuilderReturns.guarded_pair
-  NativeUnrTableBuilderReturns.carry_variables
   NativeUnrTableBuilderReturns.guard_update
   NativeUnrTableBuilderReturns.initial_guard
   NativeUnrTableBuilderReturns.guarded_key_lookup

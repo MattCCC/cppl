@@ -194,7 +194,8 @@ Definition registered_bound prefix_rows i init es z a own M n F w s poly j g row
     NativeKernelLinear.builder_at T a ds limits G (Nat.pred (Nat.pred fuel_bound)) (indexed_state St w s u) /\
     NativeCxxLogic.below tick T /\ fetch T (at_cell idx) = Some (V_index ix) /\
     fetch T (at_cell clock) = Some (enc_of_term u) /\
-    exists origin, bound_started origin i init es z rho own next J T tick ix (S d) rows.
+    exists origin, variables_recorded i init es z a V origin /\
+      bound_started origin i init es z rho own next J T tick ix (S d) rows.
 
 Lemma register_bound_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -253,7 +254,7 @@ Proof.
     rewrite Put,NativeCxxHeapLogic.lookup_update_other by lia. apply NativeCxxLogic.fetch_here. }
   assert (IxLow : idx < tick) by lia.
   assert (OldD : S d < tick) by lia.
-  destruct At as (anchor & dataAt & afterAt & outAt & liveAt & Split & BeforeAt & Remaining & Current & TermsAt).
+  destruct At as (anchor & dataAt & afterAt & outAt & liveAt & Split & BeforeAt & Remaining & Current & [TermsAt Guard]).
   destruct (start_bound anchor i init es z a idx (List.length xs) Ready Ow Fit Earlier Prior tau own J T tick
     (at_cell b) (at_cell (S c)) (RClass 9%positive) ty q variable_kind None tail0 ret
     (index_exit Return c) (at_cell clock) (S d) rows _ rho cmd stack held mem IxLow Ix Fits OldD Expr End
@@ -270,7 +271,10 @@ Proof.
     split;[exact Builder|]. split;[exact Paid|]. split;[exact Room|]. split;[exact Gather|].
     split;[exact Layout|]. split;[exact Move|]. split;[exact Level|]. split;[exact StateT|].
     split;[exact (NativeCxxLogic.below_later _ _ _ Bound Elapsed)|].
-    split;[exact Ix|]. split;[exact Term|]. now exists anchor.
+    split;[exact Ix|]. split;[exact Term|]. exists anchor. split;[|exact Next].
+    intros rs GetV0. refine (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ StateT Guard rs _).
+    rewrite Layout. unfold frame_at. cbn [born memory next].
+    rewrite !NativeCxxLogic.fetch_there by (change (root (vars a)) with a;lia). exact GetV0.
 Qed.
 
 From CppL Require Import NativeUnrTablePathBound
@@ -279,11 +283,11 @@ From CppL Require NativeUnrTableVariableSelect NativeUnrTableRegistrationClient.
 From CppL Require Import NativeUnrTableBuildLimitText NativeUnrTableRegistrationConstrain.
 Import BodySteps.
 
-Definition factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition factor_resumed open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
-    factor_index prefix_rows i init es z a own U n F w s poly j g rows term ty f key d tail c.
+    factor_index open_case prefix_rows i init es z a own U n F w s poly j g rows term ty f key d tail c.
 
-Lemma rejoin_factor : forall prefix_rows i init es z,
+Lemma rejoin_factor : forall (open_case : Prop) prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall a own M n F w s poly j g rows term ty f key d tail c tau N b ix,
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
@@ -293,10 +297,10 @@ Lemma rejoin_factor : forall prefix_rows i init es z,
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   fits_index ix -> S (S c) <= b ->
   live_index_at ix i init es k K c N b ->
-  routed_term i init es z tau own (k (as_index ix)) K N b (S d) rows ->
-  factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  tracked_term open_case i init es z a N tau own (k (as_index ix)) K N b (S d) rows ->
+  factor_resumed open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier. intros * Input Low Apart OK Poly
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier. intros * Input Low Apart OK Poly
     (pre & data & site & sigma & h & suffix & fs & cf & Cut & Start & Rem & At & Terms & Pos & Nonempty &
      Mono & Ty & ds & limits & G & St & ts & Model & Paid & Room & Gather)
     Index Time Live Past.
@@ -333,13 +337,16 @@ Proof.
       rewrite Key in Get. discriminate. }
     unfold U,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. exact Key.
   - exists tau,b,ix,fs,cf. split;[exact Pos|]. split;[exact Time|]. split;[exact Index|].
-    split;[exact Absent|]. split;[|exact Past].
+    split;[exact Absent|]. split.
+    2: { destruct Past as (prefix & D & post & out & live & Split & Beg & Rest & Here & [Saved Now]).
+         exists prefix,D,post,out,live. exact (conj Split (conj Beg (conj Rest (conj Here (conj Saved
+           (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ State After eq_refl Now)))))). }
     exists ds,limits,G,B,(ts ++ [(ix,Linear.centered w cf)]). split;[exact State|].
     split;[exact (accounted_variable _ _ _ _ _ _ _ _ _ _ _ (Steps r (le_n r)) Paid)|].
     exact (conj Room' Next).
 Qed.
 
-Lemma return_indexed : forall i init es z,
+Lemma return_indexed : forall (open_case : Prop) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall tau own k K a ty q n f idx b sf cv result yes no w s parts ix
@@ -360,13 +367,13 @@ Lemma return_indexed : forall i init es z,
   fetch M ty = Some (type_value w s) ->
   parts <> [] -> fits_size (List.length parts) -> every NativeKernelTrees.term_fits parts ->
   branch w s parts = Direct ->
-  calling (snd z) = Some dest -> routed_term i init es z tau own cmd F M d p ps ->
+  calling (snd z) = Some dest -> tracked_term open_case i init es z a R tau own cmd F M d p ps ->
   exists V h, S (S n) <= h /\ live_index_at ix i init es k K n V h /\
-    routed_term i init es z tau own (k (as_index ix)) K V h p ps.
+    tracked_term open_case i init es z a V tau own (k (as_index ix)) K V h p ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Low Key Before Fresh Last Level Old Small Kept
     Path Term Facts Index FitIx TypeAt Nonempty Size Good DirectCase End
-    (pre & data & post & out & held & Cut & Beg & Tail & At & Terms).
+    (pre & data & post & out & held & Cut & Beg & Tail & At & [Terms Current]).
   set (done := fun v => Leave (Leave (ret (CReturn v)))).
   destruct (direct_path i tau own held a ty q n f idx b sf cv result yes no M d F w s parts ix
     Path Term Facts Index FitIx TypeAt Nonempty Size Good DirectCase At)
@@ -394,16 +401,20 @@ Proof.
   assert (Get : lookup p V = Some (Cell gen (enc_expression ps 0))).
   { rewrite (NativeUnrBufferEvidence.assign_spares _ _ _ _ _ p Put ltac:(change (p <> a);lia)).
     exact Kept. }
-  destruct (follow_terms i init es z Ready Ow Fit Earlier Prior (pre ++ events) final out suffix tau own saved
+  destruct (follow_terms_from i init es z Ready Ow Fit Earlier Prior (pre ++ events) final out suffix tau own saved
     F M h p gen _ ps 0 (done (as_index ix)) (k (as_index ix)) K V h [] dest Len Start Rest End Seen Have Get After Exit)
-    as (before & D & after & live & Result).
-  now exists before,D,after,out,live.
+    as (before & D & after & live & Flow & Cut2 & Beg2 & Rem2 & At2 & Saved).
+  exists before,D,after,out,live. refine (conj Cut2 (conj Beg2 (conj Rem2 (conj At2 (conj Saved _))))).
+  refine (current_reads _ _ _ _ _ _ _ _ _ _ Flow).
+  refine (current_reads _ _ _ _ _ _ _ _ _ _ (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk)).
+  destruct Current as [Gone|Known];[now left|right]. intros rs GetVars.
+  apply Known. rewrite <- (NativeUnrTablePathStep.plain_sibling (vars a) (NativeKernelLinearRanges.fuel_place a) _ _ _ _ eq_refl eq_refl eq_refl Put). exact GetVars.
 Qed.
 
 Definition selection_required w s (poly : Normalize.poly) j :=
   w <> 0 \/ exists fs cf, nth_error (fst poly) j = Some (fs,cf) /\ branch w s fs <> Direct.
 
-Lemma resume_unbounded : forall prefix_rows i init es z,
+Lemma resume_unbounded : forall (open_case : Prop) prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest a own M n F w s poly j g rows term ty f key d tail c,
@@ -411,13 +422,13 @@ Lemma resume_unbounded : forall prefix_rows i init es z,
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  selection_required w s poly j \/ factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  selection_required w s poly j \/ factor_resumed open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Input Low Away OK Poly Entry
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Input Low Away OK Poly Entry
     (fs & cf & b & ds & limits & G & St & ts & idx & cv & result & yes & no & clock & T & tau & tick & V & x & y & h &
      Pos & Nonempty & Before & Later & Old & Fresh & Active & Fits & Missing & Builder & Paid & Room & Gather &
-     Layout & Move & Level & Model & Bound & Index & Term & _ & pre & data & post & out & live &
-     _ & Cut & Beg & Rem & At & Terms & Single & Clear).
+     Layout & Move & Level & Model & Bound & Index & Term & origin & Known & pre & data & post & out & live &
+     Flow & Cut & Beg & Rem & At & Terms & Single & Clear).
   destruct w as [|w];[|left;left;discriminate]. destruct s;[|discriminate].
   destruct (branch 0 true fs) eqn:DirectCase.
   2,3: left;right;exists fs,cf;split;[exact Pos|rewrite DirectCase;discriminate].
@@ -475,19 +486,22 @@ Proof.
   { refine (passage_join _ [] _ _ [] _ (recording_cost _ _ _ _ Initial) _).
     exact (passage_join _ [] _ _ [] _ (zero_limit (actual i) U d0 a (at_cell tick) ty [(ix,1%Z)] 0
       resume B (NativeCxxLogic.fetch_here _ _ _ [] _) Typed) Selected). }
-  destruct (follow_terms i init es z Ready Ow Fit Earlier Prior pre data out post tau own live
+  destruct (follow_terms_from i init es z Ready Ow Fit Earlier Prior pre data out post tau own live
     B U d0 (S d) g _ rows 0 boundOp op B U (S d0) [] dest Cut Beg Rem End At Held Held Terms Text)
-    as (before & D & after & saved & Now).
+    as (before & D & after & saved & ReadFlow & Now).
   assert (Have : forall l val, fetch T l = Some val -> fetch U l = Some val).
   { intros l val Read. unfold U. rewrite NativeCxxLogic.fetch_there;[exact Read|].
     exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Read Bound)). }
   subst T.
-  destruct (return_indexed i init es z Ready Ow Fit Earlier Prior tau own k K a ty q c b idx clock tick
+  destruct Now as (Split & Beg2 & Rest & Seen & Saved).
+  destruct (return_indexed open_case i init es z Ready Ow Fit Earlier Prior tau own k K a ty q c b idx clock tick
     cv result yes no 0 true fs ix V _ x y h cell (S d0) (S d) g rows dest ltac:(lia) ltac:(lia)
     Old Fresh Active Level ltac:(lia) Before Kept ltac:(discriminate) (Have _ _ Term)
     (Retain q _ ltac:(change (d <> a);lia) ltac:(change (d < c);lia) Arg)
-    (Have _ _ Index) Fits Typed Nonempty Size Good DirectCase End ltac:(now exists before,D,after,out,saved))
+    (Have _ _ Index) Fits Typed Nonempty Size Good DirectCase End
+    ltac:(exists before,D,after,out,saved; exact (conj Split (conj Beg2 (conj Rest (conj Seen (conj Saved
+      (current_reads open_case _ _ _ _ _ _ _ _ (current_through open_case _ _ _ _ _ _ _ _ (or_intror Known) Flow) ReadFlow))))))))
     as (N & time & Elapsed & Live & Done).
-  exact (rejoin_factor prefix_rows i init es z Ready Ow Fit Earlier a own M n F 0 true poly j g rows term ty f key d
+  exact (rejoin_factor open_case prefix_rows i init es z Ready Ow Fit Earlier a own M n F 0 true poly j g rows term ty f key d
     tail c tau N time ix Input Low Away OK Poly Entry Fits Elapsed Live Done).
 Qed.

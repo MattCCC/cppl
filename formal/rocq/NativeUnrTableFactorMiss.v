@@ -138,7 +138,7 @@ Proof.
       left. exists ex. exact (conj (serve_kind _ _ _ _ _ Throw) eq_refl).
 Qed.
 
-Definition indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition indexed_variable open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -163,22 +163,22 @@ Definition indexed_variable prefix_rows i init es z a own M n F w s poly j g row
     S b <= idx /\ Linear.find_var (Linear.svarmap St) w s u = None /\
     fetch N (variables_at a) = Some (variables xs) /\ fits_index (List.length xs) /\
     NativeCxxLogic.below idx N /\
-    routed_term i init es z tau own reg (Automatic idx :: frames) (new_local N idx xs) (S idx) (S d) rows.
+    tracked_term open_case i init es z a N tau own reg (Automatic idx :: frames) (new_local N idx xs) (S idx) (S d) rows.
 
-Lemma miss_in_run : forall prefix_rows i init es z a,
+Lemma miss_in_run : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest own M n F w s poly j g rows term ty f key d tail c,
   calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s -> a < d ->
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  missing_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  missing_variable open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   rejected_at_limit i init es z a own M n F \/
-  indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  indexed_variable open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Next
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Next
     (tau & fs & cf & P & b & rest & ds & limits & G & St & ts & clock &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
-     Time & Missing & pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
+     Time & Missing & pre & data & suffix & site & h & Cut & Beg & Rem & At & [Terms Known]).
   set (env := prepared_env a term ty n f key) in *.
   set (k := factor_callback env (prepared_exit n) d w j (Some tail)) in *.
   set (p := NativeUnrTablePathValue.item_at d 0 j) in *.
@@ -221,18 +221,19 @@ Proof.
     assert (Fits : fits_index (List.length xs)) by (unfold fits_index;lia).
     pose proof (declare_index (actual i) a arg c b rest N idx frames xs Get Fits) as Born.
     rewrite Code in Born.
-    destruct (follow_terms i init es z Ready Ow Fit Earlier Prior pre data site suffix tau own h
+    destruct (follow_terms_from i init es z Ready Ow Fit Earlier Prior pre data site suffix tau own h
       frames N (S (S clock)) (S d) g _ rows 0 cmd reg (Automatic idx :: frames)
       (new_local N idx xs) (S idx) [] dest Cut Beg Rem End At Kept
       ltac:(unfold new_local;rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Kept)
-      Terms (passage_join _ _ _ _ _ _ Test Born)) as (before & D & post & live & Facts).
+      Terms (passage_join _ _ _ _ _ _ Test Born)) as (before & D & post & live & Flow & Cut2 & Beg' & Rest & Here & Saved).
     exists tau,fs,cf,P,b,ds,limits,G,St,ts,idx,xs,test,ok,bad,result,yes,no.
     split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Branch|].
     split;[exact Old|]. split;[exact Later|]. split;[exact Debit|]. split;[exact Key|].
     split;[exact Model|]. split;[exact Builder|]. split;[exact Paid|]. split;[exact Room|].
     split;[exact Gather|]. split;[lia|]. split;[exact Missing|]. split;[exact Get|]. split;[exact Fits|].
     split;[intros l cl Look;exact (Nat.lt_lt_succ_r _ _ (running_below _ _ _ _ _ _ _ _ At _ _ Look))|].
-    now exists before,D,post,site,live.
+    exists before,D,post,site,live. exact (conj Cut2 (conj Beg' (conj Rest (conj Here
+      (conj Saved (current_reads _ _ _ _ _ _ _ _ _ Known Flow)))))).
 Qed.
 
 Definition registration_failure i init es z a own n F M :=
@@ -439,7 +440,7 @@ Definition recording_variable prefix_rows i init es z a own M n F w s poly j g r
       es = prefix ++ e :: post /\ runs (initial i init) prefix y /\ runs y (e :: post) z /\
       client_at i first (picks,Running cmd J (State R (S clock))) /\ stored_terms (fst data) (S d) rows.
 
-Lemma record_in_run : forall prefix_rows i init es z a,
+Lemma record_in_run : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
@@ -447,16 +448,16 @@ Lemma record_in_run : forall prefix_rows i init es z a,
   forall own M n F w s poly j g rows term ty f key d tail c,
   value_frame a n F M -> a < d -> root ty <> a -> Syntax.int_ty_ok w s = true ->
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  indexed_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  indexed_variable open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  field_write i init (List.length es) z a F_variables_ \/
+  (field_write i init (List.length es) z a F_variables_ /\ open_case) \/
   recording_variable prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Low Away Valid
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Low Away Valid
     (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & Launch & _ & _ & _ & _ & Ty & _)
     (tau & fs & cf & P & b & ds & limits & G & St & ts & idx & xs & test & ok & bad & result & yes & no &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
-     Time & Missing & Get & Fits & Below & pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
+     Time & Missing & Get & Fits & Below & pre & data & suffix & site & h & Cut & Beg & Rem & At & [Terms Current]).
   set (env := prepared_env a term ty n f key) in *.
   set (k := factor_callback env (prepared_exit n) d w j (Some tail)) in *.
   set (p := NativeUnrTablePathValue.item_at d 0 j) in *.
@@ -522,7 +523,14 @@ Proof.
       destruct (variable_request _ _ _ _ _ Ready Ow Fit Earlier Prior (src own live) cmd b w s u
         ds limits G r (pushed_state St w s u) Path ltac:(rewrite Mem;exact StateR)
         (or_intror (ex_intro _ idx (ex_intro _ (List.length xs) (ex_intro _ cont
-          (conj eq_refl (conj ReadIndex Fits)))))) ReadKey Key) as [Done|[Bad _]];[now left|right;now left].
+          (conj eq_refl (conj ReadIndex Fits)))))) ReadKey Key) as [Done|[Bad Recover]];[now left|].
+      destruct Current as [Gone|Known];[right;left;now split|left]. apply Recover. rewrite Mem.
+      apply (variable_guard_at i init es z a R es _ _ _ _ _ StateR).
+      pose proof (variable_guard_from i init es z a N pre _ _ _ _ _ Model Known) as Guard.
+      assert (EqLen : es = pre ++ events) by now rewrite Cut,Split,app_nil_r.
+      rewrite EqLen in Guard |- *.
+      exact (carry_variables _ _ _ _ _ _ _ _ Guard (variable_interval _ _ _ _ _
+        (reads_terms_only _ _ _ _ (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Walk)))).
     + right;right.
       exists tau,fs,cf,P,b,ds,limits,G,St,ts,idx,xs,test,ok,bad,result,yes,no,Q,clock.
       split;[exact Pos|]. split;[exact Nonempty|]. split;[exact Site|].
@@ -787,7 +795,9 @@ Definition recorded_factor prefix_rows i init es z a own M n F w s poly j g rows
       NativeKernelLinear.builder_at T a ds limits G (Nat.pred (Nat.pred fuel_bound)) (indexed_state St w s u) /\
       fetch R (at_cell b) = Some (enc_typed w s u) /\
       fetch R (at_cell idx) = Some (V_index (List.length xs)) /\
-      routed_term i init es z rho own cont J T tick (S d) rows.
+      read_at i init es z rho own cont J T tick (fun pre data =>
+        stored_terms data (S d) rows /\ variable_guard i init es z a
+          (Linear.svarmap (indexed_state St w s u)) pre).
 
 Lemma emplace_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -830,7 +840,7 @@ Proof.
     ltac:(rewrite Cut,length_app;lia) Beg eq_refl Rem End At Key Read Typed Index Fits
     ltac:(intros;discriminate))
     as (tree & events & x & rest & out & rho & live & T & tick & answer &
-      Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & _ & _ & Done).
+      Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & _ & (_ & _ & Written) & Done).
   assert (Whole : es = (pre ++ events) ++ rest) by now rewrite Cut,Split,app_assoc.
   pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
   destruct answer as [v|err];[|contradiction].
@@ -844,10 +854,12 @@ Proof.
   split;[exact After|]. split;[exact Push|]. split;[exact StateR|].
   exists tree,T,rho,tick. split;[exact Size|]. split;[exact Elapsed|].
   split;[exact (running_below _ _ _ _ _ _ _ _ At)|]. split;[exact Update|].
-  split;[exact (proj2 Done _ _ _ _ _ StateR Missing Size ltac:(lia))|].
+  pose proof (proj2 Done _ _ _ _ _ StateR Missing Size ltac:(lia)) as Updated.
+  split;[exact Updated|].
   split;[exact Typed|]. split;[exact Index|].
   pose proof (Preserve _ _ Terms) as Kept.
   destruct x as [D X]. cbn [snd] in Back. subst X.
   exists (pre ++ events),D,rest,out,live.
-  exact (conj Whole (conj Before (conj Tail (conj EndAt Kept)))).
+  exact (conj Whole (conj Before (conj Tail (conj EndAt (conj Kept
+    (variable_guard_from _ _ _ _ _ _ _ _ _ _ _ _ Updated (Written es Cut eq_refl))))))).
 Qed.

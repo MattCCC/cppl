@@ -544,7 +544,9 @@ Definition selection_stop i init es z a own n F M w s (poly : Normalize.poly) j 
   ((exists fs cf, nth_error (fst poly) j = Some (fs,cf) /\ branch w s fs <> Direct) \/
     bound_failure i init es z a own n F M).
 
-Lemma resume_registered : forall prefix_rows i init es z,
+From CppL Require Import NativeUnrTableFactorLookup.
+
+Lemma resume_registered : forall (open_case : Prop) prefix_rows i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem cmd stack a own M n F w s poly j g rows term ty f key d tail c,
@@ -555,17 +557,17 @@ Lemma resume_registered : forall prefix_rows i init es z,
   registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   selection_stop i init es z a own n F M w s poly j \/
-  factor_resumed prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  factor_resumed open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away OK Poly Entry Registered.
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Low Away OK Poly Entry Registered.
   destruct w as [|w].
-  { right. destruct (resume_unbounded prefix_rows i init es z Ready Ow Fit Earlier Prior dest a own M n F 0 s poly
+  { right. destruct (resume_unbounded open_case prefix_rows i init es z Ready Ow Fit Earlier Prior dest a own M n F 0 s poly
       j g rows term ty f key d tail c End Input Low Away OK Poly Entry Registered) as [Need|Found];[left|now right].
     split;[exact Need|left]. destruct Need as [Bad|Need];[contradiction|exact Need]. }
   destruct Registered as
     (fs & cf & b & ds & limits & G & St & ts & idx & cv & result & yes & no & clock & T & tau & tick & V & x & y & h &
      Pos & Nonempty & Before & Later & Old & Fresh & Active & Fits & Missing & Builder & Paid & Room & Gather &
-     Layout & Move & Level & Model & Bound & Index & Term & origin & Started).
+     Layout & Move & Level & Model & Bound & Index & Term & origin & Known & Started).
   set (env := prepared_env a term ty n f key) in *.
   set (K := expression_stack d F) in *.
   set (k := factor_callback env (prepared_exit n) d (S w) j (Some tail)) in *.
@@ -618,7 +620,7 @@ Proof.
     cont ret (at_cell clock) w s fields rho held mem cmd stack End ltac:(lia) ltac:(lia) KeptT ReadyU Has Typed
     Away OK Fits Started)
     as [Done|(resume & stamp & H & cs & Resume & Get & N & m & res & pre & [data point] & post & out & live &
-      _ & Cut & Beg & Rem & Place & At & Reply & Retained & tag & list & Change & Written)].
+      Flow & Cut & Beg & Rem & Place & At & Reply & Retained & tag & list & Change & Written)].
   { now left. }
   right. cbn [snd] in Place. subst point.
   set (cl' := Cell tag (around H list)).
@@ -676,16 +678,24 @@ Proof.
   { rewrite Unchanged by (change (d <> a);lia).
     exact (Retain q _ ltac:(change (d <> a);lia) ltac:(change (d < c);lia) Arg). }
   assert (ReturnedTy : fetch N ty = Some (type_value (S w) s)) by (now rewrite Unchanged by exact Away).
-  destruct (follow_terms i init es z Ready Ow Fit Earlier Prior pre data out post tau own live
+  destruct (follow_terms_from i init es z Ready Ow Fit Earlier Prior pre data out post tau own live
     B N m (S d) g _ rows 0 (resume (accepted VUnit)) op B N (S m) [] dest Cut Beg Rem End At
-    AtP AtP (Retained eq_refl) Next) as (before & D & after0 & saved & Now).
+    AtP AtP (Retained eq_refl) Next) as (before & D & after0 & saved & ReadFlow & Now).
   rewrite New in ReturnedTerm,ReturnedIx,ReturnedArg,ReturnedTy,Now.
-  destruct (return_indexed i init es z Ready Ow Fit Earlier Prior tau own k K a ty q c b idx clock tick
+  assert (KeptVars : variables_recorded i init es z a R origin).
+  { intros rs Read. apply Known. unfold fetch. change (root (vars a)) with a.
+    unfold R in Read. unfold fetch in Read. change (root (vars a)) with a in Read.
+    rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ GetV) in Read.
+    rewrite GetV. exact Read. }
+  destruct Now as (Split & Beg2 & Rest & Seen & Saved).
+  destruct (return_indexed open_case i init es z Ready Ow Fit Earlier Prior tau own k K a ty q c b idx clock tick
     cv result yes no (S w) s fs ix R _ x y h cell (S m) (S d) g rows dest ltac:(lia) ltac:(lia)
     Old Fresh Active Fuel ltac:(lia) Before InR ltac:(discriminate) ReturnedTerm ReturnedArg ReturnedIx
-    Fits ReturnedTy Nonempty Size Good DirectCase End ltac:(now exists before,D,after0,out,saved))
+    Fits ReturnedTy Nonempty Size Good DirectCase End
+    ltac:(exists before,D,after0,out,saved; exact (conj Split (conj Beg2 (conj Rest (conj Seen (conj Saved
+      (current_reads open_case _ _ _ _ _ _ _ _ (current_through open_case _ _ _ _ _ _ _ _ (or_intror KeptVars) Flow) ReadFlow))))))))
     as (V' & time & Elapsed & Live & Done).
-  exact (rejoin_factor prefix_rows i init es z Ready Ow Fit Earlier a own M n F (S w) s poly j g rows term ty f key d
+  exact (rejoin_factor open_case prefix_rows i init es z Ready Ow Fit Earlier a own M n F (S w) s poly j g rows term ty f key d
     tail c tau V' time ix Input Low Away OK Poly Entry Fits Elapsed Live Done).
 Qed.
 

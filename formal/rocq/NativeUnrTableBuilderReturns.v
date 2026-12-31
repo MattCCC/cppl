@@ -779,14 +779,6 @@ Proof.
     exact (conj Moved (conj Level (conj Term (conj Facts (conj Index (conj TypeAt Past)))))).
 Qed.
 
-Lemma carry_variables : forall i init es z a keys pre later,
-  variable_guard i init es z a keys pre ->
-  field_since i init a F_variables_ (List.length pre) (List.length later) ->
-  variable_guard i init es z a keys later.
-Proof.
-  intros * Before Flow St vt Same Table state Life Rest.
-  exact (Before St vt Same Table state Life (field_since_join _ _ _ _ _ _ _ Flow Rest)).
-Qed.
 
 Lemma registration_ordered : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -5555,7 +5547,7 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
      a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
      Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
      NativeKernelLinearMembers.moved a M U /\
-     cache_payment_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a s)
+     cache_payment_at (fun _ _ _ _ => False) (delivered_progress False prefix_rows i init es z state a s)
        i init es z state a (registered_cache i init es z a state) picks own U count term ty addr key d F
        w s poly b cf route (Normal (as_index 0)) /\
      ((prior_tree i init es d /\ previous_write i init es) \/
@@ -5563,7 +5555,7 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
       | None,_ | Some [],0 => direct_saved prefix_rows i init es z a s own U count F w poly route amount parts
       | Some [],S _ => registered_cache i init es z a state own U count term ty addr key d F w s poly amount
       | Some (_::_),_ => exists t p j k' d' sign,
-          loop_delivered prefix_rows i init es z state a own U count F w sign poly t p j k' d'
+          loop_delivered False prefix_rows i init es z state a own U count F w sign poly t p j k' d'
       end)) \/
   exists q n f idx b sf ds limits G r base R x y t cell d cl,
     let key := Normalize.rfactors w s parts in
@@ -5612,8 +5604,8 @@ Proof.
   - destruct Kind as [[-> DirectCase]|Failure].
     2: { right. left. left. exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ End
            _ _ _ _ _ _ _ _ _ _ _ _ _ Failure Returned). }
-    destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-      tau own k K ty n w s parts Site fuel base c (Normal (as_index 0)) Returned)
+    destruct (index_registered False prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+      tau own k K ty n w s parts Site (or_introl (conj DirectCase Variables)) fuel base c (Normal (as_index 0)) Returned)
       as [Done|Later];[now left|right;left;right;split;[exact DirectCase|]].
     destruct Later as (term & count & addr & key & d & M0 & cf & ms & v & F & U & b0 &
       Stack & Callback & Early & Away & Typed & ValidType & Poly & Move & Payment).

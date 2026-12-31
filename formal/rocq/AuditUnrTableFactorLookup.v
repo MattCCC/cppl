@@ -20,4 +20,11 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.variable_order_unique
   NativeUnrTableFactorLookup.variable_guard_from
   NativeUnrTableFactorLookup.variable_guard_at
-  NativeUnrTableFactorLookup.variable_rows_at.
+  NativeUnrTableFactorLookup.variable_rows_at
+  NativeUnrTableFactorLookup.carry_variables
+  NativeUnrTableFactorLookup.variable_interval
+  NativeUnrTableFactorLookup.current_through
+  NativeUnrTableFactorLookup.current_reads
+  NativeUnrTableFactorLookup.current_move
+  NativeUnrTableFactorLookup.held_variables
+  NativeUnrTableFactorLookup.current_saved.
