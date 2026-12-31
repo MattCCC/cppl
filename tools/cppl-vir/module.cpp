@@ -99,9 +99,6 @@ void Decoder::module(const Value& document, bool library) {
     imports.clear();
     for (const auto& [name, digest] : field(document, "imports").as_object()) {
         needs("imports");
-        const auto dependency = result.dependencies.find(name);
-        require(dependency != result.dependencies.end() && dependency->second.digest == digest.as_string(),
-                "missing or stale dependency");
         imports.insert(name);
     }
     require(!imports.contains(space), "self import");

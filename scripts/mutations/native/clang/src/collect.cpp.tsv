@@ -3,7 +3,6 @@ module-import-visible	clang/src/collect.cpp	*current.imports = true;	*current.im
 instantiation-is-no-storage	clang/src/collect.cpp	if (kind == CXCursor_VarDecl && !generated_name(cursor, *collector.selection))	if (kind == CXCursor_VarDecl)	^negative_bracketed_declarators$
 split-helper-is-no-function	clang/src/collect.cpp	(kind != CXCursor_FunctionDecl || clang_Cursor_getNumTemplateArguments(cursor) <= 0)	clang_Cursor_getNumTemplateArguments(cursor) <= 0	^e2e_case_split$
 asserting-attribute-redeclaration	clang/src/collect.cpp	verified.push_back(clang_getCanonicalCursor(declaration));	verified.push_back(declaration);	^negative_verified_functions$
-asserting-attribute-own-text	clang/src/collect.cpp	&& clang_File_isEqual(file, own) == 0;	&& clang_File_isEqual(file, own) == 0 && false;	^unit_resource_hardening_test$
 template-argument-default-refinement	clang/src/collect.cpp	if (auto by_default = defaulted(named)) {	if (auto by_default = std::optional<RefinedTemplateArgument>{}) {	^negative_refinement_types$
 template-argument-decltype-refinement	clang/src/collect.cpp	if (kind == CXCursor_DeclRefExpr && user_template.has_value()) {	if (false && kind == CXCursor_DeclRefExpr && user_template.has_value()) {	^negative_refinement_types$
 declaration-name-contract-owner	clang/src/collect.cpp	std::string symbol = symbol_of(specialization);	std::string symbol = take(clang_getCursorUSR(specialization));	^unit_declaration_names_test$|^e2e_declaration_names$
@@ -17,4 +16,3 @@ validation-local-boolean	clang/src/collect.cpp	if (clang_getCanonicalType(clang_
 validation-if-init	clang/src/collect.cpp	(!head->separator || start.offset > *head->separator)	true	^negative_runtime_validation_matrix$
 validation-for-increment	clang/src/collect.cpp	operand(*parts->condition);	operand(parts->increment.value_or(*parts->condition));	^negative_runtime_validation_matrix$
 validation-unevaluated	clang/src/collect.cpp	kind == CXCursor_UnaryExpr || kind == CXCursor_CXXTypeidExpr ||	kind == CXCursor_CXXTypeidExpr ||	^negative_runtime_validation_matrix$
-pack-argument-elements	clang/src/collect.cpp	argument.spelling = (**printed)[position];	argument.spelling = std::to_string(index);	^e2e_fold_expressions$

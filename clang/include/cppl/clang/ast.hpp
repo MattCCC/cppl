@@ -635,16 +635,15 @@ struct Parameter {
 // canonical type spelling -- so that two specializations are compared by what
 // they were instantiated at rather than by how the use site spelled it
 // (SPEC.md 43, formal identity is semantic rather than spelling-only). A pack
-// is kept as the list of its elements Clang prints for the specialization,
-// `<unsigned int, int>`, which libclang offers in no other form (SPEC.md G.9).
-// A member function's are its class's: the name of the class specialization
+// is `Other`: libclang names its kind and nothing of its elements (SPEC.md
+// G.9). A member function's are its class's: the name of the class specialization
 // it was instantiated with, `Enclosing`. Those of a specialization of a
 // function template end with the name of the function whose body names the
 // contract instantiated with it, `Enclosing` again: what Clang prints for two
 // specializations can be alike, an integral argument without its type or the
 // one spelling of two local classes (SPEC.md TEMPLATE-003).
 struct TemplateArgument {
-    enum class Kind : std::uint8_t { Integral, Type, Pack, Other, Enclosing };
+    enum class Kind : std::uint8_t { Integral, Type, Other, Enclosing };
 
     Kind kind = Kind::Other;
     long long integral = 0;

@@ -10,7 +10,6 @@
 #include "types.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <clang-c/CXFile.h>
 #include <clang-c/CXSourceLocation.h>
 #include <clang-c/CXString.h>
@@ -63,60 +62,6 @@ bool in_namespace_std(CXCursor cursor) {
         }
     }
     return false;
-}
-
-// The template argument list Clang prints for the specialization `cursor`,
-// split into its arguments: from `unsigned int f<<int, int>, 3>(int, int)` this
-// yields `<int, int>` and `3`. The list is the one following the function's
-// own name and followed by its parameters, so a name or a `<` in the return
-// type is not taken for it. Nothing where no such list is found.
-std::optional<std::vector<std::string>> printed_template_arguments(CXCursor cursor) {
-    CXPrintingPolicy policy = clang_getCursorPrintingPolicy(cursor);
-    clang_PrintingPolicy_setProperty(policy, CXPrintingPolicy_TerseOutput, 1);
-    clang_PrintingPolicy_setProperty(policy, CXPrintingPolicy_FullyQualifiedName, 1);
-    const std::string printed = take(clang_getCursorPrettyPrinted(cursor, policy));
-    clang_PrintingPolicy_dispose(policy);
-    const std::string name = take(clang_getCursorSpelling(cursor)) + "<";
-    const auto identifier = [](char character) {
-        return (std::isalnum(static_cast<unsigned char>(character)) != 0) || character == '_';
-    };
-    for (std::size_t at = printed.find(name); at != std::string::npos; at = printed.find(name, at + 1)) {
-        if (at != 0 && identifier(printed[at - 1])) {
-            continue;
-        }
-        const std::size_t open = at + name.size() - 1;
-        std::vector<std::string> arguments;
-        std::string current;
-        int depth = 0;
-        std::size_t index = open;
-        for (; index < printed.size(); ++index) {
-            const char character = printed[index];
-            if (character == '<' || character == '(' || character == '{' || character == '[') {
-                if (depth++ == 0) {
-                    continue;
-                }
-            } else if (character == '>' || character == ')' || character == '}' || character == ']') {
-                if (--depth == 0) {
-                    break;
-                }
-            } else if (character == ',' && depth == 1) {
-                arguments.push_back(std::move(current));
-                current.clear();
-                continue;
-            }
-            if (!current.empty() || character != ' ') {
-                current += character;
-            }
-        }
-        if (index + 1 >= printed.size() || printed[index + 1] != '(') {
-            continue;
-        }
-        if (!current.empty() || !arguments.empty()) {
-            arguments.push_back(std::move(current));
-        }
-        return arguments;
-    }
-    return std::nullopt;
 }
 
 bool is_member_function(CXCursorKind kind) {
@@ -181,9 +126,8 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Colle
         return arguments;
     }
     const int count = clang_Cursor_getNumTemplateArguments(cursor);
-    // libclang names a pack's kind and nothing of its elements, so a pack is
-    // read from the arguments Clang prints, read once for the specialization.
-    std::optional<std::optional<std::vector<std::string>>> printed;
+    // libclang names a pack's kind and nothing of its elements: a pack is
+    // `Other`, and the body named last tells its specializations apart.
     for (int index = 0; index < count; ++index) {
         const auto position = static_cast<unsigned>(index);
         TemplateArgument argument;
@@ -198,22 +142,6 @@ std::vector<TemplateArgument> template_arguments_of(CXCursor cursor, const Colle
                 argument.spelling = take(clang_getTypeSpelling(clang_getCanonicalType(type)));
                 break;
             }
-            case CXTemplateArgumentKind_Pack:
-                if (!printed.has_value()) {
-                    printed = printed_template_arguments(cursor);
-                }
-                // A list that does not have one argument per position is not
-                // read: the pack stays `Other`, which never tells two
-                // specializations apart, so a contract it would pair is
-                // refused as not resolved rather than paired with another's.
-                if (*printed && (*printed)->size() == static_cast<std::size_t>(count)) {
-                    argument.kind = TemplateArgument::Kind::Pack;
-                    argument.spelling = (**printed)[position];
-                } else {
-                    argument.kind = TemplateArgument::Kind::Other;
-                    argument.spelling = std::to_string(index);
-                }
-                break;
             default:
                 argument.kind = TemplateArgument::Kind::Other;
                 argument.spelling = std::to_string(index);
@@ -303,23 +231,14 @@ bool in_class_template(CXCursor function) {
     return false;
 }
 
-// Whether `declaration` stands in a file other than the unit's own text, which
-// the offsets of a selection are in: a header may declare another function at
-// an offset the unit's text has a verified one at.
-static bool in_another_file(CXCursor declaration) {
-    CXTranslationUnit unit = clang_Cursor_getTranslationUnit(declaration);
-    CXFile own = clang_getFile(unit, take(clang_getTranslationUnitSpelling(unit)).c_str());
-    CXFile file = nullptr;
-    clang_getFileLocation(clang_getCursorLocation(declaration), &file, nullptr, nullptr, nullptr);
-    return file != nullptr && own != nullptr && clang_File_isEqual(file, own) == 0;
-}
-
 // Whether `function` is a declaration its author marked `verified`. A
-// specialization is verified through the template marked so.
+// specialization is verified through the template marked so. The offsets of a
+// selection are in the unit's own text, and a declaration of another file has
+// an offset none of them is (`physical_offset`).
 bool marked_verified(CXCursor function, const Selection& selection) {
     const std::optional<CXCursor> primary = specialized_template(function);
     const CXCursor stated = primary.has_value() ? stated_declaration(*primary, selection) : function;
-    return std::ranges::contains(selection.verified_offsets, physical_offset(stated)) && !in_another_file(stated);
+    return std::ranges::contains(selection.verified_offsets, physical_offset(stated));
 }
 
 // Every declaration of each verified function, those included that do not say

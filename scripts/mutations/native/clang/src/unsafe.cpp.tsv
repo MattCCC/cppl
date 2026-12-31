@@ -26,6 +26,6 @@ unsafe-reaches-whole-object	clang/src/unsafe.cpp	reach(other);	(void)other;	^neg
 unsafe-binding-named	clang/src/unsafe.cpp	const CXCursor declaration = clang_getCursorReferenced(cursor);	const CXCursor declaration = clang_getCursorReferenced(cursor); if (decomposition_of(declaration).has_value()) return CXChildVisit_Continue;	^negative_unsafe_exits_adversarial$
 unsafe-integer-copy	clang/src/unsafe.cpp	if (!integer_copy(statement)) {	if (!integer_copy(statement) || clang_getCursorKind(statement) == CXCursor_DeclStmt) {	^scenario_unsafe_effects_block_exits$
 unsafe-local-references	clang/src/unsafe.cpp	if (!integer_copy(statement)) {	if (!integer_copy(statement) && clang_getCursorKind(statement) != CXCursor_DeclStmt) {	^scenario_unsafe_effects_block_exits$
-object-reference-unsafe	clang/src/unsafe.cpp	found.insert(clang_hashCursor(bound->access.declaration));	(void)bound;	^negative_object_references$
 unsafe-member-write-rooted	clang/src/unsafe.cpp	return !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	return access->path.empty() && !access->dereferenced && clang_equalCursors(access->declaration, declaration) != 0;	^negative_unsafe_boundary$
 unsafe-rebind-static-operator	clang/src/unsafe.cpp	const int skipped = as_operator || static_operator_form(root, callee) ? 1 : 0;	const int skipped = as_operator ? 1 : 0;	^negative_member_forms$
+object-reference-unsafe	clang/src/unsafe.cpp	record_storage(cursor, found);	(void)cursor;	^negative_object_references$

@@ -12,5 +12,4 @@ float-bridge-pragma-gate	compiler/driver/src/pipeline.cpp	parse_request.floating
 proof-state-accepted	compiler/driver/src/pipeline.cpp	record.proofs.back().accepted = result.verdict.is_proven() && record.written_proof == trace.name;	record.proofs.back().accepted = record.written_proof == trace.name;	^e2e_explain_proofs$
 objc-analysis-language	compiler/driver/src/pipeline.cpp	parse_request.objective_c = request.language == Language::ObjectiveCpp;	parse_request.objective_c = false;	^negative_objective_c_in_checked_code$
 objc-unit-words-as-cpp	compiler/driver/src/pipeline.cpp	const bool objective_c = request.language == Language::ObjectiveCpp || request.objective_c_words;	const bool objective_c = request.language == Language::ObjectiveCpp;	^e2e_objective_cpp$
-bind-vague-linkage-dropped	compiler/driver/src/pipeline.cpp	return function != nullptr && function->vague_linkage;	return function != nullptr && false;	^negative_link_binding_formats$
 math-declaration-without-law	compiler/driver/src/pipeline.cpp	(!syntax.laws.empty() || frontend::writes_mathematics(stream))	(!syntax.laws.empty())	^conformance_grammar_productions$

@@ -9,3 +9,4 @@ vir-wire-package-verifier	tools/cppl-vir/wire.cpp	field(object, "verifier").as_s
 vir-wire-package-pin	tools/cppl-vir/wire.cpp	field(object, "digest").as_string() == result.digest	field(object, "digest").is_string()	^e2e_vir_interchange$
 vir-wire-unique-import	tools/cppl-vir/wire.cpp	decoder.result.dependencies.emplace(name, std::move(package)).second	decoder.result.dependencies.emplace(name, std::move(package)).first != decoder.result.dependencies.end()	^e2e_vir_interchange$
 vir-wire-namespace	tools/cppl-vir/wire.cpp	!packages_by_name.contains(detail::field(decoder.result.document, "module").as_string())	true	^e2e_vir_interchange$
+vir-wire-import-pin	tools/cppl-vir/wire.cpp	provider->second.digest == pin.as_string()	pin.is_string()	^e2e_vir_interchange$
