@@ -483,7 +483,7 @@ Proof.
   intros *. apply (prepared_to_caller_at (Nat.pred fuel_bound)). apply Nat.le_pred_l.
 Qed.
 
-Definition caller_read_at level i init es z a own n F M ys x (post : (rv -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop) :=
+Definition caller_read_at level i init es z a own n F M ys x (post : (rv -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> list event -> (nat -> nat) -> nat -> Prop) :=
   exists f w s t k K L rho N c R,
     a < n /\ S (S n) <= f /\
     F = prepared_stack f (key_cell t f) (division_stack n k K) /\
@@ -491,13 +491,13 @@ Definition caller_read_at level i init es z a own n F M ys x (post : (rv -> comm
     NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a (S level) /\
     NativeUnrTableBuildCacheRestore.retained a N R /\
     returned_rows i init es z rho own n F N c ys x /\
-    past_result i init es z rho own k K (State R c) (Normal (successful ys x)) /\ post k K R.
+    exists pre, result_at pre i init es z rho own k K (State R c) (Normal (successful ys x)) /\ post k K R pre rho c.
 
 Definition caller_read i init es z a own n F M ys x :=
   caller_read_at (Nat.pred fuel_bound) i init es z a own n F M ys x
-    (fun _ _ R => exists d key, saved_model a M d key ys x (Nat.pred fuel_bound) fuel_bound R).
+    (fun _ _ R _ _ _ => exists d key, saved_model a M d key ys x (Nat.pred fuel_bound) fuel_bound R).
 
-Lemma read_to_caller_at : forall level i init es z a own n F M ys x dest d key (post : (rv -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop),
+Lemma read_to_caller_at : forall level i init es z a own n F M ys x dest d key (post : (rv -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> list event -> (nat -> nat) -> nat -> Prop),
   S level <= fuel_bound -> calling (snd z) = Some dest -> value_frame a n F M ->
   NativeKernelLinear.level_at M a level ->
   read_exit i init es z a own n F M ys x d key ->
@@ -505,7 +505,9 @@ Lemma read_to_caller_at : forall level i init es z a own n F M ys x dest d key (
     F = prepared_stack f (key_cell t f) (division_stack n k K) ->
     M = prepared_memory (memory (frame_at a L n true)) f w s t ->
     NativeKernelLinearMembers.moved a L R ->
-    saved_model a M d key ys x level (S level) R -> post k K R) ->
+    saved_model a M d key ys x level (S level) R ->
+    forall pre rho c, result_at pre i init es z rho own k K (State R c) (Normal (successful ys x)) ->
+    post k K R pre rho c) ->
   caller_read_at level i init es z a own n F M ys x post.
 Proof.
   intros * Small End Frame Level (rho & Q & c & Moved & Done & Keep & Rows & Update) Use.
@@ -514,7 +516,8 @@ Proof.
   exists f,w,s,t,k,K,L,rho,Q,c,R.
   split;[exact Low|]. split;[exact Later|]. split;[exact Stack|]. split;[exact Locals|].
   split;[exact Move|]. split;[exact Full|]. split;[exact Held|]. split;[exact Rows|].
-  split;[exact Past|]. refine (Use f w s t k K L R Stack Locals Move _).
+  destruct Past as [pre Past]. exists pre. split;[exact Past|].
+  refine (Use f w s t k K L R Stack Locals Move _ pre rho c Past).
   intros ds limits G St w0 s0 t0 e Model Early Key Valid Expr Fit Wide Desc OK.
   apply (Transfer _ _ _ _ Small).
   exact (Update _ _ _ _ _ _ _ _ _ Model Early Key Valid Expr Fit Wide Desc OK).
@@ -528,14 +531,14 @@ Lemma read_to_caller : forall i init es z a own n F M ys x dest d key,
 Proof.
   intros * End Frame Level Read.
   refine (read_to_caller_at (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _ (Nat.le_refl _) End Frame Level Read _).
-  intros f w s t k K L R _ _ _ Model. now exists d,key.
+  intros f w s t k K L R _ _ _ Model _ _ _ _. now exists d,key.
 Qed.
 
 Lemma literal_saved_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest pre entry e rest tau own h F d term ty n f key V M clock ds limits G level St w sign t v
-    (post : (rv -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop),
+    (post : (rv -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> list event -> (nat -> nat) -> nat -> Prop),
   let x := Semantics.twrap w sign v in
   let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
   let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
@@ -556,7 +559,8 @@ Lemma literal_saved_in_run : forall i init es z a,
     saved_model a M d key [] x level (S level) R ->
     fits_wide x -> expr_same [] x (Linear.enone x) ->
     NativeKernelLinear.builder_at R a ds limits G (S level) (Linear.with_value St w sign t (Linear.enone x)) ->
-    post k' K' R) ->
+    forall prefix rho c, result_at prefix i init es z rho own k' K' (State R c) (Normal (successful [] x)) ->
+    post k' K' R prefix rho c) ->
   read_exit i init es z a own n F M [] x d key /\
   caller_read_at level i init es z a own n F M [] x post.
 Proof.
@@ -574,10 +578,10 @@ Proof.
   split;[exact Back|].
   refine (read_to_caller_at level _ _ _ _ _ _ _ _ _ _ _ _ d key _ Amount End Frame
     (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Back _).
-  intros f' w' s' t' k' K' L R Stack Heap Move Update.
+  intros f' w' s' t' k' K' L R Stack Heap Move Update prefix rho c Return.
   pose proof (NativeKernelLinearSteps.twrap_wide w sign v Width Wide) as FitX.
   assert (Same : expr_same [] x (Linear.enone x)) by repeat constructor.
-  refine (Use f' w' s' t' k' K' L R Stack Heap Move Update FitX Same _).
+  refine (Use f' w' s' t' k' K' L R Stack Heap Move Update FitX Same _ prefix rho c Return).
   refine (Update ds limits G St w sign t (Linear.enone x) Model Time Key Valid Same I FitX _ Width).
   split;[constructor|]. rewrite Shape. reflexivity.
 Qed.
@@ -590,7 +594,7 @@ Definition literal_caller prefix_rows i init es z a :=
     NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) St /\
     read_exit i init es z a own n F M [] x d key /\
     caller_read_at (Nat.pred fuel_bound) i init es z a own n F M [] x
-      (fun _ _ R => saved_model a M d key [] x (Nat.pred fuel_bound) fuel_bound R /\
+      (fun _ _ R _ _ _ => saved_model a M d key [] x (Nat.pred fuel_bound) fuel_bound R /\
         NativeKernelLinear.builder_at R a ds limits G fuel_bound (Linear.with_value St w sign t (Linear.enone x))).
 
 Lemma literal_to_caller : forall prefix_rows i init es z a,
@@ -615,7 +619,7 @@ Proof.
     refine (literal_saved_in_run i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty n f key V M c
       defs lm ctx (Nat.pred fuel_bound) _ w sign t v _ End Cut Beg Tail Call At Low Time (Nat.le_refl _) Frame
       Model Empty Key Valid Shape Width Wide _).
-    intros f' w' s' t' k' K' L R _ _ _ Update _ _ New. exact (conj Update New).
+    intros f' w' s' t' k' K' L R _ _ _ Update _ _ New _ _ _ _. exact (conj Update New).
 Qed.
 
 Definition after_save_at tag i init es z a state own M term ty n f key d F w s poly ys x :=
