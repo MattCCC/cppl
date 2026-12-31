@@ -10,7 +10,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrBufferContracts NativeUnrKernelMembers NativeUnrBufferEndpoint
   NativeUnrTableNames NativeUnrTableLogic NativeUnrIntegrated NativeUnrIntegratedPolicy
   NativeUnrIntegratedAllocation NativeUnrIntegratedContinuation NativeUnrPublishedHeap.
-From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrPrimitiveReads.
+From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrPrimitiveReads
+  NativeUnrRetirement.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -73,7 +74,8 @@ Definition finished prior f i sigma pi es u :=
   let E := allocator (environment i) in let rho := fixed_by E pi in
   let j := named i rho in let F := environment j in
   let b := launch i sigma rho in
-  checked_growth u /\ memory_at u /\ NativeUnrPrimitiveReads.initialized prior i sigma pi es u /\
+  checked_growth u /\ memory_at u /\ NativeUnrRetirement.ended es u /\
+  NativeUnrPrimitiveReads.initialized prior i sigma pi es u /\
   start H source_octets f b /\
   addressable F /\ refuses F = refuses E /\ turn F = turn (environment i) /\
   exists tail z t r,
@@ -86,6 +88,7 @@ Definition finished prior f i sigma pi es u :=
       numbered h /\ t = client h /\ NativeCxxLogic.below (next t) (memory t) /\
       (forall a cl, In (a,cl) (memory t) -> own a = false) /\
       NativeUnrInputBoxes.inputs j h /\ retained_on j t h /\
+      (forall a, In (EndCell a) trace -> NativeUnrTableStable.past a t) /\
       NativeUnrPublishedHeap.transfers prior j t r h /\
       match r with Normal _ => True | Thrown ex => refused_at E F fs ex end) /\
     exists v, retained j t = Some v /\
@@ -111,6 +114,7 @@ Proof.
   { destruct u as [|[P [tau [c K own h| | |]]]]; try exact I.
     destruct c; try exact I. exact (frame_length prior _ _ _ _ _ _ _ _ _ _ _ Begin Prefix). }
   split; [exact (memory_prefix prior _ _ _ _ Begin Prefix)|].
+  split; [exact (NativeUnrRetirement.prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrPrimitiveReads.by_value prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact Start|]. split; [exact Addr|]. split; [exact Refuse|]. split; [exact Turn|].
   destruct (original prior _ _ Begin) as (a & _ & Symbol & _).
@@ -139,7 +143,9 @@ Proof.
     exists fs,picks,own,h. split; [exact Length|]. split; [exact Last|].
     split; [exact Names|]. split; [exact Store|]. split; [exact Low|].
     split; [exact Free|]. split; [exact Inputs|].
-    split; [exact (retained_context _ _ t r h New Names Low)|]. split.
+    split; [exact (retained_context _ _ t r h New Names Low)|].
+    split; [exact (NativeUnrRetirement.release_end prior _ _ _ _ _ _ _ _ _ _ Start Length Last Store)|].
+    split.
     + exact (transfer_exit prior _ _ j _ _ t r fs E picks own h
         Start eq_refl Full Exit Length Last Names Store Low).
     + destruct r; [exact I|]. apply (physical_failure _ _ _ _ Refuse).
