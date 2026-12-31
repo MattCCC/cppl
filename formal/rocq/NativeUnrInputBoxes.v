@@ -12,7 +12,8 @@ From CppL Require Import NativeCxxRepresentation NativeKernelRepresentation Nati
 From CppL Require NativeUnrMachine NativeUnrSpecialBoxAccess NativeUnrBoxProjection NativeUnrTarget
   NativeKernelObjectMatch NativeKernelLentPlaces NativeCxxTokens NativeKernelOpenDefinition NativeKernelValues
   NativeUnrSpecialCapability NativeUnrSpecialBoxFactory NativeUnrSpecialBox NativeUnrSpecialEnd
-  NativeUnrSource NativeUnrRealize NativeUnrRun.
+  NativeUnrSource NativeUnrRealize NativeUnrRun NativeUnrSpecialEffects
+  NativeKernelSubtractionInputs NativeKernelCallerLifetime.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -357,6 +358,8 @@ Definition boxed E h n b v w :=
     (autos b) (blocks b) (operation b) (asked b) in
   let source := Code.call 10 [RMove p] in
   let target := memory (Machine.born (moved_from v) (client b)) in
+  let base := HStore (client b) (autos b) (blocks h) (operation b) (asked b) in
+  below (next (client b)) (memory (client b)) /\
   NativeUnrRealize.reaches E NativeUnrRun.kernel_enter NativeUnrRun.kernel_open
     (Factory.after_call E (next s) v target) source s /\
   twp E kernel_special (call false of_any 10%positive [HMove (Raw p)]) t
@@ -366,18 +369,21 @@ Definition boxed E h n b v w :=
       settled_at d (Raw p) (left_by w) /\ stands eq (memory (blocks d)) (moved_from v) (left_by w) [] /\
       numbered d /\
       match answer with
-      | Some ex => z = Thrown ex /\ restored h d
+      | Some ex => z = Thrown ex /\ restored h d /\ NativeUnrSpecialRecovery.dispose E base d
       | None => exists y, z = Normal (HVal y) /\ enlarged (n+1) h d /\
           stands eq (memory (blocks d)) (box v) y (next (blocks b) :: cells) /\
           forall k K, reach E kernel_special (TRunning (TDelete y k) K d)
-            (fun ms x => ms = [] /\ exists f, x = TRunning k K f /\ restored h f /\ numbered f)
+            (fun ms x => ms = [] /\ exists f, x = TRunning k K f /\ restored h f /\ numbered f /\
+              NativeUnrSpecialRecovery.dispose E base f)
       end).
 
 Local Lemma boxed_argument : forall E h n b v w, numbered h -> enlarged n h b ->
+  below (next (client b)) (memory (client b)) ->
   is_object v -> movable v = true -> stands eq (memory (blocks b)) v w (seq (next (blocks h)) n) ->
   boxed E h n b v w.
 Proof.
-  intros * Nu More Obj Move Rep. cbv beta delta [boxed]. intros p s c cells t source target.
+  intros * Nu More Low Obj Move Rep. cbv beta delta [boxed]. intros p s c cells t source target base.
+  split; [exact Low|].
   pose proof (numbered_enlarged _ _ _ More Nu) as Names.
   assert (Build : Factory.factory E source s p target t v w cells eq).
   { apply Factory.move_to_box; [exact Obj|exact Move| | | |reflexivity| |exact Rep| |exact Names].
@@ -388,13 +394,27 @@ Proof.
     - apply seq_NoDup. }
   destruct Build as [Entered Run]. split; [exact Entered|].
   eapply twp_mono; [exact (numbered_twp _ _ _ _ _ _ Run Names)|].
-  intros ns d z [(u & _ & Blocks & Clock & Spent & Left & Made) Nd] req answer.
+  intros ns d z [(u & Take & Blocks & Clock & Spent & Left & Made) Nd] req answer.
   change (blocks u = blocks b) in Blocks. fold c in Clock.
-  destruct Made as (Trace & _ & Count & End).
+  destruct Made as (Trace & Rest & Count & End).
   rewrite Clock in Count,Trace,End. fold req answer in Trace,End.
   split; [exact Trace|]. split; [exact Count|]. split; [exact Spent|].
   split; [exact Left|]. split; [exact Nd|].
   assert (Prior : enlarged n h u) by (unfold enlarged; rewrite Blocks; exact More).
+  assert (Leave : forall X, restored h (without X d) ->
+    NativeUnrSpecialRecovery.dispose E base (without X d)).
+  { intros X Restored k K. unfold peek.
+    eapply reach_look; [exact (NativeUnrSpecialEffects.settled_without X d (Raw p) (left_by w) I Spent)|].
+    eapply NativeUnrSpecialEnd.end_goal_holds;
+      [exact (left_goal_holds _ _ _ _ _ Rep Move _)|constructor|exact (numbered_without X d Nd)|].
+    rewrite without_nil. apply reach_here. split; [reflexivity|]. exists (without X d).
+    split; [reflexivity|]. split; [exact Restored|]. split; [exact (numbered_without X d Nd)|].
+    split; [reflexivity|].
+    destruct (NativeUnrSpecialEffects.leaves_put_at (Raw p) (left_by w) t u eq_refl Take)
+      as (a & Put & [Cl _]).
+    destruct (raw_write (next (client b)) 0 w _ t a (lookup_cons_eq _ _ _) Put) as (_ & _ & j & Write).
+    unfold release. cbn [without client base]. rewrite (proj1 Rest),Cl,Write.
+    cbn [t Machine.born client memory]. rewrite update_cons_eq, Nat.eqb_refl. reflexivity. }
   destruct z as [a|ex],answer as [e|]; try contradiction.
   - destruct End as (y & -> & New & Stored).
     rewrite Blocks in Stored. pose proof (enlarged_trans _ _ _ _ _ Prior New) as All.
@@ -406,11 +426,12 @@ Proof.
     2: { intros a. change (next (blocks b) = a \/ In a cells <-> In a (seq (next (blocks h)) (n+1))).
       unfold cells. rewrite !in_seq, (proj1 More). lia. }
     apply reach_here. split; [reflexivity|]. eexists. split; [reflexivity|].
-    split; [exact (NativeUnrSpecialReturn.give_back_new h (n+1) d Nu All)|].
-    exact (numbered_without _ d Nd).
+    pose proof (NativeUnrSpecialReturn.give_back_new h (n+1) d Nu All) as Back.
+    exact (conj Back (conj (numbered_without _ d Nd) (Leave _ Back))).
   - destruct End as (-> & Back & Time). split; [reflexivity|].
-    unfold restored. rewrite Back, Time.
-    exact (NativeUnrSpecialReturn.give_back_new h n u Nu Prior).
+    assert (Returned : restored h d).
+    { unfold restored. rewrite Back, Time. exact (NativeUnrSpecialReturn.give_back_new h n u Nu Prior). }
+    split; [exact Returned|]. specialize (Leave []). now rewrite without_nil in Leave; apply Leave.
 Qed.
 
 Definition readable E h r v :=
@@ -430,11 +451,11 @@ Definition readable E h r v :=
           stands eq (memory (blocks b)) (enc_box o) y A /\
           selected E (pushed w b) (fold_left (extend (generation c)) route p) l o y A.
 
-Local Lemma reads : forall E h r v, numbered h ->
+Local Lemma reads : forall E h r v, numbered h -> below (next (client h)) (memory (client h)) ->
   NativeKernelObjectMatch.matches_argument (memory (client h)) r v = true ->
   is_object v -> backed v -> readable E h r v.
 Proof.
-  intros E h r v Nu Matched Obj [Plain [Stores [_ [Move Children]]]].
+  intros E h r v Nu Low Matched Obj [Plain [Stores [_ [Move Children]]]].
   apply NativeKernelObjectMatch.exact_argument in Matched.
   unfold readable. set (s := fst (located (client h) r)). set (p := snd (located (client h) r)).
   assert (Read : fetch (memory s) p = Some v).
@@ -447,7 +468,10 @@ Proof.
   split; [exact (numbered_enlarged _ _ _ More Nu)|].
   set (b := HStore s (autos h) (blocks t) (operation h) (asked h)).
   pose proof (lies_stands _ _ _ _ _ (Store eq)) as Heap.
-  split; [exact Heap|]. split; [exact (boxed_argument E h n b v w Nu More Obj Move Heap)|].
+  assert (Fresh : below (next s) (memory s)).
+  { unfold s. destruct r; [|exact Low|exact Low].
+    cbn [located fst Machine.born memory next]. apply below_cons; [eapply below_later; [exact Low|]|]; lia. }
+  split; [exact Heap|]. split; [exact (boxed_argument E h n b v w Nu More Fresh Obj Move Heap)|].
   intros route o Path.
   destruct (NativeUnrBoxProjection.nested eq (pushed w b) o _ route _ _ _ (newest b)
     (Store eq) Plain (incl_refl _) (settled_newest _ _) Path)
@@ -487,13 +511,17 @@ Proof.
     apply lies_representable, prop_fits' in Goal.
     apply lies_representable, evidence_fits in Proof.
     unfold check_caller, check_slots in Image. rewrite !andb_true_iff in Image.
-    destruct Image as [[_ [[[_ G] K] _]] _].
+    destruct Image as [[Stack [[[_ G] K] _]] _].
+    apply NativeKernelSubtractionInputs.live_check_exact, NativeKernelCallerLifetime.stacked_below in Stack.
     split.
-    + apply reads; [exact Nu|exact G|exact I|]. rewrite <- (proj2 (prop_is_open _ Goal)). apply proposition_input.
-    + apply reads; [exact Nu|exact K|exact I|]. rewrite <- (proj2 (evid_is_open _ Proof)). apply evidence_input.
+    + apply reads; [exact Nu|exact Stack|exact G|exact I|]. rewrite <- (proj2 (prop_is_open _ Goal)). apply proposition_input.
+    + apply reads; [exact Nu|exact Stack|exact K|exact I|]. rewrite <- (proj2 (evid_is_open _ Proof)). apply evidence_input.
   - unfold open_caller, open_slots in Image. rewrite !andb_true_iff in Image.
-    destruct Image as [[_ [[[_ G] K] _]] _]. split;
-      apply reads; [exact Nu|exact G|exact I|apply proposition_input|exact Nu|exact K|exact I|apply evidence_input].
+    destruct Image as [[Stack [[[_ G] K] _]] _].
+    apply NativeKernelSubtractionInputs.live_check_exact, NativeKernelCallerLifetime.stacked_below in Stack.
+    split.
+    + exact (reads _ _ _ _ Nu Stack G I (proposition_input _)).
+    + exact (reads _ _ _ _ Nu Stack K I (evidence_input _)).
 Qed.
 
 (* Compare the actual caller goal with the accepted claim.  The two
