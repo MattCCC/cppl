@@ -63,6 +63,15 @@ for standard in c++17 c++20 c++23 c++26; do
         exit 1
     fi
     "$run/selected"
+    # SPEC: PROOF-002. The comparisons a premise states are decided before an
+    # equality derived from a selection is split, so the chain of selections
+    # closes by linear arithmetic alone.
+    "$CPPL" prove "-std=$standard" "$FIXTURES/conditional_alternatives.cpp" > "$run/methods"
+    if ! grep -Eq "PROVEN law proposition 'chained' \[obligation [0-9a-f]+\]: linear-arithmetic\$" "$run/methods"; then
+        echo "the law 'chained' is not closed by its comparisons alone ($standard)" >&2
+        grep -F "'chained'" "$run/methods" >&2 || true
+        exit 1
+    fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/selected.cpp" -o "$run/native"
     "$run/native"
 done

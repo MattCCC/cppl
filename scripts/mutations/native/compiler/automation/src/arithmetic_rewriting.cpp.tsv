@@ -1,4 +1,4 @@
-contract-rewrite-conditional	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_conditional(current);	proof = std::nullopt;	^e2e_verified_calls$
+contract-rewrite-conditional	compiler/automation/src/arithmetic_rewriting.cpp	proof = by_conditional(current);	proof = std::nullopt;	^(e2e_verified_calls|scenario_storage_arrays)$
 symmetry-binder	compiler/automation/src/arithmetic_rewriting.cpp	k::shift(equality.rhs, 1), variable(0)	equality.rhs, variable(0)	^(unit_arithmetic_test|e2e_rewritten_proof)$
 symmetry-sides	compiler/automation/src/arithmetic_rewriting.cpp	std::swap(equality.lhs, equality.rhs);	(void)equality;	^(unit_arithmetic_test|e2e_rewritten_proof)$
 symmetry-replay	compiler/automation/src/arithmetic_rewriting.cpp	steps.clear();	(void)steps;	^(unit_arithmetic_test|e2e_rewritten_proof)$

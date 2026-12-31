@@ -3,7 +3,7 @@ distinct-lookup-indices	compiler/automation/src/arithmetic.cpp	if (auto distinct
 lookup-point-remainder	compiler/automation/src/arithmetic.cpp	return by_known_point(goal);	return std::nullopt;	^e2e_collection_member_calls$
 premise-selection-split	compiler/automation/src/arithmetic.cpp	if (premises_[index - 1].selected || premises_[index - 1].restated) {	if (true) {	^e2e_conditions$
 indexed-selection-premise	compiler/automation/src/arithmetic.cpp	return by_derived_selection(goal);	return std::nullopt;	^e2e_dependent_signatures$
-derived-selection-after-comparisons	compiler/automation/src/arithmetic.cpp	if (auto selected = by_premise_selection(goal)) {	if (auto selected = by_premise_selection(goal).or_else([&] { return by_derived_selection(goal); })) {	^e2e_allowance_verdicts$
+derived-selection-after-comparisons	compiler/automation/src/arithmetic.cpp	if (auto selected = by_premise_selection(goal)) {	if (auto selected = by_premise_selection(goal).or_else([&] { return by_derived_selection(goal); })) {	^(e2e_allowance_verdicts|e2e_disjunction)$
 indexed-selection-transport	compiler/automation/src/arithmetic.cpp	evidence = obligations::convert_equality(*eq, std::get<k::Eq>(exposed->node), std::move(evidence));	evidence = k::ProofTerm::reflexivity();	^e2e_dependent_signatures$
 indexed-selection-direct	compiler/automation/src/arithmetic.cpp	direct ? std::optional{fact.proposition} : normalized_selection(context_, *eq)	normalized_selection(context_, *eq)	^e2e_dependent_signatures$
 indexed-selection-keeps-evidence	compiler/automation/src/arithmetic.cpp	std::move(*cases), std::move(evidence));	std::move(*cases), k::ProofTerm::reflexivity());	^e2e_dependent_signatures$

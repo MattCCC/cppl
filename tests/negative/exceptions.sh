@@ -95,6 +95,23 @@ refuse throws_in_expression \
     "$(body wrong_type "it throws at line")" \
     "$(body thrown_by_handler "it throws at line")" \
     "$(body wrong_specification "it throws at line")"
+# SPEC: EXCEPTCONCUR-007, EXCEPTCONCUR-008
+# A library exception whose construction allocates may be replaced by
+# `std::bad_alloc`, whose handler is then reached by the constructor's failure
+# and by the replacement, a route each.
+refuse throws_replaced_by_library \
+    "throws_replaced_by_library.cpp:18:16: error [kernel-rejection]: return path 'replaced path 1' does not satisfy its contract" \
+    "throws_replaced_by_library.cpp:18:16: error [kernel-rejection]: return path 'replaced path 2' does not satisfy its contract"
+# SPEC: EXCEPTCONCUR-001, UB-001
+# The operand beside the one that throws may run first, so it is owed once,
+# before either is chosen: with no route to suppose, not once on each route
+# with what that route supposes.
+"$CPPL" prove -std=c++20 "$FIXTURES/throws_in_expression.cpp" > "$run/sibling.report" 2> /dev/null || true
+if ! grep -qF "contract of 'sibling': UNRESOLVED, 1 of 2 obligations proven" "$run/sibling.report"; then
+    echo "the operand beside a throw is not owed once, before the route is chosen" >&2
+    grep -F "'sibling" "$run/sibling.report" >&2 || true
+    exit 1
+fi
 refuse throws_unmodeled_object \
     "throws_unmodeled_object.cpp:9:14: $(body checked "the value this 'throw' throws is not modeled")"
 

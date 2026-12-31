@@ -319,6 +319,18 @@ refuse constructor_try_block \
     "constructor_try_block.cpp:9:23: error [unsupported-semantics]: verified function 'Meter::Meter' has a body this implementation cannot state as a value: a handler of its function-try-block names 'reading' at line 13, and the bases and members of the object are destroyed before the handler runs, so referring to them there is undefined behavior (C++ [except.handle], SPEC.md EXCEPT-001, CLASS-015)" \
     "constructor_try_block.cpp:20:23: error [unsupported-semantics]: verified function 'Quiet::Quiet' has a body this implementation cannot state as a value: it throws at line 24, and 'Quiet' is declared not to throw"
 
+# SPEC: TRUSTED-010, CLASS-004
+# A request for access at the opening of a constructor's function-try-block is
+# read as one: the constructor is refused for the pointer it takes, and Clang is
+# handed nothing of the request.
+refuse constructor_try_block_request \
+    "constructor_try_block_request.cpp:18:23: error [unsupported-semantics]: verified constructor 'Resetter::Resetter' is not verified by this implementation: its parameter 'p' has type 'unsigned int *'"
+if grep -qF 'error [cpp-semantic]' "$run/constructor_try_block_request.log"; then
+    echo "a request in a constructor's function-try-block was left to C++" >&2
+    cat "$run/constructor_try_block_request.log" >&2
+    exit 1
+fi
+
 # SPEC: CLASS-006, CLASS-015
 # During construction the object's dynamic type is the constructor's class.
 # Where that class is abstract, a virtual call on the object, or any member call,

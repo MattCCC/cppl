@@ -180,6 +180,9 @@ sed 's/"requires":\[\]/"requires":[["ne","n",["literal","u32","0"]]]/' "$seed" |
 sed "s/$pin/$(digest "$work/partial")/" "$work/client" |
     refuse 'UNRESOLVED' verify --import "$work/partial"
 refuse 'missing or stale' verify < "$work/client"
+# The pin is the digest of the package that is imported under the name: the
+# digest of another package is a stale pin, though it is a digest.
+sed "s/$pin/$(digest "$work/middle")/" "$work/client" | refuse 'missing or stale' verify --import "$work/provider"
 sed 's/"Z"/"i32"/g' "$work/client" | refuse 'incompatible signature' verify --import "$work/provider"
 sed 's/"add"/"sub"/g' "$work/client" | refuse 'incompatible or rejected' verify --import "$work/provider"
 sed 's/cppl-vir-package-1/cppl-vir-package-2/' "$work/provider" > "$work/stale"
