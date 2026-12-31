@@ -18,8 +18,9 @@
 # alone, prints the same.
 #
 # fixtures/case_tables.cpp states a callee's result as a table of twenty-four
-# cases, and its caller bounds every one of them; its twin in
-# fixtures/negative/case_tables_false_claims.cpp claims a bound one case is past.
+# cases, outright and of a switch that is on, and its callers bound every one
+# of them; the twins in fixtures/negative/case_tables_false_claims.cpp claim a
+# bound one case is past, and the bound where the switch may be off.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"
@@ -67,17 +68,18 @@ for standard in c++17 c++20 c++23 c++26; do
     cmp "$run/output" "$run/erased.output"
 
     # SPEC: VERIFIED-008. A callee's table of twenty-four cases, which a caller's
-    # claim about every one of them is reached through only by a chain of them.
+    # claim about every one of them is reached through only by a chain of them,
+    # stated outright and stated of a switch the caller knows is on.
     "$CPPL" "-std=$standard" "$FIXTURES/case_tables.cpp" -o "$run/tables" \
         --cppl-trust-report "--cppl-emit-projection=$run/tables.cpp" > "$run/report"
-    expect '^Function contracts proven: +2$'
-    expect '^  assumption-free: +2$'
+    expect '^Function contracts proven: +4$'
+    expect '^  assumption-free: +4$'
     expect '^Unresolved obligations: +0$'
-    if [ "$("$run/tables")" != '11 95' ]; then
+    if [ "$("$run/tables")" != '11 95 95' ]; then
         echo "the table's program printed: $("$run/tables")" >&2
         exit 1
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/tables.cpp" -o "$run/tables-erased"
-    [ "$("$run/tables-erased")" = '11 95' ]
+    [ "$("$run/tables-erased")" = '11 95 95' ]
 done
 echo 'cases of a count bounded only by its last case, verified, with the runtime program unchanged'

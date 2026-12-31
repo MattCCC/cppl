@@ -3,7 +3,9 @@
 // arguments, and a caller claims what holds in every case. Nothing orders the
 // results, so the claim is reached only by taking the cases, one after another
 // in a chain: taken as so many independent splits they are more than a search
-// may leave open. The refused twin is
+// may leave open. A second callee states the table only of a switch that is
+// on, and its caller, which knows the switch is on, has the cases concluded
+// from that before it takes them. The refused twins are in
 // `negative/case_tables_false_claims.cpp`.
 #include <cstdio>
 
@@ -31,7 +33,28 @@ verified unsigned bounded(unsigned k)
     return code(k);
 }
 
+verified unsigned switched(unsigned k, bool on)
+    expects (k < 24u)
+    ensures (on ==> ((k == 0u ==> result == 11u) && (k == 1u ==> result == 48u) && (k == 2u ==> result == 85u) &&
+                    (k == 3u ==> result == 25u) && (k == 4u ==> result == 62u) && (k == 5u ==> result == 2u) &&
+                    (k == 6u ==> result == 39u) && (k == 7u ==> result == 76u) && (k == 8u ==> result == 16u) &&
+                    (k == 9u ==> result == 53u) && (k == 10u ==> result == 90u) && (k == 11u ==> result == 30u) &&
+                    (k == 12u ==> result == 67u) && (k == 13u ==> result == 7u) && (k == 14u ==> result == 44u) &&
+                    (k == 15u ==> result == 81u) && (k == 16u ==> result == 21u) && (k == 17u ==> result == 58u) &&
+                    (k == 18u ==> result == 95u) && (k == 19u ==> result == 35u) && (k == 20u ==> result == 72u) &&
+                    (k == 21u ==> result == 12u) && (k == 22u ==> result == 49u) && (k == 23u ==> result == 86u)))
+{
+    return code(k);
+}
+
+verified unsigned bounded_when_on(unsigned k, bool on)
+    expects (k < 24u && on)
+    ensures (result <= 95u)
+{
+    return switched(k, on);
+}
+
 int main() {
-    std::printf("%u %u\n", bounded(0u), bounded(18u));
+    std::printf("%u %u %u\n", bounded(0u), bounded(18u), bounded_when_on(18u, true));
     return 0;
 }
