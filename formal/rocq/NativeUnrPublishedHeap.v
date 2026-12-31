@@ -396,11 +396,12 @@ Definition context_operations t h p ds rev :=
   fetch (memory t) p = Some v /\ settled_at h m v /\
   (forall points, NativeUnrReturnMoves.returned_by_name t p v h m v
     (enc_context [] None) points [] (RClass C_Context)) /\
-  (forall a, twp a kernel_special (call false of_any 45%positive [HMove m]) z
+  (forall a, (twp a kernel_special (call false of_any 45%positive [HMove m]) z
     (fun ns y r => ns = [] /\ r = Normal (HVal v) /\ leaves m (enc_context [] None) z y) /\
     twp a kernel_special (call false of_any 46%positive [HLoc l; HMove m]) z
     (fun ns y r => ns = [] /\ r = Normal (HLoc l) /\
       exchanged l v m (enc_context [] None) [] z y)) /\
+    forall k K, assigned_at a z (next t) 0 ds rev m k K) /\
   (forall a, let kept := fun ns y r => ns = [] /\ aged h y /\ r = Normal (HLoc m) in
     twp a kernel_special (call false of_any 44%positive [HLoc m; HLoc m]) h kept /\
     twp a kernel_special (call false of_any 46%positive [HLoc m; HMove m]) h kept) /\
@@ -429,8 +430,11 @@ Proof.
     assert (New : settled_at z l (enc_context [] None))
       by exact (raw_cell z (next (client h)) 0 (enc_context [] None)
         (loan_there (client h) (enc_context [] None))).
-    eapply context_moves; [exact New|exact Old| |exact Names].
-    split; apply different_roots; try reflexivity; [exact (not_eq_sym Apart)|exact Apart].
+    assert (Separated : apart l m).
+    { split; apply different_roots; try reflexivity; [exact (not_eq_sym Apart)|exact Apart]. }
+    split; [exact (context_moves a z l m [] None ds rev New Old Separated Names)|].
+    intros k K. exact (context_assigned_at a z (next (client h)) 0 [] None ds rev m k K
+      (loan_there (client h) (enc_context [] None)) Old Separated Names).
   - split; [intro a; exact (context_self a h m ds _ Source)|].
     rewrite State. intros a k K depth. exact (context_copied a h m ds _ k K depth Source Names).
 Qed.

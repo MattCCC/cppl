@@ -20,4 +20,5 @@ Print Assumptions NativeUnrSpecialContext.inline_plain
   NativeUnrSpecialContext.raw_cell
   NativeUnrSpecialContext.raw_other
   NativeUnrSpecialContext.raw_write
+  NativeUnrSpecialContext.context_assigned_at
   NativeUnrSpecialContext.context_assigned.

@@ -244,6 +244,50 @@ Qed.
 
 (* The definition list and its revision are installed together, only if
    the copy succeeded. The source and every other caller cell survive. *)
+Definition assigned_at E h a ga ds' r' m k K : Prop :=
+  let v := enc_context ds' r' in let c := next (client h) in
+  let l := Raw (at_cell a) in
+  exists es t x,
+    truns E kernel_special (TRunning (TCall false of_any 44%positive [HLoc l; HLoc m] k) K h)
+      es (spelled E c v) (lands k K t x) /\ Forall defined es /\
+    next (client t) = NativeUnrBufferContracts.copy_clock c v /\
+    memory (blocks t) = memory (blocks h) /\ memory (autos t) = memory (autos h) /\
+    match gives E c v v with
+    | Normal _ => x = Normal (HLoc l) /\ exists n, memory (client t) =
+        update a (Cell (n + ga) v) (memory (client h))
+    | Thrown e => x = Thrown e /\ memory (client t) = memory (client h) /\ caused E es e
+    end.
+
+Theorem context_assigned_at : forall E h a ga ds r ds' r' m k K,
+  lookup a (memory (client h)) = Some (Cell ga (enc_context ds r)) ->
+  settled_at h m (enc_context ds' r') ->
+  apart (Raw (at_cell a)) m -> numbered h ->
+  assigned_at E h a ga ds' r' m k K.
+Proof.
+  intros E h a ga ds r ds' r' m k K La Sm Ap Nu. cbv beta delta [assigned_at]. intros v c l.
+  pose proof (inline_context ds' r') as I. pose proof (intact_context ds' r') as Ok.
+  assert (C : copying v <> CopyMoved) by (unfold v; rewrite Ok; discriminate).
+  assert (Ak : alike (enc_context ds r) v) by (repeat split).
+  pose proof (capability_assign_goal_holds eq E h l m C_Context 44%positive
+    (enc_context ds r) (enc_context ds r) [] (context_members (map enc_definition ds') r') v []
+    (or_intror eq_refl) eq_refl (raw_cell _ _ _ _ La) Sm Ap (aside_nil l) (aside_nil m)
+    (inline_stands _ (inline_context ds r) eq _) (inline_stands _ I eq _) Ak (NoDup_nil _) Nu C (proj1 I)) as W.
+  destruct (member_called E 44%positive _ _ _ eq_refl W k K)
+    as (es & ns & y & Run & Def & t & x & -> & Sp & Clock & As & End).
+  change (ns = spelled E c v) in Sp. change (ends_as x (gives E c v v)) in End.
+  exists es, t, x. rewrite <- Sp. split; [exact Run|]. split; [exact Def|]. split; [exact Clock|].
+  destruct (gives E c v v) as [z|e] eqn:G.
+  - destruct End as [u ->]. destruct As as (-> & w & t1 & t2 & New & R & P & R' & Blocks & S).
+    destruct (proj1 (proj2 I _ _ _ _) S) as [-> _].
+    rewrite without_nil in Blocks. destruct R as (M & A & _). destruct R' as (M' & A' & _).
+    rewrite <- M in La.
+    destruct (raw_write _ _ _ _ _ _ La P) as [B [At [n Write]]].
+    split; [rewrite Blocks, B; exact (f_equal memory (no_new_blocks _ _ New))|].
+    split; [rewrite A', At; exact A|]. split; [reflexivity|]. exists n. rewrite M', Write, M. reflexivity.
+  - cbn [ends_as] in End. subst x. destruct As as [[B _] [M [A _]]].
+    exact (conj B (conj A (conj eq_refl (conj M (copy_refusal _ _ _ _ _ _ _ _ _ Run Sp Ok G))))).
+Qed.
+
 Theorem context_assigned : forall E h a b ga gb ds r ds' r' k K,
   lookup a (memory (client h)) = Some (Cell ga (enc_context ds r)) ->
   lookup b (memory (client h)) = Some (Cell gb (enc_context ds' r')) ->
@@ -261,27 +305,7 @@ Theorem context_assigned : forall E h a b ga gb ds r ds' r' k K,
     | Thrown e => x = Thrown e /\ memory (client t) = memory (client h) /\ caused E es e
     end.
 Proof.
-  intros E h a b ga gb ds r ds' r' k K La Lb Ne Nu v c l m.
-  pose proof (inline_context ds' r') as I. pose proof (intact_context ds' r') as Ok.
-  assert (C : copying v <> CopyMoved) by (unfold v; rewrite Ok; discriminate).
-  assert (Ap : apart l m) by (split; apply raw_other; congruence).
-  assert (Ak : alike (enc_context ds r) v) by (repeat split).
-  pose proof (capability_assign_goal_holds eq E h l m C_Context 44%positive
-    (enc_context ds r) (enc_context ds r) [] (context_members (map enc_definition ds') r') v []
-    (or_intror eq_refl) eq_refl (raw_cell _ _ _ _ La) (raw_cell _ _ _ _ Lb) Ap (aside_nil l) (aside_nil m)
-    (inline_stands _ (inline_context ds r) eq _) (inline_stands _ I eq _) Ak (NoDup_nil _) Nu C (proj1 I)) as W.
-  destruct (member_called E 44%positive _ _ _ eq_refl W k K)
-    as (es & ns & y & Run & Def & t & x & -> & Sp & Clock & As & End).
-  change (ns = spelled E c v) in Sp. change (ends_as x (gives E c v v)) in End.
-  exists es, t, x. rewrite <- Sp. split; [exact Run|]. split; [exact Def|]. split; [exact Clock|].
-  destruct (gives E c v v) as [z|e] eqn:G.
-  - destruct End as [u ->]. destruct As as (-> & w & t1 & t2 & New & R & P & R' & Blocks & S).
-    destruct (proj1 (proj2 I _ _ _ _) S) as [-> _].
-    rewrite without_nil in Blocks. destruct R as (M & A & _). destruct R' as (M' & A' & _).
-    rewrite <- M in La.
-    destruct (raw_write _ _ _ _ _ _ La P) as [B [At [n Write]]].
-    split; [rewrite Blocks, B; exact (f_equal memory (no_new_blocks _ _ New))|].
-    split; [rewrite A', At; exact A|]. split; [reflexivity|]. exists n. rewrite M', Write, M. reflexivity.
-  - cbn [ends_as] in End. subst x. destruct As as [[B _] [M [A _]]].
-    exact (conj B (conj A (conj eq_refl (conj M (copy_refusal _ _ _ _ _ _ _ _ _ Run Sp Ok G))))).
+  intros E h a b ga gb ds r ds' r' k K La Lb Ne Nu.
+  eapply (context_assigned_at E h a ga ds r ds' r' (Raw (at_cell b)) k K);
+    [exact La|exact (raw_cell _ _ _ _ Lb)|split; apply raw_other; congruence|exact Nu].
 Qed.
