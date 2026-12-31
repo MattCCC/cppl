@@ -171,6 +171,54 @@ Qed.
 
 (* The actual pending removal of the Builder can only complete the
    surrounding invocation. Compare bodies before the caller resumes. *)
+Lemma scoped_system : forall i sigma own h k K M n pc pl goal ds limits G Fs P
+    q f sp before rest v t a ret handler pi pre picks cl d answer,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let first := at_host i sigma own h c K in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  let F := Automatic a::system_stack handler n k K in
+  let L := (a,cl)::system_cells M n rows locals in
+  owed i ->
+  client_at i first (sigma,Running c K (State M n)) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
+  through_call i (sigma,Running c K (State M n)) pi pre (picks,ends leave F (State L d) answer) ->
+  allocation_exit answer ->
+  system_result ds limits G Fs P answer.
+Proof.
+  intros * Ow At Context Limits Locals Origin Window Goal Valid Bound Facts Reply Catch Path Only.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  set (args := [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]).
+  set (E := replying (environment i) pi).
+  destruct (arithmetic_report E M n pc pl goal ds limits G Fs P q f sp before rest v t
+    Low Context Limits Locals Origin Window Goal Valid Bound Facts) as (u & result & Report & Good).
+  pose proof Context as (_ & rev & Read).
+  destruct (start_system E pc goal pl q f (List.length G) sp (List.length before) (List.length Fs)
+    ds rev P limits Return [] M n Low Read Goal (proj2 Limits)) as (h0 & ret0 & _ & _ & Enter).
+  set (frames := [Automatic a; Handler handler; Automatic (S n); Automatic n]).
+  assert (Exit : passage E [] (ends leave frames (State L d) answer)
+    (ends Return [] (State M d) answer)).
+  { unfold frames,L,leave,system_cells. destruct answer as [x|e];cbn [ends].
+    - apply pass_leave. rewrite Reply. step_control. do 2 apply pass_leave. apply resting.
+    - apply pass_drop. refine (crossing E _ (Action Unwind) _ _ [] _ _ _).
+      + exact I.
+      + intros. cbn [step NativeUnrMachine.unwind]. rewrite (Catch e Only). reflexivity.
+      + do 2 apply pass_drop. apply resting. }
+  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & g & Led & _).
+  assert (Same : result = answer).
+  { refine (scoped_answer i pi sigma k K M n 9681 args pre picks leave frames L d answer
+      u result _ _ _ _ (State M d) Ow (ex_intro _ g Led) Path _ Report Enter Exit).
+    destruct answer;cbn [scope_on snd ends frames app NativeUnrBufferStack.automatics];right;now left. }
+  subst result. destruct answer;[apply Good;reflexivity|exact Only].
+Qed.
+
 Theorem leaving_system : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t a ret handler events picks out cl d answer,
   let rows := VSpan sp (List.length before) (List.length Fs) in
@@ -199,31 +247,13 @@ Theorem leaving_system : forall i init old sigma own h k K M n pc pl goal ds lim
 Proof.
   intros * Ready Ow Fit Past At Context Limits Locals Origin Window Goal Valid Bound Facts
     Reply Catch Move Seen Only.
-  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
   set (args := [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]).
   destruct (client_response_course i init old sigma own h k K M n 9681 args events picks out leave F L d answer
     Ready Ow Fit Past At Move Seen) as (pi & pre & Path).
-  set (E := replying (environment i) pi).
-  destruct (arithmetic_report E M n pc pl goal ds limits G Fs P q f sp before rest v t
-    Low Context Limits Locals Origin Window Goal Valid Bound Facts) as (u & result & Report & Good).
-  pose proof Context as (_ & rev & Read).
-  destruct (start_system E pc goal pl q f (List.length G) sp (List.length before) (List.length Fs)
-    ds rev P limits Return [] M n Low Read Goal (proj2 Limits)) as (h0 & ret0 & _ & _ & Enter).
-  set (frames := [Automatic a; Handler handler; Automatic (S n); Automatic n]).
-  assert (Exit : passage E [] (ends leave frames (State L d) answer)
-    (ends Return [] (State M d) answer)).
-  { unfold frames,L,leave,system_cells. destruct answer as [x|e];cbn [ends].
-    - apply pass_leave. rewrite Reply. step_control. do 2 apply pass_leave. apply resting.
-    - apply pass_drop. refine (crossing E _ (Action Unwind) _ _ [] _ _ _).
-      + exact I.
-      + intros. cbn [step NativeUnrMachine.unwind]. rewrite (Catch e Only). reflexivity.
-      + do 2 apply pass_drop. apply resting. }
-  destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & g & Led & _).
-  assert (Same : result = answer).
-  { refine (scoped_answer i pi sigma k K M n 9681 args pre picks leave frames L d answer
-      u result _ _ _ _ (State M d) Ow (ex_intro _ g Led) Path _ Report Enter Exit).
-    destruct answer;cbn [scope_on snd ends frames app NativeUnrBufferStack.automatics];right;now left. }
-  subst result. split;[destruct answer;[apply Good;reflexivity|exact Only]|].
+  split.
+  { exact (scoped_system i sigma own h k K M n pc pl goal ds limits G Fs P q f sp before rest v t
+      a ret handler pi pre picks cl d answer Ow At Context Limits Locals Origin Window Goal Valid Bound Facts
+      Reply Catch Path Only). }
   assert (Text : passage (actual i) [] (ends leave F (State L d) answer) (ends k K (State M d) answer)).
   { pose proof (system_return (actual i) handler n k K ret M rows locals d answer Reply Catch
       ltac:(intros e ->;exact Only)) as Back.

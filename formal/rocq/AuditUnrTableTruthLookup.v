@@ -1,3 +1,5 @@
 From CppL Require NativeUnrTableTruthLookup.
 Print Assumptions NativeUnrTableTruthLookup.truth_request
-  NativeUnrTableTruthLookup.truth_arithmetic_request.
+  NativeUnrTableTruthLookup.truth_arithmetic_request
+  NativeUnrTableTruthLookup.initial_arithmetic
+  NativeUnrTableTruthLookup.table_with_initial_builder.

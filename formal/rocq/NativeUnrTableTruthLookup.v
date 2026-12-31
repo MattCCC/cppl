@@ -74,7 +74,7 @@ Proof.
     as [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen & Cache & Valid & Key & _)|
         [(events & picks & out & clock & answer & Walk & Seen & Lesser & _)|
         [(events & out & g & Walk & Seen & Lesser)|
-         (events & out & g & cont & frames & L & Walk & Seen & Current & Lesser)]]].
+         (events & out & g & cont & frames & L & Walk & Seen & Current & Lesser & _)]]].
   - destruct (lookup_in_run i init es z a Ready Ow Fit Earlier front origin (route ++ events)
       start arm st replies picks own out frames resume key w s x L r b site u rho cmd J held mem
       Begin Here Time (walks_together _ _ _ Moves _ _ Walk)
@@ -124,4 +124,80 @@ Proof.
     subst z. destruct (truth_request _ _ _ _ _ Ready Ow Fit Earlier r b site u rho cmd J held mem
       eq_refl Table Path Live Ask) as [Done|Next];[now left|].
     right. split;[exact Active|]. exists addr. split;[exact Path|now right].
+Qed.
+
+From CppL Require Import NativeUnrTableInitialBuilder.
+Definition initial_builder i init es z held mem cmd :=
+  builder_at_request i init es z held mem cmd /\
+  exists a, declaration_path i init es z (src held mem) a /\
+    (~ In a (map fst (memory (src held mem))) \/ next_request i init es z a).
+
+Theorem initial_arithmetic : forall i init es z R cmd held mem,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  live_arithmetic i init es z R cmd held mem ->
+  after_truth i init es z held mem cmd -> before_dispatch (initial i init) es ->
+  row_origin i init (List.length es) R cmd (src held mem) \/ initial_builder i init es z held mem cmd.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Live Cases Quiet.
+  pose proof Live as (prefix & post & prev & armed & entry & replies & sigma & own & h & k & ret & K & env &
+      pc & a & goal & pl & l & U & V & W & X & Y & ds & limits & G & assumptions & facts & proof & P &
+      t & ty & A & ar & p & r & b & site & u & rho & J & _ & _ & _ & End & Table & _ & _ & _ & _ & _ &
+      _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & -> & _).
+  destruct Cases as (Active & addr & Path & [Gone|[Lookup|Literal]]).
+  - right. split;[exact Active|]. exists addr. split;[exact Path|now left].
+  - destruct Lookup as (pre & x & rest & tau & old & h0 & frames & cb & key & w & sign & value & heap &
+      Short & Cut & Run & _ & Calling & _).
+    destruct rest as [|e tail].
+    + rewrite app_nil_r in Cut. subst es. lia.
+    + exfalso. rewrite (Quiet pre x e tail Cut Run) in Calling. discriminate.
+  - destruct Literal as (front & y & start & arm & st & route & us & mid & rest & tau & old & h0 & frames &
+      c & L & g & Split & Begin & _ & _ & Skip & Tail & _ & On & At & Time & [(gamma & places & exit & F & -> & ->)|
+      (cb & decls & bound & locals & -> & Current)]).
+    + right. split;[exact Active|]. exists addr. split;[exact Path|]. right.
+      exists old,exit,F,gamma,places,L,(front ++ route),mid,rest,tau,h0,g.
+      split;[now rewrite Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Begin Skip)|].
+      exact (conj Tail (conj On (conj At Time))).
+    + left. refine (impossible_first i init es z addr Ready Ow Fit Earlier Prior Quiet
+        (front ++ route) mid rest tau old h0 frames cb L g r b site u rho cmd J held mem _
+        (routed_join _ _ _ _ _ Begin Skip) On Tail At End Table). now rewrite Split,app_assoc.
+Qed.
+
+Local Abbreviation past_to i init pi d :=
+  (reaches drawing reply event count (stepping i) pi (begun i init) d).
+
+(* An earlier cache read is impossible at first dispatch. The literal
+   failure branch reaches the registered empty temporary. *)
+Theorem table_with_initial_builder :
+  (forall i init, ready i ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (at_table p = true -> needs_caller i init es z cmd s) ->
+   (live_arithmetic i init es z (fst r) cmd own h ->
+      row_origin i init n (fst r) cmd s \/
+      (after_truth i init es z own h cmd /\
+       (before_dispatch (initial i init) es ->
+          row_origin i init n (fst r) cmd s \/ initial_builder i init es z own h cmd))) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply checker_induction.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More.
+  apply (Other i init Ready pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More).
+  intro Live. pose proof (proj1 (proj2 View)) as Ow. pose proof (proj1 (proj2 (proj2 View))) as Fit.
+  destruct (live_arithmetic_request _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Live)
+    as [Done|Active];[now left|].
+  destruct (first_arithmetic_request _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Live Active)
+    as [Done|Reached];[now left|].
+  destruct (truth_arithmetic_request _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Live Reached)
+    as [Done|Cases];[now left|].
+  right. split;[exact Cases|]. exact (initial_arithmetic _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Live Cases).
 Qed.

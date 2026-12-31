@@ -15,6 +15,4 @@ Print Assumptions NativeUnrTableInitialBuilder.headers_drop
   NativeUnrTableInitialBuilder.kept_expression
   NativeUnrTableInitialBuilder.quiet_prefix
   NativeUnrTableInitialBuilder.fresh_first_call
-  NativeUnrTableInitialBuilder.impossible_first
-  NativeUnrTableInitialBuilder.initial_arithmetic
-  NativeUnrTableInitialBuilder.table_with_initial_builder.
+  NativeUnrTableInitialBuilder.impossible_first.

@@ -72,7 +72,7 @@ Proof.
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   destruct Operation as
     [(events & picks & out & L & key & t & w & sign & F & next0 & Walk & Back & Cache & Valid & Key & cl & Prepared)|
-     (events & picks & out & L & n & F & resume & Walk & Back & Model)].
+     (events & picks & out & L & n & F & resume & Walk & Back & ds1 & lm1 & G1 & cl1 & Current & _)].
   - assert (All : es = front ++ route ++ post) by now rewrite Split,Cut,app_assoc.
     destruct (lookup_position i init es z a Ready Ow Fit Earlier front origin (route ++ events)
       entry arm st replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
@@ -98,9 +98,11 @@ Proof.
     pose proof (routed_join _ _ _ _ _ Start Head) as Before.
     destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
       (prefix ++ events) pt rest armed site0 picks own out F resume L n r b site u rho cmd J held mem
-      Shape Before AtCall After Back End Table Model) as [Done|Next];[now left|].
+      Shape Before AtCall After Back End Table ltac:(do 5 eexists;exact Current)) as [Done|Next];[now left|].
     right. split.
-    + right. split;[|exact Next]. exists (prefix ++ events),pt,rest,picks,own,out,F,resume,L,n.
+    + right. split.
+      2: { destruct Next as [Wait|Returned];[now left|right;do 6 eexists;exact Returned]. }
+      exists (prefix ++ events),pt,rest,picks,own,out,F,resume,L,n.
       exact (conj Shape (conj Before (conj AtBegin (conj After Back)))).
     + intro Quiet.
       refine (impossible_first i init es z a Ready Ow Fit Earlier Prior Quiet
@@ -4424,7 +4426,7 @@ Theorem table_with_expression :
          (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
            expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
            ((after_literal i init es z a /\ literal_caller i init es z a) \/ after_dispatch i init es z s a cmd)) \/ reached_impossible i init es z a /\
-           (pending_expression i init es z \/ resumed_constraint i init es z a))) /\
+           (pending_expression i init es z \/ after_constraint i init es z a))) /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
    after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
@@ -4447,7 +4449,7 @@ Proof.
   assert (Current : calling (snd z) = Some p).
   { change ((if at_table p then Some p else None) = Some p). now rewrite Table. }
   destruct Next as [Hit|(pre & x & rest & arm & st & picks & owner & held & F & resume & L & clock &
-     Split & Start & At & Tail & Seen & Model)].
+     Split & Start & At & Tail & Seen & _ & Pending)].
   - destruct Hit as (History & ty & Apart & Read & Next).
     assert (Remaining : row_origin i init n (fst r) cmd s \/
        (after_literal i init es z a /\ literal_caller i init es z a) \/ after_dispatch i init es z s a cmd).
@@ -4467,10 +4469,7 @@ Proof.
     destruct Remaining as [Done|Later];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
     exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
     exists ty. exact (conj Apart (conj Read Later)).
-  - destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior pre x rest arm st picks owner held F
-      resume L clock r b site u tau cmd K own h Split Start At Tail Seen eq_refl Table Model)
-      as [Done|Pending];[now left|].
-    right. split;[exact Active|]. split;[|exact FirstAt].
+  - right. split;[exact Active|]. split;[|exact FirstAt].
     exists a. split;[exact Path|]. split;[exact Call|]. right. split;[|exact Pending].
     exists pre,x,rest,picks,owner,held,F,resume,L,clock. split;[exact Split|]. split;[exact Start|].
     split;[exists st;now rewrite At|exact (conj Tail Seen)].

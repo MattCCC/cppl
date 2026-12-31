@@ -383,13 +383,24 @@ Proof.
     exact (passage_join _ _ _ _ _ _ Exit (builder_unwind E d e k K M)).
 Qed.
 
+From CppL Require NativeCxxHeapLogic NativeKernelLinearMembers.
+
+(* Negation can add any number of truth frames. Only the Builder cell
+   changes when the constraint is inserted. An allocation exception
+   unwinds the same frames without that update. *)
+Definition truth_release E a ret F L k K M :=
+  lookup a L = lookup a M /\
+  (forall d e, passage E [] (ends ret F (State L d) (Thrown e)) (ends k K (State M d) (Thrown e))) /\
+  forall d cl, passage E [] (ends ret F (State (update a cl L) d) (Normal (accepted VUnit)))
+    (ends k K (State (update a cl M) d) (Normal (accepted VUnit))).
+
 (* Between entry and the first call of value, truth only visits
    temporaries. A literal can return directly or impose 1 <= 0. *)
 Definition truth_prefix E a ds limits G k K M n start :=
   (exists d, n < d /\ passage E [] start (ends k K (State M d) (Normal (accepted VUnit)))) \/
   (exists ret J L d,
     n < d /\ passage E [] start (Running (impossible_call a ret) J (State L d)) /\
-    NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty) \/
+    NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\ truth_release E a ret J L k K M) \/
   (exists p ty x w s ret J L d,
     n < d /\ passage E [] start (Running (builder_value a p ty ret) J (State L d)) /\
     NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\
@@ -475,7 +486,14 @@ Proof.
     eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
   - right. left. exists ret,(lit_frames n k K),N,(S (S (S (S n)))).
     split;[lia|]. split;[exact Entry|].
-    unfold N,lit_heap,eq_memory,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder.
+    split.
+    + unfold N,lit_heap,eq_memory,holds_heap. do 2 (apply builder_above;[|lia]). exact Builder.
+    + unfold truth_release,N,lit_heap,eq_memory,holds_heap.
+      split;[now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia|]. split.
+      * intros. do 2 apply pass_drop. apply builder_unwind.
+      * intros. rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
+        cbn [ends]. unfold accepted. rewrite (Reply true VUnit). do 2 apply pass_leave.
+        eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
 Qed.
 
 Lemma negation_prefix : forall E a ds limits G w s x,
@@ -515,7 +533,18 @@ Proof.
     cbn [ends]. unfold accepted. rewrite (Exit true VUnit). do 2 apply pass_leave.
     eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
   - right. left. exists next,frames,L,g. split;[lia|].
-    exact (conj (passage_join _ _ _ _ _ _ Test Call) Kept).
+    destruct Kept as (Active & Same & ThrownAt & BackAt).
+    split;[exact (passage_join _ _ _ _ _ _ Test Call)|]. split;[exact Active|].
+    split.
+    + rewrite Same. unfold N,primitive_heap,prim_heap,holds_heap.
+      now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
+    + split.
+      * intros clock e. refine (passage_join _ [] _ _ [] _ (ThrownAt clock e) _).
+        do 2 apply pass_drop. apply builder_unwind.
+      * intros clock cell. refine (passage_join _ [] _ _ [] _ (BackAt clock cell) _).
+        unfold N,primitive_heap,prim_heap,holds_heap. rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
+        cbn [ends]. unfold accepted. rewrite (Exit true VUnit). do 2 apply pass_leave.
+        eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
   - right. right. exists q,ty,t,u,sign,next,frames,L,g. split;[lia|].
     split;[exact (passage_join _ _ _ _ _ _ Test Call)|].
     refine (conj Kept (conj Fetch (conj Other (conj Small (conj TypeOf (conj Off (conj Width _))))))).
@@ -657,6 +686,14 @@ Proof.
   exact (Yes E K M c VUnit fields This).
 Qed.
 
+Definition constraint_resume E a cont J L ret K M :=
+  lookup a L = lookup a M /\
+  (forall c e, passage E [] (ends cont J (State L c) (Thrown e))
+    (ends (fun v => Leave (ret (CReturn v))) K (State M c) (Thrown e))) /\
+  exists env places, forall c cl fields, contents cl = VObj C_Builder fields ->
+    passage E [] (ends cont J (State (update a cl L) c) (Normal (accepted VUnit)))
+      (Running (request_done a env places (fun u => Leave (ret u))) K (State (update a cl M) (S c))).
+
 Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f lhs d rhs j source
     ds limits G term t holds,
   let N := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
@@ -687,7 +724,8 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
   (exists events out clock continuation frames L,
      let cmd := impossible_call a continuation in let call := at_host i tau own out cmd frames in
      host_walk here events call /\ client_at i call (tau,Running cmd frames (State L clock)) /\
-     NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\ j < clock).
+     NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\ j < clock /\
+     constraint_resume (actual i) a continuation frames L ret K M).
 Proof.
   intros * Ow Fit At Early Before Later Last Model Empty Input Away Size Reply Answer.
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Input (running_below _ _ _ _ _ _ _ _ At)) as Back.
@@ -695,7 +733,7 @@ Proof.
   { apply keep_course;[constructor|intros [Lost|Lost];discriminate]. }
   destruct (truth_until_value (actual i) a ds limits G t cb F N (S (S j)) term holds
     ltac:(lia) Back Model Input Away Size)
-    as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current)|
+    as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current & Same & Raised & Resume)|
       (p & ty & x & w & s & cont & J & L & g & Time & Get & Current & Read & Off & Small &
        TypeOf & Other & Width & Decline)]].
   - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
@@ -709,7 +747,25 @@ Proof.
       (fun _ => impossible_call a cont) J (State L g) (Normal (RVal VUnit)) [] Begin At Impossible)
       as (steps & events & out & _ & _ & Move & _ & Seen).
     right. right. right. exists events,out,g,cont,J,L.
-    split;[exact Move|]. split;[exact Seen|]. split;[exact Current|lia].
+    split;[exact Move|]. split;[exact Seen|]. split;[exact Current|]. split;[lia|].
+    split.
+    + rewrite Same. unfold N,truth_store,eq_store,eq_memory,NativeUnrTableBuildNormalCompare.normalized_pair,
+        NativeUnrTableBuildNormalPair.normal_slot.
+      now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
+    + split.
+      * intros clock e. refine (passage_join _ [] _ _ [] _ (Raised clock e) _).
+        do 5 apply pass_drop. apply builder_unwind.
+      * exists env,places. intros clock cl fields Value.
+        refine (passage_join _ [] _ _ [] _ (Resume clock cl) _).
+        assert (Changed : fetch (update a cl N) (at_cell a) = Some (VObj C_Builder fields)).
+        { destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Model) as [old Found].
+          unfold fetch. cbn [root at_cell]. rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Found).
+          exact (f_equal (@Some value) Value). }
+        unfold N,truth_store,eq_store,eq_memory,NativeUnrTableBuildNormalCompare.normalized_pair,
+          NativeUnrTableBuildNormalPair.normal_slot in Changed |- *.
+        rewrite !NativeCxxHeapLogic.update_cons_ne in Changed |- * by lia.
+        exact (truth_passed (actual i) a (update a cl M) n q f lhs d rhs j source k K cb env places ret clock fields
+          Early Before Later Last Changed Reply Answer).
   - destruct (client_progress i entry [] (turn (actual i)) tau own h test F N (S (S j))
       (fun _ => builder_value a p ty cont) J (State L g) (Normal (RVal VUnit)) [] Begin At Get)
       as (steps & events & out & _ & _ & Move & _ & Seen).
@@ -755,7 +811,9 @@ Definition first_operation i first own a ret K M :=
   (exists events picks out L n frames resume,
     let cmd := impossible_call a resume in let call := at_host i picks own out cmd frames in
     host_walk first events call /\ client_at i call (picks,Running cmd frames (State L n)) /\
-    exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St).
+    exists ds limits G cell, NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty /\
+      NativeKernelLinear.builder_at ((a,cell)::M) a ds limits G fuel_bound Linear.empty /\
+      constraint_resume (actual i) a resume frames L ret (Automatic a::K) ((a,cell)::M)).
 
 Definition builder_boundary i first own a ret K M :=
   let leave := fun v => Leave (ret (CReturn v)) in let F := Automatic a::K in
@@ -819,7 +877,7 @@ Proof.
         (eq_trans Same Empty) Arg Away Small Reply Answer)
         as [Find|[(history & rho & last & clock & answer & Exit & Seen0 & Time & Only)|
             [(history & last & clock & Walk & Here & Time)|
-             (history & last & clock & continuation & frames & L & Walk & Here & Model & _)]]].
+             (history & last & clock & continuation & frames & L & Walk & Here & Model & _ & Return)]]].
       * left. refine (boundary_prefix _ _ _ _ _ _ _ _ _ Head _). right. left.
         destruct Find as (fs & rho & last & L & key & x0 & width & sign0 & J & resume & Run & Link & Cache & Typed & Val & Lookup).
         exists fs,rho,last,L,key,x0,width,sign0,J,resume. split;[exact Run|]. split;[exact Link|].
@@ -831,7 +889,7 @@ Proof.
         split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|lia].
       * left. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
         split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|].
-        do 5 eexists. exact Model.
+        exists ds,limits,G,cell. exact (conj Model (conj Builder Return)).
   - destruct (false_leaves (actual i) refute p a M cell n K k env places ret ds limits G fuel_bound
       Linear.empty Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
     destruct (client_progress i entry [] (turn (actual i)) tau own h c F N n leave F (State L d) answer price

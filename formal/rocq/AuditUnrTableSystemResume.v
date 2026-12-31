@@ -3,8 +3,10 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.put_after_birth
   NativeUnrTableSystemResume.fresh_cache
   NativeUnrTableSystemResume.lookup_position
+  NativeUnrTableSystemResume.resume_constraint
   NativeUnrTableSystemResume.read_position
   NativeUnrTableSystemResume.between_prefixes
+  NativeUnrTableSystemResume.resume_answer
   NativeUnrTableSystemResume.resume_rejection
   NativeUnrTableSystemResume.system_read_at_request
   NativeUnrTableSystemResume.system_at_request

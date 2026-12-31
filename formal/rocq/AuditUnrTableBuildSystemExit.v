@@ -3,4 +3,5 @@ Print Assumptions NativeUnrTableBuildSystemExit.client_interval_course
   NativeUnrTableBuildSystemExit.arithmetic_report
   NativeUnrTableBuildSystemExit.client_response_course
   NativeUnrTableBuildSystemExit.scoped_answer
+  NativeUnrTableBuildSystemExit.scoped_system
   NativeUnrTableBuildSystemExit.leaving_system.
