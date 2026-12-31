@@ -571,6 +571,8 @@ Print Assumptions NativeFreshChildren.rebuild_source_exact.
 From CppL Require NativeBuilderAdmission.
 Print Assumptions NativeConfiguredCheck.configured_build_valid.
 Print Assumptions NativeConfiguredCheck.configured_build_refines.
+Print Assumptions NativeConfiguredCheck.translate_append.
+Print Assumptions NativeConfiguredCheck.resume_build_exact.
 Print Assumptions NativeBuilderAdmission.native_arithmetic_eq_sound.
 Print Assumptions NativeBuilderAdmission.native_arithmetic_eq_valid.
 Print Assumptions NativeBuilderAdmission.native_arithmetic_goal_valid.

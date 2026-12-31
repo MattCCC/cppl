@@ -63,6 +63,63 @@ Definition configured_arithmetic C L system_allowed G Fs P k :=
   match configured_build C L G Fs P with
   | Some s => configured_certificate L system_allowed s k | None => false end.
 
+(* A producer checkpoint is taken between facts, before the goal. The same
+   context, limits and binders govern both halves. The state includes all
+   four tables as well as the ordered rows and variable numbers. *)
+Section Prefix.
+Variables (C : context) (L : configured_limits) (G : list ty).
+Let run := NativeRecursiveBuilder.recursive_value_run_with_terms C (configured_depth L)
+  (configured_degree L) (configured_steps L) (configured_terms L) G.
+Let translate := extended_facts_run_with_terms C (configured_depth L) (configured_degree L)
+  (configured_steps L) (configured_terms L) run (configured_linear_fuel L).
+
+Lemma translate_append : forall before after st,
+  translate st (before ++ after) =
+  match translate st before with Some saved => translate saved after | None => None end.
+Proof.
+  intros before after. induction before as [|F rest IH]; intros st; [reflexivity|].
+  unfold translate in *. cbn [app extended_facts_run_with_terms].
+  destruct (extended_eq_run_with_terms C (configured_depth L) (configured_degree L)
+    (configured_steps L) (configured_terms L) run false (configured_linear_fuel L) st F);
+    [apply IH|reflexivity].
+Qed.
+
+Definition save_prefix before :=
+  if forallb (native_arithmetic_eq (c_sig C) G (configured_depth L)) before
+  then translate Linear.empty before else None.
+
+Definition resume_build count saved after P :=
+  if (count + List.length after <=? configured_facts L) &&
+     builder_inputs_admitted (c_sig C) G (configured_depth L) after P then
+    match saved with
+    | Some st =>
+      match translate st after with
+      | Some last => option_map NativeBuilderRows.builder_system
+          (extended_eq_run_with_terms C (configured_depth L) (configured_degree L)
+             (configured_steps L) (configured_terms L) run true (configured_linear_fuel L) last P)
+      | None => None
+      end
+    | None => None
+    end
+  else None.
+
+Theorem resume_build_exact : forall before after P,
+  resume_build (List.length before) (save_prefix before) after P =
+  configured_build C L G (before ++ after) P.
+Proof.
+  intros before after P.
+  unfold resume_build, save_prefix, configured_build, admitted_builder, builder_inputs_admitted.
+  rewrite length_app, forallb_app.
+  destruct (List.length before + List.length after <=? configured_facts L); [|reflexivity].
+  destruct (Z.of_nat (configured_depth L) <? uint32_max)%Z; [|reflexivity].
+  destruct (forallb (native_arithmetic_eq (c_sig C) G (configured_depth L)) before);
+    cbn [andb]; destruct (forallb (native_arithmetic_eq (c_sig C) G (configured_depth L)) after &&
+              native_arithmetic_goal (c_sig C) G (configured_depth L) P); [|reflexivity..].
+  unfold boolean_builder_with_terms. cbv beta zeta. fold run translate.
+  rewrite translate_append. destruct (translate Linear.empty before); reflexivity.
+Qed.
+End Prefix.
+
 Theorem configured_arithmetic_exact : forall C L system_allowed G Fs P k,
   (0 <= configured_steps L <= uint64_max)%Z ->
   configured_arithmetic C L system_allowed G Fs P k = true ->
