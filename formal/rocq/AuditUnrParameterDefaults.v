@@ -1,0 +1,9 @@
+From CppL Require NativeUnrParameterDefaults.
+Print Assumptions NativeUnrParameterDefaults.defaults_checked
+  NativeUnrParameterDefaults.settled_value
+  NativeUnrParameterDefaults.default_at
+  NativeUnrParameterDefaults.silent_expression
+  NativeUnrParameterDefaults.silent_initialization
+  NativeUnrParameterDefaults.default_installed
+  NativeUnrParameterDefaults.completes_last
+  NativeUnrParameterDefaults.remaining_default.
