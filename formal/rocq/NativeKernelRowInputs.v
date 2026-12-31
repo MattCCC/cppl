@@ -91,7 +91,7 @@ Proof.
   pose proof (guarded_atom_valid E (scope_of f) env M n p q w s
     (needs_local f (i,es)) B Frame Clear Local) as Atom.
   pose proof (live_build E env M n p q w s B Frame) as Build.
-  exists (int_result p q a).
+  exists (int_result w s p q a).
   refine (scan_inputs _ _ _ _ _ _ _ _ _ Atom Build 16 i es a _ Check).
   destruct Size as (x & y & tail & ->).
   unfold guarded_atom. destruct (negb (needs_local f (i,x::y::tail)) && need_zero (scope_of f) (ECall (EFunction i) (x::y::tail))) eqn:Test;[reflexivity|].
