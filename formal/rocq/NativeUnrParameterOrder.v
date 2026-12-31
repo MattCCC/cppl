@@ -122,6 +122,35 @@ Definition ready_at f (args : list expr) j r :=
   forall p e, nth_error (fn_params f) j = Some p ->
     nth_error args j = Some e -> is_reference (par_type p) = false -> inert f p e r.
 
+Lemma unplanned_positions : forall i f sc ls es,
+  let args := filter (fun e => negb (T.drops_self ls e)) es in
+  kernel_function i = Some f -> 2 <= List.length args ->
+  modes_for (param_kinds kernel_tables) i args = None ->
+  forall P : command -> Prop, P (Stuck Integer) ->
+  (forall j e, nth_error args j = Some e ->
+    (forall p, nth_error (fn_params f) j = Some p -> is_reference (par_type p) = true) ->
+    forall h, (forall r, P (h r)) -> P (evaluate sc ls e h)) ->
+  checked_positions (ready_at f args) P (indexed 0
+    (T.roles_in (T.drops_self ls) (T.rests kernel_names kernel_global kernel_layout kernel_tables sc ls)
+      (evaluate sc ls) es)).
+Proof.
+  intros * Found Size Modes P Bad Other. rewrite roles_filter. fold args.
+  intros j u InU. apply indexed_in in InU as [_ At]. rewrite Nat.sub_0_r, nth_error_map in At.
+  destruct (nth_error args j) as [e|] eqn:Here; [|discriminate].
+  injection At as <-. intros h Next. cbn [T.operand_of L.act].
+  destruct (nth_error (fn_params f) j) as [p|] eqn:Slot.
+  + destruct (is_reference (par_type p)) eqn:Ref.
+    * apply (Other j e Here); [intros; congruence|].
+      intros r. apply Next. intros p0 e0 Param At V. congruence.
+    * destruct (parameter_plan _ _ _ _ _ _ Found Slot Here Ref) as (t & Ty & Init).
+      rewrite Modes in Init. destruct Init as [Few|(z & suf & kind & -> & ->)]; [lia|].
+      cbn [T.eval]. destruct (literal_value z suf) as [v|] eqn:Read; [|exact Bad].
+      apply Next. intros p0 e0 Param At V. rewrite Slot in Param. injection Param as <-.
+      rewrite Here in At. injection At as <-. exact (literal_inert _ _ _ _ _ _ Ref Ty Read).
+  + apply (Other j e Here); [intros; congruence|].
+    intros r. apply Next. intros p0 e0 Param At V. congruence.
+Qed.
+
 (* The position invariant is consumed by the ordinary continuation
    after the selected order has been gathered. This covers Choose,
    Arrange and the source-order path of operands, including failures. *)
@@ -144,23 +173,10 @@ Theorem unplanned_units : forall i f sc ls es code,
       (evaluate sc ls) es) k ret).
 Proof.
   intros * Found Size Modes A P k ret Fail Bad ChooseAt ArrangeAt Other Done.
-  rewrite Modes, roles_filter. cbn [T.parameter_units]. fold args.
+  rewrite Modes. cbn [T.parameter_units].
   apply (operand_positions (ready_at f args) P _ false _ k ret Fail ChooseAt ArrangeAt).
-  - intros j u InU. apply indexed_in in InU as [_ At]. rewrite Nat.sub_0_r, nth_error_map in At.
-    destruct (nth_error args j) as [e|] eqn:Here; [|discriminate].
-    injection At as <-. intros h Next. cbn [T.operand_of L.act].
-    destruct (nth_error (fn_params f) j) as [p|] eqn:Slot.
-    + destruct (is_reference (par_type p)) eqn:Ref.
-      * apply (Other j e Here); [intros; congruence|].
-        intros r. apply Next. intros p0 e0 Param At V. congruence.
-      * destruct (parameter_plan _ _ _ _ _ _ Found Slot Here Ref) as (t & Ty & Init).
-        rewrite Modes in Init. destruct Init as [Few|(z & suf & kind & -> & ->)]; [lia|].
-        cbn [T.eval]. destruct (literal_value z suf) as [v|] eqn:Read; [|exact Bad].
-        apply Next. intros p0 e0 Param At V. rewrite Slot in Param. injection Param as <-.
-        rewrite Here in At. injection At as <-. exact (literal_inert _ _ _ _ _ _ Ref Ty Read).
-    + apply (Other j e Here); [intros; congruence|].
-      intros r. apply Next. intros p0 e0 Param At V. congruence.
-  - intros rs Len. rewrite length_map in Len. exact (Done rs Len).
+  - exact (unplanned_positions i f sc ls es Found Size Modes P Bad Other).
+  - intros rs Len. rewrite roles_filter, length_map in Len. exact (Done rs Len).
 Qed.
 
 Fixpoint earlier f ps rs :=

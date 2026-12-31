@@ -207,11 +207,7 @@ Proof.
     destruct x; exact (IH ds Missing (fun xs => k (r::xs)) (fun xs => h (r::xs))).
 Qed.
 
-Theorem remaining_default : forall i f args rs e ds, kernel_function i = Some f ->
-  2 <= List.length (fn_params f) ->
-  modes_for (param_kinds kernel_tables) i args = None ->
-  List.length rs = List.length args ->
-  skipn (List.length rs) (fn_defaults f) = Some e :: ds ->
+Definition default_delivery f (rs : list rv) e (ds : list (option expr)) :=
   ds = [] /\ exists p t w v, nth_error (fn_params f) (List.length rs) = Some p /\
     resolved kernel_names (scope_of f) (par_type p) = Some t /\
     (forall E call A (k : list rv -> L.prog A) (h : list rv -> exec A),
@@ -235,8 +231,16 @@ Theorem remaining_default : forall i f args rs e ds, kernel_function i = Some f 
       (par_type p) (par_name p) (RVal v) ls k /\
     @declare kernel_names kernel_layout E A (scope_of f) (par_type p) (par_name p) (RVal w) env h d s =
     @declare kernel_names kernel_layout E A (scope_of f) (par_type p) (par_name p) (RVal v) env h d s.
+
+Theorem remaining_default : forall i f args rs e ds, kernel_function i = Some f ->
+  2 <= List.length (fn_params f) ->
+  modes_for (param_kinds kernel_tables) i args = None ->
+  List.length rs = List.length args ->
+  skipn (List.length rs) (fn_defaults f) = Some e :: ds ->
+  default_delivery f rs e ds.
 Proof.
   intros * Found Enough NoneChosen Len Missing.
+  unfold default_delivery.
   rewrite Len in Missing |- *.
   destruct (default_at _ _ _ _ _ Found Enough NoneChosen Missing) as
     (-> & p & t & w & v & Param & Ty & Read & Span & Conv).

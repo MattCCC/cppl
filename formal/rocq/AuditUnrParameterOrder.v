@@ -2,6 +2,7 @@ From CppL Require NativeUnrParameterOrder.
 Print Assumptions NativeUnrParameterOrder.value_parameters
   NativeUnrParameterOrder.parameter_plan
   NativeUnrParameterOrder.literal_inert
+  NativeUnrParameterOrder.unplanned_positions
   NativeUnrParameterOrder.unplanned_units
   NativeUnrParameterOrder.earlier_length
   NativeUnrParameterOrder.with_defaults
