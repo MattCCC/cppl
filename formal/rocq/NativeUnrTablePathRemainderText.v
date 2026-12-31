@@ -191,6 +191,22 @@ Proof.
   - expose_source. apply pass_leave. apply resting.
 Qed.
 
+Lemma finish_division_at : forall E a H n q cell r d k K result L,
+  let N := (q,cell) :: memory (frame_at a H n true) in
+  a < n -> NativeKernelLinear.level_at H a r ->
+  assign false H (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some L ->
+  passage E [] (ends (finish_quotient n) (Automatic q :: division_stack n k K) (State N d) result)
+    (ends k K (State L d) result).
+Proof.
+  intros * Low Base Put. destruct result; cbn [ends]; unfold N.
+  - expose_source. apply pass_leave. unfold division_stack.
+    expose_source. step_control. step_control. unfold close_scope.
+    refine (passage_join E [] _ _ [] _ (release_fuel E a H n L r d _ _ Low Base Put) _).
+    step_control. unfold frame_at. cbn [born memory next]. apply pass_leave.
+    expose_source. step_control. apply resting.
+  - apply pass_drop. exact (release_raised E a H n L r d k K _ Low Base Put).
+Qed.
+
 Lemma finish_division : forall E a H n w s x y r d k K result,
   let N := division_heap a H n w s x y in
   a < n -> NativeKernelLinear.level_at N a r -> (Z.of_nat (S r) < 4294967296)%Z ->
@@ -207,11 +223,6 @@ Proof.
   destruct (level_raise _ _ _ Base) as (L & Put). exists L. split.
   { rewrite (fuel_restored _ Small) in Put.
     exact (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Put)). }
-  destruct result; cbn [ends]; unfold N,division_heap,quotient_in,quotient_stack.
-  - expose_source. apply pass_leave. unfold division_stack.
-    expose_source. step_control. step_control. unfold close_scope.
-    refine (passage_join E [] _ _ [] _ (release_fuel E a H n L r d _ _ Low Base Put) _).
-    step_control. unfold frame_at. cbn [born memory next]. apply pass_leave.
-    expose_source. step_control. apply resting.
-  - apply pass_drop. exact (release_raised E a H n L r d k K _ Low Base Put).
+  exact (finish_division_at E a H n (quotient_address n) (Cell 0 (quotient_value w s x y))
+    r d k K result L Low Base Put).
 Qed.

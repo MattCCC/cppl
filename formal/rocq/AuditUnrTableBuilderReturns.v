@@ -27,6 +27,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.nested_debit
   NativeUnrTableBuilderReturns.conversion_in_run
   NativeUnrTableBuilderReturns.division_in_run
+  NativeUnrTableBuilderReturns.factors_in_run
+  NativeUnrTableBuilderReturns.nested_at
   NativeUnrTableBuilderReturns.nested_in_run
   NativeUnrTableBuilderReturns.type_in_run
   NativeUnrTableBuilderReturns.operand_in_run
@@ -35,18 +37,30 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.first_division_map
   NativeUnrTableBuilderReturns.first_division_link
   NativeUnrTableBuilderReturns.argument_in_run
+  NativeUnrTableBuilderReturns.singleton_division_map
+  NativeUnrTableBuilderReturns.quotient_for
   NativeUnrTableBuilderReturns.quotient_in_run
+  NativeUnrTableBuilderReturns.quotient_again
+  NativeUnrTableBuilderReturns.division_linked_at
   NativeUnrTableBuilderReturns.division_site_at
   NativeUnrTableBuilderReturns.fresh_division
+  NativeUnrTableBuilderReturns.division_receipt
   NativeUnrTableBuilderReturns.first_division_put
   NativeUnrTableBuilderReturns.advance_posted
+  NativeUnrTableBuilderReturns.division_rows_origin
   NativeUnrTableBuilderReturns.division_origin
+  NativeUnrTableBuilderReturns.division_endpoint
   NativeUnrTableBuilderReturns.division_insertion
+  NativeUnrTableBuilderReturns.present_division
+  NativeUnrTableBuilderReturns.division_hit_in_run
+  NativeUnrTableBuilderReturns.repeat_guard_in_run
   NativeUnrTableBuilderReturns.division_operand_in_run
   NativeUnrTableBuilderReturns.failed_after_insert
   NativeUnrTableBuilderReturns.restored_level
+  NativeUnrTableBuilderReturns.finish_insert_after
   NativeUnrTableBuilderReturns.release_insert_after
   NativeUnrTableBuilderReturns.release_insert
+  NativeUnrTableBuilderReturns.division_argument_kept
   NativeUnrTableBuilderReturns.quotient_render_in_run
   NativeUnrTableBuilderReturns.render_in_run
   NativeUnrTableBuilderReturns.release_temporary
@@ -60,6 +74,13 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.initial_terms_frame
   NativeUnrTableBuilderReturns.declared_in_prefix
   NativeUnrTableBuilderReturns.quotient_limits_in_run
+  NativeUnrTableBuilderReturns.normal_temporary
+  NativeUnrTableBuilderReturns.return_temporary
+  NativeUnrTableBuilderReturns.quotient_refusal
+  NativeUnrTableBuilderReturns.select_quotient_in_run
   NativeUnrTableBuilderReturns.limited_quotient_in_run
+  NativeUnrTableBuilderReturns.quotient_back_in_run
+  NativeUnrTableBuilderReturns.complete_quotient_in_run
+  NativeUnrTableBuilderReturns.remainder_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
