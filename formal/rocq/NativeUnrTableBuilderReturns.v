@@ -4089,6 +4089,7 @@ Definition dividend_start_with
       NativeKernelLinear.builder_at H a ds limits G (S (S r)) (fst second) /\
       lookup (root p) H = Some cl /\ current p cl = true /\
       fetch H arg = Some (enc_of_term x) /\ fetch H ty = Some (type_value w s) /\
+      (exists tag, fetch H p = Some (NativeKernelLinear.enc_prim tag w s [x;y])) /\
       progress d j tail w s picks arg ty ret J (State H (S (S j)))).
 
 Definition dividend_start i init es z own a p k K M n w s x y ds limits G r St :=
@@ -4209,7 +4210,7 @@ Proof.
     split;[exact (NativeKernelLinearMembers.moved_step _ _ _ _ Moved)|].
     split;[exact Later|]. split;[exact High|]. split;[exact Live|]. split;[exact Found|]. split;[exact Current|].
     split;[eapply NativeCxxLogic.fetch_extend;[exact Found|exact Args|reflexivity]|].
-    split;[exact TypeAt|]. destruct Returned as (entry & Guard & Run).
+    split;[exact TypeAt|]. split;[now exists tag|]. destruct Returned as (entry & Guard & Run).
     lazymatch type of Text with
     | passage _ _ _ (Running ?cmd ?frames ?st) =>
       destruct (advance_result_at entry _ _ _ _ _ _ _ _ _ _ _ (fun _ => cmd) frames st
@@ -4677,6 +4678,36 @@ Proof.
   - right. exists later. split;[exact Flow|]. split;[exact Seen|]. intro FitIndex. contradiction.
 Qed.
 
+(* The physical return and the source continuation share the same prefix,
+   allocator choices and clock. No table outside the new terms was touched. *)
+Local Abbreviation inserted f ix L :=
+  (State (((f : nat),Cell 1 (enc_expression [(ix,1%Z)] 0)) :: L) (S (S (S f)))).
+Definition reached_from_insert i init es z choices own origin cmd K S0 :=
+  exists prefix, terms_only i init origin prefix /\
+    result_at prefix i init es z choices own (fun _ => cmd) K S0 (Normal (RVal VUnit)).
+
+Lemma advance_insert : forall i init es z choices own origin at_call f key ix k K L dest,
+  calling (snd z) = Some dest -> only_reads i init origin at_call ->
+  insertion_returned i init es z choices own at_call f key ix k K L ->
+  forall cmd J N,
+  passage (actual i) [] (Running k K (inserted f ix L)) (Running cmd J N) ->
+  reached_from_insert i init es z choices own origin cmd J N.
+Proof.
+  intros * End Lead (_ & prefix & entry & suffix & out & h & Cost & Cut & Start & Rem & Here & At & _).
+  intros cmd J N Step.
+  set (reply := Normal (put_answer (stamped 1 (terms f)) 0 true)).
+  assert (Seen : result_at prefix i init es z choices own (fun _ => k) K (inserted f ix L) reply).
+  { exists entry,suffix,out,h. exact (conj Cut (conj Start (conj Rem (conj Here At)))). }
+  destruct (advance_result_at prefix _ _ _ _ _ _ _ _ _ _ _ (fun _ => cmd) J N (Normal (RVal VUnit))
+    [] _ End Seen Step) as (later & Reads & Next).
+  exists later. split;[|exact Next].
+  exact (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Lead)
+    (through_join _ _ _ _ _ _ Cost (reads_terms_only _ _ _ _ Reads))).
+Qed.
+
+Local Abbreviation following_insert :=
+  ((nat -> nat) -> list event -> nat -> NativeCxxLogic.heap -> NativeCxxValue.value -> Prop)%type.
+
 Local Ltac expose_operand :=
   lazymatch goal with
   | |- opening_trace ?E [] (Running ?cmd ?frames ?u) ?last =>
@@ -4684,7 +4715,7 @@ Local Ltac expose_operand :=
   end.
 
 Definition recursive_result i init es z a own r St ty ret K st ds limits G arg w sign
-    (resume : insert_position) :=
+    (resume : insert_position) (follow : following_insert) :=
   exists F M key term n f t d,
     let poly := Normalize.read w sign t in
     let env := prepared_env a term ty n f key in
@@ -4708,7 +4739,8 @@ Definition recursive_result i init es z a own r St ty ret K st ds limits G arg w
               (Linear.with_value St w sign t (Linear.enone (Semantics.twrap w sign (snd poly)))) /\
             NativeKernelLinear.builder_at R a ds limits G (S (S r))
             (Linear.with_value St w sign t (Linear.enone (Semantics.twrap w sign (snd poly)))) /\
-            insertion_progress i init es z choices own origin c R (enc_expression [] (Semantics.twrap w sign (snd poly))) resume)
+            insertion_progress i init es z choices own origin c R (enc_expression [] (Semantics.twrap w sign (snd poly))) resume /\
+            follow choices origin c R (enc_expression [] (Semantics.twrap w sign (snd poly))))
     | (fs,_) :: _ =>
         let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
         let k := factor_callback env (prepared_exit n) d w 0 (first_route poly d) in
@@ -4722,16 +4754,21 @@ Lemma recursive_expression : forall i init es z a,
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
   forall own r St ty ret K st fuel ds limits G arg w sign
-    (resume : insert_position),
+    (resume : insert_position) (follow : following_insert),
   Nat.pred r = S fuel -> root ty <> a ->
   (forall c R v, NativeKernelLinearMembers.moved a (memory st) R -> NativeCxxLogic.below c R ->
     insertion_ready (actual i) ret K c R v resume) ->
+  (forall choices origin c R v,
+    NativeKernelLinearMembers.moved a (memory st) R -> NativeCxxLogic.below c R ->
+    Syntax.int_ty_ok w sign = true ->
+    insertion_progress i init es z choices own origin c R v resume ->
+    follow choices origin c R v) ->
   value_continued_from (division_guard i init es z a (map division_row (Linear.sdivs St),Linear.svarmap St))
     i init es z a own r St ty ret K st ds limits G arg w sign ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  recursive_result i init es z a own fuel St ty ret K st ds limits G arg w sign resume.
+  recursive_result i init es z a own fuel St ty ret K st ds limits G arg w sign resume follow.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Level Apart Continue
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Level Apart Continue Forward
     [Bound [Missing (prefix & entry & suffix & tau & who & saved & F & M & key & term & n & f & w0 & sign0 & t & ds0 & limits0 & G0 & d &
       Cut & Beg & Rest & Low & Time & _ & Valid & Key & Norm & Ty & Empty & [[-> [Restore Frame]] [Guard Parent]] &
       Width & Poly & Below & [site Point] & At & _ & Read & Declared & events & [D node] & post &
@@ -4763,7 +4800,8 @@ Proof.
               (Linear.with_value St w sign t (Linear.enone (Semantics.twrap w sign (snd poly)))) /\
             NativeKernelLinear.builder_at R a ds limits G (S (S fuel))
             (Linear.with_value St w sign t (Linear.enone (Semantics.twrap w sign (snd poly)))) /\
-            insertion_progress i init es z choices own origin c R (enc_expression [] (Semantics.twrap w sign (snd poly))) resume)
+            insertion_progress i init es z choices own origin c R (enc_expression [] (Semantics.twrap w sign (snd poly))) resume /\
+            follow choices origin c R (enc_expression [] (Semantics.twrap w sign (snd poly))))
     | (fs,_) :: _ =>
         let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
         let k := factor_callback env (prepared_exit n) d w 0 (first_route poly d) in
@@ -4823,7 +4861,7 @@ Proof.
       split;[exact Old|]. split;[exact Order|]. split;[exact Stack|]. split;[exact Heap|].
       split;[exact Move|]. split;[exact LevelR|]. split;[exact Retained|]. split;[exact Rows|].
       exists origin. split;[exact Returned|]. split;[reflexivity|]. split;[reflexivity|].
-      split;[exact Changed|]. split;[|exact (conj New Progress)].
+      split;[exact Changed|]. split;[|exact (conj New (conj Progress (Forward _ _ _ _ _ Changed Fresh Width Progress)))].
       { split;[exact Width|]. exists [],x,(Linear.enone x).
         split;[reflexivity|]. split;[exact SameExpr|]. split;[constructor|]. split;[exact Wide|].
         exists 1. intros [|l] Large;[lia|].
@@ -4850,23 +4888,38 @@ Proof.
       Width Nonempty Size Good Current) as [Solved|Step];[left;exact Solved|right;exists tick;exact (conj Late Step)].
 Qed.
 
-Definition converted_value i init es z own a r St ds limits G arg resume w sign tau term ty ret K st :=
+Definition converted_value i init es z own a r St ds limits G arg resume follow w sign tau term ty ret K st :=
   value_started i init es z own a tau term ty ret K st /\
   value_continued_from (division_guard i init es z a (map division_row (Linear.sdivs St),Linear.svarmap St))
     i init es z a own r St ty ret K st ds limits G arg w sign /\
-  exists fuel, Nat.pred r = S fuel /\ recursive_result i init es z a own fuel St ty ret K st ds limits G arg w sign resume.
+  exists fuel, Nat.pred r = S fuel /\ recursive_result i init es z a own fuel St ty ret K st ds limits G arg w sign resume follow.
 
 Definition conversion_insert a n p f rest stack (ix : nat) c R v :=
   (c,at_cell n,ix,NativeUnrTablePathConverted.converted_tail a n p f c rest,
    NativeUnrTablePathConverted.operand_stack f c stack,
    NativeUnrTablePathConverted.operand_store R c v).
 
-Definition conversion_read i init es z own a ix p k K M n w s x ds limits G r St :=
+From CppL Require NativeUnrTablePathConvertTarget.
+
+Definition conversion_after i init es z own a n p f rest stack ix w fw fs
+    (choices : nat -> nat) origin c R v :=
+
+  exists code, rest = NativeUnrTablePathConvertTarget.inspect_target code /\
+    let L := NativeUnrTablePathConverted.operand_store R c v in
+    reached_from_insert i init es z choices own origin
+      (NativeUnrTablePathConvertTarget.conversion_next a n p f c code w fw fs)
+      (NativeUnrTablePathConverted.operand_stack f c stack)
+      (NativeUnrTablePathConvertTarget.next_store (inserted (S c) ix L) w fw).
+
+Definition conversion_read_by (deliver : Prop -> Prop) i init es z own a ix p k K M n w s x ds limits G r St :=
   loaded_operand_with (fun f tail fw fs picks operand ty ret F st =>
     exists rest, tail = NativeUnrTablePathConverted.inspect_operand rest /\
       converted_value i init es z own a r St ds limits G x
-        (conversion_insert a n p f rest (conversion_stack n k K) ix) fw fs picks operand ty ret F st)
+        (conversion_insert a n p f rest (conversion_stack n k K) ix)
+        (fun choices origin c R v => deliver (conversion_after i init es z own a n p f rest
+          (conversion_stack n k K) ix w fw fs choices origin c R v)) fw fs picks operand ty ret F st)
     a ix p k K M n w s x ds limits G r St.
+Definition conversion_read := conversion_read_by (fun P => P).
 
 Lemma recursive_operand_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -4880,13 +4933,15 @@ Lemma recursive_operand_in_run : forall i init es z a,
   (exists fuel, Nat.pred r = S fuel) ->
   (forall pre, clear_fields i init a pre ->
     division_guard i init es z a (map division_row (Linear.sdivs St),Linear.svarmap St) pre) ->
+  forall deliver : Prop -> Prop,
+  (forall P : Prop, (fits_index ix -> Syntax.int_ty_ok w s = true -> P) -> deliver P) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   failed_definition i init es z own k K M \/
-  conversion_read i init es z own a ix p k K M n w s x ds limits G r St.
+  conversion_read_by deliver i init es z own a ix p k K M n w s x ds limits G r St.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Model Low Empty
     (N & tail & picks & f & fw & fs & cl & ret & Take & Late & Site & Cb & Good & Valid & TypeOf &
-     Active & Field & Input & Away & Ty & Early & At) [fuel Level] Guard.
+     Active & Field & Input & Away & Ty & Early & At) [fuel Level] Guard deliver Provide.
   set (frame := conversion_frame a N n ix (S r)) in *.
   set (stack := conversion_stack n k K) in *.
   set (st := after_types (memory frame) f fw fs) in *.
@@ -4944,8 +4999,34 @@ Proof.
       apply seen_pass_begin. cbn [born memory next].
       expose_operand. eapply seen_pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
       expose_operand. apply seen_resting. }
+    set (finish := fun choices origin c R v =>
+      deliver (conversion_after i init es z own a n p f rest stack ix w fw fs choices origin c R v)).
+    assert (Forward : forall choices origin c R v,
+      NativeKernelLinearMembers.moved a (memory st) R -> NativeCxxLogic.below c R ->
+      Syntax.int_ty_ok fw fs = true ->
+      insertion_progress i init es z choices own origin c R v resume ->
+      finish choices origin c R v).
+    { intros * Move Below Checked (later & Reads & _ & Insert). apply Provide. intros Size Width.
+      destruct (NativeUnrTablePathConvertTarget.target_site _ Site) as (code & ->).
+      exists code. split;[reflexivity|].
+      set (L := NativeUnrTablePathConverted.operand_store R c v).
+      set (T := inserted (S c) ix L).
+      assert (Prim : fetch R p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x])).
+      { destruct Move as [cell ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away.
+        exact Field. }
+      assert (From : fetch R (at_cell (S f)) = Some (type_value fw fs)).
+      { destruct Move as [cell ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by
+          (change (S f <> a);lia). exact Ty. }
+      assert (Above : forall q val, fetch R q = Some val -> fetch (memory T) q = Some val).
+      { intros q val Get. pose proof (NativeCxxLogic.fetch_root _ _ _ _ Get Below) as Older.
+        unfold T,L,NativeUnrTablePathConverted.operand_store. cbn [memory].
+        now rewrite !NativeCxxLogic.fetch_there by lia. }
+      refine (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ _).
+      refine (NativeUnrTablePathConvertTarget.target_passage (actual i) a n p f c code T _ w s fw fs
+        _ (Above _ _ From) Width Checked).
+      exact (NativeCxxLogic.fetch_member _ _ F_type _ _ (Above _ _ Prim) eq_refl). }
     destruct (recursive_expression _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-      own r St (at_cell (S f)) ret (reading_stack f stack) st fuel ds limits G x fw fs resume Level ltac:(change (S f <> a);lia) Continue Next)
+      own r St (at_cell (S f)) ret (reading_stack f stack) st fuel ds limits G x fw fs resume finish Level ltac:(change (S f <> a);lia) Continue Forward Next)
       as [Done|Step];[now left|do 2 right]. exists N,(NativeUnrTablePathConverted.inspect_operand rest),picks,f,fw,fs,cl,ret.
     do 13 (split;[assumption|]). exists rest. split;[reflexivity|].
     split;[now exists pre|]. exact (conj Next (ex_intro _ fuel (conj Level Step))).
@@ -4957,6 +5038,25 @@ Definition remainder_insert a p n d j code J s (ix : nat) c R v :=
    NativeUnrTableBuildRemainderInsert.remainder_stack c J,
    NativeUnrTableBuildRemainderInsert.sign_heap R c v s).
 
+From CppL Require NativeUnrTableBuildDivisor.
+
+Definition divisor_after i init es z own a p n d j code stack s ix w y
+    (choices : nat -> nat) origin c R v :=
+  let L := NativeUnrTableBuildRemainderInsert.sign_heap R c v s in
+  let T := inserted (S (S c)) ix L in let l := next T in
+  let F := Automatic l :: NativeUnrTableBuildRemainderInsert.remainder_stack c stack in
+  exists known rest, code = NativeUnrTableBuildDivisor.literal_prefix known rest /\
+    ((exists addr value, y = Syntax.Lit w s value /\
+       fetch (memory T) addr = Some (NativeUnrTableBuildDivisor.encoded_literal w s value) /\
+       reached_from_insert i init es z choices own origin
+         (NativeUnrTableBuildDivisor.known_start a p n d j c l known rest)
+         F (State (NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)) (S (S l)))) \/
+     (exists ptr clock, (forall value, y <> Syntax.Lit w s value) /\ l < clock /\
+       reached_from_insert i init es z choices own origin
+         (NativeUnrTableBuildDivisor.test_literal a p n d j c l
+           (SSeq NativeUnrTableBuildDivisor.divisor_decl rest))
+         F (State (NativeUnrTableBuildDivisor.literal_store (memory T) l ptr) clock))).
+
 Definition dividend_read i init es z own a p k K M n w s x y ds limits G r St :=
   let first := quotient_choice St w s x y in
   let second := variable_choice (fst first) w s (remainder_term w s x y) in
@@ -4964,7 +5064,8 @@ Definition dividend_read i init es z own a p k K M n w s x y ds limits G r St :=
   dividend_start_with (fun d j tail fw fs picks arg ty ret J st =>
     exists code, tail = NativeUnrTableBuildRemainderInsert.division_expression_tail code /\
       converted_value i init es z own a (S (S r)) (fst second) ds limits G x
-        (remainder_insert a p n d j code J s (snd second)) fw fs picks arg ty ret J st)
+        (remainder_insert a p n d j code J s (snd second))
+        (divisor_after i init es z own a p n d j code J s (snd second) w y) fw fs picks arg ty ret J st)
     own a p k K M n w s x y ds limits G r St.
 
 Lemma recursive_dividend_in_run : forall i init es z a,
@@ -4984,7 +5085,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Base Low Away Empty Width Good
     (N & L & rest & f & Decl & Put & Write & New & Get & LateAt & Fresh & Clean &
      d & j & W & picks & tail & cl & ret & Site & Cb & Moved & Later & High &
-     Live & Found & Current & Input & Ty & At).
+     Live & Found & Current & Input & Ty & [tag Prim] & At).
   set (q := quotient_address n) in *.
   set (F := Automatic q :: division_stack n k K).
   set (first := quotient_choice St w s x y) in *.
@@ -5069,12 +5170,42 @@ Proof.
           * reflexivity.
           * reflexivity.
           * expose_operand. apply seen_pass_begin. cbn [born memory next]. expose_operand. apply seen_resting. }
+    set (finish := divisor_after i init es z own a p n d j code stack s (snd second) w y).
+    assert (Forward : forall choices origin c R v,
+      NativeKernelLinearMembers.moved a H R -> NativeCxxLogic.below c R -> Syntax.int_ty_ok w s = true ->
+      insertion_progress i init es z choices own origin c R v resume -> finish choices origin c R v).
+    { intros * Move Below _ (later & Reads & _ & Insert).
+      destruct (NativeUnrTableBuildDivisor.divisor_site _ Site) as (known & tail & ->).
+      exists known,tail. split;[reflexivity|].
+      set (cells := NativeUnrTableBuildRemainderInsert.sign_heap R c v s).
+      set (T := inserted (S (S c)) (snd second) cells).
+      set (frames := NativeUnrTableBuildRemainderInsert.remainder_stack c stack).
+      assert (FreshT : NativeCxxLogic.below (next T) (memory T)).
+      { unfold T,cells,NativeUnrTableBuildRemainderInsert.sign_heap,NativeUnrTablePathConverted.operand_store.
+        cbn [next memory]. do 3 (apply NativeCxxLogic.below_cons;[|lia]).
+        eapply NativeCxxLogic.below_later;[exact Below|lia]. }
+      assert (Look : lookup (root p) R = Some cl).
+      { destruct Move as [cell ->]. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Found. }
+      assert (Above : root p < c) by exact (Below _ _ Look).
+      assert (Here : lookup (root p) (memory T) = Some cl).
+      { unfold T,cells,NativeUnrTableBuildRemainderInsert.sign_heap,NativeUnrTablePathConverted.operand_store.
+        cbn [memory]. do 3 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Look. }
+      assert (GetP : fetch (memory T) p = Some (NativeKernelLinear.enc_prim tag w s [x;y])).
+      { unfold fetch in Prim |- *. rewrite Found in Prim. rewrite Here. exact Prim. }
+      destruct (NativeUnrTableBuildDivisor.select_divisor (actual i) a p n d j c (next T)
+        (memory T) frames x y tag w s cl known tail FreshT Here Current GetP)
+        as [(value & Lit & Enc & Step)|(ptr & clock & Other & LaterClock & Step)].
+      - left. exists (NativeUnrTableBuildDivisor.literal_at p cl),value.
+        split;[exact Lit|]. split;[exact Enc|].
+        exact (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step).
+      - right. exists ptr,clock. split;[exact Other|]. split;[exact LaterClock|].
+        exact (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step). }
     destruct (recursive_expression _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
       own (S (S r)) (fst second) (NativeCxxValue.member p F_type) ret (Automatic j :: Automatic d :: F)
-      (State H (S (S j))) r ds limits G x w s resume eq_refl Away Continue Next) as [Done|Step];[now left|do 2 right].
+      (State H (S (S j))) r ds limits G x w s resume finish eq_refl Away Continue Forward Next) as [Done|Step];[now left|do 2 right].
     split;[exact Size|]. exists N,L,rest,f. do 8 (split;[assumption|]).
     exists d,j,W,picks,(NativeUnrTableBuildRemainderInsert.division_expression_tail code),cl,ret. do 10 (split;[assumption|]).
-    exists code. split;[reflexivity|]. split;[now exists pre|]. exact (conj Next (ex_intro _ r (conj eq_refl Step))).
+    split;[now exists tag|]. exists code. split;[reflexivity|]. split;[now exists pre|]. exact (conj Next (ex_intro _ r (conj eq_refl Step))).
 Qed.
 
 Definition applied_definition i init es z own a p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
@@ -5222,7 +5353,8 @@ Proof.
           own 0 p (resume false) J' P (S (conversion_clock d)) w s u ds limits G r St
           New ltac:(unfold conversion_clock;lia) ltac:(destruct w;reflexivity) Read Enough
           (fun pre Preserved => initial_guard i init es z a Ready Ow Fit Earlier Prior pre (Linear.svarmap St)
-            Preserved (Variables pre Preserved) (Linear.sdivs St) ltac:(unfold St;destruct w;reflexivity)))
+            Preserved (Variables pre Preserved) (Linear.sdivs St) ltac:(unfold St;destruct w;reflexivity))
+          (fun P => P) (fun _ WithBounds => WithBounds ltac:(unfold fits_index;cbn;lia) Width))
           as [Done|[Failed|Next]];[now left| |do 2 right;split;[unfold fits_index;cbn;lia|exact Next]].
         destruct (Failure false Failed);[now left|right;now left].
     + destruct Inputs as [Shape Ops].

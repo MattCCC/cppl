@@ -125,4 +125,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.recursive_expression
   NativeUnrTableBuilderReturns.opened_terms
   NativeUnrTableBuilderReturns.insert_return_in_run
-  NativeUnrTableBuilderReturns.resumed_insertion.
+  NativeUnrTableBuilderReturns.resumed_insertion
+  NativeUnrTableBuilderReturns.advance_insert.
