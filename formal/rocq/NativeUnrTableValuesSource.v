@@ -65,6 +65,13 @@ Proof.
   split; [apply in_or_app; right; now left|exact Refused].
 Qed.
 
+Lemma denied_storage : forall E v c e,
+  refusal E v c = Some e -> NativeCxxLogic.only_allocation e.
+Proof.
+  intros * Denied. unfold refusal in Denied.
+  destruct (owns_storage v);[exact (serve_kind _ _ _ _ _ Denied)|discriminate].
+Qed.
+
 Lemma answer_sent_for : forall T i u sigma s rs g p j b,
   map_at T rs g s p -> own_object p ->
   carries i u sigma
@@ -111,6 +118,7 @@ Lemma copied_schedule : forall i u M c key expr p rs j g w s v rows x f,
   map_at T_values rs g (State M c) p -> own_object p ->
   settles (turning (actual i) u) (List.length rs) (State M (after ex (after kv c))) (State M f) ->
   exists price N d result, charged (actual i) result price /\
+    (forall e, result = Thrown e -> NativeCxxLogic.only_allocation e) /\
     (forall b, result = Normal b -> b = put_answer (stamped (S g) p) j true) /\
     forall sigma, carries i u sigma (Running (copy_entries key expr p rs j Return) [] (State M c))
       price (sigma,at_exit N d result).
@@ -120,7 +128,9 @@ Proof.
   pose proof (expression_copies rows x) as Cx.
   destruct (refusal (actual i) kv c) as [e|] eqn:First.
   - exists (copy_request kv c),M,c1,(Thrown e).
-    split; [exact (copy_denied _ _ _ _ [] First)|]. split; [intros b Bad; discriminate|].
+    split; [exact (copy_denied _ _ _ _ [] First)|].
+    split; [intros err Eq; injection Eq as <-; exact (denied_storage _ _ _ _ First)|].
+    split; [intros b Bad; discriminate|].
     intros sigma. rewrite <- (app_nil_r (copy_request kv c)).
     unfold copy_entries, library_row, sequel.
     eapply copy_schedule; [exact Read|reflexivity|exact Ck|]. rewrite First.
@@ -129,6 +139,7 @@ Proof.
     set (price := copy_request kv c ++ copy_request ex c1).
     destruct (refusal (actual i) ex c1) as [e|] eqn:Second.
     + exists price,M,(after ex c1),(Thrown e). split; [exact (copy_denied _ _ _ _ _ Second)|].
+      split; [intros err Eq; injection Eq as <-; exact (denied_storage _ _ _ _ Second)|].
       split; [intros b Bad; discriminate|]. intros sigma.
       unfold price,copy_entries,library_row,sequel.
       eapply copy_schedule; [exact Read|reflexivity|exact Ck|]. rewrite First, Co.
@@ -138,7 +149,8 @@ Proof.
     + set (new := insert_at j (kv,ex) rs).
       destruct (map_written _ _ _ _ _ Mp Own new) as (N & Write & Final).
       exists price,N,f,(Normal (put_answer (stamped (S g) p) j true)).
-      split; [intros err Bad; discriminate|]. split; [intros b Eq; now injection Eq|].
+      split; [intros err Bad; discriminate|]. split; [intros err Bad; discriminate|].
+      split; [intros b Eq; now injection Eq|].
       intros sigma. unfold price,copy_entries,library_row,sequel.
       eapply copy_schedule; [exact Read|reflexivity|exact Ck|]. rewrite First, Co.
       fold c1. rewrite <- (app_nil_r (copy_request ex c1)).
@@ -161,15 +173,16 @@ Lemma replay_copy : forall i u M c key expr p rs j g w s v rows x f rq N d r,
   arrives (turning (actual i) u) entry opening (copy_entries key expr p rs j)
     (State M c) rq (State N d) r ->
   charged (actual i) r rq /\
+  (forall e, r = Thrown e -> NativeCxxLogic.only_allocation e) /\
   (forall b, r = Normal b -> b = put_answer (stamped (S g) p) j true) /\
   forall sigma, carries i u sigma (Running (copy_entries key expr p rs j Return) [] (State M c))
       rq (sigma,at_exit N d r).
 Proof.
   intros * Read Value Mp Own Quiet Done.
   destruct (copied_schedule i u M c key expr p rs j g w s v rows x f Read Value Mp Own Quiet)
-    as (qs & P & b & y & Bill & Index & Schedule).
+    as (qs & P & b & y & Bill & Kind & Index & Schedule).
   destruct (same_delivery _ _ _ _ _ _ _ _ _ _ _ _ _ _ Done (Schedule (fun _ => 0))) as (-> & -> & -> & ->).
-  exact (conj Bill (conj Index Schedule)).
+  exact (conj Bill (conj Kind (conj Index Schedule))).
 Qed.
 
 (* The actual #137 invocation. Both operands are lvalues. The source

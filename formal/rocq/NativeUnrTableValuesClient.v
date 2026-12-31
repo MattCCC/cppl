@@ -23,6 +23,7 @@ From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear Na
   NativeUnrTableSource NativeUnrTableRank NativeCxxInteger NativeCxxMaps NativeUnrTableBound NativeCxxOrderBridge NativeUnrCalls NativeUnrBufferTags.
 From CppL Require Import NativeUnrTablePathStep NativeUnrTablePathRecurse NativeUnrTablePathFind NativeUnrTablePathMove.
 From CppL Require Import NativeUnrTableIterators NativeUnrTablePathEmplace NativeUnrTableValuesPhysical NativeUnrTableValuesSource NativeUnrTableRecorded.
+From CppL Require NativeUnrTableVariableSearch.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -88,11 +89,15 @@ Definition values_run i sigma c M A B p g cq gq t rs row addr expr x :=
   values_capture i sigma c M p g t addr expr x (values_outcome c M A B p g cq gq t rs row).
 
 (* The returned iterator's rank and insertion flag are those of the
-   actual comparison dialogue, including a key already in the table. *)
+   actual comparison dialogue. A refused comparison, row or copy can
+   only propagate an allocation failure. *)
 Definition value_position t kv (r : ending rv) :=
-  forall p j made, r = Normal (put_answer p j made) ->
-  exists ks ms, search_result ks (eq (Some kv)) t ms (Normal (j,negb made)) /\
-    Forall typed_mark ms.
+  match r with
+  | Thrown e => NativeCxxLogic.only_allocation e
+  | Normal a => forall p j made, Normal a = Normal (put_answer p j made) ->
+    exists ks ms, search_result ks (eq (Some kv)) t ms (Normal (j,negb made)) /\
+      Forall typed_mark ms
+  end.
 
 Definition values_ranked i sigma c M A B p g cq gq t rs row addr expr x :=
   values_capture i sigma c M p g t addr expr x
@@ -133,10 +138,11 @@ Proof.
     (forall tau, carries i u tau (ends (values_put p key expr rs) [] (State M d) res)
        (common ++ copies) (tau,at_exit N f r)) ->
     (forall q i made, r = Normal (put_answer q i made) -> res = Normal (i,negb made)) ->
+    (forall e, r = Thrown e -> NativeCxxLogic.only_allocation e) ->
     values_outcome c M A B p g cq gq t rs (kv,ex) N f r h physical ->
     values_ranked i sigma c M A B p g cq gq t rs (kv,ex) addr expr start).
   { intros ms ns h physical u qs last res d N f r common copies Steps Result Script Taken Silence Find
-      Price Tail Charge End Position Outcome.
+      Price Tail Charge End Position Kind Outcome.
     pose proof (finish_return _ _ _ _ _ _ _ _ _ _ _ _ _ _ Steps) as Full.
     destruct (values_scheduled i u t addr expr c M p g w s v rs start _ _ Full ms ns qs last
       res d _ N f r Unique Low Key Size Mp eq_refl Result Script Taken Find Tail Charge End sigma)
@@ -168,7 +174,8 @@ Proof.
     split; [exact Replayed|]. split; [exact Walk|]. split; [exact Safe|]. split; [now rewrite Same|].
     split; [exists (first ++ common),copies;now rewrite Bill, Price, Bill', !app_assoc|].
     split; [reflexivity|].
-    split; [|exact Outcome]. intros q rank made Answer.
+    split; [|exact Outcome]. destruct r as [answer|err];[|exact (Kind _ eq_refl)].
+    intros q rank made Answer.
     exists ks,ms. split; [rewrite <- (Position _ _ _ Answer);exact Result|].
     pose proof (walk_marks _ _ _ _ _ _ _ _ _ _ _ Steps) as Typed.
     apply Forall_app in Typed. exact (proj1 Typed). }
@@ -183,7 +190,7 @@ Proof.
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [] (HStore C (State A n) (State B m) op part)
       (Normal (NativeUnrTableInsertCalls.present b)) u qs last _ (next C) M (next C)
-      (Normal (put_answer (stamped g p) j false)) [] [] _ Hit Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _).
+      (Normal (put_answer (stamped g p) j false)) [] [] _ Hit Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _ _).
     + now rewrite app_nil_r.
     + exact (library_put_there _ _ _ T_values compare_key p (RLoc key) (obtain (RLoc expr))
         rs j g (State M (next C)) (map_clock _ _ _ _ _ _ Mp)).
@@ -191,6 +198,7 @@ Proof.
     + intros tau. cbn [ends]. rewrite values_put_is.
       exact (answer_sent i u tau _ _ _ _ _ _ (map_clock _ _ _ _ _ _ Mp) Own).
     + intros q rank made Eq. destruct made;[discriminate Eq|]. injection Eq as _ <-. reflexivity.
+    + intros err Eq. discriminate.
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
       split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
@@ -203,12 +211,14 @@ Proof.
     destruct (Pick (fun _ => 0)) as (u & Out & Use).
     destruct (Use u (fun _ _ => eq_refl)) as [Taken Find].
     refine (Join ms [] (HStore C (State A n) (State B m) op part) (Thrown e)
-      u qs last _ (next C) M (next C) (Thrown e) [] [] _ Fail Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _).
+      u qs last _ (next C) M (next C) (Thrown e) [] [] _ Fail Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _ _).
     + now rewrite app_nil_r.
     + repeat split.
     + intros ? ? Bad. discriminate.
     + intros tau. eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
     + intros q rank made Eq;discriminate Eq.
+    + intros err Eq. injection Eq as <-.
+      exact (NativeUnrTableVariableSearch.variable_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ Walk Failed).
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
       split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
@@ -222,7 +232,7 @@ Proof.
     refine (Join ms [Acquired (next C) row_need (Some e)]
       (HStore (tick C) (State A n) (State B m) op part) (Thrown e) u qs last _
       (next C) M (S (next C)) (Thrown e) [(next C,0,row_need)] []
-      Walk Missed Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _).
+      Walk Missed Script Taken (fun j L => Out j (or_intror L)) Find eq_refl _ _ _ _ _ _).
     + exact (library_put_refused (turning (actual i) u) entry opening T_values compare_key p
         (RLoc key) (obtain (RLoc expr)) rs j (State M (next C)) e Serve).
     + intros ? ? ? exc Eq _. injection Eq as <-. exists (next C),0,row_need.
@@ -231,6 +241,7 @@ Proof.
       apply acquire_more. rewrite Serve.
       eapply carries_step; [reflexivity|reflexivity|reflexivity|apply carries_here].
     + intros q rank made Eq;discriminate Eq.
+    + intros err Eq. injection Eq as <-. exact (serve_kind _ _ _ _ _ Serve).
     + split; [reflexivity|]. split; [exact Le|]. split; [exact Bound|].
       split; [intros; assumption|].
       exists rs,t,g. split; [exact Table|]. split; [exact Held|].
@@ -255,9 +266,9 @@ Proof.
         Cost & Time & Keep & Result).
     rewrite <- Size in Quiet.
     destruct (replay_copy i u M (S (next C)) key expr p rs j g w s v rows x f rq N d r
-      Key Expr (map_clock _ _ _ _ _ _ Mp) Own Quiet Lib) as (Paid & Index & Schedule).
+      Key Expr (map_clock _ _ _ _ _ _ Mp) Own Quiet Lib) as (Paid & Kind & Index & Schedule).
     refine (Join ms (Acquired (next C) row_need None :: ns) h physical u qs last _
-      (next C) N d r [(next C,0,row_need)] rq _ Missed Script Taken (fun z L => Out z (or_intror L)) Find _ _ _ _ _ _).
+      (next C) N d r [(next C,0,row_need)] rq _ Missed Script Taken (fun z L => Out z (or_intror L)) Find _ _ _ _ _ Kind _).
     + pose proof (finish_notes _ _ _ _ _ _ _ _ _ _ _ Walk _ _ _ Run Safe) as Done.
       now rewrite <- app_assoc in Done.
     + exact (f_equal (cons (next C,0,row_need)) Cost).

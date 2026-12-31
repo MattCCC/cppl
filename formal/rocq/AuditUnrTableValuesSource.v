@@ -10,4 +10,5 @@ Print Assumptions NativeUnrTableValuesSource.acquire_more
   NativeUnrTableValuesSource.values_put_is
   NativeUnrTableValuesSource.values_call
   NativeUnrTableValuesSource.values_events
-  NativeUnrTableValuesSource.values_scheduled.
+  NativeUnrTableValuesSource.values_scheduled
+  NativeUnrTableValuesSource.denied_storage.

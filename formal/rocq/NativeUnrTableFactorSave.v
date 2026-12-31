@@ -117,7 +117,8 @@ Definition cache_result i init es z a pre entry tau own h F d term ty n f key L 
   let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
   let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
   let M := save_heap (S d) tag ys x L in let p := values_field a in
-  exists slot generation t original g w s v fs y tail start site full saved N clock r rs tree gen rho ticks last rest,
+  exists slot generation t original g w s v fs y tail start site full saved N clock answer rs tree gen rho ticks last rest,
+    let r := Normal answer in
     let result := saved_return ys x r in
     let dest := response_point (actual i) rho own (at_clock saved clock) k K r 0 in
     fetch M (at_cell key) = Some (enc_typed w s v) /\
@@ -223,7 +224,14 @@ Proof.
   assert (Len : List.length ((pre ++ fs) ++ ticks) <= List.length es) by (rewrite Whole,!length_app;lia).
   pose proof (immediate_reply _ _ _ Ready Ow Fit Earlier false _ _ _ _ _ _ _ _ _ _ Len Reached Last
     (literal_immediate a term ty n f key d)) as Zero. subst count.
-  eexists slot,gen,t,original,g,w,sign,v,fs,y,post,_,_,full,saved,N,clock,r,rs,tree,gen',rho,ticks,last,rest1.
+  assert (Accepted : exists answer, r = Normal answer).
+  { destruct r as [answer|err];[now exists answer|].
+    exfalso. refine (no_thrown_result _ _ _ _ Ready Ow Fit Earlier rho own k K
+      (State (save_heap (S d) tag ys x N) clock) err dest End Position _).
+    eexists ((pre ++ fs) ++ ticks),last,rest1,_,(at_clock saved clock).
+    exact (conj Whole (conj Reached (conj Rest (conj Last Next)))). }
+  destruct Accepted as [answer ->].
+  eexists slot,gen,t,original,g,w,sign,v,fs,y,post,_,_,full,saved,N,clock,answer,rs,tree,gen',rho,ticks,last,rest1.
   split;[exact Key|]. split;[exact Addr|].
   split;[change (table_in (memory (space R)) slot gen t);rewrite Heap;exact Table|].
   split;[exact Map|]. split;[now rewrite Cut,Parts,app_assoc|]. split;[exact Head|]. split;[exact Tail|].
@@ -233,15 +241,15 @@ Proof.
   split;[exact Beg|]. split.
   { rewrite Frame;[exact Preserved|]. apply Forall_forall. intros j InJ.
     apply repeat_spec in InJ. subst j. exact I. }
-  set (result := saved_return ys x r).
-  refine (advance_result i init es z rho own k K (save_heap (S d) tag ys x N) clock r
+  set (result := saved_return ys x (Normal answer)).
+  refine (advance_result i init es z rho own k K (save_heap (S d) tag ys x N) clock (Normal answer)
      (NativeUnrTableCombination.sum_resumed ret result) (Automatic d :: F) (State N clock)
      (NativeUnrTableCombination.sum_reply result) [] dest End _ _).
   - eexists ((pre ++ fs) ++ ticks),last,rest1,_,(at_clock saved clock).
     exact (conj Whole (conj Reached (conj Rest (conj Last Next)))).
   - exact (save_end (actual i) N clock a ty term (at_cell (S n)) (at_cell f) key (at_cell d)
       (S d) (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
-      ret (Automatic d :: F) tag ys x r).
+      ret (Automatic d :: F) tag ys x (Normal answer)).
 Qed.
 
 Definition physical_expression R s idx ys x :=
@@ -338,12 +346,11 @@ Proof.
 Qed.
 
 Definition read_exit i init es z a own n F M ys x :=
-  exists rho N c r,
+  exists rho N c,
     NativeKernelLinearMembers.moved a M N /\
-    (r = Normal (successful ys x) \/ exists err, r = Thrown err) /\
-    past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State N c) r /\
+    past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State N c) (Normal (successful ys x)) /\
     (forall level, NativeKernelLinear.level_at M a level -> NativeKernelLinear.level_at N a level) /\
-    (r = Normal (successful ys x) -> returned_rows i init es z rho own n F N c ys x).
+    returned_rows i init es z rho own n F N c ys x.
 
 Lemma release_read : forall i init es z dest a pre entry tau own h F d term ty n f key V M tag ys x c,
   calling (snd z) = Some dest -> a < d ->
@@ -353,39 +360,36 @@ Lemma release_read : forall i init es z dest a pre entry tau own h F d term ty n
 Proof.
   intros * End Low Same
     (slot & generation & t & original & g & w & s & v & fs & y & tail & start & site & full &
-     saved & N & clock & r & rs & tree & gen & rho & ticks & last & rest &
+     saved & N & clock & value & rs & tree & gen & rho & ticks & last & rest &
      _ & _ & _ & _ & Cut & Head & _ & _ & _ & _ & Split & Gap & Rest & Last & At & _ &
      Update & _ & _ & _ & Beg & Stored & Past).
   assert (Kept : exists U, N = (d,V)::U /\ NativeKernelLinearMembers.moved a M U).
   { assert (Cases : N = (d,V)::M \/ NativeKernelLinearMembers.moved a ((d,V)::M) N).
-    { destruct r;[|left;exact (proj1 (proj2 (proj2 (proj2 Update))))].
-      destruct Update as (j & [|] & _ & Change).
+    { destruct Update as (j & [|] & _ & Change).
       - right. exact (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ (proj1 (proj2 (proj2 (proj2 Change))))).
       - left. exact (proj1 (proj2 (proj2 (proj2 Change)))). }
     destruct Cases as [->|(cl & ->)];[now exists M|].
     rewrite NativeCxxHeapLogic.update_cons_ne by lia. exists (update a cl M). split;[reflexivity|now exists cl]. }
   destruct Kept as (U & -> & Move).
   set (ret := fun u => Leave (prepared_exit n u)) in *.
-  set (result := saved_return ys x r) in *.
-  exists rho,U,clock,(match r with Normal _ => Normal (successful ys x) | Thrown e => Thrown e end).
-  split;[exact Move|]. split;[destruct r;[now left|right;now eexists]|].
+  set (result := saved_return ys x (Normal value)) in *.
+  exists rho,U,clock.
+  split;[exact Move|].
   split.
   - refine (advance_result i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
     (Automatic d :: F) _ clock (NativeUnrTableCombination.sum_reply result) _ _ _ _ [] dest End Past _).
-    destruct r;[apply pass_leave|apply pass_drop];apply resting.
+    apply pass_leave. apply resting.
   - split.
     { intros level Fuel.
       assert (Raised : NativeKernelLinear.level_at ((d,V)::M) a level).
       { now rewrite NativeKernelLinearConstraints.level_there by lia. }
       assert (Held : NativeKernelLinear.level_at ((d,V)::U) a level).
       { refine (level_field _ _ _ _ _ Raised).
-        destruct r;[|now rewrite (proj1 (proj2 (proj2 (proj2 Update))))].
         destruct Update as (j & [|] & _ & Change).
         - exact (NativeUnrTablePathStep.fuel_sibling a (values_field a) ((d,V)::M) true _ _
             eq_refl eq_refl (proj1 (proj2 (proj2 (proj2 Change))))).
         - now rewrite (proj1 (proj2 (proj2 (proj2 Change)))). }
       now rewrite NativeKernelLinearConstraints.level_there in Held by lia. }
-    destruct r as [value|err];[intros _|discriminate].
     destruct last as [data state]. cbn [snd] in Last. subst state.
     refine (saved_rows i init es z rho own n F U clock ys x dest ((pre ++ fs) ++ ticks)
       data site (at_clock saved clock) rest a term ty f key d tag V value End _ _ Rest At Stored).
@@ -396,22 +400,24 @@ Qed.
 From CppL Require Import NativeUnrTableBuildBoundary.
 From CppL Require NativeUnrTableBuildCacheRestore NativeUnrTablePathStep NativeKernelLinearRanges.
 
-Definition value_released i init es z a own n F M rho N c r :=
+Definition value_released_at level i init es z a own n F M rho N c r :=
   exists f w s t k K L R,
     a < n /\ S (S n) <= f /\
     F = prepared_stack f (key_cell t f) (division_stack n k K) /\
     M = prepared_memory (memory (frame_at a L n true)) f w s t /\
-    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a fuel_bound /\
+    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a (S level) /\
     NativeUnrTableBuildCacheRestore.retained a N R /\
     past_result i init es z rho own k K (State R c) r.
 
-Lemma prepared_to_caller : forall i init es z a own n F M rho Q c r dest,
-  calling (snd z) = Some dest -> value_frame a n F M ->
-  NativeKernelLinearMembers.moved a M Q -> NativeKernelLinear.level_at Q a (Nat.pred fuel_bound) ->
+Definition value_released := value_released_at (Nat.pred fuel_bound).
+
+Lemma prepared_to_caller_at : forall level i init es z a own n F M rho Q c r dest,
+  level <= fuel_bound -> calling (snd z) = Some dest -> value_frame a n F M ->
+  NativeKernelLinearMembers.moved a M Q -> NativeKernelLinear.level_at Q a level ->
   past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State Q c) r ->
-  value_released i init es z a own n F M rho Q c r.
+  value_released_at level i init es z a own n F M rho Q c r.
 Proof.
-  intros * End (f & w & s & t & k & K & L & Low & Later & -> & ->) Moved Level Done.
+  intros * Small End (f & w & s & t & k & K & L & Low & Later & -> & ->) Moved Level Done.
   destruct (NativeUnrTableBuildCacheRestore.caller_cell _ _ _ _ _ _ _ _ Low Later Moved)
     as (P & -> & Move).
   pose proof (NativeUnrTableBuildCacheRestore.returned_level _ _ _ _ _ _ _ _ Low Later Level) as Paid.
@@ -419,7 +425,7 @@ Proof.
   exists f,w,s,t,k,K,L,R.
   split;[exact Low|]. split;[exact Later|]. split;[reflexivity|]. split;[reflexivity|].
   pose proof (release_prepared (actual i) a P n R _ f c w s t k K r Low Paid Restore) as Leave.
-  rewrite NativeUnrTablePathStep.fuel_restored in Restore by (vm_compute;reflexivity).
+  rewrite NativeUnrTablePathStep.fuel_restored in Restore by (unfold fuel_bound in Small;lia).
   destruct (NativeKernelLinearMembers.level_assigned _ _ _ _ Restore) as [[saved Put] Full].
   split;[rewrite Put;now apply NativeKernelLinearMembers.moved_step|]. split;[exact Full|].
   split.
@@ -429,16 +435,40 @@ Proof.
   exact (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Done Leave).
 Qed.
 
-Definition caller_read i init es z a own n F M ys x :=
-  exists f w s t k K L rho N c r R,
+Lemma prepared_to_caller : forall i init es z a own n F M rho Q c r dest,
+  calling (snd z) = Some dest -> value_frame a n F M ->
+  NativeKernelLinearMembers.moved a M Q -> NativeKernelLinear.level_at Q a (Nat.pred fuel_bound) ->
+  past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State Q c) r ->
+  value_released i init es z a own n F M rho Q c r.
+Proof.
+  intros *. apply (prepared_to_caller_at (Nat.pred fuel_bound)). apply Nat.le_pred_l.
+Qed.
+
+Definition caller_read_at level i init es z a own n F M ys x :=
+  exists f w s t k K L rho N c R,
     a < n /\ S (S n) <= f /\
     F = prepared_stack f (key_cell t f) (division_stack n k K) /\
     M = prepared_memory (memory (frame_at a L n true)) f w s t /\
-    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a fuel_bound /\
+    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a (S level) /\
     NativeUnrTableBuildCacheRestore.retained a N R /\
-    (r = Normal (successful ys x) \/ exists err, r = Thrown err) /\
-    (r = Normal (successful ys x) -> returned_rows i init es z rho own n F N c ys x) /\
-    past_result i init es z rho own k K (State R c) r.
+    returned_rows i init es z rho own n F N c ys x /\
+    past_result i init es z rho own k K (State R c) (Normal (successful ys x)).
+
+Definition caller_read := caller_read_at (Nat.pred fuel_bound).
+
+Lemma read_to_caller_at : forall level i init es z a own n F M ys x dest,
+  level <= fuel_bound -> calling (snd z) = Some dest -> value_frame a n F M ->
+  NativeKernelLinear.level_at M a level ->
+  read_exit i init es z a own n F M ys x ->
+  caller_read_at level i init es z a own n F M ys x.
+Proof.
+  intros * Small End Frame Level (rho & Q & c & Moved & Done & Keep & Rows).
+  destruct (prepared_to_caller_at _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Small End Frame Moved (Keep _ Level) Done)
+    as (f & w & s & t & k & K & L & R & Low & Later & Stack & Locals & Move & Full & Held & Past).
+  exists f,w,s,t,k,K,L,rho,Q,c,R.
+  split;[exact Low|]. split;[exact Later|]. split;[exact Stack|]. split;[exact Locals|].
+  exact (conj Move (conj Full (conj Held (conj Rows Past)))).
+Qed.
 
 Lemma read_to_caller : forall i init es z a own n F M ys x dest,
   calling (snd z) = Some dest -> value_frame a n F M ->
@@ -446,12 +476,7 @@ Lemma read_to_caller : forall i init es z a own n F M ys x dest,
   read_exit i init es z a own n F M ys x ->
   caller_read i init es z a own n F M ys x.
 Proof.
-  intros * End Frame Level (rho & Q & c & r & Moved & Result & Done & Keep & Rows).
-  destruct (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved (Keep _ Level) Done)
-    as (f & w & s & t & k & K & L & R & Low & Later & Stack & Locals & Move & Full & Held & Past).
-  exists f,w,s,t,k,K,L,rho,Q,c,r,R.
-  split;[exact Low|]. split;[exact Later|]. split;[exact Stack|]. split;[exact Locals|].
-  exact (conj Move (conj Full (conj Held (conj Result (conj Rows Past))))).
+  intros *. apply (read_to_caller_at (Nat.pred fuel_bound)). apply Nat.le_pred_l.
 Qed.
 
 Definition literal_caller i init es z a :=
@@ -580,7 +605,7 @@ Local Abbreviation term_need := ([Row (RInt (KU 32)) (RInt (KI 128))]).
 Definition cache_exit i init es z state tau own M n a term ty f key d F w s poly route c amount :=
   let rows := [(0,amount)] in let x := factor_constant poly w route in
   match serve (actual i) c 0 term_need with
-  | Some err => past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M (S c)) (Thrown err)
+  | Some _ => False
   | None =>
       match route,w with
       | None,_ | Some [],0 => after_save i init es z a state own M term ty n f key d F w s poly rows x
@@ -600,7 +625,9 @@ Lemma exit_in_run : forall i init es z a,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty Input Served.
   pose proof Served as Next. unfold coefficient_exit in Next. unfold cache_exit.
-  destruct (serve (actual i) c 0 term_need);[now right|].
+  destruct (serve (actual i) c 0 term_need) as [err|] eqn:Cost.
+  { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+      (serve_kind _ _ _ _ _ Cost) Next). }
   destruct Next as (pre & data & suffix & out & h & Cut & Start & Rem & At & Source).
   pose proof (save_in_run i init es z a Ready Ow Fit Earlier Prior own M term ty n f key d F w s poly [(0,amount)]
     (factor_constant poly w route) pre data suffix out tau h (S c) rho held mem op J End Path Low Ty Input Cut) as Save.
@@ -1235,25 +1262,21 @@ Proof.
 Qed.
 
 Definition single_caller i init es z state a own M n F w poly route c amount :=
-  (route = None \/ (route = Some [] /\ w = 0) \/ (exists err, serve (actual i) c 0 term_need = Some err)) ->
+  serve (actual i) c 0 term_need = None /\
+  ((route = None \/ (route = Some [] /\ w = 0)) ->
   cache_write i init es z state a \/
-    caller_read i init es z a own n F M [(0,amount)] (factor_constant poly w route).
+    caller_read i init es z a own n F M [(0,amount)] (factor_constant poly w route)).
 
 Lemma single_to_caller : forall i init es z state a tau own M n term ty f key d F w s poly route c amount dest,
   calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s ->
   cache_exit i init es z state tau own M n a term ty f key d F w s poly route c amount ->
   single_caller i init es z state a own M n F w poly route c amount.
 Proof.
-  intros * End Frame (_ & _ & ds & limits & G & st & t & Builder & _) Exit Case.
+  intros * End Frame _ Exit.
   unfold cache_exit in Exit. destruct (serve (actual i) c 0 term_need) as [err|] eqn:Cost.
-  - right. refine (read_to_caller _ _ _ _ _ _ _ _ _ _ _ _ End Frame
-      (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder) _).
-    exists tau,M,(S c),(Thrown err).
-    split;[exact (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder)|].
-    split;[right;now exists err|]. split;[exact Exit|]. split;[intros;assumption|discriminate].
-  - destruct Case as [->|[[-> ->]|[err Bad]]];[ | |discriminate].
-    + exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Exit).
-    + exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Exit).
+  - contradiction.
+  - split;[exact Cost|]. intros [->|[-> ->]];
+      exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Exit).
 Qed.
 
 Definition raised_to_caller i init es z a own M n F :=
@@ -1640,8 +1663,7 @@ Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Norm Low Away Ty Valid Read Route Cost Progress done finish Complete Next.
   pose proof (single_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input Next) as Single.
   destruct route as [[|p ps]|];try solve [right;split;[exact Single|discriminate]].
-  destruct (serve (actual i) c 0 term_need) as [err|] eqn:Paid.
-  { right. split;[exact Single|]. intros q qs Same Bad. congruence. }
+  pose proof (proj1 Single) as Paid.
   symmetry in Route. rename Route into Eq.
   unfold cache_exit in Next. rewrite Paid in Next.
   assert (Position : exists fs cf, nth_error (fst poly) 1 = Some (fs,cf) /\

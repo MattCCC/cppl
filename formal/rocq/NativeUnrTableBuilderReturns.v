@@ -4461,7 +4461,8 @@ Definition recursive_result i init es z a own r St ty ret K st :=
     NativeCxxLogic.below d M /\ factor_declaration i init es J /\
     match fst poly with
     | [] => (prior_tree i init es d /\ previous_write i init es) \/
-        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly))
+        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly)) /\
+        caller_read_at (S r) i init es z a own n F M [] (Semantics.twrap w sign (snd poly))
     | (fs,_) :: _ =>
         let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
         let k := factor_callback env (prepared_exit n) d w 0 (first_route poly d) in
@@ -4499,7 +4500,8 @@ Proof.
   enough (Result : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
     match fst poly with
     | [] => (prior_tree i init es d /\ previous_write i init es) \/
-        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly))
+        read_exit i init es z a own n F M [] (Semantics.twrap w sign (snd poly)) /\
+        caller_read_at (S fuel) i init es z a own n F M [] (Semantics.twrap w sign (snd poly))
     | (fs,_) :: _ =>
         let q := factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
         let k := factor_callback env (prepared_exit n) d w 0 (first_route poly d) in
@@ -4538,8 +4540,12 @@ Proof.
       pose proof (cache_in_run i init es z a Ready Ow Fit Earlier Prior _ (prefix ++ events) pt e tail picks own out F d term ty n f key
         ((d,V)::M) 0 [] x tick ds limits G (S fuel) St w sign t End Whole Reach Ended Call Done Builder
         (empty_cache_room _ _ _ _ _ _ _ Model Empty) Valid Stored) as Saved.
-      exact (release_read i init es z _ a (prefix ++ events) pt picks own out F d term ty n f key V M 0 [] x tick
-        End ltac:(lia) (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) Saved).
+      pose proof (release_read i init es z (at_host i rho held mem op J) a (prefix ++ events) pt picks own out F d term ty n f key V M 0 [] x tick
+        End ltac:(lia) (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) Saved) as Back.
+      split;[exact Back|].
+      exact (read_to_caller_at _ _ _ _ _ _ _ _ _ _ _ _ _
+        (proj2 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))) End Frame
+        (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Back).
   - set (poly := ((fs,cf)::ms,value)) in *.
     set (p := NativeUnrTablePathValue.item_at d 0 0).
     set (q := factor_slot p).
