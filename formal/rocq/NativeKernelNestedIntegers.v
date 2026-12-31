@@ -31,6 +31,6 @@ Proof.
   3: apply nested_unsigned; assumption.
   all: enter_nested_int; inline_props; named_consts; unfold pure; integer_steps.
   all: try solve [unfold fits_size in *; cbn [List.length] in *; lia].
-  all: leave; enumerate k 10 ltac:(split; [reflexivity | exact Logic.I])
+  all: leave; enumerate k 12 ltac:(split; [reflexivity | exact Logic.I])
     ltac:(split; [reflexivity | exact Logic.I]).
 Qed.

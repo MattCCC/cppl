@@ -57,6 +57,6 @@ Ltac integer_branch_proof :=
   int_conditions;
   try solve [leave; rewrite int_row_unsupported by assumption; split; [reflexivity | exact Logic.I]];
   try solve [known_row; row_close];
-  leave; enumerate k 10 ltac:(first [contradicted | split; [reflexivity | exact Logic.I] |
+  leave; enumerate k 12 ltac:(first [contradicted | split; [reflexivity | exact Logic.I] |
       cbn [int_row]; row_conditions; split; [reflexivity | exact Logic.I] | exfalso; lia])
     ltac:(split; [reflexivity | exact Logic.I]).
