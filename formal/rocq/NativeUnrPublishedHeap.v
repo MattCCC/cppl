@@ -12,7 +12,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrFreshHost NativeUnrIntegrated.
 From CppL Require NativeUnrIntegratedOrder NativeUnrRun NativeUnrMarks NativeUnrBufferActive NativeUnrBufferStack
   NativeUnrPublicationReturn NativeUnrSpecialReturn NativeUnrSpecialRecovery NativeUnrSpecialGoals.
-From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinitionParameter.
+From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinitionParameter
+  NativeUnrCallCoverage NativeUnrBufferContracts.
 From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAcceptanceStorage
   NativeUnrTableLogic NativeUnrTableTree NativeUnrTableMachine NativeKernelCapabilityMembers.
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
@@ -121,6 +122,212 @@ Proof.
 Qed.
 
 Local Abbreviation walks := (walk point event stepP).
+
+Local Lemma numbered_step : forall y e z, stepP y = Some (e,z) -> present (snd (snd y)) ->
+  returned_from (snd (snd y)) e (snd (snd z)).
+Proof.
+  intros [E [rho p]] e z Step Names.
+  unfold stepP, advance, ppace in Step. cbn [fst snd] in Step.
+  destruct (one E (rho 0) p) as [[op q]|] eqn:One; [|discriminate Step].
+  injection Step as <- <-. exact (carried _ _ _ _ _ One Names).
+Qed.
+
+Local Lemma numbered_walk : forall y es z, walks y es z ->
+  present (snd (snd y)) -> present (snd (snd z)).
+Proof.
+  intros y es z Reach. induction Reach as [y|y e y' es z Step Tail IH]; intros Names; [exact Names|].
+  pose proof (numbered_step _ _ _ Step Names) as Next.
+  apply IH. destruct (snd (snd y')); first [exact Next|exact I].
+Qed.
+
+Definition resident (u : stage point) :=
+  match u with
+  | Calling _ _ _ _ => True
+  | Within _ (E,(_,p)) =>
+    present p /\ match p with
+    | PRunning _ _ own h | PUnwound _ _ own h => tidy E own h
+    | _ => True
+    end
+  end.
+
+Theorem resident_prefix : forall prior f s es u, let H := integrated prior in
+  start H source_octets f s -> NativeUnrTarget.path H s es u -> resident u.
+Proof.
+  intros prior f [i tau pi|z] es [|[E [rho p]]] H Start Path; try exact I;
+    [|exact (False_rect _ (proj2 Start))].
+  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
+    as (gs & _ & _ & _ & _ & _ & [_ All] & W).
+  split; [exact (numbered_walk _ _ _ W (numbered_none _ _ _ _ _))|].
+  destruct (All _ _ W) as (_ & [sigma d] & [Eq [_ [_ [[_ Seen] _]]]] & _).
+  cbn [fst] in Eq. subst E. cbn [snd] in Seen. destruct p; try exact I; inversion Seen; assumption.
+Qed.
+
+(* A source place has a live generation at its root. If the access is
+   to an element, its physical block was issued on this prefix. *)
+Definition current_cell (h : hstore) (p : place) :=
+  exists cl, lookup (root p) (memory (client h)) = Some cl /\
+    current p cl = true /\ root p < next (client h).
+
+Definition write_back own h p c :=
+  let s := view kernel_anatomy own h in
+  match c with
+  | Write b _ v _ =>
+      exists y M, assigned own b h p v = Some y /\ numbered y /\
+        assign b (memory s) p v = Some M /\ view kernel_anatomy own y = State M (next s)
+  | _ => True
+  end.
+
+Definition physical_access own h p c :=
+  let s := view kernel_anatomy own h in
+  current_cell h p /\ whole own p = false /\
+  (exists loc v, resolve kernel_anatomy own h p = Some loc /\
+    NativeUnrBufferContracts.old_spot (next (autos h)) (next (blocks h)) loc /\
+    spot_fetch h loc = Some v /\ fetch (memory s) p = Some v) /\
+  NativeUnrBufferActive.succeeds (memory s) c p /\
+  write_back own h p c.
+
+Local Lemma live_root : forall E own h p cl, tidy E own h ->
+  lookup (root p) (memory (client h)) = Some cl -> current p cl = true -> current_cell h p.
+Proof.
+  intros * [[_ [Lower _]] _] At Ok.
+  exists cl. exact (conj At (conj Ok (Lower _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ At)))).
+Qed.
+
+Local Lemma accessed : forall E own h p c, tidy E own h -> whole own p = false ->
+  let s := view kernel_anatomy own h in
+  NativeUnrBufferActive.succeeds (memory s) c p ->
+  write_back own h p c -> physical_access own h p c.
+Proof.
+  intros E own h p c Good Separate s Ready Output.
+  destruct (NativeUnrBufferActive.successful_fetch _ _ _ Ready) as [v Read].
+  destruct (resolve kernel_anatomy own h p) as [l|] eqn:Loc.
+  2: { unfold s in Read. rewrite (resolve_none _ _ _ Loc) in Read. discriminate Read. }
+  split.
+  { unfold resolve in Loc. destruct (lookup _ _) as [cl|] eqn:At; [|discriminate].
+    destruct (current p cl) eqn:Ok; [exact (live_root _ _ _ _ _ Good At Ok)|discriminate]. }
+  split; [exact Separate|]. split; [|exact (conj Ready Output)].
+  exists l,v. split; [exact Loc|].
+  split; [exact (resolve_old _ _ _ _ _ _ (proj1 Good) Loc)|].
+  split; [rewrite <- (resolve_reads _ _ _ _ Loc (whole_false _ _ Separate))|]; exact Read.
+Qed.
+
+(* Declaring then leaving a local name retains the incremented
+   allocation clock. The incoming list of client cells may repeat a
+   name, so freshness is stated for the new automatic only. *)
+Definition new_automatic own h v :=
+  let a := next (client h) in let y := NativeUnrBufferClient.declared v h in
+  let s := view kernel_anatomy own h in
+  own a = false /\ lookup a (memory (client h)) = None /\
+  view kernel_anatomy own y = State ((a,Cell 0 v)::memory s) (S a) /\
+  retired a y = Some (ticked h).
+
+Definition end_automatic own h a :=
+  exists y cl, retired a h = Some y /\ numbered y /\
+    memory (client h) = (a,cl)::memory (client y) /\
+    release a (view kernel_anatomy own h) = Some (view kernel_anatomy own y) /\
+    next (client y) = next (client h) /\ blocks y = blocks h /\ autos y = autos h.
+
+Local Lemma automatic_end : forall own h a y, numbered h -> retired a h = Some y -> end_automatic own h a.
+Proof.
+  intros own h a y Names Release.
+  pose proof (retired_view own a h) as View. rewrite Release in View.
+  exists y. pose proof (retirement _ _ _ Release Names) as Later.
+  pose proof Release as Head. rewrite retired_head in Head.
+  destruct (memory (client h)) as [|[b cl] cells]; [discriminate|].
+  destruct (Nat.eqb_spec a b) as [<-|]; [|discriminate].
+  exists cl. split; [exact Release|].
+  split; [exact Later|]. split; [now injection Head as <-|].
+  split; [symmetry; exact View|]. injection Head as <-. repeat split.
+Qed.
+
+Definition permitted (state : pconfig) :=
+  match state with
+  | PRunning c K own h =>
+    match c with
+    | Load p _ | Peek p _ | Write _ p _ _ => physical_access own h p c
+    | Part p _ _ | Anchor p _ => current_cell h p
+    | Begin v _ => new_automatic own h v
+    | Leave _ => match K with Automatic a :: _ => end_automatic own h a | _ => True end
+    | _ => True
+    end
+  | PUnwound _ (Automatic a :: _) own h => end_automatic own h a
+  | _ => True
+  end.
+
+Local Lemma auto_fresh : forall E own h v, tidy E own h -> new_automatic own h v.
+Proof.
+  intros * [[_ [Lower _]] Before].
+  assert (Fresh : own (next (client h)) = false).
+  { destruct (own (next (client h))) eqn:Claim; [|reflexivity].
+    exact (False_rect _ (Nat.lt_irrefl _ (Before _ Claim))). }
+  split; [exact Fresh|]. split.
+  - apply NativeCxxHeapLogic.below_lookup. intros x cl At.
+    exact (Lower _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ At)).
+  - split; [exact (declared_view own _ _ Fresh)|].
+    rewrite retired_head. cbn [NativeUnrBufferClient.declared client memory next]. now rewrite Nat.eqb_refl.
+Qed.
+
+(* On a reachable client step, a refused or stale place would give
+   Fault Access, including during member unwinding. Use the same
+   generation for the projection and the backing store. *)
+Local Lemma can_step : forall E rho state,
+  resident (Within point (E,(rho,state))) ->
+  (forall op, stepP (E,(rho,state)) <> Some (Fault op,(E,(rho,PStopped Undefined)))) ->
+  permitted state.
+Proof.
+  intros E rho [c K own h|e K own h| |] [Names Good] Safe; try exact I.
+  - destruct c; try exact I; try solve [exact (auto_fresh _ _ _ _ Good)].
+    all: unfold stepP, advance, ppace in Safe; cbn [fst snd pstep pperform parranges] in Safe.
+    4,5: destruct (lookup (root p) (memory (client h))) as [cl|] eqn:At;
+      [|exact (False_rect _ (Safe Access eq_refl))];
+      destruct (current p cl) eqn:Ok;
+      [exact (live_root _ _ _ _ _ Good At Ok)|exact (False_rect _ (Safe Access eq_refl))].
+    1,2: destruct (whole own p) eqn:Separate; [exact (False_rect _ (Safe Access eq_refl))|];
+      destruct (resolve kernel_anatomy own h p) as [l|] eqn:Loc;
+      [|exact (False_rect _ (Safe Access eq_refl))];
+      destruct (spot_fetch h l) as [v|] eqn:Read; [|exact (False_rect _ (Safe Access eq_refl))];
+      eapply accessed; [exact Good|exact Separate| |exact I];
+      exists v; pose proof (proj1 (resolve_argument _ _ _ _ _ _ (proj1 Good) Loc
+        (whole_false _ _ Separate) Read)) as Fetch; first [exact Fetch|split; [exact Fetch|]].
+    + destruct v; first [reflexivity|exact (False_rect _ (Safe Access eq_refl))].
+    + destruct (assigned own structural h p v) as [z|] eqn:Put;
+        [|exact (False_rect _ (Safe Access eq_refl))].
+      assert (Separate : whole own p = false).
+      { unfold whole. destruct (own (root p)) eqn:Claim; [|reflexivity].
+        destruct (NativeCxxValue.path p) eqn:Route; [|reflexivity].
+        now rewrite (assigned_whole _ _ _ _ _ Claim Route) in Put. }
+      pose proof (assigned_shows _ _ structural h p v (proj1 Good) (whole_false _ _ Separate)) as View.
+      rewrite Put in View.
+      destruct (assign structural (memory (view kernel_anatomy own h)) p v) as [M|] eqn:At; [|discriminate].
+      eapply accessed; [exact Good|exact Separate|exists M; exact At|].
+      exists z,M. split; [exact Put|]. split; [exact (assignment _ _ _ _ _ _ Put Names)|].
+      split; [exact At|]. exact (f_equal (fun o => match o with Some t => t | None => client h end) View).
+    + destruct K as [|[a| | | | | |] K]; try exact I.
+      destruct (retired a h) eqn:Release; [exact (automatic_end _ _ _ _ Names Release)|].
+      exact (False_rect _ (Safe Destroy eq_refl)).
+  - destruct K as [|[a| | | | | |] K]; try exact I.
+    unfold stepP, advance, ppace in Safe. cbn [fst snd pstep punwind parranges] in Safe.
+    destruct (retired a h) eqn:Release; [exact (automatic_end _ _ _ _ Names Release)|].
+    exact (False_rect _ (Safe Destroy eq_refl)).
+Qed.
+
+Definition memory_at u :=
+  resident u /\ match u with Calling _ _ _ _ => True | Within _ (_,(_,p)) => permitted p end.
+
+Theorem memory_prefix : forall prior f s es u, let H := integrated prior in
+  start H source_octets f s -> NativeUnrTarget.path H s es u -> memory_at u.
+Proof.
+  intros prior f s es u H Start Path.
+  pose proof (resident_prefix prior _ _ _ _ Start Path) as Live. split; [exact Live|].
+  destruct u as [|[E [rho p]]]; [exact I|].
+  apply (can_step E rho p Live). intros op Bad.
+  destruct s as [i sigma pi|]; [|exact (proj2 Start)].
+  destruct (NativeUnrIntegrated.original prior _ _ Start) as (j & Read & Symbol & _).
+  change (Some (NativeUnrEveryPlatform.answered i pi) = Some j) in Read.
+  injection Read as <-. rewrite symbol_answered in Symbol. subst f.
+  exact (proj1 (NativeUnrCallCoverage.client_step prior _ _ _ _ _ _ _ Start Path Bad)).
+Qed.
+
 Local Abbreviation running E sigma own h r := (E,(sigma,PRunning (Return r) [] own h)).
 
 Import NativeUnrTableLogic.
@@ -142,10 +349,7 @@ Theorem last_store : forall y es z, walks y es z ->
 Proof.
   intros y es z Reach. induction Reach as [y|y e y' es z Step Tail IH];
     intros Live Names t r End; [congruence|].
-  assert (Next : returned_from (snd (snd y)) e (snd (snd y'))).
-  { destruct y as [B [tau p]]. unfold stepP, advance, ppace in Step. cbn [fst snd] in Step.
-    destruct (one B (tau 0) p) as [[op q]|] eqn:One; [|discriminate Step].
-    injection Step as <- <-. exact (carried _ _ _ _ _ One Names). }
+  pose proof (numbered_step _ _ _ Step Names) as Next.
   destruct (exitP y') as [o|] eqn:Now.
   - pose proof (NativeUnrBufferEndpoint.final _ _ Now) as Stop.
     assert (Final : es = [] /\ z = y').

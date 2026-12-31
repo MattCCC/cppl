@@ -19,6 +19,15 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrPublishedHeap.member_back
   NativeUnrPublishedHeap.member_step
   NativeUnrPublishedHeap.carried
+  NativeUnrPublishedHeap.numbered_step
+  NativeUnrPublishedHeap.numbered_walk
+  NativeUnrPublishedHeap.resident_prefix
+  NativeUnrPublishedHeap.live_root
+  NativeUnrPublishedHeap.accessed
+  NativeUnrPublishedHeap.automatic_end
+  NativeUnrPublishedHeap.auto_fresh
+  NativeUnrPublishedHeap.can_step
+  NativeUnrPublishedHeap.memory_prefix
   NativeUnrPublishedHeap.last_store
   NativeUnrPublishedHeap.visible_client
   NativeUnrPublishedHeap.exit_blocks
