@@ -71,25 +71,29 @@ Definition finish_answer rs k (r : ending rv) :=
 
 Lemma plan_correct : forall E todo k c rs,
   let run := finish_plan E c rs todo k in
-  charged E (snd (snd run)) (fst run) /\ finish_answer (rs ++ kept_pairs todo) k (snd (snd run)).
+  charged E (snd (snd run)) (fst run) /\ finish_answer (rs ++ kept_pairs todo) k (snd (snd run)) /\
+  (forall e, snd (snd run) = Thrown e -> NativeCxxLogic.only_allocation e).
 Proof.
   intros E todo k. induction todo as [|[ix z] todo IH]; intros c rs run; unfold run; cbn [finish_plan].
   - unfold finish_cost,closing_finish,kept_pairs. cbn [filter]. rewrite app_nil_r.
     destruct (fits k) eqn:Ok.
-    + split; [intros e Bad; discriminate|cbn [finish_answer constraint_reply fst snd]; now rewrite Ok].
+    + split; [intros e Bad; discriminate|]. split; [cbn [finish_answer constraint_reply fst snd]; now rewrite Ok|intros e Bad;discriminate].
     + destruct (serve E (S (S (S c))) 0 [Text (String.length constant_message)]) as [err|] eqn:Ask.
-      * split; [|exact I]. intros e Eq _. injection Eq as <-.
+      * split;[|split;[exact I|intros e Eq;injection Eq as <-;exact (serve_kind _ _ _ _ _ Ask)]].
+        intros e Eq _. injection Eq as <-.
         do 3 eexists. split; [left; reflexivity|exact Ask].
-      * split; [intros e Bad; discriminate|cbn [finish_answer constraint_reply fst snd]; now rewrite Ok].
+      * split; [intros e Bad; discriminate|]. split; [cbn [finish_answer constraint_reply fst snd]; now rewrite Ok|intros e Bad;discriminate].
   - destruct (pair_error E c rs z) as [err|] eqn:Ask.
-    + split; [|exact I]. intros e Eq _. injection Eq as <-.
+    + split;[|split;[exact I|intros e Eq;injection Eq as <-;unfold pair_error in Ask;
+        destruct (Z.eqb z 0);[discriminate|exact (serve_kind _ _ _ _ _ Ask)]]].
+      intros e Eq _. injection Eq as <-.
       unfold pair_error in Ask. unfold pair_cost.
       destruct (Z.eqb z 0); [discriminate|]. do 3 eexists. split; [left; reflexivity|exact Ask].
-    + destruct (IH (advance_when z c) (store_pair rs ix z)) as [Charged Answer].
+    + destruct (IH (advance_when z c) (store_pair rs ix z)) as [Charged [Answer Kind]].
       split.
       * intros e Eq Storage. destruct (Charged e Eq Storage) as (n & j & ask & Told & Rejected).
         exists n,j,ask. split; [apply in_or_app; now right|exact Rejected].
-      * replace (rs ++ kept_pairs ((ix,z) :: todo)) with (store_pair rs ix z ++ kept_pairs todo).
+      * split;[|exact Kind]. replace (rs ++ kept_pairs ((ix,z) :: todo)) with (store_pair rs ix z ++ kept_pairs todo).
         { exact Answer. }
         unfold kept_pairs,store_pair. cbn [filter snd]. destruct (Z.eqb z 0); cbn [negb];
           [reflexivity|now rewrite <- app_assoc].
@@ -332,7 +336,7 @@ Proof.
         by (unfold enc_terms; apply length_map).
       exact (Tail Begin). }
   destruct Run as (trace & events & final & last & path & Kept & Same & Exact & Real & Linked).
-  destruct (plan_correct (actual i) rhs (x+y) c []) as [Charge Outcome].
+  destruct (plan_correct (actual i) rhs (x+y) c []) as [Charge [Outcome _]].
   assert (Live : natural_table T_terms (after_reads D last) addr gen donor keys).
   { split; [exact Order|]. split; [exact Key|]. split; [exact Input|]. split; [exact Indexed|].
     exact (NativeCxxLogic.below_later _ _ _ Bound (retained_clock _ _ _ _ _ _ _ _ _ _ _ _ Kept)). }

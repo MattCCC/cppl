@@ -505,10 +505,9 @@ Definition wrap_rows_with (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -
   let x := Linear.centered w (snd poly) in
   (exists clock, prior_tree i init es clock) \/
   exists N, NativeKernelLinearMembers.moved a M N /\
-    ((exists tau b r,
-      ((exists msg, r = Normal (diagnostic_value msg) /\
-          (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text)) \/
-        exists err, r = Thrown err) /\
+    ((exists tau b msg,
+      let r := Normal (diagnostic_value msg) in
+      (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text) /\
       failed N tau b r /\
       past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State N b) r) \/
      exists gen ix, 0 < ix /\ fits_index ix /\
@@ -668,15 +667,10 @@ Proof.
   { destruct (completed_view a H tag cs U 0 (State N 0) Get
       (ex_intro _ j (ex_intro _ list (conj eq_refl (le_n 0))))) as (_ & _ & _ & Fuel & _).
     exact (level_field _ _ _ _ Fuel (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)). }
-  assert (Start : past_result i init es z tau own k T (State V m) r).
-  { exists pre,(data,(A.outside false out (response_point (actual i) tau own h k T r 0),0)),post,out,h.
+  assert (Start : past_result i init es z tau own k T (State V m) (Normal r)).
+  { exists pre,(data,(A.outside false out (response_point (actual i) tau own h k T (Normal r) 0),0)),post,out,h.
     exact (conj Cut (conj Beg (conj Tail (conj eq_refl At)))). }
   destruct (Next P lo hi ix m) as [OK Fail].
-  destruct r as [answer|err].
-  2:{ right;right. exists N. split;[exact Move|]. left. exists tau,m,(Thrown err). split;[right;now exists err|].
-      split;[exact Level|].
-      refine (advance_result _ _ _ _ tau own k T V m (Thrown err) _ _ _ _ [] dest End Start _).
-      do 4 apply pass_drop. apply resting. }
   destruct Reply as [->|(msg & -> & Kind)].
   - assert (Read : lookup (S d) V = Some (Cell g (enc_expression ys x))).
     { unfold V,registration_cells,range_cells,wrap_index. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
@@ -693,15 +687,16 @@ Proof.
   - assert (Nonempty : msg <> "") by (destruct Kind as [->| ->];discriminate).
     specialize (Fail msg Nonempty). unfold wrap_exception in Fail.
     right;right. exists N. split;[exact Move|]. left.
-    destruct (serve (actual i) (S m) 0 [Text (String.length msg)]) as [err|].
-    + exists tau,(S (S m)),(Thrown err). split;[right;now exists err|].
-      split;[exact Level|].
+    destruct (serve (actual i) (S m) 0 [Text (String.length msg)]) as [err|] eqn:Cost.
+    + exfalso. refine (no_thrown_result _ _ _ _ Ready Ow Fit Earlier tau own
+        (fun v => prepared_exit n (CReturn v)) F (State N (S (S m))) err dest End
+        (serve_kind _ _ _ _ _ Cost) _).
       refine (advance_result _ _ _ _ tau own k T V m _ _ _ _ _
         (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg) dest End Start _).
       rewrite <- (app_nil_r (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg)).
       refine (passage_join _ _ _ _ [] _ Fail _). apply pass_drop,pass_drop,resting.
-    + exists tau,(S (S m)),(Normal (diagnostic_value msg)).
-      split;[left;exists msg;split;[reflexivity|now right]|].
+    + exists tau,(S (S m)),msg.
+      split;[now right|].
       split;[exact Level|].
       refine (advance_result _ _ _ _ tau own k T V m _ _ _ _ _
         (NativeUnrTablePathRepeat.diagnostic_cost (S m) msg) dest End Start _).
@@ -770,21 +765,14 @@ Proof.
   set (j := S c). set (R := negative_stack j a (at_cell (S d)) ty k T).
   set (Closure := wrap_exit i init es z (src held mem) a own M n term ty f key d F w s poly amount).
   set (Now := row_origin i init (List.length es) (fst (fst z)) cmd (src held mem)).
-  assert (Aborted : forall gen xs m err, past_result i init es z tau own (fun _ => Return (RVal VUnit)) R
-       (State (working (S j) (factor_memory j (-1) L) gen xs 0) m) (Thrown err) -> Closure).
-  { intros * Raised. right. exists U. split;[now exists cl|]. left.
-    exists tau,m,(Thrown err). split;[right;now exists err|].
-    split;[exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)|].
-    refine (advance_result _ _ _ _ tau own _ R _ _ _ _ _ _ _ [] dest End Raised _).
-    do 2 apply pass_drop.
-    do 3 (refine (crossing _ _ (Action Unwind) _ _ [] _ _ _);[exact I|intros;reflexivity|]).
-    do 4 apply pass_drop. apply resting. }
   assert (Save : forall count xs clk, scaled_rows ys (-1) = xs ++ [(ix,(neg_mod w * -1)%Z)] ->
     bounded_product i init es z a L c (S d) ty k T amount ix w s tau own x count xs clk -> Now \/ Closure).
   { intros count xs clk Scale [Lost|Post].
     - right;left;now exists j.
-    - destruct (serve (actual i) (product_clock clk) 0 [Row (i_key T_terms) (i_value T_terms)]).
-      + destruct Post as [gen Past]. right. exact (Aborted _ _ _ _ Past).
+    - destruct (serve (actual i) (product_clock clk) 0 [Row (i_key T_terms) (i_value T_terms)]) eqn:Cost.
+      + destruct Post as [gen Past]. exfalso.
+        exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+          (serve_kind _ _ _ _ _ Cost) Past).
       + rewrite <- Scale in Post.
         exact (exit_from_bound _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
           poly amount cl ds limits G St v g tau b lo hi k rho held mem cmd J End Path Low Away Ty Input
@@ -799,8 +787,9 @@ Proof.
   - apply (Save 0 [] clk).
     unfold scaled_rows,ys. cbn [map filter fst snd]. now rewrite Zero,Nonzero.
   - intros [[Lost _]|Later];[right;left;now exists j|].
-    match type of Later with context [match ?r with _ => _ end] => destruct r as [err|] end.
-    + right. exact (Aborted _ _ _ _ Later).
+    match type of Later with context [match ?r with _ => _ end] => destruct r as [err|] eqn:Cost end.
+    + exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+        (serve_kind _ _ _ _ _ Cost) Later).
     + refine (Save 1 [(0,(amount * -1)%Z)] (S clk) _ Later).
       unfold scaled_rows,ys. cbn [map filter fst snd]. now rewrite Zero,Nonzero.
 Qed.
@@ -824,20 +813,14 @@ Proof.
   assert (Level : NativeKernelLinear.level_at M a (Nat.pred fuel_bound)).
   { destruct Input as (_ & _ & ds & limits & G & St & t & Builder & _).
     exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder). }
-  assert (Raised : forall U, NativeKernelLinearMembers.moved a M U ->
-    NativeKernelLinear.level_at U a (Nat.pred fuel_bound) -> scalar_raised i init es z own U n F ->
-    wrap_exit i init es z (src held mem) a own M n term ty f key d F w s poly amount).
-  { intros U Move Paid (tau & c & err & _ & Past).
-    right. exists U. split;[exact Move|]. left. exists tau,c,(Thrown err).
-    split;[right;now exists err|exact (conj Paid Past)]. }
   destruct Scan as [(tau & c & Full)|[Fail|(cl & Next)]].
   - right;right. exists M. split;[exact Same|]. left.
-    exists tau,c,(Normal (diagnostic_value NativeUnrTablePathMove.full_message)).
-    split;[left;exists NativeUnrTablePathMove.full_message;split;[reflexivity|now left]|exact (conj Level Full)].
-  - right. exact (Raised _ Same Level Fail).
+    exists tau,c,NativeUnrTablePathMove.full_message.
+    split;[now left|exact (conj Level Full)].
+  - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Fail).
   - destruct Next as [Fail|(tau & b & lo & hi & c & ds & limits & G & St & v & g & k &
       Fresh & Index & Valid & Width & Model & _ & After & Room & Paid)].
-    + right. exact (Raised _ (ex_intro _ cl eq_refl) (proj2 Fail) (proj1 Fail)).
+    + exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End (proj1 Fail)).
     + destruct (Paid (proj1 (centered_bounds _ cf Width))) as (_ & _ & _ & _ & _ & Bound).
       exact (range_exit _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly cf cl
         ds limits G St v g tau b lo hi k c rho held mem cmd J End Path Low Away Ty Input Model Room
@@ -846,10 +829,9 @@ Qed.
 
 Definition finite_caller i init es z state a own M n F w (poly : Normalize.poly) ps :=
   (exists clock, prior_tree i init es clock) \/ cache_write i init es z state a \/
-  (exists tau N c r,
-    ((exists err, r = Thrown err) \/ exists msg, r = Normal (diagnostic_value msg) /\
-      (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text)) /\
-    value_released i init es z a own n F M tau N c r) \/
+  (exists tau N c msg,
+      (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text) /\
+    value_released i init es z a own n F M tau N c (Normal (diagnostic_value msg))) \/
   exists N ix, NativeKernelLinearMembers.moved a M N /\ 0 < ix /\ fits_index ix /\
     caller_read i init es z a own n F N (ps ++ [(ix,neg_mod w)]) (Linear.centered w (snd poly)).
 
@@ -867,10 +849,10 @@ Lemma finite_to_caller : forall prefix_rows i init es z a,
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Frame Input
     (ds0 & limits0 & G0 & St0 & ts & Base & _ & _ & Gather)
-    [(tau & N & c & r & Kind & Released)|(cl & tau & b & lo & hi & c & ds & limits & G & St & v & g & k &
+    [(tau & N & c & Released)|(cl & tau & b & lo & hi & c & ds & limits & G & St & v & g & k &
       Fresh & Index & Valid & Width & Model & After & (Room & EarlierKeys) & Item)].
-  { right;right;right;left. exists tau,N,c,r. split;[|exact Released].
-    destruct Kind as [Err|Full];[now left|right;exists NativeUnrTablePathMove.full_message;split;[exact Full|now left]]. }
+  { right;right;right;left. exists tau,N,c,NativeUnrTablePathMove.full_message.
+    split;[now left|exact Released]. }
   set (U := update a cl M) in *.
   set (ix := List.length (Linear.svars St)) in *.
   set (x := Linear.centered w (snd poly)) in *.
@@ -915,14 +897,9 @@ Proof.
     intro Empty. apply app_eq_nil in Empty. discriminate (proj2 Empty). }
   destruct (scaled_limits i init es z Ready Ow Fit Earlier Prior a L c (S d) ty k T ys tau own g x w s
     rho held mem cmd J End ltac:(lia) Away Layout Field Read Width Wide Safe Order FitRows Neg Nonempty Item)
-    as [Done|[Lost|[(m & err & Raised)|Both]]].
+    as [Done|[Lost|Both]].
   - now left.
   - right;left;now exists (S c).
-  - right;right;right;left. exists tau,U,m,(Thrown err). split;[left;now exists err|].
-    refine (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame (ex_intro _ cl eq_refl)
-      (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) _).
-    refine (advance_result _ _ _ _ tau own k T L m (Thrown err) _ _ _ _ [] dest End Raised _).
-    do 4 apply pass_drop. apply resting.
   - destruct (exit_from_bound_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
       poly ps cl ds limits G St v g tau b lo hi k rho held mem cmd J End Path Low Away Ty Input Model
       Room Fresh Index Valid Width FitRows Inc Order After Both)
@@ -930,7 +907,7 @@ Proof.
     + now left.
     + right;now left.
     + destruct Error as (picks & clk & r & Kind & Paid & Past).
-      right;right;right;left. exists picks,N,clk,r. split;[destruct Kind;[now right|now left]|].
+      right;right;right;left. exists picks,N,clk,r. split;[exact Kind|].
       exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved Paid Past).
     + destruct (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
         (value_frame_moved _ _ _ _ _ Frame Moved) Saved) as [Write|Return].
@@ -1022,8 +999,8 @@ Proof.
   refine (written_index i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
     rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a)
     (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
-  { intros poly count F d j addr U Grant (ts & clk & err & Kind & Past).
-    exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
+  { intros poly count F d j addr U Grant.
+    exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End). }
   { intros picks U count term addr key d F poly route clock amount
       (Input & _ & ((Norm & Frame) & Read) & Step) Low Away Ty Valid Poly Route Amount Save.
     refine (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count

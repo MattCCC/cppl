@@ -241,6 +241,7 @@ Lemma constrain_close : forall E M n a q y g H cs rows z d ret K prior cost,
   finish_answer rows z prior -> charged E prior cost ->
   exists L f r price,
     n <= f /\ constraint_recorded a M g H cs rows z L r /\ charged E r (cost ++ price) /\
+    (forall e, r = Thrown e -> prior = Thrown e \/ NativeCxxLogic.only_allocation e) /\
     passage E price
       (ends (constrain_after a q n) (result_stack n ret K) (State N d) prior)
       (ends ret K (State L f) r).
@@ -250,8 +251,8 @@ Proof.
     destruct (NativeCxxInteger.in_kind (KI 128) z) eqn:OK.
     + change (Normal v = constraint_reply true (constraint_value rows z)) in Answer.
       rewrite Answer.
-      eexists _,(S (S d)),_,_. split; [lia|]. split; [|split; [|exact
-        (constrain_push E M n a q y g H cs rows z d ret K Early (Nat.lt_le_trans _ _ _ Early Time) Get)]].
+      eexists _,(S (S d)),_,_. split; [lia|]. split; [|split; [|split;[|exact
+        (constrain_push E M n a q y g H cs rows z d ret K Early (Nat.lt_le_trans _ _ _ Early Time) Get)]]].
       * unfold constraint_heap,pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)) eqn:Issued;
           [reflexivity|left;split;[reflexivity|]].
         split; [exact (proj1 (NativeKernelLinear.wide_in_kind _) OK)|]. split; [|reflexivity].
@@ -260,15 +261,19 @@ Proof.
         change (Z.of_nat (S (List.length cs)) <= 2^63-1)%Z in Length. unfold fits_size. lia.
       * unfold pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)) eqn:Failed;
           [paid_last Failed|intros e Bad;discriminate Bad].
+      * unfold pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)) eqn:Failed;
+          intros ex Eq; [injection Eq as <-;right;exact (serve_kind _ _ _ _ _ Failed)|discriminate].
     + change (Normal v = constraint_reply false (NativeKernelSubtractDiagnostic.malformed constant_message)) in Answer.
       rewrite Answer.
-      eexists M,(S (S d)),_,_. split; [lia|]. split; [|split; [|exact
-        (constrain_error E M n a q y d ret K)]].
+      eexists M,(S (S d)),_,_. split; [lia|]. split; [|split; [|split;[|exact
+        (constrain_error E M n a q y d ret K)]]].
       * unfold constraint_failure. destruct (serve E (S d) 0 _); [reflexivity|right;now split].
       * unfold constraint_failure. destruct (serve E (S d) 0 _) eqn:Failed;
           [paid_last Failed|intros e Bad;discriminate Bad].
+      * unfold constraint_failure. destruct (serve E (S d) 0 _) eqn:Failed;
+          intros ex Eq; [injection Eq as <-;right;exact (serve_kind _ _ _ _ _ Failed)|discriminate].
   - exists M,d,(Thrown e),[]. split; [exact Time|]. split; [reflexivity|].
-    split; [now rewrite app_nil_r|apply linear_throw].
+    split; [now rewrite app_nil_r|]. split;[intros err Same;now left|apply linear_throw].
 Qed.
 
 (* Both uses of #459 in bound observe the complete #463 iteration.
@@ -312,7 +317,7 @@ Proof.
     intros [Bad|Bad];discriminate Bad. }
   destruct (constrain_close (actual i) M n a q y g H cs (kept_pairs rows) (x+y) d ret K
     prior (requests es) Early ltac:(lia) Get Answer Charge)
-    as (L & f & r & price & Later & Post & Paid & Leave).
+    as (L & f & r & price & Later & Post & Paid & _ & Leave).
   destruct (response_progress i _ es u sigma own saved (constrain_after a q n) (result_stack n ret K)
       N d prior ret K (State L f) r price Through Ready Leave)
     as (more & tail & final & Priced & Cost & Walk & Trace & Linked).

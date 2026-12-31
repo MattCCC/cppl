@@ -18,4 +18,8 @@ Print Assumptions NativeUnrTableConstraintRange.first_dereference
   NativeUnrTableConstraintRange.constraint_in_run
   NativeUnrTableConstraintRange.negative_in_run
   NativeUnrTableConstraintRange.bound_start
-  NativeUnrTableConstraintRange.zero_in_run.
+  NativeUnrTableConstraintRange.zero_in_run
+  NativeUnrTableConstraintRange.cleanup_outside_table
+  NativeUnrTableConstraintRange.cleanup_step_closed
+  NativeUnrTableConstraintRange.cleanup_course
+  NativeUnrTableConstraintRange.no_storage_before_table.

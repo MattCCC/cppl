@@ -7,4 +7,5 @@ Print Assumptions NativeUnrTableFactorLoop.routed_choice
   NativeUnrTableFactorLoop.finite_loop_exit
   NativeUnrTableFactorLoop.loop_both
   NativeUnrTableFactorLoop.loop_in_run
-  NativeUnrTableFactorLoop.loop_after_rows.
+  NativeUnrTableFactorLoop.loop_after_rows
+  NativeUnrTableFactorLoop.no_scalar_raised.

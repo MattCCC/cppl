@@ -494,10 +494,7 @@ Proof.
   cbv zeta in Past. fold item L in Past.
   unfold single_result in Past.
   destruct (serve (actual i) (S (S sf)) 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|].
-  { left. rewrite Layout in Past.
-    exact (index_exit_in_run i init es z a tau own k K r base ty w s parts n f idx b sf x y t
-      (Cell 0 (enc_expression [] 0)) Z (S (S (S sf))) (Thrown err) dest Ow Fit End Low Origin Moved Old
-      (or_intror (or_intror (ex_intro _ err eq_refl))) Past). }
+  { contradiction. }
   destruct Past as [[IsZero Zero]|Positive].
   - exact (factor_selected_at keep i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts
       L Z x y t item (S (S (S sf))) (Normal (accepted VUnit)) dest Ow Fit End Low Origin
@@ -505,10 +502,7 @@ Proof.
       (Read _ _ TypeAt) Nonempty Size Good (or_introl eq_refl) Zero (fun _ => Unbounded IsZero)).
   - set (j := S (S (S (S sf)))) in *.
     destruct (serve (actual i) (product_clock (S (S j))) 0 [Row (RInt (KU 32)) (RInt (KI 128))]) as [err|].
-    { left. unfold L in Positive. rewrite Layout in Positive.
-      exact (index_exit_in_run i init es z a tau own k K r base ty w s parts n f idx b sf x y t item Z
-        (after_product j) (Thrown err) dest Ow Fit End Low Origin Moved Old
-        (or_intror (or_intror (ex_intro _ err eq_refl))) Positive). }
+    { contradiction. }
     destruct Positive as (sign & g & h & cs & N & d & res & Typed & Width & Here & Reply & Change & Run).
     assert (Done : completed a h L d (State N d)).
     { destruct Change as (g' & cs' & Eq & _). exists g',cs'. exact (conj Eq (Nat.le_refl d)). }
@@ -522,7 +516,7 @@ Proof.
       Low Key Ix ltac:(lia) ltac:(lia) Entry Fin) as (R & Shape & _ & _ & Extend).
     cbn [memory] in Keep,Fuel.
     refine (factor_selected_at keep i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts
-      N R x y t item d res dest Ow Fit End Low Origin Shape (Extend base Moved) _ Path _ _ _ _ Nonempty Size Good Reply Run _).
+      N R x y t item d (Normal res) dest Ow Fit End Low Origin Shape (Extend base Moved) _ Path _ _ _ _ Nonempty Size Good Reply Run _).
     + refine (Strip _ _ _ Shape _).
       refine (level_field _ _ _ _ Fuel _). unfold L.
       apply (proj2 (NativeKernelLinearConstraints.level_there sf item M a r ltac:(lia))). exact Level.

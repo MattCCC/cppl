@@ -334,12 +334,20 @@ Definition wrap_retained (ps : list (nat * Z)) St :=
   NativeUnrTablePathCoverage.cache_room 0 St /\
   Forall (fun j => j < List.length (Linear.svars St)) (map fst ps).
 
+Lemma no_scalar_raised : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest own M n F, calling (snd z) = Some dest -> ~ scalar_raised i init es z own M n F.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End (tau & c & err & Kind & Past).
+  exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past).
+Qed.
+
 Definition wrap_exit_rows i init es z a own M n term ty f key d F w s poly ps :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let ret := after_range env (prepared_exit n) d in let x := Linear.centered w (snd poly) in
-  (exists tau N c r,
-    ((exists err, r = Thrown err) \/ r = Normal (diagnostic_value NativeUnrTablePathMove.full_message)) /\
-    value_released i init es z a own n F M tau N c r) \/
+  (exists tau N c,
+    value_released i init es z a own n F M tau N c
+      (Normal (diagnostic_value NativeUnrTablePathMove.full_message))) \/
   exists cl tau b lo hi c ds limits G St v g k,
     let U := update a cl M in let ix := List.length (Linear.svars St) in
     let ys := ps ++ [(ix,neg_mod w)] in
@@ -366,18 +374,11 @@ Proof.
   destruct Input as (_ & Below & ds0 & limits0 & G0 & St0 & t & Builder & _).
   pose proof (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) as Same.
   pose proof (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder) as Level.
-  assert (Raised : forall Q, NativeKernelLinearMembers.moved a M Q ->
-    NativeKernelLinear.level_at Q a (Nat.pred fuel_bound) -> scalar_raised i init es z own Q n F ->
-    wrap_exit_rows i init es z a own M n term ty f key d F w s poly ps).
-  { intros Q Moved Paid (tau & c & err & _ & Past).
-    left. exists tau,Q,c,(Thrown err). split;[left;now exists err|].
-    exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved Paid Past). }
   destruct Response as [(tau & c & Full)|[Fail|(cl & [Err|Next])]].
-  - right;left. exists tau,M,c,(Normal (diagnostic_value NativeUnrTablePathMove.full_message)).
-    split;[now right|].
+  - right;left. exists tau,M,c.
     exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Same Level Full).
-  - right. exact (Raised _ Same Level Fail).
-  - right. exact (Raised _ (ex_intro _ cl eq_refl) (proj2 Err) (proj1 Err)).
+  - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Fail).
+  - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End (proj1 Err)).
   - destruct Next as (tau & b & lo & hi & pre & data & site & rest & h & c & ds & limits &
       G & St & v & g & k & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Model & Table & After & Extra).
     set (U := update a cl M) in *.
@@ -442,9 +443,7 @@ Proof.
     term ty n f key d F (S w) s poly gen ix amount more ds limits G _ St rho held mem op J
     Cut Beg Rem End At Terms Small Builder Ty Valid Wide) as [Done|[Fail|Item]].
   - now left.
-  - right;left. destruct (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input Fail)
-      as (u & c & err & _ & _ & Released).
-    exists u,M,c,(Thrown err). split;[left;now exists err|exact Released].
+  - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Fail).
   - destruct (wrap_rows_in_run _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
       (S w) s poly gen ix amount more rho held mem op J End Low Small Ty Valid (Nat.neq_succ_0 _)
       Fits ltac:(exists ds,limits,G,St;exact (conj Builder Indices)) Item) as [Done|Returned];[now left|].
@@ -534,14 +533,14 @@ Proof.
     destruct (loop_coefficient i init es z Ready Ow Fit Earlier Prior tau own M n a term ty f key d F
       w s poly j g rows b idx tail fs cf _ ds limits G _ St End Small Builder Ty Valid Pos
       (NativeKernelLinearSteps.residue_wide _ _ _ Valid Residue) Index Resume)
-      as [(ts & clk & err & Kind & Past)|Request].
-    { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
+      as [Raised|Request].
+    { exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Raised). }
     set (amount := Linear.centered w cf) in *.
     set (ps := insert_at (NativeKernelLinear.below_count idx rows) (idx,amount) rows) in *.
     destruct (coefficient_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
       own M n a term ty f key d F w s poly g rows b idx tail amount Index Absent Sorted FitRows Request)
-      as [Done|[(ts & clk & err & Kind & Past)|(picks & clock & gen & Progress)]];[now left| |].
-    { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past). }
+      as [Done|[Raised|(picks & clock & gen & Progress)]];[now left| |].
+    { exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Raised). }
     assert (Growth : gathered_at prefix_rows a M w s poly (S j) ps).
     { destruct Gather as (ds' & limits' & G' & U & ts & Model & Rest).
       exists ds',limits',G',U,ts. split;[|exact Rest].

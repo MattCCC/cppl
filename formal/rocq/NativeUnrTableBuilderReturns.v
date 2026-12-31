@@ -3604,7 +3604,7 @@ Proof.
   { destruct (completed_view a H stamp cs V 0 (State R 0) GetV
       (ex_intro _ tag (ex_intro _ list (conj eq_refl (le_n 0))))) as (_ & _ & _ & Same & _).
     exact (level_field _ _ _ _ Same Level). }
-  assert (Past : past_result i init es z tau own resume B (State N m) res).
+  assert (Past : past_result i init es z tau own resume B (State N m) (Normal res)).
   { exists pre,entry,post,out,live. exact (conj Cut (conj Beg (conj Rem (conj Place At)))). }
   set (done := fun v => Leave (Leave (ret (CReturn v)))).
   assert (Refused : forall num answer,
@@ -3615,9 +3615,7 @@ Proof.
   { intros num answer Bad Result. rewrite New in Result.
     exact (return_temporary i init es z tau own a k K L f (S r) b cb idx ci clock ct tick cell R num answer
       (Cell 0 (single_factor u)) dest End Low Small More Fuel Bad Result). }
-  destruct res as [v|err].
-  2: { left. refine (Refused m (Thrown err) (or_intror (ex_intro _ err eq_refl)) _).
-       exists pre,entry,post,out,live. exact (conj Cut (conj Beg (conj Rem (conj Place At)))). }
+
   destruct (resume_after_bound a (at_cell idx) (at_cell b) (at_cell (S c)) (RClass 9%positive)
     ty (factors_ref arg) cv result yes no SSkip cont ret clock tick resume Resume (actual i) B N m) as [Next Fail].
   destruct Reply as [->|(msg & -> & Kind)].

@@ -11,10 +11,6 @@ Print Assumptions NativeUnrTableLimitReturn.upper_rows_framed
   NativeUnrTableLimitReturn.bounds_framed
   NativeUnrTableLimitReturn.bounds_rows
   NativeUnrTableLimitReturn.bounds_in_run
-  NativeUnrTableLimitReturn.cleanup_outside_table
-  NativeUnrTableLimitReturn.cleanup_step_closed
-  NativeUnrTableLimitReturn.cleanup_course
-  NativeUnrTableLimitReturn.no_storage_before_table
   NativeUnrTableLimitReturn.no_thrown_result
   NativeUnrTableLimitReturn.clear_result_forget
   NativeUnrTableLimitReturn.advance_result_at
