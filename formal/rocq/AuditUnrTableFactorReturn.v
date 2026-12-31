@@ -26,4 +26,8 @@ Print Assumptions NativeUnrTableFactorReturn.direct_path
   NativeUnrTableFactorReturn.selected_from
   NativeUnrTableFactorReturn.selected_operand
   NativeUnrTableFactorReturn.refusal_allocation
-  NativeUnrTableFactorReturn.index_refused.
+  NativeUnrTableFactorReturn.index_refused
+  NativeUnrTableFactorReturn.read_forget
+  NativeUnrTableFactorReturn.read_clear
+  NativeUnrTableFactorReturn.read_join
+  NativeUnrTableFactorReturn.read_advance.

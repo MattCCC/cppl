@@ -582,7 +582,8 @@ Proof.
       (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (prepared_exit n u))). }
   unfold entry,first in Beg,Tail,At. rewrite Save in Beg,Tail,At.
   destruct (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own N term ty n f key d F w s poly g
-    ys x pre data suffix out tau h m rho held mem cmd J End Path Low Typed InputN Cut Beg Tail At Source)
+    ys x pre data suffix out tau h m rho held mem cmd J End Path Low Typed InputN Cut Beg Tail At Source
+    (cache_write i init es z (src held mem) a) (fun _ Changed _ => Changed))
     as [Done|Later];[now left|].
   right;right. exists N. split;[apply NativeKernelLinearMembers.moved_step;now exists cl|].
   right. exists g,ix. exact (conj Index (conj Valid (conj Later I))).
@@ -909,7 +910,7 @@ Proof.
     + destruct Error as (picks & clk & r & Kind & Paid & Past).
       right;right;right;left. exists picks,N,clk,r. split;[exact Kind|].
       exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved Paid Past).
-    + destruct (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
+    + destruct (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
         (value_frame_moved _ _ _ _ _ Frame Moved) Saved) as [Write|Return].
       * right;right;now left.
       * right;right;right;right. exists N,j. exact (conj Moved (conj Pos (conj FitJ Return))).
@@ -963,10 +964,55 @@ Proof.
     exact (conj Gather (conj Exact (conj Return (fun NZ => conj (Wrap NZ) (Exit NZ))))).
 Qed.
 
-Definition delivered_progress prefix_rows i init es z state a own M n F w poly route c amount :=
+From CppL Require NativeKernelLinearVariable.
+Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
+
+Lemma no_saved_values : forall M a ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  Linear.svalues St = [] -> fetch M (cache_field a) = Some (map_value T_values []).
+Proof.
+  intros * Model Empty.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Model)
+    as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & (_ & _ & (_ & Present & _) & _) & _).
+  destruct xt as [|[[[w s] t] [rows k]] rest].
+  - unfold fetch. change (root (cache_field a)) with a. rewrite Look. reflexivity.
+  - destruct (Present w s t rows k (or_introl eq_refl)) as (e & Found & _).
+    rewrite Empty in Found. discriminate.
+Qed.
+
+Lemma direct_first_values : forall prefix_rows a M w s poly rows parts cf ms,
+  gathered_at prefix_rows a M w s poly 1 rows ->
+  fst poly = (parts,cf)::ms -> branch w s parts = Direct ->
+  fetch M (cache_field a) = Some (map_value T_values []).
+Proof.
+  intros * (ds & limits & G & U & ts & Model & _ & _ & [l Run] & _) Start Plain.
+  apply (no_saved_values _ _ _ _ _ _ _ Model).
+  specialize (Run (S l) (Nat.le_succ_diag_r _)). rewrite Start in Run.
+  cbn [firstn Linear.each_var] in Run.
+  set (B := NativeUnrTableFreshTerms.constraints_only prefix_rows) in *.
+  set (reg := NativeKernelLinearVariable.variable_registered B w s (Normalize.rfactors w s parts)).
+  enough (Eq : Linear.variable (NativeKernelInterface.signature_of ds) (NativeKernelInterface.body_of ds)
+      G (S (max_term_depth limits)) (S l) B w s parts = Some (reg,0)).
+  { rewrite Eq in Run. injection Run as <- _. unfold reg. destruct w;reflexivity. }
+  rewrite (NativeKernelLinearVariable.variable_new_model _ _ _ _ _ B w s parts _ eq_refl eq_refl).
+  unfold reg. destruct parts as [|t [|u fs]];[reflexivity| |reflexivity].
+  cbn [Normalize.rfactors Normalize.rmul].
+  destruct t as [| | |op w' s' args| | | |];try reflexivity.
+  cbn [branch] in Plain.
+  destruct (Nat.eqb w' w && Bool.eqb s' s) eqn:Same.
+  - destruct op;destruct args as [|x [|y [|b rest]]];try reflexivity;
+      cbn [Linear.is_division andb] in Plain |- *;try discriminate;now rewrite ?Same.
+  - destruct op;destruct args as [|x [|y [|b rest]]];try reflexivity;
+      cbn [Linear.is_division andb];now rewrite ?Same.
+Qed.
+
+Definition delivered_progress prefix_rows i init es z state a sign own M n F w poly route c amount :=
   progress_with prefix_rows (fun term ty f key d s _ =>
     loop_delivered prefix_rows i init es z state a own M n F w s poly term ty f key d)
-    i init es z state a own M n F w poly route c amount.
+    i init es z state a own M n F w poly route c amount /\
+  (forall parts cf ms, fst poly = (parts,cf)::ms -> branch w sign parts = Direct ->
+    route = None \/ (route = Some [] /\ w = 0) ->
+    caller_read i init es z a own n F M [(0,amount)] (factor_constant poly w route)).
 
 Definition registered_cache i init es z a state own U n term ty f key d F w s poly amount :=
   wrapped_cache i init es z a own U n term ty f key d F w s poly amount /\
@@ -986,7 +1032,7 @@ Lemma index_registered : forall prefix_rows i init es z a,
   framed_site prefix_rows i init es a n k K ty w s parts ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts res.
+  cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a s) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts res.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site budget initial_heap tick0 res Selection.
   pose (access := fun poly count F d j addr U =>
@@ -997,13 +1043,17 @@ Proof.
       conj Saved (conj Reg (conj Norm Step))))) budget initial_heap tick0 res Selection)
     as [Done|Later];[now left|].
   refine (written_index i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
-    rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a)
+    rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a s)
     (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ res Later).
   { intros poly count F d j addr U Grant.
     exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End). }
   { intros picks U count term addr key d F poly route clock amount
       (Input & _ & ((Norm & Frame) & Read) & Step) Low Away Ty Valid Poly Route Amount Save.
-    refine (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
+    assert (Continued : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+        progress_with prefix_rows (fun t ty' f j d' sign _ =>
+          loop_delivered prefix_rows i init es z (src held mem) a own U count F w sign poly t ty' f j d')
+          i init es z (src held mem) a own U count F w poly route clock amount).
+    { refine (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
       term ty addr key d F w s poly route clock amount (at_host i rho held mem op J)
       End Frame Input Norm Low Away Ty Valid Read Route Amount Step _ _ _ Save).
     intros ps -> Next.
@@ -1014,6 +1064,10 @@ Proof.
       own U count F w s poly term ty addr key d Frame Input Norm Low Away Ty Valid Read Poly
       (List.length (skipn 2 (fst poly))) 1 1 [(0,amount)] (S clock)
       ltac:(rewrite skipn_length;lia) Next). }
+    destruct Continued as [Done|Completed];[now left|right]. split;[exact Completed|].
+    intros fs cf ms Pos DirectCase Single.
+    destruct (proj2 (proj1 Completed) Single) as [[_ Nonempty]|Delivered];[|exact Delivered].
+    exfalso. apply Nonempty. exact (direct_first_values _ _ _ _ _ _ _ _ _ _ Step Pos DirectCase). }
   intros U count term addr key d F poly amount (Input & Reg & ((Norm & Frame) & _) & _)
     Low Other Read Valid Width Wide [cf Centered] Item.
   pose proof (proj1 (proj2 Input)) as Small.
@@ -1040,7 +1094,7 @@ Proof.
     exact (prepared_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Moved Paid Past).
   - right. exists N. split;[exact Moved|]. right. exists gen,ix.
     split;[exact Index|]. split;[exact ValidIndex|]. split;[exact Saved|].
-    exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
+    exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
       (value_frame_moved _ _ _ _ _ Frame Moved) Saved).
 Qed.
 
@@ -1053,7 +1107,7 @@ Lemma selection_registered : forall prefix_rows i init es z a,
   framed_site prefix_rows i init es a n k K ty w s parts ->
   after_selection i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a s) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site
     [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & _ & Returned)|[Other _]])].
@@ -1064,4 +1118,6 @@ Proof.
 Qed.
 
 Definition after_wrap_registration prefix_rows i init es z state a :=
-  registration_result (cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a) i init es z state a (registered_cache i init es z a state)) i init es z a.
+  registration_result (fun tau own k K ty w s parts =>
+    cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a s)
+      i init es z state a (registered_cache i init es z a state) tau own k K ty w s parts) i init es z a.

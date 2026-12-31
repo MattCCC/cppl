@@ -22,10 +22,6 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.registration_at
   NativeUnrTableBuilderReturns.registration_with
   NativeUnrTableBuilderReturns.registration_in_run
-  NativeUnrTableBuilderReturns.read_forget
-  NativeUnrTableBuilderReturns.read_clear
-  NativeUnrTableBuilderReturns.read_join
-  NativeUnrTableBuilderReturns.read_advance
   NativeUnrTableBuilderReturns.client_walk_from
   NativeUnrTableBuilderReturns.paired_after
   NativeUnrTableBuilderReturns.factors_from
@@ -100,7 +96,6 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.complete_quotient_in_run
   NativeUnrTableBuilderReturns.remainder_in_run
   NativeUnrTableBuilderReturns.dividend_in_run
-  NativeUnrTableBuilderReturns.no_saved_values
   NativeUnrTableBuilderReturns.choice_values
   NativeUnrTableBuilderReturns.recursive_value_in_run
   NativeUnrTableBuilderReturns.rejected_type_result

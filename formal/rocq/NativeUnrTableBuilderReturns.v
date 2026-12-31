@@ -1040,40 +1040,6 @@ From CppL Require NativeUnrTablePathOutcome
 From CppL Require Import NativeUnrTablePathProduct NativeUnrTablePathConvertScope NativeUnrTablePathBound.
 
 
-Definition read_result start i init es z tau own ret K st answer :=
-  exists pre, only_reads i init start pre /\ result_at pre i init es z tau own ret K st answer.
-
-Lemma read_forget : forall start i init es z tau own ret K st answer,
-  read_result start i init es z tau own ret K st answer ->
-  past_result i init es z tau own ret K st answer.
-Proof. intros * (pre & _ & Run). now exists pre. Qed.
-
-Lemma read_clear : forall start i init es z a tau own ret K st answer,
-  clear_fields i init a start -> read_result start i init es z tau own ret K st answer ->
-  clear_result i init es z a tau own ret K st answer.
-Proof.
-  intros * Before (pre & Flow & Run). exists pre.
-  exact (conj (clear_through_reads _ _ _ _ _ Before Flow) Run).
-Qed.
-
-Lemma read_join : forall start pre i init es z tau own ret K st answer,
-  only_reads i init start pre -> read_result pre i init es z tau own ret K st answer ->
-  read_result start i init es z tau own ret K st answer.
-Proof.
-  intros * Before (next & Flow & Run). exists next.
-  exact (conj (through_join _ _ _ _ _ _ Before Flow) Run).
-Qed.
-
-Lemma read_advance : forall start i init es z tau own k K M d prior ret J u result cost dest,
-  calling (snd z) = Some dest ->
-  read_result start i init es z tau own k K (State M d) prior ->
-  passage (actual i) cost (ends k K (State M d) prior) (ends ret J u result) ->
-  read_result start i init es z tau own ret J u result.
-Proof.
-  intros * End (pre & Flow & Run) Text.
-  exact (read_join _ _ _ _ _ _ _ _ _ _ _ _ Flow
-    (advance_result_at pre i init es z tau own k K M d prior ret J u result cost dest End Run Text)).
-Qed.
 
 Lemma client_walk_from : forall anchor i init es z tau own c K st d J next dest,
   calling (snd z) = Some dest ->
@@ -1474,19 +1440,22 @@ Proof.
   intros * Ow Fit End Low Caller Moved Level (picks & clock & result & Kind & Past).
   pose proof (index_exit_in_run i init es z a picks own k K r base ty w s parts n f idx b sf x y t cell R)
     as Exit.
+  pose (done := fun v => Leave (Leave (index_exit Return n (CReturn v)))).
+  assert (Refused : forall b' answer, failed_as factor_error NativeCxxLogic.only_allocation answer ->
+      past_result i init es z picks own done F (State M b') answer ->
+      index_result i init es z a picks own k K r base ty w s parts n b' answer).
+  { intros * Failed [pre Run].
+    refine (Exit b' answer dest Ow Fit End Low Caller Moved Level _ pre Run _ _).
+    - right. destruct Failed as [Error|(err & -> & _)];[now left|right;now exists err].
+    - destruct Failed as [(err & -> & _)|(err & -> & _)];discriminate. }
   destruct Kind as [(err & -> & Core)|(e & -> & Allocated)].
   - exists picks,(after err (S clock)),(definition_refused (actual i) clock err).
     split;[exact (index_refused (actual i) clock err Core)|].
-    refine (Exit (after err (S clock)) (definition_refused (actual i) clock err) dest
-      Ow Fit End Low Caller Moved Level _ _).
-    + right. unfold definition_refused. destruct (refusal (actual i) err (S clock)) as [e|].
-      * right. now exists e.
-      * left. exists err. exact (conj eq_refl Core).
-    + refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (copy_request err (S clock)) _ End Past _).
-      exact (defined_failure (actual i) nested a ty q Return n f idx b sf d ptr M clock F err Core).
+    refine (Refused _ _ (index_refused (actual i) clock err Core) _).
+    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (copy_request err (S clock)) _ End Past _).
+    exact (defined_failure (actual i) nested a ty q Return n f idx b sf d ptr M clock F err Core).
   - exists picks,clock,(Thrown e). split;[right;exists e;now split|].
-    refine (Exit clock (Thrown e) dest Ow Fit End Low Caller Moved Level
-      (or_intror (or_intror (ex_intro _ e eq_refl))) _).
+    refine (Refused _ _ (or_intror (ex_intro _ e (conj eq_refl Allocated))) _).
     refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Past _).
     apply pass_drop. apply resting.
 Qed.
@@ -4240,18 +4209,6 @@ Qed.
 From CppL Require NativeUnrTableBuildBoundary NativeUnrTablePathConverted
   NativeUnrTableBuildRemainderInsert.
 
-Lemma no_saved_values : forall M a ds limits G r St,
-  NativeKernelLinear.builder_at M a ds limits G r St ->
-  Linear.svalues St = [] -> fetch M (cache_field a) = Some (map_value T_values []).
-Proof.
-  intros * Model Empty.
-  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Model)
-    as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & (_ & _ & (_ & Present & _) & _) & _).
-  destruct xt as [|[[[w s] t] [rows k]] rest].
-  - unfold fetch. change (root (cache_field a)) with a. rewrite Look. reflexivity.
-  - destruct (Present w s t rows k (or_introl eq_refl)) as (e & Found & _).
-    rewrite Empty in Found. discriminate.
-Qed.
 
 Lemma choice_values : forall St w s x,
   Linear.svalues (fst (variable_choice St w s x)) = Linear.svalues St.
@@ -5571,9 +5528,9 @@ Lemma index_failure_in_run : forall i init es z a,
     rejected_factor i init es z a own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier. intros * End. intros * Kind
-    [(R & N & _ & _ & _ & Returned & Resumed & _) _].
+    (R & N & pre & _ & _ & _ & _ & Returned & Resumed & _).
   destruct Kind as [(err & -> & Core)|(ex & -> & Alloc)].
-  2: { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Alloc Returned). }
+  2: { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Alloc (ex_intro _ pre Returned)). }
   destruct Resumed as (term & count & f & key & d & M & cf & ms & v & F & U &
     _ & Stack & Callback & Low & Away & Typed & Valid & Poly & -> & Move &
     [[Impossible _]|(msg & Same & _ & Past)]).
@@ -5585,12 +5542,12 @@ Proof.
   exists tau,count,term,f,key,d,M,cf,ms,v,F,U,c,err.
   split;[exact Stack|]. split;[exact Callback|]. split;[exact Low|]. split;[exact Away|].
   split;[exact Typed|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Move|].
-  exact (conj Core (conj Returned Past)).
+  exact (conj Core (conj (ex_intro _ pre Returned) Past)).
 Qed.
 
 Definition dispatched_selection prefix_rows i init es z state a own k K ty w s parts :=
   (rejected_factor i init es z a own k K ty w s parts \/
-   branch w s parts = Direct /\ exists picks, cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a)
+   branch w s parts = Direct /\ exists picks, cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a s)
     i init es z state a (registered_cache i init es z a state) picks own k K ty w s parts (Normal (as_index 0))) \/
   exists q n f idx b sf ds limits G r base R x y t cell d cl,
     let key := Normalize.rfactors w s parts in

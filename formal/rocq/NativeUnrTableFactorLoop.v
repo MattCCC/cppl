@@ -317,9 +317,10 @@ Proof.
       (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (prepared_exit n u))). }
   rewrite Save in Start,Tail,Seen.
   destruct (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F 0 s poly gen
-    rows (snd poly) prefix R post site tau live clock rho held mem op J End Path Low Ty Input Split Start Tail Seen Source)
+    rows (snd poly) prefix R post site tau live clock rho held mem op J End Path Low Ty Input Split Start Tail Seen Source
+    (cache_write i init es z (src held mem) a) (fun _ Changed _ => Changed))
     as [Done|Later];[now left|right].
-  exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Later).
+  exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Later).
 Qed.
 
 From CppL Require Import NativeUnrTableWrapRegistration NativeUnrTableBuildWrapBound
