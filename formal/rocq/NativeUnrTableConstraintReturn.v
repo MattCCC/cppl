@@ -144,7 +144,7 @@ Lemma range_in_run : forall i init es z,
   exists pre y suffix live site,
     let last := at_host i tau own live done K in
     List.length prefix <= List.length pre /\
-    (forall a, reads_from i init a (List.length prefix) -> reads_from i init a (List.length pre)) /\
+    only_reads i init prefix pre /\
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false site last,0) /\ client_at i last (tau,Running done K (State M c)) /\
     headers (fst (fst y)) = headers (fst (fst entry)) /\
@@ -201,11 +201,10 @@ Proof.
     { change (fst data = save (fst u) out) in Saved. rewrite Save0.
       change (headers (fst data) = headers (fst u) /\ memory (node_store ret) = memory (space (fst u))).
       rewrite Blocks0,Saved. exact (conj eq_refl Blocks). }
-    assert (Readers : forall a, reads_from i init a (List.length prefix) ->
-        reads_from i init a (List.length ((prefix ++ fs) ++ gs))).
-    { intros a Before. rewrite length_app.
-      refine (member_reads _ _ _ _ _ _ _ _ _ _ _ _ _ _ 134 _ _ Start Call eq_refl eq_refl Place Body _).
-      rewrite length_app. exact (member_reads _ _ _ _ _ _ _ _ _ _ _ _ _ _ 133 _ _ Beg Here eq_refl eq_refl Found Text Before). }
+    assert (Readers : only_reads i init prefix ((prefix ++ fs) ++ gs)).
+    { refine (through_join _ _ _ (prefix ++ fs) _ _ _ _).
+      - exact (through_member _ _ _ _ _ _ _ _ _ _ _ _ _ 133 _ _ _ Beg Here eq_refl (or_introl eq_refl) Found Text).
+      - exact (through_member _ _ _ _ _ _ _ _ _ _ _ _ _ 134 _ _ _ Start Call eq_refl (or_introl eq_refl) Place Body). }
     destruct suffix as [|j' suffix].
     + destruct (reads_again M 134 [RLoc p] [] done (State M c)) eqn:Test.
       * assert (Equal : y = z) by now inversion More. subst z.
@@ -258,7 +257,7 @@ Proof.
     M c _ [] g done rho held mem cmd J Cut Beg Tail Here End Source Map Outside (Resume g))
     as [Done|(pre & y & suffix & live & site & Later & Readers & Length & Start & Path & Back & At & _)].
   - now left.
-  - right. exists pre,y,suffix,live. split;[exact Later|]. split;[exact Readers|]. split;[exact Length|].
+  - right. exists pre,y,suffix,live. split;[exact Later|]. split;[exact (reads_preserved _ _ _ _ Readers)|]. split;[exact Length|].
     split;[exact Start|]. split;[exact Path|].
     split;[now exists site|exact At].
 Qed.

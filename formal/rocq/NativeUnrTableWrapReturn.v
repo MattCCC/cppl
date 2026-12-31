@@ -144,7 +144,7 @@ Proof.
   destruct (scale_given _ _ _ _ Ready Ow Fit Earlier Prior before rr out0 suffix0 tau own saved (Caller k::J)
     f n M (below_entry a (at_cell f) ty) dest g ps x gen rs d Split0 Before0 Keep0 End Seen0
     ltac:(unfold n;lia) Field Wide Neg)
-    as (start & u & tail & final & Cut1 & Beg1 & Tail1 & Back1 & At1 & Kept & Given).
+    as (start & u & tail & final & _ & Cut1 & Beg1 & Tail1 & Back1 & At1 & Kept & Given).
   destruct (Saved _ _ Written) as (slot & tag & t & Found & Table & Rows).
   right;right. rewrite Served. exists start,u,tail,out0,final,t.
   split;[exact Cut1|]. split;[exact Beg1|]. split;[exact Tail1|].
@@ -170,8 +170,8 @@ Definition constrained_product i init es z a M c f ty k J v ix w s tau own x
       (negative_stack n a (at_cell f) ty k J)
       (State (working (S n) (factor_memory n (-1) M) gen xs 0) (S (product_clock clock))) (Thrown err)
   | None =>
-    exists R, stored_terms R f ps /\
-      constraint_response i init es z a b (held_sub d rs u M) rs (u + Semantics.min_int w s)
+    exists R start, stored_terms R f ps /\
+      constraint_response start i init es z a b (held_sub d rs u M) rs (u + Semantics.min_int w s)
         tau own (lower_entry a (at_cell f) ty d) (result_stack d k J) M R
   end.
 
@@ -204,10 +204,10 @@ Proof.
   destruct (lower_rows_in_run _ _ _ _ Ready Ow Fit Earlier Prior pre R pending site suffix tau own h
     M d a (at_cell f) ty w s key val more (x * -1)%Z k J t rho held mem cmd K Cut Beg Tail End At Moved Rows Get Ty Width)
     as [Done|Read];[now left|].
-  destruct (lower_finish_rows _ _ _ _ Ready Ow Fit Earlier Prior M d tau own a (at_cell f) ty w s k J t R
+  destruct (lower_finish_rows _ _ _ _ Ready Ow Fit Earlier Prior pre M d tau own a (at_cell f) ty w s k J t R
     key val more (x * -1)%Z rho held mem cmd K End Low Width Rows Valid Safe Read) as [Done|Finish];[now left|].
-  right;right. rewrite Decision,<- Eq. exists R. split;[exact Donor|].
-  refine (constraint_in_run _ _ _ _ a _ _ _ _ _ _ tau own _ _ _ R _ Ready Ow Fit Earlier Prior End _ _ Finish).
+  right;right. rewrite Decision,<- Eq. exists R,pre. split;[exact Donor|].
+  refine (constraint_in_run _ _ _ _ pre a _ _ _ _ _ _ tau own _ _ _ R _ Ready Ow Fit Earlier Prior End _ _ Finish).
   - fold d in Early. lia.
   - fold d in Early. apply arranged_fresh;[lia|]. exists stamp,H,cs. exact Lookup.
 Qed.
@@ -335,7 +335,7 @@ Proof.
   { right;now left. }
   destruct (serve (actual i) (product_clock clk) 0 [Row (i_key T_terms) (i_value T_terms)]) eqn:Decision.
   { right;right. now rewrite Decision. }
-  destruct Post as (R & Donor & Constraint).
+  destruct Post as (R & start & Donor & Constraint).
   set (d := S (S (S (S (S (product_clock clk)))))).
   assert (Safe : rows_fit ps).
   { split;[split;[unfold fits_index;cbn;lia|exact Wide]|].
@@ -350,12 +350,13 @@ Proof.
   { unfold rs. destruct Shape as [->| ->].
     - constructor;constructor.
     - constructor;[constructor;constructor|constructor;[exact Positive|constructor]]. }
-  destruct (bounds_rows _ _ _ _ Ready Ow Fit Earlier Prior a M f ty w s d tau own k J R
+  destruct (bounds_rows _ _ _ _ Ready Ow Fit Earlier Prior start a M f ty w s d tau own k J R
     g 0 v [(ix,neg_mod w)] x rs (x * -1)%Z rho held mem cmd K End
     (NativeCxxLogic.below_later c d M Low ltac:(unfold d,product_clock;lia)) Early Apart Field Ty Width
-    Donor Safe (proj1 (centered_bounds w value Width)) Small Order Constraint) as [Done|Bound].
+    Donor Safe (proj1 (centered_bounds w value Width)) Small Order Constraint) as [Done|(tag & H & cs & Entry & Bound)].
   - now left.
-  - right;right. now rewrite Decision.
+  - right;right. rewrite Decision. exists tag,H,cs. split;[exact Entry|].
+    eapply (bound_forget_reads start). exact Bound.
 Qed.
 
 Definition wrap_scan_by (keep : Linear.state -> Prop) i init es z a own M n term ty f key d F w s poly amount :=

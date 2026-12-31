@@ -363,7 +363,7 @@ Definition factor_return_at (keep : NativeCxxLogic.heap -> Prop -> Prop)
      fetch M (at_cell b) = Some (enc_of_term (Normalize.rfactors w s parts)) /\
      fetch M q = Some (factor_vector parts) /\ fetch M (at_cell idx) = Some (V_index 0) /\
      fetch M ty = Some (type_value w s) /\
-     keep M (past_result i init es z tau own (fun _ => cmd) F (State M d) (Normal (accepted VUnit)))).
+     keep M (clear_result i init es z a tau own (fun _ => cmd) F (State M d) (Normal (accepted VUnit)))).
 
 Definition factor_return := factor_return_at (fun _ P => P).
 
@@ -384,7 +384,7 @@ Lemma factor_selected_at : forall (keep : NativeCxxLogic.heap -> Prop -> Prop) i
   fetch M ty = Some (type_value w s) ->
   parts <> [] -> fits_size (List.length parts) -> every NativeKernelTrees.term_fits parts ->
   limit_reply res ->
-  selected_response i init es z tau own F cmd ret M d res ->
+  selected_response i init es z a tau own F cmd ret M d res ->
   (res = Normal (accepted VUnit) -> forall P : Prop, P -> keep M P) ->
   factor_return_at keep i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts.
 Proof.
@@ -397,7 +397,7 @@ Proof.
       by (destruct (branch w s parts);[now left|right;discriminate|right;discriminate]).
     destruct Which as [DirectCase|Nested].
     + destruct (direct_in_run i init es z tau own a ty q n f idx b sf cv result yes no _ (S d) F w s parts
-        dest End Path Term Facts Index TypeAt Nonempty Size Good DirectCase Past) as [h Last].
+        dest End Path Term Facts Index TypeAt Nonempty Size Good DirectCase (clear_result_forget _ _ _ _ _ _ _ _ _ _ _ Past)) as [h Last].
       left. exact (Exit h _ dest Ow Fit End Low Origin Moved Level (or_introl eq_refl) Last).
     + right. split;[exact Nested|]. exists R,x,y,t,cell,(S d).
       exact (conj Moved (conj Level (conj Term (conj Facts (conj Index (conj TypeAt (Retain eq_refl _ Past))))))).
@@ -425,7 +425,7 @@ Lemma factor_selected : forall i init es z a tau own k K r base ty q n f idx b s
   fetch M ty = Some (type_value w s) ->
   parts <> [] -> fits_size (List.length parts) -> every NativeKernelTrees.term_fits parts ->
   limit_reply res ->
-  selected_response i init es z tau own F cmd ret M d res ->
+  selected_response i init es z a tau own F cmd ret M d res ->
   factor_return i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts.
 Proof.
   intros * Ow Fit End Low Origin Layout Moved Level Path Term Facts Index TypeAt Nonempty Size Good Reply Past.

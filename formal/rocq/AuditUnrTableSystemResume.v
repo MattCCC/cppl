@@ -1,6 +1,8 @@
 From CppL Require NativeUnrTableSystemResume.
 Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.put_after_birth
+  NativeUnrTableSystemResume.cache_not_written
+  NativeUnrTableSystemResume.cache_after_other_calls
   NativeUnrTableSystemResume.cache_after_reads
   NativeUnrTableSystemResume.fresh_cache
   NativeUnrTableSystemResume.lookup_position

@@ -7,6 +7,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.table_with_cache_miss
   NativeUnrTableBuilderReturns.table_with_builder_returns
   NativeUnrTableBuilderReturns.receiver_read
+  NativeUnrTableBuilderReturns.no_field_receipt
   NativeUnrTableBuilderReturns.no_variable_receipt
   NativeUnrTableBuilderReturns.variable_at_birth
   NativeUnrTableBuilderReturns.first_variable_origin
@@ -21,6 +22,13 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.registration_at
   NativeUnrTableBuilderReturns.registration_with
   NativeUnrTableBuilderReturns.registration_in_run
+  NativeUnrTableBuilderReturns.read_forget
+  NativeUnrTableBuilderReturns.read_clear
+  NativeUnrTableBuilderReturns.read_join
+  NativeUnrTableBuilderReturns.read_advance
+  NativeUnrTableBuilderReturns.client_walk_from
+  NativeUnrTableBuilderReturns.paired_after
+  NativeUnrTableBuilderReturns.factors_from
   NativeUnrTableBuilderReturns.client_walk_in_run
   NativeUnrTableBuilderReturns.paired_in_run
   NativeUnrTableBuilderReturns.paired_selection

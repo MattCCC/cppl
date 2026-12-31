@@ -20,6 +20,8 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.scaled_item
   NativeUnrTableSingleReturn.scaled_key
   NativeUnrTableSingleReturn.scaled_receiver
+  NativeUnrTableSingleReturn.clear_through_terms
+  NativeUnrTableSingleReturn.clear_through_reads
   NativeUnrTableSingleReturn.product_in_run
   NativeUnrTableSingleReturn.bound_in_run
   NativeUnrTableSingleReturn.single_to_insert

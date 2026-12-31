@@ -233,21 +233,21 @@ Definition cache_before_write i init bound a (prefix : list event) entry p :=
 
 Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) = AtClient site p).
 
-(* Completed readers cannot contain an intervening table call. Comparing
-   the two complete segments also covers all evaluation policies. *)
-Definition reads_from i init a n :=
+(* Preserve a restriction on calls through client code and complete member
+   executions. The member receipt excludes any intervening invocation. *)
+Definition calls_before (allow : positive -> list rv -> (rv -> command) -> Prop) i init a n :=
   forall pre x tau own h K id args k,
     runs (initial i init) pre x -> List.length pre < n -> a < NativeUnrTableRouting.clock x ->
     calling (snd x) = Some (at_host i tau own h (Invoke id args k) K) ->
-    mutates (Invoke id args k) = false.
+    allow id args k.
 
-Lemma advance_reads : forall i init a prefix x n,
-  runs (initial i init) prefix x -> reads_from i init a (List.length prefix) ->
+Lemma advance_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x n,
+  runs (initial i init) prefix x -> calls_before allow i init a (List.length prefix) ->
   (forall es y tau own h K id args k,
     runs x es y -> List.length es < n ->
     calling (snd y) = Some (at_host i tau own h (Invoke id args k) K) ->
-    mutates (Invoke id args k) = false) ->
-  reads_from i init a (List.length prefix + n).
+    allow id args k) ->
+  calls_before allow i init a (List.length prefix + n).
 Proof.
   intros * Run First Next pre y tau own h K id args k Start Short Time Call.
   destruct (lt_dec (List.length pre) (List.length prefix)) as [Before|After].
@@ -260,25 +260,25 @@ Proof.
     + rewrite Eq,length_app in After. cbn [List.length] in After. lia.
 Qed.
 
-Lemma client_reads : forall i init a prefix x p events q,
+Lemma client_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p events q,
   runs (initial i init) prefix x -> on_client x p -> host_walk p events q ->
-  reads_from i init a (List.length prefix) ->
-  reads_from i init a (List.length prefix + List.length events).
+  calls_before allow i init a (List.length prefix) ->
+  calls_before allow i init a (List.length prefix + List.length events).
 Proof.
-  intros * Run Here Walk Seen. apply (advance_reads _ _ _ _ _ _ Run Seen).
+  intros * Run Here Walk Seen. apply (advance_calls allow _ _ _ _ _ _ Run Seen).
   intros * Start Short Call.
   destruct (to_next_call _ _ _ Walk _ _ _ _ Start Here Call) as (y1 & rest & Parts & _).
   rewrite Parts,length_app in Short. lia.
 Qed.
 
-Lemma member_reads : forall i init a prefix x p site fs out back tau own h K id args k,
+Lemma member_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p site fs out back tau own h K id args k,
   runs (initial i init) prefix x -> calling (snd x) = Some p ->
-  p = at_host i tau own h (Invoke id args k) K -> mutates (Invoke id args k) = false ->
+  p = at_host i tau own h (Invoke id args k) K -> allow id args k ->
   locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
-  reads_from i init a (List.length prefix) ->
-  reads_from i init a (List.length prefix + List.length fs).
+  calls_before allow i init a (List.length prefix) ->
+  calls_before allow i init a (List.length prefix + List.length fs).
 Proof.
-  intros * Run Here -> Reader Found Text Seen. apply (advance_reads _ _ _ _ _ _ Run Seen).
+  intros * Run Here -> Reader Found Text Seen. apply (advance_calls allow _ _ _ _ _ _ Run Seen).
   intros [|j rest] y rho held mem J n vs done Start Short Call.
   - assert (Same : y = x) by now inversion Start. rewrite Same,Here in Call.
     injection Call. intros. subst. exact Reader.
@@ -287,6 +287,110 @@ Proof.
     rewrite Found in At. injection At as <-.
     destruct (one_receipt _ _ _ Text eq_refl _ _ Body eq_refl) as [Eq _].
     rewrite Parts,length_app,Eq in Short. lia.
+Qed.
+
+Definition reads_from := calls_before (fun id args k => mutates (Invoke id args k) = false).
+
+Lemma advance_reads : forall i init a prefix x n,
+  runs (initial i init) prefix x -> reads_from i init a (List.length prefix) ->
+  (forall es y tau own h K id args k,
+    runs x es y -> List.length es < n ->
+    calling (snd y) = Some (at_host i tau own h (Invoke id args k) K) ->
+    mutates (Invoke id args k) = false) ->
+  reads_from i init a (List.length prefix + n).
+Proof. exact (advance_calls (fun id args k => mutates (Invoke id args k) = false)). Qed.
+
+Lemma client_reads : forall i init a prefix x p events q,
+  runs (initial i init) prefix x -> on_client x p -> host_walk p events q ->
+  reads_from i init a (List.length prefix) ->
+  reads_from i init a (List.length prefix + List.length events).
+Proof. exact (client_calls (fun id args k => mutates (Invoke id args k) = false)). Qed.
+
+Lemma member_reads : forall i init a prefix x p site fs out back tau own h K id args k,
+  runs (initial i init) prefix x -> calling (snd x) = Some p ->
+  p = at_host i tau own h (Invoke id args k) K -> mutates (Invoke id args k) = false ->
+  locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
+  reads_from i init a (List.length prefix) ->
+  reads_from i init a (List.length prefix + List.length fs).
+Proof. exact (member_calls (fun id args k => mutates (Invoke id args k) = false)). Qed.
+
+Definition reads_field (p : place) id args k : Prop :=
+  forall more, args = RLoc p :: more -> mutates (Invoke id args k) = false.
+
+Lemma reads_each_field : forall i init a n, reads_from i init a n ->
+  forall p, calls_before (reads_field p) i init a n.
+Proof.
+  intros * Reads p. intros pre x tau own h K id args k Start Len Old Call more Eq.
+  exact (Reads _ _ _ _ _ _ _ _ _ Start Len Old Call).
+Qed.
+
+(* During constraint generation only the expression's terms may be
+   updated. Compose the same call restriction across client code, table
+   reads, and writes whose receiver is an expression table. *)
+Definition through_calls i init (prefix later : list event)
+    (exception : positive -> list rv -> Prop) :=
+  forall (allow : positive -> list rv -> (rv -> command) -> Prop),
+    (forall id args k, mutates (Invoke id args k) = false -> allow id args k) ->
+    (forall id args k, exception id args -> allow id args k) ->
+    forall a, calls_before allow i init a (List.length prefix) ->
+      calls_before allow i init a (List.length later).
+
+Definition only_reads i init pre post := through_calls i init pre post (fun _ _ => False).
+Definition terms_receiver (_ : positive) args :=
+  exists d rest, args = RLoc (NativeCxxValue.member (at_cell d) F_terms) :: rest.
+Definition terms_only i init pre post := through_calls i init pre post terms_receiver.
+
+Lemma through_join : forall i init pre mid post allow,
+  through_calls i init pre mid allow -> through_calls i init mid post allow ->
+  through_calls i init pre post allow.
+Proof.
+  intros * First Next A Read Extra a Before.
+  exact (Next A Read Extra a (First A Read Extra a Before)).
+Qed.
+
+Lemma through_client : forall i init prefix x p events q allow,
+  runs (initial i init) prefix x -> on_client x p -> host_walk p events q ->
+  through_calls i init prefix (prefix ++ events) allow.
+Proof.
+  intros * Start Here Walk P _ _ a Before. rewrite length_app.
+  exact (client_calls P _ _ _ _ _ _ _ _ Start Here Walk Before).
+Qed.
+
+Lemma through_member : forall i init prefix x p site fs out back tau own h K id args k allow,
+  runs (initial i init) prefix x -> calling (snd x) = Some p ->
+  p = at_host i tau own h (Invoke id args k) K ->
+  (mutates (Invoke id args k) = false \/ allow id args) ->
+  locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
+  through_calls i init prefix (prefix ++ fs) allow.
+Proof.
+  intros * Start Here Eq How Found Text P Read Extra a Before. rewrite length_app.
+  refine (member_calls P _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Start Here Eq _ Found Text Before).
+  destruct How as [R|E];[exact (Read _ _ _ R)|exact (Extra _ _ _ E)].
+Qed.
+
+Lemma reads_preserved : forall i init pre post,
+  only_reads i init pre post -> forall a,
+  reads_from i init a (List.length pre) -> reads_from i init a (List.length post).
+Proof.
+  intros * Flow.
+  exact (Flow (fun id args k => mutates (Invoke id args k) = false)
+    (fun _ _ _ R => R) (fun _ _ _ bad => False_rect _ bad)).
+Qed.
+
+Lemma reads_terms_only : forall i init pre post,
+  only_reads i init pre post -> terms_only i init pre post.
+Proof. intros * Flow P Read _;exact (Flow P Read (fun _ _ _ bad => False_rect _ bad)). Qed.
+
+Lemma other_fields : forall i init pre post,
+  terms_only i init pre post -> forall a f, f <> F_terms ->
+  let p := NativeCxxValue.member (at_cell a) f in
+  calls_before (reads_field p) i init a (List.length pre) ->
+  calls_before (reads_field p) i init a (List.length post).
+Proof.
+  intros * Flow a f Away p. refine (Flow (reads_field p) _ _ a).
+  - intros id args k R more _. exact R.
+  - intros id args k (d & rest & ->) more Eq. unfold p,NativeCxxValue.member in Eq.
+    injection Eq. intros. congruence.
 Qed.
 
 Lemma reads_before_birth : forall i init n,

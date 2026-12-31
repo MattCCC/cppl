@@ -648,7 +648,7 @@ Proof.
     rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
   - destruct (first_body i init es z Ready Ow Fit Earlier Prior prefix entry e post tau own h K
       M c p g T_terms (V_index ix) (V_wide v) (enc_terms more) code ret rho held mem cmd J Cut Beg Tail Here End View Map I)
-      as [Done|(before & y & suffix & out & saved & Split & Before & Keep & Call & Live & Headers & Blocks)].
+      as [Done|(before & y & suffix & out & saved & _ & Split & Before & Keep & Call & Live & Headers & Blocks)].
     { now left. }
     right. exists before,y,suffix,out,saved.
     split;[exact Split|]. split;[exact Before|]. split;[exact Keep|].

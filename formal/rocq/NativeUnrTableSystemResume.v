@@ -82,9 +82,25 @@ Proof.
   exact (NativeCxxLogic.fetch_root _ _ _ _ Read (running_below _ _ _ _ _ _ _ _ Seen)).
 Qed.
 
-Lemma cache_after_reads : forall i init es z s a,
+Lemma cache_not_written : forall i init es z s a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  runs (initial i init) es z -> reads_from i init a (List.length es) ->
+  calls_before (reads_field (cache_field a)) i init a (List.length es) ->
+  fetch (memory s) (cache_field a) = Some (map_value T_values []) ->
+  ~ NativeUnrTableLastCache.cache_write i init es z s a.
+Proof.
+  intros * Ready Ow Fit Earlier Reads Empty.
+  intros (pre & r & v & e & t & w & post & q & rows & _ & _ & _ & _ & _ & Event & _ & Changed & _).
+  destruct Event as [(_ & Born)|(prefix & u & node & tau & own & h & K & addr & idx & k & site & fs &
+    returned & back & Short & Start & Call & _)].
+  - apply Changed. exact (eq_trans Empty (eq_sym Born)).
+  - pose proof (put_after_birth _ _ _ Ready Ow Fit Earlier prefix u node tau own h K a addr idx k
+      Start Short Call) as New.
+    pose proof (Reads _ _ _ _ _ _ _ _ _ Start Short New Call _ eq_refl) as Never. discriminate.
+Qed.
+
+Lemma cache_after_other_calls : forall i init es z s a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  runs (initial i init) es z -> calls_before (reads_field (cache_field a)) i init a (List.length es) ->
   declaration_path i init es z s a ->
   fetch (memory s) (cache_field a) = Some (map_value T_values []) ->
   cache_access i init (List.length es) (fst (fst z)) s a.
@@ -97,13 +113,18 @@ Proof.
   pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.
   left. left. right. right. exists es,z. split;[exact Full|]. split;[reflexivity|].
   split;[reflexivity|]. split;[exact Life|].
-  intros (pre & r & v & e & t & w & post & q & rows & _ & _ & _ & _ & _ & Event & _ & Changed & _).
-  destruct Event as [(_ & Born)|(prefix & u & node & tau & own & h & K & addr & idx & k & site & fs &
-    returned & back & Short & Start & Call & _)].
-  - apply Changed. exact (eq_trans Empty (eq_sym Born)).
-  - pose proof (put_after_birth _ _ _ Ready Ow Fit Earlier prefix u node tau own h K a addr idx k
-      Start Short Call) as New.
-    pose proof (Reads _ _ _ _ _ _ _ _ _ Start Short New Call) as Never. discriminate.
+  exact (cache_not_written _ _ _ _ _ _ Ready Ow Fit Earlier Reads Empty).
+Qed.
+
+Lemma cache_after_reads : forall i init es z s a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  runs (initial i init) es z -> reads_from i init a (List.length es) ->
+  declaration_path i init es z s a ->
+  fetch (memory s) (cache_field a) = Some (map_value T_values []) ->
+  cache_access i init (List.length es) (fst (fst z)) s a.
+Proof.
+  intros * Ready Ow Fit Earlier Full Reads.
+  exact (cache_after_other_calls _ _ _ _ _ _ Ready Ow Fit Earlier Full (reads_each_field _ _ _ _ Reads _)).
 Qed.
 
 Lemma fresh_cache : forall i init es z s a,

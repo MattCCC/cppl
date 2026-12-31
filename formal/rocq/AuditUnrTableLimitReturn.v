@@ -2,6 +2,7 @@ From CppL Require NativeUnrTableLimitReturn.
 Print Assumptions NativeUnrTableLimitReturn.upper_rows_framed
   NativeUnrTableLimitReturn.upper_rows
   NativeUnrTableLimitReturn.upper_constraint
+  NativeUnrTableLimitReturn.bound_forget_reads
   NativeUnrTableLimitReturn.bound_kept
   NativeUnrTableLimitReturn.upper_return_framed
   NativeUnrTableLimitReturn.kept_response_mono
@@ -15,7 +16,10 @@ Print Assumptions NativeUnrTableLimitReturn.upper_rows_framed
   NativeUnrTableLimitReturn.cleanup_course
   NativeUnrTableLimitReturn.no_storage_before_table
   NativeUnrTableLimitReturn.no_thrown_result
+  NativeUnrTableLimitReturn.clear_result_forget
+  NativeUnrTableLimitReturn.advance_result_at
   NativeUnrTableLimitReturn.advance_result
+  NativeUnrTableLimitReturn.advance_clear
   NativeUnrTableLimitReturn.negation_aborted
   NativeUnrTableLimitReturn.registered_return
   NativeUnrTableLimitReturn.resume_after_bound

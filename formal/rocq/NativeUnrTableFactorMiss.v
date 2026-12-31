@@ -602,6 +602,8 @@ Lemma indexed_write_return : forall i init n,
     fetch M (vars a) = Some (map_value T_variables (rows vt)) /\
     NativeUnrTableRegistrationFlow.recorded a addr vt (enc_typed w s t) ix M N /\
     (forall p ps, stored_terms (fst u) p ps -> stored_terms (fst (fst x)) p ps) /\
+    (forall p, p <> vars a -> calls_before (reads_field p) i init a (List.length pre) ->
+       calls_before (reads_field p) i init a (List.length (pre ++ fs))) /\
     match r with
     | Normal _ =>
         (rows vt = [] -> fetch N (vars a) = Some (map_value T_variables [(enc_typed w s t,V_index ix)])) /\
@@ -636,6 +638,12 @@ Proof.
   { exists pre,u,v,first,site,fs. exact (conj Lt (conj Run (conj eq_refl (conj Call (conj Found Text))))). }
   pose proof (returned_with _ (saved_change NativeUnrTableCacheTag.launched_cache)
     (fun R t => unchanged_space R t (NativeUnrTableProjection.slot t)) _ _ _ _ _ _ Ready Ow Fit Prior Earlier Origin Owned) as Frame.
+  assert (Fields : forall p, p <> vars a -> calls_before (reads_field p) i init a (List.length pre) ->
+      calls_before (reads_field p) i init a (List.length (pre ++ fs))).
+  { intros p Away Before. rewrite length_app.
+    refine (member_calls (reads_field p) i init a pre (u,v) first site fs out back sigma own h K 137
+      [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after) Run Call eq_refl _ Found Text Before).
+    intros tail Eq. exfalso. injection Eq as Same _. exact (Away (eq_sym Same)). }
   rewrite Located in Text.
   destruct (space (fst u)) as [D m] eqn:Heap.
   assert (Live : variable_link a M D m slot tag vt).
@@ -678,6 +686,9 @@ Proof.
     change (q <> slot). intros ->.
     pose proof (NativeUnrTableDonors.place_paths _ _ (slot_unique _ _ _ _ (directory_owned _ Owned) Addr Loc)) as Same.
     discriminate Same. }
+  split.
+  { intros p Away Seen. rewrite app_assoc,length_app.
+    exact (client_calls _ _ _ _ _ _ _ _ _ Before ltac:(rewrite Back;eexists;reflexivity) Ticks (Fields _ Away Seen)). }
   destruct r as [v'|err].
   - split.
     + intro Empty. specialize (Nonempty v' eq_refl).
@@ -783,7 +794,7 @@ Proof.
     ltac:(rewrite Cut,length_app;lia) Beg eq_refl Rem End At Key Read Typed Index Fits
     ltac:(intros;discriminate))
     as (tree & events & x & rest & out & rho & live & T & tick & answer &
-      Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & Done).
+      Split & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & _ & Done).
   assert (Whole : es = (pre ++ events) ++ rest) by now rewrite Cut,Split,app_assoc.
   pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
   destruct answer as [v|err];[|contradiction].

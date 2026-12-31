@@ -305,15 +305,16 @@ Proof.
              |eexists;eassumption].
 Qed.
 
-Lemma no_variable_receipt : forall i init n,
+Lemma no_field_receipt : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
-  forall a R v back, reads_from i init a n ->
-  ~ NativeUnrTableFieldFrame.member_saved i init n (vars a) R v back.
+  forall a f R v back,
+  calls_before (reads_field (NativeCxxValue.member (at_cell a) f)) i init a n ->
+  ~ NativeUnrTableFieldFrame.member_saved i init n (NativeCxxValue.member (at_cell a) f) R v back.
 Proof.
-  intros * Ready Ow Fit Earlier Prior a R v back No
+  intros * Ready Ow Fit Earlier Prior a f R v back No
     (pre & u & node & tau & own & h & K & id & args & k & site & fs & out &
      Lt & Run & Call & _ & _ & Mut & Target & _).
-  assert (Args : exists val tail, args = RLoc (vars a) :: val :: tail).
+  assert (Args : exists val tail, args = RLoc (NativeCxxValue.member (at_cell a) f) :: val :: tail).
   { destruct Target as [[_ [(j & q & vs & done & _ & Eq & _)|
         [(key & done & Eq)|(c & addr & idx & done & _ & Eq)]]]|(c & addr & idx & done & _ & Eq)];
       injection Eq as _ -> _;do 2 eexists;reflexivity. }
@@ -322,8 +323,8 @@ Proof.
      _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ Lt Run Call)
     as (pi & Past & View & _ & Link).
   destruct (receiver_read _ _ _ _ _ _ _ _ _ Link) as [obj Read].
-  assert (Seen : client_at i (at_host i tau own h (Invoke id (RLoc (vars a)::val::tail) k) K)
-      (tau,Running (Invoke id (RLoc (vars a)::val::tail) k) K (src own h))).
+  assert (Seen : client_at i (at_host i tau own h (Invoke id (RLoc (NativeCxxValue.member (at_cell a) f)::val::tail) k) K)
+      (tau,Running (Invoke id (RLoc (NativeCxxValue.member (at_cell a) f)::val::tail) k) K (src own h))).
   { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read (running_below _ _ _ _ _ _ _ _ Seen)) as Time.
   assert (Old : a < NativeUnrTableRouting.clock (u,node)).
@@ -332,11 +333,21 @@ Proof.
       (P.first _ _ _ Ow Fit)) as (pi1 & d & _ & Actual & _).
     destruct (called _ _ Call) as (b & old & p & rs & replies & -> & Table).
     unfold NativeUnrTableRouting.clock. rewrite <- (P.on_time _ _ _ Actual).
-    set (cmd := Invoke id (RLoc (vars a)::val::tail) k) in *.
+    set (cmd := Invoke id (RLoc (NativeCxxValue.member (at_cell a) f)::val::tail) k) in *.
     change (B.observes i p d /\ p = at_host i tau own h cmd K /\ rs = []) in Actual.
     destruct Actual as [Base [-> _]].
     rewrite (running_source i tau own h cmd K d Base). exact Time. }
-  specialize (No _ _ _ _ _ _ _ _ _ Run Lt Old Call). congruence.
+  specialize (No _ _ _ _ _ _ _ _ _ Run Lt Old Call _ eq_refl). congruence.
+Qed.
+
+Lemma no_variable_receipt : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall a R v back, reads_from i init a n ->
+  ~ NativeUnrTableFieldFrame.member_saved i init n (vars a) R v back.
+Proof.
+  intros * Ready Ow Fit Earlier Prior a R v back Reads.
+  exact (no_field_receipt _ _ _ Ready Ow Fit Earlier Prior a F_variables_ R v back
+    (reads_each_field _ _ _ _ Reads _)).
 Qed.
 Lemma variable_at_birth : forall i init es z a s,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -690,6 +701,8 @@ Lemma first_write_model : forall prefix_rows i init n,
     snd x = (A.outside false out back,0) /\ fst (fst x) = save (fst u) out /\
     client_at i back target /\ c <= f /\
     NativeUnrTableRegistrationFlow.recorded a addr Leaf (enc_typed w s t) 0 M N /\
+    (forall p, p <> vars a -> calls_before (reads_field p) i init a (List.length pre) ->
+       calls_before (reads_field p) i init a (List.length (pre ++ fs))) /\
     match r with
     | Normal _ => fetch N (vars a) = Some (map_value T_variables [(enc_typed w s t,V_index 0)]) /\
         (forall ds limits G budget,
@@ -704,14 +717,14 @@ Proof.
     K a addr idx 0 M c w s t fields after Len Run Call Path End At Good Builder Key Index
     ltac:(unfold fits_index;cbn;lia) Plain)
     as (vt & fs & x & post & out & tau & saved & N & f & r &
-      Cut & Head & Tail & Back & Same & Client & Le & Vars & Change & _ & Result).
+      Cut & Head & Tail & Back & Same & Client & Le & Vars & Change & _ & Preserved & Result).
   rewrite Empty in Vars. injection Vars as Rows.
   assert (IsLeaf : vt = Leaf).
   { destruct vt;[reflexivity|]. cbn [rows] in Rows. destruct (rows vt1);discriminate. }
   subst vt. exists fs,x,post,out,tau,saved,N,f,r.
   refine (conj Cut (conj Head (conj Tail (conj Back (conj Same
     (conj Client (conj Le (conj Change _)))))))).
-  destruct r;[|exact Result]. split;[exact (proj1 Result eq_refl)|].
+  split;[exact Preserved|]. destruct r;[|exact Result]. split;[exact (proj1 Result eq_refl)|].
   intros * Model Low. exact (proj2 Result _ _ _ _ (NativeUnrTableFreshTerms.constraints_only prefix_rows) Model eq_refl eq_refl Low).
 Qed.
 
@@ -745,7 +758,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Empty Plain.
   destruct (first_write_model [] i init n Ready Ow Fit Earlier Prior pre u v e es z dest sigma own h
     K a addr idx M c w s t fields after Len Run Call Path End At Good Builder Key Index Empty Plain)
-    as (fs & x & post & out & tau & saved & N & f & r & Cut & Head & Tail & Back & Same & Client & Le & Change & Result).
+    as (fs & x & post & out & tau & saved & N & f & r & Cut & Head & Tail & Back & Same & Client & Le & Change & _ & Result).
   exists fs,x,post,out,tau,saved,N,f,r.
   refine (conj Cut (conj Head (conj Tail (conj Back (conj Same
     (conj Client (conj Le (conj Change _)))))))).
@@ -835,8 +848,11 @@ Proof.
            (coefficient_immediate a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
              ty q variable_kind None body cont (index_exit Return n) (at_cell loc))) as Written.
          destruct Written as (fs & y & post & out1 & tau1 & saved & T & d & answer &
-           Back & Steps & Post & ReturnAt & Save & EndAt & Time & Update & Changed).
+           Back & Steps & Post & ReturnAt & Save & EndAt & Time & Update & Preserved & Changed).
          destruct answer as [v|err];[|contradiction].
+         assert (Clear : clear_fields i init a ((prefix ++ trail) ++ fs)).
+         { intros field _ Diff. apply Preserved;[|exact (reads_each_field _ _ _ _ Read _)].
+           unfold vars,NativeCxxValue.member. intro Distinct. injection Distinct. congruence. }
          set (next := with_bound a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
            ty q variable_kind None body cont (index_exit Return n) (at_cell loc) d).
          assert (Next : row_origin i init (List.length es) (fst r) cmd s \/
@@ -856,7 +872,7 @@ Proof.
              (routed_join _ _ _ _ _ Reach Steps) ReturnAt Post EndAt ltac:(lia) ltac:(lia)
              (kept_index _ _ _ _ _ w sign key fields (S loc) Update
                (running_below _ _ _ _ _ _ _ _ Live) Builder Get Index Low ltac:(lia))
-             (NativeCxxLogic.below_later _ _ _ Below Time) Build Ty Width Eq End) as [Done|[Pending|Single]].
+             (NativeCxxLogic.below_later _ _ _ Below Time) Build Ty Width Eq End Clear) as [Done|[Pending|Single]].
            - now left.
            - right. now left.
            - destruct (registered_return i init es z a (S c) tau1 held F next T d w ty tau own h cmd K
@@ -1003,6 +1019,59 @@ From CppL Require NativeUnrTablePathOutcome
 From CppL Require Import NativeUnrTablePathProduct NativeUnrTablePathConvertScope NativeUnrTablePathBound.
 
 
+Definition read_result start i init es z tau own ret K st answer :=
+  exists pre, only_reads i init start pre /\ result_at pre i init es z tau own ret K st answer.
+
+Lemma read_forget : forall start i init es z tau own ret K st answer,
+  read_result start i init es z tau own ret K st answer ->
+  past_result i init es z tau own ret K st answer.
+Proof. intros * (pre & _ & Run). now exists pre. Qed.
+
+Lemma read_clear : forall start i init es z a tau own ret K st answer,
+  clear_fields i init a start -> read_result start i init es z tau own ret K st answer ->
+  clear_result i init es z a tau own ret K st answer.
+Proof.
+  intros * Before (pre & Flow & Run). exists pre.
+  exact (conj (clear_through_reads _ _ _ _ _ Before Flow) Run).
+Qed.
+
+Lemma read_join : forall start pre i init es z tau own ret K st answer,
+  only_reads i init start pre -> read_result pre i init es z tau own ret K st answer ->
+  read_result start i init es z tau own ret K st answer.
+Proof.
+  intros * Before (next & Flow & Run). exists next.
+  exact (conj (through_join _ _ _ _ _ _ Before Flow) Run).
+Qed.
+
+Lemma read_advance : forall start i init es z tau own k K M d prior ret J u result cost dest,
+  calling (snd z) = Some dest ->
+  read_result start i init es z tau own k K (State M d) prior ->
+  passage (actual i) cost (ends k K (State M d) prior) (ends ret J u result) ->
+  read_result start i init es z tau own ret J u result.
+Proof.
+  intros * End (pre & Flow & Run) Text.
+  exact (read_join _ _ _ _ _ _ _ _ _ _ _ _ Flow
+    (advance_result_at pre i init es z tau own k K M d prior ret J u result cost dest End Run Text)).
+Qed.
+
+Lemma client_walk_from : forall anchor i init es z tau own c K st d J next dest,
+  calling (snd z) = Some dest ->
+  result_at anchor i init es z tau own (fun _ => c) K st (Normal (RVal VUnit)) ->
+  (forall held, client_at i (at_host i tau own held c K) (tau,Running c K st) ->
+    exists events saved, host_walk (at_host i tau own held c K) events (at_host i tau own saved d J) /\
+      client_at i (at_host i tau own saved d J) (tau,Running d J next)) ->
+  read_result anchor i init es z tau own (fun _ => d) J next (Normal (RVal VUnit)).
+Proof.
+  intros * End ([data point] & post & out & held & Cut & Beg & Tail & Here & At) Step.
+  cbn [snd] in Here. subst point.
+  destruct (Step held At) as (events & saved & Walk & Seen).
+  destruct (client_prefix _ _ _ Walk data out post z dest Tail End) as (final & suffix & Parts & Steps & Rest).
+  exists (anchor ++ events). split;[exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk)|].
+  eexists _,suffix,out,saved.
+  split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Steps)|].
+  exact (conj Rest (conj eq_refl Seen)).
+Qed.
+
 Lemma client_walk_in_run : forall i init es z tau own c K st d J next dest,
   calling (snd z) = Some dest ->
   past_result i init es z tau own (fun _ => c) K st (Normal (RVal VUnit)) ->
@@ -1011,13 +1080,9 @@ Lemma client_walk_in_run : forall i init es z tau own c K st d J next dest,
       client_at i (at_host i tau own saved d J) (tau,Running d J next)) ->
   past_result i init es z tau own (fun _ => d) J next (Normal (RVal VUnit)).
 Proof.
-  intros * End (pre & [data point] & post & out & held & Cut & Beg & Tail & Here & At) Step.
-  cbn [snd] in Here. subst point.
-  destruct (Step held At) as (events & saved & Walk & Seen).
-  destruct (client_prefix _ _ _ Walk data out post z dest Tail End) as (final & suffix & Parts & Steps & Rest).
-  eexists (pre ++ events),_,suffix,out,saved.
-  split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Steps)|].
-  exact (conj Rest (conj eq_refl Seen)).
+  intros * End [pre Run] Step.
+  exact (read_forget _ _ _ _ _ _ _ _ _ _ _
+    (client_walk_from pre _ _ _ _ _ _ _ _ _ _ _ _ _ End Run Step)).
 Qed.
 
 Lemma paired_in_run : forall i init es z tau own c K st d J next dest,
@@ -1028,6 +1093,19 @@ Lemma paired_in_run : forall i init es z tau own c K st d J next dest,
 Proof.
   intros * End Past Step.
   refine (client_walk_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ End Past _).
+  intros held At. destruct (Step i tau own held At) as (events & saved & _ & Walk & _ & Seen).
+  exists events,saved. exact (conj Walk Seen).
+Qed.
+
+Lemma paired_after : forall anchor i init es z tau own c K st d J next dest,
+  calling (snd z) = Some dest ->
+  read_result anchor i init es z tau own (fun _ => c) K st (Normal (RVal VUnit)) ->
+  paired c K st d J next ->
+  read_result anchor i init es z tau own (fun _ => d) J next (Normal (RVal VUnit)).
+Proof.
+  intros * End (pre & Flow & Past) Step.
+  refine (read_join _ _ _ _ _ _ _ _ _ _ _ _ Flow _).
+  refine (client_walk_from pre _ _ _ _ _ _ _ _ _ _ _ _ _ End Past _).
   intros held At. destruct (Step i tau own held At) as (events & saved & _ & Walk & _ & Seen).
   exists events,saved. exact (conj Walk Seen).
 Qed.
@@ -1056,28 +1134,28 @@ Proof.
   - eapply NativeCxxLogic.fetch_member;[exact Read|reflexivity].
 Qed.
 
-Definition conversion_open i init es z tau own a ix p k K M n w s x ds limits G r St :=
+Definition conversion_open anchor i init es z tau own a ix p k K M n w s x ds limits G r St :=
   exists N rest,
     let st := conversion_frame a N n ix (S r) in
     kernel_function 448 = Some (conversion_method type_of_call rest) /\
     took_level a M (S r) N /\
     NativeKernelLinear.builder_at (memory st) a ds limits G r St /\
     fetch (memory st) p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) /\
-    past_result i init es z tau own (fun _ => conversion_code a n p rest)
+    read_result anchor i init es z tau own (fun _ => conversion_code a n p rest)
       (conversion_stack n k K) st (Normal (RVal VUnit)).
 
-Lemma conversion_in_run : forall i init es z tau own a ix p k K M n w s x ds limits G r St dest,
+Lemma conversion_in_run : forall anchor i init es z tau own a ix p k K M n w s x ds limits G r St dest,
   calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) ->
   root p <> a -> fits_index ix ->
-  past_result i init es z tau own (fun _ => convert_entry a ix p k) K (State M n) (Normal (RVal VUnit)) ->
-  conversion_open i init es z tau own a ix p k K M n w s x ds limits G r St.
+  read_result anchor i init es z tau own (fun _ => convert_entry a ix p k) K (State M n) (Normal (RVal VUnit)) ->
+  conversion_open anchor i init es z tau own a ix p k K M n w s x ds limits G r St.
 Proof.
   intros * End Model Prim Apart Fit Past.
   destruct (nested_debit _ _ _ _ _ _ _ Model) as (Read & Small & N & Put).
   assert (Below : NativeCxxLogic.below n M).
-  { destruct Past as (pre & y & post & out & held & _ & _ & _ & _ & At).
+  { destruct Past as (pre & _ & y & post & out & held & _ & _ & _ & _ & At).
     exact (running_below _ _ _ _ _ _ _ _ At). }
   assert (Early : a < n) by exact (NativeCxxLogic.fetch_root _ _ _ _ Read Below).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Prim Below) as Before.
@@ -1092,30 +1170,30 @@ Proof.
   { unfold conversion_frame,frame_at. cbn [born memory next].
     rewrite !NativeCxxLogic.fetch_there by lia.
     unfold fetch. now rewrite (NativeUnrBufferEvidence.assign_spares _ _ _ _ _ _ Put Apart). }
-  exact (paired_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ End Past Paired).
+  exact (paired_after anchor _ _ _ _ _ _ _ _ _ _ _ _ _ End Past Paired).
 Qed.
 
-Definition division_open i init es z tau own a p k K M n op w s x y ds limits G r St :=
+Definition division_open anchor i init es z tau own a p k K M n op w s x y ds limits G r St :=
   exists N yes no rest,
     let st := frame_at a N n true in
     kernel_function 449 = Some (division_method (guard_stmt yes no rest)) /\
     took_level a M (S r) N /\
     NativeKernelLinear.builder_at (memory st) a ds limits G r St /\
     fetch (memory st) p = Some (NativeKernelLinear.enc_prim op w s [x;y]) /\
-    past_result i init es z tau own (fun _ => live_guard a p n yes no rest)
+    read_result anchor i init es z tau own (fun _ => live_guard a p n yes no rest)
       (division_stack n k K) st (Normal (RVal VUnit)).
 
-Lemma division_in_run : forall i init es z tau own a p k K M n op w s x y ds limits G r St dest,
+Lemma division_in_run : forall anchor i init es z tau own a p k K M n op w s x y ds limits G r St dest,
   calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   fetch M p = Some (NativeKernelLinear.enc_prim op w s [x;y]) ->
-  past_result i init es z tau own (fun _ => division_entry a p k) K (State M n) (Normal (RVal VUnit)) ->
-  division_open i init es z tau own a p k K M n op w s x y ds limits G r St.
+  read_result anchor i init es z tau own (fun _ => division_entry a p k) K (State M n) (Normal (RVal VUnit)) ->
+  division_open anchor i init es z tau own a p k K M n op w s x y ds limits G r St.
 Proof.
   intros * End Model Prim Past.
   destruct (nested_debit _ _ _ _ _ _ _ Model) as (Read & Small & N & Put).
   assert (Below : NativeCxxLogic.below n M).
-  { destruct Past as (pre & z0 & post & out & held & _ & _ & _ & _ & At).
+  { destruct Past as (pre & _ & z0 & post & out & held & _ & _ & _ & _ & At).
     exact (running_below _ _ _ _ _ _ _ _ At). }
   assert (Early : a < n) by exact (NativeCxxLogic.fetch_root _ _ _ _ Read Below).
   destruct division_method_site as (yes & no & rest & Decl).
@@ -1129,10 +1207,10 @@ Proof.
     rewrite NativeCxxLogic.fetch_there by
       (pose proof (NativeCxxLogic.fetch_root _ _ _ _ Prim Below);lia).
     exact (level_primitive _ _ _ _ _ _ _ _ _ _ Read Put Prim). }
-  exact (paired_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ End Past Paired).
+  exact (paired_after anchor _ _ _ _ _ _ _ _ _ _ _ _ _ End Past Paired).
 Qed.
 
-Definition nested_entry i init es z tau own K M d a ix index key frame t ty q b single
+Definition nested_entry anchor i init es z tau own K M d a ix index key frame t ty q b single
     kind cur test ok bad result yes no cont ret w s parts ds limits G r St :=
   exists cl,
     let term := at_cell b in
@@ -1145,11 +1223,25 @@ Definition nested_entry i init es z tau own K M d a ix index key frame t ty q b 
     | Direct => False
     | Convert x =>
         let k := define_after false a index key frame t ty q term single kind cur test ok bad cont ret d in
-        conversion_open i init es z tau own a ix p k J H (S (conversion_clock d)) w s x ds limits G r St
+        conversion_open anchor i init es z tau own a ix p k J H (S (conversion_clock d)) w s x ds limits G r St
     | Divide op x y =>
         let k := define_after true a index key frame t ty q term single kind cur result yes no cont ret d in
-        division_open i init es z tau own a p k J H (selector_clock d op) op w s x y ds limits G r St
+        division_open anchor i init es z tau own a p k J H (selector_clock d op) op w s x y ds limits G r St
     end.
+
+Lemma factors_from : forall anchor i init es z tau own q c K st d J next dest,
+  calling (snd z) = Some dest -> NativeUnrBufferHost.whole own q = false ->
+  result_at anchor i init es z tau own (fun _ => c) K st (Normal (RVal VUnit)) ->
+  crosses_factors q c K st d J next ->
+  read_result anchor i init es z tau own (fun _ => d) J next (Normal (RVal VUnit)).
+Proof.
+  intros * End Clean Past Cross.
+  refine (client_walk_from anchor _ _ _ _ _ _ _ _ _ _ _ _ _ End Past _).
+  intros held At. destruct (read_factors _ _ _ _ _ _ _ Cross i tau own held At)
+    as (events & saved & _ & Seen & _ & Walk & _).
+  unfold NativeUnrTableRegistrationClient.physical in Walk. rewrite Clean in Walk.
+  exists events,saved. exact (conj Walk Seen).
+Qed.
 
 Lemma factors_in_run : forall i init es z tau own q c K st d J next dest,
   calling (snd z) = Some dest -> NativeUnrBufferHost.whole own q = false ->
@@ -1157,15 +1249,12 @@ Lemma factors_in_run : forall i init es z tau own q c K st d J next dest,
   crosses_factors q c K st d J next ->
   past_result i init es z tau own (fun _ => d) J next (Normal (RVal VUnit)).
 Proof.
-  intros * End Clean Past Cross.
-  refine (client_walk_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ End Past _).
-  intros held At. destruct (read_factors _ _ _ _ _ _ _ Cross i tau own held At)
-    as (events & saved & _ & Seen & _ & Walk & _).
-  unfold NativeUnrTableRegistrationClient.physical in Walk. rewrite Clean in Walk.
-  exists events,saved. exact (conj Walk Seen).
+  intros * End Clean [pre Run] Cross.
+  exact (read_forget _ _ _ _ _ _ _ _ _ _ _
+    (factors_from pre _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Clean Run Cross)).
 Qed.
 
-Lemma nested_at : forall i init es z tau own K M d a ix index key frame t ty q b single
+Lemma nested_at : forall anchor i init es z tau own K M d a ix index key frame t ty q b single
     kind cur test ok bad result yes no cont ret w s parts ds limits G r St dest,
   let c := select_code a index key frame t ty q (at_cell b) single kind cur
     (conversion_branch test ok bad) result yes no cont ret in
@@ -1175,13 +1264,13 @@ Lemma nested_at : forall i init es z tau own K M d a ix index key frame t ty q b
   fetch M q = Some (factor_vector parts) ->
   fetch M index = Some (V_index ix) -> fits_index ix -> fetch M ty = Some (type_value w s) ->
   branch w s parts <> Direct ->
-  past_result i init es z tau own (fun _ => c) K (State M d) (Normal (accepted VUnit)) ->
-  nested_entry i init es z tau own K M d a ix index key frame t ty q b single
+  result_at anchor i init es z tau own (fun _ => c) K (State M d) (Normal (accepted VUnit)) ->
+  nested_entry anchor i init es z tau own K M d a ix index key frame t ty q b single
     kind cur test ok bad result yes no cont ret w s parts ds limits G r St.
 Proof.
   intros * End Proper Model Term Facts Index Fit TypeAt Nested Past.
   assert (Below : NativeCxxLogic.below d M).
-  { destruct Past as (pre & z0 & post & out & held & _ & _ & _ & _ & At).
+  { destruct Past as (z0 & post & out & held & _ & _ & _ & _ & At).
     exact (running_below _ _ _ _ _ _ _ _ At). }
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Build].
   destruct (lookup b M) as [cl|] eqn:Look.
@@ -1196,20 +1285,20 @@ Proof.
     destruct (conversion_crosses_exact a index key frame t ty q (at_cell b) single kind cur
       test ok bad result yes no cont ret M d K cl w s x (enc_of_term (Syntax.Prim Syntax.OConvert w s [x]))
       fields ix Look Term Facts TypeAt Index Fit Build Below) as (order & Cross & Last).
-    pose proof (factors_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Proper Past Cross) as Pick.
-    refine (conversion_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ dest End New Prim Apart Fit _).
-    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Pick _). exact (Last (actual i)).
+    pose proof (factors_from anchor _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Proper Past Cross) as Pick.
+    refine (conversion_in_run anchor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ dest End New Prim Apart Fit _).
+    refine (read_advance anchor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Pick _). exact (Last (actual i)).
   - pose proof (NativeUnrTablePathOutcome.pointed_builder M d a b cl ds limits G (S r) St op w s [x;y]
       Below Model Term Look) as (New & Apart & Prim).
     split;[exact Apart|]. split;[exact New|].
     pose proof (selection_crosses_exact a index key frame t ty q (at_cell b) single kind cur
       (conversion_branch test ok bad) result yes no cont ret M d K cl op w s x y (enc_of_term (Syntax.Prim op w s [x;y]))
       fields Look Term Facts TypeAt Build Below Ops) as Cross.
-    exact (division_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End New Prim
-      (factors_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Proper Past Cross)).
+    exact (division_in_run anchor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End New Prim
+      (factors_from anchor _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Proper Past Cross)).
 Qed.
 
-Lemma nested_in_run : forall i init es z tau own K M d a ix index key frame t ty q b single
+Lemma nested_in_run : forall anchor i init es z tau own K M d a ix index key frame t ty q b single
     kind cur test ok bad result yes no cont ret w s parts ds limits G r St dest,
   let c := select_code a index key frame t ty q (at_cell b) single kind cur
     (conversion_branch test ok bad) result yes no cont ret in
@@ -1219,12 +1308,12 @@ Lemma nested_in_run : forall i init es z tau own K M d a ix index key frame t ty
   fetch M q = Some (factor_vector parts) ->
   fetch M index = Some (V_index ix) -> fits_index ix -> fetch M ty = Some (type_value w s) ->
   branch w s parts <> Direct ->
-  past_result i init es z tau own (fun _ => c) K (State M d) (Normal (accepted VUnit)) ->
-  nested_entry i init es z tau own K M d a ix index key frame t ty q b single
+  result_at anchor i init es z tau own (fun _ => c) K (State M d) (Normal (accepted VUnit)) ->
+  nested_entry anchor i init es z tau own K M d a ix index key frame t ty q b single
     kind cur test ok bad result yes no cont ret w s parts ds limits G r St.
 Proof.
   intros * End Proper.
-  exact (nested_at i init es z tau own K M d a ix index key frame t ty q b single kind cur
+  exact (nested_at anchor i init es z tau own K M d a ix index key frame t ty q b single kind cur
     test ok bad result yes no cont ret w s parts ds limits G r St dest End (factor_field own q Proper)).
 Qed.
 
@@ -1237,10 +1326,10 @@ Lemma type_in_run : forall i init es z a tau own K M d n p rest w s x ds limits 
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M p = Some (NativeKernelLinear.enc_prim Syntax.OConvert w s [x]) -> NativeKernelTrees.term_fits x ->
   In (S (S n)) (NativeUnrBufferStack.automatics K) ->
-  past_result i init es z tau own (fun _ => conversion_code a n p rest) K (State M d) (Normal (RVal VUnit)) ->
+  clear_result i init es z a tau own (fun _ => conversion_code a n p rest) K (State M d) (Normal (RVal VUnit)) ->
   exists call picks f answer,
     source_callback a n p rest call /\ d < f /\
-    past_result i init es z picks own call K (State M f) answer /\
+    clear_result i init es z a picks own call K (State M f) answer /\
     match answer with
     | Normal v => type_reply ds G x v
     | Thrown e => NativeCxxLogic.only_allocation e
@@ -1251,8 +1340,8 @@ Proof.
     as (call & pc & q & addr & pl & arg & Text & Callback & Ctx & Loc & Operand & Limits).
   set (args := convert_inputs pc q addr (List.length G) arg pl).
   set (cmd := Invoke type_of_call args call).
-  destruct (advance_result i init es z tau own _ K M d _ (fun _ => cmd) K (State M (S d)) (Normal (RVal VUnit))
-    [] dest End Past Text) as (pre & [data point] & post & out & held & Cut & Beg & Tail & Here & At).
+  destruct (advance_clear i init es z a tau own _ K M d _ (fun _ => cmd) K (State M (S d)) (Normal (RVal VUnit))
+    [] dest End Past Text) as (pre & Clear & [data point] & post & out & held & Cut & Beg & Tail & Here & At).
   cbn [snd] in Here. subst point.
   set (origin := (tau,Running cmd K (State M (S d)))).
   set (plan := turn (actual i)).
@@ -1266,7 +1355,10 @@ Proof.
     as (final & suffix & Parts & Steps & Rest).
   exists call,picks,f,answer.
   split;[exact Callback|]. split;[exact Later|]. split.
-  - eexists (pre ++ events),_,suffix,out,saved.
+  - exists (pre ++ events). split.
+    { exact (clear_through_reads _ _ _ _ _ Clear (through_client _ _ _ _ _ _ _ _ Beg
+        (ex_intro _ out eq_refl) (Moves Ow Fit eq_refl))). }
+    eexists _,suffix,out,saved.
     split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Steps)|].
     exact (conj Rest (conj eq_refl Seen)).
   - destruct answer;[exact Typed|exact (proj1 Typed)].
@@ -1294,40 +1386,42 @@ Definition loaded_operand_with
     progress picks operand (at_cell (S f)) ret (reading_stack f stack) st.
 
 Definition loaded_operand i init es z own a :=
-  loaded_operand_with (value_started i init es z own a) a.
+  loaded_operand_with (fun tau term ty ret K st =>
+    clear_result i init es z a tau own (fun _ => builder_value a term ty ret) K st (Normal (RVal VUnit))) a.
 
 Definition failed_definition i init es z own k K M :=
   exists picks f result,
     ((exists err, result = Normal (rejected err) /\ NativeKernelInterface.core_error err) \/ exists e, result = Thrown e) /\
     past_result i init es z picks own k K (State M f) result.
 
-Lemma operand_in_run : forall i init es z tau own a ix p k K M n w s x ds limits G r St dest,
+Lemma operand_in_run : forall anchor i init es z tau own a ix p k K M n w s x ds limits G r St dest,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   a < n -> root p <> a -> NativeKernelTrees.term_fits x ->
-  conversion_open i init es z tau own a ix p k K M n w s x ds limits G r St ->
+  clear_fields i init a anchor ->
+  conversion_open anchor i init es z tau own a ix p k K M n w s x ds limits G r St ->
   failed_definition i init es z own k K M \/
   loaded_operand i init es z own a ix p k K M n w s x ds limits G r St.
 Proof.
-  intros * Ow Fit End Model Low Apart Good (N & rest & Decl & Take & Built & Field & Open).
+  intros * Ow Fit End Model Low Apart Good Clear (N & rest & Decl & Take & Built & Field & Open).
   destruct (operand_site _ Decl) as [tail ->].
   set (frame := conversion_frame a N n ix (S r)) in *.
   set (stack := conversion_stack n k K) in *.
   set (L := memory frame) in *.
   destruct (type_in_run i init es z a tau own stack L (next frame) n p (inspect_source tail) w s x
-    ds limits G r St dest Ow Fit End Built Field Good (or_introl eq_refl) Open)
+    ds limits G r St dest Ow Fit End Built Field Good (or_introl eq_refl) (read_clear _ _ _ _ _ _ _ _ _ _ _ _ Clear Open))
     as (call & picks & f & answer & Callback & Later & At & Typed).
   destruct (conversion_type_cases (actual i) a n p tail f L stack ds G x call answer Callback
     ltac:(destruct answer;[exact Typed|exact I]))
     as [(costs & tick & result & Text & Kind)|(fw & fs & -> & Valid & TypeOf)].
   - left. exists picks,tick,result. split;[exact Kind|].
-    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (costs ++ []) _ End At _).
+    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (costs ++ []) _ End (clear_result_forget _ _ _ _ _ _ _ _ _ _ _ At) _).
     exact (passage_join _ _ _ _ [] _ Text (conversion_return _ _ _ _ _ _ _ _ _ _ _ Low
       (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Take))
       (undo_level _ _ _ _ _ _ _ _ Model Take))).
   - right.
     assert (Below : NativeCxxLogic.below f L).
-    { destruct At as (pre & z0 & post & out & held & _ & _ & _ & _ & Seen).
+    { destruct At as (pre & _ & z0 & post & out & held & _ & _ & _ & _ & Seen).
       exact (running_below _ _ _ _ _ _ _ _ Seen). }
     destruct (integer_inputs (actual i) a n p tail f L stack fw fs w s x ds limits G r St call
       Callback Built Field Below) as (Earlier & Older & Builder & Here & cl & ret & Next & Text & Input & Ty).
@@ -1336,7 +1430,7 @@ Proof.
     split;[exact Good|]. split;[exact Valid|]. split;[exact TypeOf|].
     split;[exact Builder|]. split;[exact Here|]. split;[exact Input|]. split;[exact Apart|].
     split;[exact Ty|]. split;[exact Earlier|].
-    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End At _). exact Text.
+    refine (advance_clear _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End At _). exact Text.
 Qed.
 
 Lemma failed_index : forall i init es z a own k K r base ty w s parts q n f idx b sf x y t cell R d ptr nested dest,
@@ -1433,13 +1527,15 @@ Lemma argument_in_run : forall i init es z pre data out post first dest tau own 
   host_walk first before chosen ->
   argument_endpoint i chosen start tau own qs area tag tree dt g key k K M n res ->
   map_at T_divisions (rows tree) g (State M n) (receiver area) /\
-  past_result i init es z tau own (fun _ => c) K (State M n) res.
+  read_result pre i init es z tau own (fun _ => c) K (State M n) res.
 Proof.
   intros * Cut Beg Tail End Start (events & saved & _ & Walk & _ & Seen & _ & Map & _).
   split;[exact Map|].
   destruct (client_prefix _ _ _ (walks_together _ _ _ Start _ _ Walk) data out post z dest Tail End)
     as (final & suffix & Parts & Steps & Rest).
-  eexists (pre ++ (before ++ events)),_,suffix,out,saved.
+  exists (pre ++ (before ++ events)). split.
+  { exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) (walks_together _ _ _ Start _ _ Walk)). }
+  eexists _,suffix,out,saved.
   split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Steps)|].
   exact (conj Rest (conj eq_refl Seen)).
 Qed.
@@ -1471,7 +1567,7 @@ Proof.
   exact (False_rect _ (NativeKernelLinearValues.key_lt_irrefl _ (Forall_inv Later))).
 Qed.
 
-Definition division_request_for keys i init es z tau own a p k K M n w s x y ds limits G r St :=
+Definition division_request_for keys anchor i init es z tau own a p k K M n w s x y ds limits G r St :=
   exists N yes no rest,
     let st := frame_at a N n true in
     let j := next st in
@@ -1487,10 +1583,10 @@ Definition division_request_for keys i init es z tau own a p k K M n w s x y ds 
     serve (actual i) (key_clock j) 0 (quotient_copy w s x y) = None /\
     NativeKernelLinearValues.key_fits (quotient_key w s x y) /\
     fetch H loc = Some (map_value T_divisions (map division_row keys)) /\
-    past_result i init es z tau own (fun _ => c) F (State H (S (key_clock j))) (Normal (RVal VUnit)).
+    read_result anchor i init es z tau own (fun _ => c) F (State H (S (key_clock j))) (Normal (RVal VUnit)).
 Definition division_request := division_request_for [].
 
-Lemma quotient_for : forall keys i init es z tau own a p k K M n op w s x y ds limits G r St dest,
+Lemma quotient_for : forall keys anchor i init es z tau own a p k K M n op w s x y ds limits G r St dest,
   calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   a < n ->
@@ -1500,13 +1596,13 @@ Lemma quotient_for : forall keys i init es z tau own a p k K M n op w s x y ds l
        (Site (NativeUnrTableBuilder.divisions_field a) slot (State L j) B 0 0) held tag tree keys g) ->
   Syntax.int_ty_ok w s = true ->
   NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
-  division_open i init es z tau own a p k K M n op w s x y ds limits G r St ->
+  division_open anchor i init es z tau own a p k K M n op w s x y ds limits G r St ->
   (exists tau' f err, NativeCxxLogic.only_allocation err /\
     past_result i init es z tau' own k K (State M f) (Thrown err)) \/
-  division_request_for keys i init es z tau own a p k K M n w s x y ds limits G r St.
+  division_request_for keys anchor i init es z tau own a p k K M n w s x y ds limits G r St.
 Proof.
   intros * End Model Early Table Width X Y
-    (N & yes & no & rest & Decl & Put & Built & Prim & pre & [data point] & post & out & held &
+    (N & yes & no & rest & Decl & Put & Built & Prim & pre & Flow & [data point] & post & out & held &
      Cut & Beg & Tail & Here & At).
   cbn [snd] in Here. subst point.
   set (st := frame_at a N n true) in *.
@@ -1524,50 +1620,50 @@ Proof.
   - destruct (argument_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       Cut Beg Tail End Start Args) as [_ Past].
     left. exists tau,(S (S j)),err. split;[exact (serve_kind _ _ _ _ _ One)|].
-    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Past _).
+    refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End (read_forget _ _ _ _ _ _ _ _ _ _ _ Past) _).
     exact (release_raised _ _ _ _ _ _ _ _ _ _ Early Level Raise).
   - destruct (argument_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       Cut Beg Tail End Start Args) as [Map Past].
     unfold granted in Past.
     destruct (serve (actual i) (key_clock j) 0 (quotient_copy w s x y)) as [err|] eqn:Two.
     + left. exists tau,(S (key_clock j)),err. split;[exact (serve_kind _ _ _ _ _ Two)|].
-      refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Past _).
+      refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End (read_forget _ _ _ _ _ _ _ _ _ _ _ Past) _).
       apply pass_drop. exact (release_raised _ _ _ _ _ _ _ _ _ _ Early Level Raise).
     + right. exists N,yes,no,rest.
       split;[exact Decl|]. split;[exact Put|]. split;[exact Built|].
       split;[exact One|]. split;[exact Two|]. split;[exact Valid|].
-      rewrite <- Rows. exact (conj (map_fetch _ _ _ _ _ Map) Past).
+      rewrite <- Rows. exact (conj (map_fetch _ _ _ _ _ Map) (read_join _ _ _ _ _ _ _ _ _ _ _ _ Flow Past)).
 Qed.
 
-Lemma quotient_in_run : forall i init es z tau own a p k K M n op w s x y ds limits G r St dest,
+Lemma quotient_in_run : forall anchor i init es z tau own a p k K M n op w s x y ds limits G r St dest,
   first_builder_call i init es z a -> calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   a < n -> Linear.sdivs St = [] -> Syntax.int_ty_ok w s = true ->
   NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
-  division_open i init es z tau own a p k K M n op w s x y ds limits G r St ->
+  division_open anchor i init es z tau own a p k K M n op w s x y ds limits G r St ->
   (exists tau' f err, NativeCxxLogic.only_allocation err /\
     past_result i init es z tau' own k K (State M f) (Thrown err)) \/
-  division_request i init es z tau own a p k K M n w s x y ds limits G r St.
+  division_request anchor i init es z tau own a p k K M n w s x y ds limits G r St.
 Proof.
   intros * First End Model Early Empty.
-  refine (quotient_for [] i init es z tau own a p k K M n op w s x y ds limits G r St dest End Model Early _).
+  refine (quotient_for [] anchor i init es z tau own a p k K M n op w s x y ds limits G r St dest End Model Early _).
   intros * At Built.
   destruct (first_division_link i init es z a First tau own held cmd F L j ds limits G r St At Built Empty)
     as (B & g & Link). now exists B,0,0,Leaf,g.
 Qed.
 
-Lemma quotient_again : forall i init es z tau own a p k K M n op w s x y ds limits G r St dest,
+Lemma quotient_again : forall anchor i init es z tau own a p k K M n op w s x y ds limits G r St dest,
   division_table_at [quotient_key w s x y] -> calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at M a ds limits G (S r) St ->
   a < n -> Linear.sdivs St = [quotient_key w s x y] -> Syntax.int_ty_ok w s = true ->
   NativeKernelTrees.term_fits x -> NativeKernelTrees.term_fits y ->
-  division_open i init es z tau own a p k K M n op w s x y ds limits G r St ->
+  division_open anchor i init es z tau own a p k K M n op w s x y ds limits G r St ->
   (exists tau' f err, NativeCxxLogic.only_allocation err /\
     past_result i init es z tau' own k K (State M f) (Thrown err)) \/
-  division_request_for [quotient_key w s x y] i init es z tau own a p k K M n w s x y ds limits G r St.
+  division_request_for [quotient_key w s x y] anchor i init es z tau own a p k K M n w s x y ds limits G r St.
 Proof.
   intros * (B & slot & tag & tree & Stored & Small & Rows) End Model Early Single Width X Y.
-  refine (quotient_for [quotient_key w s x y] i init es z tau own a p k K M n op w s x y ds limits G r St dest
+  refine (quotient_for [quotient_key w s x y] anchor i init es z tau own a p k K M n op w s x y ds limits G r St dest
     End Model Early _ Width X Y).
   intros * At Built.
   destruct (singleton_division_map _ _ _ _ _ _ _ j _ _ _ Built Single) as (g & Map).
@@ -1869,9 +1965,8 @@ Lemma division_insertion : forall i init es z a,
   let key := quotient_key w s x y in
   let cmd := Invoke 136 (division_args p key) k in
   NativeKernelLinearValues.key_fits key -> fetch M p = Some (map_value T_divisions []) ->
-  past_result i init es z tau own (fun _ => cmd) K (State M c) (Normal (RVal VUnit)) ->
+  clear_result i init es z a tau own (fun _ => cmd) K (State M c) (Normal (RVal VUnit)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  division_at_request i init es z a op \/
   (exists picks f N g,
     assign true M p (map_value T_divisions [division_row key]) = Some N /\
     NativeCxxValue.copying (quotient_value w s x y) = CopyOk /\
@@ -1879,13 +1974,32 @@ Lemma division_insertion : forall i init es z a,
     posted_answer i init es z picks own k K (State N f) (Normal (put_answer (stamped (S g) p) 0 true))).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Good Empty
-    (pre & [data point] & post & out & h & Cut & Beg & Tail & Here & At).
+    (pre & Clear & [data point] & post & out & h & Cut & Beg & Tail & Here & At).
   cbn [snd] in Here. subst point.
   destruct post as [|e post].
-  2: { right. right. exact (first_division_put _ _ _ _ Ready Ow Fit Earlier Prior pre data _
+  2: { right. exact (first_division_put _ _ _ _ Ready Ow Fit Earlier Prior pre data _
          e post _ tau own h k K M c p w s x y Cut Beg eq_refl Tail End At Good Empty). }
-  destruct (division_endpoint _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    tau own k K M c w s x y [] data out h Good I ltac:(cbn;lia) Empty Tail At);[now left|right;now left].
+  rewrite app_nil_r in Cut. subst pre.
+  assert (Same : (data,(A.outside false out (at_host i tau own h cmd K),0)) = z)
+    by (inversion Tail;reflexivity).
+  rewrite <- Same in End.
+  change (Some (at_host i tau own h cmd K) = Some (at_host i rho held mem op J)) in End.
+  injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Source.
+  assert (Get : fetch (memory (src own h)) p = Some (map_value T_divisions [])) by now rewrite Source.
+  assert (Live : In a (map fst (memory (src own h)))).
+  { unfold fetch in Get. change (root p) with a in Get.
+    destruct (lookup a (memory (src own h))) as [cell|] eqn:Here;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)). }
+  pose proof (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier (conj Path Live)) as Life.
+  pose proof (proj2 (builder_rows NativeUnrTableCacheTag.launched_cache i init Ready Ow Fit
+    es z (src own h) a F_divisions_ Earlier Prior Life (or_introl eq_refl))
+    (fun R v back => no_field_receipt i init _ Ready Ow Fit Earlier Prior a F_divisions_ R v back
+      (Clear F_divisions_ ltac:(discriminate) ltac:(discriminate))) T_divisions Get) as Known.
+  left. do 4 right. left. exists p,T_divisions,[]. split.
+  - exact (conj Get (or_introl (conj eq_refl (or_introl Known)))).
+  - left. split;[reflexivity|]. split;[apply NativeUnrTableBuilder.divisions_owner|].
+    split;[cbn;lia|]. exists [],key,k. exact (conj eq_refl (conj eq_refl (conj I Good))).
 Qed.
 
 Lemma present_division : forall E ks key p M g marks res d ns t t' N g' b f r,
@@ -1942,10 +2056,10 @@ Lemma repeat_guard_in_run : forall i init es z a,
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall tau own p k K M n w s x y ds limits G r St,
+  forall anchor tau own p k K M n w s x y ds limits G r St,
   NativeKernelLinear.builder_at M a ds limits G (S r) St -> a < n ->
   (forall j bits code, k (accepted VUnit) <> NativeUnrLibrary.turn_number (S j) bits (fun _ => code)) ->
-  division_request_for [quotient_key w s x y] i init es z tau own a p k K M n w s x y ds limits G r St ->
+  division_request_for [quotient_key w s x y] anchor i init es z tau own a p k K M n w s x y ds limits G r St ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   division_at_request i init es z a op \/
   exists picks f, past_result i init es z picks own k K (State M f) (Normal (accepted VUnit)).
@@ -1960,7 +2074,7 @@ Proof.
   set (guard := guard_branch (SBlock (SReturnList [])) SSkip (SSeq variable_declaration tail)).
   set (next_guard := guard_tail a p (at_cell (S n)) (RClass 9%positive) guard (exit_scope n) j).
   destruct (division_hit_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    tau own (division_cont next_guard) F H (S (key_clock j)) w s x y Valid Single Past)
+    tau own (division_cont next_guard) F H (S (key_clock j)) w s x y Valid Single (read_forget _ _ _ _ _ _ _ _ _ _ _ Past))
     as [Done|[Blocked|(picks & f & g & ix & Reply)]].
   - now left.
   - right. now left.
@@ -1994,15 +2108,14 @@ Lemma division_operand_in_run : forall i init es z a,
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall tau own p k K M n w s x y ds limits G r St,
-  NativeKernelLinear.builder_at M a ds limits G (S r) St -> a < n ->
-  division_request i init es z tau own a p k K M n w s x y ds limits G r St ->
+  forall anchor tau own p k K M n w s x y ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G (S r) St -> a < n -> clear_fields i init a anchor ->
+  division_request anchor i init es z tau own a p k K M n w s x y ds limits G r St ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  division_at_request i init es z a op \/
   division_operand i init es z own a p k K M n w s x y ds limits G r St /\
   division_table_at [quotient_key w s x y].
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Model Early
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Model Early Clear
     (N & yes & no & rest & Decl & Put & Built & One & Two & Valid & Empty & Past).
   destruct (recursive_site _ _ _ Decl) as (-> & -> & tail & ->).
   set (st := frame_at a N n true) in *.
@@ -2013,11 +2126,10 @@ Proof.
   set (guard := guard_branch (SBlock (SReturnList [])) SSkip (SSeq variable_declaration tail)).
   set (next_guard := guard_tail a p (at_cell (S n)) (RClass 9%positive) guard (exit_scope n) j).
   destruct (division_insertion _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    tau own (division_cont next_guard) F H (S (key_clock j)) w s x y Valid Empty Past)
-    as [Done|[Blocked|(picks & f & L & g & Write & Copy & Witness & Reply)]].
+    tau own (division_cont next_guard) F H (S (key_clock j)) w s x y Valid Empty (read_clear _ _ _ _ _ _ _ _ _ _ _ _ Clear Past))
+    as [Done|(picks & f & L & g & Write & Copy & Witness & Reply)].
   - now left.
-  - right. now left.
-  - right. right. split;[|exact Witness].
+  - right. split;[|exact Witness].
     assert (Low : a < quotient_cell j) by
       (change (a < quotient_cell (S (S n)));unfold quotient_cell,arg_cell;lia).
     assert (Current : NativeKernelLinear.builder_at H a ds limits G r St).
@@ -2762,7 +2874,7 @@ Proof.
     ltac:(rewrite Whole,<-length_app;apply Nat.le_refl) StartCall eq_refl Rest End Seen Key Read ReadKey ReadIndex Fits
     ltac:(intros;discriminate))
     as (tree & committed & point & leftOver & out & policy & saved & T & tick & answer &
-      Parts & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & Done).
+      Parts & Head & Tail & Back & Save & EndAt & Elapsed & Vars & Update & Preserve & _ & Done).
   assert (Total : es = ((pre ++ events) ++ committed) ++ leftOver) by now rewrite Whole,Parts,app_assoc.
   pose proof (routed_join _ _ _ _ _ StartCall Head) as Before.
   destruct answer as [v|err];[|contradiction].
@@ -3168,7 +3280,7 @@ Definition temporary_selected i init es z own a p k K L f w s u ds limits G r St
     NativeKernelLinear.level_at R a (S r) /\
     NativeKernelLinear.builder_at N a ds limits G (S r) V /\
     fetch N (at_cell idx) = Some (V_index ix) /\ fetch N (at_cell clock) = Some (enc_of_term u) /\
-    nested_entry i init es z tau own B N m a ix (at_cell idx) (at_cell b) (at_cell (S start))
+    exists anchor, nested_entry anchor i init es z tau own B N m a ix (at_cell idx) (at_cell b) (at_cell (S start))
       (RClass 9%positive) ty (factors_ref arg) clock (at_cell tick) variable_kind None
       test ok bad result yes no (fun env => run_statement variable_kind None env SSkip cont)
       (fun v => Leave (Leave (ret v))) w s [u] ds limits G r V.
@@ -3270,12 +3382,17 @@ Proof.
   split;[exact Branch|]. split;[exact Later|]. split;[exact Last|]. split;[exact After|].
   split;[exact Time|]. split;[lia|]. split;[exact More|]. split;[exact Fuel|].
   fold c ix cell. rewrite <- New. split;[exact Built|]. split;[exact Returned|]. split;[exact Local|].
-  refine (nested_at i init es z tau own B N (S m) a ix (at_cell idx) (at_cell b)
+  lazymatch type of Next with
+  | passage _ _ _ (Running ?cmd ?frames ?st) =>
+    destruct (advance_result _ _ _ _ _ _ _ _ _ _ _ (fun _ => cmd) frames st
+      (Normal (accepted VUnit)) [] _ End Past Next) as [anchor Actual]
+  end.
+  exists anchor.
+  refine (nested_at anchor i init es z tau own B N (S m) a ix (at_cell idx) (at_cell b)
     (at_cell (S c)) (RClass 9%positive) ty (factors_ref arg) clock (at_cell tick) variable_kind None
     test ok bad result yes no (fun env => run_statement variable_kind None env SSkip cont)
     (fun v => Leave (Leave (ret v))) w s [u] ds limits G r St' dest End Clean Built Local Arg
-    Returned Fits TypeAt Nested _).
-  refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Past _). exact Next.
+    Returned Fits TypeAt Nested Actual).
 Qed.
 
 Lemma select_quotient_in_run : forall i init es z own a p k K L f w s x y ds limits G r St h dest,
@@ -3395,7 +3512,7 @@ Proof.
   set (q := at_cell (S f)).
   set (resume := definition_resume true a ty q finish c b idx clock tick m).
   destruct (variable_branches _ _ _ _ _ _ Branch) as (-> & -> & -> & -> & -> & ->).
-  destruct Nested as (cl & Look & Apart & New & Entered).
+  destruct Nested as (anchor & cl & Look & Apart & New & Entered).
   assert (Which : branch w s [u] = Divide o x y).
   { unfold branch,u. destruct Ops as [->| ->];now rewrite Nat.eqb_refl,Bool.eqb_reflx. }
   rewrite Which in Entered.
@@ -3408,11 +3525,11 @@ Proof.
   assert (Outcome : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
      division_at_request i init es z a op \/
      exists picks d, past_result i init es z picks own resume F (State H d) (Normal (accepted VUnit))).
-  { destruct (quotient_again i init es z tau own a ptr resume F H n o w s x y ds limits G r V _
+  { destruct (quotient_again anchor i init es z tau own a ptr resume F H n o w s x y ds limits G r V _
       Header End New Early Known Width X Y Entered) as [(who & clk0 & err & Kind & Failed)|Request].
     - exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Failed).
     - exact (repeat_guard_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
-        tau own ptr resume F H n w s x y ds limits G r V New Early ltac:(intros;discriminate) Request). }
+        anchor tau own ptr resume F H n w s x y ds limits G r V New Early ltac:(intros;discriminate) Request). }
   pose proof (proj1 (proj2 (nested_debit _ _ _ _ _ _ _ Base))) as Small.
   destruct Outcome as [Done|[Blocked|(picks & d & Returned)]];[now left|right;now left|right;right].
   destruct (normal_temporary i init es z picks own a k K L f (S r) b cb idx ci clock ct tick cell R
@@ -3861,19 +3978,19 @@ Lemma recursive_value_in_run : forall i init es z a,
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall tau own k K M n term ty ds limits G r St x w sign,
+  forall pre tau own k K M n term ty ds limits G r St x w sign,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   Linear.svalues St = [] ->
   fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
   fetch M ty = Some (type_value w sign) -> root ty <> a -> fits_width w ->
-  past_result i init es z tau own (fun _ => builder_value a term ty k) K (State M n) (Normal (RVal VUnit)) ->
+  result_at pre i init es z tau own (fun _ => builder_value a term ty k) K (State M n) (Normal (RVal VUnit)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   value_declined i init es z own k K M \/
-  lost_lookup i init es z a op (src held mem) \/
+  (lost_lookup i init es z a op (src held mem) /\ ~ clear_fields i init a pre) \/
   value_continued i init es z a own r St ty k K (State M n).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path.
-  intros * Model Empty Term Away Good Ty Apart Width (pre & [r0 point] & post & out & h & Cut & Beg & Rest & Here & At).
+  intros * Model Empty Term Away Good Ty Apart Width ([r0 point] & post & out & h & Cut & Beg & Rest & Here & At).
   cbn [snd] in Here. subst point.
   set (dest := at_host i rho held mem op J) in *.
   change (client_at i (at_host i tau own h (builder_value a term ty k) K)
@@ -3914,6 +4031,12 @@ Proof.
       * left. left. right. exists a. split;[left;left;now left|].
         right. left. exists key,w,sign,t,resume. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
       * right. right. left. split.
+        2: { intro Clear. refine (cache_not_written i init es z (src own live) a Ready Ow Fit Earlier _ _ Lost).
+             - rewrite app_nil_r in Whole. rewrite Whole.
+               exact (clear_through_reads _ _ _ _ _ Clear (through_client _ _ _ _ _ _ _ _ Beg
+                 (ex_intro _ out eq_refl) Walk) F_values_ ltac:(discriminate) ltac:(discriminate)).
+             - now rewrite Source. }
+        split.
         -- exists key,resume,w,sign,t. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
         -- split;[now rewrite Source|exact Lost].
     + destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
@@ -3951,6 +4074,10 @@ Proof.
   - left. exists err. now split.
 Qed.
 
+Definition converted_value i init es z own a r St tau term ty ret K st :=
+  value_started i init es z own a tau term ty ret K st /\
+  value_continued i init es z a own r St ty ret K st.
+
 Lemma recursive_operand_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -3962,7 +4089,7 @@ Lemma recursive_operand_in_run : forall i init es z a,
   loaded_operand i init es z own a ix p k K M n w s x ds limits G r St ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   failed_definition i init es z own k K M \/
-  loaded_operand_with (reading_value i init es z own a (src held mem) op r St) a ix p k K M n w s x ds limits G r St.
+  loaded_operand_with (converted_value i init es z own a r St) a ix p k K M n w s x ds limits G r St.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Model Low Empty
     (N & tail & picks & f & fw & fs & cl & ret & Take & Late & Site & Cb & Good & Valid & TypeOf &
@@ -3971,9 +4098,10 @@ Proof.
   set (stack := conversion_stack n k K) in *.
   set (st := after_types (memory frame) f fw fs) in *.
   set (arg := NativeUnrTablePathConvertText.first_operand p cl) in *.
+  destruct At as (pre & Clear & Run).
   destruct (recursive_value_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    picks own ret (reading_stack f stack) (memory st) (next st) arg (at_cell (S f)) ds limits G r St x fw fs
-    Active Empty Input Away Good Ty ltac:(change (S f <> a);lia) Valid At)
+    pre picks own ret (reading_stack f stack) (memory st) (next st) arg (at_cell (S f)) ds limits G r St x fw fs
+    Active Empty Input Away Good Ty ltac:(change (S f <> a);lia) Valid Run)
     as [Done|[(tau & d & answer & Error & Past)|Next]];[now left| |].
   - right. left.
     set (leave := fun v => Leave (Leave (return_from_type n v))).
@@ -3997,8 +4125,8 @@ Proof.
       cbn [ends]. rewrite (Cb false err).
       exact (NativeUnrTablePathConverted.reject_operand _ a n p f rest d (memory st) stack err Core).
     + exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Error Past).
-  - do 2 right. exists N,tail,picks,f,fw,fs,cl,ret.
-    do 13 (split;[assumption|]). exact (conj At Next).
+  - destruct Next as [[_ Bad]|Next];[contradiction|]. do 2 right. exists N,tail,picks,f,fw,fs,cl,ret.
+    do 13 (split;[assumption|]). split;[now exists pre|exact Next].
 Qed.
 
 Definition dividend_read i init es z state op own a p k K M n w s x y ds limits G r St :=
@@ -4033,9 +4161,10 @@ Proof.
   set (arg := NativeUnrTablePathConvertText.first_operand p cl) in *.
   assert (Free : Linear.svalues (fst second) = []).
   { unfold second,first,quotient_choice. cbv zeta. rewrite !choice_values. exact Empty. }
+  destruct At as [pre Run].
   destruct (recursive_value_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    picks own ret (Automatic j :: Automatic d :: F) H (S (S j)) arg (NativeCxxValue.member p F_type)
-    ds limits G (S (S r)) (fst second) x w s Live Free Input Away Good Ty Away Width At)
+    pre picks own ret (Automatic j :: Automatic d :: F) H (S (S j)) arg (NativeCxxValue.member p F_type)
+    ds limits G (S (S r)) (fst second) x w s Live Free Input Away Good Ty Away Width Run)
     as [Done|[(tau & clock & answer & Error & Past)|Next]];[now left| |].
   - right. left.
     pose proof (proj1 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Live))) as Level.
@@ -4057,13 +4186,14 @@ Proof.
         code clock W F err Core).
     + exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Error Past).
   - do 2 right. exists N,L,rest,f. do 8 (split;[assumption|]).
-    exists d,j,W,picks,tail,cl,ret. do 10 (split;[assumption|]). exact (conj At Next).
+    exists d,j,W,picks,tail,cl,ret. do 10 (split;[assumption|]). split;[now exists pre|].
+    destruct Next as [[Lost _]|Next];[now left|now right].
 Qed.
 
 Definition applied_definition i init es z state cmd own a p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
   match branch w s parts with
   | Direct => False
-  | Convert u => loaded_operand_with (reading_value i init es z own a state cmd r St) a 0 p (resume false) F H
+  | Convert u => loaded_operand_with (converted_value i init es z own a r St) a 0 p (resume false) F H
       (S (conversion_clock d)) w s u ds limits G r St
   | Divide op u v => match r with
     | 0 => False
@@ -4135,7 +4265,7 @@ Lemma dispatch_in_run : forall prefix_rows i init es z a,
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path First. intros * Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl
     [_ (fuel & base & L & Layout & Low & Fresh & Debit & Cost & [(c & res & Returned) |
-     (Nested & R & x & y & t & cell & d & Moved & Level & Term & Facts & Index & TypeAt & Model & Past)])].
+     (Nested & R & x & y & t & cell & d & Moved & Level & Term & Facts & Index & TypeAt & Model & anchor & Clear & Past)])].
   - destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
       tau own k K ty n w s parts Site fuel base c res Returned)
       as [Done|Later];[now left|right;right;left;now exists tau].
@@ -4148,7 +4278,7 @@ Proof.
     set (F := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: division_stack n k K).
     set (St := NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (Normalize.rfactors w s parts)) in *.
     set (cont := after_selected a (borrowed ty q) n f final_index idx).
-    destruct (nested_in_run i init es z tau own F H d a 0 (at_cell idx) (at_cell f) (at_cell (S n))
+    destruct (nested_in_run anchor i init es z tau own F H d a 0 (at_cell idx) (at_cell f) (at_cell (S n))
       (RClass 9%positive) ty q b (at_cell sf) variable_kind None definition_test definition_error SSkip
       definition_test definition_error SSkip (fun env => run_statement variable_kind None env SSkip cont)
       (fun v => Leave (Leave (index_exit Return n v))) w s parts ds limits G r St _
@@ -4159,7 +4289,7 @@ Proof.
     set (J' := Automatic d :: F).
     set (resume := fun nested => definition_resume nested a ty q Return n f idx b sf d).
     assert (Below : NativeCxxLogic.below d H).
-    { destruct Past as (pre & z0 & post & out & h0 & _ & _ & _ & _ & Seen).
+    { destruct Past as (z0 & post & out & h0 & _ & _ & _ & _ & Seen).
       exact (running_below _ _ _ _ _ _ _ _ Seen). }
     pose proof (NativeCxxLogic.fetch_root _ _ _ _ Term Below) as Before.
     change (b < d) in Before.
@@ -4193,8 +4323,8 @@ Proof.
     + assert (Good : NativeKernelTrees.term_fits u).
       { destruct Frame as (_ & _ & Terms & _). rewrite Inputs in Terms.
         cbn [every NativeKernelTrees.term_fits] in Terms. exact (proj1 (proj2 (proj2 (proj1 Terms)))). }
-      destruct (operand_in_run i init es z tau own a 0 p (resume false) J' P (S (conversion_clock d)) w s u
-        ds limits G r St _ Ow Fit End New ltac:(unfold conversion_clock;lia) Apart Good Entered)
+      destruct (operand_in_run anchor i init es z tau own a 0 p (resume false) J' P (S (conversion_clock d)) w s u
+        ds limits G r St _ Ow Fit End New ltac:(unfold conversion_clock;lia) Apart Good Clear Entered)
         as [Failed|Read].
       * destruct (Failure false Failed);[now left|right;right;now left].
       * destruct (recursive_operand_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
@@ -4208,12 +4338,12 @@ Proof.
         cbn [every NativeKernelTrees.term_fits] in Terms.
         destruct Terms as [[_ [_ [X [Y _]]]] _]. exact (conj X Y). }
       assert (AtTime : a < selector_clock d o) by (destruct Ops as [->| ->]; unfold selector_clock;cbn;lia).
-      destruct (quotient_in_run i init es z tau own a p (resume true) J' P (selector_clock d o) o w s u v
+      destruct (quotient_in_run anchor i init es z tau own a p (resume true) J' P (selector_clock d o) o w s u v
         ds limits G r St _ First End New AtTime ltac:(destruct w;reflexivity) Width (proj1 Both) (proj2 Both) Entered) as [(who & clk & err & Kind & Failed)|Requested].
       { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Failed). }
       destruct (division_operand_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-        tau own p (resume true) J' P (selector_clock d o) w s u v ds limits G r St New AtTime Requested)
-        as [Done|[Blocked|[Next Header]]];[now left|right;now left|].
+        anchor tau own p (resume true) J' P (selector_clock d o) w s u v ds limits G r St New AtTime Clear Requested)
+        as [Done|[Next Header]];[now left|].
       destruct r as [|r];[discriminate|].
       assert (Point : fetch P p = Some (NativeKernelLinear.enc_prim o w s [u;v])).
       { rewrite Shape in Term.

@@ -7,9 +7,19 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.query_empty_back
   NativeUnrTableCacheMiss.end_empty_back
   NativeUnrTableCacheMiss.client_no_put
+  NativeUnrTableCacheMiss.advance_calls
+  NativeUnrTableCacheMiss.client_calls
+  NativeUnrTableCacheMiss.member_calls
+  NativeUnrTableCacheMiss.reads_each_field
   NativeUnrTableCacheMiss.advance_reads
   NativeUnrTableCacheMiss.client_reads
   NativeUnrTableCacheMiss.member_reads
+  NativeUnrTableCacheMiss.through_join
+  NativeUnrTableCacheMiss.through_client
+  NativeUnrTableCacheMiss.through_member
+  NativeUnrTableCacheMiss.reads_preserved
+  NativeUnrTableCacheMiss.reads_terms_only
+  NativeUnrTableCacheMiss.other_fields
   NativeUnrTableCacheMiss.reads_before_birth
   NativeUnrTableCacheMiss.after_end_for
   NativeUnrTableCacheMiss.after_end
