@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeKernelLentCalls NativeKernelLentDefine NativeKernelLentCallers
   NativeUnrInPlace NativeUnrInPlaceHost NativeUnrLentMachine NativeUnrLocation
   NativeUnrRevisionHistory NativeUnrNestedHistory NativeUnrRepeatedPublication NativeUnrPublicationHistory.
+From CppL Require Import NativeUnrContextPlace NativeUnrTarget NativeUnrMachine.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -57,30 +58,84 @@ Proof.
   exact (Safe _ _ _ Args d t _ Le (proj1 Lt) E).
 Qed.
 
-(* Other entries keep their existing dispatch, including loans for
-   check. A stale receiver cannot fall through to a bare call. *)
-Definition dispatch E k i args : exec rv :=
-  let other := lent_kernel kernel_beyond E k i args in
-  match Pos.eqb i define_point, args with
-  | true, [RLoc p; r] => fun d s =>
-      match fetch (memory s) p with
-      | None => Some Undefined
-      | Some v => if is_lent p v then define_at kernel_beyond (kernel_at E k) p r d s else other d s
-      end
-  | _, _ => other
+(* The unqualified member takes its implicit object by location. An
+   xvalue receiver is still the same object. Only the Definition
+   argument can transfer ownership at parameter initialization. *)
+Definition object_at (moving : bool) p := if moving then RMove p else RLoc p.
+
+Lemma same_object : forall E k moving p r,
+  kernel_at E k define_point [object_at moving p; r] =
+  kernel_at E k define_point [RLoc p; r].
+Proof. intros E [|k] [] p r; reflexivity. Qed.
+
+Definition member_call E k p r : exec rv := fun d s =>
+  match fetch (memory s) p with
+  | None => Some Undefined
+  | Some v => if is_lent p v then define_at kernel_beyond (kernel_at E k) p r d s
+      else lent_kernel kernel_beyond E k define_point [RLoc p; r] d s
   end.
+
+Definition dispatch E k i args : exec rv :=
+  match Pos.eqb i define_point, args with
+  | true, [RLoc p; r] | true, [RMove p; r] => member_call E k p r
+  | _, _ => lent_kernel kernel_beyond E k i args
+  end.
+
+Lemma member_dispatch : forall E k moving p r,
+  dispatch E k define_point [object_at moving p; r] = member_call E k p r.
+Proof. intros E k [] p r; reflexivity. Qed.
+
+Theorem dispatch_expired : forall E k moving p r d s, fetch (memory s) p = None ->
+  dispatch E k define_point [object_at moving p; r] d s = Some Undefined.
+Proof. intros. rewrite member_dispatch. unfold member_call. now rewrite H. Qed.
 
 Theorem dispatch_keeps : forall E k, keep_tokens (dispatch E k).
 Proof.
   intros E k i n args B.
   pose proof (lent_kernel_keeps kernel_beyond E k i n args B) as Other.
   unfold dispatch. destruct (Pos.eqb i define_point); [|exact Other].
-  destruct args as [|[v|p|q] [|r [|z rest]]]; try exact Other.
-  intros d s o Le S Run. destruct (fetch (memory s) p) as [v|];
-    [|injection Run as <-; exact I].
-  destruct (is_lent p v); [|exact (Other d s o Le S Run)].
-  exact (checked_keeps _ _ n p r (kernel_keeps E k)
-    (Forall_inv (Forall_inv_tail B)) d s o Le S Run).
+  destruct args as [|[v|p|p] [|r [|z rest]]]; try exact Other.
+  all: pose proof (Forall_inv (Forall_inv_tail B)) as Arg;
+    intros d s o Le S Run; unfold member_call in Run;
+    destruct (fetch (memory s) p) as [v|]; [|injection Run as <-; exact I];
+    destruct (is_lent p v).
+  all: try exact (checked_keeps _ _ n p r (kernel_keeps E k) Arg d s o Le S Run).
+  all: refine (lent_kernel_keeps kernel_beyond E k define_point n [RLoc p; r] _ d s o Le S Run);
+    constructor; [exact I|exact (Forall_inv_tail B)].
+Qed.
+
+(* The same dispatcher serves the outermost call and nested calls.
+   Direct calls have no reachability or prior-token premise. *)
+Definition evaluate E i args : exec rv := fun d => dispatch E d i args d.
+
+Theorem evaluate_define : forall moving x g f, lendable x g f -> f <> F_revision ->
+  let call := evaluate (host x) define_point [object_at moving (reached_by x g); definition_argument x] in
+  (exists d, forall more, call (d + more) (store_before x) <> None) /\
+  if is_lent (reached_by x g) (under f (context_before x))
+  then extends_in_place kernel_beyond x g f (call (host_depth x) (store_before x))
+  else extends_well x (call (host_depth x) (store_before x)).
+Proof.
+  intros moving x g f H Name call.
+  assert (Eq : forall d, call d (store_before x) =
+    if is_lent (reached_by x g) (under f (context_before x))
+    then define_at kernel_beyond (kernel (host x)) (reached_by x g) (definition_argument x) d (store_before x)
+    else kernel (host x) define_point [RLoc (context_place x); definition_argument x] d (store_before x)).
+  { intros d. unfold call, evaluate. rewrite member_dispatch. unfold member_call.
+    rewrite (proj1 (proj2 H)). destruct (is_lent _ _) eqn:L; [reflexivity|].
+    destruct (lent_or_plain kernel_beyond x g f Name) as [Loan|(P & _ & Plain)].
+    - unfold is_loan in Loan. congruence.
+    - rewrite P. exact (plain_define_is x _ _ d (proj1 (Plain H))). }
+  destruct (lent_or_plain kernel_beyond x g f Name) as [Loan|(P & -> & Plain)].
+  - unfold is_loan in Loan. rewrite Loan. split.
+    + destruct (define_terminates kernel_beyond _ _ _ H Name) as [d Ends].
+      exists d. intro more. rewrite Eq, Loan. apply Ends.
+    + rewrite Eq, Loan. exact (define_refines kernel_beyond _ _ _ H Name).
+  - assert (L : is_lent (reached_by x g) (under F_definitions (context_before x)) = false)
+      by (rewrite P; reflexivity).
+    rewrite L. destruct (Plain H) as [Ready _]. split.
+    + destruct (NativeKernelDefinitionRefinement.source_definition_terminates _ Ready) as [d Ends].
+      exists d. intro more. rewrite Eq, L. apply Ends.
+    + rewrite Eq, L. exact (NativeKernelDefinitionRefinement.source_definition_refinement _ Ready).
 Qed.
 
 Lemma dispatch_reply : forall x g f k e reply t,
@@ -91,7 +146,8 @@ Lemma dispatch_reply : forall x g f k e reply t,
 Proof.
   intros x g f k e reply t R H Name Answer End.
   pose proof (proj1 (proj2 H)) as F.
-  unfold dispatch in Answer. rewrite Pos.eqb_refl, F in Answer.
+  change (member_call (host x) k (reached_by x g) (definition_argument x) e (store_before x) = Some reply) in Answer.
+  unfold member_call in Answer. rewrite F in Answer.
   destruct (is_lent (reached_by x g) (under f (context_before x))) eqn:Loan.
   2: exact (reply_at_depth _ _ _ _ _ _ _ _ R H Name Answer End).
   destruct (entered kernel_beyond _ _ _ H Name) as (N & A & Ready & _).
@@ -118,6 +174,42 @@ Qed.
 
 (* Recover the call from the outer run, including a refusal or
    exception. No second evaluation or clock premise at the call. *)
+Theorem nested_member : forall moving x g f N global layout T functions above i args d s k e o u,
+  functions define_point = None -> token_free N global layout ->
+  reached s -> Forall (passes_below (next s)) args ->
+  let E := host x in let route := dispatch E in
+  let run := caller_at E N global layout T functions route in
+  let bs := [object_at moving (reached_by x g); definition_argument x] in
+  makes_call (fun call => caller_above E N global layout T functions route
+    (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
+  run (above + S k) i args d s = Some o -> ends_on o u ->
+  (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
+  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
+  exists reply t, route k define_point bs e (store_before x) = Some reply /\
+    ends_on reply t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
+    (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
+Proof.
+  intros moving x g f N global layout T functions above i args d s k e o u
+    External Free R A E route run bs Call Done End H Name.
+  destruct (nested_answer _ _ _ _ _ _ _ Free (dispatch_keeps E) _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
+    as (Rx & Time & reply & t & Answer & Ended & _).
+  specialize (H (reached_cells_below _ Rx)).
+  split.
+  { exact (proj1 (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free (dispatch_keeps E) _)
+      R (proj1 (passed_under _ _) A) Done End)). }
+  split; [exact Rx|]. split; [exact Time|].
+  change (match functions define_point with
+    | Some fn => run_function N global layout E T (run k) fn bs
+    | None => route k define_point bs end e (store_before x) = Some reply) in Answer.
+  rewrite External in Answer.
+  exists reply, t. split; [exact Answer|]. split; [exact Ended|].
+  unfold route, bs in Answer. rewrite member_dispatch in Answer.
+  destruct (dispatch_reply x g f k e _ _ Rx H Name Answer Ended) as [W History].
+  split; [exact W|]. split; [exact History|]. intros ->.
+  split; [exact (commit_issued _ _ _ _ _ kernel_beyond_past H Name History W)|].
+  exact (installed_history _ _ _ _ Rx H (installed_reply _ _ _ _ _ H Name W) History).
+Qed.
+
 Theorem nested_in_place : forall x g f N global layout T functions above i args d s k e o u,
   functions define_point = None -> token_free N global layout ->
   reached s -> Forall (passes_below (next s)) args ->
@@ -132,23 +224,58 @@ Theorem nested_in_place : forall x g f N global layout T functions above i args 
   exists reply t, route k define_point bs e (store_before x) = Some reply /\
     ends_on reply t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
+Proof. exact (nested_member false). Qed.
+
+(* The successful append has already obtained its token and space.
+   Reconstruct both writes from the live receiver and the one new
+   element. In particular the second write uses exactly the incoming
+   version, even inside a versioned container. *)
+Definition append_writes p d token k :=
+  Peek p (fun v =>
+    match kept_under v, v with
+    | Some f, VObj c [(_, VVec t ds); rev] =>
+        let grown := VObj c [(renewed kernel_beyond f, VVec t (ds ++ [d])); rev] in
+        Write false p grown (Write false (member p F_revision) (VShared (Some token)) k)
+    | _, _ => Stuck Access
+    end).
+
+Theorem evaluated_writes : forall moving x g f t,
+  lendable x (Some g) f -> f <> F_revision ->
+  let p := reached_by x (Some g) in
+  evaluate (host x) define_point [object_at moving p; definition_argument x]
+    (host_depth x) (store_before x) = Some (Returned t success) ->
+  exists M d token,
+    let ds := context_definitions x ++ [d] in
+    let grown := under (renewed kernel_beyond f) (enc_context ds (context_revision x)) in
+    let final := under (renewed kernel_beyond f) (enc_context ds (Some token)) in
+    handed_over x M /\ denoted x d /\
+    fetch (memory t) p = Some final /\ retained M (memory t) p f final /\
+    forall enter open k K,
+      leads (host x) enter open
+        (fun es => es = [Action Access; ChangeCell false p grown;
+          ChangeCell false (member p F_revision) (VShared (Some token))])
+        (Running (append_writes p (enc_definition d) token k) K (State M (next t)))
+        (Running k K t).
 Proof.
-  intros x g f N global layout T functions above i args d s k e o u
-    External Free R A E route run bs Call Done End H Name.
-  destruct (nested_answer _ _ _ _ _ _ _ Free (dispatch_keeps E) _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
-    as (Rx & Time & reply & t & Answer & Ended & _).
-  specialize (H (reached_cells_below _ Rx)).
-  split.
-  { exact (proj1 (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free (dispatch_keeps E) _)
-      R (proj1 (passed_under _ _) A) Done End)). }
-  split; [exact Rx|]. split; [exact Time|].
-  change (match functions define_point with
-    | Some fn => run_function N global layout E T (run k) fn bs
-    | None => route k define_point bs end e (store_before x) = Some reply) in Answer.
-  rewrite External in Answer.
-  exists reply, t. split; [exact Answer|]. split; [exact Ended|].
-  destruct (dispatch_reply x g f k e _ _ Rx H Name Answer Ended) as [W History].
-  split; [exact W|]. split; [exact History|]. intros ->.
-  split; [exact (commit_issued _ _ _ _ _ kernel_beyond_past H Name History W)|].
-  exact (installed_history _ _ _ _ Rx H (installed_reply _ _ _ _ _ H Name W) History).
+  intros moving x g f t H Name p Run.
+  assert (Loan : is_loan x (Some g) f).
+  { unfold is_loan, is_lent. rewrite (context_named _ _ Name). apply Bool.orb_true_r. }
+  pose proof (proj2 (evaluate_define moving _ _ _ H Name)) as W.
+  unfold is_loan in Loan. fold p in W, Loan. rewrite Loan, Run in W.
+  destruct (commit_in_place _ _ _ _ _ kernel_beyond_past H Loan W)
+    as (M & L & d & token & Given & D & Grow & _ & _ & Rev & F & Keep & _).
+  exists M, d, token. split; [exact Given|]. split; [exact D|].
+  split; [exact F|]. split; [exact Keep|].
+  intros enter open k K.
+  pose proof (proj1 (handed_memory _ _ _ _ H Given)) as Old. fold p in Old, Grow, Rev.
+  eapply leads_next.
+  - intros pick. cbn [step perform append_writes memory]. rewrite Old. reflexivity.
+  - rewrite (context_named _ _ Name).
+    eapply leads_next.
+    + intros pick. cbn [step perform memory under context_before enc_context] in Grow |- *.
+      rewrite map_app in Grow. match goal with |- context [assign false M p ?v] =>
+        change (assign false M p v = Some L) in Grow end.
+      rewrite Grow. reflexivity.
+    + eapply leads_one; [|cbn [under enc_context]; rewrite map_app; reflexivity]. intros pick. cbn [step perform memory next].
+      rewrite Rev. now destruct t.
 Qed.
