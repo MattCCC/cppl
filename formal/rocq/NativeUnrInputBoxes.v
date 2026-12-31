@@ -10,21 +10,76 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
 From CppL Require Import NativeCxxRepresentation NativeKernelRepresentation NativeObligations
   NativeKernelOpenCoverage NativeKernelPublicStack NativeKernelOpenCaller NativeKernelSoundness.
 From CppL Require NativeUnrMachine NativeUnrSpecialBoxAccess NativeUnrBoxProjection NativeUnrTarget
-  NativeKernelObjectMatch NativeKernelLentPlaces.
+  NativeKernelObjectMatch NativeKernelLentPlaces NativeCxxTokens NativeKernelOpenDefinition NativeKernelValues.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-Local Abbreviation backed v := (plain_tables v /\ represents v (fun _ => True)).
-Local Lemma direct : forall v, inline v -> backed v.
-Proof. intros v H. exact (conj (proj1 H) (inline_represents _ _ H I)). Qed.
+(* A null unique_ptr is a defined failure on copy. An uninitialized
+   cell would fault instead. The rule has to hold beneath *every* Box,
+   including siblings after the first missing child. *)
+Definition copyable v := copying v <> CopyMoved /\
+  forall route o, path_get route v = Some (enc_box o) -> copying (enc_box o) <> CopyMoved.
+
+Local Lemma through : forall v, copying v <> CopyMoved ->
+  (forall st x, step_get st v = Some x -> copyable x) -> copyable v.
+Proof.
+  intros v Ok Children. split; [exact Ok|]. intros [|st route] o Read.
+  - now injection Read as <-.
+  - cbn [path_get] in Read. destruct (step_get st v) as [x|] eqn:Step; [|discriminate].
+    exact (proj2 (Children _ _ Step) _ _ Read).
+Qed.
+
+Local Lemma in_place : forall v, inline v -> copying v = CopyOk -> copyable v.
+Proof.
+  intros v Self Ok. split; [congruence|]. intros route o Path.
+  set (base := State [] 0).
+  set (h := HStore base base base 0 0).
+  destruct (NativeUnrBoxProjection.nested eq (pushed v h) o [] route v v [] (newest h)
+    (stands_lies _ _ _ _ _ (inline_stands _ Self _ _)) (proj1 Self) (incl_refl _) (settled_newest _ _) Path)
+    as (l & w & A & _ & _ & _ & _ & Part).
+  rewrite (Part Ok). discriminate.
+Qed.
+
+Local Lemma fields_copyable : forall c fs, Forall copyable (map snd fs) -> copyable (VObj c fs).
+Proof.
+  intros c fs Ready. apply through.
+  - change (copying_fields fs <> CopyMoved).
+    induction fs as [|[f x] fs IH]; [discriminate|].
+    inversion Ready as [|? ? [One _] Rest]; subst. cbn [copying_fields].
+    destruct (copying x); [apply IH; exact Rest|discriminate|contradiction One; reflexivity].
+  - intros [f| | | | | | |] x Step; try discriminate Step.
+    apply (proj1 (Forall_forall _ _) Ready x).
+    exact (in_map snd _ (f,x) (NativeCxxTokens.field_get_in _ _ _ Step)).
+Qed.
+
+Local Lemma option_copyable : forall v, is_object v -> copyable v -> copyable (box v).
+Proof.
+  intros v Obj Valid. apply fields_copyable. constructor; [|constructor]. cbn [snd].
+  apply through.
+  - destruct v; try contradiction Obj; exact (proj1 Valid).
+  - intros [] x Step; try discriminate Step. now injection Step as <-.
+Qed.
+
+Local Lemma variant_copyable : forall i x, copyable x -> copyable (VAlt i x).
+Proof.
+  intros i x One. apply through; [exact (proj1 One)|].
+  intros [|j| | | | | |] y Step; try discriminate Step. cbn [step_get] in Step.
+  destruct (Nat.eqb j i); [now injection Step as <-|discriminate].
+Qed.
+
+Local Abbreviation backed v := (plain_tables v /\ represents v (fun _ => True) /\ copyable v).
+Local Lemma direct : forall v, inline v -> copying v = CopyOk -> backed v.
+Proof.
+  intros v H Copy. exact (conj (proj1 H) (conj (inline_represents _ _ H I) (in_place _ H Copy))).
+Qed.
 
 Local Lemma many : forall xs, Forall (fun v => backed v) xs ->
   plain_elements xs /\
   forall h, exists n t ys, enlarged n h t /\ forall points,
     elements (NativeUnrSpecialValues.lies points (memory (blocks t))) xs ys (seq (next (blocks h)) n).
 Proof.
-  intros xs Parts. induction Parts as [|x xs [P S] F [Plain IH]].
+  intros xs Parts. induction Parts as [|x xs [P [S _]] F [Plain IH]].
   - split; [exact I|]. intro h. exists 0,h,[]. split; [apply enlarged_refl; reflexivity|].
     intro. constructor.
   - split; [exact (conj P Plain)|]. intro h.
@@ -38,7 +93,13 @@ Qed.
 
 Local Lemma vector : forall t xs, Forall (fun v => backed v) xs -> backed (VVec t xs).
 Proof.
-  intros t xs F. destruct (many _ F) as [P All]. split; [exact P|].
+  intros t xs F. destruct (many _ F) as [P All]. split; [exact P|]. split.
+  2: { apply through.
+    - change (copying_all xs <> CopyMoved). clear P All.
+      induction F as [|x xs [_ [_ [Ok _]]] F IH]; [discriminate|].
+      cbn [copying_all]. destruct (copying x); congruence.
+    - intros [| |j| | | | |] x Step; try discriminate Step.
+      exact (proj2 (proj2 (proj1 (Forall_forall _ _) F x (nth_error_In xs j Step)))). }
   intro h. destruct (All h) as (n & u & ys & More & Parts).
   exists n,u,(VVec t ys). split; [exact More|]. split; [exact I|].
   intro points. exact (LVector _ _ _ _ _ _ (Parts points)).
@@ -57,7 +118,9 @@ Proof.
   intros c fs NB NA NC D F. destruct (many _ F) as [P All]. split.
   - change (plain_members fs). clear D F All.
     induction fs as [|[f x] fs IH]; [exact I|]. exact (conj (proj1 P) (IH (proj2 P))).
-  - intro h. destruct (All h) as (n & t & ys & More & Parts).
+  - split.
+    2: { apply fields_copyable. eapply Forall_impl; [|exact F]. intros x [_ [_ Good]]. exact Good. }
+    intro h. destruct (All h) as (n & t & ys & More & Parts).
     exists n,t,(VObj c (combine (map fst fs) ys)). split; [exact More|]. split; [exact I|].
     intro points. pose proof (label _ _ _ _ (Parts points)) as Fields.
     apply LObject; [exact NB| |exact Fields].
@@ -66,9 +129,15 @@ Qed.
 
 Local Lemma variant : forall i x, backed x -> backed (VAlt i x).
 Proof.
-  intros i x [P S]. split; [exact P|]. intro h.
+  intros i x [P [S Ok]]. split; [exact P|]. split; [|exact (variant_copyable i x Ok)]. intro h.
   destruct (S h) as (n & t & y & More & _ & Stored).
   exists n,t,(VAlt i y). split; [exact More|]. split; [exact I|]. intro. apply LAlternative, Stored.
+Qed.
+
+Local Lemma empty_copyable : copyable empty_box.
+Proof.
+  apply fields_copyable. constructor; [|constructor]. cbn [snd].
+  apply through; [discriminate|intros [] u Step; discriminate Step].
 Qed.
 
 Local Lemma optional : forall (X : Type) (enc : X -> value) (o : option X),
@@ -76,8 +145,10 @@ Local Lemma optional : forall (X : Type) (enc : X -> value) (o : option X),
   backed (match o with Some x => box (enc x) | None => empty_box end).
 Proof.
   intros X enc [x|] Obj Ready.
-  - destruct Ready as [P S]. split; [exact (conj P I)|]. exact (boxed_represents _ _ (Obj x) S).
-  - split; [exact (conj I I)|exact (NativeUnrSpecialBoxAccess.optional_stored None I)].
+  - destruct Ready as [P [S Ok]]. split; [exact (conj P I)|].
+    exact (conj (boxed_represents _ _ (Obj x) S) (option_copyable _ (Obj x) Ok)).
+  - split; [exact (conj I I)|]. split; [exact (NativeUnrSpecialBoxAccess.optional_stored None I)|].
+    exact empty_copyable.
 Qed.
 
 Local Lemma proposition_input : forall P, backed (enc_any_prop P).
@@ -89,24 +160,43 @@ Proof.
       repeat first [assumption | exact I |
         apply (proj1 (NativeUnrSpecialBoxAccess.inline_open_type _)) |
         apply (proj1 (NativeUnrSpecialBoxAccess.inline_open_term _)) | split].
-  - intro h. destruct (NativeUnrSpecialBoxAccess.represented_open_prop P h)
-      as (n & t & y & More & _ & S).
-    exists n,t,y. exact (conj More (conj I S)).
+  - split.
+    + intro h. destruct (NativeUnrSpecialBoxAccess.represented_open_prop P h)
+        as (n & t & y & More & _ & S).
+      exists n,t,y. exact (conj More (conj I S)).
+    + induction P using any_prop_ind';
+        unfold enc_any_prop at 1; cbn [enc_any_prop_node]; try unfold VValueless.
+      all: repeat first [
+        assumption | apply Forall_nil | apply Forall_cons
+        | apply in_place;
+            [apply NativeUnrSpecialBoxAccess.inline_open_type|apply NativeKernelOpenDefinition.any_type_copies]
+        | apply in_place;
+            [apply NativeUnrSpecialBoxAccess.inline_open_term|apply NativeKernelOpenDefinition.any_term_copies]
+        | apply fields_copyable; cbn [map snd] | apply variant_copyable
+        | match goal with
+          | H : in_box _ ?o |- copyable (match ?o with Some _ => _ | None => _ end) =>
+              destruct o; [apply option_copyable; [exact I|exact H]|apply empty_copyable]
+          end
+        | apply in_place; [apply inline_plain; exact I|reflexivity]].
 Qed.
 
 Local Ltac supply :=
   lazymatch goal with
   | |- backed (enc_any_prop _) => apply proposition_input
-  | |- backed (enc_any_type _) => apply direct, NativeUnrSpecialBoxAccess.inline_open_type
-  | |- backed (enc_any_term _) => apply direct, NativeUnrSpecialBoxAccess.inline_open_term
+  | |- backed (enc_any_type _) =>
+      apply direct; [apply NativeUnrSpecialBoxAccess.inline_open_type|apply NativeKernelOpenDefinition.any_type_copies]
+  | |- backed (enc_any_term _) =>
+      apply direct; [apply NativeUnrSpecialBoxAccess.inline_open_term|apply NativeKernelOpenDefinition.any_term_copies]
   | |- backed (VAlt _ _) => apply variant; supply
   | |- backed (VObj _ _) =>
       apply record_fields; [discriminate | discriminate | discriminate | distinct_names |];
       cbn [map snd]; repeat apply Forall_cons; try apply Forall_nil; supply
   | |- backed (VVec _ (map (enc_row _) _)) =>
-      apply direct, inline_map, Forall_forall; intros; unfold enc_row, VPair; encoded_parts
+      apply direct; [|apply NativeKernelValues.rows_copy];
+      apply inline_map, Forall_forall; intros; unfold enc_row, VPair; encoded_parts
   | |- backed (VVec _ (map enc_any_type _)) =>
-      apply direct, inline_map, Forall_forall; intros; apply NativeUnrSpecialBoxAccess.inline_open_type
+      apply direct; [|apply NativeKernelOpenDefinition.any_types_copy];
+      apply inline_map, Forall_forall; intros; apply NativeUnrSpecialBoxAccess.inline_open_type
   | |- backed (match ?o with Some _ => _ | None => _ end) =>
       lazymatch type of o with
       | option any_certificate => apply (optional _ enc_any_certificate o); [intros; exact I|assumption]
@@ -116,7 +206,7 @@ Local Ltac supply :=
       end
   | |- backed (VVec _ (map _ _)) =>
       apply vector, Forall_map; assumption
-  | |- backed _ => first [assumption | apply direct, inline_plain; exact I]
+  | |- backed _ => first [assumption | apply direct; [apply inline_plain; exact I|reflexivity]]
   end.
 
 Local Lemma certificate_input : forall k, backed (enc_any_certificate k).
@@ -142,6 +232,8 @@ Proof.
   all: supply.
 Qed.
 
+From CppL Require Import NativeUnrSpecialSource NativeUnrTableLibrary NativeUnrSpecialLibrary.
+
 (* A reference argument keeps its root, path and generation. A temporary
    gets the next client cell. No field projection changes the source. *)
 Definition located s r :=
@@ -149,6 +241,52 @@ Definition located s r :=
   | RVal v => (NativeUnrMachine.born v s, at_cell (next s))
   | RLoc p | RMove p => (s,p)
   end.
+
+(* The read at the caller's original path and the copy in the block
+   machine share the request clock. A later empty child can still be
+   preceded by a refused allocation. Both failures restore the store. *)
+Definition selected E b p l o y A :=
+  (forall d, let s := client b in let v := enc_box o in
+    let t := State (memory s) (NativeUnrBufferContracts.copy_clock (next s) v) in
+    NativeCxxMachine.obtain E (RLoc p) d s =
+      Some match NativeUnrSpecialGoals.gives E (next s) v v with
+           | Normal w => Returned t w | Thrown ex => Raised t ex end) /\
+  match copying (enc_box o) with
+  | CopyOk => exists u, o = Some u /\ NativeUnrBoxProjection.copied E b l u y A
+  | CopyEmptyBox =>
+      let c := next (client b) in
+      twp E kernel_special (sequel (load l) (kcopy false)) b
+        (fun ns t x => ns = NativeUnrSpecialGoals.spelled E c (enc_box o) /\ rested b t /\
+          next (client t) = S c /\ restored b t /\
+          x = Thrown (match serve E c 0 (copy_needs (enc_box o)) with
+                      | Some e => e | None => InvalidBoxFailure end))
+  | CopyMoved => False
+  end.
+
+Local Lemma selected_copy : forall E b p l o y A, numbered b ->
+  fetch (memory (client b)) p = Some (enc_box o) ->
+  settled_at b l y -> stands eq (memory (blocks b)) (enc_box o) y A ->
+  plain_tables (enc_box o) -> copying (enc_box o) <> CopyMoved -> selected E b p l o y A.
+Proof.
+  intros * Nu Read Slot Stand Plain May. split.
+  { intros d. cbv zeta. unfold NativeCxxMachine.obtain, chain, NativeCxxMachine.load.
+    rewrite Read. exact (library_copy E (enc_box o) d (client b) May). }
+  destruct (copying (enc_box o)) eqn:Result; [| |contradiction May; reflexivity].
+  - destruct o as [u|]; [|discriminate Result]. exists u. split; [reflexivity|].
+    exact (NativeUnrBoxProjection.copy_then_assign _ _ _ _ _ _ Nu Slot Stand Result Plain).
+  - rewrite <- Result in May.
+    eapply twp_mono; [exact (copy_goal_holds eq E b l _ _ _ (proj1 Slot) Stand Nu May Plain)|].
+    intros ns t x (-> & Rest & Clock & w & -> & End).
+    unfold looked. rewrite (proj1 (proj2 Slot)). split; [reflexivity|]. split; [exact Rest|].
+    split.
+    + unfold NativeUnrBufferContracts.copy_clock, NativeUnrBufferContracts.copy_asks in Clock.
+      now rewrite Result in Clock.
+    + unfold NativeUnrSpecialGoals.gives, NativeUnrBufferContracts.copy_gives,
+        NativeUnrBufferContracts.copy_asks in End |- *.
+      rewrite Result in End |- *.
+      destruct (serve E (next (client b)) 0 (copy_needs (enc_box o)));
+        split; [exact End|reflexivity|exact End|reflexivity].
+Qed.
 
 Definition readable E h r v :=
   let s := fst (located (client h) r) in let p := snd (located (client h) r) in
@@ -161,13 +299,16 @@ Definition readable E h r v :=
     forall route o, path_get route v = Some (enc_box o) ->
       exists l A, incl A cells /\
         NativeUnrSpecialBoxAccess.matching_access E s
-          (fold_left (extend (generation c)) route p) o (pushed w b) l A eq.
+          (fold_left (extend (generation c)) route p) o (pushed w b) l A eq /\
+        exists y, settled_at (pushed w b) l y /\
+          stands eq (memory (blocks b)) (enc_box o) y A /\
+          selected E (pushed w b) (fold_left (extend (generation c)) route p) l o y A.
 
 Local Lemma reads : forall E h r v, numbered h ->
   NativeKernelObjectMatch.matches_argument (memory (client h)) r v = true ->
   backed v -> readable E h r v.
 Proof.
-  intros E h r v Nu Matched [Plain Stores]. apply NativeKernelObjectMatch.exact_argument in Matched.
+  intros E h r v Nu Matched [Plain [Stores [_ Children]]]. apply NativeKernelObjectMatch.exact_argument in Matched.
   unfold readable. set (s := fst (located (client h) r)). set (p := snd (located (client h) r)).
   assert (Read : fetch (memory s) p = Some v).
   { unfold s,p. destruct r; [|exact Matched|exact Matched].
@@ -181,10 +322,13 @@ Proof.
   intros route o Path. set (b := HStore s (autos h) (blocks t) (operation h) (asked h)).
   destruct (NativeUnrBoxProjection.nested eq (pushed w b) o _ route _ _ _ (newest b)
     (Store eq) Plain (incl_refl _) (settled_newest _ _) Path)
-    as (l & a & A & Slot & Inc & Stand & _).
-  exists l,A. split; [exact Inc|]. eapply NativeUnrSpecialBoxAccess.dispatch;
-    [|exact Slot|exact Stand].
-  now rewrite (NativeKernelLentPlaces.fetch_extended _ _ _ _ _ Cell Read).
+    as (l & a & A & Slot & Inc & Stand & Pl & _).
+  pose proof (eq_trans (NativeKernelLentPlaces.fetch_extended _ _ _ _ route Cell Read) Path) as At.
+  exists l,A. split; [exact Inc|]. split.
+  - eapply NativeUnrSpecialBoxAccess.dispatch; [exact At|exact Slot|exact Stand].
+  - exists a. split; [exact Slot|]. split; [exact Stand|].
+    exact (selected_copy E (pushed w b) _ _ _ _ _ (numbered_enlarged _ _ _ More Nu)
+      At Slot Stand Pl (Children _ _ Path)).
 Qed.
 
 Definition inputs i h :=
@@ -221,10 +365,8 @@ Qed.
 (* Compare the actual caller goal with the accepted claim.  The two
    copies have separate live blocks.  Destruction of the inspection
    object releases precisely the later allocation, with no request. *)
-From CppL Require Import NativeUnrTableTree NativeUnrSpecialReturn NativeUnrSpecialSource
-  NativeUnrSpecialLibrary NativeUnrSpecialRecovery.
-From CppL Require NativeUnrSpecialCompare NativeUnrSpecialBoxAssign NativeKernelValues
-  NativeKernelCapabilityMembers.
+From CppL Require Import NativeUnrTableTree NativeUnrSpecialReturn NativeUnrSpecialRecovery.
+From CppL Require NativeUnrSpecialCompare NativeUnrSpecialBoxAssign NativeKernelCapabilityMembers.
 
 Definition comparison c h n p d :=
   let v := enc_prop (goal c) in

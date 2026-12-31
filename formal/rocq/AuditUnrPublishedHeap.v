@@ -21,17 +21,24 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrPublishedHeap.publication_heap
   NativeUnrPublishedHeap.different_roots
   NativeUnrPublishedHeap.defined_context
+  NativeUnrInputBoxes.through
+  NativeUnrInputBoxes.in_place
+  NativeUnrInputBoxes.fields_copyable
+  NativeUnrInputBoxes.option_copyable
+  NativeUnrInputBoxes.variant_copyable
   NativeUnrInputBoxes.direct
   NativeUnrInputBoxes.many
   NativeUnrInputBoxes.vector
   NativeUnrInputBoxes.label
   NativeUnrInputBoxes.record_fields
   NativeUnrInputBoxes.variant
+  NativeUnrInputBoxes.empty_copyable
   NativeUnrInputBoxes.optional
   NativeUnrInputBoxes.proposition_input
   NativeUnrInputBoxes.certificate_input
   NativeUnrInputBoxes.facts
   NativeUnrInputBoxes.evidence_input
+  NativeUnrInputBoxes.selected_copy
   NativeUnrInputBoxes.reads
   NativeUnrInputBoxes.from_image
   NativeUnrInputBoxes.checked_goal.
