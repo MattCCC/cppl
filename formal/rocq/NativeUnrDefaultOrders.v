@@ -30,6 +30,55 @@ Proof.
   f_equal. apply IH. exact (le_S_n _ _ Le).
 Qed.
 
+(* Delete the index of the last parameter before fixing the platform
+   for the explicit arguments. This choice depends only on arity and
+   the requested order, even when evaluating a unit reads that platform. *)
+Fixpoint explicit_code (n code : nat) :=
+  let pos := code mod S n in let tail := code / S n in
+  if Nat.eqb pos n then tail else
+    match n with O => tail | S m => pos + explicit_code m tail * S m end.
+
+Local Lemma explicit_step : forall n code, explicit_code n code =
+  let pos := code mod S n in let tail := code / S n in
+  if Nat.eqb pos n then tail else
+    match n with O => tail | S m => pos + explicit_code m tail * S m end.
+Proof. destruct n; reflexivity. Qed.
+
+Local Lemma delete_unit : forall u v, (forall d s, act u d s = Some (Returned s v)) ->
+  forall n code us, List.length us = n -> forall (k : list rv -> exec rv) d s,
+    chosen_run (S n) code (us ++ [u]) k d s =
+    chosen_run n (explicit_code n code) us (fun rs => k (rs ++ [v])) d s.
+Proof.
+  intros u v Ready n. induction n as [|m IH]; intros code us Size k d s.
+  - destruct us; [|discriminate Size]. rewrite chosen_step, Nat.mod_1_r.
+    cbn [taken_out app]. unfold chain. now rewrite Ready.
+  - rewrite chosen_step, explicit_step. cbv zeta.
+    set (pos := code mod S (S m)). set (tail := code / S (S m)).
+    destruct (Nat.eqb pos (S m)) eqn:Last.
+    + apply Nat.eqb_eq in Last.
+      assert (Hit : taken_out pos (us ++ [u]) = Some (u,us)).
+      { rewrite Last, <- Size, taken_out_middle, app_nil_r. reflexivity. }
+      rewrite Hit. unfold chain at 1. rewrite Ready.
+      destruct (chosen_arranged_run rv (S m) tail us Size) as [order P].
+      apply (arranged_lengths _ _ _ _ P). intros rs t Len. now rewrite Last, <- Size, <- Len, last_result.
+    + assert (Small : pos < S m).
+      { apply Nat.eqb_neq in Last. assert (Lt : pos < S (S m)) by
+          (unfold pos; apply Nat.mod_upper_bound; discriminate). lia. }
+      destruct (taken_out_some _ us pos ltac:(now rewrite Size)) as (x & rest & Pick).
+      destruct (taken_out_split _ _ _ _ _ Pick) as (l & r & -> & -> & Len).
+      assert (Short : List.length (l ++ r) = m)
+        by (rewrite !length_app in Size |- *; cbn [List.length] in Size; lia).
+      assert (Drop : taken_out pos ((l ++ x :: r) ++ [u]) = Some (x,(l ++ r) ++ [u])).
+      { rewrite <- Len, <- !app_assoc. apply taken_out_middle. }
+      rewrite Drop. cbv iota. rewrite (chosen_step rv m (pos + explicit_code m tail * S m)).
+      rewrite Nat.Div0.mod_add, Nat.mod_small by exact Small.
+      rewrite Nat.div_add by lia. rewrite (Nat.div_small _ _ Small), Pick. cbn [Nat.add].
+      apply chain_pointwise. intros a depth y. rewrite (IH tail _ Short).
+      destruct (chosen_arranged_run rv m (explicit_code m tail) (l ++ r) Short) as [order P].
+      apply (arranged_lengths _ _ _ _ P). intros rs t N.
+      rewrite after_result; [reflexivity|rewrite N,Short; lia].
+Qed.
+
 Lemma insert : forall u v, (forall d s, act u d s = Some (Returned s v)) ->
   forall us order run, arranged rv us order run ->
   forall front back, order = front ++ back ->
@@ -153,11 +202,13 @@ Definition insertion i f (args : list expr) e (tail : list (option expr)) :=
     (forall code still, L.act (T.machine_unit kernel_layout code
        (T.operand_of e still (T.eval kernel_names kernel_global kernel_layout kernel_tables
          kernel_marks (scope_of f) [] e)) (NativeCxxUnits.ByValue t)) = L.done (RVal v)) /\
-    forall E us order run, List.length us = List.length args ->
-      arranged rv us order run -> forall front back, order = front ++ back ->
+    forall E us, List.length us = List.length args ->
       let u := last_unit E f e t in
-      exists full, arranged rv (us ++ [u]) (front ++ u :: back) full /\
-        forall d s, full (kernel E i) d s = run (kernel E i) d s.
+      (forall order run, arranged rv us order run -> forall front back, order = front ++ back ->
+       exists full, arranged rv (us ++ [u]) (front ++ u :: back) full /\
+         forall d s, full (kernel E i) d s = run (kernel E i) d s) /\
+      forall n d s, in_any_order n (us ++ [u]) (kernel E i) d s =
+        in_any_order (explicit_code (List.length args) n) us (kernel E i) d s.
 
 Local Lemma delivered : forall i f (args : list expr) e tail xs,
   kernel_function i = Some f -> 2 <= List.length (fn_params f) ->
@@ -168,11 +219,20 @@ Proof.
   intros * Found Enough Len (-> & p & t & w & v & Param & Ty & Done & Machine & Eval & Install) Missing.
   rewrite Len in Param. split; [reflexivity|]. exists p,t,v. split; [exact Param|]. split; [exact Ty|].
   split; [intros; apply Machine|].
-  intros E us order run Length Plan front back Eq u.
-  destruct (insert u (RVal v) (Eval E (kernel E) (scope_of f) []) _ _ _ Plan _ _ Eq)
-    as (full & More & Same).
-  exists full. split; [exact More|]. intros d s. rewrite Same.
-  apply (arranged_lengths _ _ _ _ Plan). intros rs y Size. rewrite Length in Size.
+  intros E us Length u.
+  assert (LastArg : forall rs d y, List.length rs = List.length us ->
+    kernel E i (rs ++ [RVal v]) d y = kernel E i rs d y).
+  2: { split.
+    - intros order run Plan front back Eq.
+      destruct (insert u (RVal v) (Eval E (kernel E) (scope_of f) []) _ _ _ Plan _ _ Eq)
+        as (full & More & Same).
+      exists full. split; [exact More|]. intros d s. rewrite Same.
+      apply (arranged_lengths _ _ _ _ Plan). intros. now apply LastArg.
+    - intros n d s. rewrite !in_any_order_run, length_app. cbn [List.length]. rewrite Nat.add_1_r, Length.
+      rewrite (delete_unit u (RVal v) (Eval E (kernel E) (scope_of f) []) _ _ _ Length).
+      destruct (chosen_arranged_run rv _ (explicit_code (List.length args) n) us Length) as [order Plan].
+      apply (arranged_lengths _ _ _ _ Plan). intros. now apply LastArg. }
+  intros rs d y Size. rewrite Length in Size.
   assert (Last : skipn (List.length rs) (fn_defaults f) = [Some e]) by now rewrite Size.
   apply (enter_with_default i f rs e (RVal v) (RVal w) Found Enough Last).
   - intros B call. apply (transfer f B call xs rs (RVal w)); [now rewrite Len|].
@@ -266,6 +326,8 @@ Definition positions method sc ls i es f e p (tail : list (option expr)) modes m
         exists order run, arranged rv ws order run /\
           argument_units B kernel_layout modes us call d y = run call d z /\
           reaches F kernel_enter kernel_open (run call d z) (A.entry method sc ls i es c this modes) y /\
+          (forall n, explicit_code (List.length (source_args ls es)) n = code ->
+            in_any_order n (ws ++ [u]) call d z = run call d z) /\
           forall front back, order = front ++ back ->
             exists full, arranged rv (ws ++ [u]) (front ++ u :: back) full /\
               full call d z = run call d z.
@@ -305,7 +367,9 @@ Proof.
   assert (Len : List.length ws = List.length args).
   { unfold ws,us,args. rewrite prepared_length, I.retained_roles, length_map.
     rewrite (A.names _ _ _ _ Link). reflexivity. }
-  intros front back Eq. destruct (Insert B ws order run Len Plan front back Eq) as (full & More & Same).
+  destruct (Insert B ws Len) as [Places Reduce]. split.
+  { intros n Pick. unfold u, call. fold args in Pick. now rewrite (Reduce n d z), Pick. }
+  intros front back Eq. destruct (Places order run Plan front back Eq) as (full & More & Same).
   exists full. split; [exact More|]. rewrite Run. exact (Same d z).
 Qed.
 
