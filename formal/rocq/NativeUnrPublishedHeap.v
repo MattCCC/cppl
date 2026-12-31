@@ -85,7 +85,7 @@ Definition returned_from p (e : event) q :=
 
 Lemma member_step : forall E m x e y,
   bstep E (kernel_buffer E) x = Some (e,y) ->
-  numbered_at x -> returned_from (PInside m x) e (inside m y).
+  numbered_at x -> returned_from (PInside m x) e (NativeUnrBufferHost.inside m y).
 Proof.
   intros * Step Names.
   pose proof (numbered_bstep _ _ _ _ _ Step Names) as Next.
@@ -350,11 +350,16 @@ Theorem publication_heap : forall prior c im s es u t result v,
           (forall a, a < next (blocks h) ->
             lookup a (memory (blocks d)) = lookup a (memory (blocks h))) /\
           NativeUnrBoxProjection.returned_boxes (machine c) h n P p r d /\
+          NativeUnrInputBoxes.comparison c h n p d /\
           NativeUnrPublicationReturn.forwarded (machine c) h n P p r d).
 Proof.
   intros prior c im s es u t result v G Start Args Run Exit Verdict.
   destruct (check_storage prior c im s es u _ Start Args Run Exit) as [Post Returned].
   destruct (Returned v Verdict) as [_ Publish].
+  destruct (original prior _ _ Start) as (i & Read & _ & Represented & _).
+  change (observe_arguments (integrated prior) s = Some (Check c im)) in Args.
+  rewrite Args in Read. injection Read as <-.
+  destruct (proj2 (proj2 Post)) as (Image & _ & _ & _ & Accepted).
   destruct (checked_blocks prior c im s es u t result Start Args Run Exit)
     as (fs & E & sigma & own & h & Eq & Before & Names & State).
   split; [exact Post|]. exists fs,E,sigma,own,h. split; [exact Eq|]. split; [exact Before|].
@@ -368,8 +373,11 @@ Proof.
   split; [reflexivity|]. exists d. split; [reflexivity|]. split; [exact Age|].
   split; [exact Nd|]. split.
   - intros x Lt. rewrite (proj1 (proj2 Age)). exact (NativeUnrSpecialCopy.enlarged_keeps _ _ _ _ More Lt).
-  - split; [|exact Received].
-    exact (NativeUnrBoxProjection.after_conversion _ _ _ _ _ _ _ _ Built (proj1 (proj2 Age))).
+  - split; [exact (NativeUnrBoxProjection.after_conversion _ _ _ _ _ _ _ _ Built (proj1 (proj2 Age)))|].
+    split; [|exact Received].
+    eapply NativeUnrInputBoxes.checked_goal;
+      [exact Represented|rewrite (proj1 Age); exact Image|exact (Accepted v Verdict)|
+       exact Claim|exact Built|exact (proj1 (proj2 Age))].
 Qed.
 
 Import NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces

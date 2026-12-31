@@ -203,6 +203,19 @@ Definition returned_boxes E h n P p r d :=
       exists u y, o = Some u /\ settled_at b l y /\
         stands eq (memory (blocks b)) (box u) y cells /\ copied E b l u y cells.
 
+(* Both the enclosing expected and the recursive children use the same
+   blocks for every caller continuation of this conversion. *)
+Lemma at_exit : forall E h n z P p r d,
+  conversion E h n z P p r true -> blocks d = blocks z ->
+  numbered d /\ stands eq (memory (blocks d)) (wrapped true (payload P r true))
+    (wrapped true (C.acceptance_object p r true)) (seq (next (blocks h)) n).
+Proof.
+  intros * Run Same. destruct (proj2 Run (fun x => TReturn (HVal x)) [])
+    as (es & ns & y & _ & _ & _ & u & _ & Age & Nu & Rep & _).
+  unfold numbered in Nu |- *. rewrite (proj1 (proj2 Age)) in Nu, Rep.
+  rewrite Same. exact (conj Nu Rep).
+Qed.
+
 Theorem after_conversion : forall E h n z P p r d,
   conversion E h n z P p r true -> blocks d = blocks z ->
   returned_boxes E h n P p r d.
@@ -212,14 +225,9 @@ Proof.
   set (w := wrapped true (C.acceptance_object p r true)).
   set (s := A.born v (client d)). set (b := at_source d d w).
   intros route o Read.
-  destruct (proj2 Run (fun x => TReturn (HVal x)) [])
-    as (es & ns & y & _ & _ & _ & u & _ & Age & Nu & Rep & _).
-  assert (Names : numbered b).
-  { unfold numbered in Nu |- *. rewrite (proj1 (proj2 Age)) in Nu.
-    unfold b. cbn [at_source blocks]. now rewrite Same. }
-  assert (Stored : lies eq (memory (blocks b)) v w (seq (next (blocks h)) n)).
-  { rewrite (proj1 (proj2 Age)) in Rep. unfold b. cbn [at_source blocks].
-    rewrite Same. exact (stands_lies _ _ _ _ _ Rep). }
+  destruct (at_exit _ _ _ _ _ _ _ _ Run Same) as [Names Heap].
+  assert (Stored : lies eq (memory (blocks b)) v w (seq (next (blocks h)) n))
+    by exact (stands_lies _ _ _ _ _ Heap).
   assert (Here : settled_at b (Raw (at_cell (next (client d)))) w).
   { apply raw_cell with (g := 0). apply lookup_cons_eq. }
   destruct (nested eq b o _ route _ _ _ _ Stored (proj2 (payload_copy P r true))
@@ -230,5 +238,5 @@ Proof.
   - specialize (Whole (proj1 (payload_copy P r true))).
     destruct o as [x|]; [|discriminate Whole].
     exists x,a. split; [reflexivity|]. split; [exact Slot|]. split; [exact Stand|].
-    exact (copy_then_assign _ _ _ _ _ _ Names Slot Stand Whole Plain).
+    exact (copy_then_assign _ b _ _ _ _ Names Slot Stand Whole Plain).
 Qed.

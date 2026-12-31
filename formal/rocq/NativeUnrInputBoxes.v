@@ -217,3 +217,68 @@ Proof.
     destruct Image as [[_ [[[_ G] K] _]] _]. split;
       apply reads; [exact Nu|exact G|apply proposition_input|exact Nu|exact K|apply evidence_input].
 Qed.
+
+(* Compare the actual caller goal with the accepted claim.  The two
+   copies have separate live blocks.  Destruction of the inspection
+   object releases precisely the later allocation, with no request. *)
+From CppL Require Import NativeUnrTableTree NativeUnrSpecialReturn NativeUnrSpecialSource
+  NativeUnrSpecialLibrary NativeUnrSpecialRecovery.
+From CppL Require NativeUnrSpecialCompare NativeUnrSpecialBoxAssign NativeKernelValues
+  NativeKernelCapabilityMembers.
+
+Definition comparison c h n p d :=
+  let v := enc_prop (goal c) in
+  exists m t w,
+    enlarged m d t /\ numbered t /\
+    stands eq (memory (blocks t)) v p (seq (next (blocks h)) n) /\
+    stands eq (memory (blocks t)) v w (seq (next (blocks d)) m) /\
+    let b := HStore (client d) (autos d) (blocks t) (operation d) (asked d) in
+    twp (machine c) kernel_special (scoped w (fun _ => kcompare p w)) b
+      (fun ns y x => ns = [] /\ x = Normal true /\ restored d y /\ numbered y /\
+        client y = client d /\ memory (autos y) = memory (autos d) /\
+        operation y = operation d /\ asked y = asked d).
+
+Theorem checked_goal : forall c im result v h n z P p d,
+  NativeUnrTarget.represented (NativeUnrTarget.Check c im) ->
+  check_caller c im (client d) = true -> NativeUnrTarget.publication c result v ->
+  NativeKernelCapabilityMembers.claim (payload P (revision c) true) = Some (v,revision c) ->
+  conversion (machine c) h n z P p (revision c) true -> blocks d = blocks z ->
+  comparison c h n p d.
+Proof.
+  intros * Rep Image Publish Claim Run Same.
+  destruct (NativeUnrBoxProjection.at_exit _ _ _ _ _ _ _ _ Run Same) as [Names Heap].
+  destruct (recovered_claim _ _ _ _ _ Heap) as (q & Read & Output).
+  rewrite NativeKernelCapabilityMembers.claim_acceptance in Read. injection Read as <-.
+  assert (Value : enc_of_prop P = v).
+  { change (Some (enc_of_prop P,revision c) = Some (v,revision c)) in Claim. now injection Claim. }
+  destruct Publish as (Q & k & cap & _ & _ & V & Goal & _).
+  assert (Agree : enc_of_prop P = enc_prop (goal c)) by (rewrite Value,V,Goal; reflexivity).
+  rewrite Agree in Output.
+  destruct (caller_supplied c im (proj1 Rep)) as (_ & _ & _ & _ & _ & _ & Fits & _).
+  apply lies_representable, prop_fits' in Fits.
+  destruct (NativeKernelValues.prop_compares _ Fits _ Fits) as (ans & Eq & Decide).
+  assert (Yes : ans = true) by exact (proj2 Decide eq_refl). subst ans.
+  rewrite compared_goal_holds in Eq.
+  set (v0 := enc_prop (goal c)) in *.
+  assert (Compared : compared v0 v0 = Some (Some true)).
+  { destruct (compared v0 v0) as [[r|]|]; [now injection Eq as ->|discriminate|discriminate]. }
+  destruct (from_image _ d Names Rep Image) as [GoalSlot _].
+  destruct GoalSlot as (cell & m & t & w & _ & _ & More & Nt & Input & _).
+  pose proof (lies_stands _ _ _ _ _ (NativeUnrSpecialBoxAssign.lies_enlarged _ _ _ _ _ _ _ Names
+    (stands_lies _ _ _ _ _ Output) More)) as Left.
+  exists m,t,w. split; [exact More|]. split; [exact Nt|]. split; [exact Left|]. split; [exact Input|].
+  set (b := HStore (client d) (autos d) (blocks t) (operation d) (asked d)).
+  eapply owning_local with (v := v0) (A := seq (next (blocks d)) m); [apply seq_NoDup|].
+  eapply twp_mono; [exact (NativeUnrSpecialCompare.compare_goal_holds eq (machine c) (pushed w b)
+    v0 v0 p w _ _ Left Input ltac:(rewrite Compared; discriminate))|].
+  intros ns a x (-> & (Cl & Bl & Op & Ask & Mem & Time) & End).
+  rewrite Compared in End. split; [exact Mem|]. split; [exact Time|].
+  assert (Na : numbered a) by (unfold numbered; rewrite Bl; exact Nt).
+  split; [exact Na|]. split; [rewrite Bl; exact Input|].
+  split; [reflexivity|]. split; [exact End|].
+  split.
+  - change (restored d (without (seq (next (blocks d)) m) a)).
+    apply give_back_new; [exact Names|]. unfold enlarged. rewrite Bl. exact More.
+  - split; [exact (numbered_without (seq (next (blocks d)) m) a Na)|].
+    exact (conj Cl (conj eq_refl (conj Op Ask))).
+Qed.

@@ -1,12 +1,13 @@
-From CppL Require NativeUnrBoxProjection NativeUnrPublishedHeap.
+From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrPublishedHeap.
 Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.element
   NativeUnrBoxProjection.table_entry
   NativeUnrBoxProjection.nested
   NativeUnrBoxProjection.physical
   NativeUnrBoxProjection.copy_then_assign
-  NativeUnrBoxProjection.after_conversion.
-Print Assumptions NativeUnrPublishedHeap.assignment
+  NativeUnrBoxProjection.at_exit
+  NativeUnrBoxProjection.after_conversion
+  NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.retirement
   NativeUnrPublishedHeap.member_back
   NativeUnrPublishedHeap.member_step
@@ -19,9 +20,8 @@ Print Assumptions NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.checked_blocks
   NativeUnrPublishedHeap.publication_heap
   NativeUnrPublishedHeap.different_roots
-  NativeUnrPublishedHeap.defined_context.
-From CppL Require NativeUnrInputBoxes.
-Print Assumptions NativeUnrInputBoxes.direct
+  NativeUnrPublishedHeap.defined_context
+  NativeUnrInputBoxes.direct
   NativeUnrInputBoxes.many
   NativeUnrInputBoxes.vector
   NativeUnrInputBoxes.label
@@ -33,4 +33,5 @@ Print Assumptions NativeUnrInputBoxes.direct
   NativeUnrInputBoxes.facts
   NativeUnrInputBoxes.evidence_input
   NativeUnrInputBoxes.reads
-  NativeUnrInputBoxes.from_image.
+  NativeUnrInputBoxes.from_image
+  NativeUnrInputBoxes.checked_goal.
