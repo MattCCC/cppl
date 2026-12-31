@@ -6,7 +6,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTarget NativeUnrScope NativeUnrMachine NativeUnrHost NativeUnrClosed NativeUnrAdaptive
   NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrAnswering NativeUnrSortedAnswering
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrBufferSorted
-  NativeUnrImportedHistory NativeUnrFreshHost.
+  NativeUnrImportedHistory NativeUnrFreshHost NativeKernelReachedTokens NativeUnrPublicationHistory.
+From CppL Require NativeCxxTokens NativeUnrOwnedPublication NativeUnrReturnMoves NativeUnrPublicationReturn.
 From CppL Require NativeUnrWitness.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -125,4 +126,94 @@ Proof.
     eapply (launch_transfer sorted_buffer enters reserve fixed exits);
       [exact (Gaps c im _ (proj1 S) Read Call)|auto].
 Qed.
+
+(* The abstract run consumes a pick at each step. The concrete
+   machine consumes one only at Arrange. runs_drawn indexes the
+   choices already present in the single matching run by step. *)
+Theorem project_exit : forall f s i es u o,
+  start integrated source_octets f s -> observe_arguments integrated s = Some i ->
+  NativeUnrTarget.path integrated s es u -> observe_exit integrated u = Some o ->
+  exists a gs b, start (fresh_host prior) source_octets f a /\
+    observe_arguments (fresh_host prior) a = Some i /\
+    NativeUnrTarget.path (fresh_host prior) a gs b /\ observe_exit (fresh_host prior) b = Some o.
+Proof.
+  intros f [i sigma pi|y] j es u o [Begin O] Args Run Exit; [|contradiction].
+  change (Some (answered i pi) = Some j) in Args. injection Args as <-.
+  pose proof (launch_paths sorted_buffer enters reserve fixed _ _ _ Run) as Path.
+  apply (proj1 (same_buffer_paths f _ Begin _ _)) in Path.
+  assert (End : observe_exit NativeUnrBufferEndpoint.host (reserve u) = Some o).
+  { change (observe_exit sorted_buffer (reserve u) = Some o). now rewrite exits. }
+  destruct Begin as (checker & j & tau & rho & _ & Found & _ & _ & M & Match & Eq).
+  cbn [reserve] in Eq. injection Eq as <- <- <-.
+  rewrite entries_found in Found. injection Found as <-.
+  remember (reserve (Calling point i sigma pi)) as a eqn:A in Path.
+  remember (reserve u) as b in Path, End.
+  destruct Path as [a|a m b e es Move Steps]; subst a.
+  - discriminate End.
+  - destruct Move as [_ ->].
+    destruct (walking point stepP exitP initial observes clock policy smaller reflects fit _ _ _ Steps)
+      as (z & -> & W).
+    destruct (source_exit _ _ _ _ _ _ Match W End) as (gs & Trace).
+    assert (R : runs (environment (prepare prior (answered i pi))) (entered captured) (opened captured)
+      (launched (prepare prior (answered i pi)) (symbol (answered i pi))) gs (Stopped o)).
+    { destruct i; exact Trace. }
+    destruct (runs_drawn _ _ _ _ _ _ R 0 sigma) as (tau & _ & D).
+    exists (before_call (answered i pi) tau), (Action Control :: gs),
+      (At captured (environment (prepare prior (answered i pi))) tau (length gs) (Stopped o)).
+    replace (symbol (prepare prior i)) with (symbol (answered i pi)) by (destruct i; reflexivity).
+    split.
+    + apply may_begin; [exact (owed_every i pi O)|]. apply source_history. destruct i; exact M.
+    + split; [reflexivity|]. split; [|reflexivity].
+      econstructor; [split; reflexivity|].
+      apply (proj2 (body_paths prior _ eq_refl _ _)). exact (NativeUnrClosed.walks _ _ _ _ _ _ _ D).
+Qed.
+
+(* The allocation failure, if any, is attributed to the actual request
+   trace. On publication recover and destroy the same returned storage. *)
+Theorem check_storage : forall c im s es u o,
+  start integrated source_octets entry_point s ->
+  observe_arguments integrated s = Some (Check c im) ->
+  NativeUnrTarget.path integrated s es u -> observe_exit integrated u = Some o ->
+  post (Check c im) es o /\
+  match o with
+  | Returned t r => forall v, verdict_of r = Publishes v ->
+      NativeUnrOwnedPublication.owned c r v t /\ NativeUnrPublicationReturn.returned_publication c r v t
+  | Raised _ _ => True
+  | _ => False
+  end.
+Proof.
+  intros c im s es u o Begin Args Path End.
+  destruct (proj2 (proj1 integrated_refined _ (or_introl eq_refl)) _ Begin)
+    as (i & Read & _ & _ & _ & Finish).
+  rewrite Args in Read. injection Read as <-.
+  destruct (Finish _ _ Path) as [_ Tail]. rewrite End in Tail. split; [exact (proj2 Tail)|].
+  destruct Tail as [_ [_ [_ Facts]]].
+  destruct o as [t r|t e| |]; try contradiction; [|exact I].
+  intros v V. destruct Facts as (_ & _ & _ & _ & Published).
+  pose proof (Published v V) as Pub.
+  exact (conj (NativeUnrOwnedPublication.publication_owned _ _ _ Pub t)
+    (NativeUnrPublicationReturn.return_then_recover _ _ _ t (NativeUnrReturnMoves.publication_return _ _ _ Pub))).
+Qed.
 End Integrated.
+
+(* Success, refusal and allocation failure all advance the very same
+   history. A later call can change allocator and reset its input clock. *)
+Theorem define_storage : forall n past extra x s es u o t,
+  let H := integrated (watermark n :: extra) in
+  NativeUnrFreshHost.history n past ->
+  start H source_octets define_point s -> observe_arguments H s = Some (Define x) ->
+  NativeUnrTarget.path H s es u -> observe_exit H u = Some o -> ends_on o t ->
+  NativeCxxTokens.later (bring_in (store_before x) (watermark n :: extra)) t /\
+  extends_well (imported x (watermark n :: extra)) (Some o) /\
+  NativeUnrFreshHost.history (next t) (exit_context x t ++ incoming (store_before x) extra ++ past) /\
+  (o = Returned t success -> exists d token, denoted x d /\
+    fetch (memory t) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some token)) /\
+    n <= token < next t /\ earlier_than (store_before x) (extra ++ past) token).
+Proof.
+  intros n past extra x s es u o t H History S A P End At.
+  destruct (project_exit _ _ _ _ _ _ _ S A P End) as (a & gs & b & Begin & Read & Path & Exit).
+  destruct (live_exit _ _ _ _ _ _ _ Begin Read Path Exit At) as [Frame Result].
+  split; [exact Frame|]. split; [exact Result|]. split.
+  - exact (NativeUnrFreshHost.After n past extra x a gs b o t History Begin Read Path Exit At).
+  - intros ->. exact (session_fresh n past extra x a gs b t History Begin Read Path Exit).
+Qed.

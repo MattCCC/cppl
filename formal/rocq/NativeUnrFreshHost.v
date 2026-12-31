@@ -142,6 +142,18 @@ Proof.
       eapply transfer; [rewrite Eq; exact (Gaps c im s Start Args Call)|auto].
 Qed.
 
+Lemma body_paths : forall s, ready s = s ->
+  forall es t, NativeUnrTarget.path fresh_host s es t <-> NativeUnrTarget.path source_host s es t.
+Proof.
+  intros s Same. intros es t. split; intro Walk; revert Same.
+  - induction Walk as [s|s u t e es Move Tail IH]; intros Equal; [constructor|].
+    change (moves (ready s) e u) in Move. rewrite Equal in Move.
+    eapply More; [exact Move|exact (IH (after_launch _ _ _ Move))].
+  - induction Walk as [s|s u t e es Move Tail IH]; intros Equal; [constructor|].
+    eapply More; [|exact (IH (after_launch _ _ _ Move))].
+    change (moves (ready s) e u). now rewrite Equal.
+Qed.
+
 (* In particular no request index changes in a reached execution
    whose outstanding values are already accounted for. *)
 Theorem unchanged : forall x s,
@@ -154,13 +166,7 @@ Proof.
   { destruct s as [d f i sigma|]; [injection Args as ->|discriminate].
     cbn [ready prepare]. unfold imported. rewrite (clock_unchanged _ _ R B).
     destruct x. reflexivity. }
-  clear Args R B. intros es t. split; intro Walk; revert Same.
-  - induction Walk as [s|s u t e es Move Tail IH]; intros Equal; [constructor|].
-    change (moves (ready s) e u) in Move. rewrite Equal in Move.
-    eapply More; [exact Move|exact (IH (after_launch _ _ _ Move))].
-  - induction Walk as [s|s u t e es Move Tail IH]; intros Equal; [constructor|].
-    eapply More; [|exact (IH (after_launch _ _ _ Move))].
-    change (moves (ready s) e u). now rewrite Equal.
+  exact (body_paths s Same).
 Qed.
 
 Lemma live_exit : forall x s es u o t,

@@ -8,6 +8,7 @@ Print Assumptions NativeUnrFreshHost.launch_paths
   NativeUnrFreshHost.transfer
   NativeUnrFreshHost.post_original
   NativeUnrFreshHost.fresh_refined
+  NativeUnrFreshHost.body_paths
   NativeUnrFreshHost.unchanged
   NativeUnrFreshHost.live_exit
   NativeUnrFreshHost.issued_fresh
