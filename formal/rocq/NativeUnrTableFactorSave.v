@@ -1456,9 +1456,9 @@ Definition cache_payment_at (escape : (nat -> bool) -> NativeCxxLogic.heap -> na
     i init es z state a
     (wrap : (nat -> bool) -> NativeCxxLogic.heap -> nat -> place -> place -> nat -> nat -> nat ->
       list NativeUnrMachine.frame -> nat -> bool -> Normalize.poly -> Z -> Prop)
-    tau own U n term ty f key d F w s poly b cf route :=
+    tau own U n term ty f key d F w s poly b cf route (res : ending rv) :=
   let ret := fun v => prepared_exit n (CReturn v) in
-    (save_input a d key U w s /\
+    (res = Normal (NativeUnrTablePathFind.as_index 0) /\ save_input a d key U w s /\
      factor_charge (escape own U n F) i init es z own U n a term ty f key d F w s poly b cf route
        (fun picks clock => let amount := operand_amount route w cf in
           coefficient_exit i init es z picks own U n a term ty f key d F w s poly route clock amount /\
@@ -1466,17 +1466,17 @@ Definition cache_payment_at (escape : (nat -> bool) -> NativeCxxLogic.heap -> na
           finish own U n F w poly route clock amount /\
           (route = Some [] -> w <> 0 -> serve (actual i) clock 0 term_need = None ->
            escape own U n F \/ wrap own U n term ty f key d F w s poly amount)) \/
-     (exists err, NativeKernelInterface.core_error err /\
+     (exists err, res = Normal (factor_error err) /\ NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
-     exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
+     exists e, res = Thrown e /\ past_result i init es z tau own ret F (State U b) (Thrown e)).
 
-Definition cache_payment_by finish i init es z :=
-  cache_payment_at (scalar_raised i init es z) finish i init es z.
+Definition cache_payment_by finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route :=
+  exists res, cache_payment_at (scalar_raised i init es z) finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route res.
 Definition cache_payment_with := cache_payment_by (fun _ _ _ _ _ _ _ _ _ => True).
 Definition cache_payment i init es z state a :=
   cache_payment_with i init es z state a (wrap_item i init es z a).
 
-Definition cache_after_index escape finish i init es z state a wrap tau own k K ty w s parts :=
+Definition cache_after_index escape finish i init es z state a wrap tau own k K ty w s parts res :=
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
     let route := first_route poly d in
@@ -1484,9 +1484,9 @@ Definition cache_after_index escape finish i init es z state a wrap tau own k K 
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    cache_payment_at escape finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route.
+    cache_payment_at escape finish i init es z state a wrap tau own U n term ty f key d F w s poly b cf route res.
 Definition cache_selection_at escape finish i init es z state a wrap tau own k K ty w s parts :=
-  branch w s parts <> Direct \/ cache_after_index escape finish i init es z state a wrap tau own k K ty w s parts.
+  branch w s parts <> Direct \/ exists res, cache_after_index escape finish i init es z state a wrap tau own k K ty w s parts res.
 
 Definition cache_selection_by finish i init es z :=
   cache_selection_at (scalar_raised i init es z) finish i init es z.
@@ -1908,24 +1908,24 @@ Lemma written_index : forall i init es z a,
      wrap_item i init es z a own U n term ty f key d F w s poly amount ->
      row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
        wrap own U n term ty f key d F w s poly amount) ->
-  index_selection access i init es z a tau own k K ty w s parts ->
+  forall res, index_selection access i init es z a tau own k K ty w s parts res ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_after_index escape finish i init es z (src held mem) a wrap tau own k K ty w s parts.
+  cache_after_index escape finish i init es z (src held mem) a wrap tau own k K ty w s parts res.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path access escape finish wrap InputOf Release Complete Resume
+  intros * Ready Ow Fit Earlier Prior. intros * End Path access escape finish wrap InputOf Release Complete Resume res
     (term & n & f & key & d & M & cf & ms & v & F & U & b &
     Stack & Callback & Low & Away & Typed & Valid & Poly & Move & Done).
   set (poly := ((parts,cf)::ms,v)) in *.
   set (route := first_route poly d) in *.
   enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-    cache_payment_at escape finish i init es z (src held mem) a wrap tau own U n term ty f key d F w s poly b cf route).
+    cache_payment_at escape finish i init es z (src held mem) a wrap tau own U n term ty f key d F w s poly b cf route res).
   { destruct Later as [Now|After];[now left|right].
     exists term,n,f,key,d,M,cf,ms,v,F,U,b.
     exact (conj Stack (conj Callback (conj Low (conj Away (conj Typed (conj Valid (conj Poly (conj Move After)))))))). }
-  destruct Done as [[Grant [Early|[Debt|(
-    picks & clock & prefix & last & suffix & out & saved & Cut & Start & Rem & Here & At & Wide & Below & Origin & Exit)]]]|Rest].
-  - right. left. split;[exact (InputOf _ _ _ _ _ _ _ Grant)|left;exact (Release _ _ _ _ _ _ _ Grant Early)].
-  - right. left. split;[exact (InputOf _ _ _ _ _ _ _ Grant)|right;now left].
+  destruct Done as [[Index [Grant [Early|[Debt|(
+    picks & clock & prefix & last & suffix & out & saved & Cut & Start & Rem & Here & At & Wide & Below & Origin & Exit)]]]]|Rest].
+  - right. left. split;[exact Index|]. split;[exact (InputOf _ _ _ _ _ _ _ Grant)|left;exact (Release _ _ _ _ _ _ _ Grant Early)].
+  - right. left. split;[exact Index|]. split;[exact (InputOf _ _ _ _ _ _ _ Grant)|right;now left].
   - pose proof (InputOf _ _ _ _ _ _ _ Grant) as Input.
     assert (Read : fetch U ty = Some (type_value w s)).
     { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Typed. }
@@ -1942,7 +1942,7 @@ Proof.
       (route = Some [] -> w <> 0 -> serve (actual i) clock 0 term_need = None ->
        escape own U n F \/ wrap own U n term ty f key d F w s poly amount)).
     { destruct Current as [Now|ReadyAt];[now left|].
-      right. left. split;[exact Input|right;right].
+      right. left. split;[exact Index|]. split;[exact Input|right;right].
       exists picks,clock,prefix,last,suffix,out,saved.
       split;[exact Cut|]. split;[exact Start|]. split;[exact Rem|]. split;[exact Here|]. split;[exact At|].
       split;[exact Wide|]. split;[exact Below|]. split;[exact Origin|]. split;[exact Exit|]. split;[exact Next|].
@@ -1983,10 +1983,10 @@ Lemma written_or : forall i init es z a,
   cache_selection_at escape finish i init es z (src held mem) a wrap tau own k K ty w s parts.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path access escape finish wrap InputOf Release Complete Resume
-    [Other|After];[right;now left|].
+    [Other|[res After]];[right;now left|].
   destruct (written_index _ _ _ _ _ Ready Ow Fit Earlier Prior tau own k K ty w s parts rho held mem op J
-    End Path access escape finish wrap InputOf Release Complete Resume After)
-    as [Done|Later];[now left|right;now right].
+    End Path access escape finish wrap InputOf Release Complete Resume res After)
+    as [Done|Later];[now left|right;right;now exists res].
 Qed.
 
 Lemma written_progress : forall i init es z a,

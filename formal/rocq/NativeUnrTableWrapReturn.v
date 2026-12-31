@@ -986,7 +986,7 @@ Lemma index_registered : forall prefix_rows i init es z a,
   framed_site prefix_rows i init es a n k K ty w s parts ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
+  cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts res.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site budget initial_heap tick0 res Selection.
   pose (access := fun poly count F d j addr U =>
@@ -998,7 +998,7 @@ Proof.
     as [Done|Later];[now left|].
   refine (written_index i init es z a Ready Ow Fit Earlier Prior tau own k K ty w s parts
     rho held mem op J End Path access (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a)
-    (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ Later).
+    (registered_cache i init es z a (src held mem)) (fun _ _ _ _ _ _ _ H => proj1 H) _ _ _ res Later).
   { intros poly count F d j addr U Grant.
     exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End). }
   { intros picks U count term addr key d F poly route clock amount
@@ -1056,11 +1056,11 @@ Lemma selection_registered : forall prefix_rows i init es z a,
   cache_selection_at (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a (registered_cache i init es z a (src held mem)) tau own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Site
-    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
+    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & _ & Returned)|[Other _]])].
   2: { right. now left. }
   destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
     tau own k K ty n w s parts Site r base c res Returned)
-    as [Done|Later];[now left|right;now right].
+    as [Done|Later];[now left|right;right;now exists res].
 Qed.
 
 Definition after_wrap_registration prefix_rows i init es z state a :=

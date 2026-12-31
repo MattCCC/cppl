@@ -318,6 +318,7 @@ Proof.
 Qed.
 From CppL Require Import NativeUnrTableVariableState.
 
+
 Definition index_result i init es z a tau own k K r base ty w s parts n b res :=
   variable_return i init es z a tau own k K r base ty w s parts b res /\
   (res = Normal (as_index 0) ->
@@ -331,10 +332,10 @@ Lemma index_exit_in_run : forall i init es z a tau own k K r base ty w s parts n
   (res = Normal (as_index 0) \/ (exists err, res = Normal (factor_error err) /\ NativeKernelInterface.core_error err) \/
      exists e, res = Thrown e) ->
   past_result i init es z tau own ret F (State N d) res ->
-  exists b answer, index_result i init es z a tau own k K r base ty w s parts n b answer.
+  index_result i init es z a tau own k K r base ty w s parts n d res.
 Proof.
   intros * Ow Fit End Low Origin Moved Level Kind Past.
-  destruct (level_raise _ _ _ Level) as [V Put]. exists d,res.
+  destruct (level_raise _ _ _ Level) as [V Put].
   assert (Exit : past_result i init es z tau own k K (State V d) res).
   { refine (advance_result i init es z tau own ret F N d res k K (State V d) res [] dest End Past _).
     destruct res as [v|err].
@@ -347,9 +348,31 @@ Proof.
   exact (record_index i init es z a tau own k K n f idx b sf x y t cell R r V d Low Level Put Past).
 Qed.
 
+Lemma refusal_allocation : forall E v c e,
+  refusal E v c = Some e -> NativeCxxLogic.only_allocation e.
+Proof.
+  intros * Fail. unfold refusal in Fail.
+  destruct (owns_storage v);[exact (serve_kind _ _ _ _ _ Fail)|discriminate].
+Qed.
+
+Definition failed_as (wrap : value -> rv) (allow : exception_kind -> Prop) (result : ending rv) :=
+  (exists err, result = Normal (wrap err) /\ NativeKernelInterface.core_error err) \/
+  (exists e, result = Thrown e /\ allow e).
+
+Lemma index_refused : forall E d err,
+  NativeKernelInterface.core_error err ->
+  failed_as factor_error NativeCxxLogic.only_allocation (refused_index E d err).
+Proof.
+  intros * Core. unfold refused_index. destruct (refusal E err (S d)) as [e|] eqn:Cost.
+  - right. exists e. exact (conj eq_refl (refusal_allocation _ _ _ _ Cost)).
+  - left. exists err. exact (conj eq_refl Core).
+Qed.
+
 Definition factor_return_at (keep : NativeCxxLogic.heap -> Prop -> Prop)
     i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts :=
-  (exists d res, index_result i init es z a tau own k K r base ty w s parts n d res) \/
+  (exists d res, ((res = Normal (as_index 0) /\ branch w s parts = Direct) \/
+                  failed_as factor_error NativeCxxLogic.only_allocation res) /\
+     index_result i init es z a tau own k K r base ty w s parts n d res) \/
   (branch w s parts <> Direct /\
    exists R x y t cell d,
      let M := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
@@ -386,22 +409,28 @@ Lemma factor_selected_at : forall (keep : NativeCxxLogic.heap -> Prop -> Prop) i
   limit_reply res ->
   selected_response i init es z a tau own F cmd ret M d res ->
   (res = Normal (accepted VUnit) -> forall P : Prop, P -> keep M P) ->
-  factor_return_at keep i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts.
+  match res with
+  | Normal _ => factor_return_at keep i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts
+  | Thrown e => index_result i init es z a tau own k K r base ty w s parts n d (Thrown e)
+  end.
 Proof.
   intros * Ow Fit End Low Origin -> Moved Level Path Term Facts Index TypeAt Nonempty Size Good Reply Past Retain.
   pose proof (index_exit_in_run i init es z a tau own k K r base ty w s parts n f idx b sf x y t cell R) as Exit.
   destruct res as [v|e].
-  2: { left. exact (Exit d (Thrown e) dest Ow Fit End Low Origin Moved Level (or_intror (or_intror (ex_intro _ e eq_refl))) Past). }
+  2: { exact (Exit d (Thrown e) dest Ow Fit End Low Origin Moved Level (or_intror (or_intror (ex_intro _ e eq_refl))) Past). }
   destruct Reply as [->|(msg & -> & _)].
   - assert (Which : branch w s parts = Direct \/ branch w s parts <> Direct)
       by (destruct (branch w s parts);[now left|right;discriminate|right;discriminate]).
     destruct Which as [DirectCase|Nested].
     + destruct (direct_in_run i init es z tau own a ty q n f idx b sf cv result yes no _ (S d) F w s parts
         dest End Path Term Facts Index TypeAt Nonempty Size Good DirectCase (clear_result_forget _ _ _ _ _ _ _ _ _ _ _ Past)) as [h Last].
-      left. exact (Exit h _ dest Ow Fit End Low Origin Moved Level (or_introl eq_refl) Last).
+      left. exists h,(Normal (as_index 0)). split;[left;exact (conj eq_refl DirectCase)|].
+      exact (Exit h _ dest Ow Fit End Low Origin Moved Level (or_introl eq_refl) Last).
     + right. split;[exact Nested|]. exists R,x,y,t,cell,(S d).
       exact (conj Moved (conj Level (conj Term (conj Facts (conj Index (conj TypeAt (Retain eq_refl _ Past))))))).
   - left. set (err := NativeKernelSubtractDiagnostic.malformed msg) in *.
+    exists (after err (S d)),(refused_index (actual i) d err). split.
+    { right. apply index_refused. exists 6%Z,msg;split;[lia|reflexivity]. }
     refine (Exit (after err (S d)) (refused_index (actual i) d err) dest Ow Fit End Low Origin Moved Level _ Past).
     right. unfold refused_index. destruct (refusal (actual i) err (S d)).
     + right. eexists. reflexivity.
@@ -426,7 +455,10 @@ Lemma factor_selected : forall i init es z a tau own k K r base ty q n f idx b s
   parts <> [] -> fits_size (List.length parts) -> every NativeKernelTrees.term_fits parts ->
   limit_reply res ->
   selected_response i init es z a tau own F cmd ret M d res ->
-  factor_return i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts.
+  match res with
+  | Normal _ => factor_return i init es z a tau own k K r base ty q n f idx b sf cv result yes no w s parts
+  | Thrown e => index_result i init es z a tau own k K r base ty w s parts n d (Thrown e)
+  end.
 Proof.
   intros * Ow Fit End Low Origin Layout Moved Level Path Term Facts Index TypeAt Nonempty Size Good Reply Past.
   exact (factor_selected_at (fun _ P => P) i init es z a tau own k K r base ty q n f idx b sf cv result yes no
@@ -981,7 +1013,7 @@ Proof.
         (routed_join _ _ _ _ _ Start Head) Tail Back Seen Supply).
 Qed.
 
-Definition index_selection (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
+Definition index_selection (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts (res : ending rv) :=
   exists term n f key d M cf ms v F U b,
     let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
     let route := first_route poly d in let ret := fun v => prepared_exit n (CReturn v) in
@@ -989,12 +1021,12 @@ Definition index_selection (access : Normalize.poly -> nat -> list NativeUnrMach
     a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
     Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
     NativeKernelLinearMembers.moved a M U /\
-    (access poly n F d key f U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
-     (exists err, NativeKernelInterface.core_error err /\
+    (res = Normal (as_index 0) /\ access poly n F d key f U /\ factor_finished i init es z own U n a term ty f key d F w s poly b cf route \/
+     (exists err, res = Normal (factor_error err) /\ NativeKernelInterface.core_error err /\
        past_result i init es z tau own ret F (State U (after err (S b))) (rejected_answer (actual i) b err)) \/
-     exists e, past_result i init es z tau own ret F (State U b) (Thrown e)).
+     exists e, res = Thrown e /\ past_result i init es z tau own ret F (State U b) (Thrown e)).
 Definition selection_by (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts :=
-  branch w s parts <> Direct \/ index_selection access i init es z a tau own k K ty w s parts.
+  branch w s parts <> Direct \/ exists res, index_selection access i init es z a tau own k K ty w s parts res.
 Definition selection_with (access : nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) :=
   selection_by (fun _ => access).
 Definition selection_outcome := selection_with (fun _ _ _ _ _ _ => True).
@@ -1015,7 +1047,7 @@ Lemma index_progress : forall prefix_rows i init es z,
       gathered_at prefix_rows a U w s poly 1 [(0,Linear.centered w cf)] -> access poly count F d key j U)) ->
   forall r base c res, index_result i init es z a tau own k K r base ty w s parts n c res ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held h) \/
-  index_selection access i init es z a tau own k K ty w s parts.
+  index_selection access i init es z a tau own k K ty w s parts res.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context r base c res [Returned Live].
   destruct Returned as (R & N & _ & _ & _ & Past &
@@ -1023,19 +1055,19 @@ Proof.
      _ & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
   set (poly := ((parts,cf)::ms,v)) in *.
   set (route := first_route poly d) in *.
-  assert (Finish : access poly count F d key addr U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
-      (exists err, NativeKernelInterface.core_error err /\
+  assert (Finish : res = Normal (as_index 0) /\ access poly count F d key addr U /\ factor_finished i init es z own U count a term ty addr key d F w s poly c cf route \/
+      (exists err, res = Normal (factor_error err) /\ NativeKernelInterface.core_error err /\
         past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
           (State U (after err (S c))) (rejected_answer (actual i) c err)) \/
-      (exists e, past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
+      (exists e, res = Thrown e /\ past_result i init es z tau own (fun v => prepared_exit count (CReturn v)) F
         (State U c) (Thrown e)) ->
-    index_selection access i init es z a tau own k K ty w s parts).
+    index_selection access i init es z a tau own k K ty w s parts res).
   { intro Done. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
     exact (conj Frame (conj Call (conj Low (conj Apart (conj Typed (conj Width (conj Good (conj Moved Done)))))))). }
   destruct res as [x|e].
-  2: { right. apply Finish. right. right. now exists e. }
-  destruct Answer as [[-> Operand]|(err & _ & Error & Failed)].
-  2: { right. apply Finish. right. left. exists err. now split. }
+  2: { right. apply Finish. right. right. exists e. now split. }
+  destruct Answer as [[-> Operand]|(err & -> & Error & Failed)].
+  2: { right. apply Finish. right. left. exists err. exact (conj eq_refl (conj Error Failed)). }
   assert (Charge : exists term count addr key d P cf ms v F U N,
     let poly := ((parts,cf)::ms,v) in let route := first_route poly d in
     K = expression_stack d F /\ k = factor_callback (prepared_env a term ty count addr key) (prepared_exit count) d w 0 route /\
@@ -1079,7 +1111,7 @@ Proof.
   - now left.
   - right. exists term,count,addr,key,d,P,cf,ms,v,F,U,c.
     split;[exact Frame|]. split;[exact Call|]. split;[exact Low|]. split;[exact Apart|]. split;[exact Typed|].
-    split;[exact Width|]. split;[exact Good|]. split;[exact Moved|]. left. split;[exact Access|].
+    split;[exact Width|]. split;[exact Good|]. split;[exact Moved|]. left. split;[reflexivity|]. split;[exact Access|].
     destruct Later as [Early|[Detach|(picks & clock & prefix & last & suffix & out & saved &
       Split & Start & Rem & Here & At & Wide & Below & Origin & Exit)]].
     + now left.
@@ -1107,11 +1139,11 @@ Lemma selected_progress : forall prefix_rows i init es z,
   selection_by access i init es z a tau own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Opened carry access Context
-    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & Returned)|[Other _]])].
+    [_ (r & base & L & _ & _ & _ & _ & _ & [(c & res & _ & Returned)|[Other _]])].
   2: { right. now left. }
   destruct (index_progress prefix_rows _ _ _ _ Ready Ow Fit Earlier Prior a tau own k K ty n w s parts
     rho held h cmd J End Opened carry access Context r base c res Returned)
-    as [Done|Later];[now left|right;now right].
+    as [Done|Later];[now left|right;right;now exists res].
 Qed.
 
 Lemma selected_from : forall prefix_rows i init es z,

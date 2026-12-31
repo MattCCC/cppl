@@ -1410,10 +1410,13 @@ Definition loaded_operand i init es z own a :=
   loaded_operand_with (fun _ _ _ _ tau term ty ret K st =>
     clear_result i init es z a tau own (fun _ => builder_value a term ty ret) K st (Normal (RVal VUnit))) a.
 
-Definition failed_definition i init es z own k K M :=
+From CppL Require Import NativeUnrTableBuildFactorResult.
+
+Definition failed_definition_for (allow : exception_kind -> Prop) i init es z own k K M :=
   exists picks f result,
-    ((exists err, result = Normal (rejected err) /\ NativeKernelInterface.core_error err) \/ exists e, result = Thrown e) /\
+    failed_as rejected allow result /\
     past_result i init es z picks own k K (State M f) result.
+Definition failed_definition := failed_definition_for NativeCxxLogic.only_allocation.
 
 Lemma operand_in_run : forall anchor i init es z tau own a ix p k K M n w s x ds limits G r St dest,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
@@ -1435,7 +1438,10 @@ Proof.
   destruct (conversion_type_cases (actual i) a n p tail f L stack ds G x call answer Callback
     ltac:(destruct answer;[exact Typed|exact I]))
     as [(costs & tick & result & Text & Kind)|(fw & fs & -> & Valid & TypeOf)].
-  - left. exists picks,tick,result. split;[exact Kind|].
+  - left. exists picks,tick,result. split.
+    { destruct Kind as [Error|(e & -> & [->|Allocated])];[now left| |].
+      - right. exists e. now split.
+      - right. exists e. now split. }
     refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (costs ++ []) _ End (clear_result_forget _ _ _ _ _ _ _ _ _ _ _ At) _).
     exact (passage_join _ _ _ _ [] _ Text (conversion_return _ _ _ _ _ _ _ _ _ _ _ Low
       (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Take))
@@ -1462,21 +1468,24 @@ Lemma failed_index : forall i init es z a own k K r base ty w s parts q n f idx 
   factor_caller a base k K ty w s parts ->
   NativeKernelLinearMembers.moved a base R -> NativeKernelLinear.level_at R a r ->
   failed_definition i init es z own next (Automatic d :: F) ((d,ptr) :: M) ->
-  exists picks c answer, index_result i init es z a picks own k K r base ty w s parts n c answer.
+  exists picks c answer, failed_as factor_error NativeCxxLogic.only_allocation answer /\
+    index_result i init es z a picks own k K r base ty w s parts n c answer.
 Proof.
   intros * Ow Fit End Low Caller Moved Level (picks & clock & result & Kind & Past).
-  exists picks.
   pose proof (index_exit_in_run i init es z a picks own k K r base ty w s parts n f idx b sf x y t cell R)
     as Exit.
-  destruct Kind as [(err & -> & Core)|(e & ->)].
-  - refine (Exit (after err (S clock)) (definition_refused (actual i) clock err) dest
+  destruct Kind as [(err & -> & Core)|(e & -> & Allocated)].
+  - exists picks,(after err (S clock)),(definition_refused (actual i) clock err).
+    split;[exact (index_refused (actual i) clock err Core)|].
+    refine (Exit (after err (S clock)) (definition_refused (actual i) clock err) dest
       Ow Fit End Low Caller Moved Level _ _).
     + right. unfold definition_refused. destruct (refusal (actual i) err (S clock)) as [e|].
       * right. now exists e.
       * left. exists err. exact (conj eq_refl Core).
     + refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (copy_request err (S clock)) _ End Past _).
       exact (defined_failure (actual i) nested a ty q Return n f idx b sf d ptr M clock F err Core).
-  - refine (Exit clock (Thrown e) dest Ow Fit End Low Caller Moved Level
+  - exists picks,clock,(Thrown e). split;[right;exists e;now split|].
+    refine (Exit clock (Thrown e) dest Ow Fit End Low Caller Moved Level
       (or_intror (or_intror (ex_intro _ e eq_refl))) _).
     refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Past _).
     apply pass_drop. apply resting.
@@ -2370,7 +2379,8 @@ Lemma failed_after_insert : forall i init es z a own k K r base ty w s parts q n
   factor_caller a base k K ty w s parts -> NativeKernelLinearMembers.moved a base R ->
   NativeKernelLinearMembers.moved a ((d,ptr) :: M) V -> NativeKernelLinear.level_at V a r ->
   failed_definition i init es z own next (Automatic d :: F) V ->
-  exists picks c answer, index_result i init es z a picks own k K r base ty w s parts n c answer.
+  exists picks c answer, failed_as factor_error NativeCxxLogic.only_allocation answer /\
+    index_result i init es z a picks own k K r base ty w s parts n c answer.
 Proof.
   intros * Ow Fit End Low Fresh First Second Last Early Caller Moved [cl ->] Level Failure.
   unfold M,frame_at in Level,Failure. cbn [born memory NativeCxxValue.next] in Level,Failure.
@@ -2397,17 +2407,27 @@ From CppL Require Import NativeUnrTableBuildLimitRun NativeUnrTableVariableFailu
   NativeUnrTableBuildLimitText NativeUnrTableBuildWrapBound NativeUnrTableBuildFactorResult.
 From CppL Require NativeUnrTablePathRemainderText.
 
-Lemma finish_insert_after : forall i init es z tau own a k K M n r N q v value L W f result dest,
+Lemma rejected_type_result : forall E d err,
+  NativeKernelInterface.core_error err ->
+  failed_as rejected NativeCxxLogic.only_allocation (rejected_type E d err).
+Proof.
+  intros * Error. unfold rejected_type. destruct (owns_storage err);[destruct (serve _ _ _ _) as [e|] eqn:Cost|].
+  - right. exists e. exact (conj eq_refl (serve_kind _ _ _ _ _ Cost)).
+  - left. exists err. now split.
+  - left. exists err. now split.
+Qed.
+
+Lemma finish_insert_after : forall (allow : exception_kind -> Prop) i init es z tau own a k K M n r N q v value L W f result dest,
   calling (snd z) = Some dest -> a < n -> a < q -> (Z.of_nat (S r) < 4294967296)%Z ->
   took_level a M (S r) N ->
   assign true ((q,Cell 0 v) :: memory (frame_at a N n true))
     (NativeUnrTableBuilder.divisions_field a) value = Some L ->
   NativeKernelLinearMembers.moved a L W -> NativeKernelLinear.level_at W a r ->
-  ((exists err, result = Normal (rejected err) /\ NativeKernelInterface.core_error err) \/ exists e, result = Thrown e) ->
+  failed_as rejected allow result ->
   past_result i init es z tau own (NativeUnrTablePathRemainderText.finish_quotient n)
     (Automatic q :: division_stack n k K) (State W f) result ->
   exists V, NativeKernelLinearMembers.moved a M V /\ NativeKernelLinear.level_at V a (S r) /\
-    failed_definition i init es z own k K V.
+    failed_definition_for allow i init es z own k K V.
 Proof.
   intros * End Early Later Small Put Write [new ->] Level Kind Past.
   destruct (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Write) as [cl Same].
@@ -2428,42 +2448,44 @@ Proof.
       Early Level Up).
 Qed.
 
-Lemma release_insert_after : forall i init es z tau own a k K M n r N q v value L W f e dest,
+Lemma release_insert_after : forall (allow : exception_kind -> Prop) i init es z tau own a k K M n r N q v value L W f e dest,
   calling (snd z) = Some dest -> a < n -> a < q -> (Z.of_nat (S r) < 4294967296)%Z ->
   took_level a M (S r) N ->
   assign true ((q,Cell 0 v) :: memory (frame_at a N n true))
     (NativeUnrTableBuilder.divisions_field a) value = Some L ->
   NativeKernelLinearMembers.moved a L W -> NativeKernelLinear.level_at W a r ->
+  allow e ->
   past_result i init es z tau own (fun _ => Return (RVal VUnit)) (Automatic q :: division_stack n k K)
     (State W f) (Thrown e) ->
   exists V, NativeKernelLinearMembers.moved a M V /\ NativeKernelLinear.level_at V a (S r) /\
-    failed_definition i init es z own k K V.
+    failed_definition_for allow i init es z own k K V.
 Proof.
-  intros * End Early Later Small Put Write Move Level Past.
-  refine (finish_insert_after i init es z tau own a k K M n r N q v value L W f (Thrown e) dest
-    End Early Later Small Put Write Move Level (or_intror (ex_intro _ e eq_refl)) _).
+  intros * End Early Later Small Put Write Move Level Allocated Past.
+  refine (finish_insert_after allow i init es z tau own a k K M n r N q v value L W f (Thrown e) dest
+    End Early Later Small Put Write Move Level (or_intror (ex_intro _ e (conj eq_refl Allocated))) _).
   destruct Past as (pre & x & post & out & live & Steps). now exists pre,x,post,out,live.
 Qed.
 
-Lemma release_insert : forall i init es z tau own a k K M n r N q v value L f e dest,
+Lemma release_insert : forall (allow : exception_kind -> Prop) i init es z tau own a k K M n r N q v value L f e dest,
   calling (snd z) = Some dest -> a < n -> a < q -> (Z.of_nat (S r) < 4294967296)%Z ->
   took_level a M (S r) N ->
   assign true ((q,Cell 0 v) :: memory (frame_at a N n true))
     (NativeUnrTableBuilder.divisions_field a) value = Some L ->
+  allow e ->
   past_result i init es z tau own (fun _ => Return (RVal VUnit)) (Automatic q :: division_stack n k K)
     (State L f) (Thrown e) ->
   exists V, NativeKernelLinearMembers.moved a M V /\ NativeKernelLinear.level_at V a (S r) /\
-    failed_definition i init es z own k K V.
+    failed_definition_for allow i init es z own k K V.
 Proof.
-  intros * End Early Later Small Put Write Past.
+  intros * End Early Later Small Put Write Allocated Past.
   destruct (inserted_frame a N n r q v value L Early ltac:(lia)
     (proj2 (NativeKernelLinearMembers.level_assigned _ _ _ _ Put)) Write) as (H & Layout & Current).
   assert (Read : NativeKernelLinear.level_at L a r).
   { unfold NativeKernelLinear.level_at. rewrite Layout. cbn [frame_at born memory next].
     rewrite !NativeCxxLogic.fetch_there by (cbn [root];lia). exact Current. }
   destruct (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Write) as [cl Same].
-  refine (release_insert_after i init es z tau own a k K M n r N q v value L L f e dest
-    End Early Later Small Put Write _ Read Past).
+  refine (release_insert_after allow i init es z tau own a k K M n r N q v value L L f e dest
+    End Early Later Small Put Write _ Read Allocated Past).
   exists cl. change (root (NativeUnrTableBuilder.divisions_field a)) with a in Same.
   rewrite Same,NativeCxxHeapLogic.update_update. reflexivity.
 Qed.
@@ -3446,11 +3468,11 @@ Proof.
     own p k K L f w s (quotient w s x y) ds limits G r St h F).
 Qed.
 
-Definition temporary_refusal i init es z own a k K L r :=
+Definition temporary_refusal_for (allow : exception_kind -> Prop) i init es z own a k K L r :=
   exists tau d answer V, NativeKernelLinearMembers.moved a L V /\ NativeKernelLinear.level_at V a (S r) /\
-    ((exists err, answer = Normal (factor_error err) /\ NativeKernelInterface.core_error err) \/
-     exists e, answer = Thrown e) /\
+    failed_as factor_error allow answer /\
     past_result i init es z tau own k K (State V d) answer.
+Definition temporary_refusal := temporary_refusal_for NativeCxxLogic.only_allocation.
 
 Lemma normal_temporary : forall start i init es z tau own a k K L f r b cb idx ci clock ct tick cell R d v vec dest,
   let c := S (S f) in let top := short_stack c (singleton_stack f k K) in
@@ -3478,17 +3500,16 @@ Proof.
       clock ct tick cell d v (S f) vec ltac:(unfold c;lia) Level Up)).
 Qed.
 
-Lemma return_temporary : forall i init es z tau own a k K L f r b cb idx ci clock ct tick cell R d answer vec dest,
+Lemma return_temporary : forall (allow : exception_kind -> Prop) i init es z tau own a k K L f r b cb idx ci clock ct tick cell R d answer vec dest,
   let c := S (S f) in let top := short_stack c (singleton_stack f k K) in
   let J := Automatic tick :: Automatic clock :: Automatic idx :: Automatic b :: top in
   let U := (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R c true) in
   let done := fun v => Leave (Leave (index_exit (fun z => Leave (Return z)) c (CReturn v))) in
   calling (snd z) = Some dest -> a < f -> (Z.of_nat (S r) < 4294967296)%Z ->
   NativeKernelLinearMembers.moved a ((S f,vec)::L) R -> NativeKernelLinear.level_at R a r ->
-  ((exists err, answer = Normal (factor_error err) /\ NativeKernelInterface.core_error err) \/
-     exists e, answer = Thrown e) ->
+  failed_as factor_error allow answer ->
   past_result i init es z tau own done J (State U d) answer ->
-  temporary_refusal i init es z own a k K L r.
+  temporary_refusal_for allow i init es z own a k K L r.
 Proof.
   intros * End Low Small Moved Level Kind Past.
   destruct answer as [v|err].
@@ -3518,20 +3539,17 @@ Lemma quotient_refusal : forall i init es z own a p k K M n r N tail value L des
 Proof.
   intros * End Low Small Decl Put v Write (tau & d & answer & V & Moved & Level & Kind & Failed).
   assert (Late : a < q) by (unfold q,quotient_cell,arg_cell;lia).
-  destruct Kind as [(err & -> & Error)|(e & ->)].
+  destruct Kind as [(err & -> & Error)|(e & -> & Allocated)].
   - destruct (NativeUnrTablePathRemainderText.checked_site a p n back
       (ex_intro _ tail (conj Decl eq_refl))) as (rest & _ & Eq).
     rewrite Eq in Failed.
-    refine (finish_insert_after i init es z tau own a k K M n (S r) N q v value L V
+    refine (finish_insert_after NativeCxxLogic.only_allocation i init es z tau own a k K M n (S r) N q v value L V
       (rejection_clock d err) (rejected_type (actual i) d err) dest End Low Late Small Put Write Moved Level _ _).
-    + unfold rejected_type. destruct (owns_storage err);[destruct (serve _ _ _ _)|].
-      * right. now eexists.
-      * left. exists err. now split.
-      * left. exists err. now split.
+    + exact (rejected_type_result _ _ _ Error).
     + refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Failed _).
       exact (NativeUnrTablePathRemainderText.quotient_rejected _ a p n rest d V F err Error).
-  - refine (release_insert_after i init es z tau own a k K M n (S r) N q v value L V d e dest End Low Late Small
-      Put Write Moved Level _).
+  - refine (release_insert_after NativeCxxLogic.only_allocation i init es z tau own a k K M n (S r) N q v value L V d e dest End Low Late Small
+      Put Write Moved Level Allocated _).
     destruct Failed as (pre & x & post & out & live & Steps). now exists pre,x,post,out,live.
 Qed.
 
@@ -3608,12 +3626,11 @@ Proof.
   { exists pre,entry,post,out,live. exact (conj Cut (conj Beg (conj Rem (conj Place At)))). }
   set (done := fun v => Leave (Leave (ret (CReturn v)))).
   assert (Refused : forall num answer,
-    ((exists err, answer = Normal (factor_error err) /\ NativeKernelInterface.core_error err) \/
-     exists e, answer = Thrown e) ->
+    failed_as factor_error NativeCxxLogic.only_allocation answer ->
     past_result i init es z tau own done B (State N num) answer ->
     temporary_refusal i init es z own a k K L (S r)).
   { intros num answer Bad Result. rewrite New in Result.
-    exact (return_temporary i init es z tau own a k K L f (S r) b cb idx ci clock ct tick cell R num answer
+    exact (return_temporary NativeCxxLogic.only_allocation i init es z tau own a k K L f (S r) b cb idx ci clock ct tick cell R num answer
       (Cell 0 (single_factor u)) dest End Low Small More Fuel Bad Result). }
 
   destruct (resume_after_bound a (at_cell idx) (at_cell b) (at_cell (S c)) (RClass 9%positive)
@@ -3623,9 +3640,7 @@ Proof.
        assert (Error : NativeKernelInterface.core_error err) by (exists 6%Z,msg;split;[lia|reflexivity]).
        refine (Refused (after err (S m)) (refused_index (actual i) m err) _
          (advance_result i init es z tau own resume B N m _ done B _ _ _ dest End Past (Fail err Error))).
-       unfold refused_index. destruct (refusal (actual i) err (S m)) as [ex|].
-       - right. now exists ex.
-       - left. exists err. now split. }
+       exact (index_refused _ _ _ Error). }
   right. specialize (Written eq_refl).
   set (St' := NativeKernelLinearVariable.variable_registered St w s u).
   assert (Built : NativeKernelLinear.builder_at N a ds limits G (S r) St').
@@ -4045,21 +4060,24 @@ Proof.
     (eq_trans (NativeCxxLogic.fetch_there d _ W (at_cell a) (Nat.lt_neq _ _ Born)) Obj) X Y Width)
     as (resume & Text & Copy).
   assert (Bad : forall (cmd : rv -> command) tick e,
+    NativeCxxLogic.only_allocation e ->
     past_result i init es z picks own cmd J (State H tick) (Thrown e) ->
     exists V, NativeKernelLinearMembers.moved a M V /\ NativeKernelLinear.level_at V a (S (S (S r))) /\
       failed_definition i init es z own k K V).
-  { intros * Failed. refine (release_insert_after i init es z picks own a k K M n (S (S r)) N q
+  { intros * Allocated Failed. refine (release_insert_after NativeCxxLogic.only_allocation i init es z picks own a k K M n (S (S r)) N q
       (quotient_value w s x y) _ L W tick e _ End Low ltac:(unfold q,quotient_address,quotient_cell,arg_cell;lia)
       (proj1 (proj2 (nested_debit _ _ _ _ _ _ _ Base))) Put Write Moved
-      (proj1 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))) _).
+      (proj1 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))) Allocated _).
     refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Failed _).
     apply pass_drop. apply resting. }
   pose proof (guarded_advance _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Ready Text) as Paid.
-  unfold granted in Paid. destruct (serve _ _ _ _) as [err|];[left;exact (Bad _ _ _ (guarded_forget _ _ _ _ _ _ _ _ _ _ _ _ Paid))|].
+  unfold granted in Paid. destruct (serve _ _ _ _) as [err|] eqn:Cost1;
+    [left;exact (Bad _ _ _ (serve_kind _ _ _ _ _ Cost1) (guarded_forget _ _ _ _ _ _ _ _ _ _ _ _ Paid))|clear Cost1].
   pose proof (guarded_pair _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Paid
     (NativeUnrTableFactory.build_primitive H (S cost) J resume Syntax.ORem w s [x;y])) as Made.
   pose proof (guarded_advance _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Made Copy) as Hit.
-  unfold granted in Hit. destruct (serve _ _ _ _) as [err|];[left;exact (Bad _ _ _ (guarded_forget _ _ _ _ _ _ _ _ _ _ _ _ Hit))|].
+  unfold granted in Hit. destruct (serve _ _ _ _) as [err|] eqn:Cost2;
+    [left;exact (Bad _ _ _ (serve_kind _ _ _ _ _ Cost2) (guarded_forget _ _ _ _ _ _ _ _ _ _ _ _ Hit))|].
   right. exists N,L,tail,f. split;[exact Decl|]. split;[exact Put|]. split;[exact Write|]. split;[exact New|].
   split;[exact Get|]. split;[exact LateAt|]. split;[exact Fresh|]. split;[exact Clean|].
   exists picks,d,W,rest. split;[exact Site|]. split;[exact Eq|]. split;[exact Moved|].
@@ -4164,18 +4182,15 @@ Proof.
     pose proof (NativeKernelLinearMembers.moved_step a cl _ _ Moved) as Changed.
     pose proof (proj1 (proj2 (nested_debit _ _ _ _ _ _ _ Base))) as Small.
     assert (Late : a < q) by (unfold q,quotient_address,quotient_cell,arg_cell;lia).
-    destruct Kind as [(err & -> & Error)|(e & ->)].
-    + refine (finish_insert_after i init es z tau own a k K M n (S (S r)) N q
+    destruct Kind as [(err & -> & Error)|(e & -> & Allocated)].
+    + refine (finish_insert_after NativeCxxLogic.only_allocation i init es z tau own a k K M n (S (S r)) N q
         (quotient_value w s x y) _ L _ (rejection_clock j err) (rejected_type (actual i) j err)
         _ End ltac:(lia) Late Small Put Write Changed Level _ _).
-      * unfold rejected_type. destruct (owns_storage err);[destruct (serve _ _ _ _)|].
-        -- right. now eexists.
-        -- left. exists err. now split.
-        -- left. exists err. now split.
+      * exact (rejected_type_result _ _ _ Error).
       * refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Failed _).
         exact (NativeUnrTableBuildRemainder.rest_rejected _ a p n d _ tail j _ F err Error).
-    + refine (release_insert_after i init es z tau own a k K M n (S (S r)) N q
-        (quotient_value w s x y) _ L _ j e _ End ltac:(lia) Late Small Put Write Changed Level _).
+    + refine (release_insert_after NativeCxxLogic.only_allocation i init es z tau own a k K M n (S (S r)) N q
+        (quotient_value w s x y) _ L _ j e _ End ltac:(lia) Late Small Put Write Changed Level Allocated _).
       refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End Failed _).
       apply pass_drop. apply resting.
   - do 4 right.
@@ -4381,16 +4396,6 @@ Definition reading_value i init es z own a state op r St tau term ty ret K st :=
   value_started i init es z own a tau term ty ret K st /\
   (lost_lookup i init es z a op state \/ value_continued i init es z a own r St ty ret K st).
 
-Lemma rejected_type_result : forall E d err,
-  NativeKernelInterface.core_error err ->
-  (exists u, rejected_type E d err = Normal (rejected u) /\ NativeKernelInterface.core_error u) \/
-  exists e, rejected_type E d err = Thrown e.
-Proof.
-  intros * Error. unfold rejected_type. destruct (owns_storage err);[destruct (serve _ _ _ _)|].
-  - right. now eexists.
-  - left. exists err. now split.
-  - left. exists err. now split.
-Qed.
 
 (* The recursive variable call borrows its factor vector.  A hit restores
    the same expression stack and fuel cell.  A miss keeps the debit and
@@ -5409,7 +5414,7 @@ Proof.
     destruct answer as [v|e].
     + destruct Error as (err & -> & Core).
       destruct (NativeUnrTableBuildRemainderInsert.rest_site _ Site) as (code & ->).
-      refine (finish_insert_after i init es z tau own a k K M n (S (S r)) N q
+      refine (finish_insert_after NativeCxxLogic.only_allocation i init es z tau own a k K M n (S (S r)) N q
         (quotient_value w s x y) _ L W (rejection_clock clock err) (rejected_type (actual i) clock err)
         _ End Low Late Small Put Write Moved Level (rejected_type_result _ _ _ Core) _).
       refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Past _).
@@ -5542,9 +5547,51 @@ Definition applied_definition i init es z own a p (resume : bool -> rv -> comman
     end
   end.
 
+(* Rejection returns through the caller's prepared expression.  Both
+   copies of the error must have succeeded if another table is reached. *)
+Definition rejected_factor i init es z a own k K ty w s parts :=
+  exists tau count term f key d M cf ms v F U c err,
+    let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty count f key in
+    let route := first_route poly d in let ret := fun v => prepared_exit count (CReturn v) in
+    K = expression_stack d F /\ k = factor_callback env (prepared_exit count) d w 0 route /\
+    a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
+    Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
+    NativeKernelLinearMembers.moved a M U /\ NativeKernelInterface.core_error err /\
+    past_result i init es z tau own k K (State (expression_cells U d w s poly 0 [] 0) c)
+      (Normal (factor_error err)) /\
+    past_result i init es z tau own ret F (State U (after err (S c)))
+      (Normal (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err))).
+
+Lemma index_failure_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall tau own k K r base ty w s parts n c result,
+    failed_as factor_error NativeCxxLogic.only_allocation result ->
+    index_result i init es z a tau own k K r base ty w s parts n c result ->
+    rejected_factor i init es z a own k K ty w s parts.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End. intros * Kind
+    [(R & N & _ & _ & _ & Returned & Resumed & _) _].
+  destruct Kind as [(err & -> & Core)|(ex & -> & Alloc)].
+  2: { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Alloc Returned). }
+  destruct Resumed as (term & count & f & key & d & M & cf & ms & v & F & U &
+    _ & Stack & Callback & Low & Away & Typed & Valid & Poly & -> & Move &
+    [[Impossible _]|(msg & Same & _ & Past)]).
+  { discriminate. }
+  injection Same as <-. unfold rejected_answer in Past.
+  destruct (refusal (actual i) err (S c)) as [ex|] eqn:Cost.
+  { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+      (refusal_allocation _ _ _ _ Cost) Past). }
+  exists tau,count,term,f,key,d,M,cf,ms,v,F,U,c,err.
+  split;[exact Stack|]. split;[exact Callback|]. split;[exact Low|]. split;[exact Away|].
+  split;[exact Typed|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Move|].
+  exact (conj Core (conj Returned Past)).
+Qed.
+
 Definition dispatched_selection prefix_rows i init es z state a own k K ty w s parts :=
-  (exists picks, cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a)
-    i init es z state a (registered_cache i init es z a state) picks own k K ty w s parts) \/
+  (rejected_factor i init es z a own k K ty w s parts \/
+   branch w s parts = Direct /\ exists picks, cache_after_index (fun _ _ _ _ => False) (delivered_progress prefix_rows i init es z state a)
+    i init es z state a (registered_cache i init es z a state) picks own k K ty w s parts (Normal (as_index 0))) \/
   exists q n f idx b sf ds limits G r base R x y t cell d cl,
     let key := Normalize.rfactors w s parts in
     let St := NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s key in
@@ -5587,11 +5634,14 @@ Lemma dispatch_in_run : forall prefix_rows i init es z a,
   dispatched_selection prefix_rows i init es z (src held mem) a own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path First. intros * Variables Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl
-    [_ (fuel & base & L & Layout & Low & Fresh & Debit & Cost & [(c & res & Returned) |
+    [_ (fuel & base & L & Layout & Low & Fresh & Debit & Cost & [(c & res & Kind & Returned) |
      (Nested & R & x & y & t & cell & d & Moved & Level & Term & Facts & Index & TypeAt & Model & anchor & Clear & Past)])].
-  - destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-      tau own k K ty n w s parts Site fuel base c res Returned)
-      as [Done|Later];[now left|right;left;now exists tau].
+  - destruct Kind as [[-> DirectCase]|Failure].
+    2: { right. left. left. exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ End
+           _ _ _ _ _ _ _ _ _ _ _ _ _ Failure Returned). }
+    destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+      tau own k K ty n w s parts Site fuel base c (Normal (as_index 0)) Returned)
+      as [Done|Later];[now left|right;left;right;split;[exact DirectCase|now exists tau]].
   - destruct budget as [|r];[discriminate|].
     assert (EqFuel : fuel = S r) by congruence. subst fuel.
     destruct (selection_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Frame Layout Debit Moved)
@@ -5617,27 +5667,23 @@ Proof.
     pose proof (NativeCxxLogic.fetch_root _ _ _ _ Term Below) as Before.
     change (b < d) in Before.
     assert (Early : a < d) by lia.
-    pose (PaidBack := fun picks => cache_after_index (fun _ _ _ _ => False)
-      (delivered_progress prefix_rows i init es z (src held mem) a) i init es z (src held mem) a
-      (registered_cache i init es z a (src held mem)) picks own k K ty w s parts).
     enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-      (exists picks, PaidBack picks) \/
+      rejected_factor i init es z a own k K ty w s parts \/
       applied_definition i init es z own a p resume J' P d w s parts ds limits G r St).
-    { destruct Later as [Done|[Cache|Active]];[now left|right;now left|right;right].
+    { destruct Later as [Done|[Refused|Active]];[now left|right;left;now left|right;right].
       exists q,n,f,idx,b,sf,ds,limits,G,r,original,R,x,y,t,cell,d,cl.
       split;[exact Site|]. split;[exact Caller|]. split;[exact Valid|]. split;[exact Width|].
       split;[exact Paid|]. split;[exact Low|]. split;[exact Kept|]. split;[exact Level|].
       split;[exact Index|]. split;[exact Look|]. split;[exact Apart|]. split;[exact New|exact Active]. }
     assert (After : forall which V, NativeKernelLinearMembers.moved a P V -> NativeKernelLinear.level_at V a (S r) ->
       failed_definition i init es z own (resume which) J' V ->
-      row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ (exists picks, PaidBack picks)).
+      rejected_factor i init es z a own k K ty w s parts).
     { intros which V MovedP Restored Failed.
       destruct (failed_after_insert i init es z a own k K (S r) original ty w s parts q n f idx b sf x y t cell R d
         (Cell 0 (VPtr (Some p))) which V _ Ow Fit End Low ltac:(lia) Last KeyAt KeptAt Early
-        Caller Kept MovedP Restored Failed) as (picks & c & answer & Returned).
-      destruct (index_registered prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-        picks own k K ty n w s parts Site (S r) original c answer Returned)
-        as [Done|Cache];[now left|right;now exists picks]. }
+        Caller Kept MovedP Restored Failed) as (picks & c & answer & Kind & Returned).
+      exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ End
+        _ _ _ _ _ _ _ _ _ _ _ _ _ Kind Returned). }
     pose proof (fun which => After which P (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ New)
       (proj1 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ New)))) as Failure.
     pose proof (selected_operands w s parts) as Inputs.
@@ -5649,7 +5695,7 @@ Proof.
       destruct (operand_in_run anchor i init es z tau own a 0 p (resume false) J' P (S (conversion_clock d)) w s u
         ds limits G r St _ Ow Fit End New ltac:(unfold conversion_clock;lia) Apart Good Clear Entered)
         as [Failed|Read].
-      * destruct (Failure false Failed);[now left|right;now left].
+      * right. left. exact (Failure false Failed).
       * assert (Enough : exists fuel, Nat.pred r = S fuel).
         { revert Paid. generalize r. intros [|[|remaining]] Paid;[discriminate|discriminate|now exists remaining]. }
         destruct (recursive_operand_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
@@ -5659,7 +5705,7 @@ Proof.
             Preserved (Variables pre Preserved) (Linear.sdivs St) ltac:(unfold St;destruct w;reflexivity))
           (fun P => P) (fun _ WithBounds => WithBounds ltac:(unfold fits_index;cbn;lia) Width ltac:(destruct w;reflexivity)))
           as [Done|[Failed|Next]];[now left| |do 2 right;split;[unfold fits_index;cbn;lia|exact Next]].
-        destruct (Failure false Failed);[now left|right;now left].
+        right. left. exact (Failure false Failed).
     + destruct Inputs as [Shape Ops].
       assert (Both : NativeKernelTrees.term_fits u /\ NativeKernelTrees.term_fits v).
       { destruct Frame as (_ & _ & Terms & _). rewrite Shape in Terms.
@@ -5706,7 +5752,7 @@ Proof.
              Birth EarlyH Young Apart Time Read New Width Room Advanced)
              as [Done|[(V & Changed & Restored & Failed)|Bounds]].
            ++ now left.
-           ++ destruct (After true _ Changed Restored Failed);[now left|right;now left].
+           ++ right. left. exact (After true _ Changed Restored Failed).
            ++ destruct r as [|r];[discriminate|].
               destruct (complete_quotient_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J
                 End Path own p (resume true) J' P (selector_clock d o) w s u v ds limits G r St h AtTime New
@@ -5727,7 +5773,7 @@ Proof.
                      (selector_clock d o) w s u v ds limits G r St).
                  { destruct Rest as [Done|[(V & Changed & Restored & Failed)|Rest]].
                    - now left.
-                   - destruct (After true _ Changed Restored Failed);[now left|right;now left].
+        - right. left. exact (After true _ Changed Restored Failed).
                    - right. right. split;[exact Render|]. split;[exact Progress|]. split;[exact Advanced|].
                      exists h,stack. exact (conj Birth (conj EarlyH (conj Old (conj Read (conj Bounds Rest))))). }
                  destruct Back as [Lost|[Pending|Completed]];[do 2 right;now left|do 3 right;now left|].

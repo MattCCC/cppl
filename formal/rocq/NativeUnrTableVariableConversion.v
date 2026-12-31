@@ -75,18 +75,19 @@ Lemma conversion_type_cases : forall E a n p tail f M K ds G x call answer,
   (match answer with Normal v => type_reply ds G x v | Thrown _ => True end) ->
   (exists costs tick result,
     passage E costs (ends call K (State M f) answer) (ends (return_from_type n) K (State M tick) result) /\
-    ((exists err, result = Normal (rejected err) /\ core_error err) \/ exists e, result = Thrown e)) \/
+    ((exists err, result = Normal (rejected err) /\ core_error err) \/ exists e, result = Thrown e /\
+      (answer = Thrown e \/ NativeCxxLogic.only_allocation e))) \/
   (exists fw sign, answer = Normal (RVal (accepted_type (Syntax.TInt fw sign))) /\ fits_width fw /\
     Typing.type_of (signature_of ds) G x = Some (Syntax.TInt fw sign)).
 Proof.
   intros * Callback Typed.
   destruct answer as [v|e].
-  2: { left. exists [],f,(Thrown e). split;[apply resting|right;now exists e]. }
+  2: { left. exists [],f,(Thrown e). split;[apply resting|right;exists e;split;[reflexivity|now left]]. }
   destruct Typed as [(ty & Eq & Valid & TypeOf)|(err & Eq & Core)].
   2: { subst v. left. exists (rejection_cost f err),(rejection_clock f err),(rejected_type E f err). split.
        - cbn [ends]. rewrite Callback. now apply reject_source.
-       - unfold rejected_type. destruct (owns_storage err); [destruct (serve _ _ _ _) as [e|]|].
-         + right. now exists e.
+       - unfold rejected_type. destruct (owns_storage err); [destruct (serve _ _ _ _) as [e|] eqn:Cost|].
+         + right. exists e. split;[reflexivity|right;exact (serve_kind _ _ _ _ _ Cost)].
          + left. exists err. exact (conj eq_refl Core).
          + left. exists err. exact (conj eq_refl Core). }
   subst v.
@@ -96,8 +97,8 @@ Proof.
   - left. exists (diagnostic_cost (S f) require_integer),
       (diagnostic_clock E (S f) require_integer),(integer_failure E f). split.
     + cbn [ends]. rewrite Callback. now apply refuse_other.
-    + unfold integer_failure. destruct (serve _ _ _ _) as [e|].
-      * right. now exists e.
+    + unfold integer_failure. destruct (serve _ _ _ _) as [e|] eqn:Cost.
+      * right. exists e. split;[reflexivity|right;exact (serve_kind _ _ _ _ _ Cost)].
       * left. exists (NativeKernelSubtractDiagnostic.malformed require_integer).
         split;[reflexivity|]. exists 6%Z,require_integer. split;[lia|reflexivity].
 Qed.
@@ -167,7 +168,8 @@ Proof.
   destruct (conversion_type_cases (actual i) a n p tail f L stack ds G x call answer Callback
     ltac:(destruct answer;[exact Typed|exact I]))
     as [(costs & tick & result & Text & Kind)|(fw & sign & -> & Valid & TypeOf)].
-  { left. exact (Leave _ _ _ Text Kind). }
+  { left. apply (Leave _ _ _ Text).
+    destruct Kind as [Error|(e & Eq & _)];[now left|right;now exists e]. }
   right. exists N,tail,call,f,fw,sign,plan,head,tau,held,g.
   split; [exact Take|]. split; [exact Low|]. split; [exact (Nat.lt_le_incl _ _ Later)|]. split; [exact Decl|].
   split; [exact Callback|]. split; [exact Good|]. split; [exact Apart|].

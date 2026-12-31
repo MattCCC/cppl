@@ -24,4 +24,6 @@ Print Assumptions NativeUnrTableFactorReturn.direct_path
   NativeUnrTableFactorReturn.index_progress
   NativeUnrTableFactorReturn.selected_progress
   NativeUnrTableFactorReturn.selected_from
-  NativeUnrTableFactorReturn.selected_operand.
+  NativeUnrTableFactorReturn.selected_operand
+  NativeUnrTableFactorReturn.refusal_allocation
+  NativeUnrTableFactorReturn.index_refused.
