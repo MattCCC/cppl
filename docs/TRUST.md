@@ -676,7 +676,7 @@ theorem has no premise. The host starts in every state in which a caller may
 call `check` or `Context::define`, on every platform. What separates it from
 the compiled kernel stays trusted: the reading of the text and the meaning of
 its forms, the library and container operations taken as whole operations, the
-initialization of parameters after all arguments, and everything below the
+timing of conversions inside library primitives, and everything below the
 abstract machine. [UNR.md](../tools/formal/UNR.md) lists these assumptions with
 their rows in the inventory. No component leaves the trusted computing base by
 this theorem.
@@ -800,8 +800,12 @@ moved from, the machine tries an operand in isolation, with the objects
 consumed by its peers marked as moved, and then evaluates the expression in
 source order. In every such group of the kernel at most one operand takes a
 step (`NativeUnrOrderSurvey.counted`), and such a group ends in every order as
-it ends in source order (`NativeUnrOrder.realizes_any_order`). The model
-initializes parameters after all arguments.
+it ends in source order (`NativeUnrOrder.realizes_any_order`).
+For numbered calls, `NativeUnrIntegratedUnits.initialization` proves
+agreement with initialization at the argument position in every permutation,
+including by-value defaults. `NativeUnrLambdaUnits.callback_orders` handles
+named callbacks. The integrated host retains the allocator and the choice
+sequence through return and unwind (`NativeUnrIntegratedExecution.execute`).
 When no moves occur, ordinary C++ arguments may have observable effects.
 The checker proofs still establish the stronger store check. The lemmas
 `checked_sequence` and `wp_attempt` relate successful checks to execution.

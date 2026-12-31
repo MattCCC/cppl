@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeSourceOctets KernelEntry NativeObligations NativeUnrTarget NativeUnrMachine NativeUnrRun
   NativeUnrAnswering NativeUnrBufferMachine NativeUnrBufferHost NativeUnrBufferEndpoint
   NativeUnrIntegrated NativeUnrIntegratedOrder NativeUnrIntegratedParameters NativeUnrArgumentPositions
-  NativeUnrCallCoverage.
+  NativeUnrCallCoverage NativeUnrIntegratedExecution.
 From CppL Require NativeUnrSource NativeUnrLibrary NativeUnrMarks NativeUnrOrder
   NativeUnrEveryPlatform NativeUnrProgram NativeUnrCalls NativeUnrBufferSource NativeUnrHost NativeCxxUnits NativeUnrParameterOrder.
 Import ListNotations.
@@ -42,8 +42,9 @@ Definition delivered g r a c :=
   let H := integrated prior in let s := launch i sigma pi in
   start H source_octets (symbol i) s ->
   NativeUnrTarget.path H s es (run E rho (Apply g [r;a] ret) K own h) ->
-  NativeUnrTarget.path H s (es ++ [NativeUnrTarget.Action Control; NativeUnrTarget.Action Access])
-    (run E rho c (Caller ret :: K) own h).
+  let fs := es ++ [NativeUnrTarget.Action Control; NativeUnrTarget.Action Access] in
+  let z := run E rho c (Caller ret :: K) own h in
+  NativeUnrTarget.path H s fs z /\ finished prior (symbol i) i sigma pi fs z.
 
 Local Opaque kernel_names kernel_tables kernel_marks kernel_global kernel_layout kernel_functions.
 Local Opaque T.body_in L.into.
@@ -146,7 +147,8 @@ Proof.
   rewrite Eq in Enter.
   replace (es ++ [NativeUnrTarget.Action Control; NativeUnrTarget.Action Access]) with
     ((es ++ [NativeUnrTarget.Action Control]) ++ [NativeUnrTarget.Action Access]) by now rewrite <- app_assoc.
-  exact (through_reference prior _ _ _ _ _ _ _ _ _ mark t loc proceed Non Start Enter).
+  pose proof (through_reference prior _ _ _ _ _ _ _ _ _ mark t loc proceed Non Start Enter) as Run.
+  exact (conj Run (proj2 (execute prior) _ _ _ _ _ _ Start Run)).
 Qed.
 
 Local Lemma through_place : forall self sc rk p q b ls t j loc a,
@@ -421,9 +423,10 @@ Definition ordered_callback sc ls x y g :=
       (forall n, asks = false \/ n <> next (client h) -> t n = turn (environment i) n) /\
       start H source_octets (symbol i) s /\
       completes H (NativeUnrEveryPlatform.answered j label) s /\
-      NativeUnrTarget.path H s (if asks then es ++ [Tick] else es)
-        (run (turning E t) rho (NativeUnrOrder.arrangement ws order (T.apply g) ret)
-          K own (if asks then ticked h else h)).
+      let fs := if asks then es ++ [Tick] else es in
+      let z := run (turning E t) rho (NativeUnrOrder.arrangement ws order (T.apply g) ret)
+                 K own (if asks then ticked h else h) in
+      NativeUnrTarget.path H s fs z /\ finished prior (symbol i) j init label fs z.
 
 Local Lemma select_order : forall sc ls x y g, appropriate sc [x;y] = true ->
   ordered_callback sc ls x y g.
@@ -438,12 +441,14 @@ Proof.
       destruct (moved_names x), (moved_names y); try discriminate; reflexivity. }
     rewrite Free in Path.
     destruct (every_order prior _ _ _ _ _ _ _ _ _ rv ws (T.apply g) ret false Start Path order Perm)
-      as (t & init & label & Keep & Rest).
-    exists t,init,label. cbv zeta. split; [intros n [Bad|Other]; [discriminate|apply Keep; now right]|exact Rest].
+      as (t & init & label & Keep & Begin & Done & Walk).
+    exists t,init,label. cbv zeta. split; [intros n [Bad|Other]; [discriminate|apply Keep; now right]|].
+    exact (conj Begin (conj Done (conj Walk (proj2 (execute prior) _ _ _ _ _ _ Begin Walk)))).
   - rewrite (quiet _ _ _ _ Good Ask order Perm). cbn [andb] in Path.
     destruct (reschedule prior _ _ _ _ _ _ _ _ _ _ Start Path (turn (environment i)) rho
       ltac:(intros; reflexivity)) as (init & label & Begin & Done & Walk & _).
-    exists (turn (environment i)),init,label. exact (conj (fun _ _ => eq_refl) (conj Begin (conj Done Walk))).
+    exists (turn (environment i)),init,label. exact (conj (fun _ _ => eq_refl) (conj Begin (conj Done
+      (conj Walk (proj2 (execute prior) _ _ _ _ _ _ Begin Walk))))).
 Qed.
 
 (* All direct lambda calls of the kernel, with the recursive self

@@ -156,8 +156,7 @@ does to the registered obligations. For the host this means:
   short program over whole objects, not a sequence of accesses to their
   representation (`library-primitives`, `standard-library`, `special-members`,
   `frame-length`, `sorted-merge`).
-* Calls can combine argument evaluation and parameter initialization.
-  The remaining timing question concerns deferred initialization
+* Conversions inside library primitives use their modeled semantics
   (`evaluation-order`).
 * Compiler, ABI, stack depth, exception storage, single thread and data model
   (`host-compiler`, `limits`, `exception-storage`, `single-thread`,
@@ -177,7 +176,7 @@ standard says for the one `std::map` of the kernel; the table has that part.
 
 | Row | What closes it | State |
 | --- | --- | --- |
-| `evaluation-order` | A step of the machine that initializes each by-value parameter with its own argument, as one unit, and takes the units of a call in every order C++ permits, and `kernel_refined` for that machine | the order of the argument expressions is closed: at most one operand takes a step in each group of the kernel with a moved operand (`NativeUnrOrderSurvey.counted`, `as_written`), `source_host` takes such a group in the order its step picks (`NativeUnrOrder.realizes_any_order`, `orders_are_picks`), and `kernel_refined` is proved for it ([below](#the-groups-with-a-moved-operand)). |
+| `evaluation-order` | Initialization of competing by-value parameters in every argument order | Closed for numbered calls and named callbacks in the captured kernel by `NativeUnrIntegratedUnits.initialization` and `NativeUnrLambdaUnits.callback_orders`. Library primitives retain their own contracts. |
 | `library-primitives`, FrameBuffer | A host that runs `frame_buffer.hpp` from its text on the header and the blocks of each buffer ([design](#the-host-of-a-containers-text)), the premises of `NativeUnrAnswering` for it, among them that the kernel's client text does to a buffer only what its class offers ([below](#the-theorem-for-a-host-that-answers-itself)), and so `m7` for that host | the lemma is proved, and its premise about A for the machine of `source_host` (`NativeUnrPlatforms`); `m7` is proved for the host of every machine that meets the premises (`NativeUnrAnswering.answering_refined`, `every_start_labelled`); the member functions run from their text, each with a contract and with its agreement with the library operation ([what is proved](#what-is-proved-of-framebuffer)); the text of `source_host` calls each member by its number ([the marks](#where-the-text-meets-a-class-a-host-runs)); the `join` that hands these calls to the machine of `NativeUnrBufferHost` is not written, and none of the premises is proved of that machine |
 | `library-primitives`, OrderedTable | The host that runs `ordered_table.hpp` from its text by the same lemma, over the map `source_host` has now: it issues the comparisons the platform names, hands the comparison the keys where they are, and takes the key and the mapped value only into a new row ([below](#why-the-table-needs-another-library-map)) | `source_host` searches as the platform names and `kernel_refined` is proved for it; the member functions run from their text on a machine of their own, each with a contract, and every call the kernel makes of a table is proved to agree with the library's operation ([what is proved](#what-is-proved-of-orderedtable)). Open: no host runs that machine yet |
 | `standard-library`, the map of `Work` | `source_host` searches the one `std::map` of the kernel (`arithmetic.cpp`) as the platform names, and asks for the storage of a new row after the search and before it takes the key and the mapped value, as libstdc++ does in `try_emplace`, the one operation with which the kernel adds a row. What is assumed of libstdc++ is what the standard says of the comparisons, and that `try_emplace` asks for storage after its search | closed for the kernel's text: the search and the order of `try_emplace` are in `source_host`, and `kernel_refined` is proved for it. The one call that was written `emplace` is `try_emplace` now ([why nothing else changed](#why-the-table-needs-another-library-map)) |
@@ -203,8 +202,7 @@ ends as the interpreter ends in source order (`realizes_any_order`).
 
 `NativeUnrOrderSurvey.counted` and `as_written` find no group with a
 moved operand and two working operands in the captured kernel. This check
-concerns argument expressions. Timing of parameter initialization is a
-separate obligation.
+concerns argument expressions.
 
 `NativeCxxUnits` defines a unit of argument evaluation and parameter
 initialization. `NativeCxxUnitRules.wp_effects` handles commuting effects
@@ -212,8 +210,10 @@ when each unit remains safe after any subset of the others. For direct
 calls, `NativeUnrProgram.corresponding_units` and
 `NativeUnrProgramWithin.corresponding_units` relate `argument_units` and
 `parameter_units`. With `Some ms`, both prepare each argument with its
-parameter. With `None`, the machine uses `operands false`. Any deferred
-initialization there still needs a justification for its timing.
+parameter. With `None`, `NativeUnrDeferredOrders.same_call` proves that
+early conversion yields the same outcome through the callee. The integrated
+host runs each chosen order from the reached prefix. A default argument
+occupies its own position in the order (`NativeUnrDefaultOrders.captured_omission`).
 
 ### How deep the calls of a run nest
 
