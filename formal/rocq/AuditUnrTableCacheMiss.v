@@ -37,4 +37,12 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.initial_variables
   NativeUnrTableCacheMiss.value_frame_moved
   NativeUnrTableCacheMiss.polynomial_result_for
-  NativeUnrTableCacheMiss.polynomial_result.
+  NativeUnrTableCacheMiss.polynomial_result
+  NativeUnrTableCacheMiss.advance_selected
+  NativeUnrTableCacheMiss.client_selected
+  NativeUnrTableCacheMiss.member_selected
+  NativeUnrTableCacheMiss.other_fields_selected
+  NativeUnrTableCacheMiss.writing_arguments
+  NativeUnrTableCacheMiss.text_write_step
+  NativeUnrTableCacheMiss.text_write_free
+  NativeUnrTableCacheMiss.field_passes.

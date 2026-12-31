@@ -463,6 +463,36 @@ Proof.
     exact (conj Headers Blocks).
 Qed.
 
+Lemma terms_cursor_from : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a g ps index id k rho held mem cmd J,
+  let p := terms a in let q := stamped g p in
+  let op := Invoke id [row_iter q index] k in
+  let first := at_host i tau own h op K in let x := (data,(A.outside false site first,0)) in
+  let run := k (iterator_reply id q index) in let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running op K (State M c)) ->
+  map_at T_terms (enc_terms ps) g (State M c) p -> stored_terms (fst data) a ps ->
+  index < List.length (enc_terms ps) -> (id = 123%positive \/ id = 125%positive) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists pre R suffix out,
+    let start := at_host i tau own h run K in let y := (R,(A.outside false out start,0)) in
+    only_reads i init prefix pre /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i start (tau,Running run K (State M c)) /\
+    (forall f rows, stored_terms (fst data) f rows -> stored_terms (fst R) f rows).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map (loc & stamp & tree & Find & Live & Read) Valid Id.
+  destruct (table_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c p g ps
+    loc stamp tree index id k rho held mem cmd J Cut Beg Tail End At Map Find Live Read Valid Id)
+    as [Done|(before & r & after & current & Flow & Split & Before & Keep & Seen & Headers & Blocks)];[now left|].
+  right. exists before,r,after,current. split;[exact Flow|].
+  split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Seen|].
+  intros f rows (slot & tag & t & Addr & Stored & Rows).
+  exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+Qed.
+
 Lemma terms_cursor : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -482,14 +512,10 @@ Lemma terms_cursor : forall i init es z,
     client_at i start (tau,Running run K (State M c)) /\
     (forall f rows, stored_terms (fst data) f rows -> stored_terms (fst R) f rows).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map (loc & stamp & tree & Find & Live & Read) Valid Id.
-  destruct (table_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c p g ps
-    loc stamp tree index id k rho held mem cmd J Cut Beg Tail End At Map Find Live Read Valid Id)
-    as [Done|(before & r & after & current & _ & Split & Before & Keep & Seen & Headers & Blocks)];[now left|].
-  right. exists before,r,after,current.
-  split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Seen|].
-  intros f rows (slot & tag & t & Addr & Stored & Rows).
-  exists slot,tag,t. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows].
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Terms Valid Id.
+  destruct (terms_cursor_from i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    a g ps index id k rho held mem cmd J Cut Beg Tail End At Map Terms Valid Id)
+    as [Done|(before & R & suffix & out & _ & Next)];[now left|right;now exists before,R,suffix,out].
 Qed.
 
 Lemma one_advance : forall i init es z,
@@ -906,6 +932,7 @@ Lemma appended_rows : forall i init es z,
     let ys := reduced_rows ps ix v result in
     let saved := NativeUnrTableCallbacks.at_clock raw (S c) in
     let back := response_point (actual i) tau own saved k K result 0 in
+    terms_only i init prefix (prefix ++ fs) /\
     e :: rest = fs ++ post /\ runs y fs r /\ runs r post z /\
     snd r = (A.outside false out back,0) /\ client_at i back (tau,ends k K (State N (S c)) result) /\
     row_saved T_terms own h raw L N p g g' tree /\
@@ -935,6 +962,10 @@ Proof.
   pose proof (located_at (fst data) (actual i) tau own h 137 [RLoc p;RLoc q;arg] k K
     p slot from eq_refl Addr Found) as Located.
   pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Small.
+  assert (Flow : terms_only i init prefix (prefix ++ fs)).
+  { refine (through_member i init prefix y first from fs out back tau own h K 137
+      [RLoc p;RLoc q;arg] k terms_receiver Beg Call eq_refl _ Found Text).
+    right. exists a. eexists. reflexivity. }
   rewrite Located in Text.
   destruct (space (fst data)) as [D m] eqn:Heap.
   set (stored := HStore (State [] c) (State L c) (State D m) (calls (fst data)) (claims (fst data))).
@@ -955,7 +986,7 @@ Proof.
   pose proof (closed_term _ _ _ _ _ _ Body) as Exit.
   pose proof (truns_questions _ _ _ _ _ _ Exit) as Bill. rewrite Spent in Bill.
   eexists fs,r,post,_,saved,result,stamp,N,t'.
-  split;[exact Split|]. split;[exact Head|]. split;[exact Rest|].
+  split;[exact Flow|].  split;[exact Split|]. split;[exact Head|]. split;[exact Rest|].
   split;[rewrite Back;destruct result;reflexivity|]. split;[exact Seen|].
   split;[exact Written|]. split;[exact Field|]. split;[exact WrittenRows|]. split.
   - rewrite Save. exists slot,tag,t'. exact (conj Addr (conj (proj1 (proj2 (proj2 New))) WrittenRows)).
@@ -1007,7 +1038,7 @@ Proof.
   destruct (appended_rows _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h J N (product_clock c)
     a g xs 0%Z (variable_field row) ix (RLoc (at_cell c)) v (drop_product ret) dest Cut Beg Tail End At Get Key
     Wide (EmplaceLocal T_terms N _ _ Val (simple_wide _ Wide)) Index Below Ordered)
-    as (fs & r & post & out & raw & result & gen & L & t & Split & Head & Rest & Back & Seen &
+    as (fs & r & post & out & raw & result & gen & L & t & _ & Split & Head & Rest & Back & Seen &
       Written & Field & Rows & Saved & Frame & _ & _ & Served).
   pose proof (product_saved c v a M g xs 0%Z own h raw L gen t _ _ Fresh Written Field Rows) as Update.
   subst L. exists (prefix ++ fs),r,post,out,(NativeUnrTableCallbacks.at_clock raw (S (product_clock c))),result,gen.

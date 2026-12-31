@@ -61,18 +61,19 @@ From CppL Require Import NativeUnrTablePathWrite NativeUnrTablePathEmplace Nativ
 From CppL Require NativeUnrTableLiteralReturn NativeUnrTableCallbacks NativeUnrTableLoan NativeUnrTableDonors.
 From CppL Require Import NativeUnrTableSingleReturn NativeUnrTableCoefficientReturn.
 
-Definition bound_started i init es z tau own k K M f ix p ps :=
+Definition bound_started origin i init es z tau own k K M f ix p ps :=
   let n := S (S (S f)) in let F := Automatic f :: K in
   let L := (f,Cell 1 (enc_expression [(ix,1%Z)] 0)) :: M in
   exists pre data post site h,
     let target := at_host i tau own h k F in
     let x := (data,(A.outside false site target,0)) in
+    terms_only i init origin pre /\
     es = pre ++ post /\ runs (initial i init) pre x /\ runs x post z /\
     client_at i target (tau,Running k F (State L n)) /\
     stored_terms (fst data) p ps /\ stored_terms (fst data) f [(ix,1%Z)] /\
     outgoing (fst data) = None.
 
-Lemma start_bound : forall i init es z a idx ix,
+Lemma start_bound : forall origin i init es z a idx ix,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall tau own K M f key frame t ty factors kind cur tail cont ret q p ps val rho cmd J held mem,
@@ -81,17 +82,17 @@ Lemma start_bound : forall i init es z a idx ix,
   let dest := at_host i rho held mem cmd J in
   idx < f -> fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
   p < f -> fetch M (at_cell p) = Some val -> calling (snd z) = Some dest ->
-  routed_term i init es z tau own c K M f p ps ->
+  read_at i init es z tau own c K M f (fun pre R => pre = origin /\ stored_terms R p ps) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   pending_expression i init es z \/
   match serve (actual i) (S (S f)) 0 [Row (i_key T_terms) (i_value T_terms)] with
   | Some err => past_result i init es z tau own (fun _ => k) (Automatic f :: K)
       (State ((f,Cell 0 (enc_expression [] 0)) :: M) (S (S (S f)))) (Thrown err)
-  | None => bound_started i init es z tau own k K M f ix p ps
+  | None => bound_started origin i init es z tau own k K M f ix p ps
   end.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Fresh Index Size Old Get Call
-    (prefix & data & post & site & h & Split & Start & Rem & At & Terms).
+    (prefix & data & post & site & h & Split & Start & Rem & At & <- & Terms).
   destruct (single_to_insert i init es z a idx ix Ready Ow Fit Earlier Prior prefix data post site tau own h K M f
     key frame t ty factors kind cur tail cont ret q rho cmd J held mem Split Start Rem At Fresh Index Size Call)
     as [Done|[Pending|(events & final & x & e & suffix & Length & Prefix & Rest & Move & Safe & StateAt & Ix & Empty & Clear)]];
@@ -109,7 +110,7 @@ Proof.
     (prefix ++ events) x site e suffix z dest tau own final F k M f idx ix
     Lt Reach Rest Call StateAt Ix Size Empty)
     as (fs & r & afterPut & out & saved & Back & Head & Tail & ReturnAt & Save & EndAt &
-       Update & (slot & tag & tree & stamp & Addr & Stored & Map) & _).
+       Update & (slot & tag & tree & stamp & Addr & Stored & Map) & from & FoundAt & Text).
   assert (Whole : es = ((prefix ++ events) ++ fs) ++ afterPut) by now rewrite Length,Back,app_assoc.
   pose proof (routed_join _ _ _ _ _ Reach Head) as Before.
   unfold single_result in ReturnAt,EndAt,Map.
@@ -156,6 +157,13 @@ Proof.
   assert (Free : outgoing (fst (fst r)) = None) by (rewrite Save;exact Clear).
   destruct r as [data' state]. cbn [snd] in ReturnAt. subst state.
   exists ((prefix ++ events) ++ fs),data',afterPut,out,saved.
+  split.
+  { refine (through_join _ _ _ (prefix ++ events) _ _ _ _).
+    - exact (through_client _ _ _ _ _ _ _ _ Start (ex_intro _ site eq_refl) Move).
+    - refine (through_member i init (prefix ++ events) _ _ from fs out _ tau own final F 137
+        [RLoc (terms f);RLoc (at_cell idx);RVal (V_wide 1)] (fun _ => k)
+        terms_receiver Reach eq_refl eq_refl _ FoundAt Text).
+      right. exists f. eexists. reflexivity. }
   exact (conj Whole (conj Before (conj Tail (conj EndAt (conj Keep (conj New Free)))))).
 Qed.
 
@@ -186,7 +194,7 @@ Definition registered_bound prefix_rows i init es z a own M n F w s poly j g row
     NativeKernelLinear.builder_at T a ds limits G (Nat.pred (Nat.pred fuel_bound)) (indexed_state St w s u) /\
     NativeCxxLogic.below tick T /\ fetch T (at_cell idx) = Some (V_index ix) /\
     fetch T (at_cell clock) = Some (enc_of_term u) /\
-    bound_started i init es z rho own next J T tick ix (S d) rows.
+    exists origin, bound_started origin i init es z rho own next J T tick ix (S d) rows.
 
 Lemma register_bound_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -245,9 +253,12 @@ Proof.
     rewrite Put,NativeCxxHeapLogic.lookup_update_other by lia. apply NativeCxxLogic.fetch_here. }
   assert (IxLow : idx < tick) by lia.
   assert (OldD : S d < tick) by lia.
-  destruct (start_bound i init es z a idx (List.length xs) Ready Ow Fit Earlier Prior tau own J T tick
+  destruct At as (anchor & dataAt & afterAt & outAt & liveAt & Split & BeforeAt & Remaining & Current & TermsAt).
+  destruct (start_bound anchor i init es z a idx (List.length xs) Ready Ow Fit Earlier Prior tau own J T tick
     (at_cell b) (at_cell (S c)) (RClass 9%positive) ty q variable_kind None tail0 ret
-    (index_exit Return c) (at_cell clock) (S d) rows _ rho cmd stack held mem IxLow Ix Fits OldD Expr End At)
+    (index_exit Return c) (at_cell clock) (S d) rows _ rho cmd stack held mem IxLow Ix Fits OldD Expr End
+    ltac:(exists anchor,dataAt,afterAt,outAt,liveAt;exact (conj Split (conj BeforeAt (conj Remaining
+      (conj Current (conj eq_refl TermsAt)))))))
     as [Done|[Pending|Next]];[now left|right;now left|right;right].
   destruct (serve (actual i) (S (S tick)) 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|] eqn:Cost.
   - exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
@@ -259,7 +270,7 @@ Proof.
     split;[exact Builder|]. split;[exact Paid|]. split;[exact Room|]. split;[exact Gather|].
     split;[exact Layout|]. split;[exact Move|]. split;[exact Level|]. split;[exact StateT|].
     split;[exact (NativeCxxLogic.below_later _ _ _ Bound Elapsed)|].
-    exact (conj Ix (conj Term Next)).
+    split;[exact Ix|]. split;[exact Term|]. now exists anchor.
 Qed.
 
 From CppL Require Import NativeUnrTablePathBound
@@ -405,8 +416,8 @@ Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Input Low Away OK Poly Entry
     (fs & cf & b & ds & limits & G & St & ts & idx & cv & result & yes & no & clock & T & tau & tick & V & x & y & h &
      Pos & Nonempty & Before & Later & Old & Fresh & Active & Fits & Missing & Builder & Paid & Room & Gather &
-     Layout & Move & Level & Model & Bound & Index & Term & pre & data & post & out & live &
-     Cut & Beg & Rem & At & Terms & Single & Clear).
+     Layout & Move & Level & Model & Bound & Index & Term & _ & pre & data & post & out & live &
+     _ & Cut & Beg & Rem & At & Terms & Single & Clear).
   destruct w as [|w];[|left;left;discriminate]. destruct s;[|discriminate].
   destruct (branch 0 true fs) eqn:DirectCase.
   2,3: left;right;exists fs,cf;split;[exact Pos|rewrite DirectCase;discriminate].

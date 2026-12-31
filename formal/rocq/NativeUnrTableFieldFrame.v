@@ -108,7 +108,16 @@ Proof.
     exists b,E,waiting,ctx,st. reflexivity.
 Qed.
 
-Theorem field_change : empty_at_launch ->
+(* The member branch retains the caller.  This identifies not just the
+   receiver that was saved but the invocation that could have changed it. *)
+Definition text_write i a f (v : P.point) :=
+  exists b E wait ctx st tau own h K id args k,
+    A.active (fst v) = (b,AtText E wait ctx st) /\
+    A.client_point (fst v) = at_host i tau own h (Invoke id args k) K /\
+    mutates (Invoke id args k) = true /\
+    writes_at (memory (src own h)) (Invoke id args k) (field a f).
+
+Theorem field_change_at : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
   forall pre r v e t w a f q,
@@ -116,7 +125,8 @@ Theorem field_change : empty_at_launch ->
   stepP (r,v) = Some (e,(t,w)) -> addresses (fst r) (field a f) = Some q -> f <> F_terms ->
   (field_kept a f v w /\ forall s, writes_site v e w s ->
     slot s <> q \/ memory (node_store s) = store (fst r)) \/
-  exists back, member_saved i sigma n (field a f) (fst t) w back.
+  text_write i a f v /\
+   exists back, member_saved i sigma n (field a f) (fst t) w back.
 Proof.
   intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e t w a f q Lt Run Step Start Apart.
   destruct (client_or_member _ _ _ _ _ Step) as [[_ [Kept Client]]|(s & Write & Save & b & E & wait & ctx & st & Text)].
@@ -154,7 +164,10 @@ Proof.
       Base Link Mut Found Course Back) as (p & Addr & Obj & Edit & Rest).
     destruct (Nat.eq_dec (slot s) q) as [Eq|Other].
     + rewrite Eq in Addr. pose proof (slot_field _ _ _ _ _ Owned Start Addr Obj) as Same. subst p.
-      right. exists back,prefix,u,node,tau,own,h,K,id,args,k,site,(events ++ [e]),s.
+      right. split.
+      { exists b,E,wait,ctx,st,tau,own,h,K,id,args,k. rewrite Client.
+        exact (conj Text (conj Caller (conj Mut Edit))). }
+      exists back,prefix,u,node,tau,own,h,K,id,args,k,site,(events ++ [e]),s.
       cbn zeta. rewrite Client.
       exact (conj Short (conj Head (conj Call (conj Found (conj Path (conj Mut
         (conj Edit (conj After Save)))))))).
@@ -169,12 +182,27 @@ Proof.
     + intros x Wrote. right. rewrite <- (Unique _ Wrote), <- Mem, Heap. exact Nodes.
 Qed.
 
+Theorem field_change : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pre r v e t w a f q,
+  List.length pre < n -> runs (initial i sigma) pre (r,v) ->
+  stepP (r,v) = Some (e,(t,w)) -> addresses (fst r) (field a f) = Some q -> f <> F_terms ->
+  (field_kept a f v w /\ forall s, writes_site v e w s ->
+    slot s <> q \/ memory (node_store s) = store (fst r)) \/
+  exists back, member_saved i sigma n (field a f) (fst t) w back.
+Proof.
+  intro Empty. intros * Ready Ow Fit Earlier Inputs. intros * Lt Run Step Start Apart.
+  destruct (field_change_at Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ Lt Run Step Start Apart)
+    as [Kept|[_ Saved]];[now left|now right].
+Qed.
+
 Definition field_window a f q x es :=
   passes_table (field a f) q x es /\
   forall pre y j out post, es = pre ++ j :: post -> runs x pre y ->
     stepP y = Some (j,out) -> field_kept a f (snd y) (snd out).
 
-Theorem field_interval : empty_at_launch ->
+Theorem field_interval_at : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
   forall x es z, runs x es z ->
@@ -185,6 +213,7 @@ Theorem field_interval : empty_at_launch ->
   (forall last, P.observes i (snd z) last -> ~ NativeUnrTableStable.retired a (snd last)) ->
   addresses (fst (fst x)) (field a f) = Some q ->
   field_window a f q x es \/
+  (exists trail node later, es = trail ++ later /\ runs x trail node /\ text_write i a f (snd node)) /\
   exists prefix y post back, es = prefix ++ post /\ runs x prefix y /\ runs y post z /\
     addresses (fst (fst y)) (field a f) = Some q /\
     member_saved i sigma n (field a f) (fst (fst y)) (snd y) back /\
@@ -207,12 +236,17 @@ Proof.
     pose proof (live_step _ _ _ _ _ _ _ _ _ _ _ _ f Ready Past View One Way Quiet Old Alive Apart) as Same.
     assert (Here : addresses (fst u) (field a f) = Some q) by (rewrite Same;exact Addr).
     destruct (IH _ _ _ a f q Through Bound Moved Next (Nat.lt_le_trans _ _ _ Old Le) Apart Live Here)
-      as [Safe|(prior & y & post & back & -> & Part & Rest)].
-    2: { right. exists (e::prior),y,post,back. split;[reflexivity|].
+       as [Safe|[(trail & node & later & Split & Before & Write) (prior & y & post & back & Parts & Part & Rest)]].
+    2: { right. split.
+         - exists (e::trail),node,later. split;[now rewrite Split|].
+           split;[econstructor;eassumption|exact Write].
+         - exists (e::prior),y,post,back. split;[now rewrite Parts|].
          split;[econstructor;eassumption|exact Rest]. }
-    destruct (field_change Empty _ _ _ Ready Ow Fit Earlier Inputs pre r v e u w a f q ltac:(lia)
-      Prefix One Addr Apart) as [[Kept Flat]|[back Receipt]].
-    2: { right. exists [e],(u,w),fs,back.
+    destruct (field_change_at Empty _ _ _ Ready Ow Fit Earlier Inputs pre r v e u w a f q ltac:(lia)
+      Prefix One Addr Apart) as [[Kept Flat]|[Write [back Receipt]]].
+    2: { right. split.
+         - exists [],(r,v),(e::fs). exact (conj eq_refl (conj (Stay _ _ _ _) Write)).
+         - exists [e],(u,w),fs,back.
          exact (conj eq_refl (conj (Move _ _ _ _ _ _ _ _ One (Stay _ _ _ _))
            (conj Tail (conj Here (conj Receipt Safe))))). }
     assert (All : forall before y j out post, e::fs = before ++ j::post -> runs (r,v) before y ->
@@ -229,4 +263,25 @@ Proof.
     left. split;intros before y j out post Eq Walk Step.
     + exact (proj1 (All _ _ _ _ _ Eq Walk Step)).
     + exact (proj2 (All _ _ _ _ _ Eq Walk Step)).
+Qed.
+
+Theorem field_interval : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall x es z, runs x es z ->
+  forall pre pi d a f q, runs (initial i sigma) pre x ->
+  List.length pre + List.length es <= n ->
+  past_to i sigma pi d -> P.observes i (snd x) d ->
+  a < count d -> f <> F_terms ->
+  (forall last, P.observes i (snd z) last -> ~ NativeUnrTableStable.retired a (snd last)) ->
+  addresses (fst (fst x)) (field a f) = Some q ->
+  field_window a f q x es \/
+  exists prefix y post back, es = prefix ++ post /\ runs x prefix y /\ runs y post z /\
+    addresses (fst (fst y)) (field a f) = Some q /\
+    member_saved i sigma n (field a f) (fst (fst y)) (snd y) back /\
+    field_window a f q y post.
+Proof.
+  intro Empty. intros * Ready Ow Fit Earlier Inputs. intros * Path. intros * Prefix Len Past View Old Apart Live Addr.
+  destruct (field_interval_at Empty _ _ _ Ready Ow Fit Earlier Inputs _ _ _ Path _ _ _ _ _ _
+    Prefix Len Past View Old Apart Live Addr) as [Safe|[_ Receipt]];[now left|now right].
 Qed.

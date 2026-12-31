@@ -282,7 +282,7 @@ Proof.
   destruct (appended_rows _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h K L c (S d) g
     ps x (at_cell (wrap_index b)) ix (RVal (V_wide (neg_mod w))) (neg_mod w) k dest Cut Beg Tail End At
     Get (NativeCxxLogic.fetch_here _ _ _ [] _) Wide (reduced_arguments _ true _ Wide) Index Below Ordered)
-    as (fs & r & post & out & raw & result & gen & N & t & Split & Head & Rest & Back & Seen &
+    as (fs & r & post & out & raw & result & gen & N & t & _ & Split & Head & Rest & Back & Seen &
       Written & Field & Rows & Saved & _ & Receipt).
   pose proof (wrap_replaced M d w s poly g ps x b lo hi ix _ _ _ _ _ _ _ _ Fresh Written Field Rows)
     as Change. subst N.

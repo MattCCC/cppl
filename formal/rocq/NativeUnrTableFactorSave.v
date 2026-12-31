@@ -989,6 +989,37 @@ Proof.
   exact (conj Split (conj Before (conj Keep (conj eq_refl (conj Seen (Saved _ _ Source)))))).
 Qed.
 
+Lemma follow_expressions_from : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c cmd op J N d cost dest,
+  let first := at_host i tau own h cmd K in let x := (data,(A.outside false site first,0)) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running cmd K (State M c)) ->
+  passage (actual i) cost (Running cmd K (State M c)) (Running op J (State N d)) ->
+  exists pre R suffix saved,
+    let target := at_host i tau own saved op J in
+    let y := (R,(A.outside false site target,0)) in
+    only_reads i init prefix pre /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    client_at i target (tau,Running op J (State N d)) /\
+    forall a g old ps v, lookup a M = Some (Cell g old) -> lookup a N = Some (Cell g (enc_expression ps v)) ->
+      stored_terms (fst data) a ps -> stored_terms (fst R) a ps.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Steps.
+  destruct (client_passage _ _ _ _ _ _ _ _ _ _ _ _ _ At Steps)
+    as (gap & live & Walk & Course & Seen).
+  destruct (client_prefix _ _ _ Walk data site post z dest Tail End) as (R & after & Split & Go & Rest).
+  exists (prefix ++ gap),R,after,live.
+  split;[exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Walk)|].
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
+  split;[exact Rest|]. split;[exact Seen|].
+  intros * Old New Table.
+  exact (carried_terms _ _ _ Ready Ow Fit Earlier Prior prefix data site gap _ tau own h cmd K M c
+    tau live op J N d Beg Go ltac:(rewrite Cut,Split,!length_app;lia) eq_refl At Seen Course Walk
+    a g old ps v Old New Table).
+Qed.
+
 Lemma follow_expressions : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -1006,16 +1037,9 @@ Lemma follow_expressions : forall i init es z,
       stored_terms (fst data) a ps -> stored_terms (fst R) a ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Steps.
-  destruct (client_passage _ _ _ _ _ _ _ _ _ _ _ _ _ At Steps)
-    as (gap & live & Walk & Course & Seen).
-  destruct (client_prefix _ _ _ Walk data site post z dest Tail End) as (R & after & Split & Go & Rest).
-  exists (prefix ++ gap),R,after,live.
-  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
-  split;[exact Rest|]. split;[exact Seen|].
-  intros * Old New Table.
-  exact (carried_terms _ _ _ Ready Ow Fit Earlier Prior prefix data site gap _ tau own h cmd K M c
-    tau live op J N d Beg Go ltac:(rewrite Cut,Split,!length_app;lia) eq_refl At Seen Course Walk
-    a g old ps v Old New Table).
+  destruct (follow_expressions_from _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    cmd op J N d cost dest Cut Beg Tail End At Steps) as (pre & R & suffix & saved & _ & Run).
+  now exists pre,R,suffix,saved.
 Qed.
 
 Lemma follow_terms : forall i init es z,

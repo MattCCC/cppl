@@ -235,19 +235,22 @@ Local Abbreviation on_client y p := (exists site, snd (A.active (fst (snd y))) =
 
 (* Preserve a restriction on calls through client code and complete member
    executions. The member receipt excludes any intervening invocation. *)
-Definition calls_before (allow : positive -> list rv -> (rv -> command) -> Prop) i init a n :=
+Definition calls_in (allow : positive -> list rv -> (rv -> command) -> Prop) i init (a : nat -> point -> Prop) n :=
   forall pre x tau own h K id args k,
-    runs (initial i init) pre x -> List.length pre < n -> a < NativeUnrTableRouting.clock x ->
+    runs (initial i init) pre x -> List.length pre < n -> a (List.length pre) x ->
     calling (snd x) = Some (at_host i tau own h (Invoke id args k) K) ->
     allow id args k.
 
-Lemma advance_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x n,
-  runs (initial i init) prefix x -> calls_before allow i init a (List.length prefix) ->
+Definition since_birth (a : nat) (_ : nat) (x : point) := a < NativeUnrTableRouting.clock x.
+Definition calls_before allow i init a := calls_in allow i init (since_birth a).
+
+Lemma advance_selected : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x n,
+  runs (initial i init) prefix x -> calls_in allow i init a (List.length prefix) ->
   (forall es y tau own h K id args k,
     runs x es y -> List.length es < n ->
     calling (snd y) = Some (at_host i tau own h (Invoke id args k) K) ->
     allow id args k) ->
-  calls_before allow i init a (List.length prefix + n).
+  calls_in allow i init a (List.length prefix + n).
 Proof.
   intros * Run First Next pre y tau own h K id args k Start Short Time Call.
   destruct (lt_dec (List.length pre) (List.length prefix)) as [Before|After].
@@ -260,25 +263,25 @@ Proof.
     + rewrite Eq,length_app in After. cbn [List.length] in After. lia.
 Qed.
 
-Lemma client_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p events q,
+Lemma client_selected : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p events q,
   runs (initial i init) prefix x -> on_client x p -> host_walk p events q ->
-  calls_before allow i init a (List.length prefix) ->
-  calls_before allow i init a (List.length prefix + List.length events).
+  calls_in allow i init a (List.length prefix) ->
+  calls_in allow i init a (List.length prefix + List.length events).
 Proof.
-  intros * Run Here Walk Seen. apply (advance_calls allow _ _ _ _ _ _ Run Seen).
+  intros * Run Here Walk Seen. apply (advance_selected allow _ _ _ _ _ _ Run Seen).
   intros * Start Short Call.
   destruct (to_next_call _ _ _ Walk _ _ _ _ Start Here Call) as (y1 & rest & Parts & _).
   rewrite Parts,length_app in Short. lia.
 Qed.
 
-Lemma member_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p site fs out back tau own h K id args k,
+Lemma member_selected : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p site fs out back tau own h K id args k,
   runs (initial i init) prefix x -> calling (snd x) = Some p ->
   p = at_host i tau own h (Invoke id args k) K -> allow id args k ->
   locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
-  calls_before allow i init a (List.length prefix) ->
-  calls_before allow i init a (List.length prefix + List.length fs).
+  calls_in allow i init a (List.length prefix) ->
+  calls_in allow i init a (List.length prefix + List.length fs).
 Proof.
-  intros * Run Here -> Reader Found Text Seen. apply (advance_calls allow _ _ _ _ _ _ Run Seen).
+  intros * Run Here -> Reader Found Text Seen. apply (advance_selected allow _ _ _ _ _ _ Run Seen).
   intros [|j rest] y rho held mem J n vs done Start Short Call.
   - assert (Same : y = x) by now inversion Start. rewrite Same,Here in Call.
     injection Call. intros. subst. exact Reader.
@@ -288,6 +291,29 @@ Proof.
     destruct (one_receipt _ _ _ Text eq_refl _ _ Body eq_refl) as [Eq _].
     rewrite Parts,length_app,Eq in Short. lia.
 Qed.
+
+Lemma advance_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x n,
+  runs (initial i init) prefix x -> calls_before allow i init a (List.length prefix) ->
+  (forall es y tau own h K id args k,
+    runs x es y -> List.length es < n ->
+    calling (snd y) = Some (at_host i tau own h (Invoke id args k) K) ->
+    allow id args k) ->
+  calls_before allow i init a (List.length prefix + n).
+Proof. intros allow i init a. exact (advance_selected allow i init (since_birth a)). Qed.
+
+Lemma client_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p events q,
+  runs (initial i init) prefix x -> on_client x p -> host_walk p events q ->
+  calls_before allow i init a (List.length prefix) ->
+  calls_before allow i init a (List.length prefix + List.length events).
+Proof. intros allow i init a. exact (client_selected allow i init (since_birth a)). Qed.
+
+Lemma member_calls : forall (allow : positive -> list rv -> (rv -> command) -> Prop) i init a prefix x p site fs out back tau own h K id args k,
+  runs (initial i init) prefix x -> calling (snd x) = Some p ->
+  p = at_host i tau own h (Invoke id args k) K -> allow id args k ->
+  locate (fst (fst x)) p = Some site -> body (AtSite site p) fs (AtClient out back) ->
+  calls_before allow i init a (List.length prefix) ->
+  calls_before allow i init a (List.length prefix + List.length fs).
+Proof. intros allow i init a. exact (member_selected allow i init (since_birth a)). Qed.
 
 Definition reads_from := calls_before (fun id args k => mutates (Invoke id args k) = false).
 
@@ -332,8 +358,8 @@ Definition through_calls i init (prefix later : list event)
   forall (allow : positive -> list rv -> (rv -> command) -> Prop),
     (forall id args k, mutates (Invoke id args k) = false -> allow id args k) ->
     (forall id args k, exception id args -> allow id args k) ->
-    forall a, calls_before allow i init a (List.length prefix) ->
-      calls_before allow i init a (List.length later).
+    forall a, calls_in allow i init a (List.length prefix) ->
+      calls_in allow i init a (List.length later).
 
 Definition only_reads i init pre post := through_calls i init pre post (fun _ _ => False).
 Definition terms_receiver (_ : positive) args :=
@@ -353,7 +379,7 @@ Lemma through_client : forall i init prefix x p events q allow,
   through_calls i init prefix (prefix ++ events) allow.
 Proof.
   intros * Start Here Walk P _ _ a Before. rewrite length_app.
-  exact (client_calls P _ _ _ _ _ _ _ _ Start Here Walk Before).
+  exact (client_selected P _ _ _ _ _ _ _ _ Start Here Walk Before).
 Qed.
 
 Lemma through_member : forall i init prefix x p site fs out back tau own h K id args k allow,
@@ -364,7 +390,7 @@ Lemma through_member : forall i init prefix x p site fs out back tau own h K id 
   through_calls i init prefix (prefix ++ fs) allow.
 Proof.
   intros * Start Here Eq How Found Text P Read Extra a Before. rewrite length_app.
-  refine (member_calls P _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Start Here Eq _ Found Text Before).
+  refine (member_selected P _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Start Here Eq _ Found Text Before).
   destruct How as [R|E];[exact (Read _ _ _ R)|exact (Extra _ _ _ E)].
 Qed.
 
@@ -372,25 +398,128 @@ Lemma reads_preserved : forall i init pre post,
   only_reads i init pre post -> forall a,
   reads_from i init a (List.length pre) -> reads_from i init a (List.length post).
 Proof.
-  intros * Flow.
+  intros * Flow a.
   exact (Flow (fun id args k => mutates (Invoke id args k) = false)
-    (fun _ _ _ R => R) (fun _ _ _ bad => False_rect _ bad)).
+    (fun _ _ _ R => R) (fun _ _ _ bad => False_rect _ bad) (since_birth a)).
 Qed.
 
 Lemma reads_terms_only : forall i init pre post,
   only_reads i init pre post -> terms_only i init pre post.
 Proof. intros * Flow P Read _;exact (Flow P Read (fun _ _ _ bad => False_rect _ bad)). Qed.
 
+Lemma other_fields_selected : forall i init pre post,
+  terms_only i init pre post -> forall selected a f, f <> F_terms ->
+  let p := NativeCxxValue.member (at_cell a) f in
+  calls_in (reads_field p) i init selected (List.length pre) ->
+  calls_in (reads_field p) i init selected (List.length post).
+Proof.
+  intros * Flow selected a f Away p. refine (Flow (reads_field p) _ _ selected).
+  - intros id args k R more _. exact R.
+  - intros id args k (d & rest & ->) more Eq. unfold p,NativeCxxValue.member in Eq.
+    injection Eq. intros. congruence.
+Qed.
+
 Lemma other_fields : forall i init pre post,
   terms_only i init pre post -> forall a f, f <> F_terms ->
   let p := NativeCxxValue.member (at_cell a) f in
   calls_before (reads_field p) i init a (List.length pre) ->
   calls_before (reads_field p) i init a (List.length post).
+Proof. intros * Flow a f Away. exact (other_fields_selected _ _ _ _ Flow (since_birth a) a f Away). Qed.
+
+From CppL Require NativeUnrTableFieldFrame NativeUnrTableWriteFrame.
+
+Lemma writing_arguments : forall M id args k p,
+  NativeUnrTableWriteFrame.writes_at M (Invoke id args k) p ->
+  exists val tail, args = RLoc p :: val :: tail.
 Proof.
-  intros * Flow a f Away p. refine (Flow (reads_field p) _ _ a).
-  - intros id args k R more _. exact R.
-  - intros id args k (d & rest & ->) more Eq. unfold p,NativeCxxValue.member in Eq.
-    injection Eq. intros. congruence.
+  intros * [[_ [(j & q & vs & done & _ & Eq & _)|
+    [(key & done & Eq)|(c & addr & idx & done & _ & Eq)]]]|(c & addr & idx & done & _ & Eq)];
+    injection Eq as _ -> _;do 2 eexists;reflexivity.
+Qed.
+
+(* A table body retains its caller until the client is resumed.  Thus an
+   interval starting on the client has no pending writer from its past. *)
+Lemma text_write_step : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall a f lo, calls_in (reads_field (NativeCxxValue.member (at_cell a) f))
+    i init (fun j _ => lo <= j) n ->
+  forall pre r v e t w, lo <= List.length pre -> List.length pre < n ->
+  runs (initial i init) pre (r,v) -> stepP (r,v) = Some (e,(t,w)) ->
+  ~ NativeUnrTableFieldFrame.text_write i a f v ->
+  ~ NativeUnrTableFieldFrame.text_write i a f w.
+Proof.
+  intros * Ready Ow Fit Earlier a f lo Reads pre r v e t w Lower Lt Run Step Idle
+    (b & E & wait & ctx & st & tau & own & h & K & id & args & k & Active & Caller & Mut & Target).
+  destruct (picked _ _ _ _ _ Step) as (start & Pick & Next).
+  rewrite (text_caller _ _ _ _ _ _ _ _ Next Active) in Caller.
+  unfold select in Pick. destruct (calling v) as [p|] eqn:Call.
+  - destruct (locate _ _) as [site|];[|discriminate]. injection Pick as <-.
+    change (p = at_host i tau own h (Invoke id args k) K) in Caller. subst p.
+    destruct (writing_arguments _ _ _ _ _ Target) as (val & rest & Args).
+    specialize (Reads pre (r,v) _ _ _ _ _ _ _ Run Lt Lower Call (val::rest) Args).
+    congruence.
+  - injection Pick as <-.
+    pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Orig.
+    unfold in_text in Orig. destruct v as [[[b0 [site p|E0 wait0 ctx0 st0|site p]] c rs u] m].
+    + contradiction.
+    + apply Idle. exists b0,E0,wait0,ctx0,st0,tau,own,h,K,id,args,k.
+      exact (conj eq_refl (conj Caller (conj Mut Target))).
+    + destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i init)
+        (Stay _ _ _ _) (Nat.lt_le_incl _ _ Lt) (Reached _ _ _ _ _ _ _)
+        (P.first _ _ _ Ow Fit)) as (pi & d & _ & View & _).
+      pose proof (no_pending_call _ _ _ _ _ _ _ _ _ View Call) as Off.
+      pose proof (loan_transition _ _ _ Next) as Move. rewrite Active in Move.
+      destruct (A.outside_move _ _ _ _ _ _ Off Move) as (s & q & Eq & _). discriminate.
+Qed.
+
+Lemma text_write_free : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall a f lo, calls_in (reads_field (NativeCxxValue.member (at_cell a) f))
+    i init (fun j _ => lo <= j) n ->
+  forall x es y, runs x es y ->
+  forall pre, runs (initial i init) pre x -> lo <= List.length pre ->
+  List.length pre + List.length es <= n ->
+  ~ NativeUnrTableFieldFrame.text_write i a f (snd x) ->
+  ~ NativeUnrTableFieldFrame.text_write i a f (snd y).
+Proof.
+  intros * Ready Ow Fit Earlier a f lo Reads x es y Run.
+  induction Run as [x|[r v] e [t w] fs z One Tail IH];intros pre Prefix Lower Bound Idle;[exact Idle|].
+  cbn [List.length] in Bound.
+  refine (IH _ (one_more _ _ _ _ _ Prefix One) _ _ _).
+  - rewrite length_app. lia.
+  - rewrite length_app. cbn [List.length]. lia.
+  - exact (text_write_step _ _ _ Ready Ow Fit Earlier a f lo Reads pre r v e t w
+      Lower ltac:(lia) Prefix One Idle).
+Qed.
+
+Definition field_since i init a f lo n :=
+  calls_in (reads_field (NativeCxxValue.member (at_cell a) f)) i init (fun j _ => lo <= j) n.
+
+Lemma field_passes : forall i init es z s a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> builder_lifetime i init es z s a ->
+  forall f pre x post p, f <> F_terms ->
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z -> on_client x p ->
+  a < NativeUnrTableRouting.clock x ->
+  field_since i init a f (List.length pre) (List.length es) ->
+  forall q, addresses (fst (fst x)) (NativeCxxValue.member (at_cell a) f) = Some q ->
+  passes_table (NativeCxxValue.member (at_cell a) f) q x post.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Life f pre x post p Apart Cut Run Tail [site Start] Old Reads q Addr.
+  assert (Len : List.length pre + List.length post <= List.length es) by (rewrite Cut,length_app;lia).
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i init)
+    (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  pose proof (proj1 (proj2 (builder_field _ _ _ _ _ _ Ready Ow Fit Earlier Life))) as Live.
+  destruct (NativeUnrTableFieldFrame.field_interval_at NativeUnrTableCacheTag.launched_cache
+    _ _ _ Ready Ow Fit Earlier Prior _ _ _ Tail _ _ _ a f q Run Len Past View
+    ltac:(rewrite (P.on_time _ _ _ View);exact Old) Apart (fun last End => proj2 (Live last End)) Addr)
+    as [[Safe _]|[(trail & y & later & Split & Before & Write) _]];[exact Safe|].
+  exfalso. refine (text_write_free _ _ _ Ready Ow Fit Earlier a f _ Reads _ _ _ Before
+    _ Run (Nat.le_refl _) _ _ Write).
+  - rewrite Split,length_app in Len. lia.
+  - intros (b & E & wait & ctx & st & tau & own & h & K & id & args & k & At & _).
+    rewrite At in Start. discriminate.
 Qed.
 
 Lemma reads_before_birth : forall i init n,
@@ -399,6 +528,7 @@ Lemma reads_before_birth : forall i init n,
   NativeUnrTableRouting.clock x <= a -> reads_from i init a (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier. intros * Run Len Old pre y tau own h K id args k Start Short Time Call.
+  unfold since_birth in Time.
   destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Start Run)
     as [Same|[(j & mid & more & One & Rest & Eq)|(j & mid & more & One & Rest & Eq)]].
   - rewrite Same in Time. lia.

@@ -3,4 +3,6 @@ Print Assumptions NativeUnrTableFieldFrame.loan_separate
   NativeUnrTableFieldFrame.slot_field
   NativeUnrTableFieldFrame.client_or_member
   NativeUnrTableFieldFrame.field_change
-  NativeUnrTableFieldFrame.field_interval.
+  NativeUnrTableFieldFrame.field_interval
+  NativeUnrTableFieldFrame.field_change_at
+  NativeUnrTableFieldFrame.field_interval_at.

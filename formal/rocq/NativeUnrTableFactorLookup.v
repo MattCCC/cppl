@@ -287,22 +287,23 @@ Proof.
     a g _ rows 0 Old New Terms).
 Qed.
 
-Definition read_at i init es z tau own cmd K M c (keep : NativeUnrTableStorage.heap -> Prop) :=
+Definition read_at i init es z tau own cmd K M c (keep : list event -> NativeUnrTableStorage.heap -> Prop) :=
   exists prefix data post site h,
     let first := at_host i tau own h cmd K in let y := (data,(A.outside false site first,0)) in
     es = prefix ++ post /\ runs (initial i init) prefix y /\ runs y post z /\
-    client_at i first (tau,Running cmd K (State M c)) /\ keep (fst data).
+    client_at i first (tau,Running cmd K (State M c)) /\ keep prefix (fst data).
 
 Definition routed_term i init es z tau own cmd K M c a rows :=
-  read_at i init es z tau own cmd K M c (fun R => stored_terms R a rows).
+  read_at i init es z tau own cmd K M c (fun _ R => stored_terms R a rows).
 
 Lemma query_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall (keep : NativeUnrTableStorage.heap -> Prop),
-  (forall R out, keep R -> memory (node_store out) = memory (space R) -> keep (save R out)) ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
   forall tau own M c K rs gen resume,
   map_at T_variables rs gen (State M c) (vars a) ->
   read_at i init es z tau own (end_call a resume) K M c keep ->
@@ -330,6 +331,9 @@ Proof.
     (map_fetch _ _ _ _ _ Map))
     as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
         Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+  assert (Flow : only_reads i init pre (pre ++ trace)).
+  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
+      tau own h K 134 [RLoc (vars a)] resume _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
   destruct (NativeUnrTableCacheMiss.query_back i (fst data) tau own h K (vars a) T_variables 134 resume M c gen
     slot tag atSite trace out back rs tree (or_intror (or_intror eq_refl))
     At Addr Stored Found Text Count Map) as (live & Eq & Seen).
@@ -340,7 +344,7 @@ Proof.
   exists (pre ++ trace),D,post,out,live.
   split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
   split;[exact Tail|]. split;[exact Seen|].
-  cbn [fst] in Saved. rewrite Saved. exact (Save _ _ Terms Unchanged).
+  cbn [fst] in Saved. rewrite Saved. exact (Save _ _ _ _ Terms Flow Unchanged).
 Qed.
 
 Lemma query_in_run : forall i init es z a,
@@ -358,7 +362,7 @@ Lemma query_in_run : forall i init es z a,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros *.
   refine (query_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    (fun R => stored_terms R p rows) (fun R out => saved_terms R p rows out)
+    (fun _ R => stored_terms R p rows) (fun _ _ R out Old _ => saved_terms R p rows out Old)
     tau own M c K rs gen resume).
 Qed.
 
@@ -425,8 +429,9 @@ Lemma arrow_with : forall i init es z a,
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall (keep : NativeUnrTableStorage.heap -> Prop),
-  (forall R out, keep R -> memory (node_store out) = memory (space R) -> keep (save R out)) ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
   forall tau own M clock frames gen rs ix finish k c,
   let U := holding M clock ix gen a in let top := Automatic clock :: frames in let d := S (S clock) in
   let selected := NativeUnrSource.row_at (stamped gen (vars a)) ix in
@@ -471,6 +476,9 @@ Proof.
     (map_fetch _ _ _ _ _ Fresh))
     as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
         Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+  assert (Flow : only_reads i init pre (pre ++ trace)).
+  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
+      tau own h top 124 [RLoc (at_cell clock)] k _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
   pose proof (located_at (fst data) (actual i) tau own h 124 [RLoc (at_cell clock)] k top
     (vars a) slot atSite ltac:(rewrite Mem;exact Target) Addr Found) as Located.
   pose proof (proj2 (NativeUnrTableAllocation.numbered_run _ _ _ _ _ Beg)) as Below.
@@ -488,7 +496,7 @@ Proof.
   exists (pre ++ trace),R,post,out,h.
   split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
   split;[exact Tail|]. split;[exact Seen|].
-  cbn [fst] in Saved. rewrite Saved. apply Save;[exact Terms|]. now rewrite Heap.
+  cbn [fst] in Saved. rewrite Saved. refine (Save _ _ _ _ Terms Flow _). now rewrite Heap.
 Qed.
 
 Lemma arrow_in_run : forall i init es z a,
@@ -508,7 +516,7 @@ Lemma arrow_in_run : forall i init es z a,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros *.
   refine (arrow_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    (fun R => stored_terms R p rows) (fun R out => saved_terms R p rows out)
+    (fun _ R => stored_terms R p rows) (fun _ _ R out Old _ => saved_terms R p rows out Old)
     tau own M clock frames gen rs ix Return k c).
 Qed.
 
@@ -601,8 +609,9 @@ Lemma find_with : forall i init es z a,
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   declaration_path i init es z (src held mem) a ->
-  forall (keep : NativeUnrTableStorage.heap -> Prop),
-  (forall R out, keep R -> memory (node_store out) = memory (space R) -> keep (save R out)) ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
   forall tau own N c frames b after ds limits G r St w s u,
   NativeKernelLinear.builder_at N a ds limits G r St ->
   fetch N (at_cell b) = Some (enc_typed w s u) ->
@@ -641,6 +650,9 @@ Proof.
     (vars a) T_variables (map var_row vt) Lt Beg eq_refl Rem End Mem eq_refl eq_refl Vars)
     as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
         Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+  assert (Flow : only_reads i init pre (pre ++ trace)).
+  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
+      tau own h frames 135 [RLoc (vars a);RLoc (at_cell b)] after _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
   destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
     _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
     tau own h frames 135 [RLoc (vars a);RLoc (at_cell b)] after Lt Beg eq_refl)
@@ -657,7 +669,7 @@ Proof.
     exists (pre ++ trace),D,post,out,live.
     split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
     split;[exact Tail|]. split;[exact Seen|].
-    cbn [fst] in Saved. rewrite Saved. exact (Save _ _ Terms Unchanged).
+    cbn [fst] in Saved. rewrite Saved. exact (Save _ _ _ _ Terms Flow Unchanged).
   - right. right. exists picks,clock. split;[exact Time|].
     right. exists err. split;[exact Kind|]. exists (pre ++ trace),x,post,out,live.
     split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
@@ -698,7 +710,7 @@ Proof.
   assert (Get : fetch N (at_cell b) = Some (enc_typed w s u)).
   { exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
   destruct (find_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
-    (fun R => stored_terms R (S d) rows) (fun R out => saved_terms R (S d) rows out)
+    (fun _ R => stored_terms R (S d) rows) (fun _ _ R out Old _ => saved_terms R (S d) rows out Old)
     tau own N (S b) frames b after ds limits G r St w s u Model Get Key)
     as [Done|[Bad|(picks & clock & Time & [(rs & gen & ix & Updated & Bound & Correct & ReadAt)|(err & Kind & Failed)])]].
   { exists pre,data,suffix,site,h. exact (conj Cut (conj Beg (conj Rem (conj At Terms)))). }
