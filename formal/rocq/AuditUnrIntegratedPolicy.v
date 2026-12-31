@@ -1,0 +1,3 @@
+From CppL Require NativeUnrIntegratedPolicy.
+Print Assumptions NativeUnrIntegratedPolicy.same_policy
+  NativeUnrIntegratedPolicy.allocator_label.
