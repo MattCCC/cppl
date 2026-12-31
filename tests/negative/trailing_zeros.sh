@@ -70,6 +70,9 @@ for standard in c++17 c++20 c++23 c++26; do
         "trailing_zeros_false_claims.cpp:83:5: error [kernel-rejection]: loop invariant 'any_value loop at line 83 invariant 1' is not preserved by an iteration" \
         "trailing_zeros_false_claims.cpp:85:42: error [kernel-rejection]: loop measure 'any_value loop at line 83 measure' is not shown to decrease on every iteration" \
         "trailing_zeros_false_claims.cpp:106:5: error [kernel-rejection]: loop invariant 'wrong_guard loop at line 106 invariant 1' is not preserved by an iteration"
+    # SPEC: VERIFIED-008 -- a bound that one case of a callee's table is past.
+    refuse "$standard" case_tables_false_claims \
+        "case_tables_false_claims.cpp:25:12: error [proof-failure]: verified function 'bounded_too_tightly' does not satisfy its contract"
 done
 
 echo 'cases of a count claiming past what the loop establishes are refused in every standard'
