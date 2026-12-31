@@ -18,9 +18,10 @@
 # alone, prints the same.
 #
 # fixtures/case_tables.cpp states a callee's result as a table of twenty-four
-# cases, outright and of a switch that is on, and its callers bound every one
-# of them; the twins in fixtures/negative/case_tables_false_claims.cpp claim a
-# bound one case is past, and the bound where the switch may be off.
+# cases, outright and of a switch that is on, and a table of eight products of
+# that switch, and its callers bound every one of them; the twins in
+# fixtures/negative/case_tables_false_claims.cpp claim a bound one case is
+# past, the bound where the switch may be off, and a bound one product is past.
 set -euo pipefail
 CPPL="$1"
 FIXTURES="$2"
@@ -69,17 +70,18 @@ for standard in c++17 c++20 c++23 c++26; do
 
     # SPEC: VERIFIED-008. A callee's table of twenty-four cases, which a caller's
     # claim about every one of them is reached through only by a chain of them,
-    # stated outright and stated of a switch the caller knows is on.
+    # stated outright and stated of a switch the caller knows is on; and eight
+    # products stated of that switch, bounded only with each supposed in turn.
     "$CPPL" "-std=$standard" "$FIXTURES/case_tables.cpp" -o "$run/tables" \
         --cppl-trust-report "--cppl-emit-projection=$run/tables.cpp" > "$run/report"
-    expect '^Function contracts proven: +4$'
-    expect '^  assumption-free: +4$'
+    expect '^Function contracts proven: +6$'
+    expect '^  assumption-free: +6$'
     expect '^Unresolved obligations: +0$'
-    if [ "$("$run/tables")" != '11 95 95' ]; then
+    if [ "$("$run/tables")" != '11 95 95 80000' ]; then
         echo "the table's program printed: $("$run/tables")" >&2
         exit 1
     fi
     "$CLANG" "-std=$standard" -x c++-cpp-output -pedantic-errors -Werror "$run/tables.cpp" -o "$run/tables-erased"
-    [ "$("$run/tables-erased")" = '11 95 95' ]
+    [ "$("$run/tables-erased")" = '11 95 95 80000' ]
 done
 echo 'cases of a count bounded only by its last case, verified, with the runtime program unchanged'

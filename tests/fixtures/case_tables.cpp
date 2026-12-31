@@ -5,7 +5,10 @@
 // in a chain: taken as so many independent splits they are more than a search
 // may leave open. A second callee states the table only of a switch that is
 // on, and its caller, which knows the switch is on, has the cases concluded
-// from that before it takes them. The refused twins are in
+// from that before it takes them. A third states, of the switch again, cases
+// that are each a product: the caller's bound needs every one of them supposed
+// as a premise of its own, since arithmetic alone does not bound a product it
+// meets inside a conclusion. The refused twins are in
 // `negative/case_tables_false_claims.cpp`.
 #include <cstdio>
 
@@ -54,7 +57,25 @@ verified unsigned bounded_when_on(unsigned k, bool on)
     return switched(k, on);
 }
 
+verified unsigned scaled(unsigned k, unsigned a, bool on)
+    expects (k < 8u && a <= 100u)
+    ensures (on ==> ((k == 0u ==> result == 1u * a * a) && (k == 1u ==> result == 2u * a * a) &&
+                    (k == 2u ==> result == 3u * a * a) && (k == 3u ==> result == 4u * a * a) &&
+                    (k == 4u ==> result == 5u * a * a) && (k == 5u ==> result == 6u * a * a) &&
+                    (k == 6u ==> result == 7u * a * a) && (k == 7u ==> result == 8u * a * a)))
+{
+    return (k + 1u) * a * a;
+}
+
+verified unsigned scaled_when_on(unsigned k, unsigned a, bool on)
+    expects (k < 8u && a <= 100u && on)
+    ensures (result <= 80000u)
+{
+    return scaled(k, a, on);
+}
+
 int main() {
-    std::printf("%u %u %u\n", bounded(0u), bounded(18u), bounded_when_on(18u, true));
+    std::printf("%u %u %u %u\n", bounded(0u), bounded(18u), bounded_when_on(18u, true),
+                scaled_when_on(7u, 100u, true));
     return 0;
 }

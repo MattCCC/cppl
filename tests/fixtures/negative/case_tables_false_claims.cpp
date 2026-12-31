@@ -1,7 +1,8 @@
 // SPEC: VERIFIED-008
 // The tables of fixtures/case_tables.cpp with a bound the case at 18 is past,
-// which states 95, and with the bound claimed where the switch may be off,
-// of which the second table states nothing.
+// which states 95, with the bound claimed where the switch may be off, of
+// which the second table states nothing, and with a bound the last product of
+// the third is past, which reaches 80000.
 verified unsigned code(unsigned k)
     expects (k < 24u)
     ensures ((k == 0u ==> result == 11u) && (k == 1u ==> result == 48u) && (k == 2u ==> result == 85u) &&
@@ -47,6 +48,24 @@ verified unsigned bounded_when_off(unsigned k, bool on)
     return switched(k, on);
 }
 
+verified unsigned scaled(unsigned k, unsigned a, bool on)
+    expects (k < 8u && a <= 100u)
+    ensures (on ==> ((k == 0u ==> result == 1u * a * a) && (k == 1u ==> result == 2u * a * a) &&
+                    (k == 2u ==> result == 3u * a * a) && (k == 3u ==> result == 4u * a * a) &&
+                    (k == 4u ==> result == 5u * a * a) && (k == 5u ==> result == 6u * a * a) &&
+                    (k == 6u ==> result == 7u * a * a) && (k == 7u ==> result == 8u * a * a)))
+{
+    return (k + 1u) * a * a;
+}
+
+verified unsigned scaled_too_tightly(unsigned k, unsigned a, bool on)
+    expects (k < 8u && a <= 100u && on)
+    ensures (result <= 79999u)
+{
+    return scaled(k, a, on);
+}
+
 int main() {
-    return static_cast<int>(bounded_too_tightly(0u) + bounded_when_off(0u, false));
+    return static_cast<int>(bounded_too_tightly(0u) + bounded_when_off(0u, false) +
+                            scaled_too_tightly(0u, 1u, true));
 }
