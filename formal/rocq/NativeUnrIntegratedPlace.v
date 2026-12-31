@@ -1,0 +1,147 @@
+(* The same cell, generation and allocator label carry the caller's
+   Context through the checked entry and back to the caller. *)
+From Stdlib Require Import List ZArith Arith.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeCxxLogic NativeCxxRepresentation NativeKernelEncoding NativeKernelRepresentation
+  NativeKernelArgumentOwners NativeKernelReachedTokens
+  NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine NativeKernelLentCalls
+  NativeSourceOctets KernelEntry NativeObligations NativeUnrTarget NativeUnrMachine
+  NativeUnrHost NativeUnrScope NativeUnrEveryPlatform NativeUnrAnswering NativeUnrKernelMembers
+  NativeUnrContextPlace NativeUnrInPlace NativeUnrInPlaceHost NativeUnrGapHost
+  NativeUnrPublicationHistory NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
+From CppL Require NativeUnrPlatforms NativeUnrBufferEndpoint NativeUnrLent NativeUnrCallerHistory.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+Module B := NativeUnrBufferEndpoint.
+
+Local Abbreviation real := (made_plainly B.point B.stepP B.exitP B.initial fit).
+Local Abbreviation caller x pi := (on_host x (NativeUnrPlatforms.replying (host x) pi)).
+
+Local Definition same_result E es (o out : outcome state rv) :=
+  match o,out with
+  | Returned _ a, Returned _ b => b = a
+  | Raised _ e, Raised _ z => z = e /\ caused E es z
+  | _, _ => False
+  end.
+
+(* Failure must be witnessed on the concrete trace even if an internal
+   member took more steps than its projected library operation. *)
+Local Lemma concrete_result : forall H i s es z o gs out,
+  completes H i s -> NativeUnrTarget.path H s es z -> observe_exit H z = Some o ->
+  same_result (environment i) gs o out -> same_result (environment i) es o out.
+Proof.
+  intros * [_ Done] Path Exit Same. destruct (Done _ _ Path) as [_ Post].
+  rewrite Exit in Post. destruct Post as [_ [Cause _]].
+  destruct o as [t r|t e| |]; try exact Same.
+  destruct out as [|u w| |]; try contradiction. destruct Same as [-> _]. exact (conj eq_refl Cause).
+Qed.
+
+Theorem define_in_cell : forall prior x g f owners,
+  lendable x g f -> f <> F_revision ->
+  native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: owners) ->
+  NativeUnrLent.of_the_context x (definition_argument x) \/
+    exposes (memory (store_before x)) owners (definition_argument x) (given_definition x) ->
+  fit (host x) -> real (context_before x) ->
+  exists N, assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N /\
+  forall sigma, exists pi, let H := integrated prior in
+    let i := Define (in_cell x g f N) in
+    let s := Calling B.point i sigma pi in
+    let y := imported (caller x pi) prior in
+    start H source_octets define_point s /\ completes H (answered i pi) s /\
+    forall es z o, NativeUnrTarget.path H s es z -> observe_exit H z = Some o ->
+      in_place_exit y g f es o /\
+      (forall n past extra, prior = watermark n :: extra ->
+        NativeUnrFreshHost.history n past ->
+        let input := in_cell (caller x pi) g f N in
+        exists t u, ends_on o t /\
+          ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) u /\
+          next u = next t /\
+          NativeUnrFreshHost.history (next u)
+            (exit_context input t ++ incoming (store_before input) extra ++ past)) /\
+      forall t, resume kernel_beyond (memory (store_before x)) (reached_by x g) f o = Returned t success ->
+        (g <> None -> committed kernel_beyond y g f t) /\
+        exists d token, denoted x d /\
+          fetch (memory t) (reached_by x g) =
+            Some (under (renewed kernel_beyond f) (enc_context (context_definitions x ++ [d]) (Some token))) /\
+          earlier_than (store_before x) prior token.
+Proof.
+  intros prior x g f owners Hx Name Layout Given Fit Made.
+  destruct (in_cell_owed _ _ _ _ Hx Name Layout Given) as (N & Put & Owed).
+  exists N. split; [exact Put|]. intros sigma.
+  destruct (NativeUnrIntegrated.starts prior _ sigma Owed Fit Made) as (pi & Begin).
+  exists pi. cbv zeta.
+  destruct (proj2 (proj1 (integrated_refined prior) define_point (or_intror eq_refl)) _ Begin)
+    as (i & Args & _ & _ & Done).
+  change (Some (answered (Define (in_cell x g f N)) pi) = Some i) in Args. injection Args as <-.
+  split; [exact Begin|]. split; [exact Done|].
+  intros es z o Path Exit.
+  destruct (project_exit prior _ _ (Define (in_cell (caller x pi) g f N)) _ _ _ Begin eq_refl Path Exit)
+    as (a & gs & b & S & Read & Run & End).
+  destruct (fresh_in_cell prior (caller x pi) g f N a gs b o Hx Put S Read Run End)
+    as [[Well [Same History]] Fresh].
+  split.
+  - split; [exact Well|]. split; [|exact History].
+    exact (concrete_result _ _ _ _ _ _ gs (resume kernel_beyond (memory (store_before x))
+      (reached_by x g) f o) Done Path Exit Same).
+  - split.
+    + intros n past extra Eq Previous. subst prior. set (input := in_cell (caller x pi) g f N).
+      destruct History as (u & At & _).
+      change (ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) u) in At.
+      assert (Clock : exists t, ends_on o t /\ next u = next t).
+      { clear - At. destruct o as [t r|t e| |]; try contradiction;
+          unfold resume, finish_at in At; cbn zeta in At;
+          destruct (expose_field _ _ _ _) as [M|]; try contradiction;
+          cbn [ends_on] in At; subst u; exists t; now split. }
+      destruct Clock as (t & Final & Time). exists t,u. split; [exact Final|].
+      split; [exact At|]. split; [exact Time|]. rewrite Time.
+      exact (NativeUnrFreshHost.After n past extra input a gs b o t Previous S Read Run End Final).
+    + intros t Ok. split; [|exact (Fresh _ Ok)].
+      intros Versioned. destruct g as [n|]; [|contradiction].
+      apply (commit_in_place _ _ _ _ _ kernel_beyond_past
+        (imported_ready (caller x pi) (Some n) f prior Hx)).
+      * unfold is_loan, is_lent. rewrite (context_named _ _ Name). apply Bool.orb_true_r.
+      * change (extends_in_place kernel_beyond (imported (caller x pi) prior) (Some n) f
+          (Some (Returned t success))). rewrite <- Ok. exact Well.
+Qed.
+
+Theorem gap_in_cell : forall prior E low dep s p f ds r arg d owners,
+  below (next s) (memory s) -> fetch (memory s) p = Some (under f (enc_context ds r)) ->
+  f <> F_revision -> argument_is s (enc_any_definition d) arg ->
+  (forall q, arg = RMove q -> apart q p) -> walk_definition d = false ->
+  native E low kernel_underlying (enc_context ds r :: owners) ->
+  (exists q rest, arg = RLoc q /\ root q = root p /\
+     NativeCxxValue.path q = NativeCxxValue.path p ++ rest) \/
+    exposes (memory s) owners arg (enc_any_definition d) ->
+  fit E -> real (enc_context ds r) ->
+  exists N, assign false (memory s) p (enc_context ds r) = Some N /\
+    forall sigma, exists pi, let H := integrated prior in
+      let i := DefineGap (gap_cell E low dep s p f ds r arg d N) in
+      let b := Calling B.point i sigma pi in
+      start H source_octets define_point b /\ completes H (answered i pi) b /\
+      forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
+        gap_exit_at (NativeUnrPlatforms.replying E pi) s p f ds r arg d es o.
+Proof.
+  intros prior E low dep s p f ds r arg d owners Below F Name Arg Ap Gap Layout Given Fit Made.
+  destruct (gap_owed E low dep s p f ds r arg d owners Below F Name Arg Ap Gap Layout Given)
+    as (N & A & Owed).
+  exists N. split; [exact A|]. intros sigma.
+  destruct (NativeUnrIntegrated.starts prior _ sigma Owed Fit Made) as (pi & Begin).
+  exists pi. cbv zeta.
+  destruct (proj2 (proj1 (integrated_refined prior) define_point (or_intror eq_refl)) _ Begin)
+    as (i & Args & _ & _ & Done).
+  set (j := DefineGap (gap_cell (NativeUnrPlatforms.replying E pi) low dep s p f ds r arg d N)).
+  change (Some j = Some i) in Args. injection Args as <-.
+  split; [exact Begin|]. split; [exact Done|].
+  intros es z o Path Exit.
+  destruct (project_exit prior _ _ j _ _ _ Begin eq_refl Path Exit)
+    as (a & gs & b & S & Read & Run & End).
+  assert (Obs : NativeUnrCallerHistory.observed j gs o).
+  { exists (NativeUnrFreshHost.ready prior a), (NativeUnrFreshHost.ready prior b).
+    split; [exact (launch prior _ _ S)|]. split.
+    - destruct a; [injection Read as ->; reflexivity|discriminate].
+    - split; [exact (paths prior _ _ _ Run)|]. destruct b; exact End. }
+  destruct (observed_gap _ _ _ _ _ _ _ _ _ _ _ _ _ F Name Arg Ap A Obs) as [Refused [Same Hist]].
+  split; [exact Refused|]. split; [|exact Hist].
+  exact (concrete_result _ _ _ _ _ _ gs (resume kernel_beyond (memory s) p f o) Done Path Exit Same).
+Qed.

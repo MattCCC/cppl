@@ -5,4 +5,5 @@ Print Assumptions NativeUnrGapHost.observed_result
   NativeUnrGapHost.restored_field
   NativeUnrGapHost.gap_back
   NativeUnrGapHost.observed_gap
+  NativeUnrGapHost.gap_owed
   NativeUnrGapHost.gap_source.

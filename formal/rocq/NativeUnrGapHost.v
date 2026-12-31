@@ -146,6 +146,36 @@ Qed.
 
 (* The caller supplies one layout for both arguments. A borrow
    from the receiver uses its existing storage. *)
+Lemma gap_owed : forall E low dep s p f ds r arg d owners,
+  below (next s) (memory s) -> fetch (memory s) p = Some (under f (enc_context ds r)) ->
+  f <> F_revision -> argument_is s (enc_any_definition d) arg ->
+  (forall q, arg = RMove q -> apart q p) -> walk_definition d = false ->
+  native E low kernel_underlying (enc_context ds r :: owners) ->
+  (exists q rest, arg = RLoc q /\ root q = root p /\
+     NativeCxxValue.path q = NativeCxxValue.path p ++ rest) \/
+    exposes (memory s) owners arg (enc_any_definition d) ->
+  exists N, assign false (memory s) p (enc_context ds r) = Some N /\
+    owed (DefineGap (gap_cell E low dep s p f ds r arg d N)).
+Proof.
+  intros E low dep s p f ds r arg d owners B F Name Arg Ap Gap Layout Given.
+  set (v := enc_context ds r) in *.
+  pose proof (kept_renamed v F_definitions f eq_refl Name) as K.
+  destruct (NativeKernelDefine.assign_some false _ _ _ v F (context_no_pair _ _ K)) as [c A].
+  set (N := update (root p) c (memory s)) in *.
+  pose proof (proj1 (checked _ _ _ (written_place _ _ _ _ _ F (context_no_pair _ _ K) A))) as Here.
+  pose proof (projected_argument _ _ _ _ _ _ _ F K A Arg (any_given_even d) Ap) as Local.
+  exists N. split; [exact A|].
+  destruct (local_storage E low s owners p f v _ arg (State N (next s)) Here Arg Local Layout Given)
+    as (vs & Fit & Exposed).
+  apply image_exact in Fit as [im Image].
+  split; [exact (NativeCxxHeapLogic.below_assign _ _ _ _ _ B A)|].
+  split; [exact Gap|]. split.
+  - cbn [gap_cell open_definition_argument local_argument].
+    destruct arg; intros q Eq Same; try discriminate. exact (proj1 (Ap _ Eq Same)).
+  - exists (v :: vs), im. split; [exact Image|]. split; [|exact Exposed].
+    apply (owner_here _ _ _ _ Here). now left.
+Qed.
+
 Theorem gap_source : forall E low dep s p f ds r arg d owners,
   below (next s) (memory s) -> fetch (memory s) p = Some (under f (enc_context ds r)) ->
   f <> F_revision -> argument_is s (enc_any_definition d) arg ->
@@ -163,38 +193,10 @@ Theorem gap_source : forall E low dep s p f ds r arg d owners,
         gap_exit_at E s p f ds r arg d es o.
 Proof.
   intros E low dep s p f ds r arg d owners B F Name Arg Ap Gap Layout Given Made.
-  set (v := enc_context ds r) in *.
-  pose proof (kept_renamed v F_definitions f eq_refl Name) as K.
-  destruct (NativeKernelDefine.assign_some false _ _ _ v F (context_no_pair _ _ K)) as [c A].
-  set (N := update (root p) c (memory s)) in *.
-  pose proof (proj1 (checked _ _ _ (written_place _ _ _ _ _ F (context_no_pair _ _ K) A))) as Here.
-  pose proof (projected_argument _ _ _ _ _ _ _ F K A Arg (any_given_even d) Ap) as Local.
+  destruct (gap_owed E low dep s p f ds r arg d owners B F Name Arg Ap Gap Layout Given)
+    as (N & A & Owed).
   exists N. split; [exact A|]. intros sigma i b.
-  assert (Begin : forall vs, native E low kernel_underlying (v :: vs) ->
-      exposes N (v :: vs) (local_argument (memory s) p f arg) (enc_any_definition d) ->
-      start source_host source_octets define_point b).
-  { intros vs Fit Exposed. apply (NativeUnrAdequacy.reached_calls_begin i sigma); [|exact Made].
-    apply image_exact in Fit as [im Image].
-    split; [exact (NativeCxxHeapLogic.below_assign _ _ _ _ _ B A)|].
-    split; [exact Gap|]. split.
-    - cbn [i gap_cell open_definition_argument local_argument].
-      destruct arg; intros q Eq Same; try discriminate. exact (proj1 (Ap _ Eq Same)).
-    - exists (v :: vs), im. split; [exact Image|]. split; [|exact Exposed].
-      apply (owner_here _ _ _ _ Here). now left. }
-  assert (Start : start source_host source_octets define_point b).
-  { destruct Given as [(q & rest & -> & Eq & Path)|Given].
-    - apply (Begin owners Layout).
-      pose proof (argument_reads _ _ _ (or_introl Arg)) as Read.
-      pose proof (argument_reads _ _ _ (or_introl Local)) as Read'.
-      destruct (lookup (root p) (memory s)) as [obj|] eqn:L.
-      2: { unfold fetch in F. rewrite L in F. discriminate. }
-      pose proof (carried_inside _ p f (local_place p) F_definitions q rest _ obj Read Eq Path L) as Place.
-      destruct (extended_by (generation obj) (renamed f F_definitions rest) (local_place p)) as (R & P & _).
-      refine (owner_part _ (v :: owners) _ _ _ (renamed f F_definitions rest) _ Here (or_introl eq_refl) _ _ Read').
-      + rewrite Place. exact R.
-      + rewrite Place. exact P.
-    - destruct (storage_beside _ _ _ s _ _ _ _ _ _ Layout Given Local) as [Fit Exposed].
-      exact (Begin [enc_any_definition d] Fit Exposed). }
+  pose proof (NativeUnrAdequacy.reached_calls_begin i sigma Owed Made) as Start.
   split; [exact Start|]. split.
   - destruct (proj2 (proj1 NativeUnrClosed.kernel_refined _ (or_intror eq_refl)) _ Start)
       as (j & Read & _ & _ & Done). change (Some i = Some j) in Read. now injection Read as <-.

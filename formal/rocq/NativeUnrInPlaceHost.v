@@ -10,7 +10,7 @@ From CppL Require Import NativeUnrTarget NativeExecution NativeCxxValue NativeCx
   NativeCxxTokens NativeKernelReachedTokens NativeKernelCallPoints NativeKernelLentCalls
   NativeUnrMachine NativeUnrRun NativeUnrLentMachine NativeUnrContextPlace NativeUnrLocation
   NativeUnrRevisionHistory NativeUnrNestedHistory NativeUnrPublicationHistory NativeUnrRepeatedPublication.
-From CppL Require NativeCxxFrames NativeKernelDefine NativeKernelTokens NativeUnrClosed NativeUnrAdequacy NativeUnrLent.
+From CppL Require NativeKernelImageStorage NativeCxxFrames NativeKernelDefine NativeKernelTokens NativeUnrClosed NativeUnrAdequacy NativeUnrLent.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -69,6 +69,62 @@ Proof.
     + exact (owner_here _ [v;w] _ _ (argument_reads _ _ _ (or_intror Arg)) (or_intror (or_introl eq_refl))).
 Qed.
 
+(* The argument can be a subobject of the receiver or belong to an
+   independent owner. Both complete and incomplete definitions keep the
+   original blocks, even when the name of the private field changes. *)
+Lemma local_storage : forall E low s owners p f v w arg s',
+  fetch (memory s') (local_place p) = Some v ->
+  argument_is s w arg ->
+  argument_is s' w (local_argument (memory s) p f arg) ->
+  native E low kernel_underlying (v :: owners) ->
+  (exists q rest, arg = RLoc q /\ root q = root p /\
+     NativeCxxValue.path q = NativeCxxValue.path p ++ rest) \/
+    exposes (memory s) owners arg w ->
+  exists vs, native E low kernel_underlying (v :: vs) /\
+    exposes (memory s') (v :: vs) (local_argument (memory s) p f arg) w.
+Proof.
+  intros E low s owners p f v w arg s' Here Arg Local Layout [(q & rest & -> & Eq & Path)|Given].
+  - exists owners. split; [exact Layout|].
+    pose proof (argument_reads _ _ _ (or_introl Arg)) as Read.
+    pose proof (argument_reads _ _ _ (or_introl Local)) as Read'.
+    destruct (lookup (root p) (memory s)) as [obj|] eqn:L.
+    2: { unfold fetch in Read. rewrite Eq,L in Read. discriminate. }
+    pose proof (carried_inside _ p f (local_place p) F_definitions q rest _ obj Read Eq Path L) as Place.
+    destruct (extended_by (generation obj) (renamed f F_definitions rest) (local_place p)) as (R & P & _).
+    refine (owner_part _ (v :: owners) _ _ _ (renamed f F_definitions rest) _ Here (or_introl eq_refl) _ _ Read').
+    + rewrite Place. exact R.
+    + rewrite Place. exact P.
+  - exists [w]. exact (storage_beside _ _ _ s _ _ _ _ _ _ Layout Given Local).
+Qed.
+
+Lemma in_cell_owed : forall x g f owners, lendable x g f -> f <> F_revision ->
+  native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: owners) ->
+  NativeUnrLent.of_the_context x (definition_argument x) \/
+    exposes (memory (store_before x)) owners (definition_argument x) (given_definition x) ->
+  exists N,
+    assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N /\
+    owed (Define (in_cell x g f N)).
+Proof.
+  intros x g f owners H Name Layout Given.
+  destruct (entered kernel_beyond _ _ _ H Name) as (N & A & Ready & _). exists N. split; [exact A|].
+  destruct Ready as (B & C & _ & Arg & Ap & _). set (y := in_cell x g f N) in *.
+  destruct H as (_ & _ & _ & Old & Outside & _).
+  assert (Origin : (exists q rest, definition_argument x = RLoc q /\ root q = root (reached_by x g) /\
+      NativeCxxValue.path q = NativeCxxValue.path (reached_by x g) ++ rest) \/
+    exposes (memory (store_before x)) owners (definition_argument x) (given_definition x)).
+  { destruct Given as [Inside|Given]; [|now right]. left.
+    destruct (definition_argument x) as [v|q|q] eqn:Q; [contradiction Inside| |].
+    - destruct Inside as (E & r & P). now exists q,r.
+    - destruct Inside as (E & r & P). exact (False_rect _ (proj1 (Outside _ eq_refl E) r P)). }
+  destruct (local_storage _ _ (store_before x) _ (reached_by x g) f _ _ _ (store_before y)
+    C Old Arg Layout Origin) as (vs & Fit & Exposed).
+  split; [exact B|]. split.
+  - intros p E Same. exact (proj1 (Ap _ E Same)).
+  - apply NativeKernelImageStorage.image_exact in Fit as [im Image].
+    exists (context_before x :: vs), im. split; [exact Image|]. split; [|exact Exposed].
+    apply (owner_here _ _ _ _ C). now left.
+Qed.
+
 Theorem starts_in_cell : forall x g f owners, lendable x g f -> f <> F_revision ->
   native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: owners) ->
   NativeUnrLent.of_the_context x (definition_argument x) \/
@@ -80,37 +136,9 @@ Theorem starts_in_cell : forall x g f owners, lendable x g f -> f <> F_revision 
       (NativeUnrClosed.before_call (NativeUnrTarget.Define (in_cell x g f N)) sigma).
 Proof.
   intros x g f owners H Name Layout Given Made.
-  destruct (entered kernel_beyond _ _ _ H Name) as (N & A & Ready & _). exists N. split; [exact A|].
-  destruct Ready as (B & C & _ & Arg & Ap & _). set (y := in_cell x g f N) in *.
-  assert (Begin : forall vs, native (host x) (host_low_byte_first x) kernel_underlying (context_before x :: vs) ->
-    exposes N (context_before x :: vs) (definition_argument y) (given_definition x) ->
-    forall sigma, NativeUnrTarget.start source_host source_octets define_point
-      (NativeUnrClosed.before_call (NativeUnrTarget.Define y) sigma)).
-  { intros vs Fit Exposed. apply (NativeUnrAdequacy.every_define_begins y (context_before x :: vs) B Fit).
-    - apply (owner_here _ _ _ _ C). now left.
-    - exact Exposed.
-    - intros p E Same. exact (proj1 (Ap _ E Same)).
-    - exact Made. }
-  destruct Given as [Inside|Given].
-  - apply (Begin owners Layout).
-    pose proof (proj1 (proj2 (proj2 (proj2 H)))) as Old.
-    unfold y in Arg |- *. cbn [in_cell definition_argument] in Arg |- *.
-    destruct (definition_argument x) as [v|q|q] eqn:Q; [contradiction Inside| |].
-    + destruct Inside as (E & r & P). cbn [local_argument] in Arg |- *.
-      pose proof (argument_reads _ _ _ (or_introl Old)) as Read.
-      pose proof (argument_reads _ _ _ (or_introl Arg)) as Read'.
-      set (p := reached_by x g).
-      destruct (lookup (root p) (memory (store_before x))) as [c|] eqn:L.
-      2: { pose proof (proj1 (proj2 H)) as F. unfold fetch in F. fold p in F. rewrite L in F. discriminate. }
-      pose proof (carried_inside _ p f (local_place p) F_definitions q r _ c Read E P L) as Eq.
-      destruct (extended_by (generation c) (renamed f F_definitions r) (local_place p)) as (R & Path & _).
-      refine (owner_part _ (context_before x :: owners) _ _ _ (renamed f F_definitions r) _ C (or_introl eq_refl) _ _ Read').
-      * fold p. rewrite Eq. exact R.
-      * fold p. rewrite Eq. exact Path.
-    + destruct Inside as (E & r & P).
-      destruct H as (_ & _ & _ & _ & Out & _). exact (False_rect _ (proj1 (Out q Q E) r P)).
-  - destruct (storage_beside _ _ _ (store_before x) _ _ _ _ _ _ Layout Given Arg) as [Fit Exposed].
-    exact (Begin [given_definition x] Fit Exposed).
+  destruct (in_cell_owed _ _ _ _ H Name Layout Given) as (N & A & O).
+  exists N. split; [exact A|]. intros sigma.
+  exact (NativeUnrAdequacy.reached_calls_begin _ sigma O Made).
 Qed.
 
 Lemma projected_bound : forall s p v h, reached s -> fetch (memory s) p = Some v ->

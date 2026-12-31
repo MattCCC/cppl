@@ -3,6 +3,8 @@ Print Assumptions NativeUnrInPlaceHost.pair_storage
   NativeUnrInPlaceHost.owner_part
   NativeUnrInPlaceHost.owner_here
   NativeUnrInPlaceHost.storage_beside
+  NativeUnrInPlaceHost.local_storage
+  NativeUnrInPlaceHost.in_cell_owed
   NativeUnrInPlaceHost.starts_in_cell
   NativeUnrInPlaceHost.projected_bound
   NativeUnrInPlaceHost.visible_history
