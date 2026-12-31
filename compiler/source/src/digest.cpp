@@ -9,10 +9,12 @@
 #include <string_view>
 
 // The compression of one block by the processor's own SHA-256 instructions,
-// where the target has them (64-bit Arm). The digest is the same to the bit;
-// only the time differs, some tenfold on a file as large as the compiler.
+// where the target has them (64-bit Arm, x86-64). The digest is the same to
+// the bit; only the time differs, some tenfold on a file as large as the
+// compiler.
 #if defined(__aarch64__) && (defined(__APPLE__) || defined(__linux__)) && (defined(__clang__) || defined(__GNUC__))
 #define CPPL_SHA256_ARM 1
+#define CPPL_SHA256_INSTRUCTIONS 1
 #include <arm_neon.h>
 #if defined(__linux__)
 #include <sys/auxv.h>
@@ -25,6 +27,12 @@
 #else
 #define CPPL_SHA256_TARGET __attribute__((target("+sha2")))
 #endif
+#elif defined(__x86_64__) && (defined(__clang__) || defined(__GNUC__))
+#define CPPL_SHA256_X86 1
+#define CPPL_SHA256_INSTRUCTIONS 1
+#include <cpuid.h>
+#include <immintrin.h>
+#define CPPL_SHA256_TARGET __attribute__((target("sha,sse4.1,ssse3")))
 #endif
 
 namespace cppl::source {
@@ -84,6 +92,79 @@ CPPL_SHA256_TARGET void compress_with_instructions(std::array<std::uint32_t, 8>&
 }
 #endif
 
+#ifdef CPPL_SHA256_X86
+// Whether this processor has the instructions, and the two older sets the
+// compression below also uses: the processor says so itself.
+bool has_sha256_instructions() {
+    static const bool has = [] {
+        unsigned int eax = 0;
+        unsigned int ebx = 0;
+        unsigned int ecx = 0;
+        unsigned int edx = 0;
+        if (__get_cpuid(1, &eax, &ebx, &ecx, &edx) == 0) {
+            return false;
+        }
+        const bool shuffles = ((ecx >> 9u) & 1u) != 0 && ((ecx >> 19u) & 1u) != 0;
+        if (__get_cpuid_count(7, 0, &eax, &ebx, &ecx, &edx) == 0) {
+            return false;
+        }
+        return shuffles && ((ebx >> 29u) & 1u) != 0;
+    }();
+    return has;
+}
+
+// NOLINTBEGIN(portability-simd-intrinsics): the path is this processor's own instructions, chosen when it has them.
+CPPL_SHA256_TARGET void compress_with_instructions(std::array<std::uint32_t, 8>& state, const std::uint8_t* block) {
+    // A vector keeps its alignment as a member; as a template argument it would not.
+    struct Lanes {
+        __m128i value;
+    };
+    // The instructions keep the eight words as (a, b, e, f) and (c, d, g, h),
+    // the first named in the highest lane.
+    __m128i low = _mm_setzero_si128();
+    __m128i high = _mm_setzero_si128();
+    std::memcpy(&low, state.data(), sizeof(low));
+    std::memcpy(&high, state.data() + 4, sizeof(high));
+    low = _mm_shuffle_epi32(low, 0xB1);
+    high = _mm_shuffle_epi32(high, 0x1B);
+    __m128i abef = _mm_alignr_epi8(low, high, 8);
+    __m128i cdgh = _mm_blend_epi16(high, low, 0xF0);
+    const __m128i abef_before = abef;
+    const __m128i cdgh_before = cdgh;
+    const __m128i big_endian = _mm_set_epi64x(0x0c0d0e0f08090a0bLL, 0x0405060700010203LL);
+    std::array<Lanes, 4> words{};
+    for (std::size_t index = 0; index < 4; ++index) {
+        std::memcpy(&words[index].value, block + 16 * index, sizeof(__m128i));
+        words[index].value = _mm_shuffle_epi8(words[index].value, big_endian);
+    }
+    // Four rounds at a time, two by each instruction; the schedule of the
+    // next sixteen words is made from the last sixteen as the rounds go.
+    for (std::size_t group = 0; group < 16; ++group) {
+        const std::size_t at = group % 4;
+        __m128i keyed = _mm_setzero_si128();
+        std::memcpy(&keyed, kRoundConstants.data() + 4 * group, sizeof(keyed));
+        keyed = _mm_add_epi32(keyed, words[at].value);
+        cdgh = _mm_sha256rnds2_epu32(cdgh, abef, keyed);
+        abef = _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32(keyed, 0x0E));
+        if (group < 12) {
+            const __m128i newest = words[(at + 3) % 4].value;
+            const __m128i partial = _mm_add_epi32(_mm_sha256msg1_epu32(words[at].value, words[(at + 1) % 4].value),
+                                                  _mm_alignr_epi8(newest, words[(at + 2) % 4].value, 4));
+            words[at].value = _mm_sha256msg2_epu32(partial, newest);
+        }
+    }
+    abef = _mm_add_epi32(abef, abef_before);
+    cdgh = _mm_add_epi32(cdgh, cdgh_before);
+    const __m128i feba = _mm_shuffle_epi32(abef, 0x1B);
+    const __m128i dchg = _mm_shuffle_epi32(cdgh, 0xB1);
+    low = _mm_blend_epi16(feba, dchg, 0xF0);
+    high = _mm_alignr_epi8(dchg, feba, 8);
+    std::memcpy(state.data(), &low, sizeof(low));
+    std::memcpy(state.data() + 4, &high, sizeof(high));
+}
+// NOLINTEND(portability-simd-intrinsics)
+#endif
+
 std::atomic<bool>& portable_only() {
     static std::atomic<bool> only{false};
     return only;
@@ -102,7 +183,7 @@ Hasher::Hasher() {
 }
 
 void Hasher::compress(const std::uint8_t block[64]) {
-#ifdef CPPL_SHA256_ARM
+#ifdef CPPL_SHA256_INSTRUCTIONS
     if (!portable_only() && has_sha256_instructions()) {
         compress_with_instructions(state_, block);
         return;
