@@ -686,9 +686,9 @@ Local Ltac advance :=
 
 Local Abbreviation host_walk := (walk NativeUnrBufferEndpoint.point event non_table_step).
 
-Lemma index_passage : forall E a n w s x y L r N key_at key d z vg k K resume selected ix,
+Lemma index_passage_with : forall E a n vector L r N key_at key d z vg k K resume selected ix,
   let start := S (S n) in
-  let M := (key_at,Cell 0 key) :: frame_heap a (singleton_heap L n w s x y) start in
+  let M := (key_at,Cell 0 key) :: frame_heap a ((S n,Cell 0 vector) :: L) start in
   let F := Automatic d :: Automatic key_at :: short_stack start (singleton_stack n k K) in
   let f := S (S d) in
   a < n -> NativeKernelLinear.level_at L a r ->
@@ -703,16 +703,33 @@ Proof.
   eapply pass_inside_load; [exact Read|reflexivity|exact Path|]. rewrite Tail.
   unfold F,holding,M. apply pass_leave,pass_leave. unfold short_stack.
   start_command. advance. advance. unfold close_scope.
-  assert (ReadFuel : NativeKernelLinear.level_at (singleton_heap L n w s x y) a r).
-  { unfold NativeKernelLinear.level_at,singleton_heap. rewrite NativeCxxLogic.fetch_there;
+  assert (ReadFuel : NativeKernelLinear.level_at ((S n,Cell 0 vector) :: L) a r).
+  { unfold NativeKernelLinear.level_at. rewrite NativeCxxLogic.fetch_there;
       [exact Level|change (a <> S n); lia]. }
-  assert (Store : assign false (singleton_heap L n w s x y)
-      (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some (singleton_heap N n w s x y)).
-  { unfold singleton_heap. apply NativeCxxLogic.assign_there; [change (a <> S n); lia|exact Put]. }
+  assert (Store : assign false ((S n,Cell 0 vector) :: L)
+      (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some ((S n,Cell 0 vector) :: N)).
+  { apply NativeCxxLogic.assign_there; [change (a <> S n); lia|exact Put]. }
   refine (passage_join E [] _ _ [] _ (release_fuel E a _ start _ r f _ _ ltac:(lia) ReadFuel Store) _).
   advance. unfold frame_at. cbn [born memory next]. apply pass_leave.
-  start_command. unfold singleton_stack,singleton_heap. apply pass_leave.
+  start_command. unfold singleton_stack. apply pass_leave.
   start_command. advance. apply resting.
+Qed.
+
+Lemma index_passage : forall E a n w s x y L r N key_at key d z vg k K resume selected ix,
+  let start := S (S n) in
+  let M := (key_at,Cell 0 key) :: frame_heap a (singleton_heap L n w s x y) start in
+  let F := Automatic d :: Automatic key_at :: short_stack start (singleton_stack n k K) in
+  let f := S (S d) in
+  a < n -> NativeKernelLinear.level_at L a r ->
+  assign false L (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  index_result start resume ->
+  fetch (holding M d z vg a) (NativeCxxValue.member selected F_second) = Some (V_index ix) ->
+  NativeCxxValue.path (NativeCxxValue.member selected F_second) <> [] ->
+  passage E [] (Running (resume (RLoc selected)) F (State (holding M d z vg a) f))
+    (Running (k (as_index ix)) K (State N f)).
+Proof.
+  intros *.
+  exact (index_passage_with E a n (singleton w s x y) L r N key_at key d z vg k K resume selected ix).
 Qed.
 
 Definition read_second (k : value -> tcommand) (p : hrv) :=

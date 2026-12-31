@@ -14,6 +14,7 @@ Print Assumptions NativeUnrTablePathEmplace.finish_return
   NativeUnrTablePathEmplace.arrow_report
   NativeUnrTablePathEmplace.variable_arrow
   NativeUnrTablePathEmplace.follow_hit
+  NativeUnrTablePathEmplace.index_passage_with
   NativeUnrTablePathEmplace.index_passage
   NativeUnrTablePathEmplace.index_reads
   NativeUnrTablePathEmplace.chosen_index

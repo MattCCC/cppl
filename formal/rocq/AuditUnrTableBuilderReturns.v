@@ -60,27 +60,37 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.finish_insert_after
   NativeUnrTableBuilderReturns.release_insert_after
   NativeUnrTableBuilderReturns.release_insert
+  NativeUnrTableBuilderReturns.division_cell_kept
   NativeUnrTableBuilderReturns.division_argument_kept
+  NativeUnrTableBuilderReturns.render_temporary
   NativeUnrTableBuilderReturns.quotient_render_in_run
   NativeUnrTableBuilderReturns.render_in_run
   NativeUnrTableBuilderReturns.release_temporary
   NativeUnrTableBuilderReturns.read_in_run
+  NativeUnrTableBuilderReturns.temporary_search
   NativeUnrTableBuilderReturns.quotient_search
   NativeUnrTableBuilderReturns.quotient_in_context
   NativeUnrTableBuilderReturns.release_changed_temporary
+  NativeUnrTableBuilderReturns.failed_registration
   NativeUnrTableBuilderReturns.failed_temporary
+  NativeUnrTableBuilderReturns.temporary_registered
   NativeUnrTableBuilderReturns.quotient_registered
   NativeUnrTableBuilderReturns.indexed_quotient_in_run
   NativeUnrTableBuilderReturns.initial_terms_frame
   NativeUnrTableBuilderReturns.declared_in_prefix
+  NativeUnrTableBuilderReturns.temporary_limits_in_run
   NativeUnrTableBuilderReturns.quotient_limits_in_run
   NativeUnrTableBuilderReturns.normal_temporary
   NativeUnrTableBuilderReturns.return_temporary
   NativeUnrTableBuilderReturns.quotient_refusal
+  NativeUnrTableBuilderReturns.select_temporary_in_run
   NativeUnrTableBuilderReturns.select_quotient_in_run
   NativeUnrTableBuilderReturns.limited_quotient_in_run
+  NativeUnrTableBuilderReturns.division_variable_back
   NativeUnrTableBuilderReturns.quotient_back_in_run
+  NativeUnrTableBuilderReturns.division_variable_in_run
   NativeUnrTableBuilderReturns.complete_quotient_in_run
   NativeUnrTableBuilderReturns.remainder_in_run
+  NativeUnrTableBuilderReturns.dividend_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.table_with_expression.
