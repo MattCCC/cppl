@@ -196,4 +196,13 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.singleton_scan
   NativeUnrTableBuilderReturns.settle_difference
   NativeUnrTableBuilderReturns.donor_after_write
-  NativeUnrTableBuilderReturns.reverse_difference.
+  NativeUnrTableBuilderReturns.reverse_difference
+  NativeUnrTableBuilderReturns.comparison_model_with
+  NativeUnrTableBuilderReturns.pop_equality
+  NativeUnrTableBuilderReturns.release_completed
+  NativeUnrTableBuilderReturns.difference_fits
+  NativeUnrTableBuilderReturns.difference_subtract
+  NativeUnrTableBuilderReturns.reverse_coefficient
+  NativeUnrTableBuilderReturns.wrapped_model
+  NativeUnrTableBuilderReturns.registered_reply
+  NativeUnrTableBuilderReturns.release_wrap.
