@@ -304,3 +304,36 @@ Proof.
     eq_refl Cut Start Rest Past Seen Safe Hit Bound _ Resume).
   destruct Gate as [First|[_ Prior]];[now left|now right].
 Qed.
+
+Definition settled_load i init es z :=
+  pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z.
+
+Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
+  let i := Check ctx im in let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) cmd (src own h) ->
+  NativeUnrTableOrigin.receivers_before i init (List.length es) ->
+  (forall q f, cmd = Load q f -> ~ settled_load i init es z) ->
+  forall prefix e post previous flag s path picks held mem j args k J,
+  let call := Invoke j args k in let first := at_host i picks held mem call J in
+  let x := (previous,(A.outside flag s first,0)) in
+  let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
+  es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
+  reached i init path now -> B.observes i first now -> kept i (snd now) ->
+  boundary j -> bound_call M j args ->
+  ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
+    (at_table p = true /\ returned_translation i init es z (S (List.length post)))) ->
+  (at_table p = true -> system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) -> False) ->
+  False.
+Proof.
+  intros * Ready Ow Fit Earlier Request Prior Missing.
+  refine (request_inputs ctx im init es R b site u tau cmd K own h Ready Ow Fit Earlier Request _).
+  intros q f Eq Pending. apply (Missing q f Eq). split;[exact Pending|].
+  destruct Pending as (prefix & e & post & prev & flag & s & path & picks & held & mem & j & args & k & J &
+    Cut & Before & After & _).
+  subst cmd.
+  refine (NativeUnrCheckDelivery.settled_request i init es R b site u tau q f K own h
+    Ready Ow Fit Earlier Prior _ Request).
+  rewrite Cut. exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Before After).
+Qed.

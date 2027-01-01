@@ -164,3 +164,121 @@ Proof.
       rewrite Shape in NoneAt. cbn [calling A.outside] in NoneAt.
       rewrite Table in NoneAt. discriminate.
 Qed.
+
+From CppL Require NativeUnrTableChecking NativeUnrTableLoanGuard NativeUnrTableSecured
+  NativeUnrTableInitialBuilder NativeUnrCheckCaller.
+Module L := NativeUnrTableLoanGuard.
+
+(* A subscript result can only pass passive steps until its stamped
+   write. A load that directly asks for storage cannot be among them. *)
+Lemma unguarded_load : forall i tau q f K own h v l x ds resume,
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
+  f v = Acquire ds resume -> ~ L.guarded (at_host i tau own h (Load q f) K).
+Proof.
+  intros * Get Hit Ask Guard.
+  destruct (NativeUnrTableChecking.read_step (actual i) tau q f K own h v l x Get Hit) as [Step|Fault].
+  2: { destruct (NativeUnrTableSecured.guard_move _ _ _ Guard Fault)
+         as [(p & w & Bad)|[Bad _]];[discriminate|exact Bad]. }
+  destruct (NativeUnrTableSecured.guard_move _ _ _ Guard Step)
+    as [(p & w & Bad)|[_ Due]];[discriminate|].
+  rewrite Ask in Due. destruct Due as ([|e rest] & p & w & last & Run & Quiet).
+  all: inversion Run as [|? j y tail ? One More];subst;
+    destruct (non_table_step_exact _ _ _ One) as [_ Act].
+  - discriminate Act.
+  - unfold B.stepP,B.advance,H.ppace,H.pstep in Act. cbn [fst snd H.pperform] in Act.
+    injection Act as <- _. inversion Quiet. contradiction.
+Qed.
+
+Lemma no_live_loan : forall i init es R b site u tau q f K own h,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  requests_rows i init (List.length es) (fst R) (Load q f) (src own h) ->
+  snd z = (A.outside false site p,0).
+Proof.
+  intros * Ready Ow Fit Earlier Prior Run Request.
+  destruct (client_state i init es z Run p (ex_intro _ site eq_refl)) as (flag & s & n & At).
+  unfold z in At. cbn [snd A.outside] in At. injection At as <- <- -> <-.
+  destruct b;[|reflexivity].
+  destruct (loan_prefix i init _ Ready Ow Fit Earlier es z (Nat.le_refl _) Run)
+    as (M & entry & back & pre & y & gap & By & Sub & Flag & Cut & Prefix & Origin & Saved & Walk & No).
+  destruct (loan_due _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ By Sub Flag) as [Guard _].
+  destruct (pending_prefix _ _ _ Walk _ _ Origin Guard No) as (last & End & Safe & _).
+  destruct Request as (v & l & x & ds & k & steps & r & w & t & a & sigma & held & mem & J & Get & Hit & Ask & _).
+  unfold z in End. cbn [snd A.outside] in End. injection End as Eq. subst last.
+  exfalso. exact (unguarded_load i tau q f K own h v l x ds k Get Hit Ask Safe).
+Qed.
+
+Lemma paid_before_release : forall i x post z returned q,
+  runs x post z -> before_dispatch x post -> fst (A.active (fst (snd z))) = false ->
+  snd x = (A.outside true returned q,0) -> L.guarded q -> L.payment_due i returned q ->
+  paid_before i x post z returned.
+Proof.
+  intros * Run Quiet Free At Guard
+    (gap & tau & own & h & K & k & g & ix & value & last & Path & Idle & Move).
+  assert (Here : at_client x q) by (exists returned;now rewrite At).
+  assert (No : forall l v, ~ In (ChangeCell false l v) gap).
+  { intros l v InGap. rewrite Forall_forall in Idle. exact (Idle _ InGap). }
+  destruct (G.client_cut _ _ _ Path _ _ _ Run Here)
+    as [([r v] & tail & -> & Prefix & Suffix & site & Active)|(p & after & Eq & _)].
+  2: { destruct (pending_prefix _ _ _ Run _ _ At Guard)
+         as (endp & End & _).
+       - intros l v Hit. apply (No l v). rewrite Eq. apply in_or_app. now left.
+       - rewrite End in Free. discriminate. }
+  destruct (pending_prefix _ _ _ Prefix _ _ At Guard No) as (back & Where & _).
+  cbn [snd] in Where. subst v. cbn [fst snd A.active A.outside] in Active. injection Active as <- ->.
+  destruct (non_table_step_exact _ _ _ Move) as [Off Step].
+  inversion Suffix as [|? e w rest ? Take Tail];subst.
+  - discriminate Free.
+  - match type of Take with stepP ?x = _ =>
+      match type of Off with at_table ?p = _ =>
+        destruct (NativeUnrCheckCaller.client_move x p _ _ (ex_intro _ returned eq_refl) Off Take)
+          as (middle & On & Actual)
+      end end.
+    rewrite Step in Actual. injection Actual as <- <-.
+    exists gap,r,tau,own,h,K,k,g,ix,value,w,rest.
+    split;[reflexivity|]. split;[exact Prefix|]. split;[exact Idle|].
+    split;[exact Take|]. split;[exact Tail|].
+    refine (before_suffix _ _ _ _ (one_more _ _ _ _ _ Prefix Take) _).
+    rewrite <- app_assoc. exact Quiet.
+Qed.
+
+Definition settled i init es z :=
+  (exists site p, snd z = (A.outside false site p,0)) /\
+  (before_dispatch (initial i init) es ->
+    NativeUnrTableInitialBuilder.empty_tables (fst (fst z))) /\
+  forall pre r returned back post,
+    let start := (r,(A.outside true returned back,0)) in
+    es = pre ++ post -> runs (initial i init) pre start ->
+    runs start post z -> before_dispatch start post ->
+    paid_before i start post z returned.
+
+Lemma settled_request : forall i init es R b site u tau q f K own h,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  requests_rows i init (List.length es) (fst R) (Load q f) (src own h) ->
+  settled i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Run Request.
+  pose proof (no_live_loan _ _ _ _ _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Run Request) as Free.
+  change (snd z = (A.outside false site p,0)) in Free.
+  split;[now exists site,p|]. split.
+  - intros Quiet. set (base := Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0).
+    refine (proj1 (NativeUnrTableInitialBuilder.no_tables_yet i init _ Ready Ow Fit Earlier Prior
+      _ _ _ Run [] base (B.initial i init) (Stay _ _ _ _) (Nat.le_refl _) eq_refl Quiet _ eq_refl)).
+    split;[constructor|reflexivity].
+  - intros * Cut Beg Tail Quiet.
+    assert (Len : List.length pre <= List.length es) by (rewrite Cut,length_app;lia).
+    destruct (loan_prefix i init _ Ready Ow Fit Earlier pre start Len Beg)
+      as (M & entry & first & prefix & x & gap & By & Sub & Flag & Split & Before & At & Saved & Walk & No).
+    destruct (loan_due _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ By Sub Flag) as [Guard Due].
+    destruct (pending_prefix _ _ _ Walk _ _ At Guard No) as (last & End & Safe & _ & Route).
+    change ((A.outside true returned back,0) = (A.outside true returned last,0)) in End.
+    injection End as Eq. subst last.
+    assert (Clear : fst (A.active (fst (snd z))) = false) by (rewrite Free;reflexivity).
+    exact (paid_before_release i start post z returned back Tail Quiet Clear
+      eq_refl Safe (due_walk _ _ _ _ _ Route Due No)).
+Qed.
