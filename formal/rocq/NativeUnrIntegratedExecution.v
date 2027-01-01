@@ -11,7 +11,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTableNames NativeUnrTableLogic NativeUnrIntegrated NativeUnrIntegratedPolicy
   NativeUnrIntegratedAllocation NativeUnrIntegratedContinuation NativeUnrPublishedHeap.
 From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrPrimitiveReads
-  NativeUnrRetirement NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry.
+  NativeUnrRetirement NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry
+  NativeUnrPrimitiveReferences.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -79,6 +80,7 @@ Definition finished prior f i sigma pi es u :=
   NativeUnrPrimitiveMaximum.converted prior i sigma pi es u /\
   NativeUnrPrimitiveOperands.supplied prior i es u /\
   NativeUnrPrimitiveEntry.guarded prior i sigma pi es u /\
+  NativeUnrPrimitiveReferences.references prior i es u /\
   start H source_octets f b /\
   addressable F /\ refuses F = refuses E /\ turn F = turn (environment i) /\
   exists tail z t r,
@@ -122,6 +124,7 @@ Proof.
   split; [exact (NativeUnrPrimitiveMaximum.both prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrPrimitiveOperands.early prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrPrimitiveEntry.invocation prior _ _ _ _ _ _ Begin Prefix)|].
+  split; [exact (NativeUnrPrimitiveReferences.forward_at prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact Start|]. split; [exact Addr|]. split; [exact Refuse|]. split; [exact Turn|].
   destruct (original prior _ _ Begin) as (a & _ & Symbol & _).
   assert (Pub : f = entry_point \/ f = define_point)
