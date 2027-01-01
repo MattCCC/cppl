@@ -89,7 +89,28 @@ cxx() {
     (cd "$build" && "$ninja" -t targets all) |
         awk -v b="$build/" '{ r=$NF; sub(/: [^ ]*$/, ""); print ($0 ~ /^\// ? $0 : b $0) "\t" $0 "\t" r }' |
         sort -u > "$work/outputs.tsv"
-    (cd "$build" && "$ninja" -t inputs -E all) |
+    # Older Ninja escapes paths and omits inputs used only by phony
+    # targets such as tests/all. Traverse the raw edges in that case.
+    (cd "$build" && case $("$ninja" -t inputs -h 2>&1) in
+        *--no-shell-escape*) "$ninja" -t inputs -E all ;;
+        *)
+            cut -f2 "$work/outputs.tsv" | tr '\n' '\0' | xargs -0 "$ninja" -t query | awk '
+                /^[^ ]/ { target = $0; sub(/:$/, "", target); reading = 0; next }
+                /^  input: / { reading = 1; next }
+                /^  [^ ]/ { reading = 0 }
+                reading && /^    / { sub(/^    (\|\|? )?/, ""); edge[target, ++count[target]] = $0 }
+                END {
+                    if (!("all" in count)) exit 1
+                    queue[1] = "all"; last = 1
+                    for (i = 1; i <= last; ++i) {
+                        node = queue[i]
+                        for (j = 1; j <= count[node]; ++j) {
+                            dep = edge[node, j]
+                            if (!seen[dep]++) { print dep; queue[++last] = dep }
+                        }
+                    }
+                }' ;;
+    esac) |
         awk -v b="$build/" '{ print ($0 ~ /^\// ? $0 : b $0) "\t" $0 }' | sort -u > "$work/inputs-all.tsv"
     # Header dependencies as the compiler reported them: dependency, then user.
     (cd "$build" && "$ninja" -t deps) | awk -v b="$build/" '
@@ -105,7 +126,7 @@ cxx() {
         awk -F '\t' 'NR==FNR { f[$1]; next } ($1 in f) { print $2 }' "$work/frontier" "$work/spell.tsv" > "$work/query"
         {
             if [ -s "$work/query" ]; then
-                (cd "$build" && xargs "$ninja" -t query < "$work/query") | awk -v b="$build/" '
+                (cd "$build" && tr '\n' '\0' < "$work/query" | xargs -0 "$ninja" -t query) | awk -v b="$build/" '
                     /^  outputs:/ { o = 1; next }
                     /^  [^ ]/ || /^[^ ]/ { o = 0 }
                     o && /^    / { sub(/^ +/, ""); print ($0 ~ /^\// ? $0 : b $0) }'
@@ -146,7 +167,7 @@ cxx() {
     awk -F/ '{ print $NF }' "$work/changed" | sort -u > "$work/names"
     : > "$work/mentions"
     if [ -s "$work/names" ] && [ -s "$work/scripts" ]; then
-        xargs grep -l -F -f "$work/names" < "$work/scripts" > "$work/mentions" || true
+        tr '\n' '\0' < "$work/scripts" | xargs -0 grep -l -F -f "$work/names" > "$work/mentions" || true
     fi
 
     awk -F '\t' -v tier="$tier" '
@@ -200,7 +221,7 @@ cxx() {
         return 0
     fi
     if [ -s "$work/targets" ]; then
-        xargs cmake --build "$build" --parallel "$jobs" --target < "$work/targets"
+        tr '\n' '\0' < "$work/targets" | xargs -0 cmake --build "$build" --parallel "$jobs" --target
     fi
     if [ -s "$work/tests" ]; then
         bash tests/support/bounded.sh ctest --test-dir "$build" --output-on-failure \
