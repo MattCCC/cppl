@@ -11668,3 +11668,38 @@ Proof.
   exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|].
   split;[exact Before|]. split;[exact Stay|]. split;[intros;exact I|exact Read].
 Qed.
+
+From CppL Require NativeUnrCheckInputs.
+
+Theorem table_from_checked_inputs :
+  (forall ctx im init, let i := Check ctx im in ready i ->
+   NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (match cmd with
+    | Load q _ => ~ NativeUnrBufferCountOrigin.argument_slot i q
+    | Invoke _ _ _ => needs_caller i init es z cmd s
+    | _ => False
+    end) ->
+   ~ row_origin i init n (fst r) cmd s ->
+   (forall q f, cmd = Load q f -> ~ NativeUnrCheckInputs.pending_load i init es z) /\
+   (at_table p = true -> ~ before_dispatch (initial i init) es ->
+    builder_at_request i init es z own h cmd -> active_during i init es z s
+      (fun size => NativeUnrCheckResume.returned_translation i init es z (List.length es - size)) -> False)) ->
+  m7 sorted_table.
+Proof.
+  intro Close. apply table_with_history.
+  intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing.
+  pose proof View as (_ & Ow & Fit & _).
+  destruct (Close ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More Missing)
+    as [Loads Continue].
+  split;[|exact Continue].
+  exact (NativeUnrCheckInputs.request_inputs ctx im init es r b site u tau cmd K own h
+    Ready Ow Fit Earlier Request Loads).
+Qed.
