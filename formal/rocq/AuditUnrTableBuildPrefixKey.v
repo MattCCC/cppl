@@ -1,4 +1,6 @@
 From CppL Require NativeUnrTableBuildPrefixKey.
 Print Assumptions NativeUnrTableBuildPrefixKey.key_prepared
   NativeUnrTableBuildPrefixKey.release_value
-  NativeUnrTableBuildPrefixKey.release_prepared.
+  NativeUnrTableBuildPrefixKey.release_prepared
+  NativeUnrTableBuildPrefixKey.recorded_release_value
+  NativeUnrTableBuildPrefixKey.recorded_release_prepared.

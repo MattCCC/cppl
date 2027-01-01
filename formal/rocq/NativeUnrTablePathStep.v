@@ -191,43 +191,57 @@ Proof.
   - exact Read.
 Qed.
 
+Import BodySteps.
+
+Lemma recorded_release_fuel : forall mode (D : Type) (asking : nat -> nat -> list need -> list D)
+  (writing : bool -> place -> value -> list D) E a M n N r f k K,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  @following mode D asking writing E (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))
+    (Running (close_frame n k) K (State (frame_heap a M n) f))
+    (Running (k (RVal VUnit)) K (State (frame_heap a N n) f)).
+Proof.
+  intros * Low Read Put.
+  change (fetch M (NativeKernelLinearRanges.fuel_place a) = Some (V_index r)) in Read.
+  unfold close_frame. apply (seen_pass_invoke asking writing); [destruct mode;reflexivity|].
+  pose proof (NativeUnrBufferFuel.fuel_body (at_cell (S n))) as Enter.
+  rewrite NativeUnrCalls.same_entered in Enter. rewrite Enter. clear Enter. step_control.
+  expose_source. eapply (seen_pass_load asking writing).
+  { unfold fetch. cbn [frame_at born memory next root NativeUnrBufferFuel.entered_flag at_cell member lookup].
+    rewrite Nat.eqb_refl. reflexivity. }
+  { reflexivity. }
+  { reflexivity. }
+  expose_source. eapply (seen_pass_peek asking writing).
+  { unfold fetch. cbn [frame_at born memory next root at_cell member lookup].
+    rewrite Nat.eqb_refl. reflexivity. }
+  { reflexivity. }
+  expose_source. eapply (seen_pass_load asking writing).
+  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|change (a <> S n); lia]. }
+  { reflexivity. }
+  { reflexivity. }
+  expose_source. eapply (seen_pass_peek asking writing).
+  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|change (a <> S n); lia]. }
+  { reflexivity. }
+  expose_source. change (if (32 <=? 32)%Z then KU 32 else KI 32) with (KU 32).
+  cbn [is_scalar].
+  destruct (NativeUnrBufferUnwind.parent_read M (fuel_place a) F_remaining_ _ Read) as (fuel & Here & _).
+  destruct (NativeUnrBufferUnwind.parent_read _ _ _ _ Here) as (parent & Obj & Field).
+  rewrite <- (List.app_nil_r (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))).
+  eapply (seen_pass_write asking writing).
+  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Obj|change (a <> S n); lia]. }
+  { destruct parent; reflexivity || discriminate Field. }
+  { cbn [frame_at born memory next]. apply NativeCxxLogic.assign_there;
+      [change (a <> S n); lia|exact Put]. }
+  expose_source. step_control. step_control. apply (seen_resting asking writing).
+Qed.
+
 Lemma release_fuel : forall E a M n N r f k K,
   a < n -> NativeKernelLinear.level_at M a r ->
   assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
   passage E [] (Running (close_frame n k) K (State (frame_heap a M n) f))
     (Running (k (RVal VUnit)) K (State (frame_heap a N n) f)).
 Proof.
-  intros * Low Read Put.
-  change (fetch M (NativeKernelLinearRanges.fuel_place a) = Some (V_index r)) in Read.
-  unfold close_frame. apply pass_invoke; [reflexivity|].
-  pose proof (NativeUnrBufferFuel.fuel_body (at_cell (S n))) as Enter.
-  rewrite NativeUnrCalls.same_entered in Enter. rewrite Enter. clear Enter. advance.
-  start_command. eapply pass_inside_load.
-  { unfold fetch. cbn [frame_at born memory next root NativeUnrBufferFuel.entered_flag at_cell member lookup].
-    rewrite Nat.eqb_refl. reflexivity. }
-  { reflexivity. }
-  { discriminate. }
-  start_command. eapply pass_peek.
-  { unfold fetch. cbn [frame_at born memory next root at_cell member lookup].
-    rewrite Nat.eqb_refl. reflexivity. }
-  { reflexivity. }
-  start_command. eapply pass_inside_load.
-  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|change (a <> S n); lia]. }
-  { reflexivity. }
-  { discriminate. }
-  start_command. eapply pass_peek.
-  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Read|change (a <> S n); lia]. }
-  { reflexivity. }
-  start_command. change (if (32 <=? 32)%Z then KU 32 else KI 32) with (KU 32).
-  cbn [is_scalar].
-  destruct (NativeUnrBufferUnwind.parent_read M (fuel_place a) F_remaining_ _ Read) as (fuel & Here & _).
-  destruct (NativeUnrBufferUnwind.parent_read _ _ _ _ Here) as (parent & Obj & Field).
-  eapply pass_write.
-  { cbn [frame_at born memory next]. rewrite NativeCxxLogic.fetch_there; [exact Obj|change (a <> S n); lia]. }
-  { destruct parent; reflexivity || discriminate Field. }
-  { cbn [frame_at born memory next]. apply NativeCxxLogic.assign_there;
-      [change (a <> S n); lia|exact Put]. }
-  start_command. advance. advance. apply resting.
+  exact (@recorded_release_fuel ClientOnly request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])).
 Qed.
 
 Definition satisfied_guard a p n rest :=
@@ -251,20 +265,35 @@ Proof.
   start_command. advance. apply resting.
 Qed.
 
+Lemma recorded_release_raised : forall mode (D : Type) (asking : nat -> nat -> list need -> list D)
+  (writing : bool -> place -> value -> list D) E a M n N r f k K e,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  @following mode D asking writing E (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))
+    (Unwound e (division_stack n k K) (State (frame_heap a M n) f))
+    (Unwound e K (State N f)).
+Proof.
+  intros * Low Read Put. unfold division_stack.
+  refine (seen_crossing asking writing E _ (Action Destroy) _ _ (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r)) _ _ _);
+    [exact I|intros; reflexivity|].
+  rewrite <- (List.app_nil_r (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))).
+  refine (seen_passage_join asking writing E _ _ _ [] _
+    (@recorded_release_fuel mode D asking writing E a M n N r f _ _ Low Read Put) _).
+  refine (seen_crossing asking writing E _ (Action Destroy) _ _ [] _ _ _).
+  - split; [reflexivity|intros; exact (conj I eq_refl)].
+  - intros; reflexivity.
+  - unfold frame_at. cbn [born memory next]. apply (seen_pass_drop asking writing).
+    refine (seen_crossing asking writing E _ (Action Unwind) _ _ [] _ _ _);
+      [exact I|intros; reflexivity|apply (seen_resting asking writing)].
+Qed.
+
 Lemma release_raised : forall E a M n N r f k K e,
   a < n -> NativeKernelLinear.level_at M a r ->
   assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
   passage E [] (Unwound e (division_stack n k K) (State (frame_heap a M n) f))
     (Unwound e K (State N f)).
 Proof.
-  intros * Low Read Put. unfold division_stack.
-  refine (crossing E _ (Action Destroy) _ _ [] _ _ _); [exact I|intros; reflexivity|].
-  refine (passage_join E [] _ _ [] _ (release_fuel E a M n N r f _ _ Low Read Put) _).
-  refine (crossing E _ (Action Destroy) _ _ [] _ _ _).
-  - split; [reflexivity|intros; exact (conj I eq_refl)].
-  - intros; reflexivity.
-  - unfold frame_at. cbn [born memory next]. apply pass_drop.
-    refine (crossing E _ (Action Unwind) _ _ [] _ _ _); [exact I|intros; reflexivity|apply resting].
+  exact (@recorded_release_raised ClientOnly request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])).
 Qed.
 
 Lemma response_progress : forall i origin pre base sigma own h c K M n prior k F u r cost,

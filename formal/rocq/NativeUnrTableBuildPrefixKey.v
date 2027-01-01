@@ -91,6 +91,25 @@ Proof.
   - expose_source. apply pass_begin. apply resting.
 Qed.
 
+Lemma recorded_release_value : forall mode (D : Type) (asking : nat -> nat -> list need -> list D)
+  (writing : bool -> place -> value -> list D) E a M n N r f k K result,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  @following mode D asking writing E (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))
+    (ends (fun v => framed_exit n (CReturn v)) (division_stack n k K)
+      (State (frame_heap a M n) f) result)
+    (ends k K (State N f) result).
+Proof.
+  intros * Low Read Put. destruct result.
+  - cbn [ends]. unfold division_stack. expose_source. step_control. step_control. unfold close_scope.
+    rewrite <- (List.app_nil_r (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))).
+    refine (seen_passage_join asking writing E _ _ _ [] _
+      (@recorded_release_fuel mode D asking writing E a M n N r f _ _ Low Read Put) _).
+    step_control. unfold frame_at. cbn [born memory next]. apply (seen_pass_leave asking writing).
+    expose_source. step_control. apply (seen_resting asking writing).
+  - exact (@recorded_release_raised mode D asking writing E a M n N r f k K _ Low Read Put).
+Qed.
+
 Lemma release_value : forall E a M n N r f k K result,
   a < n -> NativeKernelLinear.level_at M a r ->
   assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
@@ -98,12 +117,24 @@ Lemma release_value : forall E a M n N r f k K result,
       (State (frame_heap a M n) f) result)
     (ends k K (State N f) result).
 Proof.
-  intros * Low Read Put. destruct result.
-  - cbn [ends]. unfold division_stack. expose_source. step_control. step_control. unfold close_scope.
-    refine (passage_join E [] _ _ [] _ (release_fuel E a M n N r f _ _ Low Read Put) _).
-    step_control. unfold frame_at. cbn [born memory next]. apply pass_leave.
-    expose_source. step_control. apply resting.
-  - exact (release_raised E a M n N r f k K _ Low Read Put).
+  exact (@recorded_release_value ClientOnly request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])).
+Qed.
+
+Lemma recorded_release_prepared : forall mode (D : Type) (asking : nat -> nat -> list need -> list D)
+  (writing : bool -> place -> value -> list D) E a M n N r f c w s t k K result,
+  a < n -> NativeKernelLinear.level_at M a r ->
+  assign false M (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some N ->
+  @following mode D asking writing E (writing false (NativeKernelLinearRanges.fuel_place a) (raised_fuel r))
+    (ends (fun v => prepared_exit n (CReturn v))
+      (prepared_stack f (key_cell t f) (division_stack n k K))
+      (State (prepared_memory (frame_heap a M n) f w s t) c) result)
+    (ends k K (State N c) result).
+Proof.
+  intros * Low Read Put.
+  pose proof (@recorded_release_value mode D asking writing E a M n N r c k K result Low Read Put) as Release.
+  unfold prepared_exit, prepared_stack, prepared_memory, norm_memory. destruct result; cbn [ends].
+  - do 2 apply (seen_pass_leave asking writing). exact Release.
+  - do 2 apply (seen_pass_drop asking writing). exact Release.
 Qed.
 
 Lemma release_prepared : forall E a M n N r f c w s t k K result,
@@ -114,9 +145,5 @@ Lemma release_prepared : forall E a M n N r f c w s t k K result,
       (State (prepared_memory (frame_heap a M n) f w s t) c) result)
     (ends k K (State N c) result).
 Proof.
-  intros * Low Read Put.
-  pose proof (release_value E a M n N r c k K result Low Read Put) as Release.
-  unfold prepared_exit, prepared_stack, prepared_memory, norm_memory. destruct result; cbn [ends].
-  - apply pass_leave. apply pass_leave. exact Release.
-  - apply pass_drop. apply pass_drop. exact Release.
+  exact (@recorded_release_prepared ClientOnly request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])).
 Qed.

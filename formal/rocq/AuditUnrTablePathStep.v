@@ -33,4 +33,6 @@ Print Assumptions NativeUnrTablePathStep.recursive_site
   NativeUnrTablePathStep.registration_level
   NativeUnrTablePathStep.use_path
   NativeUnrTablePathStep.insertion_path
-  NativeUnrTablePathStep.registration_path_step.
+  NativeUnrTablePathStep.registration_path_step
+  NativeUnrTablePathStep.recorded_release_fuel
+  NativeUnrTablePathStep.recorded_release_raised.

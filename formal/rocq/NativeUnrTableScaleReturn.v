@@ -304,7 +304,7 @@ Lemma local_rows_given : forall i tau own h K L n item cont k r site last z q g 
   walk NativeUnrBufferEndpoint.point event non_table_step first (give_events n tail) last ->
   runs (r,(A.outside false site first,0)) (give_events n tail) z ->
   addresses (fst r) (terms (S n)) = Some q -> table_in (memory (space (fst r))) q g tree ->
-  outgoing (fst (fst z)) = Some tree.
+  outgoing (fst (fst z)) = Some tree /\ (tail = [] -> snd (snd (fst z)) = None).
 Proof.
   intros * Give Clean At Walk Run Addr Header.
   destruct (expression_give_steps i tau own h F p k N d rs amount At (NativeCxxLogic.fetch_here _ _ _ [] _))
@@ -323,7 +323,14 @@ Proof.
   destruct (given_header r site (actual i) tau own h (Automatic n :: K)
     p k v (Leave cont) x y t u after q g tree
     Call Read Back End Addr Header) as [Out Done].
-  now rewrite (retire_local _ _ _ _ _ Done Post Clean).
+  split;[now rewrite (retire_local _ _ _ _ _ Done Post Clean)|].
+  intros ->. inversion Post as [|? j [b w] fs ? Step Nil];subst j fs. inversion Nil; subst.
+  unfold stepP in Step.
+  destruct (select _ _) as [start|] eqn:Pick;[|discriminate].
+  destruct (P.stepP _) as [[ev y']|];[|discriminate].
+  destruct (prepare _ _) as [ready|];[|discriminate].
+  injection Step as -> <- <-. cbn [fst snd]. unfold next_return. rewrite Done.
+  destruct (snd (A.active (fst start))); reflexivity.
 Qed.
 
 Lemma rows_given : forall i tau own h K L n ret k r site last z q g tree stamp rs amount d,
@@ -338,9 +345,9 @@ Lemma rows_given : forall i tau own h K L n ret k r site last z q g tree stamp r
   outgoing (fst (fst z)) = Some tree.
 Proof.
   intros * Give At Walk Run Addr Header.
-  refine (local_rows_given i tau own h (Caller negated_return :: Caller ret :: K) L n (Cell 0 (V_wide (-1)))
+  refine (proj1 (local_rows_given i tau own h (Caller negated_return :: Caller ret :: K) L n (Cell 0 (V_wide (-1)))
     (Return (successful rs amount)) k r site last z q g tree stamp rs amount d
-    [Action Control;Action Control] Give _ At Walk Run Addr Header).
+    [Action Control;Action Control] Give _ At Walk Run Addr Header)).
   constructor;[exact I|constructor;[exact I|constructor]].
 Qed.
 

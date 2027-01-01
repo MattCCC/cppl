@@ -424,22 +424,31 @@ Proof.
     + destruct rows;exact Clear.
 Qed.
 
-Lemma no_detach : forall first es last, without_gives first es last ->
-  forall r site z, runs (r,(A.outside false site first,0)) es z -> effects es = [] ->
+(* Releasing a Builder frame writes its counter, even when a returned
+   Expression still owns the ordered table waiting for its caller. *)
+Definition scalar_effect (e : event) :=
+  match e with ChangeCell _ _ (VInt _ _) => True | _ => False end.
+
+Lemma keeps_outgoing : forall pending first es last, without_gives first es last ->
+  forall r site z, runs (r,(A.outside false site first,0)) es z ->
+  Forall scalar_effect (effects es) -> (forall v, In (BeginCell v) es -> pending = None) ->
   (snd (snd r) = None \/ exists E tau p k K own h, first = (E,(tau,H.PRunning (Peek p k) K own h))) ->
-  outgoing (fst r) = None -> outgoing (fst (fst z)) = None.
+  outgoing (fst r) = pending -> outgoing (fst (fst z)) = pending.
 Proof.
   intros * Path. induction Path as [first|first e mid rest last Plain Tail IH];
-    intros r site z Run Safe Start Empty.
+    intros r site z Run Safe Born Start Empty.
   - inversion Run. exact Empty.
   - inversion Run as [|? j [t w] fs ? One More];subst j fs.
+    change (Forall scalar_effect (observed ask_event write_event e ++ effects rest)) in Safe.
+    apply Forall_app in Safe as [Now Later].
     destruct (transfers_excluded _ _ _ Plain) as [Skip Host].
     pose proof (unarmed_step _ _ _ _ _ _ _ Host One) as Eq. subst w.
     assert (Pick : select (fst r) (A.outside false site first,0) = Some (A.outside false site first,0)).
     { unfold select. cbn [calling A.outside]. now rewrite (proj1 (non_table_step_exact _ _ _ Host)). }
     assert (Idle : prepare r (A.outside false site first,0) = Some (fst r)).
     { unfold prepare. destruct (copying _ _) as [[[[[E src] p] x] ds]|] eqn:Copy;[|reflexivity].
-      rewrite (proj1 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy One)) in Safe. discriminate. }
+      rewrite (proj1 (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy One)) in Now.
+      inversion Now;contradiction. }
     unfold stepP in One. rewrite Pick,Idle in One.
     destruct (P.stepP _) as [[ev v]|];[|discriminate]. injection One as -> <- ->.
     assert (Clear : next_return (snd (snd r)) (A.outside false site first,0) e = None /\
@@ -454,10 +463,23 @@ Proof.
         destruct (resolve _ own h p) as [l|];[destruct (spot_fetch h l)|];
           injection Act as <- _;split;reflexivity. }
     destruct Clear as [Next Done]. unfold finish_event in More |- *. rewrite Done in More.
-    refine (IH _ site _ More _ (or_introl Next) _);[destruct e;exact Safe || discriminate|].
-    change (outgoing (client_event (fst r) first e) = None).
-    unfold client_event. destruct (snd (snd first));try exact Empty;
-      destruct e;try exact Empty;try discriminate Safe;now apply begin_outgoing.
+    refine (IH _ site _ More Later (fun v InV => Born v (or_intror InV)) (or_introl Next) _).
+    change (outgoing (client_event (fst r) first e) = pending).
+    unfold client_event. destruct (snd (snd first));try exact Empty;destruct e;try exact Empty.
+    all: try (rewrite (Born _ (or_introl eq_refl)) in Empty |- *;now apply begin_outgoing).
+    all: inversion Now as [|? ? Scalar _];subst.
+    all: match type of Scalar with context [ChangeCell ?b _ ?v] =>
+      destruct b;[reflexivity|destruct v;reflexivity || contradiction] end.
+Qed.
+
+Lemma no_detach : forall first es last, without_gives first es last ->
+  forall r site z, runs (r,(A.outside false site first,0)) es z -> effects es = [] ->
+  (snd (snd r) = None \/ exists E tau p k K own h, first = (E,(tau,H.PRunning (Peek p k) K own h))) ->
+  outgoing (fst r) = None -> outgoing (fst (fst z)) = None.
+Proof.
+  intros * Walk r site z Run Safe.
+  refine (keeps_outgoing None _ _ _ Walk r site z Run _ (fun _ _ => eq_refl)).
+  rewrite Safe. constructor.
 Qed.
 
 Lemma opened_expression_consumed : forall i tau own h K k r site es z last val p clear,

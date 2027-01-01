@@ -135,4 +135,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.lift_in_run
   NativeUnrTableBuilderReturns.compare_in_run
   NativeUnrTableBuilderReturns.wrap_index_in_run
-  NativeUnrTableBuilderReturns.machine_wrap_in_run.
+  NativeUnrTableBuilderReturns.machine_wrap_in_run
+  NativeUnrTableBuilderReturns.delivered_at_begin
+  NativeUnrTableBuilderReturns.delivered_range
+  NativeUnrTableBuilderReturns.finish_comparison.

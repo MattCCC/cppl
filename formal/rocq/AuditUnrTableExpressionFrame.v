@@ -10,4 +10,6 @@ Print Assumptions NativeUnrTableExpressionFrame.whole_change
   NativeUnrTableExpressionFrame.unarmed_gap
   NativeUnrTableExpressionFrame.client_passage
   NativeUnrTableExpressionFrame.literal_history
-  NativeUnrTableExpressionFrame.expression_operand.
+  NativeUnrTableExpressionFrame.expression_operand
+  NativeUnrTableExpressionFrame.moved_outside
+  NativeUnrTableExpressionFrame.expression_below_write.

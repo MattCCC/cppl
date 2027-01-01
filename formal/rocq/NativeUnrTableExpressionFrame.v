@@ -33,39 +33,99 @@ Local Abbreviation store_of := NativeUnrOpaque.store_of.
    In particular the moved-from form of a class is retained only for pairs. *)
 Definition outside_expression := object_test (fun c => negb (Pos.eqb c C_Expression)).
 
+From CppL Require NativeUnrBufferClosures NativeKernelPathReplacement NativeKernelSelectorReplacement.
+
+(* Optional and expected payloads are reached through the same PSome
+   projection. Their first dynamic step keeps the original generation. *)
+Definition terms_at depth a :=
+  Place a (match depth with 0 => None | S _ => Some 0 end)
+    (List.repeat PSome depth ++ [PField F_terms]).
+
+Fixpoint outside_at depth v :=
+  match depth with
+  | 0 => outside_expression v
+  | S k => match step_get PSome v with Some w => outside_at k w | None => true end
+  end.
+
+Lemma moved_outside : forall depth v, outside_at depth (moved_from v) = true.
+Proof.
+  induction depth as [|depth IH];intros v;destruct v;try reflexivity.
+  - cbn [moved_from]. destruct (Pos.eqb_spec c s_pair);[subst|];reflexivity.
+  - cbn [moved_from]. destruct (Pos.eqb c s_pair);reflexivity.
+  - destruct o;[apply IH|reflexivity].
+  - destruct good;[apply IH|reflexivity].
+Qed.
+
 Lemma whole_change : forall i G sigma x E enter open pick q v y,
   owed i -> led i G (sigma,x) ->
   NativeUnrMachine.step E enter open pick x = Some (ChangeCell false q v,y) ->
-  NativeCxxValue.path q = [] -> outside_expression v = true.
+  forall prefix depth, NativeCxxValue.path q = List.repeat PSome prefix -> outside_at depth v = true.
 Proof.
-  intros i G sigma [cmd K h|e K h|o] E enter open pick q v y Ow Run Step Whole;
+  intros i G sigma [cmd K h|e K h|o] E enter open pick q v y Ow Run Step prefix depth Whole;
     cbn [NativeUnrMachine.step] in Step;
     [destruct cmd;cbn [NativeUnrMachine.perform] in Step|unfold NativeUnrMachine.unwind in Step|discriminate].
   all: repeat match type of Step with context [match ?r with _ => _ end] => destruct r eqn:? end;
     unfold NativeUnrMachine.wrong in Step;try discriminate Step.
   injection Step as -> -> -> <-.
-  destruct (whole_store _ _ _ _ _ _ _ _ _ Ow Run Whole)
-    as [[Bad _]|(old & Get & Op)];[discriminate|].
-  destruct (nonstructural _ _ Op) as [[Leaf _]|[_ ->]].
-  - destruct v;try reflexivity;discriminate Leaf.
-  - destruct old;try reflexivity. cbn [moved_from].
-    destruct (Pos.eqb_spec c s_pair);[subst|];reflexivity.
+  assert (No : forall last front, NativeCxxValue.path q = front ++ [last] -> last = PSome).
+  { intros last front Ends. assert (Used : In last (List.repeat PSome prefix)).
+    {
+    rewrite <- Whole,Ends. apply in_or_app. right. now left. } now apply repeat_spec in Used. }
+  destruct (reviewed_store _ _ _ _ _ _ _ (NativeUnrBufferClosures.frames_along _ _ _ Ow Run))
+    as [[Bad _]|[[_ [(p & f & Eq) _]]|[(old & Get & Op)|[(front & last & Eq & Kind) _]]]].
+  - discriminate.
+  - subst q. discriminate (No (PField f) (NativeCxxValue.path p) eq_refl).
+  - destruct (nonstructural _ _ Op) as [[Leaf _]|[_ ->]].
+    + destruct depth,v;try reflexivity;discriminate Leaf.
+    + apply moved_outside.
+  - specialize (No _ _ Eq). destruct Kind as [(j & ->)| ->];discriminate.
 Qed.
 
-Definition leaves_expression a e :=
+Lemma expression_below_write : forall depth tail v w u,
+  path_set tail v w = Some u ->
+  (forall n k, tail = List.repeat PSome n -> outside_at k v = true) ->
+  outside_at depth u = false ->
+  outside_at depth w = false /\
+  forall middle, List.repeat PSome depth ++ [PField F_terms] <> tail ++ middle ++ [PField F_terms].
+Proof.
+  induction depth as [|depth IH];intros [|st tail] v w u Write Root Here.
+  1,3: injection Write as <-;rewrite (Root 0 _ eq_refl) in Here;discriminate.
+  - split.
+    + change (outside_expression w = false). unfold outside_expression.
+      now rewrite (inner_object _ _ _ _ _ _ Write).
+    + intros middle Bad. injection Bad as _ Bad. symmetry in Bad. apply app_eq_nil in Bad as [_ Bad].
+      apply app_eq_nil in Bad as [_ Bad]. discriminate.
+  - apply NativeKernelPathReplacement.path_write_parts in Write as (child & new & Read & Sub & Write).
+    assert (SomeStep : st = PSome /\ outside_at (S depth) w = outside_at depth child /\
+                       outside_at depth new = false).
+    { destruct st,w;try discriminate Read;try discriminate Write.
+      1: { cbn [step_set] in Write. destruct (field_set _ _ _);[injection Write as <-|];discriminate. }
+      1: { cbn [step_set] in Write. destruct (Nat.eqb _ _);[injection Write as <-|];discriminate. }
+      1: { cbn [step_set] in Write. destruct (list_set _ _ _);[injection Write as <-|];discriminate. }
+      1-4: first [destruct o | destruct good];try discriminate Read;injection Write as <-;
+        try discriminate Here;injection Read as <-;exact (conj eq_refl (conj eq_refl Here)).
+      apply NativeKernelSelectorReplacement.row_replacement in Write as (? & ? & ? & ? & ? & ? & _ & -> & _).
+      discriminate. }
+    destruct SomeStep as [-> [Same Last]].
+    destruct (IH _ _ _ _ Sub (fun n k Eq => Root (S n) k (f_equal (cons PSome) Eq)) Last) as [Old Away].
+    split;[now rewrite Same|]. intros middle Eq. injection Eq as Eq. exact (Away middle Eq).
+Qed.
+
+Definition leaves_at depth a e :=
   match e with
-  | ChangeCell false q _ => misses_terms (terms a) q
+  | ChangeCell false q _ => misses_terms (terms_at depth a) q
   | _ => True
   end.
+Definition leaves_expression := leaves_at 0.
 
-Lemma changed_expression : forall i G sigma x E enter open pick b q v y s t g u,
+Lemma changed_expression : forall depth i G sigma x E enter open pick b q v y s t g u,
   owed i -> led i G (sigma,x) ->
   NativeUnrMachine.step E enter open pick x = Some (ChangeCell b q v,y) ->
   store_of x = Some s -> store_of y = Some t ->
   lookup (root q) (memory t) = Some (Cell g u) ->
   exists h w, lookup (root q) (memory s) = Some (Cell h w) /\ h <= g /\
-    (h = g -> outside_expression u = false ->
-      outside_expression w = false /\ leaves_expression (root q) (ChangeCell b q v)).
+    (h = g -> outside_at depth u = false ->
+      outside_at depth w = false /\ leaves_at depth (root q) (ChangeCell b q v)).
 Proof.
   intros * Ow Run Step Before After Found.
   pose proof (NativeUnrTableBuilder.changed_image _ _ _ _ _ _ _ _ _ _ _ Step Before After) as Put.
@@ -76,28 +136,22 @@ Proof.
   injection Put as Eq. rewrite <- Eq,(NativeCxxHeapLogic.lookup_update_same _ _ _ _ Read) in Found.
   injection Found as <- <-. exists h,w. split;[reflexivity|]. cbn [contents generation] in *.
   destruct b;[split;[lia|intros Same;lia]|]. split;[lia|]. intros _ Expr.
-  destruct (NativeCxxValue.path q) as [|st tail] eqn:Path.
-  - injection Write as <-.
-    rewrite (whole_change _ _ _ _ _ _ _ _ _ _ _ Ow Run Step Path) in Expr. discriminate.
-  - split.
-    + unfold outside_expression. now rewrite (inner_object _ _ _ _ _ _ Write).
-    + intros _ middle Bad. rewrite Path in Bad.
-      change ([PField F_terms] = st :: tail ++ middle ++ [PField F_terms]) in Bad.
-      injection Bad as _ Bad. symmetry in Bad. apply app_eq_nil in Bad as [_ Bad].
-      apply app_eq_nil in Bad as [_ Bad]. discriminate.
+  destruct (expression_below_write depth _ _ _ _ Write
+    (whole_change _ _ _ _ _ _ _ _ _ _ _ Ow Run Step) Expr) as [Old Apart].
+  exact (conj Old (fun _ => Apart)).
 Qed.
 
-Lemma expression_step : forall i G sigma x E enter open pick e y s t a g u,
+Lemma expression_step : forall depth i G sigma x E enter open pick e y s t a g u,
   owed i -> led i G (sigma,x) ->
   NativeUnrMachine.step E enter open pick x = Some (e,y) ->
   store_of x = Some s -> store_of y = Some t ->
   a < clock_of x -> e <> EndCell a -> lookup a (memory t) = Some (Cell g u) ->
   exists h w, lookup a (memory s) = Some (Cell h w) /\ h <= g /\
-    (h = g -> outside_expression u = false ->
-      outside_expression w = false /\ leaves_expression a e).
+    (h = g -> outside_at depth u = false ->
+      outside_at depth w = false /\ leaves_at depth a e).
 Proof.
   intros * Ow Run Step Before After Old Live Found.
-  assert (Cases : (NativeUnrBufferEvidence.spares a e /\ leaves_expression a e) \/
+  assert (Cases : (NativeUnrBufferEvidence.spares a e /\ leaves_at depth a e) \/
                   exists b q v, e = ChangeCell b q v /\ a = root q).
   { destruct e;try (left;split;exact I).
     - left. split;[intro Same;subst;contradiction|exact I].
@@ -110,16 +164,16 @@ Proof.
     pose proof (NativeUnrBufferEvidence.cell_step _ _ _ _ _ _ _ _ _ At Old Step Safe) as Same.
     unfold NativeUnrBufferEvidence.cell_at in Same. rewrite After in Same. rewrite Same in Found.
     exists g,u. split;[exact Found|]. split;[lia|auto].
-  - exact (changed_expression _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Run Step Before After Found).
+  - exact (changed_expression depth _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Run Step Before After Found).
 Qed.
 
-Lemma expression_course : forall i pi d es z, course drawing reply event count (stepping i) pi d es z ->
+Lemma expression_course : forall depth i pi d es z, course drawing reply event count (stepping i) pi d es z ->
   forall G s t a g v, owed i -> led i G d ->
   store_of (snd d) = Some s -> store_of (snd z) = Some t ->
   a < count d -> ~ In (EndCell a) es -> lookup a (memory t) = Some (Cell g v) ->
   exists h w, lookup a (memory s) = Some (Cell h w) /\ h <= g /\
-    (h = g -> outside_expression v = false ->
-      outside_expression w = false /\ Forall (leaves_expression a) es).
+    (h = g -> outside_at depth v = false ->
+      outside_at depth w = false /\ Forall (leaves_at depth a) es).
 Proof.
   intros * Steps. induction Steps as [d|[sigma x] ev y es z One Steps IH];
     intros G s t a g v Ow Run Before After Old Live Found.
@@ -141,7 +195,7 @@ Proof.
         [lia|contradiction|rewrite Eq; exact Old]. }
     destruct (IH _ _ _ _ _ _ Ow Next Kept After Small (fun InTail => Live (or_intror InTail)) Found)
       as (k & value & Read & Le & Later).
-    destruct (expression_step _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Run Step Before Kept Old
+    destruct (expression_step depth _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Run Step Before Kept Old
       (fun Eq => Live (or_introl Eq)) Read) as (h & old & Prior & Bound & Earlier).
     exists h,old. split;[exact Prior|]. split;[lia|]. intros Same Obj.
     destruct (Later ltac:(lia) Obj) as [Middle Rest].
@@ -214,7 +268,7 @@ Proof.
     (turn (actual i)) rho own saved op F _ slot Beg Tail Len eq_refl Walk End Old Fetch) as Frame.
   pose proof (client_lifetime _ _ _ Walk x site z a slot eq_refl Tail Frame) as Lifetime.
   destruct At as (_ & (G & Lead & _) & _).
-  destruct (expression_course _ _ _ _ _ Course G (State M c) (State N d) a g _ Ow Lead eq_refl eq_refl
+  destruct (expression_course 0 _ _ _ _ _ Course G (State M c) (State N d) a g _ Ow Lead eq_refl eq_refl
     Small Lifetime Found) as (k & value & Start & _ & Writes).
   cbn [memory] in Start. rewrite Read in Start. injection Start as <- <-.
   exact (expression_passes _ _ _ _ Frame (proj2 (Writes eq_refl eq_refl))).
