@@ -178,4 +178,14 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.wrap_insert_in_run
   NativeUnrTableBuilderReturns.pay_wrap
   NativeUnrTableBuilderReturns.comparison_at
-  NativeUnrTableBuilderReturns.table_on_checks.
+  NativeUnrTableBuilderReturns.table_on_checks
+  NativeUnrTableBuilderReturns.terms_in_order
+  NativeUnrTableBuilderReturns.subscript_effect
+  NativeUnrTableBuilderReturns.write_coefficient
+  NativeUnrTableBuilderReturns.coefficient_written
+  NativeUnrTableBuilderReturns.pay_coefficient
+  NativeUnrTableBuilderReturns.subtraction_with_rows
+  NativeUnrTableBuilderReturns.single_difference
+  NativeUnrTableBuilderReturns.wrap_difference_in_run
+  NativeUnrTableBuilderReturns.wrap_insert_with
+  NativeUnrTableBuilderReturns.pay_wrap_with.
