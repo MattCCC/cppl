@@ -150,6 +150,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.copy_seen_again
   NativeUnrTableBuilderReturns.reverse_passage
   NativeUnrTableBuilderReturns.comparison_reply
+  NativeUnrTableBuilderReturns.subtract_nonempty_at
   NativeUnrTableBuilderReturns.subtract_nonempty
   NativeUnrTableBuilderReturns.empty_subscript
   NativeUnrTableBuilderReturns.pay_subscript
@@ -242,6 +243,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.literal_guard
   NativeUnrTableBuilderReturns.returned_boolean_box
   NativeUnrTableBuilderReturns.boolean_payload
+  NativeUnrTableBuilderReturns.reverse_turn_in_run
+  NativeUnrTableBuilderReturns.resume_boolean
   NativeUnrTableBuilderReturns.boolean_reverse_in_run
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
