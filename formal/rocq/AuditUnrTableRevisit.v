@@ -37,4 +37,5 @@ Print Assumptions NativeUnrTableRevisit.retained_same
   NativeUnrTableRevisit.attached_from_origins
   NativeUnrTableRevisit.table_refined_from_origins
   NativeUnrTableRevisit.attached_from_first
-  NativeUnrTableRevisit.table_refined_from_first.
+  NativeUnrTableRevisit.table_refined_from_first
+  NativeUnrTableRevisit.retained_write.

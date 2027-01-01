@@ -73,10 +73,10 @@ Definition constrain_resume a q n (done_with : rv -> command) r :=
 
 Definition constrain_after a q n := constrain_resume a q n Return.
 
-Lemma constrain_reads : forall E M n a q rows x arg kind y ret K,
+Lemma constrain_entries : forall E M n a q rows x arg kind y ret K,
   let N := factor_memory n y M in
   fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
-  recording E [] (Running (Invoke 459 (argument_code a q arg) ret) K (State M n))
+  direct_recording E [] (Running (Invoke 459 (argument_code a q arg) ret) K (State M n))
     (Running (Invoke 463 [RLoc q;RVal (V_wide y)] (constrain_after a q n))
       (result_stack n ret K) (State N (S (S n)))).
 Proof.
@@ -92,6 +92,14 @@ Proof.
     rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Wide)).
     apply (seen_resting ask_event write_event).
 Qed.
+
+Lemma constrain_reads : forall E M n a q rows x arg kind y ret K,
+  let N := factor_memory n y M in
+  fetch M q = Some (enc_expression rows x) -> NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
+  recording E [] (Running (Invoke 459 (argument_code a q arg) ret) K (State M n))
+    (Running (Invoke 463 [RLoc q;RVal (V_wide y)] (constrain_after a q n))
+      (result_stack n ret K) (State N (S (S n)))).
+Proof. intros * Get Arg Wide. exact (recorded_client _ _ _ _ (constrain_entries _ _ _ _ _ _ _ _ _ _ _ _ Get Arg Wide)). Qed.
 
 Lemma constrain_start_integer : forall E M n a q rows x arg kind y ret K,
   let N := factor_memory n y M in
@@ -123,6 +131,88 @@ Definition pushed_constraint E cs d :=
   | None => Normal (accepted VUnit)
   end.
 
+Definition constraint_events E a cs v d :=
+  RequestAt (S d) 0 (insert_constraint cs) ::
+  match serve E (S d) 0 (insert_constraint cs) with
+  | Some _ => []
+  | None => [ChangeCell false (extend 0 (at_cell d) PSome) VMoved;
+             ChangeCell true (NativeCxxValue.member (NativeCxxValue.member (at_cell a) F_system_) F_constraints)
+               (VVec (RClass C_LinearConstraint) (cs ++ [v]))]
+  end.
+
+Lemma constraint_price : forall E a cs v d,
+  requests (constraint_events E a cs v d) = [(S d,0,insert_constraint cs)].
+Proof. intros. unfold constraint_events. destruct (serve E (S d) 0 (insert_constraint cs));reflexivity. Qed.
+
+Lemma insert_events : forall E M n a q y g H cs rows z d ret K,
+  let N := factor_memory n y M in let v := constraint_value rows z in
+  let L := constraint_heap E M a g H cs v d in
+  a < n -> a < d -> lookup a M = Some (Cell g (around H cs)) ->
+  direct_recording E (constraint_events E a cs v d)
+    (ends (constrain_resume a q n ret) (Automatic n :: K) (State N d) (constraint_reply true v))
+    (ends ret K (State L (S (S d))) (pushed_constraint E cs d)).
+Proof.
+  intros * Early Before Old.
+  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Get.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_system_ _ _ Get eq_refl) as System.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_constraints _ _ System eq_refl) as Vector.
+  unfold N,factor_memory. cbn [ends constraint_reply]. expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  eapply (seen_pass_peek ask_event write_event).
+  - cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; lia).
+    exact System.
+  - reflexivity.
+  - expose_source.
+    do 2 (eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+    eapply (seen_pass_part ask_event write_event); [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
+    assert (Mark : NativeUnrMarks.table_here kernel_marks division_scope
+       (EMember (EId "system_" []) "constraints") = false) by (vm_compute; reflexivity).
+    rewrite Mark. expose_source.
+    eapply (seen_pass_inside_load ask_event write_event) with (v:= VVec (RClass C_LinearConstraint) cs).
+    + cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; lia).
+      exact Vector.
+    + reflexivity.
+    + discriminate.
+    + expose_source. unfold constraint_events. refine (seen_pass_acquire ask_event write_event E _ _ _ _ _ _ _). cbn [born memory next].
+      unfold L,constraint_heap,pushed_constraint.
+      change [Append (RClass C_LinearConstraint) (S (List.length cs))] with (insert_constraint cs).
+      destruct (serve E (S d) 0 (insert_constraint cs)) as [err|].
+      * apply (seen_pass_drop ask_event write_event). apply (seen_pass_drop ask_event write_event). apply (seen_resting ask_event write_event).
+      * expose_source.
+        eapply (seen_pass_load ask_event write_event) with (v:=v);
+          [unfold fetch; cbn [tick born memory next root extend at_cell];
+            rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity|reflexivity|reflexivity|expose_source].
+        eapply (seen_pass_write ask_event write_event _ _ _ _ _ _ _ _ _ [_]); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|
+          unfold assign; cbn [tick born memory next root extend at_cell];
+            rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity|].
+        rewrite NativeUnrTableTree.update_cons_eq. expose_source.
+        eapply (seen_pass_write ask_event write_event _ _ _ _ _ _ _ _ _ []);
+          [cbn [memory]; rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; lia);exact Get
+          |reflexivity|unfold assign; cbn [tick born memory next root member at_cell];
+             rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia; rewrite Old; reflexivity|].
+        rewrite !NativeUnrTableTree.update_cons_ne by lia.
+        expose_source. apply (seen_pass_leave ask_event write_event). expose_source. apply (seen_pass_leave ask_event write_event).
+        apply (seen_resting ask_event write_event).
+Qed.
+
+Lemma push_events : forall E M n a q y g H cs rows z d ret K,
+  let N := factor_memory n y M in let v := constraint_value rows z in
+  let L := constraint_heap E M a g H cs v d in
+  a < n -> a < d -> lookup a M = Some (Cell g (around H cs)) ->
+  direct_recording E (constraint_events E a cs v d)
+    (ends (constrain_after a q n) (result_stack n ret K) (State N d) (constraint_reply true v))
+    (ends ret K (State L (S (S d))) (pushed_constraint E cs d)).
+Proof.
+  intros * Early Before Old.
+  pose proof (insert_events E M n a q y g H cs rows z d Return (Caller ret::K)
+    Early Before Old) as Push.
+  rewrite <- (app_nil_r (constraint_events _ _ _ _ _)).
+  refine (seen_passage_join ask_event write_event E _ _ _ [] _ Push _).
+  unfold pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)).
+  - cbn [ends]. refine (seen_crossing ask_event write_event _ _ (Action Unwind) _ _ [] _ _ ((seen_resting ask_event write_event) _ _)); [exact I|intros; reflexivity].
+  - cbn [ends]. step_control. apply (seen_resting ask_event write_event).
+Qed.
+
 Lemma constrain_insert : forall E M n a q y g H cs rows z d ret K,
   let N := factor_memory n y M in let v := constraint_value rows z in
   let L := constraint_heap E M a g H cs v d in
@@ -132,46 +222,9 @@ Lemma constrain_insert : forall E M n a q y g H cs rows z d ret K,
     (ends ret K (State L (S (S d))) (pushed_constraint E cs d)).
 Proof.
   intros * Early Before Old.
-  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Get.
-  pose proof (NativeCxxLogic.fetch_member _ _ F_system_ _ _ Get eq_refl) as System.
-  pose proof (NativeCxxLogic.fetch_member _ _ F_constraints _ _ System eq_refl) as Vector.
-  unfold N,factor_memory. cbn [ends constraint_reply]. expose_source. apply pass_begin. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  eapply pass_peek.
-  - cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; lia).
-    exact System.
-  - reflexivity.
-  - expose_source.
-    do 2 (eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-    eapply pass_part; [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
-    assert (Mark : NativeUnrMarks.table_here kernel_marks division_scope
-       (EMember (EId "system_" []) "constraints") = false) by (vm_compute; reflexivity).
-    rewrite Mark. expose_source.
-    eapply pass_inside_load with (v:= VVec (RClass C_LinearConstraint) cs).
-    + cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; lia).
-      exact Vector.
-    + reflexivity.
-    + discriminate.
-    + expose_source. apply pass_acquire. cbn [born memory next].
-      unfold L,constraint_heap,pushed_constraint.
-      change [Append (RClass C_LinearConstraint) (S (List.length cs))] with (insert_constraint cs).
-      destruct (serve E (S d) 0 (insert_constraint cs)) as [err|].
-      * apply pass_drop. apply pass_drop. apply resting.
-      * expose_source.
-        eapply pass_load with (v:=v);
-          [unfold fetch; cbn [tick born memory next root extend at_cell];
-            rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity|reflexivity|reflexivity|expose_source].
-        eapply pass_write; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|
-          unfold assign; cbn [tick born memory next root extend at_cell];
-            rewrite NativeCxxHeapLogic.lookup_cons_eq; reflexivity|].
-        rewrite NativeUnrTableTree.update_cons_eq. expose_source.
-        eapply pass_write;
-          [cbn [memory]; rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell]; lia);exact Get
-          |reflexivity|unfold assign; cbn [tick born memory next root member at_cell];
-             rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia; rewrite Old; reflexivity|].
-        rewrite !NativeUnrTableTree.update_cons_ne by lia.
-        expose_source. apply pass_leave. expose_source. apply pass_leave.
-        apply resting.
+  rewrite <- (constraint_price E a cs v d).
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _
+    (insert_events E M n a q y g H cs rows z d ret K Early Before Old))).
 Qed.
 
 Lemma constrain_push : forall E M n a q y g H cs rows z d ret K,
@@ -183,12 +236,9 @@ Lemma constrain_push : forall E M n a q y g H cs rows z d ret K,
     (ends ret K (State L (S (S d))) (pushed_constraint E cs d)).
 Proof.
   intros * Early Before Old.
-  pose proof (constrain_insert E M n a q y g H cs rows z d Return (Caller ret::K)
-    Early Before Old) as Push.
-  refine (passage_join E _ _ _ [] _ Push _).
-  unfold pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)).
-  - cbn [ends]. refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros; reflexivity].
-  - cbn [ends]. step_control. apply resting.
+  rewrite <- (constraint_price E a cs v d).
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _
+    (push_events E M n a q y g H cs rows z d ret K Early Before Old))).
 Qed.
 
 Definition constraint_failure E n msg :=
@@ -235,7 +285,7 @@ Local Ltac paid_last Claim :=
   intros ex Eq Err; injection Eq as <-; do 3 eexists;
   split; [apply in_or_app; right; now left|exact Claim].
 
-Lemma constrain_close : forall E M n a q y g H cs rows z d ret K prior cost,
+Lemma constrain_paths : forall E M n a q y g H cs rows z d ret K prior cost,
   let N := factor_memory n y M in
   a < n -> n <= d -> lookup a M = Some (Cell g (around H cs)) ->
   finish_answer rows z prior -> charged E prior cost ->
@@ -244,15 +294,20 @@ Lemma constrain_close : forall E M n a q y g H cs rows z d ret K prior cost,
     (forall e, r = Thrown e -> prior = Thrown e \/ NativeCxxLogic.only_allocation e) /\
     passage E price
       (ends (constrain_after a q n) (result_stack n ret K) (State N d) prior)
-      (ends ret K (State L f) r).
+      (ends ret K (State L f) r) /\
+    (forall x, prior = Normal x -> NativeCxxInteger.in_kind (KI 128) z = true ->
+      direct_recording E (constraint_events E a cs (constraint_value rows z) d)
+        (ends (constrain_after a q n) (result_stack n ret K) (State N d) prior)
+        (ends ret K (State L f) r)).
 Proof.
   intros * Early Time Get Answer Paid. destruct prior as [v|e].
   - cbn [finish_answer] in Answer.
     destruct (NativeCxxInteger.in_kind (KI 128) z) eqn:OK.
     + change (Normal v = constraint_reply true (constraint_value rows z)) in Answer.
       rewrite Answer.
-      eexists _,(S (S d)),_,_. split; [lia|]. split; [|split; [|split;[|exact
-        (constrain_push E M n a q y g H cs rows z d ret K Early (Nat.lt_le_trans _ _ _ Early Time) Get)]]].
+      eexists _,(S (S d)),_,_. split; [lia|]. split; [|split; [|split;[|split;[exact
+        (constrain_push E M n a q y g H cs rows z d ret K Early (Nat.lt_le_trans _ _ _ Early Time) Get)
+        |intros;exact (push_events E M n a q y g H cs rows z d ret K Early (Nat.lt_le_trans _ _ _ Early Time) Get)]]]].
       * unfold constraint_heap,pushed_constraint. destruct (serve E (S d) 0 (insert_constraint cs)) eqn:Issued;
           [reflexivity|left;split;[reflexivity|]].
         split; [exact (proj1 (NativeKernelLinear.wide_in_kind _) OK)|]. split; [|reflexivity].
@@ -265,15 +320,32 @@ Proof.
           intros ex Eq; [injection Eq as <-;right;exact (serve_kind _ _ _ _ _ Failed)|discriminate].
     + change (Normal v = constraint_reply false (NativeKernelSubtractDiagnostic.malformed constant_message)) in Answer.
       rewrite Answer.
-      eexists M,(S (S d)),_,_. split; [lia|]. split; [|split; [|split;[|exact
-        (constrain_error E M n a q y d ret K)]]].
+      eexists M,(S (S d)),_,_. split; [lia|]. split; [|split; [|split;[|split;[exact
+        (constrain_error E M n a q y d ret K)|intros x0 _ Impossible;congruence]]]].
       * unfold constraint_failure. destruct (serve E (S d) 0 _); [reflexivity|right;now split].
       * unfold constraint_failure. destruct (serve E (S d) 0 _) eqn:Failed;
           [paid_last Failed|intros e Bad;discriminate Bad].
       * unfold constraint_failure. destruct (serve E (S d) 0 _) eqn:Failed;
           intros ex Eq; [injection Eq as <-;right;exact (serve_kind _ _ _ _ _ Failed)|discriminate].
   - exists M,d,(Thrown e),[]. split; [exact Time|]. split; [reflexivity|].
-    split; [now rewrite app_nil_r|]. split;[intros err Same;now left|apply linear_throw].
+    split; [now rewrite app_nil_r|]. split;[intros err Same;now left|split;[apply linear_throw|intros;discriminate]].
+Qed.
+
+Lemma constrain_close : forall E M n a q y g H cs rows z d ret K prior cost,
+  let N := factor_memory n y M in
+  a < n -> n <= d -> lookup a M = Some (Cell g (around H cs)) ->
+  finish_answer rows z prior -> charged E prior cost ->
+  exists L f r price,
+    n <= f /\ constraint_recorded a M g H cs rows z L r /\ charged E r (cost ++ price) /\
+    (forall e, r = Thrown e -> prior = Thrown e \/ NativeCxxLogic.only_allocation e) /\
+    passage E price
+      (ends (constrain_after a q n) (result_stack n ret K) (State N d) prior)
+      (ends ret K (State L f) r).
+Proof.
+  intros * Early Time Get Answer Paid.
+  destruct (constrain_paths E M n a q y g H cs rows z d ret K prior cost Early Time Get Answer Paid)
+    as (L & f & r & price & Later & Post & Price & Kind & Leave & _).
+  exists L,f,r,price. exact (conj Later (conj Post (conj Price (conj Kind Leave)))).
 Qed.
 
 (* Both uses of #459 in bound observe the complete #463 iteration.

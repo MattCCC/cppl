@@ -588,7 +588,7 @@ Proof.
   destruct At as ((_ & Visible) & (_ & _ & _ & Tags) & _).
   destruct (replayed _ _ _ _ Enter I rho own h Visible Tags) as (raw & Flow & _).
   eexists _,tree. split;[exact Prefix|]. split;[|exact Rows].
-  refine (NativeUnrTableSingleReturn.keeps_outgoing (Some tree) _ _ _ Flow data site _ Move _ _
+  refine (NativeUnrTableConstraintRange.keeps_outgoing (Some tree) _ _ _ Flow data site _ Move _ _
     (or_introl Clear) Off).
   - unfold effects. rewrite Writes. constructor;[exact I|constructor].
   - intros v Born. exfalso. refine (same_clock_no_begin _ _ _ _ _ Course _ eq_refl v Born).
@@ -917,7 +917,7 @@ Proof.
     rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
   - destruct (first_body i init es z Ready Ow Fit Earlier Prior prefix entry e post tau own h K
       M c p g T_terms (V_index ix) (V_wide v) (enc_terms more) code ret rho held mem cmd J Cut Beg Tail Here End View Map I)
-      as [Done|(before & y & suffix & out & saved & Flow & Split & Before & Keep & Call & Live & Headers & Blocks)].
+      as [Done|(before & y & suffix & out & saved & Flow & Split & Before & Keep & Call & Live & _ & Headers & Blocks)].
     { now left. }
     right. exists before,y,suffix,out,saved. split;[exact Flow|].
     split;[exact Split|]. split;[exact Before|]. split;[exact Keep|].

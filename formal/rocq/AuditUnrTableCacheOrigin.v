@@ -11,4 +11,5 @@ Print Assumptions NativeUnrTableCacheOrigin.cache_born
   NativeUnrTableCacheOrigin.cache_history
   NativeUnrTableCacheOrigin.put_address
   NativeUnrTableCacheOrigin.typed_launch
-  NativeUnrTableCacheOrigin.from_declarations.
+  NativeUnrTableCacheOrigin.from_declarations
+  NativeUnrTableCacheOrigin.begin_step.

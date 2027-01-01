@@ -71,11 +71,11 @@ Definition finish_ret p q c :=
   end (fun u => Leave (then_ (done u) (done CNext)
       (fun r => NativeUnrSource.returned finish_kind r (fun x => Leave (Return x))))).
 
-Lemma finish_reads : forall E M n q rhs x arg kind y ret K,
+Lemma finish_entries : forall E M n q rhs x arg kind y ret K,
   let N := building n y M 0 [] 0 in
   fetch M q = Some (enc_expression rhs x) ->
   NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
-  recording E [] (Running (Invoke 463 [RLoc q;arg] ret) K (State M n))
+  direct_recording E [] (Running (Invoke 463 [RLoc q;arg] ret) K (State M n))
     (Running (finish_range n q (finish_ret n q)) (scale_stack n ret K) (State N (S (S n)))).
 Proof.
   intros * Get Arg Y.
@@ -87,6 +87,14 @@ Proof.
       apply (seen_resting ask_event write_event).
   - apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_resting ask_event write_event).
 Qed.
+
+Lemma finish_reads : forall E M n q rhs x arg kind y ret K,
+  let N := building n y M 0 [] 0 in
+  fetch M q = Some (enc_expression rhs x) ->
+  NativeCxxLogic.gives M arg (VInt kind y) -> fits_wide y ->
+  recording E [] (Running (Invoke 463 [RLoc q;arg] ret) K (State M n))
+    (Running (finish_range n q (finish_ret n q)) (scale_stack n ret K) (State N (S (S n)))).
+Proof. intros * Get Arg Y. exact (recorded_client _ _ _ _ (finish_entries _ _ _ _ _ _ _ _ _ _ _ Get Arg Y)). Qed.
 
 Lemma begin_finish : forall E M n q rhs x arg kind y ret K,
   let N := building n y M 0 [] 0 in
@@ -118,11 +126,11 @@ Definition pair_events E n p rs ix z :=
         (map (enc_row (KI 128)) rs ++ [VPair (V_index ix) (V_wide z)]))]
   end.
 
-Lemma finish_changes : forall E M n p q g rs y donor ix z k ret K,
+Lemma finish_actions : forall E M n p q g rs y donor ix z k ret K,
   let N := building p y M g rs 0 in let F := scale_stack p ret K in
   fetch N donor = Some (VPair (V_index ix) (V_wide z)) ->
   fits_index ix -> fits_wide z ->
-  recording E (pair_events E n p rs ix z)
+  direct_recording E (pair_events E n p rs ix z)
     (Running (finish_body p q donor k) F (State N n))
     (match pair_error E n rs z with
      | Some err => ends ret K (State M (S n)) (Thrown err)
@@ -167,6 +175,19 @@ Proof.
     expose_source. apply (seen_resting ask_event write_event).
 Qed.
 
+Lemma finish_changes : forall E M n p q g rs y donor ix z k ret K,
+  let N := building p y M g rs 0 in let F := scale_stack p ret K in
+  fetch N donor = Some (VPair (V_index ix) (V_wide z)) ->
+  fits_index ix -> fits_wide z ->
+  recording E (pair_events E n p rs ix z)
+    (Running (finish_body p q donor k) F (State N n))
+    (match pair_error E n rs z with
+     | Some err => ends ret K (State M (S n)) (Thrown err)
+     | None => Running (k CNext) F
+        (State (building p y M (advance_when z g) (store_pair rs ix z) 0) (advance_when z n))
+     end).
+Proof. intros * Row Fit Wide. exact (recorded_client _ _ _ _ (finish_actions _ _ _ _ _ _ _ _ _ _ _ _ _ _ Row Fit Wide)). Qed.
+
 Lemma finish_step : forall E M n p q g rs y donor ix z k ret K,
   let N := building p y M g rs 0 in let F := scale_stack p ret K in
   fetch N donor = Some (VPair (V_index ix) (V_wide z)) ->
@@ -199,11 +220,25 @@ Definition finish_cost (n : nat) k :=
 Definition finish_clock E n k :=
   if fits k then S (S (S n)) else diagnostic_clock E (S (S (S n))) constant_message.
 
-Lemma end_finish : forall E M n p q g rs x y ret K,
+Lemma finish_prefix : forall E x y z writes cost (ok : bool),
+  direct_recording E writes x y -> requests writes = [] ->
+  (if ok then direct_recording E [] else passage E cost) y z ->
+  (if ok then direct_recording E writes else passage E cost) x z.
+Proof.
+  intros * Run Quiet Tail. destruct ok.
+  - rewrite <- (app_nil_r writes). exact (seen_passage_join _ _ _ _ _ _ _ _ Run Tail).
+  - pose proof (recording_cost _ _ _ _ (recorded_client _ _ _ _ Run)) as Start.
+    rewrite Quiet in Start. exact (passage_join _ [] _ _ _ _ Start Tail).
+Qed.
+
+Lemma finish_events : forall E M n p q g rs x y ret K,
   let N := building p y M g rs 0 in
   NativeCxxLogic.below n N ->
   fetch N (constant_field q) = Some (V_wide x) -> fits_wide x -> fits_wide y ->
-  passage E (finish_cost n (x+y)) (Running (finish_ret p q CNext)
+  (if fits (x+y) then direct_recording E
+    [ChangeCell false (constant_field (at_cell (S p))) (V_wide x);
+     ChangeCell false (constant_field (at_cell (S p))) (V_wide (NativeCxxInteger.convert (KI 128) (x+y)))]
+   else passage E (finish_cost n (x+y))) (Running (finish_ret p q CNext)
     (scale_stack p ret K) (State N n))
     (ends ret K (State M (finish_clock E n (x+y))) (closing_finish E n rs (x+y))).
 Proof.
@@ -222,30 +257,34 @@ Proof.
   assert (Put : assign false L out (V_wide (NativeCxxInteger.convert (KI 128) (x+y))) =
       Some (building p y M g rs (NativeCxxInteger.convert (KI 128) (x+y)))).
   { apply NativeCxxLogic.assign_here. reflexivity. }
-  expose_source. eapply pass_load; [exact Read|reflexivity|reflexivity|].
-  expose_source. eapply pass_peek; [exact (NativeCxxLogic.fetch_here _ _ _ [PField F_constant] _)|reflexivity|].
-  expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) X)).
-  eapply pass_write; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|exact Copy|].
-  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
-  expose_source. eapply pass_load; [exact Extra|reflexivity|reflexivity|].
-  expose_source.
-  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Y)).
-  lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 424%positive end.
   pose proof (NativeCxxHeapLogic.below_assign _ _ _ _ _ Low Copy) as LowL.
-  pose proof (arithmetic_reference false E L (S n) out (constraint_value rs x) x (RVal (V_wide y)) y _
+  pose proof (arithmetic_effects false E L (S n) out (constraint_value rs x) x (RVal (V_wide y)) y _
     (NativeCxxLogic.below_later _ _ _ LowL (Nat.le_succ_diag_r _)) Root eq_refl Dest eq_refl Y Put) as Add.
-  eapply (passage_join _ [] _ _ _ _ (Add _ _)).
+  refine (finish_prefix E _ _ _
+    [ChangeCell false out (V_wide x);
+     ChangeCell false out (V_wide (NativeCxxInteger.convert (KI 128) (x+y)))]
+    (finish_cost n (x+y)) (fits (x+y)) _ eq_refl _).
+  { expose_source. eapply (seen_pass_load ask_event write_event); [exact Read|reflexivity|reflexivity|].
+    expose_source. eapply (seen_pass_peek ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [PField F_constant] _)|reflexivity|].
+    expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind x) X)).
+    eapply (seen_pass_write ask_event write_event _ _ _ _ _ _ _ _ _
+      [ChangeCell false out (V_wide (NativeCxxInteger.convert (KI 128) (x+y)))]); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|exact Copy|].
+    expose_source. apply (seen_pass_order ask_event write_event). intro digit. cbv beta. binary_arguments.
+    expose_source. eapply (seen_pass_load ask_event write_event); [exact Extra|reflexivity|reflexivity|].
+    expose_source.
+    rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Y)).
+    exact (Add _ _). }
   cbn [ends arithmetic]. unfold finish_cost,finish_clock,closing_finish. destruct (fits (x+y)) eqn:Ok.
   - rewrite (NativeCxxInteger.convert_in_kind _ _ Ok).
     assert (Move : NativeUnrMarks.given_here kernel_marks division_scope "constraint" = false)
       by (vm_compute; reflexivity).
     expose_source.
-    lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
+    lazymatch goal with |- direct_recording _ _ (Running ?cmd _ _) _ =>
       lazymatch cmd with context [NativeUnrMarks.given_here _ ?sc _] => change sc with division_scope end
     end.
-    rewrite Move. expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-    expose_source. apply pass_leave. expose_source. apply pass_leave.
-    expose_source. step_control. apply resting.
+    rewrite Move. expose_source. eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+    expose_source. apply (seen_pass_leave ask_event write_event). expose_source. apply (seen_pass_leave ask_event write_event).
+    expose_source. step_control. apply (seen_resting ask_event write_event).
   - expose_source. apply pass_acquire. cbn [next].
     unfold diagnostic_clock.
     change "an arithmetic constant overflows the core's integers" with constant_message.
@@ -255,4 +294,18 @@ Proof.
         (NativeUnrTablePathRepeat.report_reply E constant_message _ _ _ _)).
       expose_source. apply pass_leave. expose_source. apply pass_leave.
       expose_source. step_control. apply resting.
+Qed.
+
+Lemma end_finish : forall E M n p q g rs x y ret K,
+  let N := building p y M g rs 0 in
+  NativeCxxLogic.below n N ->
+  fetch N (constant_field q) = Some (V_wide x) -> fits_wide x -> fits_wide y ->
+  passage E (finish_cost n (x+y)) (Running (finish_ret p q CNext)
+    (scale_stack p ret K) (State N n))
+    (ends ret K (State M (finish_clock E n (x+y))) (closing_finish E n rs (x+y))).
+Proof.
+  intros * Low Read X Y.
+  pose proof (finish_events E M n p q g rs x y ret K Low Read X Y) as Run.
+  destruct (fits (x+y)) eqn:Ok;[|exact Run].
+  unfold finish_cost. rewrite Ok. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Run)).
 Qed.

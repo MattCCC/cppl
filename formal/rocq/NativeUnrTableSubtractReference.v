@@ -50,6 +50,13 @@ Definition ask_event a j ns := [RequestAt a j ns].
 Definition write_event b p v := [ChangeCell b p v].
 Definition effects := flat_map (observed ask_event write_event).
 Abbreviation recording := (@following ClientOnly event ask_event write_event).
+Abbreviation direct_recording := (@following BeforeGive event ask_event write_event).
+
+Lemma recorded_client : forall E rs x z, direct_recording E rs x z -> recording E rs x z.
+Proof.
+  intros * Run u. destruct (Run u) as (es & Steps & Cost).
+  exists es. split;[now apply before_give_client|exact Cost].
+Qed.
 
 Lemma effect_requests : forall es, requests (effects es) = requests es.
 Proof.
@@ -64,12 +71,12 @@ Proof.
   exists es. split; [exact Steps|symmetry;apply effect_requests].
 Qed.
 
-Lemma arithmetic_write : forall subtract E M n a root_value x arg y N,
+Lemma arithmetic_effects : forall subtract E M n a root_value x arg y N,
   NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
   nonvector root_value = true -> fetch M a = Some (V_wide x) ->
   NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
   assign false M a (V_wide (converted subtract x y)) = Some N ->
-  forall k K, recording E [ChangeCell false a (V_wide (converted subtract x y))]
+  forall k K, direct_recording E [ChangeCell false a (V_wide (converted subtract x y))]
     (Running (Invoke (helper subtract) [RLoc a;arg] k) K (State M n))
     (ends k K (State N (S (S n))) (Normal (RVal (VBool (fits subtract x y))))).
 Proof.
@@ -96,6 +103,19 @@ Proof.
   all: expose_source; apply (seen_pass_leave ask_event write_event); expose_source; step_control.
   all: match goal with |- context [NativeCxxInteger.in_kind (KI 128) ?z] =>
     destruct (NativeCxxInteger.in_kind (KI 128) z); apply (seen_resting ask_event write_event) end.
+Qed.
+
+Lemma arithmetic_write : forall subtract E M n a root_value x arg y N,
+  NativeCxxLogic.below n M -> fetch M (at_cell (root a)) = Some root_value ->
+  nonvector root_value = true -> fetch M a = Some (V_wide x) ->
+  NativeCxxLogic.gives M arg (V_wide y) -> fits_wide y ->
+  assign false M a (V_wide (converted subtract x y)) = Some N ->
+  forall k K, recording E [ChangeCell false a (V_wide (converted subtract x y))]
+    (Running (Invoke (helper subtract) [RLoc a;arg] k) K (State M n))
+    (ends k K (State N (S (S n))) (Normal (RVal (VBool (fits subtract x y))))).
+Proof.
+  intros * Low Root Plain Read Arg Fit Put k K.
+  exact (recorded_client _ _ _ _ (arithmetic_effects _ _ _ _ _ _ _ _ _ _ Low Root Plain Read Arg Fit Put k K)).
 Qed.
 
 Lemma arithmetic_reference : forall subtract E M n a root_value x arg y N,

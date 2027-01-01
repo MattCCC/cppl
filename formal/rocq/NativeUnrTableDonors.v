@@ -80,15 +80,19 @@ Proof.
     + destruct rows;[apply placed_shape;[exact Shape|constructor]|exact Shape].
 Qed.
 
-Lemma moved_shape : forall v r l, shaped r -> shaped (moved r l v).
+Lemma moved_headers : forall v r l, incl (headers (moved r l v)) (headers r).
 Proof.
-  fix IH 1. intros v r l Shape. destruct v;try exact Shape.
-  - destruct o as [body|];[apply (IH body _ _ Shape)|exact Shape].
-  - destruct good;[apply (IH v _ _ Shape)|exact Shape].
-  - cbn [moved]. unfold vacate. destruct (addresses r _) as [q|];[|exact Shape].
-    destruct (read_table _ _) as [t|];[|exact Shape].
-    intros p slot Hit. apply Shape with slot. apply filter_In in Hit. exact (proj1 Hit).
+  fix IH 1. intros v r l. destruct v;try apply incl_refl.
+  - destruct o as [body|];[exact (IH body _ _)|apply incl_refl].
+  - destruct good;[exact (IH v _ _)|apply incl_refl].
+  - cbn [moved]. unfold vacate. destruct (addresses r _) as [q|];[|apply incl_refl].
+    destruct (read_table _ _) as [t|];[|apply incl_refl].
+    intros entry Hit. apply filter_In in Hit. exact (proj1 Hit).
 Qed.
+
+
+Lemma moved_shape : forall v r l, shaped r -> shaped (moved r l v).
+Proof. intros v r l Shape p slot Hit. exact (Shape _ _ (moved_headers v r l _ Hit)). Qed.
 
 Lemma prepared_headers : forall u v t, prepare u v = Some t -> headers t = headers (fst u).
 Proof.

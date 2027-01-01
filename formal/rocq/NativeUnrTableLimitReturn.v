@@ -65,7 +65,7 @@ Lemma upper_rows_framed : forall i init es z,
   stored_terms (fst data) f ps -> rows_fit ps -> fits_wide value ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists R, keeps_terms M (fst data) R /\
-    constraint_response prefix i init es z a n P ps (value + y) tau own high_entry G (factor_memory n y P) R.
+    constraint_response (outgoing R = None) prefix i init es z a n P ps (value + y) tau own high_entry G (factor_memory n y P) R.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Ty Width
     (slot & tag & t & Addr & Stored & Rows) Valid Wide.
@@ -128,7 +128,7 @@ Proof.
   - destruct (first_body i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) pt e rest tau own live F
       L k p stamp T_terms (V_index ix) (V_wide val) (enc_terms more) body back rho held mem cmd J
       Len Start Remaining eq_refl End View Map I)
-      as [Done|(before & [entry state] & suffix & out & saved & Scan & Split & Before & Keep & Place & Live & Headers & Blocks)].
+      as [Done|(before & [entry state] & suffix & out & saved & Scan & Split & Before & Keep & Place & Live & Transfer & Headers & Blocks)].
     { now left. }
     cbn [snd] in Place. subst state. cbn [fst] in Headers,Blocks.
     destruct (finish_rows_in_run i init es z Ready Ow Fit Earlier Prior tau own
@@ -147,13 +147,16 @@ Proof.
         Beg More Length eq_refl At Seen Steps Walk p0 stamp0 _ ys x0 slot' tag' t' Field Other Addr' Store')
         as [Location' Table'].
       exists slot',tag',t'. split;[unfold addresses;now rewrite Headers|]. split;[now rewrite Blocks|exact Rows']. }
-    refine (constraint_in_run _ _ _ _ prefix a q n y P ps value tau own high_entry G N (fst entry) dest
+    refine (constraint_in_run (outgoing (fst entry) = None) _ _ _ _ prefix a q n y P ps value tau own high_entry G N (fst entry) dest
       Ready Ow Fit Earlier Prior End _ _ _).
     + unfold n,upper_clock;lia.
     + exists g,H,cs. unfold P,upper_frame,factor_memory.
       rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Get.
-    + destruct Finished as (past & x0 & tail & where_ & entry0 & Flow & Finish).
-      exists past,x0,tail,where_,entry0. split;[|exact Finish].
+    + destruct Finished as (past & x0 & tail & where_ & entry0 & Flow & Eq & Reach & Later & Pos & Return & Idle & Frame).
+      exists past,x0,tail,where_,entry0. split.
+      2: { split;[exact Eq|]. split;[exact Reach|]. split;[exact Later|]. split;[exact Pos|].
+           split;[exact Return|]. split;[|exact Frame]. intros answer OK Sum Clear.
+           apply (Idle answer OK Sum Clear). change (snd (snd entry) = None). exact (f_equal snd (proj2 Transfer)). }
       exact (through_join _ _ _ _ _ _
         (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Walk)
         (through_join _ _ _ _ _ _ Scan Flow)).
@@ -176,7 +179,7 @@ Lemma upper_rows : forall i init es z,
   stored_terms (fst data) f ps -> rows_fit ps -> fits_wide value ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists R, stored_terms R f ps /\
-    constraint_response prefix i init es z a n P ps (value + y) tau own high_entry G (factor_memory n y P) R.
+    constraint_response (outgoing R = None) prefix i init es z a n P ps (value + y) tau own high_entry G (factor_memory n y P) R.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Ty Width Donor Valid Wide.
   destruct (upper_rows_framed i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h K M
@@ -201,7 +204,7 @@ Lemma upper_constraint : forall i init es z,
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
   stored_terms (fst data) f ps ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  exists R, constraint_response prefix i init es z a n P ps y tau own high_entry G (factor_memory n y P) R.
+  exists R, constraint_response (outgoing R = None) prefix i init es z a n P ps y tau own high_entry G (factor_memory n y P) R.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Ty Width Donor.
   destruct (upper_rows _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c a f ty d w s
@@ -262,7 +265,7 @@ Lemma upper_return_framed : forall origin i init es z a M tau own ret K d w s c 
   let P := limit_frame c d w s rs u M in
   let G := limit_stack c d ret K in let n := upper_clock c in let y := high_amount w s in
   calling (snd z) = Some dest -> a < d -> d < c -> lookup a M = Some (Cell g (around H cs)) ->
-  constraint_response origin i init es z a n P ps (x + y) tau own high_entry G (factor_memory n y P) R ->
+  constraint_response (outgoing R = None) origin i init es z a n P ps (x + y) tau own high_entry G (factor_memory n y P) R ->
   bound_along origin i init es z a M tau own ret K H (upper_written g cs ps x w s)
     (fun U => ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
       receivers_before i init (List.length es) ->
@@ -270,7 +273,7 @@ Lemma upper_return_framed : forall origin i init es z a M tau own ret K d w s c 
         stored_terms R addr terms0 -> stored_terms U addr terms0).
 Proof.
   intros * End Early Later Read (gen & header & other & N & f & r & prefix & [data state] & post &
-    site & h & Seen & Flow & Cut & Beg & Tail & Place & At & Time & Record & Frame).
+    site & h & Seen & Flow & Cut & Beg & Tail & Place & At & Time & Record & _ & Frame).
   cbn [snd] in Place. subst state.
   assert (Get : lookup a P = Some (Cell g (around H cs))).
   { unfold P,limit_frame,upper_frame,factor_memory,held_sub.
@@ -326,7 +329,7 @@ Lemma upper_rows_return : forall origin i init es z a M tau own ret K d w s c H 
   let P := limit_frame c d w s rs u M in
   let G := limit_stack c d ret K in let n := upper_clock c in let y := high_amount w s in
   calling (snd z) = Some dest -> a < d -> d < c -> lookup a M = Some (Cell g (around H cs)) ->
-  constraint_response origin i init es z a n P ps (x + y) tau own high_entry G (factor_memory n y P) R ->
+  constraint_response (outgoing R = None) origin i init es z a n P ps (x + y) tau own high_entry G (factor_memory n y P) R ->
   bound_along origin i init es z a M tau own ret K H (upper_written g cs ps x w s)
     (fun U => ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
       receivers_before i init (List.length es) ->
@@ -344,7 +347,7 @@ Lemma upper_return : forall origin i init es z a M tau own ret K d w s c H g cs 
   let ps := [(0,1%Z)] in let P := limit_frame c d w s negative_terms 0 M in
   let G := limit_stack c d ret K in let n := upper_clock c in let y := high_amount w s in
   calling (snd z) = Some dest -> a < d -> d < c -> lookup a M = Some (Cell g (around H cs)) ->
-  constraint_response origin i init es z a n P ps y tau own high_entry G (factor_memory n y P) R ->
+  constraint_response (outgoing R = None) origin i init es z a n P ps y tau own high_entry G (factor_memory n y P) R ->
   bound_response origin i init es z a M tau own ret K H (upper_written g cs ps 0 w s).
 Proof.
   intros * End Early Later Read Upper.
@@ -363,7 +366,7 @@ Lemma bounds_framed : forall i init es z,
   a < f -> root ty <> a -> lookup f M = Some (Cell stamp (enc_expression ps value)) ->
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w -> stored_terms R f ps ->
   rows_fit ps -> fits_wide value -> rows_fit rs -> LinearCanonical.increasing rs ->
-  constraint_response origin i init es z a (S (S d)) L rs (u + Semantics.min_int w s) tau own k F M R ->
+  constraint_response True origin i init es z a (S (S d)) L rs (u + Semantics.min_int w s) tau own k F M R ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists g H cs, lookup a M = Some (Cell g (around H cs)) /\
     bound_along origin i init es z a M tau own ret K H (bounds_written g cs ps value w s rs u)
@@ -372,7 +375,7 @@ Lemma bounds_framed : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Low Early Apart CellAt Ty Width Donor Valid Safe FitRows Order
     (g & H & cs & N & c & r & prefix & [data state] & post & site & h &
-     Get & Flow & Cut & Beg & Tail & Place & At & Time & Record & Frame).
+     Get & Flow & Cut & Beg & Tail & Place & At & Time & Record & _ & Frame).
   cbn [snd] in Place. subst state.
   pose proof (Low _ _ CellAt) as Old.
   assert (Read : lookup a M = Some (Cell g (around H cs))).
@@ -444,7 +447,7 @@ Lemma bounds_rows : forall i init es z,
   a < f -> root ty <> a -> lookup f M = Some (Cell stamp (enc_expression ps value)) ->
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w -> stored_terms R f ps ->
   rows_fit ps -> fits_wide value -> rows_fit rs -> LinearCanonical.increasing rs ->
-  constraint_response origin i init es z a (S (S d)) L rs (u + Semantics.min_int w s) tau own k F M R ->
+  constraint_response True origin i init es z a (S (S d)) L rs (u + Semantics.min_int w s) tau own k F M R ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists g H cs, lookup a M = Some (Cell g (around H cs)) /\
     bound_along origin i init es z a M tau own ret K H (bounds_written g cs ps value w s rs u)
@@ -469,7 +472,7 @@ Lemma bounds_in_run : forall i init es z,
   calling (snd z) = Some dest -> NativeCxxLogic.below d M ->
   a < f -> root ty <> a -> lookup f M = Some (Cell 1 (enc_expression ps 0)) ->
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w -> stored_terms R f ps ->
-  constraint_response origin i init es z a (S (S d)) L negative_terms (Semantics.min_int w s) tau own k F M R ->
+  constraint_response True origin i init es z a (S (S d)) L negative_terms (Semantics.min_int w s) tau own k F M R ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   exists g H cs, lookup a M = Some (Cell g (around H cs)) /\
     bound_response origin i init es z a M tau own ret K H (bounds_written g cs ps 0 w s negative_terms 0).

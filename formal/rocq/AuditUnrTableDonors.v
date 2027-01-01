@@ -18,4 +18,5 @@ Print Assumptions NativeUnrTableDonors.place_paths
   NativeUnrTableDonors.located_rows
   NativeUnrTableDonors.located_donor
   NativeUnrTableDonors.acquired_owner
-  NativeUnrTableDonors.from_owners.
+  NativeUnrTableDonors.from_owners
+  NativeUnrTableDonors.moved_headers.

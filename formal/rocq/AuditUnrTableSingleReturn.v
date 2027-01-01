@@ -13,8 +13,6 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.single_history
   NativeUnrTableSingleReturn.bound_dereference
   NativeUnrTableSingleReturn.bound_body
-  NativeUnrTableSingleReturn.begin_outgoing
-  NativeUnrTableSingleReturn.no_detach
   NativeUnrTableSingleReturn.expression_consumed
   NativeUnrTableSingleReturn.recorded_parts
   NativeUnrTableSingleReturn.scaled_item
@@ -30,6 +28,4 @@ Print Assumptions NativeUnrTableSingleReturn.single_ready
   NativeUnrTableSingleReturn.kept_index
   NativeUnrTableSingleReturn.registered_layout
   NativeUnrTableSingleReturn.registered_in_run
-  NativeUnrTableSingleReturn.single_return_place
-  NativeUnrTableSingleReturn.opened_expression_consumed
-  NativeUnrTableSingleReturn.keeps_outgoing.
+  NativeUnrTableSingleReturn.single_return_place.

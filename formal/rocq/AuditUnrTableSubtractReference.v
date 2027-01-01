@@ -10,4 +10,6 @@ Print Assumptions NativeUnrTableSubtractReference.arithmetic_reference
   NativeUnrTableSubtractReference.erased_reference
   NativeUnrTableSubtractReference.effect_requests
   NativeUnrTableSubtractReference.recording_cost
-  NativeUnrTableSubtractReference.arithmetic_write.
+  NativeUnrTableSubtractReference.arithmetic_write
+  NativeUnrTableSubtractReference.recorded_client
+  NativeUnrTableSubtractReference.arithmetic_effects.

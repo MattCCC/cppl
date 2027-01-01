@@ -87,15 +87,24 @@ Proof.
   eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply resting].
 Qed.
 
+Lemma reverse_open : forall E M n a p q ret K g H cs,
+  lookup a M = Some (Cell g (around H cs)) ->
+  direct_recording E [] (Running (first_reply a p q (accepted VUnit)) (Caller ret::K) (State M n))
+    (Running (comparison a q p second_reply) (Caller ret::K) (State M (S n))).
+Proof.
+  intros * Get. expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply (seen_pass_leave ask_event write_event). expose_source.
+  eapply (seen_pass_peek ask_event write_event); [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma equality_reverse : forall E M n a p q ret K g H cs,
   lookup a M = Some (Cell g (around H cs)) ->
   passage E [] (Running (first_reply a p q (accepted VUnit)) (Caller ret::K) (State M n))
     (Running (comparison a q p second_reply) (Caller ret::K) (State M (S n))).
 Proof.
-  intros * Get. expose_source. apply pass_begin. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  apply pass_leave. expose_source.
-  eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply resting].
+  intros * Get. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _
+    (reverse_open E M n a p q ret K g H cs Get))).
 Qed.
 
 Lemma equality_declined : forall E M n a p q ret K err,

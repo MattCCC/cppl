@@ -56,4 +56,5 @@ Print Assumptions NativeUnrTableClientPath.transfers_excluded
   NativeUnrTableClientPath.reported_body
   NativeUnrTableClientPath.reported_path
   NativeUnrTableClientPath.walked_path
-  NativeUnrTableClientPath.before_give_client.
+  NativeUnrTableClientPath.before_give_client
+  NativeUnrTableClientPath.seen_pass_inside_load.

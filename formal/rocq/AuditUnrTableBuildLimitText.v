@@ -5,4 +5,5 @@ Print Assumptions NativeUnrTableBuildLimitText.limit_start
   NativeUnrTableBuildLimitText.limit_higher
   NativeUnrTableBuildLimitText.limit_neg_error
   NativeUnrTableBuildLimitText.limit_low_error
-  NativeUnrTableBuildLimitText.limit_return.
+  NativeUnrTableBuildLimitText.limit_return
+  NativeUnrTableBuildLimitText.lower_entries.

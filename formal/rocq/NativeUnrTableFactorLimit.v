@@ -218,7 +218,7 @@ Proof.
   set (leave := scale_ret n q).
   destruct (first_body i init es z Ready Ow Fit Earlier Prior pre pt e rest tau own h F N b (terms f) 1
     T_terms (V_index ix) (V_wide 1) [] code leave rho held mem cmd J Cut Beg Tail eq_refl End View Map I)
-    as [Done|(before & [r state] & rem & out & saved & Flow & Split & Before & Keep & Place & Live & Headers & Blocks)].
+    as [Done|(before & [r state] & rem & out & saved & Flow & Split & Before & Keep & Place & Live & _ & Headers & Blocks)].
   { now left. }
   cbn [snd] in Place. subst state. cbn [fst] in Headers,Blocks.
   set (row := coefficient_at f).
@@ -410,7 +410,7 @@ Proof.
       resume T tree D ix (-1)%Z [] 0%Z rho held mem cmd J End Low Width Rows FitNeg Zero Lower)
       as [Done|Finished];[now left|].
     pose proof (Low _ _ Field) as Bound.
-    pose proof (constraint_in_run _ _ _ _ front a (difference_at d) (S (S d)) (Semantics.min_int (S w) s)
+    pose proof (constraint_in_run True _ _ _ _ front a (difference_at d) (S (S d)) (Semantics.min_int (S w) s)
       (held_sub d rs 0 L) rs 0%Z tau own (lower_entry a (at_cell f) ty d) (result_stack d resume T) L D dest
       Ready Ow Fit Earlier Prior End ltac:(lia) (arranged_fresh a L d _ ltac:(lia) Layout) Finished) as Result.
     destruct (bounds_framed i init es z Ready Ow Fit Earlier Prior front a L f ty (S w) s d tau own resume T D
@@ -988,7 +988,7 @@ Proof.
       k J tree D ix val more u rho held mem cmd K End Low Width Rows FitNeg Safe Lower)
       as [Done|Finished];[now left|].
     pose proof (Low _ _ Field) as Bound.
-    pose proof (constraint_in_run _ _ _ _ front a (difference_at d) (S (S d)) (Semantics.min_int w s)
+    pose proof (constraint_in_run True _ _ _ _ front a (difference_at d) (S (S d)) (Semantics.min_int w s)
       (held_sub d ((ix,val)::more) u M) ((ix,val)::more) u tau own (lower_entry a q ty d)
       (result_stack d k J) M D dest Ready Ow Fit Earlier Prior End ltac:(lia)
       (arranged_fresh a M d _ ltac:(lia) Layout) Finished) as Result.

@@ -110,11 +110,11 @@ Definition lower_call a p ty d w s :=
   Invoke 459 (argument_code a (difference_at d) (RVal (V_wide (Semantics.min_int w s))))
    (lower_entry a p ty d).
 
-Lemma lower_reads : forall E M d a p ty w s rows x ret K fields,
+Lemma lower_entries : forall E M d a p ty w s rows x ret K fields,
   let N := held_sub d rows x M in
   NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
-  recording E [] (Running (below_entry a p ty (successful rows x)) (Caller ret::K) (State M d))
+  direct_recording E [] (Running (below_entry a p ty (successful rows x)) (Caller ret::K) (State M d))
     (Running (lower_call a p ty d w s) (result_stack d ret K) (State N (S (S d)))).
 Proof.
   intros * Low Get Ty Width.
@@ -145,6 +145,15 @@ Proof.
       apply (seen_resting ask_event write_event).
   - expose_source. eapply (seen_pass_peek ask_event write_event); [exact Stored|reflexivity|apply (seen_resting ask_event write_event)].
 Qed.
+
+Lemma lower_reads : forall E M d a p ty w s rows x ret K fields,
+  let N := held_sub d rows x M in
+  NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  recording E [] (Running (below_entry a p ty (successful rows x)) (Caller ret::K) (State M d))
+    (Running (lower_call a p ty d w s) (result_stack d ret K) (State N (S (S d)))).
+Proof. intros * Low Get Ty Width.
+  exact (recorded_client _ _ _ _ (lower_entries E M d a p ty w s rows x ret K fields Low Get Ty Width)). Qed.
 
 Lemma limit_lower : forall E M d a p ty w s rows x ret K H g cs,
   let N := held_sub d rows x M in

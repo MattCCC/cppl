@@ -4,4 +4,5 @@ Print Assumptions NativeUnrTableSubtractText.begin_subtract
   NativeUnrTableSubtractText.last_charge
   NativeUnrTableSubtractText.after_turns
   NativeUnrTableSubtractText.subtract_load
-  NativeUnrTableSubtractText.subtraction_exit.
+  NativeUnrTableSubtractText.subtraction_exit
+  NativeUnrTableSubtractText.subtract_read.

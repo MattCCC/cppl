@@ -120,6 +120,37 @@ Definition leaves_table p R v e U w q :=
   (leaves_entry p v e \/ (exists a f, p = field a f /\ f <> F_terms /\ addresses U p = Some q)) /\ forall site, writes_site v e w site ->
     slot site <> q \/ memory (node_store site) = store R.
 
+Lemma retained_write : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pre r v e w p q g t s, List.length pre < n ->
+  runs (initial i sigma) pre (r,v) -> writes_site v e w s ->
+  addresses (fst r) p = Some q -> table_in (store (fst r)) q g t ->
+  (slot s <> q \/ memory (node_store s) = store (fst r)) ->
+  retained p (store (fst r)) q g t (store (save (fst r) s)).
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e w p q g t s Lt Run Wrote Addr Table Other.
+  pose proof (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) as Short.
+  assert (Previous : receivers_before i sigma (List.length pre)).
+  { intros es Bound. exact (Inputs es (Nat.lt_trans _ _ _ Bound Lt)). }
+  destruct (secured_before (storage_at_launch Empty) i sigma Ready Ow Fit pre r v Previous Short Run)
+    as [Owned Guard].
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  assert (Changed : saves_except (fst r) s (slot s)).
+  { pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Text.
+    destruct (saved_from _ _ _ _ _ _ _ _ Text Wrote) as [[back Origin]|
+      (old & y & next & l & z & Armed & _ & _ & _ & Put)].
+    - exact (returned_with _ (saved_change Empty) (fun R t => unchanged_space R t (slot t))
+        _ _ _ _ _ _ Ready Ow Fit Inputs Earlier Origin Owned).
+    - rewrite Armed in Guard.
+      destruct (Guard eq_refl) as [(Got & Plain & _) Space].
+      exact (proj1 (write_owned _ _ _ _ _ Owned Small Got Plain Space Put)). }
+  destruct Other as [Different|Same].
+  - destruct (proj2 Changed _ _ Addr (not_eq_sym Different)) as (l & cs & Match & Region & Unique & Frame).
+    exact (retained_slot _ _ _ _ _ _ _ _ Match Region Unique Frame Table).
+  - cbn [space save]. rewrite Same. now apply retained_same.
+Qed.
+
 Lemma table_step_frame : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
@@ -136,7 +167,7 @@ Proof.
   assert (Previous : receivers_before i sigma (List.length pre)).
   { intros es Bound. exact (Inputs es (Nat.lt_trans _ _ _ Bound Lt)). }
   destruct (secured_before (storage_at_launch Empty) i sigma Ready Ow Fit pre r v Previous Short Run)
-    as [Owned Guard].
+    as [Owned _].
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (step_edit _ _ _ _ _ One)
     as [(E & src & l & x & ds & Copy)|
@@ -167,19 +198,8 @@ Proof.
       change ([] ++ [PField f] = NativeCxxValue.path p0 ++ middle ++ [PField F_terms]) in EqPath;
       rewrite app_assoc in EqPath;apply app_inj_tail in EqPath;destruct EqPath as [_ Bad];apply Apart;now injection Bad).
   - rewrite Eq.
-    assert (Changed : saves_except (fst r) s (slot s)).
-    { pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Text.
-      destruct (saved_from _ _ _ _ _ _ _ _ Text Wrote) as [[back Origin]|
-        (old & y & next & l & z & Armed & _ & _ & _ & Put)].
-      - exact (returned_with _ (saved_change Empty) (fun R t => unchanged_space R t (slot t))
-          _ _ _ _ _ _ Ready Ow Fit Inputs Earlier Origin Owned).
-      - rewrite Armed in Guard.
-        destruct (Guard eq_refl) as [(Got & Plain & _) Space].
-        exact (proj1 (write_owned _ _ _ _ _ Owned Small Got Plain Space Put)). }
-    destruct (Other _ Wrote) as [Different|Same].
-    + destruct (proj2 Changed _ _ Addr (not_eq_sym Different)) as (l & cs & Match & Region & Unique & Frame).
-      exact (retained_slot _ _ _ _ _ _ _ _ Match Region Unique Frame Table).
-    + cbn [space save]. rewrite Same. now apply retained_same.
+    exact (retained_write Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e w p q g t s
+      Lt Run Wrote Addr Table (Other s Wrote)).
 Qed.
 
 Definition passes_table p q x es :=

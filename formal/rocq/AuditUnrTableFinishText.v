@@ -3,4 +3,8 @@ Print Assumptions NativeUnrTableFinishText.finish_reads
   NativeUnrTableFinishText.begin_finish
   NativeUnrTableFinishText.finish_changes
   NativeUnrTableFinishText.finish_step
-  NativeUnrTableFinishText.end_finish.
+  NativeUnrTableFinishText.end_finish
+  NativeUnrTableFinishText.finish_entries
+  NativeUnrTableFinishText.finish_actions
+  NativeUnrTableFinishText.finish_prefix
+  NativeUnrTableFinishText.finish_events.

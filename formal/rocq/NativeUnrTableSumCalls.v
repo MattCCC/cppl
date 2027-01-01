@@ -238,20 +238,20 @@ Proof.
     rewrite Step in One. injection One as <-. exact (IH _ _ Tail).
 Qed.
 
-Lemma settled_reference : forall i init n,
+Lemma settled_projection : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
-  forall pre x events y suffix z dest returned q a l value b site u tau own h cmd K rs,
+  forall pre x events y suffix z dest returned q p l value b site u tau own h cmd K rs,
   let mid := at_host i tau own h cmd K in
   runs (initial i init) pre x -> runs x events y -> runs y suffix z ->
   List.length pre + List.length events <= n ->
-  snd x = (A.outside true returned q,0) -> receiver returned = at_cell a -> a < clock x ->
+  snd x = (A.outside true returned q,0) -> receiver returned = p -> outside_vector p -> root p < clock x ->
   host_walk q events mid -> effects events = [ChangeCell false l value] ->
   snd y = (A.Point (b,AtClient site mid) mid [] u,0) ->
   host_walk mid suffix dest -> calling (snd z) = Some dest ->
-  fetch (memory (src own h)) (at_cell a) = Some (map_value T_terms rs) ->
-  b = false /\ indexed_history i init n (fst (fst y)) (src own h) (at_cell a) T_terms rs.
+  fetch (memory (src own h)) p = Some (map_value T_terms rs) ->
+  b = false /\ indexed_history i init n (fst (fst y)) (src own h) p T_terms rs.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Start Run Tail Len At P Old Head Only Mid Next Call Fetch.
+  intros * Ready Ow Fit Earlier Prior. intros * Start Run Tail Len At P Kind Old Head Only Mid Next Call Fetch.
   pose proof (routed_join _ _ _ _ _ Run Tail) as Whole.
   pose proof (NativeUnrTableArguments.walks_together _ _ _ Head _ _ Next) as Steps.
   pose proof (proj1 (client_gap _ _ _ Steps _ _ _ _ At Whole)) as Quiet.
@@ -274,22 +274,45 @@ Proof.
   assert (Smaller : List.length (pre ++ (gap ++ [ChangeCell false d v])) + List.length es <= n)
     by (rewrite length_app in Len;rewrite length_app;lia).
   pose proof (routed_join _ _ _ _ _ Start ToWrite) as Begin.
-  assert (Older : a < clock w).
+  assert (Older : root p < clock w).
   { refine (Nat.lt_le_trans _ _ _ Old (routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ ToWrite _ Start _)).
     rewrite length_app in Len. lia. }
-  pose proof (live_terms _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ a _ _ _ tau own h cmd K _ 0
-    Begin Rest Smaller Place Walk Mid Older Fetch) as Frame.
-  pose proof (unchanged_gap _ _ _ Walk Free _ _ _ _ Place Rest Frame) as Clear.
+  assert (Root : exists obj, fetch (memory (src own h)) (at_cell (root p)) = Some obj).
+  { unfold fetch in Fetch.
+    destruct (lookup (root p) (memory (src own h))) as [[tag obj]|] eqn:Read;[|discriminate].
+    exists obj. exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read). }
+  destruct Root as [obj Read].
+  pose proof (live_terms _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ (root p) _ _ _ tau own h cmd K _ 0
+    Begin Rest Smaller Place Walk Mid Older Read) as Frame.
+  pose proof (unchanged_field _ _ _ p Walk ltac:(now rewrite Free) _ _ _ Place Rest Frame) as Clear.
   rewrite <- P.
   refine (paid_rows NativeUnrTableCacheTag.launched_cache _ _ _ Ready Ow Fit Earlier Prior
     (pre ++ gap) t returned rho held mem J k g j v w out after es y (src own h) T_terms rs _
     (routed_join _ _ _ _ _ Start Prefix) Step Place Rest _).
   - rewrite !length_app in Smaller. rewrite length_app. cbn [List.length] in Smaller. lia.
-  - split;[rewrite P;reflexivity|]. split.
+  - split;[rewrite P;exact Kind|]. split.
     + exists out,after,mid. rewrite P. exact (conj Place (conj Walk Clear)).
     + split.
       * exists out,after. split;[|exact Same]. exact (f_equal (fun v => snd (A.active (fst v))) Place).
       * exists false,site,u,tau,own,h,cmd,K. exact (conj eq_refl Mid).
+Qed.
+
+Lemma settled_reference : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre x events y suffix z dest returned q a l value b site u tau own h cmd K rs,
+  let mid := at_host i tau own h cmd K in
+  runs (initial i init) pre x -> runs x events y -> runs y suffix z ->
+  List.length pre + List.length events <= n ->
+  snd x = (A.outside true returned q,0) -> receiver returned = at_cell a -> a < clock x ->
+  host_walk q events mid -> effects events = [ChangeCell false l value] ->
+  snd y = (A.Point (b,AtClient site mid) mid [] u,0) ->
+  host_walk mid suffix dest -> calling (snd z) = Some dest ->
+  fetch (memory (src own h)) (at_cell a) = Some (map_value T_terms rs) ->
+  b = false /\ indexed_history i init n (fst (fst y)) (src own h) (at_cell a) T_terms rs.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Start Run Tail Len At P Old Head Only Mid Next Call Fetch.
+  exact (settled_projection _ _ _ Ready Ow Fit Earlier Prior pre x events y suffix z dest returned q
+    (at_cell a) l value b site u tau own h cmd K rs Start Run Tail Len At P I Old Head Only Mid Next Call Fetch).
 Qed.
 
 Local Abbreviation past_to i init pi d :=

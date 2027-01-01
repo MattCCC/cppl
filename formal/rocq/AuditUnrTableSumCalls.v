@@ -27,4 +27,5 @@ Print Assumptions NativeUnrTableSumCalls.term_result
   NativeUnrTableSumCalls.contradiction_until_return
   NativeUnrTableSumCalls.farkas_until_return
   NativeUnrTableSumCalls.active_sum_origin
-  NativeUnrTableSumCalls.table_with_active_sums.
+  NativeUnrTableSumCalls.table_with_active_sums
+  NativeUnrTableSumCalls.settled_projection.

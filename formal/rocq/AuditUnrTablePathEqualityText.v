@@ -3,4 +3,5 @@ Print Assumptions NativeUnrTablePathEqualityText.equality_enter
   NativeUnrTablePathEqualityText.equality_reverse
   NativeUnrTablePathEqualityText.equality_declined
   NativeUnrTablePathEqualityText.equality_throw
-  NativeUnrTablePathEqualityText.equality_exit.
+  NativeUnrTablePathEqualityText.equality_exit
+  NativeUnrTablePathEqualityText.reverse_open.

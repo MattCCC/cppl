@@ -54,6 +54,11 @@ Proof.
   exists events,final. split;[exact Walk|]. split;[exact NoneAt|]. inversion Visible. reflexivity.
 Qed.
 
+(* A completed table call returns to the client without a pending
+   source load or local return. A reader also preserves the detached tree. *)
+Definition read_transfer (r t : NativeUnrTableRouting.store) :=
+  outgoing (fst t) = outgoing (fst r) /\ snd t = (None,None).
+
 Lemma read_rows : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest tau own h K id args k M c p T rows,
@@ -68,7 +73,8 @@ Lemma read_rows : forall i init n,
     locate (fst u) y = Some s /\ body (AtSite s y) fs (AtClient returned back) /\
     snd x = (A.outside false returned back,0) /\
     fst (fst x) = save (fst u) returned /\ client_ending back /\ addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag tree /\
-    List.length rows = List.length (cells tree) /\ memory (node_store returned) = memory (space (fst u)).
+    List.length rows = List.length (cells tree) /\ read_transfer u (fst x) /\
+    memory (node_store returned) = memory (space (fst u)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End Source Read Target ReadAt.
   destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
@@ -79,8 +85,8 @@ Proof.
   destruct (member_size _ _ _ _ _ _ _ Link Read Target) as (U & rs & g & slot & tag & tree & Addr & Map & Stored & Count).
   pose proof (map_fetch _ _ _ _ _ Map) as Get. cbn [memory] in Get.
   rewrite ReadAt in Get. unfold map_value in Get. injection Get as _ _ _ <-.
-  destruct (member_until _ _ _ _ _ _ Path Call End)
-    as (s & fs & x & post & out & last & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & Time).
+  destruct (member_until_client _ _ _ _ _ _ Path Call (calling_client _ _ End))
+    as (s & fs & x & post & out & last & num & Found & Cut & Head & Tail & Text & Back & Saved & Idle & Done & Time).
   destruct (read_flags i tau own h K id args k Read) as [Off No].
   specialize (Time No). subst num. change (NativeUnrTableRangeSteps.subscript y = false) in Off. rewrite Off in Back.
   assert (Free : delivered false (AtClient out last) = false)
@@ -88,6 +94,7 @@ Proof.
   rewrite Free in Back. exists s,slot,tag,fs,x,post,out,last,tree.
   refine (conj Cut (conj Head (conj Tail (conj Found (conj Text
     (conj Back (conj Saved (conj Done (conj Addr (conj Stored (conj Count _))))))))))).
+  split;[unfold read_transfer;rewrite Saved;exact (conj eq_refl Idle)|].
   rewrite Source in View. pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (space (fst u)) as [D m] eqn:Heap.
   exact (NativeUnrTableOrigin.read_return i (fst u) tau own h K M c D m cmd s fs out last View Heap Small Link Read Found Text).

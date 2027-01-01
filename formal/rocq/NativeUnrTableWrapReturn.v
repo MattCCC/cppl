@@ -171,7 +171,7 @@ Definition constrained_product i init es z a M c f ty k J v ix w s tau own x
       (State (working (S n) (factor_memory n (-1) M) gen xs 0) (S (product_clock clock))) (Thrown err)
   | None =>
     exists R start, stored_terms R f ps /\
-      constraint_response start i init es z a b (held_sub d rs u M) rs (u + Semantics.min_int w s)
+      constraint_response True start i init es z a b (held_sub d rs u M) rs (u + Semantics.min_int w s)
         tau own (lower_entry a (at_cell f) ty d) (result_stack d k J) M R
   end.
 
@@ -207,7 +207,7 @@ Proof.
   destruct (lower_finish_rows _ _ _ _ Ready Ow Fit Earlier Prior pre M d tau own a (at_cell f) ty w s k J t R
     key val more (x * -1)%Z rho held mem cmd K End Low Width Rows Valid Safe Read) as [Done|Finish];[now left|].
   right;right. rewrite Decision,<- Eq. exists R,pre. split;[exact Donor|].
-  refine (constraint_in_run _ _ _ _ pre a _ _ _ _ _ _ tau own _ _ _ R _ Ready Ow Fit Earlier Prior End _ _ Finish).
+  refine (constraint_in_run True _ _ _ _ pre a _ _ _ _ _ _ tau own _ _ _ R _ Ready Ow Fit Earlier Prior End _ _ Finish).
   - fold d in Early. lia.
   - fold d in Early. apply arranged_fresh;[lia|]. exists stamp,H,cs. exact Lookup.
 Qed.

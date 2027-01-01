@@ -5,4 +5,6 @@ Print Assumptions NativeUnrTableFieldFrame.loan_separate
   NativeUnrTableFieldFrame.field_change
   NativeUnrTableFieldFrame.field_interval
   NativeUnrTableFieldFrame.field_change_at
-  NativeUnrTableFieldFrame.field_interval_at.
+  NativeUnrTableFieldFrame.field_interval_at
+  NativeUnrTableFieldFrame.loan_separate_from
+  NativeUnrTableFieldFrame.field_change_away.

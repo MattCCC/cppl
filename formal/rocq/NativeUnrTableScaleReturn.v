@@ -420,6 +420,7 @@ Lemma cursor_in_run : forall i init es z,
     only_reads i init prefix (prefix ++ fs) /\
     e :: rest = fs ++ post /\ runs x fs y /\ runs y post z /\
     snd y = (A.outside false out start,0) /\ client_at i start (tau,Running run K (State M c)) /\
+    read_transfer data (fst y) /\
     headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map Valid Id.
@@ -432,7 +433,7 @@ Proof.
     ltac:(destruct Id as [->| ->];reflexivity) ltac:(destruct Id as [->| ->];reflexivity)
     (map_fetch _ _ _ _ _ Base))
     as (At & s & slot & tag & fs & y & post & out & back & tree & Parts & Head & More & Found & Text &
-      Returned & Saved & _ & Addr & Stored & Count & Blocks).
+      Returned & Saved & _ & Addr & Stored & Count & Transfer & Blocks).
   pose proof (located_at (fst data) (actual i) tau own h id [arg] k K
     (table_location p) slot s ltac:(destruct Id as [->| ->];reflexivity) Addr Found) as Located.
   pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
@@ -454,7 +455,7 @@ Proof.
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Path eq_refl) as [_ Eq].
   injection Eq as Site Back. subst back.
   exists fs,y,post,out. split;[exact Safe|]. split;[exact Parts|]. split;[exact Head|]. split;[exact More|].
-  split;[exact Returned|]. split;[exact Seen|]. rewrite Saved. exact (conj eq_refl Blocks).
+  split;[exact Returned|]. split;[exact Seen|]. split;[exact Transfer|]. rewrite Saved. exact (conj eq_refl Blocks).
 Qed.
 
 Lemma table_cursor : forall i init es z,
@@ -476,6 +477,7 @@ Lemma table_cursor : forall i init es z,
     only_reads i init prefix pre /\
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     client_at i start (tau,Running run K (State M c)) /\
+    read_transfer data R /\
     headers (fst R) = headers (fst data) /\ memory (space (fst R)) = memory (space (fst data)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map Addr Stored Rows Valid Id.
@@ -496,12 +498,12 @@ Proof.
     + destruct Id as [->| ->];discriminate.
   - destruct (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e post tau own h K M c
       p g T_terms (enc_terms ps) index id k dest Cut Beg Tail End View Map Valid Id)
-      as (fs & [r node] & suffix & out & Flow & Split & Before & Keep & Call & Live & Headers & Blocks).
+      as (fs & [r node] & suffix & out & Flow & Split & Before & Keep & Call & Live & Transfer & Headers & Blocks).
     cbn [snd] in Call. subst node.
     right. exists (prefix ++ fs),r,suffix,out.
     split;[exact Flow|]. split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Before)|].
     split;[exact Keep|]. split;[exact Live|].
-    exact (conj Headers Blocks).
+    exact (conj Transfer (conj Headers Blocks)).
 Qed.
 
 Lemma terms_cursor_from : forall i init es z,
@@ -527,7 +529,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Map (loc & stamp & tree & Find & Live & Read) Valid Id.
   destruct (table_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix data site post tau own h K M c p g ps
     loc stamp tree index id k rho held mem cmd J Cut Beg Tail End At Map Find Live Read Valid Id)
-    as [Done|(before & r & after & current & Flow & Split & Before & Keep & Seen & Headers & Blocks)];[now left|].
+    as [Done|(before & r & after & current & Flow & Split & Before & Keep & Seen & _ & Headers & Blocks)];[now left|].
   right. exists before,r,after,current. split;[exact Flow|].
   split;[exact Split|]. split;[exact Before|]. split;[exact Keep|]. split;[exact Seen|].
   intros f rows (slot & tag & t & Addr & Stored & Rows).
@@ -577,9 +579,11 @@ Lemma one_advance : forall i init es z,
     headers (fst (fst y)) = headers (fst data) /\ memory (space (fst (fst y))) = memory (space (fst data)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End Source Map.
-  exact (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h F M c
+  destruct (cursor_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h F M c
     p g T [(key,val)] 0 125 (fun it => range_loop 0 it (row_iter q 1) code leave) dest
-    Cut Beg Tail End Source Map (Nat.lt_0_succ _) (or_intror eq_refl)).
+    Cut Beg Tail End Source Map (Nat.lt_0_succ _) (or_intror eq_refl))
+    as (fs & y & post & out & Flow & Parts & Head & Rem & Back & At & _ & Frame).
+  exists fs,y,post,out. exact (conj Flow (conj Parts (conj Head (conj Rem (conj Back (conj At Frame)))))).
 Qed.
 
 Lemma scale_given_frame : forall i init es z,

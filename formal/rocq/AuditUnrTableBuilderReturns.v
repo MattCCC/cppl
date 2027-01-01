@@ -153,4 +153,18 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.empty_subscript
   NativeUnrTableBuilderReturns.pay_subscript
   NativeUnrTableBuilderReturns.subtraction_in_run
-  NativeUnrTableBuilderReturns.advance_comparison.
+  NativeUnrTableBuilderReturns.advance_comparison
+  NativeUnrTableBuilderReturns.installed_in_prefix
+  NativeUnrTableBuilderReturns.reverse_opening
+  NativeUnrTableBuilderReturns.first_coefficient
+  NativeUnrTableBuilderReturns.subscript_written
+  NativeUnrTableBuilderReturns.scoped_step
+  NativeUnrTableBuilderReturns.scoped_terms
+  NativeUnrTableBuilderReturns.reading_permits
+  NativeUnrTableBuilderReturns.terms_apart
+  NativeUnrTableBuilderReturns.subtraction_moved
+  NativeUnrTableBuilderReturns.subscript_effects
+  NativeUnrTableBuilderReturns.last_increment
+  NativeUnrTableBuilderReturns.return_comparison
+  NativeUnrTableBuilderReturns.comparison_model
+  NativeUnrTableBuilderReturns.release_comparison.

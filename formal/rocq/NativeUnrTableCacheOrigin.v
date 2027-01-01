@@ -77,10 +77,10 @@ Proof.
     try (now left);rewrite moved_spares in Got by apply Safe;now left.
 Qed.
 
-Lemma builder_step : forall y t fs,
-  B.stepP y = Some (BeginCell (VObj C_Builder fs),t) ->
+Lemma begin_step : forall y t val,
+  B.stepP y = Some (BeginCell val,t) ->
   match snd (snd y) with
-  | H.PRunning c _ _ _ => exists k, c = Begin (VObj C_Builder fs) k
+  | H.PRunning c _ _ _ => exists k, c = Begin val k
   | H.PUnwound _ _ _ _ => False
   | _ => True end.
 Proof.
@@ -99,6 +99,14 @@ Proof.
         destruct r;try discriminate end.
     all: destruct (storage_failure e);discriminate.
 Qed.
+
+Lemma builder_step : forall y t fs,
+  B.stepP y = Some (BeginCell (VObj C_Builder fs),t) ->
+  match snd (snd y) with
+  | H.PRunning c _ _ _ => exists k, c = Begin (VObj C_Builder fs) k
+  | H.PUnwound _ _ _ _ => False
+  | _ => True end.
+Proof. intros y t fs Step. exact (begin_step _ _ _ Step). Qed.
 
 Local Abbreviation starting E tau K own h fs k :=
   ((E,(tau,H.PRunning (Begin (VObj C_Builder fs) k) K own h)) : B.point).

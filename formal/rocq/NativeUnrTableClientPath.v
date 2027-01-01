@@ -292,6 +292,18 @@ Proof.
   - intros. cbn [step NativeUnrMachine.unwind release memory next]. now rewrite Nat.eqb_refl.
 Qed.
 
+Lemma seen_pass_inside_load : forall E p v k K s rs z,
+  fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> NativeCxxValue.path p <> [] ->
+  following E rs (Running (k v) K s) z -> following E rs (Running (Load p k) K s) z.
+Proof.
+  intros * Read Live Inside Tail. refine (seen_crossing _ _ (Action Access) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros own Mark]. split; [exact I|].
+    cbn [NativeUnrBufferHost.strayb]. unfold NativeUnrBufferHost.whole.
+    destruct (NativeCxxValue.path p); [contradiction|apply andb_false_r].
+  - intros. cbn [step NativeUnrMachine.perform]. rewrite Read.
+    destruct v; reflexivity || discriminate Live.
+Qed.
+
 End Effects.
 
 Definition passage_in E rs x z := forall u, exists es,
@@ -693,14 +705,7 @@ Proof. exact (@seen_pass_acquire request (fun a j ns => [(a,j,ns)]) (fun _ _ _ =
 Lemma pass_inside_load : forall E p v k K s rs z,
   fetch (memory s) p = Some v -> NativeCxxLogic.proper v = true -> NativeCxxValue.path p <> [] ->
   passage_in E rs (Running (k v) K s) z -> passage_in E rs (Running (Load p k) K s) z.
-Proof.
-  intros * Read Live Inside Tail. refine (crossing _ _ (Action Access) _ _ _ _ _ Tail).
-  - split; [reflexivity|intros own Mark]. split; [exact I|].
-    cbn [NativeUnrBufferHost.strayb]. unfold NativeUnrBufferHost.whole.
-    destruct (NativeCxxValue.path p); [contradiction|apply andb_false_r].
-  - intros. cbn [step NativeUnrMachine.perform]. rewrite Read.
-    destruct v; reflexivity || discriminate Live.
-Qed.
+Proof. exact (@seen_pass_inside_load request (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma pass_drop : forall E a cl M n e K rs z,
   passage_in E rs (Unwound e K (State M n)) z ->

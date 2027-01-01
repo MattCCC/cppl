@@ -25,4 +25,21 @@ Print Assumptions NativeUnrTableConstraintRange.first_dereference
   NativeUnrTableConstraintRange.no_storage_before_table
   NativeUnrTableConstraintRange.moved_scan
   NativeUnrTableConstraintRange.constraint_rows_in_run
-  NativeUnrTableConstraintRange.constraint_finish_rows.
+  NativeUnrTableConstraintRange.constraint_finish_rows
+  NativeUnrTableConstraintRange.begin_outgoing
+  NativeUnrTableConstraintRange.client_carries
+  NativeUnrTableConstraintRange.keeps_outgoing
+  NativeUnrTableConstraintRange.no_detach
+  NativeUnrTableConstraintRange.opened_expression_consumed
+  NativeUnrTableConstraintRange.inserted_header
+  NativeUnrTableConstraintRange.header_event
+  NativeUnrTableConstraintRange.header_commit
+  NativeUnrTableConstraintRange.header_step
+  NativeUnrTableConstraintRange.header_created
+  NativeUnrTableConstraintRange.only_table_transfers
+  NativeUnrTableConstraintRange.client_handoff
+  NativeUnrTableConstraintRange.fresh_non_table
+  NativeUnrTableConstraintRange.transfer_trace
+  NativeUnrTableConstraintRange.constrain_scan_entries
+  NativeUnrTableConstraintRange.moved_scan_with
+  NativeUnrTableConstraintRange.returned_preserving.

@@ -204,16 +204,16 @@ Qed.
 (* Every operand here only reads the same heap. Evaluate the live picks
    in their chosen order and gather those reads by formal parameter. *)
 Section ObservedArguments.
-Context {D : Type} (asking : nat -> nat -> list need -> list D)
+Context {mode : path_mode} {D : Type} (asking : nat -> nat -> list need -> list D)
   (writing : bool -> place -> value -> list D).
 
 Definition observing_argument E K s u r :=
-  forall k, @NativeUnrTableClientPath.following ClientOnly D asking writing E [] (Running (act u k) K s) (Running (k r) K s).
+  forall k, @NativeUnrTableClientPath.following mode D asking writing E [] (Running (act u k) K s) (Running (k r) K s).
 
 Lemma arguments_observed_each : forall E K s rs p,
   Forall (fun x => observing_argument E K s (snd x) (NativeUnrOrder.table rs (fst x))) p ->
   forall A got (k : list (nat * rv) -> prog A) c,
-    @NativeUnrTableClientPath.following ClientOnly D asking writing E [] (Running (each p got k c) K s)
+    @NativeUnrTableClientPath.following mode D asking writing E [] (Running (each p got k c) K s)
       (Running (k (rev (NativeUnrOrder.noted rs p) ++ got) c) K s).
 Proof.
   intros * Read. induction Read as [|[i u] p Head _ IH]; intros A got k c.
@@ -227,7 +227,7 @@ Qed.
 Lemma arguments_observed : forall E K s us rs digit,
   Forall2 (observing_argument E K s) us rs ->
   forall A (k : list rv -> prog A) c,
-  @NativeUnrTableClientPath.following ClientOnly D asking writing E [] (Running (in_any_order digit us k c) K s) (Running (k rs c) K s).
+  @NativeUnrTableClientPath.following mode D asking writing E [] (Running (in_any_order digit us k c) K s) (Running (k rs c) K s).
 Proof.
   intros * Read A k c.
   set (p := NativeCxxOperands.ordered (List.length us) digit (NativeCxxOperands.indexed 0 us)).
@@ -269,13 +269,13 @@ Lemma argument_reads : forall E K s rs p,
   forall A got (k : list (nat * rv) -> prog A) c,
     passage E [] (Running (each p got k c) K s)
       (Running (k (rev (NativeUnrOrder.noted rs p) ++ got) c) K s).
-Proof. exact (arguments_observed_each (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
+Proof. exact (arguments_observed_each (mode:=ClientOnly) (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma arguments_in_order : forall E K s us rs digit,
   Forall2 (reads_argument E K s) us rs ->
   forall A (k : list rv -> prog A) c,
   passage E [] (Running (in_any_order digit us k c) K s) (Running (k rs c) K s).
-Proof. exact (arguments_observed (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
+Proof. exact (arguments_observed (mode:=ClientOnly) (fun a j ns => [(a,j,ns)]) (fun _ _ _ => [])). Qed.
 
 Lemma load_element : forall E K s p x k z,
   NativeCxxValue.path p <> [] ->

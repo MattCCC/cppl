@@ -34,10 +34,10 @@ Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
 Local Abbreviation store R := (memory (space R)).
 
 
-Lemma loan_separate : forall R s p l x t a f q,
+Lemma loan_separate_from : forall R s p l x t a f q,
   owned_heap R -> term_loan R s p -> memory (node_store s) = store R ->
   write_through s l x = Some t ->
-  addresses R (field a f) = Some q -> f <> F_terms -> slot t <> q.
+  addresses R (field a f) = Some q -> (f <> F_terms \/ root (receiver s) <> a) -> slot t <> q.
 Proof.
   intros * Own (Got & _ & _ & Home) Space Put Addr Apart Same.
   pose proof (directory_owned _ Own) as Unique.
@@ -45,9 +45,20 @@ Proof.
   rewrite <- Space in Table.
   destruct (write_nodes _ _ _ _ _ _ Put Table) as (n & _ & _ & _ & Slot).
   rewrite <- Same, Slot in Addr.
+  destruct Apart as [Apart|Away].
+  2: { apply Away. exact (same_root _ _ (slot_unique _ _ _ _ Unique Addr Got)). }
   pose proof (place_paths _ _ (slot_unique _ _ _ _ Unique Addr Got)) as Eq.
   change (NativeCxxValue.path (receiver s) = [PField f]) in Eq.
   destruct Home as [Path|Path];rewrite Path in Eq;[discriminate|apply Apart;now injection Eq].
+Qed.
+
+Lemma loan_separate : forall R s p l x t a f q,
+  owned_heap R -> term_loan R s p -> memory (node_store s) = store R ->
+  write_through s l x = Some t ->
+  addresses R (field a f) = Some q -> f <> F_terms -> slot t <> q.
+Proof.
+  intros * Own Loan Space Put Addr Apart.
+  exact (loan_separate_from _ _ _ _ _ _ _ _ _ Own Loan Space Put Addr (or_introl Apart)).
 Qed.
 
 Definition field_kept a f (v w : P.point) :=
@@ -117,12 +128,13 @@ Definition text_write i a f (v : P.point) :=
     mutates (Invoke id args k) = true /\
     writes_at (memory (src own h)) (Invoke id args k) (field a f).
 
-Theorem field_change_at : empty_at_launch ->
+Theorem field_change_away : empty_at_launch ->
   forall i sigma n, ready i -> owed i -> fit (environment i) ->
   earlier i sigma n -> receivers_before i sigma n ->
   forall pre r v e t w a f q,
   List.length pre < n -> runs (initial i sigma) pre (r,v) ->
-  stepP (r,v) = Some (e,(t,w)) -> addresses (fst r) (field a f) = Some q -> f <> F_terms ->
+  stepP (r,v) = Some (e,(t,w)) -> addresses (fst r) (field a f) = Some q ->
+  (forall s p, A.active (fst v) = (true,AtClient s p) -> f <> F_terms \/ root (receiver s) <> a) ->
   (field_kept a f v w /\ forall s, writes_site v e w s ->
     slot s <> q \/ memory (node_store s) = store (fst r)) \/
   text_write i a f v /\
@@ -139,7 +151,7 @@ Proof.
     destruct (secured_before (storage_at_launch Empty) i sigma Ready Ow Fit pre r v Prev
       (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Run) as [Owned Guard].
     rewrite On in Guard. destruct (Guard eq_refl) as [Loan Same].
-    exact (loan_separate _ _ _ _ _ _ _ _ _ Owned Loan Same Put Start Apart). }
+    exact (loan_separate_from _ _ _ _ _ _ _ _ _ Owned Loan Same Put Start (Apart old p On)). }
   assert (Unique : forall site, writes_site v e w site -> s = site).
   { destruct Write as (back & After & _). intros site (other & End & _).
     rewrite After in End. now injection End. }
@@ -180,6 +192,22 @@ Proof.
     + unfold field_kept. rewrite Text,After,Caller. cbn [snd client_memory]. rewrite Client,Keep.
       intros T rs H. exact H.
     + intros x Wrote. right. rewrite <- (Unique _ Wrote), <- Mem, Heap. exact Nodes.
+Qed.
+
+Theorem field_change_at : empty_at_launch ->
+  forall i sigma n, ready i -> owed i -> fit (environment i) ->
+  earlier i sigma n -> receivers_before i sigma n ->
+  forall pre r v e t w a f q,
+  List.length pre < n -> runs (initial i sigma) pre (r,v) ->
+  stepP (r,v) = Some (e,(t,w)) -> addresses (fst r) (field a f) = Some q -> f <> F_terms ->
+  (field_kept a f v w /\ forall s, writes_site v e w s ->
+    slot s <> q \/ memory (node_store s) = store (fst r)) \/
+  text_write i a f v /\
+   exists back, member_saved i sigma n (field a f) (fst t) w back.
+Proof.
+  intros Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e t w a f q Lt Run Step Start Apart.
+  exact (field_change_away Empty i sigma n Ready Ow Fit Earlier Inputs pre r v e t w a f q
+    Lt Run Step Start (fun _ _ _ => or_introl Apart)).
 Qed.
 
 Theorem field_change : empty_at_launch ->

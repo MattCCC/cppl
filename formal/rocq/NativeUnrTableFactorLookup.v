@@ -511,7 +511,7 @@ Proof.
     ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl eq_refl
     (map_fetch _ _ _ _ _ Map))
     as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
-        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
   assert (Flow : only_reads i init pre (pre ++ trace)).
   { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
       tau own h K 134 [RLoc (vars a)] resume _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
@@ -668,7 +668,7 @@ Proof.
     ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl Target
     (map_fetch _ _ _ _ _ Fresh))
     as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
-        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
   assert (Flow : only_reads i init pre (pre ++ trace)).
   { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
       tau own h top 124 [RLoc (at_cell clock)] k _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
@@ -852,7 +852,7 @@ Proof.
     e events z dest tau own h frames 135 [RLoc (vars a);RLoc (at_cell b)] after N c
     (vars a) T_variables (map var_row vt) Lt Beg eq_refl Rem End Mem eq_refl eq_refl Vars)
     as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
-        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & Unchanged).
+        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
   assert (Flow : only_reads i init pre (pre ++ trace)).
   { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
       tau own h frames 135 [RLoc (vars a);RLoc (at_cell b)] after _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }

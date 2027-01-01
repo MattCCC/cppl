@@ -7,4 +7,9 @@ Print Assumptions NativeUnrTableBuildConstrain.constrain_reads
   NativeUnrTableBuildConstrain.constrain_error
   NativeUnrTableBuildConstrain.constrain_close
   NativeUnrTableBuildConstrain.constrain_invoked_integer
-  NativeUnrTableBuildConstrain.constrain_invoked.
+  NativeUnrTableBuildConstrain.constrain_invoked
+  NativeUnrTableBuildConstrain.constrain_entries
+  NativeUnrTableBuildConstrain.constraint_price
+  NativeUnrTableBuildConstrain.insert_events
+  NativeUnrTableBuildConstrain.push_events
+  NativeUnrTableBuildConstrain.constrain_paths.

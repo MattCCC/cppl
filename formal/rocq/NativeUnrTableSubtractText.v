@@ -74,6 +74,25 @@ Definition copy_refusal E n rs k :=
   if owns_storage (enc_expression rs k) then serve E n 0 (copy_needs (enc_expression rs k)) else None.
 Definition copy_questions (n : nat) rs k :=
   if owns_storage (enc_expression rs k) then [(n,0,copy_needs (enc_expression rs k))] else [].
+Lemma subtract_read : forall E M n p q lhs rhs x y ret K,
+  let entry := Invoke 462 [RLoc p;RLoc q] ret in let v := enc_expression lhs x in
+  fetch M p = Some v -> fetch M q = Some (enc_expression rhs y) ->
+  exists k take,
+    direct_recording E [] (Running entry K (State M n)) (Running (Load p k) (Caller ret :: K) (State M n)) /\
+    k v = (if owns_storage v then Acquire (copy_needs v) (Begin v take)
+           else Begin v take) /\
+    forall c, take (at_cell c) = terms_range c p q (range_ret c p q).
+Proof.
+  intros * Left Right. unfold entry. do 2 eexists. split.
+  - nested_call.
+    expose_source. eapply (seen_pass_peek ask_event write_event); [exact Left|reflexivity|].
+    expose_source. eapply (seen_pass_peek ask_event write_event); [exact Right|reflexivity|].
+    expose_source. apply (seen_resting ask_event write_event).
+  - split;[|intro c].
+    + unfold v. unfold copy at 1. rewrite expression_copies. destruct (owns_storage (enc_expression lhs x)); reflexivity.
+    + reflexivity.
+Qed.
+
 Lemma subtract_load : forall E M n p q lhs rhs x y ret K,
   let entry := Invoke 462 [RLoc p;RLoc q] ret in let v := enc_expression lhs x in
   fetch M p = Some v -> fetch M q = Some (enc_expression rhs y) ->
@@ -83,14 +102,9 @@ Lemma subtract_load : forall E M n p q lhs rhs x y ret K,
            else Begin v take) /\
     forall c, take (at_cell c) = terms_range c p q (range_ret c p q).
 Proof.
-  intros * Left Right. unfold entry. do 2 eexists. split.
-  - nested_call.
-    expose_source. eapply pass_peek; [exact Left|reflexivity|].
-    expose_source. eapply pass_peek; [exact Right|reflexivity|].
-    expose_source. apply resting.
-  - split;[|intro c].
-    + unfold v. unfold copy at 1. rewrite expression_copies. destruct (owns_storage (enc_expression lhs x)); reflexivity.
-    + reflexivity.
+  intros * Left Right.
+  destruct (subtract_read E M n p q lhs rhs x y ret K Left Right) as (k & take & Start & Loaded & Ready).
+  exists k,take. split;[exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Start))|now split].
 Qed.
 
 Lemma begin_subtract : forall E M n p q lhs rhs x y ret K,

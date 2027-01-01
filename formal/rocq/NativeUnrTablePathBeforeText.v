@@ -64,6 +64,24 @@ Definition before_after a p q n r :=
       (fun c => then_ (done c) (done CNext)
          (fun u => NativeUnrSource.returned division_kind u (fun x => Leave (Return x))))).
 
+Lemma before_open : forall E M n a p q lhs rhs x y arg kind m ret K,
+  let N := factor_memory n m M in let F := result_stack n ret K in
+  fetch M p = Some (enc_expression lhs x) -> fetch M q = Some (enc_expression rhs y) ->
+  NativeCxxLogic.gives M arg (VInt kind m) -> fits_wide m ->
+  direct_recording E [] (Running (Invoke 456 [RLoc (at_cell a);RLoc p;RLoc q;arg] ret) K (State M n))
+    (Running (Invoke 462 [RLoc p; RLoc q] (before_after a p q n)) F (State N (S n))).
+Proof.
+  intros * Left Right Arg Wide.
+  refine (seen_passage_join ask_event write_event E [] _ (Running (Begin (V_wide m) _) _ (State M n)) _ _ _ _).
+  - destruct arg as [v|loc|loc]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
+    all: nested_call; expose_source; eapply (seen_pass_peek ask_event write_event); [exact Left|reflexivity|]; expose_source.
+    all: eapply (seen_pass_peek ask_event write_event); [exact Right|reflexivity|]; expose_source.
+    2: eapply (seen_pass_load ask_event write_event); [exact Arg|reflexivity|reflexivity|expose_source].
+    all: rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind m) Wide));
+      apply (seen_resting ask_event write_event).
+  - apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_resting ask_event write_event).
+Qed.
+
 Lemma before_start : forall E M n a p q lhs rhs x y arg kind m ret K,
   let N := factor_memory n m M in let F := result_stack n ret K in
   fetch M p = Some (enc_expression lhs x) -> fetch M q = Some (enc_expression rhs y) ->
@@ -72,14 +90,8 @@ Lemma before_start : forall E M n a p q lhs rhs x y arg kind m ret K,
     (Running (Invoke 462 [RLoc p; RLoc q] (before_after a p q n)) F (State N (S n))).
 Proof.
   intros * Left Right Arg Wide.
-  refine (passage_join E [] _ (Running (Begin (V_wide m) _) _ (State M n)) _ _ _ _).
-  - destruct arg as [v|loc|loc]; cbn [NativeCxxLogic.gives] in Arg; [subst v | | contradiction].
-    all: nested_call; expose_source; eapply pass_peek; [exact Left|reflexivity|]; expose_source.
-    all: eapply pass_peek; [exact Right|reflexivity|]; expose_source.
-    2: eapply pass_load; [exact Arg|reflexivity|reflexivity|expose_source].
-    all: rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind m) Wide));
-      apply resting.
-  - apply pass_begin. expose_source. apply resting.
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _
+    (before_open E M n a p q lhs rhs x y arg kind m ret K Left Right Arg Wide))).
 Qed.
 
 Definition before_end r :=
@@ -89,10 +101,10 @@ Definition before_end r :=
 Definition before_last a d m :=
   Invoke 459 (argument_code a (difference_at d) (RVal (V_wide m))) before_end.
 
-Lemma before_reads : forall E M n a p q m d rs z ret K g H cs,
+Lemma before_entries : forall E M n a p q m d rs z ret K g H cs,
   let N := factor_memory n m M in let L := held_sub d rs z N in
   a < n -> n < d -> fits_wide m -> lookup a M = Some (Cell g (around H cs)) ->
-  recording E [] (Running (before_after a p q n (successful rs z)) (result_stack n ret K) (State N d))
+  direct_recording E [] (Running (before_after a p q n (successful rs z)) (result_stack n ret K) (State N d))
     (Running (before_last a d m) (linear_stack d n ret K) (State L (S (S d)))).
 Proof.
   intros * Early Past Fit Get.
@@ -118,6 +130,14 @@ Proof.
       apply (seen_resting ask_event write_event).
   - expose_source. eapply (seen_pass_peek ask_event write_event); [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Stored)|reflexivity|apply (seen_resting ask_event write_event)].
 Qed.
+
+Lemma before_reads : forall E M n a p q m d rs z ret K g H cs,
+  let N := factor_memory n m M in let L := held_sub d rs z N in
+  a < n -> n < d -> fits_wide m -> lookup a M = Some (Cell g (around H cs)) ->
+  recording E [] (Running (before_after a p q n (successful rs z)) (result_stack n ret K) (State N d))
+    (Running (before_last a d m) (linear_stack d n ret K) (State L (S (S d)))).
+Proof. intros * Early Past Fit Get.
+  exact (recorded_client _ _ _ _ (before_entries E M n a p q m d rs z ret K g H cs Early Past Fit Get)). Qed.
 
 Lemma before_use : forall E M n a p q m d rs z ret K g H cs,
   let N := factor_memory n m M in let L := held_sub d rs z N in
@@ -155,6 +175,25 @@ Proof.
     expose_source. step_control. apply resting.
 Qed.
 
+Lemma before_depart : forall E M n d m rs z ret K c result a g H cs rows k N,
+  let L T := held_sub d rs z (factor_memory n m T) in
+  a < n -> n < d -> constraint_recorded a (L M) g H cs rows k N result ->
+  exists Q, constraint_recorded a M g H cs rows k Q result /\
+    (match result with Normal _ => direct_recording E [] | Thrown _ => passage E [] end) (ends before_end (linear_stack d n ret K) (State N c) result)
+      (ends ret K (State Q c) result).
+Proof.
+  intros * Early Past Effect. destruct result as [out|e].
+  - destruct Effect as [(-> & Wide & Size & ->)|[-> ->]].
+    + eexists. split; [left; exact (conj eq_refl (conj Wide (conj Size eq_refl)))|].
+      unfold L,held_sub,factor_memory. rewrite !NativeCxxFrames.update_cons by lia.
+      cbn [ends]. expose_source. apply (seen_pass_leave ask_event write_event). expose_source. apply (seen_pass_leave ask_event write_event).
+      expose_source. step_control. apply (seen_resting ask_event write_event).
+    + exists M. split; [right;now split|]. cbn [ends]. expose_source.
+      apply (seen_pass_leave ask_event write_event). expose_source. apply (seen_pass_leave ask_event write_event). expose_source. step_control. apply (seen_resting ask_event write_event).
+  - change (N = L M) in Effect. subst N.
+    exists M. split; [reflexivity|]. apply linear_rethrow.
+Qed.
+
 Lemma before_leave : forall E M n d m rs z ret K c result a g H cs rows k N,
   let L T := held_sub d rs z (factor_memory n m T) in
   a < n -> n < d -> constraint_recorded a (L M) g H cs rows k N result ->
@@ -162,14 +201,8 @@ Lemma before_leave : forall E M n d m rs z ret K c result a g H cs rows k N,
     passage E [] (ends before_end (linear_stack d n ret K) (State N c) result)
       (ends ret K (State Q c) result).
 Proof.
-  intros * Early Past Effect. destruct result as [out|e].
-  - destruct Effect as [(-> & Wide & Size & ->)|[-> ->]].
-    + eexists. split; [left; exact (conj eq_refl (conj Wide (conj Size eq_refl)))|].
-      unfold L,held_sub,factor_memory. rewrite !NativeCxxFrames.update_cons by lia.
-      cbn [ends]. expose_source. apply pass_leave. expose_source. apply pass_leave.
-      expose_source. step_control. apply resting.
-    + exists M. split; [right;now split|]. cbn [ends]. expose_source.
-      apply pass_leave. expose_source. apply pass_leave. expose_source. step_control. apply resting.
-  - change (N = L M) in Effect. subst N.
-    exists M. split; [reflexivity|]. apply linear_rethrow.
+  intros * Early Past Effect.
+  destruct (before_depart E M n d m rs z ret K c result a g H cs rows k N Early Past Effect) as (Q & Shape & Leave).
+  exists Q. split;[exact Shape|]. destruct result;[|exact Leave].
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Leave)).
 Qed.

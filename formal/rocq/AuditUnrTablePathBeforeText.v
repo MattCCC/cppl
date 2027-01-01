@@ -3,4 +3,7 @@ Print Assumptions NativeUnrTablePathBeforeText.before_start
   NativeUnrTablePathBeforeText.before_use
   NativeUnrTablePathBeforeText.before_error
   NativeUnrTablePathBeforeText.before_leave
-  NativeUnrTablePathBeforeText.before_reads.
+  NativeUnrTablePathBeforeText.before_reads
+  NativeUnrTablePathBeforeText.before_open
+  NativeUnrTablePathBeforeText.before_entries
+  NativeUnrTablePathBeforeText.before_depart.
