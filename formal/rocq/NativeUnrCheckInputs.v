@@ -139,7 +139,7 @@ Qed.
 
 From CppL Require NativeUnrTableSorted NativeUnrTablePickedHost NativeUnrTableBuildSystemCall
   NativeUnrTablePicks NativeUnrTableSearch NativeUnrTableAlive NativeUnrDefinitionLoads
-  NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery NativeUnrCheckCache
+  NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery NativeUnrCheckCache NativeUnrCheckSlots
   NativeUnrTableBuildSystemExit NativeUnrTableBufferFrame.
 From CppL Require Import NativeUnrAdaptive NativeUnrTableLoan NativeUnrBufferHost NativeUnrKernelMembers NativeUnrTableLogic.
 Local Abbreviation actual i := (allocator (environment i)).
@@ -969,7 +969,8 @@ Qed.
 Definition settled_load i init es z :=
   pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z /\
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
-  NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z.
+  NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z /\
+  NativeUnrCheckSlots.allocated i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -1013,5 +1014,9 @@ Proof.
             Cut Before After Class).
         -- split.
            ++ exact (copy_after_caller ctx im init es R b site u tau q f K own h Ready Ow Earlier Request).
-           ++ exact (copy_after_builder ctx im init es R b site u tau q f K own h Ready Ow Fit Earlier Request Pending).
+           ++ split.
+              ** exact (copy_after_builder ctx im init es R b site u tau q f K own h
+                   Ready Ow Fit Earlier Request Pending).
+              ** exact (NativeUnrCheckSlots.charged_slot i init es R b site u tau q f K own h
+                   Ready I Ow Fit Earlier Run Request).
 Qed.
