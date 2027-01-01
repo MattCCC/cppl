@@ -61,6 +61,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.division_operand_in_run
   NativeUnrTableBuilderReturns.failed_after_insert
   NativeUnrTableBuilderReturns.restored_level
+  NativeUnrTableBuilderReturns.restored_insert
   NativeUnrTableBuilderReturns.finish_insert_after
   NativeUnrTableBuilderReturns.release_insert_after
   NativeUnrTableBuilderReturns.release_insert
@@ -131,9 +132,15 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.sign_response_in_run
   NativeUnrTableBuilderReturns.signed_above_in_run
   NativeUnrTableBuilderReturns.after_remainder_in_run
+  NativeUnrTableBuilderReturns.identity_frame
+  NativeUnrTableBuilderReturns.remainder_closed
+  NativeUnrTableBuilderReturns.identity_closed
+  NativeUnrTableBuilderReturns.written_literal_in_run
   NativeUnrTableBuilderReturns.identity_decision_in_run
   NativeUnrTableBuilderReturns.identity_read_in_run
   NativeUnrTableBuilderReturns.identity_in_run
+  NativeUnrTableBuilderReturns.return_inserted
+  NativeUnrTableBuilderReturns.constraint_fields
   NativeUnrTableBuilderReturns.recursive_dividend_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
   NativeUnrTableBuilderReturns.polynomial_dispatch
