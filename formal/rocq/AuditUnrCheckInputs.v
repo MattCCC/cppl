@@ -119,7 +119,14 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.opening_state
   NativeUnrCheckSlots.nested_header
   NativeUnrCheckSlots.installed_payload
+  NativeUnrCheckSlots.nested_loan
+  NativeUnrCheckSlots.nested_step
   NativeUnrCheckSlots.payload_path
+  NativeUnrCheckSlots.vacated_source
+  NativeUnrCheckSlots.moved_source
+  NativeUnrCheckSlots.begin_retained
+  NativeUnrCheckSlots.release_step
+  NativeUnrCheckSlots.prior_release
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs

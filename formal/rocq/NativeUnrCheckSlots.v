@@ -324,10 +324,100 @@ Proof.
     + destruct depth;discriminate Bad.
 Qed.
 
+From CppL Require Import NativeUnrTableWriteFrame NativeUnrTableFieldFrame
+  NativeUnrTableRegionUpdate NativeUnrTableReclamation NativeUnrTableCacheTag NativeUnrTableLoanGuard.
+From CppL Require NativeUnrTableDonors.
+
+Lemma nested_loan : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r v e w old p out q a depth, List.length pre < n ->
+  runs (initial i init) pre (r,v) ->
+  A.active (fst v) = (true,AtClient old p) -> writes_site v e w out ->
+  addresses (fst r) (terms_at (S depth) a) = Some q ->
+  slot out <> q /\ saves_except (fst r) out (slot out).
+Proof.
+  intros * Ready Ow Fit Earlier Inputs. intros * Lt Run On (back & After & How) Addr.
+  rewrite On in How. destruct How as (l & val & _ & _ & _ & Put).
+  assert (Prev : receivers_before i init (List.length pre)).
+  { intros es Bound. exact (Inputs es (Nat.lt_trans _ _ _ Bound Lt)). }
+  destruct (secured_before (storage_at_launch launched_cache) i init Ready Ow Fit pre r v Prev
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Run) as [Owned Guard].
+  rewrite On in Guard. destruct (Guard eq_refl) as [(Got & Plain & _ & Term) Space].
+  split.
+  - intro Same. destruct (receiver_table _ _ _ (directory_owned _ Owned) Got) as (g & tree & Header).
+    rewrite <- Space in Header.
+    destruct (write_nodes _ _ _ _ _ _ Put Header) as (z & InTree & _ & _ & Eq).
+    rewrite <- Same,Eq in Addr.
+    pose proof (slot_unique _ _ _ _ (directory_owned _ Owned) Addr Got) as Match.
+    pose proof (NativeUnrTableDonors.place_paths _ _ Match) as Nested.
+    unfold term_place in Term. rewrite Nested in Term. destruct Term;discriminate.
+  - exact (proj1 (write_owned _ _ _ _ _ Owned (proj2 (numbered_run _ _ _ _ _ Run)) Got Plain Space Put)).
+Qed.
+
+Definition nested_table depth a q g t R :=
+  addresses R (terms_at (S depth) a) = Some q /\ table_in (memory (space R)) q g t.
+
+Lemma nested_step : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r v e t w depth a q tag tree,
+  List.length pre < n -> runs (initial i init) pre (r,v) ->
+  stepP (r,v) = Some (e,(t,w)) ->
+  (leaves_entry (terms_at (S depth) a) v e \/
+    exists b site E tau m x, A.active (fst v) = (b,AtClient site (E,(tau,H.PInside m x)))) ->
+  nested_table depth a q tag tree (fst r) -> nested_table depth a q tag tree (fst t).
+Proof.
+  intros * Ready Ow Fit Earlier Inputs. intros * Lt Run Step Idle [Start Table].
+  destruct Idle as [Idle|(b & s & E & tau & m & x & On)].
+  2: { destruct (inside_edit _ _ _ _ _ _ _ _ _ _ _ Step On) as [Eq|[-> (out & Wrote & Eq)]];
+         rewrite Eq;split;try exact Start;try exact Table.
+       destruct (nested_loan _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ Lt Run On Wrote Start)
+         as [Apart Safe].
+       exact (saved_table _ _ _ _ _ _ _ Safe Start (not_eq_sym Apart) Table). }
+  assert (Kept : (forall site, writes_site v e w site ->
+      slot site <> q \/ memory (node_store site) = memory (space (fst r))) ->
+      nested_table depth a q tag tree (fst t)).
+  { intro Other. destruct (table_step_frame launched_cache _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _
+      Lt Run Step Start Table (conj (or_introl Idle) Other)) as [Addr [Safe _]].
+    exact (conj Addr Safe). }
+  apply Kept. intros out Write.
+  destruct (client_or_member _ _ _ _ _ Step) as [[_ [_ Client]]|(s & Wrote & Save & b & E & wait & ctx & st & Text)].
+  { left. destruct (Client out Write) as (old & p & On).
+    exact (proj1 (nested_loan _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ _ _ _ _ _ _ _ Lt Run On Write Start)). }
+  destruct (Nat.eq_dec (slot out) q) as [Slot|Apart];[|now left].
+  pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Lt) Run) as Source.
+  destruct Write as (back & After & How).
+  unfold in_text in Source. rewrite Text in Source,How.
+  assert (Receive : exists final, table_step E ctx st = Some (e,final) /\
+         receive E wait final = Some (out,back)) by (destruct b;exact How).
+  destruct Receive as (final & One & Back).
+  destruct Source as (prefix & u & node & site & events & Short & Head & Mem & Call & Found & Course).
+  destruct (prior_call (storage_at_launch launched_cache) _ _ _ Ready Ow Fit Earlier Inputs _ _ _ _ Short Head Call)
+    as (pi & tau & own & h & K & id & args & k & Caller & Past & Base & Owned & Link).
+  rewrite Caller in Call,Found,Course,Base. rewrite <- Mem in Start,Found |- *.
+  destruct (mutates (Invoke id args k)) eqn:Mut.
+  - destruct (write_at_generation i (fst u) tau own h K _ _ _ _ site events E wait ctx st final out back
+      Base Link Mut Found Course Back) as (p & Addr & Obj & _).
+    rewrite Slot in Addr. pose proof (slot_unique _ _ _ _ (directory_owned _ Owned) Start Addr) as Same.
+    pose proof (NativeUnrTableDonors.place_paths _ _ Same) as Nested.
+    destruct Obj as [_ Direct]. rewrite Nested in Direct.
+    inversion Direct as [|? ? [f Impossible] _]. discriminate.
+  - right. assert (End : segment_step (AtText E wait ctx st) = Some (e,AtClient out back)).
+    { cbn [segment_step]. rewrite One. unfold deliver. now rewrite Back. }
+    pose proof (include_return _ _ _ _ _ Course End) as Path.
+    pose proof (proj2 (numbered_run _ _ _ _ _ Head)) as Small.
+    destruct (src own h) as [M c] eqn:Client. destruct (space (fst u)) as [D m] eqn:Heap.
+    exact (proj1 (read_return_memory _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Heap Small Link Mut Found Path)).
+Qed.
+
+Definition nested_retained depth a T U :=
+  forall k, depth = S k -> forall q g t, nested_table k a q g t T ->
+    nested_table k a q g t U.
+
 Definition carries_depth a depth v R T U :=
   outside_at depth v = false /\ installation depth a v R T /\
   addresses U (terms_at depth a) = addresses T (terms_at depth a) /\
-  (empty_terms_at depth T a -> empty_terms_at depth U a).
+  (empty_terms_at depth T a -> empty_terms_at depth U a) /\
+  nested_retained depth a T U.
 
 Lemma payload_path : forall i init es z a depth v pre R y T w post,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -381,8 +471,143 @@ Proof.
       injection Eq as <-. rewrite Phys. exact (installed_payload _ _ _ _ Bad Empty Owned
         (proj2 (numbered_run _ _ _ _ _ Prefix))).
     + split;[exact (Hold eq_refl)|].
-      exact (proj2 (proj2 (leaf_path depth _ _ _ Ready Ow Fit Earlier Prior _ _ _ Run
-        _ _ _ _ Through Len Next After Old End))).
+      split.
+      * exact (proj2 (proj2 (leaf_path depth _ _ _ Ready Ow Fit Earlier Prior _ _ _ Run
+          _ _ _ _ Through Len Next After Old End))).
+      * intros k Eq q g tree First. subst depth.
+        destruct (expression_interval (S k) _ _ _ Ready Ow Earlier _ _ _ Run _ _ _ a 0
+          (fun x => nested_table k a q g tree (fst (fst x)))
+          Through Len Next After Old End)
+          as (_ & st' & generation & entry & Begin & Found & Limit & Save).
+        -- intros front r node e t tail last s value L Len' Start Tick Observed Saved Lookup Idle.
+           exact (nested_step _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ Len'
+             Start Tick Idle).
+        -- assert (Zero : generation = 0) by lia.
+           exact (proj2 (Save Zero) First).
+Qed.
+
+From CppL Require Import NativeUnrTableStored.
+From CppL Require NativeKernelOrderedTableCopy.
+
+Definition released R p tree :=
+  exists q tag, addresses R (NativeCxxValue.member p F_terms) = Some q /\
+    table_in (memory (space R)) q tag tree.
+
+Lemma vacated_source : forall R p tree,
+  owned_heap R -> outgoing (vacate R (NativeCxxValue.member p F_terms)) = Some tree ->
+  outgoing R = Some tree \/ released R p tree.
+Proof.
+  intros * Owned Out. unfold vacate in Out.
+  destruct (addresses _ _) as [q|] eqn:Addr;[|now left].
+  destruct (receiver_table _ _ _ (directory_owned _ Owned) Addr) as (g & old & Held).
+  rewrite (read_table_exact _ _ _ _ Held) in Out. injection Out as ->.
+  right. exists q,g. exact (conj Addr Held).
+Qed.
+
+Lemma moved_source : forall val R p tree, owned_heap R -> outgoing (moved R p val) = Some tree ->
+  outgoing R = Some tree \/ exists l, released R l tree /\
+    (forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms)).
+Proof.
+  fix IH 1. intros val R p tree Owned Out. destruct val;try solve [left;exact Out].
+  - destruct o as [body|];[exact (IH body _ _ _ Owned Out)|now left].
+  - destruct good;[exact (IH val _ _ _ Owned Out)|now left].
+  - destruct (vacated_source _ _ _ Owned Out) as [Before|Taken];[now left|right].
+    exists p. now split.
+Qed.
+
+Lemma begin_retained : forall R a v tree,
+  outgoing (begin_cell R a v) = Some tree -> outgoing R = Some tree.
+Proof.
+  intros * After. unfold begin_cell in After.
+  destruct (expression _ _) as [[p clear]|].
+  - unfold take_tree in After. destruct (outgoing R) eqn:Eq;[discriminate|].
+    destruct clear;change (outgoing R = Some tree) in After;congruence.
+  - destruct v;try exact After.
+    + destruct (Pos.eqb _ C_Builder);exact After.
+    + destruct rows;exact After.
+Qed.
+
+Definition released_by (r : NativeUnrTableRouting.store) (v : P.point) e
+    (t : NativeUnrTableRouting.store) tree :=
+  (exists E src p x ds h l old rs z, copying r v = Some (E,src,p,x,ds) /\
+    source_spot (fst r) src p x = Some (h,l) /\ spot_fetch h l = Some (expression_at old z) /\
+    holds_terms (memory (space (fst r))) old rs /\
+    NativeKernelOrderedTableCopy.copy_of old tree /\ received_terms (fst t) tree rs) \/
+  (exists l, released (fst r) l tree /\
+    ((exists site back, snd (snd r) = Some l /\ snd (A.active (fst v)) = AtClient site back /\
+       e = EndCell (root l) /\ fst t = end_cell (moved (fst r) l VMoved) (root l)) \/
+     (exists b site back p val, A.active (fst v) = (b,AtClient site back) /\
+       e = ChangeCell false p val /\ fst t = moved (fst r) p val /\
+       forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms)))).
+
+Lemma release_step : forall r v e t w tree, owned_heap (fst r) ->
+  stepP (r,v) = Some (e,(t,w)) -> outgoing (fst t) = Some tree ->
+  outgoing (fst r) = Some tree \/ released_by r v e t tree.
+Proof.
+  intros * Owned Step Out.
+  destruct (step_edit _ _ _ _ _ Step)
+    as [(E & src' & p & x & ds & Copy)|[(l & site & back & Mark & Active & Eq & End)|
+      [Same|[(b & site & back & Active & Effect)|(out & _ & Save)]]]].
+  - right. left. destruct (carried_header _ _ _ _ _ _ _ _ _ _ _ Copy Step Out) as (h & l & old & rs & z & Given).
+    exists E,src',p,x,ds,h,l,old,rs,z. exact (conj Copy Given).
+  - rewrite End in Out. destruct (vacated_source _ l _ Owned Out) as [Before|Taken];[now left|right].
+    right. exists l. split;[exact Taken|left]. exists site,back. now repeat split.
+  - left. now rewrite <- Same.
+  - assert (Client : forall R y e tree, owned_heap R -> outgoing (client_event R y e) = Some tree ->
+      outgoing R = Some tree \/ exists p val l, e = ChangeCell false p val /\
+      client_event R y e = moved R p val /\ released R l tree /\
+      forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms)).
+    { intros R [E [tau raw]] ev item Own Result. unfold client_event in *. cbn [snd] in *.
+      destruct raw;try solve [left;exact Result];destruct ev;try solve [left;exact Result];
+        try solve [left;exact (begin_retained _ _ _ _ Result)];destruct b0;try solve [left;exact Result];
+        destruct (moved_source _ _ _ _ Own Result) as [Before|(l & Released & Place)];try solve [now left];
+        right;do 3 eexists;exact (conj eq_refl (conj eq_refl (conj Released Place))). }
+    rewrite Effect in Out. destruct (Client _ _ _ _ Owned Out) as [Before|(p & val & l & Event & Eq & Old & Move)];
+      [now left|right].
+    right. exists l. split;[exact Old|right]. exists b,site,back,p,val. rewrite Effect. now repeat split.
+  - rewrite Save in Out. now left.
+Qed.
+
+Definition retained_until tree x es :=
+  forall pre y post, es = pre ++ post -> runs x pre y -> outgoing (fst (fst y)) = Some tree.
+
+Definition release_history i init es z tree :=
+  exists pre r v e t w post, es = pre ++ e :: post /\
+    runs (initial i init) pre (r,v) /\ stepP (r,v) = Some (e,(t,w)) /\
+    runs (t,w) post z /\ released_by r v e t tree /\ retained_until tree (t,w) post.
+
+Theorem prior_release : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall es z tree, List.length es <= n -> runs (initial i init) es z ->
+  outgoing (fst (fst z)) = Some tree -> release_history i init es z tree.
+Proof.
+  intros * Ready Ow Fit Earlier Prior es z tree Len Run Out.
+  assert (Go : forall x fs y, runs x fs y -> forall pre,
+      runs (initial i init) pre x -> List.length pre + List.length fs <= n ->
+      outgoing (fst (fst y)) = Some tree ->
+      retained_until tree x fs \/ release_history i init (pre ++ fs) y tree).
+  { intros * Path. induction Path as [x|[r v] e [t w] fs y One Rest IH];
+      intros pre Before Size Last.
+    - left. intros [|j front] q tail Split Steps;[|discriminate].
+      inversion Steps;subst. exact Last.
+    - cbn [List.length] in Size.
+      destruct (IH _ (one_more _ _ _ _ _ Before One) ltac:(rewrite length_app;cbn [List.length];lia) Last)
+        as [Hold|Done].
+      2: { right. rewrite <- app_assoc in Done. exact Done. }
+      assert (Previous : receivers_before i init (List.length pre)).
+      { intros earlier' Lt. exact (Prior earlier' ltac:(lia)). }
+      destruct (secured_before (storage_at_launch launched_cache) i init Ready Ow Fit pre r v Previous
+        (prior_dispatch _ _ _ (List.length pre) Earlier ltac:(lia)) Before) as [Owner _].
+      pose proof (Hold [] (t,w) fs eq_refl (Stay _ _ _ _)) as Now.
+      destruct (release_step _ _ _ _ _ _ Owner One Now) as [Old|Source].
+      + left. intros [|j front] q tail Split Steps.
+        * inversion Steps;subst. exact Old.
+        * injection Split as <- Split. inversion Steps as [|? ? mid ? ? Step Rest'];subst.
+          rewrite One in Step. injection Step as <-. exact (Hold front q tail eq_refl Rest').
+      + right. exists pre,r,v,e,t,w,fs. exact (conj eq_refl (conj Before
+          (conj One (conj Rest (conj Source Hold))))). }
+  destruct (Go _ _ _ Run [] (Stay _ _ _ _) Len Out) as [Bad|Done];[|exact Done].
+  specialize (Bad [] (initial i init) es eq_refl (Stay _ _ _ _)). discriminate.
 Qed.
 
 Definition routed_headers i init es (z : point) :=
@@ -393,6 +618,7 @@ Definition routed_headers i init es (z : point) :=
       exists prefix r v val t w post, es = prefix ++ BeginCell val :: post /\
         runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (BeginCell val,(t,w)) /\
         runs (t,w) post z /\ opens_slot (root q) r v (BeginCell val) t /\
+        (forall tree, outgoing (fst r) = Some tree -> release_history i init prefix (r,v) tree) /\
         forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
           outside_at depth body = false ->
           carries_depth (root q) depth val (fst r) (fst t) (fst (fst z))).
@@ -412,10 +638,13 @@ Proof.
   pose proof Open as (flag & name & E & picks & payload & k & J & owner & M & _ & _ & -> & _).
   exists prefix,r,node,payload,t,w,post.
   refine (conj Cut (conj Start (conj Step (conj End (conj Open _))))).
-  intros body depth Get Bad.
-  refine (payload_path i init es _ _ depth _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior
-    Cut Start Step End Open _).
-  intros last Observed. rewrite (running_source _ _ _ _ _ _ _ (proj1 Observed)).
-  split;[|do 2 eexists;exact (conj eq_refl (conj Get Bad))].
-  intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))).
+  split.
+  - intros tree Out. exact (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree
+      ltac:(rewrite Cut,length_app;lia) Start Out).
+  - intros body depth Get Bad.
+    refine (payload_path i init es _ _ depth _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior
+      Cut Start Step End Open _).
+    intros last Observed. rewrite (running_source _ _ _ _ _ _ _ (proj1 Observed)).
+    split;[|do 2 eexists;exact (conj eq_refl (conj Get Bad))].
+    intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))).
 Qed.
