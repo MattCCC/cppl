@@ -187,6 +187,65 @@ Local Ltac negative_wide z Wide :=
   cbv beta iota;
   rewrite (NativeCxxInteger.represent_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind (-z)) Wide)).
 
+Definition below_return a p q n f r :=
+  let env := ("largest",LObj (RInt (KI 128)) (at_cell f))::bound_env a p q n in
+  match bound_tail with
+  | SSeq _ (SSeq (SIf _ (SDecl _ x init) cond yes no) rest) =>
+    let t := declared_type kernel_names kernel_global kernel_tables division_scope (NativeUnrSource.declared env)
+      RAny init in
+    NativeUnrLibrary.into kernel_layout RAny r (fun v =>
+      then_ (NativeUnrSource.with_object kernel_tables kernel_marks None RAny v
+          (fun b => NativeUnrSource.test kernel_names kernel_global kernel_layout kernel_tables
+             kernel_marks division_scope ((x,LObj t b)::env) cond (fun links test =>
+              if test then run_statement division_kind None links yes (fun _ => done CNext)
+                      else run_statement division_kind None links no (fun _ => done CNext))))
+        (run_statement division_kind None env rest (fun _ => done CNext))
+        (fun c => Leave (bound_control c)))
+  | _ => Return (RVal VUnit)
+  end.
+
+Lemma adjust_entry : forall E M n a p q z s f ret K g H cs,
+  lookup a M = Some (Cell g (around H cs)) ->
+  a < n -> S (S n) < f -> fits_wide z -> NativeKernelTypes.representable 0 0 z = true ->
+  fits_wide (-max_rest z) /\
+  passage E [] (Running (largest_start a p q n) (bound_stack n ret K) (State (bound_memory M n z s) f))
+    (Running (Invoke 459 (adjust a q z) (below_return a p q n f)) (Automatic f :: bound_stack n ret K)
+      (State (largest_slot M n z s f) (S (S f)))).
+Proof.
+  intros * Get Earlier Later Wide Ok.
+  change (((-170141183460469231731687303715884105727 <=? z) &&
+    (z <=? 170141183460469231731687303715884105727))%Z = true) in Ok.
+  apply andb_true_iff in Ok as [Lo Hi]. apply Z.leb_le in Lo,Hi.
+  assert (Safe : fits_wide (max_rest z)) by (unfold fits_wide,max_rest;lia).
+  assert (Minus : fits_wide (-max_rest z)) by (unfold fits_wide,max_rest;lia).
+  split;[exact Minus|].
+    destruct (Z.ltb z 0) eqn:Test.
+    all: unfold bound_memory; mag_read; expose_source.
+    all: change (Z.max 128 32) with 128%Z;
+      rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)),
+        (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl),Test.
+    all: mag_read; expose_source.
+    1: assert (Neg : fits_wide (-z)) by (unfold fits_wide;lia);
+       negative_wide z Neg; expose_source;
+       replace (-z)%Z with (Z.abs z) by (apply Z.ltb_lt in Test;lia).
+    2: replace (NativeCxxInteger.arith BSub (KI 128) z (KI 32) 1) with
+        (NativeCxxInteger.arith BSub (KI 128) (Z.abs z) (KI 32) 1) by (f_equal;apply Z.ltb_ge in Test;lia).
+    all: assert (Dec : NativeCxxInteger.arith BSub (KI 128) (Z.abs z) (KI 32) 1 =
+      Some (KI 128,max_rest z)) by
+      (eapply NativeCxxLogic.arith_exact;
+         [reflexivity|apply NativeKernelLinear.wide_in_kind;unfold fits_wide;lia|reflexivity|reflexivity
+         |apply NativeKernelLinear.wide_in_kind;exact Safe|discriminate]).
+    all: rewrite Dec; expose_source;
+         rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Safe));
+         apply pass_begin;expose_source.
+    all: apply pass_order;intro digit;cbv beta;binary_arguments;mag_read;expose_source.
+    all: negative_wide (max_rest z) Minus; expose_source;
+         rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Minus));
+         expose_source; eapply pass_peek with (v:=around H cs);[|reflexivity|apply resting].
+    all: cbn [tick born memory next];do 3 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia);
+         exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get).
+Qed.
+
 Theorem known_invoked : forall i u sigma own h ret K M n a p q z s rs x vs y g H cs ds,
   let c := Invoke 452 (known_args a p q z s) ret in
   let origin := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
@@ -212,38 +271,10 @@ Proof.
        - exact At.
        - exists (diagnostic_cost f outside_msg),M,(bound_clock (actual i) f outside_msg),(actual_msg (actual i) f).
          split;[exact Start|]. split;[apply failure_unit|exact Kept]. }
-  change (((-170141183460469231731687303715884105727 <=? z) &&
-    (z <=? 170141183460469231731687303715884105727))%Z = true) in Ok.
-  apply andb_true_iff in Ok as [Lo Hi]. apply Z.leb_le in Lo,Hi.
-  assert (Safe : fits_wide (max_rest z)) by (unfold fits_wide,max_rest;lia).
-  assert (Minus : fits_wide (-max_rest z)) by (unfold fits_wide,max_rest;lia).
+  destruct (adjust_entry (actual i) M n a p q z s f ret K g (with_disjunctions H ds) cs
+    Get Earlier Later Wide Ok) as [Minus Adjust].
   begin_bounds i u sigma own h c K M n 459%positive (adjust a q z).
-  { eapply (passage_join (actual i) [] _ _ [] _ Start).
-    destruct (Z.ltb z 0) eqn:Test.
-    all: unfold bound_memory; mag_read; expose_source.
-    all: change (Z.max 128 32) with 128%Z;
-      rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)),
-        (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl),Test.
-    all: mag_read; expose_source.
-    1: assert (Neg : fits_wide (-z)) by (unfold fits_wide;lia);
-       negative_wide z Neg; expose_source;
-       replace (-z)%Z with (Z.abs z) by (apply Z.ltb_lt in Test;lia).
-    2: replace (NativeCxxInteger.arith BSub (KI 128) z (KI 32) 1) with
-        (NativeCxxInteger.arith BSub (KI 128) (Z.abs z) (KI 32) 1) by (f_equal;apply Z.ltb_ge in Test;lia).
-    all: assert (Dec : NativeCxxInteger.arith BSub (KI 128) (Z.abs z) (KI 32) 1 =
-      Some (KI 128,max_rest z)) by
-      (eapply NativeCxxLogic.arith_exact;
-         [reflexivity|apply NativeKernelLinear.wide_in_kind;unfold fits_wide;lia|reflexivity|reflexivity
-         |apply NativeKernelLinear.wide_in_kind;exact Safe|discriminate]).
-    all: rewrite Dec; expose_source;
-         rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Safe));
-         apply pass_begin;expose_source.
-    all: apply pass_order;intro digit;cbv beta;binary_arguments;mag_read;expose_source.
-    all: negative_wide (max_rest z) Minus; expose_source;
-         rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Minus));
-         expose_source; eapply pass_peek with (v:=around (with_disjunctions H ds) cs);[|reflexivity|apply resting].
-    all: cbn [tick born memory next];do 3 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia);
-         exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get). }
+  { exact (passage_join (actual i) [] _ _ [] _ Start Adjust). }
   set (L := largest_slot M n z s f).
   assert (Link : lookup a L = Some (Cell g (around (with_disjunctions H ds) cs))).
   { unfold L,largest_slot,bound_memory. do 3 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Get. }
