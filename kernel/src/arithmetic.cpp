@@ -224,7 +224,12 @@ class Reader {
             }
         }
         // Anything else of this type is opaque: a factor of degree one.
-        work.terms.try_emplace(std::vector<Term>{term}, Wide{1});
+        // One copy of the term. A braced list would make two: one into the
+        // list and one out of it.
+        std::vector<Term> factor;
+        factor.reserve(1);
+        factor.push_back(term);
+        work.terms.try_emplace(std::move(factor), Wide{1});
         return work;
     }
 
