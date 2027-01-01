@@ -2,9 +2,11 @@ From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinition
 Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.element
   NativeUnrBoxProjection.table_entry
+  NativeUnrBoxProjection.aside_incl
   NativeUnrBoxProjection.nested
   NativeUnrBoxProjection.physical
   NativeUnrBoxProjection.copy_then_assign
+  NativeUnrBoxProjection.move_then_assign
   NativeUnrBoxProjection.at_exit
   NativeUnrBoxProjection.after_conversion
   NativeUnrDefinitionParameter.binder

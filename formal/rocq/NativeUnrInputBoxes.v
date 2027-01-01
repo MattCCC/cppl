@@ -43,7 +43,7 @@ Proof.
   set (h := HStore base base base 0 0).
   destruct (NativeUnrBoxProjection.nested eq (pushed v h) o [] route v v [] (newest h)
     (stands_lies _ _ _ _ _ (inline_stands _ Self _ _)) (proj1 Self) (incl_refl _) (settled_newest _ _) Path)
-    as (l & w & A & _ & _ & _ & _ & Part).
+    as (l & w & A & _ & _ & _ & _ & Part & _).
   rewrite (Part Ok). discriminate.
 Qed.
 
@@ -449,7 +449,9 @@ Definition readable E h r v :=
         read_until_release E h n b w l o /\
         exists y, settled_at (pushed w b) l y /\
           stands eq (memory (blocks b)) (enc_box o) y A /\
-          selected E (pushed w b) (fold_left (extend (generation c)) route p) l o y A.
+          selected E (pushed w b) (fold_left (extend (generation c)) route p) l o y A /\
+          NativeUnrBoxProjection.moved_box E s (fold_left (extend (generation c)) route p)
+            (pushed w b) l o y A.
 
 Lemma live_location : forall u r v, below (next u) (memory u) ->
   NativeKernelObjectMatch.argument_value (memory u) r = Some v ->
@@ -481,14 +483,16 @@ Proof.
   intros route o Path.
   destruct (NativeUnrBoxProjection.nested eq (pushed w b) o _ route _ _ _ (newest b)
     (Store eq) Plain (incl_refl _) (settled_newest _ _) Path)
-    as (l & a & A & Slot & Inc & Stand & Pl & _).
+    as (l & a & A & Slot & Inc & Stand & Pl & _ & Safe).
   pose proof (eq_trans (NativeKernelLentPlaces.fetch_extended _ _ _ _ route Cell Read) Path) as At.
   pose proof (NativeUnrSpecialBoxAccess.dispatch E s _ o (pushed w b) l a A eq At Slot Stand) as Both.
   exists l,A. split; [exact Inc|]. split; [exact Both|]. split.
   - exact (scoped_read E h n b v w l _ o A Nu More (lies_stands _ _ _ _ _ (Store eq)) Both).
   - exists a. split; [exact Slot|]. split; [exact Stand|].
-    exact (selected_copy E (pushed w b) _ _ _ _ _ (numbered_enlarged _ _ _ More Nu)
-      At Slot Stand Pl (Children _ _ Path)).
+    pose proof (numbered_enlarged _ _ _ More Nu) as Names.
+    split; [exact (selected_copy E (pushed w b) _ _ _ _ _ Names At Slot Stand Pl (Children _ _ Path))|].
+    exact (NativeUnrBoxProjection.move_then_assign E s _ (pushed w b) l o a A Names Slot At Stand
+      (Safe (seq_NoDup _ _) I) (Children _ _ Path) Pl).
 Qed.
 
 From CppL Require NativeUnrDefinitionParameter.
