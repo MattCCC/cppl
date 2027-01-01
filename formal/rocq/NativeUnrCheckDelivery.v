@@ -317,8 +317,9 @@ Lemma probe_reply : forall i R tau own h K cmd M d t fs returned back,
   G.probe_at cmd M d ->
   NativeUnrTableReceivers.linked R M d (memory (space R)) cmd ->
   NativeUnrTableRouting.locate R p = Some t -> body (AtSite t p) fs (AtClient returned back) ->
-  exists gap picks saved q k F,
-    host_walk back gap (at_host i picks own saved (Invoke 134 [RLoc q] k) F) /\ effects gap = [].
+  exists gap picks saved q k F T,
+    host_walk back gap (at_host i picks own saved (Invoke 134 [RLoc q] k) F) /\ effects gap = [] /\
+    fetch (memory (src own saved)) q = Some (map_value T []).
 Proof.
   intros * View [Probe Info] Link Found Text.
   destruct Probe as [(a & key & resume & -> & Empty)|(a & resume & -> & Empty)].
@@ -335,15 +336,18 @@ Proof.
       (map_clock _ _ _ _ _ tick Map) ltac:(lia)) as (next & Before & _).
     destruct (read_only_walk i picks own saved (resume (RVal (cached_value a g 0))) K M tick
       (cache_end a next) (Automatic tick :: K) (cache_memory M tick a g 0) (S (S tick)) Seen
-      ltac:(rewrite Start;exact Before)) as (gap & live & Walk & No & _).
-    exists gap,picks,live,(cache_field a),next,(Automatic tick::K). now split.
+      ltac:(rewrite Start;exact Before)) as (gap & live & Walk & No & View').
+    exists gap,picks,live,(cache_field a),next,(Automatic tick::K),T_values.
+    refine (conj Walk (conj No _)). rewrite View'. cbn [memory]. unfold cache_memory.
+    rewrite NativeCxxLogic.fetch_there;[exact Empty|cbn [NativeCxxValue.member root at_cell];lia].
   - destruct (empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
       as (slot & tag & g & Addr & Stored & Map).
     destruct (query_empty_back i R tau own h K _ T_terms 133 resume M d g slot tag t fs returned back
-      (or_intror (or_introl eq_refl)) View Addr Stored Found Text Map) as (saved & -> & _).
+      (or_intror (or_introl eq_refl)) View Addr Stored Found Text Map) as (saved & -> & Seen).
     destruct (Info g) as (done & Next).
-    exists [],tau,saved,(NativeUnrTableSubtractText.terms_member (at_cell a)),done,K.
-    split;[|reflexivity]. rewrite <- Next. constructor.
+    exists [],tau,saved,(NativeUnrTableSubtractText.terms_member (at_cell a)),done,K,T_terms.
+    split;[rewrite <- Next;constructor|]. split;[reflexivity|].
+    rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Seen). exact Empty.
 Qed.
 
 Lemma no_read_before_end : forall i tau own h q f K v l x ds next gap p,
@@ -364,6 +368,53 @@ Proof.
     inversion Rest as [|? j z rem ? Take More];subst;[discriminate Table|discriminate Take].
 Qed.
 
+Definition end_delivered i mid tail z picks owner saved p resume F :=
+  exists T g slot tag t body_steps y returned out suffix,
+    let start := at_host i picks owner saved (Invoke 134 [RLoc p] resume) F in
+    let cmd := resume (RVal (VIter (stamped g p) 0)) in
+    let back := at_host i picks owner out cmd F in
+    tail = body_steps ++ suffix /\ runs mid body_steps y /\ runs y suffix z /\
+    map_at T [] g (src owner saved) p /\
+    addresses (fst (fst mid)) p = Some slot /\
+    table_in (memory (space (fst (fst mid)))) slot tag Leaf /\
+    NativeUnrTableRouting.locate (fst (fst mid)) start = Some t /\
+    body (AtSite t start) body_steps (AtClient returned back) /\
+    fst (fst y) = save (fst (fst mid)) returned /\ snd (fst y) = (None,None) /\
+    snd y = (A.outside false returned back,0) /\
+    client_at i back (picks,Running cmd F (src owner saved)).
+
+Lemma end_before_load : forall i init es z, ready i -> owed i -> fit (environment i) ->
+  earlier i init (List.length es) -> receivers_before i init (List.length es) ->
+  forall prefix mid e rest current picks owner saved p resume F T,
+  let start := at_host i picks owner saved (Invoke 134 [RLoc p] resume) F in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix mid -> runs mid (e :: rest) z ->
+  calling (snd mid) = Some start -> at_client z current ->
+  fetch (memory (src owner saved)) p = Some (map_value T []) ->
+  end_delivered i mid (e :: rest) z picks owner saved p resume F.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros prefix [r v] e rest current picks owner saved p resume F T
+    start Cut Beg Tail Call End Empty.
+  destruct (member_until_client _ _ _ _ _ _ Tail Call End)
+    as (t & fs & y & suffix & returned & back & num & Found & Part & Body & Later & Text &
+      AtBack & Saved & Idle & Done & Time).
+  assert (Lt : List.length prefix < List.length es)
+    by (rewrite Cut,length_app;cbn [List.length];lia).
+  destruct (prior_link (NativeUnrTableSecured.storage_at_launch NativeUnrTableCacheTag.launched_cache)
+    i init _ Ready Ow Fit Earlier Prior _ _ _ picks owner saved F 134 [RLoc p] resume Lt Beg Call)
+    as (pi & Past & (_ & _ & _ & Raw & Track) & Owned & Link).
+  destruct (empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
+    as (slot & tag & g & Addr & Stored & Map).
+  destruct (query_empty_back i (fst r) picks owner saved F p T 134 resume
+    (memory (src owner saved)) (next (src owner saved)) g slot tag t fs returned back
+    (or_intror (or_intror eq_refl)) (conj Raw (conj Track I)) Addr Stored Found Text Map)
+    as (out & -> & Seen).
+  destruct (read_flags i picks owner saved F 134 [RLoc p] resume eq_refl) as [Off No].
+  specialize (Time No). subst num. unfold start in AtBack. rewrite Off in AtBack.
+  exists T,g,slot,tag,t,fs,y,returned,out,suffix.
+  exact (conj Part (conj Body (conj Later (conj Map (conj Addr (conj Stored (conj Found
+    (conj Text (conj Saved (conj Idle (conj AtBack Seen))))))))))).
+Qed.
+
 Definition completed_probe i first x post z owner :=
   exists front prior tau h cmd K M d t fs y returned back gap picks saved p resume F mid ev rest,
     let start := at_host i tau owner h cmd K in
@@ -376,7 +427,8 @@ Definition completed_probe i first x post z owner :=
     NativeUnrTableRouting.locate (fst (fst prior)) start = Some t /\
     body (AtSite t start) fs (AtClient returned back) /\
     fst (fst y) = save (fst (fst prior)) returned /\ snd y = (A.outside false returned back,0) /\
-    host_walk back gap query /\ effects gap = [] /\ calling (snd mid) = Some query.
+    host_walk back gap query /\ effects gap = [] /\ calling (snd mid) = Some query /\
+    end_delivered i mid (ev :: rest) z picks owner saved p resume F.
 
 Definition queries_completed i init es z :=
   forall pre x post first owner n b s, es = pre ++ post -> runs (initial i init) pre x ->
@@ -424,7 +476,7 @@ Proof.
   pose proof (NativeUnrTableCombination.running_view i picks owner h0 _ K0 _ Seen) as Eq.
   rewrite Eq in Link.
   destruct (probe_reply i _ picks owner h0 K0 _ M d t fs returned back Seen Probe Link Found Text)
-    as (gap & tau1 & saved & p & resume & F & ToEnd & Passive).
+    as (gap & tau1 & saved & p & resume & F & T & ToEnd & Passive & Empty).
   specialize (Time No). subst num. rewrite Off in AtBack.
   assert (Free : delivered false (AtClient returned back) = false)
     by (unfold delivered;destruct (snd (snd back));reflexivity).
@@ -445,7 +497,13 @@ Proof.
   split;[now rewrite Split,Part,Cut2|].
   refine (conj Before (conj Body (conj Gap (conj Rest (conj Walk (conj Call (conj Seen (conj Probe
     (conj Link (conj Found (conj Text (conj Saved (conj AtBack (conj ToEnd (conj Passive _))))))))))))))).
-  rewrite Next. reflexivity.
+  assert (Query : calling (snd mid) = Some (at_host i tau1 owner saved (Invoke 134 [RLoc p] resume) F))
+    by (rewrite Next;reflexivity).
+  split;[exact Query|].
+  refine (end_before_load i init es z Ready Ow Fit Earlier Prior (((pre ++ front) ++ fs) ++ gap)
+    mid ev rest current tau1 owner saved p resume F T _ _ Rest Query End Empty).
+  - rewrite Cut,Split,Part,Cut2,!app_assoc. reflexivity.
+  - eapply routed_join;[|exact Gap]. eapply routed_join;[|exact Body]. exact (routed_join _ _ _ _ _ Start Before).
 Qed.
 
 From CppL Require Import NativeUnrTableBuildAdmission NativeUnrTableBuildSystemCall NativeUnrTableBuildFacts
