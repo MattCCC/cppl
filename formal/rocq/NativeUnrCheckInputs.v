@@ -957,7 +957,8 @@ Definition settled_load i init es z :=
   pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z /\
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
   NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z /\
-  NativeUnrCheckSlots.allocated i init es z /\ NativeUnrCheckSlots.routed_headers i init es z.
+  NativeUnrCheckSlots.allocated i init es z /\ NativeUnrCheckSlots.routed_headers i init es z /\
+  NativeUnrCheckDelivery.loaded_operand i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -1006,6 +1007,12 @@ Proof.
                    Ready Ow Fit Earlier Request Pending).
               ** pose proof (NativeUnrCheckSlots.charged_slot i init es R b site u tau q f K own h
                    Ready I Ow Fit Earlier Run Request) as Slots.
-                 exact (conj Slots (NativeUnrCheckSlots.charged_headers i init es R b site u tau q f K own h
-                   Ready Ow Fit Earlier Prior Slots)).
+                 split;[exact Slots|]. split.
+                 --- exact (NativeUnrCheckSlots.charged_headers i init es R b site u tau q f K own h
+                       Ready Ow Fit Earlier Prior Slots).
+                 --- destruct Request as (value & l & term & fees & next & trace & r & w & t' & u' & rho' &
+                       held' & mem' & F' & Get & Hit & Ask & _).
+                     exact (NativeUnrCheckDelivery.operand_before_load ctx im init es z tau own h q f K
+                       value l term fees next prefix _ (e::post) _ held k J _ _ j args
+                       Ow Fit Get Hit Ask (ex_intro _ site eq_refl) Cut Before (proj2 Class)).
 Qed.

@@ -38,6 +38,11 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.stops_at_builder
   NativeUnrCheckSystem.after_client
   NativeUnrCheckSystem.prefix_client
+  NativeUnrCheckSystem.helper_load_in
+  NativeUnrCheckSystem.normalization_projection
+  NativeUnrCheckSystem.normalization_entry
+  NativeUnrCheckSystem.normalization_scope
+  NativeUnrCheckSystem.normalization_return
   NativeUnrCheckSystem.helper_load
   NativeUnrCheckSystem.admission_load
   NativeUnrCheckSystem.rejection_load
@@ -86,6 +91,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.open_translation
   NativeUnrCheckDelivery.birth_before_load
   NativeUnrCheckDelivery.classify_charge
+  NativeUnrCheckDelivery.continue_normal
+  NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system
   NativeUnrCheckUnwind.flag_scalar

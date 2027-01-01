@@ -67,14 +67,15 @@ Proof.
     econstructor;eassumption.
 Qed.
 
-Lemma helper_load : forall i sigma own h k K M n j args pre e rest rho d result,
+Lemma helper_load_in : forall i monitor, stepping i = stepping monitor ->
+  forall sigma own h k K M n j args pre e rest rho d result,
   let c := Invoke j args k in
   let start := (sigma,Running c K (State M n)) in
   let here := at_host i sigma own h c K in
   let terminal := (rho,ends k K (State M d) result) in
   owed i -> fit (environment i) -> Client.client_at i here start ->
-  D.away_in true false false j -> Forall (D.local_rv i) args ->
-  next (store_at i) <= n -> D.local_heap i M ->
+  D.away_in true false false j -> Forall (D.local_rv monitor) args ->
+  next (store_at monitor) <= n -> D.local_heap monitor M ->
   NativeUnrTableClientRoute.before_return i start (List.length (pre ++ e :: rest)) ->
   via i (actual_pi i) start (pre ++ e :: rest) terminal ->
   forall body, pre ++ e :: rest = Action Control :: body ->
@@ -85,7 +86,7 @@ Lemma helper_load : forall i sigma own h k K M n j args pre e rest rho d result,
   fetch (memory (src own' h')) q = Some value ->
   Route.expression_load q value = Some (l,term) -> False.
 Proof.
-  intros * Ow Fit At Allowed Values Bound Heap Local Run body Cut Body * Walk Read Hit.
+  intros i monitor SameStep. intros * Ow Fit At Allowed Values Bound Heap Local Run body Cut Body * Walk Read Hit.
   destruct (prefix_client _ _ _ _ _ Run) as (mid & Head & Tail).
   assert (Safe : NativeUnrTableClientRoute.before_return i start (List.length pre)).
   { intros fs u Steps Short. refine (Local _ _ Steps _). rewrite length_app. lia. }
@@ -104,13 +105,33 @@ Proof.
   inversion Head as [|? ? u ? ? One Rest];subst.
   unfold stepping in One. rewrite pace_on in One. cbn [fst snd] in One.
   rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened in One. injection One as <-.
-  refine (NativeUnrCheckLoads.coefficient_prefix i (actual_pi i) k K pre _ (e::rest) _ Body
+  rewrite SameStep in Body,Rest.
+  refine (NativeUnrCheckLoads.coefficient_prefix monitor (actual_pi i) k K pre _ (e::rest) _ Body
     ltac:(destruct result;intros [Bad|Bad];discriminate) ltac:(discriminate)
     _ _ _ _ _ _ Rest _ _ _ Read Hit).
   rewrite <- NativeUnrCalls.same_entered.
-  refine (conj (NativeUnrCheckLoads.coefficient_entry i j args Allowed Values)
+  refine (conj (NativeUnrCheckLoads.coefficient_entry monitor j args Allowed Values)
     (conj Bound (conj Heap _))). constructor.
 Qed.
+
+Lemma helper_load : forall i sigma own h k K M n j args pre e rest rho d result,
+  let c := Invoke j args k in
+  let start := (sigma,Running c K (State M n)) in
+  let here := at_host i sigma own h c K in
+  let terminal := (rho,ends k K (State M d) result) in
+  owed i -> fit (environment i) -> Client.client_at i here start ->
+  D.away_in true false false j -> Forall (D.local_rv i) args ->
+  next (store_at i) <= n -> D.local_heap i M ->
+  NativeUnrTableClientRoute.before_return i start (List.length (pre ++ e :: rest)) ->
+  via i (actual_pi i) start (pre ++ e :: rest) terminal ->
+  forall body, pre ++ e :: rest = Action Control :: body ->
+  via i (actual_pi i) (sigma,Running (NativeUnrRun.kernel_enter j args) [] (State M n))
+    body (rho,Stopped (NativeUnrTableStack.returned (State M d) result)) ->
+  forall tau own' h' q f J value l term,
+  host_walk here pre (at_host i tau own' h' (Load q f) J) ->
+  fetch (memory (src own' h')) q = Some value ->
+  Route.expression_load q value = Some (l,term) -> False.
+Proof. intro i. exact (helper_load_in i i eq_refl). Qed.
 
 Lemma admission_load : forall i owner k K M n sigma h pc pl goal sp off len q f count,
   let rows := VSpan sp off len in
@@ -980,4 +1001,153 @@ Proof.
     left. right. split;[|exact Decl].
     exists ((fs ++ route) ++ events),y,rem,picks,finish,call,frames,L,tick.
     exact (conj CutAt (conj First (conj Later (conj Arrived (conj Full (conj Table (conj ClientAt (conj Probe Live)))))))).
+Qed.
+
+From CppL Require NativeObligations NativeUnrBufferUnwind NativeUnrOpaque.
+
+(* The monitor's input places name exactly the arguments at the nested
+   normalize invocation. Its environment, clock and source memory are
+   the same as those of the running client. *)
+Definition normalization_inputs (ctx : NativeObligations.call) im M n pc p pl :=
+  let c := NativeObligations.Call
+    (NativeObligations.machine ctx) (NativeObligations.low_byte_first ctx)
+    (NativeObligations.depth ctx) (State M n)
+    (NativeObligations.definitions ctx) (NativeObligations.revision ctx)
+    (NativeObligations.model_context ctx) (NativeObligations.goal ctx)
+    (NativeObligations.evidence ctx) (NativeObligations.limits ctx)
+    (RLoc pc) (RLoc p) (RVal VUnit) (RLoc pl) in
+  Check c im.
+
+Lemma normalization_projection : forall i M p v,
+  fetch M p = Some v -> D.local_value i v ->
+  forall q w tail, root q = root p ->
+    NativeCxxValue.path q = NativeCxxValue.path p ++ tail ->
+    fetch M q = Some w -> D.local_value i w.
+Proof.
+  intros * Get Local q w tail Root Steps Read.
+  unfold fetch in Get,Read. rewrite Root in Read.
+  destruct (lookup (root p) M) as [cl|];[|discriminate].
+  destruct (current p cl);[|discriminate]. destruct (current q cl);[|discriminate].
+  rewrite Steps,NativeCxxLogic.path_get_app,Get in Read.
+  exact (D.local_get _ _ _ _ Read Local).
+Qed.
+
+Lemma normalization_entry : forall ctx im M n pc p pl ds rev term limits,
+  let i := normalization_inputs ctx im M n pc p pl in
+  NativeCxxLogic.below n M ->
+  fetch M pc = Some (enc_context ds rev) ->
+  fetch M p = Some (enc_of_term term) ->
+  fetch M pl = Some (enc_limits limits) ->
+  D.retained_at_in true false false false i (D.captured_lambda_at_in true false false i)
+    (Running (Invoke 334 [RLoc pc;RLoc p;RLoc pl] Return) [] (State M n)).
+Proof.
+  intros * Below Context Term Limit. split.
+  - split.
+    + repeat apply Forall_cons;[| | |constructor].
+      all: right;unfold NativeUnrBufferUnwind.under_argument.
+      * exists pc,[]. split;[left;now left|now rewrite app_nil_r].
+      * exists p,[]. split;[left;right;now left|now rewrite app_nil_r].
+      * exists pl,[]. split;[left;right;right;right;now left|now rewrite app_nil_r].
+    + split.
+      * left. intros _ _ _. vm_compute. reflexivity.
+      * intros r Local _. exact Local.
+  - split;[apply Nat.le_refl|]. split;[|constructor]. split.
+    + intros a c Here Fresh.
+      change (Nat.leb n a = true) in Fresh. apply Nat.leb_le in Fresh.
+      assert (Found : exists other, lookup a M = Some other).
+      { clear - Here. induction M as [|[b d] ms IH];[contradiction|].
+        cbn [lookup]. destruct (Nat.eqb_spec a b) as [->|Diff];[eexists;reflexivity|].
+        destruct Here as [Eq|Inside];[congruence|now apply IH]. }
+      destruct Found as (other & Get). exfalso. exact (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ Fresh (Below _ _ Get))).
+    + intros q w (base & tail & [At|At] & Root & Steps) Read.
+      all: change (fetch M q = Some w) in Read.
+      all: cbn [i normalization_inputs arguments] in At;
+        destruct At as [Eq|[Eq|[Eq|[Eq|[]]]]];try discriminate;injection Eq as <-.
+      * exact (normalization_projection _ _ _ _ Context (D.context i _ _) _ _ _ Root Steps Read).
+      * refine (normalization_projection i _ _ _ Term _ _ _ _ Root Steps Read).
+        unfold enc_of_term,enc_term. apply NativeUnrOpaque.every_obj;[reflexivity|].
+        constructor;[apply D.local_terms|constructor].
+      * exact (normalization_projection _ _ _ _ Limit (D.local_limits i _) _ _ _ Root Steps Read).
+Qed.
+
+From CppL Require Import NativeUnrTableBuildPrefix NativeCxxSyntax NativeUnrTableRegistrationConstrain.
+Import BodySteps.
+Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
+  NativeUnrMarks.table_entry NativeUnrMarks.given_here.
+
+Lemma normalization_scope : forall E M n a term k K ds limits G r St t,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term t) ->
+  exists pc pl rev next,
+    fetch M pc = Some (enc_context ds rev) /\ context_fits ds /\
+    fetch M pl = Some (enc_limits limits) /\ limits_at M (RLoc pl) limits /\
+    passage E [] (Running (Invoke 438 [RLoc (at_cell a);RLoc term] k) K (State M n))
+      (Running (Invoke 334 [RLoc pc;RLoc term;RLoc pl] next) (Caller k::K) (State M n)) /\
+    forall d r, (match r with Normal v => normal_reply ds limits t v | Thrown e => NativeCxxLogic.only_allocation e end) ->
+      passage E [] (ends next (Caller k::K) (State M d) r) (ends k K (State M d) r).
+Proof.
+  intros * (g & b & pc & pl & lv & rev & q & first & ty & front & tail &
+    Look & Obj & Pc & Ctx & Fits & Pl & Limit & Size & _) Read.
+  exists pc,pl,rev. eexists. split;[exact Ctx|]. split;[exact Fits|]. split;[exact Limit|].
+  split;[now split|]. split. destruct Obj as (hints & vt & xt & dt & rt & _ & -> & _).
+  nested_call; expose_source.
+  eapply pass_peek;[exact Read|reflexivity|expose_source].
+  eapply pass_peek with (v:=VRef pc);
+    [unfold fetch;cbn [memory root NativeCxxValue.member at_cell];rewrite Look;reflexivity|reflexivity|expose_source].
+  eapply pass_peek with (v:=VRef pl);
+    [unfold fetch;cbn [memory root NativeCxxValue.member at_cell];rewrite Look;reflexivity|reflexivity|expose_source].
+  apply resting.
+  intros d [v|e] Good.
+  - destruct Good as [(x & -> & _)|(err & -> & _)].
+    all: cbn [ends]; expose_source; step_control; apply resting.
+  - refine (crossing _ _ (Action Unwind) _ _ _ _ _ _);[exact I|intros;reflexivity|apply resting].
+Qed.
+
+From CppL Require NativeKernelCheckRefinement.
+Lemma normalization_return : forall ctx im x es z tau own h q f J value l t
+    sigma owner storage k K M n pc p pl ds rev term limits,
+  let i := Check ctx im in let here := at_host i tau own h (Load q f) J in
+  let cmd := Invoke 334 [RLoc pc;RLoc p;RLoc pl] k in
+  let first := at_host i sigma owner storage cmd K in
+  owed i -> fit (environment i) -> runs x es z ->
+  on_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) ->
+  on_client x first -> Client.client_at i first (sigma,Running cmd K (State M n)) ->
+  fetch M pc = Some (enc_context ds rev) -> context_fits ds ->
+  fetch M p = Some (enc_of_term term) -> NativeKernelTrees.term_fits term ->
+  fetch M pl = Some (enc_limits limits) -> limits_at M (RLoc pl) limits ->
+  exists events rho out d result mid tail,
+    let target := (rho,ends k K (State M d) result) in
+    let final := response_point (actual i) rho owner out k K result 0 in
+    es = events ++ tail /\ runs x events mid /\ runs mid tail z /\
+    on_client mid final /\ host_walk first events final /\ Client.client_at i final target /\
+    n <= d /\ match result with
+    | Normal v => normal_reply ds limits term v
+    | Thrown e => NativeCxxLogic.only_allocation e
+    end.
+Proof.
+  intros * Ow Fit Run [label End] Read Hit Begin At Context Fits Term Size Limit Valid.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  pose proof (NativeKernelCheckRefinement.normalizer
+    (NativeUnrRun.choosing_as (replying (environment i) (actual_pi i)))
+    (RLoc pc) (RLoc p) (RLoc pl) ds term limits M n Low
+    (conj Fits (ex_intro _ rev Context)) Term Size Valid) as Pure.
+  destruct (pure_client_by true i sigma owner storage k K M n 334
+    [RLoc pc;RLoc p;RLoc pl] _ _ Ow Fit At ltac:(vm_compute;reflexivity) Pure)
+    as (events & rho & out & d & result & [Walk (Local & body & Cut & Trace)] & [Source _] &
+      Seen & _ & Later & Good).
+  destruct (client_cut _ _ _ Walk x es z Run Begin)
+    as [(mid & tail & Split & Prefix & Suffix & Arrived)|
+        (pt & after & Split & More & [site Past] & Left & Right)].
+  - exists events,rho,out,d,result,mid,tail.
+    exact (conj Split (conj Prefix (conj Suffix (conj Arrived
+      (conj Walk (conj Seen (conj Later Good))))))).
+  - exfalso. rewrite End in Past. assert (Same : pt = here) by congruence. subst pt.
+    destruct after as [|e after];[contradiction|]. rewrite Split in Local,Source,Cut.
+    destruct (normalization_entry ctx im M n pc p pl ds rev term limits Low Context Term Limit)
+      as [[Inputs _] [Clock [Heap _]]].
+    refine (helper_load_in i (normalization_inputs ctx im M n pc p pl) eq_refl
+      sigma owner storage k K M n 334 [RLoc pc;RLoc p;RLoc pl] es e after rho d result
+      Ow Fit At _ Inputs Clock Heap Local Source body Cut Trace _ _ _ _ _ _ _ _ _ Left Read Hit).
+    intros _ _ _. vm_compute. reflexivity.
 Qed.

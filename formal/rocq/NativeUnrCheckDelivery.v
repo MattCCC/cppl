@@ -1281,6 +1281,129 @@ Proof.
   - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Unfinished Decl).
 Qed.
 
+Definition normal_processed i x es z sigma owner storage a term ty c J M n ds limits lhs :=
+  let k := normalized_after a term ty c in
+  let first := at_host i sigma owner storage (normal_call a term ty c) J in
+  exists events rho out d result mid rest,
+    let target := ends k J (State M d) result in
+    let final := actual_client i rho owner out target in
+    es = events ++ rest /\ runs x events mid /\ runs mid rest z /\
+    at_client mid final /\ host_walk first events final /\ client_at i final (rho,target) /\
+    n <= d /\ match result with
+    | NativeUnrTableLogic.Normal v => normal_reply ds limits lhs v
+    | NativeUnrTableLogic.Thrown e => NativeCxxLogic.only_allocation e
+    end.
+
+Lemma continue_normal : forall ctx im tau own h q f K v l t fees resume x es z
+    sigma owner storage a term ty c J M n ds limits G r St lhs,
+  let i := Check ctx im in let current := at_host i tau own h (Load q f) K in
+  let body := normal_call a term ty c in let first := at_host i sigma owner storage body J in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire fees resume -> at_client z current -> runs x es z -> at_client x first ->
+  client_at i first (sigma,Running body J (State M n)) ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term lhs) -> NativeKernelTrees.term_fits lhs ->
+  normal_processed i x es z sigma owner storage a term ty c J M n ds limits lhs.
+Proof.
+  intros * Ow Fit Get Hit Ask End Run Begin Seen Builder Read Size.
+  set (k := normalized_after a term ty c).
+  destruct (G.normalization_scope (actual i) M n a term k J ds limits G r St lhs Builder Read)
+    as (pc & pl & rev & next & Context & Fits & Limit & Valid & Entry & Leave).
+  set (call := Invoke 334 [RLoc pc;RLoc term;RLoc pl] next).
+  destruct (through_charge i tau own h q f K v l t fees resume z x es sigma owner storage
+    (Running body J (State M n)) (Running call (Caller k::J) (State M n)) []
+    Get Hit Ask End Run Begin Seen I ltac:(intros;exact I) Entry (or_introl eq_refl))
+    as (pre & y & tail & saved & Cut & Prefix & Rest & Here & Walk & View).
+  destruct (G.normalization_return ctx im y tail z tau own h q f K v l t
+    sigma owner saved next (Caller k::J) M n pc term pl ds rev lhs limits
+    Ow Fit Rest End Get Hit Here View Context Fits Read Size Limit Valid)
+    as (events & rho & out & d & result & mid & rem & Split & Path & More &
+      Where & Go & At & Later & Good).
+  destruct (through_charge i tau own h q f K v l t fees resume z mid rem rho owner out
+    (ends next (Caller k::J) (State M d) result) (ends k J (State M d) result) []
+    Get Hit Ask End More ltac:(destruct result;exact Where) ltac:(destruct result;exact At)
+    ltac:(destruct result;exact I) ltac:(intros;destruct result as [value|err];
+      [destruct Good as [(x0 & -> & _)|(error & -> & _)];exact I|exact I]) (Leave d result Good) (or_introl eq_refl))
+    as (last & current0 & suffix & final & Eq & Before & After & Arrive & Step & Done).
+  - exists (pre ++ events ++ last),rho,final,d,result,current0,suffix.
+    split;[rewrite Cut,Split,Eq;now repeat rewrite app_assoc|].
+    refine (conj (routed_join _ _ _ _ _ Prefix (routed_join _ _ _ _ _ Path Before))
+      (conj After (conj Arrive (conj _ (conj Done (conj Later Good)))))).
+    eapply NativeUnrTableArguments.walks_together;[exact Walk|].
+    eapply NativeUnrTableArguments.walks_together;[exact Go|]. destruct result;exact Step.
+Qed.
+
+
+Definition loaded_operand i init es z :=
+  exists prefix y suffix rho owner storage J M a refute p k w sign lhs rhs,
+    let base := proposition_call refute a p k in let first := at_host i rho owner storage base J in
+    es = prefix ++ suffix /\ runs (NativeUnrTableRouting.initial i init) prefix y /\ runs y suffix z /\
+    at_client y first /\ client_at i first (rho,Running base J (State M (S a))) /\
+    fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) lhs rhs)) /\ root p < a /\
+    NativeKernelTrees.term_fits lhs /\ NativeKernelTrees.term_fits rhs /\
+    ((w = 1 /\ sign = false) \/
+      (Nat.eqb w 1 && negb sign) = false /\
+      exists cl events mid rest saved L decls limits G r St,
+        let n := S a in let q := equality_part p cl in let H := eq_store M n q w sign in
+        let F := equality_frame n (Caller k::J) in let c := S (S (S n)) in
+        let term := NativeCxxValue.member q F_lhs in let ty := at_cell (S n) in
+        let call := normal_call a term ty c in
+        let stack := division_stack c (proposition_lhs refute a p n) F in
+        let here := at_host i rho owner saved call stack in let newer := frame_at a L c true in
+        suffix = events ++ rest /\ runs y events mid /\ runs mid rest z /\
+        requests events = [] /\ host_walk first events here /\ at_client mid here /\
+        client_at i here (rho,Running call stack newer) /\
+        lookup (root p) M = Some cl /\ took_level a H (S r) L /\
+        NativeKernelLinear.builder_at (memory newer) a decls limits G r St /\
+        fetch (memory newer) term = Some (enc_of_term lhs) /\ root term < a /\
+        normal_processed i mid rest z rho owner saved a term ty c stack
+          (memory newer) (next newer) decls limits lhs).
+
+Lemma operand_before_load : forall ctx im init es z tau own h q f K v l t fees resume
+    prefix x post first owner k F M n j args,
+  let i := Check ctx im in let current := at_host i tau own h (Load q f) K in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire fees resume -> at_client z current ->
+  es = prefix ++ post -> runs (NativeUnrTableRouting.initial i init) prefix x ->
+  builder_born i first x post z owner k F M n j args ->
+  loaded_operand i init es z.
+Proof.
+  intros * Ow Fit Get Hit Ask End Cut Prefix
+    (pc & goal & pl & rows & locals & fs & mid & rho & base & J & context & limit & ps & target &
+      facts & ret & addr & offset & count & d & setup & before & saved & after & suffix &
+      Variant & Args & _ & Split & Start & _ & _ & _ & _ & _ & _ & Steps & _ & _ & Step &
+      At & Here & Run & Selected).
+  destruct Selected as (gap & y & ev & rest & out & places & send & refute & p & Q &
+    Part & Quiet & Head & Tail & Walk & Arrived & Seen & Choice & Answer &
+    Read & Prior & Good & Valid & Which & Report & Accepted & Direct).
+  set (a := S (S (S (S d)))) in *.
+  set (value := NativeUnrTableBuilder.empty_builder context limit addr offset count) in *.
+  set (N := memory (born value (State (system_cells M n rows locals) a))) in *.
+  destruct Q as [ty lhs rhs| | | | | |];try contradiction.
+  destruct ty as [w sign| | |];try contradiction.
+  destruct Good as [Width [Left Right]].
+  exists (prefix ++ fs ++ setup ++ BeginCell value :: gap),y,(ev::rest),
+    rho,owner,out,(Automatic a::J),N,a,refute,p,send,w,sign,lhs,rhs.
+  split;[rewrite Cut,Split,Part;now repeat rewrite <- app_assoc|]. split.
+  { eapply routed_join;[exact Prefix|]. eapply routed_join;[exact Start|].
+    eapply routed_join;[exact Steps|]. econstructor;eassumption. }
+  refine (conj Tail (conj Arrived (conj Seen (conj Read (conj Prior (conj Left (conj Right _))))))).
+  destruct (Nat.eqb w 1 && negb sign) eqn:Bit.
+  - left. rewrite andb_true_iff,Nat.eqb_eq,negb_true_iff in Bit. exact Bit.
+  - right. split;[reflexivity|].
+    destruct (Direct w sign lhs rhs eq_refl Bit) as
+      (cl & events & pt & event0 & rem & held & L & decls & limits & G & r & St &
+       Eq & Begin & More & Free & Text & StartAt & View & Look & Take & Model & Term & Low & Size).
+    exists cl,events,pt,(event0::rem),held,L,decls,limits,G,r,St.
+    refine (conj Eq (conj Begin (conj More (conj Free (conj Text (conj StartAt
+      (conj View (conj Look (conj Take (conj Model (conj Term (conj Low _)))))))))))).
+    exact (continue_normal ctx im tau own h q f K v l t fees resume pt (event0::rem) z
+      rho owner held a _ _ _ _ _ _ decls limits G r St lhs
+      Ow Fit Get Hit Ask End More StartAt View Model Term Size).
+Qed.
+
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame
   NativeUnrTableClientCalls NativeUnrBufferReview.
 
