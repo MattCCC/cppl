@@ -98,6 +98,7 @@ From CppL Require NativeKernelParsing.
 Print Assumptions NativeKernelParsing.parsed_completely.
 Print Assumptions NativeKernelParsing.code_order_complete.
 Print Assumptions NativeKernelParsing.code_order_group.
+Print Assumptions NativeKernelParsing.code_order_extension.
 Print Assumptions NativeKernelParsing.declaration_positions.
 Print Assumptions NativeKernelParsing.elaborated_source.
 Print Assumptions NativeKernelParsing.kernel_source_elaborates.

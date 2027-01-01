@@ -1,6 +1,6 @@
 (* The interpreter uses the elaborated tree. Keep the successful parse of
    every pinned file, with an empty remainder, in the source identity proof. *)
-From Stdlib Require Import List String BinPos Permutation.
+From Stdlib Require Import List String BinPos Permutation PeanoNat.
 From CppL Require Import NativeCxxSyntax NativeCxxSemantics NativeCxxParser NativeCxxElaboration NativeKernelText NativeKernelProgram.
 Import ListNotations.
 
@@ -18,7 +18,9 @@ Qed.
    assigned. This applies to every declaration, including overload sets. *)
 Lemma code_order_complete : forall fs, Permutation fs (code_order fs).
 Proof.
-  unfold code_order. induction fs as [|[pos f] fs IH]; [constructor|].
+  intro fs. unfold code_order.
+  rewrite <- (firstn_skipn (kernel_extent fs) fs) at 1. apply Permutation_app_tail.
+  generalize (firstn (kernel_extent fs) fs). clear fs. intro fs. unfold kernel_codes. induction fs as [|[pos f] fs IH]; [constructor|].
   cbn [filter snd]. destruct (appended_name f); cbn [negb List.app].
   - eapply Permutation_trans; [apply perm_skip;exact IH|apply Permutation_middle].
   - now apply perm_skip.
@@ -39,8 +41,26 @@ Proof.
         change (named (pos,f)) with (String.eqb (fn_name f) name);destruct (String.eqb (fn_name f) name) eqn:S.
       all: try (apply String.eqb_eq in S; unfold appended_name in P;rewrite S in P; rewrite P).
       all: reflexivity. }
-  unfold code_order. rewrite filter_app, (Keep negb), (Keep (fun b => b)).
-  now destruct (String.eqb name "operands_of"); cbn [negb List.app];rewrite ?List.app_nil_r.
+  unfold code_order. rewrite filter_app. unfold kernel_codes.
+  rewrite filter_app, (Keep negb), (Keep (fun b => b)).
+  destruct (String.eqb name "operands_of"); cbn [negb List.app];
+    rewrite ?List.app_nil_r, <- filter_app, firstn_skipn; reflexivity.
+Qed.
+
+Lemma code_order_extension : forall fs caller rest,
+  Forall (fun d => kernel_declaration d = true) fs ->
+  kernel_declaration caller = false ->
+  code_order (fs ++ caller :: rest) = code_order fs ++ caller :: rest.
+Proof.
+  intros fs caller rest All Outside.
+  assert (Len : forall more, kernel_extent more = 0%nat ->
+    kernel_extent (fs ++ more) = List.length fs).
+  { intros more Empty. induction All as [|d ds Here All IH];[exact Empty|].
+    cbn [List.app kernel_extent List.length]. now rewrite Here,IH. }
+  pose proof (Len (caller :: rest) ltac:(cbn [kernel_extent];now rewrite Outside)) as Bound.
+  specialize (Len [] eq_refl). rewrite List.app_nil_r in Len.
+  unfold code_order. rewrite Bound,Len,firstn_app,firstn_all,skipn_app,skipn_all,
+    PeanoNat.Nat.sub_diag. cbn [firstn skipn List.app]. now rewrite !List.app_nil_r.
 Qed.
 
 Lemma declaration_positions : forall P N fs code,

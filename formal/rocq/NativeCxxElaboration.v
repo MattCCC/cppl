@@ -1505,11 +1505,22 @@ End Elaboration.
 (* A source position controls declaration visibility. A dispatch number
    indexes the elaborated bodies. Assign the operand helper the next free
    code without changing the source position of any call or declaration.
-   Keep every overload of a name in its original relative order. *)
+   Keep overloads in source order. Finish assigning kernel codes before
+   numbering any caller translation units appended to the program. *)
 Definition appended_name (f : func) := String.eqb (fn_name f) "operands_of".
-Definition code_order (fs : list (positive * func)) :=
+Definition kernel_codes (fs : list (positive * func)) :=
   (filter (fun d => negb (appended_name (snd d))) fs ++
    filter (fun d => appended_name (snd d)) fs)%list.
+
+Definition kernel_declaration (d : positive * func) := String.prefix "kernel/" (fn_file (snd d)).
+Fixpoint kernel_extent (fs : list (positive * func)) : nat :=
+  match fs with
+  | [] => 0%nat
+  | d :: rest => if kernel_declaration d then S (kernel_extent rest) else 0%nat
+  end.
+Definition code_order (fs : list (positive * func)) :=
+  let n := kernel_extent fs in
+  (kernel_codes (firstn n fs) ++ skipn n fs)%list.
 
 Fixpoint call_entities P N (fs : list (positive * func)) (code : positive) : list entity :=
   match fs with
