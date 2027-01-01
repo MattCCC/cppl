@@ -1,4 +1,5 @@
 From CppL Require NativeUnrTableBuildNormalCompare.
 Print Assumptions NativeUnrTableBuildNormalCompare.values_after_tests
   NativeUnrTableBuildNormalCompare.compare_after_tests
+  NativeUnrTableBuildNormalCompare.compare_position_from_source
   NativeUnrTableBuildNormalCompare.compare_position.

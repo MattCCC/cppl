@@ -105,12 +105,12 @@ Definition failed_normal i first own k K M n refute a p :=
     client_interval first events point /\ client_at i point (picks,ends ret J (State R f) prior) /\
     n < f /\ normalization_stopped prior /\ allocation_exit prior.
 
-Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits G r St x y
+Lemma normalized_operands : forall i sigma own h k K M n refute a p ds limits G r St x y
     slot gen cq gq xc xg rc rg,
   let c := proposition_call refute a p k in let site := (sigma,Running c K (State M n)) in
   let first := at_host i sigma own h c K in let P := Syntax.PEq (Syntax.TInt 1 false) x y in
   owed i -> fit (environment i) -> client_at i first site ->
-  NativeKernelLinear.builder_at M a ds limits G r St -> builder_links a M slot gen cq gq xc xg rc rg ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M p = Some (enc_of_prop P) -> root p <> a -> NativeKernelTrees.prop_fits P ->
   (completed_unit i own site first k K M n a ds limits G r
      (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg /\
@@ -125,7 +125,7 @@ Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits 
     followed first hist last /\ through_call i site (table_reply i (actual_plan i)) hist target /\
     client_at i last target /\ exists events, client_interval first events last.
 Proof.
-  intros * Ow Fit At Builder Links Input Away Size.
+  intros * Ow Fit At Builder Input Away Size.
   pose proof Size as (_ & X & Y).
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
@@ -142,7 +142,8 @@ Proof.
     by (eapply NativeCxxLogic.fetch_extend;[exact Found|exact Node|reflexivity]).
   set (N := eq_store M n q 1 false).
   set (J := equality_frame n (Caller k::K)).
-  destruct (equality_builder _ _ _ q 1 false _ _ _ _ _ _ _ _ _ _ _ _ _ Builder Links Earlier) as [Model Kept].
+  assert (Model : NativeKernelLinear.builder_at N a ds limits G r St).
+  { unfold N,eq_store,eq_memory. do 2 (apply builder_above;[|lia]). exact Builder. }
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fs & Read).
   assert (FetchEq : fetch N q = Some (eq_value 1 false x y)).
   { unfold N,eq_store,eq_memory. rewrite !NativeCxxLogic.fetch_there by (unfold q,equality_part;cbn [root NativeCxxValue.member extend];lia). exact EqObj. }
@@ -192,4 +193,29 @@ Proof.
   right. exists cl,hist,tau,held,f,d,lhs,rhs. split;[exact EqObj|].
   split;[lia|]. split;[exact Later|]. split;[exact Left|]. split;[exact Right|].
   split;[exact End|]. split;[exact Run|]. split;[exact Last|]. eexists. exact Path2.
+Qed.
+
+Theorem normalized_equation : forall i sigma own h k K M n refute a p ds limits G r St x y
+    slot gen cq gq xc xg rc rg,
+  let c := proposition_call refute a p k in let site := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in let P := Syntax.PEq (Syntax.TInt 1 false) x y in
+  owed i -> fit (environment i) -> client_at i first site ->
+  NativeKernelLinear.builder_at M a ds limits G r St -> builder_links a M slot gen cq gq xc xg rc rg ->
+  fetch M p = Some (enc_of_prop P) -> root p <> a -> NativeKernelTrees.prop_fits P ->
+  (completed_unit i own site first k K M n a ds limits G r
+     (proposition_post refute ds limits G St P) slot gen cq gq xc xg rc rg /\
+   failed_normal i first own k K M n refute a p) \/
+  exists cl hist tau held f d lhs rhs,
+    let q := equality_part p cl in let N := eq_store M n q 1 false in
+    let L := normal_slot f lhs N in let F := Automatic f :: equality_frame n (Caller k::K) in
+    let cmd := boolean_rhs refute a p n f (RVal (normalized rhs)) in
+    let target := (tau,Running cmd F (State L d)) in let last := at_host i tau own held cmd F in
+    fetch M q = Some (eq_value 1 false x y) /\ S n < f /\ f < d /\
+    NativeKernelTrees.term_fits lhs /\ NativeKernelTrees.term_fits rhs /\
+    followed first hist last /\ through_call i site (table_reply i (actual_plan i)) hist target /\
+    client_at i last target /\ exists events, client_interval first events last.
+Proof.
+  intros * Ow Fit At Builder _ Input Away Size.
+  exact (normalized_operands i sigma own h k K M n refute a p ds limits G r St x y
+    slot gen cq gq xc xg rc rg Ow Fit At Builder Input Away Size).
 Qed.

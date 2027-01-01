@@ -7,8 +7,10 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.builder_rejection
   NativeUnrTableBuildBoundary.decline_operand
   NativeUnrTableBuildBoundary.decline_normal
+  NativeUnrTableBuildBoundary.direct_to_lookup
   NativeUnrTableBuildBoundary.direct_until_lookup
   NativeUnrTableBuildBoundary.failed_before_leave
+  NativeUnrTableBuildBoundary.equation_from_source
   NativeUnrTableBuildBoundary.equation_prefix
   NativeUnrTableBuildBoundary.false_leaves
   NativeUnrTableBuildBoundary.truth_refusal
@@ -22,6 +24,7 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.truth_until_value
   NativeUnrTableBuildBoundary.truth_declined
   NativeUnrTableBuildBoundary.truth_passed
+  NativeUnrTableBuildBoundary.truth_to_lookup
   NativeUnrTableBuildBoundary.truth_before_table
   NativeUnrTableBuildBoundary.boundary_prefix
   NativeUnrTableBuildBoundary.proposition_boundary

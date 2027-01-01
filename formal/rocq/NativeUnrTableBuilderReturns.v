@@ -13401,7 +13401,87 @@ Proof.
   intros j Low. rewrite NativeCxxHeapLogic.lookup_update_other by lia. now apply Lower.
 Qed.
 
-Definition next_fact i init es z choices own a exit stack base fresh n later bound env places :=
+Definition reading_equation i init es z own a exit stack M n k env places ds limits G U since start :=
+  let K := Automatic a::stack in
+  let tables := (map division_row (Linear.sdivs U), Linear.svarmap U) in
+  (exists picks L key t w sign F resume later,
+    only_reads i init start later /\ recorded_cache i init es z a L later /\
+    division_guard since i init es z a tables later /\
+    result_at later i init es z picks own (fun _ => cache_find a key resume) F
+      (State L (S key)) (Normal (RVal VUnit)) /\
+    NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) U /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+    NativeUnrTableBuildBoundary.continuing_lookup a key L resume w sign t (actual i) F exit K M
+      (Nat.pred fuel_bound) U env places) \/
+  exists picks q f lhs d rhs j source term t holds cb later,
+    let L := truth_store (eq_store M n q 1 false) f lhs d rhs j source in
+    let F := truth_stack (Caller k::K) n f d j in
+    only_reads i init start later /\ recorded_cache i init es z a L later /\
+    division_guard since i init es z a tables later /\
+    result_at later i init es z picks own (fun _ => ask_truth a term holds cb) F
+      (State L (S (S j))) (Normal (RVal VUnit)) /\
+    S n < f /\ f < d /\ d < j /\
+    NativeKernelLinear.builder_at L a ds limits G fuel_bound U /\
+    fetch L term = Some (enc_of_term t) /\ root term <> a /\ NativeKernelTrees.term_fits t /\ truth_return cb.
+
+Lemma equation_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall choices own exit stack base size, invocation_before i init es a size ->
+  ~ builder_finish i init es z a own exit stack base size ->
+  forall fresh n k env places ds limits G U since start refute p w sign x y,
+  let M := (a,fresh)::base in let K := Automatic a::stack in
+  let Q := Syntax.PEq (Syntax.TInt w sign) x y in
+  a < n -> NativeKernelLinear.builder_at M a ds limits G fuel_bound U ->
+  builder_answer a env places (fun u => Leave (exit u)) k ->
+  fetch M p = Some (enc_of_prop Q) -> root p < a -> NativeKernelTrees.prop_fits Q ->
+  recorded_cache i init es z a M start ->
+  division_guard since i init es z a (map division_row (Linear.sdivs U),Linear.svarmap U) start ->
+  result_at start i init es z choices own (fun _ => proposition_call refute a p k) K
+    (State M n) (Normal (RVal VUnit)) ->
+  reading_equation i init es z own a exit stack M n k env places ds limits G U since start.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End. intros * Enter Stay. intros * Early Model Reply Read Low Size
+    Cache Guard ([data point] & post & out & held & Cut & Beg & Tail & Here & At).
+  cbn [snd] in Here. subst point.
+  destruct (NativeUnrTableBuildBoundary.equation_from_source i choices own held K k refute p a M n
+    ds limits G U w sign x y env places exit Ow Fit At Model Reply Read Low Size Early)
+    as [[(events & picks & live & d & answer & Walk & Seen & Late & Only)|
+          (events & picks & live & L & key & t & F & resume & Walk & Seen & Current & Valid & Key & Keep)]|
+         (_ & picks & live & q & f & lhs & d & rhs & j & source & term & t & holds & cb & events &
+          Walk & Seen & _ & Before & Later & Last & Current & _ & Arg & Away & Small & Back)].
+  all: destruct (client_prefix _ _ _ Walk data out post z dest Tail End)
+    as (final & suffix & Parts & Steps & Rest).
+  all: assert (Whole : es = (start ++ events) ++ suffix) by now rewrite Cut,Parts,app_assoc.
+  all: pose proof (routed_join _ _ _ _ _ Beg Steps) as Begin.
+  - exfalso. apply Stay.
+    refine (returned_on_stack i init es z a Ready Ow Fit Earlier dest End own exit stack base size fresh picks
+      d answer Enter Late Only _).
+    exists (start ++ events). eexists _,suffix,out,live.
+    exact (conj Whole (conj Begin (conj Rest (conj eq_refl Seen)))).
+  - left. exists picks,L,key,t,w,sign,F,resume,(start ++ events).
+    assert (Reads : only_reads i init start (start ++ events))
+      by exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk).
+    split;[exact Reads|]. split.
+    { refine (cache_in_memory _ _ _ _ _ _ _ _ (cache_through_terms _ _ _ _ _ _ _ _ Cache
+        (reads_terms_only _ _ _ _ Reads)) _).
+      exact (proj1 (proj2 (builder_tables _ _ _ _ _ _ _ _ _ _ Model Current eq_refl eq_refl eq_refl))). }
+    split;[exact (guard_reads since _ _ _ _ _ _ _ _ Guard Reads)|]. split.
+    { eexists _,suffix,out,live. exact (conj Whole (conj Begin (conj Rest (conj eq_refl Seen)))). }
+    exact (conj Current (conj Valid (conj Key Keep))).
+  - right. exists picks,q,f,lhs,d,rhs,j,source,term,t,holds,cb,(start ++ events).
+    assert (Reads : only_reads i init start (start ++ events))
+      by exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk).
+    split;[exact Reads|]. split.
+    { refine (cache_in_memory _ _ _ _ _ _ _ _ (cache_through_terms _ _ _ _ _ _ _ _ Cache
+        (reads_terms_only _ _ _ _ Reads)) _).
+      exact (proj1 (proj2 (builder_tables _ _ _ _ _ _ _ _ _ _ Model Current eq_refl eq_refl eq_refl))). }
+    split;[exact (guard_reads since _ _ _ _ _ _ _ _ Guard Reads)|]. split.
+    { eexists _,suffix,out,live. exact (conj Whole (conj Begin (conj Rest (conj eq_refl Seen)))). }
+    exact (conj Before (conj Later (conj Last (conj Current (conj Arg (conj Away (conj Small Back))))))).
+Qed.
+
+Definition next_fact i init es z choices own a exit stack base fresh n later bound env places ds limits G U since :=
   let ret := fun u => Leave (exit u) in
   let M := (a,fresh)::base in
   exists p rest goal cb refute q Q prefix,
@@ -13412,7 +13492,8 @@ Definition next_fact i init es z choices own a exit stack base fresh n later bou
     (rest = [] <-> refute = true) /\
     fetch M q = Some (enc_of_prop Q) /\ root q < a /\
     NativeKernelTrees.prop_fits Q /\ NativeKernelLinearSystem.admitted Q /\
-    (exists w sign x y, Q = Syntax.PEq (Syntax.TInt w sign) x y) /\
+    (exists w sign x y, Q = Syntax.PEq (Syntax.TInt w sign) x y /\
+      reading_equation i init es z own a exit stack M n cb env rest ds limits G U since prefix) /\
     only_reads i init later prefix /\
     result_at prefix i init es z choices own (fun _ => proposition_call refute a q cb)
       (Automatic a::stack) (State M n) (Normal (RVal VUnit)).
@@ -13422,17 +13503,19 @@ Lemma continue_facts : forall i init es z a,
   forall dest, calling (snd z) = Some dest ->
   forall choices own exit stack base size, invocation_before i init es a size ->
   ~ builder_finish i init es z a own exit stack base size ->
-  forall bound env places g H cs n later ds limits G U,
+  forall bound env places g H cs n later ds limits G U since,
   let fresh := Cell g (NativeUnrTableRegistrationBound.around H cs) in
   let M := (a,fresh)::base in
   let tail := fun u => Leave (exit u) in
   let cmd := fun _ : rv => request_done a env places tail in
   NativeKernelLinear.builder_at M a ds limits G fuel_bound U ->
+  recorded_cache i init es z a M later ->
+  division_guard since i init es z a (map division_row (Linear.sdivs U),Linear.svarmap U) later ->
   a < n -> NativeUnrTableBuildBoundary.remaining_facts a base bound env places ->
   result_at later i init es z choices own cmd (Automatic a::stack) (State M n) (Normal (RVal VUnit)) ->
-  next_fact i init es z choices own a exit stack base fresh n later bound env places.
+  next_fact i init es z choices own a exit stack base fresh n later bound env places ds limits G U since.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * End. intros * Enter Stay. intros * Model Time Remaining Here.
+  intros * Ready Ow Fit Earlier. intros * End. intros * Enter Stay. intros * Model Cache Guard Time Remaining Here.
   destruct places as [|p rest].
   { exfalso. apply Stay.
     destruct (final_constraints (actual i) base n a g H cs exit stack) as (v & cl & Move).
@@ -13465,7 +13548,12 @@ Proof.
   split;[exact Seen|]. split;[exact Low|]. split;[exact FitQ|]. split;[exact Ok|].
   split;[|exact (conj Reads Now)].
   destruct Q as [T x y| | | | | |];try contradiction.
-  - destruct T as [w sign| | |];try contradiction. now exists w,sign,x,y.
+  - destruct T as [w sign| | |];try contradiction. exists w,sign,x,y. split;[reflexivity|].
+    exact (equation_in_run i init es z a Ready Ow Fit Earlier dest End choices own exit stack base size Enter Stay
+      fresh n cb (in_builder pc pl ps goal facts a) rest ds limits G U since prefix refute q w sign x y
+      Time Model Reply Seen Low FitQ
+      (cache_through_terms _ _ _ _ _ _ _ _ Cache (reads_terms_only _ _ _ _ Reads))
+      (guard_reads since _ _ _ _ _ _ _ _ Guard Reads) Now).
   - exfalso. apply Stay.
     destruct (NativeUnrTableBuildBoundary.false_leaves (actual i) refute q a base fresh n stack cb (in_builder pc pl ps goal facts a) rest exit
       ds limits G fuel_bound U Model Reply
@@ -13477,7 +13565,7 @@ Proof.
       (Automatic a::stack) M n _ _ _ _ _ price dest End (ex_intro _ prefix Now) Move).
 Qed.
 
-Definition continued_boolean i init es z choices own a exit stack base ds limits G U M start c rows x bit :=
+Definition continued_boolean i init es z choices own a exit stack base ds limits G U M start c rows x bit since :=
   let first := NativeUnrTableFinishText.constraint_value (NativeUnrTableFinishInvocation.kept_pairs rows)
     (x - expected_bit bit + 0)%Z in
   let back := fold_left subtract_row rows [] in
@@ -13495,15 +13583,20 @@ Definition continued_boolean i init es z choices own a exit stack base ds limits
       (fun _ => NativeUnrTableBuildFacts.request_done a env places (fun u => Leave (exit u)))
       (Automatic a::stack) (State ((a,fresh)::base) (S n)) (Normal (RVal VUnit)) /\
     NativeKernelLinear.builder_at ((a,fresh)::base) a ds limits G fuel_bound (after_boolean U rows x bit) /\
-    next_fact i init es z choices own a exit stack base fresh (S n) later bound env places.
+    recorded_cache i init es z a ((a,fresh)::base) later /\
+    division_guard since i init es z a (map division_row (Linear.sdivs U),Linear.svarmap U) later /\
+    next_fact i init es z choices own a exit stack base fresh (S n) later bound env places
+      ds limits G (after_boolean U rows x bit) since.
 
 Lemma continue_boolean : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall dest, calling (snd z) = Some dest ->
   forall choices own exit stack base size, invocation_before i init es a size ->
   ~ builder_finish i init es z a own exit stack base size ->
-  forall K M call start c rows x bit old bound env places ds limits G U,
+  forall K M call start c rows x bit old bound env places ds limits G U since,
   NativeKernelLinear.builder_at M a ds limits G fuel_bound U -> occupied rows -> rows_fit rows ->
+  recorded_cache i init es z a M start ->
+  division_guard since i init es z a (map division_row (Linear.sdivs U),Linear.svarmap U) start ->
   a < c -> NativeUnrTableBuildBoundary.remaining_facts a base bound env places ->
   boolean_resumed i init es z choices own a K M (S (S (S c))) call start c rows x bit ->
   (forall cl f err, NativeKernelInterface.core_error err ->
@@ -13512,9 +13605,9 @@ Lemma continue_boolean : forall i init es z a,
   (forall cl f fields, contents cl = VObj C_Builder fields ->
     NativeUnrTableBuildBoundary.system_pass (actual i) a exit (Automatic a::stack) ((a,old)::base) env places cl f M
       (ends call K (State (update a cl M) f) (Normal (NativeUnrTableRegistrationBound.accepted VUnit)))) ->
-  continued_boolean i init es z choices own a exit stack base ds limits G U M start c rows x bit.
+  continued_boolean i init es z choices own a exit stack base ds limits G U M start c rows x bit since.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * End. intros * Enter Stay. intros * Model Order Fits Early Remaining
+  intros * Ready Ow Fit Earlier. intros * End. intros * Enter Stay. intros * Model Order Fits Cache Guard Early Remaining
     (g & H & cs & f & Late & Get & Wide & Size & Back & Empty & Scan & Turn & Returned & Single & All) Changed Passed.
   set (first := NativeUnrTableFinishText.constraint_value (NativeUnrTableFinishInvocation.kept_pairs rows)
     (x - expected_bit bit + 0)%Z).
@@ -13562,8 +13655,15 @@ Proof.
   split;[exact Bound|]. split;[exact Ordered|]. split;[exact Safe|]. split;[lia|].
   split;[exact Time|]. split;[exact Flow|]. split;[exact Reads|]. split;[exact Now|].
   split;[exact Built|].
+  assert (Writes : terms_only i init start later).
+  { exact (through_join _ _ _ _ _ _ (proj1 (subscript_effects _ _ _ _ _ Flow)) (reads_terms_only _ _ _ _ Reads)). }
+  assert (Live : recorded_cache i init es z a ((a,fresh)::base) later).
+  { refine (cache_in_memory _ _ _ _ _ _ _ _ (cache_through_terms _ _ _ _ _ _ _ _ Cache Writes) _).
+    exact (proj1 (proj2 (builder_tables _ _ _ _ _ _ _ _ _ _ Model Built eq_refl eq_refl eq_refl))). }
+  pose proof (guard_terms since _ _ _ _ _ _ _ _ Guard Writes) as Keys.
+  split;[exact Live|]. split;[exact Keys|].
   exact (continue_facts i init es z a Ready Ow Fit Earlier dest End choices own exit stack base size Enter Stay
-    bound env places (S (S g)) H ((cs ++ [first]) ++ [second]) (S n) later ds limits G (after_boolean U rows x bit) Built ltac:(lia) Remaining Now).
+    bound env places (S (S g)) H ((cs ++ [first]) ++ [second]) (S n) later ds limits G (after_boolean U rows x bit) since Built Live Keys ltac:(lia) Remaining Now).
 Qed.
 
 Definition right_in_run i init es z a own exit stack base ds limits G U rows x K R c pre :=
@@ -13586,7 +13686,8 @@ Definition right_in_run i init es z a own exit stack base ds limits G U rows x K
        (expected_heap L (S c) bit) (S (S (S c))) ret later c rows x bit /\
      boolean_resumed i init es z picks own a (Automatic (S c)::Automatic c::K)
        (expected_heap L (S c) bit) (S (S (S c))) ret later c rows x bit /\
-     continued_boolean i init es z picks own a exit stack base ds limits G U (expected_heap L (S c) bit) later c rows x bit).
+     continued_boolean i init es z picks own a exit stack base ds limits G U (expected_heap L (S c) bit) later c rows x bit
+       (Some (List.length pre))).
 
 Lemma next_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -13703,9 +13804,14 @@ Proof.
     split;[exact Reply|]. split;[exact Now|]. split;[exact Later|]. split;[exact Difference|]. split;[exact Turn|].
     assert (Kept : NativeKernelLinear.builder_at (expected_heap L (S c) bit) a ds limits G fuel_bound U).
     { unfold expected_heap,L,NativeUnrTableBuildText.held_sub. do 2 (apply builder_above;[|lia]). exact Model. }
+    assert (Cached : recorded_cache i init es z a (expected_heap L (S c) bit) later).
+    { refine (cache_in_memory _ _ _ _ _ _ _ _ (cache_through_terms _ _ _ _ _ _ _ _ Cache
+        (reads_terms_only _ _ _ _ Reads)) _).
+      exact (proj1 (proj2 (builder_tables _ _ _ _ _ _ _ _ _ _ Model Kept eq_refl eq_refl eq_refl))). }
     exact (continue_boolean i init es z a Ready Ow Fit Earlier _ End picks own exit stack base size Enter Stay
       (Automatic (S c)::Automatic c::K) (expected_heap L (S c) bit) ret later c rows x bit old bound env places
-      ds limits G U Kept Order Fits Early Remaining Turn Changed Passed).
+      ds limits G U (Some (List.length pre)) Kept Order Fits Cached
+      (guard_reads _ _ _ _ _ _ _ _ _ Guard Reads) Early Remaining Turn Changed Passed).
 Qed.
 
 Definition live_literal_with (keep : Prop -> Prop -> Prop) cs i init es z a own ret J N :=

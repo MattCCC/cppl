@@ -2,5 +2,8 @@ From CppL Require NativeUnrTableBuildTruthCall.
 Print Assumptions NativeUnrTableBuildTruthCall.links_below
   NativeUnrTableBuildTruthCall.truth_used
   NativeUnrTableBuildTruthCall.boolean_equation
+  NativeUnrTableBuildTruthCall.truth_site_links
+  NativeUnrTableBuildTruthCall.truth_position_from_source
   NativeUnrTableBuildTruthCall.truth_position
+  NativeUnrTableBuildTruthCall.boolean_position_from_source
   NativeUnrTableBuildTruthCall.boolean_position.
