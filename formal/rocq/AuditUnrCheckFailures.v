@@ -1,0 +1,3 @@
+From CppL Require NativeUnrCheckFailures.
+Print Assumptions NativeUnrCheckFailures.command_progress
+  NativeUnrCheckFailures.table_by_progress.
