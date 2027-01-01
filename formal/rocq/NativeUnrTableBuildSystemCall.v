@@ -38,8 +38,10 @@ Definition system_main pc goal pl n :=
 Definition system_reply (ret : control -> command) :=
   forall v, ret (CReturn v) = Leave (Leave (Leave (Return v))).
 Definition system_stack handler n k K := Handler handler::Automatic (S n)::Automatic n::Caller k::K.
+Definition system_variant := Eval vm_compute in
+  NativeUnrMarks.variant (NativeUnrMarks.mk_limit NativeUnrRun.kernel_marks) 465 18%N.
 Definition system_call pc rows goal pl locals :=
-  Invoke 9681 [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals].
+  Invoke system_variant [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals].
 Definition system_cells M n rows locals := (S n,Cell 0 locals)::(n,Cell 0 rows)::M.
 Lemma start_system : forall E pc goal pl q f count sp offset len ds rev P limits k K M n,
   let rows := VSpan sp offset len in let locals := VSpan q f count in
@@ -63,7 +65,7 @@ Proof.
   assert (Decl : kernel_function 465 = Some code) by (vm_compute;reflexivity);
   pose proof (NativeUnrRunWithin.entered_function 465 code 18%N
     [RLoc pc;RVal rows;RLoc goal;RLoc pl;RVal locals] Decl) as Entry.
-  assert (Num : NativeUnrMarks.variant (NativeUnrMarks.mk_limit NativeUnrRun.kernel_marks) 465 18%N = 9681%positive)
+  assert (Num : NativeUnrMarks.variant (NativeUnrMarks.mk_limit NativeUnrRun.kernel_marks) 465 18%N = system_variant)
     by (vm_compute;reflexivity).
   Local Opaque NativeUnrSource.declare_handed.
   rewrite Num in Entry. unfold rows,locals in Entry |- *. rewrite Entry. clear Entry Decl. expose_source.

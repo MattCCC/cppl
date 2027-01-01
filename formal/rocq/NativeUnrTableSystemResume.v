@@ -869,7 +869,7 @@ Lemma system_conversion : forall env pc a goal pl l R U V W X k,
   assoc "locals" env = Some (LRef X (at_cell l)) ->
   text env translate_facts k =
     Invoke 92 [RLoc (at_cell a)] (fun facts => Invoke 92 [RLoc (at_cell l)] (fun locals =>
-      Invoke 9681 [RLoc pc;facts;RLoc goal;RLoc pl;locals] k)).
+      Invoke system_variant [RLoc pc;facts;RLoc goal;RLoc pl;locals] k)).
 Proof.
   intros * C A G L S. unfold translate_facts,system_operands.
   cbn [NativeUnrSource.eval].
@@ -1063,14 +1063,14 @@ Proof.
     (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
   pose proof (ready_client i sigma own h c K d (proj1 View)) as Tidy.
   set (two := fun rows => Invoke 92 [RLoc (at_cell l)] (fun locals =>
-    Invoke 9681 [RLoc pc;rows;RLoc goal;RLoc pl;locals] k)).
+    Invoke system_variant [RLoc pc;rows;RLoc goal;RLoc pl;locals] k)).
   pose proof (system_conversion _ _ _ _ _ _ _ _ _ _ _ k C A Q L S0) as Form.
   destruct (current_span (actual i) sigma own h two K a t (map enc_of_prop Fs)
     Tidy Values) as (g & left & Facts & First).
   rewrite length_map in First.
   set (sp := Place a (Some g) []) in *.
   set (rows := VSpan sp 0 (List.length Fs)).
-  set (one := fun locals => Invoke 9681 [RLoc pc;RVal rows;RLoc goal;RLoc pl;locals] k).
+  set (one := fun locals => Invoke system_variant [RLoc pc;RVal rows;RLoc goal;RLoc pl;locals] k).
   destruct (current_span (actual i) sigma own h one K l ty (map enc_ty (rev G))
     Tidy Binders) as (gen & right & Locals & Second).
   rewrite length_map,length_rev in Second.

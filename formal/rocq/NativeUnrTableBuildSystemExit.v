@@ -213,7 +213,7 @@ Proof.
       + do 2 apply pass_drop. apply resting. }
   destruct (entering _ _ _ _ _ _ _ _ _ _ At) as (_ & _ & _ & g & Led & _).
   assert (Same : result = answer).
-  { refine (scoped_answer i pi sigma k K M n 9681 args pre picks leave frames L d answer
+  { refine (scoped_answer i pi sigma k K M n system_variant args pre picks leave frames L d answer
       u result _ _ _ _ (State M d) Ow (ex_intro _ g Led) Path _ Report Enter Exit).
     destruct answer;cbn [scope_on snd ends frames app NativeUnrBufferStack.automatics];right;now left. }
   subst result. destruct answer;[apply Good;reflexivity|exact Only].
@@ -248,7 +248,7 @@ Proof.
   intros * Ready Ow Fit Past At Context Limits Locals Origin Window Goal Valid Bound Facts
     Reply Catch Move Seen Only.
   set (args := [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]).
-  destruct (client_response_course i init old sigma own h k K M n 9681 args events picks out leave F L d answer
+  destruct (client_response_course i init old sigma own h k K M n system_variant args events picks out leave F L d answer
     Ready Ow Fit Past At Move Seen) as (pi & pre & Path).
   split.
   { exact (scoped_system i sigma own h k K M n pc pl goal ds limits G Fs P q f sp before rest v t
