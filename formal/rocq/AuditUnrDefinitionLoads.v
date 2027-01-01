@@ -21,6 +21,8 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.local_terms
   NativeUnrDefinitionLoads.local_open_terms
   NativeUnrDefinitionLoads.context
+  NativeUnrDefinitionLoads.local_constraint
+  NativeUnrDefinitionLoads.local_emitted
   NativeUnrDefinitionLoads.supplied
   NativeUnrDefinitionLoads.with_gap
   NativeUnrDefinitionLoads.local_box

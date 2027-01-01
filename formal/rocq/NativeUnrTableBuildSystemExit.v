@@ -76,7 +76,7 @@ Lemma arithmetic_report : forall E M n pc pl goal ds limits G Fs P q f sp before
   NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
   exists d result,
     reports E (system_call pc rows goal pl locals) (State M n) (fun _ => True) (State M d) result /\
-    (forall x, result = Normal x -> system_result ds limits G Fs P (Normal x)).
+    (forall x, result = Normal x -> emitted_result ds limits G Fs P (Normal x)).
 Proof.
   intros * Low Context Limits (p & j & ty & head & tail & Arg & Len & Back & Size & Types)
     Origin Window Goal Valid Bound Facts.
@@ -90,7 +90,7 @@ Proof.
       rewrite length_map. exact (conj eq_refl (conj eq_refl Read)).
     - right. pose proof (f_equal (@List.length _) Empty) as Len0. rewrite length_map in Len0.
       split;[exact I|]. split;[exact Empty|]. unfold rows. rewrite Len0. reflexivity. }
-  pose proof (NativeKernelLinearSystemMain.arithmetic_system_ranges
+  pose proof (NativeKernelLinearSystemMain.arithmetic_system_emits
     NativeKernelCheckRefinement.type_of_ok NativeKernelCheckRefinement.normalizer
     NativeKernelCheckRefinement.values_at_all_levels NativeKernelCheckRefinement.truth_holds
     (NativeUnrRun.choosing_as E) (RLoc pc) (RVal rows) (RLoc goal) (RLoc pl) (RVal locals)
@@ -191,7 +191,7 @@ Lemma scoped_system : forall i sigma own h k K M n pc pl goal ds limits G Fs P
   system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
   through_call i (sigma,Running c K (State M n)) pi pre (picks,ends leave F (State L d) answer) ->
   allocation_exit answer ->
-  system_result ds limits G Fs P answer.
+  emitted_result ds limits G Fs P answer.
 Proof.
   intros * Ow At Context Limits Locals Origin Window Goal Valid Bound Facts Reply Catch Path Only.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
@@ -240,7 +240,7 @@ Theorem leaving_system : forall i init old sigma own h k K M n pc pl goal ds lim
   system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
   host_walk first events endpt -> client_at i endpt (picks,ends leave F (State L d) answer) ->
   allocation_exit answer ->
-  system_result ds limits G Fs P answer /\
+  emitted_result ds limits G Fs P answer /\
   exists path live,
     let final := response_point (actual i) picks own live k K answer 0 in
     host_walk first path final /\ client_at i final (picks,ends k K (State M d) answer).

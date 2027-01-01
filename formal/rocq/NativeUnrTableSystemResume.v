@@ -575,7 +575,7 @@ Proof.
     apply (IH hs z post suffix More (le_S_n _ _ Len)). now injection Same.
 Qed.
 
-Lemma resume_answer : forall i z a own ret handler M n k K rows locals cl
+Lemma resume_answer_for : forall obj i z a own ret handler M n k K rows locals cl
     x post dest ds limits G Fs P before entry rest picks held d answer,
   let leave := fun v => Leave (ret (CReturn v)) in
   let F := Automatic a::system_stack handler n k K in
@@ -585,12 +585,12 @@ Lemma resume_answer : forall i z a own ret handler M n k K rows locals cl
   system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
   post = before ++ rest -> runs x before entry -> runs entry rest z -> a < d ->
   on_client entry final -> client_at i final (picks,ends leave F (State L d) answer) ->
-  allocation_exit answer -> system_result ds limits G Fs P answer ->
+  allocation_exit answer -> result_for obj ds limits G Fs P answer ->
   exists fs mid suffix tau out tick result,
     let final := response_point (actual i) tau own out k K result 0 in
     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
     on_client mid final /\ client_at i final (tau,ends k K (State M tick) result) /\
-    n < tick /\ system_result ds limits G Fs P result.
+    n < tick /\ result_for obj ds limits G Fs P result.
 Proof.
   intros * Early Call Reply Catch Parts Head Tail Late At Seen Only Result.
   assert (Text : passage (actual i) [] (ends leave F (State L d) answer) (ends k K (State M d) answer)).
@@ -609,6 +609,24 @@ Proof.
   split;[exact There|]. split;[exact End|]. split;[lia|exact Result].
 Qed.
 
+Lemma resume_answer : forall i z a own ret handler M n k K rows locals cl
+    x post dest ds limits G Fs P before entry rest picks held d answer,
+  let leave := fun v => Leave (ret (CReturn v)) in
+  let F := Automatic a::system_stack handler n k K in
+  let L := (a,cl)::system_cells M n rows locals in
+  let final := response_point (actual i) picks own held leave F answer 0 in
+  n < a -> calling (snd z) = Some dest ->
+  system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
+  post = before ++ rest -> runs x before entry -> runs entry rest z -> a < d ->
+  on_client entry final -> client_at i final (picks,ends leave F (State L d) answer) ->
+  allocation_exit answer -> system_result ds limits G Fs P answer ->
+  exists fs mid suffix tau out tick result,
+    let final := response_point (actual i) tau own out k K result 0 in
+    post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+    on_client mid final /\ client_at i final (tau,ends k K (State M tick) result) /\
+    n < tick /\ system_result ds limits G Fs P result.
+Proof. exact (resume_answer_for system_object). Qed.
+
 Lemma resume_rejection : forall i init es z a own ret handler M n k K rows locals cl
     prefix x post dest ds limits G Fs P,
   es = prefix ++ post -> runs (initial i init) prefix x ->
@@ -620,20 +638,20 @@ Lemma resume_rejection : forall i init es z a own ret handler M n k K rows local
     let final := response_point (actual i) tau own out k K answer 0 in
     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
     on_client mid final /\ client_at i final (tau,ends k K (State M d) answer) /\
-    n < d /\ system_result ds limits G Fs P answer.
+    n < d /\ emitted_result ds limits G Fs P answer.
 Proof.
   intros * Split Start Early Call Reply Catch
     (pre & entry & rest & picks & held & d & answer & Cut & Beg & Tail & Len & Late & At & Seen & Only & Result).
   destruct (between_prefixes _ _ _ Start _ _ post rest Beg Len (eq_trans (eq_sym Split) Cut))
     as (before & Parts & Head).
-  exact (resume_answer i z a own ret handler M n k K rows locals cl x post dest ds limits G Fs P
+  exact (resume_answer_for NativeKernelLinearSystemMain.emitted_system i z a own ret handler M n k K rows locals cl x post dest ds limits G Fs P
     before entry rest picks held d answer Early Call Reply Catch Parts Head Tail Late At Seen Only
-    (Result _ _ _ _ _)).
+    (refusal_result _ _ _ _ _ _ (fun facts => Result ds limits G facts P))).
 Qed.
 
 (* A Builder that returns before a member operation resumes the actual
    caller. In the remaining branch the first operation is on this path. *)
-Theorem system_read_at_request : forall i init es z,
+Theorem system_read_with_emission : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
     q f sp before rest v t r b site u rho cmd J held mem,
@@ -659,7 +677,7 @@ Theorem system_read_at_request : forall i init es z,
      post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
      (exists st, snd (A.active (fst (snd mid))) = AtClient st final) /\
      B.client_at i final (tau,NativeUnrTableSearch.ends k K (State M d) answer) /\
-     n < d /\ system_result ds limits G Fs P answer) in
+     n < d /\ emitted_result ds limits G Fs P answer) in
   returned \/ builder_at_request i init es z held mem cmd /\
     (receivers_before i init (List.length es) ->
       returned \/ row_origin i init (List.length es) (fst r) cmd (src held mem) \/
@@ -765,7 +783,7 @@ Proof.
            Len0 & Late & [place There] & Live & Only).
          destruct (between_prefixes _ _ _ Start _ _ post suffix Beg Len0 (eq_trans (eq_sym Split) Cut))
            as (path & Parts0 & Run).
-         refine (resume_answer i z a own ret handler M n k K rows locals cl x post dest ds limits G Fs P
+         refine (resume_answer_for NativeKernelLinearSystemMain.emitted_system i z a own ret handler M n k K rows locals cl x post dest ds limits G Fs P
            path y suffix picks live tick result ltac:(unfold a;lia) Call ReturnTo Handles Parts0 Run Rest Late
            ltac:(exists place;now rewrite There) Live Only _).
          destruct (NativeUnrTableCacheOrigin.source_interval i init (List.length es) Ready Earlier
@@ -794,6 +812,51 @@ Proof.
       * intros field_id p Safe Use. right. right. right. right. right. left.
         exists es,z,a,field_id. exact (conj eq_refl (conj eq_refl (conj (or_intror Path) (conj Safe Use)))).
       * intro Guard. right. exists es,z. exact (conj eq_refl (conj eq_refl (conj Path Guard))).
+Qed.
+
+Theorem system_read_at_request : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
+    q f sp before rest v t r b site u rho cmd J held mem,
+  let M := memory (src own h) in
+  let n := next (src own h) in
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let first := at_host i sigma own h c K in
+  let x := (previous,(A.Point (armed,AtClient entry first) first [] replies,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  let returned :=
+    (exists fs mid suffix tau out d answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists st, snd (A.active (fst (snd mid))) = AtClient st final) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends k K (State M d) answer) /\
+     n < d /\ system_result ds limits G Fs P answer) in
+  returned \/ builder_at_request i init es z held mem cmd /\
+    (receivers_before i init (List.length es) ->
+      returned \/ row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+      pending_builder i init es z held mem).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Split Start Tail End Table Context Limits Locals Origin
+    Window Goal Valid Bound Facts.
+  pose proof (system_read_with_emission i init es z Ready Ow Fit Earlier
+    prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
+    q f sp before rest v t r b site u rho cmd J held mem Split Start Tail End Table Context Limits Locals
+    Origin Window Goal Valid Bound Facts) as Result.
+  destruct Result as [Done|[Build More]].
+  2: right; split;[exact Build|]; intro Prior; destruct (More Prior) as [Done|Other];[|now right].
+  all: left; destruct Done as (fs & mid & suffix & tau & out & d & answer & Eq & Head & Run & At & Seen & Later & Good).
+  all: exists fs,mid,suffix,tau,out,d,answer.
+  all: exact (conj Eq (conj Head (conj Run (conj At (conj Seen (conj Later (output_result _ _ _ _ _ _ Good))))))).
 Qed.
 
 Theorem system_at_request : forall i init es z,

@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeCxxSyntax NativeCxxInduction NativeCxxTyping NativeCxxParser NativeCxxSemantics NativeCxxOrder
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrScope
   NativeUnrBufferJoin NativeUnrBufferDefinitions NativeUnrBufferUnwind NativeUnrBufferVisible.
+From CppL Require NativeKernelInterface NativeKernelLinearSystemMain NativeKernelLinearValues.
 From CppL Require NativeUnrBufferTags NativeUnrBufferEvidence NativeKernelTokens NativeUnrBufferLinks.
 From CppL Require Import NativeTypeAdmission NativeKernelObjects NativeKernelOpenObjects
   NativeKernelReachedTokens NativeKernelArgumentOwners NativeObligations.
@@ -465,6 +466,25 @@ Proof.
   - apply Forall_forall. intros T _. encoded. apply local_types.
   - apply local_types.
   - apply local_terms.
+Qed.
+
+Lemma local_constraint : forall c, local_value i (NativeKernelInterface.enc_constraint c).
+Proof.
+  intro c. unfold NativeKernelInterface.enc_constraint. encoded.
+  apply Forall_forall. intros row _. unfold enc_row,VPair. encoded.
+Qed.
+
+Lemma local_emitted : forall sys v,
+  NativeKernelLinearSystemMain.emitted_system sys v -> local_value i v.
+Proof.
+  intros * [_ (vars & hints & _ & ->)].
+  unfold enc_system, NativeKernelLinearValues.enc_vars. encoded.
+  - apply Forall_forall. intros [var hint] _.
+    unfold enc_avar, enc_of_term, enc_term. encoded. apply local_terms.
+  - apply Forall_forall. intros c _. apply local_constraint.
+  - apply Forall_forall. intros pair _. unfold NativeKernelInterface.enc_disjunction.
+    apply O.every_vec; [reflexivity|]. constructor;[apply local_constraint|].
+    constructor; [apply local_constraint|constructor].
 Qed.
 
 Lemma supplied : forall x, local_value i (given_definition x).

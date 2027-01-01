@@ -7,4 +7,7 @@ Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.checker_value
   NativeUnrCheckResume.advance_entry
   NativeUnrCheckResume.request_by_caller
-  NativeUnrCheckResume.checked_value.
+  NativeUnrCheckResume.checked_value
+  NativeUnrCheckResume.emitted_value
+  NativeUnrCheckResume.advance_from_inputs
+  NativeUnrCheckResume.request_from_inputs.

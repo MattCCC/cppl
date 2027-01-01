@@ -339,7 +339,7 @@ Lemma guard_client_exit : forall i sigma own h c K M n N F ret ds limits G Fs P 
   client_at i first start ->
   passage (actual i) [] (snd start) (Running cmd F (State N d)) ->
   n < d -> guard_failure (actual i) N F ret cmd d ->
-  exit_before_builder first i start first own ret F N n ds limits G Fs P.
+  emitted_before first i start first own ret F N n ds limits G Fs P.
 Proof.
   intros * Client Run Early Failed.
   destruct (diagnostic_return i sigma own h c K M n N F ret system_error_reply cmd d Client Run Failed)
@@ -356,10 +356,10 @@ Lemma guard_exit : forall i sigma own h c K M n N F ret ds limits G Fs P cmd d,
   client_at i first start ->
   passage (actual i) [] (snd start) (Running cmd F (State N d)) ->
   n < d -> guard_failure (actual i) N F ret cmd d ->
-  builder_exit i start first own ret F N n ds limits G Fs P.
+  emitted_exit i start first own ret F N n ds limits G Fs P.
 Proof.
   intros * Client Run Early Failed.
-  exact (tested_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  exact (tested_exit_for NativeKernelLinearSystemMain.emitted_system _ _ _ _ _ _ _ _ _ _ _ _ _ _
     (guard_client_exit i sigma own h c K M n N F ret ds limits G Fs P cmd d Client Run Early Failed)).
 Qed.
 
@@ -421,7 +421,7 @@ Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal d
   exists policy full tau held d result,
     let target := (tau,ends k K (State M d) result) in
     let final := response_point (actual i) tau own held k K result 0 in
-    n < d /\ system_result ds limits G Fs P result /\ charged (actual i) result (requests full) /\
+    n < d /\ emitted_result ds limits G Fs P result /\ charged (actual i) result (requests full) /\
     resumed_execution i init old start first policy full tau own held k K M d result /\
     through_call i start (table_reply i policy) full target /\ client_at i final target /\
     ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
@@ -448,8 +448,8 @@ Proof.
     exact (conj Len (conj (Kept _ _ Back) (conj Size Types))). }
   assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
   { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
-  assert (ExitBody : exit_before_builder first i start first own ret F N n ds limits G Fs P \/
-    (builder_exit i start first own ret F N n ds limits G Fs P /\ system_declaration i first own k K M n rows locals)).
+  assert (ExitBody : emitted_before first i start first own ret F N n ds limits G Fs P \/
+    (emitted_exit i start first own ret F N n ds limits G Fs P /\ system_declaration i first own k K M n rows locals)).
   { destruct (size_branches (actual i) pc goal pl N n (S (S n)) limits ret F
       sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits) as [Yes No].
     destruct (le_lt_dec (List.length Fs) (max_arithmetic_facts limits)) as [Small|Large].
@@ -500,7 +500,7 @@ Proof.
     let target := (tau,ends (fun v => ret (CReturn v)) F (State N d) result) in
     copy_walk (actual i) first es final /\ through_call i start (table_reply i policy) es target /\
     client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
-    system_result ds limits G Fs P result /\
+    emitted_result ds limits G Fs P result /\
     ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
       system_declaration i first own k K M n rows locals)).
   { destruct ExitBody as [(plan & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good & Path)
@@ -552,5 +552,5 @@ Proof.
   destruct (checked_system_path i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t Ready Ow Fit Past Client Context Limits Span Origin Window Goal Valid Bound Facts)
     as (policy & full & tau & held & d & result & Later & Good & Paid & End & Run & Here & _).
-  exists policy,full,tau,held,d,result. exact (conj Later (conj Good (conj Paid (conj End (conj Run Here))))).
+  exists policy,full,tau,held,d,result. exact (conj Later (conj (output_result _ _ _ _ _ _ Good) (conj Paid (conj End (conj Run Here))))).
 Qed.

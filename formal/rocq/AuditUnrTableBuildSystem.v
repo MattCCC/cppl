@@ -5,4 +5,6 @@ Print Assumptions NativeUnrTableBuildSystem.system_before_leave
   NativeUnrTableBuildSystem.builder_choice
   NativeUnrTableBuildSystem.fact_tail
   NativeUnrTableBuildSystem.builder_calls
-  NativeUnrTableBuildSystem.builder_invoked.
+  NativeUnrTableBuildSystem.builder_invoked
+  NativeUnrTableBuildSystem.output_result
+  NativeUnrTableBuildSystem.refusal_result.

@@ -12,4 +12,5 @@ Print Assumptions NativeUnrTableBuildAdmission.pure_client
   NativeUnrTableBuildAdmission.tests_before_builder
   NativeUnrTableBuildAdmission.admission_loop
   NativeUnrTableBuildAdmission.accepted_builder
-  NativeUnrTableBuildAdmission.checked_builder.
+  NativeUnrTableBuildAdmission.checked_builder
+  NativeUnrTableBuildAdmission.tested_exit_for.

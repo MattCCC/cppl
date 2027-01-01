@@ -45,7 +45,7 @@ Lemma system_before_leave : forall E M n a cell ds limits G r St ret K,
   exists v cl, passage E []
     (Running (final_value a (fun u => Leave (ret u))) (Automatic a::K) (State N n))
     (ends (fun v => Leave (ret (CReturn v))) (Automatic a::K) (State ((a,cl)::M) n) (system_ok v)) /\
-    system_object (LinearCanonical.canonical_system (NativeKernelLinearSystemMain.system_of St)) v.
+    NativeKernelLinearSystemMain.emitted_system (LinearCanonical.canonical_system (NativeKernelLinearSystemMain.system_of St)) v.
 Proof.
   intros * Builder.
   destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
@@ -54,7 +54,7 @@ Proof.
     Some (enc_system (NativeKernelLinearValues.enc_vars (Linear.svars St) hints)
         (map LinearCanonical.canonical (Linear.scons St)) (map LinearCanonical.canonical_pair (Linear.sdisj St)))).
   { unfold fetch. change (root _) with a. rewrite Get. reflexivity. }
-  do 2 eexists. split;[|apply NativeKernelLinearSystemMain.take_object;exact Count].
+  do 2 eexists. split;[|apply NativeKernelLinearSystemMain.emitted_by_take;exact Count].
   unfold final_value. nested_call. expose_source.
   eapply pass_peek;[exact View|reflexivity|expose_source].
   eapply pass_load;[exact View|reflexivity|reflexivity|expose_source].
@@ -71,7 +71,7 @@ Lemma take_system : forall E M n a cell ds limits G r St ret K,
   exists v, passage E []
     (Running (final_value a (fun u => Leave (ret u))) (Automatic a::K) (State N n))
     (ends (fun v => ret (CReturn v)) K (State M n) (system_ok v)) /\
-    system_object (LinearCanonical.canonical_system (NativeKernelLinearSystemMain.system_of St)) v.
+    NativeKernelLinearSystemMain.emitted_system (LinearCanonical.canonical_system (NativeKernelLinearSystemMain.system_of St)) v.
 Proof.
   intros * Builder.
   destruct (system_before_leave E M n a cell ds limits G r St ret K Builder) as (v & cl & Move & Object).
@@ -79,10 +79,10 @@ Proof.
   eapply (passage_join E [] _ _ [] _ Move). apply pass_leave. apply resting.
 Qed.
 
-Definition system_result ds limits G Fs P (result : ending rv) :=
+Definition result_for (obj : Certificate.system -> NativeCxxValue.value -> Prop) ds limits G Fs P (result : ending rv) :=
   match result with
   | Normal v =>
-      (exists s b, result = system_ok b /\ system_object (LinearCanonical.canonical_system s) b /\
+      (exists s b, result = system_ok b /\ obj (LinearCanonical.canonical_system s) b /\
          system_fits (LinearCanonical.canonical_system s) /\
          NativeKernelLinear.eventually (fun j => Linear.arithmetic_system_at
            (signature_of ds) (body_of ds) G (S (max_term_depth limits)) j Fs P) s) \/
@@ -90,14 +90,39 @@ Definition system_result ds limits G Fs P (result : ending rv) :=
   | Thrown e => NativeCxxLogic.only_allocation e
   end.
 
-Definition builder_exit i origin first own ret K M a ds limits G Fs P :=
+Definition system_result := result_for system_object.
+Definition emitted_result := result_for NativeKernelLinearSystemMain.emitted_system.
+
+Lemma output_result : forall ds limits G Fs P answer,
+  emitted_result ds limits G Fs P answer -> system_result ds limits G Fs P answer.
+Proof.
+  intros * Good. destruct answer;[|exact Good].
+  destruct Good as [(s & w & Eq & [Obj _] & Rest)|Error];[|now right].
+  left. exists s,w. exact (conj Eq (conj Obj Rest)).
+Qed.
+
+(* An early refusal works for any facts. In particular PFalse
+   cannot reach a successful conversion in Linear.fact. *)
+Lemma refusal_result : forall ds limits G Fs P answer,
+  (forall facts, system_result ds limits G facts P answer) ->
+  emitted_result ds limits G Fs P answer.
+Proof.
+  intros * Good. destruct answer;[|exact (Good Fs)].
+  destruct (Good [Syntax.PFalse]) as [(s & w & _ & _ & _ & j & Later)|Error];[|now right].
+  specialize (Later j (le_n j)). discriminate.
+Qed.
+
+Definition builder_exit_for obj i origin first own ret K M a ds limits G Fs P :=
   exists plan full picks held d answer,
     let k := fun v => ret (CReturn v) in
     let final := response_point (actual i) picks own held k K answer 0 in
     let target := (picks,ends k K (State M d) answer) in
     copy_walk (actual i) first full final /\ through_call i origin (table_reply i plan) full target /\
     client_at i final target /\ charged (actual i) answer (requests full) /\ a < d /\
-    system_result ds limits G Fs P answer.
+    result_for obj ds limits G Fs P answer.
+
+Definition builder_exit := builder_exit_for system_object.
+Definition emitted_exit := builder_exit_for NativeKernelLinearSystemMain.emitted_system.
 
 Lemma answer_request : forall i origin first own ret K M a ds limits G Fs P env places
     base pre sigma h k cell n cmd r post,
@@ -107,7 +132,7 @@ Lemma answer_request : forall i origin first own ret K M a ds limits G Fs P env 
   builder_answer a env places (fun u => Leave (ret u)) k ->
   copy_walk (actual i) first pre here -> through_call i origin (table_reply i base) pre site ->
   completed_unit i own site here k F N n a ds limits G r post 1 0 0 0 2 0 3 0 ->
-  builder_exit i origin first own ret K M a ds limits G Fs P \/
+  emitted_exit i origin first own ret K M a ds limits G Fs P \/
   exists plan full picks held cl d St,
     let R := (a,cl)::M in let next := request_done a env places (fun u => Leave (ret u)) in
     let final := at_host i picks own held next F in
@@ -242,7 +267,7 @@ Lemma builder_calls : forall i origin first own ret K M a pc pl ps goal facts ds
     builder_links a N 1 0 0 0 2 0 3 0 ->
     NativeKernelLinear.eventually (fun l => Linear.facts (signature_of ds) (body_of ds) G
       (S (max_term_depth limits)) l Linear.empty (firstn j Fs)) St ->
-    builder_exit i origin first own ret K M a ds limits G Fs P.
+    emitted_exit i origin first own ret K M a ds limits G Fs P.
 Proof.
   intros * Ow Fit Goal Earlier Fits Admit Limit Sizes Valid.
   induction fuel as [|fuel IH];intros places j base pre sigma h k cell n r St N cmd site here
@@ -317,7 +342,7 @@ Theorem builder_invoked : forall i init old sigma own h ret K M c pc pl ps goal 
     let k := fun v => ret (CReturn v) in
     let finish := (tau,ends k K (State M d) result) in
     let final := response_point (actual i) tau own held k K result 0 in
-    c <= d /\ system_result ds L G Fs P result /\
+    c <= d /\ emitted_result ds L G Fs P result /\
     charged (actual i) result (requests full) /\
     resumed_execution i init old start initial policy full tau own held k K M d result /\
     through_call i start (table_reply i policy) full finish /\ client_at i final finish.

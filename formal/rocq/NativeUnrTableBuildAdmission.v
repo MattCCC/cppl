@@ -246,22 +246,30 @@ Definition test_from anchor i origin first own K M c next :=
     through_call i origin (table_reply i (actual_plan i)) pre site /\ client_at i here site /\
     exists es, client_path anchor es here.
 
-Definition exit_before_builder anchor i origin first own ret K M a ds limits G Fs P :=
+Definition before_builder_for obj anchor i origin first own ret K M a ds limits G Fs P :=
   exists plan full picks held d answer,
     let k := fun v => ret (CReturn v) in
     let final := response_point (actual i) picks own held k K answer 0 in
     let target := (picks,ends k K (State M d) answer) in
     copy_walk (actual i) first full final /\ through_call i origin (table_reply i plan) full target /\
     client_at i final target /\ charged (actual i) answer (requests full) /\ a < d /\
-    system_result ds limits G Fs P answer /\ exists es, client_path anchor es final.
+    result_for obj ds limits G Fs P answer /\ exists es, client_path anchor es final.
 
-Lemma tested_exit : forall x i origin first own ret K M a ds limits G Fs P,
-  exit_before_builder x i origin first own ret K M a ds limits G Fs P ->
-  builder_exit i origin first own ret K M a ds limits G Fs P.
+Definition exit_before_builder := before_builder_for system_object.
+Definition emitted_before := before_builder_for NativeKernelLinearSystemMain.emitted_system.
+
+Lemma tested_exit_for : forall obj x i origin first own ret K M a ds limits G Fs P,
+  before_builder_for obj x i origin first own ret K M a ds limits G Fs P ->
+  builder_exit_for obj i origin first own ret K M a ds limits G Fs P.
 Proof.
   intros * (plan & full & picks & held & d & answer & Copy & Run & At & Paid & Later & Good & _).
   exists plan,full,picks,held,d,answer. exact (conj Copy (conj Run (conj At (conj Paid (conj Later Good))))).
 Qed.
+
+Lemma tested_exit : forall x i origin first own ret K M a ds limits G Fs P,
+  exit_before_builder x i origin first own ret K M a ds limits G Fs P ->
+  builder_exit i origin first own ret K M a ds limits G Fs P.
+Proof. exact (tested_exit_for system_object). Qed.
 
 Lemma test_here : forall i origin first own K M c next,
   at_test i origin first own K M c next -> exists anchor, test_from anchor i origin first own K M c next.
@@ -287,7 +295,7 @@ Lemma step_before_builder : forall anchor i origin first own ret K M c cmd next 
   (forall n, (admitted Q /\ passage (actual i) [] (Running cmd K (State M n)) (Running next K (State M n))) \/
     exists k, passage (actual i) [] (Running cmd K (State M n))
       (Running (test_fact pc span p pl k) K (State M n)) /\ admission_answer next ret k) ->
-  exit_before_builder anchor i origin first own ret K M c ds limits G Fs P \/
+  emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
   (admitted Q /\ test_from anchor i origin first own K M c next).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Size (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before)
@@ -365,14 +373,14 @@ Lemma admission_step : forall i origin first own ret K M c cmd next pc ps pl ds 
   (forall n, (admitted Q /\ passage (actual i) [] (Running cmd K (State M n)) (Running next K (State M n))) \/
     exists k, passage (actual i) [] (Running cmd K (State M n))
       (Running (test_fact pc span p pl k) K (State M n)) /\ admission_answer next ret k) ->
-  builder_exit i origin first own ret K M c ds limits G Fs P \/
+  emitted_exit i origin first own ret K M c ds limits G Fs P \/
   (admitted Q /\ at_test i origin first own K M c next).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Size At Source.
   destruct (test_here _ _ _ _ _ _ _ _ At) as (anchor & Start).
   destruct (step_before_builder anchor i origin first own ret K M c cmd next pc ps pl ds limits G Fs P p Q span
     Ow Fit Context Locals Span Limits Read Size Start Source) as [Bad|[Ok Next]].
-  - left. exact (tested_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad).
+  - left. exact (tested_exit_for NativeKernelLinearSystemMain.emitted_system _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad).
   - right. exact (conj Ok (test_site _ _ _ _ _ _ _ _ _ Next)).
 Qed.
 
@@ -392,7 +400,7 @@ Lemma tests_before_builder : forall anchor i origin first own ret K M c pc ps pl
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> every NativeKernelTrees.prop_fits Fs ->
   test_from anchor i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
-  exit_before_builder anchor i origin first own ret K M c ds limits G Fs P \/
+  emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
   (every admitted Fs /\ admitted P /\ test_from anchor i origin first own K M c (launch_builder pc pl ps goal facts ret)).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes
@@ -426,7 +434,7 @@ Proof.
       fetch M p = Some (enc_of_prop Q)) ->
     every NativeKernelTrees.prop_fits items ->
     test_from anchor i origin first own K M c (testing env rows ret) ->
-    exit_before_builder anchor i origin first own ret K M c ds limits G Fs P \/
+    emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
       (every admitted items /\ test_from anchor i origin first own K M c (testing env [] ret))).
   { induction items as [|Q items IH];intros [|p rows] Count Points All At;try discriminate Count.
     - right. exact (conj I At).
@@ -461,7 +469,7 @@ Lemma admission_loop : forall i origin first own ret K M c pc ps pl facts goal d
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> every NativeKernelTrees.prop_fits Fs ->
   at_test i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
-  builder_exit i origin first own ret K M c ds limits G Fs P \/
+  emitted_exit i origin first own ret K M c ds limits G Fs P \/
   (every admitted Fs /\ admitted P /\ at_test i origin first own K M c (launch_builder pc pl ps goal facts ret)).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes At.
@@ -469,7 +477,7 @@ Proof.
   destruct (tests_before_builder anchor i origin first own ret K M c pc ps pl facts goal ds limits G Fs P
     sp before rest v t q offset Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes Start)
     as [Bad|(All & Ok & Next)].
-  - left. exact (tested_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad).
+  - left. exact (tested_exit_for NativeKernelLinearSystemMain.emitted_system _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad).
   - right. exact (conj All (conj Ok (test_site _ _ _ _ _ _ _ _ _ Next))).
 Qed.
 
@@ -486,7 +494,7 @@ Lemma accepted_builder : forall i init old origin first own ret K M c pc ps pl f
   NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
   every admitted Fs -> admitted P ->
   at_test i origin first own K M c (launch_builder pc pl ps goal facts ret) ->
-  builder_exit i origin first own ret K M c ds limits G Fs P.
+  emitted_exit i origin first own ret K M c ds limits G Fs P.
 Proof.
   intros * Ready Ow Fit Past Context Locals Limits Read Origin Window Goal Size Limit Sizes All Ok
     (pre & sigma & h & n & Early & Copy & Begin & Here).
@@ -524,7 +532,7 @@ Theorem checked_builder : forall i init old origin first own ret K M c pc ps pl 
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
   at_test i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
-  builder_exit i origin first own ret K M c ds limits G Fs P.
+  emitted_exit i origin first own ret K M c ds limits G Fs P.
 Proof.
   intros * Ready Ow Fit Past Context Locals Limits Read Origin Window Goal Size Limit Sizes At.
   pose proof Locals as (q & offset & ty & head & tail & Span & _).
