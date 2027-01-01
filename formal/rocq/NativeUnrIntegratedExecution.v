@@ -11,7 +11,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTableNames NativeUnrTableLogic NativeUnrIntegrated NativeUnrIntegratedPolicy
   NativeUnrIntegratedAllocation NativeUnrIntegratedContinuation NativeUnrPublishedHeap.
 From CppL Require NativeUnrHistory NativeCxxLogic NativeUnrInputBoxes NativeUnrPrimitiveReads
-  NativeUnrRetirement NativeUnrMemberOrders NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry
+  NativeUnrRetirement NativeUnrMemberOrders NativeUnrRelocationOrder
+  NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrPrimitiveEntry
   NativeUnrPrimitiveReferences NativeUnrPrimitiveAlgorithms NativeCxxHeap NativeCxxHeapLogic
   NativeUnrSpecialStores NativeUnrCallCoverage NativeUnrIntegratedOrder NativeUnrBufferReply.
 Import ListNotations.
@@ -303,6 +304,7 @@ Definition finished prior f i sigma pi es u :=
   checked_growth u /\ memory_at u /\ storage prior i sigma pi es u /\
   NativeUnrRetirement.ended es u /\
   NativeUnrMemberOrders.arguments_at prior i sigma pi es u /\
+  NativeUnrRelocationOrder.ordered prior i sigma pi es u /\
   NativeUnrPrimitiveReads.initialized prior i sigma pi es u /\
   NativeUnrPrimitiveMaximum.converted prior i sigma pi es u /\
   NativeUnrPrimitiveOperands.supplied prior i es u /\
@@ -350,6 +352,7 @@ Proof.
   split; [exact (allocation prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrRetirement.prefix prior _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrMemberOrders.both_orders prior _ _ _ _ _ _ Begin Prefix)|].
+  split; [exact (NativeUnrRelocationOrder.both_orders prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrPrimitiveReads.by_value prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrPrimitiveMaximum.both prior _ _ _ _ _ _ Begin Prefix)|].
   split; [exact (NativeUnrPrimitiveOperands.early prior _ _ _ _ _ _ Begin Prefix)|].

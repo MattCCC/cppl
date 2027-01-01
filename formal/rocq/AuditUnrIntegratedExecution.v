@@ -1,4 +1,5 @@
-From CppL Require NativeUnrMemberOrders NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution
+From CppL Require NativeUnrMemberOrders NativeUnrRelocationOrder
+  NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution
   NativeUnrPrimitiveGuard
   NativeUnrPrimitiveStars
   NativeUnrPrimitiveEntry
@@ -97,6 +98,29 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrMemberOrders.captured
   NativeUnrMemberOrders.all_checked
   NativeUnrMemberOrders.both_orders
+  NativeUnrRelocationOrder.member_ends
+  NativeUnrRelocationOrder.scalar_no_storage
+  NativeUnrRelocationOrder.after_step
+  NativeUnrRelocationOrder.stopped
+  NativeUnrRelocationOrder.stuck
+  NativeUnrRelocationOrder.unwound
+  NativeUnrRelocationOrder.paid
+  NativeUnrRelocationOrder.converts
+  NativeUnrRelocationOrder.loads
+  NativeUnrRelocationOrder.settled
+  NativeUnrRelocationOrder.pointer
+  NativeUnrRelocationOrder.before
+  NativeUnrRelocationOrder.parameters
+  NativeUnrRelocationOrder.binding
+  NativeUnrRelocationOrder.later
+  NativeUnrRelocationOrder.direct
+  NativeUnrRelocationOrder.entered
+  NativeUnrRelocationOrder.evaluated
+  NativeUnrRelocationOrder.relocate
+  NativeUnrRelocationOrder.all_sites
+  NativeUnrRelocationOrder.captured
+  NativeUnrRelocationOrder.receives
+  NativeUnrRelocationOrder.both_orders
   NativeUnrIntegratedExecution.paid_here
   NativeUnrIntegratedExecution.fresh_block
   NativeUnrIntegratedExecution.retired_forever
