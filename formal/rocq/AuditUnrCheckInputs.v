@@ -266,5 +266,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.receive_at_load
   NativeUnrCheckInputs.render_at_load
   NativeUnrCheckInputs.query_entered
+  NativeUnrCheckInputs.scanned_rows
+  NativeUnrCheckInputs.absent_variable_at
+  NativeUnrCheckInputs.queried_absence
   NativeUnrCheckInputs.resolve_at_load
   NativeUnrCheckInputs.request_settled.

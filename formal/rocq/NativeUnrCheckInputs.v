@@ -1382,6 +1382,8 @@ Definition variable_query i x es z owner a term ty n f key K M d w sign poly fs 
     NativeUnrTableRegistrationInput.took_level a L (Nat.pred fuel_bound) P /\
     NativeKernelLinearValues.key_fits (w,sign,u) /\
     NativeKernelLinear.builder_at N a ds limits G (Nat.pred (Nat.pred fuel_bound)) St /\
+    fetch N ty = Some (NativeUnrTableArguments.type_value w sign) /\ root ty < b /\
+    fetch N q = Some (NativeUnrTablePathProduct.factor_vector fs) /\
     NativeUnrCheckDelivery.no_unwind_at i mid suffix z.
 
 Lemma query_entered : forall ctx im tau own h q f J value l t fees next
@@ -1419,12 +1421,194 @@ Proof.
   split;[now rewrite Part,Split,Cut,Slice,!app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Head (routed_join _ _ _ _ _ Start (routed_join _ _ _ _ _ Sent Go)))|].
   refine (conj Rest (conj Reach (conj Done (conj Late (conj Bound (conj Age (conj Site
-    (conj Debit (conj Valid (conj _ _)))))))))).
+    (conj Debit (conj Valid (conj _ (conj _ (conj _ (conj _ _))))))))))))).
   - refine (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ New _).
     eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|
       exact (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Seen)|apply le_n].
+  - rewrite NativeCxxLogic.fetch_there;[exact TypeAt|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ TypeAt
+      (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Seen))).
+  - exact (NativeCxxLogic.fetch_root _ _ _ _ TypeAt
+      (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Seen)).
+  - rewrite NativeCxxLogic.fetch_there;[exact Get|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Get
+      (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Seen))).
   - exact (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _
       (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Cut Sent) Slice Go).
+Qed.
+
+From CppL Require NativeUnrTablePathMove NativeUnrTableRegistrationFlow NativeUnrTableRevisit
+  NativeUnrTableSecured NativeUnrTableCacheTag NativeUnrTableRouting NativeUnrTableStored
+  NativeUnrTableAgreement NativeUnrTablePathFind NativeUnrTablePathRecurse NativeUnrTableCacheMiss.
+
+Lemma scanned_rows : forall count,
+  exists rows, NativeUnrCheckDelivery.scanned_builder count = NativeUnrTableFreshTerms.constraints_only rows.
+Proof.
+  induction count as [|n [rows Prev]].
+  - exists []. reflexivity.
+  - cbn [NativeUnrCheckDelivery.scanned_builder]. rewrite Prev. eexists. reflexivity.
+Qed.
+
+Lemma absent_variable_at : forall i init es z tau own h q read J value l t fees next
+    prefix x suffix owner a ty field clock rest w sign u b rho live F M,
+  let here := at_host i tau own h (Load q read) J in
+  let arg := NativeUnrTablePathBorrow.borrowed ty field in
+  let resume := NativeUnrTablePathFind.found_after a arg clock rest w sign u b in
+  let call := NativeUnrTablePathRecurse.find_call a b resume in
+  let first := at_host i rho owner live call F in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableOrigin.receivers_before i init (List.length es) ->
+  NativeUnrTableRequests.at_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) -> read value = Acquire fees next ->
+  es = prefix ++ suffix -> runs (Route.initial i init) prefix x -> runs x suffix z ->
+  NativeUnrTableRequests.at_client x first -> B.client_at i first (rho,Running call F (State M (S b))) ->
+  a < b -> kernel_function 443 = Some (NativeUnrTablePathRecurse.variable_method
+    (NativeCxxSyntax.SSeq NativeUnrTablePathRecurse.find_stmt rest)) ->
+  NativeKernelLinearValues.key_fits (w,sign,u) -> fetch M (at_cell b) = Some (enc_typed w sign u) ->
+  fetch M (NativeUnrTableRegistrationFlow.vars a) =
+    Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables []) ->
+  exists events mid after picks out d,
+    let cmd := NativeUnrTablePathFind.on_miss a arg clock b rest in
+    let final := at_host i picks owner out cmd F in
+    suffix = events ++ after /\ runs x events mid /\ runs mid after z /\
+    NativeUnrTableRequests.at_client mid final /\
+    B.client_at i final (picks,Running cmd F (State M d)) /\ S b <= d.
+Proof.
+  intros * Ready Ow Fit Earlier Prior End Read Hit Ask Cut Start Remain On At Low Site Valid Key Empty.
+  destruct suffix as [|e tail].
+  { assert (Eqz : x = z) by now inversion Remain. rewrite Eqz in On.
+    destruct End as [s Last], On as [s0 Where]. rewrite Last in Where. discriminate Where. }
+  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
+  destruct (NativeUnrCheckSlots.table_entry_at _ _ _ Ready Ow Fit Earlier _ _ _
+    (Nat.lt_le_incl _ _ Lt) Start On eq_refl) as (flag & old & Shape).
+  assert (Call : NativeUnrTableRouting.calling (snd x) = Some first) by (rewrite Shape;reflexivity).
+  destruct (NativeUnrTableRequests.member_until_client _ _ _ _ _ _ Remain Call End)
+    as (s & fs & y & post & returned & back & num & Found & Part & Body & Later & Text &
+      AtBack & Saved & Idle & Done & Time).
+  set (v := NativeUnrTableRegistrationFlow.vars a) in *.
+  destruct x as [data state].
+  destruct (NativeUnrTableRevisit.prior_link
+    (NativeUnrTableSecured.storage_at_launch NativeUnrTableCacheTag.launched_cache)
+    i init _ Ready Ow Fit Earlier Prior _ _ _ rho owner live F 135 [RLoc v;RLoc (at_cell b)] resume
+    Lt Start Call) as (pi & Past & View & Owned & Link).
+  rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) in Link.
+  destruct (NativeUnrCheckDelivery.empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
+    as (slot & tag & g & Addr & Stored & Map).
+  destruct (NativeUnrTableCacheMiss.find_empty_back i _ rho owner live F v NativeUnrTableStored.T_variables b
+    resume w sign u M g slot tag s fs returned back eq_refl eq_refl At Addr Stored Found Text Map Valid Key)
+    as (picks & saved & d & Bound & -> & Seen).
+  assert (Back : NativeUnrTableRequests.at_client y
+    (at_host i picks owner saved (resume (RVal (VIter (NativeUnrTableAgreement.stamped g v) 0))) F)).
+  { exists returned. rewrite AtBack. reflexivity. }
+  pose proof (NativeUnrTableAgreement.map_clock _ _ _ _ _ d Map) as MapD.
+  destruct (NativeUnrTablePathFind.branch_at a arg clock rest w sign u b 0 g M d F [] MapD ltac:(lia))
+    as (k & Into & Leave).
+  destruct (Into i picks owner saved Seen) as (gap & live1 & Free & Walk & _ & Store).
+  destruct (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Read Hit Ask End Later Back Walk Free I) as (pt & rem & Slice & Go & Rest & Reach).
+  destruct rem as [|ev more].
+  { assert (Eqz : pt = z) by now inversion Rest. rewrite Eqz in Reach.
+    destruct End as [s1 Last], Reach as [s0 Where]. rewrite Last in Where. discriminate Where. }
+  set (pre := prefix ++ fs ++ gap).
+  assert (Whole : es = pre ++ ev::more) by (unfold pre;now rewrite Cut,Part,Slice,!app_assoc).
+  assert (Begin : runs (Route.initial i init) pre pt)
+    by exact (routed_join _ _ _ _ _ Start (routed_join _ _ _ _ _ Body Go)).
+  assert (Len : List.length pre <= List.length es) by (rewrite Whole,length_app;lia).
+  destruct (NativeUnrCheckSlots.table_entry_at _ _ _ Ready Ow Fit Earlier _ _ _ Len Begin Reach eq_refl)
+    as (flag1 & old1 & Shape1).
+  set (top := Automatic d :: F) in *.
+  assert (EndCall : NativeUnrTableRouting.calling (snd pt) = Some
+    (at_host i picks owner live1 (NativeUnrTablePathFind.end_call a k) top)) by (rewrite Shape1;reflexivity).
+  pose proof (NativeUnrTablePicks.fresh_map _ _ _ _ _ v d (Cell 0 (VIter (NativeUnrTableAgreement.stamped g v) 0))
+    (S (S d)) ltac:(change (a <> d);lia) MapD) as Fresh.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Store) as Mem.
+  assert (AtEnd : NativeUnrTableAgreement.map_at NativeUnrTableStored.T_variables [] g (src owner live1) v)
+    by (rewrite Mem;exact Fresh).
+  destruct (NativeUnrCheckDelivery.end_before_load _ _ _ _ Ready Ow Fit Earlier Prior
+    pre pt ev more here picks owner live1 v k top _ g Whole Begin Rest EndCall End AtEnd
+    (fun _ _ _ => True) ltac:(intros;exact I))
+    as (slot1 & tag1 & s1 & fs1 & pt1 & old2 & out & post1 & Part1 & Body1 & Later1 & _ & _ & _ & _ &
+      _ & _ & _ & AtBack1 & Seen1 & _).
+  rewrite Mem in Seen1. cbn [List.length Nat.eqb] in Leave.
+  destruct (Leave i picks owner out Seen1) as (gap1 & live2 & Free1 & Walk1 & _ & Store1).
+  destruct (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Read Hit Ask End Later1 ltac:(exists old2;rewrite AtBack1;reflexivity) Walk1 Free1
+    ltac:(destruct (NativeUnrTablePathMove.index_site _ Site) as (c & r & yes & no & last & ->);exact I))
+    as (mid & after & Slice1 & Go1 & Rest1 & Reach1).
+  exists (fs ++ gap ++ fs1 ++ gap1),mid,after,picks,live2,(S (S d)).
+  split;[now rewrite Part,Slice,Part1,Slice1,!app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ Body (routed_join _ _ _ _ _ Go (routed_join _ _ _ _ _ Body1 Go1)))|].
+  exact (conj Rest1 (conj Reach1 (conj Store1 (le_S _ _ (le_S _ _ Bound))))).
+Qed.
+
+Definition variable_absence i x es z owner a term ty n f key K M d w sign poly fs ds limits G St :=
+  let env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key in
+  let ret := NativeUnrTableBuildPrefixKey.prepared_exit n in
+  let cb := NativeUnrTableBuildMonomials.factor_callback env ret d w 0
+    (NativeUnrTableBuildMonomials.first_route poly d) in
+  let q := NativeUnrTablePathState.factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
+  let J := NativeUnrTableBuildPoly.expression_stack d K in
+  let L := NativeUnrTableBuildPoly.expression_cells M d w sign poly 0 [] 0 in
+  let u := Normalize.rfactors w sign fs in
+  exists pre mid suffix P rest clock b rho live c,
+    let N := (b,Cell 0 (enc_typed w sign u))::memory (NativeUnrTableRegistrationInput.frame_at a P clock true) in
+    let F := Automatic b :: NativeUnrTableRegistrationInput.division_stack clock cb J in
+    let call := NativeUnrTablePathFind.on_miss a (NativeUnrTablePathBorrow.borrowed ty q) clock b rest in
+    let here := at_host i rho owner live call F in
+    es = pre ++ suffix /\ runs x pre mid /\ runs mid suffix z /\
+    NativeUnrTableRequests.at_client mid here /\ B.client_at i here (rho,Running call F (State N c)) /\ S b <= c /\
+    S (S d) <= clock /\ S (S clock) <= b /\ a < clock /\
+    kernel_function 443 = Some (NativeUnrTablePathRecurse.variable_method
+      (NativeCxxSyntax.SSeq NativeUnrTablePathRecurse.find_stmt rest)) /\
+    NativeUnrTableRegistrationInput.took_level a L (Nat.pred fuel_bound) P /\
+    NativeKernelLinearValues.key_fits (w,sign,u) /\
+    NativeKernelLinear.builder_at N a ds limits G (Nat.pred (Nat.pred fuel_bound)) St /\
+    fetch N (at_cell b) = Some (enc_typed w sign u) /\
+    fetch N (NativeUnrTableRegistrationFlow.vars a) =
+      Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables []) /\
+    fetch N ty = Some (NativeUnrTableArguments.type_value w sign) /\ root ty < b /\
+    fetch N q = Some (NativeUnrTablePathProduct.factor_vector fs) /\
+    NativeUnrCheckDelivery.no_unwind_at i mid suffix z.
+
+Lemma queried_absence : forall i init es z tau own h q read J value l t fees next
+    start y tail owner a term ty n f key K M d w sign poly fs ds limits G count,
+  let here := at_host i tau own h (Load q read) J in let St := NativeUnrCheckDelivery.scanned_builder count in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableOrigin.receivers_before i init (List.length es) ->
+  NativeUnrTableRequests.at_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) -> read value = Acquire fees next ->
+  es = start ++ tail -> runs (Route.initial i init) start y ->
+  variable_query i y tail z owner a term ty n f key K M d w sign poly fs ds limits G St ->
+  variable_absence i y tail z owner a term ty n f key K M d w sign poly fs ds limits G St.
+Proof.
+  intros * Ready Ow Fit Earlier Prior End Read Hit Ask Cut Start
+    (pre & x & suffix & P & rest & clock & b & rho & live & Split & Head & Tail & On & At &
+      Late & Bound & Low & Site & Debit & Valid & Builder & TypeAt & Old & Get & Safe).
+  set (env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key) in *.
+  set (cb := NativeUnrTableBuildMonomials.factor_callback env
+    (NativeUnrTableBuildPrefixKey.prepared_exit n) d w 0 (NativeUnrTableBuildMonomials.first_route poly d)) in *.
+  set (field := NativeUnrTablePathState.factor_slot (NativeUnrTablePathValue.item_at d 0 0)) in *.
+  set (F := Automatic b :: NativeUnrTableRegistrationInput.division_stack clock cb
+    (NativeUnrTableBuildPoly.expression_stack d K)) in *.
+  set (u := Normalize.rfactors w sign fs) in *.
+  set (N := (b,Cell 0 (enc_typed w sign u))::memory (NativeUnrTableRegistrationInput.frame_at a P clock true)) in *.
+  assert (Key : fetch N (at_cell b) = Some (enc_typed w sign u)).
+  { unfold N,fetch. cbn [root at_cell lookup]. now rewrite Nat.eqb_refl. }
+  assert (Empty : fetch N (NativeUnrTableRegistrationFlow.vars a) =
+      Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables [])).
+  { destruct (scanned_rows count) as (rows & Eq).
+    unfold St in Builder. rewrite Eq in Builder. exact (NativeUnrTableCacheMiss.initial_variables _ _ _ _ _ _ _ Builder). }
+  destruct (absent_variable_at i init es z tau own h q read J value l t fees next
+    (start ++ pre) x suffix owner a ty field clock rest w sign u b rho live F N
+    Ready Ow Fit Earlier Prior End Read Hit Ask ltac:(now rewrite Cut,Split,app_assoc)
+    (routed_join _ _ _ _ _ Start Head) Tail On At ltac:(lia) Site Valid Key Empty)
+    as (events & mid & after & picks & out & c & Part & Sent & Left & Here & View & Time).
+  exists (pre ++ events),mid,after,P,rest,clock,b,picks,out,c.
+  split;[now rewrite Split,Part,app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ Head Sent)|].
+  exact (conj Left (conj Here (conj View (conj Time (conj Late (conj Bound (conj Low
+    (conj Site (conj Debit (conj Valid (conj Builder (conj Key (conj Empty (conj TypeAt (conj Old
+      (conj Get (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Part Sent))))))))))))))))).
 Qed.
 
 Definition active_operand i init es z :=
@@ -1449,16 +1633,18 @@ Definition active_operand i init es z :=
         saved_literal i init es z pre (t,u) owner a term ty n f key K M d w sign v poly
           ds limits G St reject passed) \/
        (exists fs cf ms, fst poly = (fs,cf)::ms /\
-          variable_query i (t,u) tail z owner a term ty n f key K M d w sign poly fs ds limits G St)).
+          variable_query i (t,u) tail z owner a term ty n f key K M d w sign poly fs ds limits G St /\
+          variable_absence i (t,u) tail z owner a term ty n f key K M d w sign poly fs ds limits G St)).
 
 Lemma resolve_at_load : forall ctx im init es z tau own h q read J0 value l x fees next,
   let i := Check ctx im in let here := at_host i tau own h (Load q read) J0 in
-  owed i -> fit (environment i) -> NativeUnrTableRequests.at_client z here ->
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableOrigin.receivers_before i init (List.length es) -> NativeUnrTableRequests.at_client z here ->
   fetch (memory (src own h)) q = Some value -> Route.expression_load q value = Some (l,x) ->
   read value = Acquire fees next ->
   settled_activity i init es z -> settled_activity i init es z /\ active_operand i init es z.
 Proof.
-  intros * Ow Fit End Get Hit Ask Activity. split;[exact Activity|].
+  intros * Ready Ow Fit Earlier Prior End Get Hit Ask Activity. split;[exact Activity|].
   destruct Activity as (start & entry & post & sigma & owner & mem & j & args & k & J1 &
     _ & _ & _ & _ & _ & _ & _ & _ &
     count & a & term & ty & n & f & key & K & M & d & w & sign & v & ds & limits & G & ret & J & N & cl &
@@ -1473,9 +1659,15 @@ Proof.
   destruct (fst (Normalize.read w sign v)) as [|[fs cf] ms] eqn:Shape.
   - left. exact (conj eq_refl (Literal eq_refl)).
   - right. exists fs,cf,ms. split;[reflexivity|].
-    exact (query_entered ctx im tau own h q read J0 value l x fees next
+    pose proof (query_entered ctx im tau own h q read J0 value l x fees next
       (t,u) tail z owner a term ty n f key K M d w sign _ fs ds limits G _
-      Ow Fit End Get Hit Ask Width (Factor fs cf ms eq_refl)).
+      Ow Fit End Get Hit Ask Width (Factor fs cf ms eq_refl)) as Query.
+    split;[exact Query|].
+    refine (queried_absence i init es z tau own h q read J0 value l x fees next
+      (pre ++ [BeginCell (enc_expression [] 0)]) (t,u) tail owner a term ty n f key K M d w sign _ fs ds
+      limits G count Ready Ow Fit Earlier Prior End Get Hit Ask _ _ Query).
+    + now rewrite Part,<- app_assoc.
+    + eapply routed_join;[exact Head|]. econstructor;[exact Step|constructor].
 Qed.
 
 Definition settled_load i init es z :=
@@ -1545,7 +1737,7 @@ Proof.
                      split.
                      +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
                      +++ refine (resolve_at_load ctx im init es z tau own h q f K value l term fees next
-                           Ow Fit (ex_intro _ site eq_refl) Get Hit Ask _).
+                           Ready Ow Fit Earlier Prior (ex_intro _ site eq_refl) Get Hit Ask _).
                          refine (receive_at_load i init es z Ready Ow Fit Earlier Prior Exits _).
                          refine (NativeUnrCheckDelivery.read_after_first ctx im tau own h q f K value l term
                            fees next init es z Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) _).
