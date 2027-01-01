@@ -2,7 +2,8 @@ From CppL Require NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnr
   NativeUnrPrimitiveGuard
   NativeUnrPrimitiveStars
   NativeUnrPrimitiveEntry
-  NativeUnrPrimitiveReferences.
+  NativeUnrPrimitiveReferences
+  NativeUnrPrimitiveAlgorithms.
 Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveMaximum.typed_site
   NativeUnrPrimitiveMaximum.round_function
@@ -62,4 +63,12 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveReferences.registered
   NativeUnrPrimitiveReferences.direct
   NativeUnrPrimitiveReferences.forward_at
+  NativeUnrPrimitiveAlgorithms.three
+  NativeUnrPrimitiveAlgorithms.split_orders
+  NativeUnrPrimitiveAlgorithms.comparator_at
+  NativeUnrPrimitiveAlgorithms.arbitrary
+  NativeUnrPrimitiveAlgorithms.all_shapes
+  NativeUnrPrimitiveAlgorithms.visit
+  NativeUnrPrimitiveAlgorithms.all_cases
+  NativeUnrPrimitiveAlgorithms.algorithms
   NativeUnrIntegratedExecution.execute.
