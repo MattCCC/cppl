@@ -254,9 +254,11 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.boolean_payload
   NativeUnrTableBuilderReturns.coefficient_rejected
   NativeUnrTableBuilderReturns.boxed_step_in_run
+  NativeUnrTableBuilderReturns.boxed_next_in_run
   NativeUnrTableBuilderReturns.reverse_turn_in_run
   NativeUnrTableBuilderReturns.answer_comparison
   NativeUnrTableBuilderReturns.range_reverse_in_run
+  NativeUnrTableBuilderReturns.finish_boxed
   NativeUnrTableBuilderReturns.singleton_reverse_in_run
   NativeUnrTableBuilderReturns.empty_reverse_in_run
   NativeUnrTableBuilderReturns.resume_boolean
