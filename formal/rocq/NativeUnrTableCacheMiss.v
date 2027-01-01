@@ -1076,6 +1076,35 @@ Proof.
   rewrite (empty_cache_model _ _ _ _ _ _ _ Builder Empty). apply Nat.le_0_l.
 Qed.
 
+Lemma literal_saving_with : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
+  let L := operand_cells M d w sign ([],z) in
+  let s := State L tick in
+  NativeCxxLogic.below d M ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M ty = Some (type_value w sign) ->
+  NativeUnrTablePathCoverage.cache_room 0 St ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> key < d ->
+  fetch M (at_cell key) = Some (enc_typed w sign t) ->
+  cache_access i init bound R s a ->
+  empty_source i init bound R s (NativeCxxValue.member (at_cell (S d)) F_terms) ->
+  saving_value i init bound R s (next_operand a term ty n f key d w ([],z)).
+Proof.
+  intros * Below Model Ty Room Valid Time Key Access Header.
+  exists a,key,(S d),(save_resume (expression_names (prepared_env a term ty n f key) d)
+    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,0.
+  split;[reflexivity|]. split;[exact Access|]. split.
+  - split;[apply NativeCxxLogic.fetch_here|]. split;[exact I|].
+    apply IndexedHere. left. exact (conj eq_refl Header).
+  - split.
+    + exact (proj1 (expression_builder M a d ds limits G r St ty w sign ([],z) 0 []
+        (Semantics.twrap w sign z) Below Model Ty)).
+    + split;[exact Room|].
+      split;[vm_compute;discriminate|]. split;[exact Valid|].
+      unfold s,L,operand_cells,expression_cells. cbn [memory].
+      rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
+      exact Key.
+Qed.
+
 Lemma literal_saving : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
   let L := operand_cells M d w sign ([],z) in
   let s := State L tick in
@@ -1090,19 +1119,8 @@ Lemma literal_saving : forall i init bound R a M key term ty n f w sign t ds lim
   saving_value i init bound R s (next_operand a term ty n f key d w ([],z)).
 Proof.
   intros * Below Model Ty Empty Valid Time Key Access Header.
-  exists a,key,(S d),(save_resume (expression_names (prepared_env a term ty n f key) d)
-    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,0.
-  split;[reflexivity|]. split;[exact Access|]. split.
-  - split;[apply NativeCxxLogic.fetch_here|]. split;[exact I|].
-    apply IndexedHere. left. exact (conj eq_refl Header).
-  - split.
-    + exact (proj1 (expression_builder M a d ds limits G r St ty w sign ([],z) 0 []
-        (Semantics.twrap w sign z) Below Model Ty)).
-    + split;[exact (empty_cache_room _ _ _ _ _ _ _ Model Empty)|].
-      split;[vm_compute;discriminate|]. split;[exact Valid|].
-      unfold s,L,operand_cells,expression_cells. cbn [memory].
-      rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
-      exact Key.
+  exact (literal_saving_with i init bound R a M key term ty n f w sign t ds limits G r St d tick z
+    Below Model Ty (empty_cache_room _ _ _ _ _ _ _ Model Empty) Valid Time Key Access Header).
 Qed.
 
 Lemma literal_origin : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
@@ -1333,22 +1351,46 @@ Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
 
 Definition factor_request prefix_rows i init es z a := exists suffix,
   factor_at_with prefix_rows (framed_site prefix_rows i init es a) i init es z a suffix.
-Theorem polynomial_result_with : forall (before after_read : lookup_invariant) i init es z a dest own ret K N size ty r St accept,
+(* The next source step after a miss is independent of the previous
+   contents of values_. Both outcomes use the same return frame and run. *)
+Lemma polynomial_walk : forall i init es z a dest own ret K N size accept
+    prefix entry suffix picks held F M key term ty n f w sign t ds limits G r St c st,
+  let env := prepared_env a term ty n f key in
+  let cmd := cache_missing env (prepared_exit n) in
+  let first := at_host i picks own held cmd F in
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
-  miss_under before i init es z a own ret K N size ty r St accept ->
-  (forall pre later F M u, before pre F M u -> only_reads i init pre later -> after_read later F M u) ->
+  es = prefix ++ suffix -> runs (initial i init) prefix entry -> runs entry suffix z ->
+  snd entry = (A.outside false st first,0) ->
+  client_at i first (picks,Running cmd F (State M (S (S c)))) ->
+  NativeKernelLinear.builder_at M a ds limits G r St -> a < S key -> S key <= c ->
+  NativeKernelLinearValues.key_fits (w,sign,t) ->
+  fetch M (at_cell f) = Some (norm_value t) -> fetch M ty = Some (type_value w sign) ->
+  return_lookup (actual i) n F M ret K N accept -> size <= List.length prefix ->
   returned_read i init es z a own ret K N size accept \/
-  (expression_from after_read i init es z a ty r St
-     (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
-   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre F M u, before pre F M u -> reads_from i init a (List.length pre)) ->
-    initial_links a ->
-    (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
-    returned_read i init es z a own ret K N size accept)).
+  (Syntax.int_ty_ok w sign = true /\
+   NativeKernelLinear.polynomial_fits w sign (Normalize.read w sign t) /\
+   exists d tau events last y post rho tick trail out call tail,
+     let poly := Normalize.read w sign t in
+     let body := expression_body env (prepared_exit n) d in let J := expression_stack d F in
+     let L := expression_cells M d w sign poly 0 [] 0 in let middle := at_host i tau own last body J in
+     let next := next_operand a term ty n f key d w poly in let here := at_host i rho own out next J in
+     S (S (S c)) <= d /\ NativeCxxLogic.below d M /\ host_walk first events middle /\
+     client_at i middle (tau,Running body J (State L (S (S d)))) /\
+     NativeKernelLinear.builder_at L a ds limits G r St /\ fetch L ty = Some (type_value w sign) /\
+     suffix = events ++ post /\ runs entry events y /\ runs y post z /\
+     post = trail ++ tail /\ runs y trail call /\ runs call tail z /\ on_client call here /\
+     S (S d) <= tick /\ host_walk middle trail here /\
+     client_at i here (rho,Running next J (State (operand_cells M d w sign poly) tick)) /\
+     NativeUnrTableFreshTerms.factor_declaration i init es J /\
+     (fst poly = [] -> literal_birth i init (prefix ++ events ++ trail) call rho own out next J d) /\
+     (forall u clock answer trace live,
+       S (S c) <= clock -> early_value answer ->
+       host_walk first trace (step_client i u own live (prepared_exit n) F (miss_status answer)) ->
+       client_at i (step_client i u own live (prepared_exit n) F (miss_status answer))
+         (u,step_finish (prepared_exit n) F (State M clock) (miss_status answer)) ->
+       returned_read i init es z a own ret K N size accept)).
 Proof.
-  intros * Ow Fit Call
-    (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
-     ds & limits & G & c & Cut & Beg & Rest & (st & Point) & At & Model & Low & Time & Empty &
-     Valid & Key & Norm & Ty & [Restore Frame] & Length & Supply & Continue) Track.
+  intros * Ow Fit Call Cut Beg Rest Point At Model Low Time Valid Norm Ty Restore Length.
   assert (Here : on_client entry (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F))
     by (exists st;now rewrite Point).
   assert (Exit : forall tau d answer events last,
@@ -1397,18 +1439,6 @@ Proof.
         as (y & post & Parts & Skip & Rem & There).
       destruct (to_next_call _ _ _ More _ _ _ _ Rem There Call)
         as (call & tail & Suffix & Steps & End & AtCall).
-      assert (Memory : src own out = State (operand_cells M d w sign (Normalize.read w sign t)) tick).
-      { destruct Done as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
-      assert (Cache : cache_access i init (List.length es) (fst (fst call)) (src own out) a /\
-        exists flag site, snd call = (A.outside flag site
-          (at_host i rho own out (next_operand a term ty n f key d w (Normalize.read w sign t)) (expression_stack d F)),0)).
-      { refine (Supply (events ++ trail) call rho own out (next_operand a term ty n f key d w (Normalize.read w sign t))
-          (expression_stack d F) _ (routed_join _ _ _ _ _ Skip Steps) (walks_together _ _ _ Walk _ _ More) _).
-        - rewrite Cut,Parts,Suffix,!length_app. lia.
-        - rewrite Memory. unfold operand_cells,expression_cells. cbn [memory].
-          rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a; lia).
-          exact Empty. }
-      destruct Cache as [Cache (armed & site & Entry)].
       assert (Declared : NativeUnrTableFreshTerms.factor_declaration i init es (expression_stack d F)).
       { destruct entry as [data node]. cbn [snd] in Point. subst node.
         exact (NativeUnrTableFreshTerms.declared_factor i init es z prefix data st _ events y post dest d F
@@ -1422,123 +1452,167 @@ Proof.
         split;[reflexivity|]. split;[exact Beg|]. split;[exact Skip|]. split;[exact Launch|].
         split;[exact Steps|]. split;[exact More|]. split;[exact Back|]. split;[exact Done|].
         split;[exact Course|]. split;apply NativeCxxHeapLogic.lookup_cons_eq. }
+      split;[exact Width|]. split;[exact Poly|].
+      exists d,tau,events,last,y,post,rho,tick,trail,out,call,tail.
+      split;[exact Later|]. split;[exact Below|]. split;[exact Walk|]. split;[exact Back|].
+      split;[exact Active|]. split;[exact Read|]. split;[exact Parts|]. split;[exact Skip|]. split;[exact Rem|].
+      split;[exact Suffix|]. split;[exact Steps|]. split;[exact End|]. split;[exact AtCall|].
+      split;[exact Late|]. split;[exact More|]. split;[exact Done|]. split;[exact Declared|].
+      exact (conj Birth Exit).
+Qed.
+Theorem polynomial_result_with : forall (before after_read : lookup_invariant) i init es z a dest own ret K N size ty r St accept,
+  owed i -> fit (environment i) -> calling (snd z) = Some dest ->
+  miss_under before i init es z a own ret K N size ty r St accept ->
+  (forall pre later F M u, before pre F M u -> only_reads i init pre later -> after_read later F M u) ->
+  returned_read i init es z a own ret K N size accept \/
+  (expression_from after_read i init es z a ty r St
+     (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
+   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre F M u, before pre F M u -> reads_from i init a (List.length pre)) ->
+    initial_links a ->
+    (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
+    returned_read i init es z a own ret K N size accept)).
+Proof.
+  intros * Ow Fit Call
+    (prefix & entry & suffix & picks & held & F & M & key & term & n & f & w & sign & t &
+     ds & limits & G & c & Cut & Beg & Rest & (st & Point) & At & Model & Low & Time & Empty &
+     Valid & Key & Norm & Ty & [Restore Frame] & Length & Supply & Continue) Track.
+  assert (Here : on_client entry (at_host i picks own held (cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F))
+    by (exists st;now rewrite Point).
+  destruct (polynomial_walk i init es z a dest own ret K N size accept prefix entry suffix picks held F M
+      key term ty n f w sign t ds limits G r St c st Ow Fit Call Cut Beg Rest Point At Model Low Time
+      Valid Norm Ty Restore Length) as [Returned|
+      (Width & Poly & d & tau & events & last & y & post & rho & tick & trail & out & call & tail &
+       Later & Below & Walk & Back & Active & Read & Parts & Skip & Rem & Suffix & Steps & End & AtCall &
+       Late & More & Done & Declared & Birth & Exit)];[left;exact Returned|right].
+  assert (Memory : src own out = State (operand_cells M d w sign (Normalize.read w sign t)) tick).
+  { destruct Done as ([_ Shown] & _). cbn [snd] in Shown. inversion Shown. reflexivity. }
+  assert (Cache : cache_access i init (List.length es) (fst (fst call)) (src own out) a /\
+    exists flag site, snd call = (A.outside flag site
+      (at_host i rho own out (next_operand a term ty n f key d w (Normalize.read w sign t)) (expression_stack d F)),0)).
+  { refine (Supply (events ++ trail) call rho own out (next_operand a term ty n f key d w (Normalize.read w sign t))
+      (expression_stack d F) _ (routed_join _ _ _ _ _ Skip Steps) (walks_together _ _ _ Walk _ _ More) _).
+    - rewrite Cut,Parts,Suffix,!length_app. lia.
+    - rewrite Memory. unfold operand_cells,expression_cells. cbn [memory].
+      rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a; lia).
+      exact Empty. }
+  destruct Cache as [Cache (armed & site & Entry)].
+  split.
+  { exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
+    split;[now rewrite Cut,Parts,app_assoc|].
+    split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
+    split;[exact Low|]. split;[lia|]. split;[exact Model|].
+    split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
+    split;[exact Ty|]. split;[exact Empty|]. split;[exact (conj (conj eq_refl (conj Restore Frame))
+      (Track _ _ F M _ Continue (through_client _ _ _ _ _ _ _ _ Beg Here Walk)))|].
+    split;[exact Width|]. split;[exact Poly|].
+    split;[exact Below|]. split;[exists st;exact (unarmed_gap _ _ _ Walk entry st y Point Skip)|]. split;[exact Back|].
+    split;[exact Active|]. split;[exact Read|].
+    split;[exact Declared|]. exists trail,call,tail,rho,tick,out.
+    split;[exact Suffix|]. split;[exact Steps|]. split;[exact End|]. split;[exact More|].
+    split;[exact AtCall|]. split;[exact Late|]. split;[exact Done|].
+    split;[exact Cache|]. split;[rewrite <- app_assoc;exact Birth|]. rewrite Memory in Cache |- *.
+    destruct (Normalize.read w sign t) as [ps z0]. cbn [fst]. intros ->.
+    exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G r St d tick z0
+      Below Model Ty Empty Valid ltac:(lia) Key Cache). }
+  intros prefix_rows Level Start Apart Reads First. subst r St.
+  set (J := expression_stack d F) in *.
+  set (env := prepared_env a term ty n f key) in *.
+  assert (Reach : runs (initial i init) (prefix ++ events ++ trail) call)
+    by exact (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Skip Steps)).
+  destruct (Normalize.read w sign t) as [[|[fs cf] ms] v] eqn:PolyRead.
+  * left. left.
+    exists (prefix ++ events ++ trail),call,tail,rho,own,out,J,key,d,
+      (save_resume (expression_names env d) (fun u => Leave (prepared_exit n u))).
+    split;[now rewrite Cut,Parts,Suffix,!app_assoc|]. split;[exact Reach|].
+    split;[exact End|]. split;[rewrite Entry;reflexivity|]. split.
+    { exact (Birth eq_refl). }
+    split.
+    { exists term,ty,n,f,F,((d,Cell 0 (NativeUnrTablePathValue.read_object w sign ([],v)))::M),
+        tick,(Semantics.twrap w sign v).
+      split;[reflexivity|]. split;[reflexivity|]. split;[exact Done|].
       split.
-      { exists (prefix ++ events),y,post,tau,own,last,F,M,key,term,n,f,w,sign,t,ds,limits,G,d.
-        split;[now rewrite Cut,Parts,app_assoc|].
-        split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. split;[exact Rem|].
-        split;[exact Low|]. split;[lia|]. split;[exact Model|].
-        split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
-        split;[exact Ty|]. split;[exact Empty|]. split;[exact (conj (conj eq_refl (conj Restore Frame))
-          (Track _ _ F M _ Continue (through_client _ _ _ _ _ _ _ _ Beg Here Walk)))|].
-        split;[exact Width|]. split;[exact Poly|].
-        split;[exact Below|]. split;[exists st;exact (unarmed_gap _ _ _ Walk entry st y Point Skip)|]. split;[exact Back|].
-        split;[exact Active|]. split;[exact Read|].
-        split;[exact Declared|]. exists trail,call,tail,rho,tick,out.
-        split;[exact Suffix|]. split;[exact Steps|]. split;[exact End|]. split;[exact More|].
-        split;[exact AtCall|]. split;[exact Late|]. split;[exact Done|].
-        split;[exact Cache|]. split;[rewrite <- app_assoc;exact Birth|]. rewrite Memory in Cache |- *.
-        destruct (Normalize.read w sign t) as [ps z0]. cbn [fst]. intros ->.
-        exact (literal_origin _ _ _ _ a M key term ty n f w sign t ds limits G r St d tick z0
-          Below Model Ty Empty Valid ltac:(lia) Key Cache). }
-      intros prefix_rows Level Start Apart Reads First. subst r St.
-      set (J := expression_stack d F) in *.
-      set (env := prepared_env a term ty n f key) in *.
-      assert (Reach : runs (initial i init) (prefix ++ events ++ trail) call)
-        by exact (routed_join _ _ _ _ _ Beg (routed_join _ _ _ _ _ Skip Steps)).
-      destruct (Normalize.read w sign t) as [[|[fs cf] ms] v] eqn:PolyRead.
-      * left. left.
-        exists (prefix ++ events ++ trail),call,tail,rho,own,out,J,key,d,
-          (save_resume (expression_names env d) (fun u => Leave (prepared_exit n u))).
-        split;[now rewrite Cut,Parts,Suffix,!app_assoc|]. split;[exact Reach|].
-        split;[exact End|]. split;[rewrite Entry;reflexivity|]. split.
-        { exact (Birth eq_refl). }
-        split.
-        { exists term,ty,n,f,F,((d,Cell 0 (NativeUnrTablePathValue.read_object w sign ([],v)))::M),
-            tick,(Semantics.twrap w sign v).
-          split;[reflexivity|]. split;[reflexivity|]. split;[exact Done|].
-          split.
-          - unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
-            exact Empty.
-          - eexists _,M,ds,limits,G. split;[reflexivity|]. split;[lia|].
-            split;[exact Frame|]. split;[exact Model|]. exists w,sign,t,v.
-            split;[lia|]. split;[exact Key|]. split;[exact Valid|]. split;[exact PolyRead|].
-            split;[exact Width|]. split;[|reflexivity].
-            exact (NativeKernelLinearSteps.residue_wide _ _ _ Width (proj1 (proj2 Poly))). }
-        rewrite Memory in Cache |- *.
-        exact (literal_saving _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
-          Below Model Ty Empty Valid ltac:(lia) Key Cache).
-      * set (poly := ((fs,cf)::ms,v)) in *.
-        set (p := NativeUnrTablePathValue.item_at d 0 0).
-        set (q := factor_slot p).
-        set (k := factor_callback env (prepared_exit n) d w 0 (first_route poly d)).
-        set (L := expression_cells M d w sign poly 0 [] 0) in *.
-        assert (Look : lookup d L = Some (Cell 0 (NativeUnrTablePathValue.read_object w sign poly))).
-        { unfold L,expression_cells. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
-          apply NativeCxxHeapLogic.lookup_cons_eq. }
-        destruct (first_variable prefix_rows i a Ow Fit First rho own out J k L tick ty d w sign t poly fs cf
-          ds limits G Done Active Read Apart ltac:(lia) Width Poly (eq_sym PolyRead) eq_refl Look)
-          as [(route & sigma & held1 & b & e & Time1 & Only & Way & Seen)|
-              (D & m & vt & B & tree & dt & g & route & sigma & held1 & L1 & r1 & j & rest & Site &
-               Level1 & Before1 & Later1 & Put & Bound & Scoped & Good & Typed & TKey & Factors & FKey & _ & Way & _ & Seen & _)].
-        -- right.
-           set (popped := (sigma,ends k J (State L b) (Thrown e))).
-           destruct (response_progress i popped [] (turn (actual i)) sigma own held1 k J L b
-             (Thrown e) (fun v => prepared_exit n (CReturn v)) F (State M b) (Thrown e) []
-             ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen
-             ltac:(apply pass_drop;apply pass_drop;apply resting))
-             as (_ & cleanup & final & _ & _ & Drop & _ & Restored).
-           exact (Exit sigma b (Thrown e) (events ++ trail ++ route ++ cleanup) final ltac:(lia) Only
-             (walks_together _ _ _ Walk _ _ (walks_together _ _ _ More _ _ (walks_together _ _ _ Way _ _ Drop)))
-             Restored).
-        -- left. right.
-           destruct (to_next_call _ _ _ Way _ _ _ _ End AtCall Call)
-             as (x & tail1 & Route & Lead & After & Reached).
-           eexists tail1,((prefix ++ events ++ trail) ++ route),x,sigma,own,held1,J,j,rest,ty,q,tick,w,sign,
-             (Normalize.rfactors w sign fs),k,_,(S j),ds,limits,G,r1.
-           split;[now rewrite Cut,Parts,Suffix,Route,!app_assoc|].
-           split;[exact (routed_join _ _ _ _ _ Reach Lead)|]. split;[exact After|].
-           destruct (client_gap _ _ _ Way call armed site x Entry Lead) as (_ & arm1 & st1 & Actual).
-           split;[rewrite Actual;reflexivity|]. split;[exact Seen|]. split;[exact Scoped|].
-           split;[exact Good|]. split;[apply NativeCxxLogic.fetch_here|].
-           split;[exact (initial_variables prefix_rows _ _ _ _ _ _ Scoped)|].
-           split;[reflexivity|]. split;[lia|]. split;[exact Site|].
-           split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
+      - unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
+        exact Empty.
+      - eexists _,M,ds,limits,G. split;[reflexivity|]. split;[lia|].
+        split;[exact Frame|]. split;[exact Model|]. exists w,sign,t,v.
+        split;[lia|]. split;[exact Key|]. split;[exact Valid|]. split;[exact PolyRead|].
+        split;[exact Width|]. split;[|reflexivity].
+        exact (NativeKernelLinearSteps.residue_wide _ _ _ Width (proj1 (proj2 Poly))). }
+    rewrite Memory in Cache |- *.
+    exact (literal_saving _ _ _ _ a M key term ty n f w sign t ds limits G _ _ d tick v
+      Below Model Ty Empty Valid ltac:(lia) Key Cache).
+  * set (poly := ((fs,cf)::ms,v)) in *.
+    set (p := NativeUnrTablePathValue.item_at d 0 0).
+    set (q := factor_slot p).
+    set (k := factor_callback env (prepared_exit n) d w 0 (first_route poly d)).
+    set (L := expression_cells M d w sign poly 0 [] 0) in *.
+    assert (Look : lookup d L = Some (Cell 0 (NativeUnrTablePathValue.read_object w sign poly))).
+    { unfold L,expression_cells. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
+      apply NativeCxxHeapLogic.lookup_cons_eq. }
+    destruct (first_variable prefix_rows i a Ow Fit First rho own out J k L tick ty d w sign t poly fs cf
+      ds limits G Done Active Read Apart ltac:(lia) Width Poly (eq_sym PolyRead) eq_refl Look)
+      as [(route & sigma & held1 & b & e & Time1 & Only & Way & Seen)|
+          (D & m & vt & B & tree & dt & g & route & sigma & held1 & L1 & r1 & j & rest & Site &
+           Level1 & Before1 & Later1 & Put & Bound & Scoped & Good & Typed & TKey & Factors & FKey & _ & Way & _ & Seen & _)].
+    -- right.
+       set (popped := (sigma,ends k J (State L b) (Thrown e))).
+       destruct (response_progress i popped [] (turn (actual i)) sigma own held1 k J L b
+         (Thrown e) (fun v => prepared_exit n (CReturn v)) F (State M b) (Thrown e) []
+         ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen
+         ltac:(apply pass_drop;apply pass_drop;apply resting))
+         as (_ & cleanup & final & _ & _ & Drop & _ & Restored).
+       exact (Exit sigma b (Thrown e) (events ++ trail ++ route ++ cleanup) final ltac:(lia) Only
+         (walks_together _ _ _ Walk _ _ (walks_together _ _ _ More _ _ (walks_together _ _ _ Way _ _ Drop)))
+         Restored).
+    -- left. right.
+       destruct (to_next_call _ _ _ Way _ _ _ _ End AtCall Call)
+         as (x & tail1 & Route & Lead & After & Reached).
+       eexists tail1,((prefix ++ events ++ trail) ++ route),x,sigma,own,held1,J,j,rest,ty,q,tick,w,sign,
+         (Normalize.rfactors w sign fs),k,_,(S j),ds,limits,G,r1.
+       split;[now rewrite Cut,Parts,Suffix,Route,!app_assoc|].
+       split;[exact (routed_join _ _ _ _ _ Reach Lead)|]. split;[exact After|].
+       destruct (client_gap _ _ _ Way call armed site x Entry Lead) as (_ & arm1 & st1 & Actual).
+       split;[rewrite Actual;reflexivity|]. split;[exact Seen|]. split;[exact Scoped|].
+       split;[exact Good|]. split;[apply NativeCxxLogic.fetch_here|].
+       split;[exact (initial_variables prefix_rows _ _ _ _ _ _ Scoped)|].
+       split;[reflexivity|]. split;[lia|]. split;[exact Site|].
+       split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
+       split.
+       { exists fs. split;[reflexivity|]. split;[exact Factors|].
+         split;[change (d <> a);lia|]. split;[exact FKey|]. split;[discriminate|].
+         assert (Nonempty : fs <> []).
+         { apply (NativeKernelLinearValueModel.read_monomial w sign t fs cf).
+           rewrite PolyRead. now left. }
+         destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
+           (eq_refl : nth_error (fst poly) 0 = Some (fs,cf))) as (Size & Terms & _).
+         split. { split;[exact Nonempty|]. split;[exact Size|]. split;[exact Terms|].
+         exists L,L1. split;[reflexivity|].
+         split;[exact Before1|]. split;[exact Later1|]. split;[exact Put|]. split;[exact Bound|].
+         split;[exact Level1|]. exists term,n,f,key,d,M,cf,ms,v,F.
+         split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
+         split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
+         split.
+         - exact Declared.
+         - exists (prefix ++ events ++ trail),call,armed,site,rho,own,out,M,d,term,n,f,key,F,cf,ms,v,ds,limits,G,t.
+           split;[rewrite Cut,Parts,Suffix,!length_app;lia|]. split;[exact Reach|]. split;[exact Entry|].
+           split;[exact Done|]. split;[exact Active|]. split;[exact Read|]. split;[exact Apart|].
+           split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
+           split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
+           split;[exact Key|]. split;[exact Ty|].
+           intro cl. split.
+           2: { exists t. split;[exact PolyRead|]. split;[exact Valid|].
+                assert (Diff : key <> a).
+                { intro Same. subst key.
+                  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
+                  rewrite Key in Get. discriminate. }
+                unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Diff. exact Key. }
            split.
-           { exists fs. split;[reflexivity|]. split;[exact Factors|].
-             split;[change (d <> a);lia|]. split;[exact FKey|]. split;[discriminate|].
-             assert (Nonempty : fs <> []).
-             { apply (NativeKernelLinearValueModel.read_monomial w sign t fs cf).
-               rewrite PolyRead. now left. }
-             destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
-               (eq_refl : nth_error (fst poly) 0 = Some (fs,cf))) as (Size & Terms & _).
-             split. { split;[exact Nonempty|]. split;[exact Size|]. split;[exact Terms|].
-             exists L,L1. split;[reflexivity|].
-             split;[exact Before1|]. split;[exact Later1|]. split;[exact Put|]. split;[exact Bound|].
-             split;[exact Level1|]. exists term,n,f,key,d,M,cf,ms,v,F.
-             split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
-             split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
-             split.
-             - exact Declared.
-             - exists (prefix ++ events ++ trail),call,armed,site,rho,own,out,M,d,term,n,f,key,F,cf,ms,v,ds,limits,G,t.
-               split;[rewrite Cut,Parts,Suffix,!length_app;lia|]. split;[exact Reach|]. split;[exact Entry|].
-               split;[exact Done|]. split;[exact Active|]. split;[exact Read|]. split;[exact Apart|].
-               split;[exact Width|]. split;[exact Nonempty|]. split;[exact Poly|]. split;[reflexivity|].
-               split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
-               split;[exact Key|]. split;[exact Ty|].
-               intro cl. split.
-               2: { exists t. split;[exact PolyRead|]. split;[exact Valid|].
-                    assert (Diff : key <> a).
-                    { intro Same. subst key.
-                      destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as [fields Get].
-                      rewrite Key in Get. discriminate. }
-                    unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Diff. exact Key. }
-               split.
-               + exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid) cl).
-               + exact (value_frame_moved _ _ _ _ _ Frame (ex_intro _ cl eq_refl)). }
-           rewrite length_app.
-           refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
-           rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
-             (walks_together _ _ _ Walk _ _ More) (Reads _ F M _ Continue)).
+           + exact (NativeUnrTableFreshTerms.normalized_slot_kept _ _ _ _ _ _ _ _ _ Model Norm (proj2 Valid) cl).
+           + exact (value_frame_moved _ _ _ _ _ Frame (ex_intro _ cl eq_refl)). }
+       rewrite length_app.
+       refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
+       rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
+         (walks_together _ _ _ Walk _ _ More) (Reads _ F M _ Continue)).
 Qed.
 
 Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,
