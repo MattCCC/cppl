@@ -136,7 +136,7 @@ Definition line (x : positive * func * (nat * string * list expr)) : positive * 
    operand, those with at most one working operand and those with more. *)
 Theorem counted :
   (List.length from_text, List.length all_groups, List.length (filter (fun x => Nat.leb (works x) 1) all_groups),
-   List.length (filter (fun x => Nat.leb 2 (works x)) all_groups)) = (458, 87, 87, 0).
+   List.length (filter (fun x => Nat.leb 2 (works x)) all_groups)) = (459, 90, 90, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 (* No operator has a moved operand beside one it has to do with. *)
