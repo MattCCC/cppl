@@ -18,31 +18,86 @@ Local Abbreviation matched :=
 Local Abbreviation history :=
   (made_here point stepP exitP initial observes clock policy smaller reflects fit).
 
-(* One and the same answering label witnesses the entire run, including
-   nested allocations and unwinding. *)
+(* The matching label provided by an actual launch supplies the
+   history of calls which built its Context. The same derivation works
+   for the buffer and the table, with their respective exit projections. *)
+Section Matching.
+Variable Y : Type.
+Variable move : Y -> option (event * Y).
+Variable result : Y -> option (outcome state rv).
+Variable first : invocation -> (nat -> nat) -> Y.
+Variable seen : invocation -> Y -> drawing -> Prop.
+Variable time : Y -> nat.
+Variable reply_at_step : Y -> nat -> reply.
+Variable descends : Y -> Y -> Prop.
+Variable reports : Y -> event -> list event -> Prop.
+Variable fits : platform -> Prop.
+
+Lemma matching_exit :
+  (forall i y d o, seen i y d -> result y = Some o -> snd d = Stopped o) ->
+  forall i sigma pi es y o, matching Y move first seen time reply_at_step descends reports i sigma pi ->
+  walk Y event move (first i sigma) es y -> result y = Some o ->
+  exists gs, runs (replying (environment i) pi) (entered captured) (opened captured)
+    (launched i (symbol i)) gs (Stopped o).
+Proof.
+  intros Ends i sigma pi es y o [_ All] Walk End.
+  destruct (All _ _ Walk) as (gs & d & View & _ & Shadow).
+  pose proof (course_runs _ _ _ _ _ _ _ (shadow_course _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Shadow)) as Run.
+  rewrite (Ends i y d o View End) in Run. now exists gs.
+Qed.
+
+Lemma matching_history :
+  (forall i y d o, seen i y d -> result y = Some o -> snd d = Stopped o) ->
+  forall v, made_here Y move result first seen time reply_at_step descends reports fits v -> made captured v.
+Proof.
+  intros Ends v M. induction M as
+    [|x sigma pi es y o t v _ IH O _ Match W Exit Store Read
+     |x sigma pi es y o t v _ IH O _ Match W Exit Store Read].
+  - constructor.
+  - destruct (matching_exit Ends _ _ _ _ _ _ Match W Exit) as [gs Run].
+    exact (Defined captured (on_host x (replying (NativeObligations.host x) pi))
+      define_point gs o t v IH O (entries_found (Define x)) Run Store Read).
+  - destruct (matching_exit Ends _ _ _ _ _ _ Match W Exit) as [gs Run].
+    exact (Refused captured (NativeUnrEveryPlatform.open_on_host x (replying (environment (DefineGap x)) pi))
+      define_point gs o t v IH O (entries_found (DefineGap x)) Run Store Read).
+Qed.
+
+Local Abbreviation actual :=
+  (answering_host Y move result first seen time reply_at_step descends reports fits).
+Lemma matching_walk : forall f s trace y,
+  start actual source_octets f s -> NativeUnrTarget.path actual s trace (Within Y y) ->
+  exists i sigma pi es, s = Calling Y i sigma pi /\ trace = Action Control :: es /\
+    symbol i = f /\ owed i /\ fits (environment i) /\
+    made_here Y move result first seen time reply_at_step descends reports fits (context_given i) /\
+    matching Y move first seen time reply_at_step descends reports i sigma pi /\
+    walk Y event move (first i sigma) es y.
+Proof.
+  intros f s trace y (checker & i & sigma & pi & _ & Found & Ow & Fit & M & Match & ->) Path.
+  rewrite entries_found in Found. injection Found as <-.
+  remember (Calling Y i sigma pi) as a eqn:A in Path.
+  remember (Within Y y) as b eqn:B in Path.
+  destruct Path as [a|a u b e rest Step Steps]; subst a; [discriminate B|].
+  destruct Step as [-> ->]. subst b.
+  destruct (walking Y move result first seen time reply_at_step descends reports fits _ _ _ Steps)
+    as (z & Eq & W). injection Eq as <-.
+  exists i,sigma,pi,rest. split; [reflexivity|]. split; [reflexivity|].
+  exact (conj eq_refl (conj Ow (conj Fit (conj M (conj Match W))))).
+Qed.
+End Matching.
+
 Lemma source_exit : forall i sigma pi es y o, matched i sigma pi ->
   walk point event stepP (initial i sigma) es y -> exitP y = Some o ->
   exists gs, runs (replying (environment i) pi) (entered captured) (opened captured)
     (launched i (symbol i)) gs (Stopped o).
 Proof.
-  intros i sigma pi es y o [_ All] Walk End.
-  destruct (All _ _ Walk) as (gs & d & View & _ & Shadow).
-  pose proof (course_runs _ _ _ _ _ _ _ (shadow_course _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Shadow)) as Run.
-  rewrite (NativeUnrBufferEndpoint.exits i y d o View End) in Run. now exists gs.
+  exact (matching_exit point stepP exitP initial observes clock policy smaller reflects
+    NativeUnrBufferEndpoint.exits).
 Qed.
 
 Lemma source_history : forall v, history v -> made captured v.
 Proof.
-  intros v M. induction M as
-    [|x sigma pi es y o t v _ IH O _ Match W Exit Store Read
-     |x sigma pi es y o t v _ IH O _ Match W Exit Store Read].
-  - constructor.
-  - destruct (source_exit _ _ _ _ _ _ Match W Exit) as [gs Run].
-    exact (Defined captured (on_host x (replying (NativeObligations.host x) pi))
-      define_point gs o t v IH O (entries_found (Define x)) Run Store Read).
-  - destruct (source_exit _ _ _ _ _ _ Match W Exit) as [gs Run].
-    exact (Refused captured (NativeUnrEveryPlatform.open_on_host x (replying (environment (DefineGap x)) pi))
-      define_point gs o t v IH O (entries_found (DefineGap x)) Run Store Read).
+  exact (matching_history point stepP exitP initial observes clock policy smaller reflects fit
+    NativeUnrBufferEndpoint.exits).
 Qed.
 
 Section Integrated.
@@ -153,16 +208,10 @@ Proof.
   intros f i sigma pi trace y [Begin _] Run j.
   pose proof (launch_paths sorted_buffer enters reserve fixed _ _ _ Run) as Path.
   apply (proj1 (same_buffer_paths f _ Begin _ _)) in Path.
-  destruct Begin as (checker & a & r & l & _ & Found & O & Fit & M & Match & Eq).
+  destruct (matching_walk point stepP exitP initial observes clock policy smaller reflects fit
+    _ _ _ _ Begin Path) as (a & r & l & es & Eq & Trace & More).
   cbn [reserve] in Eq. injection Eq as <- <- <-.
-  rewrite entries_found in Found. injection Found as <-.
-  remember (reserve (Calling point i sigma pi)) as a eqn:A in Path.
-  remember (reserve (Within point y)) as b eqn:D in Path.
-  destruct Path as [a|a m b e es Move Steps]; subst a; [discriminate D|].
-  destruct Move as [-> ->]. subst b.
-  destruct (walking point stepP exitP initial observes clock policy smaller reflects fit _ _ _ Steps)
-    as (z & Z & W). cbn [reserve] in Z. injection Z as <-.
-  exists es. exact (conj eq_refl (conj eq_refl (conj O (conj Fit (conj M (conj Match W)))))).
+  exists es. exact (conj Trace More).
 Qed.
 
 (* The abstract run consumes a pick at each step. The concrete

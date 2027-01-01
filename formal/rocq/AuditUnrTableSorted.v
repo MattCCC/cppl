@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableSorted.
 Print Assumptions NativeUnrTableSorted.observed_client
+  NativeUnrTableSorted.table_prefix
   NativeUnrTableSorted.live_table
   NativeUnrTableSorted.sorted_from_host
   NativeUnrTableSorted.sorted_table_refined

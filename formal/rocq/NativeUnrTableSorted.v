@@ -41,11 +41,46 @@ Proof.
   destruct (P.duration y); exact (proj1 View).
 Qed.
 
-Lemma live_table : m7 plain -> forall x, live plain x -> valid x.
+From CppL Require NativeUnrIntegrated NativeUnrClosed NativeUnrEveryPlatform NativeUnrAdaptive
+  NativeUnrSortedPolicy NativeUnrHistory.
+
+Local Abbreviation saw_exit :=
+  (fun i y d o (View : observes i y d) => P.exits i (snd y) d o (proj1 View)).
+
+(* A labelled start already gives this walk and its matching source
+   prefix. No dispatch beyond the prefix has to be justified here. *)
+Local Lemma table_prefix : forall f s es y,
+  start plain source_octets f s -> NativeUnrTarget.path plain s es (Within point y) ->
+  exists i sigma pi rest d,
+    s = Calling point i sigma pi /\ es = NativeUnrTarget.Action Control :: rest /\
+    symbol i = f /\ owed i /\ made captured (context_given i) /\
+    matching point stepP initial observes clock policy below reflects i sigma pi /\
+    NativeUnrAdaptive.walk point event stepP (initial i sigma) rest y /\ observes i y d /\
+    forall choices, checked (replying (environment i) choices) enter open (snd d).
 Proof.
-  intros Ref [i sigma pi|[r [y n]]] L; [exact I|].
-  destruct (answering_prefix point stepP exitP initial observes clock policy below reflects fit
-    Ref _ L) as (i & [rho x] & View & Checks).
+  intros f s es y Start Path.
+  destruct (NativeUnrIntegrated.matching_walk point stepP exitP initial observes clock policy
+    below reflects fit _ _ _ _ Start Path)
+    as (i & sigma & pi & rest & -> & Trace & Sym & Ow & _ & M & Match & W).
+  pose proof (NativeUnrIntegrated.matching_history point stepP exitP initial observes clock policy
+    below reflects fit saw_exit _ M) as Made.
+  assert (Ready : NativeUnrEveryPlatform.ready i).
+  { apply (owed_ready _ Ow). destruct i;
+      exact (NativeUnrHistory.from_ancestry _ NativeUnrClosed.entered_from_callers
+        NativeUnrClosed.simulated _ _ (NativeUnrClosed.made_history _ Made _ _ eq_refl)). }
+  destruct (proj2 Match _ _ W) as (gs & d & View & Reached & _).
+  exists i,sigma,pi,rest,d.
+  split; [reflexivity|]. split; [exact Trace|].
+  exact (conj Sym (conj Ow (conj Made (conj Match (conj W
+    (conj View (NativeUnrSortedPolicy.checked_replies i sigma pi d Ready Reached))))))).
+Qed.
+
+Lemma live_table : forall x, live plain x -> valid x.
+Proof.
+  intros [i sigma pi|[r [y n]]] L; [exact I|].
+  destruct L as (f & s & es & St & Path).
+  destruct (table_prefix _ _ _ _ St Path)
+    as (i & _ & _ & _ & [rho x] & _ & _ & _ & _ & _ & _ & _ & View & Checks).
   destruct n as [|n].
   - destruct (observed_client _ _ _ _ View) as (Here & _ & _ & [Time Seen] & _).
     cbn [valid]. destruct (A.client_point y) as [E [tau p]]. destruct p as [c K own h| | |];try exact I.
@@ -59,29 +94,28 @@ Proof.
 Qed.
 
 Lemma sorted_from_host : m7 plain -> m7 sorted_table.
-Proof. intro Ref. exact (guarded_m7 plain valid fail (live_table Ref) Ref). Qed.
+Proof. intro Ref. exact (guarded_m7 plain valid fail live_table Ref). Qed.
 
 Theorem sorted_table_refined : row_origins -> m7 sorted_table.
 Proof. intro Rows. exact (sorted_from_host (table_refined_from_rows Rows)). Qed.
 
-Theorem same_table_paths : row_origins -> forall f s, start plain source_octets f s -> forall es t,
+Theorem same_table_paths : forall f s, start plain source_octets f s -> forall es t,
   NativeUnrTarget.path sorted_table s es t <-> NativeUnrTarget.path plain s es t.
 Proof.
-  intros Rows f s St es t.
-  exact (same_paths plain valid fail (live_table (table_refined_from_rows Rows)) s es t
+  intros f s St es t.
+  exact (same_paths plain valid fail live_table s es t
     (live_start plain f s St)).
 Qed.
 
-Lemma live_invocation : row_origins -> forall r y n E tau j args k K own h,
+Lemma live_invocation : forall r y n E tau j args k K own h,
   live sorted_table (Within point (r,(y,n))) ->
   A.client_point y = (E,(tau,PRunning (Invoke j args k) K own h)) ->
   exists i d, B.observes i (E,(tau,PRunning (Invoke j args k) K own h)) d.
 Proof.
-  intros Rows r y n E tau j args k K own h (f & s & es & St & Path) Caller.
-  pose proof (proj1 (same_table_paths Rows f s St es _) Path) as Run.
-  destruct (answering_prefix point stepP exitP initial observes clock policy below reflects fit
-    (table_refined_from_rows Rows) (r,(y,n)) (ex_intro _ f (ex_intro _ s (ex_intro _ es (conj St Run)))))
-    as (i & d & View & _).
+  intros r y n E tau j args k K own h (f & s & es & St & Path) Caller.
+  pose proof (proj1 (same_table_paths f s St es _) Path) as Run.
+  destruct (table_prefix _ _ _ _ St Run)
+    as (i & _ & _ & _ & d & _ & _ & _ & _ & _ & _ & _ & View & _).
   destruct n as [|n].
   - exists i,d. rewrite <- Caller. exact (observed_client _ _ _ _ View).
   - destruct View as [View _]. cbn [snd P.observes] in View.
@@ -90,33 +124,33 @@ Proof.
     rewrite Eq in Caller. discriminate Caller.
 Qed.
 
-Theorem table_reserve : row_origins -> forall r y n E tau p count k K own h,
+Theorem table_reserve : forall r y n E tau p count k K own h,
   live sorted_table (Within point (r,(y,n))) ->
   A.client_point y = (E,(tau,PRunning (Invoke 95 (RLoc p :: count :: nil) k) K own h)) ->
   join own 95 (RLoc p :: count :: nil) = JMember ->
   exists t g data xs cap, buffer_at E t (root p) g data xs cap h /\
     (Z.of_nat (count_at own h count) <= max_size E t)%Z.
 Proof.
-  intros Rows * Live Client Join.
-  destruct (live_invocation Rows _ _ _ _ _ _ _ _ _ _ _ Live Client) as (i & draw & View).
+  intros * Live Client Join.
+  destruct (live_invocation _ _ _ _ _ _ _ _ _ _ _ Live Client) as (i & draw & View).
   eapply NativeUnrBufferLength.reserve_bound_at; eassumption.
 Qed.
 
-Theorem table_append : row_origins -> forall r y n E tau j p arg d k K own h,
+Theorem table_append : forall r y n E tau j p arg d k K own h,
   live sorted_table (Within point (r,(y,n))) ->
   A.client_point y = (E,(tau,PRunning (Invoke j (RLoc p :: arg :: nil) k) K own h)) ->
   join own j (RLoc p :: arg :: nil) = JMember -> push j arg d ->
   exists t g data xs cap, buffer_at E t (root p) g data xs cap h /\
     (Z.of_nat (S (List.length xs)) <= max_size E t)%Z.
 Proof.
-  intros Rows * Live Client Join Push.
-  destruct (live_invocation Rows _ _ _ _ _ _ _ _ _ _ _ Live Client) as (i & draw & View).
+  intros * Live Client Join Push.
+  destruct (live_invocation _ _ _ _ _ _ _ _ _ _ _ Live Client) as (i & draw & View).
   eapply NativeUnrBufferLength.append_bound_at; eassumption.
 Qed.
 
 (* Use the physical store and counters at the actual return. Blocks
    belonging to unrelated objects survive both conversion and cleanup. *)
-Theorem table_recovery : row_origins -> forall c im s es r q t result v,
+Theorem table_recovery : forall c im s es r q t result v,
   start sorted_table source_octets entry_point s ->
   observe_arguments sorted_table s = Some (Check c im) ->
   NativeUnrTarget.path sorted_table s es (Within point (r,q)) ->
@@ -134,19 +168,27 @@ Theorem table_recovery : row_origins -> forall c im s es r q t result v,
         y = TRunning (k (wrapped true w)) K d /\ aged init d /\
         caller (machine c) h n P p (revision c) d).
 Proof.
-  intros Rows c im s es r q t result v St Args Path Exit Verdict.
-  destruct (checked_recovery_at sorted_table (sorted_table_refined Rows)
-    _ _ _ _ _ _ _ _ St Args Path Exit Verdict) as [Pub Convert].
-  split;[exact Pub|]. intros a R h.
-  apply (Convert a (space R) (calls R) (claims R)).
-  pose proof (proj1 (same_table_paths Rows _ _ St _ _) Path) as Run.
-  destruct St as (checker & i & sigma & pi & _ & _ & _ & _ & _ & _ & ->).
-  remember (Calling point i sigma pi) as start eqn:A in Run.
-  remember (Within point (r,q)) as stop eqn:B in Run.
-  destruct Run as [s|s u t' e rest Step Run];subst s;[discriminate B|].
-  destruct Step as [_ ->]. destruct (walking point stepP exitP initial observes clock policy below reflects fit
-    _ _ _ Run) as (z & Eq & Walk).
-  rewrite B in Eq. injection Eq as <-. exact (numbered_run i sigma rest r q Walk).
+  intros c im s es r q t result v St Args Path Exit Verdict.
+  pose proof (proj1 (same_table_paths _ _ St _ _) Path) as Run.
+  destruct (table_prefix _ _ _ _ St Run)
+    as (i & sigma & pi & rest & d & -> & _ & Sym & Ow & Made & Match & Walk & _).
+  destruct (NativeUnrIntegrated.matching_exit point stepP exitP initial observes clock policy
+    below reflects saw_exit _ _ _ _ _ _ Match Walk Exit) as (gs & Trace).
+  set (j := NativeUnrEveryPlatform.answered i pi).
+  assert (R : runs (environment j) enter open (launched j (symbol j)) gs (Stopped (Returned t result))).
+  { unfold j. rewrite NativeUnrEveryPlatform.answered_environment, symbol_answered,
+      NativeUnrEveryPlatform.answered_launched. exact Trace. }
+  destruct (runs_drawn _ _ _ _ _ _ R 0 sigma) as (tau & _ & Pick).
+  assert (M : made captured (context_given j)) by (destruct i; exact Made).
+  pose proof (NativeUnrClosed.may_begin j tau (owed_every i pi Ow) M) as Call.
+  assert (Public : symbol j = entry_point) by (unfold j; now rewrite symbol_answered).
+  rewrite Public in Call.
+  destruct (checked_recovery_at source_host NativeUnrClosed.kernel_refined
+    c im _ _ _ _ _ _ Call Args (NativeUnrClosed.whole_path j tau _ _ Pick) eq_refl Verdict)
+    as [Pub Convert].
+  split; [exact Pub|]. intros a R0 h.
+  apply (Convert a (space R0) (calls R0) (claims R0)).
+  exact (numbered_run i sigma rest r q Walk).
 Qed.
 
 From CppL Require Import NativeCxxSemantics NativeUnrTarget NativeUnrMachine NativeUnrAdaptive NativeUnrEveryPlatform NativeUnrTableAlive
