@@ -31,4 +31,5 @@ Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.expression_give_trace
   NativeUnrTableScaleReturn.expression_rows_given
   NativeUnrTableScaleReturn.range_append_link
+  NativeUnrTableScaleReturn.placed_range
   NativeUnrTableScaleReturn.appended_range.
