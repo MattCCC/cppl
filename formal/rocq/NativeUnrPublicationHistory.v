@@ -42,24 +42,63 @@ Proof.
       | match goal with H : _ = false |- _ => rewrite H end].
 Qed.
 
-Lemma revision_apart : forall M p f ds r a g v token,
-  fetch M p = Some (under f (enc_context ds r)) ->
-  lookup a M = Some (Cell g (acceptance_object v (Some token) true)) ->
-  apart (member (at_cell a) F_revision) p.
+Lemma definition_free : forall d, value_under 0 (enc_definition d).
 Proof.
-  intros M p f ds r a g v token F L.
-  assert (Get : fetch M (member (at_cell a) F_revision) = Some (VShared (Some token))).
-  { unfold fetch. cbn [member root at_cell]. rewrite L. reflexivity. }
+  intros d. unfold enc_definition. apply under_obj.
+  repeat constructor; cbn [snd]; try (apply under_free; reflexivity).
+  - apply under_vec. unfold values_under. rewrite Forall_map.
+    apply Forall_forall. intros. apply type_free.
+  - apply type_free.
+  - apply term_free.
+Qed.
+
+Lemma no_live_payload : forall q p token v,
+  value_under token v -> path_get q v = Some (acceptance_object p (Some token) true) -> False.
+Proof.
+  intros q p token v Free Get. apply (Nat.lt_irrefl token).
+  apply (under_path_get _ _ _ _ Get Free). rewrite <- NativeKernelTokens.carries_same.
+  cbn [acceptance_object carries]. rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity.
+Qed.
+
+Lemma revision_apart : forall M p f ds r a v token,
+  fetch M p = Some (under f (enc_context ds r)) ->
+  fetch M a = Some (acceptance_object v (Some token) true) ->
+  apart (member a F_revision) p.
+Proof.
+  intros M p f ds r a v token F L.
+  assert (Get : fetch M (member a F_revision) = Some (VShared (Some token))).
+  { eapply fetch_member; [exact L|reflexivity]. }
   intros Same. split.
-  - intros rest Eq. destruct p as [b h [|st path]].
-    + change (a = b) in Same. subst b. unfold fetch in F. cbn [root] in F. rewrite L in F.
-      destruct h as [j|]; [cbn [current version] in F; destruct (Nat.eqb j _) in F|]; discriminate F.
-    + change ([PField F_revision] = (st :: path) ++ rest) in Eq.
-      assert (Empty : rest = []).
-      { destruct rest; [reflexivity|]. destruct path; discriminate. }
-      subst rest. pose proof (path_read _ _ _ _ _ _ F Get Same Eq) as Bad. discriminate.
+  - intros rest Eq. destruct rest as [|last prefix] using rev_ind.
+    + pose proof (path_read _ _ _ _ _ _ F Get Same Eq) as Bad. discriminate.
+    + change (NativeCxxValue.path a ++ [PField F_revision] =
+        NativeCxxValue.path p ++ prefix ++ [last]) in Eq.
+      rewrite app_assoc in Eq. apply app_inj_tail in Eq as [Sub _].
+      pose proof (path_read _ _ _ _ _ _ F L Same Sub) as Read.
+      destruct prefix as [|st q]; [discriminate|].
+      cbn [path_get] in Read. destruct (step_get st _) as [x|] eqn:Step; [|discriminate].
+      destruct st; try discriminate Step. cbn [under enc_context step_get] in Step.
+      apply field_get_in in Step. destruct Step as [Hit|[Hit|[]]]; injection Hit as _ <-.
+      * refine (no_live_payload _ _ _ _ _ Read). apply under_zero, under_vec.
+        unfold values_under. rewrite Forall_map. apply Forall_forall. intros. apply definition_free.
+      * destruct q as [|[] q]; discriminate.
   - intros rest Eq. pose proof (path_read _ _ _ _ _ _ Get F (eq_sym Same) Eq) as Bad.
     destruct rest as [|st rest]; [discriminate|destruct st; discriminate].
+Qed.
+
+Lemma no_claim_at : forall s p M N f ds token,
+  next s <= token -> heap_under (next s) M ->
+  assign false M p (under f (enc_context ds (Some token))) = Some N ->
+  fetch N p = Some (under f (enc_context ds (Some token))) ->
+  forall a v, fetch N a <> Some (acceptance_object v (Some token) true).
+Proof.
+  intros s p M N f ds token Lo Bound SetAt Read a v L.
+  pose proof (revision_apart _ _ _ _ _ _ _ _ Read L) as Apart.
+  assert (Get : fetch N (member a F_revision) = Some (VShared (Some token))).
+  { eapply fetch_member; [exact L|reflexivity]. }
+  rewrite (apart_reads_as_before _ _ _ _ _ SetAt Apart) in Get.
+  pose proof (fetch_under _ _ _ _ Get Bound) as U.
+  apply under_shared in U. lia.
 Qed.
 
 Lemma no_matching_claim : forall s p M N f ds token,
@@ -70,12 +109,7 @@ Lemma no_matching_claim : forall s p M N f ds token,
 Proof.
   intros s p M N f ds token Lo Bound SetAt Read a [g w] v L Claim.
   cbn [contents] in Claim. apply claim_shape in Claim. subst w.
-  pose proof (revision_apart _ _ _ _ _ _ _ _ _ Read L) as Apart.
-  assert (Get : fetch N (member (at_cell a) F_revision) = Some (VShared (Some token))).
-  { unfold fetch. cbn [member root at_cell]. rewrite L. reflexivity. }
-  rewrite (apart_reads_as_before _ _ _ _ _ SetAt Apart) in Get.
-  pose proof (fetch_under _ _ _ _ Get Bound) as U.
-  apply under_shared in U. lia.
+  exact (no_claim_at s _ _ _ _ _ _ Lo Bound SetAt Read (at_cell a) v (NativeCxxFrames.fetch_cell _ _ _ _ L)).
 Qed.
 
 Definition success := RVal (VExp RUnit (RClass C_CoreError) true VUnit).
@@ -153,16 +187,53 @@ Proof.
   - exact (False_rect _ (NoneOld _ _ _ Prior Got)).
 Qed.
 
-Definition reads_publication E t a v :=
+Definition reads_at_place E t a v :=
   exists u, comes E kernel_enter kernel_open
-    (member_start t (acceptance_member "Acceptance::proposition" 0) [RLoc (at_cell a)])
-    (Stopped (Returned u (RLoc (member (at_cell a) F_proposition_)))) /\
+    (member_start t (acceptance_member "Acceptance::proposition" 0) [RLoc a])
+    (Stopped (Returned u (RLoc (member a F_proposition_)))) /\
     memory u = memory t /\ next t <= next u /\
-    fetch (memory u) (member (at_cell a) F_proposition_) = Some v.
+    fetch (memory u) (member a F_proposition_) = Some v.
 
 (* The caller can test any retained handle against the new Context.
    Whenever the source test returns true the source accessor succeeds
    and reads exactly the published proposition. *)
+Lemma matching_places : forall u E a p token valid b f ds r,
+  below (next u) (memory u) ->
+  (claim (acceptance_object p token valid) = Some (p,r) -> proposition_object p) ->
+  fetch (memory u) a = Some (acceptance_object p token valid) ->
+  fetch (memory u) b = Some (under f (enc_context ds r)) -> f <> F_revision ->
+  exists z ok, comes E kernel_enter kernel_open
+    (member_start u (acceptance_member "Acceptance::matches_context" 0)
+      [RLoc a; RLoc b]) (Stopped (Returned z (RVal (VBool ok)))) /\
+    memory z = memory u /\ next u <= next z /\ (ok = true ->
+      claim (acceptance_object p token valid) = Some (p,r) /\ reads_at_place E z a p).
+Proof.
+  intros u E a p token valid b f ds r B Object L Ctx Name.
+  assert (Field : step_get (PField F_revision) (under f (enc_context ds r)) = Some (VShared r)).
+  { cbn [step_get under enc_context field_get]. apply Pos.eqb_neq in Name.
+    rewrite Pos.eqb_sym, Name. reflexivity. }
+  destruct (matches_at (choosing_as E) _ _ _ _ _ _ _ _ _ L Ctx Field B)
+    as ([z res|z e| |] & [d Run] & Post); try contradiction.
+  destruct Post as (-> & Same & Le).
+  replace (State (memory u) (next u)) with u in Run by (destruct u; reflexivity).
+  exists z, (valid && same_revision token r). split; [exact (call_runs E _ _ _ _ _ (Run d (le_n d)))|].
+  split; [exact Same|]. split; [exact Le|]. intro Yes.
+  apply andb_true_iff in Yes as [-> Eq]. apply same_revision_iff in Eq. subst token.
+  pose proof (claim_acceptance p r true) as C. split; [exact C|].
+  pose proof (Object C) as Pr.
+  rewrite <- Same in L. assert (Bz : below (next z) (memory z)).
+  { rewrite Same. intros i c F. exact (Nat.lt_le_trans _ _ _ (B _ _ F) Le). }
+  destruct (proposition_at (choosing_as E) _ _ _ _ _ _ L Bz Pr)
+    as ([y x|y e| |] & [m Get] & Good); try contradiction.
+  - destruct Good as (_ & -> & Read & M & Time).
+    replace (State (memory z) (next z)) with z in Get by (destruct z; reflexivity).
+    exists y. split; [exact (call_runs E _ _ _ _ _ (Get m (le_n m)))|].
+    split; [exact M|]. split; [exact Time|]. now rewrite M.
+  - discriminate (proj1 Good).
+Qed.
+
+Definition reads_publication E t a v := reads_at_place E t (at_cell a) v.
+
 Lemma matching_reads : forall u E a g p token valid b j ds r,
   below (next u) (memory u) ->
   (claim (acceptance_object p token valid) = Some (p,r) -> proposition_object p) ->
@@ -174,25 +245,9 @@ Lemma matching_reads : forall u E a g p token valid b j ds r,
     memory z = memory u /\ next u <= next z /\ (ok = true ->
       claim (acceptance_object p token valid) = Some (p,r) /\ reads_publication E z a p).
 Proof.
-  intros u E a g p token valid b j ds r B Object L Ctx.
-  destruct (matches_context_spec (choosing_as E) _ _ _ _ _ _ _ _ _ _ _ L Ctx B)
-    as ([z res|z e| |] & [d Run] & Post); try contradiction.
-  destruct Post as (-> & Same & Le).
-  replace (State (memory u) (next u)) with u in Run by (destruct u; reflexivity).
-  exists z, (valid && same_revision token r). split; [exact (call_runs E _ _ _ _ _ (Run d (le_n d)))|].
-  split; [exact Same|]. split; [exact Le|]. intro Yes.
-  apply andb_true_iff in Yes as [-> Eq]. apply same_revision_iff in Eq. subst token.
-  pose proof (claim_acceptance p r true) as C. split; [exact C|].
-  pose proof (Object C) as Pr.
-  rewrite <- Same in L. assert (Bz : below (next z) (memory z)).
-  { rewrite Same. intros i c F. exact (Nat.lt_le_trans _ _ _ (B _ _ F) Le). }
-  destruct (proposition_spec (choosing_as E) _ _ _ _ _ _ _ L Bz Pr)
-    as ([y x|y e| |] & [m Get] & Good); try contradiction.
-  - destruct Good as (_ & -> & Read & M & Time).
-    replace (State (memory z) (next z)) with z in Get by (destruct z; reflexivity).
-    exists y. split; [exact (call_runs E _ _ _ _ _ (Get m (le_n m)))|].
-    split; [exact M|]. split; [exact Time|]. now rewrite M.
-  - discriminate (proj1 Good).
+  intros u E a g p token valid b j ds r Low Val A C.
+  exact (matching_places u E (at_cell a) p token valid (at_cell b) F_definitions ds r Low Val
+    (NativeCxxFrames.fetch_cell _ _ _ _ A) (NativeCxxFrames.fetch_cell _ _ _ _ C) ltac:(discriminate)).
 Qed.
 
 Theorem matching_member_reads : forall t cap v r u E a g p token valid b j ds,

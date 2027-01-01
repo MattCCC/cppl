@@ -10,10 +10,12 @@ Print Assumptions NativeUnrRepeatedPublication.record_return
   NativeUnrRepeatedPublication.linked_transfer
   NativeUnrRepeatedPublication.linked_return
   NativeUnrRepeatedPublication.linked_members
+  NativeUnrRepeatedPublication.payload_part
   NativeUnrRepeatedPublication.payload_context
   NativeUnrRepeatedPublication.link_more
   NativeUnrRepeatedPublication.checked_result
   NativeUnrRepeatedPublication.Checked
+  NativeUnrRepeatedPublication.stored_result
   NativeUnrRepeatedPublication.stored_checks
   NativeUnrRepeatedPublication.subsequent_checks
   NativeUnrRepeatedPublication.initial_links

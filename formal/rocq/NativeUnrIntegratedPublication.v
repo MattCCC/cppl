@@ -68,7 +68,7 @@ Definition recorded_checks prior i s :=
       forall w, o = Returned t (accepted_result w) ->
         (forall v, context_argument c = RVal v -> exists p h,
           fetch (memory (before c)) p = Some (under h (context_held c))) ->
-        checked_since a log (born w t).
+        checked_since a log (born w t) /\ checked_since a log (born (wrapped_acceptance w) t).
 
 Theorem record : forall prior i s,
   start (integrated prior) source_octets (symbol i) s ->
@@ -85,33 +85,36 @@ Proof.
   assert (Run : ran_check c es o).
   { right. exists (integrated prior), im, s, u. exact (conj M (conj Begin (conj Args (conj Path Exit)))). }
   pose proof (fun z => Logged _ _ _ _ _ t z History Run End) as Add.
-  split; [apply Add; now left|]. intros w Kept Copy. apply Add. right.
-  destruct (caller_supplied _ _ (proj1 Input)) as (_ & Read & _).
-  destruct (context_argument c) as [v|p|p] eqn:Arg.
-  - destruct (Copy _ eq_refl) as (p & h & F). exists w,p,h. auto.
-  - exists w,p,F_definitions. split; [exact Kept|]. split; [reflexivity|]. apply argument_reads. now left.
-  - exists w,p,F_definitions. split; [exact Kept|]. split; [reflexivity|]. apply argument_reads. now right.
+  split; [apply Add; now left|]. intros w Kept Copy.
+  assert (There : exists p h, fetch (memory (before c)) p = Some (under h (context_held c))).
+  { destruct (caller_supplied _ _ (proj1 Input)) as (_ & Read & _).
+    destruct (context_argument c) as [v|p|p] eqn:Arg.
+    - exact (Copy _ eq_refl).
+    - exists p,F_definitions. apply argument_reads. now left.
+    - exists p,F_definitions. apply argument_reads. now right. }
+  destruct There as (p & h & F). split; apply Add; right; exists w,p,h; auto.
 Qed.
 
 (* In particular, several checks on the same revision can have
    different goals. Each matching read recovers its own check. *)
-Definition matching_log ds token seen u :=
-  forall E a g p r valid b j other,
-    lookup a (memory u) = Some (Cell g (acceptance_object p r valid)) ->
-    lookup b (memory u) = Some (Cell j (enc_context other (Some token))) ->
+Definition matching_log (observes : list NativeCxxValue.step -> Prop) ds token seen u :=
+  forall E a p r valid b f other,
+    observes (NativeCxxValue.path a) ->
+    fetch (memory u) a = Some (acceptance_object p r valid) ->
+    fetch (memory u) b = Some (under f (enc_context other (Some token))) -> f <> F_revision ->
     other = ds /\
     exists z ok, comes E kernel_enter kernel_open
       (member_start u (NativeKernelCapabilityMembers.acceptance_member "Acceptance::matches_context" 0)
-        [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
+        [RLoc a; RLoc b]) (Stopped (Returned z (RVal (VBool ok)))) /\
       memory z = memory u /\ next u <= next z /\ (ok = true ->
         NativeUnrPublicationReturn.traced ds token seen (acceptance_object p r valid) p /\
-        reads_publication E z a p).
+        reads_at_place E z a p).
 
-Lemma read_log : forall ds token seen u, below (next u) (memory u) ->
-  linked ds token seen (memory u) -> matching_log ds token seen u.
+Lemma read_log : forall observes ds token seen u, below (next u) (memory u) ->
+  linked_at observes ds token seen (memory u) -> matching_log observes ds token seen u.
 Proof.
-  intros ds token seen u Low Link E a g p r valid b j other Accept Context.
-  destruct (matching_history_reads _ _ _ _ E _ _ _ _ _ _ _ _ Low Link Accept Context)
+  intros observes ds token seen u Low Link E a p r valid b f other At Accept Context Name.
+  destruct (matching_history_reads _ _ _ _ _ E _ _ _ _ _ _ _ Low Link At Accept Context Name)
     as (Eq & z & ok & Run & M & Le & Result).
   split; [exact Eq|]. exists z,ok. split; [exact Run|]. split; [exact M|]. split; [exact Le|].
   intro Yes. destruct (Result Yes) as [Pub ReadBack].
@@ -120,7 +123,7 @@ Qed.
 
 Definition later_reads c :=
   exists token, revision c = Some token /\
-    forall seen u, checked_since (before c) seen u -> matching_log (definitions c) token seen u.
+    forall seen u, checked_since (before c) seen u -> matching_log (fun q => q = []) (definitions c) token seen u.
 
 (* This form also covers unordered stacks and cells hidden by another
    object with the same address. A release must expose an old value,
@@ -132,7 +135,7 @@ Definition stored_publications x g t :=
     fetch (memory t) (reached_by x g) = Some (under h (enc_context ds (Some token))) /\
     fresh_for_history (store_before x) t token /\
     forall seen u, checked_since t seen u ->
-      preserves_store (provenance ds token seen) t u /\ matching_log ds token seen u.
+      preserves_store (provenance (fun _ => True) ds token seen) t u /\ matching_log (fun _ => True) ds token seen u.
 
 Theorem stored_install : forall x g t,
   admitted (rows_of (context_definitions x)) ->
@@ -147,13 +150,13 @@ Proof.
   set (ds := context_definitions x ++ [d]).
   assert (Ready : admitted (rows_of ds)).
   { unfold ds, rows_of. rewrite map_app. exact (admitted_more _ _ Rows A). }
-  assert (Begin : stored_values (provenance ds token []) t).
-  { refine (proj1 (stored_later _ (provenance ds token []) _ _ All Lt _
-      (initial_links (store_before x) _ _ _ _ _ _ Prior Lo Put F))).
-    intros v V. exact (linked_free _ _ _ v (under_mono _ _ _ Lo V)). }
-  intros seen u Run. pose proof (stored_checks _ _ _ Ready Begin seen u Run) as Kept.
+  assert (Begin : stored_values (provenance (fun _ => True) ds token []) t).
+  { refine (proj1 (stored_later _ (provenance (fun _ => True) ds token []) _ _ All Lt _
+      (initial_links _ (store_before x) _ _ _ _ _ _ Prior Lo Put F))).
+    intros v V. exact (linked_free _ _ _ _ v (under_mono _ _ _ Lo V)). }
+  intros seen u Run. pose proof (stored_checks _ _ _ _ Ready Begin seen u Run) as Kept.
   split; [exact Kept|].
-  exact (read_log _ _ _ _ (proj1 (proj1 Kept)) (visible_links _ _ _ _ (proj1 Kept))).
+  exact (read_log _ _ _ _ _ (proj1 (proj1 Kept)) (visible_links _ _ _ _ _ (proj1 Kept))).
 Qed.
 
 Lemma reached_publications : forall x g t,
@@ -165,7 +168,9 @@ Proof.
     exact (stored_under _ _ (proj1 (proj1 (All [] t (Start t))))). }
   exists d,h,token. split; [exact D|]. split; [exact F|]. split; [exact Fresh|].
   intros seen u Run. destruct (proj1 (All _ _ Run)) as (Store & _ & Reach).
-  exact (conj (Reach R) (visible_links _ _ _ _ Store)).
+  split; [exact (Reach R)|]. intros a obj L.
+  destruct (visible_links _ _ _ _ _ Store _ _ L) as [Id Read]. split; [exact Id|].
+  intros q v _. exact (Read q v I).
 Qed.
 
 Lemma reserved_values : forall s prior, let t := bring_in s prior in below (next t) (memory t) ->
@@ -217,7 +222,8 @@ Definition checked_at x g c :=
     NativeUnrTarget.path H a gs b ->
     publication_history x g (before c) /\ later_reads c /\
     (forall t w, observe_exit H b = Some (Returned t (accepted_result w)) ->
-      checked_since (before c) [(c,gs,Returned t (accepted_result w))] (born w t)) /\
+      checked_since (before c) [(c,gs,Returned t (accepted_result w))] (born w t) /\
+      checked_since (before c) [(c,gs,Returned t (accepted_result w))] (born (wrapped_acceptance w) t)) /\
     forall t r v, observe_exit H b = Some (Returned t r) -> verdict_of r = Publishes v ->
       authentic c r v t.
 
@@ -248,7 +254,7 @@ Proof.
     destruct (All _ _ Hs) as [Ru Link].
     change (linked (context_definitions x ++ [d]) token seen (memory z)) in Link.
     rewrite <- Defs in Link.
-    exact (read_log _ _ _ _ (reached_cells_below _ Ru) Link). }
+    exact (read_log _ _ _ _ _ (reached_cells_below _ Ru) Link). }
   split.
   { intros t w End.
     destruct (record later (Check c im) _ CheckStart A c im eq_refl _ _ _ CheckPath End) as (u & Eq & Log).
@@ -262,7 +268,9 @@ Proof.
   assert (No : forall a obj w, lookup a (memory t) = Some obj ->
     claim (contents obj) <> Some (w,revision c)).
   { intros loc obj w L Claim. rewrite Mem in L. rewrite Rev in Claim.
-    destruct (proj2 (Linked _ _ L) _ Claim) as (q & log & final & Empty & _). exact Empty. }
+    apply claim_shape in Claim.
+    destruct (proj2 (Linked _ _ L) [] w eq_refl (f_equal (@Some value) Claim))
+      as (q & log & final & Empty & _). exact Empty. }
   destruct (only_publication c r v t token Pub Rev (Nat.lt_le_trans _ _ _ Bound Le)
     (proj1 (resume_unchanged _ _ Before Mem Le)) No) as (cap & Result & Claim & Unique).
   exists cap. split; [exact Result|]. split; [exact Claim|]. split; [exact Unique|].

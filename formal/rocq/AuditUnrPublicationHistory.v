@@ -2,12 +2,16 @@ From CppL Require NativeUnrPublicationHistory NativeUnrContextBoundary NativeUnr
 Print Assumptions NativeUnrPublicationHistory.claim_shape
   NativeUnrPublicationHistory.free_carries
   NativeUnrPublicationHistory.prop_carries
+  NativeUnrPublicationHistory.definition_free
+  NativeUnrPublicationHistory.no_live_payload
   NativeUnrPublicationHistory.revision_apart
+  NativeUnrPublicationHistory.no_claim_at
   NativeUnrPublicationHistory.no_matching_claim
   NativeUnrPublicationHistory.successful_write
   NativeUnrPublicationHistory.fresh_at_location
   NativeUnrPublicationHistory.fresh_before_check
   NativeUnrPublicationHistory.only_publication
+  NativeUnrPublicationHistory.matching_places
   NativeUnrPublicationHistory.matching_reads
   NativeUnrPublicationHistory.matching_member_reads
   NativeUnrPublicationHistory.first_at_location

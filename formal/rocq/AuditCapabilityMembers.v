@@ -16,10 +16,12 @@ Print Assumptions NativeKernelCapabilityMembers.has_proposition_spec.
 Print Assumptions NativeKernelCapabilityMembers.kept_same.
 Print Assumptions NativeKernelCapabilityMembers.kept_update.
 Print Assumptions NativeKernelCapabilityMembers.lookup_update_cases.
+Print Assumptions NativeKernelCapabilityMembers.matches_at.
 Print Assumptions NativeKernelCapabilityMembers.matches_context_spec.
 Print Assumptions NativeKernelCapabilityMembers.members_make_no_claim.
 Print Assumptions NativeKernelCapabilityMembers.move_assign_other.
 Print Assumptions NativeKernelCapabilityMembers.move_construct.
+Print Assumptions NativeKernelCapabilityMembers.proposition_at.
 Print Assumptions NativeKernelCapabilityMembers.proposition_spec.
 Print Assumptions NativeKernelCapabilityMembers.same_revision_iff.
 Print Assumptions NativeKernelCapabilityMembers.wp_every_ending.

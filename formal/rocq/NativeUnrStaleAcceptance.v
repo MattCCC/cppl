@@ -10,22 +10,23 @@ Local Open Scope string_scope.
 Local Open Scope nat_scope.
 
 Definition refuses_match token r :=
-  forall E a ga p v b gb ds M n,
-    lookup a M = Some (Cell ga (acceptance_object p r v)) ->
-    lookup b M = Some (Cell gb (enc_context ds (Some token))) -> below n M ->
+  forall E a p v b ctx M n,
+    fetch M a = Some (acceptance_object p r v) ->
+    fetch M b = Some (VObj C_Context ctx) ->
+    step_get (PField F_revision) (VObj C_Context ctx) = Some (VShared (Some token)) -> below n M ->
     exists t, leads E kernel_enter kernel_open (fun _ => True)
       (Running (Invoke (acceptance_member "Acceptance::matches_context" 0)
-        [RLoc (at_cell a); RLoc (at_cell b)] Return) [] (State M n))
+        [RLoc a; RLoc b] Return) [] (State M n))
       (Stopped (Returned t (RVal (VBool false)))) /\ memory t = M /\ n <= next t.
 
 Lemma stale_refused : forall token p r v,
   carries token (acceptance_object p r v) = false -> refuses_match token r.
 Proof.
-  intros token p r v Old E a ga q w b gb ds M n A B Lo.
+  intros token p r v Old E a q w b ctx M n A B Revision Lo.
   assert (Ne : same_revision r (Some token) = false).
   { destruct (same_revision _ _) eqn:S; [|reflexivity]. apply same_revision_iff in S. subst r.
     cbn [acceptance_object carries] in Old. rewrite Nat.eqb_refl, Bool.orb_true_r in Old. discriminate. }
-  destruct (matches_context_spec (choosing_as E) _ _ _ _ _ _ _ _ _ _ _ A B Lo)
+  destruct (matches_at (choosing_as E) _ _ _ _ _ _ _ _ _ A B Revision Lo)
     as ([t res|t e| |] & [d Run] & Post); try contradiction.
   destruct Post as [-> Rest]. rewrite Ne, Bool.andb_false_r in Run.
   exists t. split; [|exact Rest].

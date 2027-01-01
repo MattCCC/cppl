@@ -17,8 +17,8 @@ Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-Definition accepted_result w :=
-  RVal (VExp (RClass C_Acceptance) (RClass C_Rejection) true w).
+Definition wrapped_acceptance w := VExp (RClass C_Acceptance) (RClass C_Rejection) true w.
+Definition accepted_result w := RVal (wrapped_acceptance w).
 
 (* The parameter occupies one automatic cell. The caller either
    discards the result or retains it as a new object. *)
@@ -79,7 +79,8 @@ Inductive checked_since (s : state) : list (call * list event * outcome state rv
     checked_since s seen (after_copy d x n keep)
 | Logged seen c es o t u :
     checked_since s seen (before c) -> ran_check c es o -> ends_on o t ->
-    (u = t \/ exists w p h, o = Returned t (accepted_result w) /\ u = born w t /\
+    (u = t \/ exists w p h, o = Returned t (accepted_result w) /\
+      (u = born w t \/ u = born (wrapped_acceptance w) t) /\
       fetch (memory (before c)) p = Some (under h (context_held c))) ->
     checked_since s ((c,es,o) :: seen) u.
 
@@ -94,7 +95,7 @@ Proof.
   intros s seen c p h beyond es o t u Past Read Run End Keep.
   apply (Logged _ _ _ _ _ t _ Past); [left; now exists p,h,beyond|exact End|].
   destruct Keep as [->|(w & Eq & ->)]; [now left|].
-  right. exists w,p,h. exact (conj Eq (conj eq_refl (proj1 (reads_value _ _ _ Read)))).
+  right. exists w,p,h. exact (conj Eq (conj (or_introl eq_refl) (proj1 (reads_value _ _ _ Read)))).
 Qed.
 
 (* Realize the history step at the same place and clock as the
@@ -131,15 +132,20 @@ Definition published ds token seen w v :=
 Definition identifies ds token w :=
   forall q h ds', path_get q w = Some (under h (enc_context ds' (Some token))) -> ds' = ds.
 
+Section Paths.
+Variable observes : list NativeCxxValue.step -> Prop.
+
 Definition provenance ds token seen w :=
   identifies ds token w /\
-  forall v, claim w = Some (v,Some token) -> published ds token seen w v.
+  forall q p, observes q ->
+    path_get q w = Some (acceptance_object p (Some token) true) ->
+    published ds token seen (acceptance_object p (Some token) true) p.
 
-Definition linked ds token seen M :=
+Definition linked_at ds token seen M :=
   forall a obj, lookup a M = Some obj -> provenance ds token seen (contents obj).
 
 Lemma visible_links : forall ds token seen t,
-  stored_values (provenance ds token seen) t -> linked ds token seen (memory t).
+  stored_values (provenance ds token seen) t -> linked_at ds token seen (memory t).
 Proof. intros ds token seen t Store a c L. exact (proj2 (stored_read _ _ Store _ _ L)). Qed.
 
 Lemma context_bound : forall n f ds token,
@@ -187,7 +193,7 @@ Proof.
 Qed.
 
 Lemma linked_read : forall ds token seen M p h other,
-  linked ds token seen M -> fetch M p = Some (under h (enc_context other (Some token))) -> other = ds.
+  linked_at ds token seen M -> fetch M p = Some (under h (enc_context other (Some token))) -> other = ds.
 Proof.
   intros ds token seen M p h other Link F. unfold fetch in F.
   destruct (lookup (root p) M) as [obj|] eqn:L; [|discriminate].
@@ -208,9 +214,7 @@ Lemma linked_free : forall ds token seen x, value_under token x -> provenance ds
 Proof.
   intros ds token seen x Free. split.
   - intros q h other Read. pose proof (context_bound _ _ _ _ (under_path_get _ _ _ _ Read Free)). lia.
-  - intros v Claim. apply claim_shape in Claim. rewrite Claim in Free.
-    exfalso. apply (Nat.lt_irrefl token). apply Free. rewrite <- NativeKernelTokens.carries_same.
-    cbn [acceptance_object carries]. rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity.
+  - intros q p _ Read. exfalso. exact (no_live_payload _ _ _ _ Free Read).
 Qed.
 
 Lemma linked_transfer : forall ds token seen t a g x keep n M,
@@ -251,25 +255,51 @@ Proof.
     apply linked_free, under_free; reflexivity.
 Qed.
 
+Lemma payload_part : forall P r st q w,
+  path_get (st :: q) (acceptance_object (enc_of_prop P) r true) = Some w ->
+  value_under 0 w \/ w = VShared r.
+Proof.
+  intros P r st q w Read. cbn [path_get] in Read.
+  destruct (step_get st _) as [u|] eqn:Step; [|discriminate].
+  destruct st; try discriminate Step. cbn [acceptance_object step_get] in Step.
+  apply field_get_in in Step. destruct Step as [S|[S|[S|[]]]]; injection S as _ <-.
+  - left. refine (under_path_get _ _ _ _ Read _).
+    apply under_free. intro k. rewrite <- NativeKernelTokens.carries_same. apply prop_carries.
+  - destruct q as [|[] q]; try discriminate. right. now injection Read.
+  - left. refine (under_path_get _ _ _ _ Read _). apply under_free. reflexivity.
+Qed.
+
 Lemma payload_context : forall ds token P r, identifies ds token (acceptance_object (enc_of_prop P) r true).
 Proof.
   intros ds token P r [|st q] h other Read; [discriminate|].
-  cbn [path_get] in Read. destruct (step_get st _) as [u|] eqn:Step; [|discriminate].
-  destruct st; try discriminate Step. cbn [acceptance_object step_get] in Step.
-  apply field_get_in in Step. destruct Step as [S|[S|[S|[]]]]; injection S as _ <-.
-  - assert (Free : value_under 0 (enc_of_prop P)).
-    { apply under_free. intro k. rewrite <- NativeKernelTokens.carries_same. apply prop_carries. }
-    pose proof (context_bound _ _ _ _ (under_path_get _ _ _ _ Read Free)). lia.
-  - destruct q as [|[] q]; discriminate.
-  - destruct q as [|[] q]; discriminate.
+  destruct (payload_part _ _ _ _ _ Read) as [Free|Bad]; [|discriminate].
+  pose proof (context_bound _ _ _ _ Free). lia.
 Qed.
 
 Lemma link_more : forall ds token seen e w,
   provenance ds token seen w -> provenance ds token (e :: seen) w.
 Proof.
   intros ds token seen e w [Id Prior]. split; [exact Id|].
-  intros v Claim. destruct (Prior _ Claim) as (c & es & t & Old & Rest).
+  intros q v At Claim. destruct (Prior _ _ At Claim) as (c & es & t & Old & Rest).
   exists c, es, t. exact (conj (or_intror Old) Rest).
+Qed.
+
+(* The caller can keep std::expected itself. Its active value is
+   reached by PSome and has precisely the origin of the extracted value. *)
+Lemma stored_result : forall ds token seen s t u w,
+  preserves_store (provenance ds token seen) s t ->
+  (u = born w t \/ u = born (wrapped_acceptance w) t) ->
+  value_under (next t) w -> identifies ds token w ->
+  (forall q p, path_get q w = Some (acceptance_object p (Some token) true) ->
+    published ds token seen (acceptance_object p (Some token) true) p) ->
+  preserves_store (provenance ds token seen) s u.
+Proof.
+  intros ds token seen s t u w Kept [-> | ->] B Id Claims.
+  - refine (stored_born _ _ _ _ Kept B (conj Id _)).
+    intros q p _. exact (Claims _ _).
+  - refine (stored_born _ _ _ (wrapped_acceptance w) Kept B _). split.
+    + intros [|[] q] h other Read; try discriminate. exact (Id q h other Read).
+    + intros [|[] q] p _ Read; try discriminate. exact (Claims q p Read).
 Qed.
 
 Theorem stored_checks : forall s ds token,
@@ -287,10 +317,10 @@ Proof.
   - destruct (checked_result _ _ _ _ Run End) as [[Mem Le] Accept].
     pose proof (stored_unchanged _ _ _ _ (proj1 Step) Mem Le (link_more ds token seen (c,es,o))) as Check.
     refine (stored_then _ _ _ _ _ Step _).
-    destruct Kept as [->|(w & p & h & Eq & -> & F)]; [exact Check|].
+    destruct Kept as [->|(w & p & h & Eq & Save & F)]; [exact Check|].
     destruct (Accept _ Eq) as [P [-> Pub]]. subst o.
     set (v := enc_of_prop P). unfold context_held in F.
-    apply (stored_born _ _ _ _ Check).
+    refine (stored_result _ _ _ _ _ _ _ Check Save _ (payload_context _ _ _ _) _).
     + intros j Carr. rewrite <- NativeKernelTokens.carries_same in Carr.
       change (carries j (acceptance_object (enc_of_prop P) (revision c) true) = true) in Carr.
       unfold acceptance_object, enc_of_prop in Carr. cbn [carries] in Carr.
@@ -299,24 +329,46 @@ Proof.
       pose proof (fetch_under _ _ _ _ F (stored_under _ _ (proj1 Step))) as B.
       apply B. rewrite <- NativeKernelTokens.carries_same.
       cbn [enc_context under carries]. rewrite Bool.orb_false_r, Bool.orb_true_iff. now right.
-    + split; [apply payload_context|].
-      intros z Claim. change (claim (acceptance_object v (revision c) true) = Some (z, Some token)) in Claim.
-      rewrite claim_acceptance in Claim. injection Claim as <- Rev.
+    + intros [|st q] z Claim.
+      2: { destruct (payload_part _ _ _ _ _ Claim) as [Free|Bad]; [|discriminate].
+           exfalso. exact (no_live_payload [] z token _ (under_zero _ _ Free) eq_refl). }
+      change (Some (acceptance_object v (revision c) true) =
+        Some (acceptance_object z (Some token) true)) in Claim.
+      injection Claim as <- Rev.
       rewrite Rev in F. pose proof (linked_read _ _ _ _ _ _ _ (visible_links _ _ _ _ (proj1 Step)) F) as Same.
       assert (A : admitted (rows_of (definitions c))) by now rewrite Same.
-      specialize (Pub A).
+      specialize (Pub A). rewrite <- Rev.
       exists c, es, t. split; [now left|]. split; [exact Same|]. split; [exact Rev|].
       exact (conj Pub (conj (publication_owned _ _ _ Pub t)
         (conj (NativeUnrReturnMoves.publication_return _ _ _ Pub) Run))).
 Qed.
+
+Lemma initial_links : forall s p h ds token M N,
+  heap_under (next s) M -> next s <= token ->
+  assign false M p (under h (enc_context ds (Some token))) = Some N ->
+  fetch N p = Some (under h (enc_context ds (Some token))) ->
+  linked_at ds token [] N.
+Proof.
+  intros s p h ds token M N Prior Lo Put Read a [j w] L. split.
+  - intros q f other Q.
+    apply (installed_unique s _ _ _ _ _ _ Prior Lo Put Read (Place a None q) f other).
+    unfold fetch. cbn [root]. rewrite L. exact Q.
+  - intros q v At Claim. exfalso.
+    apply (no_claim_at s _ _ _ _ _ _ Lo Prior Put Read (Place a None q) v).
+    unfold fetch. cbn [root]. rewrite L. exact Claim.
+Qed.
+
+End Paths.
+
+Definition linked := linked_at (fun q => q = []).
 
 Lemma subsequent_checks : forall s ds token,
   admitted (rows_of ds) -> reached s -> linked ds token [] (memory s) ->
   forall seen u, checked_since s seen u -> reached u /\ linked ds token seen (memory u).
 Proof.
   intros s ds token Rows R Link seen u History.
-  destruct (stored_checks s ds token Rows (stored_reached _ _ R Link) seen u History) as (All & _ & Reach).
-  exact (conj (Reach R) (visible_links _ _ _ _ All)).
+  destruct (stored_checks _ s ds token Rows (stored_reached _ _ R Link) seen u History) as (All & _ & Reach).
+  exact (conj (Reach R) (visible_links _ _ _ _ _ All)).
 Qed.
 
 Definition publication_history x g t :=
@@ -327,19 +379,6 @@ Definition publication_history x g t :=
     fresh_for_history (store_before x) t token /\
     forall seen u, checked_since t seen u -> reached u /\ linked ds token seen (memory u).
 
-Lemma initial_links : forall s p h ds token M N,
-  heap_under (next s) M -> next s <= token ->
-  assign false M p (under h (enc_context ds (Some token))) = Some N ->
-  fetch N p = Some (under h (enc_context ds (Some token))) ->
-  linked ds token [] N.
-Proof.
-  intros s p h ds token M N Prior Lo Put Read a [j w] L. split.
-  - intros q f other Q.
-    apply (installed_unique s _ _ _ _ _ _ Prior Lo Put Read (Place a None q) f other).
-    unfold fetch. cbn [root]. rewrite L. exact Q.
-  - intros v Claim. exfalso. exact (no_matching_claim s _ _ _ _ _ _ Lo Prior Put Read a _ v L Claim).
-Qed.
-
 Lemma installed_history : forall x g f t, reached (store_before x) -> lendable x g f ->
   installed x g f t -> revision_exit x g t -> publication_history x g t.
 Proof.
@@ -347,7 +386,7 @@ Proof.
   exists d, h, token. split; [exact D|]. split; [exact F|]. split; [exact (Fresh h d token F)|].
   apply subsequent_checks; [|exact Rt|].
   - unfold rows_of. rewrite map_app. exact (admitted_more _ _ (proj1 (proj2 (proj2 H))) A).
-  - exact (initial_links (store_before x) _ _ _ _ _ _
+  - exact (initial_links _ (store_before x) _ _ _ _ _ _
       (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ (Prior R))) Bound As F).
 Qed.
 
@@ -363,24 +402,30 @@ Qed.
 
 (* The positive branch identifies an actual check in the history.
    No uniqueness of a proposition for a given revision is needed. *)
-Theorem matching_history_reads : forall ds token seen u E a g p r valid b j other,
-  below (next u) (memory u) -> linked ds token seen (memory u) ->
-  lookup a (memory u) = Some (Cell g (acceptance_object p r valid)) ->
-  lookup b (memory u) = Some (Cell j (enc_context other (Some token))) ->
+Theorem matching_history_reads : forall observes ds token seen u E a p r valid b f other,
+  below (next u) (memory u) -> linked_at observes ds token seen (memory u) ->
+  observes (NativeCxxValue.path a) ->
+  fetch (memory u) a = Some (acceptance_object p r valid) ->
+  fetch (memory u) b = Some (under f (enc_context other (Some token))) -> f <> F_revision ->
   other = ds /\
   exists z ok, comes E kernel_enter kernel_open
     (member_start u (acceptance_member "Acceptance::matches_context" 0)
-      [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
+      [RLoc a; RLoc b]) (Stopped (Returned z (RVal (VBool ok)))) /\
     memory z = memory u /\ next u <= next z /\ (ok = true ->
-      published ds token seen (acceptance_object p r valid) p /\ reads_publication E z a p).
+      published ds token seen (acceptance_object p r valid) p /\ reads_at_place E z a p).
 Proof.
-  intros ds token seen u E a g p r valid b j other R Link L Ctx.
-  split; [exact (proj1 (Link _ _ Ctx) [] F_definitions other eq_refl)|].
-  pose proof (proj2 (Link _ _ L) p) as Origin.
+  intros observes ds token seen u E a p r valid b f other Low Link At L Ctx Name.
+  split; [exact (linked_read _ _ _ _ _ _ _ _ Link Ctx)|].
+  assert (Origin : claim (acceptance_object p r valid) = Some (p,Some token) ->
+    published ds token seen (acceptance_object p r valid) p).
+  { intros Claim. rewrite claim_acceptance in Claim. destruct valid; [|discriminate].
+    injection Claim as ->. unfold fetch in L.
+    destruct (lookup (root a) (memory u)) as [obj|] eqn:O; [|discriminate].
+    destruct (current a obj); [|discriminate]. exact (proj2 (Link _ _ O) _ _ At L). }
   assert (Object : claim (acceptance_object p r valid) = Some (p,Some token) -> proposition_object p).
   { intro C. destruct (Origin C) as (c & es & t & _ & _ & _ & Pub & _).
     destruct Pub as (P & k & cap & _ & _ & -> & _). apply encoded_proposition_object. }
-  destruct (matching_reads _ E _ _ _ _ _ _ _ _ _ R Object L Ctx) as (z & ok & Run & M & Le & Read).
+  destruct (matching_places _ E _ _ _ _ _ _ _ _ Low Object L Ctx Name) as (z & ok & Run & M & Le & Read).
   exists z, ok. split; [exact Run|]. split; [exact M|]. split; [exact Le|].
   intro Yes. destruct (Read Yes) as [C Get]. exact (conj (Origin C) Get).
 Qed.

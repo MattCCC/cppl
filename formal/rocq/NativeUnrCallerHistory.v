@@ -106,10 +106,10 @@ Lemma checks_preserve : forall s seen u,
   reached s -> checked_since s seen u -> reached u /\ next s <= next u.
 Proof.
   intros s seen u R Hist.
-  assert (Empty : stored_values (provenance [] (next s) []) s).
+  assert (Empty : stored_values (provenance (fun _ => True) [] (next s) []) s).
   { apply stored_reached; [exact R|]. intros a obj L. apply linked_free.
     exact (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ R) _ _ L). }
-  destruct (stored_checks s [] (next s) ContextAdmission.admitted_none Empty _ _ Hist)
+  destruct (stored_checks _ s [] (next s) ContextAdmission.admitted_none Empty _ _ Hist)
     as (_ & Le & Reach). exact (conj (Reach R) Le).
 Qed.
 

@@ -252,19 +252,45 @@ Proof.
 Qed.
 
 (* matches_context(context) is valid_ and the revision of the context. *)
+Lemma matches_at : forall refuse a p r v c ctx rc M n,
+  fetch M a = Some (acceptance_object p r v) ->
+  fetch M c = Some (VObj C_Context ctx) ->
+  step_get (PField F_revision) (VObj C_Context ctx) = Some (VShared rc) -> below n M ->
+  wp (kernel refuse (acceptance_member "Acceptance::matches_context" 0) [RLoc a; RLoc c])
+    (fun s res => res = RVal (VBool (v && same_revision r rc)) /\ memory s = M /\ n <= next s) (fun _ _ => False) (State M n).
+Proof.
+  intros refuse a p r v c ctx rc M n La Lc Revision B.
+  pose proof (fetch_root _ _ _ _ La B) as Ha. pose proof (fetch_root _ _ _ _ Lc B) as Hc.
+  unfold acceptance_object in *.
+  enter. crun.
+  all: try (eapply wp_load; [exact (fetch_member _ _ _ _ _ Lc Revision)|reflexivity|cbv beta iota; crun]).
+  all: try (eapply (wp_equal_values _ _ _ (same_revision r rc)); [reflexivity | reflexivity | ]; repeat (match goal with H : forall t x, _ -> ?K t x |- ?K _ _ => apply H end; crun)).
+  all: try subst v; frame_done.
+Qed.
+
 Lemma matches_context_spec : forall refuse a ga p r v c gc ds rc M n,
   lookup a M = Some (Cell ga (acceptance_object p r v)) -> lookup c M = Some (Cell gc (enc_context ds rc)) -> below n M ->
   wp (kernel refuse (acceptance_member "Acceptance::matches_context" 0) [RLoc (at_cell a); RLoc (at_cell c)])
     (fun s res => res = RVal (VBool (v && same_revision r rc)) /\ memory s = M /\ n <= next s) (fun _ _ => False) (State M n).
 Proof.
-  intros refuse a ga p r v c gc ds rc M n La Lc B. pose proof (B _ _ La) as Ha. unfold acceptance_object in *.
-  enter. crun.
-  all: try (eapply (wp_equal_values _ _ _ (same_revision r rc)); [reflexivity | reflexivity | ]; repeat (match goal with H : forall t x, _ -> ?K t x |- ?K _ _ => apply H end; crun)).
-  all: subst v; frame_done.
+  intros refuse a ga p r v c gc ds rc M n La Lc B.
+  exact (matches_at refuse _ _ _ _ _ _ rc _ _ (fetch_cell _ _ _ _ La) (fetch_cell _ _ _ _ Lc) eq_refl B).
 Qed.
 
 (* proposition() is the member proposition_ when valid_ is set, and throws
    InvalidAcceptanceAccess otherwise; it never reads a moved-from member. *)
+Lemma proposition_at : forall refuse a p r v M n,
+  fetch M a = Some (acceptance_object p r v) -> below n M -> proposition_object p ->
+  wp (kernel refuse (acceptance_member "Acceptance::proposition" 0) [RLoc a])
+    (fun s res => v = true /\ res = RLoc (member a F_proposition_) /\ fetch M (member a F_proposition_) = Some p /\
+       memory s = M /\ n <= next s)
+    (fun s e => v = false /\ e = exception_named "InvalidAcceptanceAccess" /\ memory s = M /\ n <= next s) (State M n).
+Proof.
+  intros refuse a p r v M n La B [fp ->]. pose proof (fetch_root _ _ _ _ La B) as Ha. unfold acceptance_object in *.
+  enter. crun.
+  all: frame_done; fetch_tac.
+Qed.
+
 Lemma proposition_spec : forall refuse a ga p r v M n,
   lookup a M = Some (Cell ga (acceptance_object p r v)) -> below n M -> proposition_object p ->
   wp (kernel refuse (acceptance_member "Acceptance::proposition" 0) [RLoc (at_cell a)])
@@ -272,9 +298,8 @@ Lemma proposition_spec : forall refuse a ga p r v M n,
        memory s = M /\ n <= next s)
     (fun s e => v = false /\ e = exception_named "InvalidAcceptanceAccess" /\ memory s = M /\ n <= next s) (State M n).
 Proof.
-  intros refuse a ga p r v M n La B [fp ->]. pose proof (B _ _ La) as Ha. unfold acceptance_object in *.
-  enter. crun.
-  all: frame_done; fetch_tac.
+  intros refuse a ga p r v M n La B Pr.
+  exact (proposition_at refuse _ _ _ _ _ _ (fetch_cell _ _ _ _ La) B Pr).
 Qed.
 
 (* ------------------------------------------------------------------------ *)
