@@ -973,7 +973,8 @@ Definition started_value i init es z owner a term ty n f key K M d w sign v :=
     B.client_at i start (rho,Running cmd J (State B0 (S (S d)))) /\
     NativeUnrCheckDelivery.no_unwind_at i (t,u) tail z /\
     NativeUnrCheckDelivery.entered_operand i (t,u) tail z rho owner live a term ty n f key K M d w sign poly /\
-    NativeUnrCheckSlots.initial_terms i init pre r p (S d) t.
+    NativeUnrCheckSlots.initial_terms i init pre r p (S d) t /\
+    (fst poly = [] -> NativeUnrTableOwnership.detached (fst r) = NativeKernelOrderedTable.Leaf).
 
 Definition received_value i init es z first x post owner :=
   (exists front prior tail tau h tick k K,
@@ -1002,9 +1003,10 @@ Definition settled_activity i init es z :=
 Lemma receive_at_load : forall i init es z,
   ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
   NativeUnrTableOrigin.receivers_before i init (List.length es) ->
+  forall current, NativeUnrTableRequests.at_client z current -> at_table current = false ->
   NativeUnrCheckDelivery.read_activity i init es z -> settled_activity i init es z.
 Proof.
-  intros * Ready Ow Fit Earlier Prior
+  intros * Ready Ow Fit Earlier Prior current Final Off
     (start & x & post & sigma & owner & mem & j & args & k & J0 & Cut & Before & After & On & Class &
       Paid & Probe & Result).
   exists start,x,post,sigma,owner,mem,j,args,k,J0.
@@ -1025,7 +1027,7 @@ Proof.
   assert (Begin : runs (Route.initial i init) base mid)
     by exact (routed_join _ _ _ _ _ Before (routed_join _ _ _ _ _ First (routed_join _ _ _ _ _ Head Sent))).
   destruct Response as [Exit|(_ & Width & Size & gap & r & p & t & u & rem & saved & cont & live &
-    More & Arrive & Step & End & _ & _ & _ & _ & Install & _ & Reached & Done & Last & Advance)].
+    More & Arrive & Step & End & _ & FirstAt & _ & Clock & Install & _ & Reached & Done & Last & Advance)].
   - left. exists base,mid,tail,rho,out,value. exact (conj Divide (conj Begin (conj Left Exit))).
   - right. split;[exact Width|]. split;[exact Size|].
     exists (base ++ gap),r,p,t,u,rem,rho,live.
@@ -1034,8 +1036,31 @@ Proof.
     pose proof (routed_join _ _ _ _ _ Begin Arrive) as Through.
     refine (conj Full (conj Through (conj Step (conj End (conj Reached (conj Done
       (conj Last (conj Advance _)))))))).
-    refine (NativeUnrCheckSlots.initial_terms_at _ _ _ Ready Ow Fit Earlier Prior
-      _ _ _ _ _ _ Through Install). rewrite Full,!length_app. lia.
+    assert (Len : List.length (base ++ gap) <= List.length es) by (rewrite Full,!length_app;lia).
+    pose proof (NativeUnrCheckSlots.initial_terms_at i init (List.length es) Ready Ow Fit Earlier Prior
+      (base ++ gap) r p (S d) t Len Through Install) as Installed.
+    split;[exact Installed|]. intro EmptyPoly.
+    destruct Advance as (steps & picks' & out' & clock & node & suffix' & Bound & Cut' & Start' &
+      Tail & On' & _ & At' & _).
+    unfold NativeUnrTableExpressionFrame.next_operand in On',At'. rewrite EmptyPoly in On',At'.
+    assert (Lt : List.length ((base ++ gap) ++ BeginCell (enc_expression [] 0) :: steps) <
+      List.length es).
+    { destruct suffix' as [|event more].
+      - assert (Eq : node = z) by (inversion Tail;reflexivity).
+        rewrite Eq in On'. destruct Final as [site H], On' as [s0 H0].
+        rewrite H in H0. injection H0 as _ ->. discriminate Off.
+      - rewrite Full,Cut',!length_app. cbn [List.length]. rewrite length_app. cbn [List.length]. lia. }
+    refine (NativeUnrCheckSlots.earlier_save_empty _ _ _ Ready Ow Fit Earlier Prior
+      (base ++ gap) r p (S d) t u steps node picks' owner out' _ key _ _ _ clock w sign v
+      (Semantics.twrap w sign (snd (Normalize.read w sign v))) Lt Through Step Start' _
+      Installed On' At' _ _).
+    + destruct FirstAt as [site Here']. cbn [fst snd] in Here'.
+      destruct (A.active (fst p)) as [flag place'] eqn:Place. cbn [snd] in Here'. subst place'.
+      do 9 eexists. exact (conj Place (conj (eq_sym Clock) (conj eq_refl Install))).
+    + unfold NativeUnrTableExpressionFrame.operand_cells,NativeUnrTableBuildPoly.expression_cells.
+      rewrite !NativeCxxLogic.fetch_there;[exact Key| |];cbn [root at_cell];lia.
+    + unfold NativeUnrTableExpressionFrame.operand_cells,NativeUnrTableBuildPoly.expression_cells.
+      rewrite EmptyPoly. cbn [lookup]. now rewrite Nat.eqb_refl.
 Qed.
 
 Definition settled_load i init es z :=
@@ -1104,7 +1129,7 @@ Proof.
                        Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)) as Selected.
                      split.
                      +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
-                     +++ refine (receive_at_load _ _ _ _ Ready Ow Fit Earlier Prior _).
+                     +++ refine (receive_at_load i init es z Ready Ow Fit Earlier Prior p (ex_intro _ site eq_refl) eq_refl _).
                          refine (NativeUnrCheckDelivery.read_after_first ctx im tau own h q f K value l term
                            fees next init es z Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) _).
                          exact (NativeUnrCheckDelivery.activity_before ctx im tau own h q f K value l term

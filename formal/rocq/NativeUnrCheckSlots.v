@@ -1139,3 +1139,80 @@ Proof.
     destruct tree;[now left|right;split;[discriminate|now split]].
   - split;[exact Out|]. split;[apply placed_at|]. split;[apply installed_leaf|now left].
 Qed.
+
+From CppL Require NativeUnrTableCombination.
+
+Lemma saved_without_rows : forall R M d D p key a k w sign v x,
+  linked R M d D (Invoke 137 [RLoc p;RLoc (at_cell key);RLoc (at_cell a)] k) ->
+  fetch M (at_cell key) = Some (enc_typed w sign v) ->
+  fetch M (at_cell a) = Some (enc_expression [] x) ->
+  exists q tag, addresses R (NativeCxxValue.member (at_cell a) F_terms) = Some q /\
+    table_in D q tag Leaf.
+Proof.
+  intros * Link Key Read. inversion Link;subst.
+  - match goal with F : fetch M (at_cell key) = Some (V_index _) |- _ =>
+      rewrite Key in F;discriminate end.
+  - match goal with F : fetch M (at_cell a) = Some (enc_expression ?ys _),
+       H : holds_terms _ ?tree ?ys |- _ =>
+      rewrite Read in F; destruct ys as [|[j y] ys];[|discriminate];
+      destruct H as (_ & _ & _ & Eq & _);
+      pose proof (empty_rows tree Eq) as Null;subst tree end.
+    do 2 eexists. split;eassumption.
+Qed.
+
+Lemma earlier_save_empty : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r y a t u events mid tau owner h p key k K M d w sign v x,
+  let val := enc_expression [] 0 in let e := BeginCell val in
+  let cmd := Invoke 137 [RLoc p;RLoc (at_cell key);RLoc (at_cell a)] k in
+  let target := charged_at i tau owner h cmd K in
+  List.length (pre ++ e :: events) < n ->
+  runs (initial i init) pre (r,y) -> stepP (r,y) = Some (e,(t,u)) ->
+  runs (t,u) events mid -> opens_slot a r y e t ->
+  initial_terms i init pre r y a t ->
+  at_client mid target -> B.client_at i target (tau,Running cmd K (State M d)) ->
+  fetch M (at_cell key) = Some (enc_typed w sign v) ->
+  lookup a M = Some (Cell 0 (enc_expression [] x)) ->
+  detached (fst r) = Leaf.
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  intros pre r y a t u events [U node] tau owner h p key k K M d w sign v x val e cmd target
+    Lt Start Step Tail Open (_ & Addr & Stored & _) Last View Key Get.
+  set (bs := pre ++ e :: events).
+  assert (Len : List.length bs <= n) by exact (Nat.lt_le_incl _ _ Lt).
+  assert (Trace : runs (initial i init) bs (U,node)).
+  { unfold bs. refine (routed_join _ _ _ _ _ Start _). econstructor;eassumption. }
+  destruct (client_state _ _ _ _ Trace _ Last) as (flag & site & count' & Shape).
+  cbn [snd] in Shape. subst node.
+  assert (Zero : count' = 0).
+  { destruct count' as [|c];[reflexivity|].
+    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Trace [] (reply_at (actual i))
+      (begun i init) (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _)
+      (P.first _ _ _ Ow Fit)) as (pi & source & Past & Observed & _).
+    pose proof (no_pending_call _ _ _ _ _ _ _ _ _ Observed eq_refl) as Off. discriminate. }
+  subst count'.
+  pose proof (NativeUnrTableCombination.running_view i tau owner h cmd K _ View) as Eq.
+  destruct (prior_link (storage_at_launch launched_cache) i init n Ready Ow Fit Earlier Prior
+    bs U _ tau owner h K 137 [RLoc p;RLoc (at_cell key);RLoc (at_cell a)] k Lt Trace eq_refl)
+    as (pi & Past & Seen & Owned & Link).
+  rewrite Eq in Link. cbn [memory next] in Link.
+  assert (Read : fetch M (at_cell a) = Some (enc_expression [] x)).
+  { unfold fetch,at_cell. cbn [root]. rewrite Get. reflexivity. }
+  destruct (saved_without_rows _ _ _ _ _ _ _ _ _ _ _ _ Link Key Read)
+    as (q & tag & Dest & Empty).
+  assert (Previous : receivers_before i init (List.length bs)).
+  { intros fs Bound. exact (Prior fs ltac:(lia)). }
+  destruct (payload_path i init bs (U,(A.outside flag site target,0)) a 0 val pre r y t u events
+    Ready Ow Fit (prior_dispatch _ _ _ _ Earlier Len) Previous eq_refl Start Step Tail Open)
+    as [_ Path].
+  { intros last Observed. rewrite (running_source i tau owner h cmd K _ (proj1 Observed)),Eq.
+    split;[|do 2 eexists;exact (conj eq_refl (conj Get eq_refl))].
+    intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))). }
+  destruct (Path eq_refl _ _ _ Addr Stored) as (Same & g & tree & Table & Keys & _).
+  change (addresses (fst U) (NativeCxxValue.member (at_cell a) F_terms) =
+    Some (next (space (fst r)))) in Same. cbn [fst] in Table.
+  rewrite Dest in Same. injection Same as ->.
+  pose proof (read_table_exact _ _ _ _ Empty) as First.
+  rewrite (read_table_exact _ _ _ _ Table) in First. injection First as ->.
+  apply empty_rows. symmetry in Keys. now apply map_eq_nil in Keys.
+Qed.
