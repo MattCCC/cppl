@@ -109,6 +109,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.reject_normal_payment
   NativeUnrCheckDelivery.reject_exit_blocked
   NativeUnrCheckDelivery.cache_after_preparation
+  NativeUnrCheckDelivery.advance_truth
+  NativeUnrCheckDelivery.selected_after_tests
   NativeUnrCheckDelivery.both_before_load
   NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cleanup_before_system
