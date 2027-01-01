@@ -211,4 +211,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.recursive_lookup_in_run
   NativeUnrTableBuilderReturns.recorded_request
   NativeUnrTableBuilderReturns.lookup_after_save
-  NativeUnrTableBuilderReturns.value_after_save.
+  NativeUnrTableBuilderReturns.value_after_save
+  NativeUnrTableBuilderReturns.cached_caller.
