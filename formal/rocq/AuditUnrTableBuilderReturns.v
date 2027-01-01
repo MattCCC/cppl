@@ -131,4 +131,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.register_guarded_key
   NativeUnrTableBuilderReturns.registered_limits_in_run
   NativeUnrTableBuilderReturns.select_registered_in_run
-  NativeUnrTableBuilderReturns.borrowed_selection.
+  NativeUnrTableBuilderReturns.borrowed_selection
+  NativeUnrTableBuilderReturns.lift_in_run.
