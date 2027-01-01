@@ -348,7 +348,7 @@ Proof.
   exact (conj Done (conj Obj Early)).
 Qed.
 
-Theorem impossible_in_run : forall i init es z a,
+Theorem impossible_with_reads : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix x post arm site tau own h K k L n r b st u rho cmd J held mem,
@@ -359,7 +359,8 @@ Theorem impossible_in_run : forall i init es z a,
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
   (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  pending_expression i init es z \/ constraint_at i init es z a (List.length prefix) own k K L n.
+  pending_expression i init es z /\ (reads_from i init a (List.length prefix) ->
+    reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At End Table
     (ds & limits & G & budget & St & Builder).
@@ -419,7 +420,11 @@ Proof.
   pose proof (unarmed_reader _ _ _ Ready Ow Fit Earlier Prior (prefix ++ out) u0 flag s where_
     events z _ Short Before Prefix Move Safe Call) as Off. subst flag.
   destruct (detached (fst u0)) as [|left0 q key val height right0] eqn:Clean.
-  2: { right. left. exists (prefix ++ out),(u0,(A.outside false s where_,0)),events,tau,own,live,
+  2: { right. left. split.
+       2: { intro Reads. rewrite Length,length_app.
+            refine (client_reads _ _ _ _ _ _ _ _ Before AtBegin Move _).
+            rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start On Walk Reads). }
+       exists (prefix ++ out),(u0,(A.outside false s where_,0)),events,tau,own,live,
          (Caller k::K),resume,(at_host i tau own final call F).
        split;[exact Length|]. split;[exact Before|]. split;[exact Prefix|]. split;[exact AtBegin|].
        split;[exact Move|]. split;[exact Call|]. split;[exact Safe|]. split.
@@ -436,4 +441,23 @@ Proof.
     - rewrite <- Addr,StateAt. exact Get. }
   do 6 right. exists l. split;[reflexivity|]. right. exists l,T_terms,[].
   split;[exact (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl)|now left].
+Qed.
+
+Theorem impossible_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix x post arm site tau own h K k L n r b st u rho cmd J held mem,
+  let c := impossible_call a k in let first := at_host i tau own h c K in
+  let entry := (tau,Running c K (State L n)) in let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> snd x = (A.outside arm site first,0) -> runs x post z ->
+  client_at i first entry ->
+  z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
+  (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  pending_expression i init es z \/ constraint_at i init es z a (List.length prefix) own k K L n.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg At Tail View End Table Model.
+  destruct (impossible_with_reads _ _ _ _ _ Ready Ow Fit Earlier Prior
+    prefix x post arm site tau own h K k L n r b st u rho cmd J held mem Cut Beg At Tail View End Table Model)
+    as [Done|[[Wait _]|Back]];[now left|right;now left|right;now right].
 Qed.

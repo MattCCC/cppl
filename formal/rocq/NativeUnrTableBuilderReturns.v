@@ -10597,12 +10597,7 @@ Qed.
 
 (* The receiver of the first factor is declared before the variable
    search. Registration itself cannot supply its detached tree. *)
-Definition older_dispatch i init es a :=
-  exists prefix entry e rest tau own h K id args k,
-    let cmd := Invoke id args k in let p := at_host i tau own h cmd K in
-    es = prefix ++ e :: rest /\ runs (initial i init) prefix entry /\
-    calling (snd entry) = Some p /\ mutates cmd = true /\
-    NativeUnrTableRouting.clock entry <= a.
+Definition older_dispatch := NativeUnrTableSystemResume.older_dispatch.
 
 Definition factor_birth i init es a (K : list NativeUnrMachine.frame) :=
   forall d F, K = expression_stack d F ->
@@ -11224,26 +11219,29 @@ Proof.
     picks cost original c answer Fuel Same Kind Returned).
 Qed.
 
-Definition active_builder i init es z s :=
+Definition active_during i init es z s (history : nat -> Prop) :=
   exists a who ret J N size,
     declaration_path i init es z s a /\ first_builder_call i init es z a /\
     invocation_before i init es a size /\ ~ builder_finish i init es z a who ret J N size /\
+    (older_dispatch i init es a -> history size) /\
     reading_for i init es z a who ret J N size
       (open_expression i init es z s a []) (open_expression i init es z s a).
+
+Definition active_builder i init es z s := active_during i init es z s (fun _ => True).
 
 (* The callback is reached only while the invocation is still pending.
    A rejected factor, including a failed conversion or division, has
    already gone through the handler and the shorter caller suffix. *)
-Lemma pending_selection : forall i init es r b site u tau cmd K own h,
+Lemma select_during : forall i init es r b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in let s := src own h in
   let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) -> at_table p = true ->
-  pending_at i init es z own h False ->
+  forall history, pending_during i init es z own h history False ->
   row_origin i init (List.length es) (fst r) cmd s \/
-  active_builder i init es z s.
+  active_during i init es z s history.
 Proof.
-  intros * Ready Ow Fit Earlier Prior Table (a & who & ret & J & N & size & Path & Call & Read & Before & Stay).
+  intros * Ready Ow Fit Earlier Prior Table history (a & who & ret & J & N & size & Path & Call & Read & Before & Older & Stay).
   assert (End : calling (snd z) = Some p).
   { change ((if at_table p then Some p else None) = Some p). now rewrite Table. }
   destruct Read as [(cl & ty & since & Apart & Miss & Expression & Next)|
@@ -11251,10 +11249,10 @@ Proof.
      Split & Start & At & Tail & Seen & Model & Pending)].
   - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
       End Path Call who ret J N size Before Stay [] Next) as [Done|Live];[now left|right].
-    exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|].
+    exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|]. split;[exact Older|].
     left. exists cl,ty,since. exact (conj Apart (conj Miss (conj Expression Live))).
   - assert (Cases : row_origin i init (List.length es) (fst r) cmd s \/
-      pending_expression i init es z \/
+      pending_expression i init es z /\ older_dispatch i init es a \/
       resumed_constraint i init es z a /\ after_constraint_from i init es z a who ret J N Linear.empty
         (open_expression i init es z s a)).
     { destruct Pending as [Wait|(Returned & First & cs & cl & ty & since & Low & Reads & Miss & Taken & Next)].
@@ -11264,9 +11262,22 @@ Proof.
         split;[exact Returned|]. split;[exact First|]. exists cs,cl,ty,since.
         exact (conj Low (conj Reads (conj Miss (conj Taken Live)))). }
     destruct Cases as [Done|Advanced];[now left|right].
-    exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|].
+    exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|]. split;[exact Older|].
     right. exists pre,x,rest,arm,st,picks,held,F,resume,L,tick.
     exact (conj Split (conj Start (conj At (conj Tail (conj Seen (conj Model Advanced)))))).
+Qed.
+
+Lemma pending_selection : forall i init es r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> at_table p = true ->
+  pending_at i init es z own h False ->
+  row_origin i init (List.length es) (fst r) cmd s \/
+  active_builder i init es z s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Table.
+  exact (select_during i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Table (fun _ => True)).
 Qed.
 
 Definition dispatched_builder i init es z s :=
@@ -11454,6 +11465,61 @@ Qed.
 
 From CppL Require NativeUnrCheckFailures.
 
+(* Any mutating member older than this Builder now has a completed
+   arithmetic invocation before the exact entry prefix. *)
+Theorem table_with_history :
+  (forall ctx im init, let i := Check ctx im in ready i ->
+   NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (match cmd with
+    | Load q _ => ~ NativeUnrBufferCountOrigin.argument_slot i q
+    | Invoke _ _ _ => needs_caller i init es z cmd s
+    | _ => False
+    end) ->
+   ~ row_origin i init n (fst r) cmd s ->
+   (forall prefix e post previous flag st path picks held mem j args k J,
+      let call := Invoke j args k in let first := at_host i picks held mem call J in
+      let x := (previous,(A.outside flag st first,0)) in
+      let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
+      es = prefix ++ e :: post -> runs (initial i init) prefix x -> runs x (e :: post) z ->
+      past_to i init path now -> B.observes i first now ->
+      NativeUnrDefinitionLoads.retained true true i (NativeUnrDefinitionLoads.captured_lambda true i) (snd now) ->
+      NativeUnrCheckCaller.boundary j -> NativeUnrCheckCaller.bound_call M j args ->
+      ((j = NativeUnrTableBuildSystemCall.system_variant /\ flag = false /\
+        walk NativeUnrBufferEndpoint.point event NativeUnrTablePickedHost.non_table_step
+          (B.initial i init) prefix first) \/
+       (at_table p = true /\ NativeUnrCheckResume.returned_translation i init es z (S (List.length post)))) ->
+      (at_table p = true ->
+       NativeUnrCheckResume.system_inputs M (Invoke j args) \/
+       NativeUnrCheckResume.checker_inputs M (Invoke j args) -> False) -> False) /\
+   (at_table p = true -> ~ before_dispatch (initial i init) es ->
+    builder_at_request i init es z own h cmd -> active_during i init es z s
+      (fun size => NativeUnrCheckResume.returned_translation i init es z (List.length es - size)) -> False)) ->
+  m7 sorted_table.
+Proof.
+  intro Close. apply NativeUnrCheckFailures.table_by_progress.
+  intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing.
+  pose proof View as (_ & Ow & Fit & _).
+  destruct (Close ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More Missing)
+    as [Inputs Continue].
+  refine (NativeUnrCheckResume.request_during i init es r b site u tau cmd K own h False
+    Ready Ow Fit I Run Earlier Request Prior Inputs Missing _).
+  intros Table Builder Pending.
+  destruct (select_during i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Table _ Pending)
+    as [Done|Progress];[exact (Missing Done)|].
+  refine (Continue Table _ Builder Progress).
+  intro Quiet. destruct Progress as (a & who & ret & J & N & size & Path & Call & _).
+  exact (Missing (builder_until_dispatch i init es z a Ready Ow Fit Earlier Prior Quiet
+    r b site u tau cmd K own h eq_refl Table Path Call)).
+Qed.
+
 Theorem table_with_active_builder :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -11490,18 +11556,13 @@ Theorem table_with_active_builder :
     builder_at_request i init es z own h cmd -> active_builder i init es z s -> False)) ->
   m7 sorted_table.
 Proof.
-  intro Close. apply NativeUnrCheckFailures.table_by_progress.
+  intro Close. apply table_with_history.
   intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing.
-  pose proof View as (_ & Ow & Fit & _).
   destruct (Close ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More Missing)
     as [Inputs Continue].
-  refine (NativeUnrCheckResume.request_returning i init es r b site u tau cmd K own h False
-    Ready Ow Fit I Run Earlier Request Prior Inputs Missing _).
-  intros Table Builder Pending.
-  destruct (pending_selection i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Table Pending)
-    as [Done|Progress];[exact (Missing Done)|].
-  refine (Continue Table _ Builder Progress).
-  intro Quiet. destruct Progress as (a & who & ret & J & N & size & Path & Call & _).
-  exact (Missing (builder_until_dispatch i init es z a Ready Ow Fit Earlier Prior Quiet
-    r b site u tau cmd K own h eq_refl Table Path Call)).
+  split;[exact Inputs|]. intros Table PriorCall Builder.
+  intros (a & who & ret & J & N & size & Path & Call & Before & Stay & _ & Read).
+  refine (Continue Table PriorCall Builder _).
+  exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|].
+  split;[exact Before|]. split;[exact Stay|]. split;[intros;exact I|exact Read].
 Qed.

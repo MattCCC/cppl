@@ -35,4 +35,8 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.polynomial_at_lookup
   NativeUnrTableSystemResume.after_constraint_map
   NativeUnrTableSystemResume.reading_map
-  NativeUnrTableSystemResume.read_with_replies.
+  NativeUnrTableSystemResume.read_with_replies
+  NativeUnrTableSystemResume.first_builder_fresh
+  NativeUnrTableSystemResume.pending_before_birth
+  NativeUnrTableSystemResume.pending_history
+  NativeUnrTableSystemResume.system_read_since.

@@ -229,4 +229,6 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.dispatch_polynomial
   NativeUnrTableBuilderReturns.dispatch_retained
   NativeUnrTableBuilderReturns.pending_selection
-  NativeUnrTableBuilderReturns.table_with_active_builder.
+  NativeUnrTableBuilderReturns.table_with_active_builder
+  NativeUnrTableBuilderReturns.select_during
+  NativeUnrTableBuilderReturns.table_with_history.

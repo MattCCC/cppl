@@ -432,6 +432,54 @@ Definition after_constraint i init es z a next :=
   resumed_constraint i init es z a /\
   exists own ret K M, after_constraint_from i init es z a own ret K M Linear.empty next.
 
+Definition older_dispatch i init es a :=
+  exists prefix entry e rest tau own h K id args k,
+    let cmd := Invoke id args k in let p := at_host i tau own h cmd K in
+    es = prefix ++ e :: rest /\ runs (initial i init) prefix entry /\
+    calling (snd entry) = Some p /\ mutates cmd = true /\
+    NativeUnrTableRouting.clock entry <= a.
+
+Lemma first_builder_fresh : forall i init es a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall prefix mid picks own h cmd K M,
+  runs (initial i init) prefix mid ->
+  host_walk (B.initial i init) prefix (at_host i picks own h cmd K) ->
+  client_at i (at_host i picks own h cmd K) (picks,Running cmd K (State M (S a))) ->
+  ~ older_dispatch i init es a.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Reach Walk View
+    (pre & x & e & rest & tau & who & held & frames & id & args & k & Split & Start & Call & _ & Age).
+  destruct (client_gap _ _ _ Walk (initial i init) false (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) _ eq_refl Reach) as [Quiet (flag & site & Here)].
+  assert (Time : NativeUnrTableRouting.clock mid = S a).
+  { unfold NativeUnrTableRouting.clock. rewrite Here. change (next (client h) + 0 = S a).
+    rewrite Nat.add_0_r,<- (NativeUnrBufferHost.view_next own h).
+    change (next (src own h) = S a).
+    now rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ View). }
+  destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Start Reach) as
+    [Same|[(j & u & tail & _ & _ & EarlierCall)|(j & u & tail & Step & More & Later)]].
+  - rewrite Same,Time in Age. lia.
+  - rewrite EarlierCall in Quiet. rewrite (Quiet _ _ _ _ eq_refl Start) in Call. discriminate.
+  - assert (After : runs mid (j::tail) x) by (econstructor;eassumption).
+    pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ After _ Reach
+       ltac:(rewrite <- length_app,<- Later,Split,length_app;lia)). lia.
+Qed.
+
+(* A pending fresh Expression cannot have received a nonempty tree
+   from the read-only segment that led to the request. *)
+Lemma pending_before_birth : forall i init es z a,
+  pending_expression i init es z -> reads_from i init a (List.length es) ->
+  older_dispatch i init es a.
+Proof.
+  intros * (prefix & entry & suffix & tau & own & h & K & k & dest &
+    Split & _ & _ & _ & _ & _ & _ &
+    (pre & x & e & post & picks & held & saved & F & id & args & resume & Cut & Start & Call & Mut) & _) Reads.
+  exists pre,x,e,(post ++ suffix),picks,held,saved,F,id,args,resume.
+  split;[rewrite Split,Cut,<- app_assoc;reflexivity|]. split;[exact Start|].
+  split;[exact Call|]. split;[exact Mut|]. apply Nat.nlt_ge. intro Late.
+  pose proof (Reads _ _ _ _ _ _ _ _ _ Start ltac:(rewrite Split,Cut,!length_app;cbn [List.length];lia)
+    Late Call) as Read. congruence.
+Qed.
+
 Theorem constraint_loop : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -449,7 +497,7 @@ Theorem constraint_loop : forall i init es z a,
   remaining_facts a M bound env places ->
   constraint_at i init es z a size own k F L n ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  (pending_expression i init es z \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
+  (pending_expression i init es z /\ older_dispatch i init es a \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
   exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,fresh)::M) size allocation_exit.
 Proof.
@@ -511,11 +559,11 @@ Proof.
          exact (conj Eq (conj Run (conj After (conj Short (conj Late (conj Spot (conj View Only))))))).
   - assert (Current' : exists ds limits G r St, NativeKernelLinear.builder_at H a ds limits G r St)
       by (do 5 eexists;exact Current).
-    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
+    destruct (impossible_with_reads i init es z a Ready Ow Fit Earlier Prior
       (pre ++ events) pt suffix false tag picks own out G' cb H d r b site u rho cmd J held mem
-      Whole Begin AtCall Rem Back End Table Current') as [Done|[Wait|More]].
+      Whole Begin AtCall Rem Back End Table Current') as [Done|[[Wait ThroughScan]|More]].
     + now left.
-    + right. left. now left.
+    + right. left. left. exact (conj Wait (pending_before_birth _ _ _ _ _ Wait (ThroughScan Seen))).
     + destruct (IH (List.length rest) Smaller _ cb G' H d ds' limits' locals cell env' places' rows
         Seen Kept Links' Empty' Resume' Remaining' More)
         as [Done|[[Wait|[_ Continue]]|(last & prefix & entry & tail & sigma & h & c & result &
@@ -564,7 +612,7 @@ Definition reading_for i init es z a own ret K N size (next : Prop)
     snd entry = (A.outside arm site call,0) /\ runs entry suffix z /\
     client_at i call (picks,Running cmd F (State L n)) /\
     (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) /\
-    (pending_expression i init es z \/
+    (pending_expression i init es z /\ older_dispatch i init es a \/
      resumed_constraint i init es z a /\ after_constraint_from i init es z a own ret K N Linear.empty
        steps).
 
@@ -592,7 +640,7 @@ Proof.
     do 11 (split;[assumption|]). exact (conj (conj I I) Run).
   - right. exists pre,x,tail,arm,site,picks,own,held,F,k,L,n.
     split;[exact Cut|]. split;[exact Start|]. split;[exact At|]. split;[exact Run|].
-    split;[exact View|]. split;[exact Model|]. destruct Scan as [Wait|[Done More]];[now left|].
+    split;[exact View|]. split;[exact Model|]. destruct Scan as [[Wait _]|[Done More]];[now left|].
     right. split;[exact Done|]. exists own,ret,K,N.
     exact (after_constraint_map _ _ _ _ _ _ _ _ _ _ _ _ (polynomial_raw i init es z a own _) More).
 Qed.
@@ -606,17 +654,28 @@ Definition invocation_before i init es a size :=
   exists pre x, runs (initial i init) pre x /\ List.length pre = size /\
     size <= List.length (es : list event) /\ NativeUnrTableRouting.clock x <= a.
 
-Definition pending_at i init es z held mem (Q : Prop) :=
+Definition pending_during i init es z held mem (history : nat -> Prop) (Q : Prop) :=
   exists a own ret K N size, declaration_path i init es z (src held mem) a /\
     first_builder_call i init es z a /\
     reading_at i init es z a own ret K N size (polynomial_with i init es z a own (system_refusal i a ret K N) []) /\
-    invocation_before i init es a size /\ (builder_finish i init es z a own ret K N size -> Q).
+    invocation_before i init es a size /\ (older_dispatch i init es a -> history size) /\
+    (builder_finish i init es z a own ret K N size -> Q).
+
+Definition pending_at i init es z held mem := pending_during i init es z held mem (fun _ => True).
+
+Lemma pending_history : forall i init es z held mem (old new : nat -> Prop) (P Q : Prop),
+  (forall size, old size -> new size) -> (P -> Q) -> pending_during i init es z held mem old P ->
+  pending_during i init es z held mem new Q.
+Proof.
+  intros * Past Next (a & own & ret & K & N & size & Path & First & Read & Before & Prior & Done).
+  exists a,own,ret,K,N,size. split;[exact Path|]. split;[exact First|]. split;[exact Read|].
+  exact (conj Before (conj (fun writing => Past size (Prior writing)) (fun finished => Next (Done finished)))).
+Qed.
 
 Lemma pending_widen : forall i init es z held mem (P Q : Prop),
   (P -> Q) -> pending_at i init es z held mem P -> pending_at i init es z held mem Q.
 Proof.
-  intros * Next (a & own & ret & K & N & size & Path & First & Read & Before & Done).
-  exists a,own,ret,K,N,size. exact (conj Path (conj First (conj Read (conj Before (fun endpt => Next (Done endpt)))))).
+  intros * Next. exact (pending_history _ _ _ _ _ _ (fun _ => True) (fun _ => True) P Q (fun _ h => h) Next).
 Qed.
 
 Lemma pending_forget : forall i init es z held mem Q,
@@ -687,18 +746,19 @@ Proof.
     pose proof (routed_join _ _ _ _ _ Start Head) as Begin.
     assert (Model : exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St)
       by (do 5 eexists;exact Current).
-    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
+    destruct (impossible_with_reads i init es z a Ready Ow Fit Earlier Prior
       (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
       Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
     assert (Progress : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-      (pending_expression i init es z \/ resumed_constraint i init es z a /\
+      (pending_expression i init es z /\ older_dispatch i init es a \/ resumed_constraint i init es z a /\
        after_constraint_from i init es z a own ret K N Linear.empty (polynomial_with i init es z a own (system_refusal i a ret K N))) \/
       exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
         (Automatic a::K) ((a,cl)::N) (List.length (prefix ++ route ++ events)) allocation_exit).
-    { destruct Next as [Wait|Returned];[right;left;now left|].
-      assert (Reads : reads_from i init a (List.length (prefix ++ route ++ events))).
+    { assert (Reads : reads_from i init a (List.length (prefix ++ route ++ events))).
       { rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start At Both
           (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Start ltac:(rewrite Split,length_app;lia) Time)). }
+      destruct Next as [[Wait ThroughScan]|Returned].
+      { right. left. left. exact (conj Wait (pending_before_birth _ _ _ _ _ Wait (ThroughScan Reads))). }
       destruct (constraint_loop i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
         End Table Path own ret K N bound _ resume F L n ds1 lm1 G1 cl1 env places []
         Reads Builder Links Empty Resume Remaining Returned) as [Done|[[Wait|More]|Exit]].
@@ -863,7 +923,7 @@ Qed.
 
 (* A Builder that returns before a member operation resumes the actual
    caller. In the remaining branch the first operation is on this path. *)
-Theorem system_read_until : forall i init es z,
+Theorem system_read_since : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
     q f sp before rest v t r b site u rho cmd J held mem,
@@ -893,7 +953,8 @@ Theorem system_read_until : forall i init es z,
   returned \/ builder_at_request i init es z held mem cmd /\
     (receivers_before i init (List.length es) ->
       returned \/ row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-      pending_at i init es z held mem returned).
+      pending_during i init es z held mem
+        (fun size => size = List.length prefix /\ ~host_walk (B.initial i init) prefix first) returned).
 Proof.
   intros * Ready Ow Fit Earlier. intros * Split Start Tail End Table Context Limits Locals Origin
     Window Goal Valid Bound Facts.
@@ -1025,7 +1086,12 @@ Proof.
            left. left. exists cell1,ty1,since. exact (conj Apart1 (conj Miss1 (conj Read1 Request))). }
          destruct Reading as [Active|Failed].
          - right. right. exists a,held0,ret,frames,N,(List.length prefix).
-           split;[exact Path|]. split;[exact FirstCall|]. split;[exact Active|]. split;[|exact Resume].
+           split;[exact Path|]. split;[exact FirstCall|]. split;[exact Active|]. split.
+           2: { split;[|exact Resume]. intro Older. split;[reflexivity|]. intro PriorPath.
+                exact (first_builder_fresh i init es a Ready Ow Fit Earlier _ _ _ _ _ _ _ _
+                  (routed_join _ _ _ _ _ Start Skip)
+                  (walks_together _ _ _ PriorPath _ _ (walks_together _ _ _ Walk _ _ Go))
+                  Here Older). }
            exists prefix,x. split;[exact Start|]. split;[reflexivity|]. split.
            + rewrite Split,length_app. lia.
            + unfold a. lia.
@@ -1038,6 +1104,48 @@ Proof.
       * intros field_id p Safe Use. right. right. right. right. right. left.
         exists es,z,a,field_id. exact (conj eq_refl (conj eq_refl (conj (or_intror Path) (conj Safe Use)))).
       * intro Guard. right. exists es,z. exact (conj eq_refl (conj eq_refl (conj Path Guard))).
+Qed.
+
+Theorem system_read_until : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
+    q f sp before rest v t r b site u rho cmd J held mem,
+  let M := memory (src own h) in
+  let n := next (src own h) in
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let first := at_host i sigma own h c K in
+  let x := (previous,(A.Point (armed,AtClient entry first) first [] replies,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  let returned :=
+    (exists fs mid suffix tau out d answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists st, snd (A.active (fst (snd mid))) = AtClient st final) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends k K (State M d) answer) /\
+     n < d /\ emitted_result ds limits G Fs P answer) in
+  returned \/ builder_at_request i init es z held mem cmd /\
+    (receivers_before i init (List.length es) ->
+      returned \/ row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+      pending_at i init es z held mem returned).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Split Start Tail End Table Context Limits Locals Origin
+    Window Goal Valid Bound Facts.
+  destruct (system_read_since i init es z Ready Ow Fit Earlier
+    prefix post previous armed entry replies sigma own h k K pc pl goal ds limits G Fs P
+    q f sp before rest v t r b site u rho cmd J held mem Split Start Tail End Table Context Limits Locals
+    Origin Window Goal Valid Bound Facts) as [Done|[Build More]];[now left|].
+  right. split;[exact Build|]. intro Prior. destruct (More Prior) as [Done|[Found|Active]];[now left|right;now left|].
+  right. right. exact (pending_history _ _ _ _ _ _ _ (fun _ => True) _ _ (fun _ _ => I) (fun q => q) Active).
 Qed.
 
 Theorem system_read_with_emission : forall i init es z,
