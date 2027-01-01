@@ -12,4 +12,25 @@ Print Assumptions NativeUnrCheckCaller.before_entry
   NativeUnrCheckCaller.client_move
   NativeUnrCheckCaller.public_prefix
   NativeUnrCheckCaller.fresh_walk
-  NativeUnrCheckCaller.check_caller.
+  NativeUnrCheckCaller.check_caller
+  NativeUnrCheckCaller.outside_helpers
+  NativeUnrCheckCaller.call_arguments
+  NativeUnrCheckCaller.reached_call
+  NativeUnrCheckCaller.conversion_entry
+  NativeUnrCheckCaller.conversion_step
+  NativeUnrCheckCaller.actual_view
+  NativeUnrCheckCaller.forwarded_star
+  NativeUnrCheckCaller.from_call
+  NativeUnrCheckCaller.reference_dispatch
+  NativeUnrCheckCaller.outside_reference
+  NativeUnrCheckCaller.boundary_call
+  NativeUnrCheckCaller.relay_step
+  NativeUnrCheckCaller.resume_step
+  NativeUnrCheckCaller.conversion_shape
+  NativeUnrCheckCaller.stable_no_rows
+  NativeUnrCheckCaller.reference_read
+  NativeUnrCheckCaller.begin_span
+  NativeUnrCheckCaller.outside_span
+  NativeUnrCheckCaller.checker_places
+  NativeUnrCheckCaller.system_places
+  NativeUnrCheckCaller.entered_call.

@@ -252,4 +252,18 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.no_expression
   NativeUnrDefinitionLoads.no_rows
   NativeUnrDefinitionLoads.only_checks
-  NativeUnrDefinitionLoads.open_checks.
+  NativeUnrDefinitionLoads.open_checks
+  NativeUnrDefinitionLoads.untabled_call
+  NativeUnrDefinitionLoads.unstack
+  NativeUnrDefinitionLoads.ordinary_top
+  NativeUnrDefinitionLoads.preserved_or_forwarded
+  NativeUnrDefinitionLoads.arrow_place
+  NativeUnrDefinitionLoads.at_linear_site
+  NativeUnrDefinitionLoads.undropped
+  NativeUnrDefinitionLoads.unbound_name
+  NativeUnrDefinitionLoads.named_value
+  NativeUnrDefinitionLoads.full_views
+  NativeUnrDefinitionLoads.system_values
+  NativeUnrDefinitionLoads.certificate_field
+  NativeUnrDefinitionLoads.checked_system
+  NativeUnrDefinitionLoads.checker_values.

@@ -85,7 +85,7 @@ Proof.
   destruct (public_prefix i start Ready post x first z Rest At _ _ Before Seen Safe)
     as [(q & [place Eq] & End)|(pre & e & tail & y & [E [picks [c J held mem| | |]]] & theta & actual_d &
         Cut & Run & Suffix & _ & Here & _ & View & Good & Hit)];try contradiction.
-  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (no_rows _ _ _ _ _ _ _ End Demand)).
+  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows _ _ _ _ _ _ _ End Demand)).
   - destruct c; try contradiction.
     pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
     pose proof (joined_path _ _ _ _ _ Start Run) as Go.
@@ -94,7 +94,7 @@ Proof.
     destruct y as [data core]. cbn [snd] in Point. subst core.
     eexists (prefix ++ pre),e,tail,data,flag,name,pi,picks,held,mem,_,args,k,J.
     split;[rewrite Split,Cut,app_assoc;reflexivity|]. split;[exact Go|]. split;[exact Suffix|].
-    split;[exact Past|]. split;[exact Observe|]. split;[exact Good|]. split;[exact Hit|].
+    split;[exact Past|]. split;[exact Observe|]. split;[exact (boundary_call _ _ _ _ _ _ Good Hit)|]. split;[exact Hit|].
     rewrite Cut,length_app. cbn [List.length]. lia.
 Qed.
 
@@ -104,7 +104,7 @@ Lemma restored : forall i tau own h j args k K out d result,
   kept true i (Running c K (src own h)) ->
   B.client_at i final (tau, ends k K (State M d) result) ->
   next (src own h) < d ->
-  (forall v, result = Normal v -> local_rv i v) -> protected i final.
+  (forall v, result = Normal v -> local_rv i v /\ (converting true true i j args = true -> returned_kind j v)) -> protected i final.
 Proof.
   intros * [[_ [_ Next]] [Bound [Heap Frames]]] [[_ Shown] _] Later Local.
   assert (Image : src own out = State M d).
@@ -112,8 +112,9 @@ Proof.
       inversion Shown;subst;reflexivity. }
   assert (Time : next (store_at i) <= d) by lia.
   destruct result as [v|err];cbn [protected final NativeUnrTablePickedHost.response_point snd];rewrite Image.
-  - exact (conj (Next v (Local _ eq_refl)) (conj Time (conj Heap Frames))).
-  - exact (conj Time (conj Heap Frames)).
+  - destruct (Local v eq_refl) as [LocalValue Typed].
+    left. exact (conj (Next v LocalValue Typed) (conj Time (conj Heap Frames))).
+  - left. exact (conj Time (conj Heap Frames)).
 Qed.
 
 Lemma after_reply : forall i init es R b site u tau cmd K own h,
@@ -133,7 +134,7 @@ Lemma after_reply : forall i init es R b site u tau cmd K own h,
   let source := (rho, ends k J (State M d) result) in
   e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z -> on_client mid final ->
   B.client_at i final source -> next (src held mem) < d ->
-  (forall v, result = Normal v -> local_rv i v) -> upcoming i init es z (List.length post).
+  (forall v, result = Normal v -> local_rv i v /\ (converting true true i j args = true -> returned_kind j v)) -> upcoming i init es z (List.length post).
 Proof.
   intros * Ready Ow Fit Earlier Demand. intros * Cut Start Past Seen Safe.
   intros * Split Returned Tail At View Later Local.
@@ -240,6 +241,11 @@ Lemma advance_entry : forall i init es R b site u tau cmd K own h,
   upcoming i init es z (List.length post) \/ completed i x (Invoke j args) k J held mem z (e :: post) (upcoming i init es z (List.length post)).
 Proof.
   intros * Ready Ow Fit PastRows Demand PriorRows Call. intros * Cut Start Rest Past Seen Safe Inputs.
+  assert (Free : converting true true i j args <> true).
+  { intro Convert. destruct (conversion_shape _ _ _ _ Convert) as [_ [[-> | ->] [arg_p ->]]];
+    destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & q & f & sp & before & rest & value & t & Eq & _)|
+      (ps & q & pl & sys & v & cert & L & Eq & _)];
+      pose proof (f_equal (fun invoke => invoke k) Eq) as CallEq;discriminate. }
   assert (Resume : forall fs mid suffix rho out d result,
     let final := after i rho held out k J result in
     let source := (rho,ends k J (State M d) result) in
@@ -253,11 +259,11 @@ Proof.
       fs mid suffix rho out d result Split Body Tail At View Later) as Next.
     destruct result as [v|err];[|left;apply Next;intros;discriminate].
     destruct (Local v eq_refl) as [Known|Success].
-    - left;apply Next. intros v' Eq. now injection Eq as <-.
+    - left;apply Next. intros v' Eq. injection Eq as <-. split;[assumption|contradiction].
     - right. exists fs,mid,suffix,rho,out,d,v.
       split;[exact Split|]. split;[exact Body|]. split;[exact Tail|]. split;[exact At|].
       split;[exact View|]. split;[exact Later|]. split;[exact Success|].
-      intro LocalValue. apply Next. intros v' Eq. now injection Eq as <-.
+      intro LocalValue. apply Next. intros v' Eq. injection Eq as <-. split;[assumption|contradiction].
   }
   destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & q & f & sp & before & rest & value & t &
       Form & Context & Limits & Locals & Typed & Window & Goal & Valid & Size & Facts)|

@@ -10,7 +10,8 @@ From CppL Require NativeUnrSource NativeUnrMarks NativeUnrRun NativeUnrCalls Nat
 From CppL Require Import NativeUnrBufferMachine NativeUnrBufferHost NativeUnrBufferSource NativeUnrBufferCalls NativeUnrKernelMembers.
 From CppL Require NativeUnrTableAlive NativeUnrBufferClosed NativeUnrBufferExecution.
 From CppL Require NativeUnrBufferEndpoint NativeUnrBufferSteps NativeUnrBufferReturn.
-From CppL Require Import NativeUnrDefinitionLoads.
+From CppL Require NativeUnrBufferSimple NativeUnrOpaque NativeUnrRunWithin NativeUnrCheckDispatch NativeUnrTableBuildSystemCall.
+From CppL Require Import NativeKernelEncoding NativeUnrDefinitionLoads.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -40,35 +41,264 @@ Proof.
   destruct (NativeUnrMarks.mark_at _ _) as [mk|] eqn:Is.
   - left. exact (buffer_member w true i _ _ _ Inputs Return (fun _ H => H)).
   - rewrite Off. specialize (Allowed eq_refl).
-    assert (Ways : ordinary w (index j) = true \/ (w = true /\ linear_entry (index j) = true)).
-    { destruct w;[|left;exact Allowed].
-      apply orb_prop in Allowed as [Top|Lin];[now left|right;now split]. }
-    destruct Ways as [Top|[-> Normal]].
-    + left. destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
-      exact (function_at w true i _ _ _ (caller_types _ _ _ Top Found) Inputs Return (fun _ H => H)).
-    + right. split;[reflexivity|]. split;[exact Is|]. apply orb_prop in Normal as [F|F];
-        apply Pos.eqb_eq in F;[now left|now right].
+    left. destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
+    exact (function_at w true i _ _ _ (caller_types _ _ _ Allowed Found) Inputs Return (fun _ H => H)).
 Qed.
 
-Lemma advances : forall w i E pick x e y,
-  kept w i x -> NativeUnrMachine.step E (NativeUnrHost.entered NativeKernelSourceDispatch.captured)
-    (NativeUnrHost.opened NativeKernelSourceDispatch.captured) pick x = Some (e,y) ->
-  kept w i y \/ match x with Running (Invoke j _ _) _ _ => w = true /\ boundary j | _ => False end.
+Lemma outside_helpers : forall j,
+  j = 465%positive \/ j = 318%positive -> NativeUnrCheckDispatch.helper j = false /\ ordinary true j = false.
 Proof.
-  intros * Prev Step.
-  assert (Next : enters w true i (captured_lambda w i) x -> kept w i y)
-    by (intros Entry;exact (preserved w true _ _ _ _ _ _ _ Prev Entry Step)).
-  destruct x as [c K s| |];[|left;exact (Next I)|left;exact (Next I)].
-  destruct c;try (left;exact (Next I)).
-  - destruct (before_entry w i _ _ (proj1 (proj2 (proj1 Prev))) (proj1 (proj1 Prev))) as [Safe|At].
-    + exact (or_introl (Next Safe)).
-    + now right.
-  - left. exact (Next (applied w true i _ _ (proj1 (proj1 Prev)) (proj1 (proj2 (proj1 Prev))))).
+  intros j Id.
+  unfold ordinary,checker_number,NativeUnrCheckDispatch.public,NativeUnrCheckDispatch.helper,
+    NativeUnrBufferReview.client_number.
+  destruct (NativeUnrMarks.mark_at marks j), (NativeUnrMarks.table_at marks j), (kernel_function j);
+    destruct Id as [-> | ->];split;reflexivity.
+Qed.
+
+Lemma call_arguments : forall i j args k K s,
+  kept true i (Running (Invoke j args k) K s) -> boundary j ->
+  system_arguments (checked true true i) j args \/ checker_arguments (checked true true i) j args.
+Proof.
+  intros * [[_ [[Allowed|[_ Ready]] _]] _] [Mark Name];[|exact Ready].
+  pose proof (proj2 (Allowed eq_refl) Mark) as Check.
+  pose proof (eq_trans (eq_sym (proj2 (outside_helpers _ Name))) Check) as Bad.
+  discriminate Bad.
 Qed.
 
 Local Abbreviation reached i init pi :=
   (reaches drawing reply event count (stepping i) pi (begun i init)).
 Local Abbreviation via i pi := (course drawing reply event count (stepping i) pi).
+(* The same check may instead stop at the public depth guard. Its
+   verified dispatcher excludes both of these calls on that prefix. *)
+Definition positioned j args :=
+  (j = NativeUnrTableBuildSystemCall.system_variant /\
+    exists pc rows first facts goal pl locals offset binders,
+      args = [RLoc pc; RVal (VSpan rows first facts); RLoc goal; RLoc pl;
+              RVal (VSpan locals offset binders)]) \/
+  (j = 318%positive /\ exists q p pl, args = [RLoc q; RLoc (NativeCxxValue.member p F_certificate); RLoc pl]).
+
+Lemma reached_call : forall i init pi tau j args k K s,
+  owed i -> checking i ->
+  reached i init pi (tau,Running (Invoke j args k) K s) ->
+  kept true i (Running (Invoke j args k) K s) -> boundary j -> positioned j args.
+Proof.
+  intros * Ow Check Past Good At.
+  pose proof (call_arguments _ _ _ _ _ _ Good At) as Args.
+  assert (On : checked true true i = true).
+  { destruct (current_check i) eqn:Test;[exact Test|].
+    assert (Early : NativeUnrCheckDispatch.refused i).
+    { destruct i;try contradiction;[|exact I]. exact (proj1 (negb_false_iff _) Test). }
+    pose proof (NativeUnrCheckDispatch.legal _ _ (NativeUnrCheckDispatch.refused_calls i init pi _ Ow Early Past))
+      as Allowed.
+    change (NativeUnrCheckDispatch.allowed j = true) in Allowed.
+    assert (Off : NativeUnrCheckDispatch.allowed NativeUnrTableBuildSystemCall.system_variant = false /\
+                  NativeUnrCheckDispatch.allowed 318 = false) by (vm_compute;split;reflexivity).
+    destruct Args as [[-> _]|[-> _]];destruct Off;congruence. }
+  destruct Args as [[Id (pc & r & goal & pl & l & -> & Spans)]|[Id (v & p & pl & -> & Loc)]].
+  - destruct (Spans On) as [(rows & first & facts & ->) (locals & offset & binders & ->)].
+    left. split;[exact Id|]. do 9 eexists;reflexivity.
+  - destruct (Loc On) as [q ->]. right. split;[exact Id|]. do 3 eexists;reflexivity.
+Qed.
+
+(* Both the ordinary span conversion and its FrameBuffer implementation
+   read a vector or an existing span. Preserve the result through their
+   short source continuation without imposing an evaluation order. *)
+Fixpoint converting_body i c :=
+  match c with
+  | Load p f => visible i p /\ forall v, local_value i v -> converting_body i (f v)
+  | Part p _ f => visible i p /\ forall q, visible i q -> converting_body i (f q)
+  | Return r => local_rv i r /\ span_value r
+  | Stuck _ => True
+  | _ => False
+  end.
+
+Lemma conversion_entry : forall i p,
+  visible i p -> converting_body i (enter 92 [RLoc p]).
+Proof.
+  intros * Vis.
+  destruct (NativeUnrBufferSimple.simple_marked _ _ _ NativeUnrBufferSimple.Span) as [Mark _].
+  rewrite (entered_member _ _ _ Mark).
+  unfold T.member_program. cbn [NativeUnrMarks.mark_role L.into L.sequel L.load].
+  split;[exact Vis|]. intros v V. destruct v; try exact I.
+  - split;[exact Vis|]. intros q P. split.
+    + apply NativeUnrOpaque.every_leaf;[reflexivity|]. apply projection_place. exact Vis.
+    + do 3 eexists;reflexivity.
+  - split;[exact V|do 3 eexists;reflexivity].
+Qed.
+
+Lemma conversion_step : forall i E pick c k K s e y,
+  local_heap i (memory s) -> converting_body i c ->
+  NativeUnrMachine.step E enter (NativeUnrHost.opened NativeKernelSourceDispatch.captured)
+    pick (Running c (Caller k::K) s) = Some (e,y) ->
+  (exists u, y = Running u (Caller k::K) s /\ converting_body i u) \/
+  (exists r, y = Running (k r) K s /\ local_rv i r /\ span_value r) \/ y = Stopped Undefined.
+Proof.
+  intros * Heap Body Step.
+  destruct c;cbn [converting_body] in Body;try contradiction;
+    cbn [NativeUnrMachine.step NativeUnrMachine.perform] in Step.
+  - destruct (fetch _ _) as [v|] eqn:Read;[|injection Step as _ <-;right;now right].
+    pose proof (proj2 Body v (get_local _ _ _ _ Heap (proj1 Body) Read)) as More.
+    destruct v;injection Step as _ <-;first [right;now right|left;eexists;split;[reflexivity|exact More]].
+  - destruct (lookup _ _) as [cl|];[destruct (current p _)|]; injection Step as _ <-;
+      try (right;now right).
+    left. eexists. split;[reflexivity|]. apply (proj2 Body). apply project. exact (proj1 Body).
+  - injection Step as _ <-. right;left. eexists. split;[reflexivity|exact Body].
+  - injection Step as _ <-. right;now right.
+Qed.
+
+Definition viewed i x :=
+  match x with
+  | Running c [Caller k] s => k = Return /\ local_heap i (memory s) /\ converting_body i c
+  | Running c [] _ => match c with Return v => span_value v | _ => False end
+  | Stopped _ => True
+  | _ => False
+  end.
+
+Lemma actual_view : forall i pi d fs z,
+  via i pi d fs z -> viewed i (snd d) -> viewed i (snd z).
+Proof.
+  intros * Run. induction Run as [x|x e y trace u Step _ IH];[trivial|].
+  intros Seen. apply IH. unfold on,stepping,pace in Step.
+  match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
+    destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One;[|discriminate] end.
+  injection Step as <- <-.
+  destruct (snd x) as [c [|f K] s| |];[| |contradiction|discriminate].
+  - destruct c; try contradiction. injection One as _ <-. exact I.
+  - destruct f;try contradiction. destruct K;try contradiction.
+    destruct Seen as [-> [Heap Body]].
+    destruct (conversion_step _ _ _ _ _ _ _ _ _ Heap Body One)
+       as [(next & -> & Good)|[(r & -> & _ & Span)| ->]];[|exact Span|exact I].
+    exact (conj eq_refl (conj Heap Good)).
+Qed.
+
+Definition resuming i x :=
+  match x with
+  | Running c (Caller k::K) s =>
+      converting_body i c /\ resident true true i (captured_lambda true i) K s /\
+      (forall r, local_rv i r -> span_value r -> scoped true true i (captured_lambda true i) (k r))
+  | _ => False
+  end.
+Local Abbreviation pending_reference i := (relayed true true i (captured_lambda true i)).
+Definition stable i x := kept true i x \/ resuming i x \/ pending_reference i x.
+
+Lemma forwarded_star : forall w i p k, visible i p ->
+  (forall q, visible i q -> scoped w true i (captured_lambda w i) (k (RLoc q))) ->
+  forward w true i (captured_lambda w i) k (enter 15 [RLoc p]).
+Proof.
+  intros * Vis Reply.
+  let f := eval vm_compute in (kernel_function 15) in
+  let code := match f with Some ?body => body end in
+  let Found := fresh "Found" in
+  assert (Found : kernel_function 15 = Some code) by (vm_compute; reflexivity);
+  rewrite NativeUnrCalls.same_entered;
+  pose proof (NativeUnrRunWithin.entered_function 15 code 0%N [RLoc p] Found) as Loaded;
+  cbn [NativeUnrMarks.variant] in Loaded;
+  rewrite Loaded; clear Loaded Found.
+  lazy -[forward scoped visible kernel_layout kernel_global kernel_names kernel_tables Pos.eqb].
+  split;[exact Vis|]. intros v V. destruct v; try exact I.
+  destruct (Pos.eqb _ _);[|exact I].
+  split;[reflexivity|]. split;[constructor;[exact Vis|constructor]|].
+  intros [|q|q] R;[exact I| |];exact (conj R (Reply q R)).
+Qed.
+
+Lemma from_call : forall i j args k K s,
+  stable i (Running (Invoke j args k) K s) -> j <> 18%positive ->
+  kept true i (Running (Invoke j args k) K s).
+Proof.
+  intros * [Main|[Other|[_ Relay]]] Not;[exact Main| |].
+  - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Other)).
+  - destruct K as [|[] K];try contradiction. exact (False_rect _ (Not (proj1 (proj1 Relay)))).
+Qed.
+Lemma reference_dispatch :
+  index 18 = 18%positive /\ NativeUnrMarks.mark_at marks 18 = None /\
+  NativeUnrMarks.table_at marks 18 = None /\ NativeUnrMarks.mark_at marks 15 = None /\
+  ordinary true (index 18) = true.
+Proof. vm_compute; repeat split;reflexivity. Qed.
+
+Lemma outside_reference : forall j, boundary j -> j <> 18%positive.
+Proof.
+  intros * [_ E] ->. rewrite (proj1 reference_dispatch) in E. destruct E;discriminate.
+Qed.
+
+Lemma boundary_call : forall i j args k K s,
+  stable i (Running (Invoke j args k) K s) -> boundary j ->
+  kept true i (Running (Invoke j args k) K s).
+Proof.
+  intros * Main At. exact (from_call _ _ _ _ _ _ Main (outside_reference _ At)).
+Qed.
+
+Lemma relay_step : forall i E pick x e y,
+  pending_reference i x -> NativeUnrMachine.step E enter (NativeUnrHost.opened NativeKernelSourceDispatch.captured)
+    pick x = Some (e,y) -> stable i y.
+Proof.
+  intros i E pick [c [|[] K] s|ex [|[] K] s|o] ev y [On Cur] Step;try contradiction.
+  2: { injection Step as _ <-. left. exact Cur. }
+  destruct Cur as [Reply Res]. pose proof Res as [Bound [Heap Stack]].
+  destruct c;cbn [forward] in Reply;try contradiction.
+  - cbn [NativeUnrMachine.step NativeUnrMachine.perform] in Step.
+    destruct (fetch _ _) as [v|] eqn:Read;injection Step as _ <-;[|left;exact I].
+    right;right. exact (conj On (conj (proj2 Reply v (get_local _ _ _ _ Heap (proj1 Reply) Read)) Res)).
+  - destruct Reply as [-> [Args Ret]]. injection Step as _ <-.
+    destruct reference_dispatch as [_ [Mark [Off [_ Ordinary]]]].
+    destruct (before_entry true i 18 args (fun _ => conj Off (fun _ => Ordinary)) Args) as [Body|[_ At]].
+    2: exact (False_rect _ (outside_reference _ At eq_refl)).
+    left. exact (conj Body (conj Bound (conj Heap (Forward _ _ _ _ _ _ _ On Ret Stack)))).
+  - destruct r;try contradiction. injection Step as _ <-. left. exact (conj (proj2 Reply) Res).
+  - injection Step as _ <-. left. exact I.
+Qed.
+
+Lemma resume_step : forall i E pick x e y,
+  resuming i x -> NativeUnrMachine.step E enter (NativeUnrHost.opened NativeKernelSourceDispatch.captured)
+    pick x = Some (e,y) -> stable i y.
+Proof.
+  intros i E pick [c [|f K] s| |] ev y Temp Step;try contradiction.
+  destruct f;try contradiction. destruct Temp as [Body [Res Next]].
+  destruct (conversion_step _ _ _ _ _ _ _ _ _ (proj1 (proj2 Res)) Body Step)
+    as [(a & -> & Good)|[(r & -> & Local & Span)| ->]].
+  - right;left. exact (conj Good (conj Res Next)).
+  - left. exact (conj (Next _ Local Span) Res).
+  - now left.
+Qed.
+
+Lemma conversion_shape : forall w i j args, converting w true i j args = true ->
+  w = true /\ (j = 92%positive \/ j = 15%positive) /\ exists p, args = [RLoc p].
+Proof.
+  intros w i j args Test. unfold converting,checked in Test.
+  apply andb_prop in Test as [C A]. apply andb_prop in C as [W Eq].
+  split;[destruct w;[reflexivity|discriminate]|].
+  split;[apply orb_true_iff in Eq; now rewrite !Pos.eqb_eq in Eq|].
+  destruct args as [|[|p|] args];try discriminate. destruct args;[now exists p|discriminate].
+Qed.
+
+Lemma advances : forall w i E pick x e y,
+  kept w i x -> NativeUnrMachine.step E (NativeUnrHost.entered NativeKernelSourceDispatch.captured)
+    (NativeUnrHost.opened NativeKernelSourceDispatch.captured) pick x = Some (e,y) ->
+  (kept w i y \/ relayed w true i (captured_lambda w i) y) \/ match x with Running (Invoke j _ _) _ _ => w = true /\ (boundary j \/ resuming i y) | _ => False end.
+Proof.
+  intros * Prev Step.
+  assert (Next : enters w true i (captured_lambda w i) x -> kept w i y \/ relayed w true i (captured_lambda w i) y)
+    by (intros Entry;exact (preserved_or_forwarded w true _ _ _ _ _ _ _ Prev Entry Step)).
+  destruct x as [c K s| |];[|left;exact (Next I)|left;exact (Next I)].
+  destruct c;try (left;exact (Next I)).
+  - destruct (proj1 (proj2 (proj1 Prev))) as [Called|[On [[Eq _]|[Eq _]]]].
+    + destruct (before_entry w i _ _ Called (proj1 (proj1 Prev))) as [Safe|At].
+      * destruct (converting w true i i0 args) eqn:Test;
+          [|exact (or_introl (Next (conj Test Safe)))].
+        destruct (conversion_shape _ _ _ _ Test) as [-> [[-> | ->] [p ->]]].
+        2: { injection Step as _ <-. left;right.
+          destruct Prev as [[Values [_ Continue]] Res].
+          split;[exact (proj1 (andb_prop _ _ (proj1 (andb_prop _ _ Test))))|].
+          split;[|exact Res]. apply forwarded_star;[exact (proj1 (proj1 (Forall_cons_iff _ _ _) Values))|].
+          intros q Q. exact (Continue (RLoc q) Q (fun _ => ex_intro _ q eq_refl)). }
+        injection Step as _ <-. right. split;[reflexivity|right].
+        destruct Prev as [[Values [_ Continue]] Res].
+        split;[apply conversion_entry;exact (proj1 (proj1 (Forall_cons_iff _ _ _) Values))|].
+        split;[exact Res|intros r R Span;exact (Continue r R (fun _ => Span))].
+      * right. exact (conj (proj1 At) (or_introl (proj2 At))).
+    + right. rewrite Eq. exact (conj On (or_introl (conj eq_refl (or_introl eq_refl)))).
+    + right. rewrite Eq. exact (conj On (or_introl (conj eq_refl (or_intror eq_refl)))).
+  - left. exact (Next (applied w true i _ _ (proj1 (proj1 Prev)) (proj1 (proj2 (proj1 Prev))))).
+Qed.
 
 Lemma closed_course : forall i pi d fs z, via i pi d fs z ->
   kept false i (snd d) -> kept false i (snd z).
@@ -78,7 +308,7 @@ Proof.
   match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
     destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
   injection Step as <- <-.
-  destruct (advances false i _ _ _ _ _ Prev One) as [Ok|Bad]; [exact Ok|].
+  destruct (advances false i _ _ _ _ _ Prev One) as [[Ok|[Off _]]|Bad]; [exact Ok|discriminate|].
   destruct (snd x) as [c K s| |]; try contradiction. destruct c; try contradiction.
   now discriminate (proj1 Bad).
 Qed.
@@ -104,7 +334,13 @@ Proof.
   destruct o as [t r|t ex| |];try exact I.
   - destruct Back as (es & [Run _] & _).
     destruct (closed_course i _ _ _ _ Run Ready) as [Ok [Time [Memory _]]].
-    exact (conj (Next _ Ok) (conj Time (conj Memory Frames))).
+    refine (conj (Next _ Ok _) (conj Time (conj Memory Frames))).
+    intro Test. change (converting true true i j args = true) in Test.
+    destruct (conversion_shape _ _ _ _ Test) as [_ [[-> | ->] [p ->]]].
+    2: { change (NativeUnrMarks.mark_at marks 15 = Some mk) in Mark.
+      rewrite (proj1 (proj2 (proj2 (proj2 reference_dispatch)))) in Mark. discriminate. }
+    refine (actual_view i _ _ _ _ Run _). split;[reflexivity|]. split;[exact Heap|].
+    apply conversion_entry. exact (proj1 (proj1 (Forall_cons_iff _ _ _) Inputs)).
   - destruct Back as (es & [Run _] & _).
     destruct (closed_course i _ _ _ _ Run Ready) as [Time [Memory _]].
     exact (conj Time (conj Memory Frames)).
@@ -117,8 +353,8 @@ Definition suspended i m :=
 
 Definition protected i (p : B.point) :=
   match snd (snd p) with
-  | PRunning cmd K own h => kept true i (Running cmd K (src own h))
-  | PUnwound e K own h => kept true i (Unwound e K (src own h))
+  | PRunning cmd K own h => stable i (Running cmd K (src own h))
+  | PUnwound e K own h => stable i (Unwound e K (src own h))
   | PInside m _ => suspended i m
   | PStopped _ => True
   end.
@@ -140,9 +376,9 @@ Proof.
   - destruct (j_back _ h r) as [[[val own] h']|] eqn:Hand;
       injection Step as _ <-; [|exact I].
     destruct Safe as [Call [Mark Reply]].
-    exact (handoff i m (Returned (src own h') val) Call Mark (Reply _ _ _ Run _ _ _ Hand)).
+    left. exact (handoff i m (Returned (src own h') val) Call Mark (Reply _ _ _ Run _ _ _ Hand)).
   - injection Step as _ <-. destruct Safe as [Call [Mark Reply]].
-    exact (handoff i m (Raised (src (p_held m) h) ex) Call Mark (Reply _ _ _ Run)).
+    left. exact (handoff i m (Raised (src (p_held m) h) ex) Call Mark (Reply _ _ _ Run)).
 Qed.
 
 Definition crossing (p : B.point) :=
@@ -158,19 +394,20 @@ Lemma client : forall i init pi p d e q,
 Proof.
   intros * Ready Past View Good Out Step.
   destruct (NativeUnrTableAlive.client_pace _ _ _ _ _ _ _ Ready Past View Out Step) as (G & d' & Lead & Pace & [_ Image]).
-  assert (Safe : kept true i (snd d) /\ (arithmetic d -> crossing p)).
+  assert (Safe : stable i (snd d) /\ (arithmetic d -> crossing p)).
   { destruct View as (_ & _ & _ & [_ Seen] & _). destruct p as [E [tau p]].
     cbn [snd] in Seen. destruct p;try discriminate Out.
     all: unfold arithmetic; inversion Seen;subst;now split. }
   destruct Safe as [Before Hit].
-  assert (After : kept true i (snd d') \/ arithmetic d).
+  assert (After : stable i (snd d') \/ arithmetic d).
   { unfold on,stepping,pace in Pace.
     match type of Pace with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
       destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
     injection Pace as <- <-.
-    destruct (advances true i _ _ _ _ _ Before One) as [Ok|Call];[now left|right].
+    destruct Before as [Main|[Temp|Relay]];[|left;exact (resume_step _ _ _ _ _ _ Temp One)|left;exact (relay_step _ _ _ _ _ _ Relay One)].
+    destruct (advances true i _ _ _ _ _ Main One) as [[Ok|More]|Call];[left;now left|left;right;now right|].
     unfold arithmetic. destruct (snd d) as [c K s| |];try contradiction.
-    destruct c; try contradiction. exact (proj2 Call). }
+    destruct c; try contradiction. destruct Call as [_ [Hit0|Temp]];[now right|left;right;now left]. }
   destruct After as [After|At];[left|right;exact (Hit At)].
   destruct p as [E [tau p]].
   unfold B.stepP,B.advance,ppace in Step. cbn [fst snd] in Step.
@@ -197,12 +434,31 @@ Proof.
     now exists theta,z.
 Qed.
 
+Lemma stable_no_rows : forall i cmd K s init n R, stable i (Running cmd K s) ->
+  ~ NativeUnrTableSorted.requests_rows i init n R cmd s.
+Proof.
+  intros * [Main|[Temp|[_ Relay]]] Demand;[exact (no_rows _ _ _ _ _ _ _ Main Demand)| |].
+  2: { destruct K as [|[] K];try contradiction. destruct Relay as [Code _].
+    destruct cmd;try contradiction. destruct Code as [-> _]. destruct Demand as [Here _].
+    unfold NativeUnrTablePickedHost.table_member in Here.
+    rewrite (proj1 (proj2 (proj2 reference_dispatch))) in Here. discriminate. }
+  destruct K as [|[] K];try contradiction.
+  destruct Temp as [Body [[_ [Heap _]] _]].
+  destruct cmd;try contradiction.
+  destruct Demand as (v & l & x & ds & k1 & es & r & z & t & w & tick & own & h & stack & Read & Hit & _).
+  exact (no_expression i _ _ _ _ (get_local _ _ _ _ Heap (proj1 Body) Read) Hit).
+Qed.
+
 Lemma unmarked : forall i p, protected i p -> NativeUnrTablePickedHost.at_table p = false.
 Proof.
   intros i [E [tau [c K own h| | |]]] Good;try reflexivity.
-  destruct c;try reflexivity. destruct Good as [[_ [Off _]] _].
+  destruct c;try reflexivity. destruct (Pos.eq_dec i0 18) as [->|Other].
+  { unfold NativeUnrTablePickedHost.at_table,NativeUnrTablePickedHost.calls_table,
+      NativeUnrTablePickedHost.table_member. cbn [snd].
+    now rewrite (proj1 (proj2 (proj2 reference_dispatch))). }
+  destruct (from_call _ _ _ _ _ _ Good Other) as [[_ [Off _]] _].
   unfold NativeUnrTablePickedHost.at_table,NativeUnrTablePickedHost.calls_table,
-    NativeUnrTablePickedHost.table_member. cbn [snd]. now rewrite (proj1 (Off eq_refl)).
+    NativeUnrTablePickedHost.table_member. cbn [snd]. now rewrite (untabled_call _ _ _ _ _ Off eq_refl).
 Qed.
 
 From CppL Require NativeUnrTablePicks NativeUnrTableReceivers NativeUnrTableRouting NativeUnrTableEndpoint NativeUnrTablePosted NativeUnrTableLoan.
@@ -244,7 +500,9 @@ Proof.
     pose proof (NativeUnrBufferExecution.member_reply_at _ _ _ _ _ _ _ _ _ Ready View Join) as Reply.
     unfold B.stepP,B.advance,ppace in Step. cbn [fst snd pstep pperform parranges] in Step.
     rewrite Join in Step. injection Step as <- <-.
-    split;[exact Good|]. split;[|exact Reply].
+    assert (Other : i0 <> 18%positive).
+    { intros ->. unfold join in Join. rewrite (proj1 (proj2 reference_dispatch)) in Join. discriminate. }
+    split;[exact (from_call _ _ _ _ _ _ Good Other)|]. split;[|exact Reply].
     unfold join in Join.
     destruct (NativeUnrMarks.mark_at _ i0) as [mk|] eqn:Is;[now exists mk|discriminate].
 Qed.
@@ -330,17 +588,154 @@ Proof.
   intros * Ready Ow Fit Check. intros * Run Demand.
   assert (Safe : protected i (B.initial i init)).
   { destruct (check_inputs i Check Ow) as [Bound Inputs].
-    cbn [protected B.initial snd]. rewrite bare_view.
+    cbn [protected B.initial snd]. rewrite bare_view. left.
     exact (launch true i _ Bound Inputs). }
   unfold Route.initial,Route.launch in Run.
   destruct (public_prefix i init Ready es _ (B.initial i init) z Run (ex_intro _ _ eq_refl)
     (reply_at (allocator (environment i))) (begun i init) (Reached _ _ _ _ _ _ _) (B.first i init Ow Fit) Safe)
     as [(q & [st Eq] & End)|(T & e & post & U & [E [picks [c J held mem| | |]]] & theta & d & Split & Start & Rest & Path & _ & Past & View & Good & Hit)];
     try contradiction.
-  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (no_rows _ _ _ _ _ _ _ End Demand)).
+  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows _ _ _ _ _ _ _ End Demand)).
   - destruct c; try contradiction.
     pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
     pose proof (NativeUnrTableReceivers.running_source i picks held mem _ J d View) as Now. subst d.
     destruct (fresh_walk _ _ _ Path _ _ U Start) as (T0 & ->).
-    do 13 eexists. exact (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj Good Hit))))))).
+    do 13 eexists. exact (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj (boundary_call _ _ _ _ _ _ Good Hit) Hit))))))).
+Qed.
+
+(* Validate each binding on the actual source path before reasoning about
+   the payloads. A moved-from class is permitted by reference binding. *)
+From CppL Require NativeUnrBufferFuel NativeUnrLibrary NativeCxxHeapLogic.
+From CppL Require Import NativeKernelInterface.
+Module Fuel := NativeUnrBufferFuel.
+Local Transparent kernel_names kernel_layout kernel_tables kernel_functions.
+
+Definition referent M p c :=
+  fetch M p = Some VMoved \/ exists fs, fetch M p = Some (VObj c fs).
+
+Lemma reference_read : forall A i p c (body : NativeUnrLibrary.prog A) k K s,
+  checking i -> owed i ->
+  Fuel.visited i (Running (Peek p (fun v =>
+     (if has_type (RClass c) v || match v with VMoved => true | _ => false end
+     then body else NativeUnrLibrary.fault Construct) k)) K s) ->
+  referent (memory s) p c /\ Fuel.visited i (Running (body k) K s).
+Proof.
+  intros * Check Ow Now. destruct (Fuel.peek_next i Check Ow _ _ _ _ Now) as (v & Read & Next).
+  destruct (_ || _) eqn:Test in Next.
+  2: { exfalso. exact (Fuel.cannot_stick i Check Ow _ _ _ Next). }
+  split; [|exact Next]. destruct v; try discriminate Test; [|now left].
+  apply orb_prop in Test as [Eq|Bad]; [|discriminate Bad].
+  apply Pos.eqb_eq in Eq. right. rewrite Eq. eexists. exact Read.
+Qed.
+
+Lemma begin_span : forall i v k K s,
+  Fuel.visited i (Running (Begin v k) K s) ->
+  Fuel.visited i (Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)).
+Proof. intros * Now. exact (Fuel.proceed i _ (BeginCell v) _ Now (fun _ => eq_refl)). Qed.
+
+Lemma outside_span : forall M n q first count p c,
+  referent ((n, Cell 0 (VSpan q first count)) :: M) p c -> referent M p c.
+Proof.
+  intros * Seen. destruct (Nat.eq_dec (root p) n) as [<-|Diff].
+  2: { unfold referent in *. rewrite NativeCxxLogic.fetch_there in Seen by exact Diff. exact Seen. }
+  destruct Seen as [Read|[fs Read]]; unfold fetch in Read;
+    rewrite NativeCxxHeapLogic.lookup_cons_eq in Read; destruct (current _ _) in Read; try discriminate Read;
+    cbn [contents] in Read; destruct (NativeCxxValue.path p) as [|st tail]; try discriminate Read;
+    destruct st; discriminate Read.
+Qed.
+
+Local Ltac first_command H :=
+  lazymatch type of H with Fuel.visited ?i (Running ?cmd ?K ?s) =>
+    let hd := eval hnf in cmd in change (Fuel.visited i (Running hd K s)) in H
+  end.
+
+Local Ltac body_from Next num code valid :=
+  rewrite NativeUnrCalls.same_entered in Next;
+  lazymatch type of Next with Fuel.visited _ (Running (NativeUnrRun.kernel_enter ?id ?args) _ _) =>
+    let dec := eval vm_compute in (kernel_function num) in
+    let body := match dec with Some ?f => f end in
+    let Decl := fresh "Decl" in let Entry := fresh "Entry" in
+    assert (Decl : kernel_function num = Some body) by (vm_compute; reflexivity);
+    pose proof (NativeUnrRunWithin.entered_function num body code args Decl) as Entry;
+    rewrite valid in Entry; rewrite Entry in Next; clear Entry Decl
+  end.
+
+Local Ltac check_ref Now Check Ow Name :=
+  first_command Now; let Last := fresh "Last" in rename Now into Last;
+  lazymatch type of Last with
+  | Fuel.visited ?i (Running (Peek ?p (fun v =>
+      (if has_type (RClass ?c) v || _
+       then ?body else NativeUnrLibrary.fault Construct) ?k)) ?K ?s) =>
+      destruct (reference_read _ i p c body k K s Check Ow Last) as [Name Now]; clear Last
+  end.
+
+Lemma checker_places : forall i ps q pl k K s,
+  checking i -> owed i ->
+  Fuel.visited i (Running (Invoke 318 [RLoc ps;RLoc q;RLoc pl] k) K s) ->
+  referent (memory s) ps C_ArithmeticSystem /\
+  referent (memory s) q C_ArithmeticCertificate /\ referent (memory s) pl C_CoreLimits.
+Proof.
+  intros * Check Ow Now. apply Fuel.calls in Now.
+  assert (Num : NativeUnrMarks.variant (NativeUnrMarks.mk_limit marks) 318 0%N = 318%positive)
+    by (vm_compute; reflexivity).
+  body_from Now 318%positive 0%N Num. clear Num.
+  check_ref Now Check Ow SystemRead.
+  check_ref Now Check Ow CertRead.
+  check_ref Now Check Ow LimitsRead.
+  exact (conj SystemRead (conj CertRead LimitsRead)).
+Qed.
+
+Lemma system_places : forall i pc sp f count goal pl q ofs len k K s,
+  checking i -> owed i ->
+  Fuel.visited i (Running (NativeUnrTableBuildSystemCall.system_call
+    pc (VSpan sp f count) goal pl (VSpan q ofs len) k) K s) ->
+  referent (memory s) pc C_Context /\
+  referent (memory s) goal C_Proposition /\ referent (memory s) pl C_CoreLimits.
+Proof.
+  intros * Check Ow Now. unfold NativeUnrTableBuildSystemCall.system_call in Now. apply Fuel.calls in Now.
+  assert (Num : NativeUnrMarks.variant (NativeUnrMarks.mk_limit marks) 465 18%N =
+    NativeUnrTableBuildSystemCall.system_variant) by (vm_compute; reflexivity).
+  body_from Now 465%positive 18%N Num. clear Num.
+  Local Opaque NativeUnrSource.declare_handed.
+  first_command Now. cbn [NativeUnrSource.bind_entry] in Now.
+  repeat lazymatch type of Now with context [NativeUnrMarks.spanning marks ?code ?n] =>
+    let S := constr:(NativeUnrMarks.spanning marks code n) in
+    let V := eval vm_compute in S in let Sp := fresh "Sp" in
+    assert (Sp : S = V) by (vm_compute; reflexivity); rewrite Sp in Now; clear Sp
+  end.
+  Local Transparent NativeUnrSource.declare_handed.
+  check_ref Now Check Ow ContextRead.
+  first_command Now. apply begin_span in Now.
+  check_ref Now Check Ow GoalRead.
+  check_ref Now Check Ow LimitsRead.
+  cbn [born memory next] in GoalRead,LimitsRead.
+  exact (conj ContextRead (conj (outside_span _ _ _ _ _ _ _ GoalRead) (outside_span _ _ _ _ _ _ _ LimitsRead))).
+Qed.
+
+Definition bound_call M j args :=
+  (j = NativeUnrTableBuildSystemCall.system_variant /\
+    exists pc rows first facts goal pl locals offset binders,
+      args = [RLoc pc; RVal (VSpan rows first facts); RLoc goal; RLoc pl;
+              RVal (VSpan locals offset binders)] /\
+      referent M pc C_Context /\ referent M goal C_Proposition /\ referent M pl C_CoreLimits) \/
+  (j = 318%positive /\ exists q p pl, args = [RLoc q; RLoc (NativeCxxValue.member p F_certificate); RLoc pl] /\
+      referent M q C_ArithmeticSystem /\
+      referent M (NativeCxxValue.member p F_certificate) C_ArithmeticCertificate /\ referent M pl C_CoreLimits).
+
+Theorem entered_call : forall i init pi picks held mem j args k K,
+  let c := Invoke j args k in
+  let d := (picks,Running c K (src held mem)) in
+  let p := ((allocator (environment i),(picks,PRunning c K held mem)) : B.point) in
+  owed i -> checking i -> reached i init pi d -> B.observes i p d ->
+  kept true i (snd d) -> boundary j -> bound_call (memory (src held mem)) j args.
+Proof.
+  intros * Ow Check Past (_ & _ & _ & _ & g & Run & _) Safe Hit.
+  pose proof (reached_call _ _ _ _ _ _ _ _ _ Ow Check Past Safe Hit) as Args.
+  assert (Seen : Fuel.visited i (Running (Invoke j args k) K (src held mem))) by (exists g,picks; exact Run).
+  destruct Args as [[-> (pc & rows & first & facts & goal & pl & locals & offset & binders & ->)]|
+                    [-> (q & arg & pl & ->)]].
+  - left. split; [reflexivity|]. exists pc,rows,first,facts,goal,pl,locals,offset,binders.
+    split; [reflexivity|]. exact (system_places _ _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Seen).
+  - right. split; [reflexivity|]. exists q,arg,pl. split; [reflexivity|].
+    exact (checker_places _ _ _ _ _ _ _ Check Ow Seen).
 Qed.
