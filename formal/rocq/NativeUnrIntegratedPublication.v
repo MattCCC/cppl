@@ -55,9 +55,8 @@ Definition authentic c result v t :=
           [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
         memory z = memory u /\ next u <= next z /\ (ok = true -> reads_publication E z a v).
 
-(* The log uses the physical trace. Discard, rejection and unwind never
-   require a Context location. For a retained capability the argument
-   itself gives the location, except when the caller supplied a copy. *)
+(* A saved value can outlive the place it came from. A reference
+   supplies its own source. Discard and unwind need no source. *)
 Definition recorded_checks prior i s :=
   forall c im, i = Check c im -> forall es u o,
     NativeUnrTarget.path (integrated prior) s es u ->
@@ -66,8 +65,7 @@ Definition recorded_checks prior i s :=
       let log := (c,es,o) :: seen in
       checked_since a log t /\
       forall w, o = Returned t (accepted_result w) ->
-        (forall v, context_argument c = RVal v -> exists p h,
-          fetch (memory (before c)) p = Some (under h (context_held c))) ->
+        (forall v, context_argument c = RVal v -> context_source a c) ->
         checked_since a log (born w t) /\ checked_since a log (born (wrapped_acceptance w) t).
 
 Theorem record : forall prior i s,
@@ -86,13 +84,13 @@ Proof.
   { right. exists (integrated prior), im, s, u. exact (conj M (conj Begin (conj Args (conj Path Exit)))). }
   pose proof (fun z => Logged _ _ _ _ _ t z History Run End) as Add.
   split; [apply Add; now left|]. intros w Kept Copy.
-  assert (There : exists p h, fetch (memory (before c)) p = Some (under h (context_held c))).
+  assert (Source : context_source a c).
   { destruct (caller_supplied _ _ (proj1 Input)) as (_ & Read & _).
     destruct (context_argument c) as [v|p|p] eqn:Arg.
     - exact (Copy _ eq_refl).
-    - exists p,F_definitions. apply argument_reads. now left.
-    - exists p,F_definitions. apply argument_reads. now right. }
-  destruct There as (p & h & F). split; apply Add; right; exists w,p,h; auto.
+    - apply (supplied_at _ _ p F_definitions), argument_reads. now left.
+    - apply (supplied_at _ _ p F_definitions), argument_reads. now right. }
+  split; apply Add; right; exists w; auto.
 Qed.
 
 (* In particular, several checks on the same revision can have
@@ -262,7 +260,7 @@ Proof.
   { intros t w End.
     destruct (record later (Check c im) _ CheckStart A c im eq_refl _ _ _ CheckPath End) as (u & Eq & Log).
     cbn [ends_on] in Eq. subst u.
-    apply (proj2 (Log _ _ (Start _)) w eq_refl). intros. now exists (reached_by x g),name. }
+    apply (proj2 (Log _ _ (Start _)) w eq_refl). intros. exact (supplied_at _ _ _ _ Get). }
   intros t r v Return Verdict.
   destruct (check_storage later c im _ _ _ _ CheckStart A CheckPath Return)
     as ([_ [[_ [Mem [Le _]]] (_ & _ & _ & _ & Publishes)]] & Ret).
