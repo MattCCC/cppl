@@ -1,8 +1,8 @@
 (* The sorted-range precondition holds before merge consumes either
    input. Querying the comparator never consumes a client request. *)
-From Stdlib Require Import List ZArith Arith.
+From Stdlib Require Import List ZArith Arith Lia.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
-  NativeCxxLogic NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations
+  NativeCxxLogic NativeKernelSourceDispatch NativeKernelRequestService NativeSourceOctets KernelEntry NativeObligations
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrAdaptive NativeUnrPlatforms
   NativeUnrAnswering NativeUnrSortedHost NativeUnrSortedAnswering NativeUnrBufferMachine
   NativeUnrBufferHost NativeUnrBufferSource NativeUnrKernelMembers NativeUnrBufferEndpoint
@@ -24,29 +24,33 @@ Local Abbreviation store own h := (NativeUnrBufferMachine.view kernel_anatomy ow
 Definition grant r :=
   Reply (r_spare r) (r_grown r) (r_buffer r) (fun _ _ => false) (r_turn r) (r_natural r).
 
+Definition pair_result F s less p j k picks (failure : list event -> exception_kind -> Prop) :=
+  let cmd := L.pair_test less p k j (fun b => Return (RVal (VBool b))) in
+  exists fs o, drawn F (NativeUnrHost.entered captured) (NativeUnrHost.opened captured) picks 0
+    (Running cmd [] s) fs (Stopped o) /\
+    match o with
+    | Returned _ r => r = RVal (VBool false)
+    | Raised _ ex => failure fs ex
+    | _ => False
+    end.
+
 Definition compared E s less p n :=
   forall answers j k picks, j <= k -> k < n ->
     let F := replying E (fun m => grant (answers m)) in
-    let cmd := L.pair_test less p k j (fun b => Return (RVal (VBool b))) in
-    exists fs o, drawn F (NativeUnrHost.entered captured) (NativeUnrHost.opened captured) picks 0
-      (Running cmd [] s) fs (Stopped o) /\
-      match o with
-      | Returned _ r => r = RVal (VBool false)
-      | Raised _ ex => caused F fs ex /\
-          match ex with
-          | StorageFailure (asked,limit) => limit = difference_max /\ (limit < asked)%Z
-          | LengthFailure (Some (asked,limit)) | ArrayLengthFailure (Some (asked,limit)) =>
-              (limit < asked)%Z /\ limit_of E limit
-          | _ => False
-          end
+    pair_result F s less p j k picks (fun fs ex => caused F fs ex /\
+      match ex with
+      | StorageFailure (asked,limit) => limit = difference_max /\ (limit < asked)%Z
+      | LengthFailure (Some (asked,limit)) | ArrayLengthFailure (Some (asked,limit)) =>
+          (limit < asked)%Z /\ limit_of E limit
       | _ => False
-      end.
+      end).
 
 Local Lemma all_pairs : forall E s less p n,
   (forall answers, range_ok captured (replying E answers) s less p n) ->
   compared E s less p n.
 Proof.
-  intros E s less p n All answers j k picks Le Lt F cmd.
+  intros E s less p n All answers j k picks Le Lt.
+  set (F := replying E (fun m => grant (answers m))).
   pose proof (All (fun m => grant (answers m)) j k Le Lt) as Pass.
   inversion Pass as [y d Finite Good _]; subst y d.
   assert (Stops : forall x, Acc (fun y x => exists pick e,
@@ -66,6 +70,68 @@ Proof.
   pose proof (serve_justified _ _ _ _ _ Fail) as Bound.
   destruct ex as [| | | | | |[[]|]|[[]|]|[]]; try discriminate Kind; try exact Bound.
   destruct Bound as (a & b & r & _ & Refused). discriminate Refused.
+Qed.
+
+(* Growing beyond the required capacity can itself exceed difference_max.
+   At exact capacity, even changing the spare room, operation number or
+   allocator cannot satisfy the failing need on this ABI and library. *)
+Definition exact_growth r :=
+  Reply (r_spare r) (fun n => n) (r_buffer r) (r_refuses r) (r_turn r) (r_natural r).
+Definition least E answers := replying E (fun m => grant (exact_growth (answers m))).
+
+Local Open Scope Z_scope.
+Local Lemma minimum_failure : forall E answers op i d ex,
+  serve (least E answers) op i [d] = Some ex ->
+  forall other n j, serve (replying E other) n j [d] <> None.
+Proof.
+  intros E answers op i d ex Bad other n j Ok.
+  set (F := least E answers) in *. set (G := replying E other) in *.
+  pose proof (Forall_inv (serve_held _ _ _ _ Ok)) as Fits.
+  cbn [serve] in Bad, Ok. destruct (demand_of F op d) as [a l| |r] eqn:Ask; [|discriminate|].
+  - assert (Too : too_long F d) by (apply (demand_invalid F op); eauto).
+    assert (Same : too_long G d) by (destruct d; exact Too).
+    destruct (proj2 (demand_invalid G n d) Same) as (b & m & Eq). rewrite Eq in Ok. discriminate.
+  - destruct (Z.ltb_spec difference_max (bytes r)) as [Large|]; [|discriminate Bad].
+    apply (Z.lt_irrefl difference_max). eapply Z.lt_le_trans; [exact Large|].
+    assert (Min : forall l k, capacity_for F op l k = k).
+    { intros. unfold capacity_for. change (Z.max k (Z.min k l) = k). lia. }
+    destruct d as [t k|t k|t m k|k|m k|t w c|t|u v|]; cbn [demand_of] in Ask;
+      repeat match type of Ask with context [if ?b then _ else _] =>
+        destruct b eqn:?; try discriminate end;
+      rewrite ?Min in Ask; injection Ask as <-; try exact Fits.
+    3-6: first [exact (proj2 Fits) | exact (object_bounded E t) |
+                 exact (proj2 (row_positive E u v)) | exact (proj2 (shared_positive E))].
+    (* An out-of-line string must also hold its terminator. *)
+    all: cbn [demand_of] in Ok; destruct (text_limit G <? Z.of_nat k); [discriminate|].
+    2: match goal with H : orb _ _ = false |- _ => apply Bool.orb_false_iff in H as [H _] end.
+    all: match goal with H : (?len <=? inline_text _) = false |- _ =>
+      change ((len <=? inline_text G) = false) in H; rewrite H in Ok end.
+    2: cbn [orb] in Ok; destruct (Z.leb_spec (Z.of_nat k) (text_room G n m)) as [Room|];
+      [unfold text_room in Room; cbn [bytes characters]; lia|].
+    all: destruct (Z.ltb_spec difference_max (bytes (characters (capacity_for G n (text_limit G) (Z.of_nat k)))))
+      as [|Bound]; [discriminate Ok|]; cbn [bytes characters] in Bound |- *; unfold capacity_for in Bound; lia.
+Qed.
+Local Close Scope Z_scope.
+
+Definition unavoidable E F fs ex :=
+  exists op part pre d tail,
+    In (RequestAt op part (pre ++ d :: tail)) fs /\ serve F op part pre = None /\
+    serve F op (final_ask F op part pre) [d] = Some ex /\
+    forall other n j, serve (replying E other) n j [d] <> None.
+
+Definition at_minimum E s less p n :=
+  forall answers j k picks, j <= k -> k < n ->
+    let F := least E answers in pair_result F s less p j k picks (unavoidable E F).
+
+Theorem minimum_comparisons : forall E s less p n,
+  compared E s less p n -> at_minimum E s less p n.
+Proof.
+  intros E s less p n All answers j k picks Le Lt.
+  destruct (All (fun m => exact_growth (answers m)) j k picks Le Lt) as (fs & o & Run & Good).
+  exists fs,o. split; [exact Run|]. destruct o as [t r|t ex| |]; try exact Good.
+  destruct Good as [(op & part & ds & Event & Failed) _].
+  destruct (first_refusal _ _ _ _ _ Failed) as (pre & d & tail & -> & Paid & Bad).
+  exists op,part,pre,d,tail. exact (conj Event (conj Paid (conj Bad (minimum_failure E answers _ _ _ _ Bad)))).
 Qed.
 
 Section Merge.
@@ -132,6 +198,7 @@ Definition sorted_inputs := forall es less a b out k, reached es (L.merge less a
     (forall replies, let F := replying E replies in
       range_ok captured F y less p (length xs) /\ range_ok captured F y less q (length ys)) /\
     compared E y less p (length xs) /\ compared E y less q (length ys) /\
+    at_minimum E y less p (length xs) /\ at_minimum E y less q (length ys) /\
     let rest := L.sequel (L.merged (S (length xs + length ys)) less p q 0 0 xs ys)
       (fun r => L.sequel (L.push_all o r) (fun _ => L.done (RVal VUnit))) k in
     let events := es ++ [access; access; access; access; access] in
@@ -158,7 +225,9 @@ Proof.
   exists p,q,o. do 6 eexists. do 3 (split; [reflexivity|]).
   split; [exact X|]. split; [exact Y|]. split; [exact Z|].
   split; [intro answers; exact (conj (Left answers) (Right answers))|].
-  split; [exact (all_pairs _ _ _ _ _ Left)|]. split; [exact (all_pairs _ _ _ _ _ Right)|].
+  pose proof (all_pairs _ _ _ _ _ Left) as Xs. pose proof (all_pairs _ _ _ _ _ Right) as Ys.
+  split; [exact Xs|]. split; [exact Ys|].
+  split; [exact (minimum_comparisons _ _ _ _ _ Xs)|]. split; [exact (minimum_comparisons _ _ _ _ _ Ys)|].
   repeat rewrite <- app_assoc in Run. cbn [app] in Run.
   exact (conj Run (proj2 (execute prior) _ _ _ _ _ _ Begin Run)).
 Qed.

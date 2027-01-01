@@ -1,2 +1,3 @@
 From CppL Require NativeUnrIntegratedMerge.
+Print Assumptions NativeUnrIntegratedMerge.minimum_comparisons.
 Print Assumptions NativeUnrIntegratedMerge.ranges.
