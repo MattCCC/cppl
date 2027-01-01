@@ -139,6 +139,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cache_used
   NativeUnrCheckDelivery.comparison_used
+  NativeUnrCheckDelivery.live_request
+  NativeUnrCheckDelivery.check_operand
+  NativeUnrCheckDelivery.accepted_without_table
+  NativeUnrCheckDelivery.no_remaining_charge
   NativeUnrCheckDelivery.literal_before_charge
   NativeUnrCheckDelivery.activity_before
   NativeUnrCheckDelivery.cleanup_before_system
