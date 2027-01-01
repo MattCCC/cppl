@@ -92,6 +92,12 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.birth_before_load
   NativeUnrCheckDelivery.classify_charge
   NativeUnrCheckDelivery.continue_normal
+  NativeUnrCheckDelivery.after_quiet
+  NativeUnrCheckDelivery.through_payment
+  NativeUnrCheckDelivery.copy_key_payment
+  NativeUnrCheckDelivery.diagnostic_payment
+  NativeUnrCheckDelivery.prepare_response
+  NativeUnrCheckDelivery.position_after_normal
   NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system
