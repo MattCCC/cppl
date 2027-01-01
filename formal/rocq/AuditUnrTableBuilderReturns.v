@@ -251,6 +251,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.literal_on_stack
   NativeUnrTableBuilderReturns.untouched_field
   NativeUnrTableBuilderReturns.literal_guard
+  NativeUnrTableBuilderReturns.empty_carried
+  NativeUnrTableBuilderReturns.empty_boolean_box
   NativeUnrTableBuilderReturns.returned_boolean_box
   NativeUnrTableBuilderReturns.boolean_payload
   NativeUnrTableBuilderReturns.coefficient_rejected
@@ -272,6 +274,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.remaining_calls
   NativeUnrTableBuilderReturns.fact_operand_in_run
   NativeUnrTableBuilderReturns.continue_boolean
+  NativeUnrTableBuilderReturns.next_operand_in_run
+  NativeUnrTableBuilderReturns.cached_facts
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
   NativeUnrTableBuilderReturns.table_from_checked_inputs
