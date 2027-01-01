@@ -80,6 +80,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.false_fee
   NativeUnrCheckDelivery.initial_turn
   NativeUnrCheckDelivery.false_answer
+  NativeUnrCheckDelivery.normal_before_charge
+  NativeUnrCheckDelivery.measured_selection
   NativeUnrCheckDelivery.start_translation
   NativeUnrCheckDelivery.open_translation
   NativeUnrCheckDelivery.birth_before_load
