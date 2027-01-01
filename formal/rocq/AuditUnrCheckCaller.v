@@ -33,4 +33,7 @@ Print Assumptions NativeUnrCheckCaller.before_entry
   NativeUnrCheckCaller.outside_span
   NativeUnrCheckCaller.checker_places
   NativeUnrCheckCaller.system_places
-  NativeUnrCheckCaller.entered_call.
+  NativeUnrCheckCaller.entered_call
+  NativeUnrCheckCaller.move_in_modes
+  NativeUnrCheckCaller.prefix_in_modes
+  NativeUnrCheckCaller.first_translation.

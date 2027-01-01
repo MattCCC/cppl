@@ -268,4 +268,9 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.system_values
   NativeUnrDefinitionLoads.certificate_field
   NativeUnrDefinitionLoads.checked_system
-  NativeUnrDefinitionLoads.checker_values.
+  NativeUnrDefinitionLoads.checker_values
+  NativeUnrDefinitionLoads.at_declaration_cut
+  NativeUnrDefinitionLoads.system_values_for
+  NativeUnrDefinitionLoads.stops_at_system
+  NativeUnrDefinitionLoads.start_at
+  NativeUnrDefinitionLoads.no_rows_at.

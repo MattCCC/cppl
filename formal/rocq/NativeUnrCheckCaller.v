@@ -16,7 +16,6 @@ Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
-Local Abbreviation kept w i := (retained w true i (captured_lambda w i)).
 Local Abbreviation enter := (NativeUnrHost.entered NativeKernelSourceDispatch.captured).
 Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
 Module B := NativeUnrBufferEndpoint.
@@ -32,17 +31,37 @@ Definition arithmetic (d : drawing) :=
   | _ => False
   end.
 
+Local Abbreviation reached i init pi :=
+  (reaches drawing reply event count (stepping i) pi (begun i init)).
+Local Abbreviation via i pi := (course drawing reply event count (stepping i) pi).
+From CppL Require NativeUnrTablePicks NativeUnrTableReceivers NativeUnrTableRouting NativeUnrTableEndpoint NativeUnrTablePosted NativeUnrTableLoan.
+Module Route := NativeUnrTableRouting.
+Module A := NativeUnrTableEndpoint.
+Module P := NativeUnrTablePosted.
+Local Abbreviation at_host i tau own h cmd K :=
+  ((allocator (environment i),(tau,PRunning cmd K own h)) : B.point).
+Local Abbreviation runs := (walk Route.point event Route.stepP).
+Local Abbreviation place_at R site p := ((R,(A.outside false site p,0)) : Route.point).
+
+Local Abbreviation kept w i := (retained w true i (captured_lambda w i)).
+
+Local Abbreviation on_client y p :=
+  (exists site, snd (A.active (fst (snd y))) = NativeUnrTablePicks.AtClient site p).
+
+Section Watch.
+Variable initial_only : bool.
+Local Abbreviation held_at w i := (retained_at initial_only w true i (captured_lambda_at initial_only w i)).
 Lemma before_entry : forall w i j args, away w true j -> Forall (local_rv i) args ->
-  scoped w true i (captured_lambda w i)
+  scoped initial_only w true i (captured_lambda_at initial_only w i)
     (NativeUnrHost.entered NativeKernelSourceDispatch.captured j args) \/ (w = true /\ boundary j).
 Proof.
   intros * Called Inputs. destruct (Called eq_refl) as [Off Allowed].
   rewrite NativeUnrCalls.same_entered. unfold NativeUnrRun.kernel_enter,T.function_body,T.function_program.
   destruct (NativeUnrMarks.mark_at _ _) as [mk|] eqn:Is.
-  - left. exact (buffer_member w true i _ _ _ Inputs Return (fun _ H => H)).
+  - left. exact (buffer_member initial_only w true i _ _ _ Inputs Return (fun _ H => H)).
   - rewrite Off. specialize (Allowed eq_refl).
     left. destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
-    exact (function_at w true i _ _ _ (caller_types _ _ _ Allowed Found) Inputs Return (fun _ H => H)).
+    exact (function_at initial_only w true i _ _ _ (caller_types initial_only _ _ _ Allowed Found) Inputs Return (fun _ H => H)).
 Qed.
 
 Lemma outside_helpers : forall j,
@@ -56,18 +75,16 @@ Proof.
 Qed.
 
 Lemma call_arguments : forall i j args k K s,
-  kept true i (Running (Invoke j args k) K s) -> boundary j ->
+  held_at true i (Running (Invoke j args k) K s) -> boundary j ->
   system_arguments (checked true true i) j args \/ checker_arguments (checked true true i) j args.
 Proof.
-  intros * [[_ [[Allowed|[_ Ready]] _]] _] [Mark Name];[|exact Ready].
+  intros * [[_ [[Allowed|[_ Ready]] _]] _] [Mark Name].
+  2: { destruct Ready as [Sys|[_ Check]]; [now left|now right]. }
   pose proof (proj2 (Allowed eq_refl) Mark) as Check.
   pose proof (eq_trans (eq_sym (proj2 (outside_helpers _ Name))) Check) as Bad.
   discriminate Bad.
 Qed.
 
-Local Abbreviation reached i init pi :=
-  (reaches drawing reply event count (stepping i) pi (begun i init)).
-Local Abbreviation via i pi := (course drawing reply event count (stepping i) pi).
 (* The same check may instead stop at the public depth guard. Its
    verified dispatcher excludes both of these calls on that prefix. *)
 Definition positioned j args :=
@@ -80,7 +97,7 @@ Definition positioned j args :=
 Lemma reached_call : forall i init pi tau j args k K s,
   owed i -> checking i ->
   reached i init pi (tau,Running (Invoke j args k) K s) ->
-  kept true i (Running (Invoke j args k) K s) -> boundary j -> positioned j args.
+  held_at true i (Running (Invoke j args k) K s) -> boundary j -> positioned j args.
 Proof.
   intros * Ow Check Past Good At.
   pose proof (call_arguments _ _ _ _ _ _ Good At) as Args.
@@ -174,16 +191,16 @@ Qed.
 Definition resuming i x :=
   match x with
   | Running c (Caller k::K) s =>
-      converting_body i c /\ resident true true i (captured_lambda true i) K s /\
-      (forall r, local_rv i r -> span_value r -> scoped true true i (captured_lambda true i) (k r))
+      converting_body i c /\ resident initial_only true true i (captured_lambda_at initial_only true i) K s /\
+      (forall r, local_rv i r -> span_value r -> scoped initial_only true true i (captured_lambda_at initial_only true i) (k r))
   | _ => False
   end.
-Local Abbreviation pending_reference i := (relayed true true i (captured_lambda true i)).
-Definition stable i x := kept true i x \/ resuming i x \/ pending_reference i x.
+Local Abbreviation pending_reference i := (relayed initial_only true true i (captured_lambda_at initial_only true i)).
+Definition stable i x := held_at true i x \/ resuming i x \/ pending_reference i x.
 
 Lemma forwarded_star : forall w i p k, visible i p ->
-  (forall q, visible i q -> scoped w true i (captured_lambda w i) (k (RLoc q))) ->
-  forward w true i (captured_lambda w i) k (enter 15 [RLoc p]).
+  (forall q, visible i q -> scoped initial_only w true i (captured_lambda_at initial_only w i) (k (RLoc q))) ->
+  forward initial_only w true i (captured_lambda_at initial_only w i) k (enter 15 [RLoc p]).
 Proof.
   intros * Vis Reply.
   let f := eval vm_compute in (kernel_function 15) in
@@ -203,7 +220,7 @@ Qed.
 
 Lemma from_call : forall i j args k K s,
   stable i (Running (Invoke j args k) K s) -> j <> 18%positive ->
-  kept true i (Running (Invoke j args k) K s).
+  held_at true i (Running (Invoke j args k) K s).
 Proof.
   intros * [Main|[Other|[_ Relay]]] Not;[exact Main| |].
   - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Other)).
@@ -222,7 +239,7 @@ Qed.
 
 Lemma boundary_call : forall i j args k K s,
   stable i (Running (Invoke j args k) K s) -> boundary j ->
-  kept true i (Running (Invoke j args k) K s).
+  held_at true i (Running (Invoke j args k) K s).
 Proof.
   intros * Main At. exact (from_call _ _ _ _ _ _ Main (outside_reference _ At)).
 Qed.
@@ -242,7 +259,7 @@ Proof.
     destruct reference_dispatch as [_ [Mark [Off [_ Ordinary]]]].
     destruct (before_entry true i 18 args (fun _ => conj Off (fun _ => Ordinary)) Args) as [Body|[_ At]].
     2: exact (False_rect _ (outside_reference _ At eq_refl)).
-    left. exact (conj Body (conj Bound (conj Heap (Forward _ _ _ _ _ _ _ On Ret Stack)))).
+    left. exact (conj Body (conj Bound (conj Heap (Forward initial_only _ _ _ _ _ _ _ On Ret Stack)))).
   - destruct r;try contradiction. injection Step as _ <-. left. exact (conj (proj2 Reply) Res).
   - injection Step as _ <-. left. exact I.
 Qed.
@@ -271,37 +288,44 @@ Proof.
 Qed.
 
 Lemma advances : forall w i E pick x e y,
-  kept w i x -> NativeUnrMachine.step E (NativeUnrHost.entered NativeKernelSourceDispatch.captured)
+  held_at w i x -> NativeUnrMachine.step E (NativeUnrHost.entered NativeKernelSourceDispatch.captured)
     (NativeUnrHost.opened NativeKernelSourceDispatch.captured) pick x = Some (e,y) ->
-  (kept w i y \/ relayed w true i (captured_lambda w i) y) \/ match x with Running (Invoke j _ _) _ _ => w = true /\ (boundary j \/ resuming i y) | _ => False end.
+  (held_at w i y \/ relayed initial_only w true i (captured_lambda_at initial_only w i) y) \/ match x with Running (Invoke j _ _) _ _ => w = true /\ (boundary j \/ resuming i y) | _ => False end.
 Proof.
   intros * Prev Step.
-  assert (Next : enters w true i (captured_lambda w i) x -> kept w i y \/ relayed w true i (captured_lambda w i) y)
-    by (intros Entry;exact (preserved_or_forwarded w true _ _ _ _ _ _ _ Prev Entry Step)).
+  assert (Next : enters initial_only w true i (captured_lambda_at initial_only w i) x -> held_at w i y \/ relayed initial_only w true i (captured_lambda_at initial_only w i) y)
+    by (intros Entry;exact (preserved_or_forwarded initial_only w true _ _ _ _ _ _ _ Prev Entry Step)).
   destruct x as [c K s| |];[|left;exact (Next I)|left;exact (Next I)].
   destruct c;try (left;exact (Next I)).
-  - destruct (proj1 (proj2 (proj1 Prev))) as [Called|[On [[Eq _]|[Eq _]]]].
-    + destruct (before_entry w i _ _ Called (proj1 (proj1 Prev))) as [Safe|At].
+  - destruct (proj1 (proj2 (proj1 Prev))) as [Called|[On [[Eq _]|[_ [Eq _]]]]].
+    + assert (Distinct : i0 = NativeUnrTableBuildSystemCall.system_variant -> initial_only = false).
+      { intros ->. pose proof (proj2 (Called eq_refl) eq_refl) as Impossible.
+        change (ordinary w 465%positive = true) in Impossible.
+        destruct (outside_helpers 465%positive (or_introl eq_refl)) as [Off Disabled].
+        assert (Outside : forall b, ordinary b 465%positive = false)
+          by (intros [];[exact Disabled|exact Off]).
+        discriminate (eq_trans (eq_sym (Outside w)) Impossible). }
+      destruct (before_entry w i _ _ Called (proj1 (proj1 Prev))) as [Safe|At].
       * destruct (converting w true i i0 args) eqn:Test;
-          [|exact (or_introl (Next (conj Test Safe)))].
+          [|exact (or_introl (Next (conj Test (conj Distinct Safe))))].
         destruct (conversion_shape _ _ _ _ Test) as [-> [[-> | ->] [p ->]]].
         2: { injection Step as _ <-. left;right.
           destruct Prev as [[Values [_ Continue]] Res].
           split;[exact (proj1 (andb_prop _ _ (proj1 (andb_prop _ _ Test))))|].
           split;[|exact Res]. apply forwarded_star;[exact (proj1 (proj1 (Forall_cons_iff _ _ _) Values))|].
-          intros q Q. exact (Continue (RLoc q) Q (fun _ => ex_intro _ q eq_refl)). }
+          intros q Q. exact (Continue (RLoc q) Q (conj (fun _ => ex_intro _ q eq_refl) Distinct)). }
         injection Step as _ <-. right. split;[reflexivity|right].
         destruct Prev as [[Values [_ Continue]] Res].
         split;[apply conversion_entry;exact (proj1 (proj1 (Forall_cons_iff _ _ _) Values))|].
-        split;[exact Res|intros r R Span;exact (Continue r R (fun _ => Span))].
+        split;[exact Res|intros r R Span;exact (Continue r R (conj (fun _ => Span) Distinct))].
       * right. exact (conj (proj1 At) (or_introl (proj2 At))).
     + right. rewrite Eq. exact (conj On (or_introl (conj eq_refl (or_introl eq_refl)))).
     + right. rewrite Eq. exact (conj On (or_introl (conj eq_refl (or_intror eq_refl)))).
-  - left. exact (Next (applied w true i _ _ (proj1 (proj1 Prev)) (proj1 (proj2 (proj1 Prev))))).
+  - left. exact (Next (applied initial_only w true i _ _ (proj1 (proj1 Prev)) (proj1 (proj2 (proj1 Prev))))).
 Qed.
 
 Lemma closed_course : forall i pi d fs z, via i pi d fs z ->
-  kept false i (snd d) -> kept false i (snd z).
+  held_at false i (snd d) -> held_at false i (snd z).
 Proof.
   intros * Run. induction Run as [x|x e y trace u Step _ IH]; [exact (fun H => H)|].
   intros Prev. apply IH. unfold on,stepping,pace in Step.
@@ -316,25 +340,29 @@ Qed.
 (* Run the member with an empty outer stack. Its own caller can be
    restored with the actual continuation and any enclosing frames. *)
 Lemma handoff : forall i m o,
-  kept true i (B.call_site m) ->
+  held_at true i (B.call_site m) ->
   (exists mk, NativeUnrMarks.mark_at marks (p_index m) = Some mk) ->
   comes_back i (Frame.answers i m) (p_index m) (p_args m) (src (p_held m) (p_store m)) o ->
   match o with
-  | Returned t r => kept true i (Running (p_next m r) (p_frames m) t)
-  | Raised t e => kept true i (Unwound e (p_frames m) t)
+  | Returned t r => held_at true i (Running (p_next m r) (p_frames m) t)
+  | Raised t e => held_at true i (Unwound e (p_frames m) t)
   | _ => True
   end.
 Proof.
   intros i [j args k K own h] o [[Inputs [_ Next]] [Bound [Heap Frames]]] [mk Mark] Back.
-  assert (Ready : kept false i (Running (enter j args) [Caller Return] (src own h))).
+  assert (Ready : held_at false i (Running (enter j args) [Caller Return] (src own h))).
   { split.
-    - rewrite (entered_member _ _ _ Mark). exact (buffer_member false true i _ _ _ Inputs Return (fun _ H => H)).
+    - rewrite (entered_member _ _ _ Mark). exact (buffer_member initial_only false true i _ _ _ Inputs Return (fun _ H => H)).
     - split;[exact Bound|]. split;[exact Heap|]. constructor;[intros r Good;exact Good|constructor]. }
   specialize (Back (fun _ => 0) Return []).
   destruct o as [t r|t ex| |];try exact I.
   - destruct Back as (es & [Run _] & _).
     destruct (closed_course i _ _ _ _ Run Ready) as [Ok [Time [Memory _]]].
     refine (conj (Next _ Ok _) (conj Time (conj Memory Frames))).
+    split.
+    2: { intro Eq. change (j = NativeUnrTableBuildSystemCall.system_variant) in Eq.
+         change (NativeUnrMarks.mark_at marks j = Some mk) in Mark. rewrite Eq in Mark.
+         change (None = Some mk) in Mark. discriminate Mark. }
     intro Test. change (converting true true i j args = true) in Test.
     destruct (conversion_shape _ _ _ _ Test) as [_ [[-> | ->] [p ->]]].
     2: { change (NativeUnrMarks.mark_at marks 15 = Some mk) in Mark.
@@ -347,7 +375,7 @@ Proof.
 Qed.
 
 Definition suspended i m :=
-  kept true i (B.call_site m) /\
+  held_at true i (B.call_site m) /\
   (exists mk, NativeUnrMarks.mark_at marks (p_index m) = Some mk) /\
   Frame.member_reply i m.
 
@@ -437,7 +465,7 @@ Qed.
 Lemma stable_no_rows : forall i cmd K s init n R, stable i (Running cmd K s) ->
   ~ NativeUnrTableSorted.requests_rows i init n R cmd s.
 Proof.
-  intros * [Main|[Temp|[_ Relay]]] Demand;[exact (no_rows _ _ _ _ _ _ _ Main Demand)| |].
+  intros * [Main|[Temp|[_ Relay]]] Demand;[exact (no_rows_at initial_only _ _ _ _ _ _ _ Main Demand)| |].
   2: { destruct K as [|[] K];try contradiction. destruct Relay as [Code _].
     destruct cmd;try contradiction. destruct Code as [-> _]. destruct Demand as [Here _].
     unfold NativeUnrTablePickedHost.table_member in Here.
@@ -458,17 +486,8 @@ Proof.
     now rewrite (proj1 (proj2 (proj2 reference_dispatch))). }
   destruct (from_call _ _ _ _ _ _ Good Other) as [[_ [Off _]] _].
   unfold NativeUnrTablePickedHost.at_table,NativeUnrTablePickedHost.calls_table,
-    NativeUnrTablePickedHost.table_member. cbn [snd]. now rewrite (untabled_call _ _ _ _ _ Off eq_refl).
+    NativeUnrTablePickedHost.table_member. cbn [snd]. now rewrite (untabled_call _ _ _ _ _ _ Off eq_refl).
 Qed.
-
-From CppL Require NativeUnrTablePicks NativeUnrTableReceivers NativeUnrTableRouting NativeUnrTableEndpoint NativeUnrTablePosted NativeUnrTableLoan.
-Module Route := NativeUnrTableRouting.
-Module A := NativeUnrTableEndpoint.
-Module P := NativeUnrTablePosted.
-Local Abbreviation at_host i tau own h cmd K :=
-  ((allocator (environment i),(tau,PRunning cmd K own h)) : B.point).
-Local Abbreviation runs := (walk Route.point event Route.stepP).
-Local Abbreviation place_at R site p := ((R,(A.outside false site p,0)) : Route.point).
 
 Lemma next_client : forall R site p e t w,
   NativeUnrTablePickedHost.at_table p = false -> Route.stepP (place_at R site p) = Some (e,(t,w)) ->
@@ -507,9 +526,6 @@ Proof.
     destruct (NativeUnrMarks.mark_at _ i0) as [mk|] eqn:Is;[now exists mk|discriminate].
 Qed.
 
-Local Abbreviation on_client y p :=
-  (exists site, snd (A.active (fst (snd y))) = NativeUnrTablePicks.AtClient site p).
-
 Lemma client_move : forall x p e y, on_client x p ->
   NativeUnrTablePickedHost.at_table p = false ->
   Route.stepP x = Some (e,y) ->
@@ -528,29 +544,65 @@ Proof.
   exists s. change (snd (A.active (fst w)) = NativeUnrTablePicks.AtClient s q). now rewrite Out.
 Qed.
 
-Lemma public_prefix : forall i init, ready i ->
+End Watch.
+
+(* Track the ordinary continuation and, until the first translation,
+   also the same prefix with the declaration cut enabled. *)
+Definition in_modes first i p :=
+  protected false i p /\ (first = true -> protected true i p).
+
+Lemma move_in_modes : forall first i init pi p d e q,
+  ready i -> reached i init pi d -> B.observes i p d -> in_modes first i p ->
+  B.stepP p = Some (e,q) -> in_modes first i q \/ crossing p.
+Proof.
+  intros * Ready Past View [Ord Initial] Move.
+  destruct (protects false _ _ _ _ _ _ _ Ready Past View Ord Move) as [Safe|Hit];[|now right].
+  destruct first.
+  - destruct (protects true _ _ _ _ _ _ _ Ready Past View (Initial eq_refl) Move) as [Again|Hit];
+      [left; now split|now right].
+  - left. split;[exact Safe|discriminate].
+Qed.
+
+Lemma prefix_in_modes : forall first i init, ready i ->
   forall es x p z, runs x es z -> on_client x p ->
-  forall pi d, reached i init pi d -> B.observes i p d -> protected i p ->
-  (exists q, on_client z q /\ protected i q) \/
+  forall pi d, reached i init pi d -> B.observes i p d -> in_modes first i p ->
+  (exists q, on_client z q /\ in_modes first i q) \/
   exists pre e post y q theta r,
     es = pre ++ e :: post /\ runs x pre y /\ runs y (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step p pre q /\
-    on_client y q /\ reached i init theta r /\ B.observes i q r /\ protected i q /\ crossing q.
+    on_client y q /\ reached i init theta r /\ B.observes i q r /\ in_modes first i q /\ crossing q.
 Proof.
-  intros i init Ready es. induction es as [|e es IH];intros x p z Run Here pi d Past View Good.
+  intros first i init Ready es. induction es as [|e es IH];intros x p z Run Here pi d Past View Good.
   - inversion Run;subst. left. now exists p.
   - inversion Run as [|start ev y fs finish One Tail];subst.
-    destruct (client_move _ _ _ _ Here (unmarked _ _ Good) One) as (q & At & Move).
-    destruct (protects _ _ _ _ _ _ _ Ready Past View Good Move) as [Safe|Reached].
+    destruct (client_move _ _ _ _ Here (unmarked false _ _ (proj1 Good)) One) as (q & At & Move).
+    destruct (move_in_modes first _ _ _ _ _ _ _ Ready Past View Good Move) as [Safe|Reached].
     + destruct (moved _ _ _ _ _ _ _ Ready Past View Move) as (rho & y' & Seen & Next).
       destruct (IH _ _ _ Tail At _ _ Seen Next Safe) as [Done|(pre & j & post & U & u & theta & r & -> & Head & Rest & Walk & After)];
         [now left|right].
       exists (e::pre),j,post,U,u,theta,r.
       split;[reflexivity|]. split;[econstructor;eassumption|]. split;[exact Rest|].
       split;[|exact After]. econstructor;[|exact Walk].
-      unfold NativeUnrTablePickedHost.non_table_step. now rewrite (unmarked _ _ Good).
+      unfold NativeUnrTablePickedHost.non_table_step. now rewrite (unmarked false _ _ (proj1 Good)).
     + right. exists [],e,es,x,p,pi,d. split;[reflexivity|]. split;[constructor|].
       split;[exact Run|]. split;[constructor|]. exact (conj Here (conj Past (conj View (conj Good Reached)))).
+Qed.
+
+Lemma public_prefix : forall i init, ready i ->
+  forall es x p z, runs x es z -> on_client x p ->
+  forall pi d, reached i init pi d -> B.observes i p d -> protected false i p ->
+  (exists q, on_client z q /\ protected false i q) \/
+  exists pre e post y q theta r,
+    es = pre ++ e :: post /\ runs x pre y /\ runs y (e :: post) z /\
+    walk B.point event NativeUnrTablePickedHost.non_table_step p pre q /\
+    on_client y q /\ reached i init theta r /\ B.observes i q r /\ protected false i q /\ crossing q.
+Proof.
+  intros * Ready. intros * Run Here. intros * Past View Good.
+  assert (SafeModes : in_modes false i p) by (split;[exact Good|intro Impossible;discriminate Impossible]).
+  destruct (prefix_in_modes false i init Ready es x p z Run Here pi d Past View SafeModes)
+    as [(q & At & Ok & _)|(pre & e & post & y & q & theta & r & Cut & Start & Rest & Walk & At & Reached & Seen & [Safe _] & Hit)].
+  - left. now exists q.
+  - right. exists pre,e,post,y,q,theta,r. exact (conj Cut (conj Start (conj Rest (conj Walk (conj At (conj Reached (conj Seen (conj Safe Hit)))))))).
 Qed.
 
 Lemma fresh_walk : forall p es q, walk B.point event NativeUnrTablePickedHost.non_table_step p es q ->
@@ -563,6 +615,49 @@ Proof.
     destruct (NativeUnrTablePickedHost.at_table p) eqn:Off;[discriminate|].
     destruct (next_client R site p _ _ _ Off Step) as (u & -> & Move).
     rewrite One in Move. injection Move as <-. exact (IH _ _ _ Tail).
+Qed.
+
+(* This prefix uses the very same table store, allocator, operand
+   choices and continuation as the request. The suffix is nonempty,
+   even when the request is a copy triggered by a load. *)
+Definition first_system i init es z :=
+  exists R site pre e post theta picks j args k K own h,
+    let p := at_host i picks own h (Invoke j args k) K in
+    let x := place_at R site p in
+    let d := (picks,Running (Invoke j args k) K (src own h)) in
+    es = pre ++ e :: post /\ runs (Route.initial i init) pre x /\ runs x (e :: post) z /\
+    walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) pre p /\
+    reached i init theta d /\ B.observes i p d /\ kept true i (snd d) /\ boundary j /\
+    j = NativeUnrTableBuildSystemCall.system_variant.
+
+Theorem first_translation : forall i init, ready i -> owed i -> fit (environment i) -> checking i ->
+  forall es R b site u tau cmd K own h,
+    let p := at_host i tau own h cmd K in
+    let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+    runs (Route.initial i init) es z ->
+    NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) cmd (src own h) ->
+    first_system i init es z.
+Proof.
+  intros * Ready Ow Fit Check. intros * Run Demand.
+  assert (Safe : in_modes true i (B.initial i init)).
+  { destruct (check_inputs i Check Ow) as [Bound Inputs].
+    split;[|intros _];cbn [protected B.initial snd]; rewrite bare_view;left;now apply launch. }
+  unfold Route.initial,Route.launch in Run.
+  destruct (prefix_in_modes true i init Ready es _ (B.initial i init) z Run (ex_intro _ _ eq_refl)
+    (reply_at (allocator (environment i))) (begun i init) (Reached _ _ _ _ _ _ _) (B.first i init Ow Fit) Safe)
+    as [(q & [st Eq] & End)|(T & e & post & U & [E [picks [c J held mem| | |]]] & theta & d & Split & Start & Rest & Path & _ & Past & View & Good & Hit)];
+    try contradiction.
+  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows false _ _ _ _ _ _ _ (proj1 End) Demand)).
+  - destruct c; try contradiction.
+    pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
+    pose proof (NativeUnrTableReceivers.running_source i picks held mem _ J d View) as Now. subst d.
+    destruct (fresh_walk _ _ _ Path _ _ U Start) as (T0 & ->).
+    pose proof (boundary_call false _ _ _ _ _ _ (proj1 Good) Hit) as Seen.
+    pose proof (boundary_call true _ _ _ _ _ _ (proj2 Good eq_refl) Hit) as Strict.
+    do 13 eexists. refine (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj Seen (conj Hit _)))))))).
+    destruct Strict as [[_ [[Allowed|[_ [[Eq _]|[Impossible _]]]] _]] _];[|exact Eq|discriminate Impossible].
+    destruct Hit as [Mark Name]. pose proof (proj2 (Allowed eq_refl) Mark) as CheckEntry.
+    discriminate (eq_trans (eq_sym (proj2 (outside_helpers _ Name))) CheckEntry).
 Qed.
 
 (* This prefix uses the very same table store, allocator, operand
@@ -586,21 +681,11 @@ Theorem check_caller : forall i init, ready i -> owed i -> fit (environment i) -
     launched_arithmetic i init es z.
 Proof.
   intros * Ready Ow Fit Check. intros * Run Demand.
-  assert (Safe : protected i (B.initial i init)).
-  { destruct (check_inputs i Check Ow) as [Bound Inputs].
-    cbn [protected B.initial snd]. rewrite bare_view. left.
-    exact (launch true i _ Bound Inputs). }
-  unfold Route.initial,Route.launch in Run.
-  destruct (public_prefix i init Ready es _ (B.initial i init) z Run (ex_intro _ _ eq_refl)
-    (reply_at (allocator (environment i))) (begun i init) (Reached _ _ _ _ _ _ _) (B.first i init Ow Fit) Safe)
-    as [(q & [st Eq] & End)|(T & e & post & U & [E [picks [c J held mem| | |]]] & theta & d & Split & Start & Rest & Path & _ & Past & View & Good & Hit)];
-    try contradiction.
-  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows _ _ _ _ _ _ _ End Demand)).
-  - destruct c; try contradiction.
-    pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
-    pose proof (NativeUnrTableReceivers.running_source i picks held mem _ J d View) as Now. subst d.
-    destruct (fresh_walk _ _ _ Path _ _ U Start) as (T0 & ->).
-    do 13 eexists. exact (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj (boundary_call _ _ _ _ _ _ Good Hit) Hit))))))).
+  destruct (first_translation i init Ready Ow Fit Check es R b site u tau cmd K own h Run Demand)
+    as (r & st & pre & e & post & theta & picks & j & args & k & J & held & mem &
+      Cut & Start & Rest & Walk & Past & View & Seen & Hit & _).
+  exists r,st,pre,e,post,theta,picks,j,args,k,J,held,mem.
+  exact (conj Cut (conj Start (conj Rest (conj Walk (conj Past (conj View (conj Seen Hit))))))).
 Qed.
 
 (* Validate each binding on the actual source path before reasoning about
@@ -730,7 +815,7 @@ Theorem entered_call : forall i init pi picks held mem j args k K,
   kept true i (snd d) -> boundary j -> bound_call (memory (src held mem)) j args.
 Proof.
   intros * Ow Check Past (_ & _ & _ & _ & g & Run & _) Safe Hit.
-  pose proof (reached_call _ _ _ _ _ _ _ _ _ Ow Check Past Safe Hit) as Args.
+  pose proof (reached_call false _ _ _ _ _ _ _ _ _ Ow Check Past Safe Hit) as Args.
   assert (Seen : Fuel.visited i (Running (Invoke j args k) K (src held mem))) by (exists g,picks; exact Run).
   destruct Args as [[-> (pc & rows & first & facts & goal & pl & locals & offset & binders & ->)]|
                     [-> (q & arg & pl & ->)]].

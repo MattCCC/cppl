@@ -10,4 +10,9 @@ Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.checked_value
   NativeUnrCheckResume.emitted_value
   NativeUnrCheckResume.advance_from_inputs
-  NativeUnrCheckResume.request_from_inputs.
+  NativeUnrCheckResume.request_from_inputs
+  NativeUnrCheckResume.after_reply_with_suffix
+  NativeUnrCheckResume.upcoming_before
+  NativeUnrCheckResume.translation_before
+  NativeUnrCheckResume.advanced_with_translation
+  NativeUnrCheckResume.request_from_activations.
