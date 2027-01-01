@@ -5404,6 +5404,108 @@ Proof.
   exact (NativeCxxLogic.fetch_root _ _ _ _ Top Small).
 Qed.
 
+From CppL Require NativeUnrTablePathEqualityText NativeUnrTablePathBeforeText
+  NativeUnrTableSubtractText NativeUnrTableSubtractResult NativeUnrTablePathEqualityCall.
+
+Local Abbreviation subtraction_return := NativeUnrTableSubtractText.range_ret.
+Local Abbreviation subtotal := NativeUnrTableSubtractResult.working.
+Local Abbreviation comparison_return := NativeUnrTablePathBeforeText.before_after.
+Local Abbreviation first_comparison := NativeUnrTablePathEqualityText.first_reply.
+Local Abbreviation refuse_copy := NativeUnrTableSubtractText.copy_refusal.
+Local Abbreviation copy_clock := NativeUnrTableSubtractText.copied_clock.
+
+Definition comparison_reached i init es z choices own a n K R c ix v ds limits G r U operand :=
+  equality_reached i init es z choices own a n K R c ix v ds limits G r U operand /\
+  exists R' clock call pre rs y,
+    let M := completed R' ix c v in let lhs := [(ix,1%Z)] in
+    let p := at_cell (S c) in let q := payload c in
+    let ret := comparison_return a p q clock in
+    let F := NativeUnrTableSubtractText.result_stack clock (first_comparison a p q) (Caller call :: K) in
+    let copy := copy_clock (S clock) lhs 0 in let L := NativeUnrTableScaleText.factor_memory clock 0 M in
+    let next := subtraction_return copy p q in
+    let cmd := scan_begin (NativeUnrTableSubtractText.terms_member q) (List.length (enc_terms rs))
+      (NativeUnrTableSubtractText.sub_body copy p q) next in
+    NativeKernelLinearMembers.moved a R R' /\
+    NativeKernelLinear.builder_at M a ds limits G r U /\
+    NativeUnrTablePathConvertTarget.equal_resume n call /\
+    result_at pre i init es z choices own
+      (fun _ => NativeUnrTablePathConvertTarget.equal_cmd a c call) K (State M clock) (Normal (RVal VUnit)) /\
+    v = enc_expression rs y /\ expr_same rs y operand /\ rows_fit rs /\ fits_wide y /\
+    refuse_copy (actual i) (S clock) lhs 0 = None /\
+    read_result pre i init es z choices own (fun _ => cmd)
+      (Automatic copy :: Caller ret :: F)
+      (State (subtotal copy L 0 lhs 0) (S copy)) (Normal (RVal VUnit)).
+
+Lemma compare_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest choices own a n K R c ix v ds limits G r U operand,
+  calling (snd z) = Some dest ->
+  NativeUnrTablePathConvertEqual.operand_is v operand ->
+  equality_reached i init es z choices own a n K R c ix v ds limits G r U operand ->
+  comparison_reached i init es z choices own a n K R c ix v ds limits G r U operand.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End (rs & y & Value & Same & Rows & Wide) Reached.
+  split;[exact Reached|].
+  destruct Reached as (R' & clock & call & pre & Move & Model & Back & At & _).
+  exists R',clock,call,pre,rs,y. split;[exact Move|]. split;[exact Model|].
+  split;[exact Back|]. split;[exact At|]. split;[exact Value|]. split;[exact Same|].
+  split;[exact Rows|]. split;[exact Wide|].
+  set (M := completed R' ix c v) in *.
+  set (lhs := [(ix,1%Z)]) in *.
+  set (p := at_cell (S c)) in *. set (q := payload c) in *.
+  set (ret := comparison_return a p q clock).
+  set (first := first_comparison a p q).
+  set (F := NativeUnrTableSubtractText.result_stack clock first (Caller call :: K)).
+  set (L := NativeUnrTableScaleText.factor_memory clock 0 M).
+  set (copy := copy_clock (S clock) lhs 0) in *.
+  assert (Left : fetch M p = Some (enc_expression lhs 0))
+    by exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+  assert (Right : fetch M q = Some (enc_expression rs y)).
+  { unfold M,NativeUnrTablePathConvertEqual.completed_heap.
+    rewrite NativeCxxLogic.fetch_there by (change (c <> S c);lia).
+    rewrite <- Value. exact (NativeCxxLogic.fetch_here_at _ _ _ [PSome] _). }
+  destruct (NativeUnrTablePathEqualityCall.builder_arranged _ _ _ _ _ _ _ Model) as (g & H & cs & Get).
+  pose proof (NativeUnrTablePathEqualityText.equality_enter (actual i) M clock a p q lhs rs 0 y call K g H cs
+    Get Left Right) as Equal.
+  pose proof (NativeUnrTablePathBeforeText.before_start (actual i) M clock a p q lhs rs 0 y
+    (RVal (VInt (KI 32) 0)) (KI 32) 0 first (Caller call::K) Left Right eq_refl
+    ltac:(unfold fits_wide;lia)) as Before.
+  assert (Older : S c < clock).
+  { destruct At as (entry & suffix & site & h & _ & _ & _ & _ & Seen).
+    exact (NativeCxxLogic.fetch_root _ _ _ _ Left (running_below _ _ _ _ _ _ _ _ Seen)). }
+  assert (ReadP : fetch L p = Some (enc_expression lhs 0)).
+  { unfold L,NativeUnrTableScaleText.factor_memory. now rewrite NativeCxxLogic.fetch_there by (change (S c <> clock);lia). }
+  assert (ReadQ : fetch L q = Some (enc_expression rs y)).
+  { unfold L,NativeUnrTableScaleText.factor_memory. now rewrite NativeCxxLogic.fetch_there by (change (c <> clock);lia). }
+  pose proof (NativeUnrTableSubtractText.begin_subtract (actual i) L (S clock) p q lhs rs 0 y ret F ReadP ReadQ) as Start.
+  pose proof (passage_join _ _ _ _ _ _ (passage_join _ _ _ _ _ _ Equal Before) Start) as Path.
+  destruct (refuse_copy (actual i) (S clock) lhs 0) as [e|] eqn:Decision in Path |- *.
+  - assert (Bad : NativeCxxLogic.only_allocation e).
+    { unfold NativeUnrTableSubtractText.copy_refusal in Decision.
+      destruct (owns_storage (enc_expression lhs 0));[exact (serve_kind _ _ _ _ _ Decision)|discriminate]. }
+    exfalso. refine (no_thrown_result i init es z Ready Ow Fit Earlier choices own ret (Caller ret::F)
+        (State L copy) e _ End Bad _).
+    exact (read_forget _ _ _ _ _ _ _ _ _ _ _
+      (advance_result_at pre i init es z choices own _ K M clock _ ret (Caller ret::F)
+        (State L copy) (Thrown e) _ _ End At Path)).
+  - split;[reflexivity|].
+    assert (New : copy > c).
+    { unfold copy,NativeUnrTableSubtractText.copied_clock. destruct (owns_storage (enc_expression lhs 0));lia. }
+    assert (Args : fetch (subtotal copy L 0 lhs 0) q = Some (enc_expression rs y)).
+    { unfold NativeUnrTableSubtractResult.working. now rewrite NativeCxxLogic.fetch_there by (change (c <> copy);lia). }
+    pose proof (NativeCxxLogic.fetch_member _ _ F_terms _ (map_value T_terms (enc_terms rs)) Args eq_refl) as Terms.
+    refine (advance_result_at pre _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      (NativeUnrTableSubtractText.copy_questions (S clock) lhs 0) _ End At _).
+    rewrite <- (List.app_nil_r (NativeUnrTableSubtractText.copy_questions (S clock) lhs 0)).
+    refine (passage_join (actual i) (NativeUnrTableSubtractText.copy_questions (S clock) lhs 0) _ _ [] _ Path _).
+    destruct NativeUnrTableRegistrationConstrain.range_marks as (_ & _ & Begin & Past & Star & Next).
+    assert (Mark : NativeUnrMarks.table_here NativeUnrRun.kernel_marks division_scope
+      NativeUnrTableSubtractText.terms_expr = true) by (vm_compute;reflexivity).
+    unfold NativeUnrTableSubtractText.terms_range,NativeUnrSource.range_from.
+    rewrite Mark,Begin,Past,Star,Next. cbn [sequel load].
+    eapply pass_load;[exact Terms|reflexivity|reflexivity|apply resting].
+Qed.
+
 Lemma lift_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -5421,7 +5523,7 @@ Lemma lift_in_run : forall i init es z a,
     (fun _ => NativeUnrTablePathConvertLift.keep_bounds pair a n p f c fw fs) K
     (State N clock) (Normal (RVal VUnit)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  (List.length pre < List.length es /\ equality_reached i init es z choices own a n K R c ix v ds limits G r
+  (List.length pre < List.length es /\ comparison_reached i init es z choices own a n K R c ix v ds limits G r
      (Linear.with_range U ix (Semantics.min_int fw fs,Semantics.max_int fw fs)) operand).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Size Width Model Operand Clear Empty Index Reached.
@@ -5433,6 +5535,7 @@ Proof.
       ltac:(unfold narrow;lia) ltac:(unfold narrow;lia) Reached)
       as (afterRange & heapRange & timeRange & rangeAnswer & RangeMove & _ & RangeBuilt & RangeReply).
     right. split;[exact Short|].
+    refine (compare_in_run i init es z Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Operand _).
     exact (advance_equal i init es z _ choices own a n p f K R c ix v ds limits G r _ operand
       afterRange heapRange timeRange rangeAnswer End Low Size Operand RangeMove RangeBuilt RangeReply).
   - assert (Same : pre = es).
@@ -5467,7 +5570,7 @@ Definition conversion_after i init es z own a n p f rest stack ix w s fw fs ds l
       NativeUnrTablePathConvertEqual.operand_is v operand /\
       let K := NativeUnrTablePathConverted.operand_stack f c stack in
       let T := inserted (S c) ix L in
-      let same := equality_reached i init es z choices own a n K R c ix v ds limits G r in
+      let same := comparison_reached i init es z choices own a n K R c ix v ds limits G r in
       let lifted := Linear.with_range U ix (Semantics.min_int fw fs,Semantics.max_int fw fs) in
       (w = 0 -> same (match fw with 0 => U | S _ => lifted end) operand) /\
       (w <> 0 -> exists body tail pre,
@@ -5619,7 +5722,7 @@ Proof.
       pose proof (other_fields _ _ _ _ Flow a F_ranges_ ltac:(discriminate)
         (ranges_unwritten _ _ _ _ _ Clear Writes)) as FirstRange.
       set (lifted := Linear.with_range U ix (Semantics.min_int fw fs,Semantics.max_int fw fs)).
-      set (same := equality_reached i init es z choices own a n J' R c ix v ds limits G r).
+      set (same := comparison_reached i init es z choices own a n J' R c ix v ds limits G r).
       enough (NextAt : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
         ((w = 0 -> fw <> 0 -> List.length prefix < List.length es) /\
          (w = 0 -> same (match fw with 0 => U | S _ => lifted end) exprOp) /\
@@ -5636,6 +5739,7 @@ Proof.
       destruct w as [|w].
       - destruct fw as [|fw].
         + right. split;[intros _ Bad;contradiction|]. split;[intros _|intros Bad;contradiction].
+          refine (compare_in_run i init es z Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End OperandFits _).
           exact (advance_equal i init es z _ choices own a n p f J' R c ix v ds limits G r U exprOp
             prefix (memory T) (next T) (RVal VUnit) End OlderBuilder Size OperandFits
             (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ BuilderHere) BuilderHere Reached).
