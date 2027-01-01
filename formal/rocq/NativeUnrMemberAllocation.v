@@ -327,3 +327,133 @@ Proof.
       exfalso. eapply (NativeUnrComparatorArguments.impossible _ _ _ _ _ _ _ _ Release _ _ _); [|exact End].
       cbn [tstep tperform]. now rewrite Drop.
 Qed.
+
+From CppL Require Import NativeObligations KernelEntry NativeKernelSourceDispatch.
+From CppL Require NativeUnrPublishedHeap NativeUnrInputBoxes NativeUnrIntegratedContinuation
+  NativeUnrTableLogic NativeUnrTableStorage NativeKernelCallerLifetime NativeUnrClosed
+  NativeUnrHistory NativeUnrFreshHost NativeUnrEveryPlatform NativeUnrIntegrated
+  NativeUnrReturnMoves NativeUnrPublicationReturn.
+Module Heap := NativeUnrPublishedHeap.
+Module Continuation := NativeUnrIntegratedContinuation.
+Module F := NativeUnrFreshHost.
+Module Arena := NativeUnrTableStorage.
+
+(* Every final store is bounded. An assignment of a moved argument and
+   the Context replacement both preserve the names of caller cells. *)
+Local Lemma parameter_low : forall n M r N,
+  NativeCxxLogic.below n M ->
+  (match r with RMove l => assign false M l VMoved = Some N | _ => N = M end) ->
+  NativeCxxLogic.below n N.
+Proof.
+  intros * Low Move. destruct r; first [rewrite Move; exact Low|eapply below_assign; eassumption].
+Qed.
+
+Local Lemma client_low : forall i es t r, represented i -> post i es (Heap.observed t r) ->
+  NativeCxxLogic.below (next t) (memory t).
+Proof.
+  intros [c im|x|c im|x] es t r Rep [_ Facts].
+  - apply NativeKernelCallerLifetime.stacked_below.
+    destruct r; exact (proj1 (proj2 (proj1 (proj2 (proj2 (proj2 Facts)))))).
+  - destruct r as [v|ex].
+    + destruct Facts as [Time (M & Move & Done)].
+      pose proof (parameter_low _ _ (definition_argument x) M (proj1 Rep) Move) as Given.
+      refine (below_later _ _ _ _ Time).
+      destruct Done as [(d & token & g & y & j & z & _ & _ & _ & _ & _ & -> & _)|
+        (e & _ & -> & _)]; [now apply below_update|exact Given].
+    + destruct Facts as (_ & _ & Time & Move & _).
+      exact (below_later _ _ _ (parameter_low _ _ (definition_argument x) _ (proj1 Rep) Move) Time).
+  - apply NativeKernelCallerLifetime.stacked_below.
+    destruct r; exact (proj1 (proj2 (proj1 (proj2 (proj2 Facts))))).
+  - destruct Facts as [Return Time].
+    destruct r; eapply below_later; [|exact Time| |exact Time];
+      eapply (parameter_low _ _ (open_definition_argument x) _ (proj1 (proj1 Rep)));
+      first [exact (proj1 (proj2 Return))|exact (proj1 (proj2 (proj2 Return)))].
+Qed.
+
+Local Abbreviation actual_history :=
+  (made_here point stepP exitP initial observes clock policy below reflects fit).
+Local Lemma keep_history : forall f s i es r q o t v,
+  start sorted_table source_octets f s -> observe_arguments sorted_table s = Some i ->
+  NativeUnrTarget.path sorted_table s es (Within point (r,q)) ->
+  observe_exit sorted_table (Within point (r,q)) = Some o ->
+  NativeUnrHistory.final_store o = Some t -> Continuation.retained i t = Some v ->
+  actual_history v.
+Proof.
+  intros * St Args Path Exit Store Get.
+  pose proof (proj1 (same_table_paths f s St _ _) Path) as Run.
+  destruct (NativeUnrIntegrated.matching_walk point stepP exitP initial observes clock policy
+    below reflects fit _ _ _ _ St Run)
+    as (j & sigma & pi & rest & -> & _ & _ & Owed & Fit & Made & Match & W).
+  change (Some (NativeUnrEveryPlatform.answered j pi) = Some i) in Args. injection Args as <-.
+  destruct j as [c im|x|c im|x].
+  - injection Get as <-. exact Made.
+  - exact (Extended point stepP exitP initial observes clock policy below reflects fit x
+      sigma pi rest _ o t v Made Owed Fit Match W Exit Store Get).
+  - injection Get as <-. exact Made.
+  - exact (Declined point stepP exitP initial observes clock policy below reflects fit x
+      sigma pi rest _ o t v Made Owed Fit Match W Exit Store Get).
+Qed.
+
+(* Subsequent invocations can use this actual Context, including after
+   a refusal or a throw, with any caller's reservation and choices. *)
+Definition reusable v :=
+  actual_history v /\
+  forall prior j sigma, context_given j = v -> owed j ->
+    let H := F.fresh_host prior in let a := NativeUnrClosed.before_call j sigma in
+    start H source_octets (symbol j) a /\ completes H j a.
+Local Lemma reuse : forall v, actual_history v -> reusable v.
+Proof.
+  intros v Past. split; [exact Past|].
+  intros prior j sigma Same Owed H a.
+  assert (Made : made captured (context_given j)).
+  { rewrite Same. exact (NativeUnrIntegrated.matching_history point stepP exitP initial
+      observes clock policy below reflects fit
+      (fun i y d o View => P.exits i (snd y) d o (proj1 View)) _ Past). }
+  pose proof (NativeUnrClosed.may_begin j sigma Owed Made) as St.
+  assert (Pub : symbol j = entry_point \/ symbol j = define_point)
+    by (destruct j; first [left; reflexivity|right; reflexivity]).
+  destruct (proj2 (proj1 (F.fresh_refined prior) _ Pub) _ St) as (k & Read & _ & _ & Done).
+  change (Some j = Some k) in Read. injection Read as <-. exact (conj St Done).
+Qed.
+
+(* The entire returned arena, including unrelated table slots, is
+   shared by Context operations, input Box access and publication. *)
+Theorem caller : forall f s es rho q o,
+  start sorted_table source_octets f s ->
+  NativeUnrTarget.path sorted_table s es (Within point (rho,q)) ->
+  observe_exit sorted_table (Within point (rho,q)) = Some o ->
+  exists i t r v, observe_arguments sorted_table s = Some i /\
+    o = Heap.observed t r /\ post i es o /\
+    Continuation.retained i t = Some v /\ reusable v /\
+    (match r with NativeUnrTableLogic.Normal _ => True
+     | NativeUnrTableLogic.Thrown ex => X.refused_at (environment i) (environment i) es ex end) /\
+    forall a, let R := fst rho in
+      let h := HStore t a (Arena.space R) (Arena.calls R) (Arena.claims R) in
+      numbered h /\ Heap.retained_on i t h /\ NativeUnrInputBoxes.inputs i h /\
+      forall c im result value, i = Check c im -> r = NativeUnrTableLogic.Normal result ->
+        verdict_of result = Publishes value -> Heap.published_on c t result value h.
+Proof.
+  intros * St Path Exit.
+  destruct (entry_at_exit _ _ _ _ _ _ St Path Exit) as
+    ((i & Read & _ & Rep & _ & Done) & _ & _ & Names & _).
+  pose proof (proj2 (Done _ _ Path)) as Out. rewrite Exit in Out. destruct Out as [_ Post].
+  destruct (Continuation.stored _ _ _ Post) as (t & v & Store & Get).
+  pose proof (keep_history _ _ _ _ _ _ _ _ _ St Read Path Exit Store Get) as Hist.
+  assert (Kind : exists r, o = Heap.observed t r).
+  { destruct o as [state val|state ex| |]; try discriminate Store; injection Store as <-;
+      [exists (NativeUnrTableLogic.Normal val)|exists (NativeUnrTableLogic.Thrown ex)]; reflexivity. }
+  destruct Kind as (r & ->).
+  exists i,t,r,v. split; [exact Read|]. split; [reflexivity|]. split; [exact Post|].
+  split; [exact Get|]. split; [exact (reuse _ Hist)|]. split.
+  - destruct r; [exact I|exact (X.physical_failure _ _ _ _ eq_refl (proj1 Post))].
+  - intros a R h. split; [exact (Names t a)|]. split.
+    + exact (Heap.retained_context _ _ _ _ h Post (Names t a) (client_low _ _ _ _ Rep Post)).
+    + split.
+      * apply NativeUnrInputBoxes.from_image; [exact (Names t a)|exact Rep|].
+        destruct i,r; try exact I; exact (proj1 (proj2 (proj2 Post))).
+      * intros c im result value -> -> Verdict.
+        destruct (proj2 (proj2 Post)) as (_ & _ & _ & _ & Accepted).
+        pose proof (NativeUnrReturnMoves.publication_return _ _ _ (Accepted value Verdict)) as Move.
+        exact (Heap.publication_at _ _ _ _ _ _ h Rep Post Verdict
+          (NativeUnrPublicationReturn.return_then_recover _ _ _ t Move) (Names t a) eq_refl).
+Qed.

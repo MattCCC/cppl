@@ -51,4 +51,9 @@ Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrMemberAllocation.member_step
   NativeUnrMemberAllocation.release_to
   NativeUnrMemberAllocation.service
-  NativeUnrMemberAllocation.allocation.
+  NativeUnrMemberAllocation.allocation
+  NativeUnrMemberAllocation.parameter_low
+  NativeUnrMemberAllocation.client_low
+  NativeUnrMemberAllocation.keep_history
+  NativeUnrMemberAllocation.reuse
+  NativeUnrMemberAllocation.caller.

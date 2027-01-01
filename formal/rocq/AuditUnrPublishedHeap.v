@@ -44,6 +44,7 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrPublishedHeap.caller_exit
   NativeUnrPublishedHeap.returned_blocks
   NativeUnrPublishedHeap.checked_blocks
+  NativeUnrPublishedHeap.publication_at
   NativeUnrPublishedHeap.publication_heap
   NativeUnrPublishedHeap.different_roots
   NativeUnrPublishedHeap.use_context

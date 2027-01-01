@@ -589,6 +589,31 @@ Definition published_on c t result v h :=
         NativeUnrInputBoxes.comparison c h n p d /\
         NativeUnrPublicationReturn.forwarded (machine c) h n P p r d).
 
+(* The frame and the table return through different arenas. Only the
+   actual numbered blocks at this exit and the same public caller matter. *)
+Lemma publication_at : forall c im es t result v h,
+  represented (Check c im) -> post (Check c im) es (Returned t result) ->
+  verdict_of result = Publishes v -> NativeUnrPublicationReturn.returned_publication c result v t ->
+  numbered h -> t = client h -> published_on c t result v h.
+Proof.
+  intros c im es t result v h Represented Post Verdict Publish Names State.
+  destruct (proj2 (proj2 Post)) as (Image & _ & _ & _ & Accepted).
+  destruct h as [t0 a D op j]. cbn [client] in State. subst t.
+  destruct (Publish a D op j Names) as (P & n & z & p & Same & Claim & More & Nz & Built & After).
+  exists P,n,z,p. split; [exact Same|]. split; [exact Claim|]. split; [exact More|].
+  split; [exact Nz|]. split; [exact Built|].
+  intros w init k K. eapply NativeUnrTableLogic.reach_mono; [exact (After k K)|].
+  intros ns y (-> & d & -> & Age & Nd & Received).
+  split; [reflexivity|]. exists d. split; [reflexivity|]. split; [exact Age|].
+  split; [exact Nd|]. split.
+  - intros x Lt. rewrite (proj1 (proj2 Age)). exact (NativeUnrSpecialCopy.enlarged_keeps _ _ _ _ More Lt).
+  - split; [exact (NativeUnrBoxProjection.after_conversion _ _ _ _ _ _ _ _ Built (proj1 (proj2 Age)))|].
+    split; [|exact Received].
+    eapply NativeUnrInputBoxes.checked_goal;
+      [exact Represented|rewrite (proj1 Age); exact Image|exact (Accepted v Verdict)|
+       exact Claim|exact Built|exact (proj1 (proj2 Age))].
+Qed.
+
 Theorem publication_heap : forall prior c im s es u t result v,
   let G := integrated prior in
   start G source_octets entry_point s ->
@@ -607,25 +632,11 @@ Proof.
   destruct (original prior _ _ Start) as (i & Read & _ & Represented & _).
   change (observe_arguments (integrated prior) s = Some (Check c im)) in Args.
   rewrite Args in Read. injection Read as <-.
-  destruct (proj2 (proj2 Post)) as (Image & _ & _ & _ & Accepted).
   destruct (checked_blocks prior c im s es u t result Start Args Run Exit)
     as (fs & E & sigma & own & h & Eq & Before & Names & State).
   split; [exact Post|]. exists fs,E,sigma,own,h. split; [exact Eq|]. split; [exact Before|].
   split; [exact Names|]. split; [exact State|].
-  destruct h as [t0 a D op j]. cbn [client] in State. subst t.
-  destruct (Publish a D op j Names) as (P & n & z & p & Same & Claim & More & Nz & Built & After).
-  exists P,n,z,p. split; [exact Same|]. split; [exact Claim|]. split; [exact More|].
-  split; [exact Nz|]. split; [exact Built|].
-  intros w init k K. eapply NativeUnrTableLogic.reach_mono; [exact (After k K)|].
-  intros ns y (-> & d & -> & Age & Nd & Received).
-  split; [reflexivity|]. exists d. split; [reflexivity|]. split; [exact Age|].
-  split; [exact Nd|]. split.
-  - intros x Lt. rewrite (proj1 (proj2 Age)). exact (NativeUnrSpecialCopy.enlarged_keeps _ _ _ _ More Lt).
-  - split; [exact (NativeUnrBoxProjection.after_conversion _ _ _ _ _ _ _ _ Built (proj1 (proj2 Age)))|].
-    split; [|exact Received].
-    eapply NativeUnrInputBoxes.checked_goal;
-      [exact Represented|rewrite (proj1 Age); exact Image|exact (Accepted v Verdict)|
-       exact Claim|exact Built|exact (proj1 (proj2 Age))].
+  exact (publication_at c im es t result v h Represented Post Verdict Publish Names State).
 Qed.
 
 Import NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
