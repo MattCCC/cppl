@@ -630,10 +630,19 @@ Definition probe_at cmd M d :=
   | _ => False
   end.
 
-Definition probe_frame_for (keep : nat -> NativeCxxLogic.heap -> links -> list place -> Prop)
+Definition system_owner i first own a ret K M :=
+  exists sigma h pc rows goal pl locals k J handler,
+    let start := system_call pc rows goal pl locals k in let n := next (src own h) in
+    first = at_host i sigma own h start J /\ n < a /\
+    system_reply ret /\ (forall e, NativeCxxLogic.only_allocation e -> handler e = None) /\
+    K = system_stack handler n k J /\ M = system_cells (memory (src own h)) n rows locals.
+
+Definition probe_frame_for (caller : nat -> (control -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop)
+    (keep : nat -> NativeCxxLogic.heap -> links -> list place -> Prop)
     i St cmd F L d :=
   (exists a key resume w sign x ret K M cl,
     cmd = NativeUnrTableCache.cache_find a key resume /\ d = S key /\
+    caller a ret K M /\
     NativeKernelLinearValues.key_fits (w,sign,x) /\ fetch L (at_cell key) = Some (enc_typed w sign x) /\
     prepared_lookup a key L resume w sign x (actual i) F ret (Automatic a::K) ((a,cl)::M)
       (Nat.pred fuel_bound) St) \/
@@ -642,7 +651,7 @@ Definition probe_frame_for (keep : nat -> NativeCxxLogic.heap -> links -> list p
     cmd = Invoke 133 [RLoc p] cont /\ d = S (S start) /\
     F = scale_stack start (impossible_result a tick) (impossible_frames tick resume frames) /\
     L = NativeUnrTableFinishText.building start 1 (factor_memory (S tick) 1 (impossible_heap N tick)) 0 [] 0 /\
-    a < tick /\
+    a < tick /\ caller a ret K M /\
     NativeKernelLinear.builder_at N a ds limits G fuel_bound St /\
     NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St /\
     constraint_resume (actual i) a resume frames N ret (Automatic a::K) ((a,cl)::M) env places /\
@@ -651,32 +660,33 @@ Definition probe_frame_for (keep : nat -> NativeCxxLogic.heap -> links -> list p
       exists done, cont value = Invoke 134 [RLoc p] done /\
         done value = NativeUnrTableFinishText.finish_ret start (at_cell tick) CNext.
 
-Definition probe_frame i St cmd F L d :=
-  exists bound, probe_frame_for (fun a M => remaining_facts a M bound) i St cmd F L d.
+Definition probe_frame i first own St cmd F L d :=
+  exists bound, probe_frame_for (system_owner i first own) (fun a M => remaining_facts a M bound) i St cmd F L d.
 
 Definition observed_frame i first own St :=
   exists events tau out cmd K M d,
     let site := at_host i tau own out cmd K in
     host_walk first events site /\ at_table site = true /\
-    Client.client_at i site (tau,Running cmd K (State M d)) /\ probe_frame i St cmd K M d.
+    Client.client_at i site (tau,Running cmd K (State M d)) /\ probe_frame i first own St cmd K M d.
 
-Definition first_member i first own n St keep :=
+Definition first_member i first own n St caller keep :=
   exists events tau out cmd K M d,
     let site := at_host i tau own out cmd K in
     host_walk first events site /\ at_table site = true /\
     Client.client_at i site (tau,Running cmd K (State M d)) /\ probe_at cmd M d /\
-    ~ past_cell (S n) (State M d) /\ probe_frame_for keep i St cmd K M d.
+    ~ past_cell (S n) (State M d) /\ probe_frame_for caller keep i St cmd K M d.
 
 Lemma operation_member : forall i first own a ret K M St
+  (caller : nat -> (control -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop)
   (P : nat -> NativeCxxLogic.heap -> links -> list place -> Prop) n,
   first_operation_for i first own a ret K M St (P a M) ->
-  In (S n) (map fst M) -> first_member i first own n St P.
+  In (S n) (map fst M) -> caller a ret K M -> first_member i first own n St caller P.
 Proof.
   intros * [(events & picks & out & L & key & x & w & sign & frames & resume &
     Walk & Seen & Probe & Valid & Key & cl & term & ty & level & f & ds & limits & G &
     Cont & Model & Value & TypeRead & Away & Back & Context)|
     (events & picks & out & L & tick & frames & resume & Walk & Seen & ds & limits & G & cl &
-     Built & Base & _ & _ & env & places & (Equal & Back & Forward) & Remaining)] Present.
+     Built & Base & _ & _ & env & places & (Equal & Back & Forward) & Remaining)] Present Caller.
   - eexists events,picks,out,_,frames,L,(S key).
     split;[exact Walk|]. split;[reflexivity|]. split;[exact Seen|].
     split.
@@ -687,7 +697,7 @@ Proof.
       exact (conj eq_refl (conj eq_refl (conj eq_refl (conj Early (conj Valid (conj Key Cont)))))). }
     split.
     2: { left. exists a,key,resume,w,sign,x,ret,K,M,cl.
-         split;[reflexivity|]. split;[reflexivity|]. split;[exact Valid|]. split;[exact Key|].
+         split;[reflexivity|]. split;[reflexivity|]. split;[exact Caller|]. split;[exact Valid|]. split;[exact Key|].
          exists term,ty,level,f,ds,limits,G.
          exact (conj Cont (conj Model (conj Value (conj TypeRead (conj Away (conj Back Context)))))). }
     destruct (Back (S key) (Thrown AllocationFailure) eq_refl) as (price & clock & answer & _ & _ & Exit).
@@ -714,7 +724,8 @@ Proof.
          do 4 (split;[reflexivity|]).
          destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Built) as (fields & Obj).
          pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ Seen)) as Early.
-         exact (conj Early (conj Built (conj Base (conj (conj Equal (conj Back Forward)) (conj Remaining Query))))). }
+         exact (conj Early (conj Caller (conj Built (conj Base (conj (conj Equal (conj Back Forward))
+           (conj Remaining Query)))))). }
     intros [_ Gone]. apply (still_present _ _ _ _ _ _ _ _ (S n) (Back (S (S n)) AllocationFailure)
       (or_intror Present)).
     split;[exact (Nat.lt_succ_diag_r _)|]. intro Held. apply Gone. do 4 right. exact Held.
@@ -1034,8 +1045,13 @@ Proof.
     split;[exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ First Body)|].
     split;[exact Tail|]. assert (Time : n < tick) by (unfold a in Late;lia).
     destruct result;exact (conj There (conj Image (conj Time Good))).
-  - destruct (operation_member _ _ _ _ _ _ _ _ (fun b V => remaining_facts b V (List.length places)) n
-      (operation_entry _ _ _ _ _ _ _ _ _ Next) (or_introl eq_refl))
+  - assert (Caller : system_owner i first held a ret F N).
+    { exists sigma,mem,pc,rows,goal,pl,locals,k,K,handler.
+      refine (conj eq_refl (conj _ (conj ReturnTo (conj Handles (conj Frames eq_refl))))).
+      change (n < a). unfold a. lia. }
+    destruct (operation_member _ _ _ _ _ _ _ _ (system_owner i first held)
+      (fun b V => remaining_facts b V (List.length places)) n
+      (operation_entry _ _ _ _ _ _ _ _ _ Next) (or_introl eq_refl) Caller)
       as (events & picks & finish & call & frames & L & tick & More & Table & ClientAt & Probe & Live & SavedFrame).
     pose proof (walks_together _ _ _ Initial _ _ More) as Full.
     destruct (Cut ((fs ++ route) ++ events) picks held finish (Running call frames (State L tick))

@@ -909,16 +909,18 @@ Proof.
         Get Demand Ask (ex_intro _ site eq_refl) _ _).
       { intros pc0 goal0 pl0 rows locals handler ret builder cl answer tick rho0 saved
           events mid tail leave frames L final Args ReturnTo Handles Only Late Split Body Remaining
-          Arrived Walk AtEnd.
+          Arrived AtEnd.
         injection Args as <- <- <- <- <-.
         set (caller := NativeUnrTableBuildSystemCall.system_call pc
           (VSpan sp (List.length before) (List.length Fs)) goal pl (VSpan a n (List.length G)) k).
         assert (Client : B.client_at i (at_host i picks held mem caller J)
           (picks,Running caller J (src held mem))).
         { destruct Seen as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
-        destruct (NativeUnrTableBuildSystemExit.client_response_course i init path picks held mem k J M
-          (NativeCxxValue.next (src held mem)) system _ events rho0 saved leave frames L tick answer
-          Ready Ow Fit Past Client Walk AtEnd) as (plan & pre & Path).
+        assert (Len : List.length prefix + List.length events <= List.length es).
+        { rewrite Cut,Split,!length_app. lia. }
+        destruct (NativeUnrCheckDelivery.routed_system_exit i init _ Ready Earlier
+          prefix previous flag s picks held mem caller J path events mid rho0 saved ret frames L tick answer
+          Len Start Past Seen Body Arrived AtEnd) as (plan & pre & Path).
         pose proof (NativeUnrTableBuildSystemExit.scoped_system i picks held mem k J M
           (NativeCxxValue.next (src held mem)) pc pl goal ds limits G Fs P a n sp before rest v t
           builder ret handler plan pre rho0 cl tick answer Ow Client Context Limits Locals Origin
@@ -977,7 +979,7 @@ Definition started_value i init es z owner a term ty n f key K M d w sign v :=
     (fst poly = [] -> NativeUnrTableOwnership.detached (fst r) = NativeKernelOrderedTable.Leaf).
 
 Definition received_value i init es z first x post owner :=
-  NativeUnrCheckDelivery.scan_result i first x post z owner \/
+  NativeUnrCheckDelivery.pending_scan i x post z owner \/
   exists a term ty n f key K M d w sign v ds limits G ret J N cl,
     a < S key /\ S key < d /\ NativeKernelLinearValues.key_fits (w,sign,v) /\
     NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) Linear.empty /\
@@ -986,6 +988,9 @@ Definition received_value i init es z first x post owner :=
     NativeUnrTableBuildBoundary.return_lookup (actual i) n K M
       (fun v => Leave (ret (CReturn v))) (Automatic a::J) ((a,cl)::N)
       NativeUnrTableBuildBoundary.rejected_system /\
+    NativeUnrCheckSystem.system_owner i first owner a ret J N /\
+    (forall prefix y tail client fresh, post = prefix ++ tail -> runs x prefix y ->
+      NativeUnrCheckDelivery.open_builder i y tail z client owner ret (Automatic a::J) ((a,fresh)::N) a) /\
     ((exists pre mid tail rho out value,
       es = pre ++ tail /\ runs (Route.initial i init) pre mid /\ runs mid tail z /\
       NativeUnrCheckDelivery.polynomial_exit i mid tail z rho owner out a term ty n f key K M d value) \/
@@ -999,24 +1004,33 @@ Definition settled_activity i init es z :=
 Lemma receive_at_load : forall i init es z,
   ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
   NativeUnrTableOrigin.receivers_before i init (List.length es) ->
-  forall current, NativeUnrTableRequests.at_client z current -> at_table current = false ->
+  NativeUnrCheckDelivery.charge_exits i init es z ->
   NativeUnrCheckDelivery.read_activity i init es z -> settled_activity i init es z.
 Proof.
-  intros * Ready Ow Fit Earlier Prior current Final Off
+  intros * Ready Ow Fit Earlier Prior (_ & tau0 & own0 & h0 & q0 & f0 & K0 & raw0 & l0 & x0 & fees & next &
+    Final & Get & Hit & Ask & _)
     (start & x & post & sigma & owner & mem & j & args & k & J0 & Cut & Before & After & On & Class &
       Paid & Probe & Result).
+  set (current := at_host i tau0 own0 h0 (Load q0 f0) K0).
+  fold current in Final.
   exists start,x,post,sigma,owner,mem,j,args,k,J0.
   refine (conj Cut (conj Before (conj After (conj On (conj Class (conj Paid (conj Probe
     (conj Result _)))))))).
   destruct Result as [Scan|(prefix & entry & suffix & picks & storage & a & term & ty & n & f & key &
     tick & K & M & v & w & sign & ds & limits & G & ret & J & N & cl & Split & First & Rest &
-    Here & Site & Low & Time & Valid & Empty & Key & Builder & Norm & Ty & Away & Frame & Return &
+    Here & Site & Low & Time & Valid & Empty & Key & Builder & Norm & Ty & Away & Frame & Return & Caller &
     lead & y & later & g & pl & held & events & rho & out & d & value & mid & tail &
     Parts & Head & Run & Walk & Call & View & Slice & Sent & Left & At & Path & Seen & Large &
-    Good & Safe & Response)];[now left|right].
+    Good & Safe & Response)].
+  { left. exact (NativeUnrCheckDelivery.continue_scan i tau0 own0 h0 q0 f0 K0 raw0 l0 x0 fees next
+      x post z sigma owner mem j args k J0 Get Hit Ask Final (proj2 (proj1 Class)) Scan). }
+  right.
   exists a,term,ty,n,f,key,K,M,d,w,sign,v,ds,limits,G,ret,J,N,cl.
   refine (conj Low (conj _ (conj Valid (conj Builder (conj Ty (conj Away (conj Frame
     (conj Return _))))))));[lia|].
+  split;[exact Caller|].
+  split;[exact (NativeUnrCheckDelivery.open_on_return i x post z sigma owner mem j args k J0
+    a ret J N Caller (proj2 (proj1 Class)))|].
   set (base := start ++ prefix ++ lead ++ events).
   assert (Divide : es = base ++ tail)
     by (unfold base;rewrite Cut,Split,Parts,Slice;now repeat rewrite <- app_assoc).
@@ -1044,7 +1058,7 @@ Proof.
     { destruct suffix' as [|event more].
       - assert (Eq : node = z) by (inversion Tail;reflexivity).
         rewrite Eq in On'. destruct Final as [site H], On' as [s0 H0].
-        rewrite H in H0. injection H0 as _ ->. discriminate Off.
+        rewrite H in H0. unfold current in H0. discriminate H0.
       - rewrite Full,Cut',!length_app. cbn [List.length]. rewrite length_app. cbn [List.length]. lia. }
     refine (NativeUnrCheckSlots.earlier_save_empty _ _ _ Ready Ow Fit Earlier Prior
       (base ++ gap) r p (S d) t u steps node picks' owner out' _ key _ _ _ clock w sign v
@@ -1125,7 +1139,7 @@ Proof.
                        Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)) as Selected.
                      split.
                      +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
-                     +++ refine (receive_at_load i init es z Ready Ow Fit Earlier Prior p (ex_intro _ site eq_refl) eq_refl _).
+                     +++ refine (receive_at_load i init es z Ready Ow Fit Earlier Prior Exits _).
                          refine (NativeUnrCheckDelivery.read_after_first ctx im tau own h q f K value l term
                            fees next init es z Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) _).
                          exact (NativeUnrCheckDelivery.activity_before ctx im tau own h q f K value l term

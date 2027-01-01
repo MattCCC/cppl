@@ -160,6 +160,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.insert_payment
   NativeUnrCheckDelivery.scan_payment
   NativeUnrCheckDelivery.finish_scan
+  NativeUnrCheckDelivery.routed_system_exit
+  NativeUnrCheckDelivery.open_on_return
+  NativeUnrCheckDelivery.continue_scan
   NativeUnrCheckDelivery.probe_before_load
   NativeUnrCheckDelivery.read_after_first
   NativeUnrCheckDelivery.activity_before

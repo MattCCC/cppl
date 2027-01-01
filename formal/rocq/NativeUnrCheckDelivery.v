@@ -558,8 +558,9 @@ Definition completed_probe_by
 Definition completed_probe :=
   completed_probe_by (fun cmd _ M d => G.probe_at cmd M d).
 
-Definition framed_probe i :=
-  completed_probe_by (fun cmd K M d => G.probe_at cmd M d /\ G.probe_frame i Linear.empty cmd K M d) i.
+Definition framed_probe i first x post z owner :=
+  completed_probe_by (fun cmd K M d => G.probe_at cmd M d /\
+    G.probe_frame i first owner Linear.empty cmd K M d) i first x post z owner.
 
 Lemma frame_of_probe : forall i first x post z owner,
   G.observed_frame i first owner Linear.empty ->
@@ -1334,7 +1335,37 @@ Qed.
 
 From CppL Require NativeUnrTableBuildRequest NativeUnrTableArguments Syntax.
 
-Definition open_system i first x es z owner k K M n args :=
+From CppL Require NativeUnrTableCacheOrigin.
+
+Lemma routed_system_exit : forall i init n, ready i -> earlier i init n ->
+  forall prefix R b s sigma owner h c K pi events mid rho saved ret F L d result,
+  let first := at_host i sigma owner h c K in let start := (sigma,Running c K (src owner h)) in
+  let x := (R,(A.outside b s first,0)) in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  let final := response_point (actual i) rho owner saved leave F result 0 in
+  let answer := (rho,ends leave F (State L d) result) in
+  List.length prefix + List.length events <= n ->
+  runs (initial i init) prefix x -> past_to i init pi start -> B.observes i first start ->
+  runs x events mid -> at_client mid final -> client_at i final answer ->
+  exists policy path, through_call i start policy path answer.
+Proof.
+  intros * Ready Earlier. intros * Len Begin Past Seen Run Here View.
+  destruct (NativeUnrTableCacheOrigin.source_interval i init n Ready Earlier
+    x events mid Run prefix pi start Begin Len Past (P.at_client i b s first 0 start Seen))
+    as (policy & path & node & _ & Route & Observed).
+  destruct (client_state _ _ _ _ (routed_join _ _ _ _ _ Begin Run) _ Here)
+    as (flag & old & digits & Eq).
+  rewrite Eq in Observed. destruct digits as [|m].
+  2: { destruct (proj2 Observed) as (E & picks & held & mem & op & frames & bits & Tick & _).
+       destruct result;discriminate Tick. }
+  assert (Same : node = answer).
+  { unfold answer. refine (G.observed_live i rho owner saved _ node _ _ _);
+      destruct result;[exact I|exact I|exact View|exact View|exact (proj1 Observed)|exact (proj1 Observed)]. }
+  subst node. exists policy,path. apply keep_course;[exact Route|].
+  destruct result;intros [Lost|Lost];discriminate.
+Qed.
+
+Definition open_system i x es z owner k K M n args :=
   forall pc goal pl rows locals handler ret a cell result d rho held events mid tail,
     let leave := fun v => Leave (ret (CReturn v)) in
     let frames := Automatic a :: system_stack handler n k K in
@@ -1344,8 +1375,7 @@ Definition open_system i first x es z owner k K M n args :=
     system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
     (forall e, result = NativeUnrTableLogic.Thrown e -> NativeCxxLogic.only_allocation e) ->
     n < d -> es = events ++ tail -> runs x events mid -> runs mid tail z ->
-    at_client mid final -> host_walk first events final ->
-    client_at i final (rho,ends leave frames (State mem d) result) -> False.
+    at_client mid final -> client_at i final (rho,ends leave frames (State mem d) result) -> False.
 
 Lemma live_request : forall i tau own h q f K v l t fees resume x es z
     sigma owner storage a refute p k J M n env places ret Q ds limits G r St,
@@ -1421,7 +1451,7 @@ Lemma open_translation : forall i tau own h q f K v l t ds resume
   let current := at_host i tau own h (Load q f) K in
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
   f v = Acquire ds resume -> at_client z current ->
-  open_system i first x es z owner call F M n args ->
+  open_system i x es z owner call F M n args ->
   args = [RLoc pc; RVal rows; RLoc target; RLoc pl; RVal locals] ->
   system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
   n < a -> es = head ++ suffix -> runs x head y -> host_walk first head here ->
@@ -1445,9 +1475,7 @@ Proof.
        intros events pt rem sigma saved newer result d leave final GoodResult Low Seq Before After There Steps Done.
        refine (Unfinished pc target pl rows locals handler ret a newer result d sigma saved
          (head ++ gap ++ events) pt rem Args Reply Catch GoodResult ltac:(lia) _
-         (routed_join _ _ _ _ _ Begin (routed_join _ _ _ _ _ Prefix Before)) After There
-         (NativeUnrTableArguments.walks_together _ _ _ Route _ _
-           (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Steps)) Done).
+         (routed_join _ _ _ _ _ Begin (routed_join _ _ _ _ _ Prefix Before)) After There Done).
        rewrite Cut,Split,Seq. now repeat rewrite <- app_assoc. }
   assert (Branch : places = [] <-> refute = true).
   { destruct Which as [(-> & -> & _)|(tail & -> & ->)];split;congruence. }
@@ -1488,7 +1516,7 @@ Definition builder_born i first x es z owner k K M n j args :=
 Lemma birth_before_load : forall i tau own h q f K v l x ds resume first y es z owner k F M n j args,
   let current := at_host i tau own h (Load q f) K in
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
-  f v = Acquire ds resume -> at_client z current -> open_system i first y es z owner k F M n args ->
+  f v = Acquire ds resume -> at_client z current -> open_system i y es z owner k F M n args ->
   G.declared_at i first y es z owner k F M n j args ->
   builder_born i first y es z owner k F M n j args.
 Proof.
@@ -1556,19 +1584,20 @@ Qed.
 Definition classified_at_load i init es z prefix x post sigma held mem j args k K :=
   let first := at_host i sigma held mem (Invoke j args k) K in
   let M := memory (src held mem) in let n := next (src held mem) in
-  classified i init es z prefix x post sigma held mem j args k K /\
+  (classified i init es z prefix x post sigma held mem j args k K /\
+   open_system i x post z held k K M n args) /\
   builder_born i first x post z held k K M n j args.
 
 Lemma classify_charge : forall i init es z prefix x post sigma held mem j args k K
   tau own h q f J v l term ds resume,
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,term) ->
   f v = Acquire ds resume -> at_client z (at_host i tau own h (Load q f) J) ->
-  open_system i (at_host i sigma held mem (Invoke j args k) K) x post z held k K
+  open_system i x post z held k K
     (memory (src held mem)) (next (src held mem)) args ->
   classified i init es z prefix x post sigma held mem j args k K ->
   classified_at_load i init es z prefix x post sigma held mem j args k K.
 Proof.
-  intros * Get Hit Ask End Unfinished Covered. split;[exact Covered|].
+  intros * Get Hit Ask End Unfinished Covered. split;[exact (conj Covered Unfinished)|].
   destruct Covered as [[Quiet [Guard [Early|Decl]]]|[_ [_ [_ Decl]]]].
   - exfalso. exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
   - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Unfinished Decl).
@@ -3717,11 +3746,89 @@ Definition scan_result i first x post z owner :=
     a < n /\ lookup a L = Some (Cell tag (around (with_disjunctions H old) cs)) /\
     Boundary.constraint_resume (actual i) a k K L ret (Automatic a::J) ((a,cl)::M) env places /\
     Boundary.remaining_facts a M bound env places /\
+    G.system_owner i first owner a ret J M /\
+    (exists ds limits G, NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound Linear.empty) /\
     exists prefix y suffix out,
       let after := at_host i tau owner out cmd F in
       post = prefix ++ suffix /\ runs x prefix y /\ runs y suffix z /\ at_client y after /\
       client_at i after (tau,Running cmd F (State N (S (S d)))) /\
       scan_paid i y suffix z tau owner a n ret J M cl env places tag H old cs.
+
+Lemma open_on_return : forall i x post z sigma owner h j args k K a ret J M,
+  let first := at_host i sigma owner h (Invoke j args k) K in
+  G.system_owner i first owner a ret J M ->
+  open_system i x post z owner k K (memory (src owner h)) (next (src owner h)) args ->
+  forall prefix y rest client fresh, post = prefix ++ rest -> runs x prefix y ->
+    open_builder i y rest z client owner ret (Automatic a::J) ((a,fresh)::M) a.
+Proof.
+  intros * (picks & saved & pc & rows & goal & pl & locals & call & F & handler &
+    Source & Early & Reply & Catch & -> & ->) Open prefix y rest pt fresh Cut Start.
+  unfold first,T.system_call in Source. injection Source as -> -> -> -> -> ->.
+  do 3 eexists. split;[reflexivity|]. split;[reflexivity|].
+  intros events mid tail rho out cell result d leave final Only Later Split Run Tail At _ Seen.
+  refine (Open pc goal pl rows locals handler ret a cell result d rho out (prefix ++ events)
+    mid tail eq_refl Reply Catch Only ltac:(lia) _
+    (routed_join _ _ _ _ _ Start Run) Tail At Seen).
+  now rewrite Cut,Split,app_assoc.
+Qed.
+
+From CppL Require NativeUnrTableBuildLimitRun NativeKernelLinearConstraints.
+
+Definition pending_scan i x post z owner :=
+  exists prefix y tail sigma out a ret J M fresh env p rest bound d ds limits G,
+    let K := Automatic a::J in let N := (a,fresh)::M in
+    let cmd := request_done a env (p::rest) (fun u => Leave (ret u)) in
+    let current := at_host i sigma owner out cmd K in
+    post = prefix ++ tail /\ runs x prefix y /\ runs y tail z /\ at_client y current /\
+    client_at i current (sigma,Running cmd K (State N d)) /\
+    NativeKernelLinear.builder_at N a ds limits G fuel_bound
+      (Linear.constrain Linear.empty (Linear.enone 0) 1) /\
+    Boundary.remaining_facts a M bound env (p::rest) /\
+    open_builder i y tail z current owner ret K N a /\ no_unwind_at i y tail z.
+
+Lemma continue_scan : forall i tau own h q read F raw l t fees resume x post z
+    sigma owner storage j args call K,
+  let current := at_host i tau own h (Load q read) F in
+  let first := at_host i sigma owner storage (Invoke j args call) K in
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,t) ->
+  read raw = Acquire fees resume -> at_client z current ->
+  open_system i x post z owner call K (memory (src owner storage)) (next (src owner storage)) args ->
+  scan_result i first x post z owner -> pending_scan i x post z owner.
+Proof.
+  intros * Get Hit Ask End Active
+    (front & prior & before & picks & held & n & cont & a & k & J0 & L & ret & J & M & cl & env &
+      places & bound & tag & H & old & cs & _ & _ & _ & _ & _ & Early & Obj & (Same & _) &
+      Remaining & Caller & (ds & limits & G & Base) & prefix & mid & suffix & saved &
+      Split & Start & Rest & _ & _ & Decision & events & y & tail & out & Cut & Path & Tail & Here &
+      Site & Safe).
+  set (d := S (S (S n))). set (f := S (S (S (S (S d))))).
+  set (fresh := Cell (S tag) (around (with_disjunctions H old) (cs ++ [constraint_value [] 1]))).
+  assert (Changed : update a fresh ((a,cl)::M) = (a,fresh)::M) by (cbn [update];now rewrite Nat.eqb_refl).
+  assert (Model : NativeKernelLinear.builder_at ((a,fresh)::M) a ds limits G fuel_bound
+    (Linear.constrain Linear.empty (Linear.enone 0) 1)).
+  { rewrite <- Changed. rewrite Same in Obj.
+    refine (NativeUnrTableBuildLimitRun.limit_cons ds limits G _ a fuel_bound Linear.empty
+      (with_disjunctions H old) tag cs [] 0 (Linear.enone 0) 1 (S tag) _
+      Base Obj NativeKernelLinearConstraints.equiv_none _ _).
+    - constructor.
+    - pose proof (Forall_inv (serve_held _ _ _ _ Decision)) as Valid.
+      pose proof (existing_distance _ _ _ Valid) as Length.
+      change (Z.of_nat (S (List.length cs)) <= 2^63-1)%Z in Length.
+      split;[unfold fits_wide;lia|]. split;[unfold fits_size;lia|]. now split. }
+  fold fresh in Site. rewrite Changed in Site.
+  assert (Part : post = (prefix ++ events) ++ tail) by now rewrite Split,Cut,app_assoc.
+  pose proof (routed_join _ _ _ _ _ Start Path) as Body.
+  set (cmd := request_done a env places (fun u => Leave (ret u))).
+  pose proof (open_on_return i x post z sigma owner storage j args call K a ret J M Caller Active (prefix ++ events) y tail
+    (at_host i picks owner out cmd (Automatic a::J)) fresh Part Body) as Pending.
+  destruct places as [|p rest].
+  - exfalso. exact (no_final_value i tau own h q read F raw l t fees resume y tail z
+      picks owner out a ret (Automatic a::J) ((a,fresh)::M) (S (S (S f))) ds limits G fuel_bound
+      (Linear.constrain Linear.empty (Linear.enone 0) 1) Get Hit Ask End Tail Here Site Model Pending).
+  - exists (prefix ++ events),y,tail,picks,out,a,ret,J,M,fresh,env,p,rest,bound,(S (S (S f))),ds,limits,G.
+    exact (conj Part (conj Body (conj Tail (conj Here (conj Site
+      (conj Model (conj Remaining (conj Pending Safe)))))))).
+Qed.
 
 Definition probe_result i first x post z owner :=
   scan_result i first x post z owner \/
@@ -3738,6 +3845,7 @@ Definition probe_result i first x post z owner :=
     root ty <> a /\ Boundary.value_frame a n K M /\
     Boundary.return_lookup (actual i) n K M (fun v => Leave (ret (CReturn v))) (Automatic a::J)
       ((a,cl)::N) Boundary.rejected_system /\
+    G.system_owner i first owner a ret J N /\
     miss_answer i entry suffix z picks owner storage a term ty n f key K M c v w sign.
 
 Lemma probe_before_load : forall ctx im tau own h q read J raw l x fees next first entry post z owner,
@@ -3755,9 +3863,9 @@ Proof.
       slot & tag & u & steps & after & old & out & suffix & Slice & Sent & Left & Map & Addr &
       Stored & Was & Deliver & Same & Idle & Done & Seen & _).
   destruct Frame as [bound [(a & key & find & w & sign & value & ret & L & N & cl & -> & -> &
-    Valid & Key & term & ty & n & f & ds & limits & G & Cont & Model & Norm & Ty & Away & Return & Frame)|
+    Caller & Valid & Key & term & ty & n & f & ds & limits & G & Cont & Model & Norm & Ty & Away & Return & Frame)|
     (a & tick & leave & frames & N & ret & L & H & cl & ds & limits & G & env & places & cont &
-      -> & D & Stack & Cells & Early & Built & Base & Return & Remaining & Continue)]].
+      -> & D & Stack & Cells & Early & Caller & Built & Base & Return & Remaining & Continue)]].
   2: { left. subst d K M.
        set (p0 := NativeUnrTableSubtractText.terms_member (at_cell tick)).
        set (start := S (S (S tick))).
@@ -3791,6 +3899,7 @@ Proof.
          gen,model,disjs,cs.
        refine (conj Part (conj Head (conj (routed_join _ _ _ _ _ Body (routed_join _ _ _ _ _ Gap Tail))
          (conj Walk (conj Call (conj Early (conj Obj (conj Return (conj Remaining _))))))))).
+       split;[exact Caller|]. split;[now exists ds,limits,G|].
        set (pre := front ++ fs ++ gap ++ steps).
        assert (Split : post = pre ++ suffix) by
          (unfold pre;rewrite Part,Slice;now repeat rewrite <- app_assoc).
@@ -3836,6 +3945,7 @@ Proof.
   exists before,pt,rem,picks,storage,a,term,ty,n,f,key,tick,K,M,value,w,sign,ds,limits,G,ret,L,N,cl.
   refine (conj Split (conj Run (conj Suffix (conj Here (conj At (conj Early (conj Time (conj Valid
     (conj Empty (conj Key (conj Model (conj Norm (conj Ty (conj Away (conj Frame (conj Return _)))))))))))))))).
+  split;[exact Caller|].
   exact (miss_before_load ctx im tau own h q read J raw l x fees next pt rem z picks owner storage
     a term ty n f key K M (S (S tick)) value w sign ds limits G (Nat.pred fuel_bound) Linear.empty
     Ow Fit Get Hit Ask End Suffix Here At Model Norm (proj2 Valid) Ty (proj1 Valid)
@@ -3887,7 +3997,7 @@ Proof.
   exists prefix,x,post,sigma,held,mem,j,args,k,K.
   assert (Begin : at_client x first) by (exists s;reflexivity).
   refine (conj Cut (conj Before (conj After (conj Begin (conj Class _))))).
-  destruct (proj1 Class) as [[_ [(tau & owner & h & q & f & J & pi & fs & End & Full & _) _]]|
+  destruct (proj1 (proj1 Class)) as [[_ [(tau & owner & h & q & f & J & pi & fs & End & Full & _) _]]|
     (Delivery & Until & Frame & _)].
   - exfalso. pose proof (no_probe_in_client _ _ _ _ Full eq_refl Begin) as Free.
     exact (literal_before_charge ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
@@ -3896,7 +4006,7 @@ Proof.
     exact (Queries prefix x post first held (next (src held mem)) flag s Cut Before eq_refl Until).
 Qed.
 
-From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame
+From CppL Require NativeUnrTableConstraintRange NativeUnrTableBuilderFrame
   NativeUnrTableClientCalls NativeUnrBufferReview.
 
 (* An unwind may still visit a client helper or issue loads in that
