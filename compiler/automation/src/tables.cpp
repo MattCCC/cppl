@@ -42,10 +42,11 @@ constexpr std::size_t kMaxConnectedAnalyses = 8;
 // The premises in scope, the newest first, so a side `under_sides` supposed is
 // reached by its own hypothesis before the conjunction it was taken from.
 Scope in_scope(const BooleanSearch& search) {
-    const std::vector<k::Proposition> premises = search.premises();
+    auto premises = search.premises();
     Scope available;
     for (std::size_t index = premises.size(); index > 0; --index) {
-        offer_sides(InScope{premises[index - 1], static_cast<std::uint32_t>(premises.size() - index)}, available);
+        offer_sides(InScope{std::move(premises[index - 1]), static_cast<std::uint32_t>(premises.size() - index)},
+                    available);
     }
     return available;
 }
@@ -60,13 +61,12 @@ Scope concluded(Scope available) {
         if (implication == nullptr) {
             continue;
         }
-        const auto premise = std::ranges::find(available, *implication->premise, &InScope::proposition);
+        const auto premise = std::ranges::find(available, *implication->premise, &InScope::statement);
         if (premise == available.end()) {
             continue;
         }
         const auto proven = static_cast<std::size_t>(premise - available.begin());
-        k::Proposition conclusion = *implication->conclusion;
-        offer_sides(InScope{std::move(conclusion), 0, index, false, proven}, available);
+        offer_sides(available[index].conclusion(index, proven), available);
     }
     return available;
 }
@@ -350,10 +350,10 @@ std::optional<k::ProofTerm> under_concluded(const BooleanSearch& search, const k
         const k::Proposition& proposition = available[index].proposition;
         const auto* implication = std::get_if<k::Implies>(&proposition.node);
         if (implication == nullptr || !states_a_case(*implication->conclusion, table) ||
-            std::ranges::contains(available, *implication->conclusion, &InScope::proposition)) {
+            std::ranges::contains(available, *implication->conclusion, &InScope::statement)) {
             continue;
         }
-        const auto premise = std::ranges::find(available, *implication->premise, &InScope::proposition);
+        const auto premise = std::ranges::find(available, *implication->premise, &InScope::statement);
         if (premise == available.end()) {
             continue;
         }
@@ -413,7 +413,7 @@ struct Conclusions {
         const k::Proposition& proposition = available[index].proposition;
         const auto& implication = std::get<k::Implies>(proposition.node);
         if (std::ranges::contains(propositions, *implication.conclusion) ||
-            std::ranges::contains(available, *implication.conclusion, &InScope::proposition)) {
+            std::ranges::contains(available, *implication.conclusion, &InScope::statement)) {
             return;
         }
         std::optional<k::ProofTerm> premise = established(*implication.premise, search);

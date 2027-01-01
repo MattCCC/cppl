@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -57,6 +58,24 @@ CPPL_TEST(a_conjunction_is_taken_apart_down_to_its_sides) {
     CPPL_CHECK(a::evidence_of(available, 1) == k::ProofTerm::conjunction_elimination(outer, hypothesis(0), false));
     CPPL_CHECK(available[4].proposition == equal(3, 3));
     CPPL_CHECK(a::evidence_of(available, 4) == k::ProofTerm::conjunction_elimination(outer, hypothesis(0), true));
+}
+
+CPPL_TEST(derived_sides_keep_their_own_premise_alive) {
+    const auto premise = equal(1, 1);
+    const auto sides = k::Proposition::conjunction(equal(2, 2), equal(3, 3));
+    const auto rule = k::Proposition::implication(premise, sides);
+    const auto scope =
+        a::scope_of(std::make_shared<const std::vector<k::Proposition>>(std::vector<k::Proposition>{rule, premise}));
+    CPPL_CHECK(scope.size() == 5U);
+    const auto proof = k::ProofTerm::implication_elimination(rule, hypothesis(1), hypothesis(0));
+    CPPL_CHECK(a::proof_in_scope(scope, equal(2, 2)) == k::ProofTerm::conjunction_elimination(sides, proof, false));
+    CPPL_CHECK(a::proof_in_scope(scope, equal(3, 3)) == k::ProofTerm::conjunction_elimination(sides, proof, true));
+
+    const auto copy = a::scope_of(
+        std::make_shared<const std::vector<k::Proposition>>(std::vector<k::Proposition>{rule, premise, equal(3, 3)}));
+    CPPL_CHECK(a::proof_in_scope(copy, equal(3, 3)) == hypothesis(0));
+    const auto kept = a::InScope{rule, 1}.conclusion(0, 1).side(2, true);
+    CPPL_CHECK(kept.proposition == equal(3, 3));
 }
 
 CPPL_TEST(a_conjunction_offered_again_is_not_taken_apart_again) {

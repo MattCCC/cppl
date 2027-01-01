@@ -107,14 +107,7 @@ std::optional<k::ProofTerm> Prover::prove(const k::Proposition& goal) {
         return k::ProofTerm::forall_introduction(quantified->binder, std::move(*body));
     }
     if (const auto* implication = std::get_if<k::Implies>(&goal.node)) {
-        premises_.push_back(Premise{*implication->premise, binders_.size()});
-        premises_.back().stamp = ++stamps_;
-        premises_.back().nodes = proposition_size(premises_.back().proposition, kMaxSearchedNodes);
-        auto body = prove(*implication->conclusion);
-        premises_.pop_back();
-        if (!body)
-            return std::nullopt;
-        return k::ProofTerm::implication_introduction(*implication->premise, std::move(*body));
+        return under_premise(*implication->premise, [&] { return prove(*implication->conclusion); });
     }
     if (const auto* conjunction = std::get_if<k::And>(&goal.node)) {
         if (searching_ == 0 && !induction_at_ && shared_bit_operand(goal)) {
@@ -303,7 +296,7 @@ std::optional<k::ProofTerm> Prover::search(const k::Proposition& goal) {
     // A goal that fails where its premises hold has no proof. Where every
     // binder and premise in scope was introduced by the goal the whole search
     // is for, that goal fails there too.
-    if (refuter_.fails(binders_, premises_in_scope(), goal)) {
+    if (refuter_.fails(binders_, *stated_premises(), goal)) {
         if (searching_ == 1 && induction_active_ == 0) {
             refuter_.give_up();
         }
@@ -806,13 +799,13 @@ std::optional<k::ProofTerm> Prover::by_index_equality(const k::Proposition& goal
 // identical term. A failed attempt gives back the case splits it spent.
 std::optional<k::ProofTerm> Prover::by_premise_selection(const k::Proposition& goal, bool latest_only,
                                                          const k::Term* shared) {
+    const auto premises = stated_premises();
     const std::size_t stop = latest_only && !premises_.empty() ? premises_.size() - 1 : 0;
     for (std::size_t index = premises_.size(); index > stop; --index) {
         if (premises_[index - 1].selected || premises_[index - 1].restated) {
             continue;
         }
-        const auto premise = k::shift(premises_[index - 1].proposition,
-                                      static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
+        const auto& premise = (*premises)[index - 1];
         const auto* equality = std::get_if<k::Eq>(&premise.node);
         if (!equality)
             continue;

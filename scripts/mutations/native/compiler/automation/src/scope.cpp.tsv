@@ -1,1 +1,2 @@
 facts-cite-hypothesis	compiler/automation/src/scope.cpp	} else if (costs[index] < costs[*known]) {	} else if (false && costs[index] < costs[*known]) {	^e2e_quotient_bounds$
+scope-aliased-side	compiler/automation/src/scope.cpp	second ? *pair.right : *pair.left	second ? *pair.left : *pair.right	^unit_table_cases_test$

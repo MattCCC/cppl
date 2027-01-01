@@ -58,7 +58,7 @@ class Trail {
     }
 
     bool contains(const Formula& formula) const {
-        return std::ranges::contains(scope_, formula, &InScope::proposition);
+        return std::ranges::contains(scope_, formula, &InScope::statement);
     }
 
     std::optional<Proof> evidence(std::size_t index) const {
@@ -71,7 +71,7 @@ class Trail {
     // Reconstruct just the facts used in the conflict. A failed theory
     // query supplies no information about the opposite polarity.
     std::optional<Proof> establish(const Formula& formula) const {
-        const auto known = std::ranges::find(scope_, formula, &InScope::proposition);
+        const auto known = std::ranges::find(scope_, formula, &InScope::statement);
         if (known != scope_.end())
             return evidence(static_cast<std::size_t>(known - scope_.begin()));
         if (queries_ == 0 || refuter_.given_up())

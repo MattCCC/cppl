@@ -66,7 +66,7 @@ struct Premise {
     k::Proposition proposition;
     std::size_t binders = 0;
     // The disjunctions of this premise already being taken cases on, by their
-    // position among `disjunctions_of` it. Its hypothesis stays where it is,
+    // position among its disjunctive leaves. Its hypothesis stays where it is,
     // so the indices of the others do not move, but the analysis does not open
     // one of them a second time.
     std::vector<std::size_t> opened = {};
@@ -74,7 +74,7 @@ struct Premise {
     // being taken cases on.
     bool selected = false;
     // The existentials of this premise already being opened, by their position
-    // among `existentials_of` it, exactly as `opened` records disjunctions.
+    // among its existential leaves, exactly as `opened` records disjunctions.
     std::vector<std::size_t> witnessed = {};
     // Whether this premise restates a fact already in scope (`restating`),
     // which offers it to arithmetic as a hypothesis and to nothing else.
@@ -90,6 +90,7 @@ struct Premise {
 struct ScopeFound {
     std::uint64_t stamp = 0;
     std::size_t binders = 0;
+    std::shared_ptr<const std::vector<k::Proposition>> stated;
     std::shared_ptr<const Scope> available;
     std::shared_ptr<const std::vector<k::ArithmeticFact>> facts;
 };
@@ -196,12 +197,9 @@ class Prover {
 
     const ScopeFound& scope() const;
 
-    Scope in_scope() const;
+    [[nodiscard]] std::shared_ptr<const std::vector<k::Proposition>> stated_premises() const;
 
     std::optional<k::ArithmeticFact> restating() const;
-
-    static void disjunctions_of(const k::Proposition& proposition, k::ProofTerm evidence,
-                                std::vector<std::pair<k::Proposition, k::ProofTerm>>& found);
 
     std::optional<k::ProofTerm> by_premise_cases(const k::Proposition& goal);
 
@@ -258,11 +256,12 @@ class Prover {
     // introductions the proof term actually has.
     template <typename Body>
     std::optional<k::ProofTerm> under_premise(k::Proposition premise, Body&& body, bool restated = false) {
-        premises_.push_back(Premise{premise, binders_.size()});
+        premises_.push_back(Premise{std::move(premise), binders_.size()});
         premises_.back().restated = restated;
         premises_.back().stamp = ++stamps_;
         premises_.back().nodes = proposition_size(premises_.back().proposition, kMaxSearchedNodes);
         auto proof = std::forward<Body>(body)();
+        premise = std::move(premises_.back().proposition);
         premises_.pop_back();
         if (!proof) {
             return std::nullopt;

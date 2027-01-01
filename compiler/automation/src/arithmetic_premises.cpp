@@ -43,11 +43,35 @@ bool through_implication(const Scope& scope, std::size_t index) {
     return false;
 }
 
-// Whether `proposition`, or a side of it as a conjunction, is a disjunction.
-bool states_disjunction(const k::Proposition& proposition) {
-    const auto* conjunction = std::get_if<k::And>(&proposition.node);
-    return conjunction != nullptr ? states_disjunction(*conjunction->left) || states_disjunction(*conjunction->right)
-                                  : std::holds_alternative<k::Or>(proposition.node);
+// A path through the original conjunction, including repeated leaves.
+// Construct elimination evidence only for the branch that closes the goal.
+struct Side {
+    const k::Proposition* leaf;
+    std::vector<bool> path;
+
+    k::ProofTerm evidence(const k::Proposition& root, std::size_t hypothesis) const {
+        auto proof = k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(hypothesis)});
+        const auto* at = &root;
+        for (const bool right : path) {
+            proof = k::ProofTerm::conjunction_elimination(*at, std::move(proof), right);
+            const auto& pair = std::get<k::And>(at->node);
+            at = right ? &*pair.right : &*pair.left;
+        }
+        return proof;
+    }
+};
+
+template <typename Leaf>
+void sides_of(const k::Proposition& proposition, std::vector<bool>& path, std::vector<Side>& found) {
+    if (std::holds_alternative<Leaf>(proposition.node)) {
+        found.push_back({&proposition, path});
+    } else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
+        path.push_back(false);
+        sides_of<Leaf>(*conjunction->left, path, found);
+        path.back() = true;
+        sides_of<Leaf>(*conjunction->right, path, found);
+        path.pop_back();
+    }
 }
 
 } // namespace
@@ -59,7 +83,7 @@ std::optional<k::ProofTerm> Prover::by_derived_structure(const k::Proposition& g
     if (quantified_open_ >= 2 || quantified_attempts_ >= 32)
         return std::nullopt;
     const ScopeFound found = scope();
-    const auto direct = premises_in_scope();
+    const auto& direct = *found.stated;
     for (std::size_t i = 0; i < found.available->size(); ++i) {
         if (quantified_attempts_ >= 32)
             break;
@@ -96,7 +120,7 @@ std::optional<k::ProofTerm> Prover::by_quantified_premise(const k::Proposition& 
     }
     const ScopeFound found = scope();
     const Scope& available = *found.available;
-    const auto stated = premises_in_scope();
+    const auto& stated = *found.stated;
     // An instance that states the goal itself is looked for first and gives
     // its attempts back, so cuts on the sides before it do not use them up.
     for (const bool exact : {true, false}) {
@@ -342,7 +366,8 @@ std::shared_ptr<const std::vector<k::ArithmeticFact>> Prover::facts() const {
 const ScopeFound& Prover::scope() const {
     const std::uint64_t stamp = premises_.empty() ? 0 : premises_.back().stamp;
     if (scope_.available == nullptr || scope_.stamp != stamp || scope_.binders != binders_.size()) {
-        auto available = std::make_shared<const Scope>(in_scope());
+        auto stated = std::make_shared<const std::vector<k::Proposition>>(premises_in_scope());
+        auto available = std::make_shared<const Scope>(scope_of(stated));
         std::size_t nodes = 0;
         for (const InScope& entry : *available) {
             nodes += proposition_size(entry.proposition, kMaxSearchedNodes);
@@ -351,7 +376,7 @@ const ScopeFound& Prover::scope() const {
         auto known = facts_of(*available);
         for (auto& converted : converted_boolean_facts(refuter_, binders_, known))
             known.push_back(std::move(converted));
-        scope_ = ScopeFound{stamp, binders_.size(), available,
+        scope_ = ScopeFound{stamp, binders_.size(), std::move(stated), available,
                             std::make_shared<const std::vector<k::ArithmeticFact>>(std::move(known))};
     }
     return scope_;
@@ -399,13 +424,13 @@ std::optional<k::ProofTerm> Prover::by_overflow_premise(const k::Proposition& go
     return std::nullopt;
 }
 
-// The premises in scope, restated at the leaf, each with its hypothesis,
-// and the conclusion of every implication among them whose premise is
-// available exactly as stated (scope.hpp): a postcondition relating a
-// Boolean result to a proposition, with the path's fact about that result
-// (SPEC.md RUNTIMECHECK-006, RUNTIMECHECK-011).
-Scope Prover::in_scope() const {
-    return scope_of(premises_in_scope());
+// Keep the shifted premises alive across recursive searches. Reading
+// them on a cache miss must not spend any of the scope search budget.
+std::shared_ptr<const std::vector<k::Proposition>> Prover::stated_premises() const {
+    const std::uint64_t stamp = premises_.empty() ? 0 : premises_.back().stamp;
+    if (scope_.stated && scope_.stamp == stamp && scope_.binders == binders_.size())
+        return scope_.stated;
+    return std::make_shared<const std::vector<k::Proposition>>(premises_in_scope());
 }
 
 // A fact in scope that a goal about to be split into its conjuncts would
@@ -423,36 +448,18 @@ std::optional<k::ArithmeticFact> Prover::restating() const {
     return std::nullopt;
 }
 
-// The disjunctions a premise states, itself or as a side of a conjunction,
-// each with the evidence conjunction elimination reaches it by: a
-// postcondition `r <= a && r <= b && (r == a || r == b)` is supposed whole,
-// and its disjunction is still a case analysis to take.
-void Prover::disjunctions_of(const k::Proposition& proposition, k::ProofTerm evidence,
-                             std::vector<std::pair<k::Proposition, k::ProofTerm>>& found) {
-    if (std::holds_alternative<k::Or>(proposition.node)) {
-        found.emplace_back(proposition, std::move(evidence));
-    } else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-        disjunctions_of(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), found);
-        disjunctions_of(*conjunction->right,
-                        k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true), found);
-    }
-}
-
 // Evidence for `goal` by taking cases on a disjunction a premise in scope
 // states. The goal is established under each side separately; nothing
 // here learns which side holds, and the kernel checks each case against
 // its own side.
 std::optional<k::ProofTerm> Prover::by_premise_cases(const k::Proposition& goal) {
+    const auto premises = stated_premises();
+    std::vector<Side> found;
+    std::vector<bool> path;
     for (std::size_t index = premises_.size(); index > 0; --index) {
-        if (!states_disjunction(premises_[index - 1].proposition)) {
-            continue;
-        }
-        const auto shifted = k::shift(premises_[index - 1].proposition,
-                                      static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
-        std::vector<std::pair<k::Proposition, k::ProofTerm>> found;
-        disjunctions_of(
-            shifted, k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}),
-            found);
+        const auto& root = (*premises)[index - 1];
+        found.clear();
+        sides_of<k::Or>(root, path, found);
         for (std::size_t position = 0; position < found.size(); ++position) {
             if (std::ranges::contains(premises_[index - 1].opened, position)) {
                 continue;
@@ -460,7 +467,7 @@ std::optional<k::ProofTerm> Prover::by_premise_cases(const k::Proposition& goal)
             if (++splits_.cases > kMaxCaseSplits) {
                 return std::nullopt;
             }
-            const auto& disjunction = std::get<k::Or>(found[position].first.node);
+            const auto& disjunction = std::get<k::Or>(found[position].leaf->node);
             // The disjunction is used up by this analysis. Its premise's
             // hypothesis stays in place, so the indices of the premises
             // around it do not move, but the search does not open it again.
@@ -474,7 +481,8 @@ std::optional<k::ProofTerm> Prover::by_premise_cases(const k::Proposition& goal)
             if (!left || !right) {
                 continue;
             }
-            return k::ProofTerm::disjunction_elimination(found[position].first, found[position].second,
+            return k::ProofTerm::disjunction_elimination(*found[position].leaf,
+                                                         found[position].evidence(root, premises_.size() - index),
                                                          std::move(*left), std::move(*right));
         }
     }
@@ -505,21 +513,18 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
     if (existential_open_ >= max_open || existential_attempts_ >= max_attempts) {
         return std::nullopt;
     }
+    const auto premises = stated_premises();
+    std::vector<Side> found;
+    std::vector<bool> path;
     for (std::size_t index = premises_.size(); index > 0; --index) {
-        if (!states_existential(premises_[index - 1].proposition)) {
-            continue;
-        }
-        const auto shifted = k::shift(premises_[index - 1].proposition,
-                                      static_cast<std::uint32_t>(binders_.size() - premises_[index - 1].binders));
-        std::vector<std::pair<k::Proposition, k::ProofTerm>> found;
-        existentials_of(
-            shifted, k::ProofTerm::hypothesis(k::HypothesisIndex{static_cast<std::uint32_t>(premises_.size() - index)}),
-            found);
+        const auto& root = (*premises)[index - 1];
+        found.clear();
+        sides_of<k::Exists>(root, path, found);
         for (std::size_t position = 0; position < found.size(); ++position) {
             if (std::ranges::contains(premises_[index - 1].witnessed, position)) {
                 continue;
             }
-            const auto& existential = std::get<k::Exists>(found[position].first.node);
+            const auto& existential = std::get<k::Exists>(found[position].leaf->node);
             const auto* carrier = std::get_if<k::ValueType>(&existential.binder.node);
             const auto* wanted = std::get_if<k::Exists>(&goal.node);
             const bool support = observations_ && carrier && carrier->identity == source::kMathFiniteSupport &&
@@ -560,7 +565,7 @@ std::optional<std::optional<k::ProofTerm>> Prover::by_premise_witness(const k::P
                 continue;
             }
             return k::ProofTerm::existential_elimination(
-                found[position].first, found[position].second,
+                *found[position].leaf, found[position].evidence(root, premises_.size() - index),
                 k::ProofTerm::forall_introduction(existential.binder, std::move(*inner)));
         }
     }

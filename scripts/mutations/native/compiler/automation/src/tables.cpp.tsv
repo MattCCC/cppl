@@ -4,6 +4,6 @@ table-relevant	compiler/automation/src/tables.cpp	if (!share_a_variable(mentione
 table-sides	compiler/automation/src/tables.cpp	under_sides(search, goal, std::move(conjunctions), [&] { return Chain(*table, goal, search).from(0); });	under_sides(search, goal, {}, [&] { return Chain(*table, goal, search).from(0); });	^unit_table_cases_test$
 table-subject-bound	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(true || (equation && equation->type.width > 1))) {	^e2e_trailing_zeros$
 table-literal-goal	compiler/automation/src/tables.cpp	(!share_a_variable(mentioned, table->read) || (equation && equation->type.width > 1))) {	(!share_a_variable(mentioned, table->read) || (false && equation && equation->type.width > 1))) {	^unit_table_cases_test$
-table-concluded-found	compiler/automation/src/tables.cpp	offer_sides(InScope{std::move(conclusion), 0, index, false, proven}, available);	static_cast<void>(proven);	^e2e_trailing_zeros$
+table-concluded-found	compiler/automation/src/tables.cpp	offer_sides(available[index].conclusion(index, proven), available);	static_cast<void>(proven);	^e2e_trailing_zeros$
 table-concluded-supposed	compiler/automation/src/tables.cpp	const Scope available = in_scope(search);	const Scope available{};	^e2e_trailing_zeros$
 table-concluded-cases	compiler/automation/src/tables.cpp	return states_a_case(*conjunction->left, table) || states_a_case(*conjunction->right, table);	return conjunction == nullptr;	^e2e_trailing_zeros$

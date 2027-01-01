@@ -38,10 +38,11 @@ constexpr std::size_t kMaxOpenBooleanSplits = 3;
 constexpr std::size_t kMaxRestatedPremises = 16;
 
 Scope in_scope(const BooleanSearch& search) {
-    const std::vector<k::Proposition> premises = search.premises();
+    auto premises = search.premises();
     Scope available;
     for (std::size_t index = 0; index < premises.size(); ++index) {
-        offer_sides(InScope{premises[index], static_cast<std::uint32_t>(premises.size() - 1 - index)}, available);
+        offer_sides(InScope{std::move(premises[index]), static_cast<std::uint32_t>(premises.size() - 1 - index)},
+                    available);
     }
     return available;
 }
@@ -213,7 +214,7 @@ std::optional<k::ProofTerm> valued(const k::Term& condition, bool holds, const S
                                    const BooleanSearch& search) {
     const k::Proposition stated =
         k::Proposition::equality(k::Type{k::kBoolean}, condition, k::Term::literal(k::kBoolean, holds ? 1 : 0));
-    const auto found = std::ranges::find(available, stated, &InScope::proposition);
+    const auto found = std::ranges::find(available, stated, &InScope::statement);
     if (found != available.end()) {
         return evidence_of(available, static_cast<std::size_t>(found - available.begin()));
     }
@@ -357,15 +358,13 @@ std::optional<k::ProofTerm> comparison_case_split(const k::Proposition& goal, co
 
 void offer_sides(InScope entry, Scope& available) {
     const bool taken_apart = std::holds_alternative<k::And>(entry.proposition.node) &&
-                             std::ranges::contains(available, entry.proposition, &InScope::proposition);
+                             std::ranges::contains(available, entry.proposition, &InScope::statement);
     const std::size_t index = available.size();
     available.push_back(std::move(entry));
     if (const auto* conjunction = std::get_if<k::And>(&available[index].proposition.node);
         conjunction != nullptr && !taken_apart) {
-        k::Proposition left = *conjunction->left;
-        k::Proposition right = *conjunction->right;
-        offer_sides(InScope{std::move(left), 0, index, false}, available);
-        offer_sides(InScope{std::move(right), 0, index, true}, available);
+        offer_sides(available[index].side(index, false), available);
+        offer_sides(available[index].side(index, true), available);
     }
 }
 

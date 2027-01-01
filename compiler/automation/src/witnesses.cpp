@@ -1,7 +1,6 @@
 #include "witnesses.hpp"
 
 #include "cppl/kernel/context.hpp"
-#include "cppl/kernel/proof.hpp"
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/substitution.hpp"
 #include "cppl/kernel/term.hpp"
@@ -648,23 +647,6 @@ std::vector<k::Term> witness_candidates(const k::Context& context, const std::ve
             candidates.push_back(std::move(term));
     }
     return candidates;
-}
-
-bool states_existential(const k::Proposition& proposition) {
-    const auto* conjunction = std::get_if<k::And>(&proposition.node);
-    return conjunction != nullptr ? states_existential(*conjunction->left) || states_existential(*conjunction->right)
-                                  : std::holds_alternative<k::Exists>(proposition.node);
-}
-
-void existentials_of(const k::Proposition& proposition, k::ProofTerm evidence,
-                     std::vector<std::pair<k::Proposition, k::ProofTerm>>& found) {
-    if (std::holds_alternative<k::Exists>(proposition.node)) {
-        found.emplace_back(proposition, std::move(evidence));
-    } else if (const auto* conjunction = std::get_if<k::And>(&proposition.node)) {
-        existentials_of(*conjunction->left, k::ProofTerm::conjunction_elimination(proposition, evidence, false), found);
-        existentials_of(*conjunction->right,
-                        k::ProofTerm::conjunction_elimination(proposition, std::move(evidence), true), found);
-    }
 }
 
 } // namespace cppl::automation

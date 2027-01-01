@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -32,26 +33,27 @@ constexpr std::size_t kMaxEliminations = 128;
 struct Derived {
     std::size_t facts = 0;
     std::size_t nodes = 0;
+    std::vector<std::size_t> costs;
 };
 
 std::size_t capped_cost(std::size_t left, std::size_t right) {
     return std::min(kMaxEliminations + 1, left + right + 1);
 }
 
+std::size_t cost_of(const InScope& entry, const std::vector<std::size_t>& costs) {
+    if (entry.from == InScope::kStated)
+        return 0;
+    const auto cost = [&](std::size_t index) {
+        return index < costs.size() ? costs[index] : kMaxEliminations + 1;
+    };
+    return capped_cost(cost(entry.from), entry.premise == InScope::kStated ? 0 : cost(entry.premise));
+}
+
 std::vector<std::size_t> costs_of(const Scope& scope) {
     std::vector<std::size_t> costs;
     costs.reserve(scope.size());
-    for (const InScope& entry : scope) {
-        if (entry.from == InScope::kStated) {
-            costs.push_back(0);
-        } else {
-            const auto prior = entry.from < costs.size() ? costs[entry.from] : kMaxEliminations + 1;
-            const auto premise = entry.premise == InScope::kStated
-                                     ? 0
-                                     : (entry.premise < costs.size() ? costs[entry.premise] : kMaxEliminations + 1);
-            costs.push_back(capped_cost(prior, premise));
-        }
-    }
+    for (const InScope& entry : scope)
+        costs.push_back(cost_of(entry, costs));
     return costs;
 }
 
@@ -77,14 +79,8 @@ std::vector<std::size_t> evidence_nodes_of(const Scope& scope) {
 
 void offer(Scope& scope, InScope entry, Derived& derived) {
     const bool conjunction = std::holds_alternative<k::And>(entry.proposition.node);
-    const auto costs = costs_of(scope);
-    const auto candidate =
-        entry.from == InScope::kStated
-            ? 0
-            : capped_cost(entry.from < costs.size() ? costs[entry.from] : kMaxEliminations + 1,
-                          entry.premise == InScope::kStated
-                              ? 0
-                              : (entry.premise < costs.size() ? costs[entry.premise] : kMaxEliminations + 1));
+    const auto& costs = derived.costs;
+    const auto candidate = cost_of(entry, costs);
     bool improves = true;
     for (std::size_t i = 0; i < scope.size(); ++i) {
         if (scope[i].proposition == entry.proposition && costs[i] <= candidate) {
@@ -102,24 +98,44 @@ void offer(Scope& scope, InScope entry, Derived& derived) {
         derived.nodes += nodes;
     }
     const std::size_t index = scope.size();
+    derived.costs.push_back(candidate);
     scope.push_back(std::move(entry));
     if (conjunction && improves) {
-        const auto& sides = std::get<k::And>(scope[index].proposition.node);
-        k::Proposition left = *sides.left;
-        k::Proposition right = *sides.right;
-        offer(scope, InScope{std::move(left), 0, index, false}, derived);
-        offer(scope, InScope{std::move(right), 0, index, true}, derived);
+        offer(scope, scope[index].side(index, false), derived);
+        offer(scope, scope[index].side(index, true), derived);
     }
 }
 
 } // namespace
 
-Scope scope_of(std::vector<k::Proposition> premises) {
+InScope::InScope(k::Proposition statement, std::uint32_t number)
+    : owner_(std::make_shared<const k::Proposition>(std::move(statement))),
+      hypothesis(number) {}
+
+InScope::InScope(const std::shared_ptr<const std::vector<k::Proposition>>& premises, std::size_t index)
+    : owner_(premises, &(*premises)[index]),
+      hypothesis(static_cast<std::uint32_t>(premises->size() - 1 - index)) {}
+
+InScope::InScope(const InScope& parent, const k::Proposition& child, std::size_t source, bool side, std::size_t proof)
+    : owner_(parent.owner_, &child),
+      from(source),
+      right(side),
+      premise(proof) {}
+
+InScope InScope::side(std::size_t source, bool second) const {
+    const auto& pair = std::get<k::And>(proposition.node);
+    return {*this, second ? *pair.right : *pair.left, source, second, kStated};
+}
+
+InScope InScope::conclusion(std::size_t source, std::size_t proof) const {
+    return {*this, *std::get<k::Implies>(proposition.node).conclusion, source, false, proof};
+}
+
+Scope scope_of(const std::shared_ptr<const std::vector<k::Proposition>>& premises) {
     Scope scope;
     Derived derived;
-    for (std::size_t index = 0; index < premises.size(); ++index) {
-        offer(scope, InScope{std::move(premises[index]), static_cast<std::uint32_t>(premises.size() - 1 - index)},
-              derived);
+    for (std::size_t index = 0; index < premises->size(); ++index) {
+        offer(scope, InScope{premises, index}, derived);
     }
     std::vector<std::size_t> attempted(scope.size(), kMaxEliminations + 1);
     for (bool progress = true; progress && derived.facts < kMaxDerivedFacts;) {
@@ -129,7 +145,7 @@ Scope scope_of(std::vector<k::Proposition> premises) {
             const auto* implication = std::get_if<k::Implies>(&scope[index].proposition.node);
             if (implication == nullptr)
                 continue;
-            const auto costs = costs_of(scope);
+            const auto& costs = derived.costs;
             std::optional<std::size_t> best;
             for (std::size_t i = 0; i < scope.size(); ++i) {
                 if (scope[i].proposition != *implication->premise || costs[i] > kMaxEliminations)
@@ -146,9 +162,8 @@ Scope scope_of(std::vector<k::Proposition> premises) {
                 continue;
             attempted[index] = cost;
             const auto proven = *best;
-            k::Proposition conclusion = *implication->conclusion;
             const auto before = scope.size();
-            offer(scope, InScope{std::move(conclusion), 0, index, false, proven}, derived);
+            offer(scope, scope[index].conclusion(index, proven), derived);
             progress = progress || scope.size() != before;
         }
     }

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -19,7 +20,22 @@ namespace cppl::automation {
 struct InScope {
     static constexpr std::size_t kStated = std::numeric_limits<std::size_t>::max();
 
-    kernel::Proposition proposition;
+  private:
+    // Each derivation names a subtree of a stated proposition. Share its
+    // immutable storage even if the scope grows or the search recurses.
+    const std::shared_ptr<const kernel::Proposition> owner_;
+    InScope(const InScope& parent, const kernel::Proposition& child, std::size_t source, bool side, std::size_t proof);
+
+  public:
+    explicit InScope(kernel::Proposition statement, std::uint32_t number = 0);
+    InScope(const std::shared_ptr<const std::vector<kernel::Proposition>>& premises, std::size_t index);
+    [[nodiscard]] InScope side(std::size_t source, bool second) const;
+    [[nodiscard]] InScope conclusion(std::size_t source, std::size_t proof) const;
+    [[nodiscard]] const kernel::Proposition& statement() const {
+        return proposition;
+    }
+
+    const kernel::Proposition& proposition = *owner_;
     // The hypothesis stating it, where `from` is `kStated`.
     std::uint32_t hypothesis = 0;
     // The conjunction it is a side of, or the implication it concludes.
@@ -36,7 +52,7 @@ using Scope = std::vector<InScope>;
 // and the conclusion of every implication in scope whose premise is in scope
 // exactly as stated, by implication elimination, with its sides. Each
 // implication is used at most once.
-[[nodiscard]] Scope scope_of(std::vector<kernel::Proposition> premises);
+[[nodiscard]] Scope scope_of(const std::shared_ptr<const std::vector<kernel::Proposition>>& premises);
 
 // The evidence for `scope[index]`.
 [[nodiscard]] kernel::ProofTerm evidence_of(const Scope& scope, std::size_t index);
