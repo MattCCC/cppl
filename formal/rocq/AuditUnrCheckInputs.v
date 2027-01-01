@@ -42,7 +42,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSystem.normalization_projection
   NativeUnrCheckSystem.normalization_entry
   NativeUnrCheckSystem.normalization_scope
+  NativeUnrCheckSystem.monitored_return
   NativeUnrCheckSystem.normalization_return
+  NativeUnrCheckSystem.polynomial_return
   NativeUnrCheckSystem.helper_load
   NativeUnrCheckSystem.admission_load
   NativeUnrCheckSystem.rejection_load
@@ -73,6 +75,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.paid_before_release
   NativeUnrCheckDelivery.settled_request
   NativeUnrCheckDelivery.empty_probe
+  NativeUnrCheckDelivery.lookup_query
   NativeUnrCheckDelivery.probe_reply
   NativeUnrCheckDelivery.no_read_before_end
   NativeUnrCheckDelivery.end_before_load
@@ -145,6 +148,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.accepted_without_table
   NativeUnrCheckDelivery.no_remaining_charge
   NativeUnrCheckDelivery.literal_before_charge
+  NativeUnrCheckDelivery.miss_scope
+  NativeUnrCheckDelivery.miss_before_load
+  NativeUnrCheckDelivery.probe_before_load
+  NativeUnrCheckDelivery.read_after_first
   NativeUnrCheckDelivery.activity_before
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system

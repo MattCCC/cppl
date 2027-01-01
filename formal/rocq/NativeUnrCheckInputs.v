@@ -958,7 +958,7 @@ Definition settled_load i init es z :=
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
   NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z /\
   NativeUnrCheckSlots.allocated i init es z /\ NativeUnrCheckSlots.routed_headers i init es z /\
-  NativeUnrCheckDelivery.loaded_operand i init es z /\ NativeUnrCheckDelivery.first_activity i init es z.
+  NativeUnrCheckDelivery.loaded_operand i init es z /\ NativeUnrCheckDelivery.read_activity i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -1019,7 +1019,9 @@ Proof.
                        Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)) as Selected.
                      split.
                      +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
-                     +++ exact (NativeUnrCheckDelivery.activity_before ctx im tau own h q f K value l term
+                     +++ refine (NativeUnrCheckDelivery.read_after_first ctx im tau own h q f K value l term
+                           fees next init es z Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) _).
+                         exact (NativeUnrCheckDelivery.activity_before ctx im tau own h q f K value l term
                            fees next init es z prefix prev flag s (e::post) picks held mem j args k J
                            Ow Fit Get Hit Ask (ex_intro _ site eq_refl) Cut Before After Class Queries Selected).
 Qed.

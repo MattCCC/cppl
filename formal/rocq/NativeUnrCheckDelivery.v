@@ -352,6 +352,41 @@ Definition probe_resume i raw M owner saved p resume F g :=
 
 (* The first lookup and the first range scan both have an explicit
    end() query. The interval to that query has no allocation or write. *)
+Lemma lookup_query : forall i R tau own h K a key resume M t fs returned back w sign value term ty n f,
+  let cmd := cache_find a key resume in let p := at_host i tau own h cmd K in
+  client_at i p (tau,Running cmd K (State M (S key))) ->
+  NativeUnrTableReceivers.linked R M (S key) (memory (space R)) cmd ->
+  NativeUnrTableRouting.locate R p = Some t -> body (AtSite t p) fs (AtClient returned back) ->
+  fetch M (cache_field a) = Some (map_value T_values []) -> a < S key ->
+  NativeKernelLinearValues.key_fits (w,sign,value) -> fetch M (at_cell key) = Some (enc_typed w sign value) ->
+  resume = cache_resume (prepared_env a term ty n f key) (prepared_exit n) ->
+  exists gap picks live tick next g,
+    let start := cache_clock M tick a g 0 in
+    let final := cache_missing (prepared_env a term ty n f key) (prepared_exit n) in
+    host_walk back gap (at_host i picks own live (cache_end a next) (Automatic tick :: K)) /\
+    effects gap = [] /\ map_at T_values [] g (src own live) (cache_field a) /\
+    S key <= tick /\ src own live = start /\
+    NativeUnrTableClientPath.passage (actual i) []
+      (Running (next (RVal (cached_value a g 0))) (Automatic tick :: K) start)
+      (Running final K (State M (S (S tick)))).
+Proof.
+  intros * View Link Found Text Empty Early Valid Key Start.
+  destruct (empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
+    as (slot & tag & g & Addr & Stored & Map).
+  destruct (find_empty_back i R tau own h K (cache_field a) T_values key resume w sign value
+    M g slot tag t fs returned back eq_refl eq_refl View Addr Stored Found Text Map Valid Key)
+    as (picks & saved & tick & Time & -> & Seen).
+  destruct (cache_branch_observed (actual i) a ty term (at_cell (S n)) (at_cell f) key
+    (RClass 9%positive) (normalized_type (frame_env a term ty n)) (prepared_exit n) M tick K [] g 0
+    (map_clock _ _ _ _ _ tick Map) ltac:(lia)) as (next & Before & Exit).
+  destruct (read_only_walk i picks own saved (resume (RVal (cached_value a g 0))) K M tick
+    (cache_end a next) (Automatic tick :: K) (cache_memory M tick a g 0) (S (S tick)) Seen
+    ltac:(rewrite Start;exact Before)) as (gap & live & Walk & No & View').
+  exists gap,picks,live,tick,next,g. refine (conj Walk (conj No (conj _ (conj Time (conj View' Exit))))).
+  rewrite View'. exact (fresh_map _ _ _ _ _ (cache_field a) tick (Cell 0 (cached_value a g 0))
+    (S (S tick)) ltac:(change (a <> tick);lia) Map).
+Qed.
+
 Lemma probe_reply : forall i R tau own h K cmd M d t fs returned back,
   let p := at_host i tau own h cmd K in
   client_at i p (tau,Running cmd K (State M d)) ->
@@ -367,23 +402,12 @@ Proof.
   - destruct Info as (addr & key0 & w & sign & value & term & ty & n & f & Eq & KeyEq & -> &
       Early & Valid & Key & Start).
     injection Eq as <-. injection KeyEq as <-.
-    destruct (empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
-      as (slot & tag & g & Addr & Stored & Map).
-    destruct (find_empty_back i R tau own h K (cache_field a) T_values key resume w sign value
-      M g slot tag t fs returned back eq_refl eq_refl View Addr Stored Found Text Map Valid Key)
-      as (picks & saved & tick & Time & -> & Seen).
-    destruct (cache_branch_observed (actual i) a ty term (at_cell (S n)) (at_cell f) key
-      (RClass 9%positive) (normalized_type (frame_env a term ty n)) (prepared_exit n) M tick K [] g 0
-      (map_clock _ _ _ _ _ tick Map) ltac:(lia)) as (next & Before & Exit).
-    destruct (read_only_walk i picks own saved (resume (RVal (cached_value a g 0))) K M tick
-      (cache_end a next) (Automatic tick :: K) (cache_memory M tick a g 0) (S (S tick)) Seen
-      ltac:(rewrite Start;exact Before)) as (gap & live & Walk & No & View').
+    destruct (lookup_query i R tau own h K a key resume M t fs returned back w sign value term ty n f
+      View Link Found Text Empty Early Valid Key Start)
+      as (gap & picks & live & tick & next & g & Walk & No & Map & Time & View' & Exit).
     exists gap,picks,live,(cache_field a),next,(Automatic tick::K),T_values,g.
-    refine (conj Walk (conj No (conj _ _))).
-    + rewrite View'. exact (fresh_map _ _ _ _ _ (cache_field a) tick (Cell 0 (cached_value a g 0))
-        (S (S tick)) ltac:(change (a <> tick);lia) Map).
-    + right. exists a,term,ty,n,f,key,tick,K.
-      rewrite Start. exact (conj eq_refl (conj eq_refl (conj eq_refl (conj View' Exit)))).
+    refine (conj Walk (conj No (conj Map _))). right. exists a,term,ty,n,f,key,tick,K.
+    rewrite Start. exact (conj eq_refl (conj eq_refl (conj eq_refl (conj View' Exit)))).
   - destruct (empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
       as (slot & tag & g & Addr & Stored & Map).
     destruct (query_empty_back i R tau own h K _ T_terms 133 resume M d g slot tag t fs returned back
@@ -3232,12 +3256,187 @@ Proof.
     Protected (table_free_suffix _ _ _ _ _ Free1 Split Before)).
 Qed.
 
-Definition first_activity i init es z :=
+From CppL Require Import NativeUnrTableBuildPoly NativeUnrTableArguments.
+
+Lemma miss_scope : forall E M c a term ty n f key K v w sign ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M (at_cell f) = Some (norm_value v) -> fetch M ty = Some (type_value w sign) ->
+  exists g pc pl rev,
+    fetch M pc = Some (enc_context ds rev) /\ fetch M (extend g (at_cell f) PSome) = Some (enc_of_term v) /\
+    fetch M pl = Some (enc_limits limits) /\ limits_at M (RLoc pl) limits /\
+    passage E [] (Running (value_miss a term ty n f key) K (State M c))
+      (Running (polynomial_call a term ty n f key g pl w sign) K (State M (S c))).
+Proof.
+  intros * (gen & ob & pc & pl & lv & rev & q & first & t & before & tail &
+    Index & Obj & Pc & Ctx & Fits & Pl & Limit & Size & _) Norm Ty.
+  destruct Obj as (hints & vt & xt & dt & rt & _ & -> & _).
+  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Index) as Fetch.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_limits_ _ (VRef pl) Fetch eq_refl) as At.
+  unfold fetch in Norm. cbn [root at_cell] in Norm.
+  destruct (lookup f M) as [[g b]|] eqn:Place;[|discriminate Norm]. injection Norm as ->.
+  exists g,pc,pl,rev. refine (conj Ctx (conj _ (conj Limit (conj (conj Size Limit) _)))).
+  - unfold fetch. change (root _) with f. rewrite Place.
+    cbn [current version extend is_dynamic at_cell generation]. now rewrite Nat.eqb_refl.
+  - exact (enter_polynomial _ _ _ _ _ _ _ _ _ _ g pl v w sign Ty Place At).
+Qed.
+
+Definition miss_answer i x es z sigma owner storage a term ty n f key K M c v w sign :=
+  let env := prepared_env a term ty n f key in let k := polynomial_after env (prepared_exit n) in
+  let first := at_host i sigma owner storage (value_miss a term ty n f key) K in
+  exists pre y suffix g pl held events rho out d value mid tail,
+    let cmd := polynomial_call a term ty n f key g pl w sign in
+    let invoke := at_host i sigma owner held cmd K in
+    let answer := NativeUnrTableLogic.Normal value in
+    let final := response_point (actual i) rho owner out k K answer 0 in
+    es = pre ++ suffix /\ runs x pre y /\ runs y suffix z /\
+    host_walk first pre invoke /\ at_client y invoke /\
+    client_at i invoke (sigma,Running cmd K (State M (S c))) /\
+    suffix = events ++ tail /\ runs y events mid /\ runs mid tail z /\
+    at_client mid final /\ host_walk invoke events final /\
+    client_at i final (rho,ends k K (State M d) answer) /\
+    S c <= d /\ polynomial_reply w sign v answer /\ no_unwind_at i mid tail z.
+
+Lemma miss_before_load : forall ctx im tau own h q read J raw l x fees next y es z
+    sigma owner storage a term ty n f key K M c v w sign ds limits G r St,
+  let i := Check ctx im in let current := at_host i tau own h (Load q read) J in
+  let cmd := value_miss a term ty n f key in let first := at_host i sigma owner storage cmd K in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  runs y es z -> at_client y first -> client_at i first (sigma,Running cmd K (State M c)) ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M (at_cell f) = Some (norm_value v) -> NativeKernelTrees.term_fits v ->
+  fetch M ty = Some (type_value w sign) -> fits_width w -> no_unwind_at i y es z ->
+  miss_answer i y es z sigma owner storage a term ty n f key K M c v w sign.
+Proof.
+  intros * Ow Fit Get Hit Ask End Run Begin Seen Builder Norm Size Ty Width Safe.
+  destruct (miss_scope (actual i) M c a term ty n f key K v w sign ds limits G r St Builder Norm Ty)
+    as (g & pc & pl & rev & Context & Input & Limit & Valid & Enter).
+  set (call := polynomial_call a term ty n f key g pl w sign).
+  destruct (through_charge i tau own h q read J raw l x fees next z y es sigma owner storage
+    (Running cmd K (State M c)) (Running call K (State M (S c))) []
+    Get Hit Ask End Run Begin Seen I ltac:(intros;exact I) Enter (or_introl eq_refl))
+    as (pre & pt & suffix & held & Cut & Prefix & Suffix & Here & Walk & At).
+  set (k := polynomial_after (prepared_env a term ty n f key) (prepared_exit n)).
+  destruct (G.polynomial_return ctx im pt suffix z tau own h q read J raw l x sigma owner held k K
+    M (S c) pc f g pl ds rev v limits w sign Ow Fit Suffix End Get Hit Here At Context Input Size
+    Limit Valid Width) as (events & rho & out & d & result & mid & tail & Part & Head & Tail & On &
+    Steps & View & Later & Good).
+  pose proof (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix) as Quiet.
+  destruct result as [value|err].
+  - exists pre,pt,suffix,g,pl,held,events,rho,out,d,value,mid,tail.
+    exact (conj Cut (conj Prefix (conj Suffix (conj Walk (conj Here (conj At (conj Part (conj Head
+      (conj Tail (conj On (conj Steps (conj View (conj Later (conj Good
+        (unwind_suffix _ _ _ _ _ _ _ Quiet Part Head))))))))))))))).
+  - exfalso. exact (Quiet events mid tail rho owner out K err (State M d) Part Head Tail On View Good).
+Qed.
+
+Definition probe_result i first x post z owner :=
+  (exists front prior tail tau h tick k K,
+    let start := at_host i tau owner h (Invoke 133
+      [RLoc (NativeUnrTableSubtractText.terms_member (at_cell tick))] k) K in
+    post = front ++ tail /\ runs x front prior /\ runs prior tail z /\
+    host_walk first front start /\ calling (snd prior) = Some start) \/
+  exists prefix entry suffix picks storage a term ty n f key tick K M v w sign ds limits G ret J N cl,
+    let c := S (S tick) in let cmd := value_miss a term ty n f key in
+    let here := at_host i picks owner storage cmd K in
+    post = prefix ++ suffix /\ runs x prefix entry /\ runs entry suffix z /\
+    at_client entry here /\ client_at i here (picks,Running cmd K (State M c)) /\
+    a < S key /\ S key <= tick /\ NativeKernelLinearValues.key_fits (w,sign,v) /\
+    fetch M (cache_field a) = Some (map_value T_values []) /\
+    fetch M (at_cell key) = Some (enc_typed w sign v) /\
+    NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) Linear.empty /\
+    fetch M (at_cell f) = Some (norm_value v) /\ fetch M ty = Some (type_value w sign) /\
+    root ty <> a /\ Boundary.value_frame a n K M /\
+    Boundary.return_lookup (actual i) n K M (fun v => Leave (ret (CReturn v))) (Automatic a::J)
+      ((a,cl)::N) Boundary.rejected_system /\
+    miss_answer i entry suffix z picks owner storage a term ty n f key K M c v w sign.
+
+Lemma probe_before_load : forall ctx im tau own h q read J raw l x fees next first entry post z owner,
+  let i := Check ctx im in let current := at_host i tau own h (Load q read) J in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  no_unwind_at i entry post z -> framed_probe i first entry post z owner ->
+  probe_result i first entry post z owner.
+Proof.
+  intros * Ow Fit Get Hit Ask End Safe
+    (front & prior & rho & held & cmd & K & M & d & t & fs & y & returned & back & gap & picks & saved &
+      p & resume & F & mid & ev & rest & Part & Head & Body & Gap & Tail & Walk & Call & View & [Probe Frame] &
+      Link & Found & Text & Save & Back & ToEnd & Passive & Query & T & g &
+      slot & tag & u & steps & after & old & out & suffix & Slice & Sent & Left & Map & Addr &
+      Stored & Was & Deliver & Same & Idle & Done & Seen & _).
+  destruct Frame as [(a & key & find & w & sign & value & ret & L & N & cl & -> & -> &
+    Valid & Key & term & ty & n & f & ds & limits & G & Cont & Model & Norm & Ty & Away & Return & Frame)|
+    (a & tick & leave & frames & N & ret & L & H & cl & ds & limits & G & env & places & cont & -> & _)].
+  2: { left. exists front,prior,(fs ++ gap ++ ev::rest),rho,held,tick,cont,K.
+       exact (conj Part (conj Head (conj (routed_join _ _ _ _ _ Body (routed_join _ _ _ _ _ Gap Tail))
+         (conj Walk Call)))). }
+  right.
+  assert (Empty : fetch M (cache_field a) = Some (map_value T_values [])).
+  { destruct (proj1 Probe) as [(a0 & k0 & k & Eq & Empty)|(a0 & k & Eq & _)];[|discriminate Eq].
+    unfold cache_find in Eq. injection Eq as <- _ _. exact Empty. }
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+  pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ View)) as Early.
+  destruct (lookup_query i _ rho owner held K a key find M t fs returned back w sign value term ty n f
+    View Link Found Text Empty Early Valid Key Cont)
+    as (gap0 & picks0 & live & tick & next0 & g0 & Next & Free & EmptyAt & Time & StateAt & Exit).
+  pose proof (first_call_unique _ _ _ Next eq_refl _ _ ToEnd eq_refl) as Equal.
+  injection Equal as -> <- <- <- <-.
+  assert (Version : g0 = g).
+  { destruct (map_current _ _ _ _ _ EmptyAt) as (c & CellAt & _ & Age).
+    destruct (map_current _ _ _ _ _ Map) as (c' & CellAt' & _ & Age').
+    change (lookup (root (cache_field a)) (memory (src owner live)) = Some c') in CellAt'.
+    rewrite CellAt in CellAt'. injection CellAt' as <-. congruence. }
+  subst g0. rewrite StateAt in Seen.
+  set (start := next0 (RVal (cached_value a g 0))).
+  set (last := value_miss a term ty n f key).
+  destruct (through_charge i tau own h q read J raw l x fees next z after suffix picks owner out
+    (Running start (Automatic tick :: K) (cache_clock M tick a g 0))
+    (Running last K (State M (S (S tick)))) []
+    Get Hit Ask End Left ltac:(exists old;rewrite Done;reflexivity) Seen I ltac:(intros;exact I)
+    Exit (or_introl eq_refl))
+    as (hist & pt & rem & storage & Cut & Prefix & Suffix & Here & Path & At).
+  set (before := front ++ fs ++ gap ++ steps ++ hist).
+  assert (Split : post = before ++ rem) by (unfold before;rewrite Part,Slice,Cut;now repeat rewrite <- app_assoc).
+  assert (Run : runs entry before pt).
+  { exact (routed_join _ _ _ _ _ Head (routed_join _ _ _ _ _ Body
+      (routed_join _ _ _ _ _ Gap (routed_join _ _ _ _ _ Sent Prefix)))). }
+  exists before,pt,rem,picks,storage,a,term,ty,n,f,key,tick,K,M,value,w,sign,ds,limits,G,ret,L,N,cl.
+  refine (conj Split (conj Run (conj Suffix (conj Here (conj At (conj Early (conj Time (conj Valid
+    (conj Empty (conj Key (conj Model (conj Norm (conj Ty (conj Away (conj Frame (conj Return _)))))))))))))))).
+  exact (miss_before_load ctx im tau own h q read J raw l x fees next pt rem z picks owner storage
+    a term ty n f key K M (S (S tick)) value w sign ds limits G (Nat.pred fuel_bound) Linear.empty
+    Ow Fit Get Hit Ask End Suffix Here At Model Norm (proj2 Valid) Ty (proj1 Valid)
+    (unwind_suffix _ _ _ _ _ _ _ Safe Split Run)).
+Qed.
+Definition activity_with (keep : B.point -> point -> list event -> (nat -> bool) -> Prop -> Prop)
+    i init es z :=
   exists prefix x post sigma held mem j args k K,
     let first := at_host i sigma held mem (Invoke j args k) K in
     es = prefix ++ post /\ runs (initial i init) prefix x /\ runs x post z /\ at_client x first /\
     classified_at_load i init es z prefix x post sigma held mem j args k K /\
-    delivery i init es z prefix x post /\ framed_probe i first x post z held.
+    delivery i init es z prefix x post /\ keep first x post held (framed_probe i first x post z held).
+
+Definition first_activity := activity_with (fun _ _ _ _ P => P).
+
+Definition read_activity i init es z :=
+  activity_with (fun first x post owner P => P /\ probe_result i first x post z owner) i init es z.
+
+Lemma read_after_first : forall ctx im tau own h q read J raw l x fees next init es z,
+  let i := Check ctx im in let current := at_host i tau own h (Load q read) J in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  no_unwind_before i init es z -> first_activity i init es z -> read_activity i init es z.
+Proof.
+  intros * Ow Fit Get Hit Ask End Safe
+    (prefix & y & post & sigma & held & mem & j & args & k & K & Cut & Before & After & On & Class & Paid & Probe).
+  exists prefix,y,post,sigma,held,mem,j,args,k,K.
+  refine (conj Cut (conj Before (conj After (conj On (conj Class (conj Paid (conj Probe _))))))).
+  exact (probe_before_load ctx im tau own h q read J raw l x fees next _ y post z held
+    Ow Fit Get Hit Ask End (unwind_suffix _ _ _ _ _ _ _ Safe Cut Before) Probe).
+Qed.
 
 Lemma activity_before : forall ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
     init es z prefix previous flag s post sigma held mem j args k K,
