@@ -107,6 +107,127 @@ Proof.
     (live_start plain f s St)).
 Qed.
 
+(* Default construction introduces a header, without asking for a
+   node. A pending expression instead brings its existing tree. Run
+   the constructors in declaration order on the very heap advanced
+   by the client's BeginCell. *)
+From CppL Require NativeKernelOrderedTable NativeUnrTableStored
+  NativeUnrTableBuilder NativeUnrTableCopyReceipt NativeUnrTablePickedHost
+  NativeUnrTablePicks NativeUnrTableLoan NativeKernelLinearState.
+Section Declarations.
+Import NativeKernelLinearState ListNotations.
+Local Open Scope list_scope.
+
+Local Abbreviation root_tree := NativeKernelOrderedTable.tree.
+Local Abbreviation leaf_tree := NativeKernelOrderedTable.Leaf.
+Local Abbreviation declaration := (instance + root_tree)%type.
+
+Definition fields_to_start c : list declaration :=
+  flat_map (fun slot => match snd slot with
+    | RMap ord k w => [inl (Instance k w ord)] | _ => [] end)
+    (NativeUnrTableStored.tables_of c).
+Definition at_declaration R a val : list declaration :=
+  match NativeUnrTableStorage.expression (at_cell a) val with
+  | Some (_,clear) =>
+      match outgoing R with
+      | Some t => [inr t]
+      | None => if clear then fields_to_start C_Expression else [] end
+  | None =>
+      match val with
+      | VObj c _ => if Pos.eqb c C_Builder then fields_to_start C_Builder else []
+      | VMap ord k w [] => [inl (Instance k w ord)]
+      | _ => [] end
+  end.
+
+Definition introduce_header (d : declaration) k :=
+  match d with
+  | inl T => TCall false T 127 [] (fun r => match r with
+        | HVal v => TPlace v (fun _ => k) | _ => TStuck Construct end)
+  | inr t => TPlace (table_object t) (fun _ => k)
+  end.
+Local Definition placed_entry h (d : declaration) :=
+  placed (table_object (match d with inl _ => leaf_tree | inr t => t end)) h.
+
+Local Lemma headers_run : forall E ds k K h,
+  exists gs, truns E kernel_special (TRunning (fold_right introduce_header k ds) K h)
+    gs [] (TRunning k K (fold_left placed_entry ds h)).
+Proof.
+  intros E ds k K. induction ds as [|[T|t] ds IH]; intro h.
+  - exists []. constructor.
+  - destruct (IH (placed (table_object leaf_tree) h)) as (gs & Run).
+    exists (NativeUnrTarget.Action Control :: NativeUnrTarget.Action Control :: NativeUnrTarget.Action Construct :: gs).
+    eapply (truns_trans _ _ _ [NativeUnrTarget.Action Control; NativeUnrTarget.Action Control] [] _ (NativeUnrTarget.Action Construct :: gs) []).
+    + exact (NativeUnrTableBuilder.default_member_run E false T _ K h).
+    + refine (TNext _ _ _ _ _ _ [] _ _ _); [reflexivity|exact Run].
+  - destruct (IH (placed (table_object t) h)) as (gs & Run).
+    exists (NativeUnrTarget.Action Construct :: gs).
+    refine (TNext _ _ _ _ _ _ [] _ _ _); [reflexivity|exact Run].
+Qed.
+
+Local Abbreviation together h R :=
+  (HStore (client h) (autos h) (space R) (calls R) (claims R)).
+
+Local Lemma begun_store : forall h R a val,
+  fold_left placed_entry (at_declaration R a val) (together h R) =
+    together h (begin_cell R a val).
+Proof.
+  intros h R a val. unfold at_declaration,begin_cell.
+  destruct NativeUnrTableStored.member_tables as [Terms Builder].
+  destruct (NativeUnrTableStorage.expression (at_cell a) val) as [[p clear]|].
+  - unfold take_tree. destruct (outgoing R); [reflexivity|].
+    destruct clear; [|reflexivity]. unfold fields_to_start. now rewrite Terms.
+  - destruct val; try reflexivity.
+    + destruct (Pos.eqb _ _); [|reflexivity]. unfold fields_to_start. now rewrite Builder.
+    + destruct rows; reflexivity.
+Qed.
+
+Theorem table_declaration : forall f s es R pending b site a rs u n E tau val k K own h,
+  let p := (A.Point (b,NativeUnrTablePicks.AtClient site (E,(tau,PRunning (Begin val k) K own h))) a rs u,n) in
+  start sorted_table source_octets f s ->
+  NativeUnrTarget.path sorted_table s es (Within point ((R,pending),p)) ->
+  exists t w,
+    stepP ((R,pending),p) = Some (BeginCell val,(t,w)) /\
+    NativeUnrTarget.path sorted_table s (es ++ [BeginCell val]) (Within point (t,w)) /\
+    let address := next (client h) in
+    let before := together h R in let after := together h (fst t) in
+    numbered before /\ numbered after /\
+    forall cont stack, exists gs, flat_map NativeUnrBufferMachine.question gs = [] /\
+      truns E kernel_special
+        (TRunning (fold_right introduce_header cont (at_declaration R address val)) stack before)
+        gs [] (TRunning cont stack after).
+Proof.
+  intros f s es R pending b site a rs u n E tau val k K own h p St Path.
+  pose proof (proj1 (same_table_paths f s St es _) Path) as Run.
+  destruct (table_prefix _ _ _ _ St Run)
+    as (i & sigma & _ & rest & _ & _ & _ & _ & _ & _ & _ & Walk & _).
+  assert (Names : numbered (together h R)) by exact (numbered_run i sigma rest _ _ Walk).
+  assert (Step : exists e t w, stepP ((R,pending),p) = Some (e,(t,w))).
+  { assert (Sel : select R p = Some p) by (destruct n; reflexivity).
+    assert (Prep : prepare (R,pending) p = Some R)
+      by (destruct pending as [[[l x]|] mark]; reflexivity).
+    unfold stepP. change (fst (R,pending)) with R. rewrite Sel,Prep.
+    unfold p,P.stepP,A.stepP,NativeUnrTableLoan.loan_step.
+    cbn [A.active NativeUnrTablePickedHost.at_table NativeUnrTablePickedHost.calls_table snd].
+    destruct b; do 3 eexists; reflexivity. }
+  destruct Step as (e & t & w & Step).
+  destruct (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step)
+    as [-> Born].
+  exists t,w. split; [exact Step|]. split.
+  - apply (proj2 (same_table_paths f s St _ _)).
+    assert (Advance : transition plain (Within point ((R,pending),p)) (BeginCell val)
+      (Within point (t,w))) by (exists (t,w); now split).
+    clear - Run Advance. induction Run; cbn [app].
+    + econstructor; [exact Advance|constructor].
+    + econstructor; [eassumption|now apply IHRun].
+  - rewrite Born. split; [exact Names|]. split; [exact (fresh_cells _ _ _ Names)|].
+    intros cont stack.
+    destruct (headers_run E (at_declaration R (next (client h)) val) cont stack (together h R))
+      as (gs & Headers).
+    rewrite begun_store in Headers. exists gs. split; [|exact Headers].
+    exact (truns_questions _ _ _ _ _ _ Headers).
+Qed.
+End Declarations.
+
 Lemma live_invocation : forall r y n E tau j args k K own h,
   live sorted_table (Within point (r,(y,n))) ->
   A.client_point y = (E,(tau,PRunning (Invoke j args k) K own h)) ->

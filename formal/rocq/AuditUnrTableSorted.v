@@ -5,6 +5,9 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.sorted_from_host
   NativeUnrTableSorted.sorted_table_refined
   NativeUnrTableSorted.same_table_paths
+  NativeUnrTableSorted.headers_run
+  NativeUnrTableSorted.begun_store
+  NativeUnrTableSorted.table_declaration
   NativeUnrTableSorted.live_invocation
   NativeUnrTableSorted.table_reserve
   NativeUnrTableSorted.table_append
