@@ -1,0 +1,20 @@
+From CppL Require NativeUnrComparatorArguments.
+Print Assumptions NativeUnrComparatorArguments.impossible
+  NativeUnrComparatorArguments.value_read
+  NativeUnrComparatorArguments.failed_read
+  NativeUnrComparatorArguments.next_read
+  NativeUnrComparatorArguments.load_read
+  NativeUnrComparatorArguments.both
+  NativeUnrComparatorArguments.locations
+  NativeUnrComparatorArguments.named
+  NativeUnrComparatorArguments.projected
+  NativeUnrComparatorArguments.pointed_read
+  NativeUnrComparatorArguments.through_pointer
+  NativeUnrComparatorArguments.key
+  NativeUnrComparatorArguments.boundary
+  NativeUnrComparatorArguments.row
+  NativeUnrComparatorArguments.all_checked
+  NativeUnrComparatorArguments.one
+  NativeUnrComparatorArguments.through
+  NativeUnrComparatorArguments.all_members
+  NativeUnrComparatorArguments.both_orders.
