@@ -1,4 +1,4 @@
-From CppL Require NativeUnrPrimitiveMaximum NativeUnrIntegratedExecution.
+From CppL Require NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution.
 Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveMaximum.typed_site
   NativeUnrPrimitiveMaximum.round_function
@@ -7,4 +7,13 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveMaximum.direct
   NativeUnrPrimitiveMaximum.either
   NativeUnrPrimitiveMaximum.both
+  NativeUnrPrimitiveOperands.all_checked
+  NativeUnrPrimitiveOperands.named
+  NativeUnrPrimitiveOperands.ready
+  NativeUnrPrimitiveOperands.given
+  NativeUnrPrimitiveOperands.raw
+  NativeUnrPrimitiveOperands.indexed_read
+  NativeUnrPrimitiveOperands.direct
+  NativeUnrPrimitiveOperands.arity
+  NativeUnrPrimitiveOperands.early
   NativeUnrIntegratedExecution.execute.
