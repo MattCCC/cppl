@@ -1,11 +1,11 @@
 From CppL Require NativeKernelVerdict.
-Print Assumptions NativeKernelVerdict.run_completes.
-Print Assumptions NativeKernelVerdict.left_from.
-Print Assumptions NativeKernelVerdict.kernel_ends_exactly.
-Print Assumptions NativeKernelVerdict.returned_left.
-Print Assumptions NativeKernelVerdict.context_after.
-Print Assumptions NativeKernelVerdict.goal_after.
-Print Assumptions NativeKernelVerdict.evidence_after.
-Print Assumptions NativeKernelVerdict.limits_after.
-Print Assumptions NativeKernelVerdict.memory_after.
-Print Assumptions NativeKernelVerdict.caller_intact_after.
+Print Assumptions NativeKernelVerdict.run_completes
+  NativeKernelVerdict.left_from
+  NativeKernelVerdict.kernel_ends_exactly
+  NativeKernelVerdict.returned_left
+  NativeKernelVerdict.context_after
+  NativeKernelVerdict.goal_after
+  NativeKernelVerdict.evidence_after
+  NativeKernelVerdict.limits_after
+  NativeKernelVerdict.memory_after
+  NativeKernelVerdict.caller_intact_after.
