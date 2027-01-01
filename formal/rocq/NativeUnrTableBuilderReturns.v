@@ -11011,6 +11011,210 @@ Local Abbreviation identity_rows index val ix :=
   (NativeUnrTablePathWrapTerm.placed_rows [(index,val)]
     (NativeKernelCertificate.rows_before ix [(index,val)]) ix 1 (Normal (RVal VUnit))).
 
+Local Abbreviation coefficient_message := NativeUnrTableSubtractLoop.overflow_text.
+Local Abbreviation coefficient_error :=
+  (NativeUnrTableRegistrationBound.rejected (NativeKernelSubtractDiagnostic.malformed coefficient_message)).
+
+(* The second comparison returns through the equality caller. The first
+   comparison keeps its own continuation for the reverse inequality. *)
+Definition comparison_exit E (first : rv -> command) stack (call : rv -> command) K :=
+  forall M n ok v, let r := RVal (VExp RUnit (RClass C_CoreError) ok v) in
+    passage E [] (Running (first r) stack (State M n)) (Running (call r) K (State M n)).
+
+Lemma reverse_exit : forall E call K, comparison_exit E reverse_reply (Caller call :: K) call K.
+Proof. exact (fun E call K M n ok v => NativeUnrTablePathEqualityText.equality_exit E M n call K ok v). Qed.
+
+Lemma coefficient_refused : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest choices own M clock a p q copy gen ps x n call K prefix loc index total count body first stack,
+  let N := subtotal copy (NativeUnrTableScaleText.factor_memory clock 0 M) gen ps x in
+  let ret := comparison_return a p q clock in
+  let F := NativeUnrTableSubtractText.result_stack clock first stack in
+  let J := Automatic copy :: Caller ret :: F in
+  let msg := coefficient_message in
+  let next := turn_cont loc index total count body (subtraction_return copy p q) in
+  let kind := NativeUnrTableSubtractResult.subtract_kind in
+  let cmd := Acquire [Text (String.length msg)] (NativeUnrTableSubtractLoop.coefficient_failure kind next) in
+  comparison_exit (actual i) first stack call K -> calling (snd z) = Some dest ->
+  result_at prefix i init es z choices own (fun _ => cmd) J (State N n) (Normal (RVal VUnit)) ->
+  read_result prefix i init es z choices own call K (State M (S (S (S (S n))))) (Normal coefficient_error).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Exit End Asked.
+  set (fail := fun r => NativeUnrSource.finish kernel_layout kind r next).
+  destruct (advance_result_at prefix i init es z choices own (fun _ => cmd) J N n (Normal (RVal VUnit))
+    fail J (State N (NativeUnrTablePathRepeat.diagnostic_clock (actual i) n msg))
+    (NativeUnrTablePathRepeat.diagnostic_result (actual i) n msg) _ _ End Asked
+    (NativeUnrTablePathRepeat.report_passage _ _ _ _ _ _)) as (pre & Steps & Report).
+  unfold NativeUnrTablePathRepeat.diagnostic_clock,NativeUnrTablePathRepeat.diagnostic_result in Report.
+  destruct (serve (actual i) n 0 [Text (String.length msg)]) as [ex|] eqn:Claim.
+  { exfalso. refine (no_thrown_result i init es z Ready Ow Fit Earlier choices own fail J (State N (S n)) ex _
+      End (serve_kind _ _ _ _ _ Claim) _). exists pre. exact Report. }
+  set (L := NativeUnrTableScaleText.factor_memory clock 0 M).
+  assert (Drop : passage (actual i) []
+      (Running (fail (NativeUnrTablePathRepeat.malformed_reply msg)) J (State N (S (S n))))
+      (Running (ret (NativeUnrTableSubtractResult.diagnostic_value msg)) F (State L (S (S n))))).
+  { change (passage (actual i) [] (Running (subtraction_return copy p q
+        (CReturn (NativeUnrTableSubtractResult.diagnostic_value msg))) J (State N (S (S n))))
+      (Running (ret (NativeUnrTableSubtractResult.diagnostic_value msg)) F (State L (S (S n))))).
+    unfold J,N. cbn [snd]. expose_source. apply pass_leave. expose_source. step_control. apply resting. }
+  pose proof (advance_result_at pre i init es z choices own fail J N (S (S n))
+    (Normal (NativeUnrTablePathRepeat.malformed_reply msg)) ret F (State L (S (S n)))
+    (Normal (NativeUnrTableSubtractResult.diagnostic_value msg)) [] _ End Report Drop) as Sent.
+  destruct (subtraction_rejected i init es z Ready Ow Fit Earlier dest pre choices own M clock a p q
+    (S (S n)) first stack n msg ltac:(discriminate) End ltac:(rewrite Claim;exact Sent))
+    as (last & Local & Returned).
+  refine (read_join _ _ _ _ _ _ _ _ _ _ _ _ (through_join _ _ _ _ _ _ Steps Local) _).
+  exact (advance_result_at last i init es z choices own first stack M _ (Normal coefficient_error)
+    call K _ (Normal coefficient_error) [] _ End Returned
+    (Exit M _ false _)).
+Qed.
+
+Local Abbreviation reverse_loop loc index total count body ret :=
+  (NativeUnrSource.turns_over 123 125 count (RVal (VIter loc index)) (RVal (VIter loc total)) body ret).
+
+Local Abbreviation range_frames f a p q first stack :=
+  (Automatic (S (S f)) :: Caller (comparison_return a q p (S f)) ::
+    NativeUnrTableSubtractText.result_stack (S f) first stack).
+Definition donor_slot (boxed : bool) version i init (es : list event) start f c ps x :=
+  exists source stamp data site tau own h cmd K M,
+    let p := at_host i tau own h cmd K in
+    (if boxed then True else source = start) /\ stamp <= S (S (S f)) /\
+    List.length source <= List.length es /\
+    runs (initial i init) source (data,(A.outside false site p,0)) /\
+    client_at i p (tau,Running cmd K (State M stamp)) /\
+    lookup c M = Some (Cell (if boxed then 0 else version) (copy_object boxed ps x)) /\
+    stored_copy boxed (fst data) c ps.
+
+Lemma boxed_donor : forall i init es z choices own a K call start c ps x y f N,
+  let p := copy_place true c in let q := at_cell (S c) in
+  let d := S (S f) in let F := reverse_frames f a p q call K in
+  c < f -> lookup c N = Some (Cell 0 (copy_object true ps x)) ->
+  scan_with_copy true start i init es z choices own (reverse_scan_rows f p q ps) F (State (reverse_store f N y) (S d)) c ps ->
+  donor_slot true 0 i init es start f c ps x.
+Proof.
+  intros * Early CellAt (source & before & _ & ([r pt] & tail & site & h & Cut & Beg & Rest & Here & At)
+    & Run & Held).
+  assert (EqEntry : before = (r,pt)).
+  { rewrite <- (List.app_nil_r source) in Beg.
+    pose proof (drop_walk _ _ _ _ _ Run _ _ Beg) as Empty. now inversion Empty. }
+  subst before. cbn [snd] in Here. subst pt.
+  exists source,(S d),r,site,choices,own,h,(reverse_scan_rows f p q ps),F,(reverse_store f N y).
+  split;[exact I|]. split;[exact (le_n _)|]. split;[rewrite Cut,length_app;lia|].
+  split;[exact Beg|]. split;[exact At|]. split;[|exact Held].
+  unfold NativeUnrTableSubtractResult.working,NativeUnrTableScaleText.factor_memory.
+  now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
+Qed.
+
+Definition range_step (boxed : bool) version q first stack i init es z choices own a K call pre c ps y f N base_gen rs n index count ix v :=
+  let p := copy_place boxed c in let source_gen := if boxed then 0 else version in
+  let d := S (S f) in let L := reverse_memory f N in
+  let F := range_frames f a p q first stack in let total := List.length (enc_terms ps) in
+  let body := NativeUnrTableSubtractText.sub_body d q p in let ret := subtraction_return d q p in
+  let loc := stamped source_gen (NativeUnrTableSubtractText.terms_member p) in
+  let donor := NativeUnrSource.row_at loc index in let next := turn_cont loc index total count body ret in
+  let delta := (entry_coefficient ix rs - v)%Z in let val := NativeCxxInteger.convert (KI 128) delta in
+  let kind := NativeUnrTableSubtractResult.subtract_kind in
+  let step := NativeUnrTableSubtractLoop.next_term d donor next (NativeCxxInteger.in_kind (KI 128) delta)
+    val (NativeUnrTableSubtractLoop.coefficient_failure kind next) in
+  let stamp := stamp_after base_gen ix rs in let placed := setting ix val rs in
+  let kept := kept_rows ix val rs in let gen := kept_stamp stamp val in
+  let stop := S (S (S (access_clock n ix rs))) in
+  let more := reverse_loop loc (S index) total count body ret in
+  exists prefix entry, terms_only i init pre prefix /\
+    through_calls i init pre prefix (writes_terms d) /\
+    result_at prefix i init es z choices own (fun _ => step) F
+      (State (subtotal d L stamp placed y) stop) (Normal (RVal VUnit)) /\
+    runs (initial i init) prefix entry /\ stored_terms (fst (fst entry)) d placed /\
+    ((NativeCxxInteger.in_kind (KI 128) delta = false /\
+      read_result prefix i init es z choices own call K (State N (S (S (S (S stop))))) (Normal coefficient_error)) \/
+     (NativeCxxInteger.in_kind (KI 128) delta = true /\ occupied kept /\ rows_fit kept /\
+      exists after, through_calls i init prefix after (writes_terms d) /\
+        scan_with_terms after i init es z choices own more F (State (subtotal d L gen kept y) stop) d kept)).
+
+Lemma range_step_in_run : forall (boxed : bool) version q first stack i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall choices own a K call start pre c ps x y f N base_gen rs n index count ix v,
+  let p := copy_place boxed c in let source_gen := if boxed then 0 else version in
+  let d := S (S f) in let L := reverse_memory f N in let F := range_frames f a p q first stack in
+  let M := subtotal d L base_gen rs y in let total := List.length (enc_terms ps) in
+  let body := NativeUnrTableSubtractText.sub_body d q p in let ret := subtraction_return d q p in
+  let loc := stamped source_gen (NativeUnrTableSubtractText.terms_member p) in
+  let donor := NativeUnrSource.row_at loc index in let cont := turn_cont loc index total count body ret in
+  let k := NativeUnrTableSubtractLoop.after_subscript d (NativeUnrTableSubtractText.sub_env q p)
+    donor NativeUnrTableSubtractResult.subtract_kind None cont in
+  c < f -> S d <= n -> index < total ->
+  lookup c N = Some (Cell source_gen (copy_object boxed ps x)) ->
+  comparison_exit (actual i) first stack call K ->
+  (if boxed then True else through_calls i init start pre (writes_terms d)) ->
+  donor_slot boxed version i init es start f c ps x ->
+  occupied rs -> rows_fit rs -> fits_index ix -> fits_wide v ->
+  fetch M donor = Some (VPair (V_index ix) (V_wide v)) ->
+  coefficient_paid_from base_gen rs pre i init es z choices own d L y n ix k F ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  range_step boxed version q first stack i init es z choices own a K call pre c ps y f N base_gen rs n index count ix v.
+Proof.
+  intros boxed version q first stack i init es z Ready Ow Fit Earlier Prior. intros * End.
+  intros choices own a K call start pre c ps x y f N base_gen rs n index count ix v p source_gen d L F M total body ret
+    loc donor cont k Early Time Bound CellAt Exit Prefix Scan Order Fits Key Value Pair Got.
+  unfold M,NativeUnrTableSubtractResult.working in Pair.
+  rewrite NativeCxxLogic.fetch_there in Pair by (destruct boxed;change (c <> S (S f));lia).
+  destruct (converted_in_run base_gen rs Order i init es z Ready Ow Fit Earlier Prior
+    _ pre choices own d L y n ix (NativeUnrTableSubtractText.sub_env q p) donor
+    NativeUnrTableSubtractResult.subtract_kind None loc index total count body ret F v End
+    ltac:(unfold NativeUnrTableSubtractResult.working;rewrite NativeCxxLogic.fetch_there by
+      (destruct boxed;change (c <> S (S f));lia);exact (NativeCxxLogic.fetch_member _ _ F_second _ _ Pair eq_refl))
+    Value Got) as (failure & Diagnostic & Post).
+  rewrite (Diagnostic _ eq_refl) in Post.
+  destruct Post as (prefix & entry & Limit & Route & Asked & Reach & Working).
+  set (delta := (entry_coefficient ix rs-v)%Z) in *.
+  set (val := NativeCxxInteger.convert (KI 128) delta) in *.
+  set (more := reverse_loop loc (S index) total count body ret).
+  set (stamp := stamp_after base_gen ix rs) in *.
+  set (placed := setting ix val rs) in *.
+  set (result := subtotal d L stamp placed y).
+  set (stop := S (S (S (access_clock n ix rs)))) in *.
+  set (kept := kept_rows ix val rs). set (gen := kept_stamp stamp val).
+  set (updated := subtotal d L gen kept y).
+  enough (Next : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+    (NativeCxxInteger.in_kind (KI 128) delta = false /\
+      read_result prefix i init es z choices own call K (State N (S (S (S (S stop))))) (Normal coefficient_error)) \/
+    (NativeCxxInteger.in_kind (KI 128) delta = true /\ occupied kept /\ rows_fit kept /\
+     exists after, through_calls i init prefix after (writes_terms d) /\
+       scan_with_terms after i init es z choices own more F (State updated stop) d kept)).
+  { destruct Next as [Done|Next];[now left|right].
+    exists prefix,entry. exact (conj Limit (conj Route (conj Asked (conj Reach (conj Working Next))))). }
+  unfold NativeUnrTableSubtractLoop.next_term in Asked.
+  destruct (NativeCxxInteger.in_kind (KI 128) delta) eqn:Ok.
+  2: { right. left. split;[reflexivity|].
+       exact (coefficient_refused i init es z Ready Ow Fit Earlier _ choices own N (S f) a q p d stamp
+         placed y stop call K prefix loc index total count body first stack Exit End Asked). }
+  destruct (coefficient_next i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+    choices own d L y stop ix (NativeUnrTableSubtractLoop.variable_field donor) (cont CNext) F
+    prefix entry stamp rs val Order Fits Key (NativeUnrTableSubtractResult.converted_wide _ _)
+    Asked Reach Working ltac:(unfold NativeUnrTableSubtractResult.working;
+      rewrite NativeCxxLogic.fetch_there by (destruct boxed;change (c <> S (S f));lia);
+      exact (NativeCxxLogic.fetch_member _ _ F_first _ _ Pair eq_refl)))
+    as [Done|(Sorted & Safe & after & target & Flow & Increment & Reached & Rows)];[now left|].
+  destruct Scan as (source & stamp0 & r & site & tau & who & h & cmd & frames & heap &
+    Base & StartTime & Short & Beg & At & Read & Held).
+  assert (Stored : lookup c updated = Some (Cell source_gen (copy_object boxed ps x))).
+  { unfold updated,d,L,NativeUnrTableSubtractResult.working,NativeUnrTableScaleText.factor_memory.
+    now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+  assert (History : if boxed then True else through_calls i init source after (other_owner c)).
+  { destruct boxed;[exact I|]. subst source.
+    exact (proj2 (subscript_effects _ _ _ _ _ (through_join _ _ _ _ _ _
+      (through_join _ _ _ _ _ _ Prefix Route) Flow)) c ltac:(unfold d;lia)). }
+  destruct (increment_from_slot boxed i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+    source choices own updated stop d kept c version ps x stamp0 index total count
+    body ret F after target Bound eq_refl ltac:(unfold stop,access_clock,d in *;
+      destruct (NativeKernelCertificate.row_found ix rs);lia)
+    ltac:(exists r,site,tau,who,h,cmd,frames,heap;exact (conj Short (conj Beg (conj At (conj Read Held)))))
+    Stored History Increment Reached Rows) as [Done|Later];[now left|right;right].
+  exact (conj eq_refl (conj Sorted (conj Safe (ex_intro _ after (conj Flow Later))))).
+Qed.
+
 Definition identity_read i init es z choices own a call K c f gen M clock x ps start :=
   let p := copy_place true c in let q := at_cell f in let d := S clock in
   let L := NativeUnrTableScaleText.factor_memory clock 0 M in
@@ -11033,7 +11237,10 @@ Definition identity_read i init es z choices own a call K c f gen M clock x ps s
         J (State N (S d)) (Normal (RVal VUnit)) /\
       ((exists pt, runs (initial i init) prefix pt /\ detached_from i init prefix pt 0) \/
        (installed_operand i init es 0 d (enc_expression [] x) /\
-        subscript_paid start i init es z choices own d L x (S d) ix k J)).
+        subscript_paid start i init es z choices own d L x (S d) ix k J /\
+        range_step false gen p (first_comparison a p q) (Caller call::K)
+          i init es z choices own a (Caller call::K) (first_comparison a p q) start f ps x
+          (Nat.pred clock) M 0 [] (S d) 0 (List.length (enc_terms rs)) ix v)).
 
 Lemma identity_read_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -11145,7 +11352,10 @@ Proof.
       (installed_operand i init es 0 b (enc_expression [] x) /\
         subscript_paid start i init es z choices own b P x (S b) key
           (NativeUnrTableSubtractLoop.after_subscript b (NativeUnrTableSubtractText.sub_env u v)
-            donor NativeUnrTableSubtractResult.subtract_kind None cont) G)).
+            donor NativeUnrTableSubtractResult.subtract_kind None cont) G /\
+        range_step false gen u (first_comparison a u v) (Caller call::stack)
+          i init es z choices own a (Caller call::stack) (first_comparison a u v) start f ((key,amount)::rs) x
+          clock L 0 [] (S b) 0 (List.length (enc_terms rs)) key amount)).
   { destruct Later as [Done|Next];[now left|right]. exists call. split;[exact Back|].
     exists take,pre. split;[exact Reads|]. split;[exact Open|]. split;[exact Scan|].
     exists key,amount,rs. exact (conj eq_refl (conj Pay Next)). }
@@ -11172,7 +11382,19 @@ Proof.
       es state out' choices own live' (reverse_command b u v donor cont) G N (S b) Birth (Nat.le_refl _)
       Past Seen (NativeCxxHeapLogic.lookup_cons_eq _ _ _) eq_refl) as (pos & tag & Addr & Stored).
     exists pos,tag,Leaf. exact (conj Addr (conj Stored eq_refl)).
-  - right. right. exact (conj Birth Got).
+  - set (reply := first_comparison a u v).
+    set (frames := Caller call :: stack).
+    assert (Origin : donor_slot false gen i init es start clock f ((key,amount)::rs) 0).
+    { exists start,clock,data,out,choices,own,h,cmd,stack,L.
+      split;[reflexivity|]. split;[lia|]. split;[rewrite Cut,length_app;lia|].
+      exact (conj Beg (conj View (conj RightCell Terms))). }
+    destruct (range_step_in_run false gen u reply frames i init es z Ready Ow Fit Earlier Prior
+      rho held mem op J End choices own a frames reply start start f ((key,amount)::rs) 0 x clock L
+      0 [] (S b) 0 (List.length (enc_terms rs)) key amount Older (le_n _) (Nat.lt_0_succ _)
+      RightCell ltac:(intros M0 n0 ok v0;apply resting)
+      ltac:(intros allow _ _ base initialProof;exact initialProof) Origin
+      ltac:(constructor) I Key Value Pair Got) as [Done|Step];[now left|right;right].
+    exact (conj Birth (conj Got Step)).
 Qed.
 
 (* The divisor is read from its local cell. Its coefficient goes into a
@@ -13995,10 +14217,6 @@ Proof.
         (row::rows) x Start Beg One AtPost (Nat.lt_le_incl _ _ Len) End (or_introl Time) I Old New Held).
 Qed.
 
-Local Abbreviation coefficient_message := NativeUnrTableSubtractLoop.overflow_text.
-Local Abbreviation coefficient_error :=
-  (NativeUnrTableRegistrationBound.rejected (NativeKernelSubtractDiagnostic.malformed coefficient_message)).
-
 Lemma coefficient_rejected : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall dest choices own M clock a p q copy gen ps x n call K prefix loc index total count body,
@@ -14015,63 +14233,12 @@ Lemma coefficient_rejected : forall i init es z,
   read_result prefix i init es z choices own call K (State M (S (S (S (S n))))) (Normal coefficient_error).
 Proof.
   intros * Ready Ow Fit Earlier. intros * End Asked.
-  set (fail := fun r => NativeUnrSource.finish kernel_layout kind r next).
-  destruct (advance_result_at prefix i init es z choices own (fun _ => cmd) J N n (Normal (RVal VUnit))
-    fail J (State N (NativeUnrTablePathRepeat.diagnostic_clock (actual i) n msg))
-    (NativeUnrTablePathRepeat.diagnostic_result (actual i) n msg) _ _ End Asked
-    (NativeUnrTablePathRepeat.report_passage _ _ _ _ _ _)) as (pre & Steps & Report).
-  unfold NativeUnrTablePathRepeat.diagnostic_clock,NativeUnrTablePathRepeat.diagnostic_result in Report.
-  destruct (serve (actual i) n 0 [Text (String.length msg)]) as [ex|] eqn:Claim.
-  { exfalso. refine (no_thrown_result i init es z Ready Ow Fit Earlier choices own fail J (State N (S n)) ex _
-      End (serve_kind _ _ _ _ _ Claim) _). exists pre. exact Report. }
-  set (L := NativeUnrTableScaleText.factor_memory clock 0 M).
-  assert (Drop : passage (actual i) []
-      (Running (fail (NativeUnrTablePathRepeat.malformed_reply msg)) J (State N (S (S n))))
-      (Running (ret (NativeUnrTableSubtractResult.diagnostic_value msg)) F (State L (S (S n))))).
-  { change (passage (actual i) [] (Running (subtraction_return copy p q
-        (CReturn (NativeUnrTableSubtractResult.diagnostic_value msg))) J (State N (S (S n))))
-      (Running (ret (NativeUnrTableSubtractResult.diagnostic_value msg)) F (State L (S (S n))))).
-    unfold J,N. cbn [snd]. expose_source. apply pass_leave. expose_source. step_control. apply resting. }
-  pose proof (advance_result_at pre i init es z choices own fail J N (S (S n))
-    (Normal (NativeUnrTablePathRepeat.malformed_reply msg)) ret F (State L (S (S n)))
-    (Normal (NativeUnrTableSubtractResult.diagnostic_value msg)) [] _ End Report Drop) as Sent.
-  destruct (subtraction_rejected i init es z Ready Ow Fit Earlier dest pre choices own M clock a p q
-    (S (S n)) reverse_reply (Caller call::K) n msg ltac:(discriminate) End ltac:(rewrite Claim;exact Sent))
-    as (last & Local & Returned).
-  refine (read_join _ _ _ _ _ _ _ _ _ _ _ _ (through_join _ _ _ _ _ _ Steps Local) _).
-  exact (advance_result_at last i init es z choices own reverse_reply (Caller call::K) M _ (Normal coefficient_error)
-    call K _ (Normal coefficient_error) [] _ End Returned
-    (NativeUnrTablePathEqualityText.equality_exit (actual i) M _ call K false _)).
+  exact (coefficient_refused i init es z Ready Ow Fit Earlier dest choices own M clock a p q copy gen ps x n
+    call K prefix loc index total count body reverse_reply (Caller call::K) (reverse_exit _ _ _) End Asked).
 Qed.
 
-Local Abbreviation reverse_loop loc index total count body ret :=
-  (NativeUnrSource.turns_over 123 125 count (RVal (VIter loc index)) (RVal (VIter loc total)) body ret).
-
-Definition boxed_step i init es z choices own a K call pre c ps y f N base_gen rs n index count ix v :=
-  let p := copy_place true c in let q := at_cell (S c) in
-  let d := S (S f) in let L := reverse_memory f N in
-  let F := reverse_frames f a p q call K in let total := List.length (enc_terms ps) in
-  let body := NativeUnrTableSubtractText.sub_body d q p in let ret := subtraction_return d q p in
-  let loc := stamped 0 (NativeUnrTableSubtractText.terms_member p) in
-  let donor := NativeUnrSource.row_at loc index in let next := turn_cont loc index total count body ret in
-  let delta := (entry_coefficient ix rs - v)%Z in let val := NativeCxxInteger.convert (KI 128) delta in
-  let kind := NativeUnrTableSubtractResult.subtract_kind in
-  let step := NativeUnrTableSubtractLoop.next_term d donor next (NativeCxxInteger.in_kind (KI 128) delta)
-    val (NativeUnrTableSubtractLoop.coefficient_failure kind next) in
-  let stamp := stamp_after base_gen ix rs in let placed := setting ix val rs in
-  let kept := kept_rows ix val rs in let gen := kept_stamp stamp val in
-  let stop := S (S (S (access_clock n ix rs))) in
-  let more := reverse_loop loc (S index) total count body ret in
-  exists prefix entry, terms_only i init pre prefix /\
-    through_calls i init pre prefix (writes_terms d) /\
-    result_at prefix i init es z choices own (fun _ => step) F
-      (State (subtotal d L stamp placed y) stop) (Normal (RVal VUnit)) /\
-    runs (initial i init) prefix entry /\ stored_terms (fst (fst entry)) d placed /\
-    ((NativeCxxInteger.in_kind (KI 128) delta = false /\
-      read_result prefix i init es z choices own call K (State N (S (S (S (S stop))))) (Normal coefficient_error)) \/
-     (NativeCxxInteger.in_kind (KI 128) delta = true /\ occupied kept /\ rows_fit kept /\
-      exists after, through_calls i init prefix after (writes_terms d) /\
-        scan_with_terms after i init es z choices own more F (State (subtotal d L gen kept y) stop) d kept)).
+Definition boxed_step i init es z choices own a K call pre c :=
+  range_step true 0 (at_cell (S c)) reverse_reply (Caller call::K) i init es z choices own a K call pre c.
 
 Lemma boxed_step_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -14095,68 +14262,11 @@ Lemma boxed_step_in_run : forall i init es z,
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   boxed_step i init es z choices own a K call pre c ps y f N base_gen rs n index count ix v.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End.
-  intros choices own a K call start pre c ps x y f N base_gen rs n index count ix v p q d L F M total body ret
-    loc donor cont k Early Time Bound CellAt Scan Order Fits Key Value Pair Got.
-  unfold M,NativeUnrTableSubtractResult.working in Pair.
-  rewrite NativeCxxLogic.fetch_there in Pair by (change (c <> S (S f));lia).
-  destruct (converted_in_run base_gen rs Order i init es z Ready Ow Fit Earlier Prior
-    _ pre choices own d L y n ix (NativeUnrTableSubtractText.sub_env q p) donor
-    NativeUnrTableSubtractResult.subtract_kind None loc index total count body ret F v End
-    ltac:(unfold NativeUnrTableSubtractResult.working;rewrite NativeCxxLogic.fetch_there by
-      (change (c <> S (S f));lia);exact (NativeCxxLogic.fetch_member _ _ F_second _ _ Pair eq_refl))
-    Value Got) as (failure & Diagnostic & Post).
-  rewrite (Diagnostic _ eq_refl) in Post.
-  destruct Post as (prefix & entry & Limit & Route & Asked & Reach & Working).
-  set (delta := (entry_coefficient ix rs-v)%Z) in *.
-  set (val := NativeCxxInteger.convert (KI 128) delta) in *.
-  set (more := reverse_loop loc (S index) total count body ret).
-  set (stamp := stamp_after base_gen ix rs) in *.
-  set (placed := setting ix val rs) in *.
-  set (result := subtotal d L stamp placed y).
-  set (stop := S (S (S (access_clock n ix rs)))) in *.
-  set (kept := kept_rows ix val rs). set (gen := kept_stamp stamp val).
-  set (updated := subtotal d L gen kept y).
-  enough (Next : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-    (NativeCxxInteger.in_kind (KI 128) delta = false /\
-      read_result prefix i init es z choices own call K (State N (S (S (S (S stop))))) (Normal coefficient_error)) \/
-    (NativeCxxInteger.in_kind (KI 128) delta = true /\ occupied kept /\ rows_fit kept /\
-     exists after, through_calls i init prefix after (writes_terms d) /\
-       scan_with_terms after i init es z choices own more F (State updated stop) d kept)).
-  { destruct Next as [Done|Next];[now left|right].
-    exists prefix,entry. exact (conj Limit (conj Route (conj Asked (conj Reach (conj Working Next))))). }
-  unfold NativeUnrTableSubtractLoop.next_term in Asked.
-  destruct (NativeCxxInteger.in_kind (KI 128) delta) eqn:Ok.
-  2: { right. left. split;[reflexivity|].
-       exact (coefficient_rejected i init es z Ready Ow Fit Earlier _ choices own N (S f) a q p d stamp
-         placed y stop call K prefix loc index total count body End Asked). }
-  destruct (coefficient_next i init es z Ready Ow Fit Earlier Prior rho held mem op J End
-    choices own d L y stop ix (NativeUnrTableSubtractLoop.variable_field donor) (cont CNext) F
-    prefix entry stamp rs val Order Fits Key (NativeUnrTableSubtractResult.converted_wide _ _)
-    Asked Reach Working ltac:(unfold NativeUnrTableSubtractResult.working;
-      rewrite NativeCxxLogic.fetch_there by (change (c <> S (S f));lia);
-      exact (NativeCxxLogic.fetch_member _ _ F_first _ _ Pair eq_refl)))
-    as [Done|(Sorted & Safe & after & target & Flow & Increment & Reached & Rows)];[now left|].
-  destruct Scan as (source & before & _ & ([r pt] & tail & site & h & Cut & Beg & Rest & Here & At)
-    & Run & Held).
-  assert (EqEntry : before = (r,pt)).
-  { rewrite <- (List.app_nil_r source) in Beg.
-    pose proof (drop_walk _ _ _ _ _ Run _ _ Beg) as Empty. now inversion Empty. }
-  subst before. cbn [snd] in Here. subst pt.
-  assert (Read : lookup c (reverse_store f N y) = Some (Cell 0 (copy_object true ps x))).
-  { unfold NativeUnrTableSubtractResult.working,NativeUnrTableScaleText.factor_memory.
-    now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
-  assert (Stored : lookup c updated = Some (Cell 0 (copy_object true ps x))).
-  { unfold updated,d,L,NativeUnrTableSubtractResult.working,NativeUnrTableScaleText.factor_memory.
-    now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
-  destruct (increment_from_slot true i init es z Ready Ow Fit Earlier Prior rho held mem op J End
-    source choices own updated stop d kept c 0 ps x (S d) index total count
-    body ret F after target Bound eq_refl ltac:(unfold stop,access_clock;
-      destruct (NativeKernelCertificate.row_found ix rs);lia)
-    ltac:(exists r,site,choices,own,h,(reverse_scan_rows f p q ps),F,(reverse_store f N y);
-      split;[rewrite Cut,length_app;lia|exact (conj Beg (conj At (conj Read Held)))])
-    Stored I Increment Reached Rows) as [Done|Later];[now left|right;right].
-  exact (conj eq_refl (conj Sorted (conj Safe (ex_intro _ after (conj Flow Later))))).
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Early Time Bound CellAt Scan.
+  exact (range_step_in_run true 0 q reverse_reply (Caller call::K) i init es z Ready Ow Fit Earlier Prior
+    rho held mem op J End choices own a K call start pre c ps x y f N base_gen rs n index count ix v
+    Early Time Bound CellAt (reverse_exit _ _ _) I (boxed_donor i init es z choices own a K call
+      start c ps x y f N Early CellAt Scan)).
 Qed.
 
 Lemma boxed_next_in_run : forall i init es z,
