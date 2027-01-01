@@ -398,11 +398,28 @@ Definition initial_probe cmd M :=
   exists a k, cmd = Invoke 133 [RLoc (terms_member (at_cell a))] k /\
     fetch M (terms_member (at_cell a)) = Some (map_value NativeUnrTableStored.T_terms []).
 
+From CppL Require NativeUnrTableBuildPrefixKey NativeUnrTableCache NativeKernelLinearValues.
+
+Definition probe_at cmd M d :=
+  initial_probe cmd M /\
+  match cmd with
+  | Invoke 135 [RLoc p;RLoc q] k =>
+    exists a key w sign x term ty n f,
+      p = field a F_values_ /\ q = at_cell key /\ d = S key /\ a < d /\
+      NativeKernelLinearValues.key_fits (w,sign,x) /\ fetch M q = Some (enc_typed w sign x) /\
+      k = NativeUnrTableCache.cache_resume
+        (NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key)
+        (NativeUnrTableBuildPrefixKey.prepared_exit n)
+  | Invoke 133 [RLoc p] k =>
+    forall g, exists done, k (RVal (VIter (stamped g p) 0)) = Invoke 134 [RLoc p] done
+  | _ => False
+  end.
+
 Definition first_member i first own n :=
   exists events tau out cmd K M d,
     let site := at_host i tau own out cmd K in
     host_walk first events site /\ at_table site = true /\
-    Client.client_at i site (tau,Running cmd K (State M d)) /\ initial_probe cmd M /\
+    Client.client_at i site (tau,Running cmd K (State M d)) /\ probe_at cmd M d /\
     ~ past_cell (S n) (State M d).
 
 Lemma operation_member : forall i first own a ret K M St P n,
@@ -410,16 +427,21 @@ Lemma operation_member : forall i first own a ret K M St P n,
   In (S n) (map fst M) -> first_member i first own n.
 Proof.
   intros * [(events & picks & out & L & key & x & w & sign & frames & resume &
-    Walk & Seen & Probe & _ & _ & cl & term & ty & level & f & ds & limits & G &
-    _ & _ & _ & _ & _ & Back & _)|
+    Walk & Seen & Probe & Valid & Key & cl & term & ty & level & f & ds & limits & G &
+    Cont & Model & _ & _ & _ & Back & _)|
     (events & picks & out & L & tick & frames & resume & Walk & Seen & ds & limits & G & cl &
      _ & _ & _ & _ & env & places & (_ & Back & _) & _)] Present.
   - eexists events,picks,out,_,frames,L,(S key).
     split;[exact Walk|]. split;[reflexivity|]. split;[exact Seen|].
-    split;[left;exists a,key,resume;now split|].
+    split.
+    { split;[left;exists a,key,resume;now split|].
+      destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+      pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ Seen)) as Early.
+      exists a,key,w,sign,x,term,ty,level,f.
+      exact (conj eq_refl (conj eq_refl (conj eq_refl (conj Early (conj Valid (conj Key Cont)))))). }
     destruct (Back (S key) (Thrown AllocationFailure) eq_refl) as (price & clock & answer & _ & _ & Exit).
     exact (still_present _ _ _ _ _ _ _ _ (S n) Exit (or_intror Present)).
-  - destruct (impossible_reads (actual i) L tick a resume frames) as (intro0 & cont & Enter & Text & Empty).
+  - destruct (impossible_scan (actual i) L tick a resume frames) as (intro0 & cont & Enter & Text & Empty & Query).
     set (c := impossible_call a resume).
     set (start := (picks,Running c frames (State L tick))).
     set (d := S (S (S tick))).
@@ -433,7 +455,9 @@ Proof.
       as (pre & more & live & _ & _ & Tail & _ & View).
     exists (events ++ more),picks,live,call,F,N,(S (S d)).
     split;[exact (walks_together _ _ _ Walk _ _ Tail)|]. split;[reflexivity|]. split;[exact View|].
-    split;[right;exists tick,cont;now split|].
+    split.
+    { split;[right;exists tick,cont;now split|].
+      intro g. destruct (Query g) as (done & Hit & _). now exists done. }
     intros [_ Gone]. apply (still_present _ _ _ _ _ _ _ _ (S n) (Back (S (S n)) AllocationFailure)
       (or_intror Present)).
     split;[exact (Nat.lt_succ_diag_r _)|]. intro Held. apply Gone. do 4 right. exact Held.
@@ -464,7 +488,7 @@ Definition until_member i first x es z owner n :=
     let site := at_host i tau owner h cmd K in
     es = prefix ++ suffix /\ runs x prefix prior /\ runs prior suffix z /\
     on_client prior site /\ host_walk first prefix site /\ at_table site = true /\
-    Client.client_at i site (tau,Running cmd K (State M d)) /\ initial_probe cmd M /\
+    Client.client_at i site (tau,Running cmd K (State M d)) /\ probe_at cmd M d /\
     ~ past_cell (S n) (State M d).
 
 Definition active_read i x es z sigma held mem j args k K :=

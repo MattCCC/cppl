@@ -61,6 +61,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.no_live_loan
   NativeUnrCheckDelivery.paid_before_release
   NativeUnrCheckDelivery.settled_request
+  NativeUnrCheckDelivery.empty_probe
+  NativeUnrCheckDelivery.probe_reply
+  NativeUnrCheckDelivery.no_read_before_end
+  NativeUnrCheckDelivery.completed_before_request
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
   NativeUnrCheckInputs.request_inputs
