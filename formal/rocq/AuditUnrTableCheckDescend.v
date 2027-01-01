@@ -5,4 +5,7 @@ Print Assumptions NativeUnrTableCheckDescend.unwind_descend
   NativeUnrTableCheckDescend.before_request
   NativeUnrTableCheckDescend.checking_client
   NativeUnrTableCheckDescend.descend_until_return
-  NativeUnrTableCheckDescend.by_certificate.
+  NativeUnrTableCheckDescend.by_certificate
+  NativeUnrTableCheckDescend.sum_invocations_with_result
+  NativeUnrTableCheckDescend.descend_until_return_with_result
+  NativeUnrTableCheckDescend.by_certificate_with_result.

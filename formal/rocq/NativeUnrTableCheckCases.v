@@ -319,7 +319,7 @@ Proof.
   do 2 (apply pass_leave;expose_source). step_control. apply resting.
 Qed.
 
-Lemma recursive_limits : forall i init es z,
+Lemma recursive_limits_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall pre post x tau own h k K M0 a q g ps pl act nodes L kind d sys cert dest,
   let c := depth_call a q kind d k in let first := at_host i tau own h c K in
@@ -332,7 +332,7 @@ Lemma recursive_limits : forall i init es z,
   fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
   fetch M0 q = Some (enc_certificate cert) ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
-  checker_return i tau own x post z k K M n a ps pl act L sys act cert \/
+  checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys act cert \/
   (exists flag st,
     snd x = (A.outside flag st first,0) /\ client_at i first (tau,Running c K (State M n)) /\
     a < n /\ S nodes <= max_certificate_nodes L /\ NativeCxxLogic.extends M0 N /\
@@ -349,7 +349,7 @@ Proof.
   assert (Reject : forall used, used <= max_certificate_nodes L ->
     rejected_at (actual i) (Running c K (State M n))
       (update a (Cell g (checker_object ps pl act used)) M) n d k K ->
-    checker_return i tau own x post z k K M n a ps pl act L sys act cert).
+    checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys act cert).
   { intros used Good Fail.
     destruct (rejected_walk i tau own h k K c M n _ d Seen Fail)
       as (full & out & f & answer & events & Text & Price & Cost & _ & _ & Done & Walk & Later).
@@ -376,13 +376,35 @@ Proof.
   split;[exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Obj)|exact (Proceed Small)].
 Qed.
 
-Lemma follow_descent : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+Lemma recursive_limits : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall pre post x tau own h k K M0 a q g ps pl act nodes L kind d sys cert dest,
+  let c := depth_call a q kind d k in let first := at_host i tau own h c K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let N := counted_store M a g ps pl act nodes in
+  es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
+  calling (snd z) = Some dest ->
+  NativeCxxLogic.extends M0 M -> NativeCxxLogic.below a M0 ->
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
+  fetch M0 q = Some (enc_certificate cert) ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+  checker_return i tau own x post z k K M n a ps pl act L sys act cert \/
+  (exists flag st,
+    snd x = (A.outside flag st first,0) /\ client_at i first (tau,Running c K (State M n)) /\
+    a < n /\ S nodes <= max_certificate_nodes L /\ NativeCxxLogic.extends M0 N /\
+    lookup a N = Some (Cell g (checker_object ps pl act (S nodes))) /\
+    passage (actual i) [] (Running c K (State M n))
+      (Running (after_limits a q n) (depth_frame n k K) (State (depth_store N n d) (S n)))).
+Proof. exact (recursive_limits_with_result false). Qed.
+
+Lemma follow_descent_with_result (concrete : bool) : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
     N f time a child g ps pl act nodes L sys v m d cert k K R b s u rho cmd J held mem rs,
   let first := response_point (actual i) tau own h from K0 prior 0 in
   let dest := at_host i rho held mem cmd J in
   let start := ends from K0 (State M0 f0) prior in
   forall base,
-  descents i init es z cert ->
+  descents_with_result concrete i init es z cert ->
   es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
   snd x = (A.outside b0 st0 first,0) -> client_at i first (tau,start) ->
   z = (R,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
@@ -394,7 +416,7 @@ Lemma follow_descent : forall i init es z pre post x tau own h from K0 M0 f0 pri
   every constraint_fits act -> constraint_fits m ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   f < time -> passage (actual i) rs start (Running (descend_call a m child d k) K (State N time)) ->
-  checker_return i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
+  checker_return_with_result concrete i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
   row_origin i init (List.length es) (fst R) cmd (src held mem).
 Proof.
   intros * Branch Split Start Tail Last Here End Table Kept Below Chk Sys Shape System Limits Fits
@@ -423,7 +445,29 @@ Proof.
   exact (conj Rest (conj Point (conj Seen (conj (Nat.lt_trans _ _ _ Later Grew) Right)))).
 Qed.
 
-Lemma one_case : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+Lemma follow_descent : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+    N f time a child g ps pl act nodes L sys v m d cert k K R b s u rho cmd J held mem rs,
+  let first := response_point (actual i) tau own h from K0 prior 0 in
+  let dest := at_host i rho held mem cmd J in
+  let start := ends from K0 (State M0 f0) prior in
+  forall base,
+  descents i init es z cert ->
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
+  snd x = (A.outside b0 st0 first,0) -> client_at i first (tau,start) ->
+  z = (R,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  NativeCxxLogic.extends base N -> NativeCxxLogic.below a base ->
+  lookup a N = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch base ps = Some v -> system_object sys v -> system_fits sys ->
+  fetch base pl = Some (enc_limits L) -> limits_fit L ->
+  fetch base child = Some (enc_certificate cert) -> fits_certificate cert ->
+  every constraint_fits act -> constraint_fits m ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+  f < time -> passage (actual i) rs start (Running (descend_call a m child d k) K (State N time)) ->
+  checker_return i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
+  row_origin i init (List.length es) (fst R) cmd (src held mem).
+Proof. exact (follow_descent_with_result false). Qed.
+
+Lemma one_case_with_result (concrete : bool) : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
     j l r q cc ps cs m0 m1 M n d a g pl act nodes L sys v f k K (later : bool) R b s u rho cmd J held mem,
   let cert := if later then r else l in let m := if later then m1 else m0 in
   let cases := case_slot q cc in let rows := case_members ps cs j in
@@ -432,7 +476,7 @@ Lemma one_case : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 
   let dest := at_host i rho held mem cmd J in
   let start := ends from K0 (State M0 f0) prior in
   forall base,
-  descents i init es z cert ->
+  descents_with_result concrete i init es z cert ->
   es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
   snd x = (A.outside b0 st0 first,0) -> client_at i first (tau,start) ->
   z = (R,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
@@ -445,7 +489,7 @@ Lemma one_case : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 
   nth_error (disjunctions sys) j = Some (m0,m1) -> every constraint_fits act ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   passage (actual i) [] start (Running (case_invoke a q n cases rows later k) K (State N f)) ->
-  checker_return i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
+  checker_return_with_result concrete i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
   row_origin i init (List.length es) (fst R) cmd (src held mem).
 Proof.
   intros * Branch Split Start Tail Last Here End Table Ext Below An Obj Sys Shape System Limits Fits
@@ -496,10 +540,60 @@ Proof.
     split;[exact Later|]. intros;discriminate. }
   pose proof (every_nth _ _ _ _ _ (proj2 (proj2 (proj2 (proj2 System)))) Row) as Both.
   assert (Good : constraint_fits m) by (unfold m;destruct later;[exact (proj2 Both)|exact (proj1 Both)]).
-  exact (follow_descent i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+  exact (follow_descent_with_result concrete i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
     N f time a child g ps pl act nodes L sys v m d cert k K R b s u rho cmd J held mem
     (case_cost f m) base Branch Split Start Tail Last Here End Table Kept Below Chk Sys Shape System
     Limits Fits Sub Size Valid Good Count Depth Later Work).
+Qed.
+
+Lemma one_case : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+    j l r q cc ps cs m0 m1 M n d a g pl act nodes L sys v f k K (later : bool) R b s u rho cmd J held mem,
+  let cert := if later then r else l in let m := if later then m1 else m0 in
+  let cases := case_slot q cc in let rows := case_members ps cs j in
+  let N := depth_store M n d in
+  let first := response_point (actual i) tau own h from K0 prior 0 in
+  let dest := at_host i rho held mem cmd J in
+  let start := ends from K0 (State M0 f0) prior in
+  forall base,
+  descents i init es z cert ->
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
+  snd x = (A.outside b0 st0 first,0) -> client_at i first (tau,start) ->
+  z = (R,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  NativeCxxLogic.extends base M -> NativeCxxLogic.below a base -> a < n ->
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch base ps = Some v -> system_object sys v -> system_fits sys ->
+  fetch base pl = Some (enc_limits L) -> limits_fit L ->
+  fetch base q = Some (enc_certificate (DisjunctionCases j l r)) -> fits_certificate cert ->
+  lookup (root q) base = Some cc -> lookup (root ps) base = Some cs ->
+  nth_error (disjunctions sys) j = Some (m0,m1) -> every constraint_fits act ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+  passage (actual i) [] start (Running (case_invoke a q n cases rows later k) K (State N f)) ->
+  checker_return i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
+  row_origin i init (List.length es) (fst R) cmd (src held mem).
+Proof. exact (one_case_with_result false). Qed.
+
+Lemma return_after_branch_with_result (concrete : bool) : forall i tau own x post z k K M n a ps pl act L sys proof dest F
+    (slots : NativeCxxLogic.heap -> NativeCxxLogic.heap),
+  calling (snd z) = Some dest ->
+  forall ev w tail H t result cell b0 site cb end_time,
+    let base := update a cell M in
+    post = ev ++ tail -> runs x ev w -> runs w tail z ->
+    snd w = (A.outside b0 site (response_point (actual i) tau own H cb F result 0),0) ->
+    client_at i (response_point (actual i) tau own H cb F result 0)
+      (tau,ends cb F (State (slots base) t) result) ->
+    n < end_time -> checked_cell_with_result concrete ps pl act L sys act proof cell result ->
+    passage (actual i) [] (ends cb F (State (slots base) t) result)
+      (ends k K (State base end_time) result) ->
+    checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys act proof.
+Proof.
+  intros * Call. intros * Parts Trace Later Point AtEnd More Value Exit.
+  destruct (before_request i tau own H cb F (slots base) t result w b0 site tail z
+      dest [] k K base end_time result Point Later Call AtEnd Exit)
+      as (events & finish & tail' & h' & Cut' & Leave & Rest' & Frame' & Seen').
+  exists (ev ++ events),finish,tail',h',end_time,result,cell.
+  split;[now rewrite Parts,Cut',app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ Trace Leave)|].
+  exact (conj Rest' (conj Frame' (conj Seen' (conj More Value)))).
 Qed.
 
 Lemma return_after_branch : forall i tau own x post z k K M n a ps pl act L sys proof dest F
@@ -515,21 +609,12 @@ Lemma return_after_branch : forall i tau own x post z k K M n a ps pl act L sys 
     passage (actual i) [] (ends cb F (State (slots base) t) result)
       (ends k K (State base end_time) result) ->
     checker_return i tau own x post z k K M n a ps pl act L sys act proof.
-Proof.
-  intros * Call. intros * Parts Trace Later Point AtEnd More Value Exit.
-  destruct (before_request i tau own H cb F (slots base) t result w b0 site tail z
-      dest [] k K base end_time result Point Later Call AtEnd Exit)
-      as (events & finish & tail' & h' & Cut' & Leave & Rest' & Frame' & Seen').
-  exists (ev ++ events),finish,tail',h',end_time,result,cell.
-  split;[now rewrite Parts,Cut',app_assoc|].
-  split;[exact (routed_join _ _ _ _ _ Trace Leave)|].
-  exact (conj Rest' (conj Frame' (conj Seen' (conj More Value)))).
-Qed.
+Proof. exact (return_after_branch_with_result false). Qed.
 
-Theorem disjunction_checks : forall i init es z,
+Theorem disjunction_checks_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall j l r, descents i init es z l -> descents i init es z r ->
-  check_invocations i init es z (DisjunctionCases j l r).
+  forall j l r, descents_with_result concrete i init es z l -> descents_with_result concrete i init es z r ->
+  check_invocations_with_result concrete i init es z (DisjunctionCases j l r).
 Proof.
   intros * Ready Ow Fit Earlier j l r Left Right.
   intros pre post x tau own h k K M0 a q g ps pl act nodes L kind d sys v R b s u rho cmd J held mem
@@ -540,7 +625,7 @@ Proof.
   set (N := counted_store M a g ps pl act nodes).
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-  destruct (recursive_limits _ _ _ _ Ready Ow Fit Earlier pre post x tau own h k K M0 a q g ps pl act
+  destruct (recursive_limits_with_result concrete _ _ _ _ Ready Ow Fit Earlier pre post x tau own h k K M0 a q g ps pl act
     nodes L kind d sys proof dest Split Start Here Tail Call Ext Below Obj Limits Fits Cert Count Safe)
     as [Early|(flag & st & Frame & Seen & An & Room & Kept & Lookup & Begin)];[now left|].
   destruct Size as (Index & SizeL & SizeR).
@@ -564,7 +649,7 @@ Proof.
     - right. exact (Fail y Eq). }
   destruct (nth_error (disjunctions sys) j) as [[m0 m1]|] eqn:Row;
     [|apply nth_error_None in Row;lia].
-  destruct (one_case i init es z pre post x tau own h (fun _ => c) K M n (Normal (RVal VUnit)) flag st
+  destruct (one_case_with_result concrete i init es z pre post x tau own h (fun _ => c) K M n (Normal (RVal VUnit)) flag st
     j l r q cc ps cs m0 m1 N n d a g pl act (S nodes) L sys v (after_cases n) ret F false
     R b s u rho cmd J held mem M0 Left Split Start Tail Frame Seen End Table Kept Below An Lookup Sys Shape
     System Limits Fits Cert SizeL At Entry Row Valid Room Safe (passage_join _ [] _ _ [] _ Begin Select))
@@ -572,7 +657,7 @@ Proof.
        |Read];[|now right].
   unfold depth_store,N,counted_store in Done. rewrite NativeCxxHeapLogic.update_cons_ne in Done by lia.
   rewrite NativeCxxHeapLogic.update_update in Done.
-  pose proof (return_after_branch i tau own x post z k K M n a ps pl act L sys proof dest F
+  pose proof (return_after_branch_with_result concrete i tau own x post z k K M n a ps pl act L sys proof dest F
     (fun base => depth_store base n d) Call) as Close.
   assert (Went : n < f) by (unfold after_cases in Grew;lia).
   destruct answer as [rv0|e].
@@ -590,7 +675,7 @@ Proof.
   { unfold B. exact (NativeCxxFrames.extends_update _ _ _ _ _ _ Ext Below (le_n _) Obj). }
   assert (Obj' : lookup a B = Some (Cell g0 (checker_object ps pl act used)))
     by exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Obj).
-  destruct (one_case i init es z (pre ++ fs) rest y tau own out ret F (depth_store B n d) f
+  destruct (one_case_with_result concrete i init es z (pre ++ fs) rest y tau own out ret F (depth_store B n d) f
     (Normal (RVal (VExp RUnit RStr true w))) arm name j l r q cc ps cs m0 m1 B n d a g0 pl act
     used L sys v (S f) second F true R b s u rho cmd J held mem M0 Right
     ltac:(now rewrite Split,Cut,app_assoc) (routed_join _ _ _ _ _ Start Head) Rest Last Done End Table
@@ -604,7 +689,7 @@ Proof.
     ltac:(now rewrite Cut,Parts,app_assoc) (routed_join _ _ _ _ _ Head Trace) After Last' Ended ltac:(lia)).
   - intros val Eq. destruct (Value val Eq) as [Ok [(w' & -> & Second)|(msg & ->)]].
     + split;[exact Ok|left;exists w';split;[reflexivity|]].
-      exact (refutes_cases sys act j l r m0 m1 Row Refuted Second).
+      exact (returned_by_right _ _ _ _ _ _ (refutes_cases sys act j l r m0 m1 Row) Refuted Second).
     + split;[exact Ok|right;now exists msg].
   - destruct result as [val|e].
     + destruct (proj2 (Value val eq_refl)) as [(w' & -> & _)|(msg & ->)];cbn [ends];
@@ -612,3 +697,9 @@ Proof.
     + apply pass_drop.
       refine (crossing _ _ (Action Unwind) _ _ _ _ _ _);[exact I|intros;reflexivity|apply resting].
 Qed.
+
+Theorem disjunction_checks : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall j l r, descents i init es z l -> descents i init es z r ->
+  check_invocations i init es z (DisjunctionCases j l r).
+Proof. exact (disjunction_checks_with_result false). Qed.

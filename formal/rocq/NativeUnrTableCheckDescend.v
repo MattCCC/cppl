@@ -210,20 +210,22 @@ Qed.
 
 (* Checker::check and Checker::descend answer for the same branch.
    Only descend removes its added row before the caller resumes. *)
-Definition checked_cell ps pl act L sys evaluated cert cl (answer : ending rv) :=
+Definition checked_cell_with_result (concrete : bool) ps pl act L sys evaluated cert cl (answer : ending rv) :=
   forall v, answer = Normal v ->
     (exists g nodes, cl = Cell g (checker_object ps pl act nodes) /\ nodes <= max_certificate_nodes L) /\
-    NativeKernelRefutes.answers sys evaluated cert v.
+    checker_response concrete sys evaluated cert v.
+Definition checked_cell := checked_cell_with_result false.
 
-Definition checker_return i tau own x post z k K M n a ps pl act L sys evaluated cert :=
+Definition checker_return_with_result (concrete : bool) i tau own x post z k K M n a ps pl act L sys evaluated cert :=
   exists fs mid suffix out f answer cl,
     let final := response_point (actual i) tau own out k K answer 0 in
     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
     (exists flag st, snd mid = (A.outside flag st final,0)) /\
     client_at i final (tau,ends k K (State (update a cl M) f) answer) /\ n < f /\
-    checked_cell ps pl act L sys evaluated cert cl answer.
+    checked_cell_with_result concrete ps pl act L sys evaluated cert cl answer.
+Definition checker_return := checker_return_with_result false.
 
-Definition check_invocations i init es z cert :=
+Definition check_invocations_with_result (concrete : bool) i init es z cert :=
   forall pre post x tau own h k K M0 a q g ps pl act nodes L kind d sys v r' b s u rho cmd J held mem,
   let c := depth_call a q kind d k in
   let first := at_host i tau own h c K in
@@ -238,10 +240,11 @@ Definition check_invocations i init es z cert :=
   fetch M0 q = Some (enc_certificate cert) -> fits_certificate cert ->
   every constraint_fits act -> fits_size (List.length act) ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
-  checker_return i tau own x post z k K M n a ps pl act L sys act cert \/
+  checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys act cert \/
   row_origin i init (List.length es) (fst r') cmd (src held mem).
+Definition check_invocations := check_invocations_with_result false.
 
-Definition descents i init es z cert :=
+Definition descents_with_result (concrete : bool) i init es z cert :=
   forall pre post x tau own h k K M0 a q g ps pl act nodes L m d sys v r' b s u rho cmd J held mem,
   let c := descend_call a m q d k in
   let first := at_host i tau own h c K in
@@ -256,19 +259,20 @@ Definition descents i init es z cert :=
   fetch M0 q = Some (enc_certificate cert) -> fits_certificate cert ->
   every constraint_fits act -> constraint_fits m ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
-  checker_return i tau own x post z k K M n a ps pl act L sys (act ++ [m]) cert \/
+  checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys (act ++ [m]) cert \/
   row_origin i init (List.length es) (fst r') cmd (src held mem).
+Definition descents := descents_with_result false.
 
-Theorem sum_invocations : forall i init es z,
+Theorem sum_invocations_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall ms, check_invocations i init es z (FarkasSum ms).
+  forall ms, check_invocations_with_result concrete i init es z (FarkasSum ms).
 Proof.
   intros * Ready Ow Fit Earlier Prior ms.
   intros pre post x tau own h k K M0 a q g ps pl act nodes L kind d sys v r' b s u rho cmd J held mem
     c first n M dest Split Start Here Tail End Table Ext Below Obj Sys Shape System Limits Fits Cert
     Size Valid Len Count Safe.
-  destruct (farkas_until_return _ _ _ _ Ready Ow Fit Earlier Prior pre post x tau own h k K M0
+  destruct (farkas_until_return_with_result concrete _ _ _ _ Ready Ow Fit Earlier Prior pre post x tau own h k K M0
     a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem Split Start Here Tail End Table
     Ext Below Obj Limits Fits Cert Size Valid Len Count Safe)
     as [(fs & mid & suffix & out & f & answer & Cut & Run & Rest & Last & Done & Grew & Right)|Read].
@@ -283,6 +287,12 @@ Proof.
   intros w Eq. split;[|exact (Right sys w Eq)]. exists g,m. split;[reflexivity|].
   unfold m. destruct (nodes <? max_certificate_nodes L) eqn:B;[now apply Nat.ltb_lt in B|exact Count].
 Qed.
+
+Theorem sum_invocations : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall ms, check_invocations i init es z (FarkasSum ms).
+Proof. exact (sum_invocations_with_result false). Qed.
 
 Lemma before_request : forall i tau own h ret F N f prior x arm site post z dest rs k K M n answer,
   let p := response_point (actual i) tau own h ret F prior 0 in
@@ -330,10 +340,10 @@ Proof.
   destruct See as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)).
 Qed.
 
-Theorem descend_until_return : forall i init es z,
+Theorem descend_until_return_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall cert, check_invocations i init es z cert ->
-  descents i init es z cert.
+  forall cert, check_invocations_with_result concrete i init es z cert ->
+  descents_with_result concrete i init es z cert.
 Proof.
   intros * Ready Ow Fit Earlier cert Child.
   intros pre post x tau own h k K M0 a q g ps pl act nodes L m d sys v r' b s u rho cmd J held mem
@@ -355,7 +365,7 @@ Proof.
   assert (Early : forall answer,
     passage (actual i) cost (Running c K (State M n)) (ends k K (State M (S j)) answer) ->
     (forall y, answer = Normal y -> y = depth_refusal) ->
-    checker_return i tau own x post z k K M n a ps pl act L sys (act ++ [m]) cert).
+    checker_return_with_result concrete i tau own x post z k K M n a ps pl act L sys (act ++ [m]) cert).
   { intros answer Work Bad.
     destruct (before_request i tau own h (fun _ => c) K M n (Normal (RVal VUnit)) x flag site
       post z dest cost k K M (S j) answer Frame Tail Call Seen Work)
@@ -408,7 +418,7 @@ Proof.
   assert (Clean : exists cl' end_time, f <= end_time /\
     passage (actual i) [] (ends ret F (State (update a cl N) f) answer)
       (ends k K (State (update a cl' M) end_time) answer) /\
-    checked_cell ps pl act L sys (act ++ [m]) cert cl' answer).
+    checked_cell_with_result concrete ps pl act L sys (act ++ [m]) cert cl' answer).
   { unfold N,recursive_store,descending_heap.
     do 2 rewrite NativeCxxHeapLogic.update_cons_ne by lia. rewrite NativeCxxHeapLogic.update_update.
     destruct answer as [rv'|err].
@@ -430,6 +440,28 @@ Proof.
   split;[unfold j in *;lia|exact Answer].
 Qed.
 
+Theorem descend_until_return : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall cert, check_invocations i init es z cert ->
+  descents i init es z cert.
+Proof. exact (descend_until_return_with_result false). Qed.
+
+Theorem by_certificate_with_result (concrete : bool) : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  (forall ts c l r, descents_with_result concrete i init es z l -> descents_with_result concrete i init es z r ->
+    check_invocations_with_result concrete i init es z (IntegerSplit ts c l r)) ->
+  (forall j l r, descents_with_result concrete i init es z l -> descents_with_result concrete i init es z r ->
+    check_invocations_with_result concrete i init es z (DisjunctionCases j l r)) ->
+  forall cert, check_invocations_with_result concrete i init es z cert.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Split Cases cert.
+  induction cert.
+  - exact (sum_invocations_with_result concrete _ _ _ _ Ready Ow Fit Earlier Prior _).
+  - apply Split;apply (descend_until_return_with_result concrete _ _ _ _ Ready Ow Fit Earlier);assumption.
+  - apply Cases;apply (descend_until_return_with_result concrete _ _ _ _ Ready Ow Fit Earlier);assumption.
+Qed.
+
 Theorem by_certificate : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -438,10 +470,4 @@ Theorem by_certificate : forall i init es z,
   (forall j l r, descents i init es z l -> descents i init es z r ->
     check_invocations i init es z (DisjunctionCases j l r)) ->
   forall cert, check_invocations i init es z cert.
-Proof.
-  intros * Ready Ow Fit Earlier Prior Split Cases cert.
-  induction cert.
-  - exact (sum_invocations _ _ _ _ Ready Ow Fit Earlier Prior _).
-  - apply Split;apply (descend_until_return _ _ _ _ Ready Ow Fit Earlier);assumption.
-  - apply Cases;apply (descend_until_return _ _ _ _ Ready Ow Fit Earlier);assumption.
-Qed.
+Proof. exact (by_certificate_with_result false). Qed.

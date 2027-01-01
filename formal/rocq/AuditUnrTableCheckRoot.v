@@ -6,4 +6,7 @@ Print Assumptions NativeUnrTableCheckRoot.refutes_entry
   NativeUnrTableCheckRoot.refutes_until_return
   NativeUnrTableCheckRoot.live_checker_origin
   NativeUnrTableCheckRoot.checker_induction
-  NativeUnrTableCheckRoot.table_with_checkers.
+  NativeUnrTableCheckRoot.table_with_checkers
+  NativeUnrTableCheckRoot.refutes_leave_with_result
+  NativeUnrTableCheckRoot.refutes_from_checks_with_result
+  NativeUnrTableCheckRoot.refutes_until_return_with_result.

@@ -23,4 +23,6 @@ Print Assumptions NativeUnrTableSumRequest.buffer_not_end
   NativeUnrTableSumRequest.active_farkas
   NativeUnrTableSumRequest.disarmed_write
   NativeUnrTableSumRequest.paid_rows
-  NativeUnrTableSumRequest.payment_origin.
+  NativeUnrTableSumRequest.payment_origin
+  NativeUnrTableSumRequest.returned_by_right
+  NativeUnrTableSumRequest.farkas_from_sum_with_result.

@@ -8,4 +8,9 @@ Print Assumptions NativeUnrTableCheckCases.pass_box
   NativeUnrTableCheckCases.follow_descent
   NativeUnrTableCheckCases.one_case
   NativeUnrTableCheckCases.return_after_branch
-  NativeUnrTableCheckCases.disjunction_checks.
+  NativeUnrTableCheckCases.disjunction_checks
+  NativeUnrTableCheckCases.recursive_limits_with_result
+  NativeUnrTableCheckCases.follow_descent_with_result
+  NativeUnrTableCheckCases.one_case_with_result
+  NativeUnrTableCheckCases.return_after_branch_with_result
+  NativeUnrTableCheckCases.disjunction_checks_with_result.

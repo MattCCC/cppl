@@ -441,9 +441,27 @@ From CppL Require Import NativeKernelContradiction NativeUnrTableCheckSum.
 From CppL Require NativeKernelRefutes.
 Local Open Scope nat_scope.
 
+(* The caller observes a concrete returned value. Carry its successful
+   payload through the same certificate induction. At the semantic
+   interface only the refutation is observed. *)
+Definition accepted_result (concrete : bool) (w : NativeCxxValue.value) (proven : Prop) :=
+  if concrete then proven /\ w = VUnit else proven.
+
+Definition checker_response concrete s act proof v :=
+  (exists w, v = RVal (VExp RUnit RStr true w) /\
+     accepted_result concrete w (Certificate.refutes s act proof = true)) \/
+  (exists text, v = RVal (VExp RUnit RStr false (VStr text))).
+
+Lemma returned_by_right : forall concrete w x (P Q R : Prop),
+  (P -> Q -> R) -> accepted_result concrete w P -> accepted_result concrete x Q ->
+  accepted_result concrete x R.
+Proof.
+  intros [] w x P Q R Join A B; [exact (conj (Join (proj1 A) (proj1 B)) (proj2 B)) | exact (Join A B)].
+Qed.
+
 (* At a #315 Farkas branch obtain the receiver from the routed call, or
    return to the parent after rejection, completion or unwinding. *)
-Theorem farkas_from_sum : forall i init es z,
+Theorem farkas_from_sum_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall pre post r site tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem,
   let c := depth_call a q kind d k in
@@ -483,7 +501,7 @@ Theorem farkas_from_sum : forall i init es z,
      post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
      (exists flag st, snd mid = (A.outside flag st final,0)) /\
      B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) /\
-     n < f /\ (forall s v, answer = Normal v -> NativeKernelRefutes.answers s act (FarkasSum ms) v)) \/
+     n < f /\ (forall s v, answer = Normal v -> checker_response concrete s act (FarkasSum ms) v)) \/
   result.
 Proof.
   intros * Ready Ow Fit Earlier.
@@ -551,9 +569,53 @@ Proof.
     exact (Low n (Cell 0 (V_index d))
       ltac:(unfold store,sum_store,depth_store;cbn [lookup];rewrite (proj2 (Nat.eqb_neq _ _) (Nat.neq_succ_diag_r n));now rewrite Nat.eqb_refl)). }
   intros world v Eq. subst answer. destruct Good as [[Ok ->]|[text ->]].
-  - left. exists VUnit. split;[reflexivity|exact (native_farkas_refines _ _ Ok)].
+  - left. exists VUnit. split;[reflexivity|destruct concrete; [exact (conj (native_farkas_refines _ _ Ok) eq_refl) | exact (native_farkas_refines _ _ Ok)]].
   - right. now exists text.
 Qed.
+
+Theorem farkas_from_sum : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall pre post r site tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem,
+  let c := depth_call a q kind d k in
+  let first := at_host i tau own h c K in
+  let x := (r,(A.outside false site first,0)) in
+  let n := next (src own h) in let M := memory (src own h) in
+  let N := counted_store M a g ps pl act nodes in
+  let dest := at_host i rho held mem cmd J in
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
+  z = (r',(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  let memory_after := if nodes <? max_certificate_nodes L then N else M in
+  NativeCxxLogic.extends M0 M -> NativeCxxLogic.below a M0 ->
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
+  fetch M0 q = Some (enc_certificate (FarkasSum ms)) -> fits_certificate (FarkasSum ms) ->
+  every constraint_fits act -> fits_size (List.length act) ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+  forall result : Prop,
+  (forall events data rest p ret live,
+    let F := checker_frame n k K in
+    let prior := at_host i tau own live (check_call (at_cell a) p ret) F in
+    let y := (data,(A.outside false site prior,0)) in
+    let A := memory (src own live) in
+    post = events ++ rest -> runs x events y ->
+    es = (pre ++ events) ++ rest -> runs (initial i init) (pre ++ events) y -> runs y rest z ->
+    next (src own live) = S (S n) ->
+    fetch A (NativeCxxValue.member (at_cell a) F_active_) = Some (act_vector act) ->
+    fetch A p = Some (sum_input ms) ->
+    (exists fs mid suffix out f answer,
+      let final := response_point (actual i) tau own out ret F answer 0 in
+      rest = fs ++ suffix /\ runs y fs mid /\ runs mid suffix z /\
+      (exists flag st, snd mid = (A.outside flag st final,0)) /\
+      B.client_at i final (tau,NativeUnrTableSearch.ends ret F (State A f) answer) /\
+      contradiction_answer act ms answer) \/ result) ->
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists flag st, snd mid = (A.outside flag st final,0)) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) /\
+     n < f /\ (forall s v, answer = Normal v -> NativeKernelRefutes.answers s act (FarkasSum ms) v)) \/
+  result.
+Proof. exact (farkas_from_sum_with_result false). Qed.
 
 Theorem farkas_at_request : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->

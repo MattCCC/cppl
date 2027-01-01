@@ -12,4 +12,7 @@ Print Assumptions NativeUnrTableCheckOpposite.opposite_begin
   NativeUnrTableCheckOpposite.update_slots
   NativeUnrTableCheckOpposite.one_split
   NativeUnrTableCheckOpposite.split_checks
-  NativeUnrTableCheckOpposite.checking_cases.
+  NativeUnrTableCheckOpposite.checking_cases
+  NativeUnrTableCheckOpposite.one_split_with_result
+  NativeUnrTableCheckOpposite.split_checks_with_result
+  NativeUnrTableCheckOpposite.checking_cases_with_result.

@@ -189,8 +189,11 @@ Definition checker_inputs M c :=
     system_fits sys /\ fits_certificate cert /\ limits_fit L.
 
 Definition success c (v : rv) :=
-  (exists pc rows goal pl locals s w, c = Translate.system_call pc rows goal pl locals /\
-     Normal v = System.system_ok w /\ system_object s w /\ system_fits s) \/
+  exists pc rows goal pl locals s w, c = Translate.system_call pc rows goal pl locals /\
+     Normal v = System.system_ok w /\ system_object s w /\ system_fits s.
+
+Definition possible_success c (v : rv) :=
+  success c v \/
   (exists ps q pl w, c = CheckRoot.refutes_call ps q pl /\ v = RVal (VExp RUnit RStr true w)).
 
 Lemma system_value : forall i ds limits G Fs P result pc rows goal pl locals,
@@ -199,7 +202,7 @@ Lemma system_value : forall i ds limits G Fs P result pc rows goal pl locals,
 Proof.
   intros * Good v ->.
   destruct Good as [(s & w & Eq & Object & Fits & _)|(obj & -> & k & msg & _ & ->)].
-  - right;left. eexists pc,rows,goal,pl,locals,_,w. exact (conj eq_refl (conj Eq (conj Object Fits))).
+  - right. eexists pc,rows,goal,pl,locals,_,w. exact (conj eq_refl (conj Eq (conj Object Fits))).
   - left. apply local_expected; [reflexivity|reflexivity|].
     apply NativeUnrOpaque.every_obj;[reflexivity|].
     repeat (apply Forall_cons;[apply NativeUnrOpaque.every_leaf;[reflexivity|exact I]|]).
@@ -208,12 +211,23 @@ Qed.
 
 Lemma checker_value : forall i sys cert result ps q pl,
   CheckRoot.refutes_answer sys cert result ->
-  forall v, result = Normal v -> local_rv i v \/ success (CheckRoot.refutes_call ps q pl) v.
+  forall v, result = Normal v -> local_rv i v \/ possible_success (CheckRoot.refutes_call ps q pl) v.
 Proof.
   intros * Good v Eq. destruct (Good _ Eq) as [(w & -> & _)|(msg & ->)].
   - right;right. now exists ps,q,pl,w.
   - left. apply local_expected; [reflexivity|reflexivity|].
     apply NativeUnrOpaque.every_leaf; [reflexivity|exact I].
+Qed.
+
+(* The successful checker payload is the unit from the leaf, even
+   after a case split, nested descent and the outer handler. *)
+Lemma checked_value : forall i sys cert result,
+  CheckRoot.refutes_answer_with_result true sys cert result ->
+  forall v, result = Normal v -> local_rv i v.
+Proof.
+  intros * Good v Eq. destruct (Good _ Eq) as [(w & -> & _ & ->)|(msg & ->)].
+  all: apply local_expected; [reflexivity|reflexivity|].
+  all: apply NativeUnrOpaque.every_leaf; [reflexivity|exact I].
 Qed.
 
 Definition completed i x c k J held mem z post (claim : Prop) :=
@@ -281,11 +295,11 @@ Proof.
       Split & Body & Tail & At & View & Later & Good);
       exact (Resume fs mid suffix rho out d result Split Body Tail At View Later (system_value _ _ _ _ _ _ _ _ _ _ _ _ Good)).
   - pose proof (f_equal (fun invoke => invoke k) Form) as Eq. unfold CheckRoot.refutes_call in Eq. injection Eq as -> ->.
-    destruct (CheckRoot.refutes_until_return i init es z Ready Ow Fit PastRows PriorRows
+    destruct (CheckRoot.refutes_until_return_with_result true i init es z Ready Ow Fit PastRows PriorRows
       prefix (e::post) x picks held mem ps q pl k J sys v cert L R b site u tau cmd K own h
       Cut Start (ex_intro _ s eq_refl) Rest eq_refl Call ReadSystem Shape Cert Limit Size Valid Good)
       as [(fs & mid & suffix & out & d & result & Split & Body & Tail & At & View & Later & Answer & _)|Known].
-    + right;right. exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (checker_value _ _ _ _ _ _ _ Answer)).
+    + right;right. exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (fun v Eq => or_introl (checked_value _ _ _ _ Answer v Eq))).
     + now left.
 Qed.
 

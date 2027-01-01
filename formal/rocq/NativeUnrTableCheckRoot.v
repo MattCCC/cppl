@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTablePickedDivisions NativeUnrTablePickedHost NativeUnrTableProjection NativeUnrTablePicks
   NativeUnrSpecialSource NativeUnrSpecialCode NativeUnrTableQuestions NativeUnrTableMembers
   NativeUnrTableSites NativeUnrTableCode NativeUnrTableTurns.
-From CppL Require Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues NativeKernelLinearMembers
+From CppL Require NativeUnrTableSumRequest Syntax NativeCxxLogic NativeCxxHeapLogic NativeKernelLinear NativeKernelTrees NativeKernelValues NativeKernelLinearMembers
   NativeUnrBufferEndpoint NativeUnrBufferHost NativeUnrBufferEvidence NativeKernelLinearRanges
   NativeUnrBufferJoin NativeUnrBufferSteps NativeUnrBufferSource NativeUnrBufferClient
   NativeCxxOperands NativeUnrMarks NativeUnrRun NativeUnrRunWithin NativeUnrSource
@@ -132,16 +132,17 @@ Proof.
   Unshelve. all: split;[intros [];reflexivity|intros [] z;reflexivity].
 Qed.
 
-Definition refutes_answer sys cert (answer : ending rv) :=
-  forall v, answer = Normal v -> NativeKernelRefutes.answers sys (constraints sys) cert v.
+Definition refutes_answer_with_result (concrete : bool) sys cert (answer : ending rv) :=
+  forall v, answer = Normal v -> NativeUnrTableSumRequest.checker_response concrete sys (constraints sys) cert v.
+Definition refutes_answer := refutes_answer_with_result false.
 
-Lemma refutes_leave : forall E M n a cell ret handler k K sys cert answer,
+Lemma refutes_leave_with_result (concrete : bool) : forall E M n a cell ret handler k K sys cert answer,
   let F := Automatic a :: Handler handler :: Caller k :: K in
   let src := ends ret F (State ((a,cell)::M) n) answer in
   (forall e, handler e = root_handler e) ->
   (forall ok z, ret (RVal (VExp RUnit RStr ok z)) = Leave (Leave (Return (RVal (VExp RUnit RStr ok z))))) ->
-  refutes_answer sys cert answer ->
-  exists events f r, n <= f /\ passage E events src (ends k K (State M f) r) /\ refutes_answer sys cert r.
+  refutes_answer_with_result concrete sys cert answer ->
+  exists events f r, n <= f /\ passage E events src (ends k K (State M f) r) /\ refutes_answer_with_result concrete sys cert r.
 Proof.
   intros * Catch Back Answer.
   destruct answer as [v|err].
@@ -169,6 +170,15 @@ Proof.
         apply pass_acquire. cbn [next]. rewrite Cost. step_control. apply resting.
       * intros v H. injection H as <-. right;exists empty_message;reflexivity.
 Qed.
+
+Lemma refutes_leave : forall E M n a cell ret handler k K sys cert answer,
+  let F := Automatic a :: Handler handler :: Caller k :: K in
+  let src := ends ret F (State ((a,cell)::M) n) answer in
+  (forall e, handler e = root_handler e) ->
+  (forall ok z, ret (RVal (VExp RUnit RStr ok z)) = Leave (Leave (Return (RVal (VExp RUnit RStr ok z))))) ->
+  refutes_answer sys cert answer ->
+  exists events f r, n <= f /\ passage E events src (ends k K (State M f) r) /\ refutes_answer sys cert r.
+Proof. exact (refutes_leave_with_result false). Qed.
 
 From CppL Require Import NativeUnrTableRouting NativeUnrTablePicks NativeUnrTableOrigin NativeUnrTableAlive
   NativeUnrTableReceivers NativeUnrTableOwnership
@@ -239,9 +249,9 @@ Proof.
     split;[apply (NativeCxxLogic.below_later _ a _ Low);unfold a;destruct act;lia|exact (conj Catch Back)].
 Qed.
 
-Theorem refutes_from_checks : forall i init es z,
+Theorem refutes_from_checks_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall cert, check_invocations i init es z cert ->
+  forall cert, check_invocations_with_result concrete i init es z cert ->
   forall pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem,
   let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
   let n := next (src own h) in let M := memory (src own h) in
@@ -257,7 +267,7 @@ Theorem refutes_from_checks : forall i init es z,
      let final := response_point (actual i) tau own out k K answer 0 in
      post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
      client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
-     refutes_answer sys cert answer /\
+     refutes_answer_with_result concrete sys cert answer /\
      ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
   row_origin i init (List.length es) (fst r) cmd (src held mem).
@@ -292,7 +302,7 @@ Proof.
   2: { now right. }
   left. rewrite Clock in Grew. rewrite Store in Done.
   unfold N,checker_store in Done. rewrite NativeUnrTableTree.update_cons_eq in Done.
-  destruct (refutes_leave (actual i) M f a cl ret handler k K sys cert answer Catch Back (fun v Eq => proj2 (Right v Eq)))
+  destruct (refutes_leave_with_result concrete (actual i) M f a cl ret handler k K sys cert answer Catch Back (fun v Eq => proj2 (Right v Eq)))
     as (rs & d & reply & After & Exit & Result).
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
@@ -307,7 +317,61 @@ Proof.
   right. split;[lia|]. split;[exact Low|]. now exists flag',name.
 Qed.
 
+Theorem refutes_from_checks : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall cert, check_invocations i init es z cert ->
+  forall pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem,
+  let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let dest := at_host i rho held mem cmd J in
+  let act := constraints sys in
+  let a := match act with [] => S n | _ => S (S n) end in
+  es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
+  z = (r,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  fetch M ps = Some v -> system_object sys v ->
+  fetch M q = Some (enc_certificate cert) -> fetch M pl = Some (enc_limits L) ->
+  system_fits sys -> fits_certificate cert -> limits_fit L ->
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+     client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
+     refutes_answer sys cert answer /\
+     ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+       (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
+  row_origin i init (List.length es) (fst r) cmd (src held mem).
+Proof. exact (refutes_from_checks_with_result false). Qed.
+
 From CppL Require Import NativeUnrTableCheckOpposite.
+
+Theorem refutes_until_return_with_result (concrete : bool) : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem,
+  let c := refutes_call ps q pl k in let first := at_host i tau own h c K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let dest := at_host i rho held mem cmd J in
+  let act := constraints sys in
+  let a := match act with [] => S n | _ => S (S n) end in
+  es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
+  z = (r,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  fetch M ps = Some v -> system_object sys v ->
+  fetch M q = Some (enc_certificate cert) -> fetch M pl = Some (enc_limits L) ->
+  system_fits sys -> fits_certificate cert -> limits_fit L ->
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+     client_at i final (tau,ends k K (State M f) answer) /\ n < f /\
+     refutes_answer_with_result concrete sys cert answer /\
+     ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
+       (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
+  row_origin i init (List.length es) (fst r) cmd (src held mem).
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem.
+  exact (refutes_from_checks_with_result concrete _ _ _ _ Ready Ow Fit Earlier _
+    (checking_cases_with_result concrete i init es z Ready Ow Fit Earlier Prior cert)
+    pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem).
+Qed.
 
 Theorem refutes_until_return : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -331,13 +395,7 @@ Theorem refutes_until_return : forall i init es z,
      ((exists e, answer = Thrown e /\ act <> [] /\ serve (actual i) (S n) 0 (root_copy act) = Some e) \/
        (a < f /\ NativeCxxLogic.below a M /\ exists flag st, snd mid = (A.outside flag st final,0)))) \/
   row_origin i init (List.length es) (fst r) cmd (src held mem).
-Proof.
-  intros * Ready Ow Fit Earlier Prior.
-  intros pre post x tau own h ps q pl k K sys v cert L r b s u rho cmd J held mem.
-  exact (refutes_from_checks _ _ _ _ Ready Ow Fit Earlier _
-    (checking_cases i init es z Ready Ow Fit Earlier Prior cert)
-    pre post x tau own h ps q pl k K sys v L r b s u rho cmd J held mem).
-Qed.
+Proof. exact (refutes_until_return_with_result false). Qed.
 
 (* This is the live Checker constructed by refutes. The empty vector
    bypasses acquisition altogether. A declined copy returns at the

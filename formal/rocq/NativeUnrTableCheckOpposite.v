@@ -422,7 +422,7 @@ Proof.
   do 4 rewrite NativeCxxHeapLogic.update_cons_ne by lia. reflexivity.
 Qed.
 
-Lemma one_split : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+Lemma one_split_with_result (concrete : bool) : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
     ts c l r q cc ps gain addr gen M n d a g pl act nodes L sys v f k K (later : bool) R b s u rho cmd J held mem rs,
   let cert := if later then r else l in let m0 := {|terms:=ts;constant:=c|} in
   let m := if later then negate_plus_one m0 else m0 in let p := split_slot q cc in
@@ -432,7 +432,7 @@ Lemma one_split : forall i init es z pre post x tau own h from K0 M0 f0 prior b0
   let dest := at_host i rho held mem cmd J in
   let start := ends from K0 (State M0 f0) prior in
   forall base,
-  descents i init es z cert ->
+  descents_with_result concrete i init es z cert ->
   es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
   snd x = (A.outside b0 st0 first,0) -> client_at i first (tau,start) ->
   z = (R,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
@@ -445,7 +445,7 @@ Lemma one_split : forall i init es z pre post x tau own h from K0 M0 f0 prior b0
   constraint_fits m -> every constraint_fits act ->
   nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
   passage (actual i) rs start (Running (split_invoke a q n addr later k) K (State before f)) ->
-  checker_return i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
+  checker_return_with_result concrete i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
   row_origin i init (List.length es) (fst R) cmd (src held mem).
 Proof.
   intros * Branch Split Start Tail Last Here End Table Ext Below An Obj Sys Shape System Limits Fits
@@ -491,16 +491,43 @@ Proof.
       + apply NativeCxxLogic.assign_there;[exact (Nat.lt_neq _ _ Bound)|].
         apply NativeCxxLogic.assign_here. reflexivity.
     - intros H [-> | ->];apply Side. }
-  exact (follow_descent i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+  exact (follow_descent_with_result concrete i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
     N f (S f) a child g ps pl act nodes L sys v m d cert k K R b s u rho cmd J held mem
     (rs ++ []) base Branch Split Start Tail Last Here End Table (Extend _ _) Below Chk Sys Shape System
     Limits Fits Sub Size Valid Good Count Depth (Nat.lt_succ_diag_r _) (passage_join _ _ _ _ _ _ Begin Prepare)).
 Qed.
 
-Theorem split_checks : forall i init es z,
+Lemma one_split : forall i init es z pre post x tau own h from K0 M0 f0 prior b0 st0
+    ts c l r q cc ps gain addr gen M n d a g pl act nodes L sys v f k K (later : bool) R b s u rho cmd J held mem rs,
+  let cert := if later then r else l in let m0 := {|terms:=ts;constant:=c|} in
+  let m := if later then negate_plus_one m0 else m0 in let p := split_slot q cc in
+  let before := before_move M n d p gain addr gen m0 later in
+  let N := after_move M n d p gain addr gen m0 later in
+  let first := response_point (actual i) tau own h from K0 prior 0 in
+  let dest := at_host i rho held mem cmd J in
+  let start := ends from K0 (State M0 f0) prior in
+  forall base,
+  descents i init es z cert ->
+  es = pre ++ post -> runs (initial i init) pre x -> runs x post z ->
+  snd x = (A.outside b0 st0 first,0) -> client_at i first (tau,start) ->
+  z = (R,(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  NativeCxxLogic.extends base M -> NativeCxxLogic.below a base -> a < n ->
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch base ps = Some v -> system_object sys v -> system_fits sys ->
+  fetch base pl = Some (enc_limits L) -> limits_fit L ->
+  fetch base q = Some (enc_certificate (IntegerSplit ts c l r)) -> fits_certificate cert ->
+  lookup (root q) base = Some cc -> form_address n < addr ->
+  constraint_fits m -> every constraint_fits act ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+  passage (actual i) rs start (Running (split_invoke a q n addr later k) K (State before f)) ->
+  checker_return i tau own x post z k K N f a ps pl act L sys (act ++ [m]) cert \/
+  row_origin i init (List.length es) (fst R) cmd (src held mem).
+Proof. exact (one_split_with_result false). Qed.
+
+Theorem split_checks_with_result (concrete : bool) : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
-  forall ts coeff l r, descents i init es z l -> descents i init es z r ->
-  check_invocations i init es z (IntegerSplit ts coeff l r).
+  forall ts coeff l r, descents_with_result concrete i init es z l -> descents_with_result concrete i init es z r ->
+  check_invocations_with_result concrete i init es z (IntegerSplit ts coeff l r).
 Proof.
   intros * Ready Ow Fit Earlier ts coeff l r Left Right.
   intros pre post x tau own h k K M0 a q g ps pl act nodes L kind d sys v R b s u rho cmd J held mem
@@ -510,7 +537,7 @@ Proof.
   set (N := counted_store M a g ps pl act nodes).
   assert (Call : calling (snd z) = Some dest).
   { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-  destruct (recursive_limits _ _ _ _ Ready Ow Fit Earlier pre post x tau own h k K M0 a q g ps pl act
+  destruct (recursive_limits_with_result concrete _ _ _ _ Ready Ow Fit Earlier pre post x tau own h k K M0 a q g ps pl act
     nodes L kind d sys proof dest Split Start Here Tail Call Ext Below Obj Limits Fits Cert Count Safe)
     as [Early|(flag & st & Frame & Seen & An & Room & Kept & Lookup & Begin)];[now left|].
 
@@ -541,7 +568,7 @@ Proof.
   set (slots := fun later base => after_move base n d (split_slot q cc) gain addr gen form later).
   destruct (split_call_site (actual i) a q n addr k K) as (ret & Site & second & Next & Bad & Back).
   rewrite Site in Pair.
-  destruct (one_split i init es z pre post x tau own h (fun _ => c) K M n (Normal (RVal VUnit)) flag st
+  destruct (one_split_with_result concrete i init es z pre post x tau own h (fun _ => c) K M n (Normal (RVal VUnit)) flag st
     ts coeff l r q cc ps gain addr gen N n d a g pl act (S nodes) L sys v time ret F false
     R b s u rho cmd J held mem rs M0 Left Split Start Tail Frame Seen End Table Kept Below An Lookup Sys Shape
     System Limits Fits Cert SizeL At Bound FirstGood Valid Room Safe (passage_join _ [] _ _ _ _ Begin Pair))
@@ -549,7 +576,7 @@ Proof.
        |Read];[|now right].
   unfold after_move,N,counted_store in Done.
   rewrite (update_slots _ _ _ _ _ _ _ _ _ _ _ An Bound),NativeCxxHeapLogic.update_update in Done.
-  pose proof (return_after_branch i tau own x post z k K M n a ps pl act L sys proof dest F
+  pose proof (return_after_branch_with_result concrete i tau own x post z k K M n a ps pl act L sys proof dest F
     (slots false) Call) as Close.
   assert (Went : n < f) by (unfold form_address,split_address in Bound;lia).
   destruct answer as [rv0|e].
@@ -566,7 +593,7 @@ Proof.
   { unfold B. exact (NativeCxxFrames.extends_update _ _ _ _ _ _ Ext Below (le_n _) Obj). }
   assert (Obj' : lookup a B = Some (Cell g0 (checker_object ps pl act used)))
     by exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Obj).
-  destruct (one_split i init es z (pre ++ fs) rest y tau own out ret F (slots false B) f
+  destruct (one_split_with_result concrete i init es z (pre ++ fs) rest y tau own out ret F (slots false B) f
     (Normal (RVal (VExp RUnit RStr true w))) arm name ts coeff l r q cc ps gain addr gen B n d a g0 pl act
     used L sys v (S f) second F true R b s u rho cmd J held mem [] M0 Right
     ltac:(now rewrite Split,Cut,app_assoc) (routed_join _ _ _ _ _ Start Head) Rest Last Done End Table
@@ -576,13 +603,13 @@ Proof.
       (flag' & st' & Last') & Ended & Grew' & Value)|Read];[|now right].
   unfold after_move,B in Ended.
   rewrite (update_slots _ _ _ _ _ _ _ _ _ _ _ An Bound),NativeCxxHeapLogic.update_update in Ended.
-  pose proof (return_after_branch i tau own x post z k K M n a ps pl act L sys proof dest F
+  pose proof (return_after_branch_with_result concrete i tau own x post z k K M n a ps pl act L sys proof dest F
     (slots true) Call) as Finish.
   left. apply (Finish (fs ++ events) m suffix final t result cell flag' st' second t
     ltac:(now rewrite Cut,Parts,app_assoc) (routed_join _ _ _ _ _ Head Trace) After Last' Ended ltac:(lia)).
   - intros val Eq. destruct (Value val Eq) as [Ok [(w' & -> & Second)|(msg & ->)]].
     + split;[exact Ok|left;exists w';split;[reflexivity|]].
-      exact (refutes_split sys act ts coeff l r Inc Refuted Second).
+      exact (returned_by_right _ _ _ _ _ _ (refutes_split sys act ts coeff l r Inc) Refuted Second).
     + split;[exact Ok|right;now exists msg].
   - destruct result as [val|e].
     + destruct (proj2 (Value val eq_refl)) as [(w' & -> & _)|(msg & ->)];cbn [ends];
@@ -590,13 +617,25 @@ Proof.
     + do 4 apply pass_drop. split_unwind. apply resting.
 Qed.
 
+Theorem split_checks : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall ts coeff l r, descents i init es z l -> descents i init es z r ->
+  check_invocations i init es z (IntegerSplit ts coeff l r).
+Proof. exact (split_checks_with_result false). Qed.
+
+Theorem checking_cases_with_result (concrete : bool) : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall cert, check_invocations_with_result concrete i init es z cert.
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  exact (by_certificate_with_result concrete i init es z Ready Ow Fit Earlier Prior
+    (split_checks_with_result concrete _ _ _ _ Ready Ow Fit Earlier)
+    (disjunction_checks_with_result concrete _ _ _ _ Ready Ow Fit Earlier)).
+Qed.
+
 Theorem checking_cases : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall cert, check_invocations i init es z cert.
-Proof.
-  intros * Ready Ow Fit Earlier Prior.
-  exact (by_certificate i init es z Ready Ow Fit Earlier Prior
-    (split_checks _ _ _ _ Ready Ow Fit Earlier)
-    (disjunction_checks _ _ _ _ Ready Ow Fit Earlier)).
-Qed.
+Proof. exact (checking_cases_with_result false). Qed.

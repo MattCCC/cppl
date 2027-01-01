@@ -897,6 +897,57 @@ Proof.
         split;[now exists b0,st|exact (conj Done Good)].
 Qed.
 
+Theorem farkas_until_return_with_result (concrete : bool) : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall pre post x tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem,
+  let c := depth_call a q kind d k in
+  let first := at_host i tau own h c K in
+  let n := next (src own h) in let M := memory (src own h) in
+  let N := counted_store M a g ps pl act nodes in
+  let dest := at_host i rho held mem cmd J in
+  es = pre ++ post -> runs (initial i init) pre x -> on_client x first -> runs x post z ->
+  z = (r',(A.Point (b,AtClient s dest) dest [] u,0)) -> at_table dest = true ->
+  let memory_after := if nodes <? max_certificate_nodes L then N else M in
+  NativeCxxLogic.extends M0 M -> NativeCxxLogic.below a M0 ->
+  lookup a M = Some (Cell g (checker_object ps pl act nodes)) ->
+  fetch M0 pl = Some (enc_limits L) -> limits_fit L ->
+  fetch M0 q = Some (enc_certificate (FarkasSum ms)) -> fits_certificate (FarkasSum ms) ->
+  every constraint_fits act -> fits_size (List.length act) ->
+  nodes <= max_certificate_nodes L -> (Z.of_nat d < 4294967296)%Z ->
+
+  (exists fs mid suffix out f answer,
+     let final := response_point (actual i) tau own out k K answer 0 in
+     post = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\
+     (exists flag st, snd mid = (A.outside flag st final,0)) /\
+     B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) /\
+     n < f /\ (forall s v, answer = Normal v -> checker_response concrete s act (FarkasSum ms) v)) \/
+  row_origin i init (List.length es) (fst r') cmd (src held mem).
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  intros pre post x tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem
+    c first n M N dest Split Start Here Tail End Table memory_after Ext Below Obj Limits Fits Cert
+    Size Valid Len Count Safe.
+  assert (Bound : List.length pre <= List.length es) by (rewrite Split,length_app;lia).
+  destruct (depth_entry _ _ _ _ Ready Ow Fit (prior_dispatch _ _ _ _ Earlier Bound)
+    (fun fs Lt => Prior fs (Nat.lt_le_trans _ _ _ Lt Bound)) tau own h K a q kind d k ms
+    Start Here (NativeCxxLogic.fetch_extends _ _ _ _ Cert Ext) Safe) as (site & Frame).
+  destruct x as [r v]. cbn [snd] in Frame. subst v.
+  pose proof (farkas_from_sum_with_result concrete _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h k K M0
+    a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem Split Start Tail End Table
+    Ext Below Obj Limits Fits Cert Size Valid Len Count Safe
+    (row_origin i init (List.length es) (fst r') cmd (src held mem))) as Branch.
+  lazymatch type of Branch with ?P -> _ => assert (Go : P) end.
+  { intros events data rest p ret live F prior y A Parts Head Total Prefix Rest Clock Pc Sum.
+    destruct Size as [Extent All].
+    destruct (contradiction_until_return _ _ _ _ Ready Ow Fit Earlier Prior _ _ data site tau own live
+      (at_cell a) p ret F act ms r' b s u rho cmd J held mem Total Prefix Rest End Table
+      Pc Sum Valid Len Extent All) as [Done|Answer].
+    - now left.
+    - right;exact Answer. }
+  exact (Branch Go).
+Qed.
+
 Theorem farkas_until_return : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -923,30 +974,7 @@ Theorem farkas_until_return : forall i init es z,
      B.client_at i final (tau,NativeUnrTableSearch.ends k K (State memory_after f) answer) /\
      n < f /\ (forall s v, answer = Normal v -> NativeKernelRefutes.answers s act (FarkasSum ms) v)) \/
   row_origin i init (List.length es) (fst r') cmd (src held mem).
-Proof.
-  intros * Ready Ow Fit Earlier Prior.
-  intros pre post x tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem
-    c first n M N dest Split Start Here Tail End Table memory_after Ext Below Obj Limits Fits Cert
-    Size Valid Len Count Safe.
-  assert (Bound : List.length pre <= List.length es) by (rewrite Split,length_app;lia).
-  destruct (depth_entry _ _ _ _ Ready Ow Fit (prior_dispatch _ _ _ _ Earlier Bound)
-    (fun fs Lt => Prior fs (Nat.lt_le_trans _ _ _ Lt Bound)) tau own h K a q kind d k ms
-    Start Here (NativeCxxLogic.fetch_extends _ _ _ _ Cert Ext) Safe) as (site & Frame).
-  destruct x as [r v]. cbn [snd] in Frame. subst v.
-  pose proof (farkas_from_sum _ _ _ _ Ready Ow Fit Earlier pre post r site tau own h k K M0
-    a q g ps pl act nodes L kind d ms r' b s u rho cmd J held mem Split Start Tail End Table
-    Ext Below Obj Limits Fits Cert Size Valid Len Count Safe
-    (row_origin i init (List.length es) (fst r') cmd (src held mem))) as Branch.
-  lazymatch type of Branch with ?P -> _ => assert (Go : P) end.
-  { intros events data rest p ret live F prior y A Parts Head Total Prefix Rest Clock Pc Sum.
-    destruct Size as [Extent All].
-    destruct (contradiction_until_return _ _ _ _ Ready Ow Fit Earlier Prior _ _ data site tau own live
-      (at_cell a) p ret F act ms r' b s u rho cmd J held mem Total Prefix Rest End Table
-      Pc Sum Valid Len Extent All) as [Done|Answer].
-    - now left.
-    - right;exact Answer. }
-  exact (Branch Go).
-Qed.
+Proof. exact (farkas_until_return_with_result false). Qed.
 
 Definition active_sum i init es z R cmd final :=
   exists pre post x tau own h k K M0 a q g ps pl act nodes L kind d ms r' b s u rho J held mem,
