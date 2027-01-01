@@ -153,6 +153,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.subtract_nonempty_at
   NativeUnrTableBuilderReturns.subtract_nonempty
   NativeUnrTableBuilderReturns.empty_subscript
+  NativeUnrTableBuilderReturns.erase_zero_effect
+  NativeUnrTableBuilderReturns.erase_zero_in_run
   NativeUnrTableBuilderReturns.pay_subscript
   NativeUnrTableBuilderReturns.subtraction_in_run
   NativeUnrTableBuilderReturns.advance_comparison
@@ -198,6 +200,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.wrap_difference_in_run
   NativeUnrTableBuilderReturns.wrap_insert_with
   NativeUnrTableBuilderReturns.pay_wrap_with
+  NativeUnrTableBuilderReturns.subtraction_rejected
   NativeUnrTableBuilderReturns.constant_rejected
   NativeUnrTableBuilderReturns.charge_difference
   NativeUnrTableBuilderReturns.wrap_coefficient
@@ -247,6 +250,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.literal_guard
   NativeUnrTableBuilderReturns.returned_boolean_box
   NativeUnrTableBuilderReturns.boolean_payload
+  NativeUnrTableBuilderReturns.coefficient_rejected
   NativeUnrTableBuilderReturns.reverse_turn_in_run
   NativeUnrTableBuilderReturns.answer_comparison
   NativeUnrTableBuilderReturns.range_reverse_in_run
