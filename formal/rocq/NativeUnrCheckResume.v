@@ -446,7 +446,7 @@ Proof.
       Cut Start (ex_intro _ s eq_refl) Rest eq_refl Call ReadSystem Shape Cert Limit Size Valid Good)
       as [(fs & mid & suffix & out & d & result & Split & Body & Tail & At & View & Later & Answer & _)|KnownRow].
     + exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (checked_value _ _ _ _ Answer)
-        ltac:(intro Impossible; change (318%positive = 9699%positive) in Impossible; discriminate Impossible)).
+        ltac:(intro Impossible; unfold Translate.system_variant in Impossible; discriminate Impossible)).
     + exact (Known KnownRow).
 Qed.
 
