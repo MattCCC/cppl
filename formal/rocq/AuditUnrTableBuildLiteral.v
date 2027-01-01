@@ -5,4 +5,5 @@ Print Assumptions NativeUnrTableBuildLiteral.known_site
   NativeUnrTableBuildLiteral.check_literal
   NativeUnrTableBuildLiteral.divisor_checked_site
   NativeUnrTableBuildLiteral.divisor_rejected
-  NativeUnrTableBuildLiteral.received_expression.
+  NativeUnrTableBuildLiteral.received_expression
+  NativeUnrTableBuildLiteral.literal_report.

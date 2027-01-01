@@ -132,6 +132,22 @@ Proof.
 Qed.
 
 Local Abbreviation choices i := (table_reply i (turn (actual i))).
+Lemma literal_report : forall E addr w s z N c,
+  NativeCxxLogic.below c N -> fetch N addr = Some (encoded_literal w s z) ->
+  Syntax.int_ty_ok w s = true -> fits_wide z ->
+  exists u result, c <= u /\ scalar_reply false w s z result /\
+    reports E (Invoke 309 [RLoc addr]) (State N c) (NativeUnrTableStack.charged E result) (State N u) result.
+Proof.
+  intros * Below Get OK Wide.
+  pose proof (NativeKernelLinearLevels.literal_integer_refines_holds (NativeUnrRun.choosing_as E)
+     (RLoc addr) w s z N c Below Get OK Wide) as Run.
+  destruct Run as ([[L u] out|[L u] err| |] & (fuel & Stop) & Post); try contradiction.
+  all: destruct Post as (Eq & Later & Good); change (L = N) in Eq; subst L.
+  1: exists u,(Normal out). 2: exists u,(Thrown err).
+  all: split; [exact Later|]. all: split; [exact Good|].
+  all: eapply evaluated_report; exact (Stop fuel (le_n fuel)).
+Qed.
+
 Lemma literal_invocation : forall i origin first plan head sigma own h k K a p n d f b l M addr c tail rest
     ds limits G r T w s z,
   let N := literal_store M l (Some addr) in
@@ -150,15 +166,7 @@ Lemma literal_invocation : forall i origin first plan head sigma own h k K a p n
 Proof.
   intros * Ow Fit Prefix Before At Builder Get OK Wide Start.
   set (E := replying (environment i) (choices i)).
-  assert (Call : exists u result, c <= u /\ scalar_reply false w s z result /\
-    reports E (Invoke 309 [RLoc addr]) (State N c) (NativeUnrTableStack.charged E result) (State N u) result).
-  { pose proof (NativeKernelLinearLevels.literal_integer_refines_holds (NativeUnrRun.choosing_as E)
-       (RLoc addr) w s z N c (running_below _ _ _ _ _ _ _ _ At) Get OK Wide) as Run.
-    destruct Run as ([[L u] out|[L u] err| |] & (fuel & Stop) & Post); try contradiction.
-    all: destruct Post as (Eq & Later & Good); change (L = N) in Eq; subst L.
-    1: exists u,(Normal out). 2: exists u,(Thrown err).
-    all: split; [exact Later|]. all: split; [exact Good|].
-    all: eapply evaluated_report; exact (Stop fuel (le_n fuel)). }
+  pose proof (literal_report E addr w s z N c (running_below _ _ _ _ _ _ _ _ At) Get OK Wide) as Call.
   destruct Call as (u & result & Time & Good & Report).
   destruct (reads_client i (turn (actual i)) sigma own _ _ _ _ _ _ Start h At)
     as (pre & out & entry & Walk & No & Free & Trace & Link).

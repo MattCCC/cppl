@@ -56,4 +56,6 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.next_factor_keep
   NativeUnrTableFactorSave.next_factor_plain
   NativeUnrTableFactorSave.same_clock_no_begin
-  NativeUnrTableFactorSave.released_rows.
+  NativeUnrTableFactorSave.released_rows
+  NativeUnrTableFactorSave.cache_through_terms
+  NativeUnrTableFactorSave.cache_in_memory.

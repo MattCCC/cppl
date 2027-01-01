@@ -28,4 +28,8 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.current_move
   NativeUnrTableFactorLookup.held_variables
   NativeUnrTableFactorLookup.current_saved
-  NativeUnrTableFactorLookup.current_layout.
+  NativeUnrTableFactorLookup.current_layout
+  NativeUnrTableFactorLookup.typed_linked
+  NativeUnrTableFactorLookup.typed_back_at
+  NativeUnrTableFactorLookup.end_with
+  NativeUnrTableFactorLookup.follow_with.

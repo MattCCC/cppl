@@ -4390,6 +4390,335 @@ Definition lost_lookup i init es z a op s :=
 (* A recursive value call uses the caller's actual return command.  At
    either exit the current prefix is extended, including the two table
    reads and the release of the normalization and key temporaries. *)
+Definition past_lookup i init es z a own k K M term ty ds limits G r St x w sign pre :=
+  exists prefix entry e tail picks live F resume key t L,
+    let cmd := cache_find a key resume in
+    let first := at_host i picks own live cmd F in
+    es = prefix ++ e :: tail /\ runs (initial i init) prefix entry /\ runs entry (e::tail) z /\
+    calling (snd entry) = Some first /\
+    client_at i first (picks,Running cmd F (State L (S key))) /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+    List.length pre <= List.length prefix /\ only_reads i init pre prefix /\
+    fetch L (values_field a) = fetch M (values_field a) /\
+    NativeUnrTableBuildBoundary.prepared_lookup_for a key L resume w sign t
+      (actual i) F k K M (Nat.pred r) St early_value term ty /\
+    value_caller a M r k K ds limits G St x w sign F L (w,sign,t).
+
+Lemma recursive_lookup_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall pre tau own k K M n term ty ds limits G r St x w sign,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w sign) -> root ty <> a -> fits_width w ->
+  result_at pre i init es z tau own (fun _ => builder_value a term ty k) K (State M n) (Normal (RVal VUnit)) ->
+  let s := src held mem in
+  value_declined i init es z own k K M \/
+  (runs (initial i init) es z /\ only_reads i init pre es /\ NativeUnrTableLastCache.builder_lifetime i init es z s a /\
+    fetch (memory s) (values_field a) = fetch M (values_field a) /\
+    exists key resume t, op = cache_find a key resume /\
+      NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch (memory s) (at_cell key) = Some (enc_typed w sign t)) \/
+  past_lookup i init es z a own k K M term ty ds limits G r St x w sign pre.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path.
+  intros * Model Term Away Good Ty Apart Width ([r0 point] & post & out & h & Cut & Beg & Rest & Here & At) s.
+  cbn [snd] in Here. subst point.
+  set (dest := at_host i rho held mem op J) in *.
+  change (client_at i (at_host i tau own h (builder_value a term ty k) K)
+    (tau,Running (builder_value a term ty k) K (State M n))) in At.
+  destruct (value_before_table i tau own h k K M n a term ty ds limits G r St x w sign
+    Ow Fit At Model Term Away Good Ty Apart Width)
+    as [(events & picks & live & d & result & steps & Walk & _ & Seen & _ & _ & Error)|
+        (events & picks & live & f & t & N & steps & Walk & _ & Seen & Later & Fresh &
+         Take & Active & Valid & Key & Norm & Eq & TypeAt & Restore)].
+  - left. exists picks,d,result. split;[exact Error|].
+    destruct (client_prefix _ _ _ Walk r0 out post z dest Rest End) as (data & suffix & Parts & Skip & Rem).
+    eexists (pre ++ events),_,suffix,out,live.
+    split;[now rewrite Cut,Parts,app_assoc|].
+    split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. exact (conj Rem (conj eq_refl Seen)).
+  - set (key := key_cell t f) in *.
+    set (L := prepared_memory (memory (frame_at a N n true)) f w sign t) in *.
+    set (resume := cache_resume (prepared_env a term ty n f key) (prepared_exit n)) in *.
+    set (F := prepared_stack f key (division_stack n k K)) in *.
+    set (call := at_host i picks own live (cache_find a key resume) F) in *.
+    destruct (client_prefix _ _ _ Walk r0 out post z dest Rest End) as (data & suffix & Parts & Skip & Rem).
+    set (pt := (data,(A.outside false out call,0))) in *.
+    assert (Whole : es = (pre ++ events) ++ suffix) by now rewrite Cut,Parts,app_assoc.
+    pose proof (routed_join _ _ _ _ _ Beg Skip) as Reach.
+    assert (Read : only_reads i init pre (pre ++ events)).
+    { exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk). }
+    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At)) as Low.
+    assert (Cache : fetch L (values_field a) = fetch M (values_field a)).
+    { change (a < n) in Low. change (f < key_cell t f) in Fresh.
+      unfold L,prepared_memory,norm_memory,frame_at. cbn [memory next born].
+      rewrite !NativeCxxLogic.fetch_there by (change (root _) with a;lia).
+      destruct r as [|r];[now rewrite Take|].
+      exact (NativeUnrTablePathStep.plain_sibling (values_field a) (NativeKernelLinearRanges.fuel_place a)
+        _ _ _ _ eq_refl eq_refl eq_refl Take). }
+    right.
+    assert (Call : calling (snd pt) = Some call) by reflexivity.
+    destruct suffix as [|e tail].
+    + assert (Same : pt = z) by now inversion Rem.
+      assert (EqCall : Some dest = Some call) by (rewrite <- End,<- Same;exact Call).
+      injection EqCall as E1 E2 E3 E4 E5. subst rho op J held mem. unfold s.
+      pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Seen) as Source.
+      assert (Run : runs (initial i init) es z) by (rewrite Whole;exact (routed_join _ _ _ _ _ Reach Rem)).
+      assert (Life : NativeUnrTableLastCache.builder_lifetime i init es z (src own live) a).
+      { apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
+        destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Active) as [cl Stored].
+        rewrite Source. exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Stored)). }
+      left. split;[exact Run|]. rewrite app_nil_r in Whole. split;[now rewrite Whole|]. split;[exact Life|].
+      split;[rewrite Source;exact Cache|]. exists key,resume,t. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
+    + right. exists (pre ++ events),pt,e,tail,picks,live,F,resume,key,t,L.
+      split;[exact Whole|]. split;[exact Reach|]. split;[exact Rem|]. split;[exact Call|].
+      split;[exact Seen|]. split;[exact Valid|]. split;[exact Key|]. split;[rewrite length_app;lia|].
+      split;[exact Read|]. split;[exact Cache|]. split.
+      * exists n,f,ds,limits,G. split;[reflexivity|]. split;[exact Active|].
+        split;[exact Norm|]. split;[exact TypeAt|]. split;[exact Apart|]. split.
+        -- intros d answer Early. exists [],d,answer. exact (conj (Nat.le_refl _) (conj Early (Restore d answer))).
+        -- exists f,w,sign,t,k,K,N. exact (conj Low (conj Later (conj eq_refl eq_refl))).
+      * split;[now rewrite Eq|]. split;[exact Active|].
+        exists n,f,t,N. exact (conj Take (conj eq_refl eq_refl)).
+Qed.
+
+From CppL Require NativeUnrTableBuildCacheModel NativeUnrTableCache.
+Local Opaque cache_resume cache_missing prepared_exit.
+
+Lemma recorded_request : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall s op pre M rs, declaration_path i init es z s a ->
+  recorded_cache i init es z a M pre -> only_reads i init pre es ->
+  fetch (memory s) (values_field a) = fetch M (values_field a) ->
+  fetch (memory s) (values_field a) = Some (map_value T_values rs) ->
+  uses_cache s op a -> row_origin i init (List.length es) (fst (fst z)) op s.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Path Recorded Flow Eq Get Use.
+  left. right. exists a. split;[|exact Use]. left. left. left.
+  refine (cache_through_terms _ _ _ _ _ _ _ _ Recorded (reads_terms_only _ _ _ _ Flow) s _ _ Eq).
+  - apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
+    unfold fetch in Get. change (root (values_field a)) with a in Get.
+    destruct (lookup a (memory s)) as [cl|] eqn:Here;[|discriminate].
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)).
+  - intros prefix x tau own h K id args k Beg Short From. lia.
+Qed.
+
+(* The order comparison and the continuation of find come from one
+   receipt. The end iterator and operator-> use that same generation. *)
+Definition lookup_returned i init es z a own k K M term ty ds limits G r St x w sign pre :=
+  exists picks F L resume key n f t d rows g prefix,
+    let env := prepared_env a term ty n f key in
+    let fresh := State L (S (S d)) in
+    only_reads i init pre prefix /\
+    recorded_cache i init es z a L prefix /\
+    S key <= d /\ a < S key /\
+    resume = cache_resume env (prepared_exit n) /\
+    NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+    fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
+    root ty <> a /\ NativeUnrTableBuildBoundary.return_lookup (actual i) n F L k K M early_value /\
+    NativeUnrTableBuildBoundary.value_frame a n F L /\
+    value_caller a M r k K ds limits G St x w sign F L (w,sign,t) /\
+    map_at T_values rows g (State L d) (values_field a) /\
+    ((Linear.find_value (Linear.svalues St) w sign t = None /\
+      result_at prefix i init es z picks own (fun _ => NativeUnrTableCache.cache_missing env (prepared_exit n))
+        F fresh (Normal (RVal VUnit))) \/
+     exists ix ys v expr next,
+       ix < List.length rows /\ nth_error rows ix = Some (enc_typed w sign t,enc_expression ys v) /\
+       Linear.find_value (Linear.svalues St) w sign t = Some expr /\ expr_same ys v expr /\
+       NativeUnrTableCache.reads_cached (prepared_exit n) next /\
+       result_at prefix i init es z picks own next (Automatic d::F)
+         (NativeUnrTableCache.cache_clock L d a g ix)
+         (Normal (RLoc (NativeUnrSource.row_at (stamped g (values_field a)) ix)))).
+
+Lemma lookup_after_save : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall pre own k K M term ty ds limits G r St x w sign,
+  recorded_cache i init es z a M pre ->
+  past_lookup i init es z a own k K M term ty ds limits G r St x w sign pre ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  lookup_returned i init es z a own k K M term ty ds limits G r St x w sign pre.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Recorded
+    (prefix & [data pt] & e & tail & tau & live & F & resume & key & t & L & Cut & Beg & Rest &
+     Call & At & Valid & Key & Len & Reads & Cache & Prepared & Caller).
+  destruct Prepared as (n & f & ds0 & limits0 & G0 & Eq & Built & Norm & Ty & Apart & Restore & Frame).
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Built)
+    as (gen & pc & pl & lv & hints & vt & xt & dt & rt & Obj & Parts & _).
+  destruct Parts as (_ & _ & Values & _ & _ & _ & Fits & _).
+  set (rows := map value_row xt).
+  assert (Get : fetch L (values_field a) = Some (map_value T_values rows)).
+  { unfold fetch. change (root (values_field a)) with a. rewrite Obj. reflexivity. }
+  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Source.
+  set (dest := at_host i rho held mem op J) in *.
+  set (start := at_host i tau own live (cache_find a key resume) F) in *.
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior prefix data pt e tail z dest tau own live F
+    135 [RLoc (values_field a);RLoc (at_cell key)] resume L (S key) (values_field a) T_values rows
+    Lt Beg Call Rest End Source eq_refl eq_refl Get)
+    as (_ & site & slot & tag & fs & mid & post & out & back & tree &
+        Split & Head & Tail & Found & Text & Back & _ & _ & _).
+  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
+    _ _ _ Ready Ow Fit Earlier Prior prefix data pt tau own live F
+    135 [RLoc (values_field a);RLoc (at_cell key)] resume Lt Beg Call) as (_ & _ & _ & _ & Link).
+  rewrite Source in Link.
+  pose proof (through_member i init prefix (data,pt) start site fs out back tau own live F
+    135 [RLoc (values_field a);RLoc (at_cell key)] resume _ Beg Call eq_refl
+    (or_introl eq_refl) Found Text : only_reads i init prefix (prefix ++ fs)) as Read.
+  destruct (typed_back_at T_values i (fst data) tau own live F (values_field a) key resume L (S key)
+    w sign t rows site fs out back eq_refl eq_refl At Link Get Key Valid Found Text)
+    as (picks & h & d & reply & g & Time & Map & -> & Seen & Result).
+  assert (Receipt : result_at (prefix ++ fs) i init es z picks own resume F (State L d) reply).
+  { exists mid,post,out,h. split;[now rewrite Cut,Split,app_assoc|].
+    exact (conj (routed_join _ _ _ _ _ Beg Head) (conj Tail (conj Back Seen))). }
+  destruct Result as [(ix & Bound & -> & tr & ms & res & Keys & Count & Search & Pos & Typed)|(err & Kind & ->)].
+  2: { exfalso. apply (no_thrown_result _ _ _ _ Ready Ow Fit Earlier picks own resume F (State L d) err dest End Kind).
+       exists (prefix ++ fs). exact Receipt. }
+  assert (Low : a < S key).
+  { exact (NativeCxxLogic.fetch_root _ _ _ _ Get (running_below _ _ _ _ _ _ _ _ At)). }
+  assert (Early : a < d) by lia.
+  assert (FoundKey : if Nat.eqb ix (List.length rows)
+    then Linear.find_value (Linear.svalues St) w sign t = None
+    else exists ys v expr, nth_error rows ix = Some (enc_typed w sign t,enc_expression ys v) /\
+      Linear.find_value (Linear.svalues St) w sign t = Some expr /\ expr_same ys v expr).
+  { unfold rows in Keys. rewrite NativeKernelLinearValues.value_rows_keys in Keys.
+    destruct res as [[j hit]|err];[|discriminate].
+    pose proof (NativeUnrTableBuildCacheModel.cache_position _ _ _ _ _ _ _ _ _ _
+      Values Keys Valid (NativeKernelLinearValues.value_keys_fit _ _ _ _ Fits) Search Typed) as Meaning.
+    destruct hit;cbn [location] in Pos;injection Pos as <-.
+    - destruct Meaning as (ys & v & expr & Row & Value & Same).
+      assert (Before : j < List.length rows).
+      { unfold rows. rewrite length_map. apply (proj1 (nth_error_Some xt j)).
+        intro Missing. pose proof (eq_trans (eq_sym Row) Missing) as Bad. discriminate Bad. }
+      rewrite (proj2 (Nat.eqb_neq _ _) (Nat.lt_neq _ _ Before)).
+      exists ys,v,expr. split;[unfold rows;rewrite nth_error_map,Row;reflexivity|exact (conj Value Same)].
+    - rewrite <- Count,Nat.eqb_refl. exact (proj1 Meaning). }
+  pose proof (map_clock _ _ _ _ _ d Map) as AtD.
+  set (U := cache_memory L d a g ix) in *.
+  set (top := Automatic d::F) in *.
+  assert (Fresh : map_at T_values rows g (State U (S (S d))) (values_field a)).
+  { unfold U,cache_memory. eapply fresh_map;[exact (Nat.lt_neq _ _ Early)|exact AtD]. }
+  destruct (cache_branch (actual i) a ty term (at_cell (S n)) (at_cell f) key (RClass 9%positive)
+    (normalized_type (frame_env a term ty n)) (prepared_exit n) L d F rows g ix AtD Early)
+    as (next & Into & Branch).
+  subst resume.
+  destruct (advance_result_at (prefix ++ fs) i init es z picks own
+    (cache_resume (prepared_env a term ty n f key) (prepared_exit n)) F L d
+    (Normal (RVal (cached_value a g ix))) (fun _ => cache_end a next) top
+    (State U (S (S d))) (Normal (RVal VUnit)) [] dest End Receipt Into)
+    as (q & ToEnd & [R P] & suffix & prior & last & Split1 & Begin & More & Here & Live).
+  cbn [snd] in Here. subst P.
+  set (keep := fun later (_ : NativeUnrTableStorage.heap) => only_reads i init pre later).
+  assert (Carry : forall earlier later R out, keep earlier R -> only_reads i init earlier later ->
+      memory (node_store out) = memory (space R) -> keep later (save R out)).
+  { intros * Flow MoreReads _. exact (through_join _ _ _ _ _ _ Flow MoreReads). }
+  assert (Active : read_at i init es z picks own (cache_end a next) top U (S (S d)) keep).
+  { exists q,R,suffix,prior,last. split;[exact Split1|]. split;[exact Begin|]. split;[exact More|].
+    split;[exact Live|]. exact (through_join _ _ _ _ _ _ Reads (through_join _ _ _ _ _ _ Read ToEnd)). }
+  assert (Use : forall s cmd, s = State U (S (S d)) -> only_reads i init pre es ->
+       declaration_path i init es z s a -> observed_receiver s cmd = Some (values_field a) ->
+       row_origin i init (List.length es) (fst (fst z)) cmd s).
+  { intros * StateEq Flow Decl Recv.
+    refine (recorded_request _ _ _ _ _ Ready Ow Fit Earlier s cmd pre M rows Decl Recorded Flow _ _ (or_introl Recv)).
+    - rewrite StateEq. cbn [memory]. unfold U,cache_memory. rewrite NativeCxxLogic.fetch_there;[exact Cache|].
+      exact (Nat.lt_neq _ _ Early).
+    - rewrite StateEq. exact (map_fetch _ _ _ _ _ Fresh). }
+  destruct (end_with i init es z Ready Ow Fit Earlier Prior dest End keep Carry picks own U (S (S d)) top
+    T_values (values_field a) rows g next Fresh Active)
+    as [(data1 & site1 & h1 & EndEq & StateEq & Flow)|(q1 & data1 & post1 & site1 & h1 & Split2 & Beg1 & Rest1 & Seen1 & Flow)].
+  { rewrite EndEq in End. change (Some (at_host i picks own h1 (cache_end a next) top) = Some dest) in End.
+    unfold dest in End. injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    left. exact (Use _ (cache_end a next) StateEq Flow Path eq_refl). }
+  assert (AtEnd : result_at q1 i init es z picks own next top (State U (S (S d)))
+    (Normal (RVal (cached_value a g (List.length rows))))).
+  { exists (data1,(A.outside false site1
+       (at_host i picks own h1 (next (RVal (cached_value a g (List.length rows)))) top),0)),post1,site1,h1.
+    exact (conj Split2 (conj Beg1 (conj Rest1 (conj eq_refl Seen1)))). }
+  assert (Saved : forall later, only_reads i init pre later -> recorded_cache i init es z a L later).
+  { intros later Flow1. exact (cache_in_memory _ _ _ _ _ _ _ _
+       (cache_through_terms _ _ _ _ _ _ _ _ Recorded (reads_terms_only _ _ _ _ Flow1)) Cache). }
+  destruct (Nat.eqb ix (List.length rows)) eqn:Test.
+  - destruct (advance_result_at q1 i init es z picks own next top U (S (S d))
+      (Normal (RVal (cached_value a g (List.length rows))))
+      (fun _ => cache_missing (prepared_env a term ty n f key) (prepared_exit n)) F
+      (State L (S (S d))) (Normal (RVal VUnit)) [] dest End AtEnd Branch)
+      as (prefix1 & Skip & Sent).
+    pose proof (through_join _ _ _ _ _ _ Flow Skip) as All.
+    right. exists picks,F,L,(cache_resume (prepared_env a term ty n f key) (prepared_exit n)),
+      key,n,f,t,d,rows,g,prefix1.
+    split;[exact All|]. split;[exact (Saved _ All)|]. split;[exact Time|]. split;[exact Low|].
+    split;[reflexivity|]. split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
+    split;[exact Ty|]. split;[exact Apart|]. split;[exact Restore|]. split;[exact Frame|].
+    split;[exact Caller|]. split;[exact AtD|]. left. exact (conj FoundKey Sent).
+  - destruct Branch as (follow & ToArrow & Cached).
+    destruct FoundKey as (ys & v & expr & Row & Value & Same).
+    assert (Before : ix < List.length rows) by (apply Nat.eqb_neq in Test;lia).
+    destruct (advance_result_at q1 i init es z picks own next top U (S (S d))
+      (Normal (RVal (cached_value a g (List.length rows))))
+      (fun _ => cached_arrow d follow) top (State U (S (S d))) (Normal (RVal VUnit))
+      [] dest End AtEnd ToArrow)
+      as (prefix1 & Skip & [D pt1] & tail1 & out1 & mem1 & Cut1 & Start1 & Rest2 & Here1 & Live1).
+    cbn [snd] in Here1. subst pt1.
+    assert (Member : forall l, exists load, follow (RLoc l) = Load (NativeCxxValue.member l F_second) load).
+    { intros l. destruct (Cached l) as (load & Select & _). now exists load. }
+    assert (Current : read_at i init es z picks own (cached_arrow d follow) top U (S (S d)) keep).
+    { exists prefix1,D,tail1,out1,mem1. split;[exact Cut1|]. split;[exact Start1|]. split;[exact Rest2|].
+      split;[exact Live1|]. exact (through_join _ _ _ _ _ _ Flow Skip). }
+    destruct (follow_with i init es z a Ready Ow Fit Earlier Prior rho held mem op J End keep Carry
+      picks own L d F g rows ix F_values_ T_values follow Early AtD Before Member Current)
+      as [(StateEq & Recv & Total)|(prefix2 & D2 & tail2 & site2 & h2 & Split3 & Beg2 & Rest3 & Seen2 & Total)].
+    + left. exact (Use _ _ StateEq Total Path Recv).
+    + right. exists picks,F,L,(cache_resume (prepared_env a term ty n f key) (prepared_exit n)),
+        key,n,f,t,d,rows,g,prefix2.
+      split;[exact Total|]. split;[exact (Saved _ Total)|]. split;[exact Time|]. split;[exact Low|].
+      split;[reflexivity|]. split;[exact Valid|]. split;[exact Key|]. split;[exact Norm|].
+      split;[exact Ty|]. split;[exact Apart|]. split;[exact Restore|]. split;[exact Frame|].
+      split;[exact Caller|]. split;[exact AtD|]. right.
+      exists ix,ys,v,expr,follow. split;[exact Before|]. split;[exact Row|]. split;[exact Value|].
+      split;[exact Same|]. split;[exact Cached|].
+      exists (D2,(A.outside false site2 (at_host i picks own h2
+        (follow (RLoc (NativeUnrSource.row_at (stamped g (values_field a)) ix))) top),0)),tail2,site2,h2.
+      exact (conj Split3 (conj Beg2 (conj Rest3 (conj eq_refl Seen2)))).
+Qed.
+
+Lemma value_after_save : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall pre tau own k K M n term ty ds limits G r St x w sign,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  recorded_cache i init es z a M pre ->
+  fetch M term = Some (enc_of_term x) -> root term <> a -> NativeKernelTrees.term_fits x ->
+  fetch M ty = Some (type_value w sign) -> root ty <> a -> fits_width w ->
+  result_at pre i init es z tau own (fun _ => builder_value a term ty k) K (State M n) (Normal (RVal VUnit)) ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  value_declined i init es z own k K M \/
+  lookup_returned i init es z a own k K M term ty ds limits G r St x w sign pre.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path.
+  intros * Model Recorded Term Away Good Ty Apart Width Run.
+  destruct (recursive_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+    pre tau own k K M n term ty ds limits G r St x w sign Model Term Away Good Ty Apart Width Run)
+    as [Failed|[(_ & Reads & Life & Cache & key & resume & t & Eq & Valid & Key)|Sent]];
+    [right;now left| |].
+  2: { destruct (lookup_after_save _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+         pre own k K M term ty ds limits G r St x w sign Recorded Sent) as [Done|Later].
+       - now left.
+       - right. now right. }
+  left. left. right. exists a. split.
+  - left. left. left.
+    refine (cache_through_terms _ _ _ _ _ _ _ _ Recorded (reads_terms_only _ _ _ _ Reads)
+      _ Life _ Cache).
+    intros prefix x0 tau0 own0 h0 K0 id args k0 Beg Short From. lia.
+  - right. left. exists key,w,sign,t,resume. exact (conj Eq (conj Valid Key)).
+Qed.
+Local Transparent cache_resume cache_missing prepared_exit.
+
 Lemma recursive_value_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -4408,84 +4737,38 @@ Lemma recursive_value_in_run : forall i init es z a,
   value_continued_from before i init es z a own r St ty k K (State M n) ds limits G x w sign.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path.
-  intros * Model Empty Term Away Good Ty Apart Width ([r0 point] & post & out & h & Cut & Beg & Rest & Here & At) before Keep.
-  cbn [snd] in Here. subst point.
-  set (dest := at_host i rho held mem op J) in *.
-  change (client_at i (at_host i tau own h (builder_value a term ty k) K)
-    (tau,Running (builder_value a term ty k) K (State M n))) in At.
-  destruct (value_before_table i tau own h k K M n a term ty ds limits G r St x w sign
-    Ow Fit At Model Term Away Good Ty Apart Width)
-    as [(events & picks & live & d & result & steps & Walk & _ & Seen & _ & _ & Error)|
-        (events & picks & live & f & t & N & steps & Walk & _ & Seen & Later & Fresh &
-         Take & Active & Valid & Key & Norm & Eq & TypeAt & Restore)].
-  - right. left. exists picks,d,result. split;[exact Error|].
-    destruct (client_prefix _ _ _ Walk r0 out post z dest Rest End) as (data & suffix & Parts & Skip & Rem).
-    eexists (pre ++ events),_,suffix,out,live.
-    split;[now rewrite Cut,Parts,app_assoc|].
-    split;[exact (routed_join _ _ _ _ _ Beg Skip)|]. exact (conj Rem (conj eq_refl Seen)).
-  - set (key := key_cell t f) in *.
-    set (L := prepared_memory (memory (frame_at a N n true)) f w sign t) in *.
-    set (resume := cache_resume (prepared_env a term ty n f key) (prepared_exit n)) in *.
-    set (F := prepared_stack f key (division_stack n k K)) in *.
-    set (call := at_host i picks own live (cache_find a key resume) F) in *.
-    destruct (client_prefix _ _ _ Walk r0 out post z dest Rest End) as (data & suffix & Parts & Skip & Rem).
-    set (pt := (data,(A.outside false out call,0))) in *.
-    assert (Whole : es = (pre ++ events) ++ suffix) by now rewrite Cut,Parts,app_assoc.
-    pose proof (routed_join _ _ _ _ _ Beg Skip) as Reach.
-    pose proof (no_saved_values _ _ _ _ _ _ _ Active Empty) as Free.
-    assert (Call : calling (snd pt) = Some call) by reflexivity.
-    destruct suffix as [|e tail].
-    + assert (Same : pt = z) by now inversion Rem.
-      assert (EqCall : Some dest = Some call) by (rewrite <- End,<- Same;exact Call).
-      injection EqCall as E1 E2 E3 E4 E5. subst rho op J held mem.
-      pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Seen) as Source.
-      assert (Run : runs (initial i init) es z) by (rewrite Whole;exact (routed_join _ _ _ _ _ Reach Rem)).
-      assert (Life : NativeUnrTableLastCache.builder_lifetime i init es z (src own live) a).
-      { apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
-        destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Active) as [cl Stored].
-        rewrite Source. exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Stored)). }
-      destruct (NativeUnrTableLastCache.cache_at_builder NativeUnrTableCacheTag.launched_cache
-        _ _ Ready Ow Fit _ _ _ _ Run Earlier Prior Life) as [History|Lost].
-      * left. left. right. exists a. split;[left;left;now left|].
-        right. left. exists key,w,sign,t,resume. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
-      * right. right. left. split.
-        2: { intro Clear. refine (cache_not_written i init es z (src own live) a Ready Ow Fit Earlier _ _ Lost).
-             - rewrite app_nil_r in Whole. rewrite Whole.
-               exact (other_fields _ _ _ _ (reads_terms_only _ _ _ _
-                 (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk))
-                 a F_values_ ltac:(discriminate) Clear).
-             - now rewrite Source. }
-        split.
-        -- exists key,resume,w,sign,t. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
-        -- split;[now rewrite Source|exact Lost].
-    + destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
-      pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At)) as Low.
-      assert (Prepared : NativeUnrTableBuildBoundary.prepared_lookup_for a key L resume w sign t
-          (actual i) F k K M (Nat.pred r) St early_value term ty).
-      { exists n,f,ds,limits,G. split;[reflexivity|]. split;[exact Active|].
-        split;[exact Norm|]. split;[exact TypeAt|]. split;[exact Apart|]. split.
-        - intros d answer Early. exists [],d,answer. exact (conj (Nat.le_refl _) (conj Early (Restore d answer))).
-        - exists f,w,sign,t,k,K,N. exact (conj Low (conj Later (conj eq_refl eq_refl))). }
-      assert (Parent : value_caller a M r k K ds limits G St x w sign F L (w,sign,t)).
-      { split;[now rewrite Eq|]. split;[exact Active|].
-        exists n,f,t,N. exact (conj Take (conj eq_refl eq_refl)). }
-      destruct (empty_lookup_with i init es z a Ready Ow Fit Earlier Prior (pre ++ events) pt e tail
-        picks own live F resume key w sign t L rho held mem op J k K M (List.length pre) (Nat.pred r) St
-        early_value term ty Whole Reach Rem Call End Seen Free Valid Key ltac:(rewrite length_app;lia) Prepared
-          (fun later F0 L0 u => only_reads i init pre later /\ value_caller a M r k K ds limits G St x w sign F0 L0 u)
-          (fun later Flow => conj (through_join _ _ _ _ _ _
-            (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk) Flow) Parent))
-        as [Done|Miss];[now left|].
-      destruct (polynomial_result_with _
-          (fun later F0 L0 u => before later /\ value_caller a M r k K ds limits G St x w sign F0 L0 u) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit End Miss
-          (fun _ later _ _ _ First Next => conj (Keep later (through_join _ _ _ _ _ _ (proj1 First) Next))
-            (proj2 First)))
-        as [(prefix & entry & rest & sigma & saved & d & answer & Shape & Start & Remain & _ & _ &
-             [site Actual] & Back & Error)|[Advanced _]].
-      * right. left. exists sigma,d,answer. split;[exact Error|].
-        exists prefix,entry,rest,site,saved. exact (conj Shape (conj Start (conj Remain (conj Actual Back)))).
-      * right. right. right. split;[|exact (conj Empty Advanced)].
-        exact (proj2 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))).
+  intros * Model Empty Term Away Good Ty Apart Width Run before Keep.
+  pose proof (no_saved_values _ _ _ _ _ _ _ Model Empty) as Free.
+  destruct (recursive_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+    pre tau own k K M n term ty ds limits G r St x w sign Model Term Away Good Ty Apart Width Run)
+    as [Failed|[(Full & Reads & Life & Cache & key & resume & t & Eq & Valid & Key)|
+       (prefix0 & pt & e & tail & picks & live & F & resume & key & t & L & Whole & Reach & Rem & Call & Seen &
+        Valid & Key & Size & Reads & Cache & Prepared & Parent)]];[right;now left| |].
+  - destruct (NativeUnrTableLastCache.cache_at_builder NativeUnrTableCacheTag.launched_cache
+      _ _ Ready Ow Fit _ _ _ _ Full Earlier Prior Life) as [History|Lost].
+    + left. left. right. exists a. split;[left;left;now left|].
+      right. left. exists key,w,sign,t,resume. exact (conj Eq (conj Valid Key)).
+    + right. right. left. split.
+      * split;[|exact (conj (eq_trans Cache Free) Lost)].
+        exists key,resume,w,sign,t. exact (conj Eq (conj Valid Key)).
+      * intro Clear. refine (cache_not_written i init es z (src held mem) a Ready Ow Fit Earlier _ (eq_trans Cache Free) Lost).
+        exact (other_fields _ _ _ _ (reads_terms_only _ _ _ _ Reads) a F_values_ ltac:(discriminate) Clear).
+  - destruct (empty_lookup_with i init es z a Ready Ow Fit Earlier Prior prefix0 pt e tail
+      picks own live F resume key w sign t L rho held mem op J k K M (List.length pre) (Nat.pred r) St
+      early_value term ty Whole Reach Rem Call End Seen (eq_trans Cache Free) Valid Key Size Prepared
+        (fun later F0 L0 u => only_reads i init pre later /\ value_caller a M r k K ds limits G St x w sign F0 L0 u)
+        (fun later Flow => conj (through_join _ _ _ _ _ _ Reads Flow) Parent))
+      as [Done|Miss];[now left|].
+    destruct (polynomial_result_with _
+        (fun later F0 L0 u => before later /\ value_caller a M r k K ds limits G St x w sign F0 L0 u) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit End Miss
+        (fun _ later _ _ _ First Next => conj (Keep later (through_join _ _ _ _ _ _ (proj1 First) Next))
+          (proj2 First)))
+      as [(prefix & entry & rest & sigma & saved & d & answer & Shape & Start & Remain & _ & _ &
+           [site Actual] & Back & Error)|[Advanced _]].
+    * right. left. exists sigma,d,answer. split;[exact Error|].
+      exists prefix,entry,rest,site,saved. exact (conj Shape (conj Start (conj Remain (conj Actual Back)))).
+    * right. right. right. split;[|exact (conj Empty Advanced)].
+      exact (proj2 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Model))).
 Qed.
 
 Definition reading_value i init es z own a state op r St tau term ty ret K st :=
@@ -5050,7 +5333,7 @@ Lemma recursive_expression : forall i init es z a,
   (forall choices origin c R v,
     NativeKernelLinearMembers.moved a (memory st) R -> NativeCxxLogic.below c R ->
     Syntax.int_ty_ok w sign = true ->
-    through_calls i init start origin (cache_put a) ->
+    through_calls i init start origin (cache_put a) -> recorded_cache i init es z a R origin ->
     (exists U, NativeKernelLinearMembers.value_good ds limits G St arg w sign v U /\
       Linear.sranges U = Linear.sranges St /\ Linear.svars U = Linear.svars St /\ NativeKernelLinear.builder_at R a ds limits G r U) ->
     delivered_operand i init es c v -> insertion_progress i init es z choices own origin c R v resume ->
@@ -5132,14 +5415,14 @@ Proof.
       assert (Amount : S (S fuel) <= fuel_bound) by lia.
       destruct (literal_saved_in_run i init es z a Ready Ow Fit Earlier Prior _ (prefix ++ events) pt e tail picks own out F d term ty n f key V M tick
         ds limits G (S fuel) St w sign t value
-        (fun _ _ R later _ _ => through_calls i init (prefix ++ events) later (cache_put a) /\
+        (fun _ _ R later _ _ => through_calls i init (prefix ++ events) later (cache_put a) /\ recorded_cache i init es z a R later /\
            NativeKernelObjects.fits_wide x /\ expr_same [] x (Linear.enone x) /\
           NativeKernelLinear.builder_at R a ds limits G (S (S fuel)) (Linear.with_value St w sign t (Linear.enone x)))
         End Whole Reach Ended Call Done ltac:(lia) ltac:(lia)
         Amount Frame Model Empty Key Valid Shape Width (NativeKernelLinearSteps.residue_wide _ _ _ Width (proj1 (proj2 Poly)))
-        (fun _ _ _ _ _ _ _ _ _ _ _ _ Wide Same New _ _ _ _ Writes => conj Writes (conj Wide (conj Same New))))
+        (fun _ _ _ _ _ _ _ _ _ _ _ _ Wide Same New _ _ _ _ Writes Recorded => conj Writes (conj Recorded (conj Wide (conj Same New)))))
         as (Back & f1 & w1 & s1 & t1 & k1 & K1 & L1 & choices & N1 & c & R & Old & Order & Stack &
-          Heap & Move & LevelR & Retained & Rows & origin & Returned & Carry & Write & Wide & SameExpr & New).
+          Heap & Move & LevelR & Retained & Rows & origin & Returned & Carry & Write & Recorded & Wide & SameExpr & New).
       destruct Base as (n0 & f0 & t0 & N0 & Take & From & Memory).
       rewrite Stack in From. rewrite Heap in Memory.
       pose proof (f_equal (@skipn NativeUnrMachine.frame 4) From) as Same.
@@ -5167,7 +5450,7 @@ Proof.
           Normalized ltac:(now rewrite Missing) l value Shape). }
       pose proof (delivered_at_begin i init es z choices own origin ret K R c x resume Returned Carry
         (Continue c R (enc_expression [] x) Changed Fresh)) as Delivery.
-      destruct (Forward choices origin c R (enc_expression [] x) Changed Fresh Width PathTo
+      destruct (Forward choices origin c R (enc_expression [] x) Changed Fresh Width PathTo Recorded
         (ex_intro _ (Linear.with_value St w sign t (Linear.enone x)) (conj GoodValue (conj eq_refl (conj eq_refl (eq_ind_r (fun level => NativeKernelLinear.builder_at R a ds limits G level _)
           New Depth))))) Delivery Progress) as [DoneNow|Continued];[now left|right;right].
       split;[exact Back|]. exists f1,w1,s1,t1,ret,K,N0,choices,N1,c,R.
@@ -7262,6 +7545,7 @@ Proof.
       exact (through_join _ _ _ _ _ _ Local LaterReads allow Read (fun _ _ _ Bad => False_rect _ Bad) base Before).
 Qed.
 
+
 Local Abbreviation reverse_turn f c :=
   (turn_cont (stamped 1 (reverse_member c)) 0 1 0
     (NativeUnrTableSubtractText.sub_body (S (S f)) (payload c) (at_cell (S c)))
@@ -8391,6 +8675,7 @@ Definition wrap_install_waiting i init es z choices own a n p f d put lo hi j co
      client_at i q (choices,Running (Begin (enc_expression [] y) take) K (State N b)) /\
      detached (fst r) <> Leaf).
 
+
 Definition wrap_indexed_with (finish : Prop -> Prop -> Prop) start i init es z choices own a n p f d put lo hi j cont K N b ix w y :=
   let v := WrapText.negative_modulus w in let c := S (S b) in
   let k := WrapText.reduced_then a n p f d put lo hi j cont b in
@@ -9086,12 +9371,12 @@ Proof.
     assert (Forward : forall choices origin c R v,
       NativeKernelLinearMembers.moved a (memory st) R -> NativeCxxLogic.below c R ->
       Syntax.int_ty_ok fw fs = true ->
-      through_calls i init pre origin (cache_put a) ->
+      through_calls i init pre origin (cache_put a) -> recorded_cache i init es z a R origin ->
       (exists U, NativeKernelLinearMembers.value_good ds limits G St x fw fs v U /\
         Linear.sranges U = Linear.sranges St /\ Linear.svars U = Linear.svars St /\ NativeKernelLinear.builder_at R a ds limits G r U) ->
       delivered_operand i init es c v -> insertion_progress i init es z choices own origin c R v resume ->
       row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ finish choices origin c R v).
-    { intros * Move Below Checked Writes (U & ValidOperand & Ranges & Variables & Built) Delivery (later & Reads & _ & Insert).
+    { intros * Move Below Checked Writes Cache0 (U & ValidOperand & Ranges & Variables & Built) Delivery (later & Reads & _ & Insert).
       apply Provide. intros Size Width EmptyRanges.
       destruct (NativeUnrTablePathConvertTarget.target_site _ Site) as (code & ->).
       set (L := NativeUnrTablePathConverted.operand_store R c v).
@@ -9308,9 +9593,9 @@ Definition remainder_insert a p n d j code J s (ix : nat) c R v :=
    NativeUnrTableBuildRemainderInsert.remainder_stack c J,
    NativeUnrTableBuildRemainderInsert.sign_heap R c v s).
 
-From CppL Require NativeUnrTableBuildDivisor.
+From CppL Require NativeUnrTableBuildDivisor NativeUnrTableBuildLiteral.
 
-Definition divisor_after i init es z own a p n d j code stack s ix w y
+Definition divisor_after i init es z own a p n d j code stack s ix w x y ds limits G r before
     (choices : nat -> nat) origin c R v :=
   let L := NativeUnrTableBuildRemainderInsert.sign_heap R c v s in
   let T := inserted (S (S c)) ix L in let l := next T in
@@ -9320,12 +9605,40 @@ Definition divisor_after i init es z own a p n d j code stack s ix w y
        fetch (memory T) addr = Some (NativeUnrTableBuildDivisor.encoded_literal w s value) /\
        reached_from_insert i init es z choices own origin
          (NativeUnrTableBuildDivisor.known_start a p n d j c l known rest)
-         F (State (NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)) (S (S l)))) \/
+         F (State (NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)) (S (S l))) /\
+       exists tail picks tick,
+         let val := Semantics.twrap w s value in
+         known = NativeUnrTableBuildLiteral.known_code tail /\ S (S l) <= tick /\
+         if NativeUnrTableBuildLiteral.small_value val then
+           exists base outer index last,
+             stack = Automatic j :: Automatic d :: outer /\
+             R = quotient_store (quotient_store base d (V_index index)) j (V_index ix) /\
+             terms_only i init origin last /\
+             result_at last i init es z picks own (finish_quotient n) outer
+               (State base (S (S tick))) (Normal (accepted VUnit))
+         else reached_from_insert i init es z picks own origin
+           (NativeUnrTableBuildLiteral.checked_wide a p n d j c l tick rest tail) (Automatic tick :: F)
+           (State (NativeUnrTableBuildLiteral.divisor_store
+             (NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)) tick val) (S (S tick)))) \/
      (exists ptr clock, (forall value, y <> Syntax.Lit w s value) /\ l < clock /\
        reached_from_insert i init es z choices own origin
          (NativeUnrTableBuildDivisor.test_literal a p n d j c l
            (SSeq NativeUnrTableBuildDivisor.divisor_decl rest))
-         F (State (NativeUnrTableBuildDivisor.literal_store (memory T) l ptr) clock))).
+         F (State (NativeUnrTableBuildDivisor.literal_store (memory T) l ptr) clock) /\
+       exists cl ret,
+         lookup (root p) (memory T) = Some cl /\ current p cl = true /\
+         NativeUnrTableBuildDivisor.divisor_callback a p n d j c l rest ret /\
+         let arg := NativeUnrTableBuildDivisor.second_operand p cl in
+         let ty := NativeCxxValue.member p F_type in
+         let M := NativeUnrTableBuildDivisor.literal_store (memory T) l ptr in
+         exists pre U,
+           terms_only i init origin pre /\
+           result_at pre i init es z choices own (fun _ => builder_value a arg ty ret) F (State M (S clock)) (Normal (RVal VUnit)) /\
+           NativeKernelLinearMembers.value_good ds limits G before x w s v U /\
+           NativeKernelLinear.builder_at M a ds limits G (S (S r)) U /\
+           recorded_cache i init es z a M pre /\
+           (value_declined i init es z own ret F M \/
+            lookup_returned i init es z a own ret F M arg ty ds limits G (S (S r)) U y w s pre))).
 
 Definition dividend_read i init es z own a p k K M n w s x y ds limits G r St :=
   let first := quotient_choice St w s x y in
@@ -9335,7 +9648,7 @@ Definition dividend_read i init es z own a p k K M n w s x y ds limits G r St :=
     exists code, tail = NativeUnrTableBuildRemainderInsert.division_expression_tail code /\
       converted_value i init es z own a (S (S r)) (fst second) ds limits G x
         (remainder_insert a p n d j code J s (snd second))
-        (divisor_after i init es z own a p n d j code J s (snd second) w y) fw fs picks arg ty ret J st)
+        (divisor_after i init es z own a p n d j code J s (snd second) w x y ds limits G r (fst second)) fw fs picks arg ty ret J st)
     own a p k K M n w s x y ds limits G r St.
 
 Lemma recursive_dividend_in_run : forall i init es z a,
@@ -9440,18 +9753,17 @@ Proof.
           * reflexivity.
           * reflexivity.
           * expose_operand. apply seen_pass_begin. cbn [born memory next]. expose_operand. apply seen_resting. }
-    set (finish := divisor_after i init es z own a p n d j code stack s (snd second) w y).
+    set (finish := divisor_after i init es z own a p n d j code stack s (snd second) w x y ds limits G r (fst second)).
     assert (Forward : forall choices origin c R v,
       NativeKernelLinearMembers.moved a H R -> NativeCxxLogic.below c R -> Syntax.int_ty_ok w s = true ->
-      through_calls i init pre origin (cache_put a) ->
+      through_calls i init pre origin (cache_put a) -> recorded_cache i init es z a R origin ->
       (exists U, NativeKernelLinearMembers.value_good ds limits G (fst second) x w s v U /\
         Linear.sranges U = Linear.sranges (fst second) /\ Linear.svars U = Linear.svars (fst second) /\
         NativeKernelLinear.builder_at R a ds limits G (S (S r)) U) ->
       delivered_operand i init es c v -> insertion_progress i init es z choices own origin c R v resume ->
       row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ finish choices origin c R v).
-    { intros * Move Below _ _ _ _ (later & Reads & _ & Insert). right.
+    { intros * Move Below OK ToHere Recorded (U & Passed & Ranges & Variables & Built) Delivered (later & Reads & _ & Insert).
       destruct (NativeUnrTableBuildDivisor.divisor_site _ Site) as (known & tail & ->).
-      exists known,tail. split;[reflexivity|].
       set (cells := NativeUnrTableBuildRemainderInsert.sign_heap R c v s).
       set (T := inserted (S (S c)) (snd second) cells).
       set (frames := NativeUnrTableBuildRemainderInsert.remainder_stack c stack).
@@ -9467,14 +9779,116 @@ Proof.
         cbn [memory]. do 3 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Look. }
       assert (GetP : fetch (memory T) p = Some (NativeKernelLinear.enc_prim tag w s [x;y])).
       { unfold fetch in Prim |- *. rewrite Found in Prim. rewrite Here. exact Prim. }
-      destruct (NativeUnrTableBuildDivisor.select_divisor (actual i) a p n d j c (next T)
+      destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Built) as (builderCell & CellAt).
+      assert (Older : a < c) by exact (Below _ _ CellAt).
+      set (l := next T).
+      assert (Builder : forall ptr, NativeKernelLinear.builder_at
+          (NativeUnrTableBuildDivisor.literal_store (memory T) l ptr) a ds limits G (S (S r)) U).
+      { intro ptr. unfold NativeUnrTableBuildDivisor.literal_store,l,T,cells,
+          NativeUnrTableBuildRemainderInsert.sign_heap,NativeUnrTablePathConverted.operand_store.
+        cbn [memory next]. do 4 (apply NativeUnrTableBuildPrefix.builder_above;[|lia]). exact Built. }
+      assert (AtRoot : forall ptr, lookup (root p) (NativeUnrTableBuildDivisor.literal_store (memory T) l ptr) = Some cl).
+      { intro ptr. unfold NativeUnrTableBuildDivisor.literal_store.
+        rewrite NativeCxxHeapLogic.lookup_cons_ne;[exact Here|]. unfold l,T. cbn [next]. lia. }
+      assert (YFit : NativeKernelTrees.term_fits y).
+      { set (u := quotient w s x y).
+        destruct (proj2 New) as (gen & ob & pc & pl & lv & rev & q0 & offset & ty0 & before & after &
+          _ & (hints & vt & xt & dt & rt & _ & _ & _ & _ & EqD & _ & _ & Tables & _) & _).
+        assert (InKey : In (w,s,u) dt).
+        { apply (proj2 (proj2 EqD w s u)). cbn [Linear.sdivs Linear.with_div].
+          rewrite NativeKernelLinearValues.mem_div_app. cbn [Linear.mem_div].
+          rewrite (proj2 (NativeKernelLinearValues.key_eqb_same _ _ _ _ _ _) eq_refl). apply orb_true_r. }
+        pose proof (NativeKernelLinearValues.division_keys_fit _ _ _ _ Tables) as Valid.
+        rewrite every_forall in Valid.
+        destruct (proj1 (Forall_forall _ _) Valid (w,s,u) InKey) as (_ & _ & _ & _ & Right & _).
+        exact Right. }
+      set (J' := Automatic l :: frames).
+      destruct (NativeUnrTableBuildDivisor.select_divisor (actual i) a p n d j c l
         (memory T) frames x y tag w s cl known tail FreshT Here Current GetP)
         as [(value & Lit & Enc & Step)|(ptr & clock & Other & LaterClock & Step)].
-      - left. exists (NativeUnrTableBuildDivisor.literal_at p cl),value.
-        split;[exact Lit|]. split;[exact Enc|].
-        exact (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step).
-      - right. exists ptr,clock. split;[exact Other|]. split;[exact LaterClock|].
-        exact (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step). }
+      - right. exists known,tail. split;[reflexivity|]. left. set (addr := NativeUnrTableBuildDivisor.literal_at p cl) in *.
+        exists addr,value. split;[exact Lit|]. split;[exact Enc|].
+        pose proof (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step) as Start.
+        split;[exact Start|]. destruct Start as (start & Trace & Arrived).
+        destruct (NativeUnrTableBuildLiteral.known_site _ _ Site) as (body & ->).
+        set (M0 := NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)).
+        pose proof (Builder (Some addr)) as Model.
+        destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+        assert (Wide : fits_wide value) by (rewrite Lit in YFit;exact (proj2 YFit)).
+        assert (GetLit : fetch M0 addr = Some (NativeUnrTableBuildDivisor.encoded_literal w s value)).
+        { unfold fetch in Enc |- *. change (root addr) with (root p) in Enc |- *.
+          unfold M0. rewrite AtRoot. rewrite Here in Enc. exact Enc. }
+        destruct (NativeUnrTableBuildLiteral.enter_literal (actual i) a p n d j c l (memory T)
+          J' addr (S (S l)) body tail) as (back & Return & Text).
+        destruct (advance_result_at start i init es z choices own _ J' M0 (S (S l)) _
+          (fun _ => Invoke 309 [RLoc addr] back) J' (State M0 (S (S l))) (Normal (RVal VUnit)) [] _ End Arrived Text)
+          as (call & Local & InvokeAt).
+        destruct (NativeUnrTableFactorReturn.scalar_call_in_run call i init es z choices own J' M0 (S (S l))
+          back false w s value a C_Builder fields _ 309 [RLoc addr] Ow Fit End Obj
+          (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) ltac:(vm_compute;reflexivity)
+          (fun Bound => NativeUnrTableBuildLiteral.literal_report _ _ _ _ _ _ _ Bound GetLit OK Wide)
+          (RVal VUnit) InvokeAt) as (tau & tick & result & LaterTick & Value & last & Read & Returned).
+        destruct result as [out|err].
+        2: { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Value
+               (ex_intro _ last Returned)). }
+        set (val := Semantics.twrap w s value). change (out = RVal (V_wide val)) in Value. subst out.
+        pose proof (NativeKernelLinearSteps.twrap_wide w s value OK Wide) as Range.
+        set (qword := NativeCxxInteger.convert (KU 32) (Z.of_nat (snd first))).
+        assert (Positive : (0 <= qword)%Z).
+        { unfold qword,NativeCxxInteger.convert. destruct (NativeCxxInteger.in_kind _ _);[lia|].
+          exact (proj1 (Z.mod_pos_bound _ _ (Z.pow_pos_nonneg 2 32 ltac:(lia) ltac:(lia)))). }
+        destruct Move as (cell & Move).
+        set (base := update a cell W).
+        assert (Shape : R = quotient_store (quotient_store base d (V_index (Z.to_nat qword))) j (V_index (snd second))).
+        { rewrite Move. unfold H,quotient_store,base. rewrite !NativeUnrTableTree.update_cons_ne by lia.
+          rewrite Z2Nat.id by exact Positive. rewrite (NativeKernelLinearMembers.convert_index _ Size). reflexivity. }
+        pose proof (NativeUnrTableBuildLiteral.check_literal (actual i) a p n d j c l tick tail body
+          F base (Z.to_nat qword) (snd second) v s addr val Range) as Check.
+        rewrite <- Shape in Check.
+        assert (Flow : terms_only i init origin last).
+        { exact (through_join _ _ _ _ _ _ Trace (reads_terms_only _ _ _ _ (through_join _ _ _ _ _ _ Local Read))). }
+        exists body,tau,tick. split;[reflexivity|]. split;[exact LaterTick|].
+        destruct (NativeUnrTableBuildLiteral.small_value val).
+        + destruct (advance_result_at last i init es z tau own back J' M0 tick (Normal (RVal (V_wide val)))
+            (finish_quotient n) F (State base (S (S tick))) (Normal (accepted VUnit)) [] _ End Returned
+            ltac:(cbn [ends];rewrite (Return val Range);exact Check)) as (final & Rest & Reached).
+          exists base,F,(Z.to_nat qword),final. split;[reflexivity|]. split;[exact Shape|]. split;[|exact Reached].
+          exact (through_join _ _ _ _ _ _ Flow (reads_terms_only _ _ _ _ Rest)).
+        + destruct (advance_result_at last i init es z tau own back J' M0 tick (Normal (RVal (V_wide val)))
+            (fun _ => NativeUnrTableBuildLiteral.checked_wide a p n d j c l tick tail body)
+            (Automatic tick :: J') (State (NativeUnrTableBuildLiteral.divisor_store M0 tick val) (S (S tick)))
+            (Normal (RVal VUnit)) [] _ End Returned ltac:(cbn [ends];rewrite (Return val Range);exact Check))
+            as (final & Rest & Reached).
+          exists final. split;[|exact Reached]. exact (through_join _ _ _ _ _ _ Flow (reads_terms_only _ _ _ _ Rest)).
+      - pose proof (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step) as Start.
+        pose proof Start as (start & Trace & Arrived).
+        set (M0 := NativeUnrTableBuildDivisor.literal_store (memory T) l ptr).
+        destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ (Builder ptr)) as (fields & Obj).
+        assert (ReadP : fetch M0 p = Some (NativeKernelLinear.enc_prim tag w s [x;y])).
+        { unfold M0,fetch. rewrite AtRoot. unfold fetch in GetP. rewrite Here in GetP. exact GetP. }
+        destruct (primitive_parts _ _ _ _ _ _ _ ReadP) as (ReadTy & Args).
+        destruct (NativeUnrTableBuildDivisor.read_divisor (actual i) a p n d j c l tail clock M0 J' x y cl fields
+          Args (AtRoot ptr) Current Obj) as (back & Return & Text).
+        destruct (advance_result_at start i init es z choices own _ J' M0 clock _
+          (fun _ => builder_value a (NativeUnrTableBuildDivisor.second_operand p cl) (NativeCxxValue.member p F_type) back)
+          J' (State M0 (S clock)) (Normal (RVal VUnit)) [] _ End Arrived Text) as (last & Local & Reached).
+        pose proof (through_join _ _ _ _ _ _ Trace (reads_terms_only _ _ _ _ Local)) as Flow.
+        assert (Cache : recorded_cache i init es z a M0 last).
+        { refine (cache_in_memory _ _ _ _ _ _ _ _ (cache_through_terms _ _ _ _ _ _ _ _ Recorded Flow) _).
+          unfold M0,NativeUnrTableBuildDivisor.literal_store,l,T,cells,
+            NativeUnrTableBuildRemainderInsert.sign_heap,NativeUnrTablePathConverted.operand_store.
+          cbn [memory next]. rewrite !NativeCxxLogic.fetch_there by (change (root _) with a;lia). reflexivity. }
+        set (term := NativeUnrTableBuildDivisor.second_operand p cl).
+        assert (Operand : fetch M0 term = Some (enc_of_term y)).
+        { unfold term,NativeUnrTableBuildDivisor.second_operand.
+          eapply NativeCxxLogic.fetch_extend;[exact (AtRoot ptr)|exact Args|reflexivity]. }
+        destruct (value_after_save i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+          last choices own back J' M0 (S clock) term (NativeCxxValue.member p F_type) ds limits G (S (S r)) U y w s
+          (Builder ptr) Cache Operand Away YFit ReadTy Away Width Reached) as [Done|Lookup];[now left|].
+        right. exists known,tail. split;[reflexivity|]. right. exists ptr,clock.
+        split;[exact Other|]. split;[exact LaterClock|]. split;[exact Start|].
+        exists cl,back. split;[exact Here|]. split;[exact Current|]. split;[exact Return|].
+        exists last,U. exact (conj Flow (conj Reached (conj Passed (conj (Builder ptr) (conj Cache Lookup))))). }
     destruct (recursive_expression _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
       own (S (S r)) (fst second) (NativeCxxValue.member p F_type) ret (Automatic j :: Automatic d :: F)
       (State H (S (S j))) r ds limits G x w s resume finish pre eq_refl Away Continue Forward Next) as [Done|Step];[now left|do 2 right].

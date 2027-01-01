@@ -207,4 +207,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.registered_reply
   NativeUnrTableBuilderReturns.release_wrap
   NativeUnrTableBuilderReturns.pending_dispatch
-  NativeUnrTableBuilderReturns.table_from_calls.
+  NativeUnrTableBuilderReturns.table_from_calls
+  NativeUnrTableBuilderReturns.recursive_lookup_in_run
+  NativeUnrTableBuilderReturns.recorded_request
+  NativeUnrTableBuilderReturns.lookup_after_save
+  NativeUnrTableBuilderReturns.value_after_save.

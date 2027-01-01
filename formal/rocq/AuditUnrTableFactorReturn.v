@@ -33,4 +33,5 @@ Print Assumptions NativeUnrTableFactorReturn.direct_path
   NativeUnrTableFactorReturn.read_advance
   NativeUnrTableFactorReturn.release_index_in_run
   NativeUnrTableFactorReturn.coefficient_resume_with
-  NativeUnrTableFactorReturn.paid_in_run_with.
+  NativeUnrTableFactorReturn.paid_in_run_with
+  NativeUnrTableFactorReturn.scalar_call_in_run.

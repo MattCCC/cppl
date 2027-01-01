@@ -165,22 +165,26 @@ Proof.
   exact (conj Rest (conj eq_refl Done)).
 Qed.
 
-Lemma scalar_in_run : forall pre i init es z tau own K M d k ty w s cf a fields dest,
-  let c := Invoke 432 (centered_args ty cf) k in
+Lemma scalar_call_in_run : forall pre i init es z tau own K M d k center w s cf a cls fields dest j args,
+  let c := Invoke j args k in
+  let E := replying (environment i) (reply_at (actual i)) in
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
-  fetch M (at_cell a) = Some (VObj C_Expression fields) -> (exists cl, M = update a cl M) ->
-  fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> fits_wide cf ->
-  result_at pre i init es z tau own (fun _ => c) K (State M d) (Normal (as_index 0)) ->
-  exists picks b result, d <= b /\ scalar_reply true w s cf result /\
+  fetch M (at_cell a) = Some (VObj cls fields) -> (exists cl, M = update a cl M) ->
+  NativeUnrBufferReview.client_number j = true ->
+  (NativeCxxLogic.below d M ->
+    exists b result, d <= b /\ scalar_reply center w s cf result /\
+      NativeUnrTablePickedDivisions.reports E (Invoke j args) (State M d)
+        (NativeUnrTableStack.charged E result) (State M b) result) ->
+  forall entry, result_at pre i init es z tau own (fun _ => c) K (State M d) (Normal entry) ->
+  exists picks b result, d <= b /\ scalar_reply center w s cf result /\
     exists later, only_reads i init pre later /\ result_at later i init es z picks own k K (State M b) result.
 Proof.
-  intros * Ow Fit End Obj Same Typed Width Wide
+  intros * Ow Fit End Obj Same Number Reported entry
     ([r y] & post & out & h & Cut & Beg & Tail & Here & At).
   cbn [snd] in Here. subst y.
-  destruct (scalar_report (replying (environment i) (reply_at (actual i))) true M d ty w s cf
-    (running_below _ _ _ _ _ _ _ _ At) Typed Width Wide) as (b & result & Time & Value & Report).
-  destruct (project_client i (reply_at (actual i)) tau own h 432 (centered_args ty cf) k K M d _
-    a C_Expression fields M b result At Obj Same Time ltac:(vm_compute;reflexivity) Report)
+  destruct (Reported (running_below _ _ _ _ _ _ _ _ At)) as (b & result & Time & Value & Report).
+  destruct (project_client i (reply_at (actual i)) tau own h j args k K M d _
+    a cls fields M b result At Obj Same Time Number Report)
     as (events & picks & cl & _ & _ & Done & Walk).
   destruct (client_prefix _ _ _ (Walk Ow Fit eq_refl) r out post z dest Tail End)
     as (q & rest & Parts & Steps & Rest).
@@ -190,6 +194,21 @@ Proof.
   eexists _,rest,out,(replaced a cl b h).
   split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Steps)|].
   exact (conj Rest (conj eq_refl Done)).
+Qed.
+
+Lemma scalar_in_run : forall pre i init es z tau own K M d k ty w s cf a fields dest,
+  let c := Invoke 432 (centered_args ty cf) k in
+  owed i -> fit (environment i) -> calling (snd z) = Some dest ->
+  fetch M (at_cell a) = Some (VObj C_Expression fields) -> (exists cl, M = update a cl M) ->
+  fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> fits_wide cf ->
+  result_at pre i init es z tau own (fun _ => c) K (State M d) (Normal (as_index 0)) ->
+  exists picks b result, d <= b /\ scalar_reply true w s cf result /\
+    exists later, only_reads i init pre later /\ result_at later i init es z picks own k K (State M b) result.
+Proof.
+  intros * Ow Fit End Obj Same Typed Width Wide Reached.
+  exact (scalar_call_in_run pre i init es z tau own K M d k true w s cf a C_Expression fields dest
+    432 (centered_args ty cf) Ow Fit End Obj Same ltac:(vm_compute;reflexivity)
+    (fun Low => scalar_report _ true M d ty w s cf Low Typed Width Wide) (as_index 0) Reached).
 Qed.
 
 Definition factor_operand pre i init es z own M n a term ty f key d F w s poly b cf route :=

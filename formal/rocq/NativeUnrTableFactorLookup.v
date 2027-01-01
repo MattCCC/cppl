@@ -279,6 +279,28 @@ Proof.
     Path Model (or_introl (ex_intro _ k Site)) Key Valid).
 Qed.
 
+Lemma typed_linked : forall spec R M c D p n k rs,
+  i_order spec = Some C_TypedTermOrder ->
+  linked R M c D (Invoke 135 [RLoc p;RLoc (at_cell n)] k) ->
+  fetch M p = Some (map_value spec rs) ->
+  exists same slot tag t g,
+    addresses R p = Some slot /\ table_in D slot tag t /\
+    NativeUnrTableCompared.shown same D t rs /\
+    (exists keys, map fst rs = map NativeKernelLinearValues.enc_key keys /\ every NativeKernelLinearValues.key_fits keys) /\
+    map_at spec rs g (State M c) p.
+Proof.
+  intros * Ordered Link Vars. inversion Link;subst.
+  all: try match goal with A : insert_arguments _ _ _ _ _ _ |- _ => inversion A end.
+  all: match goal with H : map_at _ _ _ _ _ |- _ =>
+      pose proof (map_fetch _ _ _ _ _ H) as Read end.
+  all: cbn [memory] in Read;rewrite Vars in Read.
+  all: unfold map_value in Read;cbn [i_order i_key i_value] in Read.
+  - match goal with H : i_order _ = None |- _ => rewrite H,Ordered in Read;discriminate end.
+  - destruct T as [kt vt ord],spec as [kt1 vt1 ord1]. cbn [i_order i_key i_value] in Read.
+    injection Read as <- <- <- <-.
+    eexists _,_,_,_,_. repeat match goal with |- _ /\ _ => split end; eassumption.
+Qed.
+
 Lemma variable_linked : forall R M c D p n k rs,
   linked R M c D (Invoke 135 [RLoc p;RLoc (at_cell n)] k) ->
   fetch M p = Some (map_value T_variables rs) ->
@@ -287,20 +309,61 @@ Lemma variable_linked : forall R M c D p n k rs,
     NativeUnrTableCompared.shown same D t rs /\
     (exists keys, map fst rs = map NativeKernelLinearValues.enc_key keys /\ every NativeKernelLinearValues.key_fits keys) /\
     map_at T_variables rs g (State M c) p.
-Proof.
-  intros * Link Vars. inversion Link;subst.
-  all: try match goal with A : insert_arguments _ _ _ _ _ _ |- _ => inversion A end.
-  all: match goal with H : map_at _ _ _ _ _ |- _ =>
-      pose proof (map_fetch _ _ _ _ _ H) as Read end.
-  all: cbn [memory] in Read;rewrite Vars in Read.
-  all: unfold map_value,T_variables in Read;cbn [i_order i_key i_value] in Read.
-  - match goal with H : i_order _ = None |- _ => rewrite H in Read;discriminate end.
-  - destruct T as [kt vt ord]. cbn [i_order i_key i_value] in Read.
-    injection Read as <- <- <- <-.
-    eexists _,_,_,_,_. repeat match goal with |- _ /\ _ => split end; eassumption.
-Qed.
+Proof. intros *. exact (typed_linked T_variables _ _ _ _ _ _ _ _ eq_refl). Qed.
 
 From CppL Require NativeUnrTableVariableSearch.
+
+Lemma typed_back_at : forall spec i R tau own h K p b k M n w sign v rs s fs returned back,
+  let cmd := Invoke 135 [RLoc p;RLoc (at_cell b)] k in let y := at_host i tau own h cmd K in
+  i_order spec = Some C_TypedTermOrder -> i_key spec = RClass C_TypedTerm ->
+  client_at i y (tau,Running cmd K (State M n)) ->
+  linked R M n (memory (space R)) cmd ->
+  fetch M p = Some (map_value spec rs) ->
+  fetch M (at_cell b) = Some (enc_typed w sign v) -> NativeKernelLinearValues.key_fits (w,sign,v) ->
+  locate R y = Some s -> body (AtSite s y) fs (AtClient returned back) ->
+  exists picks out d r g,
+    n <= d /\ map_at spec rs g (State M n) p /\
+    back = response_point (actual i) picks own out k K r 0 /\
+    client_at i back (picks,ends k K (State M d) r) /\
+    ((exists ix, ix <= List.length rs /\ r = Normal (RVal (VIter (stamped g p) ix)) /\
+       exists t ms res,
+         map fst (rows t) = map fst rs /\ List.length rs = List.length (cells t) /\
+         search_result (Auto (at_cell b)) (eq (Some (enc_typed w sign v))) t ms res /\
+         location t res = Normal ix /\ Forall typed_mark ms) \/
+     exists e, NativeCxxLogic.only_allocation e /\ r = Thrown e).
+Proof.
+  intros * Order TypeKey At Link Get Key Valid Found Text.
+  destruct (typed_linked spec _ _ _ _ _ _ _ _ Order Link Get) as (same & slot & tag & t & g & Addr & Stored & Shown & Keys & Map).
+  pose proof (located_at R (actual i) tau own h 135 [RLoc p;RLoc (at_cell b)] k K
+    p slot s eq_refl Addr Found) as Site. rewrite Site in Text.
+  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored,Shown.
+  pose proof (shown_length _ _ _ _ Shown) as Length.
+  destruct (borrowed_find i spec same rs [] M n D m (calls R) (claims R)
+    slot tag t w sign v p b g TReturn [] tau own h k K (turn (actual i)) Order TypeKey Stored
+    Shown Keys Valid Key Map At)
+    as (ms & full & physical & res & policy & qs & last & es & raw & picks & tick & _ & Pick &
+        Blocks & _ & Search & Same & _ & Time & _ & _ & _ & _ & Seen & Run & _).
+  pose proof (lookup_segment i spec rs D m (calls R) (claims R) slot tag t p b g M n
+    tau own h k K full physical res raw picks tick Order TypeKey Length Map Stored At Blocks
+    Same Run (local_store s)) as Step.
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
+  injection Eq as E1 E2. subst back.
+  eexists picks,_,(next (client full)),(found_at t g p res),g.
+  split;[exact Time|]. split;[exact Map|]. split;[reflexivity|]. split;[exact Seen|].
+  assert (Result : forall ix, location t res = Normal ix ->
+    exists tree ms' res', map fst (rows tree) = map fst rs /\ List.length rs = List.length (cells tree) /\
+      search_result (Auto (at_cell b)) (eq (Some (enc_typed w sign v))) tree ms' res' /\
+      location tree res' = Normal ix /\ Forall typed_mark ms').
+  { intros ix Pos. exists t,ms,res. split;[exact (NativeUnrTableBuildCacheModel.shown_order _ _ _ _ Shown)|].
+    exact (conj Length (conj Search (conj Pos (walk_marks _ _ _ _ _ _ _ _ _ _ _ Pick)))). }
+  destruct res as [[ix [|]]|e];cbn [search_result] in Search.
+  - destruct Search as [b0 Path]. left. exists ix. split;[|exact (conj eq_refl (Result _ eq_refl))].
+    rewrite Length. apply Nat.lt_le_incl. apply (proj1 (nth_error_Some _ _)).
+    rewrite (descent_here _ _ _ _ _ _ Path). discriminate.
+  - left. exists (List.length (cells t)). split;[now rewrite Length|exact (conj eq_refl (Result _ eq_refl))].
+  - right. exists e. split;[|reflexivity].
+    exact (NativeUnrTableVariableSearch.variable_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ Pick Search).
+Qed.
 
 Lemma variable_back_at : forall i R tau own h K p b k M n w sign v rs s fs returned back,
   let cmd := Invoke 135 [RLoc p;RLoc (at_cell b)] k in let y := at_host i tau own h cmd K in
@@ -323,43 +386,17 @@ Lemma variable_back_at : forall i R tau own h K p b k M n w sign v rs s fs retur
      exists e, NativeCxxLogic.only_allocation e /\ r = Thrown e).
 Proof.
   intros * At Link Get Key Valid Found Text.
-  destruct (variable_linked _ _ _ _ _ _ _ _ Link Get) as (same & slot & tag & t & g & Addr & Stored & Shown & Keys & Map).
-  pose proof (located_at R (actual i) tau own h 135 [RLoc p;RLoc (at_cell b)] k K
-    p slot s eq_refl Addr Found) as Site. rewrite Site in Text.
-  destruct (space R) as [D m] eqn:Space. cbn [memory] in Stored,Shown.
-  pose proof (shown_length _ _ _ _ Shown) as Length.
-  destruct (borrowed_find i T_variables same rs [] M n D m (calls R) (claims R)
-    slot tag t w sign v p b g TReturn [] tau own h k K (turn (actual i)) eq_refl eq_refl Stored
-    Shown Keys Valid Key Map At)
-    as (ms & full & physical & res & policy & qs & last & es & raw & picks & tick & _ & Pick &
-        Blocks & _ & Search & Same & _ & Time & _ & _ & _ & _ & Seen & Run & _).
-  pose proof (lookup_segment i T_variables rs D m (calls R) (claims R) slot tag t p b g M n
-    tau own h k K full physical res raw picks tick eq_refl eq_refl Length Map Stored At Blocks
-    Same Run (local_store s)) as Step.
-  destruct (one_receipt _ _ _ Text eq_refl _ _ Step eq_refl) as [_ Eq].
-  injection Eq as E1 E2. subst back.
-  eexists picks,_,(next (client full)),(found_at t g p res),g.
-  split;[exact Time|]. split;[exact Map|]. split;[reflexivity|]. split;[exact Seen|].
-  assert (Correct : forall ix, location t res = Normal ix ->
-    forall a ds limits G budget St, p = vars a ->
-    NativeKernelLinear.builder_at M a ds limits G budget St ->
-    if Nat.eqb ix (List.length rs)
-    then Linear.find_var (Linear.svarmap St) w sign v = None
-    else exists j, Linear.find_var (Linear.svarmap St) w sign v = Some j /\
-      nth_error rs ix = Some (enc_typed w sign v,V_index j)).
-  { intros ix Pos a ds limits G budget St EqP Model. subst p.
-    pose proof (NativeUnrTablePathProduct.variable_position_by_keys _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      Model Get (NativeUnrTableBuildCacheModel.shown_order _ _ _ _ Shown)
-      Valid Search Pos (walk_marks _ _ _ _ _ _ _ _ _ _ _ Pick)) as Result.
-    destruct (Nat.eqb ix (List.length rs));[exact Result|].
-    destruct Result as (j & node & Known & Row & _). now exists j. }
-  destruct res as [[ix [|]]|e];cbn [search_result] in Search.
-  - destruct Search as [b0 Path]. left. exists ix. split;[|exact (conj eq_refl (Correct _ eq_refl))].
-    rewrite Length. apply Nat.lt_le_incl. apply (proj1 (nth_error_Some _ _)).
-    rewrite (descent_here _ _ _ _ _ _ Path). discriminate.
-  - left. exists (List.length (cells t)). split;[now rewrite Length|exact (conj eq_refl (Correct _ eq_refl))].
-  - right. exists e. split;[|reflexivity].
-    exact (NativeUnrTableVariableSearch.variable_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ Pick Search).
+  destruct (typed_back_at T_variables i R tau own h K p b k M n w sign v rs s fs returned back
+    eq_refl eq_refl At Link Get Key Valid Found Text)
+    as (picks & out & d & r & g & Time & Map & Back & Seen & [(ix & Bound & Ans & t & ms & res &
+       Keys & Length & Search & Pos & Typed)|Raised]).
+  2: { exists picks,out,d,r,g. do 4 (split;[assumption|]). now right. }
+  exists picks,out,d,r,g. do 4 (split;[assumption|]). left. exists ix.
+  split;[exact Bound|]. split;[exact Ans|]. intros a ds limits G budget St EqP Model. subst p.
+  pose proof (NativeUnrTablePathProduct.variable_position_by_keys _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Model Get Keys Valid Search Pos Typed) as Result.
+  destruct (Nat.eqb ix (List.length rs));[exact Result|].
+  destruct Result as (j & node & Known & Row & _). now exists j.
 Qed.
 
 Lemma variable_back : forall i R tau own h K p b k M n w sign v rs s fs returned back,
@@ -472,6 +509,53 @@ Definition routed_term i init es z tau own cmd K M c a rows :=
 Definition tracked_term open_case i init es z a M tau own cmd K N c p rows :=
   read_at i init es z tau own cmd K N c (current_terms open_case i init es z a M p rows).
 
+Lemma end_with : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
+  forall tau own M c K spec p rs gen resume,
+  map_at spec rs gen (State M c) p ->
+  read_at i init es z tau own (Invoke 134 [RLoc p] resume) K M c keep ->
+  (exists data site h, let start := at_host i tau own h (Invoke 134 [RLoc p] resume) K in
+     z = (data,(A.outside false site start,0)) /\ src own h = State M c /\ keep es (fst data)) \/
+  read_at i init es z tau own
+    (resume (RVal (VIter (stamped gen p) (List.length rs)))) K M c keep.
+Proof.
+  intros * Ready Ow Fit Earlier Prior dest End keep Save. intros * Map
+    (pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
+  set (cmd := Invoke 134 [RLoc p] resume) in *.
+  set (start := at_host i tau own h cmd K) in *.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Mem.
+  destruct suffix as [|e events].
+  { assert (Eq : (data,(A.outside false site start,0)) = z) by now inversion Rem.
+    left. exists data,site,h. split;[exact (eq_sym Eq)|]. split;[exact Mem|].
+    rewrite app_nil_r in Cut. now subst pre. }
+  right.
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
+    e events z dest tau own h K 134 [RLoc p] resume M c p spec rs
+    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl eq_refl
+    (map_fetch _ _ _ _ _ Map))
+    as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
+        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
+  assert (Flow : only_reads i init pre (pre ++ trace)).
+  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
+      tau own h K 134 [RLoc p] resume _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
+  destruct (NativeUnrTableCacheMiss.query_back i (fst data) tau own h K p spec 134 resume M c gen
+    slot tag atSite trace out back rs tree (or_intror (or_intror eq_refl))
+    At Addr Stored Found Text Count Map) as (live & Eq & Seen).
+  change (query_result 134 tree gen p) with
+    (RVal (VIter (stamped gen p) (List.length (cells tree)))) in Eq,Seen.
+  rewrite <- Count in Eq,Seen. subst back.
+  destruct x as [D X]. cbn [snd] in Back. subst X.
+  exists (pre ++ trace),D,post,out,live.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
+  split;[exact Tail|]. split;[exact Seen|].
+  cbn [fst] in Saved. rewrite Saved. exact (Save _ _ _ _ Terms Flow Unchanged).
+Qed.
+
 Lemma query_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -490,42 +574,15 @@ Lemma query_with : forall i init es z a,
   read_at i init es z tau own
     (resume (RVal (VIter (stamped gen (vars a)) (List.length rs)))) K M c keep.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path keep Save. intros * Map
-    (pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
-  set (cmd := end_call a resume) in *.
-  set (start := at_host i tau own h cmd K) in *.
-  set (dest := at_host i rho held mem op J) in *.
-  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Mem.
-  destruct suffix as [|e events].
-  { assert (Eq : (data,(A.outside false site start,0)) = z) by now inversion Rem.
-    rewrite <- Eq in End. change (Some start = Some dest) in End. unfold start,dest in End.
-    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
-    destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) cmd
-      rs gen Path ltac:(rewrite Mem;exact Map) eq_refl) as [Done|[Write Recover]];[now left|right;left].
-    split;[exact Write|]. split.
-    - rewrite <- Eq. rewrite app_nil_r in Cut. now subst pre.
-    - intros Known. apply Recover. now rewrite Mem. }
-  right. right.
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
-    e events z dest tau own h K 134 [RLoc (vars a)] resume M c (vars a) T_variables rs
-    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl eq_refl
-    (map_fetch _ _ _ _ _ Map))
-    as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
-        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
-  assert (Flow : only_reads i init pre (pre ++ trace)).
-  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
-      tau own h K 134 [RLoc (vars a)] resume _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
-  destruct (NativeUnrTableCacheMiss.query_back i (fst data) tau own h K (vars a) T_variables 134 resume M c gen
-    slot tag atSite trace out back rs tree (or_intror (or_intror eq_refl))
-    At Addr Stored Found Text Count Map) as (live & Eq & Seen).
-  change (query_result 134 tree gen (vars a)) with
-    (RVal (VIter (stamped gen (vars a)) (List.length (cells tree)))) in Eq,Seen.
-  rewrite <- Count in Eq,Seen. subst back.
-  destruct x as [D X]. cbn [snd] in Back. subst X.
-  exists (pre ++ trace),D,post,out,live.
-  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
-  split;[exact Tail|]. split;[exact Seen|].
-  cbn [fst] in Saved. rewrite Saved. exact (Save _ _ _ _ Terms Flow Unchanged).
+  intros * Ready Ow Fit Earlier Prior. intros * End Path keep Save. intros * Map Call.
+  destruct (end_with i init es z Ready Ow Fit Earlier Prior _ End keep Save tau own M c K T_variables
+    (vars a) rs gen resume Map Call) as [(data & site & h & Eq & Mem & Terms)|Done];[|right;now right].
+  rewrite Eq in End. change (Some (at_host i tau own h (end_call a resume) K) =
+    Some (at_host i rho held mem op J)) in End.
+  injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+  destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) (end_call a resume)
+    rs gen Path ltac:(rewrite Mem;exact Map) eq_refl) as [Done|[Write Recover]];[now left|right;left].
+  split;[exact Write|]. split;[now rewrite Eq|]. intros Known. apply Recover. now rewrite Mem.
 Qed.
 
 Lemma query_in_run : forall i init es z a,
@@ -612,6 +669,80 @@ Qed.
 
 From CppL Require NativeUnrTableAllocation NativeUnrTableRangeSteps NativeKernelObjectMatch.
 
+Lemma follow_with : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
+  forall tau own M clock frames gen rs ix field spec k,
+  let p := NativeCxxValue.member (at_cell a) field in
+  let U := (clock,Cell 0 (VIter (stamped gen p) ix)) :: M in
+  let top := Automatic clock :: frames in let d := S (S clock) in
+  let selected := NativeUnrSource.row_at (stamped gen p) ix in
+  a < clock -> map_at spec rs gen (State M clock) p -> ix < List.length rs ->
+  (forall l, exists load, k (RLoc l) = Load (NativeCxxValue.member l F_second) load) ->
+  read_at i init es z tau own (NativeUnrTablePathFind.found_key clock k) top U d keep ->
+  (src held mem = State U d /\ observed_receiver (src held mem) op = Some p /\ keep es (fst (fst z))) \/
+  read_at i init es z tau own (k (RLoc selected)) top U d keep.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End keep Save. intros * Low Map Bound Hit
+    (pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
+  set (cmd := NativeUnrTablePathFind.found_key clock k) in *.
+  set (start := at_host i tau own h cmd top) in *.
+  set (dest := at_host i rho held mem op J) in *.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Mem.
+  assert (Get : fetch U (at_cell clock) = Some (VIter (stamped gen p) ix))
+    by exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+  assert (Fresh : map_at spec rs gen (State U d) p).
+  { unfold U. eapply fresh_map;[exact (Nat.lt_neq _ _ Low)|exact Map]. }
+  destruct suffix as [|e events].
+  { assert (Eq : (data,(A.outside false site start,0)) = z) by now inversion Rem.
+    rewrite <- Eq in End. change (Some start = Some dest) in End. unfold start,dest in End.
+    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    assert (Read : observed_receiver (src own h) cmd = Some p).
+    { destruct (Hit selected) as (load & Select).
+      rewrite Mem. change (arrow_receiver (State U d) (at_cell clock) k = Some p).
+      unfold arrow_receiver. cbn [memory]. rewrite Get.
+      change (match k (RLoc selected) with
+        | Load l _ => if NativeKernelObjectMatch.place_dec l (NativeCxxValue.member selected F_second)
+                      then Some p else None
+        | _ => None end = Some p).
+      rewrite Select. destruct NativeKernelObjectMatch.place_dec;[reflexivity|contradiction]. }
+    left. split;[exact Mem|]. split;[exact Read|]. rewrite <- Eq. rewrite app_nil_r in Cut. now subst pre. }
+  right.
+  assert (Target : target U 124 [RLoc (at_cell clock)] = Some p).
+  { change (owner_at (fetch U (at_cell clock)) = Some p). now rewrite Get. }
+  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
+    e events z dest tau own h top 124 [RLoc (at_cell clock)] k U d p spec rs
+    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl Target
+    (map_fetch _ _ _ _ _ Fresh))
+    as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
+        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
+  assert (Flow : only_reads i init pre (pre ++ trace)).
+  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
+      tau own h top 124 [RLoc (at_cell clock)] k _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
+  pose proof (located_at (fst data) (actual i) tau own h 124 [RLoc (at_cell clock)] k top
+    p slot atSite ltac:(rewrite Mem;exact Target) Addr Found) as Located.
+  pose proof (proj2 (NativeUnrTableAllocation.numbered_run _ _ _ _ _ Beg)) as Below.
+  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
+  destruct (nth_error (cells tree) ix) as [node|] eqn:Here.
+  2: { apply nth_error_None in Here. lia. }
+  destruct (iterator_segment i (turn (actual i)) tau spec rs gen p U d 124 tree slot tag
+    (local_store atSite) D m (calls (fst data)) (claims (fst data)) k top own h (at_cell clock) ix node
+    (or_intror (or_introl eq_refl)) Count Fresh Below Stored Here (fun _ => Get) At)
+    as (events0 & ns & Receipt & _ & _ & _ & _ & Seen).
+  rewrite (NativeUnrTableRangeSteps.caller_clock _ _ _ _ _ _ _ _ At) in Receipt,Seen.
+  destruct (one_receipt _ _ _ Text eq_refl _ _ Receipt eq_refl) as [_ Eq].
+  injection Eq as Site Result. subst back.
+  destruct x as [R X]. cbn [snd] in Back. subst X.
+  exists (pre ++ trace),R,post,out,h.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
+  split;[exact Tail|]. split;[exact Seen|].
+  cbn [fst] in Saved. rewrite Saved. refine (Save _ _ _ _ Terms Flow _). now rewrite Heap.
+Qed.
+
 Lemma arrow_with : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -632,64 +763,17 @@ Lemma arrow_with : forall i init es z a,
     row_origin i init (List.length es) (fst (fst z)) op (src held mem))) \/
   read_at i init es z tau own (k (RLoc selected)) top U d keep.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path keep Save. intros * Low Map Bound Hit
-    (pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
-  set (cmd := NativeUnrTablePathFind.found_key clock k) in *.
-  set (start := at_host i tau own h cmd top) in *.
-  set (dest := at_host i rho held mem op J) in *.
-  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Mem.
-  assert (Get : fetch U (at_cell clock) = Some (VIter (stamped gen (vars a)) ix))
-    by exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+  intros * Ready Ow Fit Earlier Prior. intros * End Path keep Save. intros * Low Map Bound Hit Current.
+  assert (Member : forall l, exists load, k (RLoc l) = Load (NativeCxxValue.member l F_second) load).
+  { intros l. destruct (Hit l) as (load & Select & _). now exists load. }
+  destruct (follow_with i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
+    keep Save tau own M clock frames gen rs ix F_variables_ T_variables k Low Map Bound Member Current)
+    as [(Mem & Read & Terms)|Done];[|right;now right].
   assert (Fresh : map_at T_variables rs gen (State U d) (vars a)).
   { unfold U,holding. eapply fresh_map;[exact (Nat.lt_neq _ _ Low)|exact Map]. }
-  destruct suffix as [|e events].
-  { assert (Eq : (data,(A.outside false site start,0)) = z) by now inversion Rem.
-    rewrite <- Eq in End. change (Some start = Some dest) in End. unfold start,dest in End.
-    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
-    assert (Read : observed_receiver (src own h) cmd = Some (vars a)).
-    { destruct (Hit selected) as (load & Select & _).
-      rewrite Mem. change (arrow_receiver (State U d) (at_cell clock) k = Some (vars a)).
-      unfold arrow_receiver. cbn [memory]. rewrite Get.
-      change (match k (RLoc selected) with
-        | Load l _ => if NativeKernelObjectMatch.place_dec l (NativeCxxValue.member selected F_second)
-                      then Some (vars a) else None
-        | _ => None end = Some (vars a)).
-      rewrite Select. destruct NativeKernelObjectMatch.place_dec;[reflexivity|contradiction]. }
-    destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src own h) cmd
-      rs gen Path ltac:(rewrite Mem;exact Fresh) Read) as [Done|[Write Recover]];[now left|right;left].
-    split;[exact Write|]. split.
-    - rewrite <- Eq. rewrite app_nil_r in Cut. now subst pre.
-    - intros Known. apply Recover. now rewrite Mem. }
-  right. right.
-  assert (Target : target U 124 [RLoc (at_cell clock)] = Some (vars a)).
-  { change (owner_at (fetch U (at_cell clock)) = Some (vars a)). now rewrite Get. }
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
-    e events z dest tau own h top 124 [RLoc (at_cell clock)] k U d (vars a) T_variables rs
-    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl Target
-    (map_fetch _ _ _ _ _ Fresh))
-    as (_ & atSite & slot & tag & trace & x & post & out & back & tree &
-        Split & Head & Tail & Found & Text & Back & Saved & Done & Addr & Stored & Count & _ & Unchanged).
-  assert (Flow : only_reads i init pre (pre ++ trace)).
-  { exact (through_member i init pre (data,(A.outside false site start,0)) start atSite trace out back
-      tau own h top 124 [RLoc (at_cell clock)] k _ Beg eq_refl eq_refl (or_introl eq_refl) Found Text). }
-  pose proof (located_at (fst data) (actual i) tau own h 124 [RLoc (at_cell clock)] k top
-    (vars a) slot atSite ltac:(rewrite Mem;exact Target) Addr Found) as Located.
-  pose proof (proj2 (NativeUnrTableAllocation.numbered_run _ _ _ _ _ Beg)) as Below.
-  rewrite Located in Text. destruct (space (fst data)) as [D m] eqn:Heap.
-  destruct (nth_error (cells tree) ix) as [node|] eqn:Here.
-  2: { apply nth_error_None in Here. lia. }
-  destruct (iterator_segment i (turn (actual i)) tau T_variables rs gen (vars a) U d 124 tree slot tag
-    (local_store atSite) D m (calls (fst data)) (claims (fst data)) k top own h (at_cell clock) ix node
-    (or_intror (or_introl eq_refl)) Count Fresh Below Stored Here (fun _ => Get) At)
-    as (events0 & ns & Receipt & _ & _ & _ & _ & Seen).
-  rewrite (NativeUnrTableRangeSteps.caller_clock _ _ _ _ _ _ _ _ At) in Receipt,Seen.
-  destruct (one_receipt _ _ _ Text eq_refl _ _ Receipt eq_refl) as [_ Eq].
-  injection Eq as Site Result. subst back.
-  destruct x as [R X]. cbn [snd] in Back. subst X.
-  exists (pre ++ trace),R,post,out,h.
-  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
-  split;[exact Tail|]. split;[exact Seen|].
-  cbn [fst] in Saved. rewrite Saved. refine (Save _ _ _ _ Terms Flow _). now rewrite Heap.
+  destruct (variable_observed _ _ _ _ _ Ready Ow Fit Earlier Prior (src held mem) op
+    rs gen Path ltac:(rewrite Mem;exact Fresh) Read) as [Done|[Write Recover]];[now left|right;left].
+  split;[exact Write|]. split;[exact Terms|]. intros Known. apply Recover. now rewrite Mem.
 Qed.
 
 Lemma arrow_in_run : forall i init es z a,
