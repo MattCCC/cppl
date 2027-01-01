@@ -121,6 +121,48 @@ Proof.
   - intros a InA. exact (lookup_cleared_in a old (memory (blocks h)) InA).
 Qed.
 
+(* The assignment target is the younger object. End both active arms
+   in that order, reading the source only after the first destructor.
+   The allocation names stay spent even on the exceptional path. *)
+Definition cleanup E base l m t := forall k K,
+  reach E kernel_special
+    (TRunning (peek l (fun a => TDelete a (peek m (fun b => TDelete b k)))) K t)
+    (fun ns y => ns = [] /\ exists d, y = TRunning k K d /\
+      restored base d /\ numbered d /\ client d = client t /\ autos d = autos t /\
+      next (blocks d) = next (blocks t)).
+
+Local Lemma end_pair : forall E base l m t o a X v b Y,
+  numbered t -> settled_at t l a -> settled_at t m b -> aside m X ->
+  stands eq (memory (blocks t)) o a X -> NoDup X ->
+  restored base (without X t) ->
+  stands eq (memory (blocks base)) v b Y -> NoDup Y ->
+  cleanup E (without Y base) l m t.
+Proof.
+  intros * Nu L R Free Dst A [Mem Time] Src B k K.
+  unfold peek. eapply reach_look; [exact L|].
+  eapply end_goal_holds; [exact Dst|exact A|exact Nu|].
+  eapply reach_look; [exact (settled_without _ _ _ _ Free R)|].
+  eapply (end_goal_holds eq E _ v b Y); [rewrite Mem; exact Src|exact B|apply numbered_without; exact Nu|].
+  apply reach_here. split; [reflexivity|]. exists (without Y (without X t)).
+  split; [reflexivity|]. split.
+  - split; [cbn [without blocks] in Mem |- *; now rewrite Mem|exact Time].
+  - split; [now apply numbered_without, numbered_without|]. repeat split.
+Qed.
+
+Local Lemma end_copy : forall h n u t old,
+  numbered h -> enlarged n h u -> blocks t = blocks (without old u) ->
+  restored (without old h) (without (seq (next (blocks h)) n) t).
+Proof.
+  intros * Nu More Gone. pose proof (give_back_new _ _ _ Nu More) as [Mem Time].
+  set (xs := seq (next (blocks h)) n) in *.
+  change (cleared xs (memory (blocks u)) = memory (blocks h)) in Mem.
+  change (cleared xs (memory (blocks t)) = cleared old (memory (blocks h)) /\
+    next (blocks h) <= next (blocks t)).
+  rewrite Gone, <- Mem. split; [|exact Time].
+  change (cleared xs (cleared old (memory (blocks u))) = cleared old (cleared xs (memory (blocks u)))).
+  rewrite !cleared_app. apply cleared_same. intro a. rewrite !in_app_iff. tauto.
+Qed.
+
 Definition replace E h q P p r (cells : list nat) u old :=
   let v := payload P r true in let w := C.acceptance_object p r true in
   let y := pushed u h in let l := part_spot (newest h) PSome in
@@ -130,6 +172,7 @@ Definition replace E h q P p r (cells : list nat) u old :=
       es (spelled E c v) (lands k K t x) /\ Forall defined es /\
     next (client t) = NativeUnrBufferContracts.copy_clock c v /\
     assigned eq y l old (length cells) v t x /\
+    cleanup E (without cells (without old h)) l m t /\
     match gives E c v w with
     | Normal _ => x = Normal (HLoc l) /\ memory (client t) = memory (client h) /\
         retired_owner t v w cells old /\ exists a, settled_at t l a /\
@@ -138,17 +181,18 @@ Definition replace E h q P p r (cells : list nat) u old :=
     end) /\
   twp E kernel_special (call false of_any 34%positive [HLoc l; HMove m]) y
     (fun ns t x => ns = [] /\ x = Normal (HLoc l) /\ exchanged l w m C.emptied old y t /\
-      settled_at t l w /\ settled_at t m C.emptied /\ retired_owner t v w cells old).
+      settled_at t l w /\ settled_at t m C.emptied /\ retired_owner t v w cells old /\
+      cleanup E (without cells (without old h)) l m t).
 
 Local Lemma overwrite : forall E h q P p r cells Q p' r' valid old,
   numbered h -> version q = None -> alike (enc_of_prop Q) (enc_of_prop P) ->
   spot_fetch h (Raw q) = Some (wrapped true (C.acceptance_object p r true)) ->
   stands eq (memory (blocks h)) (payload P r true) (C.acceptance_object p r true) cells ->
-  (forall a, In a old -> ~ In a cells) ->
+  NoDup cells -> (forall a, In a old -> ~ In a cells) ->
   NoDup old -> stands eq (memory (blocks h)) (payload Q r' valid) (C.acceptance_object p' r' valid) old ->
   replace E h q P p r cells (wrapped true (C.acceptance_object p' r' valid)) old.
 Proof.
-  intros E h q P p r cells Q p' r' valid old Nu V Al Here Src Sep Nd Old.
+  intros E h q P p r cells Q p' r' valid old Nu V Al Here Src Unique Sep Nd Old.
   cbv beta delta [replace]. intros v w y l m c.
   set (w' := C.acceptance_object p' r' valid).
   assert (From : settled_at h (Raw q) (wrapped true w)) by (split; [exact Here|repeat split; exact V]).
@@ -156,6 +200,12 @@ Proof.
   { eapply settled_part; [exact (settled_pushed _ _ _ _ From)|reflexivity]. }
   assert (Sl : settled_at y l w').
   { eapply settled_part; [exact (settled_newest _ _)|reflexivity]. }
+  pose proof (proj1 (proj2 (retire h (without old h) v w cells old Nu Src Sep eq_refl))) as Left.
+  assert (Source : forall t, memory (client t) = memory (client h) -> settled_at t m w).
+  { intros t T. eapply (settled_part t (Raw q) PSome (wrapped true w)); [|reflexivity].
+    change (settled_at t (Raw q) (wrapped true w)).
+    split; [|repeat split; exact V]. change (fetch (memory (client t)) q = Some (wrapped true w)).
+    rewrite T. exact Here. }
   assert (Ap : apart l m).
   { split; intros flag b z t W; rewrite assign_is in W;
       (eapply putting_other; [exact W|first [reflexivity|exact V]|first [reflexivity|exact V]|left; discriminate]). }
@@ -181,19 +231,31 @@ Proof.
       destruct (recovered_claim _ _ _ _ _ Wrapped) as (prop & H & Rep).
       apply (put_at_is l _ _ _ eq_refl) in Put as [n Write].
       destruct (putting_some _ _ _ _ _ Write) as (M & _ & Store).
-      split; [reflexivity|]. split.
+      assert (Client : memory (client t) = memory (client h)).
       { rewrite (proj1 B), Store. exact (proj1 A). }
-      split.
-      { refine (retire t1 t v w cells old (numbered_enlarged _ _ _ More Nu) _ Sep _).
-        - apply lies_stands. exact (lies_enlarged _ _ y t1 _ _ _ Nu S More).
-        - rewrite Gone, Store. reflexivity. }
-      exists a. split.
-      * apply NativeUnrPublicationHistory.claim_shape in H. subst a.
+      assert (Gone' : blocks t = blocks (without old t1)) by (rewrite Gone, Store; reflexivity).
+      assert (Kept : retired_owner t v w cells old).
+      { refine (retire t1 t v w cells old (numbered_enlarged _ _ _ More Nu) _ Sep Gone').
+        apply lies_stands. exact (lies_enlarged _ _ y t1 _ _ _ Nu S More). }
+      assert (Target : settled_at t l a).
+      { apply NativeUnrPublicationHistory.claim_shape in H. subst a.
         apply (settled_rested _ _ l _ B eq_refl).
         eapply settled_put; [exact (settled_rested _ _ l _ A eq_refl Sl)| |exact Write].
-        eexists; split; reflexivity.
-      * exists a. split; [reflexivity|]. exists prop. exact (conj H Rep).
-    + exact (conj End (copy_refusal _ _ _ _ _ _ _ _ _ Run Sp Ok G)).
+        eexists; split; reflexivity. }
+      split.
+      * exact (end_pair E (without old h) l m t v a _ v w cells (proj1 Kept) Target
+          (Source t Client) I Fresh (seq_NoDup _ _) (end_copy y _ _ _ old Nu More Gone') Left Unique).
+      * split; [reflexivity|]. split; [exact Client|]. split; [exact Kept|].
+        exists a. split; [exact Target|]. exists a. split; [reflexivity|]. exists prop. exact (conj H Rep).
+    + split; [|exact (conj End (copy_refusal _ _ _ _ _ _ _ _ _ Run Sp Ok G))].
+      rewrite End in As. destruct As as [[Mem Time] Rest].
+      assert (Num : numbered t).
+      { unfold numbered. rewrite Mem. split; [exact (proj1 Nu)|].
+        exact (NativeCxxLogic.below_later _ _ _ (proj2 Nu) Time). }
+      refine (end_pair E (without old h) l m t (payload Q r' valid) w' old v w cells Num
+        (settled_rested _ _ l _ Rest eq_refl Sl) (Source t (proj1 Rest)) I _ Nd _ Left Unique).
+      * rewrite Mem. exact Old.
+      * split; [cbn [without blocks]; now rewrite Mem|exact Time].
   - pose proof (lies_takeable _ _ _ _ _ S (movable_payload P r true false)) as Tk.
     destruct (child_takeable _ _ _ Tk) as [Take Pr].
     apply member_called; [reflexivity|]. intros k K.
@@ -204,10 +266,15 @@ Proof.
     destruct (exchanged_settled y l m w' w w C.emptied old t Sl Sm
       ltac:(eexists; split; reflexivity) ltac:(eexists; split; reflexivity) D I I Ex) as [L R].
     split; [exact L|]. split; [exact R|].
-    apply (retire y t v w cells old Nu Src Sep).
-    destruct Ex as (i & j & step & s1 & s2 & U & W & ->).
-    destruct (putting_some _ _ _ _ _ W) as (M & _ & ->).
-    destruct (putting_some _ _ _ _ _ U) as (N & _ & ->). reflexivity.
+    assert (Gone : blocks t = blocks (without old h)).
+    { destruct Ex as (i & j & step & s1 & s2 & U & W & ->).
+      destruct (putting_some _ _ _ _ _ W) as (M & _ & ->).
+      destruct (putting_some _ _ _ _ _ U) as (N & _ & ->). reflexivity. }
+    pose proof (retire h t v w cells old Nu Src Sep Gone) as Kept. split; [exact Kept|].
+    rewrite <- (without_nil (without cells (without old h))).
+    refine (end_pair E _ l m t v w cells VMoved C.emptied [] (proj1 Kept) L R I
+      (proj1 (proj2 Kept)) Unique _ (conj emptied_hollow eq_refl) (NoDup_nil _)).
+    split; cbn [without blocks]; rewrite Gone; [reflexivity|apply Nat.le_refl].
 Qed.
 
 (* The blocks of an earlier owner belong to the initial store. No name
@@ -285,14 +352,14 @@ Proof.
       exact (Nat.lt_le_trans _ _ _ (Earlier a A) (Nat.le_add_r _ _)). }
     split; [exact Sep|]. split; [exact Live|]. intro F.
     eapply overwrite; [exact Nu|reflexivity|exact (Al Q)|exact Here|exact (proj2 (proj2 (proj2 Src)))|
-      exact Sep|exact Distinct|exact Live]. }
+      apply seq_NoDup|exact Sep|exact Distinct|exact Live]. }
   destruct out as [control|ex]; [|exact (proj2 (proj2 (proj2 End)))].
   destruct control; try contradiction. match goal with x : hrv |- _ => destruct x end; try contradiction.
   destruct End as (_ & _ & _ & Dst & Claim & _).
   destruct Claim as (a & -> & other & Claim & _).
   apply NativeUnrPublicationHistory.claim_shape in Claim. subst a.
   eapply overwrite; [exact Nu|reflexivity|exact (Al P)|exact Here|exact (proj2 (proj2 (proj2 Src)))|
-    |apply seq_NoDup|exact (proj2 (proj2 (proj2 Dst)))].
+    apply seq_NoDup| |apply seq_NoDup|exact (proj2 (proj2 (proj2 Dst)))].
   intros a Old InA. apply in_seq in Old. apply in_seq in InA.
   change (next (blocks d) <= a < next (blocks d) + length cells) in Old.
   rewrite Clock in Old. exact (proj1 (Nat.lt_nge _ _) (proj2 InA) (proj1 Old)).
