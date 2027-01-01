@@ -10,6 +10,9 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrInPlace NativeUnrInPlaceHost NativeUnrLentMachine NativeUnrLocation
   NativeUnrRevisionHistory NativeUnrNestedHistory NativeUnrRepeatedPublication NativeUnrPublicationHistory.
 From CppL Require Import NativeUnrContextPlace NativeUnrTarget NativeUnrMachine.
+From CppL Require Import NativeKernelLentCheck NativeKernelDefinitionRefinement
+  NativeKernelOpenObjects NativeKernelOpenDefinitionRefusal NativeUnrInPlaceGap.
+From CppL Require NativeKernelSoundness.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -146,18 +149,20 @@ Proof.
     + rewrite Eq, L. exact (NativeKernelDefinitionRefinement.source_definition_refinement _ Ready).
 Qed.
 
-Lemma dispatch_reply : forall x g f k e reply t,
+Lemma dispatch_reply : forall x g f k e reply,
   reached (store_before x) -> lendable x g f -> f <> F_revision ->
   dispatch (host x) k define_point [RLoc (reached_by x g);definition_argument x] e
-    (store_before x) = Some reply -> ends_on reply t ->
+    (store_before x) = Some reply ->
+  exists t, ends_on reply t /\
   define_result kernel_beyond x g f reply /\ revision_exit x g t.
 Proof.
-  intros x g f k e reply t R H Name Answer End.
+  intros x g f k e reply R H Name Answer.
   pose proof (proj1 (proj2 H)) as F.
   change (member_call (host x) k (reached_by x g) (definition_argument x) e (store_before x) = Some reply) in Answer.
   unfold member_call in Answer. rewrite F in Answer.
   destruct (is_lent (reached_by x g) (under f (context_before x))) eqn:Loan.
-  2: exact (reply_at_depth _ _ _ _ _ _ _ _ R H Name Answer End).
+  2: { destruct (reply_outcome _ _ _ _ _ _ _ R H Name Answer) as [W (t & End & History)].
+       exists t. exact (conj End (conj W History)). }
   destruct (entered kernel_beyond _ _ _ H Name) as (N & A & Ready & _).
   unfold define_at in Answer. rewrite F, (context_named _ _ Name) in Answer.
   change (under F_definitions (under f (context_before x))) with (context_before x) in Answer.
@@ -169,20 +174,82 @@ Proof.
   assert (Inner : lent_kernel kernel_beyond (host y) k define_point
     [RLoc (context_place y);definition_argument y] e (store_before y) = Some o).
   { unfold lent_kernel. rewrite (plain_define_is y _ _ _ Ready). exact Run. }
-  assert (Finish : exists u, ends_on o u).
-  { destruct o; try contradiction End; eexists; reflexivity. }
-  destruct Finish as [u At].
-  destruct (reply_at_depth kernel_beyond y None F_definitions k e _ _ Ry Ready
-    ltac:(discriminate) Inner At) as [W Hist].
+  destruct (reply_outcome kernel_beyond y None F_definitions k e _ Ry Ready
+    ltac:(discriminate) Inner) as [W (u & At & Hist)].
   change (extends_well y (Some o)) in W.
   pose proof (resume_refines kernel_beyond _ _ _ _ _ H A W) as Well.
+  assert (Finish : exists t, ends_on (resume kernel_beyond (memory (store_before x))
+    (reached_by x g) f o) t).
+  { destruct (resume _ _ _ _ _); try contradiction Well; eexists; reflexivity. }
+  destruct Finish as [t End]. exists t. split; [exact End|].
   split; [unfold define_result; now rewrite Loan|].
   exact (resumed_history x g f N o u W Hist At t End).
 Qed.
 
-(* Recover the call from the outer run, including a refusal or
-   exception. No second evaluation or clock premise at the call. *)
-Theorem nested_member : forall moving x g f N global layout T functions above i args d s k e o u,
+(* The argument may contain a gap. In either dispatch arm preserve
+   the actual refusal, including a failure to allocate the error. *)
+Lemma dispatch_gap : forall E k e s p f ds r arg d reply,
+  below (next s) (memory s) -> fetch (memory s) p = Some (under f (enc_context ds r)) ->
+  f <> F_revision -> argument_is s (enc_any_definition d) arg ->
+  (forall q, arg = RMove q -> apart q p) -> fits_index (any_id d) -> walk_definition d = false ->
+  member_call E k p arg e s = Some reply ->
+  refused_at E s p f ds r arg d reply.
+Proof.
+  intros E k e s p f ds r arg d reply B F Name Arg Ap Fits Gap Run.
+  unfold member_call in Run. rewrite F in Run.
+  destruct (is_lent p (under f (enc_context ds r))) eqn:Loan.
+  - destruct (define_gap_refines kernel_beyond E _ _ _ _ _ _ _ B F Name Arg Ap Fits Gap)
+      as (result & _ & Unique & Refused).
+    assert (Done : define_at kernel_beyond (kernel E) p arg (Nat.max k e) s = Some reply).
+    { unfold define_at in *. rewrite F in *. destruct (kept_under _) as [h|]; [|exact Run].
+      destruct (assign false _ _ _) as [N|]; [|exact Run].
+      destruct (kernel_at _ _ _ _ _ _) as [o|] eqn:Call; [|discriminate].
+      now rewrite (kernel_at_level _ _ _ _ _ _ _ _ Call (Nat.le_max_l k e) (Nat.le_max_r k e)). }
+    now rewrite (Unique _ _ Done).
+  - unfold lent_kernel in Run.
+    assert (No : loans (memory s) [RLoc p;arg] = []).
+    { cbn [loans]. rewrite F, Loan. exact (none_lent _ _ _ [] Arg eq_refl). }
+    rewrite (lent_nothing _ _ _ _ _ _ No) in Run.
+    2: { constructor; [exact I|]. constructor; [|constructor].
+         destruct arg; try exact I. specialize (Arg 0). injection Arg as ->. intros name Bad. discriminate. }
+    unfold is_lent in Loan. rewrite (kept_renamed (enc_context ds r) F_definitions _ eq_refl Name) in Loan.
+    destruct (Pos.eqb_spec f F_definitions) as [->|]; [|discriminate].
+    assert (Stay : forall M, NativeKernelDefine.passed (memory s) arg M -> fetch M p = Some (enc_context ds r)).
+    { intros M Pass. destruct arg as [w|q|q]; cbn [NativeKernelDefine.passed] in Pass; try (subst M; exact F).
+      rewrite (apart_reads_as_before _ _ _ _ _ Pass); [exact F|].
+      intro Eq. destruct (Ap q eq_refl (eq_sym Eq)) as [X Y]. exact (conj Y X). }
+    destruct (definition_gap_refused E p arg d ds r _ _ B (argument_passes _ _ _ Arg) Fits Stay Gap)
+      as (o & [D Ends] & Post).
+    pose proof (kernel_at_level _ _ _ _ _ _ _ (Nat.max k (Nat.max e D)) Run
+      (Nat.le_max_l _ _) (Nat.le_trans _ _ _ (Nat.le_max_l _ _) (Nat.le_max_r _ _))) as Deep.
+    replace (State (memory s) (next s)) with s in Ends by (destruct s; reflexivity).
+    rewrite (Ends _ (Nat.le_trans _ _ _ (Nat.le_max_r e D) (Nat.le_max_r k _))) in Deep.
+    injection Deep as <-.
+    destruct o as [t a|t x| |]; try contradiction Post; destruct Post as [Ans [Time Pass]].
+    all: split; [exact Pass|]; split; [exact (Stay _ Pass)|]; split; [exact Time|];
+      split; [intro R; exact (proj1 (resume_frame s t R (passed_frame s t arg Pass Time)))|].
+    + exact Ans.
+    + exact (conj Ans (NativeKernelSoundness.failure_caused _ _ _ _ _ _ _ (Ends D (le_n D)) Ans)).
+Qed.
+
+Definition response (s : state) (call program : option (outcome state rv))
+    (P : outcome state rv -> state -> Prop) :=
+  (call = None /\ program = None) \/
+  exists reply t, call = Some reply /\ ends_on reply t /\ later s t /\ P reply t.
+
+Definition gap_input x g f d :=
+  fetch (memory (store_before x)) (reached_by x g) = Some (under f (context_before x)) /\
+  argument_is (store_before x) (enc_any_definition d) (definition_argument x) /\
+  (forall q, definition_argument x = RMove q -> apart q (reached_by x g)) /\
+  fits_index (any_id d) /\ walk_definition d = false.
+
+Definition rejected_at x g f d reply (_ : state) :=
+  refused_at (host x) (store_before x) (reached_by x g) f (context_definitions x) (context_revision x)
+    (definition_argument x) d reply.
+
+(* A later halt of the caller cannot hide a completed definition.
+   Only exhausted depth can interrupt a well-formed member call. *)
+Theorem nested_member : forall moving x g f N global layout T functions above i args d s k e,
   functions define_point = None -> tables_at (next s) N global layout ->
   reached s -> Forall (passes_below (next s)) args ->
   let E := host x in let route := dispatch E in
@@ -190,30 +257,55 @@ Theorem nested_member : forall moving x g f N global layout T functions above i 
   let bs := [object_at moving (reached_by x g); definition_argument x] in
   makes_call (fun call => caller_above E N global layout T functions route
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
-  run (above + S k) i args d s = Some o -> ends_on o u ->
-  (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
-  reached u /\ later s u /\ reached (store_before x) /\ next s <= next (store_before x) /\
-  exists reply t, route k define_point bs e (store_before x) = Some reply /\
-    ends_on reply t /\ later (store_before x) t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
-    (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
+  reached (store_before x) /\ next s <= next (store_before x) /\
+  (forall o u, run (above + S k) i args d s = Some o -> ends_on o u -> reached u /\ later s u) /\
+  let program := run (above + S k) i args d s in
+  let result := response (store_before x) (route k define_point bs e (store_before x)) program in
+  (fetch (memory (store_before x)) (reached_by x g) = None -> program = Some Undefined) /\
+  (lendable x g f -> f <> F_revision ->
+   result (fun reply t => define_result kernel_beyond x g f reply /\ revision_exit x g t /\
+     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t))) /\
+  (forall bad, gap_input x g f bad -> f <> F_revision -> result (rejected_at x g f bad)).
 Proof.
-  intros moving x g f N global layout T functions above i args d s k e o u
-    External Free R A E route run bs Call Done End H Name.
-  destruct (@reserved_answer E N global layout T functions route (Reserved (next s)) Free
-    (@dispatch_keeps (Reserved (next s)) E) _ _ _ _ _ _ _ _ _ _ _ _ (le_n _) R A Call Done End)
-    as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & _ & Inner).
-  specialize (H (reached_cells_below _ Rx)).
-  split; [exact Ru|]. split; [exact Outer|]. split; [exact Rx|]. split; [exact Time|].
-  change (match functions define_point with
-    | Some fn => run_function N global layout E T (run k) fn bs
-    | None => route k define_point bs end e (store_before x) = Some reply) in Answer.
-  rewrite External in Answer.
-  exists reply, t. split; [exact Answer|]. split; [exact Ended|]. split; [exact Inner|].
-  unfold route, bs in Answer. rewrite member_dispatch in Answer.
-  destruct (dispatch_reply x g f k e _ _ Rx H Name Answer Ended) as [W History].
-  split; [exact W|]. split; [exact History|]. intros ->.
-  split; [exact (commit_issued _ _ _ _ _ kernel_beyond_past H Name History W)|].
-  exact (installed_history _ _ _ _ Rx H (installed_reply _ _ _ _ _ H Name W) History).
+  intros moving x g f N global layout T functions above i args d s k e
+    External Free R A E route run bs Call.
+  destruct (@reserved_prefix E N global layout T functions route (Reserved (next s)) Free
+    (@dispatch_keeps (Reserved (next s)) E) _ _ _ _ _ _ _ _ _ _ (le_n _) R A Call)
+    as (Rx & Time & Outer & Answer).
+  split; [exact Rx|]. split; [exact Time|]. split; [exact Outer|].
+  assert (Outside : run (S k) define_point bs = route k define_point bs).
+  { change (match functions define_point with
+      | Some fn => run_function N global layout E T (run k) fn bs
+      | None => route k define_point bs end = route k define_point bs).
+    now rewrite External. }
+  unfold run in Outside. rewrite Outside in Answer.
+  intros program result.
+  split.
+  { intro Expired. unfold route, bs in Answer. rewrite (dispatch_expired _ _ _ _ _ _ _ Expired) in Answer.
+    destruct Answer as [([| |] & Stop & Halt)|(reply & t & Eq & End & _)];
+      try discriminate; [exact Halt|injection Eq as <-; contradiction]. }
+  assert (Respond : forall P : outcome state rv -> state -> Prop,
+    (forall reply, member_call E k (reached_by x g) (definition_argument x) e (store_before x) = Some reply ->
+      exists t, ends_on reply t /\ P reply t) -> result P).
+  { intros P Good. unfold result, response. unfold route, bs in Answer |- *. rewrite member_dispatch in Answer |- *.
+    destruct Answer as [([| |] & Stop & Halt)|(reply & t & Called & End & _ & Inner)].
+    - left. exact (conj Stop Halt).
+    - destruct (Good _ Stop) as [u [Bad _]]. contradiction.
+    - destruct (Good _ Stop) as [u [Bad _]]. contradiction.
+    - right. exists reply,t. split; [exact Called|]. split; [exact End|]. split; [exact Inner|].
+      destruct (Good _ Called) as (u & Exit & Post).
+      assert (u = t) by (destruct reply; try contradiction End; exact (eq_trans (eq_sym Exit) End)).
+      now subst u. }
+  split.
+  - intros H Name. apply Respond. intros reply Called.
+    destruct (dispatch_reply x g f k e _ Rx H Name Called) as (t & End & W & History).
+    exists t. split; [exact End|]. split; [exact W|]. split; [exact History|]. intros ->.
+    split; [exact (commit_issued _ _ _ _ _ kernel_beyond_past H Name History W)|].
+    exact (installed_history _ _ _ _ Rx H (installed_reply _ _ _ _ _ H Name W) History).
+  - intros bad (F & Arg & Ap & Fits & Gap) Name. apply Respond. intros reply Called.
+    pose proof (dispatch_gap E k e _ _ f (context_definitions x) (context_revision x) _ bad _
+      (reached_cells_below _ Rx) F Name Arg Ap Fits Gap Called) as Refused.
+    destruct reply; try contradiction Refused; eexists; now split.
 Qed.
 
 Theorem nested_in_place : forall x g f N global layout T functions above i args d s k e o u,
@@ -232,8 +324,14 @@ Theorem nested_in_place : forall x g f N global layout T functions above i args 
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
 Proof.
   intros x g f N global layout T functions above i args d s k e o u External Free.
-  exact (nested_member false x g f N global layout T functions above i args d s k e o u External
-    (tables_later 0 _ _ _ _ (Nat.le_0_l _) Free)).
+  intros R A E route run bs Call Done End H Name.
+  destruct (nested_member false x g f N global layout T functions above i args d s k e External
+    (tables_later 0 _ _ _ _ (Nat.le_0_l _) Free) R A Call)
+    as (Rx & Time & Outer & _ & Whole & _).
+  destruct (Whole (H (reached_cells_below _ Rx)) Name) as [[_ Halt]|Answer].
+  - discriminate (eq_trans (eq_sym Done) Halt).
+  - destruct (Outer o u Done End) as [Ru Later].
+    exact (conj Ru (conj Later (conj Rx (conj Time Answer)))).
 Qed.
 
 (* The successful append has already obtained its token and space.

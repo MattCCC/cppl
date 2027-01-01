@@ -436,7 +436,7 @@ Proof.
 Qed.
 
 Definition program_after a N global layout args extra :=
-  forall moving x g f T functions above i d s k e o u,
+  forall moving x g f T functions above i d s k e,
   functions define_point = None ->
   let prior := flat_map temporaries args ++ extra in
   Hist.follows (bring_in a prior) s ->
@@ -445,13 +445,18 @@ Definition program_after a N global layout args extra :=
   let bs := [NativeUnrInPlaceCalls.object_at moving (reached_by x g); definition_argument x] in
   makes_call (fun call => caller_above E N global layout T functions route
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
-  run (above + S k) i args d s = Some o -> ends_on o u ->
-  (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
-  (forall initial, Hist.follows initial a -> Hist.follows initial u) /\
-  next_definition s args o u (incoming a extra) /\ NativeCxxTokens.later s u /\
-  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
-  exists reply t, route k define_point bs e (store_before x) = Some reply /\
-    ends_on reply t /\ NativeCxxTokens.later (store_before x) t /\
+  reached (store_before x) /\ next s <= next (store_before x) /\
+  (forall o u, run (above + S k) i args d s = Some o -> ends_on o u ->
+    (forall initial, Hist.follows initial a -> Hist.follows initial u) /\
+    next_definition s args o u (incoming a extra) /\ NativeCxxTokens.later s u /\ reached u) /\
+  let program := run (above + S k) i args d s in
+  let result := NativeUnrInPlaceCalls.response (store_before x)
+    (route k define_point bs e (store_before x)) program in
+  (fetch (memory (store_before x)) (reached_by x g) = None -> program = Some Undefined) /\
+  (forall bad, NativeUnrInPlaceCalls.gap_input x g f bad -> f <> F_revision ->
+     result (NativeUnrInPlaceCalls.rejected_at x g f bad)) /\
+  ((below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
+   result (fun reply t =>
     NativeUnrLentMachine.define_result kernel_beyond x g f reply /\
     revision_exit x g t /\
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t /\
@@ -460,15 +465,15 @@ Definition program_after a N global layout args extra :=
         fetch (memory t) (reached_by x g) =
           Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\
         earlier_than a prior token /\ fresh_for_history (store_before x) t token /\
-        logged_reads (context_definitions x ++ [d]) token t).
+        logged_reads (context_definitions x ++ [d]) token t))).
 
 Local Lemma program_at : forall a N global layout args extra, aged (next a) (store_objects a) ->
   tables_at (next (bring_in a (flat_map temporaries args ++ extra))) N global layout ->
   program_after a N global layout args extra.
 Proof.
   intros a N global layout args extra Age Tables.
-  intros moving x g f T functions above i d s k e o u External.
-  intros prior Trace E route run bs Call Done End Ready Name.
+  intros moving x g f T functions above i d s k e External.
+  intros prior Trace E route run bs Call.
   destruct (includes_tokens a prior) as (L & Below & Bound).
   assert (Start : reached (bring_in a prior)).
   { apply reached_iff. exact (conj Below (aged_later _ _ _ Age L)). }
@@ -481,33 +486,34 @@ Proof.
     apply (proj1 (Forall_forall _ _) Passed). apply in_flat_map.
     exists (RVal v). split; [exact Arg|now left]. }
   destruct (NativeUnrInPlaceCalls.nested_member moving x g f N global layout T functions above
-    i args d s k e o u External Free Rs Pass Call Done End Ready Name)
-    as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & Inner & W & Revision & Install).
-  assert (Extend : forall initial, Hist.follows initial s -> Hist.follows initial u).
-  { intros initial Prefix.
-    eapply Hist.Called; [exact Prefix|exact Free|right; right; reflexivity|exact (fun _ => Pass)|exact Done|exact End]. }
-  split.
-  { intros initial Past. apply Extend. exact (Hist.follow_on _ _ _ (reserve_inputs _ _ prior Past) Trace). }
-  split; [apply carried|].
-  split; [exact Outer|].
-  split; [exact Ru|]. split; [exact Rx|]. split; [exact Time|].
-  exists reply,t. split; [exact Answer|]. split; [exact Ended|]. split; [exact Inner|].
-  split; [exact W|]. split; [exact Revision|]. intro Yes.
-  destruct (Install Yes) as [Issued History]. split; [exact Issued|]. split; [exact History|].
-  split; [exact (following _ _ _ (fun _ => History))|].
+    i args d s k e External Free Rs Pass Call)
+    as (Rx & Time & Outer & Expired & Whole & Gap).
+  split; [exact Rx|]. split; [exact Time|]. split.
+  { intros o u Done End. destruct (Outer o u Done End) as [Ru LaterRun].
+    split; [|exact (conj (carried _ _ _ _ _) (conj LaterRun Ru))].
+    intros initial Past.
+    eapply Hist.Called; [|exact Free|right; right; reflexivity|exact (fun _ => Pass)|exact Done|exact End].
+    exact (Hist.follow_on _ _ _ (reserve_inputs _ _ prior Past) Trace). }
+  intros program result. split; [exact Expired|]. split; [exact Gap|]. intros Ready Name.
   specialize (Ready (reached_cells_below _ Rx)).
-  assert (Stored : stored_publications x g t).
-  { refine (stored_install x g t (proj1 (proj2 (proj2 Ready))) (stored_reached _ _ Rx
-      (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Rx))) Inner _).
-    rewrite Yes in W.
-    destruct (installed_reply _ _ _ _ _ Ready Name W)
-      as (d' & token & h & M & D & Adm & [_ Prev] & Write & Read & Lo).
-    exists d',token,h,M. split; [exact D|]. split; [exact Adm|]. split.
-    - exact (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ (Prev Rx))).
-    - exact (conj Write (conj Read Lo)). }
-  destruct Stored as (def & h & token & D & Read & Fresh & Logs).
-  exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact (conj Fresh Logs)].
-  exact (reserved _ _ _ (Nat.le_trans _ _ _ Later (Nat.le_trans _ _ _ Time (proj1 (proj1 Fresh))))).
+  destruct (Whole Ready Name) as [Stop|(reply & t & Answer & Ended & Inner & W & Revision & Install)].
+  - now left.
+  - right. exists reply,t. split; [exact Answer|]. split; [exact Ended|]. split; [exact Inner|].
+    split; [exact W|]. split; [exact Revision|]. intro Yes.
+    destruct (Install Yes) as [Issued History]. split; [exact Issued|]. split; [exact History|].
+    split; [exact (following _ _ _ (fun _ => History))|].
+    assert (Stored : stored_publications x g t).
+    { refine (stored_install x g t (proj1 (proj2 (proj2 Ready))) (stored_reached _ _ Rx
+        (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Rx))) Inner _).
+      rewrite Yes in W.
+      destruct (installed_reply _ _ _ _ _ Ready Name W)
+        as (d' & token & h & M & D & Adm & [_ Prev] & Write & Read & Lo).
+      exists d',token,h,M. split; [exact D|]. split; [exact Adm|]. split.
+      - exact (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ (Prev Rx))).
+      - exact (conj Write (conj Read Lo)). }
+    destruct Stored as (def & h & token & D & Read & Fresh & Logs).
+    exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact (conj Fresh Logs)].
+    exact (reserved _ _ _ (Nat.le_trans _ _ _ Later (Nat.le_trans _ _ _ Time (proj1 (proj1 Fresh))))).
 Qed.
 
 (* Arbitrary table providers can use a prior reservation. For the

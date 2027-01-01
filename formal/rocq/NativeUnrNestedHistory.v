@@ -29,20 +29,26 @@ Context {basis : token_basis}.
 Hypothesis Free : tables_covered N global layout.
 Hypothesis Keeps : forall m, keep_tokens (outside m).
 
-Lemma reserved_answer : forall k above i args d s j bs e t o u,
+Lemma reserved_prefix : forall k above i args d s j bs e t,
   initial_tokens basis <= next s -> reached s -> Forall (passes_below (next s)) args ->
   makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
-  run (above + k) i args d s = Some o -> ends_on o u ->
-  reached u /\ @later no_imports s u /\ reached t /\ next s <= next t /\
-  exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
-    reached after /\ @later no_imports t after.
+  reached t /\ next s <= next t /\
+  (forall o u, run (above + k) i args d s = Some o -> ends_on o u ->
+    reached u /\ @later no_imports s u) /\
+  ((exists h, run k j bs e t = halted h /\ run (above + k) i args d s = halted h) \/
+   exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
+     reached after /\ @later no_imports t after).
 Proof.
-  intros k above i args d s j bs e t o u Bound R A Call Done End.
+  intros k above i args d s j bs e t Bound R A Call.
   pose proof (proj2 (arguments_at_clock _ _ Bound) (proj1 (passed_under _ _) A)) as Given.
   destruct (reserved_call E N global layout T functions outside Free Keeps
     _ _ _ _ _ _ _ _ _ _ Bound R A Call) as [[[Rt Time] Args] Halt].
   pose proof (caller_keeps E N global layout T functions outside Free Keeps k) as Safe.
-  assert (Continued : forall h, run k j bs e t <> halted h).
+  split; [exact Rt|]. split; [exact Time|]. split.
+  { intros o u Done End.
+    exact (resumes_from _ _ _ _ _ _ _ Bound (caller_keeps E N global layout T functions outside Free Keeps _)
+      R Given Done End). }
+  assert (Stopped : forall h, run k j bs e t = halted h -> run (above + k) i args d s = halted h).
   { intros h Stop.
     pose proof (runs_alike _ rv (next s) _
       (caller_only_calls E N global layout T functions outside Free Keeps _ k
@@ -52,21 +58,31 @@ Proof.
     { intros b rs m z. unfold answering. destruct (is_call _ _ _ _ _ _ _ _) eqn:Test; [|reflexivity].
       apply is_call_iff in Test as (-> & -> & -> & ->). exact (eq_sym Stop). }
     specialize (Same (fun b rs m z _ _ => Agree b rs m z) (le_n _) (conj R (le_n _))).
-    cbv beta in Same. rewrite (Halt h), caller_above_level, Done in Same.
-    destruct o, h; try contradiction; discriminate. }
-  destruct (resumes_from _ _ _ _ _ _ _ Bound (caller_keeps E N global layout T functions outside Free Keeps _)
-    R Given Done End) as [Ru Outer].
-  split; [exact Ru|]. split; [exact Outer|]. split; [exact Rt|]. split; [exact Time|].
-  assert (Finished : exists reply after, run k j bs e t = Some reply /\ ends_on reply after).
-  { destruct (run k j bs e t) as [[a r|a x| |]|].
-    - exists (Returned a r), a. split; reflexivity.
-    - exists (Raised a x), a. split; reflexivity.
-    - exact (False_rect _ (Continued HaltUndefined eq_refl)).
-    - exact (False_rect _ (Continued HaltTerminated eq_refl)).
-    - exact (False_rect _ (Continued HaltDeep eq_refl)). }
-  destruct Finished as (reply & after & Reply & Ends).
-  exists reply, after. split; [exact Reply|]. split; [exact Ends|].
-  exact (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply Ends).
+    cbv beta in Same. now rewrite (Halt h), caller_above_level in Same. }
+  destruct (run k j bs e t) as [[a r|a x| |]|] eqn:Reply.
+  - right. exists (Returned a r), a. split; [reflexivity|]. split; [reflexivity|].
+    exact (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply eq_refl).
+  - right. exists (Raised a x), a. split; [reflexivity|]. split; [reflexivity|].
+    exact (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply eq_refl).
+  - left. exists HaltUndefined. split; [reflexivity|exact (Stopped HaltUndefined eq_refl)].
+  - left. exists HaltTerminated. split; [reflexivity|exact (Stopped HaltTerminated eq_refl)].
+  - left. exists HaltDeep. split; [reflexivity|exact (Stopped HaltDeep eq_refl)].
+Qed.
+
+Lemma reserved_answer : forall k above i args d s j bs e t o u,
+  initial_tokens basis <= next s -> reached s -> Forall (passes_below (next s)) args ->
+  makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
+  run (above + k) i args d s = Some o -> ends_on o u ->
+  reached u /\ @later no_imports s u /\ reached t /\ next s <= next t /\
+  exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
+    reached after /\ @later no_imports t after.
+Proof.
+  intros k above i args d s j bs e t o u Bound R A Call Done End.
+  destruct (reserved_prefix _ _ _ _ _ _ _ _ _ _ Bound R A Call)
+    as (Rt & Time & Outer & [(h & _ & Stop)|Answer]).
+  - rewrite Done in Stop. destruct h, o; try discriminate; contradiction.
+  - destruct (Outer o u Done End) as [Ru Later].
+    exact (conj Ru (conj Later (conj Rt (conj Time Answer)))).
 Qed.
 End ImportedTokens.
 
@@ -89,23 +105,40 @@ End Caller.
 (* The outer program and the inner call need not run at the same
    depth. No run at a second depth, or choice of a second outcome,
    is required of the caller. *)
+Lemma reply_outcome : forall beyond x g f k e reply,
+  reached (store_before x) -> lendable x g f -> f <> F_revision ->
+  lent_kernel beyond (host x) k define_point [RLoc (reached_by x g); definition_argument x] e
+    (store_before x) = Some reply ->
+  define_result beyond x g f reply /\ exists t, ends_on reply t /\ revision_exit x g t.
+Proof.
+  intros beyond [E low depth s b path cs rev id name Ps Result body arg] g f k e reply R H Name Answer.
+  set (y := Extension E low e s b path cs rev id name Ps Result body arg).
+  change (lent_define beyond y g k = Some reply) in Answer.
+  assert (Good : define_result beyond y g f reply).
+  { unfold define_result.
+    destruct (lent_or_plain beyond y g f Name) as [L|(P & -> & Plain)].
+    - unfold is_loan in L. rewrite L.
+      pose proof (lent_define_refines beyond y g f k H L) as W. now rewrite Answer in W.
+    - destruct (Plain H) as [Ready Eq]. rewrite Eq in Answer.
+      assert (g = None) by (unfold reached_by, context_place in P; congruence). subst g.
+      exact (plain_ends y k reply Ready Answer). }
+  split; [exact Good|].
+  assert (Ends : exists t, ends_on reply t).
+  { unfold define_result in Good. destruct (is_lent _ _), reply; try contradiction Good;
+      eexists; reflexivity. }
+  destruct Ends as [t End]. exists t. split; [exact End|].
+  exact (defined_history beyond y g f k reply t R H Name Answer End).
+Qed.
+
 Lemma reply_at_depth : forall beyond x g f k e reply t,
   reached (store_before x) -> lendable x g f -> f <> F_revision ->
   lent_kernel beyond (host x) k define_point [RLoc (reached_by x g); definition_argument x] e
     (store_before x) = Some reply -> ends_on reply t ->
   define_result beyond x g f reply /\ revision_exit x g t.
 Proof.
-  intros beyond [E low depth s b path cs rev id name Ps Result body arg] g f k e reply t R H Name Answer End.
-  set (y := Extension E low e s b path cs rev id name Ps Result body arg).
-  change (lent_define beyond y g k = Some reply) in Answer.
-  split; [|exact (defined_history beyond y g f k reply t R H Name Answer End)].
-  change (define_result beyond y g f reply). unfold define_result.
-  destruct (lent_or_plain beyond y g f Name) as [L|(P & -> & Plain)].
-  - unfold is_loan in L. rewrite L.
-    pose proof (lent_define_refines beyond y g f k H L) as W. now rewrite Answer in W.
-  - destruct (Plain H) as [Ready Eq]. rewrite Eq in Answer.
-    assert (g = None) by (unfold reached_by, context_place in P; congruence). subst g.
-    exact (plain_ends y k reply Ready Answer).
+  intros beyond x g f k e reply t R H Name Answer End.
+  destruct (reply_outcome _ _ _ _ _ _ _ R H Name Answer) as [W (u & Done & History)].
+  destruct reply; try contradiction End; cbn [ends_on] in End, Done; subst u t; now split.
 Qed.
 
 Definition issued beyond x g f t :=

@@ -22,8 +22,10 @@ Print Assumptions NativeUnrRepeatedPublication.record_return
   NativeUnrRepeatedPublication.installed_history
   NativeUnrRepeatedPublication.repeated_publication
   NativeUnrRepeatedPublication.matching_history_reads
+  NativeUnrNestedHistory.reserved_prefix
   NativeUnrNestedHistory.reserved_answer
   NativeUnrNestedHistory.nested_answer
+  NativeUnrNestedHistory.reply_outcome
   NativeUnrNestedHistory.reply_at_depth
   NativeUnrNestedHistory.installed_issued
   NativeUnrNestedHistory.commit_issued
