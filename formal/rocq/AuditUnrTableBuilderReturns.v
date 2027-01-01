@@ -215,4 +215,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.cached_caller
   NativeUnrTableBuilderReturns.next_operand_room
   NativeUnrTableBuilderReturns.constant_to_caller
-  NativeUnrTableBuilderReturns.second_operand_in_run.
+  NativeUnrTableBuilderReturns.second_operand_in_run
+  NativeUnrTableBuilderReturns.guard_after_save
+  NativeUnrTableBuilderReturns.operand_factor
+  NativeUnrTableBuilderReturns.second_factor_in_run.
