@@ -3611,6 +3611,114 @@ Proof.
     destruct Failed as (pre & x & post & out & live & Steps). now exists pre,x,post,out,live.
 Qed.
 
+Definition registered_choice i init es z own a arg start top L b w s u fs ds limits G r St :=
+  exists idx test ok bad result yes no clock tau tick R ct ci cb m,
+    let ty := type_ref arg in let ix := List.length (Linear.svars St) in
+    let J := Automatic clock :: Automatic idx :: Automatic b :: top in
+    let cv := conversion_branch test ok bad in
+    let cont := after_selected a arg start b final_index idx in let ret := index_exit (after_args arg) start in
+    let cell := Cell 1 (enc_expression [(ix,1%Z)] 0) in
+    let N := (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R start true) in
+    let B := Automatic tick :: J in
+    let V := NativeKernelLinearVariable.variable_registered St w s u in
+    let rows := (map division_row (Linear.sdivs St),Linear.svarmap (indexed_state St w s u)) in
+    let cmd := select_code a (at_cell idx) (at_cell b) (at_cell (S start)) (RClass 9%positive)
+      ty (factors_ref arg) (at_cell clock) (at_cell tick) variable_kind None cv result yes no
+      (fun env => run_statement variable_kind None env SSkip cont) (fun v => Leave (Leave (ret v))) in
+    kernel_function 443 = Some (variable_method (SSeq find_stmt
+      (index_code (SSeq (division_selection cv result yes no) final_index)))) /\
+    S (S start) <= b /\ b < idx /\ idx < clock /\ clock < tick /\ tick < m /\
+    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a r /\
+    ((exists answer, failed_as factor_error NativeCxxLogic.only_allocation answer /\
+        guarded_result i init es z a rows tau own (fun v => Leave (Leave (ret (CReturn v)))) B (State N m) answer) \/
+     (NativeKernelLinear.builder_at N a ds limits G r V /\
+      fetch N (at_cell idx) = Some (V_index ix) /\ fetch N (at_cell clock) = Some (enc_of_term u) /\
+      fetch N (factors_ref arg) = Some (factor_vector fs) /\ fetch N ty = Some (type_value w s) /\
+      guarded_result i init es z a rows tau own (fun _ => cmd) B (State N m) (Normal (accepted VUnit)))).
+
+Lemma select_registered_in_run : forall i init es z own a arg c top L b w s u fs ds limits G r St h dest,
+  calling (snd z) = Some dest -> a < c -> root (type_ref arg) <> a ->
+  root (factors_ref arg) <> a -> root (factors_ref arg) < c ->
+  fetch L (factors_ref arg) = Some (factor_vector fs) ->
+  fits_index (List.length (Linear.svars St)) -> Syntax.int_ty_ok w s = true ->
+  guarded_limits i init es z own a arg c top L b w s u ds limits G r St h ->
+  registered_choice i init es z own a arg c top L b w s u fs ds limits G r St.
+Proof.
+  intros * End Low Away Diff Old Arg Fits Width
+    (idx & test & ok & bad & result & yes & no & clock & T & tau & tick & V & ct & ci & cb &
+     Branch & Later & Last & After & Time & Missing & Layout & Move & Level & StateT & Index & Term &
+     Typed & CellAt & origin & Guard & resume & stamp & H & cs & Resume & Get & N & m & res & pre & entry & post &
+     out & live & Flow & Cut & Beg & Rem & Place & At & Reply & Retained & tag & list & Change & Written).
+  set (J := Automatic clock :: Automatic idx :: Automatic b :: top) in *.
+  set (cv := conversion_branch test ok bad) in *.
+  set (cont := after_selected a arg c b final_index idx) in *.
+  set (ret := index_exit (after_args arg) c) in *.
+  set (ty := type_ref arg) in *.
+  set (ix := List.length (Linear.svars St)) in *.
+  set (cell := Cell 1 (enc_expression [(ix,1%Z)] 0)) in *.
+  set (U := (tick,cell)::T) in *.
+  set (B := Automatic tick :: J) in *.
+  set (R := update a (Cell tag (around H list)) V).
+  assert (GetV : lookup a V = Some (Cell stamp (around H cs))).
+  { unfold U in Get. rewrite Layout in Get. unfold frame_at in Get. cbn [born memory next] in Get.
+    now rewrite !NativeCxxHeapLogic.lookup_cons_ne in Get by lia. }
+  assert (New : N = (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R c true)).
+  { rewrite Change. unfold U. rewrite Layout. unfold frame_at. cbn [born memory next].
+    now rewrite !NativeCxxHeapLogic.update_cons_ne by lia. }
+  assert (More : NativeKernelLinearMembers.moved a L R)
+    by (apply NativeKernelLinearMembers.moved_step;exact Move).
+  assert (Fuel : NativeKernelLinear.level_at R a r).
+  { destruct (completed_view a H stamp cs V 0 (State R 0) GetV
+      (ex_intro _ tag (ex_intro _ list (conj eq_refl (le_n 0))))) as (_ & _ & _ & Same & _).
+    exact (level_field _ _ _ _ Same Level). }
+  set (rows := (map division_row (Linear.sdivs St),Linear.svarmap (indexed_state St w s u))).
+  assert (Past : guarded_result i init es z a rows tau own resume B (State N m) (Normal res)).
+  { exists pre. split;[exact (guard_terms _ _ _ _ _ _ _ _ Guard Flow)|].
+    exists entry,post,out,live. exact (conj Cut (conj Beg (conj Rem (conj Place At)))). }
+  set (done := fun v => Leave (Leave (ret (CReturn v)))).
+  assert (Active : tick < m).
+  { rewrite New in At. exact (running_below _ _ _ _ _ _ _ _ At _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
+  destruct (resume_after_bound a (at_cell idx) (at_cell b) (at_cell (S c)) (RClass 9%positive)
+    ty (factors_ref arg) cv result yes no SSkip cont ret clock tick resume Resume (actual i) B N m) as [Next Fail].
+  destruct Reply as [->|(msg & -> & Kind)].
+  2: { set (err := NativeKernelSubtractDiagnostic.malformed msg) in *.
+       assert (Error : NativeKernelInterface.core_error err) by (exists 6%Z,msg;split;[lia|reflexivity]).
+       exists idx,test,ok,bad,result,yes,no,clock,tau,tick,R,ct,ci,cb,(after err (S m)).
+       split;[exact Branch|]. split;[exact Later|]. split;[exact Last|]. split;[exact After|].
+       split;[exact Time|]. split;[unfold after;destruct (owns_storage err);lia|].
+       split;[exact More|]. split;[exact Fuel|]. left. exists (refused_index (actual i) m err).
+       split;[exact (index_refused _ _ _ Error)|]. fold ix cell. rewrite <- New.
+       exact (guarded_advance _ _ _ _ _ _ _ _ _ _ _ _ _ done _ _ _ _ _ End Past (Fail err Error)). }
+  specialize (Written eq_refl).
+  set (St' := NativeKernelLinearVariable.variable_registered St w s u).
+  assert (Built : NativeKernelLinear.builder_at N a ds limits G r St').
+  { pose proof (NativeUnrTableBuildPrefix.builder_above _ _ _ _ _ _ _ tick cell StateT ltac:(lia)) as Single.
+    rewrite Change. destruct w as [|w].
+    - destruct Written as [-> ->]. rewrite (NativeUnrTableSites.update_same _ _ _ Get). exact Single.
+    - exact (model_at_index _ _ _ _ _ _ _ _ _ _ Single Fits stamp H cs tag list Get
+        (NativeKernelLinearConstraints.type_machine _ _ Width ltac:(discriminate)) Written). }
+  assert (Keep : forall l, root l <> a -> fetch N l = fetch U l).
+  { intros l Other. unfold fetch. rewrite Change. now rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. }
+  assert (Returned : fetch N (at_cell idx) = Some (V_index ix)).
+  { rewrite Keep by (change (idx <> a);lia). unfold U,cell.
+    now rewrite NativeCxxLogic.fetch_there by (change (idx <> tick);lia). }
+  assert (Local : fetch N (at_cell clock) = Some (enc_of_term u)).
+  { rewrite Keep by (change (clock <> a);lia). unfold U,cell.
+    now rewrite NativeCxxLogic.fetch_there by (change (clock <> tick);lia). }
+  assert (Facts : fetch N (factors_ref arg) = Some (factor_vector fs)).
+  { rewrite New. unfold frame_at,fetch. cbn [born memory next].
+    rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
+    destruct More as [cl Put]. rewrite Put,NativeCxxHeapLogic.lookup_update_other by exact Diff.
+    exact Arg. }
+  assert (TypeAt : fetch N ty = Some (type_value w s)) by (now rewrite Keep by exact Away).
+  exists idx,test,ok,bad,result,yes,no,clock,tau,tick,R,ct,ci,cb,(S m).
+  split;[exact Branch|]. split;[exact Later|]. split;[exact Last|]. split;[exact After|].
+  split;[exact Time|]. split;[lia|]. split;[exact More|]. split;[exact Fuel|].
+  right. fold ix cell. rewrite <- New. split;[exact Built|]. split;[exact Returned|]. split;[exact Local|].
+  split;[exact Facts|]. split;[exact TypeAt|].
+  eapply guarded_advance;[exact End|exact Past|exact Next].
+Qed.
+
 Definition temporary_selected i init es z own a p k K L f w s u ds limits G r St :=
   exists b idx test ok bad result yes no clock tau tick R ct ci cb m,
     let start := S (S f) in let top := short_stack start (singleton_stack f k K) in
@@ -3649,94 +3757,36 @@ Lemma select_temporary_in_run : forall i init es z own a p k K L f w s u ds limi
   temporary_refusal i init es z own a k K L (S r) \/
   temporary_selected i init es z own a p k K L f w s u ds limits G r St.
 Proof.
-  intros * Nested End Low Away Clean Fits Width Small
-    (b & idx & test & ok & bad & result & yes & no & clock & T & tau & tick & V & ct & ci & cb &
-     Branch & Later & Last & After & Time & Missing & Layout & Move & Level & StateT & Index & Term &
-     Typed & CellAt & origin & Guard & resume & stamp & H & cs & Resume & Get & N & m & res & pre & entry & post &
-     out & live & Flow & Cut & Beg & Rem & Place & At & Reply & Retained & tag & list & Change & Written).
-  set (c := S (S f)) in *.
-  set (top := short_stack c (singleton_stack f k K)) in *.
-  set (J := Automatic clock :: Automatic idx :: Automatic b :: top) in *.
-  set (arg := temporary p (S f)) in *.
-  set (cv := conversion_branch test ok bad) in *.
-  set (cont := after_selected a arg c b final_index idx) in *.
-  set (ret := index_exit (after_args arg) c) in *.
-  set (ty := type_ref arg) in *.
-  set (ix := List.length (Linear.svars St)) in *.
-  set (cell := Cell 1 (enc_expression [(ix,1%Z)] 0)) in *.
-  set (U := (tick,cell)::T) in *.
-  set (B := Automatic tick :: J) in *.
-  set (R := update a (Cell tag (around H list)) V).
-  assert (Old : S f < c) by (unfold c;lia).
-  assert (GetV : lookup a V = Some (Cell stamp (around H cs))).
-  { unfold U in Get. rewrite Layout in Get. unfold frame_at in Get. cbn [born memory next] in Get.
-    now rewrite !NativeCxxHeapLogic.lookup_cons_ne in Get by lia. }
-  assert (New : N = (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R c true)).
-  { rewrite Change. unfold U. rewrite Layout. unfold frame_at. cbn [born memory next].
-    now rewrite !NativeCxxHeapLogic.update_cons_ne by lia. }
-  assert (More : NativeKernelLinearMembers.moved a (factor_cell L f u) R)
-    by (apply NativeKernelLinearMembers.moved_step;exact Move).
-  assert (Fuel : NativeKernelLinear.level_at R a (S r)).
-  { destruct (completed_view a H stamp cs V 0 (State R 0) GetV
-      (ex_intro _ tag (ex_intro _ list (conj eq_refl (le_n 0))))) as (_ & _ & _ & Same & _).
-    exact (level_field _ _ _ _ Same Level). }
-  assert (Past : past_result i init es z tau own resume B (State N m) (Normal res)).
-  { exists pre,entry,post,out,live. exact (conj Cut (conj Beg (conj Rem (conj Place At)))). }
-  set (done := fun v => Leave (Leave (ret (CReturn v)))).
-  assert (Refused : forall num answer,
-    failed_as factor_error NativeCxxLogic.only_allocation answer ->
-    past_result i init es z tau own done B (State N num) answer ->
-    temporary_refusal i init es z own a k K L (S r)).
-  { intros num answer Bad Result. rewrite New in Result.
-    exact (return_temporary NativeCxxLogic.only_allocation i init es z tau own a k K L f (S r) b cb idx ci clock ct tick cell R num answer
-      (Cell 0 (single_factor u)) dest End Low Small More Fuel Bad Result). }
-
-  destruct (resume_after_bound a (at_cell idx) (at_cell b) (at_cell (S c)) (RClass 9%positive)
-    ty (factors_ref arg) cv result yes no SSkip cont ret clock tick resume Resume (actual i) B N m) as [Next Fail].
-  destruct Reply as [->|(msg & -> & Kind)].
-  2: { left. set (err := NativeKernelSubtractDiagnostic.malformed msg) in *.
-       assert (Error : NativeKernelInterface.core_error err) by (exists 6%Z,msg;split;[lia|reflexivity]).
-       refine (Refused (after err (S m)) (refused_index (actual i) m err) _
-         (advance_result i init es z tau own resume B N m _ done B _ _ _ dest End Past (Fail err Error))).
-       exact (index_refused _ _ _ Error). }
-  right. specialize (Written eq_refl).
+  intros * Nested End Low Away Clean Fits Width Small (b & Limits).
+  set (c := S (S f)).
+  set (top := short_stack c (singleton_stack f k K)).
+  set (arg := temporary p (S f)).
+  destruct (select_registered_in_run i init es z own a arg c top (factor_cell L f u) b w s u [u]
+      ds limits G (S r) St h dest End ltac:(unfold c;lia) Away ltac:(change (S f <> a);lia)
+      ltac:(change (S f < c);unfold c;lia) (NativeCxxLogic.fetch_here _ _ _ [] _) Fits Width Limits)
+    as (idx & test & ok & bad & result & yes & no & clock & tau & tick & R & ct & ci & cb & m &
+        Branch & Later & Last & After & Time & Active & More & Fuel &
+        [(answer & Bad & Result)|(Built & Returned & Local & Arg & TypeAt & anchor & Guard & Actual)]).
+  { left. exact (return_temporary NativeCxxLogic.only_allocation i init es z tau own a k K L f (S r)
+       b cb idx ci clock ct tick _ R m answer (Cell 0 (single_factor u)) dest End Low Small More Fuel Bad
+       (guarded_forget _ _ _ _ _ _ _ _ _ _ _ _ Result)). }
+  right.
+  set (J := Automatic clock :: Automatic idx :: Automatic b :: top).
+  set (cv := conversion_branch test ok bad).
+  set (cont := after_selected a arg c b final_index idx).
+  set (ret := index_exit (after_args arg) c).
+  set (ty := type_ref arg).
+  set (ix := List.length (Linear.svars St)).
+  set (cell := Cell 1 (enc_expression [(ix,1%Z)] 0)).
+  set (N := (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R c true)).
+  set (B := Automatic tick :: J).
   set (St' := NativeKernelLinearVariable.variable_registered St w s u).
-  assert (Built : NativeKernelLinear.builder_at N a ds limits G (S r) St').
-  { pose proof (NativeUnrTableBuildPrefix.builder_above _ _ _ _ _ _ _ tick cell StateT ltac:(lia)) as Single.
-    rewrite Change. destruct w as [|w].
-    - destruct Written as [-> ->]. rewrite (NativeUnrTableSites.update_same _ _ _ Get). exact Single.
-    - exact (model_at_index _ _ _ _ _ _ _ _ _ _ Single Fits stamp H cs tag list Get
-        (NativeKernelLinearConstraints.type_machine _ _ Width ltac:(discriminate)) Written). }
-  assert (Keep : forall l, root l <> a -> fetch N l = fetch U l).
-  { intros l Other. unfold fetch. rewrite Change. now rewrite NativeCxxHeapLogic.lookup_update_other by exact Other. }
-  assert (Returned : fetch N (at_cell idx) = Some (V_index ix)).
-  { rewrite Keep by (change (idx <> a);lia). unfold U,cell.
-    now rewrite NativeCxxLogic.fetch_there by (change (idx <> tick);lia). }
-  assert (Local : fetch N (at_cell clock) = Some (enc_of_term u)).
-  { rewrite Keep by (change (clock <> a);lia). unfold U,cell.
-    now rewrite NativeCxxLogic.fetch_there by (change (clock <> tick);lia). }
-  assert (Arg : fetch N (at_cell (S f)) = Some (factor_vector [u])).
-  { rewrite New. unfold frame_at,fetch. cbn [born memory next].
-    change (root (at_cell (S f))) with (S f).
-    rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
-    destruct More as [cl Put]. rewrite Put,NativeCxxHeapLogic.lookup_update_other by lia.
-    exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-  assert (TypeAt : fetch N ty = Some (type_value w s)) by (now rewrite Keep by exact Away).
-  assert (Active : tick < m).
-  { rewrite New in At. exact (running_below _ _ _ _ _ _ _ _ At _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
-  exists b,idx,test,ok,bad,result,yes,no,clock,tau,tick,R,ct,ci,cb,(S m).
+  exists b,idx,test,ok,bad,result,yes,no,clock,tau,tick,R,ct,ci,cb,m.
   split;[exact Branch|]. split;[exact Later|]. split;[exact Last|]. split;[exact After|].
-  split;[exact Time|]. split;[lia|]. split;[exact More|]. split;[exact Fuel|].
-  fold c ix cell. rewrite <- New. split;[exact Built|]. split;[exact Returned|]. split;[exact Local|].
-  lazymatch type of Next with
-  | passage _ _ _ (Running ?cmd ?frames ?st) =>
-    destruct (advance_result_at pre _ _ _ _ _ _ _ _ _ _ _ (fun _ => cmd) frames st
-      (Normal (accepted VUnit)) [] _ End (ex_intro _ entry (ex_intro _ post (ex_intro _ out
-        (ex_intro _ live (conj Cut (conj Beg (conj Rem (conj Place At)))))))) Next)
-      as (anchor & LaterFlow & Actual)
-  end.
-  exists anchor. split;[exact (guard_reads _ _ _ _ _ _ _ _ (guard_terms _ _ _ _ _ _ _ _ Guard Flow) LaterFlow)|].
-  refine (nested_at anchor i init es z tau own B N (S m) a ix (at_cell idx) (at_cell b)
+  split;[exact Time|]. split;[exact Active|]. split;[exact More|]. split;[exact Fuel|].
+  split;[exact Built|]. split;[exact Returned|]. split;[exact Local|].
+  exists anchor. split;[exact Guard|].
+  refine (nested_at anchor i init es z tau own B N m a ix (at_cell idx) (at_cell b)
     (at_cell (S c)) (RClass 9%positive) ty (factors_ref arg) clock (at_cell tick) variable_kind None
     test ok bad result yes no (fun env => run_statement variable_kind None env SSkip cont)
     (fun v => Leave (Leave (ret v))) w s [u] ds limits G r St' dest End Clean Built Local Arg
@@ -4806,8 +4856,9 @@ Local Ltac expose_operand :=
 
 Definition borrowed_limits i init es z a own ty q k K L c w s fs ds limits G r St h b :=
   (prior_tree i init es h /\ previous_write i init es) \/ pending_expression i init es z \/
-  guarded_limits i init es z own a (borrowed ty q) c (division_stack c k K) L b
-    w s (Normalize.rfactors w s fs) ds limits G r St h.
+  fits_index (List.length (Linear.svars St)) /\
+  registered_choice i init es z own a (borrowed ty q) c (division_stack c k K) L b
+    w s (Normalize.rfactors w s fs) fs ds limits G r St.
 
 Definition recursive_result i init es z a own r St ty ret K st ds limits G arg w sign
     (resume : insert_position) (follow : following_insert) :=
@@ -4998,15 +5049,24 @@ Proof.
     set (finish := borrowed_limits i init es z a own ty q k stack L tick w sign fs ds limits G fuel St d).
     assert (Old : root ty < tick) by exact (NativeCxxLogic.fetch_root _ _ _ _ Read (running_below _ _ _ _ _ _ _ _ Done)).
     assert (CellAt : lookup (S d) L = Some (Cell 0 (enc_expression [] 0))) by apply NativeCxxHeapLogic.lookup_cons_eq.
-    destruct (recursive_factor _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
+    assert (Step : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+      borrowed_result finish i init es z a own ty q k stack L tick w sign fs ds limits G fuel St).
+    { refine (recursive_factor _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
       (prefix ++ events) D site post picks own out k stack L tick ty q w sign fs ds limits G fuel St
       Whole Reach Ended Done Active Read Apart Arg ltac:(change (d <> a);lia) ltac:(discriminate)
-      Width Nonempty Size Good Current finish
-      (fun P b Debit Later Typed Missing Registered =>
-        registered_limits_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
+      Width Nonempty Size Good Current finish _).
+      intros P b u0 N0 Debit Later TyKey NoKey Registered.
+      destruct (registered_limits_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
           own (borrowed ty q) tick (division_stack tick k stack) L P b w sign (Normalize.rfactors w sign fs)
-          ds limits G fuel St d F Declared ltac:(lia) ltac:(lia) Apart Old CellAt Debit Later Typed Missing Width Registered))
-      as [Solved|Step];[left;exact Solved|right;exists tick;exact (conj Late Step)].
+          ds limits G fuel St d F Declared ltac:(lia) ltac:(lia) Apart Old CellAt Debit Later TyKey NoKey Width Registered)
+        as [Solved|[Prev|[Pend|Limits]]];[now left|right;now left|right;right;now left|].
+      destruct Registered as (idx & xs & test & ok & bad & result & yes & no & Q & clock & tree & T & tau0 & tick0 &
+        _ & _ & _ & _ & Fits & _).
+      right. right. right. split;[exact Fits|].
+      exact (select_registered_in_run i init es z own a (borrowed ty q) tick (division_stack tick k stack)
+        L b w sign (Normalize.rfactors w sign fs) fs ds limits G fuel St d _ End ltac:(lia) Apart
+        ltac:(change (d <> a);lia) ltac:(change (d < tick);lia) Arg Fits Width Limits). }
+    destruct Step as [Solved|Step];[left;exact Solved|right;exists tick;exact (conj Late Step)].
 Qed.
 
 Definition converted_value i init es z own a r St ds limits G arg resume follow w sign tau term ty ret K st :=
