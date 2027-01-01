@@ -152,15 +152,12 @@ Definition read_cache i init es z :=
     let p := at_host i tau own h (Load q f) K in
     let s := src own h in
     z = (R,(A.Point (b,AtClient site p) p [] u,0)) /\
-    ((exists prefix x post held k J M n j args,
-       es = prefix ++ post /\ runs (NativeUnrTableRouting.initial i init) prefix x /\ runs x post z /\
-       NativeUnrTableSumRequest.before_dispatch x post /\ D.paid_guard i z held k J M n j args) \/
-     (exists a, cache_birth i init es z a /\
+    (exists a, cache_birth i init es z a /\
        forall g j, q = cached a g j ->
        builder_lifetime i init es z s a /\
        (~ row_origin i init (List.length es) (fst R) (Load q f) s ->
         (cache_write i init es z s a /\ targeted i init (List.length es) z a F_values_) \/
-        (cache_history i init (List.length es) (fst R) s a /\ other_demand (fst R) s a g j f)))).
+        (cache_history i init (List.length es) (fst R) s a /\ other_demand (fst R) s a g j f))).
 
 Theorem classify_cache : forall i init es R b site u tau q f K own h,
   let p := at_host i tau own h (Load q f) K in
@@ -174,26 +171,22 @@ Theorem classify_cache : forall i init es R b site u tau q f K own h,
   read_cache i init es z.
 Proof.
   intros * Ready Check Ow Fit Earlier Prior Request prefix x post sigma held mem j args k J
-    Cut Before After [_ Cases]. exists R,b,site,u,tau,q,f,K,own,h. split;[reflexivity|].
-  destruct Cases as [[Quiet Guard]|Birth].
-  - left. exists prefix,x,post,held,k,J,(memory (src held mem)),(next (src held mem)),j,args.
-    exact (conj Cut (conj Before (conj After (conj Quiet Guard)))).
-  - right.
-    destruct (actual_birth i init es R b site u tau q f K own h prefix x post _ _ _ _ _ _ _ _
-      Cut Before Birth) as (a & Decl & Live).
-    exists a. split;[exact Decl|]. intros g index Eq. subst q.
-    assert (Visible : In a (map fst (memory (src own h))) /\
-      exists w, fetch (memory (src own h)) (field a F_values_) = Some w).
-    { destruct Request as (v & l & term & ds & back & path & t0 & w0 & t1 & w1 & rho & own' & h' & K' & Read & _).
-      exact (cached_visible _ _ _ _ _ Read). }
-    destruct Visible as [Member [value Read]]. specialize (Live Member). split;[exact Live|].
-    intro Missing.
-    assert (Run : runs (NativeUnrTableRouting.initial i init) es z).
-    { rewrite Cut. exact (routed_join _ _ _ _ _ Before After). }
-    destruct (cache_at_builder NativeUnrTableCacheTag.launched_cache i init Ready Ow Fit es z
-      (src own h) a Run Earlier Prior Live) as [History|Change].
-    + right. split;[exact History|].
-      exact (other_request _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior History Request Missing).
-    + left. split;[exact Change|].
-      exact (changed_cache i init es z (src own h) a Ready Check Ow Fit Earlier Live Change value Read).
+    Cut Before After [_ Birth]. exists R,b,site,u,tau,q,f,K,own,h. split;[reflexivity|].
+  destruct (actual_birth i init es R b site u tau q f K own h prefix x post _ _ _ _ _ _ _ _
+    Cut Before Birth) as (a & Decl & Live).
+  exists a. split;[exact Decl|]. intros g index Eq. subst q.
+  assert (Visible : In a (map fst (memory (src own h))) /\
+    exists w, fetch (memory (src own h)) (field a F_values_) = Some w).
+  { destruct Request as (v & l & term & ds & back & path & t0 & w0 & t1 & w1 & rho & own' & h' & K' & Read & _).
+    exact (cached_visible _ _ _ _ _ Read). }
+  destruct Visible as [Member [value Read]]. specialize (Live Member). split;[exact Live|].
+  intro Missing.
+  assert (Run : runs (NativeUnrTableRouting.initial i init) es z).
+  { rewrite Cut. exact (routed_join _ _ _ _ _ Before After). }
+  destruct (cache_at_builder NativeUnrTableCacheTag.launched_cache i init Ready Ow Fit es z
+    (src own h) a Run Earlier Prior Live) as [History|Change].
+  + right. split;[exact History|].
+    exact (other_request _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior History Request Missing).
+  + left. split;[exact Change|].
+    exact (changed_cache i init es z (src own h) a Ready Check Ow Fit Earlier Live Change value Read).
 Qed.

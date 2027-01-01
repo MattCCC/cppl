@@ -41,6 +41,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSystem.helper_load
   NativeUnrCheckSystem.admission_load
   NativeUnrCheckSystem.rejection_load
+  NativeUnrCheckSystem.indexed_load
   NativeUnrCheckSystem.system_entry
   NativeUnrCheckSystem.guard_entry
   NativeUnrCheckSystem.guard_move

@@ -1,12 +1,23 @@
 From CppL Require NativeUnrTableBuildSystemCall.
 Print Assumptions NativeUnrTableBuildSystemCall.start_system
+  NativeUnrTableBuildSystemCall.paid_step
+  NativeUnrTableBuildSystemCall.paid_prefix
   NativeUnrTableBuildSystemCall.guard_before
+  NativeUnrTableBuildSystemCall.diagnostic_step
+  NativeUnrTableBuildSystemCall.guard_order_by
   NativeUnrTableBuildSystemCall.guard_order
+  NativeUnrTableBuildSystemCall.guard_acquire_by
   NativeUnrTableBuildSystemCall.guard_acquire
+  NativeUnrTableBuildSystemCall.diagnostic_remember
+  NativeUnrTableBuildSystemCall.diagnostic_unchanged
+  NativeUnrTableBuildSystemCall.diagnostic_index
+  NativeUnrTableBuildSystemCall.diagnostic_before_index
   NativeUnrTableBuildSystemCall.guard_report
   NativeUnrTableBuildSystemCall.size_branches
   NativeUnrTableBuildSystemCall.depth_branches
+  NativeUnrTableBuildSystemCall.diagnostic_return_by
   NativeUnrTableBuildSystemCall.diagnostic_return
+  NativeUnrTableBuildSystemCall.guard_client_exit_by
   NativeUnrTableBuildSystemCall.guard_client_exit
   NativeUnrTableBuildSystemCall.guard_exit
   NativeUnrTableBuildSystemCall.system_return

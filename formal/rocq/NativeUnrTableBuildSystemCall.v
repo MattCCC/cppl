@@ -95,15 +95,54 @@ Definition guard_next pc goal pl n :=
 
 (* Both operands can allocate while the rejection text is built. Keep
    the actual choices in the trace, including a refusal before fail. *)
-Definition diagnosis (P : rv -> Prop) E M K ret cmd n :=
+Definition guard_read x :=
+  live_client x /\
+  forall q f K s v, x = Running (Load q f) K s ->
+    fetch (memory s) q = Some v -> exists n, v = V_index n.
+
+Definition indexed_payments E x es :=
+  forall pre d ds rest, es = pre ++ Action Access :: RequestAt d 0 ds :: rest ->
+    exists y, client_trace E x pre y /\ guard_read y.
+
+Lemma paid_step : forall E x e y es,
+  client_command x -> (forall pick, step E NativeUnrRun.kernel_enter NativeUnrRun.kernel_open pick x = Some (e,y)) ->
+  guard_read x -> indexed_payments E y es -> indexed_payments E x (e :: es).
+Proof.
+  intros * Local Step Safe Paid [|a pre] d ds rest Eq.
+  - exists x. split;[constructor|exact Safe].
+  - injection Eq as <- Tail. destruct (Paid _ _ _ _ Tail) as (mid & Run & OK).
+    exists mid. split;[econstructor;eassumption|exact OK].
+Qed.
+
+Definition no_immediate_payment es := forall d ds rest, es <> RequestAt d 0 ds :: rest.
+
+Lemma paid_prefix : forall E x es y fs, client_trace E x es y -> requests es = [] ->
+  no_immediate_payment fs -> indexed_payments E y fs -> indexed_payments E x (es ++ fs).
+Proof.
+  intros * First Free Inside Tail pre d ds rest Eq.
+  assert (Cut : es ++ fs = (pre ++ [Action Access]) ++ RequestAt d 0 ds :: rest)
+    by (rewrite <- app_assoc;exact Eq).
+  destruct (charge_split _ _ _ _ _ Cut) as [[more Split]|(front & Split & Part)].
+  - unfold requests in Free. rewrite Split,flat_map_app in Free.
+    apply app_eq_nil in Free as [_ Bad]. discriminate.
+  - destruct front as [|ev front] using rev_ind;[exact (False_rect _ (Inside _ _ _ Part))|].
+    rewrite app_assoc in Split. apply app_inj_tail in Split as [-> <-].
+    rewrite <- app_assoc in Part. destruct (Tail front d ds rest Part) as (mid & Run & Safe).
+    exists mid. split;[|exact Safe]. clear - First Run. induction First;[exact Run|econstructor;eauto].
+Qed.
+
+Definition diagnosis_by (track : bool) (P : rv -> Prop) E M K ret cmd n :=
   exists es d result,
     client_trace E (Running cmd K (State M n)) es
       (ends (fun v => ret (CReturn v)) K (State M d) result) /\
-    charged E result (requests es) /\ n <= d /\
+    (if track then charged E result (requests es) /\ indexed_payments E (Running cmd K (State M n)) es
+     else charged E result (requests es)) /\ n <= d /\
     match result with
     | Normal v => P v
     | Thrown e => NativeCxxLogic.only_allocation e
     end.
+
+Definition diagnosis := diagnosis_by false.
 
 Lemma guard_before {P : rv -> Prop} : forall E M K ret cmd n after d req,
   passage E req (Running cmd K (State M n)) (Running after K (State M d)) ->
@@ -120,18 +159,40 @@ Proof.
     unfold requests. rewrite flat_map_app. apply in_or_app. now right.
 Qed.
 
+Lemma diagnostic_step {track P} : forall E M K ret cmd n e next d,
+  let x := Running cmd K (State M n) in
+  client_command x -> (forall pick, step E NativeUnrRun.kernel_enter NativeUnrRun.kernel_open pick x = Some (e,Running next K (State M d))) ->
+  guard_read x -> n <= d -> diagnosis_by track P E M K ret next d ->
+  diagnosis_by track P E M K ret cmd n.
+Proof.
+  intros * Local Step Safe Early (es & f & r & Go & Cost & Last & Good).
+  exists (e :: es),f,r. split;[econstructor;eassumption|]. split;[|split;[lia|exact Good]].
+  destruct track.
+  - destruct Cost as [Charge Bills]. split.
+    + exact (paid_tail rv E r [e] es Charge).
+    + exact (paid_step _ _ _ _ _ Local Step Safe Bills).
+  - exact (paid_tail rv E r [e] es Cost).
+Qed.
+
+Lemma guard_order_by {track P} : forall E M K ret c n,
+  (forall j, diagnosis_by track P E M K ret (c j) (S n)) ->
+  diagnosis_by track P E M K ret (Choose c) n.
+Proof.
+  intros * Order. refine (diagnostic_step _ _ _ _ _ _ Tick _ _ _ _ _ _ (Order (turn E n))).
+  - split;[reflexivity|intros;exact (conj I eq_refl)].
+  - intros. reflexivity.
+  - split;[exact I|intros * Eq;discriminate].
+  - lia.
+Qed.
+
 Lemma guard_order {P : rv -> Prop} : forall E M K ret c n,
   (forall j, diagnosis P E M K ret (c j) (S n)) ->
   diagnosis P E M K ret (Choose c) n.
-Proof.
-  intros * Order. destruct (Order (turn E n)) as (es & d & r & Go & Charge & Last & Good).
-  exists (Tick::es),d,r. split;[|split;[exact Charge|split;[lia|exact Good]]].
-  econstructor; [split;[reflexivity|intros;exact (conj I eq_refl)]|intros;reflexivity|exact Go].
-Qed.
+Proof. exact (@guard_order_by false P). Qed.
 
-Lemma guard_acquire {P : rv -> Prop} : forall E M K ret next n ns,
-  diagnosis P E M K ret next (S n) ->
-  diagnosis P E M K ret (Acquire ns next) n.
+Lemma guard_acquire_by {track P} : forall E M K ret next n ns,
+  diagnosis_by track P E M K ret next (S n) ->
+  diagnosis_by track P E M K ret (Acquire ns next) n.
 Proof.
   intros * Tail.
   destruct (serve E n 0 ns) as [ex|] eqn:Serve.
@@ -139,23 +200,86 @@ Proof.
     + econstructor; [split;[reflexivity|intros;exact (conj I eq_refl)]|
         intros;cbn [step NativeUnrMachine.perform NativeCxxValue.next];rewrite Serve;reflexivity|constructor].
     + split;[|split;[lia|exact (serve_kind _ _ _ _ _ Serve)]].
-      intros e Bad _. injection Bad as ->. do 3 eexists. split;[left;reflexivity|exact Serve].
-  - destruct Tail as (es & d & r & Go & Charge & Last & Good).
-    exists (RequestAt n 0 ns::es),d,r. split.
-    + econstructor; [split;[reflexivity|intros;exact (conj I eq_refl)]|
-        intros;cbn [step NativeUnrMachine.perform NativeCxxValue.next];rewrite Serve;reflexivity|exact Go].
-    + split;[|split;[lia|exact Good]]. intros e Bad Fail.
-      destruct (Charge e Bad Fail) as (op & j & ds & Present & Said).
-      exists op,j,ds. split;[right;exact Present|exact Said].
+      assert (Paid : charged E (Thrown ex : ending rv) (requests [RequestAt n 0 ns])).
+      { intros e Bad _. injection Bad as ->. do 3 eexists. split;[left;reflexivity|exact Serve]. }
+      destruct track;[split;[exact Paid|intros [|a [|b pre]] d ds rest Eq;discriminate]|exact Paid].
+  - refine (diagnostic_step _ _ _ _ _ _ (RequestAt n 0 ns) _ _ _ _ _ _ Tail).
+    + split;[reflexivity|intros;exact (conj I eq_refl)].
+    + intros. cbn [step NativeUnrMachine.perform NativeCxxValue.next]. now rewrite Serve.
+    + split;[exact I|intros * Eq;discriminate].
+    + lia.
+Qed.
+
+Lemma guard_acquire {P : rv -> Prop} : forall E M K ret next n ns,
+  diagnosis P E M K ret next (S n) ->
+  diagnosis P E M K ret (Acquire ns next) n.
+Proof. exact (@guard_acquire_by false P). Qed.
+
+Lemma diagnostic_remember {P} : forall E M K ret k n,
+  diagnosis_by true P E M K ret (k M) n ->
+  diagnosis_by true P E M K ret (Remember k) n.
+Proof.
+  intros * Tail. refine (diagnostic_step _ _ _ _ _ _ (Action Access) _ _ _ _ _ (le_n _) Tail).
+  - split;[reflexivity|intros;exact (conj I eq_refl)].
+  - intros. reflexivity.
+  - split;[exact I|intros * Eq;discriminate].
+Qed.
+
+Lemma diagnostic_unchanged {P} : forall E M K ret k n,
+  diagnosis_by true P E M K ret k n ->
+  diagnosis_by true P E M K ret (Unchanged M k) n.
+Proof.
+  intros * Tail. refine (diagnostic_step _ _ _ _ _ _ (Action Access) _ _ _ _ _ (le_n _) Tail).
+  - split;[reflexivity|intros;exact (conj I eq_refl)].
+  - intros. cbn [step NativeUnrMachine.perform memory].
+    rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl). reflexivity.
+  - split;[exact I|intros * Eq;discriminate].
+Qed.
+
+Lemma diagnostic_index {P} : forall E M K ret p k value n,
+  fetch M p = Some (V_index value) ->
+  diagnosis_by true P E M K ret (k (V_index value)) n ->
+  diagnosis_by true P E M K ret (Load p k) n.
+Proof.
+  intros * Field Tail. refine (diagnostic_step _ _ _ _ _ _ (Action Access) _ _ _ _ _ (le_n _) Tail).
+  - split;[reflexivity|intros own Mark]. split;[exact I|].
+    eapply reads_value;[exact Mark|exact Field|]. intros c xs Bad. discriminate.
+  - intros. cbn [step NativeUnrMachine.perform memory]. now rewrite Field.
+  - split;[exact I|]. intros * Eq Get. inversion Eq. subst.
+    cbn [memory] in Get. rewrite Field in Get. injection Get as <-. now exists value.
+Qed.
+
+Lemma diagnostic_before_index {P} : forall E M K ret cmd n p k value d,
+  passage E [] (Running cmd K (State M n)) (Running (Load p k) K (State M d)) ->
+  n <= d -> fetch M p = Some (V_index value) ->
+  diagnosis_by true P E M K ret (k (V_index value)) d ->
+  diagnosis_by true P E M K ret cmd n.
+Proof.
+  intros * Run Early Field Tail.
+  destruct (diagnostic_index _ _ _ _ _ _ _ _ Field Tail) as (fs & f & r & Go & [Cost Bills] & End & Good).
+  destruct (Run (turn E)) as (es & Steps & Free).
+  replace (NativeCxxOrderBridge.turning E (turn E)) with E in Steps by (destruct E; reflexivity).
+  exists (es ++ fs),f,r. split.
+  - clear - Steps Go. induction Steps; [exact Go|econstructor; eauto].
+  - split;[|split;[lia|exact Good]]. split;[exact (paid_tail rv E r es fs Cost)|].
+    refine (paid_prefix _ _ _ _ _ Steps Free _ Bills).
+    intros t ds rest Eq. subst fs. inversion Go as [|? ? ? ? ? _ Step _];subst.
+    specialize (Step 0). cbn [step NativeUnrMachine.perform memory] in Step.
+    rewrite Field in Step. discriminate.
 Qed.
 
 Ltac guard_open :=
-  lazymatch goal with |- diagnosis ?P ?E ?M ?K ?ret ?cmd ?n =>
-    let hd := eval hnf in cmd in change (diagnosis P E M K ret hd n)
+  lazymatch goal with |- ?R ?P ?E ?M ?K ?ret ?cmd ?n =>
+    let hd := eval hnf in cmd in change (R P E M K ret hd n)
   end.
 Ltac guard_pair :=
-  guard_open; apply guard_order; let digit := fresh "digit" in intro digit;cbv beta;
-  lazymatch goal with |- diagnosis ?P _ _ _ _ (in_any_order ?j ?us ?fn ?k) _ =>
+  guard_open;
+  lazymatch goal with
+  | |- diagnosis_by true _ _ _ _ _ _ _ => apply guard_order_by
+  | _ => apply guard_order
+  end;
+  let digit := fresh "digit" in intro digit;cbv beta;
+  lazymatch goal with |- ?R ?P _ _ _ _ (in_any_order ?j ?us ?fn ?k) _ =>
     let head := eval hnf in us in
     let args := lazymatch head with ?x :: ?tail =>
        let rest := eval hnf in tail in
@@ -173,28 +297,46 @@ Ltac guard_step tac :=
   lazymatch goal with |- diagnosis ?P _ _ _ _ _ ?n =>
     refine (guard_before _ _ _ _ _ _ _ n [] _ (le_n _) _);[tac; apply resting|guard_open]
   end.
-Ltac guard_remember := guard_step ltac:(apply pass_remember).
-Ltac guard_unchanged := guard_step ltac:(apply pass_unchanged;[reflexivity|]).
-Ltac guard_acquisition := apply guard_acquire;guard_open.
+Ltac guard_remember :=
+  lazymatch goal with
+  | |- diagnosis_by true _ _ _ _ _ _ _ => apply diagnostic_remember;guard_open
+  | _ => guard_step ltac:(apply pass_remember)
+  end.
+Ltac guard_unchanged :=
+  lazymatch goal with
+  | |- diagnosis_by true _ _ _ _ _ _ _ => apply diagnostic_unchanged;guard_open
+  | _ => guard_step ltac:(apply pass_unchanged;[reflexivity|])
+  end.
+Ltac guard_acquisition :=
+  lazymatch goal with
+  | |- diagnosis_by true _ _ _ _ _ _ _ => apply guard_acquire_by
+  | _ => apply guard_acquire
+  end; guard_open.
 
 Definition system_error_reply (v : rv) :=
   exists err, v = RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false err) /\ core_error err.
 Definition guard_failure := diagnosis system_error_reply.
+Definition indexed_failure := diagnosis_by true system_error_reply.
 
 Lemma guard_report : forall E M K ret fail n msg,
   let err := NativeKernelSubtractDiagnostic.malformed msg in
   let v := RVal (VExp (RClass C_ArithmeticSystem) (RClass C_CoreError) false err) in
   fail (malformed_reply msg) = ret (CReturn v) ->
-  guard_failure E M K ret (Invoke 426 [RVal (VStr msg)] fail) n.
+  indexed_failure E M K ret (Invoke 426 [RVal (VStr msg)] fail) n.
 Proof.
-  intros * Reply. eapply guard_before;[apply report_reply|apply Nat.le_succ_diag_r|].
-  rewrite Reply. exists [],(S n),(Normal v).
-  split;[constructor|]. split;[intros e Bad;discriminate Bad|]. split;[lia|].
-  exists err. split;[reflexivity|]. exists 6%Z,msg. split;[lia|reflexivity].
+  intros * Reply.
+  destruct (report_reply E msg M n K fail (turn E)) as (es & Steps & Free).
+  replace (NativeCxxOrderBridge.turning E (turn E)) with E in Steps by (destruct E; reflexivity).
+  rewrite Reply in Steps. exists es,(S n),(Normal v).
+  split;[exact Steps|]. split.
+  - split;[intros e Bad;discriminate Bad|]. intros pre d ds rest Eq.
+    unfold requests in Free. rewrite Eq,flat_map_app in Free.
+    apply app_eq_nil in Free as [_ Bad]. discriminate.
+  - split;[lia|]. exists err. split;[reflexivity|]. exists 6%Z,msg. split;[lia|reflexivity].
 Qed.
 
 Local Ltac guard_send :=
-  lazymatch goal with |- diagnosis system_error_reply _ _ _ _ (Invoke ?id _ _) _ =>
+  lazymatch goal with |- diagnosis_by true system_error_reply _ _ _ _ (Invoke ?id _ _) _ =>
     change id with 426%positive; apply guard_report;reflexivity
   end.
 
@@ -205,19 +347,20 @@ Lemma size_branches : forall E pc goal pl M n d limits k K sp offset len,
   (len <= max_arithmetic_facts limits ->
    passage E [] (Running (system_main pc goal pl n k) K (State M d))
      (Running (depth_main pc goal pl n k) K (State M (S d)))) /\
-  (max_arithmetic_facts limits < len -> guard_failure E M K k (system_main pc goal pl n k) d).
+  (max_arithmetic_facts limits < len -> indexed_failure E M K k (system_main pc goal pl n k) d).
 Proof.
   intros * Span Limits Size Fits.
   set (limit := NativeCxxValue.member pl F_max_arithmetic_facts).
   assert (Field : fetch M limit = Some (V_index (max_arithmetic_facts limits))).
   { eapply NativeCxxLogic.fetch_member;[exact Limits|reflexivity]. }
   cut (exists c, passage E [] (Running (system_main pc goal pl n k) K (State M d))
-    (Running c K (State M (S d))) /\
-    (len <= max_arithmetic_facts limits -> c = depth_main pc goal pl n k) /\
-    (max_arithmetic_facts limits < len -> guard_failure E M K k c (S d))).
+    (Running (Load limit c) K (State M (S d))) /\
+    (len <= max_arithmetic_facts limits -> c (V_index (max_arithmetic_facts limits)) = depth_main pc goal pl n k) /\
+    (max_arithmetic_facts limits < len -> indexed_failure E M K k (c (V_index (max_arithmetic_facts limits))) (S d))).
   { intros (c & Go & Yes & No). split.
-    - intro Small. now rewrite <- (Yes Small).
-    - intro Large. exact (guard_before _ _ _ _ _ _ _ _ _ Go (Nat.le_succ_diag_r _) (No Large)). }
+    - intro Small. rewrite <- (Yes Small). refine (passage_join E [] _ _ [] _ Go _).
+      eapply pass_load;[exact Field|reflexivity|reflexivity|apply resting].
+    - intro Large. exact (diagnostic_before_index _ _ _ _ _ _ _ _ _ _ Go (Nat.le_succ_diag_r _) Field (No Large)). }
   eexists. split.
   {
     expose_source. apply pass_order. intro digit. cbv beta.
@@ -231,21 +374,21 @@ Proof.
         eapply pass_load;[exact Span|reflexivity|reflexivity|expose_source].
         apply pass_unchanged;[reflexivity|apply resting].
       + expose_source. apply resting.
-    - expose_source.
-      eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
-      destruct Fits as (_ & _ & _ & _ & Fit & _).
-      assert (L : fits_size (max_arithmetic_facts limits)) by (unfold fits_size;unfold fits_index in Fit;lia).
-      change (Z.max 64 32) with 64%Z.
-      rewrite (size_converted _ Size),(size_converted _ L).
-      apply resting. }
+    - expose_source. apply resting. }
+  lazymatch goal with |- (_ -> ?cmd = _) /\ _ =>
+    let hd := eval hnf in cmd in change cmd with hd end.
+  destruct Fits as (_ & _ & _ & _ & Fit & _).
+  assert (L : fits_size (max_arithmetic_facts limits)) by (unfold fits_size;unfold fits_index in Fit;lia).
+  change (Z.max 64 32) with 64%Z.
+  rewrite (size_converted _ Size),(size_converted _ L).
   split.
   - intro Small. rewrite (proj2 (Z.ltb_ge _ _) (proj1 (Nat2Z.inj_le _ _) Small)). reflexivity.
   - intro Large. rewrite (proj2 (Z.ltb_lt _ _) (proj1 (Nat2Z.inj_lt _ _) Large)).
-    unfold guard_failure. guard_pair.
+    unfold indexed_failure. guard_pair.
     all: guard_remember.
     2: guard_acquisition;guard_unchanged;guard_remember.
     all: guard_pair;guard_remember.
-    Local Ltac load_limit Arg := guard_step ltac:(eapply pass_load;[exact Arg|reflexivity|reflexivity|]).
+    Local Ltac load_limit Arg := eapply diagnostic_index;[exact Arg|guard_open].
     all: try load_limit Field.
     all: guard_acquisition;guard_unchanged;guard_remember.
     all: try load_limit Field.
@@ -263,19 +406,20 @@ Lemma depth_branches : forall E pc goal pl M n d limits k K,
    passage E [] (Running (depth_main pc goal pl n k) K (State M d))
      (Running (guard_next pc goal pl n k) K (State M (S d)))) /\
   ((Z.of_nat (max_term_depth limits) = 4294967295)%Z ->
-   guard_failure E M K k (depth_main pc goal pl n k) d).
+   indexed_failure E M K k (depth_main pc goal pl n k) d).
 Proof.
   intros * Limits Fits.
   set (limit := NativeCxxValue.member pl F_max_term_depth).
   assert (Field : fetch M limit = Some (V_index (max_term_depth limits))).
   { eapply NativeCxxLogic.fetch_member;[exact Limits|reflexivity]. }
   cut (exists c, passage E [] (Running (depth_main pc goal pl n k) K (State M d))
-    (Running c K (State M (S d))) /\
-    ((Z.of_nat (max_term_depth limits) <> 4294967295)%Z -> c = guard_next pc goal pl n k) /\
-    ((Z.of_nat (max_term_depth limits) = 4294967295)%Z -> guard_failure E M K k c (S d))).
+    (Running (Load limit c) K (State M (S d))) /\
+    ((Z.of_nat (max_term_depth limits) <> 4294967295)%Z -> c (V_index (max_term_depth limits)) = guard_next pc goal pl n k) /\
+    ((Z.of_nat (max_term_depth limits) = 4294967295)%Z -> indexed_failure E M K k (c (V_index (max_term_depth limits))) (S d))).
   { intros (c & Go & Yes & No). split.
-    - intro OK. now rewrite <- (Yes OK).
-    - intro Max. exact (guard_before _ _ _ _ _ _ _ _ _ Go (Nat.le_succ_diag_r _) (No Max)). }
+    - intro OK. rewrite <- (Yes OK). refine (passage_join E [] _ _ [] _ Go _).
+      eapply pass_load;[exact Field|reflexivity|reflexivity|apply resting].
+    - intro Max. exact (diagnostic_before_index _ _ _ _ _ _ _ _ _ _ Go (Nat.le_succ_diag_r _) Field (No Max)). }
   eexists. split.
   {
     expose_source. apply pass_order. intro digit. cbv beta.
@@ -283,18 +427,64 @@ Proof.
     - constructor;[intro cb|constructor;[intro cb|constructor]].
       + expose_source. apply resting.
       + expose_source. apply pass_remember. expose_source. apply pass_unchanged;[reflexivity|apply resting].
-    - expose_source.
-      eapply pass_load;[exact Field|reflexivity|reflexivity|expose_source].
-      destruct Fits as (_ & Fit & _).
-      change (Z.max 32 32) with 32%Z.
-      rewrite (NativeCxxInteger.convert_in_kind (KU 32) 4294967295 eq_refl).
-      assert (Good : NativeCxxInteger.in_kind (KU 32) (Z.of_nat (max_term_depth limits)) = true).
-      { unfold NativeCxxInteger.in_kind. unfold fits_index in Fit.
-        apply andb_true_iff. split; [apply Z.leb_le|apply Z.ltb_lt]; lia. }
-      rewrite (NativeCxxInteger.convert_in_kind _ _ Good). apply resting. }
+    - expose_source. apply resting. }
+  lazymatch goal with |- (_ -> ?cmd = _) /\ _ =>
+    let hd := eval hnf in cmd in change cmd with hd end.
+  destruct Fits as (_ & Fit & _).
+  change (Z.max 32 32) with 32%Z.
+  rewrite (NativeCxxInteger.convert_in_kind (KU 32) 4294967295 eq_refl).
+  assert (Good : NativeCxxInteger.in_kind (KU 32) (Z.of_nat (max_term_depth limits)) = true).
+  { unfold NativeCxxInteger.in_kind. unfold fits_index in Fit.
+    apply andb_true_iff. split; [apply Z.leb_le|apply Z.ltb_lt]; lia. }
+  rewrite (NativeCxxInteger.convert_in_kind _ _ Good).
   split.
   - intro OK. rewrite (proj2 (Z.eqb_neq _ _) OK). reflexivity.
-  - intro Max. rewrite (proj2 (Z.eqb_eq _ _) Max). unfold guard_failure. guard_open. guard_acquisition. guard_send.
+  - intro Max. rewrite (proj2 (Z.eqb_eq _ _) Max). unfold indexed_failure. guard_open. guard_acquisition. guard_send.
+Qed.
+
+Lemma diagnostic_return_by : forall (track : bool) i sigma own h c K M n N F ret P cmd d,
+  let start := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  client_at i first start ->
+  passage (actual i) [] (snd start) (Running cmd F (State N d)) ->
+  diagnosis_by track P (actual i) N F ret cmd d ->
+  (track = true -> exists k, cmd = Choose k) ->
+  exists full held f result,
+    let target := (sigma,ends (fun v => ret (CReturn v)) F (State N f) result) in
+    let final := response_point (actual i) sigma own held (fun v => ret (CReturn v)) F result 0 in
+    (let move := walk NativeUnrBufferEndpoint.point event non_table_step first full final in
+     if track then move /\ indexed_payments (actual i) (snd start) full else move) /\
+    through_call i start (table_reply i (actual_plan i)) full target /\ client_at i final target /\
+    charged (actual i) result (requests full) /\ d <= f /\
+    match result with Normal v => P v | Thrown e => NativeCxxLogic.only_allocation e end.
+Proof.
+  intros * Client Run (fs & f & result & Later & Cost & Last & Good) Entry.
+  assert (Charge : charged (actual i) result (requests fs)) by (destruct track;[exact (proj1 Cost)|exact Cost]).
+  destruct (Run (actual_plan i)) as (es & Steps & Free).
+  assert (Same : NativeCxxOrderBridge.turning (actual i) (actual_plan i) = actual i)
+    by (generalize (actual i);intros [];reflexivity).
+  rewrite Same in Steps.
+  set (k := fun v => ret (CReturn v)).
+  set (z := ends k F (State N f) result).
+  assert (Trace : client_trace (actual i) (snd start) (es ++ fs) z).
+  { clear - Steps Later. induction Steps; [exact Later|econstructor; eauto]. }
+  assert (Alive : live_client z) by (unfold z;destruct result;exact I).
+  destruct (NativeUnrTablePathSingleton.trace_client i sigma own h _ _ _ Trace Alive Client)
+    as (held & Walk & Hidden & Visible).
+  rewrite <- Same in Trace.
+  exists (es ++ fs),held,f,result. split.
+  - assert (Path : walk NativeUnrBufferEndpoint.point event non_table_step first (es ++ fs)
+      (response_point (actual i) sigma own held (fun v => ret (CReturn v)) F result 0))
+      by (unfold z in Walk;destruct result;exact Walk).
+    destruct track;[split;[exact Path|]|exact Path].
+    refine (paid_prefix _ _ _ _ _ Steps Free _ (proj2 Cost)).
+    destruct (Entry eq_refl) as (branch & ->). intros a ds rest Eq. subst fs.
+    inversion Later as [|? ? ? ? ? _ Step _];subst. specialize (Step 0). discriminate.
+  - split.
+    + apply keep_course;[exact (trace_course _ _ _ _ _ Trace sigma)|].
+      destruct result;intros [Lost|Lost];discriminate Lost.
+    + split;[unfold z in Visible;destruct result;exact Visible|].
+      split;[apply paid_tail;exact Charge|exact (conj Last Good)].
 Qed.
 
 Lemma diagnostic_return : forall i sigma own h c K M n N F ret P cmd d,
@@ -311,26 +501,31 @@ Lemma diagnostic_return : forall i sigma own h c K M n N F ret P cmd d,
     charged (actual i) result (requests full) /\ d <= f /\
     match result with Normal v => P v | Thrown e => NativeCxxLogic.only_allocation e end.
 Proof.
-  intros * Client Run (fs & f & result & Later & Charge & Last & Good).
-  destruct (Run (actual_plan i)) as (es & Steps & _).
-  assert (Same : NativeCxxOrderBridge.turning (actual i) (actual_plan i) = actual i)
-    by (generalize (actual i);intros [];reflexivity).
-  rewrite Same in Steps.
-  set (k := fun v => ret (CReturn v)).
-  set (z := ends k F (State N f) result).
-  assert (Trace : client_trace (actual i) (snd start) (es ++ fs) z).
-  { clear Run. induction Steps; [exact Later|econstructor; eauto]. }
-  assert (Alive : live_client z) by (unfold z;destruct result;exact I).
-  destruct (NativeUnrTablePathSingleton.trace_client i sigma own h _ _ _ Trace Alive Client)
-    as (held & Walk & Hidden & Visible).
-  rewrite <- Same in Trace.
-  exists (es ++ fs),held,f,result. split.
-  - unfold z in Walk. destruct result;exact Walk.
-  - split.
-    + apply keep_course;[exact (trace_course _ _ _ _ _ Trace sigma)|].
-      destruct result;intros [Lost|Lost];discriminate Lost.
-    + split;[unfold z in Visible;destruct result;exact Visible|].
-      split;[apply paid_tail;exact Charge|exact (conj Last Good)].
+  intros * Client Run Body.
+  exact (diagnostic_return_by false i sigma own h c K M n N F ret P cmd d Client Run Body
+    ltac:(discriminate)).
+Qed.
+
+Lemma guard_client_exit_by : forall (track : bool) i sigma own h c K M n N F ret ds limits G Fs P cmd d,
+  let start := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  client_at i first start ->
+  passage (actual i) [] (snd start) (Running cmd F (State N d)) ->
+  n < d -> diagnosis_by track system_error_reply (actual i) N F ret cmd d ->
+  (track = true -> exists k, cmd = Choose k) ->
+  before_builder_by (fun x es y =>
+    let path := walk NativeUnrBufferEndpoint.point event non_table_step x es y in
+    if track then path /\ indexed_payments (actual i) (snd start) es else path)
+    NativeKernelLinearSystemMain.emitted_system first i start first own ret F N n ds limits G Fs P.
+Proof.
+  intros * Client Run Early Failed Entry.
+  destruct (diagnostic_return_by track i sigma own h c K M n N F ret system_error_reply cmd d Client Run Failed Entry)
+    as (full & held & f & result & Path & Text & At & Charge & Last & Good).
+  exists (actual_plan i),full,sigma,held,f,result.
+  split.
+  { apply followed_copy. exists full. split;[apply physical_client;destruct track;[exact (proj1 Path)|exact Path]|reflexivity]. }
+  split;[exact Text|]. split;[exact At|].
+  split;[exact Charge|]. split;[lia|]. split;[destruct result;[right|];exact Good|now exists full].
 Qed.
 
 Lemma guard_client_exit : forall i sigma own h c K M n N F ret ds limits G Fs P cmd d,
@@ -342,12 +537,8 @@ Lemma guard_client_exit : forall i sigma own h c K M n N F ret ds limits G Fs P 
   emitted_before first i start first own ret F N n ds limits G Fs P.
 Proof.
   intros * Client Run Early Failed.
-  destruct (diagnostic_return i sigma own h c K M n N F ret system_error_reply cmd d Client Run Failed)
-    as (full & held & f & result & Path & Text & At & Charge & Last & Good).
-  exists (actual_plan i),full,sigma,held,f,result.
-  split;[apply followed_copy; exists full; exact (conj (physical_client _ _ _ Path) eq_refl)|].
-  split;[exact Text|]. split;[exact At|].
-  split;[exact Charge|]. split;[lia|]. split;[destruct result;[right|];exact Good|now exists full].
+  exact (guard_client_exit_by false i sigma own h c K M n N F ret ds limits G Fs P cmd d
+    Client Run Early Failed ltac:(discriminate)).
 Qed.
 
 Lemma guard_exit : forall i sigma own h c K M n N F ret ds limits G Fs P cmd d,
@@ -406,12 +597,10 @@ Definition system_declaration_by (track : option test_site_type) i first owner c
 
 Definition system_declaration := system_declaration_by None.
 
-Definition diagnostic_path (track : bool) site i N limits len first es last :=
+Definition diagnostic_path (track : bool) site i N source first es last :=
   let path := walk NativeUnrBufferEndpoint.point event non_table_step first es last in
   if track then path /\
-    (max_arithmetic_facts limits < len \/
-     (len <= max_arithmetic_facts limits /\ Z.of_nat (max_term_depth limits) = 4294967295%Z) \/
-     failed_charges site i N first es)
+    (indexed_payments (actual i) source es \/ failed_charges site i N first es)
   else path.
 
 Lemma retain_diagnostic : forall (start finish : NativeUnrBufferEndpoint.point -> list event ->
@@ -450,7 +639,7 @@ Lemma checked_system_body_by : forall (track : bool) i init old sigma own h k K 
     copy_walk (actual i) first es final /\ through_call i start (table_reply i policy) es target /\
     client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
     emitted_result ds limits G Fs P result /\
-    ((exists fs, diagnostic_path track (trial_for pc pl locals goal sp) i N limits (List.length Fs)
+    ((exists fs, diagnostic_path track (trial_for pc pl locals goal sp) i N (snd start)
       first fs final) \/
       system_declaration_by (if track then Some (trial_for pc pl locals goal sp) else None)
         i first own k K M n rows locals).
@@ -476,7 +665,7 @@ Proof.
     exact (conj Len (conj (Kept _ _ Back) (conj Size Types))). }
   assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
   { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
-  set (report := diagnostic_path track (trial_for pc pl locals goal sp) i N limits (List.length Fs)).
+  set (report := diagnostic_path track (trial_for pc pl locals goal sp) i N (snd start)).
   assert (ExitBody : before_builder_by report NativeKernelLinearSystemMain.emitted_system
     first i start first own ret F N n ds limits G Fs P \/
     (emitted_exit i start first own ret F N n ds limits G Fs P /\ system_declaration_by (if track then Some (trial_for pc pl locals goal sp) else None)
@@ -486,18 +675,18 @@ Proof.
     destruct (le_lt_dec (List.length Fs) (max_arithmetic_facts limits)) as [Small|Large].
     2: { left. refine (retain_diagnostic _ report NativeKernelLinearSystemMain.emitted_system
         first i start own ret F N n ds limits G Fs P _
-           (guard_client_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Entry ltac:(lia) (No Large))).
-         intros path last Walk. unfold report,diagnostic_path. destruct track;
-           [exact (conj Walk (or_introl Large))|exact Walk]. }
+           (guard_client_exit_by true i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Entry ltac:(lia) (No Large) ltac:(intros; eexists;reflexivity))).
+         intros path last [Walk Cost]. unfold report,diagnostic_path. destruct track;
+           [exact (conj Walk (or_introl Cost))|exact Walk]. }
     pose proof (passage_join _ [] _ _ [] _ Entry (Yes Small)) as Sized.
     destruct (depth_branches (actual i) pc goal pl N n (S (S (S n))) limits ret F
       (Kept _ _ Limits) Fits) as [Succ Fail].
     destruct (Z.eq_dec (Z.of_nat (max_term_depth limits)) 4294967295) as [Max|Depth].
     { left. refine (retain_diagnostic _ report NativeKernelLinearSystemMain.emitted_system
         first i start own ret F N n ds limits G Fs P _
-        (guard_client_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Sized ltac:(lia) (Fail Max))).
-      intros path last Walk. unfold report,diagnostic_path. destruct track;
-        [exact (conj Walk (or_intror (or_introl (conj Small Max))))|exact Walk]. }
+        (guard_client_exit_by true i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Sized ltac:(lia) (Fail Max) ltac:(intros;eexists;reflexivity))).
+      intros path last [Walk Cost]. unfold report,diagnostic_path. destruct track;
+        [exact (conj Walk (or_introl Cost))|exact Walk]. }
     set (cmd := guard_next pc goal pl n ret).
     set (d0 := S (S (S (S n)))).
     assert (Go : passage (actual i) [] (snd start) (Running cmd F (State N d0))).
@@ -521,7 +710,7 @@ Proof.
     { left. refine (retain_diagnostic _ report NativeKernelLinearSystemMain.emitted_system
         first i start own ret F N n ds limits G Fs P _ Bad).
       intros path last [Walk Failed]. unfold report,diagnostic_path. destruct track;
-        [exact (conj Walk (or_intror (or_intror Failed)))|exact Walk]. }
+        [exact (conj Walk (or_intror Failed))|exact Walk]. }
     right. split.
     - exact (accepted_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
         ds limits G Fs P sp before rest v t Ready Ow Fit Past AtContext Loc AtLimits Rows Orig Window

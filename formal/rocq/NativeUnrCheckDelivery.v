@@ -606,23 +606,11 @@ Proof.
       (Invoke i0 args k0) M tau1 owner saved p resume F g y0 suffix0 out Get Hit Ask End Resume).
 Qed.
 
-Definition paid_guard i z owner k K M n j args :=
-  exists p rho out handler ret rows locals d result tick ds rest,
-    let F := system_stack handler n k K in
-    let N := system_cells M n rows locals in
-    let last := ends (fun x => ret (CReturn x)) F (State N d) result in
-    let final := ((actual i,(rho,NativeUnrTableClientPath.replay owner out last)) : B.point) in
-    at_client z p /\ system_reply ret /\ n < d /\
-    (exists pc goal pl, j = system_variant /\
-      args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]) /\
-    host_walk p (Action Access :: RequestAt tick 0 ds :: rest) final /\ client_at i final (rho,last) /\
-    G.guard_payment i owner k K M n j args p.
-
 Lemma guard_request : forall i tau own h q f K v l x ds resume z owner k F M n j args,
   let current := at_host i tau own h (Load q f) K in
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
   f v = Acquire ds resume -> at_client z current -> G.guard_tail i z owner k F M n j args ->
-  paid_guard i z owner k F M n j args.
+  False.
 Proof.
   intros * Get Hit Ask [s End]
     (p & after & rho & out & handler & ret & rows & locals & d & [s0 Here] & More & Reply & Later & Args & Tail).
@@ -630,9 +618,7 @@ Proof.
   destruct Tail as [(result & Walk & Seen & Payment)|(pc & pl & ps & goal & facts & Walk & Seen & No)].
   - destruct (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Walk More
       ltac:(destruct result as [r|e];[cbn [ends];rewrite Reply|];exact I))
-      as (rest & ->).
-    exists current,rho,out,handler,ret,rows,locals,d,result,(next (client h)),ds,rest.
-    split;[now exists s|]. exact (conj Reply (conj Later (conj Args (conj Walk (conj Seen (Payment _ _ _ eq_refl)))))).
+      as (rest & Eq). exact (Payment _ _ _ Eq).
   - assert (Open : after_charge (at_host i rho owner out (launch_builder pc pl ps goal facts ret)
         (system_stack handler n k F))).
     { destruct (NativeUnrTableBuilder.builder_invoke pc pl ps goal facts arithmetic_kind None
@@ -821,8 +807,7 @@ Definition classified_at_load i init es z prefix x post sigma held mem j args k 
   let first := at_host i sigma held mem (Invoke j args k) K in
   let M := memory (src held mem) in let n := next (src held mem) in
   classified i init es z prefix x post sigma held mem j args k K /\
-  ((before_dispatch x post /\ paid_guard i z held k K M n j args) \/
-    builder_born i first x post z held k K M n j args).
+  builder_born i first x post z held k K M n j args.
 
 Lemma classify_charge : forall i init es z prefix x post sigma held mem j args k K
   tau own h q f J v l term ds resume,
@@ -833,10 +818,9 @@ Lemma classify_charge : forall i init es z prefix x post sigma held mem j args k
 Proof.
   intros * Get Hit Ask End Covered. split;[exact Covered|].
   destruct Covered as [[Quiet [Guard [Early|Decl]]]|[_ [_ Decl]]].
-  - left. split;[exact Quiet|].
-    exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
-  - right. exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
-  - right. exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
+  - exfalso. exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
+  - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
+  - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
 Qed.
 
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame

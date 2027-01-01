@@ -471,16 +471,30 @@ Definition guard_copy i first start k K n es (z : Route.point) :=
 
 (* When the actual read precedes the declaration or the diagnostic
    return, retain the exact remaining client interval to that point. *)
-Definition guard_payment i owner k K M n j args p :=
-  exists prefix sigma h pc pl goal sp off len q f count limits,
-    let start := at_host i sigma owner h (Invoke j args k) K in
-    src owner h = State M n /\ host_walk start prefix p /\
-    check_kept i (Running (Invoke j args k) K (State M n)) /\
-    j = system_variant /\
-    args = [RLoc pc; RVal (VSpan sp off len); RLoc goal; RLoc pl; RVal (VSpan q f count)] /\
-    limits_at M (RLoc pl) limits /\
-    (max_arithmetic_facts limits < len \/
-     (len <= max_arithmetic_facts limits /\ Z.of_nat (max_term_depth limits) = 4294967295%Z)).
+From CppL Require NativeUnrTablePathSingleton.
+
+Lemma indexed_load : forall i sigma held mem start K s route prefix d ds rest,
+  let first := at_host i sigma held mem start K in
+  Client.client_at i first (sigma,Running start K s) ->
+  indexed_payments (actual i) (Running start K s) route ->
+  route = prefix ++ Action Access :: RequestAt d 0 ds :: rest ->
+  forall tau own h q f J value l term,
+  host_walk first prefix (at_host i tau own h (Load q f) J) ->
+  fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,term) -> False.
+Proof.
+  intros * At Costs Eq * Walk Read Hit.
+  destruct (Costs _ _ _ _ Eq) as (mid & Prefix & [Live Fields]).
+  destruct (NativeUnrTablePathSingleton.trace_client _ _ _ _ _ _ _ Prefix Live At)
+    as (out & Move & _ & Image).
+  pose proof (after_client _ _ _ Move [] _ ltac:(rewrite app_nil_r;exact Walk)) as End.
+  assert (Same : physical i sigma held out mid = at_host i tau own h (Load q f) J)
+    by (inversion End;reflexivity).
+  change (Client.client_at i (physical i sigma held out mid) (sigma,mid)) in Image.
+  rewrite Same in Image. destruct Image as ([_ Base] & _). cbn [snd] in Base.
+  assert (Which : mid = Running (Load q f) J (src own h)) by (inversion Base;reflexivity).
+  destruct (Fields q f J (src own h) value Which Read) as (n & ->). discriminate Hit.
+Qed.
 
 Definition guard_charge (after : list event) :=
   forall d ds rest, after <> Action Access :: RequestAt d 0 ds :: rest.
@@ -495,8 +509,7 @@ Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner 
     ((exists result, let last := ends (fun x => ret (CReturn x)) F (State N d) result in
       host_walk p after (physical i rho owner out last) /\
       Client.client_at i (physical i rho owner out last) (rho,last) /\
-      forall tick ds rest, after = Action Access :: RequestAt tick 0 ds :: rest ->
-        guard_payment i owner k K M n j args p) \/
+      guard_charge after) \/
      (exists pc pl ps goal facts, let cmd := launch_builder pc pl ps goal facts ret in
       let last := at_host i rho owner out cmd F in
       host_walk p after last /\ Client.client_at i last (rho,Running cmd F (State N d)) /\
@@ -814,16 +827,15 @@ Proof.
          destruct End as [site Point]. rewrite Point in Point0.
          assert (Same : p = at_host i tau0 own0 h0 (Load q0 f0) J0) by congruence.
          rewrite <- Same in Before.
-         exists es,sigma,mem,pc,pl,goal,sp,(List.length before),(List.length Fs),q,f,(List.length G),limits.
-         split;[reflexivity|]. split;[exact Before|]. split;[exact Safe|].
-         split;[reflexivity|]. split;[reflexivity|]. split;[exact Limits|].
-         destruct Costs as [Large|[Deep|Charged]];[now left|now right|].
+         destruct Costs as [Index|Charged].
+         { exact (indexed_load _ _ _ _ _ _ _ _ es tick needs rest' Seen Index
+             ltac:(now rewrite Cut,Eq) tau own h place g J value l term Before Read Hit). }
          destruct (Charged (es ++ [Action Access]) tick needs rest'
            ltac:(rewrite Cut,Eq,<- app_assoc;reflexivity)) as [Helper|Copy].
-         2: { exact (False_rect _ (rejection_load _ _ _ _ _ _ Copy tau own h place g J value l term Before Read Hit)). }
-         exact (False_rect _ (admission_load i held k K M n sigma mem pc pl goal sp
+         2: { exact (rejection_load _ _ _ _ _ _ Copy tau own h place g J value l term Before Read Hit). }
+         exact (admission_load i held k K M n sigma mem pc pl goal sp
            (List.length before) (List.length Fs) q f (List.length G) Ow Fit Safe es tick needs
-           Helper tau own h place g J value l term Before Read Hit)). }
+           Helper tau own h place g J value l term Before Read Hit). }
     right. assert (Request : reading i z) by (exists tau,own,h,place,g,J;exact End).
     destruct (guard_exit_before_load i z k K M n rows locals d handler ret result Request Reply Catch
       ltac:(intros e ->;exact Good) mid tail rho held out After AtEntry At)
