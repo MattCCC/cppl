@@ -1,5 +1,6 @@
 #include "refuter.hpp"
 
+#include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
 #include "cppl/kernel/proof.hpp"
@@ -10,6 +11,7 @@
 #include "evidence_size.hpp"
 
 #include <algorithm>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -32,6 +34,8 @@ namespace k = kernel;
 constexpr std::size_t kMaxPropositions = std::size_t{1} << 14U;
 constexpr std::size_t kMaxAnswers = std::size_t{1} << 15U;
 constexpr std::size_t kMaxNumberedNodes = std::size_t{1} << 22U;
+// The normal forms kept; past it, all are forgotten.
+constexpr std::size_t kMaxNormals = std::size_t{1} << 12U;
 // The valuations kept for one scope, the latest ones.
 constexpr std::size_t kMaxValuations = 16;
 // Every scope starts with 0 and 1 for each of this many integers, outermost
@@ -365,6 +369,20 @@ std::optional<bool> Refuter::truth(Valuation& valuation, const k::Proposition& p
         }
     }
     return known;
+}
+
+bool Refuter::TermOrder::operator()(const k::Term& lhs, const k::Term& rhs) const {
+    return std::is_lt(k::compare(lhs, rhs));
+}
+
+std::expected<k::Term, k::CoreError> Refuter::normal(const k::Term& term) {
+    if (const auto known = normals_.find(term); known != normals_.end()) {
+        return known->second;
+    }
+    if (normals_.size() >= kMaxNormals) {
+        normals_.clear();
+    }
+    return normals_.emplace(term, k::normalize(context_, term, k::CoreLimits{})).first->second;
 }
 
 void Refuter::charge(std::size_t nodes) {

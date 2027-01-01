@@ -103,13 +103,13 @@ void collect(const k::Term& term, std::vector<Product>& found) {
     }
 }
 
-void collect(const k::Context& context, const k::Proposition& proposition, std::vector<Product>& found) {
+void collect(Refuter& refuter, const k::Proposition& proposition, std::vector<Product>& found) {
     const auto* equality = std::get_if<k::Eq>(&proposition.node);
     if (equality == nullptr || !equality->type.is_integer()) {
         return;
     }
     for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
-        if (const auto normal = k::normalize(context, *side, k::CoreLimits{})) {
+        if (const auto normal = refuter.normal(*side)) {
             collect(*normal, found);
         }
     }
@@ -884,9 +884,9 @@ std::optional<kernel::ProofTerm> nonlinear_evidence(Refuter& refuter, std::span<
         return bits;
     }
     std::vector<Product> products;
-    collect(refuter.context(), goal, products);
+    collect(refuter, goal, products);
     for (const auto& fact : facts) {
-        collect(refuter.context(), fact.proposition, products);
+        collect(refuter, fact.proposition, products);
     }
     // A signed product's definedness, `mul_fits(p, q) == 1` with neither
     // operand a constant, which linear arithmetic already decides.

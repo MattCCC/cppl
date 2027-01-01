@@ -41,6 +41,11 @@ class Refuter {
         return context_;
     }
 
+    // The normal form of `term` under the default limits, or why it has none.
+    // The strategies ask for the same terms over and over, and the context
+    // does not change while one goal is searched, so each is normalized once.
+    [[nodiscard]] std::expected<kernel::Term, kernel::CoreError> normal(const kernel::Term& term);
+
     // A certificate that `facts` and the negation of `goal`, stated under
     // `binders`, have no integer solution, or nothing.
     [[nodiscard]] std::optional<kernel::ArithmeticCertificate> refute(std::span<const kernel::Type> binders,
@@ -169,6 +174,11 @@ class Refuter {
     std::map<std::vector<std::size_t>, Step> steps_;
     std::optional<Stated> stated_;
     kernel::ArithmeticPrefix prefix_;
+    struct TermOrder {
+        bool operator()(const kernel::Term& lhs, const kernel::Term& rhs) const;
+    };
+    // The normal forms given, by their term.
+    std::map<kernel::Term, std::expected<kernel::Term, kernel::CoreError>, TermOrder> normals_;
     std::size_t searched_nodes_ = 0;
     std::size_t stated_nodes_ = 0;
     std::size_t refutations_left_;

@@ -150,13 +150,24 @@ std::optional<k::Term> normal(const k::Context& context, const k::Term& term) {
     return std::move(*normalized);
 }
 
-void collect(const k::Context& context, const k::Proposition& proposition, std::vector<Quotient>& found, Uses& uses) {
+// The same, remembered by the search that asks.
+std::optional<k::Term> normal(Refuter& refuter, const k::Term& term) {
+    auto normalized = refuter.normal(term);
+    if (!normalized) {
+        return std::nullopt;
+    }
+    return std::move(*normalized);
+}
+
+// `source` is a context, or the refuter of a search.
+template <class Source>
+void collect(Source& source, const k::Proposition& proposition, std::vector<Quotient>& found, Uses& uses) {
     const auto* equality = std::get_if<k::Eq>(&proposition.node);
     if (equality == nullptr || !equality->type.is_integer()) {
         return;
     }
     for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
-        if (const auto normalized = normal(context, *side)) {
+        if (const auto normalized = normal(source, *side)) {
             collect(*normalized, found, uses);
         }
     }
@@ -164,14 +175,14 @@ void collect(const k::Context& context, const k::Proposition& proposition, std::
 
 // The operands of a goal `mul_fits(p, q) == 1` at a machine type,
 // neither a literal, in normal form.
-std::optional<std::pair<k::IntType, std::pair<k::Term, k::Term>>> product_goal(const k::Context& context,
+std::optional<std::pair<k::IntType, std::pair<k::Term, k::Term>>> product_goal(Refuter& refuter,
                                                                                const k::Proposition& goal) {
     const auto* equality = std::get_if<k::Eq>(&goal.node);
     if (equality == nullptr || !(equality->type == k::Type{k::kBoolean})) {
         return std::nullopt;
     }
-    const auto lhs = normal(context, equality->lhs);
-    const auto rhs = normal(context, equality->rhs);
+    const auto lhs = normal(refuter, equality->lhs);
+    const auto rhs = normal(refuter, equality->rhs);
     if (!lhs || !rhs) {
         return std::nullopt;
     }
@@ -390,7 +401,7 @@ class Search {
                 continue;
             }
             for (const k::Term* side : {&equality->lhs, &equality->rhs}) {
-                const auto normalized = normal(refuter_.context(), *side);
+                const auto normalized = normal(refuter_, *side);
                 if (!normalized) {
                     continue;
                 }
@@ -675,10 +686,10 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     goal_uses.collect_literals = true;
     Uses fact_uses;
     fact_uses.collect_products = true;
-    collect(refuter.context(), goal, quotients, goal_uses);
+    collect(refuter, goal, quotients, goal_uses);
     const auto goal_count = std::min(quotients.size(), kMaxQuotients);
     for (const k::ArithmeticFact& fact : facts) {
-        collect(refuter.context(), fact.proposition, quotients, fact_uses);
+        collect(refuter, fact.proposition, quotients, fact_uses);
     }
     if (quotients.empty() && goal_uses.selves.empty() && fact_uses.selves.empty()) {
         return std::nullopt;
@@ -697,7 +708,7 @@ std::optional<kernel::ProofTerm> quotient_evidence(Refuter& refuter, std::span<c
     for (const Quotient& quotient : quotients) {
         search.quotient_product(quotient);
     }
-    if (const auto product = product_goal(refuter.context(), goal)) {
+    if (const auto product = product_goal(refuter, goal)) {
         const auto& [type, operands] = *product;
         for (const Quotient& quotient : quotients) {
             if (!(quotient.type == type)) {
