@@ -71,4 +71,8 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveAlgorithms.visit
   NativeUnrPrimitiveAlgorithms.all_cases
   NativeUnrPrimitiveAlgorithms.algorithms
+  NativeUnrIntegratedExecution.paid_here
+  NativeUnrIntegratedExecution.fresh_block
+  NativeUnrIntegratedExecution.free_block
+  NativeUnrIntegratedExecution.allocation
   NativeUnrIntegratedExecution.execute.
