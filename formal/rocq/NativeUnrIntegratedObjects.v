@@ -11,7 +11,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
   NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
   NativeUnrIntegratedPublication.
-From CppL Require NativeUnrAcceptanceAssignment NativeUnrContextAssignment NativeUnrIntegratedLimits NativeUnrRevisionHistory.
+From CppL Require NativeUnrAcceptanceAssignment NativeUnrContextAssignment NativeUnrContextLifetime
+  NativeUnrIntegratedLimits NativeUnrRevisionHistory.
 From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
 From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrReturnCopies NativeUnrPublishedHeap
@@ -125,7 +126,8 @@ Definition return_at_exit prior i b es o t w :=
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
     (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev /\
-       NativeUnrContextAssignment.destinations d (snd loc) ds rev) /\
+       NativeUnrContextAssignment.destinations d (snd loc) ds rev /\
+       NativeUnrContextLifetime.temporary d (snd loc) ds rev) /\
     let q := NativeUnrTableLibrary.spot_place (NativeUnrDefinitionParameter.local_view (snd loc)) in
     NativeUnrReturnCopies.physical_copy d q (RClass C_Context) w w []
       (fun _ u cells => u = w /\ cells = []) (NativeUnrReturnCopies.recorded (NativeUnrBufferMachine.client d) w) /\
@@ -217,9 +219,11 @@ Proof.
   { intro Check. eapply resume_program; [exact Ok|destruct result; reflexivity|exact Check]. }
   split.
   - exists ds,rev. split; [reflexivity|]. split; [exact Ops|].
-    apply NativeUnrContextAssignment.assign_retained; [exact Names| |exact (proj1 Ops)].
     destruct (P.receiver_value _ _ _ _ Ok) as (defs0 & rev0 & _ & Found).
-    exact (proj1 (NativeUnrInputBoxes.live_location t _ _ Low Found)).
+    pose proof (proj1 (NativeUnrInputBoxes.live_location t _ _ Low Found)) as Fresh.
+    split.
+    + apply NativeUnrContextAssignment.assign_retained; [exact Names|exact Fresh|exact (proj1 Ops)].
+    + apply NativeUnrContextLifetime.automatic_context; [exact Names|exact Fresh|exact (proj1 Ops)].
   - pose proof (proj1 (proj2 Ops)) as Here.
     destruct (NativeUnrReturnCopies.copy_context
       (NativeUnrTableLogic.with_client _ h) _ ds rev Names (proj1 Here)) as [Copy Local].

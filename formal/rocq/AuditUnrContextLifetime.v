@@ -1,0 +1,2 @@
+From CppL Require NativeUnrContextLifetime.
+Print Assumptions NativeUnrContextLifetime.automatic_context.
