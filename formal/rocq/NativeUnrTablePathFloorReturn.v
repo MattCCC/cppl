@@ -124,7 +124,7 @@ Proof.
     by (eapply NativeCxxLogic.fetch_member; [exact Prim|reflexivity]).
   destruct (both_limits i policy sigma own h F M a (S n) p f d c w s fw fs ds limits G r U
     Target From Width Source Model At)
-    as (es & tau & lo & hi & saved & Later & Last & Run & End & Quiet & Follow).
+    as (es & tau & lo & hi & saved & Later & Last & Run & End & Quiet & Follow & _).
   pose proof (join_same _ _ _ _ _ _ _ _ Prefix Run ltac:(intros [Lost|Lost]; discriminate)) as Whole.
   set (B := limit_store w s fw fs M lo hi).
   set (L := limit_stack lo hi F). set (trace := head ++ es).

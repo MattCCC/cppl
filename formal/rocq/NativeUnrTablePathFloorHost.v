@@ -90,7 +90,8 @@ Theorem run_floor : forall i policy sigma own h K M a n p f d first lo c w s fw 
     let target := (tau,floor_out a n p f d first lo K M w s fw fs b) in
     let final := at_host i tau own saved (after_floor a n p f d first lo b) (Automatic b::K) in
     S (S c) <= b /\ through_call i site (table_reply i policy) es target /\ client_at i final target /\
-    requests es = [] /\ followed node es final.
+    requests es = [] /\ followed node es final /\ tau = sigma /\
+    exists path, walk NativeUnrBufferEndpoint.point event non_table_step node path final.
 Proof.
   intros * Target From Width Source Builder At.
   destruct (issue_floor (actual i) a n p f d first lo K M c w s fw fs Target From Width Source)
@@ -109,7 +110,9 @@ Proof.
     (fun _ => next) (Automatic b::K) (State N (S b)) settled [] Start At Text)
     as (es & path & final & Quiet & Free & Walk & Through & End).
   exists es,sigma,b,final. split; [exact Later|]. split; [exact Through|]. split; [exact End|].
-  split; [exact Quiet|]. exists path. split; [exact (physical_client _ _ _ Walk)|now rewrite Quiet].
+  split; [exact Quiet|]. split.
+  - exists path. split; [exact (physical_client _ _ _ Walk)|now rewrite Quiet].
+  - split;[reflexivity|]. exists path. exact Walk.
 Qed.
 
 Definition limit_cell w s fw fs first M b := floor_heap M b (limit_value first w s fw fs).
@@ -133,12 +136,13 @@ Theorem both_limits : forall i policy sigma own h K M a n p f d c w s fw fs ds l
     let target := (tau,Running send F (State N (S hi))) in
     let final := at_host i tau own saved send F in
     c < lo /\ lo < hi /\ through_call i site (table_reply i policy) es target /\ client_at i final target /\
-    requests es = [] /\ followed node es final.
+    requests es = [] /\ followed node es final /\ tau = sigma /\
+    exists path, walk NativeUnrBufferEndpoint.point event non_table_step node path final.
 Proof.
   intros * Target From Width Source Builder At.
   destruct (run_floor i policy sigma own h K M a n p f d true 0 c w s fw fs ds limits G r U
     Target From Width Source Builder At)
-    as (low & rho & lo & held & Later & Run & Ready & Small & First).
+    as (low & rho & lo & held & Later & Run & Ready & Small & First & Same & before & Beg).
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Read).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below) as Old.
@@ -150,10 +154,12 @@ Proof.
     by (apply builder_above; [exact Builder|change (a < c) in Old;lia]).
   destruct (run_floor i policy rho own held (Automatic lo::K) L a n p f d false lo (S lo) w s fw fs
     ds limits G r U (Kept _ _ Target) (Kept _ _ From) Width Source More Ready)
-    as (high & tau & hi & saved & Last & Suffix & End & Quiet & path & Next & Price).
+    as (high & tau & hi & saved & Last & Suffix & End & Quiet & (path & Next & Price) & LastChoice & after & Finish).
   pose proof (course_app _ _ _ _ _ _ _ _ _ _ _ (proj1 Run) (proj1 Suffix)) as Combined.
   exists (low ++ high),tau,lo,hi,saved. split; [lia|]. split; [lia|].
   split; [exact (keep_course _ _ _ _ _ Combined ltac:(intros [Lost|Lost]; discriminate))|].
   split; [exact End|]. split; [unfold requests in *; now rewrite flat_map_app,Small,Quiet|].
-  eapply follow_part; [exact First|exact Next|exact Price].
+  split;[eapply follow_part; [exact First|exact Next|exact Price]|].
+  split;[exact (eq_trans LastChoice Same)|].
+  exists (before ++ after). exact (NativeUnrTableArguments.walks_together _ _ _ Beg _ _ Finish).
 Qed.

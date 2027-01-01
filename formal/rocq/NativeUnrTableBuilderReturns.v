@@ -5553,6 +5553,110 @@ Local Abbreviation inspect_machine_code := NativeUnrTablePathConvertMachine.insp
 Local Abbreviation next_machine := NativeUnrTablePathConvertMachine.machine_next.
 Local Abbreviation after_machine := NativeUnrTablePathConvertMachine.machine_store.
 
+From CppL Require NativeUnrTablePathFloorHost NativeUnrTablePathFloor NativeUnrTablePathWrapEntry
+  NativeUnrTablePathWrapIndex NativeUnrTablePathWrapPush.
+
+Local Abbreviation wrap_at := NativeUnrTablePathWrapIndex.wrap_start.
+Local Abbreviation wrap_cell := NativeUnrTablePathWrapIndex.wrapped_store.
+Local Abbreviation wrap_cont := NativeUnrTablePathWrapIndex.wrap_local.
+Local Abbreviation wrap_exit := NativeUnrTablePathFloor.limits_leave.
+Local Abbreviation wrap_here := NativeUnrTablePathWrapEntry.rejoin.
+Local Abbreviation two_locals := NativeUnrTablePathFloorHost.limit_store.
+Local Abbreviation two_frames := NativeUnrTablePathFloorHost.limit_stack.
+
+Definition wrap_position i init es z choices own a n p f d put lo hi cont K M c ds limits G r U start :=
+  let j := S c in let ix := List.length (Linear.svars U) in
+  let R := wrap_cell M j ix in
+  result_at start i init es z choices own (fun _ => wrap_at a n p f d put lo hi cont) K
+    (State M c) (Normal (RVal VUnit)) /\
+  ((~fits_index ix /\ exists fail,
+      fail (NativeUnrTablePathRepeat.malformed_reply full_message) = cont (CReturn
+        (RVal (VExp RUnit (RClass C_CoreError) false (NativeKernelSubtractDiagnostic.malformed full_message)))) /\
+      read_result start i init es z choices own fail K
+        (State M (NativeUnrTablePathRepeat.diagnostic_clock (actual i) j full_message))
+        (NativeUnrTablePathRepeat.diagnostic_result (actual i) j full_message)) \/
+   (fits_index ix /\ NativeKernelLinear.builder_at R a ds limits G r U /\
+    read_result start i init es z choices own (fun _ => wrap_cont a n p f d put lo hi cont j)
+      (Automatic j :: K) (State R (S j)) (Normal (RVal VUnit)))).
+
+Lemma wrap_index_in_run : forall i init es z choices own a n p f d put lo hi cont K M c ds limits G r U start dest,
+  calling (snd z) = Some dest -> NativeKernelLinear.builder_at M a ds limits G r U ->
+  result_at start i init es z choices own (fun _ => wrap_at a n p f d put lo hi cont) K
+    (State M c) (Normal (RVal VUnit)) ->
+  wrap_position i init es z choices own a n p f d put lo hi cont K M c ds limits G r U start.
+Proof.
+  intros * End Built At. split;[exact At|].
+  destruct (variables_in_builder _ _ _ _ _ _ _ Built) as (xs & Vars & _ & Size & Short).
+  destruct (NativeUnrTablePathWrapIndex.index_case (actual i) a n p f d put lo hi cont K M c xs Vars Short)
+    as (fail & Bad & Prep).
+  rewrite Size in Prep. unfold NativeUnrTablePathWrapIndex.too_large in Prep.
+  destruct (2^32 - 1 <? Z.of_nat (List.length (Linear.svars U)))%Z eqn:Full.
+  - left. split;[apply Z.ltb_lt in Full;unfold fits_index;lia|].
+    exists fail. split;[exact Bad|].
+    refine (advance_result_at start _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      (NativeUnrTablePathRepeat.diagnostic_cost (S c) full_message) _ End At _).
+    exact (passage_join _ _ _ _ _ _ Prep
+      (NativeUnrTablePathRepeat.report_passage (actual i) full_message M (S c) K fail)).
+  - right. split;[apply Z.ltb_ge in Full;unfold fits_index;lia|]. split.
+    + destruct At as (entry & suffix & site & h & _ & _ & _ & _ & Seen).
+      destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Built) as [cl Get].
+      apply NativeUnrTableBuildPrefix.builder_above;[exact Built|].
+      exact (Nat.lt_trans _ _ _ (running_below _ _ _ _ _ _ _ _ Seen _ _ Get) (Nat.lt_succ_diag_r _)).
+    + refine (advance_result_at start _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] _ End At _). exact Prep.
+Qed.
+
+Definition wrap_reached i init es z choices own a n p f d tail K M clock w s fw fs ds limits G r U pre :=
+  match fw with
+  | 0 => wrap_position i init es z choices own a n p f d false 0 0
+      (wrap_here a n p f d tail) K M clock ds limits G r U pre
+  | S _ =>
+      covered w s fw fs = false ->
+      exists lo hi after,
+        clock < lo /\ lo < hi /\ only_reads i init pre after /\
+        wrap_position i init es z choices own a n p f d true lo hi (wrap_exit n)
+          (two_frames lo hi K) (two_locals w s fw fs M lo hi) (S hi) ds limits G r U after
+  end.
+
+Lemma machine_wrap_in_run : forall i init es z choices own a n p f d body tail K M clock w s fw fs ds limits G r U pre dest,
+  calling (snd z) = Some dest ->
+  kernel_function 448 =
+    Some (conversion_method type_of_call (NativeUnrTablePathConvertText.inspect_source
+      (NativeUnrTablePathConverted.inspect_operand (NativeUnrTablePathConvertTarget.inspect_target
+        (inspect_machine_code body tail))))) ->
+  NativeKernelLinear.builder_at M a ds limits G r U ->
+  fetch M (NativeUnrTablePathConvertTarget.target_place p) = Some (type_value w s) ->
+  fetch M (at_cell (S f)) = Some (type_value fw fs) ->
+  NativeKernelLinear.machine_width w -> Syntax.int_ty_ok fw fs = true ->
+  result_at pre i init es z choices own (fun _ => next_machine a n p f d body tail w s fw fs)
+    K (State M clock) (Normal (RVal VUnit)) ->
+  wrap_reached i init es z choices own a n p f d tail K M clock w s fw fs ds limits G r U pre.
+Proof.
+  intros * End Site Model Target From Width Source Run.
+  destruct fw as [|fw].
+  - destruct (NativeUnrTablePathWrapPush.pushed_site _ _ Site) as (first & second & -> & _).
+    exact (wrap_index_in_run i init es z choices own a n p f d false 0 0 (wrap_here a n p f d tail)
+      K M clock ds limits G r U pre _ End Model Run).
+  - intros Outside. unfold NativeUnrTablePathConvertMachine.machine_next in Run. rewrite Outside in Run.
+    pose proof (NativeUnrTablePathFloor.floor_site _ _ Site) as Shape. subst tail.
+    destruct Run as ([data point] & post & out & h & Cut & Beg & Tail & Here & At).
+    cbn [snd] in Here. subst point.
+    destruct (NativeUnrTablePathFloorHost.both_limits i (turn (actual i)) choices own h K M a n p f d clock
+      w s (S fw) fs ds limits G r U Target From Width
+      (NativeKernelLinearConstraints.type_machine _ _ Source (Nat.neq_succ_0 _)) Model At)
+      as (events & tau & lo & hi & saved & Later & Last & _ & Seen & _ & _ & -> & path & Walk).
+    destruct (client_prefix _ _ _ Walk data out post z dest Tail End)
+      as (final & suffix & Parts & Steps & Rest).
+    exists lo,hi,(pre ++ path). split;[exact Later|]. split;[exact Last|].
+    split;[exact (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk)|].
+    refine (wrap_index_in_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End _ _).
+    + destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Model) as [cl Get].
+      pose proof (running_below _ _ _ _ _ _ _ _ At _ _ Get) as Old.
+      apply NativeUnrTableBuildPrefix.builder_above;[|lia].
+      apply NativeUnrTableBuildPrefix.builder_above;[exact Model|lia].
+    + eexists _,suffix,out,saved. split;[now rewrite Cut,Parts,app_assoc|].
+      split;[exact (routed_join _ _ _ _ _ Beg Steps)|]. exact (conj Rest (conj eq_refl Seen)).
+Qed.
+
 Definition conversion_after i init es z own a n p f rest stack ix w s fw fs ds limits G r St x
     (choices : nat -> nat) origin c R v :=
   exists code, rest = NativeUnrTablePathConvertTarget.inspect_target code /\
@@ -5578,6 +5682,8 @@ Definition conversion_after i init es z own a n p f rest stack ix w s fw fs ds l
         result_at pre i init es z choices own
           (fun _ => next_machine a n p f c body tail w s fw fs) K
           (after_machine T w s fw fs) (Normal (RVal VUnit)) /\
+        wrap_reached i init es z choices own a n p f c tail K (memory T) (next (after_machine T w s fw fs))
+          w s fw fs ds limits G r U pre /\
         (fw <> 0 -> covered w s fw fs = true -> same lifted operand)).
 
 Definition conversion_read_by (deliver : Prop -> Prop) i init es z own a ix p k K M n w s x ds limits G r St :=
@@ -5731,6 +5837,8 @@ Proof.
             result_at pre' i init es z choices own
               (fun _ => next_machine a n p f c body tail w s fw fs) J'
               (after_machine T w s fw fs) (Normal (RVal VUnit)) /\
+            wrap_reached i init es z choices own a n p f c tail J' (memory T) (next (after_machine T w s fw fs))
+              w s fw fs ds limits G r U pre' /\
             (fw <> 0 -> covered w s fw fs = true -> same lifted exprOp)))).
       { destruct NextAt as [DoneNow|(Short & Cases)];[now left|right].
         exists code. split;[reflexivity|]. exists prefix. split;[exact Flow|].
@@ -5756,11 +5864,23 @@ Proof.
           (fun _ => next_machine a n p f c body tail (S w) s fw fs) J'
           (after_machine T (S w) s fw fs) (Normal (RVal VUnit)) [] _ End Reached Machine)
           as (late & More & Actual).
+        assert (MachineHeap : memory (after_machine T (S w) s fw fs) = memory T).
+        { unfold NativeUnrTablePathConvertMachine.machine_store,NativeUnrTablePathConvertMachine.within_clock.
+          destruct fw as [|fw];[reflexivity|].
+          destruct (NativeUnrTablePathConvertMachine.covers_min (S w) s (S fw) fs);
+            destruct (NativeUnrTablePathConvertMachine.covers_max (S w) s (S fw) fs);reflexivity. }
+        assert (Wrap : wrap_reached i init es z choices own a n p f c tail J' (memory T)
+          (next (after_machine T (S w) s fw fs)) (S w) s fw fs ds limits G r U late).
+        { refine (machine_wrap_in_run i init es z choices own a n p f c body tail J' (memory T)
+            _ (S w) s fw fs ds limits G r U late _ End Site BuilderHere
+            (NativeCxxLogic.fetch_member _ _ F_type _ _ (Above _ _ Prim) eq_refl) (Above _ _ From)
+            (NativeKernelLinearConstraints.type_machine _ _ Width (Nat.neq_succ_0 _)) Checked _).
+          rewrite <- MachineHeap. destruct (after_machine T (S w) s fw fs) in Actual |- *. exact Actual. }
         enough (WideCase : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
           (fw <> 0 -> covered (S w) s fw fs = true -> same lifted exprOp)).
         { destruct WideCase as [DoneNow|Equal];[now left|right].
           split;[discriminate|]. split;[discriminate|]. intros _.
-          exists body,tail,late. exact (conj eq_refl (conj More (conj Actual Equal))). }
+          exists body,tail,late. exact (conj eq_refl (conj More (conj Actual (conj Wrap Equal)))). }
         destruct fw as [|fw];[right;intros Bad;contradiction|].
         destruct (covered (S w) s (S fw) fs) eqn:OK;[|right;discriminate].
         unfold NativeUnrTablePathConvertMachine.machine_next,NativeUnrTablePathConvertMachine.machine_store in Actual.
