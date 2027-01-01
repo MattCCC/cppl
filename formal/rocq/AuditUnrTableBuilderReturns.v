@@ -167,6 +167,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.terms_apart
   NativeUnrTableBuilderReturns.subtraction_moved
   NativeUnrTableBuilderReturns.subscript_effects
+  NativeUnrTableBuilderReturns.increment_from_slot
   NativeUnrTableBuilderReturns.last_increment
   NativeUnrTableBuilderReturns.return_comparison
   NativeUnrTableBuilderReturns.comparison_model
