@@ -633,6 +633,231 @@ From CppL Require Import NativeKernelInterface NativeKernelEncoding NativeUnrTab
 From CppL Require NativeKernelLinearSystemMain NativeKernelLinearSystem NativeKernelTrees
   NativeUnrTablePathState NativeKernelLinear NativeUnrTableBuilder NativeUnrBufferClient.
 
+From CppL Require NativeUnrTablePathSingleton.
+Local Abbreviation actual_client i sigma own h cfg :=
+  ((actual i,(sigma,NativeUnrTableClientPath.replay own h cfg)) : B.point).
+
+Definition immediate_read node rs :=
+  exists q f K s v ds resume,
+    node = Running (Load q f) K s /\ fetch (memory s) q = Some v /\
+    NativeCxxLogic.proper v = true /\ expression_load q v = None /\
+    f v = Acquire ds resume /\ rs = requests [RequestAt (next s) 0 ds].
+
+Lemma read_charge_path : forall E node rs final events,
+  client_trace E node events final -> requests events = rs ->
+  immediate_read node rs ->
+  exists d ds rest, events = Action Access :: RequestAt d 0 ds :: rest /\ requests rest = [].
+Proof.
+  intros * Run Paid (q & f & K & s & value & ds & resume & -> & Get & Live & _ & Ask & ->).
+  inversion Run as [|? ? ? ? ? _ First Tail];subst;[discriminate Paid|].
+  specialize (First 0). cbn [step NativeUnrMachine.perform] in First. rewrite Get in First.
+  assert (Go : step E NativeUnrRun.kernel_enter NativeUnrRun.kernel_open 0 (Running (Load q f) K s) =
+      Some (Action Access,Running (Acquire ds resume) K s)).
+  { cbn [step NativeUnrMachine.perform]. rewrite Get. destruct value;rewrite Ask || discriminate;reflexivity. }
+  cbn [step NativeUnrMachine.perform] in Go. rewrite Get in Go. rewrite Go in First.
+  injection First as <- <-.
+  inversion Tail as [|? ? ? rest ? _ Second More];subst;[discriminate Paid|].
+  specialize (Second 0). cbn [step NativeUnrMachine.perform] in Second. injection Second as <- _.
+  exists (next s),ds,rest. split;[reflexivity|]. now injection Paid.
+Qed.
+
+Lemma through_charge : forall i tau own h q f K v l t ds resume z y suffix
+    sigma owner storage node final rs,
+  let current := at_host i tau own h (Load q f) K in
+  let before := actual_client i sigma owner storage node in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire ds resume -> at_client z current ->
+  runs y suffix z -> at_client y before -> client_at i before (sigma,node) ->
+  live_client final -> (forall saved, after_charge (actual_client i sigma owner saved final)) ->
+  passage (actual i) rs node final -> (rs = [] \/ immediate_read node rs) ->
+  exists events mid rem out, let later := actual_client i sigma owner out final in
+    suffix = events ++ rem /\ runs y events mid /\ runs mid rem z /\
+    at_client mid later /\ host_walk before events later /\ client_at i later (sigma,final).
+Proof.
+  intros * Get Hit Ask [mark End] Run Arrived Seen Live Later Text Charges.
+  destruct (Text (turn (actual i))) as (events & Trace & Paid).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Trace
+    by (destruct (actual i);reflexivity).
+  destruct (NativeUnrTablePathSingleton.trace_client _ _ _ _ _ _ _ Trace Live Seen)
+    as (out & Walk & _ & After).
+  destruct (G.client_cut _ _ _ Walk y suffix z Run Arrived)
+    as [(mid & rem & Cut & Prefix & Suffix & Here)|(pt & after & Eq & More & [s0 Here] & Left & Right)].
+  - exists events,mid,rem,out. exact (conj Cut (conj Prefix (conj Suffix (conj Here (conj Walk After))))).
+  - rewrite End in Here. assert (Same : pt = current) by congruence. subst pt.
+    destruct (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Right More (Later out))
+      as (tail & ->).
+    destruct Charges as [->|Bill].
+    { unfold requests in Paid. rewrite Eq,flat_map_app in Paid. apply app_eq_nil in Paid as [_ Bad]. discriminate. }
+    destruct (read_charge_path _ _ _ _ _ Trace Paid Bill) as (d & fee & rest & Path & Free).
+    rewrite Path in Eq. destruct suffix as [|a [|b post]].
+    + assert (Name : before = current) by (inversion Left;unfold before,current;congruence). rewrite Name in Seen.
+      destruct Bill as (p & k & J & s & val & _ & _ & -> & Read & _ & No & _).
+      change (client_at i current (sigma,Running (Load p k) J s)) in Seen.
+      destruct Seen as ([_ Base] & _). cbn [snd] in Base. inversion Base. subst.
+      rewrite Get in Read. injection Read as Eqv. rewrite <- Eqv,Hit in No. discriminate.
+    + discriminate.
+    + injection Eq as _ _ Rest. unfold requests in Free. rewrite Rest,flat_map_app in Free.
+      apply app_eq_nil in Free as [_ Bad]. discriminate.
+Qed.
+
+
+From CppL Require Import NativeUnrTableBuildRequest NativeUnrTablePathRepeat
+  NativeUnrTableRegistrationConstrain NativeUnrTableBuildUnknown.
+From CppL Require NativeUnrRun NativeUnrMarks NativeKernelSubtractDiagnostic NativeCxxHeapLogic.
+Import BodySteps.
+Local Opaque NativeUnrMarks.iterator_here NativeUnrMarks.table_here NativeUnrMarks.declared_class
+  NativeUnrMarks.table_entry NativeUnrMarks.given_here.
+
+Lemma false_fee : forall E a p k K M n,
+  let c := proposition_call false a p k in let cost := diagnostic_cost (S n) false_message in
+  fetch M p = Some (enc_of_prop Syntax.PFalse) ->
+  exists q f J s,
+    let mid := Running (Load q f) J s in
+    passage E [] (Running c K (State M n)) mid /\ immediate_read mid cost /\
+    passage E cost mid (ends k K (State M (diagnostic_clock E (S n) false_message)) (false_result E n)).
+Proof.
+  intros * Arg.
+  assert (Node : fetch M (NativeCxxValue.member p F_node) = Some (VAlt 5 (VObj C_Falsity [])))
+    by (eapply NativeCxxLogic.fetch_member;[exact Arg|reflexivity]).
+  do 4 eexists. split.
+  { unfold c,proposition_call; nested_call; expose_source.
+    eapply pass_peek;[exact Arg|reflexivity|expose_source].
+    eapply pass_load;[exact Node|reflexivity|reflexivity|expose_source].
+    apply pass_begin. expose_source.
+    apply resting. }
+  split.
+  - do 4 eexists. exists (VPtr None). do 2 eexists. split;[reflexivity|].
+    split;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|]. split;[reflexivity|]. split;[reflexivity|].
+    split;[lazymatch goal with |- ?lhs = ?rhs => let hd := eval hnf in lhs in change (hd = rhs) end;reflexivity|reflexivity].
+  - repeat (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+    unfold cost,diagnostic_cost,diagnostic_clock,false_result.
+    apply pass_acquire. cbn [born memory next].
+    destruct (serve E (S n) 0 [Text (String.length false_message)]) eqn:Serve.
+    + apply pass_drop. refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _));[exact I|intros;reflexivity].
+    + expose_source.
+      eapply (passage_join E [] _ _ [] _
+        (report_reply E false_message ((n,Cell 0 (VPtr None))::M) (S (S n)) (Automatic n::Caller k::K) _)).
+      expose_source. apply pass_leave. expose_source. step_control. apply resting.
+Qed.
+
+From Stdlib Require Import String.
+From CppL Require Import NativeKernelProgram NativeUnrTableRegistrationBound NativeUnrTableCompared NativeUnrTableBuildFacts NativeCxxSyntax NativeUnrTableBuildProposition.
+Local Open Scope string_scope.
+Local Open Scope list_scope.
+
+Definition reported_failure ret (k : rv -> command) :=
+  forall E F M d,
+    let err := NativeKernelSubtractDiagnostic.malformed false_message in
+    let rs := copy_request err (S d) in
+    exists q f K s, let mid := Running (Load q f) K s in
+      passage E [] (Running (k (rejected err)) F (State M d)) mid /\
+      immediate_read mid rs /\
+      passage E rs mid (ends (fun v => ret (CReturn v)) F (State M (after err (S d)))
+        (translation_failure E d err)).
+
+Lemma initial_turn : forall E pc pl ps goal facts a places ret K M n fields,
+  let env := in_builder pc pl ps goal facts a in
+  let cmd := visit_facts arithmetic_kind env places ret in
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  (forall p rest, places = p :: rest -> exists fs, fetch M p = Some (VObj C_Proposition fs)) ->
+  exists k,
+    passage E [] (Running cmd K (State M n))
+      (Running (builder_request a goal places k) K (State M n)) /\
+    builder_answer a env places ret k /\ (places <> [] -> reported_failure ret k).
+Proof.
+  intros * Builder Bound.
+  destruct places as [|p places].
+  { destruct (builder_turn E pc pl ps goal facts a [] ret K M n fields Builder Bound)
+      as (k & Start & Reply). exists k. split;[exact Start|]. split;[exact Reply|contradiction]. }
+  destruct (Bound p places eq_refl) as (fs & Read).
+  eexists. split.
+  - expose_source. eapply pass_peek;[exact Read|reflexivity|expose_source].
+    eapply pass_peek;[exact Builder|reflexivity|apply resting].
+  - split.
+    + split.
+      * intros R F L c v obj Get. bounds_declare. apply pass_leave. expose_source.
+        first [apply resting|eapply pass_peek;[exact Get|reflexivity|apply resting]].
+      * translation_rejected "added".
+    + intros _ R F L d err rs. do 4 eexists. split.
+      { to_error_read "added". apply resting. }
+      split.
+      * do 4 eexists. exists err. do 2 eexists. split;[reflexivity|].
+        split;[unfold fetch;cbn [born memory next root extend at_cell];
+          rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|].
+        split;[reflexivity|]. split;[reflexivity|]. split.
+        -- lazymatch goal with |- ?lhs = ?rhs => let hd := eval hnf in lhs in change (hd = rhs) end. reflexivity.
+        -- reflexivity.
+      * eapply pass_load with (v:=err);[unfold fetch;cbn [born memory next root extend at_cell];
+          rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|reflexivity|].
+        unfold rs,copy_request,after,translation_failure,refusal. expose_source.
+        change (owns_storage err) with true. cbn [orb]. apply pass_acquire.
+        cbn [born memory next].
+        lazymatch goal with |- (match serve ?platform ?stamp 0 ?needs with _ => _ end) =>
+          destruct (serve platform stamp 0 needs)
+        end; [apply pass_drop;apply resting|expose_source;apply pass_leave;apply resting].
+Qed.
+
+From CppL Require NativeUnrTableArguments.
+Lemma false_answer : forall i tau own h q f K v l t ds resume z y suffix
+    rho owner out a p k J M n ret,
+  let c := proposition_call false a p k in let first := at_host i rho owner out c J in
+  let current := at_host i tau own h (Load q f) K in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire ds resume -> at_client z current ->
+  runs y suffix z -> at_client y first -> client_at i first (rho,Running c J (State M n)) ->
+  fetch M p = Some (enc_of_prop Syntax.PFalse) -> reported_failure (fun u => Leave (ret u)) k ->
+  exists events mid rem held d answer,
+    let send := fun u => Leave (ret (CReturn u)) in
+    let final := response_point (actual i) rho owner held send J answer 0 in
+    suffix = events ++ rem /\ runs y events mid /\ runs mid rem z /\ at_client mid final /\
+    host_walk first events final /\ client_at i final (rho,ends send J (State M d) answer) /\
+    n <= d /\ (forall e, answer = NativeUnrTableLogic.Thrown e -> NativeCxxLogic.only_allocation e).
+Proof.
+  intros * Get Hit Ask At Run Begin Seen Read Reply.
+  destruct (false_fee (actual i) a p k J M n Read) as (p0 & f0 & J0 & s0 & Enter & Fee & Later).
+  destruct (through_charge i tau own h q f K v l t ds resume z y suffix rho owner out
+    (Running c J (State M n)) (Running (Load p0 f0) J0 s0) [] Get Hit Ask At Run Begin Seen I ltac:(intros;exact I) Enter (or_introl eq_refl))
+    as (pre & x & tail & saved & Cut & Prefix & Rest & Here & Walk & View).
+  unfold diagnostic_clock,false_result in Later.
+  destruct (serve (actual i) (S n) 0 [Text (String.length false_message)]) as [ex|] eqn:Serve.
+  - destruct (through_charge i tau own h q f K v l t ds resume z x tail rho owner saved
+      (Running (Load p0 f0) J0 s0) (ends k J (State M (S (S n))) (NativeUnrTableLogic.Thrown ex)) _ Get Hit Ask At Rest Here View I ltac:(intros;exact I) Later (or_intror Fee))
+      as (events & mid & rem & held & Part & Head & End & There & Steps & Image).
+    exists (pre ++ events),mid,rem,held,(S (S n)),(NativeUnrTableLogic.Thrown ex).
+    split;[now rewrite Cut,Part,app_assoc|].
+    refine (conj (routed_join _ _ _ _ _ Prefix Head) (conj End (conj There
+      (conj (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Steps) (conj Image (conj _ _)))))).
+    + lia.
+    + intros e Eq. injection Eq as <-. exact (serve_kind _ _ _ _ _ Serve).
+  - destruct (Reply (actual i) J M (S (S (S n)))) as (p1 & f1 & J1 & s1 & Error & Pay & LeaveError).
+    pose proof (passage_join _ _ _ _ [] _ Later Error) as Report. rewrite app_nil_r in Report.
+    destruct (through_charge i tau own h q f K v l t ds resume z x tail rho owner saved
+      (Running (Load p0 f0) J0 s0) (Running (Load p1 f1) J1 s1) _ Get Hit Ask At Rest Here View I ltac:(intros;exact I) Report (or_intror Fee))
+      as (front & y0 & suffix0 & out0 & Part & Body & Last & Loc & Run0 & Read0).
+    set (err := NativeKernelSubtractDiagnostic.malformed false_message).
+    set (d := after err (S (S (S (S n))))).
+    set (answer := translation_failure (actual i) (S (S (S n))) err).
+    fold err in LeaveError. fold d in LeaveError. fold answer in LeaveError.
+    destruct (through_charge i tau own h q f K v l t ds resume z y0 suffix0 rho owner out0
+      (Running (Load p1 f1) J1 s1) (ends (fun v => Leave (ret (CReturn v))) J (State M d) answer) _ Get Hit Ask At Last Loc Read0 ltac:(destruct answer;exact I)
+      ltac:(intros;destruct answer;exact I) LeaveError (or_intror Pay))
+      as (events & mid & rem & held & Split & Head & End & There & Steps & Image).
+    exists (pre ++ front ++ events),mid,rem,held,d,answer.
+    split;[rewrite Cut,Part,Split;now repeat rewrite app_assoc|].
+    split;[exact (routed_join _ _ _ _ _ Prefix (routed_join _ _ _ _ _ Body Head))|].
+    split;[exact End|]. split;[destruct answer;exact There|].
+    split.
+    { pose proof (NativeUnrTableArguments.walks_together _ _ _ Walk _ _
+        (NativeUnrTableArguments.walks_together _ _ _ Run0 _ _ Steps)) as All.
+      destruct answer;exact All. }
+    split;[destruct answer;exact Image|]. split.
+    + unfold d,after. destruct (owns_storage err);lia.
+    + intros e Eq. unfold answer,translation_failure,refusal in Eq.
+      destruct (owns_storage err);[|discriminate].
+      destruct (serve (actual i) (S (S (S (S n)))) 0 (copy_needs err)) eqn:Charge;[|discriminate].
+      injection Eq as <-. exact (serve_kind _ _ _ _ _ Charge).
+Qed.
+
 Definition translation_selection (check : bool) i y suffix z rho owner storage J M a context limit ps goal facts ret :=
   exists gap mid ev rest out places k refute p Q,
     let start := NativeUnrTableBuilder.builder_live context limit ps goal facts
@@ -648,7 +873,8 @@ Definition translation_selection (check : bool) i y suffix z rho owner storage J
     NativeKernelTrees.prop_fits Q /\ NativeKernelLinearSystem.admitted Q /\
     ((places = [] /\ refute = true /\ p = goal) \/
       exists tail, places = p :: tail /\ refute = false) /\
-    (check = true -> refute = true -> Q <> Syntax.PFalse).
+    (places <> [] -> reported_failure (fun u => Leave (ret u)) k) /\
+    (check = true -> Q <> Syntax.PFalse).
 Definition first_translation := translation_selection false.
 
 Lemma start_translation : forall i tau own h q f K v l x ds resume y suffix z
@@ -685,8 +911,8 @@ Proof.
     destruct Fs as [|Q Fs];[rewrite Head in Len;discriminate Len|].
     destruct (Found 0 p Q ltac:(rewrite Head;reflexivity) eq_refl) as [_ Read].
     eexists. exact Read. }
-  destruct (builder_turn (actual i) context limit ps goal facts a places (fun u => Leave (ret u))
-    J M (S a) obj Builder Typed) as (k & Dispatch & Reply).
+  destruct (initial_turn (actual i) context limit ps goal facts a places (fun u => Leave (ret u))
+    J M (S a) obj Builder Typed) as (k & Dispatch & Reply & Report).
   set (cmd := builder_request a goal places k).
   destruct (builder_choice M a goal Fs P places 0 k Goal Early Fits Ok Sizes All Len Found)
     as (refute & p & Q & Choice & Read & Prior & Good & Valid & Which).
@@ -713,7 +939,7 @@ Proof.
   exists gap,mid,ev,rem,out,places,k,refute,p,Q.
   refine (conj Cut (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
     (conj Seen (conj Choice (conj Reply (conj Read (conj Prior (conj Good (conj Valid _))))))))))))).
-  split;[|discriminate]. destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
+  split;[|split;[exact Report|discriminate]]. destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
   - left. split;[reflexivity|]. split;[reflexivity|].
     unfold builder_request,proposition_call in Choice. now injection Choice.
   - right. exists tail. exact (conj Shape Flag).
@@ -756,12 +982,24 @@ Proof.
   intros * Get Hit Ask End Unfinished Args Reply Catch Later Cut Begin Route Builder
     (gap & mid & ev & rest & out & places & k & refute & p & Q &
       Split & Quiet & Prefix & Suffix & Walk & Arrived & Seen & Choice & Answer &
-      Read & Prior & Good & Valid & Which & _).
+      Read & Prior & Good & Valid & Which & Report & _).
   exists gap,mid,ev,rest,out,places,k,refute,p,Q.
   refine (conj Split (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
     (conj Seen (conj Choice (conj Answer (conj Read (conj Prior (conj Good
       (conj Valid (conj Which _)))))))))))))).
-  intros _ -> ->. destruct Which as [(-> & _)|(tail & _ & Bad)];[|discriminate].
+  split;[exact Report|]. intros _ ->. destruct refute.
+  2: { destruct Which as [(_ & Bad & _)|(tail & Head & _)];[discriminate|].
+       destruct (false_answer i tau own h q f K v l t ds resume z mid (ev :: rest)
+         rho owner out a p k (Automatic a::J) U (S a) ret Get Hit Ask End Suffix Arrived Seen Read
+         (Report ltac:(rewrite Head;discriminate)))
+         as (events & last & rem & held & d & result & Part & Body & Rem & There & Text & Done & Time & Only).
+       refine (Unfinished pc target pl rows locals handler ret a cell result d rho held
+         (head ++ gap ++ events) last rem Args Reply Catch Only ltac:(lia) _ _ Rem There _ Done).
+       - rewrite Cut,Split,Part. now repeat rewrite app_assoc.
+       - exact (routed_join _ _ _ _ _ Begin (routed_join _ _ _ _ _ Prefix Body)).
+       - exact (NativeUnrTableArguments.walks_together _ _ _ Route _ _
+           (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Text)). }
+  destruct Which as [(-> & _)|(tail & _ & Bad)];[|discriminate].
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
   destruct (system_before_leave (actual i) N (S (S a)) a cell decls limits G r St ret J Builder)
     as (value & cl & Move & Object).
