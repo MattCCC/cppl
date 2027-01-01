@@ -743,12 +743,12 @@ Proof.
   apply in_map_iff in InRows as [q [<- InQ]]. exact (conj (proj1 (Safe q InQ)) (Fit q InQ)).
 Qed.
 
-Lemma product_iteration : forall i init es z,
+Lemma product_iteration_for : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall a M c f ty k J ps tau own g nrow xs clk x ix amount j remaining pre r site post live rho held mem cmd K,
+  forall M c f callback frames ps tau own g nrow xs clk x ix amount j remaining pre r site post live rho held mem cmd K,
   let n := S c in let q := at_cell f in let cursor := stamped g (terms f) in
-  let F := negative_stack n a q ty k J in let code := scale_body (S n) n q in let leave := scale_ret n q in
+  let F := scale_stack n negated_return (Caller callback :: frames) in let code := scale_body (S n) n q in let leave := scale_ret n q in
   let L := working (S n) (factor_memory n (-1) M) nrow xs 0 in
   let count := List.length (enc_terms ps) in let cont := turn_cont cursor j count remaining code leave in
   let row := NativeUnrSource.row_at cursor j in let op := code row cont in
@@ -865,12 +865,46 @@ Proof.
     right. exact (Framed _ _ _ _ _ (eq_trans (Top (S n) Fresh) New) New Written).
 Qed.
 
-Lemma scale_rows_in_run : forall i init es z,
+Lemma product_iteration : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall a M c f ty k J ps tau own g x rho held mem cmd K,
-  let n := S c in let q := at_cell f in let p := terms f in let slot := stamped g p in
+  forall a M c f ty k J ps tau own g nrow xs clk x ix amount j remaining pre r site post live rho held mem cmd K,
+  let n := S c in let q := at_cell f in let cursor := stamped g (terms f) in
   let F := negative_stack n a q ty k J in let code := scale_body (S n) n q in let leave := scale_ret n q in
+  let L := working (S n) (factor_memory n (-1) M) nrow xs 0 in
+  let count := List.length (enc_terms ps) in let cont := turn_cont cursor j count remaining code leave in
+  let row := NativeUnrSource.row_at cursor j in let op := code row cont in
+  let first := at_host i tau own live op F in let y := (r,(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd K in let v := (amount * -1)%Z in
+  calling (snd z) = Some dest -> f < c -> lookup f M = Some (Cell g (enc_expression ps x)) ->
+  nth_error ps j = Some (ix,amount) -> fits_index ix -> fits_wide amount -> fits_wide v ->
+  Forall (fun t => t < ix) (map fst xs) ->
+  (forall t, rows t = enc_terms xs -> keyed_by t (map fst xs)) ->
+  es = pre ++ post -> runs (initial i init) pre y -> runs y post z ->
+  client_at i first (tau,Running op F (State L clk)) -> stored_terms (fst r) f ps ->
+  ((nrow = 0 /\ xs = [] /\ factor_declaration i init es F) \/ stored_terms (fst r) (S n) xs) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  prior_tree i init es n \/
+
+  exists prefix entry out suffix h gen d,
+    let rs := if Z.eqb v 0 then xs else xs ++ [(ix,v)] in
+    let P := working (S n) (factor_memory n (-1) M) gen rs 0 in
+    let start := at_host i tau own h (cont CNext) F in let target := (entry,(A.outside false out start,0)) in
+    terms_only i init pre prefix /\
+    es = prefix ++ suffix /\ runs (initial i init) prefix target /\ runs target suffix z /\
+    client_at i start (tau,Running (cont CNext) F (State P d)) /\ stored_terms (fst entry) f ps /\
+    ((gen = 0 /\ rs = [] /\ factor_declaration i init es F) \/ stored_terms (fst entry) (S n) rs).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros a M c f ty k J.
+  exact (product_iteration_for i init es z Ready Ow Fit Earlier Prior M c f (below_entry a (at_cell f) ty) (Caller k::J)).
+Qed.
+
+Lemma scale_rows_in_run_for : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall M c f callback frames ps tau own g x rho held mem cmd K,
+  let n := S c in let q := at_cell f in let p := terms f in let slot := stamped g p in
+  let F := scale_stack n negated_return (Caller callback :: frames) in let code := scale_body (S n) n q in let leave := scale_ret n q in
   let count := List.length (enc_terms ps) in let dest := at_host i rho held mem cmd K in
   let rs := scaled_rows ps (-1) in let amount := (x * -1)%Z in
   calling (snd z) = Some dest -> f < c -> lookup f M = Some (Cell g (enc_expression ps x)) ->
@@ -888,11 +922,11 @@ Lemma scale_rows_in_run : forall i init es z,
   prior_tree i init es n \/
 
   exists front D pending out suffix h t d,
-    let start := at_host i tau own h (below_entry a q ty (successful rs amount)) (Caller k::J) in
+    let start := at_host i tau own h (callback (successful rs amount)) frames in
     let pt := ((D,pending),(A.outside false out start,0)) in
     terms_only i init pre front /\
     es = front ++ suffix /\ runs (initial i init) front pt /\ runs pt suffix z /\
-    client_at i start (tau,Running (below_entry a q ty (successful rs amount)) (Caller k::J) (State M d)) /\
+    client_at i start (tau,Running (callback (successful rs amount)) frames (State M d)) /\
     stored_terms D f ps /\ outgoing D = Some t /\ rows t = enc_terms rs.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * slot F code leave count dest rs amount End Old Field Wide Safe Inc Fits Neg Nonempty.
@@ -912,7 +946,7 @@ Proof.
       unfold LinearCanonical.increasing in Inc. rewrite <- (firstn_skipn index ps) in Inc.
       exact (proj1 (NativeOrderedTable.strong_sorted_append_parts _ _ _ _ Inc)).
     - apply scaled_rows_fit;apply NativeKernelLinear.every_firstn;assumption. }
-  destruct (product_iteration _ _ _ _ Ready Ow Fit Earlier Prior a M c f ty k J ps tau own g nrow xs clk x
+  destruct (product_iteration_for _ _ _ _ Ready Ow Fit Earlier Prior M c f callback frames ps tau own g nrow xs clk x
     ix val index remaining pre data site post live rho held mem cmd K End Old Field Pos Index Bound
     (every_nth _ _ _ _ _ Neg Pos) Below Ordered Cut Beg Tail Seen Source Target)
     as [Done|[Lost|(prefix & r & out & suffix & h & gen & d & BodyFlow & Split & Before & Keep &
@@ -943,8 +977,8 @@ Proof.
       unfold scaled_prefix in Next. replace (S index) with (List.length ps) in Next by lia.
       rewrite firstn_all in Next. change (ys = rs) in Next.
       destruct Written as [(_ & Empty & _)|Written];[exfalso;apply Nonempty;now rewrite <- Next|].
-      destruct (scale_given_frame _ _ _ _ Ready Ow Fit Earlier Prior before u final rest tau own h (Caller k::J)
-        f n M (below_entry a q ty) dest g ps x gen ys d Eq Head Run End Back
+      destruct (scale_given_frame _ _ _ _ Ready Ow Fit Earlier Prior before u final rest tau own h frames
+        f n M callback dest g ps x gen ys d Eq Head Run End Back
         ltac:(unfold n;lia) Field Wide Safe)
         as (front & [[D pending] v] & tail & saved & GiveFlow & Cut1 & Beg1 & Tail1 & Back1 & At1 & Kept & Given).
       cbn [snd] in Back1. subst v.
@@ -965,6 +999,40 @@ Proof.
       * right;now left.
       * right;right. exists front,D,pending,where_,rem,final',tree,tick.
         exact (conj (through_join _ _ _ _ _ _ (after_reads _ _ _ _ _ _ BodyFlow StepFlow) RestFlow) Final).
+Qed.
+
+Lemma scale_rows_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall a M c f ty k J ps tau own g x rho held mem cmd K,
+  let n := S c in let q := at_cell f in let p := terms f in let slot := stamped g p in
+  let F := negative_stack n a q ty k J in let code := scale_body (S n) n q in let leave := scale_ret n q in
+  let count := List.length (enc_terms ps) in let dest := at_host i rho held mem cmd K in
+  let rs := scaled_rows ps (-1) in let amount := (x * -1)%Z in
+  calling (snd z) = Some dest -> f < c -> lookup f M = Some (Cell g (enc_expression ps x)) ->
+  fits_wide x -> fits_wide amount -> LinearCanonical.increasing ps -> rows_fit ps ->
+  every (fun r => fits_wide (snd r * -1)) ps -> rs <> [] ->
+  forall remaining index nrow xs clk pre data site post live,
+  let L := working (S n) (factor_memory n (-1) M) nrow xs 0 in
+  let op := cursor_body p g index count remaining code leave in
+  let first := at_host i tau own live op F in let y := (data,(A.outside false site first,0)) in
+  S index + remaining = count -> scaled_prefix ps (-1) index xs ->
+  es = pre ++ post -> runs (initial i init) pre y -> runs y post z ->
+  client_at i first (tau,Running op F (State L clk)) -> stored_terms (fst data) f ps ->
+  ((nrow = 0 /\ xs = [] /\ factor_declaration i init es F) \/ stored_terms (fst data) (S n) xs) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  prior_tree i init es n \/
+
+  exists front D pending out suffix h t d,
+    let start := at_host i tau own h (below_entry a q ty (successful rs amount)) (Caller k::J) in
+    let pt := ((D,pending),(A.outside false out start,0)) in
+    terms_only i init pre front /\
+    es = front ++ suffix /\ runs (initial i init) front pt /\ runs pt suffix z /\
+    client_at i start (tau,Running (below_entry a q ty (successful rs amount)) (Caller k::J) (State M d)) /\
+    stored_terms D f ps /\ outgoing D = Some t /\ rows t = enc_terms rs.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros a M c f ty k J.
+  exact (scale_rows_in_run_for i init es z Ready Ow Fit Earlier Prior M c f (below_entry a (at_cell f) ty) (Caller k::J)).
 Qed.
 
 Lemma scaled_limits : forall origin i init es z,

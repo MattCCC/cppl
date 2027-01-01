@@ -466,6 +466,34 @@ Proof.
   exists es. exact (conj (before_give_client _ _ _ _ Steps) Effects).
 Qed.
 
+Lemma negation_parts : forall E M c f back T ps x g,
+  let q := at_cell f in let p := terms f in let n := S c in
+  let L := working (S n) (factor_memory n (-1) M) 0 [] 0 in
+  let F := scale_stack n negated_return (Caller back :: T) in
+  let first := scan_begin p (List.length (enc_terms ps)) (scale_body (S n) n q) (scale_ret n q) in
+  f < c -> lookup f M = Some (Cell g (enc_expression ps x)) ->
+  exists start,
+    let mid := Running (Begin (enc_expression [] 0) start) (List.tl F) (State (factor_memory n (-1) M) (S n)) in
+    passage E [] (Running (Invoke 461 [RLoc q] back) T (State M c)) mid /\
+    passage E [] mid (Running first F (State L (S (S n)))).
+Proof.
+  intros * Fresh Field.
+  assert (Get : fetch M q = Some (enc_expression ps x)).
+  { unfold q,fetch. cbn [at_cell root]. now rewrite Field. }
+  destruct (NativeUnrTableSingleReturn.negative_scale_start E M n q ps x
+    (Caller back::T) Get) as (start & Head & Tail).
+  exists start. split.
+  - refine (passage_join E [] _ _ [] _ (negate_entry E M c q ps x back T Get) _).
+    exact (no_giving_cost _ _ _ Head).
+  - refine (passage_join E [] _ _ [] _ (no_giving_cost _ _ _ Tail) _).
+    assert (Rows : fetch L p = Some (map_value T_terms (enc_terms ps))).
+    { unfold L,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (change (root p) with f;unfold n;lia).
+      eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
+    destruct range_marks as (Here & _ & First & Past & Star & Next).
+    unfold scale_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
+    cbn [sequel load]. eapply pass_load;[exact Rows|reflexivity|reflexivity|apply resting].
+Qed.
+
 Lemma limit_parts : forall E a M c f ty k J ps x g w s,
   let q := at_cell f in let p := terms f in let n := S c in
   let L := working (S n) (factor_memory n (-1) M) 0 [] 0 in
@@ -481,19 +509,9 @@ Proof.
   intros * Fresh Field Ty Width Nonzero. destruct w as [|w];[contradiction|].
   assert (Get : fetch M q = Some (enc_expression ps x)).
   { unfold q,fetch. cbn [at_cell root]. now rewrite Field. }
-  destruct (NativeUnrTableSingleReturn.negative_scale_start E M n q ps x
-    (Caller (below_entry a q ty)::Caller k::J) Get) as (start & Head & Tail).
-  exists start. split.
-  - refine (passage_join E [] _ _ [] _ (limit_start E M c a q ty w s ps x k J Get Ty Width) _).
-    refine (passage_join E [] _ _ [] _ (negate_entry E M c q ps x (below_entry a q ty) (Caller k::J) Get) _).
-    exact (no_giving_cost _ _ _ Head).
-  - refine (passage_join E [] _ _ [] _ (no_giving_cost _ _ _ Tail) _).
-    assert (Rows : fetch L p = Some (map_value T_terms (enc_terms ps))).
-    { unfold L,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (change (root p) with f;unfold n;lia).
-      eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
-    destruct range_marks as (Here & _ & First & Past & Star & Next).
-    unfold scale_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
-    cbn [sequel load]. eapply pass_load;[exact Rows|reflexivity|reflexivity|apply resting].
+  destruct (negation_parts E M c f (below_entry a q ty) (Caller k::J) ps x g Fresh Field) as (start & Head & Tail).
+  exists start. split;[|exact Tail].
+  exact (passage_join E [] _ _ [] _ (limit_start E M c a q ty w s ps x k J Get Ty Width) Head).
 Qed.
 
 Lemma limit_scan : forall E a M c f ty k J ps x g w s,
@@ -511,10 +529,10 @@ Proof.
   exact (passage_join E [] _ _ [] _ Head Tail).
 Qed.
 
-Definition limit_item origin i init es z a M c f ty k J ps tau own g :=
+Definition negation_item origin i init es z M c f back T ps tau own g :=
   let q := at_cell f in let n := S c in
   let L := working (S n) (factor_memory n (-1) M) 0 [] 0 in
-  let F := negative_stack n a q ty k J in
+  let F := scale_stack n negated_return (Caller back :: T) in
   let item := scan_item (terms f) g (Nat.pred (List.length (enc_terms ps)))
     (scale_body (S n) n q) (scale_ret n q) in
   factor_declaration i init es F /\
@@ -526,28 +544,32 @@ Definition limit_item origin i init es z a M c f ty k J ps tau own g :=
     client_at i start (tau,Running item F (State L (S (S n)))) /\
     stored_terms (fst (fst y)) f ps.
 
-Lemma limit_in_run : forall i init es z,
+Definition limit_item origin i init es z a M c f ty k J ps tau own g :=
+  negation_item origin i init es z M c f (below_entry a (at_cell f) ty) (Caller k::J) ps tau own g.
+
+Lemma negation_item_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix data site post tau own h K M c a f ty k g ix v more x w s rho held mem cmd J,
+  forall prefix data site post tau own h K M c f call back T g ix v more x rho held mem cmd J,
   let ps := (ix,v)::more in
-  let call := limit_call a (at_cell f) ty k in
   let first := at_host i tau own h call K in let y := (data,(A.outside false site first,0)) in
   let dest := at_host i rho held mem cmd J in
   es = prefix ++ post -> runs (initial i init) prefix y -> runs y post z ->
   calling (snd z) = Some dest -> client_at i first (tau,Running call K (State M c)) ->
   lookup f M = Some (Cell g (enc_expression ps x)) -> stored_terms (fst data) f ps ->
-  fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
+  passage (actual i) [] (Running call K (State M c))
+    (Running (Invoke 461 [RLoc (at_cell f)] back) T (State M c)) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  limit_item prefix i init es z a M c f ty k K ps tau own g.
+  negation_item prefix i init es z M c f back T ps tau own g.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Field Table Ty Valid Width.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Field Table InvokeAt.
   pose proof (running_below _ _ _ _ _ _ _ _ At _ _ Field) as Fresh.
-  destruct (limit_parts (actual i) a M c f ty k K ps x g w s Fresh Field Ty Valid Width)
-    as (start & Head & Tail').
+  destruct (negation_parts (actual i) M c f back T ps x g Fresh Field)
+    as (start & Negated & Tail').
+  pose proof (passage_join (actual i) [] _ _ [] _ InvokeAt Negated) as Head.
   set (q := at_cell f). set (n := S c).
   set (L := working (S n) (factor_memory n (-1) M) 0 [] 0).
-  set (F := negative_stack n a q ty k K).
+  set (F := scale_stack n negated_return (Caller back :: T)).
   set (op := scan_begin (terms f) (List.length (enc_terms ps)) (scale_body (S n) n q) (scale_ret n q)).
   assert (Kept : lookup f L = Some (Cell g (enc_expression ps x))).
   { unfold L,working,factor_memory,n. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
@@ -574,6 +596,30 @@ Proof.
   destruct Item as (before & last & tail & out & mem0 & ToItem & RestItem).
   exists before,last,tail,out,mem0.
   exact (conj (through_join _ _ _ _ _ _ ToBirth (through_join _ _ _ _ _ _ ToScan ToItem)) RestItem).
+Qed.
+
+Lemma limit_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a f ty k g ix v more x w s rho held mem cmd J,
+  let ps := (ix,v)::more in
+  let call := limit_call a (at_cell f) ty k in
+  let first := at_host i tau own h call K in let y := (data,(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix y -> runs y post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running call K (State M c)) ->
+  lookup f M = Some (Cell g (enc_expression ps x)) -> stored_terms (fst data) f ps ->
+  fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  limit_item prefix i init es z a M c f ty k K ps tau own g.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Field Table Ty Valid Width.
+  refine (negation_item_in_run i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h K M c
+    f call (below_entry a (at_cell f) ty) (Caller k::K) g ix v more x rho held mem cmd J
+    Cut Beg Tail End At Field Table _).
+  destruct w as [|w];[contradiction|].
+  exact (limit_start (actual i) M c a (at_cell f) ty w s ps x k K
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Field) Ty Valid).
 Qed.
 
 Lemma coefficient_written : forall E M c f v g t,

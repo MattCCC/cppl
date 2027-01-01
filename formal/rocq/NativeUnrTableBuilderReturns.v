@@ -11730,6 +11730,57 @@ Proof.
     unfold DivKnown.largest_slot. now rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
 Qed.
 
+Definition remainder_negated i init es z choices own last b ix cb frames W clock :=
+  let value := NativeUnrTableSubtractText.successful [(ix,(-1)%Z)] 0 in
+  prior_delivery i init es (S clock) \/
+  exists front D pending out suffix h t d,
+    let start := at_host i choices own h (cb value) frames in
+    let pt := ((D,pending),(A.outside false out start,0)) in
+    terms_only i init last front /\
+    es = front ++ suffix /\ runs (initial i init) front pt /\ runs pt suffix z /\
+    client_at i start (choices,Running (cb value) frames (State W d)) /\
+    stored_terms D b [(ix,1%Z)] /\ outgoing D = Some t /\ rows t = enc_terms [(ix,(-1)%Z)].
+
+Lemma remainder_negated_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall choices own last entry out suffix saved cb frames W clock b ix,
+  let cmd := Invoke 461 [RLoc (at_cell b)] cb in
+  let first := at_host i choices own saved cmd frames in
+  let y := (entry,(A.outside false out first,0)) in
+  fits_index ix -> lookup b W = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
+  stored_terms (fst entry) b [(ix,1%Z)] ->
+  es = last ++ suffix -> runs (initial i init) last y -> runs y suffix z ->
+  client_at i first (choices,Running cmd frames (State W clock)) ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  remainder_negated i init es z choices own last b ix cb frames W clock.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End.
+  intros choices own last entry out suffix saved cb frames W clock b ix cmd first y Index Field Physical Parts Start Rem View.
+  destruct (NativeUnrTableWrapRegistration.negation_item_in_run i init es z Ready Ow Fit Earlier Prior
+    last entry out suffix choices own saved frames W clock b cmd cb frames 1 ix 1 [] 0 rho held mem op J
+    Parts Start Rem End View Field Physical ltac:(apply resting))
+    as [Done|(Birth & Old & _ & pre & [data point] & post & out1 & live &
+      EnterFlow & Cut & Beg & Tail & Back & At & Terms)];[now left|].
+  cbn [snd] in Back. subst point.
+  assert (Unit : fits_wide 1) by (unfold fits_wide;lia).
+  assert (Minus : fits_wide (-1)) by (unfold fits_wide;lia).
+  assert (Zero : fits_wide 0) by (unfold fits_wide;lia).
+  destruct (NativeUnrTableFactorLimit.scale_rows_in_run_for i init es z Ready Ow Fit Earlier Prior
+    W clock b cb frames [(ix,1%Z)] choices own 1 0 rho held mem op J End Old Field Zero Zero
+    ltac:(repeat constructor) (conj (conj Index Unit) I) (conj Minus I) ltac:(discriminate)
+    0 0 0 [] (S (S (S clock))) pre data out1 post live eq_refl eq_refl Cut Beg Tail At Terms
+    (or_introl (conj eq_refl (conj eq_refl Birth))))
+    as [Done|[Lost|(front & D & pending & where_ & rem & final & tree & d &
+      LoopFlow & Split & Before & Keep & Now & Stored & Moved & Rows)]].
+  - now left.
+  - right;left. exact (prior_delivery_in_run _ _ _ _ Ready Ow Fit Earlier Prior Lost).
+  - right;right. exists front,D,pending,where_,rem,final,tree,d.
+    split;[exact (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ EnterFlow) LoopFlow)|].
+    exact (conj Split (conj Before (conj Keep (conj Now (conj Stored (conj Moved Rows)))))).
+Qed.
+
 Definition after_remainder i init es z choices own a n Q u c val (s : bool) ix ret K f test :=
   let b := S (S c) in let p := copy_place true c in let r := at_cell b in
   let margin := (- DivKnown.max_rest val)%Z in
@@ -11749,16 +11800,17 @@ Definition after_remainder i init es z choices own a n Q u c val (s : bool) ix r
          let W := DivKnown.largest_slot N u val true f in
          exists pt, result_at last i init es z choices own (fun _ => cmd) frames (State W clock) (Normal (RVal VUnit)) /\
            runs (initial i init) last pt /\ stored_terms (fst (fst pt)) b [(ix,1%Z)] /\
-           lookup b W = Some (Cell 1 (enc_expression [(ix,1%Z)] 0))
+           lookup b W = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) /\
+           remainder_negated i init es z choices own last b ix (DivKnown.opposite_entry a p r u f) frames W clock
        else result_at last i init es z choices own (finish_quotient n) (skipn 8 K)
          (State (skipn 8 N) clock) (Normal (accepted VUnit))).
 
 Lemma after_remainder_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall dest, calling (snd z) = Some dest ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   forall choices own a n Q u c val s ix ret K f test before g H cs,
-  a < c -> S (S c) < u -> S (S u) < f ->
+  a < c -> S (S c) < u -> S (S u) < f -> fits_index ix ->
   lookup a Q = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) ->
   lookup (S (S c)) Q = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
   stored_terms before (S (S c)) [(ix,1%Z)] ->
@@ -11766,10 +11818,12 @@ Lemma after_remainder_in_run : forall i init es z,
      identity_exit n (RVal (VExp RUnit (RClass C_CoreError) ok out))) ->
   identity_scope (actual i) a n K Q ->
   known_below i init es z choices own a Q u c val s ix ret K f test before ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   after_remainder i init es z choices own a n Q u c val s ix ret K f test.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End.
-  intros * Age Low Late Get Field Stored Back Scope.
+  set (dest := at_host i rho held mem op J) in *.
+  intros * Age Low Late Index Get Field Stored Back Scope.
   unfold known_below,after_remainder. cbv zeta.
   set (b := S (S c)) in *. set (p := copy_place true c). set (r := at_cell b).
   set (L := DivKnown.bound_memory Q u val s).
@@ -11798,7 +11852,7 @@ Proof.
          (finish_quotient n) (skipn 8 K) (State (skipn 8 Q) (S clock)) (Normal comparison_error) [] _ End Seen
          (passage_join (actual i) [] _ _ [] _ (DivKnown.below_rejected (actual i) Q u a p r val s f ret K clock) Exit))
          as (last & Local & Returned).
-       exists last,(S clock). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Local)|]. now left. }
+       right. exists last,(S clock). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Local)|]. now left. }
   set (more := cs ++ [NativeUnrTableFinishText.constraint_value
          (NativeUnrTableFinishInvocation.kept_pairs [(ix,1%Z)]) (0+margin)]) in *.
   set (cl := Cell (S g) (NativeUnrTableRegistrationBound.around H more)).
@@ -11819,7 +11873,7 @@ Proof.
        destruct (advance_result_at pre i init es z choices own k frames W clock (Normal (accepted VUnit))
          (finish_quotient n) (skipn 8 K) (State (skipn 8 N) (S clock)) (Normal (accepted VUnit)) [] _ End Seen
          (passage_join (actual i) [] _ _ [] _ Continue Exit)) as (last & Local & Returned).
-       exists last,(S clock). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Local)|].
+       right. exists last,(S clock). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Local)|].
        right. exists g,H,cs. exact (conj Get (conj Range (conj Size Returned))). }
   assert (AtL : lookup b L = Some (Cell 1 (enc_expression [(ix,1%Z)] 0))).
   { unfold L,DivKnown.bound_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
@@ -11836,10 +11890,13 @@ Proof.
   destruct (follow_terms_from i init es z Ready Ow Fit Earlier Prior pre data out post choices own live frames W clock
     b 1 _ [(ix,1%Z)] 0%Z (k (accepted VUnit)) cmd frames W (S clock) [] dest
     Cut Beg Rest End At AtW AtW Donor Continue) as (last & entry & suffix & saved & Reads & Parts & Start & Rem & View & Physical).
+  destruct (remainder_negated_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+    choices own last entry out suffix saved (DivKnown.opposite_entry a p r u f) frames W (S clock) b ix
+    Index AtW Physical Parts Start Rem View) as [Done|Next];[now left|right].
   exists last,(S clock). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Reads)|].
   right. exists g,H,cs. split;[exact Get|]. split;[exact Range|]. split;[exact Size|].
   exists (entry,(A.outside false out (at_host i choices own saved cmd frames),0)).
-  split;[|exact (conj Start (conj Physical AtW))].
+  split;[|exact (conj Start (conj Physical (conj AtW Next)))].
   exists (entry,(A.outside false out (at_host i choices own saved cmd frames),0)),suffix,out,saved.
   exact (conj Parts (conj Start (conj Rem (conj eq_refl View)))).
 Qed.
@@ -11966,16 +12023,17 @@ Proof.
       choices own a Q u c val s ix ret K f test gen h xs ltac:(unfold u;lia)
       ltac:(unfold u;lia) Late Index Wide OK GetQ GetR t out1 saved post Cut Run Tail Now Stored)
       as [Done|Bound];[now left|].
+    assert (ScopeQ : identity_scope (actual i) a n K Q).
+    { intros cl0 stop result. cbv zeta. rewrite Eq,NativeCxxHeapLogic.update_update.
+      apply Scope. }
+    destruct (after_remainder_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+      choices own a n Q u c val s ix ret K f test (fst t) gen h xs Age
+      ltac:(unfold u;lia) Late Index GetQ GetR Stored Back ScopeQ Bound) as [Done|Next];[now left|].
     right. exists pre,Q,tick,(accepted VUnit). split;[exact Time|]. split;[exact Flow|]. split;[exact Changes|].
     right. split;[reflexivity|]. exists ret,f. split;[exact Back|]. split;[exact Late|]. fold u. rewrite OK.
     exists test. eexists. split;[exact (through_join _ _ _ _ _ _ Reads Rest)|]. split;[exact Reached|].
     split;[exact Run|]. split;[exact GetR|].
-    refine (conj Stored (conj Bound _)).
-    refine (after_remainder_in_run i init es z Ready Ow Fit Earlier Prior _ End
-      choices own a n Q u c val s ix ret K f test (fst t) gen h xs Age
-      ltac:(unfold u;lia) Late GetQ GetR Stored Back _ Bound).
-    intros cl0 stop result. cbv zeta. rewrite Eq,NativeCxxHeapLogic.update_update.
-    apply Scope.
+    exact (conj Stored (conj Bound Next)).
   - right. exists pre,Q,tick,(accepted VUnit). split;[exact Time|]. split;[exact Flow|]. split;[exact Changes|].
     right. split;[reflexivity|]. exists ret,f. split;[exact Back|]. split;[exact Late|]. fold u. rewrite OK.
     set (msg := DivKnown.outside_msg) in *.
