@@ -3280,6 +3280,121 @@ Proof.
   - exact (enter_polynomial _ _ _ _ _ _ _ _ _ _ g pl v w sign Ty Place At).
 Qed.
 
+
+From CppL Require NativeUnrTableBuildReturn NativeUnrTableCopyReceipt.
+
+Lemma polynomial_payment : forall E M n a term ty f key err d K,
+  core_error err ->
+  local_payment E (Running (polynomial_after (prepared_env a term ty n f key) (prepared_exit n)
+    (polynomial_error err)) K (State M d)) (copy_request err (S d)).
+Proof. intros *;error_read "read". Qed.
+
+Definition polynomial_exit i x es z rho owner out a term ty n f key K M d value :=
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  let first := at_host i rho owner out (polynomial_after env ret value) K in
+  exists err events mid tail saved,
+    let answer := rejected_answer (actual i) d err in
+    let final := ends (fun v => ret (CReturn v)) K (State M (after err (S d))) answer in
+    let here := actual_client i rho owner saved final in
+    value = polynomial_error err /\ core_error err /\ refusal (actual i) err (S d) = None /\
+    es = events ++ tail /\ runs x events mid /\ runs mid tail z /\
+    at_client mid here /\ host_walk first events here /\ client_at i here (rho,final) /\
+    no_unwind_at i mid tail z.
+
+Definition polynomial_start i x es z rho owner out a term ty n f key K M d w sign poly :=
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  let value := NativeUnrTablePathValue.read_object w sign poly in
+  let first := at_host i rho owner out (polynomial_after env ret (RVal value)) K in
+  let cmd := expression_body env ret d in let J := expression_stack d K in
+  let B := expression_cells M d w sign poly 0 [] 0 in
+  let val := enc_expression [] 0 in let e := BeginCell val in
+  exists events r v t u tail saved k live,
+    let here := at_host i rho owner saved (Begin val k) (Automatic d::K) in
+    let last := at_host i rho owner live cmd J in
+    es = events ++ e::tail /\ runs x events (r,v) /\ stepP (r,v) = Some (e,(t,u)) /\
+    runs (t,u) tail z /\ host_walk first events here /\ at_client (r,v) here /\
+    client_at i here (rho,Running (Begin val k) (Automatic d::K) (born value (State M d))) /\
+    next (client saved) = S d /\ fst t = begin_cell (fst r) (S d) val /\
+    non_table_step here = Some (e,last) /\ at_client (t,u) last /\
+    client_at i last (rho,Running cmd J (State B (S (S d)))) /\ no_unwind_at i (t,u) tail z.
+
+Definition polynomial_delivered i x es z rho owner out a term ty n f key K M d v w sign value :=
+  let poly := Normalize.read w sign v in
+  polynomial_exit i x es z rho owner out a term ty n f key K M d value \/
+  (value = RVal (NativeUnrTablePathValue.read_object w sign poly) /\
+    Syntax.int_ty_ok w sign = true /\ NativeKernelLinear.polynomial_fits w sign poly /\
+    polynomial_start i x es z rho owner out a term ty n f key K M d w sign poly).
+
+Lemma polynomial_delivery : forall i tau own h q read J raw l x fees next y es z
+    rho owner out a term ty n f key K M d v w sign value,
+  let current := at_host i tau own h (Load q read) J in
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  let c := polynomial_after env ret value in let first := at_host i rho owner out c K in
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  runs y es z -> at_client y first -> client_at i first (rho,Running c K (State M d)) ->
+  polynomial_reply w sign v (NativeUnrTableLogic.Normal value) -> no_unwind_at i y es z ->
+  polynomial_delivered i y es z rho owner out a term ty n f key K M d v w sign value.
+Proof.
+  intros * Get Hit Ask End Run Entered Seen [(poly & -> & OK & -> & Items)|(err & -> & Error)] Safe.
+  2: { left. set (answer := rejected_answer (actual i) d err).
+       set (node := ends (fun v => ret (CReturn v)) K (State M (after err (S d))) answer).
+       destruct (through_payment i tau own h q read J raw l x fees next z y es rho owner out
+         (Running c K (State M d)) node (copy_request err (S d))
+         Get Hit Ask End Run Entered Seen ltac:(unfold node;destruct answer;exact I)
+         ltac:(intros;unfold node,answer,rejected_answer;destruct (refusal _ _ _);exact I)
+         (polynomial_rejected _ _ _ _ _ _ _ _ _ _ _ Error)
+         (polynomial_payment _ _ _ _ _ _ _ _ _ _ _ Error))
+         as (events & mid & tail & saved & Cut & Prefix & Suffix & Arrived & Steps & At).
+       exists err,events,mid,tail,saved.
+       refine (conj eq_refl (conj Error (conj _ (conj Cut (conj Prefix (conj Suffix (conj Arrived
+         (conj Steps (conj At (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix)))))))))).
+       destruct (refusal (actual i) err (S d)) as [ex|] eqn:Denied;[|reflexivity].
+       exfalso. refine (no_lost_storage i y es z events mid tail rho owner saved node
+         Safe Cut Prefix Suffix Arrived At ex K (State M (after err (S d))) _ _).
+       - unfold node,answer,rejected_answer. now rewrite Denied.
+       - unfold refusal in Denied. destruct (owns_storage err);
+           [exact (serve_kind _ _ _ _ _ Denied)|discriminate]. }
+  right. refine (conj eq_refl (conj OK (conj Items _))).
+  set (poly := Normalize.read w sign v).
+  set (obj := NativeUnrTablePathValue.read_object w sign poly).
+  set (val := enc_expression [] 0). set (e := BeginCell val).
+  destruct (polynomial_declaration (actual i) M n a term ty f key d K w sign poly)
+    as (k & Start & Bind).
+  set (L := (d,Cell 0 obj)::M).
+  destruct (through_charge i tau own h q read J raw l x fees next z y es rho owner out
+    (Running c K (State M d)) (Running (Begin val k) (Automatic d::K) (State L (S d))) []
+    Get Hit Ask End Run Entered Seen I ltac:(intros;exact I) Start (or_introl eq_refl))
+    as (pre & pt & rem & saved & Cut & Prefix & Suffix & Here & Walk & At).
+  set (cmd := expression_body env ret d). set (F := expression_stack d K).
+  set (B := expression_cells M d w sign poly 0 [] 0).
+  assert (Step : @client_trace_in ClientOnly (actual i) (Running (Begin val k) (Automatic d::K)
+    (State L (S d))) [e] (Running cmd F (State B (S (S d))))).
+  { econstructor.
+    - split;[reflexivity|intros;exact (conj I eq_refl)].
+    - intros;reflexivity.
+    - cbn [born NativeCxxValue.next]. rewrite Bind. constructor. }
+  destruct (NativeUnrTableBuildReturn.client_from_trace i rho owner saved (Begin val k)
+    (Automatic d::K) L (S d) [e] cmd F B (S (S d)) At Step) as (live & Move & Done).
+  destruct (quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Get Hit Ask End Suffix Here Move eq_refl I) as (after & tail & Split & Birth & Rest & There).
+  destruct pt as [[R mark] [[active client0 notes policy] count]], after as [t u].
+  assert (Clock : NativeCxxValue.next (client saved) = S d).
+  { destruct At as ([_ StateAt] & _). inversion StateAt. reflexivity. }
+  assert (Born : stepP ((R,mark),(A.Point active client0 notes policy,count)) = Some (e,(t,u))).
+  { inversion Birth as [|? j mid ? ? One Next];subst. inversion Next;subst. exact One. }
+  pose proof Here as [site StartAt]. destruct active as [flag segment0].
+  cbn [snd A.active fst] in StartAt. subst segment0.
+  pose proof (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Born) as [_ Heap].
+  rewrite Clock in Heap.
+  exists pre,(R,mark),(A.Point (flag,AtClient site (at_host i rho owner saved (Begin val k)
+    (Automatic d::K))) client0 notes policy,count),t,u,tail,saved,k,live.
+  refine (conj (eq_trans Cut (f_equal (app pre) Split)) (conj Prefix (conj Born (conj Rest
+    (conj Walk (conj Here (conj At (conj Clock (conj Heap (conj _ (conj There (conj Done _)))))))))))).
+  - inversion Move as [|? j mid ? ? One Next];subst. inversion Next;subst. exact One.
+  - exact (unwind_suffix _ _ _ _ _ _ _ (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix) Split Birth).
+Qed.
+
 Definition miss_answer i x es z sigma owner storage a term ty n f key K M c v w sign :=
   let env := prepared_env a term ty n f key in let k := polynomial_after env (prepared_exit n) in
   let first := at_host i sigma owner storage (value_miss a term ty n f key) K in
@@ -3294,7 +3409,8 @@ Definition miss_answer i x es z sigma owner storage a term ty n f key K M c v w 
     suffix = events ++ tail /\ runs y events mid /\ runs mid tail z /\
     at_client mid final /\ host_walk invoke events final /\
     client_at i final (rho,ends k K (State M d) answer) /\
-    S c <= d /\ polynomial_reply w sign v answer /\ no_unwind_at i mid tail z.
+    S c <= d /\ polynomial_reply w sign v answer /\ no_unwind_at i mid tail z /\
+    polynomial_delivered i mid tail z rho owner out a term ty n f key K M d v w sign value.
 
 Lemma miss_before_load : forall ctx im tau own h q read J raw l x fees next y es z
     sigma owner storage a term ty n f key K M c v w sign ds limits G r St,
@@ -3325,9 +3441,12 @@ Proof.
   pose proof (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix) as Quiet.
   destruct result as [value|err].
   - exists pre,pt,suffix,g,pl,held,events,rho,out,d,value,mid,tail.
-    exact (conj Cut (conj Prefix (conj Suffix (conj Walk (conj Here (conj At (conj Part (conj Head
+    pose proof (unwind_suffix _ _ _ _ _ _ _ Quiet Part Head) as Never.
+    refine (conj Cut (conj Prefix (conj Suffix (conj Walk (conj Here (conj At (conj Part (conj Head
       (conj Tail (conj On (conj Steps (conj View (conj Later (conj Good
-        (unwind_suffix _ _ _ _ _ _ _ Quiet Part Head))))))))))))))).
+        (conj Never _))))))))))))))).
+    exact (polynomial_delivery i tau own h q read J raw l x fees next mid tail z rho owner out
+      a term ty n f key K M d v w sign value Get Hit Ask End Tail On View Good Never).
   - exfalso. exact (Quiet events mid tail rho owner out K err (State M d) Part Head Tail On View Good).
 Qed.
 

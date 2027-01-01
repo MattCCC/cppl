@@ -149,6 +149,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.no_remaining_charge
   NativeUnrCheckDelivery.literal_before_charge
   NativeUnrCheckDelivery.miss_scope
+  NativeUnrCheckDelivery.polynomial_payment
+  NativeUnrCheckDelivery.polynomial_delivery
   NativeUnrCheckDelivery.miss_before_load
   NativeUnrCheckDelivery.probe_before_load
   NativeUnrCheckDelivery.read_after_first
