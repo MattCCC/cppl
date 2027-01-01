@@ -29,4 +29,6 @@ Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.posted_product
   NativeUnrTableScaleReturn.terms_cursor_from
   NativeUnrTableScaleReturn.expression_give_trace
-  NativeUnrTableScaleReturn.expression_rows_given.
+  NativeUnrTableScaleReturn.expression_rows_given
+  NativeUnrTableScaleReturn.range_append_link
+  NativeUnrTableScaleReturn.appended_range.

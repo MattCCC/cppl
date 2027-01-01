@@ -4,4 +4,5 @@ Print Assumptions NativeUnrTablePathWrapText.wrap_site
   NativeUnrTablePathWrapText.negative_modulus_fits
   NativeUnrTablePathWrapText.reduced_factor
   NativeUnrTablePathWrapText.call_reduced
-  NativeUnrTablePathWrapText.reduced_prefix.
+  NativeUnrTablePathWrapText.reduced_prefix
+  NativeUnrTablePathWrapText.reduced_begin.

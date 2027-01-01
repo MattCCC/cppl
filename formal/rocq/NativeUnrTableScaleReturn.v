@@ -945,6 +945,24 @@ Proof.
   exact (conj (saved_table _ _ _ _ _ _ _ Spared Addr Apart Stored) Rows).
 Qed.
 
+From CppL Require Import NativeUnrTablePathRangeInsert.
+
+Lemma range_append_link : forall pair R a g ix M c ps x q arg v k,
+  lookup a M = Some (Cell g (enc_expression ps x)) ->
+  fetch M q = Some (V_index ix) -> fits_index ix -> fits_wide v ->
+  insert_arguments T_terms M (range_method pair) [arg] (V_wide v) (V_wide v) ->
+  (forall t, rows t = enc_terms ps -> keyed_by t (map fst ps)) ->
+  stored_terms R a ps ->
+  linked R M c (memory (space R)) (Invoke (range_method pair) [RLoc (terms a);RLoc q;arg] k).
+Proof.
+  intros * Get Key Index Wide Args Ordered (slot & tag & t & Addr & Stored & Rows).
+  refine (AtNumericInsert R M c _ T_terms slot tag t (map fst ps) g (terms a) q ix (range_method pair)
+    [arg] (V_wide v) (V_wide v) k Addr eq_refl eq_refl Stored (Ordered t Rows)
+    _ _ Key Index Args (wide_coerces _ Wide)).
+  - rewrite Rows. exists (enc_expression ps x). split;[exact Get|]. split;[now left|reflexivity].
+  - split;[reflexivity|]. constructor;[eexists;reflexivity|constructor].
+Qed.
+
 Lemma append_link : forall R a g ix M c ps x q arg v k,
   lookup a M = Some (Cell g (enc_expression ps x)) ->
   fetch M q = Some (V_index ix) -> fits_index ix -> fits_wide v ->
@@ -952,13 +970,95 @@ Lemma append_link : forall R a g ix M c ps x q arg v k,
   (forall t, rows t = enc_terms ps -> keyed_by t (map fst ps)) ->
   stored_terms R a ps ->
   linked R M c (memory (space R)) (Invoke 137 [RLoc (terms a);RLoc q;arg] k).
+Proof. exact (range_append_link true). Qed.
+
+Lemma appended_range : forall pair i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site e rest tau own h K L c a g ps x q ix arg v k dest,
+  let p := terms a in let cmd := Invoke (range_method pair) [RLoc p;RLoc q;arg] k in
+  let first := at_host i tau own h cmd K in let y := (data,(A.outside false site first,0)) in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix y -> runs y (e::rest) z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running cmd K (State L c)) ->
+  lookup a L = Some (Cell g (enc_expression ps x)) -> fetch L q = Some (V_index ix) ->
+  fits_wide v -> insert_arguments T_terms L (range_method pair) [arg] (V_wide v) (V_wide v) -> fits_index ix ->
+  Forall (fun n => n < ix) (map fst ps) ->
+  (forall t, rows t = enc_terms ps -> keyed_by t (map fst ps)) ->
+  exists fs r post out raw result g' N tree,
+    let ys := reduced_rows ps ix v result in
+    let saved := NativeUnrTableCallbacks.at_clock raw (S c) in
+    let back := response_point (actual i) tau own saved k K result 0 in
+    terms_only i init prefix (prefix ++ fs) /\
+    e :: rest = fs ++ post /\ runs y fs r /\ runs r post z /\
+    snd r = (A.outside false out back,0) /\ client_at i back (tau,ends k K (State N (S c)) result) /\
+    row_saved T_terms own h raw L N p g g' tree /\
+    map_at T_terms (rows tree) g' (State N (S c)) p /\ rows tree = enc_terms ys /\
+    stored_terms (fst (fst r)) a ys /\
+    (forall f terms, f <> a -> stored_terms (fst data) f terms -> stored_terms (fst (fst r)) f terms) /\
+    NativeUnrTableStack.charged (actual i) result (requests fs) /\
+    requests fs = [(c,0,[Row (i_key T_terms) (i_value T_terms)])] /\
+    serve (actual i) c 0 [Row (i_key T_terms) (i_value T_terms)] = match result with Thrown err => Some err | Normal _ => None end.
 Proof.
-  intros * Get Key Index Wide Args Ordered (slot & tag & t & Addr & Stored & Rows).
-  refine (AtNumericInsert R M c _ T_terms slot tag t (map fst ps) g (terms a) q ix 137
-    [arg] (V_wide v) (V_wide v) k Addr eq_refl eq_refl Stored (Ordered t Rows)
-    _ _ Key Index Args (wide_coerces _ Wide)).
-  - rewrite Rows. exists (enc_expression ps x). split;[exact Get|]. split;[now left|reflexivity].
-  - split;[reflexivity|]. constructor;[eexists;reflexivity|constructor].
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Key Wide Args Index Below Ordered.
+  assert (Call : calling (snd y) = Some first) by (destruct pair;reflexivity).
+  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache) _ _ _ Ready Ow Fit Earlier Prior
+    prefix data (snd y) tau own h K (range_method pair) [RLoc p;RLoc q;arg] k
+    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg Call) as (pi & Past & View & Owned & Link).
+  rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) in View,Link.
+  assert (Read : fetch L p = Some (map_value T_terms (enc_terms ps))).
+  { eapply NativeCxxLogic.fetch_member;[exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity]. }
+  destruct (NativeUnrTableCoefficientReturn.inserted_terms pair _ _ _ _ _ _ _ _ ps Link Read)
+    as (slot & tag & t & Addr & Stored & Rows).
+  assert (Map : map_at T_terms (rows t) g (State L c) p).
+  { rewrite Rows. exists (enc_expression ps x). split;[exact Get|]. split;[now left|reflexivity]. }
+  destruct (member_until _ _ _ _ _ _ Tail Call End)
+    as (from & fs & r & post & out & back & num & Found & Split & Head & Rest & Text & Back & Save & Done & Time).
+  pose proof (NativeUnrTablePosted.put_mode i tau own h k K L c (range_method pair) p [RLoc q;arg]
+    T_terms (rows t) View (map_fetch _ _ _ _ _ Map)) as Mode.
+  specialize (Time ltac:(destruct pair;exact Mode)). subst num.
+  pose proof (located_at (fst data) (actual i) tau own h (range_method pair) [RLoc p;RLoc q;arg] k K
+    p slot from ltac:(destruct pair;reflexivity) Addr Found) as Located.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Small.
+  assert (Flow : terms_only i init prefix (prefix ++ fs)).
+  { refine (through_member i init prefix y first from fs out back tau own h K (range_method pair)
+      [RLoc p;RLoc q;arg] k terms_receiver Beg Call eq_refl _ Found Text).
+    right. exists a. eexists. reflexivity. }
+  rewrite Located in Text.
+  destruct (space (fst data)) as [D m] eqn:Heap.
+  set (stored := HStore (State [] c) (State L c) (State D m) (calls (fst data)) (claims (fst data))).
+  assert (Natural : natural_table T_terms stored slot tag t (map fst ps)).
+  { split;[reflexivity|]. split;[reflexivity|]. split;[exact Stored|]. exact (conj (Ordered t Rows) Small). }
+  assert (Own : own_object p) by (split;[reflexivity|constructor;[eexists;reflexivity|constructor]]).
+  destruct (insert_segment i (turn (actual i)) (local_store from) T_terms tau own h k K L c D m
+    (calls (fst data)) (claims (fst data)) slot tag t (map fst ps) g p q ix (range_method pair) [arg]
+    (V_wide v) (V_wide v) Natural Map Own Key Index
+    Args (wide_coerces _ Wide) At)
+    as (full & physical & events & steps & ns & saved & N & endc & result & t' & keys & stamp &
+      Walk & _ & _ & Alike & _ & _ & _ & _ & Clock & _ & Charge & _ & Seen & New & Field & Written & Body & Put & _).
+  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Walk eq_refl) as [Length Same].
+  injection Same as -> ->.
+  destruct (NativeUnrTablePathWrapTerm.reduced_append _ stored _ _ ps _ _ _ _ _ _ _ _
+    Stored (proj1 (proj2 (proj2 New))) Rows Below Alike Put) as (Spent & Tick & WrittenRows).
+  assert (Cost : endc = S c) by exact (eq_trans (eq_sym Clock) Tick). clear Clock. subst endc.
+  pose proof (closed_term _ _ _ _ _ _ Body) as Exit.
+  pose proof (truns_questions _ _ _ _ _ _ Exit) as Bill. rewrite Spent in Bill.
+  eexists fs,r,post,_,saved,result,stamp,N,t'.
+  split;[exact Flow|].  split;[exact Split|]. split;[exact Head|]. split;[exact Rest|].
+  split;[rewrite Back;destruct pair,result;reflexivity|]. split;[exact Seen|].
+  split;[exact Written|]. split;[exact Field|]. split;[exact WrittenRows|]. split.
+  - rewrite Save. exists slot,tag,t'. exact (conj Addr (conj (proj1 (proj2 (proj2 New))) WrittenRows)).
+  - split.
+    { rewrite Save. apply (other_terms _ _ a slot Addr).
+      refine (natural_put _ _ _ _ _ _ stored _ _ _ _ _ full _ _ _ p Owned
+        (eq_sym Heap) Addr ltac:(change ((a =? a)%nat && false = false);apply andb_false_r) Natural Put _).
+      reflexivity. }
+    rewrite Length. split;[exact Charge|]. split;[exact Bill|].
+    destruct Put as (_ & _ & _ & _ & j & [(u & _ & _ & Empty & _)|(_ & _ & _ & Result)]).
+    + rewrite Spent in Empty. discriminate.
+    + cbn [next client] in Result.
+      destruct (serve (actual i) c 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|].
+      * destruct Result as [-> _]. destruct result;[contradiction|]. now f_equal.
+      * destruct Result as [-> _]. destruct result;[reflexivity|contradiction].
 Qed.
 
 Lemma appended_rows : forall i init es z,
@@ -987,67 +1087,7 @@ Lemma appended_rows : forall i init es z,
     NativeUnrTableStack.charged (actual i) result (requests fs) /\
     requests fs = [(c,0,[Row (i_key T_terms) (i_value T_terms)])] /\
     serve (actual i) c 0 [Row (i_key T_terms) (i_value T_terms)] = match result with Thrown err => Some err | Normal _ => None end.
-Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Key Wide Args Index Below Ordered.
-  assert (Call : calling (snd y) = Some first) by reflexivity.
-  destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache) _ _ _ Ready Ow Fit Earlier Prior
-    prefix data (snd y) tau own h K 137 [RLoc p;RLoc q;arg] k
-    ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg Call) as (pi & Past & View & Owned & Link).
-  rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) in View,Link.
-  assert (Read : fetch L p = Some (map_value T_terms (enc_terms ps))).
-  { eapply NativeCxxLogic.fetch_member;[exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity]. }
-  destruct (NativeUnrTableCoefficientReturn.prior_rows _ _ _ _ _ _ _ _ ps Link Read)
-    as (slot & tag & t & Addr & Stored & Rows).
-  assert (Map : map_at T_terms (rows t) g (State L c) p).
-  { rewrite Rows. exists (enc_expression ps x). split;[exact Get|]. split;[now left|reflexivity]. }
-  destruct (member_until _ _ _ _ _ _ Tail Call End)
-    as (from & fs & r & post & out & back & num & Found & Split & Head & Rest & Text & Back & Save & Done & Time).
-  specialize (Time (NativeUnrTablePosted.put_mode i tau own h k K L c 137 p [RLoc q;arg]
-    T_terms (rows t) View (map_fetch _ _ _ _ _ Map))). subst num.
-  pose proof (located_at (fst data) (actual i) tau own h 137 [RLoc p;RLoc q;arg] k K
-    p slot from eq_refl Addr Found) as Located.
-  pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Small.
-  assert (Flow : terms_only i init prefix (prefix ++ fs)).
-  { refine (through_member i init prefix y first from fs out back tau own h K 137
-      [RLoc p;RLoc q;arg] k terms_receiver Beg Call eq_refl _ Found Text).
-    right. exists a. eexists. reflexivity. }
-  rewrite Located in Text.
-  destruct (space (fst data)) as [D m] eqn:Heap.
-  set (stored := HStore (State [] c) (State L c) (State D m) (calls (fst data)) (claims (fst data))).
-  assert (Natural : natural_table T_terms stored slot tag t (map fst ps)).
-  { split;[reflexivity|]. split;[reflexivity|]. split;[exact Stored|]. exact (conj (Ordered t Rows) Small). }
-  assert (Own : own_object p) by (split;[reflexivity|constructor;[eexists;reflexivity|constructor]]).
-  destruct (insert_segment i (turn (actual i)) (local_store from) T_terms tau own h k K L c D m
-    (calls (fst data)) (claims (fst data)) slot tag t (map fst ps) g p q ix 137 [arg]
-    (V_wide v) (V_wide v) Natural Map Own Key Index
-    Args (wide_coerces _ Wide) At)
-    as (full & physical & events & steps & ns & saved & N & endc & result & t' & keys & stamp &
-      Walk & _ & _ & Alike & _ & _ & _ & _ & Clock & _ & Charge & _ & Seen & New & Field & Written & Body & Put & _).
-  destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Walk eq_refl) as [Length Same].
-  injection Same as -> ->.
-  destruct (NativeUnrTablePathWrapTerm.reduced_append _ stored _ _ ps _ _ _ _ _ _ _ _
-    Stored (proj1 (proj2 (proj2 New))) Rows Below Alike Put) as (Spent & Tick & WrittenRows).
-  assert (Cost : endc = S c) by exact (eq_trans (eq_sym Clock) Tick). clear Clock. subst endc.
-  pose proof (closed_term _ _ _ _ _ _ Body) as Exit.
-  pose proof (truns_questions _ _ _ _ _ _ Exit) as Bill. rewrite Spent in Bill.
-  eexists fs,r,post,_,saved,result,stamp,N,t'.
-  split;[exact Flow|].  split;[exact Split|]. split;[exact Head|]. split;[exact Rest|].
-  split;[rewrite Back;destruct result;reflexivity|]. split;[exact Seen|].
-  split;[exact Written|]. split;[exact Field|]. split;[exact WrittenRows|]. split.
-  - rewrite Save. exists slot,tag,t'. exact (conj Addr (conj (proj1 (proj2 (proj2 New))) WrittenRows)).
-  - split.
-    { rewrite Save. apply (other_terms _ _ a slot Addr).
-      refine (natural_put _ _ _ _ _ _ stored _ _ _ _ _ full _ _ _ p Owned
-        (eq_sym Heap) Addr ltac:(change ((a =? a)%nat && false = false);apply andb_false_r) Natural Put _).
-      reflexivity. }
-    rewrite Length. split;[exact Charge|]. split;[exact Bill|].
-    destruct Put as (_ & _ & _ & _ & j & [(u & _ & _ & Empty & _)|(_ & _ & _ & Result)]).
-    + rewrite Spent in Empty. discriminate.
-    + cbn [next client] in Result.
-      destruct (serve (actual i) c 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|].
-      * destruct Result as [-> _]. destruct result;[contradiction|]. now f_equal.
-      * destruct Result as [-> _]. destruct result;[reflexivity|contradiction].
-Qed.
+Proof. exact (appended_range true). Qed.
 
 Definition product_post origin i init es z tau own f a M c K ps xs v ix ret :=
   let clock := product_clock c in let k := drop_product ret in let J := Automatic c :: K in

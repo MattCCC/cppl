@@ -110,6 +110,25 @@ Definition after_reduced a n p f d put lo hi j cont b rest :=
     (("reduced",LObj (RClass C_Expression) (at_cell b)) :: reduced_env a n p f d put lo hi j)
     rest (fun _ => done CNext) (fun u => Leave (cont u)).
 
+Local Ltac reduced_loads CellAt Box Read :=
+  expose_source; eapply pass_load; [exact Box|reflexivity|reflexivity|];
+  expose_source; eapply pass_load; [exact Box|reflexivity|reflexivity|];
+  expose_source; eapply pass_part; [exact CellAt|reflexivity|];
+  expose_source; eapply pass_load; [exact Read|reflexivity|reflexivity|].
+
+Lemma reduced_begin : forall E a n p f d put lo hi j cont K M c x,
+  lookup d M = Some (Cell 0 (operand_box true (enc_expression [] x))) ->
+  exists k, passage E []
+    (Running (reduced_source a n p f d put lo hi j cont) K (State M c))
+    (Running (Begin (enc_expression [] x) k) K (State M c)).
+Proof.
+  intros * CellAt.
+  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ CellAt) as Box.
+  assert (Read : fetch M (payload d) = Some (enc_expression [] x)).
+  { unfold fetch. change (root (payload d)) with d. rewrite CellAt. reflexivity. }
+  destruct put; eexists; reduced_loads CellAt Box Read; expose_source; apply resting.
+Qed.
+
 Lemma start_reduced : forall E a n p f d put lo hi j cont K M c rs x,
   let b := copied_clock c rs x in
   lookup d M = Some (Cell 0 (operand_box true (enc_expression rs x))) ->
@@ -126,10 +145,7 @@ Proof.
   assert (Read : fetch M (payload d) = Some (enc_expression rs x)).
   { unfold fetch. change (root (payload d)) with d. rewrite CellAt. reflexivity. }
   destruct put.
-  all: expose_source; eapply pass_load; [exact Box|reflexivity|reflexivity|].
-  all: expose_source; eapply pass_load; [exact Box|reflexivity|reflexivity|].
-  all: expose_source; eapply pass_part; [exact CellAt|reflexivity|].
-  all: expose_source; eapply pass_load; [exact Read|reflexivity|reflexivity|].
+  all: reduced_loads CellAt Box Read.
   all: unfold b,copied_clock,copy_refusal,copy_questions; unfold copy at 1;
     rewrite expression_copies; destruct (owns_storage (enc_expression rs x)).
   1,3: apply pass_acquire; cbn [next]; destruct (serve E c 0 _); [apply resting|].

@@ -175,4 +175,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.resume_coefficient
   NativeUnrTableBuilderReturns.before_registration
   NativeUnrTableBuilderReturns.registered_at_miss
+  NativeUnrTableBuilderReturns.wrap_insert_in_run
+  NativeUnrTableBuilderReturns.pay_wrap
+  NativeUnrTableBuilderReturns.comparison_at
   NativeUnrTableBuilderReturns.table_on_checks.
