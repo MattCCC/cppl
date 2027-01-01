@@ -428,7 +428,9 @@ Lemma payload_path : forall i init es z a depth v pre R y T w post,
   (forall last, P.observes i (snd z) last -> ~ NativeUnrTableStable.retired a (snd last) /\
     exists s x, store_of (snd last) = Some s /\ lookup a (memory s) = Some (Cell 0 x) /\
       outside_at depth x = false) ->
-  carries_depth a depth v (fst R) (fst T) (fst (fst z)).
+  carries_depth a depth v (fst R) (fst T) (fst (fst z)) /\
+  (depth = 0 -> direct_history i init (List.length (pre ++ [BeginCell v])) (List.length es)
+    a (fst T) (fst (fst z))).
 Proof.
   intros * Ready Ow Fit Earlier Prior Cut Prefix Step Run Open End.
   assert (Len : List.length (pre ++ [BeginCell v]) + List.length post <= List.length es)
@@ -453,7 +455,10 @@ Proof.
     + destruct (inside_edit _ _ _ _ _ _ _ _ _ _ _ Tick Active)
         as [Eq|[_ (out & _ & Eq)]];change (addresses (fst t) p = addresses (fst T) p);
         rewrite Eq;exact Keep.
-  - rewrite Here in Store. injection Store as <-. rewrite Slot in Get. injection Get as <- <-.
+  - split.
+    2: { intro Eq. subst depth. exact (rows_path _ _ _ Ready Ow Fit Earlier Prior _ _ _ Run
+           _ _ _ _ Through Len Next After Old End). }
+    rewrite Here in Store. injection Store as <-. rewrite Slot in Get. injection Get as <- <-.
     destruct (Same eq_refl) as [Bad Hold]. split;[exact Bad|]. split.
     + assert (Previous : receivers_before i init (List.length pre)).
       { intros fs' Bound'. exact (Prior fs' (Nat.lt_trans _ _ _ Bound' Lt)). }
@@ -667,33 +672,62 @@ Proof.
   exact (conj Nodes (conj Height (conj Balanced (conj Rows (conj Fit Inc))))).
 Qed.
 
-Definition projected_copy i init n q f s v R U :=
+Lemma direct_owner : forall i init start n a v R T U p clear tree s l rs,
+  carries_depth a 0 v R T U -> direct_history i init start n a T U ->
+  root l = a -> NativeCxxValue.path l = [] ->
+  expression (at_cell a) v = Some (p,clear) -> outgoing R = Some tree ->
+  rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
+  NativeUnrTableDonors.owner U s l rs \/
+  term_assignment i init start n a (next (space R)) tree.
+Proof.
+  intros * (_ & Installed & _) Kept Root Path Shape Tree Rows Fit Inc.
+  unfold installation in Installed. rewrite Shape,Tree in Installed.
+  unfold detached in Installed. rewrite Tree in Installed.
+  destruct Installed as (_ & _ & Addr & Table).
+  destruct (Kept (next (space R)) 0 tree Addr Table)
+    as [Here (tag & current & Live & _ & [Same|Write])];[left|now right].
+  assert (Equal : addresses U (NativeCxxValue.member l F_terms) = Some (next (space R))).
+  { destruct l as [b g steps]. cbn [root NativeCxxValue.path] in Root,Path. subst b steps. exact Here. }
+  left. exists (next (space R)),tag,current. split;[exact Equal|]. split;[exact Live|].
+  destruct Live as (_ & Nodes & _ & Height & Balanced).
+  exact (conj Nodes (conj Height (conj Balanced (conj (eq_trans Same Rows) (conj Fit Inc))))).
+Qed.
+
+Definition projected_copy i init start n q f s v R U :=
   forall raw l x ds k body,
     Forall (fun st => st = PSome) (NativeCxxValue.path q) ->
     lookup (root q) (memory s) = Some (Cell 0 body) ->
     fetch (memory s) q = Some raw -> expression_load q raw = Some (l,x) -> f raw = Acquire ds k ->
     exists depth, outside_at depth body = false /\ NativeCxxValue.path l = List.repeat PSome depth /\
-      (depth <> 0 -> forall p clear tree rs,
+      (forall p clear tree rs,
        expression (at_cell (root q)) v = Some (p,clear) -> outgoing R = Some tree ->
        rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
        fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
        ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rs) ->
-       NativeUnrTableRowAccess.row_origin i init n U (Load q f) s).
+       NativeUnrTableRowAccess.row_origin i init n U (Load q f) s \/
+       (depth = 0 /\ term_assignment i init start n (root q) (next (space R)) tree)).
 
-Lemma projected_owner : forall i init n q f s v R T U,
+Lemma projected_owner : forall i init start n q f s v R T U,
   (forall body depth, lookup (root q) (memory s) = Some (Cell 0 body) ->
-     outside_at depth body = false -> carries_depth (root q) depth v R T U) ->
-  projected_copy i init n q f s v R U.
+     outside_at depth body = false -> carries_depth (root q) depth v R T U /\
+     (depth = 0 -> direct_history i init start n (root q) T U)) ->
+  projected_copy i init start n q f s v R U.
 Proof.
   intros * Kept raw l x ds k body Auto Found Read Hit Fee.
   pose proof Read as Get. unfold fetch in Get. rewrite Found in Get.
   destruct (current _ _);[|discriminate]. cbn [contents] in Get.
   destruct (payload_projection _ _ _ _ _ _ Auto Get Hit) as (depth & Bad & Steps).
   specialize (Steps eq_refl). exists depth. split;[exact Bad|]. split;[exact Steps|].
-  destruct depth as [|d];[contradiction|].
-  intros _ p clear tree rs Shape Out Rows Fit Inc Receipt Nonempty Bill.
-  pose proof (nested_owner _ _ _ _ _ _ _ _ _ s _ _ (Kept _ _ Found Bad)
-    (load_root _ _ _ _ Hit) Steps Shape Out Rows Fit Inc) as Owner.
+  intros p clear tree rs Shape Out Rows Fit Inc Receipt Nonempty Bill.
+  destruct (Kept _ _ Found Bad) as [Carry History].
+  assert (Cases : NativeUnrTableDonors.owner U s l rs \/
+    (depth = 0 /\ term_assignment i init start n (root q) (next (space R)) tree)).
+  { destruct depth as [|d].
+    - destruct (direct_owner _ _ _ _ _ _ _ _ _ _ _ _ s _ _ Carry (History eq_refl)
+        (load_root _ _ _ _ Hit) Steps Shape Out Rows Fit Inc) as [Owner|Write];[now left|right;now split].
+    - left. exact (nested_owner _ _ _ _ _ _ _ _ _ s _ _ Carry
+        (load_root _ _ _ _ Hit) Steps Shape Out Rows Fit Inc). }
+  destruct Cases as [Owner|Write];[left|now right].
   left. left. intros raw' l' x' ds' k' Read' Hit' Fee' _.
   rewrite Read in Read'. injection Read' as <-. rewrite Hit in Hit'. injection Hit' as <- <-.
   rewrite Fee in Fee'. injection Fee' as <- _.
@@ -709,10 +743,13 @@ Definition routed_headers i init es (z : point) :=
         runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (BeginCell val,(t,w)) /\
         runs (t,w) post z /\ opens_slot (root q) r v (BeginCell val) t /\
         (forall tree, outgoing (fst r) = Some tree -> release_history i init prefix (r,v) tree) /\
-        projected_copy i init (List.length es) q f (src own h) val (fst r) (fst (fst z)) /\
+        projected_copy i init (List.length (prefix ++ [BeginCell val])) (List.length es)
+          q f (src own h) val (fst r) (fst (fst z)) /\
         forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
           outside_at depth body = false ->
-          carries_depth (root q) depth val (fst r) (fst t) (fst (fst z))).
+          carries_depth (root q) depth val (fst r) (fst t) (fst (fst z)) /\
+          (depth = 0 -> direct_history i init (List.length (prefix ++ [BeginCell val]))
+            (List.length es) (root q) (fst t) (fst (fst z)))).
 
 Theorem charged_headers : forall i init es R b site u tau q f K own h,
   let p := ((actual i,(tau,H.PRunning (Load q f) K own h)) : B.point) in
@@ -734,8 +771,10 @@ Proof.
       ltac:(rewrite Cut,length_app;lia) Start Out).
   - enough (Carry : forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
       outside_at depth body = false ->
-      carries_depth (root q) depth payload (fst r) (fst t) (fst R)).
-    { exact (conj (projected_owner _ _ _ _ _ _ _ _ _ _ Carry) Carry). }
+      carries_depth (root q) depth payload (fst r) (fst t) (fst R) /\
+      (depth = 0 -> direct_history i init (List.length (prefix ++ [BeginCell payload]))
+        (List.length es) (root q) (fst t) (fst R))).
+    { exact (conj (projected_owner _ _ _ _ _ _ _ _ _ _ _ Carry) Carry). }
     intros body depth Get Bad.
     refine (payload_path i init es _ _ depth _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior
       Cut Start Step End Open _).

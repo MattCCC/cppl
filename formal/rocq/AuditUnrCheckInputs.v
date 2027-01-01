@@ -129,6 +129,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.prior_release
   NativeUnrCheckSlots.payload_projection
   NativeUnrCheckSlots.nested_owner
+  NativeUnrCheckSlots.direct_owner
   NativeUnrCheckSlots.projected_owner
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts

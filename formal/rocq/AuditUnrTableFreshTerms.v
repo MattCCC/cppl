@@ -1,5 +1,18 @@
 From CppL Require NativeUnrTableFreshTerms.
-Print Assumptions NativeUnrTableFreshTerms.leaf_returned
+Print Assumptions NativeUnrTableFreshTerms.rows_returned
+  NativeUnrTableFreshTerms.empty_rows
+  NativeUnrTableFreshTerms.rows_at_slot
+  NativeUnrTableFreshTerms.rows_member
+  NativeUnrTableFreshTerms.rows_loan
+  NativeUnrTableFreshTerms.client_loan_save
+  NativeUnrTableFreshTerms.saved_rows_loan
+  NativeUnrTableFreshTerms.same_rows_leaf
+  NativeUnrTableFreshTerms.rows_inside
+  NativeUnrTableFreshTerms.rows_step
+  NativeUnrTableFreshTerms.remapped_keys
+  NativeUnrTableFreshTerms.rows_progress
+  NativeUnrTableFreshTerms.rows_path
+  NativeUnrTableFreshTerms.leaf_returned
   NativeUnrTableFreshTerms.leaf_at_slot
   NativeUnrTableFreshTerms.leaf_member
   NativeUnrTableFreshTerms.leaf_loan
