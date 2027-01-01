@@ -1,7 +1,7 @@
-(* A definition caller may store arbitrary expressions in unrelated cells.
-   Track the values visible from its inputs and fresh cells across each
-   client transition. This excludes expression copies even through optional
-   and expected wrappers, including when a definition has a gap. *)
+(* A caller may store arbitrary expressions in unrelated cells. Track
+   values visible from its inputs and fresh cells across each client
+   transition. A definition or an early refusal cannot supply the source
+   of an Expression copy, even through optional and expected wrappers. *)
 From Stdlib Require Import List String Bool Arith ZArith Lia FMapPositive.
 From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeCxxMachine NativeCxxPlatform
   NativeCxxLogic NativeCxxHeapLogic NativeCxxOperands NativeKernelSelectorReplacement
@@ -15,8 +15,12 @@ From CppL Require Import NativeTypeAdmission NativeKernelObjects NativeKernelOpe
 From CppL Require NativeKernelArithmeticReads NativeUnrRun NativeCxxTokens NativeCxxProgramTokens
   NativeUnrBufferPremiseText NativeUnrBufferWholeUses NativeUnrBufferUpdateDeclaration.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrMarks NativeUnrArgumentPositions
-  NativeCxxUnits NativeUnrBufferReview NativeUnrBufferAccessFlow NativeUnrCalls NativeUnrTableSorted
-  NativeUnrTableChecking NativeUnrTableClientCalls NativeUnrBufferClosures NativeUnrTableRouting.
+  NativeCxxUnits NativeUnrBufferReview NativeUnrBufferAccessFlow NativeUnrCalls.
+From CppL Require Import NativeKernelBoxes NativeKernelRepresentation NativeKernelOpenCoverage
+  NativeKernelObjectMatch NativeKernelImageStorage NativeKernelObservedInputs NativeKernelArgumentImage NativeKernelPublicStack
+  NativeKernelOpenCaller NativeKernelOpenRefusal NativeKernelSoundness NativeKernelAcceptance.
+From CppL Require NativeUnrCheckDispatch NativeUnrTableSurvey KernelEntry NativeKernelGuardEntry NativeUnrTableSorted
+  NativeUnrTableChecking NativeUnrTableClientCalls NativeUnrBufferClosures NativeUnrTableRouting NativeUnrTablePickedHost.
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
@@ -149,6 +153,33 @@ Qed.
 
 Definition local_control i c := match c with CReturn r => local_rv i r | _ => True end.
 
+Module L := NativeUnrLibrary.
+Module T := NativeUnrSource.
+Module Args := NativeUnrArgumentPositions.
+Module U := NativeCxxUnits.
+(* For a definition, ClientRegion already checks the dispatch graph.
+   During the guard the same heap traversal also checks every synthetic
+   dispatch against the actual marks. *)
+Section Capture.
+Variable watch : bool.
+Definition away j := watch = true -> NativeUnrMarks.table_at NativeUnrRun.kernel_marks j = None.
+Definition operators us := forall c j, for_class c us = Some j -> away j.
+Lemma reviewed : forall us, (forall row, In row us ->
+  In row (functors kernel_tables ++ stars kernel_tables ++ arrows kernel_tables ++ casts kernel_tables ++ destructors kernel_tables)) ->
+  operators us.
+Proof.
+  intros us InUs c j Get _. apply (NativeUnrTableSurvey.operators_untabled c j).
+  apply InUs. exact (NativeKernelTokens.table_lookup_in _ _ _ _ Get).
+Qed.
+Lemma on_marks : forall j mk, NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = Some mk -> away j.
+Proof.
+  intros * Mark _. unfold NativeUnrMarks.table_at.
+  destruct (table_lookup _ _) as [m|] eqn:Here; [|reflexivity].
+  pose proof (proj1 (forallb_forall _ _) NativeUnrRun.kernel_apart _
+    (NativeUnrMarks.lookup_in _ _ _ _ Here)) as Absent.
+  cbn [fst] in Absent. rewrite Mark in Absent. discriminate.
+Qed.
+
 Section Commands.
 Variable i : invocation.
 Variable closure : lambda -> Prop.
@@ -167,7 +198,7 @@ Fixpoint scoped c :=
   | Enter f k => saved f /\ scoped k
   | Loop turn k => scoped turn /\ forall u, local_control i u -> scoped (k u)
   | Turn (Some u) => local_control i u
-  | Invoke _ args k => Forall (local_rv i) args /\ forall r, local_rv i r -> scoped (k r)
+  | Invoke j args k => Forall (local_rv i) args /\ away j /\ forall r, local_rv i r -> scoped (k r)
   | Apply f args k => closure f /\ Forall (local_rv i) args /\ forall r, local_rv i r -> scoped (k r)
   | Return r => local_rv i r
   | _ => True
@@ -274,7 +305,7 @@ Proof.
     apply Forall_cons_iff in Stack as [[First Next] More].
     match goal with V : option control |- _ => destruct V end; injection One as _ <-;
       [exact (conj (Next _ Code) (conj Bound (conj Heap More)))|exact (conj First Stay)].
-  - injection One as _ <-. exact (conj Body (conj Bound (conj Heap (Forall_cons (Caller k) (proj2 Code) Stack)))).
+  - injection One as _ <-. exact (conj Body (conj Bound (conj Heap (Forall_cons (Caller k) (proj2 (proj2 Code)) Stack)))).
   - injection One as _ <-. exact (conj Body (conj Bound (conj Heap (Forall_cons (Caller k) (proj2 (proj2 Code)) Stack)))).
   - destruct K as [|[] K]; injection One as _ <-; try exact I.
     apply Forall_cons_iff in Stack as [Next More]. exact (conj (Next _ Code) (conj Bound (conj Heap More))).
@@ -347,6 +378,42 @@ Proof.
   - apply local_open_terms.
 Qed.
 
+
+Lemma local_box : forall v, local_value i v -> local_value i (box v).
+Proof.
+  intros v Good. apply O.every_obj; [reflexivity|]. constructor;[|constructor].
+  intros y [<-|H];[exact I|exact (Good _ H)].
+Qed.
+Local Ltac objects :=
+  repeat first [assumption | apply local_open_terms | apply (proj2 (local_types _)) |
+    lazymatch goal with
+    | |- local_value i (box _) => apply local_box
+    | |- local_value i empty_box => unfold empty_box
+    | |- local_value i (match ?o with Some _ => _ | None => _ end) =>
+        destruct o;cbn [in_box] in *
+    | |- local_value i (enc_any_type _) => unfold enc_any_type
+    | |- local_value i (enc_any_term _) => unfold enc_any_term
+    | |- local_value i (VPair _ _) => unfold VPair
+    | |- local_value i (VBool _) => unfold VBool
+    end | progress encoded].
+Lemma local_proposition : forall p, local_value i (enc_any_prop_node p).
+Proof. induction p using any_prop_ind';cbn [enc_any_prop_node];objects. Qed.
+Lemma local_certificate : forall c, local_value i (enc_any_certificate_node c).
+Proof.
+  induction c using any_certificate_ind';cbn [enc_any_certificate_node];objects.
+  all: apply Forall_forall;intros row _;unfold enc_row;objects.
+Qed.
+Lemma local_evidence : forall e, local_value i (enc_any_evid_node e).
+Proof.
+  induction e using any_evid_ind';cbn [enc_any_evid_node].
+  all: unfold enc_any_prop,enc_any_certificate;repeat first [apply local_proposition|apply local_certificate|progress objects].
+  all: first [solve [apply Forall_forall;intros T _;objects]|
+    eapply Forall_impl;[|eassumption];intros [p subproof] Inner;cbn [fst snd] in *;
+    repeat first [apply local_proposition|progress objects]].
+Qed.
+Lemma local_limits : forall l, local_value i (enc_limits l).
+Proof. intro. unfold enc_limits. objects. Qed.
+
 End DefinitionInputs.
 
 Definition argument i r :=
@@ -365,18 +432,54 @@ Proof.
     + do 2 eexists. exact (conj Input (with_gap _ _)).
 Qed.
 
-Lemma start : forall i closure, definition_call i -> owed i ->
+
+Lemma object_argument : forall i r v,
+  matches_argument (memory (store_at i)) r v = true -> local_value i v -> argument i r.
+Proof.
+  intros i r v Read Good. exists (owners_of (memory (store_at i)) [r]),v. split;[|exact Good].
+  apply inspect_exact. exact (proj1 (NativeKernelArgumentImage.argument_slot _ [r] r v (or_introl eq_refl)) Read).
+Qed.
+
+Lemma check_inputs : forall i, checking i -> owed i ->
+  below (next (store_at i)) (memory (store_at i)) /\ Forall (argument i) (arguments i).
+Proof.
+  intros i Check Ow. pose proof (checking_ready _ Check Ow) as Ready.
+  destruct i as [c im| |c im|];try contradiction.
+  - destruct Ready as (B & _ & _ & _ & _ & _ & R2 & R3 & _).
+    destruct Ow as [Read _]. unfold check_caller,check_slots in Read.
+    rewrite !andb_true_iff in Read. destruct Read as [[_ [[[A P] E] L]] _].
+    apply lies_representable, prop_fits' in R2. apply lies_representable, evidence_fits in R3.
+    split;[exact B|]. repeat (apply Forall_cons;[|]);[| | | |constructor].
+    + refine (object_argument (NativeUnrTarget.Check c im) _ _ A _). apply context.
+    + refine (object_argument (NativeUnrTarget.Check c im) _ _ P _). rewrite <- (proj2 (prop_is_open _ R2)).
+      unfold enc_any_prop. apply O.every_obj; [reflexivity|]. constructor;[apply local_proposition|constructor].
+    + refine (object_argument (NativeUnrTarget.Check c im) _ _ E _). rewrite <- (proj2 (evid_is_open _ R3)).
+      unfold enc_any_evid. apply O.every_obj; [reflexivity|]. constructor;[apply local_evidence|constructor].
+    + refine (object_argument (NativeUnrTarget.Check c im) _ _ L _). apply local_limits.
+  - destruct Ready as [[B _] _].
+    destruct Ow as [Read _]. destruct (open_caller_live _ _ _ Read) as [_ Slots].
+    unfold open_slots in Slots. rewrite !andb_true_iff in Slots. destruct Slots as [[[A P] E] L].
+    split;[exact B|]. repeat (apply Forall_cons;[|]);[| | | |constructor].
+    + refine (object_argument (CheckGap c im) _ _ A _). apply context.
+    + refine (object_argument (CheckGap c im) _ _ P _). unfold enc_any_prop.
+      apply O.every_obj;[reflexivity|]. constructor;[apply local_proposition|constructor].
+    + refine (object_argument (CheckGap c im) _ _ E _). unfold enc_any_evid.
+      apply O.every_obj;[reflexivity|]. constructor;[apply local_evidence|constructor].
+    + refine (object_argument (CheckGap c im) _ _ L _). apply local_limits.
+Qed.
+
+Lemma launch : forall i closure, below (next (store_at i)) (memory (store_at i)) ->
+  Forall (argument i) (arguments i) ->
   retained i closure (launched i (symbol i)).
 Proof.
-  intros i closure Def Ow.
-  destruct (arguments_enter i Def Ow) as [Bound Inputs].
+  intros i closure Bound Inputs.
   rewrite Forall_forall in Inputs.
   assert (Stored : forall p, In (RLoc p) (arguments i) \/ In (RMove p) (arguments i) ->
     exists v, fetch (memory (store_at i)) p = Some v /\ local_value i v).
   { intros p [Here|Here]; destruct (Inputs _ Here) as (owners & v & Read & Good);
       exact (ex_intro _ _ (conj (borrow_fetch _ _ _ _ Read) Good)). }
   split.
-  - split; [|exact (fun _ H => H)].
+  - split; [|split; [destruct i; unfold away; intros; reflexivity|exact (fun _ H => H)]].
     apply Forall_forall. intros [v|p|p] Here.
     + destruct (Inputs _ Here) as (owners & w & [-> _] & Good). exact Good.
     + right. exists p,[]. now rewrite app_nil_r; auto.
@@ -392,6 +495,10 @@ Proof.
       destruct (current p cl), (current q cl); try discriminate.
       rewrite path_get_app, Arg in Read. exact (local_get _ _ _ _ Read Val).
 Qed.
+
+Lemma start : forall i closure, definition_call i -> owed i ->
+  retained i closure (launched i (symbol i)).
+Proof. intros * Def Ow. destruct (arguments_enter i Def Ow). now apply launch. Qed.
 
 (* Computing the layout test once handles recursive data classes. It
    checks declared fields and their actual captured initializers. *)
@@ -622,8 +729,7 @@ Proof.
 Qed.
 End Conversions.
 
-Module L := NativeUnrLibrary.
-Module T := NativeUnrSource.
+
 
 Local Opaque conversion_depth kernel_layout.
 Section Operands.
@@ -778,8 +884,8 @@ Lemma put : forall b p v, val v -> gives any (L.store b p v).
 Proof. intros * V k Tail. exact (conj V (Tail _ I)). Qed.
 Lemma produce : forall A (P : A -> Prop) a, P a -> gives P (L.done a).
 Proof. intros * V k Tail. exact (Tail _ V). Qed.
-Lemma invoke : forall id args, Forall rv_ok args -> gives rv_ok (T.call id args).
-Proof. intros * Args k Tail. exact (conj Args Tail). Qed.
+Lemma invoke : forall id args, away id -> Forall rv_ok args -> gives rv_ok (T.call id args).
+Proof. intros * Off Args k Tail. exact (conj Args (conj Off Tail)). Qed.
 Lemma fault : forall A (P : A -> Prop) op, gives P (L.fault op).
 Proof. intros * k Tail. exact I. Qed.
 Lemma thrown : forall A (P : A -> Prop) ex, gives P (L.throw ex).
@@ -834,7 +940,8 @@ Local Ltac primitive :=
   | |- gives _ (L.given _ (coerce _ _ _ _)) => apply coerce_value; here
   | |- gives _ (L.given _ _) => apply given_any
   | |- gives _ (L.integer _) => apply numerical
-  | |- gives _ (T.call _ _) => apply invoke; here
+  | |- gives _ (T.call _ _) => apply invoke; [first [assumption|match goal with
+    | H : operators ?us, E : for_class ?c ?us = Some ?id |- away ?id => exact (H _ _ E) end]|here]
   end.
 Local Ltac chain :=
   lazymatch goal with
@@ -883,6 +990,7 @@ Qed.
 
 Local Ltac elementary :=
   lazymatch goal with
+  | |- gives _ (match for_class ?c ?us with _ => _ end) => destruct (for_class c us) eqn:?; elementary
   | |- gives _ (L.sequel _ _) => eapply composed; [elementary|intros ? ?; elementary]
   | |- gives _ (match ?x with _ => _ end) => destruct x; elementary
   | |- gives _ (L.truthy _) => apply truthy
@@ -891,18 +999,18 @@ Local Ltac elementary :=
   | |- gives _ (L.done (match ?x with _ => _ end)) => destruct x; primitive
   | _ => primitive
   end.
-Lemma test : forall us r, rv_ok r -> gives any (T.truth us r).
-Proof. intros * R. unfold T.truth. elementary. Qed.
-Lemma dereference : forall us r, rv_ok r -> gives rv_ok (T.dereference us r).
-Proof. intros * R. unfold T.dereference. elementary. Qed.
-Lemma arrow : forall us r, rv_ok r -> gives rv_ok (T.arrow us r).
-Proof. intros * R. unfold T.arrow. elementary. Qed.
-Lemma method : forall c j r args, rv_ok r -> Forall rv_ok args ->
+Lemma test : forall us r, operators us -> rv_ok r -> gives any (T.truth us r).
+Proof. intros * Ops R. unfold T.truth. elementary. Qed.
+Lemma dereference : forall us r, operators us -> rv_ok r -> gives rv_ok (T.dereference us r).
+Proof. intros * Ops R. unfold T.dereference. elementary. Qed.
+Lemma arrow : forall us r, operators us -> rv_ok r -> gives rv_ok (T.arrow us r).
+Proof. intros * Ops R. unfold T.arrow. elementary. Qed.
+Lemma method : forall c j r args, away j -> rv_ok r -> Forall rv_ok args ->
   gives rv_ok (T.call_member c j r args).
 Proof.
-  intros c j [v|p|p] args R Tail; unfold T.call_member.
+  intros c j [v|p|p] args Ok R Tail; unfold T.call_member.
   - intros k Ret. unfold L.sequel,L.done. cbv beta iota. destruct v; try exact I. destruct (Pos.eqb c c0); [|exact I].
-    exact (conj (Forall_cons (RVal (VObj c0 fields)) R Tail) Ret).
+    exact (conj (Forall_cons (RVal (VObj c0 fields)) R Tail) (conj Ok Ret)).
   - elementary.
   - elementary.
 Qed.
@@ -1001,13 +1109,17 @@ Proof. intros a b A B. unfold L.natural_order. chain. Qed.
 Lemma comparison : forall c, compares (T.map_compare functors_of c).
 Proof.
   intros c a b A B. unfold T.map_compare. destruct (for_class _ _) eqn:Find; [|apply fault].
-  pose proof (comparison_class _ _ Find). elementary.
+  pose proof (comparison_class _ _ Find).
+  assert (Ops : operators functors_of) by (apply reviewed; intros; apply in_or_app; now left).
+  pose proof (Ops _ _ Find). elementary.
 Qed.
 Lemma ordered : forall o, orders (T.map_order functors_of o).
 Proof.
   intros [c|]; [|exact natural]. intros a b A B.
   unfold T.map_order. destruct (for_class _ _) eqn:Find; [|apply fault].
-  pose proof (comparison_class _ _ Find). elementary.
+  pose proof (comparison_class _ _ Find).
+  assert (Ops : operators functors_of) by (apply reviewed; intros; apply in_or_app; now left).
+  pose proof (Ops _ _ Find). elementary.
 Qed.
 Lemma position : forall less k rows n, orders less -> val k -> Forall row_ok rows ->
   gives any (L.position less k rows n).
@@ -1300,23 +1412,34 @@ Proof.
     cbn [T.library_function]; builtin.
 Qed.
 
-Lemma marked_method : forall marks c m r args, rv_ok r -> Forall rv_ok args ->
+Definition same_marks m := watch = true -> m = NativeUnrRun.kernel_marks.
+Lemma chosen_ok : forall m c r fs j, same_marks m ->
+  NativeUnrMarks.chosen m c r fs = Some j -> away j.
+Proof.
+  intros * Same Pick W. rewrite (Same W) in Pick.
+  destruct (NativeUnrMarks.chosen_found _ _ _ _ _ Pick) as (mk & At & _).
+  exact (on_marks _ _ At W).
+Qed.
+Lemma marked_method : forall marks c m r args, same_marks marks -> rv_ok r -> Forall rv_ok args ->
   gives rv_ok (T.marked_method kernel_layout kernel_tables marks c m r args).
 Proof.
-  intros * R All. unfold T.marked_method. destruct (NativeUnrMarks.chosen _ _ _ _);
-    [primitive|now apply library_method].
+  intros * Same R All. unfold T.marked_method. destruct (NativeUnrMarks.chosen _ _ _ _) eqn:Pick;
+    [|now apply library_method].
+  pose proof (chosen_ok _ _ _ _ _ Same Pick). primitive.
 Qed.
-Lemma marked_index : forall marks c r a, rv_ok r -> rv_ok a ->
+Lemma marked_index : forall marks c r a, same_marks marks -> rv_ok r -> rv_ok a ->
   gives rv_ok (T.marked_index kernel_layout kernel_tables marks c r a).
 Proof.
-  intros * R A. unfold T.marked_index. destruct (NativeUnrMarks.chosen _ _ _ _); [primitive|now apply index].
+  intros * Same R A. unfold T.marked_index. destruct (NativeUnrMarks.chosen _ _ _ _) eqn:Pick; [|now apply index].
+  pose proof (chosen_ok _ _ _ _ _ Same Pick). primitive.
 Qed.
-Lemma table_call : forall marks at_ u r args library,
-  rv_ok r -> Forall rv_ok args -> gives rv_ok library ->
+Lemma table_call : forall marks (at_ : bool) u r args library,
+  (watch = true -> at_ = false) -> rv_ok r -> Forall rv_ok args -> gives rv_ok library ->
   gives rv_ok (T.table_call marks at_ u r args library).
 Proof.
-  intros * R All Safe. unfold T.table_call. destruct at_; [|exact Safe].
-  destruct (NativeUnrMarks.table_entry _ _ _); [primitive|exact Safe].
+  intros * Off R All Safe. unfold T.table_call. destruct at_; [|exact Safe].
+  destruct (NativeUnrMarks.table_entry _ _ _) as [j|]; [|exact Safe].
+  assert (away j) by (intros W;discriminate (Off W)). primitive.
 Qed.
 Fixpoint obtain_all (args : list rv) : L.prog (list value) :=
   match args with
@@ -1340,9 +1463,6 @@ Proof.
 Qed.
 End Operands.
 
-Module Args := NativeUnrArgumentPositions.
-Module U := NativeCxxUnits.
-
 Local Opaque resolved kernel_names kernel_tables.
 
 Definition accepts_kind u :=
@@ -1360,6 +1480,14 @@ Proof.
   apply Forall_map, Forall_forall. intros [[ref [t|]] e] At;
     pose proof (proj1 (forallb_forall _ _) Ok _ (in_combine_l _ _ _ _ At)) as Test.
   all: destruct ref,e; first [exact Test|exact I].
+Qed.
+
+Definition internal o := match o with Some j => away j | None => True end.
+Lemma authorized_span : forall m code i, same_marks m -> internal (NativeUnrMarks.spanning m code i).
+Proof.
+  intros * Same. destruct (NativeUnrMarks.spanning _ _ _) as [j|] eqn:Span; [|exact I].
+  destruct (NativeUnrMarks.spanning_found _ _ _ _ Span) as (mk & Mark & _).
+  intros W. rewrite (Same W) in Mark. exact (on_marks _ _ Mark W).
 Qed.
 
 Section Units.
@@ -1394,26 +1522,26 @@ Proof.
     exact (proj1 (Forall_forall _ _) Inputs _ (nth_error_In _ _ At)).
   - intros rs _ Values. exact (Finish rs (positioned _ Values) _ Ret).
 Qed.
-Lemma on_hand : forall m o r, accepts_kind m -> rv_ok r ->
+Lemma on_hand : forall m o r, internal o -> accepts_kind m -> rv_ok r ->
   use rv_ok (T.on_hand kernel_layout o m r).
 Proof.
-  intros [|t] o r M R; [apply produce; exact R|].
+  intros [|t] o r Off M R; [apply produce; exact R|].
   destruct t; try solve [eapply composed; [apply into; assumption|intros v V; apply produce; exact V]].
   cbn [T.on_hand]. destruct (temporary_view r); [apply produce; exact R|].
-  destruct o,r; first [apply invoke; constructor; [exact R|constructor]|
+  destruct o,r; first [apply invoke; [exact Off|]; constructor; [exact R|constructor]|
     eapply composed; [apply into; [reflexivity|exact R]|intros w W; apply produce; exact W]].
 Qed.
 Lemma units : forall A (P : A -> Prop) marks j code es us f,
-  parameters_ok j = true -> Forall (fun u => use rv_ok (L.act u)) us ->
+  same_marks marks -> parameters_ok j = true -> Forall (fun u => use rv_ok (L.act u)) us ->
   (forall rs, Forall rv_ok rs -> use P (f rs)) ->
   use P (T.parameter_units kernel_layout marks code (modes_for (param_kinds kernel_tables) j es) us f).
 Proof.
-  intros * Good Inputs Finish k Ret. apply (Args.unit_positions (fun _ => rv_ok) body);
+  intros * Same Good Inputs Finish k Ret. apply (Args.unit_positions (fun _ => rv_ok) body);
     [exact I|trivial|trivial| |].
   - intros d u Here h Next. apply (proj1 (Forall_forall _ _) Inputs _ (nth_error_In _ _ Here)).
     intros r R. unfold Args.passing. destruct (modes_for _ _ _) as [ms|] eqn:Modes; [|exact (Next _ R)].
     destruct (nth_error ms d) as [m|] eqn:At; [|exact (Next _ R)].
-    apply on_hand; [|exact R|exact Next].
+    apply on_hand; [destruct code; [now apply authorized_span|exact I]| |exact R|exact Next].
     exact (proj1 (Forall_forall _ _) (modes_valid j es Good ms Modes) _ (nth_error_In _ _ At)).
   - intros rs _ Values. exact (Finish rs (positioned _ Values) _ Ret).
 Qed.
@@ -1436,14 +1564,17 @@ Definition outputs (r : option result_kind) :=
 Definition allowed_params sc ps := forallb (fun p => typed sc (par_type p)) ps.
 Definition call_types sc fn :=
   match fn with
-  | EFunction j | EMethod _ _ _ j => parameters_ok j
+  | EFunction j | EMethod _ _ _ j => NativeUnrTableSurvey.untabled j && parameters_ok j
+  | EMember a _ => negb (NativeUnrMarks.table_here NativeUnrRun.kernel_marks sc a)
   | EId x ts => typed sc (TyName x ts) && forallb (typed sc) ts
   | _ => true end.
 
 Fixpoint expression sc (e : expr) {struct e} : bool :=
   match e with
-  | EMember a _ | EArrow a _ | EUn _ a | ECast _ a | EExpand a | EMethod a _ _ _ => expression sc a
-  | EIndex a b | EBin _ a b | EAssign a b | EOpAssign _ a b => expression sc a && expression sc b
+  | EArrow a _ => negb (NativeUnrMarks.iterator_here NativeUnrRun.kernel_marks sc a) && expression sc a
+  | EMember a _ | EUn _ a | ECast _ a | EExpand a | EMethod a _ _ _ => expression sc a
+  | EIndex a b => negb (NativeUnrMarks.table_here NativeUnrRun.kernel_marks sc a) && expression sc a && expression sc b
+  | EBin _ a b | EAssign a b | EOpAssign _ a b => expression sc a && expression sc b
   | ECond c a b => negb (is_nullopt a || is_nullopt b) &&
       expression sc c && expression sc a && expression sc b
   | ECall fn es => call_types sc fn && expression sc fn && forallb (fun e => expression sc e) es
@@ -1458,12 +1589,13 @@ with statement sc (s : stmt) {struct s} : bool :=
   | SBlock a => statement sc a
   | SDecl t _ rhs => typed sc t && initializer sc rhs
   | SUsing _ t => typed sc t
-  | SExpr e | SBind _ _ e | SReturn (Some e) => expression sc e
+  | SExpr e | SBind _ _ e => expression sc e
+  | SReturn (Some e) => match e with EId x _ => negb (NativeUnrMarks.given_here NativeUnrRun.kernel_marks sc x) | _ => true end && expression sc e
   | SReturnList es => forallb (fun e => expression sc e) es
   | SIf _ first c a b => statement sc first && condition_ok sc c && statement sc a && statement sc b
   | SWhile c a => condition_ok sc c && statement sc a
   | SFor first c e a => statement sc first && expression sc c && expression sc e && statement sc a
-  | SForRange t _ e a => typed sc t && expression sc e && statement sc a
+  | SForRange t _ e a => negb (NativeUnrMarks.table_here NativeUnrRun.kernel_marks sc e) && typed sc t && expression sc e && statement sc a
   | SSwitch e gs => expression sc e && forallb (fun p => statement sc (snd p)) gs
   | STry a hs => statement sc a && forallb (fun p => statement sc (snd p)) hs
   | _ => true end
@@ -1638,13 +1770,13 @@ Proof.
     destruct u; first [exact (Bind _ R)|apply spanned; assumption].
 Qed.
 Lemma declare_handed : forall A (P : A -> Prop) marks sc env c t x r f,
-  safe env -> typed sc t = true -> rv_ok r ->
+  internal c -> safe env -> typed sc t = true -> rv_ok r ->
   (forall ls, safe ls -> use P (f ls)) -> use P (T.declare_handed kernel_names kernel_layout marks sc c t x r env f).
 Proof.
-  intros * Env Ty R F. pose proof (declare _ P marks sc env t x r f Env Ty R F) as Plain.
+  intros * Off Env Ty R F. pose proof (declare _ P marks sc env t x r f Env Ty R F) as Plain.
   unfold T.declare_handed. destruct c,r; try exact Plain.
   destruct (resolved _ _ _) as [[]|]; try exact Plain.
-  destruct (is_reference _); [exact Plain|]. eapply composed; [apply invoke; constructor; [exact R|constructor]|].
+  destruct (is_reference _); [exact Plain|]. eapply composed; [apply invoke; [exact Off|]; constructor; [exact R|constructor]|].
   intros [v| |] V; try apply fault. apply cell; [exact V|]. intros q Q. apply F,joined; [exact Q|exact Env].
 Qed.
 
@@ -1658,14 +1790,14 @@ Proof.
   cbn [T.bind_params]. apply declare; [exact E|exact Head|exact R|]. intros. apply IH; assumption.
 Qed.
 Lemma entry : forall A (P : A -> Prop) marks sc env code index ps args f,
-  safe env -> allowed_params sc ps = true -> Forall rv_ok args ->
+  same_marks marks -> safe env -> allowed_params sc ps = true -> Forall rv_ok args ->
   (forall ls, safe ls -> use P (f ls)) ->
   use P (T.bind_entry kernel_names kernel_layout marks sc code index ps args env f).
 Proof.
-  intros A P marks sc env code j ps. revert env j. induction ps as [|p ps IH]; intros env j [|a args] f E Types All F;
+  intros A P marks sc env code j ps. revert env j. induction ps as [|p ps IH]; intros env j [|a args] f Same E Types All F;
     [exact (F _ E)|apply fault|apply fault|].
   apply andb_prop in Types as [Head Tail]. apply Forall_cons_iff in All as [R Rest].
-  cbn [T.bind_entry]. apply declare_handed; [exact E|exact Head|exact R|]. intros. apply IH; assumption.
+  cbn [T.bind_entry]. apply declare_handed; [now apply authorized_span|exact E|exact Head|exact R|]. intros. apply IH; assumption.
 Qed.
 Lemma names : forall A (P : A -> Prop) xs ps env f,
   safe env -> Forall loc ps -> (forall ls, safe ls -> use P (f ls)) ->
@@ -1697,22 +1829,46 @@ Proof.
   intros * Last Run k After. split; [apply Last; intros; exact I|].
   apply Run. intros a Good. exact (quiet _ any last Last (fun _ => k a) (fun _ _ => After a Good)).
 Qed.
-Lemma object : forall A (P : A -> Prop) marks c t v f, val v ->
+Lemma destructor_ok : forall m c t, same_marks m ->
+  internal match destructor kernel_tables t with Some j => Some j | None => T.destructor_of m c end.
+Proof.
+  intros * Same. destruct (destructor kernel_tables t) eqn:Get.
+  - destruct t;try discriminate. exact (reviewed _ (fun row H => in_or_app _ _ _ (or_intror
+      (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror (in_or_app _ _ _ (or_intror H)))))))) _ _ Get).
+  - destruct c; [|exact I]. unfold T.destructor_of.
+    destruct (NativeUnrMarks.chosen _ _ _ _) eqn:Pick;[exact (chosen_ok _ _ _ _ _ Same Pick)|exact I].
+Qed.
+Lemma object : forall A (P : A -> Prop) marks c t v f, same_marks marks -> val v ->
   (forall p, loc p -> use P (f p)) -> use P (T.with_object kernel_tables marks c t v f).
 Proof.
-  intros * V F. unfold T.with_object. apply cell; [exact V|]. intros p Vis.
-  destruct (T.constructor_of _ _).
-  1: eapply composed; [apply invoke; constructor; [exact Vis|constructor]|intros r R].
+  intros * Same V F. unfold T.with_object. apply cell; [exact V|]. intros p Vis.
+  pose proof (destructor_ok marks c t Same) as Off.
+  destruct (T.constructor_of _ _) eqn:Ctor.
+  1: eapply composed; [apply invoke; [destruct c; [exact (chosen_ok _ _ _ _ _ Same Ctor)|discriminate]|];
+       constructor; [exact Vis|constructor]|intros r R].
   all: match goal with |- use _ (match ?q with _ => _ end) => destruct q end;
     [|exact (F p Vis)]; apply destroying; [|exact (F p Vis)];
-    eapply composed; [apply invoke; constructor; [exact Vis|constructor]|intros; apply produce; exact I].
+    eapply composed; [apply invoke; [exact Off|]; constructor; [exact Vis|constructor]|intros; apply produce; exact I].
 Qed.
 End Bindings.
-
 Local Abbreviation marks := NativeUnrRun.kernel_marks.
 Local Abbreviation evaluate := (T.eval kernel_names kernel_global kernel_layout kernel_tables marks).
 Local Abbreviation initial := (T.init_value kernel_names kernel_global kernel_layout kernel_tables marks).
 Local Abbreviation execute := (T.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
+Lemma cast_names : operators (casts kernel_tables).
+Proof. apply reviewed. intros. do 3 (apply in_or_app;right). apply in_or_app; now left. Qed.
+Lemma star_names : operators (stars kernel_tables).
+Proof. apply reviewed. intros. apply in_or_app;right. apply in_or_app; now left. Qed.
+Lemma arrow_names : operators (arrows kernel_tables).
+Proof. apply reviewed. intros. do 2 (apply in_or_app;right). apply in_or_app;now left. Qed.
+Lemma untabled_variant : forall j code,
+  NativeUnrTableSurvey.untabled j = true -> away (NativeUnrMarks.variant (NativeUnrMarks.mk_limit marks) j code).
+Proof.
+  intros * Plain _. destruct code as [|c].
+  - exact (NativeUnrTableSurvey.untabled_true _ Plain).
+  - exact (NativeUnrMarks.variant_untabled kernel_names kernel_functions j c).
+Qed.
+
 Section Expressions.
 Variable i : invocation.
 Local Abbreviation body := (scoped i (captured_lambda i)).
@@ -1847,7 +2003,7 @@ Lemma comparison_block : forall ps s, allowed_params sc ps = true -> statement s
     L.sequel (T.apply (Lambda false sc (ByValue (RInt KBool)) ps s env) [RLoc p;RLoc q])
       (T.truth (casts kernel_tables))).
 Proof.
-  intros * Ps Block p q P Q. eapply composed; [apply invoked_lambda|intros; apply test; assumption].
+  intros * Ps Block p q P Q. eapply composed; [apply invoked_lambda|intros; apply test; [exact cast_names|assumption]].
   - apply captured; [reflexivity|exact Ps|exact Block|exact Env].
   - constructor; [exact P|constructor; [exact Q|constructor]].
 Qed.
@@ -1893,12 +2049,14 @@ Proof.
       apply calls; [exact Eval|]. intros rs Inputs.
       eapply composed; [apply constructed; [exact Object|exact Inputs]|intros v V; apply produce; exact V].
 Qed.
-Lemma on_receiver : forall c j r es, parameters_ok j = true -> rv_ok r -> each es ->
+Lemma on_receiver : forall c j r es, NativeUnrTableSurvey.untabled j && parameters_ok j = true -> rv_ok r -> each es ->
   use rv_ok (T.parameter_units kernel_layout marks None
     (modes_for (param_kinds kernel_tables) j (filter (fun a => negb (T.drops_self env a)) es))
     (arguments es) (T.call_member c j r)).
 Proof.
-  intros * Good R Eval. apply units; [exact Good|now apply role|]. intros. now apply method.
+  intros * Good R Eval. apply andb_prop in Good as [Off Types].
+  apply units; [intros _;reflexivity|exact Types|now apply role|].
+  intros. apply method; [intros _;exact (NativeUnrTableSurvey.untabled_true _ Off)|assumption|assumption].
 Qed.
 Lemma called : forall fn es, observed fn -> Forall observed es -> checks (ECall fn es).
 Proof.
@@ -1908,14 +2066,16 @@ Proof.
   - exact (named _ _ _ Types Eval Inputs).
   - cbn [T.eval]. eapply composed; [exact (Obj Base)|]. intros r R.
     destruct (T.object_class _ _ _ _) as [c|]; apply calls; try exact Eval.
-    + intros. now apply marked_method.
-    + intros rs All. unfold T.table_method. apply table_call; [exact R|exact All|now apply library_method].
-  - cbn [T.eval]. eapply composed; [exact (Obj Base)|]. intros r R.
-    eapply composed; [apply arrow; exact R|]. intros q Q. apply calls; [exact Eval|intros; now apply library_method].
-  - cbn [T.eval]. apply units; [exact Types|now apply role|]. intros. now apply invoke.
+    + intros. apply marked_method; [intros _;reflexivity|assumption|assumption].
+    + intros rs All. unfold T.table_method. apply table_call; [intros _;exact (proj1 (negb_true_iff _) Types)|exact R|exact All|now apply library_method].
+  - apply andb_prop in Base as [_ Base]. cbn [T.eval]. eapply composed; [exact (Obj Base)|]. intros r R.
+    eapply composed; [apply arrow; [exact arrow_names|exact R]|]. intros q Q. apply calls; [exact Eval|intros; now apply library_method].
+  - cbn [T.eval]. apply andb_prop in Types as [Off Types].
+    apply units; [intros _;reflexivity|exact Types|now apply role|].
+    intros. apply invoke;[now apply untabled_variant|assumption].
   - cbn [T.eval]. eapply composed; [exact (Obj Base)|]. intros r R.
     match goal with |- use _ (if ?b then _ else _) => destruct b end.
-    + eapply composed; [apply arrow; exact R|]. intros q Q. exact (on_receiver _ _ _ _ Types Q Eval).
+    + eapply composed; [apply arrow; [exact arrow_names|exact R]|]. intros q Q. exact (on_receiver _ _ _ _ Types Q Eval).
     + exact (on_receiver _ _ _ _ Types R Eval).
 Qed.
 
@@ -1929,8 +2089,8 @@ Local Ltac expr_steps :=
   | |- use _ (L.read _) => apply observe; assumption
   | |- use _ (L.compound _ _ _ _) => apply compound; [assumption|first [assumption|scalar]]
   | |- use _ (L.assign_from _ _ _) => apply assigned; assumption
-  | |- use _ (T.truth _ _) => apply test; assumption
-  | |- use _ (T.dereference _ _) => apply dereference; assumption
+  | |- use _ (T.truth _ _) => apply test; [exact cast_names|assumption]
+  | |- use _ (T.dereference _ _) => apply dereference; [exact star_names|assumption]
   | |- use _ (L.prefix_unary _ _) => apply unary
   | |- use _ (L.cast _ _) => apply cast
   | |- use _ (L.fault _) => apply fault
@@ -1960,13 +2120,14 @@ Proof.
   - intros. split; [intro; apply identifier|exact I].
   - intros a f [Base _]. split; [|exact Base]. intro Ok. cbn [T.eval]. eapply composed; [exact (Base Ok)|].
     intros r R. destruct (intern _ _); [now apply selection|apply fault].
-  - intros a f [Base _]. split; [|exact Base]. intro Ok. cbn [T.eval]. eapply composed; [exact (Base Ok)|].
-    intros r R. eapply composed; [apply table_call; [exact R|constructor|now apply arrow]|].
+  - intros a f [Base _]. split; [|exact Base]. intro Ok. apply andb_prop in Ok as [Off Code].
+    cbn [T.eval]. eapply composed; [exact (Base Code)|].
+    intros r R. eapply composed; [apply table_call; [intros _;exact (proj1 (negb_true_iff _) Off)|exact R|constructor|apply arrow;[exact arrow_names|exact R]]|].
     intros q Q. destruct (intern _ _); [now apply selection|apply fault].
-  - intros a b [Base _] [Key _]. split; [|exact I]. intro Ok. apply andb_prop in Ok as [Lft Rgt].
-    cbn [T.eval]. eapply composed; [exact (Base Lft)|]. intros r R. eapply composed; [exact (Key Rgt)|].
-    intros k K. destruct (T.object_class _ _ _ _); [now apply marked_index|].
-    apply table_call; [exact R|constructor; [exact K|constructor]|now apply index].
+  - intros a b [Base _] [Key _]. split; [|exact I]. intro Ok. apply andb_prop in Ok as [First Rgt].
+    apply andb_prop in First as [Off Lft]. cbn [T.eval]. eapply composed; [exact (Base Lft)|]. intros r R. eapply composed; [exact (Key Rgt)|].
+    intros k K. destruct (T.object_class _ _ _ _); [apply marked_index;[intros _;reflexivity|assumption|assumption]|].
+    apply table_call; [intros _;exact (proj1 (negb_true_iff _) Off)|exact R|constructor; [exact K|constructor]|now apply index].
   - intros. split; [now apply called|exact I].
   - intros t es Nodes. split; [|exact I]. intro Ok. apply andb_prop in Ok as [Ty All].
     unfold typed in Ty. cbn [T.eval]. destruct (resolved _ _ _) as [u|]; [|apply fault].
@@ -1986,7 +2147,7 @@ Proof.
   - intros c a b [C _] [A _] [B _]. split; [|exact I]. intro Ok. apply andb_prop in Ok as [First Rgt].
     apply andb_prop in First as [Check Lft]. apply andb_prop in Check as [Plain Cond].
     apply negb_true_iff,orb_false_iff in Plain as [Yes No].
-    cbn [T.eval]. eapply composed; [exact (C Cond)|]. intros r R. eapply composed; [apply test; exact R|].
+    cbn [T.eval]. eapply composed; [exact (C Cond)|]. intros r R. eapply composed; [apply test; [exact cast_names|exact R]|].
     intros [|] _; apply choose_arm; [exact Yes|exact (A Lft)|exact No|exact (B Rgt)].
   - intros t a [A _]. split; [|exact I]. intro Ok. specialize (A Ok). cbn [T.eval]. expr_steps.
   - intros. split; [intro; apply fault|exact I].
@@ -2032,12 +2193,12 @@ Lemma tests : forall sc env c f, safe env -> condition_ok sc c = true ->
 Proof.
   intros * Env Code F. destruct c; cbn [T.test].
   - eapply composed; [apply read_expression; [exact Env|exact Code]|]. intros r R.
-    eapply composed; [apply test; exact R|intros; apply F; exact Env].
+    eapply composed; [apply test; [exact cast_names|exact R]|intros; apply F; exact Env].
   - apply andb_prop in Code as [Ty Good]. eapply composed; [apply read_expression; [exact Env|exact Good]|].
     intros r R. apply declare; [exact Env|exact Ty|exact R|].
     intros [|[x l] ls] E; [apply fault|]. destruct l; try apply fault.
     all: pose proof (E x _ ltac:(cbn [assoc]; now rewrite String.eqb_refl)) as H;
-      eapply composed; [apply test; exact H|intros; apply F; exact E].
+      eapply composed; [apply test; [exact cast_names|exact H]|intros; apply F; exact E].
 Qed.
 Lemma sequencing : forall a b, flow a -> flow b -> flow (L.then_ a b).
 Proof.
@@ -2118,28 +2279,29 @@ Proof.
   destruct v; first [exact (Held _ R)|exact (Over _ R)|apply Held,O.every_vec;
     [reflexivity|exact (proj1 (children i _) R)]].
 Qed.
-Lemma turns : forall star advance n it last f, rv_ok it -> rv_ok last ->
+Lemma turns : forall star advance n it last f, watch = false -> rv_ok it -> rv_ok last ->
   (forall p, loc p -> flow (f p)) -> flow (T.turns_over star advance n it last f).
 Proof.
-  intros star advance n. induction n as [|n IH]; intros it last f It End Run; cbn [T.turns_over];
+  intros star advance n. induction n as [|n IH]; intros it last f Free It End Run; cbn [T.turns_over];
     destruct (T.same_spot _ _); try solve [apply produce; exact I|apply fault].
-  eapply composed; [apply invoke; constructor; [exact It|constructor]|]. intros [|q|] Q; try apply fault.
+  eapply composed; [apply invoke; [intros W;congruence|]; constructor; [exact It|constructor]|]. intros [|q|] Q; try apply fault.
   eapply composed; [apply Run; exact Q|]. intros [] C; try solve [apply produce; first [exact I|exact C]].
-  all: eapply composed; [apply invoke; constructor; [exact It|constructor]|intros; apply IH; assumption].
+  all: eapply composed; [apply invoke; [intros W;congruence|]; constructor; [exact It|constructor]|intros; apply IH; assumption].
 Qed.
-Lemma range_from : forall sc e r f, rv_ok r -> (forall p, loc p -> flow (f p)) ->
+Lemma range_from : forall sc e r f, (watch = true -> NativeUnrMarks.table_here marks sc e = false) -> rv_ok r -> (forall p, loc p -> flow (f p)) ->
   flow (T.range_from marks sc e r f).
 Proof.
-  intros * R Run. unfold T.range_from. pose proof (range_over _ _ R Run) as Regular.
+  intros * Off R Run. unfold T.range_from. pose proof (range_over _ _ R Run) as Regular.
   destruct (NativeUnrMarks.table_here _ _ _); [|exact Regular].
+  assert (Free : watch = false) by (apply not_true_is_false;intros W;discriminate (Off W)).
   repeat match goal with
     | |- flow (match NativeUnrMarks.table_entry ?m ?u ?a with _ => _ end) =>
         destruct (NativeUnrMarks.table_entry m u a); [|exact Regular]
     end.
   destruct r; try exact Regular. eapply composed; [apply loaded; exact R|]. intros v V.
   destruct v; try exact Regular.
-  eapply composed; [apply invoke; constructor; [exact R|constructor]|]. intros it It.
-  eapply composed; [apply invoke; constructor; [exact R|constructor]|]. intros last Last.
+  eapply composed; [apply invoke; [intros W;congruence|]; constructor; [exact R|constructor]|]. intros it It.
+  eapply composed; [apply invoke; [intros W;congruence|]; constructor; [exact R|constructor]|]. intros last Last.
   apply turns; assumption.
 Qed.
 
@@ -2155,11 +2317,11 @@ Proof.
   intros kind [] V; cbn [T.returned]; try apply fault; try solve [apply produce; exact V].
   destruct kind as [t|]; [destruct t|]; first [apply fault|apply produce; apply O.every_leaf; [reflexivity|exact I]].
 Qed.
-Lemma leaving : forall sc x p, loc p -> use val (T.leaving marks sc x p).
+Lemma leaving : forall sc x p, (watch = true -> NativeUnrMarks.given_here marks sc x = false) -> loc p -> use val (T.leaving marks sc x p).
 Proof.
-  intros * Vis. unfold T.leaving. destruct (NativeUnrMarks.given_here _ _ _); [|apply loaded; exact Vis].
+  intros * Off Vis. unfold T.leaving. destruct (NativeUnrMarks.given_here _ _ _); [|apply loaded; exact Vis].
   destruct (NativeUnrMarks.table_entry _ _ _) as [j|]; [|apply loaded; exact Vis].
-  eapply composed; [apply invoke; constructor; [exact Vis|constructor]|intros; apply observe; assumption].
+  eapply composed; [apply invoke; [intros W;discriminate (Off W)|]; constructor; [exact Vis|constructor]|intros; apply observe; assumption].
 Qed.
 Definition more k := forall ls, safe ls -> flow (k ls).
 Lemma next_statement : more (fun _ => L.done CNext).
@@ -2174,13 +2336,13 @@ Definition runs s := statement sc s = true ->
 Local Abbreviation run := (evaluate sc).
 Lemma return_expression : forall e, runs (SReturn (Some e)).
 Proof.
-  intros * Code cur env k Env K.
+  intros * Code cur env k Env K. apply andb_prop in Code as [Off Code].
   assert (Regular : flow (L.sequel (run env e) (T.finish kernel_layout kind))).
   { eapply composed; [apply read_expression; [exact Env|exact Code]|]. intros r R. apply finish; assumption. }
   destruct e; try exact Regular. destruct kind as [t|]; [|exact Regular].
   cbn [T.exec_stmt]. destruct (assoc s env) as [[ty p| | | |]|] eqn:At.
   2-6: exact Regular.
-  eapply composed; [apply leaving; exact (Env _ _ At)|]. intros x X.
+  eapply composed; [apply leaving; [intros _;now apply negb_true_iff|exact (Env _ _ At)]|]. intros x X.
   eapply composed; [apply initialize; [exact Ty|exact X]|intros v V; apply produce; exact V].
 Qed.
 Lemma declaration : forall t x rhs, runs (SDecl t x rhs).
@@ -2202,7 +2364,7 @@ Proof.
       intros r R. apply declare; [exact Env|exact Decl|exact R|exact K].
     - destruct (local_type _ _ _ _) as [u|] eqn:Found; [|apply fault].
       eapply composed; [apply initialized; [exact Env|exact (local_type_ok i _ _ _ _ Env Decl Found)|exact Init]|].
-      intros v V. apply object; [exact V|]. intros p Vis. apply K,joined; [exact Vis|exact Env]. }
+      intros v V. apply object; [intros _;reflexivity|exact V|]. intros p Vis. apply K,joined; [exact Vis|exact Env]. }
   destruct rhs; try exact Regular. destruct e; try exact Regular.
   apply andb_prop in Init as [Head Block]. apply andb_prop in Head as [Out Ps].
   cbn [T.exec_stmt]. destruct (T.lambda_result _ _ _) as [rk|]; [|apply fault].
@@ -2231,7 +2393,7 @@ Qed.
 Lemma range : forall t xs e s, runs s -> runs (SForRange t xs e s).
 Proof.
   intros * S Code cur env k Env K. apply andb_prop in Code as [Decl Block].
-  apply andb_prop in Decl as [TypeOk Source].
+  apply andb_prop in Decl as [Tag Source]. apply andb_prop in Tag as [Off TypeOk].
   set (next_env := fun ls => execute sc kind cur ls s (fun _ => L.done CNext)).
   set (b := fun p => match xs with
     | [x] => T.declare kernel_names kernel_layout marks sc t x (RLoc p) env next_env
@@ -2244,7 +2406,7 @@ Proof.
        [exact Env|exact Vis|exact Cont]]. }
   cbn [T.exec_stmt]. apply sequencing; [|exact (K _ Env)].
   assert (Regular : flow (L.sequel (run env e) (fun r => T.range_from marks sc e r b))).
-  { eapply composed; [apply read_expression; assumption|]. intros r R. apply range_from; assumption. }
+  { eapply composed; [apply read_expression; assumption|]. intros r R. apply range_from; [intros _;now apply negb_true_iff|assumption|assumption]. }
   destruct e; try exact Regular. destruct e; try exact Regular.
   destruct l as [|a [|v vs]]; try exact Regular.
   cbn [on_reversed]. destruct (String.eqb _ _); [|exact Regular].
@@ -2284,7 +2446,7 @@ Proof.
   - intros c s _ S Code cur env k E K. apply andb_prop in Code as [Test Block].
     destruct c; cbn [T.exec_stmt]; apply sequencing; [|exact (K _ E)| |exact (K _ E)].
     + apply looping; [|exact (S Block _ _ _ E next_statement)|apply produce; exact I].
-      eapply composed; [apply read_expression; [exact E|exact Test]|intros; apply test; assumption].
+      eapply composed; [apply read_expression; [exact E|exact Test]|intros; apply test; [exact cast_names|assumption]].
     + apply looping; [apply produce; exact I| |apply produce; exact I].
       apply tests; [exact E|exact Test|]. intros ls V [|]; [exact (S Block _ _ _ V next_statement)|apply produce; exact I].
   - intros first c e s First _ _ S Code cur env k E K.
@@ -2292,7 +2454,7 @@ Proof.
     apply andb_prop in Head as [Opening Test]. cbn [T.exec_stmt].
     apply sequencing; [|exact (K _ E)]. apply First; [exact Opening|exact E|].
     intros ls V. apply looping; [|exact (S Block _ _ _ V next_statement)|].
-    + eapply composed; [apply read_expression; [exact V|exact Test]|intros; apply test; assumption].
+    + eapply composed; [apply read_expression; [exact V|exact Test]|intros; apply test; [exact cast_names|assumption]].
     + eapply composed; [apply read_expression; [exact V|exact Last]|intros; apply produce; exact I].
   - intros. now apply range.
   - intros e gs _ Nodes Code cur env k E K. apply andb_prop in Code as [Source Cases]. cbn [T.exec_stmt].
@@ -2396,10 +2558,10 @@ Qed.
 Local Abbreviation run_entry := (T.run_function kernel_names kernel_global kernel_layout kernel_tables marks).
 Lemma guarded_by : forall (b : bool) m, use rv_ok m -> use rv_ok (if b then L.quiet m else m).
 Proof. intros [] * Run; [now apply quiet|exact Run]. Qed.
-Lemma function_result : forall f args, function_ok f = true -> Forall rv_ok args ->
-  use rv_ok (run_entry 0%N f args).
+Lemma function_at : forall code f args, function_ok f = true -> Forall rv_ok args ->
+  use rv_ok (run_entry code f args).
 Proof.
-  intros f args Good All. unfold function_ok in Good.
+  intros code f args Good All. unfold function_ok in Good.
   apply andb_prop in Good as [Normal Class]. apply andb_prop in Normal as [Header Block].
   apply andb_prop in Header as [Signature Inits]. apply andb_prop in Signature as [Formal Defaults].
   apply andb_prop in Formal as [Out Ps]. unfold T.run_function.
@@ -2407,10 +2569,10 @@ Proof.
   - destruct (kind_of _ _ _) as [kind|]; [|apply fault].
     assert (Normal : forall env rs, safe env -> Forall rv_ok rs ->
       use rv_ok (T.complete kernel_names kernel_global kernel_layout kernel_tables marks (scope_of f) f rs
-        (fun vs => T.bind_entry kernel_names kernel_layout marks (scope_of f) 0%N 0 (fn_params f) vs env
+        (fun vs => T.bind_entry kernel_names kernel_layout marks (scope_of f) code 0 (fn_params f) vs env
           (run (scope_of f) kind s)))).
     { intros * E R. apply completed; [exact R|exact Defaults|]. intros vs V.
-      apply entry; [exact E|exact Ps|exact V|intros; apply body_result; assumption]. }
+      apply entry; [intros _;reflexivity|exact E|exact Ps|exact V|intros; apply body_result; assumption]. }
     apply guarded_by.
     destruct (String.eqb _ _ || _); [apply Normal; [apply vacant|exact All]|].
     destruct (String.eqb _ _) eqn:Ctor.
@@ -2427,6 +2589,9 @@ Proof.
     destruct mode; apply fault.
 Qed.
 
+Lemma function_result : forall f args, function_ok f = true -> Forall rv_ok args ->
+  use rv_ok (run_entry 0%N f args).
+Proof. exact (function_at 0%N). Qed.
 Lemma invoked : forall j args, NativeUnrBufferReview.client_number j = true ->
   Forall rv_ok args -> body (NativeUnrHost.entered NativeKernelSourceDispatch.captured j args).
 Proof.
@@ -2455,26 +2620,95 @@ Proof.
     - intros ls E. apply body_result; assumption. }
   exact (Run Return (fun _ R => R)).
 Qed.
-End Entries.
 
-(* The existing client call graph supplies the entry number at each
-   dispatch. Replay only the current step, including a return or unwind. *)
-Lemma carried : forall i G d, owed i -> definition_call i -> led i G d ->
-  retained i (captured_lambda i) (snd d).
+Lemma buffer_member : forall j mk args, Forall rv_ok args ->
+  use rv_ok (T.member_program kernel_layout kernel_tables marks j mk args).
 Proof.
-  intros * Ow Def Run. induction Run as [sigma|G d a e y Run IH Step].
-  - exact (start _ _ Def Ow).
+  intros * Inputs. unfold T.member_program. destruct (NativeUnrMarks.mark_role mk).
+  1,2: destruct args as [|[| |] [|x tail]]; first [apply fault|apply produce;apply O.every_leaf;[reflexivity|exact I]].
+  - destruct args as [|r args];[apply fault|]. apply Forall_cons_iff in Inputs as [R Rest].
+    destruct (NativeUnrMarks.chosen _ _ _ _);[|apply fault].
+    destruct (Pos.eqb _ _); [apply library_method;assumption|apply fault].
+  - destruct args as [|r [|a [|b tail]]];try apply fault.
+    apply Forall_cons_iff in Inputs as [R Rest]. exact (index _ _ _ _ R (Forall_inv Rest)).
+  - destruct args as [|r [|a tail]];try apply fault.
+    eapply composed;[apply into;[reflexivity|exact (Forall_inv Inputs)]|intros v V;apply produce;exact V].
+Qed.
+End Entries.
+End Capture.
+
+Lemma ordinary_types : forall j f, NativeUnrCheckDispatch.helper j = true \/ j = KernelEntry.entry_point ->
+  kernel_function j = Some f -> function_ok f = true.
+Proof.
+  intros j f [Accept| ->] Found.
+  - apply orb_prop in Accept as [Ordinary|Special].
+    + exact (client_types _ _ Ordinary Found).
+    + apply Pos.eqb_eq in Special. subst j.
+      assert (Ok : match kernel_function 319 with Some f => function_ok f | _ => false end = true)
+        by (vm_compute;reflexivity).
+      now rewrite Found in Ok.
+  - assert (Ok : match kernel_function KernelEntry.entry_point with Some f => function_ok f | _ => false end = true)
+      by (vm_compute;reflexivity).
+    now rewrite Found in Ok.
+Qed.
+
+Lemma guard_entry : forall i j args, NativeUnrCheckDispatch.allowed j = true ->
+  away true j -> Forall (local_rv i) args ->
+  scoped true i (captured_lambda i) (NativeUnrHost.entered NativeKernelSourceDispatch.captured j args).
+Proof.
+  intros * Allowed Off Inputs. specialize (Off eq_refl). unfold NativeUnrCheckDispatch.allowed in Allowed.
+  rewrite NativeUnrCalls.same_entered. unfold NativeUnrRun.kernel_enter,T.function_body,T.function_program.
+  destruct (NativeUnrMarks.mark_at _ _) as [mk|] eqn:Is.
+  - exact (buffer_member true i _ _ _ Inputs Return (fun _ H => H)).
+  - rewrite Off in Allowed |- *.
+    destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
+    refine (function_at true i _ _ _ (ordinary_types _ _ _ Found) Inputs Return (fun _ H => H)).
+    apply orb_prop in Allowed as [Top|Normal]; [right|now left].
+    apply Pos.eqb_eq in Top. subst j. reflexivity.
+Qed.
+
+Lemma at_guard : forall i G d, owed i -> checking i -> NativeUnrCheckDispatch.refused i ->
+  led i G d -> NativeUnrCheckDispatch.accepts (snd d).
+Proof.
+  intros * Ow Check Stopped Run.
+  destruct (led_reaches i G d (checking_ready _ Check Ow) Run) as (sigma & pi & Prefix).
+  exact (NativeUnrCheckDispatch.legal _ _ (NativeUnrCheckDispatch.refused_calls i sigma pi d Ow Stopped Prefix)).
+Qed.
+
+Lemma carried_guard : forall i G d, owed i -> checking i -> NativeUnrCheckDispatch.refused i ->
+  led i G d -> retained true i (captured_lambda i) (snd d).
+Proof.
+  intros * Ow Check Stopped Run. induction Run as [sigma|G d a e y Run IH Step].
+  - destruct (check_inputs i Check Ow) as [Bound Inputs]. exact (launch true i _ Bound Inputs).
   - unfold stepping,pace in Step.
     match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
       destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
     injection Step as <- <-.
-    refine (preserved _ _ _ _ _ _ _ IH _ One).
+    refine (preserved true _ _ _ _ _ _ _ IH _ One).
+    pose proof (at_guard i G d Ow Check Stopped Run) as Allowed.
+    destruct d as [tau [c K s| |]];[|exact I|exact I]. destruct c;try exact I.
+    + exact (guard_entry i _ _ Allowed (proj1 (proj2 (proj1 IH))) (proj1 (proj1 IH))).
+    + exact (applied true i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
+Qed.
+
+(* The existing client call graph supplies the entry number at each
+   dispatch. Replay only the current step, including a return or unwind. *)
+Lemma carried : forall i G d, owed i -> definition_call i -> led i G d ->
+  retained false i (captured_lambda i) (snd d).
+Proof.
+  intros * Ow Def Run. induction Run as [sigma|G d a e y Run IH Step].
+  - exact (start false _ _ Def Ow).
+  - unfold stepping,pace in Step.
+    match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
+      destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
+    injection Step as <- <-.
+    refine (preserved false _ _ _ _ _ _ _ IH _ One).
     pose proof (NativeUnrBufferClosures.frames_from NativeUnrBufferReview.ClientRegion i Ow
       (NativeUnrTableChecking.definition_selected i Def) NativeUnrTableClientCalls.helper_body G d Run) as Frames.
     destruct d as [tau [c K s| |]]; [|exact I|exact I]. destruct c; try exact I.
-    + exact (invoked i _ _ (NativeUnrTableClientCalls.local_invoke _ _ _ _ _ Frames)
+    + exact (invoked false i _ _ (NativeUnrTableClientCalls.local_invoke _ _ _ _ _ Frames)
         (proj1 (proj1 IH))).
-    + exact (applied i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
+    + exact (applied false i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
 Qed.
 
 Lemma no_expression : forall i v p l x, local_value i v ->
@@ -2502,4 +2736,27 @@ Proof.
   destruct Demand as (v & l & x & ds & k1 & es & r & z & t & w & tick & own & h & stack & Read & Hit & _).
   destruct (carried _ _ _ Ow Def Run) as [[Seen _] [_ [Heap _]]].
   exact (False_rect _ (no_expression i _ _ _ _ (get_local _ _ _ _ Heap Seen Read) Hit)).
+Qed.
+
+(* A gap or a saturated depth limit ends inside the guard. On these
+   paths neither a table operation nor a copy of an Expression can be
+   reached, even if an unrelated caller cell already contains one. *)
+Theorem open_checks : forall i G tau cmd K s,
+  owed i -> led i G (tau,Running cmd K s) ->
+  forall init n R, NativeUnrTableSorted.requests_rows i init n R cmd s ->
+  exists c im, i = Check c im /\ NativeKernelGuardEntry.full_depth (limits c) = false.
+Proof.
+  intros * Ow Run init n R Demand.
+  pose proof (only_checks _ _ _ _ _ _ Ow Run _ _ _ Demand) as Valid.
+  assert (Passed : ~ NativeUnrCheckDispatch.refused i).
+  { intros Refusal. pose proof (carried_guard i G _ Ow Valid Refusal Run) as Local.
+    destruct cmd;cbn [NativeUnrTableSorted.requests_rows] in Demand;try contradiction.
+    - destruct Demand as (v & l & x & ds & k1 & es & r & z & t & w & tick & own & h & stack & Read & Hit & _).
+      destruct Local as [[Seen _] [_ [Heap _]]].
+      exact (no_expression i _ _ _ _ (get_local _ _ _ _ Heap Seen Read) Hit).
+    - destruct Local as [[_ [Off _]] _]. specialize (Off eq_refl).
+      destruct Demand as [Use _]. unfold NativeUnrTablePickedHost.table_member in Use.
+      rewrite Off in Use. discriminate. }
+  destruct i as [c im| |c im|];try contradiction.
+  exists c,im. split;[reflexivity|]. apply not_true_is_false. exact Passed.
 Qed.

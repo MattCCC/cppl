@@ -9,6 +9,8 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.assign_local
   NativeUnrDefinitionLoads.begin_local
   NativeUnrDefinitionLoads.release_local
+  NativeUnrDefinitionLoads.reviewed
+  NativeUnrDefinitionLoads.on_marks
   NativeUnrDefinitionLoads.drop
   NativeUnrDefinitionLoads.unwind
   NativeUnrDefinitionLoads.projection_place
@@ -21,7 +23,15 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.context
   NativeUnrDefinitionLoads.supplied
   NativeUnrDefinitionLoads.with_gap
+  NativeUnrDefinitionLoads.local_box
+  NativeUnrDefinitionLoads.local_proposition
+  NativeUnrDefinitionLoads.local_certificate
+  NativeUnrDefinitionLoads.local_evidence
+  NativeUnrDefinitionLoads.local_limits
   NativeUnrDefinitionLoads.arguments_enter
+  NativeUnrDefinitionLoads.object_argument
+  NativeUnrDefinitionLoads.check_inputs
+  NativeUnrDefinitionLoads.launch
   NativeUnrDefinitionLoads.start
   NativeUnrDefinitionLoads.layout_checked
   NativeUnrDefinitionLoads.inert_local
@@ -133,12 +143,14 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.ordering
   NativeUnrDefinitionLoads.extrema
   NativeUnrDefinitionLoads.library_function
+  NativeUnrDefinitionLoads.chosen_ok
   NativeUnrDefinitionLoads.marked_method
   NativeUnrDefinitionLoads.marked_index
   NativeUnrDefinitionLoads.table_call
   NativeUnrDefinitionLoads.obtained
   NativeUnrDefinitionLoads.constructed
   NativeUnrDefinitionLoads.modes_valid
+  NativeUnrDefinitionLoads.authorized_span
   NativeUnrDefinitionLoads.role
   NativeUnrDefinitionLoads.positioned
   NativeUnrDefinitionLoads.operands
@@ -168,7 +180,12 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.declare_names
   NativeUnrDefinitionLoads.quiet
   NativeUnrDefinitionLoads.destroying
+  NativeUnrDefinitionLoads.destructor_ok
   NativeUnrDefinitionLoads.object
+  NativeUnrDefinitionLoads.cast_names
+  NativeUnrDefinitionLoads.star_names
+  NativeUnrDefinitionLoads.arrow_names
+  NativeUnrDefinitionLoads.untabled_variant
   NativeUnrDefinitionLoads.arm_value
   NativeUnrDefinitionLoads.choose_arm
   NativeUnrDefinitionLoads.operator
@@ -220,9 +237,16 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.constructor_initialization
   NativeUnrDefinitionLoads.constructor_body
   NativeUnrDefinitionLoads.guarded_by
+  NativeUnrDefinitionLoads.function_at
   NativeUnrDefinitionLoads.function_result
   NativeUnrDefinitionLoads.invoked
   NativeUnrDefinitionLoads.applied
+  NativeUnrDefinitionLoads.buffer_member
+  NativeUnrDefinitionLoads.ordinary_types
+  NativeUnrDefinitionLoads.guard_entry
+  NativeUnrDefinitionLoads.at_guard
+  NativeUnrDefinitionLoads.carried_guard
   NativeUnrDefinitionLoads.carried
   NativeUnrDefinitionLoads.no_expression
-  NativeUnrDefinitionLoads.only_checks.
+  NativeUnrDefinitionLoads.only_checks
+  NativeUnrDefinitionLoads.open_checks.
