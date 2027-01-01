@@ -5,9 +5,9 @@ From Stdlib Require Import String List ZArith Bool Arith Lia.
 From CppL Require Import Syntax Linear EvidenceReplay ContextAdmission NativeExecution
   NativeCxxValue NativeCxxMachine NativeCxxPlatform NativeCxxLogic NativeCxxTokens
   NativeKernelObjects NativeKernelEncoding NativeKernelProgram NativeKernelSoundness
-  KernelEntry NativeObligations NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
+  NativeSourceOctets KernelEntry NativeObligations NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelLentCheck NativeKernelReachedTokens NativeKernelCapabilityMembers
-  NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrContexts NativeUnrContextPlace
+  NativeUnrCheck NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrContexts NativeUnrContextPlace
   NativeUnrLocation NativeUnrRevisionHistory NativeUnrLentPublication NativeUnrMemberHistory
   NativeUnrOwnedPublication NativeUnrPublicationHistory.
 From CppL Require NativeKernelAdmittedContexts NativeKernelTokens NativeKernelCallPoints
@@ -27,6 +27,42 @@ Definition after_return t a g x (keep : bool) :=
   let u := State M (S (next t)) in
   if keep then born x u else u.
 
+(* In either case the log contains the trace of the caller that actually
+   ran. A host trace need not have the same events as the source machine. *)
+Definition ran_check c es o :=
+  (exists p h beyond, reads_at c p h /\
+    runs (machine c) kernel_enter kernel_open (check_start beyond c) es (Stopped o)) \/
+  exists H im a b, universal_native_refinement H /\
+    start H source_octets entry_point a /\ observe_arguments H a = Some (Check c im) /\
+    NativeUnrTarget.path H a es b /\ observe_exit H b = Some o.
+
+Lemma checked_result : forall c es o t, ran_check c es o -> ends_on o t ->
+  (memory t = memory (before c) /\ next (before c) <= next t) /\
+  forall w, o = Returned t (accepted_result w) ->
+    exists P, w = acceptance_object (enc_of_prop P) (revision c) true /\
+      (admitted (rows_of (definitions c)) -> publication c (accepted_result w) (enc_of_prop P)).
+Proof.
+  intros c es o t [(p & h & beyond & Read & Run)|(H & im & a & b & M & Begin & Arg & Run & Exit)] End.
+  - destruct (check_at_location beyond _ _ _ Read) as (out & Steps).
+    destruct (leads_ends _ _ _ _ _ _ Steps _ _ Run) as [-> [Facts [_ Accept]]].
+    destruct out as [u r|u e| |]; try contradiction; cbn [ends_on] in End; subst u;
+      (split; [exact (proj1 Facts)|]); [|discriminate].
+    intros w Eq. injection Eq as ->.
+    destruct (proj2 Facts) as [(cap & P & k & Eq & Acc & _)|(v & Bad)]; [|discriminate].
+    injection Eq as <-. unfold accepted in Acc. subst w. exists P. split; [reflexivity|exact (proj2 (Accept _ eq_refl))].
+  - destruct (proj2 (M _ (or_introl eq_refl)) _ Begin) as (i & A & _ & _ & _ & Done).
+    rewrite Arg in A. injection A as <-.
+    destruct (Done _ _ Run) as [_ Post]. rewrite Exit in Post.
+    destruct Post as [_ [_ [Exact Accept]]].
+    destruct o as [u r|u e| |]; try contradiction; cbn [ends_on] in End; subst u.
+    + destruct Exact as [Verdict [Mem [Le _]]]. split; [exact (conj Mem Le)|].
+      intros w Eq. injection Eq as ->.
+      destruct Verdict as [(P & Eq & _)|(v & Bad)]; [|discriminate].
+      injection Eq as ->. exists P. split; [reflexivity|].
+      destruct Accept as (_ & _ & _ & _ & Pub). intros _. exact (Pub _ eq_refl).
+    + destruct Exact as [[Mem [Le _]] _]. split; [exact (conj Mem Le)|discriminate].
+Qed.
+
 (* Recording an exit does not require the caller to keep its result. *)
 Inductive checked_since (s : state) : list (call * list event * outcome state rv) -> state -> Prop :=
 | Start : checked_since s [] s
@@ -34,11 +70,25 @@ Inductive checked_since (s : state) : list (call * list event * outcome state rv
 | Forward seen t a g x keep :
     checked_since s seen t -> lookup a (memory t) = Some (Cell g x) ->
     checked_since s seen (after_return t a g x keep)
-| Checked seen c p h beyond es o t u :
-    checked_since s seen (before c) -> reads_at c p h ->
-    runs (machine c) kernel_enter kernel_open (check_start beyond c) es (Stopped o) -> ends_on o t ->
-    (u = t \/ exists w, o = Returned t (accepted_result w) /\ u = born w t) ->
+| Logged seen c es o t u :
+    checked_since s seen (before c) -> ran_check c es o -> ends_on o t ->
+    (u = t \/ exists w p h, o = Returned t (accepted_result w) /\ u = born w t /\
+      fetch (memory (before c)) p = Some (under h (context_held c))) ->
     checked_since s ((c,es,o) :: seen) u.
+
+(* The caller may have loaned the Context to the check. The original
+   place still names the value whose revision the caller keeps. *)
+Lemma Checked : forall s seen c p h beyond es o t u,
+  checked_since s seen (before c) -> reads_at c p h ->
+  runs (machine c) kernel_enter kernel_open (check_start beyond c) es (Stopped o) -> ends_on o t ->
+  (u = t \/ exists w, o = Returned t (accepted_result w) /\ u = born w t) ->
+  checked_since s ((c,es,o) :: seen) u.
+Proof.
+  intros s seen c p h beyond es o t u Past Read Run End Keep.
+  apply (Logged _ _ _ _ _ t _ Past); [left; now exists p,h,beyond|exact End|].
+  destruct Keep as [->|(w & Eq & ->)]; [now left|].
+  right. exists w,p,h. exact (conj Eq (conj eq_refl (proj1 (reads_value _ _ _ Read)))).
+Qed.
 
 (* Realize the history step at the same place and clock as the
    caller's return. The written constructor keeps the same blocks. *)
@@ -216,21 +266,16 @@ Lemma subsequent_checks : forall s ds token,
 Proof.
   intros s ds token Rows R Link seen u History.
   induction History as [|seen t u _ [Rt Old] MembersRun|
-    seen t a g x keep _ [Rt Old] L|seen c p h beyond es o t u _ [Rc Old] Ref Run End Kept].
+    seen t a g x keep _ [Rt Old] L|seen c es o t u _ [Rc Old] Run End Kept].
   - exact (conj R Link).
   - exact (linked_members _ _ _ _ _ Rt Old MembersRun).
   - exact (linked_return _ _ _ _ _ _ _ keep Rt Old L).
-  - destruct (check_at_location beyond _ _ _ Ref) as (out & Steps).
-    destruct (leads_ends _ _ _ _ _ _ Steps _ _ Run) as [-> [Facts [_ Accept]]].
-    assert (Store : memory t = memory (before c) /\ next (before c) <= next t).
-    { destruct out; try contradiction; cbn [ends_on] in End; subst; exact (proj1 Facts). }
-    destruct Store as [Mem Le]. pose proof (proj1 (resume_unchanged _ _ Rc Mem Le)) as Rt.
-    destruct Kept as [->|(w & -> & ->)].
+  - destruct (checked_result _ _ _ _ Run End) as [[Mem Le] Accept].
+    pose proof (proj1 (resume_unchanged _ _ Rc Mem Le)) as Rt.
+    destruct Kept as [->|(w & p & h & Eq & -> & F)].
     + split; [exact Rt|]. rewrite Mem. now apply link_more.
-    + destruct (proj2 Facts) as [(cap & P & k & Eq & Acc & _)|(v & Bad)]; [|discriminate].
-      injection Eq as <-. unfold accepted in Acc. subst w.
-      set (v := enc_of_prop P).
-      pose proof (proj1 (reads_value _ _ _ Ref)) as F. unfold context_held in F.
+    + destruct (Accept _ Eq) as [P [-> Pub]]. subst o.
+      set (v := enc_of_prop P). unfold context_held in F.
       split.
       * apply reached_keep; [exact Rt|]. intros j Carr.
         change (carries j (acceptance_object (enc_of_prop P) (revision c) true) = true) in Carr.
@@ -248,7 +293,7 @@ Proof.
         rewrite claim_acceptance in Claim. injection Claim as <- Rev.
         rewrite Rev in F. pose proof (linked_read _ _ _ _ _ _ _ Old F) as Same.
         assert (A : admitted (rows_of (definitions c))) by now rewrite Same.
-        pose proof (proj2 (Accept v eq_refl) A) as Pub.
+        specialize (Pub A).
         exists c, es, t. split; [now left|]. split; [exact Same|]. split; [exact Rev|].
         exact (conj Pub (conj (publication_owned _ _ _ Pub t) (NativeUnrReturnMoves.publication_return _ _ _ Pub))).
 Qed.

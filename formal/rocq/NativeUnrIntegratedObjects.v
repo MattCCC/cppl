@@ -11,6 +11,9 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
   NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
   NativeUnrIntegratedPublication.
+From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
+  NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
+From CppL Require NativeUnrLent NativeUnrInPlaceHost.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -28,6 +31,61 @@ Proof.
   - destruct (buffer_starts (DefineGap x) sigma O Fit Prev)
       as (pi & _ & i & r & l & _ & _ & _ & _ & Before & Label & Eq).
     injection Eq as <- <- <-. econstructor 3; eassumption.
+Qed.
+
+(* The physical caller gives a single Definition, whole or otherwise.
+   Its storage may be the receiver's own storage, even when the private
+   field was renamed by a previous call. *)
+Definition all_locations prior := forall x g f owners,
+  let y := whole_extension x in let p := reached_by y g in
+  let s := open_store x in let v := open_context_before x in
+  let arg := open_definition_argument x in let w := enc_any_definition (open_given x) in
+  fit (open_host x) -> real v -> below (next s) (memory s) ->
+  fetch (memory s) p = Some (under f v) -> f <> F_revision ->
+  check_read (memory s) arg w = true ->
+  (forall q, arg = RMove q -> root q = root p ->
+    forall rest, NativeCxxValue.path q <> NativeCxxValue.path p ++ rest) ->
+  native (open_host x) (open_host_low_byte_first x) kernel_underlying (v :: owners) ->
+  (exists q rest, arg = RLoc q /\ root q = root p /\
+     NativeCxxValue.path q = NativeCxxValue.path p ++ rest) \/
+    exposes (memory s) owners arg w ->
+  if walk_definition (open_given x) then whole_place_result prior y g f
+  else gap_place_result prior (open_host x) (open_host_low_byte_first x) (open_host_depth x)
+    s p f (open_held x) (open_held_revision x) arg (open_given x).
+
+Local Lemma locations : forall prior, all_locations prior.
+Proof.
+  intros prior x g f owners y p s v arg w Fit Made Low At Name Read Out Layout Given.
+  apply check_read_exact in Read.
+  assert (Ap : forall q, arg = RMove q -> apart q p).
+  { intros q Move Root. split; [exact (Out q Move Root)|]. intros rest Eq.
+    assert (F : fetch (memory s) q = Some w).
+    { apply argument_reads. right. now rewrite Move in Read. }
+    pose proof (path_read _ _ _ _ _ _ F At (eq_sym Root) Eq) as Sub.
+    pose proof (even_path _ _ _ _ Sub (any_given_even (open_given x))) as Bad. discriminate Bad. }
+  destruct (walk_definition (open_given x)) eqn:Whole.
+  2: { exact (gap_in_cell prior _ _ _ _ _ _ _ _ _ _ owners Low At Name Read Ap Whole Layout Given Fit Made). }
+  assert (Pass : w = given_definition y) by exact (walked_definition _ Whole).
+  assert (Object : native (open_host x) (open_host_low_byte_first x) kernel_underlying [w]).
+  { destruct Given as [(q & rest & Q & Root & Path)|Other].
+    - rewrite Q in Read.
+      pose proof (path_read _ _ _ _ _ _ At (argument_reads _ _ _ (or_introl Read)) Root Path) as Sub.
+      destruct rest as [|st rest]; [discriminate Sub|].
+      pose proof (context_named y _ Name) as K.
+      exact (native_path _ _ _ _ v _ _ Layout (or_introl eq_refl)
+        (renamed_reads _ _ _ _ _ _ K (kept_first _ _ K) Sub)).
+    - destruct (NativeUnrInPlaceHost.storage_beside _ _ _ s _ _ _ _ s arg Layout Other Read) as [Pair Both].
+      exact (exposed_native _ _ _ _ _ _ _ Pair Both). }
+  assert (Ready : lendable y g f).
+  { split; [exact Low|]. split; [exact At|]. split.
+    - exact (built_admitted _ (from_ancestry source_host entered_from_callers simulated _ _
+        (NativeUnrClosed.made_history _ (physical_history _ Made) (open_held x) (open_held_revision x) eq_refl))).
+    - rewrite <- Pass. split; [exact Read|]. split; [exact Ap|]. split; [|exact Object].
+      exact (native_path _ _ _ _ v [] v Layout (or_introl eq_refl) eq_refl). }
+  refine (define_in_cell prior _ _ _ owners Ready Name Layout _ Fit Made).
+  destruct Given as [(q & rest & Eq & Root & Path)|Other].
+  - left. change (NativeUnrLent.of_the_context y arg). rewrite Eq. split; [exact Root|now exists rest].
+  - right. now rewrite <- Pass.
 Qed.
 
 (* The logical Context recovered from the classified entry really is
@@ -50,7 +108,7 @@ Definition covers prior f E s r args v :=
       let j := answered i pi in
       start G source_octets f b /\ observe_arguments G b = Some j /\
       refuses (environment j) = refuses (allocator E) /\ turn (environment j) = turn E /\
-      represented j /\ completes G j b /\ first_check prior j b /\
+      represented j /\ completes G j b /\ first_check prior j b /\ recorded_checks prior j b /\
       (forall P rho K own h, sorted_inputs prior i sigma pi P rho K own h) /\
       forall es u, NativeUnrTarget.path G b es u ->
         finished prior f i sigma pi es u /\
@@ -81,6 +139,8 @@ Proof.
   split; [exact S|]. split; [reflexivity|]. split; [exact Same|]. split; [exact Turn|].
   split; [exact Rep|]. split; [exact C|]. split.
   { apply (origin prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
+  split.
+  { apply (record prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
   split; [exact (ranges prior _ _ _ S)|].
   intros es u Path.
   split; [exact (Done _ _ _ _ _ _ S Path)|]. intros o Exit.
@@ -90,7 +150,7 @@ Qed.
 
 (* No image, logical context, gap classification or answer label is
    required from the caller, even after an exceptional exit. *)
-Theorem every_object : forall prior, m7 (integrated prior) /\
+Theorem every_object : forall prior, m7 (integrated prior) /\ all_locations prior /\
   (forall c, fit (open_machine c) -> live (open_before c) ->
     open_slots c (memory (open_before c)) = true ->
     native (open_machine c) (open_low_byte_first c) kernel_underlying
@@ -109,7 +169,7 @@ Theorem every_object : forall prior, m7 (integrated prior) /\
     covers prior define_point (open_host x) (open_store x) (RLoc (open_context_place x))
       [open_definition_argument x] (open_context_before x)).
 Proof.
-  intro prior. split; [exact (proj1 (execute prior))|]. split.
+  intro prior. split; [exact (proj1 (execute prior))|]. split; [exact (locations prior)|]. split.
   - intros c Fit Live Slots Layout Past.
     destruct (proj2 (open_caller_complete c) (conj Live (conj Slots Layout))) as [im Image].
     pose proof (physical_history _ Past) as Made.

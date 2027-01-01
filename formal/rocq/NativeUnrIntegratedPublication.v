@@ -80,6 +80,59 @@ Definition authentic c result v t :=
           [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
         memory z = memory u /\ next u <= next z /\ (ok = true -> reads_publication E z a v).
 
+(* The log uses the physical trace. Discard, rejection and unwind never
+   require a Context location. For a retained capability the argument
+   itself gives the location, except when the caller supplied a copy. *)
+Definition recorded_checks prior i s :=
+  forall c im, i = Check c im -> forall es u o,
+    NativeUnrTarget.path (integrated prior) s es u ->
+    observe_exit (integrated prior) u = Some o ->
+    exists t, ends_on o t /\ forall a seen, checked_since a seen (before c) ->
+      let log := (c,es,o) :: seen in
+      checked_since a log t /\
+      forall w, o = Returned t (accepted_result w) ->
+        (forall v, context_argument c = RVal v -> exists p h,
+          fetch (memory (before c)) p = Some (under h (context_held c))) ->
+        checked_since a log (born w t).
+
+Theorem record : forall prior i s,
+  start (integrated prior) source_octets (symbol i) s ->
+  observe_arguments (integrated prior) s = Some i -> recorded_checks prior i s.
+Proof.
+  intros prior i s Begin Args c im -> es u o Path Exit.
+  pose proof (proj1 (integrated_refined prior)) as M.
+  destruct (proj2 (M _ (or_introl eq_refl)) _ Begin) as (j & A & _ & Input & _ & Done).
+  rewrite Args in A. injection A as <-.
+  destruct (Done _ _ Path) as [_ Post]. rewrite Exit in Post.
+  assert (End : exists t, ends_on o t).
+  { destruct Post as [_ [_ [Exact _]]]. destruct o; try contradiction; eexists; reflexivity. }
+  destruct End as (t & End). exists t. split; [exact End|]. intros a seen History.
+  assert (Run : ran_check c es o).
+  { right. exists (integrated prior), im, s, u. exact (conj M (conj Begin (conj Args (conj Path Exit)))). }
+  pose proof (fun z => Logged _ _ _ _ _ t z History Run End) as Add.
+  split; [apply Add; now left|]. intros w Kept Copy. apply Add. right.
+  destruct (caller_supplied _ _ (proj1 Input)) as (_ & Read & _).
+  destruct (context_argument c) as [v|p|p] eqn:Arg.
+  - destruct (Copy _ eq_refl) as (p & h & F). exists w,p,h. auto.
+  - exists w,p,F_definitions. split; [exact Kept|]. split; [reflexivity|]. apply argument_reads. now left.
+  - exists w,p,F_definitions. split; [exact Kept|]. split; [reflexivity|]. apply argument_reads. now right.
+Qed.
+
+(* In particular, several checks on the same revision can have
+   different goals. Each matching read recovers its own check. *)
+Definition later_reads c :=
+  exists token, revision c = Some token /\
+    forall seen u, checked_since (before c) seen u ->
+      forall E a g p r valid b j other,
+        lookup a (memory u) = Some (Cell g (acceptance_object p r valid)) ->
+        lookup b (memory u) = Some (Cell j (enc_context other (Some token))) ->
+        other = definitions c /\
+        exists z ok, comes E kernel_enter kernel_open
+          (member_start u (NativeKernelCapabilityMembers.acceptance_member "Acceptance::matches_context" 0)
+            [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
+          memory z = memory u /\ next u <= next z /\ (ok = true ->
+            published (definitions c) token seen (acceptance_object p r valid) p /\ reads_publication E z a p).
+
 Definition first_check prior i s :=
   forall x es u c, i = Define x ->
     NativeUnrTarget.path (integrated prior) s es u ->
@@ -89,6 +142,7 @@ Definition first_check prior i s :=
       start H source_octets entry_point a -> observe_arguments H a = Some (Check c im) ->
       NativeUnrTarget.path H a gs b ->
       publication_history (imported x prior) None (before c) /\
+      later_reads c /\
       forall t r v, observe_exit H b = Some (Returned t r) -> verdict_of r = Publishes v ->
         authentic c r v t.
 
@@ -101,11 +155,7 @@ Proof.
   change (observe_arguments H a = Some j) in Read. rewrite A in Read. injection Read as <-.
   pose proof (proj1 (proj1 (caller_exact c im) (proj1 Input))) as Stack.
   pose proof (after_definition prior x s es u (before c) Begin Args Path End Stack) as History.
-  split; [exact History|]. intros t r v Return Verdict.
-  destruct (check_storage later c im _ _ _ _ CheckStart A CheckPath Return)
-    as ([_ [[_ [Mem [Le _]]] (_ & _ & _ & _ & Publishes)]] & Ret).
-  pose proof (Publishes v Verdict) as Pub. destruct (Ret v Verdict) as [Own Back].
-  split; [exact Pub|]. split; [exact Own|]. split; [exact Back|].
+  split; [exact History|].
   destruct History as (d & h & token & _ & At & [[_ Bound] _] & All).
   destruct (All [] _ (Start _)) as [Before Linked].
   change (fetch (memory (before c)) (context_place x) =
@@ -113,7 +163,18 @@ Proof.
   rewrite Get in At. apply some_same in At.
   pose proof (same_context F_definitions h (definitions c) (context_definitions x ++ [d])
     (revision c) (Some token) At) as Same.
-  pose proof (proj2 (context_unique _ _ _ _ Same)) as Rev.
+  destruct (context_unique _ _ _ _ Same) as [Defs Rev].
+  split.
+  { exists token. split; [exact Rev|]. intros seen z Hs.
+    destruct (All _ _ Hs) as [Ru Link].
+    change (linked (context_definitions x ++ [d]) token seen (memory z)) in Link.
+    rewrite <- Defs in Link.
+    intros. eapply matching_history_reads; eassumption. }
+  intros t r v Return Verdict.
+  destruct (check_storage later c im _ _ _ _ CheckStart A CheckPath Return)
+    as ([_ [[_ [Mem [Le _]]] (_ & _ & _ & _ & Publishes)]] & Ret).
+  pose proof (Publishes v Verdict) as Pub. destruct (Ret v Verdict) as [Own Back].
+  split; [exact Pub|]. split; [exact Own|]. split; [exact Back|].
   assert (No : forall a obj w, lookup a (memory t) = Some obj ->
     claim (contents obj) <> Some (w,revision c)).
   { intros loc obj w L Claim. rewrite Mem in L. rewrite Rev in Claim.

@@ -117,16 +117,13 @@ Proof.
   pose proof (subsequent_checks s [] (next s) ContextAdmission.admitted_none R Empty) as Kept.
   split; [exact (proj1 (Kept _ _ Hist))|].
   induction Hist as [|seen t u Earlier Le Actions|
-    seen t a g x keep Earlier Le L|seen c p h beyond es o t u Earlier Le Read Run End Keep].
+    seen t a g x keep Earlier Le L|seen c es o t u Earlier Le Run End Keep].
   - reflexivity.
   - exact (Nat.le_trans _ _ _ Le (proj1 (proj2 (members_preserve _ _ (proj1 (Kept _ _ Earlier)) Actions)))).
   - eapply Nat.le_trans; [exact Le|]. destruct keep; cbn [after_return born next]; lia.
-  - destruct (check_at_location beyond _ _ _ Read) as (out & Steps).
-    destruct (leads_ends _ _ _ _ _ _ Steps _ _ Run) as [-> [Facts _]].
-    assert (Lt : next (before c) <= next t).
-    { destruct out; try contradiction; cbn [ends_on] in End; subst; exact (proj2 (proj1 Facts)). }
+  - pose proof (proj2 (proj1 (checked_result _ _ _ _ Run End))) as Lt.
     eapply Nat.le_trans; [exact (Nat.le_trans _ _ _ Le Lt)|].
-    destruct Keep as [->|(w & _ & ->)]; [reflexivity|apply Nat.le_succ_diag_r].
+    destruct Keep as [->|(w & p & h & _ & -> & _)]; [reflexivity|apply Nat.le_succ_diag_r].
 Qed.
 
 (* The caller can construct values with no tokens, or reuse tokens
