@@ -257,17 +257,26 @@ class Reader {
 
     std::expected<Work, CoreError> product(const Work& lhs, const Work& rhs) {
         Work result{type_, {}, 0};
-        const auto each = [](const Work& work) {
-            std::vector<std::pair<std::vector<Term>, Wide>> terms(work.terms.begin(), work.terms.end());
+        // The rows of each operand where they lie, and its constant as a row
+        // without factors. Neither operand changes while the product is made.
+        const std::vector<Term> none;
+        const auto each = [&none](const Work& work) {
+            std::vector<std::pair<const std::vector<Term>*, Wide>> terms;
+            terms.reserve(work.terms.size() + 1);
+            for (const auto& [factors, coefficient] : work.terms) {
+                terms.emplace_back(&factors, coefficient);
+            }
             if (work.constant != 0) {
-                terms.emplace_back(std::vector<Term>{}, work.constant);
+                terms.emplace_back(&none, work.constant);
             }
             return terms;
         };
         const auto left = each(lhs);
         const auto right = each(rhs);
-        for (const auto& [left_factors, left_coefficient] : left) {
-            for (const auto& [right_factors, right_coefficient] : right) {
+        for (const auto& [left_row, left_coefficient] : left) {
+            for (const auto& [right_row, right_coefficient] : right) {
+                const std::vector<Term>& left_factors = *left_row;
+                const std::vector<Term>& right_factors = *right_row;
                 if (auto spent = spend(1); !spent) {
                     return std::unexpected(spent.error());
                 }
