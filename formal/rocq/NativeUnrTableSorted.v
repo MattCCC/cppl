@@ -42,7 +42,7 @@ Proof.
 Qed.
 
 From CppL Require NativeUnrIntegrated NativeUnrClosed NativeUnrEveryPlatform NativeUnrAdaptive
-  NativeUnrSortedPolicy NativeUnrHistory.
+  NativeUnrSortedPolicy NativeUnrHostWithin.
 
 Local Abbreviation saw_exit :=
   (fun i y d o (View : observes i y d) => P.exits i (snd y) d o (proj1 View)).
@@ -64,10 +64,7 @@ Proof.
     as (i & sigma & pi & rest & -> & Trace & Sym & Ow & _ & M & Match & W).
   pose proof (NativeUnrIntegrated.matching_history point stepP exitP initial observes clock policy
     below reflects fit saw_exit _ M) as Made.
-  assert (Ready : NativeUnrEveryPlatform.ready i).
-  { apply (owed_ready _ Ow). destruct i;
-      exact (NativeUnrHistory.from_ancestry _ NativeUnrClosed.entered_from_callers
-        NativeUnrClosed.simulated _ _ (NativeUnrClosed.made_history _ Made _ _ eq_refl)). }
+  pose proof (NativeUnrHostWithin.owed_history _ Ow Made) as Ready.
   destruct (proj2 Match _ _ W) as (gs & d & View & Reached & _).
   exists i,sigma,pi,rest,d.
   split; [reflexivity|]. split; [exact Trace|].
@@ -269,6 +266,134 @@ Proof.
   eapply NativeUnrBufferLength.append_bound_at; eassumption.
 Qed.
 
+From CppL Require Import NativeUnrAdaptive NativeUnrEveryPlatform NativeUnrProgress.
+
+(* An observed exit gives the source path on the same invocation and
+   the same allocation refusal, even if a member call hid its requests. *)
+Local Lemma projected : forall f s es r q o,
+  start sorted_table source_octets f s ->
+  NativeUnrTarget.path sorted_table s es (Within point (r,q)) ->
+  observe_exit sorted_table (Within point (r,q)) = Some o ->
+  Forall NativeUnrTarget.defined es /\
+  (forall t a, numbered (HStore t a (space (fst r)) (calls (fst r)) (claims (fst r)))) /\
+  exists j boot gs last,
+    observe_arguments sorted_table s = Some j /\ symbol j = f /\
+    start source_host source_octets f boot /\ observe_arguments source_host boot = Some j /\
+    NativeUnrTarget.path source_host boot gs last /\ observe_exit source_host last = Some o /\
+    forall x, caused (environment j) gs x -> caused (environment j) es x.
+Proof.
+  intros * St Path Exit.
+  pose proof (proj1 (same_table_paths _ _ St _ _) Path) as Run.
+  destruct (table_prefix _ _ _ _ St Run)
+    as (i & sigma & pi & rest & d & -> & -> & Sym & Ow & Made & Match & Walk & _).
+  destruct (proj2 Match _ _ Walk) as (gs & w & View & _ & Shadow).
+  pose proof (NativeUnrHostWithin.owed_history _ Ow Made) as Ready.
+  assert (First : observes i (initial i sigma) (begun i sigma)).
+  { destruct (proj2 Match _ _ (Stay _ _ _ _)) as (_ & x & Seen & _).
+    pose proof (observed_client i (fst (initial i sigma)) (fst (snd (initial i sigma))) x Seen)
+      as (_ & _ & Fit & _).
+    split; [apply P.first; assumption|intros Bad; discriminate]. }
+  split.
+  { constructor; [exact I|].
+    exact (NativeUnrAnswering.beside_defined point stepP observes clock policy below reflects
+      NativeUnrTableRouting.safe i pi (begun i sigma) _ _ _ _ _ _ Shadow
+      (Reached _ _ _ _ _ _ _) (proj2 (call_paces i sigma Ready pi))). }
+  split; [intros; exact (numbered_run i sigma rest r q Walk)|].
+  pose proof (course_runs _ _ _ _ _ _ _ (shadow_course _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Shadow)) as Trace.
+  rewrite (P.exits i q w o (proj1 View) Exit) in Trace.
+  set (j := answered i pi).
+  assert (R : runs (environment j) enter open (launched j (symbol j)) gs (Stopped o)).
+  { unfold j. rewrite answered_environment,symbol_answered,answered_launched. exact Trace. }
+  destruct (runs_drawn _ _ _ _ _ _ R 0 sigma) as (tau & _ & Pick).
+  assert (M : made captured (context_given j)) by (destruct i; exact Made).
+  assert (SymJ : symbol j = f) by (unfold j; now rewrite symbol_answered).
+  pose proof (NativeUnrClosed.may_begin j tau (owed_every i pi Ow) M) as Call.
+  rewrite SymJ in Call.
+  exists j,(NativeUnrClosed.before_call j tau),(NativeUnrTarget.Action Control :: gs),
+    (At captured (environment j) tau (List.length gs) (Stopped o)).
+  split; [reflexivity|]. split; [exact SymJ|]. split; [exact Call|]. split; [reflexivity|].
+  split; [exact (NativeUnrClosed.whole_path j tau _ _ Pick)|]. split; [reflexivity|].
+  unfold j. rewrite answered_environment.
+  intros x (op & part & ds & [Bad|In] & Paid); [discriminate|].
+  pose proof (NativeUnrAnswering.beside_caused point stepP observes clock policy below reflects
+    recorded record_step (fun i pi y es e z d fs _ x Rec Sn St R _ => reflected i pi y es e z d fs x Rec Sn St R)
+    i pi _ _ _ _ _ _ Shadow nil
+    (P.recorded_first i sigma (Site (at_cell 0) 0 (State nil 0) (State nil 0) 0 0)) First x
+    (ex_intro _ op (ex_intro _ part (ex_intro _ ds (conj In Paid))))) as Actual.
+  destruct Actual as (a & k & ds' & Here & Refused). exists a,k,ds'. now split; [right|].
+Qed.
+
+Local Lemma meets_on : forall f s es z o (Q : list event -> outcome state rv -> Prop),
+  start sorted_table source_octets f s -> NativeUnrTarget.path sorted_table s es z ->
+  observe_exit sorted_table z = Some o -> Forall NativeUnrTarget.defined es ->
+  Q es o -> meets sorted_table Q s.
+Proof.
+  intros f s es z o Q St Path Exit Safe Good.
+  apply (keeps plain valid fail live_table f s Q St).
+  pose proof (proj1 (same_table_paths _ _ St _ _) Path) as Run.
+  destruct (NativeUnrClosed.follows plain
+    (goes_once point stepP exitP initial observes clock policy below reflects fit)
+    (exit_ends point stepP exitP initial observes clock policy below reflects fit final)
+    Q _ _ _ _ Run Exit Safe Good)
+    as (inv & W & lt & rank & WF & Init & Each).
+  split; [exact (descent _ _ _ _ _ _ WF Each _ _ Init)|].
+  intros trace y Walk.
+  destruct (preserve _ _ _ _ _ _ Each _ _ _ Walk nil Init) as [Defined At].
+  split; [exact Defined|]. specialize (Each _ _ At).
+  destruct (observe_exit plain y); [exact Each|exact (proj1 Each)].
+Qed.
+
+(* Keep all three entry guarantees on this start. The projected path
+   supplies the public object representation to recovery below. *)
+Theorem entry_at_exit : forall f s es r q o,
+  start sorted_table source_octets f s ->
+  NativeUnrTarget.path sorted_table s es (Within point (r,q)) ->
+  observe_exit sorted_table (Within point (r,q)) = Some o ->
+  at_entry sorted_table f s /\
+  (forall c im, observe_arguments sorted_table s = Some (Check c im) -> callable c ->
+    meets sorted_table (callable_post c) s) /\
+  (forall c im, observe_arguments sorted_table s = Some (CheckGap c im) -> open_callable c ->
+    meets sorted_table (fun trace z => refuses_gap c (Some z) /\
+      match z with Raised _ ex => caused (open_machine c) trace ex | _ => True end) s) /\
+  (forall t a, numbered (HStore t a (space (fst r)) (calls (fst r)) (claims (fst r)))) /\
+  exists boot gs last,
+    start source_host source_octets f boot /\
+    observe_arguments source_host boot = observe_arguments sorted_table s /\
+    NativeUnrTarget.path source_host boot gs last /\ observe_exit source_host last = Some o.
+Proof.
+  intros * St Path Exit.
+  destruct (projected _ _ _ _ _ _ St Path Exit)
+    as (Safe & Names & j & boot & gs & last & Args & Sym & Call & Read & Run & End & Caused).
+  assert (Pub : f = entry_point \/ f = define_point)
+    by (rewrite <- Sym; destruct j; first [left; reflexivity|right; reflexivity]).
+  destruct NativeUnrClosed.kernel_refined as [Ref [Checks Gaps]].
+  split.
+  - destruct (proj2 (Ref f Pub) _ Call) as (k & Get & _ & Rep & _ & Done).
+    rewrite Read in Get. injection Get as <-.
+    exists j. split; [exact Args|]. split; [exact Sym|]. split; [exact Rep|].
+    apply (meets_on _ _ _ _ _ (post j) St Path Exit Safe).
+    pose proof (proj2 (Done _ _ Run)) as Out. rewrite End in Out.
+    split; [|exact (proj2 (proj2 Out))].
+    destruct o; first [exact I|apply Caused; exact (proj1 (proj2 Out))].
+  - split.
+    + intros c im A C. rewrite A in Args. injection Args as <-.
+      cbn [symbol] in Sym. subst f.
+      apply (meets_on _ _ _ _ _ _ St Path Exit Safe).
+      pose proof (proj2 (proj2 (Checks c im _ Call Read C) _ _ Run)) as Out.
+      rewrite End in Out. destruct o; try exact (proj2 Out).
+      exact (conj (proj1 (proj2 Out))
+        (conj (proj1 (proj2 (proj2 Out))) (Caused _ (proj2 (proj2 (proj2 Out)))))).
+    + split.
+      * intros c im A C. rewrite A in Args. injection Args as <-.
+        cbn [symbol] in Sym. subst f.
+        apply (meets_on _ _ _ _ _ _ St Path Exit Safe).
+        pose proof (proj2 (proj2 (Gaps c im _ Call Read C) _ _ Run)) as Out.
+        rewrite End in Out. split; [exact (proj1 (proj2 Out))|].
+        destruct o; first [exact I|apply Caused; exact (proj2 (proj2 Out))].
+      * split; [exact Names|]. exists boot,gs,last. split; [exact Call|].
+        split; [now rewrite Read,Args|exact (conj Run End)].
+Qed.
+
 (* Use the physical store and counters at the actual return. Blocks
    belonging to unrelated objects survive both conversion and cleanup. *)
 Theorem table_recovery : forall c im s es r q t result v,
@@ -290,26 +415,15 @@ Theorem table_recovery : forall c im s es r q t result v,
         caller (machine c) h n P p (revision c) d).
 Proof.
   intros c im s es r q t result v St Args Path Exit Verdict.
-  pose proof (proj1 (same_table_paths _ _ St _ _) Path) as Run.
-  destruct (table_prefix _ _ _ _ St Run)
-    as (i & sigma & pi & rest & d & -> & _ & Sym & Ow & Made & Match & Walk & _).
-  destruct (NativeUnrIntegrated.matching_exit point stepP exitP initial observes clock policy
-    below reflects saw_exit _ _ _ _ _ _ Match Walk Exit) as (gs & Trace).
-  set (j := NativeUnrEveryPlatform.answered i pi).
-  assert (R : runs (environment j) enter open (launched j (symbol j)) gs (Stopped (Returned t result))).
-  { unfold j. rewrite NativeUnrEveryPlatform.answered_environment, symbol_answered,
-      NativeUnrEveryPlatform.answered_launched. exact Trace. }
-  destruct (runs_drawn _ _ _ _ _ _ R 0 sigma) as (tau & _ & Pick).
-  assert (M : made captured (context_given j)) by (destruct i; exact Made).
-  pose proof (NativeUnrClosed.may_begin j tau (owed_every i pi Ow) M) as Call.
-  assert (Public : symbol j = entry_point) by (unfold j; now rewrite symbol_answered).
-  rewrite Public in Call.
+  destruct (entry_at_exit _ _ _ _ _ _ St Path Exit) as
+    ((j & Seen & _ & _ & _ & Done) & _ & _ & Names & boot & gs & last & Call & Read & Run & End).
+  rewrite Args in Seen,Read. injection Seen as <-.
+  pose proof (proj2 (Done _ _ Path)) as Out. rewrite Exit in Out.
+  destruct Out as (_ & _ & _ & _ & _ & _ & _ & Published).
+  split; [exact (Published v Verdict)|]. intros a R0 h.
   destruct (checked_recovery_at source_host NativeUnrClosed.kernel_refined
-    c im _ _ _ _ _ _ Call Args (NativeUnrClosed.whole_path j tau _ _ Pick) eq_refl Verdict)
-    as [Pub Convert].
-  split; [exact Pub|]. intros a R0 h.
-  apply (Convert a (space R0) (calls R0) (claims R0)).
-  exact (numbered_run i sigma rest r q Walk).
+    c im _ _ _ _ _ _ Call Read Run End Verdict) as [_ Convert].
+  exact (Convert a (space R0) (calls R0) (claims R0) (Names _ _)).
 Qed.
 
 From CppL Require Import NativeCxxSemantics NativeUnrTarget NativeUnrMachine NativeUnrAdaptive NativeUnrEveryPlatform NativeUnrTableAlive

@@ -11,6 +11,9 @@ Print Assumptions NativeUnrTableSorted.observed_client
   NativeUnrTableSorted.live_invocation
   NativeUnrTableSorted.table_reserve
   NativeUnrTableSorted.table_append
+  NativeUnrTableSorted.projected
+  NativeUnrTableSorted.meets_on
+  NativeUnrTableSorted.entry_at_exit
   NativeUnrTableSorted.table_recovery
   NativeUnrTableSorted.acquiring_load
   NativeUnrTableSorted.request_if_needed
