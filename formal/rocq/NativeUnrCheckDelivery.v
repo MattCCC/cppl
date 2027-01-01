@@ -764,3 +764,161 @@ Proof.
       (NativeUnrTableConstraintRange.UnwindStorage _ _ _ Failure))) as Quiet.
     exact (False_rect _ (Quiet eq_refl)).
 Qed.
+
+From CppL Require Import NativeUnrBufferJoin NativeUnrBufferHandlers NativeUnrBufferDefinitions
+  NativeUnrBufferFuel NativeUnrBufferUnwind.
+From CppL Require NativeUnrTableStack.
+
+(* A fresh refusal at an actual copy request unwinds the same stack.
+   Both noexcept and a second exception during cleanup would terminate. *)
+Definition can_unwind (f : NativeUnrMachine.frame) :=
+  match f with Noexcept | Unwinding _ => False | _ => True end.
+
+Lemma storage_frames : forall i K, Forall handler_or_cleanup K ->
+  forall G sigma ex s, checking i -> owed i -> storage_failure ex = true ->
+  led i G (sigma,Unwound ex K s) -> Forall can_unwind K.
+Proof.
+  intros i K Pass. induction Pass as [|f K F _ IH];intros G sigma ex s Check Ow Fail Run;[constructor|].
+  destruct f.
+  - destruct (NativeCxxMachine.release a s) as [t|] eqn:Release.
+    2: { exfalso. eapply (checking_safe i _ (sigma,Stopped Undefined) Check Ow);[|left;reflexivity].
+         eapply unwound_one;[exact Run|]. cbn [NativeUnrMachine.unwind]. rewrite Release. reflexivity. }
+    constructor;[exact I|]. refine (IH _ _ ex t Check Ow Fail _).
+    eapply unwound_one;[exact Run|]. cbn [NativeUnrMachine.unwind]. rewrite Release. reflexivity.
+  - specialize (F ex Fail). constructor;[exact I|]. refine (IH _ _ ex s Check Ow Fail _).
+    eapply unwound_one;[exact Run|]. cbn [NativeUnrMachine.unwind]. rewrite F. reflexivity.
+  - exact (False_rect _ (checking_safe _ _ _ Check Ow
+      (unwound_one _ _ _ _ _ _ _ _ Run eq_refl) (or_intror eq_refl))).
+  - constructor;[exact I|]. destruct F as (j & p & [->| ->] & ->).
+    + destruct (NativeUnrBufferUnwind.cleanup_step _ _ _ _ _ _ _ Run) as [H Back].
+      exact (IH H sigma ex s Check Ow Fail Back).
+    + destruct (fuel_discharged i Check Ow ex p K s (ex_intro _ G (ex_intro _ sigma Run)))
+        as (t & _ & H & sigma' & Back).
+      exact (IH H sigma' ex t Check Ow Fail Back).
+  - exact (False_rect _ (checking_safe _ _ _ Check Ow
+      (unwound_one _ _ _ _ _ _ _ _ Run eq_refl) (or_intror eq_refl))).
+  - constructor;[exact I|]. exact (IH _ _ ex s Check Ow Fail (unwound_one _ _ _ _ _ _ _ _ Run eq_refl)).
+  - constructor;[exact I|]. exact (IH _ _ ex s Check Ow Fail (unwound_one _ _ _ _ _ _ _ _ Run eq_refl)).
+Qed.
+
+Lemma no_cleanup_load : forall q f K s, Forall can_unwind K ->
+  ~ NativeUnrTableConstraintRange.storage_cleanup (Running (Load q f) K s).
+Proof.
+  intros q f K s Clear Clean.
+  enough (All : forall x, NativeUnrTableConstraintRange.storage_cleanup x ->
+    match x with Running (Load _ _) F _ => ~ Forall can_unwind F | _ => True end). { exact (All _ Clean Clear). }
+  intros x At. destruct At as [|ex last J state Fail (j & p & _ & ->)|ex J x Fail Local|];try exact I.
+  destruct x as [c frames M| |[]];try exact I. destruct c;try exact I.
+  cbn [NativeUnrTableStack.suspend]. intros Allowed.
+  apply Forall_app in Allowed as [_ Tail]. exact (Forall_inv (Forall_inv_tail Tail)).
+Qed.
+
+Lemma row_refused : forall E n index ds T U, In (Row T U) ds ->
+  exists ex, serve (replying E decline) n index ds = Some ex.
+Proof.
+  intros E n index ds. revert index.
+  induction ds as [|d ds IH];intros index T U Here;[contradiction|].
+  cbn [serve]. destruct (demand_of (replying E decline) n d) as [size limit| |request] eqn:Fee.
+  - eexists;reflexivity.
+  - destruct Here as [->|Later];[discriminate Fee|exact (IH _ _ _ Later)].
+  - destruct (Z.ltb _ _); eexists;reflexivity.
+Qed.
+
+Lemma loaded_refusal : forall i G sigma q f K s v l x ds resume pi ex,
+  checking i -> owed i -> led i G (sigma,Running (Load q f) K s) ->
+  fetch (memory s) q = Some v -> expression_load q v = Some (l,x) -> f v = Acquire ds resume ->
+  serve (replying (environment i) pi) (next s) 0 ds = Some ex ->
+  Forall can_unwind K /\ restored i K (tick s).
+Proof.
+  intros * Check Ow Run Read Hit Ask Reject.
+  assert (Step : stepping i (pi (next s)) (sigma,Running (Load q f) K s) =
+      Some (Action Access,(sigma,Running (Acquire ds resume) K s))).
+  { unfold stepping,pace. cbn [NativeUnrMachine.step NativeUnrMachine.perform fst snd].
+    rewrite Read. destruct v;try discriminate Hit;rewrite Ask;reflexivity. }
+  pose proof (LedNext i _ _ _ _ _ Run Step) as Loaded.
+  assert (Fail : stepping i (pi (next s)) (sigma,Running (Acquire ds resume) K s) =
+      Some (RequestAt (next s) 0 ds,(sigma,Unwound ex K (tick s)))).
+  { unfold stepping,pace. cbn [NativeUnrMachine.step NativeUnrMachine.perform fst snd].
+    rewrite (serve_now _ _ _ _ _) in Reject. rewrite Reject. reflexivity. }
+  pose proof (LedNext i _ _ _ _ _ Loaded Fail) as Raised.
+  pose proof (serve_kind _ _ _ _ _ Reject) as Storage.
+  pose proof (exit_frames _ _ _ _ _ _ Ow Run) as Exit.
+  split.
+  - exact (storage_frames _ _ Exit _ _ _ _ Check Ow Storage Raised).
+  - exact (unwind_restore _ _ Exit _ _ _ _ Check Ow Storage Raised).
+Qed.
+
+Definition no_unwind_before i init es z :=
+  forall pre y suffix tau own h K ex s,
+    let target := (actual i,(tau,H.PUnwound ex K own h)) in
+    es = pre ++ suffix -> runs (initial i init) pre y -> runs y suffix z ->
+    at_client y target -> B.client_at i target (tau,Unwound ex K s) ->
+    storage_failure ex = true -> False.
+
+Lemma earlier_unwind : forall i init es R b site policy tau owner h q f K,
+  let p := at_host i tau owner h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] policy,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  Forall can_unwind K -> no_unwind_before i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Clear.
+  intros pre y suffix rho who out J ex s target Cut Beg Tail Present (Raw & Track & _) Fail.
+  assert (Len : List.length pre + List.length suffix <= List.length es)
+    by (rewrite Cut,length_app;lia).
+  destruct (client_state _ _ _ _ Beg _ Present) as (arm & name & digits & Here).
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (psi & source & Before & Observed & _).
+  assert (Source : source = (rho,Unwound ex J s)).
+  { rewrite Here in Observed. destruct digits as [|m].
+    2: { destruct Observed as [_ (E & z' & held' & mem' & op & frames & bits & Eq & _)]. discriminate Eq. }
+    exact (NativeUnrTableBuilderFrame.single_view i (A.outside arm name target,0) source
+      (rho,Unwound ex J s) eq_refl eq_refl Observed
+      (conj eq_refl (conj Ow (conj Fit (conj Raw Track))))). }
+  subst source.
+  destruct (NativeUnrTableCacheOrigin.source_interval i init _ Ready Earlier
+    y suffix z Tail _ _ _ Beg Len Before Observed) as (theta & events & last & Reach & Path & End).
+  assert (View : B.observes i p last) by exact (proj1 End).
+  pose proof (NativeUnrTableReceivers.running_source i tau owner h _ K last View) as Last. subst last.
+  destruct Track as (g & Lead & _).
+  exact (no_cleanup_load q f K _ Clear
+    (NativeUnrTableConstraintRange.cleanup_course _ _ _ _ _ Path g Ow Lead
+      (NativeUnrTableConstraintRange.UnwindStorage _ _ _ Fail))).
+Qed.
+
+Definition charge_exits i init es z :=
+  exists tau owner h q f K v l x ds resume,
+    let p := at_host i tau owner h (Load q f) K in let s := src owner h in
+    at_client z p /\ fetch (memory s) q = Some v /\ expression_load q v = Some (l,x) /\
+    f v = Acquire ds resume /\
+    ((forall T U, ~ In (Row T U) ds) \/
+      (Forall can_unwind K /\ restored i K (tick s) /\ no_unwind_before i init es z)).
+
+Lemma request_exits : forall i init es R b site policy tau owner h q f K,
+  let p := at_host i tau owner h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] policy,0)) in
+  checking i -> ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  runs (initial i init) es z -> requests_rows i init (List.length es) (fst R) (Load q f) (src owner h) ->
+  charge_exits i init es z.
+Proof.
+  intros * Check Ready Ow Fit Earlier Run
+    (v & l & x & ds & resume & more & r & w & op & a & sigma & held & mem & J &
+      Read & Hit & Ask & _).
+  exists tau,owner,h,q,f,K,v,l,x,ds,resume.
+  split;[now exists site|]. refine (conj Read (conj Hit (conj Ask _))).
+  destruct (serve (replying (environment i) decline) (next (src owner h)) 0 ds) as [ex|] eqn:Reject.
+  2: { left. intros T U Here.
+       destruct (row_refused (environment i) (next (src owner h)) 0 ds T U Here) as (e & Failed).
+       congruence. }
+  right.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) (Nat.le_refl _) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (psi & source & Before & Observed & _).
+  assert (View : B.observes i p source) by exact (proj1 Observed).
+  pose proof (NativeUnrTableReceivers.running_source i tau owner h _ K source View) as Last.
+  subst source. destruct View as (_ & _ & _ & _ & G & Lead & _).
+  destruct (loaded_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Lead Read Hit Ask Reject)
+    as [Clear Restore].
+  exact (conj Clear (conj Restore
+    (earlier_unwind i init es R b site policy tau owner h q f K Ready Ow Fit Earlier Clear))).
+Qed.

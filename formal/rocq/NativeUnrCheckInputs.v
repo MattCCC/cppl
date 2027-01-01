@@ -317,7 +317,7 @@ Qed.
 
 Definition settled_load i init es z :=
   pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z /\
-  NativeUnrCheckDelivery.queries_completed i init es z.
+  NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -344,10 +344,14 @@ Proof.
   destruct Pending as (prefix & e & post & prev & flag & s & path & picks & held & mem & j & args & k & J &
     Cut & Before & After & _).
   subst cmd.
+  assert (Run : runs (Route.initial i init) es z).
+  { rewrite Cut. exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Before After). }
   split.
-  2: exact (NativeUnrCheckDelivery.completed_before_request i init es R b site u tau q f K own h
-    Ready Ow Fit Earlier Prior Request).
-  refine (NativeUnrCheckDelivery.settled_request i init es R b site u tau q f K own h
-    Ready Ow Fit Earlier Prior _ Request).
-  rewrite Cut. exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Before After).
+  - exact (NativeUnrCheckDelivery.settled_request i init es R b site u tau q f K own h
+      Ready Ow Fit Earlier Prior Run Request).
+  - split.
+    + exact (NativeUnrCheckDelivery.completed_before_request i init es R b site u tau q f K own h
+        Ready Ow Fit Earlier Prior Request).
+    + exact (NativeUnrCheckDelivery.request_exits i init es R b site u tau own h q f K
+        I Ready Ow Fit Earlier Run Request).
 Qed.

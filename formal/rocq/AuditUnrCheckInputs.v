@@ -72,6 +72,12 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.classify_charge
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system
+  NativeUnrCheckDelivery.storage_frames
+  NativeUnrCheckDelivery.no_cleanup_load
+  NativeUnrCheckDelivery.row_refused
+  NativeUnrCheckDelivery.loaded_refusal
+  NativeUnrCheckDelivery.earlier_unwind
+  NativeUnrCheckDelivery.request_exits
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
   NativeUnrCheckInputs.request_inputs
