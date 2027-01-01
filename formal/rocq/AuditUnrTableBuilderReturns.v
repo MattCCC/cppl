@@ -141,4 +141,11 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.finish_comparison
   NativeUnrTableBuilderReturns.copy_delivery
   NativeUnrTableBuilderReturns.subtraction_sent
-  NativeUnrTableBuilderReturns.constrain_difference.
+  NativeUnrTableBuilderReturns.constrain_difference
+  NativeUnrTableBuilderReturns.reading_step
+  NativeUnrTableBuilderReturns.reading_terms
+  NativeUnrTableBuilderReturns.terms_between
+  NativeUnrTableBuilderReturns.copied_from_terms
+  NativeUnrTableBuilderReturns.copy_seen_again
+  NativeUnrTableBuilderReturns.reverse_passage
+  NativeUnrTableBuilderReturns.comparison_reply.

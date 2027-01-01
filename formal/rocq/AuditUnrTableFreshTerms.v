@@ -12,4 +12,6 @@ Print Assumptions NativeUnrTableFreshTerms.leaf_returned
   NativeUnrTableFreshTerms.declared_factor
   NativeUnrTableFreshTerms.declared_empty
   NativeUnrTableFreshTerms.normalized_slot_kept
-  NativeUnrTableFreshTerms.installed_empty.
+  NativeUnrTableFreshTerms.installed_empty
+  NativeUnrTableFreshTerms.inside_edit
+  NativeUnrTableFreshTerms.expression_interval.
