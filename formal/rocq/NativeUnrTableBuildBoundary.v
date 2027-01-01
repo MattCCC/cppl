@@ -800,6 +800,20 @@ Definition delayed_refusal E a k K M ret J L :=
     reject_to E k K (changed_builder a change M) f
       (ends ret J (State (changed_builder a change L) f) result).
 
+Definition refusal_site E a k K M ret J L :=
+  exists cb F N p n holds,
+    let stack := prim_frames n cb F in
+    ((exists d addr, ret = boolean_reply a p n d /\ J = Automatic d :: stack /\
+      L = bool_heap (prim_heap N n holds addr) d) \/
+     (exists cl, L = primitive_heap N n holds p cl /\
+       ((ret = compare_lhs a p n /\ J = stack) \/
+        (ret = from_lhs (at_cell a) (primitive_pointer p cl) /\ J = Caller (fit_exact a p n) :: stack)))) /\
+    forall clock result, truth_rejected result ->
+      passage E [] (ends cb F (State N clock) result) (ends k K (State M clock) result).
+
+Definition issued_refusal E a k K M ret J L :=
+  delayed_refusal E a k K M ret J L /\ refusal_site E a k K M ret J L.
+
 Definition truth_release E a ret F L k K M :=
   lookup a L = lookup a M /\
   (forall d e, passage E [] (ends ret F (State L d) (Thrown e)) (ends k K (State M d) (Thrown e))) /\
@@ -866,7 +880,7 @@ Definition truth_prefix E a ds limits G St k K M n start :=
     NativeKernelLinear.builder_at L a ds limits G fuel_bound St /\
     fetch L p = Some (enc_of_term x) /\ root p <> a /\ NativeKernelTrees.term_fits x /\
     fetch L ty = Some (type_value w s) /\ root ty <> a /\ fits_width w /\
-    delayed_refusal E a k K M ret J L /\ take_operand E a ret J L (truth_exit_at E a k K M) (truth_pass_at E a k K M)).
+    issued_refusal E a k K M ret J L /\ take_operand E a ret J L (truth_exit_at E a k K M) (truth_pass_at E a k K M)).
 
 Definition truth_input E a ds limits G St t :=
   forall k K M n p holds,
@@ -922,6 +936,9 @@ Proof.
     2: { apply (boolean_tail E a p n d M holds addr k K Early ltac:(lia)).
          unfold N,prim_heap,holds_heap. rewrite NativeCxxLogic.fetch_there by (change (n <> S (S n));lia).
          exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    split.
+    2: { exists k,K,M,p,n,holds. split;[left;exists d,addr;auto|].
+         intros;apply resting. }
     intros change f result Bad. unfold N,bool_heap,prim_heap,holds_heap.
     rewrite !changed_above by lia. destruct result as [v|e].
     + destruct Bad as (err & -> & Error).
@@ -992,7 +1009,7 @@ Proof.
   destruct (IH ret J N d term (negb holds) ltac:(lia) ltac:(change (root p < d);lia) Model Read Away Fits)
     as [(g & Later & Done)|[(next & frames & L & g & Later & Call & Kept)|
       (q & ty & t & u & sign & next & frames & L & g & Later & Call & Kept & Fetch & Other & Small &
-       TypeOf & Off & Width & Reply & Next)]].
+       TypeOf & Off & Width & [Reply Site] & Next)]].
   - left. exists g. split;[lia|].
     refine (passage_join _ [] _ _ [] _ (passage_join _ _ _ _ _ _ Test Done) _).
     cbn [ends]. unfold accepted. rewrite (Exit true VUnit). do 2 apply pass_leave.
@@ -1013,19 +1030,25 @@ Proof.
   - right. right. exists q,ty,t,u,sign,next,frames,L,g. split;[lia|].
     split;[exact (passage_join _ _ _ _ _ _ Test Call)|].
     refine (conj Kept (conj Fetch (conj Other (conj Small (conj TypeOf (conj Off (conj Width _))))))).
+    assert (Pass : forall change c result, truth_rejected result ->
+        passage E [] (ends ret J (State (changed_builder a change N) c) result)
+          (ends k K (State (changed_builder a change M) c) result)).
+    { intros change c result Error. unfold N,primitive_heap,prim_heap,holds_heap.
+      rewrite !changed_above by lia. destruct result as [v|e].
+      - destruct Error as (err & -> & _). cbn [ends]. unfold rejected. rewrite (Exit false err). do 2 apply pass_leave.
+        eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
+      - do 2 apply pass_drop. apply builder_unwind. }
     assert (Lift : forall change f call, reject_to E ret J (changed_builder a change N) f call ->
         reject_to E k K (changed_builder a change M) f call).
     { intros change f call (price & c & result & Time & Error & Only & End).
-    unfold N,primitive_heap,prim_heap,holds_heap in End. rewrite !changed_above in End by lia.
-    exists price,c,result. split;[exact Time|]. split;[exact Error|].
-    split;[exact Only|].
-    rewrite <- (app_nil_r price). eapply passage_join;[exact End|].
-    destruct result as [v|e].
-    + destruct Error as (err & -> & _). cbn [ends]. unfold rejected. rewrite (Exit false err). do 2 apply pass_leave.
-      eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
-    + do 2 apply pass_drop. apply builder_unwind. }
+      exists price,c,result. refine (conj Time (conj Error (conj Only _))).
+      rewrite <- (app_nil_r price). exact (passage_join _ _ _ _ _ _ End (Pass change c result Error)). }
     split.
-    + intros change f prior Bad. exact (Lift change f _ (Reply change f prior Bad)).
+    + split;[intros change f prior Bad;exact (Lift change f _ (Reply change f prior Bad))|].
+      destruct Site as (callback & stack & Base & arg & stamp & bit & Origin & Through).
+      exists callback,stack,Base,arg,stamp,bit. split;[exact Origin|].
+      intros clock result Error. refine (passage_join _ [] _ _ [] _ (Through clock result Error) _).
+      exact (Pass None clock result Error).
     + refine (take_operand_map _ _ _ _ _ _ _ _ _ Next _ _).
       * intros cell. exact (Lift (Some cell)).
       * intros cell f source call changed_fields Value (Lower & Sent). split.
@@ -1100,7 +1123,7 @@ Proof.
   right. right.
   assert (Call : exists ret J c, n < c /\
     passage E [] start (Running (value_call (at_cell a) b cl 0 ret) J (State N c)) /\
-    delayed_refusal E a k K M ret J N /\ take_operand E a ret J N (truth_exit_at E a k K M) (truth_pass_at E a k K M)).
+    issued_refusal E a k K M ret J N /\ take_operand E a ret J N (truth_exit_at E a k K M) (truth_pass_at E a k K M)).
   { destruct Op as [Cmp|Fits].
     - rewrite Cmp in Dispatch.
       exists (compare_lhs a p n),F,(S d). split;[lia|].
@@ -1110,6 +1133,9 @@ Proof.
            rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
            exact (truth_refusal E f err k K (update a cell M) _ Error
              (reject_comparison E a p n (update a cell M) holds cl (Caller k::K) f err (RightValue c rows z) Error)). }
+      split.
+      2: { exists k,K,M,p,n,holds. split;[right;exists cl;split;[reflexivity|left;now split]|].
+           intros;apply resting. }
       intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
       rewrite !changed_above by lia. destruct result as [v|e].
       + destruct Bad as (err & -> & Error). exact (truth_refusal E f err k K (changed_builder a change M) _ Error
@@ -1121,7 +1147,10 @@ Proof.
       exists (from_lhs (at_cell a) b),(Caller (fit_exact a p n)::F),(S (S d)).
       split;[lia|]. split.
       2: { split.
-           - intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
+           - split.
+             2: { exists k,K,M,p,n,holds. split;[right;exists cl;split;[reflexivity|right;now split]|].
+                  intros;apply resting. }
+             intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
              rewrite !changed_above by lia.
              exact (failed_unbounded_prefix_at E a p cl (changed_builder a change M) n holds k K f result LeftValue Bad).
            - apply FitTail. intros cell c rows z f err Error. unfold N,primitive_heap,prim_heap,holds_heap.
@@ -1240,7 +1269,7 @@ Proof.
     ltac:(lia) Back Model Input Away Size)
     as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current & Same & Raised & Resume)|
       (p & ty & x & w & s & cont & J & L & g & Time & Get & Current & Read & Off & Small &
-       TypeOf & Other & Width & Decline & Tail)]].
+       TypeOf & Other & Width & [Decline _] & Tail)]].
   - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
     pose proof (truth_passed (actual i) a M n q f lhs d rhs j source k K cb env places ret g fields
       Early Before Later Last Obj Reply Answer) as Done.

@@ -1094,6 +1094,59 @@ Proof.
     (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Body)).
   now rewrite Split,app_assoc.
 Qed.
+From CppL Require NativeUnrTableBuildBoundary.
+Module Boundary := NativeUnrTableBuildBoundary.
+
+Definition open_builder i x es z first owner ret J M a :=
+  exists K N cl, J = Automatic a::K /\ M = (a,cl)::N /\
+    forall events mid tail rho held cell result d,
+      let leave := fun v => Leave (ret (CReturn v)) in
+      let final := response_point (actual i) rho owner held leave J result 0 in
+      (forall e, result = NativeUnrTableLogic.Thrown e -> NativeCxxLogic.only_allocation e) ->
+      a < d -> es = events ++ tail -> runs x events mid -> runs mid tail z ->
+      at_client mid final -> host_walk first events final ->
+      client_at i final (rho,ends leave J (State ((a,cell)::N) d) result) -> False.
+
+Lemma open_builder_suffix : forall i x es z first owner ret J M a gap mid rest later,
+  open_builder i x es z first owner ret J M a ->
+  es = gap ++ rest -> runs x gap mid -> host_walk first gap later ->
+  open_builder i mid rest z later owner ret J M a.
+Proof.
+  intros * (K & N & cl & Frames & Heap & Open) -> Head Steps.
+  exists K,N,cl. split;[exact Frames|]. split;[exact Heap|].
+  intros events pt rem rho held cell result d leave final Good Low Part Before After Here Walk Seen.
+  refine (Open (gap ++ events) pt rem rho held cell result d Good Low _
+    (routed_join _ _ _ _ _ Head Before) After Here (NativeUnrTableArguments.walks_together _ _ _ Steps _ _ Walk) Seen).
+  now rewrite Part,app_assoc.
+Qed.
+
+Lemma no_final_value : forall i tau own h q f K v l t fees resume x es z
+    sigma owner storage a ret J M n ds limits G r St,
+  let c := final_value a (fun u => Leave (ret u)) in let first := at_host i sigma owner storage c J in
+  let current := at_host i tau own h (Load q f) K in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire fees resume -> at_client z current -> runs x es z -> at_client x first ->
+  client_at i first (sigma,Running c J (State M n)) ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  open_builder i x es z first owner ret J M a -> False.
+Proof.
+  intros * Get Hit Ask End Run Begin Site Model (F & N & cell & Frames & Heap & Open).
+  subst J M.
+  destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Model) as (obj & Found).
+  pose proof (running_below _ _ _ _ _ _ _ _ Site _ _ Found) as Low.
+  destruct (system_before_leave (actual i) N n a cell ds limits G r St ret F Model)
+    as (value & cl & Move & Object).
+  set (leave := fun z0 => Leave (ret (CReturn z0))).
+  set (result := system_ok value).
+  destruct (through_charge i tau own h q f K v l t fees resume z x es sigma owner storage
+    (Running c (Automatic a::F) (State ((a,cell)::N) n))
+    (ends leave (Automatic a::F) (State ((a,cl)::N) n) result) []
+    Get Hit Ask End Run Begin Site I ltac:(intros;exact I) Move (or_introl eq_refl))
+    as (gap & pt & rem & saved & Cut & Prefix & Rest & Here & Walk & View).
+  exact (Open gap pt rem sigma saved cl result n ltac:(intros e Bad;discriminate Bad)
+    Low Cut Prefix Rest Here Walk View).
+Qed.
+
 Definition translation_by i y suffix z rho owner storage J M a context limit ps goal facts ret
     (check : point -> list event -> NativeUnrBufferMachine.hstore -> bool -> place -> (rv -> command) -> Syntax.prop -> Prop) :=
   exists gap mid ev rest out places k refute p Q,
@@ -1111,13 +1164,16 @@ Definition translation_by i y suffix z rho owner storage J M a context limit ps 
     ((places = [] /\ refute = true /\ p = goal) \/
       exists tail, places = p :: tail /\ refute = false) /\
     reports_to k /\ (places <> [] -> reported_failure (fun u => Leave (ret u)) k) /\
+    Boundary.remaining_facts a M (List.length places) (in_builder context limit ps goal facts a) places /\
     check mid (ev :: rest) out refute p k Q.
 
 Definition translation_selection (check : bool) i y suffix z rho owner storage J M a context limit ps goal facts ret :=
   translation_by i y suffix z rho owner storage J M a context limit ps goal facts ret
     (fun mid events out refute p k Q => check = true -> Q <> Syntax.PFalse /\
       rejection_blocked i mid events z (at_host i rho owner out (proposition_call refute a p k) J)
-        owner k J M (S a)).
+        owner k J M (S a) /\
+      open_builder i mid events z (at_host i rho owner out (proposition_call refute a p k) J)
+        owner ret J M a).
 
 Definition selected_normal i y suffix z rho owner storage J M a context limit ps goal facts ret :=
   translation_by i y suffix z rho owner storage J M a context limit ps goal facts ret
@@ -1125,6 +1181,8 @@ Definition selected_normal i y suffix z rho owner storage J M a context limit ps
       Q <> Syntax.PFalse /\
       rejection_blocked i mid events z (at_host i rho owner out (proposition_call refute a p k) J)
         owner k J M (S a) /\
+      open_builder i mid events z (at_host i rho owner out (proposition_call refute a p k) J)
+        owner ret J M a /\
       (exists decls limits G r St, NativeKernelLinear.builder_at M a decls limits G (S r) St) /\
       direct_normal i mid events z rho owner out J M a refute p k Q).
 
@@ -1140,12 +1198,13 @@ Proof.
   intros * Get Hit Ask End Builder
     (gap & mid & ev & rest & out & places & k & refute & p & Q &
       Split & Quiet & Prefix & Suffix & Walk & Arrived & Seen & Choice & Answer &
-      Read & Prior & Good & Valid & Which & Reports & Report & Accepted).
+      Read & Prior & Good & Valid & Which & Reports & Report & Remaining & Accepted).
   exists gap,mid,ev,rest,out,places,k,refute,p,Q.
   refine (conj Split (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
     (conj Seen (conj Choice (conj Answer (conj Read (conj Prior (conj Good
       (conj Valid (conj Which (conj Reports (conj Report _)))))))))))))))).
-  destruct (Accepted eq_refl) as [Allowed Open]. split;[exact Allowed|]. split;[exact Open|].
+  split;[exact Remaining|]. destruct (Accepted eq_refl) as (Allowed & Open & Full).
+  split;[exact Allowed|]. split;[exact Open|]. split;[exact Full|].
   split;[exists decls,limits,G,r,St;exact Builder|].
   exact (normal_before_charge i tau own h q f K v l t ds resume
     mid (ev :: rest) z rho owner out J M a refute p k Q decls limits G r St
@@ -1210,7 +1269,12 @@ Proof.
   exists gap,mid,ev,rem,out,places,k,refute,p,Q.
   refine (conj Cut (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
     (conj Seen (conj Choice (conj Reply (conj Read (conj Prior (conj Good (conj Valid _))))))))))))).
-  split;[|split;[exact Reports|split;[exact Report|discriminate]]]. destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
+  split.
+  2: { split;[exact Reports|]. split;[exact Report|]. split;[|discriminate].
+       split;[lia|]. exists context,limit,ps,goal,facts,Fs,P,0.
+       exact (conj eq_refl (conj Goal (conj Early (conj Fits
+         (conj Ok (conj Sizes (conj All (conj Len Found)))))))). }
+  destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
   - left. split;[reflexivity|]. split;[reflexivity|].
     unfold builder_request,proposition_call in Choice. now injection Choice.
   - right. exists tail. exact (conj Shape Flag).
@@ -1253,12 +1317,21 @@ Proof.
   intros * Get Hit Ask End Unfinished Args Reply Catch Later Cut Begin Route Builder
     (gap & mid & ev & rest & out & places & k & refute & p & Q &
       Split & Quiet & Prefix & Suffix & Walk & Arrived & Seen & Choice & Answer &
-      Read & Prior & Good & Valid & Which & Reports & Report & _).
+      Read & Prior & Good & Valid & Which & Reports & Report & Remaining & _).
   exists gap,mid,ev,rest,out,places,k,refute,p,Q.
   refine (conj Split (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
     (conj Seen (conj Choice (conj Answer (conj Read (conj Prior (conj Good
       (conj Valid (conj Which _)))))))))))))).
-  split;[exact Reports|]. split;[exact Report|]. intros _. split.
+  split;[exact Reports|]. split;[exact Report|]. split;[exact Remaining|]. intros _. split.
+  2: split.
+  3: { exists J,N,cell. split;[reflexivity|]. split;[reflexivity|].
+       intros events pt rem sigma saved newer result d leave final GoodResult Low Seq Before After There Steps Done.
+       refine (Unfinished pc target pl rows locals handler ret a newer result d sigma saved
+         (head ++ gap ++ events) pt rem Args Reply Catch GoodResult ltac:(lia) _
+         (routed_join _ _ _ _ _ Begin (routed_join _ _ _ _ _ Prefix Before)) After There
+         (NativeUnrTableArguments.walks_together _ _ _ Route _ _
+           (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Steps)) Done).
+       rewrite Cut,Split,Seq. now repeat rewrite <- app_assoc. }
   2: { intros front pt tail sigma saved d err target0 Time Error Seq Before After At Steps View.
        set (frames := Automatic a :: J).
        set (leave := fun z0 => Leave (ret (CReturn z0))).
@@ -2082,7 +2155,7 @@ Qed.
 
 From CppL Require Import NativeUnrTableBuildTruthTests NativeUnrTableBuildNormalCompare NativeUnrTableBuildFactCompare.
 From CppL Require NativeKernelLiteral NativeUnrTableBuildBoundary.
-Module Boundary := NativeUnrTableBuildBoundary.
+
 
 Definition truth_advanced i x es z sigma owner storage a p holds k F M n :=
   let first := at_host i sigma owner storage (ask_truth a p holds k) F in
@@ -2101,7 +2174,7 @@ Definition truth_advanced i x es z sigma owner storage a p holds k F M n :=
        n < d /\ reached (builder_value a arg ty ret) J L d /\ model L /\
        fetch L arg = Some (enc_of_term value) /\ root arg <> a /\ NativeKernelTrees.term_fits value /\
        fetch L ty = Some (NativeUnrTableArguments.type_value w sign) /\ root ty <> a /\ fits_width w /\
-       Boundary.delayed_refusal (actual i) a k F M ret J L /\
+       Boundary.issued_refusal (actual i) a k F M ret J L /\
        Boundary.take_operand (actual i) a ret J L (Boundary.truth_exit_at (actual i) a k F M)
          (Boundary.truth_pass_at (actual i) a k F M))).
 
@@ -2550,6 +2623,183 @@ Proof.
     Ow Fit Get Hit Ask End Suffix Arrived Done Model Value Size).
 Qed.
 
+From CppL Require Import NativeUnrTableBuildTruthEntry NativeUnrTableBuildTruth NativeUnrTableBuildTruthCall
+  NativeUnrTableBuildTruthNegation NativeUnrTableBuildTruthComparison NativeUnrTableBuildRepresentable NativeUnrTableBuildTruthDispatch.
+From CppL Require NativeUnrTableStack.
+
+Lemma boolean_payment : forall E a p n d M h addr f err k K,
+  core_error err -> local_payment E
+    (Running (boolean_reply a p n d (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err)))
+      (Automatic d::prim_frames n k K) (State (bool_heap (prim_heap M n h addr) d) f))
+    (rejection_cost f err).
+Proof. intros *;error_read "boolean". Qed.
+
+Lemma comparison_payment : forall E a p n M h cl f err k K,
+  core_error err -> local_payment E
+    (Running (compare_lhs a p n (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err)))
+      (prim_frames n k K) (State (primitive_heap M n h p cl) f))
+    (rejection_cost f err).
+Proof. intros *;error_read "lhs". Qed.
+
+Lemma fits_payment : forall E M n a p cl holds f err k K,
+  core_error err -> local_payment E
+    (Running (fit_exact a p n (RVal (VExp (fit_result None) (RClass C_CoreError) false err)))
+      (prim_frames n k K) (State (primitive_heap M n holds p cl) f))
+    (rejection_cost f err).
+Proof. intros *;error_read "exact". Qed.
+
+Lemma value_payment : forall E M n a b err ret K,
+  core_error err -> local_payment E
+    (Running (from_lhs (at_cell a) b (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err)))
+      (Caller ret::K) (State M n))
+    (copy_request err (S n)).
+Proof. intros *;error_read "lhs". Qed.
+
+Lemma forward_rejection : forall E cb F N start c err ret k K M n part f left d right j source,
+  let stack := truth_stack (Caller k::K) n f d j in
+  let L := truth_store (eq_store M n part 1 false) f left d right j source in
+  let answer := rejected_type E c err in let clock := rejection_clock c err in
+  core_error err -> truth_return ret ->
+  (forall now result, Boundary.truth_rejected result ->
+    passage E [] (ends cb F (State N now) result) (ends ret stack (State L now) result)) ->
+  passage E (rejection_cost c err) start (ends Return (Caller cb::F) (State N clock) answer) ->
+  passage E (rejection_cost c err) start (ends Return (Caller k::K) (State M clock) answer).
+Proof.
+  intros * Error Reply Outer Exit.
+  assert (Bad : Boundary.truth_rejected answer).
+  { unfold answer,rejected_type. destruct (owns_storage err);
+      [destruct (serve E (S c) 0 (copy_needs err));[exact I|]|];exists err;now split. }
+  assert (Sent : passage E []
+    (ends Return (Caller cb::F) (State N clock) answer) (ends cb F (State N clock) answer)).
+  { destruct answer;cbn [ends].
+    - step_control. apply resting.
+    - refine (crossing _ _ (Action Unwind) _ _ _ _ _ _);[exact I|intros;reflexivity|apply resting]. }
+  rewrite <- (app_nil_r (rejection_cost c err)).
+  refine (passage_join _ _ _ _ [] _ Exit (passage_join _ [] _ _ [] _ Sent
+    (passage_join _ [] _ _ [] _ (Outer clock answer Bad) _))).
+  destruct answer as [v|e].
+  - destruct Bad as (detail & -> & _). cbn [ends]. unfold rejected. rewrite (Reply false detail).
+    do 5 apply pass_leave. apply resting.
+  - do 5 apply pass_drop. apply resting.
+Qed.
+
+Lemma refusal_after_charge : forall i a k K M ret J L sigma owner storage err,
+  Boundary.refusal_site (actual i) a k K M ret J L ->
+  after_charge (at_host i sigma owner storage
+    (ret (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err))) J).
+Proof.
+  intros * (cb & F & N & p & n & holds & [(d & addr & -> & _)|(cl & _ & [[-> _]|[-> _]])] & _);exact I.
+Qed.
+
+Lemma literal_rejection_blocked : forall i tau own h q g R v l t fees resume x es z
+    sigma owner storage a ret J L c err reply k K M n part f left d right j source,
+  let stack := truth_stack (Caller k::K) n f d j in
+  let base := truth_store (eq_store M n part 1 false) f left d right j source in
+  let current := at_host i tau own h (Load q g) R in
+  let cmd := ret (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err)) in
+  let first := at_host i sigma owner storage cmd J in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  g v = Acquire fees resume -> at_client z current -> runs x es z -> at_client x first ->
+  client_at i first (sigma,Running cmd J (State L c)) -> no_unwind_at i x es z ->
+  rejection_blocked i x es z first owner k K M n -> reports_to k ->
+  n <= c -> core_error err -> truth_return reply ->
+  Boundary.refusal_site (actual i) a reply stack base ret J L -> False.
+Proof.
+  intros * Get Hit Ask End Run Begin Site Safe Block Reports Low Error Reply
+    (cb & F & N & p & m & holds & Origin & Through).
+  destruct Origin as [(b & addr & Ret & Frames & Heap)|(cl & Heap & [[Ret Frames]|[Ret Frames]])];
+    subst ret J L.
+  - refine (reject_exit_blocked i tau own h q g R v l t fees resume x es z
+      sigma owner storage (Running cmd _ (State _ c)) k K M n c err
+      Get Hit Ask End Run Begin Site Safe Block Reports Low Error _
+      (boolean_payment _ _ _ _ _ _ _ _ _ _ _ _ Error)).
+    refine (forward_rejection (actual i) cb F N _ c err reply k K M n part f left d right j source
+      Error Reply Through _).
+    pose proof (passage_stack (actual i) _ _ _ cb F
+      (reject_boolean (actual i) a p m b N holds addr c err Error)) as Sent.
+    destruct (rejected_type (actual i) c err);exact Sent.
+  - refine (reject_exit_blocked i tau own h q g R v l t fees resume x es z
+      sigma owner storage (Running cmd _ (State _ c)) k K M n c err
+      Get Hit Ask End Run Begin Site Safe Block Reports Low Error _
+      (comparison_payment _ _ _ _ _ _ _ _ _ _ _ Error)).
+    exact (forward_rejection (actual i) cb F N _ c err reply k K M n part f left d right j source
+      Error Reply Through (reject_comparison (actual i) a p m N holds cl (Caller cb::F) c err LeftValue Error)).
+  - set (P := primitive_heap N m holds p cl).
+    set (B := primitive_pointer p cl).
+    set (S0 := prim_frames m cb F).
+    set (after0 := after err (S c)).
+    set (answer := forwarded (actual i) c err).
+    set (later := ends (fit_exact a p m) S0 (State P after0) answer).
+    assert (Open : forall saved, after_charge (actual_client i sigma owner saved later)).
+    { intros saved. unfold later,answer,forwarded. destruct (refusal (actual i) err (S c));exact I. }
+    destruct (through_payment i tau own h q g R v l t fees resume z x es sigma owner storage
+      (Running cmd (Caller (fit_exact a p m)::S0) (State P c)) later (copy_request err (S c))
+      Get Hit Ask End Run Begin Site ltac:(unfold later;destruct answer;exact I) Open
+      (value_rejected (actual i) P c (at_cell a) B LeftValue err (fit_exact a p m) S0 Error)
+      (value_payment _ _ _ _ _ _ _ _ Error))
+      as (gap & pt & rem & saved & Cut & Prefix & Rest & Here & Walk & View).
+    assert (No : forall e, answer = NativeUnrTableLogic.Thrown e -> NativeCxxLogic.only_allocation e -> False).
+    { intros e Eq Lost. unfold later in Here,View. rewrite Eq in Here,View.
+      exact (Safe gap pt rem sigma owner saved S0 e (State P after0) Cut Prefix Rest Here View Lost). }
+    assert (Paid : answer = NativeUnrTableLogic.Normal
+      (RVal (VExp (ROpt (RClass C_Expression)) (RClass C_CoreError) false err))).
+    { unfold answer,forwarded in *. destruct (refusal (actual i) err (S c)) as [e|] eqn:Bad;[|reflexivity].
+      exact (False_rect _ (No _ eq_refl (Boundary.copied_failure _ _ _ _ Bad))). }
+    unfold later in Here,Walk,View. rewrite Paid in Here,Walk,View.
+    assert (Earlier : n <= after0) by (unfold after0,after;destruct (owns_storage err);lia).
+    refine (reject_exit_blocked i tau own h q g R v l t fees resume pt rem z
+      sigma owner saved _ k K M n after0 err Get Hit Ask End Rest Here View
+      (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix)
+      (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Block Cut Prefix Walk) Reports Earlier Error _
+      (fits_payment _ _ _ _ _ _ _ _ _ _ _ Error)).
+    refine (forward_rejection (actual i) cb F N _ after0 err reply k K M n part f left d right j source
+      Error Reply Through _).
+    pose proof (passage_stack (actual i) _ _ _ cb F
+      (fit_rejected (actual i) N m a p cl holds None after0 err Error)) as Sent.
+    destruct (rejected_type (actual i) after0 err);exact Sent.
+Qed.
+
+Lemma rejected_literal_before : forall i tau own h q g R v l t fees resume x es z
+    sigma owner storage a term ty ret J M n ds limits G lhs w sign reply k K base part f left d right j source,
+  let c := builder_value a term ty ret in let first := at_host i sigma owner storage c J in
+  let stack := truth_stack (Caller k::K) (S a) f d j in
+  let N := truth_store (eq_store base (S a) part 1 false) f left d right j source in
+  let current := at_host i tau own h (Load q g) R in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  g v = Acquire fees resume -> at_client z current ->
+  client_at i first (sigma,Running c J (State M n)) ->
+  NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
+  fetch M ty = Some (NativeUnrTableArguments.type_value w sign) ->
+  no_unwind_at i x es z -> rejection_blocked i x es z first owner k K base (S a) ->
+  reports_to k -> truth_return reply -> Boundary.refusal_site (actual i) a reply stack N ret J M ->
+  literal_value i x es z sigma owner storage a term ty ret J M n ds limits G lhs w sign -> False.
+Proof.
+  intros * Get Hit Ask End Enter Builder Read Safe Block Reports Reply Site
+    (gap & pt & rem & saved & L & Cut & Prefix & Suffix & Quiet & Walk & Arrived & Done & Take &
+      Model & Value & TypeAt & events & rho & out & clock & err & mid & rest & Part & Head & Tail &
+      Here & Steps & View & Later & Error).
+  pose proof (unwind_suffix _ _ _ _ _ _ _ (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix) Part Head) as Never.
+  pose proof (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Block Cut Prefix Walk) as Open.
+  pose proof (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Open Part Head Steps) as Closed.
+  destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Builder) as (cell & Found).
+  pose proof (running_below _ _ _ _ _ _ _ _ Enter) as Below.
+  pose proof (Below _ _ Found) as Low.
+  destruct (pay_reply_before i tau own h q g R v l t fees resume mid rest z
+    rho owner out a term ty n M L ds limits G (Nat.pred fuel_bound) Linear.empty lhs w sign ret J
+    clock (normalization_error err) Get Hit Ask End Low
+    (NativeCxxLogic.fetch_root _ _ _ _ Read Below) Builder Take TypeAt Tail Here View Later
+    (or_intror (ex_intro _ err (conj eq_refl Error))) Never
+    ltac:(intros;exact (refusal_after_charge i _ _ _ _ _ _ _ _ _ _ _ Site)))
+    as (node & pre & y & post & held & Result & Split & Before & After & At & Path & Seen).
+  destruct Result as [(error & Eq & Detail & Paid & ->)|(u & Bad & _)];[|discriminate Bad].
+  refine (literal_rejection_blocked i tau own h q g R v l t fees resume y post z rho owner held
+    a ret J M (after error (S clock)) error reply k K base (S a) part f left d right j source
+    Get Hit Ask End After At Seen (unwind_suffix _ _ _ _ _ _ _ Never Split Before)
+    (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Closed Split Before Path)
+    Reports _ Detail Reply Site).
+  unfold after;destruct (owns_storage error);lia.
+Qed.
+
 Definition truth_returned i x es z sigma owner storage a arg holds cb k K M q f left d right j source env places finish :=
   let n := S a in let F := truth_stack (Caller k::K) n f d j in
   let N := truth_store (eq_store M n q 1 false) f left d right j source in
@@ -2561,17 +2811,7 @@ Definition truth_returned i x es z sigma owner storage a arg holds cb k K M q f 
   exists ds limits G,
     let model L := NativeKernelLinear.builder_at L a ds limits G fuel_bound Linear.empty in
     model N /\
-    ((exists clock, S (S j) < clock /\ reached (request_done a env places (fun u => Leave (finish u))) K M clock) \/
-     (exists term ty value w sign ret J L clock gap mid rest out,
-       let cmd := builder_value a term ty ret in let final := at_host i sigma owner out cmd J in
-       S (S j) < clock /\ es = gap ++ rest /\ runs x gap mid /\ runs mid rest z /\
-       at_client mid final /\ host_walk first gap final /\ client_at i final (sigma,Running cmd J (State L clock)) /\
-       model L /\ fetch L term = Some (enc_of_term value) /\ root term <> a /\ NativeKernelTrees.term_fits value /\
-       fetch L ty = Some (NativeUnrTableArguments.type_value w sign) /\ root ty <> a /\ fits_width w /\
-       Boundary.delayed_refusal (actual i) a cb F N ret J L /\
-       Boundary.take_operand (actual i) a ret J L (Boundary.truth_exit_at (actual i) a cb F N)
-         (Boundary.truth_pass_at (actual i) a cb F N) /\
-       literal_value i mid rest z sigma owner out a term ty ret J L clock ds limits G value w sign)).
+    exists clock, S (S j) < clock /\ reached (request_done a env places (fun u => Leave (finish u))) K M clock.
 
 Lemma return_truth : forall ctx im tau own h q f K v l t fees resume x es z
     sigma owner storage a arg holds cb k F M part b left d right j source pc pl ps goal facts places finish,
@@ -2583,20 +2823,22 @@ Lemma return_truth : forall ctx im tau own h q f K v l t fees resume x es z
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
   f v = Acquire fees resume -> at_client z current ->
   S n < b -> b < d -> d < j -> truth_return cb -> builder_answer a env places (fun u => Leave (finish u)) k ->
+  reports_to k -> rejection_blocked i x es z
+    (at_host i sigma owner storage (ask_truth a arg holds cb) stack) owner k F M n ->
+  open_builder i x es z (at_host i sigma owner storage (ask_truth a arg holds cb) stack) owner finish F M a ->
+  (exists ds limits G, NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty) ->
   no_unwind_at i x es z -> table_free x es ->
   truth_advanced i x es z sigma owner storage a arg holds cb stack N (S (S j)) ->
-  truth_returned i x es z sigma owner storage a arg holds cb k F M part b left d right j source env places finish.
+  places <> [] /\ truth_returned i x es z sigma owner storage a arg holds cb k F M part b left d right j source env places finish.
 Proof.
-  intros * Ow Fit Get Hit Ask End Early Later Last Reply Answer Safe Free
+  intros * Ow Fit Get Hit Ask End Early Later Last Reply Answer Reports Block Unfinished Ready Safe Free
     (ds & limits & G & Builder & Which).
-  exists ds,limits,G. split;[exact Builder|].
   destruct Which as [(c & Low & gap & mid & rest & out & Cut & Head & Tail & At & Walk & Seen)|
     [(ret & J & L & c & Low & (gap & mid & rest & out & Cut & Head & Tail & At & Walk & Seen) & _)|
      (term & ty & value & w & sign & ret & J & L & c & Low &
        (gap & mid & rest & out & Cut & Head & Tail & At & Walk & Seen) & Model & Read & Off &
        Size & TypeRead & Other & Width & Decline & Continue)]].
-  - left.
-    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
     pose proof (Boundary.truth_passed (actual i) a M n part b left d right j source k F cb env places finish c
       fields (Nat.lt_succ_diag_r a) Early Later Last Obj Reply Answer) as Done.
     set (next := request_done a env places (fun u => Leave (finish u))).
@@ -2606,15 +2848,24 @@ Proof.
       (Running (cb (accepted VUnit)) stack (State N c)) (Running next F (State M (S c))) []
       Get Hit Ask End Tail At Seen I Open Done (or_introl eq_refl))
       as (events & pt & rem & saved & Split & Before & After & Here & Steps & Arrived).
+    split.
+    { intros Eq. subst places.
+      destruct Ready as (decls & limits0 & G0 & Model).
+      exact (no_final_value i tau own h q f K v l t fees resume pt rem z sigma owner saved a finish F M (S c)
+        decls limits0 G0 fuel_bound Linear.empty Get Hit Ask End After Here Arrived Model
+        (open_builder_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _
+          (open_builder_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Unfinished Cut Head Walk) Split Before Steps)). }
+    exists ds,limits,G. split;[exact Builder|].
     exists (S c). split;[lia|]. exists (gap ++ events),pt,rem,saved.
     split;[now rewrite Cut,Split,app_assoc|].
     exact (conj (routed_join _ _ _ _ _ Head Before) (conj After (conj Here
       (conj (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Steps) Arrived)))).
   - exfalso. exact (impossible_table i tau own h q f K v l t fees resume mid rest z
       sigma owner out a ret J L c Get Hit Ask End Tail At Seen (table_free_suffix _ _ _ _ _ Free Cut Head)).
-  - right. exists term,ty,value,w,sign,ret,J,L,c,gap,mid,rest,out.
-    refine (conj Low (conj Cut (conj Head (conj Tail (conj At (conj Walk (conj Seen (conj Model
-      (conj Read (conj Off (conj Size (conj TypeRead (conj Other (conj Width (conj Decline (conj Continue _)))))))))))))))).
+  - exfalso. refine (rejected_literal_before i tau own h q f K v l t fees resume mid rest z
+      sigma owner out a term ty ret J L c ds limits G value w sign cb k F M part b left d right j source
+      Get Hit Ask End Seen Model TypeRead (unwind_suffix _ _ _ _ _ _ _ Safe Cut Head)
+      (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Block Cut Head Walk) Reports Reply (proj2 Decline) _).
     exact (literal_value_before ctx im tau own h q f K v l t fees resume mid rest z
       sigma owner out a term ty ret J L c ds limits G value w sign
       Ow Fit Get Hit Ask End Tail At Seen Model Read Off Size TypeRead Other
@@ -2629,7 +2880,10 @@ Definition operand_reached i x es z :=
     fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) lhs rhs)) /\ root p < a /\
     NativeKernelTrees.term_fits lhs /\ NativeKernelTrees.term_fits rhs /\
     (exists pc pl ps goal facts places finish,
-      builder_answer a (in_builder pc pl ps goal facts a) places (fun u => Leave (finish u)) k) /\
+      builder_answer a (in_builder pc pl ps goal facts a) places (fun u => Leave (finish u)) k /\
+      Boundary.remaining_facts a M (List.length places) (in_builder pc pl ps goal facts a) places /\
+      open_builder i y suffix z first owner finish J M a /\
+      exists ds limits G, NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty) /\
     ((w = 1 /\ sign = false /\ pair_after true i y suffix z rho owner storage J M a refute p k lhs rhs) \/
       (Nat.eqb w 1 && negb sign) = false /\
       exists cl events mid rest saved L decls limits G r St,
@@ -2669,7 +2923,7 @@ Proof.
       At & Here & Run & Ready & Selected).
   destruct Selected as (gap & y & ev & rest & out & places & send & refute & p & Q &
     Part & Quiet & Head & Tail & Walk & Arrived & Seen & Choice & Answer &
-    Read & Prior & Good & Valid & Which & Reports & Report & Accepted & Block & Initial & Direct).
+    Read & Prior & Good & Valid & Which & Reports & Report & Remaining & Accepted & Block & NotDone & Initial & Direct).
   set (a := S (S (S (S d)))) in *.
   set (value := NativeUnrTableBuilder.empty_builder context limit addr offset count) in *.
   set (N := memory (born value (State (system_cells M n rows locals) a))) in *.
@@ -2686,7 +2940,7 @@ Proof.
   exists front,y,(ev::rest),rho,owner,out,(Automatic a::J),N,a,refute,p,send,w,sign,lhs,rhs.
   split;[exact Seq|]. split;[exact Course|].
   refine (conj Tail (conj Arrived (conj Seen (conj Read (conj Prior (conj Left (conj Right _))))))).
-  split;[exists context,limit,ps,target,facts,places,ret;exact Answer|].
+  split;[exists context,limit,ps,target,facts,places,ret;exact (conj Answer (conj Remaining (conj NotDone Ready)))|].
   destruct (Nat.eqb w 1 && negb sign) eqn:Bit.
   - left. rewrite andb_true_iff,Nat.eqb_eq,negb_true_iff in Bit. destruct Bit as [-> ->].
     split;[reflexivity|]. split;[reflexivity|].
@@ -2784,7 +3038,10 @@ Definition literal_activity i x es z :=
     exists pc pl ps goal facts places finish,
       let env := in_builder pc pl ps goal facts a in
       builder_answer a env places (fun u => Leave (finish u)) k /\
-      truth_returned i y rest z sigma owner storage a arg (truth_value refute z0) ret k K M
+      Boundary.remaining_facts a M (List.length places) env places /\
+      open_builder i y rest z first owner finish K M a /\
+      (exists ds limits G, NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty) /\
+      places <> [] /\ truth_returned i y rest z sigma owner storage a arg (truth_value refute z0) ret k K M
         (equality_part p cl) f left d right j source env places finish.
 
 Lemma literal_before_charge : forall ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume x es z,
@@ -2795,7 +3052,7 @@ Lemma literal_before_charge : forall ctx im tau0 own0 h0 q0 f0 K0 v l t fees res
   table_free x es -> operand_reached i x es z -> literal_activity i x es z.
 Proof.
   intros * Ow Fit Get Hit Ask End Free (prefix & y & suffix & rho & owner & storage & J & M & a & refute & p & k & w & sign & lhs & rhs &
-    Seq & Start & Remain & On & See & Read & Prior & Left & Right & (pc & pl & ps & goal & facts & places & finish & Answer) & Which).
+    Seq & Start & Remain & On & See & Read & Prior & Left & Right & (pc & pl & ps & goal & facts & places & finish & Answer & Remaining & Unfinished & Ready) & Which).
   pose proof (table_free_suffix _ _ _ _ _ Free Seq Start) as Free1.
   destruct Which as [(_ & _ & Pair)|(_ & cl & events & mid & rest & saved & L & decls & limits & G & r & St &
       Split & Before & After & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Cache)].
@@ -2818,10 +3075,14 @@ Proof.
   all: refine (conj Small (conj Large (conj Reports (conj ValidRet (conj (table_free_suffix _ _ _ _ _ Free2 Cut Head)
     (conj (unwind_suffix _ _ _ _ _ _ _ Safe Cut Head)
       (conj (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Block Cut Head Steps) _))))))).
-  all: exists pc,pl,ps,goal,facts,places,finish;split;[exact Answer|].
+  all: exists pc,pl,ps,goal,facts,places,finish;split;[exact Answer|];split;[exact Remaining|].
+  all: pose proof (open_builder_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (open_builder_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Unfinished Split Before Walk) Cut Head Steps) as Pending.
+  all: split;[exact Pending|];split;[exact Ready|].
   all: refine (return_truth ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume pt rem z sigma owner held
     a _ _ ret k J M (equality_part p cl) f left d right _ _ pc pl ps goal facts places finish
-    Ow Fit Get Hit Ask End Small Large _ ValidRet Answer
+    Ow Fit Get Hit Ask End Small Large _ ValidRet Answer Reports
+    (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Block Cut Head Steps) Pending Ready
     (unwind_suffix _ _ _ _ _ _ _ Safe Cut Head) (table_free_suffix _ _ _ _ _ Free2 Cut Head) Advance);lia.
 Qed.
 

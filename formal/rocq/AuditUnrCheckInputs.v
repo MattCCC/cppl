@@ -123,6 +123,16 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.pay_reply_before
   NativeUnrCheckDelivery.normal_without_query
   NativeUnrCheckDelivery.literal_value_before
+  NativeUnrCheckDelivery.boolean_payment
+  NativeUnrCheckDelivery.comparison_payment
+  NativeUnrCheckDelivery.fits_payment
+  NativeUnrCheckDelivery.value_payment
+  NativeUnrCheckDelivery.forward_rejection
+  NativeUnrCheckDelivery.refusal_after_charge
+  NativeUnrCheckDelivery.literal_rejection_blocked
+  NativeUnrCheckDelivery.rejected_literal_before
+  NativeUnrCheckDelivery.open_builder_suffix
+  NativeUnrCheckDelivery.no_final_value
   NativeUnrCheckDelivery.return_truth
   NativeUnrCheckDelivery.since_declaration
   NativeUnrCheckDelivery.include_operand
