@@ -295,18 +295,27 @@ Definition loop_key (open_case : Prop) M key w s poly :=
     exists t, Normalize.read w s t = poly /\ NativeKernelLinearValues.key_fits (w,s,t) /\
       fetch M (at_cell key) = Some (enc_typed w s t)).
 
+(* Multiple registrations may replace the variable table. At the actual
+   save we need the last variable receipt and the two untouched fields. *)
+Definition saved_fields i init a (start : list event) :=
+  calls_before (reads_field (NativeCxxValue.member (at_cell a) F_values_)) i init a (List.length start) /\
+  calls_before (reads_field (NativeCxxValue.member (at_cell a) F_divisions_)) i init a (List.length start).
+
 Definition loop_saved (open_case : Prop) i init es z a own n F M d key s (poly : Normalize.poly) rows :=
   let x := snd poly in
   caller_read_at (Nat.pred fuel_bound) i init es z a own n F M rows x
     (fun _ _ R pre _ _ => exists start,
-      through_calls i init start pre (cache_put a) /\
+      through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
       saved_model a M d key rows x (Nat.pred fuel_bound) fuel_bound R /\
       (open_case \/ exists ds limits G St t ts,
         Normalize.read 0 s t = poly /\ fetch M (at_cell key) = Some (enc_typed 0 s t) /\
         NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) St /\
         expr_same rows x (Linear.mkE ts x) /\
         NativeKernelLinear.builder_at R a ds limits G fuel_bound
-          (Linear.with_value St 0 s t (Linear.mkE ts x)))).
+          (Linear.with_value St 0 s t (Linear.mkE ts x)) /\
+        saved_fields i init a start /\ Linear.sdivs St = [] /\
+        variable_guard i init es z a (Linear.svarmap St) start /\
+        Linear.svalues St = [] /\ rows_fit rows)).
 
 Lemma exact_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -350,24 +359,30 @@ Proof.
   assert (Preserved : prefix = es -> cache_write i init es z (src held mem) a ->
       memory (src held mem) = P -> cache_write i init es z (src held mem) a /\ open_case).
   { intros <- Written Equal. split;[exact Written|].
-    destruct (current_reads _ _ _ _ _ _ _ _ _ Current Flow) as [Open|[_ [Reads Empty]]];[exact Open|].
+    destruct (current_reads _ _ _ _ _ _ _ _ _ Current Flow) as [Open|[_ (Reads & Empty & _)]];[exact Open|].
     exfalso. refine (NativeUnrTableSystemResume.cache_not_written _ _ _ _ _ _ Ready Ow Fit Earlier Reads _ Written).
     rewrite Equal. unfold P,L,expression_cells.
     rewrite !NativeCxxLogic.fetch_there by (change (root (NativeCxxValue.member (at_cell a) F_values_)) with a;lia). exact Empty. }
-  destruct (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F 0 s poly gen
+  destruct (save_stored_in_run_with _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F 0 s poly gen
     rows (snd poly) prefix R post site tau live clock rho held mem op J End Path Low Ty Input Split Start Tail Seen Source
-    _ Preserved)
+    _ Preserved (fun start => start = prefix) eq_refl)
     as [Done|Later];[now left|right].
-  destruct Later as [[Changed _]|(start & _ & Ended & Level & _)];[now left|right].
-  refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
+  destruct Later as [[Changed _]|(start & -> & Ended & Level & _)];[now left|right].
+  refine (read_to_caller_at prefix (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
     (Nat.le_refl _) End Frame Level Ended _).
-  intros f' w' s' t' k' K' L' R' Stack Heap Move Update path who tick Returned Through _.
-  exists start. split;[exact Through|]. split;[exact Update|].
-  destruct KeyInfo as [Open|(Many & t & Read & FitsKey & Key)];[now left|right].
+  intros f' w' s' t' k' K' L' R' Stack Heap Move Update path who tick Returned Through Cache.
+  exists prefix. split;[exact Through|]. split;[exact Cache|]. split;[exact Update|].
+  destruct KeyInfo as [Open|(Many & t & Read & FitsKey & Key)];[now left|].
+  destruct (current_reads _ _ _ _ _ _ _ _ _ Current Flow)
+    as [Open|[Known (Reads & Empty & Divs & NoDiv)]];[now left|right].
   exists ds,limits,G,St,t,ts. split;[exact Read|]. split;[exact Key|]. split;[exact Model|].
   assert (Same : expr_same rows (snd poly) (Linear.mkE ts (snd poly)))
     by exact (conj Sorted (conj Perm eq_refl)).
-  split;[exact Same|].
+  split;[exact Same|]. split.
+  2: { split;[exact (conj Reads Divs)|].
+       split;[exact (proj1 (empty_division_model _ _ _ _ _ _ _ Model) NoDiv)|].
+       split;[exact (variable_guard_from _ _ _ _ _ _ _ _ _ _ _ _ Model Known)|].
+       exact (conj (empty_cache_model _ _ _ _ _ _ _ Model Empty) Fits). }
   refine (Update _ _ _ _ _ _ _ _ Model (proj1 Input) Key FitsKey Same Fits Wide _ Valid).
   split.
   - destruct (NativeKernelLinearValueModel.gathered_keeps (NativeKernelInterface.signature_of ds)
@@ -505,7 +520,7 @@ Proof.
   assert (Keep : wrap_retained open_case i init a pre ps St).
   { split;[exact Room|]. split.
     - apply Forall_map. apply every_forall in Indices. exact Indices.
-    - destruct Current as [Open|[_ [Reads Empty]]];[now left|right].
+    - destruct Current as [Open|[_ (Reads & Empty & _)]];[now left|right].
       exact (conj Reads (empty_cache_model _ _ _ _ _ _ _ Builder Empty)). }
   destruct (centered_rows _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h M clock a
     term ty n f key d F (S w) s poly gen ix amount more ds limits G _ St rho held mem op J
@@ -525,10 +540,10 @@ Proof.
         (S w) s poly gen ps _ End Low (fun _ Held _ => proj1 (proj2 Held)) Keys Ask)).
 Qed.
 
-Definition loop_cases open_case prefix_rows (finish : nat -> list (nat * Z) -> Prop -> Prop)
+Definition loop_observed (stop : Prop -> Prop) open_case prefix_rows (finish : nat -> list (nat * Z) -> Prop -> Prop)
     (accept : nat -> Prop -> Prop) i init es z state a own M n F w s poly term ty f key d :=
   (field_write i init (List.length es) z a F_variables_ /\ open_case) \/
-  (rejected_at_limit i init es z a own M n F \/
+  (stop (rejected_at_limit i init es z a own M n F) \/
    exists j g rows c remaining,
      S j + remaining = List.length (fst poly) /\
      ((pending_expression i init es z /\ recorded_factor open_case prefix_rows i init es z a own M n F w s poly j g rows
@@ -542,6 +557,8 @@ Definition loop_cases open_case prefix_rows (finish : nat -> list (nat * Z) -> P
      (w = 0 -> (cache_write i init es z state a /\ open_case) \/ loop_saved open_case i init es z a own n F M d key s poly rows) /\
      finish gen rows (tracked_term open_case i init es z a M tau own (next CNext) (expression_stack d F)
        (expression_cells M d w s poly gen rows 0) clock (S d) rows)).
+
+Definition loop_cases := loop_observed (fun P => P).
 
 Definition loop_until open_case prefix_rows := loop_cases open_case prefix_rows (fun _ _ P => P).
 

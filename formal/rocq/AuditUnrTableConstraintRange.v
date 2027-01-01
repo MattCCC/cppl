@@ -24,12 +24,15 @@ Print Assumptions NativeUnrTableConstraintRange.first_dereference
   NativeUnrTableConstraintRange.cleanup_course
   NativeUnrTableConstraintRange.no_storage_before_table
   NativeUnrTableConstraintRange.moved_scan
+  NativeUnrTableConstraintRange.constraint_entries_in_run
   NativeUnrTableConstraintRange.constraint_rows_in_run
+  NativeUnrTableConstraintRange.constraint_finish_all
   NativeUnrTableConstraintRange.constraint_finish_rows
   NativeUnrTableConstraintRange.begin_outgoing
   NativeUnrTableConstraintRange.client_carries
   NativeUnrTableConstraintRange.keeps_outgoing
   NativeUnrTableConstraintRange.no_detach
+  NativeUnrTableConstraintRange.opened_after_scalars
   NativeUnrTableConstraintRange.opened_expression_consumed
   NativeUnrTableConstraintRange.inserted_header
   NativeUnrTableConstraintRange.header_event

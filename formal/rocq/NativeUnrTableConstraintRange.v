@@ -148,12 +148,12 @@ Proof.
   rewrite Safe. constructor.
 Qed.
 
-Lemma opened_expression_consumed : forall i tau own h K k r site es z last val p clear,
+Lemma opened_after_scalars : forall i tau own h K k r site es z last val p clear,
   let c := Begin val k in
   let first := at_host i tau own h c K in
   let y := (r,(A.outside false site first,0)) in
   runs y es z -> without_gives first es last ->
-  effects es = [] -> es <> [] ->
+  Forall scalar_effect (effects es) -> es <> [] ->
   NativeUnrTableStorage.expression (at_cell (next (client h))) val = Some (p,clear) ->
   outgoing (fst (fst z)) = None.
 Proof.
@@ -173,10 +173,24 @@ Proof.
   assert (Event : e = BeginCell val).
   { unfold non_table_step in Head. cbn [at_table] in Head.
     injection Head as <- _. reflexivity. }
-  subst e. refine (no_detach _ _ _ Rest _ site _ More Quiet (or_introl eq_refl) _).
+  subst e. refine (keeps_outgoing None _ _ _ Rest _ site _ More Quiet (fun _ _ => eq_refl) (or_introl eq_refl) _).
   change (outgoing (begin_cell R (next (client h)) val) = None).
   unfold begin_cell. rewrite Source.
   unfold take_tree. destruct (outgoing R) eqn:Clear;[reflexivity|destruct clear;exact Clear].
+Qed.
+
+Lemma opened_expression_consumed : forall i tau own h K k r site es z last val p clear,
+  let c := Begin val k in
+  let first := at_host i tau own h c K in
+  let y := (r,(A.outside false site first,0)) in
+  runs y es z -> without_gives first es last ->
+  effects es = [] -> es <> [] ->
+  NativeUnrTableStorage.expression (at_cell (next (client h))) val = Some (p,clear) ->
+  outgoing (fst (fst z)) = None.
+Proof.
+  intros * Tail Path Quiet MoreCells Source.
+  exact (opened_after_scalars _ _ _ _ _ _ _ _ _ _ _ _ _ _ Tail Path
+    ltac:(rewrite Quiet;constructor) MoreCells Source).
 Qed.
 
 From CppL Require Import NativeUnrTableDonors NativeUnrTableAddressPath
@@ -761,29 +775,37 @@ Definition lower_item_for d more :=
   let f := S (S (S (S d))) in let q := difference_at d in
   scan_item (terms_member q) 0 (List.length (enc_terms more)) (finish_body f q) (finish_ret f q).
 
-Definition constraint_read_from (keep : bool) origin i init es z M d a margin ix v more x tau own ret K t R :=
+Definition scan_next d ps :=
+  match ps with
+  | [] => finish_ret (S (S (S (S d)))) (difference_at d) CNext
+  | _::more => lower_item_for d more
+  end.
+
+Definition constraint_read_at (keep : bool) origin i init es z M d a margin ps x tau own ret K t R :=
   let F := constraint_stack a d ret K in
-  let L := constraint_memory M d margin ((ix,v)::more) x in
+  let L := constraint_memory M d margin ps x in
   let c := S (S (S (S (S (S d))))) in
   exists pre y suffix site h slot,
-    let start := at_host i tau own h (lower_item_for d more) F in
+    let start := at_host i tau own h (scan_next d ps) F in
     only_reads i init origin pre /\
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false site start,0) /\
-    client_at i start (tau,Running (lower_item_for d more) F (State L c)) /\
+    client_at i start (tau,Running (scan_next d ps) F (State L c)) /\
     addresses (fst (fst y)) (terms_member (difference_at d)) = Some slot /\
     table_in (memory (space (fst (fst y)))) slot 0 t /\
     (keep = true -> outgoing (fst (fst y)) = None) /\ snd (snd (fst y)) = None /\ keeps_terms M R (fst (fst y)).
+
+Definition constraint_read_from (keep : bool) origin i init es z M d a margin ix v more x tau own ret K t R :=
+  constraint_read_at keep origin i init es z M d a margin ((ix,v)::more) x tau own ret K t R.
 
 Definition lower_read_from origin i init es z M d a p ty w s ix v more x tau own ret K :=
   constraint_read_from true origin i init es z M d a (Semantics.min_int w s) ix v more x tau own
     (lower_entry a p ty d) (result_stack d ret K).
 
-Lemma constraint_rows_in_run : forall (keep : bool) i init es z,
+Lemma constraint_entries_in_run : forall (keep : bool) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix D pending site post tau own h M d a margin ix v more x code entry ret K t rho held mem cmd J,
-  let ps := ((ix,v)::more) in
+  forall prefix D pending site post tau own h M d a margin ps x code entry ret K t rho held mem cmd J,
   let first := at_host i tau own h code entry in
   let y := ((D,pending),(A.outside false site first,0)) in
   let dest := at_host i rho held mem cmd J in
@@ -795,7 +817,7 @@ Lemma constraint_rows_in_run : forall (keep : bool) i init es z,
     (Running (Invoke 459 (argument_code a (difference_at d) (RVal (V_wide margin))) ret) K
       (State (held_sub d ps x M) (S (S d)))) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  constraint_read_from keep prefix i init es z M d a margin ix v more x tau own ret K t D.
+  constraint_read_at keep prefix i init es z M d a margin ps x tau own ret K t D.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Moved Rows Binding Safe Enter.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
@@ -831,11 +853,11 @@ Proof.
   { unfold y,first in Beg,More. unfold first in Walk.
     rewrite Form in Beg,More,Walk.
     refine (returned_rows _ _ _ Ready Ow Fit Earlier Prior prefix D pending site tau own h
-      entry _ k gap live (lower_start_for d ps) F T_terms (enc_terms ps) 0 l false t now
+      entry _ k gap live (lower_start_for d ps) F T_terms (enc_terms ps) 0 l (match ps with [] => true | _ => false end) t now
       _ Beg More Walk Cost eq_refl Moved _ _ _).
     - rewrite Len,!length_app. lia.
-    - rewrite Base. reflexivity.
-    - rewrite Base. reflexivity.
+    - rewrite Base. destruct ps;reflexivity.
+    - rewrite Base. destruct ps;reflexivity.
     - rewrite View. exact Map. }
   destruct Attached as [Addr Stored].
   assert (Consumed : keep = true -> outgoing (fst now) = None).
@@ -843,12 +865,12 @@ Proof.
     destruct (replayed _ _ _ _ Direct I tau own h Visible Tags) as (raw & Trace & _).
     unfold y,first in More. rewrite Form in More,Trace.
     refine (opened_expression_consumed i tau own h entry k (D,pending) site gap pt _ _
-      l false More Trace Cost _ _).
+      l (match ps with [] => true | _ => false end) More Trace Cost _ _).
     - intros Bad. subst gap. assert (Same : first = last) by now inversion Walk.
       assert (A : at_table last = true) by reflexivity.
       assert (B : at_table first = false) by (unfold first;rewrite Form;reflexivity).
       rewrite Same in B. discriminate.
-    - rewrite Base. reflexivity. }
+    - rewrite Base. destruct ps;reflexivity. }
   destruct rest as [|e rest].
   - assert (Eq : pt = z) by now inversion Remaining.
     assert (Same : Some dest = Some last) by (rewrite <- End,<- Eq;reflexivity).
@@ -858,10 +880,31 @@ Proof.
       Addr (or_intror (or_introl eq_refl)) _ Map Stored).
     rewrite <- Rows. apply NativeUnrTableInsert.rows_cells.
   - set (q := difference_at d). set (j := S (S (S (S d)))).
-    destruct (first_body i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) pt e rest tau own live F
-      L c l 0 T_terms (V_index ix) (V_wide v) (enc_terms more) (finish_body j q) (finish_ret j q)
-      rho held mem cmd J Len Start Remaining eq_refl End View Map I)
-      as [Done|(before & u & suffix & out & saved & Flow & Split & Before & Keep & Here & Live & [Carry Clear] & Headers & Blocks)].
+    assert (Scan : row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+      exists pre u suffix out saved,
+        let start := at_host i tau own saved (scan_next d ps) F in
+        only_reads i init (prefix ++ gap) pre /\
+        es = pre ++ suffix /\ runs (initial i init) pre u /\ runs u suffix z /\
+        snd u = (A.outside false out start,0) /\ client_at i start (tau,Running (scan_next d ps) F (State L c)) /\
+        read_transfer (fst pt) (fst u) /\
+        headers (fst (fst u)) = headers (fst (fst pt)) /\
+        memory (space (fst (fst u))) = memory (space (fst (fst pt)))).
+    { destruct ps as [|[ix v] more].
+      - destruct (range_in_run i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) pt e rest tau own live F
+          l (fun first => Invoke 134 [RLoc l] (fun last =>
+            NativeUnrSource.turns_over 123 125 0 first last (finish_body j q) (finish_ret j q)))
+          L c T_terms [] 0 (finish_ret j q CNext) rho held mem cmd J
+          Len Start Remaining eq_refl End View Map I ltac:(eexists;split;reflexivity))
+          as [Done|(before & u & suffix & saved & out & _ & Flow & Split & Before & Keep & Here & Live &
+            Transfer & Headers & Blocks & _)].
+        + now left.
+        + right. exists before,u,suffix,out,saved.
+          exact (conj Flow (conj Split (conj Before (conj Keep (conj Here (conj Live
+            (conj Transfer (conj Headers Blocks)))))))).
+      - exact (first_body i init es z Ready Ow Fit Earlier Prior (prefix ++ gap) pt e rest tau own live F
+          L c l 0 T_terms (V_index ix) (V_wide v) (enc_terms more) (finish_body j q) (finish_ret j q)
+          rho held mem cmd J Len Start Remaining eq_refl End View Map I). }
+    destruct Scan as [Done|(before & u & suffix & out & saved & Flow & Split & Before & Keep & Here & Live & [Carry Clear] & Headers & Blocks)].
     { now left. }
     right. exists before,u,suffix,out,saved,(next (space D)).
     split;[exact (through_join _ _ _ _ _ _
@@ -883,6 +926,29 @@ Proof.
       as [Location StoredAt].
     exists slot,tag,tree. split;[unfold addresses;now rewrite Headers|].
     split;[now rewrite Blocks|exact Values].
+Qed.
+
+Lemma constraint_rows_in_run : forall (keep : bool) i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix D pending site post tau own h M d a margin ix v more x code entry ret K t rho held mem cmd J,
+  let ps := ((ix,v)::more) in
+  let first := at_host i tau own h code entry in
+  let y := ((D,pending),(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix y -> runs y post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running code entry (State M d)) ->
+  outgoing D = Some t -> rows t = enc_terms ps ->
+  (exists k, code = Begin (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression ps x)) k) ->
+  fits_wide margin -> @following (if keep then BeforeGive else ClientOnly) event ask_event write_event (actual i) [] (Running code entry (State M d))
+    (Running (Invoke 459 (argument_code a (difference_at d) (RVal (V_wide margin))) ret) K
+      (State (held_sub d ps x M) (S (S d)))) ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  constraint_read_from keep prefix i init es z M d a margin ix v more x tau own ret K t D.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros *.
+  exact (constraint_entries_in_run keep i init es z Ready Ow Fit Earlier Prior prefix D pending site post tau own h
+    M d a margin ps x code entry ret K t rho held mem cmd J).
 Qed.
 
 Lemma lower_rows_in_run : forall i init es z,
@@ -1332,6 +1398,61 @@ Proof.
     refine (Keep answer OK f g other value _ (Preserved _ _ _ _ Read Held)).
     pose proof (Low _ _ Read) as Early.
     unfold M,factor_memory,held_sub. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). exact Read.
+Qed.
+
+Lemma constraint_finish_all : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall origin L d tau own a y ret K t R ps x rho held mem cmd J,
+  let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> NativeCxxLogic.below d L ->
+  fits_wide y -> rows t = enc_terms ps -> rows_fit ps -> fits_wide x ->
+  constraint_read_at true origin i init es z L d a y ps x tau own ret K t R ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  finish_response True origin i init es z a (difference_at d) (S (S d)) y
+    (held_sub d ps x L) ps x tau own ret K L R.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Safe Rows Valid X Read.
+  destruct ps as [|[ix v] more].
+  2: { exact (constraint_finish_rows _ _ _ _ Ready Ow Fit Earlier Prior origin L d tau own a y ret K t R
+         ix v more x rho held mem cmd J End Low Safe Rows Valid X Read). }
+  destruct Read as
+    (pre & [data state] & suffix & site & h & slot & Flow & Cut & Beg & Tail & Here & At & Addr & Stored & Clear & Idle & Preserved).
+  cbn [snd] in Here. subst state.
+  set (q := difference_at d). set (n := S (S d)). set (j := S (S n)). set (f := S (S j)).
+  set (M := factor_memory n y (held_sub d [] x L)).
+  set (N := building j y M 0 [] 0).
+  set (resume := constrain_after a q n). set (J' := result_stack n ret K).
+  set (F := scale_stack j resume J').
+  assert (Get : fetch M q = Some (enc_expression [] x)).
+  { unfold M,factor_memory. rewrite NativeCxxLogic.fetch_there by (change (d <> n);unfold n;lia).
+    unfold held_sub,fetch,q,difference_at. cbn [root extend at_cell].
+    rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
+  assert (Const : fetch N (constant_field q) = Some (V_wide x)).
+  { pose proof (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide x) Get eq_refl) as Found.
+    assert (Root : root (constant_field q) = d) by reflexivity.
+    unfold N,building,factor_memory. rewrite !NativeCxxLogic.fetch_there by (unfold j,n;lia). exact Found. }
+  right. destruct (returned_preserving (NativeCxxInteger.in_kind (KI 128) (x+y)) i init es z pre data site suffix
+    tau own h (fun _ => finish_ret j q CNext) F N f (Normal (RVal VUnit)) resume J'
+    (State M (finish_clock (actual i) f (x+y))) (closing_finish (actual i) f [] (x+y)) _ dest
+    Cut Beg Tail End At (end_finish (actual i) M f j q 0 [] x y resume J' (running_below _ _ _ _ _ _ _ _ At)
+      Const X Safe)
+    ltac:(intros arg reply _ _ FitSum;
+      pose proof (finish_events (actual i) M f j q 0 [] x y resume J'
+        (running_below _ _ _ _ _ _ _ _ At) Const X Safe) as Events;
+      rewrite FitSum in Events;eexists;split;[exact Events|repeat constructor]))
+    as (past & endpt & rest & out & saved & Scan & Eq & Before & After & Place & Done & ClearEnd & Frame).
+  exists past,endpt,rest,out,saved.
+  split;[exact (through_join _ _ _ _ _ _ Flow Scan)|].
+  split;[exact Eq|]. split;[exact Before|]. split;[exact After|].
+  split;[exact Place|]. split;[exact Done|].
+  split;[intros answer Ok Sum _;exact (ClearEnd _ answer eq_refl Ok Sum Ready Ow Fit Earlier Prior (Clear eq_refl) Idle)|].
+  intros answer Ok addr stamp other value Found Held.
+  pose proof (Low _ _ Found) as Early.
+  refine (Frame _ _ eq_refl Ok Ready Ow Fit Earlier Prior addr stamp _ other value _ _
+    (Preserved _ _ _ _ Found Held)).
+  - unfold N,building,M,factor_memory,held_sub. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold j,n;lia). exact Found.
+  - cbn [memory]. unfold M,factor_memory,held_sub. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). exact Found.
 Qed.
 
 Lemma lower_finish_rows : forall i init es z,

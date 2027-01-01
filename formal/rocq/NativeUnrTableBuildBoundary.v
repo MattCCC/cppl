@@ -243,7 +243,10 @@ Definition after_operand_value E a k K M c rows x reject :=
     passage E [] start (Running (builder_value a term ty ret) (Automatic c::K) (State L (S (S c))))) \/
   (exists bit ret, boolean_return ret /\
     (exists p n d, k = boolean_reply a p n d) /\
-    passage E [] start (Running (NativeUnrTableBuildFactCompare.compare_operands false a
+    @NativeUnrTableClientPath.following BeforeGive event NativeUnrTableSubtractReference.ask_event
+      NativeUnrTableSubtractReference.write_event E
+      [ChangeCell false (NativeUnrTableSubtractText.constant_field (at_cell (S c))) (V_wide (expected_bit bit))]
+      start (Running (NativeUnrTableBuildFactCompare.compare_operands false a
       (NativeUnrTableBuildFactCompare.expression_pointer c) (at_cell (S c)) ret)
       (Automatic (S c)::Automatic c::K) (State (expected_heap L (S c) bit) (S (S (S c)))))).
 
@@ -400,7 +403,7 @@ Proof.
   set (V := update a cell M) in *.
   change (fetch (bool_heap V d) (at_cell a) = Some (VObj C_Builder fields)) in Obj.
   assert (Time : d < c) by (exact (Below d _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _))).
-  destruct (expected_call E V n a p d c bit rows z fields K) as (ret & Leave & Text).
+  destruct (expected_assignment E V n a p d c bit rows z fields K) as (ret & Leave & Text).
   - unfold impossible_heap,NativeUnrTableBuildText.held_sub,bool_heap.
     rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
     unfold V,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia). exact Flag.

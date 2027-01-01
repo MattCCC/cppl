@@ -1008,13 +1008,15 @@ Proof.
              prefix _ (fun H => proj2 H) Reads Keys).
 Qed.
 
-Definition finite_caller open_case i init es z state a own M n F w (poly : Normalize.poly) ps :=
+Definition finite_caller_by (stop : Prop -> Prop) open_case i init es z state a own M n F w (poly : Normalize.poly) ps :=
   (exists clock, prior_tree i init es clock) \/ (cache_write i init es z state a /\ open_case) \/
-  (exists tau N c msg,
+  stop (exists tau N c msg,
       (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text) /\
     value_released i init es z a own n F M tau N c (Normal (diagnostic_value msg))) \/
   exists N ix, NativeKernelLinearMembers.moved a M N /\ 0 < ix /\ fits_index ix /\
     caller_read i init es z a own n F N (ps ++ [(ix,neg_mod w)]) (Linear.centered w (snd poly)).
+
+Definition finite_caller := finite_caller_by (fun P => P).
 
 Lemma finite_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -1059,14 +1061,18 @@ Proof.
     + right;right;right;right. exists N,j. exact (conj Moved (conj Pos (conj FitJ Return))).
 Qed.
 
-Definition loop_delivered open_case prefix_rows i init es z state a own M n F w s poly term ty f key d :=
-  loop_until open_case prefix_rows (fun _ P => P) i init es z state a own M n F w s poly term ty f key d /\
+Definition loop_delivered_for (returned : NativeCxxLogic.heap -> list (nat * Z) -> Prop -> Prop)
+    (stop : Prop -> Prop) open_case prefix_rows i init es z state a own M n F w s poly term ty f key d :=
+  loop_observed stop open_case prefix_rows (fun _ _ P => P) (fun _ P => P) i init es z state a own M n F w s poly term ty f key d /\
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
-    loop_cases open_case prefix_rows (fun _ rows P => P /\
+    loop_observed stop open_case prefix_rows (fun _ rows P => returned U rows P /\
       (w <> 0 -> wrap_exit_rows open_case i init es z a own U n term ty f key d F w s poly rows /\
-                 finite_caller open_case i init es z state a own U n F w poly rows))
-      (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
+                 finite_caller_by stop open_case i init es z state a own U n F w poly rows))
+      (fun j P => selection_stop_by stop i init es z a own n F U w s poly j /\ P)
       i init es z state a own U n F w s poly term ty f key d.
+
+Definition loop_delivered_by := loop_delivered_for (fun _ _ P => P).
+Definition loop_delivered := loop_delivered_by (fun P => P).
 
 Lemma loop_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -1201,9 +1207,10 @@ Definition delivered_progress_for (keep : slot_history) open_case prefix_rows i 
   progress_with prefix_rows (fun _ _ _ _ _ _ _ =>
     loop_delivered open_case prefix_rows i init es z state a own M n F w sign poly term ty f key d)
     i init es z state a own M n F w poly route c amount /\
+  keep n F M /\
   (forall parts cf ms, fst poly = (parts,cf)::ms -> branch w sign parts = Direct ->
     route = None \/ (route = Some [] /\ w = 0) ->
-    keep n F M /\ direct_saved prefix_rows i init es z a sign own M n F w poly route amount parts).
+    direct_saved prefix_rows i init es z a sign own M n F w poly route amount parts).
 
 Definition delivered_progress := delivered_progress_for (fun _ _ _ => True).
 
@@ -1214,14 +1221,34 @@ Definition wrap_failure (keep : slot_history) (stop : Prop -> Prop) i init es z 
       (Normal (diagnostic_value msg)) ->
     forall P : Prop, P -> stop P.
 
-Definition wrapped_caller i init es z a own n F N ys x :=
+Definition saved_factor_caller i init es z a (first : bool) own n F N ys x :=
   caller_read_at (Nat.pred fuel_bound) i init es z a own n F N ys x
     (fun _ _ R pre _ _ => exists start ds limits G B,
-      NativeUnrTableSingleReturn.clear_fields i init a start /\
+      (if first then NativeUnrTableSingleReturn.clear_fields i init a start else saved_fields i init a start) /\
       through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
       NativeKernelLinear.builder_at R a ds limits G fuel_bound B /\
       Linear.sdivs B = [] /\ variable_guard i init es z a (Linear.svarmap B) start /\
-      NativeUnrTablePathCoverage.cache_room 0 B /\ rows_fit ys).
+      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\ rows_fit ys).
+
+Definition wrapped_caller i init es z a := saved_factor_caller i init es z a true.
+
+Lemma repeated_caller : forall i init es z a own n F M d key s poly rows,
+  loop_saved False i init es z a own n F M d key s poly rows ->
+  saved_factor_caller i init es z a false own n F M rows (snd poly).
+Proof.
+  intros * (f & w & sign & value & k & J & L & picks & H & c & R & Low & High & Stack & Heap &
+    Move & Level & Retain & Rows & pre & Here & Given & start & Flow & Cache & Update &
+    [Bad|(ds & limits & G & St & t & ts & Read & Key & Model & Same & Built & Fields & Divs & Vars & Empty & Fits)]);
+    [contradiction|].
+  exists f,w,sign,value,k,J,L,picks,H,c,R. do 8 (split;[assumption|]).
+  exists pre. split;[exact Here|]. split;[exact Given|].
+  exists start,ds,limits,G,(Linear.with_value St 0 s t (Linear.mkE ts (snd poly))).
+  split;[exact Fields|]. split;[exact Flow|]. split;[exact Cache|]. split;[exact Built|].
+  split;[exact Divs|]. split;[exact Vars|]. split;[|exact Fits].
+  exists 1. split;[|vm_compute;discriminate].
+  unfold NativeUnrTablePathCoverage.cache_room. cbn [Linear.with_value Linear.svalues Linear.svars].
+  rewrite Empty. cbn [List.app List.length]. lia.
+Qed.
 
 Lemma wrapped_to_caller : forall i init es z a own n F U N d key ys x w s t dest,
   calling (snd z) = Some dest -> value_frame a n F U ->
@@ -1326,9 +1353,11 @@ Proof.
     destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step First DirectCase)
       as (Empty & ds & limits & G & Current).
     split;[exact (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ Current (Variables pre Clear))|].
-    exact (conj (proj1 Clear F_values_ ltac:(discriminate) ltac:(discriminate)) Empty). }
+    split;[exact (proj1 Clear F_values_ ltac:(discriminate) ltac:(discriminate))|].
+    split;[exact Empty|]. split;[exact (proj1 Clear F_divisions_ ltac:(discriminate) ltac:(discriminate))|].
+    apply (proj2 (empty_division_model _ _ _ _ _ _ _ Current)). destruct w;reflexivity. }
     destruct Continued as [Done|Completed];[now left|right]. split;[exact Completed|].
-    intros fs cf ms Pos DirectCase Single. split;[exact History|].
+    split;[exact History|]. intros fs cf ms Pos DirectCase Single.
     destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step Pos DirectCase)
       as (Empty & ds & limits & G & Model).
     pose proof (proj1 (proj1 Completed)) as Paid.

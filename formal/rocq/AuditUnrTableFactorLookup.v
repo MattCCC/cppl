@@ -23,6 +23,7 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.variable_rows_at
   NativeUnrTableFactorLookup.carry_variables
   NativeUnrTableFactorLookup.variable_interval
+  NativeUnrTableFactorLookup.empty_division_model
   NativeUnrTableFactorLookup.current_through
   NativeUnrTableFactorLookup.current_reads
   NativeUnrTableFactorLookup.current_move

@@ -549,7 +549,10 @@ Definition value_released_from before level i init es z a own n F M rho N c r :=
 Definition value_released_at level i init es z a own n F M rho N c r :=
   exists before, value_released_from before level i init es z a own n F M rho N c r.
 
-Definition value_released := value_released_at (Nat.pred fuel_bound).
+Definition value_released i init es z a own n F M rho N c r :=
+  NativeKernelLinearMembers.moved a M N /\ NativeKernelLinear.level_at N a (Nat.pred fuel_bound) /\
+  past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State N c) r /\
+  value_released_at (Nat.pred fuel_bound) i init es z a own n F M rho N c r.
 
 Lemma prepared_to_caller_from : forall before level i init es z a own n F M rho Q c r dest,
   level <= fuel_bound -> calling (snd z) = Some dest -> value_frame a n F M ->
@@ -603,7 +606,9 @@ Lemma prepared_to_caller : forall i init es z a own n F M rho Q c r dest,
   past_result i init es z rho own (fun v => prepared_exit n (CReturn v)) F (State Q c) r ->
   value_released i init es z a own n F M rho Q c r.
 Proof.
-  intros *. apply (prepared_to_caller_at (Nat.pred fuel_bound)). apply Nat.le_pred_l.
+  intros * End Frame Changed Level Done.
+  refine (conj Changed (conj Level (conj Done _))).
+  exact (prepared_to_caller_at _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ (Nat.le_pred_l _) End Frame Changed Level Done).
 Qed.
 
 Definition carried_at i init pre ys :=

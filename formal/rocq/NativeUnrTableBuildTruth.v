@@ -79,6 +79,54 @@ Definition expected_heap M (f : nat) holds := (f,Cell 0 (enc_expression [] (expe
 Definition boolean_return (ret : rv -> command) :=
   forall ok v, let result := RVal (VExp RUnit (RClass C_CoreError) ok v) in
   ret result = Leave (Leave (Leave (Leave (Leave (Return result))))).
+From CppL Require Import NativeUnrTableSubtractReference.
+From CppL Require NativeUnrTablePathConvertScope.
+Lemma expected_assignment : forall E M n a p d f holds rs z fields K,
+  let N := held_sub f rs z (bool_heap M d) in
+  let L := expected_heap N (S f) holds in
+  fetch (impossible_heap N (S f)) (at_cell n) = Some (VBool holds) ->
+  fetch L (at_cell a) = Some (VObj C_Builder fields) ->
+  exists ret, boolean_return ret /\
+    direct_recording E [ChangeCell false (NativeUnrTableSubtractText.constant_field (at_cell (S f)))
+      (V_wide (expected_bit holds))]
+      (Running (boolean_reply a p n d (successful rs z)) (Automatic d::K)
+      (State (bool_heap M d) f))
+      (Running (compare_operands false a (expression_pointer f) (at_cell (S f)) ret)
+        (Automatic (S f)::Automatic f::Automatic d::K) (State L (S (S (S f))))).
+Proof.
+  intros * Flag Obj.
+  assert (Left : lookup f L = Some (Cell 0
+    (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression rs z)))).
+  { unfold L,expected_heap. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
+    apply NativeCxxHeapLogic.lookup_cons_eq. }
+  eexists;split.
+  2: { expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+    eapply (seen_pass_load ask_event write_event);[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+    apply (seen_pass_begin ask_event write_event). expose_source.
+    eapply (seen_pass_load ask_event write_event);[exact Flag|reflexivity|reflexivity|expose_source].
+    destruct holds;expose_source.
+    all: eapply (seen_pass_peek ask_event write_event) with (v:=V_wide 0);
+      [unfold fetch;cbn [born memory next root NativeCxxValue.member extend at_cell];
+        rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|expose_source].
+    all: eapply (seen_pass_write ask_event write_event) with (M:=L) (rs:=[]);
+      [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|
+       unfold assign;cbn [born memory next root NativeCxxValue.member extend at_cell];
+       rewrite NativeCxxHeapLogic.lookup_cons_eq;cbn [update];rewrite Nat.eqb_refl;reflexivity|expose_source].
+    all: apply (seen_pass_order ask_event write_event);intro digit;cbv beta;
+      refine (seen_passage_join ask_event write_event E [] _ _ [] _
+        (NativeUnrTablePathConvertScope.arguments_observed ask_event write_event E _ _
+          _ [RLoc (expression_pointer f);RLoc (at_cell (S f))] digit _ _ _ _) _);
+      [constructor;
+        [intro k;do 2 (expose_source; eapply (seen_pass_load ask_event write_event);
+          [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Left)|reflexivity|reflexivity|]);
+         expose_source; eapply (seen_pass_part ask_event write_event);
+          [exact Left|reflexivity|apply (seen_resting ask_event write_event)]
+        |constructor;[intro k;apply (seen_resting ask_event write_event)|constructor]]
+      |expose_source;eapply (seen_pass_peek ask_event write_event);
+        [exact Obj|reflexivity|apply (seen_resting ask_event write_event)]]. }
+  intros [] v;reflexivity.
+Qed.
+
 Lemma expected_call : forall E M n a p d f holds rs z fields K,
   let N := held_sub f rs z (bool_heap M d) in
   let L := expected_heap N (S f) holds in
@@ -91,28 +139,9 @@ Lemma expected_call : forall E M n a p d f holds rs z fields K,
         (Automatic (S f)::Automatic f::Automatic d::K) (State L (S (S (S f))))).
 Proof.
   intros * Flag Obj.
-  assert (Left : lookup f L = Some (Cell 0
-    (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression rs z)))).
-  { unfold L,expected_heap. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
-    apply NativeCxxHeapLogic.lookup_cons_eq. }
-  eexists;split.
-  2: { expose_source. apply pass_begin. expose_source.
-    eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-    apply pass_begin. expose_source.
-    eapply pass_load;[exact Flag|reflexivity|reflexivity|expose_source].
-    destruct holds;expose_source.
-    all: eapply pass_peek with (v:=V_wide 0);
-      [unfold fetch;cbn [born memory next root NativeCxxValue.member extend at_cell];
-        rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|expose_source].
-    all: eapply pass_write with (M:=L);
-      [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|
-       unfold assign;cbn [born memory next root NativeCxxValue.member extend at_cell];
-       rewrite NativeCxxHeapLogic.lookup_cons_eq;cbn [update];rewrite Nat.eqb_refl;reflexivity|expose_source].
-    all: apply pass_order;intro digit;cbv beta;
-      bounds_arguments E digit [RLoc (expression_pointer f);RLoc (at_cell (S f))];
-      [constructor;[intro k;bounds_deref Left|constructor;[intro k;apply resting|constructor]]
-      |expose_source;eapply pass_peek;[exact Obj|reflexivity|apply resting]]. }
-  intros [] v;reflexivity.
+  destruct (expected_assignment E M n a p d f holds rs z fields K Flag Obj) as (ret & Leave & Text).
+  exists ret. split;[exact Leave|].
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Text)).
 Qed.
 
 Lemma reject_boolean : forall E a p n d M h addr f err,

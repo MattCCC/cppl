@@ -25,4 +25,5 @@ Print Assumptions NativeUnrTableWrapReturn.return_in_run
   NativeUnrTableWrapReturn.finished_limits
   NativeUnrTableWrapReturn.index_registered_for
   NativeUnrTableWrapReturn.wrapped_save_bound
+  NativeUnrTableWrapReturn.repeated_caller
   NativeUnrTableWrapReturn.wrapped_to_caller.

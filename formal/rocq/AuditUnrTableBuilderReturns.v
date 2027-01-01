@@ -141,6 +141,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.finish_comparison
   NativeUnrTableBuilderReturns.copy_delivery
   NativeUnrTableBuilderReturns.subtraction_sent
+  NativeUnrTableBuilderReturns.constrain_all_differences
   NativeUnrTableBuilderReturns.constrain_difference
   NativeUnrTableBuilderReturns.reading_step
   NativeUnrTableBuilderReturns.reading_terms
@@ -239,12 +240,14 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
   NativeUnrTableBuilderReturns.table_from_checked_inputs
+  NativeUnrTableBuilderReturns.loop_on_stack
   NativeUnrTableBuilderReturns.dispatch_with_step
   NativeUnrTableBuilderReturns.dispatch_to_caller_with
   NativeUnrTableBuilderReturns.operand_after_registration
   NativeUnrTableBuilderReturns.advance_direct
   NativeUnrTableBuilderReturns.copied_from_slot
   NativeUnrTableBuilderReturns.enter_comparison_at
+  NativeUnrTableBuilderReturns.boolean_copy_ready
   NativeUnrTableBuilderReturns.boolean_in_run
   NativeUnrTableBuilderReturns.installed_in_prefix_from
   NativeUnrTableBuilderReturns.installed_range

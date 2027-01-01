@@ -543,7 +543,7 @@ Proof.
       split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Go)|].
       split;[exact Rest|]. split;[exact Seen|]. split.
       2: { exact (current_reads _ _ _ _ _ _ _ _ _
-        (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Model StateR eq_refl eq_refl Current)
+        (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Model StateR eq_refl eq_refl eq_refl Current)
         (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Walk)). }
       assert (Kept : lookup (S d) U = Some (Cell g (enc_expression rows 0))).
       { unfold U,new_local,N,frame_at. cbn [born memory next].
@@ -863,8 +863,11 @@ Proof.
   destruct x as [D X]. cbn [snd] in Back. subst X.
   exists (pre ++ events),D,rest,out,live.
   refine (conj Whole (conj Before (conj Tail (conj EndAt (conj Kept _))))).
-  destruct Current as [Gone|[_ [Reads Empty]]];[now left|right].
+  destruct Current as [Gone|[_ (Reads & Empty & Divs & NoDiv)]];[now left|right].
   split;[exact (Written es Cut eq_refl)|]. split.
   - exact (Others (NativeCxxValue.member (at_cell a) F_values_) _ ltac:(discriminate) Reads).
-  - exact (no_saved_values _ _ _ _ _ _ _ Updated (empty_cache_model _ _ _ _ _ _ _ StateR Empty)).
+  - split;[exact (no_saved_values _ _ _ _ _ _ _ Updated (empty_cache_model _ _ _ _ _ _ _ StateR Empty))|].
+    split;[exact (Others (NativeCxxValue.member (at_cell a) F_divisions_) _ ltac:(discriminate) Divs)|].
+    exact (proj2 (empty_division_model _ _ _ _ _ _ _ Updated)
+      (proj1 (empty_division_model _ _ _ _ _ _ _ StateR) NoDiv)).
 Qed.

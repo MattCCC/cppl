@@ -482,14 +482,16 @@ Proof.
   intros. now split.
 Qed.
 
-Definition bound_failure i init es z a own n F M :=
-  registration_failure i init es z a own n F M \/
+Definition bound_report i init es z a own n F M :=
   exists tau N clock msg,
     (msg = constant_message \/ msg = overflow_text) /\
     value_released i init es z a own n F M tau N (after (NativeKernelSubtractDiagnostic.malformed msg) (S clock))
       (rejected_answer (actual i) clock (NativeKernelSubtractDiagnostic.malformed msg)).
 
-Lemma release_limit : forall i init es z a own M n F w s poly g rows term ty f key d j tail tau
+Definition bound_failure i init es z a own n F M :=
+  registration_failure i init es z a own n F M \/ bound_report i init es z a own n F M.
+
+Lemma release_limit_case : forall i init es z a own M n F w s poly g rows term ty f key d j tail tau
     c b idx clock tick x y h cell R m res dest,
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
@@ -502,7 +504,10 @@ Lemma release_limit : forall i init es z a own M n F w s poly g rows term ty f k
   ((exists err, res = Thrown err) \/ exists msg, (msg = constant_message \/ msg = overflow_text) /\
      res = Normal (factor_error (NativeKernelSubtractDiagnostic.malformed msg))) ->
   past_result i init es z tau own ret B (State U m) res ->
-  bound_failure i init es z a own n F M.
+  match res with
+  | Thrown _ => registration_failure i init es z a own n F M
+  | Normal _ => bound_report i init es z a own n F M
+  end.
 Proof.
   intros * End Frame Low Old Move Level Kind Start.
   destruct (level_raise _ _ _ Level) as [W Put].
@@ -519,9 +524,9 @@ Proof.
   assert (Moved : NativeKernelLinearMembers.moved a L W).
   { rewrite SetW. now apply NativeKernelLinearMembers.moved_step. }
   destruct Kind as [(err & ->)|(msg & Known & ->)].
-  { left. exact (failed_factor i init es z a own M n F w s poly g rows term ty f key d j tail tau
+  { exact (failed_factor i init es z a own M n F w s poly g rows term ty f key d j tail tau
       m err W dest End Frame Low Moved Full Exit). }
-  right. clear SetW. destruct Moved as [cl Eq].
+  clear SetW. destruct Moved as [cl Eq].
   unfold L,expression_cells in Eq. rewrite !NativeCxxHeapLogic.update_cons_ne in Eq by lia. subst W.
   set (err := NativeKernelSubtractDiagnostic.malformed msg) in *.
   exists tau,(update a cl M),m,msg. split;[exact Known|].
@@ -539,10 +544,33 @@ Proof.
       * apply pass_leave. apply pass_leave. apply resting.
 Qed.
 
-Definition selection_stop i init es z a own n F M w s (poly : Normalize.poly) j :=
+Lemma release_limit : forall i init es z a own M n F w s poly g rows term ty f key d j tail tau
+    c b idx clock tick x y h cell R m res dest,
+  let env := prepared_env a term ty n f key in let K := expression_stack d F in
+  let k := factor_callback env (prepared_exit n) d w j (Some tail) in
+  let L := expression_cells M d w s poly g rows 0 in
+  let U := (tick,cell)::(clock,x)::(idx,y)::(b,h)::memory (frame_at a R c true) in
+  let B := Automatic tick :: Automatic clock :: Automatic idx :: Automatic b :: division_stack c k K in
+  let ret := fun v => Leave (Leave (index_exit Return c (CReturn v))) in
+  calling (snd z) = Some dest -> value_frame a n F M -> a < d -> d < c ->
+  NativeKernelLinearMembers.moved a L R -> NativeKernelLinear.level_at R a (Nat.pred (Nat.pred fuel_bound)) ->
+  ((exists err, res = Thrown err) \/ exists msg, (msg = constant_message \/ msg = overflow_text) /\
+     res = Normal (factor_error (NativeKernelSubtractDiagnostic.malformed msg))) ->
+  past_result i init es z tau own ret B (State U m) res ->
+  bound_failure i init es z a own n F M.
+Proof.
+  intros * End Frame Low Old Move Level Kind Start.
+  pose proof (release_limit_case i init es z a own M n F w s poly g rows term ty f key d j tail tau
+    c b idx clock tick x y h cell R m res dest End Frame Low Old Move Level Kind Start) as Result.
+  destruct res;[now right|now left].
+Qed.
+
+Definition selection_stop_by (stop : Prop -> Prop) i init es z a own n F M w s (poly : Normalize.poly) j :=
   selection_required w s poly j /\
   ((exists fs cf, nth_error (fst poly) j = Some (fs,cf) /\ branch w s fs <> Direct) \/
-    bound_failure i init es z a own n F M).
+    stop (bound_report i init es z a own n F M)).
+
+Definition selection_stop := selection_stop_by (fun P => P).
 
 From CppL Require Import NativeUnrTableFactorLookup.
 
@@ -640,14 +668,17 @@ Proof.
   { eexists pre,_,post,out,live. exact (conj Cut (conj Beg (conj Rem (conj eq_refl At)))). }
   set (done := fun v => Leave (Leave (ret (CReturn v)))).
   assert (Refused : forall num answer,
-    ((exists err, answer = Thrown err) \/ exists msg, (msg = constant_message \/ msg = overflow_text) /\
+    ((exists err, answer = Thrown err /\ NativeCxxLogic.only_allocation err) \/ exists msg, (msg = constant_message \/ msg = overflow_text) /\
       answer = Normal (factor_error (NativeKernelSubtractDiagnostic.malformed msg))) ->
     past_result i init es z tau own done B (State N num) answer ->
     selection_stop i init es z a own n F M (S w) s poly j).
   { intros num answer Bad Result. split;[left;discriminate|right].
     rewrite New in Result.
-    exact (release_limit i init es z a own M n F (S w) s poly g rows term ty f key d j tail tau
-      c b idx clock tick x y h cell R num answer dest End Frame Low ltac:(lia) More Fuel Bad Result). }
+    destruct Bad as [(err & -> & Kind)|(msg & KnownMsg & ->)].
+    - exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Result).
+    - exact (release_limit_case i init es z a own M n F (S w) s poly g rows term ty f key d j tail tau
+        c b idx clock tick x y h cell R num (Normal _) dest End Frame Low ltac:(lia) More Fuel
+        (or_intror (ex_intro _ msg (conj KnownMsg eq_refl))) Result). }
 
   destruct (resume_after_bound a (at_cell idx) (at_cell b) (at_cell (S c)) (RClass 9%positive)
     ty q cv result yes no SSkip cont ret clock tick resume Resume (actual i) B N m) as [Next Fail].
@@ -656,8 +687,8 @@ Proof.
        assert (Error : NativeKernelInterface.core_error err) by (exists 6%Z,msg;split;[lia|reflexivity]).
        refine (Refused (after err (S m)) (refused_index (actual i) m err) _
          (advance_result i init es z tau own resume B N m _ done B _ _ _ dest End Past (Fail err Error))).
-       unfold refused_index. destruct (refusal (actual i) err (S m)) as [ex|].
-       - left. now exists ex.
+       unfold refused_index. destruct (refusal (actual i) err (S m)) as [ex|] eqn:Cost.
+       - left. exists ex. exact (conj eq_refl (refusal_allocation _ _ _ _ Cost)).
        - right. exists msg. now split. }
   destruct (branch (S w) s fs) eqn:DirectCase.
   2,3: left;split;[left;discriminate|left;exists fs,cf;split;[exact Pos|rewrite DirectCase;discriminate]].
@@ -683,7 +714,7 @@ Proof.
     AtP AtP (Retained eq_refl) Next) as (before & D & after0 & saved & ReadFlow & Now).
   rewrite New in ReturnedTerm,ReturnedIx,ReturnedArg,ReturnedTy,Now.
   assert (KeptVars : current_variables open_case i init es z a R origin).
-  { refine (current_layout _ _ _ _ _ _ _ _ _ Known _ _).
+  { refine (current_layout _ _ _ _ _ _ _ _ _ Known _ _ _).
     all: unfold fetch,R; change (root _) with a;
       rewrite (NativeCxxHeapLogic.lookup_update_same _ cl' _ _ GetV),GetV;reflexivity. }
   destruct Now as (Split & Beg2 & Rest & Seen & Saved).

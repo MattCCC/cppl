@@ -272,7 +272,7 @@ Proof.
     split;[exact Layout|]. split;[exact Move|]. split;[exact Level|]. split;[exact StateT|].
     split;[exact (NativeCxxLogic.below_later _ _ _ Bound Elapsed)|].
     split;[exact Ix|]. split;[exact Term|]. exists anchor. split;[|exact Next].
-    refine (current_layout _ _ _ _ _ _ _ _ _ Guard _ _).
+    refine (current_layout _ _ _ _ _ _ _ _ _ Guard _ _ _).
     all: rewrite Layout; unfold frame_at; cbn [born memory next];
       rewrite !NativeCxxLogic.fetch_there by (change (root _) with a;lia);reflexivity.
 Qed.
@@ -340,7 +340,7 @@ Proof.
     split;[exact Absent|]. split.
     2: { destruct Past as (prefix & D & post & out & live & Split & Beg & Rest & Here & [Saved Now]).
          exists prefix,D,post,out,live. exact (conj Split (conj Beg (conj Rest (conj Here (conj Saved
-           (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ State After eq_refl eq_refl Now)))))). }
+           (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ State After eq_refl eq_refl eq_refl Now)))))). }
     exists ds,limits,G,B,(ts ++ [(ix,Linear.centered w cf)]). split;[exact State|].
     split;[exact (accounted_variable _ _ _ _ _ _ _ _ _ _ _ (Steps r (le_n r)) Paid)|].
     exact (conj Room' Next).
@@ -407,7 +407,7 @@ Proof.
   exists before,D,after,out,live. refine (conj Cut2 (conj Beg2 (conj Rem2 (conj At2 (conj Saved _))))).
   refine (current_reads _ _ _ _ _ _ _ _ _ _ Flow).
   refine (current_reads _ _ _ _ _ _ _ _ _ _ (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk)).
-  refine (current_layout _ _ _ _ _ _ _ _ _ Current _ _).
+  refine (current_layout _ _ _ _ _ _ _ _ _ Current _ _ _).
   all: lazymatch goal with |- fetch _ ?slot = _ =>
     exact (NativeUnrTablePathStep.plain_sibling slot (NativeKernelLinearRanges.fuel_place a)
       _ _ _ _ eq_refl eq_refl eq_refl Put) end.
