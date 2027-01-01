@@ -127,4 +127,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.range_linked_at
   NativeUnrTableBuilderReturns.range_return_in_run
   NativeUnrTableBuilderReturns.advance_equal
-  NativeUnrTableBuilderReturns.index_failure_in_run.
+  NativeUnrTableBuilderReturns.index_failure_in_run
+  NativeUnrTableBuilderReturns.register_guarded_key.
