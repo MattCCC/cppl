@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableBuildSameSign.
-Print Assumptions NativeUnrTableBuildSameSign.sign_start
+Print Assumptions NativeUnrTableBuildSameSign.sign_start_trace
+  NativeUnrTableBuildSameSign.sign_start
   NativeUnrTableBuildSameSign.sign_second
   NativeUnrTableBuildSameSign.sign_alternatives
   NativeUnrTableBuildSameSign.received_rows

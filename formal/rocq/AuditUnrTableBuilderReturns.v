@@ -125,6 +125,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.signs_returned_in_run
   NativeUnrTableBuilderReturns.first_disjunction_in_run
   NativeUnrTableBuilderReturns.close_known_scope
+  NativeUnrTableBuilderReturns.idle_until_begin
+  NativeUnrTableBuilderReturns.idle_negation
   NativeUnrTableBuilderReturns.after_signs_in_run
   NativeUnrTableBuilderReturns.sign_response_in_run
   NativeUnrTableBuilderReturns.signed_above_in_run
@@ -149,6 +151,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.tree_written
   NativeUnrTableBuilderReturns.recursive_factor
   NativeUnrTableBuilderReturns.recursive_expression
+  NativeUnrTableBuilderReturns.idle_begin
   NativeUnrTableBuilderReturns.opened_terms
   NativeUnrTableBuilderReturns.insert_return_in_run
   NativeUnrTableBuilderReturns.resumed_insertion

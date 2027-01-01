@@ -7,5 +7,6 @@ Print Assumptions NativeUnrTableBuildKnown.known_entry
   NativeUnrTableBuildKnown.below_accepted
   NativeUnrTableBuildKnown.opposite_entries
   NativeUnrTableBuildKnown.above_rejected
+  NativeUnrTableBuildKnown.above_accepted_trace
   NativeUnrTableBuildKnown.above_accepted
   NativeUnrTableBuildKnown.known_invoked.

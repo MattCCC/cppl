@@ -82,14 +82,23 @@ Definition second_opposite a p q d r :=
         (("opposite_dividend",LObj expression_type slot) :: opposite_local "opposite_remainder" d ::
           sign_env a p q) sign_right (fun _ => done CNext)) (fun c => Leave (sign_exit c))).
 
+Lemma sign_start_trace : forall E M n a p q rs x vs y ret K,
+  fetch M p = Some (enc_expression rs x) -> fetch M q = Some (enc_expression vs y) ->
+  direct_recording E [] (Running (Invoke 451 (sign_args a p q) ret) K (State M n))
+    (Running (Invoke 461 [RLoc q] (first_opposite a p q)) (Caller ret :: K) (State M n)).
+Proof.
+  intros * Get Read. nested_call. expose_source.
+  eapply (seen_pass_peek ask_event write_event); [exact Get|reflexivity|expose_source].
+  eapply (seen_pass_peek ask_event write_event); [exact Read|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma sign_start : forall E M n a p q rs x vs y ret K,
   fetch M p = Some (enc_expression rs x) -> fetch M q = Some (enc_expression vs y) ->
   passage E [] (Running (Invoke 451 (sign_args a p q) ret) K (State M n))
     (Running (Invoke 461 [RLoc q] (first_opposite a p q)) (Caller ret :: K) (State M n)).
 Proof.
-  intros * Get Read. nested_call. expose_source.
-  eapply pass_peek; [exact Get|reflexivity|expose_source].
-  eapply pass_peek; [exact Read|reflexivity|apply resting].
+  intros * Get Read. refine (recording_cost _ [] _ _ _).
+  apply recorded_client. exact (sign_start_trace E M n a p q rs x vs y ret K Get Read).
 Qed.
 
 Lemma sign_second : forall E M a p q d K v,

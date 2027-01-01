@@ -358,6 +358,21 @@ Proof.
     [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|bounds_return].
 Qed.
 
+Lemma above_accepted_trace : forall E M n a p q z f d rs x ret K b g H cs,
+  let L := held_sub d rs x (largest_slot M n z true f) in
+  let F := Automatic d :: Automatic f :: bound_stack n ret K in
+  lookup a L = Some (Cell g (around H cs)) ->
+  direct_recording E [] (Running (above_return a p q n f d (accepted VUnit)) F (State L b))
+    (Running (Invoke 451 (sign_args a p q) sign_return) F (State L (S b))).
+Proof.
+  intros * Get. expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (seen_pass_load ask_event write_event);
+    [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply (seen_pass_leave ask_event write_event). expose_source.
+  eapply (seen_pass_peek ask_event write_event);
+    [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma above_accepted : forall E M n a p q z f d rs x ret K b g H cs,
   let L := held_sub d rs x (largest_slot M n z true f) in
   let F := Automatic d :: Automatic f :: bound_stack n ret K in
@@ -365,8 +380,8 @@ Lemma above_accepted : forall E M n a p q z f d rs x ret K b g H cs,
   passage E [] (Running (above_return a p q n f d (accepted VUnit)) F (State L b))
     (Running (Invoke 451 (sign_args a p q) sign_return) F (State L (S b))).
 Proof.
-  intros * Get. bounds_declare. apply pass_leave. expose_source.
-  eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply resting].
+  intros * Get. refine (recording_cost _ [] _ _ _).
+  apply recorded_client. exact (above_accepted_trace E M n a p q z f d rs x ret K b g H cs Get).
 Qed.
 
 Theorem known_invoked : forall i u sigma own h ret K M n a p q z s rs x vs y g H cs ds,
