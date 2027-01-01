@@ -188,4 +188,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.single_difference
   NativeUnrTableBuilderReturns.wrap_difference_in_run
   NativeUnrTableBuilderReturns.wrap_insert_with
-  NativeUnrTableBuilderReturns.pay_wrap_with.
+  NativeUnrTableBuilderReturns.pay_wrap_with
+  NativeUnrTableBuilderReturns.constant_rejected
+  NativeUnrTableBuilderReturns.charge_difference
+  NativeUnrTableBuilderReturns.wrap_coefficient.
