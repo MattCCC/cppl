@@ -157,6 +157,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.operand_during
   NativeUnrCheckDelivery.next_after_polynomial
   NativeUnrCheckDelivery.miss_before_load
+  NativeUnrCheckDelivery.insert_payment
+  NativeUnrCheckDelivery.scan_payment
+  NativeUnrCheckDelivery.finish_scan
   NativeUnrCheckDelivery.probe_before_load
   NativeUnrCheckDelivery.read_after_first
   NativeUnrCheckDelivery.activity_before

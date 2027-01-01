@@ -3579,12 +3579,152 @@ Proof.
   - exfalso. exact (Quiet events mid tail rho owner out K err (State M d) Part Head Tail On View Good).
 Qed.
 
-Definition probe_result i first x post z owner :=
-  (exists front prior tail tau h tick k K,
-    let start := at_host i tau owner h (Invoke 133
-      [RLoc (NativeUnrTableSubtractText.terms_member (at_cell tick))] k) K in
+From CppL Require Import NativeUnrTableBuildTruthLiteral NativeUnrTableBuildConstrain
+  NativeUnrTableBuildEither NativeUnrTableBuildBoundsReturn NativeUnrTableScaleText NativeUnrTableFinishText.
+From CppL Require NativeUnrTableConstraintReturn.
+
+Lemma insert_payment : forall E M n a q y g H cs rows z d ret K,
+  let N := factor_memory n y M in let v := constraint_value rows z in
+  a < n -> a < d -> lookup a M = Some (Cell g (around H cs)) ->
+  local_payment E
+    (ends (constrain_resume a q n ret) (Automatic n :: K) (State N d) (constraint_reply true v))
+    [(S d,0,insert_constraint cs)].
+Proof.
+  intros * Early Before Old.
+  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Get.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_system_ _ _ Get eq_refl) as System.
+  pose proof (NativeCxxLogic.fetch_member _ _ F_constraints _ _ System eq_refl) as Vector.
+  unfold N,factor_memory. cbn [ends constraint_reply]. right. do 4 eexists. split.
+  - expose_source. apply pass_begin. expose_source.
+    eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+    eapply pass_peek.
+    + cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia).
+      exact System.
+    + reflexivity.
+    + expose_source.
+      do 2 (eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+      eapply pass_part;[exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
+      assert (Mark : NativeUnrMarks.table_here NativeUnrRun.kernel_marks division_scope
+        (EMember (EId "system_" []) "constraints") = false) by (vm_compute;reflexivity).
+      rewrite Mark. expose_source. apply resting.
+  - do 4 eexists. exists (VVec (RClass C_LinearConstraint) cs). do 2 eexists.
+    split;[reflexivity|]. split.
+    + cbn [born memory next]. rewrite !NativeCxxLogic.fetch_there by (cbn [member root at_cell];lia).
+      exact Vector.
+    + split;[reflexivity|]. split;[reflexivity|]. split.
+      * lazymatch goal with |- ?lhs = ?rhs => let hd := eval hnf in lhs in change (hd = rhs) end;reflexivity.
+      * reflexivity.
+Qed.
+
+Lemma scan_payment : forall E M n a k K tag H old cs,
+  let N := factor_memory (S n) 1 (impossible_heap M n) in
+  let d := S (S (S n)) in let f := S (S (S (S (S d)))) in
+  let L := building d 1 N 0 [] 0 in
+  let F := scale_stack d (impossible_result a n) (impossible_frames n k K) in
+  a < n -> lookup a M = Some (Cell tag (around (with_disjunctions H old) cs)) ->
+  NativeCxxLogic.below (S (S d)) L ->
+  local_payment E (Running (finish_ret d (at_cell n) CNext) F (State L (S (S d))))
+    [(S f,0,insert_constraint cs)].
+Proof.
+  intros * Early Get Low.
+  assert (Read : fetch L (NativeUnrTableSubtractText.constant_field (at_cell n)) = Some (V_wide 0)).
+  { unfold L,building,N,factor_memory.
+    do 3 rewrite NativeCxxLogic.fetch_there by (unfold d;cbn;lia).
+    assert (Obj : fetch (impossible_heap M n) (at_cell n) = Some (enc_expression [] 0))
+      by exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+    exact (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide 0) Obj eq_refl). }
+  pose proof (end_finish E N (S (S d)) d (at_cell n) 0 [] 0 1 (impossible_result a n)
+    (impossible_frames n k K) Low Read ltac:(unfold fits_wide;lia) ltac:(unfold fits_wide;lia)) as Finish.
+  assert (Saved : lookup a (impossible_heap M n) = Some (Cell tag (around (with_disjunctions H old) cs))).
+  { unfold impossible_heap. rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Get. }
+  destruct (insert_payment E (impossible_heap M n) (S n) a (at_cell n) 1 tag (with_disjunctions H old)
+    cs [] 1 f (fun u => Leave (Return u)) (NativeUnrTableSubtractText.result_stack n k K)
+    ltac:(lia) ltac:(unfold f,d;lia) Saved) as [Bad|(q & g & J & s & Text & Fee)];[discriminate|].
+  right. exists q,g,J,s. split;[exact (passage_join E [] _ _ [] _ Finish Text)|exact Fee].
+Qed.
+
+Definition scan_paid i x es z sigma owner a n ret J M cl env places tag H old cs :=
+  let d := S (S (S n)) in let f := S (S (S (S (S d)))) in
+  let update_to := Cell (S tag) (around (with_disjunctions H old) (cs ++ [constraint_value [] 1])) in
+  let N := update a update_to ((a,cl)::M) in let c := S (S (S f)) in
+  let next := request_done a env places (fun u => Leave (ret u)) in
+  serve (actual i) (S f) 0 (insert_constraint cs) = None /\
+  exists events y tail out,
+    let target := at_host i sigma owner out next (Automatic a::J) in
+    es = events ++ tail /\ runs x events y /\ runs y tail z /\ at_client y target /\
+    client_at i target (sigma,Running next (Automatic a::J) (State N c)) /\
+    no_unwind_at i y tail z.
+
+Lemma finish_scan : forall i tau own h q read J0 raw l x fees next y es z sigma owner saved
+    a n k K L ret J M cl env places bound tag H old cs,
+  let current := at_host i tau own h (Load q read) J0 in
+  let N := factor_memory (S n) 1 (impossible_heap L n) in
+  let d := S (S (S n)) in let f := S (S (S (S (S d)))) in
+  let B0 := building d 1 N 0 [] 0 in
+  let F := scale_stack d (impossible_result a n) (impossible_frames n k K) in
+  let cmd := finish_ret d (at_cell n) CNext in let first := at_host i sigma owner saved cmd F in
+  let start := Running cmd F (State B0 (S (S d))) in
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  a < n -> lookup a L = Some (Cell tag (around (with_disjunctions H old) cs)) ->
+  Boundary.constraint_resume (actual i) a k K L ret (Automatic a::J) ((a,cl)::M) env places ->
+  Boundary.remaining_facts a M bound env places ->
+  runs y es z -> at_client y first -> client_at i first (sigma,start) -> no_unwind_at i y es z ->
+  scan_paid i y es z sigma owner a n ret J M cl env places tag H old cs.
+Proof.
+  intros i tau own h q read J0 raw l x fees next y es z sigma owner saved
+    a n k K L ret J M cl env places bound tag H old cs current N d f B0 F cmd first start
+    Get Hit Ask End Early Obj (_ & Back & Forward)
+    (_ & pc & pl & ps & goal & facts & _ & _ & _ & Env & _) Run Begin Site Safe.
+  pose proof (running_below _ _ _ _ _ _ _ _ Site) as Low.
+  pose proof (NativeUnrTableConstraintReturn.finish_impossible (actual i) L n a k K tag H old cs
+    Early Obj Low) as Text.
+  pose proof (scan_payment (actual i) L n a k K tag H old cs Early Obj Low) as Cost.
+  unfold constraint_heap,pushed_constraint in Text. fold d in Text. fold f in Text.
+  destruct (serve (actual i) (S f) 0 (insert_constraint cs)) as [err|] eqn:Decision.
+  - pose proof (passage_join _ _ _ _ _ _ Text (Back (S (S f)) err)) as Exit.
+    rewrite app_nil_r in Exit.
+    destruct (through_payment i tau own h q read J0 raw l x fees next z y es sigma owner saved
+      start (Unwound err (Automatic a::J) (State ((a,cl)::M) (S (S f)))) _
+      Get Hit Ask End Run Begin Site I ltac:(intros;exact I) Exit Cost)
+      as (events & mid & tail & out & Cut & Prefix & Rest & Here & Walk & View).
+    exfalso. exact (Safe events mid tail sigma owner out (Automatic a::J) err _ Cut Prefix Rest Here View
+      (serve_kind _ _ _ _ _ Decision)).
+  - set (cell := Cell (S tag) (around (with_disjunctions H old) (cs ++ [constraint_value [] 1]))).
+    pose proof (passage_join _ _ _ _ _ _ Text (Forward (S (S f)) cell _ eq_refl)) as Exit.
+    rewrite app_nil_r in Exit.
+    set (cont := request_done a env places (fun u => Leave (ret u))).
+    assert (Open : forall out, after_charge (at_host i sigma owner out cont (Automatic a::J))).
+    { intros out. unfold cont,request_done. rewrite Env. destruct places as [|p [|p' rest']];exact I. }
+    destruct (through_payment i tau own h q read J0 raw l x fees next z y es sigma owner saved
+      start (Running cont (Automatic a::J) (State (update a cell ((a,cl)::M)) (S (S (S f))))) _
+      Get Hit Ask End Run Begin Site I Open Exit Cost)
+      as (events & mid & tail & out & Cut & Prefix & Rest & Here & Walk & View).
+    split;[exact Decision|]. exists events,mid,tail,out.
+    exact (conj Cut (conj Prefix (conj Rest (conj Here (conj View
+      (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix)))))).
+Qed.
+
+Definition scan_result i first x post z owner :=
+  exists front prior tail tau h n cont a k K L ret J M cl env places bound tag H old cs,
+    let d := S (S (S n)) in let p := NativeUnrTableSubtractText.terms_member (at_cell n) in
+    let N := building d 1 (factor_memory (S n) 1 (impossible_heap L n)) 0 [] 0 in
+    let F := scale_stack d (impossible_result a n) (impossible_frames n k K) in
+    let start := at_host i tau owner h (Invoke 133 [RLoc p] cont) F in
+    let cmd := finish_ret d (at_cell n) CNext in
     post = front ++ tail /\ runs x front prior /\ runs prior tail z /\
-    host_walk first front start /\ calling (snd prior) = Some start) \/
+    host_walk first front start /\ calling (snd prior) = Some start /\
+    a < n /\ lookup a L = Some (Cell tag (around (with_disjunctions H old) cs)) /\
+    Boundary.constraint_resume (actual i) a k K L ret (Automatic a::J) ((a,cl)::M) env places /\
+    Boundary.remaining_facts a M bound env places /\
+    exists prefix y suffix out,
+      let after := at_host i tau owner out cmd F in
+      post = prefix ++ suffix /\ runs x prefix y /\ runs y suffix z /\ at_client y after /\
+      client_at i after (tau,Running cmd F (State N (S (S d)))) /\
+      scan_paid i y suffix z tau owner a n ret J M cl env places tag H old cs.
+
+Definition probe_result i first x post z owner :=
+  scan_result i first x post z owner \/
   exists prefix entry suffix picks storage a term ty n f key tick K M v w sign ds limits G ret J N cl,
     let c := S (S tick) in let cmd := value_miss a term ty n f key in
     let here := at_host i picks owner storage cmd K in
@@ -3614,12 +3754,55 @@ Proof.
       Link & Found & Text & Save & Back & ToEnd & Passive & Query & T & g &
       slot & tag & u & steps & after & old & out & suffix & Slice & Sent & Left & Map & Addr &
       Stored & Was & Deliver & Same & Idle & Done & Seen & _).
-  destruct Frame as [(a & key & find & w & sign & value & ret & L & N & cl & -> & -> &
+  destruct Frame as [bound [(a & key & find & w & sign & value & ret & L & N & cl & -> & -> &
     Valid & Key & term & ty & n & f & ds & limits & G & Cont & Model & Norm & Ty & Away & Return & Frame)|
-    (a & tick & leave & frames & N & ret & L & H & cl & ds & limits & G & env & places & cont & -> & _)].
-  2: { left. exists front,prior,(fs ++ gap ++ ev::rest),rho,held,tick,cont,K.
-       exact (conj Part (conj Head (conj (routed_join _ _ _ _ _ Body (routed_join _ _ _ _ _ Gap Tail))
-         (conj Walk Call)))). }
+    (a & tick & leave & frames & N & ret & L & H & cl & ds & limits & G & env & places & cont &
+      -> & D & Stack & Cells & Early & Built & Base & Return & Remaining & Continue)]].
+  2: { left. subst d K M.
+       set (p0 := NativeUnrTableSubtractText.terms_member (at_cell tick)).
+       set (start := S (S (S tick))).
+       set (N0 := building start 1 (factor_memory (S tick) 1 (impossible_heap N tick)) 0 [] 0).
+       set (F0 := scale_stack start (impossible_result a tick) (impossible_frames tick leave frames)).
+       assert (Empty : fetch N0 p0 = Some (map_value T_terms [])).
+       { destruct (proj1 Probe) as [(a0 & k0 & k & Eq & Empty)|(a0 & k & Eq & Empty)];[discriminate Eq|].
+         injection Eq as <- _. exact Empty. }
+       destruct (empty_probe _ _ _ _ _ _ _ _ Link eq_refl eq_refl Empty)
+         as (q0 & gtag & g0 & Addr0 & Stored0 & Map0).
+       destruct (query_empty_back i _ rho owner held F0 p0 T_terms 133 cont N0 (S (S start))
+         g0 q0 gtag t fs returned back (or_intror (or_introl eq_refl)) View Addr0 Stored0 Found Text Map0)
+         as (out0 & -> & Seen0).
+       destruct (Continue g0) as (done0 & Next & Finish).
+       assert (Walk0 : host_walk (at_host i rho owner out0 (cont (RVal (VIter (stamped g0 p0) 0))) F0)
+         [] (at_host i rho owner out0 (Invoke 134 [RLoc p0] done0) F0)).
+       { unfold p0. rewrite Next. constructor. }
+       pose proof (first_call_unique _ _ _ Walk0 eq_refl _ _ ToEnd eq_refl) as Equal.
+       injection Equal as <- <- <- <- <-.
+       pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Seen0) as Image.
+       rewrite Image in Map,Seen.
+       assert (Version : g0 = g).
+       { destruct (map_current _ _ _ _ _ Map0) as (c & CellAt & _ & Age).
+         destruct (map_current _ _ _ _ _ Map) as (c' & CellAt' & _ & Age').
+         change (lookup (root p0) N0 = Some c) in CellAt.
+         change (lookup (root p0) N0 = Some c') in CellAt'.
+         rewrite CellAt in CellAt'. injection CellAt' as <-. congruence. }
+       subst g. unfold p0 in Done,Seen. rewrite Finish in Done,Seen.
+       destruct (ready_bounds _ _ _ _ _ _ _ Built) as (gen & model & disjs & cs & Obj).
+       exists front,prior,(fs ++ gap ++ ev::rest),rho,held,tick,cont,a,leave,frames,N,ret,L,H,cl,env,places,bound,
+         gen,model,disjs,cs.
+       refine (conj Part (conj Head (conj (routed_join _ _ _ _ _ Body (routed_join _ _ _ _ _ Gap Tail))
+         (conj Walk (conj Call (conj Early (conj Obj (conj Return (conj Remaining _))))))))).
+       set (pre := front ++ fs ++ gap ++ steps).
+       assert (Split : post = pre ++ suffix) by
+         (unfold pre;rewrite Part,Slice;now repeat rewrite <- app_assoc).
+       assert (Run : runs entry pre after) by exact
+         (routed_join _ _ _ _ _ Head (routed_join _ _ _ _ _ Body (routed_join _ _ _ _ _ Gap Sent))).
+       exists pre,after,suffix,out.
+       assert (Here : at_client after (at_host i rho owner out (finish_ret start (at_cell tick) CNext) F0))
+         by (exists old;rewrite Done;reflexivity).
+       refine (conj Split (conj Run (conj Left (conj Here (conj Seen _))))).
+       exact (finish_scan i tau own h q read J raw l x fees next after suffix z rho owner out a tick
+         leave frames N ret L H cl env places bound gen model disjs cs Get Hit Ask End Early Obj Return Remaining Left Here
+         Seen (unwind_suffix _ _ _ _ _ _ _ Safe Split Run)). }
   right.
   assert (Empty : fetch M (cache_field a) = Some (map_value T_values [])).
   { destruct (proj1 Probe) as [(a0 & k0 & k & Eq & Empty)|(a0 & k & Eq & _)];[|discriminate Eq].
@@ -3658,6 +3841,7 @@ Proof.
     Ow Fit Get Hit Ask End Suffix Here At Model Norm (proj2 Valid) Ty (proj1 Valid)
     (unwind_suffix _ _ _ _ _ _ _ Safe Split Run)).
 Qed.
+
 Definition activity_with (keep : B.point -> point -> list event -> (nat -> bool) -> Prop -> Prop)
     i init es z :=
   exists prefix x post sigma held mem j args k K,

@@ -977,11 +977,7 @@ Definition started_value i init es z owner a term ty n f key K M d w sign v :=
     (fst poly = [] -> NativeUnrTableOwnership.detached (fst r) = NativeKernelOrderedTable.Leaf).
 
 Definition received_value i init es z first x post owner :=
-  (exists front prior tail tau h tick k K,
-    let start := at_host i tau owner h (Invoke 133
-      [RLoc (NativeUnrTableSubtractText.terms_member (at_cell tick))] k) K in
-    post = front ++ tail /\ runs x front prior /\ runs prior tail z /\
-    before_table first front start /\ Route.calling (snd prior) = Some start) \/
+  NativeUnrCheckDelivery.scan_result i first x post z owner \/
   exists a term ty n f key K M d w sign v ds limits G ret J N cl,
     a < S key /\ S key < d /\ NativeKernelLinearValues.key_fits (w,sign,v) /\
     NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) Linear.empty /\
