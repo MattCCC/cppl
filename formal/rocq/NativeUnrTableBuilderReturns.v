@@ -11188,7 +11188,74 @@ Proof.
     exact (proj1 (NativeKernelLinearRanges.builder_fuel_set _ _ _ _ _ _ _ _ _ Built Bound Up)).
 Qed.
 
-Definition resumed_coefficient i init es z a own k K ty w s parts ds limits G r base V origin c :=
+Definition conversion_save i init es z a state own U n key d F w s poly origin amount x :=
+  let seq := [(0,amount)] in
+  (NativeUnrTableLastCache.cache_write i init es z state a /\
+    terms_only i init origin es /\
+    exists c, state = State (expression_cells U d w s poly 1 seq x) c) \/
+  exists start, terms_only i init origin start /\
+    read_exit_from start i init es z a own n F U seq x d key /\
+    caller_read_at (Nat.pred fuel_bound) i init es z a own n F U seq x
+      (fun _ _ R pre _ _ => saved_model a U d key seq x (Nat.pred fuel_bound) fuel_bound R /\
+        through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre).
+
+Lemma conversion_save_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a ->
+  forall tau own U term ty n f key d F w s poly route origin clock amount,
+  a < d -> fetch U ty = Some (type_value w s) -> NativeUnrTableVariableState.save_input a d key U w s ->
+  value_frame a n F U ->
+  serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None ->
+  coefficient_exit_with (terms_only i init origin) i init es z tau own U n a term ty f key d F
+    w s poly route clock amount ->
+  (route = None \/ (route = Some [] /\ w = 0)) ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  conversion_save i init es z a (src held mem) own U n key d F w s poly origin amount
+    (factor_constant poly w route).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Ty Input Frame Paid Exit Direct.
+  unfold coefficient_exit_with in Exit. rewrite Paid in Exit.
+  destruct Exit as (pre & data & suffix & out & h & Cut & Beg & Rest & Writes & At & Source).
+  set (x := factor_constant poly w route) in *.
+  set (seq := [(0,amount)]) in *.
+  assert (Save : factor_next a ty term n f key d w route =
+    NativeUnrTableSave.save_call a key (S d)
+      (NativeUnrTableSave.save_resume (expression_names (prepared_env a term ty n f key) d)
+        (fun u => Leave (prepared_exit n u)))).
+  { destruct Direct as [->|[-> ->]];reflexivity. }
+  rewrite Save in Beg,Rest,At.
+  destruct (save_stored_in_run_with i init es z a Ready Ow Fit Earlier Prior own U term ty n f key d F w s
+    poly 1 seq x pre data suffix out tau h (S clock) rho held mem op J End Path Low Ty Input Cut Beg Rest At
+    (conj (proj1 Source) (NativeUnrTableRowAccess.expression_table NativeUnrTableCacheTag.launched_cache _ _ _ Ready Ow Fit Earlier Prior
+      _ _ _ _ _ Source))
+    (NativeUnrTableLastCache.cache_write i init es z (src held mem) a /\ terms_only i init origin es)
+    (fun Eq Changed _ => conj Changed (eq_rect _ (terms_only i init origin) Writes _ Eq))
+    (terms_only i init origin) Writes) as [Done|[([Loss Changed] & StateAt)|(start & Keep & Read & Level & _)]].
+  - now left.
+  - right. left. exact (conj Loss (conj Changed StateAt)).
+  - right. right. exists start. split;[exact Keep|]. split;[exact Read|].
+    refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _ (Nat.le_refl _)
+      End Frame Level Read _).
+    intros f' w' s' t' k K L R Stack Cells Move Saved later picks c Here Put Recorded.
+    exact (conj Saved (conj Put Recorded)).
+Qed.
+
+Definition coefficient_delivery :=
+  nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap ->
+    Normalize.poly -> option (list place) -> Z -> Prop.
+
+Definition conversion_delivery (keep : slot_history) cs i init es z a state own w s origin : coefficient_delivery :=
+  fun count F addr key d U poly route amount =>
+    NativeUnrTableVariableState.save_input a d key U w s /\
+    NativeUnrTableVariableState.registered_factor a U /\
+    read_slot a w s key poly count F addr U /\ keep count F U /\
+    NativeUnrTableVariableState.gathered_at cs a U w s poly 1 [(0,Linear.centered w (NativeUnrTableFactorSave.first_coefficient poly))] /\
+    ((route = None \/ (route = Some [] /\ w = 0)) ->
+     conversion_save i init es z a state own U count key d F w s poly origin amount (factor_constant poly w route)).
+
+Definition resumed_coefficient_with (delivery : coefficient_delivery) i init es z a own k K ty w s parts ds limits G r base V origin c :=
   exists term n addr key d M cf ms v F U,
     let poly := ((parts,cf)::ms,v) in let route := first_route poly d in
     let amount := operand_amount route w cf in
@@ -11201,23 +11268,87 @@ Definition resumed_coefficient i init es z a own k K ty w s parts ds limits G r 
      exists tau clock, S d < c /\ fits_wide amount /\
        serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None /\
        coefficient_exit_with (terms_only i init origin) i init es z tau own U n a term ty addr key d F
-         w s poly route clock amount).
+         w s poly route clock amount /\
+       delivery n F addr key d U poly route amount).
 
-Lemma resume_coefficient : forall i init es z,
+Definition resumed_coefficient := resumed_coefficient_with (fun _ _ _ _ _ _ _ _ _ => True).
+
+Lemma resume_coefficient_for : forall (delivery : coefficient_delivery) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
   forall a picks own k K r base ty w s parts ds limits G n V origin c,
   factor_declaration i init es K ->
   resumed_index i init es z a picks own k K r base ty w s parts ds limits G n V origin c ->
+  ((forall n' F addr key d U poly route amount, delivery n' F addr key d U poly route amount) \/
+    (exists keep cs, framed_site_for keep cs i init es a n k K ty w s parts /\
+      declaration_path i init es z (src held mem) a /\
+      delivery = conversion_delivery keep cs i init es z a (src held mem) own w s origin)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  resumed_coefficient i init es z a own k K ty w s parts ds limits G r base V origin c.
+  resumed_coefficient_with delivery i init es z a own k K ty w s parts ds limits G r base V origin c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Opened
-    (R & N & pre & _ & _ & _ & (_ & Reads & Built) & Past &
+  intros delivery. intros * Ready Ow Fit Earlier Prior. intros * End. intros * Opened
+    (R & N & pre & _ & _ & _ & (Live & Reads & Built) & Past &
      (term & count & addr & key & d & M & cf & ms & v & F & U &
-      Layout & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
+      Layout & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _) Source.
   destruct Answer as [[_ Operand]|(failure & Bad & _)];[|discriminate].
+  assert (Charge : exists term count addr key d M cf ms v F U,
+    let poly := ((parts,cf)::ms,v) in let route := first_route poly d in
+    base = expression_cells M d w s poly 0 [] 0 /\
+    K = expression_stack d F /\ k = factor_callback (prepared_env a term ty count addr key) (prepared_exit count) d w 0 route /\
+    a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
+    Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
+    N = expression_cells U d w s poly 0 [] 0 /\ NativeKernelLinearMembers.moved a M U /\
+    factor_operand pre i init es z own U count a term ty addr key d F w s poly c cf route /\
+    (forall tau clock amount,
+      serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None ->
+      coefficient_exit_with (terms_only i init origin) i init es z tau own U count a term ty addr key d F
+        w s poly route clock amount ->
+      row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+      delivery count F addr key d U poly route amount)).
+  { destruct Source as [Any|(keep & cs & Site & Path & ->)].
+    - exists term,count,addr,key,d,M,cf,ms,v,F,U. do 11 (split;[assumption|]).
+      intros. right. apply Any.
+    - destruct (NativeUnrTableVariableState.gathered_state cs _ _ _ Ready Ow Fit Earlier
+        a n k K ty w s parts N c
+        (fun j poly count F addr U => read_slot a w s j poly count F addr U /\ keep count F U) Site Live)
+        as (t & n1 & f1 & j & d1 & P1 & cf1 & ms1 & v1 & F1 & U1 &
+          Stack & Next & Low1 & Away & Ty & Valid & Poly & Eq & Move & Saved & Reg & (Read & Parent) & Acc).
+      assert (Same : U = U1) by exact (f_equal (@skipn (nat * cell) 2) (eq_trans (eq_sym Store) Eq)).
+      assert (TypeAt : fetch U1 ty = Some (type_value w s)).
+      { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Ty. }
+      exists t,n1,f1,j,d1,M,cf1,ms1,v1,F1,U1.
+      split;[rewrite Layout;exact (f_equal (fun heap => firstn 2 heap ++ M) (eq_trans (eq_sym Store) Eq))|].
+      split;[exact Stack|]. split;[exact Next|]. split;[exact Low1|]. split;[exact Apart|].
+      split;[exact Typed|]. split;[exact Valid|]. split;[exact Poly|]. split;[exact Eq|].
+      split;[now rewrite <- Same|]. split.
+      + rewrite Stack,Next,Eq in Past.
+        destruct (every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Poly)))
+          (eq_refl : nth_error ((parts,cf1)::ms1) 0 = Some (parts,cf1))) as (_ & _ & Wide).
+        exact (factor_operand_in_run pre i init es z picks own U1 n1 a t ty f1 j d1 F1 w s ((parts,cf1)::ms1,v1)
+          c cf1 parts _ _ Ow Fit End (proj1 (proj2 Saved)) TypeAt Valid eq_refl
+          (NativeKernelLinearSteps.residue_wide w s cf1 Valid (proj1 Wide)) Past).
+      + intros tau clock amount Paid Exit.
+        enough (Result : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+            ((first_route ((parts,cf1)::ms1,v1) d1 = None \/
+              (first_route ((parts,cf1)::ms1,v1) d1 = Some [] /\ w = 0)) ->
+             conversion_save i init es z a (src held mem) own U1 n1 j d1 F1 w s ((parts,cf1)::ms1,v1) origin amount
+              (factor_constant ((parts,cf1)::ms1,v1) w (first_route ((parts,cf1)::ms1,v1) d1)))).
+        { destruct Result as [Done|Done];[now left|right].
+          exact (conj Saved (conj Reg (conj Read (conj Parent (conj Acc Done))))). }
+        pose proof (conversion_save_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+          tau own U1 t ty n1 f1 j d1 F1 w s ((parts,cf1)::ms1,v1) _ origin clock amount Low1 TypeAt Saved
+          (proj2 (proj1 Read)) Paid Exit) as Do.
+        destruct (first_route ((parts,cf1)::ms1,v1) d1) as [[|p rest]|].
+        * destruct w.
+          -- destruct (Do (or_intror (conj eq_refl eq_refl)));[now left|right;intros _;assumption].
+          -- right. intros [Bad|[_ Bad]];discriminate.
+        * right. intros [Bad|[Bad _]];discriminate.
+        * destruct (Do (or_introl eq_refl));[now left|right;intros _;assumption]. }
+  clear Layout Frame Call Low Apart Typed Width Good Store Moved Operand.
+  clear term count addr key d M cf ms v F U.
+  destruct Charge as (term & count & addr & key & d & M & cf & ms & v & F & U &
+    Layout & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Operand & Deliver).
   set (poly := ((parts,cf)::ms,v)) in *.
   rewrite Store in Built,Past. unfold expression_cells in Built.
   do 2 (apply NativeKernelLinearConstraints.builder_at_pop in Built;[|lia]).
@@ -11229,24 +11360,50 @@ Proof.
     own U count a term ty addr key d F w s poly c cf (first_route poly d) rho held mem op J
     End Opened Fresh pre (fun later Steps =>
       through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Reads) Steps) Operand)
-    as [Done|Later];[now left|right].
-  exists term,count,addr,key,d,M,cf,ms,v,F,U.
-  split;[exact Layout|]. split;[exact Frame|]. split;[exact Call|]. split;[exact Low|].
-  split;[exact Apart|]. split;[exact Typed|]. split;[exact Width|]. split;[exact Good|].
-  split;[exact Moved|]. split;[exact Built|].
+    as [Done|Later];[now left|].
+  assert (Finish : ((prior_tree i init es d /\ previous_write i init es) \/
+     exists tau clock, S d < c /\ fits_wide (operand_amount (first_route poly d) w cf) /\
+       serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None /\
+       coefficient_exit_with (terms_only i init origin) i init es z tau own U count a term ty addr key d F
+         w s poly (first_route poly d) clock (operand_amount (first_route poly d) w cf) /\
+       delivery count F addr key d U poly (first_route poly d) (operand_amount (first_route poly d) w cf)) ->
+    resumed_coefficient_with delivery i init es z a own k K ty w s parts ds limits G r base V origin c).
+  { intros Finish. exists term,count,addr,key,d,M,cf,ms,v,F,U.
+    split;[exact Layout|]. split;[exact Frame|]. split;[exact Call|]. split;[exact Low|].
+    split;[exact Apart|]. split;[exact Typed|]. split;[exact Width|]. split;[exact Good|].
+    exact (conj Moved (conj Built Finish)). }
   destruct Later as [(tau & j & err & Kind & Failed)|[Previous|(tau & clock & prefix & last & suffix &
     out & saved & _ & _ & _ & _ & _ & Wide & _ & _ & Continue)]].
   - exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Failed).
-  - now left.
-  - right. exists tau,clock. split;[exact Fresh|]. split;[exact Wide|].
-    specialize (Continue (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
-    split;[|exact Continue]. unfold coefficient_exit_with in Continue.
-    destruct (serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))]) as [err|] eqn:Cost;[|reflexivity].
-    exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
-      (serve_kind _ _ _ _ _ Cost) Continue).
+  - right. apply Finish. now left.
+  - specialize (Continue (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
+    assert (Paid : serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None).
+    { unfold coefficient_exit_with in Continue.
+      destruct (serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))]) as [err|] eqn:Cost;[|reflexivity].
+      exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+        (serve_kind _ _ _ _ _ Cost) Continue). }
+    destruct (Deliver _ _ _ Paid Continue) as [Done|Back];[now left|right].
+    apply Finish. right. exists tau,clock.
+    exact (conj Fresh (conj Wide (conj Paid (conj Continue Back)))).
 Qed.
 
-Definition conversion_paid_for (failure : Prop) i init es z a own k K ty w s parts ds limits G r base n
+Lemma resume_coefficient : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall a picks own k K r base ty w s parts ds limits G n V origin c,
+  factor_declaration i init es K ->
+  resumed_index i init es z a picks own k K r base ty w s parts ds limits G n V origin c ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  resumed_coefficient i init es z a own k K ty w s parts ds limits G r base V origin c.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Opened Resumed.
+  exact (resume_coefficient_for (fun _ _ _ _ _ _ _ _ _ => True) i init es z Ready Ow Fit Earlier Prior
+    rho held mem op J End a picks own k K r base ty w s parts ds limits G n V origin c
+    Opened Resumed (or_introl (fun _ _ _ _ _ _ _ _ _ => I))).
+Qed.
+
+Definition conversion_paid_with (delivery : list event -> coefficient_delivery) (failure : Prop) i init es z a own k K ty w s parts ds limits G r base n
     M ret frames choices U expr :=
   equality_returned i init es z choices own a M ret frames ds limits G r U 0 expr /\
   (failure \/
@@ -11256,16 +11413,18 @@ Definition conversion_paid_for (failure : Prop) i init es z a own k K ty w s par
       let V := Linear.equal U (Linear.evar 0) expr in
       NativeKernelLinear.builder_at Q a ds limits G (S r) V /\
       resumed_index i init es z a choices own k K (S r) base ty w s parts ds limits G n V pre (S c) /\
-      resumed_coefficient i init es z a own k K ty w s parts ds limits G (S r) base V pre (S c)).
+      resumed_coefficient_with (delivery pre) i init es z a own k K ty w s parts ds limits G (S r) base V pre (S c)).
+
+Definition conversion_paid_for := conversion_paid_with (fun _ _ _ _ _ _ _ _ _ _ => True).
 
 Definition conversion_paid i init es z a own k K ty w s parts :=
   conversion_paid_for (rejected_factor i init es z a own k K ty w s parts) i init es z a own k K ty w s parts.
 
-Definition applied_with (failure : Prop) i init es z own a k K ty base n p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
+Definition applied_for (delivery : list event -> coefficient_delivery) (failure : Prop) i init es z own a k K ty base n p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
   match branch w s parts with
   | Direct => False
   | Convert u => fits_index 0 /\ fits_index (List.length (Linear.svars St)) /\ conversion_read_with (fun P => P)
-      (conversion_paid_for failure i init es z a own k K ty w s parts ds limits G r base n H (resume false) F)
+      (conversion_paid_with delivery failure i init es z a own k K ty w s parts ds limits G r base n H (resume false) F)
       i init es z own a 0 p (resume false) F H
       (S (conversion_clock d)) w s u ds limits G r St
   | Divide op u v => match r with
@@ -11293,6 +11452,8 @@ Definition applied_with (failure : Prop) i init es z own a k K ty base n p (resu
            end
     end
   end.
+
+Definition applied_with := applied_for (fun _ _ _ _ _ _ _ _ _ _ => True).
 
 Definition applied_definition i init es z own a k K ty base n p resume F H d w s parts :=
   applied_with (rejected_factor i init es z a own k K ty w s parts) i init es z own a k K ty base n p resume F H d w s parts.
@@ -11583,7 +11744,8 @@ Definition selection_for (keep : slot_history) (resume : direct_continuation) (s
     Nat.pred fuel_bound = S (S r) /\ a < n /\ NativeKernelLinearMembers.moved a base R /\
     NativeKernelLinear.level_at R a (S r) /\ fetch M (at_cell idx) = Some (V_index 0) /\
     lookup b M = Some cl /\ root p <> a /\ NativeKernelLinear.builder_at H a ds limits G (S r) St /\
-    applied_with failure i init es z own a k K ty base n p resume F H d w s parts ds limits G r St.
+    applied_for (conversion_delivery keep prefix_rows i init es z a state own w s)
+      failure i init es z own a k K ty base n p resume F H d w s parts ds limits G r St.
 
 Definition selection_with (failure : Prop) cs i init es z state a :=
   selection_for (fun _ _ _ => True) (direct_saved cs i init es z a) (fun P => P) (saved_factor_caller i init es z a) failure cs i init es z state a.
@@ -11816,7 +11978,7 @@ Proof.
     + destruct (Advance _ _ _ _ _ _ _ _ _ Variables (Saved (or_introl eq_refl)))
         as [Done|Next];[now left|right;now right].
   - destruct budget as [|r];[discriminate|].
-    apply site_frame in Site.
+    pose proof Site as ParentSite. apply site_frame in Site.
     assert (EqFuel : fuel = S r) by congruence. subst fuel.
     destruct (selection_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Frame Layout Debit Moved)
       as (original & Caller & Kept).
@@ -11843,7 +12005,8 @@ Proof.
     assert (Early : a < d) by lia.
     enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
       failure \/
-      applied_with failure i init es z own a k K ty original n p resume J' P d w s parts ds limits G r St).
+      applied_for (conversion_delivery keep prefix_rows i init es z a (src held mem) own w s)
+        failure i init es z own a k K ty original n p resume J' P d w s parts ds limits G r St).
     { destruct Later as [Done|[Refused|Active]];[now left|right;left;now left|right;right].
       exists q,n,f,idx,b,sf,ds,limits,G,r,original,R,x,y,t,cell,d,cl.
       split;[exact Site|]. split;[exact Caller|]. split;[exact Valid|]. split;[exact Width|].
@@ -11864,7 +12027,7 @@ Proof.
     pose proof (fun which => After which P (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ New)
       (proj1 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ New)))) as Failure.
     pose proof (selected_operands w s parts) as Inputs.
-    unfold applied_with.
+    unfold applied_for.
     destruct (branch w s parts) as [|u|o u v];[contradiction| |].
     + assert (Good : NativeKernelTrees.term_fits u).
       { destruct Frame as (_ & _ & Terms & _). rewrite Inputs in Terms.
@@ -11878,7 +12041,8 @@ Proof.
         assert (Resume : forall choicesRet URet eRet,
           equality_returned i init es z choicesRet own a P (resume false) J' ds limits G r URet 0 eRet ->
           row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-          conversion_paid_for failure i init es z a own k K ty w s parts ds limits G r original n P (resume false) J'
+          conversion_paid_with (conversion_delivery keep prefix_rows i init es z a (src held mem) own w s)
+            failure i init es z a own k K ty w s parts ds limits G r original n P (resume false) J'
             choicesRet URet eRet).
         { intros choicesRet URet eRet DoneRet. pose proof DoneRet as ReturnedEq.
           destruct DoneRet as (preRet & QRet & cRet & replyRet & VRet & BackRet & MovedRet & BuiltRet & [[-> ->]|[-> _]]).
@@ -11888,9 +12052,11 @@ Proof.
                 (Cell 0 (VPtr (Some p))) false QRet _ ds limits G _ choicesRet preRet cRet Ow Fit End Low ltac:(lia)
                 Last KeyAt KeptAt Early _ Caller Kept Index MovedRet BuiltRet BackRet).
               rewrite <- Paid. apply Nat.le_pred_l. }
-            destruct (resume_coefficient i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+            destruct (resume_coefficient_for (conversion_delivery keep prefix_rows i init es z a (src held mem) own w s preRet)
+              i init es z Ready Ow Fit Earlier Prior rho held mem op J End
               a choicesRet own k K (S r) original ty w s parts ds limits G n _ preRet (S cRet)
-              (proj1 Site) Resumed) as [Now|Continues];[now left|right].
+              (proj1 Site) Resumed (or_intror (ex_intro _ keep (ex_intro _ prefix_rows
+                (conj ParentSite (conj Path eq_refl)))))) as [Now|Continues];[now left|right].
             split;[exact ReturnedEq|]. right. exists preRet,QRet,cRet.
             exact (conj BackRet (conj MovedRet (conj BuiltRet (conj Resumed Continues)))).
           - right. split;[exact ReturnedEq|]. left. refine (After false QRet MovedRet (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ BuiltRet) _).

@@ -180,6 +180,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.advance_wrap
   NativeUnrTableBuilderReturns.recursive_operand_with
   NativeUnrTableBuilderReturns.defined_after_insert
+  NativeUnrTableBuilderReturns.conversion_save_in_run
+  NativeUnrTableBuilderReturns.resume_coefficient_for
   NativeUnrTableBuilderReturns.resume_coefficient
   NativeUnrTableBuilderReturns.before_registration
   NativeUnrTableBuilderReturns.registered_at_miss
