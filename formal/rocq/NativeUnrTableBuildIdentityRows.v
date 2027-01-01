@@ -182,15 +182,39 @@ Definition identity_after a p n d f b l q j tail :=
     (("identity",LObj (RClass C_Expression) (at_cell j))::divisor_env a p n d f b l (at_cell q)) tail
     (fun _ => done CNext) (fun u => Leave (Leave (known_cont a p n d f b l unknown_code u))).
 Definition identity_index q := S (S q).
+From CppL Require Import NativeUnrTableSubtractReference.
+Ltac term_arguments E digit args :=
+  lazymatch goal with |- direct_recording _ _ (Running (@in_any_order ?A _ ?us ?fn ?k) _ ?state) _ =>
+    refine (seen_passage_join ask_event write_event E [] _ _ [] _
+      (NativeUnrTablePathConvertScope.arguments_observed ask_event write_event E _ state us args digit _ A fn k) _)
+  end.
+
+Ltac term_payload Get :=
+  do 2 (expose_source; eapply (seen_pass_load ask_event write_event);
+    [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|reflexivity|]);
+  expose_source; eapply (seen_pass_part ask_event write_event); [exact Get|reflexivity|apply (seen_resting ask_event write_event)].
+
 Local Ltac emplace_key E Cell key arg :=
   let Mark := fresh "Mark" in let digit := fresh "digit" in let r := fresh "arg" in
-  expose_source;apply pass_order;intro digit;cbv beta;
+  expose_source;apply (seen_pass_order ask_event write_event);intro digit;cbv beta;
   assert (Mark : NativeUnrMarks.table_here NativeUnrRun.kernel_marks division_scope
        (EMember (EId "identity" []) "terms") = true) by (vm_compute; reflexivity);
   rewrite Mark;
-  bounds_arguments E digit [RLoc (payload key);arg];
-  [constructor; [intro r;bounds_deref Cell|constructor;[intro r;apply resting|constructor]]
-  |apply resting].
+  term_arguments E digit [RLoc (payload key);arg];
+  [constructor; [intro r;term_payload Cell|constructor;[intro r;apply (seen_resting ask_event write_event)|constructor]]
+  |apply (seen_resting ask_event write_event)].
+
+Lemma identity_begin_trace : forall E a p n d f b l q M K ix,
+  let c := checked_wide a p n d f b l q unknown_code identity_code in
+  let j := identity_index q in let L := working j M 0 [] 0 in
+  let call := identity_after a p n d f b l q j identity_second in
+  lookup d L = Some (Cell 0 (index_box true (V_index ix))) ->
+  direct_recording E [] (Running c K (State M j))
+    (Running (identity_put j d (RLoc (at_cell q)) (fun _ => call)) (Automatic j :: K)
+      (State L (S (S j)))).
+Proof.
+  intros * Key. expose_source. apply (seen_pass_begin ask_event write_event). emplace_key E Key d (RLoc (at_cell q)).
+Qed.
 
 Lemma identity_begin : forall E a p n d f b l q M K ix,
   let c := checked_wide a p n d f b l q unknown_code identity_code in
@@ -201,7 +225,17 @@ Lemma identity_begin : forall E a p n d f b l q M K ix,
     (Running (identity_put j d (RLoc (at_cell q)) (fun _ => call)) (Automatic j :: K)
       (State L (S (S j)))).
 Proof.
-  intros * Key. expose_source. apply pass_begin. emplace_key E Key d (RLoc (at_cell q)).
+  intros * Key. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ (identity_begin_trace E a p n d f b l q M K ix Key))).
+Qed.
+
+Lemma identity_more_trace : forall E a p n d f b l q M K c iy,
+  let j := identity_index q in let prior := identity_after a p n d f b l q j identity_second in
+  let call := identity_after a p n d f b l q j identity_compare in
+  lookup f M = Some (Cell 0 (index_box true (V_index iy))) ->
+  direct_recording E [] (Running prior K (State M c))
+    (Running (identity_put j f (RVal (V_wide 1)) (fun _ => call)) K (State M (S c))).
+Proof.
+  intros * Key. emplace_key E Key f (RVal (V_wide 1)).
 Qed.
 
 Lemma identity_more : forall E a p n d f b l q M K c iy,
@@ -211,7 +245,7 @@ Lemma identity_more : forall E a p n d f b l q M K c iy,
   passage E [] (Running prior K (State M c))
     (Running (identity_put j f (RVal (V_wide 1)) (fun _ => call)) K (State M (S c))).
 Proof.
-  intros * Key. emplace_key E Key f (RVal (V_wide 1)).
+  intros * Key. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ (identity_more_trace E a p n d f b l q M K c iy Key))).
 Qed.
 
 Local Abbreviation body_stack n d f b l q k K :=

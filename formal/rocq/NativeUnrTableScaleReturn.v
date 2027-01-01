@@ -1016,7 +1016,7 @@ Lemma append_link : forall R a g ix M c ps x q arg v k,
   linked R M c (memory (space R)) (Invoke 137 [RLoc (terms a);RLoc q;arg] k).
 Proof. exact (range_append_link true). Qed.
 
-Lemma placed_range : forall pair (rank : nat) i init es z,
+Lemma placed_range_physical : forall pair (rank : nat) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix data site e rest tau own h K L c a g ps x q ix arg v k dest,
@@ -1028,10 +1028,12 @@ Lemma placed_range : forall pair (rank : nat) i init es z,
   fits_wide v -> insert_arguments T_terms L (range_method pair) [arg] (V_wide v) (V_wide v) -> fits_index ix ->
   (forall j hit, stands (map fst ps) ix j hit -> hit = false /\ j = rank) ->
   (forall t, rows t = enc_terms ps -> keyed_by t (map fst ps)) ->
-  exists fs r post out raw result g' N tree,
+  exists fs (r : NativeUnrTableRouting.point) post out raw result g' N tree,
     let ys := NativeUnrTablePathWrapTerm.placed_rows ps rank ix v result in
     let saved := NativeUnrTableCallbacks.at_clock raw (S c) in
     let back := response_point (actual i) tau own saved k K result 0 in
+    snd (fst r) = (None,None) /\
+    outgoing (fst (fst r)) = outgoing (fst data) /\
     terms_only i init prefix (prefix ++ fs) /\
     e :: rest = fs ++ post /\ runs y fs r /\ runs r post z /\
     snd r = (A.outside false out back,0) /\ client_at i back (tau,ends k K (State N (S c)) result) /\
@@ -1055,8 +1057,8 @@ Proof.
     as (slot & tag & t & Addr & Stored & Rows).
   assert (Map : map_at T_terms (rows t) g (State L c) p).
   { rewrite Rows. exists (enc_expression ps x). split;[exact Get|]. split;[now left|reflexivity]. }
-  destruct (member_until _ _ _ _ _ _ Tail Call End)
-    as (from & fs & r & post & out & back & num & Found & Split & Head & Rest & Text & Back & Save & Done & Time).
+  destruct (member_until_client _ _ _ _ _ _ Tail Call (calling_client _ _ End))
+    as (from & fs & r & post & out & back & num & Found & Split & Head & Rest & Text & Back & Save & Cleared & Done & Time).
   pose proof (NativeUnrTablePosted.put_mode i tau own h k K L c (range_method pair) p [RLoc q;arg]
     T_terms (rows t) View (map_fetch _ _ _ _ _ Map)) as Mode.
   specialize (Time ltac:(destruct pair;exact Mode)). subst num.
@@ -1087,8 +1089,9 @@ Proof.
   pose proof (closed_term _ _ _ _ _ _ Body) as Exit.
   pose proof (truns_questions _ _ _ _ _ _ Exit) as Bill. rewrite Spent in Bill.
   eexists fs,r,post,_,saved,result,stamp,N,t'.
+  split;[exact Cleared|]. split;[now rewrite Save|].
   split;[exact Flow|].  split;[exact Split|]. split;[exact Head|]. split;[exact Rest|].
-  split;[rewrite Back;destruct pair,result;reflexivity|]. split;[exact Seen|].
+  split;[refine (eq_trans Back _);destruct pair,result;reflexivity|]. split;[exact Seen|].
   split;[exact Written|]. split;[exact Field|]. split;[exact WrittenRows|]. split.
   - rewrite Save. exists slot,tag,t'. exact (conj Addr (conj (proj1 (proj2 (proj2 New))) WrittenRows)).
   - split.
@@ -1103,6 +1106,39 @@ Proof.
       destruct (serve (actual i) c 0 [Row (i_key T_terms) (i_value T_terms)]) as [err|].
       * destruct Result as [-> _]. destruct result;[contradiction|]. now f_equal.
       * destruct Result as [-> _]. destruct result;[reflexivity|contradiction].
+Qed.
+
+Lemma placed_range : forall pair (rank : nat) i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site e rest tau own h K L c a g ps x q ix arg v k dest,
+  let p := terms a in let cmd := Invoke (range_method pair) [RLoc p;RLoc q;arg] k in
+  let first := at_host i tau own h cmd K in let y := (data,(A.outside false site first,0)) in
+  es = prefix ++ e :: rest -> runs (initial i init) prefix y -> runs y (e::rest) z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running cmd K (State L c)) ->
+  lookup a L = Some (Cell g (enc_expression ps x)) -> fetch L q = Some (V_index ix) ->
+  fits_wide v -> insert_arguments T_terms L (range_method pair) [arg] (V_wide v) (V_wide v) -> fits_index ix ->
+  (forall j hit, stands (map fst ps) ix j hit -> hit = false /\ j = rank) ->
+  (forall t, rows t = enc_terms ps -> keyed_by t (map fst ps)) ->
+  exists fs r post out raw result g' N tree,
+    let ys := NativeUnrTablePathWrapTerm.placed_rows ps rank ix v result in
+    let saved := NativeUnrTableCallbacks.at_clock raw (S c) in
+    let back := response_point (actual i) tau own saved k K result 0 in
+    terms_only i init prefix (prefix ++ fs) /\
+    e :: rest = fs ++ post /\ runs y fs r /\ runs r post z /\
+    snd r = (A.outside false out back,0) /\ client_at i back (tau,ends k K (State N (S c)) result) /\
+    row_saved T_terms own h raw L N p g g' tree /\
+    map_at T_terms (rows tree) g' (State N (S c)) p /\ rows tree = enc_terms ys /\
+    stored_terms (fst (fst r)) a ys /\
+    (forall f terms, f <> a -> stored_terms (fst data) f terms -> stored_terms (fst (fst r)) f terms) /\
+    NativeUnrTableStack.charged (actual i) result (requests fs) /\
+    requests fs = [(c,0,[Row (i_key T_terms) (i_value T_terms)])] /\
+    serve (actual i) c 0 [Row (i_key T_terms) (i_value T_terms)] = match result with Thrown err => Some err | Normal _ => None end.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Key Wide Args Index Below Ordered.
+  destruct (placed_range_physical pair rank i init es z Ready Ow Fit Earlier Prior prefix data site e rest tau own h K L c a g ps x q ix arg v k dest Cut Beg Tail End At Get Key Wide Args Index Below Ordered)
+    as (fs & r & post & out & raw & result & gen & N & tree & _ & _ & Result).
+  exists fs,r,post,out,raw,result,gen,N,tree. exact Result.
 Qed.
 
 Lemma appended_range : forall pair i init es z,

@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableBuildValue.
-Print Assumptions NativeUnrTableBuildValue.identity_equality
+Print Assumptions NativeUnrTableBuildValue.identity_equality_trace
+  NativeUnrTableBuildValue.identity_equality
   NativeUnrTableBuildValue.identity_leave
   NativeUnrTableBuildValue.identity_complete
   NativeUnrTableBuildValue.value_invoked.

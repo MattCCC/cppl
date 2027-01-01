@@ -75,16 +75,26 @@ Definition first_reply a p q r :=
   end.
 Definition second_reply r := NativeUnrSource.finish kernel_layout division_kind r equal_exit.
 
+Lemma equality_enter_trace : forall E M n a p q lhs rhs x y ret K g H cs,
+  lookup a M = Some (Cell g (around H cs)) ->
+  fetch M p = Some (enc_expression lhs x) -> fetch M q = Some (enc_expression rhs y) ->
+  direct_recording E [] (Running (equality a p q ret) K (State M n))
+    (Running (comparison a p q (first_reply a p q)) (Caller ret::K) (State M n)).
+Proof.
+  intros * Get Left Right. unfold equality. nested_call. expose_source.
+  eapply (seen_pass_peek ask_event write_event); [exact Left|reflexivity|expose_source].
+  eapply (seen_pass_peek ask_event write_event); [exact Right|reflexivity|expose_source].
+  eapply (seen_pass_peek ask_event write_event); [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma equality_enter : forall E M n a p q lhs rhs x y ret K g H cs,
   lookup a M = Some (Cell g (around H cs)) ->
   fetch M p = Some (enc_expression lhs x) -> fetch M q = Some (enc_expression rhs y) ->
   passage E [] (Running (equality a p q ret) K (State M n))
     (Running (comparison a p q (first_reply a p q)) (Caller ret::K) (State M n)).
 Proof.
-  intros * Get Left Right. unfold equality. nested_call. expose_source.
-  eapply pass_peek; [exact Left|reflexivity|expose_source].
-  eapply pass_peek; [exact Right|reflexivity|expose_source].
-  eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply resting].
+  intros * Get Left Right.
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ (equality_enter_trace E M n a p q lhs rhs x y ret K g H cs Get Left Right))).
 Qed.
 
 Lemma reverse_open : forall E M n a p q ret K g H cs,

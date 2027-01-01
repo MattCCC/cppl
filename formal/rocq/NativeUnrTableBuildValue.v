@@ -107,19 +107,20 @@ Definition compared n a b q k :=
       passage E [] (Running (k (accepted value)) K (State M c))
         (Running (Invoke 452 (known_args a (payload b) (at_cell (S (S b))) v s) ret) K (State M (S (S c)))).
 
-Lemma identity_equality : forall E a p n d f b l q j M K c fields rs z,
+From CppL Require Import NativeUnrTableSubtractReference.
+Lemma identity_equality_trace : forall E a p n d f b l q j M K c fields rs z,
   let cmd := identity_after a p n d f b l q j identity_compare in
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   lookup b M = Some (Cell 0 (operand_box true (enc_expression rs z))) ->
   exists k, compared n a b q k /\
-    passage E [] (Running cmd K (State M c))
+    direct_recording E [] (Running cmd K (State M c))
       (Running (equality a (payload b) (at_cell j) k) K (State M (S c))).
 Proof.
   intros * Get Read. eexists. split.
-  2: { expose_source. apply pass_order;intro digit. cbv beta.
-       bounds_arguments E digit [RLoc (payload b);RLoc (at_cell j)].
-       - constructor;[intro k;bounds_deref Read|]. constructor;[intro k;apply resting|constructor].
-       - expose_source. eapply pass_peek; [exact Get|reflexivity|apply resting]. }
+  2: { expose_source. apply (seen_pass_order ask_event write_event);intro digit. cbv beta.
+       term_arguments E digit [RLoc (payload b);RLoc (at_cell j)].
+       - constructor;[intro k;term_payload Read|]. constructor;[intro k;apply (seen_resting ask_event write_event)|constructor].
+       - expose_source. eapply (seen_pass_peek ask_event write_event); [exact Get|reflexivity|apply (seen_resting ask_event write_event)]. }
   intros R L t F value v s fs vs y Wide Builder Dividend Divisor Sign.
   split.
   - bounds_declare.
@@ -141,6 +142,19 @@ Proof.
           apply resting.
       - expose_source. eapply pass_peek;[exact Builder|reflexivity|apply resting]. }
     intros [] out;reflexivity.
+Qed.
+
+Lemma identity_equality : forall E a p n d f b l q j M K c fields rs z,
+  let cmd := identity_after a p n d f b l q j identity_compare in
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  lookup b M = Some (Cell 0 (operand_box true (enc_expression rs z))) ->
+  exists k, compared n a b q k /\
+    passage E [] (Running cmd K (State M c))
+      (Running (equality a (payload b) (at_cell j) k) K (State M (S c))).
+Proof.
+  intros * Get Read. destruct (identity_equality_trace E a p n d f b l q j M K c fields rs z Get Read)
+    as (k & Back & Start).
+  exists k. split;[exact Back|]. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Start)).
 Qed.
 
 Lemma identity_leave : forall i origin first plan sigma own h k K a N n H tag ds cs

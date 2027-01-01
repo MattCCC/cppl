@@ -60,7 +60,7 @@ Proof.
 Qed.
 
 Local Abbreviation body := (walk segment event segment_step).
-Lemma coefficient_post_at : forall i init n,
+Lemma coefficient_post_at_physical : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall prefix data site e rest z dest tau own h K k M c f idx arg v ix,
   let cmd := Invoke 137 [RLoc (terms f);RLoc idx;arg] k in let first := at_host i tau own h cmd K in
@@ -71,9 +71,10 @@ Lemma coefficient_post_at : forall i init n,
   src own h = State M c -> fetch M idx = Some (V_index ix) -> fits_index ix ->
   lookup f M = Some (Cell 0 (enc_expression [] 0)) ->
   coefficient_argument M arg v -> NativeKernelObjects.fits_wide v ->
-  exists events y suffix out saved,
+  exists events (y : NativeUnrTableRouting.point) suffix out saved,
     let target := (tau, ends k K (fst reply) (snd reply)) in
     let back := response_point (actual i) tau own saved k K (snd reply) 0 in
+    snd (fst y) = (None,None) /\
     e::rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
     snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
     client_at i back target /\
@@ -96,8 +97,8 @@ Proof.
   assert (Client : client_at i first (tau,Running cmd K (State M c))).
   { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
   destruct (coefficient_leaf (fst data) M c _ f idx arg k Link Empty) as (slot & tag & Addr & Stored).
-  destruct (member_until _ _ _ _ _ _ Path Call End)
-    as (s & fs & y & post & out & back & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & Time).
+  destruct (member_until_client _ _ _ _ _ _ Path Call (calling_client _ _ End))
+    as (s & fs & y & post & out & back & num & Found & Cut & Head & Tail & Text & Back & Saved & Cleared & Done & Time).
   specialize (Time (NativeUnrTablePosted.put_mode i tau own h k K M c 137
      (terms f) [RLoc idx;arg] T_terms [] View Empty)).
   subst num.
@@ -135,8 +136,9 @@ Proof.
     rewrite Eq;reflexivity. }
   rewrite <- Result.
   eexists fs,y,post,_,(NativeUnrTableCallbacks.at_clock saved d).
+  split;[exact Cleared|].
   split;[exact Cut|]. split;[exact Head|]. split;[exact Tail|].
-  split;[rewrite Back;destruct r;reflexivity|]. split;[exact Saved|]. split;[exact At|].
+  split;[refine (eq_trans Back _);destruct r;reflexivity|]. split;[exact Saved|]. split;[exact At|].
   split.
   { intros q Also. rewrite Addr in Also. injection Also as <-.
     refine (natural_put _ _ _ _ _ _ stored _ _ _ _ _ full _ _ _ (terms f) Owned
@@ -145,6 +147,36 @@ Proof.
   { exists slot,tag,tree,version. split;[exact Addr|].
     split;[rewrite Saved;exact (proj1 (proj2 (proj2 New)))|exact Field]. }
   exists s. split;[exact Found|]. destruct r;exact Raw.
+Qed.
+
+Lemma coefficient_post_at : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall prefix data site e rest z dest tau own h K k M c f idx arg v ix,
+  let cmd := Invoke 137 [RLoc (terms f);RLoc idx;arg] k in let first := at_host i tau own h cmd K in
+  let x := (data,(A.outside false site first,0)) in
+  let reply := coefficient_result (actual i) (State M c) f ix v in
+  List.length prefix < n -> runs (initial i init) prefix x ->
+  runs x (e::rest) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> fetch M idx = Some (V_index ix) -> fits_index ix ->
+  lookup f M = Some (Cell 0 (enc_expression [] 0)) ->
+  coefficient_argument M arg v -> NativeKernelObjects.fits_wide v ->
+  exists events y suffix out saved,
+    let target := (tau, ends k K (fst reply) (snd reply)) in
+    let back := response_point (actual i) tau own saved k K (snd reply) 0 in
+    e::rest = events ++ suffix /\ runs x events y /\ runs y suffix z /\
+    snd y = (A.outside false out back,0) /\ fst (fst y) = save (fst data) out /\
+    client_at i back target /\
+    (forall slot, addresses (fst data) (terms f) = Some slot -> ordinary_update (fst data) out slot) /\
+    (exists slot tag t version,
+       addresses (fst data) (terms f) = Some slot /\
+       table_in (memory (space (fst (fst y)))) slot tag t /\
+       map_at T_terms (rows t) version (fst reply) (terms f)) /\
+    exists from, locate (fst data) first = Some from /\ body (AtSite from first) events (AtClient out back).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Path End Source Index Size Obj Value Wide.
+  destruct (coefficient_post_at_physical i init n Ready Ow Fit Earlier Prior prefix data site e rest z dest tau own h K k M c f idx arg v ix Lt Run Path End Source Index Size Obj Value Wide)
+    as (events & y & suffix & out & saved & _ & Result).
+  exists events,y,suffix,out,saved. exact Result.
 Qed.
 
 Lemma coefficient_post : forall i init n,

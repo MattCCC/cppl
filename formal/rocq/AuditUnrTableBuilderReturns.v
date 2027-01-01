@@ -102,6 +102,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.rejected_type_result
   NativeUnrTableBuilderReturns.recursive_operand_in_run
   NativeUnrTableBuilderReturns.division_variable_keys
+  NativeUnrTableBuilderReturns.advance_idle
   NativeUnrTableBuilderReturns.identity_more_in_run
   NativeUnrTableBuilderReturns.reverse_exit
   NativeUnrTableBuilderReturns.coefficient_refused
