@@ -84,6 +84,13 @@ Proof.
   exact (proj1 (Forall_forall _ _) Store _ (NativeKernelStackOwners.present_owner _ _ _ Read)).
 Qed.
 
+Lemma imported_reached : forall s prior, aged (next s) (store_objects s) ->
+  reached (bring_in s prior).
+Proof.
+  intros s prior Age. destruct (includes_tokens s prior) as (Time & Tokens & _).
+  apply reached_iff. exact (conj Tokens (aged_later _ _ _ Age Time)).
+Qed.
+
 Theorem clock_unchanged : forall s prior, reached s -> values_under (next s) prior ->
   bring_in s prior = s.
 Proof.
@@ -169,10 +176,7 @@ Theorem imported_history : forall s prior x g f es inner t, aged (next s) (store
       linked (context_definitions x ++ [d]) token seen (memory u).
 Proof.
   intros s prior x g f es inner t Age Trace Call.
-  destruct (includes_tokens s prior) as (Le & Bound & _).
-  assert (Start : reached (bring_in s prior)).
-  { apply reached_iff. exact (conj Bound (aged_later _ _ _ Age Le)). }
-  destruct (mixed_history _ _ Start Trace) as [R Later].
+  destruct (mixed_history _ _ (imported_reached s prior Age) Trace) as [R Later].
   destruct (invoked_history _ _ _ _ _ _ R Call) as [[Rt _] Done].
   destruct (Done inner eq_refl) as [[Commit _] (d & h & token & D & Read & Fresh & Checks)].
   split; [exact Rt|]. split; [exact Commit|]. exists d, h, token.

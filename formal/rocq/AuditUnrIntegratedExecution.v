@@ -58,6 +58,7 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveReferences.deliver
   NativeUnrPrimitiveReferences.roles
   NativeUnrPrimitiveReferences.quiet
+  NativeUnrPrimitiveReferences.literal_order
   NativeUnrPrimitiveReferences.all_checked
   NativeUnrPrimitiveReferences.classified
   NativeUnrPrimitiveReferences.ordinary

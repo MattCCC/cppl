@@ -34,7 +34,8 @@ Lemma reserved_prefix : forall k above i args d s j bs e t,
   makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
   reached t /\ next s <= next t /\
   (forall o u, run (above + k) i args d s = Some o -> ends_on o u ->
-    reached u /\ @later no_imports s u) /\
+    (reached u /\ @later no_imports s u) /\
+    forall v, o = Returned u v -> @rv_under no_imports (next u) v) /\
   ((exists h, run k j bs e t = halted h /\ run (above + k) i args d s = halted h) \/
    exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
      reached after /\ @later no_imports t after).
@@ -61,9 +62,9 @@ Proof.
     cbv beta in Same. now rewrite (Halt h), caller_above_level in Same. }
   destruct (run k j bs e t) as [[a r|a x| |]|] eqn:Reply.
   - right. exists (Returned a r), a. split; [reflexivity|]. split; [reflexivity|].
-    exact (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply eq_refl).
+    exact (proj1 (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply eq_refl)).
   - right. exists (Raised a x), a. split; [reflexivity|]. split; [reflexivity|].
-    exact (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply eq_refl).
+    exact (proj1 (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply eq_refl)).
   - left. exists HaltUndefined. split; [reflexivity|exact (Stopped HaltUndefined eq_refl)].
   - left. exists HaltTerminated. split; [reflexivity|exact (Stopped HaltTerminated eq_refl)].
   - left. exists HaltDeep. split; [reflexivity|exact (Stopped HaltDeep eq_refl)].
@@ -81,7 +82,7 @@ Proof.
   destruct (reserved_prefix _ _ _ _ _ _ _ _ _ _ Bound R A Call)
     as (Rt & Time & Outer & [(h & _ & Stop)|Answer]).
   - rewrite Done in Stop. destruct h, o; try discriminate; contradiction.
-  - destruct (Outer o u Done End) as [Ru Later].
+  - destruct (Outer o u Done End) as [[Ru Later] _].
     exact (conj Ru (conj Later (conj Rt (conj Time Answer)))).
 Qed.
 End ImportedTokens.

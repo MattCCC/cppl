@@ -258,7 +258,8 @@ Theorem nested_member : forall moving x g f N global layout T functions above i 
   makes_call (fun call => caller_above E N global layout T functions route
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
   reached (store_before x) /\ next s <= next (store_before x) /\
-  (forall o u, run (above + S k) i args d s = Some o -> ends_on o u -> reached u /\ later s u) /\
+  (forall o u, run (above + S k) i args d s = Some o -> ends_on o u ->
+    (reached u /\ later s u) /\ forall v, o = Returned u v -> rv_under (next u) v) /\
   let program := run (above + S k) i args d s in
   let result := response (store_before x) (route k define_point bs e (store_before x)) program in
   (fetch (memory (store_before x)) (reached_by x g) = None -> program = Some Undefined) /\
@@ -330,7 +331,7 @@ Proof.
     as (Rx & Time & Outer & _ & Whole & _).
   destruct (Whole (H (reached_cells_below _ Rx)) Name) as [[_ Halt]|Answer].
   - discriminate (eq_trans (eq_sym Done) Halt).
-  - destruct (Outer o u Done End) as [Ru Later].
+  - destruct (Outer o u Done End) as [[Ru Later] _].
     exact (conj Ru (conj Later (conj Rx (conj Time Answer)))).
 Qed.
 

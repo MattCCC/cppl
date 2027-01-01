@@ -189,7 +189,7 @@ Proof.
     pose proof (@caller_keeps (Reserved (next t)) E N global layout T functions outside Free Safe m) as SafeRun.
     destruct (@resumes_from (Reserved (next t)) _ _ _ _ _ _ _ (le_n _) SafeRun Rt
       (proj2 (@arguments_at_clock (Reserved (next t)) _ _ (le_n _)) (proj1 (passed_under _ _) (Inputs Rt)))
-      Run End) as [Ru (_ & Later & _)].
+      Run End) as [[Ru (_ & Later & _)] _].
     exact (conj Ru (Nat.le_trans _ _ _ Le Later)).
 Qed.
 

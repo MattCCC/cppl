@@ -53,7 +53,8 @@ Context {basis : token_basis}.
 Lemma resumes_from : forall run i args s d o t, initial_tokens basis <= next s ->
   keep_tokens run -> reached s ->
   rvs_under (next s) args -> run i args d s = Some o -> ends_on o t ->
-  reached t /\ @later no_imports s t.
+  (reached t /\ @later no_imports s t) /\
+  forall v, o = Returned t v -> @rv_under no_imports (next t) v.
 Proof.
   intros run i args s d o t Bound Keeps R Args Eval End.
   pose proof (stores_at_clock _ Bound) as Stores.
@@ -61,16 +62,22 @@ Proof.
   pose proof (Keeps _ _ _ Args d s o (le_n _) (NativeCxxCallPoints.kept_under _ Stores s Start) Eval) as Keep.
   assert (Frame : later s t).
   { destruct o; try contradiction End; cbn [ends_on] in End; subst t; [exact (proj1 Keep)|exact Keep]. }
-  split; [exact (proj1 (NativeCxxCallPoints.kept_on _ Stores _ _ Start Frame))|].
-  destruct Frame as [St [Le Same]].
-  exact (conj (proj1 (state_at_clock t (Nat.le_trans _ _ _ Bound Le)) St) (conj Le Same)).
+  pose proof (Nat.le_trans _ _ _ Bound (proj1 (proj2 Frame))) as Limit.
+  split.
+  - split; [exact (proj1 (NativeCxxCallPoints.kept_on _ Stores _ _ Start Frame))|].
+    exact (conj (proj1 (state_at_clock t Limit) (proj1 Frame)) (proj2 Frame)).
+  - intros v ->. assert (One : rvs_under (next t) [v]) by (constructor; [exact (proj2 Keep)|constructor]).
+    exact (Forall_inv (proj1 (arguments_at_clock _ [v] Limit) One)).
 Qed.
 End ImportedTokens.
 
 Lemma resumes : forall run i args s d o t, keep_tokens run -> reached s ->
   rvs_under (next s) args -> run i args d s = Some o -> ends_on o t ->
   reached t /\ later s t.
-Proof. intros run i args s d o t. exact (@resumes_from no_imports run i args s d o t (Nat.le_0_l _)). Qed.
+Proof.
+  intros * Safe R Args Run End.
+  exact (proj1 (@resumes_from no_imports _ _ _ _ _ _ _ (Nat.le_0_l _) Safe R Args Run End)).
+Qed.
 
 Definition fresh_for_history s t token :=
   next s <= token < next t /\

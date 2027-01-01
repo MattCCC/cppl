@@ -110,10 +110,9 @@ Definition whole_place_result prior x g f :=
       (forall t, ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t ->
         returned_context t (reached_by x g) /\
         NativeCxxTokens.later (store_before y) t /\
-        NativeUnrIntegratedPublication.next_definition (store_before x)
+        NativeUnrIntegratedPublication.after_call (store_before x)
           [RLoc (reached_by x g);definition_argument x]
-          (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t prior /\
-        NativeUnrIntegratedPublication.continues (store_before x) t) /\
+          (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t prior) /\
       in_place_exit y g f es o /\
       (forall n past extra, prior = watermark n :: extra ->
         NativeUnrFreshHost.history n past ->
@@ -176,8 +175,9 @@ Proof.
       _ (reached_by x g) f t Begin eq_refl Path Exit (fun _ => eq_refl) At). }
   split.
   { intros t At. split; [exact (Kept _ At)|]. split; [exact (proj1 (Frame t At))|].
-    split; [apply NativeUnrIntegratedPublication.carried|].
-    apply NativeUnrIntegratedPublication.continue_call. intros initial Past.
+    apply NativeUnrIntegratedPublication.carry_call.
+    { exact (NativeUnrIntegratedPublication.imported_frame (store_before x) prior t (proj1 (Frame t At))). }
+    intros initial Past.
     eapply NativeUnrCallerHistory.DefineAt; [|exact (Call t At)].
     exact (NativeUnrIntegratedPublication.reserve_inputs _ _ prior Past). }
   split.
@@ -228,11 +228,9 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
         NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
       forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
         (forall t, ends_on (resume kernel_beyond (memory s) p f o) t ->
-          returned_context t p /\ NativeUnrRevisionHistory.kept_frame s t /\
-          (exists v, ends_on o v /\ next t = next v) /\
-          NativeUnrIntegratedPublication.next_definition s [RLoc p;arg]
-            (resume kernel_beyond (memory s) p f o) t prior /\
-          NativeUnrIntegratedPublication.continues s t) /\
+          returned_context t p /\ (exists v, ends_on o v /\ next t = next v) /\
+          NativeUnrIntegratedPublication.after_call s [RLoc p;arg]
+            (resume kernel_beyond (memory s) p f o) t prior) /\
         gap_exit_at (NativeUnrPlatforms.replying E pi) s p f ds r arg d es o.
 
 Theorem gap_in_cell : forall prior E low dep s p f ds r arg d owners,
@@ -264,14 +262,12 @@ Proof.
   split.
   { intros t At. split; [exact (resumed_context prior j _ _ _ _ _ p f t Begin eq_refl Path Exit
         (fun _ => eq_refl) At)|]. split.
+    { destruct (resumed_store _ _ _ _ _ At) as (v & h & Last & Clock & _). exists v. now split. }
+    apply NativeUnrIntegratedPublication.carry_call.
     { apply (NativeUnrRevisionHistory.passed_frame _ _ arg);
         destruct (resume kernel_beyond (memory s) p f o); try contradiction At;
         cbn [ends_on] in At; subst t;
         first [exact (proj1 Refused)|exact (proj1 (proj2 (proj2 Refused)))]. }
-    split.
-    { destruct (resumed_store _ _ _ _ _ At) as (v & h & Last & Clock & _). exists v. now split. }
-    split; [apply NativeUnrIntegratedPublication.carried|].
-    apply NativeUnrIntegratedPublication.continue_call.
     destruct Hist as (u & Last & Keep).
     assert (u = t) by (destruct (resume kernel_beyond (memory s) p f o); try contradiction;
       exact (eq_trans (eq_sym Last) At)). now subst u. }

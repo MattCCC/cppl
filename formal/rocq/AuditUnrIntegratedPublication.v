@@ -14,8 +14,10 @@ Print Assumptions NativeUnrIntegratedPublication.stack_age
   NativeUnrIntegratedPublication.imported_frame
   NativeUnrIntegratedPublication.carried
   NativeUnrIntegratedPublication.programs_at
+  NativeUnrIntegratedPublication.reserve_programs
   NativeUnrIntegratedPublication.resume_program
   NativeUnrIntegratedPublication.entered_call
   NativeUnrIntegratedPublication.reserve_inputs
   NativeUnrIntegratedPublication.continue_call
+  NativeUnrIntegratedPublication.carry_call
   NativeUnrIntegratedPublication.exit_history.

@@ -115,12 +115,12 @@ Definition return_at_exit prior i b es o t w :=
     t = NativeUnrBufferMachine.client h /\ NativeUnrTableNames.numbered h /\
     (forall a cell, In (a,cell) (memory t) -> own a = false) /\
     NativeUnrInputBoxes.inputs i h /\ P.transfers prior i t result h /\
-    (NativeUnrRevisionHistory.kept_frame (store_at i) t /\ continues (store_at i) t /\
-      next_definition (store_at i) (arguments i) o t prior) /\
+    after_call (store_at i) (arguments i) o t prior /\
     (forall x, i = Define x -> o = Returned t NativeUnrPublicationHistory.success ->
        stored_publications (NativeUnrImportedHistory.imported x prior) None t /\
        after_copies t (context_place x)) /\
-    (symbol i = entry_point -> programs t) /\
+    (symbol i = entry_point ->
+       reserved_programs t (saved_inputs (store_at i) (arguments i) o prior)) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
     (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev) /\
@@ -208,7 +208,7 @@ Proof.
     change (fetch (memory t) (context_place x) = Some (under name (enc_context other token))) in Read.
     rewrite Read in Get. rewrite (same_context _ _ _ _ _ _ (some_same _ _ Get)). exact Made. }
   split.
-  { eapply resume_program; [exact Ok|destruct result; reflexivity]. }
+  { intro Check. eapply resume_program; [exact Ok|destruct result; reflexivity|exact Check]. }
   split.
   - exists ds,rev. now split.
   - pose proof (proj1 (proj2 Ops)) as Here.

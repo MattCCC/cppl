@@ -2,6 +2,7 @@ From CppL Require NativeUnrImportedHistory.
 Print Assumptions NativeUnrImportedHistory.exact_limit
   NativeUnrImportedHistory.least_clock
   NativeUnrImportedHistory.includes_tokens
+  NativeUnrImportedHistory.imported_reached
   NativeUnrImportedHistory.clock_unchanged
   NativeUnrImportedHistory.reserved
   NativeUnrImportedHistory.imported_ready

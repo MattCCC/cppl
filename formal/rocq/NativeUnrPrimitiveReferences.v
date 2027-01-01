@@ -139,10 +139,37 @@ Definition referred head :=
   match head with
   | EMember _ name | EArrow _ name => member_of name ["emplace";"try_emplace";"emplace_back"]
   | _ => candidate head end.
+(* Reader forwards a key beside a braced integer. Its type is resolved
+   in the declaring function. The literal reads no local binding. *)
+Definition moved_literal sc es :=
+  match es with
+  | [ECall (EId name []) [EId _ []]; (EBraced _ [EInt _ _] as lit)] =>
+      String.eqb name "std::move" &&
+      T.rests kernel_names kernel_global kernel_layout kernel_tables sc [] lit
+  | _ => false end.
+
+Local Lemma literal_order : forall sc es, moved_literal sc es = true ->
+  forall ls, let ws := P.units sc ls es in L.interfere ws = true /\ L.working ws <= 1.
+Proof.
+  intros sc es Pair ls. unfold moved_literal in Pair.
+  repeat match type of Pair with
+  | (match ?a with _ => _ end) = true => destruct a; try discriminate Pair
+  end.
+  apply andb_true_iff in Pair as [Name Rest]. apply String.eqb_eq in Name. subst.
+  split; [reflexivity|].
+  assert (Idle : forall N g l tbl ty z suf,
+    T.rests N g l tbl sc ls (EBraced ty [EInt z suf]) =
+    T.rests N g l tbl sc [] (EBraced ty [EInt z suf])).
+  { intros. cbv beta iota zeta fix delta [T.rests T.resting T.drops_self]. reflexivity. }
+  cbn [P.units T.roles_in T.drops_self L.working T.operand_of L.rests].
+  rewrite Idle, Rest. match goal with |- context [if ?rest then _ else _] => destruct rest end; lia.
+Qed.
+
 Local Definition missing (n : positive) f e :=
   match e with
   | ECall head ((_::_::_) as es) =>
-      if candidate head && negb (at_heap_level f) && negb (referred head && forallb plan (retained es))
+      if candidate head && negb (at_heap_level f) &&
+         negb (referred head && (forallb plan (retained es) || moved_literal (scope_of f) es))
       then [(n,SExpr e)] else []
   | _ => [] end.
 Local Lemma all_checked :
@@ -154,14 +181,15 @@ Local Lemma classified : forall n f head es,
   kernel_function n = Some f -> In (ECall head es) (text f) ->
   candidate head = true -> 2 <= List.length es ->
   (n = 443%positive /\ SExpr (ECall head es) = F.record_variable) \/
-    (referred head = true /\ forallb plan (retained es) = true).
+    (referred head = true /\ (forallb plan (retained es) = true \/ moved_literal (scope_of f) es = true)).
 Proof.
   intros n f head [|x [|y es]] Found Site Group Many; try solve [cbn [List.length] in Many; lia].
   unfold kernel_function in Found. destruct (table_lookup n kernel_functions) as [g|] eqn:Look; [|discriminate].
   destruct (at_heap_level g) eqn:Body; [discriminate|]. injection Found as ->.
   pose proof (NativeUnrSpecialCode.table_lookup_in _ _ _ _ Look) as Fn.
-  destruct (referred head && forallb plan (retained (x::y::es))) eqn:Good;
-    [right; now apply andb_true_iff|left].
+  destruct (referred head && (forallb plan (retained (x::y::es)) ||
+    moved_literal (scope_of f) (x::y::es))) eqn:Good;
+    [right; now rewrite andb_true_iff, orb_true_iff in Good|left].
   assert (InAll : In (n,SExpr (ECall head (x::y::es)))
     (flat_map (fun row => flat_map (missing (fst row) (snd row)) (text (snd row))) kernel_functions)).
   { apply in_flat_map. exists (n,f). split; [exact Fn|].
@@ -259,15 +287,20 @@ Proof.
     apply String.eqb_eq in Name; subst; reflexivity.
 Qed.
 
+Definition bindings prior i trace u ws :=
+  forall k ret E rho K own h, u = run E rho (L.operands false ws k ret) K own h ->
+    delivered prior i trace E rho K own h ws k ret.
+
 Definition references prior i trace u :=
   forall n f head es, kernel_function n = Some f ->
     In (ECall head es) (text f) -> candidate head = true -> 2 <= List.length es ->
     (forall sc ls, evaluate sc ls (ECall head es) = called sc ls head es) /\
     ((n = 443%positive /\ SExpr (ECall head es) = F.record_variable /\ registration prior i trace u) \/
      (referred head = true /\
-      forall sc ls k ret E rho K own h, let ws := P.units sc ls es in
-      u = run E rho (L.operands false ws k ret) K own h ->
-      delivered prior i trace E rho K own h ws k ret)).
+       (forall ls, bindings prior i trace u (P.units (scope_of f) ls es)) /\
+       ((forall sc ls, bindings prior i trace u (P.units sc ls es)) \/
+        (moved_literal (scope_of f) es = true /\
+         forall ws, L.interfere ws = true -> L.working ws <= 1 -> bindings prior i trace u ws)))).
 
 Theorem forward_at : forall prior f i sigma pi trace u, let H := integrated prior in
   let s := launch i sigma pi in
@@ -280,6 +313,15 @@ Proof.
   split; [intros; exact (direct _ _ _ _ Chosen)|].
   destruct (classified n body head es Fn Site Chosen Many) as [[At Code]|[Ref Plan]].
   - left. exact (conj At (conj Code (registered prior _ _ _ _ _ Start Here))).
-  - right. split; [exact Ref|]. intros sc ls k ret E rho K own h ws ->.
-    exact (ordinary prior _ _ _ _ _ _ _ _ _ sc ls es k ret Start Here Plan).
+  - right. split; [exact Ref|]. destruct Plan as [Plan|Pair].
+    + assert (All : forall sc ls, bindings prior i trace u (P.units sc ls es)).
+      { intros sc ls k ret E rho K own h ->.
+        exact (ordinary prior _ _ _ _ _ _ _ _ _ sc ls es k ret Start Here Plan). }
+      exact (conj (All _) (or_introl All)).
+    + assert (All : forall ws, L.interfere ws = true -> L.working ws <= 1 ->
+        bindings prior i trace u ws).
+      { intros ws Ask Few k ret E rho K own h ->.
+        apply (deliver prior _ _ _ _ _ _ _ _ _ _ _ _ Start Here); [exact (fun _ => Few)|congruence]. }
+      split; [|exact (or_intror (conj Pair All))]. intro ls.
+      destruct (literal_order _ _ Pair ls) as [Ask Few]. exact (All _ Ask Few).
 Qed.
