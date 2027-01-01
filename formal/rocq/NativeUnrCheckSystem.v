@@ -644,6 +644,8 @@ Definition probe_frame_for (caller : nat -> (control -> command) -> list NativeU
     cmd = NativeUnrTableCache.cache_find a key resume /\ d = S key /\
     caller a ret K M /\
     NativeKernelLinearValues.key_fits (w,sign,x) /\ fetch L (at_cell key) = Some (enc_typed w sign x) /\
+    (exists k, error_source k /\
+      refusal_origin (actual i) a ret (Automatic a::K) ((a,cl)::M) F L k) /\
     prepared_lookup a key L resume w sign x (actual i) F ret (Automatic a::K) ((a,cl)::M)
       (Nat.pred fuel_bound) St) \/
   exists a tick resume frames N ret K M cl ds limits G env places cont,
@@ -680,13 +682,13 @@ Definition first_member i first own n St caller keep :=
 
 Lemma operation_member : forall i first own a ret K M St
   (caller : nat -> (control -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop)
-  (P : nat -> NativeCxxLogic.heap -> links -> list place -> Prop) n,
-  first_operation_for i first own a ret K M St (P a M) ->
+  (P : nat -> NativeCxxLogic.heap -> links -> list place -> Prop) n entry,
+  error_source entry -> with_origins entry i first own a ret K M St (P a M) ->
   In (S n) (map fst M) -> caller a ret K M -> first_member i first own n St caller P.
 Proof.
-  intros * [(events & picks & out & L & key & x & w & sign & frames & resume &
-    Walk & Seen & Probe & Valid & Key & cl & term & ty & level & f & ds & limits & G &
-    Cont & Model & Value & TypeRead & Away & Back & Context)|
+  intros * Known [(events & picks & out & L & key & x & w & sign & frames & resume &
+    Walk & Seen & Probe & Valid & Key & cl & (term & ty & level & f & ds & limits & G &
+    Cont & Model & Value & TypeRead & Away & Back & Context) & _ & env & places & _ & _ & k & Which & Origin)|
     (events & picks & out & L & tick & frames & resume & Walk & Seen & ds & limits & G & cl &
      Built & Base & Links & EmptyCache & env & places & (Equal & Back & Forward) & Remaining)] Present Caller.
   - eexists events,picks,out,_,frames,L,(S key).
@@ -700,6 +702,7 @@ Proof.
     split.
     2: { left. exists a,key,resume,w,sign,x,ret,K,M,cl.
          split;[reflexivity|]. split;[reflexivity|]. split;[exact Caller|]. split;[exact Valid|]. split;[exact Key|].
+         split;[exists k;split;[destruct Which as [->|Paid];assumption|exact Origin]|].
          exists term,ty,level,f,ds,limits,G.
          exact (conj Cont (conj Model (conj Value (conj TypeRead (conj Away (conj Back Context)))))). }
     destruct (Back (S key) (Thrown AllocationFailure) eq_refl) as (price & clock & answer & _ & _ & Exit).
@@ -999,10 +1002,10 @@ Proof.
   subst node.
   destruct (continued _ _ _ _ _ _ _ Ready Past (proj1 Through)) as [_ [pi0 Reached0]].
   set (a := S (S (S (S clock)))).
-  destruct (dispatch_builder i init pi0 (turn (actual i)) rho held out ret F N clock
+  destruct (dispatch_with_source i init pi0 (turn (actual i)) rho held out ret F N clock
     pc0 pl0 ps goal0 facts addr offset count ds0 lim0 G0 sp0 before0 Fs0 rest0 v0 t0
     Ready Ow Fit Reached0 At AtContext AtLimits Locals0 ReadS Rows Orig Window0)
-    as (Builder & Links & places & k0 & _ & h0 & Len & Points & Answer & _ & _ & Start & route & Go).
+    as (Builder & Links & places & k0 & _ & h0 & Len & Points & Answer & Source & _ & _ & Start & route & Go).
   assert (Early : root goal0 < a).
   { pose proof (NativeCxxLogic.fetch_root _ _ _ _ Goal0 (running_below _ _ _ _ _ _ _ _ At)).
     unfold a. lia. }
@@ -1014,9 +1017,9 @@ Proof.
     path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
     Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts) as Cut.
   pose proof (walks_together _ _ _ Walk _ _ Go) as Initial.
-  destruct (facts_before_member i held ret F N a pc0 pl0 ps goal0 facts
+  destruct (facts_with_origin i held ret F N a pc0 pl0 ps goal0 facts
     ds0 lim0 G0 Linear.empty Fs0 P0 cell (List.length places) Ow Fit Goal0 Early Size Ok Sizes All Builder Links Empty
-    places 0 rho h0 k0 (S a) (Nat.le_refl _) Len Found (Nat.lt_succ_diag_r a) Answer Start)
+    places 0 rho h0 k0 (S a) (Nat.le_refl _) Len Found (Nat.lt_succ_diag_r a) Answer Start k0 (or_introl eq_refl))
     as [(events & picks & finish & L & tick & result & Exit & AtEnd & Late & Only & cl & Cells)|Next].
   - subst L F.
     set (leave := fun v => Leave (ret (CReturn v))).
@@ -1052,8 +1055,8 @@ Proof.
       refine (conj eq_refl (conj _ (conj ReturnTo (conj Handles (conj Frames eq_refl))))).
       change (n < a). unfold a. lia. }
     destruct (operation_member _ _ _ _ _ _ _ _ (system_owner i first held)
-      (fun b V => remaining_facts b V (List.length places)) n
-      (operation_entry _ _ _ _ _ _ _ _ _ Next) (or_introl eq_refl) Caller)
+      (fun b V => remaining_facts b V (List.length places)) n k0 Source
+      Next (or_introl eq_refl) Caller)
       as (events & picks & finish & call & frames & L & tick & More & Table & ClientAt & Probe & Live & SavedFrame).
     pose proof (walks_together _ _ _ Initial _ _ More) as Full.
     destruct (Cut ((fs ++ route) ++ events) picks held finish (Running call frames (State L tick))

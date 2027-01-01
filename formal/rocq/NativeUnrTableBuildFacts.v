@@ -191,6 +191,55 @@ Definition builder_answer a env places ret (k : rv -> command) :=
     passage R (copy_request err (S c)) (Running (k (rejected err)) F (State L c))
       (ends (fun v => ret (CReturn v)) F (State L (after err (S c))) (translation_failure R c err)).
 
+(* The request emitted on a rejected fact or goal reads the error itself
+   at the clock of the new result cell. *)
+Definition error_source (k : rv -> command) :=
+  forall E F M d err, core_error err ->
+    match k (rejected err) with Acquire _ _ => False | _ => True end /\
+    (copy_request err (S d) = [] \/
+     exists q f K s fees resume,
+       passage E [] (Running (k (rejected err)) F (State M d)) (Running (Load q f) K s) /\
+       fetch (memory s) q = Some err /\ NativeCxxLogic.proper err = true /\
+       f err = Acquire fees resume /\ copy_request err (S d) = requests [RequestAt (next s) 0 fees]).
+
+Local Ltac error_source_at name :=
+  intros E0 F0 M0 d0 err0 (tag & detail & B & ->);
+  split;[exact I|];
+  destruct detail as [|ch msg];[left;reflexivity|];
+  set (err := VObj C_CoreError [(F_kind,VEnum E_CoreErrorKind tag);(F_detail,VStr (String.String ch msg))]);
+  right;do 6 eexists;split;
+  [to_error_read name; apply resting|];
+  split;[unfold fetch;cbn [born memory next root extend at_cell];
+    rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|];
+  split;[reflexivity|];split;
+  [lazymatch goal with |- ?lhs = ?rhs => let hd := eval hnf in lhs in change (hd = rhs) end;reflexivity|reflexivity].
+
+Lemma reporting_turn : forall E pc pl ps goal facts a places ret K M n fields,
+  let env := in_builder pc pl ps goal facts a in
+  let cmd := visit_facts arithmetic_kind env places ret in
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  (forall p rest, places = p :: rest -> exists fs, fetch M p = Some (VObj C_Proposition fs)) ->
+  exists k,
+    passage E [] (Running cmd K (State M n))
+      (Running (builder_request a goal places k) K (State M n)) /\
+    builder_answer a env places ret k /\ error_source k.
+Proof.
+  intros * Builder Bound.
+  destruct places as [|p places]; eexists;split.
+  3: { destruct (Bound p places eq_refl) as (fs & Read).
+       expose_source. eapply pass_peek;[exact Read|reflexivity|expose_source].
+       eapply pass_peek;[exact Builder|reflexivity|apply resting]. }
+  1: expose_source; eapply pass_peek;[exact Builder|reflexivity|apply resting].
+  all: split.
+  2: error_source_at "negated".
+  3: error_source_at "added".
+  all: split.
+  1,3: intros R F L c v obj Read; bounds_declare; apply pass_leave; expose_source;
+    first [apply resting | eapply pass_peek;[exact Read|reflexivity|apply resting]].
+  - translation_rejected "negated".
+  - translation_rejected "added".
+Qed.
+
 Lemma builder_turn : forall E pc pl ps goal facts a places ret K M n fields,
   let env := in_builder pc pl ps goal facts a in
   let cmd := visit_facts arithmetic_kind env places ret in
@@ -202,23 +251,16 @@ Lemma builder_turn : forall E pc pl ps goal facts a places ret K M n fields,
     builder_answer a env places ret k.
 Proof.
   intros * Builder Bound.
-  destruct places as [|p places]; eexists;split.
-  3: { destruct (Bound p places eq_refl) as (fs & Read).
-       expose_source. eapply pass_peek;[exact Read|reflexivity|expose_source].
-       eapply pass_peek;[exact Builder|reflexivity|apply resting]. }
-  1: expose_source; eapply pass_peek;[exact Builder|reflexivity|apply resting].
-  all: split.
-  1,3: intros R F L c v obj Read; bounds_declare; apply pass_leave; expose_source;
-    first [apply resting | eapply pass_peek;[exact Read|reflexivity|apply resting]].
-  - translation_rejected "negated".
-  - translation_rejected "added".
+  destruct (reporting_turn E pc pl ps goal facts a places ret K M n fields Builder Bound)
+    as (k & Dispatch & Reply & _).
+  exists k. now split.
 Qed.
 
 From CppL Require Import NativeUnrTableBuildStart NativeUnrTableExecution NativeUnrTableBuildOperand
   NativeUnrTableBuildLinks.
 Local Abbreviation reached i := (reaches drawing reply event count (stepping i)).
 
-Theorem dispatch_builder : forall i init old plan sigma own h ret K M c pc pl ps goal facts
+Theorem dispatch_with_source : forall i init old plan sigma own h ret K M c pc pl ps goal facts
     q first count ds L G sp before Fs rest v t,
   let run := declaring_builder pc pl ps goal facts arithmetic_kind None (after_builder arithmetic_kind) ret in
   let start := (sigma,Running run K (State M c)) in
@@ -244,6 +286,7 @@ Theorem dispatch_builder : forall i init old plan sigma own h ret K M c pc pl ps
     (forall j p P, nth_error places j = Some p -> nth_error Fs j = Some P ->
       root p = root sp /\ root p < a /\ fetch M p = Some (enc_of_prop P)) /\
     builder_answer a env places (fun u => Leave (ret u)) k /\
+    error_source k /\
     resumed_execution i init old start initial plan es sigma own held (fun _ => cmd) F N (S a)
       (Normal (RVal VUnit)) /\
     through_call i start (table_reply i plan) es site /\ client_at i final site /\
@@ -284,16 +327,57 @@ Proof.
     destruct (Get 0 p (enc_of_prop P) ltac:(rewrite Head;reflexivity) eq_refl) as (_ & ReadAt).
     eexists. exact ReadAt. }
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
-  destruct (builder_turn (actual i) pc pl ps goal facts a places (fun u => Leave (ret u))
-    F N (S a) fields Obj Typed) as (k & Dispatch & Reply).
+  destruct (reporting_turn (actual i) pc pl ps goal facts a places (fun u => Leave (ret u))
+    F N (S a) fields Obj Typed) as (k & Dispatch & Reply & Paid).
   set (cmd := builder_request a goal places k).
   destruct (client_progress i start pre plan sigma own entry _ F N (S a)
     (fun _ => cmd) F (State N (S a)) (Normal (RVal VUnit)) [] Before At
     (passage_join _ _ _ _ _ _ Text Dispatch))
     as (es & out & held & Free & Charge & Steps & End & Seen).
   exists places,k,(pre ++ es),held. split;[exact Size|]. split;[exact Points|]. split;[exact Reply|].
-  split;[|exact (conj End (conj Seen (ex_intro _ _ (walks_together _ _ _ First _ _ Steps))))].
+  split;[exact Paid|]. split;[|exact (conj End (conj Seen (ex_intro _ _ (walks_together _ _ _ First _ _ Steps))))].
   eapply resume_copy;[exact Ready|exact Ow|exact Fit|exact Past| |exact End|exact Seen|intros e Bad;discriminate Bad].
   eapply copy_join;[exists events;exact (conj Walk (conj Cost Cause))|].
   apply followed_copy. exists out. exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).
+Qed.
+
+Theorem dispatch_builder : forall i init old plan sigma own h ret K M c pc pl ps goal facts
+    q first count ds L G sp before Fs rest v t,
+  let run := declaring_builder pc pl ps goal facts arithmetic_kind None (after_builder arithmetic_kind) ret in
+  let start := (sigma,Running run K (State M c)) in
+  let initial := at_host i sigma own h run K in
+  ready i -> owed i -> fit (environment i) -> reached i old (begun i init) start ->
+  client_at i initial start ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) L -> locals_at M (RLoc ps) G ->
+  fetch M ps = Some (VSpan q first count) ->
+  fetch M facts = Some (VSpan sp (List.length before) (List.length Fs)) ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  let a := S (S (S (S c))) in
+  let N := memory (born (empty_builder pc pl q first count) (State M a)) in
+  let F := Automatic a :: K in
+  let env := in_builder pc pl ps goal facts a in
+  NativeKernelLinear.builder_at N a ds L G fuel_bound Linear.empty /\
+  builder_links a N 1 0 0 0 2 0 3 0 /\
+  exists places k es held,
+    let cmd := builder_request a goal places k in
+    let site := (sigma,Running cmd F (State N (S a))) in
+    let final := at_host i sigma own held cmd F in
+    List.length places = List.length Fs /\
+    (forall j p P, nth_error places j = Some p -> nth_error Fs j = Some P ->
+      root p = root sp /\ root p < a /\ fetch M p = Some (enc_of_prop P)) /\
+    builder_answer a env places (fun u => Leave (ret u)) k /\
+    resumed_execution i init old start initial plan es sigma own held (fun _ => cmd) F N (S a)
+      (Normal (RVal VUnit)) /\
+    through_call i start (table_reply i plan) es site /\ client_at i final site /\
+    exists route, walk NativeUnrBufferEndpoint.point event non_table_step initial route final.
+Proof.
+  intros i init old plan sigma own h ret K M c pc pl ps goal facts q first count ds L G
+    sp before Fs rest v t run start initial Ready Ow Fit Past Client Context Limits Locals Span
+    Read Origin Window a N F env.
+  destruct (dispatch_with_source i init old plan sigma own h ret K M c pc pl ps goal facts
+    q first count ds L G sp before Fs rest v t Ready Ow Fit Past Client Context Limits Locals Span
+    Read Origin Window) as (Builder & Links & places & k & es & held & Size & Points & Reply & _ & Run).
+  split;[exact Builder|]. split;[exact Links|]. exists places,k,es,held.
+  exact (conj Size (conj Points (conj Reply Run))).
 Qed.

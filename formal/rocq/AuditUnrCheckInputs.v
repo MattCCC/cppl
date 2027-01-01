@@ -91,6 +91,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.read_charge_path
   NativeUnrCheckDelivery.through_charge
   NativeUnrCheckDelivery.false_fee
+  NativeUnrCheckDelivery.paid_report
   NativeUnrCheckDelivery.initial_turn
   NativeUnrCheckDelivery.false_answer
   NativeUnrCheckDelivery.after_comparison
@@ -147,6 +148,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cache_used
   NativeUnrCheckDelivery.comparison_used
+  NativeUnrCheckDelivery.reject_unfinished
   NativeUnrCheckDelivery.live_request
   NativeUnrCheckDelivery.check_operand
   NativeUnrCheckDelivery.accepted_without_table
@@ -164,6 +166,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.routed_system_exit
   NativeUnrCheckDelivery.open_on_return
   NativeUnrCheckDelivery.continue_scan
+  NativeUnrCheckDelivery.no_polynomial_exit
   NativeUnrCheckDelivery.probe_before_load
   NativeUnrCheckDelivery.following_query
   NativeUnrCheckDelivery.cache_after_queries

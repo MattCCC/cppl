@@ -458,9 +458,45 @@ Definition system_pass E a ret K M env places cl f source start :=
   passage E [] start (Running (request_done a env places (fun u => Leave (ret u))) K
     (State (update a cl M) (S f))).
 
+Definition truth_rejected (answer : ending rv) :=
+  match answer with
+  | Normal v => exists err, v = rejected err /\ core_error err
+  | Thrown _ => True
+  end.
+
+Definition refusal_site E a k K M ret J L :=
+  exists cb F N p n holds,
+    let stack := prim_frames n cb F in
+    ((exists d addr, ret = boolean_reply a p n d /\ J = Automatic d :: stack /\
+      L = bool_heap (prim_heap N n holds addr) d) \/
+     (exists cl, L = primitive_heap N n holds p cl /\
+       ((ret = compare_lhs a p n /\ J = stack) \/
+        (ret = from_lhs (at_cell a) (primitive_pointer p cl) /\ J = Caller (fit_exact a p n) :: stack)))) /\
+    forall clock result, truth_rejected result ->
+      passage E [] (ends cb F (State N clock) result) (ends k K (State M clock) result).
+
+Definition refusal_origin E a ret stack base F L k :=
+  forall m, value_frame a m F L ->
+  exists reply frames N env places stamp,
+    a < stamp /\ stamp <= m /\
+    builder_answer a env places (fun u => Leave (ret u)) k /\
+    (forall d answer, passage E []
+      (ends (fun v => prepared_exit m (CReturn v)) F (State L d) answer)
+      (ends reply frames (State N d) answer)) /\
+    ((exists refute p q w sign, reply = proposition_lhs refute a p stamp /\
+      frames = equality_frame stamp (Caller k::stack) /\ N = eq_store base stamp q w sign) \/
+     exists cb part f lhs d rhs j source, truth_return cb /\
+       refusal_site E a cb (truth_stack (Caller k::stack) stamp f d j)
+         (truth_store (eq_store base stamp part 1 false) f lhs d rhs j source) reply frames N).
+
 Definition continuing_lookup a key L k w sign t E F ret K M r St env places :=
   prepared_lookup a key L k w sign t E F ret K M r St /\ refusal_after E a F L ret K M r /\
   next_operand_after E a F L (system_exit E a ret K M) (system_pass E a ret K M env places).
+
+Definition lookup_from entry a key L k w sign t E F ret K M r St env places :=
+  prepared_lookup a key L k w sign t E F ret K M r St /\ refusal_after E a F L ret K M r /\
+  next_operand_after E a F L (system_exit E a ret K M) (system_pass E a ret K M env places) /\
+  refusal_origin E a ret K M F L entry.
 
 (* Keep the original value call when an equality resumes after earlier facts. *)
 Definition issued_operand a key L resume w sign t E F r St ds limits G ret stack base :=
@@ -498,7 +534,7 @@ Lemma direct_to_lookup : forall i tau own h K k refute p a M n ds limits G r St 
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
       issued_operand a key L next w sign t (actual i) F r St ds limits G ret K M /\
-      continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred r) St env places).
+      lookup_from k a key L next w sign t (actual i) F ret K M (Nat.pred r) St env places).
 Proof.
   intros * Ow Fit At Builder Reply Read Low (Width & Size & Y) Bit.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
@@ -568,7 +604,14 @@ Proof.
       exists price,final,value. exact (conj Late (conj (proj1 Only) Exit)). }
     split.
     2: { split.
-         2: { eapply take_restored;[exact Take|].
+         2: { split.
+              2: { intros m (f' & w' & s' & t' & k' & J' & M' & _ & _ & Frames & _).
+                   unfold prepared_stack,division_stack in Frames. injection Frames. intros.
+                   assert (m = S tick) by congruence. subst m.
+                   exists (proposition_lhs refute a p n),F,N,env,places,n.
+                   split;[exact Early|]. split;[lia|]. split;[exact Reply|]. split;[exact Restore|].
+                   left. exists refute,p,q,w,sign. now repeat split. }
+              eapply take_restored;[exact Take|].
               apply (take_right (actual i) refute a p n q w sign x y F M Early (Nat.lt_neq _ _ Low) EqN Y Width).
               intros cell0 d0 rows z g err Error. unfold F,eq_store,eq_memory.
               rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
@@ -610,7 +653,7 @@ Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r 
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
-      continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred r) St env places).
+      lookup_from k a key L next w sign t (actual i) F ret K M (Nat.pred r) St env places).
 Proof.
   intros * Ow Fit At Builder _ Reply Read Low Size Bit.
   destruct (direct_to_lookup i tau own h K k refute p a M n ds limits G r St
@@ -664,7 +707,7 @@ Lemma equation_from_source : forall i tau own h K k refute p a M n ds limits G S
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
       issued_operand a key L next w sign t (actual i) F fuel_bound St ds limits G ret K M /\
-      continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) St env places)) \/
+      lookup_from k a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) St env places)) \/
   ((Nat.eqb w 1 && negb sign) = true /\
    truth_site i first own M n a k K ds limits G fuel_bound St 1 0 0 0 2 0 3 0).
 Proof.
@@ -702,7 +745,7 @@ Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G St w s
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
-      continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) St env places)) \/
+      lookup_from k a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) St env places)) \/
   ((Nat.eqb w 1 && negb sign) = true /\
    at_truth i first own M n a k K ds limits G fuel_bound St 1 0 0 0 2 0 3 0).
 Proof.
@@ -751,12 +794,6 @@ Proof.
       eapply passage_join;[exact Entry|]. apply No. exists 6%Z,false_message. split;[lia|reflexivity].
 Qed.
 
-Definition truth_rejected (answer : ending rv) :=
-  match answer with
-  | Normal v => exists err, v = rejected err /\ core_error err
-  | Thrown _ => True
-  end.
-
 Definition reject_to E k K M f start :=
   exists price d answer, f <= d /\ truth_rejected answer /\ allocation_exit answer /\
     passage E price start (ends k K (State M d) answer).
@@ -799,17 +836,6 @@ Definition delayed_refusal E a k K M ret J L :=
   forall change f result, early_value result ->
     reject_to E k K (changed_builder a change M) f
       (ends ret J (State (changed_builder a change L) f) result).
-
-Definition refusal_site E a k K M ret J L :=
-  exists cb F N p n holds,
-    let stack := prim_frames n cb F in
-    ((exists d addr, ret = boolean_reply a p n d /\ J = Automatic d :: stack /\
-      L = bool_heap (prim_heap N n holds addr) d) \/
-     (exists cl, L = primitive_heap N n holds p cl /\
-       ((ret = compare_lhs a p n /\ J = stack) \/
-        (ret = from_lhs (at_cell a) (primitive_pointer p cl) /\ J = Caller (fit_exact a p n) :: stack)))) /\
-    forall clock result, truth_rejected result ->
-      passage E [] (ends cb F (State N clock) result) (ends k K (State M clock) result).
 
 Definition issued_refusal E a k K M ret J L :=
   delayed_refusal E a k K M ret J L /\ refusal_site E a k K M ret J L.
@@ -1247,7 +1273,7 @@ Lemma truth_to_lookup : forall i tau own h K k cb env places ret a M n q f lhs d
      NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
       issued_operand a key L resume w s x (actual i) frames fuel_bound St ds limits G ret K M /\
-      continuing_lookup a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) St env places) \/
+      lookup_from k a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) St env places) \/
   (exists events picks out clock answer,
      let final := response_point (actual i) picks own out leave K answer 0 in
      host_walk here events final /\ client_at i final (picks,ends leave K (State M clock) answer) /\
@@ -1269,7 +1295,7 @@ Proof.
     ltac:(lia) Back Model Input Away Size)
     as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current & Same & Raised & Resume)|
       (p & ty & x & w & s & cont & J & L & g & Time & Get & Current & Read & Off & Small &
-       TypeOf & Other & Width & [Decline _] & Tail)]].
+       TypeOf & Other & Width & [Decline Refusal] & Tail)]].
   - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
     pose proof (truth_passed (actual i) a M n q f lhs d rhs j source k K cb env places ret g fields
       Early Before Later Last Obj Reply Answer) as Done.
@@ -1347,7 +1373,14 @@ Proof.
              destruct (After None clock answer Error) as (price & final & value & Late & Only & Exit).
              exists price,final,value. exact (conj Late (conj (proj1 Only) Exit)). }
            split.
-           2: { split. 2: { eapply take_restored; [exact Take|].
+           2: { split. 2: { split.
+                   2: { intros m (f' & w' & s' & t' & k' & J' & M' & _ & _ & Frames & _).
+                        unfold prepared_stack,division_stack in Frames. injection Frames. intros.
+                        assert (m = g) by congruence. subst m.
+                        exists cont,J,L,env,places,n.
+                        split;[exact Early|]. split;[lia|]. split;[exact Answer|]. split;[exact Restore|].
+                        right. exists cb,q,f,lhs,d,rhs,j,source. exact (conj Reply Refusal). }
+                   eapply take_restored; [exact Take|].
                    refine (take_operand_map _ _ _ _ _ _ _ _ _ Tail _ _).
                    - intros cell. exact (Finish (Some cell)).
                    - intros cl clock original prior new_fields Value (Lower & Sent).
@@ -1398,7 +1431,7 @@ Theorem truth_before_table : forall i tau own h K k cb env places ret a M n q f 
      host_walk here events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      fetch L (cache_field a) = Some (map_value T_values []) /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
-      continuing_lookup a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) St env places) \/
+      lookup_from k a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) St env places) \/
   (exists events picks out clock answer,
      let final := response_point (actual i) picks own out leave K answer 0 in
      host_walk here events final /\ client_at i final (picks,ends leave K (State M clock) answer) /\
@@ -1462,6 +1495,28 @@ Definition with_refusals i first own a ret K M St P :=
         (system_pass (actual i) a ret (Automatic a::K) ((a,cl)::M) env places))
     i first own a ret K M St P.
 
+Definition with_origins entry i first own a ret K M St P :=
+  operation_with (fun frames L cl (H : Prop) => H /\
+    refusal_after (actual i) a frames L ret (Automatic a::K) ((a,cl)::M) (Nat.pred fuel_bound) /\
+    exists env places, P env places /\
+      next_operand_after (actual i) a frames L (system_exit (actual i) a ret (Automatic a::K) ((a,cl)::M))
+        (system_pass (actual i) a ret (Automatic a::K) ((a,cl)::M) env places) /\
+      exists caller, (caller = entry \/ error_source caller) /\
+        refusal_origin (actual i) a ret (Automatic a::K) ((a,cl)::M) frames L caller)
+    i first own a ret K M St P.
+
+Lemma original_operation : forall entry i first own a ret K M St P,
+  with_origins entry i first own a ret K M St P ->
+  with_refusals i first own a ret K M St P.
+Proof.
+  intros * [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen & Cache &
+    Typed & Val & cl & Prepared & Fail & env & places & Keep & Next & _)|Wait].
+  - left. exists events,picks,out,L,key,x,w,s,frames,resume.
+    refine (conj Walk (conj Seen (conj Cache (conj Typed (conj Val (ex_intro _ cl _)))))).
+    exact (conj Prepared (conj Fail (ex_intro _ env (ex_intro _ places (conj Keep Next))))).
+  - now right.
+Qed.
+
 Lemma operation_entry : forall i first own a ret K M St P,
   with_refusals i first own a ret K M St P ->
   first_operation_for i first own a ret K M St P.
@@ -1498,6 +1553,102 @@ Proof.
     exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
 Qed.
 
+Definition issued_boundary entry i first own a ret K M St P :=
+  let leave := fun v => Leave (ret (CReturn v)) in let F := Automatic a::K in
+  (exists events picks out L d answer,
+    let final := response_point (actual i) picks own out leave F answer 0 in
+    host_walk first events final /\ client_at i final (picks,ends leave F (State L d) answer) /\ a < d /\
+    allocation_exit answer /\ exists cl, L = (a,cl)::M) \/
+  with_origins entry i first own a ret K M St P.
+
+Lemma issued_prefix : forall entry i first steps mid own a ret K M St P,
+  host_walk first steps mid -> issued_boundary entry i mid own a ret K M St P ->
+  issued_boundary entry i first own a ret K M St P.
+Proof.
+  intros * Before [(events & picks & out & L & d & answer & Walk & Seen)|
+      [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen)|
+       (events & picks & out & L & n & frames & resume & Walk & Seen)]].
+  - left. exists (steps ++ events),picks,out,L,d,answer.
+    exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
+  - right. left. exists (steps ++ events),picks,out,L,key,x,w,s,frames,resume.
+    exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
+  - right. right. exists (steps ++ events),picks,out,L,n,frames,resume.
+    exact (conj (walks_together _ _ _ Before _ _ Walk) Seen).
+Qed.
+
+Lemma boundary_projection : forall entry i first own a ret K M St P,
+  issued_boundary entry i first own a ret K M St P -> builder_boundary i first own a ret K M St P.
+Proof.
+  intros * [Exit|Look];[now left|right;exact (original_operation entry _ _ _ _ _ _ _ _ _ Look)].
+Qed.
+
+Lemma proposition_issued : forall i tau own h K k refute p a M cell n ds limits G St Q env places ret,
+  let N := (a,cell)::M in let F := Automatic a::K in let c := proposition_call refute a p k in
+  let first := at_host i tau own h c F in let entry := (tau,Running c F (State N n)) in
+  let leave := fun v => Leave (ret (CReturn v)) in
+  let next := request_done a env places (fun u => Leave (ret u)) in
+  owed i -> fit (environment i) -> client_at i first entry -> a < n ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound St ->
+  builder_links a N 1 0 0 0 2 0 3 0 ->
+  fetch N (cache_field a) = Some (map_value T_values []) ->
+  fetch N p = Some (enc_of_prop Q) -> root p < a ->
+  NativeKernelTrees.prop_fits Q -> NativeKernelLinearSystem.admitted Q ->
+  builder_answer a env places (fun u => Leave (ret u)) k ->
+  (refute = true -> places = []) ->
+  (forall entry, k = entry \/ error_source k -> forall P : links -> list place -> Prop, P env places -> issued_boundary entry i first own a ret K M St P) \/
+  exists events picks out d,
+    let call := at_host i picks own out next F in
+    host_walk first events call /\ client_at i call (picks,Running next F (State N d)) /\ a < d.
+Proof.
+  intros * leave next Ow Fit At Early Builder Links Empty Read Low Size Allowed Answer Last.
+  destruct Q as [T x y| | | | | |];try contradiction.
+  - destruct T as [w sign| | |];try contradiction.
+    destruct (equation_prefix i tau own h F k refute p a N n ds limits G St w sign x y env places ret
+      Ow Fit At Builder Links Answer Read Low Size Early)
+      as [[(events & picks & out & d & result & Exit & Seen0 & Time & Only)|
+           (events & picks & out & L & key & t & J & cb & Walk & Seen & Current & Valid & Key & Prepared)]|
+          (_ & picks & out & q & f & lhs & d & rhs & j & source & term & t & holds & cb &
+           start & Head & Seen & _ & Before & Later & End & Current & _ & Arg & Away & Small & Reply)].
+    + left. intros k0 Source P Keeps. left. exists events,picks,out,N,d,result.
+      exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
+    + left. intros k0 Source P Keeps. right. left. exists events,picks,out,L,key,t,w,sign,J,cb.
+      split;[exact Walk|]. split;[exact Seen|]. split.
+      2: { split;[exact Valid|]. split;[exact Key|]. exists cell.
+           destruct Prepared as (Ready & Fail & Next & Origin). split;[exact Ready|]. split;[exact Fail|].
+           exists env,places. split;[exact Keeps|]. split;[exact Next|]. exists k. now split. }
+      destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
+      now rewrite Same.
+    + destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
+      destruct (truth_before_table i picks own out F k cb env places ret a N n q f lhs d rhs j source
+        ds limits G St term t holds Ow Fit Seen Early Before Later End Current
+        (eq_trans Same Empty) Arg Away Small Reply Answer)
+        as [Find|[(history & rho & last & clock & answer & Exit & Seen0 & Time & Only)|
+            [(history & last & clock & Walk & Here & Time)|
+             (history & last & clock & continuation & frames & L & Walk & Here & Model & _ & Return)]]].
+      * left. intros k0 Source P Keeps. refine (issued_prefix k0 _ _ _ _ _ _ _ _ _ _ P Head _). right. left.
+        destruct Find as (fs & rho & last & L & key & x0 & width & sign0 & J & resume & Run & Link & Cache & Typed & Val & Lookup).
+        exists fs,rho,last,L,key,x0,width,sign0,J,resume. split;[exact Run|]. split;[exact Link|].
+        split;[exact Cache|]. split;[exact Typed|]. split;[exact Val|]. exists cell.
+        destruct Lookup as (Ready & Fail & Next & Origin). split;[exact Ready|]. split;[exact Fail|].
+        exists env,places. split;[exact Keeps|]. split;[exact Next|]. exists k. now split.
+      * left. intros k0 Source P Keeps. refine (issued_prefix k0 _ _ _ _ _ _ _ _ _ _ P Head _). left.
+        exists history,rho,last,N,clock,answer.
+        exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
+      * right. exists (start ++ history),picks,last,clock.
+        split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|lia].
+      * left. intros k0 Source P Keeps. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
+        split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|].
+        exists ds,limits,G,cell. split;[exact Model|]. split;[exact Builder|].
+        split;[exact Links|]. split;[exact Empty|]. exists env,places. exact (conj Return Keeps).
+  - destruct (false_leaves (actual i) refute p a M cell n K k env places ret ds limits G fuel_bound
+      St Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
+    destruct (client_progress i entry [] (turn (actual i)) tau own h c F N n leave F (State L d) answer price
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Exit)
+      as (steps & events & out & _ & _ & Move & _ & Seen).
+    left. intros k0 Source P Keeps. left. exists events,tau,out,L,d,answer. split;[exact Move|].
+    split;[exact Seen|]. split;[lia|exact (conj Only Head)].
+Qed.
+
 Lemma proposition_boundary : forall i tau own h K k refute p a M cell n ds limits G St Q env places ret,
   let N := (a,cell)::M in let F := Automatic a::K in let c := proposition_call refute a p k in
   let first := at_host i tau own h c F in let entry := (tau,Running c F (State N n)) in
@@ -1517,56 +1668,72 @@ Lemma proposition_boundary : forall i tau own h K k refute p a M cell n ds limit
     host_walk first events call /\ client_at i call (picks,Running next F (State N d)) /\ a < d.
 Proof.
   intros * leave next Ow Fit At Early Builder Links Empty Read Low Size Allowed Answer Last.
-  destruct Q as [T x y| | | | | |];try contradiction.
-  - destruct T as [w sign| | |];try contradiction.
-    destruct (equation_prefix i tau own h F k refute p a N n ds limits G St w sign x y env places ret
-      Ow Fit At Builder Links Answer Read Low Size Early)
-      as [[(events & picks & out & d & result & Exit & Seen0 & Time & Only)|
-           (events & picks & out & L & key & t & J & cb & Walk & Seen & Current & Valid & Key & Prepared)]|
-          (_ & picks & out & q & f & lhs & d & rhs & j & source & term & t & holds & cb &
-           start & Head & Seen & _ & Before & Later & End & Current & _ & Arg & Away & Small & Reply)].
-    + left. intros P Keeps. left. exists events,picks,out,N,d,result.
-      exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
-    + left. intros P Keeps. right. left. exists events,picks,out,L,key,t,w,sign,J,cb.
-      split;[exact Walk|]. split;[exact Seen|]. split.
-      2: { split;[exact Valid|]. split;[exact Key|]. exists cell.
-           destruct Prepared as (Ready & Fail & Next). split;[exact Ready|]. split;[exact Fail|].
-           exists env,places. exact (conj Keeps Next). }
-      destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
-      now rewrite Same.
-    + destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Current eq_refl eq_refl eq_refl) as (_ & Same & _).
-      destruct (truth_before_table i picks own out F k cb env places ret a N n q f lhs d rhs j source
-        ds limits G St term t holds Ow Fit Seen Early Before Later End Current
-        (eq_trans Same Empty) Arg Away Small Reply Answer)
-        as [Find|[(history & rho & last & clock & answer & Exit & Seen0 & Time & Only)|
-            [(history & last & clock & Walk & Here & Time)|
-             (history & last & clock & continuation & frames & L & Walk & Here & Model & _ & Return)]]].
-      * left. intros P Keeps. refine (boundary_prefix _ _ _ _ _ _ _ _ _ _ P Head _). right. left.
-        destruct Find as (fs & rho & last & L & key & x0 & width & sign0 & J & resume & Run & Link & Cache & Typed & Val & Lookup).
-        exists fs,rho,last,L,key,x0,width,sign0,J,resume. split;[exact Run|]. split;[exact Link|].
-        split;[exact Cache|]. split;[exact Typed|]. split;[exact Val|]. exists cell.
-        destruct Lookup as (Ready & Fail & Next). split;[exact Ready|]. split;[exact Fail|].
-        exists env,places. exact (conj Keeps Next).
-      * left. intros P Keeps. refine (boundary_prefix _ _ _ _ _ _ _ _ _ _ P Head _). left.
-        exists history,rho,last,N,clock,answer.
-        exact (conj Exit (conj Seen0 (conj Time (conj Only (ex_intro _ cell eq_refl))))).
-      * right. exists (start ++ history),picks,last,clock.
-        split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|lia].
-      * left. intros P Keeps. right. right. exists (start ++ history),picks,last,L,clock,frames,continuation.
-        split;[exact (walks_together _ _ _ Head _ _ Walk)|]. split;[exact Here|].
-        exists ds,limits,G,cell. split;[exact Model|]. split;[exact Builder|].
-        split;[exact Links|]. split;[exact Empty|]. exists env,places. exact (conj Return Keeps).
-  - destruct (false_leaves (actual i) refute p a M cell n K k env places ret ds limits G fuel_bound
-      St Builder Answer Last Read) as (price & L & d & answer & Time & Head & Only & Exit).
-    destruct (client_progress i entry [] (turn (actual i)) tau own h c F N n leave F (State L d) answer price
-      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) At Exit)
-      as (steps & events & out & _ & _ & Move & _ & Seen).
-    left. intros P Keeps. left. exists events,tau,out,L,d,answer. split;[exact Move|].
-    split;[exact Seen|]. split;[lia|exact (conj Only Head)].
+  destruct (proposition_issued i tau own h K k refute p a M cell n ds limits G St Q env places ret
+    Ow Fit At Early Builder Links Empty Read Low Size Allowed Answer Last) as [Done|Next];[left|now right].
+  intros P Keep. exact (boundary_projection k _ _ _ _ _ _ _ _ _ (Done k (or_introl eq_refl) P Keep)).
 Qed.
 
 (* Successful literal tests consume a fact without accessing a table.
    The same Builder, including its empty cache, is passed to the next fact. *)
+Theorem facts_with_origin : forall i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound,
+  let N := (a,cell)::M in let F := Automatic a::K in let env := in_builder pc pl ps goal facts a in
+  let leave := fun u => Leave (ret u) in
+  owed i -> fit (environment i) ->
+  fetch M goal = Some (enc_of_prop P) -> root goal < a ->
+  NativeKernelTrees.prop_fits P -> NativeKernelLinearSystem.admitted P ->
+  every NativeKernelTrees.prop_fits Fs -> every NativeKernelLinearSystem.admitted Fs ->
+  NativeKernelLinear.builder_at N a ds limits G fuel_bound St ->
+  builder_links a N 1 0 0 0 2 0 3 0 ->
+  fetch N (cache_field a) = Some (map_value T_values []) ->
+  forall places j tau h k n,
+    let cmd := builder_request a goal places k in let first := at_host i tau own h cmd F in
+    List.length places <= bound -> j + List.length places = List.length Fs ->
+    (forall l p Q, nth_error places l = Some p -> nth_error Fs (j+l) = Some Q ->
+      root p < a /\ fetch M p = Some (enc_of_prop Q)) ->
+    a < n -> builder_answer a env places leave k ->
+    client_at i first (tau,Running cmd F (State N n)) ->
+    forall entry, k = entry \/ error_source k ->
+      issued_boundary entry i first own a ret K M St (remaining_facts a M bound).
+Proof.
+  intros i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound N F env leave Ow Fit Goal Earlier
+    Fits Admit Sizes Valid Builder Links Empty places.
+  induction places as [|p tail IH];intros j tau h k n cmd first Short Len Points Old Reply At entry0 Source.
+  all: destruct (builder_choice M a goal Fs P _ j k Goal Earlier Fits Admit Sizes Valid Len Points)
+    as (refute & q & Q & Eq & Read & Off & Size & Ok & Which).
+  all: assert (Now : fetch ((a,cell)::M) q = Some (enc_of_prop Q))
+    by (rewrite NativeCxxLogic.fetch_there by lia;exact Read).
+  all: unfold first,cmd in At |- *;rewrite Eq in At |- *.
+  all: destruct (proposition_issued i tau own h K k refute q a M cell n ds limits G St Q env _ ret
+      Ow Fit At Old Builder Links Empty Now Off Size Ok Reply
+      ltac:(destruct Which as [(Equal & _)|(rem & _ & Nope & _)];congruence))
+    as [Done|(events & picks & held & d & Walk & Seen & Time)];[apply (Done entry0 Source);split;[exact Short|];
+      exists pc,pl,ps,goal,facts,Fs,P,j;exact (conj eq_refl (conj Goal (conj Earlier (conj Fits
+        (conj Admit (conj Sizes (conj Valid (conj Len Points))))))))|].
+  - destruct (system_before_leave (actual i) M d a cell ds limits G fuel_bound St ret K Builder)
+      as (v & cl & Move & Object).
+    set (c := final_value a leave).
+    set (entry := (picks,Running c F (State N d))).
+    destruct (client_progress i entry [] (turn (actual i)) picks own held c F N d
+      (fun z => Leave (ret (CReturn z))) F (State ((a,cl)::M) d) (system_ok v) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Move)
+      as (steps & out & live & _ & _ & Pass & _ & AtEnd).
+    left. exists (events ++ out),picks,live,((a,cl)::M),d,(system_ok v).
+    split;[exact (walks_together _ _ _ Walk _ _ Pass)|exact (conj AtEnd (conj Time (conj I (ex_intro _ cl eq_refl))))].
+  - destruct (fact_tail a M cell j p tail Fs Len Points) as (LaterPoints & Typed).
+    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+    destruct (reporting_turn (actual i) pc pl ps goal facts a tail leave F N d fields Obj Typed)
+      as (cb & Text & Reply' & Reported).
+    set (c := visit_facts arithmetic_kind env tail leave).
+    set (entry := (picks,Running c F (State N d))).
+    set (next := builder_request a goal tail cb).
+    destruct (client_progress i entry [] (turn (actual i)) picks own held c F N d
+      (fun _ => next) F (State N d) (Normal (RVal VUnit)) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
+      as (steps & out & live & _ & _ & Pass & _ & Here).
+    exact (issued_prefix entry0 _ _ _ _ _ _ _ _ _ _ _ (walks_together _ _ _ Walk _ _ Pass)
+      (IH (S j) picks live cb d ltac:(cbn [List.length] in Short;lia) ltac:(cbn [List.length] in Len;lia) LaterPoints Time Reply' Here entry0 (or_intror Reported))).
+Qed.
+
 Theorem facts_before_member : forall i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound,
   let N := (a,cell)::M in let F := Automatic a::K in let env := in_builder pc pl ps goal facts a in
   let leave := fun u => Leave (ret u) in
@@ -1587,40 +1754,9 @@ Theorem facts_before_member : forall i own ret K M a pc pl ps goal facts ds limi
     builder_boundary i first own a ret K M St (remaining_facts a M bound).
 Proof.
   intros i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound N F env leave Ow Fit Goal Earlier
-    Fits Admit Sizes Valid Builder Links Empty places.
-  induction places as [|p tail IH];intros j tau h k n cmd first Short Len Points Old Reply At.
-  all: destruct (builder_choice M a goal Fs P _ j k Goal Earlier Fits Admit Sizes Valid Len Points)
-    as (refute & q & Q & Eq & Read & Off & Size & Ok & Which).
-  all: assert (Now : fetch ((a,cell)::M) q = Some (enc_of_prop Q))
-    by (rewrite NativeCxxLogic.fetch_there by lia;exact Read).
-  all: unfold first,cmd in At |- *;rewrite Eq in At |- *.
-  all: destruct (proposition_boundary i tau own h K k refute q a M cell n ds limits G St Q env _ ret
-      Ow Fit At Old Builder Links Empty Now Off Size Ok Reply
-      ltac:(destruct Which as [(Equal & _)|(rem & _ & Nope & _)];congruence))
-    as [Done|(events & picks & held & d & Walk & Seen & Time)];[apply Done;split;[exact Short|];
-      exists pc,pl,ps,goal,facts,Fs,P,j;exact (conj eq_refl (conj Goal (conj Earlier (conj Fits
-        (conj Admit (conj Sizes (conj Valid (conj Len Points))))))))|].
-  - destruct (system_before_leave (actual i) M d a cell ds limits G fuel_bound St ret K Builder)
-      as (v & cl & Move & Object).
-    set (c := final_value a leave).
-    set (entry := (picks,Running c F (State N d))).
-    destruct (client_progress i entry [] (turn (actual i)) picks own held c F N d
-      (fun z => Leave (ret (CReturn z))) F (State ((a,cl)::M) d) (system_ok v) []
-      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Move)
-      as (steps & out & live & _ & _ & Pass & _ & AtEnd).
-    left. exists (events ++ out),picks,live,((a,cl)::M),d,(system_ok v).
-    split;[exact (walks_together _ _ _ Walk _ _ Pass)|exact (conj AtEnd (conj Time (conj I (ex_intro _ cl eq_refl))))].
-  - destruct (fact_tail a M cell j p tail Fs Len Points) as (LaterPoints & Typed).
-    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
-    destruct (builder_turn (actual i) pc pl ps goal facts a tail leave F N d fields Obj Typed)
-      as (cb & Text & Reply').
-    set (c := visit_facts arithmetic_kind env tail leave).
-    set (entry := (picks,Running c F (State N d))).
-    set (next := builder_request a goal tail cb).
-    destruct (client_progress i entry [] (turn (actual i)) picks own held c F N d
-      (fun _ => next) F (State N d) (Normal (RVal VUnit)) []
-      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
-      as (steps & out & live & _ & _ & Pass & _ & Here).
-    exact (boundary_prefix _ _ _ _ _ _ _ _ _ _ _ (walks_together _ _ _ Walk _ _ Pass)
-      (IH (S j) picks live cb d ltac:(cbn [List.length] in Short;lia) ltac:(cbn [List.length] in Len;lia) LaterPoints Time Reply' Here)).
+    Fits Admit Sizes Valid Builder Links Empty places j tau h k n cmd first Short Len Points Old Reply At.
+  exact (boundary_projection k _ _ _ _ _ _ _ _ _
+    (facts_with_origin i own ret K M a pc pl ps goal facts ds limits G St Fs P cell bound
+      Ow Fit Goal Earlier Fits Admit Sizes Valid Builder Links Empty places j tau h k n
+      Short Len Points Old Reply At k (or_introl eq_refl))).
 Qed.

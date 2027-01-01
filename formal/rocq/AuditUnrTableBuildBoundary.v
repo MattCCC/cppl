@@ -26,6 +26,11 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.truth_passed
   NativeUnrTableBuildBoundary.truth_to_lookup
   NativeUnrTableBuildBoundary.truth_before_table
+  NativeUnrTableBuildBoundary.original_operation
+  NativeUnrTableBuildBoundary.issued_prefix
+  NativeUnrTableBuildBoundary.boundary_projection
+  NativeUnrTableBuildBoundary.proposition_issued
+  NativeUnrTableBuildBoundary.facts_with_origin
   NativeUnrTableBuildBoundary.boundary_prefix
   NativeUnrTableBuildBoundary.proposition_boundary
   NativeUnrTableBuildBoundary.facts_before_member

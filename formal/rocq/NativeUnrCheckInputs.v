@@ -991,10 +991,9 @@ Definition received_value i init es z first x post owner :=
     NativeUnrCheckSystem.system_owner i first owner a ret J N /\
     (forall prefix y tail client fresh, post = prefix ++ tail -> runs x prefix y ->
       NativeUnrCheckDelivery.open_builder i y tail z client owner ret (Automatic a::J) ((a,fresh)::N) a) /\
-    ((exists pre mid tail rho out value,
-      es = pre ++ tail /\ runs (Route.initial i init) pre mid /\ runs mid tail z /\
-      NativeUnrCheckDelivery.polynomial_exit i mid tail z rho owner out a term ty n f key K M d value) \/
-     started_value i init es z owner a term ty n f key K M d w sign v).
+    (exists k, NativeUnrTableBuildFacts.error_source k /\
+      NativeUnrTableBuildBoundary.refusal_origin (actual i) a ret (Automatic a::J) ((a,cl)::N) K M k) /\
+    started_value i init es z owner a term ty n f key K M d w sign v.
 
 Definition settled_activity i init es z :=
   NativeUnrCheckDelivery.activity_with (fun first x post owner P =>
@@ -1008,7 +1007,7 @@ Lemma receive_at_load : forall i init es z,
   NativeUnrCheckDelivery.read_activity i init es z -> settled_activity i init es z.
 Proof.
   intros * Ready Ow Fit Earlier Prior (_ & tau0 & own0 & h0 & q0 & f0 & K0 & raw0 & l0 & x0 & fees & next &
-    Final & _)
+    Final & Get & Hit & Ask & _)
     (start & x & post & sigma & owner & mem & j & args & k & J0 & Cut & Before & After & On & Class &
       Paid & Probe & Result).
   set (current := at_host i tau0 own0 h0 (Load q0 f0) K0).
@@ -1018,7 +1017,7 @@ Proof.
     (conj Result _)))))))).
   destruct Result as (count & prefix & entry & suffix & picks & storage & a & term & ty & n & f & key &
     tick & K & M & v & w & sign & ds & limits & G & ret & J & N & cl & Split & First & Rest &
-    Here & Site & Low & Time & Valid & Empty & Key & Builder & Norm & Ty & Away & Frame & Return & Caller &
+    Here & Site & Low & Time & Valid & Empty & Key & Builder & Norm & Ty & Away & Frame & Return & Caller & Origin &
     lead & y & later & g & pl & held & events & rho & out & d & value & mid & tail &
     Parts & Head & Run & Walk & Call & View & Slice & Sent & Left & At & Path & Seen & Large &
     Good & Safe & Response).
@@ -1026,8 +1025,9 @@ Proof.
   refine (conj Low (conj _ (conj Valid (conj Builder (conj Ty (conj Away (conj Frame
     (conj Return _))))))));[lia|].
   split;[exact Caller|].
-  split;[exact (NativeUnrCheckDelivery.open_on_return i x post z sigma owner mem j args k J0
-    a ret J N Caller (proj2 (proj1 Class)))|].
+  pose proof (NativeUnrCheckDelivery.open_on_return i x post z sigma owner mem j args k J0
+    a ret J N Caller (proj2 (proj1 Class))) as Active.
+  split;[exact Active|]. split;[exact Origin|].
   set (base := start ++ prefix ++ lead ++ events).
   assert (Divide : es = base ++ tail)
     by (unfold base;rewrite Cut,Split,Parts,Slice;now repeat rewrite <- app_assoc).
@@ -1035,8 +1035,14 @@ Proof.
     by exact (routed_join _ _ _ _ _ Before (routed_join _ _ _ _ _ First (routed_join _ _ _ _ _ Head Sent))).
   destruct Response as [Exit|(_ & Width & Size & gap & r & p & t & u & rem & saved & cont & live &
     More & Arrive & Step & End & _ & FirstAt & _ & Clock & Install & _ & Reached & Done & Last & Advance)].
-  - left. exists base,mid,tail,rho,out,value. exact (conj Divide (conj Begin (conj Left Exit))).
-  - right. split;[exact Width|]. split;[exact Size|].
+  - destruct Origin as (reply & Reports & Callback). exfalso.
+    refine (NativeUnrCheckDelivery.no_polynomial_exit i tau0 own0 h0 q0 f0 K0 raw0 l0 x0 fees next
+      mid tail z rho owner out a term ty n f key K M d value ret (Automatic a::J) ((a,cl)::N) reply
+      Get Hit Ask Final Frame Reports Callback _ Exit).
+    refine (Active (prefix ++ lead ++ events) mid tail _ cl _
+      (routed_join _ _ _ _ _ First (routed_join _ _ _ _ _ Head Sent))).
+    now rewrite Split,Parts,Slice,!app_assoc.
+  - split;[exact Width|]. split;[exact Size|].
     exists (base ++ gap),r,p,t,u,rem,rho,live.
     assert (Full : es = (base ++ gap) ++ BeginCell (enc_expression [] 0) :: rem)
       by now rewrite Divide,More,app_assoc.
