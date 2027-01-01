@@ -283,7 +283,7 @@ class Reader {
                 if (!coefficient) {
                     return std::unexpected(coefficient.error());
                 }
-                if (auto added = accumulate(result, factors, *coefficient); !added) {
+                if (auto added = accumulate(result, std::move(factors), *coefficient); !added) {
                     return std::unexpected(added.error());
                 }
             }
@@ -301,8 +301,10 @@ class Reader {
     }
 
     // `coefficient` is already a coefficient of the type: ring arithmetic
-    // produced it.
-    std::expected<void, CoreError> accumulate(Work& into, const std::vector<Term>& factors, Wide coefficient) {
+    // produced it. A new row takes the factors as they are given: it copies
+    // those of another polynomial and moves those a product has just merged.
+    template <class Factors>
+    std::expected<void, CoreError> accumulate(Work& into, Factors&& factors, Wide coefficient) {
         if (coefficient == 0) {
             return {};
         }
@@ -314,7 +316,7 @@ class Reader {
             into.constant = *constant;
             return {};
         }
-        auto [entry, inserted] = into.terms.try_emplace(factors, Wide{0});
+        auto [entry, inserted] = into.terms.try_emplace(std::forward<Factors>(factors), Wide{0});
         auto combined = ring_add(type_, entry->second, coefficient);
         if (!combined) {
             return std::unexpected(combined.error());
