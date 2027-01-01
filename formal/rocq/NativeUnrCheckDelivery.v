@@ -136,6 +136,7 @@ Definition classified i init es z prefix x post sigma held mem j args k K :=
   let M := memory (src held mem) in let n := next (src held mem) in
   (before_dispatch x post /\ G.guarded_at i first x post z held k K start M n j args) \/
   (delivery i init es z prefix x post /\ G.until_member i first x post z held n /\
+    G.observed_frame i first held Linear.empty /\
     exists pc rows goal pl locals, j = T.system_variant /\
       args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
       G.reached_declaration i first x post z held k K M n rows locals).
@@ -512,14 +513,16 @@ Proof.
     apply app_eq_nil in Price as [_ Impossible]. discriminate Impossible.
 Qed.
 
-Definition completed_probe i first x post z owner :=
+Definition completed_probe_by
+    (probe : command -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> nat -> Prop)
+    i first x post z owner :=
   exists front prior tau h cmd K M d t fs y returned back gap picks saved p resume F mid ev rest,
     let start := at_host i tau owner h cmd K in
     let query := at_host i picks owner saved (Invoke 134 [RLoc p] resume) F in
     post = front ++ fs ++ gap ++ ev::rest /\ runs x front prior /\ runs prior fs y /\
     runs y gap mid /\ runs mid (ev::rest) z /\
     host_walk first front start /\ calling (snd prior) = Some start /\
-    client_at i start (tau,Running cmd K (State M d)) /\ G.probe_at cmd M d /\
+    client_at i start (tau,Running cmd K (State M d)) /\ probe cmd K M d /\
     NativeUnrTableReceivers.linked (fst (fst prior)) M d (memory (space (fst (fst prior)))) cmd /\
     NativeUnrTableRouting.locate (fst (fst prior)) start = Some t /\
     body (AtSite t start) fs (AtClient returned back) /\
@@ -527,6 +530,31 @@ Definition completed_probe i first x post z owner :=
     host_walk back gap query /\ effects gap = [] /\ calling (snd mid) = Some query /\
     exists T g, end_delivered i mid (ev :: rest) z picks owner saved p resume F T g
       (probe_continued i cmd M picks owner p resume F g z).
+
+Definition completed_probe :=
+  completed_probe_by (fun cmd _ M d => G.probe_at cmd M d).
+
+Definition framed_probe i :=
+  completed_probe_by (fun cmd K M d => G.probe_at cmd M d /\ G.probe_frame i Linear.empty cmd K M d) i.
+
+Lemma frame_of_probe : forall i first x post z owner,
+  G.observed_frame i first owner Linear.empty ->
+  completed_probe i first x post z owner -> framed_probe i first x post z owner.
+Proof.
+  intros * (events & sigma & storage & raw & J & N & n & Path & Table & At & Frame)
+    (front & prior & tau & h & cmd & K & M & d & t & fs & y & returned & back & gap & picks & saved &
+      p & resume & F & mid & ev & rest & Part & Head & Body & Gap & Tail & Walk & Call & View & Probe & More).
+  assert (Member : at_table (at_host i tau owner h cmd K) = true).
+  { destruct (proj1 Probe) as [(a & key & k & -> & _)|(a & k & -> & _)];reflexivity. }
+  pose proof (first_call_unique _ _ _ Path Table _ _ Walk Member) as Same.
+  injection Same as -> -> -> ->.
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Old.
+  rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ View) in Old.
+  injection Old as <- <-.
+  exists front,prior,tau,h,cmd,K,M,d,t,fs,y,returned,back,gap,picks,saved,p,resume,F,mid,ev,rest.
+  exact (conj Part (conj Head (conj Body (conj Gap (conj Tail (conj Walk
+    (conj Call (conj View (conj (conj Probe Frame) More))))))))).
+Qed.
 
 Definition queries_completed i init es z :=
   forall pre x post first owner n b s, es = pre ++ post -> runs (initial i init) pre x ->
@@ -1517,7 +1545,7 @@ Lemma classify_charge : forall i init es z prefix x post sigma held mem j args k
   classified_at_load i init es z prefix x post sigma held mem j args k K.
 Proof.
   intros * Get Hit Ask End Unfinished Covered. split;[exact Covered|].
-  destruct Covered as [[Quiet [Guard [Early|Decl]]]|[_ [_ Decl]]].
+  destruct Covered as [[Quiet [Guard [Early|Decl]]]|[_ [_ [_ Decl]]]].
   - exfalso. exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
   - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Unfinished Decl).
   - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Unfinished Decl).
@@ -3209,7 +3237,7 @@ Definition first_activity i init es z :=
     let first := at_host i sigma held mem (Invoke j args k) K in
     es = prefix ++ post /\ runs (initial i init) prefix x /\ runs x post z /\ at_client x first /\
     classified_at_load i init es z prefix x post sigma held mem j args k K /\
-    delivery i init es z prefix x post /\ completed_probe i first x post z held.
+    delivery i init es z prefix x post /\ framed_probe i first x post z held.
 
 Lemma activity_before : forall ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
     init es z prefix previous flag s post sigma held mem j args k K,
@@ -3229,12 +3257,12 @@ Proof.
   assert (Begin : at_client x first) by (exists s;reflexivity).
   refine (conj Cut (conj Before (conj After (conj Begin (conj Class _))))).
   destruct (proj1 Class) as [[_ [(tau & owner & h & q & f & J & pi & fs & End & Full & _) _]]|
-    (Delivery & Until & _)].
+    (Delivery & Until & Frame & _)].
   - exfalso. pose proof (no_probe_in_client _ _ _ _ Full eq_refl Begin) as Free.
     exact (literal_before_charge ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
       x post z Ow Fit Get Hit Ask Charge Free Selected).
-  - exact (conj Delivery (Queries prefix x post first held (next (src held mem)) flag s
-      Cut Before eq_refl Until)).
+  - split;[exact Delivery|]. refine (frame_of_probe _ _ _ _ _ _ Frame _).
+    exact (Queries prefix x post first held (next (src held mem)) flag s Cut Before eq_refl Until).
 Qed.
 
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame
