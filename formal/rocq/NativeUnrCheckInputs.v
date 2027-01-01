@@ -166,7 +166,7 @@ Definition pending_load i init es z :=
     reached i init path now /\ B.observes i first now /\ kept i (snd now) /\
     boundary j /\ bound_call M j args /\
     ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
-     returned_translation i init es z (S (List.length post))) /\
+     ordinary_translation i init es z now (S (List.length post))) /\
     system_inputs M (Invoke j args) /\
     NativeUnrCheckDelivery.classified_at_load i init es z prefix x (e :: post) picks held mem j args k J /\
     (forall fs mid suffix rho out d result,
@@ -274,7 +274,14 @@ Proof.
     apply (Missing q f Is).
     exists prefix,e,post,previous,flag,s,path,picks,held,mem,j,args,k,J.
     refine (conj Cut (conj Start (conj Rest (conj Past (conj Seen (conj Safe (conj Hit
-      (conj Bound (conj Gate (conj SystemInputs (conj _ Unanswered))))))))))).
+      (conj Bound (conj _ (conj SystemInputs (conj _ Unanswered))))))))))).
+    { destruct Gate as [First|EarlierReturn];[now left|right].
+      destruct SystemInputs as (pc & pl & goal & ds & limits & G & Fs & P &
+        a & n & sp & front & tail & v & t & Form & _).
+      pose proof (f_equal (fun invoke => invoke k) Form) as Eq.
+      unfold NativeUnrTableBuildSystemCall.system_call in Eq. injection Eq as -> _.
+      exact (NativeUnrCheckDelivery.ordinary_before_system i init es z Ready Ow Fit Earlier
+        prefix (e::post) previous flag s picks held mem args k J Cut Start EarlierReturn). }
     subst cmd.
     destruct Request as (value & l & term & ds' & next & trace & r & w & t' & u' & rho' & held' & mem' & F' &
       Get & Demand & Ask & _).

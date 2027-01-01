@@ -501,6 +501,95 @@ Proof.
     unfold launch_builder. rewrite Eq. exact I.
 Qed.
 
+From CppL Require Import NativeKernelInterface NativeKernelEncoding NativeUnrTableBuildProposition
+  NativeUnrTableBuildSystem NativeUnrTablePathStep NativeUnrTableClientPath.
+From CppL Require NativeKernelLinearSystemMain NativeKernelLinearSystem NativeKernelTrees
+  NativeUnrTablePathState NativeKernelLinear NativeUnrTableBuilder NativeUnrBufferClient.
+
+Definition first_translation i y suffix z rho owner storage J M a context limit ps goal facts ret :=
+  exists gap mid ev rest out places k refute p Q,
+    let start := NativeUnrTableBuilder.builder_live context limit ps goal facts
+      (after_builder arithmetic_kind) ret (at_cell a) in
+    let cmd := proposition_call refute a p k in let next := at_host i rho owner out cmd J in
+    suffix = gap ++ ev::rest /\ requests gap = [] /\
+    runs y gap mid /\ runs mid (ev::rest) z /\
+    host_walk (at_host i rho owner storage start J) gap next /\ at_client mid next /\
+    client_at i next (rho,Running cmd J (State M (S a))) /\
+    builder_request a goal places k = cmd /\
+    builder_answer a (in_builder context limit ps goal facts a) places (fun u => Leave (ret u)) k /\
+    fetch M p = Some (enc_of_prop Q) /\ root p < a /\
+    NativeKernelTrees.prop_fits Q /\ NativeKernelLinearSystem.admitted Q /\
+    ((places = [] /\ refute = true /\ p = goal) \/
+      exists tail, places = p :: tail /\ refute = false).
+
+Lemma start_translation : forall i tau own h q f K v l x ds resume y suffix z
+  rho owner storage J M a context limit ps goal facts ret span before Fs remaining w t P obj,
+  let current := at_host i tau own h (Load q f) K in
+  let start := NativeUnrTableBuilder.builder_live context limit ps goal facts
+    (after_builder arithmetic_kind) ret (at_cell a) in
+  let here := at_host i rho owner storage start J in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
+  f v = Acquire ds resume -> at_client z current -> runs y suffix z -> at_client y here ->
+  client_at i here (rho,Running start J (State M (S a))) ->
+  fetch M (at_cell a) = Some (VObj C_Builder obj) ->
+  fetch M facts = Some (VSpan span (List.length before) (List.length Fs)) ->
+  NativeKernelLinearSystemMain.fact_origin M span w ->
+  NativeKernelLinearSystemMain.fact_window True span w t before (map enc_of_prop Fs) remaining ->
+  root span < a -> fetch M goal = Some (enc_of_prop P) -> root goal < a ->
+  NativeKernelTrees.prop_fits P -> NativeKernelLinearSystem.admitted P ->
+  every NativeKernelTrees.prop_fits Fs -> every NativeKernelLinearSystem.admitted Fs ->
+  first_translation i y suffix z rho owner storage J M a context limit ps goal facts ret.
+Proof.
+  intros * Get Hit Ask End Run Begin Site Builder Rows Root Window Low Goal Early Fits Ok Sizes All.
+  rewrite <- (length_map enc_of_prop Fs) in Rows.
+  destruct (enter_facts (actual i) context limit ps goal facts a arithmetic_kind ret J M (S a)
+    span before (map enc_of_prop Fs) remaining w t Rows Root Window)
+    as (places & Len & Point & Text).
+  rewrite length_map in Len.
+  assert (Found : forall j p Q, nth_error places j = Some p -> nth_error Fs j = Some Q ->
+      root p < a /\ fetch M p = Some (enc_of_prop Q)).
+  { intros j p Q Here Value.
+    destruct (Point j p (enc_of_prop Q) Here ltac:(now rewrite nth_error_map,Value)) as (Eq & Access).
+    rewrite Eq. now split. }
+  assert (Typed : forall p rest, places = p::rest -> exists fs, fetch M p = Some (VObj C_Proposition fs)).
+  { intros p tail Head.
+    destruct Fs as [|Q Fs];[rewrite Head in Len;discriminate Len|].
+    destruct (Found 0 p Q ltac:(rewrite Head;reflexivity) eq_refl) as [_ Read].
+    eexists. exact Read. }
+  destruct (builder_turn (actual i) context limit ps goal facts a places (fun u => Leave (ret u))
+    J M (S a) obj Builder Typed) as (k & Dispatch & Reply).
+  set (cmd := builder_request a goal places k).
+  destruct (builder_choice M a goal Fs P places 0 k Goal Early Fits Ok Sizes All Len Found)
+    as (refute & p & Q & Choice & Read & Prior & Good & Valid & Which).
+  destruct (client_progress i (rho,Running start J (State M (S a))) [] (turn (actual i)) rho owner storage
+    start J M (S a) (fun _ => cmd) J (State M (S a)) (NativeUnrTableLogic.Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate Lost]) Site
+    (passage_join _ _ _ _ _ _ Text Dispatch))
+    as (es & gap & out & _ & Quiet & Walk & _ & Seen).
+  change (host_walk here gap (at_host i rho owner out cmd J)) in Walk.
+  change (client_at i (at_host i rho owner out cmd J) (rho,Running cmd J (State M (S a)))) in Seen.
+  unfold cmd in Walk,Seen. rewrite Choice in Walk,Seen.
+  destruct (G.client_cut _ _ _ Walk y suffix z Run Begin)
+    as [(mid & rem & Cut & Prefix & Suffix & Arrived)|(pt & after & Eq & More & [s0 Here] & Left & Right)].
+  2: { destruct End as [s Last]. rewrite Last in Here.
+       assert (Same : pt = current) by congruence. subst pt.
+       destruct (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Right More I)
+         as (tail & Paid).
+       unfold requests in Quiet. rewrite Eq,flat_map_app in Quiet. apply app_eq_nil in Quiet as [_ Empty].
+       rewrite Paid in Empty. cbn [flat_map question app] in Empty. discriminate Empty. }
+  destruct rem as [|ev rem].
+  { assert (Eqz : mid = z) by (inversion Suffix;reflexivity).
+    rewrite Eqz in Arrived. destruct End as [s Last], Arrived as [s0 Here].
+    rewrite Last in Here. discriminate Here. }
+  exists gap,mid,ev,rem,out,places,k,refute,p,Q.
+  refine (conj Cut (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
+    (conj Seen (conj Choice (conj Reply (conj Read (conj Prior (conj Good (conj Valid _))))))))))))).
+  destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
+  - left. split;[reflexivity|]. split;[reflexivity|].
+    unfold builder_request,proposition_call in Choice. now injection Choice.
+  - right. exists tail. exact (conj Shape Flag).
+Qed.
+
 Definition builder_born i first x es z owner k K M n j args :=
   exists pc goal pl rows locals fs mid tau h F context limit ps target facts ret q f count d
     setup before saved after suffix,
@@ -522,7 +611,9 @@ Definition builder_born i first x es z owner k K M n j args :=
     at_client before begin /\ client_at i begin (tau,Running (Begin value live) F (State N a)) /\
     NativeUnrTableRouting.stepP before = Some (BeginCell value,after) /\
     at_client after final /\ client_at i final (tau,Running (live (at_cell a)) (Automatic a :: F)
-      (born value (State N a))) /\ runs after suffix z.
+      (born value (State N a))) /\ runs after suffix z /\
+    first_translation i after suffix z tau owner (NativeUnrBufferClient.declared value saved)
+      (Automatic a :: F) (memory (born value (State N a))) a context limit ps target facts ret.
 
 Lemma birth_before_load : forall i tau own h q f K v l x ds resume first y es z owner k F M n j args,
   let current := at_host i tau own h (Load q f) K in
@@ -533,7 +624,9 @@ Proof.
   intros * Get Hit Ask End (pc & rows & goal & pl & locals & Entry & Args & Decl).
   pose proof Decl as (fs & mid & rest & rho & out & J & context & limit & ps & target & facts & ret &
     addr & offset & count & fc & fl & d & handler & Split & Before & After & At & Walk & Seen & ReadC &
-    ReadS & ReadL & Since & _).
+    ReadS & ReadL & Since & Reply & Frames & Catch & decls & limits & G & Fs & P & span & front &
+    remaining & val & ty & Context & Limits & Locals & Rows & Root & Window & Goal & Fits & Valid &
+    Size & Sizes & All).
   set (N := system_cells M n rows locals).
   destruct (builder_birth i rho owner out (after_builder arithmetic_kind) ret J N d
     context limit ps target facts arithmetic_kind None addr offset count fc fl Seen ReadC ReadS ReadL)
@@ -557,8 +650,30 @@ Proof.
     setup,before,saved,after,rem.
   refine (conj Entry (conj Args (conj Decl (conj _ (conj Before (conj Walk (conj At (conj Seen
     (conj Since (conj Quiet (conj Block (conj Prefix (conj Arrived (conj Start (conj Move (conj Where
-    (conj Final Rest))))))))))))))))).
-  now rewrite Split,Cut.
+    (conj Final (conj Rest _)))))))))))))))))).
+  - now rewrite Split,Cut.
+  - set (a := S (S (S (S d)))).
+    set (value := NativeUnrTableBuilder.empty_builder context limit addr offset count).
+    set (U := memory (born value (State N a))).
+    destruct (NativeUnrTablePathState.builder_ready i rho owner out (after_builder arithmetic_kind) ret J
+      N d context limit ps target facts arithmetic_kind None addr offset count decls limits G
+      Seen Context Limits Locals ReadS) as [Builder _].
+    destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Obj].
+    pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
+    assert (Fresh : NativeCxxLogic.below a N) by
+      (apply (NativeCxxLogic.below_later _ a _ Low);unfold a;lia).
+    assert (Smaller : root span < a).
+    { exact (NativeKernelLinearSystemMain.origin_below _ _ _ _ Fresh ltac:(unfold a;lia) Root). }
+    assert (Lift : forall p w, fetch N p = Some w -> fetch U p = Some w).
+    { intros p w Read. unfold U. cbn [born memory next].
+      rewrite NativeCxxLogic.fetch_there;[exact Read|exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Read Fresh))]. }
+    assert (Origin : NativeKernelLinearSystemMain.fact_origin U span val).
+    { destruct Root as [Root|Root];[left;now apply Lift|now right]. }
+    refine (start_translation i tau own h q f K v l x ds resume after rem z rho owner
+      (NativeUnrBufferClient.declared value saved) (Automatic a::J) U a context limit ps target facts ret
+      span front Fs remaining val ty P fields Get Hit Ask End Rest Where Final Obj
+      (Lift _ _ Rows) Origin Window Smaller (Lift _ _ Goal) _ Fits Valid Sizes All).
+    exact (NativeCxxLogic.fetch_root _ _ _ _ Goal Fresh).
 Qed.
 
 Definition classified_at_load i init es z prefix x post sigma held mem j args k K :=
@@ -581,4 +696,71 @@ Proof.
     exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
   - right. exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
   - right. exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
+Qed.
+
+From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame
+  NativeUnrTableClientCalls NativeUnrBufferReview.
+
+(* An unwind may still visit a client helper or issue loads in that
+   helper. It cannot enter a fresh arithmetic_system invocation. *)
+Lemma cleanup_before_system : forall x, NativeUnrTableConstraintRange.storage_cleanup x ->
+  match x with Running (Invoke j _ _) _ _ => j <> system_variant | _ => True end.
+Proof.
+  intros x Clean.
+  destruct Clean as [|ex last K s Fail (j & p & [->| ->] & ->)|ex K x Fail Local|];
+    try exact I;try discriminate.
+  destruct x as [c J s| |[]];try exact I. destruct c;try exact I.
+  pose proof (NativeUnrTableClientCalls.local_invoke _ _ _ _ _ Local) as Number.
+  intros Eq. subst. vm_compute in Number. discriminate Number.
+Qed.
+
+(* The length bound puts the earlier response before this very entry,
+   so the source interval ends at the new caller, even for a load. *)
+Lemma ordinary_before_system : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall front post R arm site tau owner h args k K,
+  let c := Invoke system_variant args k in let first := at_host i tau owner h c K in
+  let x := (R,(A.outside arm site first,0)) in
+  let now := (tau,Running c K (src owner h)) in
+  es = front ++ post -> runs (initial i init) front x ->
+  C.returned_translation i init es z (List.length post) ->
+  C.ordinary_translation i init es z now (List.length post).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Cut Active
+    (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & inputs & cont & J &
+     rho & out & d & result & Parts & Start & Body & Tail & Past & Seen & At & View & Later & Bound & Good).
+  pose proof (routed_join _ _ _ _ _ Start Body) as Beg.
+  assert (Eq : (prefix ++ fs) ++ suffix = front ++ post) by (rewrite <-app_assoc;congruence).
+  assert (Short : List.length (prefix ++ fs) <= List.length front).
+  { apply (f_equal (@List.length _)) in Eq. rewrite !length_app in *. lia. }
+  destruct (S.between_prefixes _ _ _ Beg _ _ _ _ Active Short Eq) as (gap & Split & Between).
+  assert (Len : List.length (prefix ++ fs) + List.length gap <= List.length es)
+    by (rewrite Parts,Split,!length_app;lia).
+  destruct (client_state _ _ _ _ Beg _ At) as (b & name & digits & Here).
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (psi & source & Before & Observed & _).
+  destruct (NativeUnrTableCacheOrigin.source_interval i init _ Ready Earlier
+    mid gap x Between _ _ _ Beg Len Before Observed) as (theta & events & last & Reach & Path & End).
+  assert (EndView : B.observes i first last) by exact (proj1 End).
+  pose proof (NativeUnrTableReceivers.running_source i tau owner h c K last EndView) as Current. subst last.
+  destruct result as [value|ex].
+  - exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,inputs,cont,J,rho,out,d,
+      (NativeUnrTableLogic.Normal value).
+    refine (conj Parts (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _
+      (conj View (conj Later (conj Bound Good)))))))))).
+    exists value,b,name,digits,theta,events,source.
+    exact (conj eq_refl (conj Here (conj Observed (conj Reach Path)))).
+  - rewrite Here in Observed. destruct digits as [|m].
+    2: { destruct Observed as [_ (E & z' & held' & mem' & op & frames & bits & Eq' & _)]. discriminate Eq'. }
+    destruct View as (Raw & Track & _).
+    pose proof (NativeUnrTableBuilderFrame.single_view i
+      (A.outside b name (response_point (actual i) rho held out cont J (NativeUnrTableLogic.Thrown ex) 0),0)
+      source (rho,Unwound ex J (State (memory (src held mem)) d)) eq_refl eq_refl Observed
+      (conj eq_refl (conj Ow (conj Fit (conj Raw Track))))) as Same. subst source.
+    destruct Good as (pc & pl & goal & decls & limits & G & Fs & P' & _ & Failure).
+    destruct Track as (g & Lead & _).
+    pose proof (cleanup_before_system _ (NativeUnrTableConstraintRange.cleanup_course _ _ _ _ _ Path g Ow Lead
+      (NativeUnrTableConstraintRange.UnwindStorage _ _ _ Failure))) as Quiet.
+    exact (False_rect _ (Quiet eq_refl)).
 Qed.
