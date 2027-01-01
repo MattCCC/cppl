@@ -5,9 +5,11 @@
 #include "cppl/kernel/proposition.hpp"
 #include "cppl/kernel/types.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace cppl::kernel {
 
@@ -35,6 +37,9 @@ class ArithmeticPrefix {
     struct State;
     CoreLimits limits_;
     std::unique_ptr<State> state_;
+    // The sequences left most recently, for a search that returns to them.
+    static constexpr std::size_t shelf = 3;
+    std::vector<std::unique_ptr<State>> shelved_;
 };
 
 } // namespace cppl::kernel

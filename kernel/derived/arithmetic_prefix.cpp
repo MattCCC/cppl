@@ -44,6 +44,15 @@ struct ArithmeticPrefix::State {
         SavedBuilder saved;
     };
 
+    // How many leading facts of `wanted` this sequence has translated.
+    std::size_t shared(const Context& context, std::span<const Type> locals,
+                       std::span<const Proposition> wanted) const {
+        if (!matches(context, locals)) {
+            return 0;
+        }
+        return static_cast<std::size_t>(std::ranges::mismatch(facts, wanted).in1 - facts.begin());
+    }
+
     // Keep the last full prefix and a bounded tail of intermediate states.
     // Eviction costs replay only. It never changes admission or fuel.
     static constexpr std::size_t stride = 4;
@@ -71,6 +80,7 @@ ArithmeticPrefix& ArithmeticPrefix::operator=(ArithmeticPrefix&&) noexcept = def
 
 void ArithmeticPrefix::clear() noexcept {
     state_.reset();
+    shelved_.clear();
 }
 
 std::expected<ArithmeticSystem, CoreError> ArithmeticPrefix::system(const Context& context,
@@ -80,6 +90,13 @@ std::expected<ArithmeticSystem, CoreError> ArithmeticPrefix::system(const Contex
     if (facts.size() > limits_.max_arithmetic_facts ||
         limits_.max_term_depth == std::numeric_limits<std::uint32_t>::max() || facts.empty()) {
         return arithmetic_system(context, facts, goal, limits_, locals);
+    }
+    // A search alternates between a few sequences. Continue the remembered
+    // one that has the most of these facts already.
+    for (auto& shelved : shelved_) {
+        if (state_ && shelved->shared(context, locals, facts) > state_->shared(context, locals, facts)) {
+            std::swap(state_, shelved);
+        }
     }
     std::size_t common = 0;
     if (state_ && state_->matches(context, locals)) {
@@ -102,6 +119,14 @@ std::expected<ArithmeticSystem, CoreError> ArithmeticPrefix::system(const Contex
     }
 
     Builder builder(context, locals, limits_);
+    // The sequence being left is kept, so a return to it replays nothing.
+    // Which sequences are kept costs replay only, like eviction above.
+    if (state_ && common < state_->facts.size()) {
+        if (shelved_.size() == shelf) {
+            shelved_.erase(shelved_.begin());
+        }
+        shelved_.push_back(common == 0 ? std::move(state_) : std::make_unique<State>(*state_));
+    }
     if (common == 0) {
         state_ = std::make_unique<State>(context, locals);
     }

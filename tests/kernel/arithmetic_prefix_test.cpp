@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
@@ -107,6 +108,34 @@ CPPL_TEST(arithmetic_prefix_restores_table_state_and_drops_the_negated_goal) {
     CPPL_CHECK(agrees(prefix, {}, locals, facts, goal));
     prefix.clear();
     CPPL_CHECK(agrees(prefix, {}, locals, facts, goal));
+}
+
+CPPL_TEST(arithmetic_prefix_returns_to_the_sequences_it_left) {
+    const k::Type locals[]{k::Type{byte}};
+    const auto quotient = k::Term::primitive(k::PrimOp::Quotient, byte, {var(), k::Term::literal(byte, 3)});
+    const auto sum = k::Term::primitive(k::PrimOp::AddWrap, byte, {var(), quotient});
+    k::ArithmeticPrefix prefix;
+    const auto goal = equals(var(), 12);
+    // More sequences than are kept, each left and returned to, then grown.
+    std::vector<std::vector<k::Proposition>> sequences;
+    for (int branch = 0; branch < 6; ++branch) {
+        std::vector<k::Proposition> facts{equals(quotient, 4)};
+        for (int i = 0; i < 6; ++i) {
+            facts.push_back(equals(sum, branch * 8 + i));
+        }
+        sequences.push_back(std::move(facts));
+    }
+    for (int round = 0; round < 3; ++round) {
+        for (auto& facts : sequences) {
+            CPPL_CHECK(agrees(prefix, {}, locals, facts, goal));
+            facts.push_back(equals(quotient, round));
+        }
+        for (const auto& facts : sequences | std::views::reverse) {
+            CPPL_CHECK(agrees(prefix, {}, locals, facts, k::Proposition::falsity()));
+        }
+    }
+    prefix.clear();
+    CPPL_CHECK(agrees(prefix, {}, locals, sequences.front(), goal));
 }
 
 CPPL_TEST(arithmetic_prefix_owns_the_key_and_checks_bindings_and_definitions) {
