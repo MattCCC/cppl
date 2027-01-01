@@ -10,10 +10,8 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.constraint_loop
   NativeUnrTableSystemResume.read_position
   NativeUnrTableSystemResume.between_prefixes
-  NativeUnrTableSystemResume.resume_answer_for
   NativeUnrTableSystemResume.resume_answer
   NativeUnrTableSystemResume.resume_rejection
-  NativeUnrTableSystemResume.system_read_with_emission
   NativeUnrTableSystemResume.system_read_at_request
   NativeUnrTableSystemResume.system_at_request
   NativeUnrTableSystemResume.system_operand_site
@@ -25,4 +23,11 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.current_span
   NativeUnrTableSystemResume.ready_client
   NativeUnrTableSystemResume.facts_read_at_request
-  NativeUnrTableSystemResume.facts_at_request.
+  NativeUnrTableSystemResume.facts_at_request
+  NativeUnrTableSystemResume.reading_position
+  NativeUnrTableSystemResume.pending_widen
+  NativeUnrTableSystemResume.pending_forget
+  NativeUnrTableSystemResume.read_on_stack
+  NativeUnrTableSystemResume.resume_answer_for
+  NativeUnrTableSystemResume.system_read_until
+  NativeUnrTableSystemResume.system_read_with_emission.
