@@ -129,6 +129,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.monitored_step
   NativeUnrCheckInputs.answered_call
   NativeUnrCheckInputs.no_caller_copy
+  NativeUnrCheckInputs.entry_limit
   NativeUnrCheckInputs.copy_after_caller
+  NativeUnrCheckInputs.active_store
+  NativeUnrCheckInputs.payload_since
+  NativeUnrCheckInputs.copy_after_builder
   NativeUnrCheckInputs.request_inputs
   NativeUnrCheckInputs.request_settled.

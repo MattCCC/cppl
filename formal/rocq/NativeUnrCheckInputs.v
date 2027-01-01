@@ -599,25 +599,27 @@ Proof.
         (conj (le_n d) (conj eq_refl Now)))).
 Qed.
 
-Definition caller_age i init es z :=
-  exists tau q f J own h,
-    let target := at_host i tau own h (Load q f) J in
-    (exists site, snd (A.active (fst (snd z))) = NativeUnrTablePicks.AtClient site target) /\
-    forall prefix x post path d,
+Definition entered_earlier i init es z q :=
+  forall prefix x post path d,
     es = prefix ++ post -> runs (Route.initial i init) prefix x -> runs x post z ->
     reached i init path d -> P.observes i (snd x) d -> stable false i (snd d) ->
     next (store_at i) <= root q ->
     count d <= root q.
 
-Lemma copy_after_caller : forall ctx im init es R b site u tau q f K own h,
+Definition caller_age i init es z :=
+  exists tau q f J own h,
+    let target := at_host i tau own h (Load q f) J in
+    (exists site, snd (A.active (fst (snd z))) = NativeUnrTablePicks.AtClient site target) /\
+    entered_earlier i init es z q.
+
+Lemma entry_limit : forall ctx im init es R b site u tau q f K own h,
   let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
   let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
   ready i -> owed i -> NativeUnrTableAlive.earlier i init (List.length es) ->
   NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) (src own h) ->
-  caller_age i init es z.
+  entered_earlier i init es z q.
 Proof.
   intros * Ready Ow Earlier Request.
-  exists tau,q,f,K,own,h. split;[now exists site|].
   intros prefix x post path d Cut Start Rest Past Seen Stable Fresh.
   apply Nat.nlt_ge. intro Old.
   destruct (NativeUnrCheckLoads.route_course _ _ _ Ready Earlier x post z Rest prefix path d
@@ -632,6 +634,109 @@ Proof.
   destruct (NativeUnrBufferEvidence.course_led _ _ _ _ _ Path _ (LedFirst i init)) as [G Led].
   exact (no_caller_copy ctx im init pi tau q f K (src own h) value l term (List.length es) (fst R)
     Ready Ow Request Read Hit Fresh d fs path G Past Led Stable (proj1 Through) Old).
+Qed.
+
+Lemma copy_after_caller : forall ctx im init es R b site u tau q f K own h,
+  let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) (src own h) ->
+  caller_age i init es z.
+Proof.
+  intros * Ready Ow Earlier Request.
+  exists tau,q,f,K,own,h. split;[now exists site|].
+  exact (entry_limit ctx im init es R b site u tau q f K own h Ready Ow Earlier Request).
+Qed.
+
+From CppL Require NativeUnrTableCombination NativeUnrTableSumRequest NativeUnrTableFreshTerms.
+Local Abbreviation routed_join := NativeUnrTableBufferFrame.routed_join.
+Local Abbreviation system_cells := NativeUnrTableBuildSystemCall.system_cells.
+Local Abbreviation born_with := NativeUnrTableBuilder.empty_builder.
+
+
+Lemma active_store : forall i flag site tau own h cmd K digits d,
+  P.observes i (A.outside flag site (at_host i tau own h cmd K),digits) d ->
+  next (src own h) <= count d /\
+  exists s, frame_store (snd d) = Some s /\ memory s = memory (src own h).
+Proof.
+  intros * Obs. split.
+  - rewrite (P.on_time _ _ _ Obs), NativeUnrBufferHost.view_next.
+    exact (Nat.le_add_r _ _).
+  - destruct digits as [|m].
+    + rewrite (NativeUnrTableReceivers.running_source i tau own h cmd K d (proj1 Obs)).
+      eexists. now split.
+    + destruct Obs as [_ (E & z & held & mem & op & frames & bits & Eq & End)].
+      injection Eq as <- <- _ <- <- <-.
+      rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ End).
+      eexists. split;[reflexivity|]. rewrite NativeUnrTablePickedHost.digits_store. reflexivity.
+Qed.
+
+Lemma payload_since : forall i init es R b site u tau q f K own h,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  forall prefix x post first owner k F M n j args,
+  es = prefix ++ post -> runs (Route.initial i init) prefix x ->
+  NativeUnrCheckDelivery.builder_born i first x post z owner k F M n j args ->
+  bound_call M j args -> NativeCxxLogic.below n M ->
+  exists a, NativeUnrCheckCache.cache_birth i init es z a /\
+    forall v depth, n <= root q ->
+     lookup (root q) (memory (src own h)) = Some (Cell 0 v) ->
+     outside_at depth v = false -> a < root q.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Cut Prefix
+    (pc & goal & pl & rows & locals & fs & mid & rho & base & J & context & limit & ps & target &
+      facts & ret & v & u0 & total & d & setup & before & saved & after & suffix &
+      Variant & Args & _ & Split & Start & _ & _ & _ & _ & _ & _ & Steps & [label Active] & View & Step &
+      At & Here & Run & _) Bound Below.
+  subst j args.
+  destruct Bound as [[_ (c & r & f1 & f2 & g & l & vs & off & arity & Eq & _)]|[Bad _]];[|discriminate].
+  injection Eq as Epc Rows Eg Epl Locals. subst rows locals.
+  set (value := born_with context limit v u0 total).
+  set (a := S (S (S (S d)))).
+  pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ View) as Seen.
+  assert (Root : a = next (src owner saved)).
+  { now rewrite Seen. }
+  destruct before as [[R0 mark] [[[armed st] c0 notes policy] digits]].
+  cbn [snd fst A.active] in Active. subst st.
+  pose proof (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Prefix Start) Steps) as Path.
+  assert (Parts : es = ((prefix ++ fs) ++ setup) ++ BeginCell value :: suffix).
+  { rewrite Cut,Split. now repeat rewrite app_assoc. }
+  exists a. split.
+  - do 5 eexists. refine (conj Parts (conj Path (conj Step (conj Run _)))).
+    cbn [snd]. unfold value,born_with.
+    exists armed,label,(actual i),rho,J,owner,saved. do 2 eexists. exact (conj eq_refl (conj Root eq_refl)).
+  - intros val depth Low Found Bad. apply Nat.nle_gt. intro EarlierCell.
+    assert (Beg : runs (Route.initial i init) (((prefix ++ fs) ++ setup) ++ [BeginCell value]) after).
+    { refine (routed_join _ _ _ _ _ Path _). econstructor;[exact Step|constructor]. }
+    assert (Len : List.length (((prefix ++ fs) ++ setup) ++ [BeginCell value]) +
+      List.length suffix <= List.length es) by (rewrite Parts,!length_app;cbn [List.length];lia).
+    destruct (NativeUnrTableAlive.live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i))
+      (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+      (P.first _ _ _ Ow Fit)) as (psi & start & Past & Observed & _).
+    destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Beg _ At) as (arm & name & digits' & Loc).
+    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ Here) as Heap.
+    pose proof Observed as AtBuilder. rewrite Loc in AtBuilder.
+    destruct (active_store _ _ _ _ _ _ _ _ _ _ AtBuilder) as (Clock & h0 & First & Raw).
+    rewrite Heap in Clock,Raw.
+    assert (Smaller : root q < count start).
+    { exact (Nat.lt_le_trans _ _ _ (proj2 (Nat.lt_succ_r _ _) EarlierCell) Clock). }
+    destruct (NativeUnrTableFreshTerms.expression_interval depth i init _ Ready Ow Earlier
+      _ _ _ Run _ _ _ (root q) 0 (fun _ => True) Beg Len Past Observed Smaller)
+      as (_ & st' & gen & w & Store & Get & Le & Same).
+    + intros last End. rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 End)).
+      split;[|do 2 eexists;exact (conj eq_refl (conj Found Bad))].
+      intros [_ NotIn]. exact (NotIn (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Found))).
+    + intros. exact I.
+    + rewrite First in Store. injection Store as <-. rewrite Raw in Get.
+      pose proof (proj1 (Same ltac:(lia))) as Obj.
+      change (lookup (root q) ((a,Cell 0 value)::(S n, Cell 0 (VSpan vs off arity))::
+        (n,Cell 0 (VSpan r f1 f2))::M) = Some (Cell gen w)) in Get.
+      cbn [lookup] in Get.
+      destruct (Nat.eqb (root q) a) eqn:EqualA;[|destruct (Nat.eqb (root q) (S n)) eqn:T;
+        [|destruct (Nat.eqb (root q) n) eqn:U]].
+      1-3: injection Get as E1 E2;subst w;destruct depth;discriminate Obj.
+      exact (Nat.lt_irrefl _ (Nat.lt_le_trans _ _ _ (Below _ _ Get) Low)).
 Qed.
 
 (* A coefficient checker returns to its actual continuation before any
@@ -659,6 +764,43 @@ Definition pending_load i init es z :=
       (j = system -> exists pc pl goal ds limits G Fs P,
         system_data M (Invoke j args) pc pl goal ds limits G Fs P /\
         System.emitted_result ds limits G Fs P result) -> False).
+
+Definition after_declaration i init es z :=
+  exists tau q f K own h a,
+    let target := at_host i tau own h (Load q f) K in
+    (exists site, snd (A.active (fst (snd z))) = NativeUnrTablePicks.AtClient site target) /\
+    NativeUnrCheckCache.cache_birth i init es z a /\
+    forall v, next (store_at i) <= root q ->
+      Forall (fun st => st = PSome) (NativeCxxValue.path q) ->
+      lookup (root q) (memory (src own h)) = Some (Cell 0 v) -> a < root q.
+
+Lemma copy_after_builder : forall ctx im init es R b site u tau q f K own h,
+  let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) (src own h) ->
+  pending_load i init es z -> after_declaration i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Request
+    (prefix & e & post & prev & flag & s & path & picks & held & mem & j & args & k & J &
+     Cut & Before & After & Past & Seen & Safe & _ & Bound & _ & _ & [_ Born] & _).
+  assert (Below : NativeCxxLogic.below (next (src held mem)) (memory (src held mem))).
+  { destruct Seen as (_ & _ & _ & _ & G & Led & _).
+    destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (guard & (_ & _ & Low & _) & _).
+    intros a cl Read. exact (Low _ (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Read))). }
+  destruct (payload_since i init es R b site u tau q f K own h Ready Ow Fit Earlier
+    _ _ _ _ _ _ _ _ _ _ _ Cut Before Born Bound Below) as (a & Birth & Limit).
+  exists tau,q,f,K,own,h,a. split;[now exists site|]. split;[exact Birth|].
+  intros v Fresh Auto Found.
+  assert (New : next (src held mem) <= root q).
+  { exact (entry_limit ctx im init es R b site u tau q f K own h Ready Ow Earlier Request
+      _ _ _ path _ Cut Before After Past (conj Seen (conj eq_refl eq_refl)) (or_introl Safe) Fresh). }
+  destruct Request as (value & l & term & ds & resume & more & r & w & op & addr & sigma & owner & M & F &
+    Read & Hit & _).
+  unfold fetch in Read. rewrite Found in Read. destruct (current _ _);[|discriminate].
+  destruct (read_payload _ _ _ _ _ _ Auto Read Hit) as [depth Bad].
+  exact (Limit v depth New Found Bad).
+Qed.
 
 Theorem request_inputs : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -827,7 +969,7 @@ Qed.
 Definition settled_load i init es z :=
   pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z /\
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
-  NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z.
+  NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -851,7 +993,7 @@ Proof.
   intros * Ready Ow Fit Earlier Request Prior Missing.
   refine (request_inputs ctx im init es R b site u tau cmd K own h Ready Ow Fit Earlier Request _).
   intros q f Eq Pending. apply (Missing q f Eq). split;[exact Pending|].
-  destruct Pending as (prefix & e & post & prev & flag & s & path & picks & held & mem & j & args & k & J &
+  pose proof Pending as (prefix & e & post & prev & flag & s & path & picks & held & mem & j & args & k & J &
     Cut & Before & After & _ & _ & _ & _ & _ & _ & _ & Class & _).
   subst cmd.
   assert (Run : runs (Route.initial i init) es z).
@@ -869,5 +1011,7 @@ Proof.
         -- exact (NativeUnrCheckCache.classify_cache i init es R b site u tau q f K own h
             Ready I Ow Fit Earlier Prior Request prefix _ (e::post) picks held mem j args k J
             Cut Before After Class).
-        -- exact (copy_after_caller ctx im init es R b site u tau q f K own h Ready Ow Earlier Request).
+        -- split.
+           ++ exact (copy_after_caller ctx im init es R b site u tau q f K own h Ready Ow Earlier Request).
+           ++ exact (copy_after_builder ctx im init es R b site u tau q f K own h Ready Ow Fit Earlier Request Pending).
 Qed.
