@@ -1,4 +1,5 @@
-From CppL Require NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution.
+From CppL Require NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution
+  NativeUnrPrimitiveGuard.
 Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveMaximum.typed_site
   NativeUnrPrimitiveMaximum.round_function
@@ -16,4 +17,23 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveOperands.direct
   NativeUnrPrimitiveOperands.arity
   NativeUnrPrimitiveOperands.early
+  NativeUnrPrimitiveGuard.still
+  NativeUnrPrimitiveGuard.ticking
+  NativeUnrPrimitiveGuard.value_at
+  NativeUnrPrimitiveGuard.cannot_escape
+  NativeUnrPrimitiveGuard.granted
+  NativeUnrPrimitiveGuard.copied
+  NativeUnrPrimitiveGuard.flag
+  NativeUnrPrimitiveGuard.truthy
+  NativeUnrPrimitiveGuard.condition
+  NativeUnrPrimitiveGuard.selected
+  NativeUnrPrimitiveGuard.body
+  NativeUnrPrimitiveGuard.guards
+  NativeUnrPrimitiveGuard.picked
+  NativeUnrPrimitiveGuard.first_call
+  NativeUnrPrimitiveGuard.chooses
+  NativeUnrPrimitiveGuard.open_branch
+  NativeUnrPrimitiveGuard.under_fresh
+  NativeUnrPrimitiveGuard.install
+  NativeUnrPrimitiveGuard.guarded_prefix
   NativeUnrIntegratedExecution.execute.
