@@ -110,6 +110,16 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckCache.classify_cache
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
+  NativeUnrCheckInputs.apart_get
+  NativeUnrCheckInputs.apart_set
+  NativeUnrCheckInputs.apart_leaf
+  NativeUnrCheckInputs.apart_moved
+  NativeUnrCheckInputs.inherited_store
+  NativeUnrCheckInputs.inherited_course
+  NativeUnrCheckInputs.placed_call
+  NativeUnrCheckInputs.reframe_load
+  NativeUnrCheckInputs.local_apart
+  NativeUnrCheckInputs.apart_payload
   NativeUnrCheckInputs.local_payload
   NativeUnrCheckInputs.read_payload
   NativeUnrCheckInputs.restored_payload
