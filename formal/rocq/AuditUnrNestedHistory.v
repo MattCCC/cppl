@@ -3,6 +3,7 @@ Print Assumptions NativeUnrRepeatedPublication.record_return
   NativeUnrRepeatedPublication.context_bound
   NativeUnrRepeatedPublication.nested_context
   NativeUnrRepeatedPublication.installed_unique
+  NativeUnrRepeatedPublication.visible_links
   NativeUnrRepeatedPublication.linked_read
   NativeUnrRepeatedPublication.moved_free
   NativeUnrRepeatedPublication.linked_free
@@ -13,7 +14,9 @@ Print Assumptions NativeUnrRepeatedPublication.record_return
   NativeUnrRepeatedPublication.link_more
   NativeUnrRepeatedPublication.checked_result
   NativeUnrRepeatedPublication.Checked
+  NativeUnrRepeatedPublication.stored_checks
   NativeUnrRepeatedPublication.subsequent_checks
+  NativeUnrRepeatedPublication.initial_links
   NativeUnrRepeatedPublication.installed_history
   NativeUnrRepeatedPublication.repeated_publication
   NativeUnrRepeatedPublication.matching_history_reads

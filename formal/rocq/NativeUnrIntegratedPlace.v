@@ -68,6 +68,7 @@ Definition whole_place_result prior x g f :=
       forall t, resume kernel_beyond (memory (store_before x)) (reached_by x g) f o = Returned t success ->
         committed kernel_beyond y g f t /\
         NativeUnrNestedHistory.issued kernel_beyond y g f t /\
+        NativeUnrIntegratedPublication.stored_publications y g t /\
         (NativeKernelCallPoints.aged (next (store_before x)) (store_objects (store_before x)) ->
           NativeUnrRepeatedPublication.publication_history y g t) /\
         NativeUnrIntegratedPublication.check_after y g t /\
@@ -136,22 +137,20 @@ Proof.
       split; [exact Commit|]. split.
       { exact (NativeUnrNestedHistory.installed_issued _ _ _ _ _ (proj1 Later)
           (fun _ => Commit) (installed_in_cell _ _ _ _ Ready Well)). }
-      assert (Publish : reached (store_before y) ->
-        NativeUnrRepeatedPublication.publication_history y g t).
-      { intro R. pose proof (proj2 (NativeUnrCallerHistory.invoked_history _ _ _ _ _ _ R (Call _ At))) as Give.
-        change (same_result (host y) gs o
-          (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o)) in Same.
-        rewrite Ok in Same. destruct o as [u r| | |]; try contradiction.
-        exact (proj2 (Give u (f_equal (Returned u) (eq_sym Same)))). }
-      split.
-      * intro Age. apply Publish.
-        destruct (includes_tokens (store_before x) prior) as (Time & Tokens & _).
-        apply NativeKernelCallPoints.reached_iff. split; [exact Tokens|].
-        exact (NativeKernelCallPoints.aged_later _ _ _ Age Time).
+      pose proof (NativeUnrIntegratedPublication.reserved_values (store_before x) prior (proj1 Ready)) as All.
+      assert (Publish : NativeUnrIntegratedPublication.stored_publications y g t).
+      { refine (NativeUnrIntegratedPublication.stored_install y g t (proj1 (proj2 (proj2 Ready))) All Later _).
+        exact (NativeUnrLocation.cell_write _ _ _ _ _ _ Well
+          (NativeUnrIntegratedPublication.parameter_bound y (NativeUnrMemberHistory.stored_under _ _ All))). }
+      split; [exact Publish|]. split.
+      * intro Age. apply (NativeUnrIntegratedPublication.reached_publications _ _ _ Publish).
+        rewrite (NativeKernelTokens.frame_objects (store_before y) t (proj2 (proj2 Later))).
+        apply (NativeKernelCallPoints.aged_later _ (next (store_before x)) _ Age).
+        exact (Nat.le_trans _ _ _ (proj1 (includes_tokens (store_before x) prior)) (proj1 (proj2 Later))).
       * split; [|exact (Fresh _ Ok)].
-        apply NativeUnrIntegratedPublication.following. intro Live. apply Publish.
-        refine (NativeUnrIntegratedPublication.earlier_stack (store_before x) t prior (proj1 Hx) _ Live).
-        exact (NativeKernelTokens.frame_objects (store_before y) t (proj2 (proj2 Later))).
+        apply NativeUnrIntegratedPublication.following. intro Live.
+        apply (NativeUnrIntegratedPublication.reached_publications _ _ _ Publish).
+        exact (NativeUnrIntegratedPublication.stack_age _ _ Live).
 Qed.
 
 Definition gap_place_result prior E low dep s p f ds r arg d :=

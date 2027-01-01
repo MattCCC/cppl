@@ -117,6 +117,8 @@ Definition return_at_exit prior i b es o t w :=
     NativeUnrInputBoxes.inputs i h /\ P.transfers prior i t result h /\
     (NativeUnrRevisionHistory.kept_frame (store_at i) t /\ continues (store_at i) t /\
       next_definition (store_at i) (arguments i) o t prior) /\
+    (forall x, i = Define x -> o = Returned t NativeUnrPublicationHistory.success ->
+       stored_publications (NativeUnrImportedHistory.imported x prior) None t) /\
     (symbol i = entry_point -> programs t) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
@@ -191,6 +193,11 @@ Proof.
   split.
   { eapply (exit_history prior (answered i pi));
       [rewrite symbol_answered; exact S|reflexivity|exact Path|exact Exit|destruct result; reflexivity]. }
+  split.
+  { intros x ArgExit Success. refine (after_definition prior x _ es u t _ _ Path _).
+    - rewrite <- (symbol_answered i pi) in S. rewrite ArgExit in S. exact S.
+    - change (Some (answered i pi) = Some (Define x)). now rewrite ArgExit.
+    - now rewrite Success in Exit. }
   split.
   { eapply resume_program; [exact Ok|destruct result; reflexivity]. }
   split.

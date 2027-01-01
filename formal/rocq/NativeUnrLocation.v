@@ -40,37 +40,59 @@ Proof.
   - unfold store_objects. cbn [memory next]. rewrite update_objects. exact (reached_aged _ R).
 Qed.
 
-Definition installed x g f t :=
+Definition installed_with x g (prior : heap -> Prop) t :=
   exists d token h M,
     let extended := under h (enc_context (context_definitions x ++ [d]) (Some token)) in
     denoted x d /\
     admits (rows_of (context_definitions x))
       (ReplayDefinition (def_id d) (def_parameters d) (def_result d) (def_body d)) /\
-    ready_memory x g f M /\
+    prior M /\
     assign false M (reached_by x g) extended = Some (memory t) /\
     fetch (memory t) (reached_by x g) = Some extended /\
     next (store_before x) <= token.
+
+Definition installed x g f t := installed_with x g (ready_memory x g f) t.
+
+(* The parameter move and the generation update are the only changes
+   before installation. Transport the caller's invariant through both. *)
+Lemma direct_write : forall x t (prior : heap -> Prop),
+  extends_well x (Some (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)))) ->
+  (forall M j v k, handed_over x M -> lookup (context_cell x) M = Some (Cell j v) ->
+    prior (update (context_cell x) (Cell k v) M)) ->
+  installed_with x None prior t.
+Proof.
+  intros x t prior (_ & M & Passed & [(d & token & j & v & k & w & _ & D & A & L & Put & End & F & Lo)
+    |(e & Bad & _)]) Holds; [|discriminate].
+  exists d, token, F_definitions, (update (context_cell x) (Cell k v) M).
+  split; [exact D|]. split; [exact A|]. split; [exact (Holds M j v k Passed L)|].
+  split; [|exact (conj F Lo)].
+  unfold assign. cbn [reached_by root]. rewrite (NativeCxxFrames.update_same _ _ _ _ L).
+  cbn [current version generation contents NativeCxxValue.path reached_by].
+  change (under F_definitions (enc_context (context_definitions x ++ [d]) (Some token)))
+    with (enc_context (context_definitions x ++ [d]) (Some token)).
+  rewrite Put, NativeCxxFrames.update_update, End. reflexivity.
+Qed.
 
 Lemma direct_install : forall x t,
   extendable x ->
   extends_well x (Some (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)))) ->
   installed x None F_definitions t.
 Proof.
-  intros x t H (_ & M & Passed & [(d & token & j & v & k & w & _ & D & A & L & Put & End & F & Lo)
-    |(e & Bad & _)]); [|discriminate].
-  destruct (handed_memory x None F_definitions M H Passed) as [Read R].
-  exists d, token, F_definitions, (update (context_cell x) (Cell k v) M).
-  split; [exact D|]. split; [exact A|]. split.
-  - split.
-    + unfold fetch in *. cbn [reached_by root] in Read |- *.
-      rewrite L in Read. rewrite (NativeCxxFrames.update_same _ _ _ _ L). exact Read.
-    + intro Reach. exact (generation_only _ _ _ _ k (R Reach) L).
-  - split; [|exact (conj F Lo)].
-    unfold assign. cbn [reached_by root]. rewrite (NativeCxxFrames.update_same _ _ _ _ L).
-    cbn [current version generation contents NativeCxxValue.path reached_by].
-    change (under F_definitions (enc_context (context_definitions x ++ [d]) (Some token)))
-      with (enc_context (context_definitions x ++ [d]) (Some token)).
-    rewrite Put, NativeCxxFrames.update_update, End. reflexivity.
+  intros x t H W. refine (direct_write _ _ _ W _). intros M j v k Passed L.
+  destruct (handed_memory x None F_definitions M H Passed) as [Read R]. split.
+  - unfold fetch in *. cbn [reached_by root] in Read |- *.
+    rewrite L in Read. rewrite (NativeCxxFrames.update_same _ _ _ _ L). exact Read.
+  - intro Reach. exact (generation_only _ _ _ _ k (R Reach) L).
+Qed.
+
+Lemma cell_write : forall beyond x g f t (prior : heap -> Prop),
+  extends_in_place beyond x g f (Some (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)))) ->
+  (forall M, handed_over x M -> prior M) -> installed_with x g prior t.
+Proof.
+  intros beyond x g f t prior (_ & M & Passed & [(d & token & _ & D & A & As & F & Lo)|(e & Bad & _)]) Holds;
+    [|discriminate].
+  exists d, token, (renewed beyond f), M.
+  exact (conj D (conj A (conj (Holds M Passed) (conj As (conj F Lo))))).
 Qed.
 
 Lemma reply_effect : forall beyond x g f o t,

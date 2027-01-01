@@ -4,6 +4,8 @@ Print Assumptions NativeUnrLentGaps.prepare_check
   NativeUnrLentGaps.define_gap_at_caller
   NativeUnrLocation.handed_memory
   NativeUnrLocation.generation_only
+  NativeUnrLocation.direct_write
+  NativeUnrLocation.cell_write
   NativeUnrLocation.direct_install
   NativeUnrLocation.reply_effect
   NativeUnrLocation.installed_reply

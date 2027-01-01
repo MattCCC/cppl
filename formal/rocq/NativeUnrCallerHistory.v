@@ -106,26 +106,11 @@ Lemma checks_preserve : forall s seen u,
   reached s -> checked_since s seen u -> reached u /\ next s <= next u.
 Proof.
   intros s seen u R Hist.
-  assert (Empty : linked [] (next s) [] (memory s)).
-  { intros a obj L. pose proof (reached_below _ R _ _ L) as B. split.
-    - intros q h ds Read. exfalso. apply (Nat.lt_irrefl (next s)).
-      refine (context_bound _ _ _ _ (under_path_get _ _ _ _ Read _)).
-      intros k. rewrite <- NativeKernelTokens.carries_same. apply B.
-    - intros v Claim. apply claim_shape in Claim. rewrite Claim in B.
-      exfalso. apply (Nat.lt_irrefl (next s)). apply B. cbn [acceptance_object carries].
-      rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity. }
-  pose proof (subsequent_checks s [] (next s) ContextAdmission.admitted_none R Empty) as Kept.
-  split; [exact (proj1 (Kept _ _ Hist))|].
-  induction Hist as [|seen t u Earlier Le Actions|
-    seen t a g x keep Earlier Le L|seen t a g x M E n failure keep Earlier Le L Move d Run Later Save|
-    seen c es o t u Earlier Le Run End Keep].
-  - reflexivity.
-  - exact (Nat.le_trans _ _ _ Le (proj1 (proj2 (members_preserve _ _ (proj1 (Kept _ _ Earlier)) Actions)))).
-  - eapply Nat.le_trans; [exact Le|]. destruct keep; cbn [after_return born next]; lia.
-  - eapply Nat.le_trans; [exact Le|]. destruct keep; cbn [after_copy born next]; lia.
-  - pose proof (proj2 (proj1 (checked_result _ _ _ _ Run End))) as Lt.
-    eapply Nat.le_trans; [exact (Nat.le_trans _ _ _ Le Lt)|].
-    destruct Keep as [->|(w & p & h & _ & -> & _)]; [reflexivity|apply Nat.le_succ_diag_r].
+  assert (Empty : stored_values (provenance [] (next s) []) s).
+  { apply stored_reached; [exact R|]. intros a obj L. apply linked_free.
+    exact (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ R) _ _ L). }
+  destruct (stored_checks s [] (next s) ContextAdmission.admitted_none Empty _ _ Hist)
+    as (_ & Le & Reach). exact (conj (Reach R) Le).
 Qed.
 
 (* The caller can construct values with no tokens, or reuse tokens

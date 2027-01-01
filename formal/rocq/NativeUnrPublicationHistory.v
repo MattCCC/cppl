@@ -63,18 +63,18 @@ Proof.
 Qed.
 
 Lemma no_matching_claim : forall s p M N f ds token,
-  next s <= token -> (exists u, reached u /\ memory u = M /\ next u = next s) ->
+  next s <= token -> heap_under (next s) M ->
   assign false M p (under f (enc_context ds (Some token))) = Some N ->
   fetch N p = Some (under f (enc_context ds (Some token))) ->
   forall a c v, lookup a N = Some c -> claim (contents c) <> Some (v,Some token).
 Proof.
-  intros s p M N f ds token Lo (u & R & <- & Time) SetAt Read a [g w] v L Claim.
+  intros s p M N f ds token Lo Bound SetAt Read a [g w] v L Claim.
   cbn [contents] in Claim. apply claim_shape in Claim. subst w.
   pose proof (revision_apart _ _ _ _ _ _ _ _ _ Read L) as Apart.
   assert (Get : fetch N (member (at_cell a) F_revision) = Some (VShared (Some token))).
   { unfold fetch. cbn [member root at_cell]. rewrite L. reflexivity. }
   rewrite (apart_reads_as_before _ _ _ _ _ SetAt Apart) in Get.
-  pose proof (fetch_under _ _ _ _ Get (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ R))) as U.
+  pose proof (fetch_under _ _ _ _ Get Bound) as U.
   apply under_shared in U. lia.
 Qed.
 
@@ -108,7 +108,7 @@ Proof.
   rewrite Rev in F. rewrite F in Read.
   split; [exact (Fresh _ d token Read)|].
   eapply no_matching_claim; [exact Bound| |exact As|exact Read].
-  exists (State M (next (store_before x))). exact (conj (Prior R) (conj eq_refl eq_refl)).
+  exact (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ (Prior R))).
 Qed.
 
 Lemma fresh_before_check : forall beyond x g f es c h,
@@ -164,7 +164,7 @@ Definition reads_publication E t a v :=
    Whenever the source test returns true the source accessor succeeds
    and reads exactly the published proposition. *)
 Lemma matching_reads : forall u E a g p token valid b j ds r,
-  reached u ->
+  below (next u) (memory u) ->
   (claim (acceptance_object p token valid) = Some (p,r) -> proposition_object p) ->
   lookup a (memory u) = Some (Cell g (acceptance_object p token valid)) ->
   lookup b (memory u) = Some (Cell j (enc_context ds r)) ->
@@ -174,8 +174,7 @@ Lemma matching_reads : forall u E a g p token valid b j ds r,
     memory z = memory u /\ next u <= next z /\ (ok = true ->
       claim (acceptance_object p token valid) = Some (p,r) /\ reads_publication E z a p).
 Proof.
-  intros u E a g p token valid b j ds r R Object L Ctx.
-  pose proof (reached_cells_below _ R) as B.
+  intros u E a g p token valid b j ds r B Object L Ctx.
   destruct (matches_context_spec (choosing_as E) _ _ _ _ _ _ _ _ _ _ _ L Ctx B)
     as ([z res|z e| |] & [d Run] & Post); try contradiction.
   destruct Post as (-> & Same & Le).
@@ -209,7 +208,7 @@ Proof.
   destruct (Unique _ Hist) as (R & _ & Orig).
   assert (Same : claim (acceptance_object p token valid) = Some (p,r) -> p = v).
   { intro C. exact (proj2 (Orig _ _ p L C)). }
-  destruct (matching_reads _ E _ _ _ _ _ _ _ _ r R
+  destruct (matching_reads _ E _ _ _ _ _ _ _ _ r (reached_cells_below _ R)
     (fun C => eq_ind_r proposition_object Pr (Same C)) L Ctx) as (z & ok & Run & M & Time & Read).
   exists z, ok. split; [exact Run|]. split; [exact M|]. split; [exact Time|].
   intro Yes. destruct (Read Yes) as [C Get]. now rewrite <- (Same C).

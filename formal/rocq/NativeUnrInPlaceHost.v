@@ -212,10 +212,7 @@ Lemma installed_in_cell : forall x g f u, lendable x g f ->
   extends_in_place kernel_beyond x g f (Some (Returned u success)) -> installed x g f u.
 Proof.
   intros x g f u H Well.
-  destruct Well as (_ & L & Pass & [(d & token & _ & D & Ad & Put & Get & Lo)|(e & Bad & _)]);
-    [|discriminate].
-  exists d,token,(renewed kernel_beyond f),L.
-  exact (conj D (conj Ad (conj (handed_memory _ _ _ _ H Pass) (conj Put (conj Get Lo))))).
+  exact (cell_write _ _ _ _ _ _ Well (fun M => handed_memory _ _ _ M H)).
 Qed.
 
 Definition in_place_exit x g f es o :=

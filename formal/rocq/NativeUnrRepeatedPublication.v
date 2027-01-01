@@ -131,10 +131,16 @@ Definition published ds token seen w v :=
 Definition identifies ds token w :=
   forall q h ds', path_get q w = Some (under h (enc_context ds' (Some token))) -> ds' = ds.
 
+Definition provenance ds token seen w :=
+  identifies ds token w /\
+  forall v, claim w = Some (v,Some token) -> published ds token seen w v.
+
 Definition linked ds token seen M :=
-  forall a obj, lookup a M = Some obj ->
-    identifies ds token (contents obj) /\
-    forall v, claim (contents obj) = Some (v,Some token) -> published ds token seen (contents obj) v.
+  forall a obj, lookup a M = Some obj -> provenance ds token seen (contents obj).
+
+Lemma visible_links : forall ds token seen t,
+  stored_values (provenance ds token seen) t -> linked ds token seen (memory t).
+Proof. intros ds token seen t Store a c L. exact (proj2 (stored_read _ _ Store _ _ L)). Qed.
 
 Lemma context_bound : forall n f ds token,
   value_under n (under f (enc_context ds (Some token))) -> token < n.
@@ -164,7 +170,7 @@ Qed.
 (* Other cells, including siblings in the same holder, cannot contain
    the newly issued revision. No two Contexts contain one another. *)
 Lemma installed_unique : forall s p h ds token M N,
-  reached (State M (next s)) -> next s <= token ->
+  heap_under (next s) M -> next s <= token ->
   assign false M p (under h (enc_context ds (Some token))) = Some N ->
   fetch N p = Some (under h (enc_context ds (Some token))) ->
   forall q f other, fetch N q = Some (under f (enc_context other (Some token))) -> other = ds.
@@ -176,8 +182,7 @@ Proof.
     + symmetry. exact (nested_context _ _ _ _ _ _ _ (path_read _ _ _ _ _ _ Q F Same Ext)).
     + rewrite (apart_reads_as_before _ _ _ _ _ SetAt
         (fun Same => conj (Out Same) (NotIn (eq_sym Same)))) in Q.
-      pose proof (fetch_under _ _ _ _ Q
-        (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ R))) as Bound.
+      pose proof (fetch_under _ _ _ _ Q R) as Bound.
       pose proof (context_bound _ _ _ _ Bound) as Old. cbn [next] in Old. lia.
 Qed.
 
@@ -199,62 +204,51 @@ Proof.
   cbn [existsb snd]. rewrite IH, Rest. reflexivity.
 Qed.
 
-Lemma linked_free : forall ds token seen x, value_under 0 x ->
-  identifies ds token x /\
-  forall v, claim x = Some (v,Some token) -> published ds token seen x v.
+Lemma linked_free : forall ds token seen x, value_under token x -> provenance ds token seen x.
 Proof.
   intros ds token seen x Free. split.
   - intros q h other Read. pose proof (context_bound _ _ _ _ (under_path_get _ _ _ _ Read Free)). lia.
   - intros v Claim. apply claim_shape in Claim. rewrite Claim in Free.
-    exfalso. apply (Nat.nlt_0_r token). apply Free. rewrite <- NativeKernelTokens.carries_same.
+    exfalso. apply (Nat.lt_irrefl token). apply Free. rewrite <- NativeKernelTokens.carries_same.
     cbn [acceptance_object carries]. rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity.
 Qed.
 
 Lemma linked_transfer : forall ds token seen t a g x keep n M,
-  reached t -> linked ds token seen (memory t) -> lookup a (memory t) = Some (Cell g x) ->
+  stored_values (provenance ds token seen) t -> lookup a (memory t) = Some (Cell g x) ->
   assign false (memory t) (at_cell a) (moved_from x) = Some M -> next t <= n ->
-  let u := after_copy (State M (next t)) x n keep in reached u /\ linked ds token seen (memory u).
+  preserves_store (provenance ds token seen) t (after_copy (State M (next t)) x n keep).
 Proof.
-  intros ds token seen t a g x keep n M R Link L W Later.
-  assert (Rt : reached (State M n)).
-  { apply (NativeKernelCallPoints.reached_later_counter (State M (next t))); [|exact Later].
-    refine (reached_assign _ _ _ _ _ R _ W).
-    intros k. rewrite NativeKernelTokens.carries_same. exact (under_zero _ _ (moved_free x) k). }
-  unfold assign in W. cbn [at_cell root] in W. rewrite L in W. injection W as <-.
-  set (M := update a (Cell g (moved_from x)) (memory t)) in *.
-  assert (New : linked ds token seen M).
-  { intros b obj F. destruct (lookup_update_cases _ _ _ _ _ F) as [[_ ->]|Old].
-    - apply linked_free, moved_free.
-    - exact (Link _ _ Old). }
-  destruct keep; [|exact (conj Rt New)]. split.
-  - apply reached_keep; [exact Rt|]. intros k C. exact (Nat.lt_le_trans _ _ _ (reached_below _ R _ _ L k C) Later).
-  - intros b obj F. cbn [after_copy born memory lookup next] in F.
-    destruct (Nat.eqb b n); [injection F as <-; exact (Link _ _ L)|exact (New _ _ F)].
+  intros ds token seen t a g x keep n M Store L W Later.
+  assert (Next : later t (State M n)).
+  { split; [|exact (conj Later (frame_assign _ _ _ _ _ W))].
+    exact (heap_assign _ _ _ _ _ _ W (heap_mono _ _ _ Later (stored_under _ _ Store))
+      (under_zero _ _ (moved_free x))). }
+  assert (Step : preserves_store (provenance ds token seen) t (State M n)).
+  { refine (stored_later _ _ _ _ Store Next (fun _ H => H) _).
+    unfold assign in W. cbn [at_cell root] in W. rewrite L in W. injection W as <-.
+    intros b obj F. destruct (lookup_update_cases _ _ _ _ _ F) as [[_ ->]|Old].
+    - apply linked_free, under_zero, moved_free.
+    - exact (visible_links _ _ _ _ Store _ _ Old). }
+  destruct keep; [|exact Step]. destruct (stored_read _ _ Store _ _ L) as [B V].
+  exact (stored_born _ _ _ x Step (under_mono _ _ _ Later B) V).
 Qed.
 
 Lemma linked_return : forall ds token seen t a g x keep,
-  reached t -> linked ds token seen (memory t) -> lookup a (memory t) = Some (Cell g x) ->
-  let u := after_return t a g x keep in reached u /\ linked ds token seen (memory u).
+  stored_values (provenance ds token seen) t -> lookup a (memory t) = Some (Cell g x) ->
+  preserves_store (provenance ds token seen) t (after_return t a g x keep).
 Proof.
-  intros ds token seen t a g x keep R Link L.
+  intros ds token seen t a g x keep Store L.
   refine (linked_transfer ds token seen t a g x keep (S (next t))
-    (update a (Cell g (moved_from x)) (memory t)) R Link L _ (Nat.le_succ_diag_r _)).
+    (update a (Cell g (moved_from x)) (memory t)) Store L _ (Nat.le_succ_diag_r _)).
   unfold assign. cbn [at_cell root]. now rewrite L.
 Qed.
 
 Lemma linked_members : forall ds token seen s t,
-  reached s -> linked ds token seen (memory s) -> member_history s t ->
-  reached t /\ linked ds token seen (memory t).
+  stored_values (provenance ds token seen) s -> member_history s t ->
+  preserves_store (provenance ds token seen) s t.
 Proof.
-  intros ds token seen s t R Link H.
-  destruct (members_preserve _ _ R H) as (Rt & _ & Cells). split; [exact Rt|].
-  intros a obj F. pose proof (Cells _ _ F) as Origin.
-  assert (Empty : origin [] (contents obj) \/
-    exists b j, lookup b (memory s) = Some (Cell j (contents obj))).
-  { destruct Origin as [E|[E|Old]]; [left; now left|left; right; now left|now right]. }
-  destruct Empty as [Empty|(b & j & Old)]; [|exact (Link _ _ Old)].
-  apply linked_free. intros k. rewrite <- NativeKernelTokens.carries_same.
-  exact (origin_passes _ _ reached_start Empty k).
+  intros ds token seen s t Store H. refine (stored_members _ _ _ Store _ _ H);
+    apply linked_free, under_free; reflexivity.
 Qed.
 
 Lemma payload_context : forall ds token P r, identifies ds token (acceptance_object (enc_of_prop P) r true).
@@ -270,12 +264,50 @@ Proof.
   - destruct q as [|[] q]; discriminate.
 Qed.
 
-Lemma link_more : forall ds token seen M e,
-  linked ds token seen M -> linked ds token (e :: seen) M.
+Lemma link_more : forall ds token seen e w,
+  provenance ds token seen w -> provenance ds token (e :: seen) w.
 Proof.
-  intros ds token seen M e Link a obj L. destruct (Link _ _ L) as [Id Prior].
-  split; [exact Id|]. intros v Claim. destruct (Prior _ Claim) as (c & es & t & Old & Rest).
+  intros ds token seen e w [Id Prior]. split; [exact Id|].
+  intros v Claim. destruct (Prior _ Claim) as (c & es & t & Old & Rest).
   exists c, es, t. exact (conj (or_intror Old) Rest).
+Qed.
+
+Theorem stored_checks : forall s ds token,
+  admitted (rows_of ds) -> stored_values (provenance ds token []) s ->
+  forall seen u, checked_since s seen u -> preserves_store (provenance ds token seen) s u.
+Proof.
+  intros s ds token Rows Initial seen u History.
+  induction History as [|seen t u _ Step MembersRun|
+    seen t a g x keep _ Step L|seen t a g x M E n failure keep _ Step L Move d Run Later Save|
+    seen c es o t u _ Step Run End Kept].
+  - exact (conj Initial (conj (le_n _) (fun H => H))).
+  - exact (stored_then _ _ _ _ _ Step (linked_members _ _ _ _ _ (proj1 Step) MembersRun)).
+  - exact (stored_then _ _ _ _ _ Step (linked_return _ _ _ _ _ _ _ keep (proj1 Step) L)).
+  - exact (stored_then _ _ _ _ _ Step (linked_transfer _ _ _ _ _ _ _ keep n M (proj1 Step) L (proj1 Move) Later)).
+  - destruct (checked_result _ _ _ _ Run End) as [[Mem Le] Accept].
+    pose proof (stored_unchanged _ _ _ _ (proj1 Step) Mem Le (link_more ds token seen (c,es,o))) as Check.
+    refine (stored_then _ _ _ _ _ Step _).
+    destruct Kept as [->|(w & p & h & Eq & -> & F)]; [exact Check|].
+    destruct (Accept _ Eq) as [P [-> Pub]]. subst o.
+    set (v := enc_of_prop P). unfold context_held in F.
+    apply (stored_born _ _ _ _ Check).
+    + intros j Carr. rewrite <- NativeKernelTokens.carries_same in Carr.
+      change (carries j (acceptance_object (enc_of_prop P) (revision c) true) = true) in Carr.
+      unfold acceptance_object, enc_of_prop in Carr. cbn [carries] in Carr.
+      rewrite prop_carries, !Bool.orb_false_r in Carr.
+      refine (Nat.lt_le_trans _ _ _ _ Le).
+      pose proof (fetch_under _ _ _ _ F (stored_under _ _ (proj1 Step))) as B.
+      apply B. rewrite <- NativeKernelTokens.carries_same.
+      cbn [enc_context under carries]. rewrite Bool.orb_false_r, Bool.orb_true_iff. now right.
+    + split; [apply payload_context|].
+      intros z Claim. change (claim (acceptance_object v (revision c) true) = Some (z, Some token)) in Claim.
+      rewrite claim_acceptance in Claim. injection Claim as <- Rev.
+      rewrite Rev in F. pose proof (linked_read _ _ _ _ _ _ _ (visible_links _ _ _ _ (proj1 Step)) F) as Same.
+      assert (A : admitted (rows_of (definitions c))) by now rewrite Same.
+      specialize (Pub A).
+      exists c, es, t. split; [now left|]. split; [exact Same|]. split; [exact Rev|].
+      exact (conj Pub (conj (publication_owned _ _ _ Pub t)
+        (conj (NativeUnrReturnMoves.publication_return _ _ _ Pub) Run))).
 Qed.
 
 Lemma subsequent_checks : forall s ds token,
@@ -283,40 +315,8 @@ Lemma subsequent_checks : forall s ds token,
   forall seen u, checked_since s seen u -> reached u /\ linked ds token seen (memory u).
 Proof.
   intros s ds token Rows R Link seen u History.
-  induction History as [|seen t u _ [Rt Old] MembersRun|
-    seen t a g x keep _ [Rt Old] L|seen t a g x M E n failure keep _ [Rt Old] L Move d Run Later Save|
-    seen c es o t u _ [Rc Old] Run End Kept].
-  - exact (conj R Link).
-  - exact (linked_members _ _ _ _ _ Rt Old MembersRun).
-  - exact (linked_return _ _ _ _ _ _ _ keep Rt Old L).
-  - exact (linked_transfer _ _ _ _ _ _ _ keep n M Rt Old L (proj1 Move) Later).
-  - destruct (checked_result _ _ _ _ Run End) as [[Mem Le] Accept].
-    pose proof (proj1 (resume_unchanged _ _ Rc Mem Le)) as Rt.
-    destruct Kept as [->|(w & p & h & Eq & -> & F)].
-    + split; [exact Rt|]. rewrite Mem. now apply link_more.
-    + destruct (Accept _ Eq) as [P [-> Pub]]. subst o.
-      set (v := enc_of_prop P). unfold context_held in F.
-      split.
-      * apply reached_keep; [exact Rt|]. intros j Carr.
-        change (carries j (acceptance_object (enc_of_prop P) (revision c) true) = true) in Carr.
-        unfold acceptance_object, enc_of_prop in Carr. cbn [carries] in Carr.
-        rewrite prop_carries, !Bool.orb_false_r in Carr.
-        refine (Nat.lt_le_trans _ _ _ _ Le).
-        pose proof (fetch_under _ _ _ _ F (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Rc))) as B.
-        apply B. rewrite <- NativeKernelTokens.carries_same.
-        cbn [enc_context under carries]. rewrite Bool.orb_false_r, Bool.orb_true_iff. now right.
-      * intros a obj L. cbn [born memory lookup] in L.
-        destruct (Nat.eqb a (next t)).
-        2: { rewrite Mem in L. exact (link_more _ _ _ _ _ Old _ _ L). }
-        injection L as <-. split; [apply payload_context|].
-        intros z Claim. change (claim (acceptance_object v (revision c) true) = Some (z, Some token)) in Claim.
-        rewrite claim_acceptance in Claim. injection Claim as <- Rev.
-        rewrite Rev in F. pose proof (linked_read _ _ _ _ _ _ _ Old F) as Same.
-        assert (A : admitted (rows_of (definitions c))) by now rewrite Same.
-        specialize (Pub A).
-        exists c, es, t. split; [now left|]. split; [exact Same|]. split; [exact Rev|].
-        exact (conj Pub (conj (publication_owned _ _ _ Pub t)
-          (conj (NativeUnrReturnMoves.publication_return _ _ _ Pub) Run))).
+  destruct (stored_checks s ds token Rows (stored_reached _ _ R Link) seen u History) as (All & _ & Reach).
+  exact (conj (Reach R) (visible_links _ _ _ _ All)).
 Qed.
 
 Definition publication_history x g t :=
@@ -327,6 +327,19 @@ Definition publication_history x g t :=
     fresh_for_history (store_before x) t token /\
     forall seen u, checked_since t seen u -> reached u /\ linked ds token seen (memory u).
 
+Lemma initial_links : forall s p h ds token M N,
+  heap_under (next s) M -> next s <= token ->
+  assign false M p (under h (enc_context ds (Some token))) = Some N ->
+  fetch N p = Some (under h (enc_context ds (Some token))) ->
+  linked ds token [] N.
+Proof.
+  intros s p h ds token M N Prior Lo Put Read a [j w] L. split.
+  - intros q f other Q.
+    apply (installed_unique s _ _ _ _ _ _ Prior Lo Put Read (Place a None q) f other).
+    unfold fetch. cbn [root]. rewrite L. exact Q.
+  - intros v Claim. exfalso. exact (no_matching_claim s _ _ _ _ _ _ Lo Prior Put Read a _ v L Claim).
+Qed.
+
 Lemma installed_history : forall x g f t, reached (store_before x) -> lendable x g f ->
   installed x g f t -> revision_exit x g t -> publication_history x g t.
 Proof.
@@ -334,13 +347,8 @@ Proof.
   exists d, h, token. split; [exact D|]. split; [exact F|]. split; [exact (Fresh h d token F)|].
   apply subsequent_checks; [|exact Rt|].
   - unfold rows_of. rewrite map_app. exact (admitted_more _ _ (proj1 (proj2 (proj2 H))) A).
-  - intros a [j w] L. split.
-    + intros q f' other Q.
-      apply (installed_unique (store_before x) _ _ _ _ _ _ (Prior R) Bound As F (Place a None q) f' other).
-      unfold fetch. cbn [root]. rewrite L. exact Q.
-    + intros v Claim. exfalso.
-      refine (no_matching_claim (store_before x) _ _ _ _ _ _ Bound _ As F a _ v L Claim).
-      exists (State M (next (store_before x))). exact (conj (Prior R) (conj eq_refl eq_refl)).
+  - exact (initial_links (store_before x) _ _ _ _ _ _
+      (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ (Prior R))) Bound As F).
 Qed.
 
 Theorem repeated_publication : forall beyond x g f es t,
@@ -356,7 +364,7 @@ Qed.
 (* The positive branch identifies an actual check in the history.
    No uniqueness of a proposition for a given revision is needed. *)
 Theorem matching_history_reads : forall ds token seen u E a g p r valid b j other,
-  reached u -> linked ds token seen (memory u) ->
+  below (next u) (memory u) -> linked ds token seen (memory u) ->
   lookup a (memory u) = Some (Cell g (acceptance_object p r valid)) ->
   lookup b (memory u) = Some (Cell j (enc_context other (Some token))) ->
   other = ds /\

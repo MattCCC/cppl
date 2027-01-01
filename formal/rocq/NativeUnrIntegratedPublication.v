@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrHost NativeUnrClosed NativeUnrRevisionHistory
   NativeUnrLocation NativeUnrMemberHistory NativeUnrPublicationHistory NativeUnrRepeatedPublication
   NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
+From CppL Require Import ContextAdmission NativeCxxTokens.
 From CppL Require NativeUnrOwnedPublication NativeUnrPublicationReturn NativeUnrCallerHistory.
 Module Hist := NativeUnrCallerHistory.
 Import ListNotations.
@@ -16,7 +17,7 @@ Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 
-Local Lemma stack_age : forall M n, stacked n M -> aged n (map fst M).
+Lemma stack_age : forall M n, stacked n M -> aged n (map fst M).
 Proof.
   induction M as [|[a c] M IH]; intros n H; [exact I|].
   exact (conj (proj1 H) (IH a (proj2 H))).
@@ -36,33 +37,6 @@ Proof.
   refine (aged_later _ _ _ _ Time). unfold store_objects in *.
   destruct (memory s) as [|[a c] M]; [exact I|].
   split; [apply (Low a c); cbn [lookup]; now rewrite Nat.eqb_refl|exact (proj2 Age)].
-Qed.
-
-Local Lemma after_definition : forall prior x s es u t, let H := integrated prior in
-  start H source_octets define_point s -> observe_arguments H s = Some (Define x) ->
-  NativeUnrTarget.path H s es u -> observe_exit H u = Some (Returned t success) ->
-  live t -> publication_history (imported x prior) None t.
-Proof.
-  intros prior x s es u t H Begin Args Path End Live.
-  destruct (project_exit prior _ _ _ _ _ _ Begin Args Path End)
-    as (a & gs & b & S & Read & Run & Exit).
-  destruct (issued_fresh prior _ _ _ _ _ S Read Run Exit) as (_ & Frame & _).
-  set (y := imported x prior).
-  assert (A : observe_arguments source_host (ready prior a) = Some (Define y)).
-  { destruct a; [injection Read as ->; reflexivity|discriminate]. }
-  pose proof (launch prior _ _ S) as Start.
-  destruct (proj2 (proj1 NativeUnrClosed.kernel_refined _ (or_intror eq_refl)) _ Start)
-    as (i & R & _ & Input & _). rewrite A in R. injection R as <-.
-  change (extendable y) in Input.
-  assert (Reached : reached (store_before y)).
-  { destruct (original prior _ _ Begin) as (j & J & _ & Raw & _).
-    change (observe_arguments H s = Some j) in J. rewrite Args in J. injection J as <-.
-    exact (earlier_stack _ t prior (proj1 Raw) Frame Live). }
-  pose proof (proj2 (live_exit prior _ _ _ _ _ _ S Read Run Exit eq_refl)) as Well.
-  refine (installed_history y None F_definitions t Reached Input (direct_install y t Input Well) _).
-  refine (NativeUnrRevisionHistory.source_history (Define y) _ _ _ (Returned t success) t Start A
-    (paths prior _ _ _ Run) _ eq_refl Reached).
-  destruct b; exact Exit.
 Qed.
 
 (* The successful comparison is the actual member call. It exposes
@@ -121,19 +95,118 @@ Qed.
 
 (* In particular, several checks on the same revision can have
    different goals. Each matching read recovers its own check. *)
+Definition matching_log ds token seen u :=
+  forall E a g p r valid b j other,
+    lookup a (memory u) = Some (Cell g (acceptance_object p r valid)) ->
+    lookup b (memory u) = Some (Cell j (enc_context other (Some token))) ->
+    other = ds /\
+    exists z ok, comes E kernel_enter kernel_open
+      (member_start u (NativeKernelCapabilityMembers.acceptance_member "Acceptance::matches_context" 0)
+        [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
+      memory z = memory u /\ next u <= next z /\ (ok = true ->
+        NativeUnrPublicationReturn.traced ds token seen (acceptance_object p r valid) p /\
+        reads_publication E z a p).
+
+Lemma read_log : forall ds token seen u, below (next u) (memory u) ->
+  linked ds token seen (memory u) -> matching_log ds token seen u.
+Proof.
+  intros ds token seen u Low Link E a g p r valid b j other Accept Context.
+  destruct (matching_history_reads _ _ _ _ E _ _ _ _ _ _ _ _ Low Link Accept Context)
+    as (Eq & z & ok & Run & M & Le & Result).
+  split; [exact Eq|]. exists z,ok. split; [exact Run|]. split; [exact M|]. split; [exact Le|].
+  intro Yes. destruct (Result Yes) as [Pub ReadBack].
+  exact (conj (NativeUnrPublicationReturn.history_return _ _ _ _ _ Pub) ReadBack).
+Qed.
+
 Definition later_reads c :=
   exists token, revision c = Some token /\
-    forall seen u, checked_since (before c) seen u ->
-      forall E a g p r valid b j other,
-        lookup a (memory u) = Some (Cell g (acceptance_object p r valid)) ->
-        lookup b (memory u) = Some (Cell j (enc_context other (Some token))) ->
-        other = definitions c /\
-        exists z ok, comes E kernel_enter kernel_open
-          (member_start u (NativeKernelCapabilityMembers.acceptance_member "Acceptance::matches_context" 0)
-            [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
-          memory z = memory u /\ next u <= next z /\ (ok = true ->
-            NativeUnrPublicationReturn.traced (definitions c) token seen (acceptance_object p r valid) p /\
-            reads_publication E z a p).
+    forall seen u, checked_since (before c) seen u -> matching_log (definitions c) token seen u.
+
+(* This form also covers unordered stacks and cells hidden by another
+   object with the same address. A release must expose an old value,
+   never a second publication of the new token. *)
+Definition stored_publications x g t :=
+  exists d h token,
+    let ds := context_definitions x ++ [d] in
+    denoted x d /\
+    fetch (memory t) (reached_by x g) = Some (under h (enc_context ds (Some token))) /\
+    fresh_for_history (store_before x) t token /\
+    forall seen u, checked_since t seen u ->
+      preserves_store (provenance ds token seen) t u /\ matching_log ds token seen u.
+
+Theorem stored_install : forall x g t,
+  admitted (rows_of (context_definitions x)) ->
+  stored_values (value_under (next (store_before x))) (store_before x) ->
+  later (store_before x) t ->
+  installed_with x g (heap_under (next (store_before x))) t ->
+  stored_publications x g t.
+Proof.
+  intros x g t Rows All Lt (d & token & h & M & D & A & Prior & Put & F & Lo).
+  exists d, h, token. split; [exact D|]. split; [exact F|].
+  split; [exact (under_interval _ _ _ _ _ _ (proj1 Lt) F Lo)|].
+  set (ds := context_definitions x ++ [d]).
+  assert (Ready : admitted (rows_of ds)).
+  { unfold ds, rows_of. rewrite map_app. exact (admitted_more _ _ Rows A). }
+  assert (Begin : stored_values (provenance ds token []) t).
+  { refine (proj1 (stored_later _ (provenance ds token []) _ _ All Lt _
+      (initial_links (store_before x) _ _ _ _ _ _ Prior Lo Put F))).
+    intros v V. exact (linked_free _ _ _ v (under_mono _ _ _ Lo V)). }
+  intros seen u Run. pose proof (stored_checks _ _ _ Ready Begin seen u Run) as Kept.
+  split; [exact Kept|].
+  exact (read_log _ _ _ _ (proj1 (proj1 Kept)) (visible_links _ _ _ _ (proj1 Kept))).
+Qed.
+
+Lemma reached_publications : forall x g t,
+  stored_publications x g t -> aged (next t) (store_objects t) -> publication_history x g t.
+Proof.
+  intros x g t (d & h & token & D & F & Fresh & All) Age.
+  assert (R : reached t).
+  { apply reached_iff. split; [|exact Age]. apply NativeKernelTokens.tokens_below_under.
+    exact (stored_under _ _ (proj1 (proj1 (All [] t (Start t))))). }
+  exists d,h,token. split; [exact D|]. split; [exact F|]. split; [exact Fresh|].
+  intros seen u Run. destruct (proj1 (All _ _ Run)) as (Store & _ & Reach).
+  exact (conj (Reach R) (visible_links _ _ _ _ Store)).
+Qed.
+
+Lemma reserved_values : forall s prior, let t := bring_in s prior in below (next t) (memory t) ->
+  stored_values (value_under (next t)) t.
+Proof.
+  intros s prior t Low. split; [exact Low|].
+  destruct (proj1 (least_clock s prior _) (le_n _)) as [_ All].
+  unfold incoming, values_under in All. apply Forall_app in All as [B _].
+  eapply Forall_impl; [|exact B]. intros v V. exact (conj V V).
+Qed.
+
+Lemma parameter_bound : forall x, state_under (store_before x) ->
+  forall M, handed_over x M -> heap_under (next (store_before x)) M.
+Proof.
+  intros x B M Pass.
+  exact (proj2 (proj2 (passed_frame (store_before x) (State M (next (store_before x)))
+    (definition_argument x) Pass (le_n _))) _ (le_n _) B).
+Qed.
+
+Theorem after_definition : forall prior x s es u t, let H := integrated prior in
+  start H source_octets define_point s -> observe_arguments H s = Some (Define x) ->
+  NativeUnrTarget.path H s es u -> observe_exit H u = Some (Returned t success) ->
+  stored_publications (imported x prior) None t.
+Proof.
+  intros prior x s es u t H Begin Args Path End.
+  destruct (project_exit prior _ _ _ _ _ _ Begin Args Path End)
+    as (a & gs & b & S & Read & Run & Exit).
+  set (y := imported x prior).
+  assert (A : observe_arguments source_host (ready prior a) = Some (Define y)).
+  { destruct a; [injection Read as ->; reflexivity|discriminate]. }
+  pose proof (launch prior _ _ S) as Start.
+  destruct (proj2 (proj1 NativeUnrClosed.kernel_refined _ (or_intror eq_refl)) _ Start)
+    as (i & R & _ & Input & _). rewrite A in R. injection R as <-.
+  change (extendable y) in Input.
+  destruct (live_exit prior _ _ _ _ _ _ S Read Run Exit eq_refl) as [Lt Well].
+  pose proof (reserved_values (store_before x) prior (proj1 Input)) as All.
+  refine (stored_install y None t (proj1 (proj2 (proj2 Input))) All Lt (direct_write _ _ _ Well _)).
+  intros M j v k Pass L.
+  pose proof (parameter_bound y (stored_under _ _ All) M Pass) as B.
+  exact (heap_update _ (context_cell y) (Cell k v) M B (B _ _ L)).
+Qed.
 
 (* At a successful in-place commit the receipt is at the original
    place and generation under its renewed field name. The next check
@@ -175,12 +248,7 @@ Proof.
     destruct (All _ _ Hs) as [Ru Link].
     change (linked (context_definitions x ++ [d]) token seen (memory z)) in Link.
     rewrite <- Defs in Link.
-    intros E a0 g0 p r valid b0 j other Accept Context.
-    destruct (matching_history_reads _ _ _ _ E _ _ _ _ _ _ _ _ Ru Link Accept Context)
-      as (Eq & z0 & ok & Run & M & Le & Result).
-    split; [exact Eq|]. exists z0,ok. split; [exact Run|]. split; [exact M|]. split; [exact Le|].
-    intro Yes. destruct (Result Yes) as [Pub ReadBack].
-    exact (conj (NativeUnrPublicationReturn.history_return _ _ _ _ _ Pub) ReadBack). }
+    exact (read_log _ _ _ _ (reached_cells_below _ Ru) Link). }
   split.
   { intros t w End.
     destruct (record later (Check c im) _ CheckStart A c im eq_refl _ _ _ CheckPath End) as (u & Eq & Log).
@@ -215,11 +283,12 @@ Theorem origin : forall prior i s,
   observe_arguments (integrated prior) s = Some i -> first_check prior i s.
 Proof.
   intros prior i s Begin Args x es u c -> Path End Get.
-  exact (following _ _ _ (after_definition prior x s es u (before c) Begin Args Path End)
-    c F_definitions eq_refl Get).
+  refine (following (imported x prior) None (before c) _ c F_definitions eq_refl Get). intro Live.
+  exact (reached_publications _ _ _ (after_definition prior x s es u (before c) Begin Args Path End)
+    (stack_age _ _ Live)).
 Qed.
 
-From CppL Require Import NativeCxxSemantics NativeCxxTokens NativeCxxCallPoints
+From CppL Require Import NativeCxxSemantics NativeCxxCallPoints
   NativeKernelArgumentImage NativeKernelProgram NativeKernelLentCalls NativeKernelLentCallers
   NativeUnrInPlace NativeUnrNestedHistory.
 From CppL Require NativeUnrCallerHistory NativeUnrInPlaceCalls NativeUnrLentMachine.
@@ -230,25 +299,6 @@ Module ExitHeap := NativeUnrPublishedHeap.
 
 (* The old caller need only keep the higher of its input reservation
    and the returned clock. Even a hidden cell is already covered. *)
-Local Lemma all_cells : forall n M N seen,
-  NativeCxxTokens.shadows seen N = NativeCxxTokens.shadows seen M ->
-  (forall a c, ~ In a seen -> lookup a N = Some c -> value_under n (contents c)) ->
-  values_under n (NativeKernelStackOwners.cell_values M) ->
-  values_under n (NativeKernelStackOwners.cell_values N).
-Proof.
-  intros n M. induction M as [|[a c] M IH]; intros [|[b d] N] seen Eq Read All;
-    cbn [NativeCxxTokens.shadows] in Eq; try discriminate; [constructor|].
-  injection Eq as E H Tail. subst b.
-  constructor.
-  - destruct (existsb (Nat.eqb a) seen) eqn:Seen.
-    + injection H as ->. exact (Forall_inv All).
-    + apply (Read a d); [intro Here; apply NativeCxxTokens.seen_iff in Here; congruence|].
-      cbn [lookup]. now rewrite Nat.eqb_refl.
-  - refine (IH N (a :: seen) Tail _ (Forall_inv_tail All)).
-    intros b cell Not Found. apply (Read b); [intro Here; apply Not; now right|].
-    cbn [lookup]. destruct (Nat.eqb_spec b a) as [->|_]; [exfalso; apply Not; now left|exact Found].
-Qed.
-
 Theorem exit_clock : forall s t supplied, kept_frame s t ->
   next (bring_in t (incoming s supplied)) = Nat.max (next t) (next (bring_in s supplied)).
 Proof.
@@ -258,7 +308,7 @@ Proof.
     assert (Input : values_under k (incoming s supplied))
       by exact (proj2 (proj1 (least_clock s supplied k) (Nat.le_max_r _ _))).
     unfold incoming, values_under in Input |- *. apply Forall_app. split; [|exact Input].
-    apply (all_cells _ _ _ _ Cells); [|exact (proj1 (proj1 (Forall_app _ _ _) Input))].
+    apply (all_cells (value_under k) _ _ [] Cells); [|exact (proj1 (proj1 (Forall_app _ _ _) Input))].
     intros a c _ Read. refine (Keep k (Nat.le_max_l _ _) _ _ _ Read).
     intros b d At. apply (proj1 (Forall_forall _ _) Input). apply in_or_app. left.
     exact (NativeKernelStackOwners.present_owner _ _ _ At).
@@ -301,6 +351,7 @@ Definition next_definition s args o t prior :=
     NativeUnrDefinitionParameter.delivered (host x) (NativeUnrBufferHost.bare (store_before (imported x additions)))
       (context_place x) (context_before x) (definition_argument x) (given_definition x) /\
     extends_well (imported x additions) (Some (Returned z success)) /\
+    stored_publications (imported x additions) None z /\
     exists fs E picks own h d token,
       es = fs ++ [NativeUnrTarget.Action Control] /\
       NativeUnrTarget.path H b fs (NativeUnrAnswering.Within NativeUnrBufferEndpoint.point
@@ -353,7 +404,7 @@ Proof.
   pose proof (reserved _ _ _ Bound) as Old.
   split; [exact (Delivery (NativeUnrBufferHost.bare (store_before (imported x additions)))
     eq_refl (NativeUnrTableNames.numbered_none _ _ _ _ _))|].
-  split; [exact Extended|].
+  split; [exact Extended|]. split; [exact (after_definition additions x _ _ _ z Begin Arg Run End)|].
   exists fs,E,picks,own,h,d,token. split; [exact Events|]. split; [exact Prefix|].
   split; [exact Names|]. split; [exact Store|]. split; [exact Low|].
   split; [exact D|]. split; [exact (conj Min Hi)|]. split; [exact Old|]. split; [exact Ops|]. split.

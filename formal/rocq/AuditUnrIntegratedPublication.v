@@ -1,6 +1,13 @@
 From CppL Require NativeUnrIntegratedPublication.
-Print Assumptions NativeUnrIntegratedPublication.earlier_stack
+Print Assumptions NativeUnrIntegratedPublication.stack_age
+  NativeUnrIntegratedPublication.earlier_stack
   NativeUnrIntegratedPublication.record
+  NativeUnrIntegratedPublication.read_log
+  NativeUnrIntegratedPublication.stored_install
+  NativeUnrIntegratedPublication.reached_publications
+  NativeUnrIntegratedPublication.reserved_values
+  NativeUnrIntegratedPublication.parameter_bound
+  NativeUnrIntegratedPublication.after_definition
   NativeUnrIntegratedPublication.following
   NativeUnrIntegratedPublication.origin
   NativeUnrIntegratedPublication.exit_clock
