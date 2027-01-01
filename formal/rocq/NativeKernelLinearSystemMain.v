@@ -499,18 +499,43 @@ Proof.
   reflexivity.
 Qed.
 
+(* The model reads the variable count. A native caller also needs to
+   account for the stored objects, including the terms in the variables. *)
+Definition emitted_system s v :=
+  system_object s v /\ exists vs hints,
+    List.length vs = List.length hints /\
+    v = enc_system (enc_vars vs hints) (constraints s) (disjunctions s).
+
+Lemma emitted_by_take : forall St hints, List.length hints = List.length (svars St) ->
+  emitted_system (canonical_system (system_of St))
+    (enc_system (enc_vars (svars St) hints) (map canonical (scons St)) (map canonical_pair (sdisj St))).
+Proof.
+  intros * Length. split; [now apply take_object|].
+  exists (svars St),hints. exact (conj (eq_sym Length) eq_refl).
+Qed.
+
+Definition translation_emits (admission add negate : NativeCxxPlatform.platform -> method) : Prop :=
+  ltac:(let T := eval unfold translation_with in (translation_with admission add negate) in
+        let lifted := eval pattern system_object in T in
+        lazymatch lifted with ?P _ => exact (P emitted_system) end).
+
+Definition arithmetic_emits : Prop :=
+  ltac:(let T := eval unfold arithmetic_with_empty in arithmetic_with_empty in
+        let lifted := eval pattern system_object in T in
+        lazymatch lifted with ?P _ => exact (P emitted_system) end).
+
 Section Main.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis normal_ok : normalize_refines.
 Hypothesis value_ok : forall ds L G refuse r, value_at_level ds L G refuse r.
 Hypothesis truth_ok : forall ds L G, truth_refines ds L G.
 
-Lemma translation_from_calls : forall admission add negate, admission_contract admission ->
+Lemma translation_emits_from_calls : forall admission add negate, admission_contract admission ->
   (forall ds L G E, translates ds L G (add E)
     (Linear.fact (signature_of ds) (body_of ds) G (S (max_term_depth L)))) ->
   (forall ds L G E, translates ds L G (negate E)
     (Linear.refuted (signature_of ds) (body_of ds) G (S (max_term_depth L)))) ->
-  translation_with admission add negate.
+  translation_emits admission add negate.
 Proof using Type.
   intros admission add negate Gate Add Negate.
   intros refuse a b c d e ds Fs P L G M0 n0 B0 Ca Sb Pc Ld Le FsS FsF PF.
@@ -657,7 +682,7 @@ Proof using Type.
   all: unfold enc_system.
   all: goes.
   all: try (leave; cbv beta; left; eexists (system_of _), _; split; [reflexivity|];
-         split; [apply take_object; eassumption|]; split; [apply take_fits; eassumption|];
+         split; [apply emitted_by_take; eassumption|]; split; [apply take_fits; eassumption|];
          eapply eventually_system; [eassumption | match goal with Gd : _ = VUnit /\ ?E |- _ => exact (proj2 Gd) end]).
   all: try match goal with H : only_allocation ?e |- _ => destruct e; try discriminate H; cbv iota end.
   all: cbv beta iota.
@@ -665,11 +690,38 @@ Proof using Type.
   all: try ends.
 Qed.
 
+Lemma translation_from_calls : forall admission add negate, admission_contract admission ->
+  (forall ds L G E, translates ds L G (add E)
+    (Linear.fact (signature_of ds) (body_of ds) G (S (max_term_depth L)))) ->
+  (forall ds L G E, translates ds L G (negate E)
+    (Linear.refuted (signature_of ds) (body_of ds) G (S (max_term_depth L)))) ->
+  translation_with admission add negate.
+Proof using Type.
+  intros admission add negate Gate Add Negate refuse a b c d e ds Fs P L G M n B C F A D E S T U.
+  refine (pure_weaken _ _ _ _ _ _ _ _
+    (translation_emits_from_calls admission add negate Gate Add Negate
+      refuse a b c d e ds Fs P L G M n B C F A D E S T U) _ (fun _ ex => ex)).
+  intros r [(sys & v & Eq & [Shape _] & More)|Fail]; [left|now right].
+  exists sys,v. exact (conj Eq (conj Shape More)).
+Qed.
+
 Lemma arithmetic_system_dispatch : forall admission, admission_contract admission -> system_with admission.
 Proof using normal_ok value_ok truth_ok.
   intros admission Gate. unfold system_with. apply translation_from_calls; [exact Gate| |].
   - intros ds L G E. exact (fact_at ds L G E normal_ok (value_ok ds L G E) (truth_ok ds L G E)).
   - intros ds L G E. exact (refuted_at ds L G E normal_ok (value_ok ds L G E) (truth_ok ds L G E)).
+Qed.
+
+Lemma arithmetic_system_emits : arithmetic_emits.
+Proof.
+  intros refuse a b c d e ds Fs P L G M n B C F A D E S T U.
+  apply pure_enter. rewrite <- original_system_dispatch.
+  refine (translation_emits_from_calls (fun rf => kernel rf (here "admit_arithmetic_equality" 0))
+    (fun rf => kernel rf (here "Builder::fact" 0)) (fun rf => kernel rf (here "Builder::refuted" 0))
+    (fun rf => admit_at_given rf type_of_ok) _ _
+    refuse a b c d e ds Fs P L G M n B C F A D E S T U).
+  - intros ds' L' G' E'. exact (fact_at ds' L' G' E' normal_ok (value_ok ds' L' G' E') (truth_ok ds' L' G' E')).
+  - intros ds' L' G' E'. exact (refuted_at ds' L' G' E' normal_ok (value_ok ds' L' G' E') (truth_ok ds' L' G' E')).
 Qed.
 
 Lemma arithmetic_system_ranges : arithmetic_with_empty.

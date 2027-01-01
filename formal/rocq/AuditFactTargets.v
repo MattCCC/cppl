@@ -10,3 +10,6 @@ Print Assumptions NativeKernelLinearSystemRefuted.refuted_from_calls.
 
 From CppL Require NativeKernelLinearSystemMain.
 Print Assumptions NativeKernelLinearSystemMain.translation_from_calls.
+Print Assumptions NativeKernelLinearSystemMain.emitted_by_take.
+Print Assumptions NativeKernelLinearSystemMain.translation_emits_from_calls.
+Print Assumptions NativeKernelLinearSystemMain.arithmetic_system_emits.
