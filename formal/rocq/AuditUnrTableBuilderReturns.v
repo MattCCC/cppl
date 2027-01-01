@@ -251,4 +251,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.expected_installed
   NativeUnrTableBuilderReturns.boolean_range
   NativeUnrTableBuilderReturns.advance_right
-  NativeUnrTableBuilderReturns.continue_second.
+  NativeUnrTableBuilderReturns.continue_second
+  NativeUnrTableBuilderReturns.wrap_refused_on_stack
+  NativeUnrTableBuilderReturns.advance_wrapped_factor
+  NativeUnrTableBuilderReturns.boolean_subtraction.
