@@ -56,4 +56,7 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.no_saved_values
   NativeUnrTableCacheMiss.empty_cache_model
   NativeUnrTableCacheMiss.literal_saving_with
-  NativeUnrTableCacheMiss.polynomial_walk.
+  NativeUnrTableCacheMiss.polynomial_walk
+  NativeUnrTableCacheMiss.factor_weaken
+  NativeUnrTableCacheMiss.factor_from_request
+  NativeUnrTableCacheMiss.polynomial_result_from.

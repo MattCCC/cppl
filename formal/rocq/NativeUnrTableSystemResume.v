@@ -228,7 +228,7 @@ Lemma resume_constraint : forall i init es z a size own k K L n ret F M cl ds li
     size <= List.length pre /\ (reads_from i init a size -> reads_from i init a (List.length pre)) /\
     snd y = (A.outside false site point,0) /\
     client_at i point (tau,Running cmd (Automatic a::F) (State ((a,fresh)::M) tick)) /\ a < tick /\
-    first_operation_for i point own a ret F M next (remaining_facts a M (List.length rest)).
+    with_refusals i point own a ret F M next (remaining_facts a M (List.length rest)).
 Proof.
   intros * Ow Fit Call Builder Links Empty (Same & Raised & Passed) Remaining
     (prefix & x & post & tau & h & tag & H & old & cs & Cut & Start & Tail & Len & Reads & [site On] & At & Read & Early).
@@ -346,6 +346,63 @@ Qed.
 Definition polynomial_request i init es z a cs :=
   literal_request cs i init es z a \/ factor_request cs i init es z a.
 
+Definition tracked_read i init a (keep : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop)
+    (prefix : list event) F L (_ : nat * bool * Syntax.term) :=
+  reads_from i init a (List.length prefix) /\ keep F L.
+
+Definition polynomial_with i init es z a own keep cs :=
+  literal_request cs i init es z a \/ factor_from cs (tracked_read i init a keep) own i init es z a.
+
+Lemma polynomial_raw : forall i init es z a own keep cs,
+  polynomial_with i init es z a own keep cs -> polynomial_request i init es z a cs.
+Proof. intros * [Read|Factor];[now left|right;exact (factor_from_request _ _ _ _ _ _ _ _ Factor)]. Qed.
+
+Lemma polynomial_at_lookup : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix entry e rest tau own h K k key w sign t L rho held mem cmd J ret P M size r St,
+  let c := cache_find a key k in let y := at_host i tau own h c K in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ e::rest -> runs (initial i init) prefix entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some y -> calling (snd z) = Some dest ->
+  client_at i y (tau,Running c K (State L (S key))) ->
+  fetch L (cache_field a) = Some (map_value T_values []) ->
+  NativeKernelLinearValues.key_fits (w,sign,t) -> fetch L (at_cell key) = Some (enc_typed w sign t) ->
+  size <= List.length prefix -> prepared_lookup a key L k w sign t (actual i) K ret P M r St ->
+  reads_from i init a (List.length prefix) ->
+  forall keep : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop, keep K L ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+    exists ty, root ty <> a /\ miss_at i init es z a own ret P M size ty r St (List.length prefix) /\
+    (returned_read i init es z a own (fun v => Leave (ret (CReturn v))) P M size rejected_system \/
+      (expression_under i init es z a ty r St
+        (fun who n F U => who = own /\ failed_lookup (actual i) n F U ret P M /\ value_frame a n F U) /\
+       (forall cs, r = Nat.pred fuel_bound -> St = NativeUnrTableFreshTerms.constraints_only cs ->
+        initial_links a -> polynomial_with i init es z a own keep cs \/
+        returned_read i init es z a own (fun v => Leave (ret (CReturn v))) P M size rejected_system))).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail Here End At Empty Valid Key Bound
+    (term & ty & Prepared) Reads keep Kept.
+  destruct (empty_lookup_with i init es z a Ready Ow Fit Earlier Prior prefix entry e rest tau own h K k key
+    w sign t L rho held mem cmd J (fun v => Leave (ret (CReturn v))) P M size r St rejected_system term ty
+    Cut Beg Tail Here End At Empty Valid Key Bound Prepared (tracked_read i init a keep)
+    (fun later Flow => conj (reads_preserved _ _ _ _ Flow a Reads) Kept)) as [Done|Miss];[now left|right].
+  destruct Prepared as (n & f & ds & limits & G & _ & _ & _ & _ & Apart & _).
+  exists ty. split;[exact Apart|]. split.
+  { destruct Miss as (pre & x & suffix & picks & out & F & U & addr & p & m & j & w' & s & t' &
+      defs & lim & ctx & d & Eq & Start & Path & On & Live & Model & Low & Time & Cache & Typed &
+      Val & Norm & Read & Restore & Short & Fresh & More & _).
+    exists pre,x,suffix,picks,out,F,U,addr,p,m,j,w',s,t',defs,lim,ctx,d.
+    do 16 (split;[assumption|]). exact (fun _ => More). }
+  destruct (polynomial_result_from _ (fun _ _ _ _ => True) i init es z a dest own
+    (fun v => Leave (ret (CReturn v))) P M size ty r St rejected_system Ow Fit End Miss
+    (fun _ _ _ _ _ _ _ => I)) as [Done|[Read Next]];[now left|right].
+  split;[exact Read|]. intros cs Level Start.
+  exact (Next cs Level Start Apart (fun _ _ _ _ Seen => proj1 Seen)).
+Qed.
+
+Definition system_refusal i a ret K N F L :=
+  exists cl, refusal_after (actual i) a F L ret (Automatic a::K) ((a,cl)::N) (Nat.pred fuel_bound).
+
 Definition after_constraint_from i init es z a own ret K M St (next : list Certificate.constraint -> Prop) :=
   (exists env p rest cl ds limits G,
      request_at i init es z a own ret K env (p::rest) ((a,cl)::M) /\
@@ -360,6 +417,16 @@ Definition after_constraint_from i init es z a own ret K M St (next : list Certi
       (fun who n F L => who = own /\
        failed_lookup (actual i) n F L ret (Automatic a::K) ((a,cell)::M) /\ value_frame a n F L) /\
     next cs.
+
+Lemma after_constraint_map : forall i init es z a own ret K M St (P Q : list Certificate.constraint -> Prop),
+  (forall cs, P cs -> Q cs) ->
+  after_constraint_from i init es z a own ret K M St P ->
+  after_constraint_from i init es z a own ret K M St Q.
+Proof.
+  intros * Step (First & cs & cl & ty & since & Apart & Reads & Miss & Continue & Next).
+  split;[exact First|]. exists cs,cl,ty,since.
+  exact (conj Apart (conj Reads (conj Miss (conj Continue (Step cs Next))))).
+Qed.
 
 Definition after_constraint i init es z a next :=
   resumed_constraint i init es z a /\
@@ -382,7 +449,7 @@ Theorem constraint_loop : forall i init es z a,
   remaining_facts a M bound env places ->
   constraint_at i init es z a size own k F L n ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  (pending_expression i init es z \/ after_constraint_from i init es z a own ret K M St (polynomial_request i init es z a)) \/
+  (pending_expression i init es z \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
   exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,fresh)::M) size allocation_exit.
 Proof.
@@ -404,7 +471,7 @@ Proof.
   set (rows := cs ++ [Linear.finish (Linear.enone 0) 1]).
   set (U := NativeUnrTableFreshTerms.constraints_only rows).
   destruct Next as
-    [(events & picks & out & H & key & t & w & sign & G' & cb & Walk & Back & Cache & Valid & Key & cell & Prepared)|
+    [(events & picks & out & H & key & t & w & sign & G' & cb & Walk & Back & Cache & Valid & Key & cell & Prepared & Keep)|
      (events & picks & out & H & d & G' & cb & Walk & Back & ds' & limits' & locals & cell & Current &
        Kept & Links' & Empty' & env' & places' & Resume' & Remaining')].
   all: destruct (to_next_call _ _ _ Walk _ _ _ _ Tail Here Call)
@@ -426,17 +493,16 @@ Proof.
         ltac:(now rewrite Source)) as History.
       rewrite End in History. left. left. right. exists a. split;[exact History|].
       right. left. exists key,w,sign,t,cb. split;[reflexivity|]. split;[exact Valid|now rewrite Source].
-    + destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
+    + destruct (polynomial_at_lookup _ _ _ _ _ Ready Ow Fit Earlier Prior
         (pre ++ events) pt e suffix picks own out G' cb key w sign t H rho held mem cmd J
         ret (Automatic a::K) ((a,cell)::M) size (Nat.pred fuel_bound) U
-        Whole Begin Rem Hit Call Back Cache Valid Key ltac:(rewrite length_app;lia) Prepared)
-        as [Done|(ty & Away & Miss)].
+        Whole Begin Rem Hit Call Back Cache Valid Key ltac:(rewrite length_app;lia) Prepared Seen
+        (system_refusal i a ret K M) (ex_intro _ cell Keep)) as [Done|(ty & Away & Miss & Progress)].
       { rewrite End in Done. now left. }
       assert (Basis : initial_links a).
       { exists ((a,cl)::M),ds,limits,G,cs. exact (conj Builder Links). }
-      right. destruct (polynomial_result_for _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss)
-        as [Exit|(Continue & Next)].
-      2: destruct (Next rows eq_refl eq_refl Away Seen Basis) as [Request|Exit].
+      right. destruct Progress as [Exit|(Continue & Next)].
+      2: destruct (Next rows eq_refl eq_refl Basis) as [Request|Exit].
       2: { left. right. split;[exists env,p,rest,fresh,ds,limits,G;now split|].
            exists rows,cell,ty,(List.length (pre ++ events)).
            split;[exact Away|]. split;[exact Seen|]. split;[now exists size|exact (conj Continue Request)]. }
@@ -483,7 +549,8 @@ Definition pending_builder i init es z held mem :=
 (* The witness for a pending read and its return address belong to the
    very same entry. In particular a constraint prefix does not create
    a fresh Builder or change the surrounding handler. *)
-Definition reading_at i init es z a own ret K N size (next : Prop) :=
+Definition reading_for i init es z a own ret K N size (next : Prop)
+    (steps : list Certificate.constraint -> Prop) :=
   (exists cl ty since, root ty <> a /\
     miss_at i init es z a own ret (Automatic a::K) ((a,cl)::N) size ty
       (Nat.pred fuel_bound) Linear.empty since /\
@@ -499,7 +566,19 @@ Definition reading_at i init es z a own ret K N size (next : Prop) :=
     (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) /\
     (pending_expression i init es z \/
      resumed_constraint i init es z a /\ after_constraint_from i init es z a own ret K N Linear.empty
-       (polynomial_request i init es z a)).
+       steps).
+
+Definition reading_at i init es z a own ret K N size next :=
+  reading_for i init es z a own ret K N size next
+    (polynomial_with i init es z a own (system_refusal i a ret K N)).
+
+Lemma reading_map : forall i init es z a own ret K N size (P Q : Prop),
+  (P -> Q) -> reading_at i init es z a own ret K N size P ->
+  reading_at i init es z a own ret K N size Q.
+Proof.
+  intros * Step [(cl & ty & since & Apart & Miss & Read & Next)|Scan];[left|now right].
+  exists cl,ty,since. exact (conj Apart (conj Miss (conj Read (Step Next)))).
+Qed.
 
 Lemma reading_position : forall i init es z a own ret K N size next,
   reading_at i init es z a own ret K N size next -> after_reading i init es z a next.
@@ -514,7 +593,8 @@ Proof.
   - right. exists pre,x,tail,arm,site,picks,own,held,F,k,L,n.
     split;[exact Cut|]. split;[exact Start|]. split;[exact At|]. split;[exact Run|].
     split;[exact View|]. split;[exact Model|]. destruct Scan as [Wait|[Done More]];[now left|].
-    right. split;[exact Done|now exists own,ret,K,N].
+    right. split;[exact Done|]. exists own,ret,K,N.
+    exact (after_constraint_map _ _ _ _ _ _ _ _ _ _ _ _ (polynomial_raw i init es z a own _) More).
 Qed.
 
 Definition builder_finish i init es z a own ret K N size :=
@@ -522,24 +602,118 @@ Definition builder_finish i init es z a own ret K N size :=
   exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,cl)::N) size allocation_exit.
 
+Definition invocation_before i init es a size :=
+  exists pre x, runs (initial i init) pre x /\ List.length pre = size /\
+    size <= List.length (es : list event) /\ NativeUnrTableRouting.clock x <= a.
+
 Definition pending_at i init es z held mem (Q : Prop) :=
   exists a own ret K N size, declaration_path i init es z (src held mem) a /\
     first_builder_call i init es z a /\
-    reading_at i init es z a own ret K N size (polynomial_request i init es z a []) /\
-    (builder_finish i init es z a own ret K N size -> Q).
+    reading_at i init es z a own ret K N size (polynomial_with i init es z a own (system_refusal i a ret K N) []) /\
+    invocation_before i init es a size /\ (builder_finish i init es z a own ret K N size -> Q).
 
 Lemma pending_widen : forall i init es z held mem (P Q : Prop),
   (P -> Q) -> pending_at i init es z held mem P -> pending_at i init es z held mem Q.
 Proof.
-  intros * Next (a & own & ret & K & N & size & Path & First & Read & Done).
-  exists a,own,ret,K,N,size. exact (conj Path (conj First (conj Read (fun endpt => Next (Done endpt))))).
+  intros * Next (a & own & ret & K & N & size & Path & First & Read & Before & Done).
+  exists a,own,ret,K,N,size. exact (conj Path (conj First (conj Read (conj Before (fun endpt => Next (Done endpt)))))).
 Qed.
 
 Lemma pending_forget : forall i init es z held mem Q,
   pending_at i init es z held mem Q -> pending_builder i init es z held mem.
 Proof.
   intros * (a & own & ret & K & N & size & Path & First & Read & _).
-  exists a. exact (conj Path (conj First (reading_position _ _ _ _ _ _ _ _ _ _ _ Read))).
+  exists a. split;[exact Path|]. split;[exact First|].
+  exact (reading_position _ _ _ _ _ _ _ _ _ _ _ (reading_map _ _ _ _ _ _ _ _ _ _ _ _
+    (polynomial_raw i init es z a own _ []) Read)).
+Qed.
+
+Lemma read_with_replies : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix x start armed entry replies first route own ret K N r b site u rho cmd J held mem,
+  let dest := at_host i rho held mem cmd J in
+  runs (initial i init) prefix x ->
+  snd x = (A.Point (armed,AtClient entry start) start [] replies,0) ->
+  NativeUnrTableRouting.clock x <= a -> host_walk start route first ->
+  (exists post, es = prefix ++ post /\ runs x post z) ->
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  declaration_path i init es z (src held mem) a ->
+  forall (wrap : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> cell -> Prop -> Prop)
+     (keep : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop),
+  (forall F L cl (P : Prop), wrap F L cl P -> P /\ keep F L) ->
+  (exists bound, operation_with wrap i first own a ret K N Linear.empty (remaining_facts a N bound)) ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  reading_at i init es z a own ret K N (List.length prefix) (first_builder_call i init es z a ->
+    polynomial_with i init es z a own keep [] \/
+    exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix)) \/
+  (exists cl, rejected_read i init es z a own ret (Automatic a::K) ((a,cl)::N) (List.length prefix)) \/
+  exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
+    (Automatic a::K) ((a,cl)::N) (List.length prefix) allocation_exit.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Start Here Time Walk (post & Split & Tail) End Table Path wrap keep Save Operation.
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  destruct Operation as [bound Operation].
+  destruct Operation as
+    [(events & picks & out & L & key & t & w & sign & F & next0 & Move & Back & Cache & Valid & Key & cl & Prepared)|
+     (events & picks & out & L & n & F & resume & Move & Back & Model)].
+  - destruct (lookup_position i init es z a Ready Ow Fit Earlier prefix x (route ++ events)
+      start armed entry replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
+      Start Here Time (walks_together _ _ _ Walk _ _ Move) (ex_intro _ post (conj Split Tail))
+      Back Cache Valid Key End Table Path) as [Done|Lookup];[now left|].
+    destruct Lookup as (pre & y & e & rest & EqRun & Run & After & AtLookup & Len & Reads).
+    destruct (Save _ _ _ _ Prepared) as [Lookup Keep].
+    destruct (polynomial_at_lookup _ _ _ _ _ Ready Ow Fit Earlier Prior
+      pre y e rest picks own out F next0 key w sign t L rho held mem cmd J ret (Automatic a::K) ((a,cl)::N)
+      (List.length prefix) (Nat.pred fuel_bound) Linear.empty EqRun Run After AtLookup Call Back Cache Valid Key Len
+      Lookup Reads keep Keep) as [Done|(ty & Away & Miss & Progress)].
+    + rewrite End in Done. now left.
+    + right. destruct Progress as [Exit|[Read Next]].
+      * right. left. exists cl. now apply system_read.
+      * left. left. exists cl,ty,(List.length pre). split;[exact Away|]. split;[exact Miss|].
+        split;[exact Read|]. intro Builder.
+        destruct (Next [] eq_refl eq_refl (links_at_entry _ _ _ _ _ Builder)) as [Live|Fail].
+        -- now left.
+        -- right. exists cl. now apply system_read.
+  - destruct Model as (ds1 & lm1 & G1 & cl1 & Current & Builder & Links & Empty & env & places & Resume & Remaining).
+    pose proof (walks_together _ _ _ Walk _ _ Move) as Both.
+    assert (At : on_client x start) by (exists entry;now rewrite Here).
+    destruct (to_next_call _ _ _ Both _ _ _ _ Tail At Call) as (pt & rest & Parts & Head & After & AtBegin).
+    destruct (client_state i init prefix x Start start At) as (flag & old & number & Base).
+    assert (Zero : number = 0) by (rewrite Here in Base;now injection Base). subst number.
+    destruct (client_gap _ _ _ Both _ _ _ _ Base Head) as (_ & arm & site0 & AtCall).
+    assert (Cut : es = (prefix ++ route ++ events) ++ rest) by now rewrite Split,Parts,app_assoc.
+    pose proof (routed_join _ _ _ _ _ Start Head) as Begin.
+    assert (Model : exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St)
+      by (do 5 eexists;exact Current).
+    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
+      (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
+      Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
+    assert (Progress : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+      (pending_expression i init es z \/ resumed_constraint i init es z a /\
+       after_constraint_from i init es z a own ret K N Linear.empty (polynomial_with i init es z a own (system_refusal i a ret K N))) \/
+      exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
+        (Automatic a::K) ((a,cl)::N) (List.length (prefix ++ route ++ events)) allocation_exit).
+    { destruct Next as [Wait|Returned];[right;left;now left|].
+      assert (Reads : reads_from i init a (List.length (prefix ++ route ++ events))).
+      { rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start At Both
+          (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Start ltac:(rewrite Split,length_app;lia) Time)). }
+      destruct (constraint_loop i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
+        End Table Path own ret K N bound _ resume F L n ds1 lm1 G1 cl1 env places []
+        Reads Builder Links Empty Resume Remaining Returned) as [Done|[[Wait|More]|Exit]].
+      - now left.
+      - right. left. now left.
+      - right. left. right. split;[do 6 eexists;exact Returned|]. exact More.
+      - right. now right. }
+    destruct Progress as [Done|[Reached|Fail]].
+    + now left.
+    + right. left. right. exists (prefix ++ route ++ events),pt,rest,arm,site0,picks,out,F,resume,L,n.
+      exact (conj Cut (conj Begin (conj AtCall (conj After (conj Back (conj Model Reached)))))).
+    + right. right. right.
+      destruct Fail as (new & pre & x0 & tail & tau & h & tick & answer & Eq & Run & Rest & Less & Last).
+      exists new,pre,x0,tail,tau,h,tick,answer. split;[exact Eq|]. split;[exact Run|]. split;[exact Rest|].
+      split;[rewrite length_app in Less;lia|exact Last].
 Qed.
 
 Lemma read_on_stack : forall i init es z a,
@@ -562,67 +736,13 @@ Lemma read_on_stack : forall i init es z a,
   exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,cl)::N) (List.length prefix) allocation_exit.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Start Here Time Walk (post & Split & Tail) End Table Path Operation.
-  assert (Call : calling (snd z) = Some dest).
-  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
-  destruct Operation as [bound Operation].
-  destruct Operation as
-    [(events & picks & out & L & key & t & w & sign & F & next0 & Move & Back & Cache & Valid & Key & cl & Prepared)|
-     (events & picks & out & L & n & F & resume & Move & Back & Model)].
-  - destruct (lookup_position i init es z a Ready Ow Fit Earlier prefix x (route ++ events)
-      start armed entry replies picks own out F next0 key w sign t L r b site u rho cmd J held mem
-      Start Here Time (walks_together _ _ _ Walk _ _ Move) (ex_intro _ post (conj Split Tail))
-      Back Cache Valid Key End Table Path) as [Done|Lookup];[now left|].
-    destruct Lookup as (pre & y & e & rest & EqRun & Run & After & AtLookup & Len & Reads).
-    destruct (empty_lookup_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior
-      pre y e rest picks own out F next0 key w sign t L rho held mem cmd J ret (Automatic a::K) ((a,cl)::N)
-      (List.length prefix) (Nat.pred fuel_bound) Linear.empty EqRun Run After AtLookup Call Back Cache Valid Key Len Prepared) as [Done|(ty & Away & Miss)].
-    + rewrite End in Done. now left.
-    + right. destruct (polynomial_result_for _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Fit Call Miss) as [Exit|[Read Next]].
-      * right. left. exists cl. now apply system_read.
-      * left. left. exists cl,ty,(List.length pre). split;[exact Away|]. split;[exact Miss|].
-        split;[exact Read|]. intro Builder.
-        destruct (Next [] eq_refl eq_refl Away Reads (links_at_entry _ _ _ _ _ Builder)) as [Live|Fail].
-        -- now left.
-        -- right. exists cl. now apply system_read.
-  - destruct Model as (ds1 & lm1 & G1 & cl1 & Current & Builder & Links & Empty & env & places & Resume & Remaining).
-    pose proof (walks_together _ _ _ Walk _ _ Move) as Both.
-    assert (At : on_client x start) by (exists entry;now rewrite Here).
-    destruct (to_next_call _ _ _ Both _ _ _ _ Tail At Call) as (pt & rest & Parts & Head & After & AtBegin).
-    destruct (client_state i init prefix x Start start At) as (flag & old & number & Base).
-    assert (Zero : number = 0) by (rewrite Here in Base;now injection Base). subst number.
-    destruct (client_gap _ _ _ Both _ _ _ _ Base Head) as (_ & arm & site0 & AtCall).
-    assert (Cut : es = (prefix ++ route ++ events) ++ rest) by now rewrite Split,Parts,app_assoc.
-    pose proof (routed_join _ _ _ _ _ Start Head) as Begin.
-    assert (Model : exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St)
-      by (do 5 eexists;exact Current).
-    destruct (impossible_in_run i init es z a Ready Ow Fit Earlier Prior
-      (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
-      Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
-    assert (Progress : row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-      (pending_expression i init es z \/ resumed_constraint i init es z a /\
-       after_constraint_from i init es z a own ret K N Linear.empty (polynomial_request i init es z a)) \/
-      exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
-        (Automatic a::K) ((a,cl)::N) (List.length (prefix ++ route ++ events)) allocation_exit).
-    { destruct Next as [Wait|Returned];[right;left;now left|].
-      assert (Reads : reads_from i init a (List.length (prefix ++ route ++ events))).
-      { rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start At Both
-          (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Start ltac:(rewrite Split,length_app;lia) Time)). }
-      destruct (constraint_loop i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
-        End Table Path own ret K N bound _ resume F L n ds1 lm1 G1 cl1 env places []
-        Reads Builder Links Empty Resume Remaining Returned) as [Done|[[Wait|More]|Exit]].
-      - now left.
-      - right. left. now left.
-      - right. left. right. split;[do 6 eexists;exact Returned|]. exact More.
-      - right. now right. }
-    destruct Progress as [Done|[Reached|Fail]].
-    + now left.
-    + right. left. right. exists (prefix ++ route ++ events),pt,rest,arm,site0,picks,out,F,resume,L,n.
-      exact (conj Cut (conj Begin (conj AtCall (conj After (conj Back (conj Model Reached)))))).
-    + right. right. right.
-      destruct Fail as (new & pre & x0 & tail & tau & h & tick & answer & Eq & Run & Rest & Less & Last).
-      exists new,pre,x0,tail,tau,h,tick,answer. split;[exact Eq|]. split;[exact Run|]. split;[exact Rest|].
-      split;[rewrite length_app in Less;lia|exact Last].
+  intros * Ready Ow Fit Earlier Prior. intros * Start Here Time Walk Tail End Table Path Operation.
+  destruct (read_with_replies i init es z a Ready Ow Fit Earlier Prior
+    prefix x start armed entry replies first route own ret K N r b site u rho cmd J held mem
+    Start Here Time Walk Tail End Table Path (fun _ _ _ (H : Prop) => H) (fun _ _ => True)
+    (fun _ _ _ _ H => conj H I) Operation) as [Done|[Pending|Exit]];[now left|right;left|right;now right].
+  refine (reading_map _ _ _ _ _ _ _ _ _ _ _ _ _ Pending).
+  intros More First. destruct (More First) as [Found|Fail];[left;exact (polynomial_raw _ _ _ _ _ _ _ _ Found)|now right].
 Qed.
 
 Lemma read_position : forall i init es z a,
@@ -834,7 +954,7 @@ Proof.
     right.
     pose proof (ex_intro (fun bound => first_operation_for i
       (at_host i tau0 held0 h0 (builder_request a goal0 places k0) (Automatic a::frames)) held0 a ret frames N
-      Linear.empty (remaining_facts a N bound)) (List.length places) NextOperation) as Operation.
+      Linear.empty (remaining_facts a N bound)) (List.length places) (operation_entry _ _ _ _ _ _ _ _ _ NextOperation)) as Operation.
     destruct (builder_choice N a goal0 Fs0 P0 places 0 k0 Goal0 Early Size Ok Sizes All Len Found)
       as (refute & argument & Q & Choice & Read & Low & FitsQ & OkQ & Which).
     destruct (to_next_call _ _ _ (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Go)
@@ -888,13 +1008,16 @@ Proof.
                a ret handler policy0 events0 picks cl tick result Ow Client Context Limits Locals Origin Window
                Goal Valid Bound Facts ReturnTo Handles _ Only).
              apply keep_course;[exact Interval|destruct result;intros [Lost|Lost];discriminate]. }
-         destruct (read_on_stack i init es z a Ready Ow Fit Earlier Prior prefix x first armed entry replies
+         destruct (read_with_replies i init es z a Ready Ow Fit Earlier Prior prefix x first armed entry replies
            _ (fs ++ route) held0 ret frames N r b site u rho cmd J held mem
            Start eq_refl ltac:(unfold a;lia)
-           (walks_together _ _ _ Walk _ _ Go) (ex_intro _ post (conj Split Tail)) End Table Path Operation)
+           (walks_together _ _ _ Walk _ _ Go) (ex_intro _ post (conj Split Tail)) End Table Path
+           (fun F L cl (H : Prop) => H /\ refusal_after (actual i) a F L ret (Automatic a::frames) ((a,cl)::N) (Nat.pred fuel_bound))
+           (system_refusal i a ret frames N) (fun _ _ cl _ W => conj (proj1 W) (ex_intro _ cl (proj2 W)))
+           (ex_intro _ (List.length places) NextOperation))
            as [Origin0|[Pending0|Exit]];[right;now left| |left;exact (Resume Exit)].
          assert (Reading : reading_at i init es z a held0 ret frames N (List.length prefix)
-              (polynomial_request i init es z a []) \/
+              (polynomial_with i init es z a held0 (system_refusal i a ret frames N) []) \/
             exists cl, rejected_read i init es z a held0 ret (Automatic a::frames)
               ((a,cl)::N) (List.length prefix)).
          { destruct Pending0 as [(cell1 & ty1 & since & Apart1 & Miss1 & Read1 & Next1)|Scan];[|left;now right].
@@ -902,7 +1025,10 @@ Proof.
            left. left. exists cell1,ty1,since. exact (conj Apart1 (conj Miss1 (conj Read1 Request))). }
          destruct Reading as [Active|Failed].
          - right. right. exists a,held0,ret,frames,N,(List.length prefix).
-           exact (conj Path (conj FirstCall (conj Active Resume))).
+           split;[exact Path|]. split;[exact FirstCall|]. split;[exact Active|]. split;[|exact Resume].
+           exists prefix,x. split;[exact Start|]. split;[reflexivity|]. split.
+           + rewrite Split,length_app. lia.
+           + unfold a. lia.
          - left. exact (Resume (or_introl Failed)). }
     exists a. split;[exact Path|]. split;[exact FirstCall|].
     split.

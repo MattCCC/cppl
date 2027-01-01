@@ -30,4 +30,9 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.read_on_stack
   NativeUnrTableSystemResume.resume_answer_for
   NativeUnrTableSystemResume.system_read_until
-  NativeUnrTableSystemResume.system_read_with_emission.
+  NativeUnrTableSystemResume.system_read_with_emission
+  NativeUnrTableSystemResume.polynomial_raw
+  NativeUnrTableSystemResume.polynomial_at_lookup
+  NativeUnrTableSystemResume.after_constraint_map
+  NativeUnrTableSystemResume.reading_map
+  NativeUnrTableSystemResume.read_with_replies.

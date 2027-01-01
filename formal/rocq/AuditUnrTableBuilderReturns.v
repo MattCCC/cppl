@@ -218,4 +218,15 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.second_operand_in_run
   NativeUnrTableBuilderReturns.guard_after_save
   NativeUnrTableBuilderReturns.operand_factor
-  NativeUnrTableBuilderReturns.second_factor_in_run.
+  NativeUnrTableBuilderReturns.second_factor_in_run
+  NativeUnrTableBuilderReturns.variable_find_using
+  NativeUnrTableBuilderReturns.registration_using
+  NativeUnrTableBuilderReturns.registration_birth
+  NativeUnrTableBuilderReturns.original_cell
+  NativeUnrTableBuilderReturns.finished_on_stack
+  NativeUnrTableBuilderReturns.index_refused_on_stack
+  NativeUnrTableBuilderReturns.dispatch_using
+  NativeUnrTableBuilderReturns.dispatch_polynomial
+  NativeUnrTableBuilderReturns.dispatch_retained
+  NativeUnrTableBuilderReturns.pending_selection
+  NativeUnrTableBuilderReturns.table_with_active_builder.

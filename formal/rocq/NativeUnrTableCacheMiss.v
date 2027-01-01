@@ -1310,7 +1310,7 @@ Definition factor_frame a M n f w sign parts r ty k K :=
     a < n /\ S (S n) <= f /\ took_level a base (S r) L /\
     NativeKernelLinear.level_at L a r /\ Nat.pred fuel_bound = S r /\
     factor_caller a base k K ty w sign parts.
-Definition factor_at_with prefix_rows (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a suffix :=
+Definition factor_at_using prefix_rows (carry : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a suffix :=
   exists prefix entry tau own h K f tail ty q n w s u k M c ds limits G r,
     let after := found_after a (borrowed ty q) n tail w s u f in
     let cmd := find_call a f after in let frames := Automatic f :: division_stack n k K in
@@ -1325,10 +1325,12 @@ Definition factor_at_with prefix_rows (carry : nat -> (rv -> command) -> list Na
     Syntax.int_ty_ok w s = true /\
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
-      factor_frame a M n f w s parts r ty k K /\ carry n k K ty w s parts) /\
+      factor_frame a M n f w s parts r ty k K /\ carry own M n k K ty w s parts) /\
     reads_from i init a (List.length prefix).
+Definition factor_at_with prefix_rows (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) :=
+  factor_at_using prefix_rows (fun _ _ => carry).
 Definition factor_at prefix_rows := factor_at_with prefix_rows (fun _ _ _ _ _ _ _ => True).
-From CppL Require NativeUnrTableBuildCacheRestore NativeKernelLinearMembers.
+From CppL Require NativeUnrTableBuildCacheRestore NativeKernelLinearMembers NativeUnrTableVariableLayout.
 
 Lemma value_frame_moved : forall a n F M U,
   value_frame a n F M -> NativeKernelLinearMembers.moved a M U -> value_frame a n F U.
@@ -1351,6 +1353,47 @@ Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
 
 Definition factor_request prefix_rows i init es z a := exists suffix,
   factor_at_with prefix_rows (framed_site prefix_rows i init es a) i init es z a suffix.
+(* The variable call spends one level and pushes its frame and key.
+   Keep the underlying operand and the exact callback, even when the
+   body changes the Builder before it refuses the index. *)
+Definition factor_source (before : lookup_invariant) a (own held : nat -> bool) (H : NativeCxxLogic.heap) k J ty w sign parts :=
+  held = own /\
+  exists prefix F M term n f key d cf ms v t,
+    let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty n f key in
+    J = expression_stack d F /\
+    k = factor_callback env (prepared_exit n) d w 0 (first_route poly d) /\
+    a < d /\ value_frame a n F M /\
+    NativeKernelLinearMembers.moved a (expression_cells M d w sign poly 0 [] 0) (tl (tl H)) /\
+    before prefix F M (w,sign,t).
+
+Definition factor_from prefix_rows before own i init es z a := exists suffix,
+  factor_at_using prefix_rows (fun held H tick k J ty w sign parts =>
+    framed_site prefix_rows i init es a tick k J ty w sign parts /\
+    factor_source before a own held H k J ty w sign parts) i init es z a suffix.
+
+Lemma factor_weaken : forall prefix_rows i init es z a suffix
+  (A B : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) ->
+     list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
+  (forall held H tick k J ty w sign parts,
+    A held H tick k J ty w sign parts -> B held H tick k J ty w sign parts) ->
+  factor_at_using prefix_rows A i init es z a suffix -> factor_at_using prefix_rows B i init es z a suffix.
+Proof.
+  intros * Change (pre & x & tau & own & h & K & f & tail & ty & q & n & w & s & u & k & M & c &
+    ds & limits & G & r & Cut & Begin & Run & At & Seen & Model & Valid & Key & Empty & Time & Low &
+    Site & Typed & Apart & TKey & Width & (parts & Eq & Factors & Other & FKey & Proper & Frame & Keep) & Reads).
+  exists pre,x,tau,own,h,K,f,tail,ty,q,n,w,s,u,k,M,c,ds,limits,G,r.
+  do 16 (split;[assumption|]). split;[|exact Reads]. exists parts.
+  exact (conj Eq (conj Factors (conj Other (conj FKey (conj Proper (conj Frame
+    (Change _ _ _ _ _ _ _ _ _ Keep))))))).
+Qed.
+
+Lemma factor_from_request : forall prefix_rows before own i init es z a,
+  factor_from prefix_rows before own i init es z a -> factor_request prefix_rows i init es z a.
+Proof.
+  intros * (suffix & Call). exists suffix.
+  exact (factor_weaken _ _ _ _ _ _ _ _ _ (fun _ _ _ _ _ _ _ _ _ kept => proj1 kept) Call).
+Qed.
+
 (* The next source step after a miss is independent of the previous
    contents of values_. Both outcomes use the same return frame and run. *)
 Lemma polynomial_walk : forall i init es z a dest own ret K N size accept
@@ -1460,7 +1503,7 @@ Proof.
       split;[exact Late|]. split;[exact More|]. split;[exact Done|]. split;[exact Declared|].
       exact (conj Birth Exit).
 Qed.
-Theorem polynomial_result_with : forall (before after_read : lookup_invariant) i init es z a dest own ret K N size ty r St accept,
+Theorem polynomial_result_from : forall (before after_read : lookup_invariant) i init es z a dest own ret K N size ty r St accept,
   owed i -> fit (environment i) -> calling (snd z) = Some dest ->
   miss_under before i init es z a own ret K N size ty r St accept ->
   (forall pre later F M u, before pre F M u -> only_reads i init pre later -> after_read later F M u) ->
@@ -1469,7 +1512,7 @@ Theorem polynomial_result_with : forall (before after_read : lookup_invariant) i
      (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
    (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre F M u, before pre F M u -> reads_from i init a (List.length pre)) ->
     initial_links a ->
-    (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
+    (literal_request prefix_rows i init es z a \/ factor_from prefix_rows before own i init es z a) \/
     returned_read i init es z a own ret K N size accept)).
 Proof.
   intros * Ow Fit Call
@@ -1592,6 +1635,10 @@ Proof.
          split;[reflexivity|]. split;[reflexivity|]. split;[reflexivity|].
          split;[lia|]. exact (conj Apart (conj Ty (conj Width (conj Poly Below)))). }
          split.
+         2: { split;[reflexivity|]. exists prefix,F,M,term,n,f,key,d,cf,ms,v,t.
+              split;[reflexivity|]. split;[reflexivity|]. split;[lia|]. split;[exact Frame|]. split;[|exact Continue].
+              exact (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Put). }
+         split.
          - exact Declared.
          - exists (prefix ++ events ++ trail),call,armed,site,rho,own,out,M,d,term,n,f,key,F,cf,ms,v,ds,limits,G,t.
            split;[rewrite Cut,Parts,Suffix,!length_app;lia|]. split;[exact Reach|]. split;[exact Entry|].
@@ -1613,6 +1660,26 @@ Proof.
        refine (client_reads _ _ _ _ _ _ _ _ Reach AtCall Way _).
        rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
          (walks_together _ _ _ Walk _ _ More) (Reads _ F M _ Continue)).
+Qed.
+Theorem polynomial_result_with : forall (before after_read : lookup_invariant) i init es z a dest own ret K N size ty r St accept,
+  owed i -> fit (environment i) -> calling (snd z) = Some dest ->
+  miss_under before i init es z a own ret K N size ty r St accept ->
+  (forall pre later F M u, before pre F M u -> only_reads i init pre later -> after_read later F M u) ->
+  returned_read i init es z a own ret K N size accept \/
+  (expression_from after_read i init es z a ty r St
+     (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
+   (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre F M u, before pre F M u -> reads_from i init a (List.length pre)) ->
+    initial_links a ->
+    (literal_request prefix_rows i init es z a \/ factor_request prefix_rows i init es z a) \/
+    returned_read i init es z a own ret K N size accept)).
+Proof.
+  intros * Ow Fit Call Miss Track.
+  destruct (polynomial_result_from _ _ i init es z a dest own ret K N size ty r St accept Ow Fit Call Miss Track)
+    as [Done|[Reading Next]];[now left|right;split;[exact Reading|]].
+  intros cs Level Start Apart Reads Links. destruct (Next cs Level Start Apart Reads Links) as [[Literal|Factor]|Exit].
+  - left;now left.
+  - left;right. exact (factor_from_request _ _ _ _ _ _ _ _ Factor).
+  - now right.
 Qed.
 
 Theorem polynomial_result_for : forall i init es z a dest own ret K N size ty r St since accept,

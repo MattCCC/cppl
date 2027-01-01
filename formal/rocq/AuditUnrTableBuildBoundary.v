@@ -24,4 +24,7 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.truth_before_table
   NativeUnrTableBuildBoundary.boundary_prefix
   NativeUnrTableBuildBoundary.proposition_boundary
-  NativeUnrTableBuildBoundary.facts_before_member.
+  NativeUnrTableBuildBoundary.facts_before_member
+  NativeUnrTableBuildBoundary.refused_value
+  NativeUnrTableBuildBoundary.changed_above
+  NativeUnrTableBuildBoundary.operation_entry.

@@ -402,7 +402,7 @@ Proof.
     split;[exact Valid|]. left. eexists. reflexivity.
 Qed.
 
-Definition variable_miss_with prefix_rows (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a :=
+Definition variable_miss_using prefix_rows (carry : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z a :=
   exists prefix entry suffix tau own h K f tail ty q n w s u k M c ds limits G r,
     let cmd := on_miss a (borrowed ty q) n f tail in
     let frames := Automatic f :: division_stack n k K in
@@ -418,12 +418,15 @@ Definition variable_miss_with prefix_rows (carry : nat -> (rv -> command) -> lis
     Syntax.int_ty_ok w s = true /\
     (exists parts, u = Normalize.rfactors w s parts /\ fetch M q = Some (factor_vector parts) /\
       root q <> a /\ root q <> f /\ NativeCxxValue.path q <> [] /\
-      factor_frame a M n f w s parts r ty k K /\ carry n k K ty w s parts) /\
+      factor_frame a M n f w s parts r ty k K /\ carry own M n k K ty w s parts) /\
     reads_from i init a (List.length prefix).
+
+Definition variable_miss_with prefix_rows (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) :=
+  variable_miss_using prefix_rows (fun _ _ => carry).
 
 Definition variable_miss prefix_rows := variable_miss_with prefix_rows (fun _ _ _ _ _ _ _ => True).
 
-Lemma variable_find_in_run : forall prefix_rows i init es z a,
+Lemma variable_find_using : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall r b site u tau cmd K own h e rest,
@@ -431,8 +434,8 @@ Lemma variable_find_in_run : forall prefix_rows i init es z a,
   z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
   calling (snd z) = Some p ->
   declaration_path i init es z s a ->
-  forall {carry}, factor_at_with prefix_rows carry i init es z a (e::rest) ->
-  row_origin i init (List.length es) (fst r) cmd s \/ variable_miss_with prefix_rows carry i init es z a.
+  forall {carry}, factor_at_using prefix_rows carry i init es z a (e::rest) ->
+  row_origin i init (List.length es) (fst r) cmd s \/ variable_miss_using prefix_rows carry i init es z a.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Eq End Path carry
     (prefix & [data node] & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k & M & c &
@@ -519,6 +522,23 @@ Proof.
     exact (client_reads _ _ _ (pre ++ fs1) _ _ _ _ (routed_join _ _ _ _ _ Reach Head1)
       (ex_intro _ out1 eq_refl) Walk1 FromEnd).
 Qed.
+
+Lemma variable_find_in_run : forall prefix_rows i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u tau cmd K own h e rest,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
+  calling (snd z) = Some p ->
+  declaration_path i init es z s a ->
+  forall {carry}, factor_at_with prefix_rows carry i init es z a (e::rest) ->
+  row_origin i init (List.length es) (fst r) cmd s \/ variable_miss_with prefix_rows carry i init es z a.
+Proof.
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Eq End Path carry.
+  exact (variable_find_using prefix_rows i init es z a Ready Ow Fit Earlier Prior
+    r b site u tau cmd K own h e rest Eq End Path (fun _ _ => carry)).
+Qed.
+
 
 Local Transparent NativeUnrTableRegistrationInput.division_stack.
 
@@ -780,7 +800,7 @@ Proof.
 Qed.
 
 
-Lemma registration_ordered : forall prefix_rows i init es z a,
+Lemma registration_using : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall r b site u tau cmd K own h,
@@ -788,7 +808,7 @@ Lemma registration_ordered : forall prefix_rows i init es z a,
   z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
   calling (snd z) = Some p ->
   declaration_path i init es z s a -> first_builder_call i init es z a ->
-  forall (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop)
+  forall (carry : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop)
     (outcome : (nat -> nat) -> (nat -> bool) -> (rv -> command) ->
       list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
   (forall rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget,
@@ -797,7 +817,7 @@ Lemma registration_ordered : forall prefix_rows i init es z a,
       variable_guard i init es z a (Linear.svarmap (NativeKernelLinearVariable.variable_registered
         (NativeUnrTableFreshTerms.constraints_only prefix_rows) w sign (Normalize.rfactors w sign parts))) pre) ->
     f < idx -> idx < b' -> b' < d ->
-    carry n k J ty w sign parts -> factor_frame a M n f w sign parts budget ty k J ->
+    carry held M n k J ty w sign parts -> factor_frame a M n f w sign parts budget ty k J ->
     NativeCxxValue.path q <> [] -> Nat.pred fuel_bound = S budget ->
     NativeKernelLinearValues.key_fits (w,sign,Normalize.rfactors w sign parts) -> Syntax.int_ty_ok w sign = true ->
     kernel_function 443 = Some (variable_method (SSeq find_stmt
@@ -806,7 +826,7 @@ Lemma registration_ordered : forall prefix_rows i init es z a,
       (NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w sign (Normalize.rfactors w sign parts)) /\ P)
       i init es z a rho held k J ty q n f idx b' d cv result yes no w sign parts M T ->
     row_origin i init (List.length es) (fst (fst z)) cmd s \/ outcome rho held k J ty w sign parts) ->
-  variable_miss_with prefix_rows carry i init es z a ->
+  variable_miss_using prefix_rows carry i init es z a ->
   row_origin i init (List.length es) (fst r) cmd s \/ registration_result outcome i init es z a.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First carry outcome Close
@@ -951,6 +971,41 @@ Proof.
       eexists a,(S c),0,fields,_. split;[reflexivity|]. split;[reflexivity|].
       unfold s. rewrite Memory. split;[exact Builder|]. split;[exact Index|].
       split;[unfold fits_index;cbn;lia|cbn;lia].
+Qed.
+
+
+Lemma registration_ordered : forall prefix_rows i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  z = (r,(A.Point (b,AtClient site p) p [] u,0)) ->
+  calling (snd z) = Some p ->
+  declaration_path i init es z s a -> first_builder_call i init es z a ->
+  forall (carry : nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop)
+    (outcome : (nat -> nat) -> (nat -> bool) -> (rv -> command) ->
+      list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
+  (forall rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget,
+    let cv := conversion_branch test ok bad in
+    (forall pre, clear_fields i init a pre ->
+      variable_guard i init es z a (Linear.svarmap (NativeKernelLinearVariable.variable_registered
+        (NativeUnrTableFreshTerms.constraints_only prefix_rows) w sign (Normalize.rfactors w sign parts))) pre) ->
+    f < idx -> idx < b' -> b' < d ->
+    carry n k J ty w sign parts -> factor_frame a M n f w sign parts budget ty k J ->
+    NativeCxxValue.path q <> [] -> Nat.pred fuel_bound = S budget ->
+    NativeKernelLinearValues.key_fits (w,sign,Normalize.rfactors w sign parts) -> Syntax.int_ty_ok w sign = true ->
+    kernel_function 443 = Some (variable_method (SSeq find_stmt
+      (index_code (SSeq (division_selection cv result yes no) final_index)))) ->
+    after_selection_at (fun H P => NativeKernelLinear.builder_at H a ds limits G budget
+      (NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w sign (Normalize.rfactors w sign parts)) /\ P)
+      i init es z a rho held k J ty q n f idx b' d cv result yes no w sign parts M T ->
+    row_origin i init (List.length es) (fst (fst z)) cmd s \/ outcome rho held k J ty w sign parts) ->
+  variable_miss_with prefix_rows carry i init es z a ->
+  row_origin i init (List.length es) (fst r) cmd s \/ registration_result outcome i init es z a.
+Proof.
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First carry outcome.
+  exact (registration_using prefix_rows i init es z a Ready Ow Fit Earlier Prior
+    r b site u tau cmd K own h Eq End Path First (fun _ _ => carry) outcome).
 Qed.
 
 Lemma registration_at : forall prefix_rows i init es z a,
@@ -10463,10 +10518,10 @@ Proof.
       (serve_kind _ _ _ _ _ Cost) Continue).
 Qed.
 
-Definition conversion_paid i init es z a own k K ty w s parts ds limits G r base n
+Definition conversion_paid_for (failure : Prop) i init es z a own k K ty w s parts ds limits G r base n
     M ret frames choices U expr :=
   equality_returned i init es z choices own a M ret frames ds limits G r U 0 expr /\
-  (rejected_factor i init es z a own k K ty w s parts \/
+  (failure \/
    exists pre Q c,
       result_at pre i init es z choices own ret frames (State Q c) (Normal (NativeUnrTableRegistrationBound.accepted VUnit)) /\
       NativeKernelLinearMembers.moved a M Q /\
@@ -10475,11 +10530,14 @@ Definition conversion_paid i init es z a own k K ty w s parts ds limits G r base
       resumed_index i init es z a choices own k K (S r) base ty w s parts ds limits G n V pre (S c) /\
       resumed_coefficient i init es z a own k K ty w s parts ds limits G (S r) base V pre (S c)).
 
-Definition applied_definition i init es z own a k K ty base n p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
+Definition conversion_paid i init es z a own k K ty w s parts :=
+  conversion_paid_for (rejected_factor i init es z a own k K ty w s parts) i init es z a own k K ty w s parts.
+
+Definition applied_with (failure : Prop) i init es z own a k K ty base n p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
   match branch w s parts with
   | Direct => False
   | Convert u => fits_index 0 /\ fits_index (List.length (Linear.svars St)) /\ conversion_read_with (fun P => P)
-      (conversion_paid i init es z a own k K ty w s parts ds limits G r base n H (resume false) F)
+      (conversion_paid_for failure i init es z a own k K ty w s parts ds limits G r base n H (resume false) F)
       i init es z own a 0 p (resume false) F H
       (S (conversion_clock d)) w s u ds limits G r St
   | Divide op u v => match r with
@@ -10507,6 +10565,9 @@ Definition applied_definition i init es z own a k K ty base n p (resume : bool -
            end
     end
   end.
+
+Definition applied_definition i init es z own a k K ty base n p resume F H d w s parts :=
+  applied_with (rejected_factor i init es z a own k K ty w s parts) i init es z own a k K ty base n p resume F H d w s parts.
 
 Lemma index_failure_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -10606,20 +10667,25 @@ Qed.
 Definition registered_site cs i init es a n k K ty w s parts :=
   framed_site cs i init es a n k K ty w s parts /\ factor_birth i init es a K.
 
-Lemma registered_at_miss : forall cs i init es z a,
+Lemma registration_birth : forall cs i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  variable_miss_with cs (framed_site cs i init es a) i init es z a ->
-  variable_miss_with cs (registered_site cs i init es a) i init es z a.
+  forall (carry : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) ->
+                    list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
+  (forall held M n k J ty w sign parts,
+     carry held M n k J ty w sign parts -> framed_site cs i init es a n k J ty w sign parts) ->
+  variable_miss_using cs carry i init es z a ->
+  variable_miss_using cs (fun held M n k J ty w sign parts =>
+    carry held M n k J ty w sign parts /\ factor_birth i init es a J) i init es z a.
 Proof.
-  intros cs. intros * Ready Ow Fit Earlier Prior
+  intros cs. intros * Ready Ow Fit Earlier Prior carry View
     (prefix & [data node] & suffix & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k &
       M & c & ds & limits & G & budget & Cut & Start & Rem & (out & Here) & At & Model & Valid & Key &
       Empty & Tick & Low & Site & Typed & Apart & TKey & Width & (parts & U & Factors & Other & FKey & Proper & Frame & Opened) & Reads).
   cbn [snd] in Here. subst node.
   assert (Birth : factor_birth i init es a J).
   { intros d F Stack.
-    destruct Opened as [Birth (pre & z0 & armed & st & tau & own & h & L & b & term & start & j & old & J0 & cf &
+    destruct (View _ _ _ _ _ _ _ _ _ Opened) as [Birth (pre & z0 & armed & st & tau & own & h & L & b & term & start & j & old & J0 & cf &
       ms & v & ds0 & lm & G0 & code & _ & _ & _ & SiteAt & _ & _ & _ & _ & _ & _ & Same & _)].
     rewrite Stack in Same,Birth. unfold expression_stack in Same. injection Same as <- _ _.
     destruct Frame as (_ & _ & _ & base & N & _ & _ & Older & _).
@@ -10639,8 +10705,19 @@ Proof.
     (conj FKey (conj Proper (conj Frame (conj Opened Birth))))))).
 Qed.
 
-Definition dispatched_selection prefix_rows i init es z state a own k K ty w s parts :=
-  (rejected_factor i init es z a own k K ty w s parts \/
+Lemma registered_at_miss : forall cs i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  variable_miss_with cs (framed_site cs i init es a) i init es z a ->
+  variable_miss_with cs (registered_site cs i init es a) i init es z a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior.
+  exact (registration_birth cs i init es z a Ready Ow Fit Earlier Prior
+    (fun _ _ => framed_site cs i init es a) (fun _ _ _ _ _ _ _ _ _ x => x)).
+Qed.
+
+Definition selection_with (failure : Prop) prefix_rows i init es z state a own k K ty w s parts :=
+  (failure \/
    branch w s parts = Direct /\
    exists picks term count addr key d M cf ms v F U b,
      let poly := ((parts,cf)::ms,v) in let env := prepared_env a term ty count addr key in
@@ -10672,13 +10749,113 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
     Nat.pred fuel_bound = S (S r) /\ a < n /\ NativeKernelLinearMembers.moved a base R /\
     NativeKernelLinear.level_at R a (S r) /\ fetch M (at_cell idx) = Some (V_index 0) /\
     lookup b M = Some cl /\ root p <> a /\ NativeKernelLinear.builder_at H a ds limits G (S r) St /\
-    applied_definition i init es z own a k K ty base n p resume F H d w s parts ds limits G r St.
+    applied_with failure i init es z own a k K ty base n p resume F H d w s parts ds limits G r St.
+
+Definition dispatched_selection prefix_rows i init es z state a own k K ty w s parts :=
+  selection_with (rejected_factor i init es z a own k K ty w s parts) prefix_rows i init es z state a own k K ty w s parts.
 
 Definition after_dispatch prefix_rows i init es z state a :=
   registration_result (fun _ own k K ty w s parts => factor_birth i init es a K /\
     dispatched_selection prefix_rows i init es z state a own k K ty w s parts) i init es z a.
 
-Lemma dispatch_in_run : forall prefix_rows i init es z a,
+Definition index_refusal i init es z a own M k K ty w s parts n (failure : Prop) :=
+  forall tau r base c result, Nat.pred fuel_bound = S r ->
+    (forall cl, update a cl base = update a cl (tl (tl (M : NativeCxxLogic.heap)))) ->
+    failed_as factor_error NativeCxxLogic.only_allocation result ->
+    index_result i init es z a tau own k K r base ty w s parts n c result -> failure.
+
+Lemma original_cell : forall a M n f w s parts L base fuel,
+  M = (f,Cell 0 (enc_typed w s (Normalize.rfactors w s parts))) :: memory (frame_at a L n true) ->
+  took_level a base (S fuel) L ->
+  forall cl, update a cl base = update a cl (tl (tl M)).
+Proof.
+  intros * -> Take cl.
+  destruct (NativeUnrTableVariableLayout.assignment_root _ _ _ _ _ Take) as [old ->].
+  symmetry. exact (NativeCxxHeapLogic.update_update a cl old base).
+Qed.
+
+Lemma finished_on_stack : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall own ret K N size cl tau c result, invocation_before i init es a size -> a < c ->
+  rejected_system result ->
+  past_result i init es z tau own (fun v => Leave (ret (CReturn v)))
+    (Automatic a::K) (State ((a,cl)::N) c) result ->
+  builder_finish i init es z a own ret K N size.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End. intros * (pre & x & Start & <- & Bound & Time) Late Rejected At.
+  destruct result as [v|e].
+  2: { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End (proj1 Rejected) At). }
+  destruct At as (post & [data node] & tail & site & h & Cut & Beg & Rest & Here & View).
+  left. exists cl,post,(data,node),tail,tau,h,c,(Normal v).
+  split;[exact Cut|]. split;[exact Beg|]. split;[exact Rest|].
+  split.
+  { cbn [snd] in Here. subst node. pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ View) as Live.
+    assert (Clock : next (client h) = c).
+    { rewrite <- (NativeUnrBufferHost.view_next own h).
+      change (next (src own h) = c). now rewrite Live. }
+    destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Start Beg)
+      as [Same|[(e & u & rest & _ & _ & Order)|(e & u & rest & Step & More & Order)]].
+    - rewrite Same in Time. change (next (client h) + 0 <= a) in Time. lia.
+    - rewrite Order,length_app;lia.
+    - pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ (e::rest) x
+        ltac:(econstructor;[exact Step|exact More]) _ Beg
+        ltac:(now rewrite <- length_app,<- Order)) as Before.
+      change (next (client h) + 0 <= NativeUnrTableRouting.clock x) in Before. lia. }
+  split;[exact Late|]. split;[exists site;now rewrite Here|exact (conj View Rejected)].
+Qed.
+
+Lemma index_refused_on_stack : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall own held ret K N size H k J ty w sign parts n,
+  invocation_before i init es a size ->
+  factor_source (tracked_read i init a (system_refusal i a ret K N)) a own held H k J ty w sign parts ->
+  index_refusal i init es z a held H k J ty w sign parts n
+    (builder_finish i init es z a own ret K N size).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End. intros * Before
+    (-> & prefix & F & M & term & count & f & key & d & cf & ms & v & t & -> & -> & Early & Frame &
+      (old & Under) & _ & cl & Close) tau r base c result Debit Equal Kind
+    (R & U & pre & (cell0 & ->) & Level & Put & _ & Returned & _).
+  destruct Kind as [(err & -> & Core)|(ex & -> & Alloc)].
+  2: { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Alloc (ex_intro _ pre Returned)). }
+  set (poly := ((parts,cf)::ms,v)) in *.
+  set (route := first_route poly d) in *.
+  rewrite NativeUnrTablePathStep.fuel_restored in Put by (rewrite <- Debit;unfold fuel_bound;lia).
+  destruct (NativeKernelLinearMembers.level_assigned _ _ _ _ Put) as [[cell Same] Restored].
+  set (V := update a cell M).
+  assert (Heap : U = expression_cells V d w sign poly 0 [] 0).
+  { rewrite Same,NativeCxxHeapLogic.update_update,Equal,Under,NativeCxxHeapLogic.update_update.
+    unfold V,expression_cells. now rewrite !NativeCxxHeapLogic.update_cons_ne by lia. }
+  rewrite Heap in Returned,Restored.
+  assert (Later : S d < c).
+  { destruct Returned as (entry & tail & out & h & _ & _ & _ & _ & At).
+    exact (running_below _ _ _ _ _ _ _ _ At _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
+  assert (Fuel : NativeKernelLinear.level_at V a (Nat.pred fuel_bound)).
+  { rewrite Debit. unfold expression_cells in Restored.
+    now rewrite !NativeKernelLinearConstraints.level_there in Restored by lia. }
+  destruct (Close count V Frame (ex_intro _ cell eq_refl) Fuel) as (fresh & Reject).
+  set (answer := rejected_answer (actual i) c err).
+  assert (Bad : early_value answer).
+  { unfold answer,rejected_answer. destruct (refusal (actual i) err (S c)) as [ex|] eqn:Cost.
+    - exact (refusal_allocation _ _ _ _ Cost).
+    - now exists err. }
+  destruct (Reject (after err (S c)) answer Bad) as (price & clock & reply & Time & Result & Leave).
+  rewrite NativeCxxHeapLogic.update_cons_eq in Leave.
+  refine (finished_on_stack _ _ _ _ _ Ready Ow Fit Earlier _ End own ret K N size fresh tau clock reply
+    Before ltac:(unfold after in Time;destruct (owns_storage err);lia) Result _).
+  refine (advance_result _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ((copy_request err (S c) ++ []) ++ price) _ End (ex_intro _ pre Returned) _).
+  refine (passage_join _ _ _ _ _ _ _ Leave).
+  refine (passage_join _ _ _ _ [] _ (factor_rejected (actual i)
+    (expression_cells V d w sign poly 0 [] 0) count a term ty f key d (expression_stack d F)
+    w 0 route c err (prepared_exit count) Core) _).
+  unfold answer,rejected_answer. destruct (refusal (actual i) err (S c)).
+  - apply pass_drop. apply pass_drop. apply resting.
+  - destruct route;apply pass_leave;apply pass_leave;apply resting.
+Qed.
+
+Lemma dispatch_using : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
@@ -10698,15 +10875,16 @@ Lemma dispatch_in_run : forall prefix_rows i init es z a,
   after_selection_at (fun H P => NativeKernelLinear.builder_at H a ds limits G budget
     (NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (Normalize.rfactors w s parts)) /\ P)
     i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  forall failure : Prop, index_refusal i init es z a own M k K ty w s parts n failure ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  dispatched_selection prefix_rows i init es z (src held mem) a own k K ty w s parts.
+  selection_with failure prefix_rows i init es z (src held mem) a own k K ty w s parts.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path First. intros * Variables Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl
     [_ (fuel & base & L & Layout & Low & Fresh & Debit & Cost & [(c & res & Kind & Returned) |
-     (Nested & R & x & y & t & cell & d & Moved & Level & Term & Facts & Index & TypeAt & Model & anchor & Clear & Past)])].
+     (Nested & R & x & y & t & cell & d & Moved & Level & Term & Facts & Index & TypeAt & Model & anchor & Clear & Past)])] failure Finish.
   - destruct Kind as [[-> DirectCase]|Failure].
-    2: { right. left. left. exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ End
-           _ _ _ _ _ _ _ _ _ _ _ _ _ Failure Returned). }
+    2: { right. left. left. exact (Finish tau fuel base c res Cost
+           (original_cell _ _ _ _ _ _ _ _ _ _ Layout Debit) Failure Returned). }
     destruct (index_registered False prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
       tau own k K ty n w s parts Site (or_introl (conj DirectCase Variables)) fuel base c (Normal (as_index 0)) Returned)
       as [Done|Later];[now left|right;left;right;split;[exact DirectCase|]].
@@ -10757,8 +10935,8 @@ Proof.
     change (b < d) in Before.
     assert (Early : a < d) by lia.
     enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-      rejected_factor i init es z a own k K ty w s parts \/
-      applied_definition i init es z own a k K ty original n p resume J' P d w s parts ds limits G r St).
+      failure \/
+      applied_with failure i init es z own a k K ty original n p resume J' P d w s parts ds limits G r St).
     { destruct Later as [Done|[Refused|Active]];[now left|right;left;now left|right;right].
       exists q,n,f,idx,b,sf,ds,limits,G,r,original,R,x,y,t,cell,d,cl.
       split;[exact Site|]. split;[exact Caller|]. split;[exact Valid|]. split;[exact Width|].
@@ -10766,17 +10944,20 @@ Proof.
       split;[exact Index|]. split;[exact Look|]. split;[exact Apart|]. split;[exact New|exact Active]. }
     assert (After : forall which V, NativeKernelLinearMembers.moved a P V -> NativeKernelLinear.level_at V a (S r) ->
       failed_definition i init es z own (resume which) J' V ->
-      rejected_factor i init es z a own k K ty w s parts).
+      failure).
     { intros which V MovedP Restored Failed.
       destruct (failed_after_insert i init es z a own k K (S r) original ty w s parts q n f idx b sf x y t cell R d
         (Cell 0 (VPtr (Some p))) which V _ Ow Fit End Low ltac:(lia) Last KeyAt KeptAt Early
         Caller Kept MovedP Restored Failed) as (picks & c & answer & Kind & Returned).
-      exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ End
-        _ _ _ _ _ _ _ _ _ _ _ _ _ Kind Returned). }
+      refine (Finish picks (S r) original c answer Paid _ Kind Returned).
+      intro cl0. rewrite <- (original_cell _ _ _ _ _ _ _ _ _ _ Layout Debit cl0).
+      destruct Moved as [old Found]. destruct Kept as [new Eq].
+      rewrite <- (NativeCxxHeapLogic.update_update a cl0 new original),<- Eq,Found.
+      apply NativeCxxHeapLogic.update_update. }
     pose proof (fun which => After which P (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ New)
       (proj1 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ New)))) as Failure.
     pose proof (selected_operands w s parts) as Inputs.
-    unfold applied_definition.
+    unfold applied_with.
     destruct (branch w s parts) as [|u|o u v];[contradiction| |].
     + assert (Good : NativeKernelTrees.term_fits u).
       { destruct Frame as (_ & _ & Terms & _). rewrite Inputs in Terms.
@@ -10790,7 +10971,7 @@ Proof.
         assert (Resume : forall choicesRet URet eRet,
           equality_returned i init es z choicesRet own a P (resume false) J' ds limits G r URet 0 eRet ->
           row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-          conversion_paid i init es z a own k K ty w s parts ds limits G r original n P (resume false) J'
+          conversion_paid_for failure i init es z a own k K ty w s parts ds limits G r original n P (resume false) J'
             choicesRet URet eRet).
         { intros choicesRet URet eRet DoneRet. pose proof DoneRet as ReturnedEq.
           destruct DoneRet as (preRet & QRet & cRet & replyRet & VRet & BackRet & MovedRet & BuiltRet & [[-> ->]|[-> _]]).
@@ -10914,8 +11095,89 @@ Proof.
                  do 4 right. exact (conj Completed (conj Call ReadNext)).
 Qed.
 
+Lemma dispatch_in_run : forall prefix_rows i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  declaration_path i init es z (src held mem) a -> first_builder_call i init es z a ->
+  forall tau own k K ty q n f idx b sf test ok bad result yes no w s parts M T ds limits G budget,
+  let cv := conversion_branch test ok bad in
+  (forall pre, clear_fields i init a pre ->
+    variable_guard i init es z a (Linear.svarmap (NativeKernelLinearVariable.variable_registered
+      (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (Normalize.rfactors w s parts))) pre) ->
+  f < idx -> idx < b -> b < sf ->
+  framed_site prefix_rows i init es a n k K ty w s parts ->
+  factor_frame a M n f w s parts budget ty k K ->
+  NativeCxxValue.path q <> [] -> Nat.pred fuel_bound = S budget ->
+  NativeKernelLinearValues.key_fits (w,s,Normalize.rfactors w s parts) -> Syntax.int_ty_ok w s = true ->
+  kernel_function 443 = Some (variable_method (SSeq find_stmt
+    (index_code (SSeq (division_selection cv result yes no) final_index)))) ->
+  after_selection_at (fun H P => NativeKernelLinear.builder_at H a ds limits G budget
+    (NativeKernelLinearVariable.variable_registered (NativeUnrTableFreshTerms.constraints_only prefix_rows) w s (Normalize.rfactors w s parts)) /\ P)
+    i init es z a tau own k K ty q n f idx b sf cv result yes no w s parts M T ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  dispatched_selection prefix_rows i init es z (src held mem) a own k K ty w s parts.
+Proof.
+  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path First. intros * Variables
+    Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl Selected.
+  refine (dispatch_using prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path First
+    tau own k K ty q n f idx b sf test ok bad result yes no w s parts M T ds limits G budget
+    Variables Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl Selected _ _).
+  intros picks cost original c answer _ _ Failure Returned.
+  exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ End
+    _ _ _ _ _ _ _ _ _ _ _ _ _ Failure Returned).
+Qed.
+
 Definition expression_dispatch i init es z s a cs :=
   (after_literal cs i init es z a /\ literal_caller cs i init es z a) \/ after_dispatch cs i init es z s a.
+
+Definition dispatched_with (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z s a cs :=
+  (after_literal cs i init es z a /\ literal_caller cs i init es z a) \/
+  registration_result (fun _ own k K ty w sign parts => factor_birth i init es a K /\
+    selection_with (failure own k K ty w sign parts) cs i init es z s a own k K ty w sign parts) i init es z a.
+
+Lemma dispatch_polynomial : forall i init es r b site u tau cmd K own h a,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> calling (snd z) = Some p ->
+  declaration_path i init es z s a -> first_builder_call i init es z a ->
+  forall cs (carry : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop)
+    (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
+  (forall held M n k J ty w sign parts, carry held M n k J ty w sign parts ->
+    framed_site cs i init es a n k J ty w sign parts /\
+    index_refusal i init es z a held M k J ty w sign parts n (failure held k J ty w sign parts)) ->
+  literal_request cs i init es z a \/ (exists suffix, factor_at_using cs carry i init es z a suffix) ->
+  row_origin i init (List.length es) (fst r) cmd s \/ dispatched_with failure i init es z s a cs.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Current Path Call cs carry failure Keep Next.
+  destruct Next as [Literal|([|j tail] & Find)].
+  - destruct (literal_in_run cs _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
+      as [Done|Later];[now left|].
+    right. left. split;[exact Later|].
+    exact (literal_to_caller cs _ _ _ _ _ Ready Ow Fit Earlier Prior p Current Later).
+  - left. refine (first_variable_origin cs i init es z a Ready Ow Fit Earlier Prior
+      r b site u tau cmd K own h eq_refl Path (framed_site cs i init es a) _).
+    exact (factor_weaken _ _ _ _ _ _ _ _ _ (fun _ _ _ _ _ _ _ _ _ site => proj1 (Keep _ _ _ _ _ _ _ _ _ site)) Find).
+  - destruct (variable_find_using cs i init es z a Ready Ow Fit Earlier Prior
+      r b site u tau cmd K own h j tail eq_refl Current Path carry Find) as [Done|Miss];[now left|].
+    pose proof (registration_birth _ _ _ _ _ _ Ready Ow Fit Earlier Prior carry
+      (fun _ _ _ _ _ _ _ _ _ site => proj1 (Keep _ _ _ _ _ _ _ _ _ site)) Miss) as Framed.
+    refine (or_ind (fun Done => or_introl Done) (fun Later => or_intror (or_intror Later))
+      (registration_using cs i init es z a Ready Ow Fit Earlier Prior
+      r b site u tau cmd K own h eq_refl Current Path Call
+      (fun held M n k J ty w sign parts => carry held M n k J ty w sign parts /\ factor_birth i init es a J)
+      (fun _ held k J ty w sign parts => factor_birth i init es a J /\
+        selection_with (failure held k J ty w sign parts) cs i init es z s a held k J ty w sign parts)
+      _ Framed)).
+    intros rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget
+      cv Variables Last KeyAt KeptAt [Seen Birth] Frame Proper Paid Valid Width Decl Selected.
+    destruct (Keep _ _ _ _ _ _ _ _ _ Seen) as [Site Fail].
+    destruct (dispatch_using cs i init es z a Ready Ow Fit Earlier Prior tau own h cmd K Current Path Call
+      rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget
+      Variables Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl Selected _ Fail)
+      as [Done|Advanced];[now left|right;exact (conj Birth Advanced)].
+Qed.
 
 Lemma polynomial_dispatch : forall i init es r b site u tau cmd K own h a,
   let p := at_host i tau own h cmd K in let s := src own h in
@@ -10926,29 +11188,85 @@ Lemma polynomial_dispatch : forall i init es r b site u tau cmd K own h a,
   forall cs, polynomial_request i init es z a cs ->
   row_origin i init (List.length es) (fst r) cmd s \/ expression_dispatch i init es z s a cs.
 Proof.
-  intros * Ready Ow Fit Earlier Prior Current Path Call cs Next.
-  destruct Next as [Literal|([|j tail] & Find)].
-  - destruct (literal_in_run cs _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
-      as [Done|Later];[now left|].
-    right. left. split;[exact Later|].
-    exact (literal_to_caller cs _ _ _ _ _ Ready Ow Fit Earlier Prior p Current Later).
-  - left. exact (first_variable_origin cs i init es z a Ready Ow Fit Earlier Prior
-      r b site u tau cmd K own h eq_refl Path (framed_site cs i init es a) Find).
-  - destruct (variable_find_in_run cs i init es z a Ready Ow Fit Earlier Prior
-      r b site u tau cmd K own h j tail eq_refl Current Path (framed_site cs i init es a) Find) as [Done|Miss];[now left|].
-    pose proof (registered_at_miss _ _ _ _ _ _ Ready Ow Fit Earlier Prior Miss) as Framed.
-    refine (or_ind (fun Done => or_introl Done) (fun Later => or_intror (or_intror Later))
-      (registration_ordered cs i init es z a Ready Ow Fit Earlier Prior
-      r b site u tau cmd K own h eq_refl Current Path Call (registered_site cs i init es a)
-      (fun _ held k J ty w sign parts => factor_birth i init es a J /\
-        dispatched_selection cs i init es z s a held k J ty w sign parts)
-      _ Framed)).
-    intros rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget
-      cv Variables Last KeyAt KeptAt [Site Birth] Frame Proper Paid Valid Width Decl Selected.
-    destruct (dispatch_in_run cs i init es z a Ready Ow Fit Earlier Prior tau own h cmd K Current Path Call
-      rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget
-      Variables Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl Selected)
-      as [Done|Advanced];[now left|right;exact (conj Birth Advanced)].
+  intros * Ready Ow Fit Earlier Prior Current Path Call cs.
+  refine (dispatch_polynomial i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+    Current Path Call cs (fun _ _ => framed_site cs i init es a) (rejected_factor i init es z a) _).
+  intros held M n k J ty w sign parts Site. split;[exact Site|].
+  intros picks cost original c answer _ _ Failure Returned.
+  exact (index_failure_in_run _ _ _ _ _ Ready Ow Fit Earlier _ Current
+    _ _ _ _ _ _ _ _ _ _ _ _ _ Failure Returned).
+Qed.
+
+Definition open_expression i init es z s a :=
+  dispatched_with (fun _ _ _ _ _ _ _ => False) i init es z s a.
+
+Lemma dispatch_retained : forall i init es r b site u tau cmd K own h a,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> calling (snd z) = Some p ->
+  declaration_path i init es z s a -> first_builder_call i init es z a ->
+  forall who ret J N size, invocation_before i init es a size ->
+  ~ builder_finish i init es z a who ret J N size ->
+  forall cs, polynomial_with i init es z a who (system_refusal i a ret J N) cs ->
+  row_origin i init (List.length es) (fst r) cmd s \/ open_expression i init es z s a cs.
+Proof.
+  intros * Ready Ow Fit Earlier Prior End Path Call. intros * Before Stay cs.
+  refine (dispatch_polynomial i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+    End Path Call cs (fun held M n k F ty w sign parts =>
+      framed_site cs i init es a n k F ty w sign parts /\
+      factor_source (tracked_read i init a (system_refusal i a ret J N)) a who held M k F ty w sign parts)
+    (fun _ _ _ _ _ _ _ => False) _).
+  intros held M n k F ty w sign parts [Site ReturnTo]. split;[exact Site|].
+  intros picks cost original c answer Fuel Same Kind Returned.
+  apply Stay. exact (index_refused_on_stack i init es z a Ready Ow Fit Earlier p End
+    who held ret J N size M k F ty w sign parts n Before ReturnTo
+    picks cost original c answer Fuel Same Kind Returned).
+Qed.
+
+Definition active_builder i init es z s :=
+  exists a who ret J N size,
+    declaration_path i init es z s a /\ first_builder_call i init es z a /\
+    invocation_before i init es a size /\ ~ builder_finish i init es z a who ret J N size /\
+    reading_for i init es z a who ret J N size
+      (open_expression i init es z s a []) (open_expression i init es z s a).
+
+(* The callback is reached only while the invocation is still pending.
+   A rejected factor, including a failed conversion or division, has
+   already gone through the handler and the shorter caller suffix. *)
+Lemma pending_selection : forall i init es r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> at_table p = true ->
+  pending_at i init es z own h False ->
+  row_origin i init (List.length es) (fst r) cmd s \/
+  active_builder i init es z s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Table (a & who & ret & J & N & size & Path & Call & Read & Before & Stay).
+  assert (End : calling (snd z) = Some p).
+  { change ((if at_table p then Some p else None) = Some p). now rewrite Table. }
+  destruct Read as [(cl & ty & since & Apart & Miss & Expression & Next)|
+    (pre & x & rest & arm & st & picks & held & F & resume & L & tick &
+     Split & Start & At & Tail & Seen & Model & Pending)].
+  - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+      End Path Call who ret J N size Before Stay [] Next) as [Done|Live];[now left|right].
+    exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|].
+    left. exists cl,ty,since. exact (conj Apart (conj Miss (conj Expression Live))).
+  - assert (Cases : row_origin i init (List.length es) (fst r) cmd s \/
+      pending_expression i init es z \/
+      resumed_constraint i init es z a /\ after_constraint_from i init es z a who ret J N Linear.empty
+        (open_expression i init es z s a)).
+    { destruct Pending as [Wait|(Returned & First & cs & cl & ty & since & Low & Reads & Miss & Taken & Next)].
+      - right;now left.
+      - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+          End Path Call who ret J N size Before Stay cs Next) as [Done|Live];[now left|right;right].
+        split;[exact Returned|]. split;[exact First|]. exists cs,cl,ty,since.
+        exact (conj Low (conj Reads (conj Miss (conj Taken Live)))). }
+    destruct Cases as [Done|Advanced];[now left|right].
+    exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|].
+    right. exists pre,x,rest,arm,st,picks,held,F,resume,L,tick.
+    exact (conj Split (conj Start (conj At (conj Tail (conj Seen (conj Model Advanced)))))).
 Qed.
 
 Definition dispatched_builder i init es z s :=
@@ -11093,17 +11411,11 @@ Theorem table_from_calls :
       es = prefix ++ e :: post -> runs (initial i init) prefix x -> runs x (e :: post) z ->
       past_to i init path now -> B.observes i first now ->
       NativeUnrDefinitionLoads.retained true true i (NativeUnrDefinitionLoads.captured_lambda true i) (snd now) ->
-      NativeUnrCheckCaller.boundary j ->
+      NativeUnrCheckCaller.boundary j -> NativeUnrCheckCaller.bound_call M j args ->
       row_origin i init n (fst r) cmd s \/
       (at_table p = true /\
        (NativeUnrCheckResume.system_inputs M (Invoke j args) \/
-        NativeUnrCheckResume.checker_inputs M (Invoke j args)) /\
-       forall fs mid rest rho out clock v,
-         let final := response_point (actual i) rho held out k J (Normal v) 0 in
-         e :: post = fs ++ rest -> runs x fs mid -> runs mid rest z -> on_client mid final ->
-         client_at i final (rho,Running (k v) J (State M clock)) ->
-         next (src held mem) < clock -> NativeUnrCheckResume.success (Invoke j args) v ->
-         NativeUnrDefinitionLoads.local_rv i v)) /\
+        NativeUnrCheckResume.checker_inputs M (Invoke j args)))) /\
    (at_table p = true -> ~ before_dispatch (initial i init) es ->
     builder_at_request i init es z own h cmd -> dispatched_builder i init es z s ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
@@ -11118,15 +11430,13 @@ Proof.
     as [Inputs Continue].
   assert (Current : row_origin i init n (fst r) cmd s \/
       builder_at_request i init es z own h cmd /\ pending_builder i init es z own h).
-  { refine (NativeUnrCheckResume.request_by_caller i init es r b site u tau cmd K own h Ready Ow Fit I
+  { refine (NativeUnrCheckResume.request_from_inputs i init es r b site u tau cmd K own h Ready Ow Fit I
       Run Earlier Request Prior _).
     intros prefix e post previous flag st path picks held mem j args k J call first x now M
-      Cut Begin Rest Reached At Kept Hit Advance.
+      Cut Begin Rest Reached At Kept Hit Bound Advance.
     destruct (Inputs prefix e post previous flag st path picks held mem j args k J
-      Cut Begin Rest Reached At Kept Hit) as [Done|(Table & Typed & Local)];[now left|].
-    destruct (Advance Table Typed) as [Done|(fs & mid & rest & rho & out & clock & v &
-      Split & Start & Tail & Client & Seen & Later & Good & Next)];[exact Done|].
-    exact (Next (Local fs mid rest rho out clock v Split Start Tail Client Seen Later Good)). }
+      Cut Begin Rest Reached At Kept Hit Bound) as [Done|[Table Typed]];[now left|].
+    exact (Advance Table Typed). }
   destruct Current as [Done|[Builder Pending]];[now left|].
   destruct (pending_dispatch i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Pending)
     as [Done|[Table Progress]];[now left|].
@@ -11140,4 +11450,58 @@ Proof.
   - refine (Continue Table _ Builder Progress).
     intro Quiet. pose proof (no_prior_table _ _ _ Run Quiet _ _ Start Short) as NoCall.
     change (calling v0 = None) in NoCall. rewrite At in NoCall. discriminate.
+Qed.
+
+From CppL Require NativeUnrCheckFailures.
+
+Theorem table_with_active_builder :
+  (forall ctx im init, let i := Check ctx im in ready i ->
+   NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (match cmd with
+    | Load q _ => ~ NativeUnrBufferCountOrigin.argument_slot i q
+    | Invoke _ _ _ => needs_caller i init es z cmd s
+    | _ => False
+    end) ->
+   ~ row_origin i init n (fst r) cmd s ->
+   (forall prefix e post previous flag st path picks held mem j args k J,
+      let call := Invoke j args k in let first := at_host i picks held mem call J in
+      let x := (previous,(A.outside flag st first,0)) in
+      let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
+      es = prefix ++ e :: post -> runs (initial i init) prefix x -> runs x (e :: post) z ->
+      past_to i init path now -> B.observes i first now ->
+      NativeUnrDefinitionLoads.retained true true i (NativeUnrDefinitionLoads.captured_lambda true i) (snd now) ->
+      NativeUnrCheckCaller.boundary j -> NativeUnrCheckCaller.bound_call M j args ->
+      ((j = NativeUnrTableBuildSystemCall.system_variant /\ flag = false /\
+        walk NativeUnrBufferEndpoint.point event NativeUnrTablePickedHost.non_table_step
+          (B.initial i init) prefix first) \/
+       (at_table p = true /\ NativeUnrCheckResume.returned_translation i init es z (S (List.length post)))) ->
+      (at_table p = true ->
+       NativeUnrCheckResume.system_inputs M (Invoke j args) \/
+       NativeUnrCheckResume.checker_inputs M (Invoke j args) -> False) -> False) /\
+   (at_table p = true -> ~ before_dispatch (initial i init) es ->
+    builder_at_request i init es z own h cmd -> active_builder i init es z s -> False)) ->
+  m7 sorted_table.
+Proof.
+  intro Close. apply NativeUnrCheckFailures.table_by_progress.
+  intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing.
+  pose proof View as (_ & Ow & Fit & _).
+  destruct (Close ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More Missing)
+    as [Inputs Continue].
+  refine (NativeUnrCheckResume.request_returning i init es r b site u tau cmd K own h False
+    Ready Ow Fit I Run Earlier Request Prior Inputs Missing _).
+  intros Table Builder Pending.
+  destruct (pending_selection i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Table Pending)
+    as [Done|Progress];[exact (Missing Done)|].
+  refine (Continue Table _ Builder Progress).
+  intro Quiet. destruct Progress as (a & who & ret & J & N & size & Path & Call & _).
+  exact (Missing (builder_until_dispatch i init es z a Ready Ow Fit Earlier Prior Quiet
+    r b site u tau cmd K own h eq_refl Table Path Call)).
 Qed.
