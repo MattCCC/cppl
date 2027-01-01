@@ -1,4 +1,5 @@
-From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinitionParameter NativeUnrPublishedHeap.
+From CppL Require NativeUnrBoxProjection NativeUnrInputBoxes NativeUnrDefinitionParameter
+  NativeUnrMemberStorage NativeUnrPublishedHeap.
 Print Assumptions NativeUnrBoxProjection.field
   NativeUnrBoxProjection.element
   NativeUnrBoxProjection.table_entry
@@ -16,10 +17,17 @@ Print Assumptions NativeUnrBoxProjection.field
   NativeUnrDefinitionParameter.by_value
   NativeUnrDefinitionParameter.open_entry
   NativeUnrDefinitionParameter.from_caller
+  NativeUnrMemberStorage.write_step
+  NativeUnrMemberStorage.history_step
+  NativeUnrMemberStorage.readable
+  NativeUnrMemberStorage.writable
+  NativeUnrMemberStorage.left_scope
+  NativeUnrMemberStorage.member_permissions
   NativeUnrPublishedHeap.assignment
   NativeUnrPublishedHeap.retirement
   NativeUnrPublishedHeap.member_back
   NativeUnrPublishedHeap.member_step
+  NativeUnrPublishedHeap.carried_step
   NativeUnrPublishedHeap.carried
   NativeUnrPublishedHeap.numbered_step
   NativeUnrPublishedHeap.numbered_walk

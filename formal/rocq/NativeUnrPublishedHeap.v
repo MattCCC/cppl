@@ -19,7 +19,8 @@ From CppL Require NativeUnrSpecialCopy NativeUnrSpecialSource NativeUnrSpecialAc
 From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeKernelObjects NativeKernelLent NativeKernelLentPlaces
   NativeKernelReachedTokens NativeUnrImportedHistory NativeUnrPublicationHistory
   NativeUnrTableLibrary NativeUnrSpecialLibrary NativeUnrSpecialStores NativeUnrSpecialEffects
-  NativeUnrSpecialCapability NativeUnrSpecialContext NativeUnrCapabilityMove NativeUnrReturnMoves.
+  NativeUnrSpecialCapability NativeUnrSpecialContext NativeUnrCapabilityMove NativeUnrReturnMoves
+  NativeKernelCallerHistory NativeUnrMemberStorage.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -27,30 +28,44 @@ Local Open Scope list_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
 Local Abbreviation open := (NativeUnrHost.opened captured).
 
-Lemma assignment : forall own b h p v z,
-  assigned own b h p v = Some z -> numbered h -> numbered z.
+Module ScopeHistory := NativeKernelCallerHistory.
+Module Storage := NativeUnrMemberStorage.
+
+Local Lemma assignment_effect : forall own b h p v z,
+  assigned own b h p v = Some z -> numbered h -> numbered z /\ forall base, Storage.since base h -> Storage.since base z.
 Proof.
   intros * Step Names. unfold assigned in Step.
   destruct (resolve kernel_anatomy own h p) as [[q|q|q|q]|]; try discriminate Step.
   - destruct (spot_assign false h (Slot q) v) as [y|] eqn:Write; [|discriminate Step].
     pose proof (numbered_assign _ _ _ _ _ Write Names) as Next.
-    destruct b; [|now injection Step as <-].
+    pose proof (fun s => Storage.write_history s _ _ _ _ _ Write) as Same.
+    destruct b; [|injection Step as <-; exact (conj Next Same)].
     unfold renewed in Step. destruct (lookup _ _); [|discriminate Step].
-    exact (numbered_assign _ _ _ _ _ Step Next).
+    split; [exact (numbered_assign _ _ _ _ _ Step Next)|].
+    intros s Old. exact (Storage.write_history _ _ _ _ _ _ Step (Same _ Old)).
   - destruct (own (root p)); [discriminate Step|].
-    exact (numbered_assign _ _ _ _ _ Step Names).
+    split; [exact (numbered_assign _ _ _ _ _ Step Names)|].
+    intros s Old. exact (Storage.write_history _ _ _ _ _ _ Step Old).
+Qed.
+
+Lemma assignment : forall own b h p v z,
+  assigned own b h p v = Some z -> numbered h -> numbered z.
+Proof. intros * Step Names. exact (proj1 (assignment_effect _ _ _ _ _ _ Step Names)). Qed.
+
+Local Lemma retirement_effect : forall a h z, retired a h = Some z -> numbered h ->
+  numbered z /\ forall base, Storage.since base h -> Storage.since base z.
+Proof.
+  intros * Step Names. unfold retired in Step. destruct (release _ _); [|discriminate Step].
+  injection Step as <-. exact (conj Names (fun _ Old => Old)).
 Qed.
 
 Lemma retirement : forall a h z, retired a h = Some z -> numbered h -> numbered z.
-Proof.
-  intros * Step Names. unfold retired in Step. destruct (release _ _); [|discriminate Step].
-  injection Step as <-. exact Names.
-Qed.
+Proof. intros * Step Names. exact (proj1 (retirement_effect _ _ _ Step Names)). Qed.
 
 (* A join can replace a client cell or retire ownership of a buffer.
    Its backing blocks are precisely those returned by the member. *)
-Lemma member_back : forall E m h r v own z,
-  j_back (joint_of (member E) m) h r = Some (v,own,z) -> blocks z = blocks h.
+Local Lemma back_storage : forall E m h r v own z,
+  j_back (joint_of (member E) m) h r = Some (v,own,z) -> (blocks z,autos z) = (blocks h,autos h).
 Proof.
   intros E [i args k K held old] h r v own z Step.
   unfold joint_of, member in Step. cbn [p_index p_args p_store p_held] in Step.
@@ -66,6 +81,10 @@ Proof.
       try (destruct (handed _ _ _ _ _) eqn:At; [|discriminate Step]);
       injection Step as _ _ <-; reflexivity.
 Qed.
+
+Lemma member_back : forall E m h r v own z,
+  j_back (joint_of (member E) m) h r = Some (v,own,z) -> blocks z = blocks h.
+Proof. intros * Step. exact (f_equal fst (back_storage _ _ _ _ _ _ _ Step)). Qed.
 
 Definition present (p : pconfig) :=
   match p with
@@ -95,57 +114,81 @@ Qed.
 
 Local Abbreviation one E := (pstep E enter open (kernel_buffer E) join (member E)).
 
-Theorem carried : forall E pick p e q, one E pick p = Some (e,q) ->
-  present p -> returned_from p e q.
+Definition storage_trace s p :=
+  match p with
+  | PRunning _ _ _ h | PUnwound _ _ _ h => Storage.since s h
+  | PInside _ x => Storage.history s x
+  | PStopped _ => True end.
+
+Definition continues p q := forall s, storage_trace s p -> storage_trace s q.
+
+Local Lemma carried_step : forall E pick p e q, one E pick p = Some (e,q) ->
+  present p -> returned_from p e q /\ continues p q.
 Proof.
   intros E pick [c K own h|ex K own h|m x|o] e q Step Names;
     cbn [pstep] in Step; [| | |discriminate Step]; cbn [present] in Names.
   - destruct c; cbn [pperform] in Step;
       repeat match type of Step with context [match ?t with _ => _ end] => destruct t eqn:? end;
       unfold pwrong in Step; injection Step as <- <-;
-      first [exact I | exact Names | eapply assignment; eassumption | eapply retirement; eassumption |
-             exists own,h; exact (conj eq_refl (conj Names (conj eq_refl eq_refl)))].
+      first [exact (conj I (fun _ _ => I)) | exact (conj Names (fun _ H => H))
+            | eapply assignment_effect; eassumption
+            | eapply retirement_effect; eassumption
+            | split; [exists own,h; exact (conj eq_refl (conj Names (conj eq_refl eq_refl)))|intros s _; exact I]].
   - unfold punwind in Step.
     repeat match type of Step with context [match ?t with _ => _ end] => destruct t eqn:? end;
       unfold pwrong in Step; injection Step as <- <-;
-      first [exact I | exact Names | eapply retirement; eassumption |
-             exists own,h; exact (conj eq_refl (conj Names (conj eq_refl eq_refl)))].
+      first [exact (conj I (fun _ _ => I)) | exact (conj Names (fun _ H => H))
+            | eapply retirement_effect; eassumption
+            | split; [exists own,h; exact (conj eq_refl (conj Names (conj eq_refl eq_refl)))|intros s _; exact I]].
   - destruct x as [b K h|ex K h|[h r|h ex| |]]; cbn [pleave] in Step.
     1,2: destruct (bstep _ _ _) as [[op y]|] eqn:Move; [|discriminate Step];
-      injection Step as <- <-; exact (member_step _ _ _ _ _ Move Names).
+      injection Step as <- <-; split; [exact (member_step _ _ _ _ _ Move Names)|];
+      intros s Past; pose proof (Storage.history_step _ _ _ _ _ _ Move Past) as Next;
+      destruct y as [| |[| | |]]; first [exact Next|exact I].
     + destruct (j_back _ _ _) as [[[v own] z]|] eqn:Back; unfold pwrong in Step;
-        injection Step as <- <-; [|exact I].
-      change (numbered z). unfold numbered. rewrite (member_back _ _ _ _ _ _ _ Back). exact Names.
-    + injection Step as <- <-. exact Names.
-    + injection Step as <- <-. exact I.
-    + injection Step as <- <-. exact I.
+        injection Step as <- <-; [|exact (conj I (fun _ _ => I))].
+      injection (back_storage _ _ _ _ _ _ _ Back) as Blocks Autos.
+      split; [change (numbered z); unfold numbered; rewrite Blocks; exact Names|].
+      intros base Old. change (Storage.since base z).
+      unfold Storage.since. rewrite Autos,Blocks. exact Old.
+    + injection Step as <- <-. exact (conj Names (fun _ H => H)).
+    + injection Step as <- <-. exact (conj I (fun _ _ => I)).
+    + injection Step as <- <-. exact (conj I (fun _ _ => I)).
 Qed.
+
+Theorem carried : forall E pick p e q, one E pick p = Some (e,q) ->
+  present p -> returned_from p e q.
+Proof. intros * Step Names. exact (proj1 (carried_step _ _ _ _ _ Step Names)). Qed.
 
 Local Abbreviation walks := (walk point event stepP).
 
 Local Lemma numbered_step : forall y e z, stepP y = Some (e,z) -> present (snd (snd y)) ->
-  returned_from (snd (snd y)) e (snd (snd z)).
+  returned_from (snd (snd y)) e (snd (snd z)) /\ continues (snd (snd y)) (snd (snd z)).
 Proof.
   intros [E [rho p]] e z Step Names.
   unfold stepP, advance, ppace in Step. cbn [fst snd] in Step.
   destruct (one E (rho 0) p) as [[op q]|] eqn:One; [|discriminate Step].
-  injection Step as <- <-. exact (carried _ _ _ _ _ One Names).
+  injection Step as <- <-. exact (carried_step _ _ _ _ _ One Names).
 Qed.
 
 Local Lemma numbered_walk : forall y es z, walks y es z ->
-  present (snd (snd y)) -> present (snd (snd z)).
+  present (snd (snd y)) -> present (snd (snd z)) /\ continues (snd (snd y)) (snd (snd z)).
 Proof.
-  intros y es z Reach. induction Reach as [y|y e y' es z Step Tail IH]; intros Names; [exact Names|].
-  pose proof (numbered_step _ _ _ Step Names) as Next.
-  apply IH. destruct (snd (snd y')); first [exact Next|exact I].
+  intros y es z Reach. induction Reach as [y|y e y' es z Step Tail IH]; intros Names;
+    [exact (conj Names (fun _ H => H))|].
+  destruct (numbered_step _ _ _ Step Names) as [Next More].
+  assert (At : present (snd (snd y'))) by (destruct (snd (snd y')); first [exact Next|exact I]).
+  destruct (IH At) as [Seen End]. exact (conj Seen (fun s H => End s (More s H))).
 Qed.
 
 Definition resident (u : stage point) :=
   match u with
   | Calling _ _ _ _ => True
-  | Within _ (E,(_,p)) =>
+  | Within _ (E,(rho,p)) =>
     present p /\ match p with
     | PRunning _ _ own h | PUnwound _ _ own h => tidy E own h
+    | PInside _ x => Storage.history (bare (State [] 0)) x /\
+        forall rest z, walks (E,(rho,p)) rest z -> continues p (snd (snd z))
     | _ => True
     end
   end.
@@ -157,9 +200,14 @@ Proof.
     [|exact (False_rect _ (proj2 Start))].
   destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
     as (gs & _ & _ & _ & _ & _ & [_ All] & W).
-  split; [exact (numbered_walk _ _ _ W (numbered_none _ _ _ _ _))|].
+  destruct (numbered_walk _ _ _ W (numbered_none _ _ _ _ _)) as [Here Past].
+  split; [exact Here|].
+  assert (Later : forall rest z, walks (E,(rho,p)) rest z -> continues p (snd (snd z))).
+  { intros rest z Run. exact (proj2 (numbered_walk _ _ _ Run Here)). }
   destruct (All _ _ W) as (_ & [sigma d] & [Eq [_ [_ [[_ Seen] _]]]] & _).
-  cbn [fst] in Eq. subst E. cbn [snd] in Seen. destruct p; try exact I; inversion Seen; assumption.
+  cbn [fst] in Eq. subst E. cbn [snd] in Seen.
+  destruct p; [| | |exact I]; try solve [inversion Seen; assumption].
+  split; [apply Past; exact (conj (ScopeHistory.Idle _) (fun _ H => H))|exact Later].
 Qed.
 
 (* A source place has a live generation at its root. If the access is
@@ -251,6 +299,7 @@ Definition permitted (state : pconfig) :=
     | _ => True
     end
   | PUnwound _ (Automatic a :: _) own h => end_automatic own h a
+  | PInside _ x => Storage.permitted x
   | _ => True
   end.
 
@@ -275,7 +324,7 @@ Local Lemma can_step : forall E rho state,
   (forall op, stepP (E,(rho,state)) <> Some (Fault op,(E,(rho,PStopped Undefined)))) ->
   permitted state.
 Proof.
-  intros E rho [c K own h|e K own h| |] [Names Good] Safe; try exact I.
+  intros E rho [c K own h|e K own h|m x|] [Names Good] Safe; try exact I.
   - destruct c; try exact I; try solve [exact (auto_fresh _ _ _ _ Good)].
     all: unfold stepP, advance, ppace in Safe; cbn [fst snd pstep pperform parranges] in Safe.
     4,5: destruct (lookup (root p) (memory (client h))) as [cl|] eqn:At;
@@ -309,6 +358,10 @@ Proof.
     unfold stepP, advance, ppace in Safe. cbn [fst snd pstep punwind parranges] in Safe.
     destruct (retired a h) eqn:Release; [exact (automatic_end _ _ _ _ Names Release)|].
     exact (False_rect _ (Safe Destroy eq_refl)).
+  - apply (Storage.member_permissions E (kernel_buffer E) x Names (proj1 Good)).
+    intros op Bad. apply (Safe op). unfold stepP, advance, ppace.
+    destruct x; [| |discriminate Bad];
+      cbn [fst snd pstep pleave parranges]; rewrite Bad; reflexivity.
 Qed.
 
 Definition memory_at u :=
@@ -349,7 +402,7 @@ Theorem last_store : forall y es z, walks y es z ->
 Proof.
   intros y es z Reach. induction Reach as [y|y e y' es z Step Tail IH];
     intros Live Names t r End; [congruence|].
-  pose proof (numbered_step _ _ _ Step Names) as Next.
+  pose proof (proj1 (numbered_step _ _ _ Step Names)) as Next.
   destruct (exitP y') as [o|] eqn:Now.
   - pose proof (NativeUnrBufferEndpoint.final _ _ Now) as Stop.
     assert (Final : es = [] /\ z = y').

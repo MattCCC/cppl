@@ -73,6 +73,7 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveAlgorithms.algorithms
   NativeUnrIntegratedExecution.paid_here
   NativeUnrIntegratedExecution.fresh_block
+  NativeUnrIntegratedExecution.retired_forever
   NativeUnrIntegratedExecution.free_block
   NativeUnrIntegratedExecution.allocation
   NativeUnrIntegratedExecution.execute.

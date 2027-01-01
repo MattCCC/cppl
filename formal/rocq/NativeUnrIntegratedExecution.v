@@ -118,13 +118,42 @@ Proof.
       intros a Diff. apply NativeCxxHeapLogic.lookup_cons_ne. exact Diff.
 Qed.
 
+(* Block names cannot be reused after deallocation. Follow the
+   actual member continuation through subsequent calls and unwind. *)
+Definition absent b p :=
+  match p with
+  | PRunning _ _ _ h | PUnwound _ _ _ h
+  | PInside _ (BRunning _ _ h) | PInside _ (BUnwound _ _ h)
+  | PInside _ (BStopped (Returned h _)) | PInside _ (BStopped (Raised h _)) =>
+      lookup b (memory (blocks h)) = None
+  | _ => True end.
+
+Local Lemma retired_forever : forall b g, numbered g -> b < next (blocks g) ->
+  lookup b (memory (blocks g)) = None ->
+  forall E rho m k K es y, walk point event stepP (E,(rho,PInside m (BRunning k K g))) es y ->
+    absent b (snd (snd y)).
+Proof.
+  intros b g Names Before Empty E rho m k K es y Run.
+  assert (Expired : NativeUnrTableStable.past b (blocks g)).
+  { split; [exact Before|]. intros At. destruct (named_in _ _ At) as [cl Read]. congruence. }
+  assert (Gone : forall h, Storage.since g h -> lookup b (memory (blocks h)) = None).
+  { intros h [_ Past]. destruct (lookup b (memory (blocks h))) as [cl|] eqn:Read; [|reflexivity].
+    exfalso. apply (proj2 (Past _ Expired)).
+    exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Read)). }
+  pose proof (proj2 (NativeUnrPublishedHeap.numbered_walk _ _ _ Run Names) g
+    (conj (ScopeHistory.Idle _) (fun _ H => H))) as Later.
+  destruct (snd (snd y)) as [| |m1 [| |[| | |]]|]; first [exact I|exact (Gone _ Later)].
+Qed.
+
 Definition released p n h g :=
   exists b t gen xs,
     p = VPtr (Some (stock b 0)) /\ lookup b (memory (blocks h)) = Some (Cell gen (VVec t xs)) /\
     Z.of_nat (length xs) = n /\ forallb unused_slot xs = true /\
     client g = client h /\ autos g = autos h /\ next (blocks g) = next (blocks h) /\
     numbered g /\ lookup b (memory (blocks g)) = None /\
-    forall a, a <> b -> lookup a (memory (blocks g)) = lookup a (memory (blocks h)).
+    (forall a, a <> b -> lookup a (memory (blocks g)) = lookup a (memory (blocks h))) /\
+    forall E rho m k K es y, walk point event stepP (E,(rho,PInside m (BRunning k K g))) es y ->
+      absent b (snd (snd y)).
 
 Local Lemma free_block : forall p n h g, numbered h -> freed p n h = Some g -> released p n h g.
 Proof.
@@ -139,12 +168,17 @@ Proof.
      exists b,t,gen,xs; apply andb_true_iff in Ok as [Count Clear]; apply Z.eqb_eq in Count;
      split; [reflexivity|]; split; [exact Read|]; split; [exact Count|]; split; [exact Clear|];
      split; [reflexivity|]; split; [reflexivity|]; split; [reflexivity|]; split; [exact Later|];
-     cbn [blocks memory]; rewrite (remove_cell_is _ _ _ Gone)
+     pose proof (proj2 Names _ _ Read) as Before;
+     match goal with |- ?U /\ _ =>
+       assert (Empty : U) by
+         (cbn [blocks memory]; rewrite (remove_cell_is _ _ _ Gone),
+            (NativeUnrSpecialStores.drop_cleared _ _ (proj1 Names));
+          apply NativeUnrSpecialStores.lookup_cleared_in; now left)
+     end;
+     split; [exact Empty|]; split; [|exact (retired_forever _ _ Later Before Empty)];
+     intros a Diff; cbn [blocks memory]; rewrite (remove_cell_is _ _ _ Gone);
+     now apply NativeCxxHeapLogic.lookup_drop_other
   end.
-  split.
-  - rewrite (NativeUnrSpecialStores.drop_cleared _ _ (proj1 Names)).
-    apply NativeUnrSpecialStores.lookup_cleared_in. now left.
-  - intros a Diff. now apply NativeCxxHeapLogic.lookup_drop_other.
 Qed.
 
 (* Check the concrete request before it either resumes its continuation
