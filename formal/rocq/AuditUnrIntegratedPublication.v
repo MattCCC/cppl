@@ -12,6 +12,7 @@ Print Assumptions NativeUnrIntegratedPublication.stack_age
   NativeUnrIntegratedPublication.origin
   NativeUnrIntegratedPublication.exit_clock
   NativeUnrIntegratedPublication.imported_frame
+  NativeUnrIntegratedPublication.session_trace
   NativeUnrIntegratedPublication.carried
   NativeUnrIntegratedPublication.programs_at
   NativeUnrIntegratedPublication.reserve_programs

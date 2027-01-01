@@ -336,6 +336,98 @@ Definition saved_inputs s args (o : outcome state rv) prior :=
   let sent := match o with Returned _ r => temporaries r | _ => [] end in
   incoming s (sent ++ flat_map temporaries args ++ prior).
 
+(* Only the watermark is supplied to the next invocation. The second
+   index keeps the values from both sides of each actual call, including
+   discarded results, arguments passed by value and shadowed cells. *)
+Inductive previous_calls : list value -> list value -> Prop :=
+| CallsBegin prior : previous_calls prior []
+| CallsReturn prior past i s es u o t extra :
+    previous_calls prior past ->
+    start (integrated prior) source_octets (symbol i) s ->
+    observe_arguments (integrated prior) s = Some i ->
+    NativeUnrTarget.path (integrated prior) s es u ->
+    observe_exit (integrated prior) u = Some o -> ends_on o t ->
+    let saved := saved_inputs (store_at i) (arguments i) o prior in
+    previous_calls (watermark (next (bring_in t saved)) :: extra) (incoming t saved ++ past).
+
+Local Lemma previous_bound : forall prior past, previous_calls prior past ->
+  forall n, values_under n prior -> values_under n past.
+Proof.
+  intros prior past Calls. induction Calls as [prior|prior past i s es u o t extra _ IH Begin Args Run Exit End saved];
+    intros n Bound; [constructor|].
+  pose proof (proj2 (exact_limit _ _) (Forall_inv Bound)) as Le.
+  assert (Time : next (bring_in t saved) <= n) by (destruct (next (bring_in t saved)); exact Le).
+  pose proof (proj2 (proj1 (least_clock t saved n) Time)) as Stock.
+  apply Forall_app. split; [exact Stock|]. apply IH.
+  unfold saved, saved_inputs, incoming, values_under in Stock.
+  repeat apply Forall_app in Stock as [_ Stock]. exact Stock.
+Qed.
+
+Local Lemma same_reservation : forall prior past, previous_calls prior past ->
+  forall s, reserve (prior ++ past) s = reserve prior s.
+Proof.
+  intros prior past Calls [i sigma pi|y]; [destruct i as [|x| |]|]; try reflexivity.
+  set (a := store_before x).
+  assert (Same : bring_in a (prior ++ past) = bring_in a prior).
+  { assert (Eq : next (bring_in a (prior ++ past)) = next (bring_in a prior)).
+    { apply Nat.le_antisymm; apply least_clock.
+      - destruct (proj1 (least_clock a prior _) (le_n _)) as [Time Stock].
+        split; [exact Time|]. unfold incoming, values_under in Stock |- *. rewrite app_assoc.
+        apply Forall_app. split; [exact Stock|]. apply (previous_bound _ _ Calls).
+        now apply Forall_app in Stock as [_ Stock].
+      - destruct (proj1 (least_clock a (prior ++ past) _) (le_n _)) as [Time Stock].
+        split; [exact Time|]. unfold incoming, values_under in Stock |- *. rewrite app_assoc in Stock.
+        now apply Forall_app in Stock as [Stock _]. }
+    unfold bring_in in Eq |- *. cbn [next] in Eq. now rewrite Eq. }
+  cbn [reserve prepare]. unfold imported. unfold a in Same. now rewrite Same.
+Qed.
+
+Local Lemma same_trace : forall a b, (forall s, reserve a s = reserve b s) ->
+  forall s es u, NativeUnrTarget.path (integrated a) s es u ->
+    NativeUnrTarget.path (integrated b) s es u.
+Proof.
+  intros a b Same s es u Run. induction Run as [s|s t u e es Step _ Tail]; [constructor|].
+  eapply More; [|exact Tail].
+  change (transition NativeUnrBufferSorted.sorted_buffer (reserve b s) e t).
+  rewrite <- Same. exact Step.
+Qed.
+
+Definition mixed_session prior i s :=
+  forall past, previous_calls prior past ->
+  let H := integrated prior in let G := integrated (prior ++ past) in
+  start G source_octets (symbol i) s /\ observe_arguments G s = Some i /\
+  forall es u, (NativeUnrTarget.path H s es u <-> NativeUnrTarget.path G s es u) /\
+    (NativeUnrTarget.path H s es u ->
+    forall o t, observe_exit H u = Some o -> ends_on o t ->
+      let saved := saved_inputs (store_at i) (arguments i) o prior in
+      observe_exit G u = Some o /\
+      (forall extra, previous_calls (watermark (next (bring_in t saved)) :: extra)
+        (incoming t saved ++ past)) /\
+      forall x, i = Define x -> o = Returned t success ->
+        exists d token, denoted x d /\
+          fetch (memory t) (context_place x) = Some (enc_context (context_definitions x ++ [d]) (Some token)) /\
+          token < next t /\ earlier_than (store_before x) (prior ++ past) token).
+
+Theorem session_trace : forall prior i s,
+  start (integrated prior) source_octets (symbol i) s ->
+  observe_arguments (integrated prior) s = Some i -> mixed_session prior i s.
+Proof.
+  intros prior i s Begin Args past Calls H G.
+  pose proof (same_reservation _ _ Calls) as Same.
+  assert (Start : start G source_octets (symbol i) s).
+  { change (enters (prior ++ past) source_octets (symbol i) s). unfold enters. now rewrite Same. }
+  split; [exact Start|]. split; [exact Args|]. intros es u.
+  pose proof (same_trace _ _ (fun z => eq_sym (Same z)) s es u) as Forward.
+  split; [exact (conj Forward (same_trace _ _ Same s es u))|].
+  intros Run o t Exit End saved. split; [exact Exit|]. split.
+  { intro extra. exact (CallsReturn prior past i s es u o t extra Calls Begin Args Run Exit End). }
+  intros x Id Ok. subst i o.
+  destruct (project_exit (prior ++ past) _ _ _ _ _ _ Start Args (Forward Run) Exit)
+    as (a & gs & b & S & Read & Path & Done).
+  destruct (issued_fresh _ _ _ _ _ _ S Read Path Done) as (_ & _ & d & token & D & ReadAt & [_ Hi] & Old).
+  exists d,token. exact (conj D (conj ReadAt (conj Hi Old))).
+Qed.
+
 (* A check or a caller program can advance the clock between definitions.
    Carry every earlier prefix by the watermark it left, including when
    the next caller has replaced all the objects on its stack. *)

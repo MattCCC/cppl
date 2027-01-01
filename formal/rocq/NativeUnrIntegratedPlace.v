@@ -68,6 +68,18 @@ Proof.
   rewrite Read in Same. now rewrite <- (some_same _ _ Same).
 Qed.
 
+Local Lemma ready_session : forall prior i sigma, owed i -> fit (environment i) ->
+  real (context_given i) ->
+  exists pi, let G := integrated prior in let b := Calling B.point i sigma pi in
+    start G source_octets (symbol i) b /\ completes G (answered i pi) b /\
+    NativeUnrIntegratedPublication.mixed_session prior (answered i pi) b.
+Proof.
+  intros prior i sigma O Fit Made.
+  destruct (ready_call prior i sigma O Fit Made) as (pi & Begin & Done).
+  exists pi. split; [exact Begin|]. split; [exact Done|].
+  apply NativeUnrIntegratedPublication.session_trace; [now rewrite symbol_answered|reflexivity].
+Qed.
+
 (* An observed revision suffices to start the next call after any
    sequence of checked reads, copies, moves and releases. *)
 Definition after_copies t p :=
@@ -78,7 +90,8 @@ Definition after_copies t p :=
     forall prior j sigma, context_given j = enc_context other (Some token) ->
       owed j -> fit (environment j) ->
       exists pi, let G := integrated prior in let b := Calling B.point j sigma pi in
-        start G source_octets (symbol j) b /\ completes G (answered j pi) b.
+        start G source_octets (symbol j) b /\ completes G (answered j pi) b /\
+        NativeUnrIntegratedPublication.mixed_session prior (answered j pi) b.
 
 Lemma copies_ready : forall x g t, returned_context t (reached_by x g) ->
   NativeUnrIntegratedPublication.stored_publications x g t -> after_copies t (reached_by x g).
@@ -93,7 +106,7 @@ Proof.
   pose proof (NativeUnrRepeatedPublication.visible_links _ _ _ _ _ All) as Linked.
   pose proof (NativeUnrRepeatedPublication.linked_read _ _ _ _ _ _ _ _ Linked Get) as Same.
   subst other. split; [reflexivity|]. split; [exact (proj1 All)|]. split; [exact Context|].
-  intros prior j sigma Eq O Fit. apply ready_call; [exact O|exact Fit|now rewrite Eq].
+  intros prior j sigma Eq O Fit. apply ready_session; [exact O|exact Fit|now rewrite Eq].
 Qed.
 
 Definition whole_place_result prior x g f :=
@@ -103,6 +116,7 @@ Definition whole_place_result prior x g f :=
     let s := Calling B.point i sigma pi in
     let y := imported (caller x pi) prior in
     start H source_octets define_point s /\ completes H (answered i pi) s /\
+    NativeUnrIntegratedPublication.mixed_session prior (answered i pi) s /\
     NativeUnrIntegratedLimits.capacity prior define_point i sigma pi /\
     (forall es u, NativeUnrTarget.path H s es u ->
       NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
@@ -146,9 +160,9 @@ Proof.
   intros prior x g f owners Hx Name Layout Given Fit Made.
   destruct (in_cell_owed _ _ _ _ Hx Name Layout Given) as (N & Put & Owed).
   exists N. split; [exact Put|]. intros sigma.
-  destruct (ready_call prior _ sigma Owed Fit Made) as (pi & Begin & Done).
+  destruct (ready_session prior _ sigma Owed Fit Made) as (pi & Begin & Done & Session).
   exists pi. cbv zeta.
-  split; [exact Begin|]. split; [exact Done|].
+  split; [exact Begin|]. split; [exact Done|]. split; [exact Session|].
   split; [exact (NativeUnrIntegratedLimits.stack prior _ _ _ _ Begin)|].
   split; [intros es u Path; exact (proj2 (NativeUnrIntegratedExecution.execute prior) _ _ _ _ _ _ Begin Path)|].
   intros es z o Path Exit.
@@ -223,6 +237,7 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
       let i := DefineGap (gap_cell E low dep s p f ds r arg d N) in
       let b := Calling B.point i sigma pi in
       start H source_octets define_point b /\ completes H (answered i pi) b /\
+      NativeUnrIntegratedPublication.mixed_session prior (answered i pi) b /\
       NativeUnrIntegratedLimits.capacity prior define_point i sigma pi /\
       (forall es u, NativeUnrTarget.path H b es u ->
         NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
@@ -248,10 +263,10 @@ Proof.
   destruct (gap_owed E low dep s p f ds r arg d owners Below F Name Arg Ap Gap Layout Given)
     as (N & A & Owed).
   exists N. split; [exact A|]. intros sigma.
-  destruct (ready_call prior _ sigma Owed Fit Made) as (pi & Begin & Done).
+  destruct (ready_session prior _ sigma Owed Fit Made) as (pi & Begin & Done & Session).
   exists pi. cbv zeta.
   set (j := DefineGap (gap_cell (NativeUnrPlatforms.replying E pi) low dep s p f ds r arg d N)).
-  split; [exact Begin|]. split; [exact Done|].
+  split; [exact Begin|]. split; [exact Done|]. split; [exact Session|].
   split; [exact (NativeUnrIntegratedLimits.stack prior _ _ _ _ Begin)|].
   split; [intros es u Path; exact (proj2 (NativeUnrIntegratedExecution.execute prior) _ _ _ _ _ _ Begin Path)|].
   intros es z o Path Exit.

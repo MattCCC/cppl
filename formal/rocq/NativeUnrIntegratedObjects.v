@@ -136,7 +136,7 @@ Definition covers prior f E s r args v :=
       start G source_octets f b /\ observe_arguments G b = Some j /\
       refuses (environment j) = refuses (allocator E) /\ turn (environment j) = turn E /\
       represented j /\ completes G j b /\ NativeUnrIntegratedLimits.capacity prior f i sigma pi /\
-      first_check prior j b /\ recorded_checks prior j b /\
+      first_check prior j b /\ recorded_checks prior j b /\ mixed_session prior j b /\
       (forall P rho K own h, sorted_inputs prior i sigma pi P rho K own h) /\
       forall es u, NativeUnrTarget.path G b es u ->
         finished prior f i sigma pi es u /\
@@ -172,6 +172,8 @@ Proof.
   { apply (origin prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
   split.
   { apply (record prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
+  split.
+  { apply (session_trace prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
   split; [exact (ranges prior _ _ _ S)|].
   intros es u Path.
   split; [exact (Done _ _ _ _ _ _ S Path)|]. intros o Exit.
