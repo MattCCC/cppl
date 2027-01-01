@@ -122,7 +122,9 @@ while IFS=$'\t' read -r id module definition anchor replacement; do
     copy="$work/$id"
     mkdir -p "$copy"
     cp -a --reflink=auto "$out/model/"*.vo "$copy/"
-    awk -f "$root/tools/formal/mutate.awk" -v anchor="$anchor" -v replacement="$replacement" "$audit/$module.v" |
+    input="$audit/$module.v"
+    if [[ ! -f $input ]]; then input="$root/formal/rocq/$module.v"; fi
+    awk -f "$root/tools/formal/mutate.awk" -v anchor="$anchor" -v replacement="$replacement" "$input" |
         awk '/^(Theorem|Lemma) / {proof = 1} !proof {print} /Qed\.$/ {proof = 0}' > "$copy/$module.v" ||
         { result "specification-$id" no 'the anchor does not fit'; continue; }
     echo "$definition" > "$copy/names"
@@ -134,7 +136,8 @@ while IFS=$'\t' read -r id module definition anchor replacement; do
     fi
     obligation_digests "$copy/Printed.out" > "$copy/current"
     grep "^$definition " "$audit/specification.lock" > "$copy/lock" || true
-    if [[ -s $copy/lock ]] && ! obligation_lock "$copy/lock" "$copy/current" && grep -qx "$definition" "$copy/current.changed"; then
+    if grep -Fqx "$definition" "$out/specified" && [[ -s $copy/lock ]] &&
+        ! obligation_lock "$copy/lock" "$copy/current" && grep -Fqx "$definition" "$copy/current.changed"; then
         result "specification-$id" ok "$definition changed"; else result "specification-$id" no 'the lock did not notice'; fi
 done < "$cases/specification.tsv"
 

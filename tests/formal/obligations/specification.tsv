@@ -1,5 +1,5 @@
 # Changes of the specification itself, each of one place of the named module
-# of tools/formal/audit. The lock of the definitions has to name the changed
+# of the compiled model. The lock of the definitions has to name the changed
 # one. The proofs over it are left out, so that it is the lock that answers.
 #
 #id	module	definition	anchor	replacement
@@ -9,4 +9,5 @@ exhaustion-unexplained	NativeObligations	NativeObligations.ends_well	=> memory a
 only-model-goals	NativeObligations	NativeObligations.callable	lies c (enc_prop (goal c)) /\\	lies c (enc_prop (goal c)) /\\ (exists P, goal c = native_of_prop P) /\\
 no-refusals	NativeObligations	NativeObligations.run	kernel (machine c) entry_point\n    [context_argument c;	let E := machine c in kernel (Platform (object_size E) (object_alignment E) (row_size E) (row_alignment E) (shared_size E) (shared_alignment E) (max_size E) (text_limit E) (inline_text E) (spare E) (grown E) (buffer E) (fun _ _ _ => false) (turn E) (object_positive E) (object_aligned E) (object_multiple E) (row_positive E) (row_aligned E) (row_holds E) (shared_positive E) (shared_aligned E) (object_bounded E) (max_size_bytes E) (max_size_distance E) (max_size_largest E) (text_limit_bytes E) (inline_text_fits E) (spare_natural E)) entry_point\n    [context_argument c;
 wrong-entry	KernelEntry	KernelEntry.entry_point	"kernel/src/check.cpp" "check" 0.	"kernel/src/check.cpp" "check" 1.
+forwarded-key	NativeCxxElaboration	NativeCxxElaboration.member_code	Some (_,code) => if same t key then Fine code else bad	Some (_,code) => if same t key then Fine id else bad
 refusal-read-as-publication	KernelEntry	KernelEntry.verdict_of	| None => NoVerdict\n      end\n  | RVal (VExp _ _ false _) => Refuses	| None => NoVerdict\n      end\n  | RVal (VExp _ _ false v) => Publishes v

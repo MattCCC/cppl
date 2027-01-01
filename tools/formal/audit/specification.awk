@@ -16,20 +16,34 @@ function qualified(lib, section, name) {
     sub(/^CppL\./, "", lib)
     return lib "." (section == "<>" ? "" : section ".") name
 }
+function depends(name, target) {
+    if (!((name, target) in edge)) {
+        edge[name, target] = 1
+        uses[name] = uses[name] " " target
+    }
+}
 BEGIN { while ((getline line < roots) > 0) root[line] = 1 }
-FNR == 1 { finish_source(); owner = ""; limit = 0 }
+FNR == 1 { finish_source(); owner = ""; limit = 0; last_def = 0 }
 /^DIGEST / { next }
 /^F/ { library = substr($1, 2); next }
 /^R/ {
     split(substr($1, 2), at, ":")
     if (owner == "" || $2 !~ /^CppL\./ || (limit && at[1] + 0 > limit)) next
     if ($5 ~ /^(def|ind|rec|constr|proj|thm|prfax|class|inst|abbrev|not|scheme|coe)$/)
-        if (!((owner, n = qualified($2, $3, $4)) in edge)) { edge[owner, n] = 1; uses[owner] = uses[owner] " " n }
+        depends(owner, qualified($2, $3, $4))
     next
 }
 $1 ~ /^(def|ind|rec|prf|prfax|class|inst|abbrev|coe|scheme|ex|thm)$/ {
     split($2, at, ":")
-    owner = qualified(library, $3, $4)
+    name = qualified(library, $3, $4)
+    # Rocq emits all heads of a mutual fixpoint before the references
+    # of any body. The recursive calls themselves are local bindings.
+    if ($1 == "def" && owner != "" && last_def == FNR - 1) {
+        depends(owner, name)
+        depends(name, owner)
+    }
+    if ($1 == "def") last_def = FNR
+    owner = name
     kind[owner] = $1
     limit = 0
     if ($1 == "prf" || $1 == "thm") {
