@@ -160,20 +160,42 @@ Module U := NativeCxxUnits.
 (* For a definition, ClientRegion already checks the dispatch graph.
    During the guard the same heap traversal also checks every synthetic
    dispatch against the actual marks. *)
+(* Public checks can first enter the arithmetic subsystem through
+   the system constructor or the certificate checker. A marked
+   FrameBuffer operation is handled separately at each dispatch. *)
+Definition checker_number j :=
+  NativeUnrCheckDispatch.public j || Pos.eqb j KernelEntry.entry_point.
+Definition ordinary (w : bool) j :=
+  if w then checker_number j else NativeUnrCheckDispatch.helper j.
+Definition linear_entry j := Pos.eqb j 465 || Pos.eqb j 318.
 Section Capture.
+Variable allow_linear : bool.
+Definition reachable_call j :=
+  if allow_linear then checker_number j || linear_entry j else NativeUnrCheckDispatch.helper j.
+Definition admissible_call j := NativeUnrTableSurvey.untabled j &&
+  Pos.ltb j (NativeUnrMarks.mk_limit NativeUnrRun.kernel_marks) && reachable_call j.
+
 Variable watch : bool.
-Definition away j := watch = true -> NativeUnrMarks.table_at NativeUnrRun.kernel_marks j = None.
+Definition away j := watch = true ->
+  NativeUnrMarks.table_at NativeUnrRun.kernel_marks j = None /\
+  (NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = None ->
+   reachable_call (NativeUnrBufferReview.entry_number j) = true).
 Definition operators us := forall c j, for_class c us = Some j -> away j.
 Lemma reviewed : forall us, (forall row, In row us ->
   In row (functors kernel_tables ++ stars kernel_tables ++ arrows kernel_tables ++ casts kernel_tables ++ destructors kernel_tables)) ->
   operators us.
 Proof.
-  intros us InUs c j Get _. apply (NativeUnrTableSurvey.operators_untabled c j).
-  apply InUs. exact (NativeKernelTokens.table_lookup_in _ _ _ _ Get).
+  intros us InUs c j Get _.
+  pose proof (InUs _ (NativeKernelTokens.table_lookup_in _ _ _ _ Get)) as Here.
+  split; [exact (NativeUnrTableSurvey.operators_untabled c j Here)|].
+  assert (Test : forallb (fun row => reachable_call (NativeUnrBufferReview.entry_number (snd row)))
+    (functors kernel_tables ++ stars kernel_tables ++ arrows kernel_tables ++ casts kernel_tables ++ destructors kernel_tables) = true)
+    by (vm_compute; destruct allow_linear; reflexivity).
+  intros _. exact (proj1 (forallb_forall _ _) Test _ Here).
 Qed.
 Lemma on_marks : forall j mk, NativeUnrMarks.mark_at NativeUnrRun.kernel_marks j = Some mk -> away j.
 Proof.
-  intros * Mark _. unfold NativeUnrMarks.table_at.
+  intros * Mark _. split; [|congruence]. unfold NativeUnrMarks.table_at.
   destruct (table_lookup _ _) as [m|] eqn:Here; [|reflexivity].
   pose proof (proj1 (forallb_forall _ _) NativeUnrRun.kernel_apart _
     (NativeUnrMarks.lookup_in _ _ _ _ Here)) as Absent.
@@ -467,38 +489,6 @@ Proof.
       apply O.every_obj;[reflexivity|]. constructor;[apply local_evidence|constructor].
     + refine (object_argument (CheckGap c im) _ _ L _). apply local_limits.
 Qed.
-
-Lemma launch : forall i closure, below (next (store_at i)) (memory (store_at i)) ->
-  Forall (argument i) (arguments i) ->
-  retained i closure (launched i (symbol i)).
-Proof.
-  intros i closure Bound Inputs.
-  rewrite Forall_forall in Inputs.
-  assert (Stored : forall p, In (RLoc p) (arguments i) \/ In (RMove p) (arguments i) ->
-    exists v, fetch (memory (store_at i)) p = Some v /\ local_value i v).
-  { intros p [Here|Here]; destruct (Inputs _ Here) as (owners & v & Read & Good);
-      exact (ex_intro _ _ (conj (borrow_fetch _ _ _ _ Read) Good)). }
-  split.
-  - split; [|split; [destruct i; unfold away; intros; reflexivity|exact (fun _ H => H)]].
-    apply Forall_forall. intros [v|p|p] Here.
-    + destruct (Inputs _ Here) as (owners & w & [-> _] & Good). exact Good.
-    + right. exists p,[]. now rewrite app_nil_r; auto.
-    + right. exists p,[]. now rewrite app_nil_r; auto.
-  - split; [apply Nat.le_refl|]. split; [|constructor]. split.
-    + intros a c InM New. apply Nat.leb_le in New. exfalso.
-      destruct (NativeKernelReachedTokens.root_lookup a _ (in_map fst _ _ InM)) as [w Get].
-      exact (proj1 (Nat.lt_nge _ _) (Bound _ _ Get) New).
-    + intros q parent (p & suffix & Here & Root & Path) Read.
-      destruct (Stored _ Here) as (v & Arg & Val).
-      unfold fetch in Arg,Read. rewrite Root,Path in Read.
-      destruct (lookup _ _) as [cl|]; [|discriminate].
-      destruct (current p cl), (current q cl); try discriminate.
-      rewrite path_get_app, Arg in Read. exact (local_get _ _ _ _ Read Val).
-Qed.
-
-Lemma start : forall i closure, definition_call i -> owed i ->
-  retained i closure (launched i (symbol i)).
-Proof. intros * Def Ow. destruct (arguments_enter i Def Ow). now apply launch. Qed.
 
 (* Computing the layout test once handles recursive data classes. It
    checks declared fields and their actual captured initializers. *)
@@ -1564,10 +1554,20 @@ Definition outputs (r : option result_kind) :=
 Definition allowed_params sc ps := forallb (fun p => typed sc (par_type p)) ps.
 Definition call_types sc fn :=
   match fn with
-  | EFunction j | EMethod _ _ _ j => NativeUnrTableSurvey.untabled j && parameters_ok j
+  | EFunction j | EMethod _ _ _ j => admissible_call j && parameters_ok j
   | EMember a _ => negb (NativeUnrMarks.table_here NativeUnrRun.kernel_marks sc a)
   | EId x ts => typed sc (TyName x ts) && forallb (typed sc) ts
   | _ => true end.
+
+(* A std::nullopt arm takes its type from the other arm. The source
+   uses an ordinary call with a statically resolved optional result. *)
+Definition optional_arm e other :=
+  if is_nullopt e then
+    match other with
+    | ECall (EFunction j) _ | ECall (EMethod _ _ _ j) _ =>
+        match call_type kernel_tables j with Some (ROpt t) => admissible t | _ => true end
+    | _ => false end
+  else true.
 
 Fixpoint expression sc (e : expr) {struct e} : bool :=
   match e with
@@ -1575,7 +1575,7 @@ Fixpoint expression sc (e : expr) {struct e} : bool :=
   | EMember a _ | EUn _ a | ECast _ a | EExpand a | EMethod a _ _ _ => expression sc a
   | EIndex a b => negb (NativeUnrMarks.table_here NativeUnrRun.kernel_marks sc a) && expression sc a && expression sc b
   | EBin _ a b | EAssign a b | EOpAssign _ a b => expression sc a && expression sc b
-  | ECond c a b => negb (is_nullopt a || is_nullopt b) &&
+  | ECond c a b => (optional_arm a b && optional_arm b a) &&
       expression sc c && expression sc a && expression sc b
   | ECall fn es => call_types sc fn && expression sc fn && forallb (fun e => expression sc e) es
   | EBraced t es => typed sc t && forallb (fun e => expression sc e) es
@@ -1623,16 +1623,24 @@ Definition function_ok f :=
   match fn_body f with Some s => statement sc s | _ => true end &&
   (if String.eqb (fn_name f) (fn_class f ++ "::constructor")%string then class_ok sc (fn_class f) else true).
 Definition client_ok d :=
-  negb (NativeUnrBufferReview.client_number (fst d)) || function_ok (snd d).
+  negb (ordinary allow_linear (fst d)) || function_ok (snd d).
 
 Lemma client_checked : forallb client_ok kernel_functions = true.
-Proof. vm_compute. reflexivity. Qed.
-Lemma client_types : forall j f, NativeUnrBufferReview.client_number j = true ->
+Proof. vm_compute; destruct allow_linear; reflexivity. Qed.
+Lemma caller_types : forall j f, ordinary allow_linear j = true ->
   kernel_function j = Some f -> function_ok f = true.
 Proof.
   intros * Client Found. pose proof (proj1 (NativeUnrBufferWholeUses.function_uses _ _ Found)) as Member.
   pose proof (proj1 (forallb_forall _ _) client_checked _ Member) as Check.
   unfold client_ok in Check. cbn [snd fst] in Check. now rewrite Client in Check.
+Qed.
+
+Lemma client_types : forall j f, NativeUnrBufferReview.client_number j = true ->
+  kernel_function j = Some f -> function_ok f = true.
+Proof.
+  intros * Ordinary. apply caller_types.
+  unfold ordinary,checker_number,NativeUnrCheckDispatch.public,NativeUnrCheckDispatch.helper.
+  rewrite Ordinary. now destruct allow_linear.
 Qed.
 
 Definition static m := forallb (fun p => inert (snd p)) (PositiveMap.elements m).
@@ -1862,11 +1870,15 @@ Proof. apply reviewed. intros. apply in_or_app;right. apply in_or_app; now left.
 Lemma arrow_names : operators (arrows kernel_tables).
 Proof. apply reviewed. intros. do 2 (apply in_or_app;right). apply in_or_app;now left. Qed.
 Lemma untabled_variant : forall j code,
-  NativeUnrTableSurvey.untabled j = true -> away (NativeUnrMarks.variant (NativeUnrMarks.mk_limit marks) j code).
+  admissible_call j = true -> away (NativeUnrMarks.variant (NativeUnrMarks.mk_limit marks) j code).
 Proof.
-  intros * Plain _. destruct code as [|c].
-  - exact (NativeUnrTableSurvey.untabled_true _ Plain).
-  - exact (NativeUnrMarks.variant_untabled kernel_names kernel_functions j c).
+  intros * Plain _. apply andb_prop in Plain as [Check Ok].
+  apply andb_prop in Check as [Free Lt]. split.
+  - destruct code as [|c].
+    + exact (NativeUnrTableSurvey.untabled_true _ Free).
+    + exact (NativeUnrMarks.variant_untabled kernel_names kernel_functions j c).
+  - intros _. apply Pos.ltb_lt in Lt. unfold NativeUnrBufferReview.entry_number.
+    now rewrite (NativeUnrMarks.entry_variant _ _ _ Lt).
 Qed.
 
 Section Expressions.
@@ -1910,6 +1922,21 @@ Proof.
     intros [] _; first [apply fault|exact Settle].
   - apply fault.
 Qed.
+
+
+Lemma conditional_arm : forall sc env e other u how m,
+  optional_arm e other = true -> use rv_ok m ->
+  use rv_ok (T.take_arm (arm_rule_of e
+    (arm_type kernel_names kernel_global kernel_tables sc env e other) u) how m).
+Proof.
+  intros * Tag Run. unfold optional_arm in Tag. destruct (is_nullopt e) eqn:No;[|now apply choose_arm].
+  unfold arm_type,converted_arm,arm_rule_of. rewrite No.
+  destruct other;try discriminate. destruct other;try discriminate.
+  all: cbn [static_type];match type of Tag with
+    | context [call_type kernel_tables ?j] => destruct (call_type kernel_tables j) as [[]|] end;
+    try apply fault;apply produce;apply O.every_leaf;[reflexivity|exact Tag].
+Qed.
+
 
 Lemma operator : forall calls u, use rv_ok (L.act u) -> use rv_ok (L.act (L.operator_operand calls u)).
 Proof.
@@ -2049,14 +2076,14 @@ Proof.
       apply calls; [exact Eval|]. intros rs Inputs.
       eapply composed; [apply constructed; [exact Object|exact Inputs]|intros v V; apply produce; exact V].
 Qed.
-Lemma on_receiver : forall c j r es, NativeUnrTableSurvey.untabled j && parameters_ok j = true -> rv_ok r -> each es ->
+Lemma on_receiver : forall c j r es, admissible_call j && parameters_ok j = true -> rv_ok r -> each es ->
   use rv_ok (T.parameter_units kernel_layout marks None
     (modes_for (param_kinds kernel_tables) j (filter (fun a => negb (T.drops_self env a)) es))
     (arguments es) (T.call_member c j r)).
 Proof.
   intros * Good R Eval. apply andb_prop in Good as [Off Types].
   apply units; [intros _;reflexivity|exact Types|now apply role|].
-  intros. apply method; [intros _;exact (NativeUnrTableSurvey.untabled_true _ Off)|assumption|assumption].
+  intros. apply method; [exact (untabled_variant _ N0 Off)|assumption|assumption].
 Qed.
 Lemma called : forall fn es, observed fn -> Forall observed es -> checks (ECall fn es).
 Proof.
@@ -2146,9 +2173,9 @@ Proof.
     specialize (A Lft). specialize (B Rgt). cbn [T.eval]. expr_steps.
   - intros c a b [C _] [A _] [B _]. split; [|exact I]. intro Ok. apply andb_prop in Ok as [First Rgt].
     apply andb_prop in First as [Check Lft]. apply andb_prop in Check as [Plain Cond].
-    apply negb_true_iff,orb_false_iff in Plain as [Yes No].
+    apply andb_prop in Plain as [Yes No].
     cbn [T.eval]. eapply composed; [exact (C Cond)|]. intros r R. eapply composed; [apply test; [exact cast_names|exact R]|].
-    intros [|] _; apply choose_arm; [exact Yes|exact (A Lft)|exact No|exact (B Rgt)].
+    intros [|] _; apply conditional_arm;[exact Yes|exact (A Lft)|exact No|exact (B Rgt)].
   - intros t a [A _]. split; [|exact I]. intro Ok. specialize (A Ok). cbn [T.eval]. expr_steps.
   - intros. split; [intro; apply fault|exact I].
   - intros. split; [intro; apply fault|exact I].
@@ -2637,32 +2664,61 @@ Qed.
 End Entries.
 End Capture.
 
-Lemma ordinary_types : forall j f, NativeUnrCheckDispatch.helper j = true \/ j = KernelEntry.entry_point ->
-  kernel_function j = Some f -> function_ok f = true.
+Section Begin.
+Variable watch : bool.
+Lemma launch : forall i closure, below (next (store_at i)) (memory (store_at i)) ->
+  Forall (argument i) (arguments i) ->
+  retained true watch i closure (launched i (symbol i)).
 Proof.
-  intros j f [Accept| ->] Found.
-  - apply orb_prop in Accept as [Ordinary|Special].
-    + exact (client_types _ _ Ordinary Found).
-    + apply Pos.eqb_eq in Special. subst j.
-      assert (Ok : match kernel_function 319 with Some f => function_ok f | _ => false end = true)
-        by (vm_compute;reflexivity).
-      now rewrite Found in Ok.
-  - assert (Ok : match kernel_function KernelEntry.entry_point with Some f => function_ok f | _ => false end = true)
-      by (vm_compute;reflexivity).
-    now rewrite Found in Ok.
+  intros i closure Bound Inputs.
+  rewrite Forall_forall in Inputs.
+  assert (Stored : forall p, In (RLoc p) (arguments i) \/ In (RMove p) (arguments i) ->
+    exists v, fetch (memory (store_at i)) p = Some v /\ local_value i v).
+  { intros p [Here|Here]; destruct (Inputs _ Here) as (owners & v & Read & Good);
+      exact (ex_intro _ _ (conj (borrow_fetch _ _ _ _ Read) Good)). }
+  split.
+  - split; [|split; [destruct i; unfold away; intros; split; intros; reflexivity|exact (fun _ H => H)]].
+    apply Forall_forall. intros [v|p|p] Here.
+    + destruct (Inputs _ Here) as (owners & w & [-> _] & Good). exact Good.
+    + right. exists p,[]. now rewrite app_nil_r; auto.
+    + right. exists p,[]. now rewrite app_nil_r; auto.
+  - split; [apply Nat.le_refl|]. split; [|constructor]. split.
+    + intros a c InM New. apply Nat.leb_le in New. exfalso.
+      destruct (NativeKernelReachedTokens.root_lookup a _ (in_map fst _ _ InM)) as [w Get].
+      exact (proj1 (Nat.lt_nge _ _) (Bound _ _ Get) New).
+    + intros q parent (p & suffix & Here & Root & Path) Read.
+      destruct (Stored _ Here) as (v & Arg & Val).
+      unfold fetch in Arg,Read. rewrite Root,Path in Read.
+      destruct (lookup _ _) as [cl|]; [|discriminate].
+      destruct (current p cl), (current q cl); try discriminate.
+      rewrite path_get_app, Arg in Read. exact (local_get _ _ _ _ Read Val).
+Qed.
+
+Lemma start : forall i closure, definition_call i -> owed i ->
+  retained true watch i closure (launched i (symbol i)).
+Proof. intros * Def Ow. destruct (arguments_enter i Def Ow). now apply launch. Qed.
+
+End Begin.
+
+
+Lemma ordinary_types : forall j f, NativeUnrCheckDispatch.helper j = true \/ j = KernelEntry.entry_point ->
+  kernel_function j = Some f -> function_ok true f = true.
+Proof.
+  intros j f [Accept| ->];apply caller_types;[|reflexivity].
+  unfold ordinary,checker_number,NativeUnrCheckDispatch.public. now rewrite Accept.
 Qed.
 
 Lemma guard_entry : forall i j args, NativeUnrCheckDispatch.allowed j = true ->
-  away true j -> Forall (local_rv i) args ->
-  scoped true i (captured_lambda i) (NativeUnrHost.entered NativeKernelSourceDispatch.captured j args).
+  away true true j -> Forall (local_rv i) args ->
+  scoped true true i (captured_lambda true i) (NativeUnrHost.entered NativeKernelSourceDispatch.captured j args).
 Proof.
-  intros * Allowed Off Inputs. specialize (Off eq_refl). unfold NativeUnrCheckDispatch.allowed in Allowed.
+  intros * Allowed Off Inputs. specialize (proj1 (Off eq_refl)) as Free. unfold NativeUnrCheckDispatch.allowed in Allowed.
   rewrite NativeUnrCalls.same_entered. unfold NativeUnrRun.kernel_enter,T.function_body,T.function_program.
   destruct (NativeUnrMarks.mark_at _ _) as [mk|] eqn:Is.
-  - exact (buffer_member true i _ _ _ Inputs Return (fun _ H => H)).
-  - rewrite Off in Allowed |- *.
+  - exact (buffer_member true true i _ _ _ Inputs Return (fun _ H => H)).
+  - rewrite Free in Allowed |- *.
     destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
-    refine (function_at true i _ _ _ (ordinary_types _ _ _ Found) Inputs Return (fun _ H => H)).
+    refine (function_at true true i _ _ _ (ordinary_types _ _ _ Found) Inputs Return (fun _ H => H)).
     apply orb_prop in Allowed as [Top|Normal]; [right|now left].
     apply Pos.eqb_eq in Top. subst j. reflexivity.
 Qed.
@@ -2676,7 +2732,7 @@ Proof.
 Qed.
 
 Lemma carried_guard : forall i G d, owed i -> checking i -> NativeUnrCheckDispatch.refused i ->
-  led i G d -> retained true i (captured_lambda i) (snd d).
+  led i G d -> retained true true i (captured_lambda true i) (snd d).
 Proof.
   intros * Ow Check Stopped Run. induction Run as [sigma|G d a e y Run IH Step].
   - destruct (check_inputs i Check Ow) as [Bound Inputs]. exact (launch true i _ Bound Inputs).
@@ -2684,17 +2740,17 @@ Proof.
     match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
       destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
     injection Step as <- <-.
-    refine (preserved true _ _ _ _ _ _ _ IH _ One).
+    refine (preserved true true _ _ _ _ _ _ _ IH _ One).
     pose proof (at_guard i G d Ow Check Stopped Run) as Allowed.
     destruct d as [tau [c K s| |]];[|exact I|exact I]. destruct c;try exact I.
     + exact (guard_entry i _ _ Allowed (proj1 (proj2 (proj1 IH))) (proj1 (proj1 IH))).
-    + exact (applied true i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
+    + exact (applied true true i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
 Qed.
 
 (* The existing client call graph supplies the entry number at each
    dispatch. Replay only the current step, including a return or unwind. *)
 Lemma carried : forall i G d, owed i -> definition_call i -> led i G d ->
-  retained false i (captured_lambda i) (snd d).
+  retained true false i (captured_lambda true i) (snd d).
 Proof.
   intros * Ow Def Run. induction Run as [sigma|G d a e y Run IH Step].
   - exact (start false _ _ Def Ow).
@@ -2702,13 +2758,13 @@ Proof.
     match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
       destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
     injection Step as <- <-.
-    refine (preserved false _ _ _ _ _ _ _ IH _ One).
+    refine (preserved true false _ _ _ _ _ _ _ IH _ One).
     pose proof (NativeUnrBufferClosures.frames_from NativeUnrBufferReview.ClientRegion i Ow
       (NativeUnrTableChecking.definition_selected i Def) NativeUnrTableClientCalls.helper_body G d Run) as Frames.
     destruct d as [tau [c K s| |]]; [|exact I|exact I]. destruct c; try exact I.
-    + exact (invoked false i _ _ (NativeUnrTableClientCalls.local_invoke _ _ _ _ _ Frames)
+    + exact (invoked true false i _ _ (NativeUnrTableClientCalls.local_invoke _ _ _ _ _ Frames)
         (proj1 (proj1 IH))).
-    + exact (applied false i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
+    + exact (applied true false i _ _ (proj1 (proj1 IH)) (proj1 (proj2 (proj1 IH)))).
 Qed.
 
 Lemma no_expression : forall i v p l x, local_value i v ->
@@ -2738,6 +2794,19 @@ Proof.
   exact (False_rect _ (no_expression i _ _ _ _ (get_local _ _ _ _ Heap Seen Read) Hit)).
 Qed.
 
+Lemma no_rows : forall i cmd K s init n R, retained true true i (captured_lambda true i) (Running cmd K s) ->
+  ~ NativeUnrTableSorted.requests_rows i init n R cmd s.
+Proof.
+  intros * Local Demand.
+  destruct cmd;cbn [NativeUnrTableSorted.requests_rows] in Demand;try contradiction.
+  - destruct Demand as (v & l & x & ds & k1 & es & r & z & t & w & tick & own & h & stack & Read & Hit & _).
+    destruct Local as [[Seen _] [_ [Heap _]]].
+    exact (no_expression i _ _ _ _ (get_local _ _ _ _ Heap Seen Read) Hit).
+  - destruct Local as [[_ [Off _]] _]. specialize (proj1 (Off eq_refl)) as Free.
+    destruct Demand as [Use _]. unfold NativeUnrTablePickedHost.table_member in Use.
+    rewrite Free in Use. discriminate.
+Qed.
+
 (* A gap or a saturated depth limit ends inside the guard. On these
    paths neither a table operation nor a copy of an Expression can be
    reached, even if an unrelated caller cell already contains one. *)
@@ -2749,14 +2818,8 @@ Proof.
   intros * Ow Run init n R Demand.
   pose proof (only_checks _ _ _ _ _ _ Ow Run _ _ _ Demand) as Valid.
   assert (Passed : ~ NativeUnrCheckDispatch.refused i).
-  { intros Refusal. pose proof (carried_guard i G _ Ow Valid Refusal Run) as Local.
-    destruct cmd;cbn [NativeUnrTableSorted.requests_rows] in Demand;try contradiction.
-    - destruct Demand as (v & l & x & ds & k1 & es & r & z & t & w & tick & own & h & stack & Read & Hit & _).
-      destruct Local as [[Seen _] [_ [Heap _]]].
-      exact (no_expression i _ _ _ _ (get_local _ _ _ _ Heap Seen Read) Hit).
-    - destruct Local as [[_ [Off _]] _]. specialize (Off eq_refl).
-      destruct Demand as [Use _]. unfold NativeUnrTablePickedHost.table_member in Use.
-      rewrite Off in Use. discriminate. }
+  { intros Refusal.
+    exact (no_rows _ _ _ _ _ _ _ (carried_guard i G _ Ow Valid Refusal Run) Demand). }
   destruct i as [c im| |c im|];try contradiction.
   exists c,im. split;[reflexivity|]. apply not_true_is_false. exact Passed.
 Qed.

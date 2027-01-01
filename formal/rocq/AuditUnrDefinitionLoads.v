@@ -158,6 +158,7 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.units
   NativeUnrDefinitionLoads.argument_list
   NativeUnrDefinitionLoads.client_checked
+  NativeUnrDefinitionLoads.caller_types
   NativeUnrDefinitionLoads.client_types
   NativeUnrDefinitionLoads.static_checked
   NativeUnrDefinitionLoads.vacant
@@ -187,6 +188,7 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.arrow_names
   NativeUnrDefinitionLoads.untabled_variant
   NativeUnrDefinitionLoads.arm_value
+  NativeUnrDefinitionLoads.conditional_arm
   NativeUnrDefinitionLoads.choose_arm
   NativeUnrDefinitionLoads.operator
   NativeUnrDefinitionLoads.two_values
@@ -248,5 +250,6 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.carried_guard
   NativeUnrDefinitionLoads.carried
   NativeUnrDefinitionLoads.no_expression
+  NativeUnrDefinitionLoads.no_rows
   NativeUnrDefinitionLoads.only_checks
   NativeUnrDefinitionLoads.open_checks.
