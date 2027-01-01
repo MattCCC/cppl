@@ -102,6 +102,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.recursive_operand_in_run
   NativeUnrTableBuilderReturns.division_variable_keys
   NativeUnrTableBuilderReturns.identity_more_in_run
+  NativeUnrTableBuilderReturns.identity_read_in_run
   NativeUnrTableBuilderReturns.identity_in_run
   NativeUnrTableBuilderReturns.recursive_dividend_in_run
   NativeUnrTableBuilderReturns.dispatch_in_run
