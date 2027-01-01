@@ -11619,7 +11619,124 @@ Proof.
     exact (conj Old (conj Safe (conj Count Change))).
 Qed.
 
-Definition identity_read i init es z choices own a call K c f gen M clock x ps start :=
+From CppL Require NativeUnrTableBuildKnown.
+Module DivKnown := NativeUnrTableBuildKnown.
+Local Abbreviation identity_exit := NativeUnrTableBuildValue.identity_exit.
+
+(* The identity check returns across the identity, the divisor and
+   literal pointer, the three operand locals and the two indices. *)
+Definition identity_scope E a n K M :=
+  forall cl clock answer,
+    let Q := update a cl M in
+    passage E [] (Running (identity_exit n answer) K (State Q clock))
+      (Running (finish_quotient n answer) (skipn 8 K) (State (skipn 8 Q) clock)).
+
+Definition identity_decision i init es z choices own a n K M clock c val s x ps start :=
+  let p := copy_place true c in let r := at_cell (S (S c)) in
+  exists pre Q tick answer,
+    clock < tick /\ terms_only i init start pre /\
+    ((answer = coefficient_error /\ Q = M) \/
+     comparison_changes a M (fold_left subtract_row ps []) ps (0-x) Q answer) /\
+    ((exists err, answer = NativeUnrTableRegistrationBound.rejected err /\
+        read_result pre i init es z choices own (finish_quotient n) (skipn 8 K) (State (skipn 8 Q) (S tick)) (Normal answer)) \/
+     (answer = accepted VUnit /\
+       exists ret f,
+         (forall ok out, ret (RVal (VExp RUnit (RClass C_CoreError) ok out)) =
+            identity_exit n (RVal (VExp RUnit (RClass C_CoreError) ok out))) /\
+         let u := S (S tick) in
+         S (S u) < f /\
+         if NativeKernelTypes.representable 0 0 val then
+           read_result pre i init es z choices own (fun _ => DivKnown.largest_start a p r u)
+             (DivKnown.bound_stack u ret K) (State (DivKnown.bound_memory Q u val s) f) (Normal (RVal VUnit))
+         else
+           serve (actual i) f 0 [Text (String.length DivKnown.outside_msg)] = None /\
+           read_result pre i init es z choices own (finish_quotient n) (skipn 8 K) (State (skipn 8 Q) (S (S f)))
+             (Normal (NativeUnrTableRegistrationBound.rejected
+                (NativeKernelSubtractDiagnostic.malformed DivKnown.outside_msg))))).
+
+Lemma identity_decision_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall choices own a n call K M clock c q val s ix x ps start g H cs,
+  lookup a M = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) ->
+  lookup c M = Some (Cell 0 (copy_object true [] x)) ->
+  a < c -> c < q -> fits_wide val ->
+  fetch M (at_cell q) = Some (V_wide val) ->
+  fetch M (at_cell (S c)) = Some (VBool s) ->
+  fetch M (at_cell (S (S c))) = Some (enc_expression [(ix,1%Z)] 0) ->
+  identity_scope (actual i) a n K M -> NativeUnrTableBuildValue.compared n a c q call ->
+  identity_return i init es z choices own a call K M clock x ps start ->
+  identity_decision i init es z choices own a n K M clock c val s x ps start.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End.
+  intros * Get Left Age Later Wide Val Sign Rem Scope Compare (pre & Q & tick & answer & Time & Flow & Returned & Changes).
+  exists pre,Q,tick,answer. split;[exact Time|]. split;[exact Flow|]. split;[exact Changes|].
+  assert (Frame : (exists gen h xs, Q = update a (Cell gen (NativeUnrTableRegistrationBound.around h xs)) M) /\
+      (answer = accepted VUnit \/ exists err, answer = NativeUnrTableRegistrationBound.rejected err)).
+  { destruct Changes as [[-> ->]|[[-> ->]|(tag & obj & rows & _ & _ & _ & Ended)]].
+    - split;[exists g,H,cs;symmetry;now apply NativeCxxFrames.update_self|right;eexists;reflexivity].
+    - split;[exists g,H,cs;symmetry;now apply NativeCxxFrames.update_self|right;eexists;reflexivity].
+    - destruct Ended as [(-> & _ & _ & ->)|[-> ->]].
+      + split;[rewrite NativeCxxHeapLogic.update_update;do 3 eexists;reflexivity|now left].
+      + split;[do 3 eexists;reflexivity|right;eexists;reflexivity]. }
+  destruct Frame as [(gen & h & xs & Eq) Kind].
+  assert (GetQ : lookup a Q = Some (Cell gen (NativeUnrTableRegistrationBound.around h xs))).
+  { rewrite Eq. exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Get). }
+  destruct (NativeUnrTableBuildSameSign.bounds_builder _ _ _ _ _ GetQ) as (fields & Obj).
+  assert (LeftQ : lookup c Q = Some (Cell 0 (copy_object true [] x))).
+  { rewrite Eq. now rewrite NativeCxxHeapLogic.lookup_update_other by lia. }
+  assert (Other : forall d, a < d -> fetch Q (at_cell d) = fetch M (at_cell d)).
+  { intros d After. unfold fetch. rewrite Eq. now rewrite NativeCxxHeapLogic.lookup_update_other
+      by (change (d <> a);lia). }
+  rewrite <- (Other q ltac:(lia)) in Val. rewrite <- (Other (S c) ltac:(lia)) in Sign.
+  rewrite <- (Other (S (S c)) ltac:(lia)) in Rem.
+  assert (Exit : forall clock value, passage (actual i) []
+      (Running (identity_exit n value) K (State Q clock))
+      (Running (finish_quotient n value) (skipn 8 K) (State (skipn 8 Q) clock))).
+  { intros clock' value. rewrite Eq. apply Scope. }
+  destruct Kind as [->|(err & ->)].
+  2: { left. exists err. split;[reflexivity|].
+       refine (advance_result_at pre i init es z choices own call K Q tick _ (finish_quotient n) (skipn 8 K)
+         (State (skipn 8 Q) (S tick)) (Normal (NativeUnrTableRegistrationBound.rejected err)) [] _ End Returned _).
+       exact (passage_join (actual i) [] _ _ [] _ (proj1 (Compare (actual i) Q tick K err val s fields [] x
+           Wide Obj LeftQ Val Sign)) (Exit _ _)). }
+  right. split;[reflexivity|].
+  destruct (Compare (actual i) Q tick K VUnit val s fields [] x Wide Obj LeftQ Val Sign)
+    as (_ & ret & Back & Start).
+  set (u := S (S tick)). set (p := copy_place true c). set (r := at_cell (S (S c))).
+  set (cmd := Invoke 452 (DivKnown.known_args a p r val s) ret).
+  destruct (advance_result_at pre i init es z choices own call K Q tick _
+    (fun _ => cmd) K (State Q u) (Normal (RVal VUnit)) [] _ End Returned Start)
+    as (after & Reads & Asked).
+  pose proof Asked as (node & trail & out & live & _ & _ & _ & _ & At).
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
+  assert (Payload : fetch Q p = Some (enc_expression [] x)).
+  { unfold fetch. change (root p) with c. now rewrite LeftQ. }
+  destruct (DivKnown.known_query (actual i) Q u a p r val s [] x [(ix,1%Z)] 0 ret K Below Payload Rem Wide)
+    as (f & Late & Check).
+  exists ret,f. split;[exact Back|]. split;[exact Late|].
+  destruct (NativeKernelTypes.representable 0 0 val).
+  - refine (read_join _ _ _ _ _ _ _ _ _ _ _ _ Reads _).
+    exact (advance_result_at after i init es z choices own _ K Q u _
+      (fun _ => DivKnown.largest_start a p r u) (DivKnown.bound_stack u ret K)
+      (State (DivKnown.bound_memory Q u val s) f) (Normal (RVal VUnit)) [] _ End Asked Check).
+  - set (msg := DivKnown.outside_msg) in *.
+    destruct (advance_result_at after i init es z choices own _ K Q u _ ret K
+      (State Q (NativeUnrTablePathRepeat.diagnostic_clock (actual i) f msg))
+      (NativeUnrTableBuildConstrain.constraint_failure (actual i) f msg) _ _ End Asked Check)
+      as (last & Local & Report).
+    unfold NativeUnrTablePathRepeat.diagnostic_clock,NativeUnrTableBuildConstrain.constraint_failure in Report.
+    destruct (serve (actual i) f 0 [Text (String.length msg)]) as [ex|] eqn:Claim.
+    + exfalso. refine (no_thrown_result i init es z Ready Ow Fit Earlier choices own ret K (State Q (S f)) ex _
+        End (serve_kind _ _ _ _ _ Claim) _). exists last. exact Report.
+    + split;[reflexivity|]. refine (read_join _ _ _ _ _ _ _ _ _ _ _ _
+        (through_join _ _ _ _ _ _ Reads Local) _).
+      refine (advance_result_at last i init es z choices own ret K Q (S (S f)) _
+        (finish_quotient n) (skipn 8 K) (State (skipn 8 Q) (S (S f))) _ [] _ End Report _).
+      cbn [ends]. unfold NativeUnrTableRegistrationBound.rejected. rewrite Back. apply Exit.
+Qed.
+
+Definition identity_read i init es z choices own a n val s call K c f gen M clock x ps start :=
   let p := copy_place true c in let q := at_cell f in let d := S clock in
   let L := NativeUnrTableScaleText.factor_memory clock 0 M in
   let ret := comparison_return a p q clock in
@@ -11647,13 +11764,13 @@ Definition identity_read i init es z choices own a call K c f gen M clock x ps s
           (Nat.pred clock) M 0 [] (S d) 0 (List.length (enc_terms rs)) ix v /\
         returned_range i init es z choices own a (Caller call::K) (first_comparison a p q) start
           (Nat.pred clock) M (fold_left subtract_row ps []) 0 x /\
-        identity_return i init es z choices own a call K M clock x ps start)).
+        identity_decision i init es z choices own a n K M clock c val s x ps start)).
 
 Lemma identity_read_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
-  forall choices own a p n d j c l q K M index val ix gen start clock x g H cs,
+  forall choices own a p n d j c l q K M index val s ix gen start clock x g H cs,
   let f := S (S q) in let ps := identity_rows index val ix in
   let L := (f,Cell gen (enc_expression ps 0)) :: M in
   let cmd := identity_after a p n d j c l q f identity_compare in
@@ -11662,13 +11779,17 @@ Lemma identity_read_in_run : forall i init es z,
   lookup c L = Some (Cell 0 (copy_object true [] x)) ->
   a < c -> c < q -> fits_wide x -> delivered_operand i init es c (enc_expression [] x) ->
   fits_index index -> fits_wide val -> fits_index ix ->
+  fetch L (at_cell q) = Some (V_wide val) ->
+  fetch L (at_cell (S c)) = Some (VBool s) ->
+  fetch L (at_cell (S (S c))) = Some (enc_expression [(ix,1%Z)] 0) ->
+  identity_scope (actual i) a n stack L ->
   result_at start i init es z choices own (fun _ => cmd) stack (State L clock) (Normal (RVal VUnit)) ->
   (exists r, runs (initial i init) start r /\ stored_terms (fst (fst r)) f ps) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   exists call, NativeUnrTableBuildValue.compared n a c q call /\
-    identity_read i init es z choices own a call stack c f gen L (S clock) x ps start.
+    identity_read i init es z choices own a n val s call stack c f gen L (S clock) x ps start.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Get LeftCell EarlyA OldC XFit Delivered QSize Wide RSize At (r & Run & Terms).
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Get LeftCell EarlyA OldC XFit Delivered QSize Wide RSize Divisor SignCell Remainder Scope At (r & Run & Terms).
   pose proof At as ([data pt] & post & out & h & Cut & Beg & Rest & Here & View).
   assert (Same : r = (data,pt)).
   { rewrite <- (List.app_nil_r start) in Beg.
@@ -11767,7 +11888,7 @@ Proof.
           clock L 0 [] (S b) 0 (List.length (enc_terms rs)) key amount /\
         returned_range i init es z choices own a (Caller call::stack) (first_comparison a u v) start
           clock L (fold_left subtract_row ((key,amount)::rs) []) 0 x /\
-        identity_return i init es z choices own a call stack L t x ((key,amount)::rs) start)).
+        identity_decision i init es z choices own a n stack L t c val s x ((key,amount)::rs) start)).
   { destruct Later as [Done|Next];[now left|right]. exists call. split;[exact Back|].
     exists take,pre. split;[exact Reads|]. split;[exact Open|]. split;[exact Scan|].
     exists key,amount,rs. exact (conj eq_refl (conj Pay Next)). }
@@ -11818,12 +11939,15 @@ Proof.
       choices own a call stack L clock c f gen x ((key,amount)::rs) start
       EarlyA CF Older BothFits ltac:(discriminate) XFit Delivered LeftCell RightCell Answer)
       as [Done|Return];[now left|right;right].
-    exact (conj Birth (conj Got (conj Step (conj Answer Return)))).
+    refine (conj Birth (conj Got (conj Step (conj Answer _)))).
+    exact (identity_decision_in_run i init es z Ready Ow Fit Earlier _ End
+      choices own a n call stack L t c q val s ix x ((key,amount)::rs) start g H cs Get LeftCell
+      EarlyA OldC Wide Divisor SignCell Remainder Scope Back Return).
 Qed.
 
 (* The divisor is read from its local cell. Its coefficient goes into a
    fresh identity, independently of the already installed remainder. *)
-Definition identity_written i init es z choices own a p n d j c l q K M val index ix origin :=
+Definition identity_written i init es z choices own a p n d j c l q K M val s index ix origin :=
   let f := S (S q) in let J := Automatic f :: K in
   let k := identity_after a p n d j c l q f identity_second in
   let cont := identity_after a p n d j c l q f identity_compare in
@@ -11844,14 +11968,14 @@ Definition identity_written i init es z choices own a p n d j c l q K M val inde
             let U := (f,Cell gen (enc_expression ps 0)) :: M in
             exists x call, lookup c M = Some (Cell 0 (copy_object true [] x)) /\
               NativeUnrTableBuildValue.compared n a c q call /\
-              identity_read i init es z choices own a call J c f gen U (S (S (S (S (S (S f)))))) x ps begin)
+              identity_read i init es z choices own a n val s call J c f gen U (S (S (S (S (S (S f)))))) x ps begin)
             i init es z choices own f M J (S (S (S (S f)))) cont index val ix later)).
 
 Lemma identity_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
-  forall choices own a p n d j c l q K M val index ix origin,
+  forall choices own a p n d j c l q K M val s index ix origin,
   let f := S (S q) in
   let L := (f,Cell 0 (enc_expression [] 0)) :: M in
   let N := (f,Cell 1 (enc_expression [(index,val)] 0)) :: M in
@@ -11860,14 +11984,17 @@ Lemma identity_in_run : forall i init es z,
   lookup j N = Some (Cell 0 (NativeUnrTablePathRemainderText.index_box true (V_index ix))) ->
   fetch L (at_cell q) = Some (V_wide val) -> fits_index index -> fits_wide val -> index <> ix -> fits_index ix ->
   a < c -> c < q ->
+  fetch M (at_cell (S c)) = Some (VBool s) ->
+  fetch M (at_cell (S (S c))) = Some (enc_expression [(ix,1%Z)] 0) ->
+  (forall cl, identity_scope (actual i) a n (Automatic f :: K) ((f,cl)::M)) ->
   (exists g H cs, lookup a M = Some (Cell g (NativeUnrTableRegistrationBound.around H cs))) ->
   (exists x, lookup c M = Some (Cell 0 (copy_object true [] x)) /\ fits_wide x /\
     delivered_operand i init es c (enc_expression [] x)) ->
   reached_from_insert i init es z choices own origin cmd K (State M f) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  identity_written i init es z choices own a p n d j c l q K M val index ix origin.
+  identity_written i init es z choices own a p n d j c l q K M val s index ix origin.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Quot Rem Value Size Wide Diff I2 Age Old (g & H & cs & Builder) (x & Left & XFit & Delivered)
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Quot Rem Value Size Wide Diff I2 Age Old SignCell Remainder Scope (g & H & cs & Builder) (x & Left & XFit & Delivered)
     (start & Reads & Arrived).
   set (F := Automatic f :: K).
   set (k := identity_after a p n d j c l q f identity_second).
@@ -11951,10 +12078,15 @@ Proof.
     as [Done|Both];[now left|].
   destruct Both as (Paid & gen & later & r & Calls & EarlierRun & Kept & Compared & _).
   destruct (identity_read_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
-    choices own a p n d j c l q K M index val ix gen later (S (S (S (S (S f))))) x g H cs
+    choices own a p n d j c l q K M index val s ix gen later (S (S (S (S (S f))))) x g H cs
     ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Builder)
     ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Left)
-    Age Old XFit Delivered Size Wide I2 Compared (ex_intro _ r (conj EarlierRun Kept))) as [Done|(call & Return & Read)];[now left|right].
+    Age Old XFit Delivered Size Wide I2
+    ltac:(unfold L in Value;rewrite NativeCxxLogic.fetch_there in Value by (change (q <> f);unfold f;lia);
+      rewrite NativeCxxLogic.fetch_there by (change (q <> f);unfold f;lia);exact Value)
+    ltac:(rewrite NativeCxxLogic.fetch_there by (change (S c <> f);unfold f;lia);exact SignCell)
+    ltac:(rewrite NativeCxxLogic.fetch_there by (change (S (S c) <> f);unfold f;lia);exact Remainder)
+    (Scope _) Compared (ex_intro _ r (conj EarlierRun Kept))) as [Done|(call & Return & Read)];[now left|right].
   exists pre. split;[exact Flow|]. split;[exact AtCall|]. right. split;[exact Cost|].
   eexists (pre ++ events),_. split;[exact Write|]. split;[exact Before|]. split;[exact Physical|].
   exists last. split;[exact Later|]. split;[exact Next|]. split;[exact Paid|].
@@ -11992,7 +12124,7 @@ Definition divisor_after i init es z own a p n d j code stack s ix w x y ds limi
              (State P (S (S tick))) /\
            exists index, fits_index index /\
              lookup d P = Some (Cell 0 (NativeUnrTablePathRemainderText.index_box true (V_index index))) /\
-             identity_written i init es z picks own a p n d j c l tick (Automatic tick :: F) P val index ix origin) \/
+             identity_written i init es z picks own a p n d j c l tick (Automatic tick :: F) P val s index ix origin) \/
      (exists ptr clock, (forall value, y <> Syntax.Lit w s value) /\ l < clock /\
        reached_from_insert i init es z choices own origin
          (NativeUnrTableBuildDivisor.test_literal a p n d j c l
@@ -12274,12 +12406,31 @@ Proof.
           assert (BuilderP : lookup a P = Some (Cell g (NativeUnrTableRegistrationBound.around H0 cs))).
           { unfold P,NativeUnrTableBuildLiteral.divisor_store.
             now rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. }
+          assert (SignCell : fetch P (at_cell (S c)) = Some (VBool s)).
+          { unfold P,NativeUnrTableBuildLiteral.divisor_store,M0,NativeUnrTableBuildDivisor.literal_store,T,cells,
+              NativeUnrTableBuildRemainderInsert.sign_heap. cbn [memory].
+            unfold l,T in LaterTick. cbn [next] in LaterTick.
+            do 3 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];unfold l,T;cbn [next];lia).
+            rewrite NativeUnrTableBuildBoundsReturn.use_stored_sign. exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+          assert (Remainder : fetch P (at_cell (S (S c))) = Some (enc_expression [(snd second,1%Z)] 0)).
+          { unfold P,NativeUnrTableBuildLiteral.divisor_store,M0,NativeUnrTableBuildDivisor.literal_store,T.
+            cbn [memory]. unfold l,T in LaterTick. cbn [next] in LaterTick.
+            do 2 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];unfold l,T;cbn [next];lia).
+            exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+          assert (Scope : forall fresh, identity_scope (actual i) a n
+              (Automatic (S (S tick)) :: Automatic tick :: J') ((S (S tick),fresh)::P)).
+          { intros fresh cl0 stamp answer. cbv zeta.
+            unfold P,NativeUnrTableBuildLiteral.divisor_store,M0,NativeUnrTableBuildDivisor.literal_store,T,cells,
+              NativeUnrTableBuildRemainderInsert.sign_heap,NativeUnrTablePathConverted.operand_store.
+            cbn [memory]. rewrite Shape. unfold quotient_store. assert (c < l) by (unfold l,T;cbn [next];lia).
+            do 8 rewrite NativeUnrTableTree.update_cons_ne by lia.
+            do 8 apply pass_leave. apply resting. }
           destruct (identity_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
-            tau own a p n d j c l tick (Automatic tick :: J') P val index (snd second) origin
+            tau own a p n d j c l tick (Automatic tick :: J') P val s index (snd second) origin
             ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Q)
             ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Jkey)
             ltac:(rewrite NativeCxxLogic.fetch_there by (change (tick <> S (S tick));lia);
-              exact (NativeCxxLogic.fetch_here _ _ _ [] _)) FirstSize Range Different Size Older Cq
+              exact (NativeCxxLogic.fetch_here _ _ _ [] _)) FirstSize Range Different Size Older Cq SignCell Remainder Scope
             (ex_intro _ g (ex_intro _ H0 (ex_intro _ cs BuilderP))) Div Seen)
             as [Done|Written];[now left|].
           right. exists (NativeUnrTableBuildLiteral.known_code identity_code),unknown_code. split;[reflexivity|]. left.
