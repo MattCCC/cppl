@@ -2,4 +2,6 @@ From CppL Require NativeUnrTableSubtractText.
 Print Assumptions NativeUnrTableSubtractText.begin_subtract
   NativeUnrTableSubtractText.end_subtract
   NativeUnrTableSubtractText.last_charge
-  NativeUnrTableSubtractText.after_turns.
+  NativeUnrTableSubtractText.after_turns
+  NativeUnrTableSubtractText.subtract_load
+  NativeUnrTableSubtractText.subtraction_exit.

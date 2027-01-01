@@ -2,4 +2,5 @@ From CppL Require NativeUnrTablePathBeforeText.
 Print Assumptions NativeUnrTablePathBeforeText.before_start
   NativeUnrTablePathBeforeText.before_use
   NativeUnrTablePathBeforeText.before_error
-  NativeUnrTablePathBeforeText.before_leave.
+  NativeUnrTablePathBeforeText.before_leave
+  NativeUnrTablePathBeforeText.before_reads.

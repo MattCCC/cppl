@@ -22,4 +22,7 @@ Print Assumptions NativeUnrTableConstraintRange.first_dereference
   NativeUnrTableConstraintRange.cleanup_outside_table
   NativeUnrTableConstraintRange.cleanup_step_closed
   NativeUnrTableConstraintRange.cleanup_course
-  NativeUnrTableConstraintRange.no_storage_before_table.
+  NativeUnrTableConstraintRange.no_storage_before_table
+  NativeUnrTableConstraintRange.moved_scan
+  NativeUnrTableConstraintRange.constraint_rows_in_run
+  NativeUnrTableConstraintRange.constraint_finish_rows.

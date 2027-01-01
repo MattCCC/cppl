@@ -185,12 +185,16 @@ Proof.
     M c p g T key val [] code ret rho held mem cmd J Cut Beg Tail Here End View Map Outside).
 Qed.
 
-Definition lower_memory M d w s rows x :=
-  let n := S (S d) in let f := S (S n) in let y := Semantics.min_int w s in
+Definition constraint_memory M d y rows x :=
+  let n := S (S d) in let f := S (S n) in
   building f y (factor_memory n y (held_sub d rows x M)) 0 [] 0.
-Definition lower_stack a p ty d ret K :=
+Definition constraint_stack a d ret K :=
   let n := S (S d) in let f := S (S n) in let q := difference_at d in
-  scale_stack f (constrain_after a q n) (result_stack n (lower_entry a p ty d) (result_stack d ret K)).
+  scale_stack f (constrain_after a q n) (result_stack n ret K).
+
+Definition lower_memory M d w s := constraint_memory M d (Semantics.min_int w s).
+Definition lower_stack a p ty d ret K :=
+  constraint_stack a d (lower_entry a p ty d) (result_stack d ret K).
 Definition lower_start d :=
   let f := S (S (S (S d))) in let q := difference_at d in
   one_begin (terms_member q) (finish_body f q) (finish_ret f q).
@@ -234,22 +238,21 @@ Definition lower_start_for d ps :=
   let f := S (S (S (S d))) in let q := difference_at d in
   scan_begin (terms_member q) (List.length (enc_terms ps)) (finish_body f q) (finish_ret f q).
 
-Lemma lower_scan_rows : forall E M d a p ty w s ps x ret K fields,
+(* Both a bound and a comparison first bind the returned difference,
+   then constrain the same payload. Keep the actual caller stack and margin. *)
+Lemma moved_scan : forall E M d a y ps x code entry ret K,
   let q := difference_at d in
-  let L := lower_memory M d w s ps x in let F := lower_stack a p ty d ret K in
+  let L := constraint_memory M d y ps x in let F := constraint_stack a d ret K in
   let c := S (S (S (S (S (S d))))) in
-  NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
-  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
-  recording E [] (Running (below_entry a p ty (successful ps x)) (Caller ret::K) (State M d))
+  fits_wide y -> recording E [] (Running code entry (State M d))
+    (Running (Invoke 459 (argument_code a q (RVal (V_wide y))) ret) K (State (held_sub d ps x M) (S (S d)))) ->
+  recording E [] (Running code entry (State M d))
     (Running (lower_start_for d ps) F (State L c)) /\
   map_at T_terms (enc_terms ps) 0 (State L c) (terms_member q).
 Proof.
-  intros * Low Get Ty Width.
+  intros * Safe Enter.
   set (n := S (S d)). set (j := S (S n)).
-  set (y := Semantics.min_int w s). set (P := held_sub d ps x M).
-  assert (Safe : fits_wide y).
-  { pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width).
-    unfold y,fits_wide;lia. }
+  set (P := held_sub d ps x M).
   assert (Read : fetch P q = Some (enc_expression ps x)).
   { unfold P,held_sub,fetch,q,difference_at. cbn [root extend at_cell].
     rewrite NativeCxxHeapLogic.lookup_cons_eq. reflexivity. }
@@ -264,10 +267,24 @@ Proof.
     do 3 rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold j,n;lia).
     apply NativeCxxHeapLogic.lookup_cons_eq. }
   split;[|exact Map].
-  refine (seen_passage_join ask_event write_event E [] _ _ [] _
-    (lower_reads E M d a p ty w s ps x ret K fields Low Get Ty Width) _).
-  exact (constrain_scan_rows E P n a q ps x y (lower_entry a p ty d) (result_stack d ret K)
-    0 Read Safe Here Map).
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _ Enter _).
+  exact (constrain_scan_rows E P n a q ps x y ret K 0 Read Safe Here Map).
+Qed.
+
+Lemma lower_scan_rows : forall E M d a p ty w s ps x ret K fields,
+  let q := difference_at d in
+  let L := lower_memory M d w s ps x in let F := lower_stack a p ty d ret K in
+  let c := S (S (S (S (S (S d))))) in
+  NativeCxxLogic.below d M -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  recording E [] (Running (below_entry a p ty (successful ps x)) (Caller ret::K) (State M d))
+    (Running (lower_start_for d ps) F (State L c)) /\
+  map_at T_terms (enc_terms ps) 0 (State L c) (terms_member q).
+Proof.
+  intros * Low Get Ty Width.
+  refine (moved_scan E M d a (Semantics.min_int w s) ps x _ _ (lower_entry a p ty d) (result_stack d ret K)
+    _ (lower_reads E M d a p ty w s ps x ret K fields Low Get Ty Width)).
+  pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width). unfold fits_wide;lia.
 Qed.
 
 Lemma lower_scan : forall E M d a p ty w s ix v x ret K fields,
@@ -349,9 +366,9 @@ Definition lower_item_for d more :=
   let f := S (S (S (S d))) in let q := difference_at d in
   scan_item (terms_member q) 0 (List.length (enc_terms more)) (finish_body f q) (finish_ret f q).
 
-Definition lower_read_from origin i init es z M d a p ty w s ix v more x tau own ret K t R :=
-  let F := lower_stack a p ty d ret K in
-  let L := lower_memory M d w s ((ix,v)::more) x in
+Definition constraint_read_from origin i init es z M d a margin ix v more x tau own ret K t R :=
+  let F := constraint_stack a d ret K in
+  let L := constraint_memory M d margin ((ix,v)::more) x in
   let c := S (S (S (S (S (S d))))) in
   exists pre y suffix site h slot,
     let start := at_host i tau own h (lower_item_for d more) F in
@@ -362,32 +379,38 @@ Definition lower_read_from origin i init es z M d a p ty w s ix v more x tau own
     addresses (fst (fst y)) (terms_member (difference_at d)) = Some slot /\
     table_in (memory (space (fst (fst y)))) slot 0 t /\ keeps_terms M R (fst (fst y)).
 
-Lemma lower_rows_in_run : forall i init es z,
+Definition lower_read_from origin i init es z M d a p ty w s ix v more x tau own ret K :=
+  constraint_read_from origin i init es z M d a (Semantics.min_int w s) ix v more x tau own
+    (lower_entry a p ty d) (result_stack d ret K).
+
+Lemma constraint_rows_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix D pending site post tau own h M d a p ty w s ix v more x ret K t rho held mem cmd J,
-  let ps := ((ix,v)::more) in let code := below_entry a p ty (successful ps x) in
-  let first := at_host i tau own h code (Caller ret :: K) in
+  forall prefix D pending site post tau own h M d a margin ix v more x code entry ret K t rho held mem cmd J,
+  let ps := ((ix,v)::more) in
+  let first := at_host i tau own h code entry in
   let y := ((D,pending),(A.outside false site first,0)) in
   let dest := at_host i rho held mem cmd J in
   es = prefix ++ post -> runs (initial i init) prefix y -> runs y post z ->
-  calling (snd z) = Some dest -> client_at i first (tau,Running code (Caller ret :: K) (State M d)) ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running code entry (State M d)) ->
   outgoing D = Some t -> rows t = enc_terms ps ->
-  (exists fields, fetch M (at_cell a) = Some (VObj C_Builder fields)) ->
-  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  (exists k, code = Begin (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression ps x)) k) ->
+  fits_wide margin -> recording (actual i) [] (Running code entry (State M d))
+    (Running (Invoke 459 (argument_code a (difference_at d) (RVal (V_wide margin))) ret) K
+      (State (held_sub d ps x M) (S (S d)))) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  lower_read_from prefix i init es z M d a p ty w s ix v more x tau own ret K t D.
+  constraint_read_from prefix i init es z M d a margin ix v more x tau own ret K t D.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Moved Rows [fields Get] Ty Width.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Moved Rows Binding Safe Enter.
   pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
-  destruct (lower_scan_rows (actual i) M d a p ty w s ps x ret K fields Low Get Ty Width) as [Text Map].
+  destruct (moved_scan (actual i) M d a margin ps x code entry ret K Safe Enter) as [Text Map].
   destruct (Text (turn (actual i))) as (gap & Steps & Cost).
   replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
     by (generalize (actual i);intros [];reflexivity).
-  set (F := lower_stack a p ty d ret K). set (L := lower_memory M d w s ps x).
+  set (F := constraint_stack a d ret K). set (L := constraint_memory M d margin ps x).
   set (c := S (S (S (S (S (S d)))))).
   set (l := terms_member (difference_at d)).
-  destruct (traced_client i tau own h code (Caller ret :: K) M d gap (lower_start_for d ps) F L c At Steps)
+  destruct (traced_client i tau own h code entry M d gap (lower_start_for d ps) F L c At Steps)
     as (live & Walk & Seen).
   destruct (client_prefix _ _ _ Walk (D,pending) site post z dest Tail End)
     as (now & rest & Parts & More & Remaining).
@@ -401,16 +424,13 @@ Proof.
   { rewrite <- (NativeUnrBufferHost.view_next own h).
     change (next (src own h) = d). rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At).
     reflexivity. }
-  assert (Binding : exists k, code = Begin
-    (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression ps x)) k).
-  { unfold code. eexists. reflexivity. }
   destruct Binding as [k Form].
   assert (Attached : addresses (fst now) l = Some (next (space D)) /\
     table_in (memory (space (fst now))) (next (space D)) 0 t).
   { unfold y,first in Beg,More. unfold first in Walk.
     rewrite Form in Beg,More,Walk.
     refine (returned_rows _ _ _ Ready Ow Fit Earlier Prior prefix D pending site tau own h
-      (Caller ret :: K) _ k gap live (lower_start_for d ps) F T_terms (enc_terms ps) 0 l false t now
+      entry _ k gap live (lower_start_for d ps) F T_terms (enc_terms ps) 0 l false t now
       _ Beg More Walk Cost eq_refl Moved _ _ _).
     - rewrite Len,!length_app. lia.
     - rewrite Base. reflexivity.
@@ -440,16 +460,42 @@ Proof.
     intros f g other v0 Read (slot & tag & tree & Ref & Table & Values).
     assert (Found : lookup f L = Some (Cell g (enc_expression other v0))).
     { pose proof (Low _ _ Read) as Early.
-      unfold L,lower_memory,building,factor_memory,held_sub.
+      unfold L,constraint_memory,building,factor_memory,held_sub.
       rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact Read. }
     assert (Length : List.length prefix + List.length gap <= List.length es)
       by (rewrite Len,!length_app;lia).
     destruct (expression_frame i init (List.length es) Ready Ow Fit Earlier Prior
-      prefix (D,pending) site gap pt tau own h code (Caller ret :: K) M d live (lower_start_for d ps) F L c
+      prefix (D,pending) site gap pt tau own h code entry M d live (lower_start_for d ps) F L c
       Beg More Length eq_refl At Seen Steps Walk f _ _ _ _ slot tag tree Read Found Ref Table)
       as [Location StoredAt].
     exists slot,tag,tree. split;[unfold addresses;now rewrite Headers|].
     split;[now rewrite Blocks|exact Values].
+Qed.
+
+Lemma lower_rows_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix D pending site post tau own h M d a p ty w s ix v more x ret K t rho held mem cmd J,
+  let ps := ((ix,v)::more) in let code := below_entry a p ty (successful ps x) in
+  let first := at_host i tau own h code (Caller ret :: K) in
+  let y := ((D,pending),(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix y -> runs y post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running code (Caller ret :: K) (State M d)) ->
+  outgoing D = Some t -> rows t = enc_terms ps ->
+  (exists fields, fetch M (at_cell a) = Some (VObj C_Builder fields)) ->
+  fetch M ty = Some (type_value w s) -> NativeKernelLinear.machine_width w ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  lower_read_from prefix i init es z M d a p ty w s ix v more x tau own ret K t D.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Moved Rows [fields Get] Ty Width.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  refine (constraint_rows_in_run i init es z Ready Ow Fit Earlier Prior prefix D pending site post tau own h
+    M d a (Semantics.min_int w s) ix v more x code (Caller ret :: K) (lower_entry a p ty d)
+    (result_stack d ret K) t rho held mem cmd J Cut Beg Tail End At Moved Rows _ _
+    (lower_reads (actual i) M d a p ty w s ps x ret K fields Low Get Ty Width)).
+  - unfold code. eexists. reflexivity.
+  - pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width). unfold fits_wide;lia.
 Qed.
 
 Lemma lower_in_run : forall i init es z,
@@ -746,24 +792,23 @@ Definition finish_response origin i init es z a q n y M ps x tau own ret K input
     client_at i target (tau,ends k F (State data (fst plan)) (snd plan)) /\
     (forall answer, snd plan = Normal answer -> keeps_terms input R (fst (fst w))).
 
-Lemma lower_finish_rows : forall i init es z,
+Lemma constraint_finish_rows : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall origin L d tau own a p ty w s ret K t R ix v more x rho held mem cmd J,
+  forall origin L d tau own a y ret K t R ix v more x rho held mem cmd J,
   let ps := (ix,v)::more in
   let dest := at_host i rho held mem cmd J in
   calling (snd z) = Some dest -> NativeCxxLogic.below d L ->
-  NativeKernelLinear.machine_width w -> rows t = enc_terms ps -> rows_fit ps -> fits_wide x ->
-  lower_read_from origin i init es z L d a p ty w s ix v more x tau own ret K t R ->
+  fits_wide y -> rows t = enc_terms ps -> rows_fit ps -> fits_wide x ->
+  constraint_read_from origin i init es z L d a y ix v more x tau own ret K t R ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  finish_response origin i init es z a (difference_at d) (S (S d)) (Semantics.min_int w s)
-    (held_sub d ps x L) ps x tau own (lower_entry a p ty d) (result_stack d ret K) L R.
+  finish_response origin i init es z a (difference_at d) (S (S d)) y
+    (held_sub d ps x L) ps x tau own ret K L R.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Low Width Rows Valid X
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Safe Rows Valid X
     (pre & [data state] & suffix & site & h & slot & Flow & Cut & Beg & Tail & Here & At & Addr & Stored & Preserved).
   cbn [snd] in Here. subst state.
   set (q := difference_at d). set (n := S (S d)). set (j := S (S n)).
-  set (y := Semantics.min_int w s).
   set (M := factor_memory n y (held_sub d ps x L)).
   assert (Bound : NativeCxxLogic.below j M).
   { unfold M,factor_memory,held_sub. apply NativeCxxLogic.below_cons;[|unfold j;lia].
@@ -778,10 +823,8 @@ Proof.
     split;[|split;[now right|reflexivity]]. change (root (terms_member q)) with d.
     cbn [memory]. unfold M,factor_memory,held_sub.
     rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). apply NativeCxxHeapLogic.lookup_cons_eq. }
-  assert (Safe : fits_wide y).
-  { pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width). unfold fits_wide,y;lia. }
   destruct (finish_rows_in_run i init es z Ready Ow Fit Earlier Prior tau own
-    (result_stack n (lower_entry a p ty d) (result_stack d ret K)) M j q y (constrain_after a q n)
+    (result_stack n ret K) M j q y (constrain_after a q n)
     0 ps x slot 0 t rho held mem cmd J End Bound Get Map Rows Valid X Safe
     more [] ix v 0 0 [] (S (S j)) pre data site suffix h eq_refl eq_refl Cut Beg Tail At Addr Stored)
     as [Done|(prefix & w0 & rest & out & saved & Scan & Eq & Before & After & Place & Done & Keep)].
@@ -793,6 +836,26 @@ Proof.
     refine (Keep answer OK f g other value _ (Preserved _ _ _ _ Read Held)).
     pose proof (Low _ _ Read) as Early.
     unfold M,factor_memory,held_sub. rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). exact Read.
+Qed.
+
+Lemma lower_finish_rows : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall origin L d tau own a p ty w s ret K t R ix v more x rho held mem cmd J,
+  let ps := (ix,v)::more in
+  let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> NativeCxxLogic.below d L ->
+  NativeKernelLinear.machine_width w -> rows t = enc_terms ps -> rows_fit ps -> fits_wide x ->
+  lower_read_from origin i init es z L d a p ty w s ix v more x tau own ret K t R ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  finish_response origin i init es z a (difference_at d) (S (S d)) (Semantics.min_int w s)
+    (held_sub d ps x L) ps x tau own (lower_entry a p ty d) (result_stack d ret K) L R.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Low Width Rows Valid X Read.
+  refine (constraint_finish_rows i init es z Ready Ow Fit Earlier Prior origin L d tau own a
+    (Semantics.min_int w s) (lower_entry a p ty d) (result_stack d ret K)
+    t R ix v more x rho held mem cmd J End Low _ Rows Valid X Read).
+  pose proof (NativeKernelLinearConstraints.bounds_wide _ s Width). unfold fits_wide;lia.
 Qed.
 
 Lemma lower_finish : forall i init es z,

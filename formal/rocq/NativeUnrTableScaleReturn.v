@@ -136,18 +136,20 @@ Qed.
 Definition exit_events n :=
   [Action Control;Action Access;Action Control;EndCell (S n);EndCell n;Action Control;Action Control].
 
-Definition give_events n tail :=
-  Action Control :: Action Access :: Action Control :: EndCell (S n) :: EndCell n :: tail.
+Definition give_head a tail :=
+  Action Control :: Action Access :: Action Control :: EndCell a :: tail.
 
-Lemma local_give_trace : forall E L n item K k g rs x d c tail final,
-  let N := working (S n) ((n,item)::L) g rs x in let F := Automatic (S n) :: Automatic n :: K in
-  let p := at_cell (S n) in let v := enc_expression rs x in
-  k (RVal v) = Leave (Leave c) ->
+Definition give_events n tail := give_head (S n) (EndCell n :: tail).
+
+Lemma expression_give_trace : forall E L a K k g rs x d c tail final,
+  let N := working a L g rs x in let F := Automatic a :: K in
+  let p := at_cell a in let v := enc_expression rs x in
+  k (RVal v) = Leave c ->
   @client_trace_in ClientOnly E (Running c K (State L d)) tail final ->
   @client_trace_in ClientOnly E (Running (Invoke 129 [RMove p] k) F (State N d))
-    (give_events n tail) final.
+    (give_head a tail) final.
 Proof.
-  intros * Give Tail. unfold give_events.
+  intros * Give Tail. unfold give_head.
   assert (Mark : NativeUnrMarks.mark_at kernel_marks 129 = None) by (vm_compute;reflexivity).
   assert (Call : NativeUnrRun.kernel_enter 129 [RMove p] =
     Load p (fun x => Return (RVal x))).
@@ -167,16 +169,29 @@ Proof.
       { split;[reflexivity|intros;exact (conj I eq_refl)]. }
       { intros;reflexivity. }
       rewrite Give.
-      refine (More _ _ _ (Running (Leave c) (Automatic n :: K)
-        (State ((n,item)::L) d)) _ _ _ _ _).
+      refine (More _ _ _ (Running c K (State L d)) _ _ _ _ _).
       { split;[reflexivity|intros;exact (conj I eq_refl)]. }
       { intros. cbn [step NativeUnrMachine.perform release memory next N working F].
         now rewrite Nat.eqb_refl. }
-      refine (More _ _ _ (Running c K (State L d)) _ _ _ _ _).
-      { split;[reflexivity|intros;exact (conj I eq_refl)]. }
-      { intros. cbn [step NativeUnrMachine.perform release memory next].
-        now rewrite Nat.eqb_refl. }
       exact Tail.
+Qed.
+
+Lemma local_give_trace : forall E L n item K k g rs x d c tail final,
+  let N := working (S n) ((n,item)::L) g rs x in let F := Automatic (S n) :: Automatic n :: K in
+  let p := at_cell (S n) in let v := enc_expression rs x in
+  k (RVal v) = Leave (Leave c) ->
+  @client_trace_in ClientOnly E (Running c K (State L d)) tail final ->
+  @client_trace_in ClientOnly E (Running (Invoke 129 [RMove p] k) F (State N d))
+    (give_events n tail) final.
+Proof.
+  intros * Give Tail.
+  refine (expression_give_trace E ((n,item)::L) (S n) (Automatic n :: K) k g rs x d (Leave c)
+    (EndCell n :: tail) final Give _).
+  refine (More _ _ _ (Running c K (State L d)) _ _ _ _ _).
+  - split;[reflexivity|intros;exact (conj I eq_refl)].
+  - intros. cbn [step NativeUnrMachine.perform release memory next].
+    now rewrite Nat.eqb_refl.
+  - exact Tail.
 Qed.
 
 Lemma scale_give_trace : forall E L n ret K k g rs x d,
@@ -295,6 +310,38 @@ Proof.
   constructor;[exact I|constructor;[exact I|constructor]].
 Qed.
 
+Lemma expression_rows_given : forall i tau own h K L a cont k r site last z q g tree stamp rs amount d tail,
+  let N := working a L stamp rs amount in let F := Automatic a :: K in
+  let p := at_cell a in let v := enc_expression rs amount in
+  let c := Invoke 129 [RMove p] k in let first := at_host i tau own h c F in
+  k (RVal v) = Leave cont ->
+  client_at i first (tau,Running c F (State N d)) ->
+  walk NativeUnrBufferEndpoint.point event non_table_step first (give_head a tail) last ->
+  runs (r,(A.outside false site first,0)) (give_head a tail) z ->
+  addresses (fst r) (terms a) = Some q -> table_in (memory (space (fst r))) q g tree ->
+  exists u after, outgoing (fst u) = Some tree /\ snd (snd u) = None /\
+    runs (u,(A.outside false site after,0)) tail z.
+Proof.
+  intros * Give At Walk Run Addr Header.
+  destruct (expression_give_steps i tau own h F p k N d rs amount At (NativeCxxLogic.fetch_here _ _ _ [] _))
+    as (First & Second & Third).
+  unfold v in Give. rewrite Give in Third.
+  destruct (unarmed_head _ _ _ First _ _ _ _ Run) as (x & Call & Next).
+  destruct (unarmed_head _ _ _ Second _ _ _ _ Next) as (y & Read & Tail).
+  destruct (unarmed_head _ _ _ Third _ _ _ _ Tail) as (t & Back & More).
+  set (leave := Leave cont).
+  assert (Steps : walk NativeUnrBufferEndpoint.point event non_table_step first
+    [Action Control;Action Access;Action Control] (at_host i tau own h leave F)).
+  { econstructor;[exact First|]. econstructor;[exact Second|]. econstructor;[exact Third|constructor]. }
+  pose proof (drop_walk _ _ _ _ _ Steps (EndCell a :: tail) last Walk) as Ends.
+  inversion Ends as [|? j after fs ? Last Rest];subst j fs.
+  destruct (unarmed_head _ _ _ Last _ _ _ _ More) as (u & End & Post).
+  destruct (given_header r site (actual i) tau own h K
+    p k v cont x y t u after q g tree
+    Call Read Back End Addr Header) as [Out Done].
+  exists u,after. exact (conj Out (conj Done Post)).
+Qed.
+
 Lemma local_rows_given : forall i tau own h K L n item cont k r site last z q g tree stamp rs amount d tail,
   let N := working (S n) ((n,item)::L) stamp rs amount in let F := Automatic (S n) :: Automatic n :: K in
   let p := at_cell (S n) in let v := enc_expression rs amount in
@@ -307,22 +354,9 @@ Lemma local_rows_given : forall i tau own h K L n item cont k r site last z q g 
   outgoing (fst (fst z)) = Some tree /\ (tail = [] -> snd (snd (fst z)) = None).
 Proof.
   intros * Give Clean At Walk Run Addr Header.
-  destruct (expression_give_steps i tau own h F p k N d rs amount At (NativeCxxLogic.fetch_here _ _ _ [] _))
-    as (First & Second & Third).
-  unfold v in Give. rewrite Give in Third.
-  destruct (unarmed_head _ _ _ First _ _ _ _ Run) as (x & Call & Next).
-  destruct (unarmed_head _ _ _ Second _ _ _ _ Next) as (y & Read & Tail).
-  destruct (unarmed_head _ _ _ Third _ _ _ _ Tail) as (t & Back & More).
-  set (leave := Leave (Leave cont)).
-  assert (Steps : walk NativeUnrBufferEndpoint.point event non_table_step first
-    [Action Control;Action Access;Action Control] (at_host i tau own h leave F)).
-  { econstructor;[exact First|]. econstructor;[exact Second|]. econstructor;[exact Third|constructor]. }
-  pose proof (drop_walk _ _ _ _ _ Steps (EndCell (S n) :: EndCell n :: tail) last Walk) as Ends.
-  inversion Ends as [|? j after fs ? Last Rest];subst j fs.
-  destruct (unarmed_head _ _ _ Last _ _ _ _ More) as (u & End & Post).
-  destruct (given_header r site (actual i) tau own h (Automatic n :: K)
-    p k v (Leave cont) x y t u after q g tree
-    Call Read Back End Addr Header) as [Out Done].
+  destruct (expression_rows_given i tau own h (Automatic n :: K) ((n,item)::L) (S n)
+    (Leave cont) k r site last z q g tree stamp rs amount d (EndCell n :: tail) Give At Walk Run Addr Header)
+    as (u & after & Out & Done & Post).
   split;[now rewrite (retire_local _ _ _ _ _ Done Post Clean)|].
   intros ->. inversion Post as [|? j [b w] fs ? Step Nil];subst j fs. inversion Nil; subst.
   unfold stepP in Step.

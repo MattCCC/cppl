@@ -33,6 +33,7 @@ From CppL Require NativeKernelOrderedTableRemovePure NativeUnrTableRegistrationR
 From CppL Require Import NativeUnrTableRegistrationInput NativeUnrTableRegistrationBound NativeUnrTableBuildConstrain
   NativeUnrTableBuildPrefixExit NativeUnrTableBuildEmpty.
 From CppL Require NativeCxxFrames NativeUnrTablePathConvertScope.
+From CppL Require Import NativeUnrTableSubtractReference.
 Import BodySteps.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -88,6 +89,36 @@ Definition before_end r :=
 Definition before_last a d m :=
   Invoke 459 (argument_code a (difference_at d) (RVal (V_wide m))) before_end.
 
+Lemma before_reads : forall E M n a p q m d rs z ret K g H cs,
+  let N := factor_memory n m M in let L := held_sub d rs z N in
+  a < n -> n < d -> fits_wide m -> lookup a M = Some (Cell g (around H cs)) ->
+  recording E [] (Running (before_after a p q n (successful rs z)) (result_stack n ret K) (State N d))
+    (Running (before_last a d m) (linear_stack d n ret K) (State L (S (S d)))).
+Proof.
+  intros * Early Past Fit Get.
+  assert (Stored : lookup a L = Some (Cell g (around H cs)))
+    by (unfold L,held_sub,N,factor_memory; rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia;exact Get).
+  expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply (seen_pass_order ask_event write_event). intro digit. cbv beta.
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _
+    (NativeUnrTablePathConvertScope.arguments_observed ask_event write_event E _ _
+       _ [RLoc (difference_at d);RVal (V_wide m)] digit _ _ _ _) _).
+  - constructor.
+    + intro k. expose_source.
+      do 2 (eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+      eapply (seen_pass_part ask_event write_event); [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|apply (seen_resting ask_event write_event)].
+    + constructor; [|constructor]. intro k. expose_source.
+      eapply (seen_pass_load ask_event write_event).
+      { cbn [born memory next tick]. rewrite NativeCxxLogic.fetch_there by (change (n <> d);lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+      { reflexivity. } { reflexivity. }
+      expose_source.
+      rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind m) Fit)).
+      apply (seen_resting ask_event write_event).
+  - expose_source. eapply (seen_pass_peek ask_event write_event); [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Stored)|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
 Lemma before_use : forall E M n a p q m d rs z ret K g H cs,
   let N := factor_memory n m M in let L := held_sub d rs z N in
   a < n -> n < d -> fits_wide m -> lookup a M = Some (Cell g (around H cs)) ->
@@ -95,27 +126,7 @@ Lemma before_use : forall E M n a p q m d rs z ret K g H cs,
     (Running (before_last a d m) (linear_stack d n ret K) (State L (S (S d)))).
 Proof.
   intros * Early Past Fit Get.
-  assert (Stored : lookup a L = Some (Cell g (around H cs)))
-    by (unfold L,held_sub,N,factor_memory; rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia;exact Get).
-  expose_source. apply pass_begin. expose_source.
-  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-  apply pass_order. intro digit. cbv beta.
-  refine (passage_join E [] _ _ [] _
-    (NativeUnrTablePathConvertScope.arguments_in_order E _ _
-       _ [RLoc (difference_at d);RVal (V_wide m)] digit _ _ _ _) _).
-  - constructor.
-    + intro k. expose_source.
-      do 2 (eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
-      eapply pass_part; [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|apply resting].
-    + constructor; [|constructor]. intro k. expose_source.
-      eapply pass_load.
-      { cbn [born memory next tick]. rewrite NativeCxxLogic.fetch_there by (change (n <> d);lia).
-        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-      { reflexivity. } { reflexivity. }
-      expose_source.
-      rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind m) Fit)).
-      apply resting.
-  - expose_source. eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Stored)|reflexivity|apply resting].
+  exact (recording_cost _ _ _ _ (before_reads E M n a p q m d rs z ret K g H cs Early Past Fit Get)).
 Qed.
 
 Lemma before_error : forall E M n a p q m d msg ret K,

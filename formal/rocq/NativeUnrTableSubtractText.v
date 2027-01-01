@@ -74,6 +74,25 @@ Definition copy_refusal E n rs k :=
   if owns_storage (enc_expression rs k) then serve E n 0 (copy_needs (enc_expression rs k)) else None.
 Definition copy_questions (n : nat) rs k :=
   if owns_storage (enc_expression rs k) then [(n,0,copy_needs (enc_expression rs k))] else [].
+Lemma subtract_load : forall E M n p q lhs rhs x y ret K,
+  let entry := Invoke 462 [RLoc p;RLoc q] ret in let v := enc_expression lhs x in
+  fetch M p = Some v -> fetch M q = Some (enc_expression rhs y) ->
+  exists k take,
+    passage E [] (Running entry K (State M n)) (Running (Load p k) (Caller ret :: K) (State M n)) /\
+    k v = (if owns_storage v then Acquire (copy_needs v) (Begin v take)
+           else Begin v take) /\
+    forall c, take (at_cell c) = terms_range c p q (range_ret c p q).
+Proof.
+  intros * Left Right. unfold entry. do 2 eexists. split.
+  - nested_call.
+    expose_source. eapply pass_peek; [exact Left|reflexivity|].
+    expose_source. eapply pass_peek; [exact Right|reflexivity|].
+    expose_source. apply resting.
+  - split;[|intro c].
+    + unfold v. unfold copy at 1. rewrite expression_copies. destruct (owns_storage (enc_expression lhs x)); reflexivity.
+    + reflexivity.
+Qed.
+
 Lemma begin_subtract : forall E M n p q lhs rhs x y ret K,
   let c := copied_clock n lhs x in let entry := Invoke 462 [RLoc p;RLoc q] ret in
   fetch M p = Some (enc_expression lhs x) -> fetch M q = Some (enc_expression rhs y) ->
@@ -84,15 +103,15 @@ Lemma begin_subtract : forall E M n p q lhs rhs x y ret K,
                        (State (working c M 0 lhs x) (S c))
      end).
 Proof.
-  intros * Left Right. unfold entry. nested_call.
-  expose_source. eapply pass_peek; [exact Left|reflexivity|].
-  expose_source. eapply pass_peek; [exact Right|reflexivity|].
-  expose_source. eapply pass_load; [exact Left|reflexivity|reflexivity|].
+  intros * Left Right.
+  destruct (subtract_load E M n p q lhs rhs x y ret K Left Right) as (k & take & Start & Loaded & Ready).
+  refine (passage_join E [] _ _ _ _ Start _).
+  eapply pass_load; [exact Left|reflexivity|reflexivity|]. rewrite Loaded.
   unfold c,copied_clock,copy_refusal,copy_questions.
-  unfold copy at 1. rewrite expression_copies. destruct (owns_storage (enc_expression lhs x)).
+  destruct (owns_storage (enc_expression lhs x)).
   - apply pass_acquire. cbn [next]. destruct (serve E n 0 _); [apply resting|].
-    expose_source. apply pass_begin. apply resting.
-  - expose_source. apply pass_begin. apply resting.
+    expose_source. apply pass_begin. rewrite Ready. apply resting.
+  - expose_source. apply pass_begin. rewrite Ready. apply resting.
 Qed.
 
 Definition constant_field p := NativeCxxValue.member p F_constant.
@@ -116,30 +135,39 @@ Local Ltac unwind_call :=
 
 (* Destruction of the local occurs both at a normal return and while
    unwinding. The return by name uses the captured move entry. *)
-Lemma end_subtract : forall E M n a p q g rs x y ret K,
+Lemma subtraction_exit : forall E M n a p q g rs x y ret K,
   let N := working a M g rs x in
   NativeCxxLogic.below n N ->
   fetch N (constant_field q) = Some (V_wide y) -> fits_wide y ->
-  passage E (final_cost n x y) (Running (range_ret a p q CNext)
-    (Automatic a :: Caller ret :: K) (State N n))
+  let start := Running (range_ret a p q CNext) (Automatic a :: Caller ret :: K) (State N n) in
+  if fits x y then exists k,
+    passage E [] start (Running (Invoke 129 [RMove (at_cell a)] k)
+      (Automatic a :: Caller ret :: K) (State (working a M g rs (x-y)) (S (S (S n))))) /\
+    k (RVal (enc_expression rs (x-y))) = Leave (Return (successful rs (x-y)))
+  else passage E (final_cost n x y) start
     (ends ret K (State M (final_clock E n x y)) (final_result E n rs x y)).
 Proof.
-  intros * Low Right Fit.
+  intros * Low Right Fit start. unfold start.
   pose proof (NativeCxxLogic.fetch_here a g (enc_expression rs x) [] M) as Root.
   assert (Read : fetch N (constant_field (at_cell a)) = Some (V_wide x)).
   { exact (NativeCxxLogic.fetch_member _ _ F_constant _ _ Root eq_refl). }
   assert (Put : assign false N (constant_field (at_cell a)) (V_wide (converted x y)) =
      Some (working a M g rs (converted x y))).
   { apply NativeCxxLogic.assign_here. reflexivity. }
-  expose_source. apply pass_order. intro digit. cbv beta. binary_arguments.
-  expose_source. eapply pass_load; [exact Right|reflexivity|reflexivity|].
-  expose_source.
-  rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit)).
-  lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 427%positive end.
   pose proof (wide_reference E N (S n) (constant_field (at_cell a)) (enc_expression rs x) x (RVal (V_wide y)) y _
     (NativeCxxLogic.below_later _ _ _ Low (Nat.le_succ_diag_r _)) Root eq_refl Read eq_refl Fit Put) as Sub.
-  eapply (passage_join _ [] _ _ _ _ (Sub _ _)).
-  cbn [ends]. unfold final_cost,final_clock,final_result. destruct (fits x y) eqn:Ok.
+  destruct (fits x y) eqn:Ok.
+  1: eexists; split.
+  3: unfold final_cost,final_clock,final_result; rewrite Ok.
+  all: lazymatch goal with
+    | |- _ = _ => idtac
+    | _ =>
+      expose_source; apply pass_order; intro digit; cbv beta; binary_arguments;
+      expose_source; eapply pass_load; [exact Right|reflexivity|reflexivity|];
+      expose_source; rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind y) Fit));
+      lazymatch goal with |- passage _ _ (Running (Invoke ?id _ _) _ _) _ => change id with 427%positive end;
+      eapply (passage_join _ [] _ _ _ _ (Sub _ _)); cbn [ends]
+    end.
   - rewrite (NativeCxxInteger.convert_in_kind _ _ Ok).
     assert (Move : NativeUnrMarks.given_here kernel_marks division_scope "result" = true)
       by (vm_compute; reflexivity).
@@ -149,10 +177,8 @@ Proof.
     lazymatch goal with |- passage _ _ (Running ?cmd _ _) _ =>
       lazymatch cmd with context [NativeUnrMarks.given_here _ ?sc _] => change sc with division_scope end
     end.
-    rewrite Move, Give. expose_source. apply pass_invoke; [vm_compute; reflexivity|].
-    rewrite (NativeUnrRun.kernel_tabled _ _ _ (NativeUnrMarks.table_entry_found _ _ _ _ Give)).
-    expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
-    expose_source. step_control. expose_source. apply pass_leave. expose_source. step_control. apply resting.
+    rewrite Move, Give. expose_source. apply resting.
+  - reflexivity.
   - expose_source. apply pass_acquire. cbn [next].
     unfold NativeUnrTablePathRepeat.diagnostic_clock.
     change "an arithmetic constant overflows the core's integers" with constant_message.
@@ -161,6 +187,28 @@ Proof.
     + expose_source. eapply (passage_join _ [] _ _ _ _
         (NativeUnrTablePathRepeat.report_reply E constant_message _ _ _ _)).
       expose_source. apply pass_leave. expose_source. step_control. apply resting.
+Qed.
+
+Lemma end_subtract : forall E M n a p q g rs x y ret K,
+  let N := working a M g rs x in
+  NativeCxxLogic.below n N ->
+  fetch N (constant_field q) = Some (V_wide y) -> fits_wide y ->
+  passage E (final_cost n x y) (Running (range_ret a p q CNext)
+    (Automatic a :: Caller ret :: K) (State N n))
+    (ends ret K (State M (final_clock E n x y)) (final_result E n rs x y)).
+Proof.
+  intros * Low Right Fit.
+  pose proof (subtraction_exit E M n a p q g rs x y ret K Low Right Fit) as Exit.
+  destruct (fits x y) eqn:Ok in Exit; [|exact Exit].
+  destruct Exit as (k & Give & Back).
+  unfold final_cost,final_clock,final_result. rewrite Ok.
+  refine (passage_join E [] _ _ [] _ Give _).
+  assert (Mark : NativeUnrMarks.table_entry kernel_marks NativeUnrMarks.Gives [true] = Some 129%positive)
+    by (vm_compute; reflexivity).
+  apply pass_invoke; [vm_compute; reflexivity|].
+  rewrite (NativeUnrRun.kernel_tabled _ _ _ (NativeUnrMarks.table_entry_found _ _ _ _ Mark)).
+  expose_source. eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+  expose_source. step_control. rewrite Back. apply pass_leave. step_control. apply resting.
 Qed.
 
 Definition last_result E n rs x y (r : ending control) : ending rv :=
