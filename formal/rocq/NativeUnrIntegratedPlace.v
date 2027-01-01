@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrPublicationHistory NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
 From CppL Require NativeUnrIntegratedPublication NativeKernelCallPoints NativeUnrNestedHistory NativeUnrRepeatedPublication.
 From CppL Require NativeUnrIntegratedLimits NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint
-  NativeUnrLent NativeUnrCallerHistory NativeKernelTokens NativeCxxTokens.
+  NativeUnrLent NativeUnrCallerHistory NativeKernelTokens NativeCxxTokens NativeUnrRevisionHistory.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -165,6 +165,8 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
         NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
       forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
         (forall t, ends_on (resume kernel_beyond (memory s) p f o) t ->
+          NativeUnrRevisionHistory.kept_frame s t /\
+          (exists v, ends_on o v /\ next t = next v) /\
           NativeUnrIntegratedPublication.next_definition s [RLoc p;arg]
             (resume kernel_beyond (memory s) p f o) t prior /\
           NativeUnrIntegratedPublication.continues s t) /\
@@ -197,7 +199,14 @@ Proof.
   pose proof (NativeUnrIntegratedPublication.entered_call prior j _ _ _ _ S Read Run End) as Obs.
   destruct (observed_gap _ _ _ _ _ _ _ _ _ _ _ _ _ F Name Arg Ap A Obs) as [Refused [Same Hist]].
   split.
-  { intros t At. split; [apply NativeUnrIntegratedPublication.carried|].
+  { intros t At. split.
+    { apply (NativeUnrRevisionHistory.passed_frame _ _ arg);
+        destruct (resume kernel_beyond (memory s) p f o); try contradiction At;
+        cbn [ends_on] in At; subst t;
+        first [exact (proj1 Refused)|exact (proj1 (proj2 (proj2 Refused)))]. }
+    split.
+    { destruct (resumed_store _ _ _ _ _ At) as (v & h & Last & Clock & _). exists v. now split. }
+    split; [apply NativeUnrIntegratedPublication.carried|].
     apply NativeUnrIntegratedPublication.continue_call.
     destruct Hist as (u & Last & Keep).
     assert (u = t) by (destruct (resume kernel_beyond (memory s) p f o); try contradiction;

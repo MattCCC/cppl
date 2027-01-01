@@ -8,7 +8,7 @@ From CppL Require Import NativeExecution NativeTypeAdmission NativeCxxSyntax Nat
   NativeKernelCallPoints NativeKernelLent NativeKernelLentPlaces NativeKernelLentCalls
   NativeKernelLentDefine NativeKernelLentCallers NativeUnrTarget NativeUnrMachine NativeUnrRun
   NativeUnrLentMachine NativeUnrContextPlace NativeSourceOctets NativeUnrHost NativeUnrScope NativeUnrHistory.
-From CppL Require NativeCxxCallPoints NativeKernelTokens NativeUnrCompose NativeKernelAdmittedContexts NativeUnrClosed.
+From CppL Require NativeKernelDefine NativeCxxCallPoints NativeKernelTokens NativeUnrCompose NativeKernelAdmittedContexts NativeUnrClosed.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -177,20 +177,63 @@ Definition history_after i t :=
   | _ => reached t /\ next (store_at i) <= next t
   end.
 
+(* The address stack, including the contents of every hidden cell,
+   survives both return and unwind. A later bound may be needed for
+   imported objects when the caller reset its clock. *)
+Definition kept_frame s t :=
+  next s <= next t /\ NativeCxxTokens.frame (memory t) = NativeCxxTokens.frame (memory s) /\
+  forall n, next t <= n -> heap_under n (memory s) -> heap_under n (memory t).
+
+Lemma passed_frame : forall s t arg,
+  NativeKernelDefine.passed (memory s) arg (memory t) -> next s <= next t -> kept_frame s t.
+Proof.
+  intros s t arg Pass Time. split; [exact Time|].
+  destruct arg; cbn [NativeKernelDefine.passed] in Pass; try (rewrite Pass; now split).
+  split; [exact (frame_assign _ _ _ _ _ Pass)|].
+  intros n _ B. eapply heap_assign; [exact Pass|exact B|apply under_free; reflexivity].
+Qed.
+
+Lemma resume_frame : forall s t, reached s -> kept_frame s t -> reached t /\ next s <= next t.
+Proof.
+  intros s t R (Time & Cells & B).
+  pose proof (reached_stores (next s)) as Stores.
+  pose proof (conj R (le_n (next s))) as Start.
+  apply (NativeCxxCallPoints.kept_on _ Stores s t Start). split; [|exact (conj Time Cells)].
+  exact (B _ (le_n _) (heap_mono _ _ _ Time (NativeCxxCallPoints.kept_under _ Stores s Start))).
+Qed.
+
 Lemma resume_unchanged : forall s t, reached s -> memory t = memory s -> next s <= next t ->
   reached t /\ next s <= next t.
 Proof.
-  intros s [M n] R Eq Le. cbn [memory] in Eq. subst M.
-  exact (conj (reached_later_counter _ _ R Le) Le).
+  intros * R Same Le. exact (resume_frame _ _ R (passed_frame _ _ (RVal VUnit) Same Le)).
+Qed.
+
+Local Lemma gap_frame : forall x t,
+  open_handed_over x (memory t) -> next (open_store x) <= next t -> kept_frame (open_store x) t.
+Proof.
+  intros * Pass Time. apply (passed_frame _ _ (open_definition_argument x)); [|exact Time].
+  unfold open_handed_over in Pass. now destruct (open_definition_argument x).
 Qed.
 
 Lemma resume_gap : forall x t, reached (open_store x) ->
   open_handed_over x (memory t) -> next (open_store x) <= next t ->
   reached t /\ next (open_store x) <= next t.
 Proof.
-  intros x t R Pass Le. unfold open_handed_over in Pass.
-  destruct (open_definition_argument x) as [v|p|p]; try exact (resume_unchanged _ _ R Pass Le).
-  exact (resume_unchanged _ t (reached_assign _ false p VMoved _ R ltac:(discriminate) Pass) eq_refl Le).
+  intros * R Pass Le. exact (resume_frame _ _ R (gap_frame _ _ Pass Le)).
+Qed.
+
+Lemma nondefining_frame : forall i es o t, post i es o -> ends_on o t ->
+  match i with Define _ => True | _ => kept_frame (store_at i) t end.
+Proof.
+  intros i es o t [_ Post] End.
+  destruct i as [c im|x|c im|x]; [|exact I| |];
+    destruct o; try contradiction End; cbn [ends_on] in End; subst t.
+  - exact (passed_frame _ _ (RVal VUnit) (proj1 (proj2 (proj1 Post))) (proj1 (proj2 (proj2 (proj1 Post))))).
+  - exact (passed_frame _ _ (RVal VUnit) (proj1 (proj1 (proj1 Post))) (proj1 (proj2 (proj1 (proj1 Post))))).
+  - destruct Post as [Refused (_ & [Time _] & _)]. exact (passed_frame _ _ (RVal VUnit) (proj2 Refused) Time).
+  - destruct Post as [Refused (_ & [Time _] & _)]. exact (passed_frame _ _ (RVal VUnit) (proj1 Refused) Time).
+  - exact (gap_frame _ _ (proj1 (proj2 (proj1 Post))) (proj2 Post)).
+  - exact (gap_frame _ _ (proj1 (proj2 (proj2 (proj1 Post)))) (proj2 Post)).
 Qed.
 
 Theorem observed_history : forall H, native_entry_contract H -> native_transition_simulation H ->
@@ -202,28 +245,19 @@ Proof.
   assert (Pub : symbol i = entry_point \/ symbol i = define_point) by (destruct i; cbn; auto).
   destruct (proj2 (proj1 (m7_from_local_rules H Entries Steps) _ Pub) s Start)
     as (j & Read & _ & _ & _ & Done). rewrite Args in Read. injection Read as <-.
-  destruct (Done _ _ Walk) as [_ Post]. rewrite Exit in Post. destruct Post as [_ [_ Post]].
-  destruct i as [c im|x|c im|x].
-  - destruct o; try contradiction End; cbn [ends_on] in End; subst.
-    + exact (resume_unchanged _ _ R (proj1 (proj2 (proj1 Post))) (proj1 (proj2 (proj2 (proj1 Post))))).
-    + exact (resume_unchanged _ _ R (proj1 (proj1 (proj1 Post))) (proj1 (proj2 (proj1 (proj1 Post))))).
-  - destruct (proj2 (Entries _ Pub) _ Start) as (j & Read & _ & _ & Prior).
-    rewrite Args in Read. injection Read as <-.
-    destruct (finish_definition H Entries Steps x s es u o Start Args
-      (from_ancestry H Entries Steps _ _ Prior) Walk Exit) as [Ready (turns & d & Eval)].
-    set (y := NativeUnrCompose.with_choice x turns d) in *.
-    assert (Run : lent_define kernel_beyond y None d = Some o).
-    { change (lent kernel_beyond (kernel_at (host y) d) define_point
-        [RLoc (context_place y);definition_argument y] d (store_before y) = Some o).
-      rewrite (plain_define_is y _ _ _ Ready). exact Eval. }
-    exact (defined_history kernel_beyond y None F_definitions d _ _ R Ready ltac:(discriminate) Run End).
-  - destruct o; try contradiction End; cbn [ends_on] in End; subst;
-      destruct Post as [Refused (_ & [Time _] & _)].
-    + exact (resume_unchanged _ _ R (proj2 Refused) Time).
-    + exact (resume_unchanged _ _ R (proj1 Refused) Time).
-  - destruct o; try contradiction End; cbn [ends_on] in End; subst; destruct Post as [Refused Time].
-    + exact (resume_gap x _ R (proj1 (proj2 Refused)) Time).
-    + exact (resume_gap x _ R (proj1 (proj2 (proj2 Refused))) Time).
+  destruct (Done _ _ Walk) as [_ Post]. rewrite Exit in Post.
+  pose proof (nondefining_frame _ _ _ _ (proj2 Post) End) as Preserved.
+  destruct i as [c im|x|c im|x]; try exact (resume_frame _ _ R Preserved).
+  destruct (proj2 (Entries _ Pub) _ Start) as (j & Read & _ & _ & Prior).
+  rewrite Args in Read. injection Read as <-.
+  destruct (finish_definition H Entries Steps x s es u o Start Args
+    (from_ancestry H Entries Steps _ _ Prior) Walk Exit) as [Ready (turns & d & Eval)].
+  set (y := NativeUnrCompose.with_choice x turns d) in *.
+  assert (Run : lent_define kernel_beyond y None d = Some o).
+  { change (lent kernel_beyond (kernel_at (host y) d) define_point
+      [RLoc (context_place y);definition_argument y] d (store_before y) = Some o).
+    rewrite (plain_define_is y _ _ _ Ready). exact Eval. }
+  exact (defined_history kernel_beyond y None F_definitions d _ _ R Ready ltac:(discriminate) Run End).
 Qed.
 
 Corollary source_history : forall i s es u o t,

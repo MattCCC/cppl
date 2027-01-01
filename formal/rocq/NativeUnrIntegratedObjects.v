@@ -11,11 +11,11 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
   NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
   NativeUnrIntegratedPublication.
-From CppL Require NativeUnrIntegratedLimits.
+From CppL Require NativeUnrIntegratedLimits NativeUnrRevisionHistory.
 From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
 From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrReturnCopies NativeUnrPublishedHeap
-  NativeUnrInputBoxes NativeUnrTableLogic NativeUnrDefinitionParameter NativeUnrBufferMachine.
+  NativeUnrInputBoxes NativeUnrTableLogic NativeUnrDefinitionParameter NativeUnrBufferMachine NativeUnrTableNames.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -112,8 +112,11 @@ Definition return_at_exit prior i b es o t w :=
   exists result fs E picks own h, o = P.observed t result /\
     es = fs ++ [P.last_action result] /\
     NativeUnrTarget.path (integrated prior) b fs (Within point (P.leaving E picks own h result)) /\
-    t = NativeUnrBufferMachine.client h /\
-    (continues (store_at i) t /\ next_definition (store_at i) (arguments i) o t prior) /\
+    t = NativeUnrBufferMachine.client h /\ NativeUnrTableNames.numbered h /\
+    (forall a cell, In (a,cell) (memory t) -> own a = false) /\
+    NativeUnrInputBoxes.inputs i h /\ P.transfers prior i t result h /\
+    (NativeUnrRevisionHistory.kept_frame (store_at i) t /\ continues (store_at i) t /\
+      next_definition (store_at i) (arguments i) o t prior) /\
     (symbol i = entry_point -> programs t) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
@@ -173,14 +176,19 @@ Proof.
     as (_ & t & w & At & Value & Made & _).
   exists t,w. split; [exact At|]. split; [exact Value|]. split; [exact Made|].
   destruct (P.caller_exit prior _ _ _ _ _ S Path Exit)
-    as (k & Arg & Ok & last & result & Last & fs & F & tau & own & h & Events & Prefix & Names & Store & Low & _).
+    as (k & Arg & Ok & last & result & Last & fs & F & tau & own & h & Events & Prefix & Names & Store & Low &
+        Client & Inputs & _).
   change (Some (answered i pi) = Some k) in Arg. injection Arg as <-.
   assert (StoreEq : last = t) by (rewrite Last in At; destruct result; now injection At).
-  rewrite StoreEq in Store, Low, Last. subst o.
+  rewrite StoreEq in Store, Low, Last, Client. subst o.
   destruct (P.retained_context _ _ _ _ _ Ok Names Low) as (ds & rev & Get & Ops).
   rewrite Get in Value. injection Value as <-.
   exists result,fs,F,tau,own,h. split; [reflexivity|]. split; [exact Events|].
-  split; [exact Prefix|]. split; [exact Store|]. split.
+  split; [exact Prefix|]. split; [exact Store|]. split; [exact Names|].
+  split; [exact Client|]. split; [exact Inputs|]. split.
+  { exact (P.transfer_exit prior _ _ (answered i pi) _ _ t result fs F tau own h
+      S eq_refl Path Exit Events Prefix Names Store Low). }
+  split.
   { eapply (exit_history prior (answered i pi));
       [rewrite symbol_answered; exact S|reflexivity|exact Path|exact Exit|destruct result; reflexivity]. }
   split.

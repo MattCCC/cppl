@@ -86,10 +86,8 @@ Proof.
       pose proof (kernel_deeper _ _ _ _ depth (Nat.max depth D) _ (Nat.le_max_l _ _) Exit) as Deep.
       rewrite (Run _ (Nat.le_max_r _ _)) in Deep. injection Deep as <-. now injection Done as <-.
     + assert (Keep : forall L n, passed (memory s) arg L -> next s <= n -> reached s -> reached (State L n)).
-      { intros L n Move Le R. destruct arg as [w|q|q]; cbn [passed] in Move;
-          try exact (proj1 (resume_unchanged s (State L n) R Move Le)).
-        exact (proj1 (resume_unchanged _ (State L n)
-          (reached_assign s false q VMoved L R ltac:(discriminate) Move) eq_refl Le)). }
+      { intros L n Move Le R.
+        exact (proj1 (resume_frame s (State L n) R (passed_frame s (State L n) arg Move Le))). }
       destruct inner as [t res|t e| |]; try contradiction Post;
         destruct Post as (Answer & Le & Pass);
         destruct (proj2 (After _ Pass)) as (L & Moved & Read & Put).

@@ -14,6 +14,7 @@ Print Assumptions NativeUnrFreshHost.launch_paths
   NativeUnrFreshHost.issued_fresh
   NativeUnrFreshHost.renamed_clock
   NativeUnrFreshHost.prepared_cell
+  NativeUnrFreshHost.resumed_store
   NativeUnrFreshHost.resumed_frame
   NativeUnrFreshHost.fresh_in_cell
   NativeUnrFreshHost.remembers

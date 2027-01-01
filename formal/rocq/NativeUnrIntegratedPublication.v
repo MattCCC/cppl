@@ -228,6 +228,52 @@ From CppL Require NativeUnrPublishedHeap NativeUnrTableLogic NativeUnrBufferEndp
   NativeUnrAnswering NativeUnrBufferMachine NativeUnrStaleAcceptance.
 Module ExitHeap := NativeUnrPublishedHeap.
 
+(* The old caller need only keep the higher of its input reservation
+   and the returned clock. Even a hidden cell is already covered. *)
+Local Lemma all_cells : forall n M N seen,
+  NativeCxxTokens.shadows seen N = NativeCxxTokens.shadows seen M ->
+  (forall a c, ~ In a seen -> lookup a N = Some c -> value_under n (contents c)) ->
+  values_under n (NativeKernelStackOwners.cell_values M) ->
+  values_under n (NativeKernelStackOwners.cell_values N).
+Proof.
+  intros n M. induction M as [|[a c] M IH]; intros [|[b d] N] seen Eq Read All;
+    cbn [NativeCxxTokens.shadows] in Eq; try discriminate; [constructor|].
+  injection Eq as E H Tail. subst b.
+  constructor.
+  - destruct (existsb (Nat.eqb a) seen) eqn:Seen.
+    + injection H as ->. exact (Forall_inv All).
+    + apply (Read a d); [intro Here; apply NativeCxxTokens.seen_iff in Here; congruence|].
+      cbn [lookup]. now rewrite Nat.eqb_refl.
+  - refine (IH N (a :: seen) Tail _ (Forall_inv_tail All)).
+    intros b cell Not Found. apply (Read b); [intro Here; apply Not; now right|].
+    cbn [lookup]. destruct (Nat.eqb_spec b a) as [->|_]; [exfalso; apply Not; now left|exact Found].
+Qed.
+
+Theorem exit_clock : forall s t supplied, kept_frame s t ->
+  next (bring_in t (incoming s supplied)) = Nat.max (next t) (next (bring_in s supplied)).
+Proof.
+  intros s t supplied (Time & Cells & Keep). apply Nat.le_antisymm.
+  - apply least_clock. split; [apply Nat.le_max_l|].
+    set (k := Nat.max (next t) (next (bring_in s supplied))).
+    assert (Input : values_under k (incoming s supplied))
+      by exact (proj2 (proj1 (least_clock s supplied k) (Nat.le_max_r _ _))).
+    unfold incoming, values_under in Input |- *. apply Forall_app. split; [|exact Input].
+    apply (all_cells _ _ _ _ Cells); [|exact (proj1 (proj1 (Forall_app _ _ _) Input))].
+    intros a c _ Read. refine (Keep k (Nat.le_max_l _ _) _ _ _ Read).
+    intros b d At. apply (proj1 (Forall_forall _ _) Input). apply in_or_app. left.
+    exact (NativeKernelStackOwners.present_owner _ _ _ At).
+  - destruct (proj1 (least_clock t (incoming s supplied) _) (le_n _)) as [L Bound].
+    apply Nat.max_lub; [exact L|]. apply least_clock. split; [exact (Nat.le_trans _ _ _ Time L)|].
+    unfold incoming, values_under in Bound. now apply Forall_app in Bound as [_ Bound].
+Qed.
+
+Lemma imported_frame : forall s prior t, NativeCxxTokens.later (bring_in s prior) t -> kept_frame s t.
+Proof.
+  intros s prior t (Bound & Time & Cells). split.
+  - exact (Nat.le_trans _ _ _ (proj1 (includes_tokens s prior)) Time).
+  - split; [exact Cells|]. intros n Le _. exact (heap_mono _ _ _ Le Bound).
+Qed.
+
 (* Save one clock even if the caller retires the entire heap. Include
    incoming temporaries and the returned object before either is destroyed. *)
 Definition saved_inputs s args (o : outcome state rv) prior :=
@@ -237,48 +283,86 @@ Definition saved_inputs s args (o : outcome state rv) prior :=
 Definition next_definition s args o t prior :=
   let saved := saved_inputs s args o prior in
   let n := next (bring_in t saved) in
-  forall extra x b es u z,
+  let stock := incoming t saved in
+  values_under n stock /\
+  (forall k past, NativeUnrFreshHost.history k past -> In (watermark k) prior ->
+    values_under n past) /\
+  forall extra x b es u,
     let additions := watermark n :: extra in let H := integrated additions in
     start H source_octets define_point b -> observe_arguments H b = Some (Define x) ->
-    NativeUnrTarget.path H b es u -> observe_exit H u = Some (Returned z success) ->
+    NativeUnrTarget.path H b es u ->
+    (forall r z, observe_exit H u = Some r -> ends_on r z ->
+      NativeCxxTokens.later (bring_in (store_before x) additions) z /\
+      extends_well (imported x additions) (Some r) /\
+      n <= next z /\ next (bring_in z (incoming (store_before x) (extra ++ stock))) = next z /\
+      (forall past, NativeUnrFreshHost.history n past ->
+        NativeUnrFreshHost.history (next z) (exit_context x z ++ incoming (store_before x) extra ++ past))) /\
+    forall z, observe_exit H u = Some (Returned z success) ->
+    NativeUnrDefinitionParameter.delivered (host x) (NativeUnrBufferHost.bare (store_before (imported x additions)))
+      (context_place x) (context_before x) (definition_argument x) (given_definition x) /\
+    extends_well (imported x additions) (Some (Returned z success)) /\
     exists fs E picks own h d token,
       es = fs ++ [NativeUnrTarget.Action Control] /\
       NativeUnrTarget.path H b fs (NativeUnrAnswering.Within NativeUnrBufferEndpoint.point
         (ExitHeap.leaving E picks own h (NativeUnrTableLogic.Normal success))) /\
-      z = NativeUnrBufferMachine.client h /\
+      NativeUnrTableNames.numbered h /\ z = NativeUnrBufferMachine.client h /\
+      below (next z) (memory z) /\
       denoted x d /\ n <= token < next z /\
-      earlier_than (store_before x) (extra ++ incoming t saved) token /\
+      earlier_than (store_before x) (extra ++ stock) token /\
       ExitHeap.context_operations z h (context_place x) (context_definitions x ++ [d]) (Some token) /\
+      (forall past, NativeUnrFreshHost.history n past ->
+        earlier_than (store_before x) (extra ++ past) token) /\
       forall p r valid, o = Returned t (accepted_result (acceptance_object p r valid)) ->
         NativeUnrStaleAcceptance.refuses_match token r.
 
 Theorem carried : forall s args o t prior, next_definition s args o t prior.
 Proof.
   intros s args o t prior. unfold next_definition. cbv zeta.
-  intros extra x b es u z Begin Arg Run End.
-  set (saved := saved_inputs s args o prior) in *.
-  set (n := next (bring_in t saved)) in *.
+  set (saved := saved_inputs s args o prior).
+  set (n := next (bring_in t saved)).
+  set (stock := incoming t saved).
+  assert (Current : values_under n stock) by exact (proj2 (proj1 (least_clock t saved n) (le_n n))).
+  split; [exact Current|]. split.
+  { intros k past Earlier Has.
+    assert (At : In (watermark k) stock).
+    { unfold stock, saved, saved_inputs, incoming. do 4 (apply in_or_app; right). exact Has. }
+    pose proof (proj2 (exact_limit _ _) (proj1 (Forall_forall _ _) Current _ At)) as L.
+    apply (values_mono k n); [destruct k; exact L|exact (history_bound _ _ Earlier)]. }
+  intros extra x b es u Begin Arg Run.
   set (additions := watermark n :: extra) in *.
-  set (H := integrated additions) in *.
+  set (H := integrated additions) in *. split.
+  { intros r z End At.
+    destruct (project_exit additions _ _ _ _ _ _ Begin Arg Run End)
+      as (a & gs & y & S & A & Path & Exit).
+    destruct (live_exit additions _ _ _ _ _ _ S A Path Exit At) as [Body Result].
+    split; [exact Body|]. split; [exact Result|].
+    destruct (remembers (store_before x) n _ extra _ Current (proj1 (proj2 Body))) as [Time All].
+    split; [exact Time|]. split.
+    - rewrite (exit_clock _ _ _ (imported_frame _ _ _ Body)). now apply Nat.max_l.
+    - intros past Earlier. exact (NativeUnrFreshHost.After n past extra x a gs y r z Earlier S A Path Exit At). }
+  intros z End.
   destruct (ExitHeap.caller_exit additions _ _ _ _ _ Begin Run End)
     as (i & Read & _ & y & [r|ex] & Last & fs & E & picks & own & h &
-      Events & Prefix & Names & Store & Low & _); [|discriminate Last].
+      Events & Prefix & Names & Store & Low & _ & Delivery & _); [|discriminate Last].
   injection Last as <- <-. change (observe_arguments H b = Some i) in Read.
   rewrite Arg in Read. injection Read as <-.
   pose proof (ExitHeap.transfer_exit additions _ _ _ _ _ _ (NativeUnrTableLogic.Normal success)
     _ _ _ _ _ Begin Arg Run End Events Prefix Names Store Low) as Both.
-  destruct (proj2 Both x eq_refl eq_refl) as (_ & (d & token & D & [Lo Hi] & _ & Ops) & _).
-  assert (B : values_under n (incoming t saved)) by
-    exact (proj2 (proj1 (least_clock t saved n) (le_n n))).
-  destruct (remembers (store_before x) n _ extra token B Lo) as [Min Bound].
+  destruct (proj2 Both x eq_refl eq_refl) as (Extended & (d & token & D & [Lo Hi] & _ & Ops) & _).
+  destruct (remembers (store_before x) n _ extra token Current Lo) as [Min Bound].
   pose proof (reserved _ _ _ Bound) as Old.
+  split; [exact (Delivery (NativeUnrBufferHost.bare (store_before (imported x additions)))
+    eq_refl (NativeUnrTableNames.numbered_none _ _ _ _ _))|].
+  split; [exact Extended|].
   exists fs,E,picks,own,h,d,token. split; [exact Events|]. split; [exact Prefix|].
-  split; [exact Store|]. split; [exact D|]. split; [exact (conj Min Hi)|].
-  split; [exact Old|]. split; [exact Ops|].
+  split; [exact Names|]. split; [exact Store|]. split; [exact Low|].
+  split; [exact D|]. split; [exact (conj Min Hi)|]. split; [exact Old|]. split; [exact Ops|]. split.
+  { intros past Earlier.
+    exact (reserved _ _ _ (proj2 (remembers _ _ _ extra _ (history_bound _ _ Earlier) Lo))). }
   intros p r valid Result.
   refine (proj2 Old (VExp (RClass C_Acceptance) (RClass C_Rejection) true
     (acceptance_object p r valid)) _ [PSome] p r valid eq_refl).
-  unfold saved, saved_inputs, incoming. rewrite Result. do 4 (apply in_or_app; right).
+  unfold stock, saved, saved_inputs, incoming. rewrite Result. do 4 (apply in_or_app; right).
   now left.
 Qed.
 
@@ -396,11 +480,18 @@ Theorem exit_history : forall prior i s es u o t,
   let H := integrated prior in
   start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
   NativeUnrTarget.path H s es u -> observe_exit H u = Some o -> ends_on o t ->
-  continues (store_at i) t /\ next_definition (store_at i) (arguments i) o t prior.
+  kept_frame (store_at i) t /\ continues (store_at i) t /\
+  next_definition (store_at i) (arguments i) o t prior.
 Proof.
   intros prior i s es u o t H Begin Arg Path Exit End.
   destruct (project_exit prior _ _ _ _ _ _ Begin Arg Path Exit)
     as (a & gs & b & S & Read & Run & Done).
+  split.
+  { destruct (ExitHeap.caller_exit prior _ _ _ _ _ Begin Path Exit) as (j & A & Ok & _).
+    change (observe_arguments H s = Some j) in A. rewrite Arg in A. injection A as <-.
+    pose proof (nondefining_frame _ _ _ _ Ok End) as Simple.
+    destruct i as [|x| |]; try exact Simple.
+    exact (imported_frame _ _ _ (proj1 (live_exit prior x _ _ _ _ _ S Read Run Done End))). }
   split; [|apply carried]. apply continue_call. intros initial Trace.
   eapply Hist.Calls; [|exact (entered_call prior i _ _ _ _ S Read Run Done)|exact End].
   destruct i; try exact Trace. exact (reserve_inputs _ _ prior Trace).

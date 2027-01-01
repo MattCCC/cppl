@@ -9,8 +9,11 @@ Print Assumptions NativeKernelLentCallers.lent_revision_bound
   NativeUnrRevisionHistory.lent_level
   NativeUnrRevisionHistory.defined_history
   NativeUnrRevisionHistory.define_run_history
+  NativeUnrRevisionHistory.passed_frame
+  NativeUnrRevisionHistory.resume_frame
   NativeUnrRevisionHistory.resume_unchanged
   NativeUnrRevisionHistory.resume_gap
+  NativeUnrRevisionHistory.nondefining_frame
   NativeUnrRevisionHistory.observed_history
   NativeUnrRevisionHistory.source_history
   NativeUnrRevisionHistory.middle_history.

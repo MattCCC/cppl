@@ -278,6 +278,17 @@ Qed.
 
 (* The resumed store includes both the temporary field rename and the
    write back. Neither operation exposes shadowed objects. *)
+Lemma resumed_store : forall M p f o t,
+  ends_on (resume kernel_beyond M p f o) t ->
+  exists v h, ends_on o v /\ next t = next v /\ expose_field M p h (memory v) = Some (memory t).
+Proof.
+  intros M p f [v r|v e| |] t At; try contradiction At;
+    unfold resume, finish_at in At; cbn zeta in At;
+    destruct (expose_field _ _ _ _) as [B|] eqn:Write; try contradiction At;
+    cbn [ends_on] in At; subst t; exists v; eexists;
+    repeat first [split | reflexivity | exact Write].
+Qed.
+
 Lemma resumed_frame : forall x g f N s es u o t,
   lendable x g f ->
   assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N ->
@@ -288,23 +299,15 @@ Lemma resumed_frame : forall x g f N s es u o t,
   later (bring_in (store_before x) prior) t /\ exists v, ends_on o v /\ next t = next v.
 Proof.
   intros x g f N s es u o t H Put Begin Read Run End At.
-  assert (After : forall v h B, ends_on o v ->
-    expose_field (memory (store_before x)) (reached_by x g) h (memory v) = Some B ->
-    later (bring_in (store_before x) prior) (State B (next v))).
-  { intros v h B Result Write.
-    pose proof (proj1 (live_exit _ _ _ _ _ _ Begin Read Run End Result)) as Body.
-    change (later (store_before (imported (in_cell x g f N) prior)) v) in Body.
-    rewrite (prepared_cell _ _ _ _ H Put) in Body.
-    refine (later_trans _ v _ _ (NativeUnrInPlaceCalls.field_later _ _ _ _ _ (proj1 Body) Write)).
-    destruct Body as (Bound & Time & Frame).
-    split; [exact Bound|]. split; [exact Time|].
-    exact (eq_trans Frame (frame_assign _ _ _ _ _ Put)). }
-  destruct o as [v r|v e| |]; try contradiction At;
-    unfold resume, finish_at in At; cbn zeta in At;
-    destruct (expose_field _ _ _ _) as [B|] eqn:Write; try contradiction At;
-    cbn [ends_on] in At; subst t; split;
-    [exact (After _ _ _ eq_refl Write)|exists v; now split
-    |exact (After _ _ _ eq_refl Write)|exists v; now split].
+  destruct (resumed_store _ _ _ _ _ At) as (v & h & Result & Clock & Write).
+  split; [|exists v; now split].
+  pose proof (proj1 (live_exit _ _ _ _ _ _ Begin Read Run End Result)) as Body.
+  change (later (store_before (imported (in_cell x g f N) prior)) v) in Body.
+  rewrite (prepared_cell _ _ _ _ H Put) in Body.
+  destruct t as [B n]. cbn [memory next] in Clock, Write. subst n.
+  refine (later_trans _ v _ _ (NativeUnrInPlaceCalls.field_later _ _ _ _ _ (proj1 Body) Write)).
+  destruct Body as (Bound & Time & Frame).
+  exact (conj Bound (conj Time (eq_trans Frame (frame_assign _ _ _ _ _ Put)))).
 Qed.
 
 (* Execute a versioned start with the original caller clock. All
