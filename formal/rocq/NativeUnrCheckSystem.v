@@ -654,6 +654,8 @@ Definition probe_frame_for (caller : nat -> (control -> command) -> list NativeU
     a < tick /\ caller a ret K M /\
     NativeKernelLinear.builder_at N a ds limits G fuel_bound St /\
     NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St /\
+    builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 /\
+    fetch ((a,cl)::M) (field a F_values_) = Some (map_value NativeUnrTableStored.T_values []) /\
     constraint_resume (actual i) a resume frames N ret (Automatic a::K) ((a,cl)::M) env places /\
     keep a M env places /\
     forall g, let value := RVal (VIter (stamped g p) 0) in
@@ -686,7 +688,7 @@ Proof.
     Walk & Seen & Probe & Valid & Key & cl & term & ty & level & f & ds & limits & G &
     Cont & Model & Value & TypeRead & Away & Back & Context)|
     (events & picks & out & L & tick & frames & resume & Walk & Seen & ds & limits & G & cl &
-     Built & Base & _ & _ & env & places & (Equal & Back & Forward) & Remaining)] Present Caller.
+     Built & Base & Links & EmptyCache & env & places & (Equal & Back & Forward) & Remaining)] Present Caller.
   - eexists events,picks,out,_,frames,L,(S key).
     split;[exact Walk|]. split;[reflexivity|]. split;[exact Seen|].
     split.
@@ -724,8 +726,8 @@ Proof.
          do 4 (split;[reflexivity|]).
          destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Built) as (fields & Obj).
          pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ Seen)) as Early.
-         exact (conj Early (conj Caller (conj Built (conj Base (conj (conj Equal (conj Back Forward))
-           (conj Remaining Query)))))). }
+         exact (conj Early (conj Caller (conj Built (conj Base (conj Links (conj EmptyCache
+           (conj (conj Equal (conj Back Forward)) (conj Remaining Query)))))))). }
     intros [_ Gone]. apply (still_present _ _ _ _ _ _ _ _ (S n) (Back (S (S n)) AllocationFailure)
       (or_intror Present)).
     split;[exact (Nat.lt_succ_diag_r _)|]. intro Held. apply Gone. do 4 right. exact Held.

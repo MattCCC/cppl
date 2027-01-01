@@ -83,6 +83,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.no_read_before_end
   NativeUnrCheckDelivery.end_before_load
   NativeUnrCheckDelivery.continue_probe
+  NativeUnrCheckDelivery.frame_of_probe_at
   NativeUnrCheckDelivery.frame_of_probe
   NativeUnrCheckDelivery.completed_before_request
   NativeUnrCheckDelivery.charged_interval
@@ -164,6 +165,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.open_on_return
   NativeUnrCheckDelivery.continue_scan
   NativeUnrCheckDelivery.probe_before_load
+  NativeUnrCheckDelivery.following_query
+  NativeUnrCheckDelivery.cache_after_queries
   NativeUnrCheckDelivery.read_after_first
   NativeUnrCheckDelivery.activity_before
   NativeUnrCheckDelivery.cleanup_before_system
