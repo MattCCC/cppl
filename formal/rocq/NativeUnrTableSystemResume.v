@@ -651,7 +651,7 @@ Definition pending_builder i init es z held mem :=
 (* The witness for a pending read and its return address belong to the
    very same entry. In particular a constraint prefix does not create
    a fresh Builder or change the surrounding handler. *)
-Definition reading_for i init es z a own ret K N size (next : Prop)
+Definition reading_for_with (pending : Prop) i init es z a own ret K N size (next : Prop)
     (steps : list Certificate.constraint -> Prop) :=
   (exists cl ty since, root ty <> a /\
     miss_at i init es z a own ret (Automatic a::K) ((a,cl)::N) size ty
@@ -666,9 +666,11 @@ Definition reading_for i init es z a own ret K N size (next : Prop)
     snd entry = (A.outside arm site call,0) /\ runs entry suffix z /\
     client_at i call (picks,Running cmd F (State L n)) /\
     (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) /\
-    (pending_expression i init es z /\ older_dispatch i init es a \/
+    (pending /\ older_dispatch i init es a \/
      resumed_constraint i init es z a /\ after_constraint_from i init es z a own ret K N Linear.empty
        steps).
+
+Definition reading_for i init es z := reading_for_with (pending_expression i init es z) i init es z.
 
 Definition reading_at i init es z a own ret K N size next :=
   reading_for i init es z a own ret K N size next

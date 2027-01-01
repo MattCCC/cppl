@@ -307,6 +307,14 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.carried_slot
   NativeUnrTableBuilderReturns.right_box
   NativeUnrTableBuilderReturns.delivered_slot
+  NativeUnrTableBuilderReturns.detached_origin
+  NativeUnrTableBuilderReturns.prior_delivery_in_run
+  NativeUnrTableBuilderReturns.prior_begin_clears
+  NativeUnrTableBuilderReturns.pending_delivery_in_run
+  NativeUnrTableBuilderReturns.detached_between
+  NativeUnrTableBuilderReturns.empty_begin_box
+  NativeUnrTableBuilderReturns.empty_slot
+  NativeUnrTableBuilderReturns.empty_right_slot
   NativeUnrTableBuilderReturns.advance_right
   NativeUnrTableBuilderReturns.continue_second
   NativeUnrTableBuilderReturns.wrap_refused_on_stack
