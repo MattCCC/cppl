@@ -11,6 +11,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
   NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
   NativeUnrIntegratedPublication.
+From CppL Require NativeUnrIntegratedLimits.
 From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
 From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrReturnCopies NativeUnrPublishedHeap
@@ -126,7 +127,8 @@ Definition covers prior f E s r args v :=
       let j := answered i pi in
       start G source_octets f b /\ observe_arguments G b = Some j /\
       refuses (environment j) = refuses (allocator E) /\ turn (environment j) = turn E /\
-      represented j /\ completes G j b /\ first_check prior j b /\ recorded_checks prior j b /\
+      represented j /\ completes G j b /\ NativeUnrIntegratedLimits.capacity prior f i sigma pi /\
+      first_check prior j b /\ recorded_checks prior j b /\
       (forall P rho K own h, sorted_inputs prior i sigma pi P rho K own h) /\
       forall es u, NativeUnrTarget.path G b es u ->
         finished prior f i sigma pi es u /\
@@ -157,6 +159,8 @@ Proof.
   change (Some (answered i pi) = Some j) in A. injection A as <-.
   split; [exact S|]. split; [reflexivity|]. split; [exact Same|]. split; [exact Turn|].
   split; [exact Rep|]. split; [exact C|]. split.
+  { exact (NativeUnrIntegratedLimits.stack prior _ _ _ _ S). }
+  split.
   { apply (origin prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
   split.
   { apply (record prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }

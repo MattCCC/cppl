@@ -10,7 +10,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrContextPlace NativeUnrInPlace NativeUnrInPlaceHost NativeUnrGapHost
   NativeUnrPublicationHistory NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
 From CppL Require NativeUnrIntegratedPublication NativeKernelCallPoints NativeUnrLocation NativeUnrRepeatedPublication.
-From CppL Require NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint NativeUnrLent NativeUnrCallerHistory.
+From CppL Require NativeUnrIntegratedLimits NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint
+  NativeUnrLent NativeUnrCallerHistory.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -45,6 +46,7 @@ Definition whole_place_result prior x g f :=
     let s := Calling B.point i sigma pi in
     let y := imported (caller x pi) prior in
     start H source_octets define_point s /\ completes H (answered i pi) s /\
+    NativeUnrIntegratedLimits.capacity prior define_point i sigma pi /\
     (forall es u, NativeUnrTarget.path H s es u ->
       NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
     forall es z o, NativeUnrTarget.path H s es z -> observe_exit H z = Some o ->
@@ -81,6 +83,7 @@ Proof.
   destruct (ready_call prior _ sigma Owed Fit Made) as (pi & Begin & Done).
   exists pi. cbv zeta.
   split; [exact Begin|]. split; [exact Done|].
+  split; [exact (NativeUnrIntegratedLimits.stack prior _ _ _ _ Begin)|].
   split; [intros es u Path; exact (proj2 (NativeUnrIntegratedExecution.execute prior) _ _ _ _ _ _ Begin Path)|].
   intros es z o Path Exit.
   destruct (project_exit prior _ _ (Define (in_cell (caller x pi) g f N)) _ _ _ Begin eq_refl Path Exit)
@@ -140,6 +143,7 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
       let i := DefineGap (gap_cell E low dep s p f ds r arg d N) in
       let b := Calling B.point i sigma pi in
       start H source_octets define_point b /\ completes H (answered i pi) b /\
+      NativeUnrIntegratedLimits.capacity prior define_point i sigma pi /\
       (forall es u, NativeUnrTarget.path H b es u ->
         NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
       forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
@@ -164,6 +168,7 @@ Proof.
   exists pi. cbv zeta.
   set (j := DefineGap (gap_cell (NativeUnrPlatforms.replying E pi) low dep s p f ds r arg d N)).
   split; [exact Begin|]. split; [exact Done|].
+  split; [exact (NativeUnrIntegratedLimits.stack prior _ _ _ _ Begin)|].
   split; [intros es u Path; exact (proj2 (NativeUnrIntegratedExecution.execute prior) _ _ _ _ _ _ Begin Path)|].
   intros es z o Path Exit.
   destruct (project_exit prior _ _ j _ _ _ Begin eq_refl Path Exit)
