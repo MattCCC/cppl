@@ -252,12 +252,16 @@ Definition named_slot (e : expr) : option (string * option sym) :=
 
 Definition namedb e := match named_slot e with Some _ => true | None => false end.
 
+(* The const-reference and forwarding instantiations of Reader::accumulate. *)
+Definition accumulate_id (moving : bool) := if moving then 513%positive else 299%positive.
+Definition is_accumulate j := Pos.eqb j (accumulate_id false) || Pos.eqb j (accumulate_id true).
+
 Definition directb i e :=
   match destination e with
   | None => true
   | Some a =>
       namedb a || match a with
-        | EArrow (EId x []) f => String.eqb x "entry" && String.eqb f "second" && Pos.eqb i 299
+        | EArrow (EId x []) f => String.eqb x "entry" && String.eqb f "second" && is_accumulate i
         | _ => false
         end
   end.
@@ -301,7 +305,7 @@ Qed.
 Theorem destination_name : forall i f e a,
   kernel_function i = Some f -> In e (function_expressions f) -> destination e = Some a ->
   (exists x slot, named_slot a = Some (x,slot)) \/
-  (i = 299%positive /\ a = EArrow (EId "entry" []) "second").
+  (is_accumulate i = true /\ a = EArrow (EId "entry" []) "second").
 Proof.
   intros * Found Here Dest.
   pose proof (proj1 (kernel_site _ _ _ Found Here)) as Form.
@@ -309,8 +313,8 @@ Proof.
   - left. unfold namedb in Form. destruct (named_slot a) as [[x slot]|]; [now exists x,slot|discriminate].
   - right. destruct a; try discriminate. destruct a; try discriminate.
     match goal with args : list cty |- _ => destruct args; [|discriminate] end.
-    rewrite !andb_true_iff, !String.eqb_eq, Pos.eqb_eq in Form.
-    destruct Form as [[-> ->] ->]. split; reflexivity.
+    rewrite !andb_true_iff, !String.eqb_eq in Form.
+    destruct Form as [[-> ->] Reader]. now split.
 Qed.
 
 Definition binding_at env x p :=
@@ -387,7 +391,7 @@ Qed.
    were installed, the binding itself would already be inside it. *)
 Theorem assignment_base : forall j f e a,
   kernel_function j = Some f -> In e (function_expressions f) -> destination e = Some a ->
-  (j = 299%positive /\ a = EArrow (EId "entry" []) "second") \/
+  (is_accumulate j = true /\ a = EArrow (EId "entry" []) "second") \/
   exists x slot, named_slot a = Some (x,slot) /\
     forall sc env p, binding_at env x p ->
       evaluate sc env e = assignment_at sc env e (selected p slot) /\
@@ -407,16 +411,27 @@ Proof.
 Qed.
 
 Definition entry_arrow := EArrow (EId "entry" []) "second".
+Lemma unmarked_entry : forall j f, is_accumulate j = true -> kernel_function j = Some f ->
+  iterator_here marks (scope_of f) (EId "entry" []) = false.
+Proof.
+  intros * Which Found.
+  assert (Eq : option_map (fun f => iterator_here marks (scope_of f) (EId "entry" []))
+       (kernel_function j) = Some false).
+  { unfold is_accumulate in Which. apply orb_prop in Which as [Code|Code];
+    apply Pos.eqb_eq in Code; subst j; vm_compute; reflexivity. }
+  rewrite Found in Eq. exact (f_equal (fun o => match o with Some b => b | _ => true end) Eq).
+Qed.
+
+Section Accumulator.
+Variable moving : bool.
+
 Lemma entry_access : forall f env q k,
-  kernel_function 299 = Some f -> binding_at env "entry" q ->
+  kernel_function (accumulate_id moving) = Some f -> binding_at env "entry" q ->
   evaluate (scope_of f) env entry_arrow k =
     Text.arrow (arrows kernel_tables) (RLoc q) (fun r => Text.field_access false s_second r k).
 Proof.
   intros * Found Bound.
-  assert (Mark : iterator_here marks (scope_of f) (EId "entry" []) = false).
-  { assert (Eq : option_map (fun f => iterator_here marks (scope_of f) (EId "entry" []))
-       (kernel_function 299) = Some false) by (vm_compute; reflexivity).
-    rewrite Found in Eq. exact (f_equal (fun o => match o with Some b => b | _ => true end) Eq). }
+  pose proof (unmarked_entry (accumulate_id moving) f ltac:(destruct moving;reflexivity) Found) as Mark.
   unfold entry_arrow. cbn [Text.eval]. rewrite Mark. unfold Text.variable_named.
   destruct Bound as (t & [Eq|Eq]); rewrite Eq; reflexivity.
 Qed.
@@ -452,7 +467,7 @@ Proof.
 Qed.
 
 Theorem iterator_destination : forall i G sigma K s f env src q n k,
-  checking i -> owed i -> kernel_function 299 = Some f -> binding_at env "entry" src ->
+  checking i -> owed i -> kernel_function (accumulate_id moving) = Some f -> binding_at env "entry" src ->
   led i G (sigma,Running (evaluate (scope_of f) env entry_arrow k) K s) ->
   fetch (memory s) src = Some (VIter q n) ->
   exists g st,
@@ -482,7 +497,7 @@ Qed.
 (* Any eventual write to that particular destination, however many
    calls intervene, has the earlier iterator as its witness. *)
 Theorem iterator_assignment : forall i G sigma K s f env src q n k,
-  checking i -> owed i -> kernel_function 299 = Some f -> binding_at env "entry" src ->
+  checking i -> owed i -> kernel_function (accumulate_id moving) = Some f -> binding_at env "entry" src ->
   led i G (sigma,Running (evaluate (scope_of f) env entry_arrow k) K s) ->
   visible i src -> fetch (memory s) src = Some (VIter q n) ->
   exists g st,
@@ -503,3 +518,4 @@ Proof.
   eexists G,sigma,_,K,s,src,(VIter q n),(VIter q n).
   exact (conj End (conj Later (conj Seen (conj Read (conj (O.nodes_self _) eq_refl))))).
 Qed.
+End Accumulator.

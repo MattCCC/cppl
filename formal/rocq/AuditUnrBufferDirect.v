@@ -18,6 +18,7 @@ Print Assumptions NativeUnrBufferDirect.suffix_later
   NativeUnrBufferDirect.mutable_receiver
   NativeUnrBufferDirect.mutable_arrow
   NativeUnrBufferDirect.assignment_base
+  NativeUnrBufferDirect.unmarked_entry
   NativeUnrBufferDirect.entry_access
   NativeUnrBufferDirect.read_next
   NativeUnrBufferDirect.part_next

@@ -347,10 +347,10 @@ End Sum.
 (* No side condition on the call to ring_add remains. The ordinary
    expression and tail obligations are those of the caller's induction. *)
 Theorem reader_assignment {refs : reference_policy} {focus : prefix_kind} :
-  forall z i a n f env p kind cur tail body,
-  kernel_function 299 = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
+  forall moving, forall z i a n f env p kind cur tail body,
+  kernel_function (accumulate_id moving) = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
   binding_at env "into" p -> write_place i a p ->
-  (forall e, In e emplace_args ->
+  (forall e, In e (Em.emplace_args moving) ->
     delivers i a n (evaluate (scope_of f) env e) (permitted_result i a)) ->
   (forall b d, write_place i a (at_cell b) -> write_place i a (at_cell d) ->
     let ctx := combined_name (scope_of f) (Em.pair_names env b) d in
@@ -358,9 +358,9 @@ Theorem reader_assignment {refs : reference_policy} {focus : prefix_kind} :
     delivers i a n (evaluate (scope_of f) ctx sum_error) (permitted_result i a) /\
     bound_result i a n (execute (scope_of f) kind cur ctx tail body) (kind_control i a kind)) ->
   bound_result i a n (execute (scope_of f) kind cur env
-    (SSeq Em.entry_binding (sum_sequence tail)) body) (kind_control i a kind).
+    (SSeq (Em.entry_binding moving) (sum_sequence tail)) body) (kind_control i a kind).
 Proof.
   intros * Found Calls Env Into Write Each Other.
-  refine (stationary_update i a n z _ _ _ _ _ _ _ Found Calls Env Into Write Each _ Other).
+  refine (stationary_update i a n moving z _ _ _ _ _ _ _ Found Calls Env Into Write Each _ Other).
   intros b q j flag rs _ _ _. exact (ring_preserves i a n b q j rs).
 Qed.

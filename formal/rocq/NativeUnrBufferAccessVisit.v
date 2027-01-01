@@ -255,20 +255,18 @@ Proof.
   apply inserter_form_exact in Out as ->. do 4 eexists. reflexivity.
 Qed.
 
-(* Reader::product declares only one factors, an owned vector. The
-   structured bindings of the two loops have distinct names. *)
-Lemma factors_declaration : forall f t, kernel_function 297 = Some f ->
-  In ("factors",t) (function_binders f) -> t = TyName "std::vector" [TyName "Term" []].
+(* The row visitor binds the borrowed key inside its own lambda.
+   The merge destination in the product loop is the owned vector. *)
+Lemma factors_declaration : forall f, kernel_function 297 = Some f ->
+  filter (fun b => String.eqb (fst b) "factors") (function_binders f) =
+    [("factors",TyAuto); ("factors",TyName "std::vector" [TyName "Term" []])].
 Proof.
-  intros * Found Here.
+  intros * Found.
   assert (Names : option_map (fun f => filter (fun b => String.eqb (fst b) "factors")
     (function_binders f)) (kernel_function 297) =
-    Some [("factors",TyName "std::vector" [TyName "Term" []])]) by (vm_compute; reflexivity).
-  rewrite Found in Names. injection Names as Names.
-  assert (Occurs : In ("factors",t)
-    (filter (fun b => String.eqb (fst b) "factors") (function_binders f))).
-  { apply filter_In. split; [exact Here|reflexivity]. }
-  rewrite Names in Occurs. destruct Occurs as [Eq|[]]. now injection Eq.
+    Some [("factors",TyAuto); ("factors",TyName "std::vector" [TyName "Term" []])])
+    by (vm_compute; reflexivity).
+  rewrite Found in Names. now injection Names.
 Qed.
 
 Lemma unmarked_factor : forall sc x, In x ["left_factors";"right_factors";"factors"] ->
@@ -324,10 +322,14 @@ Lemma bound_factors : forall f t r l env, kernel_function 297 = Some f ->
   assoc "factors" env = Some l -> locals z i a (scope_of f) env ->
   yields (evaluated (scope_of f) env (EId "factors" [])) (receiver i a true).
 Proof.
-  intros * Found Here Right Bound Env. rewrite (factors_declaration _ _ Found Here) in Right.
-  destruct l; try contradiction.
+  intros * Found Here Right Bound Env. destruct l; try contradiction.
   - exact (local_factors _ _ _ _ Env Bound).
-  - destruct Right as [Ref _]. discriminate Ref.
+  - destruct Right as [Ref _].
+    assert (Occurs : In ("factors",t)
+      (filter (fun b => String.eqb (fst b) "factors") (function_binders f))).
+    { apply filter_In. split; [exact Here|reflexivity]. }
+    rewrite (factors_declaration _ Found) in Occurs.
+    destruct Occurs as [Eq|[Eq|[]]]; injection Eq as <-; discriminate Ref.
 Qed.
 
 Theorem product_merge : forall j f env ts es,

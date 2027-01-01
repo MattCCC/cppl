@@ -165,7 +165,7 @@ Theorem whole_destination : forall i f a b env K k,
   scoped K closed (evaluate (scope_of f) env a k).
 Proof.
   intros * Found Site Ret.
-  destruct (destination_name _ _ _ a Found Site eq_refl) as [(x & slot & Name)|[-> ->]].
+  destruct (destination_name _ _ _ a Found Site eq_refl) as [(x & slot & Name)|[Reader ->]].
   - destruct a; try discriminate Name.
     + match goal with args : list cty |- _ => destruct args; [|discriminate Name] end.
       cbn [named_slot] in Name. destruct (String.eqb _ _) eqn:Test; [discriminate|].
@@ -185,10 +185,7 @@ Proof.
       injection Name as -> <-. cbn [S.eval]. rewrite Test,Field,Ref. unfold L.sequel.
       apply variable_result. intros r Result. apply (value_field_result _ _ _ _ _ _ Result).
       intros z Inner. apply Ret. intros p Eq Whole. exact (False_rect _ (Inner p Eq Whole)).
-  - assert (Mark : iterator_here marks (scope_of f) (EId "entry" []) = false).
-    { assert (Eq : option_map (fun f => iterator_here marks (scope_of f) (EId "entry" []))
-        (kernel_function 299) = Some false) by (vm_compute; reflexivity).
-      rewrite Found in Eq. exact (f_equal (fun o => match o with Some b => b | _ => true end) Eq). }
+  - pose proof (unmarked_entry _ _ Reader Found) as Mark.
     cbn [S.eval]. rewrite Mark. unfold L.sequel.
     apply variable_scope. intros r. apply arrow_result. intro q.
     apply Ret. intros p Eq Whole. injection Eq as <-. exfalso. exact (O.inner_place _ _ _ _ Whole).

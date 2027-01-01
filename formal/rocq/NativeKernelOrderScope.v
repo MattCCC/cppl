@@ -48,7 +48,7 @@ Definition order_scope :=
   (length relevant_functions, length remaining_callers, length remaining_targets,
     declarations_count, length (decl_calls default_sites), length (decl_calls member_initializer_sites)).
 
-Example declaration_scope : order_scope = (458, 47, 43, (16, 23), 0, 0).
+Example declaration_scope : order_scope = (459, 47, 43, (16, 23), 0, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 Example remaining_by_source :

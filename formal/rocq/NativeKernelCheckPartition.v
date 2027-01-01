@@ -43,7 +43,7 @@ Definition fully_classified id f := classified_sites id f ++ typed_sites id f.
 Theorem through_counts :
   (length direct_calls,length (by_function binder_sites),length (by_function classified_sites),
     length (by_function paired_sites),length (by_function last_checks),length (by_function after_checks)) =
-     (971,829,87,8,4,43).
+     (974,832,87,8,4,43).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem typed_counts : (length (by_function typed_sites),length (by_function fully_classified)) = (20,107).

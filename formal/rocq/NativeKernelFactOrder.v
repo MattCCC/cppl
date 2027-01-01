@@ -76,5 +76,5 @@ Qed.
 
 Example fact_inventory :
   (length (flat_map (fun fn => variable_sites (snd fn)) kernel_functions),
-   length (flat_map (fun fn => other_sites (snd fn)) kernel_functions)) = (98, 337).
+   length (flat_map (fun fn => other_sites (snd fn)) kernel_functions)) = (98, 339).
 Proof. vm_compute. reflexivity. Qed.

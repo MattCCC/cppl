@@ -47,7 +47,7 @@ Qed.
 
 Theorem binder_counts :
   (length direct_calls,length (by_function binder_sites),
-    length (by_function classified_sites),length (by_function after_quantify)) = (971,829,87,55).
+    length (by_function classified_sites),length (by_function after_quantify)) = (974,832,87,55).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition quantified_ready id f p env M :=

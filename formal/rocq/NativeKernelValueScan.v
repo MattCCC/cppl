@@ -101,8 +101,8 @@ Proof.
   destruct (scan_value _ _ _) as [j|]; [now exists j|discriminate].
 Qed.
 
-Example cut_inventory : cut_counts = (39,3).
+Example cut_inventory : cut_counts = (40,3).
 Proof. vm_compute. reflexivity. Qed.
 
-Example combined_inventory : combined_counts = (76,11).
+Example combined_inventory : combined_counts = (77,12).
 Proof. vm_compute. reflexivity. Qed.

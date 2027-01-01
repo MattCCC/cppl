@@ -42,7 +42,7 @@ Qed.
 
 Theorem classified_counts :
   (length direct_calls,length (by_function extended_body),
-    length (by_function classified_sites),length (by_function after_mono)) = (971,818,87,66).
+    length (by_function classified_sites),length (by_function after_mono)) = (974,821,87,66).
 Proof. vm_compute. reflexivity. Qed.
 
 Inductive site_mode := IntegerMode | FloatMode (F : fmt) | MonotoneMode (F : fmt).

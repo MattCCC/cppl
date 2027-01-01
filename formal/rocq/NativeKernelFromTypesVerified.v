@@ -88,7 +88,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (fo
 
 Theorem format_totals :
   (length direct_calls,length (by_function format_body),length (by_function equation_class),
-    length (by_function after_types)) = (971,864,105,2).
+    length (by_function after_types)) = (974,867,105,2).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition format_ready id f p env st :=

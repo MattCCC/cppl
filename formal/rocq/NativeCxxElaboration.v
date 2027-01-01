@@ -313,6 +313,46 @@ Definition is_friend (f : func) : bool :=
 
 Inductive rank : Type := RankExact | RankPromotion | RankConversion | RankUser.
 Definition rank_number (r : rank) : nat := match r with RankExact => 0 | RankPromotion => 1 | RankConversion => 2 | RankUser => 3 end.
+(* A member taking a forwarding reference to a map key. In this
+   fragment the first argument is the map owner and its only map fixes
+   the key type. The original template participates in overload resolution.
+   We instantiate its body for the two argument forms checked at calls. *)
+Definition forwarded_key (f : func) : option (string * cty) :=
+  match fn_template f, fn_params f with
+  | [x], Param (TyRef owner) _ :: Param (TyRRef (TyName y [])) _ :: rest =>
+      if String.eqb x y && negb (String.eqb (fn_class f) "") && negb (fn_static f)
+        && match class_template f with [] => true | _ => false end &&
+        String.prefix "kernel/" (fn_file f) then
+        match typed_name (scope_of f) [] owner with
+        | Some t =>
+          match fields_typed t with
+          | Some fields =>
+            match filter (fun field => named "std::map" (snd field)) fields with
+            | [(_,TyName _ (key :: _))] =>
+              if named "std::vector" key then Some (x,key) else None
+            | _ => None end
+          | _ => None end
+        | _ => None end
+      else None
+  | _, _ => None
+  end.
+
+Variable move_codes : list (positive * positive).
+Definition member_code (e : entity) (args : list argument) : checked positive :=
+  let id := en_number e in
+  match forwarded_key (en_function e) with
+  | None => Fine id
+  | Some (_,key) =>
+    let bad := Refused ("the forwarded key of " ++ fn_name (en_function e)) in
+    match args with
+    | _ :: Typed t Lvalue _ :: _ => if same t (constant key) then Fine id else bad
+    | _ :: Typed t Xvalue _ :: _ =>
+      match find (fun p => Pos.eqb (fst p) id) move_codes with
+      | Some (_,code) => if same t key then Fine code else bad
+      | _ => bad end
+    | _ => bad end
+  end.
+
 (* How a parameter that is a reference binds. *)
 Inductive reference_binding : Type := NoReference | ToLvalue (const : bool) | ToRvalue.
 Record conversion := Conversion {
@@ -869,7 +909,8 @@ Definition member_call (a : expr) (through : bool) (object : cty * category) (m 
     _ <- require (negb (fn_static (en_function e))) ("a static member called on an object: " ++ m) ;
     n <- number_of t ;
     let r := substitute (bound_by t) (en_result e) in
-    Fine (as_object (ECall (EMethod a through n (en_number e)) es) (referred r, category_of_type r))
+    code <- member_code e args ;
+    Fine (as_object (ECall (EMethod a through n code) es) (referred r, category_of_type r))
   else
     r <- library_member t c m args ;
     Fine (as_object (ECall (if through then EArrow a m else EMember a m) es) r).
@@ -1236,7 +1277,20 @@ Fixpoint elaborate_expr (env : static_names) (e : expr) {struct e} : checked (ex
                         end
                     end
                 | _ => Refused "std::make_unique" end
-              else u <- library_call f us (snd rs) ; Fine (as_object (ECall (EId f ts) (fst rs)) u)
+              else
+                let usual := fun _ => u <- library_call f us (snd rs) ; Fine (as_object (ECall (EId f ts) (fst rs)) u) in
+                match ts, us, rs with
+                | [TyName x []], [u], ([a], [Typed t Lvalue _]) =>
+                  if String.eqb f "std::forward" && member_of x (sc_templates sc)
+                    && match assoc x env with Some (NType _) => true | _ => false end then
+                    _ <- require (same (referred u) t) "a forwarding reference" ;
+                    match u with
+                    | TyRef _ => Fine (as_object a (t,Lvalue))
+                    | _ => Fine (as_object (ECall (EId "std::move" []) [a]) (t,Xvalue))
+                    end
+                  else usual tt
+                | _, _, _ => usual tt
+                end
             else match typed_name sc env (TyName f ts) with
             | Some u => new_object (TyName f ts) u false (fst rs) (snd rs)
             | None =>
@@ -1249,8 +1303,9 @@ Fixpoint elaborate_expr (env : static_names) (e : expr) {struct e} : checked (ex
                       d <- resolve_call sc f (bound_by t) (Some (t, Lvalue)) (snd rs) found ;
                       let r := substitute (bound_by t) (en_result d) in
                       n <- number_of t ;
-                      Fine (as_object (ECall (if fn_static (en_function d) then EFunction (en_number d)
-                                              else EMethod EThis true n (en_number d)) (fst rs)) (referred r, category_of_type r))
+                      code <- member_code d (snd rs) ;
+                      Fine (as_object (ECall (if fn_static (en_function d) then EFunction code
+                                              else EMethod EThis true n code) (fst rs)) (referred r, category_of_type r))
                   | _ => Refused ("a member function without an object: " ++ f)
                   end
                 else
@@ -1431,15 +1486,28 @@ Variable constants : dictionary (cty * category).
 Definition within {A} (name : string) (m : checked A) : checked A :=
   match m with Fine a => Fine a | Refused w => Refused (name ++ ": " ++ w) end.
 
-Definition elaborate_function (d : positive * func) : checked func :=
-  let f := snd d in
-  let sc := scope_of f in
+Definition specialize_key (moving : bool) (f : func) (key : cty) :=
+  let ty := if moving then TyRRef key else TyRef (constant key) in
+  match fn_params f with
+  | first :: second :: rest =>
+    Func (fn_name f) (fn_file f) (fn_internal f) (fn_class f) (fn_static f) (fn_const f) (fn_noexcept f)
+      [] (first :: Param ty (par_name second) :: rest) (fn_defaults f) (fn_return f) (fn_inits f) (fn_body f)
+  | _ => f
+  end.
+
+Definition elaborate_function (moving : bool) (d : positive * func) : checked func :=
+  let original := snd d in
+  let sc := scope_of original in
+  let (f,types) := match forwarded_key original with
+    | None => (original, [])
+    | Some (x,k) => (specialize_key moving original k, [(x,NType (if moving then k else TyRef (constant k)))])
+    end in
   within (fn_file f ++ ": " ++ fn_name f) (
     let init env t i := elaborate_init sc (fst d) constants env t i in
     ts <- each (parameter sc []) (fn_params f) ;
     let this := TyName (fn_class f) (map plain (class_template f)) in
     let env := bind_objects (fn_params f) ts
-      (if String.eqb (fn_class f) "" || fn_static f then [] else [("this", NObject (if fn_const f then constant this else this))]) in
+      (if String.eqb (fn_class f) "" || fn_static f then types else ("this", NObject (if fn_const f then constant this else this)) :: types) in
     ds <- each (fun x => match snd x with
                          | None => Fine None
                          | Some e => r <- elaborate_expr sc (fst d) constants [] e ;
@@ -1535,12 +1603,22 @@ Fixpoint call_entities P N (fs : list (positive * func)) (code : positive) : lis
 Definition elaborate (D : directives) (P : program) : checked program :=
   let N := names_of P in
   let entries := code_order (numbered (prg_functions P) 1) in
-  let E := group_entities (call_entities P N entries 1) in
+  let n := kernel_extent entries in
+  let ks := firstn n entries in let callers := skipn n entries in
+  let special := filter (fun d => match forwarded_key N (snd (snd d)) with
+     | None => false | Some _ => true end) (combine (seq 0 n) ks) in
+  let count := List.length special in
+  let codes := combine (map (fun d => Pos.of_succ_nat (fst d)) special)
+                       (map Pos.of_succ_nat (seq n count)) in
+  let E := group_entities (call_entities P N ks 1 ++ call_entities P N callers (Pos.of_succ_nat (n+count)))%list in
   let constants := constant_table P N in
-  fs <- each (elaborate_function P N D E constants) entries ;
-  cs <- each (elaborate_class P N D E constants) (prg_classes P) ;
-  vs <- each (elaborate_variable P N D E constants) (prg_variables P) ;
-  Fine (Program fs cs (prg_enums P) vs (prg_aliases P)).
+  let one := elaborate_function P N D E codes constants in
+  fs <- each (one false) ks ;
+  extra <- each (one true) (map snd special) ;
+  rest <- each (one false) callers ;
+  cs <- each (elaborate_class P N D E codes constants) (prg_classes P) ;
+  vs <- each (elaborate_variable P N D E codes constants) (prg_variables P) ;
+  Fine (Program (fs ++ extra ++ rest)%list cs (prg_enums P) vs (prg_aliases P)).
 
 (* The files each file includes, directly or through others, of the set. *)
 Definition included_name (line : string) : option string :=

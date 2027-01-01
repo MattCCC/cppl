@@ -103,6 +103,11 @@ Print Assumptions NativeKernelParsing.declaration_positions.
 Print Assumptions NativeKernelParsing.elaborated_source.
 Print Assumptions NativeKernelParsing.kernel_source_elaborates.
 Print Assumptions NativeKernelParsing.primitive_header_resolves.
+Print Assumptions NativeKernelParsing.accumulator_bindings.
+Print Assumptions NativeKernelParsing.forwarding_calls.
+Print Assumptions NativeKernelParsing.moving_calls.
+Print Assumptions NativeKernelParsing.unbound_move_refused.
+Print Assumptions NativeKernelParsing.temporary_key_refused.
 
 From CppL Require NativeKernelPlatforms.
 Print Assumptions NativeKernelPlatforms.maximum_range.

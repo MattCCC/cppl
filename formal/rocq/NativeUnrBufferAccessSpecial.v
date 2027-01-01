@@ -331,17 +331,18 @@ Proof.
     + exact (False_rect _ (Nat.nle_succ_0 _ (le_S_n _ _ (le_S_n _ _ Len)))).
 Qed.
 
-Definition emplace_args := [EId "factors" []; EBraced (TyName "Wide" []) [EInt 0 SufNone]].
+Variable moving : bool.
+Local Abbreviation emplace_args := (Em.emplace_args moving).
 
 Theorem emplace_source : forall f env p,
-  kernel_function 299 = Some f -> comparisons i a n ->
+  kernel_function (accumulate_id moving) = Some f -> comparisons i a n ->
   binding_at env "into" p -> writes p ->
   (forall e, In e emplace_args -> runs (evaluate (scope_of f) env e) gives) ->
-  runs (evaluate (scope_of f) env Em.emplace_expr)
+  runs (evaluate (scope_of f) env (Em.emplace_expr moving))
     (iterator_on (NativeCxxValue.member p F_terms)).
 Proof.
   intros * Found Calls Bind Write Each.
-  pose proof (proj2 (Em.reader_binding _ Found)) as Table.
+  pose proof (proj2 (Em.reader_binding moving _ Found)) as Table.
   assert (Field : named_slot Em.into_terms = Some ("into",Some F_terms)) by (vm_compute; reflexivity).
   change (runs (L.sequel (evaluate (scope_of f) env Em.into_terms)
     (fun r => L.operands false (Text.roles_in (Text.drops_self env)
@@ -414,14 +415,14 @@ Proof.
 Qed.
 
 Theorem entry_binding : forall f env p kind current body Q,
-  kernel_function 299 = Some f -> comparisons i a n ->
+  kernel_function (accumulate_id moving) = Some f -> comparisons i a n ->
   binding_at env "into" p -> writes p ->
   (forall e, In e emplace_args -> runs (evaluate (scope_of f) env e) gives) ->
   (forall b q j flag, writes (at_cell b) -> writes q ->
     recorded b (VPair (VIter q j) (VBool flag)) ->
     after_binding b q j (body (Em.pair_names env b)) Q) ->
   checked (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks
-    (scope_of f) kind current env Em.entry_binding body) Q.
+    (scope_of f) kind current env (Em.entry_binding moving) body) Q.
 Proof.
   intros * Found Calls Bind Write Each Body. cbn [Em.entry_binding Text.exec_stmt].
   eapply open_bind; [exact (emplace_source _ _ _ Found Calls Bind Write Each)|].
@@ -458,14 +459,14 @@ Qed.
 Definition stationary r := match r with RMove _ => False | _ => True end.
 Definition sum_input r := gives r /\ stationary r.
 
-Lemma entry_location : forall f env b q j K k s, kernel_function 299 = Some f ->
+Lemma entry_location : forall f env b q j K k s, kernel_function (accumulate_id moving) = Some f ->
   binding_at env "entry" (Em.first_field b) -> writes (at_cell b) ->
   writes q -> iterator_slot b q j s ->
   (forall p, writes p -> here K (k (RLoc p)) s) ->
   here K (evaluate (scope_of f) env entry_arrow k) s.
 Proof.
   intros * Found Bind Pair Place [_ Get] Ret.
-  rewrite (entry_access _ _ _ _ Found Bind).
+  rewrite (entry_access moving _ _ _ _ Found Bind).
   pose proof (part_read i a (at_cell b) 0 (PField s_first) (proj1 Pair)) as Read.
   apply (known_load _ _ _ _ _ Read Get), (known_load _ _ _ _ _ Read Get).
   apply same_load; [now apply writable_read|]. intro v.
@@ -480,7 +481,7 @@ Proof.
   - apply Project.
 Qed.
 
-Lemma entry_target : forall f env b q j K k s, kernel_function 299 = Some f ->
+Lemma entry_target : forall f env b q j K k s, kernel_function (accumulate_id moving) = Some f ->
   binding_at env "entry" (Em.first_field b) -> writes (at_cell b) ->
   writes q -> iterator_slot b q j s ->
   (forall r, target r -> here K (k r) s) ->
@@ -510,7 +511,7 @@ Proof.
 Qed.
 
 Lemma update_result : forall f env b q j d K k s v,
-  kernel_function 299 = Some f -> binding_at env "entry" (Em.first_field b) ->
+  kernel_function (accumulate_id moving) = Some f -> binding_at env "entry" (Em.first_field b) ->
   binding_at env "combined" (at_cell d) -> writes (at_cell b) -> writes q ->
   iterator_slot b q j s -> writes (at_cell d) ->
   fetch (memory s) (at_cell d) = Some v -> present v = true ->
@@ -550,7 +551,7 @@ Lemma sum_finish : forall kind r c k,
 Proof. intros [] [| |]; reflexivity. Qed.
 
 Lemma sum_branch : forall f env b q j d v kind cur tail body K k s,
-  kernel_function 299 = Some f -> writes (at_cell b) -> writes q ->
+  kernel_function (accumulate_id moving) = Some f -> writes (at_cell b) -> writes q ->
   iterator_slot b q j s -> writes (at_cell d) ->
   fetch (memory s) (at_cell d) = Some v -> self_contained v = true ->
   let ctx := combined_name (scope_of f) (Em.pair_names env b) d in
@@ -593,7 +594,7 @@ Lemma into_auto : forall v, self_contained v = true ->
 Proof. intros [] Shape; first [discriminate Shape|reflexivity]. Qed.
 
 Theorem combined_path : forall f env b q j kind cur tail body,
-  kernel_function 299 = Some f -> writes (at_cell b) -> writes q ->
+  kernel_function (accumulate_id moving) = Some f -> writes (at_cell b) -> writes q ->
   let bound := Em.pair_names env b in
   keeps_entry b q j (evaluate (scope_of f) bound sum_call) ->
   (forall d, writes (at_cell d) ->
@@ -632,15 +633,15 @@ Proof.
   - intro c. exact (Scope c).
 Qed.
 
-Theorem reader_sequence : forall f, kernel_function 299 = Some f ->
+Theorem reader_sequence : forall f, kernel_function (accumulate_id moving) = Some f ->
   exists a b tail, fn_body f = Some (SBlock (SSeq a
-    (SSeq b (SSeq Em.entry_binding (sum_sequence tail))))).
+    (SSeq b (SSeq (Em.entry_binding moving) (sum_sequence tail))))).
 Proof.
   intros f Found.
-  assert (Test : match kernel_function 299 with
+  assert (Test : match kernel_function (accumulate_id moving) with
     | Some g => exists a b tail, fn_body g = Some (SBlock (SSeq a
-      (SSeq b (SSeq Em.entry_binding (sum_sequence tail)))))
-    | None => False end) by (vm_compute; do 3 eexists; reflexivity).
+      (SSeq b (SSeq (Em.entry_binding moving) (sum_sequence tail)))))
+    | None => False end) by (destruct moving; vm_compute; do 3 eexists; reflexivity).
   rewrite Found in Test. exact Test.
 Qed.
 
@@ -685,13 +686,13 @@ Proof.
   intros r Input. exact (Next r (proj1 Input)).
 Qed.
 
-Lemma sum_names : forall f, kernel_function 299 = Some f ->
+Lemma sum_names : forall f, kernel_function (accumulate_id moving) = Some f ->
   W.named (scope_of f) "type_" = false /\ W.named (scope_of f) "coefficient" = false.
 Proof.
   intros f Found.
-  assert (Test : match kernel_function 299 with
+  assert (Test : match kernel_function (accumulate_id moving) with
     | Some g => W.named (scope_of g) "type_" = false /\ W.named (scope_of g) "coefficient" = false
-    | None => False end) by (vm_compute; split; reflexivity).
+    | None => False end) by (destruct moving; vm_compute; split; reflexivity).
   rewrite Found in Test. exact Test.
 Qed.
 
@@ -719,7 +720,7 @@ Qed.
 
 (* Choosing the operand order can consume a fresh identifier. Neither
    that tick nor evaluating any of the three arguments changes memory. *)
-Theorem stationary_arguments : forall z f env b q j, kernel_function 299 = Some f ->
+Theorem stationary_arguments : forall z f env b q j, kernel_function (accumulate_id moving) = Some f ->
   binding_at env "entry" (Em.first_field b) -> locals z i a (scope_of f) env ->
   writes (at_cell b) -> writes q ->
   (forall rs, Forall sum_input rs -> keeps_entry b q j (Text.call 282 rs)) ->
@@ -759,7 +760,7 @@ Proof.
     exact (Args.at_position _ _ _ _ _ Good At).
 Qed.
 
-Theorem sum_arguments : forall z f env b q j, kernel_function 299 = Some f ->
+Theorem sum_arguments : forall z f env b q j, kernel_function (accumulate_id moving) = Some f ->
   binding_at env "entry" (Em.first_field b) -> locals z i a (scope_of f) env ->
   writes (at_cell b) -> writes q ->
   (forall rs, Forall gives rs -> keeps_entry b q j (Text.call 282 rs)) ->
@@ -772,16 +773,16 @@ Proof.
 Qed.
 
 Lemma reader_locals : forall z f env b,
-  kernel_function 299 = Some f -> locals z i a (scope_of f) env -> writes (at_cell b) ->
+  kernel_function (accumulate_id moving) = Some f -> locals z i a (scope_of f) env -> writes (at_cell b) ->
   let bound := Em.pair_names env b in
   locals z i a (scope_of f) bound /\ forall d, writes (at_cell d) ->
     locals z i a (scope_of f) (combined_name (scope_of f) bound d).
 Proof.
   intros * Found Env Pair bound.
-  assert (Names : match kernel_function 299 with
+  assert (Names : match kernel_function (accumulate_id moving) with
     | Some g => W.named (scope_of g) "entry" = false /\ W.named (scope_of g) "inserted" = false /\
         W.named (scope_of g) "combined" = false
-    | None => False end) by (vm_compute; repeat split).
+    | None => False end) by (destruct moving; vm_compute; repeat split).
   rewrite Found in Names. destruct Names as [Entry [Inserted Combined]].
   assert (Extended : locals z i a (scope_of f) bound).
   { unfold bound,Em.pair_names. apply locals_cons; [|exact I|].
@@ -794,7 +795,7 @@ Proof.
 Qed.
 
 Theorem stationary_update : forall z f env p kind cur tail body,
-  kernel_function 299 = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
+  kernel_function (accumulate_id moving) = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
   binding_at env "into" p -> writes p ->
   (forall e, In e emplace_args -> runs (evaluate (scope_of f) env e) gives) ->
   (forall b q j flag rs, writes (at_cell b) -> writes q ->
@@ -806,7 +807,7 @@ Theorem stationary_update : forall z f env p kind cur tail body,
     runs (evaluate (scope_of f) ctx sum_error) gives /\
     checked (execute (scope_of f) kind cur ctx tail body) (kind_control i a kind)) ->
   checked (execute (scope_of f) kind cur env
-    (SSeq Em.entry_binding (sum_sequence tail)) body) (kind_control i a kind).
+    (SSeq (Em.entry_binding moving) (sum_sequence tail)) body) (kind_control i a kind).
 Proof.
   intros * Found Calls Env Into Write Each Add Other.
   refine (entry_binding f env p kind cur
@@ -822,7 +823,7 @@ Proof.
 Qed.
 
 Theorem reader_update : forall z f env p kind cur tail body,
-  kernel_function 299 = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
+  kernel_function (accumulate_id moving) = Some f -> comparisons i a n -> locals z i a (scope_of f) env ->
   binding_at env "into" p -> writes p ->
   (forall e, In e emplace_args -> runs (evaluate (scope_of f) env e) gives) ->
   (forall b q j flag rs, writes (at_cell b) -> writes q ->
@@ -834,7 +835,7 @@ Theorem reader_update : forall z f env p kind cur tail body,
     runs (evaluate (scope_of f) ctx sum_error) gives /\
     checked (execute (scope_of f) kind cur ctx tail body) (kind_control i a kind)) ->
   checked (execute (scope_of f) kind cur env
-    (SSeq Em.entry_binding (sum_sequence tail)) body) (kind_control i a kind).
+    (SSeq (Em.entry_binding moving) (sum_sequence tail)) body) (kind_control i a kind).
 Proof.
   intros * Found Calls Env Into Write Each Add Other.
   refine (stationary_update z _ _ _ _ _ _ _ Found Calls Env Into Write Each _ Other).

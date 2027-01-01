@@ -84,5 +84,5 @@ Qed.
 
 Example return_inventory :
   (length direct_calls, length (sites_in stable_sites), length (sites_in variable_sites),
-    length (sites_in compound_calls)) = (971, 606, 98, 267).
+    length (sites_in compound_calls)) = (974, 609, 98, 267).
 Proof. vm_compute. reflexivity. Qed.

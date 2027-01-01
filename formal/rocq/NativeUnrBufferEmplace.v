@@ -141,20 +141,24 @@ Proof.
 Qed.
 
 Definition into_terms := EMember (EId "into" []) "terms".
-Definition emplace_expr :=
-  ECall (EMember into_terms "try_emplace")
-    [EId "factors" []; EBraced (TyName "Wide" []) [EInt 0 SufNone]].
+Section Accumulator.
+Variable moving : bool.
+Definition emplace_args :=
+  [(if moving then ECall (EId "std::move" []) [EId "factors" []] else EId "factors" []);
+    EBraced (TyName "Wide" []) [EInt 0 SufNone]].
+Definition emplace_expr := ECall (EMember into_terms "try_emplace") emplace_args.
 Definition entry_binding := SBind TyAuto ["entry"; "inserted"] emplace_expr.
 Definition reader_bindings (f : func) := match fn_body f with
   | Some b => filter (fun stmt => match stmt with SBind _ _ _ => true | _ => false end) (simple_statements b)
   | None => [] end.
 
-Theorem reader_binding : forall f, kernel_function 299 = Some f ->
+Theorem reader_binding : forall f, kernel_function (accumulate_id moving) = Some f ->
   reader_bindings f = [entry_binding] /\ table_here marks (scope_of f) into_terms = false.
 Proof.
   intros f Found.
   assert (Test : option_map (fun f => (reader_bindings f,table_here marks (scope_of f) into_terms))
-    (kernel_function 299) = Some ([entry_binding],false)) by (vm_compute; reflexivity).
+    (kernel_function (accumulate_id moving)) = Some ([entry_binding],false)).
+  { unfold entry_binding,emplace_expr,emplace_args. destruct moving; vm_compute; reflexivity. }
   rewrite Found in Test. split.
   - exact (f_equal (fun o => match o with Some (xs,_) => xs | None => [] end) Test).
   - exact (f_equal (fun o => match o with Some (_,b) => b | None => true end) Test).
@@ -166,6 +170,7 @@ Lemma entry_continuation : forall sc kind current env body ret,
   Text.eval kernel_names kernel_global kernel_layout kernel_tables marks
     sc env emplace_expr (pair_cont sc env body ret).
 Proof. reflexivity. Qed.
+End Accumulator.
 
 (* On a hit and on an insertion the returned pair takes the same route.
    The addressed key in compared_emplace uses no temporary key cell. *)

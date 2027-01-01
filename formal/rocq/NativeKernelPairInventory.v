@@ -94,14 +94,14 @@ Proof.
     eapply Permutation_trans; [apply perm_skip; exact IH|apply Permutation_middle].
 Qed.
 
-Example pair_inventory : pair_totals = (92,60,2,101).
+Example pair_inventory : pair_totals = (93,61,2,102).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem pair_gain : length new_pairs = 16.
 Proof.
   pose proof (Permutation_length partition_candidates) as Len. rewrite length_app in Len.
   assert (Count : forall a b c x y z u : nat, a = b + c ->
-    (a,x,y,z) = (92,60,2,101) -> (b,u) = (76,11) -> c = 16).
+    (a,x,y,z) = (93,61,2,102) -> (b,u) = (77,12) -> c = 16).
   { intros * Eq F N. injection N as A _. injection F as B _ _ _. lia. }
   pose proof pair_inventory as F. unfold pair_totals in F.
   pose proof combined_inventory as P. unfold combined_counts in P.

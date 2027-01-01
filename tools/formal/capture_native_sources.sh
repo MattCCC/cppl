@@ -122,11 +122,11 @@ else
             @@frame_buffer_source@@) whole captured_frame_buffer_source kernel/include/cppl/kernel/frame_buffer.hpp ;;
             @@acceptance_handle_source@@) whole captured_acceptance_handle_source kernel/include/cppl/kernel/check.hpp ;;
             @@revision_context_source@@) whole captured_revision_context_source kernel/include/cppl/kernel/context.hpp ;;
-            @@polynomial_reader_source@@) fragment captured_polynomial_reader kernel/src/arithmetic.cpp 170 331 ;;
-            @@polynomial_finish_source@@) fragment captured_polynomial_finish kernel/src/arithmetic.cpp 332 340 ;;
-            @@polynomial_entry_source@@) fragment captured_polynomial_entry kernel/src/arithmetic.cpp 525 537 ;;
+            @@polynomial_reader_source@@) fragment captured_polynomial_reader kernel/src/arithmetic.cpp 170 347 ;;
+            @@polynomial_finish_source@@) fragment captured_polynomial_finish kernel/src/arithmetic.cpp 348 356 ;;
+            @@polynomial_entry_source@@) fragment captured_polynomial_entry kernel/src/arithmetic.cpp 541 553 ;;
             @@comparator_helpers_source@@) fragment captured_comparator_helpers kernel/src/arithmetic.cpp 135 161 ;;
-            @@comparator_dispatch_source@@) fragment captured_comparator_dispatch kernel/src/arithmetic.cpp 445 509 ;;
+            @@comparator_dispatch_source@@) fragment captured_comparator_dispatch kernel/src/arithmetic.cpp 461 525 ;;
             @@comparator_describe_source@@) fragment captured_comparator_describe kernel/src/types.cpp 149 205 ;;
             @@acceptance_constructor@@)
                 grep -F "    explicit Acceptance(" "$root/kernel/include/cppl/kernel/check.hpp" > "$work/fragment"

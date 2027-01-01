@@ -70,5 +70,5 @@ Proof.
   exists plan. split; [exact Run|]. now rewrite <- (proj1 (reference_plan_lengths _ _ _ _ _ Run)).
 Qed.
 
-Example reference_inventory : reference_counts = (309,105,29).
+Example reference_inventory : reference_counts = (310,105,29).
 Proof. vm_compute. reflexivity. Qed.

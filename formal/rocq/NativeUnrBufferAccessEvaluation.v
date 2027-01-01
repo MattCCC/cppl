@@ -52,7 +52,7 @@ Proof.
   destruct (at_heap_level g) eqn:Test; [discriminate|]. injection Found as ->. exact Test.
 Qed.
 
-Lemma ordinary_destinations : forall j f es, kernel_function j = Some f -> j <> 299%positive ->
+Lemma ordinary_destinations : forall j f es, kernel_function j = Some f -> is_accumulate j = false ->
   incl es (function_expressions f) -> Forall (fun e => In e (function_expressions f) /\ named_destination e = true) es.
 Proof.
   intros * Found Away Sub. apply Forall_forall. intros e H.
@@ -60,7 +60,7 @@ Proof.
   unfold named_destination. destruct (destination e) as [obj|] eqn:Place; [|reflexivity].
   destruct (destination_name _ _ _ _ Found Here Place) as [(x & slot & Name)|[Eq _]].
   - destruct obj; first [reflexivity|discriminate Name].
-  - contradiction.
+  - congruence.
 Qed.
 
 (* The clients that may validate a goal are exactly the validator,
@@ -71,7 +71,7 @@ Lemma client_sites : forallb (fun jf => at_heap_level (snd jf) || goal_client (f
     forallb independent_term (function_expressions (snd jf))) kernel_functions = true.
 Proof. vm_compute. reflexivity. Qed.
 
-Lemma ordinary_source : forall j f es, kernel_function j = Some f -> j <> 299%positive ->
+Lemma ordinary_source : forall j f es, kernel_function j = Some f -> is_accumulate j = false ->
   goal_client j = false -> incl es (function_expressions f) -> source_part f es.
 Proof.
   intros * Found Away Others Sub.

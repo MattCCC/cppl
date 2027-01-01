@@ -94,3 +94,45 @@ Lemma primitive_header_resolves :
   kernel_lookup "kernel/include/cppl/kernel/term.hpp" "Term::primitive" 0 <> None /\
   kernel_lookup "kernel/src/term.cpp" "Term::primitive" 0 = None.
 Proof. vm_compute. split; [discriminate | reflexivity]. Qed.
+
+(* Reader::accumulate must keep borrowing a const key in sum,
+   and bind the local merged key as an rvalue reference in product. *)
+Lemma accumulator_bindings :
+  let key := TyName "std::vector" [TyName "Term" []] in
+  let parameters := fun f => option_map par_type (nth_error (fn_params f) 1) in
+  map (fun d => (fst d,fn_template (snd d),parameters (snd d)))
+    (filter (fun d => String.eqb (fn_name (snd d)) "Reader::accumulate") kernel_functions)
+  = [(299%positive,[],Some (TyRef (TyConst key))); (513%positive,[],Some (TyRRef key))].
+Proof. vm_compute. reflexivity. Qed.
+
+Lemma forwarding_calls : forall N codes e x key first t rest zero id,
+  forwarded_key N (en_function e) = Some (x,key) ->
+  member_code N codes e (first :: Typed t Lvalue zero :: rest) = Fine id ->
+  same t (constant key) = true /\ id = en_number e.
+Proof.
+  intros * Shape. unfold member_code. rewrite Shape.
+  destruct (same _ _);intro Selected;[split;[reflexivity|now injection Selected]|discriminate].
+Qed.
+
+Lemma moving_calls : forall N codes e x key first t rest zero id,
+  forwarded_key N (en_function e) = Some (x,key) ->
+  member_code N codes e (first :: Typed t Xvalue zero :: rest) = Fine id ->
+  same t key = true /\ In (en_number e,id) codes.
+Proof.
+  intros * Shape. unfold member_code. rewrite Shape.
+  destruct (find _ _) as [[source target]|] eqn:Found;[|discriminate].
+  destruct (same t key) eqn:Key;[|discriminate].
+  intro Selected. injection Selected as ->.
+  apply find_some in Found as [Member Match]. cbn in Match.
+  apply Pos.eqb_eq in Match. subst source. now split.
+Qed.
+
+Lemma unbound_move_refused : forall N e x key first t rest zero id,
+  forwarded_key N (en_function e) = Some (x,key) ->
+  member_code N [] e (first :: Typed t Xvalue zero :: rest) <> Fine id.
+Proof. intros * Shape. unfold member_code. rewrite Shape. discriminate. Qed.
+
+Lemma temporary_key_refused : forall N codes e x key first t rest zero id,
+  forwarded_key N (en_function e) = Some (x,key) ->
+  member_code N codes e (first :: Typed t Prvalue zero :: rest) <> Fine id.
+Proof. intros * Shape. unfold member_code. rewrite Shape. discriminate. Qed.

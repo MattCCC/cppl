@@ -59,6 +59,11 @@ Print Assumptions NativeKernelProduct.pprod_outer.
 Print Assumptions NativeKernelProduct.pair_rows_copy.
 Print Assumptions NativeKernelProduct.merged_fits.
 Print Assumptions NativeKernelProduct.member_fits.
+Print Assumptions NativeKernelProduct.constant_view.
+Print Assumptions NativeKernelProduct.viewed_length.
+Print Assumptions NativeKernelProduct.viewed_row.
+Print Assumptions NativeKernelProduct.product_parameters.
+Print Assumptions NativeKernelProduct.accumulate_product.
 Print Assumptions NativeKernelProduct.product_spec.
 
 From CppL Require NativeKernelReading.

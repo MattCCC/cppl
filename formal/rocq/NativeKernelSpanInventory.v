@@ -86,5 +86,5 @@ Proof.
   f_equal. apply IH. pose proof (count_step (allowed_pair kernel_names (scope_of f)) ps b). lia.
 Qed.
 
-Example span_inventory : span_totals = (93,6,106).
+Example span_inventory : span_totals = (94,6,107).
 Proof. vm_compute. reflexivity. Qed.

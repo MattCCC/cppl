@@ -114,9 +114,9 @@ Proof.
   apply andb_prop in Test as [Valid Walk].
   apply (expression_at z path i a j f Found Linear NoMap n Calls (fn_names j f) env e
     (entry_names _ _ _ Names State)); [|exact Walk|exact Valid].
-  apply (ordinary_source j f _ Found); [intros ->; discriminate| |exact Site].
   unfold value_constructor in Initial. apply existsb_exists in Initial as (k & InK & Eq).
-  apply Pos.eqb_eq in Eq. subst j. destruct InK as [<-|[<-|[<-|[]]]]; reflexivity.
+  apply Pos.eqb_eq in Eq. subst j. apply (ordinary_source k f _ Found); [| |exact Site];
+    destruct InK as [<-|[<-|[<-|[]]]]; reflexivity.
 Qed.
 
 Definition function_permissions n :=

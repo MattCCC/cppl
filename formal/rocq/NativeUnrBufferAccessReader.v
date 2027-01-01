@@ -48,10 +48,14 @@ Module Trace := NativeUnrBufferOperandOrigin.
 
 
 Module Em := NativeUnrBufferEmplace.
-Definition reader_start f := fn_names 299 f.
+Section Key.
+Variable moving : bool.
+Local Abbreviation reader := (accumulate_id moving).
+Local Abbreviation emplace_args := (Em.emplace_args moving).
+Definition reader_start f := fn_names reader f.
 Definition reader_end f :=
   ("combined",WritesHere)::("inserted",ReadsOnly)::("entry",ReadsOnly)::reader_start f.
-Definition reader_rest tail := SSeq Em.entry_binding (sum_sequence tail).
+Definition reader_rest tail := SSeq (Em.entry_binding moving) (sum_sequence tail).
 Definition term_check f ns e :=
   forallb ordinary_term (expressions e) && examine (scope_of f) ns e &&
     W.expression (scope_of f) e.
@@ -72,14 +76,15 @@ Definition reader_paths f :=
       reader_checks f u v tail
   | _ => False end.
 
-Lemma reader_code : forall f, kernel_function 299 = Some f ->
+Lemma reader_code : forall f, kernel_function reader = Some f ->
   exists u v tail, fn_body f = Some (SBlock (SSeq u (SSeq v (reader_rest tail)))) /\
     reader_checks f u v tail.
 Proof.
   intros f Found.
-  assert (Check : match kernel_function 299 with Some g => reader_paths g | None => False end).
-  { vm_compute. repeat split; reflexivity. }
-  destruct (reader_sequence f Found) as (u & v & tail & Source).
+  assert (Check : match kernel_function reader with Some g => reader_paths g | None => False end).
+  { unfold reader_paths, reader_checks, reader_end, reader_start.
+    destruct moving; vm_compute; repeat split; reflexivity. }
+  destruct (reader_sequence moving f Found) as (u & v & tail & Source).
   exists u,v,tail. split; [exact Source|].
   rewrite Found in Check. unfold reader_paths in Check. now rewrite Source in Check.
 Qed.
@@ -92,10 +97,10 @@ Proof.
   destruct (region_sequence _ _ _ _ More) as [_ After].
   destruct (region_sequence _ _ _ _ After) as [[_ [_ [Error _]]] Last].
   split.
-  - intros e H t Here. apply Args. change (In t (expressions Em.emplace_expr)).
-    change (In t (Em.emplace_expr :: expressions Em.into_terms ++ listed emplace_args)).
+  - intros e H t Here. apply Args. change (In t (expressions (Em.emplace_expr moving))).
+    change (In t (Em.emplace_expr moving :: expressions Em.into_terms ++ listed emplace_args)).
     right. apply in_or_app. right.
-    destruct H as [<-|[<-|[]]]; cbn [emplace_args listed].
+    destruct H as [<-|[<-|[]]]; cbn [Em.emplace_args listed].
     + apply in_or_app. now left.
     + apply in_or_app. right. apply in_or_app. now left.
   - split; [|exact (proj2 (region_sequence _ _ _ _ Last))].
@@ -114,7 +119,7 @@ Local Abbreviation sc := (scope_of f).
 Local Abbreviation ready := (scoped_names z path i a sc).
 Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_layout kernel_tables marks).
 Local Abbreviation run := (evaluated sc).
-Hypothesis Found : kernel_function 299 = Some f.
+Hypothesis Found : kernel_function reader = Some f.
 Hypothesis Linear : Trace.linear i z path.
 Hypothesis NoMap : ~ prior_row_map z i a.
 Variable n : nat.
@@ -126,7 +131,7 @@ Lemma reader_term : forall ns env e, ready ns env ->
 Proof.
   intros * Env Site Good. apply andb_prop in Good as [C Valid].
   apply andb_prop in C as [Named Walk].
-  exact (expression_at z path i a 299 f Found Linear NoMap n Calls ns env e Env
+  exact (expression_at z path i a reader f Found Linear NoMap n Calls ns env e Env
     (region_part f _ Site Named) Walk Valid).
 Qed.
 
@@ -146,13 +151,13 @@ Proof.
     do 3 (apply callbacks_cons; [|intros; discriminate]). exact Functions.
 Qed.
 
-Theorem reader_body : named_body z path i a n 299 f.
+Theorem reader_body : named_body z path i a n reader f.
 Proof.
   intros s kind env Source Kind _ _ Named State.
   destruct (reader_code f Found) as (u & v & tail & Source' & U & V & EU & EV &
     Into & Args & Error & Last).
   rewrite Source in Source'. injection Source' as ->.
-  pose proof (function_region 299 f Found _ _ Source Kind) as Region.
+  pose proof (function_region reader f Found _ _ Source Kind) as Region.
   change (source_region f kind (SSeq u (SSeq v (reader_rest tail)))) in Region.
   destruct (region_sequence _ _ _ _ Region) as [First More].
   destruct (region_sequence _ _ _ _ More) as [Second Rest].
@@ -160,16 +165,16 @@ Proof.
   pose proof (region_regular _ _ _ _ First U) as A.
   pose proof (region_regular _ _ _ _ Second V) as B.
   pose proof (region_regular _ _ _ _ End Last) as C.
-  pose proof (statement_permissions z path i a 299 f Found Linear NoMap) as Run.
+  pose proof (statement_permissions z path i a reader f Found Linear NoMap) as Run.
   apply body_kind. cbn [Text.exec_stmt].
   eapply then_flow; [|apply done_scope|apply control_done; exact I].
-  apply (Run u kind _ A n Calls _ env _ (entry_names z path i a 299 f env Named State)).
-  - intro ls. apply (region_scope 299 f Found _ kind More). intros. apply done_scope.
+  apply (Run u kind _ A n Calls _ env _ (entry_names z path i a reader f env Named State)).
+  - intro ls. apply (region_scope reader f Found _ kind More). intros. apply done_scope.
   - rewrite EU. intros ls Locals. apply (Run v kind _ B n Calls _ ls _ Locals).
-    + intro ls'. apply (region_scope 299 f Found _ kind Rest). intros. apply done_scope.
+    + intro ls'. apply (region_scope reader f Found _ kind Rest). intros. apply done_scope.
     + rewrite EV. intros ls' Ready.
       destruct (assigned z path i a _ _ _ (proj1 (proj2 Ready)) Into) as (p & Bind & Write).
-      eapply reader_assignment; [exact Found|exact (compared_bodies z path i a n (proj1 Calls))|
+      eapply (reader_assignment moving); [exact Found|exact (compared_bodies z path i a n (proj1 Calls))|
         exact (proj1 Ready)|exact Bind|exact Write| |].
       * intros e Here. exact (reader_term _ _ e Ready (ArgSites e Here)
           (proj1 (forallb_forall _ _) Args e Here)).
@@ -178,3 +183,4 @@ Proof.
         exact (nested_stmt z path i a f tail (Run tail) kind _ C n Calls None ctx Exit).
 Qed.
 End Accumulate.
+End Key.

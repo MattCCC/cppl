@@ -60,7 +60,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (li
 
 Theorem limits_totals :
   (length direct_calls,length (by_function limits_body),length (by_function class_body),
-    length (by_function after_outside)) = (971,859,99,13).
+    length (by_function after_outside)) = (974,862,99,13).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition limits_ready id f p env st :=
