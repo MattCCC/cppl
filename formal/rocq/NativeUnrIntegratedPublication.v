@@ -435,10 +435,9 @@ Proof.
   exact (Hist.Reserve initial s (incoming s prior) _ Past (least_clock s prior)).
 Qed.
 
-(* The next program may bring its own by-value arguments and objects
-   retired before entry. Reserve both before any intervening calls. *)
-Definition programs a := forall moving x g f N global layout T functions above i args d extra s k e o u,
-  functions define_point = None -> token_free N global layout ->
+Definition program_after a N global layout args extra :=
+  forall moving x g f T functions above i d s k e o u,
+  functions define_point = None ->
   let prior := flat_map temporaries args ++ extra in
   Hist.follows (bring_in a prior) s ->
   let E := host x in let route := NativeUnrInPlaceCalls.dispatch E in
@@ -463,15 +462,18 @@ Definition programs a := forall moving x g f N global layout T functions above i
         earlier_than a prior token /\ fresh_for_history (store_before x) t token /\
         logged_reads (context_definitions x ++ [d]) token t).
 
-Lemma programs_at : forall a, aged (next a) (store_objects a) -> programs a.
+Local Lemma program_at : forall a N global layout args extra, aged (next a) (store_objects a) ->
+  tables_at (next (bring_in a (flat_map temporaries args ++ extra))) N global layout ->
+  program_after a N global layout args extra.
 Proof.
-  intros a Age.
-  intros moving x g f N global layout T functions above i args d extra s k e o u
-    External Free prior Trace E route run bs Call Done End Ready Name.
+  intros a N global layout args extra Age Tables.
+  intros moving x g f T functions above i d s k e o u External.
+  intros prior Trace E route run bs Call Done End Ready Name.
   destruct (includes_tokens a prior) as (L & Below & Bound).
   assert (Start : reached (bring_in a prior)).
   { apply reached_iff. exact (conj Below (aged_later _ _ _ Age L)). }
   destruct (Hist.mixed_history _ _ Start Trace) as [Rs Later].
+  pose proof (tables_later _ _ _ _ _ Later Tables) as Free.
   assert (Pass : Forall (passes_below (next s)) args).
   { apply (proj2 (passed_under _ _)). eapply rvs_mono; [exact Later|].
     unfold prior, values_under in Bound. apply Forall_app in Bound as [Passed _].
@@ -506,6 +508,26 @@ Proof.
   destruct Stored as (def & h & token & D & Read & Fresh & Logs).
   exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact (conj Fresh Logs)].
   exact (reserved _ _ _ (Nat.le_trans _ _ _ Later (Nat.le_trans _ _ _ Time (proj1 (proj1 Fresh))))).
+Qed.
+
+(* Arbitrary table providers can use a prior reservation. For the
+   program's actual dictionaries and field tables, compute it here. *)
+Definition programs a := forall N args extra,
+  (forall global layout,
+    tables_at (next (bring_in a (flat_map temporaries args ++ extra))) N global layout ->
+    program_after a N global layout args extra) /\
+  (forall gs layouts,
+    program_after a N (look gs) (fun c => table_lookup c layouts) args
+      (table_values N gs layouts ++ extra)).
+
+Lemma programs_at : forall a, aged (next a) (store_objects a) -> programs a.
+Proof.
+  intros a Age N args extra. split.
+  - intros global layout Tables. exact (program_at _ _ _ _ _ _ Age Tables).
+  - intros gs layouts. apply program_at; [exact Age|]. apply listed_tables.
+    pose proof (proj2 (proj2 (includes_tokens a
+      (flat_map temporaries args ++ (table_values N gs layouts ++ extra))))) as Held.
+    unfold values_under in Held. rewrite !Forall_app in Held. exact (proj1 (proj2 Held)).
 Qed.
 
 Theorem resume_program : forall j es r a, post j es r -> ends_on r a ->

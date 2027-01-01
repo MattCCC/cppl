@@ -14,6 +14,8 @@ Import ListNotations.
 Local Open Scope nat_scope.
 
 (* The frame includes hidden cells, even on a heap with shadowing. *)
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma field_later : forall M p h t N, state_under t ->
   expose_field M p h (memory t) = Some N -> later t (State N (next t)).
 Proof.
@@ -58,6 +60,8 @@ Proof.
   exact (Safe _ _ _ Args d t _ Le (proj1 Lt) E).
 Qed.
 
+End ImportedTokens.
+
 (* The unqualified member takes its implicit object by location. An
    xvalue receiver is still the same object. Only the Definition
    argument can transfer ownership at parameter initialization. *)
@@ -89,6 +93,8 @@ Theorem dispatch_expired : forall E k moving p r d s, fetch (memory s) p = None 
   dispatch E k define_point [object_at moving p; r] d s = Some Undefined.
 Proof. intros. rewrite member_dispatch. unfold member_call. now rewrite H. Qed.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
 Theorem dispatch_keeps : forall E k, keep_tokens (dispatch E k).
 Proof.
   intros E k i n args B.
@@ -103,6 +109,8 @@ Proof.
   all: refine (lent_kernel_keeps kernel_beyond E k define_point n [RLoc p; r] _ d s o Le S Run);
     constructor; [exact I|exact (Forall_inv_tail B)].
 Qed.
+
+End ImportedTokens.
 
 (* The same dispatcher serves the outermost call and nested calls.
    Direct calls have no reachability or prior-token premise. *)
@@ -175,7 +183,7 @@ Qed.
 (* Recover the call from the outer run, including a refusal or
    exception. No second evaluation or clock premise at the call. *)
 Theorem nested_member : forall moving x g f N global layout T functions above i args d s k e o u,
-  functions define_point = None -> token_free N global layout ->
+  functions define_point = None -> tables_at (next s) N global layout ->
   reached s -> Forall (passes_below (next s)) args ->
   let E := host x in let route := dispatch E in
   let run := caller_at E N global layout T functions route in
@@ -191,7 +199,8 @@ Theorem nested_member : forall moving x g f N global layout T functions above i 
 Proof.
   intros moving x g f N global layout T functions above i args d s k e o u
     External Free R A E route run bs Call Done End H Name.
-  destruct (nested_answer _ _ _ _ _ _ _ Free (dispatch_keeps E) _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
+  destruct (@reserved_answer E N global layout T functions route (Reserved (next s)) Free
+    (@dispatch_keeps (Reserved (next s)) E) _ _ _ _ _ _ _ _ _ _ _ _ (le_n _) R A Call Done End)
     as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & _ & Inner).
   specialize (H (reached_cells_below _ Rx)).
   split; [exact Ru|]. split; [exact Outer|]. split; [exact Rx|]. split; [exact Time|].
@@ -221,7 +230,11 @@ Theorem nested_in_place : forall x g f N global layout T functions above i args 
   exists reply t, route k define_point bs e (store_before x) = Some reply /\
     ends_on reply t /\ later (store_before x) t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
-Proof. exact (nested_member false). Qed.
+Proof.
+  intros x g f N global layout T functions above i args d s k e o u External Free.
+  exact (nested_member false x g f N global layout T functions above i args d s k e o u External
+    (tables_later 0 _ _ _ _ (Nat.le_0_l _) Free)).
+Qed.
 
 (* The successful append has already obtained its token and space.
    Reconstruct both writes from the live receiver and the one new

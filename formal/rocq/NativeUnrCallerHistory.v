@@ -136,7 +136,7 @@ Inductive follows (s : state) : state -> Prop :=
 | DefineAt x g f es o t : follows s (store_before x) -> invoked x g f es o t -> follows s t
 | Checks t seen u : follows s t -> checked_since t seen u -> follows s u
 | Called E N global layout T functions outside m i args d t o u :
-    follows s t -> token_free N global layout ->
+    follows s t -> tables_at (next t) N global layout ->
     (outside = kernel_at E \/ (exists beyond, outside = lent_kernel beyond E) \/
       outside = NativeUnrInPlaceCalls.dispatch E) ->
     (reached t -> Forall (passes_below (next t)) args) ->
@@ -152,7 +152,7 @@ Lemma Program : forall s E N global layout T functions outside m i args d t o u,
     follows s u.
 Proof.
   intros s E N global layout T functions outside m i args d t o u Past Free Route Inputs Run End.
-  eapply Called; [exact Past|exact Free|exact Route| |exact Run|exact End].
+  eapply Called; [exact Past|exact (tables_later 0 _ _ _ _ (Nat.le_0_l _) Free)|exact Route| |exact Run|exact End].
   intro Rt. rewrite Forall_forall in *. intros [v|p|p] InArg; try exact I.
   exact (objects_pass _ _ Rt (Inputs _ InArg)).
 Qed.
@@ -183,11 +183,13 @@ Proof.
   - destruct (proj1 (invoked_history _ _ _ _ _ _ Rx Call)) as (Rt & Later & _).
     exact (conj Rt (Nat.le_trans _ _ _ Le Later)).
   - destruct (checks_preserve _ _ _ Rt Actions) as [Ru Later]. exact (conj Ru (Nat.le_trans _ _ _ Le Later)).
-  - assert (Safe : forall k, keep_tokens (outside k)).
+  - assert (Safe : forall k, @keep_tokens (Reserved (next t)) (outside k)).
     { destruct Route as [->|[[beyond ->]| ->]];
         [apply kernel_keeps|apply lent_kernel_keeps|apply NativeUnrInPlaceCalls.dispatch_keeps]. }
-    destruct (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free Safe m) Rt
-      (proj1 (passed_under _ _) (Inputs Rt)) Run End) as [Ru (_ & Later & _)].
+    pose proof (@caller_keeps (Reserved (next t)) E N global layout T functions outside Free Safe m) as SafeRun.
+    destruct (@resumes_from (Reserved (next t)) _ _ _ _ _ _ _ (le_n _) SafeRun Rt
+      (proj2 (@arguments_at_clock (Reserved (next t)) _ _ (le_n _)) (proj1 (passed_under _ _) (Inputs Rt)))
+      Run End) as [Ru (_ & Later & _)].
     exact (conj Ru (Nat.le_trans _ _ _ Le Later)).
 Qed.
 

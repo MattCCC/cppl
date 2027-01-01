@@ -21,28 +21,32 @@ Variable layout : sym -> option (list (sym * rty * option value)).
 Variable T : tables.
 Variable functions : positive -> option func.
 Variable outside : nat -> positive -> list rv -> exec rv.
-Hypothesis Free : token_free N global layout.
-Hypothesis Keeps : forall m, keep_tokens (outside m).
 Local Abbreviation run := (caller_at E N global layout T functions outside).
 Local Abbreviation higher := (caller_above E N global layout T functions outside).
 
-Theorem nested_answer : forall k above i args d s j bs e t o u,
-  reached s -> Forall (passes_below (next s)) args ->
+Section ImportedTokens.
+Context {basis : token_basis}.
+Hypothesis Free : tables_covered N global layout.
+Hypothesis Keeps : forall m, keep_tokens (outside m).
+
+Lemma reserved_answer : forall k above i args d s j bs e t o u,
+  initial_tokens basis <= next s -> reached s -> Forall (passes_below (next s)) args ->
   makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
   run (above + k) i args d s = Some o -> ends_on o u ->
-  reached u /\ later s u /\ reached t /\ next s <= next t /\
+  reached u /\ @later no_imports s u /\ reached t /\ next s <= next t /\
   exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
-    reached after /\ later t after.
+    reached after /\ @later no_imports t after.
 Proof.
-  intros k above i args d s j bs e t o u R A Call Done End.
-  destruct (caller_made_call E N global layout T functions outside Free Keeps
-    _ _ _ _ _ _ _ _ _ _ R A Call) as [[[Rt Time] Args] Halt].
+  intros k above i args d s j bs e t o u Bound R A Call Done End.
+  pose proof (proj2 (arguments_at_clock _ _ Bound) (proj1 (passed_under _ _) A)) as Given.
+  destruct (reserved_call E N global layout T functions outside Free Keeps
+    _ _ _ _ _ _ _ _ _ _ Bound R A Call) as [[[Rt Time] Args] Halt].
   pose proof (caller_keeps E N global layout T functions outside Free Keeps k) as Safe.
   assert (Continued : forall h, run k j bs e t <> halted h).
   { intros h Stop.
     pose proof (runs_alike _ rv (next s) _
       (caller_only_calls E N global layout T functions outside Free Keeps _ k
-        (reached_stores (next s)) above i args _ (proj1 (passed_under _ _) A))
+        (stores_at_clock _ Bound) above i args _ Given)
       (run k) Safe (answering (run k) j bs e t (halted h)) d s) as Same.
     assert (Agree : forall b rs m z, answering (run k) j bs e t (halted h) b rs m z = run k b rs m z).
     { intros b rs m z. unfold answering. destruct (is_call _ _ _ _ _ _ _ _) eqn:Test; [|reflexivity].
@@ -50,8 +54,8 @@ Proof.
     specialize (Same (fun b rs m z _ _ => Agree b rs m z) (le_n _) (conj R (le_n _))).
     cbv beta in Same. rewrite (Halt h), caller_above_level, Done in Same.
     destruct o, h; try contradiction; discriminate. }
-  destruct (resumes _ _ _ _ _ _ _ (caller_keeps E N global layout T functions outside Free Keeps _)
-    R (proj1 (passed_under _ _) A) Done End) as [Ru Outer].
+  destruct (resumes_from _ _ _ _ _ _ _ Bound (caller_keeps E N global layout T functions outside Free Keeps _)
+    R Given Done End) as [Ru Outer].
   split; [exact Ru|]. split; [exact Outer|]. split; [exact Rt|]. split; [exact Time|].
   assert (Finished : exists reply after, run k j bs e t = Some reply /\ ends_on reply after).
   { destruct (run k j bs e t) as [[a r|a x| |]|].
@@ -62,7 +66,23 @@ Proof.
     - exact (False_rect _ (Continued HaltDeep eq_refl)). }
   destruct Finished as (reply & after & Reply & Ends).
   exists reply, after. split; [exact Reply|]. split; [exact Ends|].
-  exact (resumes _ _ _ _ _ _ _ Safe Rt Args Reply Ends).
+  exact (resumes_from _ _ _ _ _ _ _ (Nat.le_trans _ _ _ Bound Time) Safe Rt Args Reply Ends).
+Qed.
+End ImportedTokens.
+
+Hypothesis Free : token_free N global layout.
+Hypothesis Keeps : forall m, keep_tokens (outside m).
+
+Theorem nested_answer : forall k above i args d s j bs e t o u,
+  reached s -> Forall (passes_below (next s)) args ->
+  makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
+  run (above + k) i args d s = Some o -> ends_on o u ->
+  reached u /\ later s u /\ reached t /\ next s <= next t /\
+  exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
+    reached after /\ later t after.
+Proof.
+  intros k above i args d s j bs e t o u.
+  exact (@reserved_answer no_imports Free Keeps k above i args d s j bs e t o u (Nat.le_0_l _)).
 Qed.
 End Caller.
 
@@ -128,7 +148,7 @@ Theorem nested_definition : forall beyond x g f N global layout T functions outs
   past_names kernel_names beyond ->
   (outside = lent_kernel beyond (host x) \/
     (g = None /\ f = F_definitions /\ outside = kernel_at (host x))) ->
-  functions define_point = None -> token_free N global layout ->
+  functions define_point = None -> tables_at (next s) N global layout ->
   reached s -> Forall (passes_below (next s)) args ->
   let run := caller_at (host x) N global layout T functions outside in
   let bs := [RLoc (reached_by x g); definition_argument x] in
@@ -144,9 +164,10 @@ Theorem nested_definition : forall beyond x g f N global layout T functions outs
 Proof.
   intros beyond x g f N global layout T functions outside above i args d s k e o u
     Past Route External Free R A run bs Call Done End H Name.
-  assert (Safe : forall m, keep_tokens (outside m)).
+  assert (Safe : forall m, @keep_tokens (Reserved (next s)) (outside m)).
   { destruct Route as [->|(_ & _ & ->)]; [apply lent_kernel_keeps|apply kernel_keeps]. }
-  destruct (nested_answer _ _ _ _ _ _ _ Free Safe _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
+  destruct (@reserved_answer _ _ _ _ _ _ _ (Reserved (next s)) Free Safe
+    _ _ _ _ _ _ _ _ _ _ _ _ (le_n _) R A Call Done End)
     as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & _ & Inner).
   split; [exact Ru|]. split; [exact Outer|]. split; [exact Rx|]. split; [exact Time|].
   change (match functions define_point with
