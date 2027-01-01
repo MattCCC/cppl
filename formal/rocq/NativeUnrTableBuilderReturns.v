@@ -8345,6 +8345,111 @@ Proof.
   exact (conj Core (conj (ex_intro _ pre Returned) Past)).
 Qed.
 
+(* The receiver of the first factor is declared before the variable
+   search. Registration itself cannot supply its detached tree. *)
+Definition older_dispatch i init es a :=
+  exists prefix entry e rest tau own h K id args k,
+    let cmd := Invoke id args k in let p := at_host i tau own h cmd K in
+    es = prefix ++ e :: rest /\ runs (initial i init) prefix entry /\
+    calling (snd entry) = Some p /\ mutates cmd = true /\
+    NativeUnrTableRouting.clock entry <= a.
+
+Definition factor_birth i init es a (K : list NativeUnrMachine.frame) :=
+  forall d F, K = expression_stack d F ->
+    ~ prior_tree i init es d \/
+    (prior_tree i init es d /\ older_dispatch i init es a).
+
+Lemma before_registration : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  runs (initial i init) es z ->
+  forall prefix x d F, runs (initial i init) prefix x ->
+  List.length prefix <= List.length es ->
+  reads_from i init a (List.length prefix) ->
+  S d < NativeUnrTableRouting.clock x ->
+  factor_declaration i init es (expression_stack d F) ->
+  ~ prior_tree i init es d \/ (prior_tree i init es d /\ older_dispatch i init es a).
+Proof.
+  intros * Ready Ow Fit Earlier Prior Run. intros * Reach Len Reads Age Birth.
+  destruct (Birth d F eq_refl) as (pre & r & site & choices & own & live & K & k & y & tail &
+    Split & Start & Head & Time & Next).
+  set (first := at_host i choices own live (Begin (enc_expression [] 0) k) K).
+  set (v := (r,(A.outside false site first,0))) in *.
+  change (runs (initial i init) pre v) in Start.
+  assert (Short : List.length pre <= List.length es) by (rewrite Split,length_app;lia).
+  assert (Tick : NativeUnrTableRouting.clock v = S d).
+  { change (next (client live) + 0 = S d). now rewrite Nat.add_0_r. }
+  destruct (detached (fst r)) eqn:Shape.
+  - left. intros (old & more & other & mark & picks & owner & saved & J & cb & History & Past & Clock & Pending).
+    rewrite History in Run.
+    pose proof (drop_walk _ _ _ _ _ Past _ _ Run) as Steps.
+    inversion Steps as [|? ev [t w] ? ? Two _];subst ev.
+    assert (Early : List.length old <= List.length es) by (rewrite History,length_app;lia).
+    destruct (NativeUnrTableLastCache.same_advancing_step _ _ _ Ready Ow Fit Earlier _ _ _ _ Start Past Short Early
+      _ _ _ _ Head Two) as [Same _].
+    + rewrite Tick. change (S d = next (client saved) + 0). now rewrite Clock,Nat.add_0_r.
+    + rewrite Tick,Next. lia.
+    + change (next (client saved) + 0 < NativeUnrTablePosted.clock w). rewrite Nat.add_0_r.
+      destruct other as [hdr saved']. exact (declaration_time _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Two).
+    + apply Pending. change (detached (fst (fst v)) = Leaf) in Shape.
+      now rewrite Same in Shape.
+  - right. split.
+    { exists pre,tail,r,site,choices,own,live,K,k. split;[exact Split|]. split;[exact Start|].
+      split;[exact Time|]. rewrite Shape. discriminate. }
+    assert (Before : List.length pre < List.length prefix).
+    { destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Start Reach) as
+        [Same|[(e & u & rest & _ & _ & Whole)|(e & u & rest & One & Later & Whole)]].
+      - rewrite Same in Tick. lia.
+      - rewrite Whole,length_app. cbn [List.length]. lia.
+      - assert (Back : runs x (e::rest) v) by (econstructor;eassumption).
+        pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ Back _ Reach
+          ltac:(now rewrite <- length_app,<- Whole)). lia. }
+    destruct (reads_from_launch _ _ _ Ready Ow Fit Earlier Prior _ _ _ Start Short (ex_intro _ site eq_refl))
+      as [(front & u & e & rest & rho & held & saved & J & id & args & resume & Cut & Access & Call & Mut)|[[_ Empty] _]].
+    + exists front,u,e,(rest ++ BeginCell (enc_expression [] 0) :: tail),rho,held,saved,J,id,args,resume.
+      split;[rewrite Split,Cut,<- app_assoc;reflexivity|]. split;[exact Access|].
+      split;[exact Call|]. split;[exact Mut|]. apply Nat.nlt_ge. intro Late.
+      pose proof (Reads _ _ _ _ _ _ _ _ _ Access ltac:(rewrite Cut,length_app in Before;lia) Late Call)
+        as Read. congruence.
+    + change (detached (fst r) = Leaf) in Empty. congruence.
+Qed.
+
+Definition registered_site cs i init es a n k K ty w s parts :=
+  framed_site cs i init es a n k K ty w s parts /\ factor_birth i init es a K.
+
+Lemma registered_at_miss : forall cs i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  variable_miss_with cs (framed_site cs i init es a) i init es z a ->
+  variable_miss_with cs (registered_site cs i init es a) i init es z a.
+Proof.
+  intros cs. intros * Ready Ow Fit Earlier Prior
+    (prefix & [data node] & suffix & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k &
+      M & c & ds & limits & G & budget & Cut & Start & Rem & (out & Here) & At & Model & Valid & Key &
+      Empty & Tick & Low & Site & Typed & Apart & TKey & Width & (parts & U & Factors & Other & FKey & Proper & Frame & Opened) & Reads).
+  cbn [snd] in Here. subst node.
+  assert (Birth : factor_birth i init es a J).
+  { intros d F Stack.
+    destruct Opened as [Birth (pre & z0 & armed & st & tau & own & h & L & b & term & start & j & old & J0 & cf &
+      ms & v & ds0 & lm & G0 & code & _ & _ & _ & SiteAt & _ & _ & _ & _ & _ & _ & Same & _)].
+    rewrite Stack in Same,Birth. unfold expression_stack in Same. injection Same as <- _ _.
+    destruct Frame as (_ & _ & _ & base & N & _ & _ & Older & _).
+    assert (Early : S d < n) by
+      (exact (running_below _ _ _ _ _ _ _ _ SiteAt _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _))).
+    assert (Run : runs (initial i init) es z) by (rewrite Cut;exact (routed_join _ _ _ _ _ Start Rem)).
+    refine (before_registration _ _ _ _ _ Ready Ow Fit Earlier Prior Run _ _ _ _ Start _ Reads _ Birth).
+    - rewrite Cut,length_app. lia.
+    - change (S d < next (src held mem) + 0).
+      rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At). cbn [next]. lia. }
+  eexists prefix,_,suffix,rho,held,mem,J,f,tail,ty,q,n,w,sign,key,k,M,c,ds,limits,G,budget.
+  split;[exact Cut|]. split;[exact Start|]. split;[exact Rem|]. split;[now exists out|].
+  split;[exact At|]. split;[exact Model|]. split;[exact Valid|]. split;[exact Key|].
+  split;[exact Empty|]. split;[exact Tick|]. split;[exact Low|]. split;[exact Site|].
+  split;[exact Typed|]. split;[exact Apart|]. split;[exact TKey|]. split;[exact Width|].
+  split;[|exact Reads]. exists parts. exact (conj U (conj Factors (conj Other
+    (conj FKey (conj Proper (conj Frame (conj Opened Birth))))))).
+Qed.
+
 Definition dispatched_selection prefix_rows i init es z state a own k K ty w s parts :=
   (rejected_factor i init es z a own k K ty w s parts \/
    branch w s parts = Direct /\
@@ -8381,7 +8486,8 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
     applied_definition i init es z own a k K ty base n p resume F H d w s parts ds limits G r St.
 
 Definition after_dispatch prefix_rows i init es z state a :=
-  registration_result (fun _ => dispatched_selection prefix_rows i init es z state a) i init es z a.
+  registration_result (fun _ own k K ty w s parts => factor_birth i init es a K /\
+    dispatched_selection prefix_rows i init es z state a own k K ty w s parts) i init es z a.
 
 Lemma dispatch_in_run : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -8641,10 +8747,19 @@ Proof.
       r b site u tau cmd K own h eq_refl Path (framed_site cs i init es a) Find).
   - destruct (variable_find_in_run cs i init es z a Ready Ow Fit Earlier Prior
       r b site u tau cmd K own h j tail eq_refl Current Path (framed_site cs i init es a) Find) as [Done|Miss];[now left|].
-    destruct (registration_ordered cs i init es z a Ready Ow Fit Earlier Prior
-      r b site u tau cmd K own h eq_refl Current Path Call (framed_site cs i init es a)
-      (fun _ => dispatched_selection cs i init es z s a)
-      (dispatch_in_run cs i init es z a Ready Ow Fit Earlier Prior tau own h cmd K Current Path Call) Miss) as [Done|Later];[now left|right;now right].
+    pose proof (registered_at_miss _ _ _ _ _ _ Ready Ow Fit Earlier Prior Miss) as Framed.
+    refine (or_ind (fun Done => or_introl Done) (fun Later => or_intror (or_intror Later))
+      (registration_ordered cs i init es z a Ready Ow Fit Earlier Prior
+      r b site u tau cmd K own h eq_refl Current Path Call (registered_site cs i init es a)
+      (fun _ held k J ty w sign parts => factor_birth i init es a J /\
+        dispatched_selection cs i init es z s a held k J ty w sign parts)
+      _ Framed)).
+    intros rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget
+      cv Variables Last KeyAt KeptAt [Site Birth] Frame Proper Paid Valid Width Decl Selected.
+    destruct (dispatch_in_run cs i init es z a Ready Ow Fit Earlier Prior tau own h cmd K Current Path Call
+      rho held k J ty q n f idx b' d test ok bad result yes no w sign parts M T ds limits G budget
+      Variables Last KeyAt KeptAt Site Frame Proper Paid Valid Width Decl Selected)
+      as [Done|Advanced];[now left|right;exact (conj Birth Advanced)].
 Qed.
 
 Theorem table_with_expression :
@@ -8706,4 +8821,48 @@ Proof.
     exists a. split;[exact Path|]. split;[exact Call|]. right. split;[|exact More'].
     exists pre,x,rest,picks,owner,held,F,resume,L,clock. split;[exact Split|]. split;[exact Start|].
     split;[exists st;now rewrite At|exact (conj Tail Seen)].
+Qed.
+
+From CppL Require NativeUnrDefinitionLoads.
+
+Theorem table_on_checks :
+  (forall ctx im init, let i := Check ctx im in ready i ->
+   NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (match cmd with
+    | Load q _ => ~ NativeUnrBufferCountOrigin.argument_slot i q
+    | Invoke _ _ _ => needs_caller i init es z cmd s
+    | _ => False
+    end) ->
+   (live_arithmetic i init es z (fst r) cmd own h ->
+      row_origin i init n (fst r) cmd s \/
+      (after_truth i init es z own h cmd /\
+       (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
+         (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
+           expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
+           expression_dispatch i init es z s a []) \/ reached_impossible i init es z a /\
+           (pending_expression i init es z \/ after_constraint i init es z a (expression_dispatch i init es z s a)))) /\
+       (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s) ->
+  m7 sorted_table.
+Proof.
+  intro Other. apply table_with_expression.
+  intros i init Ready pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Linear.
+  pose proof View as (_ & Ow & _ & _ & G & Lead & _).
+  destruct (NativeUnrDefinitionLoads.open_checks i G tau cmd K s Ow Lead init n (fst r) Request)
+    as (ctx & im & Eq & Room). subst i.
+  refine (Other ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior _ Linear).
+  destruct cmd; cbn [requests_rows] in Request; try contradiction.
+  - destruct Request as (v & l & x & ds & k1 & events & data & node & t & w & tick & held & mem & frames &
+      _ & _ & _ & Outside & _). exact (Outside I).
+  - apply More. exact (proj1 Request).
 Qed.
