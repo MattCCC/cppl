@@ -304,6 +304,9 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.range_difference_in_run
   NativeUnrTableBuilderReturns.read_difference_in_run
   NativeUnrTableBuilderReturns.boolean_range
+  NativeUnrTableBuilderReturns.carried_slot
+  NativeUnrTableBuilderReturns.right_box
+  NativeUnrTableBuilderReturns.delivered_slot
   NativeUnrTableBuilderReturns.advance_right
   NativeUnrTableBuilderReturns.continue_second
   NativeUnrTableBuilderReturns.wrap_refused_on_stack

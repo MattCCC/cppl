@@ -242,6 +242,8 @@ Definition after_operand_value E a k K M c rows x reject
     fetch M ty = Some (type_value w sign) /\ root ty <> a /\ fits_width w /\
     right_callback a c ret K M /\
     rejected_right reject ret (Automatic c :: K) L /\
+    (exists take, k (NativeUnrTableSubtractText.successful rows x) =
+       Begin (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression rows x)) take) /\
     passage E [] start (Running (builder_value a term ty ret) (Automatic c::K) (State L (S (S c))))) \/
   (exists bit ret, boolean_return ret /\
     (exists p n d, k = boolean_reply a p n d) /\
@@ -337,6 +339,7 @@ Proof.
       exact (NativeCxxLogic.fetch_here _ _ _ [] _).
     + split;[change (S n <> a);lia|]. split;[exact Width|].
       split;[left;now exists refute,p,n|]. split;[exact (Fail cl c rows z)|].
+      split;[destruct refute;eexists;reflexivity|].
       exact (NativeUnrTableBuildEqualityInputs.second_operand E refute a p n R q K c fields rows z Obj Ptr Late ltac:(lia)).
 Qed.
 
@@ -381,6 +384,8 @@ Proof.
       rewrite NativeCxxLogic.fetch_there;[exact Get|exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Get Below))]. }
     left. exists (value_argument b cl 1),(NativeCxxValue.member b F_type).
     enough (Action : exists next, right_callback a c next F R /\ rejected_right reject next (Automatic c :: F) L /\
+      (exists take, k (NativeUnrTableSubtractText.successful rows z) =
+         Begin (VExp (RClass C_Expression) (RClass C_CoreError) true (enc_expression rows z)) take) /\
       passage E [] (Running (k (NativeUnrTableSubtractText.successful rows z)) F (State R c))
         (Running (value_call (at_cell a) b cl 1 next) (Automatic c :: F) (State L (S (S c))))).
     { destruct Action as [next Step]. exists next,y,w,s.
@@ -394,7 +399,7 @@ Proof.
         split;[unfold R,fetch;rewrite NativeCxxHeapLogic.lookup_update_other by (change (S (S n) <> a);lia);exact Ptr|].
         split;[eapply NativeCxxLogic.fetch_member;[exact Source|reflexivity]|].
         split;[unfold R,fetch;rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia);exact Flag|exact Cmp]. }
-      split;[exact Fail|].
+      split;[exact Fail|]. split;[eexists;reflexivity|].
       refine (compare_second E a p cl R n K b c rows z fields x y (Supply _ _ Obj)
         (Supply _ _ _) _ Live (Supply _ _ Args)).
       + unfold R,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (S (S n) <> a);lia). exact Ptr.
@@ -402,7 +407,7 @@ Proof.
         rewrite NativeCxxHeapLogic.lookup_cons_ne;[exact Cell|exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Source Below))].
     - exists (NativeUnrTableBuildOperands.from_rhs (at_cell a) b c). split.
       { right. right. exists b,ret,K. now split. }
-      split;[exact Fail|].
+      split;[exact Fail|]. split;[eexists;reflexivity|].
       exact (unbounded_second E R c (at_cell a) b o w s x y ret K fields cl rows z Obj Source Cell Live Below). }
   split.
   - intros holds Flag Cmp reject passed Fail cell c rows z fields R Below Obj. apply Side with (fields:=fields);[exact Below|exact Obj|].
