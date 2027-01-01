@@ -65,6 +65,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.probe_reply
   NativeUnrCheckDelivery.no_read_before_end
   NativeUnrCheckDelivery.end_before_load
+  NativeUnrCheckDelivery.continue_probe
   NativeUnrCheckDelivery.completed_before_request
   NativeUnrCheckDelivery.charged_interval
   NativeUnrCheckDelivery.guard_request
