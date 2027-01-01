@@ -237,6 +237,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.registration_using
   NativeUnrTableBuilderReturns.registration_birth
   NativeUnrTableBuilderReturns.original_cell
+  NativeUnrTableBuilderReturns.returned_on_stack
   NativeUnrTableBuilderReturns.finished_on_stack
   NativeUnrTableBuilderReturns.index_refused_on_stack
   NativeUnrTableBuilderReturns.dispatch_using
@@ -263,6 +264,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.empty_reverse_in_run
   NativeUnrTableBuilderReturns.resume_boolean
   NativeUnrTableBuilderReturns.boolean_reverse_in_run
+  NativeUnrTableBuilderReturns.final_constraints
+  NativeUnrTableBuilderReturns.continue_facts
   NativeUnrTableBuilderReturns.continue_boolean
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
