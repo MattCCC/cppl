@@ -3,45 +3,58 @@ Print Assumptions NativeKernelCheckCond.select_fits.
 Print Assumptions NativeKernelCheckCond.fetch_cons_transfer.
 Print Assumptions NativeKernelCheckCond.select_decodes.
 Print Assumptions NativeKernelCheckCond.conditional_checks.
+Print Assumptions NativeKernelCheckCond.checked_cond.
 Print Assumptions NativeKernelCheckCond.under_cond.
 
 From CppL Require NativeKernelCheckDischarge.
+Print Assumptions NativeKernelCheckDischarge.checked_imp_intro.
 Print Assumptions NativeKernelCheckDischarge.under_imp_intro.
 
 From CppL Require NativeKernelCheckDisjunction.
+Print Assumptions NativeKernelCheckDisjunction.checked_or_intro.
 Print Assumptions NativeKernelCheckDisjunction.under_or_intro.
 
 From CppL Require NativeKernelCheckEliminations.
+Print Assumptions NativeKernelCheckEliminations.checked_and_elim.
 Print Assumptions NativeKernelCheckEliminations.under_and_elim.
 
 From CppL Require NativeKernelCheckExistential.
+Print Assumptions NativeKernelCheckExistential.checked_exists_elim.
 Print Assumptions NativeKernelCheckExistential.under_exists_elim.
 
 From CppL Require NativeKernelCheckFalsity.
+Print Assumptions NativeKernelCheckFalsity.checked_false_elim.
 Print Assumptions NativeKernelCheckFalsity.under_false_elim.
 
 From CppL Require NativeKernelCheckFloat.
+Print Assumptions NativeKernelCheckFloat.checked_float.
 Print Assumptions NativeKernelCheckFloat.under_float.
 
 From CppL Require NativeKernelCheckGeneralization.
+Print Assumptions NativeKernelCheckGeneralization.checked_all_intro.
 Print Assumptions NativeKernelCheckGeneralization.under_all_intro.
 
 From CppL Require NativeKernelCheckHypothesis.
+Print Assumptions NativeKernelCheckHypothesis.checked_hyp.
 Print Assumptions NativeKernelCheckHypothesis.under_hyp.
 
 From CppL Require NativeKernelCheckImplication.
+Print Assumptions NativeKernelCheckImplication.checked_imp_elim.
 Print Assumptions NativeKernelCheckImplication.under_imp_elim.
 
 From CppL Require NativeKernelCheckInduction.
 Print Assumptions NativeKernelCheckInduction.integer_type_rooted.
 Print Assumptions NativeKernelCheckInduction.induction_kinds.
 Print Assumptions NativeKernelCheckInduction.induction_checks.
+Print Assumptions NativeKernelCheckInduction.checked_induction.
 Print Assumptions NativeKernelCheckInduction.under_induction.
 
 From CppL Require NativeKernelCheckInteger.
+Print Assumptions NativeKernelCheckInteger.checked_int.
 Print Assumptions NativeKernelCheckInteger.under_int.
 
 From CppL Require NativeKernelCheckIntroductions.
+Print Assumptions NativeKernelCheckIntroductions.checked_and_intro.
 Print Assumptions NativeKernelCheckIntroductions.under_and_intro.
 
 From CppL Require NativeKernelCheckLin.
@@ -55,20 +68,26 @@ Print Assumptions NativeKernelCheckLin.facts_ok.
 Print Assumptions NativeKernelCheckLin.lin_checks.
 Print Assumptions NativeKernelCheckLin.lin_fact_size.
 Print Assumptions NativeKernelCheckLin.lin_firstn.
+Print Assumptions NativeKernelCheckLin.checked_lin.
 Print Assumptions NativeKernelCheckLin.under_lin.
 
 From CppL Require NativeKernelCheckOrE.
+Print Assumptions NativeKernelCheckOrE.checked_or_elim.
 Print Assumptions NativeKernelCheckOrE.under_or_elim.
 
 From CppL Require NativeKernelCheckReflexivity.
+Print Assumptions NativeKernelCheckReflexivity.checked_refl.
 Print Assumptions NativeKernelCheckReflexivity.under_refl.
 
 From CppL Require NativeKernelCheckTransport.
 Print Assumptions NativeKernelCheckTransport.fetch_cons_transfer.
+Print Assumptions NativeKernelCheckTransport.checked_equality_elim.
 Print Assumptions NativeKernelCheckTransport.under_equality_elim.
 
 From CppL Require NativeKernelCheckUniversal.
+Print Assumptions NativeKernelCheckUniversal.checked_all_elim.
 Print Assumptions NativeKernelCheckUniversal.under_all_elim.
 
 From CppL Require NativeKernelCheckWitness.
+Print Assumptions NativeKernelCheckWitness.checked_exists_intro.
 Print Assumptions NativeKernelCheckWitness.under_exists_intro.

@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -36,10 +43,10 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
-Lemma under_or_elim : forall refuse j, under_below refuse j ->
-  forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> under_case refuse (NEOrE D e e1 e2).
+Lemma checked_or_elim : forall refuse child external j, child_cases child j ->
+  forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> frame_case (checking_body refuse child external) (NEOrE D e e1 e2).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros refuse j IH D e e1 e2 Z. under_prefix.
+  intros refuse child external j IH D e e1 e2 Z. under_prefix.
   (* Release each completed branch before entering the next recursive check. *)
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
@@ -60,5 +67,12 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   Optimize Proof.
   Optimize Heap.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
+Qed.
+
+Lemma under_or_elim : forall refuse j, under_below refuse j ->
+  forall D e e1 e2, native_evid_size (NEOrE D e e1 e2) <= j -> under_case refuse (NEOrE D e e1 e2).
+Proof.
+  intros refuse j IH D e e1 e2 Z.
+  exact (direct_case refuse _ (checked_or_elim refuse _ _ j (direct_children _ _ IH) D e e1 e2 Z)).
 Qed.
 End Cases.

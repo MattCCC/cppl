@@ -1,4 +1,10 @@
+From CppL Require NativeKernelCheckTargets.
+Print Assumptions NativeKernelCheckTargets.direct_children.
+Print Assumptions NativeKernelCheckTargets.direct_case.
+
 From CppL Require NativeKernelCheckUnder.
+Print Assumptions NativeKernelCheckUnder.checked_next.
+Print Assumptions NativeKernelCheckUnder.checking_children.
 Print Assumptions NativeKernelCheckUnder.under_next.
 Print Assumptions NativeKernelCheckUnder.under_every.
 Print Assumptions NativeKernelCheckUnder.check_under_spec.

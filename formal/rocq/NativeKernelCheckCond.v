@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -154,10 +161,10 @@ Proof.
     cbn [teq]. rewrite ty_eqb_refl. reflexivity.
 Qed.
 
-Lemma under_cond : forall refuse j, under_below refuse j ->
-  forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> under_case refuse (NECond T0 c0 t0 f0 M0 e1 e2).
+Lemma checked_cond : forall refuse child external j, child_cases child j ->
+  forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> frame_case (checking_body refuse child external) (NECond T0 c0 t0 f0 M0 e1 e2).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros refuse j IH T0 c0 t0 f0 M0 e1 e2 Z. under_prefix.
+  intros refuse child external j IH T0 c0 t0 f0 M0 e1 e2 Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: destruct T0 as [w s | | | |]; cbn [form] in *; try discriminate.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
@@ -215,5 +222,12 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   use_decisions.
   close_framed; left; split; [eexists; reflexivity|].
   eapply (conditional_checks ds L G H w s c1 t f A u a e1 e2 kcond kfalse); assumption.
+Qed.
+
+Lemma under_cond : forall refuse j, under_below refuse j ->
+  forall T0 c0 t0 f0 M0 e1 e2, native_evid_size (NECond T0 c0 t0 f0 M0 e1 e2) <= j -> under_case refuse (NECond T0 c0 t0 f0 M0 e1 e2).
+Proof.
+  intros refuse j IH T0 c0 t0 f0 M0 e1 e2 Z.
+  exact (direct_case refuse _ (checked_cond refuse _ _ j (direct_children _ _ IH) T0 c0 t0 f0 M0 e1 e2 Z)).
 Qed.
 End Cases.

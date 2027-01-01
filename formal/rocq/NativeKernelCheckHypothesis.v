@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -36,9 +43,9 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
-Lemma under_hyp : forall refuse k, under_case refuse (NEHyp k).
+Lemma checked_hyp : forall refuse child external k, frame_case (checking_body refuse child external) (NEHyp k).
 Proof.
-  intros refuse k. under_prefix.
+  intros refuse child external k. under_prefix.
   all: udrive (I) validate_ok ds L H pl pa.
   all: try solve [numerals; rewrite ?length_rev in *; lia].
   rewrite length_rev in *.
@@ -64,5 +71,11 @@ Proof.
   all: try replace ((Z.of_nat (List.length G) - Z.of_nat bk) mod 18446744073709551616)%Z with (Z.of_nat (List.length G - bk))
     by (numerals; rewrite Z.mod_small by lia; lia).
   all: udrive (I) validate_ok ds L H pl pa.
+Qed.
+
+Lemma under_hyp : forall refuse k, under_case refuse (NEHyp k).
+Proof.
+  intros refuse k.
+  exact (direct_case refuse _ (checked_hyp refuse _ _ k)).
 Qed.
 End Cases.

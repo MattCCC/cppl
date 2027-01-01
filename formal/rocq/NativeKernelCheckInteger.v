@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -40,9 +47,9 @@ Let int_undecoded_rule := rule int_undecoded_ok.
 #[local] Hint Extern 1 (locals_at _ _ _) => eapply locals_here; [lookup_tac | assumption | assumption] : kernel_specs.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
-Lemma under_int : forall refuse k ts, under_case refuse (NEInt k ts).
+Lemma checked_int : forall refuse child external k ts, frame_case (checking_body refuse child external) (NEInt k ts).
 Proof.
-  intros refuse k ts.
+  intros refuse child external k ts.
   destruct (collect (map type_of_native ts)) as [us|] eqn:Ets; [rewrite <- (decoded_types _ _ Ets) in *|].
   all: under_prefix.
   all: udrive (I) validate_ok ds L H pl pa.
@@ -50,5 +57,11 @@ Proof.
   all: try rewrite Z.mod_small by (unfold fits_index in FC; numerals; lia).
   all: try rewrite map_map.
   all: udrive (I) validate_ok ds L H pl pa.
+Qed.
+
+Lemma under_int : forall refuse k ts, under_case refuse (NEInt k ts).
+Proof.
+  intros refuse k ts.
+  exact (direct_case refuse _ (checked_int refuse _ _ k ts)).
 Qed.
 End Cases.

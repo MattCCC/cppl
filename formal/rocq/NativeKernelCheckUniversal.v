@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -37,10 +44,17 @@ Let validate_ok := validate_spec type_of_ok describe_kind_ok.
 #[local] Hint Extern 1 (context_at _ _ _) => split; [eassumption | eexists; gives_tac] : kernel_specs.
 #[local] Hint Extern 1 (limits_at _ _ _) => split; [eassumption | gives_tac] : kernel_specs.
 
-Lemma under_all_elim : forall refuse j, under_below refuse j ->
-  forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> under_case refuse (NEAllE A e1 t).
-Proof. intros refuse j IH A e1 t Z. under_prefix. all: udrive IH validate_ok ds L H pl pa.
+Lemma checked_all_elim : forall refuse child external j, child_cases child j ->
+  forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> frame_case (checking_body refuse child external) (NEAllE A e1 t).
+Proof. intros refuse child external j IH A e1 t Z. under_prefix. all: udrive IH validate_ok ds L H pl pa.
   all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
   all: udrive IH validate_ok ds L H pl pa.
+Qed.
+
+Lemma under_all_elim : forall refuse j, under_below refuse j ->
+  forall A e1 t, native_evid_size (NEAllE A e1 t) <= j -> under_case refuse (NEAllE A e1 t).
+Proof.
+  intros refuse j IH A e1 t Z.
+  exact (direct_case refuse _ (checked_all_elim refuse _ _ j (direct_children _ _ IH) A e1 t Z)).
 Qed.
 End Cases.

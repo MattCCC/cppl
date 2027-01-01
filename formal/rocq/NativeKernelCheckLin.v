@@ -155,6 +155,13 @@ Definition lin_inv (ds : list definition) (L : core_limits) (G : list ty) (H : l
   | _ => idtac
   end.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -190,10 +197,11 @@ Proof.
   - change (y :: firstn (S i) ys = y :: (firstn i ys ++ [x])). f_equal. apply IH, N.
 Qed.
 
-Lemma under_lin : forall refuse j, under_below refuse j ->
-  forall fs k, native_evid_size (NELin fs k) <= j -> under_case refuse (NELin fs k).
-Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system_ok refutes_ok.
-  intros refuse j IH fs k Z. under_prefix.
+Lemma checked_lin : forall refuse child external j, child_cases child j ->
+  calls_system external -> calls_checker external ->
+  forall fs k, native_evid_size (NELin fs k) <= j -> frame_case (checking_body refuse child external) (NELin fs k).
+Proof using type_of_ok describe_kind_ok describe_in_context_ok.
+  intros refuse child external j IH System Checker fs k Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: try (unfold limits_fit, fits_index, fits_word in *; lia).
   all: lin_loop ds L G H fs pl pa.
@@ -231,9 +239,9 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system
   all: eapply wp_part_at; [cbn [memory root at_cell]; lookup_tac | reflexivity |].
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: rebase.
-  all: lazymatch goal with |- wp (kernel _ _ [_; _; ?b; _; _]) _ _ _ => let X := value_at b in let X := prop_of_value X in
+  all: lazymatch goal with |- wp (?ext _ _ [_; _; ?b; _; _]) _ _ _ => let X := value_at b in let X := prop_of_value X in
     eapply wp_pure;
-    [ eapply (arithmetic_system_ok refuse _ _ _ _ _ ds Fs X L G);
+    [ eapply (System refuse _ _ _ _ _ ds Fs X L G);
       [ below_tac | split; [assumption | eexists; gives_tac]
       | eapply shows_view; unfold fetch; cbn [memory root at_cell path version lookup current generation contents path_get];
         rewrite !Nat.eqb_refl; reflexivity
@@ -245,12 +253,26 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok arithmetic_system
     | intros mSys xSys LSys XS ] end.
   Optimize Proof.
   all: fgo; try solve [close_disturbed | close_rejected].
-  (* The automatic call rule for refutes leaves the checked certificate. *)
+  all: eapply wp_pure;
+    [ eapply (Checker refuse _ _ _ _ obj k L);
+      [ below_tac | gives_tac | exact So | exact Sf | gives_tac | fits_tac
+      | split; [assumption|gives_tac] ]
+    | result_tac; shapes
+    | cbv beta; intros ].
+  all: fgo; try solve [close_disturbed | close_rejected].
   all: destruct Y as [(wc & -> & Ck) | (text & ->)].
   all: fgo; try solve [close_disturbed | close_rejected].
   Optimize Proof.
   all: close_framed; left; split; [eexists; reflexivity|];
     eapply (lin_checks ds L G H _ fs k Fs); [exact OKs | exact MF | reflexivity | ];
     exists lSys; intros l' Hl; unfold linear_at, lin_ok_at_normal; rewrite (ADefs l' Hl); apply check_certificate_canonical, Ck.
+Qed.
+
+Lemma under_lin : forall refuse j, under_below refuse j ->
+  forall fs k, native_evid_size (NELin fs k) <= j -> under_case refuse (NELin fs k).
+Proof.
+  intros refuse j IH fs k Z.
+  exact (direct_case refuse _ (checked_lin refuse _ _ j (direct_children _ _ IH)
+    arithmetic_system_ok refutes_ok fs k Z)).
 Qed.
 End Cases.

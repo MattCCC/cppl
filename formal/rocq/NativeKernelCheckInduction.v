@@ -24,6 +24,13 @@ Local Open Scope list_scope.
 
 Abbreviation type_function name nth := ltac:(function_number "kernel/include/cppl/kernel/types.hpp" name nth) (only parsing).
 #[local] Set Default Proof Using "All".
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -75,10 +82,10 @@ Ltac close_induction :=
   | open_checks; let s := bound_of_checks in exists s; let l' := fresh "l" in let Hl := fresh "Hl" in intros l' Hl;
     match goal with R : induction_body _ _ _ = Some _ |- _ => eapply (induction_checks _ _ _ _ _ _ _ _ _ _ _ R) end;
     match goal with K : forall l, _ -> chk _ _ _ _ _ _ _ ?e = true |- chk _ _ _ _ _ _ _ ?e = true => apply K; lia end ].
-Lemma under_induction : forall refuse j, under_below refuse j ->
-  forall T0 e1 e2, native_evid_size (NEInd T0 e1 e2) <= j -> under_case refuse (NEInd T0 e1 e2).
+Lemma checked_induction : forall refuse child external j, child_cases child j ->
+  forall T0 e1 e2, native_evid_size (NEInd T0 e1 e2) <= j -> frame_case (checking_body refuse child external) (NEInd T0 e1 e2).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros refuse j IH T0 e1 e2 Z. under_prefix.
+  intros refuse child external j IH T0 e1 e2 Z. under_prefix.
   destruct P as [T x y | T Q | T Q | Q1 Q2 | Q1 Q2 | Q1 Q2 |]; known_members.
   2: destruct T.
   all: under_step IH validate_ok ds L H pl pa. Optimize Proof.
@@ -87,5 +94,12 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
   Optimize Heap.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof.
   all: close_induction.
+Qed.
+
+Lemma under_induction : forall refuse j, under_below refuse j ->
+  forall T0 e1 e2, native_evid_size (NEInd T0 e1 e2) <= j -> under_case refuse (NEInd T0 e1 e2).
+Proof.
+  intros refuse j IH T0 e1 e2 Z.
+  exact (direct_case refuse _ (checked_induction refuse _ _ j (direct_children _ _ IH) T0 e1 e2 Z)).
 Qed.
 End Cases.

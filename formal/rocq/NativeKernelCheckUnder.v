@@ -10,6 +10,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxMachine 
   NativeKernelCheckLin NativeKernelCheckIntroductions NativeKernelCheckEliminations NativeKernelCheckDisjunction
   NativeKernelCheckOrE NativeKernelCheckFalsity NativeKernelCheckInduction NativeKernelCheckWitness
   NativeKernelCheckExistential NativeKernelCheckFloat NativeKernelCheckInteger.
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelProgram NativeCxxPlatform.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -26,28 +27,51 @@ Hypothesis arithmetic_system_ok : arithmetic_system_refines.
 Hypothesis refutes_ok : refutes_refines.
 
 (* One case, from the cases of smaller evidence. *)
+Lemma checked_next : forall refuse child external j, child_cases child j ->
+  calls_system external -> calls_checker external ->
+  forall e, native_evid_size e <= j -> frame_case (checking_body refuse child external) e.
+Proof.
+  intros refuse child external j IH System Checker e Z. destruct e.
+  - apply checked_refl; assumption.
+  - eapply checked_all_intro; eassumption.
+  - eapply checked_all_elim; eassumption.
+  - apply checked_hyp; assumption.
+  - eapply checked_imp_intro; eassumption.
+  - eapply checked_imp_elim; eassumption.
+  - eapply checked_equality_elim; eassumption.
+  - eapply checked_cond; eassumption.
+  - eapply checked_lin; eassumption.
+  - eapply checked_and_intro; eassumption.
+  - eapply checked_and_elim; eassumption.
+  - eapply checked_or_intro; eassumption.
+  - eapply checked_or_elim; eassumption.
+  - eapply checked_false_elim; eassumption.
+  - eapply checked_induction; eassumption.
+  - eapply checked_exists_intro; eassumption.
+  - eapply checked_exists_elim; eassumption.
+  - apply checked_float; assumption.
+  - apply checked_int; assumption.
+Qed.
+
+Fixpoint checking_frames E external height : list rv -> exec rv :=
+  match height with
+  | O => fun _ => diverge
+  | S remaining => checking_body E (checking_frames E external remaining) external
+  end.
+
+Theorem checking_children : forall E external,
+  calls_system external -> calls_checker external ->
+  forall height, child_cases (checking_frames E external height) height.
+Proof.
+  intros E external System Checker height. induction height as [|h IH]; intros e Size; [lia|].
+  exact (checked_next E _ _ h IH System Checker e ltac:(lia)).
+Qed.
+
 Lemma under_next : forall refuse j, under_below refuse j -> forall e, native_evid_size e <= j -> under_case refuse e.
 Proof.
-  intros refuse j IH e Z. destruct e.
-  - apply under_refl; assumption.
-  - eapply under_all_intro; eassumption.
-  - eapply under_all_elim; eassumption.
-  - apply under_hyp; assumption.
-  - eapply under_imp_intro; eassumption.
-  - eapply under_imp_elim; eassumption.
-  - eapply under_equality_elim; eassumption.
-  - eapply under_cond; eassumption.
-  - eapply under_lin; eassumption.
-  - eapply under_and_intro; eassumption.
-  - eapply under_and_elim; eassumption.
-  - eapply under_or_intro; eassumption.
-  - eapply under_or_elim; eassumption.
-  - eapply under_false_elim; eassumption.
-  - eapply under_induction; eassumption.
-  - eapply under_exists_intro; eassumption.
-  - eapply under_exists_elim; eassumption.
-  - apply under_float; assumption.
-  - apply under_int; assumption.
+  intros refuse j IH e Size.
+  exact (direct_case refuse e (checked_next refuse _ _ j (direct_children _ _ IH)
+    arithmetic_system_ok refutes_ok e Size)).
 Qed.
 
 Lemma under_every : forall refuse j, under_below refuse j.

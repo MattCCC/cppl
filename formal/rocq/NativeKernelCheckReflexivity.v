@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -46,13 +53,18 @@ Ltac part_here :=
   lazymatch goal with |- wp (part (at_cell ?a) ?st) _ _ (State ?Mem _) =>
     let q := fresh "q" in let F := fresh "F" in let R := fresh "R" in
     eapply (wp_part Mem (at_cell a) st); [fetch_tac | apply extends_refl | reflexivity | intros q F R; cbv beta iota] end.
-Lemma under_refl : forall refuse, under_case refuse NERefl.
+Lemma checked_refl : forall refuse child external, frame_case (checking_body refuse child external) NERefl.
 Proof.
-  intros refuse. under_prefix. all: udrive (I) validate_ok ds L H pl pa.
+  intros refuse child external. under_prefix. all: udrive (I) validate_ok ds L H pl pa.
   all: repeat (part_here; udrive (I) validate_ok ds L H pl pa).
   use_decisions. destruct Ra as [_ Ea]. destruct Ra0 as [_ Ea0].
   close_framed; left; split; [eexists; reflexivity|]; eexists; split; [reflexivity|].
   exists 0; intros l' _; cbn [chk]. unfold normal_of. rewrite <- Ea, <- Ea0. apply term_eqb_refl.
 Qed.
 
+Lemma under_refl : forall refuse, under_case refuse NERefl.
+Proof.
+  intros refuse.
+  exact (direct_case refuse _ (checked_refl refuse _ _)).
+Qed.
 End Cases.

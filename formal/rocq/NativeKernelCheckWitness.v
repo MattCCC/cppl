@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -50,10 +57,10 @@ Ltac restated_exists :=
   end; use_decodes.
 #[local] Hint Extern 2 (fits_prop (NEx _ _)) => cbn [fits_prop]; split; first [assumption | fits_tac] : comparisons kernel_specs.
 #[local] Hint Resolve ty_compares_any : comparisons.
-Lemma under_exists_intro : forall refuse j, under_below refuse j ->
-  forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> under_case refuse (NEExI T t A e1).
+Lemma checked_exists_intro : forall refuse child external j, child_cases child j ->
+  forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> frame_case (checking_body refuse child external) (NEExI T t A e1).
 Proof using type_of_ok describe_kind_ok describe_in_context_ok.
-  intros refuse j IH T t A e1 Z. under_prefix.
+  intros refuse child external j IH T t A e1 Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: fold_built T A; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: restated_exists; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
@@ -64,5 +71,12 @@ Proof using type_of_ok describe_kind_ok describe_in_context_ok.
     change (NEx (encode_native_type T) (native_of_prop B)) with (native_of_prop (PEx T B)) in E;
     rewrite prop_of_encoded in E; injection E; intros; subst end.
   close_passed.
+Qed.
+
+Lemma under_exists_intro : forall refuse j, under_below refuse j ->
+  forall T t A e1, native_evid_size (NEExI T t A e1) <= j -> under_case refuse (NEExI T t A e1).
+Proof.
+  intros refuse j IH T t A e1 Z.
+  exact (direct_case refuse _ (checked_exists_intro refuse _ _ j (direct_children _ _ IH) T t A e1 Z)).
 Qed.
 End Cases.

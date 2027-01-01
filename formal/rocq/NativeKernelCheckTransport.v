@@ -22,6 +22,13 @@ Local Open Scope list_scope.
   repeat match goal with X : forall _ _, _ -> ?K _ _ |- _ => clear X | X : ~ _ |- _ => clear X end; Zify.zify; xlia zchecker.
 #[local] Unset Lia Cache.
 
+From CppL Require Import NativeKernelCheckTargets NativeKernelChildCases NativeKernelChildDrive.
+
+#[local] Ltac enter_seven ::= enter_checked.
+#[local] Ltac under_ih IH ds L pl pa ::= child_ih IH ds L pl pa.
+#[local] Ltac advance_under IH VIH ds L H pl pa next_case ::=
+  advance_frame IH VIH ds L H pl pa next_case.
+
 Section Cases.
 Hypothesis type_of_ok : type_of_refines.
 Hypothesis describe_kind_ok : describe_kind_refines.
@@ -117,14 +124,21 @@ Ltac transfer_cells F :=
         | (cbn [List.length]; rewrite ?length_rev in *; first [assumption | fits_tac])
         | (cbn [every]; split; [apply ty_fits_iff; assumption | assumption]) ].
 #[local] Hint Extern 2 (fits_prop (NEq _ _ _)) => cbn [fits_prop]; repeat split; first [assumption | fits_tac] : comparisons kernel_specs.
-Lemma under_equality_elim : forall refuse j, under_below refuse j ->
-  forall T0 x y C0 e1 e2, native_evid_size (NEEqE T0 x y C0 e1 e2) <= j -> under_case refuse (NEEqE T0 x y C0 e1 e2).
+Lemma checked_equality_elim : forall refuse child external j, child_cases child j ->
+  forall T0 x y C0 e1 e2, native_evid_size (NEEqE T0 x y C0 e1 e2) <= j -> frame_case (checking_body refuse child external) (NEEqE T0 x y C0 e1 e2).
 Proof.
-  intros refuse j IH T0 x y C0 e1 e2 Z. under_prefix.
+  intros refuse child external j IH T0 x y C0 e1 e2 Z. under_prefix.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: fold_built_eq T0 x y; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: decode_built; udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
   all: udrive IH validate_ok ds L H pl pa. Optimize Proof. Optimize Heap.
+Qed.
+
+Lemma under_equality_elim : forall refuse j, under_below refuse j ->
+  forall T0 x y C0 e1 e2, native_evid_size (NEEqE T0 x y C0 e1 e2) <= j -> under_case refuse (NEEqE T0 x y C0 e1 e2).
+Proof.
+  intros refuse j IH T0 x y C0 e1 e2 Z.
+  exact (direct_case refuse _ (checked_equality_elim refuse _ _ j (direct_children _ _ IH) T0 x y C0 e1 e2 Z)).
 Qed.
 End Cases.
