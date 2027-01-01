@@ -1,4 +1,37 @@
-From CppL Require NativeUnrCheckInputs.
-Print Assumptions NativeUnrCheckInputs.guarded_contracts
+From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckInputs.
+Print Assumptions NativeUnrDefinitionLoads.marked_table
+  NativeUnrDefinitionLoads.coefficient_member
+  NativeUnrCheckLoads.coefficient_entry
+  NativeUnrCheckLoads.coefficient_course
+  NativeUnrCheckLoads.route_course
+  NativeUnrCheckLoads.coefficient_prefix
+  NativeUnrCheckLoads.client_slot
+  NativeUnrCheckLoads.dispatch_slot
+  NativeUnrCheckLoads.segment_preserved
+  NativeUnrCheckLoads.loan_slot
+  NativeUnrCheckLoads.route_slot
+  NativeUnrCheckLoads.slot_in_run
+  NativeUnrCheckLoads.at_release
+  NativeUnrCheckLoads.auto_slot
+  NativeUnrCheckLoads.last_live
+  NativeUnrCheckLoads.no_later_release
+  NativeUnrCheckLoads.no_nested_release
+  NativeUnrCheckLoads.first_end
+  NativeUnrCheckLoads.response_when_live
+  NativeUnrCheckReturns.depth_report
+  NativeUnrCheckReturns.aligned_step
+  NativeUnrCheckReturns.no_read
+  NativeUnrCheckReturns.linked_live
+  NativeUnrCheckReturns.client_kept
+  NativeUnrCheckReturns.follow_passage
+  NativeUnrCheckReturns.release_holds
+  NativeUnrCheckReturns.find_release
+  NativeUnrCheckReturns.outside_end
+  NativeUnrCheckReturns.outside_body
+  NativeUnrCheckReturns.answered_later
+  NativeUnrCheckReturns.leave_root
+  NativeUnrCheckReturns.root_return
+  NativeUnrCheckReturns.checker_before_read
+  NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
   NativeUnrCheckInputs.request_inputs.

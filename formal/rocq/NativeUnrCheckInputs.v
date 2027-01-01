@@ -138,7 +138,8 @@ Proof.
 Qed.
 
 From CppL Require NativeUnrTableSorted NativeUnrTablePickedHost NativeUnrTableBuildSystemCall
-  NativeUnrTablePicks NativeUnrTableSearch NativeUnrTableAlive NativeUnrDefinitionLoads.
+  NativeUnrTablePicks NativeUnrTableSearch NativeUnrTableAlive NativeUnrDefinitionLoads
+  NativeUnrCheckReturns.
 From CppL Require Import NativeUnrAdaptive NativeUnrTableLoan NativeUnrBufferHost NativeUnrKernelMembers NativeUnrTableLogic.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i tau own h cmd K :=
@@ -153,9 +154,8 @@ Local Abbreviation system := NativeUnrTableBuildSystemCall.system_variant.
 Local Abbreviation at_table := NativeUnrTablePickedHost.at_table.
 Local Abbreviation before_table := (walk B.point event NativeUnrTablePickedHost.non_table_step).
 
-(* All completed activations are followed to the public continuation.
-   Keep the same physical store and picks, including the prefix of any
-   translation which has already returned. *)
+(* A coefficient checker returns to its actual continuation before any
+   expression-copy demand. Only the arithmetic translation remains. *)
 Definition pending_load i init es z :=
   exists prefix e post previous flag s path picks held mem j args k J,
     let call := Invoke j args k in let first := at_host i picks held mem call J in
@@ -166,7 +166,7 @@ Definition pending_load i init es z :=
     boundary j /\ bound_call M j args /\
     ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
      returned_translation i init es z (S (List.length post))) /\
-    (system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args)) /\
+    system_inputs M (Invoke j args) /\
     (forall fs mid suffix rho out d result,
       let final := NativeUnrTablePickedHost.response_point (actual i) rho held out k J result 0 in
       let source := (rho,NativeUnrTableSearch.ends k J (State M d) result) in
@@ -218,10 +218,28 @@ Proof.
       - do 2 eexists;reflexivity.
       - exact (False_rect _ (Resume (proj1 Request) Inputs)). }
     destruct Read as (q & f & Is).
+    destruct Inputs as [SystemInputs|Checker].
+    2: { destruct Checker as (ps & cert & pl & sys & v & code & limits & At & ReadSys & Shape &
+           ReadCert & ReadLimits & SizeOK & Valid & Good).
+         apply (f_equal (fun c => c Return)) in At.
+         unfold NativeUnrTableCheckRoot.refutes_call in At. injection At as -> ->.
+         destruct Gate as [[Id _]|Previous];[discriminate Id|].
+         subst cmd.
+         destruct (NativeUnrCheckReturns.checker_before_read i init es R b site u tau q f K own h
+           Ready Ow Fit Earlier Request prefix e post previous flag s picks held mem k J ps cert pl
+           sys v code limits Cut Start Rest Seen Safe ReadSys Shape ReadCert ReadLimits
+           SizeOK Valid Good)
+           as (pre & act & tail & r & arm & st & theta & t & own' & s' & id & rs & cont & F &
+             Step & Run & Rem & Past' & Seen' & Safe' & Hit' & Short).
+         refine (IH (List.length tail) ltac:(now rewrite <- Size)
+           pre act tail r arm st theta t own' s' id rs cont F eq_refl Step Run Rem Past' Seen' Safe' Hit' _
+           (or_intror (translation_before _ _ _ _ _ _ (Nat.le_trans _ _ _ Short (Nat.le_succ_diag_r _)) Previous)) _).
+         - exact (entered_call i init theta t own' s' id rs cont F Ow I Past' Seen' Safe' Hit').
+         - discriminate. }
     apply (Missing q f Is).
     exists prefix,e,post,previous,flag,s,path,picks,held,mem,j,args,k,J.
     refine (conj Cut (conj Start (conj Rest (conj Past (conj Seen (conj Safe (conj Hit
-      (conj Bound (conj Gate (conj Inputs _)))))))))).
+      (conj Bound (conj Gate (conj SystemInputs _)))))))))).
     intros * Split Body Tail At View Later Local Emit.
     assert (Free : NativeUnrDefinitionLoads.converting true true i j args <> true).
     { intro Convert. destruct (conversion_shape _ _ _ _ Convert) as [_ [[-> | ->] _]];
