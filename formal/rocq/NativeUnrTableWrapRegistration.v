@@ -466,6 +466,33 @@ Proof.
   exists es. exact (conj (before_give_client _ _ _ _ Steps) Effects).
 Qed.
 
+Lemma negation_at : forall E M c q back T ps x,
+  let p := NativeCxxValue.member q F_terms in let n := S c in
+  let L := working (S n) (factor_memory n (-1) M) 0 [] 0 in
+  let F := scale_stack n negated_return (Caller back :: T) in
+  let first := scan_begin p (List.length (enc_terms ps)) (scale_body (S n) n q) (scale_ret n q) in
+  root q < c -> fetch M q = Some (enc_expression ps x) ->
+  exists start,
+    let mid := Running (Begin (enc_expression [] 0) start) (List.tl F) (State (factor_memory n (-1) M) (S n)) in
+    @NativeUnrTableClientPath.following BeforeGive event ask_event write_event E []
+      (Running (Invoke 461 [RLoc q] back) T (State M c)) mid /\
+    passage E [] mid (Running first F (State L (S (S n)))).
+Proof.
+  intros * Fresh Get.
+  destruct (NativeUnrTableSingleReturn.negative_scale_start E M n q ps x
+    (Caller back::T) Get) as (start & Head & Tail).
+  exists start. split.
+  - exact (seen_passage_join ask_event write_event E [] _ _ [] _
+      (NativeUnrTableSingleReturn.negation_reads E M c q ps x back T Get) Head).
+  - refine (passage_join E [] _ _ [] _ (no_giving_cost _ _ _ Tail) _).
+    assert (Rows : fetch L p = Some (map_value T_terms (enc_terms ps))).
+    { unfold L,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (change (root p) with (root q);unfold n;lia).
+      eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
+    destruct range_marks as (Here & _ & First & Past & Star & Next).
+    unfold scale_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
+    cbn [sequel load]. eapply pass_load;[exact Rows|reflexivity|reflexivity|apply resting].
+Qed.
+
 Lemma negation_parts : forall E M c f back T ps x g,
   let q := at_cell f in let p := terms f in let n := S c in
   let L := working (S n) (factor_memory n (-1) M) 0 [] 0 in
@@ -478,20 +505,9 @@ Lemma negation_parts : forall E M c f back T ps x g,
     passage E [] mid (Running first F (State L (S (S n)))).
 Proof.
   intros * Fresh Field.
-  assert (Get : fetch M q = Some (enc_expression ps x)).
-  { unfold q,fetch. cbn [at_cell root]. now rewrite Field. }
-  destruct (NativeUnrTableSingleReturn.negative_scale_start E M n q ps x
-    (Caller back::T) Get) as (start & Head & Tail).
-  exists start. split.
-  - refine (passage_join E [] _ _ [] _ (negate_entry E M c q ps x back T Get) _).
-    exact (no_giving_cost _ _ _ Head).
-  - refine (passage_join E [] _ _ [] _ (no_giving_cost _ _ _ Tail) _).
-    assert (Rows : fetch L p = Some (map_value T_terms (enc_terms ps))).
-    { unfold L,working,factor_memory. do 2 rewrite NativeCxxLogic.fetch_there by (change (root p) with f;unfold n;lia).
-      eapply NativeCxxLogic.fetch_member;[exact Get|reflexivity]. }
-    destruct range_marks as (Here & _ & First & Past & Star & Next).
-    unfold scale_range,scale_terms,NativeUnrSource.range_from. rewrite Here,First,Past,Star,Next.
-    cbn [sequel load]. eapply pass_load;[exact Rows|reflexivity|reflexivity|apply resting].
+  destruct (negation_at E M c q back T ps x Fresh (NativeCxxHeapLogic.fetch_cell _ _ _ _ Field))
+    as (start & Head & Tail).
+  exists start. exact (conj (no_giving_cost _ _ _ Head) Tail).
 Qed.
 
 Lemma limit_parts : forall E a M c f ty k J ps x g w s,

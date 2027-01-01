@@ -11809,6 +11809,106 @@ Proof.
     exact (conj Split (conj Before (conj Keep (conj Now (conj Stored (conj Moved Rows)))))).
 Qed.
 
+From CppL Require NativeUnrTableBuildNegated NativeUnrTableScaleProduct NativeUnrTableWrapRegistration.
+Module SignBody := NativeUnrTableBuildSameSign.
+
+Definition dividend_negated i init es z choices own a c b ix x F M start clock :=
+  let p := copy_place true c in let r := at_cell b in
+  let rs := [(ix,(-1)%Z)] in
+  prior_delivery i init es (S clock) \/
+  exists front d later,
+    let cb := SignBody.first_opposite a p r in
+    let next := SignBody.second_opposite a p r d in
+    let L := difference_state d rs 0 M in
+    let finish := S (S (S (S (S (S (S (S d))))))) in
+    c < d /\ terms_only i init start front /\
+    result_at front i init es z choices own cb F (State M d)
+      (Normal (NativeUnrTableSubtractText.successful rs 0)) /\
+    carried_at i init front rs /\ only_reads i init front later /\
+    result_at later i init es z choices own next (Automatic d :: F) (State L finish)
+      (Normal (NativeUnrTableSubtractText.successful [] (x * -1))) /\
+    carried_at i init later [].
+
+Lemma dividend_negated_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall choices own a c b ix x F M start clock,
+  let p := copy_place true c in let r := at_cell b in let cb := SignBody.first_opposite a p r in
+  lookup c M = Some (Cell 0 (copy_object true [] x)) ->
+  fits_wide x -> fits_wide (x * -1) -> delivered_operand i init es c (enc_expression [] x) ->
+  remainder_negated i init es z choices own start b ix cb F M clock ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  dividend_negated i init es z choices own a c b ix x F M start clock.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End.
+  intros choices own a c b ix x F M start clock p r cb Field Wide Minus (w & Eq & Installed)
+    [Lost|(front & D & pending & where_ & rem & final & tree & d &
+      LoopFlow & Split & Before & Keep & Now & Stored & Moved & Rows)];[right;now left|].
+  injection Eq as <-.
+  set (rs := [(ix,(-1)%Z)]) in *.
+  set (L := difference_state d rs 0 M). set (K := Automatic d :: F).
+  set (back := SignBody.second_opposite a p r d).
+  set (n := S (S d)).
+  set (B := NativeUnrTableScaleText.factor_memory n (-1) L).
+  set (U := NativeUnrTableSubtractResult.working (S n) B 0 [] 0).
+  set (G := NativeUnrTableScaleText.scale_stack n NativeUnrTableBuildNegated.negated_return (Caller back :: K)).
+  set (body := NativeUnrTableScaleProduct.scale_body (S n) n p).
+  set (leave := NativeUnrTableScaleText.scale_ret n p).
+  set (scan := scan_begin (inner_terms c) 0 body leave).
+  pose proof (running_below _ _ _ _ _ _ _ _ Now _ _ Field) as Age.
+  assert (Seen : result_at front i init es z choices own cb F (State M d)
+       (Normal (NativeUnrTableSubtractText.successful rs 0))).
+  { do 2 eexists. exists where_,final.
+    exact (conj Split (conj Before (conj Keep (conj eq_refl Now)))). }
+  assert (Read : fetch L p = Some (enc_expression [] x)).
+  { unfold L,NativeUnrTableBuildText.held_sub. rewrite NativeCxxLogic.fetch_there by (change (c <> d);lia).
+    unfold fetch. change (root p) with c. now rewrite Field. }
+  destruct (NativeUnrTableWrapRegistration.negation_at (actual i) L (S d) p back K [] x
+    ltac:(change (c < S d);lia) Read) as (k & Start & Tail).
+  set (call := cb (NativeUnrTableSubtractText.successful rs 0)).
+  assert (Opening : opening_trace (actual i) [] (Running call F (State M d))
+    (Running (Begin (enc_expression [] 0) k) (List.tl G) (State B (S n)))).
+  { refine (seen_passage_join NativeUnrTableSubtractReference.ask_event
+      NativeUnrTableSubtractReference.write_event (actual i) [] _ _ [] _ _ Start).
+    unfold call,cb. apply seen_pass_begin. cbn [born memory next].
+    expose_operand. eapply seen_pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
+    expose_operand. apply seen_resting. }
+  destruct (opened_terms i init es z Ready Ow Fit Earlier _ front choices own cb F M d rs 0 n End Seen
+    ltac:(eexists;exists (List.tl G),B,k;split;[reflexivity|exact Opening])) as [Birth Clean].
+  destruct (advance_result_at front i init es z choices own cb F M d _ (fun _ => scan) G
+    (State U (S (S n))) (Normal (RVal VUnit)) [] _ End Seen
+    (passage_join (actual i) [] _ _ [] _ (NativeUnrTableWrapRegistration.no_giving_cost _ _ _ Opening) Tail))
+    as (pre & Early & At).
+  assert (Slot : lookup c U = Some (Cell 0 (copy_object true [] x))).
+  { unfold U,NativeUnrTableSubtractResult.working,B,NativeUnrTableScaleText.factor_memory,
+      L,NativeUnrTableBuildText.held_sub. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold n;lia). }
+  assert (Map : map_at T_terms [] 0 (State U (S (S n))) (inner_terms c)).
+  { exists (copy_object true [] x). split;[exact Slot|]. split;[now right|reflexivity]. }
+  destruct (installed_range i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+    choices own 1 c _ _ body leave G U (S (S n)) pre Installed Slot eq_refl Map At)
+    as [Done|(prefix & y & Flow & Arrived & Reach & Frame)];[now left|].
+  destruct Arrived as ([data pt] & post & out & live & Cut & Beg & Rest & Here & View).
+  cbn [snd] in Here. subst pt.
+  destruct (declared_in_prefix i init es Ready Ow Fit Earlier Prior prefix post n [] data out choices own
+    live (leave CNext) G U (S (S n)) Cut Birth Beg View (NativeCxxHeapLogic.lookup_cons_eq _ _ _))
+    as [[Bad _]|(addr & tag & Addr & Physical)];[contradiction|].
+  assert (Constant : fetch U (NativeUnrTableSubtractText.constant_field p) = Some (V_wide x)).
+  { unfold U,NativeUnrTableSubtractResult.working,B,NativeUnrTableScaleText.factor_memory.
+    do 2 rewrite NativeCxxLogic.fetch_there by (change (root (NativeUnrTableSubtractText.constant_field p)) with c;unfold n;lia).
+    exact (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide x) Read eq_refl). }
+  destruct (NativeUnrTableScaleReturn.scale_given_at i init es z Ready Ow Fit Earlier Prior
+    prefix data out post choices own live K p n L back _ x 0 [] (S (S n))
+    Cut Beg Rest End View Constant Wide Minus) as (later & node & suffix & saved & Finish &
+      Len & Run & Rem & There & After & _ & Given).
+  right;right. exists front,d,later.
+  split;[exact Age|]. split;[exact LoopFlow|]. split;[exact Seen|]. split.
+  - eexists. exists tree. exact (conj Before (conj Moved Rows)).
+  - split;[exact (through_join _ _ _ _ _ _ Early (through_join _ _ _ _ _ _ Flow Finish))|]. split.
+    + exists node,suffix,out,saved. exact (conj Len (conj Run (conj Rem (conj There After)))).
+    + exists node,Leaf. exact (conj Run (conj (Given _ _ _ Addr Physical) eq_refl)).
+Qed.
+
 Definition sign_response i init es z choices own a n N u c val ix ret K f origin d :=
   let b := S (S c) in let p := copy_place true c in let r := at_cell b in
   let margin := (- DivKnown.max_rest val)%Z in
@@ -11827,7 +11927,9 @@ Definition sign_response i init es z choices own a n N u c val ix ret K f origin
        let cb := NativeUnrTableBuildSameSign.first_opposite a p r in
        lookup a N = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) /\
        fits_wide (0+margin) /\ fits_size (S (List.length cs)) /\
-       remainder_negated i init es z choices own last b ix cb F W clock).
+       remainder_negated i init es z choices own last b ix cb F W clock /\
+       exists x, lookup c W = Some (Cell 0 (copy_object true [] x)) /\
+         dividend_negated i init es z choices own a c b ix x F W last clock).
 
 Lemma sign_response_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -11841,6 +11943,7 @@ Lemma sign_response_in_run : forall i init es z,
   let k := DivKnown.above_return a p r u f d in
   let M := DivKnown.largest_slot N u val true f in let L := difference_state d rs 0 M in
   a < c -> b < u -> S (S u) < f -> f < d -> fits_index ix ->
+  fits_wide x -> fits_wide (x * -1) -> delivered_operand i init es c (enc_expression [] x) ->
   lookup c N = Some (Cell 0 (copy_object true [] x)) ->
   lookup b N = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
   stored_terms D b [(ix,1%Z)] ->
@@ -11854,7 +11957,7 @@ Lemma sign_response_in_run : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End.
   intros choices own a n N u c val ix ret K f origin d x D b p r margin rs frames k M L
-    Age Low Late Past Index Left Field Physical Back Scope
+    Age Low Late Past Index XFit Negated Receipt Left Field Physical Back Scope
     (g & H & cs & U & tick & answer & pre & [data point] & post & out & live &
       Old & Flow & Cut & Beg & Rest & Here & At & Time & Record & Idle & Hold).
   assert (Get : lookup a N = Some (Cell g (NativeUnrTableRegistrationBound.around H cs))).
@@ -11893,10 +11996,11 @@ Proof.
   assert (AtW : lookup b W = Some (Cell 1 (enc_expression [(ix,1%Z)] 0))).
   { unfold W,NativeUnrTableBuildText.held_sub,DivKnown.largest_slot,DivKnown.bound_memory,Q.
     rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. now rewrite NativeCxxHeapLogic.lookup_update_other by (unfold b;lia). }
+  assert (Copy : lookup c W = Some (Cell 0 (copy_object true [] x))).
+  { unfold W,NativeUnrTableBuildText.held_sub,DivKnown.largest_slot,DivKnown.bound_memory,Q.
+    rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. now rewrite NativeCxxHeapLogic.lookup_update_other by lia. }
   assert (Read : fetch W p = Some (enc_expression [] x)).
-  { unfold fetch. change (root p) with c.
-    unfold W,NativeUnrTableBuildText.held_sub,DivKnown.largest_slot,DivKnown.bound_memory,Q.
-    rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. rewrite NativeCxxHeapLogic.lookup_update_other by lia. now rewrite Left. }
+  { unfold fetch. change (root p) with c. now rewrite Copy. }
   pose proof (Hold _ eq_refl b 1 [(ix,1%Z)] 0%Z ltac:(lia) AtM AtL AtW Physical) as Donor.
   pose proof (DivKnown.above_accepted (actual i) Q u a p r val f d rs 0 ret K tick (S g) H more GetW) as Accept.
   pose proof (NativeUnrTableBuildSameSign.sign_start (actual i) W (S tick) a p r [] x [(ix,1%Z)] 0
@@ -11910,9 +12014,12 @@ Proof.
     as (last & entry & suffix & saved & Reads & Parts & Start & Rem & View & Stored).
   destruct (remainder_negated_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
     choices own last entry out suffix saved cb F W (S tick) b ix Index AtW Stored Parts Start Rem View)
-    as [Done|Next];[now left|right].
+    as [Done|Next];[now left|].
+  destruct (dividend_negated_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+    choices own a c b ix x F W last (S tick) Copy XFit Negated Receipt Next) as [Done|Pair];[now left|right].
   exists last,(S tick). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Reads)|].
-  right. exists g,H,cs. exact (conj Get (conj Range (conj Size Next))).
+  right. exists g,H,cs. refine (conj Get (conj Range (conj Size (conj Next _)))).
+  exists x. exact (conj Copy Pair).
 Qed.
 
 Definition signed_above i init es z choices own a n N u c val ix ret K f last clock :=
@@ -11932,6 +12039,7 @@ Lemma signed_above_in_run : forall i init es z,
   let W := DivKnown.largest_slot N u val true f in
   a < c -> b < u -> S (S u) < f -> fits_index ix -> fits_wide margin ->
   lookup a N = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) ->
+  fits_wide x -> fits_wide (x * -1) -> delivered_operand i init es c (enc_expression [] x) ->
   lookup c N = Some (Cell 0 (copy_object true [] x)) ->
   lookup b N = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
   (forall ok out, ret (RVal (VExp RUnit (RClass C_CoreError) ok out)) =
@@ -11943,7 +12051,7 @@ Lemma signed_above_in_run : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End.
   intros choices own a n N u c val ix ret K f last clock x g H cs b p r margin rs frames cb W
-    Age Low Late Index Safe Get Left Field Back Scope
+    Age Low Late Index Safe Get XFit Negated Receipt Left Field Back Scope
     [Lost|(front & D & pending & where_ & rem & final & tree & d &
       LoopFlow & Split & Before & Keep & Now & Stored & Moved & Rows)];[right;now left|].
   pose proof (running_below _ _ _ _ _ _ _ _ Now) as Below.
@@ -11961,7 +12069,7 @@ Proof.
     (DivKnown.opposite_entries (actual i) N u a p r val f d rs 0 ret K g H cs
        ltac:(lia) Late Past Safe Get)) as [Done|Response];[now left|].
   destruct (sign_response_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
-    choices own a n N u c val ix ret K f front d x D Age Low Late Past Index Left Field Stored Back Scope Response)
+    choices own a n N u c val ix ret K f front d x D Age Low Late Past Index XFit Negated Receipt Left Field Stored Back Scope Response)
     as [Done|Next];[now left|right;right].
   exists front,d. exact (conj Past (conj LoopFlow Next)).
 Qed.
@@ -11998,6 +12106,7 @@ Lemma after_remainder_in_run : forall i init es z,
   forall choices own a n Q u c val s ix ret K f test before g H cs x,
   a < c -> S (S c) < u -> S (S u) < f -> fits_index ix ->
   lookup a Q = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) ->
+  fits_wide x -> fits_wide (x * -1) -> delivered_operand i init es c (enc_expression [] x) ->
   lookup c Q = Some (Cell 0 (copy_object true [] x)) ->
   lookup (S (S c)) Q = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
   stored_terms before (S (S c)) [(ix,1%Z)] ->
@@ -12010,7 +12119,7 @@ Lemma after_remainder_in_run : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End.
   set (dest := at_host i rho held mem op J) in *.
-  intros * Age Low Late Index Get Left Field Stored Back Scope.
+  intros * Age Low Late Index Get XFit Negated Receipt Left Field Stored Back Scope.
   unfold known_below,after_remainder. cbv zeta.
   set (b := S (S c)) in *. set (p := copy_place true c). set (r := at_cell b).
   set (L := DivKnown.bound_memory Q u val s).
@@ -12088,7 +12197,7 @@ Proof.
   { intros cl0 stop result. cbv zeta. unfold N. rewrite NativeCxxHeapLogic.update_update. apply Scope. }
   destruct (signed_above_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
     choices own a n N u c val ix ret K f last (S clock) x (S g) H more Age Low Late Index Safe
-    (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Get) LeftN FieldN Back ScopeN Next)
+    (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Get) XFit Negated Receipt LeftN FieldN Back ScopeN Next)
     as [Done|Sign];[now left|right].
   exists last,(S clock). split;[lia|]. split;[exact (through_join _ _ _ _ _ _ Flow Reads)|].
   right. exists g,H,cs. split;[exact Get|]. split;[exact Range|]. split;[exact Size|].
@@ -12134,7 +12243,8 @@ Lemma identity_decision_in_run : forall i init es z,
   forall choices own a n call K M clock c q val s ix x ps start g H cs,
   lookup a M = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) ->
   lookup c M = Some (Cell 0 (copy_object true [] x)) ->
-  a < c -> c < q -> fits_wide val -> fits_index ix ->
+  a < c -> c < q -> fits_wide x -> delivered_operand i init es c (enc_expression [] x) ->
+  fits_wide val -> fits_index ix ->
   fetch M (at_cell q) = Some (V_wide val) ->
   fetch M (at_cell (S c)) = Some (VBool s) ->
   lookup (S (S c)) M = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
@@ -12150,7 +12260,7 @@ Lemma identity_decision_in_run : forall i init es z,
   identity_decision i init es z choices own a n K M clock c val s ix x ps start.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End.
-  intros * Get Left Age Later Wide Index Val Sign Old. intros data site earlierLive first node0 Beg View Low Short Kept
+  intros * Get Left Age Later XFit Delivered Wide Index Val Sign Old. intros data site earlierLive first node0 Beg View Low Short Kept
     Scope Compare (pre & Q & tick & answer & Time & Flow & Writes & Returned & Changes).
   pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Rem.
   assert (Frame : (exists gen h xs, Q = update a (Cell gen (NativeUnrTableRegistrationBound.around h xs)) M) /\
@@ -12223,9 +12333,12 @@ Proof.
     assert (ScopeQ : identity_scope (actual i) a n K Q).
     { intros cl0 stop result. cbv zeta. rewrite Eq,NativeCxxHeapLogic.update_update.
       apply Scope. }
+    assert (Negated : fits_wide (x * -1)).
+    { destruct Changes as [[Bad _]|[[Bad _]|(g' & h' & cs' & _ & _ & _ & Ends)]];try discriminate.
+      destruct Ends as [[_ [Range _]]|[Bad _]];[unfold fits_wide in *;lia|discriminate]. }
     destruct (after_remainder_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
       choices own a n Q u c val s ix ret K f test (fst t) gen h xs x Age
-      ltac:(unfold u;lia) Late Index GetQ LeftQ GetR Stored Back ScopeQ Bound) as [Done|Next];[now left|].
+      ltac:(unfold u;lia) Late Index GetQ XFit Negated Delivered LeftQ GetR Stored Back ScopeQ Bound) as [Done|Next];[now left|].
     right. exists pre,Q,tick,(accepted VUnit). split;[exact Time|]. split;[exact Flow|]. split;[exact Changes|].
     right. split;[reflexivity|]. exists ret,f. split;[exact Back|]. split;[exact Late|]. fold u. rewrite OK.
     exists test. eexists. split;[exact (through_join _ _ _ _ _ _ Reads Rest)|]. split;[exact Reached|].
@@ -12455,7 +12568,7 @@ Proof.
       as [Done|Return];[now left|].
     destruct (identity_decision_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
       choices own a n call stack L t c q val s ix x ((key,amount)::rs) start g H cs Get LeftCell
-      EarlyA OldC Wide RSize Divisor SignCell Remainder data out h cmd Beg View
+      EarlyA OldC XFit Delivered Wide RSize Divisor SignCell Remainder data out h cmd Beg View
       ltac:(unfold f in Older;unfold t;lia) ltac:(rewrite Cut,length_app;lia) RemStored Scope Back Return)
       as [Done|Payment];[now left|right;right].
     exact (conj Birth (conj Got (conj Step (conj Answer Payment)))).

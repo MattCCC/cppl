@@ -113,6 +113,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.identity_reverse_in_run
   NativeUnrTableBuilderReturns.known_below_in_run
   NativeUnrTableBuilderReturns.remainder_negated_in_run
+  NativeUnrTableBuilderReturns.dividend_negated_in_run
   NativeUnrTableBuilderReturns.sign_response_in_run
   NativeUnrTableBuilderReturns.signed_above_in_run
   NativeUnrTableBuilderReturns.after_remainder_in_run

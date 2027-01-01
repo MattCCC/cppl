@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableWrapRegistration.first_key
   NativeUnrTableWrapRegistration.wrap_reply
   NativeUnrTableWrapRegistration.declared_at
   NativeUnrTableWrapRegistration.no_giving_cost
+  NativeUnrTableWrapRegistration.negation_at
   NativeUnrTableWrapRegistration.negation_parts
   NativeUnrTableWrapRegistration.limit_parts
   NativeUnrTableWrapRegistration.limit_scan

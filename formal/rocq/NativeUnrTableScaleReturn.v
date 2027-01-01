@@ -64,17 +64,17 @@ Proof.
 Qed.
 
 From CppL Require NativeCxxInteger NativeKernelLinear.
-Lemma scale_ready : forall E L f n ret K g rs x c,
+Lemma scale_ready_at : forall E L q n ret K g rs x c,
   let N := working (S n) (factor_memory n (-1) L) g rs 0 in
   let F := scale_stack n negated_return (Caller ret :: K) in
   let src := at_cell (S n) in let out := constant_field src in
   let z := (x * -1)%Z in
   NativeCxxLogic.below c N ->
-  fetch N (constant_field (at_cell f)) = Some (V_wide x) ->
+  fetch N (constant_field q) = Some (V_wide x) ->
   fits_wide x -> fits_wide z ->
   exists k,
     recording E [ChangeCell false out (V_wide z)]
-      (Running (scale_ret n (at_cell f) CNext) F (State N c))
+      (Running (scale_ret n q CNext) F (State N c))
       (Running (Invoke 129 [RMove src] k) F
         (State (working (S n) (factor_memory n (-1) L) g rs z) (S (S (S (S c)))))) /\
     k (RVal (enc_expression rs z)) = Leave (Leave (Return (successful rs z))).
@@ -93,7 +93,7 @@ Proof.
   assert (Y : NativeKernelObjects.fits_wide (-1)%Z) by (unfold NativeKernelObjects.fits_wide;lia).
   eexists. split.
   - expose_source. eapply (product_order_observed ask_event write_event
-      (constant_field (at_cell f)) (at_cell n) out x (-1)%Z).
+      (constant_field q) (at_cell n) out x (-1)%Z).
     { intro;reflexivity. } { intro;reflexivity. } { intro;reflexivity. }
     { exact Read. } { exact Factor. } { exact X. } { exact Y. }
     expose_source.
@@ -116,6 +116,22 @@ Proof.
     rewrite Move,Give. expose_source. apply (seen_resting ask_event write_event).
   - reflexivity.
 Qed.
+
+Lemma scale_ready : forall E L f n ret K g rs x c,
+  let N := working (S n) (factor_memory n (-1) L) g rs 0 in
+  let F := scale_stack n negated_return (Caller ret :: K) in
+  let src := at_cell (S n) in let out := constant_field src in
+  let z := (x * -1)%Z in
+  NativeCxxLogic.below c N ->
+  fetch N (constant_field (at_cell f)) = Some (V_wide x) ->
+  fits_wide x -> fits_wide z ->
+  exists k,
+    recording E [ChangeCell false out (V_wide z)]
+      (Running (scale_ret n (at_cell f) CNext) F (State N c))
+      (Running (Invoke 129 [RMove src] k) F
+        (State (working (S n) (factor_memory n (-1) L) g rs z) (S (S (S (S c)))))) /\
+    k (RVal (enc_expression rs z)) = Leave (Leave (Return (successful rs z))).
+Proof. intros E L f. exact (scale_ready_at E L (at_cell f)). Qed.
 
 Lemma ready_to_give : forall E L f n ret K,
   let N := product_frame L n in let F := scale_stack n negated_return (Caller ret :: K) in
@@ -586,18 +602,18 @@ Proof.
   exists fs,y,post,out. exact (conj Flow (conj Parts (conj Head (conj Rem (conj Back (conj At Frame)))))).
 Qed.
 
-Lemma scale_given_frame : forall i init es z,
+Lemma scale_given_at : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix data site post tau own h K f n L ret dest stamp ps v g rs c,
+  forall prefix data site post tau own h K q n L ret dest v g rs c,
   let M := working (S n) (factor_memory n (-1) L) g rs 0 in
   let F := scale_stack n negated_return (Caller ret::K) in
-  let leave := scale_ret n (at_cell f) in let first := at_host i tau own h (leave CNext) F in
+  let leave := scale_ret n q in let first := at_host i tau own h (leave CNext) F in
   let x := (data,(A.outside false site first,0)) in
   let u := (v * -1)%Z in let d := S (S (S (S c))) in
   es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
   calling (snd z) = Some dest -> client_at i first (tau,Running (leave CNext) F (State M c)) ->
-  f < n -> lookup f L = Some (Cell stamp (enc_expression ps v)) -> fits_wide v -> fits_wide u ->
+  fetch M (constant_field q) = Some (V_wide v) -> fits_wide v -> fits_wide u ->
   exists pre y suffix saved,
     let start := at_host i tau own saved (ret (successful rs u)) K in
     only_reads i init prefix pre /\
@@ -609,13 +625,9 @@ Lemma scale_given_frame : forall i init es z,
     forall slot tag t, addresses (fst data) (terms (S n)) = Some slot ->
       table_in (memory (space (fst data))) slot tag t -> outgoing (fst (fst y)) = Some t.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End AtLeave Old CellAt Wide Neg.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End AtLeave Const Wide Neg.
   set (N := working (S n) (factor_memory n (-1) L) g rs u).
-  assert (Read : lookup f M = Some (Cell stamp (enc_expression ps v))).
-  { unfold M,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
-  pose proof (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide v)
-    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read) eq_refl) as Const.
-  destruct (scale_ready (actual i) L f n ret K g rs v c (running_below _ _ _ _ _ _ _ _ AtLeave) Const Wide Neg)
+  destruct (scale_ready_at (actual i) L q n ret K g rs v c (running_below _ _ _ _ _ _ _ _ AtLeave) Const Wide Neg)
     as (k & Start & Give).
   destruct (Start (turn (actual i))) as (gap & Steps & Cost).
   replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
@@ -666,6 +678,38 @@ Proof.
     destruct (Kept (S n) _ _ _ _ addr version result Src New FoundAt Physical) as [Slot Table].
     exact (rows_given i tau own live K L n ret k now site _ endpt addr version result g rs u d
       Give AtGive Exit Hand Slot Table).
+Qed.
+
+Lemma scale_given_frame : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K f n L ret dest stamp ps v g rs c,
+  let M := working (S n) (factor_memory n (-1) L) g rs 0 in
+  let F := scale_stack n negated_return (Caller ret::K) in
+  let leave := scale_ret n (at_cell f) in let first := at_host i tau own h (leave CNext) F in
+  let x := (data,(A.outside false site first,0)) in
+  let u := (v * -1)%Z in let d := S (S (S (S c))) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running (leave CNext) F (State M c)) ->
+  f < n -> lookup f L = Some (Cell stamp (enc_expression ps v)) -> fits_wide v -> fits_wide u ->
+  exists pre y suffix saved,
+    let start := at_host i tau own saved (ret (successful rs u)) K in
+    only_reads i init prefix pre /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    snd y = (A.outside false site start,0) /\
+    client_at i start (tau,Running (ret (successful rs u)) K (State L d)) /\
+    (forall p gen ys amount, p < n -> lookup p L = Some (Cell gen (enc_expression ys amount)) ->
+      stored_terms (fst data) p ys -> stored_terms (fst (fst y)) p ys) /\
+    forall slot tag t, addresses (fst data) (terms (S n)) = Some slot ->
+      table_in (memory (space (fst data))) slot tag t -> outgoing (fst (fst y)) = Some t.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End AtLeave Old CellAt Wide Neg.
+  assert (Read : lookup f M = Some (Cell stamp (enc_expression ps v))).
+  { unfold M,working,factor_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
+  refine (scale_given_at i init es z Ready Ow Fit Earlier Prior prefix data site post tau own h K
+    (at_cell f) n L ret dest v g rs c Cut Beg Tail End AtLeave _ Wide Neg).
+  exact (NativeCxxLogic.fetch_member _ _ F_constant _ (V_wide v)
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ Read) eq_refl).
 Qed.
 
 Lemma scale_given : forall i init es z,

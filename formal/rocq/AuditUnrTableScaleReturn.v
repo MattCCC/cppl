@@ -1,5 +1,6 @@
 From CppL Require NativeUnrTableScaleReturn.
 Print Assumptions NativeUnrTableScaleReturn.retained_single
+  NativeUnrTableScaleReturn.scale_ready_at
   NativeUnrTableScaleReturn.scale_ready
   NativeUnrTableScaleReturn.ready_to_give
   NativeUnrTableScaleReturn.local_give_trace
@@ -18,6 +19,7 @@ Print Assumptions NativeUnrTableScaleReturn.retained_single
   NativeUnrTableScaleReturn.table_cursor
   NativeUnrTableScaleReturn.terms_cursor
   NativeUnrTableScaleReturn.one_advance
+  NativeUnrTableScaleReturn.scale_given_at
   NativeUnrTableScaleReturn.scale_given_frame
   NativeUnrTableScaleReturn.scale_given
   NativeUnrTableScaleReturn.advance_bound
