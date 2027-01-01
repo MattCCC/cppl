@@ -237,6 +237,25 @@ Qed.
 
 Local Abbreviation compare_at I ret x y := (L.order I x y (fun b => ret (HVal (VBool b)))).
 
+Lemma returns_to_client : forall f s es rho b E w ctx c sigma h cmd K a rs u n,
+  let node := Within point (rho,(A.Point (b,in_text E w ctx c sigma cmd K h) a rs u,n)) in
+  start sorted_table source_octets f s -> NativeUnrTarget.path sorted_table s es node ->
+  n = 0 /\ valid node /\
+  exists t r events, to_client (in_text E w ctx c sigma cmd K h) events (AtClient t r).
+Proof.
+  intros f s es rho b E w ctx c sigma h cmd K a rs u n node St Path.
+  pose proof (proj1 (same_table_paths f s St es _) Path) as Run.
+  assert (Live : valid node) by (apply live_table; now exists f,s,es).
+  destruct (NativeUnrTableSorted.table_prefix _ _ _ _ St Run)
+    as (i & _ & _ & _ & d & _ & _ & _ & _ & _ & _ & _ & [View _] & _).
+  destruct n; [|exact (False_rect _ View)]. split; [reflexivity|]. split; [exact Live|].
+  let y := constr:(A.Point (b,in_text E w ctx c sigma cmd K h) a rs u) in
+  change (if P.duration y then P.returning i y d else A.observes i y d) in View.
+  destruct (P.duration _) in View.
+  - destruct View as [_ (t & r & events & _ & _ & _ & More & _)]. now exists t,r,events.
+  - destruct View as [_ (t & r & events & _ & _ & More & _)]. now exists t,r,events.
+Qed.
+
 Theorem both_orders : forall f s es rho b E w ctx c sigma h cmd K a rs u n,
   let node := Within point (rho,(A.Point (b,in_text E w ctx c sigma cmd K h) a rs u,n)) in
   start sorted_table source_octets f s -> NativeUnrTarget.path sorted_table s es node ->
@@ -259,18 +278,9 @@ Theorem both_orders : forall f s es rho b E w ctx c sigma h cmd K a rs u n,
       (host rho b E w ctx c sigma (TRunning backwards K h) a rs u) gs result.
 Proof.
   intros f s es rho b E w ctx c sigma h cmd K a rs u n node St Path.
-  pose proof (proj1 (same_table_paths f s St es _) Path) as Run.
-  assert (Live : valid node) by (apply live_table; now exists f,s,es).
-  destruct (NativeUnrTableSorted.table_prefix _ _ _ _ St Run)
-    as (i & _ & _ & _ & d & _ & _ & _ & _ & _ & _ & _ & [View _] & _).
-  destruct n; [|exact (False_rect _ View)]. unfold node in *; clear node.
-  assert (ToClient : exists t r events, to_client (in_text E w ctx c sigma cmd K h) events (AtClient t r)).
-  { let y := constr:(A.Point (b,in_text E w ctx c sigma cmd K h) a rs u) in
-    change (if P.duration y then P.returning i y d else A.observes i y d) in View.
-    destruct (P.duration _) in View.
-    - destruct View as [_ (t & r & events & _ & _ & _ & More & _)]. now exists t,r,events.
-    - destruct View as [_ (t & r & events & _ & _ & More & _)]. now exists t,r,events. }
-  destruct ToClient as (t & r & events & End).
+  destruct (returns_to_client _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ St Path)
+    as (Eq & Live & t & r & events & End).
+  subst n. unfold node in *; clear node.
   intros j body head args batch I sc env ret Fn File Site No Many DefinitionOf.
   pose proof (NativeUnrMemberOrders.captured _ _ _ _ Fn Site No Many) as Found.
   rewrite (all_members _ _ _ _ Fn File Site No Many) in Found.

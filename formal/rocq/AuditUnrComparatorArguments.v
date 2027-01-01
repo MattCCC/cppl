@@ -1,4 +1,4 @@
-From CppL Require NativeUnrComparatorArguments.
+From CppL Require NativeUnrComparatorArguments NativeUnrMemberDispatch.
 Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrComparatorArguments.value_read
   NativeUnrComparatorArguments.failed_read
@@ -17,4 +17,21 @@ Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrComparatorArguments.one
   NativeUnrComparatorArguments.through
   NativeUnrComparatorArguments.all_members
-  NativeUnrComparatorArguments.both_orders.
+  NativeUnrComparatorArguments.returns_to_client
+  NativeUnrComparatorArguments.both_orders
+  NativeUnrMemberDispatch.split_args
+  NativeUnrMemberDispatch.restored
+  NativeUnrMemberDispatch.original
+  NativeUnrMemberDispatch.number_samples
+  NativeUnrMemberDispatch.scheduled
+  NativeUnrMemberDispatch.repeated
+  NativeUnrMemberDispatch.any_order
+  NativeUnrMemberDispatch.arrow
+  NativeUnrMemberDispatch.member
+  NativeUnrMemberDispatch.address
+  NativeUnrMemberDispatch.pointer
+  NativeUnrMemberDispatch.forwarded
+  NativeUnrMemberDispatch.pack
+  NativeUnrMemberDispatch.all_checked
+  NativeUnrMemberDispatch.from_member
+  NativeUnrMemberDispatch.every_order.
