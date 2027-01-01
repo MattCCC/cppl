@@ -967,18 +967,6 @@ Qed.
 From CppL Require NativeKernelLinearVariable LinearConsistency.
 Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
 
-Lemma no_saved_values : forall M a ds limits G r St,
-  NativeKernelLinear.builder_at M a ds limits G r St ->
-  Linear.svalues St = [] -> fetch M (cache_field a) = Some (map_value T_values []).
-Proof.
-  intros * Model Empty.
-  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Model)
-    as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & (_ & _ & (_ & Present & _) & _) & _).
-  destruct xt as [|[[[w s] t] [rows k]] rest].
-  - unfold fetch. change (root (cache_field a)) with a. rewrite Look. reflexivity.
-  - destruct (Present w s t rows k (or_introl eq_refl)) as (e & Found & _).
-    rewrite Empty in Found. discriminate.
-Qed.
 
 Lemma direct_first_values : forall prefix_rows a M w s poly rows parts cf ms,
   gathered_at prefix_rows a M w s poly 1 rows ->
@@ -1134,8 +1122,9 @@ Proof.
     eapply next_factor_keep;[|exact Next]. intros pre Clear.
     destruct Registered as [[DirectCase Variables]|Open];[right|now left].
     destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step First DirectCase)
-      as (_ & ds & limits & G & Current).
-    exact (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ Current (Variables pre Clear)). }
+      as (Empty & ds & limits & G & Current).
+    split;[exact (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ Current (Variables pre Clear))|].
+    exact (conj (proj1 Clear F_values_ ltac:(discriminate) ltac:(discriminate)) Empty). }
     destruct Continued as [Done|Completed];[now left|right]. split;[exact Completed|].
     intros fs cf ms Pos DirectCase Single.
     destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step Pos DirectCase)

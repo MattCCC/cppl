@@ -290,7 +290,7 @@ Qed.
 
 From CppL Require NativeUnrTableBuildCacheExact.
 
-Lemma exact_loop_exit : forall prefix_rows i init es z a,
+Lemma exact_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
@@ -302,21 +302,21 @@ Lemma exact_loop_exit : forall prefix_rows i init es z a,
   value_frame a n F M -> save_input a d key M 0 s -> a < d ->
   fetch M ty = Some (type_value 0 s) -> fits_wide (snd poly) ->
   gathered_at prefix_rows a M 0 s poly (List.length (fst poly)) rows ->
-  routed_term i init es z tau own (next CNext) K (L 0%Z) clock (S d) rows ->
+  tracked_term open_case i init es z a M tau own (next CNext) K (L 0%Z) clock (S d) rows ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  cache_write i init es z (src held mem) a \/ caller_read i init es z a own n F M rows (snd poly).
+  (cache_write i init es z (src held mem) a /\ open_case) \/ caller_read i init es z a own n F M rows (snd poly).
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Ty Wide
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Ty Wide
     (ds & limits & G & St & ts & _ & _ & _ & _ & Sorted & _ & Fits)
-    (pre & data & suffix & site & h & Cut & Beg & Rem & At & Terms).
+    (pre & data & suffix & site & h & Cut & Beg & Rem & At & [Terms Current]).
   set (cmd := after_read env (prepared_exit n) d).
   set (P := L (snd poly)).
-  destruct (follow_terms i init es z Ready Ow Fit Earlier Prior pre data site suffix tau own h K
+  destruct (follow_terms_from i init es z Ready Ow Fit Earlier Prior pre data site suffix tau own h K
     (L 0%Z) clock (S d) gen _ rows (snd poly) (next CNext) cmd K P clock [] _ Cut Beg Rem End At
     (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Terms
     (NativeUnrTableBuildCacheExact.exact_stored (actual i) M n a term ty f key d K 0 s poly gen rows clock
       (prepared_exit n) Wide))
-    as (prefix & R & post & live & Split & Start & Tail & Seen & Stored).
+    as (prefix & R & post & live & Flow & Split & Start & Tail & Seen & Stored).
   assert (Source : physical_expression (fst R) (State P clock) (S d) rows (snd poly)).
   { split;[apply NativeCxxLogic.fetch_here|].
     destruct Stored as (slot & stamp & tree & Find & Table & Rows).
@@ -328,9 +328,16 @@ Proof.
   { exact (save_begin a ty term (at_cell (S n)) (at_cell f) key (at_cell d) (S d) (RClass 9%positive)
       (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (prepared_exit n u))). }
   rewrite Save in Start,Tail,Seen.
+  assert (Preserved : prefix = es -> cache_write i init es z (src held mem) a ->
+      memory (src held mem) = P -> cache_write i init es z (src held mem) a /\ open_case).
+  { intros <- Written Equal. split;[exact Written|].
+    destruct (current_reads _ _ _ _ _ _ _ _ _ Current Flow) as [Open|[_ [Reads Empty]]];[exact Open|].
+    exfalso. refine (NativeUnrTableSystemResume.cache_not_written _ _ _ _ _ _ Ready Ow Fit Earlier Reads _ Written).
+    rewrite Equal. unfold P,L,expression_cells.
+    rewrite !NativeCxxLogic.fetch_there by (change (root (NativeCxxValue.member (at_cell a) F_values_)) with a;lia). exact Empty. }
   destruct (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F 0 s poly gen
     rows (snd poly) prefix R post site tau live clock rho held mem op J End Path Low Ty Input Split Start Tail Seen Source
-    (cache_write i init es z (src held mem) a) (fun _ Changed _ => Changed))
+    _ Preserved)
     as [Done|Later];[now left|right].
   exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Later).
 Qed.
@@ -414,7 +421,7 @@ Proof.
     exact (conj Fresh (conj Index (conj Valid (conj Width (conj Model (conj After (conj Extra Item))))))).
 Qed.
 
-Lemma finite_loop_exit : forall prefix_rows i init es z a,
+Lemma finite_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
@@ -426,15 +433,15 @@ Lemma finite_loop_exit : forall prefix_rows i init es z a,
   fetch M ty = Some (type_value (S w) s) -> Syntax.int_ty_ok (S w) s = true ->
   fits_wide (snd poly) -> 0 < List.length (fst poly) ->
   gathered_at prefix_rows a M (S w) s poly (List.length (fst poly)) rows ->
-  routed_term i init es z tau own (next CNext) K (expression_cells M d (S w) s poly gen rows 0)
+  tracked_term open_case i init es z a M tau own (next CNext) K (expression_cells M d (S w) s poly gen rows 0)
     clock (S d) rows ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   wrap_exit_rows i init es z a own M n term ty f key d F (S w) s poly rows.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End.
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End.
   intros * Frame Input Norm Low Away Ty Valid Wide Nonempty
     (ds & limits & G & St & ts & Builder & Paid & Room & Gather)
-    (pre & data & post & out & h & Cut & Beg & Rem & At & Terms).
+    (pre & data & post & out & h & Cut & Beg & Rem & At & [Terms Current]).
   pose proof (proj1 (proj2 Input)) as Small.
   pose proof (NativeKernelLinearValueModel.gathered_bound _ _ _ _
               (NativeUnrTableFreshTerms.constraints_only prefix_rows) _ _ _
@@ -476,16 +483,16 @@ Definition loop_cases open_case prefix_rows (finish : nat -> list (nat * Z) -> P
   (rejected_at_limit i init es z a own M n F \/
    exists j g rows c remaining,
      S j + remaining = List.length (fst poly) /\
-     ((pending_expression i init es z /\ recorded_factor prefix_rows i init es z a own M n F w s poly j g rows
+     ((pending_expression i init es z /\ recorded_factor open_case prefix_rows i init es z a own M n F w s poly j g rows
         term ty f key d (term_locations d (S j) remaining) c) \/
-      accept j (registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
+      accept j (registered_bound open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
        (term_locations d (S j) remaining) c))) \/
   (exists tau clock gen rows,
      let env := prepared_env a term ty n f key in
      let next := after_operand env (prepared_exit n) d w (Some []) in
      gathered_at prefix_rows a M w s poly (List.length (fst poly)) rows /\
-     (w = 0 -> cache_write i init es z state a \/ caller_read i init es z a own n F M rows (snd poly)) /\
-     finish gen rows (routed_term i init es z tau own (next CNext) (expression_stack d F)
+     (w = 0 -> (cache_write i init es z state a /\ open_case) \/ caller_read i init es z a own n F M rows (snd poly)) /\
+     finish gen rows (tracked_term open_case i init es z a M tau own (next CNext) (expression_stack d F)
        (expression_cells M d w s poly gen rows 0) clock (S d) rows)).
 
 Definition loop_until open_case prefix_rows := loop_cases open_case prefix_rows (fun _ _ P => P).
@@ -562,18 +569,13 @@ Proof.
         (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _ Model ltac:(lia)) Low). }
     destruct remaining as [|m].
     - replace (S j) with (List.length (fst poly)) in Growth by lia.
-      destruct Progress as (at0 & D0 & post0 & out0 & live0 & Split & Start & Remain & Here0 & [Terms0 _]).
-      assert (Progress : routed_term i init es z picks own
-        (after_operand (prepared_env a term ty n f key) (prepared_exit n) d w (Some []) CNext)
-        (expression_stack d F) (expression_cells M d w s poly gen ps 0) clock (S d) ps).
-      { exists at0,D0,post0,out0,live0. exact (conj Split (conj Start (conj Remain (conj Here0 Terms0)))). }
       enough (Finish : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-        (w = 0 -> cache_write i init es z (src held mem) a \/
+        (w = 0 -> (cache_write i init es z (src held mem) a /\ open_case) \/
           caller_read i init es z a own n F M ps (snd poly))).
       { destruct Finish as [Done|Return];[now left|right;apply (Here M Input);right;right].
         exists picks,clock,gen,ps. exact (conj Growth (conj Return Progress)). }
       destruct w as [|w];[|right;discriminate].
-      destruct (exact_loop_exit prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
+      destruct (exact_loop_exit open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
         own M n F s poly term ty f key d picks clock gen ps Frame Input Low Ty
         (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly))) Growth Progress)
         as [Done|Return];[now left|right;intros;exact Return].
@@ -600,9 +602,9 @@ Proof.
        destruct (record_in_run open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
          own M n F w s poly j g rows term ty f key d tail c Frame Low Away Valid Next Resume)
          as [Done|[Bad|Write]];[now left|right;apply (Here M Input);now left|].
-       - pose proof (emplace_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior _ own M n F w s poly j g rows
+       - pose proof (emplace_in_run open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior _ own M n F w s poly j g rows
            term ty f key d tail c End Frame Low Write) as Stored.
-         destruct (register_bound_in_run prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
+         destruct (register_bound_in_run open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
            own M n F w s poly j g rows term ty f key d tail c Frame Low Next Stored)
            as [Done|[Pending|Bound]];[now left| |].
          + right;apply (Here M Input);right;left;right. exists j,g,rows,c,remaining.
@@ -694,7 +696,7 @@ Proof.
         assert (TyU : fetch U ty = Some (type_value (S w) s)).
         { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away.
           exact Ty. }
-        destruct (finite_loop_exit prefix_rows _ _ _ _ a Ready Ow Fit Earlier Prior rho held mem op J End
+        destruct (finite_loop_exit open_case prefix_rows _ _ _ _ a Ready Ow Fit Earlier Prior rho held mem op J End
           own U n F w s poly term ty f key d tau clock gen ps (value_frame_moved _ _ _ _ _ Frame Move)
           InU NormU Low Away TyU Valid (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly)))
           ltac:(lia) Gather Return) as [Done|Exit];[now left|right;intros _;exact Exit]. }

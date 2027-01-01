@@ -167,7 +167,7 @@ Proof.
   exact (conj Whole (conj Before (conj Tail (conj EndAt (conj Keep (conj New Free)))))).
 Qed.
 
-Definition registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
+Definition registered_bound open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let k := factor_callback env (prepared_exit n) d w j (Some tail) in
   let p := NativeUnrTablePathValue.item_at d 0 j in let arg := borrowed ty (NativeUnrTablePathState.factor_slot p) in
@@ -194,22 +194,22 @@ Definition registered_bound prefix_rows i init es z a own M n F w s poly j g row
     NativeKernelLinear.builder_at T a ds limits G (Nat.pred (Nat.pred fuel_bound)) (indexed_state St w s u) /\
     NativeCxxLogic.below tick T /\ fetch T (at_cell idx) = Some (V_index ix) /\
     fetch T (at_cell clock) = Some (enc_of_term u) /\
-    exists origin, variables_recorded i init es z a V origin /\
+    exists origin, current_variables open_case i init es z a V origin /\
       bound_started origin i init es z rho own next J T tick ix (S d) rows.
 
-Lemma register_bound_in_run : forall prefix_rows i init es z a,
+Lemma register_bound_in_run : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall rho held mem cmd stack, calling (snd z) = Some (at_host i rho held mem cmd stack) ->
   forall own M n F w s poly j g rows term ty f key d tail c,
   value_frame a n F M -> a < d ->
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  recorded_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  recorded_factor open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   pending_expression i init es z \/
-  registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
+  registered_bound open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End. intros * Frame Low
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End. intros * Frame Low
     (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & Launch & _)
     (fs & cf & P & b & ds & limits & G & St & ts & idx & xs & test & ok & bad & result & yes & no & Q & clock &
      Pos & Nonempty & Site & Old & Later & Debit & Key & Model & Builder & Paid & Room & Gather &
@@ -272,9 +272,9 @@ Proof.
     split;[exact Layout|]. split;[exact Move|]. split;[exact Level|]. split;[exact StateT|].
     split;[exact (NativeCxxLogic.below_later _ _ _ Bound Elapsed)|].
     split;[exact Ix|]. split;[exact Term|]. exists anchor. split;[|exact Next].
-    intros rs GetV0. refine (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ StateT Guard rs _).
-    rewrite Layout. unfold frame_at. cbn [born memory next].
-    rewrite !NativeCxxLogic.fetch_there by (change (root (vars a)) with a;lia). exact GetV0.
+    refine (current_layout _ _ _ _ _ _ _ _ _ Guard _ _).
+    all: rewrite Layout; unfold frame_at; cbn [born memory next];
+      rewrite !NativeCxxLogic.fetch_there by (change (root _) with a;lia);reflexivity.
 Qed.
 
 From CppL Require Import NativeUnrTablePathBound
@@ -340,7 +340,7 @@ Proof.
     split;[exact Absent|]. split.
     2: { destruct Past as (prefix & D & post & out & live & Split & Beg & Rest & Here & [Saved Now]).
          exists prefix,D,post,out,live. exact (conj Split (conj Beg (conj Rest (conj Here (conj Saved
-           (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ State After eq_refl Now)))))). }
+           (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ State After eq_refl eq_refl Now)))))). }
     exists ds,limits,G,B,(ts ++ [(ix,Linear.centered w cf)]). split;[exact State|].
     split;[exact (accounted_variable _ _ _ _ _ _ _ _ _ _ _ (Steps r (le_n r)) Paid)|].
     exact (conj Room' Next).
@@ -407,8 +407,10 @@ Proof.
   exists before,D,after,out,live. refine (conj Cut2 (conj Beg2 (conj Rem2 (conj At2 (conj Saved _))))).
   refine (current_reads _ _ _ _ _ _ _ _ _ _ Flow).
   refine (current_reads _ _ _ _ _ _ _ _ _ _ (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ out eq_refl) Walk)).
-  destruct Current as [Gone|Known];[now left|right]. intros rs GetVars.
-  apply Known. rewrite <- (NativeUnrTablePathStep.plain_sibling (vars a) (NativeKernelLinearRanges.fuel_place a) _ _ _ _ eq_refl eq_refl eq_refl Put). exact GetVars.
+  refine (current_layout _ _ _ _ _ _ _ _ _ Current _ _).
+  all: lazymatch goal with |- fetch _ ?slot = _ =>
+    exact (NativeUnrTablePathStep.plain_sibling slot (NativeKernelLinearRanges.fuel_place a)
+      _ _ _ _ eq_refl eq_refl eq_refl Put) end.
 Qed.
 
 Definition selection_required w s (poly : Normalize.poly) j :=
@@ -421,7 +423,7 @@ Lemma resume_unbounded : forall (open_case : Prop) prefix_rows i init es z,
   calling (snd z) = Some dest -> save_input a d key M w s -> a < d -> root ty <> a ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  registered_bound open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   selection_required w s poly j \/ factor_resumed open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
 Proof.
   intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Input Low Away OK Poly Entry
@@ -500,7 +502,7 @@ Proof.
     (Retain q _ ltac:(change (d <> a);lia) ltac:(change (d < c);lia) Arg)
     (Have _ _ Index) Fits Typed Nonempty Size Good DirectCase End
     ltac:(exists before,D,after,out,saved; exact (conj Split (conj Beg2 (conj Rest (conj Seen (conj Saved
-      (current_reads open_case _ _ _ _ _ _ _ _ (current_through open_case _ _ _ _ _ _ _ _ (or_intror Known) Flow) ReadFlow))))))))
+      (current_reads open_case _ _ _ _ _ _ _ _ (current_through open_case _ _ _ _ _ _ _ _ Known Flow) ReadFlow))))))))
     as (N & time & Elapsed & Live & Done).
   exact (rejoin_factor open_case prefix_rows i init es z Ready Ow Fit Earlier a own M n F 0 true poly j g rows term ty f key d
     tail c tau N time ix Input Low Away OK Poly Entry Fits Elapsed Live Done).

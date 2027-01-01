@@ -115,10 +115,14 @@ Proof.
   exact (Before St vt Same Table state Life (field_since_join _ _ _ _ _ _ _ Flow Rest)).
 Qed.
 
+Definition values_clear i init a M (pre : list event) :=
+  calls_before (reads_field (NativeCxxValue.member (at_cell a) F_values_)) i init a (List.length pre) /\
+  fetch M (NativeCxxValue.member (at_cell a) F_values_) = Some (map_value T_values []).
+
 (* The open case is used only by the unguarded progress lemma.  At the
    actual registration site it is False, including after another insert. *)
 Definition current_variables (open_case : Prop) i init es z a M pre :=
-  open_case \/ variables_recorded i init es z a M pre.
+  open_case \/ (variables_recorded i init es z a M pre /\ values_clear i init a M pre).
 
 Lemma variable_interval : forall i init pre later a,
   terms_only i init pre later ->
@@ -132,7 +136,8 @@ Lemma current_through : forall open_case i init es z a M pre later,
   current_variables open_case i init es z a M pre -> terms_only i init pre later ->
   current_variables open_case i init es z a M later.
 Proof.
-  intros * [Gone|Known] Flow;[now left|right].
+  intros * [Gone|[Known [Reads Empty]]] Flow;[now left|right]. split.
+  2: { exact (conj (other_fields _ _ _ _ Flow a F_values_ ltac:(discriminate) Reads) Empty). }
   intros rs Get state Life Rest. refine (Known rs Get state Life (field_since_join _ _ _ _ _ _ _ _ Rest)).
   exact (variable_interval _ _ _ _ _ Flow).
 Qed.
@@ -144,14 +149,26 @@ Proof.
   intros * Before Flow. exact (current_through _ _ _ _ _ _ _ _ _ Before (reads_terms_only _ _ _ _ Flow)).
 Qed.
 
+Lemma current_layout : forall open_case i init es z a M N pre,
+  current_variables open_case i init es z a M pre ->
+  fetch N (vars a) = fetch M (vars a) ->
+  fetch N (NativeCxxValue.member (at_cell a) F_values_) = fetch M (NativeCxxValue.member (at_cell a) F_values_) ->
+  current_variables open_case i init es z a N pre.
+Proof.
+  intros * [Gone|[Known [Reads Empty]]] Vars Values;[now left|right].
+  split;[intros rs Get;apply Known;now rewrite <- Vars|exact (conj Reads (eq_trans Values Empty))].
+Qed.
+
 Lemma current_move : forall open_case i init es z a M N pre ds limits G r St t U,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   NativeKernelLinear.builder_at N a ds limits G t U ->
-  Linear.svarmap U = Linear.svarmap St ->
+  Linear.svarmap U = Linear.svarmap St -> Linear.svalues U = Linear.svalues St ->
   current_variables open_case i init es z a M pre ->
   current_variables open_case i init es z a N pre.
 Proof.
-  intros * Old New Keys [Gone|Known];[now left|right].
+  intros * Old New Keys Values [Gone|[Known [Reads Empty]]];[now left|right]. split.
+  2: { split;[exact Reads|]. refine (no_saved_values _ _ _ _ _ _ _ New _).
+       rewrite Values. exact (empty_cache_model _ _ _ _ _ _ _ Old Empty). }
   refine (variable_guard_at _ _ _ _ _ _ _ _ _ _ _ _ New _). rewrite Keys.
   exact (variable_guard_from _ _ _ _ _ _ _ _ _ _ _ _ Old Known).
 Qed.
@@ -574,7 +591,7 @@ Proof.
       (conj Split (conj Start (conj Tail (conj Seen (conj Stored (current_reads _ _ _ _ _ _ _ _ _ Known Flow))))))))))))
     as [Done|[(Bad & [_ Lost] & Recover)|(prefix & R & later & out & saved & Size & Begin & Rest & Here & [Saved Now])]];
     [now left| |right;right].
-  { destruct Lost as [Gone|Active];[right;left;now split|left].
+  { destruct Lost as [Gone|[Active _]];[right;left;now split|left].
     apply Recover. exact (held_variables _ _ _ _ _ _ _ _ _ _ Low Active). }
   set (next := resume (RVal (VIter it (List.length rs)))) in *.
   unfold searched_term. destruct (Nat.eqb ix (List.length rs)).
@@ -729,7 +746,7 @@ Proof.
     tau own N clock frames gen rs ix Return resume c Fresh Map Bound Hit Next)
     as [Done|[(Bad & [_ Lost] & Recover)|(prefix & R & suffix & site & h & Cut & Beg & Rem & At & [Terms Known])]];
     [now left| |right;right].
-  { destruct Lost as [Gone|Active];[right;left;now split|left].
+  { destruct Lost as [Gone|[Active _]];[right;left;now split|left].
     apply Recover. exact (held_variables _ _ _ _ _ _ _ _ _ _ Fresh Active). }
   set (selected := NativeUnrSource.row_at (stamped gen (vars a)) ix) in *.
   assert (Source : fetch U (NativeCxxValue.member selected F_second) = Some (V_index idx)).
@@ -897,14 +914,14 @@ Proof.
   { exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
   pose proof (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _
     (NativeKernelLinearConstraints.builder_at_pop _ _ _ _ _ _ _ _ _ Builder ltac:(lia)) Low) as Base.
-  pose proof (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Model eq_refl Known0) as Current.
+  pose proof (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Base Model eq_refl eq_refl Known0) as Current.
   destruct (find_with _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J End Path
     (current_terms open_case i init es z a N (S d) rows) (current_saved _ _ _ _ _ _ _ _ _)
     tau own N (S b) frames b after ds limits G r St w s u Model Get Key)
     as [Done|[(Bad & [_ Lost] & Recover)|(picks & clock & Time & [(rs & gen & ix & Updated & Bound & Correct & ReadAt)|(err & Kind & Failed)])]].
   { exists pre,data,suffix,site,h. exact (conj Cut (conj Beg (conj Rem (conj At (conj Terms Current))))). }
   { now left. }
-  { destruct Lost as [Gone|Active];[right;left;now split|left]. exact (Recover Active). }
+  { destruct Lost as [Gone|[Active _]];[right;left;now split|left]. exact (Recover Active). }
   - assert (Size : S d < c).
     { destruct Next as (pre0 & data0 & site0 & tau0 & h0 & suffix0 & fs0 & cf0 & _ & _ & _ & Launch & _).
       exact (running_below _ _ _ _ _ _ _ _ Launch _ _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
@@ -944,7 +961,7 @@ Proof.
         (NativeUnrTablePathCoverage.cache_after 0 0 _ _ Room Growth) Step))). }
     rewrite <- Eq. destruct Returned as (pre' & D & post & out & h' & Cut' & Beg' & Rem' & At' & [Saved Now]).
     exists pre',D,post,out,h'. exact (conj Cut' (conj Beg' (conj Rem' (conj At' (conj Saved
-      (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Model Base eq_refl Now)))))).
+      (current_move _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Model Base eq_refl eq_refl Now)))))).
   - right. right. left. apply (release_scalar _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Input).
     exists picks,clock,err. split;[exact Kind|].
     refine (advance_result i init es z picks own after frames N clock (Thrown err)

@@ -27,4 +27,5 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.current_reads
   NativeUnrTableFactorLookup.current_move
   NativeUnrTableFactorLookup.held_variables
-  NativeUnrTableFactorLookup.current_saved.
+  NativeUnrTableFactorLookup.current_saved
+  NativeUnrTableFactorLookup.current_layout.

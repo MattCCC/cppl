@@ -554,7 +554,7 @@ Lemma resume_registered : forall (open_case : Prop) prefix_rows i init es z,
   calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s -> a < d -> root ty <> a ->
   Syntax.int_ty_ok w s = true -> NativeKernelLinear.polynomial_fits w s poly ->
   next_factor prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
-  registered_bound prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
+  registered_bound open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   selection_stop i init es z a own n F M w s poly j \/
   factor_resumed open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c.
@@ -682,18 +682,17 @@ Proof.
     B N m (S d) g _ rows 0 (resume (accepted VUnit)) op B N (S m) [] dest Cut Beg Rem End At
     AtP AtP (Retained eq_refl) Next) as (before & D & after0 & saved & ReadFlow & Now).
   rewrite New in ReturnedTerm,ReturnedIx,ReturnedArg,ReturnedTy,Now.
-  assert (KeptVars : variables_recorded i init es z a R origin).
-  { intros rs Read. apply Known. unfold fetch. change (root (vars a)) with a.
-    unfold R in Read. unfold fetch in Read. change (root (vars a)) with a in Read.
-    rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ GetV) in Read.
-    rewrite GetV. exact Read. }
+  assert (KeptVars : current_variables open_case i init es z a R origin).
+  { refine (current_layout _ _ _ _ _ _ _ _ _ Known _ _).
+    all: unfold fetch,R; change (root _) with a;
+      rewrite (NativeCxxHeapLogic.lookup_update_same _ cl' _ _ GetV),GetV;reflexivity. }
   destruct Now as (Split & Beg2 & Rest & Seen & Saved).
   destruct (return_indexed open_case i init es z Ready Ow Fit Earlier Prior tau own k K a ty q c b idx clock tick
     cv result yes no (S w) s fs ix R _ x y h cell (S m) (S d) g rows dest ltac:(lia) ltac:(lia)
     Old Fresh Active Fuel ltac:(lia) Before InR ltac:(discriminate) ReturnedTerm ReturnedArg ReturnedIx
     Fits ReturnedTy Nonempty Size Good DirectCase End
     ltac:(exists before,D,after0,out,saved; exact (conj Split (conj Beg2 (conj Rest (conj Seen (conj Saved
-      (current_reads open_case _ _ _ _ _ _ _ _ (current_through open_case _ _ _ _ _ _ _ _ (or_intror KeptVars) Flow) ReadFlow))))))))
+      (current_reads open_case _ _ _ _ _ _ _ _ (current_through open_case _ _ _ _ _ _ _ _ KeptVars Flow) ReadFlow))))))))
     as (V' & time & Elapsed & Live & Done).
   exact (rejoin_factor open_case prefix_rows i init es z Ready Ow Fit Earlier a own M n F (S w) s poly j g rows term ty f key d
     tail c tau V' time ix Input Low Away OK Poly Entry Fits Elapsed Live Done).

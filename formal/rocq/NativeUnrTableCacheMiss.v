@@ -1029,10 +1029,23 @@ From CppL Require Import NativeUnrTableSave NativeUnrTablePathBorrow NativeUnrTa
   NativeUnrTableBuildRead NativeUnrTableBuildReturn NativeUnrTablePathValue NativeUnrTablePathConvertText.
 From CppL Require Semantics NativeKernelLinearSteps.
 
-Lemma empty_cache_room : forall M a ds limits G r St,
+Lemma no_saved_values : forall M a ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  Linear.svalues St = [] -> fetch M (cache_field a) = Some (map_value T_values []).
+Proof.
+  intros * Model Empty.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Model)
+    as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & (_ & _ & (_ & Present & _) & _) & _).
+  destruct xt as [|[[[w s] t] [rows k]] rest].
+  - unfold fetch. change (root (cache_field a)) with a. rewrite Look. reflexivity.
+  - destruct (Present w s t rows k (or_introl eq_refl)) as (e & Found & _).
+    rewrite Empty in Found. discriminate.
+Qed.
+
+Lemma empty_cache_model : forall M a ds limits G r St,
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M (cache_field a) = Some (map_value T_values []) ->
-  NativeUnrTablePathCoverage.cache_room 0 St.
+  Linear.svalues St = [].
 Proof.
   intros * Builder Empty.
   destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Builder)
@@ -1041,11 +1054,19 @@ Proof.
   change (Some (map_value T_values (map value_row xt)) = Some (map_value T_values [])) in Empty.
   destruct xt;[|discriminate].
   destruct Parts as (_ & _ & (_ & _ & Complete) & _).
-  unfold NativeUnrTablePathCoverage.cache_room.
-  destruct (Linear.svalues St) as [|[[[w s] t] e] rest];[apply Nat.le_0_l|].
+  destruct (Linear.svalues St) as [|[[[w s] t] e] rest];[reflexivity|].
   destruct (Complete w s t e) as (rs & z & Lost).
   - cbn [Linear.find_value]. change (Linear.key_eqb w s t w s t) with (NativeKernelLinearValues.same_key (w,s,t) (w,s,t)). rewrite NativeKernelLinearValues.same_key_refl. reflexivity.
   - contradiction.
+Qed.
+
+Lemma empty_cache_room : forall M a ds limits G r St,
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M (cache_field a) = Some (map_value T_values []) ->
+  NativeUnrTablePathCoverage.cache_room 0 St.
+Proof.
+  intros * Builder Empty. unfold NativeUnrTablePathCoverage.cache_room.
+  rewrite (empty_cache_model _ _ _ _ _ _ _ Builder Empty). apply Nat.le_0_l.
 Qed.
 
 Lemma literal_saving : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
