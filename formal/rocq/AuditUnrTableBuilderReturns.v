@@ -186,7 +186,10 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.slot_in_order
   NativeUnrTableBuilderReturns.terms_in_order
   NativeUnrTableBuilderReturns.subscript_effect
+  NativeUnrTableBuilderReturns.write_converted
   NativeUnrTableBuilderReturns.write_coefficient
+  NativeUnrTableBuilderReturns.client_to_request
+  NativeUnrTableBuilderReturns.converted_in_run
   NativeUnrTableBuilderReturns.coefficient_written
   NativeUnrTableBuilderReturns.pay_coefficient
   NativeUnrTableBuilderReturns.subtraction_with_rows
