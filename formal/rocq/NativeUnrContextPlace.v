@@ -73,12 +73,12 @@ Definition committed beyond x g f t :=
     fetch (memory t) p = Some final /\ retained M (memory t) p f final /\
     is_lent p final = true.
 
-Lemma commit_in_place : forall beyond x g f t, past_names kernel_names beyond ->
-  lendable x g f -> is_loan x g f ->
+Lemma commit_named : forall beyond x g f t, past_names kernel_names beyond ->
+  lendable x g f -> f <> F_revision ->
   extends_in_place beyond x g f (Some (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)))) ->
   committed beyond x g f t.
 Proof.
-  intros beyond x g f t Past (_ & Read & _ & _ & Apart & _) Loan
+  intros beyond x g f t Past (_ & Read & _ & _ & Apart & _) Name
     (_ & M & Passed & [(d & token & _ & D & _ & Assign & End & _)|(e & Bad & _)]).
   2: discriminate Bad.
   assert (Before : fetch M (reached_by x g) = Some (under f (context_before x))).
@@ -86,7 +86,7 @@ Proof.
       try (subst M; exact Read).
     rewrite (apart_reads_as_before _ _ _ _ _ Passed); [exact Read|].
     intros Same. destruct (Apart q eq_refl (eq_sym Same)) as [X Y]. exact (conj Y X). }
-  pose proof (context_named x _ (lent_named _ _ _ Loan)) as Old.
+  pose proof (context_named x _ Name) as Old.
   set (ds := context_definitions x ++ [d]) in *.
   set (name := renewed beyond f) in *.
   pose proof (proj2 (renewed_not_first beyond f Past)) as Fresh. fold name in Fresh.
@@ -103,6 +103,15 @@ Proof.
   - fold ds name. unfold is_lent. rewrite (kept_renamed (enc_context ds (Some token)) F_definitions name eq_refl Fresh).
     pose proof (proj1 (renewed_not_first beyond f Past)) as Later. apply Pos.eqb_neq in Later.
     fold name in Later. rewrite Later. reflexivity.
+Qed.
+
+Lemma commit_in_place : forall beyond x g f t, past_names kernel_names beyond ->
+  lendable x g f -> is_loan x g f ->
+  extends_in_place beyond x g f (Some (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)))) ->
+  committed beyond x g f t.
+Proof.
+  intros beyond x g f t Past H Loan.
+  exact (commit_named _ _ _ _ _ Past H (lent_named _ _ _ Loan)).
 Qed.
 
 Definition define_start beyond x g := Running
