@@ -11,12 +11,12 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
   NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
   NativeUnrIntegratedPublication.
-From CppL Require NativeUnrAcceptanceAssignment NativeUnrContextAssignment NativeUnrContextLifetime
+From CppL Require NativeUnrAcceptanceAssignment
   NativeUnrIntegratedLimits NativeUnrRevisionHistory.
 From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
-From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrReturnCopies NativeUnrPublishedHeap
-  NativeUnrInputBoxes NativeUnrTableLogic NativeUnrDefinitionParameter NativeUnrBufferMachine NativeUnrTableNames.
+From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrPublishedHeap
+  NativeUnrInputBoxes NativeUnrTableLogic NativeUnrBufferMachine NativeUnrTableNames.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -125,13 +125,7 @@ Definition return_at_exit prior i b es o t w :=
        reserved_programs t (saved_inputs (store_at i) (arguments i) o prior)) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
-    (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev /\
-       NativeUnrContextAssignment.destinations d (snd loc) ds rev /\
-       NativeUnrContextLifetime.temporary d (snd loc) ds rev) /\
-    let q := NativeUnrTableLibrary.spot_place (NativeUnrDefinitionParameter.local_view (snd loc)) in
-    NativeUnrReturnCopies.physical_copy d q (RClass C_Context) w w []
-      (fun _ u cells => u = w /\ cells = []) (NativeUnrReturnCopies.recorded (NativeUnrBufferMachine.client d) w) /\
-    NativeUnrReturnCopies.const_return d q (RClass C_Context) w w [] (fun _ u cells => u = w /\ cells = []).
+    members_at d (snd loc) w.
 
 Definition covers prior f E s r args v :=
   exists i, arguments i = r :: args /\ store_at i = s /\ environment i = E /\ context_given i = v /\
@@ -217,17 +211,9 @@ Proof.
     rewrite Read in Get. rewrite (same_context _ _ _ _ _ _ (some_same _ _ Get)). exact Made. }
   split.
   { intro Check. eapply resume_program; [exact Ok|destruct result; reflexivity|exact Check]. }
-  split.
-  - exists ds,rev. split; [reflexivity|]. split; [exact Ops|].
-    destruct (P.receiver_value _ _ _ _ Ok) as (defs0 & rev0 & _ & Found).
-    pose proof (proj1 (NativeUnrInputBoxes.live_location t _ _ Low Found)) as Fresh.
-    split.
-    + apply NativeUnrContextAssignment.assign_retained; [exact Names|exact Fresh|exact (proj1 Ops)].
-    + apply NativeUnrContextLifetime.automatic_context; [exact Names|exact Fresh|exact (proj1 Ops)].
-  - pose proof (proj1 (proj2 Ops)) as Here.
-    destruct (NativeUnrReturnCopies.copy_context
-      (NativeUnrTableLogic.with_client _ h) _ ds rev Names (proj1 Here)) as [Copy Local].
-    exact (conj Copy (Local Here)).
+  destruct (P.receiver_value _ _ _ _ Ok) as (defs0 & rev0 & _ & Found).
+  pose proof (proj1 (NativeUnrInputBoxes.live_location t _ _ Low Found)) as Fresh.
+  apply NativeUnrIntegratedPlace.use_members; [exact Names|exact Fresh|exact Ops].
 Qed.
 
 (* No image, logical context, gap classification or answer label is

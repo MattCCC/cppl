@@ -13,7 +13,10 @@ From CppL Require NativeUnrIntegratedContinuation NativeUnrClosed.
 From CppL Require NativeUnrIntegratedPublication NativeKernelCallPoints NativeUnrNestedHistory NativeUnrRepeatedPublication.
 From CppL Require NativeUnrIntegratedLimits NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint
   NativeUnrLent NativeUnrCallerHistory NativeKernelTokens NativeCxxTokens NativeUnrRevisionHistory.
-From CppL Require NativeKernelArgumentImage NativeUnrBoundPublication.
+From CppL Require NativeKernelArgumentImage NativeUnrBoundPublication NativeCxxFrames NativeCxxHeapLogic
+  NativeKernelDefine NativeUnrPublishedHeap NativeUnrContextAssignment NativeUnrContextLifetime
+  NativeUnrDefinitionParameter NativeUnrReturnCopies NativeUnrTableLogic NativeUnrBufferMachine
+  NativeUnrTableNames NativeUnrTableLibrary.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -129,9 +132,111 @@ Proof.
     exact (same_write _ _ _ Read).
 Qed.
 
-Definition visible_session prior i a p f arg o t :=
+Module Published := NativeUnrPublishedHeap.
+
+(* The retained receiver supplies the two assignments and both named
+   returns on the same member heap. *)
+Definition members_at d p w :=
+  (exists ds rev, w = enc_context ds rev /\ Published.context_operations (NativeUnrBufferMachine.client d) d p ds rev /\
+     NativeUnrContextAssignment.destinations d p ds rev /\
+     NativeUnrContextLifetime.temporary d p ds rev) /\
+  let q := NativeUnrTableLibrary.spot_place (NativeUnrDefinitionParameter.local_view p) in
+  NativeUnrReturnCopies.physical_copy d q (RClass C_Context) w w []
+    (fun _ u cells => u = w /\ cells = []) (NativeUnrReturnCopies.recorded (NativeUnrBufferMachine.client d) w) /\
+  NativeUnrReturnCopies.const_return d q (RClass C_Context) w w [] (fun _ u cells => u = w /\ cells = []).
+
+Local Lemma use_members : forall h p ds rev, NativeUnrTableNames.numbered h ->
+  below (next (NativeUnrBufferMachine.client h)) (memory (NativeUnrBufferMachine.client h)) ->
+  Published.context_operations (NativeUnrBufferMachine.client h) h p ds rev ->
+  members_at h p (enc_context ds rev).
+Proof.
+  intros h p ds rev Names Fresh Ops.
+  split.
+  - exists ds,rev. split; [reflexivity|]. split; [exact Ops|].
+    split.
+    + apply NativeUnrContextAssignment.assign_retained; [exact Names|exact Fresh|exact (proj1 Ops)].
+    + apply NativeUnrContextLifetime.automatic_context; [exact Names|exact Fresh|exact (proj1 Ops)].
+  - pose proof (proj1 (proj2 Ops)) as Here.
+    destruct (NativeUnrReturnCopies.copy_context
+      h _ ds rev Names (proj1 Here)) as [Copy Local].
+    exact (conj Copy (Local Here)).
+Qed.
+
+(* The generation in the caller's cell survives both private writes.
+   The unversioned local place alone would not justify a caller read. *)
+Local Lemma restored_receiver : forall M p v N ds r name L k,
+  fetch M p = Some v -> fetch N (local_place p) = Some (enc_context ds r) ->
+  expose_field M p name N = Some L -> below k N ->
+  fetch L p = Some (under name (enc_context ds r)) /\ below k L.
+Proof.
+  intros * Before Now Back Low. unfold expose_field in Back. rewrite Now in Back.
+  unfold write_field, stamp in Back. unfold fetch in Before, Now |- *.
+  cbn [local_place root] in Now.
+  destruct (lookup (root p) M) as [[j x]|]; [|discriminate].
+  destruct (current p (Cell j x)) eqn:Live; [|discriminate].
+  destruct (lookup (root p) N) as [[g y]|] eqn:At; [|discriminate].
+  cbn [current local_place version NativeCxxValue.path contents] in Now.
+  cbn [generation contents] in Back.
+  destruct (path_set _ _ _) as [z|] eqn:Write; [|discriminate]. injection Back as <-.
+  split; [|now apply NativeCxxHeapLogic.below_update].
+  rewrite (NativeCxxFrames.update_same _ _ _ _ At).
+  change (current p (Cell j z) = true) in Live. rewrite Live.
+  exact (NativeKernelDefine.path_get_set _ _ _ _ _ Now ltac:(discriminate) Write).
+Qed.
+
+Definition returned_members prior s es o a p t :=
+  exists result fs E picks own h,
+    let actual := NativeUnrBufferMachine.client h in
+    o = Published.observed actual result /\ es = fs ++ [Published.last_action result] /\
+    NativeUnrTarget.path (integrated prior) s fs (Within B.point (Published.leaving E picks own h result)) /\
+    NativeUnrTableNames.numbered h /\ next t = next actual /\
+    exists ds rev name N, let v := enc_context ds rev in
+      fetch (memory actual) (local_place p) = Some v /\
+      expose_field (memory a) p name (memory actual) = Some (memory t) /\
+      fetch (memory t) p = Some (under name v) /\
+      assign false (memory t) p v = Some N /\
+      members_at (NativeUnrTableLogic.with_client (State N (next t)) h) p v.
+
+Local Lemma after_restore : forall prior i a p f arg s es u o t,
+  let H := integrated prior in
+  start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
+  NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
+  Pub.receiver_input i a p f arg ->
+  ends_on (resume kernel_beyond (memory a) p f o) t -> returned_members prior s es o a p t.
+Proof.
+  intros prior i a p f arg s es u o t H Begin Args Path Exit
+    (_ & _ & Params & _ & defs & old & _ & Before & _) Done.
+  destruct (Published.caller_exit prior _ _ _ _ _ Begin Path Exit)
+    as (k & Read & Post & last & result & Last & fs & E & picks & own & h &
+      Events & Prefix & Names & Store & Low & _).
+  change (observe_arguments H s = Some k) in Read. rewrite Args in Read. injection Read as <-.
+  destruct (resumed_store _ _ _ _ _ Done) as (v & name & Final & Time & Back).
+  rewrite Last in Post, Final.
+  assert (Equal : last = v) by (destruct result; exact Final). subst v.
+  destruct (Published.receiver_value _ _ _ _ Post) as (ds & rev & _ & Found).
+  assert (Here : fetch (memory last) (local_place p) = Some (enc_context ds rev)).
+  { assert (Receiver : Published.receiver i = RLoc (local_place p)).
+    { transitivity (List.hd (RVal VUnit) (arguments i)); [destruct i; reflexivity|now rewrite Params]. }
+    rewrite Receiver in Found. exact Found. }
+  destruct (restored_receiver _ _ _ _ _ _ _ _ _ Before Here Back Low) as [Get Fresh].
+  rewrite <- Time in Fresh.
+  destruct (NativeKernelDefine.assign_some false _ _ _ (enc_context ds rev) Get ltac:(discriminate))
+    as (c & Open).
+  exists result,fs,E,picks,own,h. cbv zeta. rewrite <- Store.
+  split; [exact Last|]. split; [exact Events|]. split; [exact Prefix|].
+  split; [exact Names|]. split; [exact Time|].
+  exists ds,rev,name,(update (root p) c (memory t)). split; [exact Here|]. split; [exact Back|].
+  split; [exact Get|]. split; [exact Open|].
+  pose proof (NativeCxxHeapLogic.below_assign _ _ _ _ _ Fresh Open) as Safe.
+  apply use_members; [exact Names|exact Safe|].
+  apply Published.use_context; [exact Names|reflexivity|exact Safe|].
+  exact (written_place _ _ _ _ _ Get ltac:(discriminate) Open).
+Qed.
+
+Definition visible_session prior i a p f arg s es o t :=
   let out := resume kernel_beyond (memory a) p f o in
   let saved := Pub.saved_inputs a [RLoc p;arg] out prior in
+  returned_members prior s es o a p t /\
   (forall v, ends_on o v ->
     next (bring_in v (Pub.saved_inputs (store_at i) (arguments i) o prior)) =
       next (bring_in t saved)) /\
@@ -143,9 +248,10 @@ Local Lemma visible : forall prior i a p f arg s es u o t,
   start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
   NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
   Pub.receiver_input i a p f arg -> ends_on out t ->
-  NativeUnrRevisionHistory.kept_frame a t -> visible_session prior i a p f arg o t.
+  NativeUnrRevisionHistory.kept_frame a t -> visible_session prior i a p f arg s es o t.
 Proof.
   intros prior i a p f arg s es u o t H out Start Args Run Exit View End Frame.
+  split; [exact (after_restore prior i a p f arg s es u o t Start Args Run Exit View End)|].
   split.
   - intros v Last.
     pose proof (proj1 (Pub.exit_history prior i s es u o v Start Args Run Exit Last)) as Inner.
@@ -180,7 +286,7 @@ Definition whole_place_result prior x g f :=
       (forall t, ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t ->
         returned_context t (reached_by x g) /\
         NativeCxxTokens.later (store_before y) t /\
-        visible_session prior (answered i pi) (store_before x) (reached_by x g) f (definition_argument x) o t /\
+        visible_session prior (answered i pi) (store_before x) (reached_by x g) f (definition_argument x) s es o t /\
         NativeUnrIntegratedPublication.after_call (store_before x)
           [RLoc (reached_by x g);definition_argument x]
           (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t prior) /\
@@ -311,7 +417,7 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
       forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
         (forall t, ends_on (resume kernel_beyond (memory s) p f o) t ->
           returned_context t p /\ (exists v, ends_on o v /\ next t = next v) /\
-          visible_session prior (answered i pi) s p f arg o t /\
+          visible_session prior (answered i pi) s p f arg b es o t /\
           NativeUnrIntegratedPublication.after_call s [RLoc p;arg]
             (resume kernel_beyond (memory s) p f o) t prior) /\
         gap_exit_at (NativeUnrPlatforms.replying E pi) s p f ds r arg d es o.
