@@ -7,4 +7,5 @@ Print Assumptions NativeUnrTableConstraintReturn.write_prefix
   NativeUnrTableConstraintReturn.finish_impossible
   NativeUnrTableConstraintReturn.scan_return
   NativeUnrTableConstraintReturn.impossible_in_run
+  NativeUnrTableConstraintReturn.impossible_at_call
   NativeUnrTableConstraintReturn.impossible_with_reads.

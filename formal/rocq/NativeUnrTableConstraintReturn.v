@@ -250,6 +250,7 @@ Lemma empty_range_in_run : forall i init es z,
   exists pre y suffix live,
     let last := at_host i tau own live done K in
     List.length prefix <= List.length pre /\
+    only_reads i init prefix pre /\
     (forall a, reads_from i init a (List.length prefix) -> reads_from i init a (List.length pre)) /\
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     (exists site, snd y = (A.outside false site last,0)) /\ client_at i last (tau,Running done K (State M c)).
@@ -261,7 +262,8 @@ Proof.
     M c _ [] g done rho held mem cmd J Cut Beg Tail Here End Source Map Outside (Resume g))
     as [Done|(pre & y & suffix & live & site & Later & Readers & Length & Start & Path & Back & At & _)].
   - now left.
-  - right. exists pre,y,suffix,live. split;[exact Later|]. split;[exact (reads_preserved _ _ _ _ Readers)|]. split;[exact Length|].
+  - right. exists pre,y,suffix,live. split;[exact Later|]. split;[exact Readers|].
+    split;[exact (reads_preserved _ _ _ _ Readers)|]. split;[exact Length|].
     split;[exact Start|]. split;[exact Path|].
     split;[now exists site|exact At].
 Qed.
@@ -305,6 +307,7 @@ Definition constraint_at i init es z a size own k K M n :=
     let last := response_point (actual i) tau own h k K value 0 in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     size <= List.length prefix /\
+    (forall before, List.length before = size -> only_reads i init before prefix) /\
     (reads_from i init a size -> reads_from i init a (List.length prefix)) /\
     (exists site, snd entry = (A.outside false site last,0)) /\
     client_at i last (tau,ends k K (State out (S (S f))) value) /\
@@ -343,30 +346,31 @@ Proof.
   split;[exact (routed_join _ _ _ _ _ Beg Skip)|].
   split;[exact Rem|]. split;[rewrite length_app;lia|].
   assert (On : on_client x first) by (exists site;now rewrite Here).
+  split.
+  { intros before Same. unfold only_reads,through_calls. rewrite Same.
+    exact (through_client _ _ _ _ _ _ _ _ Beg On Walk). }
   split;[intro Reads;rewrite length_app;exact (client_reads _ _ _ _ _ _ _ _ Beg On Walk Reads)|].
   split;[exists site;exact (unarmed_gap _ _ _ Walk _ _ _ Here Skip)|].
   exact (conj Done (conj Obj Early)).
 Qed.
 
-Theorem impossible_with_reads : forall i init es z a,
+Lemma impossible_at_call : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall prefix x post arm site tau own h K k L n r b st u rho cmd J held mem,
+  forall prefix x post arm site tau own h K k L n rho cmd J held mem,
   let c := impossible_call a k in let first := at_host i tau own h c K in
   let entry := (tau,Running c K (State L n)) in let dest := at_host i rho held mem cmd J in
   es = prefix ++ post -> runs (initial i init) prefix x -> snd x = (A.outside arm site first,0) -> runs x post z ->
   client_at i first entry ->
-  z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
+  calling (snd z) = Some dest ->
   (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
-  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   pending_expression i init es z /\ (reads_from i init a (List.length prefix) ->
     reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At End Table
+  intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At Call
     (ds & limits & G & budget & St & Builder).
   assert (On : on_client x first) by (exists site;now rewrite Place).
-  assert (Call : calling (snd z) = Some dest).
-  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
   destruct (impossible_scan (actual i) L n a k K) as (resume & cont & Enter & Text & Get & Resume).
   set (d := S (S (S n))).
   set (N := building d 1 (factor_memory (S n) 1 (impossible_heap L n)) 0 [] 0).
@@ -400,14 +404,21 @@ Proof.
         (finish_ret d (at_cell n) CNext) rho held mem cmd J
         ltac:(now rewrite Length,Cut,app_assoc)
         (routed_join _ _ _ _ _ Before Prefix) Rest Hit Call StateAt Get I Resume)
-       as [Done|(front & entry0 & suffix & live0 & Later & Readers & Parts0 & Run & Keep & Start0 & Seen0)].
-       - rewrite End in Done. now left.
+       as [Done|(front & entry0 & suffix & live0 & Later & ThroughRange & Readers & Parts0 & Run & Keep & Start0 & Seen0)].
+       - now left.
        - destruct (ready_bounds _ _ _ _ _ _ _ Builder) as (tag & H & old & cs & Obj).
          right. right. destruct (scan_return i init es z a dest Call front entry0 suffix tau own live0 K k L n
            tag H old cs Parts0 Run Keep Start0 Seen0 Obj (running_below _ _ _ _ _ _ _ _ At _ _ Obj))
-           as (pre0 & next0 & tail0 & picks & held0 & gen & obj & rows & values & Eq & Beg & Rest0 & Len & Through & Last).
+           as (pre0 & next0 & tail0 & picks & held0 & gen & obj & rows & values & Eq & Beg & Rest0 & Len & ThroughFinish & Through & Last).
          exists pre0,next0,tail0,picks,held0,gen,obj,rows,values.
          split;[exact Eq|]. split;[exact Beg|]. split;[exact Rest0|]. split;[rewrite !length_app in Later;lia|].
+         split.
+         { intros before LenBefore. unfold only_reads,through_calls. rewrite LenBefore.
+           exact (through_join _ _ _ _ _ _
+             (through_client _ _ _ _ _ _ _ _ Start On Walk)
+             (through_join _ _ _ _ _ _
+               (through_client _ _ _ _ _ _ _ _ Before AtBegin Move)
+               (through_join _ _ _ _ _ _ ThroughRange (ThroughFinish front eq_refl)))). }
          split;[|exact Last]. intro Reads. apply Through,Readers. rewrite length_app.
          refine (client_reads _ _ _ _ _ _ _ _ Before AtBegin Move _).
          rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start On Walk Reads). }
@@ -432,15 +443,38 @@ Proof.
            as [Write|[[_ Empty] _]];[exact Write|]. change (detached (fst u0) = Leaf) in Empty. congruence.
        - change (detached (fst u0) <> Leaf). congruence. }
   left.
-  assert (History : indexed_history i init (List.length es) (fst r) (src own final) l T_terms []).
-  { unfold l. rewrite Addr. replace (fst r) with (fst (fst z)) by now rewrite End.
+  assert (History : indexed_history i init (List.length es) (fst (fst z)) (src own final) l T_terms []).
+  { unfold l. rewrite Addr.
     refine (kept_expression_at _ _ _ Ready Ow Fit Earlier (prefix ++ out) u0 s tau own live resume (Caller k::K)
-      events z b st u tau call F own final _ _ Before Prefix Move Safe eq_refl _ Clean _).
+      events z armed active (turn (actual i)) tau call F own final _ _ Before Prefix Move Safe eq_refl _ Clean _).
     - now rewrite Length,!length_app.
-    - now rewrite End.
+    - exact (eq_trans (surjective_pairing z) (f_equal (pair (fst z)) Here)).
     - rewrite <- Addr,StateAt. exact Get. }
   do 6 right. exists l. split;[reflexivity|]. right. exists l,T_terms,[].
   split;[exact (NativeCxxFrames.same_place_paths _ _ eq_refl eq_refl)|now left].
+Qed.
+
+Theorem impossible_with_reads : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix x post arm site tau own h K k L n r b st u rho cmd J held mem,
+  let c := impossible_call a k in let first := at_host i tau own h c K in
+  let entry := (tau,Running c K (State L n)) in let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> snd x = (A.outside arm site first,0) -> runs x post z ->
+  client_at i first entry ->
+  z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
+  (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
+  row_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  pending_expression i init es z /\ (reads_from i init a (List.length prefix) ->
+    reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg At Tail View End Table Model.
+  assert (Call : calling (snd z) = Some dest).
+  { rewrite End. change ((if at_table dest then Some dest else None) = Some dest). now rewrite Table. }
+  destruct (impossible_at_call _ _ _ _ _ Ready Ow Fit Earlier Prior prefix x post arm site tau own h K k L n
+    rho cmd J held mem Cut Beg At Tail View Call Model) as [Done|Other].
+  - rewrite End in Done. now left.
+  - now right.
 Qed.
 
 Theorem impossible_in_run : forall i init es z a,

@@ -207,14 +207,11 @@ From CppL Require Import NativeUnrTableBuildLinks.
 
 (* Rejoin the same caller with the appended constraint, or with the
    original builder if the allocation threw. *)
-Lemma resume_constraint : forall i init es z a size own k K L n ret F M cl ds limits G St dest bound env places,
+Lemma constraint_result : forall i init es z a size own k K L n ret F M cl ds limits G St dest env places,
   owed i -> fit (environment i) ->
   calling (snd z) = Some dest ->
   NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St ->
-  builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 ->
-  fetch ((a,cl)::M) (cache_field a) = Some (map_value T_values []) ->
   constraint_resume (actual i) a k K L ret (Automatic a::F) ((a,cl)::M) env places ->
-  remaining_facts a M bound env places ->
   constraint_at i init es z a size own k K L n ->
   (exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::F) ((a,fresh)::M) size allocation_exit) \/
@@ -222,16 +219,17 @@ Lemma resume_constraint : forall i init es z a size own k K L n ret F M cl ds li
     let cmd := request_done a env (p::rest) (fun u => Leave (ret u)) in
     let point := at_host i tau own live cmd (Automatic a::F) in
     let next := Linear.constrain St (Linear.enone 0) 1 in
-    places = p::rest /\ List.length rest < bound /\
+    places = p::rest /\
     NativeKernelLinear.builder_at ((a,fresh)::M) a ds limits G fuel_bound next /\
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     size <= List.length pre /\ (reads_from i init a size -> reads_from i init a (List.length pre)) /\
     snd y = (A.outside false site point,0) /\
     client_at i point (tau,Running cmd (Automatic a::F) (State ((a,fresh)::M) tick)) /\ a < tick /\
-    with_refusals i point own a ret F M next (remaining_facts a M (List.length rest)).
+    (forall before, List.length before = size -> only_reads i init before pre) /\
+    (builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 -> builder_links a ((a,fresh)::M) 1 0 0 0 2 0 3 0).
 Proof.
-  intros * Ow Fit Call Builder Links Empty (Same & Raised & Passed) Remaining
-    (prefix & x & post & tau & h & tag & H & old & cs & Cut & Start & Tail & Len & Reads & [site On] & At & Read & Early).
+  intros * Ow Fit Call Builder (Same & Raised & Passed)
+    (prefix & x & post & tau & h & tag & H & old & cs & Cut & Start & Tail & Len & Through & Reads & [site On] & At & Read & Early).
   set (d := S (S (S n))). set (f := S (S (S (S (S d))))).
   set (N := (a,cl)::M). set (J := Automatic a::F).
   set (c := S (S f)).
@@ -298,46 +296,87 @@ Proof.
       pose proof (routed_join _ _ _ _ _ Start Skip) as Reach.
       assert (Whole : es = (prefix ++ events) ++ suffix) by now rewrite Cut,Parts,app_assoc.
       assert (Time : a < S c) by (unfold c,f,d;lia).
-      destruct Remaining as (Short & pc & pl & ps & goal & facts & Fs & P & j & Env & Goal &
-        Earlier & Fits & Admit & Sizes & Valid & Length & Points).
-      subst env. cbn [List.length] in Short.
-      destruct (fact_tail a M fresh j p rest Fs Length Points) as (Later & Typed).
-      destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
-      set (leave := fun u => Leave (ret u)).
-      destruct (builder_turn (actual i) pc pl ps goal facts a rest leave J ((a,fresh)::M) (S c)
-          fields Obj Typed) as (cb & Text & Reply).
-      set (request := builder_request a goal rest cb).
-      destruct (client_progress i (tau,Running next J (State ((a,fresh)::M) (S c))) [] (turn (actual i))
-        tau own live next J ((a,fresh)::M) (S c) (fun _ => request) J
-        (State ((a,fresh)::M) (S c)) (Normal (RVal VUnit)) []
-        ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
-        as (_ & steps' & live' & _ & _ & Turn & _ & Here).
-      set (U := Linear.constrain St (Linear.enone 0) 1).
-      assert (Active : builder_links a ((a,fresh)::M) 1 0 0 0 2 0 3 0).
-      { rewrite <- Changed. rewrite Same in Read.
+
+      right. exists p,rest,fresh,(prefix ++ events),y,suffix,tau,live,(S c),site.
+      split;[reflexivity|]. split;[exact Model|]. split;[exact Whole|].
+      split;[exact Reach|]. split;[exact Rem|]. split;[rewrite length_app;lia|].
+      assert (OnClient : on_client x (response_point (actual i) tau own h k K (Normal (accepted VUnit)) 0)).
+      { exists site. now rewrite On. }
+      split;[intro From;rewrite length_app;exact (client_reads _ _ _ _ _ _ _ _ Start OnClient Move (Reads From))|].
+      split;[exact Point|]. split;[exact Seen|]. split;[exact Time|].
+      split.
+      * intros before Equal. exact (through_join _ _ _ _ _ _ (Through before Equal)
+          (through_client _ _ _ _ _ _ _ _ Start OnClient Move)).
+      * intros Links. rewrite <- Changed. rewrite Same in Read.
         exact (NativeUnrTableBuildFactCompare.compared_links a N tag H old cs (S tag)
-          old (cs ++ [constraint_value [] 1]) _ _ _ _ _ _ _ _ Read Links). }
-      destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Model eq_refl eq_refl eq_refl)
-        as (_ & Cache & _).
-      pose proof (facts_before_member i own ret F M a pc pl ps goal facts ds limits G U Fs P fresh
-        (List.length rest) Ow Fit Goal Earlier Fits Admit Sizes Valid Model Active (eq_trans Cache Empty)
-        rest (S j) tau live' cb (S c) (Nat.le_refl _) ltac:(cbn [List.length] in Length;lia)
-        Later Time Reply Here) as Next.
-      destruct (boundary_prefix _ _ _ _ _ _ _ _ _ _ _ Turn Next)
-        as [(out' & picks & finish & L' & tick & result & Exit & AtEnd & Late & Only & last & Cells)|Op].
-      * left. subst L'. destruct (to_next_call _ _ _ Exit _ _ _ _ Rem There Call)
-          as (mid & after & Split & Walk & Path & Arrived).
-        exists last,((prefix ++ events) ++ out'),mid,after,picks,finish,tick,result.
-        split;[now rewrite Whole,Split,app_assoc|].
-        split;[exact (routed_join _ _ _ _ _ Reach Walk)|]. split;[exact Path|].
-        split;[rewrite !length_app;lia|]. split;[exact Late|].
-        split;[exists site;exact (unarmed_gap _ _ _ Exit _ _ _ Point Walk)|exact (conj AtEnd Only)].
-      * right. exists p,rest,fresh,(prefix ++ events),y,suffix,tau,live,(S c),site.
-        split;[reflexivity|]. split;[exact Short|]. split;[exact Model|]. split;[exact Whole|].
-        split;[exact Reach|]. split;[exact Rem|]. split;[rewrite length_app;lia|]. split.
-        -- intro From. rewrite length_app. refine (client_reads _ _ _ _ _ _ _ _ Start _ Move (Reads From)).
-           exists site. now rewrite On.
-        -- exact (conj Point (conj Seen (conj Time Op))).
+          old (cs ++ [constraint_value [] 1]) _ _ _ _ _ _ _ _ Read Links).
+Qed.
+
+Lemma resume_constraint : forall i init es z a size own k K L n ret F M cl ds limits G St dest bound env places,
+  owed i -> fit (environment i) ->
+  calling (snd z) = Some dest ->
+  NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St ->
+  builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 ->
+  fetch ((a,cl)::M) (cache_field a) = Some (map_value T_values []) ->
+  constraint_resume (actual i) a k K L ret (Automatic a::F) ((a,cl)::M) env places ->
+  remaining_facts a M bound env places ->
+  constraint_at i init es z a size own k K L n ->
+  (exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
+    (Automatic a::F) ((a,fresh)::M) size allocation_exit) \/
+  exists p rest fresh pre y suffix tau live tick site,
+    let cmd := request_done a env (p::rest) (fun u => Leave (ret u)) in
+    let point := at_host i tau own live cmd (Automatic a::F) in
+    let next := Linear.constrain St (Linear.enone 0) 1 in
+    places = p::rest /\ List.length rest < bound /\
+    NativeKernelLinear.builder_at ((a,fresh)::M) a ds limits G fuel_bound next /\
+    es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
+    size <= List.length pre /\ (reads_from i init a size -> reads_from i init a (List.length pre)) /\
+    snd y = (A.outside false site point,0) /\
+    client_at i point (tau,Running cmd (Automatic a::F) (State ((a,fresh)::M) tick)) /\ a < tick /\
+    with_refusals i point own a ret F M next (remaining_facts a M (List.length rest)).
+Proof.
+  intros * Ow Fit Call Builder Links Empty Resume Remaining Returned.
+  destruct (constraint_result i init es z a size own k K L n ret F M cl ds limits G St dest env places
+      Ow Fit Call Builder Resume Returned)
+    as [Done|(p & rest & fresh & pre & y & suffix & tau & live & tick & site & -> & Model & Whole &
+        Reach & Rem & Len & Reads & Point & Seen & Time & _ & Transfer)];[now left|].
+  set (next := request_done a env (p::rest) (fun u => Leave (ret u))) in *.
+  set (J := Automatic a::F) in *.
+  assert (There : on_client y (at_host i tau own live next J)) by (exists site;now rewrite Point).
+  destruct Remaining as (Short & pc & pl & ps & goal & facts & Fs & P & j & Env & Goal &
+    Earlier & Fits & Admit & Sizes & Valid & Length & Points).
+  subst env. cbn [List.length] in Short.
+  destruct (fact_tail a M fresh j p rest Fs Length Points) as (Later & Typed).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
+  set (leave := fun u => Leave (ret u)).
+  destruct (builder_turn (actual i) pc pl ps goal facts a rest leave J ((a,fresh)::M) tick
+      fields Obj Typed) as (cb & Text & Reply).
+  set (request := builder_request a goal rest cb).
+  destruct (client_progress i (tau,Running next J (State ((a,fresh)::M) tick)) [] (turn (actual i))
+    tau own live next J ((a,fresh)::M) tick (fun _ => request) J
+    (State ((a,fresh)::M) tick) (Normal (RVal VUnit)) []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen Text)
+    as (_ & steps' & live' & _ & _ & Turn & _ & Here).
+  set (U := Linear.constrain St (Linear.enone 0) 1).
+  pose proof (Transfer Links) as Active.
+  destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Builder Model eq_refl eq_refl eq_refl)
+    as (_ & Cache & _).
+  pose proof (facts_before_member i own ret F M a pc pl ps goal facts ds limits G U Fs P fresh
+    (List.length rest) Ow Fit Goal Earlier Fits Admit Sizes Valid Model Active (eq_trans Cache Empty)
+    rest (S j) tau live' cb tick (Nat.le_refl _) ltac:(cbn [List.length] in Length;lia)
+    Later Time Reply Here) as Next.
+  destruct (boundary_prefix _ _ _ _ _ _ _ _ _ _ _ Turn Next)
+    as [(out' & picks & finish & L' & final_tick & result & Exit & AtEnd & Late & Only & last & Cells)|Op].
+  * left. subst L'. destruct (to_next_call _ _ _ Exit _ _ _ _ Rem There Call)
+      as (mid & after & Split & Walk & Path & Arrived).
+    exists last,(pre ++ out'),mid,after,picks,finish,final_tick,result.
+    split;[now rewrite Whole,Split,app_assoc|].
+    split;[exact (routed_join _ _ _ _ _ Reach Walk)|]. split;[exact Path|].
+    split;[rewrite length_app;lia|]. split;[exact Late|].
+    split;[exists site;exact (unarmed_gap _ _ _ Exit _ _ _ Point Walk)|exact (conj AtEnd Only)].
+  * right. exists p,rest,fresh,pre,y,suffix,tau,live,tick,site.
+    split;[reflexivity|]. split;[exact Short|]. split;[exact Model|]. split;[exact Whole|].
+    split;[exact Reach|]. split;[exact Rem|]. exact (conj Len (conj Reads (conj Point (conj Seen (conj Time Op))))).
 Qed.
 
 (* The only change made by a failed literal comparison is to the

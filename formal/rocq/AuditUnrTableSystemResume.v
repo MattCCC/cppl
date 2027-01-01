@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.cache_after_reads
   NativeUnrTableSystemResume.fresh_cache
   NativeUnrTableSystemResume.lookup_position
+  NativeUnrTableSystemResume.constraint_result
   NativeUnrTableSystemResume.resume_constraint
   NativeUnrTableSystemResume.constraint_loop
   NativeUnrTableSystemResume.read_position

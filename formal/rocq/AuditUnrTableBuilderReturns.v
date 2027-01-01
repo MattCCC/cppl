@@ -269,6 +269,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.builder_after_boolean
   NativeUnrTableBuilderReturns.equation_in_run
   NativeUnrTableBuilderReturns.continue_facts
+  NativeUnrTableBuilderReturns.remaining_calls
+  NativeUnrTableBuilderReturns.fact_operand_in_run
   NativeUnrTableBuilderReturns.continue_boolean
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal

@@ -457,6 +457,23 @@ Definition continuing_lookup a key L k w sign t E F ret K M r St env places :=
   prepared_lookup a key L k w sign t E F ret K M r St /\ refusal_after E a F L ret K M r /\
   next_operand_after E a F L (system_exit E a ret K M) (system_pass E a ret K M env places).
 
+(* Keep the original value call when an equality resumes after earlier facts. *)
+Definition issued_operand a key L resume w sign t E F r St ds limits G ret stack base :=
+  exists term ty x M n k K f R,
+    NativeKernelLinear.builder_at M a ds limits G r St /\
+    resume = cache_resume (prepared_env a term ty n f key) (prepared_exit n) /\
+    fetch L (at_cell f) = Some (norm_value t) /\ fetch L ty = Some (type_value w sign) /\
+    root ty <> a /\ a < n /\ S (S n) <= f /\
+    (forall d answer, passage E []
+      (ends (fun v => prepared_exit n (CReturn v)) F (State L d) answer) (ends k K (State M d) answer)) /\
+    t = Normalize.norm (signature_of ds) (body_of ds) (S (max_term_depth limits)) x /\
+    took_level a M r R /\ F = prepared_stack f (key_cell t f) (division_stack n k K) /\
+    L = prepared_memory (memory (frame_at a R n true)) f w sign t /\
+    (forall d answer, early_value answer ->
+     exists price clock final, d <= clock /\ allocation_exit final /\
+       passage E price (ends k K (State M d) answer)
+         (ends (fun v => Leave (ret (CReturn v))) stack (State base clock) final)).
+
 Lemma direct_to_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in
   let origin := (tau,Running c K (State M n)) in let leave := fun v => Leave (ret (CReturn v)) in
@@ -475,6 +492,7 @@ Lemma direct_to_lookup : forall i tau own h K k refute p a M n ds limits G r St 
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred r) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+      issued_operand a key L next w sign t (actual i) F r St ds limits G ret K M /\
       continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred r) St env places).
 Proof.
   intros * Ow Fit At Builder Reply Read Low (Width & Size & Y) Bit.
@@ -523,7 +541,7 @@ Proof.
     a term (at_cell (S n)) ds limits G r St x w sign Ow Fit Seen Current Arg (Nat.lt_neq _ _ Low) Size
     (NativeCxxLogic.fetch_here _ _ _ [] _) ltac:(change (S n <> a);lia) Width)
     as [(events & picks & held & d & result & es & Move & Run & Here & Later & _ & Exit)|
-        (events & picks & held & f & t & R & es & Move & _ & Here & Fresh & _ & Take & Model & Key & Got & Normalized & _ & TypeRead & Restore)].
+        (events & picks & held & f & t & R & es & Move & _ & Here & Fresh & _ & Take & Model & Key & Got & Normalized & Normal & TypeRead & Restore)].
   - left. destruct (decline_operand (actual i) refute a p n M q w sign K k d result env places ret Reply Exit)
       as (price & clock & answer & Time & Only & Done).
     destruct (response_progress i _ es (turn (actual i)) picks own held (proposition_lhs refute a p n)
@@ -534,7 +552,15 @@ Proof.
     exact (NativeUnrTableArguments.walks_together _ _ _ Move _ _ Last).
   - right. eexists ((head ++ out) ++ events),picks,held,_,_,t,_,_.
     split;[exact (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Move)|].
-    split;[exact Here|]. split;[exact Model|]. split;[exact Key|]. split;[exact Got|].
+    split;[exact Here|]. split;[exact Model|]. split;[exact Key|]. split;[exact Got|]. split.
+    { exists term,(at_cell (S n)),x,N,(S tick),(proposition_lhs refute a p n),F,f,R.
+      split;[exact Current|]. split;[reflexivity|]. split;[exact Normalized|]. split;[exact TypeRead|].
+      split;[change (S n <> a);lia|]. split;[lia|]. split;[exact Fresh|]. split;[exact Restore|].
+      split;[exact Normal|]. split;[exact Take|]. split;[reflexivity|]. split;[reflexivity|].
+      intros clock answer Error.
+      destruct (decline_operand (actual i) refute a p n M q w sign K k clock answer env places ret Reply Error)
+        as (price & final & value & Late & Only & Exit).
+      exists price,final,value. exact (conj Late (conj (proj1 Only) Exit)). }
     split.
     2: { split.
          2: { eapply take_restored;[exact Take|].
@@ -582,8 +608,11 @@ Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r 
       continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred r) St env places).
 Proof.
   intros * Ow Fit At Builder _ Reply Read Low Size Bit.
-  exact (direct_to_lookup i tau own h K k refute p a M n ds limits G r St
-    w sign x y env places ret Ow Fit At Builder Reply Read Low Size Bit).
+  destruct (direct_to_lookup i tau own h K k refute p a M n ds limits G r St
+    w sign x y env places ret Ow Fit At Builder Reply Read Low Size Bit)
+    as [Done|(events & picks & live & L & key & t & F & next & Walk & Seen & Current & Valid & Key & _ & Keep)];[now left|].
+  right. exists events,picks,live,L,key,t,F,next.
+  exact (conj Walk (conj Seen (conj Current (conj Valid (conj Key Keep))))).
 Qed.
 
 Lemma failed_before_leave : forall i first own k K M n refute a p env places ret,
@@ -629,6 +658,7 @@ Lemma equation_from_source : forall i tau own h K k refute p a M n ds limits G S
     host_walk first events final /\ client_at i final (picks,Running cmd F (State L (S key))) /\
     NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
     NativeKernelLinearValues.key_fits (w,sign,t) /\ fetch L (at_cell key) = Some (enc_typed w sign t) /\
+      issued_operand a key L next w sign t (actual i) F fuel_bound St ds limits G ret K M /\
       continuing_lookup a key L next w sign t (actual i) F ret K M (Nat.pred fuel_bound) St env places)) \/
   ((Nat.eqb w 1 && negb sign) = true /\
    truth_site i first own M n a k K ds limits G fuel_bound St 1 0 0 0 2 0 3 0).
@@ -673,7 +703,10 @@ Lemma equation_prefix : forall i tau own h K k refute p a M n ds limits G St w s
 Proof.
   intros * Ow Fit At Builder Links Reply Read Low Size Early.
   destruct (equation_from_source i tau own h K k refute p a M n ds limits G St w sign x y env places ret
-    Ow Fit At Builder Reply Read Low Size Early) as [Done|[Bit Test]];[now left|right].
+    Ow Fit At Builder Reply Read Low Size Early) as [[Done|(events & picks & live & L & key & t & F & next & Walk & Seen & Current & Valid & Key & _ & Keep)]|
+      [Bit Test]];[now left;left|left;right|right].
+  { exists events,picks,live,L,key,t,F,next.
+    exact (conj Walk (conj Seen (conj Current (conj Valid (conj Key Keep))))). }
   split;[exact Bit|]. exact (truth_site_links _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Links Test).
 Qed.
 
@@ -1179,6 +1212,7 @@ Lemma truth_to_lookup : forall i tau own h K k cb env places ret a M n q f lhs d
      host_walk here events call /\ client_at i call (picks,Running cmd frames (State L (S key))) /\
      NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St /\
      NativeKernelLinearValues.key_fits (w,s,x) /\ fetch L (at_cell key) = Some (enc_typed w s x) /\
+      issued_operand a key L resume w s x (actual i) frames fuel_bound St ds limits G ret K M /\
       continuing_lookup a key L resume w s x (actual i) frames ret K M (Nat.pred fuel_bound) St env places) \/
   (exists events picks out clock answer,
      let final := response_point (actual i) picks own out leave K answer 0 in
@@ -1238,7 +1272,7 @@ Proof.
     destruct (value_before_table i tau own out cont J L g a p ty ds limits G fuel_bound St
       x w s Ow Fit Seen Current Read Off Small TypeOf Other Width)
       as [(hist & picks & held & c & prior & es & Walk & Run & Linked & TimeAt & _ & Failure)|
-          (hist & picks & held & c & y & R & es & Walk & _ & Linked & Fresh & _ & Take & End & Valid & Key & Normalized & _ & TypeRead & Restore)].
+          (hist & picks & held & c & y & R & es & Walk & _ & Linked & Fresh & _ & Take & End & Valid & Key & Normalized & Normal & TypeRead & Restore)].
     + destruct (Decline None c prior Failure) as (price & b & r & Large & Error & Only & Old).
       destruct (truth_declined (actual i) a M n q f lhs d rhs j source k K cb env places ret b r Reply Answer Error)
         as (tail & clock & answer & Final & Preserve & Exit).
@@ -1270,6 +1304,14 @@ Proof.
            { intros change g0 result Failed. exact (Finish change g0 _ (Decline change g0 result Failed)). }
            destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Current) as (fields & Obj).
            pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ Seen)) as Low.
+           split.
+           { exists p,ty,x,L,g,cont,J,c,R.
+             split;[exact Current|]. split;[reflexivity|]. split;[exact Normalized|]. split;[exact TypeRead|].
+             split;[exact Other|]. split;[exact Low|]. split;[exact Fresh|]. split;[exact Restore|].
+             split;[exact Normal|]. split;[exact Take|]. split;[reflexivity|]. split;[reflexivity|].
+             intros clock answer Error.
+             destruct (After None clock answer Error) as (price & final & value & Late & Only & Exit).
+             exists price,final,value. exact (conj Late (conj (proj1 Only) Exit)). }
            split.
            2: { split. 2: { eapply take_restored; [exact Take|].
                    refine (take_operand_map _ _ _ _ _ _ _ _ _ Tail _ _).
@@ -1339,10 +1381,10 @@ Proof.
   intros * Ow Fit At Early Before Later Last Model Empty Input Away Size Reply Answer.
   destruct (truth_to_lookup i tau own h K k cb env places ret a M n q f lhs d rhs j source
       ds limits G St term t holds Ow Fit At Early Before Later Last Model Input Away Size Reply Answer)
-    as [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen & Current & Rest)|Other];
+    as [(events & picks & out & L & key & x & w & s & frames & resume & Walk & Seen & Current & Valid & Key & _ & Keep)|Other];
     [left|now right].
   exists events,picks,out,L,key,x,w,s,frames,resume. split;[exact Walk|]. split;[exact Seen|].
-  split;[|exact Rest].
+  split;[|exact (conj Valid (conj Key Keep))].
   destruct (builder_tables _ _ _ _ _ _ _ _ _ _ Model Current eq_refl eq_refl eq_refl) as (_ & Same & _).
   now rewrite Same.
 Qed.
