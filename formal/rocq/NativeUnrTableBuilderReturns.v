@@ -5795,6 +5795,35 @@ Definition reached_from_insert i init es z choices own origin cmd K S0 :=
   exists prefix, terms_only i init origin prefix /\
     result_at prefix i init es z choices own (fun _ => cmd) K S0 (Normal (RVal VUnit)).
 
+Lemma advance_insert_from : forall i init es z choices own origin at_call f key ix k K L dest,
+  calling (snd z) = Some dest -> only_reads i init origin at_call ->
+  insertion_returned i init es z choices own at_call f key ix k K L ->
+  forall cmd J N,
+  passage (actual i) [] (Running k K (inserted f ix L)) (Running cmd J N) ->
+  exists later, terms_only i init origin later /\
+    result_at later i init es z choices own (fun _ => cmd) J N (Normal (RVal VUnit)) /\
+    exists prefix data site h,
+      let p := at_host i choices own h k K in
+      List.length prefix <= List.length es /\
+      runs (initial i init) prefix (data,(A.outside false site p,0)) /\
+      client_at i p (choices,Running k K (inserted f ix L)) /\
+      stored_terms (fst data) f [(ix,1%Z)] /\ only_reads i init prefix later.
+Proof.
+  intros * End Lead (_ & prefix & entry & suffix & out & h & Cost & Cut & Start & Rem & Here & At & Physical & _).
+  intros cmd J N Step.
+  set (reply := Normal (put_answer (stamped 1 (terms f)) 0 true)).
+  assert (Seen : result_at prefix i init es z choices own (fun _ => k) K (inserted f ix L) reply).
+  { exists entry,suffix,out,h. exact (conj Cut (conj Start (conj Rem (conj Here At)))). }
+  destruct (advance_result_at prefix _ _ _ _ _ _ _ _ _ _ _ (fun _ => cmd) J N (Normal (RVal VUnit))
+    [] _ End Seen Step) as (later & Reads & Next).
+  exists later. split.
+  2: { split;[exact Next|]. destruct entry as [data state]. cbn [snd] in Here. subst state.
+       exists prefix,data,out,h. split;[rewrite Cut,length_app;lia|].
+       exact (conj Start (conj At (conj Physical Reads))). }
+  exact (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Lead)
+    (through_join _ _ _ _ _ _ Cost (reads_terms_only _ _ _ _ Reads))).
+Qed.
+
 Lemma advance_insert : forall i init es z choices own origin at_call f key ix k K L dest,
   calling (snd z) = Some dest -> only_reads i init origin at_call ->
   insertion_returned i init es z choices own at_call f key ix k K L ->
@@ -5802,16 +5831,9 @@ Lemma advance_insert : forall i init es z choices own origin at_call f key ix k 
   passage (actual i) [] (Running k K (inserted f ix L)) (Running cmd J N) ->
   reached_from_insert i init es z choices own origin cmd J N.
 Proof.
-  intros * End Lead (_ & prefix & entry & suffix & out & h & Cost & Cut & Start & Rem & Here & At & _).
-  intros cmd J N Step.
-  set (reply := Normal (put_answer (stamped 1 (terms f)) 0 true)).
-  assert (Seen : result_at prefix i init es z choices own (fun _ => k) K (inserted f ix L) reply).
-  { exists entry,suffix,out,h. exact (conj Cut (conj Start (conj Rem (conj Here At)))). }
-  destruct (advance_result_at prefix _ _ _ _ _ _ _ _ _ _ _ (fun _ => cmd) J N (Normal (RVal VUnit))
-    [] _ End Seen Step) as (later & Reads & Next).
-  exists later. split;[|exact Next].
-  exact (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Lead)
-    (through_join _ _ _ _ _ _ Cost (reads_terms_only _ _ _ _ Reads))).
+  intros * End Lead Paid. intros * Step.
+  destruct (advance_insert_from _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Lead Paid _ _ _ Step)
+    as (later & Flow & Seen & _). exists later. now split.
 Qed.
 
 Local Abbreviation following_insert :=
@@ -10875,7 +10897,11 @@ Lemma identity_more_in_run : forall i init es z,
   only_reads i init start pre ->
   result_at pre i init es z choices own (fun _ => next) K (State L (S c)) (Normal (RVal VUnit)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  identity_rows_at i init es z choices own f M K (S c) cont index val ix pre.
+  identity_rows_with (fun _ last =>
+    forall b g rows x, b <> f -> lookup b M = Some (Cell g (enc_expression rows x)) ->
+      stored_terms (fst data) b rows ->
+      exists pt, runs (initial i init) last pt /\ stored_terms (fst (fst pt)) b rows)
+    i init es z choices own f M K (S c) cont index val ix pre.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End. intros * Diff I1 Wide I2 Get
     Beg View Short Rows Reads ([u pt] & post & out & live & Cut & Start & Rem & Here & At).
@@ -10913,14 +10939,21 @@ Proof.
     ix (RVal (V_wide 1)) 1 (fun _ => cont) _ Cut Start Rem End At (NativeCxxHeapLogic.lookup_cons_eq _ _ _)
     Key One Arg I2 Rank (ordered_keys _ Ordered Fits))
     as (events & r & rest & last & raw & result & gen & N & tree & Flow & Split & Head & Tail &
-      Back & Seen & Written & Field & Both & Physical & _ & _ & _ & Paid).
+      Back & Seen & Written & Field & Both & Physical & Keep & _ & _ & Paid).
   pose proof (NativeUnrTableSubtractResult.saved_working f M 1 ps 0 _ _ _ N gen tree _ _ Written Field Both)
     as Store. subst N.
   assert (Len : es = (pre ++ events) ++ rest) by now rewrite Cut,Split,app_assoc.
   pose proof (routed_join _ _ _ _ _ Start Head) as Before.
   destruct result as [outcome|err].
   - right. split;[exact Paid|]. exists gen,(pre ++ events),r.
-    split;[exact Flow|]. split;[exact Before|]. split;[exact Physical|]. split;[|exact I].
+    split;[exact Flow|]. split;[exact Before|]. split;[exact Physical|]. split.
+    2: { intros b g rows x Ne GetB Stored. exists r. split;[exact Before|].
+         apply (Keep b rows Ne). assert (Cell : lookup b L = Some (Cell g (enc_expression rows x))).
+         { unfold L. now rewrite NativeCxxHeapLogic.lookup_cons_ne by exact Ne. }
+         refine (terms_in_order i init (List.length es) Ready Ow Fit Earlier Prior start data site choices own h cmd K L c
+           pre u out choices own live next K L (S c) b g rows x Beg Start View At Short ltac:(rewrite Cut,length_app;lia)
+           (or_introl (Nat.lt_succ_diag_r c)) _ Cell Cell Stored).
+         intros allow Read _ base First. exact (Reads allow Read (fun _ _ _ Bad => False_rect _ Bad) base First). }
     exists r,rest,last,(NativeUnrTableCallbacks.at_clock raw (S (S c))).
     exact (conj Len (conj Before (conj Tail (conj Back Seen)))).
   - exfalso. refine (no_thrown_result _ _ _ _ Ready Ow Fit Earlier choices own (fun _ => cont) K
@@ -11515,6 +11548,7 @@ Qed.
 Definition identity_return i init es z choices own a call K M clock x ps start :=
   exists prefix Q n answer,
     clock < n /\ terms_only i init start prefix /\
+    (forall b, b < clock -> through_calls i init start prefix (other_owner b)) /\
     result_at prefix i init es z choices own call K (State Q n) (Normal answer) /\
     ((answer = coefficient_error /\ Q = M) \/
      comparison_changes a M (fold_left subtract_row ps []) ps (0-x) Q answer).
@@ -11551,7 +11585,10 @@ Proof.
       as (last & Local & Back).
     exists last,M,(S n),(NativeUnrTableRegistrationBound.rejected err). split;[lia|]. split.
     - exact (through_join _ _ _ _ _ _ (proj1 (subscript_effects _ _ _ _ _ Flow)) (reads_terms_only _ _ _ _ Local)).
-    - split;[exact Back|]. destruct Kind as [Bad|Bad];[now left|right;now left]. }
+    - split.
+      { intros b Low. refine (through_join _ _ _ _ _ _ (proj2 (subscript_effects _ _ _ _ _ Flow) b ltac:(lia)) _).
+        intros allow Read _ base First. exact (Local allow Read (fun _ _ _ Bad => False_rect _ Bad) base First). }
+      split;[exact Back|]. destruct Kind as [Bad|Bad];[now left|right;now left]. }
   destruct Answer as [(pre & n & Time & Flow & Returned)|(_ & _ & g & H & cs & Q & n & answer & pre &
     Old & Time & Flow & Returned & Recorded)].
   { right. exact (Fail _ _ _ Time Flow Returned (or_introl eq_refl)). }
@@ -11613,7 +11650,13 @@ Proof.
   - refine (through_join _ _ _ _ _ _ (proj1 (subscript_effects _ _ _ _ _ Flow)) _).
     exact (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ (through_join _ _ _ _ _ _ Read Local))
       (proj1 (subscript_effects _ _ _ _ _ Path))).
-  - split;[exact Back|]. right. right. exists g,H,cs. cbv zeta.
+  - split.
+    { intros b Low.
+      refine (through_join _ _ _ _ _ _ (proj2 (subscript_effects _ _ _ _ _ Flow) b ltac:(lia)) _).
+      refine (through_join _ _ _ _ _ _ _ (proj2 (subscript_effects _ _ _ _ _ Path) b ltac:(lia))).
+      intros allow ReadOnly _ base First. exact ((through_join _ _ _ _ _ _ Read Local)
+        allow ReadOnly (fun _ _ _ Bad => False_rect _ Bad) base First). }
+    split;[exact Back|]. right. right. exists g,H,cs. cbv zeta.
     replace (0-(0-x)+0)%Z with (x-0+0)%Z by lia.
     replace (0-x-0+0)%Z with (0-x+0)%Z by lia.
     exact (conj Old (conj Safe (conj Count Change))).
@@ -11631,7 +11674,7 @@ Definition identity_scope E a n K M :=
     passage E [] (Running (identity_exit n answer) K (State Q clock))
       (Running (finish_quotient n answer) (skipn 8 K) (State (skipn 8 Q) clock)).
 
-Definition identity_decision i init es z choices own a n K M clock c val s x ps start :=
+Definition identity_decision i init es z choices own a n K M clock c val s ix x ps start :=
   let p := copy_place true c in let r := at_cell (S (S c)) in
   exists pre Q tick answer,
     clock < tick /\ terms_only i init start pre /\
@@ -11646,8 +11689,12 @@ Definition identity_decision i init es z choices own a n K M clock c val s x ps 
          let u := S (S tick) in
          S (S u) < f /\
          if NativeKernelTypes.representable 0 0 val then
-           read_result pre i init es z choices own (fun _ => DivKnown.largest_start a p r u)
-             (DivKnown.bound_stack u ret K) (State (DivKnown.bound_memory Q u val s) f) (Normal (RVal VUnit))
+           exists at_test pt, only_reads i init pre at_test /\
+             result_at at_test i init es z choices own (fun _ => DivKnown.largest_start a p r u)
+               (DivKnown.bound_stack u ret K) (State (DivKnown.bound_memory Q u val s) f) (Normal (RVal VUnit)) /\
+             runs (initial i init) at_test pt /\
+             lookup (S (S c)) Q = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) /\
+             stored_terms (fst (fst pt)) (S (S c)) [(ix,1%Z)]
          else
            serve (actual i) f 0 [Text (String.length DivKnown.outside_msg)] = None /\
            read_result pre i init es z choices own (finish_quotient n) (skipn 8 K) (State (skipn 8 Q) (S (S f)))
@@ -11656,6 +11703,7 @@ Definition identity_decision i init es z choices own a n K M clock c val s x ps 
 
 Lemma identity_decision_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
   forall dest, calling (snd z) = Some dest ->
   forall choices own a n call K M clock c q val s ix x ps start g H cs,
   lookup a M = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) ->
@@ -11663,13 +11711,21 @@ Lemma identity_decision_in_run : forall i init es z,
   a < c -> c < q -> fits_wide val ->
   fetch M (at_cell q) = Some (V_wide val) ->
   fetch M (at_cell (S c)) = Some (VBool s) ->
-  fetch M (at_cell (S (S c))) = Some (enc_expression [(ix,1%Z)] 0) ->
+  lookup (S (S c)) M = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
+  forall data site earlierLive cmd,
+  let node := at_host i choices own earlierLive cmd K in
+  runs (initial i init) start (data,(A.outside false site node,0)) ->
+  client_at i node (choices,Running cmd K (State M (Nat.pred clock))) ->
+  S (S c) < clock -> List.length start <= List.length es ->
+  stored_terms (fst data) (S (S c)) [(ix,1%Z)] ->
   identity_scope (actual i) a n K M -> NativeUnrTableBuildValue.compared n a c q call ->
   identity_return i init es z choices own a call K M clock x ps start ->
-  identity_decision i init es z choices own a n K M clock c val s x ps start.
+  identity_decision i init es z choices own a n K M clock c val s ix x ps start.
 Proof.
-  intros * Ready Ow Fit Earlier. intros * End.
-  intros * Get Left Age Later Wide Val Sign Rem Scope Compare (pre & Q & tick & answer & Time & Flow & Returned & Changes).
+  intros * Ready Ow Fit Earlier Prior. intros * End.
+  intros * Get Left Age Later Wide Val Sign Old. intros data site earlierLive first node0 Beg View Low Short Kept
+    Scope Compare (pre & Q & tick & answer & Time & Flow & Writes & Returned & Changes).
+  pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Rem.
   exists pre,Q,tick,answer. split;[exact Time|]. split;[exact Flow|]. split;[exact Changes|].
   assert (Frame : (exists gen h xs, Q = update a (Cell gen (NativeUnrTableRegistrationBound.around h xs)) M) /\
       (answer = accepted VUnit \/ exists err, answer = NativeUnrTableRegistrationBound.rejected err)).
@@ -11716,10 +11772,25 @@ Proof.
     as (f & Late & Check).
   exists ret,f. split;[exact Back|]. split;[exact Late|].
   destruct (NativeKernelTypes.representable 0 0 val).
-  - refine (read_join _ _ _ _ _ _ _ _ _ _ _ _ Reads _).
-    exact (advance_result_at after i init es z choices own _ K Q u _
+  - destruct (advance_result_at after i init es z choices own _ K Q u _
       (fun _ => DivKnown.largest_start a p r u) (DivKnown.bound_stack u ret K)
-      (State (DivKnown.bound_memory Q u val s) f) (Normal (RVal VUnit)) [] _ End Asked Check).
+      (State (DivKnown.bound_memory Q u val s) f) (Normal (RVal VUnit)) [] _ End Asked Check)
+      as (test & Rest & Reached).
+    pose proof Reached as ([t pt] & post & out1 & saved & Cut & Run & _ & Here & Now).
+    cbn [snd] in Here. subst pt.
+    assert (GetR : lookup (S (S c)) Q = Some (Cell 1 (enc_expression [(ix,1%Z)] 0))).
+    { rewrite Eq. now rewrite NativeCxxHeapLogic.lookup_update_other by lia. }
+    exists test. eexists. split;[exact (through_join _ _ _ _ _ _ Reads Rest)|]. split;[exact Reached|].
+    split;[exact Run|]. split;[exact GetR|].
+    refine (terms_apart i init (List.length es) Ready Ow Fit Earlier Prior
+      start data site choices own earlierLive first K M (Nat.pred clock)
+      test t out1 choices own saved _ (DivKnown.bound_stack u ret K) (DivKnown.bound_memory Q u val s) f
+      (S (S c)) 1 [(ix,1%Z)] 0 Beg Run View Now Short ltac:(rewrite Cut,length_app;lia) ltac:(unfold u in Late;lia)
+      _ Old _ Kept).
+    + refine (through_join _ _ _ _ _ _ (Writes _ Low) _).
+      intros allow Read _ base First. exact ((through_join _ _ _ _ _ _ Reads Rest)
+        allow Read (fun _ _ _ Bad => False_rect _ Bad) base First).
+    + unfold DivKnown.bound_memory. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by (unfold u;lia).
   - set (msg := DivKnown.outside_msg) in *.
     destruct (advance_result_at after i init es z choices own _ K Q u _ ret K
       (State Q (NativeUnrTablePathRepeat.diagnostic_clock (actual i) f msg))
@@ -11736,7 +11807,7 @@ Proof.
       cbn [ends]. unfold NativeUnrTableRegistrationBound.rejected. rewrite Back. apply Exit.
 Qed.
 
-Definition identity_read i init es z choices own a n val s call K c f gen M clock x ps start :=
+Definition identity_read i init es z choices own a n val s remIndex call K c f gen M clock x ps start :=
   let p := copy_place true c in let q := at_cell f in let d := S clock in
   let L := NativeUnrTableScaleText.factor_memory clock 0 M in
   let ret := comparison_return a p q clock in
@@ -11764,7 +11835,7 @@ Definition identity_read i init es z choices own a n val s call K c f gen M cloc
           (Nat.pred clock) M 0 [] (S d) 0 (List.length (enc_terms rs)) ix v /\
         returned_range i init es z choices own a (Caller call::K) (first_comparison a p q) start
           (Nat.pred clock) M (fold_left subtract_row ps []) 0 x /\
-        identity_decision i init es z choices own a n K M clock c val s x ps start)).
+        identity_decision i init es z choices own a n K M clock c val s remIndex x ps start)).
 
 Lemma identity_read_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -11781,15 +11852,16 @@ Lemma identity_read_in_run : forall i init es z,
   fits_index index -> fits_wide val -> fits_index ix ->
   fetch L (at_cell q) = Some (V_wide val) ->
   fetch L (at_cell (S c)) = Some (VBool s) ->
-  fetch L (at_cell (S (S c))) = Some (enc_expression [(ix,1%Z)] 0) ->
+  lookup (S (S c)) L = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
   identity_scope (actual i) a n stack L ->
   result_at start i init es z choices own (fun _ => cmd) stack (State L clock) (Normal (RVal VUnit)) ->
-  (exists r, runs (initial i init) start r /\ stored_terms (fst (fst r)) f ps) ->
+  (exists r, runs (initial i init) start r /\ stored_terms (fst (fst r)) f ps /\
+    stored_terms (fst (fst r)) (S (S c)) [(ix,1%Z)]) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   exists call, NativeUnrTableBuildValue.compared n a c q call /\
-    identity_read i init es z choices own a n val s call stack c f gen L (S clock) x ps start.
+    identity_read i init es z choices own a n val s ix call stack c f gen L (S clock) x ps start.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Get LeftCell EarlyA OldC XFit Delivered QSize Wide RSize Divisor SignCell Remainder Scope At (r & Run & Terms).
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Get LeftCell EarlyA OldC XFit Delivered QSize Wide RSize Divisor SignCell Remainder Scope At (r & Run & Terms & RemStored).
   pose proof At as ([data pt] & post & out & h & Cut & Beg & Rest & Here & View).
   assert (Same : r = (data,pt)).
   { rewrite <- (List.app_nil_r start) in Beg.
@@ -11888,7 +11960,7 @@ Proof.
           clock L 0 [] (S b) 0 (List.length (enc_terms rs)) key amount /\
         returned_range i init es z choices own a (Caller call::stack) (first_comparison a u v) start
           clock L (fold_left subtract_row ((key,amount)::rs) []) 0 x /\
-        identity_decision i init es z choices own a n stack L t c val s x ((key,amount)::rs) start)).
+        identity_decision i init es z choices own a n stack L t c val s ix x ((key,amount)::rs) start)).
   { destruct Later as [Done|Next];[now left|right]. exists call. split;[exact Back|].
     exists take,pre. split;[exact Reads|]. split;[exact Open|]. split;[exact Scan|].
     exists key,amount,rs. exact (conj eq_refl (conj Pay Next)). }
@@ -11940,9 +12012,10 @@ Proof.
       EarlyA CF Older BothFits ltac:(discriminate) XFit Delivered LeftCell RightCell Answer)
       as [Done|Return];[now left|right;right].
     refine (conj Birth (conj Got (conj Step (conj Answer _)))).
-    exact (identity_decision_in_run i init es z Ready Ow Fit Earlier _ End
+    exact (identity_decision_in_run i init es z Ready Ow Fit Earlier Prior _ End
       choices own a n call stack L t c q val s ix x ((key,amount)::rs) start g H cs Get LeftCell
-      EarlyA OldC Wide Divisor SignCell Remainder Scope Back Return).
+      EarlyA OldC Wide Divisor SignCell Remainder data out h cmd Beg View
+      ltac:(unfold f in Older;unfold t;lia) ltac:(rewrite Cut,length_app;lia) RemStored Scope Back Return).
 Qed.
 
 (* The divisor is read from its local cell. Its coefficient goes into a
@@ -11968,7 +12041,7 @@ Definition identity_written i init es z choices own a p n d j c l q K M val s in
             let U := (f,Cell gen (enc_expression ps 0)) :: M in
             exists x call, lookup c M = Some (Cell 0 (copy_object true [] x)) /\
               NativeUnrTableBuildValue.compared n a c q call /\
-              identity_read i init es z choices own a n val s call J c f gen U (S (S (S (S (S (S f)))))) x ps begin)
+              identity_read i init es z choices own a n val s ix call J c f gen U (S (S (S (S (S (S f)))))) x ps begin)
             i init es z choices own f M J (S (S (S (S f)))) cont index val ix later)).
 
 Lemma identity_in_run : forall i init es z,
@@ -11985,17 +12058,20 @@ Lemma identity_in_run : forall i init es z,
   fetch L (at_cell q) = Some (V_wide val) -> fits_index index -> fits_wide val -> index <> ix -> fits_index ix ->
   a < c -> c < q ->
   fetch M (at_cell (S c)) = Some (VBool s) ->
-  fetch M (at_cell (S (S c))) = Some (enc_expression [(ix,1%Z)] 0) ->
+  lookup (S (S c)) M = Some (Cell 1 (enc_expression [(ix,1%Z)] 0)) ->
   (forall cl, identity_scope (actual i) a n (Automatic f :: K) ((f,cl)::M)) ->
   (exists g H cs, lookup a M = Some (Cell g (NativeUnrTableRegistrationBound.around H cs))) ->
   (exists x, lookup c M = Some (Cell 0 (copy_object true [] x)) /\ fits_wide x /\
     delivered_operand i init es c (enc_expression [] x)) ->
-  reached_from_insert i init es z choices own origin cmd K (State M f) ->
+  (exists start, terms_only i init origin start /\
+    result_at start i init es z choices own (fun _ => cmd) K (State M f) (Normal (RVal VUnit)) /\
+    exists from, donor_slot false 1 i init es from (S (S c)) (S (S c)) [(ix,1%Z)] 0 /\
+      only_reads i init from start) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   identity_written i init es z choices own a p n d j c l q K M val s index ix origin.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End. intros * Quot Rem Value Size Wide Diff I2 Age Old SignCell Remainder Scope (g & H & cs & Builder) (x & Left & XFit & Delivered)
-    (start & Reads & Arrived).
+    (start & Reads & Arrived & birth & Receipt & Until).
   set (F := Automatic f :: K).
   set (k := identity_after a p n d j c l q f identity_second).
   set (cont := identity_after a p n d j c l q f identity_compare).
@@ -12051,11 +12127,12 @@ Proof.
   { exfalso. refine (no_thrown_result _ _ _ _ Ready Ow Fit Earlier choices own (fun _ => k) F
       (State L (S (S (S f)))) err _ End (serve_kind _ _ _ _ _ Cost) _).
     exists (pre ++ events),y,post,out,saved. exact (conj Len (conj Before (conj Tail (conj Back Seen)))). }
-  assert (Write : terms_only i init pre (pre ++ events)).
+  assert (ExactWrite : through_calls i init pre (pre ++ events) (writes_terms f)).
   { refine (through_member i init pre _ _ from events out _ choices own h F 137
       [RLoc (terms f);RLoc (NativeUnrTablePathConvertText.payload d);RLoc (at_cell q)] (fun _ => k)
-      terms_receiver Begin eq_refl eq_refl _ Found Text).
-    right. exists f. eexists. reflexivity. }
+      (writes_terms f) Begin eq_refl eq_refl _ Found Text).
+    right. eexists. reflexivity. }
+  destruct (subscript_effects _ _ _ _ _ ExactWrite) as [Write Other].
   unfold L in Map,Seen. rewrite NativeUnrTableTree.update_cons_eq in Map,Seen.
   assert (Physical : stored_terms (fst (fst y)) f [(index,val)]).
   { exists slot,tag,tree. split;[rewrite Save;exact Addr|]. split;[exact Stored|].
@@ -12076,7 +12153,26 @@ Proof.
     (pre ++ events) data' out choices own saved k F f M (S (S (S f))) j cont ix index val last
     Diff Size Wide I2 Rem Before Seen ltac:(rewrite Len,!length_app;lia) Physical Later Next)
     as [Done|Both];[now left|].
-  destruct Both as (Paid & gen & later & r & Calls & EarlierRun & Kept & Compared & _).
+  destruct Both as (Paid & gen & later & r & Calls & EarlierRun & Kept & Compared & Preserve).
+  assert (Ne : S (S c) <> f) by (unfold f;lia).
+  assert (KeptFirst : stored_terms (fst data') (S (S c)) [(ix,1%Z)]).
+  { destruct Receipt as (front & stamp0 & source & where_ & pick & owns & state & invoke & frames & store &
+      Eq & Late & Short & Run & View & OldCell & Held).
+    change (front = birth) in Eq. subst front.
+    refine (terms_apart i init (List.length es) Ready Ow Fit Earlier Prior
+      birth source where_ pick owns state invoke frames store stamp0
+      (pre ++ events) data' out choices own saved k F N (S (S (S f))) (S (S c)) 1 [(ix,1%Z)] 0
+      Run Before View Seen Short ltac:(rewrite Len,!length_app;lia) ltac:(unfold f;lia)
+      _ OldCell _ Held).
+    - refine (through_join _ _ _ _ _ _ _ (Other _ Ne)).
+      intros allow Read _ base First. exact ((through_join _ _ _ _ _ _ Until Steps)
+        allow Read (fun _ _ _ Bad => False_rect _ Bad) base First).
+    - unfold N. now rewrite NativeCxxHeapLogic.lookup_cons_ne by exact Ne. }
+  destruct (Preserve _ _ _ _ Ne Remainder KeptFirst) as (pt & Past & KeptSecond).
+  assert (pt = r).
+  { rewrite <- (List.app_nil_r later) in Past.
+    pose proof (drop_walk _ _ _ _ _ EarlierRun _ _ Past) as Trivial. now inversion Trivial. }
+  subst pt.
   destruct (identity_read_in_run i init es z Ready Ow Fit Earlier Prior rho held mem op J End
     choices own a p n d j c l q K M index val s ix gen later (S (S (S (S (S f))))) x g H cs
     ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Builder)
@@ -12085,8 +12181,8 @@ Proof.
     ltac:(unfold L in Value;rewrite NativeCxxLogic.fetch_there in Value by (change (q <> f);unfold f;lia);
       rewrite NativeCxxLogic.fetch_there by (change (q <> f);unfold f;lia);exact Value)
     ltac:(rewrite NativeCxxLogic.fetch_there by (change (S c <> f);unfold f;lia);exact SignCell)
-    ltac:(rewrite NativeCxxLogic.fetch_there by (change (S (S c) <> f);unfold f;lia);exact Remainder)
-    (Scope _) Compared (ex_intro _ r (conj EarlierRun Kept))) as [Done|(call & Return & Read)];[now left|right].
+    ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by exact Ne;exact Remainder)
+    (Scope _) Compared (ex_intro _ r (conj EarlierRun (conj Kept KeptSecond)))) as [Done|(call & Return & Read)];[now left|right].
   exists pre. split;[exact Flow|]. split;[exact AtCall|]. right. split;[exact Cost|].
   eexists (pre ++ events),_. split;[exact Write|]. split;[exact Before|]. split;[exact Physical|].
   exists last. split;[exact Later|]. split;[exact Next|]. split;[exact Paid|].
@@ -12315,9 +12411,14 @@ Proof.
         (memory T) frames x y tag w s cl known tail FreshT Here Current GetP)
         as [(value & Lit & Enc & Step)|(ptr & clock & Other & LaterClock & Step)].
       - set (addr := NativeUnrTableBuildDivisor.literal_at p cl) in *.
-        pose proof (advance_insert _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step) as Start.
-        pose proof Start as (start & Trace & Arrived).
+        destruct (advance_insert_from _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Reads (Insert Size) _ _ _ Step)
+          as (start & Trace & Arrived & birth & donor & at_site & at_live & Short & AtBirth & Receipt & Storage & Until).
         destruct (NativeUnrTableBuildLiteral.known_site _ _ Site) as (body & ->).
+        assert (Start : reached_from_insert i init es z choices own origin
+            (NativeUnrTableBuildDivisor.known_start a p n d j c l
+              (NativeUnrTableBuildLiteral.known_code body) tail)
+            J' (State (NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)) (S (S l)))).
+        { exists start. exact (conj Trace Arrived). }
         set (M0 := NativeUnrTableBuildDivisor.literal_store (memory T) l (Some addr)).
         pose proof (Builder (Some addr)) as Model.
         destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
@@ -12412,11 +12513,17 @@ Proof.
             unfold l,T in LaterTick. cbn [next] in LaterTick.
             do 3 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];unfold l,T;cbn [next];lia).
             rewrite NativeUnrTableBuildBoundsReturn.use_stored_sign. exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-          assert (Remainder : fetch P (at_cell (S (S c))) = Some (enc_expression [(snd second,1%Z)] 0)).
+          assert (Remainder : lookup (S (S c)) P = Some (Cell 1 (enc_expression [(snd second,1%Z)] 0))).
           { unfold P,NativeUnrTableBuildLiteral.divisor_store,M0,NativeUnrTableBuildDivisor.literal_store,T.
             cbn [memory]. unfold l,T in LaterTick. cbn [next] in LaterTick.
-            do 2 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];unfold l,T;cbn [next];lia).
-            exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+            do 2 rewrite NativeCxxHeapLogic.lookup_cons_ne by (unfold l,T;cbn [next];lia).
+            apply NativeCxxHeapLogic.lookup_cons_eq. }
+          assert (Origin : donor_slot false 1 i init es birth (S (S c)) (S (S c)) [(snd second,1%Z)] 0).
+          { exists birth,l,donor,at_site,choices,own,at_live,
+              (NativeUnrTableBuildRemainderInsert.after_emplace a p n d j c
+                (NativeUnrTableBuildDivisor.literal_prefix (NativeUnrTableBuildLiteral.known_code identity_code) unknown_code)),frames,(memory T).
+            split;[reflexivity|]. split;[exact (le_n _)|]. split;[exact Short|].
+            exact (conj AtBirth (conj Receipt (conj (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Storage))). }
           assert (Scope : forall fresh, identity_scope (actual i) a n
               (Automatic (S (S tick)) :: Automatic tick :: J') ((S (S tick),fresh)::P)).
           { intros fresh cl0 stamp answer. cbv zeta.
@@ -12431,7 +12538,10 @@ Proof.
             ltac:(rewrite NativeCxxHeapLogic.lookup_cons_ne by lia;exact Jkey)
             ltac:(rewrite NativeCxxLogic.fetch_there by (change (tick <> S (S tick));lia);
               exact (NativeCxxLogic.fetch_here _ _ _ [] _)) FirstSize Range Different Size Older Cq SignCell Remainder Scope
-            (ex_intro _ g (ex_intro _ H0 (ex_intro _ cs BuilderP))) Div Seen)
+            (ex_intro _ g (ex_intro _ H0 (ex_intro _ cs BuilderP))) Div
+            (ex_intro _ final (conj (through_join _ _ _ _ _ _ Flow (reads_terms_only _ _ _ _ Rest))
+              (conj Reached (ex_intro _ birth (conj Origin (through_join _ _ _ _ _ _ Until
+                (through_join _ _ _ _ _ _ Local (through_join _ _ _ _ _ _ Read Rest)))))))))
             as [Done|Written];[now left|].
           right. exists (NativeUnrTableBuildLiteral.known_code identity_code),unknown_code. split;[reflexivity|]. left.
           exists addr,value. split;[exact Lit|]. split;[exact Enc|]. split;[exact Start|].
