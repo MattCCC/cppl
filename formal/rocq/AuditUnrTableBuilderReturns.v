@@ -222,10 +222,13 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.release_wrap
   NativeUnrTableBuilderReturns.pending_dispatch
   NativeUnrTableBuilderReturns.table_from_calls
+  NativeUnrTableBuilderReturns.paid_return
   NativeUnrTableBuilderReturns.recursive_lookup_in_run
   NativeUnrTableBuilderReturns.recorded_request
   NativeUnrTableBuilderReturns.lookup_after_save
   NativeUnrTableBuilderReturns.value_after_save
+  NativeUnrTableBuilderReturns.copy_paid_at
+  NativeUnrTableBuilderReturns.paid_cache_return
   NativeUnrTableBuilderReturns.cached_caller
   NativeUnrTableBuilderReturns.next_operand_room
   NativeUnrTableBuilderReturns.constant_to_caller
