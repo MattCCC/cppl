@@ -234,4 +234,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.table_with_history
   NativeUnrTableBuilderReturns.dispatch_to_caller
   NativeUnrTableBuilderReturns.literal_on_stack
+  NativeUnrTableBuilderReturns.untouched_field
+  NativeUnrTableBuilderReturns.literal_guard
+  NativeUnrTableBuilderReturns.next_in_run
+  NativeUnrTableBuilderReturns.advance_literal
   NativeUnrTableBuilderReturns.table_from_checked_inputs.

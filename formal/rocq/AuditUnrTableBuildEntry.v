@@ -3,4 +3,5 @@ Print Assumptions NativeUnrTableBuildEntry.unbounded_first
   NativeUnrTableBuildEntry.operand_entries
   NativeUnrTableBuildEntry.value_unwinds
   NativeUnrTableBuildEntry.value_rejected
-  NativeUnrTableBuildEntry.failed_operand.
+  NativeUnrTableBuildEntry.failed_operand
+  NativeUnrTableBuildEntry.unbounded_second.

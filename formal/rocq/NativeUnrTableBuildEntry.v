@@ -93,6 +93,31 @@ Proof.
   eapply pass_peek;[exact Get|reflexivity|expose_source]. value_reads prim Args At Live Builder.
 Qed.
 
+Lemma unbounded_second : forall E M n this prim o w s x y ret K fields cl lhs a,
+  fetch M this = Some (VObj C_Builder fields) ->
+  fetch M prim = Some (NativeKernelLinear.enc_prim o w s [x;y]) ->
+  lookup (root prim) M = Some cl -> current prim cl = true -> NativeCxxLogic.below n M ->
+  passage E [] (Running (from_lhs this prim (successful lhs a)) (Caller ret :: K) (State M n))
+    (Running (value_call this prim cl 1 (from_rhs this prim n)) (result_stack n ret K)
+      (State (held_sub n lhs a M) (S (S n)))).
+Proof.
+  intros * Builder Get At Live Low.
+  pose proof (primitive_parts _ _ _ _ _ _ _ Get) as [_ Args].
+  set (N := held_sub n lhs a M).
+  assert (Args' : fetch N (NativeCxxValue.member prim F_arguments) = Some (arguments_value x y)).
+  { unfold N,held_sub. rewrite NativeCxxLogic.fetch_there; [exact Args|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Args Low)). }
+  assert (At' : lookup (root prim) N = Some cl).
+  { unfold N,held_sub. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact At|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Get Low)). }
+  assert (Builder' : fetch N this = Some (VObj C_Builder fields)).
+  { unfold N,held_sub. rewrite NativeCxxLogic.fetch_there; [exact Builder|].
+    exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Builder Low)). }
+  expose_source. apply pass_begin. expose_source.
+  eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  value_reads prim Args' At' Live Builder'.
+Qed.
+
 (* Specialize once on entry, then again at the clock and store
    returned by value. These are allowed to differ. *)
 Lemma operand_entries : forall i u sigma own M n this prim o w s x y ret K fields,
@@ -121,20 +146,8 @@ Proof.
   - apply reads_client.
     exact (unbounded_first (actual i) M n this prim o w s x y ret K fields cl Builder Get At Live).
   - intros lhs a h Seen. pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
-    set (N := held_sub n lhs a M).
-    assert (Args' : fetch N (NativeCxxValue.member prim F_arguments) = Some (arguments_value x y)).
-    { unfold N,held_sub. rewrite NativeCxxLogic.fetch_there; [exact Args|].
-      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Args Low)). }
-    assert (At' : lookup (root prim) N = Some cl).
-    { unfold N,held_sub. rewrite NativeCxxHeapLogic.lookup_cons_ne; [exact At|].
-      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Get Low)). }
-    assert (Builder' : fetch N this = Some (VObj C_Builder fields)).
-    { unfold N,held_sub. rewrite NativeCxxLogic.fetch_there; [exact Builder|].
-      exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Builder Low)). }
     refine (reads_client i u sigma own _ _ _ _ _ _ _ h Seen).
-    expose_source. apply pass_begin. expose_source.
-    eapply pass_load; [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
-    value_reads prim Args' At' Live Builder'.
+    exact (unbounded_second (actual i) M n this prim o w s x y ret K fields cl lhs a Builder Get At Live Low).
 Qed.
 
 Inductive value_position : Type :=

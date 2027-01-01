@@ -405,7 +405,8 @@ Proof.
 Qed.
 
 Definition system_refusal i a ret K N F L :=
-  exists cl, refusal_after (actual i) a F L ret (Automatic a::K) ((a,cl)::N) (Nat.pred fuel_bound).
+  exists cl, refusal_after (actual i) a F L ret (Automatic a::K) ((a,cl)::N) (Nat.pred fuel_bound) /\
+    next_operand_after (actual i) a F L.
 
 Definition after_constraint_from i init es z a own ret K M St (next : list Certificate.constraint -> Prop) :=
   (exists env p rest cl ds limits G,
@@ -1084,7 +1085,8 @@ Proof.
            _ (fs ++ route) held0 ret frames N r b site u rho cmd J held mem
            Start eq_refl ltac:(unfold a;lia)
            (walks_together _ _ _ Walk _ _ Go) (ex_intro _ post (conj Split Tail)) End Table Path
-           (fun F L cl (H : Prop) => H /\ refusal_after (actual i) a F L ret (Automatic a::frames) ((a,cl)::N) (Nat.pred fuel_bound))
+           (fun F L cl (H : Prop) => H /\ refusal_after (actual i) a F L ret (Automatic a::frames) ((a,cl)::N) (Nat.pred fuel_bound) /\
+             next_operand_after (actual i) a F L)
            (system_refusal i a ret frames N) (fun _ _ cl _ W => conj (proj1 W) (ex_intro _ cl (proj2 W)))
            (ex_intro _ (List.length places) NextOperation))
            as [Origin0|[Pending0|Exit]];[right;now left| |left;exact (Resume Exit)].

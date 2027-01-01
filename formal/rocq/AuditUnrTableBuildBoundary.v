@@ -27,4 +27,8 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.facts_before_member
   NativeUnrTableBuildBoundary.refused_value
   NativeUnrTableBuildBoundary.changed_above
-  NativeUnrTableBuildBoundary.operation_entry.
+  NativeUnrTableBuildBoundary.operation_entry
+  NativeUnrTableBuildBoundary.take_restored
+  NativeUnrTableBuildBoundary.take_right
+  NativeUnrTableBuildBoundary.paired_tail
+  NativeUnrTableBuildBoundary.boolean_tail.

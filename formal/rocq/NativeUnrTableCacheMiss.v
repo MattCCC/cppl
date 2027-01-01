@@ -1076,22 +1076,28 @@ Proof.
   rewrite (empty_cache_model _ _ _ _ _ _ _ Builder Empty). apply Nat.le_0_l.
 Qed.
 
+Definition cache_space St :=
+  exists extra, NativeUnrTablePathCoverage.cache_room extra St /\ (Z.of_nat extra <= 3 * 2 ^ 63)%Z.
+
+Lemma uncharged_space : forall St, NativeUnrTablePathCoverage.cache_room 0 St -> cache_space St.
+Proof. intros St Room. exists 0. split;[exact Room|vm_compute;discriminate]. Qed.
+
 Lemma literal_saving_with : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,
   let L := operand_cells M d w sign ([],z) in
   let s := State L tick in
   NativeCxxLogic.below d M ->
   NativeKernelLinear.builder_at M a ds limits G r St ->
   fetch M ty = Some (type_value w sign) ->
-  NativeUnrTablePathCoverage.cache_room 0 St ->
+  cache_space St ->
   NativeKernelLinearValues.key_fits (w,sign,t) -> key < d ->
   fetch M (at_cell key) = Some (enc_typed w sign t) ->
   cache_access i init bound R s a ->
   empty_source i init bound R s (NativeCxxValue.member (at_cell (S d)) F_terms) ->
   saving_value i init bound R s (next_operand a term ty n f key d w ([],z)).
 Proof.
-  intros * Below Model Ty Room Valid Time Key Access Header.
+  intros * Below Model Ty (extra & Room & Cost) Valid Time Key Access Header.
   exists a,key,(S d),(save_resume (expression_names (prepared_env a term ty n f key) d)
-    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,0.
+    (fun u => Leave (prepared_exit n u))),w,sign,t,[],(Semantics.twrap w sign z),ds,limits,G,r,St,extra.
   split;[reflexivity|]. split;[exact Access|]. split.
   - split;[apply NativeCxxLogic.fetch_here|]. split;[exact I|].
     apply IndexedHere. left. exact (conj eq_refl Header).
@@ -1099,7 +1105,7 @@ Proof.
     + exact (proj1 (expression_builder M a d ds limits G r St ty w sign ([],z) 0 []
         (Semantics.twrap w sign z) Below Model Ty)).
     + split;[exact Room|].
-      split;[vm_compute;discriminate|]. split;[exact Valid|].
+      split;[exact Cost|]. split;[exact Valid|].
       unfold s,L,operand_cells,expression_cells. cbn [memory].
       rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
       exact Key.
@@ -1120,7 +1126,7 @@ Lemma literal_saving : forall i init bound R a M key term ty n f w sign t ds lim
 Proof.
   intros * Below Model Ty Empty Valid Time Key Access Header.
   exact (literal_saving_with i init bound R a M key term ty n f w sign t ds limits G r St d tick z
-    Below Model Ty (empty_cache_room _ _ _ _ _ _ _ Model Empty) Valid Time Key Access Header).
+    Below Model Ty (uncharged_space _ (empty_cache_room _ _ _ _ _ _ _ Model Empty)) Valid Time Key Access Header).
 Qed.
 
 Lemma literal_origin : forall i init bound R a M key term ty n f w sign t ds limits G r St d tick z,

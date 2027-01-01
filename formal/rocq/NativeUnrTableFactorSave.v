@@ -195,11 +195,11 @@ Lemma cache_in_run : forall i init es z a,
   runs (initial i init) pre entry -> runs entry (e::rest) z ->
   calling (snd entry) = Some first -> client_at i first (tau,Running cmd K (State M c)) ->
   NativeKernelLinear.builder_at M a ds limits G budget st ->
-  NativeUnrTablePathCoverage.cache_room 0 st -> NativeKernelLinearValues.key_fits (w,sign,v) ->
+  cache_space st -> NativeKernelLinearValues.key_fits (w,sign,v) ->
   fetch M (at_cell key) = Some (enc_typed w sign v) ->
   cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * p cmd first End Cut Beg Rem Call At Builder Room Valid Key.
+  intros * Ready Ow Fit Earlier Prior. intros * p cmd first End Cut Beg Rem Call At Builder (extra & Room & Cost) Valid Key.
   destruct (member_until _ _ _ _ _ _ Rem Call End) as
     (start & fs & y & post & site & back & num & Found & Parts & Head & Tail & Text & Back & Save & _).
   assert (Free : NativeUnrTableLoan.delivered false (AtClient site back) = false)
@@ -232,15 +232,15 @@ Proof.
   assert (Located1 := Found).
   unfold first,cmd,save_call in Found. rewrite Located in Found. injection Found as <-.
   destruct (values_insert_segment_ranked i a ds limits G budget st original M c D m (calls R) (claims R)
-    slot gen t w sign v key (S d) g x' te seq tau own h k K (turn (actual i)) 0
-    Builder Room ltac:(vm_compute;discriminate) Table Kept Map Small Valid Key Expr Held At)
+    slot gen t w sign v key (S d) g x' te seq tau own h k K (turn (actual i)) extra
+    Builder Room Cost Table Kept Map Small Valid Key Expr Held At)
     as (full & physical & policy & prior & events & rho & saved & Q & clock & r & rs & tree & gen' &
       Position & _ & _ & Move & Ticks & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
       Next & After & Values & Map' & Update).
   rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) in Base.
   destruct (value_region i R tau own h k K M c D m a ds limits G budget st original
-    slot gen t w sign v key (S d) g x' te seq 0 q tg _ fs site back
-    Owned Heap Addr Terms Physical Builder Room ltac:(vm_compute;discriminate) Table Kept
+    slot gen t w sign v key (S d) g x' te seq extra q tg _ fs site back
+    Owned Heap Addr Terms Physical Builder Room Cost Table Kept
     Small Map Valid Key Expr Held Base Located1 Text) as (Spared & Slot).
   assert (Preserved : stored_terms (fst (fst y)) (S d) ys).
   { rewrite Save. exists q,tg,te. split;[exact Terms|]. split.
@@ -733,7 +733,7 @@ Lemma literal_saved_in_run_with : forall i init es z a,
   calling (snd entry) = Some first -> client_at i first (tau,Running cmd K (State N clock)) ->
   a < d -> key < d -> S level <= fuel_bound -> value_frame a n F M ->
   NativeKernelLinear.builder_at M a ds limits G level St ->
-  NativeUnrTablePathCoverage.cache_room 0 St ->
+  cache_space St ->
   fetch M (at_cell key) = Some (enc_typed w sign t) -> NativeKernelLinearValues.key_fits (w,sign,t) ->
   Normalize.read w sign t = ([],v) -> Syntax.int_ty_ok w sign = true -> fits_wide v ->
   (forall f' w' s' t' k' K' L R,
@@ -803,7 +803,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Cut Beg Rem Call At Low Time Amount Frame Model Empty Key Valid Shape Width Wide Use.
   exact (literal_saved_in_run_with i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty
     n f key V M clock ds limits G level St w sign t v post End Cut Beg Rem Call At Low Time Amount Frame Model
-    (empty_cache_room _ _ _ _ _ _ _ Model Empty) Key Valid Shape Width Wide Use).
+    (uncharged_space _ (empty_cache_room _ _ _ _ _ _ _ Model Empty)) Key Valid Shape Width Wide Use).
 Qed.
 
 Definition literal_caller prefix_rows i init es z a :=
@@ -894,7 +894,7 @@ Proof.
     + right. left. split;[exact (Recover eq_refl Changed eq_refl)|exists c;reflexivity].
   - set (L := (d,Cell 0 (NativeUnrTablePathValue.read_object w sign poly))::M).
     pose proof (cache_in_run i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty n f key
-      L tag ys x c ds limits G _ U w sign t End Cut Beg Rem eq_refl At Model Room Valid Get) as Served.
+      L tag ys x c ds limits G _ U w sign t End Cut Beg Rem eq_refl At Model (uncharged_space _ Room) Valid Get) as Served.
     right. right. split.
     + exists pre. exact (release_read i init es z dest a pre entry tau own h F d term ty n f key _ M tag ys x c End Low
         (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Served).
