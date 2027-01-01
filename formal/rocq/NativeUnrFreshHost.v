@@ -250,6 +250,32 @@ Proof.
   - exact (IH (Forall_inv_tail Heap)).
 Qed.
 
+Lemma prepared_cell : forall x g f N, lendable x g f ->
+  assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N ->
+  imported (in_cell x g f N) prior = in_cell (imported x prior) g f N.
+Proof.
+  intros x g f N H Put.
+  pose proof (proj1 (proj2 H)) as Read.
+  set (p := reached_by x g) in *.
+  set (M := memory (store_before x)) in *.
+  assert (Clock : next (bring_in (State N (next (store_before x))) prior) =
+                  next (bring_in (store_before x) prior)).
+  { assert (Eq : State M (next (store_before x)) = store_before x)
+      by (unfold M; now destruct (store_before x)).
+    rewrite <- Eq at 2. apply Nat.le_antisymm.
+    - exact (renamed_clock _ _ _ _ _ F_definitions Read Put).
+    - pose proof (written_place _ _ _ _ _ Read (context_differs x f) Put) as Written.
+      apply (renamed_clock _ _ _ _ _ f Written).
+      rewrite (NativeUnrBoundPublication.overwrite _ _ _ _ _ Read (context_differs x f) Put).
+      exact (same_write _ _ _ Read). }
+  unfold imported, in_cell. cbn [store_before host host_low_byte_first host_depth context_cell
+    context_path context_definitions context_revision given_id given_name given_parameters
+    given_result given_body definition_argument next].
+  destruct (bring_in (State N (next (store_before x))) prior) as [B n] eqn:E.
+  cbn [next] in Clock. subst n.
+  assert (B = N) by exact (f_equal memory (eq_sym E)). subst B. reflexivity.
+Qed.
+
 (* Execute a versioned start with the original caller clock. All
    allocator failures and successful commits come from the very
    path observed on fresh_host. *)
@@ -267,26 +293,9 @@ Theorem fresh_in_cell : forall x g f N s es u o,
       earlier_than (store_before x) prior token.
 Proof.
   intros x g f N s es u o H Put Start Args Walk Exit.
-  pose proof (proj1 (proj2 H)) as Read.
   set (p := reached_by x g) in *.
   set (M := memory (store_before x)) in *.
-  assert (Clock : next (bring_in (State N (next (store_before x))) prior) =
-                  next (bring_in (store_before x) prior)).
-  { assert (Eq : State M (next (store_before x)) = store_before x)
-      by (unfold M; now destruct (store_before x)).
-    rewrite <- Eq at 2. apply Nat.le_antisymm.
-    - exact (renamed_clock _ _ _ _ _ F_definitions Read Put).
-    - pose proof (written_place _ _ _ _ _ Read (context_differs x f) Put) as Written.
-      apply (renamed_clock _ _ _ _ _ f Written).
-      rewrite (NativeUnrBoundPublication.overwrite _ _ _ _ _ Read (context_differs x f) Put).
-      exact (same_write _ _ _ Read). }
-  assert (Eq : imported (in_cell x g f N) prior = in_cell (imported x prior) g f N).
-  { unfold imported, in_cell. cbn [store_before host host_low_byte_first host_depth context_cell
-      context_path context_definitions context_revision given_id given_name given_parameters
-      given_result given_body definition_argument next].
-    destruct (bring_in (State N (next (store_before x))) prior) as [B n] eqn:E.
-    cbn [next] in Clock. subst n.
-    assert (B = N) by exact (f_equal memory (eq_sym E)). subst B. reflexivity. }
+  pose proof (prepared_cell _ _ _ _ H Put) as Eq.
   assert (A : observe_arguments source_host (ready s) = Some (Define (in_cell (imported x prior) g f N))).
   { rewrite <- Eq. destruct s; [injection Args as ->; reflexivity|discriminate]. }
   assert (End : observe_exit source_host (ready u) = Some o) by (destruct u; exact Exit).

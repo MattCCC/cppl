@@ -9,7 +9,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTarget NativeUnrMachine NativeUnrRun NativeUnrHost NativeUnrClosed NativeUnrRevisionHistory
   NativeUnrLocation NativeUnrMemberHistory NativeUnrPublicationHistory NativeUnrRepeatedPublication
   NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
-From CppL Require NativeUnrOwnedPublication NativeUnrPublicationReturn.
+From CppL Require NativeUnrOwnedPublication NativeUnrPublicationReturn NativeUnrCallerHistory.
+Module Hist := NativeUnrCallerHistory.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope nat_scope.
@@ -228,7 +229,7 @@ From CppL Require NativeUnrCallerHistory NativeUnrInPlaceCalls NativeUnrLentMach
 Definition programs a := forall moving x g f N global layout T functions above i args d extra s k e o u,
   functions define_point = None -> token_free N global layout ->
   let prior := flat_map temporaries args ++ extra in
-  NativeUnrCallerHistory.follows (bring_in a prior) s ->
+  Hist.follows (bring_in a prior) s ->
   let E := host x in let route := NativeUnrInPlaceCalls.dispatch E in
   let run := caller_at E N global layout T functions route in
   let bs := [NativeUnrInPlaceCalls.object_at moving (reached_by x g); definition_argument x] in
@@ -247,20 +248,15 @@ Definition programs a := forall moving x g f N global layout T functions above i
           Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\
         earlier_than a prior token /\ fresh_for_history (store_before x) t token).
 
-Theorem resume_program : forall j es r a, post j es r -> ends_on r a ->
-  symbol j = entry_point -> programs a.
+Lemma programs_at : forall a, aged (next a) (store_objects a) -> programs a.
 Proof.
-  intros j es r a [_ Ok] Exit Sym.
-  assert (Live : live a).
-  { destruct j as [c im|x|c im|x]; try discriminate Sym;
-      destruct r; try contradiction Exit; cbn [ends_on] in Exit; subst a;
-      unfold check_exit, gap_exit, advances_store in Ok; tauto. }
+  intros a Age.
   intros moving x g f N global layout T functions above i args d extra s k e o u
     External Free prior Trace E route run bs Call Done End Ready Name.
   destruct (includes_tokens a prior) as (L & Below & Bound).
   assert (Start : reached (bring_in a prior)).
-  { apply reached_iff. exact (conj Below (aged_later _ _ _ (stack_age _ _ Live) L)). }
-  destruct (NativeUnrCallerHistory.mixed_history _ _ Start Trace) as [Rs Later].
+  { apply reached_iff. exact (conj Below (aged_later _ _ _ Age L)). }
+  destruct (Hist.mixed_history _ _ Start Trace) as [Rs Later].
   assert (Pass : Forall (passes_below (next s)) args).
   { apply (proj2 (passed_under _ _)). eapply rvs_mono; [exact Later|].
     unfold prior, values_under in Bound. apply Forall_app in Bound as [Passed _].
@@ -278,4 +274,67 @@ Proof.
   destruct History as (def & h & token & D & Read & Fresh & _).
   exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact Fresh].
   exact (reserved _ _ _ (Nat.le_trans _ _ _ Later (Nat.le_trans _ _ _ Time (proj1 (proj1 Fresh))))).
+Qed.
+
+Theorem resume_program : forall j es r a, post j es r -> ends_on r a ->
+  symbol j = entry_point -> programs a.
+Proof.
+  intros j es r a [_ Ok] Exit Sym.
+  assert (Live : live a).
+  { destruct j as [c im|x|c im|x]; try discriminate Sym;
+      destruct r; try contradiction Exit; cbn [ends_on] in Exit; subst a;
+      unfold check_exit, gap_exit, advances_store in Ok; tauto. }
+  exact (programs_at a (stack_age _ _ Live)).
+Qed.
+
+(* The projected run uses the reserved clock of this call. In
+   particular a fresh entry need not be run again on the old clock. *)
+Lemma entered_call : forall prior i s es u o,
+  start (fresh_host prior) source_octets (symbol i) s ->
+  observe_arguments (fresh_host prior) s = Some i ->
+  NativeUnrTarget.path (fresh_host prior) s es u -> observe_exit (fresh_host prior) u = Some o ->
+  Hist.observed (prepare prior i) es o.
+Proof.
+  intros prior i s es u o Start Arg Path Exit.
+  exists (ready prior s), (ready prior u).
+  split; [replace (symbol (prepare prior i)) with (symbol i) by (destruct i; reflexivity);
+    exact (launch prior _ _ Start)|].
+  split; [destruct s; [injection Arg as ->; reflexivity|discriminate]|].
+  split; [exact (paths prior _ _ _ Path)|]. destruct u; exact Exit.
+Qed.
+
+Lemma reserve_inputs : forall initial s prior, Hist.follows initial s ->
+  Hist.follows initial (bring_in s prior).
+Proof.
+  intros initial s prior Past.
+  exact (Hist.Reserve initial s (incoming s prior) _ Past (least_clock s prior)).
+Qed.
+
+(* Composable even when the next call changes the allocator or the
+   argument order. A reached prefix supplies the next caller's ages. *)
+Definition continues s t :=
+  forall initial, Hist.follows initial s ->
+    Hist.follows initial t /\ (reached initial -> reached t /\ next s <= next t /\ programs t).
+
+Lemma continue_call : forall s t,
+  (forall initial, Hist.follows initial s -> Hist.follows initial t) -> continues s t.
+Proof.
+  intros s t Add initial Trace. split; [exact (Add _ Trace)|]. intro Start.
+  pose proof (proj1 (Hist.mixed_history _ _ Start Trace)) as Rs.
+  destruct (Hist.mixed_history _ _ Rs (Add s (Hist.Here s))) as [Rt Time].
+  exact (conj Rt (conj Time (programs_at t (reached_aged t Rt)))).
+Qed.
+
+Theorem exit_history : forall prior i s es u o t,
+  let H := integrated prior in
+  start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
+  NativeUnrTarget.path H s es u -> observe_exit H u = Some o -> ends_on o t ->
+  continues (store_at i) t.
+Proof.
+  intros prior i s es u o t H Begin Arg Path Exit End.
+  destruct (project_exit prior _ _ _ _ _ _ Begin Arg Path Exit)
+    as (a & gs & b & S & Read & Run & Done).
+  apply continue_call. intros initial Trace.
+  eapply Hist.Calls; [|exact (entered_call prior i _ _ _ _ S Read Run Done)|exact End].
+  destruct i; try exact Trace. exact (reserve_inputs _ _ prior Trace).
 Qed.

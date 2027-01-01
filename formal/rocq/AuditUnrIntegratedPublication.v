@@ -3,4 +3,9 @@ Print Assumptions NativeUnrIntegratedPublication.earlier_stack
   NativeUnrIntegratedPublication.record
   NativeUnrIntegratedPublication.following
   NativeUnrIntegratedPublication.origin
-  NativeUnrIntegratedPublication.resume_program.
+  NativeUnrIntegratedPublication.programs_at
+  NativeUnrIntegratedPublication.resume_program
+  NativeUnrIntegratedPublication.entered_call
+  NativeUnrIntegratedPublication.reserve_inputs
+  NativeUnrIntegratedPublication.continue_call
+  NativeUnrIntegratedPublication.exit_history.

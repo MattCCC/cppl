@@ -70,7 +70,7 @@ Definition through_caller x g f es o t :=
   exists fs out, runs (host x) kernel_enter kernel_open (back x g f o) fs (Stopped out) /\ ends_on out t.
 
 Definition in_place x g f es o t :=
-  lendable x g f /\ is_loan x g f /\
+  lendable x g f /\ f <> F_revision /\
   exists N,
     assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N /\
     observed (Define (NativeUnrInPlace.in_cell x g f N)) es o /\
@@ -84,13 +84,13 @@ Theorem invoked_history : forall x g f es o t,
   revision_exit x g t /\
   (forall u, o = Returned u success -> issued kernel_beyond x g f t /\ publication_history x g t).
 Proof.
-  intros x g f es o t R [Call|(Ready & Loan & N & A & (s & u & Start & Args & Walk & Exit) & End)].
+  intros x g f es o t R [Call|(Ready & Name & N & A & (s & u & Start & Args & Walk & Exit) & End)].
   2: { destruct (observed_in_cell _ _ _ _ _ _ _ _ Ready A Start Args Walk Exit)
          as (_ & _ & v & At & _ & Done).
        assert (v = t).
        { destruct (NativeUnrInPlace.resume _ _ _ _ o); try contradiction; exact (eq_trans (eq_sym At) End). }
        subst v. destruct (Done R) as [History Kept].
-       split; [exact History|]. intros inner Eq. exact (Kept inner Eq Loan). }
+       split; [exact History|]. intros inner Eq. exact (Kept inner Eq Name). }
   destruct Call as (Ready & Name & (s & u & Start & Args & Walk & Exit) & fs & out & Continue & End).
   destruct (source_definition _ _ _ _ _ _ _ Start Args Walk Exit R Ready Name)
     as (reply & v & Back & At & _ & History & _ & Done).
@@ -144,6 +144,9 @@ Inductive follows (s : state) : state -> Prop :=
 | Keep t v : follows s t -> from_objects t v -> follows s (born v t)
 | WriteAt t b p v M : follows s t -> from_objects t v ->
     assign b (memory t) p v = Some M -> follows s (State M (next t))
+| Reserve t inputs n : follows s t ->
+    (forall m, n <= m <-> next t <= m /\ values_under m inputs) ->
+    follows s (State (memory t) n)
 | Calls i es o t : follows s (store_at i) -> observed i es o -> ends_on o t -> follows s t
 | DefineAt x g f es o t : follows s (store_before x) -> invoked x g f es o t -> follows s t
 | Checks t seen u : follows s t -> checked_since t seen u -> follows s u
@@ -160,12 +163,14 @@ Theorem mixed_history : forall s t, reached s -> follows s t ->
 Proof.
   intros s t R Trace.
   induction Trace as [|t v _ [Rt Le] From|t b p v M _ [Rt Le] From Put|
-    i es o t _ [Ri Le] (s0 & u & Start & Args & Path & Exit) End|
+    t vs n _ [Rt Le] Least|i es o t _ [Ri Le] (s0 & u & Start & Args & Path & Exit) End|
     x g f es o t _ [Rx Le] Call|t seen u _ [Rt Le] Actions|
     E N global layout T functions outside m i args d t o u _ [Rt Le] Free Route Inputs Run End].
   - exact (conj R (le_n _)).
   - exact (conj (reached_keep _ _ Rt (objects_pass _ _ Rt From)) (Nat.le_trans _ _ _ Le (Nat.le_succ_diag_r _))).
   - exact (conj (reached_assign _ _ _ _ _ Rt (objects_pass _ _ Rt From) Put) Le).
+  - pose proof (proj1 (proj1 (Least n) (le_n n))) as Time.
+    exact (conj (reached_later_counter _ _ Rt Time) (Nat.le_trans _ _ _ Le Time)).
   - pose proof (source_history i _ _ _ _ _ Start Args Path Exit End Ri) as Keep.
     destruct i; destruct Keep as [Rt Later]; split; try exact Rt;
       (eapply Nat.le_trans; [exact Le|first [exact Later|exact (proj1 Later)]]).

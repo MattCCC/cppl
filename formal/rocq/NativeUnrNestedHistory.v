@@ -95,20 +95,26 @@ Definition issued beyond x g f t :=
     forall old p v r valid, reached old -> next old <= next (store_before x) ->
       fetch (memory old) p = Some (acceptance_object v r valid) -> refuses_match token r.
 
+Lemma installed_issued : forall beyond x g f t, revision_exit x g t ->
+  (is_loan x g f -> committed beyond x g f t) -> installed x g f t -> issued beyond x g f t.
+Proof.
+  intros beyond x g f t (_ & _ & Fresh & _) Kept (d & token & h & M & D & _ & _ & _ & F & _).
+  split; [exact Kept|].
+  specialize (Fresh h d token F).
+  exists d, h, token. split; [exact F|]. split; [exact D|]. split; [exact Fresh|].
+  intros old p v r valid. exact (prior_acceptance_refused _ _ _ old p v r valid Fresh).
+Qed.
+
 Lemma commit_issued : forall beyond x g f t, past_names kernel_names beyond ->
   lendable x g f -> f <> F_revision -> revision_exit x g t ->
   define_result beyond x g f (Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit))) ->
   issued beyond x g f t.
 Proof.
-  intros beyond x g f t Past H Name (_ & _ & Fresh & _) W.
+  intros beyond x g f t Past H Name History W.
   assert (Kept : is_loan x g f -> committed beyond x g f t).
   { intro L. apply commit_in_place; try assumption.
     unfold is_loan in L. unfold define_result in W. now rewrite L in W. }
-  split; [exact Kept|].
-  destruct (installed_reply _ _ _ _ _ H Name W) as (d & token & h & M & D & _ & _ & _ & F & _).
-  specialize (Fresh h d token F).
-  exists d, h, token. split; [exact F|]. split; [exact D|]. split; [exact Fresh|].
-  intros old p v r valid. exact (prior_acceptance_refused _ _ _ old p v r valid Fresh).
+  exact (installed_issued _ _ _ _ _ History Kept (installed_reply _ _ _ _ _ H Name W)).
 Qed.
 
 (* The dispatch is either the ordinary kernel for a direct object,

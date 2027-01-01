@@ -217,10 +217,10 @@ Definition in_place_exit x g f es o :=
    | _, _ => False
    end) /\
   exists u, ends_on out u /\
-    (forall inner, o = Returned inner success -> is_loan x g f ->
+    (forall inner, o = Returned inner success -> f <> F_revision ->
       committed kernel_beyond x g f u) /\
     (reached (store_before x) -> revision_exit x g u /\
-      (forall inner, o = Returned inner success -> is_loan x g f ->
+      (forall inner, o = Returned inner success -> f <> F_revision ->
         issued kernel_beyond x g f u /\ publication_history x g u)).
 
 Theorem observed_in_cell : forall x g f N s es z o, lendable x g f ->
@@ -260,16 +260,20 @@ Proof.
   destruct Finished as [u At]. exists u. split; [exact At|].
   assert (Success : forall inner, o = Returned inner success -> out = Returned u success).
   { intros inner ->. destruct out; try contradiction Same. now cbn [ends_on] in At; subst. }
+  assert (Commit : forall inner, o = Returned inner success -> f <> F_revision ->
+      committed kernel_beyond x g f u).
+  { intros inner Ok Name. rewrite (Success _ Ok) in Well.
+    exact (commit_named _ _ _ _ _ kernel_beyond_past H Name Well). }
+  split; [exact Commit|]. intro R. specialize (History u At R). split; [exact History|].
+  intros inner Ok Name. rewrite (Success _ Ok) in Well.
+  assert (Write : installed x g f u).
+  { destruct Well as (_ & L & Pass & [(d & token & _ & D & Ad & Put & Get & Lo)|(e & Bad & _)]);
+      [|discriminate].
+    exists d,token,(renewed kernel_beyond f),L.
+    exact (conj D (conj Ad (conj (handed_memory _ _ _ _ H Pass) (conj Put (conj Get Lo))))). }
   split.
-  - intros inner Ok Loan. rewrite (Success _ Ok) in Well.
-    exact (commit_in_place _ _ _ _ _ kernel_beyond_past H Loan Well).
-  - intro R. specialize (History u At R). split; [exact History|].
-    intros inner Ok Loan. rewrite (Success _ Ok) in Well.
-    assert (W' : define_result kernel_beyond x g f (Returned u success)).
-    { unfold define_result. unfold is_loan in Loan. now rewrite Loan. }
-    pose proof (lent_named _ _ _ Loan) as Name. split.
-    + exact (commit_issued _ _ _ _ _ kernel_beyond_past H Name History W').
-    + exact (installed_history _ _ _ _ R H (installed_reply _ _ _ _ _ H Name W') History).
+  - exact (installed_issued _ _ _ _ _ History (fun _ => Commit inner Ok Name) Write).
+  - exact (installed_history _ _ _ _ R H Write History).
 Qed.
 
 (* No restriction on the container path, on argument passing, on the

@@ -19,5 +19,6 @@ Print Assumptions NativeUnrRepeatedPublication.record_return
   NativeUnrRepeatedPublication.matching_history_reads
   NativeUnrNestedHistory.nested_answer
   NativeUnrNestedHistory.reply_at_depth
+  NativeUnrNestedHistory.installed_issued
   NativeUnrNestedHistory.commit_issued
   NativeUnrNestedHistory.nested_definition.

@@ -13,6 +13,7 @@ Print Assumptions NativeUnrFreshHost.launch_paths
   NativeUnrFreshHost.live_exit
   NativeUnrFreshHost.issued_fresh
   NativeUnrFreshHost.renamed_clock
+  NativeUnrFreshHost.prepared_cell
   NativeUnrFreshHost.fresh_in_cell
   NativeUnrFreshHost.remembers
   NativeUnrFreshHost.history_bound

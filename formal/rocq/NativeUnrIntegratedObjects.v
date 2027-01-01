@@ -113,6 +113,7 @@ Definition return_at_exit prior i b es o t w :=
     es = fs ++ [P.last_action result] /\
     NativeUnrTarget.path (integrated prior) b fs (Within point (P.leaving E picks own h result)) /\
     t = NativeUnrBufferMachine.client h /\
+    continues (store_at i) t /\
     (symbol i = entry_point -> programs t) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
@@ -180,6 +181,9 @@ Proof.
   rewrite Get in Value. injection Value as <-.
   exists result,fs,F,tau,own,h. split; [reflexivity|]. split; [exact Events|].
   split; [exact Prefix|]. split; [exact Store|]. split.
+  { eapply (exit_history prior (answered i pi));
+      [rewrite symbol_answered; exact S|reflexivity|exact Path|exact Exit|destruct result; reflexivity]. }
+  split.
   { eapply resume_program; [exact Ok|destruct result; reflexivity]. }
   split.
   - exists ds,rev. now split.
