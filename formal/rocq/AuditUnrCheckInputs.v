@@ -40,11 +40,14 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSystem.prefix_client
   NativeUnrCheckSystem.helper_load_in
   NativeUnrCheckSystem.normalization_projection
+  NativeUnrCheckSystem.monitor_heap
   NativeUnrCheckSystem.normalization_entry
   NativeUnrCheckSystem.normalization_scope
   NativeUnrCheckSystem.monitored_return
   NativeUnrCheckSystem.normalization_return
+  NativeUnrCheckSystem.local_integer_type
   NativeUnrCheckSystem.polynomial_return
+  NativeUnrCheckSystem.scalar_return
   NativeUnrCheckSystem.helper_load
   NativeUnrCheckSystem.admission_load
   NativeUnrCheckSystem.rejection_load
@@ -151,6 +154,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.miss_scope
   NativeUnrCheckDelivery.polynomial_payment
   NativeUnrCheckDelivery.polynomial_delivery
+  NativeUnrCheckDelivery.operand_during
+  NativeUnrCheckDelivery.next_after_polynomial
   NativeUnrCheckDelivery.miss_before_load
   NativeUnrCheckDelivery.probe_before_load
   NativeUnrCheckDelivery.read_after_first

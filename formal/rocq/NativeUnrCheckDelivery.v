@@ -3301,7 +3301,97 @@ Definition polynomial_exit i x es z rho owner out a term ty n f key K M d value 
     at_client mid here /\ host_walk first events here /\ client_at i here (rho,final) /\
     no_unwind_at i mid tail z.
 
-Definition polynomial_start i x es z rho owner out a term ty n f key K M d w sign poly :=
+From CppL Require NativeUnrTableExpressionFrame NativeUnrTableBuildRead NativeUnrTableBuildBounded
+  NativeUnrTableBuildMonomials NativeUnrTablePathValue NativeKernelLinearSteps NativeUnrTableSave.
+
+Definition entered_operand i x es z sigma owner storage a term ty n f key K M d w sign poly :=
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  let J := expression_stack d K in let c := expression_body env ret d in
+  let first := at_host i sigma owner storage c J in
+  let cmd := NativeUnrTableExpressionFrame.next_operand a term ty n f key d w poly in
+  let N := NativeUnrTableExpressionFrame.operand_cells M d w sign poly in
+  exists events rho out clock mid tail,
+    let target := at_host i rho owner out cmd J in
+    S (S d) <= clock /\ es = events ++ tail /\ runs x events mid /\ runs mid tail z /\
+    at_client mid target /\ host_walk first events target /\
+    client_at i target (rho,Running cmd J (State N clock)) /\ no_unwind_at i mid tail z.
+
+Lemma operand_during : forall ctx im tau own h q read F raw l x fees next y es z
+    sigma owner storage a term ty n f key K M d w sign poly ds limits G r St,
+  let i := Check ctx im in let current := at_host i tau own h (Load q read) F in
+  let env := prepared_env a term ty n f key in let ret := prepared_exit n in
+  let J := expression_stack d K in let c := expression_body env ret d in
+  let L := expression_cells M d w sign poly 0 [] 0 in let clock := S (S d) in
+  let first := at_host i sigma owner storage c J in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  runs y es z -> at_client y first -> client_at i first (sigma,Running c J (State L clock)) ->
+  NativeKernelLinear.builder_at L a ds limits G r St -> fetch L ty = Some (type_value w sign) ->
+  Syntax.int_ty_ok w sign = true -> NativeKernelLinear.polynomial_fits w sign poly ->
+  no_unwind_at i y es z ->
+  entered_operand i y es z sigma owner storage a term ty n f key K M d w sign poly.
+Proof.
+  intros * Ow Fit Get Hit Ask End Run Begin Seen Builder Ty Width Fits Safe.
+  destruct poly as [[|[fs cf] ms] constant].
+  2: { destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+       set (poly := ((fs,cf)::ms,constant)).
+       set (route := NativeUnrTableBuildMonomials.first_route poly d).
+       set (j := NativeUnrTablePathValue.entry_clock route clock).
+       set (cmd := NativeUnrTableExpressionFrame.next_operand a term ty n f key d w poly).
+       pose proof (NativeUnrTableBuildMonomials.first_factor_call (actual i) M n a term ty f key d J
+         w sign fs cf ms constant clock ret fields Obj Ty Width Fits) as Steps.
+       destruct (through_charge i tau own h q read F raw l x fees next z y es sigma owner storage
+         (Running c J (State L clock)) (Running cmd J (State L j)) []
+         Get Hit Ask End Run Begin Seen I ltac:(intros;exact I) Steps (or_introl eq_refl))
+         as (events & mid & tail & out & Cut & Prefix & Suffix & Here & Walk & At).
+       exists events,sigma,out,j,mid,tail. split.
+       - unfold j,NativeUnrTablePathValue.entry_clock,clock. destruct route;lia.
+       - exact (conj Cut (conj Prefix (conj Suffix (conj Here (conj Walk
+           (conj At (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix))))))). }
+  set (k := NativeUnrTableBuildRead.literal_store env ret d).
+  set (call := Invoke 308 (NativeUnrTableBuildBounded.centered_args ty constant) k).
+  pose proof (NativeKernelLinearSteps.residue_wide w sign constant Width (proj1 (proj2 Fits))) as Wide.
+  pose proof (NativeUnrTableBuildRead.begin_literal (actual i) M n a term ty f key d J
+    w sign constant clock ret Wide) as Enter.
+  destruct (through_charge i tau own h q read F raw l x fees next z y es sigma owner storage
+    (Running c J (State L clock)) (Running call J (State L (S clock))) []
+    Get Hit Ask End Run Begin Seen I ltac:(intros;exact I) Enter (or_introl eq_refl))
+    as (pre & pt & rem & saved & Cut & Prefix & Suffix & Here & Walk & At).
+  destruct (G.scalar_return ctx im pt rem z tau own h q read F raw l x sigma owner saved k J
+    L (S clock) ty w sign constant Ow Fit Suffix End Get Hit Here At Ty Width Wide)
+    as (body & rho & out & tick & result & mid & tail & Cut2 & Head & Tail & On & Steps & View & Later & Good).
+  pose proof (unwind_suffix _ _ _ _ _ _ _ (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix)
+    Cut2 Head) as Never.
+  destruct result as [value|err].
+  2: { exfalso. exact (Never [] mid tail rho owner out J err (State L tick) eq_refl
+         (Stay _ _ _ _) Tail On View Good). }
+  set (u := Semantics.twrap w sign constant).
+  change (value = RVal (V_wide u)) in Good. subst value.
+  pose proof (NativeKernelLinearSteps.twrap_wide w sign constant Width Wide) as Range.
+  set (cmd := NativeUnrTableExpressionFrame.next_operand a term ty n f key d w ([],constant)).
+  set (N := NativeUnrTableExpressionFrame.operand_cells M d w sign ([],constant)).
+  pose proof (NativeUnrTableBuildRead.literal_stored (actual i) M n a term ty f key d J w sign
+    constant u tick ret Range) as Store.
+  assert (Save : NativeUnrTableBuildRead.after_read env ret d = cmd).
+  { exact (NativeUnrTableSave.save_begin a ty term (at_cell (S n)) (at_cell f) key (at_cell d) (S d)
+      (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
+      (fun r => Leave (ret r))). }
+  fold env in Store. rewrite Save in Store.
+  destruct (through_charge i tau own h q read F raw l x fees next z mid tail rho owner out
+    (Running (k (RVal (V_wide u))) J (State L tick)) (Running cmd J (State N tick)) []
+    Get Hit Ask End Tail On View I ltac:(intros;exact I) Store (or_introl eq_refl))
+    as (part & last & rest & live & Split & Before & After & Start & Path & Ready).
+  exists (pre ++ body ++ part),rho,live,tick,last,rest. split;[unfold clock in Later;lia|].
+  split;[rewrite Cut,Cut2,Split;now repeat rewrite <- app_assoc|].
+  exact (conj (routed_join _ _ _ _ _ Prefix (routed_join _ _ _ _ _ Head Before))
+    (conj After (conj Start (conj (NativeUnrTableArguments.walks_together _ _ _ Walk _ _
+      (NativeUnrTableArguments.walks_together _ _ _ Steps _ _ Path))
+      (conj Ready (unwind_suffix _ _ _ _ _ _ _ Never Split Before)))))).
+Qed.
+
+Definition polynomial_start_by (keep : point -> list event -> hstore -> Prop -> Prop)
+    i x es z rho owner out a term ty n f key K M d w sign poly :=
   let env := prepared_env a term ty n f key in let ret := prepared_exit n in
   let value := NativeUnrTablePathValue.read_object w sign poly in
   let first := at_host i rho owner out (polynomial_after env ret (RVal value)) K in
@@ -3316,14 +3406,19 @@ Definition polynomial_start i x es z rho owner out a term ty n f key K M d w sig
     client_at i here (rho,Running (Begin val k) (Automatic d::K) (born value (State M d))) /\
     next (client saved) = S d /\ fst t = begin_cell (fst r) (S d) val /\
     non_table_step here = Some (e,last) /\ at_client (t,u) last /\
-    client_at i last (rho,Running cmd J (State B (S (S d)))) /\ no_unwind_at i (t,u) tail z.
+    client_at i last (rho,Running cmd J (State B (S (S d)))) /\ keep (t,u) tail live (no_unwind_at i (t,u) tail z).
 
-Definition polynomial_delivered i x es z rho owner out a term ty n f key K M d v w sign value :=
+Definition polynomial_start := polynomial_start_by (fun _ _ _ P => P).
+
+Definition polynomial_delivery_by (keep : point -> list event -> hstore -> Prop -> Prop)
+    i x es z rho owner out a term ty n f key K M d v w sign value :=
   let poly := Normalize.read w sign v in
   polynomial_exit i x es z rho owner out a term ty n f key K M d value \/
   (value = RVal (NativeUnrTablePathValue.read_object w sign poly) /\
     Syntax.int_ty_ok w sign = true /\ NativeKernelLinear.polynomial_fits w sign poly /\
-    polynomial_start i x es z rho owner out a term ty n f key K M d w sign poly).
+    polynomial_start_by keep i x es z rho owner out a term ty n f key K M d w sign poly).
+
+Definition polynomial_delivered := polynomial_delivery_by (fun _ _ _ P => P).
 
 Lemma polynomial_delivery : forall i tau own h q read J raw l x fees next y es z
     rho owner out a term ty n f key K M d v w sign value,
@@ -3395,6 +3490,37 @@ Proof.
   - exact (unwind_suffix _ _ _ _ _ _ _ (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix) Split Birth).
 Qed.
 
+Definition polynomial_operand i x es z rho owner out a term ty n f key K M d v w sign value :=
+  polynomial_delivery_by (fun entry tail saved P => P /\
+    entered_operand i entry tail z rho owner saved a term ty n f key K M d w sign (Normalize.read w sign v))
+    i x es z rho owner out a term ty n f key K M d v w sign value.
+
+Lemma next_after_polynomial : forall ctx im tau own h q read F raw l x fees next y es z
+    rho owner out a term ty n f key K M d v w sign value ds limits G r St,
+  let i := Check ctx im in let current := at_host i tau own h (Load q read) F in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  NativeCxxLogic.below d M -> NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M ty = Some (type_value w sign) ->
+  polynomial_delivered i y es z rho owner out a term ty n f key K M d v w sign value ->
+  polynomial_operand i y es z rho owner out a term ty n f key K M d v w sign value.
+Proof.
+  intros * Ow Fit Get Hit Ask End Low Builder Ty
+    [Exit|(Value & Width & Fits & events & b & p & t & u & tail & saved & k & live &
+      Cut & Prefix & Step & Suffix & Walk & Here & At & Clock & Heap & Move & Done & Seen & Safe)];
+    [now left|right].
+  refine (conj Value (conj Width (conj Fits _))).
+  exists events,b,p,t,u,tail,saved,k,live.
+  refine (conj Cut (conj Prefix (conj Step (conj Suffix (conj Walk (conj Here (conj At
+    (conj Clock (conj Heap (conj Move (conj Done (conj Seen (conj Safe _))))))))))))).
+  destruct (NativeUnrTableBuildReturn.expression_builder M a d ds limits G r St ty w sign
+    (Normalize.read w sign v) 0 [] 0 Low Builder Ty) as [Model Read].
+  exact (operand_during ctx im tau own h q read F raw l x fees next (t,u) tail z rho owner live
+    a term ty n f key K M d w sign _ ds limits G r St
+    Ow Fit Get Hit Ask End Suffix Done Seen Model Read Width Fits Safe).
+Qed.
+
 Definition miss_answer i x es z sigma owner storage a term ty n f key K M c v w sign :=
   let env := prepared_env a term ty n f key in let k := polynomial_after env (prepared_exit n) in
   let first := at_host i sigma owner storage (value_miss a term ty n f key) K in
@@ -3410,7 +3536,7 @@ Definition miss_answer i x es z sigma owner storage a term ty n f key K M c v w 
     at_client mid final /\ host_walk invoke events final /\
     client_at i final (rho,ends k K (State M d) answer) /\
     S c <= d /\ polynomial_reply w sign v answer /\ no_unwind_at i mid tail z /\
-    polynomial_delivered i mid tail z rho owner out a term ty n f key K M d v w sign value.
+    polynomial_operand i mid tail z rho owner out a term ty n f key K M d v w sign value.
 
 Lemma miss_before_load : forall ctx im tau own h q read J raw l x fees next y es z
     sigma owner storage a term ty n f key K M c v w sign ds limits G r St,
@@ -3445,7 +3571,10 @@ Proof.
     refine (conj Cut (conj Prefix (conj Suffix (conj Walk (conj Here (conj At (conj Part (conj Head
       (conj Tail (conj On (conj Steps (conj View (conj Later (conj Good
         (conj Never _))))))))))))))).
-    exact (polynomial_delivery i tau own h q read J raw l x fees next mid tail z rho owner out
+    refine (next_after_polynomial ctx im tau own h q read J raw l x fees next mid tail z rho owner out
+      a term ty n f key K M d v w sign value ds limits G r St Ow Fit Get Hit Ask End _ Builder Ty _).
+    + exact (NativeCxxLogic.below_later _ d _ (running_below _ _ _ _ _ _ _ _ Seen) ltac:(lia)).
+    + exact (polynomial_delivery i tau own h q read J raw l x fees next mid tail z rho owner out
       a term ty n f key K M d v w sign value Get Hit Ask End Tail On View Good Never).
   - exfalso. exact (Quiet events mid tail rho owner out K err (State M d) Part Head Tail On View Good).
 Qed.

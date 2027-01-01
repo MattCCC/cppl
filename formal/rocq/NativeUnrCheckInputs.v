@@ -972,6 +972,7 @@ Definition started_value i init es z owner a term ty n f key K M d w sign v :=
     NativeUnrTableRequests.at_client (t,u) start /\
     B.client_at i start (rho,Running cmd J (State B0 (S (S d)))) /\
     NativeUnrCheckDelivery.no_unwind_at i (t,u) tail z /\
+    NativeUnrCheckDelivery.entered_operand i (t,u) tail z rho owner live a term ty n f key K M d w sign poly /\
     NativeUnrCheckSlots.initial_terms i init pre r p (S d) t.
 
 Definition received_value i init es z first x post owner :=
@@ -1024,14 +1025,15 @@ Proof.
   assert (Begin : runs (Route.initial i init) base mid)
     by exact (routed_join _ _ _ _ _ Before (routed_join _ _ _ _ _ First (routed_join _ _ _ _ _ Head Sent))).
   destruct Response as [Exit|(_ & Width & Size & gap & r & p & t & u & rem & saved & cont & live &
-    More & Arrive & Step & End & _ & _ & _ & _ & Install & _ & Reached & Done & Last)].
+    More & Arrive & Step & End & _ & _ & _ & _ & Install & _ & Reached & Done & Last & Advance)].
   - left. exists base,mid,tail,rho,out,value. exact (conj Divide (conj Begin (conj Left Exit))).
   - right. split;[exact Width|]. split;[exact Size|].
     exists (base ++ gap),r,p,t,u,rem,rho,live.
     assert (Full : es = (base ++ gap) ++ BeginCell (enc_expression [] 0) :: rem)
       by now rewrite Divide,More,app_assoc.
     pose proof (routed_join _ _ _ _ _ Begin Arrive) as Through.
-    refine (conj Full (conj Through (conj Step (conj End (conj Reached (conj Done (conj Last _))))))).
+    refine (conj Full (conj Through (conj Step (conj End (conj Reached (conj Done
+      (conj Last (conj Advance _)))))))).
     refine (NativeUnrCheckSlots.initial_terms_at _ _ _ Ready Ow Fit Earlier Prior
       _ _ _ _ _ _ Through Install). rewrite Full,!length_app. lia.
 Qed.

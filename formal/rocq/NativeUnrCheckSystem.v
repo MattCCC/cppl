@@ -1067,6 +1067,30 @@ Proof.
   exact (D.local_get _ _ _ _ Read Local).
 Qed.
 
+Lemma monitor_heap : forall ctx im M n pc p pl,
+  let i := normalization_inputs ctx im M n pc p pl in
+  NativeCxxLogic.below n M ->
+  (forall arg, In arg [pc;p;pl] -> exists v, fetch M arg = Some v /\ D.local_value i v) ->
+  D.local_heap i M.
+Proof.
+  intros * Below Inputs. split.
+  - intros a c Here Fresh.
+    change (Nat.leb n a = true) in Fresh. apply Nat.leb_le in Fresh.
+    assert (Found : exists other, lookup a M = Some other).
+    { clear - Here. induction M as [|[b d] ms IH];[contradiction|].
+      cbn [lookup]. destruct (Nat.eqb_spec a b) as [->|Diff];[eexists;reflexivity|].
+      destruct Here as [Eq|Inside];[congruence|now apply IH]. }
+    destruct Found as (other & Get). exfalso. exact (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ Fresh (Below _ _ Get))).
+  - intros q w (base & tail & [At|At] & Root & Steps) Read.
+    all: change (fetch M q = Some w) in Read.
+    all: cbn [i normalization_inputs arguments] in At;
+      destruct At as [Eq|[Eq|[Eq|[Eq|[]]]]];try discriminate;injection Eq as <-.
+    all: match type of Root with
+    | _ = root ?q0 => destruct (Inputs q0 ltac:(now simpl;auto)) as (value & Found & Valid);
+      exact (normalization_projection _ _ _ _ Found Valid _ _ _ Root Steps Read)
+    end.
+Qed.
+
 Lemma normalization_entry : forall ctx im M n pc p pl ds rev term limits,
   let i := normalization_inputs ctx im M n pc p pl in
   NativeCxxLogic.below n M ->
@@ -1086,23 +1110,13 @@ Proof.
     + split.
       * left. intros _ _ _. vm_compute. reflexivity.
       * intros r Local _. exact Local.
-  - split;[apply Nat.le_refl|]. split;[|constructor]. split.
-    + intros a c Here Fresh.
-      change (Nat.leb n a = true) in Fresh. apply Nat.leb_le in Fresh.
-      assert (Found : exists other, lookup a M = Some other).
-      { clear - Here. induction M as [|[b d] ms IH];[contradiction|].
-        cbn [lookup]. destruct (Nat.eqb_spec a b) as [->|Diff];[eexists;reflexivity|].
-        destruct Here as [Eq|Inside];[congruence|now apply IH]. }
-      destruct Found as (other & Get). exfalso. exact (Nat.lt_irrefl _ (Nat.le_lt_trans _ _ _ Fresh (Below _ _ Get))).
-    + intros q w (base & tail & [At|At] & Root & Steps) Read.
-      all: change (fetch M q = Some w) in Read.
-      all: cbn [i normalization_inputs arguments] in At;
-        destruct At as [Eq|[Eq|[Eq|[Eq|[]]]]];try discriminate;injection Eq as <-.
-      * exact (normalization_projection _ _ _ _ Context (D.context i _ _) _ _ _ Root Steps Read).
-      * refine (normalization_projection i _ _ _ Term _ _ _ _ Root Steps Read).
-        unfold enc_of_term,enc_term. apply NativeUnrOpaque.every_obj;[reflexivity|].
-        constructor;[apply D.local_terms|constructor].
-      * exact (normalization_projection _ _ _ _ Limit (D.local_limits i _) _ _ _ Root Steps Read).
+  - split;[apply Nat.le_refl|]. split;[|constructor].
+    refine (monitor_heap ctx im M n pc p pl Below _). intros arg [<-|[<-|[<-|[]]]].
+    + exists (enc_context ds rev). exact (conj Context (D.context i _ _)).
+    + exists (enc_of_term term). split;[exact Term|].
+      unfold enc_of_term,enc_term. apply NativeUnrOpaque.every_obj;[reflexivity|].
+      constructor;[apply D.local_terms|constructor].
+    + exists (enc_limits limits). exact (conj Limit (D.local_limits i _)).
 Qed.
 
 From CppL Require Import NativeUnrTableBuildPrefix NativeCxxSyntax NativeUnrTableRegistrationConstrain.
@@ -1213,6 +1227,15 @@ Qed.
 From CppL Require NativeKernelLinearValue NativeKernelPolynomial.
 From CppL Require Import NativeUnrTableBuildPoly NativeUnrTableArguments.
 
+Lemma local_integer_type : forall i w sign,
+  D.local_value i (type_value w sign).
+Proof.
+  intros *. unfold type_value,enc_int.
+  apply NativeUnrOpaque.every_obj;[reflexivity|].
+  constructor;[apply NativeUnrOpaque.every_leaf;[reflexivity|exact I]|].
+  constructor;[apply NativeUnrOpaque.every_leaf;[reflexivity|exact I]|constructor].
+Qed.
+
 Lemma polynomial_return : forall ctx im x es z tau own h q f J value l t
     sigma owner storage k K M n pc a g pl ds rev term limits w sign,
   let i := Check ctx im in let here := at_host i tau own h (Load q f) J in
@@ -1247,8 +1270,42 @@ Proof.
   - intros _ _ _. vm_compute. reflexivity.
   - inversion Inputs as [|? ? _ Rest];subst. inversion Rest as [|? ? First Last];subst.
     constructor;[exact First|]. constructor;[|exact Last].
-    change (D.local_value (normalization_inputs ctx im M n pc p pl) (type_value w sign)). unfold type_value,enc_int.
-    apply NativeUnrOpaque.every_obj;[reflexivity|].
-    constructor;[apply NativeUnrOpaque.every_leaf;[reflexivity|exact I]|].
-    constructor;[apply NativeUnrOpaque.every_leaf;[reflexivity|exact I]|constructor].
+    apply local_integer_type.
+Qed.
+
+From CppL Require NativeKernelRing NativeUnrTableBuildRead NativeUnrTableBuildBounded.
+
+Lemma scalar_return : forall ctx im x es z tau own h q f J value l t
+    sigma owner storage k K M n ty w sign scalar,
+  let i := Check ctx im in let here := at_host i tau own h (Load q f) J in
+  let args := NativeUnrTableBuildBounded.centered_args ty scalar in
+  let cmd := Invoke 308 args k in let first := at_host i sigma owner storage cmd K in
+  owed i -> fit (environment i) -> runs x es z ->
+  on_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) ->
+  on_client x first -> Client.client_at i first (sigma,Running cmd K (State M n)) ->
+  fetch M ty = Some (type_value w sign) -> Syntax.int_ty_ok w sign = true -> fits_wide scalar ->
+  exists events rho out d result mid tail,
+    let target := (rho,ends k K (State M d) result) in
+    let final := response_point (actual i) rho owner out k K result 0 in
+    es = events ++ tail /\ runs x events mid /\ runs mid tail z /\
+    on_client mid final /\ host_walk first events final /\ Client.client_at i final target /\
+    n <= d /\ NativeUnrTableBuildRead.scalar_reply false w sign scalar result.
+Proof.
+  intros * Ow Fit Run End Read Hit Begin At TypeAt Width Wide.
+  pose proof (running_below _ _ _ _ _ _ _ _ At) as Low.
+  pose proof (NativeKernelRing.value_of_spec
+    (NativeUnrRun.choosing_as (replying (environment i) (actual_pi i)))
+    (RLoc ty) (RVal (V_wide scalar)) w sign scalar M n Low TypeAt eq_refl Width
+    (NativeKernelLinearValues.int_ty_ok_width _ _ Width) Wide) as Pure.
+  refine (monitored_return i (normalization_inputs ctx im M n ty ty ty) eq_refl
+    x es z tau own h q f J value l t sigma owner storage k K M n 308 args _ _
+    Ow Fit Run End Read Hit Begin At ltac:(vm_compute;reflexivity) _ _ (Nat.le_refl n) _ Pure).
+  - intros _ _ _. vm_compute. reflexivity.
+  - constructor.
+    + right. unfold NativeUnrBufferUnwind.under_argument.
+      exists ty,[]. split;[left;now left|now rewrite app_nil_r].
+    + constructor;[apply NativeUnrOpaque.every_leaf;[reflexivity|exact I]|constructor].
+  - refine (monitor_heap ctx im M n ty ty ty Low _).
+    intros arg [<-|[<-|[<-|[]]]]. all: exists (type_value w sign);split;[exact TypeAt|apply local_integer_type].
 Qed.
