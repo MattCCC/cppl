@@ -19,15 +19,22 @@ Local Abbreviation in_text E w ctx c sigma cmd K h :=
   (AtText E w ctx (InTable c sigma (TRunning cmd K h))).
 Local Abbreviation access := (NativeUnrTarget.Action Access).
 
-(* On either side of a posted comparison a segment reaches its client.
-   A failed read would strand it inside the table instead. *)
+(* A completed segment cannot hit a malformed access or an obsolete
+   address. A comparison can suspend the owner, but not retire it. *)
+Local Lemma passes : forall E w ctx c sigma x t q es,
+  walk segment event segment_step (AtText E w ctx (InTable c sigma x)) es (AtClient t q) ->
+  forall op, tstep E kernel_special x <> Some (Fault op,TStopped Undefined).
+Proof.
+  intros * Path op Step. inversion Path as [|? e y fs ? One More]; subst.
+  cbn [segment_step table_step] in One. rewrite Step in One. injection One as _ <-.
+  inversion More as [|? ? ? ? ? Bad]; discriminate.
+Qed.
+
 Local Lemma impossible : forall E w ctx c sigma cmd K h op t q es,
   tstep E kernel_special (TRunning cmd K h) = Some (Fault op,TStopped Undefined) ->
   to_client (in_text E w ctx c sigma cmd K h) es (AtClient t q) -> False.
 Proof.
-  intros * Step Path. inversion Path as [|? e y fs ? One More]; subst.
-  cbn [segment_step table_step] in One. rewrite Step in One. injection One as _ <-.
-  inversion More as [|? ? ? ? ? Bad]; discriminate.
+  intros * Step Path. exact (passes _ _ _ _ _ _ _ _ _ Path op Step).
 Qed.
 
 Definition reads_only {A} (p : L.tprog A) :=
@@ -237,6 +244,18 @@ Qed.
 
 Local Abbreviation compare_at I ret x y := (L.order I x y (fun b => ret (HVal (VBool b)))).
 
+Local Lemma client_segment : forall i b E w ctx c sigma x a rs u d,
+  P.observes i (A.Point (b,AtText E w ctx (InTable c sigma x)) a rs u,0) d ->
+  exists t r events, to_client (AtText E w ctx (InTable c sigma x)) events (AtClient t r).
+Proof.
+  intros * View.
+  let y := constr:(A.Point (b,AtText E w ctx (InTable c sigma x)) a rs u) in
+  change (if P.duration y then P.returning i y d else A.observes i y d) in View.
+  destruct (P.duration _) in View.
+  - destruct View as [_ (t & r & events & _ & _ & _ & More & _)]. now exists t,r,events.
+  - destruct View as [_ (t & r & events & _ & _ & More & _)]. now exists t,r,events.
+Qed.
+
 Lemma returns_to_client : forall f s es rho b E w ctx c sigma h cmd K a rs u n,
   let node := Within point (rho,(A.Point (b,in_text E w ctx c sigma cmd K h) a rs u,n)) in
   start sorted_table source_octets f s -> NativeUnrTarget.path sorted_table s es node ->
@@ -249,11 +268,7 @@ Proof.
   destruct (NativeUnrTableSorted.table_prefix _ _ _ _ St Run)
     as (i & _ & _ & _ & d & _ & _ & _ & _ & _ & _ & _ & [View _] & _).
   destruct n; [|exact (False_rect _ View)]. split; [reflexivity|]. split; [exact Live|].
-  let y := constr:(A.Point (b,in_text E w ctx c sigma cmd K h) a rs u) in
-  change (if P.duration y then P.returning i y d else A.observes i y d) in View.
-  destruct (P.duration _) in View.
-  - destruct View as [_ (t & r & events & _ & _ & _ & More & _)]. now exists t,r,events.
-  - destruct View as [_ (t & r & events & _ & _ & More & _)]. now exists t,r,events.
+  exact (client_segment _ _ _ _ _ _ _ _ _ _ _ _ View).
 Qed.
 
 Theorem both_orders : forall f s es rho b E w ctx c sigma h cmd K a rs u n,

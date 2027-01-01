@@ -127,12 +127,12 @@ Definition reads h l v :=
   exists cl, lookup (root p) (S.heap_of (S.kind l) h) = Some cl /\
     current p cl = true /\ path_get (NativeCxxValue.path p) (contents cl) = Some v.
 
-Local Lemma readable : forall h l v, numbered h -> A.history (State [] 0) (autos h) ->
+Local Lemma readable : forall h l v, numbered h -> L.live (autos h) ->
   spot_fetch h l = Some v -> reads h l v.
 Proof.
   intros h l v Names Past At. split; [exact At|]. split.
   - induction l as [p|p|p|l IH]; [| |exact I|exact (IH At)].
-    + exact (NativeCxxLogic.fetch_root _ _ _ _ At (proj1 (proj2 (A.caller_clock _ _ Past)))).
+    + exact (NativeCxxLogic.fetch_root _ _ _ _ At (L.stacked_below _ _ Past)).
     + exact (NativeCxxLogic.fetch_root _ _ _ _ At (proj2 Names)).
   - rewrite S.fetch_is in At. unfold fetch in At.
     destruct (lookup _ _) as [c|] eqn:Here; [|discriminate].
@@ -149,7 +149,7 @@ Definition writes b h l v g :=
   forall m, S.kind m <> area \/ P.misses_place b p (place_of m) = true ->
     spot_fetch g m = spot_fetch h m.
 
-Local Lemma writable : forall b h l v g, numbered h -> A.history (State [] 0) (autos h) ->
+Local Lemma writable : forall b h l v g, numbered h -> L.live (autos h) ->
   spot_assign b h l v = Some g -> writes b h l v g.
 Proof.
   intros b h l v g Names Past Step.
@@ -173,10 +173,9 @@ Definition automatic_end h a :=
     forall future, A.history (autos g) future -> lookup a (memory future) = None.
 
 Local Lemma left_scope : forall h a g,
-  A.history (State [] 0) (autos h) -> popped a h = Some g -> automatic_end h a.
+  L.live (autos h) -> popped a h = Some g -> automatic_end h a.
 Proof.
-  intros * Past Pop. pose proof (release_at _ _ _ Pop) as End.
-  pose proof (proj1 (A.caller_clock _ _ Past)) as Live.
+  intros * Live Pop. pose proof (release_at _ _ _ Pop) as End.
   exists g. split; [exact Pop|]. split; [exact (proj1 (proj2 (L.end_local _ _ _ Live End)))|].
   intros future Later. exact (A.no_reused_root _ _ _ _ Live End Later).
 Qed.
@@ -202,7 +201,7 @@ Theorem member_permissions : forall E enter x, numbered_at x -> history (NativeU
   (forall op, bstep E enter x <> Some (Fault op, BStopped Undefined)) -> permitted x.
 Proof.
   intros E enter [c K h|ex K h|o] Names Past Safe; [| |exact I].
-  all: destruct Past as [Past _].
+  all: destruct Past as [Old _]; pose proof (proj1 (A.caller_clock _ _ Old)) as Past.
   - destruct c; try exact I; cbn [bstep perform] in Safe.
     + destruct (spot_fetch h l) as [v|] eqn:Read;
         [destruct (NativeCxxLogic.proper v) eqn:Ok|]; try exact (False_rect _ (Safe Access eq_refl)).
@@ -211,7 +210,7 @@ Proof.
       exists v. exact (readable _ _ _ Names Past Read).
     + destruct (spot_assign structural h l v) as [g|] eqn:Write; [|exact (False_rect _ (Safe Access eq_refl))].
       exists g. exact (conj Write (writable _ _ _ _ _ Names Past Write)).
-    + split; [apply NativeCxxHeapLogic.below_lookup; exact (proj1 (proj2 (A.caller_clock _ _ Past)))|].
+    + split; [apply NativeCxxHeapLogic.below_lookup; exact (L.stacked_below _ _ Past)|].
       exact (S.settled_newest _ _).
     + destruct K as [|[a| | | |] K]; try exact I.
       destruct (popped a h) as [g|] eqn:Pop; [exact (left_scope _ _ _ Past Pop)|].

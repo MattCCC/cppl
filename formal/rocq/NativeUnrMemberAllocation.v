@@ -61,35 +61,6 @@ Proof.
     unfold deliver in Step. destruct (receive _ _ _) as [[t p]|]; injection Step as _ <-; [exact I|exact Env].
 Qed.
 
-Local Lemma from_launch : forall i init n r p E w ctx st,
-  O.launched_by i init n r p (AtText E w ctx st) -> E = fst p.
-Proof.
-  intros * (pre & x & y & s & es & _ & _ & _ & _ & _ & Run).
-  assert (Kept : forall x fs y, walk segment event segment_step x fs y ->
-      supplied (fst p) x -> supplied (fst p) y).
-  { intros * W. induction W; [auto|]. intro. apply IHW. eapply allocator_step; eassumption. }
-  exact (Kept _ _ _ Run eq_refl).
-Qed.
-
-Local Lemma issued : forall f s es rho b E w ctx c sigma x a rs u n,
-  let y := node rho b E w ctx c sigma x a rs u n in
-  start sorted_table source_octets f s -> NativeUnrTarget.path sorted_table s es y ->
-  n = 0 /\ valid y /\ numbered_in x /\
-  exists i init pi, s = Calling point i init pi /\ E = allocator (environment i).
-Proof.
-  intros f s es rho b E w ctx c sigma x a rs u n y St Path.
-  pose proof (proj1 (same_table_paths f s St es _) Path) as Run.
-  assert (Live : valid y) by (apply live_table; now exists f,s,es).
-  destruct (NativeUnrTableSorted.table_prefix _ _ _ _ St Run)
-    as (i & init & pi & rest & d & Begin & _ & _ & _ & _ & Match & W & View & _).
-  destruct (active_store _ _ _ _ _ Match W) as [[_ Names] Origin].
-  destruct n; [|exact (False_rect _ (proj1 View))].
-  split; [reflexivity|]. split; [exact Live|]. split; [exact Names|].
-  exists i,init,pi. split; [exact Begin|].
-  rewrite (from_launch i init (List.length rest) (fst rho) a E w ctx _ Origin).
-  exact (proj1 (observed_client _ _ _ _ View)).
-Qed.
-
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation moved rho := (fst (rho : store),(None,None)).
 Local Definition continued rho b E w ctx c sigma x a rs u e :=
@@ -251,20 +222,168 @@ Proof.
     destruct (suspended_locals w); injection Reply as <- _; exact (proj2 Hist).
 Qed.
 Local Lemma service : forall x es y, walk segment event segment_step x es y ->
-  forall base, kept base x -> kept base y.
+  forall base, kept base x -> kept base y /\ forall F, supplied F x -> supplied F y.
 Proof.
   intros * W. induction W as [x|[s p|E w ctx st|s p] e y es z One Tail IH];
-    intros base Hist; [assumption|contradiction| |discriminate].
+    intros base Hist; [now split|contradiction| |discriminate].
   cbn [segment_step] in One.
   destruct (table_step E ctx st) as [[j a]|] eqn:Step; [|discriminate].
-  injection One as <- <-. apply IH. pose proof (member_step _ _ _ _ _ _ Step Hist) as Next.
-  unfold deliver. destruct (receive E w a) as [[t p]|] eqn:Done; [|exact Next].
-  exact (release_to _ _ _ _ _ _ Done Next).
+  injection One as <- <-. pose proof (member_step _ _ _ _ _ _ Step Hist) as Next.
+  unfold deliver in IH. destruct (receive E w a) as [[t p]|] eqn:Done; [|exact (IH base Next)].
+  destruct (IH base (release_to _ _ _ _ _ _ Done Next)) as [Live Clock].
+  exact (conj Live (fun F _ => Clock F I)).
+Qed.
+
+From CppL Require NativeUnrTableChecking NativeUnrBufferGeneration NativeUnrTableValuesDispatch.
+Local Abbreviation view := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy).
+
+(* Every routed table operation comes from a Check or CheckGap. The
+   table borrows the live client cells, replacing at most the local
+   expression's contents while keeping its generation and clock. *)
+Local Lemma located_live : forall R s id args t, locals R s id args = Some t ->
+  S.L.live s -> S.L.live t /\ next t = next s.
+Proof.
+  intros * Step Alive. unfold locals in Step. source_cases Step.
+  all: injection Step as <-; split; try reflexivity; try exact Alive.
+  unfold S.L.live. cbn [next memory]. unfold NativeUnrTableValuesDispatch.expression_locals.
+  destruct (lookup _ _); [apply S.L.stacked_update|]; exact Alive.
+Qed.
+
+Local Definition borrowed s p :=
+  match snd (snd (p : B.point)) with
+  | H.PRunning _ _ own h => S.L.live (view own h) /\
+      S.L.live (local_store s) /\ next (local_store s) = next (view own h)
+  | _ => False end.
+Local Lemma live_site : forall i R v d p s,
+  P.observes i v d -> calling v = Some p -> locate R p = Some s -> borrowed s p.
+Proof.
+  intros * Seen Call At. destruct (called _ _ Call) as (b & t & a & rs & u & -> & Table).
+  change (B.observes i a d /\ a = p /\ rs = []) in Seen. destruct Seen as [Base [-> _]].
+  pose proof (NativeUnrTableChecking.calls_on_checks i p d Base Table) as Check.
+  destruct p as [E [tau [cmd K own h| | |]]]; try discriminate At.
+  destruct cmd; try discriminate At.
+  destruct d as [sigma x]. destruct Base as (_ & Ow & _ & [_ Show] & G & Run & _).
+  cbn [snd] in Show. inversion Show; subst.
+  pose proof (NativeUnrBufferGeneration.checking_progress _ _ _ _ _ Check Ow Run eq_refl)
+    as ([_ [Live _]] & _).
+  unfold locate in At. cbn [snd] in At.
+  destruct (target _ _ _) as [loc|]; [|discriminate].
+  destruct (locals _ _ _ _) as [src|] eqn:Here; [|discriminate].
+  destruct (NativeUnrTableStorage.addresses R loc); try discriminate. injection At as <-.
+  split; [exact Live|exact (located_live _ _ _ _ _ Here Live)].
+Qed.
+
+Local Lemma dispatched : forall p s w init, borrowed s p -> dispatch_site s p = Some (w,init) ->
+  exists h, S.L.live (autos h) /\ lasts h init.
+Proof.
+  intros [E [tau [cmd K own h| | |]]] s w init Good Step; try contradiction Good.
+  destruct Good as [Live [Local Time]].
+  assert (Indexed : S.L.live (State (memory (local_store s)) (next (view own h)))).
+  { rewrite <- Time. exact Local. }
+  unfold dispatch_site in Step. cbn [snd] in Step.
+  source_cases Step.
+  all: try unfold iterator_site in Step; try unfold insert_site in Step;
+    try unfold query_site in Step; try unfold term_site in Step;
+    cbn [snd] in Step; source_cases Step.
+  all: injection Step as _ <-;
+    lazymatch goal with |- exists _, _ /\ lasts _ (TRunning _ _ ?g) => exists g end;
+    split; [|exact (conj (S.A.Idle _) (fun _ Old => Old))].
+  all: first [exact Live|exact Local|exact Indexed].
+Qed.
+
+Local Lemma started_site : forall s p e z, borrowed s p ->
+  segment_step (AtSite s p) = Some (e,z) -> exists h, S.L.live (autos h) /\ kept h z.
+Proof.
+  intros * Site Step. cbn [segment_step] in Step. unfold launch_site in Step.
+  destruct (dispatch_site s p) as [[m init]|] eqn:Dispatch; [|discriminate].
+  destruct (dispatched _ _ _ _ Site Dispatch) as (base & Live & Old).
+  destruct (tstep _ _ _) as [[a g]|] eqn:Run; [|discriminate].
+  source_cases Step. injection Step as _ <-.
+  exists base. exact (conj Live (lasts_step _ _ _ _ _ _ Run Old)).
+Qed.
+
+Definition permitted x :=
+  match x with
+  | TRunning cmd K h =>
+      match cmd with
+      | TLoad l _ => exists v, S.reads h l v /\ NativeCxxLogic.proper v = true
+      | TPeek l _ => exists v, S.reads h l v
+      | TWrite b l v _ => exists g, spot_assign b h l v = Some g /\ S.writes b h l v g
+      | TBegin v _ =>
+          lookup (next (autos h)) (memory (autos h)) = None /\
+          NativeUnrSpecialGoals.settled_at (pushed v h) (S.S.newest h) v
+      | TLeave _ => match K with TAutomatic a :: _ => S.automatic_end h a | _ => True end
+      | _ => True end
+  | TUnwound _ (TAutomatic a :: _) h => S.automatic_end h a
+  | _ => True end.
+
+Local Lemma permissions : forall E x base, numbered_in x ->
+  S.L.live (autos base) -> lasts base x ->
+  (forall op, tstep E kernel_special x <> Some (Fault op,TStopped Undefined)) -> permitted x.
+Proof.
+  intros E [cmd K h|ex K h|o] base Names Initial Past Safe; [| |exact I].
+  all: pose proof (proj1 (proj2 (S.A.history_progress _ _ (proj1 Past) Initial))) as Live.
+  - destruct cmd; try exact I; cbn [tstep tperform] in Safe.
+    + destruct (spot_fetch h l) as [v|] eqn:Read;
+        [destruct (NativeCxxLogic.proper v) eqn:Ok|]; try exact (False_rect _ (Safe Access eq_refl)).
+      exists v. exact (conj (S.readable _ _ _ Names Live Read) Ok).
+    + destruct (spot_fetch h l) as [v|] eqn:Read; [|exact (False_rect _ (Safe Access eq_refl))].
+      exists v. exact (S.readable _ _ _ Names Live Read).
+    + destruct (spot_assign structural h l v) as [g|] eqn:Write; [|exact (False_rect _ (Safe Access eq_refl))].
+      exists g. exact (conj Write (S.writable _ _ _ _ _ Names Live Write)).
+    + split; [apply NativeCxxHeapLogic.below_lookup; exact (S.L.stacked_below _ _ Live)|].
+      exact (S.S.settled_newest _ _).
+    + destruct K as [|[a| | | | |] K]; try exact I.
+      destruct (popped a h) as [g|] eqn:Pop; [exact (S.left_scope _ _ _ Live Pop)|].
+      exact (False_rect _ (Safe Destroy eq_refl)).
+  - destruct K as [|[a| | | | |] K]; try exact I.
+    cbn [tstep tunwind] in Safe.
+    destruct (popped a h) as [g|] eqn:Pop; [exact (S.left_scope _ _ _ Live Pop)|].
+    exact (False_rect _ (Safe Destroy eq_refl)).
+Qed.
+
+Local Lemma from_launch : forall i init pi n R p E w ctx st,
+  aligned i init pi -> O.launched_by i init n R p (AtText E w ctx st) ->
+  E = fst p /\ exists h, S.L.live (autos h) /\ lives_at h st.
+Proof.
+  intros * [_ Seen] (pre & x & y & s & es & _ & Prefix & <- & Call & Site & Run).
+  destruct (Seen _ _ Prefix) as (gs & d & [View _] & _).
+  pose proof (live_site _ _ _ _ _ _ View Call Site) as Borrow.
+  inversion Run as [|? e z fs ? One More]; subst.
+  destruct (started_site _ _ _ _ Borrow One) as (base & Live & Old).
+  destruct (service _ _ _ More _ Old) as [After Clock].
+  split; [exact (Clock _ (allocator_step _ _ _ _ One eq_refl))|].
+  exists base. exact (conj Live After).
+Qed.
+
+Theorem issued : forall f s es rho b E w ctx c sigma x a rs u n,
+  let y := node rho b E w ctx c sigma x a rs u n in
+  start sorted_table source_octets f s -> NativeUnrTarget.path sorted_table s es y ->
+  n = 0 /\ valid y /\ numbered_in x /\ permitted x /\
+  (forall op, tstep E kernel_special x <> Some (Fault op,TStopped Undefined)) /\
+  exists i init pi, s = Calling point i init pi /\ E = allocator (environment i).
+Proof.
+  intros f s es rho b E w ctx c sigma x a rs u n y St Path.
+  pose proof (proj1 (same_table_paths f s St es _) Path) as Run.
+  assert (Live : valid y) by (apply live_table; now exists f,s,es).
+  destruct (NativeUnrTableSorted.table_prefix _ _ _ _ St Run)
+    as (i & init & pi & rest & d & Begin & _ & _ & _ & _ & Match & W & View & _).
+  destruct (active_store _ _ _ _ _ Match W) as [[_ Names] Origin].
+  destruct n; [|exact (False_rect _ (proj1 View))].
+  split; [reflexivity|]. split; [exact Live|]. split; [exact Names|].
+  destruct (from_launch i init pi (List.length rest) (fst rho) a E w ctx _ Match Origin)
+    as [Clock (base & Given & Old)].
+  destruct (NativeUnrComparatorArguments.client_segment _ _ _ _ _ _ _ _ _ _ _ _ (proj1 View)) as (t & r & events & More).
+  pose proof (NativeUnrComparatorArguments.passes _ _ _ _ _ _ _ _ _ More) as Safe.
+  split; [exact (permissions _ _ _ Names Given Old Safe)|]. split; [exact Safe|].
+  exists i,init,pi. split; [exact Begin|].
+  rewrite Clock. exact (proj1 (observed_client _ _ _ _ View)).
 Qed.
 
 Local Abbreviation resumed K k g reply :=
   (match reply with Some ex => TUnwound ex K g | None => TRunning k K g end).
 Definition supplied_at s es rho b E w ctx c sigma h cmd K a rs u i :=
+  permitted (TRunning cmd K h) /\
   let step e x :=
     tstep E kernel_special (TRunning cmd K h) = Some (e,x) /\
     NativeUnrTarget.path sorted_table s (es ++ [e])
@@ -301,8 +420,9 @@ Theorem allocation : forall f s es rho b E w ctx c sigma h cmd K a rs u n,
 Proof.
   intros f s es rho b E w ctx c sigma h cmd K a rs u n y St Path.
   destruct (issued _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ St Path)
-    as (Eq & Live & Names & i & init & pi & Begin & Env).
+    as (Eq & Live & Names & Perm & Safe & i & init & pi & Begin & Env).
   subst n. split; [exact Names|]. exists i,init,pi. split; [exact Begin|]. split; [exact Env|].
+  split; [exact Perm|].
   assert (Go : forall e z, tstep E kernel_special (TRunning cmd K h) = Some (e,z) ->
     receive E w (InTable c sigma z) = None ->
     NativeUnrTarget.path sorted_table s (es ++ [e]) (continued rho b E w ctx c sigma z a rs u e)).
@@ -321,11 +441,8 @@ Proof.
         Some (NativeUnrTarget.Action Release,TRunning k K g)).
       { cbn [tstep tperform]. now rewrite Drop. }
       split; [exact (conj Step (Go _ _ Step eq_refl))|].
-      intros fs z W. exact (service _ _ _ W g (conj (S.A.Idle _) (fun _ Expired => Expired))).
-    + destruct (NativeUnrComparatorArguments.returns_to_client _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ St Path)
-        as (_ & _ & t & r & trace & End).
-      exfalso. eapply (NativeUnrComparatorArguments.impossible _ _ _ _ _ _ _ _ Release _ _ _); [|exact End].
-      cbn [tstep tperform]. now rewrite Drop.
+      intros fs z W. exact (proj1 (service _ _ _ W g (conj (S.A.Idle _) (fun _ Expired => Expired)))).
+    + exfalso. apply (Safe Release). cbn [tstep tperform]. now rewrite Drop.
 Qed.
 
 From CppL Require Import NativeObligations KernelEntry NativeKernelSourceDispatch.

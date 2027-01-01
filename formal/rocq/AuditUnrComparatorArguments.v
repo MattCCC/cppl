@@ -1,6 +1,7 @@
 From CppL Require NativeUnrComparatorArguments NativeUnrMemberDispatch
   NativeUnrMemberAllocation.
-Print Assumptions NativeUnrComparatorArguments.impossible
+Print Assumptions NativeUnrComparatorArguments.passes
+  NativeUnrComparatorArguments.impossible
   NativeUnrComparatorArguments.value_read
   NativeUnrComparatorArguments.failed_read
   NativeUnrComparatorArguments.next_read
@@ -18,6 +19,7 @@ Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrComparatorArguments.one
   NativeUnrComparatorArguments.through
   NativeUnrComparatorArguments.all_members
+  NativeUnrComparatorArguments.client_segment
   NativeUnrComparatorArguments.returns_to_client
   NativeUnrComparatorArguments.both_orders
   NativeUnrMemberDispatch.split_args
@@ -38,8 +40,6 @@ Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrMemberDispatch.every_order
   NativeUnrMemberAllocation.active_store
   NativeUnrMemberAllocation.allocator_step
-  NativeUnrMemberAllocation.from_launch
-  NativeUnrMemberAllocation.issued
   NativeUnrMemberAllocation.advance
   NativeUnrMemberAllocation.added
   NativeUnrMemberAllocation.existed
@@ -51,6 +51,13 @@ Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrMemberAllocation.member_step
   NativeUnrMemberAllocation.release_to
   NativeUnrMemberAllocation.service
+  NativeUnrMemberAllocation.located_live
+  NativeUnrMemberAllocation.live_site
+  NativeUnrMemberAllocation.dispatched
+  NativeUnrMemberAllocation.started_site
+  NativeUnrMemberAllocation.permissions
+  NativeUnrMemberAllocation.from_launch
+  NativeUnrMemberAllocation.issued
   NativeUnrMemberAllocation.allocation
   NativeUnrMemberAllocation.parameter_low
   NativeUnrMemberAllocation.client_low
