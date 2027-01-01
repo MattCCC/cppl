@@ -11,7 +11,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
   NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
   NativeUnrIntegratedPublication.
-From CppL Require NativeUnrContextAssignment NativeUnrIntegratedLimits NativeUnrRevisionHistory.
+From CppL Require NativeUnrAcceptanceAssignment NativeUnrContextAssignment NativeUnrIntegratedLimits NativeUnrRevisionHistory.
 From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
 From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrReturnCopies NativeUnrPublishedHeap
@@ -115,6 +115,7 @@ Definition return_at_exit prior i b es o t w :=
     t = NativeUnrBufferMachine.client h /\ NativeUnrTableNames.numbered h /\
     (forall a cell, In (a,cell) (memory t) -> own a = false) /\
     NativeUnrInputBoxes.inputs i h /\ P.transfers prior i t result h /\
+    NativeUnrAcceptanceAssignment.on_exit i t result h /\
     after_call (store_at i) (arguments i) o t prior /\
     (forall x, i = Define x -> o = Returned t NativeUnrPublicationHistory.success ->
        stored_publications (NativeUnrImportedHistory.imported x prior) None t /\
@@ -191,9 +192,11 @@ Proof.
   rewrite Get in Value. injection Value as <-.
   exists result,fs,F,tau,own,h. split; [reflexivity|]. split; [exact Events|].
   split; [exact Prefix|]. split; [exact Store|]. split; [exact Names|].
-  split; [exact Client|]. split; [exact Inputs|]. split.
-  { exact (P.transfer_exit prior _ _ (answered i pi) _ _ t result fs F tau own h
-      S eq_refl Path Exit Events Prefix Names Store Low). }
+  split; [exact Client|]. split; [exact Inputs|].
+  pose proof (P.transfer_exit prior _ _ (answered i pi) _ _ t result fs F tau own h
+    S eq_refl Path Exit Events Prefix Names Store Low) as Transfer.
+  split; [exact Transfer|].
+  split; [exact (NativeUnrAcceptanceAssignment.assign_published prior _ _ _ _ _ Rep Ok Transfer)|].
   split.
   { eapply (exit_history prior (answered i pi));
       [rewrite symbol_answered; exact S|reflexivity|exact Path|exact Exit|destruct result; reflexivity]. }

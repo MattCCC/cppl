@@ -1,0 +1,2 @@
+From CppL Require NativeUnrAcceptanceAssignment.
+Print Assumptions NativeUnrAcceptanceAssignment.assign_published.
