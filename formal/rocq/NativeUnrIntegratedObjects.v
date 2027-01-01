@@ -1,0 +1,125 @@
+(* Supply the ghosts of an integrated start from the physical arguments.
+   The Context can be the one left by any earlier concrete call. *)
+From Stdlib Require Import List ZArith Bool Arith.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform NativeCxxMachine
+  NativeCxxLogic NativeCxxRepresentation NativeKernelEncoding NativeKernelRepresentation
+  NativeKernelArgumentOwners NativeKernelArgumentImage NativeKernelCallerLifetime NativeKernelObjectMatch NativeKernelImageStorage
+  NativeKernelPublicStack NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations
+  NativeKernelOpenObjects NativeKernelOpenRefusal NativeKernelOpenDefinitionRefusal NativeKernelOpenCaller
+  NativeKernelAdmittedContexts NativeUnrTarget NativeUnrHistory NativeUnrScope NativeUnrHost
+  NativeUnrCompose NativeUnrContexts NativeUnrClosed NativeUnrEveryPlatform NativeUnrAnswering
+  NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
+  NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution.
+Import ListNotations.
+Local Open Scope nat_scope.
+Local Open Scope list_scope.
+Local Abbreviation real := (made_plainly point stepP exitP initial fit).
+Local Abbreviation launch i sigma pi := (Calling point i sigma pi).
+
+Local Lemma physical_history : forall v, real v -> made captured v.
+Proof.
+  intros v Past. apply source_history.
+  destruct Past as [|x sigma es y o t v Prev O Fit Run End Store Get
+                     |x sigma es y o t v Prev O Fit Run End Store Get]; [constructor| |].
+  - destruct (buffer_starts (Define x) sigma O Fit Prev)
+      as (pi & _ & i & r & l & _ & _ & _ & _ & Before & Label & Eq).
+    injection Eq as <- <- <-. econstructor 2; eassumption.
+  - destruct (buffer_starts (DefineGap x) sigma O Fit Prev)
+      as (pi & _ & i & r & l & _ & _ & _ & _ & Before & Label & Eq).
+    injection Eq as <- <- <-. econstructor 3; eassumption.
+Qed.
+
+(* The logical Context recovered from the classified entry really is
+   the value at the original argument, including a moved receiver. *)
+Local Lemma first_argument : forall i r args, owed i -> arguments i = r :: args ->
+  argument_value (memory (store_at i)) r = Some (context_given i).
+Proof.
+  intros [c im|x|c im|x] r args O Eq; injection Eq as <- <-.
+  - destruct O as [Image _]. unfold check_caller, check_slots in Image.
+    rewrite !andb_true_iff in Image. apply exact_argument. tauto.
+  - destruct O as (_ & _ & owners & im & _ & Context & _). exact (borrow_fetch _ _ _ _ Context).
+  - destruct O as [Image _]. unfold open_caller, open_slots in Image.
+    rewrite !andb_true_iff in Image. apply exact_argument. tauto.
+  - destruct O as (_ & _ & _ & owners & im & _ & Context & _). exact (borrow_fetch _ _ _ _ Context).
+Qed.
+
+Definition covers prior f E s r args v :=
+  exists i, arguments i = r :: args /\ store_at i = s /\ environment i = E /\ context_given i = v /\
+    forall sigma, exists pi, let G := integrated prior in let b := launch i sigma pi in
+      let j := answered i pi in
+      start G source_octets f b /\ observe_arguments G b = Some j /\
+      refuses (environment j) = refuses (allocator E) /\ turn (environment j) = turn E /\
+      represented j /\ completes G j b /\
+      forall es u, NativeUnrTarget.path G b es u ->
+        finished prior f i sigma pi es u /\
+        forall o, observe_exit G u = Some o ->
+          exists t w, NativeUnrHistory.final_store o = Some t /\ retained j t = Some w /\ real w.
+
+Local Lemma enter : forall prior f E s r args v i,
+  fit E -> real v -> argument_value (memory s) r = Some v ->
+  start source_host source_octets f (before_call i (fun _ => 0)) ->
+  arguments i = r :: args -> store_at i = s -> environment i = E ->
+  covers prior f E s r args v.
+Proof.
+  intros prior f E s r args v i Fit Past Read Start Args Store Platform.
+  destruct (beginnings _ _ Start) as (a & sigma & Eq & -> & O & _).
+  injection Eq as _ <- <-. subst s E.
+  rewrite (first_argument _ _ _ O Args) in Read. injection Read as <-.
+  exists i. split; [exact Args|]. split; [reflexivity|]. split; [reflexivity|].
+  split; [reflexivity|]. intros picks.
+  destruct (starts prior i picks O Fit Past) as [label Begin].
+  destruct (allocator_label prior _ _ _ _ Begin) as (S & _ & Same & Turn & _).
+  set (pi := fixed_by (allocator (environment i)) label).
+  exists pi. cbv zeta.
+  destruct (execute prior) as [M Done].
+  assert (Pub : symbol i = entry_point \/ symbol i = define_point)
+    by (destruct i; first [now left|now right]).
+  destruct (proj2 (proj1 M _ Pub) _ S) as (j & A & _ & Rep & C).
+  change (Some (answered i pi) = Some j) in A. injection A as <-.
+  split; [exact S|]. split; [reflexivity|]. split; [exact Same|]. split; [exact Turn|].
+  split; [exact Rep|]. split; [exact C|]. intros es u Path.
+  split; [exact (Done _ _ _ _ _ _ S Path)|]. intros o Exit.
+  destruct (continue_after prior _ _ (answered i pi) _ _ _ S eq_refl Path Exit)
+    as (_ & t & w & At & Value & Made & _). exists t,w. exact (conj At (conj Value Made)).
+Qed.
+
+(* No image, logical context, gap classification or answer label is
+   required from the caller, even after an exceptional exit. *)
+Theorem every_object : forall prior, m7 (integrated prior) /\
+  (forall c, fit (open_machine c) -> live (open_before c) ->
+    open_slots c (memory (open_before c)) = true ->
+    native (open_machine c) (open_low_byte_first c) kernel_underlying
+      (owners_of (memory (open_before c)) (open_arguments c)) ->
+    real (enc_context (open_definitions c) (open_revision c)) ->
+    covers prior entry_point (open_machine c) (open_before c) (open_context_argument c)
+      [open_goal_argument c; open_evidence_argument c; open_limits_argument c]
+      (enc_context (open_definitions c) (open_revision c))) /\
+  (forall x owners, fit (open_host x) -> below (next (open_store x)) (memory (open_store x)) ->
+    native (open_host x) (open_host_low_byte_first x) kernel_underlying owners ->
+    exposes (memory (open_store x)) owners (RLoc (open_context_place x)) (open_context_before x) ->
+    exposes (memory (open_store x)) owners (open_definition_argument x) (enc_any_definition (open_given x)) ->
+    (forall p, open_definition_argument x = RMove p -> root p = open_context_cell x ->
+      forall rest, NativeCxxValue.path p <> open_context_path x ++ rest) ->
+    real (open_context_before x) ->
+    covers prior define_point (open_host x) (open_store x) (RLoc (open_context_place x))
+      [open_definition_argument x] (open_context_before x)).
+Proof.
+  intro prior. split; [exact (proj1 (execute prior))|]. split.
+  - intros c Fit Live Slots Layout Past.
+    destruct (proj2 (open_caller_complete c) (conj Live (conj Slots Layout))) as [im Image].
+    pose proof (physical_history _ Past) as Made.
+    pose proof (NativeUnrClosed.made_history _ Made _ _ eq_refl) as Chain.
+    apply (from_ancestry source_host entered_from_callers simulated), built_admitted,
+      admitted_context_exists in Chain as [C Of].
+    destruct c as [E low dep s ds rev C0 P e lim a b d g].
+    destruct (proj1 every_object_enters (OpenCall E low dep s ds rev C P e lim a b d g)
+      im (fun _ => 0) Image Of Made) as (i & Start & Args & Store & Platform).
+    refine (enter prior _ _ _ _ _ _ i Fit Past _ Start Args Store Platform).
+    apply exact_argument. unfold open_slots in Slots. rewrite !andb_true_iff in Slots. tauto.
+  - intros x owners Fit Low Layout Context Given Out Past.
+    apply image_exact in Layout as [im Image].
+    destruct (proj2 every_object_enters x owners im (fun _ => 0) Low Out
+      (conj Image (conj Context Given)) (physical_history _ Past)) as (i & Start & Args & Store & Platform).
+    refine (enter prior _ _ _ _ _ _ i Fit Past _ Start Args Store Platform).
+    exact (borrow_fetch _ _ _ _ Context).
+Qed.

@@ -1,0 +1,2 @@
+From CppL Require NativeUnrIntegratedObjects.
+Print Assumptions NativeUnrIntegratedObjects.every_object.
