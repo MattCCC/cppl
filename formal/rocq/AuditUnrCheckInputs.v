@@ -110,5 +110,15 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckCache.classify_cache
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
+  NativeUnrCheckInputs.local_payload
+  NativeUnrCheckInputs.read_payload
+  NativeUnrCheckInputs.restored_payload
+  NativeUnrCheckInputs.checker_report
+  NativeUnrCheckInputs.source_bound
+  NativeUnrCheckInputs.local_report
+  NativeUnrCheckInputs.monitored_step
+  NativeUnrCheckInputs.answered_call
+  NativeUnrCheckInputs.no_caller_copy
+  NativeUnrCheckInputs.copy_after_caller
   NativeUnrCheckInputs.request_inputs
   NativeUnrCheckInputs.request_settled.
