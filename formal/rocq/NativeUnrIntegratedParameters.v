@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrIntegrated NativeUnrIntegratedOrder.
 From CppL Require NativeUnrParameterOrder NativeUnrDeferredOrders NativeUnrOrderSurvey
   NativeUnrSource NativeUnrLibrary NativeUnrMarks NativeUnrParameterCases NativeKernelImmediateExpression
-  NativeUnrEveryPlatform NativeUnrArgumentPositions NativeUnrBufferSource.
+  NativeUnrEveryPlatform NativeUnrArgumentPositions NativeUnrBufferSource NativeKernelRecursiveExits NativeCxxUnits.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -107,7 +107,7 @@ Local Lemma no_trial : forall sc ls i es f,
   let args := D.source_args ls es in
   checked (i,es) = true -> table_lookup i kernel_functions = Some f ->
   2 <= List.length args -> modes_for (param_kinds kernel_tables) i args = None ->
-  forallb (fun p => is_reference (par_type p)) (fn_params f) = false ->
+  (forallb (fun p => is_reference (par_type p)) (fn_params f) = false \/ forallb keeps args = true) ->
   parameter_tokens args [] = true /\
   (L.interfere (roles sc ls es) = true -> existsb L.spends (roles sc ls es) = false).
 Proof.
@@ -118,7 +118,9 @@ Proof.
   assert (Q : parameter_tokens args [] &&
       (forallb keeps args || Nat.leb (NativeUnrOrderSurvey.concerned_of args) 1) = true).
   { destruct args as [|a [|b rest]]; cbn [List.length] in Many; try lia.
-    cbv iota in P. rewrite Modes, Look, Value in P. exact P. }
+    cbv iota in P. rewrite Modes, Look in P. destruct Value as [Value|Kept].
+    - rewrite Value in P. exact P.
+    - rewrite Kept, orb_true_l, andb_true_r. exact (proj1 (proj1 (andb_true_iff _ _) P)). }
   clear - Q. apply andb_true_iff in Q as [Tokens Either]. split; [exact Tokens|].
   revert Either. generalize args. intros xs U. apply orb_true_iff in U as [Kept|Small].
   - intros _. clear - Kept. induction xs as [|x xs IH]; [reflexivity|].
@@ -154,34 +156,28 @@ Proof.
   unfold k. destruct method; [exact (proj2 Replay c this)|exact (proj1 Replay)].
 Qed.
 
-Local Lemma deferred : forall method sc ls i es,
-  In (i,es) (D.sites method) ->
-  let args := D.source_args ls es in
-  2 <= List.length args ->
-  modes_for (param_kinds kernel_tables) i args = None ->
-  exists f, table_lookup i kernel_functions = Some f /\ method = D.member f /\
-    ((forall p, In p (fn_params f) -> is_reference (par_type p) = true) \/
-     (kernel_function i = Some f /\
-      (L.interfere (roles sc ls es) = true -> existsb L.spends (roles sc ls es) = false) /\
-      agreement method sc ls i es None (O.plan f args))).
+(* A fallback call uses the original operands. It suffices to prove
+   that settling each argument at its turn gives the same call. *)
+Local Lemma unplanned : forall (method : bool) sc ls i es ms,
+  checked (i,es) = true ->
+  parameter_tokens (D.source_args ls es) [] = true ->
+  (L.interfere (roles sc ls es) = true -> existsb L.spends (roles sc ls es) = false) ->
+  (forall E env d, linked_at E d env ls -> forall c this code s,
+    let us := actual E sc env es in
+    let C := kernel (choosing_as E) in
+    let k := if method then call_member C c i this else C i in
+    in_any_order code (prepared (value_unit (choosing_as E) kernel_layout) ms us) k d s =
+    in_any_order code us k d s) ->
+  agreement method sc ls i es None ms.
 Proof.
-  intros method sc ls i es Site args Many Modes.
-  destruct (D.dispatch_shape _ _ _ _ Site Many Modes) as (f & Look & Form & Case).
-  exists f. split; [exact Look|]. split; [exact Form|].
-  destruct Case as [Found|[_ Refs]]; [|now left].
-  destruct (forallb (fun p => is_reference (par_type p)) (fn_params f)) eqn:Value.
-  { left. exact (proj1 (forallb_forall _ _) Value). }
-  pose proof (all_checked method _ _ (or_introl Site)) as Good.
-  destruct (no_trial sc ls i es f Good Look Many Modes Value) as [Tokens Free].
-  right. split; [exact Found|]. split; [exact Free|].
+  intros method sc ls i es ms Good Tokens Free Early. set (args := D.source_args ls es).
   cbv beta delta [agreement]. intros vs E env d Link c this s code Pick.
   cbv beta delta [result_at]. intros units C k us ws o. unfold units in o. fold vs in o.
   destruct (matching sc ls i es E env d Good Link) as [Match Few].
   assert (Clash : interfere us = L.interfere vs) by exact (same_interfere _ _ _ _ _ _ _ _ _ _ Match).
   assert (Kept : args = filter (fun e => negb (drops_self env e)) es) by exact (names _ _ _ _ Link es).
   assert (Eager : o = in_any_order code us k d (begun us s)).
-  { unfold o, ws, begun. rewrite Clash. unfold us. rewrite I.retained_roles, <- Kept. unfold k. rewrite Form.
-    exact (O.same_call f args (choosing_as E) sc env i Found Many Modes code c this d _). }
+  { unfold o, ws, begun. rewrite Clash. exact (Early E env d Link c this code _). }
   assert (Replay : argument_units (choosing_as E) kernel_layout None us k d s = o).
   { rewrite Eager. unfold argument_units, operands, begun.
     destruct (chosen_arranged rv code us) as (order & run & Plan & Run).
@@ -209,6 +205,31 @@ Proof.
   - apply (realizes_call_member E kernel_enter kernel_names kernel_global kernel_layout
       kernel_tables kernel_marks d C (kernel_entered E d d)).
   - apply (kernel_entered E d d).
+Qed.
+
+Local Lemma deferred : forall method sc ls i es,
+  In (i,es) (D.sites method) ->
+  let args := D.source_args ls es in
+  2 <= List.length args ->
+  modes_for (param_kinds kernel_tables) i args = None ->
+  exists f, table_lookup i kernel_functions = Some f /\ method = D.member f /\
+    ((forall p, In p (fn_params f) -> is_reference (par_type p) = true) \/
+     (kernel_function i = Some f /\
+      (L.interfere (roles sc ls es) = true -> existsb L.spends (roles sc ls es) = false) /\
+      agreement method sc ls i es None (O.plan f args))).
+Proof.
+  intros method sc ls i es Site args Many Modes.
+  destruct (D.dispatch_shape _ _ _ _ Site Many Modes) as (f & Look & Form & Case).
+  exists f. split; [exact Look|]. split; [exact Form|].
+  destruct Case as [Found|[_ Refs]]; [|now left].
+  destruct (forallb (fun p => is_reference (par_type p)) (fn_params f)) eqn:Value.
+  { left. exact (proj1 (forallb_forall _ _) Value). }
+  pose proof (all_checked method _ _ (or_introl Site)) as Good.
+  destruct (no_trial sc ls i es f Good Look Many Modes (or_introl Value)) as [Tokens Free].
+  right. split; [exact Found|]. split; [exact Free|].
+  apply (unplanned _ _ _ _ _ _ Good Tokens Free).
+  intros E env d Link c this code s. rewrite I.retained_roles, <- (names _ _ _ _ Link). rewrite Form.
+  exact (O.same_call f args (choosing_as E) sc env i Found Many Modes code c this d s).
 Qed.
 
 Local Abbreviation launch i sigma pi := (Calling point i sigma pi).
@@ -278,6 +299,53 @@ Proof.
       cbn [NativeUnrPlatforms.replying turn]. rewrite R.
       change (t (next (client h)) = code). unfold t. now rewrite Active, Nat.eqb_refl. }
     split; [exact Turn|]. intros env d Link. exact (Agree _ env d Link c this (client_view own h) code Turn).
+Qed.
+
+Definition reference_mode (m : NativeCxxUnits.taking) : bool :=
+  match m with NativeCxxUnits.ByReference => true | _ => false end.
+
+(* Pair addresses by argument position, even when two expressions are
+   identical. The equality covers every prefix and every exceptional exit. *)
+Local Lemma reference_order : forall E ms us code (k : list rv -> exec rv) d s,
+  forallb reference_mode ms = true ->
+  in_any_order code (prepared (value_unit E kernel_layout) ms us) k d s =
+  in_any_order code us k d s.
+Proof.
+  intros E ms us code k d s Refs.
+  set (R := fun (x y : nat * operand) =>
+    fst x = fst y /\ forall t h, act (snd x) t h = act (snd y) t h).
+  assert (Slots : forall xs j plan, forallb reference_mode plan = true ->
+    Forall2 R (indexed j (prepared (value_unit E kernel_layout) plan xs)) (indexed j xs)).
+  { induction xs as [|u xs IH]; intros j [|m plan] Good; cbn [indexed prepared]; constructor.
+    - split; reflexivity.
+    - exact (IH _ [] eq_refl).
+    - apply andb_true_iff in Good as [Ref _]. destruct m; try discriminate.
+      split; [reflexivity|intros t h; symmetry; apply NativeKernelRecursiveExits.reference_action].
+    - apply andb_true_iff in Good as [_ Rest]. now apply IH. }
+  pose proof (NativeUnrProgram.same_ordered _ _ _ (List.length us) code _ _
+    (Slots us 0 ms Refs)) as Pairs.
+  assert (Run : forall xs ys, Forall2 R xs ys -> forall got (cont : list (nat * rv) -> exec rv) t h,
+    each xs got cont t h = each ys got cont t h).
+  { intros xs ys Same. induction Same as [|[i x] [j y] xs ys [Eq Act] Same IH];
+      intros got cont t h; [reflexivity|].
+    cbn [fst snd] in Eq, Act. subst i. cbn [each]. unfold chain at 1 2. rewrite Act.
+    destruct (act y t h) as [[]|]; try reflexivity. apply IH. }
+  unfold in_any_order. rewrite prepared_length. exact (Run _ _ Pairs [] _ d s).
+Qed.
+
+Theorem reference_schedule : forall method sc ls i es f,
+  let args := D.source_args ls es in
+  In (i,es) (D.sites method) -> table_lookup i kernel_functions = Some f ->
+  2 <= List.length args -> modes_for (param_kinds kernel_tables) i args = None ->
+  forallb keeps args = true -> forallb reference_mode (O.plan f args) = true ->
+  scheduled method sc ls i es None (O.plan f args).
+Proof.
+  intros method sc ls i es f args Site Look Many Modes Kept Refs.
+  pose proof (all_checked method _ _ (or_introl Site)) as Good.
+  destruct (no_trial sc ls i es f Good Look Many Modes (or_intror Kept)) as [Tokens Free].
+  apply schedule_units; [intros _; exact Free|].
+  apply (unplanned _ _ _ _ _ _ Good Tokens Free). intros E env d Link c this code s.
+  exact (reference_order _ _ _ _ _ _ _ Refs).
 Qed.
 
 Theorem parameter_orders : forall method sc ls i es,

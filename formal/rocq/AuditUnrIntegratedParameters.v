@@ -1,2 +1,3 @@
 From CppL Require NativeUnrIntegratedParameters.
+Print Assumptions NativeUnrIntegratedParameters.reference_schedule.
 Print Assumptions NativeUnrIntegratedParameters.parameter_orders.

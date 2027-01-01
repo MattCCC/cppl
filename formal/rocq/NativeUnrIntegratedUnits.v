@@ -1,16 +1,18 @@
 (* Finish the requested order of complete argument units on the same
    store, continuation and allocation history as the captured call. *)
-From Stdlib Require Import List ZArith Bool Arith Lia Sorting.Permutation.
+From Stdlib Require Import String List ZArith Bool Arith Lia Sorting.Permutation.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine
   NativeCxxOperands NativeCxxOrder NativeCxxSimpleCalls NativeCxxSemantics NativeCxxOrderBridge NativeKernelProgram
-  NativeKernelCallSites NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations
+  NativeCxxTyping NativeKernelCallSites NativeKernelSourceDispatch NativeSourceOctets KernelEntry NativeObligations
   NativeUnrTarget NativeUnrScope NativeUnrMachine NativeUnrRun NativeUnrRealize NativeUnrProgram NativeUnrHost
   NativeUnrAnswering NativeUnrBufferMachine NativeUnrBufferHost NativeUnrBufferEndpoint
   NativeUnrIntegrated NativeUnrIntegratedOrder NativeUnrIntegratedParameters NativeUnrIntegratedExecution.
 From CppL Require NativeUnrLibrary NativeUnrSource NativeUnrBufferSource
   NativeUnrParameterOrder NativeUnrDefaultOrders NativeUnrCallCoverage NativeUnrDeferredOrders
-  NativeKernelImmediateExpression NativeUnrEveryPlatform.
+  NativeKernelImmediateExpression NativeUnrEveryPlatform NativeUnrTableMachine NativeUnrTableSource
+  NativeUnrTableCode.
 Import ListNotations.
+Local Open Scope string_scope.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
 Module C := NativeUnrCallCoverage.
@@ -102,6 +104,104 @@ Local Ltac finish_order Schedule :=
   split; [exact (proj2 (execute prior) _ _ _ _ _ _ Start Run)|];
   split; [exact Turn|].
 
+Module M := NativeUnrTableMachine.
+Module S := NativeUnrTableSource.
+Module H := NativeUnrBufferMachine.
+
+Local Definition forward_pair :=
+  [ECall (EId "std::forward" [TyName "K" []]) [EId "key" []];
+   ECall (EId "std::forward" [TyName "V" []]) [EId "value" []]].
+
+(* OrderedTable::emplace binds both forwarding references before
+   try_emplace. Resolve each named argument at the chosen position.
+   Only the argument list is restored to parameter order. *)
+Definition heap_units args :=
+  forall batch T l key v order, Permutation order (indexed 0 args) ->
+    let o := S.kernel_ops batch T in
+    S.kernel_table batch T 137 [H.HLoc l;key;v] =
+      match table_lookup 137%positive kernel_functions with
+      | Some f =>
+        let sc := scope_of f in
+        S.bind_params kernel_names T o sc f (fn_params f) [key;v]
+          [("this",S.BLvalue RAny l)] (fun env k =>
+            S.eval_args kernel_names batch T o sc env (map snd order) (fun rs =>
+              let values := if Nat.eqb (hd 0 (map fst order)) 0 then rs else rev rs in
+              S.call_member batch T 24 136 (H.HLoc l) values (fun r =>
+                S.o_into o (RPair (RClass 26%positive) (RInt KBool)) r (fun x => k (H.HVal x)))))
+          M.TReturn
+      | None => M.TStuck Control end.
+
+Theorem heap_forwarded : heap_units forward_pair.
+Proof.
+  intros batch T l key v order Perm o. rewrite NativeUnrTableCode.enters_137.
+  destruct (Permutation_length_2_inv (Permutation_sym Perm)) as [->| ->];
+    destruct key,v; reflexivity.
+Qed.
+
+Local Definition missing (j : positive) e :=
+  match e with
+  | ECall head ((_::_::_) as es) =>
+      match C.number head with
+      | Some (_,i) =>
+          match table_lookup i kernel_functions with
+          | Some f =>
+            if forallb (fun p => is_reference (par_type p)) (fn_params f) then
+              flat_map (fun args =>
+                match args,modes_for (param_kinds kernel_tables) i args with
+                | _::_::_,None =>
+                  if forallb keeps args && forallb reference_mode (NativeUnrDeferredOrders.plan f args)
+                  then [] else [(j,e,args)]
+                | _,_ => [] end) (retained es)
+            else []
+          | None => [] end
+      | None => [] end
+  | _ => [] end.
+
+Local Lemma heap_site :
+  flat_map (fun row => flat_map (missing (fst row)) (C.text (snd row))) kernel_functions =
+    [(137%positive, ECall (EMethod EThis true 24 136) forward_pair, forward_pair)].
+Proof. vm_compute. reflexivity. Qed.
+
+Definition forwarded j head es args :=
+  j = 137%positive /\ kernel_function j = None /\ head = EMethod EThis true 24 136 /\
+  es = forward_pair /\ args = es /\ heap_units args.
+
+Local Lemma reference_orders : forall j body head es method i sc ls f,
+  In (j,body) kernel_functions -> In (ECall head es) (C.text body) ->
+  C.number head = Some (method,i) -> table_lookup i kernel_functions = Some f ->
+  let args := O.source_args ls es in
+  2 <= List.length args -> modes_for (param_kinds kernel_tables) i args = None ->
+  (forall p, In p (fn_params f) -> is_reference (par_type p) = true) ->
+  forwarded j head es args \/ scheduled method sc ls i es None (NativeUnrDeferredOrders.plan f args).
+Proof.
+  intros * Fn Site Head Look args Many Modes Refs.
+  assert (Len : 2 <= List.length es) by
+    (pose proof (filter_length (fun e => negb (T.drops_self ls e)) es) as Size;
+     rewrite <- Size; exact (Nat.le_trans _ _ _ Many (Nat.le_add_r _ _))).
+  destruct (forallb keeps args && forallb reference_mode (NativeUnrDeferredOrders.plan f args)) eqn:Test.
+  - right. apply andb_true_iff in Test as [Kept Plan].
+    assert (Here : In (ECall head es) (C.syntax body)).
+    { unfold C.syntax, C.body, C.outside. unfold C.text, function_expressions in Site.
+      repeat rewrite in_app_iff in Site. repeat rewrite in_app_iff. tauto. }
+    exact (reference_schedule method sc ls i es f (proj1 (C.scanned _ _ _ _ _ _ Fn Here Head Len))
+      Look Many Modes Kept Plan).
+  - left.
+    assert (At : In (j,ECall head es,args)
+      (flat_map (fun row => flat_map (missing (fst row)) (C.text (snd row))) kernel_functions)).
+    { apply in_flat_map. exists (j,body). split; [exact Fn|].
+      apply in_flat_map. exists (ECall head es). split; [exact Site|].
+      assert (All : forallb (fun p => is_reference (par_type p)) (fn_params f) = true)
+        by exact (proj2 (forallb_forall _ _) Refs).
+      destruct es as [|x [|y es]]; cbn [List.length] in Len; try lia.
+      cbn [missing fst]. rewrite Head, Look, All. apply in_flat_map.
+      exists args. split; [apply O.possible_args|]. cbv beta.
+      destruct args as [|a [|b rest]]; cbn [List.length] in Many; try lia.
+      cbv iota. rewrite Modes,Test. now left. }
+    rewrite heap_site in At. destruct At as [Eq|[]]. injection Eq as <- <- <- <-.
+    split; [reflexivity|]. split; [vm_compute; reflexivity|].
+    split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|exact heap_forwarded].
+Qed.
+
 Theorem initialization : forall j body head es method i sc ls,
   In (j,body) kernel_functions ->
   In (ECall head es) (C.text body) ->
@@ -119,7 +219,8 @@ Theorem initialization : forall j body head es method i sc ls,
   exists f, table_lookup i kernel_functions = Some f /\
     if List.length args <? 2 then List.length (fn_params f) < 2 \/ C.unavailable f args
     else let ms := match modes with Some plan => plan | None => NativeUnrDeferredOrders.plan f args end in
-      ((modes = None /\ forall p, In p (fn_params f) -> is_reference (par_type p) = true) \/
+      ((modes = None /\ (forall p, In p (fn_params f) -> is_reference (par_type p) = true) /\
+        forwarded j head es args) \/
         run_units method sc ls i es modes ms None) /\
       forall p e tail,
         skipn (List.length args) (fn_defaults f) = Some e :: tail ->
@@ -138,11 +239,15 @@ Proof.
   destruct (List.length args <? 2) eqn:Many; [exact Orders|].
   intros ms. split.
   - destruct Orders as [_ Orders].
-    assert (Ready : (modes = None /\ forall p, In p (fn_params f) -> is_reference (par_type p) = true) \/
-      scheduled method sc ls i es modes ms).
-    { unfold ms. destruct modes; [now right|].
-      destruct Orders as [_ [Refs|[_ Plan]]]; [now left|now right]. }
-    destruct Ready as [Refs|Schedule]; [now left|right].
+    assert (Ready :
+      (modes = None /\ (forall p, In p (fn_params f) -> is_reference (par_type p) = true) /\
+        forwarded j head es args) \/ scheduled method sc ls i es modes ms).
+    { unfold ms. destruct modes eqn:Mode; [now right|].
+      destruct Orders as [_ [Refs|[_ Plan]]]; [|now right].
+      apply Nat.ltb_ge in Many.
+      destruct (reference_orders _ _ _ _ _ _ sc ls _ Fn Site Head Look Many Mode Refs)
+        as [Table|Schedule]; [left; exact (conj eq_refl (conj Refs Table))|now right]. }
+    destruct Ready as [Table|Schedule]; [now left|right].
     finish_order Schedule. intros env d Link B call us ws units y out.
     split; [rewrite <- Chosen; exact (picked _ _ ms _ sc _ _ n None Link)|exact (Replay env d Link)].
   - intros p e tail Missing Param Value.

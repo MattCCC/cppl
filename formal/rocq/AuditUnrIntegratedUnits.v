@@ -1,2 +1,3 @@
 From CppL Require NativeUnrIntegratedUnits.
+Print Assumptions NativeUnrIntegratedUnits.heap_forwarded.
 Print Assumptions NativeUnrIntegratedUnits.initialization.
