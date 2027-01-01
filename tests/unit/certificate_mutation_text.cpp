@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -25,6 +26,27 @@ namespace {
 namespace resource = cppl::resource;
 
 using Certificate = resource::Certificate;
+
+struct Sweep {
+    std::size_t first;
+    std::size_t stride;
+};
+
+// CTest assigns each byte and token position to exactly one process.
+// The standalone executable covers the whole certificate.
+Sweep sweep() {
+    // NOLINTNEXTLINE(concurrency-mt-unsafe): the test runs on a single thread.
+    const char* part = std::getenv("CPPL_CERTIFICATE_PART");
+    if (part != nullptr) {
+        for (std::size_t index = 0; index < CPPL_CERTIFICATE_PARTS; ++index) {
+            if (std::to_string(index) == part) {
+                return {index, CPPL_CERTIFICATE_PARTS};
+            }
+        }
+        cppl::testing::fail(__FILE__, __LINE__, "invalid certificate mutation part");
+    }
+    return {0, 1};
+}
 
 bool called(const Certificate& certificate, const std::string& symbol, const std::string& implementation) {
     for (const auto& function : certificate.functions) {
@@ -365,13 +387,15 @@ void mutate_text(const Case& base, Tally& tally) {
     if (!read || cppl::artifact::write_certificate(*read) != text) {
         cppl::testing::fail(__FILE__, __LINE__, base.name + "'s certificate is not read back");
     }
-    for (std::size_t length = 0; length < text.size(); ++length) {
+    const auto [first, stride] = sweep();
+    for (std::size_t length = first; length < text.size(); length += stride) {
         respelled(base, tally, "cut at " + std::to_string(length), text.substr(0, length));
     }
     // A separator inside a string is the string's content, and changing it
     // is a change of identity (mutate_identities).
     std::vector<bool> content(text.size(), false);
-    for (const Token& token : tokens(text)) {
+    const std::vector<Token> fields = tokens(text);
+    for (const Token& token : fields) {
         if (token.length) {
             const auto length = std::stoull(text.substr(token.begin, token.end - token.begin));
             for (std::size_t at = token.end + 1; at < token.end + 1 + length && at < text.size(); ++at) {
@@ -379,7 +403,7 @@ void mutate_text(const Case& base, Tally& tally) {
             }
         }
     }
-    for (std::size_t at = 0; at < text.size(); ++at) {
+    for (std::size_t at = first; at < text.size(); at += stride) {
         if ((text[at] != ' ' && text[at] != '\n') || content[at]) {
             continue;
         }
@@ -390,7 +414,8 @@ void mutate_text(const Case& base, Tally& tally) {
         exchanged[at] = text[at] == ' ' ? '\n' : ' ';
         respelled(base, tally, "separator exchanged " + near(text, at), exchanged);
     }
-    for (const Token& token : tokens(text)) {
+    for (std::size_t index = first; index < fields.size(); index += stride) {
+        const Token& token = fields[index];
         const std::string spelled = text.substr(token.begin, token.end - token.begin);
         const auto value = std::stoull(spelled);
         const std::string where = std::string(token.length ? "length " : "number ") + near(text, token.begin) + " ";

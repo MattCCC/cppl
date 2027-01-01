@@ -587,9 +587,27 @@ cppl_add_unit_test(unit_certificate_mutation_test unit/certificate_mutation_test
     unit/certificate_mutation_stored.cpp)
 target_link_libraries(unit_certificate_mutation_test PRIVATE cppl_analysis cppl_artifact cppl_automation
     cppl_obligations cppl_resource cppl_resource_models cppl_kernel cppl_diagnostics)
-# It checks more than two million mutants one after another.
+# Split the exhaustive text sweep across bounded processes. Selecting the
+# original test alone must still pull in every other part of the sweep.
+set(certificate_parts 8)
+if(CPPL_ENABLE_ASAN OR CPPL_ENABLE_UBSAN OR CPPL_ENABLE_TSAN)
+    set(certificate_parts 32)
+endif()
+target_compile_definitions(unit_certificate_mutation_test PRIVATE CPPL_CERTIFICATE_PARTS=${certificate_parts})
 math(EXPR certificate_mutation_limit "3 * ${CPPL_TEST_TIMEOUT}")
-set_tests_properties(unit_certificate_mutation_test PROPERTIES TIMEOUT ${certificate_mutation_limit})
+math(EXPR certificate_last "${certificate_parts} - 1")
+foreach(part RANGE 0 ${certificate_last})
+    set(test_name unit_certificate_mutation_test)
+    if(part EQUAL 0)
+        set_tests_properties(${test_name} PROPERTIES FIXTURES_REQUIRED certificate_text_parts)
+    else()
+        string(APPEND test_name "_part_${part}")
+        add_test(NAME ${test_name} COMMAND ${CPPL_BOUNDED_PREFIX} $<TARGET_FILE:unit_certificate_mutation_test>)
+        set_tests_properties(${test_name} PROPERTIES FIXTURES_SETUP certificate_text_parts LABELS unit)
+    endif()
+    set_tests_properties(${test_name} PROPERTIES TIMEOUT ${certificate_mutation_limit}
+        ENVIRONMENT "CPPL_CERTIFICATE_PART=${part}")
+endforeach()
 
 # The standard-library models: the configuration each is bound to, and the
 # table of what each operation does to memory (SPEC.md STDOBL-044 to 055).
