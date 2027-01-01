@@ -4,6 +4,9 @@ Print Assumptions NativeKernelArithmetic.representability_spec.
 Print Assumptions NativeKernelArithmetic.conversion_spec.
 Print Assumptions NativeKernelArithmetic.rmul_snoc.
 Print Assumptions NativeKernelArithmetic.firstn_snoc.
+Print Assumptions NativeKernelArithmetic.vector_move_value.
+Print Assumptions NativeKernelArithmetic.vector_value_move.
+Print Assumptions NativeKernelArithmetic.vector_move_move.
 Print Assumptions NativeKernelArithmetic.render_factors_spec.
 Print Assumptions NativeKernelArithmetic.every_prefix.
 Print Assumptions NativeKernelArithmetic.rmul_fits.

@@ -287,8 +287,9 @@ Definition entities_of (ds : list entity) : list entity :=
     (filter (fun a => en_defined a
        || negb (existsb (fun b => one_function a b && (en_defined b || Pos.ltb (en_number b) (en_number a))) ds)) ds).
 Definition declarations : list entity := map entity_of (function_table P).
-Definition entity_table : dictionary (list entity) :=
-  PositiveMap.map entities_of (groups_of (map (fun d => (fn_name (en_function d), d)) declarations)).
+Definition group_entities (ds : list entity) : dictionary (list entity) :=
+  PositiveMap.map entities_of (groups_of (map (fun d => (fn_name (en_function d), d)) ds)).
+Definition entity_table : dictionary (list entity) := group_entities declarations.
 Variable E : dictionary (list entity).
 Definition entities (full : string) : list entity := match look E full with Some es => es | None => [] end.
 
@@ -1501,11 +1502,31 @@ Definition elaborate_variable (v : global) : checked global :=
 
 End Elaboration.
 
+(* A source position controls declaration visibility. A dispatch number
+   indexes the elaborated bodies. Assign the operand helper the next free
+   code without changing the source position of any call or declaration.
+   Keep every overload of a name in its original relative order. *)
+Definition appended_name (f : func) := String.eqb (fn_name f) "operands_of".
+Definition code_order (fs : list (positive * func)) :=
+  (filter (fun d => negb (appended_name (snd d))) fs ++
+   filter (fun d => appended_name (snd d)) fs)%list.
+
+Fixpoint call_entities P N (fs : list (positive * func)) (code : positive) : list entity :=
+  match fs with
+  | [] => []
+  | (pos, f) :: rest =>
+    let e := entity_of N (pos, with_defaults P f) in
+    Entity code (en_function e) (en_defined e) (en_parameters e)
+      (en_result e) (en_required e) (en_declared e) ::
+      call_entities P N rest (Pos.succ code)
+  end.
+
 Definition elaborate (D : directives) (P : program) : checked program :=
   let N := names_of P in
-  let E := entity_table P N in
+  let entries := code_order (numbered (prg_functions P) 1) in
+  let E := group_entities (call_entities P N entries 1) in
   let constants := constant_table P N in
-  fs <- each (elaborate_function P N D E constants) (numbered (prg_functions P) 1) ;
+  fs <- each (elaborate_function P N D E constants) entries ;
   cs <- each (elaborate_class P N D E constants) (prg_classes P) ;
   vs <- each (elaborate_variable P N D E constants) (prg_variables P) ;
   Fine (Program fs cs (prg_enums P) vs (prg_aliases P)).

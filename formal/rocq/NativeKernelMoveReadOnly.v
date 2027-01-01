@@ -87,3 +87,74 @@ Proof.
   - rewrite (inspect_order _ _ _ _ Plan _ _ (returning_reads _ Reads _ _ _ _ _ _ Source)).
     exact Source.
 Qed.
+
+(* A cast forwards the result of its operand. No state or choice is
+   consumed by the forwarding, even if a sibling performs an allocation. *)
+Lemma moved_fixed : forall E sc env e,
+  fields_of_class kernel_names (sc_class sc) = [] ->
+  assoc "std::move" env = None -> moved_name e = true ->
+  ~ invalid_operand (fact_arg E sc env e) -> fixed_result (fact_arg E sc env e).
+Proof.
+  intros E sc env e Empty Clear Test Valid.
+  destruct e; try discriminate. destruct e;try discriminate.
+  destruct l0;try discriminate. destruct l as [|a []];try discriminate.
+  apply andb_true_iff in Test as [Name Arg]. apply String.eqb_eq in Name. subst.
+  destruct (bare_argument E (kernel E) sc env a Arg Empty) as [_ [_ Fixed]].
+  unfold fixed_result,invalid_operand,fact_arg,argument_role in *.
+  cbn [operand_of act] in Valid |- *.
+  rewrite eval_call,Clear in Valid |- *.
+  change (~ forall d s, operands E false (fact_args E sc env [a])
+    (library_function kernel_layout E "std::move" []) d s = Some Undefined) in Valid.
+  change (exists r, forall d s, operands E false (fact_args E sc env [a])
+    (library_function kernel_layout E "std::move" []) d s = Some (Returned s r)).
+  unfold fact_args,call_roles in *. cbn [roles_in] in Valid |- *.
+  destruct (drops_self env a);[exfalso;apply Valid;intros;reflexivity|].
+  rewrite single_operands in Valid |- *. cbn [in_turn] in Valid |- *.
+  destruct Fixed as [[r Result]|Bad].
+  - exists (match r with RLoc p => RMove p | _ => r end). intros d s.
+    unfold chain. rewrite Result. reflexivity.
+  - exfalso. apply Valid. intros d s. unfold chain. now rewrite Bad.
+Qed.
+
+Lemma paired_action : forall E f i es env,
+  assoc "std::move" env = None -> paired_move f (i,es) = true ->
+  let us := entry_roles E (kernel E) f env es in
+  Forall (fun u => ~invalid_operand u) us -> one_action us.
+Proof.
+  intros E f i es env Clear Test.
+  unfold paired_move in Test. cbn [snd] in Test.
+  destruct (fields_of_class kernel_names (sc_class (scope_of f))) eqn:Fields;[|discriminate].
+  destruct es as [|a [|b []]];try discriminate.
+  unfold entry_roles,call_roles. cbn [roles_in].
+  destruct (drops_self env a), (drops_self env b); intros Good;
+    try exact I;try solve [right;constructor].
+  apply orb_true_iff in Test as [A|B].
+  - left. split;[exact (moved_fixed E (scope_of f) env a Fields Clear A (Forall_inv Good))|right;constructor].
+  - right. constructor;[exact (moved_fixed E (scope_of f) env b Fields Clear B (Forall_inv (Forall_inv_tail Good)))|constructor].
+Qed.
+
+Theorem paired_return : forall f i es E env M n t v,
+  paired_move f (i,es) = true -> assoc "std::move" env = None ->
+  ends (call_with_modes kernel_names kernel_global kernel_layout E kernel_tables (kernel E)
+      (scope_of f) env None i es) (State M n) (Returned t v) ->
+  let us := entry_roles E (kernel E) f env es in
+  forall order, Permutation order us ->
+    (exists run, arranged rv us order run) /\
+    forall run, arranged rv us order run ->
+      ends (run (kernel E i)) (if free false us then begun us (State M n) else State M n) (Returned t v).
+Proof.
+  intros f i es E env M n t v Test Clear [d Start] us order Perm.
+  split;[now apply every_order|].
+  intros run Plan. exists d. intros j Le.
+  specialize (Start j Le). unfold call_with_modes in Start. cbn [argument_units] in Start.
+  pose proof (raw_return _ E us (passive_arguments _ _ _ _ _ _ _ _ _) (kernel E i)
+    j (State M n) t v Start) as Source.
+  revert Source. destruct (free false us); intros Source.
+  - destruct Source as (order' & run' & Plan' & Source).
+    pose proof (paired_action E f i es env Clear Test (no_invalid _ _ _ _ Plan' _ _ _ _ _ Source)) as One.
+    rewrite (single_action_order _ _ _ _ Plan One), <- (single_action_order _ _ _ _ Plan' One).
+    exact Source.
+  - pose proof (paired_action E f i es env Clear Test
+       (no_invalid _ _ _ _ (source_order rv us) _ _ _ _ _ Source)) as One.
+    now rewrite (single_action_order _ _ _ _ Plan One).
+Qed.

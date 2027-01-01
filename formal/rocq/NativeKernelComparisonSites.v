@@ -97,7 +97,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (co
 
 Theorem comparison_totals :
   (length direct_calls,length (by_function format_body),length (by_function comparison_class),
-    length (by_function after_comparisons),length (by_function comparison_checked)) = (965,858,107,0,115).
+    length (by_function after_comparisons),length (by_function comparison_checked)) = (971,864,107,0,115).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma comparison_class_checked : forall id f p,

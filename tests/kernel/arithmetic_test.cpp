@@ -6,6 +6,7 @@
 // must agree on every assignment. That is the property definitional equality
 // relies on, tested exhaustively rather than by example.
 
+#include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/box.hpp"
 #include "cppl/kernel/check.hpp"
 #include "cppl/kernel/context.hpp"
@@ -258,6 +259,22 @@ CPPL_TEST(normal_forms_agree_at_64_bits_at_the_edges_of_the_type) {
                 }
             }
         }
+    }
+}
+
+CPPL_TEST(render_places_the_constant_after_the_complete_product) {
+    const auto x = var(0);
+    const auto y = var(1);
+    for (const auto& type : {kU8, kI8, k::kMathInteger}) {
+        const auto product = mul(type, x, y);
+        const auto three = lit(type, 3);
+        const k::Polynomial positive{type, {{{x, y}, 1}}, 3};
+        const k::Polynomial negative{type, {{{x, y}, 1}}, k::is_unbounded(type) ? -3 : 253};
+        CPPL_CHECK(k::render(positive) == add(type, product, three));
+        CPPL_CHECK(k::render(negative) == sub(type, product, three));
+        CPPL_CHECK(k::render(negative) != sub(type, three, product));
+        CPPL_CHECK(k::render({type, {}, 3}) == three);
+        CPPL_CHECK(k::render({type, positive.monomials, 0}) == product);
     }
 }
 

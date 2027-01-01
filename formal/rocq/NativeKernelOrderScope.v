@@ -48,12 +48,12 @@ Definition order_scope :=
   (length relevant_functions, length remaining_callers, length remaining_targets,
     declarations_count, length (decl_calls default_sites), length (decl_calls member_initializer_sites)).
 
-Example declaration_scope : order_scope = (457, 45, 42, (16, 23), 0, 0).
+Example declaration_scope : order_scope = (458, 47, 43, (16, 23), 0, 0).
 Proof. vm_compute. reflexivity. Qed.
 
 Example remaining_by_source :
   site_totals =
-    [("kernel/src/arithmetic.cpp", 6); ("kernel/src/check.cpp", 7);
+    [("kernel/src/arithmetic.cpp", 12); ("kernel/src/check.cpp", 7);
      ("kernel/src/context.cpp", 5); ("kernel/src/float_facts.cpp", 106);
      ("kernel/src/float_terms.cpp", 10); ("kernel/src/floating.cpp", 1);
      ("kernel/src/int_facts.cpp", 35); ("kernel/src/linear.cpp", 6);

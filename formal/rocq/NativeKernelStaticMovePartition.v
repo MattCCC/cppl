@@ -37,7 +37,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (ca
 
 Theorem cast_totals :
   (length direct_calls,length (by_function cast_body),length (by_function class_body),
-    length (by_function after_cast)) = (965,840,99,26).
+    length (by_function after_cast)) = (971,846,99,26).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition cast_ready id f p env s :=

@@ -37,7 +37,7 @@ Qed.
 
 Theorem moved_counts :
   (length direct_calls,length (by_function moved_body),length (by_function after_move_calls)) =
-  (965,793,172).
+  (971,799,172).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition move_ready id f p env s :=
@@ -66,5 +66,7 @@ Proof.
   intros id f i es Fn E env M n t v B [[Site Ready]|[Extra Clear]].
   - exact (conditional_return id f i es Fn Site E env M n t v B Ready).
   - unfold extra_move_calls in Extra. apply filter_In in Extra as [_ Test].
-    exact (move_return f i es E env M n t v Test Clear).
+    apply Bool.orb_true_iff in Test as [Read|Pair].
+    + exact (move_return f i es E env M n t v Read Clear).
+    + exact (paired_return f i es E env M n t v (proj2 ((proj1 (Bool.andb_true_iff _ _)) Pair)) Clear).
 Qed.

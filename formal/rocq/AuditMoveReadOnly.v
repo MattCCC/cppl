@@ -3,3 +3,6 @@ Print Assumptions NativeKernelMoveReadOnly.move_observation.
 Print Assumptions NativeKernelMoveReadOnly.moved_observes.
 Print Assumptions NativeKernelMoveReadOnly.move_read_roles.
 Print Assumptions NativeKernelMoveReadOnly.move_return.
+Print Assumptions NativeKernelMoveReadOnly.moved_fixed.
+Print Assumptions NativeKernelMoveReadOnly.paired_action.
+Print Assumptions NativeKernelMoveReadOnly.paired_return.

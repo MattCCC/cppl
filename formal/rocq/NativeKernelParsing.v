@@ -1,7 +1,7 @@
 (* The interpreter uses the elaborated tree. Keep the successful parse of
    every pinned file, with an empty remainder, in the source identity proof. *)
-From Stdlib Require Import List String.
-From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxElaboration NativeKernelText NativeKernelProgram.
+From Stdlib Require Import List String BinPos Permutation.
+From CppL Require Import NativeCxxSyntax NativeCxxSemantics NativeCxxParser NativeCxxElaboration NativeKernelText NativeKernelProgram.
 Import ListNotations.
 
 Lemma parsed_completely : forall files p rest,
@@ -12,6 +12,47 @@ Proof.
   all: cbn [parse_units] in H.
   - now injection H.
   - destruct (parse_file file lines), (parse_units tail); try discriminate. now injection H.
+Qed.
+
+(* The position used for lookup stays with the function when codes are
+   assigned. This applies to every declaration, including overload sets. *)
+Lemma code_order_complete : forall fs, Permutation fs (code_order fs).
+Proof.
+  unfold code_order. induction fs as [|[pos f] fs IH]; [constructor|].
+  cbn [filter snd]. destruct (appended_name f); cbn [negb List.app].
+  - eapply Permutation_trans; [apply perm_skip;exact IH|apply Permutation_middle].
+  - now apply perm_skip.
+Qed.
+
+Lemma code_order_group : forall name fs,
+  let named := fun d : positive * func => String.eqb (fn_name (snd d)) name in
+  filter named (code_order fs) = filter named fs.
+Proof.
+  intros name fs named.
+  assert (Keep : forall (p : bool -> bool) xs,
+    filter named (filter (fun d => p (appended_name (snd d))) xs) =
+      if p (String.eqb name "operands_of") then filter named xs else []).
+  { intros p xs. induction xs as [|[pos f] xs IH].
+    - cbn [filter]. now destruct (p _).
+    - cbn [filter snd].
+      destruct (p (appended_name f)) eqn:P;cbn [filter snd]; rewrite IH;
+        change (named (pos,f)) with (String.eqb (fn_name f) name);destruct (String.eqb (fn_name f) name) eqn:S.
+      all: try (apply String.eqb_eq in S; unfold appended_name in P;rewrite S in P; rewrite P).
+      all: reflexivity. }
+  unfold code_order. rewrite filter_app, (Keep negb), (Keep (fun b => b)).
+  now destruct (String.eqb name "operands_of"); cbn [negb List.app];rewrite ?List.app_nil_r.
+Qed.
+
+Lemma declaration_positions : forall P N fs code,
+  map en_declared (call_entities P N fs code) =
+    map (fun d => [(fn_file (snd d),fst d)]) fs /\
+  map en_number (call_entities P N fs code) =
+    map fst (NativeCxxSemantics.numbered (map snd fs) code).
+Proof.
+  intros P N fs. induction fs as [|[pos f] fs IH];intro code; [now split|].
+  destruct (IH (Pos.succ code)) as [Sites Codes].
+  cbn [map call_entities en_declared en_number NativeCxxSemantics.numbered fst snd].
+  rewrite Sites,Codes. split; reflexivity.
 Qed.
 
 Lemma elaborated_source : forall files p,

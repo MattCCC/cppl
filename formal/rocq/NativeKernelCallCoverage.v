@@ -48,5 +48,5 @@ Qed.
 
 Example coverage_count :
   (length direct_calls, length (sites_in covered_calls), length (sites_in observed_calls),
-   length (sites_in pending_calls)) = (965, 723, 19, 242).
+   length (sites_in pending_calls)) = (971, 723, 19, 248).
 Proof. vm_compute. reflexivity. Qed.

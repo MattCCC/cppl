@@ -90,8 +90,40 @@ Ltac render_type :=
   apply wp_chain_ret; apply wp_chain; apply wp_chain; apply wp_chain;
   eapply wp_load; [cbn [memory]; own_fetch | reflexivity | ];
   apply wp_ret; apply wp_initialize_same; [reflexivity | ]; apply wp_ret; split; reflexivity.
+Ltac render_store :=
+  first [ vector_store
+        | unfold extend,at_cell;cbn [root version path is_dynamic List.app];vector_store ].
+
+Ltac render_operands :=
+  lazymatch goal with
+  | |- wp (kernel _ 512 [RVal _;RMove _]) _ _ _ =>
+      eapply vector_value_move;
+        [ cbn [root at_cell extend];lia | own_fetch | render_store
+        | vector_finished | vector_failed | vector_failed ]
+  | |- wp (kernel _ 512 [RMove _;RVal _]) _ _ _ =>
+      eapply vector_move_value;
+        [ cbn [root at_cell extend];lia | own_fetch | render_store
+        | vector_finished | vector_failed | vector_failed ]
+  | |- wp (kernel _ 512 [RMove _;RMove _]) _ _ _ =>
+      eapply vector_move_move;
+        [ cbn [root at_cell extend];lia | own_fetch | render_store
+        | cbn [root at_cell extend];lia | own_fetch | own_fetch | render_store
+        | vector_failed | vector_finished | vector_failed | vector_failed ]
+  end.
+
 Ltac render_step :=
-  first [lazymatch goal with
+  first [render_operands | lazymatch goal with
+    | |- wp (NativeCxxOperands.read_whole (RMove (extend _ _ PSome))) _ _ _ =>
+      apply NativeCxxOrder.wp_read_whole;
+      [ cbn [NativeCxxOperands.readable memory]; unfold NativeCxxOperands.whole_at;
+        let v := fresh "value" in let F := fresh "Read" in
+        lazymatch goal with |- context [fetch ?M ?p] =>
+          evar (v : value); assert (F : fetch M p = Some v) by (subst v; own_fetch);
+          rewrite F; subst v; clear F
+        end; whole_value_tac
+      | cbv beta iota ]
+    | |- wp (fun d s => NativeCxxOperands.in_any_order _ [_;_] _ d _) _ _ _ =>
+      first [single_units | evaluate_units]
     | |- wp (fun d s => NativeCxxOperands.in_any_order _ _ _ d _) _ _ _ =>
       eapply render_arguments; [reflexivity | cbn [NativeCxxOperands.act]; render_type | cbn [NativeCxxOperands.act]]
     | |- wp _ _ _ _ /\ wp _ _ _ _ => split; [render_type | ]
@@ -107,6 +139,7 @@ Ltac scaled_result w s k c wide :=
   let Ksc := fresh "Ksc" in let HKsc := fresh "HKsc" in intros Ksc HKsc;
   eapply wp_pure with (P:=yields (enc_of_term (scaled w s k c))) (X:=only_allocation);
   [ unfold pure; repeat (first [progress render_run | machine_width | progress (rewrite ?centered_small in * by exact wide)]);
+
     first [solve [leave; assumption] | leave; unfold yields, scaled; decide_eqb; reflexivity]
   | intros k1 r Lt Yt; unfold yields in Yt; subst r; apply HKsc; clear HKsc Ksc; cbv beta iota
   | intros k1 x L X; cbn [popping memory next]; repeat split; first [assumption | reflexivity | lia] ].
@@ -131,6 +164,7 @@ Proof.
     scaled_result w s (fst km) (snd km) Wk'.
     destruct (fold_left (addpos w s) (firstn i (fst p)) None) as [a|] eqn:Ea; cbn [option_map] in *; render_run.
     all: try solve [assumption | reflexivity | (repeat split; first [assumption|reflexivity|cbn [next]; lia])].
+
     all: try (do 2 eexists; split; cycle 1; [rewrite (addpos_next w s _ _ _ Ei), Ea; unfold addpos; rewrite Neg; reflexivity | lia]).
   }
   Optimize Proof.

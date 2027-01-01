@@ -2,3 +2,5 @@ integers-sum-magnitude	kernel/src/arithmetic.cpp	if (__builtin_add_overflow(lhs,
 integers-product-magnitude	kernel/src/arithmetic.cpp	if (__builtin_mul_overflow(lhs, rhs, &product) || !is_representable(type, product)) {	if (false) {	^kernel_
 integers-no-least-value	kernel/src/arithmetic.cpp	if (is_machine(type) && right != nullptr && value(*right) == lowest(type)) {	if (right != nullptr && value(*right) == lowest(type)) {	^kernel_
 integers-no-greatest-value	kernel/src/arithmetic.cpp	if (is_machine(type) && left != nullptr && value(*left) == highest(type)) {	if (left != nullptr && value(*left) == highest(type)) {	^kernel_
+render-negative-magnitude	kernel/src/arithmetic.cpp	Term constant = literal_of(type, magnitude(polynomial.constant));	Term constant = literal_of(type, polynomial.constant);	^kernel_arithmetic_test$
+render-positive-operands	kernel/src/arithmetic.cpp	return Term::primitive(PrimOp::AddWrap, type, operands_of(std::move(*sum), std::move(constant)));	return Term::primitive(PrimOp::AddWrap, type, operands_of(std::move(constant), std::move(*sum)));	^kernel_arithmetic_test$

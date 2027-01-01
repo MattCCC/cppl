@@ -57,7 +57,7 @@ Proof. apply partition_by_function. intros id f. rewrite <- app_assoc. exact (st
 
 Theorem step_totals :
   (length direct_calls,length (by_function step_body),length (by_function comparison_class),
-    length (by_function after_step)) = (965,858,107,0).
+    length (by_function after_step)) = (971,864,107,0).
 Proof. vm_compute. reflexivity. Qed.
 
 (* The class of the step and the class behind it hold no site on the text that
@@ -106,7 +106,7 @@ Proof. apply partition_by_function. exact returning_split. Qed.
 
 Theorem classified_totals :
   (length direct_calls,length (by_function returning_calls),length (by_function comparison_class),
-    length (by_function comparison_checked)) = (965,858,107,115).
+    length (by_function comparison_checked)) = (971,864,107,115).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem classified_member : forall id f p, In p (body_sites f) <->

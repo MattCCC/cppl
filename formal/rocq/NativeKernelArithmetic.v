@@ -120,6 +120,83 @@ Proof.
   apply IH; [exact W | | exact F2]. cbn [term_fits every List.length]. split; [exact W|]. split; [unfold fits_size; cbn; lia|]. tauto.
 Qed.
 
+
+(* Both parameters bind by reference. At each allocation failure the prefix
+   of the two pushes determines exactly which caller objects have moved. *)
+Lemma vector_move_value : forall E p x y M M' n (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  root p < n ->
+  fetch M p = Some (enc_of_term x) ->
+  assign false M p (moved_from (enc_of_term x)) = Some M' ->
+  (forall j, n <= j -> Q (State M' j) (RVal (VVec (RClass C_Term) [enc_of_term x;enc_of_term y]))) ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State M' j) ex) ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State M j) ex) ->
+  wp (kernel E (here "operands_of" 0) [RMove p; RVal (enc_of_term y)]) Q X (State M n).
+Proof.
+  intros E p x y M M' n Q X Low Read Write Out Fail Early.
+  numerals. enter. run'.
+  all: try solve [apply Early; [lia|assumption]].
+  eapply wp_load; [cbn [memory]; rewrite !fetch_there by lia;exact Read|reflexivity|]. run'.
+  all: try (eapply wp_store; [repeat (apply assign_there;[lia|]);exact Write|]; run').
+  all: try solve [apply Out;lia|apply Fail;[lia|assumption]].
+Qed.
+
+Lemma vector_value_move : forall E p x y M M' n (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  root p < n ->
+  fetch M p = Some (enc_of_term y) ->
+  assign false M p (moved_from (enc_of_term y)) = Some M' ->
+  (forall j, n <= j -> Q (State M' j) (RVal (VVec (RClass C_Term) [enc_of_term x;enc_of_term y]))) ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State M' j) ex) ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State M j) ex) ->
+  wp (kernel E (here "operands_of" 0) [RVal (enc_of_term x); RMove p]) Q X (State M n).
+Proof.
+  intros E p x y M M' n Q X Low Read Write Out Fail Early.
+  numerals. enter. run'.
+  eapply wp_peek; [cbn [memory]; rewrite !fetch_there by lia;exact Read|]. run'.
+  all: try solve [apply Early; [lia|assumption]].
+  eapply wp_load; [cbn [memory]; rewrite !fetch_there by lia;exact Read|reflexivity|]. run'.
+  all: try (eapply wp_store; [repeat (apply assign_there;[lia|]);exact Write|]; run').
+  all: try solve [apply Out;lia|apply Fail;[lia|assumption]].
+Qed.
+
+Lemma vector_move_move : forall E p q x y M L M' n (Q : state -> rv -> Prop) (X : state -> exception_kind -> Prop),
+  root p < n ->
+  fetch M p = Some (enc_of_term x) ->
+  assign false M p (moved_from (enc_of_term x)) = Some L ->
+  root q < n ->
+  fetch M q = Some (enc_of_term y) ->
+  fetch L q = Some (enc_of_term y) ->
+  assign false L q (moved_from (enc_of_term y)) = Some M' ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State L j) ex) ->
+  (forall j, n <= j -> Q (State M' j) (RVal (VVec (RClass C_Term) [enc_of_term x;enc_of_term y]))) ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State M' j) ex) ->
+  (forall j ex, n <= j -> only_allocation ex -> X (State M j) ex) ->
+  wp (kernel E (here "operands_of" 0) [RMove p; RMove q]) Q X (State M n).
+Proof.
+  intros E p q x y M L M' n Q X Low Read Write Other Peek Get Written Mid Out Fail Early.
+  numerals. enter. run'.
+  all: try solve [apply Early; [lia|assumption]].
+  eapply wp_load; [cbn [memory]; rewrite !fetch_there by lia;exact Read|reflexivity|]. run'.
+  all: try (eapply wp_store; [repeat (apply assign_there;[lia|]);exact Write|]; run').
+  all: try solve [apply Mid; [lia|assumption]].
+  eapply wp_load; [cbn [memory]; rewrite !fetch_there by lia;exact Get|reflexivity|]. run'.
+  all: try (eapply wp_store; [repeat (apply assign_there;[lia|]);exact Written|]; run').
+  all: try solve [apply Out;lia|apply Fail;[lia|assumption]].
+Qed.
+
+Ltac vector_finished :=
+  let clock := fresh "clock" in let later := fresh "later" in
+  intros clock later; cbv beta iota.
+Ltac vector_failed :=
+  let tick := fresh "tick" in let ex := fresh "ex" in let later := fresh "later" in
+  let alloc := fresh "alloc" in intros tick ex later alloc; cbv beta iota;
+    cbn [popping memory next]; try solve [repeat split; first [assumption | reflexivity | lia]].
+Ltac vector_store :=
+  repeat (eapply assign_there;[cbn [root at_cell];lia|]); assign_tac.
+Ltac vector_product :=
+  eapply vector_move_value;
+    [ cbn [root at_cell]; lia | fetch_tac | vector_store
+    | vector_finished | vector_failed | vector_failed ].
+
 Lemma render_factors_spec : forall refuse a b w s k M n,
   below n M -> fits_width w -> gives M a (V_int w s) -> gives M b (enc_factors k) -> k <> [] -> every term_fits k -> fits_size (List.length k) ->
   pure (kernel refuse (here "render_factors" 0) [a; b]) M n (yields (enc_of_term (rfactors w s k))) only_allocation.
@@ -149,6 +226,9 @@ Proof.
           pose proof (every_nth _ _ _ _ _ Hk (Et : nth_error (f :: k') (S j) = Some t)) as Ht;
           pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; arithmetic_run
        | pose proof (Hr j) as Hacc; remember (rmul w s f (firstn j k')) as acc eqn:Eacc; arithmetic_run ].
+  all: tryif lazymatch goal with |- wp (kernel _ 512 _) _ _ _ => idtac end
+       then (vector_product; arithmetic_run) else idtac.
+
   all: subst acc; first
     [ exists (List.length k' - S j)%nat; split; [lia|]; exists (S j); do 2 eexists; split; [reflexivity|]; split; [lia|]; split;
       [| rewrite (firstn_snoc k' j t Et), rmul_snoc, enc_term_prim; cbn [map];

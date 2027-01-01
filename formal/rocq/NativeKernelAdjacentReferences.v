@@ -87,5 +87,5 @@ Proof.
   - intros [[InF Many]|[H _]]; [split; [assumption|now apply all_group_is_adjacent]|exact H].
 Qed.
 
-Example adjacent_inventory : adjacent_counts = (47,19).
+Example adjacent_inventory : adjacent_counts = (48,19).
 Proof. vm_compute. reflexivity. Qed.

@@ -42,14 +42,27 @@ Definition move_read sc e :=
 Definition move_read_site f (p : site) :=
   forallb (move_read (scope_of f)) (snd p).
 
+(* A cast to an xvalue names the same local at every operand clock.
+   Its sibling may allocate or evaluate a call. *)
+Definition moved_name e :=
+  match e with
+  | ECall (EId name []) [a] => String.eqb name "std::move" && bare a
+  | _ => false end.
+Definition paired_move f (p : site) :=
+  match fields_of_class kernel_names (sc_class (scope_of f)), snd p with
+  | [],[a;b] => moved_name a || moved_name b
+  | _,_ => false end.
+(* Keep the specialized classifications of the other callees. *)
+Definition move_site f p := move_read_site f p || (Pos.eqb (fst p) 512 && paired_move f p).
+
 Definition extra_move_calls id f :=
-  filter (move_read_site f) (open_body id f).
+  filter (move_site f) (open_body id f).
 Definition after_move_calls id f :=
-  filter (fun p => negb (move_read_site f p)) (open_body id f).
+  filter (fun p => negb (move_site f p)) (open_body id f).
 
 Theorem nested_pair_count :
   let pending := remaining_groups kernel_functions in
-  (length pending, length (filter two_direct pending)) = (184,107).
+  (length pending, length (filter two_direct pending)) = (190,107).
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem move_read_split : forall id f,
@@ -57,10 +70,10 @@ Theorem move_read_split : forall id f,
 Proof.
   intros. unfold extra_move_calls,after_move_calls. generalize (open_body id f).
   induction l as [|p tail IH]; [constructor|].
-  cbn [filter]. destruct (move_read_site f p); [now apply perm_skip|].
+  cbn [filter]. destruct (move_site f p); [now apply perm_skip|].
   eapply Permutation_trans; [apply perm_skip; exact IH|apply Permutation_middle].
 Qed.
 
 Theorem move_read_counts :
-  (length (by_function extra_move_calls),length (by_function after_move_calls)) = (12,172).
+  (length (by_function extra_move_calls),length (by_function after_move_calls)) = (18,172).
 Proof. vm_compute. reflexivity. Qed.

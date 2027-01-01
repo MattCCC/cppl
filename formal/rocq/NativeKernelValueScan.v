@@ -104,5 +104,5 @@ Qed.
 Example cut_inventory : cut_counts = (39,3).
 Proof. vm_compute. reflexivity. Qed.
 
-Example combined_inventory : combined_counts = (75,11).
+Example combined_inventory : combined_counts = (76,11).
 Proof. vm_compute. reflexivity. Qed.

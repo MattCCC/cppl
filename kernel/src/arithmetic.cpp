@@ -587,11 +587,11 @@ Term render(const Polynomial& polynomial) {
             return literal_of(type, polynomial.constant);
         }
         if (negative(polynomial.constant)) {
-            return Term::primitive(PrimOp::SubWrap, type,
-                                   operands_of(std::move(*sum), literal_of(type, magnitude(polynomial.constant))));
+            Term constant = literal_of(type, magnitude(polynomial.constant));
+            return Term::primitive(PrimOp::SubWrap, type, operands_of(std::move(*sum), std::move(constant)));
         }
-        return Term::primitive(PrimOp::AddWrap, type,
-                               operands_of(std::move(*sum), literal_of(type, polynomial.constant)));
+        Term constant = literal_of(type, polynomial.constant);
+        return Term::primitive(PrimOp::AddWrap, type, operands_of(std::move(*sum), std::move(constant)));
     }
     return sum ? std::move(*sum) : literal_of(type, 0);
 }
