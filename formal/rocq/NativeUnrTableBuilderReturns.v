@@ -5548,12 +5548,12 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
      Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
      NativeKernelLinearMembers.moved a M U /\
      cache_payment_at (fun _ _ _ _ => False) (delivered_progress False prefix_rows i init es z state a s term ty addr key d)
-       i init es z state a (registered_cache i init es z a state) picks own U count term ty addr key d F
+       i init es z state a (registered_cache False i init es z a state) picks own U count term ty addr key d F
        w s poly b cf route (Normal (as_index 0)) /\
      ((prior_tree i init es d /\ previous_write i init es) \/
       match route,w with
       | None,_ | Some [],0 => direct_saved prefix_rows i init es z a s own U count F w poly route amount parts
-      | Some [],S _ => registered_cache i init es z a state own U count term ty addr key d F w s poly amount
+      | Some [],S _ => registered_cache False i init es z a state own U count term ty addr key d F w s poly amount
       | Some (_::_),_ =>
           loop_delivered False prefix_rows i init es z state a own U count F w s poly term ty addr key d
       end)) \/
