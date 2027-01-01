@@ -233,7 +233,8 @@ Proof.
 Qed.
 
 Definition after_operand_value E a k K M c rows x reject
-    (changed passed : cell -> nat -> config -> Prop) :=
+    (changed : cell -> nat -> config -> Prop)
+    (passed : cell -> nat -> NativeCxxLogic.heap -> config -> Prop) :=
   let L := NativeUnrTableBuildText.held_sub c rows x M in
   let start := Running (k (NativeUnrTableSubtractText.successful rows x)) K (State M c) in
   (exists term ty ret y w sign,
@@ -251,7 +252,7 @@ Definition after_operand_value E a k K M c rows x reject
       changed cl f (ends ret (Automatic (S c)::Automatic c::K)
         (State (update a cl (expected_heap L (S c) bit)) f) (Normal (rejected err)))) /\
     (forall cl f fields, contents cl = VObj C_Builder fields ->
-      passed cl f (ends ret (Automatic (S c)::Automatic c::K)
+      passed cl f (expected_heap L (S c) bit) (ends ret (Automatic (S c)::Automatic c::K)
         (State (update a cl (expected_heap L (S c) bit)) f) (Normal (accepted VUnit)))) /\
     @NativeUnrTableClientPath.following BeforeGive event NativeUnrTableSubtractReference.ask_event
       NativeUnrTableSubtractReference.write_event E
@@ -260,16 +261,17 @@ Definition after_operand_value E a k K M c rows x reject
       (NativeUnrTableBuildFactCompare.expression_pointer c) (at_cell (S c)) ret)
       (Automatic (S c)::Automatic c::K) (State (expected_heap L (S c) bit) (S (S (S c)))))).
 
-Definition take_operand E a k K M (reject passed : cell -> nat -> config -> Prop) :=
+Definition take_operand E a k K M (reject : cell -> nat -> config -> Prop) (passed : cell -> nat -> NativeCxxLogic.heap -> config -> Prop) :=
   forall cl c rows x fields,
     let R := update a cl M in
     NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
     after_operand_value E a k K R c rows x (reject cl) reject passed.
 
-Lemma take_operand_map : forall E a k K M old passed (new done : cell -> nat -> config -> Prop),
+Lemma take_operand_map : forall E a k K M old passed (new : cell -> nat -> config -> Prop) (done : cell -> nat -> NativeCxxLogic.heap -> config -> Prop),
   take_operand E a k K M old passed ->
   (forall cl d start, old cl d start -> new cl d start) ->
-  (forall cl d start fields, contents cl = VObj C_Builder fields -> passed cl d start -> done cl d start) ->
+  (forall cl d source start fields, contents cl = VObj C_Builder fields ->
+    passed cl d source start -> done cl d source start) ->
   take_operand E a k K M new done.
 Proof.
   intros * Take Lift Finish cl c rows x fields R Below Obj.
@@ -281,7 +283,7 @@ Proof.
     split;[intros f err Error;exact (Lift cl f _ (Fail f err Error))|].
     split;[intros cell f err Error;exact (Lift cell f _ (Updated cell f err Error))|].
     split;[|exact Go]. intros cell f fields' Value.
-    exact (Finish cell f _ fields' Value (Accepted cell f fields' Value)).
+    exact (Finish cell f _ _ fields' Value (Accepted cell f fields' Value)).
 Qed.
 
 Definition next_operand_after E a F L reject passed :=
@@ -313,7 +315,7 @@ Qed.
 Lemma take_right : forall E refute a p n q w sign x y K M,
   a < n -> root q <> a -> fetch (eq_store M n q w sign) q = Some (eq_value w sign x y) ->
   NativeKernelTrees.term_fits y -> fits_width w ->
-  forall reject passed : cell -> nat -> config -> Prop,
+  forall (reject : cell -> nat -> config -> Prop) (passed : cell -> nat -> NativeCxxLogic.heap -> config -> Prop),
   (forall cl c rows z, rejected_right (reject cl) (proposition_rhs refute a p n c) (Automatic c :: K)
     (NativeUnrTableBuildText.held_sub c rows z (update a cl (eq_store M n q w sign)))) ->
   take_operand E a (proposition_lhs refute a p n) K (eq_store M n q w sign) reject passed.
@@ -345,11 +347,11 @@ Lemma paired_tail : forall E a p n b o w s x y M K cl,
   fetch M b = Some (NativeKernelLinear.enc_prim o w s [x;y]) ->
   NativeKernelTrees.term_fits y -> fits_width w ->
   (forall holds, fetch M (at_cell n) = Some (VBool holds) -> Linear.is_comparison o = true ->
-   forall reject passed : cell -> nat -> config -> Prop,
+   forall (reject : cell -> nat -> config -> Prop) (passed : cell -> nat -> NativeCxxLogic.heap -> config -> Prop),
    (forall cell c rows z, rejected_right (reject cell) (compare_rhs a p n c) (Automatic c::K)
      (NativeUnrTableBuildText.held_sub c rows z (update a cell M))) ->
    take_operand E a (compare_lhs a p n) K M reject passed) /\
-  forall ret (reject passed : cell -> nat -> config -> Prop),
+  forall ret (reject : cell -> nat -> config -> Prop) (passed : cell -> nat -> NativeCxxLogic.heap -> config -> Prop),
    (forall cell c rows z, rejected_right (reject cell) (NativeUnrTableBuildOperands.from_rhs (at_cell a) b c)
      (Automatic c::Caller ret::K) (NativeUnrTableBuildText.held_sub c rows z (update a cell M))) ->
    take_operand E a (from_lhs (at_cell a) b) (Caller ret::K) M reject passed.
@@ -443,7 +445,11 @@ Proof.
   exact (passage_join _ [] _ _ _ _ (release_prepared E a V n P _ f d w s t k J answer Early Paid Restore) Exit).
 Qed.
 
-Definition system_pass E a ret K M env places cl f start :=
+Definition below_builder a (source target : NativeCxxLogic.heap) :=
+  forall j, j < a -> lookup j source = lookup j target.
+
+Definition system_pass E a ret K M env places cl f source start :=
+  below_builder a source M /\
   passage E [] start (Running (request_done a env places (fun u => Leave (ret u))) K
     (State (update a cl M) (S f))).
 
@@ -714,7 +720,8 @@ Definition truth_release E a ret F L k K M :=
    temporaries. A literal can return directly or impose 1 <= 0. *)
 Definition truth_exit_at E a k K M (cl : cell) := reject_to E k K (update a cl M).
 
-Definition truth_pass_at E a k K M cl f start :=
+Definition truth_pass_at E a k K M cl f source start :=
+  below_builder a source M /\
   passage E [] start (ends k K (State (update a cl M) f) (Normal (accepted VUnit))).
 
 Lemma boolean_tail : forall E a p n d Q bit addr k J,
@@ -748,6 +755,11 @@ Proof.
         cbn [ends]. unfold rejected. rewrite (Leave false err). do 5 apply pass_leave.
         eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
       * split;[|exact Text]. intros cl f fields' Value. unfold truth_pass_at.
+        split.
+        { intros j Low. unfold expected_heap,NativeUnrTableBuildText.held_sub,bool_heap,V,M,prim_heap,holds_heap.
+          rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
+          rewrite NativeCxxHeapLogic.lookup_update_other by lia.
+          now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
         unfold expected_heap,NativeUnrTableBuildText.held_sub,bool_heap,V,M,prim_heap,holds_heap.
         rewrite !NativeCxxHeapLogic.update_cons_ne by lia. rewrite NativeCxxHeapLogic.update_update.
         cbn [ends]. unfold accepted. rewrite (Leave true VUnit). do 5 apply pass_leave.
@@ -926,7 +938,9 @@ Proof.
     + intros change f prior Bad. exact (Lift change f _ (Reply change f prior Bad)).
     + refine (take_operand_map _ _ _ _ _ _ _ _ _ Next _ _).
       * intros cell. exact (Lift (Some cell)).
-      * intros cell f call changed_fields Value Sent. unfold truth_pass_at in *.
+      * intros cell f source call changed_fields Value (Lower & Sent). split.
+        { intros j Low. rewrite (Lower j Low). unfold N,primitive_heap,prim_heap,holds_heap.
+          now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
         unfold N,primitive_heap,prim_heap,holds_heap in Sent. rewrite !NativeCxxHeapLogic.update_cons_ne in Sent by lia.
         refine (passage_join _ [] _ _ [] _ Sent _).
         cbn [ends]. unfold accepted. rewrite (Exit true VUnit). do 2 apply pass_leave.
@@ -1209,8 +1223,12 @@ Proof.
            2: { split. 2: { eapply take_restored; [exact Take|].
                    refine (take_operand_map _ _ _ _ _ _ _ _ _ Tail _ _).
                    - intros cell. exact (Finish (Some cell)).
-                   - intros cl clock prior new_fields Value Sent.
-                     unfold truth_pass_at in Sent. unfold system_pass.
+                   - intros cl clock original prior new_fields Value (Lower & Sent).
+                     split.
+                     { intros ix LowIx. rewrite (Lower ix LowIx).
+                       unfold N,truth_store,eq_store,eq_memory,NativeUnrTableBuildNormalCompare.normalized_pair,
+                         NativeUnrTableBuildNormalPair.normal_slot.
+                       now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
                      refine (passage_join _ [] _ _ [] _ Sent _).
                      assert (Changed : fetch (update a cl N) (at_cell a) = Some (VObj C_Builder new_fields)).
                      { destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Model) as [old Found].

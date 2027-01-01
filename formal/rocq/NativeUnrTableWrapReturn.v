@@ -1018,7 +1018,8 @@ Definition saved_factor_caller i init es z a (first : bool) own n F N ys x :=
       through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
       NativeKernelLinear.builder_at R a ds limits G fuel_bound B /\
       Linear.sdivs B = [] /\ variable_guard i init es z a (Linear.svarmap B) start /\
-      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\ rows_fit ys /\ fits_wide x).
+      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\
+      LinearCanonical.increasing ys /\ rows_fit ys /\ fits_wide x).
 
 Lemma saved_wrap_caller : forall (first : bool) i init es z a own n F U N d key ys x w s t dest,
   calling (snd z) = Some dest -> value_frame a n F U ->
@@ -1056,7 +1057,7 @@ Proof.
   - refine (Update _ _ _ _ _ _ _ _ Model Low KeyN Typed _ Fit Wide Desc Valid).
     split;[exact Order|split;reflexivity].
   - split;[exact Divs|]. split;[exact Vars|].
-    split;[|exact (conj Fit Wide)].
+    split;[|exact (conj Order (conj Fit Wide))].
     enough (Space : NativeUnrTablePathCoverage.cache_room 0 (Linear.with_value B w s t (Linear.mkE ys x))).
     { destruct first;[exact Space|exact (uncharged_space _ Space)]. }
     unfold NativeUnrTablePathCoverage.cache_room. cbn [Linear.with_value Linear.svalues Linear.svars].
@@ -1374,7 +1375,7 @@ Proof.
   exists pre. split;[exact Here|]. split;[exact Given|].
   exists start,ds,limits,G,(Linear.with_value St 0 s t (Linear.mkE ts (snd poly))).
   split;[exact Fields|]. split;[exact Flow|]. split;[exact Cache|]. split;[exact Built|].
-  split;[exact Divs|]. split;[exact Vars|]. split;[|exact Fits].
+  split;[exact Divs|]. split;[exact Vars|]. split;[|exact (conj (proj1 Same) Fits)].
   exists 1. split;[|vm_compute;discriminate].
   unfold NativeUnrTablePathCoverage.cache_room. cbn [Linear.with_value Linear.svalues Linear.svars].
   rewrite Empty. cbn [List.app List.length]. lia.
