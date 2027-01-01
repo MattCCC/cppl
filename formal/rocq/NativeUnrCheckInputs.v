@@ -139,7 +139,8 @@ Qed.
 
 From CppL Require NativeUnrTableSorted NativeUnrTablePickedHost NativeUnrTableBuildSystemCall
   NativeUnrTablePicks NativeUnrTableSearch NativeUnrTableAlive NativeUnrDefinitionLoads
-  NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery NativeUnrCheckCache.
+  NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery NativeUnrCheckCache
+  NativeUnrTableBuildSystemExit NativeUnrTableBufferFrame.
 From CppL Require Import NativeUnrAdaptive NativeUnrTableLoan NativeUnrBufferHost NativeUnrKernelMembers NativeUnrTableLogic.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i tau own h cmd K :=
@@ -297,7 +298,36 @@ Proof.
       as [Active|(fs & mid & suffix & rho & out & d & result & Split & Body & Tail & At & View & Later & Good)].
     - refine (NativeUnrCheckDelivery.classify_charge i init es z prefix x (e::post)
         picks held mem system _ k J tau own h q f K value l term ds' next
-        Get Demand Ask (ex_intro _ site eq_refl) _).
+        Get Demand Ask (ex_intro _ site eq_refl) _ _).
+      { intros pc0 goal0 pl0 rows locals handler ret builder cl answer tick rho0 saved
+          events mid tail leave frames L final Args ReturnTo Handles Only Late Split Body Remaining
+          Arrived Walk AtEnd.
+        injection Args as <- <- <- <- <-.
+        set (caller := NativeUnrTableBuildSystemCall.system_call pc
+          (VSpan sp (List.length before) (List.length Fs)) goal pl (VSpan a n (List.length G)) k).
+        assert (Client : B.client_at i (at_host i picks held mem caller J)
+          (picks,Running caller J (src held mem))).
+        { destruct Seen as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+        destruct (NativeUnrTableBuildSystemExit.client_response_course i init path picks held mem k J M
+          (NativeCxxValue.next (src held mem)) system _ events rho0 saved leave frames L tick answer
+          Ready Ow Fit Past Client Walk AtEnd) as (plan & pre & Path).
+        pose proof (NativeUnrTableBuildSystemExit.scoped_system i picks held mem k J M
+          (NativeCxxValue.next (src held mem)) pc pl goal ds limits G Fs P a n sp before rest v t
+          builder ret handler plan pre rho0 cl tick answer Ow Client Context Limits Locals Origin
+          Window Goal Valid SizeOK Facts ReturnTo Handles Path
+          ltac:(destruct answer;[exact I|exact (Only _ eq_refl)])) as Good.
+        destruct (NativeUnrCheckSystem.builder_exit_before_load i z k J M (NativeCxxValue.next (src held mem))
+          (VSpan sp (List.length before) (List.length Fs)) (VSpan a n (List.length G)) tick
+          handler ret builder cl answer ltac:(exists tau,own,h,q,f,K;now exists site)
+          ReturnTo Handles Only mid tail rho0 held saved Remaining
+          ltac:(destruct answer;exact Arrived) ltac:(destruct answer;exact AtEnd))
+          as (part & last & suffix & live & SplitAt & Further & Tail & There & Image).
+        refine (Unanswered (events ++ part) last suffix rho0 live tick answer _
+          (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Body Further) Tail
+          ltac:(destruct answer;exact There) ltac:(destruct answer;exact Image)
+          Late (emitted_value _ _ _ _ _ _ _ Good) _).
+        - now rewrite Split,SplitAt,app_assoc.
+        - intros _. exists pc,pl,goal,ds,limits,G,Fs,P. exact (conj Input Good). }
       refine (NativeUnrCheckDelivery.classify_copy i init es z prefix x (e::post)
         picks held mem system _ k J flag s eq_refl Rest (at_host i tau own h (Load q f) K) (ex_intro _ site eq_refl) eq_refl Active _).
       refine (NativeUnrCheckDelivery.last_delivery i init es z Ready Ow Fit Earlier prefix (e::post)

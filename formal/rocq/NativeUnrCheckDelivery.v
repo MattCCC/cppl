@@ -633,7 +633,7 @@ From CppL Require Import NativeKernelInterface NativeKernelEncoding NativeUnrTab
 From CppL Require NativeKernelLinearSystemMain NativeKernelLinearSystem NativeKernelTrees
   NativeUnrTablePathState NativeKernelLinear NativeUnrTableBuilder NativeUnrBufferClient.
 
-Definition first_translation i y suffix z rho owner storage J M a context limit ps goal facts ret :=
+Definition translation_selection (check : bool) i y suffix z rho owner storage J M a context limit ps goal facts ret :=
   exists gap mid ev rest out places k refute p Q,
     let start := NativeUnrTableBuilder.builder_live context limit ps goal facts
       (after_builder arithmetic_kind) ret (at_cell a) in
@@ -647,7 +647,9 @@ Definition first_translation i y suffix z rho owner storage J M a context limit 
     fetch M p = Some (enc_of_prop Q) /\ root p < a /\
     NativeKernelTrees.prop_fits Q /\ NativeKernelLinearSystem.admitted Q /\
     ((places = [] /\ refute = true /\ p = goal) \/
-      exists tail, places = p :: tail /\ refute = false).
+      exists tail, places = p :: tail /\ refute = false) /\
+    (check = true -> refute = true -> Q <> Syntax.PFalse).
+Definition first_translation := translation_selection false.
 
 Lemma start_translation : forall i tau own h q f K v l x ds resume y suffix z
   rho owner storage J M a context limit ps goal facts ret span before Fs remaining w t P obj,
@@ -711,10 +713,87 @@ Proof.
   exists gap,mid,ev,rem,out,places,k,refute,p,Q.
   refine (conj Cut (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
     (conj Seen (conj Choice (conj Reply (conj Read (conj Prior (conj Good (conj Valid _))))))))))))).
-  destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
+  split;[|discriminate]. destruct Which as [(-> & -> & _)|(tail & Shape & Flag & _)].
   - left. split;[reflexivity|]. split;[reflexivity|].
     unfold builder_request,proposition_call in Choice. now injection Choice.
   - right. exists tail. exact (conj Shape Flag).
+Qed.
+
+From CppL Require NativeUnrTableBuildRequest NativeUnrTableArguments Syntax.
+
+Definition open_system i first x es z owner k K M n args :=
+  forall pc goal pl rows locals handler ret a cell result d rho held events mid tail,
+    let leave := fun v => Leave (ret (CReturn v)) in
+    let frames := Automatic a :: system_stack handler n k K in
+    let mem := (a,cell)::system_cells M n rows locals in
+    let final := response_point (actual i) rho owner held leave frames result 0 in
+    args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] ->
+    system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
+    (forall e, result = NativeUnrTableLogic.Thrown e -> NativeCxxLogic.only_allocation e) ->
+    n < d -> es = events ++ tail -> runs x events mid -> runs mid tail z ->
+    at_client mid final -> host_walk first events final ->
+    client_at i final (rho,ends leave frames (State mem d) result) -> False.
+
+Lemma open_translation : forall i tau own h q f K v l t ds resume
+    first x es z owner call F M n args pc target pl rows locals handler ret
+    head y suffix rho storage a context limit ps goal facts cell decls limits G r St,
+  let N := system_cells M n rows locals in
+  let U := (a,cell)::N in let J := system_stack handler n call F in
+  let begin := NativeUnrTableBuilder.builder_live context limit ps goal facts
+    (after_builder arithmetic_kind) ret (at_cell a) in
+  let here := at_host i rho owner storage begin (Automatic a::J) in
+  let current := at_host i tau own h (Load q f) K in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire ds resume -> at_client z current ->
+  open_system i first x es z owner call F M n args ->
+  args = [RLoc pc; RVal rows; RLoc target; RLoc pl; RVal locals] ->
+  system_reply ret -> (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
+  n < a -> es = head ++ suffix -> runs x head y -> host_walk first head here ->
+  NativeKernelLinear.builder_at U a decls limits G r St ->
+  first_translation i y suffix z rho owner storage (Automatic a::J) U a context limit ps goal facts ret ->
+  translation_selection true i y suffix z rho owner storage (Automatic a::J) U a context limit ps goal facts ret.
+Proof.
+  intros * Get Hit Ask End Unfinished Args Reply Catch Later Cut Begin Route Builder
+    (gap & mid & ev & rest & out & places & k & refute & p & Q &
+      Split & Quiet & Prefix & Suffix & Walk & Arrived & Seen & Choice & Answer &
+      Read & Prior & Good & Valid & Which & _).
+  exists gap,mid,ev,rest,out,places,k,refute,p,Q.
+  refine (conj Split (conj Quiet (conj Prefix (conj Suffix (conj Walk (conj Arrived
+    (conj Seen (conj Choice (conj Answer (conj Read (conj Prior (conj Good
+      (conj Valid (conj Which _)))))))))))))).
+  intros _ -> ->. destruct Which as [(-> & _)|(tail & _ & Bad)];[|discriminate].
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  destruct (system_before_leave (actual i) N (S (S a)) a cell decls limits G r St ret J Builder)
+    as (value & cl & Move & Object).
+  set (cmd := proposition_call true a p k).
+  set (frames := Automatic a :: J).
+  set (entry := (rho,Running cmd frames (State U (S a)))).
+  set (leave := fun z0 => Leave (ret (CReturn z0))).
+  set (result := system_ok value).
+  assert (Go : passage (actual i) [] (snd entry)
+    (ends leave frames (State ((a,cl)::N) (S (S a))) result)).
+  { exact (passage_join _ [] _ _ [] _
+      (NativeUnrTableBuildRequest.false_calls (actual i) a p k frames U (S a) true Read)
+      (passage_join _ [] _ _ [] _ (proj1 Answer (actual i) frames U (S a) VUnit fields Obj) Move)). }
+  destruct (client_progress i entry [] (turn (actual i)) rho owner out cmd frames U (S a)
+    leave frames (State ((a,cl)::N) (S (S a))) result []
+    ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate Lost]) Seen Go)
+    as (steps & events & held & _ & Free & Text & _ & Done).
+  destruct (G.client_cut _ _ _ Text mid (ev::rest) z Suffix Arrived)
+    as [(last & tail & Part & Body & Rem & There)|(pt & after & Eq & More & [s0 Here] & Left & Right)].
+  2: { destruct End as [s Last]. rewrite Last in Here.
+       assert (Same : pt = current) by congruence. subst pt.
+       destruct (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Right More
+         ltac:(cbn [result system_ok ends leave];exact I)) as (tail & Paid).
+       unfold requests in Free. rewrite Eq,flat_map_app in Free. apply app_eq_nil in Free as [_ Empty].
+       rewrite Paid in Empty. discriminate Empty. }
+  refine (Unfinished pc target pl rows locals handler ret a cl result (S (S a)) rho held
+    (head ++ gap ++ events) last tail Args Reply Catch ltac:(intros e Bad;discriminate) ltac:(lia)
+    _ _ Rem There _ Done).
+  - rewrite Cut,Split,Part. now repeat rewrite app_assoc.
+  - exact (routed_join _ _ _ _ _ Begin (routed_join _ _ _ _ _ Prefix Body)).
+  - exact (NativeUnrTableArguments.walks_together _ _ _ Route _ _
+      (NativeUnrTableArguments.walks_together _ _ _ Walk _ _ Text)).
 Qed.
 
 Definition builder_born i first x es z owner k K M n j args :=
@@ -739,16 +818,17 @@ Definition builder_born i first x es z owner k K M n j args :=
     NativeUnrTableRouting.stepP before = Some (BeginCell value,after) /\
     at_client after final /\ client_at i final (tau,Running (live (at_cell a)) (Automatic a :: F)
       (born value (State N a))) /\ runs after suffix z /\
-    first_translation i after suffix z tau owner (NativeUnrBufferClient.declared value saved)
+    translation_selection true i after suffix z tau owner (NativeUnrBufferClient.declared value saved)
       (Automatic a :: F) (memory (born value (State N a))) a context limit ps target facts ret.
 
 Lemma birth_before_load : forall i tau own h q f K v l x ds resume first y es z owner k F M n j args,
   let current := at_host i tau own h (Load q f) K in
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
-  f v = Acquire ds resume -> at_client z current -> G.declared_at i first y es z owner k F M n j args ->
+  f v = Acquire ds resume -> at_client z current -> open_system i first y es z owner k F M n args ->
+  G.declared_at i first y es z owner k F M n j args ->
   builder_born i first y es z owner k F M n j args.
 Proof.
-  intros * Get Hit Ask End (pc & rows & goal & pl & locals & Entry & Args & Decl).
+  intros * Get Hit Ask End Unfinished (pc & rows & goal & pl & locals & Entry & Args & Decl).
   pose proof Decl as (fs & mid & rest & rho & out & J & context & limit & ps & target & facts & ret &
     addr & offset & count & fc & fl & d & handler & Split & Before & After & At & Walk & Seen & ReadC &
     ReadS & ReadL & Since & Reply & Frames & Catch & decls & limits & G & Fs & P & span & front &
@@ -796,8 +876,17 @@ Proof.
       rewrite NativeCxxLogic.fetch_there;[exact Read|exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Read Fresh))]. }
     assert (Origin : NativeKernelLinearSystemMain.fact_origin U span val).
     { destruct Root as [Root|Root];[left;now apply Lift|now right]. }
+    subst J.
+    refine (open_translation i tau own h q f K v l x ds resume first y es z owner k F M n args pc goal pl
+      rows locals handler ret (fs ++ setup ++ [BeginCell value]) after rem rho
+      (NativeUnrBufferClient.declared value saved) a context limit ps target facts (Cell 0 value)
+      _ _ _ _ _ Get Hit Ask End Unfinished Args Reply Catch ltac:(unfold a;lia) _ _ _ Builder _).
+    { rewrite Split,Cut. now repeat rewrite <- app_assoc. }
+    { eapply routed_join;[exact Before|]. eapply routed_join;[exact Prefix|]. econstructor;[exact Move|constructor]. }
+    { eapply NativeUnrTableArguments.walks_together;[exact Walk|].
+      eapply NativeUnrTableArguments.walks_together;[exact Block|]. econstructor;[exact Make|constructor]. }
     refine (start_translation i tau own h q f K v l x ds resume after rem z rho owner
-      (NativeUnrBufferClient.declared value saved) (Automatic a::J) U a context limit ps target facts ret
+      (NativeUnrBufferClient.declared value saved) (Automatic a::system_stack handler n k F) U a context limit ps target facts ret
       span front Fs remaining val ty P fields Get Hit Ask End Rest Where Final Obj
       (Lift _ _ Rows) Origin Window Smaller (Lift _ _ Goal) _ Fits Valid Sizes All).
     exact (NativeCxxLogic.fetch_root _ _ _ _ Goal Fresh).
@@ -813,14 +902,16 @@ Lemma classify_charge : forall i init es z prefix x post sigma held mem j args k
   tau own h q f J v l term ds resume,
   fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,term) ->
   f v = Acquire ds resume -> at_client z (at_host i tau own h (Load q f) J) ->
+  open_system i (at_host i sigma held mem (Invoke j args k) K) x post z held k K
+    (memory (src held mem)) (next (src held mem)) args ->
   classified i init es z prefix x post sigma held mem j args k K ->
   classified_at_load i init es z prefix x post sigma held mem j args k K.
 Proof.
-  intros * Get Hit Ask End Covered. split;[exact Covered|].
+  intros * Get Hit Ask End Unfinished Covered. split;[exact Covered|].
   destruct Covered as [[Quiet [Guard [Early|Decl]]]|[_ [_ Decl]]].
   - exfalso. exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
-  - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
-  - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
+  - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Unfinished Decl).
+  - exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Unfinished Decl).
 Qed.
 
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame

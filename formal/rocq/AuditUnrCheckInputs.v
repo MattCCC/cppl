@@ -76,6 +76,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.charged_interval
   NativeUnrCheckDelivery.guard_request
   NativeUnrCheckDelivery.start_translation
+  NativeUnrCheckDelivery.open_translation
   NativeUnrCheckDelivery.birth_before_load
   NativeUnrCheckDelivery.classify_charge
   NativeUnrCheckDelivery.cleanup_before_system
