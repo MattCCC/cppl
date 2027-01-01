@@ -243,6 +243,9 @@ Definition after_operand_value E a k K M c rows x reject :=
     passage E [] start (Running (builder_value a term ty ret) (Automatic c::K) (State L (S (S c))))) \/
   (exists bit ret, boolean_return ret /\
     (exists p n d, k = boolean_reply a p n d) /\
+    (forall f err, core_error err ->
+      reject f (ends ret (Automatic (S c)::Automatic c::K) (State (expected_heap L (S c) bit) f)
+        (Normal (rejected err)))) /\
     @NativeUnrTableClientPath.following BeforeGive event NativeUnrTableSubtractReference.ask_event
       NativeUnrTableSubtractReference.write_event E
       [ChangeCell false (NativeUnrTableSubtractText.constant_field (at_cell (S c))) (V_wide (expected_bit bit))]
@@ -263,10 +266,11 @@ Lemma take_operand_map : forall E a k K M old (new : cell -> nat -> config -> Pr
 Proof.
   intros * Take Lift cl c rows x fields R Below Obj.
   destruct (Take cl c rows x fields Below Obj) as
-    [(term & ty & ret & y & w & sign & Read & Away & Small & TypeAt & Apart & Width & Back & Fail & Go)|Local].
+    [(term & ty & ret & y & w & sign & Read & Away & Small & TypeAt & Apart & Width & Back & Fail & Go)|(bit & ret & Back & Frame & Fail & Go)].
   - left. exists term,ty,ret,y,w,sign. do 7 (split;[assumption|]).
     split;[|exact Go]. intros d err Error. exact (Lift cl d _ (Fail d err Error)).
-  - now right.
+  - right. exists bit,ret. split;[exact Back|]. split;[exact Frame|]. split;[|exact Go].
+    intros f err Error. exact (Lift cl f _ (Fail f err Error)).
 Qed.
 
 Definition next_operand_after E a F L reject :=
@@ -392,24 +396,6 @@ Proof.
     left. exact (conj eq_refl (conj eq_refl (conj Cmp (conj (ex_intro _ holds Flag) (Fail cell c rows z))))).
   - intros ret reject Fail cell c rows z fields R Below Obj. apply Side with (fields:=fields);[exact Below|exact Obj|].
     right. split;[reflexivity|]. exists ret. exact (conj eq_refl (Fail cell c rows z)).
-Qed.
-
-Lemma boolean_tail : forall E a p n d M bit K,
-  a < n -> n < d -> fetch M (at_cell n) = Some (VBool bit) ->
-  forall reject, take_operand E a (boolean_reply a p n d) (Automatic d::K) (bool_heap M d) reject.
-Proof.
-  intros * Early Later Flag reject cell c rows z fields R Below Obj.
-  unfold R,bool_heap in *. rewrite NativeCxxHeapLogic.update_cons_ne in Below,Obj |- * by lia.
-  set (V := update a cell M) in *.
-  change (fetch (bool_heap V d) (at_cell a) = Some (VObj C_Builder fields)) in Obj.
-  assert (Time : d < c) by (exact (Below d _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _))).
-  destruct (expected_assignment E V n a p d c bit rows z fields K) as (ret & Leave & Text).
-  - unfold impossible_heap,NativeUnrTableBuildText.held_sub,bool_heap.
-    rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-    unfold V,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia). exact Flag.
-  - unfold expected_heap,NativeUnrTableBuildText.held_sub.
-    rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia). exact Obj.
-  - right. exists bit,ret. split;[exact Leave|]. split;[now exists p,n,d|exact Text].
 Qed.
 
 Definition refusal_after E a F L ret K M r :=
@@ -713,6 +699,31 @@ Definition truth_release E a ret F L k K M :=
    temporaries. A literal can return directly or impose 1 <= 0. *)
 Definition truth_exit_at E a k K M (cl : cell) := reject_to E k K (update a cl M).
 
+Lemma boolean_tail : forall E a p n d Q bit addr k J,
+  let M := prim_heap Q n bit addr in
+  let K := prim_frames n k J in
+  a < n -> n < d -> fetch M (at_cell n) = Some (VBool bit) ->
+  take_operand E a (boolean_reply a p n d) (Automatic d::K) (bool_heap M d) (truth_exit_at E a k J Q).
+Proof.
+  intros E a p n d Q bit addr k J M K Early Later Flag cell c rows z fields R Below Obj.
+  unfold R,bool_heap in *. rewrite NativeCxxHeapLogic.update_cons_ne in Below,Obj |- * by lia.
+  set (V := update a cell M) in *.
+  change (fetch (bool_heap V d) (at_cell a) = Some (VObj C_Builder fields)) in Obj.
+  assert (Time : d < c) by (exact (Below d _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _))).
+  destruct (expected_assignment E V n a p d c bit rows z fields K) as (ret & Leave & Text).
+  - unfold impossible_heap,NativeUnrTableBuildText.held_sub,bool_heap.
+    rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+    unfold V,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia). exact Flag.
+  - unfold expected_heap,NativeUnrTableBuildText.held_sub.
+    rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia). exact Obj.
+  - right. exists bit,ret. split;[exact Leave|]. split;[now exists p,n,d|]. split;[|exact Text].
+    intros f err Error. exists [],f,(Normal (rejected err)). split;[lia|].
+    split;[exists err;now split|]. split;[exact I|].
+    unfold V,M,prim_heap,holds_heap. rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
+    cbn [ends]. unfold rejected. rewrite (Leave false err). do 5 apply pass_leave.
+    eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
+Qed.
+
 Definition truth_prefix E a ds limits G St k K M n start :=
   (exists d, n < d /\ passage E [] start (ends k K (State M d) (Normal (accepted VUnit)))) \/
   (exists ret J L d,
@@ -776,7 +787,7 @@ Proof.
     split;[exact Away|]. split;[exact Size|]. split;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|].
     split;[change (d <> a);lia|]. split;[unfold fits_width;lia|].
     split.
-    2: { apply (boolean_tail E a p n d N holds (prim_frames n k K) Early ltac:(lia)).
+    2: { apply (boolean_tail E a p n d M holds addr k K Early ltac:(lia)).
          unfold N,prim_heap,holds_heap. rewrite NativeCxxLogic.fetch_there by (change (n <> S (S n));lia).
          exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
     intros change f result Bad. unfold N,bool_heap,prim_heap,holds_heap.

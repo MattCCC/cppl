@@ -902,7 +902,7 @@ Lemma finished_limits : forall (open_case : Prop) i init es z a,
   S d < b -> 0 < ix -> fits_index ix -> NativeKernelLinear.machine_width w ->
   NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound)
     (with_wrap St w s v (Linear.mkE ps x)) ->
-  wrap_continues i b T K ret k -> wrap_retained open_case i init a prefix ps St ->
+  wrap_continues i b T K ret k -> wrap_retained open_case i init es z a prefix ps St ->
   limit_item prefix i init es z a L c (S d) ty k T ys tau own g ->
   LinearCanonical.increasing ps -> rows_fit ps ->
   every (fun r => fits_wide (snd r * -1)) ps ->
@@ -950,7 +950,7 @@ Proof.
   - assert (Guard : (cache_write i init es z (src held mem) a ->
         cache_write i init es z (src held mem) a /\ open_case) \/
         calls_before (reads_field (cache_field a)) i init a (List.length prefix) /\ Linear.svalues St = []).
-    { destruct Status as [Open|Tracked];[left;intro E;exact (conj E Open)|now right]. }
+    { destruct Status as [Open|[[Calls _] [Empty _]]];[left;intro E;exact (conj E Open)|right;exact (conj Calls Empty)]. }
     exact (exit_from_bound_rows _ prefix _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
       poly ps cl ds limits G St v g tau b lo hi k rho held mem cmd J End Path Low Away Ty Input Model
       Room Fresh Index Valid Width FitRows Inc Order After Guard Both finish Deliver).
@@ -1000,7 +1000,10 @@ Proof.
         refine (finished_limits open_case _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
           poly [(0,amount)] cl ds limits G St v g tau b lo hi c k prefix
           rho held mem cmd J End Path Low Away Ty Input Fresh Index Valid Width Model After _ Item _ _ _ _ _).
-        -- split;[exact Room|]. split;[constructor;[exact Index|constructor]|right;exact (conj (proj1 Reads F_values_ ltac:(discriminate) ltac:(discriminate)) (proj1 Keys))].
+        -- split;[exact Room|]. split;[constructor;[exact Index|constructor]|right].
+           split;[split;[exact (proj1 Reads F_values_ ltac:(discriminate) ltac:(discriminate))|
+                         exact (proj1 Reads F_divisions_ ltac:(discriminate) ltac:(discriminate))]|].
+           destruct Keys as (Empty & Divs & Known). exact (conj Empty (conj Divs (Known prefix Reads))).
         -- constructor;constructor.
         -- split;[split;[unfold fits_index;cbn;lia|exact Wide]|exact I].
         -- exact (conj Neg I).
@@ -1008,17 +1011,115 @@ Proof.
              prefix _ (fun H => proj2 H) Reads Keys).
 Qed.
 
-Definition finite_caller_by (stop : Prop -> Prop) open_case i init es z state a own M n F w (poly : Normalize.poly) ps :=
+Definition saved_factor_caller i init es z a (first : bool) own n F N ys x :=
+  caller_read_at (Nat.pred fuel_bound) i init es z a own n F N ys x
+    (fun _ _ R pre _ _ => exists start ds limits G B,
+      (if first then NativeUnrTableSingleReturn.clear_fields i init a start else saved_fields i init a start) /\
+      through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
+      NativeKernelLinear.builder_at R a ds limits G fuel_bound B /\
+      Linear.sdivs B = [] /\ variable_guard i init es z a (Linear.svarmap B) start /\
+      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\ rows_fit ys).
+
+Lemma saved_wrap_caller : forall (first : bool) i init es z a own n F U N d key ys x w s t dest,
+  calling (snd z) = Some dest -> value_frame a n F U ->
+  NativeKernelLinearMembers.moved a U N -> key < d -> key <> a ->
+  fetch U (at_cell key) = Some (enc_typed w s t) ->
+  NativeKernelLinearValues.key_fits (w,s,t) -> Syntax.int_ty_ok w s = true ->
+  fst (Normalize.read w s t) <> [] ->
+  Linear.single (fst (Normalize.read w s t)) (snd (Normalize.read w s t)) = None ->
+  LinearCanonical.increasing ys ->
+  forall start ds limits G B,
+  (if first then NativeUnrTableSingleReturn.clear_fields i init a start else saved_fields i init a start) ->
+  read_exit_from start i init es z a own n F N ys x d key ->
+  NativeKernelLinear.builder_at N a ds limits G (Nat.pred fuel_bound) B ->
+  Linear.svalues B = [] -> Linear.sdivs B = [] -> variable_guard i init es z a (Linear.svarmap B) start ->
+  0 < List.length (Linear.svars B) -> Linear.bounded (List.length (Linear.svars B)) (Linear.mkE ys x) ->
+  LinearConsistency.wraps B (Linear.mkE ys x) -> rows_fit ys -> fits_wide x ->
+  saved_factor_caller i init es z a first own n F N ys x.
+Proof.
+  intros * End Frame Move Low Away Key Typed Valid Terms Many Order
+    start ds limits G B Clear Read Model Empty Divs Vars Count Bound Wrap Fit Wide.
+  refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
+    (Nat.le_refl _) End (value_frame_moved _ _ _ _ _ Frame Move)
+    (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Read _).
+  intros f w' s' t' k K L R Stack Heap Apart Update pre who tick Returned Flow Cache.
+  assert (KeyN : fetch N (at_cell key) = Some (enc_typed w s t)).
+  { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other.
+    - exact Key.
+    - exact Away. }
+  assert (Desc : LinearConsistency.described B w s t (Linear.mkE ys x)).
+  { split;[exact Bound|].
+    destruct (fst (Normalize.read w s t)) as [|p ps] eqn:Shape;[contradiction|].
+    rewrite Many. now right. }
+  exists start,ds,limits,G,(Linear.with_value B w s t (Linear.mkE ys x)).
+  split;[exact Clear|]. split;[exact Flow|]. split;[exact Cache|]. split.
+  - refine (Update _ _ _ _ _ _ _ _ Model Low KeyN Typed _ Fit Wide Desc Valid).
+    split;[exact Order|split;reflexivity].
+  - split;[exact Divs|]. split;[exact Vars|].
+    split;[|exact Fit].
+    enough (Space : NativeUnrTablePathCoverage.cache_room 0 (Linear.with_value B w s t (Linear.mkE ys x))).
+    { destruct first;[exact Space|exact (uncharged_space _ Space)]. }
+    unfold NativeUnrTablePathCoverage.cache_room. cbn [Linear.with_value Linear.svalues Linear.svars].
+    rewrite Empty. cbn [List.app List.length]. lia.
+Qed.
+
+Lemma repeated_wrap_delivery : forall (open_case : Prop) i init es z a own M n F w s ps x ds limits G St v d key
+    (poly : Normalize.poly) prefix state dest,
+  calling (snd z) = Some dest -> value_frame a n F M -> save_input a d key M w s ->
+  Syntax.int_ty_ok w s = true -> loop_key open_case M key w s poly ->
+  LinearCanonical.increasing ps -> wrap_retained open_case i init es z a prefix ps St ->
+  wrap_delivery (fun N ys x => open_case \/ saved_factor_caller i init es z a false own n F N ys x)
+    (cache_write i init es z state a /\ open_case) i init es z a own M n F w s ps x ds limits G St v d key
+    (terms_only i init prefix).
+Proof.
+  intros * End Frame Input Valid [Open|(Many & t & Read & Typed & Key)] Inc
+    (_ & EarlierKeys & Status) N Move Model Fit Wide Seen;[now left|].
+  destruct Seen as [[_ Open]|(start & Flow & Exit)];[now left|].
+  destruct Status as [Open|(Fields & Empty & Divs & Vars)];[now left|right].
+  destruct (saved_fields_through _ _ _ _ _ _ _ _ Fields Vars Flow) as [Safe Known].
+  assert (Apart : key <> a).
+  { destruct Input as (_ & _ & ds0 & limits0 & G0 & B & t0 & Base & _).
+    intro Eq. subst key. destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Base) as [fields Get].
+    rewrite Key in Get. discriminate. }
+  set (ix := List.length (Linear.svars St)).
+  set (var := Linear.mkV Linear.RWrap w s v (Linear.mkE ps x)).
+  assert (Size : Linear.svars (wrapped_state St w s v (Linear.mkE ps x)) = Linear.svars St ++ [var])
+    by (destruct w;reflexivity).
+  apply Forall_map in EarlierKeys.
+  assert (Order : LinearCanonical.increasing (ps ++ [(ix,neg_mod w)])).
+  { refine (proj2 (proj2 (NativeKernelLinearSteps.rows_beyond ps ix (neg_mod w) Inc _))).
+    apply every_forall. exact EarlierKeys. }
+  refine (saved_wrap_caller false _ _ _ _ _ _ _ _ _ _ d key _ _ w s t _ End Frame Move
+    (proj1 Input) Apart Key Typed Valid _ _ Order start ds limits G _ Safe Exit Model _ _ _ _ _ _ Fit Wide).
+  - rewrite Read. intro Bad. rewrite Bad in Many. cbn in Many. lia.
+  - rewrite Read. destruct (fst poly) as [|p [|q more]];try (cbn in Many;lia). destruct p. reflexivity.
+  - destruct w;exact Empty.
+  - destruct w;exact Divs.
+  - destruct w;exact Known.
+  - rewrite Size,length_app. cbn. lia.
+  - unfold Linear.bounded. rewrite Size,length_app. cbn [Linear.eterms List.length].
+    apply Forall_app. split.
+    + refine (Forall_impl _ _ EarlierKeys). intros [idx cf] Bound. cbn in Bound |- *. lia.
+    + constructor;[cbn;unfold ix;lia|constructor].
+  - exists ix,(neg_mod w),var. split;[apply in_or_app;right;now left|].
+    split;[|reflexivity]. rewrite Size. unfold ix. rewrite nth_error_app2 by lia. now rewrite Nat.sub_diag.
+Qed.
+
+Definition finite_caller_for (complete : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop)
+    (stop : Prop -> Prop) open_case i init es z state a own M n F w (poly : Normalize.poly) ps :=
   (exists clock, prior_tree i init es clock) \/ (cache_write i init es z state a /\ open_case) \/
   stop (exists tau N c msg,
       (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text) /\
     value_released i init es z a own n F M tau N c (Normal (diagnostic_value msg))) \/
   exists N ix, NativeKernelLinearMembers.moved a M N /\ 0 < ix /\ fits_index ix /\
-    caller_read i init es z a own n F N (ps ++ [(ix,neg_mod w)]) (Linear.centered w (snd poly)).
+    caller_read i init es z a own n F N (ps ++ [(ix,neg_mod w)]) (Linear.centered w (snd poly)) /\
+    complete N (ps ++ [(ix,neg_mod w)]) (Linear.centered w (snd poly)).
 
+Definition finite_caller_by := finite_caller_for (fun _ _ _ => True).
 Definition finite_caller := finite_caller_by (fun P => P).
 
-Lemma finite_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
+Lemma finite_to_caller_with : forall (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop)
+    (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall own M n term ty f key d F w s poly ps rho held mem cmd J,
@@ -1027,13 +1128,18 @@ Lemma finite_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
   fetch M ty = Some (type_value w s) -> value_frame a n F M -> save_input a d key M w s ->
   gathered_at prefix_rows a M w s poly (List.length (fst poly)) ps ->
   wrap_exit_rows open_case i init es z a own M n term ty f key d F w s poly ps ->
+  (forall prefix ds limits G St v, LinearCanonical.increasing ps ->
+    wrap_retained open_case i init es z a prefix ps St ->
+    wrap_delivery finish (cache_write i init es z (src held mem) a /\ open_case)
+      i init es z a own M n F w s ps (Linear.centered w (snd poly)) ds limits G St v d key
+      (terms_only i init prefix)) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  finite_caller open_case i init es z (src held mem) a own M n F w poly ps.
+  finite_caller_for finish (fun P => P) open_case i init es z (src held mem) a own M n F w poly ps.
 Proof.
-  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Frame Input
+  intros finish open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Frame Input
     (ds0 & limits0 & G0 & St0 & ts & Base & _ & _ & Gather)
     [(tau & N & c & Released)|(cl & tau & b & lo & hi & c & ds & limits & G & St & v & g & k &
-      Fresh & Index & Valid & Width & Model & After & prefix & Retained & Item)].
+      Fresh & Index & Valid & Width & Model & After & prefix & Retained & Item)] Deliver.
   { right;right;right;left. exists tau,N,c,NativeUnrTablePathMove.full_message.
     split;[now left|exact Released]. }
   destruct (NativeKernelLinearValueModel.gathered_keeps _ _ _ _
@@ -1048,8 +1154,8 @@ Proof.
       exact (All r (Permutation.Permutation_in _ Perm InR)). }
   destruct (finished_limits open_case _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
     poly ps cl ds limits G St v g tau b lo hi c k prefix rho held mem cmd J End Path Low Away Ty Input
-    Fresh Index Valid Width Model After Retained Item Inc Fits NegRows (fun _ _ _ => True) (fun _ _ _ _ _ _ => I))
-    as [Done|[Lost|(N & Moved & [Error|(gen & j & Pos & FitJ & Saved & _)])]].
+    Fresh Index Valid Width Model After Retained Item Inc Fits NegRows finish (Deliver prefix ds limits G St v Inc Retained))
+    as [Done|[Lost|(N & Moved & [Error|(gen & j & Pos & FitJ & Saved & Returned)])]].
   - now left.
   - right;now left.
   - destruct Error as (picks & clk & r & Kind & Paid & Past).
@@ -1058,20 +1164,40 @@ Proof.
   - destruct (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End
       (value_frame_moved _ _ _ _ _ Frame Moved) Saved) as [Write|Return].
     + right;right;now left.
-    + right;right;right;right. exists N,j. exact (conj Moved (conj Pos (conj FitJ Return))).
+    + right;right;right;right. exists N,j. exact (conj Moved (conj Pos (conj FitJ (conj Return Returned)))).
 Qed.
 
-Definition loop_delivered_for (returned : NativeCxxLogic.heap -> list (nat * Z) -> Prop -> Prop)
+Lemma finite_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall own M n term ty f key d F w s poly ps rho held mem cmd J,
+  let dest := at_host i rho held mem cmd J in
+  calling (snd z) = Some dest -> declaration_path i init es z (src held mem) a -> a < d -> root ty <> a ->
+  fetch M ty = Some (type_value w s) -> value_frame a n F M -> save_input a d key M w s ->
+  gathered_at prefix_rows a M w s poly (List.length (fst poly)) ps ->
+  wrap_exit_rows open_case i init es z a own M n term ty f key d F w s poly ps ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  finite_caller open_case i init es z (src held mem) a own M n F w poly ps.
+Proof.
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Frame Input Gather Scan.
+  exact (finite_to_caller_with (fun _ _ _ => True) open_case prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior
+    own M n term ty f key d F w s poly ps rho held mem cmd J End Path Low Away Ty Frame Input Gather Scan
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => I)).
+Qed.
+
+Definition loop_delivered_for (bounded : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop) (returned : NativeCxxLogic.heap -> list (nat * Z) -> Prop -> Prop)
     (stop : Prop -> Prop) open_case prefix_rows i init es z state a own M n F w s poly term ty f key d :=
   loop_observed stop open_case prefix_rows (fun _ _ P => P) (fun _ P => P) i init es z state a own M n F w s poly term ty f key d /\
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
     loop_observed stop open_case prefix_rows (fun _ rows P => returned U rows P /\
       (w <> 0 -> wrap_exit_rows open_case i init es z a own U n term ty f key d F w s poly rows /\
-                 finite_caller_by stop open_case i init es z state a own U n F w poly rows))
+                 finite_caller_for bounded stop open_case i init es z state a own U n F w poly rows))
       (fun j P => selection_stop_by stop i init es z a own n F U w s poly j /\ P)
       i init es z state a own U n F w s poly term ty f key d.
 
-Definition loop_delivered_by := loop_delivered_for (fun _ _ P => P).
+Definition loop_delivered_by stop open_case prefix_rows i init es z state a own M n F :=
+  loop_delivered_for (fun N ys x => open_case \/ saved_factor_caller i init es z a false own n F N ys x)
+    (fun _ _ P => P) stop open_case prefix_rows i init es z state a own M n F.
 Definition loop_delivered := loop_delivered_by (fun P => P).
 
 Lemma loop_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
@@ -1100,13 +1226,26 @@ Proof.
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. now left.
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. right;now left.
   - assert (Reach : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-      (w <> 0 -> finite_caller open_case i init es z (src held mem) a own U n F w poly ps)).
+      (w <> 0 -> finite_caller_for (fun N ys x => open_case \/ saved_factor_caller i init es z a false own n F N ys x)
+        (fun P => P) open_case i init es z (src held mem) a own U n F w poly ps)).
     { destruct (Nat.eq_dec w 0) as [->|NZ];[right;contradiction|].
       assert (TyU : fetch U ty = Some (type_value w s)).
       { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away.
         exact Ty. }
-      destruct (finite_to_caller open_case prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own U n term ty f key d F w s poly ps
-        rho held mem op J End Path Low Away TyU (value_frame_moved _ _ _ _ _ Frame Move) InU Gather (Wrap NZ))
+      assert (KeyU : loop_key open_case U key w s poly).
+      { destruct KeyInfo as [Open|(Many & t & Eq & Typed & Key)];[now left|right].
+        split;[exact Many|]. exists t. split;[exact Eq|]. split;[exact Typed|].
+        assert (Apart : key <> a).
+        { destruct Input as (_ & _ & ds & limits & G & B & t0 & Base & _).
+          intro Same. subst key. destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Base) as [fields Get].
+          rewrite Key in Get. discriminate. }
+        destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Apart. exact Key. }
+      pose proof (value_frame_moved _ _ _ _ _ Frame Move) as FrameU.
+      destruct (finite_to_caller_with (fun N ys x => open_case \/ saved_factor_caller i init es z a false own n F N ys x)
+        open_case prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own U n term ty f key d F w s poly ps
+        rho held mem op J End Path Low Away TyU FrameU InU Gather (Wrap NZ)
+        (fun prefix ds limits G St v => repeated_wrap_delivery open_case _ _ _ _ _ _ _ _ _ _ _ _ _
+           ds limits G St v d key poly prefix (src held mem) _ End FrameU InU Valid KeyU))
         as [Done|Exit];[now left|right;intros _;exact Exit]. }
     destruct Reach as [Done|Exit];[now left|].
     right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|].
@@ -1221,15 +1360,6 @@ Definition wrap_failure (keep : slot_history) (stop : Prop -> Prop) i init es z 
       (Normal (diagnostic_value msg)) ->
     forall P : Prop, P -> stop P.
 
-Definition saved_factor_caller i init es z a (first : bool) own n F N ys x :=
-  caller_read_at (Nat.pred fuel_bound) i init es z a own n F N ys x
-    (fun _ _ R pre _ _ => exists start ds limits G B,
-      (if first then NativeUnrTableSingleReturn.clear_fields i init a start else saved_fields i init a start) /\
-      through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
-      NativeKernelLinear.builder_at R a ds limits G fuel_bound B /\
-      Linear.sdivs B = [] /\ variable_guard i init es z a (Linear.svarmap B) start /\
-      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\ rows_fit ys).
-
 Definition wrapped_caller i init es z a := saved_factor_caller i init es z a true.
 
 Lemma repeated_caller : forall i init es z a own n F M d key s poly rows,
@@ -1263,25 +1393,9 @@ Lemma wrapped_to_caller : forall i init es z a own n F U N d key ys x w s t dest
 Proof.
   intros * End Frame Move Low Away Key Typed Valid Terms Many Order
     (start & ds & limits & G & B & Clear & Read & Model & (Empty & Divs & Vars) & Count & Bound & Wrap & Fit & Wide).
-  refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
-    (Nat.le_refl _) End (value_frame_moved _ _ _ _ _ Frame Move)
-    (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Read _).
-  intros f w' s' t' k K L R Stack Heap Apart Update pre who tick Returned Flow Cache.
-  assert (KeyN : fetch N (at_cell key) = Some (enc_typed w s t)).
-  { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other.
-    - exact Key.
-    - exact Away. }
-  assert (Desc : LinearConsistency.described B w s t (Linear.mkE ys x)).
-  { split;[exact Bound|].
-    destruct (fst (Normalize.read w s t)) as [|p ps] eqn:Shape;[contradiction|].
-    rewrite Many. now right. }
-  exists start,ds,limits,G,(Linear.with_value B w s t (Linear.mkE ys x)).
-  split;[exact Clear|]. split;[exact Flow|]. split;[exact Cache|]. split.
-  - refine (Update _ _ _ _ _ _ _ _ Model Low KeyN Typed _ Fit Wide Desc Valid).
-    split;[exact Order|split;reflexivity].
-  - split;[exact Divs|]. split;[exact (Vars start Clear)|].
-    split;[|exact Fit]. unfold NativeUnrTablePathCoverage.cache_room. cbn [Linear.with_value Linear.svalues Linear.svars].
-    rewrite Empty. cbn [List.app List.length]. lia.
+  exact (saved_wrap_caller true _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Move Low Away Key
+    Typed Valid Terms Many Order start ds limits G B Clear Read Model Empty Divs (Vars start Clear)
+    Count Bound Wrap Fit Wide).
 Qed.
 
 Definition registered_cache_with (keep : slot_history) (stop : Prop -> Prop) (open_case : Prop) i init es z a state own U n term ty f key d F w s poly amount :=

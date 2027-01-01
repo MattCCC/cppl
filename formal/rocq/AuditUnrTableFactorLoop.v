@@ -8,4 +8,5 @@ Print Assumptions NativeUnrTableFactorLoop.routed_choice
   NativeUnrTableFactorLoop.loop_both
   NativeUnrTableFactorLoop.loop_in_run
   NativeUnrTableFactorLoop.loop_after_rows
+  NativeUnrTableFactorLoop.saved_fields_through
   NativeUnrTableFactorLoop.no_scalar_raised.

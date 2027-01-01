@@ -403,11 +403,23 @@ From Stdlib Require Permutation.
 Local Abbreviation neg_mod := NativeUnrTablePathWrapText.negative_modulus.
 
 
-Definition wrap_retained (open_case : Prop) i init a (origin : list event) (ps : list (nat * Z)) St :=
+Definition wrap_retained (open_case : Prop) i init es z a (origin : list event) (ps : list (nat * Z)) St :=
   NativeUnrTablePathCoverage.cache_room 0 St /\
   Forall (fun j => j < List.length (Linear.svars St)) (map fst ps) /\
-  (open_case \/ calls_before (reads_field (NativeCxxValue.member (at_cell a) F_values_)) i init a (List.length origin) /\
-    Linear.svalues St = []).
+  (open_case \/ saved_fields i init a origin /\ Linear.svalues St = [] /\
+    Linear.sdivs St = [] /\ variable_guard i init es z a (Linear.svarmap St) origin).
+
+Lemma saved_fields_through : forall i init es z a keys pre later,
+  saved_fields i init a pre -> variable_guard i init es z a keys pre ->
+  terms_only i init pre later ->
+  saved_fields i init a later /\ variable_guard i init es z a keys later.
+Proof.
+  intros * [Read See] Known Flow. split.
+  - split;[exact (other_fields _ _ _ _ Flow a F_values_ ltac:(discriminate) Read)|
+           exact (other_fields _ _ _ _ Flow a F_divisions_ ltac:(discriminate) See)].
+  - intros state vt Eq Table node Life After. apply (Known state vt Eq Table node Life).
+    exact (field_since_join _ _ _ _ _ _ _ (variable_interval _ _ _ _ _ Flow) After).
+Qed.
 
 Lemma no_scalar_raised : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -430,7 +442,7 @@ Definition wrap_exit_rows open_case i init es z a own M n term ty f key d F w s 
     S d < b /\ 0 < ix /\ fits_index ix /\ NativeKernelLinear.machine_width w /\
     NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound)
       (with_wrap St w s v (Linear.mkE ps x)) /\
-    wrap_continues i b J K ret k /\ (exists prefix, wrap_retained open_case i init a prefix ps St /\
+    wrap_continues i b J K ret k /\ (exists prefix, wrap_retained open_case i init es z a prefix ps St /\
     limit_item prefix i init es z a L c (S d) ty k J ys tau own g).
 
 Lemma wrap_limit_rows : forall (open_case : Prop) origin i init es z a,
@@ -441,7 +453,7 @@ Lemma wrap_limit_rows : forall (open_case : Prop) origin i init es z a,
   calling (snd z) = Some (at_host i rho held mem cmd J) ->
   value_frame a n F M -> save_input a d key M w s -> root ty <> a ->
   fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
-  wrap_received_rows (wrap_retained open_case i init a origin ps) origin i init es z a own M n term ty f key d F w s poly ps ->
+  wrap_received_rows (wrap_retained open_case i init es z a origin ps) origin i init es z a own M n term ty f key d F w s poly ps ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   wrap_exit_rows open_case i init es z a own M n term ty f key d F w s poly ps.
 Proof.
@@ -477,8 +489,9 @@ Proof.
     split;[exact Model|]. split;[exact After|].
     exists pre. split;[|exact Item]. destruct Extra as (Room & Keys & Status).
     split;[exact Room|]. split;[exact Keys|].
-    destruct Status as [Open|[Reads Empty]];[now left|right].
-    exact (conj (other_fields _ _ _ _ Flow a F_values_ ltac:(discriminate) Reads) Empty).
+    destruct Status as [Open|(Fields & Empty & Divs & Known)];[now left|right].
+    destruct (saved_fields_through _ _ _ _ _ _ _ _ Fields Known Flow) as [Current Vars].
+    exact (conj Current (conj Empty (conj Divs Vars))).
 Qed.
 
 Lemma finite_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
@@ -517,11 +530,13 @@ Proof.
   destruct Gather as (_ & Inc & _ & Fits). pose proof (ordered_keys ps Inc Fits) as Keys.
   assert (Index : 0 < List.length (Linear.svars St)).
   { pose proof (proj1 Indices) as Key. change (ix < List.length (Linear.svars St)) in Key. lia. }
-  assert (Keep : wrap_retained open_case i init a pre ps St).
+  assert (Keep : wrap_retained open_case i init es z a pre ps St).
   { split;[exact Room|]. split.
     - apply Forall_map. apply every_forall in Indices. exact Indices.
-    - destruct Current as [Open|[_ (Reads & Empty & _)]];[now left|right].
-      exact (conj Reads (empty_cache_model _ _ _ _ _ _ _ Builder Empty)). }
+    - destruct Current as [Open|[Known (Reads & Empty & Divs & NoDiv)]];[now left|right].
+      split;[exact (conj Reads Divs)|]. split;[exact (empty_cache_model _ _ _ _ _ _ _ Builder Empty)|].
+      split;[exact (proj1 (empty_division_model _ _ _ _ _ _ _ Builder) NoDiv)|].
+      exact (variable_guard_from _ _ _ _ _ _ _ _ _ _ _ _ Builder Known). }
   destruct (centered_rows _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h M clock a
     term ty n f key d F (S w) s poly gen ix amount more ds limits G _ St rho held mem op J
     Cut Beg Rem End At Terms Small Builder Ty Valid Wide) as [Done|[Fail|Item]].
@@ -530,13 +545,13 @@ Proof.
   - destruct (wrap_rows_in_run pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
       (S w) s poly gen ix amount more rho held mem op J End Low Small Ty Valid (Nat.neq_succ_0 _)
       Fits ltac:(exists ds,limits,G,St;exact (conj Builder Indices)) Item) as [Done|Returned];[now left|].
-    destruct (register_rows (wrap_retained open_case i init a pre ps) pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
+    destruct (register_rows (wrap_retained open_case i init es z a pre ps) pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
       (S w) s poly gen ps rho held mem op J End Low Small Ty Away Valid (Nat.neq_succ_0 _)
       ltac:(exists ds,limits,G,St;exact (conj Builder (conj Index Keep))) Keys Norm Returned)
       as [Done|Ask];[now left|].
     exact (wrap_limit_rows open_case pre _ _ _ _ a Ready Ow Fit Earlier Prior own M n term ty f key d F
       (S w) s poly ix amount more rho held mem op J End Frame Input Away Ty Valid (Nat.neq_succ_0 _)
-      (wrap_reply_rows (wrap_retained open_case i init a pre ps) pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
+      (wrap_reply_rows (wrap_retained open_case i init es z a pre ps) pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
         (S w) s poly gen ps _ End Low (fun _ Held _ => proj1 (proj2 Held)) Keys Ask)).
 Qed.
 
