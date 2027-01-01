@@ -406,6 +406,26 @@ Definition system_declaration_by (track : option test_site_type) i first owner c
 
 Definition system_declaration := system_declaration_by None.
 
+Definition diagnostic_path (track : bool) site i N limits len first es last :=
+  let path := walk NativeUnrBufferEndpoint.point event non_table_step first es last in
+  if track then path /\
+    (max_arithmetic_facts limits < len \/
+     (len <= max_arithmetic_facts limits /\ Z.of_nat (max_term_depth limits) = 4294967295%Z) \/
+     failed_charges site i N first es)
+  else path.
+
+Lemma retain_diagnostic : forall (start finish : NativeUnrBufferEndpoint.point -> list event ->
+    NativeUnrBufferEndpoint.point -> Prop) obj first i origin own ret K M n ds limits G Fs P,
+  (forall es last, start first es last -> finish first es last) ->
+  before_builder_by start obj first i origin first own ret K M n ds limits G Fs P ->
+  before_builder_by finish obj first i origin first own ret K M n ds limits G Fs P.
+Proof.
+  intros * Preserve (plan & full & picks & held & d & answer & Copy & Run & At & Paid & Later & Good & es & Walk).
+  exists plan,full,picks,held,d,answer.
+  refine (conj Copy (conj Run (conj At (conj Paid (conj Later (conj Good _)))))).
+  exists es. exact (Preserve _ _ Walk).
+Qed.
+
 Lemma checked_system_body_by : forall (track : bool) i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t,
   let rows := VSpan sp (List.length before) (List.length Fs) in
@@ -430,7 +450,8 @@ Lemma checked_system_body_by : forall (track : bool) i init old sigma own h k K 
     copy_walk (actual i) first es final /\ through_call i start (table_reply i policy) es target /\
     client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
     emitted_result ds limits G Fs P result /\
-    ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
+    ((exists fs, diagnostic_path track (trial_for pc pl locals goal sp) i N limits (List.length Fs)
+      first fs final) \/
       system_declaration_by (if track then Some (trial_for pc pl locals goal sp) else None)
         i first own k K M n rows locals).
 Proof.
@@ -455,20 +476,28 @@ Proof.
     exact (conj Len (conj (Kept _ _ Back) (conj Size Types))). }
   assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
   { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
-  assert (ExitBody : emitted_before first i start first own ret F N n ds limits G Fs P \/
+  set (report := diagnostic_path track (trial_for pc pl locals goal sp) i N limits (List.length Fs)).
+  assert (ExitBody : before_builder_by report NativeKernelLinearSystemMain.emitted_system
+    first i start first own ret F N n ds limits G Fs P \/
     (emitted_exit i start first own ret F N n ds limits G Fs P /\ system_declaration_by (if track then Some (trial_for pc pl locals goal sp) else None)
         i first own k K M n rows locals)).
   { destruct (size_branches (actual i) pc goal pl N n (S (S n)) limits ret F
       sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits) as [Yes No].
     destruct (le_lt_dec (List.length Fs) (max_arithmetic_facts limits)) as [Small|Large].
-    2: { left. eapply (guard_client_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Entry ltac:(lia)).
-         exact (No Large). }
+    2: { left. refine (retain_diagnostic _ report NativeKernelLinearSystemMain.emitted_system
+        first i start own ret F N n ds limits G Fs P _
+           (guard_client_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Entry ltac:(lia) (No Large))).
+         intros path last Walk. unfold report,diagnostic_path. destruct track;
+           [exact (conj Walk (or_introl Large))|exact Walk]. }
     pose proof (passage_join _ [] _ _ [] _ Entry (Yes Small)) as Sized.
     destruct (depth_branches (actual i) pc goal pl N n (S (S (S n))) limits ret F
       (Kept _ _ Limits) Fits) as [Succ Fail].
     destruct (Z.eq_dec (Z.of_nat (max_term_depth limits)) 4294967295) as [Max|Depth].
-    { left. eapply (guard_client_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Sized ltac:(lia)).
-      exact (Fail Max). }
+    { left. refine (retain_diagnostic _ report NativeKernelLinearSystemMain.emitted_system
+        first i start own ret F N n ds limits G Fs P _
+        (guard_client_exit i sigma own h c K M n N F ret _ _ _ _ _ _ _ Client Sized ltac:(lia) (Fail Max))).
+      intros path last Walk. unfold report,diagnostic_path. destruct track;
+        [exact (conj Walk (or_intror (or_introl (conj Small Max))))|exact Walk]. }
     set (cmd := guard_next pc goal pl n ret).
     set (d0 := S (S (S (S n)))).
     assert (Go : passage (actual i) [] (snd start) (Running cmd F (State N d0))).
@@ -488,7 +517,11 @@ Proof.
     pose proof (conj Fits (Kept _ _ Limits) : limits_at N (RLoc pl) limits) as AtLimits.
     destruct (tests_before_builder_by site first i start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
       ds limits G Fs P sp before rest v t q f Ow Fit AtContext Loc Span AtLimits Rows Orig Window
-      (Kept _ _ Goal) Valid Facts (fun _ _ _ Which => conj eq_refl (conj eq_refl (conj eq_refl Which))) At) as [Bad|(All & Ok & Tests)];[now left|].
+      (Kept _ _ Goal) Valid Facts (fun _ _ _ Which => conj eq_refl (conj eq_refl (conj eq_refl Which))) At) as [Bad|(All & Ok & Tests)].
+    { left. refine (retain_diagnostic _ report NativeKernelLinearSystemMain.emitted_system
+        first i start own ret F N n ds limits G Fs P _ Bad).
+      intros path last [Walk Failed]. unfold report,diagnostic_path. destruct track;
+        [exact (conj Walk (or_intror (or_intror Failed)))|exact Walk]. }
     right. split.
     - exact (accepted_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
         ds limits G Fs P sp before rest v t Ready Ow Fit Past AtContext Loc AtLimits Rows Orig Window

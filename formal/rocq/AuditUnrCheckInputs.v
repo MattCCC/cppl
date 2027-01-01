@@ -40,6 +40,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSystem.prefix_client
   NativeUnrCheckSystem.helper_load
   NativeUnrCheckSystem.admission_load
+  NativeUnrCheckSystem.rejection_load
   NativeUnrCheckSystem.system_entry
   NativeUnrCheckSystem.guard_entry
   NativeUnrCheckSystem.guard_move

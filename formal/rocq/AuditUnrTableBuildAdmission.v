@@ -6,6 +6,11 @@ Print Assumptions NativeUnrTableBuildAdmission.pure_client_by
   NativeUnrTableBuildAdmission.admission_invoked
   NativeUnrTableBuildAdmission.fact_test
   NativeUnrTableBuildAdmission.test_goal
+  NativeUnrTableBuildAdmission.first_fee
+  NativeUnrTableBuildAdmission.rejection_position
+  NativeUnrTableBuildAdmission.failed_test
+  NativeUnrTableBuildAdmission.rejected_charge
+  NativeUnrTableBuildAdmission.tested_before_exit
   NativeUnrTableBuildAdmission.tested_exit
   NativeUnrTableBuildAdmission.charge_split
   NativeUnrTableBuildAdmission.no_test_charge

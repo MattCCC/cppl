@@ -10,6 +10,7 @@ Print Assumptions NativeUnrTableBuildSystemCall.start_system
   NativeUnrTableBuildSystemCall.guard_client_exit
   NativeUnrTableBuildSystemCall.guard_exit
   NativeUnrTableBuildSystemCall.system_return
+  NativeUnrTableBuildSystemCall.retain_diagnostic
   NativeUnrTableBuildSystemCall.checked_system_body_by
   NativeUnrTableBuildSystemCall.checked_system_body
   NativeUnrTableBuildSystemCall.checked_system_path

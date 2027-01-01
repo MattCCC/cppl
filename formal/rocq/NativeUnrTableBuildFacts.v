@@ -161,14 +161,16 @@ Local Ltac error_of name :=
         with (NativeUnrMarks.declared_class NativeUnrRun.kernel_marks scope name)
     end end;
   rewrite Plain;expose_source;rewrite Off;expose_source.
+Ltac to_error_read name :=
+  bounds_declare; error_of name;
+  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];
+  eapply pass_part;[exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source].
 Ltac translation_rejected name :=
   let err := fresh "err" in let j := fresh "j" in let s := fresh "s" in
   let B := fresh "B" in
   intros ? ? ? ? ? (j & s & B & ->);
   set (err := VObj C_CoreError [(F_kind,VEnum E_CoreErrorKind j);(F_detail,VStr s)]);
-  bounds_declare; error_of name;
-  eapply pass_load;[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];
-  eapply pass_part;[exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|expose_source];
+  to_error_read name;
   eapply pass_load with (v:=err);[unfold fetch;cbn [born memory next root extend at_cell];
          rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity|reflexivity|reflexivity|];
   unfold copy_request,after,translation_failure,refusal;destruct s;expose_source;cbn [err owns_storage orb];

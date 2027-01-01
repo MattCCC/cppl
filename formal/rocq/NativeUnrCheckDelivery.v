@@ -615,7 +615,8 @@ Definition paid_guard i z owner k K M n j args :=
     at_client z p /\ system_reply ret /\ n < d /\
     (exists pc goal pl, j = system_variant /\
       args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]) /\
-    host_walk p (Action Access :: RequestAt tick 0 ds :: rest) final /\ client_at i final (rho,last).
+    host_walk p (Action Access :: RequestAt tick 0 ds :: rest) final /\ client_at i final (rho,last) /\
+    G.guard_payment i owner k K M n j args p.
 
 Lemma guard_request : forall i tau own h q f K v l x ds resume z owner k F M n j args,
   let current := at_host i tau own h (Load q f) K in
@@ -626,12 +627,12 @@ Proof.
   intros * Get Hit Ask [s End]
     (p & after & rho & out & handler & ret & rows & locals & d & [s0 Here] & More & Reply & Later & Args & Tail).
   rewrite End in Here. assert (Same : p = current) by congruence. subst p.
-  destruct Tail as [(result & Walk & Seen)|(pc & pl & ps & goal & facts & Walk & Seen & No)].
+  destruct Tail as [(result & Walk & Seen & Payment)|(pc & pl & ps & goal & facts & Walk & Seen & No)].
   - destruct (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Walk More
       ltac:(destruct result as [r|e];[cbn [ends];rewrite Reply|];exact I))
       as (rest & ->).
     exists current,rho,out,handler,ret,rows,locals,d,result,(next (client h)),ds,rest.
-    split;[now exists s|]. exact (conj Reply (conj Later (conj Args (conj Walk Seen)))).
+    split;[now exists s|]. exact (conj Reply (conj Later (conj Args (conj Walk (conj Seen (Payment _ _ _ eq_refl)))))).
   - assert (Open : after_charge (at_host i rho owner out (launch_builder pc pl ps goal facts ret)
         (system_stack handler n k F))).
     { destruct (NativeUnrTableBuilder.builder_invoke pc pl ps goal facts arithmetic_kind None

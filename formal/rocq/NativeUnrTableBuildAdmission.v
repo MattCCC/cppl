@@ -181,9 +181,25 @@ Local Ltac admission_call Locals :=
     assert (Gate : id = 464%positive) by (vm_compute;reflexivity);
     rewrite Gate;apply resting
   end.
+Definition rejection_entry (k : rv -> command) :=
+  forall E F L n err, core_error err -> owns_storage err = true ->
+    exists q f K s ds resume,
+      passage E [] (Running (k (rejected err)) F (State L n)) (Running (Load q f) K s) /\
+      fetch (memory s) q = Some err /\ f err = Acquire ds resume.
+
+Local Ltac rejection_site :=
+  let j := fresh "j" in let s := fresh "s" in let Paid := fresh "Paid" in
+  intros ? ? ? ? ? (j & s & _ & ->) Paid;
+  do 6 eexists;split;
+    [to_error_read "admitted";apply resting
+    |split;[unfold fetch;cbn [born memory next root extend at_cell];
+      rewrite NativeCxxHeapLogic.lookup_cons_eq;reflexivity
+    |destruct s;[discriminate Paid|reflexivity]]].
+
 Definition admission_answer next ret (k : rv -> command) :=
   (forall R F L c, passage R [] (Running (k (accepted VUnit)) F (State L c))
       (Running next F (State L (S c)))) /\
+  rejection_entry k /\
   forall R F L c err,
     core_error err ->
     passage R (copy_request err (S c)) (Running (k (rejected err)) F (State L c))
@@ -206,7 +222,7 @@ Proof.
     admission_call Locals.
   - split.
     + intros. bounds_declare. apply pass_leave. apply resting.
-    + translation_rejected "admitted".
+    + split;[rejection_site|translation_rejected "admitted"].
 Qed.
 
 Definition launch_builder pc pl ps goal facts ret :=
@@ -241,7 +257,7 @@ Proof.
       admission_call Locals.
     + split.
       * intros. bounds_declare. apply pass_leave. apply resting.
-      * translation_rejected "admitted".
+      * split;[rejection_site|translation_rejected "admitted"].
 Qed.
 
 Definition at_test i origin first own K M c next :=
@@ -343,17 +359,136 @@ Definition test_from_by trace anchor i origin first own K M c next :=
 Definition test_from anchor i origin first own K M :=
   test_from_by (checked_proposition M) anchor i origin first own K M.
 
-Definition before_builder_for obj anchor i origin first own ret K M a ds limits G Fs P :=
+(* If a guard fails, it can also charge for a copy of the CoreError
+   while forwarding the rejected result to arithmetic_system. *)
+Definition error_charge_at i M anchor pre d ds :=
+  exists before inside after sigma own h k K n err next ret out,
+    let start := at_host i sigma own h (k (rejected err)) K in
+    let final := response_point (actual i) sigma own out (fun x => ret (CReturn x)) K
+      (translation_failure (actual i) n err) 0 in
+    pre = before ++ inside /\ client_path anchor before start /\
+    client_at i start (sigma,Running (k (rejected err)) K (State M n)) /\
+    client_path start (inside ++ RequestAt d 0 ds :: after) final /\
+    core_error err /\ admission_answer next ret k /\ owns_storage err = true /\
+    d = S n /\ ds = copy_needs err /\ requests inside = [].
+
+From CppL Require NativeUnrTablePathSingleton.
+
+Lemma first_fee : forall x es y, client_path x es y ->
+  requests es = [] ->
+  forall inside d ds after z, client_path x (inside ++ RequestAt d 0 ds :: after) z ->
+  requests inside = [] ->
+  exists rest, inside = es ++ rest /\ requests rest = [] /\
+    client_path y (rest ++ RequestAt d 0 ds :: after) z.
+Proof.
+  intros * Run. induction Run as [x|x e y es u Step _ IH];intros None inside d ds after z Walk Quiet.
+  - exists inside. now split.
+  - unfold requests in None. cbn [flat_map] in None. apply app_eq_nil in None as [Free Tail].
+    destruct inside as [|ev fs].
+    + inversion Walk as [|? ? ? ? ? First _];subst. rewrite Step in First.
+      injection First as -> _. discriminate Free.
+    + inversion Walk as [|? ? ? ? ? First Next];subst. rewrite Step in First.
+      injection First as <- <-.
+      unfold requests in Quiet. cbn [flat_map] in Quiet. apply app_eq_nil in Quiet as [_ More].
+      destruct (IH Tail fs d ds after z Next More) as (rest & -> & End). exists rest. now split.
+Qed.
+
+Lemma rejection_position : forall i M anchor pre d ds,
+  error_charge_at i M anchor (pre ++ [Action Access]) d ds ->
+  exists front before start sigma own h q f K s err,
+    let here := at_host i sigma own h (Load q f) K in
+    pre = before ++ front /\ client_path anchor before start /\ client_path start front here /\
+    client_at i here (sigma,Running (Load q f) K s) /\ fetch (memory s) q = Some err /\ core_error err.
+Proof.
+  intros * (before & inside & after & sigma & own & h & k & J & n & err & next & ret & out &
+    Parts & Start & At & Walk & Error & (_ & Site & _) & Paid & _ & _ & Quiet).
+  destruct (Site (actual i) J M n err Error Paid) as (q & f & K & s & needs & resume & Prefix & Read & Ask).
+  destruct (Prefix (turn (actual i))) as (front & Path & Free).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Path
+    by (destruct (actual i);reflexivity).
+  destruct (NativeUnrTablePathSingleton.trace_client i sigma own h _ front _ Path I At)
+    as (held & Move & _ & Here).
+  assert (Accessed : client_trace (actual i) (Running (Load q f) K s) [Action Access]
+    (Running (Acquire needs resume) K s)).
+  { destruct Error as (j & t & _ & ->).
+    econstructor.
+    - split;[reflexivity|intros owner Mark]. split;[exact I|].
+      eapply reads_value;[exact Mark|exact Read|]. intros c xs Bad. discriminate Bad.
+    - intros. cbn [step NativeUnrMachine.perform]. now rewrite Read,Ask.
+    - constructor. }
+  destruct (NativeUnrTablePathSingleton.trace_client i sigma own held _ _ _ Accessed I Here)
+    as (after_read & One & _ & _).
+  inversion One as [|? ? mid ? ? Step Rest];subst. inversion Rest;subst.
+  destruct (first_fee _ _ _ Move Free inside d ds after _ Walk Quiet) as (rest & -> & Free' & Tail).
+  destruct rest as [|e fs].
+  { inversion Tail as [|? ? ? ? ? Other _];subst. rewrite Step in Other. discriminate. }
+  inversion Tail as [|? ? ? ? ? Other More];subst. rewrite Step in Other. injection Other as <- <-.
+  destruct fs as [|ev rem].
+  - rewrite app_assoc in Parts. apply app_inj_tail in Parts as [-> _].
+    exists front,before. eexists. exists sigma,own,held,q,f,K,s,err.
+    exact (conj eq_refl (conj Start (conj Move (conj Here (conj Read Error))))).
+  - inversion More as [|? ? ? ? ? Take _];subst.
+    destruct (non_table_step_exact _ _ _ Take) as [_ Pay].
+    unfold NativeUnrBufferEndpoint.stepP, NativeUnrBufferEndpoint.advance,
+      NativeUnrBufferHost.ppace, NativeUnrBufferHost.pstep in Pay.
+    cbn [fst snd NativeUnrBufferHost.pperform] in Pay.
+    injection Pay as <- _. discriminate Free'.
+Qed.
+
+Definition failed_charges site i M anchor es :=
+  forall pre d ds rest, es = pre ++ RequestAt d 0 ds :: rest ->
+    test_charge_at site i M anchor pre d ds \/ error_charge_at i M anchor pre d ds.
+
+Lemma failed_test : forall site i M anchor es,
+  admission_charges site i M anchor es -> failed_charges site i M anchor es.
+Proof. intros * Charges pre d ds rest Eq. left. exact (Charges _ _ _ _ Eq). Qed.
+
+Lemma rejected_charge : forall site i M anchor pre sigma own h k K n err next ret out es,
+  let start := at_host i sigma own h (k (rejected err)) K in
+  let final := response_point (actual i) sigma own out (fun x => ret (CReturn x)) K
+    (translation_failure (actual i) n err) 0 in
+  client_path anchor pre start -> client_at i start (sigma,Running (k (rejected err)) K (State M n)) ->
+  client_path start es final -> core_error err -> admission_answer next ret k ->
+  admission_charges site i M anchor pre -> requests es = copy_request err (S n) ->
+  failed_charges site i M anchor (pre ++ es).
+Proof.
+  intros * Prefix At Walk Error Answer Charges Paid before d ds rest Eq.
+  destruct (charge_split _ _ _ _ _ Eq) as [[remain Part]|(front & Split & Tail)].
+  - left. exact (Charges _ _ _ _ Part).
+  - right. exists pre,front,rest,sigma,own,h,k,K,n,err,next,ret,out. subst es.
+    refine (conj Split (conj Prefix (conj At (conj Walk (conj Error (conj Answer _)))))).
+    unfold requests,copy_request in Paid. rewrite flat_map_app in Paid. cbn [flat_map question app] in Paid.
+    destruct (owns_storage err);destruct (flat_map question front) as [|u us] eqn:Cost;try discriminate.
+    + injection Paid as -> -> _. repeat split. exact Cost.
+    + injection Paid as _ Bad. apply app_eq_nil in Bad as [_ Bad]. discriminate.
+Qed.
+
+Definition before_builder_by (path : NativeUnrBufferEndpoint.point -> list event ->
+    NativeUnrBufferEndpoint.point -> Prop) obj anchor i origin first own ret K M a ds limits G Fs P :=
   exists plan full picks held d answer,
     let k := fun v => ret (CReturn v) in
     let final := response_point (actual i) picks own held k K answer 0 in
     let target := (picks,ends k K (State M d) answer) in
     copy_walk (actual i) first full final /\ through_call i origin (table_reply i plan) full target /\
     client_at i final target /\ charged (actual i) answer (requests full) /\ a < d /\
-    result_for obj ds limits G Fs P answer /\ exists es, client_path anchor es final.
+    result_for obj ds limits G Fs P answer /\ exists es, path anchor es final.
 
+Definition before_builder_for := before_builder_by client_path.
 Definition exit_before_builder := before_builder_for system_object.
 Definition emitted_before := before_builder_for NativeKernelLinearSystemMain.emitted_system.
+
+Definition tested_before site anchor i origin first own ret K M :=
+  before_builder_by (fun start es last => client_path start es last /\ failed_charges site i M start es)
+    NativeKernelLinearSystemMain.emitted_system anchor i origin first own ret K M.
+
+Lemma tested_before_exit : forall site anchor i origin first own ret K M c ds limits G Fs P,
+  tested_before site anchor i origin first own ret K M c ds limits G Fs P ->
+  emitted_before anchor i origin first own ret K M c ds limits G Fs P.
+Proof.
+  intros * (plan & full & picks & held & d & answer & Copy & Run & At & Paid & Later & Good & es & Walk & _).
+  exists plan,full,picks,held,d,answer.
+  exact (conj Copy (conj Run (conj At (conj Paid (conj Later (conj Good (ex_intro _ _ Walk))))))).
+Qed.
 
 Lemma tested_exit_for : forall obj x i origin first own ret K M a ds limits G Fs P,
   before_builder_for obj x i origin first own ret K M a ds limits G Fs P ->
@@ -398,13 +533,13 @@ Lemma step_before_builder_by : forall (site : test_site_type) anchor i origin fi
   (forall n, (admitted Q /\ passage (actual i) [] (Running cmd K (State M n)) (Running next K (State M n))) \/
     exists k, passage (actual i) [] (Running cmd K (State M n))
       (Running (test_fact pc span p pl k) K (State M n)) /\ admission_answer next ret k) ->
-  emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
+  tested_before site anchor i origin first own ret K M c ds limits G Fs P \/
   (admitted Q /\ test_from_by site anchor i origin first own K M c next).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Size ValidSite (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before & Costs)
     Source.
   set (base := actual_plan i).
-  destruct (Source n) as [(Valid & Skip)|(k & Text & Yes & No)].
+  destruct (Source n) as [(Valid & Skip)|(k & Text & Yes & Site & No)].
   { right. split;[exact Valid|].
     destruct (client_progress i origin pre base sigma own h cmd K M n (fun _ => next) K (State M n)
       (Normal (RVal VUnit)) [] Begin Here Skip) as (es & out & live & Cost & Price & Move & Done & Ready).
@@ -440,7 +575,7 @@ Proof.
   destruct result as [v|e].
   2: { left. exists base,history,tau,held,d,(Thrown e).
     split;[exact All|]. split;[exact Full|]. split;[exact Seen|].
-    split;[|split;[lia|exact (conj Good (ex_intro _ _ Walked))]]. intros err Eq Failure.
+    split;[|split;[lia|exact (conj Good (ex_intro _ _ (conj Walked (failed_test _ _ _ _ _ Charges))))]]. intros err Eq Failure.
     destruct (Paid err Eq Failure) as (op & j & ns & Present & Serve).
     exists op,j,ns. split;[|exact Serve].
     unfold history,requests. rewrite flat_map_app. apply in_or_app. now right. }
@@ -459,6 +594,8 @@ Proof.
     destruct (response_progress i origin history base tau own held k K M d (Normal (rejected err))
       exit K (State M f) answer (copy_request err (S d)) Full Seen (No _ _ _ _ _ Error))
       as (tail & events & entry & Free & Charge & Steps & End & Now).
+    pose proof (rejected_charge site i M anchor _ tau own held k K d err next ret entry events
+      Walked Seen Steps Error (conj Yes (conj Site No)) Charges Charge) as PaidTail.
     exists base,(history ++ tail),tau,entry,f,answer.
     split.
     + eapply copy_join;[exact All|]. apply followed_copy. exists events.
@@ -468,10 +605,10 @@ Proof.
       unfold answer,translation_failure in Steps |- *.
       destruct (refusal (actual i) err (S d)) eqn:Serve.
       * destruct (copied_error_charge _ history _ _ _ _ Serve Free) as (Charge' & Only).
-        exact (conj Charge' (conj Time (conj Only (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps))))).
+        exact (conj Charge' (conj Time (conj Only (ex_intro _ _ (conj (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps) PaidTail))))).
       * split;[intros e Bad;discriminate Bad|]. split;[exact Time|].
         split;[right;exists err;now split|].
-        exact (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps)).
+        exact (ex_intro _ _ (conj (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps) PaidTail)).
 Qed.
 
 Lemma step_before_builder : forall anchor i origin first own ret K M c cmd next pc ps pl ds limits G Fs P p Q span,
@@ -486,9 +623,10 @@ Lemma step_before_builder : forall anchor i origin first own ret K M c cmd next 
   emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
   (admitted Q /\ test_from anchor i origin first own K M c next).
 Proof.
-  intros * Ow Fit Context Locals Span Limit Read Valid.
-  exact (step_before_builder_by (checked_proposition M) anchor i origin first own ret K M c cmd next pc ps pl
-    ds limits G Fs P p Q span Ow Fit Context Locals Span Limit Read Valid (ex_intro _ Q Read)).
+  intros * Ow Fit Context Locals Span Limit Read Valid At Source.
+  destruct (step_before_builder_by (checked_proposition M) anchor i origin first own ret K M c cmd next pc ps pl
+    ds limits G Fs P p Q span Ow Fit Context Locals Span Limit Read Valid (ex_intro _ Q Read) At Source)
+    as [Bad|Ok];[left;exact (tested_before_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad)|now right].
 Qed.
 
 Lemma admission_step : forall i origin first own ret K M c cmd next pc ps pl ds limits G Fs P p Q span,
@@ -530,7 +668,7 @@ Lemma tests_before_builder_by : forall (site : test_site_type) anchor i origin f
      (p = goal \/ exists g j, p = extend g sp (PIdx j)) ->
      site pc (VSpan q offset (List.length G)) p pl) ->
   test_from_by site anchor i origin first own K M c (enter_tests pc pl ps goal facts ret) ->
-  emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
+  tested_before site anchor i origin first own ret K M c ds limits G Fs P \/
   (every admitted Fs /\ admitted P /\ test_from_by site anchor i origin first own K M c (launch_builder pc pl ps goal facts ret)).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes Sites
@@ -566,7 +704,7 @@ Proof.
       (exists g idx, p = extend g sp (PIdx idx)) /\ fetch M p = Some (enc_of_prop Q)) ->
     every NativeKernelTrees.prop_fits items ->
     test_from_by site anchor i origin first own K M c (testing env rows ret) ->
-    emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
+    tested_before site anchor i origin first own ret K M c ds limits G Fs P \/
       (every admitted items /\ test_from_by site anchor i origin first own K M c (testing env [] ret))).
   { induction items as [|Q items IH];intros [|p rows] Count Points All At;try discriminate Count.
     - right. exact (conj I At).
@@ -605,10 +743,11 @@ Lemma tests_before_builder : forall anchor i origin first own ret K M c pc ps pl
   emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
   (every admitted Fs /\ admitted P /\ test_from anchor i origin first own K M c (launch_builder pc pl ps goal facts ret)).
 Proof.
-  intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes.
-  exact (tests_before_builder_by (checked_proposition M) anchor i origin first own ret K M c pc ps pl
+  intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes At.
+  destruct (tests_before_builder_by (checked_proposition M) anchor i origin first own ret K M c pc ps pl
     facts goal ds limits G Fs P sp before rest v t q offset Ow Fit Context Locals Span Limits Read Origin Window
-    Goal Size Sizes (fun p Q Fetch _ => ex_intro _ Q Fetch)).
+    Goal Size Sizes (fun p Q Fetch _ => ex_intro _ Q Fetch) At)
+    as [Bad|Ok];[left;exact (tested_before_exit _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Bad)|now right].
 Qed.
 
 Lemma admission_loop : forall i origin first own ret K M c pc ps pl facts goal ds limits G Fs P

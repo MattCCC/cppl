@@ -161,6 +161,26 @@ Proof.
     constructor;[exact Limit|constructor].
 Qed.
 
+Lemma rejection_load : forall i M first prefix d ds,
+  error_charge_at i M first (prefix ++ [Action Access]) d ds ->
+  forall tau own h q f K value l term,
+  host_walk first prefix (at_host i tau own h (Load q f) K) ->
+  fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,term) -> False.
+Proof.
+  intros * Paid * Walk Read Hit.
+  destruct (rejection_position _ _ _ _ _ _ Paid) as
+    (front & before & start & sigma & owner & held & p & k & J & s & err &
+     -> & Start & Head & At & Get & (j & t & _ & ->)).
+  apply (after_client _ _ _ Start) in Walk.
+  pose proof (after_client _ _ _ Head [] _
+    ltac:(rewrite app_nil_r;exact Walk)) as End.
+  assert (Same : at_host i sigma owner held (Load p k) J = at_host i tau own h (Load q f) K)
+    by (inversion End;reflexivity).
+  rewrite Same in At. destruct At as ([_ Base] & _). cbn [snd] in Base.
+  inversion Base. subst. rewrite Read in Get. injection Get as Equal. rewrite Equal in Hit. discriminate Hit.
+Qed.
+
 Lemma system_entry : forall i args, Forall (D.local_rv i) args ->
   D.scoped_in true true false false i (closure i) (entered captured system_variant args).
 Proof.
@@ -451,6 +471,17 @@ Definition guard_copy i first start k K n es (z : Route.point) :=
 
 (* When the actual read precedes the declaration or the diagnostic
    return, retain the exact remaining client interval to that point. *)
+Definition guard_payment i owner k K M n j args p :=
+  exists prefix sigma h pc pl goal sp off len q f count limits,
+    let start := at_host i sigma owner h (Invoke j args k) K in
+    src owner h = State M n /\ host_walk start prefix p /\
+    check_kept i (Running (Invoke j args k) K (State M n)) /\
+    j = system_variant /\
+    args = [RLoc pc; RVal (VSpan sp off len); RLoc goal; RLoc pl; RVal (VSpan q f count)] /\
+    limits_at M (RLoc pl) limits /\
+    (max_arithmetic_facts limits < len \/
+     (len <= max_arithmetic_facts limits /\ Z.of_nat (max_term_depth limits) = 4294967295%Z)).
+
 Definition guard_charge (after : list event) :=
   forall d ds rest, after <> Action Access :: RequestAt d 0 ds :: rest.
 
@@ -463,7 +494,9 @@ Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner 
       args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]) /\
     ((exists result, let last := ends (fun x => ret (CReturn x)) F (State N d) result in
       host_walk p after (physical i rho owner out last) /\
-      Client.client_at i (physical i rho owner out last) (rho,last)) \/
+      Client.client_at i (physical i rho owner out last) (rho,last) /\
+      forall tick ds rest, after = Action Access :: RequestAt tick 0 ds :: rest ->
+        guard_payment i owner k K M n j args p) \/
      (exists pc pl ps goal facts, let cmd := launch_builder pc pl ps goal facts ret in
       let last := at_host i rho owner out cmd F in
       host_walk p after last /\ Client.client_at i last (rho,Running cmd F (State N d)) /\
@@ -760,7 +793,7 @@ Proof.
   destruct (checked_system_body_by true i init path sigma held mem k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t Ready Ow Fit Past Seen Context Limits Locals Origin Window Goal Valid Bound Facts)
     as (handler & ret & policy & full & rho & out & d & result & Reply & Catch & _ & _ & At & _ & Late & Good & Branch).
-  destruct Branch as [(route & Walk)|(route & rho0 & owner & out0 & F & pc0 & pl0 & ps & goal0 & facts & ret0 &
+  destruct Branch as [(route & [Walk Costs])|(route & rho0 & owner & out0 & F & pc0 & pl0 & ps & goal0 & facts & ret0 &
     addr & offset & count & fc & fl & N & clock & [Walk Costs] & At0 & ReadC & ReadS & ReadL & Owner & Store &
     Since & ReturnTo & (handler0 & Frames & Handles) & Inputs)].
   - set (cfg := ends (fun x => ret (CReturn x)) (system_stack handler n k K)
@@ -772,10 +805,25 @@ Proof.
     destruct (Short route rho held out cfg ltac:(destruct result;exact I)
       ltac:(destruct result;cbn [cfg ends scope_on system_stack NativeUnrBufferStack.automatics];now left)
       Walk At) as [(mid & tail & Split & Before & After & AtEntry)|Early].
-    2: { left. left. destruct Early as [Guard (after & _ & More & Right)]. split;[exact Guard|].
+    2: { left. left. destruct Early as [Guard (after & Cut & More & Right)]. split;[exact Guard|].
          exists p,after,rho,out,handler,ret,rows,locals,d.
          refine (conj End (conj More (conj Reply (conj Late _)))).
-         split;[exists pc,goal,pl;now split|]. left. exists result. exact (conj Right At). }
+         split;[exists pc,goal,pl;now split|]. left. exists result.
+         split;[exact Right|]. split;[exact At|]. intros tick needs rest' Eq.
+         destruct Guard as (tau0 & own0 & h0 & q0 & f0 & J0 & pi0 & evs & [site0 Point0] & Before & _).
+         destruct End as [site Point]. rewrite Point in Point0.
+         assert (Same : p = at_host i tau0 own0 h0 (Load q0 f0) J0) by congruence.
+         rewrite <- Same in Before.
+         exists es,sigma,mem,pc,pl,goal,sp,(List.length before),(List.length Fs),q,f,(List.length G),limits.
+         split;[reflexivity|]. split;[exact Before|]. split;[exact Safe|].
+         split;[reflexivity|]. split;[reflexivity|]. split;[exact Limits|].
+         destruct Costs as [Large|[Deep|Charged]];[now left|now right|].
+         destruct (Charged (es ++ [Action Access]) tick needs rest'
+           ltac:(rewrite Cut,Eq,<- app_assoc;reflexivity)) as [Helper|Copy].
+         2: { exact (False_rect _ (rejection_load _ _ _ _ _ _ Copy tau own h place g J value l term Before Read Hit)). }
+         exact (False_rect _ (admission_load i held k K M n sigma mem pc pl goal sp
+           (List.length before) (List.length Fs) q f (List.length G) Ow Fit Safe es tick needs
+           Helper tau own h place g J value l term Before Read Hit)). }
     right. assert (Request : reading i z) by (exists tau,own,h,place,g,J;exact End).
     destruct (guard_exit_before_load i z k K M n rows locals d handler ret result Request Reply Catch
       ltac:(intros e ->;exact Good) mid tail rho held out After AtEntry At)
