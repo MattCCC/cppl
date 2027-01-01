@@ -134,7 +134,7 @@ Definition classified i init es z prefix x post sigma held mem j args k K :=
   let c := Invoke j args k in let first := at_host i sigma held mem c K in
   let start := (sigma,Running c K (src held mem)) in
   let M := memory (src held mem) in let n := next (src held mem) in
-  (before_dispatch x post /\ G.guard_copy i first start k K n post z) \/
+  (before_dispatch x post /\ G.guarded_at i first x post z held k K start M n j args) \/
   (delivery i init es z prefix x post /\ G.until_member i first x post z held n /\
     exists pc rows goal pl locals, j = T.system_variant /\
       args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
@@ -150,7 +150,7 @@ Lemma classify_copy : forall i init es z prefix x post sigma held mem j args k K
 Proof.
   intros * Here Run current End Off [Guard|[Probe Decl]] Last.
   - left. split;[|exact Guard].
-    destruct Guard as (rho & own & h & q & f & J & pi & fs & _ & Walk & _).
+    destruct (proj1 Guard) as (rho & own & h & q & f & J & pi & fs & _ & Walk & _).
     exact (proj1 (client_gap _ _ _ Walk _ _ _ _ Here Run)).
   - right. split;[|now split].
     destruct Last as [Quiet|Done];[|exact Done]. exfalso.
@@ -446,4 +446,139 @@ Proof.
   refine (conj Before (conj Body (conj Gap (conj Rest (conj Walk (conj Call (conj Seen (conj Probe
     (conj Link (conj Found (conj Text (conj Saved (conj AtBack (conj ToEnd (conj Passive _))))))))))))))).
   rewrite Next. reflexivity.
+Qed.
+
+From CppL Require Import NativeUnrTableBuildAdmission NativeUnrTableBuildSystemCall NativeUnrTableBuildFacts
+  NativeUnrTableBirth NativeUnrTableSearch NativeUnrBufferHost.
+
+Definition after_charge (p : B.point) :=
+  match snd (snd p) with
+  | H.PRunning (Acquire _ _) _ _ _ | H.PStopped _ => False
+  | _ => True
+  end.
+
+Lemma charged_interval : forall i tau own h q f K v l x ds resume gap p,
+  let current := at_host i tau own h (Load q f) K in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
+  f v = Acquire ds resume -> host_walk current gap p -> gap <> [] -> after_charge p ->
+  exists rest, gap = Action Access :: RequestAt (next (client h)) 0 ds :: rest.
+Proof.
+  intros * Get Hit Ask Run More Live.
+  inversion Run as [|? e y tail ? One Rest];subst;[contradiction|].
+  destruct (non_table_step_exact _ _ _ One) as [_ Step]. unfold current in Step.
+  destruct (NativeUnrTableChecking.read_step (actual i) tau q f K own h v l x Get Hit) as [Move|Fault].
+  - rewrite Move in Step. injection Step as <- <-. rewrite Ask in Rest.
+    inversion Rest as [|? j z rem ? Take Next];subst;[exact (False_rect _ Live)|].
+    destruct (non_table_step_exact _ _ _ Take) as [_ Pay].
+    unfold B.stepP,B.advance,H.ppace,H.pstep in Pay. cbn [fst snd H.pperform] in Pay.
+    injection Pay as <- _. now exists rem.
+  - rewrite Fault in Step. injection Step as <- <-.
+    inversion Rest as [|? j z rem ? Take Next];subst;[exact (False_rect _ Live)|discriminate Take].
+Qed.
+
+Definition paid_guard i z owner k K M n j args :=
+  exists d ds, G.guard_tail_with
+    (fun after => exists rest, after = Action Access :: RequestAt d 0 ds :: rest)
+    i z owner k K M n j args.
+
+Lemma guard_request : forall i tau own h q f K v l x ds resume z owner k F M n j args,
+  let current := at_host i tau own h (Load q f) K in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
+  f v = Acquire ds resume -> at_client z current -> G.guard_tail i z owner k F M n j args ->
+  paid_guard i z owner k F M n j args.
+Proof.
+  intros * Get Hit Ask [s End]
+    (p & after & rho & out & handler & ret & rows & locals & d & [s0 Here] & More & Reply & Later & Args & Tail).
+  rewrite End in Here. assert (Same : p = current) by congruence. subst p.
+  exists (next (client h)),ds,current,after,rho,out,handler,ret,rows,locals,d.
+  split;[now exists s|]. split;[|exact (conj Reply (conj Later (conj Args Tail)))].
+  destruct Tail as [(result & Walk & Seen)|(pc & pl & ps & goal & facts & Walk & Seen)].
+  - refine (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Walk More _).
+    destruct result as [r|e];[cbn [ends];rewrite Reply|];exact I.
+  - refine (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Walk More _).
+    destruct (NativeUnrTableBuilder.builder_invoke pc pl ps goal facts arithmetic_kind None
+      (after_builder arithmetic_kind) ret (at_cell 0) 0 0) as (read & Eq & _).
+    unfold launch_builder. rewrite Eq. exact I.
+Qed.
+
+Definition builder_born i first x es z owner k K M n j args :=
+  exists pc goal pl rows locals fs mid tau h F context limit ps target facts ret q f count d
+    setup before saved after suffix,
+    let run := launch_builder context limit ps target facts ret in
+    let here := at_host i tau owner h run F in
+    let N := system_cells M n rows locals in
+    let a := S (S (S (S d))) in
+    let value := NativeUnrTableBuilder.empty_builder context limit q f count in
+    let live := NativeUnrTableBuilder.builder_live context limit ps target facts (after_builder arithmetic_kind) ret in
+    let begin := at_host i tau owner saved (Begin value live) F in
+    let final := at_host i tau owner (NativeUnrBufferClient.declared value saved)
+      (live (at_cell a)) (Automatic a :: F) in
+    j = system_variant /\ args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
+    G.reached_declaration i first x es z owner k K M n rows locals /\
+    es = fs ++ setup ++ BeginCell value :: suffix /\
+    runs x fs mid /\ host_walk first fs here /\ at_client mid here /\
+    client_at i here (tau,Running run F (State N d)) /\ n < d /\
+    requests setup = [] /\ host_walk here setup begin /\ runs mid setup before /\
+    at_client before begin /\ client_at i begin (tau,Running (Begin value live) F (State N a)) /\
+    NativeUnrTableRouting.stepP before = Some (BeginCell value,after) /\
+    at_client after final /\ client_at i final (tau,Running (live (at_cell a)) (Automatic a :: F)
+      (born value (State N a))) /\ runs after suffix z.
+
+Lemma birth_before_load : forall i tau own h q f K v l x ds resume first y es z owner k F M n j args,
+  let current := at_host i tau own h (Load q f) K in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,x) ->
+  f v = Acquire ds resume -> at_client z current -> G.declared_at i first y es z owner k F M n j args ->
+  builder_born i first y es z owner k F M n j args.
+Proof.
+  intros * Get Hit Ask End (pc & rows & goal & pl & locals & Entry & Args & Decl).
+  pose proof Decl as (fs & mid & rest & rho & out & J & context & limit & ps & target & facts & ret &
+    addr & offset & count & fc & fl & d & handler & Split & Before & After & At & Walk & Seen & ReadC &
+    ReadS & ReadL & Since & _).
+  set (N := system_cells M n rows locals).
+  destruct (builder_birth i rho owner out (after_builder arithmetic_kind) ret J N d
+    context limit ps target facts arithmetic_kind None addr offset count fc fl Seen ReadC ReadS ReadL)
+    as (setup & saved & Quiet & Block & Start & Make & _ & _ & _ & Final & _).
+  destruct (G.client_cut _ _ _ Block mid rest z After At) as
+    [(before & rem & Cut & Prefix & Suffix & Arrived)|(p & after & Eq & More & [s0 Here] & Left & Right)].
+  2: { destruct End as [s Last]. rewrite Last in Here.
+       assert (Same : p = current) by congruence. subst p.
+       destruct (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Right More I)
+         as (tail & Paid).
+       unfold requests in Quiet. rewrite Eq,flat_map_app in Quiet. apply app_eq_nil in Quiet as [_ Empty].
+       rewrite Paid in Empty. cbn [flat_map question app] in Empty. discriminate Empty. }
+  destruct rem as [|e rem].
+  { assert (Eqz : before = z) by (inversion Suffix;reflexivity).
+    rewrite Eqz in Arrived. destruct End as [s Last], Arrived as [s0 Here]. rewrite Last in Here. discriminate Here. }
+  inversion Suffix as [|? ev after tail ? Move Rest];subst ev tail.
+  destruct (NativeUnrCheckCaller.client_move _ _ _ _ Arrived eq_refl Move) as (back & Where & Step).
+  destruct (non_table_step_exact _ _ _ Make) as [_ BeginMove].
+  rewrite BeginMove in Step. injection Step as <- <-.
+  exists pc,goal,pl,rows,locals,fs,mid,rho,out,J,context,limit,ps,target,facts,ret,addr,offset,count,d,
+    setup,before,saved,after,rem.
+  refine (conj Entry (conj Args (conj Decl (conj _ (conj Before (conj Walk (conj At (conj Seen
+    (conj Since (conj Quiet (conj Block (conj Prefix (conj Arrived (conj Start (conj Move (conj Where
+    (conj Final Rest))))))))))))))))).
+  now rewrite Split,Cut.
+Qed.
+
+Definition classified_at_load i init es z prefix x post sigma held mem j args k K :=
+  let first := at_host i sigma held mem (Invoke j args k) K in
+  let M := memory (src held mem) in let n := next (src held mem) in
+  classified i init es z prefix x post sigma held mem j args k K /\
+  ((before_dispatch x post /\ paid_guard i z held k K M n j args) \/
+    builder_born i first x post z held k K M n j args).
+
+Lemma classify_charge : forall i init es z prefix x post sigma held mem j args k K
+  tau own h q f J v l term ds resume,
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,term) ->
+  f v = Acquire ds resume -> at_client z (at_host i tau own h (Load q f) J) ->
+  classified i init es z prefix x post sigma held mem j args k K ->
+  classified_at_load i init es z prefix x post sigma held mem j args k K.
+Proof.
+  intros * Get Hit Ask End Covered. split;[exact Covered|].
+  destruct Covered as [[Quiet [Guard [Early|Decl]]]|[_ [_ Decl]]].
+  - left. split;[exact Quiet|].
+    exact (guard_request _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Early).
+  - right. exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
+  - right. exact (birth_before_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask End Decl).
 Qed.

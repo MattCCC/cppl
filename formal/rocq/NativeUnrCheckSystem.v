@@ -331,12 +331,38 @@ Definition guard_copy i first start k K n es (z : Route.point) :=
     through_call i start pi fs now /\ ~ NativeUnrTableStable.retired (S n) (snd now) /\
     constructor_before i pi k K start fs now.
 
+(* When the actual read precedes the declaration or the diagnostic
+   return, retain the exact remaining client interval to that point. *)
+Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner k K M n j args :=
+  exists p after rho out handler ret rows locals d,
+    let F := system_stack handler n k K in
+    let N := system_cells M n rows locals in
+    on_client z p /\ fee after /\ system_reply ret /\ n < d /\
+    (exists pc goal pl, j = system_variant /\
+      args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]) /\
+    ((exists result, let last := ends (fun x => ret (CReturn x)) F (State N d) result in
+      host_walk p after (physical i rho owner out last) /\
+      Client.client_at i (physical i rho owner out last) (rho,last)) \/
+     (exists pc pl ps goal facts, let cmd := launch_builder pc pl ps goal facts ret in
+      let last := at_host i rho owner out cmd F in
+      host_walk p after last /\ Client.client_at i last (rho,Running cmd F (State N d)))).
+
+Definition guard_tail := guard_tail_with (fun after => after <> []).
+Definition declared_at i first x es z owner k K M n j args :=
+  exists pc rows goal pl locals, j = system_variant /\
+    args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
+    reached_declaration i first x es z owner k K M n rows locals.
+
+Definition guarded_at i first x es z owner k K start M n j args :=
+  guard_copy i first start k K n es z /\
+  (guard_tail i z owner k K M n j args \/ declared_at i first x es z owner k K M n j args).
+
 Definition in_system i x post z sigma held mem j args k K :=
   let c := Invoke j args k in
   let first := at_host i sigma held mem c K in
   let start := (sigma,Running c K (src held mem)) in
   let M := memory (src held mem) in let n := next (src held mem) in
-  guard_copy i first start k K n post z \/
+  (guard_copy i first start k K n post z /\ guard_tail i z held k K M n j args) \/
   exists pc rows goal pl locals, j = system_variant /\
     args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
     reached_declaration i first x post z held k K M n rows locals.
@@ -495,7 +521,7 @@ Definition active_read i x es z sigma held mem j args k K :=
   let c := Invoke j args k in let first := at_host i sigma held mem c K in
   let start := (sigma,Running c K (src held mem)) in
   let M := memory (src held mem) in let n := next (src held mem) in
-  guard_copy i first start k K n es z \/
+  guarded_at i first x es z held k K start M n j args \/
   (until_member i first x es z held n /\
     exists pc rows goal pl locals, j = system_variant /\
       args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
@@ -527,7 +553,8 @@ Lemma guard_or_after : forall i init, ready i -> owed i ->
   Client.client_at i (physical i rho owner out cfg) (rho,cfg) ->
   (exists mid tail, es = route ++ tail /\ runs x route mid /\ runs mid tail z /\
     on_client mid (physical i rho owner out cfg)) \/
-  guard_copy i first start k K n es z.
+  (guard_copy i first start k K n es z /\
+    exists after, route = es ++ after /\ after <> [] /\ host_walk p after (physical i rho owner out cfg)).
 Proof.
   intros i init Ready Ow x es z tau own h place g J value l term p now Run End Read Hit
     path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
@@ -537,7 +564,8 @@ Proof.
   - now left.
   - right. assert (Same : last = p).
     { destruct Last as [s L], End as [t' E]. rewrite L in E. now injection E. }
-    subst last.
+    subst last. split.
+    2: { exists after. now split. }
     destruct (client_interval_course i init Ready first es p Left path start Past View)
       as (pi & fs & node & Through & Observed).
     assert (Now : node = now) by exact (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Observed).
@@ -599,7 +627,8 @@ Proof.
       Client.client_at i (physical i rho owner out cfg) (rho,cfg) ->
       (exists mid tail, es = route ++ tail /\ runs x route mid /\ runs mid tail z /\
         on_client mid (physical i rho owner out cfg)) \/
-      guard_copy i first start k K n es z).
+      (guard_copy i first start k K n es z /\
+        exists after, route = es ++ after /\ after <> [] /\ host_walk p after (physical i rho owner out cfg))).
   { intros * Alive Scope Walk At.
     refine (guard_or_after i init Ready Ow x es z tau own h place g J value l term Run End Read Hit
       path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
@@ -621,7 +650,10 @@ Proof.
     destruct (Short route rho held out cfg ltac:(destruct result;exact I)
       ltac:(destruct result;cbn [cfg ends scope_on system_stack NativeUnrBufferStack.automatics];now left)
       Walk At) as [(mid & tail & Split & Before & After & AtEntry)|Early].
-    2: { left. left. exact Early. }
+    2: { left. left. destruct Early as [Guard (after & _ & More & Right)]. split;[exact Guard|].
+         exists p,after,rho,out,handler,ret,rows,locals,d.
+         refine (conj End (conj More (conj Reply (conj Late _)))).
+         split;[exists pc,goal,pl;now split|]. left. exists result. exact (conj Right At). }
     right. assert (Request : reading i z) by (exists tau,own,h,place,g,J;exact End).
     destruct (guard_exit_before_load i z k K M n rows locals d handler ret result Request Reply Catch
       ltac:(intros e ->;exact Good) mid tail rho held out After AtEntry At)
@@ -635,7 +667,10 @@ Proof.
     destruct (Short route rho0 held out0 (Running cmd F (State (system_cells M n rows locals) clock))
       I ltac:(rewrite Frames;cbn [scope_on system_stack NativeUnrBufferStack.automatics];now left)
       Walk At0) as [(mid & tail & Split & Before & After & AtEntry)|Early].
-    2: { left. left. exact Early. }
+    2: { left. left. destruct Early as [Guard (after & _ & More & Right)]. split;[exact Guard|].
+         exists p,after,rho0,out0,handler0,ret0,rows,locals,clock.
+         refine (conj End (conj More (conj ReturnTo (conj Since _)))).
+         split;[exists pc,goal,pl;now split|]. right. exists pc0,pl0,ps,goal0,facts. subst F. exact (conj Right At0). }
     left. right. exists pc,rows,goal,pl,locals. split;[reflexivity|]. split;[reflexivity|].
     exists route,mid,tail,rho0,out0,F,pc0,pl0,ps,goal0,facts,ret0,addr,offset,count,fc,fl,clock,handler0.
     exact (conj Split (conj Before (conj After (conj AtEntry (conj Walk (conj At0 (conj ReadC (conj ReadS
@@ -677,7 +712,7 @@ Proof.
   destruct (system_load i init Ready Ow Fit x es z tau own h place g J value l term Run End Read Hit
     path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
     Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts) as [[Guard|Decl]|Done].
-  { left. left. exact Guard. }
+  { left. left. destruct Guard as [Copy Tail]. split;[exact Copy|now left]. }
   2: { now right. }
   pose proof Decl as (pc' & rows' & goal' & pl' & locals' & _ & Args & Reached).
   unfold args in Args. injection Args as <- <- <- <- <-.
@@ -735,7 +770,7 @@ Proof.
     destruct (Cut ((fs ++ route) ++ events) picks held finish last ltac:(destruct result;exact I) Live
       ltac:(rewrite Edge;exact Full) ltac:(rewrite Edge;exact AtEnd)) as
       [(y & rem & CutAt & First & Later & Arrived)|Guard].
-    2: { left. left. exact Guard. }
+    2: { left. left. split;[exact (proj1 Guard)|now right]. }
     right. assert (Request : reading i z) by (exists tau,own,h,place,g,J;exact End).
     destruct (builder_exit_before_load i z k K M n rows locals tick handler ret a cl result Request
       ReturnTo Handles ltac:(intros e ->;exact Only) y rem picks held finish Later Arrived
@@ -750,7 +785,7 @@ Proof.
     pose proof (walks_together _ _ _ Initial _ _ More) as Full.
     destruct (Cut ((fs ++ route) ++ events) picks held finish (Running call frames (State L tick))
       I Live Full ClientAt) as [(y & rem & CutAt & First & Later & Arrived)|Guard].
-    2: { left. left. exact Guard. }
+    2: { left. left. split;[exact (proj1 Guard)|now right]. }
     left. right. split;[|exact Decl].
     exists ((fs ++ route) ++ events),y,rem,picks,finish,call,frames,L,tick.
     exact (conj CutAt (conj First (conj Later (conj Arrived (conj Full (conj Table (conj ClientAt (conj Probe Live)))))))).

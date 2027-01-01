@@ -168,7 +168,7 @@ Definition pending_load i init es z :=
     ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
      returned_translation i init es z (S (List.length post))) /\
     system_inputs M (Invoke j args) /\
-    NativeUnrCheckDelivery.classified i init es z prefix x (e :: post) picks held mem j args k J /\
+    NativeUnrCheckDelivery.classified_at_load i init es z prefix x (e :: post) picks held mem j args k J /\
     (forall fs mid suffix rho out d result,
       let final := NativeUnrTablePickedHost.response_point (actual i) rho held out k J result 0 in
       let source := (rho,NativeUnrTableSearch.ends k J (State M d) result) in
@@ -277,7 +277,7 @@ Proof.
       (conj Bound (conj Gate (conj SystemInputs (conj _ Unanswered))))))))))).
     subst cmd.
     destruct Request as (value & l & term & ds' & next & trace & r & w & t' & u' & rho' & held' & mem' & F' &
-      Get & Demand & _).
+      Get & Demand & Ask & _).
     destruct SystemInputs as (pc & pl & goal & ds & limits & G & Fs & P & Input).
     pose proof Input as (a & n & sp & before & rest & v & t & Form & Context & Limits & Locals & Origin &
       Window & Goal & Valid & SizeOK & Facts).
@@ -288,7 +288,10 @@ Proof.
       a n sp before rest v t (ex_intro _ s eq_refl) Past Seen Safe Context Limits Locals Origin
       Window Goal Valid SizeOK Facts)
       as [Active|(fs & mid & suffix & rho & out & d & result & Split & Body & Tail & At & View & Later & Good)].
-    - refine (NativeUnrCheckDelivery.classify_copy i init es z prefix x (e::post)
+    - refine (NativeUnrCheckDelivery.classify_charge i init es z prefix x (e::post)
+        picks held mem system _ k J tau own h q f K value l term ds' next
+        Get Demand Ask (ex_intro _ site eq_refl) _).
+      refine (NativeUnrCheckDelivery.classify_copy i init es z prefix x (e::post)
         picks held mem system _ k J flag s eq_refl Rest (at_host i tau own h (Load q f) K) (ex_intro _ site eq_refl) eq_refl Active _).
       refine (NativeUnrCheckDelivery.last_delivery i init es z Ready Ow Fit Earlier prefix (e::post)
         previous flag s picks held mem k J pc pl goal ds limits G Fs P _ Cut Start Rest Input
