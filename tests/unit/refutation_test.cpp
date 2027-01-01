@@ -224,14 +224,19 @@ CPPL_TEST(a_wrap_the_rows_fix_is_known_before_many_disequalities_are_split_on) {
     CPPL_CHECK(refuted(differs_from_every_label(-1)));
 }
 
-// 3x - 5y = 1 with x and y each 0 or 1 has rational solutions and no integer
-// one, so the values of the quotient x have to be tried. Each bound is stated after a weaker one
-// of the same form, which alone would leave x too many values to try.
-CPPL_TEST(an_unknown_is_bounded_by_the_strongest_of_the_rows_alike) {
+k::ArithmeticSystem with_quotient() {
     const k::IntType word{32, k::Signedness::Unsigned};
     auto system = over(2);
     system.variables[0].term = k::Term::primitive(
         k::PrimOp::Quotient, word, {k::Term::variable(k::VarIndex{1}), k::Term::variable(k::VarIndex{0})});
+    return system;
+}
+
+// 3x - 5y = 1 with x and y each 0 or 1 has rational solutions and no integer
+// one, so the values of the quotient x have to be tried. Each bound is stated after a weaker one
+// of the same form, which alone would leave x too many values to try.
+CPPL_TEST(an_unknown_is_bounded_by_the_strongest_of_the_rows_alike) {
+    auto system = with_quotient();
     for (const Wide bound : {Wide{1000000}, Wide{1}}) {
         system.constraints.push_back(row({1, 0}, -bound));
         system.constraints.push_back(row({0, 1}, -bound));
@@ -240,6 +245,23 @@ CPPL_TEST(an_unknown_is_bounded_by_the_strongest_of_the_rows_alike) {
     system.constraints.push_back(row({0, -1}, 0));
     equal(system, {3, -5}, -1);
     CPPL_CHECK(refuted(system));
+}
+
+// The projection onto x keeps 64 constraints and combines 64 upper
+// with 63 lower bounds on y, including the two sides of the equality.
+// Duplicate rows still count towards the 4096-row search limit.
+CPPL_TEST(projection_counts_the_original_rows_at_the_limit) {
+    auto system = with_quotient();
+    auto& rows = system.constraints;
+    rows.insert(rows.end(), 63, row({1, 0}, -1));
+    rows.push_back(row({-1, 0}, 0));
+    rows.insert(rows.end(), 63, row({0, 1}, -1));
+    rows.insert(rows.end(), 62, row({0, -1}, 0));
+    equal(system, {3, -5}, -1);
+    CPPL_CHECK(refuted(system));
+
+    rows.push_back(row({-1, 0}, 0));
+    CPPL_CHECK(!cppl::refutation::refute(system));
 }
 
 // 4x = 100y is x = 25y, so 3x - 10z = 4 is 75y - 10z = 4, whose left side is a

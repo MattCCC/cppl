@@ -146,6 +146,11 @@ std::optional<Substitution> substitution(const std::vector<Row>& rows, const std
                 continue;
             }
             chosen = Substitution{variable, index, partner};
+            // Both sides of the equality mention this variable. No later
+            // candidate can improve on two, and ties keep the first one.
+            if (mentions[variable] == 2) {
+                return chosen;
+            }
         }
     }
     return chosen;
@@ -167,6 +172,9 @@ std::optional<std::size_t> cheapest(const std::vector<Row>& rows, const std::vec
             continue;
         }
         const std::size_t cost = positive * negative;
+        if (cost == 0) {
+            return variable;
+        }
         if (!chosen || cost < least) {
             chosen = variable;
             least = cost;
@@ -178,10 +186,9 @@ std::optional<std::size_t> cheapest(const std::vector<Row>& rows, const std::vec
 // Of rows with the same variable part, the one with the largest constant
 // implies the others. It stands where the first of them stood; of rows as
 // strong, the first is kept.
-std::vector<Row> strongest(std::vector<Row> rows, RowTable& parts) {
+void strongest(std::vector<Row>& rows, RowTable& parts, std::vector<std::size_t>& kept, std::vector<Row>& result) {
     parts.reset(rows.size());
-    std::vector<std::size_t> first(rows.size());
-    std::vector<std::size_t> kept(rows.size());
+    kept.assign(rows.size(), RowTable::kNone);
     for (std::size_t index = 0; index < rows.size(); ++index) {
         std::size_t same = parts.first(rows[index].part);
         while (same != RowTable::kNone &&
@@ -190,23 +197,20 @@ std::vector<Row> strongest(std::vector<Row> rows, RowTable& parts) {
         }
         if (same == RowTable::kNone) {
             parts.add(rows[index].part, index);
-            first[index] = index;
             kept[index] = index;
         } else {
-            first[index] = same;
             if (rows[index].constant > rows[kept[same]].constant) {
                 kept[same] = index;
             }
         }
     }
-    std::vector<Row> strongest;
-    strongest.reserve(rows.size());
-    for (std::size_t index = 0; index < rows.size(); ++index) {
-        if (first[index] == index) {
-            strongest.push_back(std::move(rows[kept[index]]));
+    result.clear();
+    result.reserve(rows.size());
+    for (const std::size_t index : kept) {
+        if (index != RowTable::kNone) {
+            result.push_back(std::move(rows[index]));
         }
     }
-    return strongest;
 }
 
 } // namespace
@@ -224,6 +228,11 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
 
     RowTable table;
     std::vector<bool> gone(variables, false);
+    std::vector<const Row*> positive;
+    std::vector<const Row*> negative;
+    std::vector<Row> next;
+    std::vector<std::size_t> kept;
+    bool distinct = false;
     while (true) {
         for (const Row& row : rows) {
             if (row.coefficients.empty() && row.constant > 0) {
@@ -244,9 +253,10 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
         const std::size_t variable = *chosen;
         gone[variable] = true;
 
-        std::vector<const Row*> positive;
-        std::vector<const Row*> negative;
-        std::vector<Row> next;
+        positive.clear();
+        negative.clear();
+        next.clear();
+        next.reserve(rows.size());
         for (std::size_t index = 0; index < rows.size(); ++index) {
             Row& row = rows[index];
             if (substituted && (index == substituted->positive || index == substituted->negative)) {
@@ -260,6 +270,12 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
             } else {
                 next.push_back(std::move(row));
             }
+        }
+        // Once duplicates have been removed, discarding rows without
+        // adding any combinations cannot introduce a duplicate.
+        if (distinct && (substituted ? positive.empty() && negative.empty() : positive.empty() || negative.empty())) {
+            rows.swap(next);
+            continue;
         }
         // False where the elimination is abandoned.
         const auto combine = [&](const Row& upper, const Row& lower) {
@@ -293,7 +309,8 @@ std::optional<std::vector<Wide>> eliminate(const std::vector<k::LinearConstraint
         if (abandoned) {
             return std::nullopt;
         }
-        rows = strongest(std::move(next), table);
+        strongest(next, table, kept, rows);
+        distinct = true;
     }
 }
 
@@ -308,8 +325,8 @@ std::optional<Interval> project(const std::vector<k::LinearConstraint>& active, 
         std::size_t count = 1;
     };
     RowTable parts;
-    const auto merged = [&](std::vector<Standing> rows) {
-        std::vector<Standing> distinct;
+    const auto merge = [&](std::vector<Standing>& rows, std::vector<Standing>& distinct) {
+        distinct.clear();
         distinct.reserve(rows.size());
         parts.reset(rows.size());
         for (Standing& row : rows) {
@@ -326,51 +343,69 @@ std::optional<Interval> project(const std::vector<k::LinearConstraint>& active, 
                 distinct[same].count += row.count;
             }
         }
-        return distinct;
     };
     std::vector<Standing> rows;
-    rows.reserve(active.size());
+    std::vector<Standing> next;
+    next.reserve(active.size());
     for (const k::LinearConstraint& constraint : active) {
         Standing row{entries_of(constraint.terms), constraint.constant, 0, 1};
         row.part = part_hash(row.coefficients);
-        rows.push_back(std::move(row));
+        next.push_back(std::move(row));
     }
-    rows = merged(std::move(rows));
+    merge(next, rows);
+    std::vector<const Standing*> upper;
+    std::vector<const Standing*> lower;
     for (std::size_t variable = 0; variable < variables; ++variable) {
         if (variable == keep) {
             continue;
         }
-        std::vector<Standing> next;
-        std::vector<const Standing*> upper;
-        std::vector<const Standing*> lower;
+        next.clear();
+        next.reserve(rows.size());
+        upper.clear();
+        lower.clear();
         std::size_t held = 0;
+        std::size_t positives = 0;
+        std::size_t negatives = 0;
         for (Standing& row : rows) {
             const Wide coefficient = value_at(row.coefficients, variable);
             if (coefficient > 0) {
+                positives += row.count;
                 upper.push_back(&row);
             } else if (coefficient < 0) {
+                negatives += row.count;
                 lower.push_back(&row);
             } else {
                 held += row.count;
                 next.push_back(std::move(row));
             }
         }
+        if (upper.empty() || lower.empty()) {
+            // Only a subset of the already distinct rows survives.
+            rows.swap(next);
+            continue;
+        }
+        // All pairs count, even those producing equal rows. Check the
+        // whole product before materialising any of them.
+        if (held > kMaxRows || positives > (kMaxRows - held) / negatives) {
+            return std::nullopt;
+        }
+        next.reserve(next.size() + upper.size() * lower.size());
         for (const Standing* up : upper) {
+            const Wide a = value_at(up->coefficients, variable);
             for (const Standing* down : lower) {
-                const Wide a = value_at(up->coefficients, variable);
                 const Wide b = value_at(down->coefficients, variable);
                 Standing row{{}, 0, 0, up->count * down->count};
-                held += row.count;
-                if (held > kMaxRows || b == std::numeric_limits<Wide>::min() ||
+                if (b == std::numeric_limits<Wide>::min() ||
                     !mix(up->coefficients, -b, down->coefficients, a, row.coefficients) ||
                     !mix(up->constant, -b, down->constant, a, row.constant)) {
                     return std::nullopt;
                 }
-                row.part = part_hash(row.coefficients);
+                // part_hash is linear in the coefficients modulo 2^64.
+                row.part = static_cast<std::uint64_t>(-b) * up->part + static_cast<std::uint64_t>(a) * down->part;
                 next.push_back(std::move(row));
             }
         }
-        rows = merged(std::move(next));
+        merge(next, rows);
     }
     Interval interval;
     for (const Standing& row : rows) {

@@ -1,3 +1,4 @@
 refutation-equality-substituted	compiler/refutation/src/elimination.cpp	substituting ? substitution(rows, gone, table) : std::optional<Substitution>{};	(false && substituting) ? substitution(rows, gone, table) : std::optional<Substitution>{};	^(unit_refutation_test|e2e_linear_equalities)$
 projection-strongest-row-kept	compiler/refutation/src/elimination.cpp	distinct[same].constant = std::max(distinct[same].constant, row.constant);	static_cast<void>(row.constant);	^unit_refutation_test$
 refutation-strongest-row-kept	compiler/refutation/src/elimination.cpp	if (rows[index].constant > rows[kept[same]].constant) {	if (false) {	^unit_refutation_test$
+projection-row-limit	compiler/refutation/src/elimination.cpp	positives > (kMaxRows - held) / negatives	positives >= (kMaxRows - held) / negatives	^unit_refutation_test$
