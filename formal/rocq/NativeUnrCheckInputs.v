@@ -1019,6 +1019,7 @@ Proof.
                        Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)) as Selected.
                      split.
                      +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
-                     +++ exact (NativeUnrCheckDelivery.activity_before i init es z prefix prev flag s (e::post)
-                           picks held mem j args k J Cut Before After Class Queries Selected).
+                     +++ exact (NativeUnrCheckDelivery.activity_before ctx im tau own h q f K value l term
+                           fees next init es z prefix prev flag s (e::post) picks held mem j args k J
+                           Ow Fit Get Hit Ask (ex_intro _ site eq_refl) Cut Before After Class Queries Selected).
 Qed.
