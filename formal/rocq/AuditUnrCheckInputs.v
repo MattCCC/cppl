@@ -201,6 +201,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.last_in_run
   NativeUnrCheckSlots.release_charge
   NativeUnrCheckSlots.actual_release
+  NativeUnrCheckSlots.initial_terms_at
   NativeUnrCheckSlots.payload_projection
   NativeUnrCheckSlots.nested_owner
   NativeUnrCheckSlots.direct_owner
@@ -240,4 +241,5 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.payload_since
   NativeUnrCheckInputs.copy_after_builder
   NativeUnrCheckInputs.request_inputs
+  NativeUnrCheckInputs.receive_at_load
   NativeUnrCheckInputs.request_settled.

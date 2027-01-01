@@ -1107,3 +1107,35 @@ Proof.
     split;[|do 2 eexists;exact (conj eq_refl (conj Get Bad))].
     intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))).
 Qed.
+
+Definition initial_terms i init pre (r : NativeUnrTableRouting.store) v a (t : NativeUnrTableRouting.store) :=
+  let q := next (space (fst r)) in let tree := detached (fst r) in
+  outgoing (fst t) = None /\
+  addresses (fst t) (NativeCxxValue.member (at_cell a) F_terms) = Some q /\
+  table_in (memory (space (fst t))) q 0 tree /\
+  (tree = Leaf \/ (tree <> Leaf /\ outgoing (fst r) = Some tree /\
+    physical_release i init pre (r,v) tree)).
+
+Lemma initial_terms_at : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r v a (t : NativeUnrTableRouting.store),
+    List.length pre <= n -> runs (initial i init) pre (r,v) ->
+    fst t = begin_cell (fst r) a (enc_expression [] 0) ->
+    initial_terms i init pre r v a t.
+Proof.
+  intros * Ready Ow Fit Earlier Prior pre r v a t Len Run Start.
+  assert (Previous : receivers_before i init (List.length pre)).
+  { intros fs Bound. exact (Prior fs ltac:(lia)). }
+  destruct (secured_before (storage_at_launch launched_cache) i init Ready Ow Fit pre r v Previous
+    (prior_dispatch _ _ _ _ Earlier Len) Run) as [Owned _].
+  unfold initial_terms. rewrite Start. unfold begin_cell. cbn [expression enc_expression].
+  unfold take_tree,detached.
+  destruct (outgoing (fst r)) as [tree|] eqn:Out.
+  - pose proof (placed_tree (fst r) (NativeCxxValue.member (at_cell a) F_terms) tree Owned
+      (proj2 (numbered_run _ _ _ _ _ Run)) Out) as [Here Live].
+    refine (conj eq_refl (conj Here (conj Live _))).
+    pose proof (actual_release _ _ _ Ready Ow Fit Earlier Prior pre _ tree Len
+      (prior_release _ _ _ Ready Ow Fit Earlier Prior pre _ tree Len Run Out)) as Release.
+    destruct tree;[now left|right;split;[discriminate|now split]].
+  - split;[exact Out|]. split;[apply placed_at|]. split;[apply installed_leaf|now left].
+Qed.
