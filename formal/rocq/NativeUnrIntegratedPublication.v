@@ -224,6 +224,71 @@ From CppL Require Import NativeCxxSemantics NativeCxxTokens NativeCxxCallPoints
   NativeUnrInPlace NativeUnrNestedHistory.
 From CppL Require NativeUnrCallerHistory NativeUnrInPlaceCalls NativeUnrLentMachine.
 
+From CppL Require NativeUnrPublishedHeap NativeUnrTableLogic NativeUnrBufferEndpoint
+  NativeUnrAnswering NativeUnrBufferMachine NativeUnrStaleAcceptance.
+Module ExitHeap := NativeUnrPublishedHeap.
+
+(* Save one clock even if the caller retires the entire heap. Include
+   incoming temporaries and the returned object before either is destroyed. *)
+Definition saved_inputs s args (o : outcome state rv) prior :=
+  let sent := match o with Returned _ r => temporaries r | _ => [] end in
+  incoming s (sent ++ flat_map temporaries args ++ prior).
+
+Definition next_definition s args o t prior :=
+  let saved := saved_inputs s args o prior in
+  let n := next (bring_in t saved) in
+  forall extra x b es u z,
+    let additions := watermark n :: extra in let H := integrated additions in
+    start H source_octets define_point b -> observe_arguments H b = Some (Define x) ->
+    NativeUnrTarget.path H b es u -> observe_exit H u = Some (Returned z success) ->
+    exists fs E picks own h d token,
+      es = fs ++ [NativeUnrTarget.Action Control] /\
+      NativeUnrTarget.path H b fs (NativeUnrAnswering.Within NativeUnrBufferEndpoint.point
+        (ExitHeap.leaving E picks own h (NativeUnrTableLogic.Normal success))) /\
+      z = NativeUnrBufferMachine.client h /\
+      denoted x d /\ n <= token < next z /\
+      earlier_than (store_before x) (extra ++ incoming t saved) token /\
+      ExitHeap.context_operations z h (context_place x) (context_definitions x ++ [d]) (Some token) /\
+      forall p r valid, o = Returned t (accepted_result (acceptance_object p r valid)) ->
+        NativeUnrStaleAcceptance.refuses_match token r.
+
+Theorem carried : forall s args o t prior, next_definition s args o t prior.
+Proof.
+  intros s args o t prior. unfold next_definition. cbv zeta.
+  intros extra x b es u z Begin Arg Run End.
+  set (saved := saved_inputs s args o prior) in *.
+  set (n := next (bring_in t saved)) in *.
+  set (additions := watermark n :: extra) in *.
+  set (H := integrated additions) in *.
+  destruct (ExitHeap.caller_exit additions _ _ _ _ _ Begin Run End)
+    as (i & Read & _ & y & [r|ex] & Last & fs & E & picks & own & h &
+      Events & Prefix & Names & Store & Low & _); [|discriminate Last].
+  injection Last as <- <-. change (observe_arguments H b = Some i) in Read.
+  rewrite Arg in Read. injection Read as <-.
+  pose proof (ExitHeap.transfer_exit additions _ _ _ _ _ _ (NativeUnrTableLogic.Normal success)
+    _ _ _ _ _ Begin Arg Run End Events Prefix Names Store Low) as Both.
+  destruct (proj2 Both x eq_refl eq_refl) as (_ & (d & token & D & [Lo Hi] & _ & Ops) & _).
+  assert (B : values_under n (incoming t saved)) by
+    exact (proj2 (proj1 (least_clock t saved n) (le_n n))).
+  destruct (remembers (store_before x) n _ extra token B Lo) as [Min Bound].
+  pose proof (reserved _ _ _ Bound) as Old.
+  exists fs,E,picks,own,h,d,token. split; [exact Events|]. split; [exact Prefix|].
+  split; [exact Store|]. split; [exact D|]. split; [exact (conj Min Hi)|].
+  split; [exact Old|]. split; [exact Ops|].
+  intros p r valid Result.
+  refine (proj2 Old (VExp (RClass C_Acceptance) (RClass C_Rejection) true
+    (acceptance_object p r valid)) _ [PSome] p r valid eq_refl).
+  unfold saved, saved_inputs, incoming. rewrite Result. do 4 (apply in_or_app; right).
+  now left.
+Qed.
+
+Lemma reserve_inputs : forall initial s prior, Hist.follows initial s ->
+  Hist.follows initial (bring_in s prior).
+Proof.
+  intros initial s prior Past.
+  exact (Hist.Reserve initial s (incoming s prior) _ Past (least_clock s prior)).
+Qed.
+
 (* The next program may bring its own by-value arguments and objects
    retired before entry. Reserve both before any intervening calls. *)
 Definition programs a := forall moving x g f N global layout T functions above i args d extra s k e o u,
@@ -237,6 +302,8 @@ Definition programs a := forall moving x g f N global layout T functions above i
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
   run (above + S k) i args d s = Some o -> ends_on o u ->
   (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
+  (forall initial, Hist.follows initial a -> Hist.follows initial u) /\
+  next_definition s args o u (incoming a extra) /\ next s <= next u /\
   reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
   exists reply t, route k define_point bs e (store_before x) = Some reply /\
     ends_on reply t /\ NativeUnrLentMachine.define_result kernel_beyond x g f reply /\
@@ -266,6 +333,13 @@ Proof.
   destruct (NativeUnrInPlaceCalls.nested_member moving x g f N global layout T functions above
     i args d s k e o u External Free Rs Pass Call Done End Ready Name)
     as (Ru & Rx & Time & reply & t & Answer & Ended & W & Revision & Install).
+  assert (Extend : forall initial, Hist.follows initial s -> Hist.follows initial u).
+  { intros initial Prefix.
+    eapply Hist.Called; [exact Prefix|exact Free|right; right; reflexivity|exact (fun _ => Pass)|exact Done|exact End]. }
+  split.
+  { intros initial Past. apply Extend. exact (Hist.follow_on _ _ _ (reserve_inputs _ _ prior Past) Trace). }
+  split; [apply carried|].
+  split; [exact (proj2 (Hist.mixed_history _ _ Rs (Extend s (Hist.Here s))))|].
   split; [exact Ru|]. split; [exact Rx|]. split; [exact Time|].
   exists reply,t. split; [exact Answer|]. split; [exact Ended|].
   split; [exact W|]. split; [exact Revision|]. intro Yes.
@@ -303,13 +377,6 @@ Proof.
   split; [exact (paths prior _ _ _ Path)|]. destruct u; exact Exit.
 Qed.
 
-Lemma reserve_inputs : forall initial s prior, Hist.follows initial s ->
-  Hist.follows initial (bring_in s prior).
-Proof.
-  intros initial s prior Past.
-  exact (Hist.Reserve initial s (incoming s prior) _ Past (least_clock s prior)).
-Qed.
-
 (* Composable even when the next call changes the allocator or the
    argument order. A reached prefix supplies the next caller's ages. *)
 Definition continues s t :=
@@ -329,12 +396,12 @@ Theorem exit_history : forall prior i s es u o t,
   let H := integrated prior in
   start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
   NativeUnrTarget.path H s es u -> observe_exit H u = Some o -> ends_on o t ->
-  continues (store_at i) t.
+  continues (store_at i) t /\ next_definition (store_at i) (arguments i) o t prior.
 Proof.
   intros prior i s es u o t H Begin Arg Path Exit End.
   destruct (project_exit prior _ _ _ _ _ _ Begin Arg Path Exit)
     as (a & gs & b & S & Read & Run & Done).
-  apply continue_call. intros initial Trace.
+  split; [|apply carried]. apply continue_call. intros initial Trace.
   eapply Hist.Calls; [|exact (entered_call prior i _ _ _ _ S Read Run Done)|exact End].
   destruct i; try exact Trace. exact (reserve_inputs _ _ prior Trace).
 Qed.

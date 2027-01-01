@@ -3,6 +3,7 @@ Print Assumptions NativeUnrIntegratedPublication.earlier_stack
   NativeUnrIntegratedPublication.record
   NativeUnrIntegratedPublication.following
   NativeUnrIntegratedPublication.origin
+  NativeUnrIntegratedPublication.carried
   NativeUnrIntegratedPublication.programs_at
   NativeUnrIntegratedPublication.resume_program
   NativeUnrIntegratedPublication.entered_call

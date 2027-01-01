@@ -113,7 +113,7 @@ Definition return_at_exit prior i b es o t w :=
     es = fs ++ [P.last_action result] /\
     NativeUnrTarget.path (integrated prior) b fs (Within point (P.leaving E picks own h result)) /\
     t = NativeUnrBufferMachine.client h /\
-    continues (store_at i) t /\
+    (continues (store_at i) t /\ next_definition (store_at i) (arguments i) o t prior) /\
     (symbol i = entry_point -> programs t) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
