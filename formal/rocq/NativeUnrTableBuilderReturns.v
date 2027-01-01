@@ -7719,7 +7719,7 @@ Lemma recursive_operand_with : forall i init es z a,
     division_guard i init es z a (map division_row (Linear.sdivs St),Linear.svarmap St) pre) ->
   forall paid : (nat -> nat) -> Linear.state -> Linear.expr -> Prop,
   (forall choices V e, equality_returned i init es z choices own a M k K ds limits G r V ix e ->
-     paid choices V e) ->
+     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ paid choices V e) ->
   forall deliver : Prop -> Prop,
   (forall P : Prop, (fits_index ix -> Syntax.int_ty_ok w s = true -> Linear.sranges St = [] ->
     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ P) ->
@@ -7846,9 +7846,9 @@ Proof.
         row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/ same V exprOp).
       { intros V Start.
         destruct (finish_comparison i init es z Ready Ow Fit Earlier Prior rho held mem op J End
-          choices own a n J' R c ix v ds limits G r V exprOp Size Delivery Start) as [Done|Finished];[now left|right].
-        split;[exact Finished|].
-        apply PaidBack.
+          choices own a n J' R c ix v ds limits G r V exprOp Size Delivery Start) as [Done|Finished];[now left|].
+        enough (Result : equality_returned i init es z choices own a M k K ds limits G r V ix exprOp).
+        { destruct (PaidBack choices V exprOp Result) as [Done|Resumed];[now left|right;exact (conj Finished Resumed)]. }
         refine (release_comparison i init es z _ choices own a M N n k K ds limits G r St f fw fs R c ix v
           V exprOp End Low _ _ Size Model Take Move Finished).
         - unfold frame,conversion_frame,frame_at in Late. cbn [born next] in Late. lia.
@@ -7968,7 +7968,7 @@ Proof.
   exact (recursive_operand_with i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own ix p k K M n w s x ds limits G r St Model Low Empty Read Enough Guard
     (fun choices V e => equality_returned i init es z choices own a M k K ds limits G r V ix e)
-    (fun _ _ _ Paid => Paid)).
+    (fun _ _ _ Paid => or_intror Paid)).
 Qed.
 
 Definition remainder_insert a p n d j code J s (ix : nat) c R v :=
@@ -8216,6 +8216,64 @@ Proof.
     exact (proj1 (NativeKernelLinearRanges.builder_fuel_set _ _ _ _ _ _ _ _ _ Built Bound Up)).
 Qed.
 
+Definition resumed_coefficient i init es z a own k K ty w s parts ds limits G r base V origin c :=
+  exists term n addr key d M cf ms v F U,
+    let poly := ((parts,cf)::ms,v) in let route := first_route poly d in
+    let amount := operand_amount route w cf in
+    base = expression_cells M d w s poly 0 [] 0 /\
+    K = expression_stack d F /\ k = factor_callback (prepared_env a term ty n addr key) (prepared_exit n) d w 0 route /\
+    a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
+    Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
+    NativeKernelLinearMembers.moved a M U /\ NativeKernelLinear.builder_at U a ds limits G (S r) V /\
+    ((prior_tree i init es d /\ previous_write i init es) \/
+     exists tau clock, S d < c /\ fits_wide amount /\
+       serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None /\
+       coefficient_exit_with (terms_only i init origin) i init es z tau own U n a term ty addr key d F
+         w s poly route clock amount).
+
+Lemma resume_coefficient : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall a picks own k K r base ty w s parts ds limits G n V origin c,
+  factor_declaration i init es K ->
+  resumed_index i init es z a picks own k K r base ty w s parts ds limits G n V origin c ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  resumed_coefficient i init es z a own k K ty w s parts ds limits G r base V origin c.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Opened
+    (R & N & pre & _ & _ & _ & (_ & Reads & Built) & Past &
+     (term & count & addr & key & d & M & cf & ms & v & F & U &
+      Layout & Frame & Call & Low & Apart & Typed & Width & Good & Store & Moved & Answer) & _).
+  destruct Answer as [[_ Operand]|(failure & Bad & _)];[|discriminate].
+  set (poly := ((parts,cf)::ms,v)) in *.
+  rewrite Store in Built,Past. unfold expression_cells in Built.
+  do 2 (apply NativeKernelLinearConstraints.builder_at_pop in Built;[|lia]).
+  assert (Fresh : S d < c).
+  { destruct Past as (x & post & out & h & _ & _ & _ & _ & At).
+    exact (running_below _ _ _ _ _ _ _ _ At (S d) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)). }
+  rewrite Frame in Opened.
+  destruct (paid_in_run_with (terms_only i init origin) i init es z Ready Ow Fit Earlier Prior
+    own U count a term ty addr key d F w s poly c cf (first_route poly d) rho held mem op J
+    End Opened Fresh pre (fun later Steps =>
+      through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Reads) Steps) Operand)
+    as [Done|Later];[now left|right].
+  exists term,count,addr,key,d,M,cf,ms,v,F,U.
+  split;[exact Layout|]. split;[exact Frame|]. split;[exact Call|]. split;[exact Low|].
+  split;[exact Apart|]. split;[exact Typed|]. split;[exact Width|]. split;[exact Good|].
+  split;[exact Moved|]. split;[exact Built|].
+  destruct Later as [(tau & j & err & Kind & Failed)|[Previous|(tau & clock & prefix & last & suffix &
+    out & saved & _ & _ & _ & _ & _ & Wide & _ & _ & Continue)]].
+  - exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Failed).
+  - now left.
+  - right. exists tau,clock. split;[exact Fresh|]. split;[exact Wide|].
+    specialize (Continue (NativeKernelLinearSteps.residue_wide w s (snd poly) Width (proj1 (proj2 Good)))).
+    split;[|exact Continue]. unfold coefficient_exit_with in Continue.
+    destruct (serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))]) as [err|] eqn:Cost;[|reflexivity].
+    exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
+      (serve_kind _ _ _ _ _ Cost) Continue).
+Qed.
+
 Definition conversion_paid i init es z a own k K ty w s parts ds limits G r base n
     M ret frames choices U expr :=
   equality_returned i init es z choices own a M ret frames ds limits G r U 0 expr /\
@@ -8225,7 +8283,8 @@ Definition conversion_paid i init es z a own k K ty w s parts ds limits G r base
       NativeKernelLinearMembers.moved a M Q /\
       let V := Linear.equal U (Linear.evar 0) expr in
       NativeKernelLinear.builder_at Q a ds limits G (S r) V /\
-      resumed_index i init es z a choices own k K (S r) base ty w s parts ds limits G n V pre (S c)).
+      resumed_index i init es z a choices own k K (S r) base ty w s parts ds limits G n V pre (S c) /\
+      resumed_coefficient i init es z a own k K ty w s parts ds limits G (S r) base V pre (S c)).
 
 Definition applied_definition i init es z own a k K ty base n p (resume : bool -> rv -> command) F H d w s parts ds limits G r St :=
   match branch w s parts with
@@ -8435,16 +8494,23 @@ Proof.
         { revert Paid. generalize r. intros [|[|remaining]] Paid;[discriminate|discriminate|now exists remaining]. }
         assert (Resume : forall choicesRet URet eRet,
           equality_returned i init es z choicesRet own a P (resume false) J' ds limits G r URet 0 eRet ->
+          row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
           conversion_paid i init es z a own k K ty w s parts ds limits G r original n P (resume false) J'
             choicesRet URet eRet).
-        { intros choicesRet URet eRet DoneRet. split;[exact DoneRet|].
+        { intros choicesRet URet eRet DoneRet. pose proof DoneRet as ReturnedEq.
           destruct DoneRet as (preRet & QRet & cRet & replyRet & VRet & BackRet & MovedRet & BuiltRet & [[-> ->]|[-> _]]).
-          - right. exists preRet,QRet,cRet. split;[exact BackRet|]. split;[exact MovedRet|]. split;[exact BuiltRet|].
-            refine (defined_after_insert i init es z a own k K (S r) original ty w s parts q n f idx b sf x y t cell R d
-              (Cell 0 (VPtr (Some p))) false QRet _ ds limits G _ choicesRet preRet cRet Ow Fit End Low ltac:(lia)
-              Last KeyAt KeptAt Early _ Caller Kept Index MovedRet BuiltRet BackRet).
-            rewrite <- Paid. apply Nat.le_pred_l.
-          - left. refine (After false QRet MovedRet (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ BuiltRet) _).
+          - assert (Resumed : resumed_index i init es z a choicesRet own k K (S r) original ty w s parts
+              ds limits G n (Linear.equal URet (Linear.evar 0) eRet) preRet (S cRet)).
+            { refine (defined_after_insert i init es z a own k K (S r) original ty w s parts q n f idx b sf x y t cell R d
+                (Cell 0 (VPtr (Some p))) false QRet _ ds limits G _ choicesRet preRet cRet Ow Fit End Low ltac:(lia)
+                Last KeyAt KeptAt Early _ Caller Kept Index MovedRet BuiltRet BackRet).
+              rewrite <- Paid. apply Nat.le_pred_l. }
+            destruct (resume_coefficient i init es z Ready Ow Fit Earlier Prior rho held mem op J End
+              a choicesRet own k K (S r) original ty w s parts ds limits G n _ preRet (S cRet)
+              (proj1 Site) Resumed) as [Now|Continues];[now left|right].
+            split;[exact ReturnedEq|]. right. exists preRet,QRet,cRet.
+            exact (conj BackRet (conj MovedRet (conj BuiltRet (conj Resumed Continues)))).
+          - right. split;[exact ReturnedEq|]. left. refine (After false QRet MovedRet (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ BuiltRet) _).
             exists choicesRet,cRet,(Normal comparison_error).
             split;[left|exact (ex_intro _ preRet BackRet)].
             exists (NativeKernelSubtractDiagnostic.malformed NativeUnrTableSubtractText.constant_message).

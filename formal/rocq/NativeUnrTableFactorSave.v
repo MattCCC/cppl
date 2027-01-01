@@ -865,7 +865,7 @@ Lemma exit_in_run : forall i init es z a,
   cache_exit i init es z (src held mem) tau own M n a term ty f key d F w s poly route c amount.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty Input Served.
-  pose proof Served as Next. unfold coefficient_exit in Next. unfold cache_exit.
+  pose proof Served as Next. unfold coefficient_exit,coefficient_exit_with in Next. unfold cache_exit.
   destruct (serve (actual i) c 0 term_need) as [err|] eqn:Cost.
   { exfalso. exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End
       (serve_kind _ _ _ _ _ Cost) Next). }
@@ -1175,7 +1175,7 @@ Proof.
     (_ & Low & ds & limits & G & St & t & Builder & _) Width Wide Exit.
   destruct route as [[|p ps]|];try solve [right;discriminate].
   destruct w as [|w];[right;intros _ Bad;contradiction|].
-  unfold coefficient_exit in Exit. destruct (serve (actual i) c 0 term_need) as [err|] eqn:Paid.
+  unfold coefficient_exit,coefficient_exit_with in Exit. destruct (serve (actual i) c 0 term_need) as [err|] eqn:Paid.
   { right. intros _ _ Bad. discriminate. }
   destruct Exit as (pre & data & post & out & h & Cut & Start & Rem & Clear & At & Source).
   destruct (centered_in_run _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h M (S c)
@@ -1978,7 +1978,7 @@ Proof.
   change (amount = Linear.centered w (first_coefficient poly)) in Cost. rewrite <- Cost in Progress.
   assert (Continue : coefficient_exit i init es z tau own M n a term ty f key d F w s poly
     (Some (NativeUnrTablePathValue.item_at d 0 1::ps)) c amount) by (destruct w;exact Next).
-  unfold coefficient_exit in Continue. rewrite Paid in Continue.
+  unfold coefficient_exit,coefficient_exit_with in Continue. rewrite Paid in Continue.
   destruct Continue as (pre & data & suffix & site & h & Cut & Beg & Rem & Clear & At & Source).
   enough (H : next_factor_by (NativeUnrTableSingleReturn.clear_fields i init a) prefix_rows i init es z a own M n F w s poly 1 1 [(0,amount)] term ty f key d ps (S c)).
   { destruct (Complete ps Tail H) as [Done|Later];[now left|right].

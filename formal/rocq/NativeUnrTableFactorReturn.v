@@ -897,7 +897,7 @@ Proof.
 Qed.
 
 Local Abbreviation term_need := ([Row (RInt (KU 32)) (RInt (KI 128))]).
-Definition coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount :=
+Definition coefficient_exit_with (keep : list event -> Prop) i init es z tau own M n a term ty f key d F w s poly route c amount :=
   match serve (actual i) c 0 term_need with
   | Some err => past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State M (S c)) (Thrown err)
   | None =>
@@ -908,11 +908,14 @@ Definition coefficient_exit i init es z tau own M n a term ty f key d F w s poly
       let p := at_host i tau own h cmd J in
       let x := (data,(A.outside false out p,0)) in
       es = pre ++ suffix /\ runs (initial i init) pre x /\ runs x suffix z /\
-      clear_fields i init a pre /\ client_at i p (tau,Running cmd J state) /\
+      keep pre /\ client_at i p (tau,Running cmd J state) /\
       expression_source i init (List.length es) (fst data) state (at_cell (S d)) rows v
   end.
 
-Lemma coefficient_resume : forall i init es z,
+Definition coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount :=
+  coefficient_exit_with (clear_fields i init a) i init es z tau own M n a term ty f key d F w s poly route c amount.
+
+Lemma coefficient_resume_with : forall (keep : list event -> Prop) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall tau own M n a term ty f key d F w s poly route c amount b prefix y suffix out saved dest,
   let env := prepared_env a term ty n f key in let K := Automatic b :: expression_stack d F in
@@ -920,7 +923,8 @@ Lemma coefficient_resume : forall i init es z,
   let next := after_factor (after_operand env (prepared_exit n) d w route) in
   let reply := coefficient_result (actual i) (State L c) (S d) 0 amount in
   let back := response_point (actual i) tau own saved next K (snd reply) 0 in
-  calling (snd z) = Some dest -> fits_wide (snd poly) -> fits_wide amount -> S d < b -> clear_fields i init a prefix ->
+  calling (snd z) = Some dest -> fits_wide (snd poly) -> fits_wide amount -> S d < b ->
+  (forall later, only_reads i init prefix later -> keep later) ->
   es = prefix ++ suffix -> runs (initial i init) prefix y -> runs y suffix z ->
   snd y = (A.outside false out back,0) ->
   client_at i back (tau,ends next K (fst reply) (snd reply)) ->
@@ -929,10 +933,10 @@ Lemma coefficient_resume : forall i init es z,
      (forall slot, addresses (fst (fst y)) (terms (S d)) = Some slot -> passes_table (terms (S d)) slot y trail) ->
      fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rows) ->
      indexed_source i init (List.length es) (fst (fst last)) state (terms (S d)) T_terms rows) ->
-  coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount.
+  coefficient_exit_with keep i init es z tau own M n a term ty f key d F w s poly route c amount.
 Proof.
   intros * Ready Ow Fit Earlier. intros * End Constant Wide Fresh Clear Split Start Rem Here At Supply.
-  unfold coefficient_exit. unfold back,reply,coefficient_result in Here,At,Supply. cbn [NativeCxxValue.next memory] in Here,At,Supply.
+  unfold coefficient_exit_with. unfold back,reply,coefficient_result in Here,At,Supply. cbn [NativeCxxValue.next memory] in Here,At,Supply.
   destruct (serve (actual i) c 0 term_need) as [err|] eqn:Serve.
   { refine (advance_result i init es z tau own next K L (S c) (Thrown err) _ _ _ _ [] dest End _ _).
     - exists prefix,y,suffix,out,saved. exact (conj Split (conj Start (conj Rem (conj Here At)))).
@@ -963,7 +967,7 @@ Proof.
   exists (prefix ++ trail),R,post,out,h.
   split;[now rewrite Split,Cut,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Start Go)|].
   split;[exact Tail|]. split.
-  { refine (clear_through_reads _ _ _ _ _ Clear _).
+  { apply Clear.
     exact (through_client _ _ _ _ _ _ _ _ Start (ex_intro _ out eq_refl) Walk). }
   split;[exact Seen|].
   split;[exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Last)|].
@@ -976,6 +980,31 @@ Proof.
     rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At).
     exact (NativeCxxLogic.fetch_member P (at_cell (S d)) F_terms _ (map_value T_terms (enc_terms rows))
       (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get) eq_refl).
+Qed.
+
+Lemma coefficient_resume : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall tau own M n a term ty f key d F w s poly route c amount b prefix y suffix out saved dest,
+  let env := prepared_env a term ty n f key in let K := Automatic b :: expression_stack d F in
+  let L := factor_cells M d w s poly 0 [] b 0 in
+  let next := after_factor (after_operand env (prepared_exit n) d w route) in
+  let reply := coefficient_result (actual i) (State L c) (S d) 0 amount in
+  let back := response_point (actual i) tau own saved next K (snd reply) 0 in
+  calling (snd z) = Some dest -> fits_wide (snd poly) -> fits_wide amount -> S d < b -> clear_fields i init a prefix ->
+  es = prefix ++ suffix -> runs (initial i init) prefix y -> runs y suffix z ->
+  snd y = (A.outside false out back,0) ->
+  client_at i back (tau,ends next K (fst reply) (snd reply)) ->
+  (forall trail last state rows, List.length prefix + List.length trail <= List.length es ->
+     runs y trail last ->
+     (forall slot, addresses (fst (fst y)) (terms (S d)) = Some slot -> passes_table (terms (S d)) slot y trail) ->
+     fetch (NativeUnrTableRegionUpdate.response_memory back) (terms (S d)) = Some (map_value T_terms rows) ->
+     indexed_source i init (List.length es) (fst (fst last)) state (terms (S d)) T_terms rows) ->
+  coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c amount.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End Constant Wide Fresh Clear.
+  exact (coefficient_resume_with (clear_fields i init a) i init es z Ready Ow Fit Earlier
+    tau own M n a term ty f key d F w s poly route c amount b prefix y suffix out saved dest
+    End Constant Wide Fresh (fun later => clear_through_reads _ _ _ _ later Clear)).
 Qed.
 
 Definition factor_charge (failure : Prop) i init es z own M n a term ty f key d F w s poly b cf route
@@ -1007,21 +1036,23 @@ Definition factor_finished i init es z own M n a term ty f key d F w s poly b cf
   factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
     (fun tau c => coefficient_exit i init es z tau own M n a term ty f key d F w s poly route c (operand_amount route w cf)).
 
-Lemma paid_in_run : forall i init es z,
+Lemma paid_in_run_with : forall (keep : list event -> Prop) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall own M n a term ty f key d F w s poly b cf route tau held h op K,
   let dest := at_host i tau held h op K in
   calling (snd z) = Some dest -> factor_declaration i init es (expression_stack d F) -> S d < b ->
-  forall origin, clear_fields i init a origin ->
+  forall origin, (forall later, terms_only i init origin later -> keep later) ->
   factor_operand origin i init es z own M n a term ty f key d F w s poly b cf route ->
   row_origin i init (List.length es) (fst (fst z)) op (src held h) \/
-  factor_paid i init es z own M n a term ty f key d F w s poly b cf route.
+  factor_paid_with i init es z own M n a term ty f key d F w s poly b cf route
+    (fun tau c => fits_wide (snd poly) ->
+      coefficient_exit_with keep i init es z tau own M n a term ty f key d F w s poly route c (operand_amount route w cf)).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Beg Fresh origin Clear
     [(rho & c & args & Wide & Args & pre & Flow & [data node] & tail & st & mem & Split & Start & Rem & Here & At)|Early].
   2: { right. now left. }
-  pose proof (clear_through_reads _ _ _ _ _ Clear Flow) as BeforeTerm.
+  pose proof (reads_terms_only _ _ _ _ Flow) as BeforeTerm.
   set (L := factor_cells M d w s poly 0 [] b 0) in *.
   set (env := prepared_env a term ty n f key) in *.
   set (next := after_factor (after_operand env (prepared_exit n) d w route)) in *.
@@ -1054,8 +1085,8 @@ Proof.
     destruct (coefficient_return i init (List.length es) Ready Ow Fit Earlier Prior pre data st e tail z dest
       rho own mem J next L c (S d) (payload b) arg amount Lt Start Rem End Source Key Read Value Wide)
       as (events & y & post & out & saved & Cut & Head & Tail & Back & Save & Seen & _ & from & Found & Text).
-    assert (Written : clear_fields i init a (pre ++ events)).
-    { refine (clear_through_terms _ _ _ _ _ BeforeTerm _).
+    assert (Written : terms_only i init origin (pre ++ events)).
+    { refine (through_join _ _ _ _ _ _ BeforeTerm _).
       refine (through_member i init pre _ p from events out _ rho own mem J
         137%positive (inserting (terms (S d)) (payload b) [arg]) next _ Start eq_refl eq_refl _ Found Text).
       right. exists (S d),[RLoc (payload b);arg]. reflexivity. }
@@ -1086,9 +1117,27 @@ Proof.
       * rewrite Split,Cut,!length_app;cbn [List.length];lia.
       * constructor.
       * intros slot Addr prefix x j u suffix Bad;destruct prefix;discriminate.
-    + intro Constant. exact (coefficient_resume _ _ _ _ Ready Ow Fit Earlier rho own M n a term ty f key d F w s poly route c
-        amount b (pre ++ events) y post out saved dest End Constant Wide Fresh Written ltac:(now rewrite Split,Cut,app_assoc)
+    + intro Constant. exact (coefficient_resume_with keep _ _ _ _ Ready Ow Fit Earlier rho own M n a term ty f key d F w s poly route c
+        amount b (pre ++ events) y post out saved dest End Constant Wide Fresh
+        (fun later Next => Clear later (through_join _ _ _ _ _ _ Written (reads_terms_only _ _ _ _ Next))) ltac:(now rewrite Split,Cut,app_assoc)
         (routed_join _ _ _ _ _ Start Head) Tail Back Seen Supply).
+Qed.
+
+Lemma paid_in_run : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall own M n a term ty f key d F w s poly b cf route tau held h op K,
+  let dest := at_host i tau held h op K in
+  calling (snd z) = Some dest -> factor_declaration i init es (expression_stack d F) -> S d < b ->
+  forall origin, clear_fields i init a origin ->
+  factor_operand origin i init es z own M n a term ty f key d F w s poly b cf route ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held h) \/
+  factor_paid i init es z own M n a term ty f key d F w s poly b cf route.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Beg Fresh origin Clear.
+  exact (paid_in_run_with (clear_fields i init a) i init es z Ready Ow Fit Earlier Prior
+    own M n a term ty f key d F w s poly b cf route tau held h op K End Beg Fresh origin
+    (fun later => clear_through_terms _ _ _ _ later Clear)).
 Qed.
 
 Definition index_selection (access : Normalize.poly -> nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap -> Prop) i init es z a tau own k K ty w s parts (res : ending rv) :=

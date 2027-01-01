@@ -171,4 +171,5 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.register_wrap_in_run
   NativeUnrTableBuilderReturns.advance_wrap
   NativeUnrTableBuilderReturns.recursive_operand_with
-  NativeUnrTableBuilderReturns.defined_after_insert.
+  NativeUnrTableBuilderReturns.defined_after_insert
+  NativeUnrTableBuilderReturns.resume_coefficient.
