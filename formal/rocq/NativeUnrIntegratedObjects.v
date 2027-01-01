@@ -119,7 +119,7 @@ Definition return_at_exit prior i b es o t w :=
     (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev) /\
     let q := NativeUnrTableLibrary.spot_place (NativeUnrDefinitionParameter.local_view (snd loc)) in
     NativeUnrReturnCopies.physical_copy d q (RClass C_Context) w w []
-      (fun _ u cells => u = w /\ cells = []).
+      (fun _ u cells => u = w /\ cells = []) (NativeUnrReturnCopies.recorded (NativeUnrBufferMachine.client d) w).
 
 Definition covers prior f E s r args v :=
   exists i, arguments i = r :: args /\ store_at i = s /\ environment i = E /\ context_given i = v /\

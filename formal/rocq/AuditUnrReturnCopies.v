@@ -5,6 +5,7 @@ Print Assumptions NativeUnrReturnCopies.copied_shape
   NativeUnrReturnCopies.context_copy
   NativeUnrReturnCopies.copied_payload
   NativeUnrReturnCopies.publication_copy
+  NativeUnrReturnCopies.record_copy
   NativeUnrReturnCopies.copy_trace
   NativeUnrReturnCopies.copy_published
   NativeUnrReturnCopies.copy_context.

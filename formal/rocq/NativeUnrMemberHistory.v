@@ -153,21 +153,48 @@ Proof.
   - split; [exact Rt|]. split; [exact Le|]. rewrite (proj2 Good). apply Keep. apply kept_same.
 Qed.
 
+(* A named return may copy the object instead of moving it. Its
+   constructor can raise before the caller acquires a second object. *)
+Definition copied_to t (x : value) n (failure : option exception_kind) : outcome state value :=
+  let u := State (memory t) n in
+  match failure with None => Returned u x | Some ex => Raised u ex end.
+
+Definition after_copy t x n (keep : bool) :=
+  let u := State (memory t) n in if keep then born x u else u.
+
 Inductive member_history (s : state) : state -> Prop :=
 | Initial : member_history s s
 | Perform E t i args es o u : member_history s t -> operation (memory t) i args ->
     runs E kernel_enter kernel_open (member_start t i args) es (Stopped o) -> resume o u ->
     member_history s u
+| Duplicate E t a g x n failure keep :
+    member_history s t -> lookup a (memory t) = Some (Cell g x) ->
+    (forall d, NativeCxxMachine.copy E x d t = Some (copied_to t x n failure)) ->
+    (keep = true -> failure = None) ->
+    member_history s (after_copy t x n keep)
 | Retire t a u : member_history s t -> release a t = Some u -> member_history s u.
 
 Theorem members_preserve : forall s t, reached s -> member_history s t ->
   reached t /\ next s <= next t /\ from_store (memory s) (memory t).
 Proof.
-  intros s t R H. induction H as [|E t i args es o u H [Rt [Le Old]] Op Run Use|t a u H [Rt [Le Old]] Rel].
+  intros s t R H. induction H as [|E t i args es o u H [Rt [Le Old]] Op Run Use|
+    E t a g x n failure keep _ [Rt [Le Old]] Get Run Save|t a u H [Rt [Le Old]] Rel].
   - split; [exact R|]. split; [reflexivity|]. intros a [g v] L. right; right. now exists a, g.
   - destruct (next_member _ _ _ _ _ _ _ Rt Op Run Use) as (Ru & Later & New).
     split; [exact Ru|]. split; [exact (Nat.le_trans _ _ _ Le Later)|].
     intros a c L. exact (origin_trans _ _ _ Old (New a c L)).
+  - pose proof (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Rt)) as Bound.
+    pose proof (keeps_copy E (next t) x (Bound a _ Get) 0 t _ (le_n _) Bound (Run 0)) as Step.
+    assert (Lt : next t <= n).
+    { destruct failure; [exact (proj1 (proj2 Step))|exact (proj1 (proj2 (proj1 Step)))]. }
+    pose proof (proj1 (resume_unchanged t (State (memory t) n) Rt eq_refl Lt)) as Ru.
+    destruct keep; [|exact (conj Ru (conj (Nat.le_trans _ _ _ Le Lt) Old))].
+    specialize (Save eq_refl). subst failure. split.
+    + apply reached_keep; [exact Ru|]. intros k C.
+      exact (Nat.lt_le_trans _ _ _ (reached_below _ Rt _ _ Get k C) Lt).
+    + split; [exact (Nat.le_trans _ _ _ (Nat.le_trans _ _ _ Le Lt) (Nat.le_succ_diag_r n))|].
+      intros b c L. cbn [after_copy born memory lookup next] in L.
+      destruct (Nat.eqb b n); [injection L as <-; exact (Old _ _ Get)|exact (Old _ _ L)].
   - split; [exact (reached_end _ _ _ Rt Rel)|].
     unfold release in Rel. destruct (memory t) as [|[b c] M] eqn:Mem; [discriminate|].
     destruct (Nat.eqb a b); [|discriminate]. injection Rel as <-. split; [exact Le|].
