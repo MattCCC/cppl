@@ -290,7 +290,9 @@ Qed.
 
 (* This is the translation which actually returned on the current
    trace, with its input window, emitted payload and exact continuation. *)
-Definition returned_translation i init es z left :=
+From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame.
+
+Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) i init es z left :=
   exists prefix fs mid suffix previous flag s pi picks held mem args k J rho out d result,
     let c := Invoke Translate.system_variant args k in let first := at_host i picks held mem c J in
     let x := (previous,(A.outside flag s first,0)) in
@@ -298,12 +300,66 @@ Definition returned_translation i init es z left :=
     let M := memory (src held mem) in
     let final := after i rho held out k J result in
     es = prefix ++ fs ++ suffix /\ runs (Route.initial i init) prefix x /\ runs x fs mid /\
-    runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ on_client mid final /\
+    runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ at_reply mid final result /\
     B.client_at i final (rho, ends k J (State M d) result) /\ next (src held mem) < d /\
     left <= List.length suffix /\
     exists pc pl goal ds limits G Fs P,
       system_data M (Invoke Translate.system_variant args) pc pl goal ds limits G Fs P /\
       System.emitted_result ds limits G Fs P result.
+
+Definition returned_translation :=
+  returned_by (fun mid final _ => on_client mid final).
+
+(* The returned client is on the path to this very request. Retain the
+   actual site, including any outstanding loan and pending digits. *)
+Definition ordinary_translation i init es z d :=
+  returned_by (fun mid final result =>
+    exists value arm site digits theta events source,
+      result = Normal value /\ snd mid = (A.outside arm site final,digits) /\
+      P.observes i (snd mid) source /\ reached i init theta source /\
+      course drawing reply event count (stepping i) theta source events d) i init es z.
+
+Lemma ordinary_before_table : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  let d := (tau,Running cmd K (src own h)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTablePickedHost.at_table p = true ->
+  forall left, returned_translation i init es z left -> ordinary_translation i init es z d left.
+Proof.
+  intros * Ready Ow Fit Earlier Table left
+    (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & args & k & J &
+     rho & out & next' & result & Cut & Start & Body & Tail & Past & Seen & At & View & Later & Bound & Good).
+  pose proof (joined_path _ _ _ _ _ Start Body) as Beg.
+  destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Beg _ At) as (arm & name & digits & Here).
+  assert (Len : List.length (prefix ++ fs) + List.length suffix <= List.length es)
+    by (rewrite Cut,!length_app;lia).
+  destruct (NativeUnrTableAlive.live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (psi & source & Before & Observed & _).
+  destruct (NativeUnrTableCacheOrigin.source_interval i init _ Ready Earlier
+    mid suffix z Tail _ _ _ Beg Len Before Observed) as (theta & events & last & Reach & Path & End).
+  assert (EndView : B.observes i p last) by exact (proj1 End).
+  pose proof (NativeUnrTableReceivers.running_source i tau own h cmd K last EndView) as Final. subst last.
+  destruct result as [value|ex].
+  - exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,next',(Normal value).
+    refine (conj Cut (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _
+      (conj View (conj Later (conj Bound Good)))))))))).
+    exists value,arm,name,digits,theta,events,source. exact (conj eq_refl (conj Here (conj Observed (conj Reach Path)))).
+  - rewrite Here in Observed. destruct digits as [|m].
+    2: { destruct Observed as [_ (E & z' & held' & mem' & op & frames & bits & Eq & _)]. discriminate. }
+    destruct View as (Raw & Track & _).
+    pose proof (NativeUnrTableBuilderFrame.single_view i
+      (A.outside arm name (after i rho held out k J (Thrown ex)),0) source
+      (rho,Unwound ex J (State (memory (src held mem)) next')) eq_refl eq_refl Observed
+      (conj eq_refl (conj Ow (conj Fit (conj Raw Track))))) as Same. subst source.
+    destruct Good as (pc & pl & goal & ds & limits & G & Fs & P' & _ & Failure).
+    destruct Track as (g & Lead & _).
+    pose proof (NativeUnrTableConstraintRange.cleanup_outside_table _
+      (NativeUnrTableConstraintRange.cleanup_course _ _ _ _ _ Path g Ow Lead
+        (NativeUnrTableConstraintRange.UnwindStorage _ _ _ Failure))) as Quiet.
+    exact (False_rect _ (Bool.diff_true_false (eq_trans (eq_sym Table) Quiet))).
+Qed.
 
 Lemma translation_before : forall i init es z l m,
   l <= m -> returned_translation i init es z m -> returned_translation i init es z l.
@@ -547,7 +603,10 @@ Proof.
       rewrite Cut,length_app. cbn [List.length]. lia. }
     intros bound Tight More Return.
     assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
-    exact (IH _ Lt At (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall) More). }
+    refine (IH _ Lt At _ More).
+    destruct (Pos.eq_dec j Translate.system_variant) as [SystemCall|OtherCall].
+    - exact (Return SystemCall).
+    - exact (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall). }
   destruct (first_translation i init Ready Ow Fit Check es R b site u tau cmd K own h Run Demand)
     as (prev & s & prefix & e & post & pi & picks & j & args & k & J & held & mem &
       Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id).

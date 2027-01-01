@@ -13,6 +13,7 @@ Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.request_from_inputs
   NativeUnrCheckResume.after_reply_with_suffix
   NativeUnrCheckResume.upcoming_before
+  NativeUnrCheckResume.ordinary_before_table
   NativeUnrCheckResume.translation_before
   NativeUnrCheckResume.advanced_with_translation
   NativeUnrCheckResume.request_from_activations
