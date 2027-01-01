@@ -183,6 +183,13 @@ Proof.
   exact (observed_result z path i a n _ _ _ _ (Get (proj1 (forallb_forall _ _) Plain _ Here))).
 Qed.
 
+Lemma materialized_at : forall e,
+  (direct_target ns e = true -> materialized e = true) -> runs (run e) (returns e) -> actual e.
+Proof.
+  intros * Temp Get. split; [exact Get|]. intro Want.
+  apply materialized_target; [exact (Temp Want)|exact Get].
+Qed.
+
 Lemma call_result_at : forall fn es, checked_expression fn -> Forall checked_expression es ->
   traced (ECall fn es).
 Proof.
@@ -213,7 +220,7 @@ Proof.
     eapply arrow_method; [exact Found|exact Here|exact Calls|
       exact (observed_result z path i a n _ _ _ _ (Base Obj Seen Object))|
       exact (child_values _ Values Sub More All)].
-  - pose proof (children es Values Part Check) as Child. split; [|discriminate].
+  - pose proof (children es Values Part Check) as Child. apply materialized_at; [trivial|].
     apply negb_true_iff in Unselected.
     eapply invoke_function; [exact (other_calls z path i a n Resume _ Unselected)|
       exact Fields|exact Found|exact Here|exact State|
@@ -287,8 +294,8 @@ Proof.
     + exact (observed_result z path i a n _ _ _ _ (Key Q Y (proj2 (andb_prop _ _ Plain)))).
     + exact (subscript_dispatch z path i a n _ _ _ _ _ Calls NoMap Env Plain (Base P X) (Key Q Y)).
   - intros fn es Call Values. split; [exact (call_result_at _ _ Call Values)|exact I].
-  - intros t es Values. split; [|exact I]. intros Part Test Plain. split; [|discriminate].
-    apply braced_result. exact (child_values es Values (Forall_inv_tail Part)
+  - intros t es Values. split; [|exact I]. intros Part Test Plain. apply materialized_at; [trivial|].
+    apply braced_prvalue. exact (child_values es Values (Forall_inv_tail Part)
       (proj2 (andb_prop _ _ Test)) Plain).
   - intros es Values. split; [|exact I]. intros Part Test Plain. split; [|discriminate].
     apply list_result. exact (child_values es Values (Forall_inv_tail Part)

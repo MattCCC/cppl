@@ -295,11 +295,23 @@ Proof.
   apply done_result. now apply initial_values.
 Qed.
 
+(* A prvalue materializes a fresh parameter object. In particular it
+   cannot give an rvalue-reference parameter an existing lvalue alias. *)
+Definition prvalue r := match r with RVal v => results v | _ => False end.
+
+Theorem braced_prvalue : forall sc env t es, (forall e, In e es -> yields (evaluated sc env e) gives) ->
+  yields (evaluated sc env (EBraced t es)) prvalue.
+Proof.
+  intros * Each. unfold evaluated. cbn [Text.eval]. destruct (resolved _ _ _); [|apply fault_result].
+  apply roles_result; [exact Each|]. intros rs _ All.
+  eapply bind_result; [now apply constructed_result|]. intros v V. apply done_result. exact V.
+Qed.
+
 Theorem braced_result : forall sc env t es, (forall e, In e es -> yields (evaluated sc env e) gives) ->
   yields (evaluated sc env (EBraced t es)) gives.
 Proof.
-  intros * Each. unfold evaluated. cbn [Text.eval]. destruct (resolved _ _ _); [|apply fault_result].
-  apply roles_result; [exact Each|]. intros rs _ All. now apply value_result, constructed_result.
+  intros * Each. eapply widen_result; [exact (braced_prvalue _ _ _ _ Each)|].
+  intros [] V; [exact V|contradiction|contradiction].
 Qed.
 
 Theorem conditional_result : forall sc env e x y,

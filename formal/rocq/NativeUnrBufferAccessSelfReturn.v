@@ -22,6 +22,18 @@ Local Abbreviation execute := (Text.exec_stmt kernel_names kernel_global kernel_
 Definition owner_kind kind :=
   match kind with ByValue t => owner_type t | ByReference => false end.
 Definition declared_kind f := kind_of kernel_names (scope_of f) (fn_return f).
+(* Term is returned by value at a call initializing a mutable rvalue
+   reference. Keep that category through return conversion and unwind. *)
+Definition term_value k :=
+  match k with ByValue (RClass c) => Pos.eqb c C_Term | _ => false end.
+Definition materialized e :=
+  match e with
+  | EBraced _ _ => true
+  | ECall (EFunction j | EMethod _ _ _ j) _ =>
+      match kernel_function j with
+      | Some f => match declared_kind f with Some k => term_value k | _ => false end
+      | _ => false end
+  | _ => false end.
 Definition owner_entry j :=
   match kernel_function j with
   | Some f => match declared_kind f with Some k => owner_kind k | _ => false end
@@ -118,25 +130,33 @@ Local Abbreviation gives := (permitted_result i a).
 Local Abbreviation results := (permitted_value i a).
 Local Abbreviation reads := (NativeUnrBufferPermissions.read_place i a).
 
-Definition kind_result kind := if owner_kind kind then self_result i a else gives.
+Definition kind_result kind :=
+  if owner_kind kind then self_result i a else if term_value kind then prvalue i a else gives.
 Definition kind_control kind := accepts (kind_result kind).
-Definition call_result e := if self_call e then self_result i a else gives.
+Definition call_result e :=
+  if self_call e then self_result i a else if materialized e then prvalue i a else gives.
 
 Lemma self_permitted : forall r, self_result i a r -> gives r.
 Proof. intros [v|p|p] H; first [exact (proj1 H)|contradiction]. Qed.
 
 Lemma kind_permitted : forall kind r, kind_result kind r -> gives r.
-Proof. intros kind r. unfold kind_result. destruct (owner_kind kind); [apply self_permitted|trivial]. Qed.
+Proof.
+  intros kind r. unfold kind_result. destruct (owner_kind kind); [apply self_permitted|].
+  destruct (term_value kind); [destruct r; [trivial|contradiction|contradiction]|trivial].
+Qed.
 
 Lemma call_permitted : forall e r, call_result e r -> gives r.
-Proof. intros e r. unfold call_result. destruct (self_call e); [apply self_permitted|trivial]. Qed.
+Proof.
+  intros e r. unfold call_result. destruct (self_call e); [apply self_permitted|].
+  destruct (materialized e); [destruct r; [trivial|contradiction|contradiction]|trivial].
+Qed.
 
 Lemma call_kind : forall j f kind es, kernel_function j = Some f ->
   kind_of kernel_names (scope_of f) (fn_return f) = Some kind ->
   call_result (ECall (EFunction j) es) = kind_result kind /\
   forall obj through cl, call_result (ECall (EMethod obj through cl j) es) = kind_result kind.
 Proof.
-  intros * Found Kind. unfold call_result, kind_result. cbn [self_call]. rewrite Found, Kind.
+  intros * Found Kind. unfold call_result, kind_result. cbn [self_call materialized]. rewrite Found. unfold declared_kind. rewrite Kind.
   destruct kind; split; intros; reflexivity.
 Qed.
 
@@ -156,7 +176,10 @@ Local Abbreviation flows := (fun kind p => checked p (kind_control kind)).
 Lemma finish_kind : forall kind r, gives r -> flows kind (Text.finish kernel_layout kind r).
 Proof.
   intros * Value. unfold kind_control, kind_result.
-  destruct (owner_kind kind) eqn:Owner; [|now apply finish_flow].
+  destruct (owner_kind kind) eqn:Owner.
+  2: { destruct (term_value kind) eqn:Term; [|now apply finish_flow].
+    destruct kind as [t|]; [|discriminate]. cbn [Text.finish].
+    eapply open_bind; [apply into_result; exact Value|intros]. now apply control_done. }
   destruct kind as [t|]; [|discriminate]. cbn [Text.finish].
   eapply open_bind; [exact (into_self i a n t r Owner Value)|].
   intros v Good. apply control_done. exact Good.
@@ -171,7 +194,7 @@ Proof.
   - eapply open_bind; [exact (initialize_self i a n t v Owner Value)|].
     intros w Good. apply control_done. exact Good.
   - eapply open_bind; [now apply initialize_result|].
-    intros w Good. apply control_done. exact Good.
+    intros w Good. apply control_done. destruct (term_value _); exact Good.
 Qed.
 
 (* For a named automatic object, C++ may bypass expression evaluation
@@ -208,14 +231,17 @@ Lemma bare_return : forall sc kind current env k, returns_of kind (SReturn None)
   flows kind (execute sc kind current env (SReturn None) k).
 Proof.
   intros * Values. unfold kind_control, kind_result. rewrite (Values (or_introl eq_refl)).
-  apply control_done. apply O.every_leaf; [reflexivity|exact I].
+  apply control_done. destruct (term_value _); apply O.every_leaf; [reflexivity|exact I|reflexivity|exact I].
 Qed.
 
 Lemma returned_kind : forall kind c, kind_control kind c ->
   runs (Text.returned kind c) (kind_result kind).
 Proof.
   intros * Value. unfold kind_control, kind_result in *.
-  destruct (owner_kind kind) eqn:Owner; [|exact (returned_result i a n kind c Value)].
+  destruct (owner_kind kind) eqn:Owner.
+  2: { destruct (term_value kind) eqn:Term; [|exact (returned_result i a n kind c Value)].
+    destruct c; cbn [Text.returned]; first [apply done_result; exact Value|apply fault_result|idtac].
+    destruct kind as [t|]; [destruct t|]; try discriminate Term; apply fault_result. }
   destruct c; cbn [Text.returned]; first [apply done_result; exact Value|apply fault_result|idtac].
   destruct kind as [t|]; [destruct t|]; try discriminate Owner; apply fault_result.
 Qed.

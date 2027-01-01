@@ -51,7 +51,7 @@ Definition constructor_site e :=
       if initializing g && negb (no_receiver g) then
         Nat.eqb (List.length es) (List.length (fn_params g)) &&
         Nat.eqb (List.length (fn_defaults g)) (List.length (fn_params g)) &&
-        negb (self_call e) && (stores_references k || value_constructor k)
+        negb (self_call e) && negb (materialized e) && (stores_references k || value_constructor k)
       else true
     | _ => true end
   | _ => true end.
@@ -65,6 +65,7 @@ Theorem construction_site : forall j f k g es, kernel_function j = Some f ->
   List.length es = List.length (fn_params g) /\
   List.length (fn_defaults g) = List.length (fn_params g) /\
   self_call (ECall (EFunction k) es) = false /\
+  materialized (ECall (EFunction k) es) = false /\
   (stores_references k = true \/ value_constructor k = true).
 Proof.
   intros * Found Here Called Ctor Method.
@@ -76,9 +77,9 @@ Proof.
   rewrite Client in All. pose proof (proj1 (forallb_forall _ _) All _ Here) as Test.
   unfold constructor_site in Test. rewrite Called, Ctor, Method in Test.
   cbn [negb andb] in Test. repeat rewrite andb_true_iff in Test.
-  destruct Test as [[[Size Count] Result] Form].
+  destruct Test as [[[[Size Count] Result] Category] Form].
   split; [now apply Nat.eqb_eq|]. split; [now apply Nat.eqb_eq|].
-  split; [now apply negb_true_iff|now apply orb_true_iff].
+  split; [now apply negb_true_iff|]. split; [now apply negb_true_iff|now apply orb_true_iff].
 Qed.
 
 Definition initial_demand k f e :=

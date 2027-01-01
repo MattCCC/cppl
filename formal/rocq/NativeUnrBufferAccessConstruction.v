@@ -195,10 +195,10 @@ Theorem invoke_constructor : forall ns j f env k g es,
   runs (evaluated (scope_of f) env (ECall (EFunction k) es)) (returns (ECall (EFunction k) es)).
 Proof.
   intros * Found Here Called Ctor Member State Ordinary Pass Plain Each Resume.
-  destruct (construction_site _ _ _ _ _ Found Here Called Ctor Member) as (Size & Defaults & Result & Form).
+  destruct (construction_site _ _ _ _ _ Found Here Called Ctor Member) as (Size & Defaults & Result & Category & Form).
   pose proof (passing_arguments z path i a n _ _ _ _ _ _ State Called Ordinary Pass Plain Each) as Supply.
   unfold passing_at in Pass. rewrite Ordinary, Called in Pass. apply andb_prop in Pass as [Keep _].
-  unfold call_result. rewrite Result. unfold evaluated. cbn [Text.eval].
+  unfold call_result. rewrite Result,Category. unfold evaluated. cbn [Text.eval].
   rewrite (plain_code _ _ _ _ Plain). eapply supplied_units; [exact Supply|].
   intros rs Len All. rewrite (actuals_retained z path i a ns env es State Keep), Size in Len.
   apply (shorter_entry z i a n _ _ _ _ Called).

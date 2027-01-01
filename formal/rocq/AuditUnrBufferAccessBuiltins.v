@@ -23,6 +23,7 @@ Print Assumptions NativeUnrBufferAccessBuiltins.initial_values
   NativeUnrBufferAccessBuiltins.filtered_roles
   NativeUnrBufferAccessBuiltins.roles_result
   NativeUnrBufferAccessBuiltins.list_result
+  NativeUnrBufferAccessBuiltins.braced_prvalue
   NativeUnrBufferAccessBuiltins.braced_result
   NativeUnrBufferAccessBuiltins.conditional_result
   NativeUnrBufferAccessBuiltins.init_value_result

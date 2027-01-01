@@ -8,6 +8,7 @@ Print Assumptions NativeUnrBufferAccessEvaluation.client_function
   NativeUnrBufferAccessEvaluation.complete_result
   NativeUnrBufferAccessEvaluation.children
   NativeUnrBufferAccessEvaluation.child_values
+  NativeUnrBufferAccessEvaluation.materialized_at
   NativeUnrBufferAccessEvaluation.call_result_at
   NativeUnrBufferAccessEvaluation.unary_result_at
   NativeUnrBufferAccessEvaluation.pair_at

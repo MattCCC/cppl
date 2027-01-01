@@ -80,7 +80,7 @@ Lemma result_of_call : forall j f es, kernel_function j = Some f ->
 Proof.
   intros * Found. unfold function_result, declared_kind.
   destruct (kind_of _ _ _) as [kind|] eqn:Kind; [exact (call_kind _ _ _ _ _ _ Found Kind)|].
-  unfold call_result. cbn [self_call]. rewrite Found, Kind. split; intros; reflexivity.
+  unfold call_result. cbn [self_call materialized]. rewrite Found. unfold declared_kind. rewrite Kind. split; intros; reflexivity.
 Qed.
 
 Lemma shorter_entry : forall j f args Q, kernel_function j = Some f ->
@@ -97,26 +97,31 @@ Proof.
   - intro. exact I.
 Qed.
 
-Lemma defaulted_result : forall f args, fn_body f = None -> Forall gives args ->
-  checked (entry 0%N f args) gives.
+Lemma defaulted_at : forall f args (Q : rv -> Prop), fn_body f = None -> Forall gives args ->
+  (forall v, results v -> Q (RVal v)) -> checked (entry 0%N f args) Q.
 Proof.
-  intros f args Empty Values. unfold Text.run_function. rewrite Empty. apply noexcept_result.
+  intros f args Q Empty Values Accept. unfold Text.run_function. rewrite Empty. apply noexcept_result.
   apply unbound_result. destruct (defaulted_constructor f); [|apply fault_result].
   destruct (parameter_types _ _) as [|[t mode] [|p ps]]; try apply fault_result.
   destruct args as [|r [|b rest]]; [destruct mode; apply fault_result| |].
   2: { destruct r, mode; apply fault_result. }
   pose proof (Forall_inv Values) as Good.
   destruct r, mode; (eapply bind_result; [apply obtain_result; first [exact Good|apply writable_read; exact Good]|
-    intros w W; apply done_result; exact W]).
+    intros w W; apply done_result; exact (Accept w W)]).
   destruct mode; apply fault_result.
 Qed.
+
+Lemma defaulted_result : forall f args, fn_body f = None -> Forall gives args ->
+  checked (entry 0%N f args) gives.
+Proof. intros. eapply defaulted_at; [eassumption|eassumption|intros v V; exact V]. Qed.
 
 Lemma missing_body : forall j f args, kernel_function j = Some f ->
   fn_body f = None -> Forall gives args -> checked (entry 0%N f args) (function_result f).
 Proof.
   intros * Found Empty Values. unfold function_result, declared_kind.
   destruct (kind_of _ _ _) as [kind|] eqn:Kind; [|exact (defaulted_result _ _ Empty Values)].
-  unfold kind_result. destruct (owner_kind kind) eqn:Owner; [|exact (defaulted_result _ _ Empty Values)].
+  unfold kind_result. destruct (owner_kind kind) eqn:Owner.
+  2: { eapply defaulted_at; [exact Empty|exact Values|]. intros v V. destruct (term_value kind); exact V. }
   rewrite (absent_owner_body _ _ _ _ _ Found Kind Owner Empty).
   apply noexcept_result, unbound_result, fault_result.
 Qed.

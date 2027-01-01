@@ -3,7 +3,7 @@
 From Stdlib Require Import List String Bool Arith ZArith.
 From CppL Require Import NativeCxxSyntax NativeCxxParser NativeCxxSemantics NativeCxxTyping
   NativeKernelProgram NativeKernelSourceDispatch NativeUnrMarks NativeUnrBufferDirect
-  NativeUnrBufferAccessBuiltins NativeUnrBufferAccessIndirect NativeUnrBufferAccessEntry.
+  NativeUnrBufferAccessBuiltins NativeUnrBufferAccessSelfReturn NativeUnrBufferAccessIndirect NativeUnrBufferAccessEntry.
 From CppL Require NativeUnrBufferWholeUses.
 Import ListNotations.
 Local Open Scope string_scope.
@@ -25,7 +25,8 @@ Definition write_param j f x :=
   match W.plan j with
   | Some _ => member_of x ["context";"limits"]
   | None => writable_id x || existsb (fun p =>
-      String.eqb x (par_name p) && negb (is_reference (par_type p))) (fn_params f)
+      String.eqb x (par_name p) &&
+      match par_type p with TyRRef _ => true | t => negb (is_reference t) end) (fn_params f)
   end.
 Definition has_authority env x :=
   match assoc x env with Some WritesHere | Some OwnCell => true | _ => false end.
@@ -94,6 +95,7 @@ Definition direct_target env e :=
   | EUn UDeref (EId x []) => self_name env x && negb (String.eqb x "std::is_same_v")
   | EIndex (EId x []) _ =>
       (String.eqb x "operands" || String.eqb x "coefficients") && self_name env x
+  | EBraced _ _ | ECall (EFunction _) _ => materialized e
   | ECall (EId x _) [_] =>
       String.eqb x "std::move" && match assoc x env with None => true | _ => false end
   | _ => false end.

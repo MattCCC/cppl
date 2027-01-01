@@ -97,9 +97,18 @@ Proof.
         [first [exact Good|exact (Place eq_refl _ eq_refl)]|intros _ q Eq; discriminate].
 Qed.
 
+Lemma materialized_target : forall sc env e, materialized e = true ->
+  runs (evaluated sc env e) (returns e) -> runs (evaluated sc env e) target.
+Proof.
+  intros * Temp Get. eapply widen_result; [exact Get|]. intros r Good.
+  split; [exact (call_permitted _ _ e _ Good)|]. intros _ p ->.
+  unfold call_result in Good. rewrite Temp in Good. destruct (self_call e); contradiction.
+Qed.
+
 Definition dependencies sc env e :=
   match e with
   | EIndex _ key => runs (evaluated sc env key) gives
+  | EBraced _ _ | ECall (EFunction _) _ => runs (evaluated sc env e) (returns e)
   | ECall (EId name _) [u] => name = "std::move" -> runs (evaluated sc env u) target
   | _ => True end.
 
@@ -133,10 +142,13 @@ Proof.
     eapply widen_result; [exact (indexed_cell z path i a n b sc env s e2 Linear Birth Write Bind
       (proj1 Ordinary) (unmarked_object sc env _ (proj2 Ordinary)) Calls Children)|].
     intros r [Good Right]. exact (conj Good (fun _ => Right)).
-  - destruct e; try discriminate Use. destruct l as [|u [|v rest]]; try discriminate Use.
+  - destruct e; try discriminate Use.
+    2: { apply materialized_target; [exact Use|exact Children]. }
+    destruct l as [|u [|v rest]]; try discriminate Use.
     apply andb_prop in Use as [Name Absent]. apply String.eqb_eq in Name. subst s.
     apply moving_argument; [exact Env| |exact (Children eq_refl)].
     specialize (State "std::move"). destruct (assoc "std::move" ns); [discriminate Absent|exact State].
+  - apply materialized_target; [exact Use|exact Children].
   - destruct u; try discriminate Use. destruct e; try discriminate Use.
     + apply target_this. exact (this_write z path i a _ _ State Use).
     + destruct l; try discriminate Use. apply andb_prop in Use as [Own Name].

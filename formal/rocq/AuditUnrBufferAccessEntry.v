@@ -1,6 +1,7 @@
 From CppL Require NativeUnrBufferAccessEntry.
 Print Assumptions NativeUnrBufferAccessEntry.result_of_call
   NativeUnrBufferAccessEntry.shorter_entry
+  NativeUnrBufferAccessEntry.defaulted_at
   NativeUnrBufferAccessEntry.defaulted_result
   NativeUnrBufferAccessEntry.missing_body
   NativeUnrBufferAccessEntry.plain_scope
