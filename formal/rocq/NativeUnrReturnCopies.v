@@ -126,3 +126,93 @@ Proof.
   apply lies_stands. eapply lies_frame; [exact Same|].
   exact (stands_lies _ _ _ _ _ (proj1 (proj1 (Run wrapper (machine c)) false eq))).
 Qed.
+
+(* The payload stays at its original place. Its copy owns just the
+   fresh blocks, which its destructor returns, even in a nonempty heap. *)
+Definition physical_copy h q ty v w cells (read : heap -> value -> list nat -> Prop) :=
+  copied_name h (Raw q) ty v w cells /\
+  forall E T sc p env b k K,
+    (b = B.BLvalue ty (Raw q) \/ (b = B.BObj ty (Raw q) /\ constant (par_type p) = true)) ->
+    let body := named_body false T sc p ty ((par_name p,b) :: env) in
+    let fresh := seq (next (blocks h)) (List.length cells) in
+    exists es t r, truns E kernel_special (TRunning (body k) K h) es
+      (spelled E (next (client h)) v) (lands k K t r) /\
+      Forall defined es /\ numbered t /\ rested h t /\
+      spot_fetch t (Raw q) = Some w /\ stands eq (memory (blocks t)) v w cells /\
+      match r with
+      | Normal (HReturn (HVal u)) =>
+          (forall d, NativeCxxMachine.copy E v d (client h) = Some (Returned (client t) v)) /\
+          enlarged (List.length cells) h t /\ stands eq (memory (blocks t)) v u fresh /\
+          read (memory (blocks t)) u fresh /\
+          forall g G, reach E kernel_special (TRunning (TDelete u g) G t)
+            (fun ns y => ns = [] /\ exists z, y = TRunning g G z /\ restored h z /\ numbered z /\
+              client z = client t /\ autos z = autos t)
+      | Thrown ex =>
+          (forall d, NativeCxxMachine.copy E v d (client h) = Some (Raised (client t) ex)) /\
+          restored h t /\ caused E es ex
+      | _ => False
+      end.
+
+Lemma copy_trace : forall h q ty v w cells read,
+  numbered h -> spot_fetch h (Raw q) = Some w -> stands eq (memory (blocks h)) v w cells ->
+  copying v = CopyOk -> copied_name h (Raw q) ty v w cells ->
+  (forall M u A, stands eq M v u A -> read M u A) ->
+  physical_copy h q ty v w cells read.
+Proof.
+  intros h q ty v w cells read Nu At Source Ok Copy Observe.
+  split; [exact Copy|]. intros E T sc p env b k K Binding body fresh.
+  destruct (numbered_twp _ _ _ _ _ _ (proj2 (Copy E T sc p env b Binding)) Nu k K)
+    as (es & ops & y & Run & Good & t & r & -> & (-> & Rest & Clock & End) & Nt).
+  cbn [looked is_seen app] in Run.
+  exists es,t,r. split; [exact Run|]. split; [exact Good|]. split; [exact Nt|].
+  split; [exact Rest|]. split.
+  { cbn [spot_fetch] in *. now rewrite (proj1 Rest). }
+  pose proof (NativeUnrSpecialBoxAssign.gives_case E (next (client h)) v v v) as Case.
+  assert (Abstract : forall d, NativeCxxMachine.copy E v d (client h) = Some
+    match gives E (next (client h)) v v with
+    | Normal a => Returned (client t) a | Thrown e => Raised (client t) e end).
+  { intros d. rewrite (library_copy _ _ _ _ ltac:(rewrite Ok; discriminate)), <- Clock, <- (proj1 Rest).
+    now destruct (client t). }
+  destruct (gives E (next (client h)) v v) as [z|ex] eqn:Given;
+    destruct r as [[| | |[u|l|l]]|e]; try contradiction End.
+  - destruct Case as [-> _]. destruct End as [More Result]. split.
+    { pose proof (stands_lies _ _ _ _ _ Source) as Rep. apply lies_stands.
+      eapply lies_frame; [|exact Rep]. intros a InA.
+      exact (enlarged_keeps _ _ _ _ More (proj2 (there_here _ _ _ _ _ Rep Nu a InA))). }
+    split; [exact Abstract|]. split; [exact More|]. split; [exact Result|].
+    split; [exact (Observe _ _ _ Result)|].
+    exact (NativeUnrSpecialReturn.result_ends _ _ _ _ _ _ Nu More Result).
+  - destruct End as [<- Back]. split; [now rewrite (proj1 Back)|].
+    split; [exact Abstract|]. split; [exact Back|].
+    exact (copy_refusal _ _ _ _ _ _ _ _ _ Run eq_refl Ok Given).
+Qed.
+
+Definition copied_claim P r M u A :=
+  exists a, u = wrapped true a /\ exists p, C.claim a = Some (p,r) /\ stands eq M (enc_of_prop P) p A.
+
+Theorem copy_published : forall P r p h q cells,
+  let v := wrapped true (payload P r true) in
+  let w := wrapped true (C.acceptance_object p r true) in
+  numbered h -> spot_fetch h (Raw q) = Some w -> stands eq (memory (blocks h)) v w cells ->
+  physical_copy h q (result_type true) v w cells (copied_claim P r).
+Proof.
+  intros P r p h q cells v w Nu At Rep.
+  apply copy_trace; [exact Nu|exact At|exact Rep|
+    exact (proj1 (NativeUnrSpecialRecovery.payload_copy P r true))|
+    exact (copied_payload true P r p _ _ _ Nu At Rep)|].
+  intros M u A S. destruct u; try contradiction S.
+  destruct S as (T & F & B0 & S). subst.
+  unfold copied_claim. eexists. split; [reflexivity|].
+  eapply NativeUnrSpecialRecovery.recovered_claim. exact (conj eq_refl (conj eq_refl (conj eq_refl S))).
+Qed.
+
+Theorem copy_context : forall h q ds r, numbered h ->
+  let v := enc_context ds r in
+  spot_fetch h (Raw q) = Some v ->
+  physical_copy h q (RClass C_Context) v v [] (fun _ u A => u = v /\ A = []).
+Proof.
+  intros h q ds r Nu v At.
+  apply copy_trace; [exact Nu|exact At|exact (inline_stands _ (inline_context ds r) eq _)|
+    exact (intact_context ds r)|exact (context_copy _ _ _ _ Nu At)|].
+  intros M u A S. exact (proj1 (proj2 (inline_context ds r) _ _ _ _) S).
+Qed.

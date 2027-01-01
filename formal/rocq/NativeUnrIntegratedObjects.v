@@ -112,11 +112,13 @@ Definition return_at_exit prior i b es o t w :=
     es = fs ++ [P.last_action result] /\
     NativeUnrTarget.path (integrated prior) b fs (Within point (P.leaving E picks own h result)) /\
     t = NativeUnrBufferMachine.client h /\
+    (symbol i = entry_point -> programs t) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
     (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev) /\
-    NativeUnrReturnCopies.copied_name d (NativeUnrDefinitionParameter.local_view (snd loc))
-      (RClass C_Context) w w [].
+    let q := NativeUnrTableLibrary.spot_place (NativeUnrDefinitionParameter.local_view (snd loc)) in
+    NativeUnrReturnCopies.physical_copy d q (RClass C_Context) w w []
+      (fun _ u cells => u = w /\ cells = []).
 
 Definition covers prior f E s r args v :=
   exists i, arguments i = r :: args /\ store_at i = s /\ environment i = E /\ context_given i = v /\
@@ -173,8 +175,10 @@ Proof.
   rewrite Get in Value. injection Value as <-.
   exists result,fs,F,tau,own,h. split; [reflexivity|]. split; [exact Events|].
   split; [exact Prefix|]. split; [exact Store|]. split.
+  { eapply resume_program; [exact Ok|destruct result; reflexivity]. }
+  split.
   - exists ds,rev. now split.
-  - apply NativeUnrReturnCopies.context_copy; [exact Names|exact (proj1 (proj1 (proj2 Ops)))].
+  - apply NativeUnrReturnCopies.copy_context; [exact Names|exact (proj1 (proj1 (proj2 Ops)))].
 Qed.
 
 (* No image, logical context, gap classification or answer label is

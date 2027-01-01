@@ -89,7 +89,8 @@ Definition forwarded E h n P p r u :=
   let s := A.born x (client u) in
   let b := at_source u u w in
   let cells := seq (next (blocks h)) n in
-  NativeUnrReturnCopies.copied_name b (Raw q) (result_type true) x w cells /\
+  NativeUnrReturnCopies.physical_copy b q (result_type true) x w cells
+    (NativeUnrReturnCopies.copied_claim P r) /\
   returned_by_name s q x b (Raw q) w (wrapped true C.emptied) eq cells (result_type true) /\
   forall t, received x b (Raw q) w (wrapped true C.emptied) eq cells t ->
     resumed E h n P p r t.
@@ -120,7 +121,7 @@ Proof.
   split; [reflexivity|]. exists u. split; [reflexivity|]. split; [exact Age|]. split; [exact N|].
   destruct Age as (Cl & Bl & _).
   unfold forwarded. split.
-  { apply NativeUnrReturnCopies.copied_payload; [exact N| |exact Heap].
+  { apply NativeUnrReturnCopies.copy_published; [exact N| |exact Heap].
     eapply fetch_cell. apply lookup_cons_eq. }
   split.
   - apply Return.

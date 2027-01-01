@@ -211,3 +211,65 @@ Proof.
   exact (following _ _ _ (after_definition prior x s es u (before c) Begin Args Path End)
     c F_definitions eq_refl Get).
 Qed.
+
+From CppL Require Import NativeCxxSemantics NativeCxxTokens NativeCxxCallPoints
+  NativeKernelArgumentImage NativeKernelProgram NativeKernelLentCalls NativeKernelLentCallers
+  NativeUnrInPlace NativeUnrNestedHistory.
+From CppL Require NativeUnrCallerHistory NativeUnrInPlaceCalls NativeUnrLentMachine.
+
+(* The next program may bring its own by-value arguments and objects
+   retired before entry. Reserve both before any intervening calls. *)
+Definition programs a := forall moving x g f N global layout T functions above i args d extra s k e o u,
+  functions define_point = None -> token_free N global layout ->
+  let prior := flat_map temporaries args ++ extra in
+  NativeUnrCallerHistory.follows (bring_in a prior) s ->
+  let E := host x in let route := NativeUnrInPlaceCalls.dispatch E in
+  let run := caller_at E N global layout T functions route in
+  let bs := [NativeUnrInPlaceCalls.object_at moving (reached_by x g); definition_argument x] in
+  makes_call (fun call => caller_above E N global layout T functions route
+    (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
+  run (above + S k) i args d s = Some o -> ends_on o u ->
+  (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
+  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
+  exists reply t, route k define_point bs e (store_before x) = Some reply /\
+    ends_on reply t /\ NativeUnrLentMachine.define_result kernel_beyond x g f reply /\
+    revision_exit x g t /\
+    (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t /\
+      check_after x g t /\
+      exists d h token, denoted x d /\
+        fetch (memory t) (reached_by x g) =
+          Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\
+        earlier_than a prior token /\ fresh_for_history (store_before x) t token).
+
+Theorem resume_program : forall j es r a, post j es r -> ends_on r a ->
+  symbol j = entry_point -> programs a.
+Proof.
+  intros j es r a [_ Ok] Exit Sym.
+  assert (Live : live a).
+  { destruct j as [c im|x|c im|x]; try discriminate Sym;
+      destruct r; try contradiction Exit; cbn [ends_on] in Exit; subst a;
+      unfold check_exit, gap_exit, advances_store in Ok; tauto. }
+  intros moving x g f N global layout T functions above i args d extra s k e o u
+    External Free prior Trace E route run bs Call Done End Ready Name.
+  destruct (includes_tokens a prior) as (L & Below & Bound).
+  assert (Start : reached (bring_in a prior)).
+  { apply reached_iff. exact (conj Below (aged_later _ _ _ (stack_age _ _ Live) L)). }
+  destruct (NativeUnrCallerHistory.mixed_history _ _ Start Trace) as [Rs Later].
+  assert (Pass : Forall (passes_below (next s)) args).
+  { apply (proj2 (passed_under _ _)). eapply rvs_mono; [exact Later|].
+    unfold prior, values_under in Bound. apply Forall_app in Bound as [Passed _].
+    apply Forall_forall. intros [v|q|q] Arg; try exact I.
+    apply (proj1 (Forall_forall _ _) Passed). apply in_flat_map.
+    exists (RVal v). split; [exact Arg|now left]. }
+  destruct (NativeUnrInPlaceCalls.nested_member moving x g f N global layout T functions above
+    i args d s k e o u External Free Rs Pass Call Done End Ready Name)
+    as (Ru & Rx & Time & reply & t & Answer & Ended & W & Revision & Install).
+  split; [exact Ru|]. split; [exact Rx|]. split; [exact Time|].
+  exists reply,t. split; [exact Answer|]. split; [exact Ended|].
+  split; [exact W|]. split; [exact Revision|]. intro Yes.
+  destruct (Install Yes) as [Issued History]. split; [exact Issued|]. split; [exact History|].
+  split; [exact (following _ _ _ (fun _ => History))|].
+  destruct History as (def & h & token & D & Read & Fresh & _).
+  exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact Fresh].
+  exact (reserved _ _ _ (Nat.le_trans _ _ _ Later (Nat.le_trans _ _ _ Time (proj1 (proj1 Fresh))))).
+Qed.

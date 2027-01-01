@@ -2,4 +2,5 @@ From CppL Require NativeUnrIntegratedPublication.
 Print Assumptions NativeUnrIntegratedPublication.earlier_stack
   NativeUnrIntegratedPublication.record
   NativeUnrIntegratedPublication.following
-  NativeUnrIntegratedPublication.origin.
+  NativeUnrIntegratedPublication.origin
+  NativeUnrIntegratedPublication.resume_program.
