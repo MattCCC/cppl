@@ -261,5 +261,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.payload_since
   NativeUnrCheckInputs.copy_after_builder
   NativeUnrCheckInputs.request_inputs
+  NativeUnrCheckInputs.first_factor_at_load
+  NativeUnrCheckInputs.prepared_after_load
   NativeUnrCheckInputs.receive_at_load
   NativeUnrCheckInputs.request_settled.

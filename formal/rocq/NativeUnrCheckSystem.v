@@ -637,6 +637,13 @@ Definition system_owner i first own a ret K M :=
     system_reply ret /\ (forall e, NativeCxxLogic.only_allocation e -> handler e = None) /\
     K = system_stack handler n k J /\ M = system_cells (memory (src own h)) n rows locals.
 
+Definition lookup_context i a ret K M cl F L (keep : links -> list place -> Prop) :=
+  let stack := Automatic a::K in let base := (a,cl)::M in
+  exists k env places, error_source k /\ refusal_origin (actual i) a ret stack base F L k /\
+    keep env places /\
+    next_operand_after (actual i) a F L (system_exit (actual i) a ret stack base)
+      (system_pass (actual i) a ret stack base env places).
+
 Definition probe_frame_for (caller : nat -> (control -> command) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop)
     (keep : nat -> NativeCxxLogic.heap -> links -> list place -> Prop)
     i St cmd F L d :=
@@ -644,8 +651,7 @@ Definition probe_frame_for (caller : nat -> (control -> command) -> list NativeU
     cmd = NativeUnrTableCache.cache_find a key resume /\ d = S key /\
     caller a ret K M /\
     NativeKernelLinearValues.key_fits (w,sign,x) /\ fetch L (at_cell key) = Some (enc_typed w sign x) /\
-    (exists k, error_source k /\
-      refusal_origin (actual i) a ret (Automatic a::K) ((a,cl)::M) F L k) /\
+    lookup_context i a ret K M cl F L (keep a M) /\
     prepared_lookup a key L resume w sign x (actual i) F ret (Automatic a::K) ((a,cl)::M)
       (Nat.pred fuel_bound) St) \/
   exists a tick resume frames N ret K M cl ds limits G env places cont,
@@ -688,7 +694,7 @@ Lemma operation_member : forall i first own a ret K M St
 Proof.
   intros * Known [(events & picks & out & L & key & x & w & sign & frames & resume &
     Walk & Seen & Probe & Valid & Key & cl & (term & ty & level & f & ds & limits & G &
-    Cont & Model & Value & TypeRead & Away & Back & Context) & _ & env & places & _ & _ & k & Which & Origin)|
+    Cont & Model & Value & TypeRead & Away & Back & Context) & _ & env & places & Remaining & Take & k & Which & Origin)|
     (events & picks & out & L & tick & frames & resume & Walk & Seen & ds & limits & G & cl &
      Built & Base & Links & EmptyCache & env & places & (Equal & Back & Forward) & Remaining)] Present Caller.
   - eexists events,picks,out,_,frames,L,(S key).
@@ -702,7 +708,9 @@ Proof.
     split.
     2: { left. exists a,key,resume,w,sign,x,ret,K,M,cl.
          split;[reflexivity|]. split;[reflexivity|]. split;[exact Caller|]. split;[exact Valid|]. split;[exact Key|].
-         split;[exists k;split;[destruct Which as [->|Paid];assumption|exact Origin]|].
+         split.
+         { exists k,env,places. split;[destruct Which as [->|Paid];assumption|].
+           exact (conj Origin (conj Remaining Take)). }
          exists term,ty,level,f,ds,limits,G.
          exact (conj Cont (conj Model (conj Value (conj TypeRead (conj Away (conj Back Context)))))). }
     destruct (Back (S key) (Thrown AllocationFailure) eq_refl) as (price & clock & answer & _ & _ & Exit).

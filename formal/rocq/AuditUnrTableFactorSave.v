@@ -2,7 +2,9 @@ From CppL Require NativeUnrTableFactorSave.
 Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.values_at_write
+  NativeUnrTableFactorSave.complete_to_call
   NativeUnrTableFactorSave.quiet_until_call
+  NativeUnrTableFactorSave.advance_local_response
   NativeUnrTableFactorSave.advance_quiet_response
   NativeUnrTableFactorSave.cache_before_client
   NativeUnrTableFactorSave.cache_in_run
@@ -37,6 +39,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.single_to_caller
   NativeUnrTableFactorSave.release_scalar
   NativeUnrTableFactorSave.next_factor_in_run
+  NativeUnrTableFactorSave.factor_render_quiet
   NativeUnrTableFactorSave.factor_render
   NativeUnrTableFactorSave.factor_search
   NativeUnrTableFactorSave.progress_or
@@ -53,6 +56,9 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.follow_expressions_from
   NativeUnrTableFactorSave.factor_key
   NativeUnrTableFactorSave.prepared_to_caller_at
+  NativeUnrTableFactorSave.prepared_to_client
+  NativeUnrTableFactorSave.released_rows_before
+  NativeUnrTableFactorSave.read_to_caller_before
   NativeUnrTableFactorSave.read_to_caller_at
   NativeUnrTableFactorSave.literal_saved_in_run
   NativeUnrTableFactorSave.after_reads

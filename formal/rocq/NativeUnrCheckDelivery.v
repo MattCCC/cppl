@@ -3935,8 +3935,7 @@ Definition miss_at_query St i source x post z owner :=
     Boundary.return_lookup (actual i) n K M (fun v => Leave (ret (CReturn v))) (Automatic a::J)
       ((a,cl)::N) Boundary.rejected_system /\
     G.system_owner i source owner a ret J N /\
-    (exists k, error_source k /\
-      Boundary.refusal_origin (actual i) a ret (Automatic a::J) ((a,cl)::N) K M k) /\
+    (exists bound, G.lookup_context i a ret J N cl K M (Boundary.remaining_facts a N bound)) /\
     miss_answer i entry suffix z picks owner storage a term ty n f key K M c v w sign.
 
 Definition probe_result St bound i source first x post z owner :=
@@ -4039,7 +4038,7 @@ Proof.
   exists before,pt,rem,picks,storage,a,term,ty,n,f,key,tick,K,M,value,w,sign,ds,limits,G,ret,L,N,cl.
   refine (conj Split (conj Run (conj Suffix (conj Here (conj At (conj Early (conj Time (conj Valid
     (conj Empty (conj Key (conj Model (conj Norm (conj Ty (conj Away (conj Frame (conj Return _)))))))))))))))).
-  split;[exact Caller|]. split;[exact Origin|].
+  split;[exact Caller|]. split;[now exists bound|].
   exact (miss_before_load ctx im tau own h q read J raw l x fees next pt rem z picks owner storage
     a term ty n f key K M (S (S tick)) value w sign ds limits G (Nat.pred fuel_bound) St
     Ow Fit Get Hit Ask End Suffix Here At Model Norm (proj2 Valid) Ty (proj1 Valid)

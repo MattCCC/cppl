@@ -959,9 +959,136 @@ From CppL Require NativeUnrTableBuildPoly NativeUnrTableBuildPrefixKey NativeUnr
   NativeUnrTableBuildBoundary NativeUnrTableSubtractText.
 
 From CppL Require NativeUnrTableFactorSave NativeUnrTableCacheMiss NativeUnrTablePathValue
-  NativeUnrTablePathGuard NativeKernelLinearMembers.
+  NativeUnrTablePathGuard NativeKernelLinearMembers Linear.
 
-Definition saved_literal i init es z pre start owner a term ty n f key K M d w sign poly :=
+From CppL Require NativeUnrTableBuildTruth NativeUnrTableRegistrationInput NativeUnrTableCompared
+  NativeKernelLinearConstraints NativeKernelLinearSteps NativeKernelOrderedTableInsert NativeUnrTableBirth.
+
+Lemma prepared_after_load : forall i a own n F M ys x reject passed ds limits G level St c,
+  NativeUnrTableBuildBoundary.next_operand_after (actual i) a F M reject passed ->
+  NativeKernelLinear.builder_at M a ds limits G level St -> NativeCxxLogic.below c M ->
+  NativeUnrTableFactorSave.released_into NativeUnrTableFactorSave.after_payment i a own n F M
+    (NativeUnrTableLogic.Normal (NativeUnrTableSubtractText.successful ys x)).
+Proof.
+  intros * Take Builder Below f w sign t k K L Low Time Stack Cells rho saved.
+  pose proof (Take n f w sign t k K L Stack Cells) as Next.
+  rewrite Cells in Builder,Below.
+  assert (Last : a < NativeUnrTableBuildPrefixKey.key_cell t f).
+  { unfold NativeUnrTableBuildPrefixKey.key_cell,NativeUnrTableCompared.after. destruct (owns_storage _);lia. }
+  unfold NativeUnrTableBuildPrefixKey.prepared_memory,NativeUnrTableBuildPrefixKey.norm_memory,
+    NativeUnrTableRegistrationInput.frame_at in Builder,Below.
+  cbn [memory next born] in Builder,Below.
+  do 3 (apply NativeKernelLinearConstraints.builder_at_pop in Builder;[|lia]).
+  do 3 (apply NativeKernelOrderedTableInsert.below_tail in Below).
+  destruct (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) as (cell & Same).
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  specialize (Next cell c ys x fields). rewrite <- Same in Next.
+  destruct (Next Below Obj) as
+    [(term & ty & ret & v & width & signed & _ & _ & _ & _ & _ & _ & _ & _ & (cb & Step) & _)|
+      (bit & ret & _ & (p & b & d & ->) & _)].
+  - change (NativeUnrTableFactorSave.after_payment
+      (at_host i rho own saved (k (NativeUnrTableSubtractText.successful ys x)) K)).
+    rewrite Step. exact I.
+  - exact I.
+Qed.
+
+From CppL Require NativeUnrTablePathBorrow NativeUnrTablePathState NativeUnrTablePathRecurse
+  NativeUnrTablePathProduct NativeUnrTableBuildMonomials NativeCxxHeapLogic NativeKernelLinearValueModel.
+
+Definition entered_factor i x es z owner a term ty n f key K M d w sign poly fs ds limits G St :=
+  let env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key in
+  let ret := NativeUnrTableBuildPrefixKey.prepared_exit n in
+  let cb := NativeUnrTableBuildMonomials.factor_callback env ret d w 0
+    (NativeUnrTableBuildMonomials.first_route poly d) in
+  let q := NativeUnrTablePathState.factor_slot (NativeUnrTablePathValue.item_at d 0 0) in
+  let J := NativeUnrTableBuildPoly.expression_stack d K in
+  let L := NativeUnrTableBuildPoly.expression_cells M d w sign poly 0 [] 0 in
+  let cmd := NativeUnrTablePathBorrow.borrow_call a ty q cb in
+  exists steps picks out clock node suffix P rest render front saved mid tail,
+    let start := at_host i picks owner out cmd J in
+    let N := memory (NativeUnrTableRegistrationInput.frame_at a P clock true) in
+    let F := NativeUnrTableRegistrationInput.division_stack clock cb J in
+    let call := NativeUnrTablePathRecurse.call_render ty q render in
+    let reach := at_host i picks owner saved call F in
+    S (S d) <= clock /\ es = steps ++ suffix /\ runs x steps node /\ runs node suffix z /\
+    NativeUnrTableRequests.at_client node start /\
+    B.client_at i start (picks,Running cmd J (State L clock)) /\
+    kernel_function 443 = Some (NativeUnrTablePathRecurse.variable_method
+      (NativeCxxSyntax.SSeq NativeUnrTablePathRecurse.find_stmt rest)) /\
+    NativeUnrTablePathRecurse.variable_key a (NativeUnrTablePathBorrow.borrowed ty q) clock
+      (NativeCxxSyntax.SSeq NativeUnrTablePathRecurse.find_stmt rest) = call /\
+    a < clock /\ NativeUnrTableRegistrationInput.took_level a L (Nat.pred fuel_bound) P /\
+    NativeKernelLinear.builder_at N a ds limits G (Nat.pred (Nat.pred fuel_bound)) St /\
+    fetch N ty = Some (NativeUnrTableArguments.type_value w sign) /\
+    fetch N q = Some (NativeUnrTablePathProduct.factor_vector fs) /\
+    fs <> [] /\ fits_size (List.length fs) /\ every NativeKernelTrees.term_fits fs /\
+    suffix = front ++ tail /\ runs node front mid /\ runs mid tail z /\
+    before_table start front reach /\ NativeUnrTableRequests.at_client mid reach /\
+    B.client_at i reach (picks,Running call F (State N (S (S clock)))) /\
+    NativeUnrCheckDelivery.no_unwind_at i mid tail z.
+
+Lemma first_factor_at_load : forall i x es z owner a term ty n f key K M d w sign v ds limits G St
+    rho live fs cf ms,
+  let poly := Normalize.read w sign v in
+  NativeUnrTableFactorSave.quiet_to z ->
+  NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) St ->
+  fetch M ty = Some (NativeUnrTableArguments.type_value w sign) -> root ty <> a ->
+  a < d -> root ty < d -> NativeKernelLinear.polynomial_fits w sign poly ->
+  NativeUnrCheckDelivery.entered_operand i x es z rho owner live a term ty n f key K M d w sign poly ->
+  fst poly = (fs,cf)::ms ->
+  entered_factor i x es z owner a term ty n f key K M d w sign poly fs ds limits G St.
+Proof.
+  intros * Quiet Builder Ty Away Low Old Size
+    (steps & picks & out & clock & node & suffix & Late & Part & Head & Tail & On & _ & At & Safe) Items.
+  unfold NativeUnrTableExpressionFrame.next_operand in On,At.
+  unfold NativeUnrTableExpressionFrame.operand_cells in At.
+  rewrite Items in On,At.
+  set (env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key) in *.
+  set (ret := NativeUnrTableBuildPrefixKey.prepared_exit n) in *.
+  set (cb := NativeUnrTableBuildMonomials.factor_callback env ret d w 0
+    (NativeUnrTableBuildMonomials.first_route poly d)) in *.
+  set (q := NativeUnrTablePathState.factor_slot (NativeUnrTablePathValue.item_at d 0 0)) in *.
+  set (J := NativeUnrTableBuildPoly.expression_stack d K) in *.
+  set (L := NativeUnrTableBuildPoly.expression_cells M d w sign poly 0 [] 0) in *.
+  assert (Frame : NativeKernelLinear.builder_at L a ds limits G (Nat.pred fuel_bound) St).
+  { unfold L,NativeUnrTableBuildPoly.expression_cells.
+    do 2 (apply NativeUnrTablePathGuard.builder_above;[|lia]). exact Builder. }
+  assert (TypeAt : fetch L ty = Some (NativeUnrTableArguments.type_value w sign)).
+  { unfold L,NativeUnrTableBuildPoly.expression_cells.
+    rewrite !NativeCxxLogic.fetch_there by lia. exact Ty. }
+  assert (Look : lookup d L = Some (Cell 0 (NativeUnrTablePathValue.read_object w sign poly))).
+  { unfold L,NativeUnrTableBuildPoly.expression_cells.
+    rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. apply NativeCxxHeapLogic.lookup_cons_eq. }
+  assert (Pos : nth_error (fst poly) 0 = Some (fs,cf)) by now rewrite Items.
+  pose proof (NativeUnrTablePathValue.read_item _ _ _ _ _ _ _ _ Look Pos) as Mono.
+  assert (Arg : fetch L q = Some (NativeUnrTablePathProduct.factor_vector fs))
+    by (eapply NativeCxxLogic.fetch_member;[exact Mono|reflexivity]).
+  assert (Nonempty : fs <> []).
+  { apply (NativeKernelLinearValueModel.read_monomial w sign v fs cf). fold poly. rewrite Items. now left. }
+  destruct (NativeKernelObjects.every_nth _ _ _ _ _ (proj1 (proj2 (proj2 Size))) Pos) as (Count & Good & _).
+  destruct (NativeUnrTableFactorSave.factor_render_quiet i picks owner out cb J L clock a ty q w sign fs ds
+    limits G (Nat.pred (Nat.pred fuel_bound)) St At Frame TypeAt Away Arg
+    ltac:(change (d <> a);lia) ltac:(discriminate)) as (P & rest & render & front & saved &
+      Site & Call & Age & Debit & _ & New & TypeHere & Get & Free & Walk & View & _).
+  destruct (Quiet _ _ _ _ _ Walk Free I Tail On) as (mid & after & Split & Start & Remain & Here).
+  exists steps,picks,out,clock,node,suffix,P,rest,render,front,saved,mid,after.
+  exact (conj Late (conj Part (conj Head (conj Tail (conj On (conj At (conj Site (conj Call
+    (conj Age (conj Debit (conj New (conj TypeHere (conj Get (conj Nonempty (conj Count (conj Good
+    (conj Split (conj Start (conj Remain (conj Walk (conj Here (conj View
+      (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Split Start))))))))))))))))))))))).
+Qed.
+
+Definition literal_continuation i init es z a start ds limits G St w sign v x
+    (reject : cell -> nat -> config -> Prop)
+    (passed : cell -> nat -> NativeCxxLogic.heap -> config -> Prop)
+    k K R pre (_ : nat -> nat) c :=
+  NativeUnrTableCacheMiss.through_calls i init start pre (NativeUnrTableFactorSave.cache_put a) /\
+  NativeUnrTableFactorSave.recorded_cache i init es z a R pre /\
+  NativeKernelLinear.builder_at R a ds limits G fuel_bound (Linear.with_value St w sign v (Linear.enone x)) /\
+  exists cl, NativeUnrTableBuildBoundary.after_operand_value (actual i) a k K R c [] x (reject cl) reject passed.
+
+Definition saved_literal i init es z pre start owner a term ty n f key K M d w sign v poly
+    ds limits G St reject passed :=
   let decl := BeginCell (enc_expression [] 0) in
   let V := Cell 0 (NativeUnrTablePathValue.read_object w sign poly) in
   let x := Semantics.twrap w sign (snd poly) in
@@ -970,9 +1097,11 @@ Definition saved_literal i init es z pre start owner a term ty n f key K M d w s
     es = prefix ++ e :: rest /\ runs start steps node /\ runs node (e::rest) z /\
     NativeUnrTableFactorSave.cache_result i init es z a prefix node rho owner out K d term ty n f key
       ((d,V)::M) 0 [] x clock /\
-    NativeUnrTableFactorSave.read_exit_from prefix i init es z a owner n K M [] x d key.
+    NativeUnrTableFactorSave.read_exit_from prefix i init es z a owner n K M [] x d key /\
+    NativeUnrTableFactorSave.caller_read_at (Nat.pred fuel_bound) i init es z a owner n K M [] x
+      (literal_continuation i init es z a prefix ds limits G St w sign v x reject passed).
 
-Definition started_value i init es z owner a term ty n f key K M d w sign v :=
+Definition started_value i init es z owner a term ty n f key K M d w sign v ds limits G St reject passed :=
   let poly := Normalize.read w sign v in
   let env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key in
   let ret := NativeUnrTableBuildPrefixKey.prepared_exit n in
@@ -991,7 +1120,10 @@ Definition started_value i init es z owner a term ty n f key K M d w sign v :=
     NativeUnrCheckDelivery.entered_operand i (t,u) tail z rho owner live a term ty n f key K M d w sign poly /\
     NativeUnrCheckSlots.initial_terms i init pre r p (S d) t /\
     (fst poly = [] -> NativeUnrTableOwnership.detached (fst r) = NativeKernelOrderedTable.Leaf /\
-      saved_literal i init es z pre (t,u) owner a term ty n f key K M d w sign poly).
+      saved_literal i init es z pre (t,u) owner a term ty n f key K M d w sign v poly
+        ds limits G St reject passed) /\
+    (forall fs cf ms, fst poly = (fs,cf)::ms ->
+      entered_factor i (t,u) tail z owner a term ty n f key K M d w sign poly fs ds limits G St).
 
 Definition received_value i init es z first x post owner :=
   exists count a term ty n f key K M d w sign v ds limits G ret J N cl,
@@ -1006,9 +1138,16 @@ Definition received_value i init es z first x post owner :=
     NativeUnrCheckSystem.system_owner i first owner a ret J N /\
     (forall prefix y tail client fresh, post = prefix ++ tail -> runs x prefix y ->
       NativeUnrCheckDelivery.open_builder i y tail z client owner ret (Automatic a::J) ((a,fresh)::N) a) /\
-    (exists k, NativeUnrTableBuildFacts.error_source k /\
-      NativeUnrTableBuildBoundary.refusal_origin (actual i) a ret (Automatic a::J) ((a,cl)::N) K M k) /\
-    started_value i init es z owner a term ty n f key K M d w sign v.
+    exists bound k env places,
+      let stack := Automatic a::J in let base := (a,cl)::N in
+      let reject := NativeUnrTableBuildBoundary.system_exit (actual i) a ret stack base in
+      let passed := NativeUnrTableBuildBoundary.system_pass (actual i) a ret stack base env places in
+      NativeUnrTableBuildFacts.error_source k /\
+      NativeUnrTableBuildBoundary.refusal_origin (actual i) a ret stack base K M k /\
+      NativeUnrTableBuildBoundary.remaining_facts a N bound env places /\
+      NativeUnrTableBuildBoundary.next_operand_after (actual i) a K M reject passed /\
+      started_value i init es z owner a term ty n f key K M d w sign v ds limits G
+        (NativeUnrCheckDelivery.scanned_builder count) reject passed.
 
 Definition settled_activity i init es z :=
   NativeUnrCheckDelivery.activity_with (fun first x post owner P =>
@@ -1042,15 +1181,18 @@ Proof.
   split;[exact Caller|].
   pose proof (NativeUnrCheckDelivery.open_on_return i x post z sigma owner mem j args k J0
     a ret J N Caller (proj2 (proj1 Class))) as Active.
-  split;[exact Active|]. split;[exact Origin|].
+  split;[exact Active|].
   set (base := start ++ prefix ++ lead ++ events).
   assert (Divide : es = base ++ tail)
     by (unfold base;rewrite Cut,Split,Parts,Slice;now repeat rewrite <- app_assoc).
   assert (Begin : runs (Route.initial i init) base mid)
     by exact (routed_join _ _ _ _ _ Before (routed_join _ _ _ _ _ First (routed_join _ _ _ _ _ Head Sent))).
+  destruct Origin as (bound & reply & links & places & Reports & Callback & Remaining & Take).
+  exists bound,reply,links,places.
+  refine (conj Reports (conj Callback (conj Remaining (conj Take _)))).
   destruct Response as [Exit|(_ & Width & Size & gap & r & p & t & u & rem & saved & cont & live &
     More & Arrive & Step & End & _ & FirstAt & _ & Clock & Install & _ & Reached & Done & Last & Advance)].
-  - destruct Origin as (reply & Reports & Callback). exfalso.
+  - exfalso.
     refine (NativeUnrCheckDelivery.no_polynomial_exit i tau0 own0 h0 q0 f0 K0 raw0 l0 x0 fees next
       mid tail z rho owner out a term ty n f key K M d value ret (Automatic a::J) ((a,cl)::N) reply
       Get Hit Ask Final Frame Reports Callback _ Exit).
@@ -1067,7 +1209,19 @@ Proof.
     assert (Len : List.length (base ++ gap) <= List.length es) by (rewrite Full,!length_app;lia).
     pose proof (NativeUnrCheckSlots.initial_terms_at i init (List.length es) Ready Ow Fit Earlier Prior
       (base ++ gap) r p (S d) t Len Through Install) as Installed.
-    split;[exact Installed|]. intro EmptyPoly.
+    split;[exact Installed|].
+    assert (Quiet : NativeUnrTableFactorSave.quiet_to z).
+    { intros src0 path dst y0 events0 Walk0 Free0 Last0 Run0 Here0.
+      exact (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+        Get Hit Ask Final Run0 Here0 Walk0 Free0 Last0). }
+    split.
+    2: { intros fs cf ms Items.
+         pose proof (NativeCxxLogic.fetch_root _ _ _ _ Ty
+           (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Site)) as OldTy.
+         exact (first_factor_at_load i (t,u) rem z owner a term ty n f key K M d w sign v ds limits G
+           (NativeUnrCheckDelivery.scanned_builder count) rho live fs cf ms Quiet Builder Ty Away
+           ltac:(lia) ltac:(lia) Size Advance Items). }
+    intro EmptyPoly.
     destruct Advance as (steps & picks' & out' & clock & node & suffix' & Bound & Cut' & Start' &
       Tail & On' & _ & At' & _).
     unfold NativeUnrTableExpressionFrame.next_operand in On',At'. rewrite EmptyPoly in On',At'.
@@ -1103,16 +1257,34 @@ Proof.
       destruct (NativeUnrCheckSlots.table_entry_at _ _ _ Ready Ow Fit Earlier _ _ _
         (Nat.lt_le_incl _ _ Lt) Begin0 On' eq_refl) as (flag & site & Shape).
       unfold H,NativeUnrTableExpressionFrame.operand_cells in At',Stored. rewrite EmptyPoly in At',Stored.
-      assert (Quiet : NativeUnrTableFactorSave.quiet_to z).
-      { intros src0 path dst y0 events0 Walk0 Free0 Last0 Run0 Here0.
-        exact (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-          Get Hit Ask Final Run0 Here0 Walk0 Free0 Last0). }
       enough (Saved : NativeUnrTableFactorSave.cache_result i init es z a prefix0 node picks' owner out'
           K d term ty n f key ((d,V)::M) 0 [] amount clock).
       { split;[exact Saved|].
-        exact (NativeUnrTableFactorSave.release_before_client i init es z a prefix0 node picks' owner out'
+        pose proof (NativeUnrTableFactorSave.release_before_client i init es z a prefix0 node picks' owner out'
           K d term ty n f key V M 0 [] amount clock Quiet ltac:(lia)
-          (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Saved). }
+          (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Saved) as Read.
+        split;[exact Read|].
+        refine (NativeUnrTableFactorSave.read_to_caller_before NativeUnrTableFactorSave.after_payment
+          prefix0 (Nat.pred fuel_bound) i init es z a owner n K M [] amount d key _
+          (Nat.le_refl _) Quiet _ Frame (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder) Read _).
+        - exact (prepared_after_load _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Take Builder
+            (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Site)).
+        - intros f1 w1 s1 t1 k1 K1 L R Stack Cells Move Update pre0 rho0 clock0 Return0 Flow History.
+          split;[exact Flow|]. split;[exact History|].
+          assert (New : NativeKernelLinear.builder_at R a ds limits G fuel_bound
+              (Linear.with_value (NativeUnrCheckDelivery.scanned_builder count) w sign v (Linear.enone amount))).
+          { pose proof (NativeKernelLinearSteps.residue_wide w sign (snd poly) Width (proj1 (proj2 Size))) as Wide.
+            pose proof (NativeKernelLinearSteps.twrap_wide w sign (snd poly) Width Wide) as FitX.
+            refine (Update ds limits G (NativeUnrCheckDelivery.scanned_builder count)
+              w sign v (Linear.enone amount) Builder ltac:(lia) Key Valid _ I FitX _ Width).
+            + repeat constructor.
+            + split;[constructor|]. fold poly. rewrite EmptyPoly. reflexivity. }
+          split;[exact New|].
+          destruct Return0 as (y0 & post0 & site0 & saved0 & _ & _ & _ & _ & At0).
+          pose proof (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ At0) as Before0.
+          destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ New) as (fields & Obj).
+          destruct Move as (fresh & ->). exists fresh.
+          exact (Take n f1 w1 s1 t1 k1 K1 L Stack Cells fresh clock0 [] amount fields Before0 Obj). }
       refine (NativeUnrTableFactorSave.cache_before_client i init es z a Ready Ow Fit Earlier Prior
         current prefix0 node event more picks' owner out' K d term ty n f key ((d,V)::M) 0 [] amount
         clock ds limits G (Nat.pred fuel_bound) (NativeUnrCheckDelivery.scanned_builder count)
