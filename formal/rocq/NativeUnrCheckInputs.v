@@ -987,6 +987,8 @@ Proof.
   subst cmd.
   assert (Run : runs (Route.initial i init) es z).
   { rewrite Cut. exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Before After). }
+  pose proof (NativeUnrCheckDelivery.request_exits i init es R b site u tau own h q f K
+    I Ready Ow Fit Earlier Run Request) as Exits.
   split.
   - exact (NativeUnrCheckDelivery.settled_request i init es R b site u tau q f K own h
       Ready Ow Fit Earlier Prior Run Request).
@@ -994,8 +996,7 @@ Proof.
     + exact (NativeUnrCheckDelivery.completed_before_request i init es R b site u tau q f K own h
         Ready Ow Fit Earlier Prior Request).
     + split.
-      * exact (NativeUnrCheckDelivery.request_exits i init es R b site u tau own h q f K
-          I Ready Ow Fit Earlier Run Request).
+      * exact Exits.
       * split.
         -- exact (NativeUnrCheckCache.classify_cache i init es R b site u tau q f K own h
             Ready I Ow Fit Earlier Prior Request prefix _ (e::post) picks held mem j args k J
@@ -1014,5 +1015,5 @@ Proof.
                        held' & mem' & F' & Get & Hit & Ask & _).
                      exact (NativeUnrCheckDelivery.operand_before_load ctx im init es z tau own h q f K
                        value l term fees next prefix _ (e::post) _ held k J _ _ j args
-                       Ow Fit Get Hit Ask (ex_intro _ site eq_refl) Cut Before (proj2 Class)).
+                       Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)).
 Qed.

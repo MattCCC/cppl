@@ -99,6 +99,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.copy_key_payment
   NativeUnrCheckDelivery.diagnostic_payment
   NativeUnrCheckDelivery.prepare_response
+  NativeUnrCheckDelivery.unwind_suffix
+  NativeUnrCheckDelivery.no_lost_storage
+  NativeUnrCheckDelivery.successful_normal
+  NativeUnrCheckDelivery.prepared_without_refusal
   NativeUnrCheckDelivery.position_after_normal
   NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cleanup_before_system
