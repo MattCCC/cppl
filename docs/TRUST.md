@@ -937,24 +937,24 @@ observed inputs. Successful publications agree even when the schedules
 differ. The proof allows one schedule to fail to allocate while another
 succeeds. `ConditionOrder` handles `truth` separately in facts and
 the goal. This includes repeated product reads, `unbounded` and
-`outside`. This schedule reaches 18 of 37 standalone sites.
+`outside`.
 
 `normal_publication` extends the result to normalization in reflexivity.
 It supports choices for floating operations and literal folding, and
 an optional schedule for binary integer comparisons, division,
 remainder and representability. `joint_publication` also follows
 `round_cell` through six floating operations and `compare_lists`
-through binary integer equality and inequality. This brings the
-count by caller to 37 of 37 standalone sites on the covered paths.
-The proof starts with a checked caller image. Agreement requires
-two publications. Another 20 direct sites preserve a normal return
-under `index_bindings`, bringing the conditional count to 777 of 956.
-These premises restrict the actual bindings and indexed places.
-`extended_result` adds 12 sites when the environment has no binding
-for `std::move` and 19 when `f` supplies the encoded format at a live
-place. The conditional count reaches 808 of 956. Each extra condition
-applies only to its own group. The result requires a normal return in
-the original interpreter. It leaves exceptional outcomes open.
+through binary integer equality and inequality. The proof starts
+with a checked caller image. Agreement requires two publications.
+`NativeKernelStandaloneSites.rendering_orders` covers the argument
+orders at each call of `operands_of`. Both arguments bind references.
+The vector reserve and the two moves occur in the helper.
+
+`conditional_return` requires `index_bindings` at indexed sites.
+`extended_result` needs an unshadowed `std::move` for the move cases
+and the encoded format at a live place for the format cases.
+Each condition applies only to its own group. The result requires a
+normal return in the original interpreter and leaves exceptions open.
 
 For 52 additional sites in the floating row builders, `classified_routes`
 allows independent argument permutations at recognized nodes. The
@@ -962,12 +962,11 @@ result covers storage failures and agreement on successful returns.
 It allows different final counters and different storage outcomes.
 The format must be live, operator names unshadowed and the local type
 available at ten sites. The proof constructs suitable modeled frames.
-A further 16 integer sites require a live integer type of representable
-width and unshadowed operator names. Five also require the local zero.
-`nested_row_exits` covers the combined group of 68. The 14 further
-monotonicity sites bring the nested classification to 82. The three
-recursive premise sites increase the conditional normal return group
-to 811. At these three sites, the modeled calls agree on every exit
+The integer row proofs require a live integer type of representable
+width and unshadowed operator names. Some also require the local zero.
+`nested_row_exits` covers both groups. `classified_total` adds the
+monotonicity cases. At the three recursive premise sites the modeled
+calls agree on every exit
 under `check_setup` and a bound on the heap. This still permits a
 shared undefined outcome. Eight additional sites have conditional agreement for
 quantified substitution. At these sites `quantified_defined` excludes
@@ -981,7 +980,7 @@ a valid traversal parameter and a fitting depth. The four additional
 sites in `check_under` require live branch and binder pointers, fitting
 inputs and the specified name resolution. `shared_exits` combines
 these checks with the substitution and row results under their own
-premises. The further 23 sites require fixed casts, resolved bit types
+premises. Other sites require fixed casts, resolved bit types
 or signed inputs with local output addresses. The two magnitude
 writes and frame release require a nonzero divisor and the modeled
 fresh cells. The seven new occurrences require the corresponding
@@ -1005,7 +1004,7 @@ starts with a live span and a valid index and width. Row expressions
 require the indicated operator bindings, type and scope checks.
 The induction step and the two floating helpers move a type that they
 declare for the call. These proofs need no premise about the heap, only
-the names bound to cells and an unshadowed `std::move`. All 956 direct
+the names bound to cells and an unshadowed `std::move`. All direct
 occurrences have a conditional classification. A successful source
 return gives the same result and heap or a storage failure for every
 modeled outer permutation under `recorded_site` and freshness. A depth-stable
@@ -1018,7 +1017,7 @@ the values already obtained. The policy is independent of depth.
 The proof preserves the exact state at a throwing action and
 requires a modeled service witness for the exception.
 `recorded_profile` fixes a script for each starting state and policy.
-It leaves argument and parameter binding interleavings open. The 110
+It leaves argument and parameter binding interleavings open. The
 checked sites have an exit prediction independent of source success.
 A platform that serves every request which the replay itself makes
 (`grants_replay`) excludes the storage failure.
