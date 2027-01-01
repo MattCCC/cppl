@@ -290,6 +290,24 @@ Qed.
 
 From CppL Require NativeUnrTableBuildCacheExact.
 
+Definition loop_key (open_case : Prop) M key w s poly :=
+  open_case \/ (1 < List.length (fst poly) /\
+    exists t, Normalize.read w s t = poly /\ NativeKernelLinearValues.key_fits (w,s,t) /\
+      fetch M (at_cell key) = Some (enc_typed w s t)).
+
+Definition loop_saved (open_case : Prop) i init es z a own n F M d key s (poly : Normalize.poly) rows :=
+  let x := snd poly in
+  caller_read_at (Nat.pred fuel_bound) i init es z a own n F M rows x
+    (fun _ _ R pre _ _ => exists start,
+      through_calls i init start pre (cache_put a) /\
+      saved_model a M d key rows x (Nat.pred fuel_bound) fuel_bound R /\
+      (open_case \/ exists ds limits G St t ts,
+        Normalize.read 0 s t = poly /\ fetch M (at_cell key) = Some (enc_typed 0 s t) /\
+        NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) St /\
+        expr_same rows x (Linear.mkE ts x) /\
+        NativeKernelLinear.builder_at R a ds limits G fuel_bound
+          (Linear.with_value St 0 s t (Linear.mkE ts x)))).
+
 Lemma exact_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -302,12 +320,13 @@ Lemma exact_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   value_frame a n F M -> save_input a d key M 0 s -> a < d ->
   fetch M ty = Some (type_value 0 s) -> fits_wide (snd poly) ->
   gathered_at prefix_rows a M 0 s poly (List.length (fst poly)) rows ->
+  loop_key open_case M key 0 s poly -> Syntax.int_ty_ok 0 s = true ->
   tracked_term open_case i init es z a M tau own (next CNext) K (L 0%Z) clock (S d) rows ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  (cache_write i init es z (src held mem) a /\ open_case) \/ caller_read i init es z a own n F M rows (snd poly).
+  (cache_write i init es z (src held mem) a /\ open_case) \/ loop_saved open_case i init es z a own n F M d key s poly rows.
 Proof.
   intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Ty Wide
-    (ds & limits & G & St & ts & _ & _ & _ & _ & Sorted & _ & Fits)
+    (ds & limits & G & St & ts & Model & _ & _ & Run & Sorted & Perm & Fits) KeyInfo Valid
     (pre & data & suffix & site & h & Cut & Beg & Rem & At & [Terms Current]).
   set (cmd := after_read env (prepared_exit n) d).
   set (P := L (snd poly)).
@@ -339,7 +358,26 @@ Proof.
     rows (snd poly) prefix R post site tau live clock rho held mem op J End Path Low Ty Input Split Start Tail Seen Source
     _ Preserved)
     as [Done|Later];[now left|right].
-  exact (save_to_caller _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Frame Later).
+  destruct Later as [[Changed _]|([start Ended] & Level & _)];[now left|right].
+  refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
+    (Nat.le_refl _) End Frame Level Ended _).
+  intros f' w' s' t' k' K' L' R' Stack Heap Move Update path who tick Returned Through.
+  exists start. split;[exact Through|]. split;[exact Update|].
+  destruct KeyInfo as [Open|(Many & t & Read & FitsKey & Key)];[now left|right].
+  exists ds,limits,G,St,t,ts. split;[exact Read|]. split;[exact Key|]. split;[exact Model|].
+  assert (Same : expr_same rows (snd poly) (Linear.mkE ts (snd poly)))
+    by exact (conj Sorted (conj Perm eq_refl)).
+  split;[exact Same|].
+  refine (Update _ _ _ _ _ _ _ _ Model (proj1 Input) Key FitsKey Same Fits Wide _ Valid).
+  split.
+  - destruct (NativeKernelLinearValueModel.gathered_keeps (NativeKernelInterface.signature_of ds)
+      (NativeKernelInterface.body_of ds) G (S (max_term_depth limits))
+      (NativeUnrTableFreshTerms.constraints_only prefix_rows) 0 s (fst poly)
+      (proj1 NativeUnrTablePathCoverage.accounted_empty) (List.length (fst poly)) St ts rows
+      (conj Run (conj Sorted (conj Perm Fits)))) as (Consistent & _ & Keys).
+    exact (LinearConsistency.each_var_bounded _ _ _ _ _ Consistent Keys).
+  - rewrite Read. destruct (fst poly) as [|[parts cf] [|p ms]];try (cbn in Many;lia).
+    now left.
 Qed.
 
 From CppL Require Import NativeUnrTableWrapRegistration NativeUnrTableBuildWrapBound
@@ -491,7 +529,7 @@ Definition loop_cases open_case prefix_rows (finish : nat -> list (nat * Z) -> P
      let env := prepared_env a term ty n f key in
      let next := after_operand env (prepared_exit n) d w (Some []) in
      gathered_at prefix_rows a M w s poly (List.length (fst poly)) rows /\
-     (w = 0 -> (cache_write i init es z state a /\ open_case) \/ caller_read i init es z a own n F M rows (snd poly)) /\
+     (w = 0 -> (cache_write i init es z state a /\ open_case) \/ loop_saved open_case i init es z a own n F M d key s poly rows) /\
      finish gen rows (tracked_term open_case i init es z a M tau own (next CNext) (expression_stack d F)
        (expression_cells M d w s poly gen rows 0) clock (S d) rows)).
 
@@ -515,6 +553,7 @@ Lemma loop_both : forall (open_case : Prop) prefix_rows i init es z a,
   fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true ->
   (exists t, Normalize.read w s t = poly) -> NativeKernelLinear.polynomial_fits w s poly ->
   forall remaining j g rows c, S j + remaining = List.length (fst poly) ->
+  loop_key open_case M key w s poly ->
   next_factor_by (current_variables open_case i init es z a M) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
     (term_locations d (S j) remaining) c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
@@ -536,15 +575,16 @@ Proof.
       destruct InW as (_ & _ & ds & limits & G & St & t & Builder & _).
       exact (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder). }
   intro remaining. revert M Frame Input Ty. induction remaining as [remaining IH] using lt_wf_ind.
-  intros M0 Frame0 Input0 Ty0 j g rows c Size Tracked.
+  intros M0 Frame0 Input0 Ty0 j g rows c Size Key0 Tracked.
   pose proof (next_factor_plain Tracked) as Next.
   set (tail := term_locations d (S j) remaining) in *.
   assert (Continue : forall M, value_frame a n F M -> save_input a d key M w s ->
     fetch M ty = Some (type_value w s) ->
+    loop_key open_case M key w s poly ->
     factor_index open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c ->
     row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
     loop_continued open_case prefix_rows i init es z (src held mem) a own M n F w s poly term ty f key d).
-  { intros M Frame Input Ty Found.
+  { intros M Frame Input Ty KeyInfo Found.
     destruct Found as (tau & b & idx & fs & cf & Pos & Time & Index & Absent & Gather & Resume).
     destruct Next as (pre & data & site & tau0 & h & suffix & parts & factor & _ & _ & _ & _ & _ &
         _ & _ & _ & _ & ds0 & limits0 & G0 & St0 & ts0 & _ & _ & _ & _ & Sorted & _ & FitRows).
@@ -571,18 +611,18 @@ Proof.
     - replace (S j) with (List.length (fst poly)) in Growth by lia.
       enough (Finish : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
         (w = 0 -> (cache_write i init es z (src held mem) a /\ open_case) \/
-          caller_read i init es z a own n F M ps (snd poly))).
+          loop_saved open_case i init es z a own n F M d key s poly ps)).
       { destruct Finish as [Done|Return];[now left|right;apply (Here M Input);right;right].
         exists picks,clock,gen,ps. exact (conj Growth (conj Return Progress)). }
       destruct w as [|w];[|right;discriminate].
       destruct (exact_loop_exit open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
         own M n F s poly term ty f key d picks clock gen ps Frame Input Low Ty
-        (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly))) Growth Progress)
+        (NativeKernelLinearSteps.residue_wide _ _ _ Valid (proj1 (proj2 Poly))) Growth KeyInfo Valid Progress)
         as [Done|Return];[now left|right;intros;exact Return].
     - destruct (nth_error (fst poly) (S j)) as [[fs' cf']|] eqn:Pos'.
       2: { apply nth_error_None in Pos'. lia. }
       destruct Progress as (prefix & D & post & out & live & Cut & Beg & Rem & At & [Terms Current]).
-      apply (IH m (Nat.lt_succ_diag_r _) M Frame Input Ty (S j) gen ps clock ltac:(lia)).
+      apply (IH m (Nat.lt_succ_diag_r _) M Frame Input Ty (S j) gen ps clock ltac:(lia) KeyInfo).
       exact (next_factor_in_run prefix_rows i init es z Ready Ow Fit Earlier Prior a own M n F w s poly (S j) gen ps
         term ty f key d (term_locations d (S (S j)) m) clock prefix D out picks live post _ fs' cf'
         End Cut Beg Rem At Small Ty Read Pos' Growth Terms _ (fun later => current_reads _ _ _ _ _ _ _ _ later Current)). }
@@ -617,11 +657,19 @@ Proof.
            assert (TyU : fetch U ty = Some (type_value w s)).
            { destruct Moved as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away.
              exact Ty. }
-           destruct (Continue U (value_frame_moved _ _ _ _ _ Frame Moved) InU TyU Found)
+           assert (KeyU : loop_key open_case U key w s poly).
+           { destruct Key0 as [Open|(Many & t & ReadKey & KeyFits & AtKey)];[now left|right].
+             split;[exact Many|]. exists t. split;[exact ReadKey|]. split;[exact KeyFits|].
+             destruct Moved as [cl ->]. unfold fetch. change (root (at_cell key)) with key.
+             rewrite NativeCxxHeapLogic.lookup_update_other;[exact AtKey|].
+             intros ->. destruct Input as (_ & _ & ds & limits & G & St & v & Builder & _).
+             destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as [fields Get].
+             rewrite AtKey in Get. discriminate. }
+           destruct (Continue U (value_frame_moved _ _ _ _ _ Frame Moved) InU TyU KeyU Found)
              as [Done|[_ (W & [cl Eq] & Stop)]];[now left|right;split].
            * right;left;right. exists j,g,rows,c,remaining. exact (conj Size (or_intror Bound)).
            * exists W. split;[rewrite Eq;now apply NativeKernelLinearMembers.moved_step|exact Stop]. }
-  exact (Continue M Frame Input Ty Found).
+  exact (Continue M Frame Input Ty Key0 Found).
 Qed.
 
 Lemma loop_in_run : forall prefix_rows i init es z a,
@@ -642,7 +690,7 @@ Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Low Away Ty Valid Read Poly.
   intros * Size Next.
   destruct (loop_both True prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
-    own M n F w s poly term ty f key d Frame Input Low Away Ty Valid Read Poly remaining j g rows c Size
+    own M n F w s poly term ty f key d Frame Input Low Away Ty Valid Read Poly remaining j g rows c Size (or_introl I)
     ltac:(eapply next_factor_keep;[|exact Next];intros;now left))
     as [Done|[Original More]];[now left|now right].
 Qed.
@@ -668,15 +716,16 @@ Lemma loop_after_rows : forall (open_case : Prop) prefix_rows i init es z a,
   fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true ->
   (exists t, Normalize.read w s t = poly) -> NativeKernelLinear.polynomial_fits w s poly ->
   forall remaining j g rows c, S j + remaining = List.length (fst poly) ->
+  loop_key open_case M key w s poly ->
   next_factor_by (current_variables open_case i init es z a M) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
     (term_locations d (S j) remaining) c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   loop_accounted open_case prefix_rows i init es z (src held mem) a own M n F w s poly term ty f key d.
 Proof.
   intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Norm Low Away Ty Valid Read Poly.
-  intros * Size Next.
+  intros * Size KeyInfo Next.
   destruct (loop_both open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
-    own M n F w s poly term ty f key d Frame Input Low Away Ty Valid Read Poly remaining j g rows c Size Next)
+    own M n F w s poly term ty f key d Frame Input Low Away Ty Valid Read Poly remaining j g rows c Size KeyInfo Next)
     as [Done|[Original (U & Move & InU & Outcome)]];[now left|].
   assert (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
     loop_cases open_case prefix_rows (fun _ ps P => P /\

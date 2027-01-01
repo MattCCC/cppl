@@ -5547,15 +5547,15 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
      a < d /\ root ty <> a /\ fetch M ty = Some (type_value w s) /\
      Syntax.int_ty_ok w s = true /\ NativeKernelLinear.polynomial_fits w s poly /\
      NativeKernelLinearMembers.moved a M U /\
-     cache_payment_at (fun _ _ _ _ => False) (delivered_progress False prefix_rows i init es z state a s)
+     cache_payment_at (fun _ _ _ _ => False) (delivered_progress False prefix_rows i init es z state a s term ty addr key d)
        i init es z state a (registered_cache i init es z a state) picks own U count term ty addr key d F
        w s poly b cf route (Normal (as_index 0)) /\
      ((prior_tree i init es d /\ previous_write i init es) \/
       match route,w with
       | None,_ | Some [],0 => direct_saved prefix_rows i init es z a s own U count F w poly route amount parts
       | Some [],S _ => registered_cache i init es z a state own U count term ty addr key d F w s poly amount
-      | Some (_::_),_ => exists t p j k' d' sign,
-          loop_delivered False prefix_rows i init es z state a own U count F w sign poly t p j k' d'
+      | Some (_::_),_ =>
+          loop_delivered False prefix_rows i init es z state a own U count F w s poly term ty addr key d
       end)) \/
   exists q n f idx b sf ds limits G r base R x y t cell d cl,
     let key := Normalize.rfactors w s parts in
@@ -5626,7 +5626,7 @@ Proof.
       * destruct (Wrapped eq_refl (Nat.neq_succ_0 _) Served) as [Bad|Back];[contradiction|exact Back].
     + destruct (More p ps eq_refl Served) as
         (t & pos & j & k' & d' & sign & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & DeliveredLoop).
-      exists t,pos,j,k',d',sign. exact DeliveredLoop.
+      exact DeliveredLoop.
     + exact (Delivered (or_introl eq_refl)).
   - destruct budget as [|r];[discriminate|].
     assert (EqFuel : fuel = S r) by congruence. subst fuel.

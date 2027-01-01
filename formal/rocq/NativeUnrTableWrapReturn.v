@@ -936,15 +936,16 @@ Lemma loop_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
   fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true ->
   (exists t, Normalize.read w s t = poly) -> NativeKernelLinear.polynomial_fits w s poly ->
   forall remaining j g rows c, S j + remaining = List.length (fst poly) ->
+  loop_key open_case M key w s poly ->
   next_factor_by (current_variables open_case i init es z a M) prefix_rows i init es z a own M n F w s poly j g rows term ty f key d
     (term_locations d (S j) remaining) c ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   loop_delivered open_case prefix_rows i init es z (src held mem) a own M n F w s poly term ty f key d.
 Proof.
   intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Frame Input Norm Low Away Ty Valid Read Poly.
-  intros * Size Next.
+  intros * Size KeyInfo Next.
   destruct (loop_after_rows open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
-    own M n F w s poly term ty f key d Frame Input Norm Low Away Ty Valid Read Poly remaining j g rows c Size Next)
+    own M n F w s poly term ty f key d Frame Input Norm Low Away Ty Valid Read Poly remaining j g rows c Size KeyInfo Next)
     as [Done|[Original (U & Move & InU & Outcome)]];[now left|].
   destruct Outcome as [Bad|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return & Wrap)]].
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. now left.
@@ -1054,9 +1055,9 @@ Definition direct_saved prefix_rows i init es z a sign own M n F w poly route am
       NativeKernelLinear.builder_at R a ds limits G fuel_bound
         (Linear.with_value reg w sign t (Linear.mkE rows x))).
 
-Definition delivered_progress open_case prefix_rows i init es z state a sign own M n F w poly route c amount :=
-  progress_with prefix_rows (fun term ty f key d s _ =>
-    loop_delivered open_case prefix_rows i init es z state a own M n F w s poly term ty f key d)
+Definition delivered_progress open_case prefix_rows i init es z state a sign term ty f key d own M n F w poly route c amount :=
+  progress_with prefix_rows (fun _ _ _ _ _ _ _ =>
+    loop_delivered open_case prefix_rows i init es z state a own M n F w sign poly term ty f key d)
     i init es z state a own M n F w poly route c amount /\
   (forall parts cf ms, fst poly = (parts,cf)::ms -> branch w sign parts = Direct ->
     route = None \/ (route = Some [] /\ w = 0) ->
@@ -1105,8 +1106,8 @@ Proof.
       (Input & _ & ((Norm & Frame) & (t & PolyRead & Typed & Key)) & Step & cf0 & ms0 & First) Low Away Ty Valid Poly Route Amount Save.
     assert (Read : exists u, Normalize.read w s u = poly) by (exists t;exact PolyRead).
     assert (Continued : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-        progress_with prefix_rows (fun t ty' f j d' sign _ =>
-          loop_delivered open_case prefix_rows i init es z (src held mem) a own U count F w sign poly t ty' f j d')
+        progress_with prefix_rows (fun _ _ _ _ _ _ _ =>
+          loop_delivered open_case prefix_rows i init es z (src held mem) a own U count F w s poly term ty addr key d)
           i init es z (src held mem) a own U count F w poly route clock amount).
     { refine (progress_or prefix_rows i init es z Ready Ow Fit Earlier Prior (src held mem) a picks own U count
       term ty addr key d F w s poly route clock amount (at_host i rho held mem op J)
@@ -1118,7 +1119,7 @@ Proof.
     refine (loop_to_caller open_case prefix_rows i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
       own U count F w s poly term ty addr key d Frame Input Norm Low Away Ty Valid Read Poly
       (List.length (skipn 2 (fst poly))) 1 1 [(0,amount)] (S clock)
-      ltac:(rewrite skipn_length;lia) _).
+      ltac:(rewrite skipn_length;lia) (or_intror (conj Size (ex_intro _ t (conj PolyRead (conj Typed Key))))) _).
     eapply next_factor_keep;[|exact Next]. intros pre Clear.
     destruct Registered as [[DirectCase Variables]|Open];[right|now left].
     destruct (direct_first_values _ _ _ _ _ _ _ _ _ _ Step First DirectCase)
