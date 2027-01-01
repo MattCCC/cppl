@@ -91,6 +91,22 @@ Proof.
     unfold v; rewrite intact_context; discriminate|exact (proj1 I)].
 Qed.
 
+(* The const parameter and the lvalue reference copy the same payload
+   as the mutable return moves, on its existing blocks. *)
+Lemma copied_payload : forall wrapper P r p h l cells,
+  let v := wrapped wrapper (payload P r true) in
+  let w := wrapped wrapper (C.acceptance_object p r true) in
+  numbered h -> spot_fetch h l = Some w ->
+  stands eq (memory (blocks h)) v w cells ->
+  copied_name h l (result_type wrapper) v w cells.
+Proof.
+  intros wrapper P r p h l cells v w Nu Read Rep.
+  destruct (NativeUnrSpecialRecovery.payload_copy P r true) as [Ok Plain].
+  apply named_copy; [destruct wrapper; constructor; discriminate|exact Read|exact Rep|exact Nu| |].
+  - destruct wrapper; change (copying (payload P r true) <> CopyMoved); rewrite Ok; discriminate.
+  - destruct wrapper; exact Plain.
+Qed.
+
 Theorem publication_copy : forall c result v h, publication c result v ->
   exists P n z p, let r := revision c in
     result = RVal (wrapped true (payload P r true)) /\
@@ -106,10 +122,7 @@ Proof.
   destruct (publication_move _ _ _ h Pub) as (P & n & z & p & Eq & Claim & G & N & Run).
   exists P, n, z, p. split; [exact Eq|]. split; [exact Claim|]. split; [exact G|]. split; [exact N|].
   intros wrapper t l cells w Nu Read Same.
-  destruct (NativeUnrSpecialRecovery.payload_copy P (revision c) true) as [Ok Plain].
-  apply named_copy; [destruct wrapper; constructor; discriminate|exact Read| |exact Nu| |].
-  - apply lies_stands. eapply lies_frame; [exact Same|].
-    exact (stands_lies _ _ _ _ _ (proj1 (proj1 (Run wrapper (machine c)) false eq))).
-  - destruct wrapper; change (copying (payload P (revision c) true) <> CopyMoved); rewrite Ok; discriminate.
-  - destruct wrapper; exact Plain.
+  apply copied_payload; [exact Nu|exact Read|].
+  apply lies_stands. eapply lies_frame; [exact Same|].
+  exact (stands_lies _ _ _ _ _ (proj1 (proj1 (Run wrapper (machine c)) false eq))).
 Qed.

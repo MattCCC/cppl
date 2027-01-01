@@ -12,7 +12,7 @@ From CppL Require Import Syntax NativeExecution NativeCxxValue NativeCxxPlatform
   NativeUnrSpecialEnd NativeUnrSpecialContext NativeUnrSpecialAcceptanceStorage
   NativeUnrSpecialAcceptance NativeUnrSpecialReturn NativeUnrSpecialRecovery
   NativeUnrCapabilityMove NativeUnrValueMoves NativeUnrReturnMoves NativeUnrHost NativeUnrRun.
-From CppL Require NativeUnrRepeatedPublication.
+From CppL Require NativeUnrRepeatedPublication NativeUnrReturnCopies.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -89,6 +89,7 @@ Definition forwarded E h n P p r u :=
   let s := A.born x (client u) in
   let b := at_source u u w in
   let cells := seq (next (blocks h)) n in
+  NativeUnrReturnCopies.copied_name b (Raw q) (result_type true) x w cells /\
   returned_by_name s q x b (Raw q) w (wrapped true C.emptied) eq cells (result_type true) /\
   forall t, received x b (Raw q) w (wrapped true C.emptied) eq cells t ->
     resumed E h n P p r t.
@@ -115,10 +116,13 @@ Proof.
   exists P, n, z, p. split; [exact Eq|]. split; [exact Claim|].
   split; [exact G|]. split; [exact Nz|]. split; [exact Run|].
   intros w init k K. eapply reach_mono; [exact (proj2 Run k K)|].
-  intros ns y (-> & u & -> & Age & N & _).
+  intros ns y (-> & u & -> & Age & N & Heap & _).
   split; [reflexivity|]. exists u. split; [reflexivity|]. split; [exact Age|]. split; [exact N|].
   destruct Age as (Cl & Bl & _).
   unfold forwarded. split.
+  { apply NativeUnrReturnCopies.copied_payload; [exact N| |exact Heap].
+    eapply fetch_cell. apply lookup_cons_eq. }
+  split.
   - apply Return.
     + eapply fetch_cell. apply lookup_cons_eq.
     + eapply raw_cell. apply lookup_cons_eq.

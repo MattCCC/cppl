@@ -18,6 +18,56 @@ Local Abbreviation access := (NativeUnrTarget.Action Access).
 Local Abbreviation run E rho K own h c := (Within point (E,(rho,PRunning c K own h))).
 Local Abbreviation store own h := (NativeUnrBufferMachine.view kernel_anatomy own h).
 
+(* Retry privately with the same choices, sizes and growth policy.
+   Even if every comparison on the original allocator failed, a false
+   result or a concrete size limit must now be exhibited for each pair. *)
+Definition grant r :=
+  Reply (r_spare r) (r_grown r) (r_buffer r) (fun _ _ => false) (r_turn r) (r_natural r).
+
+Definition compared E s less p n :=
+  forall answers j k picks, j <= k -> k < n ->
+    let F := replying E (fun m => grant (answers m)) in
+    let cmd := L.pair_test less p k j (fun b => Return (RVal (VBool b))) in
+    exists fs o, drawn F (NativeUnrHost.entered captured) (NativeUnrHost.opened captured) picks 0
+      (Running cmd [] s) fs (Stopped o) /\
+      match o with
+      | Returned _ r => r = RVal (VBool false)
+      | Raised _ ex => caused F fs ex /\
+          match ex with
+          | StorageFailure (asked,limit) => limit = difference_max /\ (limit < asked)%Z
+          | LengthFailure (Some (asked,limit)) | ArrayLengthFailure (Some (asked,limit)) =>
+              (limit < asked)%Z /\ limit_of E limit
+          | _ => False
+          end
+      | _ => False
+      end.
+
+Local Lemma all_pairs : forall E s less p n,
+  (forall answers, range_ok captured (replying E answers) s less p n) ->
+  compared E s less p n.
+Proof.
+  intros E s less p n All answers j k picks Le Lt F cmd.
+  pose proof (All (fun m => grant (answers m)) j k Le Lt) as Pass.
+  inversion Pass as [y d Finite Good _]; subst y d.
+  assert (Stops : forall x, Acc (fun y x => exists pick e,
+    NativeUnrMachine.step F (NativeUnrHost.entered captured) (NativeUnrHost.opened captured) pick x = Some (e,y)) x ->
+    forall t, exists fs o, drawn F (NativeUnrHost.entered captured) (NativeUnrHost.opened captured) picks t x fs (Stopped o)).
+  { intros x A. induction A as [x _ IH]. intros t.
+    destruct (NativeUnrMachine.progress F (NativeUnrHost.entered captured) (NativeUnrHost.opened captured) (picks t) x)
+      as [(o & ->)|(e & y & Next)].
+    - exists [],o. constructor.
+    - destruct (IH y (ex_intro _ _ (ex_intro _ _ Next)) (S t)) as (fs & o & Run).
+      exists (e :: fs),o. econstructor; eassumption. }
+  destruct (Stops _ Finite 0) as (fs & o & Run). exists fs,o. split; [exact Run|].
+  specialize (Good _ _ (drawn_runs _ _ _ _ _ _ _ _ Run)).
+  destruct o as [t r|t ex| |]; try exact Good.
+  destruct Good as [Kind Paid]. split; [exact Paid|].
+  destruct Paid as (op & part & ds & _ & Fail).
+  pose proof (serve_justified _ _ _ _ _ Fail) as Bound.
+  destruct ex as [| | | | | |[[]|]|[[]|]|[]]; try discriminate Kind; try exact Bound.
+  destruct Bound as (a & b & r & _ & Refused). discriminate Refused.
+Qed.
+
 Section Merge.
 Variable prior : list value.
 Variable i : invocation.
@@ -81,6 +131,7 @@ Definition sorted_inputs := forall es less a b out k, reached es (L.merge less a
     fetch (memory y) o = Some (VVec v zs) /\
     (forall replies, let F := replying E replies in
       range_ok captured F y less p (length xs) /\ range_ok captured F y less q (length ys)) /\
+    compared E y less p (length xs) /\ compared E y less q (length ys) /\
     let rest := L.sequel (L.merged (S (length xs + length ys)) less p q 0 0 xs ys)
       (fun r => L.sequel (L.push_all o r) (fun _ => L.done (RVal VUnit))) k in
     let events := es ++ [access; access; access; access; access] in
@@ -107,6 +158,7 @@ Proof.
   exists p,q,o. do 6 eexists. do 3 (split; [reflexivity|]).
   split; [exact X|]. split; [exact Y|]. split; [exact Z|].
   split; [intro answers; exact (conj (Left answers) (Right answers))|].
+  split; [exact (all_pairs _ _ _ _ _ Left)|]. split; [exact (all_pairs _ _ _ _ _ Right)|].
   repeat rewrite <- app_assoc in Run. cbn [app] in Run.
   exact (conj Run (proj2 (execute prior) _ _ _ _ _ _ Begin Run)).
 Qed.

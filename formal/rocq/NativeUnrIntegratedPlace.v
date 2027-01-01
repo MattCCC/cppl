@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrHost NativeUnrScope NativeUnrEveryPlatform NativeUnrAnswering NativeUnrKernelMembers
   NativeUnrContextPlace NativeUnrInPlace NativeUnrInPlaceHost NativeUnrGapHost
   NativeUnrPublicationHistory NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
-From CppL Require NativeKernelCallPoints NativeUnrLocation NativeUnrRepeatedPublication.
+From CppL Require NativeUnrIntegratedPublication NativeKernelCallPoints NativeUnrLocation NativeUnrRepeatedPublication.
 From CppL Require NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint NativeUnrLent NativeUnrCallerHistory.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -61,6 +61,7 @@ Definition whole_place_result prior x g f :=
         committed kernel_beyond y g f t /\
         (NativeKernelCallPoints.aged (next (store_before x)) (store_objects (store_before x)) ->
           NativeUnrRepeatedPublication.publication_history y g t) /\
+        NativeUnrIntegratedPublication.check_after y g t /\
         exists d token, denoted x d /\
           fetch (memory t) (reached_by x g) =
             Some (under (renewed kernel_beyond f) (enc_context (context_definitions x ++ [d]) (Some token))) /\
@@ -107,21 +108,30 @@ Proof.
       change (extends_in_place kernel_beyond y g f
         (Some (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o))) in Well.
       rewrite Ok in Well. split; [exact (commit_named _ _ _ _ _ kernel_beyond_past Ready Name Well)|].
-      split; [|exact (Fresh _ Ok)]. intro Age.
-      assert (Reached : reached (store_before y)).
-      { destruct (includes_tokens (store_before x) prior) as (Time & Tokens & _).
-        apply NativeKernelCallPoints.reached_iff. split; [exact Tokens|].
-        exact (NativeKernelCallPoints.aged_later _ _ _ Age Time). }
       destruct History as (u & At & _ & ExitHistory).
       change (ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) u) in At.
       rewrite Ok in At. cbn [ends_on] in At. subst u.
-      refine (NativeUnrRepeatedPublication.installed_history _ _ _ _ Reached Ready _
-        (proj1 (ExitHistory Reached))).
       destruct Well as (_ & M & Passed & [(d & token & _ & D & A & As & F & Lo)|(e & Bad & _)]);
         [|discriminate].
-      exists d,token,(renewed kernel_beyond f),M.
-      exact (conj D (conj A (conj (NativeUnrLocation.handed_memory _ _ _ _ Ready Passed)
-        (conj As (conj F Lo))))).
+      assert (Installed : NativeUnrLocation.installed y g f t).
+      { exists d,token,(renewed kernel_beyond f),M.
+        exact (conj D (conj A (conj (NativeUnrLocation.handed_memory _ _ _ _ Ready Passed)
+          (conj As (conj F Lo))))). }
+      assert (Publish : reached (store_before y) ->
+        NativeUnrRepeatedPublication.publication_history y g t).
+      { intro R. exact (NativeUnrRepeatedPublication.installed_history _ _ _ _ R Ready Installed
+          (proj1 (ExitHistory R))). }
+      split.
+      * intro Age. apply Publish.
+        destruct (includes_tokens (store_before x) prior) as (Time & Tokens & _).
+        apply NativeKernelCallPoints.reached_iff. split; [exact Tokens|].
+        exact (NativeKernelCallPoints.aged_later _ _ _ Age Time).
+      * split; [|exact (Fresh _ Ok)].
+        apply NativeUnrIntegratedPublication.following. intro Live. apply Publish.
+        refine (NativeUnrIntegratedPublication.earlier_stack (store_before x) t prior (proj1 Hx) _ Live).
+        unfold store_objects. rewrite (assign_objects _ _ _ _ _ As).
+        unfold handed_over in Passed. destruct (definition_argument y);
+          [rewrite Passed|rewrite Passed|rewrite (assign_objects _ _ _ _ _ Passed)]; reflexivity.
 Qed.
 
 Definition gap_place_result prior E low dep s p f ds r arg d :=

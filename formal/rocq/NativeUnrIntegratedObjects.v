@@ -13,7 +13,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrIntegratedPublication.
 From CppL Require Import NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine
   NativeKernelOwnerStorage NativeKernelOpenDefinition NativeUnrIntegratedPlace.
-From CppL Require NativeUnrLent NativeUnrInPlaceHost.
+From CppL Require NativeUnrLent NativeUnrInPlaceHost NativeUnrReturnCopies NativeUnrPublishedHeap
+  NativeUnrInputBoxes NativeUnrTableLogic NativeUnrDefinitionParameter NativeUnrBufferMachine.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -102,6 +103,21 @@ Proof.
   - destruct O as (_ & _ & _ & owners & im & _ & Context & _). exact (borrow_fetch _ _ _ _ Context).
 Qed.
 
+(* The object left by check, define or their unwinding is the source
+   of both forms of named return. Use the last physical client store,
+   including the caller's slot for a temporary. *)
+Module P := NativeUnrPublishedHeap.
+Definition return_at_exit prior i b es o t w :=
+  exists result fs E picks own h, o = P.observed t result /\
+    es = fs ++ [P.last_action result] /\
+    NativeUnrTarget.path (integrated prior) b fs (Within point (P.leaving E picks own h result)) /\
+    t = NativeUnrBufferMachine.client h /\
+    let loc := NativeUnrInputBoxes.located t (P.receiver i) in
+    let d := NativeUnrTableLogic.with_client (fst loc) h in
+    (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev) /\
+    NativeUnrReturnCopies.copied_name d (NativeUnrDefinitionParameter.local_view (snd loc))
+      (RClass C_Context) w w [].
+
 Definition covers prior f E s r args v :=
   exists i, arguments i = r :: args /\ store_at i = s /\ environment i = E /\ context_given i = v /\
     forall sigma, exists pi, let G := integrated prior in let b := launch i sigma pi in
@@ -113,7 +129,8 @@ Definition covers prior f E s r args v :=
       forall es u, NativeUnrTarget.path G b es u ->
         finished prior f i sigma pi es u /\
         forall o, observe_exit G u = Some o ->
-          exists t w, NativeUnrHistory.final_store o = Some t /\ retained j t = Some w /\ real w.
+          exists t w, NativeUnrHistory.final_store o = Some t /\ retained j t = Some w /\ real w /\
+            return_at_exit prior j b es o t w.
 
 Local Lemma enter : forall prior f E s r args v i,
   fit E -> real v -> argument_value (memory s) r = Some v ->
@@ -145,7 +162,19 @@ Proof.
   intros es u Path.
   split; [exact (Done _ _ _ _ _ _ S Path)|]. intros o Exit.
   destruct (continue_after prior _ _ (answered i pi) _ _ _ S eq_refl Path Exit)
-    as (_ & t & w & At & Value & Made & _). exists t,w. exact (conj At (conj Value Made)).
+    as (_ & t & w & At & Value & Made & _).
+  exists t,w. split; [exact At|]. split; [exact Value|]. split; [exact Made|].
+  destruct (P.caller_exit prior _ _ _ _ _ S Path Exit)
+    as (k & Arg & Ok & last & result & Last & fs & F & tau & own & h & Events & Prefix & Names & Store & Low & _).
+  change (Some (answered i pi) = Some k) in Arg. injection Arg as <-.
+  assert (StoreEq : last = t) by (rewrite Last in At; destruct result; now injection At).
+  rewrite StoreEq in Store, Low, Last. subst o.
+  destruct (P.retained_context _ _ _ _ _ Ok Names Low) as (ds & rev & Get & Ops).
+  rewrite Get in Value. injection Value as <-.
+  exists result,fs,F,tau,own,h. split; [reflexivity|]. split; [exact Events|].
+  split; [exact Prefix|]. split; [exact Store|]. split.
+  - exists ds,rev. now split.
+  - apply NativeUnrReturnCopies.context_copy; [exact Names|exact (proj1 (proj1 (proj2 Ops)))].
 Qed.
 
 (* No image, logical context, gap classification or answer label is

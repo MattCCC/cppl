@@ -24,7 +24,7 @@ Qed.
 (* Freshness was established at the reserved clock, even if the
    incoming clock was reset. A later live stack gives its object order
    back to the earlier store, whose top address is already bounded. *)
-Local Lemma earlier_stack : forall s t prior, below (next s) (memory s) ->
+Lemma earlier_stack : forall s t prior, below (next s) (memory s) ->
   store_objects t = store_objects s -> live t -> reached (bring_in s prior).
 Proof.
   intros s t prior Low Frame Live.
@@ -133,35 +133,39 @@ Definition later_reads c :=
           memory z = memory u /\ next u <= next z /\ (ok = true ->
             published (definitions c) token seen (acceptance_object p r valid) p /\ reads_publication E z a p).
 
-Definition first_check prior i s :=
-  forall x es u c, i = Define x ->
-    NativeUnrTarget.path (integrated prior) s es u ->
-    observe_exit (integrated prior) u = Some (Returned (before c) success) ->
-    fetch (memory (before c)) (context_place x) = Some (context_held c) ->
-    forall later im a gs b, let H := integrated later in
-      start H source_octets entry_point a -> observe_arguments H a = Some (Check c im) ->
-      NativeUnrTarget.path H a gs b ->
-      publication_history (imported x prior) None (before c) /\
-      later_reads c /\
-      forall t r v, observe_exit H b = Some (Returned t r) -> verdict_of r = Publishes v ->
-        authentic c r v t.
+(* At a successful in-place commit the receipt is at the original
+   place and generation under its renewed field name. The next check
+   can read a copy, including one supplied by value. *)
+Definition checked_at x g c :=
+  forall later im a gs b, let H := integrated later in
+    start H source_octets entry_point a -> observe_arguments H a = Some (Check c im) ->
+    NativeUnrTarget.path H a gs b ->
+    publication_history x g (before c) /\ later_reads c /\
+    (forall t w, observe_exit H b = Some (Returned t (accepted_result w)) ->
+      checked_since (before c) [(c,gs,Returned t (accepted_result w))] (born w t)) /\
+    forall t r v, observe_exit H b = Some (Returned t r) -> verdict_of r = Publishes v ->
+      authentic c r v t.
 
-Theorem origin : forall prior i s,
-  start (integrated prior) source_octets (symbol i) s ->
-  observe_arguments (integrated prior) s = Some i -> first_check prior i s.
+Definition check_after x g t :=
+  forall c name, before c = t ->
+    fetch (memory t) (reached_by x g) = Some (under name (context_held c)) ->
+    checked_at x g c.
+
+Theorem following : forall x g t,
+  (live t -> publication_history x g t) -> check_after x g t.
 Proof.
-  intros prior i s Begin Args x es u c -> Path End Get later im a gs b H CheckStart A CheckPath.
+  intros x g t Installed c name <- Get later im a gs b H CheckStart A CheckPath.
   destruct (original later _ _ CheckStart) as (j & Read & _ & Input & _).
   change (observe_arguments H a = Some j) in Read. rewrite A in Read. injection Read as <-.
   pose proof (proj1 (proj1 (caller_exact c im) (proj1 Input))) as Stack.
-  pose proof (after_definition prior x s es u (before c) Begin Args Path End Stack) as History.
+  pose proof (Installed Stack) as History.
   split; [exact History|].
   destruct History as (d & h & token & _ & At & [[_ Bound] _] & All).
   destruct (All [] _ (Start _)) as [Before Linked].
-  change (fetch (memory (before c)) (context_place x) =
+  change (fetch (memory (before c)) (reached_by x g) =
     Some (under h (enc_context (context_definitions x ++ [d]) (Some token)))) in At.
   rewrite Get in At. apply some_same in At.
-  pose proof (same_context F_definitions h (definitions c) (context_definitions x ++ [d])
+  pose proof (same_context name h (definitions c) (context_definitions x ++ [d])
     (revision c) (Some token) At) as Same.
   destruct (context_unique _ _ _ _ Same) as [Defs Rev].
   split.
@@ -170,6 +174,11 @@ Proof.
     change (linked (context_definitions x ++ [d]) token seen (memory z)) in Link.
     rewrite <- Defs in Link.
     intros. eapply matching_history_reads; eassumption. }
+  split.
+  { intros t w End.
+    destruct (record later (Check c im) _ CheckStart A c im eq_refl _ _ _ CheckPath End) as (u & Eq & Log).
+    cbn [ends_on] in Eq. subst u.
+    apply (proj2 (Log _ _ (Start _)) w eq_refl). intros. now exists (reached_by x g),name. }
   intros t r v Return Verdict.
   destruct (check_storage later c im _ _ _ _ CheckStart A CheckPath Return)
     as ([_ [[_ [Mem [Le _]]] (_ & _ & _ & _ & Publishes)]] & Ret).
@@ -185,4 +194,20 @@ Proof.
   assert (PropV : proposition_object v).
   { destruct Pub as (P & _ & _ & _ & _ & -> & _). apply encoded_proposition_object. }
   intros. eapply matching_member_reads; eassumption.
+Qed.
+
+Definition first_check prior i s :=
+  forall x es u c, i = Define x ->
+    NativeUnrTarget.path (integrated prior) s es u ->
+    observe_exit (integrated prior) u = Some (Returned (before c) success) ->
+    fetch (memory (before c)) (context_place x) = Some (context_held c) ->
+    checked_at (imported x prior) None c.
+
+Theorem origin : forall prior i s,
+  start (integrated prior) source_octets (symbol i) s ->
+  observe_arguments (integrated prior) s = Some i -> first_check prior i s.
+Proof.
+  intros prior i s Begin Args x es u c -> Path End Get.
+  exact (following _ _ _ (after_definition prior x s es u (before c) Begin Args Path End)
+    c F_definitions eq_refl Get).
 Qed.
