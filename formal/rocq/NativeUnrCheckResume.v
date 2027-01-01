@@ -315,6 +315,83 @@ Proof.
     (conj Later (conj (Nat.le_trans _ _ _ Short Bound) Good)))))))))).
 Qed.
 
+Lemma advance_until_return : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> Earlier i init (List.length es) ->
+  Request i init (List.length es) (fst R) cmd (src own h) ->
+  Prior i init (List.length es) -> NativeUnrTablePickedHost.at_table p = true ->
+  forall prefix e post previous flag s pi picks held mem j args k J,
+  let c := Invoke j args k in let first := at_host i picks held mem c J in
+  let x := (previous,(A.outside flag s first,0)) in
+  let now := (picks,Running c J (src held mem)) in
+  let M := memory (src held mem) in
+  es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
+  reached i init pi now -> B.observes i first now -> kept true i (snd now) ->
+  system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) ->
+  forall target : Prop,
+  (Origin i init (List.length es) (fst R) cmd (src own h) -> target) ->
+  (NativeUnrTableSorted.builder_at_request i init es z own h cmd ->
+    Read.pending_at i init es z own h target -> target) ->
+  (forall bound, bound <= List.length post -> upcoming i init es z bound ->
+    (j = Translate.system_variant -> returned_translation i init es z bound) -> target) ->
+  target.
+Proof.
+  intros * Ready Ow Fit PastRows Demand PriorRows Call. intros * Cut Start Rest Past Seen Safe Inputs target Known Continue Back.
+  assert (Free : converting true true i j args <> true).
+  { intro Convert. destruct (conversion_shape _ _ _ _ Convert) as [_ [[-> | ->] [arg_p ->]]];
+    destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & q & f & sp & before & rest & value & t & Eq & _)|
+      (ps & q & pl & sys & v & cert & L & Eq & _)];
+      pose proof (f_equal (fun invoke => invoke k) Eq) as CallEq;discriminate. }
+  assert (Resume : forall fs mid suffix rho out d result,
+    let final := after i rho held out k J result in
+    let source := (rho,ends k J (State M d) result) in
+    e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z -> on_client mid final ->
+    B.client_at i final source -> next (src held mem) < d ->
+    (forall v, result = Normal v -> local_rv i v) ->
+    (j = Translate.system_variant -> exists pc pl goal ds limits G Fs P,
+      system_data M (Invoke j args) pc pl goal ds limits G Fs P /\ System.emitted_result ds limits G Fs P result) ->
+    target).
+  { intros * Split Body Tail At View Later Local TypedReturn.
+    destruct (after_reply_with_suffix i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand
+      prefix e post previous flag s pi picks held mem j args k J Cut Start Past Seen Safe
+      fs mid suffix rho out d result Split Body Tail At View Later
+      ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction])) as [Short More].
+    refine (Back _ Short More _).
+    intro Eq. specialize (TypedReturn Eq). subst j.
+    exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
+    split; [now rewrite Cut,Split|].
+    exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj At (conj View
+      (conj Later (conj (Nat.le_refl _) TypedReturn))))))))). }
+  destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & Input) | Checker].
+  - pose proof Input as (q & f & sp & before & rest & value & t &
+      Form & Context & Limits & Locals & Typed & Window & Goal & Valid & Size & Facts).
+    pose proof (f_equal (fun invoke => invoke k) Form) as Eq. unfold Translate.system_call in Eq. injection Eq as -> ->.
+    destruct (Read.system_read_until i init es z Ready Ow Fit PastRows
+      prefix (e::post) previous flag s (turn (actual i)) picks held mem k J pc pl goal ds limits G Fs P
+      q f sp before rest value t R b site u tau cmd K own h Cut Start Rest eq_refl Call
+      Context Limits Locals Typed Window Goal Valid Size Facts)
+      as [Done|[BuilderAt Result]].
+    2: destruct (Result PriorRows) as [Done|[Found|Active]].
+    3: exact (Known Found).
+    3: refine (Continue BuilderAt (Read.pending_widen _ _ _ _ _ _ _ _ _ Active)).
+    3: intros Done.
+    all: destruct Done as (fs & mid & suffix & rho & out & d & result &
+      Split & Body & Tail & At & View & Later & Good);
+      exact (Resume fs mid suffix rho out d result Split Body Tail At View Later (emitted_value _ _ _ _ _ _ _ Good)
+        (fun _ => ex_intro _ pc (ex_intro _ pl (ex_intro _ goal (ex_intro _ ds (ex_intro _ limits (ex_intro _ G
+          (ex_intro _ Fs (ex_intro _ P (conj Input Good)))))))))).
+  - destruct Checker as (ps & q & pl & sys & v & cert & L & Form & ReadSystem & Shape & Cert & Limit & Size & Valid & Good).
+    pose proof (f_equal (fun invoke => invoke k) Form) as Eq. unfold CheckRoot.refutes_call in Eq. injection Eq as -> ->.
+    destruct (CheckRoot.refutes_until_return_with_result true i init es z Ready Ow Fit PastRows PriorRows
+      prefix (e::post) x picks held mem ps q pl k J sys v cert L R b site u tau cmd K own h
+      Cut Start (ex_intro _ s eq_refl) Rest eq_refl Call ReadSystem Shape Cert Limit Size Valid Good)
+      as [(fs & mid & suffix & out & d & result & Split & Body & Tail & At & View & Later & Answer & _)|KnownRow].
+    + exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (checked_value _ _ _ _ Answer)
+        ltac:(intro Impossible; change (318%positive = 9699%positive) in Impossible; discriminate Impossible)).
+    + exact (Known KnownRow).
+Qed.
+
 Lemma advanced_with_translation : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
   let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
@@ -334,58 +411,11 @@ Lemma advanced_with_translation : forall i init es R b site u tau cmd K own h,
     (j = Translate.system_variant -> returned_translation i init es z bound).
 Proof.
   intros * Ready Ow Fit PastRows Demand PriorRows Call. intros * Cut Start Rest Past Seen Safe Inputs.
-  assert (Free : converting true true i j args <> true).
-  { intro Convert. destruct (conversion_shape _ _ _ _ Convert) as [_ [[-> | ->] [arg_p ->]]];
-    destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & q & f & sp & before & rest & value & t & Eq & _)|
-      (ps & q & pl & sys & v & cert & L & Eq & _)];
-      pose proof (f_equal (fun invoke => invoke k) Eq) as CallEq;discriminate. }
-  assert (Resume : forall fs mid suffix rho out d result,
-    let final := after i rho held out k J result in
-    let source := (rho,ends k J (State M d) result) in
-    e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z -> on_client mid final ->
-    B.client_at i final source -> next (src held mem) < d ->
-    (forall v, result = Normal v -> local_rv i v) ->
-    (j = Translate.system_variant -> exists pc pl goal ds limits G Fs P,
-      system_data M (Invoke j args) pc pl goal ds limits G Fs P /\ System.emitted_result ds limits G Fs P result) ->
-    exists bound, bound <= List.length post /\ upcoming i init es z bound /\
-    (j = Translate.system_variant -> returned_translation i init es z bound)).
-  { intros * Split Body Tail At View Later Local TypedReturn.
-    destruct (after_reply_with_suffix i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand
-      prefix e post previous flag s pi picks held mem j args k J Cut Start Past Seen Safe
-      fs mid suffix rho out d result Split Body Tail At View Later
-      ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction])) as [Short More].
-    exists (List.length suffix). split; [exact Short|]. split;[exact More|].
-    intro Eq. specialize (TypedReturn Eq). subst j.
-    exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
-    split; [now rewrite Cut,Split|].
-    exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj At (conj View
-      (conj Later (conj (Nat.le_refl _) TypedReturn))))))))). }
-  destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & Input) | Checker].
-  - pose proof Input as (q & f & sp & before & rest & value & t &
-      Form & Context & Limits & Locals & Typed & Window & Goal & Valid & Size & Facts).
-    pose proof (f_equal (fun invoke => invoke k) Form) as Eq. unfold Translate.system_call in Eq. injection Eq as -> ->.
-    destruct (Read.system_read_with_emission i init es z Ready Ow Fit PastRows
-      prefix (e::post) previous flag s (turn (actual i)) picks held mem k J pc pl goal ds limits G Fs P
-      q f sp before rest value t R b site u tau cmd K own h Cut Start Rest eq_refl Call
-      Context Limits Locals Typed Window Goal Valid Size Facts)
-      as [Done|[BuilderAt Result]].
-    2: destruct (Result PriorRows) as [Done|[Found|Active]].
-    3: now left.
-    3: right;left;exact (conj BuilderAt Active).
-    all: right;right;destruct Done as (fs & mid & suffix & rho & out & d & result &
-      Split & Body & Tail & At & View & Later & Good);
-      exact (Resume fs mid suffix rho out d result Split Body Tail At View Later (emitted_value _ _ _ _ _ _ _ Good)
-        (fun _ => ex_intro _ pc (ex_intro _ pl (ex_intro _ goal (ex_intro _ ds (ex_intro _ limits (ex_intro _ G
-          (ex_intro _ Fs (ex_intro _ P (conj Input Good)))))))))).
-  - destruct Checker as (ps & q & pl & sys & v & cert & L & Form & ReadSystem & Shape & Cert & Limit & Size & Valid & Good).
-    pose proof (f_equal (fun invoke => invoke k) Form) as Eq. unfold CheckRoot.refutes_call in Eq. injection Eq as -> ->.
-    destruct (CheckRoot.refutes_until_return_with_result true i init es z Ready Ow Fit PastRows PriorRows
-      prefix (e::post) x picks held mem ps q pl k J sys v cert L R b site u tau cmd K own h
-      Cut Start (ex_intro _ s eq_refl) Rest eq_refl Call ReadSystem Shape Cert Limit Size Valid Good)
-      as [(fs & mid & suffix & out & d & result & Split & Body & Tail & At & View & Later & Answer & _)|Known].
-    + right;right. exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (checked_value _ _ _ _ Answer)
-        ltac:(intro Impossible; change (318%positive = 9699%positive) in Impossible; discriminate Impossible)).
-    + now left.
+  refine (advance_until_return i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows Call
+    prefix e post previous flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs _ _ _ _).
+  - intros Found. now left.
+  - intros At Pending. right;left. exact (conj At (Read.pending_forget _ _ _ _ _ _ _ Pending)).
+  - intros bound Short Next Comes. right;right. exists bound. now split.
 Qed.
 
 Lemma advance_from_inputs : forall i init es R b site u tau cmd K own h,
@@ -438,6 +468,95 @@ Qed.
 (* A completed call can contribute to the current request only by
    handing a result back to its public continuation. Shorten the
    actual suffix, preserving all the picks and the very same store. *)
+Lemma request_returning : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  forall target : Prop,
+  ready i -> owed i -> fit (environment i) -> checking i ->
+  runs (Route.initial i init) es z -> Earlier i init (List.length es) ->
+  Request i init (List.length es) (fst R) cmd (src own h) ->
+  Prior i init (List.length es) ->
+  (forall prefix e post previous flag s pi picks held mem j args k J,
+    let c := Invoke j args k in let first := at_host i picks held mem c J in
+    let x := (previous,(A.outside flag s first,0)) in
+    let now := (picks,Running c J (src held mem)) in
+    let M := memory (src held mem) in
+    es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
+    reached i init pi now -> B.observes i first now -> kept true i (snd now) -> boundary j ->
+    bound_call M j args ->
+    ((j = Translate.system_variant /\ flag = false /\
+      walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) prefix first) \/
+     (NativeUnrTablePickedHost.at_table p = true /\ returned_translation i init es z (S (List.length post)))) ->
+    (NativeUnrTablePickedHost.at_table p = true ->
+     system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) ->
+     target) -> target) ->
+  (Origin i init (List.length es) (fst R) cmd (src own h) -> target) ->
+  (NativeUnrTablePickedHost.at_table p = true ->
+    NativeUnrTableSorted.builder_at_request i init es z own h cmd ->
+    Read.pending_at i init es z own h target -> target) ->
+  target.
+Proof.
+  intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other Known Continue.
+  assert (Go : forall left, NativeUnrTablePickedHost.at_table p = true ->
+    returned_translation i init es z left -> upcoming i init es z left -> target).
+  { intros left. induction left as [left IH] using lt_wf_ind.
+    intros Table EarlierCall (prefix & e & post & prev & flag & s & pi & picks & held & mem & j & args & k & J &
+      Cut & Start & Rest & Past & Seen & Safe & Hit & Short).
+    refine (Other _ _ _ _ _ _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
+      (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
+      (or_intror (conj Table (translation_before _ _ _ _ _ _ Short EarlierCall))) _).
+    intros At Inputs.
+    refine (advance_until_return i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows At
+      prefix e post prev flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs
+      target Known (Continue At) _).
+    intros bound Tight More Return.
+    assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
+    exact (IH _ Lt At (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall) More). }
+  destruct (first_translation i init Ready Ow Fit Check es R b site u tau cmd K own h Run Demand)
+    as (prev & s & prefix & e & post & pi & picks & j & args & k & J & held & mem &
+      Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id).
+  refine (Other _ _ _ _ false _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
+    (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
+    (or_introl (conj Id (conj eq_refl Walk))) _).
+  intros At Inputs.
+  refine (advance_until_return i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows At
+    prefix e post prev false s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs
+    target Known (Continue At) _).
+  intros bound _ Next Returned. exact (Go _ At (Returned Id) Next).
+Qed.
+
+Theorem request_with_returns : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  let target := Origin i init (List.length es) (fst R) cmd (src own h) in
+  ready i -> owed i -> fit (environment i) -> checking i ->
+  runs (Route.initial i init) es z -> Earlier i init (List.length es) ->
+  Request i init (List.length es) (fst R) cmd (src own h) ->
+  Prior i init (List.length es) ->
+  (forall prefix e post previous flag s pi picks held mem j args k J,
+    let c := Invoke j args k in let first := at_host i picks held mem c J in
+    let x := (previous,(A.outside flag s first,0)) in
+    let now := (picks,Running c J (src held mem)) in
+    let M := memory (src held mem) in
+    es = prefix ++ e :: post -> runs (Route.initial i init) prefix x -> runs x (e :: post) z ->
+    reached i init pi now -> B.observes i first now -> kept true i (snd now) -> boundary j ->
+    bound_call M j args ->
+    ((j = Translate.system_variant /\ flag = false /\
+      walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) prefix first) \/
+     (NativeUnrTablePickedHost.at_table p = true /\ returned_translation i init es z (S (List.length post)))) ->
+    (NativeUnrTablePickedHost.at_table p = true ->
+     system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args) ->
+     target) -> target) ->
+  (NativeUnrTablePickedHost.at_table p = true ->
+    NativeUnrTableSorted.builder_at_request i init es z own h cmd ->
+    Read.pending_at i init es z own h target -> target) ->
+  target.
+Proof.
+  intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other Continue.
+  exact (request_returning i init es R b site u tau cmd K own h target Ready Ow Fit Check Run PastRows Demand
+    PriorRows Other (fun found => found) Continue).
+Qed.
+
 Theorem request_from_activations : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
   let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
@@ -463,32 +582,10 @@ Theorem request_from_activations : forall i init es R b site u tau cmd K own h,
   target.
 Proof.
   intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other.
-  assert (Go : forall left, NativeUnrTablePickedHost.at_table p = true ->
-    returned_translation i init es z left -> upcoming i init es z left -> target).
-  { intros left. induction left as [left IH] using lt_wf_ind.
-    intros Table EarlierCall (prefix & e & post & prev & flag & s & pi & picks & held & mem & j & args & k & J &
-      Cut & Start & Rest & Past & Seen & Safe & Hit & Short).
-    refine (Other _ _ _ _ _ _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
-      (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
-      (or_intror (conj Table (translation_before _ _ _ _ _ _ Short EarlierCall))) _).
-    intros At Inputs.
-    destruct (advance_from_inputs i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows At
-      prefix e post prev flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs)
-      as [Found|[Active|More]].
-    - now left.
-    - now right.
-    - exact (IH _ Short Table (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Short) EarlierCall) More). }
-  destruct (first_translation i init Ready Ow Fit Check es R b site u tau cmd K own h Run Demand)
-    as (prev & s & prefix & e & post & pi & picks & j & args & k & J & held & mem &
-      Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id).
-  refine (Other _ _ _ _ false _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
-    (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
-    (or_introl (conj Id (conj eq_refl Walk))) _).
-  intros At Inputs.
-  destruct (advanced_with_translation i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows At
-    prefix e post prev false s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs)
-    as [Found|[Active|(bound & _ & Next & Returned)]]; [now left|now right|].
-  exact (Go _ At (Returned Id) Next).
+  refine (request_returning i init es R b site u tau cmd K own h target Ready Ow Fit Check Run PastRows Demand
+    PriorRows Other _ _).
+  - intros Found. now left.
+  - intros _ At Pending. right. exact (conj At (Read.pending_forget _ _ _ _ _ _ _ Pending)).
 Qed.
 
 Theorem request_from_inputs : forall i init es R b site u tau cmd K own h,

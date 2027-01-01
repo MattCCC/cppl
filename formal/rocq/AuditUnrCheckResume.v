@@ -15,4 +15,7 @@ Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.upcoming_before
   NativeUnrCheckResume.translation_before
   NativeUnrCheckResume.advanced_with_translation
-  NativeUnrCheckResume.request_from_activations.
+  NativeUnrCheckResume.request_from_activations
+  NativeUnrCheckResume.advance_until_return
+  NativeUnrCheckResume.request_returning
+  NativeUnrCheckResume.request_with_returns.
