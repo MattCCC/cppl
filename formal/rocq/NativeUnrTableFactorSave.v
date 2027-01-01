@@ -183,7 +183,52 @@ Definition cache_result i init es z a pre entry tau own h F d term ty n f key L 
     result_at later i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
       (Automatic d :: F) (State N clock) (NativeUnrTableCombination.sum_reply result).
 
-Lemma cache_in_run : forall i init es z a,
+From CppL Require NativeCxxOrderBridge NativeUnrTablePathSingleton.
+
+(* Both the timing ticks of the member and the move of its result are
+   uncharged. Stop at a client only after these complete local steps. *)
+Definition after_payment (p : B.point) :=
+  match snd (snd p) with
+  | NativeUnrBufferHost.PRunning (Acquire _ _) _ _ _ | NativeUnrBufferHost.PStopped _ => False
+  | _ => True
+  end.
+
+Definition quiet_to z :=
+  forall p events q x es, host_walk p events q -> requests events = [] -> after_payment q ->
+    runs x es z -> at_client x p ->
+    exists mid rest, es = events ++ rest /\ runs x events mid /\ runs mid rest z /\ at_client mid q.
+
+Lemma quiet_until_call : forall z dest, calling (snd (z : NativeUnrTableRouting.point)) = Some dest -> quiet_to z.
+Proof.
+  intros z dest End p events q x es Walk _ _ Run Here.
+  exact (to_next_call _ _ _ Walk _ _ _ _ Run Here End).
+Qed.
+
+Lemma advance_quiet_response : forall pre i init es z tau own k K M d prior ret J u result,
+  quiet_to z ->
+  result_at pre i init es z tau own k K (State M d) prior ->
+  passage (actual i) [] (ends k K (State M d) prior) (ends ret J u result) ->
+  (forall saved, after_payment (response_point (actual i) tau own saved ret J result 0)) ->
+  exists prefix, only_reads i init pre prefix /\ result_at prefix i init es z tau own ret J u result.
+Proof.
+  intros * Quiet (x & post & out & h & Cut & Beg & Tail & Here & At) Text Last.
+  set (first := response_point (actual i) tau own h k K prior 0).
+  destruct (Text (turn (actual i))) as (path & Trace & Free).
+  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Trace
+    by (generalize (actual i);intros [];reflexivity).
+  destruct (NativeUnrTablePathSingleton.trace_client i tau own h _ path _ Trace
+    ltac:(destruct result;exact I) ltac:(destruct prior;exact At)) as (saved & Walk & _ & Seen).
+  set (final := response_point (actual i) tau own saved ret J result 0).
+  assert (Steps : host_walk first path final) by (destruct prior,result;exact Walk).
+  assert (Begin : at_client x first) by (exists out;now rewrite Here).
+  destruct (Quiet _ _ _ _ _ Steps Free (Last saved) Tail Begin) as (y & rest & Part & Head & Rem & _).
+  exists (pre ++ path). split;[exact (through_client _ _ _ _ _ _ _ _ Beg Begin Steps)|].
+  exists y,rest,out,saved. split;[now rewrite Cut,Part,app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ Beg Head)|]. split;[exact Rem|].
+  split;[exact (unarmed_gap _ _ _ Steps _ _ _ Here Head)|destruct result;exact Seen].
+Qed.
+
+Lemma cache_before_client : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall dest pre entry e rest tau own h F d term ty n f key L tag ys x c ds limits G budget st w sign v,
@@ -191,7 +236,10 @@ Lemma cache_in_run : forall i init es z a,
   let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
   let M := save_heap (S d) tag ys x L in let p := values_field a in
   let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
-  calling (snd z) = Some dest -> es = pre ++ e :: rest ->
+  at_client z dest -> quiet_to z ->
+  (forall rho held cb frames state err, NativeCxxLogic.only_allocation err ->
+     ~ past_result i init es z rho held cb frames state (Thrown err)) ->
+  es = pre ++ e :: rest ->
   runs (initial i init) pre entry -> runs entry (e::rest) z ->
   calling (snd entry) = Some first -> client_at i first (tau,Running cmd K (State M c)) ->
   NativeKernelLinear.builder_at M a ds limits G budget st ->
@@ -199,8 +247,8 @@ Lemma cache_in_run : forall i init es z a,
   fetch M (at_cell key) = Some (enc_typed w sign v) ->
   cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * p cmd first End Cut Beg Rem Call At Builder (extra & Room & Cost) Valid Key.
-  destruct (member_until _ _ _ _ _ _ Rem Call End) as
+  intros * Ready Ow Fit Earlier Prior. intros * p cmd first End Quiet NoThrow Cut Beg Rem Call At Builder (extra & Room & Cost) Valid Key.
+  destruct (member_until_client _ _ _ _ _ _ Rem Call End) as
     (start & fs & y & post & site & back & num & Found & Parts & Head & Tail & Text & Back & Save & _).
   assert (Free : NativeUnrTableLoan.delivered false (AtClient site back) = false)
     by (unfold NativeUnrTableLoan.delivered;destruct (snd (snd back));reflexivity).
@@ -257,7 +305,17 @@ Proof.
     as (N & -> & Store).
   rewrite <- Ex in Store.
   set (ticks := List.repeat Tick (clock - next (client full))) in *.
-  destruct (to_next_call _ _ _ Ticks y post z dest Tail ltac:(rewrite Back;eexists;reflexivity) End)
+  assert (FreeTicks : forall num0, requests (List.repeat Tick num0) = []).
+  { induction num0 as [|amount0 IH];[reflexivity|exact IH]. }
+  assert (Paid : after_payment (response_point (actual i) rho own (at_clock saved clock) k K r 0)).
+  { destruct r as [answer|err];[|exact I].
+    destruct (saved_move_call a ty term (at_cell (S n)) (at_cell f) key (at_cell d)
+      (S d) (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
+      ret ys x answer) as (cb & Step & _).
+    change (k answer = Invoke 129 [RMove (at_cell (S d))] cb) in Step.
+    change (after_payment (at_host i rho own (at_clock saved clock) (k answer) K)).
+    rewrite Step. exact I. }
+  destruct (Quiet _ _ _ y post Ticks (FreeTicks _) Paid Tail ltac:(eexists;rewrite Back;reflexivity))
     as (last & rest1 & Split & Go & Rest & _).
   destruct (counted_frame _ _ _ Ticks _ _ _ _ Back Go) as (count & Last & Frame).
   pose proof (routed_join _ _ _ _ _ Beg Head) as Before.
@@ -268,8 +326,8 @@ Proof.
     (literal_immediate a term ty n f key d)) as Zero. subst count.
   assert (Accepted : exists answer, r = Normal answer).
   { destruct r as [answer|err];[now exists answer|].
-    exfalso. refine (no_thrown_result _ _ _ _ Ready Ow Fit Earlier rho own k K
-      (State (save_heap (S d) tag ys x N) clock) err dest End Position _).
+    exfalso. refine (NoThrow rho own k K
+      (State (save_heap (S d) tag ys x N) clock) err Position _).
     eexists ((pre ++ fs) ++ ticks),last,rest1,_,(at_clock saved clock).
     exact (conj Whole (conj Reached (conj Rest (conj Last Next)))). }
   destruct Accepted as [answer ->].
@@ -310,7 +368,7 @@ Proof.
       unfold save_heap. rewrite NativeCxxLogic.fetch_there;[exact Read|].
       change (a <> S d). intro Bad.
       destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
-      rewrite Bad in Obj. rewrite Obj in Init. discriminate. }
+      rewrite Bad in Obj. rewrite Obj in Init. discriminate Init. }
   assert (Write : through_calls i init pre (pre ++ fs) (cache_put a)).
   { refine (through_member i init pre (state,pt) first _ fs _ _ tau own h K 137
       [RLoc p;RLoc (at_cell key);RLoc (at_cell (S d))] k _ Beg Call eq_refl _ Located1 Text).
@@ -324,13 +382,40 @@ Proof.
       (State (save_heap (S d) tag ys x N) clock) (Normal answer)).
   { eexists last,rest1,_,(at_clock saved clock).
     exact (conj Whole (conj Reached (conj Rest (conj Last Next)))). }
-  destruct (advance_result_at _ i init es z rho own k K (save_heap (S d) tag ys x N) clock (Normal answer)
+  destruct (advance_quiet_response _ i init es z rho own k K (save_heap (S d) tag ys x N) clock (Normal answer)
      (NativeUnrTableCombination.sum_resumed ret result) (Automatic d :: F) (State N clock)
-     (NativeUnrTableCombination.sum_reply result) [] dest End AtResult) as (later & Flow & Seen).
+     (NativeUnrTableCombination.sum_reply result) Quiet AtResult) as (later & Flow & Seen).
   - exact (save_end (actual i) N clock a ty term (at_cell (S n)) (at_cell f) key (at_cell d)
       (S d) (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
       ret (Automatic d :: F) tag ys x (Normal answer)).
+  - intros. exact I.
   - exists later. exact (conj (after_reads _ _ _ _ _ _ Skip Flow) Seen).
+Qed.
+
+Lemma cache_in_run : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall dest pre entry e rest tau own h F d term ty n f key L tag ys x c ds limits G budget st w sign v,
+  let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
+  let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
+  let M := save_heap (S d) tag ys x L in let p := values_field a in
+  let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
+  calling (snd z) = Some dest -> es = pre ++ e :: rest ->
+  runs (initial i init) pre entry -> runs entry (e::rest) z ->
+  calling (snd entry) = Some first -> client_at i first (tau,Running cmd K (State M c)) ->
+  NativeKernelLinear.builder_at M a ds limits G budget st ->
+  cache_space st -> NativeKernelLinearValues.key_fits (w,sign,v) ->
+  fetch M (at_cell key) = Some (enc_typed w sign v) ->
+  cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * p cmd first End Cut Beg Rem Call At Builder Room Valid Key.
+  refine (cache_before_client _ _ _ _ _ Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d
+    term ty n f key L tag ys x c ds limits G budget st w sign v _ _ _ Cut Beg Rem Call At Builder Room Valid Key).
+  - destruct (called _ _ End) as (flag & old & op & notes & policy & Eq & _).
+    exists old. now rewrite Eq.
+  - exact (quiet_until_call _ _ End).
+  - intros rho held cb frames state err Fail.
+    exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier rho held cb frames state err dest End Fail).
 Qed.
 
 Definition physical_expression R s idx ys x :=
@@ -396,6 +481,48 @@ Definition returned_rows start a i init es z rho own n F U clock ys x :=
     snd (snd data) = None /\ through_calls i init start pre (cache_put a) /\
     recorded_cache i init es z a U pre.
 
+Lemma saved_rows_before_client : forall origin i init es z rho own n F U clock ys x,
+  forall pre data site h post a term ty f key d tag V y,
+    let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
+    let k := save_resume (expression_names env d) ret in
+    let cmd := k y in let K := expression_stack d F in
+    let M := save_heap (S d) tag ys x ((d,V)::U) in
+    let first := at_host i rho own h cmd K in let pt := (data,(A.outside false site first,0)) in
+    quiet_to z -> es = pre ++ post ->
+    runs (initial i init) pre pt -> runs pt post z ->
+    client_at i first (rho,Running cmd K (State M clock)) ->
+    stored_terms (fst data) (S d) ys -> through_calls i init origin pre (cache_put a) ->
+    recorded_cache i init es z a U pre ->
+    returned_rows origin a i init es z rho own n F U clock ys x.
+Proof.
+  intros * Quiet Cut Beg Rem At (q & gen & tree & Addr & Stored & Rows) Paid RecordAt.
+  destruct (saved_move_call a ty term (at_cell (S n)) (at_cell f) key (at_cell d)
+    (S d) (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
+    ret ys x y) as (give & Call & Next).
+  set (op := Invoke 129 [RMove (at_cell (S d))] give).
+  set (after := prepared_exit n (CReturn (successful ys x))).
+  change (cmd = op) in Call. unfold pt,first in Beg,Rem. unfold first in At. rewrite Call in Beg,Rem,At.
+  pose proof (NativeUnrTableScaleReturn.local_give_trace (actual i) U d V F give tag ys x clock
+    after [] (Running after F (State U clock)) Next ltac:(constructor)) as Trace.
+  destruct (NativeUnrTableScaleReturn.traced_client i rho own h op K M clock _ after F U clock At Trace)
+    as (final & Walk & Seen).
+  destruct (Quiet _ _ _ _ _ Walk eq_refl I Rem (ex_intro _ site eq_refl))
+    as ([out st] & tail & Split & Move & Last & _).
+  pose proof (unarmed_gap _ _ _ Walk (data,(A.outside false site (at_host i rho own h op K),0))
+    site _ eq_refl Move) as Here.
+  cbn [snd] in Here. subst st.
+  exists (pre ++ NativeUnrTableScaleReturn.give_events d []),out,site,final,tail,tree.
+  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Move)|].
+  split;[exact Last|]. split;[exact Seen|].
+  destruct (NativeUnrTableScaleReturn.local_rows_given i rho own h F U d V after give data site _ _
+    q gen tree tag ys x clock [] Next (Forall_nil _) At Walk Move Addr Stored) as [Off Clear].
+  split;[exact Off|]. split;[exact Rows|]. split;[exact (Clear eq_refl)|].
+  assert (Reads : only_reads i init pre (pre ++ NativeUnrTableScaleReturn.give_events d [])).
+  { refine (through_client _ _ _ _ _ _ _ _ Beg _ Walk). eexists. reflexivity. }
+  exact (conj (after_reads _ _ _ _ _ _ Paid Reads)
+    (cache_through_terms _ _ _ _ _ _ _ _ RecordAt (reads_terms_only _ _ _ _ Reads))).
+Qed.
+
 Lemma saved_rows : forall origin i init es z rho own n F U clock ys x,
   forall dest pre data site h post a term ty f key d tag V y,
     let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
@@ -410,29 +537,8 @@ Lemma saved_rows : forall origin i init es z rho own n F U clock ys x,
     recorded_cache i init es z a U pre ->
     returned_rows origin a i init es z rho own n F U clock ys x.
 Proof.
-  intros * End Cut Beg Rem At (q & gen & tree & Addr & Stored & Rows) Paid RecordAt.
-  destruct (saved_move_call a ty term (at_cell (S n)) (at_cell f) key (at_cell d)
-    (S d) (RClass 9%positive) (normalized_type (frame_env a term ty n)) (polynomial_type env)
-    ret ys x y) as (give & Call & Next).
-  set (op := Invoke 129 [RMove (at_cell (S d))] give).
-  set (after := prepared_exit n (CReturn (successful ys x))).
-  change (cmd = op) in Call. unfold pt,first in Beg,Rem. unfold first in At. rewrite Call in Beg,Rem,At.
-  pose proof (NativeUnrTableScaleReturn.local_give_trace (actual i) U d V F give tag ys x clock
-    after [] (Running after F (State U clock)) Next ltac:(constructor)) as Trace.
-  destruct (NativeUnrTableScaleReturn.traced_client i rho own h op K M clock _ after F U clock At Trace)
-    as (final & Walk & Seen).
-  destruct (client_prefix _ _ _ Walk data site post z dest Rem End)
-    as (out & tail & Split & Move & Last).
-  exists (pre ++ NativeUnrTableScaleReturn.give_events d []),out,site,final,tail,tree.
-  split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Move)|].
-  split;[exact Last|]. split;[exact Seen|].
-  destruct (NativeUnrTableScaleReturn.local_rows_given i rho own h F U d V after give data site _ _
-    q gen tree tag ys x clock [] Next (Forall_nil _) At Walk Move Addr Stored) as [Off Clear].
-  split;[exact Off|]. split;[exact Rows|]. split;[exact (Clear eq_refl)|].
-  assert (Reads : only_reads i init pre (pre ++ NativeUnrTableScaleReturn.give_events d [])).
-  { refine (through_client _ _ _ _ _ _ _ _ Beg _ Walk). eexists. reflexivity. }
-  exact (conj (after_reads _ _ _ _ _ _ Paid Reads)
-    (cache_through_terms _ _ _ _ _ _ _ _ RecordAt (reads_terms_only _ _ _ _ Reads))).
+  intros * End. exact (saved_rows_before_client origin i init es z rho own n F U clock ys x
+    pre data site h post a term ty f key d tag V y (quiet_until_call _ _ End)).
 Qed.
 
 From CppL Require NativeUnrTableBuildCacheModel.
@@ -460,13 +566,13 @@ Definition read_exit_from start i init es z a own n F M ys x d key :=
 Definition read_exit i init es z a own n F M ys x d key :=
   exists start, read_exit_from start i init es z a own n F M ys x d key.
 
-Lemma release_read : forall i init es z dest a pre entry tau own h F d term ty n f key V M tag ys x c,
-  calling (snd z) = Some dest -> a < d ->
+Lemma release_before_client : forall i init es z a pre entry tau own h F d term ty n f key V M tag ys x c,
+  quiet_to z -> a < d ->
   NativeKernelLinearMembers.moved a M M ->
   cache_result i init es z a pre entry tau own h F d term ty n f key ((d,V)::M) tag ys x c ->
   read_exit_from pre i init es z a own n F M ys x d key.
 Proof.
-  intros * End Low Same
+  intros * Quiet Low Same
     (slot & generation & t & original & g & w & s & v & fs & y & tail & start & site & full &
      saved & N & clock & value & rs & tree & gen & rho & ticks & last & rest &
      Fetched & _ & _ & Original & Map & Cut & Head & _ & _ & _ & _ & Split & Gap & Rest & Last & At & Position &
@@ -484,11 +590,12 @@ Proof.
   exists rho,U,clock.
   split;[exact Move|].
   split.
-  - destruct (advance_result_at origin i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
+  - destruct (advance_quiet_response origin i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
       (Automatic d :: F) _ clock (NativeUnrTableCombination.sum_reply result)
-      (fun v => prepared_exit n (CReturn v)) F (State U clock) (Normal (successful ys x)) [] dest End Past)
+      (fun v => prepared_exit n (CReturn v)) F (State U clock) (Normal (successful ys x)) Quiet Past)
       as (later & Flow & Seen).
     + apply pass_leave. apply resting.
+    + intros. exact I.
     + exists later. exact (conj (after_reads _ _ _ _ _ _ Write Flow) Seen).
   - split.
     { intros level Fuel.
@@ -503,8 +610,8 @@ Proof.
       now rewrite NativeKernelLinearConstraints.level_there in Held by lia. }
     split.
     + destruct last as [data state]. cbn [snd] in Last. subst state.
-      refine (saved_rows pre i init es z rho own n F U clock ys x dest ((pre ++ fs) ++ ticks)
-        data site (at_clock saved clock) rest a term ty f key d tag V value End _ _ Rest At Stored Skip _).
+      refine (saved_rows_before_client pre i init es z rho own n F U clock ys x ((pre ++ fs) ++ ticks)
+        data site (at_clock saved clock) rest a term ty f key d tag V value Quiet _ _ Rest At Stored Skip _).
       * now rewrite Cut,Split,app_assoc.
       * exact (routed_join _ _ _ _ _ (routed_join _ _ _ _ _ Beg Head) Gap).
       * refine (cache_in_memory _ _ _ _ _ _ _ _ Recorded _).
@@ -524,6 +631,16 @@ Proof.
         ((d,V)::M) a g width sign term0 ys x rs tree ((d,V)::U) gen clock full value
         _ ds limits G level St e Raised Read Original Valid Expr Fit Wide Desc OK Position Update) as New.
       apply NativeKernelLinearConstraints.builder_at_pop in New;[exact New|exact Low].
+Qed.
+
+Lemma release_read : forall i init es z dest a pre entry tau own h F d term ty n f key V M tag ys x c,
+  calling (snd z) = Some dest -> a < d ->
+  NativeKernelLinearMembers.moved a M M ->
+  cache_result i init es z a pre entry tau own h F d term ty n f key ((d,V)::M) tag ys x c ->
+  read_exit_from pre i init es z a own n F M ys x d key.
+Proof.
+  intros * End. exact (release_before_client i init es z a pre entry tau own h F d term ty n f key V M tag ys x c
+    (quiet_until_call _ _ End)).
 Qed.
 
 From CppL Require Import NativeUnrTableBuildBoundary.

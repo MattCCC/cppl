@@ -1160,6 +1160,22 @@ Proof.
     do 2 eexists. split;eassumption.
 Qed.
 
+Lemma table_entry_at : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre y p, List.length pre <= n ->
+  runs (initial i init) pre y -> at_client y p -> at_table p = true ->
+  exists flag site, snd y = (A.outside flag site p,0).
+Proof.
+  intros * Ready Ow Fit Earlier pre [U node] p Len Trace Last Table.
+  destruct (client_state _ _ _ _ Trace _ Last) as (flag & site & count' & Shape).
+  cbn [snd] in Shape. subst node.
+  exists flag,site. destruct count' as [|c];[reflexivity|].
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Trace [] (reply_at (actual i))
+    (begun i init) (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (pi & source & Past & Observed & _).
+  pose proof (no_pending_call _ _ _ _ _ _ _ _ _ Observed eq_refl) as Off. congruence.
+Qed.
+
 Lemma earlier_save_empty : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre r y a t u events mid tau owner h p key k K M d w sign v x,
@@ -1182,15 +1198,9 @@ Proof.
   assert (Len : List.length bs <= n) by exact (Nat.lt_le_incl _ _ Lt).
   assert (Trace : runs (initial i init) bs (U,node)).
   { unfold bs. refine (routed_join _ _ _ _ _ Start _). econstructor;eassumption. }
-  destruct (client_state _ _ _ _ Trace _ Last) as (flag & site & count' & Shape).
+  destruct (table_entry_at _ _ _ Ready Ow Fit Earlier _ _ _ Len Trace Last eq_refl)
+    as (flag & site & Shape).
   cbn [snd] in Shape. subst node.
-  assert (Zero : count' = 0).
-  { destruct count' as [|c];[reflexivity|].
-    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Trace [] (reply_at (actual i))
-      (begun i init) (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _)
-      (P.first _ _ _ Ow Fit)) as (pi & source & Past & Observed & _).
-    pose proof (no_pending_call _ _ _ _ _ _ _ _ _ Observed eq_refl) as Off. discriminate. }
-  subst count'.
   pose proof (NativeUnrTableCombination.running_view i tau owner h cmd K _ View) as Eq.
   destruct (prior_link (storage_at_launch launched_cache) i init n Ready Ow Fit Earlier Prior
     bs U _ tau owner h K 137 [RLoc p;RLoc (at_cell key);RLoc (at_cell a)] k Lt Trace eq_refl)

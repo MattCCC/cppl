@@ -958,6 +958,20 @@ Qed.
 From CppL Require NativeUnrTableBuildPoly NativeUnrTableBuildPrefixKey NativeUnrTableRequests
   NativeUnrTableBuildBoundary NativeUnrTableSubtractText.
 
+From CppL Require NativeUnrTableFactorSave NativeUnrTableCacheMiss NativeUnrTablePathValue
+  NativeUnrTablePathGuard NativeKernelLinearMembers.
+
+Definition saved_literal i init es z pre start owner a term ty n f key K M d w sign poly :=
+  let decl := BeginCell (enc_expression [] 0) in
+  let V := Cell 0 (NativeUnrTablePathValue.read_object w sign poly) in
+  let x := Semantics.twrap w sign (snd poly) in
+  exists steps rho out clock node e rest,
+    let prefix := pre ++ decl :: steps in
+    es = prefix ++ e :: rest /\ runs start steps node /\ runs node (e::rest) z /\
+    NativeUnrTableFactorSave.cache_result i init es z a prefix node rho owner out K d term ty n f key
+      ((d,V)::M) 0 [] x clock /\
+    NativeUnrTableFactorSave.read_exit_from prefix i init es z a owner n K M [] x d key.
+
 Definition started_value i init es z owner a term ty n f key K M d w sign v :=
   let poly := Normalize.read w sign v in
   let env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key in
@@ -976,7 +990,8 @@ Definition started_value i init es z owner a term ty n f key K M d w sign v :=
     NativeUnrCheckDelivery.no_unwind_at i (t,u) tail z /\
     NativeUnrCheckDelivery.entered_operand i (t,u) tail z rho owner live a term ty n f key K M d w sign poly /\
     NativeUnrCheckSlots.initial_terms i init pre r p (S d) t /\
-    (fst poly = [] -> NativeUnrTableOwnership.detached (fst r) = NativeKernelOrderedTable.Leaf).
+    (fst poly = [] -> NativeUnrTableOwnership.detached (fst r) = NativeKernelOrderedTable.Leaf /\
+      saved_literal i init es z pre (t,u) owner a term ty n f key K M d w sign poly).
 
 Definition received_value i init es z first x post owner :=
   exists count a term ty n f key K M d w sign v ds limits G ret J N cl,
@@ -1006,7 +1021,7 @@ Lemma receive_at_load : forall i init es z,
   NativeUnrCheckDelivery.charge_exits i init es z ->
   NativeUnrCheckDelivery.read_activity i init es z -> settled_activity i init es z.
 Proof.
-  intros * Ready Ow Fit Earlier Prior (_ & tau0 & own0 & h0 & q0 & f0 & K0 & raw0 & l0 & x0 & fees & next &
+  intros * Ready Ow Fit Earlier Prior (NoUnwind & tau0 & own0 & h0 & q0 & f0 & K0 & raw0 & l0 & x0 & fees & next &
     Final & Get & Hit & Ask & _)
     (start & x & post & sigma & owner & mem & j & args & k & J0 & Cut & Before & After & On & Class &
       Paid & Probe & Result).
@@ -1056,24 +1071,61 @@ Proof.
     destruct Advance as (steps & picks' & out' & clock & node & suffix' & Bound & Cut' & Start' &
       Tail & On' & _ & At' & _).
     unfold NativeUnrTableExpressionFrame.next_operand in On',At'. rewrite EmptyPoly in On',At'.
-    assert (Lt : List.length ((base ++ gap) ++ BeginCell (enc_expression [] 0) :: steps) <
-      List.length es).
-    { destruct suffix' as [|event more].
-      - assert (Eq : node = z) by (inversion Tail;reflexivity).
-        rewrite Eq in On'. destruct Final as [site H], On' as [s0 H0].
-        rewrite H in H0. unfold current in H0. discriminate H0.
-      - rewrite Full,Cut',!length_app. cbn [List.length]. rewrite length_app. cbn [List.length]. lia. }
-    refine (NativeUnrCheckSlots.earlier_save_empty _ _ _ Ready Ow Fit Earlier Prior
-      (base ++ gap) r p (S d) t u steps node picks' owner out' _ key _ _ _ clock w sign v
-      (Semantics.twrap w sign (snd (Normalize.read w sign v))) Lt Through Step Start' _
-      Installed On' At' _ _).
-    + destruct FirstAt as [site Here']. cbn [fst snd] in Here'.
-      destruct (A.active (fst p)) as [flag place'] eqn:Place. cbn [snd] in Here'. subst place'.
-      do 9 eexists. exact (conj Place (conj (eq_sym Clock) (conj eq_refl Install))).
-    + unfold NativeUnrTableExpressionFrame.operand_cells,NativeUnrTableBuildPoly.expression_cells.
-      rewrite !NativeCxxLogic.fetch_there;[exact Key| |];cbn [root at_cell];lia.
-    + unfold NativeUnrTableExpressionFrame.operand_cells,NativeUnrTableBuildPoly.expression_cells.
-      rewrite EmptyPoly. cbn [lookup]. now rewrite Nat.eqb_refl.
+    destruct suffix' as [|event more].
+    { assert (Eq : node = z) by (inversion Tail;reflexivity).
+      rewrite Eq in On'. destruct Final as [site H], On' as [s0 H0].
+      rewrite H in H0. unfold current in H0. discriminate H0. }
+    set (prefix0 := (base ++ gap) ++ BeginCell (enc_expression [] 0) :: steps).
+    assert (Partition : es = prefix0 ++ event :: more).
+    { unfold prefix0. rewrite Full,Cut'. now repeat rewrite <- app_assoc. }
+    assert (Lt : List.length prefix0 < List.length es)
+      by (rewrite Partition,length_app;cbn [List.length];lia).
+    assert (Begin0 : runs (Route.initial i init) prefix0 node).
+    { unfold prefix0. refine (routed_join _ _ _ _ _ Through _). econstructor;eassumption. }
+    set (poly := Normalize.read w sign v) in *.
+    set (V := Cell 0 (NativeUnrTablePathValue.read_object w sign poly)).
+    set (amount := Semantics.twrap w sign (snd poly)).
+    set (H := NativeUnrTableExpressionFrame.operand_cells M d w sign poly) in *.
+    assert (Stored : fetch H (at_cell key) = Some (enc_typed w sign v)).
+    { unfold H,NativeUnrTableExpressionFrame.operand_cells,NativeUnrTableBuildPoly.expression_cells.
+      rewrite !NativeCxxLogic.fetch_there;[exact Key| |];cbn [root at_cell];lia. }
+    split.
+    + refine (NativeUnrCheckSlots.earlier_save_empty _ _ _ Ready Ow Fit Earlier Prior
+        (base ++ gap) r p (S d) t u steps node picks' owner out' _ key _ _ H clock w sign v
+        amount Lt Through Step Start' _ Installed On' At' Stored _).
+      * destruct FirstAt as [site Here']. cbn [fst snd] in Here'.
+        destruct (A.active (fst p)) as [flag place'] eqn:Place. cbn [snd] in Here'. subst place'.
+        do 9 eexists. exact (conj Place (conj (eq_sym Clock) (conj eq_refl Install))).
+      * unfold H,NativeUnrTableExpressionFrame.operand_cells,NativeUnrTableBuildPoly.expression_cells.
+        rewrite EmptyPoly. cbn [lookup]. now rewrite Nat.eqb_refl.
+    + exists steps,picks',out',clock,node,event,more.
+      refine (conj Partition (conj Start' (conj Tail _))).
+      destruct (NativeUnrCheckSlots.table_entry_at _ _ _ Ready Ow Fit Earlier _ _ _
+        (Nat.lt_le_incl _ _ Lt) Begin0 On' eq_refl) as (flag & site & Shape).
+      unfold H,NativeUnrTableExpressionFrame.operand_cells in At',Stored. rewrite EmptyPoly in At',Stored.
+      assert (Quiet : NativeUnrTableFactorSave.quiet_to z).
+      { intros src0 path dst y0 events0 Walk0 Free0 Last0 Run0 Here0.
+        exact (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+          Get Hit Ask Final Run0 Here0 Walk0 Free0 Last0). }
+      enough (Saved : NativeUnrTableFactorSave.cache_result i init es z a prefix0 node picks' owner out'
+          K d term ty n f key ((d,V)::M) 0 [] amount clock).
+      { split;[exact Saved|].
+        exact (NativeUnrTableFactorSave.release_before_client i init es z a prefix0 node picks' owner out'
+          K d term ty n f key V M 0 [] amount clock Quiet ltac:(lia)
+          (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Saved). }
+      refine (NativeUnrTableFactorSave.cache_before_client i init es z a Ready Ow Fit Earlier Prior
+        current prefix0 node event more picks' owner out' K d term ty n f key ((d,V)::M) 0 [] amount
+        clock ds limits G (Nat.pred fuel_bound) (NativeUnrCheckDelivery.scanned_builder count)
+        w sign v Final Quiet _ Partition Begin0 Tail _ At' _ _ Valid Stored).
+      * intros rho0 held0 cb frames state err Fail
+          (pre0 & pt0 & suffix0 & out0 & saved0 & Cut0 & Before0 & After0 & Where & Seen0).
+        refine (NoUnwind pre0 pt0 suffix0 rho0 held0 saved0 frames err state
+          Cut0 Before0 After0 _ Seen0 Fail). exists out0. now rewrite Where.
+      * rewrite Shape. reflexivity.
+      * refine (NativeUnrTablePathGuard.builder_above ((d,V)::M) a _ _ _ _ _ (S d) _ _ ltac:(lia)).
+        exact (NativeUnrTablePathGuard.builder_above M a _ _ _ _ _ d _ Builder ltac:(lia)).
+      * exact (NativeUnrTableCacheMiss.uncharged_space _
+          (NativeUnrTableCacheMiss.empty_cache_room _ _ _ _ _ _ _ Builder Empty)).
 Qed.
 
 Definition settled_load i init es z :=

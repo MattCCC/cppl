@@ -220,6 +220,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.actual_release
   NativeUnrCheckSlots.initial_terms_at
   NativeUnrCheckSlots.saved_without_rows
+  NativeUnrCheckSlots.table_entry_at
   NativeUnrCheckSlots.earlier_save_empty
   NativeUnrCheckSlots.payload_projection
   NativeUnrCheckSlots.nested_owner

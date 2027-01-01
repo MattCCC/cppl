@@ -2,10 +2,15 @@ From CppL Require NativeUnrTableFactorSave.
 Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.counted_gap
   NativeUnrTableFactorSave.values_at_write
+  NativeUnrTableFactorSave.quiet_until_call
+  NativeUnrTableFactorSave.advance_quiet_response
+  NativeUnrTableFactorSave.cache_before_client
   NativeUnrTableFactorSave.cache_in_run
   NativeUnrTableFactorSave.current_physical_save
   NativeUnrTableFactorSave.current_save
+  NativeUnrTableFactorSave.saved_rows_before_client
   NativeUnrTableFactorSave.saved_rows
+  NativeUnrTableFactorSave.release_before_client
   NativeUnrTableFactorSave.release_read
   NativeUnrTableFactorSave.prepared_to_caller
   NativeUnrTableFactorSave.read_to_caller
