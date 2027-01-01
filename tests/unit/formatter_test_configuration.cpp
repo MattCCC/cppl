@@ -8,7 +8,6 @@
 #include "formatter_test_support.hpp"
 
 #include <cstddef>
-#include <cstdio>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -110,18 +109,20 @@ CPPL_TEST(a_configuration_parts_and_rewrites_no_literal) {
 CPPL_TEST(a_configuration_parts_no_literal_in_an_arm_or_a_predicate) {
     const std::string style = "BreakStringLiterals: true\nColumnLimit: 40\n";
     const std::string literal = "\"a literal that is longer than the line it stands on\"";
-    static_cast<void>(style);
-    static_cast<void>(literal);
+    const std::string original = "\"ab\"";
     const std::vector<std::string> texts = {
-        "proof p(unsigned n) proves(n==n){\ninduction n{zero=>{exact named(n*n,\"ab\");}\nsuccessor(m)=>{exact h;}}\n}\n",
-        "law same(T x) proves(x!=\"ab\");\n", "type A=T where(self!=\"ab\");\n"};
+        "proof p(unsigned n) proves(n==n){\ninduction n{zero=>{exact named(n*n,\"ab\");}\n"
+        "successor(m)=>{exact h;}}\n}\n",
+        "law same(T x) proves(x!=\"ab\");\n",
+        "type A=T where(self!=\"ab\");\n",
+    };
     for (const std::string& text : texts) {
-        std::fputs(("<<< " + text).c_str(), stderr);
+        std::string wide = text;
+        wide.replace(text.find(original), original.size(), literal);
+        CPPL_CHECK(laid_out_by(style, wide).contains(literal));
         for (std::size_t offset = 0; offset < text.size() + 60; ++offset) {
             const std::string out = laid_out_by_a_tool(text, {.offset = offset, .length = 1, .replacement = "Z"});
-            if (out.contains('Z')) {
-                std::fputs(("  offset " + std::to_string(offset) + ": " + out).c_str(), stderr);
-            }
+            CPPL_CHECK_EQ(without_whitespace(out), without_whitespace(text));
         }
     }
 }
