@@ -1,2 +1,3 @@
 From CppL Require NativeUnrIntegratedContinuation.
-Print Assumptions NativeUnrIntegratedContinuation.continue_after.
+Print Assumptions NativeUnrIntegratedContinuation.stored_context
+  NativeUnrIntegratedContinuation.continue_after.

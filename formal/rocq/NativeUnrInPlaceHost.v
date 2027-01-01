@@ -151,22 +151,23 @@ Qed.
 
 (* Transfer the very same revision across the field name. Changing
    a generation alone introduces neither an object nor a token. *)
-Lemma visible_history : forall M p h t N ds r, reached t ->
+(* Receiving the same object back does not depend on the age order of the caller stack. *)
+Lemma exposed_context : forall M p h t N ds r,
   fetch (memory t) (local_place p) = Some (enc_context ds r) ->
   expose_field M p h (memory t) = Some N ->
-  reached (State N (next t)) /\
+  (reached t -> reached (State N (next t))) /\
   forall name ds' r', fetch N p = Some (under name (enc_context ds' r')) ->
     fetch (memory t) (local_place p) = Some (enc_context ds' r').
 Proof.
-  intros M p h t N ds r R F Put.
-  pose proof (projected_bound _ _ _ h R F) as Bound.
+  intros M p h t N ds r F Put.
   unfold expose_field in Put. rewrite F in Put. unfold write_field in Put.
   destruct (stamp M (root p)) as [k|]; [|discriminate].
   destruct (lookup (root p) (memory t)) as [[j x]|] eqn:L; [|discriminate].
   cbn [contents] in Put.
   destruct (path_set _ _ _) as [w|] eqn:Write; [|discriminate]. injection Put as <-.
   split.
-  - assert (A : assign false (memory t) (local_place p) (under h (enc_context ds r)) =
+  - intro R. pose proof (projected_bound _ _ _ h R F) as Bound.
+    assert (A : assign false (memory t) (local_place p) (under h (enc_context ds r)) =
         Some (update (root p) (Cell j w) (memory t))).
     { unfold assign. cbn [local_place root]. rewrite L. cbn [local_place current version
         NativeCxxValue.path generation contents]. now rewrite Write. }
@@ -179,6 +180,18 @@ Proof.
     destruct (current p _) in Read; [|discriminate]. cbn [contents] in Read.
     rewrite (NativeKernelDefine.path_get_set _ _ _ _ _ F ltac:(intros; discriminate) Write) in Read.
     exact (f_equal Some (same_context _ _ _ _ _ _ (some_same _ _ Read))).
+Qed.
+
+Lemma visible_history : forall M p h t N ds r, reached t ->
+  fetch (memory t) (local_place p) = Some (enc_context ds r) ->
+  expose_field M p h (memory t) = Some N ->
+  reached (State N (next t)) /\
+  forall name ds' r', fetch N p = Some (under name (enc_context ds' r')) ->
+    fetch (memory t) (local_place p) = Some (enc_context ds' r').
+Proof.
+  intros M p h t N ds r R F Put.
+  destruct (exposed_context _ _ _ _ _ _ _ F Put) as [Keep Read].
+  exact (conj (Keep R) Read).
 Qed.
 
 Lemma resumed_history : forall x g f N o t,

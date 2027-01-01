@@ -118,7 +118,8 @@ Definition return_at_exit prior i b es o t w :=
     (NativeUnrRevisionHistory.kept_frame (store_at i) t /\ continues (store_at i) t /\
       next_definition (store_at i) (arguments i) o t prior) /\
     (forall x, i = Define x -> o = Returned t NativeUnrPublicationHistory.success ->
-       stored_publications (NativeUnrImportedHistory.imported x prior) None t) /\
+       stored_publications (NativeUnrImportedHistory.imported x prior) None t /\
+       after_copies t (context_place x)) /\
     (symbol i = entry_point -> programs t) /\
     let loc := NativeUnrInputBoxes.located t (P.receiver i) in
     let d := NativeUnrTableLogic.with_client (fst loc) h in
@@ -194,10 +195,18 @@ Proof.
   { eapply (exit_history prior (answered i pi));
       [rewrite symbol_answered; exact S|reflexivity|exact Path|exact Exit|destruct result; reflexivity]. }
   split.
-  { intros x ArgExit Success. refine (after_definition prior x _ es u t _ _ Path _).
-    - rewrite <- (symbol_answered i pi) in S. rewrite ArgExit in S. exact S.
-    - change (Some (answered i pi) = Some (Define x)). now rewrite ArgExit.
-    - now rewrite Success in Exit. }
+  { intros x ArgExit Success.
+    assert (Stored : stored_publications (NativeUnrImportedHistory.imported x prior) None t).
+    { refine (after_definition prior x _ es u t _ _ Path _).
+      - rewrite <- (symbol_answered i pi) in S. rewrite ArgExit in S. exact S.
+      - change (Some (answered i pi) = Some (Define x)). now rewrite ArgExit.
+      - now rewrite Success in Exit. }
+    split; [exact Stored|]. refine (copies_ready _ _ _ _ Stored).
+    intros name other token Read. rewrite ArgExit in Get.
+    change (fetch (memory t) (context_place x) =
+      Some (under F_definitions (enc_context ds rev))) in Get.
+    change (fetch (memory t) (context_place x) = Some (under name (enc_context other token))) in Read.
+    rewrite Read in Get. rewrite (same_context _ _ _ _ _ _ (some_same _ _ Get)). exact Made. }
   split.
   { eapply resume_program; [exact Ok|destruct result; reflexivity]. }
   split.

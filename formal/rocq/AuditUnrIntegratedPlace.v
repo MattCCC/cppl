@@ -1,3 +1,4 @@
 From CppL Require NativeUnrIntegratedPlace.
-Print Assumptions NativeUnrIntegratedPlace.define_in_cell
+Print Assumptions NativeUnrIntegratedPlace.copies_ready
+  NativeUnrIntegratedPlace.define_in_cell
   NativeUnrIntegratedPlace.gap_in_cell.

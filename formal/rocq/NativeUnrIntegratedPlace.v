@@ -9,6 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrHost NativeUnrScope NativeUnrEveryPlatform NativeUnrAnswering NativeUnrKernelMembers
   NativeUnrContextPlace NativeUnrInPlace NativeUnrInPlaceHost NativeUnrGapHost
   NativeUnrPublicationHistory NativeUnrImportedHistory NativeUnrFreshHost NativeUnrIntegrated.
+From CppL Require NativeUnrIntegratedContinuation NativeUnrClosed.
 From CppL Require NativeUnrIntegratedPublication NativeKernelCallPoints NativeUnrNestedHistory NativeUnrRepeatedPublication.
 From CppL Require NativeUnrIntegratedLimits NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint
   NativeUnrLent NativeUnrCallerHistory NativeKernelTokens NativeCxxTokens NativeUnrRevisionHistory.
@@ -39,6 +40,62 @@ Proof.
   destruct out as [|u w| |]; try contradiction. destruct Same as [-> _]. exact (conj eq_refl Cause).
 Qed.
 
+(* The outer field may have a different name. The Context it exposes
+   is the one the call made, also on rejection or unwind. *)
+Definition returned_context t p :=
+  forall name ds rev, fetch (memory t) p = Some (under name (enc_context ds rev)) ->
+    real (enc_context ds rev).
+
+Local Lemma resumed_context : forall prior i s es z o M p f t,
+  let H := integrated prior in
+  start H source_octets define_point s -> observe_arguments H s = Some i ->
+  NativeUnrTarget.path H s es z -> observe_exit H z = Some o ->
+  (forall v, NativeUnrIntegratedContinuation.retained i v = fetch (memory v) (local_place p)) ->
+  ends_on (resume kernel_beyond M p f o) t -> returned_context t p.
+Proof.
+  intros prior i s es z o M p f t H Begin Arg Path Exit At Ends.
+  destruct (NativeUnrIntegratedContinuation.continue_after prior _ _ _ _ _ _ Begin Arg Path Exit)
+    as (Post & v & w & Store & Get & Made & _).
+  destruct (NativeUnrIntegratedContinuation.stored_context _ _ _ Post)
+    as (v' & ds & rev & Final & Read).
+  rewrite Store in Final. injection Final as <-.
+  rewrite Read in Get. injection Get as <-.
+  destruct (resumed_store _ _ _ _ _ Ends) as (u & h & Last & _ & Put).
+  assert (v = u) by (destruct o; try contradiction; cbn [ends_on] in Last; subst u; now injection Store).
+  subst u. rewrite At in Read.
+  intros name other r F.
+  pose proof (proj2 (exposed_context _ _ _ _ _ _ _ Read Put) _ _ _ F) as Same.
+  rewrite Read in Same. now rewrite <- (some_same _ _ Same).
+Qed.
+
+(* An observed revision suffices to start the next call after any
+   sequence of checked reads, copies, moves and releases. *)
+Definition after_copies t p :=
+  forall name ds token, fetch (memory t) p = Some (under name (enc_context ds (Some token))) ->
+  forall seen u, NativeUnrRepeatedPublication.checked_since t seen u ->
+  forall q h other, fetch (memory u) q = Some (under h (enc_context other (Some token))) ->
+    other = ds /\ below (next u) (memory u) /\ real (enc_context other (Some token)) /\
+    forall prior j sigma, context_given j = enc_context other (Some token) ->
+      owed j -> fit (environment j) ->
+      exists pi, let G := integrated prior in let b := Calling B.point j sigma pi in
+        start G source_octets (symbol j) b /\ completes G (answered j pi) b.
+
+Lemma copies_ready : forall x g t, returned_context t (reached_by x g) ->
+  NativeUnrIntegratedPublication.stored_publications x g t -> after_copies t (reached_by x g).
+Proof.
+  intros x g t Made (d & f & issued & _ & Orig & _ & Logs) name ds token At seen u Trace q h other Get.
+  pose proof (Made _ _ _ At) as Context.
+  rewrite At in Orig.
+  destruct (NativeUnrClosed.context_unique _ _ _ _
+    (same_context _ _ _ _ _ _ (some_same _ _ Orig))) as [Eq Tokens].
+  injection Tokens as <-. subst ds.
+  pose proof (proj1 (proj1 (Logs _ _ Trace))) as All.
+  pose proof (NativeUnrRepeatedPublication.visible_links _ _ _ _ _ All) as Linked.
+  pose proof (NativeUnrRepeatedPublication.linked_read _ _ _ _ _ _ _ _ Linked Get) as Same.
+  subst other. split; [reflexivity|]. split; [exact (proj1 All)|]. split; [exact Context|].
+  intros prior j sigma Eq O Fit. apply ready_call; [exact O|exact Fit|now rewrite Eq].
+Qed.
+
 Definition whole_place_result prior x g f :=
   exists N, assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N /\
   forall sigma, exists pi, let H := integrated prior in
@@ -51,6 +108,7 @@ Definition whole_place_result prior x g f :=
       NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
     forall es z o, NativeUnrTarget.path H s es z -> observe_exit H z = Some o ->
       (forall t, ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t ->
+        returned_context t (reached_by x g) /\
         NativeCxxTokens.later (store_before y) t /\
         NativeUnrIntegratedPublication.next_definition (store_before x)
           [RLoc (reached_by x g);definition_argument x]
@@ -69,6 +127,7 @@ Definition whole_place_result prior x g f :=
         committed kernel_beyond y g f t /\
         NativeUnrNestedHistory.issued kernel_beyond y g f t /\
         NativeUnrIntegratedPublication.stored_publications y g t /\
+        after_copies t (reached_by x g) /\
         (NativeKernelCallPoints.aged (next (store_before x)) (store_objects (store_before x)) ->
           NativeUnrRepeatedPublication.publication_history y g t) /\
         NativeUnrIntegratedPublication.check_after y g t /\
@@ -110,8 +169,13 @@ Proof.
     unfold y. rewrite <- (prepared_cell prior (caller x pi) g f N Hx Put).
     exact (NativeUnrIntegratedPublication.entered_call prior (Define (in_cell (caller x pi) g f N))
       _ _ _ _ S Read Run End). }
+  assert (Kept : forall t, ends_on
+    (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t ->
+    returned_context t (reached_by x g)).
+  { intros t At. exact (resumed_context prior (Define (in_cell (caller x pi) g f N)) _ _ _ _
+      _ (reached_by x g) f t Begin eq_refl Path Exit (fun _ => eq_refl) At). }
   split.
-  { intros t At. split; [exact (proj1 (Frame t At))|].
+  { intros t At. split; [exact (Kept _ At)|]. split; [exact (proj1 (Frame t At))|].
     split; [apply NativeUnrIntegratedPublication.carried|].
     apply NativeUnrIntegratedPublication.continue_call. intros initial Past.
     eapply NativeUnrCallerHistory.DefineAt; [|exact (Call t At)].
@@ -142,7 +206,7 @@ Proof.
       { refine (NativeUnrIntegratedPublication.stored_install y g t (proj1 (proj2 (proj2 Ready))) All Later _).
         exact (NativeUnrLocation.cell_write _ _ _ _ _ _ Well
           (NativeUnrIntegratedPublication.parameter_bound y (NativeUnrMemberHistory.stored_under _ _ All))). }
-      split; [exact Publish|]. split.
+      split; [exact Publish|]. split; [exact (copies_ready y g t (Kept t At) Publish)|]. split.
       * intro Age. apply (NativeUnrIntegratedPublication.reached_publications _ _ _ Publish).
         rewrite (NativeKernelTokens.frame_objects (store_before y) t (proj2 (proj2 Later))).
         apply (NativeKernelCallPoints.aged_later _ (next (store_before x)) _ Age).
@@ -164,7 +228,7 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
         NativeUnrIntegratedExecution.finished prior define_point i sigma pi es u) /\
       forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
         (forall t, ends_on (resume kernel_beyond (memory s) p f o) t ->
-          NativeUnrRevisionHistory.kept_frame s t /\
+          returned_context t p /\ NativeUnrRevisionHistory.kept_frame s t /\
           (exists v, ends_on o v /\ next t = next v) /\
           NativeUnrIntegratedPublication.next_definition s [RLoc p;arg]
             (resume kernel_beyond (memory s) p f o) t prior /\
@@ -198,7 +262,8 @@ Proof.
   pose proof (NativeUnrIntegratedPublication.entered_call prior j _ _ _ _ S Read Run End) as Obs.
   destruct (observed_gap _ _ _ _ _ _ _ _ _ _ _ _ _ F Name Arg Ap A Obs) as [Refused [Same Hist]].
   split.
-  { intros t At. split.
+  { intros t At. split; [exact (resumed_context prior j _ _ _ _ _ p f t Begin eq_refl Path Exit
+        (fun _ => eq_refl) At)|]. split.
     { apply (NativeUnrRevisionHistory.passed_frame _ _ arg);
         destruct (resume kernel_beyond (memory s) p f o); try contradiction At;
         cbn [ends_on] in At; subst t;

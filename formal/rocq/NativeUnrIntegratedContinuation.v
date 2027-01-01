@@ -17,19 +17,19 @@ Definition retained i t :=
   | _ => Some (context_given i)
   end.
 
-Local Lemma stored : forall i es o, post i es o ->
-  exists t v, NativeUnrHistory.final_store o = Some t /\ retained i t = Some v.
+Lemma stored_context : forall i es o, post i es o ->
+  exists t ds rev, NativeUnrHistory.final_store o = Some t /\ retained i t = Some (enc_context ds rev).
 Proof.
   intros [c im|x|c im|x] es o [_ Result].
-  - destruct Result as [_ R]. destruct o; try contradiction; do 2 eexists; split; reflexivity.
+  - destruct Result as [_ R]. destruct o; try contradiction; do 3 eexists; split; reflexivity.
   - destruct o; cbn [extends_well] in Result; try contradiction.
     + destruct Result as [_ (M & _ & [(d & rev & g & v & g' & v' & _ & _ & _ & _ & _ & _ & F & _)|
-        (e & _ & _ & F)])]; (do 2 eexists; split; [reflexivity|exact F]).
-    + destruct Result as (_ & _ & _ & _ & F). do 2 eexists. split; [reflexivity|exact F].
-  - destruct Result as [_ R]. destruct o; try contradiction; do 2 eexists; split; reflexivity.
+        (e & _ & _ & F)])]; (do 3 eexists; split; [reflexivity|exact F]).
+    + destruct Result as (_ & _ & _ & _ & F). do 3 eexists. split; [reflexivity|exact F].
+  - destruct Result as [_ R]. destruct o; try contradiction; do 3 eexists; split; reflexivity.
   - destruct Result as [R _]. destruct o; cbn [refuses_definition] in R; try contradiction.
-    + destruct R as (_ & _ & F). do 2 eexists. split; [reflexivity|exact F].
-    + destruct R as (_ & _ & _ & F). do 2 eexists. split; [reflexivity|exact F].
+    + destruct R as (_ & _ & F). do 3 eexists. split; [reflexivity|exact F].
+    + destruct R as (_ & _ & _ & F). do 3 eexists. split; [reflexivity|exact F].
 Qed.
 
 Theorem continue_after : forall prior f s i es u o,
@@ -52,7 +52,8 @@ Proof.
   change (Some (answered i pi) = Some a) in Read. injection Read as <-.
   destruct (Done _ _ Path) as [_ Result]. rewrite End in Result. destruct Result as [_ Post].
   split; [exact Post|].
-  destruct (stored _ _ _ Post) as (t & v & Store & Get).
+  destruct (stored_context _ _ _ Post) as (t & ds & rev & Store & Get).
+  remember (enc_context ds rev) as v in Get.
   exists t,v. split; [exact Store|]. split; [exact Get|].
   assert (Real : real v).
   { pose proof (unlabel _ Made) as Before.
