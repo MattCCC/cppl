@@ -38,3 +38,104 @@ Proof.
       exact (conj At (conj Le (valid_count_frame E t _ Le))).
   - destruct Kind; destruct Growth as [Hj|[Hj|Hj]]; discriminate.
 Qed.
+
+(* A marked default constructor consumes the original pending call.
+   Its run, including the return to client code, makes no request. *)
+From CppL Require Import NativeKernelProgram NativeKernelSourceDispatch NativeUnrHost
+  NativeUnrClosed NativeUnrAdaptive NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrFreshHost
+  NativeUnrBufferSource NativeUnrBufferAgreement NativeUnrBufferClient NativeUnrBufferBuild NativeUnrBufferClosed.
+From CppL Require NativeUnrHistory NativeUnrBufferBound NativeUnrCallCoverage.
+Local Open Scope list_scope.
+Local Abbreviation host_at E tau z := (Within point (E,(tau,z))).
+Local Abbreviation launched_at i sigma pi := (Calling point i sigma pi).
+
+Local Lemma inside_run : forall prior i sigma pi E tau m x fs ns y,
+  let H := integrated prior in let s := launched_at i sigma pi in
+  start H source_octets (symbol i) s ->
+  bruns E (kernel_buffer E) x fs ns y ->
+  forall es, NativeUnrTarget.path H s es (host_at E tau (NativeUnrBufferHost.inside m x)) ->
+  NativeUnrTarget.path H s (es ++ fs) (host_at E tau (NativeUnrBufferHost.inside m y)).
+Proof.
+  intros prior i sigma pi E tau m first trace notes last H s Start Run.
+  induction Run as [x | x e z fs ns y Step Run IH]; intros es Path.
+  - now rewrite app_nil_r.
+  - replace (es ++ e :: fs) with ((es ++ [e]) ++ fs) by now rewrite <- app_assoc.
+    apply IH.
+    refine (proj2 (NativeUnrCallCoverage.client_step prior i sigma pi es _ e _ Start Path _)).
+    destruct x; [| |discriminate Step]; unfold stepP, NativeUnrBufferEndpoint.advance, ppace;
+      cbn [fst snd NativeUnrBufferHost.inside parranges pstep pleave]; now rewrite Step.
+Qed.
+
+Definition built_frame prior i sigma pi es E tau args k K own h :=
+  let H := integrated prior in let s := launched_at i sigma pi in
+  exists p c g gs, let a := root p in let t := RClass c in
+    let v := header kernel_anatomy t None 0 0 in let b := replaced a v h in
+    args = [RLoc p] /\ join own 83 args = JMember /\
+    lookup a (memory (client h)) = Some (Cell g (VVec t [])) /\
+    flat_map NativeUnrBufferMachine.question gs = [] /\ tidy E (also own a) b /\
+    view kernel_anatomy (also own a) b = view kernel_anatomy own h /\
+    NativeUnrTarget.path H s (((es ++ [Action Control]) ++ gs) ++ [Action Control])
+      (host_at E tau (PRunning (k (RVal VUnit)) K (also own a) b)).
+
+Theorem frame_construction : forall prior i sigma pi es E tau args k K own h,
+  let H := integrated prior in let s := launched_at i sigma pi in
+  start H source_octets (symbol i) s ->
+  NativeUnrTarget.path H s es (host_at E tau (PRunning (Invoke 83 args k) K own h)) ->
+  built_frame prior i sigma pi es E tau args k K own h.
+Proof.
+  intros prior i sigma pi es E tau args k K own h H s Start Path.
+  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
+    as (events & _ & _ & Ow & Fit & Made & [_ All] & W).
+  destruct (All _ _ W) as (fs & d & View & Reached & _).
+  set (j := prepare prior i) in *.
+  assert (Ready : NativeUnrEveryPlatform.ready j).
+  { apply (owed_ready _ Ow). pose proof (source_history _ Made) as M.
+    destruct j; exact (NativeUnrHistory.from_ancestry _
+      entered_from_callers NativeUnrClosed.simulated _ _ (NativeUnrClosed.made_history _ M _ _ eq_refl)). }
+  assert (Shape : join own 83 args = JMember /\ exists p, args = [RLoc p] /\ own (root p) = false).
+  { assert (Available : join own 83 args <> JLacking).
+    { intros Bad. refine (proj1 (NativeUnrCallCoverage.client_step prior _ _ _ _ _
+        (Fault Control) (E,(tau,PStopped Undefined)) Start Path _)).
+      unfold stepP, NativeUnrBufferEndpoint.advance, ppace. cbn [fst snd parranges pstep pperform]. now rewrite Bad. }
+    unfold join in Available |- *. rewrite birth_marked in Available |- *.
+    cbn [birth Marks.mark_role] in Available |- *.
+    destruct args as [|[|p|] [|x xs]]; try solve [contradiction Available; reflexivity].
+    destruct (O.wholeb p), (own (root p)) eqn:Own; try solve [contradiction Available; reflexivity].
+    split; [reflexivity|now exists p]. }
+  destruct Shape as (Joined & p & -> & Free).
+  destruct (observed_invoke _ _ _ _ _ _ _ _ _ _ View) as (_ & _ & Eq & T & G & A & Led).
+  pose proof (buffer_stays _ _ _ _ Ready Reached) as No.
+  assert (Present : startable G p (view kernel_anatomy own h)).
+  { destruct (may_start G p (view kernel_anatomy own h)) as [Yes|Bad]; [exact Yes|].
+    destruct View as (_ & _ & _ & [Time Seen] & _). destruct d as [rho u].
+    cbn [fst snd] in Time, Seen. subst rho.
+    inversion Seen as [c stack holds st Valid| | |]; subst.
+    apply False_rect. apply No. exists j,G. split; [exact Ow|]. split; [exact Fit|]. split; [exact Led|].
+    eapply WayStarted; [vm_compute; reflexivity|exact Bad]. }
+  destruct Present as ((g & c & Lookup) & One & _).
+  rewrite (NativeUnrBufferClient.view_plain own h _ Free) in Lookup.
+  unfold once in One. rewrite view_keys in One.
+  pose proof (constructed E own h _ _ _ T Free One Lookup) as Saved.
+  set (m := Pending 83 [RLoc p] k K own h).
+  assert (Joint : joint_of (NativeUnrBufferJoin.member E) m =
+    Joint (member_body kernel_names E kernel_functions kernel_ops (RClass c) 83 [] BReturn) 0
+      (fun h' r => match r with HVal w => Some (RVal VUnit, also own (root p), replaced (root p) w h') | _ => None end)).
+  { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold NativeUnrBufferJoin.member.
+    rewrite birth_marked, Lookup. reflexivity. }
+  destruct (NativeUnrBufferBound.ends _ _ _ _ _ (constructor_body E (RClass c) h))
+    as (gs & ns & h' & res & Run & Safe & -> & -> & ->).
+  exists p,c,g,gs. cbv zeta.
+  split; [reflexivity|]. split; [exact Joined|]. split; [exact Lookup|].
+  split; [exact (bruns_questions _ _ _ _ _ _ Run)|]. split; [exact (proj1 Saved)|].
+  split; [exact (proj2 Saved)|].
+  assert (First : NativeUnrTarget.path H s (es ++ [Action Control])
+    (host_at E tau (NativeUnrBufferHost.inside m (started_at E m)))).
+  { refine (proj2 (NativeUnrCallCoverage.client_step prior _ _ _ _ _ _ _ Start Path _)).
+    unfold stepP, NativeUnrBufferEndpoint.advance, ppace. cbn [fst snd parranges pstep pperform]. now rewrite Joined. }
+  unfold started_at in First. rewrite Joint in First.
+  pose proof (inside_run prior i sigma pi E tau m _ _ _ _ Start Run _ First) as Full.
+  refine (proj2 (NativeUnrCallCoverage.client_step prior _ _ _ _ _ _ _ Start Full _)).
+  unfold stepP, NativeUnrBufferEndpoint.advance, ppace.
+  cbn [fst snd NativeUnrBufferBound.finish NativeUnrBufferHost.inside parranges pstep pleave].
+  now rewrite Joint.
+Qed.

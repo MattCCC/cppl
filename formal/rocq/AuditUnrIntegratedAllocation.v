@@ -1,2 +1,4 @@
 From CppL Require NativeUnrIntegratedAllocation.
-Print Assumptions NativeUnrIntegratedAllocation.frame_length.
+Print Assumptions NativeUnrIntegratedAllocation.frame_length
+  NativeUnrIntegratedAllocation.inside_run
+  NativeUnrIntegratedAllocation.frame_construction.

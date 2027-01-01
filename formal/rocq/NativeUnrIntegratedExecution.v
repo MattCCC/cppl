@@ -199,6 +199,8 @@ Definition storage prior i sigma pi es u :=
             | Some e => PUnwound e K own (ticked h) end in
           pi n = reply_at A n /\ serve (environment (named i pi)) n 0 ds = serve A n 0 ds /\
           paid E n 0 ds /\ follows (RequestAt n 0 ds) stop
+      | PRunning (Invoke j args k) K own h =>
+          j = 83%positive -> built_frame prior i sigma pi es P rho args k K own h
       | PInside m (BRunning (BAcquire ds k) K h) =>
           let n := next (client h) in
           let stop := match serve A n 0 ds with
@@ -255,6 +257,8 @@ Proof.
     split; [exact Reply|]. split.
     + rewrite answered_environment. exact (NativeUnrBufferReply.reply_serves A pi n Reply 0 needs).
     + exact (conj (paid_here _ _ _ _) (proj2 (Next _ _ Step))).
+  - intro Entry. rewrite Entry in Path.
+    exact (frame_construction prior _ _ _ _ _ _ _ _ _ _ _ Begin Path).
   - destruct b; try exact I;
       unfold stepP, advance, ppace in Next;
       cbn [fst snd pstep pleave bstep NativeUnrBufferMachine.perform parranges] in Next.
