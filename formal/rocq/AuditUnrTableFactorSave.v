@@ -59,4 +59,5 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.released_rows
   NativeUnrTableFactorSave.cache_through_terms
   NativeUnrTableFactorSave.cache_in_memory
-  NativeUnrTableFactorSave.literal_saved_in_run_with.
+  NativeUnrTableFactorSave.literal_saved_in_run_with
+  NativeUnrTableFactorSave.save_stored_in_run_with.

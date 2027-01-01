@@ -844,16 +844,66 @@ Qed.
 From CppL Require NativeUnrTableSystemResume.
 Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
 
-Definition after_save_by (loss : Prop) tag i init es z a state own M term ty n f key d F w s poly ys x :=
+Definition after_save_with (keep : list event -> Prop) (loss : Prop) tag i init es z a state own M term ty n f key d F w s poly ys x :=
   let L := (d,Cell 0 (NativeUnrTablePathValue.read_object w s poly))::M in
   (loss /\
    exists c, state = State (save_heap (S d) tag ys x L) c) \/
-  (read_exit i init es z a own n F M ys x d key /\
+  (exists pre, keep pre /\ read_exit_from pre i init es z a own n F M ys x d key /\
    NativeKernelLinear.level_at M a (Nat.pred fuel_bound) /\
-   exists pre entry tau h c, cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c).
+   exists entry tau h c, cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c).
+
+Definition after_save_by := after_save_with (fun _ => True).
 
 Definition after_save_at tag i init es z a state :=
   after_save_by (cache_write i init es z state a) tag i init es z a state.
+
+Lemma save_stored_in_run_with : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall own M term ty n f key d F w sign poly tag ys x pre data suffix out tau h c rho held mem op J,
+  let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
+  let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
+  let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
+  let entry := (data,(A.outside false out first,0)) in
+  let P := expression_cells M d w sign poly tag ys x in
+  let dest := at_host i rho held mem op J in
+  calling (snd z) = Some dest -> declaration_path i init es z (src held mem) a ->
+  a < d -> fetch M ty = Some (type_value w sign) -> save_input a d key M w sign ->
+  es = pre ++ suffix -> runs (initial i init) pre entry -> runs entry suffix z ->
+  client_at i first (tau,Running cmd K (State P c)) ->
+  physical_expression (fst data) (State P c) (S d) ys x ->
+  forall loss : Prop, (pre = es -> cache_write i init es z (src held mem) a ->
+    memory (src held mem) = P -> loss) ->
+  forall keep : list event -> Prop, keep pre ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  after_save_with keep loss tag i init es z a (src held mem) own M term ty n f key d F w sign poly ys x.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty
+    (KeyLow & Below & ds & limits & G & U & t & Builder & Room & Valid & Key) Cut Beg Rem At Source loss Recover keep Kept.
+  pose proof (proj1 (expression_builder M a d ds limits G _ U ty w sign poly tag ys x Below Builder Ty)) as Model.
+  assert (Get : fetch P (at_cell key) = Some (enc_typed w sign t)).
+  { unfold P,expression_cells. rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
+    exact Key. }
+  destruct suffix as [|e rest].
+  - assert (Eq : z = entry) by (inversion Rem;reflexivity).
+    rewrite app_nil_r in Cut. subst pre z.
+    change (Some first = Some dest) in End. unfold first,dest in End.
+    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
+    rewrite View in Path,Recover |- *.
+    destruct (current_physical_save _ _ _ _ _ Ready Ow Fit Earlier Prior (State P c) key d k ds limits G _ U
+      w sign t ys x Beg Path Source Model Room Valid Get) as [Done|Changed].
+    + left. exact Done.
+    + right. left. split;[exact (Recover eq_refl Changed eq_refl)|exists c;reflexivity].
+  - set (L := (d,Cell 0 (NativeUnrTablePathValue.read_object w sign poly))::M).
+    pose proof (cache_in_run i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty n f key
+      L tag ys x c ds limits G _ U w sign t End Cut Beg Rem eq_refl At Model (uncharged_space _ Room) Valid Get) as Served.
+    right. right. exists pre. split;[exact Kept|]. split.
+    + exact (release_read i init es z dest a pre entry tau own h F d term ty n f key _ M tag ys x c End Low
+        (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Served).
+    + split;[exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)|].
+      exists entry,tau,h,c. exact Served.
+Qed.
 
 Lemma save_stored_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -875,45 +925,25 @@ Lemma save_stored_in_run : forall i init es z a,
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   after_save_by loss tag i init es z a (src held mem) own M term ty n f key d F w sign poly ys x.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty
-    (KeyLow & Below & ds & limits & G & U & t & Builder & Room & Valid & Key) Cut Beg Rem At Source loss Recover.
-  pose proof (proj1 (expression_builder M a d ds limits G _ U ty w sign poly tag ys x Below Builder Ty)) as Model.
-  assert (Get : fetch P (at_cell key) = Some (enc_typed w sign t)).
-  { unfold P,expression_cells. rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia).
-    exact Key. }
-  destruct suffix as [|e rest].
-  - assert (Eq : z = entry) by (inversion Rem;reflexivity).
-    rewrite app_nil_r in Cut. subst pre z.
-    change (Some first = Some dest) in End. unfold first,dest in End.
-    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
-    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
-    rewrite View in Path,Recover |- *.
-    destruct (current_physical_save _ _ _ _ _ Ready Ow Fit Earlier Prior (State P c) key d k ds limits G _ U
-      w sign t ys x Beg Path Source Model Room Valid Get) as [Done|Changed].
-    + left. exact Done.
-    + right. left. split;[exact (Recover eq_refl Changed eq_refl)|exists c;reflexivity].
-  - set (L := (d,Cell 0 (NativeUnrTablePathValue.read_object w sign poly))::M).
-    pose proof (cache_in_run i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty n f key
-      L tag ys x c ds limits G _ U w sign t End Cut Beg Rem eq_refl At Model (uncharged_space _ Room) Valid Get) as Served.
-    right. right. split.
-    + exists pre. exact (release_read i init es z dest a pre entry tau own h F d term ty n f key _ M tag ys x c End Low
-        (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Builder) Served).
-    + split;[exact (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Builder)|].
-      exists pre,entry,tau,h,c. exact Served.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty Input Cut Beg Rem At Source loss Recover.
+  exact (save_stored_in_run_with i init es z a Ready Ow Fit Earlier Prior own M term ty n f key d F w sign poly tag
+    ys x pre data suffix out tau h c rho held mem op J End Path Low Ty Input Cut Beg Rem At Source loss Recover
+    (fun _ => True) I).
 Qed.
 
-Lemma save_to_caller : forall i init es z a state own M term ty n f key d F w s poly tag ys x dest (loss : Prop),
+Lemma save_to_caller {keep : list event -> Prop} : forall i init es z a state own M term ty n f key d F w s poly tag ys x dest (loss : Prop),
   calling (snd z) = Some dest -> value_frame a n F M ->
-  after_save_by loss tag i init es z a state own M term ty n f key d F w s poly ys x ->
+  after_save_with keep loss tag i init es z a state own M term ty n f key d F w s poly ys x ->
   loss \/ caller_read i init es z a own n F M ys x.
 Proof.
-  intros * End Frame [[Written _]|(Read & Level & _)].
+  intros * End Frame [[Written _]|(pre & _ & Read & Level & _)].
   - now left.
-  - right. exact (read_to_caller _ _ _ _ _ _ _ _ _ _ _ _ d key End Frame Level Read).
+  - right. exact (read_to_caller _ _ _ _ _ _ _ _ _ _ _ _ d key End Frame Level (ex_intro _ pre Read)).
 Qed.
 
 Definition after_save i init es z a state own M :=
-  after_save_by (cache_write i init es z state a /\ fetch M (cache_field a) <> Some (map_value T_values []))
+  after_save_with (NativeUnrTableSingleReturn.clear_fields i init a)
+    (cache_write i init es z state a /\ fetch M (cache_field a) <> Some (map_value T_values []))
     1 i init es z a state own M.
 
 Lemma save_in_run : forall i init es z a,
@@ -936,9 +966,10 @@ Lemma save_in_run : forall i init es z a,
   after_save i init es z a (src held mem) own M term ty n f key d F w sign poly ys x.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path Low Ty Input Clear Cut Beg Rem At Source.
-  refine (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F w sign poly 1
+  refine (save_stored_in_run_with _ _ _ _ _ Ready Ow Fit Earlier Prior own M term ty n f key d F w sign poly 1
     ys x pre data suffix out tau h c rho held mem op J End Path Low Ty Input Cut Beg Rem At
-    (conj (proj1 Source) (expression_table launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Source)) _ _).
+    (conj (proj1 Source) (expression_table launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ Source))
+    _ _ (NativeUnrTableSingleReturn.clear_fields i init a) Clear).
   intros <- Written Equal. split;[exact Written|]. intros Empty.
   refine (NativeUnrTableSystemResume.cache_not_written _ _ _ _ _ _ Ready Ow Fit Earlier
     (proj1 Clear F_values_ ltac:(discriminate) ltac:(discriminate)) _ Written).

@@ -17,6 +17,7 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.literal_prefix
   NativeUnrTableBuildBoundary.negation_prefix
   NativeUnrTableBuildBoundary.failed_unbounded_prefix
+  NativeUnrTableBuildBoundary.failed_unbounded_prefix_at
   NativeUnrTableBuildBoundary.paired_prefix
   NativeUnrTableBuildBoundary.truth_until_value
   NativeUnrTableBuildBoundary.truth_declined
@@ -29,6 +30,8 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.changed_above
   NativeUnrTableBuildBoundary.operation_entry
   NativeUnrTableBuildBoundary.take_restored
+  NativeUnrTableBuildBoundary.take_operand_map
   NativeUnrTableBuildBoundary.take_right
   NativeUnrTableBuildBoundary.paired_tail
-  NativeUnrTableBuildBoundary.boolean_tail.
+  NativeUnrTableBuildBoundary.boolean_tail
+  NativeUnrTableBuildBoundary.use_right.

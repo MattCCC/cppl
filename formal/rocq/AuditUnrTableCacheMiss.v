@@ -61,4 +61,5 @@ Print Assumptions NativeUnrTableCacheMiss.read_only_walk
   NativeUnrTableCacheMiss.factor_from_request
   NativeUnrTableCacheMiss.polynomial_result_from
   NativeUnrTableCacheMiss.literal_from_request
-  NativeUnrTableCacheMiss.uncharged_space.
+  NativeUnrTableCacheMiss.uncharged_space
+  NativeUnrTableCacheMiss.site_frame.

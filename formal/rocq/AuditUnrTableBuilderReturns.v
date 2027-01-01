@@ -238,4 +238,17 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.literal_guard
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
-  NativeUnrTableBuilderReturns.table_from_checked_inputs.
+  NativeUnrTableBuilderReturns.table_from_checked_inputs
+  NativeUnrTableBuilderReturns.dispatch_with_step
+  NativeUnrTableBuilderReturns.dispatch_to_caller_with
+  NativeUnrTableBuilderReturns.operand_after_registration
+  NativeUnrTableBuilderReturns.advance_direct
+  NativeUnrTableBuilderReturns.copied_from_slot
+  NativeUnrTableBuilderReturns.enter_comparison_at
+  NativeUnrTableBuilderReturns.boolean_in_run
+  NativeUnrTableBuilderReturns.installed_in_prefix_from
+  NativeUnrTableBuilderReturns.installed_range
+  NativeUnrTableBuilderReturns.expected_installed
+  NativeUnrTableBuilderReturns.boolean_range
+  NativeUnrTableBuilderReturns.advance_right
+  NativeUnrTableBuilderReturns.continue_second.

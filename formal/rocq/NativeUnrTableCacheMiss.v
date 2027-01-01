@@ -1381,8 +1381,26 @@ Definition read_slot a w s key poly n F f U :=
   framed_slot a n F f U /\ exists t, Normalize.read w s t = poly /\
     NativeKernelLinearValues.key_fits (w,s,t) /\ fetch U (at_cell key) = Some (enc_typed w s t).
 
-Definition framed_site prefix_rows i init es a tick k K ty w s parts :=
-  NativeUnrTableFreshTerms.factor_site_by prefix_rows (read_slot a w s) i init es a tick k K ty w s parts.
+Definition slot_history := nat -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop.
+
+Definition framed_site_for (keep : slot_history) prefix_rows i init es a tick k K ty w s parts :=
+  NativeUnrTableFreshTerms.factor_site_by prefix_rows
+    (fun key poly n F f U => read_slot a w s key poly n F f U /\ keep n F U)
+    i init es a tick k K ty w s parts.
+
+Definition framed_site := framed_site_for (fun _ _ _ => True).
+
+Lemma site_frame : forall keep prefix_rows i init es a tick k K ty w s parts,
+  framed_site_for keep prefix_rows i init es a tick k K ty w s parts ->
+  framed_site prefix_rows i init es a tick k K ty w s parts.
+Proof.
+  intros * [Birth (pre & x & flag & site & tau & own & h & M & d & term & n & f & key & F & cf & ms & v &
+    ds & limits & G & t & Small & Run & Here & At & Model & Ty & Away & Valid & Nonempty & Poly & Stack &
+    Call & Low & KeyLow & Below & Good & Key & Typed & Carried)].
+  split;[exact Birth|].
+  exists pre,x,flag,site,tau,own,h,M,d,term,n,f,key,F,cf,ms,v,ds,limits,G,t.
+  do 18 (split;[assumption|]). intro cl. exact (conj (proj1 (Carried cl)) I).
+Qed.
 
 Definition factor_request prefix_rows i init es z a := exists suffix,
   factor_at_with prefix_rows (framed_site prefix_rows i init es a) i init es z a suffix.
@@ -1399,9 +1417,13 @@ Definition factor_source (before : lookup_invariant) a (own held : nat -> bool) 
     NativeKernelLinearMembers.moved a (expression_cells M d w sign poly 0 [] 0) (tl (tl H)) /\
     before prefix F M (w,sign,t).
 
+Definition slot_from (before : lookup_invariant) a n F U :=
+  exists prefix M u, value_frame a n F M /\ NativeKernelLinearMembers.moved a M U /\
+    before prefix F M u.
+
 Definition factor_from prefix_rows before own i init es z a := exists suffix,
   factor_at_using prefix_rows (fun held H tick k J ty w sign parts =>
-    framed_site prefix_rows i init es a tick k J ty w sign parts /\
+    framed_site_for (slot_from before a) prefix_rows i init es a tick k J ty w sign parts /\
     factor_source before a own held H k J ty w sign parts) i init es z a suffix.
 
 Lemma factor_weaken : forall prefix_rows i init es z a suffix
@@ -1424,7 +1446,8 @@ Lemma factor_from_request : forall prefix_rows before own i init es z a,
   factor_from prefix_rows before own i init es z a -> factor_request prefix_rows i init es z a.
 Proof.
   intros * (suffix & Call). exists suffix.
-  exact (factor_weaken _ _ _ _ _ _ _ _ _ (fun _ _ _ _ _ _ _ _ _ kept => proj1 kept) Call).
+  exact (factor_weaken _ _ _ _ _ _ _ _ _ (fun _ _ _ _ _ _ _ _ _ kept =>
+    site_frame _ _ _ _ _ _ _ _ _ _ _ _ _ (proj1 kept)) Call).
 Qed.
 
 (* The next source step after a miss is independent of the previous
@@ -1685,6 +1708,8 @@ Proof.
            split;[reflexivity|]. split;[lia|]. split;[lia|]. split;[exact Below|]. split;[exact Valid|].
            split;[exact Key|]. split;[exact Ty|].
            intro cl. split.
+           2: { exists prefix,M,(w,sign,t). split;[exact Frame|]. split;[now exists cl|exact Continue]. }
+           split.
            2: { exists t. split;[exact PolyRead|]. split;[exact Valid|].
                 assert (Diff : key <> a).
                 { intro Same. subst key.

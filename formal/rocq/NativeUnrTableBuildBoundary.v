@@ -170,34 +170,112 @@ From CppL Require NativeUnrTableBuildFactCompare.
 (* In all the paired tests the returned operand is installed at the
    current clock. Only the boolean fallback installs the expected bit
    locally. All other tests immediately ask value for their right side. *)
-Definition after_operand_value E a k K M c rows x :=
+Definition rejected_right (reject : nat -> config -> Prop) k K M :=
+  forall d err, NativeKernelInterface.core_error err ->
+    reject d (ends k K (State M d) (value_error err)).
+
+Definition system_exit E a ret K M (cl : cell) d start :=
+  exists price clock answer, d <= clock /\ rejected_system answer /\
+    passage E price start (ends (fun v => Leave (ret (CReturn v))) K (State (update a cl M) clock) answer).
+
+Definition right_callback a c ret K R :=
+  (exists refute p n, ret = proposition_rhs refute a p n c) \/
+  (exists p n b o holds, ret = compare_rhs a p n c /\ a < n /\ root b <> a /\
+    fetch R (at_cell (S (S n))) = Some (VPtr (Some b)) /\
+    fetch R (NativeCxxValue.member b F_op) = Some (encoded_op o) /\
+    fetch R (at_cell n) = Some (VBool holds) /\ Linear.is_comparison o = true) \/
+  exists b call J, K = Caller call :: J /\ ret = NativeUnrTableBuildOperands.from_rhs (at_cell a) b c.
+
+Definition right_dispatch a c d K cmd F tick :=
+  (exists call, NativeUnrTableBuildFactCompare.comparison_return call /\
+    tick = S (S d) /\ F = Automatic d :: Automatic c :: K /\
+    ((exists refute, cmd = NativeUnrTableBuildFactCompare.compare_operands refute a
+        (NativeUnrTableBuildFactCompare.expression_pointer c)
+        (NativeUnrTableBuildFactCompare.expression_pointer d) call) \/
+     exists o holds, Linear.is_comparison o = true /\ cmd = comparison_action o holds a c d call)) \/
+  exists b call J, K = Caller call :: J /\ tick = S d /\
+    F = NativeUnrTableBuildOperands.ub_stack c d call J /\
+    cmd = NativeUnrTableBuildOperands.ub_run (at_cell a) b c d.
+
+Lemma use_right : forall E a c k K R,
+  right_callback a c k K R -> NativeCxxLogic.below c R -> a < c ->
+  forall rows x ys y d Q fields,
+  c < d -> fetch Q (at_cell a) = Some (VObj C_Builder fields) ->
+  (forall p, root p <> a -> fetch Q p = fetch R p) ->
+  let N := NativeUnrTableBuildText.held_sub c rows x Q in
+  let L := NativeUnrTableBuildText.held_sub d ys y N in
+  exists cmd F tick, right_dispatch a c d K cmd F tick /\
+    passage E [] (Running (k (NativeUnrTableSubtractText.successful ys y)) (Automatic c::K) (State N d))
+      (Running cmd F (State L tick)).
+Proof.
+  intros * Back Below Early. intros rows x ys y d Q fields Late Obj Same N L.
+  assert (Kept : forall p v, root p <> a -> fetch R p = Some v -> fetch L p = Some v).
+  { intros p v Different Read. pose proof (NativeCxxLogic.fetch_root _ _ _ _ Read Below).
+    unfold L,N,NativeUnrTableBuildText.held_sub. rewrite !NativeCxxLogic.fetch_there by lia.
+    now rewrite Same. }
+  assert (Builder : fetch L (at_cell a) = Some (VObj C_Builder fields)).
+  { unfold L,N,NativeUnrTableBuildText.held_sub.
+    rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia). exact Obj. }
+  destruct Back as [(refute & p & n & ->)|
+    [(p & n & b & o & holds & -> & Older & Away & Ptr & Op & Flag & Cmp)|(b & call & J & -> & ->)]].
+  - destruct (NativeUnrTableBuildFactCompare.call_compare E refute a p n c d K Q rows x ys y fields Builder Late)
+      as (call & Restore & Text).
+    do 3 eexists. split;[|exact Text]. left. exists call. split;[exact Restore|].
+    split;[reflexivity|]. split;[reflexivity|]. left. now exists refute.
+  - destruct (switch_call E a p n c d K Q rows x ys y fields b o holds Builder Late
+      (Kept (at_cell (S (S n))) _ ltac:(change (S (S n) <> a);lia) Ptr)
+      (Kept (NativeCxxValue.member b F_op) _ Away Op) (Kept (at_cell n) _ ltac:(change (n <> a);lia) Flag) Cmp) as (call & Restore & Text).
+    do 3 eexists. split;[|exact Text]. left. exists call. split;[exact Restore|].
+    split;[reflexivity|]. split;[reflexivity|]. right. now exists o,holds.
+  - do 3 eexists. split.
+    2: { exact (NativeUnrTableBuildOperands.rhs_returned E Q (at_cell a) b c d rows ys x y call J). }
+    right. exists b,call,J. repeat split.
+Qed.
+
+Definition after_operand_value E a k K M c rows x reject :=
   let L := NativeUnrTableBuildText.held_sub c rows x M in
   let start := Running (k (NativeUnrTableSubtractText.successful rows x)) K (State M c) in
   (exists term ty ret y w sign,
     fetch M term = Some (enc_of_term y) /\ root term <> a /\ NativeKernelTrees.term_fits y /\
     fetch M ty = Some (type_value w sign) /\ root ty <> a /\ fits_width w /\
+    right_callback a c ret K M /\
+    rejected_right reject ret (Automatic c :: K) L /\
     passage E [] start (Running (builder_value a term ty ret) (Automatic c::K) (State L (S (S c))))) \/
   (exists bit ret, boolean_return ret /\
+    (exists p n d, k = boolean_reply a p n d) /\
     passage E [] start (Running (NativeUnrTableBuildFactCompare.compare_operands false a
       (NativeUnrTableBuildFactCompare.expression_pointer c) (at_cell (S c)) ret)
       (Automatic (S c)::Automatic c::K) (State (expected_heap L (S c) bit) (S (S (S c)))))).
 
-Definition take_operand E a k K M :=
+Definition take_operand E a k K M (reject : cell -> nat -> config -> Prop) :=
   forall cl c rows x fields,
     let R := update a cl M in
     NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
-    after_operand_value E a k K R c rows x.
+    after_operand_value E a k K R c rows x (reject cl).
 
-Definition next_operand_after E a F L :=
+Lemma take_operand_map : forall E a k K M old (new : cell -> nat -> config -> Prop),
+  take_operand E a k K M old ->
+  (forall cl d start, old cl d start -> new cl d start) ->
+  take_operand E a k K M new.
+Proof.
+  intros * Take Lift cl c rows x fields R Below Obj.
+  destruct (Take cl c rows x fields Below Obj) as
+    [(term & ty & ret & y & w & sign & Read & Away & Small & TypeAt & Apart & Width & Back & Fail & Go)|Local].
+  - left. exists term,ty,ret,y,w,sign. do 7 (split;[assumption|]).
+    split;[|exact Go]. intros d err Error. exact (Lift cl d _ (Fail d err Error)).
+  - now right.
+Qed.
+
+Definition next_operand_after E a F L reject :=
   forall n f w s t k K M,
     F = prepared_stack f (key_cell t f) (division_stack n k K) ->
     L = prepared_memory (memory (frame_at a M n true)) f w s t ->
-    take_operand E a k K M.
+    take_operand E a k K M reject.
 
-Lemma take_restored : forall E a n f w s t k J N R r,
-  took_level a N r R -> take_operand E a k J N ->
+Lemma take_restored : forall E a n f w s t k J N R r reject,
+  took_level a N r R -> take_operand E a k J N reject ->
   next_operand_after E a (prepared_stack f (key_cell t f) (division_stack n k J))
-    (prepared_memory (memory (frame_at a R n true)) f w s t).
+    (prepared_memory (memory (frame_at a R n true)) f w s t) reject.
 Proof.
   intros * Take Next n' f' w' s' t' k' J' M Stack Cells.
   assert (Same : k = k' /\ J = J').
@@ -217,9 +295,12 @@ Qed.
 Lemma take_right : forall E refute a p n q w sign x y K M,
   a < n -> root q <> a -> fetch (eq_store M n q w sign) q = Some (eq_value w sign x y) ->
   NativeKernelTrees.term_fits y -> fits_width w ->
-  take_operand E a (proposition_lhs refute a p n) K (eq_store M n q w sign).
+  forall reject : cell -> nat -> config -> Prop,
+  (forall cl c rows z, rejected_right (reject cl) (proposition_rhs refute a p n c) (Automatic c :: K)
+    (NativeUnrTableBuildText.held_sub c rows z (update a cl (eq_store M n q w sign)))) ->
+  take_operand E a (proposition_lhs refute a p n) K (eq_store M n q w sign) reject.
 Proof.
-  intros * Low Apart Get Fits Width cl c rows z fields R Below Obj.
+  intros * Low Apart Get Fits Width reject Fail cl c rows z fields R Below Obj.
   assert (Ptr : fetch R (at_cell n) = Some (VPtr (Some q))).
   { unfold R,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia).
     fold (fetch (eq_store M n q w sign) (at_cell n)).
@@ -235,6 +316,7 @@ Proof.
     + unfold R,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (S n <> a);lia).
       exact (NativeCxxLogic.fetch_here _ _ _ [] _).
     + split;[change (S n <> a);lia|]. split;[exact Width|].
+      split;[left;now exists refute,p,n|]. split;[exact (Fail cl c rows z)|].
       exact (NativeUnrTableBuildEqualityInputs.second_operand E refute a p n R q K c fields rows z Obj Ptr Late ltac:(lia)).
 Qed.
 
@@ -244,17 +326,28 @@ Lemma paired_tail : forall E a p n b o w s x y M K cl,
   lookup (root b) M = Some cl -> current b cl = true ->
   fetch M b = Some (NativeKernelLinear.enc_prim o w s [x;y]) ->
   NativeKernelTrees.term_fits y -> fits_width w ->
-  take_operand E a (compare_lhs a p n) K M /\
-  forall ret, take_operand E a (from_lhs (at_cell a) b) (Caller ret::K) M.
+  (forall holds, fetch M (at_cell n) = Some (VBool holds) -> Linear.is_comparison o = true ->
+   forall reject : cell -> nat -> config -> Prop,
+   (forall cell c rows z, rejected_right (reject cell) (compare_rhs a p n c) (Automatic c::K)
+     (NativeUnrTableBuildText.held_sub c rows z (update a cell M))) ->
+   take_operand E a (compare_lhs a p n) K M reject) /\
+  forall ret (reject : cell -> nat -> config -> Prop),
+   (forall cell c rows z, rejected_right (reject cell) (NativeUnrTableBuildOperands.from_rhs (at_cell a) b c)
+     (Automatic c::Caller ret::K) (NativeUnrTableBuildText.held_sub c rows z (update a cell M))) ->
+   take_operand E a (from_lhs (at_cell a) b) (Caller ret::K) M reject.
 Proof.
   intros * Early Away Ptr Slot Live Prim Fits Width.
-  assert (Side : forall cell c rows z fields k F,
-    let R := update a cell M in
+  assert (Side : forall cell c rows z fields k F reject,
+    let R := update a cell M in let L := NativeUnrTableBuildText.held_sub c rows z R in
     NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
-    ((k = compare_lhs a p n /\ F = K) \/
-     (k = from_lhs (at_cell a) b /\ exists ret, F = Caller ret :: K)) ->
-    after_operand_value E a k F R c rows z).
-  { intros cell c rows z fields k F R Below Obj Next.
+    ((k = compare_lhs a p n /\ F = K /\ Linear.is_comparison o = true /\
+      (exists holds, fetch M (at_cell n) = Some (VBool holds)) /\
+      rejected_right reject (compare_rhs a p n c) (Automatic c::K) L) \/
+     (k = from_lhs (at_cell a) b /\ exists ret, F = Caller ret :: K /\
+      rejected_right reject (NativeUnrTableBuildOperands.from_rhs (at_cell a) b c)
+        (Automatic c::Caller ret::K) L)) ->
+    after_operand_value E a k F R c rows z reject).
+  { intros cell c rows z fields k F reject R L0 Below Obj Next.
     set (L := NativeUnrTableBuildText.held_sub c rows z R).
     assert (Source : fetch R b = Some (NativeKernelLinear.enc_prim o w s [x;y])).
     { unfold R,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away. exact Prim. }
@@ -267,7 +360,7 @@ Proof.
     { intros l v Get. unfold L,NativeUnrTableBuildText.held_sub.
       rewrite NativeCxxLogic.fetch_there;[exact Get|exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Get Below))]. }
     left. exists (value_argument b cl 1),(NativeCxxValue.member b F_type).
-    enough (Action : exists next,
+    enough (Action : exists next, right_callback a c next F R /\ rejected_right reject next (Automatic c :: F) L /\
       passage E [] (Running (k (NativeUnrTableSubtractText.successful rows z)) F (State R c))
         (Running (value_call (at_cell a) b cl 1 next) (Automatic c :: F) (State L (S (S c))))).
     { destruct Action as [next Step]. exists next,y,w,s.
@@ -275,26 +368,34 @@ Proof.
       split;[exact Away|]. split;[exact Fits|]. split.
       - eapply NativeCxxLogic.fetch_member;[exact Source|reflexivity].
       - exact (conj Away (conj Width Step)). }
-    destruct Next as [[-> ->]|[-> [ret ->]]].
-    - exists (compare_rhs a p n c).
+    destruct Next as [[-> [-> [Cmp [[holds Flag] Fail]]]]|[-> (ret & -> & Fail)]].
+    - exists (compare_rhs a p n c). split.
+      { right. left. exists p,n,b,o,holds. split;[reflexivity|]. split;[exact Early|]. split;[exact Away|].
+        split;[unfold R,fetch;rewrite NativeCxxHeapLogic.lookup_update_other by (change (S (S n) <> a);lia);exact Ptr|].
+        split;[eapply NativeCxxLogic.fetch_member;[exact Source|reflexivity]|].
+        split;[unfold R,fetch;rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia);exact Flag|exact Cmp]. }
+      split;[exact Fail|].
       refine (compare_second E a p cl R n K b c rows z fields x y (Supply _ _ Obj)
         (Supply _ _ _) _ Live (Supply _ _ Args)).
       + unfold R,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (S (S n) <> a);lia). exact Ptr.
       + unfold L,NativeUnrTableBuildText.held_sub.
         rewrite NativeCxxHeapLogic.lookup_cons_ne;[exact Cell|exact (Nat.lt_neq _ _ (NativeCxxLogic.fetch_root _ _ _ _ Source Below))].
-    - exists (NativeUnrTableBuildOperands.from_rhs (at_cell a) b c).
+    - exists (NativeUnrTableBuildOperands.from_rhs (at_cell a) b c). split.
+      { right. right. exists b,ret,K. now split. }
+      split;[exact Fail|].
       exact (unbounded_second E R c (at_cell a) b o w s x y ret K fields cl rows z Obj Source Cell Live Below). }
   split.
-  - intros cell c rows z fields R Below Obj. exact (Side cell c rows z fields _ _ Below Obj (or_introl (conj eq_refl eq_refl))).
-  - intros ret. intros cell c rows z fields R Below Obj.
-    exact (Side cell c rows z fields _ _ Below Obj (or_intror (conj eq_refl (ex_intro _ ret eq_refl)))).
+  - intros holds Flag Cmp reject Fail cell c rows z fields R Below Obj. apply Side with (fields:=fields);[exact Below|exact Obj|].
+    left. exact (conj eq_refl (conj eq_refl (conj Cmp (conj (ex_intro _ holds Flag) (Fail cell c rows z))))).
+  - intros ret reject Fail cell c rows z fields R Below Obj. apply Side with (fields:=fields);[exact Below|exact Obj|].
+    right. split;[reflexivity|]. exists ret. exact (conj eq_refl (Fail cell c rows z)).
 Qed.
 
 Lemma boolean_tail : forall E a p n d M bit K,
   a < n -> n < d -> fetch M (at_cell n) = Some (VBool bit) ->
-  take_operand E a (boolean_reply a p n d) (Automatic d::K) (bool_heap M d).
+  forall reject, take_operand E a (boolean_reply a p n d) (Automatic d::K) (bool_heap M d) reject.
 Proof.
-  intros * Early Later Flag cell c rows z fields R Below Obj.
+  intros * Early Later Flag reject cell c rows z fields R Below Obj.
   unfold R,bool_heap in *. rewrite NativeCxxHeapLogic.update_cons_ne in Below,Obj |- * by lia.
   set (V := update a cell M) in *.
   change (fetch (bool_heap V d) (at_cell a) = Some (VObj C_Builder fields)) in Obj.
@@ -305,7 +406,7 @@ Proof.
     unfold V,fetch. rewrite NativeCxxHeapLogic.lookup_update_other by (change (n <> a);lia). exact Flag.
   - unfold expected_heap,NativeUnrTableBuildText.held_sub.
     rewrite !NativeCxxLogic.fetch_there by (cbn [root at_cell];lia). exact Obj.
-  - right. exists bit,ret. exact (conj Leave Text).
+  - right. exists bit,ret. split;[exact Leave|]. split;[now exists p,n,d|exact Text].
 Qed.
 
 Definition refusal_after E a F L ret K M r :=
@@ -344,7 +445,7 @@ Qed.
 
 Definition continuing_lookup a key L k w sign t E F ret K M r St :=
   prepared_lookup a key L k w sign t E F ret K M r St /\ refusal_after E a F L ret K M r /\
-  next_operand_after E a F L.
+  next_operand_after E a F L (system_exit E a ret K M).
 
 Lemma direct_until_lookup : forall i tau own h K k refute p a M n ds limits G r St w sign x y env places ret,
   let c := proposition_call refute a p k in let first := at_host i tau own h c K in
@@ -428,7 +529,12 @@ Proof.
     split.
     2: { split.
          2: { eapply take_restored;[exact Take|].
-              exact (take_right (actual i) refute a p n q w sign x y F M Early (Nat.lt_neq _ _ Low) EqN Y Width). }
+              apply (take_right (actual i) refute a p n q w sign x y F M Early (Nat.lt_neq _ _ Low) EqN Y Width).
+              intros cell0 d0 rows z g err Error. unfold F,eq_store,eq_memory.
+              rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
+              exact (builder_rejection (actual i) a err g k K (update a cell0 M) env places ret _ Reply Error
+                (reject_expression refute _ a p n (update a cell0 M) q w sign (Caller k::K) g err
+                  (RightValue d0 rows z) Error)). }
          refine (refused_value (actual i) a (S tick) f w sign t (proposition_lhs refute a p n) F N R r ret K M
            ltac:(lia) Fresh Take _).
          intros cell0 g answer Failed. unfold N,eq_store,eq_memory.
@@ -602,6 +708,8 @@ Definition truth_release E a ret F L k K M :=
 
 (* Between entry and the first call of value, truth only visits
    temporaries. A literal can return directly or impose 1 <= 0. *)
+Definition truth_exit_at E a k K M (cl : cell) := reject_to E k K (update a cl M).
+
 Definition truth_prefix E a ds limits G St k K M n start :=
   (exists d, n < d /\ passage E [] start (ends k K (State M d) (Normal (accepted VUnit)))) \/
   (exists ret J L d,
@@ -612,7 +720,7 @@ Definition truth_prefix E a ds limits G St k K M n start :=
     NativeKernelLinear.builder_at L a ds limits G fuel_bound St /\
     fetch L p = Some (enc_of_term x) /\ root p <> a /\ NativeKernelTrees.term_fits x /\
     fetch L ty = Some (type_value w s) /\ root ty <> a /\ fits_width w /\
-    delayed_refusal E a k K M ret J L /\ take_operand E a ret J L).
+    delayed_refusal E a k K M ret J L /\ take_operand E a ret J L (truth_exit_at E a k K M)).
 
 Definition truth_input E a ds limits G St t :=
   forall k K M n p holds,
@@ -759,8 +867,9 @@ Proof.
   - right. right. exists q,ty,t,u,sign,next,frames,L,g. split;[lia|].
     split;[exact (passage_join _ _ _ _ _ _ Test Call)|].
     refine (conj Kept (conj Fetch (conj Other (conj Small (conj TypeOf (conj Off (conj Width _))))))).
-    split;[|exact Next].
-    intros change f prior Bad. destruct (Reply change f prior Bad) as (price & c & result & Time & Error & Only & End).
+    assert (Lift : forall change f call, reject_to E ret J (changed_builder a change N) f call ->
+        reject_to E k K (changed_builder a change M) f call).
+    { intros change f call (price & c & result & Time & Error & Only & End).
     unfold N,primitive_heap,prim_heap,holds_heap in End. rewrite !changed_above in End by lia.
     exists price,c,result. split;[exact Time|]. split;[exact Error|].
     split;[exact Only|].
@@ -768,22 +877,25 @@ Proof.
     destruct result as [v|e].
     + destruct Error as (err & -> & _). cbn [ends]. unfold rejected. rewrite (Exit false err). do 2 apply pass_leave.
       eapply pass_control;[split;[reflexivity|intros;split;[exact I|reflexivity]]|intros;reflexivity|apply resting].
-    + do 2 apply pass_drop. apply builder_unwind.
+    + do 2 apply pass_drop. apply builder_unwind. }
+    split.
+    + intros change f prior Bad. exact (Lift change f _ (Reply change f prior Bad)).
+    + refine (take_operand_map _ _ _ _ _ _ _ Next _). intros cell. exact (Lift (Some cell)).
 Qed.
 
-Lemma failed_unbounded_prefix : forall E a p cl M n holds k K f result,
+Lemma failed_unbounded_prefix_at : forall E a p cl M n holds k K f result pos,
   let N := primitive_heap M n holds p cl in
   let b := primitive_pointer p cl in let ret := fit_exact a p n in
   let F := prim_frames n k K in
   early_value result ->
-  reject_to E k K M f (ends (from_lhs (at_cell a) b) (Caller ret::F) (State N f) result).
+  reject_to E k K M f (ends (at_value pos (at_cell a) b) (value_frames pos ret F) (State (value_locals pos N) f) result).
 Proof.
   intros * Bad. destruct result as [v|e].
   2: { exists [],f,(Thrown e). split;[lia|]. split;[exact I|]. split;[exact Bad|].
-       refine (passage_join _ [] _ _ [] _ _ _);[exact (value_unwinds E N f (at_cell a) b LeftValue e ret F)|].
+       refine (passage_join _ [] _ _ [] _ _ _);[exact (value_unwinds E N f (at_cell a) b pos e ret F)|].
        do 2 apply pass_drop. apply builder_unwind. }
   destruct Bad as (err & -> & Error).
-  pose proof (value_rejected E N f (at_cell a) b LeftValue err ret F Error) as Exit.
+  pose proof (value_rejected E N f (at_cell a) b pos err ret F Error) as Exit.
   set (d := after err (S f)) in *.
   assert (Time : f < d) by (unfold d,after;destruct (owns_storage err);lia).
   unfold forwarded in Exit. destruct (refusal E err (S f)) as [e|] eqn:BadCopy.
@@ -796,6 +908,16 @@ Proof.
     exists (copy_request err (S f) ++ price),c,r. split;[lia|]. split;[exact Failure|].
     split;[exact Only|].
     exact (passage_join _ _ _ _ _ _ Exit Out).
+Qed.
+
+Lemma failed_unbounded_prefix : forall E a p cl M n holds k K f result,
+  let N := primitive_heap M n holds p cl in
+  let b := primitive_pointer p cl in let ret := fit_exact a p n in
+  let F := prim_frames n k K in
+  early_value result ->
+  reject_to E k K M f (ends (from_lhs (at_cell a) b) (Caller ret::F) (State N f) result).
+Proof.
+  intros * Bad. exact (failed_unbounded_prefix_at E a p cl M n holds k K f result LeftValue Bad).
 Qed.
 
 Lemma paired_prefix : forall E a ds limits G St o w s x y,
@@ -815,7 +937,7 @@ Proof.
   pose proof (select_truth E a p cl M n holds o w s [x;y] k K Back Found Live Input
     Data Count (andb_false_r _)) as Dispatch.
   unfold selected_command,selected_clock,compares,represents in Dispatch.
-  pose proof Data as (Slot & Current & Prim & _ & fs & This).
+  pose proof Data as (Slot & Current & Prim & Flag & fs & This).
   assert (Args : fetch N (NativeCxxValue.member b F_arguments) =
       Some (VVec (RClass C_Term) [enc_of_term x;enc_of_term y])).
   { eapply NativeCxxLogic.fetch_member;[exact Prim|reflexivity]. }
@@ -824,12 +946,16 @@ Proof.
   right. right.
   assert (Call : exists ret J c, n < c /\
     passage E [] start (Running (value_call (at_cell a) b cl 0 ret) J (State N c)) /\
-    delayed_refusal E a k K M ret J N /\ take_operand E a ret J N).
+    delayed_refusal E a k K M ret J N /\ take_operand E a ret J N (truth_exit_at E a k K M)).
   { destruct Op as [Cmp|Fits].
     - rewrite Cmp in Dispatch.
       exists (compare_lhs a p n),F,(S d). split;[lia|].
       split;[exact (passage_join _ _ _ _ _ _ Dispatch (compare_first E a p cl M n holds o w s x y F d Data))|].
-      split;[|exact CmpTail].
+      split.
+      2: { apply (CmpTail holds Flag Cmp). intros cell c rows z f err Error. unfold N,primitive_heap,prim_heap,holds_heap.
+           rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
+           exact (truth_refusal E f err k K (update a cell M) _ Error
+             (reject_comparison E a p n (update a cell M) holds cl (Caller k::K) f err (RightValue c rows z) Error)). }
       intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
       rewrite !changed_above by lia. destruct result as [v|e].
       + destruct Bad as (err & -> & Error). exact (truth_refusal E f err k K (changed_builder a change M) _ Error
@@ -840,9 +966,14 @@ Proof.
       rewrite No,Fits in Dispatch.
       exists (from_lhs (at_cell a) b),(Caller (fit_exact a p n)::F),(S (S d)).
       split;[lia|]. split.
-      2: { split;[|exact (FitTail (fit_exact a p n))]. intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
-           rewrite !changed_above by lia.
-           exact (failed_unbounded_prefix E a p cl (changed_builder a change M) n holds k K f result Bad). }
+      2: { split.
+           - intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
+             rewrite !changed_above by lia.
+             exact (failed_unbounded_prefix_at E a p cl (changed_builder a change M) n holds k K f result LeftValue Bad).
+           - apply FitTail. intros cell c rows z f err Error. unfold N,primitive_heap,prim_heap,holds_heap.
+             rewrite !NativeCxxHeapLogic.update_cons_ne by lia.
+             exact (failed_unbounded_prefix_at E a p cl (update a cell M) n holds k K f (value_error err)
+               (RightValue c rows z) (ex_intro _ err (conj eq_refl Error))). }
       refine (passage_join _ [] _ _ [] _ (passage_join _ _ _ _ _ _ Dispatch
         (exact_called E a p cl M n holds o w s x y F (S d) Data)) _).
       exact (unbounded_first E N (S d) (at_cell a) b o w s x y (fit_exact a p n) F fs cl This Prim Slot Current). }
@@ -1005,12 +1136,11 @@ Proof.
       split;[exact (walks_together _ _ _ Move _ _ Walk)|]. split;[exact Linked|].
       split.
       2: { split;[exact Valid|]. split;[exact Key|].
-           assert (After : forall change g0 result, early_value result ->
+           assert (Finish : forall change g0 start, reject_to (actual i) cb
+               (truth_stack (Caller k::K) n f d j) (changed_builder a change N) g0 start ->
              exists price clock answer, g0 <= clock /\ rejected_system answer /\
-               passage (actual i) price (ends cont J (State (changed_builder a change L) g0) result)
-                 (ends leave K (State (changed_builder a change M) clock) answer)).
-           { intros change g0 result Failed.
-             destruct (Decline change g0 result Failed) as (price & b & r & Large & Error & Only & Old).
+               passage (actual i) price start (ends leave K (State (changed_builder a change M) clock) answer)).
+           { intros change g0 start (price & b & r & Large & Error & Only & Old).
              unfold N,truth_store,eq_store,eq_memory,NativeUnrTableBuildNormalCompare.normalized_pair,
                NativeUnrTableBuildNormalPair.normal_slot in Old.
              rewrite !changed_above in Old by lia.
@@ -1018,10 +1148,16 @@ Proof.
                k K cb env places ret b r Reply Answer Error) as (tail & clock & answer & Final & Preserve & Exit).
              exists (price ++ tail),clock,answer. split;[lia|]. split;[exact (Preserve Only)|].
              exact (passage_join _ _ _ _ _ _ Old Exit). }
+           assert (After : forall change g0 result, early_value result ->
+             exists price clock answer, g0 <= clock /\ rejected_system answer /\
+               passage (actual i) price (ends cont J (State (changed_builder a change L) g0) result)
+                 (ends leave K (State (changed_builder a change M) clock) answer)).
+           { intros change g0 result Failed. exact (Finish change g0 _ (Decline change g0 result Failed)). }
            destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Current) as (fields & Obj).
            pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ Seen)) as Low.
            split.
-           2: { split. 2: { eapply take_restored; [exact Take|exact Tail]. }
+           2: { split. 2: { eapply take_restored; [exact Take|].
+                   refine (take_operand_map _ _ _ _ _ _ _ Tail _). intros cell. exact (Finish (Some cell)). }
                  exact (refused_value (actual i) a g c w s y cont J L R fuel_bound ret K M Low Fresh Take
                   (fun cl => After (Some cl))). }
            do 7 eexists.
@@ -1070,7 +1206,7 @@ Definition first_operation_for i first own a ret K M St P :=
 Definition with_refusals i first own a ret K M St P :=
   operation_with (fun frames L cl (H : Prop) => H /\
     refusal_after (actual i) a frames L ret (Automatic a::K) ((a,cl)::M) (Nat.pred fuel_bound) /\
-    next_operand_after (actual i) a frames L)
+    next_operand_after (actual i) a frames L (system_exit (actual i) a ret (Automatic a::K) ((a,cl)::M)))
     i first own a ret K M St P.
 
 Lemma operation_entry : forall i first own a ret K M St P,

@@ -358,7 +358,7 @@ Proof.
     rows (snd poly) prefix R post site tau live clock rho held mem op J End Path Low Ty Input Split Start Tail Seen Source
     _ Preserved)
     as [Done|Later];[now left|right].
-  destruct Later as [[Changed _]|([start Ended] & Level & _)];[now left|right].
+  destruct Later as [[Changed _]|(start & _ & Ended & Level & _)];[now left|right].
   refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _
     (Nat.le_refl _) End Frame Level Ended _).
   intros f' w' s' t' k' K' L' R' Stack Heap Move Update path who tick Returned Through _.
