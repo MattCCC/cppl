@@ -315,7 +315,7 @@ Definition loop_saved (open_case : Prop) i init es z a own n F M d key s (poly :
           (Linear.with_value St 0 s t (Linear.mkE ts x)) /\
         saved_fields i init a start /\ Linear.sdivs St = [] /\
         variable_guard i init es z a (Linear.svarmap St) start /\
-        Linear.svalues St = [] /\ rows_fit rows)).
+        Linear.svalues St = [] /\ rows_fit rows /\ fits_wide x)).
 
 Lemma exact_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -382,7 +382,7 @@ Proof.
   2: { split;[exact (conj Reads Divs)|].
        split;[exact (proj1 (empty_division_model _ _ _ _ _ _ _ Model) NoDiv)|].
        split;[exact (variable_guard_from _ _ _ _ _ _ _ _ _ _ _ _ Model Known)|].
-       exact (conj (empty_cache_model _ _ _ _ _ _ _ Model Empty) Fits). }
+       exact (conj (empty_cache_model _ _ _ _ _ _ _ Model Empty) (conj Fits Wide)). }
   refine (Update _ _ _ _ _ _ _ _ Model (proj1 Input) Key FitsKey Same Fits Wide _ Valid).
   split.
   - destruct (NativeKernelLinearValueModel.gathered_keeps (NativeKernelInterface.signature_of ds)

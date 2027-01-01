@@ -1018,7 +1018,7 @@ Definition saved_factor_caller i init es z a (first : bool) own n F N ys x :=
       through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
       NativeKernelLinear.builder_at R a ds limits G fuel_bound B /\
       Linear.sdivs B = [] /\ variable_guard i init es z a (Linear.svarmap B) start /\
-      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\ rows_fit ys).
+      (if first then NativeUnrTablePathCoverage.cache_room 0 B else cache_space B) /\ rows_fit ys /\ fits_wide x).
 
 Lemma saved_wrap_caller : forall (first : bool) i init es z a own n F U N d key ys x w s t dest,
   calling (snd z) = Some dest -> value_frame a n F U ->
@@ -1056,7 +1056,7 @@ Proof.
   - refine (Update _ _ _ _ _ _ _ _ Model Low KeyN Typed _ Fit Wide Desc Valid).
     split;[exact Order|split;reflexivity].
   - split;[exact Divs|]. split;[exact Vars|].
-    split;[|exact Fit].
+    split;[|exact (conj Fit Wide)].
     enough (Space : NativeUnrTablePathCoverage.cache_room 0 (Linear.with_value B w s t (Linear.mkE ys x))).
     { destruct first;[exact Space|exact (uncharged_space _ Space)]. }
     unfold NativeUnrTablePathCoverage.cache_room. cbn [Linear.with_value Linear.svalues Linear.svars].
@@ -1338,7 +1338,7 @@ Definition direct_saved prefix_rows i init es z a sign own M n F w poly route am
       through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\
       Normalize.read w sign t = poly /\ fetch M (at_cell key) = Some (enc_typed w sign t) /\
       NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) reg /\
-      rows_fit rows /\ saved_model a M d key rows x (Nat.pred fuel_bound) fuel_bound R /\
+      rows_fit rows /\ fits_wide x /\ saved_model a M d key rows x (Nat.pred fuel_bound) fuel_bound R /\
       NativeKernelLinear.builder_at R a ds limits G fuel_bound
         (Linear.with_value reg w sign t (Linear.mkE rows x))).
 
@@ -1490,7 +1490,7 @@ Proof.
     exists start,d,key,ds,limits,G,t.
     split;[exact Clear|]. split;[exact Flow|]. split;[exact Cache|].
     split;[exact PolyRead|]. split;[exact Key|]. split;[exact Model|].
-    split;[exact Fits|]. split;[exact Update|].
+    split;[exact Fits|]. split;[exact Wide|]. split;[exact Update|].
     exact (Update _ _ _ _ _ _ _ _ Model (proj1 Input) Key Typed Same Fits Wide Desc Valid). }
   intros U count term addr key d F poly amount (Input & Reg & (((Norm & Frame) & (t & PolyRead & Typed & Key)) & History) & Step & head & ms & First)
     Low Other Read Valid Width Wide [cf Centered] Item.
