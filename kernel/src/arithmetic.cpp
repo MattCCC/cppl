@@ -26,6 +26,19 @@ std::unexpected<CoreError> fail(CoreErrorKind kind, std::string detail) {
     return std::unexpected(CoreError{kind, std::move(detail)});
 }
 
+// The two operands of a term, moved into place in the order given. A braced
+// list would copy each of them into the vector, since the elements of an
+// initializer list are const. The parameters are references, so a call
+// evaluates nothing but its argument expressions before the first operand is
+// placed.
+std::vector<Term> operands_of(Term&& first, Term&& second) {
+    std::vector<Term> operands;
+    operands.reserve(2);
+    operands.push_back(std::move(first));
+    operands.push_back(std::move(second));
+    return operands;
+}
+
 // Machine types only: `@Z` has no width to mask to and no half.
 std::uint64_t mask(const IntType& type) {
     return type.width >= 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << type.width) - 1u;
@@ -526,7 +539,7 @@ std::expected<Polynomial, CoreError> polynomial(const Term& normal, IntType type
 Term render_factors(const IntType& type, const std::vector<Term>& factors) {
     Term product = factors.front();
     for (std::size_t index = 1; index < factors.size(); ++index) {
-        product = Term::primitive(PrimOp::MulWrap, type, {std::move(product), factors[index]});
+        product = Term::primitive(PrimOp::MulWrap, type, operands_of(std::move(product), Term{factors[index]}));
     }
     return product;
 }
@@ -546,7 +559,7 @@ Term render(const Polynomial& polynomial) {
         if (coefficient == 1) {
             return product;
         }
-        return Term::primitive(PrimOp::MulWrap, type, {literal_of(type, coefficient), std::move(product)});
+        return Term::primitive(PrimOp::MulWrap, type, operands_of(literal_of(type, coefficient), std::move(product)));
     };
 
     // Terms with a positive coefficient are added, in monomial order; then the
@@ -558,7 +571,8 @@ Term render(const Polynomial& polynomial) {
             continue;
         }
         Term term = scaled(monomial.factors, monomial.coefficient);
-        sum = sum ? Term::primitive(PrimOp::AddWrap, type, {std::move(*sum), std::move(term)}) : std::move(term);
+        sum = sum ? Term::primitive(PrimOp::AddWrap, type, operands_of(std::move(*sum), std::move(term)))
+                  : std::move(term);
     }
     for (const Monomial& monomial : polynomial.monomials) {
         if (!negative(monomial.coefficient)) {
@@ -566,7 +580,7 @@ Term render(const Polynomial& polynomial) {
         }
         Term term = scaled(monomial.factors, magnitude(monomial.coefficient));
         Term minuend = sum ? std::move(*sum) : literal_of(type, 0);
-        sum = Term::primitive(PrimOp::SubWrap, type, {std::move(minuend), std::move(term)});
+        sum = Term::primitive(PrimOp::SubWrap, type, operands_of(std::move(minuend), std::move(term)));
     }
     if (polynomial.constant != 0) {
         if (!sum) {
@@ -574,9 +588,10 @@ Term render(const Polynomial& polynomial) {
         }
         if (negative(polynomial.constant)) {
             return Term::primitive(PrimOp::SubWrap, type,
-                                   {std::move(*sum), literal_of(type, magnitude(polynomial.constant))});
+                                   operands_of(std::move(*sum), literal_of(type, magnitude(polynomial.constant))));
         }
-        return Term::primitive(PrimOp::AddWrap, type, {std::move(*sum), literal_of(type, polynomial.constant)});
+        return Term::primitive(PrimOp::AddWrap, type,
+                               operands_of(std::move(*sum), literal_of(type, polynomial.constant)));
     }
     return sum ? std::move(*sum) : literal_of(type, 0);
 }
