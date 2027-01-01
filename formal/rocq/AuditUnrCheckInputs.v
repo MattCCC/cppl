@@ -85,6 +85,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.false_fee
   NativeUnrCheckDelivery.initial_turn
   NativeUnrCheckDelivery.false_answer
+  NativeUnrCheckDelivery.after_comparison
   NativeUnrCheckDelivery.normal_before_charge
   NativeUnrCheckDelivery.measured_selection
   NativeUnrCheckDelivery.start_translation
@@ -112,6 +113,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.advance_truth
   NativeUnrCheckDelivery.selected_after_tests
   NativeUnrCheckDelivery.both_before_load
+  NativeUnrCheckDelivery.lookup_after_tests
+  NativeUnrCheckDelivery.advance_pair
   NativeUnrCheckDelivery.operand_before_load
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system
