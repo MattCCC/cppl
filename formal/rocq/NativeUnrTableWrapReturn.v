@@ -99,7 +99,7 @@ Lemma return_in_run : forall i init es z,
   returned_product i init es z a M c f ty k J v ix w tau own x nrow xs clk.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Old Field Fresh Wide Neg
-    [Lost|(pre & [r node] & post & out & live & result & gen & Split & Before & Keep & Back & At & Donor & Target & Served)].
+    [Lost|(_ & pre & [r node] & post & out & live & result & gen & _ & Split & Before & Keep & Back & At & Donor & Target & Served)].
   { right;now left. }
   cbn [snd] in Back. subst node.
   set (n := S c) in *. set (ps := [(0,v);(ix,neg_mod w)]) in *.
@@ -358,6 +358,7 @@ Proof.
   - right;right. rewrite Decision. exists tag,H,cs. split;[exact Entry|].
     eapply (bound_forget_reads start). exact Bound.
 Qed.
+Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
 
 Definition wrap_scan_by (keep : Linear.state -> Prop) i init es z a own M n term ty f key d F w s poly amount :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
@@ -376,7 +377,8 @@ Definition wrap_scan_by (keep : Linear.state -> Prop) i init es z a own M n term
       S d < b /\ 0 < ix /\ fits_index ix /\ NativeKernelLinear.machine_width w /\
       NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound)
         (with_wrap St w s v (Linear.mkE ps x)) /\
-      limit_item i init es z a L c (S d) ty k J ys tau own g /\
+      (exists prefix, calls_before (reads_field (cache_field a)) i init a (List.length prefix) /\
+         limit_item prefix i init es z a L c (S d) ty k J ys tau own g) /\
       wrap_continues i b J K ret k /\ keep St /\
       (fits_wide amount -> negative_product i init es z a L c (S d) ty k J amount [(ix,neg_mod w)] tau own g /\
        after_first_product i init es z a L c (S d) ty k J amount ix (neg_mod w) [] tau own g /\
@@ -398,13 +400,13 @@ Lemma scan_wrap_from : forall keep i init es z,
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   wrap_scan_by keep i init es z a own M n term ty f key d F w s poly amount.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Below Ty Other OK Nonzero [Full|[Raised|(cl & Reply)]].
+  intros * Ready Ow Fit Earlier Prior. intros * End Below Ty Other OK Nonzero (origin & Clear & [Full|[Raised|(cl & Reply)]]).
   - right;now left.
   - right;right;now left.
   - destruct Reply as [Err|Next].
     { right;right;right. exists cl. now left. }
     destruct Next as (tau & b & lo & hi & pre & data & site & rest & h & c & ds & limits &
-      G & St & v & g & k & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Model & Table & After & Extra).
+      G & St & v & g & k & Flow & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Model & Table & After & Extra).
     set (U := update a cl M) in *.
     set (ix := List.length (Linear.svars St)) in *.
     set (x := Linear.centered w (snd poly)) in *.
@@ -429,10 +431,10 @@ Proof.
          constrained_range i init es z a L c (S d) ty k K amount ix w s tau own g x /\
          bounded_range i init es z a L c (S d) ty k K amount ix w s tau own g x)).
     { destruct (NativeCxxInteger.in_kind (KI 128) amount) eqn:Bound.
-      - destruct (scaled_in_run _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
+      - destruct (scaled_in_run pre _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
           [(ix,neg_mod w)] tau own g rho held mem cmd J End
           (proj1 (NativeKernelLinear.wide_in_kind amount) Bound) Item) as [Done|Product];[now left|].
-        destruct (product_in_range _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
+        destruct (product_in_range pre _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
           ix (neg_mod w) [] tau own g rho held mem cmd J End Item Product) as [Done|Next];[now left|].
         destruct (product_at_end _ _ _ _ Ready Ow Fit Earlier Prior a L c (S d) ty k K amount
           ix w tau own g x rho held mem cmd J End (proj1 (proj2 Item)) Field Width Index Valid Next)
@@ -461,7 +463,10 @@ Proof.
     destruct Turn as [Done|Paid];[now left|].
     right;right;right. exists cl. right. exists tau,b,lo,hi,c,ds,limits,G,St,v,g,k.
     split;[exact Fresh|]. split;[exact Index|]. split;[exact Valid|]. split;[exact Width|].
-    exact (conj Model (conj Item (conj After (conj Extra Paid)))).
+    split;[exact Model|]. split;[|exact (conj After (conj Extra Paid))].
+    exists pre. split;[|exact Item].
+    exact (other_fields _ _ _ _ Flow a F_values_ ltac:(discriminate)
+      (proj1 Clear F_values_ ltac:(discriminate) ltac:(discriminate))).
 Qed.
 
 Lemma scan_wrap : forall i init es z,
@@ -499,7 +504,7 @@ From CppL Require Import NativeUnrTableFactorLimit NativeUnrTableBuildBoundary
 From CppL Require NativeKernelLinearSteps NativeKernelLinearValueModel.
 From Stdlib Require Permutation.
 
-Definition wrap_rows_with (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop)
+Definition wrap_rows_with (loss : Prop) (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -> Prop)
     (failed : NativeCxxLogic.heap -> (nat -> nat) -> nat -> ending rv -> Prop)
     i init es z state a own M n term ty f key d F w s poly ps :=
   let x := Linear.centered w (snd poly) in
@@ -511,21 +516,21 @@ Definition wrap_rows_with (finish : NativeCxxLogic.heap -> list (nat * Z) -> Z -
       failed N tau b r /\
       past_result i init es z tau own (fun v => prepared_exit n (CReturn v)) F (State N b) r) \/
      exists gen ix, 0 < ix /\ fits_index ix /\
-       after_save_at gen i init es z a state own N term ty n f key d F w s poly
+       after_save_by loss gen i init es z a state own N term ty n f key d F w s poly
          (ps ++ [(ix,neg_mod w)]) x /\ finish N (ps ++ [(ix,neg_mod w)]) x).
 
 Definition wrap_exit_with finish failed i init es z state a own M n term ty f key d F w s poly amount :=
-  wrap_rows_with finish failed i init es z state a own M n term ty f key d F w s poly [(0,amount)].
+  wrap_rows_with (cache_write i init es z state a) finish failed i init es z state a own M n term ty f key d F w s poly [(0,amount)].
 
 Definition wrap_exit i init es z state a :=
   wrap_exit_with (fun _ _ _ => True) (fun N _ _ _ => NativeKernelLinear.level_at N a (Nat.pred fuel_bound))
     i init es z state a.
 
-Definition wrap_rows_exit i init es z state a :=
-  wrap_rows_with (fun _ _ _ => True) (fun N _ _ _ => NativeKernelLinear.level_at N a (Nat.pred fuel_bound))
+Definition wrap_rows_exit loss i init es z state a :=
+  wrap_rows_with loss (fun _ _ _ => True) (fun N _ _ _ => NativeKernelLinear.level_at N a (Nat.pred fuel_bound))
     i init es z state a.
 
-Lemma save_wrapped_rows : forall i init es z a,
+Lemma save_wrapped_rows : forall (loss : Prop) i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall own M n term ty f key d F w s poly ps cl ds limits G St v tag H cs j list g tau m
@@ -547,11 +552,13 @@ Lemma save_wrapped_rows : forall i init es z a,
   bounds_written tag cs ys x w s (scaled_rows ys (-1)) (-x) j list ->
   es = pre ++ suffix -> runs (initial i init) pre entry -> runs entry suffix z ->
   client_at i first (tau,Running code K (State P m)) -> stored_terms (fst data) (S d) ys ->
+  ((cache_write i init es z (src held mem) a -> loss) \/
+    calls_before (reads_field (cache_field a)) i init a (List.length pre) /\ Linear.svalues St = []) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  wrap_rows_exit i init es z (src held mem) a own M n term ty f key d F w s poly ps.
+  wrap_rows_exit loss i init es z (src held mem) a own M n term ty f key d F w s poly ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Input Builder Room Index Valid Width Safe Inc Order
-    Old Written Cut Beg Tail At Stored.
+    Old Written Cut Beg Tail At Stored Guard.
   assert (Positive : Syntax.int_ok w = true).
   { apply andb_true_iff. split;apply Nat.leb_le;apply Width. }
   assert (Original : expr_equiv ps x e).
@@ -581,9 +588,16 @@ Proof.
   { exact (save_begin a ty term (at_cell (S n)) (at_cell f) key (at_cell d) (S d) (RClass 9%positive)
       (normalized_type (frame_env a term ty n)) (polynomial_type env) (fun u => Leave (prepared_exit n u))). }
   unfold entry,first in Beg,Tail,At. rewrite Save in Beg,Tail,At.
+  assert (Preserved : pre = es -> cache_write i init es z (src held mem) a ->
+      memory (src held mem) = P -> loss).
+  { intros <- WrittenCache Equal. destruct Guard as [Open|[Reads Empty]];[exact (Open WrittenCache)|].
+    exfalso. refine (NativeUnrTableSystemResume.cache_not_written _ _ _ _ _ _ Ready Ow Fit Earlier Reads _ WrittenCache).
+    rewrite Equal. unfold P,expression_cells.
+    rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
+    apply (no_saved_values _ _ _ _ _ _ _ Model). destruct w;exact Empty. }
   destruct (save_stored_in_run _ _ _ _ _ Ready Ow Fit Earlier Prior own N term ty n f key d F w s poly g
     ys x pre data suffix out tau h m rho held mem cmd J End Path Low Typed InputN Cut Beg Tail At Source
-    (cache_write i init es z (src held mem) a) (fun _ Changed _ => Changed))
+    loss Preserved)
     as [Done|Later];[now left|].
   right;right. exists N. split;[apply NativeKernelLinearMembers.moved_step;now exists cl|].
   right. exists g,ix. exact (conj Index (conj Valid (conj Later I))).
@@ -620,12 +634,12 @@ Proof.
     split;[split;[exact Valid|exact (NativeUnrTablePathWrapText.negative_modulus_fits _ Width)]|exact I]. }
   assert (Order : LinearCanonical.increasing ys).
   { constructor;[constructor;constructor|constructor;[exact Index|constructor]]. }
-  exact (save_wrapped_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly ps cl ds
+  exact (save_wrapped_rows (cache_write i init es z (src held mem) a) _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly ps cl ds
     limits G St v tag H cs j list g tau m pre data suffix out h rho held mem cmd J End Path Low Away Ty Input
-    Builder Room Index Valid Width Safe ltac:(constructor;constructor) Order Old Written Cut Beg Tail At Stored).
+    Builder Room Index Valid Width Safe ltac:(constructor;constructor) Order Old Written Cut Beg Tail At Stored (or_introl (fun x => x))).
 Qed.
 
-Lemma exit_from_bound_rows : forall i init es z a,
+Lemma exit_from_bound_rows : forall (loss : Prop) origin i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall own M n term ty f key d F w s poly ps cl ds limits G St v g tau b lo hi k
@@ -642,15 +656,17 @@ Lemma exit_from_bound_rows : forall i init es z a,
   room St -> S d < b -> 0 < ix -> fits_index ix -> NativeKernelLinear.machine_width w -> rows_fit ys ->
   LinearCanonical.increasing ps -> LinearCanonical.increasing ys ->
   wrap_continues i b T K ret k ->
+  ((cache_write i init es z (src held mem) a -> loss) \/
+    calls_before (reads_field (cache_field a)) i init a (List.length origin) /\ Linear.svalues St = []) ->
   (exists tag H cs, lookup a L = Some (Cell tag (around H cs)) /\
-    bound_response_kept i init es z a L tau own k T H (bounds_written tag cs ys x w s (scaled_rows ys (-1)) (x * -1))
+    indexed_along origin i init es z a L tau own k T H (bounds_written tag cs ys x w s (scaled_rows ys (-1)) (x * -1))
       (fun last => stored_terms last (S d) ys)) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  wrap_rows_exit i init es z (src held mem) a own M n term ty f key d F w s poly ps.
+  wrap_rows_exit loss i init es z (src held mem) a own M n term ty f key d F w s poly ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Input Builder Room Fresh Index Valid
-    Width Safe Inc Order Next (tag & H & cs & Old & Q & m & r & pre & [data point] & post & out & h &
-    Cut & Beg & Tail & Place & At & Reply & Retained & j & list & Change & Written).
+    Width Safe Inc Order Next Guard (tag & H & cs & Old & Q & m & r & pre & [data point] & post & out & h &
+    Flow & Cut & Beg & Tail & Place & At & Reply & Retained & j & list & Change & Written).
   cbn [snd] in Place. subst point.
   set (N := update a (Cell j (around H list)) U).
   set (P := expression_cells N d w s poly g ys x).
@@ -676,15 +692,17 @@ Proof.
   - assert (Read : lookup (S d) V = Some (Cell g (enc_expression ys x))).
     { unfold V,registration_cells,range_cells,wrap_index. rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia.
       apply NativeCxxHeapLogic.lookup_cons_eq. }
-    destruct (follow_terms _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h T V m (S d) g _ ys x
+    destruct (follow_terms_from _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h T V m (S d) g _ ys x
       (k (accepted VUnit)) (ret CNext) K P (S m) [] dest Cut Beg Tail End At Read
       (NativeCxxHeapLogic.lookup_cons_eq _ _ _) (Retained eq_refl) OK)
-      as (prefix & data1 & suffix & saved & Split & Before & Keep & Seen & Stored).
-    refine (save_wrapped_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly ps cl ds
+      as (prefix & data1 & suffix & saved & Leave & Split & Before & Keep & Seen & Stored).
+    refine (save_wrapped_rows loss _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly ps cl ds
       limits G St v tag H cs j list g tau (S m) prefix data1 suffix out saved rho held mem cmd J
-      End Path Low Away Ty Input Builder Room Index Valid Width Safe Inc Order Get _ Split Before Keep Seen Stored).
-    replace (x * -1)%Z with (- x)%Z in Written by lia.
-    exact (Written eq_refl).
+      End Path Low Away Ty Input Builder Room Index Valid Width Safe Inc Order Get _ Split Before Keep Seen Stored _).
+    + replace (x * -1)%Z with (- x)%Z in Written by lia.
+      exact (Written eq_refl).
+    + destruct Guard as [Open|[Reads Empty]];[now left|right].
+      exact (conj (other_fields _ _ _ _ (after_reads _ _ _ _ _ _ Flow Leave) a F_values_ ltac:(discriminate) Reads) Empty).
   - assert (Nonempty : msg <> "") by (destruct Kind as [->| ->];discriminate).
     specialize (Fail msg Nonempty). unfold wrap_exception in Fail.
     right;right. exists N. split;[exact Move|]. left.
@@ -734,9 +752,12 @@ Proof.
     split;[split;[exact Valid|exact (NativeUnrTablePathWrapText.negative_modulus_fits _ Width)]|exact I]. }
   assert (Order : LinearCanonical.increasing ys).
   { constructor;[constructor;constructor|constructor;[exact Index|constructor]]. }
-  exact (exit_from_bound_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly
+  destruct Both as (tag & H & cs & Entry & N & c & r & pre & point & suffix & out & live & Kept).
+  refine (exit_from_bound_rows (cache_write i init es z (src held mem) a) pre _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s poly
     [(0,amount)] cl ds limits G St v g tau b lo hi k rho held mem cmd J End Path Low Away Ty Input Builder
-    Room Fresh Index Valid Width Safe ltac:(constructor;constructor) Order Next Both).
+    Room Fresh Index Valid Width Safe ltac:(constructor;constructor) Order Next (or_introl (fun x => x)) _).
+  exists tag,H,cs. split;[exact Entry|]. exists N,c,r,pre,point,suffix,out,live.
+  split;[intros ? ? ? ? A;exact A|exact Kept].
 Qed.
 
 Lemma range_exit : forall i init es z a,
@@ -828,15 +849,15 @@ Proof.
         Fresh Index Valid Width After Bound).
 Qed.
 
-Definition finite_caller i init es z state a own M n F w (poly : Normalize.poly) ps :=
-  (exists clock, prior_tree i init es clock) \/ cache_write i init es z state a \/
+Definition finite_caller open_case i init es z state a own M n F w (poly : Normalize.poly) ps :=
+  (exists clock, prior_tree i init es clock) \/ (cache_write i init es z state a /\ open_case) \/
   (exists tau N c msg,
       (msg = NativeUnrTablePathMove.full_message \/ msg = constant_message \/ msg = overflow_text) /\
     value_released i init es z a own n F M tau N c (Normal (diagnostic_value msg))) \/
   exists N ix, NativeKernelLinearMembers.moved a M N /\ 0 < ix /\ fits_index ix /\
     caller_read i init es z a own n F N (ps ++ [(ix,neg_mod w)]) (Linear.centered w (snd poly)).
 
-Lemma finite_to_caller : forall prefix_rows i init es z a,
+Lemma finite_to_caller : forall (open_case : Prop) prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall own M n term ty f key d F w s poly ps rho held mem cmd J,
@@ -844,14 +865,14 @@ Lemma finite_to_caller : forall prefix_rows i init es z a,
   calling (snd z) = Some dest -> declaration_path i init es z (src held mem) a -> a < d -> root ty <> a ->
   fetch M ty = Some (type_value w s) -> value_frame a n F M -> save_input a d key M w s ->
   gathered_at prefix_rows a M w s poly (List.length (fst poly)) ps ->
-  wrap_exit_rows i init es z a own M n term ty f key d F w s poly ps ->
+  wrap_exit_rows open_case i init es z a own M n term ty f key d F w s poly ps ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  finite_caller i init es z (src held mem) a own M n F w poly ps.
+  finite_caller open_case i init es z (src held mem) a own M n F w poly ps.
 Proof.
-  intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Frame Input
+  intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End Path Low Away Ty Frame Input
     (ds0 & limits0 & G0 & St0 & ts & Base & _ & _ & Gather)
     [(tau & N & c & Released)|(cl & tau & b & lo & hi & c & ds & limits & G & St & v & g & k &
-      Fresh & Index & Valid & Width & Model & After & (Room & EarlierKeys) & Item)].
+      Fresh & Index & Valid & Width & Model & After & prefix & (Room & EarlierKeys & Status) & Item)].
   { right;right;right;left. exists tau,N,c,NativeUnrTablePathMove.full_message.
     split;[now left|exact Released]. }
   set (U := update a cl M) in *.
@@ -896,14 +917,18 @@ Proof.
     { apply Z.eqb_neq. unfold NativeUnrTablePathWrapText.negative_modulus. lia. }
     unfold ys,scaled_rows. rewrite map_app,filter_app. cbn [map filter fst snd]. rewrite NZ.
     intro Empty. apply app_eq_nil in Empty. discriminate (proj2 Empty). }
-  destruct (scaled_limits i init es z Ready Ow Fit Earlier Prior a L c (S d) ty k T ys tau own g x w s
+  destruct (scaled_limits prefix i init es z Ready Ow Fit Earlier Prior a L c (S d) ty k T ys tau own g x w s
     rho held mem cmd J End ltac:(lia) Away Layout Field Read Width Wide Safe Order FitRows Neg Nonempty Item)
     as [Done|[Lost|Both]].
   - now left.
   - right;left;now exists (S c).
-  - destruct (exit_from_bound_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
+  - assert (Guard : (cache_write i init es z (src held mem) a ->
+        cache_write i init es z (src held mem) a /\ open_case) \/
+        calls_before (reads_field (cache_field a)) i init a (List.length prefix) /\ Linear.svalues St = []).
+    { destruct Status as [Open|Tracked];[left;intro E;exact (conj E Open)|now right]. }
+    destruct (exit_from_bound_rows _ prefix _ _ _ _ _ Ready Ow Fit Earlier Prior own M n term ty f key d F w s
       poly ps cl ds limits G St v g tau b lo hi k rho held mem cmd J End Path Low Away Ty Input Model
-      Room Fresh Index Valid Width FitRows Inc Order After Both)
+      Room Fresh Index Valid Width FitRows Inc Order After Guard Both)
       as [Done|[Lost|(N & Moved & [Error|(gen & j & Pos & FitJ & Saved & _)])]].
     + now left.
     + right;now left.
@@ -920,8 +945,8 @@ Definition loop_delivered open_case prefix_rows i init es z state a own M n F w 
   loop_until open_case prefix_rows (fun _ P => P) i init es z state a own M n F w s poly term ty f key d /\
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
     loop_cases open_case prefix_rows (fun _ rows P => P /\
-      (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly rows /\
-                 finite_caller i init es z state a own U n F w poly rows))
+      (w <> 0 -> wrap_exit_rows open_case i init es z a own U n term ty f key d F w s poly rows /\
+                 finite_caller open_case i init es z state a own U n F w poly rows))
       (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
       i init es z state a own U n F w s poly term ty f key d.
 
@@ -951,12 +976,12 @@ Proof.
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. now left.
   - right. split;[exact Original|]. exists U. split;[exact Move|]. split;[exact InU|]. right;now left.
   - assert (Reach : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-      (w <> 0 -> finite_caller i init es z (src held mem) a own U n F w poly ps)).
+      (w <> 0 -> finite_caller open_case i init es z (src held mem) a own U n F w poly ps)).
     { destruct (Nat.eq_dec w 0) as [->|NZ];[right;contradiction|].
       assert (TyU : fetch U ty = Some (type_value w s)).
       { destruct Move as [cl ->]. unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Away.
         exact Ty. }
-      destruct (finite_to_caller prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own U n term ty f key d F w s poly ps
+      destruct (finite_to_caller open_case prefix_rows _ _ _ _ _ Ready Ow Fit Earlier Prior own U n term ty f key d F w s poly ps
         rho held mem op J End Path Low Away TyU (value_frame_moved _ _ _ _ _ Frame Move) InU Gather (Wrap NZ))
         as [Done|Exit];[now left|right;intros _;exact Exit]. }
     destruct Reach as [Done|Exit];[now left|].
@@ -966,8 +991,6 @@ Proof.
 Qed.
 
 From CppL Require NativeKernelLinearVariable LinearConsistency.
-Local Abbreviation cache_field a := (NativeCxxValue.member (at_cell a) F_values_).
-
 
 Lemma direct_first_values : forall prefix_rows a M w s poly rows parts cf ms,
   gathered_at prefix_rows a M w s poly 1 rows ->

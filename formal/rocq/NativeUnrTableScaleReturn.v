@@ -1004,12 +1004,13 @@ Proof.
       * destruct Result as [-> _]. destruct result;[reflexivity|contradiction].
 Qed.
 
-Definition product_post i init es z tau own f a M c K ps xs v ix ret :=
+Definition product_post origin i init es z tau own f a M c K ps xs v ix ret :=
   let clock := product_clock c in let k := drop_product ret in let J := Automatic c :: K in
   exists pre y suffix out saved result g',
     let ys := reduced_rows xs ix v result in
     let N := product_memory (working a M g' ys 0) c v in
     let back := response_point (actual i) tau own saved k J result 0 in
+    terms_only i init origin pre /\
     es = pre ++ suffix /\ runs (initial i init) pre y /\ runs y suffix z /\
     snd y = (A.outside false out back,0) /\ client_at i back (tau,ends k J (State N (S clock)) result) /\
     stored_terms (fst (fst y)) f ps /\ stored_terms (fst (fst y)) a ys /\
@@ -1028,7 +1029,7 @@ Lemma posted_product : forall i init es z,
   f <> a -> a <> c -> fetch N (variable_field row) = Some (V_index ix) -> fits_index ix -> fits_wide v ->
   Forall (fun n => n < ix) (map fst xs) ->
   (forall t, rows t = enc_terms xs -> keyed_by t (map fst xs)) -> stored_terms (fst data) f ps ->
-  product_post i init es z tau own f a M c K ps xs v ix ret.
+  product_post prefix i init es z tau own f a M c K ps xs v ix ret.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Old Fresh Key Index Wide Below Ordered Donor.
   assert (Get : lookup a N = Some (Cell g (enc_expression xs 0))).
@@ -1038,10 +1039,11 @@ Proof.
   destruct (appended_rows _ _ _ _ Ready Ow Fit Earlier Prior prefix data site e rest tau own h J N (product_clock c)
     a g xs 0%Z (variable_field row) ix (RLoc (at_cell c)) v (drop_product ret) dest Cut Beg Tail End At Get Key
     Wide (EmplaceLocal T_terms N _ _ Val (simple_wide _ Wide)) Index Below Ordered)
-    as (fs & r & post & out & raw & result & gen & L & t & _ & Split & Head & Rest & Back & Seen &
+    as (fs & r & post & out & raw & result & gen & L & t & Flow & Split & Head & Rest & Back & Seen &
       Written & Field & Rows & Saved & Frame & _ & _ & Served).
   pose proof (product_saved c v a M g xs 0%Z own h raw L gen t _ _ Fresh Written Field Rows) as Update.
   subst L. exists (prefix ++ fs),r,post,out,(NativeUnrTableCallbacks.at_clock raw (S (product_clock c))),result,gen.
+  split;[exact Flow|].
   split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|]. split;[exact Rest|].
   split;[exact Back|]. split;[exact Seen|]. exact (conj (Frame f ps Old Donor) (conj Saved Served)).
 Qed.

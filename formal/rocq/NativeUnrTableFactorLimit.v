@@ -737,6 +737,7 @@ Lemma product_iteration : forall i init es z,
     let rs := if Z.eqb v 0 then xs else xs ++ [(ix,v)] in
     let P := working (S n) (factor_memory n (-1) M) gen rs 0 in
     let start := at_host i tau own h (cont CNext) F in let target := (entry,(A.outside false out start,0)) in
+    terms_only i init pre prefix /\
     es = prefix ++ suffix /\ runs (initial i init) prefix target /\ runs target suffix z /\
     client_at i start (tau,Running (cont CNext) F (State P d)) /\ stored_terms (fst entry) f ps /\
     ((gen = 0 /\ rs = [] /\ factor_declaration i init es F) \/ stored_terms (fst entry) (S n) rs).
@@ -758,10 +759,11 @@ Proof.
     Safe ltac:(unfold fits_wide;lia)) as Steps.
   fold v in Steps. rewrite (proj2 (NativeKernelLinear.wide_in_kind _) Wide) in Steps.
   destruct (Z.eqb v 0) eqn:Zero.
-  { destruct (follow_expressions _ _ _ _ Ready Ow Fit Earlier Prior pre r site post tau own live F L clk
+  { destruct (follow_expressions_from _ _ _ _ Ready Ow Fit Earlier Prior pre r site post tau own live F L clk
       op (cont CNext) F L (product_clock clk) [] dest Split Before Keep End Seen Steps)
-      as (prefix & data & suffix & saved & Cut & Beg & Tail & At & Carry).
+      as (prefix & data & suffix & saved & Pass & Cut & Beg & Tail & At & Carry).
     right;right. exists prefix,data,site,suffix,saved,nrow,(product_clock clk).
+    split;[exact (reads_terms_only _ _ _ _ Pass)|].
     split;[exact Cut|]. split;[exact Beg|]. split;[exact Tail|]. split;[exact At|].
     split;[exact (Carry _ _ _ _ _ Get Get Source)|].
     destruct Target as [Birth|Stored];[now left|right].
@@ -771,9 +773,9 @@ Proof.
   set (N := product_memory L clk v).
   set (put := put_product (S n) row clk cont).
   set (Stack := Automatic clk::F).
-  destruct (follow_expressions _ _ _ _ Ready Ow Fit Earlier Prior pre r site post tau own live F L clk
+  destruct (follow_expressions_from _ _ _ _ Ready Ow Fit Earlier Prior pre r site post tau own live F L clk
     op put Stack N (product_clock clk) [] dest Split Before Keep End Seen Steps)
-    as (prefix & data & suffix & saved & Cut & Beg & Tail & At & Carry).
+    as (prefix & data & suffix & saved & Pass & Cut & Beg & Tail & At & Carry).
   assert (Lift : forall t, t < clk -> lookup t N = lookup t L).
   { intros t Limit. unfold N,product_memory. now rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. }
   assert (Key : fetch N (variable_field row) = Some (V_index ix)).
@@ -803,7 +805,7 @@ Proof.
   - destruct (posted_product i init es z Ready Ow Fit Earlier Prior prefix data site e suffix tau own saved
       f (S n) (factor_memory n (-1) M) clk F nrow ps xs v ix row cont dest Cut Beg Tail End At ltac:(unfold n;lia)
       ltac:(lia) Key Index Wide Below Ordered (Carry _ _ _ _ _ Get (eq_trans (Lift f Early) Get) Source))
-      as (front & [r1 node] & rest & out & raw & result & gen & Len & Head & Rem & Back & Here &
+      as (front & [r1 node] & rest & out & raw & result & gen & Put & Len & Head & Rem & Back & Here &
         Donor & Written & Served).
     cbn [snd] in Back. subst node.
     set (d := S (product_clock clk)).
@@ -815,10 +817,10 @@ Proof.
     set (rs := xs ++ [(ix,v)]).
     set (P := working (S n) (factor_memory n (-1) M) gen rs 0).
     set (U := product_memory P clk v).
-    destruct (follow_expressions _ _ _ _ Ready Ow Fit Earlier Prior front r1 out rest tau own raw (Automatic clk::F)
+    destruct (follow_expressions_from _ _ _ _ Ready Ow Fit Earlier Prior front r1 out rest tau own raw (Automatic clk::F)
       U d (Leave (cont CNext)) (cont CNext) F P d [] dest Len Head Rem End Here
       (pass_leave (actual i) clk (Cell 0 (V_wide v)) P d (cont CNext) F [] _ (resting _ _)))
-      as (back & entry & tail & final & Eq & Start & Path & Now & Framed).
+      as (back & entry & tail & final & Drop & Eq & Start & Path & Now & Framed).
     assert (Read : lookup f P = Some (Cell g (enc_expression ps x))).
     { unfold P,working,factor_memory,n. now rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. }
     assert (New : lookup (S n) P = Some (Cell gen (enc_expression rs 0)))
@@ -826,6 +828,7 @@ Proof.
     assert (Top : forall t, t < clk -> lookup t U = lookup t P).
     { intros t Bound. unfold U,product_memory. now rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. }
     right;right. exists back,entry,out,tail,final,gen,d.
+    split;[exact (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Pass) (after_reads _ _ _ _ _ _ Put Drop))|].
     split;[exact Eq|]. split;[exact Start|]. split;[exact Path|]. split;[exact Now|].
     split;[exact (Framed _ _ _ _ _ (eq_trans (Top f Early) Read) Read Donor)|].
     right. exact (Framed _ _ _ _ _ (eq_trans (Top (S n) Fresh) New) New Written).
@@ -856,6 +859,7 @@ Lemma scale_rows_in_run : forall i init es z,
   exists front D pending out suffix h t d,
     let start := at_host i tau own h (below_entry a q ty (successful rs amount)) (Caller k::J) in
     let pt := ((D,pending),(A.outside false out start,0)) in
+    terms_only i init pre front /\
     es = front ++ suffix /\ runs (initial i init) front pt /\ runs pt suffix z /\
     client_at i start (tau,Running (below_entry a q ty (successful rs amount)) (Caller k::J) (State M d)) /\
     stored_terms D f ps /\ outgoing D = Some t /\ rows t = enc_terms rs.
@@ -880,7 +884,7 @@ Proof.
   destruct (product_iteration _ _ _ _ Ready Ow Fit Earlier Prior a M c f ty k J ps tau own g nrow xs clk x
     ix val index remaining pre data site post live rho held mem cmd K End Old Field Pos Index Bound
     (every_nth _ _ _ _ _ Neg Pos) Below Ordered Cut Beg Tail Seen Source Target)
-    as [Done|[Lost|(prefix & r & out & suffix & h & gen & d & Split & Before & Keep &
+    as [Done|[Lost|(prefix & r & out & suffix & h & gen & d & BodyFlow & Split & Before & Keep &
       At & Donor & Written)]].
   - now left.
   - right;now left.
@@ -896,10 +900,10 @@ Proof.
     { exists (enc_expression ps x). exact (conj Get (conj (or_introl eq_refl) eq_refl)). }
     destruct remaining as [|m].
     + set (last := fun it => scale_loop 0 it (row_iter slot count) code leave).
-      destruct (terms_cursor _ _ _ _ Ready Ow Fit Earlier Prior prefix r out suffix tau own h F P d
+      destruct (terms_cursor_from _ _ _ _ Ready Ow Fit Earlier Prior prefix r out suffix tau own h F P d
         f g ps index 125 last rho held mem cmd K Split Before Keep End At Map Donor
         ltac:(lia) (or_intror eq_refl))
-        as [Done|(before & u & rest & final & Eq & Head & Run & Back & Stored)];[now left|].
+        as [Done|(before & u & rest & final & StepFlow & Eq & Head & Run & Back & Stored)];[now left|].
       assert (Finish : last (NativeUnrTableIterators.iterator_reply 125 slot index) = leave CNext).
       { change (scale_loop 0 (row_iter slot (S index)) (row_iter slot count) code leave = leave CNext).
         replace count with (S index) by lia.
@@ -911,23 +915,28 @@ Proof.
       destruct (scale_given_frame _ _ _ _ Ready Ow Fit Earlier Prior before u final rest tau own h (Caller k::J)
         f n M (below_entry a q ty) dest g ps x gen ys d Eq Head Run End Back
         ltac:(unfold n;lia) Field Wide Safe)
-        as (front & [[D pending] v] & tail & saved & _ & Cut1 & Beg1 & Tail1 & Back1 & At1 & Kept & Given).
+        as (front & [[D pending] v] & tail & saved & GiveFlow & Cut1 & Beg1 & Tail1 & Back1 & At1 & Kept & Given).
       cbn [snd] in Back1. subst v.
       destruct (Stored _ _ Written) as (addr & tag & t & Found & Table & Values).
       right;right. exists front,D,pending,final,tail,saved,t,(S (S (S (S d)))).
+      split;[exact (after_reads _ _ _ _ _ _ BodyFlow (through_join _ _ _ _ _ _ StepFlow GiveFlow))|].
       rewrite <- Next.
       split;[exact Cut1|]. split;[exact Beg1|]. split;[exact Tail1|]. split;[exact At1|].
       exact (conj (Kept f g ps x ltac:(unfold n;lia) Field (Stored _ _ Donor))
         (conj (Given addr tag t Found Table) Values)).
     + destruct (next_in_run _ _ _ _ Ready Ow Fit Earlier Prior prefix r out suffix tau own h F P d
         f g ps index m code leave rho held mem cmd K Split Before Keep End At Map Donor ltac:(lia))
-        as [Done|(before & u & rest & final & Eq & Head & Run & Back & Stored)];[now left|].
-      refine (IH m (Nat.lt_succ_diag_r _) (S index) gen ys d before u final rest h ltac:(lia)
-        Next Eq Head Run Back (Stored _ _ Donor) _).
-      destruct Written as [Birth|Written];[now left|right;exact (Stored _ _ Written)].
+        as [Done|(before & u & rest & final & StepFlow & Eq & Head & Run & Back & Stored)];[now left|].
+      destruct (IH m (Nat.lt_succ_diag_r _) (S index) gen ys d before u final rest h ltac:(lia)
+        Next Eq Head Run Back (Stored _ _ Donor) ltac:(destruct Written as [Birth|Written];[now left|right;exact (Stored _ _ Written)]))
+        as [Done|[Lost|(front & D & pending & where_ & rem & final' & tree & tick & RestFlow & Final)]].
+      * now left.
+      * right;now left.
+      * right;right. exists front,D,pending,where_,rem,final',tree,tick.
+        exact (conj (through_join _ _ _ _ _ _ (after_reads _ _ _ _ _ _ BodyFlow StepFlow) RestFlow) Final).
 Qed.
 
-Lemma scaled_limits : forall i init es z,
+Lemma scaled_limits : forall origin i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall a M c f ty k J ps tau own g x w s rho held mem cmd K,
@@ -938,17 +947,17 @@ Lemma scaled_limits : forall i init es z,
   NativeKernelLinear.machine_width w -> fits_wide x -> fits_wide u ->
   LinearCanonical.increasing ps -> rows_fit ps ->
   every (fun r => fits_wide (snd r * -1)) ps -> rs <> [] ->
-  limit_item i init es z a M c f ty k J ps tau own g ->
+  limit_item origin i init es z a M c f ty k J ps tau own g ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
   prior_tree i init es (S c) \/
 
   exists tag H cs, lookup a M = Some (Cell tag (around H cs)) /\
-    bound_response_kept i init es z a M tau own k J H (bounds_written tag cs ps x w s rs u)
+    indexed_along origin i init es z a M tau own k J H (bounds_written tag cs ps x w s rs u)
       (fun last => stored_terms last f ps).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * q rs u dest End Early Away Layout Field Ty Width Wide Safe
     Inc Fits Neg Nonempty (Birth & Old & _ & pre & [data point] & post & out & live &
-      Cut & Beg & Tail & Back & At & Terms).
+      EnterFlow & Cut & Beg & Tail & Back & At & Terms).
   cbn [snd] in Back. subst point.
   assert (Len : 0 < List.length (enc_terms ps)).
   { rewrite NativeKernelLinear.length_terms. destruct ps;[exfalso;apply Nonempty;reflexivity|cbn;lia]. }
@@ -961,7 +970,7 @@ Proof.
     pre data out post live ltac:(fold size;lia) eq_refl Cut Beg Tail At Terms
     (or_introl (conj eq_refl (conj eq_refl Birth))))
     as [Done|[Lost|(front & D & pending & where_ & rem & final & tree & d &
-      Split & Before & Keep & Now & Stored & Moved & Rows)]].
+      LoopFlow & Split & Before & Keep & Now & Stored & Moved & Rows)]].
   - now left.
   - right;now left.
   - pose proof (running_below _ _ _ _ _ _ _ _ Now) as Low.
@@ -987,5 +996,9 @@ Proof.
     destruct (bounds_rows _ _ _ _ Ready Ow Fit Earlier Prior front a M f ty w s d tau own k J D g j v rest x
       ((ix,val)::more) u rho held mem cmd K End Low Early Away Field Ty Width Stored Fits Wide FitNeg Order Result)
       as [Done|(tag & H & cs & Entry & Both)];[now left|right;right].
-    exists tag,H,cs. split;[exact Entry|]. eapply (bound_forget_reads front). exact Both.
+    exists tag,H,cs. split;[exact Entry|].
+    destruct Both as (N & clk & result & prefix & last & tail & lastOut & lastSaved & ExitFlow & Post).
+    exists N,clk,result,prefix,last,tail,lastOut,lastSaved.
+    exact (conj (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ EnterFlow)
+      (after_reads _ _ _ _ _ _ LoopFlow ExitFlow)) Post).
 Qed.

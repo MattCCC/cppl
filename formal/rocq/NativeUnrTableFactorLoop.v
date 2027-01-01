@@ -388,9 +388,11 @@ From Stdlib Require Permutation.
 Local Abbreviation neg_mod := NativeUnrTablePathWrapText.negative_modulus.
 
 
-Definition wrap_retained (ps : list (nat * Z)) St :=
+Definition wrap_retained (open_case : Prop) i init a (origin : list event) (ps : list (nat * Z)) St :=
   NativeUnrTablePathCoverage.cache_room 0 St /\
-  Forall (fun j => j < List.length (Linear.svars St)) (map fst ps).
+  Forall (fun j => j < List.length (Linear.svars St)) (map fst ps) /\
+  (open_case \/ calls_before (reads_field (NativeCxxValue.member (at_cell a) F_values_)) i init a (List.length origin) /\
+    Linear.svalues St = []).
 
 Lemma no_scalar_raised : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -400,7 +402,7 @@ Proof.
   exact (no_thrown_result _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ End Kind Past).
 Qed.
 
-Definition wrap_exit_rows i init es z a own M n term ty f key d F w s poly ps :=
+Definition wrap_exit_rows open_case i init es z a own M n term ty f key d F w s poly ps :=
   let env := prepared_env a term ty n f key in let K := expression_stack d F in
   let ret := after_range env (prepared_exit n) d in let x := Linear.centered w (snd poly) in
   (exists tau N c,
@@ -413,10 +415,10 @@ Definition wrap_exit_rows i init es z a own M n term ty f key d F w s poly ps :=
     S d < b /\ 0 < ix /\ fits_index ix /\ NativeKernelLinear.machine_width w /\
     NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound)
       (with_wrap St w s v (Linear.mkE ps x)) /\
-    wrap_continues i b J K ret k /\ wrap_retained ps St /\
-    limit_item i init es z a L c (S d) ty k J ys tau own g.
+    wrap_continues i b J K ret k /\ (exists prefix, wrap_retained open_case i init a prefix ps St /\
+    limit_item prefix i init es z a L c (S d) ty k J ys tau own g).
 
-Lemma wrap_limit_rows : forall i init es z a,
+Lemma wrap_limit_rows : forall (open_case : Prop) origin i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall own M n term ty f key d F w s poly p amount more rho held mem cmd J,
@@ -424,9 +426,9 @@ Lemma wrap_limit_rows : forall i init es z a,
   calling (snd z) = Some (at_host i rho held mem cmd J) ->
   value_frame a n F M -> save_input a d key M w s -> root ty <> a ->
   fetch M ty = Some (type_value w s) -> Syntax.int_ty_ok w s = true -> w <> 0 ->
-  wrap_received_rows (wrap_retained ps) i init es z a own M n term ty f key d F w s poly ps ->
+  wrap_received_rows (wrap_retained open_case i init a origin ps) origin i init es z a own M n term ty f key d F w s poly ps ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  wrap_exit_rows i init es z a own M n term ty f key d F w s poly ps.
+  wrap_exit_rows open_case i init es z a own M n term ty f key d F w s poly ps.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Frame Input Other Ty OK Nonzero Response.
   destruct Input as (_ & Below & ds0 & limits0 & G0 & St0 & t & Builder & _).
@@ -438,7 +440,7 @@ Proof.
   - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Fail).
   - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End (proj1 Err)).
   - destruct Next as (tau & b & lo & hi & pre & data & site & rest & h & c & ds & limits &
-      G & St & v & g & k & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Model & Table & After & Extra).
+      G & St & v & g & k & Flow & Cut & Beg & Tail & At & Fresh & Index & Valid & Width & Model & Table & After & Extra).
     set (U := update a cl M) in *.
     set (ix := List.length (Linear.svars St)) in *.
     set (x := Linear.centered w (snd poly)) in *.
@@ -456,7 +458,12 @@ Proof.
       (S d) ty k g p amount (more ++ [(ix,neg_mod w)]) x w s rho held mem cmd J Cut Beg Tail End At Field Table
       Read OK Nonzero) as [Done|Item];[now left|].
     right;right. exists cl,tau,b,lo,hi,c,ds,limits,G,St,v,g,k.
-    exact (conj Fresh (conj Index (conj Valid (conj Width (conj Model (conj After (conj Extra Item))))))).
+    split;[exact Fresh|]. split;[exact Index|]. split;[exact Valid|]. split;[exact Width|].
+    split;[exact Model|]. split;[exact After|].
+    exists pre. split;[|exact Item]. destruct Extra as (Room & Keys & Status).
+    split;[exact Room|]. split;[exact Keys|].
+    destruct Status as [Open|[Reads Empty]];[now left|right].
+    exact (conj (other_fields _ _ _ _ Flow a F_values_ ltac:(discriminate) Reads) Empty).
 Qed.
 
 Lemma finite_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
@@ -474,7 +481,7 @@ Lemma finite_loop_exit : forall (open_case : Prop) prefix_rows i init es z a,
   tracked_term open_case i init es z a M tau own (next CNext) K (expression_cells M d (S w) s poly gen rows 0)
     clock (S d) rows ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  wrap_exit_rows i init es z a own M n term ty f key d F (S w) s poly rows.
+  wrap_exit_rows open_case i init es z a own M n term ty f key d F (S w) s poly rows.
 Proof.
   intros open_case prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * End.
   intros * Frame Input Norm Low Away Ty Valid Wide Nonempty
@@ -495,24 +502,27 @@ Proof.
   destruct Gather as (_ & Inc & _ & Fits). pose proof (ordered_keys ps Inc Fits) as Keys.
   assert (Index : 0 < List.length (Linear.svars St)).
   { pose proof (proj1 Indices) as Key. change (ix < List.length (Linear.svars St)) in Key. lia. }
-  assert (Keep : wrap_retained ps St).
-  { split;[exact Room|]. apply Forall_map. apply every_forall in Indices. exact Indices. }
+  assert (Keep : wrap_retained open_case i init a pre ps St).
+  { split;[exact Room|]. split.
+    - apply Forall_map. apply every_forall in Indices. exact Indices.
+    - destruct Current as [Open|[_ [Reads Empty]]];[now left|right].
+      exact (conj Reads (empty_cache_model _ _ _ _ _ _ _ Builder Empty)). }
   destruct (centered_rows _ _ _ _ Ready Ow Fit Earlier Prior pre data out post tau own h M clock a
     term ty n f key d F (S w) s poly gen ix amount more ds limits G _ St rho held mem op J
     Cut Beg Rem End At Terms Small Builder Ty Valid Wide) as [Done|[Fail|Item]].
   - now left.
   - exfalso. exact (no_scalar_raised _ _ _ _ Ready Ow Fit Earlier _ _ _ _ _ End Fail).
-  - destruct (wrap_rows_in_run _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
+  - destruct (wrap_rows_in_run pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
       (S w) s poly gen ix amount more rho held mem op J End Low Small Ty Valid (Nat.neq_succ_0 _)
       Fits ltac:(exists ds,limits,G,St;exact (conj Builder Indices)) Item) as [Done|Returned];[now left|].
-    destruct (register_rows (wrap_retained ps) _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
+    destruct (register_rows (wrap_retained open_case i init a pre ps) pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
       (S w) s poly gen ps rho held mem op J End Low Small Ty Away Valid (Nat.neq_succ_0 _)
       ltac:(exists ds,limits,G,St;exact (conj Builder (conj Index Keep))) Keys Norm Returned)
       as [Done|Ask];[now left|].
-    exact (wrap_limit_rows _ _ _ _ a Ready Ow Fit Earlier Prior own M n term ty f key d F
+    exact (wrap_limit_rows open_case pre _ _ _ _ a Ready Ow Fit Earlier Prior own M n term ty f key d F
       (S w) s poly ix amount more rho held mem op J End Frame Input Away Ty Valid (Nat.neq_succ_0 _)
-      (wrap_reply_rows (wrap_retained ps) _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
-        (S w) s poly gen ps _ End Low (fun _ Held _ => proj2 Held) Keys Ask)).
+      (wrap_reply_rows (wrap_retained open_case i init a pre ps) pre _ _ _ _ Ready Ow Fit Earlier Prior a own M n term ty f key d F
+        (S w) s poly gen ps _ End Low (fun _ Held _ => proj1 (proj2 Held)) Keys Ask)).
 Qed.
 
 Definition loop_cases open_case prefix_rows (finish : nat -> list (nat * Z) -> Prop -> Prop)
@@ -701,7 +711,7 @@ Definition loop_accounted open_case prefix_rows i init es z state a own M n F w 
   loop_until open_case prefix_rows (fun _ P => P) i init es z state a own M n F w s poly term ty f key d /\
   exists U, NativeKernelLinearMembers.moved a M U /\ save_input a d key U w s /\
     loop_cases open_case prefix_rows (fun _ rows P => P /\
-      (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly rows))
+      (w <> 0 -> wrap_exit_rows open_case i init es z a own U n term ty f key d F w s poly rows))
       (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
       i init es z state a own U n F w s poly term ty f key d.
 
@@ -729,14 +739,14 @@ Proof.
     as [Done|[Original (U & Move & InU & Outcome)]];[now left|].
   assert (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
     loop_cases open_case prefix_rows (fun _ ps P => P /\
-      (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly ps))
+      (w <> 0 -> wrap_exit_rows open_case i init es z a own U n term ty f key d F w s poly ps))
       (fun j P => selection_stop i init es z a own n F U w s poly j /\ P)
       i init es z (src held mem) a own U n F w s poly term ty f key d).
   { destruct Outcome as [Bad|[Stopped|(tau & clock & gen & ps & Gather & Exact & Return)]].
     - right;now left.
     - right;right;now left.
     - assert (Reach : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-        (w <> 0 -> wrap_exit_rows i init es z a own U n term ty f key d F w s poly ps)).
+        (w <> 0 -> wrap_exit_rows open_case i init es z a own U n term ty f key d F w s poly ps)).
       { destruct w as [|w];[right;contradiction|].
         assert (NormU : NativeUnrTableFreshTerms.normalized_slot f U).
         { destruct Move as [cl ->]. destruct Input as (_ & _ & ds & limits & G & St & t & Builder & _).
