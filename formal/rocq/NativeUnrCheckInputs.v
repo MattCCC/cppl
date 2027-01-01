@@ -970,7 +970,7 @@ Definition settled_load i init es z :=
   pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z /\
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
   NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z /\
-  NativeUnrCheckSlots.allocated i init es z.
+  NativeUnrCheckSlots.allocated i init es z /\ NativeUnrCheckSlots.routed_headers i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -1017,6 +1017,8 @@ Proof.
            ++ split.
               ** exact (copy_after_builder ctx im init es R b site u tau q f K own h
                    Ready Ow Fit Earlier Request Pending).
-              ** exact (NativeUnrCheckSlots.charged_slot i init es R b site u tau q f K own h
-                   Ready I Ow Fit Earlier Run Request).
+              ** pose proof (NativeUnrCheckSlots.charged_slot i init es R b site u tau q f K own h
+                   Ready I Ow Fit Earlier Run Request) as Slots.
+                 exact (conj Slots (NativeUnrCheckSlots.charged_headers i init es R b site u tau q f K own h
+                   Ready Ow Fit Earlier Prior Slots)).
 Qed.

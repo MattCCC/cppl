@@ -115,6 +115,12 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.frame_transfer
   NativeUnrCheckSlots.declared_slot
   NativeUnrCheckSlots.charged_slot
+  NativeUnrCheckSlots.header_age
+  NativeUnrCheckSlots.opening_state
+  NativeUnrCheckSlots.nested_header
+  NativeUnrCheckSlots.installed_payload
+  NativeUnrCheckSlots.payload_path
+  NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
   NativeUnrCheckInputs.apart_get
