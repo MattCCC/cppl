@@ -343,6 +343,9 @@ Definition argument_mode (p : bool * option rty * expr) : NativeCxxUnits.taking 
 Definition needs_unit (p : bool * option rty * expr) : bool :=
   match p with
   | (false, Some (RInt _), EInt _ _) => false
+  (* std::move supplies an xvalue. Binding a reference does not consume
+     the object. Schedule this unit with its peers before entering the callee. *)
+  | (true, _, ECall (EId f _) [_]) => String.eqb f "std::move"
   | _ => match argument_mode p with
          | NativeCxxUnits.ByValue _ => true
          | NativeCxxUnits.ByReference => false end
