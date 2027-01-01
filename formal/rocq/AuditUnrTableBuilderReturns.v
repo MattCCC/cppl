@@ -231,4 +231,6 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.pending_selection
   NativeUnrTableBuilderReturns.table_with_active_builder
   NativeUnrTableBuilderReturns.select_during
-  NativeUnrTableBuilderReturns.table_with_history.
+  NativeUnrTableBuilderReturns.table_with_history
+  NativeUnrTableBuilderReturns.dispatch_to_caller
+  NativeUnrTableBuilderReturns.literal_on_stack.

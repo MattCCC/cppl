@@ -39,4 +39,5 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.first_builder_fresh
   NativeUnrTableSystemResume.pending_before_birth
   NativeUnrTableSystemResume.pending_history
-  NativeUnrTableSystemResume.system_read_since.
+  NativeUnrTableSystemResume.system_read_since
+  NativeUnrTableSystemResume.write_before_birth.

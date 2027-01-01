@@ -1271,7 +1271,8 @@ Proof.
   - pose proof (proj1 (Listed w s t j) (or_introl eq_refl)) as Bad. discriminate.
 Qed.
 
-Definition literal_frame prefix_rows i a tau own h K key d k :=
+Definition literal_frame_with
+    (keep : list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop -> Prop) prefix_rows i a tau own h K key d k :=
   exists term ty n f F L c x,
     let env := prepared_env a term ty n f key in
     let cmd := save_call a key (S d) k in
@@ -1280,18 +1281,22 @@ Definition literal_frame prefix_rows i a tau own h K key d k :=
     k = save_resume (expression_names env d) (fun u => Leave (prepared_exit n u)) /\
     client_at i (at_host i tau own h cmd K) (tau,Running cmd K (State M c)) /\
     fetch M (cache_field a) = Some (map_value T_values []) /\
-    exists V U ds limits G, L = (d,V)::U /\ a < d /\ value_frame a n F U /\
+    exists V U ds limits G, L = (d,V)::U /\ a < d /\ keep F U (value_frame a n F U) /\
       NativeKernelLinear.builder_at U a ds limits G (Nat.pred fuel_bound) (NativeUnrTableFreshTerms.constraints_only prefix_rows) /\
       exists w sign t v, key < d /\ fetch U (at_cell key) = Some (enc_typed w sign t) /\
         NativeKernelLinearValues.key_fits (w,sign,t) /\ Normalize.read w sign t = ([],v) /\
         Syntax.int_ty_ok w sign = true /\ NativeKernelObjects.fits_wide v /\ x = Semantics.twrap w sign v.
-Definition literal_request prefix_rows i init es z a :=
+Definition literal_frame := literal_frame_with (fun _ _ P => P).
+
+Definition literal_request_with
+    (keep : list event -> (nat -> bool) -> list NativeUnrMachine.frame -> NativeCxxLogic.heap -> Prop -> Prop)
+    prefix_rows i init es z a :=
   exists prefix entry suffix tau own h K key d k,
     let cmd := save_call a key (S d) k in let first := at_host i tau own h cmd K in
     es = prefix ++ suffix /\ runs (initial i init) prefix entry /\ runs entry suffix z /\
     calling (snd entry) = Some first /\
     literal_birth i init prefix entry tau own h cmd K d /\
-    literal_frame prefix_rows i a tau own h K key d k /\
+    literal_frame_with (keep prefix own) prefix_rows i a tau own h K key d k /\
     (empty_source i init (List.length es) (fst (fst entry)) (src own h)
         (NativeCxxValue.member (at_cell (S d)) F_terms) ->
      saving_value i init (List.length es) (fst (fst entry)) (src own h) cmd).
@@ -1331,6 +1336,28 @@ Definition factor_at_with prefix_rows (carry : nat -> (rv -> command) -> list Na
   factor_at_using prefix_rows (fun _ _ => carry).
 Definition factor_at prefix_rows := factor_at_with prefix_rows (fun _ _ _ _ _ _ _ => True).
 From CppL Require NativeUnrTableBuildCacheRestore NativeKernelLinearMembers NativeUnrTableVariableLayout.
+
+Definition literal_request := literal_request_with (fun _ _ _ _ P => P).
+
+(* Keep the frame of the lookup through the client walk to insert.
+   The insert itself is not part of this read-only interval. *)
+Definition literal_from cs (before : lookup_invariant) (who : nat -> bool) i init es z a :=
+  literal_request_with (fun prefix own F M Frame => Frame /\ own = who /\
+    reads_from i init a (List.length prefix) /\ exists start u, before start F M u) cs i init es z a.
+
+Lemma literal_from_request : forall cs before who i init es z a,
+  literal_from cs before who i init es z a -> literal_request cs i init es z a.
+Proof.
+  intros * (pre & x & tail & tau & own & h & K & key & d & k & Cut & Start & Rem & At & Birth &
+    (term & ty & n & f & F & L & c & v & Stack & Next & Seen & Empty & cell & M & ds & limits & G &
+      Locals & Low & [Frame _] & Rest) & Saving).
+  exists pre,x,tail,tau,own,h,K,key,d,k.
+  split;[exact Cut|]. split;[exact Start|]. split;[exact Rem|]. split;[exact At|].
+  split;[exact Birth|]. split;[|exact Saving].
+  exists term,ty,n,f,F,L,c,v. split;[exact Stack|]. split;[exact Next|]. split;[exact Seen|].
+  split;[exact Empty|]. exists cell,M,ds,limits,G.
+  exact (conj Locals (conj Low (conj Frame Rest))).
+Qed.
 
 Lemma value_frame_moved : forall a n F M U,
   value_frame a n F M -> NativeKernelLinearMembers.moved a M U -> value_frame a n F U.
@@ -1512,7 +1539,7 @@ Theorem polynomial_result_from : forall (before after_read : lookup_invariant) i
      (fun who n F M => who = own /\ return_lookup (actual i) n F M ret K N accept /\ value_frame a n F M) /\
    (forall prefix_rows, r = Nat.pred fuel_bound -> St = (NativeUnrTableFreshTerms.constraints_only prefix_rows) -> root ty <> a -> (forall pre F M u, before pre F M u -> reads_from i init a (List.length pre)) ->
     initial_links a ->
-    (literal_request prefix_rows i init es z a \/ factor_from prefix_rows before own i init es z a) \/
+    (literal_from prefix_rows before own i init es z a \/ factor_from prefix_rows before own i init es z a) \/
     returned_read i init es z a own ret K N size accept)).
 Proof.
   intros * Ow Fit Call
@@ -1577,7 +1604,12 @@ Proof.
       - unfold save_heap. rewrite !NativeCxxLogic.fetch_there by (change (root (cache_field a)) with a;lia).
         exact Empty.
       - eexists _,M,ds,limits,G. split;[reflexivity|]. split;[lia|].
-        split;[exact Frame|]. split;[exact Model|]. exists w,sign,t,v.
+        split.
+        { split;[exact Frame|]. split;[reflexivity|]. split.
+          - rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Beg Here
+              (walks_together _ _ _ Walk _ _ More) (Reads _ F M _ Continue)).
+          - exists prefix,(w,sign,t). exact Continue. }
+        split;[exact Model|]. exists w,sign,t,v.
         split;[lia|]. split;[exact Key|]. split;[exact Valid|]. split;[exact PolyRead|].
         split;[exact Width|]. split;[|reflexivity].
         exact (NativeKernelLinearSteps.residue_wide _ _ _ Width (proj1 (proj2 Poly))). }
@@ -1677,7 +1709,7 @@ Proof.
   destruct (polynomial_result_from _ _ i init es z a dest own ret K N size ty r St accept Ow Fit Call Miss Track)
     as [Done|[Reading Next]];[now left|right;split;[exact Reading|]].
   intros cs Level Start Apart Reads Links. destruct (Next cs Level Start Apart Reads Links) as [[Literal|Factor]|Exit].
-  - left;now left.
+  - left;left. exact (literal_from_request _ _ _ _ _ _ _ _ Literal).
   - left;right. exact (factor_from_request _ _ _ _ _ _ _ _ Factor).
   - now right.
 Qed.

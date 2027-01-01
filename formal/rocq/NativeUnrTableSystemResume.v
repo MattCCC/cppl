@@ -351,11 +351,15 @@ Definition tracked_read i init a (keep : list NativeUnrMachine.frame -> NativeCx
   reads_from i init a (List.length prefix) /\ keep F L.
 
 Definition polynomial_with i init es z a own keep cs :=
-  literal_request cs i init es z a \/ factor_from cs (tracked_read i init a keep) own i init es z a.
+  literal_from cs (tracked_read i init a keep) own i init es z a \/ factor_from cs (tracked_read i init a keep) own i init es z a.
 
 Lemma polynomial_raw : forall i init es z a own keep cs,
   polynomial_with i init es z a own keep cs -> polynomial_request i init es z a cs.
-Proof. intros * [Read|Factor];[now left|right;exact (factor_from_request _ _ _ _ _ _ _ _ Factor)]. Qed.
+Proof.
+  intros * [Read|Factor].
+  - left. exact (literal_from_request _ _ _ _ _ _ _ _ Read).
+  - right. exact (factor_from_request _ _ _ _ _ _ _ _ Factor).
+Qed.
 
 Lemma polynomial_at_lookup : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -464,6 +468,18 @@ Proof.
        ltac:(rewrite <- length_app,<- Later,Split,length_app;lia)). lia.
 Qed.
 
+Lemma write_before_birth : forall i init es a,
+  previous_write i init es -> reads_from i init a (List.length es) ->
+  older_dispatch i init es a.
+Proof.
+  intros * (pre & x & e & post & picks & held & saved & F & id & args & resume & Cut & Start & Call & Mut) Reads.
+  exists pre,x,e,post,picks,held,saved,F,id,args,resume.
+  split;[exact Cut|]. split;[exact Start|]. split;[exact Call|]. split;[exact Mut|].
+  apply Nat.nlt_ge. intro Late.
+  pose proof (Reads _ _ _ _ _ _ _ _ _ Start ltac:(rewrite Cut,length_app;cbn [List.length];lia)
+    Late Call) as Read. congruence.
+Qed.
+
 (* A pending fresh Expression cannot have received a nonempty tree
    from the read-only segment that led to the request. *)
 Lemma pending_before_birth : forall i init es z a,
@@ -471,13 +487,8 @@ Lemma pending_before_birth : forall i init es z a,
   older_dispatch i init es a.
 Proof.
   intros * (prefix & entry & suffix & tau & own & h & K & k & dest &
-    Split & _ & _ & _ & _ & _ & _ &
-    (pre & x & e & post & picks & held & saved & F & id & args & resume & Cut & Start & Call & Mut) & _) Reads.
-  exists pre,x,e,(post ++ suffix),picks,held,saved,F,id,args,resume.
-  split;[rewrite Split,Cut,<- app_assoc;reflexivity|]. split;[exact Start|].
-  split;[exact Call|]. split;[exact Mut|]. apply Nat.nlt_ge. intro Late.
-  pose proof (Reads _ _ _ _ _ _ _ _ _ Start ltac:(rewrite Split,Cut,!length_app;cbn [List.length];lia)
-    Late Call) as Read. congruence.
+    Split & _ & _ & _ & _ & _ & _ & Write & _).
+  apply write_before_birth. rewrite Split. now apply write_prefix.
 Qed.
 
 Theorem constraint_loop : forall i init es z a,

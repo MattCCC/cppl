@@ -11126,12 +11126,15 @@ Qed.
 Definition expression_dispatch i init es z s a cs :=
   (after_literal cs i init es z a /\ literal_caller cs i init es z a) \/ after_dispatch cs i init es z s a.
 
-Definition dispatched_with (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z s a cs :=
-  (after_literal cs i init es z a /\ literal_caller cs i init es z a) \/
+Definition dispatch_to (finish : Prop) (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z s a cs :=
+  finish \/
   registration_result (fun _ own k K ty w sign parts => factor_birth i init es a K /\
     selection_with (failure own k K ty w sign parts) cs i init es z s a own k K ty w sign parts) i init es z a.
 
-Lemma dispatch_polynomial : forall i init es r b site u tau cmd K own h a,
+Definition dispatched_with (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z s a cs :=
+  dispatch_to (after_literal cs i init es z a /\ literal_caller cs i init es z a) failure i init es z s a cs.
+
+Lemma dispatch_to_caller : forall i init es r b site u tau cmd K own h a,
   let p := at_host i tau own h cmd K in let s := src own h in
   let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -11142,15 +11145,14 @@ Lemma dispatch_polynomial : forall i init es r b site u tau cmd K own h a,
   (forall held M n k J ty w sign parts, carry held M n k J ty w sign parts ->
     framed_site cs i init es a n k J ty w sign parts /\
     index_refusal i init es z a held M k J ty w sign parts n (failure held k J ty w sign parts)) ->
-  literal_request cs i init es z a \/ (exists suffix, factor_at_using cs carry i init es z a suffix) ->
-  row_origin i init (List.length es) (fst r) cmd s \/ dispatched_with failure i init es z s a cs.
+  forall start finish : Prop,
+  (start -> row_origin i init (List.length es) (fst r) cmd s \/ finish) ->
+  start \/ (exists suffix, factor_at_using cs carry i init es z a suffix) ->
+  row_origin i init (List.length es) (fst r) cmd s \/ dispatch_to finish failure i init es z s a cs.
 Proof.
-  intros * Ready Ow Fit Earlier Prior Current Path Call cs carry failure Keep Next.
+  intros * Ready Ow Fit Earlier Prior Current Path Call cs carry failure Keep start finish LiteralAt Next.
   destruct Next as [Literal|([|j tail] & Find)].
-  - destruct (literal_in_run cs _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
-      as [Done|Later];[now left|].
-    right. left. split;[exact Later|].
-    exact (literal_to_caller cs _ _ _ _ _ Ready Ow Fit Earlier Prior p Current Later).
+  - destruct (LiteralAt Literal) as [Done|Later];[now left|right;now left].
   - left. refine (first_variable_origin cs i init es z a Ready Ow Fit Earlier Prior
       r b site u tau cmd K own h eq_refl Path (framed_site cs i init es a) _).
     exact (factor_weaken _ _ _ _ _ _ _ _ _ (fun _ _ _ _ _ _ _ _ _ site => proj1 (Keep _ _ _ _ _ _ _ _ _ site)) Find).
@@ -11174,6 +11176,28 @@ Proof.
       as [Done|Advanced];[now left|right;exact (conj Birth Advanced)].
 Qed.
 
+Lemma dispatch_polynomial : forall i init es r b site u tau cmd K own h a,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> calling (snd z) = Some p ->
+  declaration_path i init es z s a -> first_builder_call i init es z a ->
+  forall cs (carry : (nat -> bool) -> NativeCxxLogic.heap -> nat -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop)
+    (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop),
+  (forall held M n k J ty w sign parts, carry held M n k J ty w sign parts ->
+    framed_site cs i init es a n k J ty w sign parts /\
+    index_refusal i init es z a held M k J ty w sign parts n (failure held k J ty w sign parts)) ->
+  literal_request cs i init es z a \/ (exists suffix, factor_at_using cs carry i init es z a suffix) ->
+  row_origin i init (List.length es) (fst r) cmd s \/ dispatched_with failure i init es z s a cs.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Current Path Call cs carry failure Keep.
+  refine (dispatch_to_caller i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+    Current Path Call cs carry failure Keep _ _ _).
+  intro Literal. destruct (literal_in_run cs _ _ _ _ _ Ready Ow Fit Earlier Prior tau own h cmd K Current Literal)
+    as [Done|Later];[now left|].
+  right. split;[exact Later|]. exact (literal_to_caller cs _ _ _ _ _ Ready Ow Fit Earlier Prior p Current Later).
+Qed.
+
 Lemma polynomial_dispatch : forall i init es r b site u tau cmd K own h a,
   let p := at_host i tau own h cmd K in let s := src own h in
   let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
@@ -11195,6 +11219,83 @@ Qed.
 Definition open_expression i init es z s a :=
   dispatched_with (fun _ _ _ _ _ _ _ => False) i init es z s a.
 
+(* The command at the head of the outstanding suffix decides this
+   case. Once insert has run, the physical reply, the restored frame
+   and the cache receipt must all belong to that insert. *)
+Definition live_literal cs i init es z a own ret J N :=
+  (older_dispatch i init es a /\ exists d, prior_tree i init es d) \/
+  exists start n F M x d key ds limits G w sign t,
+    let St := NativeUnrTableFreshTerms.constraints_only cs in
+    system_refusal i a ret J N F M /\ reads_from i init a (List.length start) /\
+    fetch M (at_cell key) = Some (enc_typed w sign t) /\
+    NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) St /\
+    read_exit i init es z a own n F M [] x d key /\
+    caller_read_at (Nat.pred fuel_bound) i init es z a own n F M [] x
+      (fun _ _ R pre _ _ => saved_model a M d key [] x (Nat.pred fuel_bound) fuel_bound R /\
+        NativeKernelLinear.builder_at R a ds limits G fuel_bound (Linear.with_value St w sign t (Linear.enone x)) /\
+        through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre).
+
+Lemma literal_on_stack : forall cs i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall who ret K N,
+  literal_from cs (tracked_read i init a (system_refusal i a ret K N)) who i init es z a ->
+  row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
+  (after_literal cs i init es z a /\ literal_caller cs i init es z a /\
+    live_literal cs i init es z a who ret K N).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End. intros * Literal.
+  destruct (literal_in_run cs i init es z a Ready Ow Fit Earlier Prior rho held mem op J End
+    (literal_from_request _ _ _ _ _ _ _ _ Literal)) as [Done|Later];[now left|].
+  destruct Literal as (pre & entry & suffix & tau & own & h & frames & key & d & k &
+    Cut & Beg & Tail & Call & Birth & Frame & Saving).
+  pose proof Frame as (term & ty & n & f & F & L & c & x & Stack & Resume & At & Empty & V & M & defs & lm & ctx &
+    Locals & Low & (Active & Owner & Reads & start & input & _ & Return) & Model &
+    w & sign & t & v & Time & Key & Valid & Shape & Width & Wide & Value).
+  subst who. destruct suffix as [|e rest].
+  - rewrite app_nil_r in Cut. subst pre.
+    destruct (literal_history _ _ _ Ready Ow Fit Earlier es entry tau own h
+      (save_call a key (S d) k) frames d (Nat.le_refl _) Call Birth) as [Tree|Known].
+    + right. split;[exact Later|]. destruct (tree_written _ _ _ _ Ready Ow Fit Earlier Prior Tree) as [_ Write].
+      split.
+      * left. exists es,d,[]. rewrite app_nil_r. exact (conj eq_refl (conj Tree Write)).
+      * left. split;[exact (write_before_birth _ _ _ _ Write Reads)|now exists d].
+    + assert (Same : entry = z) by now inversion Tail. subst entry.
+      specialize (Saving (or_introl Known)). rewrite End in Call. injection Call as -> -> -> -> ->.
+      left. right. right. left. exact Saving.
+  - right. split;[exact Later|]. subst L frames k x.
+    change (fetch (save_heap (S d) 0 [] (Semantics.twrap w sign v) ((d,V)::M)) (values_field a) =
+      Some (map_value T_values [])) in Empty.
+    unfold save_heap in Empty. rewrite !NativeCxxLogic.fetch_there in Empty by
+      (change (root (values_field a)) with a;lia).
+    set (amount := Semantics.twrap w sign v).
+    set (St := NativeUnrTableFreshTerms.constraints_only cs).
+    destruct (literal_saved_in_run i init es z a Ready Ow Fit Earlier Prior _ pre entry e rest tau own h F d term ty n f key V M c
+      defs lm ctx (Nat.pred fuel_bound) St w sign t v
+      (fun _ _ R prefix _ _ => saved_model a M d key [] amount (Nat.pred fuel_bound) fuel_bound R /\
+        NativeKernelLinear.builder_at R a defs lm ctx fuel_bound (Linear.with_value St w sign t (Linear.enone amount)) /\
+        through_calls i init pre prefix (cache_put a) /\ recorded_cache i init es z a R prefix)
+      End Cut Beg Tail Call At Low Time (Nat.le_refl _) Active Model Empty Key Valid Shape Width Wide
+      (fun _ _ _ _ _ _ _ _ _ _ _ Change _ _ Built _ _ _ _ Flow Cache => conj Change (conj Built (conj Flow Cache))))
+      as [Exit Back].
+    split.
+    + right. exists own,n,F,M,amount,d,key,defs,lm,ctx,w,sign,t.
+      split;[exact Key|]. split;[exact Model|]. split;[exact Exit|].
+      destruct Back as (f0 & w0 & sign0 & t0 & k0 & K0 & L0 & rho0 & N0 & c0 & R0 &
+        Early & Fresh & Stack & Cells & Move & Level & Holds & Rows & prefix & Done & Handed & Update & Built & _).
+      exists f0,w0,sign0,t0,k0,K0,L0,rho0,N0,c0,R0.
+      do 8 (split;[assumption|]). exists prefix.
+      exact (conj Done (conj Handed (conj Update Built))).
+    + right. exists pre,n,F,M,amount,d,key,defs,lm,ctx,w,sign,t.
+      exact (conj Return (conj Reads (conj Key (conj Model (conj Exit Back))))).
+Qed.
+
+Definition expression_on_stack i init es z s a who ret J N cs :=
+  dispatch_to (after_literal cs i init es z a /\ literal_caller cs i init es z a /\
+    live_literal cs i init es z a who ret J N)
+    (fun _ _ _ _ _ _ _ => False) i init es z s a cs.
+
 Lemma dispatch_retained : forall i init es r b site u tau cmd K own h a,
   let p := at_host i tau own h cmd K in let s := src own h in
   let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
@@ -11204,14 +11305,15 @@ Lemma dispatch_retained : forall i init es r b site u tau cmd K own h a,
   forall who ret J N size, invocation_before i init es a size ->
   ~ builder_finish i init es z a who ret J N size ->
   forall cs, polynomial_with i init es z a who (system_refusal i a ret J N) cs ->
-  row_origin i init (List.length es) (fst r) cmd s \/ open_expression i init es z s a cs.
+  row_origin i init (List.length es) (fst r) cmd s \/ expression_on_stack i init es z s a who ret J N cs.
 Proof.
   intros * Ready Ow Fit Earlier Prior End Path Call. intros * Before Stay cs.
-  refine (dispatch_polynomial i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+  refine (dispatch_to_caller i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
     End Path Call cs (fun held M n k F ty w sign parts =>
       framed_site cs i init es a n k F ty w sign parts /\
       factor_source (tracked_read i init a (system_refusal i a ret J N)) a who held M k F ty w sign parts)
-    (fun _ _ _ _ _ _ _ => False) _).
+    (fun _ _ _ _ _ _ _ => False) _ _ _ (literal_on_stack cs i init es z a Ready Ow Fit Earlier Prior
+       tau own h cmd K End who ret J N)).
   intros held M n k F ty w sign parts [Site ReturnTo]. split;[exact Site|].
   intros picks cost original c answer Fuel Same Kind Returned.
   apply Stay. exact (index_refused_on_stack i init es z a Ready Ow Fit Earlier p End
@@ -11225,7 +11327,7 @@ Definition active_during i init es z s (history : nat -> Prop) :=
     invocation_before i init es a size /\ ~ builder_finish i init es z a who ret J N size /\
     (older_dispatch i init es a -> history size) /\
     reading_for i init es z a who ret J N size
-      (open_expression i init es z s a []) (open_expression i init es z s a).
+      (expression_on_stack i init es z s a who ret J N []) (expression_on_stack i init es z s a who ret J N).
 
 Definition active_builder i init es z s := active_during i init es z s (fun _ => True).
 
@@ -11254,7 +11356,7 @@ Proof.
   - assert (Cases : row_origin i init (List.length es) (fst r) cmd s \/
       pending_expression i init es z /\ older_dispatch i init es a \/
       resumed_constraint i init es z a /\ after_constraint_from i init es z a who ret J N Linear.empty
-        (open_expression i init es z s a)).
+        (expression_on_stack i init es z s a who ret J N)).
     { destruct Pending as [Wait|(Returned & First & cs & cl & ty & since & Low & Reads & Miss & Taken & Next)].
       - right;now left.
       - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
