@@ -253,6 +253,12 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.literal_guard
   NativeUnrTableBuilderReturns.empty_carried
   NativeUnrTableBuilderReturns.empty_boolean_box
+  NativeUnrTableBuilderReturns.subtract_pair
+  NativeUnrTableBuilderReturns.order_pair
+  NativeUnrTableBuilderReturns.comparison_call_of
+  NativeUnrTableBuilderReturns.pair_command_in_run
+  NativeUnrTableBuilderReturns.pair_after_right
+  NativeUnrTableBuilderReturns.pair_second
   NativeUnrTableBuilderReturns.returned_boolean_box
   NativeUnrTableBuilderReturns.boolean_payload
   NativeUnrTableBuilderReturns.coefficient_rejected
@@ -285,6 +291,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.operand_after_registration
   NativeUnrTableBuilderReturns.advance_direct
   NativeUnrTableBuilderReturns.copied_from_slot
+  NativeUnrTableBuilderReturns.enter_subtraction_at
   NativeUnrTableBuilderReturns.enter_comparison_at
   NativeUnrTableBuilderReturns.boolean_copy_ready
   NativeUnrTableBuilderReturns.boolean_in_run
