@@ -1,4 +1,4 @@
-From CppL Require NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution
+From CppL Require NativeUnrMemberOrders NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution
   NativeUnrPrimitiveGuard
   NativeUnrPrimitiveStars
   NativeUnrPrimitiveEntry
@@ -71,6 +71,32 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveAlgorithms.visit
   NativeUnrPrimitiveAlgorithms.all_cases
   NativeUnrPrimitiveAlgorithms.algorithms
+  NativeUnrMemberOrders.value_read
+  NativeUnrMemberOrders.impossible
+  NativeUnrMemberOrders.failed_read
+  NativeUnrMemberOrders.next_read
+  NativeUnrMemberOrders.load_read
+  NativeUnrMemberOrders.peek_read
+  NativeUnrMemberOrders.both
+  NativeUnrMemberOrders.locations
+  NativeUnrMemberOrders.named
+  NativeUnrMemberOrders.named_read
+  NativeUnrMemberOrders.optional_read
+  NativeUnrMemberOrders.length_read
+  NativeUnrMemberOrders.offset_read
+  NativeUnrMemberOrders.pointed_read
+  NativeUnrMemberOrders.plus_read
+  NativeUnrMemberOrders.element_read
+  NativeUnrMemberOrders.value_unit
+  NativeUnrMemberOrders.identifier
+  NativeUnrMemberOrders.sum_unit
+  NativeUnrMemberOrders.moved_unit
+  NativeUnrMemberOrders.forwarded_unit
+  NativeUnrMemberOrders.scalar
+  NativeUnrMemberOrders.moving_or_forwarded
+  NativeUnrMemberOrders.captured
+  NativeUnrMemberOrders.all_checked
+  NativeUnrMemberOrders.both_orders
   NativeUnrIntegratedExecution.paid_here
   NativeUnrIntegratedExecution.fresh_block
   NativeUnrIntegratedExecution.retired_forever
