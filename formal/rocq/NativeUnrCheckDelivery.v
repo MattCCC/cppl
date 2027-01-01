@@ -2357,10 +2357,38 @@ Proof.
       * exact (reject_normal_payment refute (actual i) a p n M part (Caller k::J) date err (Some (d,left)) Error).
 Qed.
 
-Definition loaded_operand i init es z :=
+Definition table_free x es :=
+  forall pre y rest p, es = pre ++ rest -> runs x pre y -> at_client y p -> at_table p = false.
+
+Lemma table_free_suffix : forall x es pre y rest,
+  table_free x es -> es = pre ++ rest -> runs x pre y -> table_free y rest.
+Proof.
+  intros * Before -> Run gap pt rem p Eq Part.
+  refine (Before (pre ++ gap) pt rem p _ (routed_join _ _ _ _ _ Run Part)).
+  now rewrite Eq,app_assoc.
+Qed.
+
+Lemma no_probe_in_client : forall first es current x,
+  host_walk first es current -> at_table current = false -> at_client x first -> table_free x es.
+Proof.
+  intros * Walk Off Begin pre y rest p Cut Prefix [label Here].
+  destruct (G.client_cut _ _ _ Walk x pre y Prefix Begin)
+    as [(mid & rem & Part & Head & Tail & [tag End])|
+        (pt & after & Split & More & [tag End] & Left & Right)].
+  - assert (Empty : rem = []).
+    { apply length_zero_iff_nil. apply (f_equal (@List.length _)) in Part,Cut.
+      rewrite length_app in Part,Cut. lia. }
+    subst rem. inversion Tail;subst. rewrite Here in End.
+    assert (Same : p = current) by congruence. now rewrite Same.
+  - rewrite Here in End. assert (Same : p = pt) by congruence. subst pt.
+    inversion Right as [|? e v events ? Step _];subst;[contradiction|].
+    exact (proj1 (non_table_step_exact _ _ _ Step)).
+Qed.
+
+Definition operand_reached i x es z :=
   exists prefix y suffix rho owner storage J M a refute p k w sign lhs rhs,
     let base := proposition_call refute a p k in let first := at_host i rho owner storage base J in
-    es = prefix ++ suffix /\ runs (NativeUnrTableRouting.initial i init) prefix y /\ runs y suffix z /\
+    es = prefix ++ suffix /\ runs x prefix y /\ runs y suffix z /\
     at_client y first /\ client_at i first (rho,Running base J (State M (S a))) /\
     fetch M p = Some (enc_of_prop (Syntax.PEq (Syntax.TInt w sign) lhs rhs)) /\ root p < a /\
     NativeKernelTrees.term_fits lhs /\ NativeKernelTrees.term_fits rhs /\
@@ -2383,7 +2411,10 @@ Definition loaded_operand i init es z :=
         fetch (memory newer) ty = Some (NativeUnrTableArguments.type_value w sign) /\
         loaded_cache i mid rest z rho owner saved a term ty c L decls limits lhs w sign refute p n F).
 
-Lemma operand_before_load : forall ctx im init es z tau own h q f K v l t fees resume
+Definition loaded_operand i init es z :=
+  operand_reached i (NativeUnrTableRouting.initial i init) es z.
+
+Lemma since_declaration : forall ctx im init es z tau own h q f K v l t fees resume
     prefix x post first owner k F M n j args,
   let i := Check ctx im in let current := at_host i tau own h (Load q f) K in
   owed i -> fit (environment i) ->
@@ -2391,7 +2422,7 @@ Lemma operand_before_load : forall ctx im init es z tau own h q f K v l t fees r
   f v = Acquire fees resume -> at_client z current ->
   no_unwind_before i init es z -> es = prefix ++ post -> runs (NativeUnrTableRouting.initial i init) prefix x ->
   builder_born i first x post z owner k F M n j args ->
-  loaded_operand i init es z.
+  operand_reached i x post z.
 Proof.
   intros * Ow Fit Get Hit Ask End Safe Cut Prefix
     (pc & goal & pl & rows & locals & fs & mid & rho & base & J & context & limit & ps & target &
@@ -2407,13 +2438,13 @@ Proof.
   destruct Q as [ty lhs rhs| | | | | |];try contradiction.
   destruct ty as [w sign| | |];try contradiction.
   destruct Good as [Width [Left Right]].
-  set (front := prefix ++ fs ++ setup ++ BeginCell value :: gap).
-  assert (Seq : es = front ++ ev :: rest).
-  { unfold front. rewrite Cut,Split,Part. now repeat rewrite <- app_assoc. }
-  assert (Course : runs (NativeUnrTableRouting.initial i init) front y).
-  { eapply routed_join;[exact Prefix|]. eapply routed_join;[exact Start|].
+  set (front := fs ++ setup ++ BeginCell value :: gap).
+  assert (Seq : post = front ++ ev :: rest).
+  { unfold front. rewrite Split,Part. now repeat rewrite <- app_assoc. }
+  assert (Course : runs x front y).
+  { eapply routed_join;[exact Start|].
     eapply routed_join;[exact Steps|]. econstructor;eassumption. }
-  pose proof (unwind_suffix _ _ _ _ _ _ _ Safe Seq Course) as Paid.
+  pose proof (unwind_suffix _ _ _ _ _ _ _ (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix) Seq Course) as Paid.
   exists front,y,(ev::rest),rho,owner,out,(Automatic a::J),N,a,refute,p,send,w,sign,lhs,rhs.
   split;[exact Seq|]. split;[exact Course|].
   refine (conj Tail (conj Arrived (conj Seen (conj Read (conj Prior (conj Left (conj Right _))))))).
@@ -2449,6 +2480,124 @@ Proof.
     exact (continue_normal ctx im tau own h q f K v l t fees resume pt (event0::rem) z
       rho owner held a _ _ _ _ _ _ decls limits G r St lhs
       Ow Fit Get Hit Ask End More StartAt View Model Term Size).
+Qed.
+
+Lemma include_operand : forall i init es z x pre post,
+  es = pre ++ post -> runs (NativeUnrTableRouting.initial i init) pre x ->
+  operand_reached i x post z -> loaded_operand i init es z.
+Proof.
+  intros * -> Start
+    (front & y & rest & rho & owner & storage & J & M & a & refute & p & k & w & sign & lhs & rhs &
+      Split & Before & More).
+  exists (pre ++ front),y,rest,rho,owner,storage,J,M,a,refute,p,k,w,sign,lhs,rhs.
+  split;[now rewrite Split,app_assoc|].
+  exact (conj (routed_join _ _ _ _ _ Start Before) More).
+Qed.
+
+Lemma operand_before_load : forall ctx im init es z tau own h q f K v l t fees resume
+    prefix x post first owner k F M n j args,
+  let i := Check ctx im in let current := at_host i tau own h (Load q f) K in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire fees resume -> at_client z current ->
+  no_unwind_before i init es z -> es = prefix ++ post -> runs (NativeUnrTableRouting.initial i init) prefix x ->
+  builder_born i first x post z owner k F M n j args ->
+  loaded_operand i init es z.
+Proof.
+  intros * Ow Fit Get Hit Ask End Safe Cut Prefix Born.
+  exact (include_operand _ _ _ _ _ _ _ Cut Prefix
+    (since_declaration ctx im init es z tau own h q f K v l t fees resume prefix x post first owner k F
+      M n j args Ow Fit Get Hit Ask End Safe Cut Prefix Born)).
+Qed.
+
+Lemma cache_used : forall i x es z sigma owner storage a term ty n L ds limits lhs w sign refute p b K,
+  table_free x es ->
+  loaded_cache i x es z sigma owner storage a term ty n L ds limits lhs w sign refute p b K -> False.
+Proof.
+  intros * Free (t & events & rho & out & d & mid & rest & Part & Head & Tail & Where & _).
+  exact (diff_true_false (Free events mid rest _ Part Head Where)).
+Qed.
+
+Lemma comparison_used : forall i x es z sigma owner storage a refute p cl n M k K right f d lhs,
+  table_free x es ->
+  comparison_lookup i x es z sigma owner storage a refute p cl n M k K right f d lhs -> False.
+Proof.
+  intros * Free (gap & mid & rest & out & events & pt & ev & rem & held & L & decls & limits & G &
+      Cut & Prefix & Suffix & Arrived & Walk & Seen & Split & Before & After & Quiet & At & Steps & View &
+      Take & Model & Cache).
+  eapply cache_used;[|exact Cache].
+  exact (table_free_suffix _ _ _ _ _ (table_free_suffix _ _ _ _ _ Free Cut Prefix) Split Before).
+Qed.
+
+Definition literal_activity i x es z :=
+  exists pre y rest sigma owner storage a refute p k K M cl left right f d j source other z0 ret,
+    let n := S a in let arg := NativeUnrTableBuildFactCompare.expression_pointer other in
+    let stack := truth_stack (Caller k::K) n f d j in
+    let N := truth_store (eq_store M n (equality_part p cl) 1 false) f left d right j source in
+    let cmd := ask_truth a arg (truth_value refute z0) ret in
+    let first := at_host i sigma owner storage cmd stack in
+    es = pre ++ rest /\ runs x pre y /\ runs y rest z /\
+    at_client y first /\ client_at i first (sigma,Running cmd stack (State N (S (S j)))) /\
+    ((exists w s, right = Syntax.Lit w s z0 /\ j = S d /\ source = d /\ other = f) \/
+     (exists w s, left = Syntax.Lit w s z0 /\ j = S (S d) /\ source = f /\ other = d)) /\
+    S (S n) <= f /\ S f <= d /\ reports_to k /\ truth_return ret /\
+    table_free y rest /\ no_unwind_at i y rest z /\ rejection_blocked i y rest z first owner k K M n /\
+    truth_advanced i y rest z sigma owner storage a arg (truth_value refute z0) ret stack N (S (S j)).
+
+Lemma literal_before_charge : forall i x es z,
+  table_free x es -> operand_reached i x es z -> literal_activity i x es z.
+Proof.
+  intros * Free (prefix & y & suffix & rho & owner & storage & J & M & a & refute & p & k & w & sign & lhs & rhs &
+    Seq & Start & Remain & On & See & Read & Prior & Left & Right & Which).
+  pose proof (table_free_suffix _ _ _ _ _ Free Seq Start) as Free1.
+  destruct Which as [(_ & _ & Pair)|(_ & cl & events & mid & rest & saved & L & decls & limits & G & r & St &
+      Split & Before & After & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Cache)].
+  2: { exfalso. eapply cache_used;[|exact Cache]. exact (table_free_suffix _ _ _ _ _ Free1 Split Before). }
+  destruct Pair as (cl & decls & limits & G & r & St & left & right & f & d & events & sigma & out & mid & rest &
+    Name & Value & Model & Split & Before & After & Here & Walk & Seen & Small & Large & Good & Valid &
+    AnsL & AnsR & Reports & Safe & Block & Fresh & Route).
+  pose proof (table_free_suffix _ _ _ _ _ Free1 Split Before) as Free2.
+  destruct Route as [(w0 & s0 & z0 & Lit & ret & gap & pt & rem & held & ValidRet & Cut & Head & Tail & At &
+      Steps & View & Advance)|[NotR [(w0 & s0 & z0 & Lit & ret & gap & pt & rem & held & ValidRet & Cut &
+      Head & Tail & At & Steps & View & Advance)|[NotL Compared]]]].
+  3: { exfalso. eapply comparison_used;[exact Free2|exact Compared]. }
+  1: exists (prefix ++ events ++ gap),pt,rem,sigma,owner,held,a,refute,p,k,J,M,cl,left,right,f,d,(S d),d,f,z0,ret.
+  2: exists (prefix ++ events ++ gap),pt,rem,sigma,owner,held,a,refute,p,k,J,M,cl,left,right,f,d,(S (S d)),f,d,z0,ret.
+  all: split;[rewrite Seq,Split,Cut;now repeat rewrite <- app_assoc|].
+  all: split;[exact (routed_join _ _ _ _ _ Start (routed_join _ _ _ _ _ Before Head))|].
+  all: split;[exact Tail|];split;[exact At|];split;[exact View|];split.
+  1: left;exists w0,s0;auto.
+  2: right;exists w0,s0;auto.
+  all: exact (conj Small (conj Large (conj Reports (conj ValidRet (conj (table_free_suffix _ _ _ _ _ Free2 Cut Head)
+    (conj (unwind_suffix _ _ _ _ _ _ _ Safe Cut Head)
+      (conj (rejected_suffix _ _ _ _ _ _ _ _ _ _ _ _ _ _ Block Cut Head Steps) Advance))))))).
+Qed.
+
+Definition first_activity i init es z :=
+  exists prefix x post sigma held mem j args k K,
+    let first := at_host i sigma held mem (Invoke j args k) K in
+    es = prefix ++ post /\ runs (initial i init) prefix x /\ runs x post z /\ at_client x first /\
+    classified_at_load i init es z prefix x post sigma held mem j args k K /\
+    ((delivery i init es z prefix x post /\ completed_probe i first x post z held) \/
+     (table_free x post /\ literal_activity i x post z)).
+
+Lemma activity_before : forall i init es z prefix previous flag s post sigma held mem j args k K,
+  let first := at_host i sigma held mem (Invoke j args k) K in
+  let x := (previous,(A.outside flag s first,0)) in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  classified_at_load i init es z prefix x post sigma held mem j args k K ->
+  queries_completed i init es z -> operand_reached i x post z -> first_activity i init es z.
+Proof.
+  intros * Cut Before After Class Queries Selected.
+  exists prefix,x,post,sigma,held,mem,j,args,k,K.
+  assert (Begin : at_client x first) by (exists s;reflexivity).
+  refine (conj Cut (conj Before (conj After (conj Begin (conj Class _))))).
+  destruct (proj1 Class) as [[_ [(tau & owner & h & q & f & J & pi & fs & End & Full & _) _]]|
+    (Delivery & Until & _)].
+  - right. pose proof (no_probe_in_client _ _ _ _ Full eq_refl Begin) as Free.
+    exact (conj Free (literal_before_charge _ _ _ _ Free Selected)).
+  - left. exact (conj Delivery (Queries prefix x post first held (next (src held mem)) flag s
+      Cut Before eq_refl Until)).
 Qed.
 
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame

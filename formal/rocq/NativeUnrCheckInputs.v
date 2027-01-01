@@ -958,7 +958,7 @@ Definition settled_load i init es z :=
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
   NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z /\
   NativeUnrCheckSlots.allocated i init es z /\ NativeUnrCheckSlots.routed_headers i init es z /\
-  NativeUnrCheckDelivery.loaded_operand i init es z.
+  NativeUnrCheckDelivery.loaded_operand i init es z /\ NativeUnrCheckDelivery.first_activity i init es z.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -989,12 +989,13 @@ Proof.
   { rewrite Cut. exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Before After). }
   pose proof (NativeUnrCheckDelivery.request_exits i init es R b site u tau own h q f K
     I Ready Ow Fit Earlier Run Request) as Exits.
+  pose proof (NativeUnrCheckDelivery.completed_before_request i init es R b site u tau q f K own h
+    Ready Ow Fit Earlier Prior Request) as Queries.
   split.
   - exact (NativeUnrCheckDelivery.settled_request i init es R b site u tau q f K own h
       Ready Ow Fit Earlier Prior Run Request).
   - split.
-    + exact (NativeUnrCheckDelivery.completed_before_request i init es R b site u tau q f K own h
-        Ready Ow Fit Earlier Prior Request).
+    + exact Queries.
     + split.
       * exact Exits.
       * split.
@@ -1013,7 +1014,11 @@ Proof.
                        Ready Ow Fit Earlier Prior Slots).
                  --- destruct Request as (value & l & term & fees & next & trace & r & w & t' & u' & rho' &
                        held' & mem' & F' & Get & Hit & Ask & _).
-                     exact (NativeUnrCheckDelivery.operand_before_load ctx im init es z tau own h q f K
+                     pose proof (NativeUnrCheckDelivery.since_declaration ctx im init es z tau own h q f K
                        value l term fees next prefix _ (e::post) _ held k J _ _ j args
-                       Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)).
+                       Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)) as Selected.
+                     split.
+                     +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
+                     +++ exact (NativeUnrCheckDelivery.activity_before i init es z prefix prev flag s (e::post)
+                           picks held mem j args k J Cut Before After Class Queries Selected).
 Qed.

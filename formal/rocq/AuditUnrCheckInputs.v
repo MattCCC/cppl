@@ -115,7 +115,15 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.both_before_load
   NativeUnrCheckDelivery.lookup_after_tests
   NativeUnrCheckDelivery.advance_pair
+  NativeUnrCheckDelivery.table_free_suffix
+  NativeUnrCheckDelivery.no_probe_in_client
+  NativeUnrCheckDelivery.since_declaration
+  NativeUnrCheckDelivery.include_operand
   NativeUnrCheckDelivery.operand_before_load
+  NativeUnrCheckDelivery.cache_used
+  NativeUnrCheckDelivery.comparison_used
+  NativeUnrCheckDelivery.literal_before_charge
+  NativeUnrCheckDelivery.activity_before
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system
   NativeUnrCheckUnwind.flag_scalar
