@@ -9,7 +9,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeKernelAdmittedContexts NativeUnrTarget NativeUnrHistory NativeUnrScope NativeUnrHost
   NativeUnrCompose NativeUnrContexts NativeUnrClosed NativeUnrEveryPlatform NativeUnrAnswering
   NativeUnrKernelMembers NativeUnrBufferEndpoint NativeUnrBufferExecution NativeUnrIntegrated
-  NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution.
+  NativeUnrIntegratedContinuation NativeUnrIntegratedPolicy NativeUnrIntegratedExecution NativeUnrIntegratedMerge
+  NativeUnrIntegratedPublication.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -49,7 +50,8 @@ Definition covers prior f E s r args v :=
       let j := answered i pi in
       start G source_octets f b /\ observe_arguments G b = Some j /\
       refuses (environment j) = refuses (allocator E) /\ turn (environment j) = turn E /\
-      represented j /\ completes G j b /\
+      represented j /\ completes G j b /\ first_check prior j b /\
+      (forall P rho K own h, sorted_inputs prior i sigma pi P rho K own h) /\
       forall es u, NativeUnrTarget.path G b es u ->
         finished prior f i sigma pi es u /\
         forall o, observe_exit G u = Some o ->
@@ -77,7 +79,10 @@ Proof.
   destruct (proj2 (proj1 M _ Pub) _ S) as (j & A & _ & Rep & C).
   change (Some (answered i pi) = Some j) in A. injection A as <-.
   split; [exact S|]. split; [reflexivity|]. split; [exact Same|]. split; [exact Turn|].
-  split; [exact Rep|]. split; [exact C|]. intros es u Path.
+  split; [exact Rep|]. split; [exact C|]. split.
+  { apply (origin prior (answered i pi) _); [now rewrite symbol_answered|reflexivity]. }
+  split; [exact (ranges prior _ _ _ S)|].
+  intros es u Path.
   split; [exact (Done _ _ _ _ _ _ S Path)|]. intros o Exit.
   destruct (continue_after prior _ _ (answered i pi) _ _ _ S eq_refl Path Exit)
     as (_ & t & w & At & Value & Made & _). exists t,w. exact (conj At (conj Value Made)).
