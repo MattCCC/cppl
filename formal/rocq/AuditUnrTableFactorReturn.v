@@ -30,4 +30,5 @@ Print Assumptions NativeUnrTableFactorReturn.direct_path
   NativeUnrTableFactorReturn.read_forget
   NativeUnrTableFactorReturn.read_clear
   NativeUnrTableFactorReturn.read_join
-  NativeUnrTableFactorReturn.read_advance.
+  NativeUnrTableFactorReturn.read_advance
+  NativeUnrTableFactorReturn.release_index_in_run.

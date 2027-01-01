@@ -112,7 +112,7 @@ Proof.
     (advance_result_at pre i init es z tau own k K M d prior ret J u result cost dest End Run Text)).
 Qed.
 
-Lemma direct_in_run : forall pre i init es z tau own a ty q n f idx b sf cv result yes no M d K w s parts dest,
+Lemma direct_in_run : forall pre i init es z tau own a ty q n f idx b sf cv result yes no M d K w s parts ix dest,
   let arg := borrowed ty q in
   let cont := after_selected a arg n f final_index idx in
   let ret := index_exit Return n in
@@ -123,18 +123,18 @@ Lemma direct_in_run : forall pre i init es z tau own a ty q n f idx b sf cv resu
   calling (snd z) = Some dest ->
   NativeCxxValue.path q <> [] ->
   fetch M (at_cell b) = Some (enc_of_term (Normalize.rfactors w s parts)) ->
-  fetch M q = Some (factor_vector parts) -> fetch M (at_cell idx) = Some (V_index 0) ->
+  fetch M q = Some (factor_vector parts) -> fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
   fetch M ty = Some (type_value w s) ->
   parts <> [] -> fits_size (List.length parts) -> every NativeKernelTrees.term_fits parts ->
   branch w s parts = Direct ->
   result_at pre i init es z tau own (fun _ => cmd) K (State M d) (Normal (accepted VUnit)) ->
-  exists h later, only_reads i init pre later /\ result_at later i init es z tau own done K (State M h) (Normal (as_index 0)).
+  exists h later, only_reads i init pre later /\ result_at later i init es z tau own done K (State M h) (Normal (as_index ix)).
 Proof.
-  intros * End Path Term Facts Index TypeAt Nonempty Size Good DirectCase
+  intros * End Path Term Facts Index Fits TypeAt Nonempty Size Good DirectCase
     ([data point] & post & out & held & Cut & Beg & Tail & Here & At).
   cbn [snd] in Here. subst point.
-  destruct (direct_path i tau own held a ty q n f idx b sf cv result yes no M d K w s parts 0
-    Path Term Facts Index ltac:(unfold fits_index;lia) TypeAt Nonempty Size Good DirectCase At)
+  destruct (direct_path i tau own held a ty q n f idx b sf cv result yes no M d K w s parts ix
+    Path Term Facts Index Fits TypeAt Nonempty Size Good DirectCase At)
     as (h & events & saved & Last & _ & Walk).
   destruct (client_prefix _ _ _ Walk data out post z dest Tail End)
     as (final & suffix & Parts & Steps & Rest).
@@ -369,6 +369,24 @@ Definition index_result_for (keep : list event -> Prop) i init es z a tau own k 
   variable_return_at (fun pre V => res = Normal (as_index 0) ->
     live_index i init es k K n V b /\ keep pre) i init es z a tau own k K r base ty w s parts b res.
 Definition index_result i init es z a := index_result_for (clear_fields i init a) i init es z a.
+Lemma release_index_in_run : forall pre i init es z a tau own k K r n f idx b sf x y t cell R d res V dest,
+  let N := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
+  let F := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
+  let ret := fun v => Leave (Leave (index_exit Return n (CReturn v))) in
+  calling (snd z) = Some dest -> a < n -> NativeKernelLinear.level_at R a r ->
+  assign false R (NativeKernelLinearRanges.fuel_place a) (raised_fuel r) = Some V ->
+  result_at pre i init es z tau own ret F (State N d) res ->
+  read_result pre i init es z tau own k K (State V d) res.
+Proof.
+  intros * End Low Level Put Past.
+  refine (advance_result_at pre i init es z tau own ret F N d res k K (State V d) res [] dest End Past _).
+  destruct res as [v|err].
+  - exact (passage_stack (actual i) [] _ _ k K (NativeUnrTableVariableLayout.returned_locals
+      (actual i) a R n r V f t idx y b x sf cell d v Low Level Put)).
+  - unfold N. cbn [ends]. do 4 apply pass_drop.
+    exact (release_raised (actual i) a R n V r d k K err Low Level Put).
+Qed.
+
 Lemma index_exit_in_run : forall i init es z a tau own k K r base ty w s parts n f idx b sf x y t cell R d res dest,
   let N := (sf,cell) :: (b,x) :: (idx,y) :: (f,t) :: frame_heap a R n in
   let F := Automatic sf :: Automatic b :: Automatic idx :: Automatic f :: division_stack n k K in
@@ -384,14 +402,8 @@ Lemma index_exit_in_run : forall i init es z a tau own k K r base ty w s parts n
 Proof.
   intros * Ow Fit End Low Origin Moved Level Kind pre Past keep Preserve.
   destruct (level_raise _ _ _ Level) as [V Put].
-  assert (Exit : read_result pre i init es z tau own k K (State V d) res).
-  { refine (advance_result_at pre i init es z tau own ret F N d res k K (State V d) res [] dest End Past _).
-    destruct res as [v|err].
-    - exact (passage_stack (actual i) [] _ _ k K (NativeUnrTableVariableLayout.returned_locals
-        (actual i) a R n r V f t idx y b x sf cell d v Low Level Put)).
-    - unfold N. cbn [ends]. do 4 apply pass_drop.
-      exact (release_raised (actual i) a R n V r d k K err Low Level Put). }
-  destruct Exit as (later & Reads & Last).
+  destruct (release_index_in_run pre i init es z a tau own k K r n f idx b sf x y t cell R d res V dest
+    End Low Level Put Past) as (later & Reads & Last).
   refine (return_to_factor _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ d _ _ Ow Fit End Origin Moved Level Put Kind
     later Last _ _).
   intros ->. split;[|exact (Preserve eq_refl later Reads)].
@@ -473,8 +485,8 @@ Proof.
       by (destruct (branch w s parts);[now left|right;discriminate|right;discriminate]).
     destruct Which as [DirectCase|Nested].
     + destruct Past as (pre & Clear & Past).
-      destruct (direct_in_run pre i init es z tau own a ty q n f idx b sf cv result yes no _ (S d) F w s parts
-        dest End Path Term Facts Index TypeAt Nonempty Size Good DirectCase Past) as (h & middle & Flow & Last).
+      destruct (direct_in_run pre i init es z tau own a ty q n f idx b sf cv result yes no _ (S d) F w s parts 0
+        dest End Path Term Facts Index ltac:(unfold fits_index;lia) TypeAt Nonempty Size Good DirectCase Past) as (h & middle & Flow & Last).
       left. exists h,(Normal (as_index 0)). split;[left;exact (conj eq_refl DirectCase)|].
       refine (Exit h _ dest Ow Fit End Low Origin Moved Level (or_introl eq_refl) middle Last _ _).
       intros _ later Reads. exact (clear_through_reads _ _ _ _ _ Clear (through_join _ _ _ _ _ _ Flow Reads)).

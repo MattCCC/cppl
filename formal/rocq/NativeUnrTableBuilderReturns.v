@@ -4857,8 +4857,107 @@ Local Ltac expose_operand :=
 Definition borrowed_limits i init es z a own ty q k K L c w s fs ds limits G r St h b :=
   (prior_tree i init es h /\ previous_write i init es) \/ pending_expression i init es z \/
   fits_index (List.length (Linear.svars St)) /\
+  let ix := List.length (Linear.svars St) in
+  let u := Normalize.rfactors w s fs in
+  let V := NativeKernelLinearVariable.variable_registered St w s u in
+  let rows := (map division_row (Linear.sdivs St),Linear.svarmap (indexed_state St w s u)) in
+  (exists tau d W answer,
+    NativeKernelLinearMembers.moved a L W /\ NativeKernelLinear.level_at W a (S r) /\
+    guarded_result i init es z a rows tau own k K (State W d) answer /\
+    (failed_as factor_error NativeCxxLogic.only_allocation answer \/
+     (branch w s fs = Direct /\ answer = Normal (as_index ix) /\
+      NativeKernelLinear.builder_at W a ds limits G (S r) V /\
+      NativeUnrTableVariableState.live_index_at ix i init es k K c W d))) \/
+  (branch w s fs <> Direct /\
+   exists idx test ok bad result yes no clock tau tick R ct ci cb m,
+    let arg := borrowed ty q in
+    let B := Automatic tick :: Automatic clock :: Automatic idx :: Automatic b :: division_stack c k K in
+    let cv := conversion_branch test ok bad in
+    let cont := after_selected a arg c b final_index idx in let ret := index_exit Return c in
+    let cell := Cell 1 (enc_expression [(ix,1%Z)] 0) in
+    let N := (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R c true) in
+    let back := fun env => run_statement variable_kind None env SSkip cont in
+    let done := fun v => Leave (Leave (ret v)) in
+    kernel_function 443 = Some (variable_method (SSeq find_stmt
+      (index_code (SSeq (division_selection cv result yes no) final_index)))) /\
+    S (S c) <= b /\ b < idx /\ idx < clock /\ clock < tick /\ tick < m /\
+    NativeKernelLinearMembers.moved a L R /\ NativeKernelLinear.level_at R a r /\
+    NativeKernelLinear.builder_at N a ds limits G r V /\
+    fetch N (at_cell idx) = Some (V_index ix) /\
+    exists anchor, division_guard i init es z a rows anchor /\
+    match r with
+    | 0 => result_at anchor i init es z tau own
+        (fun _ => select_code a (at_cell idx) (at_cell b) (at_cell (S c)) (RClass 9%positive)
+          ty q (at_cell clock) (at_cell tick) variable_kind None cv result yes no back done)
+        B (State N m) (Normal (accepted VUnit))
+    | S fuel => nested_entry anchor i init es z tau own B N m a ix (at_cell idx) (at_cell b)
+        (at_cell (S c)) (RClass 9%positive) ty q clock (at_cell tick) variable_kind None
+        test ok bad result yes no back done w s fs ds limits G fuel V
+    end).
+
+Lemma borrowed_selection : forall i init es z a own ty q k K L c w s fs ds limits G r St h b dest,
+  calling (snd z) = Some dest -> a < c -> NativeCxxValue.path q <> [] ->
+  NativeKernelLinear.builder_at L a ds limits G (S r) St ->
+  fs <> [] -> fits_size (List.length fs) -> every NativeKernelTrees.term_fits fs ->
+  fits_index (List.length (Linear.svars St)) ->
   registered_choice i init es z own a (borrowed ty q) c (division_stack c k K) L b
-    w s (Normalize.rfactors w s fs) fs ds limits G r St.
+    w s (Normalize.rfactors w s fs) fs ds limits G r St ->
+  borrowed_limits i init es z a own ty q k K L c w s fs ds limits G r St h b.
+Proof.
+  intros * End Low Path Base Nonempty Size Good Fits
+    (idx & test & ok & bad & result & yes & no & clock & tau & tick & R & ct & ci & cb & m &
+      Body & Later & Last & After & Time & Active & Move & Level & Choice).
+  right. right. split;[exact Fits|].
+  set (ix := List.length (Linear.svars St)) in *.
+  set (u := Normalize.rfactors w s fs) in *.
+  set (V := NativeKernelLinearVariable.variable_registered St w s u) in *.
+  set (rows := (map division_row (Linear.sdivs St),Linear.svarmap (indexed_state St w s u))) in *.
+  set (cell := Cell 1 (enc_expression [(ix,1%Z)] 0)) in *.
+  set (N := (tick,cell)::(clock,ct)::(idx,ci)::(b,cb)::memory (frame_at a R c true)) in *.
+  set (B := Automatic tick :: Automatic clock :: Automatic idx :: Automatic b :: division_stack c k K) in *.
+  set (cv := conversion_branch test ok bad) in *.
+  set (cont := after_selected a (borrowed ty q) c b final_index idx) in *.
+  set (ret := index_exit Return c).
+  pose proof (proj1 (proj2 (nested_debit _ _ _ _ _ _ _ Base))) as Small.
+  destruct (restored_level _ _ _ Level Small) as (W & Up & [cl Save] & Restored).
+  assert (Kept : NativeKernelLinearMembers.moved a L W)
+    by (rewrite Save;exact (NativeKernelLinearMembers.moved_step _ _ _ _ Move)).
+  destruct Choice as [(answer & Bad & pre & Guard & Run)|(Model & Index & Term & Facts & TypeAt & pre & Guard & Run)].
+  { left. exists tau,m,W,answer. split;[exact Kept|]. split;[exact Restored|]. split;[|now left].
+    exact (guarded_read _ _ _ _ _ _ _ _ _ _ _ _ _ Guard
+      (release_index_in_run pre i init es z a tau own k K r c b idx clock tick ct ci cb cell R m answer W dest
+        End Low Level Up Run)). }
+  assert (Kind : branch w s fs = Direct \/ branch w s fs <> Direct)
+    by (destruct (branch w s fs);[now left|right;discriminate|right;discriminate]).
+  destruct Kind as [DirectCase|Nested].
+  - destruct (direct_in_run pre i init es z tau own a ty q c b idx clock tick cv result yes no N m B w s fs ix dest
+      End Path Term Facts Index Fits TypeAt Nonempty Size Good DirectCase Run)
+      as (d & middle & Flow & Returned).
+    left. exists tau,d,W,(Normal (as_index ix)). split;[exact Kept|]. split;[exact Restored|]. split.
+    { exact (guarded_read _ _ _ _ _ _ _ _ _ _ _ _ _ (guard_reads _ _ _ _ _ _ _ _ Guard Flow)
+        (release_index_in_run middle i init es z a tau own k K r c b idx clock tick ct ci cb cell R d
+         (Normal (as_index ix)) W dest End Low Level Up Returned)). }
+    right. split;[exact DirectCase|]. split;[reflexivity|]. split.
+    + unfold N,frame_at in Model. cbn [born memory next] in Model.
+      do 5 (apply NativeKernelLinearConstraints.builder_at_pop in Model;[|lia]).
+      pose proof (proj2 (proj2 (NativeKernelLinearRanges.builder_fuel _ _ _ _ _ _ _ Base))) as Bound.
+      rewrite (fuel_restored _ Small) in Up.
+      exact (proj1 (NativeKernelLinearRanges.builder_fuel_set _ _ _ _ _ _ _ _ _ Model Bound Up)).
+    + exact (NativeUnrTableVariableState.record_index_at ix i init es z a tau own k K c b idx clock tick
+        ct ci cb cell R r W d Low Level Up (ex_intro _ middle Returned)).
+  - right. split;[exact Nested|]. exists idx,test,ok,bad,result,yes,no,clock,tau,tick,R,ct,ci,cb,m.
+    split;[exact Body|]. split;[exact Later|]. split;[exact Last|]. split;[exact After|].
+    split;[exact Time|]. split;[exact Active|]. split;[exact Move|]. split;[exact Level|].
+    split;[exact Model|]. split;[exact Index|]. exists pre. split;[exact Guard|].
+    destruct r as [|r];[exact Run|].
+    assert (Clean : NativeUnrBufferHost.whole own q = false).
+    { unfold NativeUnrBufferHost.whole. destruct (NativeCxxValue.path q);[contradiction|apply Bool.andb_false_r]. }
+    exact (nested_at pre i init es z tau own B N m a ix (at_cell idx) (at_cell b)
+      (at_cell (S c)) (RClass 9%positive) ty q clock (at_cell tick) variable_kind None
+      test ok bad result yes no (fun env => run_statement variable_kind None env SSkip cont)
+      (fun v => Leave (Leave (ret v))) w s fs ds limits G r V dest End Clean Model Term Facts
+      Index Fits TypeAt Nested Run).
+Qed.
 
 Definition recursive_result i init es z a own r St ty ret K st ds limits G arg w sign
     (resume : insert_position) (follow : following_insert) :=
@@ -5062,7 +5161,8 @@ Proof.
         as [Solved|[Prev|[Pend|Limits]]];[now left|right;now left|right;right;now left|].
       destruct Registered as (idx & xs & test & ok & bad & result & yes & no & Q & clock & tree & T & tau0 & tick0 &
         _ & _ & _ & _ & Fits & _).
-      right. right. right. split;[exact Fits|].
+      right. refine (borrowed_selection i init es z a own ty q k stack L tick w sign fs ds limits G fuel St d b _
+        End ltac:(lia) ltac:(discriminate) Active Nonempty Size Good Fits _).
       exact (select_registered_in_run i init es z own a (borrowed ty q) tick (division_stack tick k stack)
         L b w sign (Normalize.rfactors w sign fs) fs ds limits G fuel St d _ End ltac:(lia) Apart
         ltac:(change (d <> a);lia) ltac:(change (d < tick);lia) Arg Fits Width Limits). }
