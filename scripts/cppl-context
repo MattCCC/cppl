@@ -94,7 +94,7 @@ detail() {
 }
 
 catalog() {
-    local -a files=(tools/formal/audit/{statements,specification}.lock)
+    local -a files=(tools/formal/audit/statements.lock tools/formal/audit/specification.lock)
     if [[ $mode == mutations ]]; then
         files=(tests/formal/semantics/mutations.tsv)
         local table
