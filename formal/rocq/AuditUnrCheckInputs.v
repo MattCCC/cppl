@@ -1,4 +1,4 @@
-From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery NativeUnrCheckInputs.
+From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckUnwind NativeUnrCheckDelivery NativeUnrCheckInputs.
 Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.coefficient_member
   NativeUnrCheckLoads.coefficient_entry
@@ -72,8 +72,19 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.classify_charge
   NativeUnrCheckDelivery.cleanup_before_system
   NativeUnrCheckDelivery.ordinary_before_system
+  NativeUnrCheckUnwind.flag_scalar
+  NativeUnrCheckUnwind.cleanup_read
+  NativeUnrCheckUnwind.flag_quiet
+  NativeUnrCheckUnwind.truth_selected
+  NativeUnrCheckUnwind.branch_quiet
+  NativeUnrCheckUnwind.peek_quiet
+  NativeUnrCheckUnwind.increase_quiet
+  NativeUnrCheckUnwind.condition_quiet
+  NativeUnrCheckUnwind.fuel_quiet
+  NativeUnrCheckUnwind.storage_quiet
+  NativeUnrCheckUnwind.unwind_trace
+  NativeUnrCheckUnwind.no_later_acquire
   NativeUnrCheckDelivery.storage_frames
-  NativeUnrCheckDelivery.no_cleanup_load
   NativeUnrCheckDelivery.row_refused
   NativeUnrCheckDelivery.loaded_refusal
   NativeUnrCheckDelivery.earlier_unwind
