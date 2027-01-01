@@ -98,7 +98,7 @@ Proof.
   { eapply fetch_member; [exact L|reflexivity]. }
   rewrite (apart_reads_as_before _ _ _ _ _ SetAt Apart) in Get.
   pose proof (fetch_under _ _ _ _ Get Bound) as U.
-  apply under_shared in U. lia.
+  exact (proj1 (Nat.lt_nge _ _) (proj1 (under_shared _ _) U) Lo).
 Qed.
 
 Lemma no_matching_claim : forall s p M N f ds token,

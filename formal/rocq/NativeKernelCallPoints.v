@@ -150,6 +150,36 @@ Proof.
     exact (reached_keep s v R (proj2 (NativeKernelTokens.passes_below_under (next s) (RVal v)) V)).
 Qed.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
+Local Open Scope nat_scope.
+Lemma state_at_clock : forall s, initial_tokens basis <= next s ->
+  (state_under s <-> @state_under no_imports s).
+Proof.
+  intros s L. unfold state_under, heap_under, value_under. rewrite (Nat.max_r _ _ L). reflexivity.
+Qed.
+
+Lemma arguments_at_clock : forall n args, initial_tokens basis <= n ->
+  (rvs_under n args <-> @rvs_under no_imports n args).
+Proof.
+  intros n args L. unfold rvs_under. rewrite !Forall_forall. split; intro H;
+    intros [v|p|p] Present; specialize (H _ Present); try exact I;
+    cbn [rv_under] in *; unfold value_under in *; rewrite (Nat.max_r _ _ L) in *; exact H.
+Qed.
+
+Lemma stores_at_clock : forall n, initial_tokens basis <= n ->
+  kept_stores (fun s => reached s /\ n <= next s).
+Proof.
+  intros n Bound. pose proof (reached_stores n) as Stores. constructor.
+  - intros s [R L]. apply (proj2 (state_at_clock s ltac:(lia))).
+    exact (kept_under _ Stores _ (conj R L)).
+  - intros s t [R L] [St [Clock Same]]. apply (kept_on _ Stores _ _ (conj R L)).
+    exact (conj (proj1 (state_at_clock t ltac:(lia)) St) (conj Clock Same)).
+  - intros s v [R L] V. apply (kept_cell _ Stores _ _ (conj R L)).
+    unfold value_under in V. now rewrite (Nat.max_r _ _ (Nat.le_trans _ _ _ Bound L)) in V.
+Qed.
+End ImportedTokens.
+
 (* ------------------------------------------------------------------------ *)
 (* The calls in a run.                                                       *)
 
@@ -203,28 +233,44 @@ Lemma caller_above_level : forall k above, caller_above k (caller k) above = cal
 Proof.
   intros k above. induction above as [|above IH]; [reflexivity|]. cbn [caller_above Nat.add]. rewrite IH. reflexivity.
 Qed.
+Section ImportedTokens.
+Context {basis : token_basis}.
+Hypothesis Tables : tables_covered N global layout.
+Hypothesis Outside : forall m, keep_tokens (outside m).
 Lemma caller_only_calls : forall G k, kept_stores G -> forall above i args n, rvs_under n args ->
   only_calls G n (fun call => caller_above k call above i args).
 Proof.
-  intros G k Gk above i args n A here h c c' Kc Ac. destruct free as (Fl & Fg & Fe).
+  intros G k Gk above i args n A here h c c' Kc Ac. destruct Tables as (Fl & Fg & Fe).
   assert (Ka : forall a, keep_tokens (caller_above k c a)).
   { intros a. induction a as [|a IH]; [exact Kc|]. intros j m bs B. cbn [caller_above].
-    destruct (functions j) as [f|]; [|exact (kept_outside (a + k) j m bs B)].
+    destruct (functions j) as [f|]; [|exact (Outside (a + k) j m bs B)].
     apply NativeCxxProgramTokens.run_function_keeps; [exact IH | exact Fl | exact Fg | exact Fe | exact B]. }
   revert i args n A. induction above as [|above IH]; intros i args n A; [exact (Ac i n args A)|]. cbn [caller_above].
   destruct (functions i) as [f|]; [|apply runs_refl].
   apply NativeCxxProgramCallPoints.run_function_runs; [exact Gk | exact (Ka above) | | exact Fl | exact Fg | exact Fe | exact A].
   intros j m bs B. exact (IH j bs m B).
 Qed.
+Lemma reserved_call : forall k above i args d s j bs e t,
+  (initial_tokens basis <= next s)%nat -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
+  makes_call (fun call => caller_above k call above i args d s) (caller k) j bs e t ->
+  ((reached t /\ (next s <= next t)%nat) /\ rvs_under (next t) bs) /\
+  forall h, caller_above k (answering (caller k) j bs e t (halted h)) above i args d s = halted h.
+Proof.
+  intros k above i args d s j bs e t Bound R A M.
+  pose proof (proj2 (arguments_at_clock _ _ Bound) (proj1 (passed_under _ _) A)) as Args.
+  exact (made_call _ rv (next s) _ (caller_only_calls _ k (stores_at_clock _ Bound) above i args _ Args)
+    (caller k) (caller_keeps refuse N global layout T functions outside Tables Outside k) j bs e t d s (le_n _) (conj R (le_n _)) M).
+Qed.
+End ImportedTokens.
+
 Lemma caller_made_call : forall k above i args d s j bs e t,
   reached s -> Forall (NativeObligations.passes_below (next s)) args ->
   makes_call (fun call => caller_above k call above i args d s) (caller k) j bs e t ->
   ((reached t /\ (next s <= next t)%nat) /\ rvs_under (next t) bs) /\
   forall h, caller_above k (answering (caller k) j bs e t (halted h)) above i args d s = halted h.
 Proof.
-  intros k above i args d s j bs e t R A M.
-  exact (made_call _ rv (next s) _ (caller_only_calls _ k (reached_stores (next s)) above i args _ (proj1 (passed_under _ _) A))
-    (caller k) (caller_keeps refuse N global layout T functions outside free kept_outside k) j bs e t d s (le_n _) (conj R (le_n _)) M).
+  intros k above i args d s j bs e t. exact (@reserved_call no_imports free kept_outside
+    k above i args d s j bs e t (Nat.le_0_l _)).
 Qed.
 
 (* Each call in the run of the caller, at any level, is on a reached store: one
@@ -282,15 +328,17 @@ Definition calls_define (x : NativeObligations.extension) (N : names) (global : 
 
 (* So define is called on a reached store in the middle of the run too. *)
 Theorem middle_reached : forall x N global layout T functions above i args d s k e,
-  token_free N global layout -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
   calls_define x N global layout T functions above i args d s k e -> reached (NativeObligations.store_before x).
 Proof.
   intros x N global layout T functions above i args d s k e Free R A M.
-  exact (proj1 (caller_calls_reached _ N global layout T functions _ Free (kernel_keeps _) (S k) above i args d s _ _ e _ R A M)).
+  destruct (@reserved_call _ N global layout T functions _ (Reserved (next s)) Free
+    (@kernel_keeps (Reserved (next s)) _) (S k) above i args d s _ _ e _ (le_n _) R A M)
+    as [[[Rx _] _] _]. exact Rx.
 Qed.
 (* Hence a call of define is extendable there as it is between two runs... *)
 Corollary middle_extendable : forall x N global layout T functions above i args d s k e,
-  token_free N global layout -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
   calls_define x N global layout T functions above i args d s k e ->
   NativeObligations.define_builds (NativeObligations.context_definitions x) ->
   fetch (memory (NativeObligations.store_before x)) (NativeObligations.context_place x) =
@@ -309,7 +357,7 @@ Qed.
 (* ... and the revision it issues is carried by no object of the store it was
    called on, also by none that the caller made or wrote in the same run. *)
 Corollary middle_revision_is_new : forall x N global layout T functions above i args d s k e after r given revision,
-  token_free N global layout -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (NativeObligations.passes_below (next s)) args ->
   calls_define x N global layout T functions above i args d s k e -> NativeObligations.extendable x ->
   kernel_at (NativeObligations.host x) k NativeObligations.define_point
     [RLoc (NativeObligations.context_place x); NativeObligations.definition_argument x] e (NativeObligations.store_before x) =

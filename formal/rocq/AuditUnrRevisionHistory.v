@@ -3,6 +3,7 @@ Print Assumptions NativeKernelLentCallers.lent_revision_bound
   NativeUnrRevisionHistory.type_free
   NativeUnrRevisionHistory.term_free
   NativeUnrRevisionHistory.definition_passes
+  NativeUnrRevisionHistory.resumes_from
   NativeUnrRevisionHistory.resumes
   NativeUnrRevisionHistory.under_interval
   NativeUnrRevisionHistory.history_interval

@@ -43,7 +43,7 @@ Proof.
 Qed.
 
 Theorem middle_acceptance_refused : forall x N global layout T functions above i args d s k e after res given token,
-  token_free N global layout -> reached s -> Forall (passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (passes_below (next s)) args ->
   calls_define x N global layout T functions above i args d s k e -> extendable x ->
   kernel_at (host x) k define_point [RLoc (context_place x); definition_argument x] e (store_before x) =
     Some (Returned after res) ->

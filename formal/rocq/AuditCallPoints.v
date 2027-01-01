@@ -160,6 +160,8 @@ Print Assumptions NativeKernelCallPoints.passed_under.
 Print Assumptions NativeKernelCallPoints.function_calls_reached.
 Print Assumptions NativeKernelCallPoints.caller_above_level.
 Print Assumptions NativeKernelCallPoints.caller_only_calls.
+Print Assumptions NativeKernelCallPoints.state_at_clock NativeKernelCallPoints.arguments_at_clock
+  NativeKernelCallPoints.stores_at_clock NativeKernelCallPoints.reserved_call.
 Print Assumptions NativeKernelCallPoints.caller_made_call.
 Print Assumptions NativeKernelCallPoints.caller_calls_reached.
 Print Assumptions NativeKernelCallPoints.caller_call_halts.

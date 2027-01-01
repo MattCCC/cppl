@@ -15,6 +15,7 @@ Print Assumptions NativeKernelReachedTokens.function_tokens_below.
 Print Assumptions NativeKernelReachedTokens.function_leaves_objects.
 Print Assumptions NativeKernelReachedTokens.reached_kept.
 Print Assumptions NativeKernelReachedTokens.reached_distinct.
+Print Assumptions NativeKernelReachedTokens.tables_later NativeKernelReachedTokens.listed_tables.
 Print Assumptions NativeKernelReachedTokens.caller_keeps.
 Print Assumptions NativeKernelReachedTokens.kernel_keeps.
 Print Assumptions NativeKernelReachedTokens.reached_kernel_at.

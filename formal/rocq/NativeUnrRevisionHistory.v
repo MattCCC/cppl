@@ -48,18 +48,29 @@ Qed.
 
 (* The same step for a whole function, a kernel call and a call through
    the machine's Context adapter. No next-store premise. *)
-Lemma resumes : forall run i args s d o t, keep_tokens run -> reached s ->
+Section ImportedTokens.
+Context {basis : token_basis}.
+Lemma resumes_from : forall run i args s d o t, initial_tokens basis <= next s ->
+  keep_tokens run -> reached s ->
   rvs_under (next s) args -> run i args d s = Some o -> ends_on o t ->
-  reached t /\ later s t.
+  reached t /\ @later no_imports s t.
 Proof.
-  intros run i args s d o t Keeps R Args Eval End.
-  pose proof (reached_stores (next s)) as Stores.
+  intros run i args s d o t Bound Keeps R Args Eval End.
+  pose proof (stores_at_clock _ Bound) as Stores.
   pose proof (conj R (le_n (next s))) as Start.
   pose proof (Keeps _ _ _ Args d s o (le_n _) (NativeCxxCallPoints.kept_under _ Stores s Start) Eval) as Keep.
   assert (Frame : later s t).
   { destruct o; try contradiction End; cbn [ends_on] in End; subst t; [exact (proj1 Keep)|exact Keep]. }
-  exact (conj (proj1 (NativeCxxCallPoints.kept_on _ Stores _ _ Start Frame)) Frame).
+  split; [exact (proj1 (NativeCxxCallPoints.kept_on _ Stores _ _ Start Frame))|].
+  destruct Frame as [St [Le Same]].
+  exact (conj (proj1 (state_at_clock t (Nat.le_trans _ _ _ Bound Le)) St) (conj Le Same)).
 Qed.
+End ImportedTokens.
+
+Lemma resumes : forall run i args s d o t, keep_tokens run -> reached s ->
+  rvs_under (next s) args -> run i args d s = Some o -> ends_on o t ->
+  reached t /\ later s t.
+Proof. intros run i args s d o t. exact (@resumes_from no_imports run i args s d o t (Nat.le_0_l _)). Qed.
 
 Definition fresh_for_history s t token :=
   next s <= token < next t /\
@@ -74,13 +85,13 @@ Proof.
   intros s t p h ds token R F Lo. split.
   - split; [exact Lo|].
     pose proof (fetch_under _ _ _ _ F R) as C.
-    apply (proj1 (under_shared _ _)).
+    apply (proj1 (@under_shared no_imports (next t) token)).
     apply under_obj in C. exact (Forall_inv (Forall_inv_tail C)).
   - intros u Ru Le.
     pose proof (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Ru)) as U.
     assert (No : forall v, value_under (next u) v -> carries token v = false).
     { intros v V. rewrite NativeKernelTokens.carries_same. destruct (mentions token v) eqn:Eq;
-        [specialize (V token Eq); lia|reflexivity]. }
+        [exact (False_rect _ (proj1 (Nat.lt_nge _ _) (V token Eq) (Nat.le_trans _ _ _ Le Lo)))|reflexivity]. }
     split; [intros a c L; exact (No _ (U _ _ L))|].
     intros q v Q. exact (No _ (fetch_under _ _ _ _ Q U)).
 Qed.
@@ -268,7 +279,7 @@ Corollary source_history : forall i s es u o t,
 Proof. exact (observed_history source_host NativeUnrClosed.entered_from_callers NativeUnrClosed.simulated). Qed.
 
 Theorem middle_history : forall beyond x g f N global layout T functions above i args d s k e es o t,
-  token_free N global layout -> reached s -> Forall (passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (passes_below (next s)) args ->
   calls_lent_define beyond x g N global layout T functions above i args d s k e ->
   define_builds (context_definitions x) ->
   fetch (memory (store_before x)) (reached_by x g) = Some (under f (context_before x)) ->

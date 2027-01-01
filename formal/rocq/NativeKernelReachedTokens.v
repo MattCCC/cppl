@@ -4,12 +4,12 @@
    define there is extendable when the Context holds definitions that define
    built, and nothing is assumed of the store. The steps are: declaring an
    object, assigning to one, the end of the newest one, calling a function of
-   the kernel, and running a function of a program whose tables carry no
-   token, on either way out. No registered statement rests on this module: it
+   the kernel, and running a function of a program, on either way out.
+   No registered statement rests on this module: it
    says which stores meet the store premises of
    NativeObligations.revision_is_new and of NativeObligations.extendable
    without being told so. *)
-From Stdlib Require Import String List ZArith Bool Arith Lia.
+From Stdlib Require Import String List ZArith Bool Arith Lia FMapPositive.
 From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCxxPlatform NativeCxxMachine NativeCxxSemantics
   NativeKernelProgram NativeKernelEncoding.
 From CppL Require Import NativeCxxTokens.
@@ -17,14 +17,55 @@ From CppL Require NativeCxxLogic NativeCxxHeapLogic NativeCxxProgramTokens Nativ
   NativeKernelAdmittedContexts NativeKernelDefinitionWitnesses.
 Import ListNotations.
 
-(* What NativeCxxProgramTokens asks of a program to show that each of its
-   functions keeps the tokens below the counter: its layouts, its globals and
-   its enumerators carry no token, and the functions it calls keep them. *)
-Definition token_free (N : names) (global : string -> option value)
+(* A caller can read tokens from field initializers, globals and
+   enumerators. Its reservation covers every such token. At zero this
+   is the original token-free case. *)
+Definition tables_covered {basis : token_basis} (N : names) (global : string -> option value)
     (layout : sym -> option (list (sym * rty * option value))) : Prop :=
   layout_free layout /\ (forall x v, global x = Some v -> value_under 0 v) /\
   (forall x v, look (nm_enumerators N) x = Some v -> value_under 0 v).
-Definition keep_tokens (call : positive -> list rv -> exec rv) : Prop :=
+Definition tables_at n := @tables_covered (Reserved n).
+Definition token_free := tables_at 0.
+
+Lemma tables_later : forall n m N global layout, (n <= m)%nat ->
+  tables_at n N global layout -> tables_at m N global layout.
+Proof.
+  intros n m N global layout Up (L & G & E).
+  assert (lift_value : forall v, @value_under (Reserved n) 0 v -> @value_under (Reserved m) 0 v).
+  { intros v V k K. specialize (V k K). cbn [initial_tokens] in *. lia. }
+  split; [|split; intros x v Get; apply lift_value; eauto].
+  intros c fs Get. eapply Forall_impl; [|exact (L c fs Get)].
+  intros [[f t] [v|]]; [exact (lift_value v)|auto].
+Qed.
+
+(* A program can reserve its finite tables at entry. Include defaults
+   from every field, including rows hidden by an earlier lookup. *)
+Definition table_values (N : names) (gs : dictionary value)
+    (layouts : list (sym * list (sym * rty * option value))) : list value :=
+  (map snd (PositiveMap.elements gs) ++ map snd (PositiveMap.elements (nm_enumerators N)) ++
+   flat_map (fun row => flat_map (fun field => match snd field with
+     | Some v => [v] | None => [] end) (snd row)) layouts)%list.
+
+Lemma listed_tables : forall n N gs layouts,
+  values_under n (table_values N gs layouts) ->
+  tables_at n N (look gs) (fun c => table_lookup c layouts).
+Proof.
+  intros n N gs layouts Values.
+  assert (held : forall v, In v (table_values N gs layouts) -> @value_under (Reserved n) 0 v).
+  { intros v Member k K. cbn [initial_tokens]. rewrite Nat.max_0_r.
+    exact (proj1 (Forall_forall _ _) Values v Member k K). }
+  split; [|split].
+  - intros c fs Get. apply Forall_forall. intros [[f t] [v|]] Member; [|exact I].
+    apply held. unfold table_values. apply in_or_app; right. apply in_or_app; right.
+    apply in_flat_map. exists (c, fs). split; [exact (NativeKernelTokens.table_lookup_in _ _ _ _ Get)|].
+    apply in_flat_map. exists (f, t, Some v). split; [exact Member|now left].
+  - intros x v Get. apply held. unfold table_values. apply in_or_app; left.
+    exact (in_map snd _ _ (NativeKernelTokens.look_in _ _ _ _ Get)).
+  - intros x v Get. apply held. unfold table_values. apply in_or_app; right. apply in_or_app; left.
+    exact (in_map snd _ _ (NativeKernelTokens.look_in _ _ _ _ Get)).
+Qed.
+
+Definition keep_tokens {basis : token_basis} (call : positive -> list rv -> exec rv) : Prop :=
   forall i n args, rvs_under n args -> keeps_from n rv_under (call i args).
 (* The store a run ends on, when it returns and when it raises. *)
 Definition ends_on {A} (o : outcome state A) (t : state) : Prop :=
@@ -247,8 +288,10 @@ Fixpoint caller_at (refuse : platform) (N : names) (global : string -> option va
       | None => outside depth i args
       end
   end.
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma caller_keeps : forall refuse N global layout T functions outside,
-  token_free N global layout -> (forall m, keep_tokens (outside m)) ->
+  tables_covered N global layout -> (forall m, keep_tokens (outside m)) ->
   forall m, keep_tokens (caller_at refuse N global layout T functions outside m).
 Proof.
   intros refuse N global layout T functions outside (Fl & Fg & Fe) Out m.
@@ -258,6 +301,8 @@ Proof.
 Qed.
 Lemma kernel_keeps : forall refuse m, keep_tokens (kernel_at refuse m).
 Proof. intros refuse m i n args A. exact (NativeKernelTokens.kernel_at_keeps refuse m i n args A). Qed.
+End ImportedTokens.
+
 (* A function of the kernel at a depth is a function of the kernel's program. *)
 Lemma reached_kernel_at : forall E m i args d s o t, reached s ->
   Forall (NativeObligations.passes_below (next s)) args ->

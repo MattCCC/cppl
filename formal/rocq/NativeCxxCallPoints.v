@@ -19,6 +19,9 @@ From CppL Require NativeCxxSortedMerge.
 Import ListNotations.
 Local Open Scope exec_scope.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
+
 (* The ways to end without a store: deeper than the evaluator was told to
    follow, undefined, terminated. *)
 Inductive halt : Type := HaltDeep | HaltUndefined | HaltTerminated.
@@ -679,3 +682,4 @@ Proof.
   - exists (halted HaltDeep). rewrite H, R. discriminate.
   - exists (halted HaltUndefined). rewrite H, R. discriminate.
 Qed.
+End ImportedTokens.

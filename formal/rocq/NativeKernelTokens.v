@@ -30,6 +30,8 @@ Lemma layouts_free : forall k, forallb (fun e => forallb (fun f => match snd f w
   (snd e)) kernel_layouts = true.
 Proof. intros k. vm_compute. reflexivity. Qed.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma listed_free : forall A (l : list (A * value)) a v, (forall k, forallb (fun e => negb (mentions k (snd e))) l = true) ->
   In (a, v) l -> value_under 0 v.
 Proof.
@@ -57,6 +59,8 @@ Proof.
   unfold kernel_body. destruct (kernel_function i) as [f|]; [|apply keeps_undefined].
   apply run_function_keeps; [exact IH | exact kernel_layout_free | exact kernel_global_free | exact kernel_enumerators_free | exact A].
 Qed.
+
+End ImportedTokens.
 
 (* Every function of the kernel, on every platform, at every depth. *)
 Theorem kernel_keeps_tokens : forall refuse i args d s o,

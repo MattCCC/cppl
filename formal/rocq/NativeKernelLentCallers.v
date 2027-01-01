@@ -19,8 +19,12 @@ Import ListNotations.
 
 (* What a caller's functions call outside it. *)
 Definition lent_kernel (beyond : sym) (E : platform) (m : nat) : positive -> list rv -> exec rv := lent beyond (kernel_at E m).
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma lent_kernel_keeps : forall beyond E m, keep_tokens (lent_kernel beyond E m).
 Proof. intros beyond E m. apply lent_keeps. exact (kernel_keeps E m). Qed.
+
+End ImportedTokens.
 
 (* A run of a function of the caller ends on a reached store again. *)
 Theorem lent_caller_reached : forall beyond E N global layout T functions f m i args d s o t, reached s ->
@@ -44,14 +48,16 @@ Definition calls_lent_define (beyond : sym) (x : extension) (g : option nat) (N 
     [RLoc (reached_by x g); definition_argument x] e (store_before x).
 
 Theorem lent_middle_reached : forall beyond x g N global layout T functions above i args d s k e,
-  token_free N global layout -> reached s -> Forall (passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (passes_below (next s)) args ->
   calls_lent_define beyond x g N global layout T functions above i args d s k e ->
   reached (store_before x) /\
   forall f, fetch (memory (store_before x)) (reached_by x g) = Some (under f (context_before x)) ->
     reached (store_before (loan x g f)).
 Proof.
   intros beyond x g N global layout T functions above i args d s k e Free R A M.
-  pose proof (caller_calls_reached _ N global layout T functions _ Free (lent_kernel_keeps _ _) (S k) above i args d s _ _ e _ R A M) as (Rx & _ & _).
+  destruct (@reserved_call _ N global layout T functions _ (Reserved (next s)) Free
+    (@lent_kernel_keeps (Reserved (next s)) _ _) (S k) above i args d s _ _ e _ (le_n _) R A M)
+    as [[[Rx _] _] _].
   split; [exact Rx|]. intros f F. refine (reached_keep _ (under F_definitions (under f (context_before x))) Rx _).
   intros n C. pose proof (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Rx)) as S.
   pose proof (NativeCxxTokens.fetch_under _ _ _ _ F S) as U.
@@ -59,7 +65,7 @@ Proof.
     (under_named _ F_definitions _ U)). exact C.
 Qed.
 Theorem lent_middle_lendable : forall beyond x g f N global layout T functions above i args d s k e,
-  token_free N global layout -> reached s -> Forall (passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (passes_below (next s)) args ->
   calls_lent_define beyond x g N global layout T functions above i args d s k e ->
   define_builds (context_definitions x) ->
   fetch (memory (store_before x)) (reached_by x g) = Some (under f (context_before x)) ->
@@ -117,7 +123,7 @@ Proof.
 Qed.
 
 Theorem lent_middle_revision_is_new : forall beyond x g f h N global layout T functions above i args d s k e after r given revision,
-  token_free N global layout -> reached s -> Forall (passes_below (next s)) args ->
+  tables_at (next s) N global layout -> reached s -> Forall (passes_below (next s)) args ->
   calls_lent_define beyond x g N global layout T functions above i args d s k e ->
   lendable x g f -> f <> F_revision ->
   lent_kernel beyond (host x) k define_point [RLoc (reached_by x g); definition_argument x] e (store_before x) = Some (Returned after r) ->

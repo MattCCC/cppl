@@ -9,6 +9,9 @@ From CppL Require Import NativeCxxTokens.
 Import ListNotations.
 Local Open Scope exec_scope.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
+
 (* Names: a lambda a name stands for keeps tokens on every argument list. *)
 Definition binding_ok (b : binding) : Prop :=
   match b with BFun g => forall n args, rvs_under n args -> keeps_from n rv_under (g args) | _ => True end.
@@ -791,3 +794,4 @@ Corollary run_function_keeps_tokens : forall f args d s o, state_under s -> rvs_
   end.
 Proof. intros f args d s o S A E. apply kept_ends. exact (run_function_keeps f args (next s) A d s o (le_n _) S E). Qed.
 End Program.
+End ImportedTokens.

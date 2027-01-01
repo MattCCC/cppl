@@ -144,6 +144,8 @@ Qed.
 (* ------------------------------------------------------------------------ *)
 (* Revisions.                                                                *)
 
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma under_named : forall n f v, value_under n v -> value_under n (under f v).
 Proof.
   intros n f v H k M. apply (H k). destruct v; try exact M. destruct fields as [|[g ds] fs]; exact M.
@@ -206,6 +208,8 @@ Proof.
 Qed.
 
 (* ------------------------------------------------------------------------ *)
+End ImportedTokens.
+
 (* The kernel's interface.                                                   *)
 
 (* What can write a Context takes beside it a Definition or another Context

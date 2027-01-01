@@ -14,6 +14,9 @@ From CppL Require NativeCxxDepth NativeCxxProgramDepth.
 Import ListNotations.
 Local Open Scope exec_scope.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
+
 (* What the static parts of the evaluator read of an environment does not
    depend on its functions. NativeCxxProgramDepth shows that for environments
    whose functions follow one another, and a function that never ends is
@@ -990,3 +993,4 @@ Proof.
   exact (made_call G rv (next s) (run f args) (function_only_calls G Gk f args _ R) call calls i bs e t d s (le_n _) Gs M).
 Qed.
 End Function.
+End ImportedTokens.

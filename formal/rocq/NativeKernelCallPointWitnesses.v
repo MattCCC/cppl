@@ -144,13 +144,14 @@ Qed.
 
 (* The store define is called on is reached, define can extend the Context
    there, and does. *)
+Local Definition begun_tables := tables_later 0 (next begun) _ _ _ (Nat.le_0_l _) kernel_token_free.
 Theorem within_reached : reached within.
 Proof.
-  exact (middle_reached (extended_on within) _ _ _ _ _ _ _ _ _ _ _ _ kernel_token_free begun_reached caller_args_pass define_called_within).
+  exact (middle_reached (extended_on within) _ _ _ _ _ _ _ _ _ _ _ _ begun_tables begun_reached caller_args_pass define_called_within).
 Qed.
 Theorem within_extendable : extendable (extended_on within).
 Proof.
-  apply (middle_extendable (extended_on within) _ _ _ _ _ _ _ _ _ _ _ _ kernel_token_free begun_reached caller_args_pass define_called_within).
+  apply (middle_extendable (extended_on within) _ _ _ _ _ _ _ _ _ _ _ _ begun_tables begun_reached caller_args_pass define_called_within).
   - exact five_built.
   - vm_compute. reflexivity.
   - intros d. vm_compute. reflexivity.
@@ -177,7 +178,7 @@ Theorem six_revision_is_new : forall a c, lookup a (memory within) = Some c -> c
 Proof.
   destruct define_extends_within as (r & Run & After).
   exact (middle_revision_is_new (extended_on within) _ _ _ _ _ _ _ _ _ _ _ _ within_after r six six_revision
-    kernel_token_free begun_reached caller_args_pass define_called_within within_extendable Run After).
+    begun_tables begun_reached caller_args_pass define_called_within within_extendable Run After).
 Qed.
 Lemma copies_carry_five_revision :
   lookup first_cell (memory within) = Some (Cell 0 five_kept) /\ lookup kept_cell (memory within) = Some (Cell 0 five_kept) /\
@@ -200,6 +201,6 @@ Qed.
 Theorem not_called_on_a_stale_store : ~ called_on (State (memory within) five_revision).
 Proof.
   intros M.
-  pose proof (reached_below _ (middle_reached _ _ _ _ _ _ _ _ _ _ _ _ _ kernel_token_free begun_reached caller_args_pass M)) as B.
+  pose proof (reached_below _ (middle_reached _ _ _ _ _ _ _ _ _ _ _ _ _ begun_tables begun_reached caller_args_pass M)) as B.
   destruct copies_carry_five_revision as (L & _ & C). exact (Nat.lt_irrefl _ (B _ _ L five_revision C)).
 Qed.

@@ -29,8 +29,17 @@ Fixpoint mentions (k : nat) (v : value) : bool :=
   | _ => false
   end.
 
-(* Every token the value holds is below n. *)
-Definition value_under (n : nat) (v : value) : Prop := forall k, mentions k v = true -> k < n.
+(* The caller can bring shared objects through its read-only tables.
+   Track them below a fixed reservation during the syntax induction.
+   At every clock past it this is the ordinary strict bound. *)
+Record token_basis := Reserved { initial_tokens : nat }.
+Existing Class token_basis.
+#[global] Instance no_imports : token_basis | 100 := Reserved 0.
+
+Section ImportedTokens.
+Context {basis : token_basis}.
+Definition value_under (n : nat) (v : value) : Prop :=
+  forall k, mentions k v = true -> k < Nat.max (initial_tokens basis) n.
 Definition heap_under (n : nat) (M : heap) : Prop := forall a c, lookup a M = Some c -> value_under n (contents c).
 Definition state_under (s : state) : Prop := heap_under (next s) (memory s).
 Definition rv_under (n : nat) (r : rv) : Prop := match r with RVal v => value_under n v | _ => True end.
@@ -81,15 +90,16 @@ Proof. intros n xs. exact (under_vec n RAny xs). Qed.
 Lemma under_map : forall n o a b rs, value_under n (VMap o a b rs) <-> rows_under n rs.
 Proof.
   intros n o a b rs. unfold rows_under, value_under.
-  assert (R : Forall (fun r => (forall k, mentions k (fst r) = true -> k < n) /\ (forall k, mentions k (snd r) = true -> k < n)) rs <->
-              Forall (fun r => forall k, mentions k (fst r) || mentions k (snd r) = true -> k < n) rs).
+  set (limit := Nat.max (initial_tokens basis) n).
+  assert (R : Forall (fun r => (forall k, mentions k (fst r) = true -> k < limit) /\ (forall k, mentions k (snd r) = true -> k < limit)) rs <->
+              Forall (fun r => forall k, mentions k (fst r) || mentions k (snd r) = true -> k < limit) rs).
   { split; intros H; eapply Forall_impl; try exact H; cbv beta.
     - intros r [H1 H2] k M. apply orb_true_iff in M as [M|M]; auto.
     - intros r H1. split; intros k M; apply H1; rewrite M; [reflexivity | apply orb_true_r]. }
   rewrite R, <- (under_exists _ (fun k r => mentions k (fst r) || mentions k (snd r))).
   split; intros H k M; apply H; [rewrite mentions_map | rewrite mentions_map in M]; exact M.
 Qed.
-Lemma under_shared : forall n j, value_under n (VShared (Some j)) <-> j < n.
+Lemma under_shared : forall n j, value_under n (VShared (Some j)) <-> j < Nat.max (initial_tokens basis) n.
 Proof.
   intros n j. unfold value_under. cbn [mentions]. split.
   - intros H. apply H, Nat.eqb_refl.
@@ -646,6 +656,8 @@ Lemma keeps_all_weaken : forall X A n n' (P : nat -> A -> Prop) (k : X -> exec A
   (forall x, keeps_from n P (k x)) -> forall x, keeps_from n' P (k x).
 Proof. intros X A n n' P k L K x. exact (keeps_weaken _ _ _ _ _ L (K x)). Qed.
 
+End ImportedTokens.
+
 Create HintDb tokens discriminated.
 #[export] Hint Constants Opaque : tokens.
 #[export] Hint Resolve mono_value mono_rv mono_rvs mono_values mono_control mono_map mono_anything : tokens.
@@ -781,11 +793,15 @@ Ltac keep_base :=
 
 Ltac keep := repeat (cbv beta iota zeta; unpack; first [assumption | keep_base]).
 
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma keeps_store_now : forall n, keeps_from n anything store_now.
 Proof. intros n d s o L S E. injection E as <-. split; [exact (later_refl s S) | exact I]. Qed.
+End ImportedTokens.
 #[export] Hint Resolve keeps_store_now : tokens.
 
 Section Library.
+Context {basis : token_basis}.
 Variable refuse : platform.
 Variable layout : sym -> option (list (sym * rty * option value)).
 Hypothesis free : layout_free layout.
@@ -1045,6 +1061,9 @@ End Library.
   keeps_iterator natural_keeps keeps_observe keeps_call_method keeps_to_string keeps_ordering keeps_bit_width keeps_limit_max
   keeps_extremum keeps_overflowing keeps_swap : tokens.
 
+Section ImportedTokens.
+Context {basis : token_basis}.
+
 (* ------------------------------------------------------------------------ *)
 (* Control.                                                                  *)
 
@@ -1061,7 +1080,11 @@ Lemma keeps_for_each : forall ps b n, (forall p, keeps_from n control_under (b p
 Proof. intros ps b. induction ps as [|p ps IH]; intros n B; cbn [for_each]; keep. all: apply IH; intros q; apply (keeps_weaken _ n); [assumption | apply B]. Qed.
 Lemma keeps_span_places : forall n p f c, keeps_from n anything (span_places p f c).
 Proof. intros. unfold span_places. keep. Qed.
+End ImportedTokens.
 #[export] Hint Resolve keeps_span_places : tokens.
+
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma keeps_elements : forall n r, keeps_from n anything (elements r).
 Proof. intros. unfold elements. keep. Qed.
 Lemma keeps_members_of : forall n p, keeps_from n anything (members_of p).
@@ -1089,12 +1112,15 @@ Proof.
   intros n v groups G. unfold switch. destruct (select v groups) as [gs|] eqn:E; apply keeps_groups;
     [exact (select_forall _ _ _ _ E G) | exact (select_default_forall _ _ G)].
 Qed.
+End ImportedTokens.
 #[export] Hint Resolve keeps_elements keeps_members_of : tokens.
 
 (* ------------------------------------------------------------------------ *)
 (* Operands.                                                                 *)
 
 (* An operand whose evaluation and whose objects moved from keep tokens. *)
+Section ImportedTokens.
+Context {basis : token_basis}.
 Definition keeps_always {A} (P : nat -> A -> Prop) (m : exec A) : Prop := forall n, keeps_from n P m.
 Definition operand_keeps (u : operand) : Prop := keeps_always rv_under (act u) /\ Forall (keeps_always rv_under) (spent u).
 Definition trial_keeps (x : list (exec rv) * operand) : Prop := Forall (keeps_always rv_under) (fst x) /\ operand_keeps (snd x).
@@ -1126,10 +1152,16 @@ Proof.
   intros n r d s o L S E. unfold read_whole in E. injection E as <-.
   destruct (readable _ r); [split; [exact (later_refl s S) | exact I] | exact I].
 Qed.
+End ImportedTokens.
 #[export] Hint Resolve keeps_places_named keeps_take_away keeps_steady keeps_read_whole : tokens.
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma keeps_watched : forall n u, operand_keeps u -> keeps_from n rv_under (watched u).
 Proof. intros n u [A S]. unfold watched. keep. Qed.
+End ImportedTokens.
 #[export] Hint Resolve keeps_watched : tokens.
+Section ImportedTokens.
+Context {basis : token_basis}.
 Lemma keeps_alone : forall n ms u, Forall (keeps_always rv_under) ms -> operand_keeps u -> keeps_from n anything (alone ms u).
 Proof. intros n ms u F U. unfold alone. keep. Qed.
 Lemma keeps_attempt : forall n ms u, Forall (keeps_always rv_under) ms -> operand_keeps u -> keeps_from n anything (attempt ms u).
@@ -1251,3 +1283,4 @@ Proof.
   intros n' r _ R. apply (keeps_chain _ _ n' value_under); [apply keeps_read, R|].
   intros n'' v _ V. apply keeps_ret; [exact mono_rv | exact V].
 Qed.
+End ImportedTokens.
