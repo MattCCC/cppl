@@ -9,5 +9,6 @@ Print Assumptions NativeUnrInPlaceHost.pair_storage
   NativeUnrInPlaceHost.projected_bound
   NativeUnrInPlaceHost.visible_history
   NativeUnrInPlaceHost.resumed_history
+  NativeUnrInPlaceHost.installed_in_cell
   NativeUnrInPlaceHost.observed_in_cell
   NativeUnrInPlaceHost.versioned_source.

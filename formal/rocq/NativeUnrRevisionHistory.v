@@ -66,13 +66,13 @@ Definition fresh_for_history s t token :=
     (forall a c, lookup a (memory earlier) = Some c -> carries token (contents c) = false) /\
     (forall p v, fetch (memory earlier) p = Some v -> carries token v = false).
 
-Lemma history_interval : forall s t p h ds token, reached t ->
+Lemma under_interval : forall s t p h ds token, state_under t ->
   fetch (memory t) p = Some (under h (enc_context ds (Some token))) ->
   next s <= token -> fresh_for_history s t token.
 Proof.
   intros s t p h ds token R F Lo. split.
   - split; [exact Lo|].
-    pose proof (fetch_under _ _ _ _ F (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ R))) as C.
+    pose proof (fetch_under _ _ _ _ F R) as C.
     apply (proj1 (under_shared _ _)).
     apply under_obj in C. exact (Forall_inv (Forall_inv_tail C)).
   - intros u Ru Le.
@@ -82,6 +82,15 @@ Proof.
         [specialize (V token Eq); lia|reflexivity]. }
     split; [intros a c L; exact (No _ (U _ _ L))|].
     intros q v Q. exact (No _ (fetch_under _ _ _ _ Q U)).
+Qed.
+
+Lemma history_interval : forall s t p h ds token, reached t ->
+  fetch (memory t) p = Some (under h (enc_context ds (Some token))) ->
+  next s <= token -> fresh_for_history s t token.
+Proof.
+  intros s t p h ds token R.
+  exact (under_interval s t p h ds token
+    (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ R))).
 Qed.
 
 (* Lending does not change the depth at which the entry is called. *)

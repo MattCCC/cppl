@@ -4,5 +4,7 @@ Print Assumptions NativeUnrCallerHistory.observed_steps
   NativeUnrCallerHistory.invoked_history
   NativeUnrCallerHistory.checks_preserve
   NativeUnrCallerHistory.objects_pass
+  NativeUnrCallerHistory.Program
+  NativeUnrCallerHistory.follow_on
   NativeUnrCallerHistory.mixed_history
   NativeUnrCallerHistory.fresh_after_calls.

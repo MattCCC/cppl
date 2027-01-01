@@ -150,13 +150,34 @@ Inductive follows (s : state) : state -> Prop :=
 | Calls i es o t : follows s (store_at i) -> observed i es o -> ends_on o t -> follows s t
 | DefineAt x g f es o t : follows s (store_before x) -> invoked x g f es o t -> follows s t
 | Checks t seen u : follows s t -> checked_since t seen u -> follows s u
-| Program E N global layout T functions outside m i args d t o u :
+| Called E N global layout T functions outside m i args d t o u :
+    follows s t -> token_free N global layout ->
+    (outside = kernel_at E \/ (exists beyond, outside = lent_kernel beyond E) \/
+      outside = NativeUnrInPlaceCalls.dispatch E) ->
+    (reached t -> Forall (passes_below (next t)) args) ->
+    caller_at E N global layout T functions outside m i args d t = Some o -> ends_on o u ->
+    follows s u.
+
+Lemma Program : forall s E N global layout T functions outside m i args d t o u,
     follows s t -> token_free N global layout ->
     (outside = kernel_at E \/ (exists beyond, outside = lent_kernel beyond E) \/
       outside = NativeUnrInPlaceCalls.dispatch E) ->
     Forall (fun r => match r with RVal v => from_objects t v | _ => True end) args ->
     caller_at E N global layout T functions outside m i args d t = Some o -> ends_on o u ->
     follows s u.
+Proof.
+  intros s E N global layout T functions outside m i args d t o u Past Free Route Inputs Run End.
+  eapply Called; [exact Past|exact Free|exact Route| |exact Run|exact End].
+  intro Rt. rewrite Forall_forall in *. intros [v|p|p] InArg; try exact I.
+  exact (objects_pass _ _ Rt (Inputs _ InArg)).
+Qed.
+
+Lemma follow_on : forall a s u, follows a s -> follows s u -> follows a u.
+Proof.
+  intros a s u Past Trace. induction Trace;
+    [exact Past|eapply Keep|eapply WriteAt|eapply Reserve|eapply Calls|eapply DefineAt|
+      eapply Checks|eapply Called]; eassumption.
+Qed.
 
 Theorem mixed_history : forall s t, reached s -> follows s t ->
   reached t /\ next s <= next t.
@@ -180,11 +201,8 @@ Proof.
   - assert (Safe : forall k, keep_tokens (outside k)).
     { destruct Route as [->|[[beyond ->]| ->]];
         [apply kernel_keeps|apply lent_kernel_keeps|apply NativeUnrInPlaceCalls.dispatch_keeps]. }
-    assert (Pass : Forall (passes_below (next t)) args).
-    { rewrite Forall_forall in *. intros [v|p|p] InArg; try exact I.
-      exact (objects_pass _ _ Rt (Inputs _ InArg)). }
     destruct (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free Safe m) Rt
-      (proj1 (passed_under _ _) Pass) Run End) as [Ru Later].
+      (proj1 (passed_under _ _) (Inputs Rt)) Run End) as [Ru Later].
     exact (conj Ru (Nat.le_trans _ _ _ Le Later)).
 Qed.
 

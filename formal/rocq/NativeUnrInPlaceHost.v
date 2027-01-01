@@ -208,6 +208,16 @@ Proof.
     cbn [ends_on] in Last; subst result; exact (After _ _ Put).
 Qed.
 
+Lemma installed_in_cell : forall x g f u, lendable x g f ->
+  extends_in_place kernel_beyond x g f (Some (Returned u success)) -> installed x g f u.
+Proof.
+  intros x g f u H Well.
+  destruct Well as (_ & L & Pass & [(d & token & _ & D & Ad & Put & Get & Lo)|(e & Bad & _)]);
+    [|discriminate].
+  exists d,token,(renewed kernel_beyond f),L.
+  exact (conj D (conj Ad (conj (handed_memory _ _ _ _ H Pass) (conj Put (conj Get Lo))))).
+Qed.
+
 Definition in_place_exit x g f es o :=
   let out := resume kernel_beyond (memory (store_before x)) (reached_by x g) f o in
   extends_in_place kernel_beyond x g f (Some out) /\
@@ -266,13 +276,10 @@ Proof.
     exact (commit_named _ _ _ _ _ kernel_beyond_past H Name Well). }
   split; [exact Commit|]. intro R. specialize (History u At R). split; [exact History|].
   intros inner Ok Name. rewrite (Success _ Ok) in Well.
-  assert (Write : installed x g f u).
-  { destruct Well as (_ & L & Pass & [(d & token & _ & D & Ad & Put & Get & Lo)|(e & Bad & _)]);
-      [|discriminate].
-    exists d,token,(renewed kernel_beyond f),L.
-    exact (conj D (conj Ad (conj (handed_memory _ _ _ _ H Pass) (conj Put (conj Get Lo))))). }
+  pose proof (installed_in_cell _ _ _ _ H Well) as Write.
   split.
-  - exact (installed_issued _ _ _ _ _ History (fun _ => Commit inner Ok Name) Write).
+  - exact (installed_issued _ _ _ _ _ (proj1 (NativeKernelTokens.tokens_below_under _)
+      (reached_below _ (proj1 History))) (fun _ => Commit inner Ok Name) Write).
   - exact (installed_history _ _ _ _ R H Write History).
 Qed.
 

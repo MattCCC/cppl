@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeKernelLent NativeKernelLentPlaces NativeKernelLentDefine NativeKernelLentCalls
   NativeUnrInPlace NativeUnrInPlaceHost NativeUnrScope NativeUnrHost NativeUnrClosed NativeUnrImportedHistory NativeUnrPublicationHistory.
 From CppL Require NativeUnrHistory NativeUnrCompose NativeUnrRevisionHistory NativeKernelTokens
-  NativeKernelDefinitionRefinement NativeKernelStackOwners NativeUnrBoundPublication.
+  NativeKernelDefinitionRefinement NativeKernelStackOwners NativeUnrBoundPublication NativeUnrInPlaceCalls.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -274,6 +274,37 @@ Proof.
   destruct (bring_in (State N (next (store_before x))) prior) as [B n] eqn:E.
   cbn [next] in Clock. subst n.
   assert (B = N) by exact (f_equal memory (eq_sym E)). subst B. reflexivity.
+Qed.
+
+(* The resumed store includes both the temporary field rename and the
+   write back. Neither operation exposes shadowed objects. *)
+Lemma resumed_frame : forall x g f N s es u o t,
+  lendable x g f ->
+  assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N ->
+  start fresh_host source_octets define_point s ->
+  observe_arguments fresh_host s = Some (Define (in_cell x g f N)) ->
+  NativeUnrTarget.path fresh_host s es u -> observe_exit fresh_host u = Some o ->
+  ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t ->
+  later (bring_in (store_before x) prior) t /\ exists v, ends_on o v /\ next t = next v.
+Proof.
+  intros x g f N s es u o t H Put Begin Read Run End At.
+  assert (After : forall v h B, ends_on o v ->
+    expose_field (memory (store_before x)) (reached_by x g) h (memory v) = Some B ->
+    later (bring_in (store_before x) prior) (State B (next v))).
+  { intros v h B Result Write.
+    pose proof (proj1 (live_exit _ _ _ _ _ _ Begin Read Run End Result)) as Body.
+    change (later (store_before (imported (in_cell x g f N) prior)) v) in Body.
+    rewrite (prepared_cell _ _ _ _ H Put) in Body.
+    refine (later_trans _ v _ _ (NativeUnrInPlaceCalls.field_later _ _ _ _ _ (proj1 Body) Write)).
+    destruct Body as (Bound & Time & Frame).
+    split; [exact Bound|]. split; [exact Time|].
+    exact (eq_trans Frame (frame_assign _ _ _ _ _ Put)). }
+  destruct o as [v r|v e| |]; try contradiction At;
+    unfold resume, finish_at in At; cbn zeta in At;
+    destruct (expose_field _ _ _ _) as [B|] eqn:Write; try contradiction At;
+    cbn [ends_on] in At; subst t; split;
+    [exact (After _ _ _ eq_refl Write)|exists v; now split
+    |exact (After _ _ _ eq_refl Write)|exists v; now split].
 Qed.
 
 (* Execute a versioned start with the original caller clock. All
