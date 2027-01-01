@@ -139,7 +139,7 @@ Qed.
 
 From CppL Require NativeUnrTableSorted NativeUnrTablePickedHost NativeUnrTableBuildSystemCall
   NativeUnrTablePicks NativeUnrTableSearch NativeUnrTableAlive NativeUnrDefinitionLoads
-  NativeUnrCheckReturns NativeUnrCheckSystem.
+  NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery.
 From CppL Require Import NativeUnrAdaptive NativeUnrTableLoan NativeUnrBufferHost NativeUnrKernelMembers NativeUnrTableLogic.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i tau own h cmd K :=
@@ -168,7 +168,7 @@ Definition pending_load i init es z :=
     ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
      returned_translation i init es z (S (List.length post))) /\
     system_inputs M (Invoke j args) /\
-    NativeUnrCheckSystem.active_read i x (e :: post) z picks held mem j args k J /\
+    NativeUnrCheckDelivery.classified i init es z prefix x (e :: post) picks held mem j args k J /\
     (forall fs mid suffix rho out d result,
       let final := NativeUnrTablePickedHost.response_point (actual i) rho held out k J result 0 in
       let source := (rho,NativeUnrTableSearch.ends k J (State M d) result) in
@@ -288,7 +288,14 @@ Proof.
       a n sp before rest v t (ex_intro _ s eq_refl) Past Seen Safe Context Limits Locals Origin
       Window Goal Valid SizeOK Facts)
       as [Active|(fs & mid & suffix & rho & out & d & result & Split & Body & Tail & At & View & Later & Good)].
-    - exact Active.
+    - refine (NativeUnrCheckDelivery.classify_copy i init es z prefix x (e::post)
+        picks held mem system _ k J flag s eq_refl Rest (at_host i tau own h (Load q f) K) (ex_intro _ site eq_refl) eq_refl Active _).
+      refine (NativeUnrCheckDelivery.last_delivery i init es z Ready Ow Fit Earlier prefix (e::post)
+        previous flag s picks held mem k J pc pl goal ds limits G Fs P _ Cut Start Rest Input
+        (at_host i tau own h (Load q f) K) (ex_intro _ site eq_refl) _).
+      intros * Split Body Tail At View Later Good.
+      refine (Unanswered _ _ _ _ _ _ _ Split Body Tail At View Later (emitted_value _ _ _ _ _ _ _ Good) _).
+      intros _. exists pc,pl,goal,ds,limits,G,Fs,P. exact (conj Input Good).
     - exfalso. refine (Unanswered fs mid suffix rho out d result Split Body Tail At View Later
         (emitted_value _ _ _ _ _ _ _ Good) _).
       intros _. exists pc,pl,goal,ds,limits,G,Fs,P. exact (conj Input Good). }

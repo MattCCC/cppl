@@ -1,4 +1,4 @@
-From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckInputs.
+From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckDelivery NativeUnrCheckInputs.
 Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.coefficient_member
   NativeUnrCheckLoads.coefficient_entry
@@ -54,6 +54,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSystem.guard_or_after
   NativeUnrCheckSystem.system_load
   NativeUnrCheckSystem.member_read
+  NativeUnrCheckDelivery.first_call_later
+  NativeUnrCheckDelivery.last_delivery
+  NativeUnrCheckDelivery.classify_copy
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
   NativeUnrCheckInputs.request_inputs.
