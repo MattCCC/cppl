@@ -1,4 +1,5 @@
-From CppL Require NativeUnrComparatorArguments NativeUnrMemberDispatch.
+From CppL Require NativeUnrComparatorArguments NativeUnrMemberDispatch
+  NativeUnrMemberAllocation.
 Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrComparatorArguments.value_read
   NativeUnrComparatorArguments.failed_read
@@ -34,4 +35,20 @@ Print Assumptions NativeUnrComparatorArguments.impossible
   NativeUnrMemberDispatch.pack
   NativeUnrMemberDispatch.all_checked
   NativeUnrMemberDispatch.from_member
-  NativeUnrMemberDispatch.every_order.
+  NativeUnrMemberDispatch.every_order
+  NativeUnrMemberAllocation.active_store
+  NativeUnrMemberAllocation.allocator_step
+  NativeUnrMemberAllocation.from_launch
+  NativeUnrMemberAllocation.issued
+  NativeUnrMemberAllocation.advance
+  NativeUnrMemberAllocation.added
+  NativeUnrMemberAllocation.existed
+  NativeUnrMemberAllocation.gone
+  NativeUnrMemberAllocation.placed_lives
+  NativeUnrMemberAllocation.dropped_lives
+  NativeUnrMemberAllocation.lasts_step
+  NativeUnrMemberAllocation.carried
+  NativeUnrMemberAllocation.member_step
+  NativeUnrMemberAllocation.release_to
+  NativeUnrMemberAllocation.service
+  NativeUnrMemberAllocation.allocation.
