@@ -1,0 +1,733 @@
+(* Locate the Builder declaration or an actual constructor inside the
+   observed source prefix. The return walk covers normal and exceptional exits. *)
+From Stdlib Require Import List String Bool Arith ZArith Lia.
+From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeCxxPlatform
+  NativeKernelProgram NativeKernelInterface NativeKernelEncoding NativeKernelObjects
+  NativeKernelSourceDispatch NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrAdaptive
+  NativeUnrEveryPlatform NativeUnrKernelMembers NativeUnrPlatforms NativeUnrScope
+  NativeUnrBufferJoin NativeUnrBufferMachine NativeUnrBufferHost
+  NativeUnrTableLogic NativeUnrTableSearch NativeUnrTablePickedHost NativeUnrTablePicks
+  NativeUnrTableLoan NativeUnrTableAlive NativeUnrTableProjection NativeUnrTableClientPath.
+From CppL Require NativeUnrTableQuestions NativeUnrTableMachine NativeUnrBufferClosures NativeUnrBufferAgreement
+  NativeUnrDefinitionLoads NativeUnrCalls NativeUnrRun NativeUnrMarks NativeUnrSource
+  NativeUnrBufferStack NativeUnrTableStable NativeUnrTableVariableReturn NativeUnrTablePathReturn NativeUnrTablePickedDivisions
+  NativeUnrTableStack NativeUnrTableRouting NativeUnrTableSorted NativeUnrTablePosted
+  NativeUnrBufferEndpoint NativeUnrBufferSource NativeUnrTableEndpoint.
+Import ListNotations.
+Local Open Scope list_scope.
+Local Open Scope nat_scope.
+Module D := NativeUnrDefinitionLoads.
+Module Route := NativeUnrTableRouting.
+Module Posted := NativeUnrTablePosted.
+Module Client := NativeUnrBufferEndpoint.
+Module Endpoint := NativeUnrTableEndpoint.
+Local Abbreviation actual i := (allocator (environment i)).
+Local Abbreviation past i init pi := (reaches drawing reply event count (stepping i) pi (begun i init)).
+Local Abbreviation via i pi := (course drawing reply event count (stepping i) pi).
+Local Abbreviation runs := (walk Route.point event Route.stepP).
+From CppL Require Import NativeUnrTableBuildSystemCall NativeUnrTableBuildSystemExit
+  NativeUnrTablePathReturn NativeUnrTableBuildFactReturn NativeUnrTableBirth
+  NativeUnrTableBuildAdmission NativeUnrTableBuildSystem.
+From CppL Require NativeUnrTablePathSingleton NativeUnrTableBufferFrame.
+From CppL Require NativeUnrCheckCaller NativeUnrBufferReview NativeUnrTableReceivers
+  NativeKernelTrees NativeKernelLinearSystem NativeKernelLinearSystemMain NativeCxxLogic.
+Local Abbreviation closure i := (D.captured_lambda_at_in true true false i).
+Local Abbreviation kept i := (D.retained_at_in true true false false i (closure i)).
+Local Abbreviation check_kept i :=
+  (D.retained true true i (D.captured_lambda true i)).
+Local Abbreviation at_host i tau own h cmd K :=
+  ((actual i,(tau,PRunning cmd K own h)) : Client.point).
+Local Abbreviation src own h := (NativeUnrBufferMachine.view NativeUnrBufferSource.kernel_anatomy own h).
+Local Abbreviation on_client y p :=
+  (exists s, snd (Endpoint.active (fst (snd y))) = AtClient s p).
+Local Abbreviation host_walk := (walk Client.point event non_table_step).
+Local Abbreviation entry := NativeUnrBufferReview.entry_number.
+
+Lemma system_entry : forall i args, Forall (D.local_rv i) args ->
+  D.scoped_in true true false false i (closure i) (entered captured system_variant args).
+Proof.
+  intros * Inputs.
+  rewrite NativeUnrCalls.same_entered.
+  unfold NativeUnrRun.kernel_enter, NativeUnrSource.function_body, NativeUnrSource.function_program.
+  assert (Mark : NativeUnrMarks.mark_at NativeUnrRun.kernel_marks system_variant = None) by reflexivity.
+  assert (Table : NativeUnrMarks.table_at NativeUnrRun.kernel_marks system_variant = None) by reflexivity.
+  rewrite Mark,Table.
+  destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
+  assert (Check : D.function_ok_in true true false f = true).
+  { enough (match kernel_function (entry system_variant) with
+      | Some f => D.function_ok_in true true false f
+      | None => false end = true) as Test.
+    { change (kernel_function (entry system_variant) = Some f) in Found.
+      rewrite Found in Test. exact Test. }
+    vm_compute;reflexivity. }
+  exact (D.function_at_in true true false false i _ _ _ Check Inputs Return (fun _ H => H)).
+Qed.
+
+Lemma guard_entry : forall i j args, D.away_in true false false j ->
+  Forall (D.local_rv i) args ->
+  D.scoped_in true true false false i (closure i) (entered captured j args).
+Proof.
+  intros * Allowed Inputs.
+  rewrite NativeUnrCalls.same_entered.
+  unfold NativeUnrRun.kernel_enter, NativeUnrSource.function_body, NativeUnrSource.function_program.
+  destruct (NativeUnrMarks.mark_at _ _) as [mk|] eqn:Is.
+  - exact (D.buffer_member_in true true false false i _ _ _ Inputs Return (fun _ H => H)).
+  - destruct (NativeUnrMarks.table_at _ _) as [u|] eqn:Use.
+    + exact (D.coefficient_member true true false false i _ _ _ Inputs Return (fun _ H => H)).
+    + destruct (kernel_function _) as [f|] eqn:Found;[|exact I].
+      exact (D.function_at_in true true false false i _ _ _
+        (D.caller_types_in true true false _ _ (Allowed eq_refl Use Is) Found) Inputs Return (fun _ H => H)).
+Qed.
+
+Definition building x :=
+  match x with Running (Invoke j _ _) _ _ => entry j = 434%positive | _ => False end.
+
+Lemma guard_move : forall i pi d e z,
+  on drawing reply event count (stepping i) pi d = Some (e,z) ->
+  kept i (snd d) -> kept i (snd z) \/ building (snd d).
+Proof.
+  intros * Step Prev. unfold on,stepping,pace in Step.
+  match type of Step with context [NativeUnrMachine.step ?r ?en ?op ?c ?x] =>
+    destruct (NativeUnrMachine.step r en op c x) as [[ev y']|] eqn:One; [|discriminate] end.
+  injection Step as <- <-.
+  enough (D.enters_in true true false false i (closure i) (snd d) \/ building (snd d)) as [Next|Done].
+  { left. exact (D.preserved_in true true false false _ _ _ _ _ _ _ eq_refl Prev Next One). }
+  { now right. }
+  destruct (snd d) as [c K s| |];[|left;exact I|left;exact I]. destruct c;try (left;exact I).
+  - destruct Prev as [[Values [[Allowed|[On _]] _]] _];[|discriminate].
+    destruct Allowed as [Ordinary|Cut];[|now right].
+    match goal with |- context [Invoke ?j _ _] =>
+      destruct (Pos.eq_dec (entry j) 434) as [Yes|No];[now right|]
+    end.
+    left. refine (conj eq_refl (conj _ (guard_entry i _ _ Ordinary Values))).
+    intros [Same|Bad];[|contradiction].
+    subst. specialize (Ordinary eq_refl eq_refl eq_refl). vm_compute in Ordinary. discriminate.
+  - left. exact (D.applied_in true true false false i _ _ (proj1 (proj1 Prev)) (proj1 (proj2 (proj1 Prev)))).
+Qed.
+
+Definition constructor_before i pi k K d es z :=
+  exists prefix current e post,
+    es = prefix ++ e :: post /\
+    via i pi d prefix (under_caller k K current) /\
+    via i pi (under_caller k K current) (e :: post) z /\
+    kept i (snd current) /\ building (snd current).
+
+Lemma guard_prefix : forall i pi k K pre d rest z,
+  via i pi d (pre ++ rest) z -> ~ lost z -> rest <> [] -> kept i (snd d) ->
+  forall tau q f J s, via i pi (under_caller k K d) pre (tau,Running (Load q f) J s) ->
+  forall v l x, fetch (memory s) q = Some v ->
+    Route.expression_load q v = Some (l,x) ->
+    constructor_before i pi k K (under_caller k K d) pre (tau,Running (Load q f) J s).
+Proof.
+  intros i pi k K pre. induction pre as [|e pre IH];intros d rest z Full Live More Safe tau q f J s Run.
+  - destruct d as [picks [c F u| |]].
+    + inversion Run;subst. cbn [under_caller NativeUnrTableStack.suspend fst snd] in *.
+      intros * Read Hit. destruct Safe as [[Visible _] [_ [Heap _]]].
+      exfalso. exact (D.no_expression _ _ _ _ _ (D.get_local _ _ _ _ Heap Visible Read) Hit).
+    + inversion Run.
+    + destruct rest;[contradiction|]. inversion Full as [|? ? ? ? ? One _]. discriminate One.
+  - intros * Read Hit. inversion Full as [|? ev y ? ? First Tail]; subst.
+    destruct (guard_move _ _ _ _ _ First Safe) as [Good|Cut].
+    2: { exists [],d,e,pre. split;[reflexivity|]. split;[constructor|]. exact (conj Run (conj Safe Cut)). }
+    assert (One : via i pi d [e] y) by (econstructor;[exact First|constructor]).
+    destruct (suspend_course _ _ _ _ _ One (proj1 (course_interval _ _ _ _ _ Tail Live)) k K)
+      as [Start _].
+    inversion Start as [|? ev next ? ? Step Done]; subst. inversion Done; subst.
+    inversion Run as [|? ev next ? ? Actual Later]; subst.
+    rewrite Step in Actual. injection Actual as <-.
+    destruct (IH _ _ _ Tail Live More Good _ _ _ _ _ Later _ _ _ Read Hit)
+      as (prefix & current & ev & post & -> & Before & After).
+    exists (e::prefix),current,ev,post. split;[reflexivity|]. split;[|exact After].
+    econstructor;eassumption.
+Qed.
+
+Lemma client_cut : forall p fs q, host_walk p fs q ->
+  forall x es z, runs x es z -> on_client x p ->
+  (exists mid rest, es = fs ++ rest /\ runs x fs mid /\ runs mid rest z /\ on_client mid q) \/
+  (exists last after, fs = es ++ after /\ after <> [] /\ on_client z last /\
+     host_walk p es last /\ host_walk last after q).
+Proof.
+  intros p fs q Walk. induction Walk as [p|p e y fs q One More IH];intros x es z Run Start.
+  - left. exists x,es. split;[reflexivity|]. split;[constructor|now split].
+  - destruct (non_table_step_exact _ _ _ One) as [Off Step].
+    inversion Run as [|? ev u tail ? Move Next];subst.
+    + right. exists p,(e::fs). split;[reflexivity|]. split;[discriminate|].
+      split;[exact Start|]. split;[constructor|]. econstructor;eassumption.
+    + destruct (NativeUnrCheckCaller.client_move _ _ _ _ Start Off Move) as (p' & At & Actual).
+      rewrite Step in Actual. injection Actual as <- <-.
+      destruct (IH _ _ _ Next At) as [(mid & rest & -> & Prefix & Suffix & Here)|
+        (last & after & -> & Nonempty & Here & Prefix & Suffix)].
+      * left. exists mid,rest. split;[reflexivity|]. split;[econstructor;eassumption|now split].
+      * right. exists last,after. split;[reflexivity|]. split;[exact Nonempty|].
+        split;[exact Here|]. split;[econstructor;eassumption|exact Suffix].
+Qed.
+
+(* The active local span keeps the call open even if the source policy
+   changes inside a deferred buffer operation. *)
+Lemma builder_before_copy : forall i pi sigma k K M n pc pl goal ds limits G Fs P
+    q f sp before rest v t,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let start := (sigma,Running c K (State M n)) in
+  owed i -> (exists owner, led i owner start) -> check_kept i (snd start) ->
+  NativeCxxLogic.below n M ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  forall tau p g J s value l term es,
+  let now := (tau,Running (Load p g) J s) in
+  through_call i start pi es now -> ~ NativeUnrTableStable.retired (S n) (snd now) ->
+  fetch (memory s) p = Some value -> Route.expression_load p value = Some (l,term) ->
+  constructor_before i pi k K start es now.
+Proof.
+  intros * Ow [owner Led] Safe Low Context Limits Locals Origin Window Goal Valid Bound Facts.
+  intros * Seen Live Read Hit.
+  set (args := [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals]).
+  set (E := replying (environment i) pi).
+  destruct (arithmetic_report E M n pc pl goal ds limits G Fs P q f sp before rest v t
+    Low Context Limits Locals Origin Window Goal Valid Bound Facts) as (d & result & Report & _).
+  pose proof Context as (_ & rev & Ctx).
+  destruct (start_system E pc goal pl q f (List.length G) sp (List.length before) (List.length Fs)
+    ds rev P limits Return [] M n Low Ctx Goal (proj2 Limits)) as (h0 & ret0 & _ & _ & Enter).
+  pose proof (scope_clock_at _ _ _ _ _ _ _ _ _ _ _ _ _ _ Report (passage_source _ _ _ _ Enter)) as Time.
+  destruct (invocation_body i pi system_variant args (State M n) _ _ _ Report sigma k K)
+    as (body & rho & _ & _ & Whole & Body & _).
+  assert (Gone : NativeUnrTableStable.retired (S n) (snd (rho,ends k K (State M d) result))).
+  { assert (Old : NativeUnrTableStable.past (S n) (State M d)).
+    { split;[exact Time|]. destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (ghost & (_ & _ & Below & _) & _).
+      intro InUse. specialize (Below (S n) InUse). change (S n < n) in Below. lia. }
+    destruct result;exact Old. }
+  destruct (common_prefix _ _ _ _ _ (proj1 Whole) _ _ (proj1 Seen)) as [(suffix & _ & Tail)|(suffix & Eq & Tail)].
+  - destruct (proj1 (proj2 Whole) _ Led) as [next Visit]. exfalso. apply Live.
+    exact (NativeUnrTableStable.retired_along _ _ _ _ _ Tail _ _ Ow Visit (or_intror Gone)).
+  - destruct suffix as [|e suffix].
+    { assert (Same : now = (rho, ends k K (State M d) result)) by (inversion Tail;unfold now;congruence).
+      rewrite Same in Live. contradiction. }
+    destruct Seen as [Path _]. unfold start,c,system_call,now in Path. destruct es as [|ev es];[inversion Path|].
+    injection Eq as <- Steps. subst body.
+    inversion Path as [|? ? y ? ? One Rest];subst.
+    unfold stepping in One. rewrite pace_on in One. cbn [fst snd] in One.
+    rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened in One. injection One as <-.
+    assert (First : kept i (Running (NativeUnrRun.kernel_enter system_variant args) [] (State M n))).
+    { destruct Safe as [[Values _] [Clock [Heap _]]].
+      rewrite <- NativeUnrCalls.same_entered.
+      refine (conj (system_entry _ _ Values) (conj Clock (conj Heap _))). constructor. }
+    destruct (guard_prefix i pi k K es _ (e::suffix) _ Body
+      ltac:(destruct result;intros [Bad|Bad];discriminate) ltac:(discriminate)
+      First _ _ _ _ _ Rest _ _ _ Read Hit)
+      as (prefix & current & op & post & -> & Prior & After).
+    exists (Action Control::prefix),current,op,post.
+    split;[reflexivity|]. split;[|exact After].
+    econstructor;[|exact Prior]. unfold stepping. rewrite pace_on. cbn [fst snd].
+    rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened. reflexivity.
+Qed.
+
+Local Abbreviation physical i tau own h x :=
+  ((actual i,(tau,replay own h x)) : Client.point).
+
+Lemma observed_live : forall i tau own h x d, live_client x ->
+  Client.client_at i (physical i tau own h x) (tau,x) ->
+  Client.observes i (physical i tau own h x) d -> d = (tau,x).
+Proof.
+  intros i tau own h [c K s|err K s|] [sigma y] Open [[_ Then] _] (_ & _ & _ & [Time Now] & _);
+    [| |contradiction].
+  all: cbn [snd fst replay] in Time,Now,Then;inversion Then;inversion Now;subst;reflexivity.
+Qed.
+
+Definition before_load i z final start :=
+  forall x es tau own h, runs x es z -> on_client x (physical i tau own h start) ->
+  Client.client_at i (physical i tau own h start) (tau,start) ->
+  exists pre mid suffix out,
+    es = pre ++ suffix /\ runs x pre mid /\ runs mid suffix z /\
+    on_client mid (physical i tau own out final) /\
+    Client.client_at i (physical i tau own out final) (tau,final).
+
+Lemma before_here : forall i z c, before_load i z c c.
+Proof.
+  intros * x es tau own h Run Here At.
+  exists [],x,es,h. split;[reflexivity|]. split;[constructor|]. exact (conj Run (conj Here At)).
+Qed.
+
+Definition reading i (z : Route.point) :=
+  exists sigma own h q f K, on_client z (at_host i sigma own h (Load q f) K).
+
+Lemma before_step : forall i z final current e next, reading i z ->
+  match current with Running (Load _ _) _ _ => False | _ => True end ->
+  client_command current ->
+  (forall pick, NativeUnrMachine.step (actual i) NativeUnrRun.kernel_enter NativeUnrRun.kernel_open
+    pick current = Some (e,next)) ->
+  live_client next -> before_load i z final next -> before_load i z final current.
+Proof.
+  intros * (sigma & saved & store & q & f & K & site & LoadAt) Busy Plain Step Live More.
+  intros x es tau own h Run Here Seen.
+  assert (One : client_trace (actual i) current [e] next)
+    by (econstructor;[exact Plain|exact Step|constructor]).
+  destruct (NativeUnrTablePathSingleton.trace_client i tau own h _ _ _ One Live Seen)
+    as (out & Moved & _ & Image).
+  inversion Moved as [|? ? v' ? ? Forward Tail];subst.
+  inversion Tail;subst.
+  destruct (non_table_step_exact _ _ _ Forward) as [Off ClientStep].
+  inversion Run as [|? ev middle rest ? RouteStep Remain];subst.
+  - destruct Here as [at' Eq]. rewrite Eq in LoadAt. cbn [replay] in LoadAt.
+    destruct current as [cmd J s| |];cbn [replay] in LoadAt;try discriminate LoadAt.
+    destruct cmd;try contradiction;discriminate LoadAt.
+  - destruct (NativeUnrCheckCaller.client_move _ _ _ _ Here Off RouteStep) as (p & At & Move).
+    rewrite ClientStep in Move. injection Move as <- <-.
+    destruct (More middle rest tau own out Remain At Image) as (pre & mid & suffix & final' & -> & Prefix & Rest).
+    exists (e::pre),mid,suffix,final'. split;[reflexivity|]. split;[|exact Rest].
+    econstructor;eassumption.
+Qed.
+
+Lemma guard_exit_before_load : forall i z k K M n rows locals d handler ret result,
+  reading i z -> system_reply ret ->
+  (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
+  (forall e, result = Thrown e -> NativeCxxLogic.only_allocation e) ->
+  before_load i z (ends k K (State M d) result)
+    (ends (fun v => ret (CReturn v)) (system_stack handler n k K)
+      (State (system_cells M n rows locals) d) result).
+Proof.
+  intros * Read Reply Handler Only. unfold system_stack,system_cells. destruct result as [v|e];cbn [ends].
+  - rewrite Reply.
+    do 4 (eapply before_step;[exact Read|exact I|split;[reflexivity|intros;exact (conj I eq_refl)]|
+      intro pick;cbn [NativeUnrMachine.step NativeUnrMachine.perform release memory next];
+        try rewrite Nat.eqb_refl;reflexivity|exact I|]).
+    apply before_here.
+  - do 4 (eapply before_step;[exact Read|exact I|exact I|
+      intro pick;cbn [NativeUnrMachine.step NativeUnrMachine.unwind release memory next];
+        try rewrite (Handler e (Only e eq_refl));try rewrite Nat.eqb_refl;reflexivity|exact I|]).
+    apply before_here.
+Qed.
+
+Definition reached_declaration i first x es z owner k K M n rows locals :=
+  exists fs mid rest tau h F pc pl ps goal facts ret q f count fc fl d handler,
+    let cmd := launch_builder pc pl ps goal facts ret in
+    let here := at_host i tau owner h cmd F in
+    let N := system_cells M n rows locals in
+    es = fs ++ rest /\ runs x fs mid /\ runs mid rest z /\ on_client mid here /\
+    host_walk first fs here /\ Client.client_at i here (tau,Running cmd F (State N d)) /\
+    fetch N pc = Some (VObj C_Context fc) /\ fetch N ps = Some (VSpan q f count) /\
+    fetch N pl = Some (VObj C_CoreLimits fl) /\ n < d /\ system_reply ret /\
+    F = system_stack handler n k K /\ (forall e, NativeCxxLogic.only_allocation e -> handler e = None) /\
+    exists ds limits G Fs P sp before rest v t,
+      NativeKernelInterface.context_at N (RLoc pc) ds /\ limits_at N (RLoc pl) limits /\
+      locals_at N (RLoc ps) G /\
+      fetch N facts = Some (VSpan sp (List.length before) (List.length Fs)) /\
+      NativeKernelLinearSystemMain.fact_origin N sp v /\
+      NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest /\
+      fetch N goal = Some (enc_of_prop P) /\
+      NativeKernelTrees.prop_fits P /\ NativeKernelLinearSystem.admitted P /\
+      fits_size (List.length Fs) /\ every NativeKernelTrees.prop_fits Fs /\
+      every NativeKernelLinearSystem.admitted Fs.
+
+Definition guard_copy i first start k K n es (z : Route.point) :=
+  exists tau own h q f J pi fs,
+    let p := at_host i tau own h (Load q f) J in
+    let now := (tau,Running (Load q f) J (src own h)) in
+    on_client z p /\ host_walk first es p /\
+    through_call i start pi fs now /\ ~ NativeUnrTableStable.retired (S n) (snd now) /\
+    constructor_before i pi k K start fs now.
+
+Definition in_system i x post z sigma held mem j args k K :=
+  let c := Invoke j args k in
+  let first := at_host i sigma held mem c K in
+  let start := (sigma,Running c K (src held mem)) in
+  let M := memory (src held mem) in let n := next (src held mem) in
+  guard_copy i first start k K n post z \/
+  exists pc rows goal pl locals, j = system_variant /\
+    args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
+    reached_declaration i first x post z held k K M n rows locals.
+
+From CppL Require Import NativeUnrTableBuildFacts NativeUnrTableBuildBoundary
+  NativeUnrTableBuildPrefixFlow NativeUnrTableBuildLinks NativeUnrTableArguments
+  NativeUnrTableBuildProposition NativeUnrTableSorted NativeKernelLinearState
+  NativeUnrTableInitialBuilder NativeUnrTableBuildTruthEntry NativeUnrTableBuildTruthLiteral
+  NativeUnrTableScaleText NativeUnrTableSubtractText NativeUnrTableSubtractReference
+  NativeUnrTablePathStep NativeUnrTableAgreement.
+From CppL Require NativeUnrBufferActive NativeUnrTableBuilder NativeKernelLinear
+  NativeUnrTableStored NativeUnrTableFinishText Linear.
+Local Abbreviation field a f := (NativeCxxValue.member (at_cell a) f).
+Local Abbreviation retired := NativeUnrTableStable.retired.
+Local Abbreviation past_cell := NativeUnrTableStable.past.
+
+Lemma retired_release : forall a b s t, release b s = Some t ->
+  past_cell a s -> past_cell a t.
+Proof.
+  intros a b [M n] t Pop [Early Gone]. unfold release in Pop. cbn [memory] in Pop.
+  destruct M as [|[p cell] rest];[discriminate|].
+  destruct (Nat.eqb b p);[|discriminate]. injection Pop as <-.
+  split;[exact Early|]. intro Old. apply Gone. now right.
+Qed.
+
+(* This applies to the exceptional continuation offered by the first
+   operation, independently of the actual choice of allocator result. *)
+Lemma retired_trace : forall E current es final,
+  client_trace E current es final -> forall a, retired a current -> retired a final.
+Proof.
+  intros * Run. induction Run as [x|x ev y trace z Plain Step Rest IH];[trivial|].
+  intros a Gone. apply IH. specialize (Step 0).
+  destruct x as [c K s|ex K s|];[destruct c| |discriminate];
+    cbn [NativeUnrMachine.step NativeUnrMachine.perform] in Step;try unfold NativeUnrMachine.unwind in Step;
+    repeat match type of Step with context [match ?r with _ => _ end] => destruct r eqn:? end;
+    unfold NativeUnrMachine.wrong in Step; inversion Step;subst;
+    first [exact I|exact Gone|exact (conj (Nat.lt_lt_succ_r _ _ (proj1 Gone)) (proj2 Gone))|
+      solve [eapply retired_release;[eassumption|exact Gone]]|idtac].
+  - match goal with Put : assign _ _ _ _ = Some _ |- _ =>
+      pose proof (NativeUnrBufferActive.assign_names _ _ _ _ _ Put) as Keys end.
+    split;[exact (proj1 Gone)|]. cbn [memory]. rewrite Keys. exact (proj2 Gone).
+  - destruct Gone as [Low Absent].
+    split;[exact (Nat.lt_lt_succ_r _ _ Low)|].
+    intros [Eq|Old];[exact (Nat.lt_neq _ _ Low (eq_sym Eq))|exact (Absent Old)].
+Qed.
+
+Lemma still_present : forall E x req k K M d (result : ending rv) a,
+  passage E req x (ends k K (State M d) result) ->
+  In a (map fst M) -> ~ retired a x.
+Proof.
+  intros * Path Here Gone. destruct (Path (turn E)) as (events & Run & _).
+  pose proof (retired_trace _ _ _ _ Run _ Gone) as Missing.
+  destruct result;exact (proj2 Missing Here).
+Qed.
+
+Definition initial_probe cmd M :=
+  (exists a key k, cmd = Invoke 135 [RLoc (field a F_values_); RLoc (at_cell key)] k /\
+    fetch M (field a F_values_) = Some (map_value NativeUnrTableStored.T_values [])) \/
+  exists a k, cmd = Invoke 133 [RLoc (terms_member (at_cell a))] k /\
+    fetch M (terms_member (at_cell a)) = Some (map_value NativeUnrTableStored.T_terms []).
+
+Definition first_member i first own n :=
+  exists events tau out cmd K M d,
+    let site := at_host i tau own out cmd K in
+    host_walk first events site /\ at_table site = true /\
+    Client.client_at i site (tau,Running cmd K (State M d)) /\ initial_probe cmd M /\
+    ~ past_cell (S n) (State M d).
+
+Lemma operation_member : forall i first own a ret K M St P n,
+  first_operation_for i first own a ret K M St P ->
+  In (S n) (map fst M) -> first_member i first own n.
+Proof.
+  intros * [(events & picks & out & L & key & x & w & sign & frames & resume &
+    Walk & Seen & Probe & _ & _ & cl & term & ty & level & f & ds & limits & G &
+    _ & _ & _ & _ & _ & Back & _)|
+    (events & picks & out & L & tick & frames & resume & Walk & Seen & ds & limits & G & cl &
+     _ & _ & _ & _ & env & places & (_ & Back & _) & _)] Present.
+  - eexists events,picks,out,_,frames,L,(S key).
+    split;[exact Walk|]. split;[reflexivity|]. split;[exact Seen|].
+    split;[left;exists a,key,resume;now split|].
+    destruct (Back (S key) (Thrown AllocationFailure) eq_refl) as (price & clock & answer & _ & _ & Exit).
+    exact (still_present _ _ _ _ _ _ _ _ (S n) Exit (or_intror Present)).
+  - destruct (impossible_reads (actual i) L tick a resume frames) as (intro0 & cont & Enter & Text & Empty).
+    set (c := impossible_call a resume).
+    set (start := (picks,Running c frames (State L tick))).
+    set (d := S (S (S tick))).
+    set (N := NativeUnrTableFinishText.building d 1 (factor_memory (S tick) 1 (impossible_heap L tick)) 0 [] 0).
+    set (F := scale_stack d (impossible_result a tick) (impossible_frames tick resume frames)).
+    set (call := Invoke 133 [RLoc (terms_member (at_cell tick))] cont).
+    destruct (client_progress i start [] (turn (actual i)) picks own out c frames L tick (fun _ => call)
+      F (State N (S (S d))) (Normal (RVal VUnit)) []
+      ltac:(apply keep_course;[constructor|intros [Lost|Lost];discriminate]) Seen
+      (passage_join _ [] _ _ [] _ Enter (recording_cost _ _ _ _ Text)))
+      as (pre & more & live & _ & _ & Tail & _ & View).
+    exists (events ++ more),picks,live,call,F,N,(S (S d)).
+    split;[exact (walks_together _ _ _ Walk _ _ Tail)|]. split;[reflexivity|]. split;[exact View|].
+    split;[right;exists tick,cont;now split|].
+    intros [_ Gone]. apply (still_present _ _ _ _ _ _ _ _ (S n) (Back (S (S n)) AllocationFailure)
+      (or_intror Present)).
+    split;[exact (Nat.lt_succ_diag_r _)|]. intro Held. apply Gone. do 4 right. exact Held.
+Qed.
+
+Lemma builder_exit_before_load : forall i z k K M n rows locals d handler ret a cell result,
+  reading i z -> system_reply ret ->
+  (forall e, NativeCxxLogic.only_allocation e -> handler e = None) ->
+  (forall e, result = Thrown e -> NativeCxxLogic.only_allocation e) ->
+  before_load i z (ends k K (State M d) result)
+    (ends (fun v => Leave (ret (CReturn v))) (Automatic a::system_stack handler n k K)
+      (State ((a,cell)::system_cells M n rows locals) d) result).
+Proof.
+  intros * Read Reply Handler Only.
+  pose proof (guard_exit_before_load i z k K M n rows locals d handler ret result Read Reply Handler Only)
+    as Resume.
+  destruct result as [v|e];cbn [ends] in Resume |- *.
+  - eapply before_step;[exact Read|exact I|split;[reflexivity|intros;exact (conj I eq_refl)]|
+      intro pick;cbn [NativeUnrMachine.step NativeUnrMachine.perform release memory next];
+        rewrite Nat.eqb_refl;reflexivity|exact I|exact Resume].
+  - eapply before_step;[exact Read|exact I|exact I|
+      intro pick;cbn [NativeUnrMachine.step NativeUnrMachine.unwind release memory next];
+        rewrite Nat.eqb_refl;reflexivity|exact I|exact Resume].
+Qed.
+
+Definition until_member i first x es z owner n :=
+  exists prefix prior suffix tau h cmd K M d,
+    let site := at_host i tau owner h cmd K in
+    es = prefix ++ suffix /\ runs x prefix prior /\ runs prior suffix z /\
+    on_client prior site /\ host_walk first prefix site /\ at_table site = true /\
+    Client.client_at i site (tau,Running cmd K (State M d)) /\ initial_probe cmd M /\
+    ~ past_cell (S n) (State M d).
+
+Definition active_read i x es z sigma held mem j args k K :=
+  let c := Invoke j args k in let first := at_host i sigma held mem c K in
+  let start := (sigma,Running c K (src held mem)) in
+  let M := memory (src held mem) in let n := next (src held mem) in
+  guard_copy i first start k K n es z \/
+  (until_member i first x es z held n /\
+    exists pc rows goal pl locals, j = system_variant /\
+      args = [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] /\
+      reached_declaration i first x es z held k K M n rows locals).
+
+Lemma guard_or_after : forall i init, ready i -> owed i ->
+  forall x es z tau own h place g J value l term,
+  let p := at_host i tau own h (Load place g) J in
+  let now := (tau,Running (Load place g) J (src own h)) in
+  runs x es z -> on_client z p -> fetch (memory (src own h)) place = Some value ->
+  Route.expression_load place value = Some (l,term) ->
+  forall path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let M := memory (src held mem) in let n := next (src held mem) in
+  let first := at_host i sigma held mem c K in
+  let start := (sigma,Running c K (State M n)) in
+  on_client x first -> past i init path start -> Client.observes i first start ->
+  check_kept i (snd start) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  forall route rho owner out cfg, live_client cfg -> ~ retired (S n) cfg ->
+  host_walk first route (physical i rho owner out cfg) ->
+  Client.client_at i (physical i rho owner out cfg) (rho,cfg) ->
+  (exists mid tail, es = route ++ tail /\ runs x route mid /\ runs mid tail z /\
+    on_client mid (physical i rho owner out cfg)) \/
+  guard_copy i first start k K n es z.
+Proof.
+  intros i init Ready Ow x es z tau own h place g J value l term p now Run End Read Hit
+    path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
+    rows locals c M n first start Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts
+    route rho owner out cfg Alive Pending Walk At.
+  destruct (client_cut _ _ _ Walk x es z Run Here) as [Done|(last & after & Eq & More & Last & Left & Right)].
+  - now left.
+  - right. assert (Same : last = p).
+    { destruct Last as [s L], End as [t' E]. rewrite L in E. now injection E. }
+    subst last.
+    destruct (client_interval_course i init Ready first es p Left path start Past View)
+      as (pi & fs & node & Through & Observed).
+    assert (Now : node = now) by exact (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Observed).
+    subst node. destruct (continued _ _ _ _ _ _ _ Ready Past (proj1 Through)) as [_ [plan Visit]].
+    assert (Seen : Client.client_at i first start).
+    { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+    pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
+    destruct Seen as [_ [[A [Led _]] _]]. destruct (proj1 (proj2 Through) _ Led) as [B Led'].
+    assert (Live : ~ retired (S n) (snd now)).
+    { destruct (client_interval_course i init Ready p after _ Right plan now Visit Observed)
+        as (plan' & events & next & [Next _] & Observe).
+      pose proof (observed_live _ _ _ _ _ _ Alive At Observe) as Same. subst next.
+      intro Gone. apply Pending.
+      exact (NativeUnrTableStable.retired_along _ _ _ _ _ Next _ _ Ow Led' (or_intror Gone)). }
+    exists tau,own,h,place,g,J,pi,fs.
+    refine (conj End (conj Left (conj Through (conj Live _)))).
+    exact (builder_before_copy i pi sigma k K M n pc pl goal ds limits G Fs P q f sp before rest v t
+      Ow (ex_intro _ _ Led) Safe Low Context Limits Locals Origin Window Goal Valid Bound Facts
+      tau place g J (src own h) value l term fs Through Live Read Hit).
+Qed.
+
+Lemma system_load : forall i init, ready i -> owed i -> fit (environment i) ->
+  forall x es z tau own h place g J value l term,
+  let p := at_host i tau own h (Load place g) J in
+  let now := (tau,Running (Load place g) J (src own h)) in
+  runs x es z -> on_client z p -> fetch (memory (src own h)) place = Some value ->
+  Route.expression_load place value = Some (l,term) ->
+  forall path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let args := [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] in
+  let c := system_call pc rows goal pl locals k in
+  let M := memory (src held mem) in let n := next (src held mem) in
+  let first := at_host i sigma held mem c K in
+  let start := (sigma,Running c K (State M n)) in
+  on_client x first -> past i init path start -> Client.observes i first start ->
+  check_kept i (snd start) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  in_system i x es z sigma held mem system_variant args k K \/
+  exists fs mid suffix rho out d result,
+    let final := response_point (actual i) rho held out k K result 0 in
+    let source := (rho,ends k K (State M d) result) in
+    es = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+    Client.client_at i final source /\ n < d /\ emitted_result ds limits G Fs P result.
+Proof.
+  intros i init Ready Ow Fit x es z tau own h place g J value l term p now Run End Read Hit
+    path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
+    rows locals args c M n first start Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts.
+  assert (Seen : Client.client_at i first start).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Low.
+  assert (Short : forall route rho owner out cfg, live_client cfg -> scope_on n cfg ->
+      host_walk first route (physical i rho owner out cfg) ->
+      Client.client_at i (physical i rho owner out cfg) (rho,cfg) ->
+      (exists mid tail, es = route ++ tail /\ runs x route mid /\ runs mid tail z /\
+        on_client mid (physical i rho owner out cfg)) \/
+      guard_copy i first start k K n es z).
+  { intros * Alive Scope Walk At.
+    refine (guard_or_after i init Ready Ow x es z tau own h place g J value l term Run End Read Hit
+      path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
+      Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts
+      route rho owner out cfg Alive _ Walk At).
+    destruct At as [_ [[A [Led _]] _]]. exact (not_past _ _ _ _ Ow Led Scope). }
+  destruct (checked_system_body i init path sigma held mem k K M n pc pl goal ds limits G Fs P
+    q f sp before rest v t Ready Ow Fit Past Seen Context Limits Locals Origin Window Goal Valid Bound Facts)
+    as (handler & ret & policy & full & rho & out & d & result & Reply & Catch & _ & _ & At & _ & Late & Good & Branch).
+  destruct Branch as [(route & Walk)|(route & rho0 & owner & out0 & F & pc0 & pl0 & ps & goal0 & facts & ret0 &
+    addr & offset & count & fc & fl & N & clock & Walk & At0 & ReadC & ReadS & ReadL & Owner & Store &
+    Since & ReturnTo & (handler0 & Frames & Handles) & Inputs)].
+  - set (cfg := ends (fun x => ret (CReturn x)) (system_stack handler n k K)
+      (State (system_cells M n rows locals) d) result).
+    assert (Edge : physical i rho held out cfg =
+       response_point (actual i) rho held out (fun x => ret (CReturn x)) (system_stack handler n k K) result 0)
+      by (destruct result;reflexivity).
+    rewrite <- Edge in Walk,At.
+    destruct (Short route rho held out cfg ltac:(destruct result;exact I)
+      ltac:(destruct result;cbn [cfg ends scope_on system_stack NativeUnrBufferStack.automatics];now left)
+      Walk At) as [(mid & tail & Split & Before & After & AtEntry)|Early].
+    2: { left. left. exact Early. }
+    right. assert (Request : reading i z) by (exists tau,own,h,place,g,J;exact End).
+    destruct (guard_exit_before_load i z k K M n rows locals d handler ret result Request Reply Catch
+      ltac:(intros e ->;exact Good) mid tail rho held out After AtEntry At)
+      as (part & y & suffix & final & Cut & Body & Tail & There & Image).
+    exists (route ++ part),y,suffix,rho,final,d,result.
+    split;[now rewrite Split,Cut,app_assoc|].
+    split;[exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Before Body)|].
+    split;[exact Tail|]. destruct result;exact (conj There (conj Image (conj Late Good))).
+  - subst owner N.
+    set (cmd := launch_builder pc0 pl0 ps goal0 facts ret0).
+    destruct (Short route rho0 held out0 (Running cmd F (State (system_cells M n rows locals) clock))
+      I ltac:(rewrite Frames;cbn [scope_on system_stack NativeUnrBufferStack.automatics];now left)
+      Walk At0) as [(mid & tail & Split & Before & After & AtEntry)|Early].
+    2: { left. left. exact Early. }
+    left. right. exists pc,rows,goal,pl,locals. split;[reflexivity|]. split;[reflexivity|].
+    exists route,mid,tail,rho0,out0,F,pc0,pl0,ps,goal0,facts,ret0,addr,offset,count,fc,fl,clock,handler0.
+    exact (conj Split (conj Before (conj After (conj AtEntry (conj Walk (conj At0 (conj ReadC (conj ReadS
+      (conj ReadL (conj Since (conj ReturnTo (conj Frames (conj Handles Inputs))))))))))))).
+Qed.
+
+Lemma member_read : forall i init, ready i -> owed i -> fit (environment i) ->
+  forall x es z tau own h place g J value l term,
+  let p := at_host i tau own h (Load place g) J in
+  let now := (tau,Running (Load place g) J (src own h)) in
+  runs x es z -> on_client z p -> fetch (memory (src own h)) place = Some value ->
+  Route.expression_load place value = Some (l,term) ->
+  forall path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let args := [RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals] in
+  let c := system_call pc rows goal pl locals k in
+  let M := memory (src held mem) in let n := next (src held mem) in
+  let first := at_host i sigma held mem c K in
+  let start := (sigma,Running c K (State M n)) in
+  on_client x first -> past i init path start -> Client.observes i first start ->
+  check_kept i (snd start) ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  active_read i x es z sigma held mem system_variant args k K \/
+  exists fs mid suffix rho out d result,
+    let final := response_point (actual i) rho held out k K result 0 in
+    let source := (rho,ends k K (State M d) result) in
+    es = fs ++ suffix /\ runs x fs mid /\ runs mid suffix z /\ on_client mid final /\
+    Client.client_at i final source /\ n < d /\ emitted_result ds limits G Fs P result.
+Proof.
+  intros i init Ready Ow Fit x es z tau own h place g J value l term p now Run End Read Hit
+    path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
+    rows locals args c M n first start Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts.
+  destruct (system_load i init Ready Ow Fit x es z tau own h place g J value l term Run End Read Hit
+    path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
+    Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts) as [[Guard|Decl]|Done].
+  { left. left. exact Guard. }
+  2: { now right. }
+  pose proof Decl as (pc' & rows' & goal' & pl' & locals' & _ & Args & Reached).
+  unfold args in Args. injection Args as <- <- <- <- <-.
+  destruct Reached as (fs & mid & tail & rho & out & F & pc0 & pl0 & ps & goal0 & facts & ret & addr & offset &
+    count & fc & fl & clock & handler & Split & Before & After & Entry & Walk & At & ReadC & ReadS & ReadL &
+    Since & ReturnTo & Frames & Handles & ds0 & lim0 & G0 & Fs0 & P0 & sp0 & before0 & rest0 & v0 & t0 &
+    AtContext & AtLimits & Locals0 & Rows & Orig & Window0 & Goal0 & Size & Ok & Limit & Sizes & All).
+  set (N := system_cells M n rows locals).
+  set (cmd := launch_builder pc0 pl0 ps goal0 facts ret).
+  set (site := at_host i rho held out cmd F).
+  set (entry := (rho,Running cmd F (State N clock))).
+  assert (Seen : Client.client_at i first start).
+  { destruct View as (_ & _ & _ & Raw & Track). exact (conj Raw (conj Track I)). }
+  destruct (client_interval_course i init Ready first fs site Walk path start Past View)
+    as (pi & steps & node & Through & Observed).
+  assert (Eq : node = entry) by exact (observed_live i rho held out (Running cmd F (State N clock)) node I At Observed).
+  subst node.
+  destruct (continued _ _ _ _ _ _ _ Ready Past (proj1 Through)) as [_ [pi0 Reached0]].
+  set (a := S (S (S (S clock)))).
+  destruct (dispatch_builder i init pi0 (turn (actual i)) rho held out ret F N clock
+    pc0 pl0 ps goal0 facts addr offset count ds0 lim0 G0 sp0 before0 Fs0 rest0 v0 t0
+    Ready Ow Fit Reached0 At AtContext AtLimits Locals0 ReadS Rows Orig Window0)
+    as (Builder & Links & places & k0 & _ & h0 & Len & Points & Answer & _ & _ & Start & route & Go).
+  assert (Early : root goal0 < a).
+  { pose proof (NativeCxxLogic.fetch_root _ _ _ _ Goal0 (running_below _ _ _ _ _ _ _ _ At)).
+    unfold a. lia. }
+  pose proof (fun j l R A B => proj2 (Points j l R A B)) as Found.
+  set (cell := Cell 0 (NativeUnrTableBuilder.empty_builder pc0 pl0 addr offset count)).
+  assert (Empty : fetch ((a,cell)::N) (field a F_values_) = Some (map_value NativeUnrTableStored.T_values [])).
+  { unfold cell,fetch. cbn [root NativeCxxValue.member at_cell lookup]. now rewrite Nat.eqb_refl. }
+  pose proof (guard_or_after i init Ready Ow x es z tau own h place g J value l term Run End Read Hit
+    path sigma held mem k K pc pl goal ds limits G Fs P q f sp before rest v t
+    Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts) as Cut.
+  pose proof (walks_together _ _ _ Walk _ _ Go) as Initial.
+  destruct (facts_before_member i held ret F N a pc0 pl0 ps goal0 facts
+    ds0 lim0 G0 Linear.empty Fs0 P0 cell (List.length places) Ow Fit Goal0 Early Size Ok Sizes All Builder Links Empty
+    places 0 rho h0 k0 (S a) (Nat.le_refl _) Len Found (Nat.lt_succ_diag_r a) Answer Start)
+    as [(events & picks & finish & L & tick & result & Exit & AtEnd & Late & Only & cl & Cells)|Next].
+  - subst L F.
+    set (leave := fun v => Leave (ret (CReturn v))).
+    set (frames := Automatic a::system_stack handler n k K).
+    set (last := ends leave frames (State ((a,cl)::N) tick) result).
+    assert (Edge : physical i picks held finish last =
+        response_point (actual i) picks held finish leave frames result 0)
+      by (destruct result;reflexivity).
+    pose proof (walks_together _ _ _ Initial _ _ Exit) as Full.
+    destruct (client_response_course i init path sigma held mem k K M n system_variant args
+      ((fs ++ route) ++ events) picks finish leave frames ((a,cl)::N) tick result Ready Ow Fit Past Seen Full AtEnd)
+      as (plan & pre & Path).
+    pose proof (scoped_system i sigma held mem k K M n pc pl goal ds limits G Fs P q f sp before rest v t
+      a ret handler plan pre picks cl tick result Ow Seen Context Limits Locals Origin Window Goal Valid Bound Facts
+      ReturnTo Handles Path Only) as Good.
+    assert (Live : ~ retired (S n) last).
+    { destruct result;intros [_ Gone];apply Gone;right;now left. }
+    destruct (Cut ((fs ++ route) ++ events) picks held finish last ltac:(destruct result;exact I) Live
+      ltac:(rewrite Edge;exact Full) ltac:(rewrite Edge;exact AtEnd)) as
+      [(y & rem & CutAt & First & Later & Arrived)|Guard].
+    2: { left. left. exact Guard. }
+    right. assert (Request : reading i z) by (exists tau,own,h,place,g,J;exact End).
+    destruct (builder_exit_before_load i z k K M n rows locals tick handler ret a cl result Request
+      ReturnTo Handles ltac:(intros e ->;exact Only) y rem picks held finish Later Arrived
+      ltac:(destruct result;exact AtEnd)) as (part & final & suffix & live & SplitAt & Body & Tail & There & Image).
+    exists (((fs ++ route) ++ events) ++ part),final,suffix,picks,live,tick,result.
+    split;[now rewrite CutAt,SplitAt,app_assoc|].
+    split;[exact (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ First Body)|].
+    split;[exact Tail|]. assert (Time : n < tick) by (unfold a in Late;lia).
+    destruct result;exact (conj There (conj Image (conj Time Good))).
+  - destruct (operation_member _ _ _ _ _ _ _ _ _ n (operation_entry _ _ _ _ _ _ _ _ _ Next) (or_introl eq_refl))
+      as (events & picks & finish & call & frames & L & tick & More & Table & ClientAt & Probe & Live).
+    pose proof (walks_together _ _ _ Initial _ _ More) as Full.
+    destruct (Cut ((fs ++ route) ++ events) picks held finish (Running call frames (State L tick))
+      I Live Full ClientAt) as [(y & rem & CutAt & First & Later & Arrived)|Guard].
+    2: { left. left. exact Guard. }
+    left. right. split;[|exact Decl].
+    exists ((fs ++ route) ++ events),y,rem,picks,finish,call,frames,L,tick.
+    exact (conj CutAt (conj First (conj Later (conj Arrived (conj Full (conj Table (conj ClientAt (conj Probe Live)))))))).
+Qed.

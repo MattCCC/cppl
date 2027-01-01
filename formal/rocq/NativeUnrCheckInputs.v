@@ -139,7 +139,7 @@ Qed.
 
 From CppL Require NativeUnrTableSorted NativeUnrTablePickedHost NativeUnrTableBuildSystemCall
   NativeUnrTablePicks NativeUnrTableSearch NativeUnrTableAlive NativeUnrDefinitionLoads
-  NativeUnrCheckReturns.
+  NativeUnrCheckReturns NativeUnrCheckSystem.
 From CppL Require Import NativeUnrAdaptive NativeUnrTableLoan NativeUnrBufferHost NativeUnrKernelMembers NativeUnrTableLogic.
 Local Abbreviation actual i := (allocator (environment i)).
 Local Abbreviation at_host i tau own h cmd K :=
@@ -155,7 +155,8 @@ Local Abbreviation at_table := NativeUnrTablePickedHost.at_table.
 Local Abbreviation before_table := (walk B.point event NativeUnrTablePickedHost.non_table_step).
 
 (* A coefficient checker returns to its actual continuation before any
-   expression-copy demand. Only the arithmetic translation remains. *)
+   expression-copy demand. The translation reaches its declaration or
+   the observed guard prefix already includes a constructor call. *)
 Definition pending_load i init es z :=
   exists prefix e post previous flag s path picks held mem j args k J,
     let call := Invoke j args k in let first := at_host i picks held mem call J in
@@ -167,6 +168,7 @@ Definition pending_load i init es z :=
     ((j = system /\ flag = false /\ before_table (B.initial i init) prefix first) \/
      returned_translation i init es z (S (List.length post))) /\
     system_inputs M (Invoke j args) /\
+    NativeUnrCheckSystem.active_read i x (e :: post) z picks held mem j args k J /\
     (forall fs mid suffix rho out d result,
       let final := NativeUnrTablePickedHost.response_point (actual i) rho held out k J result 0 in
       let source := (rho,NativeUnrTableSearch.ends k J (State M d) result) in
@@ -236,33 +238,60 @@ Proof.
            (or_intror (translation_before _ _ _ _ _ _ (Nat.le_trans _ _ _ Short (Nat.le_succ_diag_r _)) Previous)) _).
          - exact (entered_call i init theta t own' s' id rs cont F Ow I Past' Seen' Safe' Hit').
          - discriminate. }
+    assert (Unanswered : forall fs mid suffix rho out d result,
+      let final := NativeUnrTablePickedHost.response_point (actual i) rho held out k J result 0 in
+      let source := (rho,NativeUnrTableSearch.ends k J (State M d) result) in
+      e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z ->
+      (exists old, snd (A.active (fst (snd mid))) = NativeUnrTablePicks.AtClient old final) ->
+      B.client_at i final source -> next (src held mem) < d ->
+      (forall v, result = Normal v -> NativeUnrDefinitionLoads.local_rv i v) ->
+      (j = system -> exists pc pl goal ds limits G Fs P,
+        system_data M (Invoke j args) pc pl goal ds limits G Fs P /\
+        System.emitted_result ds limits G Fs P result) -> False).
+    { intros * Split Body Tail At View Later Local Emit.
+      assert (Free : NativeUnrDefinitionLoads.converting true true i j args <> true).
+      { intro Convert. destruct (conversion_shape _ _ _ _ Convert) as [_ [[-> | ->] _]];
+          destruct Bound as [[Id _]|[Id _]];discriminate Id. }
+      destruct (after_reply_with_suffix i init es R b site u tau cmd K own h Ready Ow Fit Earlier Request
+        prefix e post previous flag s path picks held mem j args k J Cut Start Past Seen Safe
+        fs mid suffix rho out d result Split Body Tail At View Later
+        ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction]))
+        as [Less (pre & act & tail & r & arm & st & theta & t & own' & s' & id & rs & cont & F &
+          Step & Run & Rem & Past' & Seen' & Safe' & Hit' & Short)].
+      assert (Previous : returned_translation i init es z (List.length suffix)).
+      { destruct Gate as [[Id _]|EarlierCall].
+        2: exact (translation_before _ _ _ _ _ _ (Nat.le_trans _ _ _ Less (Nat.le_succ_diag_r _)) EarlierCall).
+        specialize (Emit Id). subst j.
+        exists prefix,fs,mid,suffix,previous,flag,s,path,picks,held,mem,args,k,J,rho,out,d,result.
+        split;[now rewrite Cut,Split|].
+        exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj At (conj View
+          (conj Later (conj (Nat.le_refl _) Emit))))))))). }
+      refine (IH (List.length tail) ltac:(rewrite <- Size; exact (Nat.lt_le_trans _ _ _ Short Less))
+        pre act tail r arm st theta t own' s' id rs cont F eq_refl Step Run Rem Past' Seen' Safe' Hit' _
+        (or_intror (translation_before _ _ _ _ _ _ Short Previous)) _).
+      - exact (entered_call i init theta t own' s' id rs cont F Ow I Past' Seen' Safe' Hit').
+      - unfold p. rewrite Is. discriminate. }
     apply (Missing q f Is).
     exists prefix,e,post,previous,flag,s,path,picks,held,mem,j,args,k,J.
     refine (conj Cut (conj Start (conj Rest (conj Past (conj Seen (conj Safe (conj Hit
-      (conj Bound (conj Gate (conj SystemInputs _)))))))))).
-    intros * Split Body Tail At View Later Local Emit.
-    assert (Free : NativeUnrDefinitionLoads.converting true true i j args <> true).
-    { intro Convert. destruct (conversion_shape _ _ _ _ Convert) as [_ [[-> | ->] _]];
-        destruct Bound as [[Id _]|[Id _]];discriminate Id. }
-    destruct (after_reply_with_suffix i init es R b site u tau cmd K own h Ready Ow Fit Earlier Request
-      prefix e post previous flag s path picks held mem j args k J Cut Start Past Seen Safe
-      fs mid suffix rho out d result Split Body Tail At View Later
-      ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction]))
-      as [Less (pre & act & tail & r & arm & st & theta & t & own' & s' & id & rs & cont & F &
-        Step & Run & Rem & Past' & Seen' & Safe' & Hit' & Short)].
-    assert (Previous : returned_translation i init es z (List.length suffix)).
-    { destruct Gate as [[Id _]|EarlierCall].
-      2: exact (translation_before _ _ _ _ _ _ (Nat.le_trans _ _ _ Less (Nat.le_succ_diag_r _)) EarlierCall).
-      specialize (Emit Id). subst j.
-      exists prefix,fs,mid,suffix,previous,flag,s,path,picks,held,mem,args,k,J,rho,out,d,result.
-      split;[now rewrite Cut,Split|].
-      exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj At (conj View
-        (conj Later (conj (Nat.le_refl _) Emit))))))))). }
-    refine (IH (List.length tail) ltac:(rewrite <- Size; exact (Nat.lt_le_trans _ _ _ Short Less))
-      pre act tail r arm st theta t own' s' id rs cont F eq_refl Step Run Rem Past' Seen' Safe' Hit' _
-      (or_intror (translation_before _ _ _ _ _ _ Short Previous)) _).
-    - exact (entered_call i init theta t own' s' id rs cont F Ow I Past' Seen' Safe' Hit').
-    - unfold p. rewrite Is. discriminate. }
+      (conj Bound (conj Gate (conj SystemInputs (conj _ Unanswered))))))))))).
+    subst cmd.
+    destruct Request as (value & l & term & ds' & next & trace & r & w & t' & u' & rho' & held' & mem' & F' &
+      Get & Demand & _).
+    destruct SystemInputs as (pc & pl & goal & ds & limits & G & Fs & P & Input).
+    pose proof Input as (a & n & sp & before & rest & v & t & Form & Context & Limits & Locals & Origin &
+      Window & Goal & Valid & SizeOK & Facts).
+    pose proof (f_equal (fun invoke => invoke k) Form) as Eq.
+    unfold NativeUnrTableBuildSystemCall.system_call in Eq. injection Eq as -> ->.
+    destruct (NativeUnrCheckSystem.member_read i init Ready Ow Fit x (e::post) z tau own h q f K value l term
+      Rest (ex_intro _ site eq_refl) Get Demand path picks held mem k J pc pl goal ds limits G Fs P
+      a n sp before rest v t (ex_intro _ s eq_refl) Past Seen Safe Context Limits Locals Origin
+      Window Goal Valid SizeOK Facts)
+      as [Active|(fs & mid & suffix & rho & out & d & result & Split & Body & Tail & At & View & Later & Good)].
+    - exact Active.
+    - exfalso. refine (Unanswered fs mid suffix rho out d result Split Body Tail At View Later
+        (emitted_value _ _ _ _ _ _ _ Good) _).
+      intros _. exists pc,pl,goal,ds,limits,G,Fs,P. exact (conj Input Good). }
   intros * Cut Start Rest Past Seen Safe Hit Bound Gate Resume.
   refine (Stop _ prefix e post previous flag s path picks held mem j args k J
     eq_refl Cut Start Rest Past Seen Safe Hit Bound _ Resume).

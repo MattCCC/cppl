@@ -1,4 +1,4 @@
-From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckInputs.
+From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckInputs.
 Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.coefficient_member
   NativeUnrCheckLoads.coefficient_entry
@@ -32,6 +32,28 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckReturns.leave_root
   NativeUnrCheckReturns.root_return
   NativeUnrCheckReturns.checker_before_read
+  NativeUnrDefinitionLoads.regular_entry
+  NativeUnrDefinitionLoads.translated_cut
+  NativeUnrDefinitionLoads.at_builder_cut
+  NativeUnrDefinitionLoads.stops_at_builder
+  NativeUnrCheckSystem.system_entry
+  NativeUnrCheckSystem.guard_entry
+  NativeUnrCheckSystem.guard_move
+  NativeUnrCheckSystem.guard_prefix
+  NativeUnrCheckSystem.client_cut
+  NativeUnrCheckSystem.builder_before_copy
+  NativeUnrCheckSystem.observed_live
+  NativeUnrCheckSystem.before_here
+  NativeUnrCheckSystem.before_step
+  NativeUnrCheckSystem.guard_exit_before_load
+  NativeUnrCheckSystem.retired_release
+  NativeUnrCheckSystem.retired_trace
+  NativeUnrCheckSystem.still_present
+  NativeUnrCheckSystem.operation_member
+  NativeUnrCheckSystem.builder_exit_before_load
+  NativeUnrCheckSystem.guard_or_after
+  NativeUnrCheckSystem.system_load
+  NativeUnrCheckSystem.member_read
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
   NativeUnrCheckInputs.request_inputs.

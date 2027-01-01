@@ -403,7 +403,7 @@ Definition system_declaration i first owner caller frames base clock rows locals
       fits_size (List.length Fs) /\ every NativeKernelTrees.prop_fits Fs /\
       every NativeKernelLinearSystem.admitted Fs.
 
-Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
+Lemma checked_system_body : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t,
   let rows := VSpan sp (List.length before) (List.length Fs) in
   let locals := VSpan q f (List.length G) in
@@ -418,14 +418,17 @@ Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal d
   NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
   fetch M goal = Some (enc_of_prop P) ->
   NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
-  exists policy full tau held d result,
-    let target := (tau,ends k K (State M d) result) in
-    let final := response_point (actual i) tau own held k K result 0 in
-    n < d /\ emitted_result ds limits G Fs P result /\ charged (actual i) result (requests full) /\
-    resumed_execution i init old start first policy full tau own held k K M d result /\
-    through_call i start (table_reply i policy) full target /\ client_at i final target /\
+  exists handler ret policy es tau held d result,
+    let F := system_stack handler n k K in
+    let N := system_cells M n rows locals in
+    system_reply ret /\ (forall e, NativeCxxLogic.only_allocation e -> handler e = None) /\
+    let final := response_point (actual i) tau own held (fun v => ret (CReturn v)) F result 0 in
+    let target := (tau,ends (fun v => ret (CReturn v)) F (State N d) result) in
+    copy_walk (actual i) first es final /\ through_call i start (table_reply i policy) es target /\
+    client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
+    emitted_result ds limits G Fs P result /\
     ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
-     system_declaration i first own k K M n rows locals).
+      system_declaration i first own k K M n rows locals).
 Proof.
   intros * Ready Ow Fit Past Client (Contexts & rev & Context) (Fits & Limits)
     (q' & f' & ty & head & tail & Arg & Len & Back & Size & Types) Origin Window Goal Valid Bound Facts.
@@ -495,19 +498,43 @@ Proof.
       split;[exact (NativeKernelLinearSystem.locals_span_at _ _ _ Loc)|].
       split;[exact Rows|]. split;[exact Orig|]. split;[exact Window|].
       split;[exact (Kept _ _ Goal)|]. exact (conj Valid (conj Ok (conj Bound (conj Facts All)))). }
-  assert (Finish : exists policy es tau held d result,
-    let final := response_point (actual i) tau own held (fun v => ret (CReturn v)) F result 0 in
-    let target := (tau,ends (fun v => ret (CReturn v)) F (State N d) result) in
-    copy_walk (actual i) first es final /\ through_call i start (table_reply i policy) es target /\
-    client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
-    emitted_result ds limits G Fs P result /\
-    ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
-      system_declaration i first own k K M n rows locals)).
-  { destruct ExitBody as [(plan & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good & Path)
+  destruct ExitBody as [(plan & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good & Path)
       |[(plan & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good) Decl]];
-      exists plan,es,tau,held,d,result;
-      refine (conj Copy (conj Run (conj Here (conj Paid (conj Later (conj Good _))))));auto. }
-  destruct Finish as (policy & es & tau & held & d & result & Copy & Run & Here & Paid & Later & Good & Branch).
+    exists handler,ret,plan,es,tau,held,d,result;
+    refine (conj Reply (conj Catch _));
+    refine (conj Copy (conj Run (conj Here (conj Paid (conj Later (conj Good _))))));auto.
+Qed.
+
+Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
+    q f sp before rest v t,
+  let rows := VSpan sp (List.length before) (List.length Fs) in
+  let locals := VSpan q f (List.length G) in
+  let c := system_call pc rows goal pl locals k in
+  let start := (sigma,Running c K (State M n)) in
+  let first := at_host i sigma own h c K in
+  ready i -> owed i -> fit (environment i) -> reached i old (begun i init) start ->
+  client_at i first start ->
+  NativeKernelInterface.context_at M (RLoc pc) ds -> limits_at M (RLoc pl) limits ->
+  NativeKernelLinearSystem.span_argument M (RVal locals) G ->
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before (map enc_of_prop Fs) rest ->
+  fetch M goal = Some (enc_of_prop P) ->
+  NativeKernelTrees.prop_fits P -> fits_size (List.length Fs) -> every NativeKernelTrees.prop_fits Fs ->
+  exists policy full tau held d result,
+    let target := (tau,ends k K (State M d) result) in
+    let final := response_point (actual i) tau own held k K result 0 in
+    n < d /\ emitted_result ds limits G Fs P result /\ charged (actual i) result (requests full) /\
+    resumed_execution i init old start first policy full tau own held k K M d result /\
+    through_call i start (table_reply i policy) full target /\ client_at i final target /\
+    ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
+     system_declaration i first own k K M n rows locals).
+Proof.
+  intros * Ready Ow Fit Past Client Context Limits Locals Origin Window Goal Valid Bound Facts.
+  destruct (checked_system_body i init old sigma own h k K M n pc pl goal ds limits G Fs P
+    q f sp before rest v t Ready Ow Fit Past Client Context Limits Locals Origin Window Goal Valid Bound Facts)
+    as (handler & ret & policy & es & tau & held & d & result & Reply & Catch & Copy & Run & Here & Paid & Later & Good & Branch).
+  set (F := system_stack handler n k K).
+  set (N := system_cells M n rows locals).
   pose proof (system_return (actual i) handler n k K ret M rows locals d result Reply Catch
     ltac:(intros e Thrown;subst result;exact Good)) as Exit.
   destruct (response_progress i start es policy tau own held (fun v => ret (CReturn v)) F N d result
