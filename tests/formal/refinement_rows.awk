@@ -39,6 +39,10 @@ function finish(    s, n, i, c, depth, part, field, types, name, names, member, 
     # relies on callee. Version 5 cannot express typed reductions or memory
     # dependencies, which capture checks before writing the compilation.
     if (type == "source::BoundIndex") members = members auxiliary("callee", "std::string")
+    # field_component maps a Clang declaration ordinal to a component
+    # before capture. CProjection and VProjection carry the resolved index.
+    if (type == "clangbridge::Representation")
+        members = members auxiliary("omitted_fields", "std::vector<std::size_t>")
     # The writer checks that the site list determines the edge kind. The
     # physical diagnostic offset only maps tokens to the original source.
     if (type == "clangbridge::ExceptionalEdge")
