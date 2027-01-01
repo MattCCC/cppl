@@ -205,4 +205,6 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.reverse_coefficient
   NativeUnrTableBuilderReturns.wrapped_model
   NativeUnrTableBuilderReturns.registered_reply
-  NativeUnrTableBuilderReturns.release_wrap.
+  NativeUnrTableBuilderReturns.release_wrap
+  NativeUnrTableBuilderReturns.pending_dispatch
+  NativeUnrTableBuilderReturns.table_from_calls.

@@ -10094,6 +10094,51 @@ Proof.
       as [Done|Advanced];[now left|right;exact (conj Birth Advanced)].
 Qed.
 
+Definition dispatched_builder i init es z s :=
+  exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
+    (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
+      expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
+      expression_dispatch i init es z s a []) \/ reached_impossible i init es z a /\
+      (pending_expression i init es z \/ after_constraint i init es z a (expression_dispatch i init es z s a))).
+
+Lemma pending_dispatch : forall i init es r b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in let s := src own h in
+  let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+  let n := List.length es in
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  pending_builder i init es z own h ->
+  row_origin i init n (fst r) cmd s \/ (at_table p = true /\ dispatched_builder i init es z s).
+Proof.
+  intros * Ready Ow Fit Earlier Prior (a & Path & Call & Next).
+  assert (Table : at_table p = true).
+  { destruct Path as (prefix & r0 & flag & site0 & us & sigma & old & h0 & k & ret & frames &
+      pc & pl & ps & goal & facts & kind & current & q & f & amount & fc & fl & post &
+      r1 & b1 & s1 & u1 & rho & cmd1 & J & held1 & mem & _ & _ & _ & _ & _ & _ & _ & End & Here & _).
+    exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
+      at_table (A.client_point (fst (snd state)))) End) Here). }
+  assert (Current : calling (snd z) = Some p).
+  { change ((if at_table p then Some p else None) = Some p). now rewrite Table. }
+  destruct Next as [Hit|(pre & x & rest & arm & st & picks & owner & held & F & resume & L & clock &
+     Split & Start & At & Tail & Seen & _ & Pending)].
+  - destruct Hit as (History & ty & Apart & Read & Next).
+    destruct (polynomial_dispatch i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+      Current Path Call [] Next) as [Done|Later];[now left|right;split;[exact Table|]].
+    exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
+    exists ty. exact (conj Apart (conj Read Later)).
+  - assert (Remaining : row_origin i init n (fst r) cmd s \/
+        pending_expression i init es z \/ after_constraint i init es z a (expression_dispatch i init es z s a)).
+    { destruct Pending as [Wait|(Returned & who & ret & stack & M & FirstRequest & cs & cell & ty & since &
+        Low & Reads & Miss & Read & Next)];[right;now left|].
+      destruct (polynomial_dispatch i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+        Current Path Call cs Next) as [Done|Later];[now left|].
+      right. right. split;[exact Returned|]. exists who,ret,stack,M. split;[exact FirstRequest|].
+      exists cs,cell,ty,since. exact (conj Low (conj Reads (conj Miss (conj Read Later)))). }
+    destruct Remaining as [Done|More'];[now left|right;split;[exact Table|]].
+    exists a. split;[exact Path|]. split;[exact Call|]. right. split;[|exact More'].
+    exists pre,x,rest,picks,owner,held,F,resume,L,clock. split;[exact Split|]. split;[exact Start|].
+    split;[exists st;now rewrite At|exact (conj Tail Seen)].
+Qed.
+
 Theorem table_with_expression :
   (forall i init, ready i ->
    forall pi es r b site u tau cmd K own h,
@@ -10108,11 +10153,7 @@ Theorem table_with_expression :
    (live_arithmetic i init es z (fst r) cmd own h ->
       row_origin i init n (fst r) cmd s \/
       (after_truth i init es z own h cmd /\
-       (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
-         (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
-           expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
-           expression_dispatch i init es z s a []) \/ reached_impossible i init es z a /\
-           (pending_expression i init es z \/ after_constraint i init es z a (expression_dispatch i init es z s a)))) /\
+       dispatched_builder i init es z s /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
    after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
@@ -10125,34 +10166,9 @@ Proof.
   intro Live. destruct (Linear Live) as [Done|(Active & _ & FirstAt)];[now left|].
   pose proof (proj1 (proj2 View)) as Ow. pose proof (proj1 (proj2 (proj2 View))) as Fit.
   destruct (live_arithmetic_read i init es z (fst r) cmd own h Ready Ow Fit Earlier Prior Live)
-    as [Done|[_ (a & Path & Call & Next)]];[now left|].
-  assert (Table : at_table p = true).
-  { destruct Path as (prefix & r0 & flag & site0 & us & sigma & old & h0 & k & ret & frames &
-      pc & pl & ps & goal & facts & kind & current & q & f & amount & fc & fl & post &
-      r1 & b1 & s1 & u1 & rho & cmd1 & J & held1 & mem & _ & _ & _ & _ & _ & _ & _ & End & Here & _).
-    exact (eq_trans (f_equal (fun state : NativeUnrTableRouting.point =>
-      at_table (A.client_point (fst (snd state)))) End) Here). }
-  assert (Current : calling (snd z) = Some p).
-  { change ((if at_table p then Some p else None) = Some p). now rewrite Table. }
-  destruct Next as [Hit|(pre & x & rest & arm & st & picks & owner & held & F & resume & L & clock &
-     Split & Start & At & Tail & Seen & _ & Pending)].
-  - destruct Hit as (History & ty & Apart & Read & Next).
-    destruct (polynomial_dispatch i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
-      Current Path Call [] Next) as [Done|Later];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
-    exists a. split;[exact Path|]. split;[exact Call|]. left. split;[exact History|].
-    exists ty. exact (conj Apart (conj Read Later)).
-  - assert (Remaining : row_origin i init n (fst r) cmd s \/
-        pending_expression i init es z \/ after_constraint i init es z a (expression_dispatch i init es z s a)).
-    { destruct Pending as [Wait|(Returned & who & ret & stack & M & FirstRequest & cs & cell & ty & since &
-        Low & Reads & Miss & Read & Next)];[right;now left|].
-      destruct (polynomial_dispatch i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
-        Current Path Call cs Next) as [Done|Later];[now left|].
-      right. right. split;[exact Returned|]. exists who,ret,stack,M. split;[exact FirstRequest|].
-      exists cs,cell,ty,since. exact (conj Low (conj Reads (conj Miss (conj Read Later)))). }
-    destruct Remaining as [Done|More'];[now left|right]. split;[exact Active|]. split;[|exact FirstAt].
-    exists a. split;[exact Path|]. split;[exact Call|]. right. split;[|exact More'].
-    exists pre,x,rest,picks,owner,held,F,resume,L,clock. split;[exact Split|]. split;[exact Start|].
-    split;[exists st;now rewrite At|exact (conj Tail Seen)].
+    as [Done|[_ Pending]];[now left|].
+  destruct (pending_dispatch i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Pending)
+    as [Done|[_ Later]];[now left|right;exact (conj Active (conj Later FirstAt))].
 Qed.
 
 From CppL Require NativeUnrDefinitionLoads.
@@ -10176,11 +10192,7 @@ Theorem table_on_checks :
    (live_arithmetic i init es z (fst r) cmd own h ->
       row_origin i init n (fst r) cmd s \/
       (after_truth i init es z own h cmd /\
-       (exists a, declaration_path i init es z s a /\ first_builder_call i init es z a /\
-         (resumed_miss i init es z a /\ (exists ty, root ty <> a /\
-           expression_started i init es z a ty (Nat.pred fuel_bound) Linear.empty /\
-           expression_dispatch i init es z s a []) \/ reached_impossible i init es z a /\
-           (pending_expression i init es z \/ after_constraint i init es z a (expression_dispatch i init es z s a)))) /\
+       dispatched_builder i init es z s /\
        (before_dispatch (initial i init) es -> row_origin i init n (fst r) cmd s))) ->
    row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
    after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
@@ -10197,4 +10209,78 @@ Proof.
   - destruct Request as (v & l & x & ds & k1 & events & data & node & t & w & tick & held & mem & frames &
       _ & _ & _ & Outside & _). exact (Outside I).
   - apply More. exact (proj1 Request).
+Qed.
+
+From CppL Require NativeUnrCheckCaller NativeUnrCheckResume.
+
+Theorem table_from_calls :
+  (forall ctx im init, let i := Check ctx im in ready i ->
+   NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (match cmd with
+    | Load q _ => ~ NativeUnrBufferCountOrigin.argument_slot i q
+    | Invoke _ _ _ => needs_caller i init es z cmd s
+    | _ => False
+    end) ->
+   (forall prefix e post previous flag st path picks held mem j args k J,
+      let call := Invoke j args k in let first := at_host i picks held mem call J in
+      let x := (previous,(A.outside flag st first,0)) in
+      let now := (picks,Running call J (src held mem)) in let M := memory (src held mem) in
+      es = prefix ++ e :: post -> runs (initial i init) prefix x -> runs x (e :: post) z ->
+      past_to i init path now -> B.observes i first now ->
+      NativeUnrDefinitionLoads.retained true true i (NativeUnrDefinitionLoads.captured_lambda true i) (snd now) ->
+      NativeUnrCheckCaller.boundary j ->
+      row_origin i init n (fst r) cmd s \/
+      (at_table p = true /\
+       (NativeUnrCheckResume.system_inputs M (Invoke j args) \/
+        NativeUnrCheckResume.checker_inputs M (Invoke j args)) /\
+       forall fs mid rest rho out clock v,
+         let final := response_point (actual i) rho held out k J (Normal v) 0 in
+         e :: post = fs ++ rest -> runs x fs mid -> runs mid rest z -> on_client mid final ->
+         client_at i final (rho,Running (k v) J (State M clock)) ->
+         next (src held mem) < clock -> NativeUnrCheckResume.success (Invoke j args) v ->
+         NativeUnrDefinitionLoads.local_rv i v)) /\
+   (at_table p = true -> ~ before_dispatch (initial i init) es ->
+    builder_at_request i init es z own h cmd -> dispatched_builder i init es z s ->
+   row_origin i init n (fst r) cmd s \/ sum_caller i init n (fst r) cmd s \/
+   after_payment i init n (fst r) cmd s \/ after_subscript i init n (fst r) cmd s \/
+   active_sum i init es z (fst r) cmd s \/ live_checker i init es z (fst r) cmd s)) ->
+  m7 sorted_table.
+Proof.
+  intro Close. apply table_on_checks.
+  intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More _.
+  pose proof View as (_ & Ow & Fit & _).
+  destruct (Close ctx im init Ready Room pi es r b site u tau cmd K own h Run Past View Earlier Owned First Request Prior More)
+    as [Inputs Continue].
+  assert (Current : row_origin i init n (fst r) cmd s \/
+      builder_at_request i init es z own h cmd /\ pending_builder i init es z own h).
+  { refine (NativeUnrCheckResume.request_by_caller i init es r b site u tau cmd K own h Ready Ow Fit I
+      Run Earlier Request Prior _).
+    intros prefix e post previous flag st path picks held mem j args k J call first x now M
+      Cut Begin Rest Reached At Kept Hit Advance.
+    destruct (Inputs prefix e post previous flag st path picks held mem j args k J
+      Cut Begin Rest Reached At Kept Hit) as [Done|(Table & Typed & Local)];[now left|].
+    destruct (Advance Table Typed) as [Done|(fs & mid & rest & rho & out & clock & v &
+      Split & Start & Tail & Client & Seen & Later & Good & Next)];[exact Done|].
+    exact (Next (Local fs mid rest rho out clock v Split Start Tail Client Seen Later Good)). }
+  destruct Current as [Done|[Builder Pending]];[now left|].
+  destruct (pending_dispatch i init es r b site u tau cmd K own h Ready Ow Fit Earlier Prior Pending)
+    as [Done|[Table Progress]];[now left|].
+  assert (History : needs_caller i init es z cmd s).
+  { destruct cmd;try discriminate;exact More. }
+  destruct History as [Quiet|(pre & u0 & v0 & picks & held & mem & frames & id & args & k & t & fs & returned &
+    q & x & post & num & Short & _ & Start & At & _)].
+  - destruct Progress as (a & Path & Call & _). left.
+    exact (builder_until_dispatch i init es z a Ready Ow Fit Earlier Prior Quiet
+      r b site u tau cmd K own h eq_refl Table Path Call).
+  - refine (Continue Table _ Builder Progress).
+    intro Quiet. pose proof (no_prior_table _ _ _ Run Quiet _ _ Start Short) as NoCall.
+    change (calling v0 = None) in NoCall. rewrite At in NoCall. discriminate.
 Qed.
