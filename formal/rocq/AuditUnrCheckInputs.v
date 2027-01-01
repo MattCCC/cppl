@@ -133,6 +133,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.difference_selection
   NativeUnrCheckSlots.difference_issued
   NativeUnrCheckSlots.assigned_difference
+  NativeUnrCheckSlots.difference_due
+  NativeUnrCheckSlots.due_write
+  NativeUnrCheckSlots.later_run
+  NativeUnrCheckSlots.difference_owner
   NativeUnrCheckSlots.projected_owner
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts
