@@ -13309,7 +13309,86 @@ Proof.
     exact (conj Split (conj Beg2 (conj After (conj eq_refl Live)))).
 Qed.
 
-Definition right_in_run i init es z a own ds limits G U rows x K R c pre :=
+Definition continued_boolean i init es z choices own a exit stack base M start c rows x bit :=
+  let first := NativeUnrTableFinishText.constraint_value (NativeUnrTableFinishInvocation.kept_pairs rows)
+    (x - expected_bit bit + 0)%Z in
+  let back := fold_left subtract_row rows [] in
+  let second := NativeUnrTableFinishText.constraint_value (NativeUnrTableFinishInvocation.kept_pairs back)
+    (expected_bit bit - x + 0)%Z in
+  exists g H cs bound env places f n prefix later,
+    let fresh := Cell (S (S g)) (NativeUnrTableRegistrationBound.around H ((cs ++ [first]) ++ [second])) in
+    lookup a M = Some (Cell g (NativeUnrTableRegistrationBound.around H cs)) /\
+    NativeUnrTableBuildBoundary.remaining_facts a base bound env places /\
+    fits_wide (x - expected_bit bit + 0)%Z /\ fits_wide (expected_bit bit - x + 0)%Z /\
+    fits_size (S (List.length (cs ++ [first]))) /\ occupied back /\ rows_fit back /\
+    c < f /\ S f < n /\ through_calls i init start prefix (writes_terms (S (S f))) /\
+    only_reads i init prefix later /\
+    result_at later i init es z choices own
+      (fun _ => NativeUnrTableBuildFacts.request_done a env places (fun u => Leave (exit u)))
+      (Automatic a::stack) (State ((a,fresh)::base) (S n)) (Normal (RVal VUnit)).
+
+Lemma continue_boolean : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall choices own exit stack base size, invocation_before i init es a size ->
+  ~ builder_finish i init es z a own exit stack base size ->
+  forall K M call start c rows x bit old bound env places,
+  a < c -> NativeUnrTableBuildBoundary.remaining_facts a base bound env places ->
+  boolean_resumed i init es z choices own a K M (S (S (S c))) call start c rows x bit ->
+  (forall cl f err, NativeKernelInterface.core_error err ->
+    NativeUnrTableBuildBoundary.system_exit (actual i) a exit (Automatic a::stack) ((a,old)::base) cl f
+      (ends call K (State (update a cl M) f) (Normal (NativeUnrTableRegistrationBound.rejected err)))) ->
+  (forall cl f fields, contents cl = VObj C_Builder fields ->
+    NativeUnrTableBuildBoundary.system_pass (actual i) a exit (Automatic a::stack) ((a,old)::base) env places cl f
+      (ends call K (State (update a cl M) f) (Normal (NativeUnrTableRegistrationBound.accepted VUnit)))) ->
+  continued_boolean i init es z choices own a exit stack base M start c rows x bit.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * End. intros * Enter Stay. intros * Early Remaining
+    (g & H & cs & f & Late & Get & Wide & Size & Back & Empty & Scan & Turn & Returned & Single & All) Changed Passed.
+  set (first := NativeUnrTableFinishText.constraint_value (NativeUnrTableFinishInvocation.kept_pairs rows)
+    (x - expected_bit bit + 0)%Z).
+  set (partial := Cell (S g) (NativeUnrTableRegistrationBound.around H (cs ++ [first]))).
+  set (N := update a partial M).
+  assert (Refused : forall prefix n msg, S f < n ->
+    result_at prefix i init es z choices own call K (State N n)
+      (Normal (NativeUnrTableRegistrationBound.rejected (NativeKernelSubtractDiagnostic.malformed msg))) -> False).
+  { intros prefix n msg Time Here.
+    assert (Bad : NativeKernelInterface.core_error (NativeKernelSubtractDiagnostic.malformed msg)).
+    { exists 6%Z,msg. split;[lia|reflexivity]. }
+    destruct (Changed partial n _ Bad) as (price & clock & answer & Limit & Result & Leave).
+    rewrite NativeCxxHeapLogic.update_cons_eq in Leave.
+    apply Stay. refine (finished_on_stack _ _ _ _ _ Ready Ow Fit Earlier _ End
+      own exit stack base size partial choices clock answer Enter ltac:(lia) Result _).
+    exact (advance_result i init es z choices own call K N n _ _ _ _ _ price _ End (ex_intro _ prefix Here) Leave). }
+  destruct All as [(prefix & n & Time & Flow & Seen)|
+    (Ordered & Safe & g' & H' & cs' & Q & n & answer & prefix & Get' & Time & Flow & Seen & Recorded)].
+  { exfalso. exact (Refused prefix n coefficient_message Time Seen). }
+  change (lookup a N = Some (Cell g' (NativeUnrTableRegistrationBound.around H' cs'))) in Get'.
+  unfold N in Get'. rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Get) in Get'.
+  cbn [NativeUnrTableBuildConstrain.constraint_recorded] in Recorded.
+  destruct Recorded as [(-> & Ok & Bound & ->)|(-> & ->)].
+  2: { exfalso. exact (Refused prefix n NativeUnrTableSubtractText.constant_message Time Seen). }
+  unfold partial in Get'. injection Get' as <- G1 G2 G3 G4 G5 <- G6 G7.
+  assert (Eq : H' = H).
+  { destruct H,H'. cbn in *. congruence. }
+  subst H'.
+  set (second := NativeUnrTableFinishText.constraint_value
+    (NativeUnrTableFinishInvocation.kept_pairs (fold_left subtract_row rows [])) (expected_bit bit - x + 0)%Z).
+  set (fresh := Cell (S (S g)) (NativeUnrTableRegistrationBound.around H ((cs ++ [first]) ++ [second]))).
+  pose proof (Passed fresh n _ eq_refl) as FlowOut.
+  unfold NativeUnrTableBuildBoundary.system_pass in FlowOut. rewrite NativeCxxHeapLogic.update_cons_eq in FlowOut.
+  rewrite NativeCxxHeapLogic.update_update in Seen.
+  destruct (advance_result_at prefix i init es z choices own call K (update a fresh M) n _
+    (fun _ => NativeUnrTableBuildFacts.request_done a env places (fun u => Leave (exit u)))
+    (Automatic a::stack) (State ((a,fresh)::base) (S n)) (Normal (RVal VUnit)) [] _ End Seen FlowOut)
+    as (later & Reads & Now).
+  exists g,H,cs,bound,env,places,f,n,prefix,later.
+  split;[exact Get|]. split;[exact Remaining|]. split;[exact Wide|]. split;[exact Ok|].
+  split;[exact Bound|]. split;[exact Ordered|]. split;[exact Safe|]. split;[lia|].
+  exact (conj Time (conj Flow (conj Reads Now))).
+Qed.
+
+Definition right_in_run i init es z a own exit stack base ds limits G U rows x K R c pre :=
   let L := NativeUnrTableBuildText.held_sub c rows x R in
   exists later, only_reads i init pre later /\
   ((exists term ty ret arg w sign,
@@ -13328,7 +13407,8 @@ Definition right_in_run i init es z a own ds limits G U rows x K R c pre :=
      boolean_difference i init es z picks own a (Automatic (S c)::Automatic c::K)
        (expected_heap L (S c) bit) (S (S (S c))) ret later c rows x bit /\
      boolean_resumed i init es z picks own a (Automatic (S c)::Automatic c::K)
-       (expected_heap L (S c) bit) (S (S (S c))) ret later c rows x bit).
+       (expected_heap L (S c) bit) (S (S (S c))) ret later c rows x bit /\
+     continued_boolean i init es z picks own a exit stack base (expected_heap L (S c) bit) later c rows x bit).
 
 Lemma next_in_run : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -13346,10 +13426,13 @@ Lemma next_in_run : forall i init es z a,
     (Normal (NativeUnrTableSubtractText.successful rows x)) ->
   carried_at i init pre rows ->
   (forall fields, NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
-    exists old fresh, NativeUnrTableBuildBoundary.after_operand_value (actual i) a k K R c rows x
-      (NativeUnrTableBuildBoundary.system_exit (actual i) a exit (Automatic a::stack) ((a,old)::base) fresh)) ->
+    exists old fresh bound env places, NativeUnrTableBuildBoundary.remaining_facts a base bound env places /\
+      NativeUnrTableBuildBoundary.after_operand_value (actual i) a k K R c rows x
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a exit (Automatic a::stack) ((a,old)::base) fresh)
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a exit (Automatic a::stack) ((a,old)::base))
+      (NativeUnrTableBuildBoundary.system_pass (actual i) a exit (Automatic a::stack) ((a,old)::base) env places)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  right_in_run i init es z a own ds limits G U rows x K R c pre.
+  right_in_run i init es z a own exit stack base ds limits G U rows x K R c pre.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Enter Stay. intros * Model Room Fits Constant Cache Guard Here Given Next.
   assert (Below : NativeCxxLogic.below c R).
@@ -13358,8 +13441,8 @@ Proof.
   destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
   pose proof (NativeCxxLogic.fetch_root _ _ _ _ Obj Below) as Early. change (a < c) in Early.
   set (L := NativeUnrTableBuildText.held_sub c rows x R).
-  destruct (Next fields Below Obj) as (old & fresh & [(term & ty & ret & arg & w & sign & Read & Away & Small &
-    Typed & Other & Width & Back & Fail & Step)|(bit & ret & Reply & (arg & n & d & ->) & Reject & Step)]).
+  destruct (Next fields Below Obj) as (old & fresh & bound & env & places & Remaining & [(term & ty & ret & arg & w & sign & Read & Away & Small &
+    Typed & Other & Width & Back & Fail & Step)|(bit & ret & Reply & (arg & n & d & ->) & Reject & Changed & Passed & Step)]).
   - destruct (advance_result_at pre i init es z picks own k K R c _
       (fun _ => builder_value a term ty ret) (Automatic c::K) (State L (S (S c)))
       (Normal (RVal VUnit)) [] _ End Here Step) as (later & Reads & Now).
@@ -13439,7 +13522,10 @@ Proof.
       (Automatic (S c)::Automatic c::K) R ret later c rows x bit Early Fits Constant Box Reverse)
       as [Done|Turn];[now left|].
     right. exists later. split;[exact Reads|]. right. exists bit,ret,picks.
-    exact (conj Reply (conj Now (conj Later (conj Difference Turn)))).
+    split;[exact Reply|]. split;[exact Now|]. split;[exact Later|]. split;[exact Difference|]. split;[exact Turn|].
+    exact (continue_boolean i init es z a Ready Ow Fit Earlier _ End picks own exit stack base size Enter Stay
+      (Automatic (S c)::Automatic c::K) (expected_heap L (S c) bit) ret later c rows x bit old bound env places
+      Early Remaining Turn Changed Passed).
 Qed.
 
 Definition live_literal_with (keep : Prop -> Prop -> Prop) cs i init es z a own ret J N :=
@@ -13454,7 +13540,7 @@ Definition live_literal_with (keep : Prop -> Prop -> Prop) cs i init es z a own 
       (fun _ K R pre _ c => keep (saved_model a M d key [] x (Nat.pred fuel_bound) fuel_bound R /\
         NativeKernelLinear.builder_at R a ds limits G fuel_bound (Linear.with_value St w sign t (Linear.enone x)) /\
         through_calls i init start pre (cache_put a) /\ recorded_cache i init es z a R pre /\ fits_wide x)
-        (right_in_run i init es z a own ds limits G (Linear.with_value St w sign t (Linear.enone x)) [] x K R c pre)).
+        (right_in_run i init es z a own ret J N ds limits G (Linear.with_value St w sign t (Linear.enone x)) [] x K R c pre)).
 
 Definition live_literal := live_literal_with (fun now _ => now).
 
@@ -13536,10 +13622,14 @@ Proof.
   pose proof (guard_after_save None i init es z a ([],[]) start pre
     (literal_guard i init es z a Ready Ow Fit Earlier Prior start Reads) Saved) as Guard.
   assert (Next : forall fields, NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
-      exists old fresh, NativeUnrTableBuildBoundary.after_operand_value (actual i) a k J' R c [] x
-      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N) fresh)).
-  { destruct Keep as (cl & _ & Tail). destruct Move as [cell ->].
-    intros fields Below Obj. exists cl,cell. exact (Tail n f w' s' t' k J' L Stack Heap cell c [] x fields Below Obj). }
+      exists old fresh bound env places, NativeUnrTableBuildBoundary.remaining_facts a N bound env places /\
+      NativeUnrTableBuildBoundary.after_operand_value (actual i) a k J' R c [] x
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N) fresh)
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N))
+      (NativeUnrTableBuildBoundary.system_pass (actual i) a ret (Automatic a::K) ((a,old)::N) env places)).
+  { destruct Keep as (cl & _ & bound & env & places & Remaining & Tail). destruct Move as [cell ->].
+    intros fields Below Obj. exists cl,cell,bound,env,places. split;[exact Remaining|].
+    exact (Tail n f w' s' t' k J' L Stack Heap cell c [] x fields Below Obj). }
   destruct (next_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     who ret K N size Enter Stay ds limits G U [] x k J' R c pre picks Built Room I Constant Cache Guard Here Given Next)
     as [Done|Later];[now left|].
@@ -13551,10 +13641,10 @@ Qed.
 
 From CppL Require NativeUnrTableBuildCacheRestore.
 
-Lemma operand_after_registration : forall E a n F M U reject,
+Lemma operand_after_registration : forall E a n F M U reject passed,
   value_frame a n F M -> NativeKernelLinearMembers.moved a M U ->
-  NativeUnrTableBuildBoundary.next_operand_after E a F M reject ->
-  NativeUnrTableBuildBoundary.next_operand_after E a F U reject.
+  NativeUnrTableBuildBoundary.next_operand_after E a F M reject passed ->
+  NativeUnrTableBuildBoundary.next_operand_after E a F U reject passed.
 Proof.
   intros * (f & w & s & t & k & J & L & Low & Later & Stack & Heap) Move Next.
   specialize (Next n f w s t k J L Stack Heap).
@@ -13572,7 +13662,7 @@ Proof.
   unfold Q. rewrite NativeCxxHeapLogic.update_update. exact (Next cl c rows x fields).
 Qed.
 
-Definition advanced_direct cs i init es z a sign own M n F w poly route amount parts :=
+Definition advanced_direct cs i init es z a exit stack base sign own M n F w poly route amount parts :=
   let reg := NativeKernelLinearVariable.variable_registered
     (NativeUnrTableFreshTerms.constraints_only cs) w sign (Normalize.rfactors w sign parts) in
   let rows := [(0,amount)] in let x := factor_constant poly w route in
@@ -13585,14 +13675,14 @@ Definition advanced_direct cs i init es z a sign own M n F w poly route amount p
       NativeKernelLinear.builder_at M a ds limits G (Nat.pred fuel_bound) reg /\
       saved_model a M d key rows x (Nat.pred fuel_bound) fuel_bound R /\
       NativeKernelLinear.builder_at R a ds limits G fuel_bound St /\
-      right_in_run i init es z a own ds limits G St rows x K R c pre).
+      right_in_run i init es z a own exit stack base ds limits G St rows x K R c pre).
 
-Definition advanced_wrap i init es z a own n F N ys x :=
+Definition advanced_wrap i init es z a exit stack base own n F N ys x :=
   caller_read_at (Nat.pred fuel_bound) i init es z a own n F N ys x
     (fun _ J R pre _ c => exists ds limits G B,
       NativeKernelLinear.builder_at R a ds limits G fuel_bound B /\
       recorded_cache i init es z a R pre /\
-      right_in_run i init es z a own ds limits G B ys x J R c pre).
+      right_in_run i init es z a own exit stack base ds limits G B ys x J R c pre).
 
 Lemma advance_wrapped_factor : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -13606,17 +13696,17 @@ Lemma advance_wrapped_factor : forall i init es z a,
   NativeKernelLinearMembers.moved a U M ->
   saved_factor_caller i init es z a first own n F M ys x ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  advanced_wrap i init es z a own n F M ys x.
+  advanced_wrap i init es z a ret K N own n F M ys x.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path own ret K N size Enter Stay.
-  intros first U n F M ys x (prefix & L0 & u & Frame & Moved & _ & cl & _ & Tail) Bounded
+  intros first U n F M ys x (prefix & L0 & u & Frame & Moved & _ & cl & _ & bound & env & places & Remaining & Tail) Bounded
     (f & w & s & t & k & J' & L & picks & H & c & R & Low & High & Stack & Heap & Move &
      Level & Retain & Rows & pre & Here & Given & start & ds & limits & G & B &
      Clear & Saved & Cache & Built & Divs & Variables & Room & Fits & Constant).
   assert (Changed : NativeKernelLinearMembers.moved a L0 M).
   { destruct Moved as [old ->], Bounded as [fresh ->].
     exists fresh. apply NativeCxxHeapLogic.update_update. }
-  pose proof (operand_after_registration (actual i) a n F L0 M _ Frame Changed Tail) as Next.
+  pose proof (operand_after_registration (actual i) a n F L0 M _ _ Frame Changed Tail) as Next.
   specialize (Next n f w s t k J' L Stack Heap).
   assert (Before : division_guard None i init es z a (map division_row (Linear.sdivs B),Linear.svarmap B) start).
   { destruct first.
@@ -13628,9 +13718,13 @@ Proof.
   assert (Space : cache_space B) by (destruct first;[exact (uncharged_space B Room)|exact Room]).
   pose proof (guard_after_save None i init es z a _ start pre Before Saved) as Guard.
   assert (Step : forall fields, NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
-    exists old fresh, NativeUnrTableBuildBoundary.after_operand_value (actual i) a k J' R c ys x
-      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N) fresh)).
-  { destruct Move as [cell ->]. intros fields Below Obj. exists cl,cell. exact (Next cell c ys x fields Below Obj). }
+    exists old fresh bound env places, NativeUnrTableBuildBoundary.remaining_facts a N bound env places /\
+      NativeUnrTableBuildBoundary.after_operand_value (actual i) a k J' R c ys x
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N) fresh)
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N))
+      (NativeUnrTableBuildBoundary.system_pass (actual i) a ret (Automatic a::K) ((a,old)::N) env places)).
+  { destruct Move as [cell ->]. intros fields Below Obj. exists cl,cell,bound,env,places. split;[exact Remaining|].
+    exact (Next cell c ys x fields Below Obj). }
   destruct (next_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own ret K N size Enter Stay ds limits G B ys x k J' R c pre picks Built Space
     Fits Constant Cache Guard Here Given Step) as [Done|Later];[now left|].
@@ -13647,7 +13741,7 @@ Lemma advance_direct : forall cs i init es z a,
   forall own ret K N size, invocation_before i init es a size ->
   ~ builder_finish i init es z a own ret K N size ->
   direct_step (slot_from (tracked_read i init a (system_refusal i a ret K N)) a)
-    (advanced_direct cs i init es z a) (fun _ => False) (fun _ => advanced_wrap i init es z a) cs i init es z a
+    (advanced_direct cs i init es z a ret K N) (fun _ => False) (fun _ => advanced_wrap i init es z a ret K N) cs i init es z a
     (row_origin i init (List.length es) (fst (fst z)) op (src held mem)) own.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Path own ret K N size Enter Stay.
@@ -13655,11 +13749,11 @@ Proof.
   split;[exact (advance_wrapped_factor i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own ret K N size Enter Stay)|].
   intros sign M n F w poly route amount parts Variables
-    [(prefix & L0 & u & Frame & Moved & _ & cl & _ & Tail)
+    [(prefix & L0 & u & Frame & Moved & _ & cl & _ & bound & env & places & Remaining & Tail)
      (f & w' & s' & t' & k & J' & L & picks & H & c & R & Low & High & Stack & Heap & Move &
       Level & Retain & Rows & pre & Here & Given & start & d & key & ds & limits & G & t &
       Clear & Saved & Cache & Read & Typed & Original & Fits & Constant & Change & Built)].
-  pose proof (operand_after_registration (actual i) a n F L0 M _ Frame Moved Tail) as Next.
+  pose proof (operand_after_registration (actual i) a n F L0 M _ _ Frame Moved Tail) as Next.
   specialize (Next n f w' s' t' k J' L Stack Heap).
   set (reg := NativeKernelLinearVariable.variable_registered
     (NativeUnrTableFreshTerms.constraints_only cs) w sign (Normalize.rfactors w sign parts)).
@@ -13671,9 +13765,13 @@ Proof.
     Clear (Variables start Clear) (Linear.sdivs reg) ltac:(destruct w;reflexivity)) as Before.
   pose proof (guard_after_save None i init es z a _ start pre Before Saved) as Guard.
   assert (Step : forall fields, NativeCxxLogic.below c R -> fetch R (at_cell a) = Some (VObj C_Builder fields) ->
-    exists old fresh, NativeUnrTableBuildBoundary.after_operand_value (actual i) a k J' R c ys x
-      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N) fresh)).
-  { destruct Move as [cell ->]. intros fields Below Obj. exists cl,cell. exact (Next cell c ys x fields Below Obj). }
+    exists old fresh bound env places, NativeUnrTableBuildBoundary.remaining_facts a N bound env places /\
+      NativeUnrTableBuildBoundary.after_operand_value (actual i) a k J' R c ys x
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N) fresh)
+      (NativeUnrTableBuildBoundary.system_exit (actual i) a ret (Automatic a::K) ((a,old)::N))
+      (NativeUnrTableBuildBoundary.system_pass (actual i) a ret (Automatic a::K) ((a,old)::N) env places)).
+  { destruct Move as [cell ->]. intros fields Below Obj. exists cl,cell,bound,env,places. split;[exact Remaining|].
+    exact (Next cell c ys x fields Below Obj). }
   destruct (next_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
     own ret K N size Enter Stay ds limits G U ys x k J' R c pre picks Built Room Fits Constant Cache Guard Here Given Step) as [Done|Later];[now left|].
   right. exists f,w',s',t',k,J',L,picks,H,c,R. do 8 (split;[assumption|]).
@@ -13685,7 +13783,7 @@ Qed.
 
 Definition expression_on_stack i init es z s a who ret J N cs :=
   dispatch_for (slot_from (tracked_read i init a (system_refusal i a ret J N)) a)
-    (advanced_direct cs i init es z a) (fun _ => False) (fun _ => advanced_wrap i init es z a)
+    (advanced_direct cs i init es z a ret J N) (fun _ => False) (fun _ => advanced_wrap i init es z a ret J N)
     (after_literal cs i init es z a /\ literal_caller cs i init es z a /\
     live_literal_with and cs i init es z a who ret J N)
     (fun _ _ _ _ _ _ _ => False) i init es z s a cs.
@@ -13703,7 +13801,7 @@ Lemma dispatch_retained : forall i init es r b site u tau cmd K own h a,
 Proof.
   intros * Ready Ow Fit Earlier Prior End Path Call. intros * Before Stay cs.
   refine (dispatch_to_caller_with (slot_from (tracked_read i init a (system_refusal i a ret J N)) a)
-    (advanced_direct cs i init es z a) (fun _ => False) (fun _ => advanced_wrap i init es z a) i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
+    (advanced_direct cs i init es z a ret J N) (fun _ => False) (fun _ => advanced_wrap i init es z a ret J N) i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
     End Path Call cs (fun held M n k F ty w sign parts =>
       framed_site_for (slot_from (tracked_read i init a (system_refusal i a ret J N)) a)
         cs i init es a n k F ty w sign parts /\

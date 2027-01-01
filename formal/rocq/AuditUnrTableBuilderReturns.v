@@ -263,6 +263,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.empty_reverse_in_run
   NativeUnrTableBuilderReturns.resume_boolean
   NativeUnrTableBuilderReturns.boolean_reverse_in_run
+  NativeUnrTableBuilderReturns.continue_boolean
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
   NativeUnrTableBuilderReturns.table_from_checked_inputs

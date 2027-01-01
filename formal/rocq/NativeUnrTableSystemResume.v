@@ -406,8 +406,10 @@ Qed.
 
 Definition system_refusal i a ret K N F L :=
   exists cl, refusal_after (actual i) a F L ret (Automatic a::K) ((a,cl)::N) (Nat.pred fuel_bound) /\
-    next_operand_after (actual i) a F L
-      (system_exit (actual i) a ret (Automatic a::K) ((a,cl)::N)).
+    exists bound env places, remaining_facts a N bound env places /\
+      next_operand_after (actual i) a F L
+        (system_exit (actual i) a ret (Automatic a::K) ((a,cl)::N))
+        (system_pass (actual i) a ret (Automatic a::K) ((a,cl)::N) env places).
 
 Definition after_constraint_from i init es z a own ret K M St (next : list Certificate.constraint -> Prop) :=
   (exists env p rest cl ds limits G,
@@ -558,7 +560,7 @@ Proof.
         (pre ++ events) pt e suffix picks own out G' cb key w sign t H rho held mem cmd J
         ret (Automatic a::K) ((a,cell)::M) size (Nat.pred fuel_bound) U
         Whole Begin Rem Hit Call Back Cache Valid Key ltac:(rewrite length_app;lia) Prepared Seen
-        (system_refusal i a ret K M) (ex_intro _ cell Keep)) as [Done|(ty & Away & Miss & Progress)].
+        (system_refusal i a ret K M) (ex_intro _ cell (conj (proj1 Keep) (ex_intro _ (List.length rest) (proj2 Keep))))) as [Done|(ty & Away & Miss & Progress)].
       { rewrite End in Done. now left. }
       assert (Basis : initial_links a).
       { exists ((a,cl)::M),ds,limits,G,cs. exact (conj Builder Links). }
@@ -1087,9 +1089,12 @@ Proof.
            Start eq_refl ltac:(unfold a;lia)
            (walks_together _ _ _ Walk _ _ Go) (ex_intro _ post (conj Split Tail)) End Table Path
            (fun F L cl (H : Prop) => H /\ refusal_after (actual i) a F L ret (Automatic a::frames) ((a,cl)::N) (Nat.pred fuel_bound) /\
-             next_operand_after (actual i) a F L
-               (system_exit (actual i) a ret (Automatic a::frames) ((a,cl)::N)))
-           (system_refusal i a ret frames N) (fun _ _ cl _ W => conj (proj1 W) (ex_intro _ cl (proj2 W)))
+             exists env pending, remaining_facts a N (List.length places) env pending /\
+               next_operand_after (actual i) a F L
+                 (system_exit (actual i) a ret (Automatic a::frames) ((a,cl)::N))
+                 (system_pass (actual i) a ret (Automatic a::frames) ((a,cl)::N) env pending))
+           (system_refusal i a ret frames N) (fun _ _ cl _ W =>
+             conj (proj1 W) (ex_intro _ cl (conj (proj1 (proj2 W)) (ex_intro _ (List.length places) (proj2 (proj2 W))))))
            (ex_intro _ (List.length places) NextOperation))
            as [Origin0|[Pending0|Exit]];[right;now left| |left;exact (Resume Exit)].
          assert (Reading : reading_at i init es z a held0 ret frames N (List.length prefix)
