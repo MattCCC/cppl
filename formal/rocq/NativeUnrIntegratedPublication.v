@@ -336,6 +336,17 @@ Definition saved_inputs s args (o : outcome state rv) prior :=
   let sent := match o with Returned _ r => temporaries r | _ => [] end in
   incoming s (sent ++ flat_map temporaries args ++ prior).
 
+(* The caller can lend a versioned location to a checked definition.
+   Record the actual cells before the field rename and after the
+   corresponding write back, including a refused definition. *)
+Definition receiver_input i s p f arg :=
+  symbol i = define_point /\ f <> F_revision /\
+  arguments i = [RLoc (local_place p);local_argument (memory s) p f arg] /\
+  next (store_at i) = next s /\
+  exists ds r, context_given i = enc_context ds r /\
+    fetch (memory s) p = Some (under f (enc_context ds r)) /\
+    assign false (memory s) p (enc_context ds r) = Some (memory (store_at i)).
+
 (* Only the watermark is supplied to the next invocation. The second
    index keeps the values from both sides of each actual call, including
    discarded results, arguments passed by value and shadowed cells. *)
@@ -348,38 +359,54 @@ Inductive previous_calls : list value -> list value -> Prop :=
     NativeUnrTarget.path (integrated prior) s es u ->
     observe_exit (integrated prior) u = Some o -> ends_on o t ->
     let saved := saved_inputs (store_at i) (arguments i) o prior in
+    previous_calls (watermark (next (bring_in t saved)) :: extra) (incoming t saved ++ past)
+| CallsAt prior past i s es u o a p f arg t extra :
+    previous_calls prior past ->
+    start (integrated prior) source_octets (symbol i) s ->
+    observe_arguments (integrated prior) s = Some i ->
+    NativeUnrTarget.path (integrated prior) s es u ->
+    observe_exit (integrated prior) u = Some o -> receiver_input i a p f arg ->
+    let out := resume kernel_beyond (memory a) p f o in
+    ends_on out t ->
+    let saved := saved_inputs a [RLoc p;arg] out prior in
     previous_calls (watermark (next (bring_in t saved)) :: extra) (incoming t saved ++ past).
 
 Local Lemma previous_bound : forall prior past, previous_calls prior past ->
   forall n, values_under n prior -> values_under n past.
 Proof.
-  intros prior past Calls. induction Calls as [prior|prior past i s es u o t extra _ IH Begin Args Run Exit End saved];
-    intros n Bound; [constructor|].
-  pose proof (proj2 (exact_limit _ _) (Forall_inv Bound)) as Le.
-  assert (Time : next (bring_in t saved) <= n) by (destruct (next (bring_in t saved)); exact Le).
-  pose proof (proj2 (proj1 (least_clock t saved n) Time)) as Stock.
-  apply Forall_app. split; [exact Stock|]. apply IH.
-  unfold saved, saved_inputs, incoming, values_under in Stock.
-  repeat apply Forall_app in Stock as [_ Stock]. exact Stock.
+  intros prior past Calls. induction Calls as [prior
+    |prior past i s es u o t extra _ IH Begin Args Run Exit End saved
+    |prior past i s es u o a p f arg t extra _ IH Begin Args Run Exit View out End saved];
+    intros n Bound; [constructor| |].
+  all: pose proof (proj2 (exact_limit _ _) (Forall_inv Bound)) as Le.
+  all: assert (Time : next (bring_in t saved) <= n) by (destruct (next (bring_in t saved)); exact Le).
+  all: pose proof (proj2 (proj1 (least_clock t saved n) Time)) as Stock.
+  all: apply Forall_app; split; [exact Stock|apply IH].
+  all: unfold saved, saved_inputs, incoming, values_under in Stock.
+  all: repeat apply Forall_app in Stock as [_ Stock]; exact Stock.
+Qed.
+
+Local Lemma same_import : forall prior past, previous_calls prior past ->
+  forall a, bring_in a (prior ++ past) = bring_in a prior.
+Proof.
+  intros prior past Calls a.
+  assert (Eq : next (bring_in a (prior ++ past)) = next (bring_in a prior)).
+  { apply Nat.le_antisymm; apply least_clock.
+    - destruct (proj1 (least_clock a prior _) (le_n _)) as [Time Stock].
+      split; [exact Time|]. unfold incoming, values_under in Stock |- *. rewrite app_assoc.
+      apply Forall_app. split; [exact Stock|]. apply (previous_bound _ _ Calls).
+      now apply Forall_app in Stock as [_ Stock].
+    - destruct (proj1 (least_clock a (prior ++ past) _) (le_n _)) as [Time Stock].
+      split; [exact Time|]. unfold incoming, values_under in Stock |- *. rewrite app_assoc in Stock.
+      now apply Forall_app in Stock as [Stock _]. }
+  unfold bring_in in Eq |- *. cbn [next] in Eq. now rewrite Eq.
 Qed.
 
 Local Lemma same_reservation : forall prior past, previous_calls prior past ->
   forall s, reserve (prior ++ past) s = reserve prior s.
 Proof.
   intros prior past Calls [i sigma pi|y]; [destruct i as [|x| |]|]; try reflexivity.
-  set (a := store_before x).
-  assert (Same : bring_in a (prior ++ past) = bring_in a prior).
-  { assert (Eq : next (bring_in a (prior ++ past)) = next (bring_in a prior)).
-    { apply Nat.le_antisymm; apply least_clock.
-      - destruct (proj1 (least_clock a prior _) (le_n _)) as [Time Stock].
-        split; [exact Time|]. unfold incoming, values_under in Stock |- *. rewrite app_assoc.
-        apply Forall_app. split; [exact Stock|]. apply (previous_bound _ _ Calls).
-        now apply Forall_app in Stock as [_ Stock].
-      - destruct (proj1 (least_clock a (prior ++ past) _) (le_n _)) as [Time Stock].
-        split; [exact Time|]. unfold incoming, values_under in Stock |- *. rewrite app_assoc in Stock.
-        now apply Forall_app in Stock as [Stock _]. }
-    unfold bring_in in Eq |- *. cbn [next] in Eq. now rewrite Eq. }
-  cbn [reserve prepare]. unfold imported. unfold a in Same. now rewrite Same.
+  cbn [reserve prepare]. unfold imported. now rewrite (same_import _ _ Calls).
 Qed.
 
 Local Lemma same_trace : forall a b, (forall s, reserve a s = reserve b s) ->

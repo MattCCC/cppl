@@ -13,6 +13,7 @@ From CppL Require NativeUnrIntegratedContinuation NativeUnrClosed.
 From CppL Require NativeUnrIntegratedPublication NativeKernelCallPoints NativeUnrNestedHistory NativeUnrRepeatedPublication.
 From CppL Require NativeUnrIntegratedLimits NativeUnrIntegratedExecution NativeUnrPlatforms NativeUnrBufferEndpoint
   NativeUnrLent NativeUnrCallerHistory NativeKernelTokens NativeCxxTokens NativeUnrRevisionHistory.
+From CppL Require NativeKernelArgumentImage NativeUnrBoundPublication.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -109,6 +110,61 @@ Proof.
   intros prior j sigma Eq O Fit. apply ready_session; [exact O|exact Fit|now rewrite Eq].
 Qed.
 
+Module Pub := NativeUnrIntegratedPublication.
+
+(* The real receiver and the local one reserve the same identities.
+   A field rename has an inverse even inside a versioned element. *)
+Local Lemma receiver_clock : forall i a p f arg,
+  Pub.receiver_input i a p f arg ->
+  forall extra, next (bring_in (store_at i) extra) = next (bring_in a extra).
+Proof.
+  intros i [M n] p f arg (_ & _ & _ & Clock & ds & r & _ & Read & Put) extra.
+  destruct (store_at i) as [N k]. cbn [memory next] in *. subst k.
+  apply Nat.le_antisymm.
+  - exact (renamed_clock extra _ _ n p _ F_definitions Read Put).
+  - assert (Shape : forall x y, under f (enc_context ds r) <> VPair x y) by discriminate.
+    pose proof (written_place _ _ _ _ _ Read Shape Put) as Written.
+    apply (renamed_clock extra _ _ n p _ f Written).
+    rewrite (NativeUnrBoundPublication.overwrite _ _ _ _ _ Read Shape Put).
+    exact (same_write _ _ _ Read).
+Qed.
+
+Definition visible_session prior i a p f arg o t :=
+  let out := resume kernel_beyond (memory a) p f o in
+  let saved := Pub.saved_inputs a [RLoc p;arg] out prior in
+  (forall v, ends_on o v ->
+    next (bring_in v (Pub.saved_inputs (store_at i) (arguments i) o prior)) =
+      next (bring_in t saved)) /\
+  forall past extra, Pub.previous_calls prior past ->
+    Pub.previous_calls (watermark (next (bring_in t saved)) :: extra) (incoming t saved ++ past).
+
+Local Lemma visible : forall prior i a p f arg s es u o t,
+  let H := integrated prior in let out := resume kernel_beyond (memory a) p f o in
+  start H source_octets (symbol i) s -> observe_arguments H s = Some i ->
+  NativeUnrTarget.path H s es u -> observe_exit H u = Some o ->
+  Pub.receiver_input i a p f arg -> ends_on out t ->
+  NativeUnrRevisionHistory.kept_frame a t -> visible_session prior i a p f arg o t.
+Proof.
+  intros prior i a p f arg s es u o t H out Start Args Run Exit View End Frame.
+  split.
+  - intros v Last.
+    pose proof (proj1 (Pub.exit_history prior i s es u o v Start Args Run Exit Last)) as Inner.
+    pose proof (receiver_clock _ _ _ _ _ View) as Clock.
+    destruct View as (_ & _ & Params & _).
+    unfold Pub.saved_inputs. rewrite (Pub.exit_clock _ _ _ Inner), (Pub.exit_clock _ _ _ Frame).
+    rewrite Clock, Params.
+    assert (Passed : flat_map NativeKernelArgumentImage.temporaries
+        [RLoc (local_place p);local_argument (memory a) p f arg] =
+        flat_map NativeKernelArgumentImage.temporaries [RLoc p;arg]) by (destruct arg; reflexivity).
+    rewrite Passed.
+    unfold out, resume, finish_at in End. destruct o; try contradiction Last;
+      cbn [ends_on] in Last; subst v; cbn zeta in End;
+      destruct (expose_field _ _ _ _) as [N|] eqn:Back; try contradiction End;
+      cbn [ends_on] in End; subst t; unfold resume, finish_at; cbn zeta; rewrite Back; reflexivity.
+  - intros past extra Prev.
+    exact (Pub.CallsAt prior past i s es u o a p f arg t extra Prev Start Args Run Exit View End).
+Qed.
+
 Definition whole_place_result prior x g f :=
   exists N, assign false (memory (store_before x)) (reached_by x g) (context_before x) = Some N /\
   forall sigma, exists pi, let H := integrated prior in
@@ -124,6 +180,7 @@ Definition whole_place_result prior x g f :=
       (forall t, ends_on (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t ->
         returned_context t (reached_by x g) /\
         NativeCxxTokens.later (store_before y) t /\
+        visible_session prior (answered i pi) (store_before x) (reached_by x g) f (definition_argument x) o t /\
         NativeUnrIntegratedPublication.after_call (store_before x)
           [RLoc (reached_by x g);definition_argument x]
           (resume kernel_beyond (memory (store_before x)) (reached_by x g) f o) t prior) /\
@@ -147,7 +204,9 @@ Definition whole_place_result prior x g f :=
         exists d token, denoted x d /\
           fetch (memory t) (reached_by x g) =
             Some (under (renewed kernel_beyond f) (enc_context (context_definitions x ++ [d]) (Some token))) /\
-          earlier_than (store_before x) prior token.
+          earlier_than (store_before x) prior token /\
+          forall past, Pub.previous_calls prior past ->
+            earlier_than (store_before x) (prior ++ past) token.
 
 Theorem define_in_cell : forall prior x g f owners,
   lendable x g f -> f <> F_revision ->
@@ -169,7 +228,7 @@ Proof.
   destruct (project_exit prior _ _ (Define (in_cell (caller x pi) g f N)) _ _ _ Begin eq_refl Path Exit)
     as (a & gs & b & S & Read & Run & End).
   destruct (fresh_in_cell prior (caller x pi) g f N a gs b o Hx Put S Read Run End)
-    as [[Well [Same History]] Fresh].
+    as [[Well [Same History]] _].
   set (y := imported (caller x pi) prior).
   pose proof (fun t At => resumed_frame prior (caller x pi) g f N a gs b o t Hx Put S Read Run End At)
     as Frame.
@@ -189,8 +248,14 @@ Proof.
       _ (reached_by x g) f t Begin eq_refl Path Exit (fun _ => eq_refl) At). }
   split.
   { intros t At. split; [exact (Kept _ At)|]. split; [exact (proj1 (Frame t At))|].
-    apply NativeUnrIntegratedPublication.carry_call.
-    { exact (NativeUnrIntegratedPublication.imported_frame (store_before x) prior t (proj1 (Frame t At))). }
+    pose proof (Pub.imported_frame (store_before x) prior t (proj1 (Frame t At))) as Preserved.
+    split.
+    { refine (visible prior (Define (in_cell (caller x pi) g f N)) _ _ _ _ _ _ _ _ _ Begin eq_refl
+        Path Exit _ At Preserved).
+      split; [reflexivity|]. split; [exact Name|]. split; [reflexivity|]. split; [reflexivity|].
+      exists (context_definitions x), (context_revision x).
+      exact (conj eq_refl (conj (proj1 (proj2 Hx)) Put)). }
+    apply Pub.carry_call; [exact Preserved|].
     intros initial Past.
     eapply NativeUnrCallerHistory.DefineAt; [|exact (Call t At)].
     exact (NativeUnrIntegratedPublication.reserve_inputs _ _ prior Past). }
@@ -225,10 +290,12 @@ Proof.
         rewrite (NativeKernelTokens.frame_objects (store_before y) t (proj2 (proj2 Later))).
         apply (NativeKernelCallPoints.aged_later _ (next (store_before x)) _ Age).
         exact (Nat.le_trans _ _ _ (proj1 (includes_tokens (store_before x) prior)) (proj1 (proj2 Later))).
-      * split; [|exact (Fresh _ Ok)].
-        apply NativeUnrIntegratedPublication.following. intro Live.
-        apply (NativeUnrIntegratedPublication.reached_publications _ _ _ Publish).
-        exact (NativeUnrIntegratedPublication.stack_age _ _ Live).
+      * split.
+        { apply Pub.following. intro Live. apply (Pub.reached_publications _ _ _ Publish).
+          exact (Pub.stack_age _ _ Live). }
+        destruct Well as (_ & _ & _ & [(d & token & _ & D & _ & _ & F & Lo)|(e & Bad & _)]); [|discriminate].
+        exists d,token. split; [exact D|]. split; [exact F|]. split; [exact (reserved _ _ _ Lo)|].
+        intros past Prev. apply reserved. rewrite (Pub.same_import _ _ Prev). exact Lo.
 Qed.
 
 Definition gap_place_result prior E low dep s p f ds r arg d :=
@@ -244,6 +311,7 @@ Definition gap_place_result prior E low dep s p f ds r arg d :=
       forall es z o, NativeUnrTarget.path H b es z -> observe_exit H z = Some o ->
         (forall t, ends_on (resume kernel_beyond (memory s) p f o) t ->
           returned_context t p /\ (exists v, ends_on o v /\ next t = next v) /\
+          visible_session prior (answered i pi) s p f arg o t /\
           NativeUnrIntegratedPublication.after_call s [RLoc p;arg]
             (resume kernel_beyond (memory s) p f o) t prior) /\
         gap_exit_at (NativeUnrPlatforms.replying E pi) s p f ds r arg d es o.
@@ -278,11 +346,16 @@ Proof.
   { intros t At. split; [exact (resumed_context prior j _ _ _ _ _ p f t Begin eq_refl Path Exit
         (fun _ => eq_refl) At)|]. split.
     { destruct (resumed_store _ _ _ _ _ At) as (v & h & Last & Clock & _). exists v. now split. }
-    apply NativeUnrIntegratedPublication.carry_call.
+    assert (Frame : NativeUnrRevisionHistory.kept_frame s t).
     { apply (NativeUnrRevisionHistory.passed_frame _ _ arg);
         destruct (resume kernel_beyond (memory s) p f o); try contradiction At;
         cbn [ends_on] in At; subst t;
         first [exact (proj1 Refused)|exact (proj1 (proj2 (proj2 Refused)))]. }
+    split.
+    { refine (visible prior j _ _ _ _ _ _ _ _ _ Begin eq_refl Path Exit _ At Frame).
+      split; [reflexivity|]. split; [exact Name|]. split; [reflexivity|]. split; [reflexivity|].
+      exists ds,r. exact (conj eq_refl (conj F A)). }
+    apply Pub.carry_call; [exact Frame|].
     destruct Hist as (u & Last & Keep).
     assert (u = t) by (destruct (resume kernel_beyond (memory s) p f o); try contradiction;
       exact (eq_trans (eq_sym Last) At)). now subst u. }
