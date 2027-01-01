@@ -156,6 +156,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.subtraction_in_run
   NativeUnrTableBuilderReturns.advance_comparison
   NativeUnrTableBuilderReturns.installed_in_prefix
+  NativeUnrTableBuilderReturns.reverse_opening_rows
   NativeUnrTableBuilderReturns.reverse_opening
   NativeUnrTableBuilderReturns.first_coefficient
   NativeUnrTableBuilderReturns.subscript_written
@@ -180,6 +181,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.pay_wrap
   NativeUnrTableBuilderReturns.comparison_at
   NativeUnrTableBuilderReturns.table_on_checks
+  NativeUnrTableBuilderReturns.slot_read_step
+  NativeUnrTableBuilderReturns.slot_in_order
   NativeUnrTableBuilderReturns.terms_in_order
   NativeUnrTableBuilderReturns.subscript_effect
   NativeUnrTableBuilderReturns.write_coefficient
@@ -237,6 +240,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.literal_on_stack
   NativeUnrTableBuilderReturns.untouched_field
   NativeUnrTableBuilderReturns.literal_guard
+  NativeUnrTableBuilderReturns.returned_boolean_box
+  NativeUnrTableBuilderReturns.boolean_payload
   NativeUnrTableBuilderReturns.boolean_reverse_in_run
   NativeUnrTableBuilderReturns.next_in_run
   NativeUnrTableBuilderReturns.advance_literal
