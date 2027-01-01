@@ -148,4 +148,9 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.copied_from_terms
   NativeUnrTableBuilderReturns.copy_seen_again
   NativeUnrTableBuilderReturns.reverse_passage
-  NativeUnrTableBuilderReturns.comparison_reply.
+  NativeUnrTableBuilderReturns.comparison_reply
+  NativeUnrTableBuilderReturns.subtract_nonempty
+  NativeUnrTableBuilderReturns.empty_subscript
+  NativeUnrTableBuilderReturns.pay_subscript
+  NativeUnrTableBuilderReturns.subtraction_in_run
+  NativeUnrTableBuilderReturns.advance_comparison.
