@@ -46,13 +46,13 @@ Definition add_fact kind env p :=
 Definition visit_facts kind env places :=
   then_ (for_each places (add_fact kind env)) (body kind env goal_block (fun _ => done CNext)).
 
-Lemma fact_addresses : forall E K M n sp before vs after v t (use : list place -> command),
+Lemma fact_locations : forall E K M n sp before vs after v t (use : list place -> command),
   NativeKernelLinearSystemMain.fact_origin M sp v ->
   NativeKernelLinearSystemMain.fact_window True sp v t before vs after ->
   exists places,
     List.length places = List.length vs /\
     (forall i p x, nth_error places i = Some p -> nth_error vs i = Some x ->
-      root p = root sp /\ fetch M p = Some x) /\
+      (exists g j, p = extend g sp (PIdx j)) /\ fetch M p = Some x) /\
     passage E [] (Running (NativeUnrLibrary.span_places sp (List.length before) (List.length vs) use) K (State M n))
       (Running (use places) K (State M n)).
 Proof.
@@ -69,13 +69,32 @@ Proof.
   split.
   - intros i p x N Get. rewrite nth_error_map, nth_error_seq in N.
     destruct (Nat.ltb_spec i (List.length vs));[|discriminate N]. injection N as <-.
-    split;[reflexivity|]. exact (NativeKernelLinearSystemMain.fetch_window _ _ _ _ _ _ _ _ _ _
+    split;[exists (generation c),(List.length before + i);reflexivity|].
+    exact (NativeKernelLinearSystemMain.fetch_window _ _ _ _ _ _ _ _ _ _
       Base Valid Back Get eq_refl).
   - unfold NativeUnrLibrary.span_places.
     destruct (NativeCxxValue.path sp) as [|st tail] eqn:Parts.
     + eapply pass_part;[exact Base|exact Valid|apply resting].
     + destruct st;try (eapply pass_part;[exact Base|exact Valid|apply resting]).
       destruct (contents c); discriminate Back.
+Qed.
+
+Lemma fact_addresses : forall E K M n sp before vs after v t (use : list place -> command),
+  NativeKernelLinearSystemMain.fact_origin M sp v ->
+  NativeKernelLinearSystemMain.fact_window True sp v t before vs after ->
+  exists places,
+    List.length places = List.length vs /\
+    (forall i p x, nth_error places i = Some p -> nth_error vs i = Some x ->
+      root p = root sp /\ fetch M p = Some x) /\
+    passage E [] (Running (NativeUnrLibrary.span_places sp (List.length before) (List.length vs) use) K (State M n))
+      (Running (use places) K (State M n)).
+Proof.
+  intros * Origin Window.
+  destruct (fact_locations E K M n sp before vs after v t use Origin Window)
+    as (places & Len & Access & Steps).
+  exists places. split;[exact Len|]. split;[|exact Steps].
+  intros i p x Nth Row. destruct (Access i p x Nth Row) as [(gen & j & ->) Read].
+  now split.
 Qed.
 
 Lemma enter_facts : forall E pc pl ps goal facts a kind ret K M n sp before vs after v t,

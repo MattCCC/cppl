@@ -43,6 +43,124 @@ Local Abbreviation on_client y p :=
 Local Abbreviation host_walk := (walk Client.point event non_table_step).
 Local Abbreviation entry := NativeUnrBufferReview.entry_number.
 
+From CppL Require NativeUnrCheckLoads NativeUnrTableClientRoute NativeUnrBufferVisible NativeUnrBufferLinks.
+
+Local Abbreviation actual_pi i := (reply_at (actual i)).
+
+Lemma after_client : forall first es mid, host_walk first es mid ->
+  forall rest final, host_walk first (es ++ rest) final -> host_walk mid rest final.
+Proof.
+  intros * Run. induction Run as [p|p e y fs z Step _ IH];intros more last Walk.
+  - exact Walk.
+  - inversion Walk as [|? ev x ? ? Next Tail];subst.
+    rewrite Step in Next. injection Next as <-. exact (IH _ _ Tail).
+Qed.
+
+Lemma prefix_client : forall i start es after final,
+  via i (actual_pi i) start (es ++ after) final ->
+  exists mid, via i (actual_pi i) start es mid /\ via i (actual_pi i) mid after final.
+Proof.
+  intros i start es. revert start. induction es as [|e es IH];intros x post y Run.
+  - exists x. split;[constructor|exact Run].
+  - inversion Run as [|? ev u ? ? Step More];subst.
+    destruct (IH _ _ _ More) as (mid & First & Last). exists mid. split;[|exact Last].
+    econstructor;eassumption.
+Qed.
+
+Lemma helper_load : forall i sigma own h k K M n j args pre e rest rho d result,
+  let c := Invoke j args k in
+  let start := (sigma,Running c K (State M n)) in
+  let here := at_host i sigma own h c K in
+  let terminal := (rho,ends k K (State M d) result) in
+  owed i -> fit (environment i) -> Client.client_at i here start ->
+  D.away_in true false false j -> Forall (D.local_rv i) args ->
+  next (store_at i) <= n -> D.local_heap i M ->
+  NativeUnrTableClientRoute.before_return i start (List.length (pre ++ e :: rest)) ->
+  via i (actual_pi i) start (pre ++ e :: rest) terminal ->
+  forall body, pre ++ e :: rest = Action Control :: body ->
+  via i (actual_pi i) (sigma,Running (NativeUnrRun.kernel_enter j args) [] (State M n))
+    body (rho,Stopped (NativeUnrTableStack.returned (State M d) result)) ->
+  forall tau own' h' q f J value l term,
+  host_walk here pre (at_host i tau own' h' (Load q f) J) ->
+  fetch (memory (src own' h')) q = Some value ->
+  Route.expression_load q value = Some (l,term) -> False.
+Proof.
+  intros * Ow Fit At Allowed Values Bound Heap Local Run body Cut Body * Walk Read Hit.
+  destruct (prefix_client _ _ _ _ _ Run) as (mid & Head & Tail).
+  assert (Safe : NativeUnrTableClientRoute.before_return i start (List.length pre)).
+  { intros fs u Steps Short. refine (Local _ _ Steps _). rewrite length_app. lia. }
+  destruct (NativeUnrTableClientRoute.client_route i start pre mid Head Ow Fit Safe
+    (NativeUnrTableClientRoute.still_running _ _ _ _ Tail ltac:(destruct result;exact I)) own h At)
+    as (out & Moved & _ & Image).
+  pose proof (after_client _ _ _ Walk [] (actual i,(fst mid,replay own out (snd mid)))
+    ltac:(rewrite app_nil_r;exact Moved)) as End.
+  assert (Same : mid = (tau,Running (Load q f) J (src own' h'))).
+  { assert (Eq : (actual i,(fst mid,replay own out (snd mid))) = at_host i tau own' h' (Load q f) J)
+      by (inversion End;reflexivity).
+    rewrite Eq in Image. destruct mid as [pi x]. destruct Image as ([Time Base] & _).
+    cbn [snd fst] in Time,Base. inversion Base. subst. reflexivity. }
+  subst mid. destruct pre as [|ev pre];[inversion Head|].
+  injection Cut as Event Eq. subst ev body.
+  inversion Head as [|? ? u ? ? One Rest];subst.
+  unfold stepping in One. rewrite pace_on in One. cbn [fst snd] in One.
+  rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened in One. injection One as <-.
+  refine (NativeUnrCheckLoads.coefficient_prefix i (actual_pi i) k K pre _ (e::rest) _ Body
+    ltac:(destruct result;intros [Bad|Bad];discriminate) ltac:(discriminate)
+    _ _ _ _ _ _ Rest _ _ _ Read Hit).
+  rewrite <- NativeUnrCalls.same_entered.
+  refine (conj (NativeUnrCheckLoads.coefficient_entry i j args Allowed Values)
+    (conj Bound (conj Heap _))). constructor.
+Qed.
+
+Lemma admission_load : forall i owner k K M n sigma h pc pl goal sp off len q f count,
+  let rows := VSpan sp off len in
+  let locals := VSpan q f count in
+  let first := at_host i sigma owner h (system_call pc rows goal pl locals k) K in
+  let N := system_cells M n rows locals in
+  owed i -> fit (environment i) ->
+  check_kept i (Running (system_call pc rows goal pl locals k) K (State M n)) ->
+  forall prefix d ds,
+  test_charge_at (trial_for pc pl locals goal sp) i N first (prefix ++ [Action Access]) d ds ->
+  forall tau own' h' place read J value l term,
+  host_walk first prefix (at_host i tau own' h' (Load place read) J) ->
+  fetch (memory (src own' h')) place = Some value ->
+  Route.expression_load place value = Some (l,term) -> False.
+Proof.
+  intros * Ow Fit [[Inputs _] [Clock [Heap _]]] pre d ds
+    (before & inside & after & picks & held & saved & ret & F & m & ctx & span & p & lim &
+      rho & out & z & result & Parts & Begin & At & Walk & [Run _] & Last &
+      (-> & -> & -> & Which) & Local & body & Cut & Body) * Reach Read Hit.
+  destruct inside as [|ev fs] using rev_ind;[discriminate Cut|].
+  rewrite app_assoc in Parts. apply app_inj_tail in Parts as [-> <-].
+  apply (after_client _ _ _ Begin) in Reach.
+  rewrite <- app_assoc in Run,Cut,Local. cbn [app] in Run,Cut,Local.
+  assert (Low : next (store_at i) <= m).
+  { pose proof (running_below _ _ _ _ _ _ _ _ At) as Below.
+    specialize (Below (S n) (Cell 0 locals) ltac:(unfold N,system_cells;cbn [lookup];now rewrite Nat.eqb_refl)). change (S n < m) in Below.
+    change (next (store_at i) <= n) in Clock. lia. }
+  assert (Ps : D.local_rv i (RLoc pc) /\ D.local_value i rows /\ D.local_rv i (RLoc goal) /\
+             D.local_rv i (RLoc pl) /\ D.local_value i locals).
+  { inversion Inputs as [|? ? Ctx H1];subst. inversion H1 as [|? ? Rows H2];subst.
+    inversion H2 as [|? ? Goal H3];subst. inversion H3 as [|? ? Limit H4];subst.
+    inversion H4 as [|? ? Locals _];subst.
+    exact (conj Ctx (conj Rows (conj Goal (conj Limit Locals)))). }
+  destruct Ps as (Ctx & Rows & Goal & Limit & Locals).
+  assert (Visible : D.local_rv i (RLoc p)).
+  { destruct Which as [->|(gen & j & ->)];[exact Goal|].
+    refine (NativeUnrBufferLinks.visible_part i sp _ _ _).
+    - split;[reflexivity|]. exists [PIdx j]. reflexivity.
+    - exact (Rows rows (or_introl eq_refl)). }
+  assert (Fresh : D.local_heap i N).
+  { exact (D.begin_local i (born rows (State M n)) locals
+      (D.begin_local i (State M n) rows Heap Rows) Locals). }
+  refine (helper_load i picks held saved ret F N m 464
+    [RLoc pc;RVal locals;RLoc p;RLoc pl] fs (Action Access) (RequestAt d 0 ds :: after)
+    rho z result Ow Fit At _ _ Low Fresh Local Run body Cut Body _ _ _ _ _ _ _ _ _ Reach Read Hit).
+  - intros _ _ _. vm_compute. reflexivity.
+  - constructor;[exact Ctx|]. constructor;[exact Locals|]. constructor;[exact Visible|].
+    constructor;[exact Limit|constructor].
+Qed.
+
 Lemma system_entry : forall i args, Forall (D.local_rv i) args ->
   D.scoped_in true true false false i (closure i) (entered captured system_variant args).
 Proof.
@@ -333,11 +451,8 @@ Definition guard_copy i first start k K n es (z : Route.point) :=
 
 (* When the actual read precedes the declaration or the diagnostic
    return, retain the exact remaining client interval to that point. *)
-Definition guard_charge i owner k K M n j args N p after :=
-  forall d ds rest, after = Action Access :: RequestAt d 0 ds :: rest ->
-    exists prefix sigma h, let start := at_host i sigma owner h (Invoke j args k) K in
-      src owner h = State M n /\ host_walk start prefix p /\
-      test_charge_at i N start (prefix ++ [Action Access]) d ds.
+Definition guard_charge (after : list event) :=
+  forall d ds rest, after <> Action Access :: RequestAt d 0 ds :: rest.
 
 Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner k K M n j args :=
   exists p after rho out handler ret rows locals d,
@@ -352,7 +467,7 @@ Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner 
      (exists pc pl ps goal facts, let cmd := launch_builder pc pl ps goal facts ret in
       let last := at_host i rho owner out cmd F in
       host_walk p after last /\ Client.client_at i last (rho,Running cmd F (State N d)) /\
-      guard_charge i owner k K M n j args N p after)).
+      guard_charge after)).
 
 Definition guard_tail := guard_tail_with (fun after => after <> []).
 Definition declared_at i first x es z owner k K M n j args :=
@@ -679,13 +794,14 @@ Proof.
          refine (conj End (conj More (conj ReturnTo (conj Since _)))).
          split;[exists pc,goal,pl;now split|]. right. exists pc0,pl0,ps,goal0,facts. subst F.
          split;[exact Right|]. split;[exact At0|].
-         intros d0 needs rest' Eq. exists es,sigma,mem. split;[reflexivity|].
-         split.
-         - destruct Guard as (tau0 & own0 & h0 & q0 & f0 & J0 & pi0 & evs & [site0 Point0] & Before & _).
-           destruct End as [site Point]. rewrite Point in Point0.
-           assert (Same : p = at_host i tau0 own0 h0 (Load q0 f0) J0) by congruence.
-           rewrite Same. exact Before.
-         - apply (Costs (es ++ [Action Access]) d0 needs rest'). rewrite Cut,Eq,<- app_assoc. reflexivity. }
+         intros d0 needs rest' Eq.
+         destruct Guard as (tau0 & own0 & h0 & q0 & f0 & J0 & pi0 & evs & [site0 Point0] & Before & _).
+         destruct End as [site Point]. rewrite Point in Point0.
+         assert (Same : p = at_host i tau0 own0 h0 (Load q0 f0) J0) by congruence.
+         rewrite <- Same in Before.
+         refine (admission_load i held k K M n sigma mem pc pl goal sp (List.length before) (List.length Fs)
+           q f (List.length G) Ow Fit Safe es d0 needs _ tau own h place g J value l term Before Read Hit).
+         apply (Costs (es ++ [Action Access]) d0 needs rest'). rewrite Cut,Eq,<- app_assoc. reflexivity. }
     left. right. exists pc,rows,goal,pl,locals. split;[reflexivity|]. split;[reflexivity|].
     exists route,mid,tail,rho0,out0,F,pc0,pl0,ps,goal0,facts,ret0,addr,offset,count,fc,fl,clock,handler0.
     exact (conj Split (conj Before (conj After (conj AtEntry (conj Walk (conj At0 (conj ReadC (conj ReadS

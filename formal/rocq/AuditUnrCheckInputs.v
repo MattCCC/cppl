@@ -36,6 +36,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.translated_cut
   NativeUnrDefinitionLoads.at_builder_cut
   NativeUnrDefinitionLoads.stops_at_builder
+  NativeUnrCheckSystem.after_client
+  NativeUnrCheckSystem.prefix_client
+  NativeUnrCheckSystem.helper_load
+  NativeUnrCheckSystem.admission_load
   NativeUnrCheckSystem.system_entry
   NativeUnrCheckSystem.guard_entry
   NativeUnrCheckSystem.guard_move
