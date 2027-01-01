@@ -225,5 +225,6 @@ Proof.
     split; [exact Pub|]. split; [exact (NativeUnrPublicationReturn.return_then_recover _ _ _ _ Ret)|].
     intros token w Rev ->. exists c, trace, (State (memory (before c)) (next inner)).
     split; [now left|]. split; [reflexivity|]. split; [exact Rev|].
-    exact (conj Pub (conj (NativeUnrOwnedPublication.publication_owned _ _ _ Pub _) Ret)).
+    split; [exact Pub|]. split; [exact (NativeUnrOwnedPublication.publication_owned _ _ _ Pub _)|].
+    split; [exact Ret|]. left. exists p,f,kernel_beyond. now split.
 Qed.

@@ -119,7 +119,8 @@ Definition return_at_exit prior i b es o t w :=
     (exists ds rev, w = enc_context ds rev /\ P.context_operations (fst loc) d (snd loc) ds rev) /\
     let q := NativeUnrTableLibrary.spot_place (NativeUnrDefinitionParameter.local_view (snd loc)) in
     NativeUnrReturnCopies.physical_copy d q (RClass C_Context) w w []
-      (fun _ u cells => u = w /\ cells = []) (NativeUnrReturnCopies.recorded (NativeUnrBufferMachine.client d) w).
+      (fun _ u cells => u = w /\ cells = []) (NativeUnrReturnCopies.recorded (NativeUnrBufferMachine.client d) w) /\
+    NativeUnrReturnCopies.const_return d q (RClass C_Context) w w [] (fun _ u cells => u = w /\ cells = []).
 
 Definition covers prior f E s r args v :=
   exists i, arguments i = r :: args /\ store_at i = s /\ environment i = E /\ context_given i = v /\
@@ -182,7 +183,10 @@ Proof.
   { eapply resume_program; [exact Ok|destruct result; reflexivity]. }
   split.
   - exists ds,rev. now split.
-  - apply NativeUnrReturnCopies.copy_context; [exact Names|exact (proj1 (proj1 (proj2 Ops)))].
+  - pose proof (proj1 (proj2 Ops)) as Here.
+    destruct (NativeUnrReturnCopies.copy_context
+      (NativeUnrTableLogic.with_client _ h) _ ds rev Names (proj1 Here)) as [Copy Local].
+    exact (conj Copy (Local Here)).
 Qed.
 
 (* No image, logical context, gap classification or answer label is

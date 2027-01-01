@@ -70,6 +70,13 @@ Inductive checked_since (s : state) : list (call * list event * outcome state rv
 | Forward seen t a g x keep :
     checked_since s seen t -> lookup a (memory t) = Some (Cell g x) ->
     checked_since s seen (after_return t a g x keep)
+| CopyLocal seen t a g x M E n failure keep :
+    checked_since s seen t -> lookup a (memory t) = Some (Cell g x) ->
+    NativeUnrCapabilityMove.moved_at t (at_cell a) x M ->
+    let d := State M (next t) in
+    (forall depth, NativeCxxMachine.copy E x depth d = Some (copied_to d x n failure)) ->
+    next t <= n -> (keep = true -> failure = None) ->
+    checked_since s seen (after_copy d x n keep)
 | Logged seen c es o t u :
     checked_since s seen (before c) -> ran_check c es o -> ends_on o t ->
     (u = t \/ exists w p h, o = Returned t (accepted_result w) /\ u = born w t /\
@@ -118,7 +125,8 @@ Qed.
 Definition published ds token seen w v :=
   exists c (es : list event) t, let r := accepted_result w in
     In (c,es,Returned t r) seen /\ definitions c = ds /\ revision c = Some token /\
-    publication c r v /\ owned c r v t /\ NativeUnrReturnMoves.publication_returns c r v.
+    publication c r v /\ owned c r v t /\ NativeUnrReturnMoves.publication_returns c r v /\
+    ran_check c es (Returned t r).
 
 Definition identifies ds token w :=
   forall q h ds', path_get q w = Some (under h (enc_context ds' (Some token))) -> ds' = ds.
@@ -202,26 +210,36 @@ Proof.
     cbn [acceptance_object carries]. rewrite Nat.eqb_refl, Bool.orb_true_r. reflexivity.
 Qed.
 
-Lemma linked_return : forall ds token seen t a g x keep,
+Lemma linked_transfer : forall ds token seen t a g x keep n M,
   reached t -> linked ds token seen (memory t) -> lookup a (memory t) = Some (Cell g x) ->
-  let u := after_return t a g x keep in reached u /\ linked ds token seen (memory u).
+  assign false (memory t) (at_cell a) (moved_from x) = Some M -> next t <= n ->
+  let u := after_copy (State M (next t)) x n keep in reached u /\ linked ds token seen (memory u).
 Proof.
-  intros ds token seen t a g x keep R Link L. unfold after_return.
-  set (M := update a (Cell g (moved_from x)) (memory t)).
-  assert (W : assign false (memory t) (at_cell a) (moved_from x) = Some M).
-  { unfold assign. cbn [at_cell root]. now rewrite L. }
-  assert (Rt : reached (State M (S (next t)))).
-  { apply (NativeKernelCallPoints.reached_later_counter (State M (next t))); [|apply Nat.le_succ_diag_r].
+  intros ds token seen t a g x keep n M R Link L W Later.
+  assert (Rt : reached (State M n)).
+  { apply (NativeKernelCallPoints.reached_later_counter (State M (next t))); [|exact Later].
     refine (reached_assign _ _ _ _ _ R _ W).
     intros k. rewrite NativeKernelTokens.carries_same. exact (under_zero _ _ (moved_free x) k). }
+  unfold assign in W. cbn [at_cell root] in W. rewrite L in W. injection W as <-.
+  set (M := update a (Cell g (moved_from x)) (memory t)) in *.
   assert (New : linked ds token seen M).
   { intros b obj F. destruct (lookup_update_cases _ _ _ _ _ F) as [[_ ->]|Old].
     - apply linked_free, moved_free.
     - exact (Link _ _ Old). }
   destruct keep; [|exact (conj Rt New)]. split.
-  - apply reached_keep; [exact Rt|]. intros k C. exact (Nat.lt_lt_succ_r _ _ (reached_below _ R _ _ L k C)).
-  - intros b obj F. cbn [born memory lookup next] in F.
-    destruct (Nat.eqb b (S (next t))); [injection F as <-; exact (Link _ _ L)|exact (New _ _ F)].
+  - apply reached_keep; [exact Rt|]. intros k C. exact (Nat.lt_le_trans _ _ _ (reached_below _ R _ _ L k C) Later).
+  - intros b obj F. cbn [after_copy born memory lookup next] in F.
+    destruct (Nat.eqb b n); [injection F as <-; exact (Link _ _ L)|exact (New _ _ F)].
+Qed.
+
+Lemma linked_return : forall ds token seen t a g x keep,
+  reached t -> linked ds token seen (memory t) -> lookup a (memory t) = Some (Cell g x) ->
+  let u := after_return t a g x keep in reached u /\ linked ds token seen (memory u).
+Proof.
+  intros ds token seen t a g x keep R Link L.
+  refine (linked_transfer ds token seen t a g x keep (S (next t))
+    (update a (Cell g (moved_from x)) (memory t)) R Link L _ (Nat.le_succ_diag_r _)).
+  unfold assign. cbn [at_cell root]. now rewrite L.
 Qed.
 
 Lemma linked_members : forall ds token seen s t,
@@ -266,10 +284,12 @@ Lemma subsequent_checks : forall s ds token,
 Proof.
   intros s ds token Rows R Link seen u History.
   induction History as [|seen t u _ [Rt Old] MembersRun|
-    seen t a g x keep _ [Rt Old] L|seen c es o t u _ [Rc Old] Run End Kept].
+    seen t a g x keep _ [Rt Old] L|seen t a g x M E n failure keep _ [Rt Old] L Move d Run Later Save|
+    seen c es o t u _ [Rc Old] Run End Kept].
   - exact (conj R Link).
   - exact (linked_members _ _ _ _ _ Rt Old MembersRun).
   - exact (linked_return _ _ _ _ _ _ _ keep Rt Old L).
+  - exact (linked_transfer _ _ _ _ _ _ _ keep n M Rt Old L (proj1 Move) Later).
   - destruct (checked_result _ _ _ _ Run End) as [[Mem Le] Accept].
     pose proof (proj1 (resume_unchanged _ _ Rc Mem Le)) as Rt.
     destruct Kept as [->|(w & p & h & Eq & -> & F)].
@@ -295,7 +315,8 @@ Proof.
         assert (A : admitted (rows_of (definitions c))) by now rewrite Same.
         specialize (Pub A).
         exists c, es, t. split; [now left|]. split; [exact Same|]. split; [exact Rev|].
-        exact (conj Pub (conj (publication_owned _ _ _ Pub t) (NativeUnrReturnMoves.publication_return _ _ _ Pub))).
+        exact (conj Pub (conj (publication_owned _ _ _ Pub t)
+          (conj (NativeUnrReturnMoves.publication_return _ _ _ Pub) Run))).
 Qed.
 
 Definition publication_history x g t :=

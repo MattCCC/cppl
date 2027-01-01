@@ -131,7 +131,8 @@ Definition later_reads c :=
           (member_start u (NativeKernelCapabilityMembers.acceptance_member "Acceptance::matches_context" 0)
             [RLoc (at_cell a); RLoc (at_cell b)]) (Stopped (Returned z (RVal (VBool ok)))) /\
           memory z = memory u /\ next u <= next z /\ (ok = true ->
-            published (definitions c) token seen (acceptance_object p r valid) p /\ reads_publication E z a p).
+            NativeUnrPublicationReturn.traced (definitions c) token seen (acceptance_object p r valid) p /\
+            reads_publication E z a p).
 
 (* At a successful in-place commit the receipt is at the original
    place and generation under its renewed field name. The next check
@@ -173,7 +174,12 @@ Proof.
     destruct (All _ _ Hs) as [Ru Link].
     change (linked (context_definitions x ++ [d]) token seen (memory z)) in Link.
     rewrite <- Defs in Link.
-    intros. eapply matching_history_reads; eassumption. }
+    intros E a0 g0 p r valid b0 j other Accept Context.
+    destruct (matching_history_reads _ _ _ _ E _ _ _ _ _ _ _ _ Ru Link Accept Context)
+      as (Eq & z0 & ok & Run & M & Le & Result).
+    split; [exact Eq|]. exists z0,ok. split; [exact Run|]. split; [exact M|]. split; [exact Le|].
+    intro Yes. destruct (Result Yes) as [Pub ReadBack].
+    exact (conj (NativeUnrPublicationReturn.history_return _ _ _ _ _ Pub) ReadBack). }
   split.
   { intros t w End.
     destruct (record later (Check c im) _ CheckStart A c im eq_refl _ _ _ CheckPath End) as (u & Eq & Log).

@@ -6,6 +6,7 @@ Print Assumptions NativeUnrRepeatedPublication.record_return
   NativeUnrRepeatedPublication.linked_read
   NativeUnrRepeatedPublication.moved_free
   NativeUnrRepeatedPublication.linked_free
+  NativeUnrRepeatedPublication.linked_transfer
   NativeUnrRepeatedPublication.linked_return
   NativeUnrRepeatedPublication.linked_members
   NativeUnrRepeatedPublication.payload_context

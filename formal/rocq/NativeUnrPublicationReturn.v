@@ -92,6 +92,7 @@ Definition forwarded E h n P p r u :=
   NativeUnrReturnCopies.physical_copy b q (result_type true) x w cells
     (NativeUnrReturnCopies.copied_claim P r)
     (NativeUnrReturnCopies.recorded (A.born (payload P r true) (client u)) (payload P r true)) /\
+  NativeUnrReturnCopies.const_return b q (result_type true) x w cells (NativeUnrReturnCopies.copied_claim P r) /\
   returned_by_name s q x b (Raw q) w (wrapped true C.emptied) eq cells (result_type true) /\
   forall t, received x b (Raw q) w (wrapped true C.emptied) eq cells t ->
     resumed E h n P p r t.
@@ -121,13 +122,18 @@ Proof.
   intros ns y (-> & u & -> & Age & N & Heap & _).
   split; [reflexivity|]. exists u. split; [reflexivity|]. split; [exact Age|]. split; [exact N|].
   destruct Age as (Cl & Bl & _).
-  unfold forwarded. split.
-  { apply NativeUnrReturnCopies.copy_published; [exact N| |exact Heap|reflexivity].
-    eapply fetch_cell. apply lookup_cons_eq. }
+  unfold forwarded.
+  assert (Here : settled_at (at_source u u (wrapped true w))
+      (Raw (at_cell (next (client u)))) (wrapped true w)).
+  { eapply raw_cell. apply lookup_cons_eq. }
+  destruct (NativeUnrReturnCopies.copy_published P (revision c) p (at_source u u (wrapped true w))
+    (at_cell (next (client u))) _ (client u) N (proj1 Here) Heap eq_refl)
+    as [Copy Local].
+  split; [exact Copy|]. split; [exact (Local Here (seq_NoDup _ _))|].
   split.
   - apply Return.
     + eapply fetch_cell. apply lookup_cons_eq.
-    + eapply raw_cell. apply lookup_cons_eq.
+    + exact Here.
     + intros i _. cbn [at_source blocks]. now rewrite Bl.
   - intros d Received. eapply resume_after; [exact Nu|exact Cl| |exact Received].
     unfold enlarged. rewrite Bl. exact G.
@@ -145,12 +151,21 @@ Proof.
     (proj2 (proj2 (source_returns _ _ _ _ _ _ _ _ Start Args Path Exit Verdict)))).
 Qed.
 
-Corollary history_return : forall ds token seen w v,
-  NativeUnrRepeatedPublication.published ds token seen w v ->
+(* The later match identifies one call, down to its outcome and
+   trace, including the storage and cleanup of its returned object. *)
+Definition traced ds token seen w v :=
   exists c es t, let r := NativeUnrRepeatedPublication.accepted_result w in
     In (c,es,Returned t r) seen /\ definitions c = ds /\ revision c = Some token /\
+    NativeUnrRepeatedPublication.ran_check c es (Returned t r) /\
+    publication c r v /\ NativeUnrOwnedPublication.owned c r v t /\ publication_returns c r v /\
     returned_publication c r v t.
+
+Corollary history_return : forall ds token seen w v,
+  NativeUnrRepeatedPublication.published ds token seen w v ->
+  traced ds token seen w v.
 Proof.
-  intros ds token seen w v (c & es & t & Observed & Ds & Rev & _ & _ & Returns).
-  exists c, es, t. exact (conj Observed (conj Ds (conj Rev (return_then_recover _ _ _ _ Returns)))).
+  intros ds token seen w v (c & es & t & Observed & Ds & Rev & Pub & Own & Returns & Run).
+  exists c, es, t. split; [exact Observed|]. split; [exact Ds|]. split; [exact Rev|].
+  split; [exact Run|]. split; [exact Pub|]. split; [exact Own|].
+  exact (conj Returns (return_then_recover _ _ _ _ Returns)).
 Qed.
