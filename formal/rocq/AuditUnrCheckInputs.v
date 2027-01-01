@@ -127,6 +127,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.begin_retained
   NativeUnrCheckSlots.release_step
   NativeUnrCheckSlots.prior_release
+  NativeUnrCheckSlots.last_in_run
+  NativeUnrCheckSlots.release_charge
+  NativeUnrCheckSlots.actual_release
   NativeUnrCheckSlots.payload_projection
   NativeUnrCheckSlots.nested_owner
   NativeUnrCheckSlots.direct_owner

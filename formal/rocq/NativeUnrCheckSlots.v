@@ -532,18 +532,22 @@ Proof.
     + destruct rows;exact After.
 Qed.
 
+Definition released_local (r : NativeUnrTableRouting.store) (v : P.point) e
+    (t : NativeUnrTableRouting.store) tree :=
+  exists l, released (fst r) l tree /\
+    ((exists site back, snd (snd r) = Some l /\ snd (A.active (fst v)) = AtClient site back /\
+       e = EndCell (root l) /\ fst t = end_cell (moved (fst r) l VMoved) (root l)) \/
+     (exists b site back p val, A.active (fst v) = (b,AtClient site back) /\
+       e = ChangeCell false p val /\ fst t = moved (fst r) p val /\
+       forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms))).
+
 Definition released_by (r : NativeUnrTableRouting.store) (v : P.point) e
     (t : NativeUnrTableRouting.store) tree :=
   (exists E src p x ds h l old rs z, copying r v = Some (E,src,p,x,ds) /\
     source_spot (fst r) src p x = Some (h,l) /\ spot_fetch h l = Some (expression_at old z) /\
     holds_terms (memory (space (fst r))) old rs /\
     NativeKernelOrderedTableCopy.copy_of old tree /\ received_terms (fst t) tree rs) \/
-  (exists l, released (fst r) l tree /\
-    ((exists site back, snd (snd r) = Some l /\ snd (A.active (fst v)) = AtClient site back /\
-       e = EndCell (root l) /\ fst t = end_cell (moved (fst r) l VMoved) (root l)) \/
-     (exists b site back p val, A.active (fst v) = (b,AtClient site back) /\
-       e = ChangeCell false p val /\ fst t = moved (fst r) p val /\
-       forall D, moved D p val = vacate D (NativeCxxValue.member l F_terms)))).
+  released_local r v e t tree.
 
 Lemma release_step : forall r v e t w tree, owned_heap (fst r) ->
   stepP (r,v) = Some (e,(t,w)) -> outgoing (fst t) = Some tree ->
@@ -613,6 +617,88 @@ Proof.
           (conj One (conj Rest (conj Source Hold))))). }
   destruct (Go _ _ _ Run [] (Stay _ _ _ _) Len Out) as [Bad|Done];[|exact Done].
   specialize (Bad [] (initial i init) es eq_refl (Stay _ _ _ _)). discriminate.
+Qed.
+
+From CppL Require NativeUnrTableCopiedRows.
+
+Lemma last_in_run : forall x es z, runs x es z ->
+  (x = z /\ es = []) \/ exists fs y e, es = fs ++ [e] /\ runs x fs y /\ stepP y = Some (e,z).
+Proof.
+  intros * Run. induction Run as [x|x e y es z Step Run IH];[now left|right].
+  destruct IH as [[-> ->]|(fs & prior & a & -> & Prefix & Move)].
+  - exists [],x,e. split;[reflexivity|]. split;[constructor|exact Step].
+  - exists (e :: fs),prior,a. split;[reflexivity|]. split;[econstructor;eassumption|exact Move].
+Qed.
+
+Definition charged_release i init es (u : NativeUnrTableRouting.store) v ev
+    (t : NativeUnrTableRouting.store) tree E mem l x ds :=
+  exists front r w e rs h p old,
+    es = front ++ [e] /\ runs (initial i init) front (r,w) /\
+    stepP (r,w) = Some (e,(u,v)) /\ copying u v = Some (E,mem,l,x,ds) /\
+    fetch (memory mem) l = Some (enc_expression rs x) /\
+    NativeUnrTableDonors.owner (fst u) mem l rs /\ rs <> [] /\
+    ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rs) /\
+    ev = RequestAt (next mem) 0 ds /\ serve E (next mem) 0 ds = None /\
+    source_spot (fst u) mem l x = Some (h,p) /\ spot_fetch h p = Some (expression_at old x) /\
+    holds_terms (memory (space (fst u))) old rs /\ NativeKernelOrderedTableCopy.copy_of old tree /\
+    received_terms (fst t) tree rs /\ rows tree = enc_terms rs /\ tree <> Leaf.
+
+Lemma release_charge : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall es u v ev t y tree E mem l x ds,
+  List.length es <= n -> runs (initial i init) es (u,v) ->
+  copying u v = Some (E,mem,l,x,ds) -> stepP (u,v) = Some (ev,(t,y)) -> outgoing (fst t) = Some tree ->
+  charged_release i init es u v ev t tree E mem l x ds.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Run Copy Step Out.
+  destruct (last_in_run _ _ _ Run) as [[Start _]|(front & [r w] & e & Cut & Prefix & Move)].
+  { injection Start as <- <-. discriminate. }
+  destruct (NativeUnrTableCopiedRows.before_copy launched_cache _ _ _ Ready Ow Fit Earlier Prior front r w e u v E mem l x ds
+    ltac:(rewrite Cut,length_app in Len;cbn [List.length] in Len;lia) Prefix Move Copy)
+    as (rs & Read & Owner & Many & Bill).
+  destruct (NativeUnrTableDonors.located_rows _ _ _ _ _ _
+    (NativeUnrTableDonors.run_shape _ _ _ _ _ Run) (proj2 (numbered_run _ _ _ _ _ Run))
+    Read Owner Many Bill) as (h & p & old & Spot & Blocks & Clock & At & Held & Low & Own & Need).
+  destruct (acquire_prepared _ _ _ _ _ _ _ _ _ _ Copy Step) as [Request [Prepared _]].
+  unfold prepare in Prepared. rewrite Copy,Spot in Prepared.
+  pose proof Held as Kept. rewrite <- Blocks in Held,Low.
+  pose proof (placed_copy _ _ _ _ _ _ _ _ At Held Low Prepared) as Built.
+  unfold NativeUnrTableSubtractText.copy_refusal in Built. rewrite Own,Clock,<- Need in Built.
+  destruct (serve E (next mem) 0 ds) as [err|] eqn:Accept.
+  { rewrite (proj2 Built) in Out. discriminate. }
+  destruct Built as (fresh & Copied & Installed). rewrite (proj1 Installed) in Out. injection Out as <-.
+  assert (Rows : rows fresh = enc_terms rs).
+  { rewrite (proj1 (NativeKernelOrderedTableCopy.copy_rows _ _ Copied)).
+    exact (proj1 (proj2 (proj2 (proj2 Kept)))). }
+  assert (Nonempty : fresh <> Leaf).
+  { intros ->. destruct rs;[contradiction|discriminate Rows]. }
+  exists front,r,w,e,rs,h,p,old.
+  exact (conj Cut (conj Prefix (conj Move (conj Copy (conj Read (conj Owner (conj Many (conj Bill
+    (conj Request (conj Accept (conj Spot (conj At (conj Kept (conj Copied
+    (conj Installed (conj Rows Nonempty)))))))))))))))).
+Qed.
+
+Definition physical_release i init es z tree :=
+  exists pre r v e t w post, es = pre ++ e :: post /\
+    runs (initial i init) pre (r,v) /\ stepP (r,v) = Some (e,(t,w)) /\
+    runs (t,w) post z /\ retained_until tree (t,w) post /\
+    ((exists E mem l x ds, charged_release i init pre r v e t tree E mem l x ds) \/
+      released_local r v e t tree).
+
+Lemma actual_release : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall es z tree, List.length es <= n -> release_history i init es z tree ->
+  physical_release i init es z tree.
+Proof.
+  intros * Ready Ow Fit Earlier Prior es z tree Len
+    (pre & r & v & e & t & w & post & Cut & Prefix & Step & End & Source & Held).
+  exists pre,r,v,e,t,w,post.
+  refine (conj Cut (conj Prefix (conj Step (conj End (conj Held _))))).
+  destruct Source as [(E & mem & l & x & ds & h & p & old & rs & c & Copy & _)|Local];[left|now right].
+  exists E,mem,l,x,ds. refine (release_charge _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _
+    _ Prefix Copy Step _).
+  - rewrite Cut,length_app in Len. lia.
+  - exact (Held [] (t,w) post eq_refl (Stay _ _ _ _)).
 Qed.
 
 From CppL Require NativeUnrTableRowAccess.
@@ -978,7 +1064,7 @@ Definition routed_headers i init es (z : point) :=
       exists prefix r v val t w post, es = prefix ++ BeginCell val :: post /\
         runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (BeginCell val,(t,w)) /\
         runs (t,w) post z /\ opens_slot (root q) r v (BeginCell val) t /\
-        (forall tree, outgoing (fst r) = Some tree -> release_history i init prefix (r,v) tree) /\
+        (forall tree, outgoing (fst r) = Some tree -> physical_release i init prefix (r,v) tree) /\
         projected_copy i init (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val (fst r) /\
         forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
           outside_at depth body = false ->
@@ -1002,8 +1088,9 @@ Proof.
   exists prefix,r,node,payload,t,w,post.
   refine (conj Cut (conj Start (conj Step (conj End (conj Open _))))).
   split.
-  - intros tree Out. exact (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree
-      ltac:(rewrite Cut,length_app;lia) Start Out).
+  - intros tree Out. assert (Len : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
+    exact (actual_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len
+      (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len Start Out)).
   - enough (Carry : forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
       outside_at depth body = false ->
       carries_depth (root q) depth payload (fst r) (fst t) (fst R) /\
