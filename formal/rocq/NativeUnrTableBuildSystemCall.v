@@ -381,11 +381,12 @@ Qed.
 Local Abbreviation reached i := (reaches drawing reply event count (stepping i)).
 (* The successful branch reaches the declaration in the caller's own
    buffer host. All earlier rejections and exceptions stay in the client. *)
-Definition system_declaration i first owner caller frames base clock rows locals :=
+Definition system_declaration_by (track : bool) i first owner caller frames base clock rows locals :=
   exists es tau own h K pc pl ps goal facts ret q f count fc fl M n,
     let cmd := launch_builder pc pl ps goal facts ret in
     let here := at_host i tau own h cmd K in
-    walk NativeUnrBufferEndpoint.point event non_table_step first es here /\
+    (let path := walk NativeUnrBufferEndpoint.point event non_table_step first es here in
+     if track then path /\ admission_charges i M first es else path) /\
     client_at i here (tau,Running cmd K (State M n)) /\
     fetch M pc = Some (VObj C_Context fc) /\ fetch M ps = Some (VSpan q f count) /\
     fetch M pl = Some (VObj C_CoreLimits fl) /\
@@ -403,7 +404,9 @@ Definition system_declaration i first owner caller frames base clock rows locals
       fits_size (List.length Fs) /\ every NativeKernelTrees.prop_fits Fs /\
       every NativeKernelLinearSystem.admitted Fs.
 
-Lemma checked_system_body : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
+Definition system_declaration := system_declaration_by false.
+
+Lemma checked_system_body_by : forall (track : bool) i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t,
   let rows := VSpan sp (List.length before) (List.length Fs) in
   let locals := VSpan q f (List.length G) in
@@ -428,7 +431,7 @@ Lemma checked_system_body : forall i init old sigma own h k K M n pc pl goal ds 
     client_at i final target /\ charged (actual i) result (requests es) /\ n < d /\
     emitted_result ds limits G Fs P result /\
     ((exists fs, walk NativeUnrBufferEndpoint.point event non_table_step first fs final) \/
-      system_declaration i first own k K M n rows locals).
+      system_declaration_by track i first own k K M n rows locals).
 Proof.
   intros * Ready Ow Fit Past Client (Contexts & rev & Context) (Fits & Limits)
     (q' & f' & ty & head & tail & Arg & Len & Back & Size & Types) Origin Window Goal Valid Bound Facts.
@@ -452,7 +455,7 @@ Proof.
   assert (Orig : NativeKernelLinearSystemMain.fact_origin N sp v).
   { destruct Origin as [Read|Empty];[left;exact (Kept _ _ Read)|right;exact Empty]. }
   assert (ExitBody : emitted_before first i start first own ret F N n ds limits G Fs P \/
-    (emitted_exit i start first own ret F N n ds limits G Fs P /\ system_declaration i first own k K M n rows locals)).
+    (emitted_exit i start first own ret F N n ds limits G Fs P /\ system_declaration_by track i first own k K M n rows locals)).
   { destruct (size_branches (actual i) pc goal pl N n (S (S n)) limits ret F
       sp (List.length before) (List.length Fs) Rows (Kept _ _ Limits) Bound Fits) as [Yes No].
     destruct (le_lt_dec (List.length Fs) (max_arithmetic_facts limits)) as [Small|Large].
@@ -474,7 +477,7 @@ Proof.
       as (pre & out & live & Cost & Price & Move & Done & Seen).
     assert (At : test_from first i start first own F N n cmd).
     { exists pre,sigma,live,d0. split;[unfold d0;lia|].
-      split;[|exact (conj Done (conj Seen (ex_intro _ _ Move)))].
+      split;[|exact (conj Done (conj Seen (ex_intro _ _ (conj Move (no_test_charge _ _ _ _ Price)))))].
       apply followed_copy. exists out. exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
     assert (Span : fetch N (at_cell (S n)) = Some locals) by exact (NativeCxxLogic.fetch_here _ _ _ [] _).
     pose proof (conj Contexts (ex_intro _ rev (Kept _ _ Context)) :
@@ -487,9 +490,9 @@ Proof.
     - exact (accepted_builder i init old start first own ret F N n pc (at_cell (S n)) pl (at_cell n) goal
         ds limits G Fs P sp before rest v t Ready Ow Fit Past AtContext Loc AtLimits Rows Orig Window
         (Kept _ _ Goal) Valid Bound Facts All Ok (test_site _ _ _ _ _ _ _ _ _ Tests)).
-    - destruct Tests as (evs & tau & held & d & Later & _ & _ & Here & route & Walk).
+    - destruct Tests as (evs & tau & held & d & Later & _ & _ & Here & route & Walk & Charges).
       exists route,tau,own,held,F,pc,pl,(at_cell (S n)),goal,(at_cell n),ret,q,f,(List.length G).
-      eexists _,_,N,d. split;[exact Walk|]. split;[exact Here|].
+      eexists _,_,N,d. split;[destruct track;[exact (conj Walk Charges)|exact Walk]|]. split;[exact Here|].
       split;[exact (Kept _ _ Context)|]. split;[exact Span|]. split;[exact (Kept _ _ Limits)|].
       split;[reflexivity|]. split;[reflexivity|]. split;[exact Later|]. split;[exact Reply|].
       split;[exists handler;exact (conj eq_refl Catch)|].
@@ -504,6 +507,8 @@ Proof.
     refine (conj Reply (conj Catch _));
     refine (conj Copy (conj Run (conj Here (conj Paid (conj Later (conj Good _))))));auto.
 Qed.
+
+Definition checked_system_body := checked_system_body_by false.
 
 Theorem checked_system_path : forall i init old sigma own h k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t,

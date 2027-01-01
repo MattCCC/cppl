@@ -333,6 +333,12 @@ Definition guard_copy i first start k K n es (z : Route.point) :=
 
 (* When the actual read precedes the declaration or the diagnostic
    return, retain the exact remaining client interval to that point. *)
+Definition guard_charge i owner k K M n j args N p after :=
+  forall d ds rest, after = Action Access :: RequestAt d 0 ds :: rest ->
+    exists prefix sigma h, let start := at_host i sigma owner h (Invoke j args k) K in
+      src owner h = State M n /\ host_walk start prefix p /\
+      test_charge_at i N start (prefix ++ [Action Access]) d ds.
+
 Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner k K M n j args :=
   exists p after rho out handler ret rows locals d,
     let F := system_stack handler n k K in
@@ -345,7 +351,8 @@ Definition guard_tail_with (fee : list event -> Prop) i (z : Route.point) owner 
       Client.client_at i (physical i rho owner out last) (rho,last)) \/
      (exists pc pl ps goal facts, let cmd := launch_builder pc pl ps goal facts ret in
       let last := at_host i rho owner out cmd F in
-      host_walk p after last /\ Client.client_at i last (rho,Running cmd F (State N d)))).
+      host_walk p after last /\ Client.client_at i last (rho,Running cmd F (State N d)) /\
+      guard_charge i owner k K M n j args N p after)).
 
 Definition guard_tail := guard_tail_with (fun after => after <> []).
 Definition declared_at i first x es z owner k K M n j args :=
@@ -635,11 +642,11 @@ Proof.
       Here Past View Safe Context Limits Locals Origin Window Goal Valid Bound Facts
       route rho owner out cfg Alive _ Walk At).
     destruct At as [_ [[A [Led _]] _]]. exact (not_past _ _ _ _ Ow Led Scope). }
-  destruct (checked_system_body i init path sigma held mem k K M n pc pl goal ds limits G Fs P
+  destruct (checked_system_body_by true i init path sigma held mem k K M n pc pl goal ds limits G Fs P
     q f sp before rest v t Ready Ow Fit Past Seen Context Limits Locals Origin Window Goal Valid Bound Facts)
     as (handler & ret & policy & full & rho & out & d & result & Reply & Catch & _ & _ & At & _ & Late & Good & Branch).
   destruct Branch as [(route & Walk)|(route & rho0 & owner & out0 & F & pc0 & pl0 & ps & goal0 & facts & ret0 &
-    addr & offset & count & fc & fl & N & clock & Walk & At0 & ReadC & ReadS & ReadL & Owner & Store &
+    addr & offset & count & fc & fl & N & clock & [Walk Costs] & At0 & ReadC & ReadS & ReadL & Owner & Store &
     Since & ReturnTo & (handler0 & Frames & Handles) & Inputs)].
   - set (cfg := ends (fun x => ret (CReturn x)) (system_stack handler n k K)
       (State (system_cells M n rows locals) d) result).
@@ -667,10 +674,18 @@ Proof.
     destruct (Short route rho0 held out0 (Running cmd F (State (system_cells M n rows locals) clock))
       I ltac:(rewrite Frames;cbn [scope_on system_stack NativeUnrBufferStack.automatics];now left)
       Walk At0) as [(mid & tail & Split & Before & After & AtEntry)|Early].
-    2: { left. left. destruct Early as [Guard (after & _ & More & Right)]. split;[exact Guard|].
+    2: { left. left. destruct Early as [Guard (after & Cut & More & Right)]. split;[exact Guard|].
          exists p,after,rho0,out0,handler0,ret0,rows,locals,clock.
          refine (conj End (conj More (conj ReturnTo (conj Since _)))).
-         split;[exists pc,goal,pl;now split|]. right. exists pc0,pl0,ps,goal0,facts. subst F. exact (conj Right At0). }
+         split;[exists pc,goal,pl;now split|]. right. exists pc0,pl0,ps,goal0,facts. subst F.
+         split;[exact Right|]. split;[exact At0|].
+         intros d0 needs rest' Eq. exists es,sigma,mem. split;[reflexivity|].
+         split.
+         - destruct Guard as (tau0 & own0 & h0 & q0 & f0 & J0 & pi0 & evs & [site0 Point0] & Before & _).
+           destruct End as [site Point]. rewrite Point in Point0.
+           assert (Same : p = at_host i tau0 own0 h0 (Load q0 f0) J0) by congruence.
+           rewrite Same. exact Before.
+         - apply (Costs (es ++ [Action Access]) d0 needs rest'). rewrite Cut,Eq,<- app_assoc. reflexivity. }
     left. right. exists pc,rows,goal,pl,locals. split;[reflexivity|]. split;[reflexivity|].
     exists route,mid,tail,rho0,out0,F,pc0,pl0,ps,goal0,facts,ret0,addr,offset,count,fc,fl,clock,handler0.
     exact (conj Split (conj Before (conj After (conj AtEntry (conj Walk (conj At0 (conj ReadC (conj ReadS

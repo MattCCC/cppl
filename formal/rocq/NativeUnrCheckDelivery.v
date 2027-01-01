@@ -622,7 +622,7 @@ Proof.
   rewrite End in Here. assert (Same : p = current) by congruence. subst p.
   exists (next (client h)),ds,current,after,rho,out,handler,ret,rows,locals,d.
   split;[now exists s|]. split;[|exact (conj Reply (conj Later (conj Args Tail)))].
-  destruct Tail as [(result & Walk & Seen)|(pc & pl & ps & goal & facts & Walk & Seen)].
+  destruct Tail as [(result & Walk & Seen)|(pc & pl & ps & goal & facts & Walk & Seen & _)].
   - refine (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Walk More _).
     destruct result as [r|e];[cbn [ends];rewrite Reply|];exact I.
   - refine (charged_interval _ _ _ _ _ _ _ _ _ _ _ _ _ _ Get Hit Ask Walk More _).

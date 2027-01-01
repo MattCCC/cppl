@@ -239,12 +239,79 @@ Definition at_test i origin first own K M c next :=
 (* The admission checks use only ordinary client steps. Retain the
    client interval so the routed host can find the real declaration. *)
 Local Abbreviation client_path := (walk NativeUnrBufferEndpoint.point event non_table_step).
+(* A charge before the successful declaration belongs to one of the
+   actual admission calls. Keep the point and both traces, so a client
+   read can be compared directly to that particular invocation. *)
+Definition test_charge_at i M anchor pre d ds :=
+  exists before inside after sigma own h k K n pc span p pl tau held clock result,
+    let cmd := test_fact pc span p pl k in
+    let here := at_host i sigma own h cmd K in
+    let start := (sigma,Running cmd K (State M n)) in
+    let last := response_point (actual i) tau own held k K result 0 in
+    let final := (tau,ends k K (State M clock) result) in
+    let path := inside ++ RequestAt d 0 ds :: after in
+    pre = before ++ inside /\ client_path anchor before here /\ client_at i here start /\
+    client_path here path last /\ through_call i start (table_reply i (actual_plan i)) path final /\
+    client_at i last final.
+
+Definition admission_charges i M anchor es :=
+  forall pre d ds rest, es = pre ++ RequestAt d 0 ds :: rest -> test_charge_at i M anchor pre d ds.
+
+Lemma charge_split : forall (left right pre : list event) e post,
+  left ++ right = pre ++ e :: post ->
+  (exists rest, left = pre ++ e :: rest) \/
+  (exists front, pre = left ++ front /\ right = front ++ e :: post).
+Proof.
+  induction left as [|x left IH];intros right [|y pre] e post Eq.
+  - right. exists []. now split.
+  - right. exists (y::pre). now split.
+  - injection Eq as <- _. left. exists left. reflexivity.
+  - injection Eq as <- Tail. destruct (IH _ _ _ _ Tail) as [[rest ->]|(front & -> & End)].
+    + left. now exists rest.
+    + right. exists front. now split.
+Qed.
+
+Lemma no_test_charge : forall i M anchor es,
+  requests es = [] -> admission_charges i M anchor es.
+Proof.
+  intros * Quiet pre d ds rest Eq. unfold requests in Quiet.
+  rewrite Eq,flat_map_app in Quiet. apply app_eq_nil in Quiet as [_ Bad]. discriminate.
+Qed.
+
+Lemma quiet_after_test : forall i M anchor es tail,
+  admission_charges i M anchor es -> requests tail = [] ->
+  admission_charges i M anchor (es ++ tail).
+Proof.
+  intros * Prior Quiet pre d ds rest Eq.
+  destruct (charge_split _ _ _ _ _ Eq) as [[out Part]|(front & _ & Tail)].
+  - exact (Prior _ _ _ _ Part).
+  - unfold requests in Quiet. rewrite Tail,flat_map_app in Quiet.
+    apply app_eq_nil in Quiet as [_ Bad]. discriminate.
+Qed.
+
+Lemma tested_charges : forall i M anchor es sigma own h k K n pc span p pl tau held clock result path,
+  let cmd := test_fact pc span p pl k in
+  let here := at_host i sigma own h cmd K in
+  let start := (sigma,Running cmd K (State M n)) in
+  let last := response_point (actual i) tau own held k K result 0 in
+  let final := (tau,ends k K (State M clock) result) in
+  admission_charges i M anchor es -> client_path anchor es here -> client_at i here start ->
+  client_path here path last -> through_call i start (table_reply i (actual_plan i)) path final ->
+  client_at i last final -> admission_charges i M anchor (es ++ path).
+Proof.
+  intros * Prior Run At Walk Via Seen pre d ds rest Eq.
+  destruct (charge_split _ _ _ _ _ Eq) as [[tail Part]|(front & Prefix & Tail)].
+  - exact (Prior _ _ _ _ Part).
+  - exists es,front,rest,sigma,own,h,k,K,n,pc,span,p,pl,tau,held,clock,result.
+    subst path. exact (conj Prefix (conj Run (conj At (conj Walk (conj Via Seen))))).
+Qed.
+
 Definition test_from anchor i origin first own K M c next :=
   exists pre sigma h n,
     let site := (sigma,Running next K (State M n)) in let here := at_host i sigma own h next K in
     c < n /\ copy_walk (actual i) first pre here /\
     through_call i origin (table_reply i (actual_plan i)) pre site /\ client_at i here site /\
-    exists es, client_path anchor es here.
+    exists es, client_path anchor es here /\ admission_charges i M anchor es.
 
 Definition before_builder_for obj anchor i origin first own ret K M a ds limits G Fs P :=
   exists plan full picks held d answer,
@@ -276,7 +343,8 @@ Lemma test_here : forall i origin first own K M c next,
 Proof.
   intros * (pre & sigma & h & n & Early & Copy & Run & At).
   exists (at_host i sigma own h next K),pre,sigma,h,n.
-  exact (conj Early (conj Copy (conj Run (conj At (ex_intro _ [] (Stay _ _ _ _)))))).
+  exact (conj Early (conj Copy (conj Run (conj At (ex_intro _ []
+    (conj (Stay _ _ _ _) (no_test_charge _ _ _ [] eq_refl))))))).
 Qed.
 
 Lemma test_site : forall anchor i origin first own K M c next,
@@ -298,7 +366,7 @@ Lemma step_before_builder : forall anchor i origin first own ret K M c cmd next 
   emitted_before anchor i origin first own ret K M c ds limits G Fs P \/
   (admitted Q /\ test_from anchor i origin first own K M c next).
 Proof.
-  intros * Ow Fit Context Locals Span Limits Read Size (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before)
+  intros * Ow Fit Context Locals Span Limits Read Size (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before & Costs)
     Source.
   set (base := actual_plan i).
   destruct (Source n) as [(Valid & Skip)|(k & Text & Yes & No)].
@@ -306,7 +374,9 @@ Proof.
     destruct (client_progress i origin pre base sigma own h cmd K M n (fun _ => next) K (State M n)
       (Normal (RVal VUnit)) [] Begin Here Skip) as (es & out & live & Cost & Price & Move & Done & Ready).
     exists (pre ++ es),sigma,live,n. split;[exact Early|].
-    split;[|exact (conj Done (conj Ready (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move))))].
+    split;[|exact (conj Done (conj Ready (ex_intro _ _
+      (conj (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move)
+        (quiet_after_test _ _ _ _ _ Costs Price)))))].
     eapply copy_join;[exact Copy|]. apply followed_copy. exists out.
     exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
   set (ask := test_fact pc span p pl k).
@@ -321,6 +391,9 @@ Proof.
     as (qs & tau & held & d & result & Walk & Path & Seen & Paid & Later & Good).
   pose proof (NativeUnrTableArguments.walks_together _ _ _
     (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move) _ _ Walk) as Walked.
+  pose proof (tested_charges i M anchor (initial ++ out) sigma own live k K n pc span p pl
+    tau held d result qs (quiet_after_test _ _ _ _ _ Costs Price)
+    (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move) Ready Walk Path Seen) as Charges.
   set (history := (pre ++ es) ++ qs).
   assert (All : copy_walk (actual i) first history (response_point (actual i) tau own held k K result 0)).
   { eapply copy_join;[|apply followed_copy;exists qs;exact (conj (physical_client _ _ _ Walk) eq_refl)]. eapply copy_join;[exact Copy|].
@@ -342,7 +415,9 @@ Proof.
       (fun _ => next) K (State M (S d)) (Normal (RVal VUnit)) [] Full Seen (Yes _ _ _ _))
       as (tail & events & entry & Free & Charge & Steps & End & Now).
     exists (history ++ tail),tau,entry,(S d). split;[lia|].
-    split;[|exact (conj End (conj Now (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps))))].
+    split;[|exact (conj End (conj Now (ex_intro _ _
+      (conj (NativeUnrTableArguments.walks_together _ _ _ Walked _ _ Steps)
+        (quiet_after_test _ _ _ _ _ Charges Charge)))))].
     eapply copy_join;[exact All|]. apply followed_copy.
     exists events. exact (conj (physical_client _ _ _ Steps) (eq_trans Charge (eq_sym Free))).
   - left. set (f := after err (S d)). set (answer := translation_failure (actual i) d err).
@@ -404,7 +479,7 @@ Lemma tests_before_builder : forall anchor i origin first own ret K M c pc ps pl
   (every admitted Fs /\ admitted P /\ test_from anchor i origin first own K M c (launch_builder pc pl ps goal facts ret)).
 Proof.
   intros * Ow Fit Context Locals Span Limits Read Origin Window Goal Size Sizes
-    (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before).
+    (pre & sigma & h & n & Early & Copy & Begin & Here & initial & Before & Costs).
   set (env := builder_env pc pl ps goal facts).
   set (base := actual_plan i).
   destruct (fact_addresses (actual i) K M n sp before (map enc_of_prop Fs) rest v t
@@ -425,7 +500,9 @@ Proof.
     as (es & out & live & Cost & Price & Move & Done & Ready).
   assert (Start : test_from anchor i origin first own K M c (testing env places ret)).
   { exists (pre ++ es),sigma,live,n. split;[exact Early|].
-    split;[|exact (conj Done (conj Ready (ex_intro _ _ (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move))))].
+    split;[|exact (conj Done (conj Ready (ex_intro _ _
+      (conj (NativeUnrTableArguments.walks_together _ _ _ Before _ _ Move)
+        (quiet_after_test _ _ _ _ _ Costs Price)))))].
     eapply copy_join;[exact Copy|]. apply followed_copy. exists out.
     exact (conj (physical_client _ _ _ Move) (eq_trans Price (eq_sym Cost))). }
   assert (Loop : forall items rows,

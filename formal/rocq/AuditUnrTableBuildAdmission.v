@@ -5,6 +5,10 @@ Print Assumptions NativeUnrTableBuildAdmission.pure_client
   NativeUnrTableBuildAdmission.fact_test
   NativeUnrTableBuildAdmission.test_goal
   NativeUnrTableBuildAdmission.tested_exit
+  NativeUnrTableBuildAdmission.charge_split
+  NativeUnrTableBuildAdmission.no_test_charge
+  NativeUnrTableBuildAdmission.quiet_after_test
+  NativeUnrTableBuildAdmission.tested_charges
   NativeUnrTableBuildAdmission.test_here
   NativeUnrTableBuildAdmission.test_site
   NativeUnrTableBuildAdmission.step_before_builder
