@@ -368,22 +368,9 @@ Lemma read_payload : forall path v u p l t,
   Forall (fun st => st = PSome) path -> path_get path v = Some u ->
   Route.expression_load p u = Some (l,t) -> exists depth, outside_at depth v = false.
 Proof.
-  assert (Loaded : forall u p l t, Route.expression_load p u = Some (l,t) ->
-    exists d, outside_at d u = false).
-  { fix IH 1. intros u p l t Hit. destruct u;try discriminate Hit.
-    - destruct fields as [|[key body] fields];try discriminate Hit.
-      destruct body;try discriminate Hit. destruct fields as [|[lastKey lastValue] fields];try discriminate Hit.
-      destruct lastValue;try discriminate Hit. destruct fields;try discriminate Hit.
-      cbn [Route.expression_load] in Hit. destruct (Pos.eqb c C_Expression) eqn:Yes;[|discriminate].
-      exists 0. change (negb (Pos.eqb c C_Expression) = false). now rewrite Yes.
-    - destruct o as [u|];[|discriminate]. destruct (IH u _ _ _ Hit) as [d At].
-      exists (S d). exact At.
-    - destruct good;[|discriminate]. destruct (IH u _ _ _ Hit) as [d At].
-      exists (S d). exact At. }
-  intros path v u p l t Parts. revert v. induction Parts as [|st tail -> Rest IH];intros v Get Hit.
-  - injection Get as ->. exact (Loaded _ _ _ _ Hit).
-  - cbn [path_get] in Get. destruct (step_get PSome v) as [y|] eqn:Step;[|discriminate].
-    destruct (IH y Get Hit) as [d At]. exists (S d). cbn [outside_at]. now rewrite Step.
+  intros * Parts Get Hit.
+  destruct (NativeUnrCheckSlots.payload_projection _ _ _ _ _ _ Parts Get Hit) as (d & Bad & _).
+  now exists d.
 Qed.
 
 (* The system report returns the original caller memory. No generation
