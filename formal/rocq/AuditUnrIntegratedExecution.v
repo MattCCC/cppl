@@ -1,6 +1,7 @@
 From CppL Require NativeUnrPrimitiveMaximum NativeUnrPrimitiveOperands NativeUnrIntegratedExecution
   NativeUnrPrimitiveGuard
-  NativeUnrPrimitiveStars.
+  NativeUnrPrimitiveStars
+  NativeUnrPrimitiveEntry.
 Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveMaximum.typed_site
   NativeUnrPrimitiveMaximum.round_function
@@ -46,4 +47,8 @@ Print Assumptions NativeUnrPrimitiveMaximum.sites
   NativeUnrPrimitiveStars.position
   NativeUnrPrimitiveStars.schedules
   NativeUnrPrimitiveStars.early
+  NativeUnrPrimitiveEntry.code_at
+  NativeUnrPrimitiveEntry.bound
+  NativeUnrPrimitiveEntry.source_entry
+  NativeUnrPrimitiveEntry.invocation
   NativeUnrIntegratedExecution.execute.
