@@ -119,6 +119,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.no_probe_in_client
   NativeUnrCheckDelivery.quiet_before_charge
   NativeUnrCheckDelivery.impossible_table
+  NativeUnrCheckDelivery.prepare_for
+  NativeUnrCheckDelivery.pay_reply_before
+  NativeUnrCheckDelivery.normal_without_query
   NativeUnrCheckDelivery.literal_value_before
   NativeUnrCheckDelivery.return_truth
   NativeUnrCheckDelivery.since_declaration

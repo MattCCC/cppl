@@ -1597,8 +1597,8 @@ Definition preparation E M L a term ty n f w s k K prior target :=
         end)
   end.
 
-Lemma prepare_response : forall E M L a term ty n f w s refute p b K prior ds limits G r St lhs,
-  let N := frame_heap a L n in let k := proposition_lhs refute a p b in
+Lemma prepare_for : forall E M L a term ty n f w s k K prior ds limits G r St lhs,
+  let N := frame_heap a L n in
   let F := division_stack n k K in
   let node := ends (normalized_after a term ty n) F (State N f) prior in
   a < n -> f >= S (S n) -> root ty < f -> NativeKernelLinear.builder_at M a ds limits G (S r) St ->
@@ -1606,12 +1606,15 @@ Lemma prepare_response : forall E M L a term ty n f w s refute p b K prior ds li
   (match prior with
    | NativeUnrTableLogic.Normal v => normal_reply ds limits lhs v
    | NativeUnrTableLogic.Thrown e => NativeCxxLogic.only_allocation e end) ->
+  (forall err, prior = NativeUnrTableLogic.Normal (normalization_error err) -> core_error err ->
+    forall sigma owner h, after_charge ((E,(sigma,H.PRunning
+      (k (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err))) K owner h)) : B.point)) ->
   exists target rs,
     preparation E M L a term ty n f w s k K prior target /\
     live_client target /\ (forall sigma owner h, after_charge ((E,(sigma,NativeUnrTableClientPath.replay owner h target)) : B.point)) /\
     passage E rs node target /\ local_payment E node rs.
 Proof.
-  intros * Low Later Earlier Model Took Read Result.
+  intros * Low Later Earlier Model Took Read Result OnError.
   pose proof (undo_level _ _ _ _ _ _ _ _ Model Took) as Put.
   pose proof (proj2 (NativeKernelLinearMembers.level_assigned M a r L Took)) as Level.
   destruct prior as [v|err].
@@ -1627,7 +1630,7 @@ Proof.
        exists (ends k K (State M clock) answer),(copy_request err (S f)).
        split;[left;exists err;now split|]. split;[destruct answer;exact I|]. split.
        - intros. unfold answer,rejected_answer. destruct (refusal E err (S f));[exact I|].
-         unfold k,proposition_lhs,operand_local. destruct refute;exact I.
+         exact (OnError err eq_refl Err _ _ _).
        - exact (conj Exit (diagnostic_payment E N n a term ty err f F Err)). }
   pose proof (key_prepared E N a term ty n f w s t F Read Earlier Fit) as Key.
   pose proof (copy_key_payment E N a term ty n f w s t F Read Earlier Fit) as Bill.
@@ -1654,6 +1657,26 @@ Proof.
     + split;[exact I|]. split;[intros;exact I|]. exact (conj Key Bill).
 Qed.
 
+
+Lemma prepare_response : forall E M L a term ty n f w s refute p b K prior ds limits G r St lhs,
+  let N := frame_heap a L n in let k := proposition_lhs refute a p b in
+  let F := division_stack n k K in
+  let node := ends (normalized_after a term ty n) F (State N f) prior in
+  a < n -> f >= S (S n) -> root ty < f -> NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+  took_level a M (S r) L -> fetch N ty = Some (NativeUnrTableArguments.type_value w s) ->
+  (match prior with
+   | NativeUnrTableLogic.Normal v => normal_reply ds limits lhs v
+   | NativeUnrTableLogic.Thrown e => NativeCxxLogic.only_allocation e end) ->
+  exists target rs,
+    preparation E M L a term ty n f w s k K prior target /\
+    live_client target /\ (forall sigma owner h, after_charge ((E,(sigma,NativeUnrTableClientPath.replay owner h target)) : B.point)) /\
+    passage E rs node target /\ local_payment E node rs.
+Proof.
+  intros * Low Later Earlier Model Took Read Result.
+  refine (prepare_for E M L a term ty n f w s k K prior ds limits G r St lhs
+    Low Later Earlier Model Took Read Result _).
+  intros. unfold k,proposition_lhs,operand_local. destruct refute;exact I.
+Qed.
 
 Definition no_unwind_at i start es z :=
   forall pre y suffix tau own h K ex s,
@@ -1731,6 +1754,42 @@ Proof.
     + right. exists t. exact (conj eq_refl (conj Fit (conj Denied Next))).
 Qed.
 
+Lemma pay_reply_before : forall i tau own h q f J v l t fees resume mid rest z
+    rho owner out a term ty n M L ds limits G r St lhs w sign k K d value,
+  let N := frame_heap a L n in let F := division_stack n k K in
+  let current := at_host i tau own h (Load q f) J in
+  let result := NativeUnrTableLogic.Normal value in
+  let target := ends (normalized_after a term ty n) F (State N d) result in
+  let final := actual_client i rho owner out target in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire fees resume -> at_client z current -> a < n -> root ty < n ->
+  NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+  took_level a M (S r) L -> fetch N ty = Some (NativeUnrTableArguments.type_value w sign) ->
+  runs mid rest z -> at_client mid final -> client_at i final (rho,target) -> S (S n) <= d ->
+  normal_reply ds limits lhs value -> no_unwind_at i mid rest z ->
+  (forall err, result = NativeUnrTableLogic.Normal (normalization_error err) -> core_error err ->
+    forall picks held saved, after_charge (at_host i picks held saved
+      (k (RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err))) K)) ->
+    exists node gap arrived suffix saved,
+      let after := actual_client i rho owner saved node in
+      prepared_value (actual i) M L a term ty n d w sign k K value node /\
+      rest = gap ++ suffix /\ runs mid gap arrived /\ runs arrived suffix z /\
+      at_client arrived after /\ host_walk final gap after /\ client_at i after (rho,node).
+Proof.
+  intros * Get Hit Ask End Low Early Model Took Read Suffix Arrived Seen Later Good NoRest OnError.
+  destruct (prepare_for (actual i) M L a term ty n d w sign k K result ds limits
+    G r St lhs Low Later ltac:(lia) Model Took Read Good OnError) as (node & rs & Paid & Live & After & Text & Fee).
+  destruct (through_payment i tau own h q f J v l t fees resume z mid rest rho owner out
+    (ends (normalized_after a term ty n) F (State N d) result) node rs
+    Get Hit Ask End Suffix Arrived Seen Live (After rho owner) Text Fee)
+    as (gap & pt & rem & saved & Cut & Begin & More & Where & Go & At).
+  pose proof (no_lost_storage i mid rest z gap pt rem rho owner saved node
+    NoRest Cut Begin More Where At) as Returns.
+  exists node,gap,pt,rem,saved.
+  exact (conj (prepared_without_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ _ Paid Returns)
+    (conj Cut (conj Begin (conj More (conj Where (conj Go At)))))).
+Qed.
+
 Definition paid_position i x es z sigma owner storage a term ty n M L ds limits lhs w sign refute p b K :=
   let N := frame_heap a L n in let k := proposition_lhs refute a p b in
   let F := division_stack n k K in
@@ -1766,22 +1825,14 @@ Proof.
     N (S (S n)) ds limits lhs No Body) as
     (events & rho & out & d & value & mid & rest & Split & Prefix & Suffix & Arrived &
      Walk & Seen & Later & Good).
-  set (result := NativeUnrTableLogic.Normal value).
-  destruct (prepare_response (actual i) M L a term ty n d w sign refute p b K result ds limits
-    G r St lhs Low Later ltac:(lia) Model Took Read Good) as (node & rs & Paid & Live & After & Text & Fee).
-  destruct (through_payment i tau own h q f J v l t fees resume z mid rest rho owner out
-    (ends (normalized_after a term ty n) F (State N d) result) node rs
-    Get Hit Ask End Suffix Arrived Seen Live (After rho owner) Text Fee)
-    as (gap & pt & rem & saved & Cut & Begin & More & Where & Go & At).
-  pose proof (unwind_suffix _ _ _ _ _ _ _ No Split Prefix) as NoRest.
-  pose proof (no_lost_storage i mid rest z gap pt rem rho owner saved node
-    NoRest Cut Begin More Where At) as Returns.
   exists events,rho,out,d,value,mid,rest.
   refine (conj Split (conj Prefix (conj Suffix (conj Arrived (conj Walk
     (conj Seen (conj Later (conj Good _)))))))).
-  exists node,gap,pt,rem,saved.
-  exact (conj (prepared_without_refusal _ _ _ _ _ _ _ _ _ _ _ _ _ _ Paid Returns)
-    (conj Cut (conj Begin (conj More (conj Where (conj Go At)))))).
+  refine (pay_reply_before i tau own h q f J v l t fees resume mid rest z
+    rho owner out a term ty n M L ds limits G r St lhs w sign k K d value
+    Get Hit Ask End Low Early Model Took Read Suffix Arrived Seen Later Good
+    (unwind_suffix _ _ _ _ _ _ _ No Split Prefix) _).
+  intros. unfold k,proposition_lhs,operand_local. destruct refute;exact I.
 Qed.
 
 From CppL Require Import NativeUnrTableBuildNormalPair NativeUnrTableBuildNormalized.
@@ -2410,6 +2461,44 @@ Proof.
   exact (diff_true_false (Free gap mid rest _ Part Head' At)).
 Qed.
 
+Definition rejected_normal i x es z sigma owner storage a term ty n k J L :=
+  let stack := division_stack n k J in let N := frame_heap a L n in
+  let first := at_host i sigma owner storage (normal_call a term ty n) stack in
+  exists events rho out d err mid rest,
+    let target := ends (normalized_after a term ty n) stack (State N d)
+      (NativeUnrTableLogic.Normal (normalization_error err)) in
+    let final := actual_client i rho owner out target in
+    es = events ++ rest /\ runs x events mid /\ runs mid rest z /\
+    at_client mid final /\ host_walk first events final /\ client_at i final (rho,target) /\
+    S (S n) <= d /\ core_error err.
+
+Lemma normal_without_query : forall i tau own h q f J v l t fees resume x es z
+    sigma owner storage a term ty n M L ds limits G r St lhs w sign k K,
+  let N := frame_heap a L n in let F := division_stack n k K in
+  let current := at_host i tau own h (Load q f) J in
+  fetch (memory (src own h)) q = Some v -> expression_load q v = Some (l,t) ->
+  f v = Acquire fees resume -> at_client z current -> a < n -> root ty < n ->
+  NativeKernelLinear.builder_at M a ds limits G (S r) St ->
+  took_level a M (S r) L -> fetch N ty = Some (NativeUnrTableArguments.type_value w sign) ->
+  no_unwind_at i x es z -> table_free x es ->
+  normal_value i x es z sigma owner storage a term (normalized_after a term ty n) F
+    N (S (S n)) ds limits lhs ->
+  rejected_normal i x es z sigma owner storage a term ty n k K L.
+Proof.
+  intros * Get Hit Ask End Low Early Model Took Read Safe Free
+    (events & rho & out & d & value & mid & rest & Part & Head & Tail & At & Walk & View & Later & Good).
+  pose proof Good as [(y & -> & Valid & Exact)|(err & -> & Error)].
+  - exfalso. destruct (pay_reply_before i tau own h q f J v l t fees resume mid rest z
+      rho owner out a term ty n M L ds limits G r St lhs w sign k K d (RVal (norm_value y))
+      Get Hit Ask End Low Early Model Took Read Tail At View Later Good
+      (unwind_suffix _ _ _ _ _ _ _ Safe Part Head) ltac:(intros err Bad;discriminate Bad))
+      as (node & gap & pt & rem & saved & Receipt & Split & Before & After & Here & _).
+    destruct Receipt as [(err & Bad & _)|(u & _ & _ & _ & ->)];[discriminate Bad|].
+    exact (diff_true_false (table_free_suffix _ _ _ _ _ Free Part Head gap pt rem _ Split Before Here)).
+  - exists events,rho,out,d,err,mid,rest.
+    exact (conj Part (conj Head (conj Tail (conj At (conj Walk (conj View (conj Later Error))))))).
+Qed.
+
 Definition literal_value i x es z sigma owner storage a term ty ret J M n ds limits G lhs w sign :=
   let c := builder_value a term ty ret in let first := at_host i sigma owner storage c J in
   exists gap pt rem saved L,
@@ -2421,8 +2510,7 @@ Definition literal_value i x es z sigma owner storage a term ty ret J M n ds lim
     NativeKernelLinear.builder_at (memory newer) a ds limits G (Nat.pred fuel_bound) Linear.empty /\
     fetch (memory newer) term = Some (enc_of_term lhs) /\
     fetch (memory newer) ty = Some (NativeUnrTableArguments.type_value w sign) /\
-    normal_value i pt rem z sigma owner saved a term (normalized_after a term ty n) stack
-      (memory newer) (next newer) ds limits lhs.
+    rejected_normal i pt rem z sigma owner saved a term ty n ret J L.
 
 Lemma literal_value_before : forall ctx im tau own h q f K v l t fees resume x es z
     sigma owner storage a term ty ret J M n ds limits G lhs w sign,
@@ -2435,10 +2523,10 @@ Lemma literal_value_before : forall ctx im tau own h q f K v l t fees resume x e
   NativeKernelLinear.builder_at M a ds limits G fuel_bound Linear.empty ->
   fetch M term = Some (enc_of_term lhs) -> root term <> a -> NativeKernelTrees.term_fits lhs ->
   fetch M ty = Some (NativeUnrTableArguments.type_value w sign) -> root ty <> a ->
-  no_unwind_at i x es z ->
+  no_unwind_at i x es z -> table_free x es ->
   literal_value i x es z sigma owner storage a term ty ret J M n ds limits G lhs w sign.
 Proof.
-  intros * Ow Fit Get Hit Ask End Run Begin Seen Builder Read Off Size TypeRead Other Safe.
+  intros * Ow Fit Get Hit Ask End Run Begin Seen Builder Read Off Size TypeRead Other Safe Free.
   destruct (NativeUnrTableBuildPrefix.activate_client i (turn (actual i)) sigma owner
     a term ty ret J M n ds limits G fuel_bound Linear.empty lhs w sign
     (running_below _ _ _ _ _ _ _ _ Seen) Builder Read TypeRead) as (L & Take & Model & Away & Path).
@@ -2449,6 +2537,13 @@ Proof.
   pose proof (Away term _ Off Read) as Value. pose proof (Away ty _ Other TypeRead) as TypeAt.
   refine (conj Cut (conj Prefix (conj Suffix (conj Quiet (conj Walk (conj Arrived
     (conj Done (conj Take (conj Model (conj Value (conj TypeAt _))))))))))).
+  destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Builder) as (cell & Found).
+  pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Below.
+  refine (normal_without_query i tau own h q f K v l t fees resume pt rem z sigma owner saved
+    a term ty n M L ds limits G (Nat.pred fuel_bound) Linear.empty lhs w sign ret J
+    Get Hit Ask End (Below _ _ Found) (NativeCxxLogic.fetch_root _ _ _ _ TypeRead Below)
+    Builder Take TypeAt (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix)
+    (table_free_suffix _ _ _ _ _ Free Cut Prefix) _).
   eapply successful_normal;[exact (unwind_suffix _ _ _ _ _ _ _ Safe Cut Prefix)|].
   exact (continue_normal ctx im tau own h q f K v l t fees resume pt rem z sigma owner saved
     a term ty n (division_stack n ret J) _ _ ds limits G (Nat.pred fuel_bound) Linear.empty lhs
@@ -2523,7 +2618,7 @@ Proof.
     exact (literal_value_before ctx im tau own h q f K v l t fees resume mid rest z
       sigma owner out a term ty ret J L c ds limits G value w sign
       Ow Fit Get Hit Ask End Tail At Seen Model Read Off Size TypeRead Other
-      (unwind_suffix _ _ _ _ _ _ _ Safe Cut Head)).
+      (unwind_suffix _ _ _ _ _ _ _ Safe Cut Head) (table_free_suffix _ _ _ _ _ Free Cut Head)).
 Qed.
 
 Definition operand_reached i x es z :=
