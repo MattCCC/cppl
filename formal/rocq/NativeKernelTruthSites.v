@@ -29,19 +29,19 @@ Example condition_inventory :
   (length schedule_sites, occurrence_counts condition_bodies condition_sites,
    length outside_conditions, length (filter from_local_body outside_conditions),
    length (filter from_indexed_body outside_conditions)) =
-    (18,[1;1],19,14,5).
+    (18,[1;1],25,20,5).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition remaining_helpers :=
   [literal_fold; op_at "divide"; op_at "remainder"; round_id;
-   arith_id "compare_lists"; arith_id "representability"].
+   arith_id "compare_lists"; arith_id "representability"] ++ rendering_bodies.
 
 Definition remaining_normalizers :=
   [arith_id "normalize_primitive"; float_term_function "normalize_float_primitive" 0].
 
 Example remaining_occurrences :
   (occurrence_counts remaining_helpers outside_conditions,
-   occurrence_counts remaining_normalizers outside_conditions) = ([9;1;1;1;1;1],[4;1]).
+   occurrence_counts remaining_normalizers outside_conditions) = ([9;1;1;1;1;1;1;5],[4;1]).
 Proof. vm_compute. reflexivity. Qed.
 
 Lemma remaining_callers : forall i p, In (i,p) outside_conditions ->

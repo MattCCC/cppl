@@ -27,14 +27,14 @@ Qed.
 Example float_inventory :
   (length normalization_sites, occurrence_counts floating_bodies in_float_normalization,
    length other_sites, length (filter from_local_body other_sites),
-   length (filter from_indexed_body other_sites)) = (28,[9;1],9,5,4).
+   length (filter from_indexed_body other_sites)) = (28,[9;1],15,11,4).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition other_bodies :=
   [op_at "divide"; op_at "remainder"; round_id; arith_id "compare_lists";
-   arith_id "representability"; arith_id "normalize_primitive"].
+   arith_id "representability"; arith_id "normalize_primitive"] ++ rendering_bodies.
 
-Example other_counts : occurrence_counts other_bodies other_sites = [1;1;1;1;1;4].
+Example other_counts : occurrence_counts other_bodies other_sites = [1;1;1;1;1;4;1;5].
 Proof. vm_compute. reflexivity. Qed.
 
 Theorem other_callers : forall i p, In (i,p) other_sites -> In i other_bodies.

@@ -21,11 +21,12 @@ Local Open Scope list_scope.
 (* Classify each occurrence once, using the resolved caller and callee.
    These counts relate the local order lemmas to the captured bodies.
    They make no claim that every occurrence executes on every input. *)
+Definition rendering_bodies := [arith_id "render_factors"; arith_id "render"].
 Definition local_bodies :=
   [literal_fold; op_at "divide"; op_at "remainder"; guard_id; round_id;
    arith_id "compare_lists"; arith_id "representability"; proposition_function "predicate" 0;
    builder_id "Builder::bound"; builder_id "Builder::outside";
-   builder_id "Builder::unbounded"; builder_id "Builder::define_conversion"].
+   builder_id "Builder::unbounded"; builder_id "Builder::define_conversion"] ++ rendering_bodies.
 
 (* These proofs start at a represented vector in the caller's store.
    Keep the results separate from the function entry contracts. *)
@@ -79,8 +80,48 @@ Definition occurrence_counts ids xs :=
 
 Example independent_inventory :
   (length standalone_sites, length independent_sites, occurrence_counts local_bodies independent_sites) =
-    (37, 23, [9;1;1;0;1;1;1;3;1;1;1;3]).
+    (43, 29, [9;1;1;0;1;1;1;3;1;1;1;3;1;5]).
 Proof. vm_compute. reflexivity. Qed.
+
+(* The lambdas belong to their enclosing function. Account for all six
+   occurrences, including the two equal constant-return expressions. *)
+Definition rendering_sites := filter (fun p : positive * site =>
+  existsb (Pos.eqb (fst p)) rendering_bodies) standalone_sites.
+
+Lemma rendering_targets :
+  map snd rendering_sites = filter (calling (arith_id "operands_of")) direct_calls.
+Proof. vm_compute. reflexivity. Qed.
+
+(* Both parameters bind references. The moves happen in the helper,
+   after either chosen order has produced the two arguments. *)
+Theorem rendering_orders : forall owner i es,
+  In (owner, (i, es)) rendering_sites ->
+  i = arith_id "operands_of" /\
+  forall E call sc env,
+  let modes := [NativeCxxUnits.ByReference; NativeCxxUnits.ByReference] in
+  modes_for (param_kinds kernel_tables) i (filter (fun e => negb (drops_self env e)) es) = Some modes /\
+  let us := call_roles kernel_names kernel_global kernel_layout E kernel_tables call sc env es in
+  let ws := prepared (value_unit E kernel_layout) modes us in
+  forall order run, arranged rv ws order run -> exists code,
+  forall d s, (interfere ws = true ->
+    ordered (length ws) (turn E (next s)) (indexed 0 ws) = ordered (length ws) code (indexed 0 ws)) ->
+    eval kernel_names kernel_global kernel_layout E kernel_tables call sc env (ECall (EFunction i) es) d s =
+    run (call i) d (NativeCxxOrderBridge.begun ws s).
+Proof.
+  intros owner i es Site.
+  assert (Here : In (i,es) (filter (calling (arith_id "operands_of")) direct_calls)).
+  { rewrite <- rendering_targets. exact (in_map snd _ (owner,(i,es)) Site). }
+  apply filter_In in Here as [Here Target]. unfold calling in Target.
+  cbn [fst] in Target. apply Pos.eqb_eq in Target.
+  split; [exact Target|]. intros E call sc env modes.
+  assert (Modes : modes_for (param_kinds kernel_tables) i
+    (filter (fun e => negb (drops_self env e)) es) = Some modes).
+  { let calls := eval vm_compute in rendering_sites in change (In (owner,(i,es)) calls) in Site.
+    cbn [In] in Site.
+    repeat (destruct Site as [Site|Site]; [injection Site as <- <- <-|]); try contradiction.
+    all: reflexivity. }
+  split; [exact Modes|]. exact (direct_argument_units E call sc env i es modes Here Modes).
+Qed.
 
 Example indexed_inventory :
   (length indexed_sites, occurrence_counts indexed_bodies indexed_sites) = (10, [4;5;1]).
@@ -110,7 +151,7 @@ Proof. apply classify_occurrences. Qed.
 Example branch_inventory :
   (length branch_occurrences, occurrence_counts branch_bodies branch_occurrences,
    length outside_branches, length (filter from_local_body outside_branches),
-   length (filter from_indexed_body outside_branches)) = (7, [4;0;3], 30, 20, 10).
+   length (filter from_indexed_body outside_branches)) = (7, [4;0;3], 36, 26, 10).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition predicate_sites :=
@@ -154,5 +195,5 @@ Example sites_with_typing :
   let rest := filter (fun p => negb (reached p)) standalone_sites in
   (length (filter reached standalone_sites), occurrence_counts with_typing standalone_sites,
    length rest, length (filter from_local_body rest), length (filter from_indexed_body rest)) =
-    (12, [5;4;0;3], 25, 20, 5).
+    (12, [5;4;0;3], 31, 26, 5).
 Proof. vm_compute. reflexivity. Qed.

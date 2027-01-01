@@ -1,5 +1,5 @@
-(* Binary integer comparisons, division and representability select seven more
-   standalone operands on the scheduled normalization path. *)
+(* Integer normalization and rendering include the six reference pairs
+   passed to operands_of. *)
 From Stdlib Require Import String List Bool Arith ZArith Sorting.Permutation.
 From CppL Require Import NativeKernelProgram NativeKernelInterface NativeKernelMemberOrder
   NativeKernelCallSites NativeKernelStandaloneSites NativeKernelTranslationSites
@@ -9,7 +9,8 @@ Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
 
-Definition integer_bodies := [op_at "divide"; op_at "remainder"; arith_id "representability"; arith_id "normalize_primitive"].
+Definition integer_bodies :=
+  [op_at "divide"; op_at "remainder"; arith_id "representability"; arith_id "normalize_primitive"] ++ rendering_bodies.
 Definition integer_site (p : positive * site) := existsb (Pos.eqb (fst p)) integer_bodies.
 Definition in_integer_normalization := filter integer_site other_sites.
 Definition after_arithmetic := filter (fun p => negb (integer_site p)) other_sites.
@@ -26,7 +27,7 @@ Qed.
 Example arithmetic_inventory :
   (length numeric_sites, occurrence_counts integer_bodies in_integer_normalization,
    length after_arithmetic, length (filter from_local_body after_arithmetic),
-   length (filter from_indexed_body after_arithmetic)) = (35,[1;1;1;4],2,2,0).
+   length (filter from_indexed_body after_arithmetic)) = (41,[1;1;1;4;1;5],2,2,0).
 Proof. vm_compute. reflexivity. Qed.
 
 Definition last_bodies :=
