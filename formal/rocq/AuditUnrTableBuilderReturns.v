@@ -106,6 +106,10 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.coefficient_refused
   NativeUnrTableBuilderReturns.boxed_donor
   NativeUnrTableBuilderReturns.range_step_in_run
+  NativeUnrTableBuilderReturns.range_next_in_run
+  NativeUnrTableBuilderReturns.answer_order
+  NativeUnrTableBuilderReturns.range_order_in_run
+  NativeUnrTableBuilderReturns.finish_range
   NativeUnrTableBuilderReturns.identity_read_in_run
   NativeUnrTableBuilderReturns.identity_in_run
   NativeUnrTableBuilderReturns.recursive_dividend_in_run
