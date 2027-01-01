@@ -2,4 +2,5 @@ From CppL Require NativeUnrBufferExecution.
 Print Assumptions NativeUnrBufferExecution.buffer_simulates
   NativeUnrBufferExecution.buffer_starts
   NativeUnrBufferExecution.buffer_calls.
-Print Assumptions NativeUnrBufferExecution.buffer_member_frame.
+Print Assumptions NativeUnrBufferExecution.buffer_member_frame
+  NativeUnrBufferExecution.member_reply_at.

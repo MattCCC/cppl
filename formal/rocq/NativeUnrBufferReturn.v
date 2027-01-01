@@ -131,12 +131,27 @@ Definition member_frame (i : invocation) (m : pending) :=
     | _ => False
     end.
 
+(* Keep the source return before specializing it to the caller's
+   continuation. This lets a client transfer an invariant across the
+   whole member, including unwind, without executing the caller twice. *)
+Definition member_reply (i : invocation) (m : pending) :=
+  let E := allocator (environment i) in
+  let before := view kernel_anatomy (p_held m) (p_store m) in
+  let back := comes_back i (answers i m) (p_index m) (p_args m) before in
+  forall gs ns o, bruns E (kernel_buffer E) (started_at E m) gs ns (BStopped o) ->
+    match o with
+    | Returned h r => forall v own z, j_back (joint_of (member E) m) h r = Some (v,own,z) ->
+        back (Returned (view kernel_anatomy own z) v)
+    | Raised h ex => back (Raised (view kernel_anatomy (p_held m) h) ex)
+    | _ => False
+    end.
+
 Definition framed_member i sigma m :=
   amissed i (policy (allocator (environment i),(sigma,invoked m))) (sigma,call_site m) \/
-  (certified i sigma m /\ member_frame i m).
+  ((certified i sigma m /\ member_reply i m) /\ member_frame i m).
 
 Lemma frame_certificate : forall i sigma m, framed_member i sigma m -> certified i sigma m.
-Proof. intros * [Bad|[Done _]];[now left|exact Done]. Qed.
+Proof. intros * [Bad|[[Done _] _]];[now left|exact Done]. Qed.
 
 Lemma normal_frame : forall i sigma m gs ns h r v own h',
   let E := allocator (environment i) in
@@ -149,7 +164,9 @@ Lemma normal_frame : forall i sigma m gs ns h r v own h',
 Proof.
   intros i sigma m gs ns h r v own h' E Run Safe Hand T [Tags Keep] Rest Back.
   right. split.
-  - exact (normal_return i sigma m gs ns h r v own h' Run Safe Hand T Tags Rest Back).
+  - split;[exact (normal_return i sigma m gs ns h r v own h' Run Safe Hand T Tags Rest Back)|].
+    intros fs ms o Stop. destruct (same_stop _ _ _ _ _ _ _ _ Run Stop) as (_ & _ & <-).
+    intros v' own' z Done. subst E. rewrite Hand in Done. injection Done as <- <- <-. exact Back.
   - intros fs ms o Stop. destruct (same_stop _ _ _ _ _ _ _ _ Run Stop) as (_ & _ & <-).
     intros v' own' z Done. subst E. rewrite Hand in Done. injection Done as _ <- <-. exact Keep.
 Qed.

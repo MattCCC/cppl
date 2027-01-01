@@ -15,6 +15,7 @@ From CppL Require Import NativeUnrBufferSteps NativeUnrBufferReturn NativeUnrBuf
   NativeUnrBufferClosed NativeUnrBufferEndpoint.
 From CppL Require Import NativeUnrBufferSize NativeUnrBufferSimple NativeUnrBufferClient
   NativeUnrBufferAgreement NativeUnrBufferLogic NativeUnrBufferContracts.
+From CppL Require NativeUnrBufferEvidence NativeUnrBufferDefinitions.
 Import ListNotations.
 Local Open Scope nat_scope.
 
@@ -39,6 +40,28 @@ Proof.
   - exact (push_frame i sigma _ _ _ p k K own h G (CopyArg q) T Le A Tags Wh
       (proj2 (negb_true_iff _) Other)).
   - exact (push_frame i sigma _ _ _ p k K own h G (MoveArg v) T Le A Tags Wh eq_refl).
+Qed.
+
+(* The policy at the call is the one carried through this very
+   member. An undefined or wayward alternative is incompatible with
+   the reachable source state of an observed client. *)
+Theorem member_reply_at : forall i tau j args k K own h d,
+  ready i ->
+  observes i (allocator (environment i),(tau,PRunning (Invoke j args k) K own h)) d ->
+  join own j args = JMember ->
+  member_reply i (Pending j args k K own h).
+Proof.
+  intros i tau j args k K own h [rho x] Ready (_ & Ow & Fit & [Eq Seen] & G & Lead & Accounts & Tags) Join.
+  cbn [fst snd] in Eq,Seen. subst rho. inversion Seen as [cmd stack holds st T| | |];subst.
+  destruct (buffer_member_frame i tau (Pending j args k K own h) G
+    Ow Fit T Lead Accounts Tags Join) as [(es & z & Course & Bad)|[[_ Reply] _]].
+  - destruct (NativeUnrBufferEvidence.course_led _ _ _ _ _ Course G Lead) as [H At].
+    destruct (NativeUnrBufferDefinitions.led_reaches i H z Ready At) as (sigma & pi & Prior).
+    exfalso. destruct Bad as [Lost|(g & Le & Stray)].
+    + exact (proj2 (call_paces i sigma Ready pi) z Prior Lost).
+    + apply (buffer_stays i sigma pi z Ready Prior).
+      exists i,g. exact (conj Ow (conj Fit (conj Le Stray))).
+  - exact Reply.
 Qed.
 
 Theorem buffer_simulates : simulates.

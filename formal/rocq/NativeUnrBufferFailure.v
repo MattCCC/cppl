@@ -119,7 +119,9 @@ Lemma raised_frame : forall i sigma m gs ns h x,
 Proof.
   intros i sigma m gs ns h x E Run Safe Denied T [Tags Keep] Rest Back.
   right. split.
-  - exact (raised_return i sigma m gs ns h x Run Safe Denied T Tags Rest Back).
+  - split;[exact (raised_return i sigma m gs ns h x Run Safe Denied T Tags Rest Back)|].
+    intros fs ms o Stop. destruct (same_stop _ _ _ _ _ _ _ _ Run Stop) as (_ & _ & <-).
+    exact Back.
   - intros fs ms o Stop. destruct (same_stop _ _ _ _ _ _ _ _ Run Stop) as (_ & _ & <-).
     exact Keep.
 Qed.
