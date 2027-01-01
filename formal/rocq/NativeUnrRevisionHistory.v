@@ -50,14 +50,15 @@ Qed.
    the machine's Context adapter. No next-store premise. *)
 Lemma resumes : forall run i args s d o t, keep_tokens run -> reached s ->
   rvs_under (next s) args -> run i args d s = Some o -> ends_on o t ->
-  reached t /\ next s <= next t.
+  reached t /\ later s t.
 Proof.
   intros run i args s d o t Keeps R Args Eval End.
   pose proof (reached_stores (next s)) as Stores.
   pose proof (conj R (le_n (next s))) as Start.
-  apply (NativeCxxCallPoints.kept_on _ Stores s t Start).
   pose proof (Keeps _ _ _ Args d s o (le_n _) (NativeCxxCallPoints.kept_under _ Stores s Start) Eval) as Keep.
-  destruct o; try contradiction End; cbn [ends_on] in End; subst t; [exact (proj1 Keep)|exact Keep].
+  assert (Frame : later s t).
+  { destruct o; try contradiction End; cbn [ends_on] in End; subst t; [exact (proj1 Keep)|exact Keep]. }
+  exact (conj (proj1 (NativeCxxCallPoints.kept_on _ Stores _ _ Start Frame)) Frame).
 Qed.
 
 Definition fresh_for_history s t token :=
@@ -120,7 +121,7 @@ Proof.
   intros beyond x g f k o t R H Name Eval End.
   assert (Args : rvs_under (next (store_before x)) [RLoc (reached_by x g);definition_argument x]).
   { constructor; [exact I|]. constructor; [apply definition_passes; exact (proj1 (proj2 (proj2 (proj2 H))))|constructor]. }
-  destruct (resumes _ define_point _ _ _ _ _ (lent_kernel_keeps beyond (host x) k) R Args Eval End) as [Rt Le].
+  destruct (resumes _ define_point _ _ _ _ _ (lent_kernel_keeps beyond (host x) k) R Args Eval End) as [Rt (_ & Le & _)].
   split; [exact Rt|]. split; [exact Le|].
   destruct o as [u a|u e| |]; try contradiction End; cbn [ends_on] in End; subst u.
   - split.

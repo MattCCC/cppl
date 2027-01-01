@@ -187,7 +187,7 @@ Proof.
     { destruct Route as [->|[[beyond ->]| ->]];
         [apply kernel_keeps|apply lent_kernel_keeps|apply NativeUnrInPlaceCalls.dispatch_keeps]. }
     destruct (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free Safe m) Rt
-      (proj1 (passed_under _ _) (Inputs Rt)) Run End) as [Ru Later].
+      (proj1 (passed_under _ _) (Inputs Rt)) Run End) as [Ru (_ & Later & _)].
     exact (conj Ru (Nat.le_trans _ _ _ Le Later)).
 Qed.
 

@@ -125,6 +125,10 @@ Definition later_reads c :=
   exists token, revision c = Some token /\
     forall seen u, checked_since (before c) seen u -> matching_log (fun q => q = []) (definitions c) token seen u.
 
+Definition logged_reads ds token t :=
+  forall seen u, checked_since t seen u ->
+    preserves_store (provenance (fun _ => True) ds token seen) t u /\ matching_log (fun _ => True) ds token seen u.
+
 (* This form also covers unordered stacks and cells hidden by another
    object with the same address. A release must expose an old value,
    never a second publication of the new token. *)
@@ -134,8 +138,7 @@ Definition stored_publications x g t :=
     denoted x d /\
     fetch (memory t) (reached_by x g) = Some (under h (enc_context ds (Some token))) /\
     fresh_for_history (store_before x) t token /\
-    forall seen u, checked_since t seen u ->
-      preserves_store (provenance (fun _ => True) ds token seen) t u /\ matching_log (fun _ => True) ds token seen u.
+    logged_reads ds token t.
 
 Theorem stored_install : forall x g t,
   admitted (rows_of (context_definitions x)) ->
@@ -446,17 +449,19 @@ Definition programs a := forall moving x g f N global layout T functions above i
   run (above + S k) i args d s = Some o -> ends_on o u ->
   (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
   (forall initial, Hist.follows initial a -> Hist.follows initial u) /\
-  next_definition s args o u (incoming a extra) /\ next s <= next u /\
+  next_definition s args o u (incoming a extra) /\ NativeCxxTokens.later s u /\
   reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
   exists reply t, route k define_point bs e (store_before x) = Some reply /\
-    ends_on reply t /\ NativeUnrLentMachine.define_result kernel_beyond x g f reply /\
+    ends_on reply t /\ NativeCxxTokens.later (store_before x) t /\
+    NativeUnrLentMachine.define_result kernel_beyond x g f reply /\
     revision_exit x g t /\
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t /\
       check_after x g t /\
       exists d h token, denoted x d /\
         fetch (memory t) (reached_by x g) =
           Some (under h (enc_context (context_definitions x ++ [d]) (Some token))) /\
-        earlier_than a prior token /\ fresh_for_history (store_before x) t token).
+        earlier_than a prior token /\ fresh_for_history (store_before x) t token /\
+        logged_reads (context_definitions x ++ [d]) token t).
 
 Lemma programs_at : forall a, aged (next a) (store_objects a) -> programs a.
 Proof.
@@ -475,21 +480,31 @@ Proof.
     exists (RVal v). split; [exact Arg|now left]. }
   destruct (NativeUnrInPlaceCalls.nested_member moving x g f N global layout T functions above
     i args d s k e o u External Free Rs Pass Call Done End Ready Name)
-    as (Ru & Rx & Time & reply & t & Answer & Ended & W & Revision & Install).
+    as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & Inner & W & Revision & Install).
   assert (Extend : forall initial, Hist.follows initial s -> Hist.follows initial u).
   { intros initial Prefix.
     eapply Hist.Called; [exact Prefix|exact Free|right; right; reflexivity|exact (fun _ => Pass)|exact Done|exact End]. }
   split.
   { intros initial Past. apply Extend. exact (Hist.follow_on _ _ _ (reserve_inputs _ _ prior Past) Trace). }
   split; [apply carried|].
-  split; [exact (proj2 (Hist.mixed_history _ _ Rs (Extend s (Hist.Here s))))|].
+  split; [exact Outer|].
   split; [exact Ru|]. split; [exact Rx|]. split; [exact Time|].
-  exists reply,t. split; [exact Answer|]. split; [exact Ended|].
+  exists reply,t. split; [exact Answer|]. split; [exact Ended|]. split; [exact Inner|].
   split; [exact W|]. split; [exact Revision|]. intro Yes.
   destruct (Install Yes) as [Issued History]. split; [exact Issued|]. split; [exact History|].
   split; [exact (following _ _ _ (fun _ => History))|].
-  destruct History as (def & h & token & D & Read & Fresh & _).
-  exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact Fresh].
+  specialize (Ready (reached_cells_below _ Rx)).
+  assert (Stored : stored_publications x g t).
+  { refine (stored_install x g t (proj1 (proj2 (proj2 Ready))) (stored_reached _ _ Rx
+      (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ Rx))) Inner _).
+    rewrite Yes in W.
+    destruct (installed_reply _ _ _ _ _ Ready Name W)
+      as (d' & token & h & M & D & Adm & [_ Prev] & Write & Read & Lo).
+    exists d',token,h,M. split; [exact D|]. split; [exact Adm|]. split.
+    - exact (proj1 (NativeKernelTokens.tokens_below_under _) (reached_below _ (Prev Rx))).
+    - exact (conj Write (conj Read Lo)). }
+  destruct Stored as (def & h & token & D & Read & Fresh & Logs).
+  exists def,h,token. split; [exact D|]. split; [exact Read|]. split; [|exact (conj Fresh Logs)].
   exact (reserved _ _ _ (Nat.le_trans _ _ _ Later (Nat.le_trans _ _ _ Time (proj1 (proj1 Fresh))))).
 Qed.
 

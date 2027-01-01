@@ -30,9 +30,9 @@ Theorem nested_answer : forall k above i args d s j bs e t o u,
   reached s -> Forall (passes_below (next s)) args ->
   makes_call (fun call => higher k call above i args d s) (run k) j bs e t ->
   run (above + k) i args d s = Some o -> ends_on o u ->
-  reached t /\ next s <= next t /\
+  reached u /\ later s u /\ reached t /\ next s <= next t /\
   exists reply after, run k j bs e t = Some reply /\ ends_on reply after /\
-    reached after /\ next t <= next after.
+    reached after /\ later t after.
 Proof.
   intros k above i args d s j bs e t o u R A Call Done End.
   destruct (caller_made_call E N global layout T functions outside Free Keeps
@@ -50,7 +50,9 @@ Proof.
     specialize (Same (fun b rs m z _ _ => Agree b rs m z) (le_n _) (conj R (le_n _))).
     cbv beta in Same. rewrite (Halt h), caller_above_level, Done in Same.
     destruct o, h; try contradiction; discriminate. }
-  split; [exact Rt|]. split; [exact Time|].
+  destruct (resumes _ _ _ _ _ _ _ (caller_keeps E N global layout T functions outside Free Keeps _)
+    R (proj1 (passed_under _ _) A) Done End) as [Ru Outer].
+  split; [exact Ru|]. split; [exact Outer|]. split; [exact Rt|]. split; [exact Time|].
   assert (Finished : exists reply after, run k j bs e t = Some reply /\ ends_on reply after).
   { destruct (run k j bs e t) as [[a r|a x| |]|].
     - exists (Returned a r), a. split; reflexivity.
@@ -134,9 +136,9 @@ Theorem nested_definition : forall beyond x g f N global layout T functions outs
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
   run (above + S k) i args d s = Some o -> ends_on o u ->
   lendable x g f -> f <> F_revision ->
-  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
+  reached u /\ later s u /\ reached (store_before x) /\ next s <= next (store_before x) /\
   exists reply t, outside k define_point bs e (store_before x) = Some reply /\
-    ends_on reply t /\ define_result beyond x g f reply /\ revision_exit x g t /\
+    ends_on reply t /\ later (store_before x) t /\ define_result beyond x g f reply /\ revision_exit x g t /\
     (reply = Returned t (RVal (VExp RUnit (RClass C_CoreError) true VUnit)) ->
       issued beyond x g f t /\ publication_history x g t).
 Proof.
@@ -145,16 +147,13 @@ Proof.
   assert (Safe : forall m, keep_tokens (outside m)).
   { destruct Route as [->|(_ & _ & ->)]; [apply lent_kernel_keeps|apply kernel_keeps]. }
   destruct (nested_answer _ _ _ _ _ _ _ Free Safe _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
-    as (Rx & Time & reply & t & Answer & Ended & _).
-  split.
-  { exact (proj1 (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free Safe _)
-      R (proj1 (passed_under _ _) A) Done End)). }
-  split; [exact Rx|]. split; [exact Time|].
+    as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & _ & Inner).
+  split; [exact Ru|]. split; [exact Outer|]. split; [exact Rx|]. split; [exact Time|].
   change (match functions define_point with
     | Some fn => run_function N global layout (host x) T (run k) fn bs
     | None => outside k define_point bs end e (store_before x) = Some reply) in Answer.
   rewrite External in Answer.
-  exists reply, t. split; [exact Answer|]. split; [exact Ended|].
+  exists reply, t. split; [exact Answer|]. split; [exact Ended|]. split; [exact Inner|].
   assert (Actual : lent_kernel beyond (host x) k define_point bs e (store_before x) = Some reply).
   { unfold bs in *. destruct Route as [->|(-> & -> & ->)]; [exact Answer|].
     unfold lent_kernel. rewrite (plain_define_is x _ beyond e H). exact Answer. }

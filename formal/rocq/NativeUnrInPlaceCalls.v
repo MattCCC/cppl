@@ -184,25 +184,22 @@ Theorem nested_member : forall moving x g f N global layout T functions above i 
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
   run (above + S k) i args d s = Some o -> ends_on o u ->
   (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
-  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
+  reached u /\ later s u /\ reached (store_before x) /\ next s <= next (store_before x) /\
   exists reply t, route k define_point bs e (store_before x) = Some reply /\
-    ends_on reply t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
+    ends_on reply t /\ later (store_before x) t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
 Proof.
   intros moving x g f N global layout T functions above i args d s k e o u
     External Free R A E route run bs Call Done End H Name.
   destruct (nested_answer _ _ _ _ _ _ _ Free (dispatch_keeps E) _ _ _ _ _ _ _ _ _ _ _ _ R A Call Done End)
-    as (Rx & Time & reply & t & Answer & Ended & _).
+    as (Ru & Outer & Rx & Time & reply & t & Answer & Ended & _ & Inner).
   specialize (H (reached_cells_below _ Rx)).
-  split.
-  { exact (proj1 (resumes _ _ _ _ _ _ _ (caller_keeps _ _ _ _ _ _ _ Free (dispatch_keeps E) _)
-      R (proj1 (passed_under _ _) A) Done End)). }
-  split; [exact Rx|]. split; [exact Time|].
+  split; [exact Ru|]. split; [exact Outer|]. split; [exact Rx|]. split; [exact Time|].
   change (match functions define_point with
     | Some fn => run_function N global layout E T (run k) fn bs
     | None => route k define_point bs end e (store_before x) = Some reply) in Answer.
   rewrite External in Answer.
-  exists reply, t. split; [exact Answer|]. split; [exact Ended|].
+  exists reply, t. split; [exact Answer|]. split; [exact Ended|]. split; [exact Inner|].
   unfold route, bs in Answer. rewrite member_dispatch in Answer.
   destruct (dispatch_reply x g f k e _ _ Rx H Name Answer Ended) as [W History].
   split; [exact W|]. split; [exact History|]. intros ->.
@@ -220,9 +217,9 @@ Theorem nested_in_place : forall x g f N global layout T functions above i args 
     (S k) call above i args d s) (run (S k)) define_point bs e (store_before x) ->
   run (above + S k) i args d s = Some o -> ends_on o u ->
   (below (next (store_before x)) (memory (store_before x)) -> lendable x g f) -> f <> F_revision ->
-  reached u /\ reached (store_before x) /\ next s <= next (store_before x) /\
+  reached u /\ later s u /\ reached (store_before x) /\ next s <= next (store_before x) /\
   exists reply t, route k define_point bs e (store_before x) = Some reply /\
-    ends_on reply t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
+    ends_on reply t /\ later (store_before x) t /\ define_result kernel_beyond x g f reply /\ revision_exit x g t /\
     (reply = Returned t success -> issued kernel_beyond x g f t /\ publication_history x g t).
 Proof. exact (nested_member false). Qed.
 
