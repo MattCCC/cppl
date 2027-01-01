@@ -291,6 +291,84 @@ Proof.
     { reflexivity. } { reflexivity. } bounds_return.
 Qed.
 
+Definition above_return a p q n f d r :=
+  let env := ("opposite",LObj expression_type (at_cell d)) ::
+             ("largest",LObj (RInt (KI 128)) (at_cell f))::bound_env a p q n in
+  match bound_tail with
+  | SSeq _ (SSeq _ (SSeq _ (SSeq _ (SSeq _ (SSeq (SIf _ (SDecl _ x init) cond yes no) rest))))) =>
+    let t := declared_type kernel_names kernel_global kernel_tables division_scope (NativeUnrSource.declared env)
+      RAny init in
+    NativeUnrLibrary.into kernel_layout RAny r (fun v =>
+      then_ (NativeUnrSource.with_object kernel_tables kernel_marks None RAny v
+          (fun b => NativeUnrSource.test kernel_names kernel_global kernel_layout kernel_tables
+             kernel_marks division_scope ((x,LObj t b)::env) cond (fun links test =>
+              if test then run_statement division_kind None links yes (fun _ => done CNext)
+                      else run_statement division_kind None links no (fun _ => done CNext))))
+        (run_statement division_kind None env rest (fun _ => done CNext))
+        (fun c => Leave (Leave (bound_control c))))
+  | _ => Return (RVal VUnit)
+  end.
+
+Lemma opposite_entries : forall E M n a p q z f d rs x ret K g H cs,
+  let N := largest_slot M n z true f in let L := held_sub d rs x N in
+  let F := Automatic f :: bound_stack n ret K in
+  a < n -> S (S n) < f -> f < d -> fits_wide (-max_rest z) -> lookup a M = Some (Cell g (around H cs)) ->
+  direct_recording E [] (Running (opposite_entry a p q n f (successful rs x)) F (State N d))
+    (Running (Invoke 459 (adjust a (difference_at d) z) (above_return a p q n f d))
+      (Automatic d :: F) (State L (S (S d)))).
+Proof.
+  intros * Early Later Past Fit Get.
+  assert (Stored : lookup a L = Some (Cell g (around H cs)))
+    by (unfold L,held_sub,N,largest_slot,bound_memory; rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia;exact Get).
+  expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+  eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source].
+  apply (seen_pass_order ask_event write_event). intro digit. cbv beta.
+  refine (seen_passage_join ask_event write_event E [] _ _ [] _
+    (NativeUnrTablePathConvertScope.arguments_observed ask_event write_event E _ _
+       _ [RLoc (difference_at d);RVal (V_wide (-max_rest z))] digit _ _ _ _) _).
+  - constructor.
+    + intro k. expose_source.
+      do 2 (eapply (seen_pass_load ask_event write_event); [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]).
+      eapply (seen_pass_part ask_event write_event); [exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _)|reflexivity|apply (seen_resting ask_event write_event)].
+    + constructor; [|constructor]. intro k. expose_source.
+      eapply (seen_pass_load ask_event write_event) with (v:=V_wide (max_rest z)).
+      { cbn [born memory next tick]. rewrite NativeCxxLogic.fetch_there by (change (f <> d);lia).
+        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+      { reflexivity. } { reflexivity. }
+      expose_source. negative_wide (max_rest z) Fit. expose_source.
+      rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind (-max_rest z)) Fit)).
+      apply (seen_resting ask_event write_event).
+  - expose_source. eapply (seen_pass_peek ask_event write_event); [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Stored)|reflexivity|apply (seen_resting ask_event write_event)].
+Qed.
+
+Definition sign_return r :=
+  NativeUnrSource.finish kernel_layout division_kind r (fun c => Leave (Leave (bound_control c))).
+
+Lemma above_rejected : forall E M n a p q z f d rs x ret K b,
+  let err := rejected (NativeKernelSubtractDiagnostic.malformed constant_message) in
+  let L := held_sub d rs x (largest_slot M n z true f) in
+  passage E [] (Running (above_return a p q n f d err) (Automatic d :: Automatic f :: bound_stack n ret K)
+      (State L b))
+    (Running (ret err) K (State M (S b))).
+Proof.
+  intros. bounds_declare.
+  assert (Mark : NativeUnrMarks.given_here kernel_marks division_scope "above" = false)
+    by (vm_compute;reflexivity).
+  rewrite Mark. expose_source. eapply pass_load;
+    [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|bounds_return].
+Qed.
+
+Lemma above_accepted : forall E M n a p q z f d rs x ret K b g H cs,
+  let L := held_sub d rs x (largest_slot M n z true f) in
+  let F := Automatic d :: Automatic f :: bound_stack n ret K in
+  lookup a L = Some (Cell g (around H cs)) ->
+  passage E [] (Running (above_return a p q n f d (accepted VUnit)) F (State L b))
+    (Running (Invoke 451 (sign_args a p q) sign_return) F (State L (S b))).
+Proof.
+  intros * Get. bounds_declare. apply pass_leave. expose_source.
+  eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get)|reflexivity|apply resting].
+Qed.
+
 Theorem known_invoked : forall i u sigma own h ret K M n a p q z s rs x vs y g H cs ds,
   let c := Invoke 452 (known_args a p q z s) ret in
   let origin := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
@@ -363,21 +441,9 @@ Proof.
   on_rows i (negated_called i origin first u es2 sigma own saved2 _ _ L1 (S b) q
     vs y W2 T2 A2 Q1 Terms2) "opposite" M1 Kept r opp ox FitO Walk2 Run2 Seen2.
   bounds_next Walk2 Run2 Seen2 459%positive (adjust a (payload r) z).
-  { bounds_declare.
-    eapply two_inputs with (v:=RLoc (payload r)) (w:=RVal (V_wide (-max_rest z))).
-    - intros post stack. do 2 (expose_source; eapply pass_load;
-        [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|]).
-      expose_source. eapply pass_part; [apply NativeCxxHeapLogic.lookup_cons_eq|reflexivity|apply resting].
-    - intros post stack. expose_source. eapply pass_load with (v:=V_wide (max_rest z)).
-      { cbn [tick born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-        exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-      { reflexivity. } { reflexivity. } expose_source. negative_wide (max_rest z) Minus.
-      expose_source. rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Minus)).
-      apply resting.
-    - expose_source. eapply pass_peek with (v:=around (with_disjunctions H ds) cs1);[|reflexivity|apply resting].
-      cbn [tick born memory next]. try unfold L1,largest_slot,bound_memory.
-      do 4 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-      exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get1). }
+  { exact (recording_cost _ _ _ _ (recorded_client _ _ _ _
+      (opposite_entries (actual i) M1 n a p q z f r opp ox ret K (S g)
+        (with_disjunctions H ds) cs1 Earlier Later ltac:(lia) Minus Get1))). }
   intros es3 saved3 node3 site3 W3 T3 A3.
   set (R := (r,Cell 0 (operand_box true (enc_expression opp ox)))::L1).
   assert (G3 : lookup a R = Some (Cell (S g) (around (with_disjunctions H ds) cs1))).
@@ -390,7 +456,10 @@ Proof.
   destruct reply as [ans|err].
   2: { cbn [constraint_recorded] in Done. subst N. bounds_throw W4 T4 A4 M1 b4 err Kept. }
   destruct Done as [[-> [_ [_ Eq]]]|[-> ->]].
-  2: bounds_failed W4 T4 A4 M1 b4 "above" Kept.
+  2: { eapply close_bounds; [exact W4|exact T4|exact A4|].
+       exists [],M1,(S b4),(Normal (rejected (NativeKernelSubtractDiagnostic.malformed constant_message))).
+       split;[|split;[exists false,(NativeKernelSubtractDiagnostic.malformed constant_message);reflexivity|bounds_store Kept]].
+       exact (above_rejected (actual i) M1 n a p q z f r opp ox ret K b4). }
   set (cs2 := cs1 ++ [constraint_value (kept_pairs opp) (ox + -max_rest z)]) in Eq.
   unfold R,L1,largest_slot,bound_memory,M1 in Eq.
   do 4 rewrite NativeUnrTableTree.update_cons_ne in Eq by lia.
@@ -401,8 +470,8 @@ Proof.
   { unfold R2,largest_slot,bound_memory. do 4 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia.
     exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Get). }
   bounds_next W4 T4 A4 451%positive (sign_args a p q).
-  { bounds_declare. apply pass_leave. expose_source.
-    eapply pass_peek; [exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ G5)|reflexivity|apply resting]. }
+  { exact (above_accepted (actual i) M2 n a p q z f r opp ox ret K b4 (S (S g))
+      (with_disjunctions H ds) cs2 G5). }
   intros es5 saved5 node5 site5 W5 T5 A5.
   assert (P5 : fetch R2 p = Some (enc_expression rs x)).
   { unfold R2,largest_slot,bound_memory,M2. do 4 rewrite NativeCxxLogic.fetch_there by lia.

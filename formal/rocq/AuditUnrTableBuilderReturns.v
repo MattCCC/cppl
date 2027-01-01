@@ -113,6 +113,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.identity_reverse_in_run
   NativeUnrTableBuilderReturns.known_below_in_run
   NativeUnrTableBuilderReturns.remainder_negated_in_run
+  NativeUnrTableBuilderReturns.sign_response_in_run
+  NativeUnrTableBuilderReturns.signed_above_in_run
   NativeUnrTableBuilderReturns.after_remainder_in_run
   NativeUnrTableBuilderReturns.identity_decision_in_run
   NativeUnrTableBuilderReturns.identity_read_in_run
@@ -159,6 +161,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.finish_comparison
   NativeUnrTableBuilderReturns.copy_delivery
   NativeUnrTableBuilderReturns.subtraction_sent
+  NativeUnrTableBuilderReturns.constrain_carried_rows
   NativeUnrTableBuilderReturns.constrain_all_differences
   NativeUnrTableBuilderReturns.constrain_difference
   NativeUnrTableBuilderReturns.reading_step
