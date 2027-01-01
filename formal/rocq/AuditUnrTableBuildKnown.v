@@ -3,4 +3,6 @@ Print Assumptions NativeUnrTableBuildKnown.known_entry
   NativeUnrTableBuildKnown.representable_path
   NativeUnrTableBuildKnown.known_query
   NativeUnrTableBuildKnown.adjust_entry
+  NativeUnrTableBuildKnown.below_rejected
+  NativeUnrTableBuildKnown.below_accepted
   NativeUnrTableBuildKnown.known_invoked.

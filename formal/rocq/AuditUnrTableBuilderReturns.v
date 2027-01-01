@@ -112,6 +112,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.finish_range
   NativeUnrTableBuilderReturns.identity_reverse_in_run
   NativeUnrTableBuilderReturns.known_below_in_run
+  NativeUnrTableBuilderReturns.after_remainder_in_run
   NativeUnrTableBuilderReturns.identity_decision_in_run
   NativeUnrTableBuilderReturns.identity_read_in_run
   NativeUnrTableBuilderReturns.identity_in_run

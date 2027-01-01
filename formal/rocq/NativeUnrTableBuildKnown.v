@@ -246,6 +246,51 @@ Proof.
          exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get).
 Qed.
 
+Definition opposite_entry a p q n f r :=
+  let env := ("largest",LObj (RInt (KI 128)) (at_cell f))::bound_env a p q n in
+  match bound_tail with
+  | SSeq _ (SSeq _ (SSeq _ (SSeq (SDecl ty x init) rest))) =>
+    let t := declared_type kernel_names kernel_global kernel_tables division_scope (NativeUnrSource.declared env)
+      RAny init in
+    NativeUnrLibrary.into kernel_layout RAny r (fun v =>
+      NativeUnrSource.with_object kernel_tables kernel_marks None RAny v
+        (fun b => run_statement division_kind None ((x,LObj t b)::env) rest (fun _ => done CNext))
+        (fun c => Leave (bound_control c)))
+  | _ => Return (RVal VUnit)
+  end.
+
+Lemma below_rejected : forall E M n a p q z s f ret K b,
+  let err := rejected (NativeKernelSubtractDiagnostic.malformed constant_message) in
+  passage E [] (Running (below_return a p q n f err) (Automatic f :: bound_stack n ret K)
+      (State (largest_slot M n z s f) b))
+    (Running (ret err) K (State M (S b))).
+Proof.
+  intros. bounds_declare.
+  assert (Mark : NativeUnrMarks.given_here kernel_marks division_scope "below" = false)
+    by (vm_compute;reflexivity).
+  rewrite Mark. expose_source. eapply pass_load;
+    [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|bounds_return].
+Qed.
+
+Lemma below_accepted : forall E M n a p q z s f ret K b,
+  let L := largest_slot M n z s f in let frames := Automatic f :: bound_stack n ret K in
+  S (S n) < f -> f < b ->
+  passage E [] (Running (below_return a p q n f (accepted VUnit)) frames (State L b))
+    (if s then Running (Invoke 461 [RLoc q] (opposite_entry a p q n f)) frames (State L (S b))
+     else Running (ret (accepted VUnit)) K (State M (S b))).
+Proof.
+  intros * Late Top. unfold L,largest_slot. destruct s.
+  all: bounds_declare;apply pass_leave;expose_source.
+  - eapply pass_load with (v:=VBool true).
+    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. } { reflexivity. } expose_source. apply resting.
+  - eapply pass_load with (v:=VBool false).
+    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. } { reflexivity. } bounds_return.
+Qed.
+
 Theorem known_invoked : forall i u sigma own h ret K M n a p q z s rs x vs y g H cs ds,
   let c := Invoke 452 (known_args a p q z s) ret in
   let origin := (sigma,Running c K (State M n)) in let first := at_host i sigma own h c K in
@@ -287,7 +332,10 @@ Proof.
   destruct reply as [ans|err].
   2: { cbn [constraint_recorded] in Done. subst N. bounds_throw W1 T1 A1 M b err Kept. }
   destruct Done as [[-> [_ [_ Eq]]]|[-> ->]].
-  2: bounds_failed W1 T1 A1 M b "below" Kept.
+  2: { eapply close_bounds; [exact W1|exact T1|exact A1|].
+       exists [],M,(S b),(Normal (rejected (NativeKernelSubtractDiagnostic.malformed constant_message))).
+       split;[|split;[exists false,(NativeKernelSubtractDiagnostic.malformed constant_message);reflexivity|exact Kept]].
+       exact (below_rejected (actual i) M n a p q z s f ret K b). }
   set (cs1 := cs ++ [constraint_value (kept_pairs vs) (y + -max_rest z)]) in Eq.
   unfold L,largest_slot,bound_memory in Eq.
   do 3 rewrite NativeUnrTableTree.update_cons_ne in Eq by lia. subst N.
@@ -298,21 +346,16 @@ Proof.
   assert (Q1 : fetch L1 q = Some (enc_expression vs y)).
   { unfold L1,largest_slot,bound_memory,M1. do 3 rewrite NativeCxxLogic.fetch_there by lia.
     unfold fetch. rewrite NativeCxxHeapLogic.lookup_update_other by exact Ne. exact Q. }
+  assert (Top : f < b).
+  { apply (running_below _ _ _ _ _ _ _ _ A1 f (Cell 0 (V_wide (max_rest z)))).
+    apply NativeCxxHeapLogic.lookup_cons_eq. }
+  pose proof (below_accepted (actual i) M1 n a p q z s f ret K b Later Top) as BelowReply.
   destruct s.
   2: { eapply close_bounds; [exact W1|exact T1|exact A1|].
        exists [],M1,(S b),(Normal (accepted VUnit)).
-       split;[|split;[exists true,VUnit;reflexivity|bounds_store Kept]].
-       cbn [snd ends]. bounds_declare. apply pass_leave. expose_source.
-       eapply pass_load with (v:=VBool false).
-       { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-         exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-       { reflexivity. } { reflexivity. } bounds_return. }
+       split;[exact BelowReply|split;[exists true,VUnit;reflexivity|bounds_store Kept]]. }
   bounds_next W1 T1 A1 461%positive [RLoc q].
-  { bounds_declare. apply pass_leave. expose_source.
-    eapply pass_load with (v:=VBool true).
-    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    { reflexivity. } { reflexivity. } expose_source. apply resting. }
+  { exact BelowReply. }
   intros es2 saved2 node2 site2 W2 T2 A2.
   pose proof (running_below _ _ _ _ _ _ _ _ A2) as Low2.
   assert (Top2 : f < S b).
