@@ -114,6 +114,18 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.known_below_in_run
   NativeUnrTableBuilderReturns.remainder_negated_in_run
   NativeUnrTableBuilderReturns.dividend_negated_in_run
+  NativeUnrTableBuilderReturns.finish_open_rows
+  NativeUnrTableBuilderReturns.finish_constant_in_run
+  NativeUnrTableBuilderReturns.either_left_in_run
+  NativeUnrTableBuilderReturns.finish_one_in_run
+  NativeUnrTableBuilderReturns.either_right_in_run
+  NativeUnrTableBuilderReturns.pairs_at_builder
+  NativeUnrTableBuilderReturns.same_surroundings
+  NativeUnrTableBuilderReturns.either_returned_in_run
+  NativeUnrTableBuilderReturns.signs_returned_in_run
+  NativeUnrTableBuilderReturns.first_disjunction_in_run
+  NativeUnrTableBuilderReturns.close_known_scope
+  NativeUnrTableBuilderReturns.after_signs_in_run
   NativeUnrTableBuilderReturns.sign_response_in_run
   NativeUnrTableBuilderReturns.signed_above_in_run
   NativeUnrTableBuilderReturns.after_remainder_in_run
@@ -172,6 +184,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.copy_seen_again
   NativeUnrTableBuilderReturns.reverse_passage
   NativeUnrTableBuilderReturns.comparison_reply
+  NativeUnrTableBuilderReturns.scan_nonempty_at
   NativeUnrTableBuilderReturns.subtract_nonempty_at
   NativeUnrTableBuilderReturns.subtract_nonempty
   NativeUnrTableBuilderReturns.empty_subscript

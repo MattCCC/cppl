@@ -1,8 +1,11 @@
 From CppL Require NativeUnrTableBuildEither.
 Print Assumptions NativeUnrTableBuildEither.either_first
   NativeUnrTableBuildEither.either_second
+  NativeUnrTableBuildEither.appended_change
+  NativeUnrTableBuildEither.append_locals_exact
   NativeUnrTableBuildEither.append_locals
   NativeUnrTableBuildEither.push_pair
+  NativeUnrTableBuildEither.either_append_exact
   NativeUnrTableBuildEither.either_append
   NativeUnrTableBuildEither.failed_finish
   NativeUnrTableBuildEither.finish_called

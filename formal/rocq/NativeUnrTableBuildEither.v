@@ -139,6 +139,20 @@ Definition disj_change a M H cs L result :=
 
 (* outside keeps the negated expression alive between its two constraints.
    either and differ hold only the two constraints here. *)
+Definition appended_pair a M g H cs ds v w N result :=
+  let pair := VVec (RClass C_LinearConstraint) [v;w] in
+  (N = M /\ exists e, result = Thrown e /\ NativeCxxLogic.only_allocation e) \/
+  (N = update a (Cell (S g) (around (with_disjunctions H (ds ++ [pair])) cs)) M /\
+    result = Normal (accepted VUnit)).
+
+Lemma appended_change : forall a M g H cs ds v w N result,
+  appended_pair a M g H cs ds v w N result -> disj_change a M H cs N result.
+Proof.
+  intros * [[-> (err & -> & _)]|[-> ->]].
+  - left;split;[reflexivity|now exists err].
+  - right;do 2 eexists;split;reflexivity.
+Qed.
+
 Definition pair_with (extra : option (nat * cell)) after a p q n d r :=
   NativeUnrLibrary.into kernel_layout RAny r (fun v =>
     NativeUnrSource.with_object kernel_tables kernel_marks None RAny v
@@ -151,7 +165,7 @@ Definition pair_with (extra : option (nat * cell)) after a p q n d r :=
 Definition pair_after := pair_with None.
 Definition around_local (extra : option (nat * cell)) (M : list (nat * cell)) :=
   match extra with Some item => item::M | None => M end.
-Lemma append_locals : forall (extra : option (nat * cell)) E M n a p q ret K d f g H cs ds xs x ys y,
+Lemma append_locals_exact : forall (extra : option (nat * cell)) E M n a p q ret K d f g H cs ds xs x ys y,
   let v := constraint_value xs x in let w := constraint_value ys y in
   let L := around_local extra (one_memory M d v) in
   let J := match extra with Some (j,_) => Automatic j :: Automatic d :: K | None => Automatic d :: K end in
@@ -159,7 +173,7 @@ Lemma append_locals : forall (extra : option (nat * cell)) E M n a p q ret K d f
   a < d -> d < f -> (match extra with Some (j,_) => d < j < f | None => True end) ->
   lookup a M = Some (Cell g (around (with_disjunctions H ds) cs)) ->
   exists price N tick result,
-    passage E price node (ends ret K (State N tick) result) /\ disj_change a M H cs N result.
+    passage E price node (ends ret K (State N tick) result) /\ appended_pair a M g H cs ds v w N result.
 Proof.
   intros * Before Later Between Old.
   pose proof (NativeCxxHeapLogic.fetch_cell _ _ _ _ Old) as Get.
@@ -255,9 +269,27 @@ Proof.
         destruct extra as [[j obj]|];cbn [around_local] in Between |- *;
           rewrite !NativeUnrTableTree.update_cons_ne by lia;
           repeat (expose_source;apply pass_leave);expose_source;apply resting.
-  - unfold answer. destruct (serve E (S f) 0 need) as [err|]; [left;split;[reflexivity|now exists err]|].
-    destruct (serve E (S (S f)) 0 copy) as [err|]; [left;split;[reflexivity|now exists err]|].
-    right. exists (S g),(ds ++ [arg]). split;reflexivity.
+  - unfold answer. destruct (serve E (S f) 0 need) as [err|] eqn:Allocate.
+    { left;split;[reflexivity|exists err;exact (conj eq_refl (serve_kind _ _ _ _ _ Allocate))]. }
+    destruct (serve E (S (S f)) 0 copy) as [err|] eqn:Copy.
+    { left;split;[reflexivity|exists err;exact (conj eq_refl (serve_kind _ _ _ _ _ Copy))]. }
+    right. split;reflexivity.
+Qed.
+
+Lemma append_locals : forall (extra : option (nat * cell)) E M n a p q ret K d f g H cs ds xs x ys y,
+  let v := constraint_value xs x in let w := constraint_value ys y in
+  let L := around_local extra (one_memory M d v) in
+  let J := match extra with Some (j,_) => Automatic j :: Automatic d :: K | None => Automatic d :: K end in
+  let node := ends (pair_with extra ret a p q n d) J (State L f) (constraint_reply true w) in
+  a < d -> d < f -> (match extra with Some (j,_) => d < j < f | None => True end) ->
+  lookup a M = Some (Cell g (around (with_disjunctions H ds) cs)) ->
+  exists price N tick result,
+    passage E price node (ends ret K (State N tick) result) /\ disj_change a M H cs N result.
+Proof.
+  intros * Before Later Between Old.
+  destruct (append_locals_exact extra E M n a p q ret K d f g H cs ds xs x ys y Before Later Between Old)
+    as (price & N & tick & result & Text & Effect).
+  exists price,N,tick,result. exact (conj Text (appended_change _ _ _ _ _ _ _ _ _ _ Effect)).
 Qed.
 
 Lemma push_pair : forall E M n a p q ret K d f g H cs ds xs x ys y,
@@ -274,6 +306,35 @@ Proof.
   exact (append_locals None E M n a p q ret K d f g H cs ds xs x ys y Early Later I Read).
 Qed.
 
+Lemma either_append_exact : forall E M n a p q j k ret K d f g H cs ds xs x ys y,
+  let v := constraint_value xs x in let w := constraint_value ys y in
+  let L := one_memory (either_memory M n j k) d v in
+  let J := Automatic d :: either_stack n ret K in
+  let node := ends (other_after a p q n d) J (State L f) (constraint_reply true w) in
+  a < n -> S n < d -> d < f ->
+  lookup a M = Some (Cell g (around (with_disjunctions H ds) cs)) ->
+  exists price N tick result,
+    passage E price node (ends ret K (State N tick) result) /\ appended_pair a M g H cs ds v w N result.
+Proof.
+  intros * Early Before Later Old.
+  set (base := either_memory M n j k).
+  assert (Get : lookup a base = Some (Cell g (around (with_disjunctions H ds) cs))).
+  { unfold base,either_memory,factor_memory. do 2 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Old. }
+  destruct (append_locals_exact None E base n a p q (fun x => Leave (Leave (Return x))) (either_stack n ret K)
+      d f g H cs ds xs x ys y ltac:(lia) Later I Get) as (price & N & clock & result & Push & Effect).
+  destruct Effect as [(-> & e & -> & Allocation)|(-> & ->)].
+  - exists price,M,clock,(Thrown e).
+    split;[|left;split;[reflexivity|exists e;now split]].
+    rewrite <- (app_nil_r price). eapply passage_join;[exact Push|].
+    apply pass_drop. apply linear_throw.
+  - set (cl := Cell (S g) (around (with_disjunctions H (ds ++ [VVec (RClass C_LinearConstraint) [v;w]])) cs)).
+    exists price,(update a cl M),clock,(Normal (accepted VUnit)).
+    split;[|right;split;reflexivity].
+    rewrite <- (app_nil_r price). eapply passage_join;[exact Push|].
+    unfold base,either_memory,factor_memory. do 2 rewrite NativeUnrTableTree.update_cons_ne by lia.
+    apply pass_leave. apply pass_leave. step_control. apply resting.
+Qed.
+
 Lemma either_append : forall E M n a p q j k ret K d f g H cs ds xs x ys y,
   let v := constraint_value xs x in let w := constraint_value ys y in
   let L := one_memory (either_memory M n j k) d v in
@@ -285,22 +346,9 @@ Lemma either_append : forall E M n a p q j k ret K d f g H cs ds xs x ys y,
     passage E price node (ends ret K (State N tick) result) /\ disj_change a M H cs N result.
 Proof.
   intros * Early Before Later Old.
-  set (base := either_memory M n j k).
-  assert (Get : lookup a base = Some (Cell g (around (with_disjunctions H ds) cs))).
-  { unfold base,either_memory,factor_memory. do 2 rewrite NativeCxxHeapLogic.lookup_cons_ne by lia. exact Old. }
-  destruct (push_pair E base n a p q (fun x => Leave (Leave (Return x))) (either_stack n ret K)
-      d f g H cs ds xs x ys y ltac:(lia) Later Get) as (price & N & clock & result & Push & Effect).
-  destruct Effect as [(-> & e & ->)|(tag & ns & -> & ->)].
-  - exists price,M,clock,(Thrown e).
-    split;[|left;split;[reflexivity|now exists e]].
-    rewrite <- (app_nil_r price). eapply passage_join;[exact Push|].
-    apply pass_drop. apply linear_throw.
-  - set (cl := Cell tag (around (with_disjunctions H ns) cs)).
-    exists price,(update a cl M),clock,(Normal (accepted VUnit)).
-    split;[|right;exists tag,ns;split;reflexivity].
-    rewrite <- (app_nil_r price). eapply passage_join;[exact Push|].
-    unfold base,either_memory,factor_memory. do 2 rewrite NativeUnrTableTree.update_cons_ne by lia.
-    apply pass_leave. apply pass_leave. step_control. apply resting.
+  destruct (either_append_exact E M n a p q j k ret K d f g H cs ds xs x ys y Early Before Later Old)
+    as (price & N & tick & result & Text & Effect).
+  exists price,N,tick,result. exact (conj Text (appended_change _ _ _ _ _ _ _ _ _ _ Effect)).
 Qed.
 
 Lemma failed_finish : forall E M n a p q j k ret K d f v,
