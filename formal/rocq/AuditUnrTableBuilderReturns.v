@@ -249,6 +249,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.boolean_payload
   NativeUnrTableBuilderReturns.reverse_turn_in_run
   NativeUnrTableBuilderReturns.answer_comparison
+  NativeUnrTableBuilderReturns.range_reverse_in_run
+  NativeUnrTableBuilderReturns.singleton_reverse_in_run
   NativeUnrTableBuilderReturns.empty_reverse_in_run
   NativeUnrTableBuilderReturns.resume_boolean
   NativeUnrTableBuilderReturns.boolean_reverse_in_run
@@ -267,6 +269,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.installed_in_prefix_from
   NativeUnrTableBuilderReturns.installed_range
   NativeUnrTableBuilderReturns.expected_installed
+  NativeUnrTableBuilderReturns.range_difference_in_run
   NativeUnrTableBuilderReturns.read_difference_in_run
   NativeUnrTableBuilderReturns.boolean_range
   NativeUnrTableBuilderReturns.advance_right
