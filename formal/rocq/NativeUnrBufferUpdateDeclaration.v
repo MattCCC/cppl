@@ -28,7 +28,8 @@ Definition typed_init sc clean t i :=
   (clean || fixed_type t) &&
   match resolved kernel_names sc t, i with
   | Some u, IEq _ => ordinary_type u && local_kind u
-  | Some (ROpt _), INone | Some RStr, INone => true
+  | Some (ROpt t), INone => assignable_optional t
+  | Some RStr, INone => true
   | _,_ => false end.
 Fixpoint other_entry s :=
   match s with SSeq a _ | SBlock a => other_entry a | SWhile _ _ => true | _ => false end.
@@ -65,7 +66,7 @@ Proof.
   intros * Env Typed Checked Look Ret. apply andb_prop in Typed as [Fixed Ty].
   rewrite (resolved_local _ _ _ _ _ _ _ _ Env Fixed) in Look. rewrite Look in Ty.
   destruct i as [|e|es|es]; try solve [destruct u; discriminate Ty].
-  - destruct u; try discriminate Ty; apply Ret; intros; first [exact I|discriminate].
+  - destruct u; try discriminate Ty; apply Ret; intros; first [exact I|discriminate|exact Ty].
   - cbn [Text.init_value]. unfold L.sequel.
     apply (@eval_scope focus record e Checked sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)).
     intro r. assert (TypeOf : ordinary_type u && local_kind u = true) by (destruct u;exact Ty).

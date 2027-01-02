@@ -10,6 +10,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrBufferEndpoint NativeUnrBufferEnd NativeUnrBufferPush.
 From CppL Require NativeKernelBoxes NativeCxxLogic NativeKernelReachedTokens NativeUnrRun NativeUnrSource NativeUnrLibrary.
 From CppL Require Export NativeUnrBufferReview.
+From CppL Require NativeUnrTableMachine NativeUnrTableStored NativeUnrTableAgreement.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Abbreviation enter := (NativeUnrHost.entered captured).
@@ -93,11 +94,14 @@ Definition permitted_update {review : traversal} p (old w : value) :=
   forall before after, old = VPtr before -> w = VPtr (Some after) -> O.whole p -> update_home p.
 
 Definition tracked_class c := negb (Pos.eqb c C_Builder || Pos.eqb c C_Expression).
+Definition assignable_optional t :=
+  match t with RInt _ | REnum _ => true | RClass c => tracked_class c | _ => false end.
 Definition assignment_birth v :=
   match v with
   | VObj c _ => tracked_class c = true
-  | VOpt _ (Some _) | VExp _ _ true _ => False
-  | _ => True end.
+  | VOpt t None => assignable_optional t = true
+  | VInt _ _ | VEnum _ _ | VUninit _ | VPtr _ | VStr _ => True
+  | _ => False end.
 
 Definition plain_update_field f :=
   negb (Pos.eqb f F_values_ || Pos.eqb f F_variables_ || Pos.eqb f F_ranges_ ||
@@ -147,11 +151,15 @@ Proof. intros * Site. destruct watch; first [exact Site|exact (proj2 Site)]. Qed
 Definition range_field f := Pos.eqb f 101 || Pos.eqb f 131.
 Definition explicit_member f := negb (range_field f || Pos.eqb f F_node).
 
-(* Keep the value of the default initializer used for values_. The
-   ordinary Write and container cases are independent of this check. *)
-Definition cache_default :=
-  VMap (Some C_TypedTermOrder) (RClass C_TypedTerm) (RClass C_Expression) [].
-Definition member_initialized f w := f = F_values_ -> w = cache_default.
+(* Use the same table instances as the physical representation. *)
+Definition table_field f : option NativeUnrTableMachine.instance :=
+  if Pos.eqb f F_values_ then Some NativeUnrTableStored.T_values else
+  if Pos.eqb f F_variables_ then Some NativeUnrTableStored.T_variables else
+  if Pos.eqb f F_divisions_ then Some NativeUnrTableStored.T_divisions else
+  if Pos.eqb f F_ranges_ then Some NativeUnrTableStored.T_ranges else None.
+
+Definition member_initialized f w :=
+  forall T, table_field f = Some T -> w = NativeUnrTableAgreement.map_value T [].
 
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
 | Container : forall p w, at_store p true (container_value w) -> same_container p w -> store_site fresh true p w

@@ -3264,11 +3264,12 @@ Proof.
     (prefix & r & v & t & w & post & pi & d & events & last & first & Cut & Begin & Step & Tail & Open &
       Reached & Start & Entry & Birth & Course & Seen & Store & Clock & Old & Live & Declared & History).
   assert (Decide : NativeUnrBufferStack.assignment_birth val \/ ~ NativeUnrBufferStack.assignment_birth val).
-  { destruct val;try (left;exact I).
+  { destruct val;try (left;exact I);try (right;exact (fun H => H)).
     - unfold NativeUnrBufferStack.assignment_birth. destruct (NativeUnrBufferStack.tracked_class c);
         [left;reflexivity|right;discriminate].
-    - destruct o;[right;exact (fun H => H)|left;exact I].
-    - destruct good;[right;exact (fun H => H)|left;exact I]. }
+    - destruct o;[right;exact (fun H => H)|].
+      unfold NativeUnrBufferStack.assignment_birth. destruct (NativeUnrBufferStack.assignable_optional t0);
+        [left;reflexivity|right;discriminate]. }
   destruct Decide as [Writable|Absent].
   - left. assert (Apart : forall j, outside_at j val = true).
     { intro j. destruct (outside_at j val) eqn:Outside;[reflexivity|].

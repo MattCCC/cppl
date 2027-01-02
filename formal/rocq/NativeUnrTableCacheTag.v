@@ -371,7 +371,7 @@ Proof.
       as [[Bad _]|[[_ [(q & f & Eq & _ & _ & Init) _]]|[(old & Get & Op)|[(pre & last & Eq & Which) _]]]].
     + discriminate.
     + rewrite Eq in Path. change (path q ++ [PField f] = [] ++ [PField F_values_]) in Path.
-      apply app_inj_tail in Path. destruct Path as [_ Same]. injection Same as Same. rewrite (Init Same) in Lost. discriminate.
+      apply app_inj_tail in Path. destruct Path as [_ Same]. injection Same as ->. rewrite (Init T_values eq_refl) in Lost. discriminate.
     + pose proof (prior_tag _ _ _ _ [] Root Get ltac:(now rewrite Path) Before) as Prev.
       pose proof (preserved_tag _ _ _ Op Prev) as Good. change (cache_tag w = true) in Good. congruence.
     + rewrite Path in Eq. destruct pre as [|st tail].
@@ -695,6 +695,43 @@ Proof.
         injection Eq as ->. discriminate Guard.
 Qed.
 
+Lemma table_image_at_write : forall i G sigma K s b p w h a N fs k T rows g f U,
+  let d := (sigma,Running (Write b p w h) K s) in
+  checking i -> owed i -> led i G d ->
+  allocation i (G,d) a (VObj C_Builder fs) k ->
+  table_field f = Some U -> field_get f fs = Some (map_value U []) ->
+  root p = a -> assign b (memory s) p w = Some N ->
+  map_at T rows g s (NativeCxxValue.member (at_cell a) f) ->
+  T = U /\ forall val, fetch N (NativeCxxValue.member (at_cell a) f) = Some val ->
+    exists updated, val = map_value T updated.
+Proof.
+  intros * Check Ow Run Born Kind Fresh Root Put Map.
+  assert (Guard : plain_update_field f = false).
+  { unfold plain_update_field. unfold table_field in Kind.
+    destruct (Pos.eqb f F_values_),(Pos.eqb f F_variables_),(Pos.eqb f F_divisions_),(Pos.eqb f F_ranges_);
+      try reflexivity;discriminate. }
+  assert (Init : forall v, range_field f = false ->
+      member_initialized f v -> map_kind U v = true).
+  { intros v _ Default. apply map_kind_is. exists []. exact (Default U Kind). }
+  assert (Good : qualifies (map_kind U) (field_get f fs) = true).
+  { rewrite Fresh. apply map_kind_is. now exists []. }
+  pose proof (fun G sigma K s b p w h N Run Seen =>
+    map_preserved i G sigma K s b p w h a f U N Ow Run Seen Guard Init) as Safe.
+  destruct (field_from_birth _ _ _ _ _ _ _ Check Ow Born Good Safe) as [Frame Before].
+  set (dest := NativeCxxValue.member (at_cell a) f) in *.
+  change (qualifies (map_kind U) (fetch (memory s) dest) = true) in Before.
+  assert (Typed : T = U).
+  { rewrite (map_fetch _ _ _ _ _ Map) in Before. cbn [qualifies] in Before.
+    apply map_kind_is in Before as [xs Eq].
+    destruct T as [kt vt o], U as [kt' vt' o']. unfold map_value in Eq. cbn [i_order i_key i_value] in Eq.
+    injection Eq as -> -> -> _. reflexivity. }
+  subst T. split;[reflexivity|].
+  assert (After : qualifies (map_kind U) (fetch N dest) = true).
+  { destruct (qualifies (map_kind U) (fetch N dest)) eqn:Value;[reflexivity|].
+    exact (False_rect _ (Safe _ _ _ _ _ _ _ _ _ Run Frame Root Put Before Value)). }
+  intros val Read. rewrite Read in After. exact (proj1 (map_kind_is U val) After).
+Qed.
+
 Lemma cache_image_at_write : forall i G sigma K s b p w h a N fs k T rows g,
   let d := (sigma,Running (Write b p w h) K s) in
   checking i -> owed i -> led i G d ->
@@ -705,23 +742,9 @@ Lemma cache_image_at_write : forall i G sigma K s b p w h a N fs k T rows g,
   T = T_values /\ exists updated, w = map_value T updated.
 Proof.
   intros * Check Ow Run Born Fresh Root Put Map Updated.
-  assert (Init : forall v, range_field F_values_ = false ->
-      member_initialized F_values_ v -> map_kind T_values v = true).
-  { intros v _ Default. apply map_kind_is. exists []. exact (Default eq_refl). }
-  assert (Good : qualifies (map_kind T_values) (field_get F_values_ fs) = true).
-  { rewrite Fresh. apply map_kind_is. now exists []. }
-  pose proof (fun G sigma K s b p w h N Run Seen =>
-    map_preserved i G sigma K s b p w h a F_values_ T_values N Ow Run Seen eq_refl Init) as Safe.
-  destruct (field_from_birth _ _ _ _ _ _ _ Check Ow Born Good Safe) as [Frame Before].
-  change (qualifies (map_kind T_values) (fetch (memory s) (field a)) = true) in Before.
-  assert (Typed : T = T_values).
-  { rewrite (map_fetch _ _ _ _ _ Map) in Before. cbn [qualifies] in Before.
-    apply map_kind_is in Before as [xs Eq].
-    destruct T as [kt vt o]. unfold map_value,T_values in Eq. cbn [i_order i_key i_value] in Eq.
-    injection Eq as -> -> -> _. reflexivity. }
-  subst T. split;[reflexivity|]. apply map_kind_is.
-  destruct (map_kind T_values w) eqn:Now;[reflexivity|].
-  exfalso. refine (Safe _ _ _ _ _ _ _ _ _ Run Frame Root Put Before _). now rewrite Updated.
+  destruct (table_image_at_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ F_values_ T_values
+    Check Ow Run Born eq_refl Fresh Root Put Map) as [Eq After].
+  exact (conj Eq (After _ Updated)).
 Qed.
 
 Definition key_history i z := Updates (fun _ => True) (fun a =>

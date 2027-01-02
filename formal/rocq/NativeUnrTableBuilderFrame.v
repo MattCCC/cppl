@@ -248,7 +248,8 @@ Lemma allocated_builder_at_write : forall i sigma es z s a,
   snd (snd y) = 0 -> H.outside join (snd (snd (A.client_point (fst (snd y))))) = true ->
   B.observes i (A.client_point (fst (snd y))) d -> a < clock y ->
   exists H fs k, led i H d /\ allocation i (H,d) a (VObj C_Builder fs) k /\
-    builder_image (VObj C_Builder fs) /\ field_get F_values_ fs = Some (map_value T_values []).
+    builder_image (VObj C_Builder fs) /\
+    forall f T, NativeUnrBufferStack.table_field f = Some T -> field_get f fs = Some (map_value T []).
 Proof.
   intros * Ready Check Ow Fit Earlier Life prefix y tau1 K1 t1 b1 q1 w1 h1 d Run Size Zero Out View Less.
   destruct Life as (pre & R & old & b & site & c & notes & policy & m & E & tau &
@@ -293,7 +294,13 @@ Proof.
     rewrite Root in First.
     exists H. eexists. exists k. split;[exact (proj1 (suffix_later _ _ _ Check Ow Walk First))|]. split.
     + exists F,rho,J,st. exact (conj Birth (conj Root Walk)).
-    + split;[right;do 10 eexists;reflexivity|reflexivity].
+    + split;[right;do 10 eexists;reflexivity|].
+      intros f T Match. unfold NativeUnrBufferStack.table_field in Match.
+      repeat match type of Match with
+      | context [if Pos.eqb f ?name then _ else _] =>
+        destruct (Pos.eqb f name) eqn:Which;
+          [apply Pos.eqb_eq in Which;subst f;injection Match as <-;reflexivity|clear Which]
+      end. discriminate.
   - assert (All : runs y (j::rest) x) by (econstructor;eassumption).
     pose proof (routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ All _ Run
       ltac:(rewrite Eq,length_app in Len;lia)). lia.

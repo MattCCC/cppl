@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxInduction Nati
   NativeUnrBufferEndpoint NativeUnrBufferStack NativeUnrBufferDecl NativeUnrBufferInput
   NativeUnrBufferOperands NativeUnrBufferDispatch NativeUnrBufferPushText NativeUnrBufferPremiseText
   NativeUnrBufferSwapOperands.
-From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource.
+From CppL Require NativeUnrRun NativeUnrLibrary NativeUnrSource NativeUnrTableAgreement.
 Import ListNotations.
 Local Open Scope string_scope.
 Local Open Scope list_scope.
@@ -259,16 +259,17 @@ Proof.
   - apply actual_scope; [exact Scope|exact Env|exact (list_scope_checked es Test)|apply constructed_scope].
 Qed.
 
-Definition cache_initializer sc (inits : list (string * init)) f :=
+Definition table_initializer sc (inits : list (string * init)) f T :=
   match assoc (fld_name f) inits,fld_init f,resolved kernel_names sc (fld_type f) with
   | None,INone,Some t =>
       match NativeCxxMachine.fresh kernel_layout 8 t with
-      | Some w => value_same w cache_default | None => false end
+      | Some w => value_same w (NativeUnrTableAgreement.map_value T []) | None => false end
   | _,_,_ => false end.
 
 Definition field_ok sc inits f :=
   (match intern kernel_names (fld_name f) with
-    | Some k => explicit_member k && (negb (Pos.eqb k F_values_) || cache_initializer sc inits f)
+    | Some k => explicit_member k &&
+        match table_field k with Some T => table_initializer sc inits f T | None => true end
     | None => true end) &&
   init_ok (match assoc (fld_name f) inits with Some i => i | None => fld_init f end).
 
@@ -284,16 +285,16 @@ Proof.
   assert (Write : forall w, member_initialized name w ->
     respects (L.store false (NativeCxxValue.member this name) w)).
   { intros w Typed K k Ret. left. split;[apply MemberInit;assumption|exact (Ret tt)]. }
-  unfold cache_initializer in Init.
-  destruct (resolved _ _ _) as [t|];[|apply fault_scope].
-  destruct (Pos.eqb name F_values_) eqn:Named.
-  { cbn [negb orb] in Init.
+  destruct (resolved _ _ _) as [t|] eqn:Resolved;[|apply fault_scope].
+  destruct (table_field name) as [T|] eqn:Named.
+  { unfold table_initializer in Init. rewrite Resolved in Init.
     destruct (assoc (fld_name f) inits);[discriminate|].
     destruct (fld_init f);try discriminate. cbn [Text.init_value].
     destruct (aggregate _ _ _);[|intros ?? ?;exact I].
     destruct (NativeCxxMachine.fresh _ _ _) as [w|];[|discriminate].
     apply value_same_iff in Init.
-    intros K k Ret. apply (Write w (fun _ => Init)).
+    intros K k Ret. apply (Write w).
+    { intros U Eq. rewrite Named in Eq. now injection Eq as <-. }
     intros _. exact (IH Fs K k Ret). }
   apply bind_scope.
   - destruct (assoc (fld_name f) inits) as [i|]; [|apply init_scope; [exact F|exact Scope|apply linked_empty]].
@@ -302,7 +303,7 @@ Proof.
     cbn [init_ok forallb] in F. apply andb_prop in F as [E _].
     apply bind_scope; [apply (eval_scope _ E); assumption|intros []; first [apply done_scope|apply fault_scope]].
   - intro. apply bind_scope;[apply Write|intro;apply IH;exact Fs].
-    intro Eq. apply Pos.eqb_neq in Named. contradiction.
+    intros U Eq. rewrite Named in Eq. discriminate.
 Qed.
 
 Definition default_ok (o : option expr) := match o with Some e => numbers e | _ => true end.

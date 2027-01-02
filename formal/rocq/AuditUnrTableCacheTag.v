@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableCacheTag.typed_value
   NativeUnrTableCacheTag.map_kind_is
   NativeUnrTableCacheTag.inner_map
   NativeUnrTableCacheTag.map_preserved
+  NativeUnrTableCacheTag.table_image_at_write
   NativeUnrTableCacheTag.cache_image_at_write
   NativeUnrTableCacheTag.tag_write
   NativeUnrTableCacheTag.tag_move
