@@ -19793,9 +19793,44 @@ Definition last_delivery_before_release i init (end_path front : list event) :=
     e = BeginCell val -> expression (at_cell a) val <> None ->
     List.length earlier < List.length front.
 
-(* A sender has to retire its own automatic before the caller can
-   resume. A copy or move into an immediately following initialization
-   therefore cannot leave the transferred table at the system exit. *)
+(* A retained transfer cannot reach the next expression initialization
+   until after the whole system reply. This includes returns through
+   nested scopes, whether or not the sender retires its own automatic. *)
+From CppL Require NativeUnrCheckSystem.
+
+Definition after_retained_delivery (x : NativeUnrTableRouting.point) e (mid : NativeUnrTableRouting.point) (post : list event) :=
+  forall start back events E tau own h K val k,
+    let target : B.point := (E,(tau,NativeUnrBufferHost.PRunning (Begin val k) K own h)) in
+    on_client x start -> at_table start = false -> B.stepP start = Some (e,back) ->
+    host_walk back events target -> expression (at_cell (next (client h))) val <> None ->
+    exists final rest, events = post ++ rest /\ on_client mid final /\
+      host_walk back post final /\ host_walk final rest target.
+
+Lemma retained_delivery : forall x e y post mid tree,
+  NativeUnrTableRouting.stepP x = Some (e,y) -> runs y post mid ->
+  NativeUnrCheckSlots.retained_until tree y post ->
+  after_retained_delivery x e mid post.
+Proof.
+  intros * Step End Held start back events E tau own h K val k target Client Off Next Walk Expr.
+  destruct (NativeUnrCheckCaller.client_move _ _ _ _ Client Off Step) as (q & Here & Go).
+  rewrite Next in Go. injection Go as <-.
+  destruct (NativeUnrCheckSystem.client_cut _ _ _ Walk _ _ _ End Here) as
+    [(r & [|ev rest] & Cut & Pre & More & [site At])|(final & rest & Part & _ & Last & Run & Tail)].
+  - inversion More;subst. rewrite app_nil_r.
+    exists target,[]. rewrite app_nil_r. split;[reflexivity|]. split;[now exists site|]. split;[exact Walk|constructor].
+  - inversion More as [|? ? [t w] ? ? One Tail];subst.
+    pose proof (Held (events ++ [ev]) (t,w) rest
+      ltac:(now rewrite <- app_assoc)
+      (routed_join _ _ _ _ _ Pre ltac:(econstructor;[exact One|constructor]))) as Out.
+    destruct r as [[D pending] [[[b active] saved notes u] digits]].
+    cbn [A.active fst snd] in At. subst active. unfold target in One.
+    destruct (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ One) as [_ Store].
+    cbn [fst] in Out. rewrite Store in Out.
+    destruct (expression (at_cell (next (client h))) val) as [[l clear]|] eqn:Shape;[|contradiction].
+    rewrite (expression_installed _ _ _ _ _ Shape) in Out. discriminate.
+  - exists final,rest. now split.
+Qed.
+
 From CppL Require NativeUnrCheckLoads.
 Local Abbreviation automatic_here a y :=
   (NativeUnrCheckLoads.segment_slot a (NativeUnrCheckLoads.active_segment y)).
@@ -19823,28 +19858,21 @@ Proof.
     + contradiction.
     + exists pre,z,ev,rest. now split.
   - intros start E tau own h K val k Client Off NotEnd Next.
-    destruct (NativeUnrCheckCaller.client_move _ _ _ _ Client Off Step) as (back & [site At] & Go).
-    rewrite Next in Go. injection Go as <-.
-    destruct (NativeUnrCheckLoads.route_slot _ _ _ _ Step Live) as [Stay|Bad];[|contradiction].
-    destruct post as [|ev rest].
-    { inversion End;subst. contradiction. }
-    inversion End as [|? ? [t w] ? ? One Tail];subst.
-    pose proof (Held [ev] (t,w) rest eq_refl ltac:(econstructor;[exact One|constructor])) as Out.
-    destruct y as [[D pending] [[[b active] saved notes u] digits]].
-    cbn [A.active fst snd] in At. subst active.
-    destruct (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ One) as [_ Store].
-    cbn [fst] in Out. rewrite Store in Out.
-    destruct (expression (at_cell (next (client h))) val) as [[l clear]|] eqn:Shape;[|reflexivity].
-    rewrite (expression_installed _ _ _ _ _ Shape) in Out. discriminate.
+    destruct (expression (at_cell (next (client h))) val) as [pair|] eqn:Shape;[|reflexivity].
+    destruct (retained_delivery _ _ _ _ _ _ Step End Held start _ [] E tau own h K val k
+      Client Off Next (Stay _ _ _ _) ltac:(rewrite Shape;discriminate)) as (_ & rest & Eq & _).
+    destruct post;[|discriminate]. inversion End;subst.
+    destruct (NativeUnrCheckLoads.route_slot _ _ _ _ Step Live);contradiction.
 Qed.
 
 Definition system_release i init es z left :=
   NativeUnrCheckResume.returned_segment (fun prefix path previous mid final result =>
-    empty_expressions (fst previous) /\
+    empty_expressions (fst previous) /\ NativeUnrCheckResume.reentry_before_delivery mid final /\
     exists tree, tree <> Leaf /\ NativeUnrCheckResume.delivered_tree previous mid final result tree /\
       NativeUnrCheckSlots.release_event i init (prefix ++ path) mid tree (fun front r v e t =>
         List.length prefix <= List.length front /\
         installed_fields i init prefix front (r,v) (unrecovered_at (r,v) e mid) /\
+        (forall post, prefix ++ path = front ++ e :: post -> after_retained_delivery (r,v) e mid post) /\
         last_delivery_before_release i init (prefix ++ path) front /\
         ((exists E mem l x ds, NativeUnrCheckSlots.charged_release i init front r v e t tree E mem l x ds) \/
           NativeUnrCheckSlots.accountable_local i init front r v e t tree))) i init es z left.
@@ -19856,14 +19884,14 @@ Lemma released_in_system : forall i init es z left,
 Proof.
   intros * Ready Ow Fit Earlier Prior
     (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & args & k & J &
-     rho & out & d & result & Cut & Start & Body & Tail & Past & Seen & (Clean & tree & Many & Reply) & Rest).
+     rho & out & d & result & Cut & Start & Body & Tail & Past & Seen & (Clean & Reentry & tree & Many & Reply) & Rest).
   pose proof Reply as [Here [Flat [Flat' [Out _]]]].
   exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
   refine (conj Cut (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _ Rest))))))).
   split.
   { split;[exact Clean|]. intros l q Present.
     rewrite (NativeUnrCheckCaller.no_fields _ Flat) in Present. discriminate. }
-  exists tree. split;[exact Many|]. split;[exact Reply|].
+  split;[exact Reentry|]. exists tree. split;[exact Many|]. split;[exact Reply|].
   assert (Bound : List.length (prefix ++ fs) <= List.length es) by (rewrite Cut,!length_app;lia).
   assert (Nonempty : detached (fst (fst mid)) <> Leaf) by (unfold detached;rewrite Out;exact Many).
   destruct (detached_origin i init _ Ready Ow Fit Earlier Prior _ _ Bound
@@ -19883,6 +19911,9 @@ Proof.
       _ _ _ _ _ _ _ _ _ _ _ Start Seen _ _ _ _ _ _ Run _ Here p slot Header Active).
     rewrite length_app,Eq,length_app in Bound. lia.
   - split.
+    { intros later Eq. rewrite Taken in Eq. apply app_inv_head in Eq. injection Eq as <-.
+      exact (retained_delivery _ _ _ _ _ _ Step End Held). }
+    split.
     { intros pre r0 v0 ev s0 w0 after addr val Split Run Move
         (b & st & E & sigma & data & cb & K & own & h & _ & _ & Ev & Store) -> Expr.
       injection Ev as <-.

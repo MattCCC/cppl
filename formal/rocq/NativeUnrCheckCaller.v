@@ -621,6 +621,18 @@ Definition preserves_roots (u v : Route.store) :=
   forall tree, NativeUnrTableStorage.outgoing (fst v) = Some tree ->
     NativeUnrTableStorage.outgoing (fst u) = Some tree.
 
+Lemma local_not_expression : forall i v, local_value i v ->
+  forall p, NativeUnrTableStorage.expression p v = None.
+Proof.
+  intro i. fix Descend 1. intros v Valid address. destruct v;try reflexivity.
+    - destruct fields as [|[key first] rest];[reflexivity|]. destruct first;try reflexivity.
+      cbn [NativeUnrTableStorage.expression]. destruct (Pos.eqb _ C_Expression) eqn:Test;[|reflexivity].
+      apply Pos.eqb_eq in Test. subst. pose proof (node i _ Valid) as Bad. discriminate.
+    - destruct o as [body|];[|reflexivity].
+      refine (Descend body (local_get i [PSome] _ _ _ Valid) _). reflexivity.
+    - destruct good;[|reflexivity]. refine (Descend v (local_get i [PSome] _ _ _ Valid) _). reflexivity.
+Qed.
+
 Lemma local_headers : forall i x p e y, on_client x p ->
   (forall E tau K own h val k, p = (E,(tau,PRunning (Begin val k) K own h)) -> local_value i val) ->
   Route.stepP x = Some (e,y) -> preserves_roots (fst x) (fst y).
@@ -634,15 +646,7 @@ Proof.
   pose proof (proj2 (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step)) as Start.
   change (In (l,q) (NativeUnrTableStorage.headers (fst t))) in Hit.
   rewrite Start in Hit.
-  assert (No : forall v, local_value i v -> forall p, NativeUnrTableStorage.expression p v = None).
-  { fix Descend 1. intros v Valid address. destruct v;try reflexivity.
-    - destruct fields as [|[key first] rest];[reflexivity|]. destruct first;try reflexivity.
-      cbn [NativeUnrTableStorage.expression]. destruct (Pos.eqb _ C_Expression) eqn:Test;[|reflexivity].
-      apply Pos.eqb_eq in Test. subst. pose proof (node i _ Valid) as Bad. discriminate.
-    - destruct o as [body|];[|reflexivity].
-      refine (Descend body (local_get i [PSome] _ _ _ Valid) _). reflexivity.
-    - destruct good;[|reflexivity]. refine (Descend v (local_get i [PSome] _ _ _ Valid) _). reflexivity. }
-  unfold NativeUnrTableStorage.begin_cell in Hit. rewrite (No val Local) in Hit.
+  unfold NativeUnrTableStorage.begin_cell in Hit. rewrite (local_not_expression i val Local) in Hit.
   destruct val;try exact (Clear _ _ Hit).
   - destruct (Pos.eqb _ C_Builder) eqn:Test;[|exact (Clear _ _ Hit)].
     apply Pos.eqb_eq in Test. subst. pose proof (node i _ Local) as Bad. discriminate.
@@ -650,14 +654,21 @@ Proof.
     injection Eq as <- _. reflexivity.
 Qed.
 
+Lemma public_begin : forall i E tau K own h v k,
+  protected false i (E,(tau,PRunning (Begin v k) K own h)) -> local_value i v.
+Proof.
+  intros * Safe.
+  destruct Safe as [[Code _]|[Span|[_ Relay]]];[exact (proj1 Code)| |].
+  - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Span)).
+  - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Relay)).
+Qed.
+
 Lemma public_headers : forall i x p e y, on_client x p -> protected false i p ->
   Route.stepP x = Some (e,y) -> preserves_roots (fst x) (fst y).
 Proof.
   intros * Here Safe Step. refine (local_headers i x p e y Here _ Step).
   intros * ->.
-  destruct Safe as [[Code _]|[Span|[_ Relay]]];[exact (proj1 Code)| |].
-  - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Span)).
-  - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Relay)).
+  exact (public_begin _ _ _ _ _ _ _ _ Safe).
 Qed.
 
 Lemma join_roots : forall r s t, preserves_roots r s -> preserves_roots s t -> preserves_roots r t.

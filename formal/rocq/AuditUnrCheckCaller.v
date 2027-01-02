@@ -12,6 +12,8 @@ Print Assumptions NativeUnrCheckCaller.before_entry
   NativeUnrCheckCaller.client_move
   NativeUnrCheckCaller.no_fields
   NativeUnrCheckCaller.transfer_at_roots
+  NativeUnrCheckCaller.local_not_expression
+  NativeUnrCheckCaller.public_begin
   NativeUnrCheckCaller.local_headers
   NativeUnrCheckCaller.join_roots
   NativeUnrCheckCaller.roots_in_run

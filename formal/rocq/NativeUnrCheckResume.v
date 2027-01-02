@@ -471,11 +471,52 @@ Definition returned_tree i init es z left tree :=
   returned_matching (fun previous mid final result => delivered_tree previous mid final result tree)
     i init es z left.
 
+From CppL Require NativeUnrCheckSystem.
+
+(* The public caller cannot initialize an expression on its own. Match
+   any proposed continuation to the actual prefix, up to the next
+   translation or checker call. *)
+Definition reentry_before_delivery (mid : Route.point) final :=
+  forall events E tau K own h v k,
+    let target : B.point := (E,(tau,PRunning (Begin v k) K own h)) in
+    walk B.point event NativeUnrTablePickedHost.non_table_step final events target ->
+    NativeUnrTableStorage.expression (at_cell (next (NativeUnrBufferMachine.client h))) v <> None ->
+    exists pre e post y q, events = pre ++ e :: post /\ runs mid pre y /\
+      walk B.point event NativeUnrTablePickedHost.non_table_step final pre q /\
+      on_client y q /\ crossing q /\ preserves_roots (fst mid) (fst y).
+
+Lemma reentry_on_run : forall i mid suffix z final d,
+  ready i -> owed i -> fit (environment i) -> runs mid suffix z ->
+  (forall p, on_client z p -> NativeUnrTablePickedHost.at_table p = true) ->
+  on_client mid final -> fst final = actual i -> B.client_at i final d ->
+  protected false i final -> reentry_before_delivery mid final.
+Proof.
+  intros * Ready Ow Fit Tail At End Env [Raw [Track Outside]] Safe.
+  pose proof Track as (G & Lead & _).
+  destruct (led_reaches i G d Ready Lead) as (start & choices & Before).
+  assert (Seen : B.observes i final d).
+  { split;[exact Env|]. split;[exact Ow|]. split;[exact Fit|]. split;[exact Raw|].
+    destruct (snd (snd final));try contradiction;exact Track. }
+  intros events E tau K own h v k target Walk Expr.
+  destruct (NativeUnrCheckSystem.client_cut _ _ _ Walk _ _ _ Tail End)
+    as [(dest & rest & _ & Run & _ & [site Arrived])|(last & [|ev after] & _ & Many & Here & _ & More)].
+  - destruct (public_prefix i start Ready events mid final dest Run End _ _ Before Seen Safe)
+      as [(q & [place Eq] & Local)|(pre & e & post & y & q & theta & r & Cut & Prefix & _ & Path & Kept & Here & _ & _ & _ & Hit)].
+    + rewrite Arrived in Eq. injection Eq as _ <-. apply public_begin in Local.
+      exact (False_rect _ (Expr (local_not_expression _ _ Local _))).
+    + exists pre,e,post,y,q. now split.
+  - contradiction.
+  - inversion More as [|? ? ? ? ? One _];subst.
+    pose proof (proj1 (NativeUnrTablePickedHost.non_table_step_exact _ _ _ One)) as Off.
+    rewrite (At _ Here) in Off. discriminate.
+Qed.
+
 (* Earlier systems may have returned different expressions. Keep the tree
    at this boundary and locate a whole call which started with no rows. *)
 Definition clean_return i init es z left :=
   returned_matching (fun previous mid final result =>
     detached (fst previous) = NativeKernelOrderedTable.Leaf /\
+    reentry_before_delivery mid final /\
     exists tree, tree <> NativeKernelOrderedTable.Leaf /\ delivered_tree previous mid final result tree)
     i init es z left.
 
@@ -656,7 +697,12 @@ Proof.
       split;[exact (Register _ Here)|]. intros Nonempty.
       assert (Next : detached (fst previous) = NativeKernelOrderedTable.Leaf ->
         clean_return i init es z (S (List.length tail))).
-      { intro Empty. unfold clean_return. apply Register. split;[exact Empty|]. exists tree. now split. }
+      { intro Empty. unfold clean_return. apply Register. split;[exact Empty|].
+        split;[|exists tree;now split].
+        refine (reentry_on_run i mid suffix z final source Ready Ow Fit Tail _ At eq_refl View
+          (restored _ _ _ _ _ _ _ _ _ _ _ Safe View Later _)).
+        - intros q [st Eq]. cbn [z A.active fst snd] in Eq. injection Eq as _ <-. exact Call.
+        - intros v Eq. split;[exact (Local v Eq)|contradiction]. }
       unfold detached in Next. destruct (NativeUnrTableStorage.outgoing (fst previous)) as [prior|];
         [destruct prior|];try exact (Next eq_refl).
       refine (matching_before _ _ _ _ _ _ _ _ (proj2 (Old _ eq_refl) ltac:(discriminate))).
