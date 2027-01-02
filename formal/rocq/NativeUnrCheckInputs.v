@@ -3775,10 +3775,10 @@ Proof.
   exact (birth_width _ _ _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Opened Open Here _ _ _ Positive Width).
 Qed.
 
-Definition selected_lifetime i init es z q h l T rows val :=
+Definition selected_lifetime i init es z q h l T rows body val :=
   ~ Forall (fun st => st=PSome) (NativeCxxValue.path l) \/
-  (NativeUnrCheckSlots.selected_residence i init es z (root q) h
-    (List.length (NativeCxxValue.path l)) val /\
+  (NativeUnrCheckSlots.selected_body i init es z (root q) h
+    (List.length (NativeCxxValue.path l)) body val /\
    (rows = ([] : list (value * value)) \/
     registered_width i init es z q h (List.length (NativeCxxValue.path l)) T (List.length rows))).
 
@@ -3799,7 +3799,7 @@ Lemma selected_after_insertion : forall i init es z q s h body l T rows ty x val
   lookup (root q) (memory s) = Some (Cell h body) ->
   path_get (NativeCxxValue.path l) body =
     Some (NativeUnrCheckSlots.loaded_expression F_terms T rows F_constant ty x) ->
-  selected_lifetime i init es z q h l T rows val.
+  selected_lifetime i init es z q h l T rows body val.
 Proof.
   intros * Ready Ow Fit Earlier Prior Check Final Opened Paid Here Get.
   destruct (Forall_dec (fun st => st=PSome) (fun st => ltac:(destruct st;first [left;reflexivity|right;discriminate]))
@@ -3809,7 +3809,8 @@ Proof.
   assert (Width : NativeUnrCheckSlots.terms_width depth T (List.length rows) body).
   { exists rows,[(F_constant,VInt ty x)]. split;[now rewrite <- Path|reflexivity]. }
   split.
-  { exact (NativeUnrCheckSlots.selection_lifetime _ _ _ _ _ _ _ _ _ _
+  { refine (NativeUnrCheckSlots.selected_body_at _ _ _ _ _ _ _ _ _ _ Check Ow Here Opened _).
+    exact (NativeUnrCheckSlots.selection_lifetime _ _ _ _ _ _ _ _ _ _
       Ready Check Ow Fit Earlier Prior Here (proj1 (NativeUnrCheckSlots.width_shape _ _ _ _ Width)) Final Opened). }
   destruct rows as [|r rows];[now left|right].
   exact (receipt_width _ _ _ _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Opened Paid Here Width ltac:(cbn;lia)).
@@ -3825,7 +3826,7 @@ Definition charge_case i init es z q (f : value -> command) s :=
     NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
     path_get (NativeCxxValue.path l) body = Some payload /\
     (exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val /\
-      selected_lifetime i init es z q h l T rows val) /\
+      selected_lifetime i init es z q h l T rows body val) /\
     ((fetch (memory s) l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0) \/
      (fetch (memory s) l = Some payload /\
        (NativeKernelExpressionRead.read_expression payload = None \/

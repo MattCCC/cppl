@@ -3237,9 +3237,129 @@ Proof.
   destruct g;[left;split;[reflexivity|now apply Stayed]|right;split;[lia|apply Changed;lia]].
 Qed.
 
-Definition selected_residence i init es (z : point) a g depth val :=
-  (0 < g /\ NativeUnrBufferStack.assignment_birth val /\
-    forall j, outside_at j val = true) \/
+From CppL Require NativeCxxUnitRules NativeKernelSelectorReplacement NativeUnrBufferDirect
+  NativeUnrBufferDamage NativeUnrBufferRepairShape NativeUnrBufferStoreSites.
+
+Section ExpectedSlots.
+Import NativeKernelSelectorReplacement NativeUnrBufferDefinitions NativeUnrBufferStoreSites
+  NativeUnrBufferDamage NativeUnrBufferDirect NativeUnrBufferRepairShape.
+
+Definition expected_type test v :=
+  match v with VExp t e _ _ => test t e | _ => true end.
+
+Lemma changed_expected : forall test old b w,
+  NativeUnrBufferStack.changed old b w ->
+  expected_type test old = true -> expected_type test w = true.
+Proof.
+  intros * Change. destruct Change;try reflexivity.
+  - intros Before. destruct w;try reflexivity.
+    unfold adapt in H. revert H. generalize conversion_depth. intros n H. destruct old.
+    all: try match type of H with coerce _ _ _ _ = _ =>
+      destruct n;[discriminate H|];
+      pose proof (NativeCxxUnitRules.coerce_fixed _ _ _ _ _ H 0) as Fixed;
+      clear H;rename Fixed into H end.
+    all: repeat match type of H with context[if ?b then _ else _] => destruct b end.
+    all: try discriminate H;try solve [destruct good;injection H as <- <-;exact Before].
+    all: destruct v;try discriminate H.
+    all: repeat match type of H with context[if ?b then _ else _] => destruct b;try discriminate H end.
+  - intros Before. destruct old;try reflexivity;try exact Before.
+    cbn [moved_from]. destruct (Pos.eqb _ _);reflexivity.
+Qed.
+
+Lemma nested_expected : forall test st tail v w u,
+  path_set (st :: tail) w v = Some u -> expected_type test v = expected_type test u.
+Proof.
+  intros * Put. apply NativeKernelPathReplacement.path_write_parts in Put as (old & y & Read & Sub & Write).
+  destruct st,v;try discriminate Read;try discriminate Write.
+  1: { cbn [step_set] in Write. destruct (field_set _ _ _);[injection Write as <-;reflexivity|discriminate]. }
+  1: { cbn [step_set] in Write. destruct (Nat.eqb _ _);[injection Write as <-;reflexivity|discriminate]. }
+  1: { cbn [step_set] in Write. destruct (list_set _ _ _);[injection Write as <-;reflexivity|discriminate]. }
+  1-4: first [destruct o | destruct good];try discriminate Read;injection Write as <-;reflexivity.
+  apply row_replacement in Write as (? & ? & ? & ? & ? & ? & _ & -> & _). reflexivity.
+Qed.
+
+Lemma expected_store : forall i G sigma K s b p w k M test,
+  owed i -> led i G (sigma,Running (Write b p w k) K s) ->
+  assign b (memory s) p w = Some M ->
+  qualifies (expected_type test) (fetch (memory s) (at_cell (root p))) = true ->
+  qualifies (expected_type test) (fetch M (at_cell (root p))) = true.
+Proof.
+  intros * Ow Run Put Before. unfold assign in Put.
+  destruct (lookup (root p) (memory s)) as [old|] eqn:Read;[|discriminate].
+  destruct (current _ _) eqn:Cur;[|discriminate].
+  destruct (path_set _ _ _) as [u|] eqn:SetAt;[|discriminate]. injection Put as <-.
+  unfold fetch in Before |- *. cbn [root at_cell] in Before |- *.
+  rewrite Read in Before. rewrite (lookup_update_same _ _ _ _ Read).
+  change (expected_type test u = true).
+  change (expected_type test (contents old) = true) in Before.
+  destruct (NativeCxxValue.path p) as [|st tail] eqn:Route.
+  2: { now rewrite <- (nested_expected test _ _ _ _ _ SetAt). }
+  injection SetAt as <-.
+  destruct (whole_store _ _ _ _ _ _ _ _ _ Ow Run Route)
+    as [[_ Container]|(v & Get & Op)].
+  - destruct w;try reflexivity;contradiction.
+  - unfold fetch in Get. rewrite Read,Cur,Route in Get. injection Get as <-.
+    exact (changed_expected _ _ _ _ Op Before).
+Qed.
+
+Lemma expected_suffix : forall i a start z test, checking i -> owed i ->
+  prefix_at i start -> a < O.bound (world_at start) -> NativeUnrBufferOrigins.follows i start z ->
+  holds_at (at_cell a) (expected_type test) start = true ->
+  holds_at (at_cell a) (expected_type test) z = true.
+Proof.
+  intros * Check Ow Run Bound Walk Good.
+  destruct (holds_at (at_cell a) (expected_type test) z) eqn:Final;[reflexivity|].
+  destruct (NativeUnrBufferDamage.first_loss _ (NativeUnrBufferOrigins.advances i) (holds_at (at_cell a) (expected_type test)) _ _ Walk Good Final)
+    as (u & v & Prefix & Before & Edge & After & Rest).
+  pose proof (followed_before _ _ _ _ _ Prefix) as To.
+  destruct (suffix_later _ _ _ Check Ow To Run) as [Now Later].
+  pose proof (Nat.lt_le_trans _ _ _ Bound (O.later_bound _ _ Later)) as Below.
+  destruct (projection_changed i (at_cell a) (expected_type test) _ _ Check Ow Now Below Edge Before After)
+    as (G & sigma & b & p & w & h & J & s & M & -> & -> & Root & Put).
+  change (root p = a) in Root. subst a. rewrite <- After.
+  exact (expected_store _ _ _ _ _ _ _ _ _ _ test Ow Now Put Before).
+Qed.
+
+Lemma expected_since : forall i a val start pi events last s g body test,
+  checking i -> owed i -> NativeUnrTableCacheTag.declared_value i a val start ->
+  course drawing reply event count (stepping i) pi start events last ->
+  store_of (snd last) = Some s -> lookup a (memory s) = Some (Cell g body) ->
+  expected_type test val = true -> expected_type test body = true.
+Proof.
+  intros * Check Ow (G & sigma & k & K & init & BeginAt & -> & ->) Walk End Read Typed.
+  set (d := (sigma,Running (k (at_cell (next init))) (Automatic (next init)::K) (born val init))) in *.
+  set (u := (ghosted G (Running (Begin val k) K init),d)).
+  assert (Start : prefix_at i u).
+  { exact (LedNext i _ _ (reply_at (environment i) 0) (BeginCell val) d BeginAt eq_refl). }
+  destruct (NativeUnrTableCacheTag.course_follows _ _ _ _ _ Walk (fst u)) as (H & Chain).
+  assert (Good : holds_at (at_cell (next init)) (expected_type test) u = true).
+  { change (qualifies (expected_type test) (fetch (memory (born val init)) (at_cell (next init))) = true).
+    unfold fetch. cbn [born memory at_cell root lookup]. rewrite Nat.eqb_refl. exact Typed. }
+  pose proof (expected_suffix i (next init) u (H,last) test Check Ow Start (Nat.lt_succ_diag_r _) Chain Good) as Kept.
+  unfold holds_at in Kept. cbn [snd] in Kept. rewrite End in Kept.
+  unfold fetch in Kept. cbn [at_cell root] in Kept. rewrite Read in Kept. exact Kept.
+Qed.
+
+Lemma expected_origin : forall i a val start pi events last s g t e good payload,
+  checking i -> owed i -> NativeUnrTableCacheTag.declared_value i a val start ->
+  course drawing reply event count (stepping i) pi start events last ->
+  store_of (snd last) = Some s -> lookup a (memory s) = Some (Cell g (VExp t e good payload)) ->
+  exists before old, val = VExp t e before old.
+Proof.
+  intros * Check Ow Declared Walk End Read.
+  set (test := fun x y => negb (NativeCxxOperands.type_same x t && NativeCxxOperands.type_same y e)).
+  destruct (expected_type test val) eqn:Tag.
+  { pose proof (expected_since _ _ _ _ _ _ _ _ _ _ _ Check Ow Declared Walk End Read Tag) as Bad.
+    change (negb (NativeCxxOperands.type_same t t && NativeCxxOperands.type_same e e) = true) in Bad.
+    rewrite (proj2 (NativeCxxOperands.type_same_iff _ _) (eq_refl t)),
+      (proj2 (NativeCxxOperands.type_same_iff _ _) (eq_refl e)) in Bad. discriminate. }
+  destruct val;try discriminate Tag. cbn [expected_type test] in Tag.
+  apply negb_false_iff in Tag. apply andb_prop in Tag as [One Two].
+  apply NativeCxxOperands.type_same_iff in One,Two. subst. now eexists _,_.
+Qed.
+End ExpectedSlots.
+
+Definition resident_header i init es (z : point) a depth val :=
   exists prefix r v t w post,
     es = prefix ++ BeginCell val :: post /\
     runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (BeginCell val,(t,w)) /\
@@ -3250,6 +3370,36 @@ Definition selected_residence i init es (z : point) a g depth val :=
     nested_retained depth a (fst t) (fst (fst z)) /\
     (depth = 0 -> tracked_rows i init (List.length (prefix ++ [BeginCell val])) (List.length es)
       a (fst t) (fst (fst z))).
+
+Definition selected_residence i init es (z : point) a g depth val :=
+  (0 < g /\ NativeUnrBufferStack.assignment_birth val /\
+    forall j, outside_at j val = true) \/
+  resident_header i init es z a depth val.
+
+Definition selected_body i init es z a g depth body val :=
+  match body with
+  | VExp t e _ _ =>
+      (exists old, val = VExp t e true old) /\ resident_header i init es z a depth val
+  | _ => selected_residence i init es z a g depth val
+  end.
+
+Lemma selected_body_at : forall i init es z a g body s val depth,
+  NativeUnrBufferDefinitions.checking i -> owed i -> lookup a (memory s) = Some (Cell g body) ->
+  selected_generation i init es z a g body s val ->
+  selected_residence i init es z a g depth val ->
+  selected_body i init es z a g depth body val.
+Proof.
+  intros * Check Ow Read
+    (prefix & r & v & t0 & w & post & pi & d & events & last & first & _ & _ & _ & _ & _ &
+      _ & _ & _ & _ & Course & _ & Store & _ & _ & _ & Declared & _) Residence.
+  destruct body;try exact Residence.
+  destruct (expected_origin _ _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Declared Course Store Read)
+    as (before & value & ->).
+  destruct Residence as [[_ [Impossible _]]|Header];[contradiction|].
+  split;[|exact Header].
+  destruct Header as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Bad & _).
+  destruct depth;[discriminate Bad|]. destruct before;[now eexists|discriminate Bad].
+Qed.
 
 Lemma selection_lifetime : forall i init es z a g body s val depth,
   ready i -> NativeUnrBufferDefinitions.checking i -> owed i -> fit (environment i) ->

@@ -334,6 +334,13 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.earlier_width
   NativeUnrCheckSlots.width_in_course
   NativeUnrCheckSlots.selected_since_opening
+  NativeUnrCheckSlots.changed_expected
+  NativeUnrCheckSlots.nested_expected
+  NativeUnrCheckSlots.expected_store
+  NativeUnrCheckSlots.expected_suffix
+  NativeUnrCheckSlots.expected_since
+  NativeUnrCheckSlots.expected_origin
+  NativeUnrCheckSlots.selected_body_at
   NativeUnrCheckSlots.selection_lifetime
   NativeUnrCheckSlots.opening_width
   NativeUnrCheckSlots.integral_bill
