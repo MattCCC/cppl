@@ -355,4 +355,6 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.settled_expressions
   NativeUnrCheckInputs.inherited_load
   NativeUnrCheckInputs.read_history
+  NativeUnrCheckInputs.charge_not_guarded
+  NativeUnrCheckInputs.terminal_charged
   NativeUnrCheckInputs.settled_reads.

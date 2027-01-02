@@ -2874,10 +2874,96 @@ Proof.
     injection Copy as Bill _. exact (Wrong Bill).
 Qed.
 
+From CppL Require NativeUnrTableLoanGuard NativeUnrTableSecured.
+Lemma charge_not_guarded : forall E tau own h K q f ds k,
+  let p := ((E,(tau,NativeUnrBufferHost.PRunning (Load q f) K own h)) : B.point) in
+  let after := ((E,(tau,NativeUnrBufferHost.PRunning (Acquire ds k) K own h)) : B.point) in
+  B.stepP p = Some (Action Access,after) ->
+  ~ NativeUnrTableLoanGuard.guarded p /\
+  exists final, before_table p [Action Access; RequestAt (next (NativeUnrBufferMachine.client h)) 0 ds] final.
+Proof.
+  intros * Step.
+  assert (Next : exists final, B.stepP after = Some (RequestAt (next (NativeUnrBufferMachine.client h)) 0 ds,final))
+    by (eexists;reflexivity).
+  destruct Next as [final Ask]. split.
+  - intros Loan. destruct (NativeUnrTableSecured.guard_move _ _ _ Loan Step)
+      as [(l & x & Bad)|[_ Token]];[discriminate|].
+    destruct (NativeUnrTableSecured.guard_move _ _ _ Token Ask)
+      as [(l & x & Bad)|[Bad _]];[discriminate|exact Bad].
+  - exists final. econstructor;[exact Step|]. econstructor;[exact Ask|constructor].
+Qed.
+
+Definition terminal_read i init es (z : Route.point) q f K s :=
+  exists R site tau own h raw l x ds k final active,
+    let p := at_host i tau own h (Load q f) K in
+    let after := at_host i tau own h (Acquire ds k) K in
+    let v := (A.outside false site p,0) in
+    let t := (fst R,(Some (l,x),next_return (snd (snd R)) v (Action Access))) in
+    s = src own h /\ z = (R,v) /\ runs (Route.initial i init) es z /\
+    result_at es i init es z tau own (fun _ => Load q f) K s (Normal (RVal VUnit)) /\
+    fetch (memory s) q = Some raw /\ expression_load q raw = Some (l,x) /\ f raw = Acquire ds k /\
+    Route.stepP z = Some (Action Access,(t,(A.outside false site after,0))) /\
+    Route.copying t (A.outside false site after,0) = Some (actual i,s,l,x,ds) /\
+    B.observes i after (tau,Running (Acquire ds k) K s) /\
+    ~ NativeUnrTableLoanGuard.guarded p /\
+    before_table p [Action Access; RequestAt (next s) 0 ds] final /\
+    NativeUnrCheckCache.cache_birth i init es z active /\
+    ~ known_copy i init es z active es (fst R) s q f.
+
+Lemma terminal_charged : forall i init pi es R b site policy tau q f K own h,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] policy,0)) in
+  let s := src own h in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  reached i init pi (tau,Running (Load q f) K s) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) s ->
+  opened_read i init es z q f K s ->
+  charged_copies i init es z ->
+  terminal_read i init es z q f K s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Past
+    (raw & l & x & ds & k & tail & r0 & v0 & t0 & w0 & rho & held & saved & F & Read & Hit & Ask & _)
+    (_ & _ & pre & r & v & val & t & w & post & Cut & Prefix & One & End & _)
+    (active & Birth & Through).
+  assert (Run : runs (Route.initial i init) es z).
+  { rewrite Cut. refine (NativeUnrTableBufferFrame.routed_join _ _ _ _ _ Prefix _).
+    econstructor;[exact One|exact End]. }
+  destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Run p (ex_intro _ site eq_refl))
+    as (flag & label & n & Outside).
+  unfold z in Outside. injection Outside as <- <- Eq <-. subst policy.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i)) (begun i init)
+      (Stay _ _ _ _) (le_n _) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (psi & source & Reach & View & _).
+  assert (Base : B.observes i p source) by exact (proj1 View).
+  rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ Base) in Base.
+  destruct (NativeUnrTableSorted.acquiring_load i init pi R b site (turn (actual i)) tau q f K own h
+    raw l x ds k Ready Past Base Read Hit Ask) as (Step & Copy & Next).
+  destruct (NativeUnrCheckSlots.direct_client_step _ _ _ _ _ _ _ Step eq_refl eq_refl)
+    as (other & back & On & Action). injection On as _ <-.
+  destruct (charge_not_guarded _ _ _ _ _ _ _ _ _ Action) as (NotArmed & final & Walk).
+  assert (Clear : b = false).
+  { destruct b;[|reflexivity].
+    pose proof (proj2 (NativeUnrTableSecured.secured_before
+      (NativeUnrTableSecured.storage_at_launch NativeUnrTableCacheTag.launched_cache)
+        _ _ Ready Ow Fit _ _ _ Prior Earlier Run) eq_refl) as [[_ [_ [Bad _]]] _].
+    exact (False_rect _ (NotArmed Bad)). }
+  subst b.
+  exists R,site,tau,own,h,raw,l,x,ds,k,final,active.
+  split;[reflexivity|]. split;[reflexivity|]. split;[exact Run|]. split.
+  - exists z,[],site,h. split;[now rewrite app_nil_r|]. split;[exact Run|]. split;[constructor|].
+    split;[reflexivity|]. destruct Base as (_ & _ & _ & Seen & Tracked).
+    exact (conj Seen (conj Tracked I)).
+  - refine (conj Read (conj Hit (conj Ask (conj Step (conj Copy (conj Next
+      (conj NotArmed (conj Walk (conj Birth _))))))))).
+    intro Known. destruct (Through es R site tau own h K q f [] (next s) ds final (eq_sym (app_nil_r es))
+      Run (Stay _ _ _ _) Known Walk) as (data & rest & Bad & _). discriminate.
+Qed.
+
 Definition read_evidence i init es z q f K s :=
   (exists a, NativeUnrCheckCache.cache_birth i init es z a /\ paid_hits i init es z a) /\
   paid_expressions i init es z /\ ~ attached_payload (fst (fst z)) s q f /\
-  opened_read i init es z q f K s.
+  opened_read i init es z q f K s /\ terminal_read i init es z q f K s.
 
 Lemma settled_reads : forall ctx im init pi es R b site policy tau q f K own h,
   let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
@@ -2897,5 +2983,8 @@ Proof.
   destruct (settled_expressions i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)
     as [Detached Direct].
   split;[exact Direct|]. split;[exact Detached|].
-  exact (read_history ctx im init pi es R b site policy tau q f K own h Ow Past Request Paid Missing).
+  pose proof (read_history ctx im init pi es R b site policy tau q f K own h Ow Past Request Paid Missing) as Open.
+  split;[exact Open|].
+  exact (terminal_charged i init pi es R b site policy tau q f K own h Ready Ow Fit Earlier Prior Past Request Open
+    (settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing)).
 Qed.
