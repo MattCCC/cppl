@@ -419,8 +419,8 @@ Qed.
    trace, with its input window, emitted payload and exact continuation. *)
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame.
 
-Definition returned_matching
-    (at_reply : Route.store -> Route.point -> B.point -> ending rv -> Prop) i init es z left :=
+Definition returned_segment
+    (at_reply : list event -> list event -> Route.store -> Route.point -> B.point -> ending rv -> Prop) i init es z left :=
   exists prefix fs mid suffix previous flag s pi picks held mem args k J rho out d result,
     let c := Invoke Translate.system_variant args k in let first := at_host i picks held mem c J in
     let x := (previous,(A.outside flag s first,0)) in
@@ -428,26 +428,43 @@ Definition returned_matching
     let M := memory (src held mem) in
     let final := after i rho held out k J result in
     es = prefix ++ fs ++ suffix /\ runs (Route.initial i init) prefix x /\ runs x fs mid /\
-    runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ at_reply previous mid final result /\
+    runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ at_reply prefix fs previous mid final result /\
     B.client_at i final (rho, ends k J (State M d) result) /\ next (src held mem) < d /\
     left <= List.length suffix /\
     exists pc pl goal ds limits G Fs P,
       system_data M (Invoke Translate.system_variant args) pc pl goal ds limits G Fs P /\
       System.emitted_result ds limits G Fs P result.
 
+Definition returned_matching
+    (at_reply : Route.store -> Route.point -> B.point -> ending rv -> Prop) :=
+  returned_segment (fun _ _ => at_reply).
+
 Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) :=
   returned_matching (fun _ => at_reply).
 
+From CppL Require NativeUnrTableOwnership.
+Local Abbreviation detached := NativeUnrTableOwnership.detached.
+
+Definition delivered_tree previous (mid : Route.point) final (result : ending rv) tree :=
+  on_client mid final /\ root_headers previous /\ root_headers (fst mid) /\
+  NativeUnrTableStorage.outgoing (fst (fst mid)) = Some tree /\ exists value, result = Normal value.
+
 Definition returned_tree i init es z left tree :=
+  returned_matching (fun previous mid final result => delivered_tree previous mid final result tree)
+    i init es z left.
+
+(* Earlier systems may have returned different expressions. Keep the tree
+   at this boundary and locate a whole call which started with no rows. *)
+Definition clean_return i init es z left :=
   returned_matching (fun previous mid final result =>
-    on_client mid final /\ root_headers previous /\ root_headers (fst mid) /\
-    NativeUnrTableStorage.outgoing (fst (fst mid)) = Some tree /\ exists value, result = Normal value)
+    detached (fst previous) = NativeKernelOrderedTable.Leaf /\
+    exists tree, tree <> NativeKernelOrderedTable.Leaf /\ delivered_tree previous mid final result tree)
     i init es z left.
 
 Definition entry_store i init es z left r :=
   root_headers r /\
   forall tree, NativeUnrTableStorage.outgoing (fst r) = Some tree ->
-    returned_tree i init es z left tree.
+    returned_tree i init es z left tree /\ (tree <> NativeKernelOrderedTable.Leaf -> clean_return i init es z left).
 
 Definition returned_translation :=
   returned_by (fun mid final _ => on_client mid final).
@@ -572,8 +589,7 @@ Lemma advance_during : forall i init es R b site u tau cmd K own h,
         ~ walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) prefix first) target -> target) ->
   (forall bound, bound <= List.length post -> upcoming_for i init es z
     (fun r tail => List.length tail < bound /\
-      (root_headers previous ->
-       (j <> Translate.system_variant -> entry_store i init es z (S (List.length post)) previous) ->
+      (entry_store i init es z (S (List.length post)) previous ->
        entry_store i init es z (S (List.length tail)) r)) ->
     (j = Translate.system_variant -> returned_translation i init es z bound) -> target) ->
   target.
@@ -600,7 +616,7 @@ Proof.
       fs mid suffix rho out d result Split Body Tail At View Later
       ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction])) as [Short More].
     refine (Back _ Short (upcoming_map _ _ _ _ _ _ More _) _).
-    { intros r tail [Small Keep]. split;[exact Small|]. intros Clear _.
+    { intros r tail [Small Keep]. split;[exact Small|]. intros [Clear Old].
       assert (Flat : root_headers (fst mid)).
       { intros addr slot Present. apply (Clear addr slot).
         refine (restored_headers _ _ _ Ready Ow Fit PastRows
@@ -612,10 +628,21 @@ Proof.
       destruct (ordinary_exit i init es R b site u tau cmd K own h Ready Ow Fit PastRows Call
         prefix fs mid suffix previous flag s picks held mem args k J rho out d result
         Path Start Body Tail At View TypedReturn) as (value & arm & site' & digits & theta & events & exit_point & Normal & _).
-      exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
-      refine (conj Path (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _
-        (conj View (conj Later (conj Small TypedReturn)))))))))).
-      exact (conj At (conj Clear (conj Flat (conj (Before tree Delivered) (ex_intro _ value Normal))))). }
+      assert (Register : forall test : Route.store -> Route.point -> B.point -> ending rv -> Prop,
+        test previous mid final result -> returned_matching test i init es z (S (List.length tail))).
+      { intros test Accept. exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
+        exact (conj Path (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj Accept
+          (conj View (conj Later (conj Small TypedReturn)))))))))). }
+      assert (Here : delivered_tree previous mid final result tree).
+      { exact (conj At (conj Clear (conj Flat (conj (Before tree Delivered) (ex_intro _ value Normal))))). }
+      split;[exact (Register _ Here)|]. intros Nonempty.
+      assert (Next : detached (fst previous) = NativeKernelOrderedTable.Leaf ->
+        clean_return i init es z (S (List.length tail))).
+      { intro Empty. unfold clean_return. apply Register. split;[exact Empty|]. exists tree. now split. }
+      unfold detached in Next. destruct (NativeUnrTableStorage.outgoing (fst previous)) as [prior|];
+        [destruct prior|];try exact (Next eq_refl).
+      refine (matching_before _ _ _ _ _ _ _ _ (proj2 (Old _ eq_refl) ltac:(discriminate))).
+      lia. }
     intros _.
     exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
     split; [now rewrite Cut,Split|].
@@ -646,10 +673,12 @@ Proof.
       Cut Start Rest Seen Safe ReadSystem Shape Cert Limit Size Valid Good) as [[_ KnownRow]|More].
     + exact (Known (conj (proj1 KnownRow) (or_intror (proj2 KnownRow)))).
     + refine (Back _ (le_n _) (upcoming_map _ _ _ _ _ _ More _) ltac:(discriminate)).
-      intros r tail [Small Keep]. split;[exact Small|]. intros Clear Prior.
+      intros r tail [Small Keep]. split;[exact Small|]. intros [Clear Old].
       destruct (Keep Clear) as [Flat Out]. split;[exact Flat|].
-      intros tree Held. refine (matching_before _ _ _ _ _ _ _ _ (proj2 (Prior ltac:(discriminate)) tree (Out tree Held))).
-      lia.
+      intros tree Held. destruct (Old tree (Out tree Held)) as [Reply First].
+      assert (Le : S (List.length tail) <= S (List.length post)) by lia.
+      split;[exact (matching_before _ _ _ _ _ _ _ Le Reply)|].
+      intros Many. exact (matching_before _ _ _ _ _ _ _ Le (First Many)).
 Qed.
 
 Lemma advance_until_return : forall i init es R b site u tau cmd K own h,
@@ -825,13 +854,13 @@ Proof.
           (conj (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit) Clear))))))))). }
     intros bound Tight More Return.
     assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
-    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H (proj1 Clear) (fun _ => Clear))))).
+    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H Clear)))).
     destruct (Pos.eq_dec j Translate.system_variant) as [SystemCall|OtherCall].
     - exact (Return SystemCall).
     - exact (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall). }
   destruct (first_translation i init Ready Ow Fit Check es R b site u tau cmd K own h Run Demand)
     as (prev & s & prefix & e & post & pi & picks & j & args & k & J & held & mem &
-      Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id & Clear).
+      Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id & Clear & Empty).
   refine (Other _ _ _ _ false _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
     (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
     (or_introl (conj Id (conj eq_refl Walk))) _).
@@ -842,8 +871,11 @@ Proof.
   { intros BuilderAt Pending. refine (Continue At BuilderAt _).
     refine (Read.pending_history _ _ _ _ _ _ _ _ _ _ _ (fun done => done) Pending).
     intros size [_ Old]. contradiction. }
-  intros bound _ Next Returned. exact (Go _ At (Returned Id)
-    (upcoming_map _ _ _ _ _ _ Next (fun _ _ H => conj (proj1 H) (proj2 H Clear (fun Bad => False_rect _ (Bad Id)))))).
+  intros bound _ Next Returned.
+  assert (Clean : entry_store i init es z (S (List.length post)) prev).
+  { split;[exact Clear|]. rewrite Empty. discriminate. }
+  exact (Go _ At (Returned Id)
+    (upcoming_map _ _ _ _ _ _ Next (fun _ _ H => conj (proj1 H) (proj2 H Clean)))).
 Qed.
 
 Lemma request_returning : forall i init es R b site u tau cmd K own h,

@@ -19731,6 +19731,44 @@ Proof.
       rewrite On in Here. discriminate.
 Qed.
 
+Definition system_release i init es z left :=
+  NativeUnrCheckResume.returned_segment (fun prefix path previous mid final result =>
+    empty_expressions (fst previous) /\
+    exists tree, tree <> Leaf /\ NativeUnrCheckResume.delivered_tree previous mid final result tree /\
+      NativeUnrCheckSlots.release_event i init (prefix ++ path) mid tree (fun front r v e t =>
+        List.length prefix <= List.length front /\
+        ((exists E mem l x ds, NativeUnrCheckSlots.charged_release i init front r v e t tree E mem l x ds) \/
+          NativeUnrCheckSlots.accountable_local i init front r v e t tree))) i init es z left.
+
+Lemma released_in_system : forall i init es z left,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  NativeUnrCheckResume.clean_return i init es z left -> system_release i init es z left.
+Proof.
+  intros * Ready Ow Fit Earlier Prior
+    (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & args & k & J &
+     rho & out & d & result & Cut & Start & Body & Tail & Past & Seen & (Clean & tree & Many & Reply) & Rest).
+  pose proof Reply as [Here [Flat [Flat' [Out _]]]].
+  exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
+  refine (conj Cut (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _ Rest))))))).
+  split.
+  { split;[exact Clean|]. intros l q Present.
+    rewrite (NativeUnrCheckCaller.no_fields _ Flat) in Present. discriminate. }
+  exists tree. split;[exact Many|]. split;[exact Reply|].
+  assert (Bound : List.length (prefix ++ fs) <= List.length es) by (rewrite Cut,!length_app;lia).
+  assert (Nonempty : detached (fst (fst mid)) <> Leaf) by (unfold detached;rewrite Out;exact Many).
+  destruct (detached_origin i init _ Ready Ow Fit Earlier Prior _ _ Bound
+    (routed_join _ _ _ _ _ Start Body) Nonempty) as
+    (tree0 & front & r & v & e & t & w & post & Out0 & _ & Taken & _ & Reach & Step & End & Held & Source & Time).
+  rewrite Out in Out0. injection Out0 as <-.
+  exists front,r,v,e,t,w,post.
+  refine (conj Taken (conj Reach (conj Step (conj End (conj Held (conj _ _)))))).
+  - refine (Time _ _ Start _ Clean). rewrite length_app. lia.
+  - destruct Source as [Charge|Local];[now left|right].
+    refine (NativeUnrCheckSlots.local_origin _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ Reach Step Local).
+    rewrite Taken,length_app in Bound. lia.
+Qed.
+
 Lemma entry_transfer : forall i init es z size,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) -> NativeUnrCheckResume.guarded_entry i init es z size ->
@@ -19739,7 +19777,8 @@ Lemma entry_transfer : forall i init es z size,
   NativeUnrCheckCaller.root_headers (fst entry) /\
   exists incoming, outgoing (fst (fst entry)) = Some incoming /\ incoming <> Leaf /\
     NativeUnrCheckInputs.from_opening i init prefix entry es z incoming /\
-    NativeUnrCheckResume.returned_tree i init es z (List.length es - size) incoming.
+    NativeUnrCheckResume.returned_tree i init es z (List.length es - size) incoming /\
+    system_release i init es z (List.length es - size).
 Proof.
   intros * Ready Ow Fit Earlier Prior
     (pre & e & post & prev & b & site & pi & tau & own & h & j & args & k & J &
@@ -19755,7 +19794,8 @@ Proof.
   split.
   2: { replace (List.length es - size) with (S (List.length post)) by
          (rewrite Cut,length_app;cbn [List.length];lia).
-       exact (FromReply tree eq_refl). }
+       destruct (FromReply tree eq_refl) as [Exact Origin]. split;[exact Exact|].
+       exact (released_in_system _ _ _ _ _ Ready Ow Fit Earlier Prior (Origin Held)). }
   assert (Le : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
   pose proof (NativeUnrCheckSlots.actual_release i init _ Ready Ow Fit Earlier Prior _ _ tree Le
     (NativeUnrCheckSlots.prior_release i init _ Ready Ow Fit Earlier Prior _ _ tree Le Start Out)) as Physical.
@@ -19773,7 +19813,8 @@ Definition inherited_transfer i init es z size :=
     (NativeUnrCheckCaller.root_headers (fst entry) /\
      exists incoming, outgoing (fst (fst entry)) = Some incoming /\ incoming <> Leaf /\
        NativeUnrCheckInputs.from_opening i init prefix entry es z incoming /\
-       NativeUnrCheckResume.returned_tree i init es z (List.length es - size) incoming) /\
+       NativeUnrCheckResume.returned_tree i init es z (List.length es - size) incoming /\
+       system_release i init es z (List.length es - size)) /\
     exists first origin opening at_open tail tau who live L next tree,
       NativeUnrCheckInputs.accepted_at i init es z first origin /\
       NativeUnrCheckInputs.quiet_prefix i init first /\ List.length first < size /\

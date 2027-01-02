@@ -759,7 +759,7 @@ Definition first_system i init es z :=
     es = pre ++ e :: post /\ runs (Route.initial i init) pre x /\ runs x (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) pre p /\
     reached i init theta d /\ B.observes i p d /\ kept true i (snd d) /\ boundary j /\
-    j = NativeUnrTableBuildSystemCall.system_variant /\ root_headers R.
+    j = NativeUnrTableBuildSystemCall.system_variant /\ root_headers R /\ NativeUnrTableStorage.outgoing (fst R) = None.
 
 Theorem first_translation : forall i init, ready i -> owed i -> fit (environment i) -> checking i ->
   forall es R b site u tau cmd K own h,
@@ -786,7 +786,10 @@ Proof.
     pose proof (boundary_call false _ _ _ _ _ _ (proj1 Good) Hit) as Seen.
     pose proof (boundary_call true _ _ _ _ _ _ (proj2 Good eq_refl) Hit) as Strict.
     do 13 eexists. refine (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj Seen (conj Hit _)))))))).
-    split;[|exact (proj1 (Clear ltac:(intros l q [])))].
+    split.
+    2: { destruct (Clear ltac:(intros l q [])) as [Flat Out]. split;[exact Flat|].
+         destruct (NativeUnrTableStorage.outgoing (fst T0)) as [tree|] eqn:Here;[|reflexivity].
+         discriminate (Out tree Here). }
     destruct Strict as [[_ [[Allowed|[_ [[Eq _]|[Impossible _]]]] _]] _];[|exact Eq|discriminate Impossible].
     destruct Hit as [Mark Name]. pose proof (proj2 (Allowed eq_refl) Mark) as CheckEntry.
     discriminate (eq_trans (eq_sym (proj2 (outside_helpers _ Name))) CheckEntry).
