@@ -25,13 +25,17 @@ Definition separated bs f y :=
 Definition extends y (f g : nat -> block) :=
   forall b, (forall h, H.here y = Some h -> b < next (blocks h)) -> g b = f b.
 
+Lemma named_here : forall y h, P.present (snd (snd y)) -> H.here y = Some h -> numbered h.
+Proof.
+  intros y h Present Here. destruct y as [E [rho [| |m [| |[| | |]]|]]];
+    cbn [H.here H.store snd] in Here; inversion Here; subst; exact Present.
+Qed.
+
 Local Lemma live_regions : forall bs f g y h, P.present (snd (snd y)) ->
   H.here y = Some h -> extends y f g -> regions bs g h = regions bs f h.
 Proof.
   intros bs f g y h Present Here Agree.
-  assert (Names : numbered h).
-  { destruct y as [E [rho [| |m [| |[| | |]]|]]];
-      cbn [H.here H.store snd] in Here; inversion Here; subst; exact Present. }
+  pose proof (named_here _ _ Present Here) as Names.
   unfold regions. f_equal. apply map_ext_in. intros b Member. apply Agree.
   intros u Other. rewrite Here in Other. injection Other as <-.
   destruct (named_in _ _ Member) as [c Get]. exact (proj2 Names _ _ Get).

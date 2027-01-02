@@ -45,12 +45,17 @@ Definition depth (u : stage Q.point) :=
 
 Definition with_stack := On.with_room G depth.
 
-Local Lemma once : forall s e u e' v, transition G s e u -> transition G s e' v -> u = v.
+Lemma deterministic : forall s e u e' v, transition G s e u -> transition G s e' v ->
+  e = e' /\ u = v.
 Proof.
-  intros s e u e' v [[Safe A]|[Bad [_ ->]]] [[Good B]|[Fail [_ ->]]];
-    try contradiction; [|reflexivity].
-  exact (proj2 (goes_once Q.point Q.stepP Q.exitP Q.initial Q.observes Q.clock
-    Q.policy Q.below Q.reflects fit _ _ _ _ _ A B)).
+  intros s e u e' v [[Safe A]|[Bad [-> ->]]] [[Good B]|[Fail [-> ->]]];
+    try contradiction; [|now split].
+  exact (goes_once Q.point Q.stepP Q.exitP Q.initial Q.observes Q.clock
+    Q.policy Q.below Q.reflects fit _ _ _ _ _ A B).
+Qed.
+
+Local Lemma once : forall s e u e' v, transition G s e u -> transition G s e' v -> u = v.
+Proof. intros * A B. exact (proj2 (deterministic _ _ _ _ _ A B)).
 Qed.
 
 Definition shortage room s es t :=
@@ -89,10 +94,9 @@ Proof.
       * exact (conj Fits (conj Over (conj Move Tail))).
 Qed.
 
-(* This maximum needs only the matching prefix required at entry. *)
-Lemma maximum : forall f s, start G source_octets f s ->
-  exists gs x, NativeUnrTarget.path G s gs x /\
-    forall es y, NativeUnrTarget.path G s es y -> depth y <= depth x.
+Lemma terminal : forall f s, start G source_octets f s ->
+  exists gs y, NativeUnrTarget.path G s gs (Within Q.point y) /\
+    forall u, ~ successor G u (Within Q.point y).
 Proof.
   intros f s Start. pose proof Start as Entry.
   destruct Entry as (checker & i & init & pi & _ & _ & _ & _ & _ & [Finite _] & ->).
@@ -101,10 +105,19 @@ Proof.
   { apply (proj2 (T.same_table_paths _ _ Start _ _)).
     exact (call_path Q.point Q.stepP Q.exitP Q.initial Q.observes Q.clock Q.policy
       Q.below Q.reflects fit _ _ _ _ _ Walk). }
-  apply (On.highest G depth once _ _ _ Run).
+  exists (Action Control :: es),y. split; [exact Run|].
   pose proof (T.live_table (Within Q.point y) (ex_intro _ f (ex_intro _ _ (ex_intro _ _
     (conj Start (proj1 (T.same_table_paths _ _ Start _ _) Run)))))) as Valid.
   intros z [e [[_ (w & Next & _)]|[Bad _]]]; [congruence|contradiction].
+Qed.
+
+(* This maximum needs only the matching prefix required at entry. *)
+Lemma maximum : forall f s, start G source_octets f s ->
+  exists gs x, NativeUnrTarget.path G s gs x /\
+    forall es y, NativeUnrTarget.path G s es y -> depth y <= depth x.
+Proof.
+  intros * Start. destruct (terminal _ _ Start) as (es & y & Run & Stopped).
+  exact (On.highest G depth once _ _ _ Run Stopped).
 Qed.
 
 Definition stack_bound i init pi :=
