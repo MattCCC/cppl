@@ -222,6 +222,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.nested_loan
   NativeUnrCheckSlots.nested_step
   NativeUnrCheckSlots.opening_route
+  NativeUnrCheckSlots.birth_installation
   NativeUnrCheckSlots.payload_path
   NativeUnrCheckSlots.vacated_source
   NativeUnrCheckSlots.moved_source
@@ -394,6 +395,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.registered_first
   NativeUnrCheckInputs.operand_width
   NativeUnrCheckInputs.automatic_after_receipt
+  NativeUnrCheckInputs.birth_width
+  NativeUnrCheckInputs.receipt_width
+  NativeUnrCheckInputs.optional_path
   NativeUnrCheckInputs.selected_after_insertion
   NativeUnrCheckInputs.receipt_charge
   NativeUnrCheckInputs.settled_reads.

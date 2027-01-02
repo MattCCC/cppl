@@ -446,6 +446,31 @@ Proof.
   exact (conj Next (conj After (conj Clock (conj Old (conj Here Slot))))).
 Qed.
 
+Lemma birth_installation : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall a depth v pre R y T, List.length pre < n -> runs (initial i init) pre (R,y) ->
+  opens_slot a R y (BeginCell v) T -> P.clock y = a -> outside_at depth v = false ->
+  installation depth a v (fst R) (fst T).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Prefix Open Clock Bad.
+  set (p := terms_at depth a).
+  assert (Previous : receivers_before i init (List.length pre)).
+  { intros fs' Bound'. exact (Prior fs' (Nat.lt_trans _ _ _ Bound' Lt)). }
+  destruct (secured_before (storage_at_launch NativeUnrTableCacheTag.launched_cache)
+    i init Ready Ow Fit pre R _ Previous
+    (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Prefix) as [Owned _].
+  assert (Empty : addresses (fst R) p = None).
+  { unfold addresses. destruct (find _ _) as [[q slot]|] eqn:Found;[|reflexivity].
+    apply find_some in Found as [Member Match].
+    pose proof (header_age _ _ _ Ready Ow Fit Earlier pre R y
+      (Nat.lt_le_incl _ _ Lt) Prefix _ _ Member) as Small.
+    rewrite Clock in Small. pose proof (same_root _ _ Match) as Eq.
+    change (root q = a) in Eq. lia. }
+  destruct Open as (b & site & E & tau & V & k & K & own & h & _ & _ & Eq & Phys).
+  injection Eq as <-. rewrite Phys. exact (installed_payload _ _ _ _ Bad Empty Owned
+    (proj2 (numbered_run _ _ _ _ _ Prefix))).
+Qed.
+
 Lemma payload_path : forall i init es z a depth v pre R y T w post,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -478,21 +503,7 @@ Proof.
            _ _ _ _ Through Len Next After Old End). }
     rewrite Here in Store. injection Store as <-. rewrite Slot in Get. injection Get as <- <-.
     destruct (Same eq_refl) as [Bad Hold]. split;[exact Bad|]. split.
-    + assert (Previous : receivers_before i init (List.length pre)).
-      { intros fs' Bound'. exact (Prior fs' (Nat.lt_trans _ _ _ Bound' Lt)). }
-      destruct (secured_before (storage_at_launch NativeUnrTableCacheTag.launched_cache)
-        i init Ready Ow Fit pre R _ Previous
-        (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Prefix) as [Owned _].
-      assert (Empty : addresses (fst R) p = None).
-      { unfold addresses. destruct (find _ _) as [[q slot]|] eqn:Found;[|reflexivity].
-        apply find_some in Found as [Member Match].
-        pose proof (header_age _ _ _ Ready Ow Fit Earlier pre R y
-          (Nat.lt_le_incl _ _ Lt) Prefix _ _ Member) as Small.
-        cbn [snd] in Clock. rewrite Clock in Small. pose proof (same_root _ _ Match) as Eq.
-        change (root q = a) in Eq. lia. }
-      destruct Open as (b & site & E & tau & V & k & K & own & h & _ & _ & Eq & Phys).
-      injection Eq as <-. rewrite Phys. exact (installed_payload _ _ _ _ Bad Empty Owned
-        (proj2 (numbered_run _ _ _ _ _ Prefix))).
+    + exact (birth_installation _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ Lt Prefix Open Clock Bad).
     + split;[exact (Hold eq_refl)|].
       split.
       * exact (proj2 (proj2 (leaf_path depth _ _ _ Ready Ow Fit Earlier Prior _ _ _ Run
@@ -2821,6 +2832,7 @@ Definition selected_generation i init es z a g body s val :=
     lookup a (memory first) = Some (Cell 0 val) /\
     course drawing reply event count (stepping i) pi d events last /\
     P.observes i (snd z) last /\ store_of (snd last) = Some s /\
+    P.clock v = a /\ a < count d /\ ~ NativeUnrTableStable.retired a (snd last) /\
     ((g = 0 /\ retained_payload val body) \/
      (0 < g /\ generation_write i (stamp_source i) retained_payload pi d events last a g body)).
 
@@ -2846,6 +2858,7 @@ Proof.
   exists prefix,r,v,t,w,post,theta,d,events,last,first.
   refine (conj Cut (conj Beg (conj Step (conj Tail (conj Open (conj Prior
     (conj After (conj Here (conj Slot (conj Course (conj Seen (conj Store _)))))))))))).
+  split;[exact Clock|]. split;[exact Old|]. split;[exact Live|].
   destruct g;[left;split;[reflexivity|now apply Stayed]|right;split;[lia|apply Changed;lia]].
 Qed.
 
@@ -2862,7 +2875,7 @@ Proof.
     (fun last Seen => End last body Seen Lookup)
     prefix r v val t w post Cut Beg Step Tail Open) as
     (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
-      _ & _ & [[_ History]|[Bad _]]);[|lia].
+      _ & _ & _ & _ & _ & [[_ History]|[Bad _]]);[|lia].
   assert (Count : 0 < List.length rs) by (destruct rs;[contradiction|cbn;lia]).
   assert (Width : terms_width depth T_terms (List.length rs) body).
   { unfold fetch in Selected. rewrite Root,Lookup in Selected. destruct (current _ _);[|discriminate].
