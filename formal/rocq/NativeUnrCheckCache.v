@@ -252,7 +252,7 @@ Proof.
     (j & suffix & key & val & tag & first & lhs & second & rhs & updated & Row & _)].
   - left. exact (Edited (fun _ => proj1 Replace)).
   - right. assert (Empty : w = map_value T_values []).
-    { destruct Init as [(base & _ & Fresh)|Moved];[exact (Fresh eq_refl)|exact Moved]. }
+    { destruct Init as [(base & _ & _ & Fresh)|Moved];[exact (Fresh eq_refl)|exact Moved]. }
     split;[intro Old;rewrite Old in Diff;contradiction|].
     exists ((pre ++ before) ++ [ChangeCell replace dest w]),out,rest.
     split;[rewrite Cut,<- (app_assoc (pre ++ before) [ChangeCell replace dest w] rest);reflexivity|].

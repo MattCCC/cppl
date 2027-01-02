@@ -1256,7 +1256,7 @@ Definition map_effect N a f T rs b q w :=
     fetch N (NativeCxxValue.member (at_cell a) f) = Some w /\ w <> map_value T rs /\
     ((b = true /\ NativeUnrBufferStack.container_value w) \/
      (b = false /\ ((exists base, q = NativeCxxValue.member base f /\
-       NativeUnrBufferStack.member_initialized f w) \/ w = map_value T [])))) \/
+       NativeUnrBufferStack.range_field f = false /\ NativeUnrBufferStack.member_initialized f w) \/ w = map_value T [])))) \/
   (exists j tail key val tag first left second right updated,
     NativeCxxValue.path q = PField f :: PRow j :: tail /\ j < List.length rs /\
     nth_error rs j = Some (key,val) /\
@@ -1298,12 +1298,12 @@ Proof.
     { unfold fetch. rewrite Root,CellAt,Now,Path. exact Field. }
     destruct (NativeUnrBufferStoreSites.classified_store _ _ _ _ _ _ _
       (NativeUnrBufferClosures.frames_along _ _ _ Ow Run))
-      as [Container|[[-> [(base & name & Place & _ & _ & Init) _]]|
+      as [Container|[[-> [(base & name & Place & Range & _ & Init) _]]|
         [(old & Fetch & Op)|[(pre & last & Ends & Kind) _]]]].
     + now left.
     + right. split;[reflexivity|]. left. exists base. rewrite Place in Path.
       change (NativeCxxValue.path base ++ [PField name] = [] ++ [PField f]) in Path.
-      apply app_inj_tail in Path as [_ Same]. now injection Same as ->.
+      apply app_inj_tail in Path as [_ Same]. injection Same as ->. exact (conj Place (conj Range Init)).
     + rewrite Read in Fetch. injection Fetch as <-.
       destruct b.
       * left. split;[reflexivity|]. inversion Op;subst;try discriminate.
@@ -1388,6 +1388,80 @@ Proof.
     (eq_sym Root) ltac:(discriminate) Path Lost).
 Qed.
 
+Lemma term_edit_at_zero : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall prefix r v e t w a T rs value b label back,
+  let p := A.client_point (fst v) in
+  List.length prefix <= n -> runs (initial i init) prefix (r,v) ->
+  changed_step i init T rs (result_terms a) (r,v) e (t,w) ->
+  changed_client i init v e w (result_terms a) T rs ->
+  A.active (fst v) = (b,AtClient label p) -> B.stepP p = Some (e,back) ->
+  direct_change i init p (result_terms a) T rs e ->
+  lookup a (client_memory (A.client_point (fst w))) = Some (Cell 0 value) ->
+  outside_at 0 value = false ->
+  term_mutation i init p a T rs e /\ rs <> [].
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Len Start Change Client On Move DirectWrite Fresh Current.
+  pose proof (proj1 (client_assignment i init n Ready Ow Fit Earlier prefix (r,v) e (t,w)
+    a F_terms T rs Len Start Change Client b label On)) as Outside.
+  destruct Client as (flag & id & now & _ & Eq & _ & _ & _ & [Text|Visible]).
+  { destruct Text as (mark & E & wait & ctx & st & final & At & _). cbn [snd] in At. rewrite On in At. discriminate. }
+  destruct Visible as (id' & out0 & rho & src' & _ & _ & _ & _ & Last).
+  cbn [snd] in Last,Eq. unfold p in Move. rewrite Move in Last. injection Last as <-. rewrite Eq in Fresh.
+  pose proof (term_write_at_zero _ _ _ a T rs _ _ _ Ready Ow Outside Move Fresh Current DirectWrite) as Edit.
+  split;[exact Edit|]. intros ->.
+  destruct Edit as (phi & G & tau & F & m & q & item & k & N & initial' & final &
+    _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Effect).
+  destruct Effect as [(_ & _ & Diff & [[False _]|[_ [(base & _ & Bad & _)|Reset]]])|
+    (j & suffix & key & val & tag & first & lhs & second & rhs & updated & _ & Less & _)].
+  - discriminate.
+  - discriminate Bad.
+  - exact (Diff Reset).
+  - inversion Less.
+Qed.
+
+Lemma empty_terms_unchanged : forall i init es z a s,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> direct_end i z a s ->
+  forall prefix r v val t w post T, es = prefix ++ BeginCell val :: post ->
+    runs (initial i init) prefix (r,v) -> stepP (r,v) = Some (BeginCell val,(t,w)) ->
+    runs (t,w) post z -> opens_slot a r v (BeginCell val) t ->
+    path_get [PField F_terms] val = Some (map_value T []) ->
+    fetch (memory s) (result_terms a) = Some (map_value T []).
+Proof.
+  intros * Ready Ow Fit Earlier Prior End. intros * Cut Beg Step Tail Open Empty.
+  destruct (NativeUnrTableStable.current_map T [] s (result_terms a) eq_refl)
+    as [[gen Same]|Lost];[exact (map_fetch _ _ _ _ _ Same)|].
+  exfalso.
+  assert (Len : List.length (prefix ++ [BeginCell val]) + List.length post <= List.length es)
+    by (rewrite Cut,!length_app;cbn [List.length];lia).
+  assert (Lt : List.length prefix < List.length es) by (rewrite Cut,length_app;cbn [List.length];lia).
+  pose proof (one_more _ _ _ _ _ Beg Step) as Through.
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Beg [] (reply_at (actual i)) (begun i init)
+    (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _)
+    (P.first _ _ _ Ow Fit)) as (pi & d & Past & View & _).
+  destruct (taken _ _ _ _ _ _ _ _ _ Ready Past View Step
+    (Earlier pi prefix r v d Lt Beg Past View)) as (fs & d' & During & After & _).
+  destruct (continued _ _ _ _ _ _ _ Ready Past During) as [_ [rho Next]].
+  destruct (opening_state _ _ _ _ _ _ _ _ _ View Step After Open) as (_ & Old & first & Here & Slot).
+  assert (Map : map_at T [] 0 first (result_terms a)).
+  { exists val. exact (conj Slot (conj (or_introl eq_refl) Empty)). }
+  destruct (first_changed_step launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ Tail
+    _ _ _ _ _ _ _ _ _ Through Len Next After Here Map eq_refl Old
+    (fun d Seen => conj (proj1 (End _ Seen)) (proj1 (proj2 (End _ Seen)))) Lost)
+    as (front & [r' node] & e & [t' out] & rest & Part & Head & Change & Client & Rest).
+  set (base := (prefix ++ [BeginCell val]) ++ front).
+  pose proof (routed_join _ _ _ _ _ Through Head) as Start.
+  assert (Size : List.length base + S (List.length rest) <= List.length es).
+  { unfold base. rewrite length_app. rewrite Part,(length_app front (e :: rest)) in Len. cbn [List.length] in Len. lia. }
+  destruct (at_zero_after_change _ _ _ Ready Ow Earlier base r' node e t' out rest z a T []
+    s Start Change Rest Size End) as (value & Fresh & Current).
+  destruct (changed_zero _ _ _ Ready Ow Fit Earlier Prior base r' node e t' out a T []
+    value ltac:(lia) Start Change Client Fresh) as (b & label & back & On & Move & DirectWrite).
+  exact (proj2 (term_edit_at_zero i init (List.length es) Ready Ow Fit Earlier
+    base r' node e t' out a T [] value b label back ltac:(lia) Start Change Client On Move DirectWrite Fresh Current) eq_refl).
+Qed.
+
 Definition unarmed_terms i init start es z a :=
   exists prefix r v e x post T rs client,
     let p := A.client_point (fst v) in
@@ -1395,7 +1469,7 @@ Definition unarmed_terms i init start es z a :=
     runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (e,x) /\ runs x post z /\
     A.active (fst v) = (false,AtClient client p) /\
     changed_step i init T rs (result_terms a) (r,v) e x /\
-    direct_change i init p (result_terms a) T rs e /\ term_mutation i init p a T rs e /\
+    direct_change i init p (result_terms a) T rs e /\ term_mutation i init p a T rs e /\ rs <> [] /\
     exists pre y rest slot tag t keys out after,
       start <= List.length pre /\ prefix = pre ++ rest /\
       runs (initial i init) pre y /\ runs y rest (r,v) /\
@@ -1501,13 +1575,10 @@ Proof.
         (one_more _ _ _ _ _ Start Step) Rest Again).
     + right. exists first,r,v,e,(t',w),rest,T,(rows t),label. split;[unfold first;rewrite length_app;lia|].
       refine (conj Whole (conj Start (conj Step (conj Rest (conj On (conj Change (conj DirectWrite _))))))).
-      pose proof (proj1 (client_assignment i init (List.length es) Ready Ow Fit Earlier
-        first (r,v) e (t',w) a F_terms T (rows t) ltac:(lia) Start Change Client false label On)) as Outside.
-      destruct Client as (flag & id & now & _ & Eq & _ & _ & _ & [Text|Visible]).
-      { destruct Text as (b & E & wait & ctx & st & final & Mark & _). cbn [snd] in Mark. rewrite On in Mark. discriminate. }
-      destruct Visible as (b & out0 & rho & src' & _ & _ & _ & _ & Next).
-      cbn [snd] in Next,Eq. rewrite Move in Next. injection Next as <-. rewrite Eq in Fresh.
-      split;[exact (term_write_at_zero _ _ _ a T (rows t) _ _ _ Ready Ow Outside Move Fresh Current DirectWrite)|].
+      destruct (term_edit_at_zero i init (List.length es) Ready Ow Fit Earlier
+        first r v e t' w a T (rows t) value false label back ltac:(lia)
+        Start Change Client On Move DirectWrite Fresh Current) as [Edit Many].
+      split;[exact Edit|]. split;[exact Many|].
       exists pre,y,front,slot,tag,t,keys,out,after.
       exact (conj Age (conj eq_refl (conj Prefix (conj Head (conj Pay (conj Called (conj Addr
         (conj Stored (conj Sorted (conj At (conj eq_refl Fetch))))))))))).
@@ -1680,6 +1751,9 @@ Definition routed_headers i init es (z : point) :=
         (forall tree, outgoing (fst r) = Some tree -> physical_release i init prefix (r,v) tree /\
           released_copy i init prefix (r,v) (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val tree) /\
         projected_copy i init (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val (fst r) /\
+        (forall body T, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
+          outside_at 0 body = false -> path_get [PField F_terms] val = Some (map_value T []) ->
+          fetch (memory (src own h)) (result_terms (root q)) = Some (map_value T [])) /\
         forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
           outside_at depth body = false ->
           carries_depth (root q) depth val (fst r) (fst t) (fst (fst z)) /\
@@ -1712,7 +1786,14 @@ Proof.
       (src own h) payload (fst r)).
     { refine (projected_owner i init _ es z _ _ _ _ _ _ Ready Ow Fit Earlier Prior Trace _ Carry).
       exists b,site,u,tau,own,h,(Load q f),K. now split. }
-    split;[|exact (conj Apply Carry)].
+    split.
+    2: { split;[exact Apply|]. split;[|exact Carry].
+         intros body T Present Shape Empty.
+         refine (empty_terms_unchanged i init es z (root q) (src own h) Ready Ow Fit Earlier Prior _
+           prefix r node payload t w post T Cut Start Step End Open Empty).
+         intros last Seen. rewrite (running_source _ _ _ _ _ _ _ (proj1 Seen)).
+         split;[reflexivity|]. split;[|now exists body].
+         intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Present))). }
     intros tree Out. assert (Len : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
     pose proof (actual_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len
       (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len Start Out)) as Source.

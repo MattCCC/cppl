@@ -246,6 +246,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.zero_after_change
   NativeUnrCheckSlots.map_effect_at
   NativeUnrCheckSlots.term_write_at_zero
+  NativeUnrCheckSlots.term_edit_at_zero
+  NativeUnrCheckSlots.empty_terms_unchanged
   NativeUnrCheckSlots.payment_in_run
   NativeUnrCheckSlots.payment_owner
   NativeUnrCheckSlots.payload_demands

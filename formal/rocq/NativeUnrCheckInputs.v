@@ -2805,6 +2805,9 @@ Definition opened_read i init es z q (f : value -> command) K s :=
     es = prefix ++ BeginCell val :: post /\
     runs (Route.initial i init) prefix (r,v) /\ Route.stepP (r,v) = Some (BeginCell val,(t,w)) /\
     runs (t,w) post z /\ NativeUnrCheckSlots.opens_slot (root q) r v (BeginCell val) t /\
+    (forall body T, lookup (root q) (memory s) = Some (Cell 0 body) ->
+      outside_at 0 body = false -> path_get [PField F_terms] val = Some (map_value T []) ->
+      fetch (memory s) (NativeCxxValue.member (at_cell (root q)) F_terms) = Some (map_value T [])) /\
     (forall tree, outgoing (fst r) = Some tree -> NativeUnrCheckSlots.physical_release i init prefix (r,v) tree) /\
     forall raw l x ds k body,
       Forall (fun st => st = PSome) (NativeCxxValue.path q) ->
@@ -2846,9 +2849,9 @@ Proof.
   unfold z,p in Eq0,Eq1,Eq2. injection Eq0 as <- <- <- <- <- <- <-.
   injection Eq1 as <- <- <- <- <- <- <-. injection Eq2 as <- <- <- <- <- <- <-.
   split;[exact New|]. split;[exact (proj1 (Holds New))|].
-  destruct (Paths New) as (prefix & r & v & val & t & w & post & Cut & Beg & Step & End & At & History & Projection & Kept).
+  destruct (Paths New) as (prefix & r & v & val & t & w & post & Cut & Beg & Step & End & At & History & Projection & Empty & Kept).
   exists prefix,r,v,val,t,w,post.
-  refine (conj Cut (conj Beg (conj Step (conj End (conj At (conj _ _)))))).
+  refine (conj Cut (conj Beg (conj Step (conj End (conj At (conj Empty (conj _ _))))))).
   { intros tree Out. exact (proj1 (History _ Out)). }
   intros raw l x ds k body Auto Fresh Read Hit Ask.
   destruct (Projection _ _ _ _ _ _ Auto Fresh Read Hit Ask) as (depth & Bad & Steps & Access).
