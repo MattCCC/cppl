@@ -7,7 +7,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTarget NativeUnrAdaptive NativeUnrAnswering NativeUnrKernelMembers
   NativeUnrTableRouting.
 From CppL Require NativeUnrFrameBudget NativeUnrFrameAddresses NativeUnrFramePlacement
-  NativeUnrFrameSequence NativeUnrFrameSites NativeUnrFrameImages NativeUnrFrameResources
+  NativeUnrFrameBank NativeUnrFrameSequence NativeUnrFrameSites NativeUnrFrameImages NativeUnrFrameResources
   NativeUnrTableSorted NativeUnrFrameProvenance.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -21,6 +21,20 @@ Local Abbreviation walks := (walk Q.point event Q.stepP).
 Definition storage names addr bs f x es z :=
   NativeUnrFrameImages.realised bs f x es /\ NativeUnrFrameProvenance.history bs f x es /\
   forall m, data_words m -> exists n, NativeUnrFrameSequence.sequence names addr bs f x es z m n /\ data_words n.
+
+Lemma produce : forall sym i init pi es fs gs y names addr bs f,
+  let x := Q.initial i init in
+  start T.sorted_table source_octets sym (Calling Q.point i init pi) ->
+  NativeUnrFrameSequence.roster x es names -> NativeUnrFrameBank.locations bs names addr ->
+  es = fs ++ gs -> walks x fs y ->
+  NativeUnrFrameImages.realised bs f x fs -> storage names addr bs f x fs y.
+Proof.
+  intros sym i init pi es fs gs y names addr bs f x Start [Unique Found] Places Cut Prefix Images.
+  split; [exact Images|]. split; [exact (NativeUnrFrameProvenance.account _ _ _ _ _ _ _ Start Images)|].
+  refine (NativeUnrFrameSequence.realise _ _ _ _ _ _ _ Unique Places Prefix _ Images).
+  intros a (us & vs & w & Eq & Part & Used). apply Found.
+  exists us,(vs ++ gs),w. split; [now rewrite Cut, Eq, app_assoc|now split].
+Qed.
 
 Definition choice E names b bs f x es z :=
   let addr := Hdr.address b names in
@@ -40,20 +54,17 @@ Local Lemma place : forall sym i init pi es z names b extra f,
   NativeUnrFrameImages.placement bs f x es z -> (NativeUnrFrameBudget.room E bs es -> NativeUnrFrameImages.realised bs f x es) ->
   choice E names b bs f x es z.
 Proof.
-  intros sym i init pi es z names b extra f x E bs Start Run [Unique Found] Fits Layout Enough.
-  assert (Build : forall fs gs y, es = fs ++ gs -> walks x fs y -> NativeUnrFrameImages.realised bs f x fs ->
+  intros sym i init pi es z names b extra f x E bs Start Run Listed Fits Layout Enough.
+  pose proof (produce sym i init pi es) as Build.
+  assert (Go : forall fs gs y, es = fs ++ gs -> walks x fs y -> NativeUnrFrameImages.realised bs f x fs ->
     storage names (Hdr.address b names) bs f x fs y).
-  { intros fs gs y Cut Prefix Images. split; [exact Images|].
-    split; [exact (NativeUnrFrameProvenance.account _ _ _ _ _ _ _ Start Images)|].
-    refine (NativeUnrFrameSequence.realise _ _ _ _ _ _ _ Unique (Hdr.locations _ _ extra Fits) Prefix _ Images).
-    intros a (us & vs & w & Eq & Part & Used). apply Found.
-    exists us,(vs ++ gs),w. split; [now rewrite Cut, Eq, app_assoc|now split]. }
-  pose proof (Build es [] z (eq_sym (app_nil_r es)) Run) as Full.
+  { intros fs gs y. exact (Build fs gs y _ _ _ _ Start Listed (Hdr.locations _ _ extra Fits)). }
+  pose proof (Go es [] z (eq_sym (app_nil_r es)) Run) as Full.
   split; [|exact (fun Room => Full (Enough Room))].
   destruct Layout as [All|(fs & y & e & w & gs & Cut & Prefix & Step & All & NoneFit & Rest)].
   - left. exact (Full All).
   - right. exists fs,y,e,w,gs. split; [exact Cut|]. split; [exact Prefix|]. split; [exact Step|].
-    exact (conj (Build _ _ _ Cut Prefix All) (conj NoneFit Rest)).
+    exact (conj (Go _ _ _ Cut Prefix All) (conj NoneFit Rest)).
 Qed.
 
 Definition allocated i init es z :=

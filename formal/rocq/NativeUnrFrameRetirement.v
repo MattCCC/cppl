@@ -86,28 +86,30 @@ Proof.
     unfold on in First. rewrite Source in First. injection First as <- _. now left.
 Qed.
 
-Local Abbreviation covered K h es n := (Ret.scoped es K (Nat.iter n ticked h)).
+Definition covered E K own h es n :=
+  let g := Nat.iter n ticked h in Ret.scoped es K g /\ H.tidy E own g.
 
 Definition safe es (y : Q.point) :=
   let n := snd (snd y) in
   match snd (snd (project y)) with
-  | H.PRunning _ K _ h | H.PUnwound _ K _ h => covered K h es n
-  | H.PInside m _ => covered (H.p_frames m) (H.p_store m) es n
+  | H.PRunning _ K own h | H.PUnwound _ K own h => covered (fst (project y)) K own h es n
+  | H.PInside m _ => covered (fst (project y)) (H.p_frames m) (H.p_held m) (H.p_store m) es n
   | H.PStopped _ => True
   end.
 
 Local Lemma through : forall i p d es, B.observes i p d -> S.unique_stack (snd d) ->
   (forall a, In (EndCell a) es -> S.retired a (snd d)) ->
   match snd (snd p) with
-  | H.PRunning _ K _ h | H.PUnwound _ K _ h => Ret.scoped es K h
-  | H.PInside m _ => Ret.scoped es (H.p_frames m) (H.p_store m)
+  | H.PRunning _ K own h | H.PUnwound _ K own h => covered (fst p) K own h es 0
+  | H.PInside m _ => covered (fst p) (H.p_frames m) (H.p_held m) (H.p_store m) es 0
   | H.PStopped _ => True
   end.
 Proof.
-  intros i [E [tau p]] [sigma d] es (_ & _ & _ & [_ Seen] & _) One Gone.
+  intros i [E [tau p]] [sigma d] es (Eq & _ & _ & [_ Seen] & _) One Gone.
+  cbn [fst] in Eq. subst E.
   cbn [snd] in Seen,One,Gone |- *.
   destruct p; [| | |exact I]; inversion Seen; subst d;
-    (eapply Ret.through_view; [exact One|exact Gone]).
+    (split; [eapply Ret.through_view; [exact One|exact Gone]|assumption]).
 Qed.
 
 Local Lemma projected : forall i y d es, Q.observes i y d -> S.unique_stack (snd d) ->
