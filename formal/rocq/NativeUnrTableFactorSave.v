@@ -939,6 +939,7 @@ Lemma literal_saved_in_run_with : forall i init es z a,
     NativeKernelLinear.builder_at R a ds limits G (S level) (Linear.with_value St w sign t (Linear.enone x)) ->
     forall prefix rho c, result_at prefix i init es z rho own k' K' (State R c) (Normal (successful [] x)) ->
     through_calls i init pre prefix (cache_put a) -> recorded_cache i init es z a R prefix -> post k' K' R prefix rho c) ->
+  cache_result i init es z a pre entry tau own h F d term ty n f key ((d,V)::M) 0 [] x clock /\
   read_exit i init es z a own n F M [] x d key /\
   caller_read_at level i init es z a own n F M [] x post.
 Proof.
@@ -953,7 +954,7 @@ Proof.
     Room Valid Stored) as Saved.
   pose proof (release_read i init es z dest a pre entry tau own h F d term ty n f key V M 0 [] x clock
     End Low (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ Model) Saved) as Back.
-  split;[now exists pre|].
+  split;[exact Saved|]. split;[now exists pre|].
   refine (read_to_caller_at pre level _ _ _ _ _ _ _ _ _ _ _ _ d key _ Amount End Frame
     (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ Model) Back _).
   intros f' w' s' t' k' K' L R Stack Heap Move Update prefix rho c Return Flow History.
@@ -995,9 +996,9 @@ Lemma literal_saved_in_run : forall i init es z a,
   caller_read_at level i init es z a own n F M [] x post.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Cut Beg Rem Call At Low Time Amount Frame Model Empty Key Valid Shape Width Wide Use.
-  exact (literal_saved_in_run_with i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty
+  exact (proj2 (literal_saved_in_run_with i init es z a Ready Ow Fit Earlier Prior dest pre entry e rest tau own h F d term ty
     n f key V M clock ds limits G level St w sign t v post End Cut Beg Rem Call At Low Time Amount Frame Model
-    (uncharged_space _ (empty_cache_room _ _ _ _ _ _ _ Model Empty)) Key Valid Shape Width Wide Use).
+    (uncharged_space _ (empty_cache_room _ _ _ _ _ _ _ Model Empty)) Key Valid Shape Width Wide Use)).
 Qed.
 
 Definition literal_caller prefix_rows i init es z a :=

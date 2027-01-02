@@ -2159,16 +2159,21 @@ Definition settled_load i init es z :=
   NativeUnrCheckDelivery.loaded_operand i init es z /\ settled_activity i init es z /\ active_operand i init es z /\
   accepted_put i init es z.
 
-Lemma settled_put : forall i init es z, settled_load i init es z -> builder_put i init es z.
+Lemma accepted_builder_put : forall i init es z, accepted_put i init es z -> builder_put i init es z.
 Proof.
-  intros * (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
-    pre & node & e & rest & rho & owner & out & K & a & field & key & idx & k &
+  intros * (pre & node & e & rest & rho & owner & out & K & a & field & key & idx & k &
     Cut & Before & After & Call & Kind).
   exists pre,node,e,rest,rho,owner,out,K,a,field,key,idx,k.
   refine (conj Cut (conj Before (conj After (conj Call _)))).
   destruct Kind as [(Eq & b & Move & _)|(Eq & b & Move & _)].
   - left. exact (conj Eq (ex_intro _ b Move)).
   - right. exact (conj Eq (ex_intro _ b Move)).
+Qed.
+
+Lemma settled_put : forall i init es z, settled_load i init es z -> builder_put i init es z.
+Proof.
+  intros * (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Accepted).
+  exact (accepted_builder_put _ _ _ _ Accepted).
 Qed.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,

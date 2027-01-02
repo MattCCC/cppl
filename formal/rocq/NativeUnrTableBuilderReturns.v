@@ -713,6 +713,9 @@ Lemma first_write_model : forall prefix_rows i init n,
   exists fs x post out tau saved N f r,
     let target := (tau, ends (fun _ => after) K (State N f) r) in
     let back := response_point (actual i) tau own saved (fun _ => after) K r 0 in
+    member_receipt (u,v) first fs x out back /\
+    (forall p ps, NativeUnrTableExpressionFrame.stored_terms (fst u) p ps ->
+      NativeUnrTableExpressionFrame.stored_terms (fst (fst x)) p ps) /\
     e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
     snd x = (A.outside false out back,0) /\ fst (fst x) = save (fst u) out /\
     client_at i back target /\ c <= f /\
@@ -730,15 +733,17 @@ Lemma first_write_model : forall prefix_rows i init n,
     end.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Empty Plain.
-  destruct (indexed_write_return i init n Ready Ow Fit Earlier Prior pre u v e es z dest sigma own h
-    K a addr idx 0 M c w s t fields after Len Run Call Path End At Good Builder Key Index
+  destruct (indexed_write_during (fun _ => True) i init n Ready Ow Fit Earlier Prior pre u v e es z dest sigma own h
+    K a addr idx 0 M c w s t fields after Len Run Call Path
+    (table_terminal _ _ _ Ready Ow Fit Earlier _ _ _ End) ltac:(intros;exact I) At Good Builder Key Index
     ltac:(unfold fits_index;cbn;lia) Plain)
     as (vt & fs & x & post & out & tau & saved & N & f & r &
-      Cut & Head & Tail & Back & Same & Client & Le & Vars & Change & _ & Preserved & Recorded & Result).
+      Receipt & Cut & Head & Tail & Back & Same & Client & Le & Vars & Change & Terms & Preserved & Recorded & Result).
   rewrite Empty in Vars. injection Vars as Rows.
   assert (IsLeaf : vt = Leaf).
   { destruct vt;[reflexivity|]. cbn [rows] in Rows. destruct (rows vt1);discriminate. }
   subst vt. exists fs,x,post,out,tau,saved,N,f,r.
+  split;[exact Receipt|]. split;[exact Terms|].
   refine (conj Cut (conj Head (conj Tail (conj Back (conj Same
     (conj Client (conj Le (conj Change _)))))))).
   split;[exact (fun p => Preserved p (since_birth a))|]. split;[exact Recorded|]. destruct r;[|exact Result]. split;[exact (proj1 Result eq_refl)|].
@@ -775,7 +780,7 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Empty Plain.
   destruct (first_write_model [] i init n Ready Ow Fit Earlier Prior pre u v e es z dest sigma own h
     K a addr idx M c w s t fields after Len Run Call Path End At Good Builder Key Index Empty Plain)
-    as (fs & x & post & out & tau & saved & N & f & r & Cut & Head & Tail & Back & Same & Client & Le & Change & _ & _ & Result).
+    as (fs & x & post & out & tau & saved & N & f & r & _ & _ & Cut & Head & Tail & Back & Same & Client & Le & Change & _ & _ & Result).
   exists fs,x,post,out,tau,saved,N,f,r.
   refine (conj Cut (conj Head (conj Tail (conj Back (conj Same
     (conj Client (conj Le (conj Change _)))))))).
@@ -799,6 +804,8 @@ Proof.
     exact (conj Moved (conj Level (conj Term (conj Facts (conj Index (conj TypeAt Past)))))).
 Qed.
 
+
+From CppL Require NativeUnrCheckInputs.
 
 Lemma registration_using : forall prefix_rows i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -827,7 +834,8 @@ Lemma registration_using : forall prefix_rows i init es z a,
       i init es z a rho held k J ty q n f idx b' d cv result yes no w sign parts M T ->
     row_origin i init (List.length es) (fst (fst z)) cmd s \/ outcome rho held k J ty w sign parts) ->
   variable_miss_using prefix_rows carry i init es z a ->
-  row_origin i init (List.length es) (fst r) cmd s \/ registration_result outcome i init es z a.
+  row_origin i init (List.length es) (fst r) cmd s \/
+  (registration_result outcome i init es z a /\ NativeUnrCheckInputs.accepted_put i init es z).
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First carry outcome Close
     (prefix & [data node] & suffix & rho & held & mem & J & f & tail & ty & q & n & w & sign & key & k &
@@ -869,8 +877,21 @@ Proof.
            (coefficient_immediate a (at_cell (S c)) (at_cell f) (at_cell (S n)) (RClass 9%positive)
              ty q variable_kind None body cont (index_exit Return n) (at_cell loc))) as Written.
          destruct Written as (fs & y & post & out1 & tau1 & saved & T & d & answer &
-           Back & Steps & Post & ReturnAt & Save & EndAt & Time & Update & Preserved & [FirstWrite [AfterWrite WrittenAt]] & Changed).
+           Receipt & Terms & Back & Steps & Post & ReturnAt & Save & EndAt & Time & Update & Preserved & [FirstWrite [AfterWrite WrittenAt]] & Changed).
          destruct answer as [v|err];[|contradiction].
+         assert (Extended : NativeKernelLinear.builder_at (new_local M (S c) []) a ds limits G budget (NativeUnrTableFreshTerms.constraints_only prefix_rows)).
+         { eapply NativeKernelLinearConstraints.builder_at_extends;[exact Model|].
+           unfold new_local. eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|
+             exact (running_below _ _ _ _ _ _ _ _ At)|lia]. }
+         assert (Vector : fetch (new_local M (S c) []) (variables_at a) = Some (variables [])).
+         { destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Extended)
+             as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & _).
+           unfold fetch. change (root (variables_at a)) with a. rewrite Look. reflexivity. }
+         destruct (NativeUnrTablePathRank.pushed_builder _ _ _ _ _ _ _ _ _ _ _ _ Extended Vector Put
+           ltac:(unfold fits_index;cbn;lia) Width Valid) as [_ Push].
+         pose proof (builder_above _ _ _ _ _ _ _ loc (Cell 0 (enc_of_term key))
+           Push ltac:(lia)) as Pushed.
+         pose proof (proj2 Changed ds limits G budget Pushed Low) as Indexed.
          assert (Clear : clear_fields i init a ((prefix ++ trail) ++ fs)).
          { split.
            - intros field _ Diff. apply Preserved;[|exact (reads_each_field _ _ _ _ Read _)].
@@ -912,19 +933,6 @@ Proof.
                (registered_layout _ _ _ a f (S c) loc _ _ _ _ _ _ _ _ _
                  Low ltac:(lia) Bound Model Put (running_below _ _ _ _ _ _ _ _ Live) Get Update) Single)
                as [Done|[Limit Bounds]];[left;now rewrite Eq in Done|].
-             destruct Changed as [Changed Stored].
-             assert (Extended : NativeKernelLinear.builder_at (new_local M (S c) []) a ds limits G budget (NativeUnrTableFreshTerms.constraints_only prefix_rows)).
-             { eapply NativeKernelLinearConstraints.builder_at_extends;[exact Model|].
-               unfold new_local. eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|
-                 exact (running_below _ _ _ _ _ _ _ _ At)|lia]. }
-             assert (Vector : fetch (new_local M (S c) []) (variables_at a) = Some (variables [])).
-             { destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Extended)
-                 as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & _).
-               unfold fetch. change (root (variables_at a)) with a. rewrite Look. reflexivity. }
-             destruct (NativeUnrTablePathRank.pushed_builder _ _ _ _ _ _ _ _ _ _ _ _ Extended Vector Put
-               ltac:(unfold fits_index;cbn;lia) Width Valid) as [_ Push].
-             pose proof (Stored ds limits G budget (builder_above _ _ _ _ _ _ _ loc (Cell 0 (enc_of_term key))
-               Push ltac:(lia)) Low) as Indexed.
              pose proof (selected_in_run_at prefix_rows _ i init es z a tau1 held k J ty q n f c loc d cv result yes no w sign parts
                M T N ds limits G budget _ p Ow Fit End FactorFrame ltac:(lia) Bound Time Model
                (running_below _ _ _ _ _ _ _ _ At) (running_below _ _ _ _ _ _ _ _ Live)
@@ -946,7 +954,17 @@ Proof.
              + right. right. refine (conj Single (conj Apart (conj Limit (conj _ Later)))).
                eapply selection_forget;exact Selected. }
          destruct Next as [Done|Later];[now left|].
-         right. exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
+         right. split.
+         2: { eexists (prefix ++ trail),_,e,rest,picks,held,entry,F,a,F_variables_,(RMove (at_cell f)),(S c),(fun _ => after).
+              split;[now rewrite Cut,Parts,app_assoc|]. split;[exact Reach|]. split;[exact Remaining|].
+              split;[reflexivity|]. right. split;[reflexivity|]. exists f. split;[reflexivity|].
+              exists L,(S loc),w,sign,key,ds,limits,G,budget,(NativeUnrTableFreshTerms.constraints_only prefix_rows),
+                Leaf,fs,y,post,out1,tau1,saved,T,d,v.
+              refine (conj Live (conj Valid (conj Get (conj Index (conj Back (conj Steps (conj Post
+                (conj Receipt (conj EndAt (conj Time (conj Update (conj (proj1 Changed)
+                  (conj Pushed (conj Indexed (conj _ Terms))))))))))))))).
+              exact (WrittenAt es ltac:(now rewrite Cut,Parts,app_assoc) eq_refl). }
+         exists (prefix ++ trail),final,e,rest,out,picks,held,entry,loc,N,test,ok,bad,result,yes,no,
            fields,J,k,n,f,(S c),M,ty,q,w,sign,parts.
          split;[now rewrite Cut,Parts,app_assoc|]. split;[exact Reach|]. split;[exact Remaining|].
          split;[exact Live|]. split;[exact Branch|]. split;[exact Put|].
@@ -1010,8 +1028,9 @@ Lemma registration_ordered : forall prefix_rows i init es z a,
   row_origin i init (List.length es) (fst r) cmd s \/ registration_result outcome i init es z a.
 Proof.
   intros prefix_rows. intros * Ready Ow Fit Earlier Prior. intros * Eq End Path First carry outcome.
-  exact (registration_using prefix_rows i init es z a Ready Ow Fit Earlier Prior
-    r b site u tau cmd K own h Eq End Path First (fun _ _ => carry) outcome).
+  intros Close Miss. refine (or_ind (fun Done => or_introl Done) (fun Later => or_intror (proj1 Later))
+    (registration_using prefix_rows i init es z a Ready Ow Fit Earlier Prior
+    r b site u tau cmd K own h Eq End Path First (fun _ _ => carry) outcome Close Miss)).
 Qed.
 
 Lemma registration_at : forall prefix_rows i init es z a,
@@ -5245,7 +5264,7 @@ Proof.
     End Whole Reach Ended Call Done Low Time
     Amount Frame Model Room Key Valid Shape Width Bound
     (fun _ _ _ _ _ _ _ _ _ _ _ _ Wide Same New _ _ _ _ Writes Recorded => conj Writes (conj Recorded (conj Wide (conj Same New)))))
-    as (Back & f1 & w1 & s1 & t1 & k1 & K1 & L1 & choices & N1 & c & R & Old & Order & Stack &
+    as (_ & Back & f1 & w1 & s1 & t1 & k1 & K1 & L1 & choices & N1 & c & R & Old & Order & Stack &
       Heap & Move & LevelR & Retained & Rows & origin & Returned & Carry & Write & Recorded & Wide & SameExpr & New).
   destruct Base as (n0 & f0 & t0 & N0 & Take & From & Memory).
   rewrite Stack in From. rewrite Heap in Memory.
@@ -15072,7 +15091,8 @@ Definition dispatched_selection prefix_rows i init es z state a own k K ty w s p
 
 Definition after_dispatch prefix_rows i init es z state a :=
   registration_result (fun _ own k K ty w s parts => factor_birth i init es a K /\
-    dispatched_selection prefix_rows i init es z state a own k K ty w s parts) i init es z a.
+    dispatched_selection prefix_rows i init es z state a own k K ty w s parts) i init es z a /\
+  NativeUnrCheckInputs.accepted_put i init es z.
 
 Definition index_refusal i init es z a own M k K ty w s parts n (failure : Prop) :=
   forall tau r base c result, Nat.pred fuel_bound = S r ->
@@ -15555,7 +15575,8 @@ Definition expression_dispatch i init es z s a cs :=
 Definition dispatch_for (keep : slot_history) (complete : direct_continuation) (stop : Prop -> Prop) (wrapped : wrap_continuation) (finish : Prop) (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z s a cs :=
   finish \/
   registration_result (fun _ own k K ty w sign parts => factor_birth i init es a K /\
-    selection_for keep complete stop wrapped (failure own k K ty w sign parts) cs i init es z s a own k K ty w sign parts) i init es z a.
+    selection_for keep complete stop wrapped (failure own k K ty w sign parts) cs i init es z s a own k K ty w sign parts) i init es z a /\
+  NativeUnrCheckInputs.accepted_put i init es z.
 
 Definition dispatch_to (finish : Prop) (failure : (nat -> bool) -> (rv -> command) -> list NativeUnrMachine.frame -> place -> nat -> bool -> list Syntax.term -> Prop) i init es z s a cs :=
   dispatch_for (fun _ _ _ => True) (direct_saved cs i init es z a) (fun P => P) (saved_factor_caller i init es z a) finish failure i init es z s a cs.
@@ -17972,10 +17993,8 @@ Definition live_literal_with (keep : Prop -> Prop -> Prop) cs i init es z a own 
 
 Definition live_literal := live_literal_with (fun now _ => now).
 
-From CppL Require NativeUnrCheckInputs.
-
 Definition literal_origin i init es z a :=
-  NativeUnrCheckInputs.builder_put i init es z \/
+  NativeUnrCheckInputs.accepted_put i init es z \/
   (older_dispatch i init es a /\ exists d, prior_delivery i init es d).
 
 Lemma literal_on_stack : forall cs i init es z a,
@@ -18018,14 +18037,15 @@ Proof.
       (change (root (values_field a)) with a;lia).
     set (amount := Semantics.twrap w sign v).
     set (St := NativeUnrTableFreshTerms.constraints_only cs).
-    destruct (literal_saved_in_run i init es z a Ready Ow Fit Earlier Prior _ pre entry e rest tau own h F d term ty n f key V M c
+    destruct (literal_saved_in_run_with i init es z a Ready Ow Fit Earlier Prior _ pre entry e rest tau own h F d term ty n f key V M c
       defs lm ctx (Nat.pred fuel_bound) St w sign t v
       (fun _ _ R prefix _ _ => saved_model a M d key [] amount (Nat.pred fuel_bound) fuel_bound R /\
         NativeKernelLinear.builder_at R a defs lm ctx fuel_bound (Linear.with_value St w sign t (Linear.enone amount)) /\
         through_calls i init pre prefix (cache_put a) /\ recorded_cache i init es z a R prefix /\ fits_wide amount)
-      End Cut Beg Tail Call At Low Time (Nat.le_refl _) Active Model Empty Key Valid Shape Width Wide
+      End Cut Beg Tail Call At Low Time (Nat.le_refl _) Active Model
+      (uncharged_space _ (empty_cache_room _ _ _ _ _ _ _ Model Empty)) Key Valid Shape Width Wide
       (fun _ _ _ _ _ _ _ _ _ _ _ Change ValueFits _ Built _ _ _ _ Flow Cache => conj Change (conj Built (conj Flow (conj Cache ValueFits)))))
-      as [Exit Back].
+      as (Saved & Exit & Back).
     split.
     + right. exists own,n,F,M,amount,d,key,defs,lm,ctx,w,sign,t.
       split;[exact Key|]. split;[exact Model|]. split;[exact Exit|].
@@ -18037,7 +18057,8 @@ Proof.
     + split.
       2: { left. eexists pre,entry,e,rest,tau,own,h,(expression_stack d F),a,F_values_,(RLoc (at_cell key)),(S d),_.
            split;[exact Cut|]. split;[exact Beg|]. split;[exact Tail|]. split;[exact Call|].
-           left. split;[reflexivity|now exists key]. }
+           left. split;[reflexivity|]. exists key. split;[reflexivity|].
+           exists F,d,term,ty,n,f,((d,V)::M),amount,c. exact (conj eq_refl (conj eq_refl Saved)). }
       right. exists pre,n,F,M,amount,d,key,defs,lm,ctx,w,sign,t.
       exact (conj Return (conj Reads (conj Key (conj Model (conj Exit Back))))).
 Qed.
@@ -18659,19 +18680,16 @@ Definition earlier_delivery i init es z (history : nat -> Prop) :=
 
 Lemma active_put : forall i init es z s history,
   active_during i init es z s history ->
-  NativeUnrCheckInputs.builder_put i init es z \/ earlier_delivery i init es z history.
+  NativeUnrCheckInputs.accepted_put i init es z \/ earlier_delivery i init es z history.
 Proof.
   intros * (a & who & ret & J & N & size & _ & _ & Enter & _ & Older & Read).
   assert (After : forall cs, expression_on_stack i init es z s a who ret J N cs ->
-      NativeUnrCheckInputs.builder_put i init es z \/ earlier_delivery i init es z history).
+      NativeUnrCheckInputs.accepted_put i init es z \/ earlier_delivery i init es z history).
   { intros cs [[_ [_ [_ [Put|[Old Transfer]]]]]|
-       (pre & data & e & post & site & picks & owner & live & loc & mem & test & ok & bad & result & yes & no &
-        fields & K & k & n & f & idx & M & ty & q & w & sign & parts & Cut & Beg & Rest & _)].
+       [_ Put]].
     - now left.
     - right. exists a,size. exact (conj Enter (conj Old (conj (Older Old) (or_intror Transfer)))).
-    - left. eexists pre,_,e,post,picks,owner,live,_,a,F_variables_,(RMove (at_cell f)),idx,_.
-      split;[exact Cut|]. split;[exact Beg|]. split;[exact Rest|]. split;[reflexivity|].
-      right. split;[reflexivity|now exists f]. }
+    - now left. }
   destruct Read as [(_ & _ & _ & _ & _ & _ & Next)|
     (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
       [[Wait Old]|(_ & _ & cs & _ & _ & _ & _ & _ & _ & _ & Next)])].
@@ -18745,7 +18763,7 @@ Theorem table_after_initial_reads :
       builder_at_request i init es z own h cmd /\ active_during i init es z s
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
    client_terminal i init n z p NativeUnrTableFactorSave.after_payment ->
-   (returned_put i init es z \/
+   ((NativeUnrCheckInputs.accepted_put i init es z /\ returned_put i init es z) \/
       (at_table p = true /\ earlier_delivery i init es z
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
    False) ->
@@ -18762,12 +18780,13 @@ Proof.
     + subst cmd. destruct Request as (v & l & x & ds & resume & _ & _ & _ & _ & _ & _ & _ & _ & _ & Read & Hit & Ask & _).
       exact (NativeUnrCheckInputs.charge_terminal i init es r b site u tau own h q f K v l x ds resume
         Ready Ow Fit Earlier I Read Hit Ask).
-    + left. exact (Put (NativeUnrCheckInputs.settled_put _ _ _ _ Paid)).
+    + left. split;[|exact (Put (NativeUnrCheckInputs.settled_put _ _ _ _ Paid))].
+      destruct Paid as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Accepted). exact Accepted.
   - intros Table Late At Active. apply Close.
     + right. exact (conj Table (conj Late (conj At Active))).
     + apply (table_terminal _ _ _ Ready Ow Fit Earlier).
       change ((if at_table p then Some p else None) = Some p). now rewrite Table.
     + destruct (active_put _ _ _ _ _ _ Active) as [Known|Old].
-      * left. exact (Put Known).
+      * left. exact (conj Known (Put (NativeUnrCheckInputs.accepted_builder_put _ _ _ _ Known))).
       * right. exact (conj Table Old).
 Qed.
