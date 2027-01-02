@@ -132,7 +132,7 @@ Qed.
    that execution and a smaller budget cannot admit a complete run. *)
 Hypothesis unique : forall s e u e' v, transition H s e u -> transition H s e' v -> u = v.
 
-Local Lemma highest : forall s es t, NativeUnrTarget.path H s es t -> (forall u, ~ successor H u t) ->
+Lemma highest : forall s es t, NativeUnrTarget.path H s es t -> (forall u, ~ successor H u t) ->
   exists gs x, NativeUnrTarget.path H s gs x /\
     forall fs y, NativeUnrTarget.path H s fs y -> depth_of y <= depth_of x.
 Proof.
