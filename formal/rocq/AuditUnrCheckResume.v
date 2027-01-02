@@ -2,6 +2,7 @@ From CppL Require NativeUnrCheckResume NativeUnrCheckLoads NativeUnrCheckReturns
 Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.live_header
   NativeUnrCheckResume.old_header
+  NativeUnrCheckResume.caller_header
   NativeUnrCheckResume.restored_headers
   NativeUnrCheckResume.upcoming_map
   NativeUnrCheckResume.next_entry_from

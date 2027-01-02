@@ -135,6 +135,31 @@ Proof.
 Qed.
 
 
+Lemma caller_header : forall i init n,
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init n ->
+  forall prefix previous flag s picks held mem j args k J,
+  let c := Invoke j args k in let first := at_host i picks held mem c J in
+  let x := (previous,(A.outside flag s first,0)) in
+  let now := (picks,Running c J (src held mem)) in
+  runs (Route.initial i init) prefix x -> B.observes i first now ->
+  forall fs here mid rho out result,
+  runs x fs here -> List.length prefix + List.length fs <= n ->
+  on_client mid (after i rho held out k J result) ->
+  forall p q, In (p,q) (directory here) -> has_root (root p) mid ->
+    In (p,q) (directory x).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Start Seen. intros * Run Bound [site End] p q Here Active.
+  change (NativeUnrCheckLoads.active_segment mid = NativeUnrTablePicks.AtClient site
+    (after i rho held out k J result)) in End. rewrite End in Active.
+  assert (Kept : In (Automatic (root p)) J) by (destruct result;exact Active).
+  destruct Seen as (_ & _ & _ & _ & G & Led & _).
+  destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (guard & (_ & (base & Layout) & Low & _) & _).
+  assert (Age : root p < next (src held mem)).
+  { apply Low. rewrite Layout. apply in_or_app. left. exact (NativeUnrCheckLoads.auto_slot _ _ Kept). }
+  refine (old_header _ _ _ Ready Ow Fit Earlier _ _ _ Run prefix Start Bound _ _ _ Here).
+  change (root p < next (src held mem) + 0). now rewrite Nat.add_0_r.
+Qed.
+
 Lemma restored_headers : forall i init n,
   ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init n ->
   forall prefix previous flag s picks held mem j args k J,
@@ -147,18 +172,11 @@ Lemma restored_headers : forall i init n,
   on_client mid (after i rho held out k J result) ->
   incl (directory mid) (directory x).
 Proof.
-  intros * Ready Ow Fit Earlier. intros * Start Seen. intros * Run Bound [site End] [p q] Here.
-  pose proof (live_header _ _ _ (joined_path _ _ _ _ _ Start Run)
-    ltac:(intros a b []) p q Here) as Active.
-  change (NativeUnrCheckLoads.active_segment mid = NativeUnrTablePicks.AtClient site
-    (after i rho held out k J result)) in End. rewrite End in Active.
-  assert (Kept : In (Automatic (root p)) J) by (destruct result;exact Active).
-  destruct Seen as (_ & _ & _ & _ & G & Led & _).
-  destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (guard & (_ & (base & Layout) & Low & _) & _).
-  assert (Age : root p < next (src held mem)).
-  { apply Low. rewrite Layout. apply in_or_app. left. exact (NativeUnrCheckLoads.auto_slot _ _ Kept). }
-  refine (old_header _ _ _ Ready Ow Fit Earlier _ _ _ Run prefix Start Bound _ _ _ Here).
-  change (root p < next (src held mem) + 0). now rewrite Nat.add_0_r.
+  intros * Ready Ow Fit Earlier. intros * Start Seen. intros * Run Bound End [p q] Here.
+  refine (caller_header _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ Start Seen
+    _ _ _ _ _ _ Run Bound End p q Here _).
+  exact (live_header _ _ _ (joined_path _ _ _ _ _ Start Run)
+    ltac:(intros a b []) p q Here).
 Qed.
 
 

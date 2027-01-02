@@ -364,6 +364,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.copies_follow_writes
   NativeUnrTableBuilderReturns.empty_during_reads
   NativeUnrTableBuilderReturns.fields_from_entry
+  NativeUnrTableBuilderReturns.unclaimed_transfer
   NativeUnrTableBuilderReturns.released_in_system
   NativeUnrTableBuilderReturns.entry_transfer
   NativeUnrTableBuilderReturns.insertion_at_entry
