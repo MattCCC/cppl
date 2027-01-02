@@ -169,6 +169,9 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.no_saved_ranges
   NativeUnrTableBuilderReturns.lift_origin
   NativeUnrTableBuilderReturns.range_linked_at
+  NativeUnrTableBuilderReturns.ordered_entries
+  NativeUnrTableBuilderReturns.same_builder_cache
+  NativeUnrTableBuilderReturns.cache_values_through
   NativeUnrTableBuilderReturns.range_return_in_run
   NativeUnrTableBuilderReturns.advance_equal
   NativeUnrTableBuilderReturns.index_failure_in_run

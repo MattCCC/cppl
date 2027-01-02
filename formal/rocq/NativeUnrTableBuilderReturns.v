@@ -6354,6 +6354,77 @@ Proof.
     end.
 Qed.
 
+From Stdlib Require Import Sorting.Sorted Sorting.Permutation.
+
+(* The keys and the rows within a cached expression have strict orders.
+   Both representations therefore retain all entries, including zeroes. *)
+Lemma ordered_entries : forall (A : Type) (lt : A -> A -> Prop),
+  (forall x y, lt x y -> ~ lt y x) ->
+  forall xs ys, StronglySorted lt xs -> StronglySorted lt ys ->
+  (forall x, In x xs <-> In x ys) -> xs = ys.
+Proof.
+  intros A lt Asym xs ys First. revert ys.
+  induction First as [|x xs Sorted IH Min];intros [|y ys] Second Same;try reflexivity.
+  - exfalso. exact (proj2 (Same y) (or_introl eq_refl)).
+  - exfalso. exact (proj1 (Same x) (or_introl eq_refl)).
+  - inversion Second as [|? ? Sorted' Min'];subst.
+    rewrite Forall_forall in Min,Min'.
+    assert (Eq : x = y).
+    { destruct (proj1 (Same x) (or_introl eq_refl)) as [Eq|Right];[now symmetry|].
+      destruct (proj2 (Same y) (or_introl eq_refl)) as [Eq|Left];[exact Eq|].
+      exfalso. exact (Asym _ _ (Min _ Left) (Min' _ Right)). }
+    subst y. f_equal. apply IH;[exact Sorted'|]. intro a. split;intro Present.
+    + destruct (proj1 (Same a) (or_intror Present)) as [<-|Done];[|exact Done].
+      exfalso. exact (Asym _ _ (Min _ Present) (Min _ Present)).
+    + destruct (proj2 (Same a) (or_intror Present)) as [<-|Done];[|exact Done].
+      exfalso. exact (Asym _ _ (Min' _ Present) (Min' _ Present)).
+Qed.
+
+Lemma same_builder_cache : forall M N a ds limits G r U ds' limits' G' r' V,
+  NativeKernelLinear.builder_at M a ds limits G r U ->
+  NativeKernelLinear.builder_at N a ds' limits' G' r' V ->
+  Linear.svalues U = Linear.svalues V ->
+  fetch M (values_field a) = fetch N (values_field a).
+Proof.
+  intros * Before After Eq.
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ Before)
+    as (g & pc & pl & lv & hints & vt & xt & dt & rt & Look & (_ & _ & A & _) & _).
+  destruct (NativeKernelLinearValues.builder_at_parts _ _ _ _ _ _ _ After)
+    as (g' & pc' & pl' & lv' & hints' & vt' & yt & dt' & rt' & Read & (_ & _ & B & _) & _).
+  assert (Kept : forall X Y L R, value_table X L -> value_table Y R ->
+      Linear.svalues L = Linear.svalues R -> incl X Y).
+  { intros X Y L R [_ [Seen _]] [_ [Get Has]] Same [[[w sign] t] [rs k]] Hit.
+    destruct (Seen _ _ _ _ _ Hit) as (e & Found & Inc & Perm & Val).
+    rewrite Same in Found.
+    destruct (Has _ _ _ _ Found) as (rows & z & At).
+    destruct (Get _ _ _ _ _ At) as (e' & Found' & Inc' & Perm' & Val').
+    rewrite Found in Found'. injection Found' as <-. subst k z.
+    assert (Rows : rs = rows).
+    { refine (ordered_entries (nat * Z)%type (fun x y => fst x < fst y) (fun x y H K => Nat.lt_asymm _ _ H K) _ _ Inc Inc' _).
+      intro x. pose proof (Permutation_trans Perm (Permutation_sym Perm')) as Both.
+      split;[exact (Permutation_in _ Both)|exact (Permutation_in _ (Permutation_sym Both))]. }
+    now subst rows. }
+  assert (Equal : xt = yt).
+  { refine (ordered_entries _ _ _ _ _ (proj1 A) (proj1 B) _).
+    - intros x y. exact (NativeKernelLinearValues.key_lt_asym (key_of x) (key_of y)).
+    - intro x. exact (conj (Kept _ _ _ _ A B Eq x) (Kept _ _ _ _ B A (eq_sym Eq) x)). }
+  subst yt. unfold fetch. change (root (values_field a)) with a. rewrite Look,Read. reflexivity.
+Qed.
+
+(* Reuse the same history when the caller regains the Builder with a
+   different fuel, constraint list or range table. *)
+Definition cache_at_values i init es z a pre values :=
+  forall M ds limits G r U, NativeKernelLinear.builder_at M a ds limits G r U ->
+    Linear.svalues U = values -> recorded_cache i init es z a M pre.
+
+Lemma cache_values_through : forall i init es z a pre post values,
+  cache_at_values i init es z a pre values -> terms_only i init pre post ->
+  cache_at_values i init es z a post values.
+Proof.
+  intros * Past Writes. intros M ds limits G r U Model Same.
+  exact (cache_through_terms _ _ _ _ _ _ _ _ (Past _ _ _ _ _ _ Model Same) Writes).
+Qed.
+
 Lemma range_return_in_run : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -6366,7 +6437,8 @@ Lemma range_return_in_run : forall i init es z,
     (State M c) (Normal (RVal VUnit)) ->
   exists prefix N f v, NativeKernelLinearMembers.moved a M N /\ c <= f /\
     NativeKernelLinear.builder_at N a ds limits G r (Linear.with_range St ix (lo,hi)) /\
-    result_at prefix i init es z choices own k K (State N f) (Normal v).
+    result_at prefix i init es z choices own k K (State N f) (Normal v) /\
+    field_since i init a F_values_ (List.length pre) (List.length prefix).
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End Lt Built Get Index Size Low High
     ([data point] & post & out & h & Cut & Beg & Rest & Here & At).
@@ -6397,7 +6469,7 @@ Proof.
   rewrite Plain,Free,Zero in Back.
   pose proof (located_at (fst data) (actual i) choices own h id args k K (range_field a) slot site
     ltac:(destruct pair;reflexivity) Addr Found) as Located.
-  rewrite Located in Text.
+  pose proof Text as Segment. rewrite Located in Text.
   pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Small.
   destruct (space (fst data)) as [D m] eqn:Heap.
   destruct (NativeUnrTablePathRangeInsert.range_segment i (turn (actual i)) (local_store site)
@@ -6411,7 +6483,12 @@ Proof.
   { eexists mid,tail,_,saved. split;[now rewrite Cut,Parts,app_assoc|].
     exact (conj (routed_join _ _ _ _ _ Beg Head) (conj Tail (conj Back Seen))). }
   destruct answer as [v|err].
-  - exists (pre ++ fs),N,f,v. exact (conj Move (conj Clock (conj Updated Reply))).
+  - exists (pre ++ fs),N,f,v. refine (conj Move (conj Clock (conj Updated (conj Reply _)))).
+    unfold field_since. rewrite length_app.
+    refine (member_selected _ _ _ _ pre (data,pt) request site fs _ _ choices own h K id args k
+      Beg Call eq_refl _ Found Segment _).
+    + intros tail' Eq. destruct pair;discriminate.
+    + intros prefix pt' tau' own' h' K' id' args' k' Run' Short Lower. lia.
   - exfalso. refine (no_thrown_result _ _ _ _ Ready Ow Fit Earlier choices own k K (State N f) err _
       End _ _);[|exists (pre ++ fs);exact Reply].
     destruct Put as (_ & _ & _ & _ & j & [(b & _ & _ & _ & _ & _ & ->)|(_ & _ & _ & Made)]).
@@ -6436,6 +6513,7 @@ Definition equality_reached i init es z choices own a n K R c ix v ds limits G r
     NativeUnrTablePathConvertTarget.equal_resume n call /\
     result_at prefix i init es z choices own
       (fun _ => NativeUnrTablePathConvertTarget.equal_cmd a c call) K (State M clock) (Normal (RVal VUnit)) /\
+    cache_at_values i init es z a prefix (Linear.svalues U) /\
     forall E, NativeKernelLinear.member_call_at ds limits G (NativeUnrRun.choosing_as E)
       NativeUnrTablePathConvertTarget.equal_method [RLoc (at_cell (S c));RLoc (payload c)] M clock a r RUnit
       (NativeUnrTablePathConvertEqual.equal_post U ix operand).
@@ -6447,9 +6525,10 @@ Lemma advance_equal : forall i init es z dest choices own a n p f K R c ix v ds 
   NativeKernelLinearMembers.moved a (completed R ix c v) N ->
   NativeKernelLinear.builder_at N a ds limits G r U ->
   result_at pre i init es z choices own (fun _ => equal_tail a n p f c) K (State N d) (Normal answer) ->
+  cache_at_values i init es z a pre (Linear.svalues U) ->
   equality_reached i init es z choices own a n K R c ix v ds limits G r U operand.
 Proof.
-  intros * End Earlier Size Value (cell & ->) Model At.
+  intros * End Earlier Size Value (cell & ->) Model At Cache.
   set (R' := update a cell R).
   assert (Heap : update a cell (completed R ix c v) = completed R' ix c v).
   { unfold NativeUnrTablePathConvertEqual.completed_heap,NativeUnrTablePathConverted.operand_store,R'.
@@ -6464,9 +6543,10 @@ Proof.
   set (M := completed R' ix c v) in *.
   destruct (advance_result_at pre i init es z choices own _ K M d (Normal answer)
     (fun _ => NativeUnrTablePathConvertTarget.equal_cmd a c call) K (State M (S d)) (Normal (RVal VUnit))
-    [] _ End At Text) as (prefix & _ & Reached).
+    [] _ End At Text) as (prefix & Local & Reached).
   exists R',(S d),call,prefix. split;[now exists cell|]. split;[exact Model|].
   split;[exact Back|]. split;[exact Reached|].
+  split;[exact (cache_values_through _ _ _ _ _ _ _ _ Cache (reads_terms_only _ _ _ _ Local))|].
   destruct Reached as (entry & suffix & site & h & _ & _ & _ & _ & Seen).
   pose proof (running_below _ _ _ _ _ _ _ _ Seen) as Small.
   destruct (NativeUnrTablePathConvertEqual.equal_operands a R' ix c v operand Earlier Size Value) as [Left Right].
@@ -7463,6 +7543,7 @@ Definition comparison_reached i init es z choices own a n K R c ix v ds limits G
     NativeUnrTablePathConvertTarget.equal_resume n call /\
     result_at pre i init es z choices own
       (fun _ => NativeUnrTablePathConvertTarget.equal_cmd a c call) K (State M clock) (Normal (RVal VUnit)) /\
+    cache_at_values i init es z a pre (Linear.svalues U) /\
     v = enc_expression rs y /\ expr_same rs y operand /\ rows_fit rs /\ fits_wide y /\
     comparison_scan i init es z choices own a K M clock call pre (S c) 1 lhs 0 q rs.
 
@@ -7477,9 +7558,9 @@ Lemma compare_in_run : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End (rs & y & Value & Same & Rows & Wide) Reached.
   split;[exact Reached|].
-  destruct Reached as (R' & clock & call & pre & Move & Model & Back & At & _).
+  destruct Reached as (R' & clock & call & pre & Move & Model & Back & At & Cache & _).
   exists R',clock,call,pre,rs,y. split;[exact Move|]. split;[exact Model|].
-  split;[exact Back|]. split;[exact At|]. split;[exact Value|]. split;[exact Same|].
+  split;[exact Back|]. split;[exact At|]. split;[exact Cache|]. split;[exact Value|]. split;[exact Same|].
   split;[exact Rows|]. split;[exact Wide|].
   set (M := completed R' ix c v) in *.
   set (lhs := [(ix,1%Z)]) in *.
@@ -9085,6 +9166,7 @@ Definition first_subtraction i init es z choices own a n K R c ix v ds limits G 
     NativeUnrTablePathConvertTarget.equal_resume n call /\
     result_at pre i init es z choices own
       (fun _ => NativeUnrTablePathConvertTarget.equal_cmd a c call) K (State M clock) (Normal (RVal VUnit)) /\
+    cache_at_values i init es z a pre (Linear.svalues U) /\
     v = enc_expression [] y /\ expr_same [] y operand /\ fits_wide y /\
     refuse_copy (actual i) (S clock) lhs 0 = None /\
     read_result pre i init es z choices own ret F
@@ -9103,6 +9185,7 @@ Definition equality_at i init es z choices own a M k K ds limits G r U ix operan
     result_at prefix i init es z choices own k K (State Q j) (Normal answer) /\
     NativeKernelLinearMembers.moved a M Q /\
     NativeKernelLinear.builder_at Q a ds limits G r V /\
+    cache_at_values i init es z a prefix (Linear.svalues U) /\
     equality_value U ix operand V answer.
 
 Definition equality_returned i init es z choices own a M k K ds limits G r U ix operand :=
@@ -9115,7 +9198,7 @@ Lemma pop_equality : forall i init es z dest choices own a M k K ds limits G r U
   equality_at i init es z choices own a ((b,cell)::M) call (Automatic b::K) ds limits G r U ix operand ->
   equality_at i init es z choices own a M k K ds limits G r U ix operand.
 Proof.
-  intros * End Older Resume (pre & Q & j & answer & V & At & [written ->] & Model & Value).
+  intros * End Older Resume (pre & Q & j & answer & V & At & [written ->] & Model & Cache & Value).
   rewrite NativeUnrTableTree.update_cons_ne in At,Model by lia.
   apply NativeKernelLinearConstraints.builder_at_pop in Model;[|exact Older].
   assert (Shape : exists ok value, answer = RVal (VExp RUnit (RClass C_CoreError) ok value)).
@@ -9125,7 +9208,8 @@ Proof.
   destruct (advance_result_at pre i init es z choices own call (Automatic b::K) _ j (Normal reply)
     k K (State (update a written M) j) (Normal reply) [] dest End At
     ltac:(cbn [ends];unfold reply;rewrite Resume;apply pass_leave;apply resting)) as (last & Local & Returned).
-  exists last,(update a written M),j,reply,V. exact (conj Returned (conj (ex_intro _ written eq_refl) (conj Model Value))).
+  exists last,(update a written M),j,reply,V. exact (conj Returned (conj (ex_intro _ written eq_refl) (conj Model
+    (conj (cache_values_through _ _ _ _ _ _ _ _ Cache (reads_terms_only _ _ _ _ Local)) Value)))).
 Qed.
 
 Lemma release_completed : forall i init es z dest choices own a M N n k K ds limits G r St f fw fs c ix v
@@ -9139,9 +9223,10 @@ Lemma release_completed : forall i init es z dest choices own a M N n k K ds lim
   NativeKernelLinear.builder_at Q a ds limits G r V -> equality_value U ix operand V answer ->
   NativeUnrTablePathConvertTarget.equal_resume n call ->
   result_at prefix i init es z choices own call J (State Q j) (Normal answer) ->
+  cache_at_values i init es z a prefix (Linear.svalues U) ->
   equality_returned i init es z choices own a M k K ds limits G r U ix operand.
 Proof.
-  intros * End Low Fresh Old Base Take Updated Checked Value Resume Result.
+  intros * End Low Fresh Old Base Take Updated Checked Value Resume Result Cache.
   assert (Shape : exists ok value, answer = RVal (VExp RUnit (RClass C_CoreError) ok value)).
   { destruct Value as [[-> _]|[-> _]];do 2 eexists;reflexivity. }
   destruct Shape as (ok & value & Eq). subst answer.
@@ -9166,13 +9251,14 @@ Proof.
       (conversion_return _ a H n ix P r j k K (Normal _) Low Level Up)).
     do 4 apply pass_leave. apply resting. }
   destruct (advance_result_at prefix i init es z choices own call J _ j (Normal reply) k K (State P j)
-    (Normal reply) [] dest End Result Release) as (last & _ & Posted).
+    (Normal reply) [] dest End Result Release) as (last & Local & Posted).
   exists last,P,j,reply,V. split;[exact Posted|]. split.
   - destruct Edited as [lastCell ->],Saved as [c1 ->].
     apply NativeKernelLinearMembers.moved_step. apply NativeKernelLinearMembers.moved_step.
     exact (proj1 (NativeKernelLinearMembers.level_assigned _ _ _ _ Take)).
   - rewrite (fuel_restored _ Small) in Up.
-    exact (conj (proj1 (NativeKernelLinearRanges.builder_fuel_set _ _ _ _ _ _ _ _ _ Checked Bound Up)) Value).
+    exact (conj (proj1 (NativeKernelLinearRanges.builder_fuel_set _ _ _ _ _ _ _ _ _ Checked Bound Up))
+      (conj (cache_values_through _ _ _ _ _ _ _ _ Cache (reads_terms_only _ _ _ _ Local)) Value)).
 Qed.
 
 Lemma release_comparison : forall i init es z dest choices own a M N n k K ds limits G r St f fw fs R c ix v U operand,
@@ -9186,8 +9272,8 @@ Lemma release_comparison : forall i init es z dest choices own a M N n k K ds li
   equality_returned i init es z choices own a M k K ds limits G r U ix operand.
 Proof.
   intros * End Low Fresh Old Size Base Take Move
-    [_ (R' & clock & call & pre & y & Next & Model & Resume & _ & _ & Same & _ & _ & _ & _ &
-      source & _ & _ & _ & _ & prefix & Q & j & answer & Time & Flow & Result & Change)].
+    [_ (R' & clock & call & pre & y & Next & Model & Resume & _ & Cache & _ & Same & _ & _ & _ & _ &
+      source & Reads & _ & _ & _ & prefix & Q & j & answer & Time & Flow & Result & Change)].
   destruct (comparison_model _ _ _ _ _ _ _ _ _ _ _ _ Model Size Same Change)
     as [Put (V & Checked & Value)].
   assert (Updated : NativeKernelLinearMembers.moved a (completed L ix c v) Q).
@@ -9197,7 +9283,9 @@ Proof.
     exists other. rewrite NativeCxxHeapLogic.update_update.
     now rewrite !NativeUnrTableTree.update_cons_ne by lia. }
   exact (release_completed i init es z dest choices own a M N n k K ds limits G r St f fw fs c ix v U operand
-    prefix Q j answer V call End Low Fresh Old Base Take Updated Checked Value Resume Result).
+    prefix Q j answer V call End Low Fresh Old Base Take Updated Checked Value Resume Result
+    (cache_values_through _ _ _ _ _ _ _ _ Cache
+      (through_join _ _ _ _ _ _ (reads_terms_only _ _ _ _ Reads) Flow))).
 Qed.
 
 Lemma subtraction_rejected : forall i init es z,
@@ -9349,7 +9437,7 @@ Lemma finish_comparison : forall i init es z,
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * End. intros * Size Delivery Start.
   destruct (proj2 Start) as
-    (R' & clock & call & pre & rs & y & Move & Model & Back & At & Value & Same & Rows & Wide & Paid & source & Since & Donor & Scan).
+    (R' & clock & call & pre & rs & y & Move & Model & Back & At & Cache & Value & Same & Rows & Wide & Paid & source & Since & Donor & Scan).
   assert (Empty : rs = []).
   { destruct Delivery as (x & Enc & _).
     rewrite Enc in Value. destruct rs as [|[key val] rest];[reflexivity|discriminate]. }
@@ -9402,7 +9490,7 @@ Proof.
       source choices own a clock R' c call K ix y Size Wide Early Older Donor Advanced)
       as [Done|Finished];[now left|right].
     split;[exact Start|]. exists R',clock,call,pre,y. split;[exact Move|]. split;[exact Model|].
-    split;[exact Back|]. split;[exact At|]. split;[reflexivity|]. split;[exact Same|].
+    split;[exact Back|]. split;[exact At|]. split;[exact Cache|]. split;[reflexivity|]. split;[exact Same|].
     split;[exact Wide|]. split;[exact Paid|]. split.
     { exact (read_join _ _ _ _ _ _ _ _ _ _ _ _ Since Penalty). }
     split.
@@ -9457,22 +9545,25 @@ Lemma lift_in_run : forall i init es z a,
   result_at pre i init es z choices own
     (fun _ => NativeUnrTablePathConvertLift.keep_bounds pair a n p f c fw fs) K
     (State N clock) (Normal (RVal VUnit)) ->
+  cache_at_values i init es z a pre (Linear.svalues U) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   (List.length pre < List.length es /\ comparison_reached i init es z choices own a n K R c ix v ds limits G r
      (Linear.with_range U ix (Semantics.min_int fw fs,Semantics.max_int fw fs)) operand).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Size Width Model Operand Clear Empty Index Reached.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Size Width Model Operand Clear Empty Index Reached Cache.
   destruct (lt_dec (List.length pre) (List.length es)) as [Short|Last].
   - pose proof (NativeKernelLinearWrap.admitted_bounds _ _ Width) as LimitsOp.
     destruct (range_return_in_run i init es z Ready Ow Fit Earlier Prior _ pre choices own a pair
       (at_cell n) (Semantics.min_int fw fs) (Semantics.max_int fw fs) (fun _ => equal_tail a n p f c)
       K N clock ix ds limits G r U [] End Short Model Empty Index Size
       ltac:(unfold narrow;lia) ltac:(unfold narrow;lia) Reached)
-      as (afterRange & heapRange & timeRange & rangeAnswer & RangeMove & _ & RangeBuilt & RangeReply).
+      as (afterRange & heapRange & timeRange & rangeAnswer & RangeMove & _ & RangeBuilt & RangeReply & Since).
     right. split;[exact Short|].
     refine (compare_in_run i init es z Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End Operand _).
-    exact (advance_equal i init es z _ choices own a n p f K R c ix v ds limits G r _ operand
-      afterRange heapRange timeRange rangeAnswer End Low Size Operand RangeMove RangeBuilt RangeReply).
+    refine (advance_equal i init es z _ choices own a n p f K R c ix v ds limits G r _ operand
+      afterRange heapRange timeRange rangeAnswer End Low Size Operand RangeMove RangeBuilt RangeReply _).
+    intros A ds' l' G' r' U' Builder Values state Life Rem Here.
+    exact (Cache _ _ _ _ _ _ Builder Values state Life (field_since_join _ _ _ _ _ _ _ Since Rem) Here).
   - assert (Same : pre = es).
     { destruct Reached as (entry & suffix & _ & _ & Cut & _).
       assert (List.length suffix = 0) by (rewrite Cut,length_app in Last;lia).
@@ -10402,12 +10493,13 @@ Lemma registered_reply : forall i init es z dest choices own a n p f d put lo hi
   fits_index index -> fits_index ix -> NativeKernelLinear.machine_width w -> expr_same [] y expr ->
   wrap_registered_with and and i init es z choices own a n p f d put lo hi cont K M c ds limits G r U start
     w s x expr y ->
+  cache_at_values i init es z a start (Linear.svalues U) ->
   wrap_install_pending i init es z choices own a n p f d w \/
   equality_at i init es z choices own a M (fun v => cont (CReturn v)) K ds limits G r
     (NativeUnrTablePathWrapPush.with_wrap U w s x expr) index (Linear.eplus expr ix (WrapText.negative_modulus w)).
 Proof.
   intros * End Early Age Given Index Size Width Same.
-  intros (xs & cell & _ & _ & _ & Built & Open & Read & Result).
+  intros (xs & cell & _ & _ & _ & Built & Open & Read & Result) Cache.
   set (j := S c) in *. set (N := update a cell (wrap_cell M j ix)) in *.
   set (b := S (quotient_cell (S j))) in *.
   assert (Later : j < b) by (unfold b,quotient_cell,arg_cell;lia).
@@ -10418,7 +10510,7 @@ Proof.
   assert (Before : S d < j) by (unfold j;lia).
   set (v := WrapText.negative_modulus w) in *.
   destruct Written as (_ & prefix & t & post & out & live & arg & gen & call &
-    _ & _ & _ & _ & _ & _ & _ & Resume & key & origin & _ & Left & _ & _ & _ & _ &
+    BeforeReply & _ & _ & _ & _ & _ & _ & Resume & key & origin & _ & Left & _ & _ & _ & _ &
     trail & Q & final & ans & Vary & Flow & Returned & Change).
   set (P := work_at b N gen [(ix,v)] y) in *.
   assert (Identical : key = index).
@@ -10435,10 +10527,12 @@ Proof.
     by (apply NativeUnrTableBuildPrefix.builder_above;[exact Built|lia]).
   destruct (wrapped_model P a ds limits G r A0 index ix w expr y Q ans Model Index Size Width Same Change)
     as (Moved & V & Checked & Value).
+  pose proof (cache_values_through _ _ _ _ _ _ _ _ Cache
+    (through_join _ _ _ _ _ _ BeforeReply Flow)) as Retained.
   pose proof (pop_equality i init es z dest choices own a N (fun t => Leave (cont (CReturn t)))
     (Automatic j::K) ds limits G r A0 index B0 b (Cell gen (enc_expression [(ix,v)] y)) call
     End ltac:(lia) Resume (ex_intro _ trail (ex_intro _ Q (ex_intro _ final (ex_intro _ ans
-      (ex_intro _ V (conj Returned (conj Moved (conj Checked Value))))))))) as One.
+      (ex_intro _ V (conj Returned (conj Moved (conj Checked (conj Retained Value)))))))))) as One.
   unfold N,NativeUnrTablePathWrapIndex.wrapped_store in One.
   rewrite NativeUnrTableTree.update_cons_ne in One by lia.
   destruct (pop_equality i init es z dest choices own a (update a cell M) (fun t => cont (CReturn t))
@@ -10465,11 +10559,12 @@ Lemma release_wrap : forall i init es z dest choices own a M N n k K ds limits G
   wrap_return_ready i init es z choices own a n p f d tail J (completed R index d v)
     clock w s fw fs ds limits G r U pre x v operand ->
   (fw = 0 \/ covered w s fw fs = false) -> fits_index ix ->
+  cache_at_values i init es z a pre (Linear.svalues U) ->
   wrap_install_pending i init es z choices own a n p f d w \/
   equality_returned i init es z choices own a M k K ds limits G r V index e.
 Proof.
   intros * End Low Fresh Old Age Index Width Base Take Move
-    (rows & y & Enc & Same & Rows & Wide) Ready Active Size.
+    (rows & y & Enc & Same & Rows & Wide) Ready Active Size Cache.
   set (B := completed R index d v) in *.
   set (returning := fun v => NativeUnrTablePathConvertMachine.operand_leave n (CReturn v)).
   assert (Model : forall z0, v = enc_expression [] z0 -> expr_same [] z0 operand).
@@ -10477,21 +10572,21 @@ Proof.
     assert (z0 = y) by (injection Enc;intros;congruence). now subst z0. }
   enough (Back : wrap_install_pending i init es z choices own a n p f d w \/
       equality_at i init es z choices own a B returning J ds limits G r V index e).
-  { destruct Back as [Wait|(prefix & Q & j & answer & W & Result & Put & Checked & Value)];[now left|right].
+  { destruct Back as [Wait|(prefix & Q & j & answer & W & Result & Put & Checked & Saved & Value)];[now left|right].
     assert (Updated : NativeKernelLinearMembers.moved a (completed L index d v) Q).
     { destruct Move as [cl Eq], Put as [written ->]. subst R.
       unfold B,NativeUnrTablePathConvertEqual.completed_heap,NativeUnrTablePathConverted.operand_store.
       apply NativeKernelLinearMembers.moved_step. exists cl.
       now rewrite !NativeUnrTableTree.update_cons_ne by lia. }
     exact (release_completed i init es z dest choices own a M N n k K ds limits G r St f fw fs d index v V e
-      prefix Q j answer W returning End Low Fresh Old Base Take Updated Checked Value ltac:(unfold NativeUnrTablePathConvertTarget.equal_resume;intros;reflexivity) Result). }
+      prefix Q j answer W returning End Low Fresh Old Base Take Updated Checked Value ltac:(unfold NativeUnrTablePathConvertTarget.equal_resume;intros;reflexivity) Result Saved). }
   destruct fw as [|fw].
   - destruct Ready as [_ Paid]. destruct (Paid Size) as (z0 & Eq & Registered).
     exact (registered_reply i init es z dest choices own a n p f d false 0 0
       (wrap_here a n p f d tail) J B clock ds limits G r U pre w s x operand z0 index
-      End ltac:(lia) Age (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Index Size Width (Model _ Eq) Registered).
+      End ltac:(lia) Age (NativeCxxHeapLogic.lookup_cons_eq _ _ _) Index Size Width (Model _ Eq) Registered Cache).
   - assert (Cut : covered w s (S fw) fs = false) by (destruct Active;[discriminate|assumption]).
-    destruct (Ready Cut) as (lo & hi & next & Early & Later & _ & _ & Paid).
+    destruct (Ready Cut) as (lo & hi & next & Early & Later & Local & _ & Paid).
     destruct (Paid Size) as (z0 & Eq & Registered).
     set (A0 := two_locals w s (S fw) fs B lo hi) in *.
     assert (Given : lookup (S d) A0 = Some (Cell 1 (enc_expression [(index,1%Z)] 0))).
@@ -10500,7 +10595,8 @@ Proof.
       rewrite !NativeCxxHeapLogic.lookup_cons_ne by lia. exact (NativeCxxHeapLogic.lookup_cons_eq _ _ _). }
     destruct (registered_reply i init es z dest choices own a n p f d true lo hi (wrap_exit n)
       (two_frames lo hi J) A0 (S hi) ds limits G r U next w s x operand z0 index
-      End ltac:(lia) ltac:(lia) Given Index Size Width (Model _ Eq) Registered) as [Wait|Finished];[now left|right].
+      End ltac:(lia) ltac:(lia) Given Index Size Width (Model _ Eq) Registered
+      (cache_values_through _ _ _ _ _ _ _ _ Cache (reads_terms_only _ _ _ _ Local))) as [Wait|Finished];[now left|right].
     pose proof (pop_equality i init es z dest choices own a _ (fun t => Leave (returning t))
       (Automatic lo::J) ds limits G r V index e hi _ (fun t => wrap_exit n (CReturn t))
       End ltac:(lia) ltac:(intros;reflexivity) Finished) as Lower.
@@ -10775,6 +10871,10 @@ Proof.
       assert (BuilderHere : NativeKernelLinear.builder_at (memory T) a ds limits G r U).
       { apply NativeUnrTableBuildPrefix.builder_above;[|lia].
         apply NativeUnrTableBuildPrefix.builder_above;[exact Built|exact OlderBuilder]. }
+      assert (Cache : cache_at_values i init es z a prefix (Linear.svalues U)).
+      { intros H ds' l' G' r' U' Model' Values. refine (cache_in_memory _ _ _ _ _ _ _ _
+          (cache_through_terms _ _ _ _ _ _ _ _ Cache0 Flow) _).
+        exact (same_builder_cache _ _ _ _ _ _ _ _ _ _ _ _ _ Model' Built Values). }
       set (J' := NativeUnrTablePathConverted.operand_stack f c stack).
       pose proof (other_fields _ _ _ _ Flow a F_ranges_ ltac:(discriminate)
         (ranges_unwritten _ _ _ _ _ Clear Writes)) as FirstRange.
@@ -10820,10 +10920,10 @@ Proof.
           refine (compare_in_run i init es z Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ End OperandFits _).
           exact (advance_equal i init es z _ choices own a n p f J' R c ix v ds limits G r U exprOp
             prefix (memory T) (next T) (RVal VUnit) End OlderBuilder Size OperandFits
-            (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ BuilderHere) BuilderHere Reached).
+            (NativeKernelLinearMembers.moved_refl _ _ _ _ _ _ _ BuilderHere) BuilderHere Reached Cache).
         + destruct (lift_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
             choices own false n p f c ix v (S fw) fs J' R ds limits G r U exprOp prefix (S (next T))
-            OlderBuilder Size Checked BuilderHere OperandFits FirstRange RangeEmpty RangeIndex Reached)
+            OlderBuilder Size Checked BuilderHere OperandFits FirstRange RangeEmpty RangeIndex Reached Cache)
             as [DoneNow|[Short Same]];[now left|].
           destruct (Compare lifted Same) as [DoneNow|Scanned];
             [now left|right].
@@ -10836,6 +10936,7 @@ Proof.
           (fun _ => next_machine a n p f c body tail (S w) s fw fs) J'
           (after_machine T (S w) s fw fs) (Normal (RVal VUnit)) [] _ End Reached Machine)
           as (late & More & Actual).
+        pose proof (cache_values_through _ _ _ _ _ _ _ _ Cache (reads_terms_only _ _ _ _ More)) as MachineCache.
         assert (MachineHeap : memory (after_machine T (S w) s fw fs) = memory T).
         { unfold NativeUnrTablePathConvertMachine.machine_store,NativeUnrTablePathConvertMachine.within_clock.
           destruct fw as [|fw];[reflexivity|].
@@ -10891,7 +10992,7 @@ Proof.
             ltac:(pose proof (NativeCxxLogic.fetch_root _ _ _ _ From Below) as Small;change (S f < c) in Small;lia)
             (MachineBound (S c) _ (NativeCxxHeapLogic.lookup_cons_eq _ _ _)) Size
             (NativeKernelLinearConstraints.type_machine _ _ Width (Nat.neq_succ_0 _)) Model Take Move
-            OperandFits Registered PathChosen ltac:(rewrite Variables;exact Available)) as [Waiting|Complete];
+            OperandFits Registered PathChosen ltac:(rewrite Variables;exact Available) MachineCache) as [Waiting|Complete];
             [right;intros;now left|].
           destruct (PaidBack choices _ _ Complete) as [DoneNow|PaidNow];[now left|right;intros;now right]. }
         destruct MachinePaid as [DoneNow|ResumedWrap];[now left|].
@@ -10910,7 +11011,7 @@ Proof.
           [|discriminate].
         destruct (lift_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
           choices own true n p f c ix v (S fw) fs J' R ds limits G r U exprOp late (S (S (S (next T))))
-          OlderBuilder Size Checked BuilderHere OperandFits NoWrites RangeEmpty RangeIndex Actual)
+          OlderBuilder Size Checked BuilderHere OperandFits NoWrites RangeEmpty RangeIndex Actual MachineCache)
           as [DoneNow|[_ Same]];[now left|].
         destruct (Compare lifted Same)
           as [DoneNow|Scanned];[now left|right;intros;exact Scanned]. }
@@ -14468,11 +14569,8 @@ Proof.
     exact (proj1 (NativeKernelLinearRanges.builder_fuel_set _ _ _ _ _ _ _ _ _ Built Bound Up)).
 Qed.
 
-Definition conversion_save i init es z a state own U n key d F w s poly origin amount x :=
+Definition conversion_save i init es z a own U n key d F origin amount x :=
   let seq := [(0,amount)] in
-  (NativeUnrTableLastCache.cache_write i init es z state a /\
-    terms_only i init origin es /\
-    exists c, state = State (expression_cells U d w s poly 1 seq x) c) \/
   exists start, terms_only i init origin start /\
     read_exit_from start i init es z a own n F U seq x d key /\
     caller_read_at (Nat.pred fuel_bound) i init es z a own n F U seq x
@@ -14486,16 +14584,16 @@ Lemma conversion_save_in_run : forall i init es z a,
   declaration_path i init es z (src held mem) a ->
   forall tau own U term ty n f key d F w s poly route origin clock amount,
   a < d -> fetch U ty = Some (type_value w s) -> NativeUnrTableVariableState.save_input a d key U w s ->
-  value_frame a n F U ->
+  recorded_cache i init es z a U origin -> value_frame a n F U ->
   serve (actual i) clock 0 [Row (RInt (KU 32)) (RInt (KI 128))] = None ->
   coefficient_exit_with (terms_only i init origin) i init es z tau own U n a term ty f key d F
     w s poly route clock amount ->
   (route = None \/ (route = Some [] /\ w = 0)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-  conversion_save i init es z a (src held mem) own U n key d F w s poly origin amount
+  conversion_save i init es z a own U n key d F origin amount
     (factor_constant poly w route).
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Ty Input Frame Paid Exit Direct.
+  intros * Ready Ow Fit Earlier Prior. intros * End Path. intros * Low Ty Input Cache Frame Paid Exit Direct.
   unfold coefficient_exit_with in Exit. rewrite Paid in Exit.
   destruct Exit as (pre & data & suffix & out & h & Cut & Beg & Rest & Writes & At & Source).
   set (x := factor_constant poly w route) in *.
@@ -14506,16 +14604,40 @@ Proof.
         (fun u => Leave (prepared_exit n u)))).
   { destruct Direct as [->|[-> ->]];reflexivity. }
   rewrite Save in Beg,Rest,At.
+  destruct suffix as [|e suffix].
+  { left. rewrite app_nil_r in Cut. subst pre.
+    inversion Rest;subst.
+    cbn [snd calling] in End. injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as View.
+    rewrite View in Path |- *.
+    destruct Input as (Small & Below & ds & limits & G & V & t & Built & Room & Valid & Key).
+    pose proof (proj1 (NativeUnrTableBuildReturn.expression_builder U a d ds limits G _ V ty w s poly 1 seq x
+      Below Built Ty)) as Model.
+    right. right. left.
+    exists a,key,(S d),(NativeUnrTableSave.save_resume (expression_names (prepared_env a term ty n f key) d)
+      (fun u => Leave (prepared_exit n u))),w,s,t,seq,x,ds,limits,G,(Nat.pred fuel_bound),V,0.
+    split;[reflexivity|]. split.
+    - left. left. left.
+      refine (cache_through_terms _ _ _ _ _ _ _ _ Cache Writes _ _ _ _).
+      + apply (lifetime_at_call _ _ _ _ _ _ Ready Ow Fit Earlier). split;[exact Path|].
+        destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Model) as [cell Here].
+        exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)).
+      + intros prefix pt tau' own' h' K' id args k' Run' Short From. lia.
+      + cbn [memory]. unfold expression_cells.
+        now rewrite !NativeCxxLogic.fetch_there by (change (root (values_field a)) with a;lia).
+    - split;[exact Source|]. split;[exact Model|]. split;[exact Room|].
+      split;[vm_compute;discriminate|]. split;[exact Valid|].
+      cbn [memory]. unfold expression_cells.
+      rewrite !NativeCxxLogic.fetch_there by (change (root (at_cell key)) with key;lia). exact Key. }
   destruct (save_stored_in_run_with i init es z a Ready Ow Fit Earlier Prior own U term ty n f key d F w s
-    poly 1 seq x pre data suffix out tau h (S clock) rho held mem op J End Path Low Ty Input Cut Beg Rest At
+    poly 1 seq x pre data (e::suffix) out tau h (S clock) rho held mem op J End Path Low Ty Input Cut Beg Rest At
     (conj (proj1 Source) (NativeUnrTableRowAccess.expression_table NativeUnrTableCacheTag.launched_cache _ _ _ Ready Ow Fit Earlier Prior
       _ _ _ _ _ Source))
-    (NativeUnrTableLastCache.cache_write i init es z (src held mem) a /\ terms_only i init origin es)
-    (fun Eq Changed _ => conj Changed (eq_rect _ (terms_only i init origin) Writes _ Eq))
-    (terms_only i init origin) Writes) as [Done|[([Loss Changed] & StateAt)|(start & Keep & Read & Level & _)]].
+    False ltac:(intros Eq;subst pre;apply (f_equal (@List.length _)) in Cut;rewrite length_app in Cut;cbn [List.length] in Cut;lia)
+    (terms_only i init origin) Writes) as [Done|[[Loss _]|(start & Keep & Read & Level & _)]].
   - now left.
-  - right. left. exact (conj Loss (conj Changed StateAt)).
-  - right. right. exists start. split;[exact Keep|]. split;[exact Read|].
+  - contradiction.
+  - right. exists start. split;[exact Keep|]. split;[exact Read|].
     refine (read_to_caller_at start (Nat.pred fuel_bound) _ _ _ _ _ _ _ _ _ _ _ _ d key _ (Nat.le_refl _)
       End Frame Level Read _).
     intros f' w' s' t' k K L R Stack Cells Move Saved later picks c Here Put Recorded.
@@ -14526,14 +14648,14 @@ Definition coefficient_delivery :=
   nat -> list NativeUnrMachine.frame -> nat -> nat -> nat -> NativeCxxLogic.heap ->
     Normalize.poly -> option (list place) -> Z -> Prop.
 
-Definition conversion_delivery (keep : slot_history) cs i init es z a state own w s origin : coefficient_delivery :=
+Definition conversion_delivery (keep : slot_history) cs i init es z a own w s origin : coefficient_delivery :=
   fun count F addr key d U poly route amount =>
     NativeUnrTableVariableState.save_input a d key U w s /\
     NativeUnrTableVariableState.registered_factor a U /\
     read_slot a w s key poly count F addr U /\ keep count F U /\
     NativeUnrTableVariableState.gathered_at cs a U w s poly 1 [(0,Linear.centered w (NativeUnrTableFactorSave.first_coefficient poly))] /\
     ((route = None \/ (route = Some [] /\ w = 0)) ->
-     conversion_save i init es z a state own U count key d F w s poly origin amount (factor_constant poly w route)).
+     conversion_save i init es z a own U count key d F origin amount (factor_constant poly w route)).
 
 Definition resumed_coefficient_with (delivery : coefficient_delivery) i init es z a own k K ty w s parts ds limits G r base V origin c :=
   exists term n addr key d M cf ms v F U,
@@ -14563,7 +14685,8 @@ Lemma resume_coefficient_for : forall (delivery : coefficient_delivery) i init e
   ((forall n' F addr key d U poly route amount, delivery n' F addr key d U poly route amount) \/
     (exists keep cs, framed_site_for keep cs i init es a n k K ty w s parts /\
       declaration_path i init es z (src held mem) a /\
-      delivery = conversion_delivery keep cs i init es z a (src held mem) own w s origin)) ->
+      cache_at_values i init es z a origin (Linear.svalues V) /\
+      delivery = conversion_delivery keep cs i init es z a own w s origin)) ->
   row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
   resumed_coefficient_with delivery i init es z a own k K ty w s parts ds limits G r base V origin c.
 Proof.
@@ -14586,7 +14709,7 @@ Proof.
         w s poly route clock amount ->
       row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
       delivery count F addr key d U poly route amount)).
-  { destruct Source as [Any|(keep & cs & Site & Path & ->)].
+  { destruct Source as [Any|(keep & cs & Site & Path & Cache & ->)].
     - exists term,count,addr,key,d,M,cf,ms,v,F,U. do 11 (split;[assumption|]).
       intros. right. apply Any.
     - destruct (NativeUnrTableVariableState.gathered_state cs _ _ _ Ready Ow Fit Earlier
@@ -14612,13 +14735,15 @@ Proof.
         enough (Result : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
             ((first_route ((parts,cf1)::ms1,v1) d1 = None \/
               (first_route ((parts,cf1)::ms1,v1) d1 = Some [] /\ w = 0)) ->
-             conversion_save i init es z a (src held mem) own U1 n1 j d1 F1 w s ((parts,cf1)::ms1,v1) origin amount
+             conversion_save i init es z a own U1 n1 j d1 F1 origin amount
               (factor_constant ((parts,cf1)::ms1,v1) w (first_route ((parts,cf1)::ms1,v1) d1)))).
         { destruct Result as [Done|Done];[now left|right].
           exact (conj Saved (conj Reg (conj Read (conj Parent (conj Acc Done))))). }
+        rewrite Eq in Built. unfold expression_cells in Built.
+        do 2 (apply NativeKernelLinearConstraints.builder_at_pop in Built;[|lia]).
         pose proof (conversion_save_in_run i init es z a Ready Ow Fit Earlier Prior rho held mem op J End Path
           tau own U1 t ty n1 f1 j d1 F1 w s ((parts,cf1)::ms1,v1) _ origin clock amount Low1 TypeAt Saved
-          (proj2 (proj1 Read)) Paid Exit) as Do.
+          (Cache _ _ _ _ _ _ Built eq_refl) (proj2 (proj1 Read)) Paid Exit) as Do.
         destruct (first_route ((parts,cf1)::ms1,v1) d1) as [[|p rest]|].
         * destruct w.
           -- destruct (Do (or_intror (conj eq_refl eq_refl)));[now left|right;intros _;assumption].
@@ -15024,7 +15149,7 @@ Definition selection_for (keep : slot_history) (resume : direct_continuation) (s
     Nat.pred fuel_bound = S (S r) /\ a < n /\ NativeKernelLinearMembers.moved a base R /\
     NativeKernelLinear.level_at R a (S r) /\ fetch M (at_cell idx) = Some (V_index 0) /\
     lookup b M = Some cl /\ root p <> a /\ NativeKernelLinear.builder_at H a ds limits G (S r) St /\
-    applied_for (conversion_delivery keep prefix_rows i init es z a state own w s)
+    applied_for (conversion_delivery keep prefix_rows i init es z a own w s)
       failure i init es z own a k K ty base n p resume F H d w s parts ds limits G r St.
 
 Definition selection_with (failure : Prop) cs i init es z state a :=
@@ -15286,7 +15411,7 @@ Proof.
     assert (Early : a < d) by lia.
     enough (Later : row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
       failure \/
-      applied_for (conversion_delivery keep prefix_rows i init es z a (src held mem) own w s)
+      applied_for (conversion_delivery keep prefix_rows i init es z a own w s)
         failure i init es z own a k K ty original n p resume J' P d w s parts ds limits G r St).
     { destruct Later as [Done|[Refused|Active]];[now left|right;left;now left|right;right].
       exists q,n,f,idx,b,sf,ds,limits,G,r,original,R,x,y,t,cell,d,cl.
@@ -15322,22 +15447,22 @@ Proof.
         assert (Resume : forall choicesRet URet eRet,
           equality_returned i init es z choicesRet own a P (resume false) J' ds limits G r URet 0 eRet ->
           row_origin i init (List.length es) (fst (fst z)) op (src held mem) \/
-          conversion_paid_with (conversion_delivery keep prefix_rows i init es z a (src held mem) own w s)
+          conversion_paid_with (conversion_delivery keep prefix_rows i init es z a own w s)
             failure i init es z a own k K ty w s parts ds limits G r original n P (resume false) J'
             choicesRet URet eRet).
         { intros choicesRet URet eRet DoneRet. pose proof DoneRet as ReturnedEq.
-          destruct DoneRet as (preRet & QRet & cRet & replyRet & VRet & BackRet & MovedRet & BuiltRet & [[-> ->]|[-> _]]).
+          destruct DoneRet as (preRet & QRet & cRet & replyRet & VRet & BackRet & MovedRet & BuiltRet & CacheRet & [[-> ->]|[-> _]]).
           - assert (Resumed : resumed_index i init es z a choicesRet own k K (S r) original ty w s parts
               ds limits G n (Linear.equal URet (Linear.evar 0) eRet) preRet (S cRet)).
             { refine (defined_after_insert i init es z a own k K (S r) original ty w s parts q n f idx b sf x y t cell R d
                 (Cell 0 (VPtr (Some p))) false QRet _ ds limits G _ choicesRet preRet cRet Ow Fit End Low ltac:(lia)
                 Last KeyAt KeptAt Early _ Caller Kept Index MovedRet BuiltRet BackRet).
               rewrite <- Paid. apply Nat.le_pred_l. }
-            destruct (resume_coefficient_for (conversion_delivery keep prefix_rows i init es z a (src held mem) own w s preRet)
+            destruct (resume_coefficient_for (conversion_delivery keep prefix_rows i init es z a own w s preRet)
               i init es z Ready Ow Fit Earlier Prior rho held mem op J End
               a choicesRet own k K (S r) original ty w s parts ds limits G n _ preRet (S cRet)
               (proj1 Site) Resumed (or_intror (ex_intro _ keep (ex_intro _ prefix_rows
-                (conj ParentSite (conj Path eq_refl)))))) as [Now|Continues];[now left|right].
+                (conj ParentSite (conj Path (conj CacheRet eq_refl))))))) as [Now|Continues];[now left|right].
             split;[exact ReturnedEq|]. right. exists preRet,QRet,cRet.
             exact (conj BackRet (conj MovedRet (conj BuiltRet (conj Resumed Continues)))).
           - right. split;[exact ReturnedEq|]. left. refine (After false QRet MovedRet (NativeKernelLinearConstraints.builder_level _ _ _ _ _ _ _ BuiltRet) _).
@@ -19062,6 +19187,8 @@ Theorem table_after_initial_reads :
    ~ row_origin i init n (fst r) cmd s ->
    ((exists q f, cmd = Load q f /\ NativeUnrCheckInputs.settled_load i init es z /\
        NativeUnrCheckInputs.charged_copies i init es z /\
+       ~ NativeUnrCheckInputs.attached_payload (fst r) s q f /\
+       NativeUnrCheckInputs.paid_expressions i init es z /\
        exists active, NativeUnrCheckCache.cache_birth i init es z active /\
          NativeUnrCheckInputs.paid_hits i init es z active) \/
      (at_table p = true /\ ~ before_dispatch (initial i init) es /\
@@ -19091,7 +19218,10 @@ Proof.
     apply Close.
     + left. exists q,f. split;[reflexivity|]. split;[exact Paid|]. split.
       * exact (NativeUnrCheckInputs.settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing).
-      * exact (NativeUnrCheckInputs.settled_hits i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing).
+      * destruct (NativeUnrCheckInputs.settled_expressions i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)
+          as [Detached Expressions].
+        split;[exact Detached|]. split;[exact Expressions|].
+        exact (NativeUnrCheckInputs.settled_hits i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing).
     + exact Terminal.
     + left. split;[|exact (Put (NativeUnrCheckInputs.settled_put _ _ _ _ Paid))].
       destruct Paid as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Accepted). exact Accepted.
