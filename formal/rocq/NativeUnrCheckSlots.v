@@ -917,16 +917,25 @@ Proof.
     rewrite Wrote in Step. injection Step as -> _. inversion Idle;subst. contradiction.
 Qed.
 
+Lemma strict_prefix : forall x es y, runs x es y ->
+  forall fs z, runs x fs z -> List.length es < List.length fs ->
+  exists e t post, fs = es ++ e :: post /\ stepP y = Some (e,t) /\ runs t post z.
+Proof.
+  intros x es y Run. induction Run as [x|x j mid es y One More IH];intros fs z Trace Lt.
+  - inversion Trace as [|? e u post ? Next Tail];subst;[inversion Lt|].
+    exists e,u,post. exact (conj eq_refl (conj Next Tail)).
+  - inversion Trace as [|? ? u tail ? Next Rest];subst;[inversion Lt|].
+    rewrite One in Next. injection Next as <- <-.
+    destruct (IH tail z Rest (le_S_n _ _ Lt)) as (e & t & post & -> & End). exists e,t,post. now split.
+Qed.
+
 Lemma later_run : forall x es y, runs x es y ->
   forall e t fs z, stepP y = Some (e,t) -> runs x fs z ->
   List.length es < List.length fs -> exists post, fs = es ++ e :: post /\ runs t post z.
 Proof.
-  intros x es y Run. induction Run as [x|x j mid es y One More IH];intros e t fs z Step Trace Lt.
-  - inversion Trace as [|? ? u post ? Next Tail];subst;[inversion Lt|].
-    rewrite Step in Next. injection Next as <- <-. exists post. now split.
-  - inversion Trace as [|? ? u tail ? Next Rest];subst;[inversion Lt|].
-    rewrite One in Next. injection Next as <- <-.
-    destruct (IH e t tail z Step Rest (le_S_n _ _ Lt)) as (post & -> & End). exists post. now split.
+  intros * Run e t fs z Step Trace Lt.
+  destruct (strict_prefix _ _ _ Run _ _ Trace Lt) as (j & u & tail & Eq & One & More).
+  rewrite Step in One. injection One as <- <-. now exists tail.
 Qed.
 
 Definition post_change p x post z :=
@@ -1019,9 +1028,23 @@ Definition term_payment i init a (pre : list event) (x : point) :=
     receiver returned = result_terms a /\ pre = front ++ [e] /\
     runs (initial i init) front y /\ stepP y = Some (e,x).
 
-Lemma paid_map : forall i init n,
+From CppL Require NativeUnrTableSumCalls.
+
+Definition paid_subscript i init a pre (x : point) :=
+  exists prefix data node e t rest rho held mem K key k ix slot tag tree keys g,
+    let p := result_terms a in let source := src held mem in
+    let cmd := Invoke 138 [RLoc p;RLoc key] k in
+    pre = prefix ++ e :: rest /\ runs (initial i init) prefix (data,node) /\
+    stepP (data,node) = Some (e,t) /\ runs t rest x /\
+    calling node = Some (charged_at i rho held mem cmd K) /\
+    writes_at (memory source) cmd p /\ fetch (memory source) key = Some (V_index ix) /\
+    addresses (fst data) p = Some slot /\ table_in (memory (space (fst data))) slot tag tree /\
+    keyed_by tree keys /\ map_at T_terms (rows tree) g source p.
+
+Lemma paid_map_with : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall a pre x, List.length pre <= n -> term_payment i init a pre x ->
+  paid_subscript i init a pre x /\
   exists slot tag t keys T out after,
     addresses (fst (fst x)) (result_terms a) = Some slot /\
     table_in (memory (space (fst (fst x)))) slot tag t /\ keyed_by t keys /\
@@ -1030,16 +1053,18 @@ Lemma paid_map : forall i init n,
 Proof.
   intros * Ready Ow Fit Earlier Prior a pre x Bound
     (front & r & returned & tau & own & h & K & k & g & j & value & Eq & -> & Beg & Step).
+  pose proof Bound as Limit.
   rewrite length_app in Bound. cbn [List.length] in Bound.
   set (dest := referenced_term (receiver returned) g j) in *.
   set (before := charged_at i tau own h (Write false dest value k) K) in *.
   set (y := (r,(A.outside true returned before,0))) in *.
   destruct (disarmed_write i _ _ _ _ _ _ _ _ _ _ Step) as (out & after & At & Same).
-  destruct (loan_prefix i init n Ready Ow Fit Earlier front y ltac:(lia) Beg)
+  destruct (loan_prefix i init _ Ready Ow Fit (prior_dispatch _ _ _ _ Earlier Limit)
+    front y ltac:(rewrite length_app;cbn [List.length];lia) Beg)
     as (R & entry & back & recorded & previous & gap & By & Sub & Flag & Cut & Prefix & End & Saved & Walk & No).
   destruct By as (prefix & data & node & site & events & Lt & Run & <- & Call & Located & Body).
   destruct (prior_call (storage_at_launch launched_cache) _ _ _ Ready Ow Fit Earlier Prior
-    _ _ _ _ Lt Run Call) as (pi & rho & held & mem & stack & id & args & cont & Point & Past & View & Owned & Link).
+    _ _ _ _ (Nat.lt_le_trans _ _ _ Lt Limit) Run Call) as (pi & rho & held & mem & stack & id & args & cont & Point & Past & View & Owned & Link).
   subst entry.
   pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (src held mem) as [M c] eqn:Source.
@@ -1048,6 +1073,19 @@ Proof.
     (Invoke id args cont) site events returned back View Space Small Link Sub Located Body Flag)
     as [_ (key & ix & k0 & Shape & Read)].
   injection Shape as -> -> ->.
+  split.
+  { destruct (NativeUnrTableSumCalls.subscript_table _ _ _ _ _ _ _ Link)
+      as (slot & tag & tree & keys & stamp & Address & Stored & Indexed & AtMap).
+    destruct (strict_prefix _ _ _ Run _ _ (one_more _ _ _ _ _ Beg Step) Lt)
+      as (e & t & rest & Parts & One & Suffix).
+    exists prefix,data,node,e,t,rest,rho,held,mem,stack,key,k0,ix,slot,tag,tree,keys,stamp.
+    rewrite Source,Space,<-Eq.
+    refine (conj Parts (conj Run (conj One (conj Suffix (conj Call (conj _
+      (conj Read (conj Address (conj Stored (conj Indexed AtMap)))))))))).
+    left. split.
+    - intros rs Bad. pose proof (map_fetch _ _ _ _ _ AtMap) as Got.
+      cbn [memory] in Got,Bad. rewrite Got in Bad. discriminate.
+    - left. exists 138%positive,key,[],k0,ix. exact (conj eq_refl Read). }
   assert (Delivered : delivered_rows i init n (fst data) 138 (receiver returned)
         returned back out (client_memory after) x).
   { right. split;[reflexivity|].
@@ -1062,6 +1100,19 @@ Proof.
     as (slot & tag & t & keys & T & Addr & Stored & Keys & Returned).
   exists slot,tag,t,keys,T,out,after. rewrite Save,<- Eq,<- Same.
   exact (conj Addr (conj Stored (conj Keys (conj At Returned)))).
+Qed.
+
+Lemma paid_map : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall a pre x, List.length pre <= n -> term_payment i init a pre x ->
+  exists slot tag t keys T out after,
+    addresses (fst (fst x)) (result_terms a) = Some slot /\
+    table_in (memory (space (fst (fst x)))) slot tag t /\ keyed_by t keys /\
+    snd x = (A.outside false out after,0) /\
+    fetch (response_memory after) (result_terms a) = Some (map_value T (rows t)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior a pre x Bound Paid.
+  exact (proj2 (paid_map_with i init n Ready Ow Fit Earlier Prior a pre x Bound Paid)).
 Qed.
 
 
@@ -1344,7 +1395,15 @@ Definition unarmed_terms i init start es z a :=
     runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (e,x) /\ runs x post z /\
     A.active (fst v) = (false,AtClient client p) /\
     changed_step i init T rs (result_terms a) (r,v) e x /\
-    direct_change i init p (result_terms a) T rs e /\ term_mutation i init p a T rs e.
+    direct_change i init p (result_terms a) T rs e /\ term_mutation i init p a T rs e /\
+    exists pre y rest slot tag t keys out after,
+      start <= List.length pre /\ prefix = pre ++ rest /\
+      runs (initial i init) pre y /\ runs y rest (r,v) /\
+      term_payment i init a pre y /\ paid_subscript i init a pre y /\
+      addresses (fst (fst y)) (result_terms a) = Some slot /\
+      table_in (memory (space (fst (fst y)))) slot tag t /\ keyed_by t keys /\
+      snd y = (A.outside false out after,0) /\ rs = rows t /\
+      fetch (response_memory after) (result_terms a) = Some (map_value T rs).
 
 Lemma payment_in_run : forall i init start es z a slot_id tree,
   changed_difference i init start es z a slot_id tree ->
@@ -1394,8 +1453,8 @@ Proof.
   { intros pre y post. exact (Go (S (List.length post)) pre y post (Nat.lt_succ_diag_r _)). }
   induction bound as [|bound IH]; intros pre y post Small Age Cut Prefix Tail Pay;[lia|].
   assert (Total : List.length pre + List.length post <= List.length es) by now rewrite Cut,length_app.
-  destruct (paid_map _ _ _ Ready Ow Fit Earlier Prior a pre y ltac:(lia) Pay)
-    as (slot & tag & t & keys & T & out & after & Addr & Stored & Sorted & At & Fetch).
+  destruct (paid_map_with _ _ _ Ready Ow Fit Earlier Prior a pre y ltac:(lia) Pay)
+    as [Called (slot & tag & t & keys & T & out & after & Addr & Stored & Sorted & At & Fetch)].
   assert (Now : snd (A.active (fst (snd y))) = AtClient out after) by now rewrite At.
   destruct (NativeUnrTableStable.current_map T (rows t) s (result_terms a) eq_refl) as [[g Same]|Lost].
   - assert (Eq : rows t = enc_terms rs).
@@ -1448,7 +1507,10 @@ Proof.
       { destruct Text as (b & E & wait & ctx & st & final & Mark & _). cbn [snd] in Mark. rewrite On in Mark. discriminate. }
       destruct Visible as (b & out0 & rho & src' & _ & _ & _ & _ & Next).
       cbn [snd] in Next,Eq. rewrite Move in Next. injection Next as <-. rewrite Eq in Fresh.
-      exact (term_write_at_zero _ _ _ a T (rows t) _ _ _ Ready Ow Outside Move Fresh Current DirectWrite).
+      split;[exact (term_write_at_zero _ _ _ a T (rows t) _ _ _ Ready Ow Outside Move Fresh Current DirectWrite)|].
+      exists pre,y,front,slot,tag,t,keys,out,after.
+      exact (conj Age (conj eq_refl (conj Prefix (conj Head (conj Pay (conj Called (conj Addr
+        (conj Stored (conj Sorted (conj At (conj eq_refl Fetch))))))))))).
 Qed.
 
 (* Looking through an optional or a successful expected chooses exactly

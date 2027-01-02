@@ -234,8 +234,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.assigned_difference
   NativeUnrCheckSlots.difference_due
   NativeUnrCheckSlots.due_write
+  NativeUnrCheckSlots.strict_prefix
   NativeUnrCheckSlots.later_run
   NativeUnrCheckSlots.difference_owner
+  NativeUnrCheckSlots.paid_map_with
   NativeUnrCheckSlots.paid_map
   NativeUnrCheckSlots.changed_zero
   NativeUnrCheckSlots.routed_term_target
