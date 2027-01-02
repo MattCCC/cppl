@@ -330,6 +330,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.request_inputs
   NativeUnrCheckInputs.first_factor_at_load
   NativeUnrCheckInputs.prepared_after_load
+  NativeUnrCheckInputs.indexed_frame
   NativeUnrCheckInputs.prior_activity
   NativeUnrCheckInputs.receive_at_load_with
   NativeUnrCheckInputs.receive_at_load
@@ -375,6 +376,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.charge_not_guarded
   NativeUnrCheckInputs.terminal_charged
   NativeUnrCheckInputs.no_prior_operand
+  NativeUnrCheckInputs.payload_after_client
   NativeUnrCheckInputs.payload_after_operand
+  NativeUnrCheckInputs.registered_first
   NativeUnrCheckInputs.operand_width
   NativeUnrCheckInputs.settled_reads.
