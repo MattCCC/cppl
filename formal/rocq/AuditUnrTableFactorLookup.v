@@ -32,5 +32,7 @@ Print Assumptions NativeUnrTableFactorLookup.bounded_variables
   NativeUnrTableFactorLookup.current_layout
   NativeUnrTableFactorLookup.typed_linked
   NativeUnrTableFactorLookup.typed_back_at
+  NativeUnrTableFactorLookup.end_before_client
   NativeUnrTableFactorLookup.end_with
+  NativeUnrTableFactorLookup.follow_before_client
   NativeUnrTableFactorLookup.follow_with.

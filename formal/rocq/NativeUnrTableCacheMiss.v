@@ -59,12 +59,12 @@ Qed.
 Definition read_transfer (r t : NativeUnrTableRouting.store) :=
   outgoing (fst t) = outgoing (fst r) /\ snd t = (None,None).
 
-Lemma read_rows : forall i init n,
+Lemma read_rows_at : forall i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest tau own h K id args k M c p T rows,
   let cmd := Invoke id args k in let y := at_host i tau own h cmd K in
   List.length pre < n -> runs (initial i init) pre (u,v) -> calling v = Some y ->
-  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  runs (u,v) (e::es) z -> at_client z dest ->
   src own h = State M c -> mutates cmd = false -> target M id args = Some p ->
   fetch M p = Some (map_value T rows) ->
   client_at i y (tau,Running cmd K (State M c)) /\
@@ -85,7 +85,7 @@ Proof.
   destruct (member_size _ _ _ _ _ _ _ Link Read Target) as (U & rs & g & slot & tag & tree & Addr & Map & Stored & Count).
   pose proof (map_fetch _ _ _ _ _ Map) as Get. cbn [memory] in Get.
   rewrite ReadAt in Get. unfold map_value in Get. injection Get as _ _ _ <-.
-  destruct (member_until_client _ _ _ _ _ _ Path Call (calling_client _ _ End))
+  destruct (member_until_client _ _ _ _ _ _ Path Call End)
     as (s & fs & x & post & out & last & num & Found & Cut & Head & Tail & Text & Back & Saved & Idle & Done & Time).
   destruct (read_flags i tau own h K id args k Read) as [Off No].
   specialize (Time No). subst num. change (NativeUnrTableRangeSteps.subscript y = false) in Off. rewrite Off in Back.
@@ -98,6 +98,28 @@ Proof.
   rewrite Source in View. pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
   destruct (space (fst u)) as [D m] eqn:Heap.
   exact (NativeUnrTableOrigin.read_return i (fst u) tau own h K M c D m cmd s fs out last View Heap Small Link Read Found Text).
+Qed.
+
+Lemma read_rows : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre u v e es z dest tau own h K id args k M c p T rows,
+  let cmd := Invoke id args k in let y := at_host i tau own h cmd K in
+  List.length pre < n -> runs (initial i init) pre (u,v) -> calling v = Some y ->
+  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  src own h = State M c -> mutates cmd = false -> target M id args = Some p ->
+  fetch M p = Some (map_value T rows) ->
+  client_at i y (tau,Running cmd K (State M c)) /\
+  exists s slot tag fs x post returned back tree,
+    e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
+    locate (fst u) y = Some s /\ body (AtSite s y) fs (AtClient returned back) /\
+    snd x = (A.outside false returned back,0) /\
+    fst (fst x) = save (fst u) returned /\ client_ending back /\ addresses (fst u) p = Some slot /\ table_in (memory (space (fst u))) slot tag tree /\
+    List.length rows = List.length (cells tree) /\ read_transfer u (fst x) /\
+    memory (node_store returned) = memory (space (fst u)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Lt Run Call Path End.
+  exact (read_rows_at i init n Ready Ow Fit Earlier Prior pre u v e es z dest tau own h K id args k
+    M c p T rows Lt Run Call Path (calling_client _ _ End)).
 Qed.
 
 Lemma empty_read : forall i init n,

@@ -539,10 +539,10 @@ Definition routed_term i init es z tau own cmd K M c a rows :=
 Definition tracked_term open_case i init es z a M tau own cmd K N c p rows :=
   read_at i init es z tau own cmd K N c (current_terms open_case i init es z a M p rows).
 
-Lemma end_with : forall i init es z,
+Lemma end_before_client : forall i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall dest, calling (snd z) = Some dest ->
+  forall dest, at_client z dest ->
   forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
   (forall pre next R out, keep pre R -> only_reads i init pre next ->
     memory (node_store out) = memory (space R) -> keep next (save R out)) ->
@@ -564,7 +564,7 @@ Proof.
     left. exists data,site,h. split;[exact (eq_sym Eq)|]. split;[exact Mem|].
     rewrite app_nil_r in Cut. now subst pre. }
   right.
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
+  destruct (read_rows_at _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
     e events z dest tau own h K 134 [RLoc p] resume M c p spec rs
     ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl eq_refl
     (map_fetch _ _ _ _ _ Map))
@@ -584,6 +584,25 @@ Proof.
   split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
   split;[exact Tail|]. split;[exact Seen|].
   cbn [fst] in Saved. rewrite Saved. exact (Save _ _ _ _ Terms Flow Unchanged).
+Qed.
+
+Lemma end_with : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall dest, calling (snd z) = Some dest ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
+  forall tau own M c K spec p rs gen resume,
+  map_at spec rs gen (State M c) p ->
+  read_at i init es z tau own (Invoke 134 [RLoc p] resume) K M c keep ->
+  (exists data site h, let start := at_host i tau own h (Invoke 134 [RLoc p] resume) K in
+     z = (data,(A.outside false site start,0)) /\ src own h = State M c /\ keep es (fst data)) \/
+  read_at i init es z tau own
+    (resume (RVal (VIter (stamped gen p) (List.length rs)))) K M c keep.
+Proof.
+  intros * Ready Ow Fit Earlier Prior dest End.
+  exact (end_before_client _ _ _ _ Ready Ow Fit Earlier Prior dest (calling_client _ _ End)).
 Qed.
 
 Lemma query_with : forall i init es z a,
@@ -699,10 +718,10 @@ Qed.
 
 From CppL Require NativeUnrTableAllocation NativeUnrTableRangeSteps NativeKernelObjectMatch.
 
-Lemma follow_with : forall i init es z a,
+Lemma follow_before_client : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
-  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall rho held mem op J, at_client z (at_host i rho held mem op J) ->
   forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
   (forall pre next R out, keep pre R -> only_reads i init pre next ->
     memory (node_store out) = memory (space R) -> keep next (save R out)) ->
@@ -729,8 +748,9 @@ Proof.
   { unfold U. eapply fresh_map;[exact (Nat.lt_neq _ _ Low)|exact Map]. }
   destruct suffix as [|e events].
   { assert (Eq : (data,(A.outside false site start,0)) = z) by now inversion Rem.
-    rewrite <- Eq in End. change (Some start = Some dest) in End. unfold start,dest in End.
-    injection End as E1 E2 E3 E4 E5. subst rho op J held mem.
+    destruct End as [label End]. rewrite <- Eq in End.
+    change (AtClient site start = AtClient label dest) in End. unfold start,dest in End.
+    injection End as _ E1 E2 E3 E4 E5. subst rho op J held mem.
     assert (Read : observed_receiver (src own h) cmd = Some p).
     { destruct (Hit selected) as (load & Select).
       rewrite Mem. change (arrow_receiver (State U d) (at_cell clock) k = Some p).
@@ -744,7 +764,7 @@ Proof.
   right.
   assert (Target : target U 124 [RLoc (at_cell clock)] = Some p).
   { change (owner_at (fetch U (at_cell clock)) = Some p). now rewrite Get. }
-  destruct (read_rows _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
+  destruct (read_rows_at _ _ _ Ready Ow Fit Earlier Prior pre data (A.outside false site start,0)
     e events z dest tau own h top 124 [RLoc (at_cell clock)] k U d p spec rs
     ltac:(rewrite Cut,length_app;cbn [List.length];lia) Beg eq_refl Rem End Mem eq_refl Target
     (map_fetch _ _ _ _ _ Fresh))
@@ -771,6 +791,28 @@ Proof.
   split;[now rewrite Cut,Split,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Beg Head)|].
   split;[exact Tail|]. split;[exact Seen|].
   cbn [fst] in Saved. rewrite Saved. refine (Save _ _ _ _ Terms Flow _). now rewrite Heap.
+Qed.
+
+Lemma follow_with : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall rho held mem op J, calling (snd z) = Some (at_host i rho held mem op J) ->
+  forall (keep : list event -> NativeUnrTableStorage.heap -> Prop),
+  (forall pre next R out, keep pre R -> only_reads i init pre next ->
+    memory (node_store out) = memory (space R) -> keep next (save R out)) ->
+  forall tau own M clock frames gen rs ix field spec k,
+  let p := NativeCxxValue.member (at_cell a) field in
+  let U := (clock,Cell 0 (VIter (stamped gen p) ix)) :: M in
+  let top := Automatic clock :: frames in let d := S (S clock) in
+  let selected := NativeUnrSource.row_at (stamped gen p) ix in
+  a < clock -> map_at spec rs gen (State M clock) p -> ix < List.length rs ->
+  (forall l, exists load, k (RLoc l) = Load (NativeCxxValue.member l F_second) load) ->
+  read_at i init es z tau own (NativeUnrTablePathFind.found_key clock k) top U d keep ->
+  (src held mem = State U d /\ observed_receiver (src held mem) op = Some p /\ keep es (fst (fst z))) \/
+  read_at i init es z tau own (k (RLoc selected)) top U d keep.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End.
+  exact (follow_before_client _ _ _ _ _ Ready Ow Fit Earlier Prior rho held mem op J (calling_client _ _ End)).
 Qed.
 
 Lemma arrow_with : forall i init es z a,
