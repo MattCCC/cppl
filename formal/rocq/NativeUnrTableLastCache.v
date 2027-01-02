@@ -298,6 +298,17 @@ Proof.
   - right. exists returned,back,rows. exact (conj End (conj Get eq_refl)).
 Qed.
 
+Lemma protected_after : forall a x es before y e w post, protected_suffix a x es ->
+  es = before ++ e :: post -> runs x before y -> stepP y = Some (e,w) ->
+  protected_suffix a w post.
+Proof.
+  intros * Safe Split Before Step pre u ev last tail Parts Walk One.
+  eapply (Safe ((before ++ [e]) ++ pre) u ev last tail).
+  - rewrite Split,Parts,<- !app_assoc. reflexivity.
+  - exact (routed_join _ _ _ _ _ (one_more _ _ _ _ _ Before Step) Walk).
+  - exact One.
+Qed.
+
 Definition client_loss i sigma rows a x post z :=
   let p := field a F_values_ in
   exists pre y e w rest, post = pre ++ e :: rest /\ runs x pre y /\
@@ -309,7 +320,7 @@ Definition client_loss i sigma rows a x post z :=
       past_to i sigma pi d /\ B.observes i client d /\
       at_table client = false /\ B.stepP client = Some (e,back) /\
       fetch (client_memory client) p = Some (map_value T_values rows) /\
-      fetch (client_memory back) p <> Some (map_value T_values rows).
+      fetch (client_memory back) p <> Some (map_value T_values rows) /\ protected_suffix a w rest.
 
 Lemma only_client_loss : forall i sigma rows a x post z,
   protected_suffix a x post ->
@@ -324,8 +335,10 @@ Proof.
   - destruct Change as (pi & d & fs & last & s & g & t & _ & _ & Step & _).
     specialize (Safe _ _ _ _ _ Split Before Step). unfold text_preserves in Safe.
     rewrite Text,End in Safe. exfalso. exact (Lost (Safe _ Get)).
-  - exists b0,start,pi,d,back. exact (conj Here (conj Past (conj View
-      (conj Outside (conj Move (conj Get Lost)))))).
+  - exists b0,start,pi,d,back.
+    destruct Change as (pi' & d' & fs & last & s & g & t & _ & _ & Step & _).
+    exact (conj Here (conj Past (conj View (conj Outside (conj Move
+      (conj Get (conj Lost (protected_after _ _ _ _ _ _ _ _ Safe Split Before Step)))))))).
 Qed.
 
 Definition cache_interference i sigma es z s a :=

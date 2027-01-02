@@ -7,6 +7,7 @@ Print Assumptions NativeUnrTableLastCache.returned_edit
   NativeUnrTableLastCache.declared_field_value
   NativeUnrTableLastCache.declared_cache_value
   NativeUnrTableLastCache.cache_after_event
+  NativeUnrTableLastCache.protected_after
   NativeUnrTableLastCache.only_client_loss
   NativeUnrTableLastCache.cache_recovered
   NativeUnrTableLastCache.routed_clocks

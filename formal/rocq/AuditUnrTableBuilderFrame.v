@@ -11,6 +11,7 @@ Print Assumptions NativeUnrTableBuilderFrame.advance_allocation
   NativeUnrTableBuilderFrame.after_whole
   NativeUnrTableBuilderFrame.single_view
   NativeUnrTableBuilderFrame.allocated_at_write
+  NativeUnrTableBuilderFrame.changed_path
   NativeUnrTableBuilderFrame.changed_field
   NativeUnrTableBuilderFrame.client_match
   NativeUnrTableBuilderFrame.to_next_call

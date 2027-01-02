@@ -147,7 +147,7 @@ Proof.
     exact (conj Parts (conj Path (conj Step (conj Run (conj eq_refl (conj eq_refl (conj Root Live))))))).
 Qed.
 
-From CppL Require NativeUnrCheckSlots.
+From CppL Require NativeUnrCheckSlots NativeUnrTableStable NativeUnrTableChangedStep.
 
 Definition assigned_field i init n z a f :=
   exists prefix y out post b site T rs g pi G tau F s replace dest w k N,
@@ -177,6 +177,129 @@ Proof.
     Ow Led Map Put (eq_sym Root) Distinct Path Lost).
 Qed.
 
+Lemma cached_not_empty : forall M a g j v, fetch M (cached a g j) = Some v ->
+  fetch M (field a F_values_) <> Some (map_value T_values []).
+Proof.
+  intros * Get Empty. unfold fetch,current in *.
+  cbn [root at_cell stamped NativeCxxValue.member NativeUnrSource.row_at version NativeCxxValue.path app] in *.
+  destruct (lookup a M) as [[stamp obj]|] eqn:Found;[|discriminate Get].
+  cbn [generation contents] in *. destruct (Nat.eqb g stamp);[|discriminate Get].
+  cbn [path_get] in *. destruct (step_get (PField F_values_) obj) as [w|];[|discriminate Get].
+  injection Empty as ->. destruct j;discriminate Get.
+Qed.
+
+Definition cache_edit i init es z a :=
+  exists prefix y out post b site rs g pi G tau F s replace dest w k N,
+    let p := A.client_point (fst (snd y)) in let e := ChangeCell replace dest w in
+    let d := (tau,Running (Write replace dest w k) F s) in
+    es = prefix ++ e :: post /\
+    runs (NativeUnrTableRouting.initial i init) prefix y /\ stepP y = Some (e,out) /\
+    runs out post z /\ A.active (fst (snd y)) = (b,AtClient site p) /\
+    H.outside NativeUnrBufferJoin.join (snd (snd p)) = true /\
+    reaches drawing reply event count (stepping i) pi (begun i init) d /\
+    NativeUnrBufferJoin.led i G d /\ B.observes i p d /\
+    map_at T_values rs g s (field a F_values_) /\ assign replace (memory s) dest w = Some N /\
+    root dest = a /\ NativeUnrCheckSlots.map_effect N a F_values_ T_values rs replace dest w /\
+    (NativeCxxValue.path dest = [PField F_values_] -> replace = true).
+
+Lemma edit_or_reset : forall i init es z s a,
+  ready i -> checking i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> builder_lifetime i init es z s a ->
+  forall value, fetch (memory s) (field a F_values_) = Some value ->
+  fetch (memory s) (field a F_values_) <> Some (map_value T_values []) ->
+  forall pre x post rs, es = pre ++ post -> runs (NativeUnrTableRouting.initial i init) pre x ->
+  client_loss i init rs a x post z ->
+  cache_edit i init es z a \/
+  (rs <> [] /\ exists prefix t rest,
+      es = prefix ++ rest /\ runs (NativeUnrTableRouting.initial i init) prefix t /\
+      client_loss i init [] a t rest z).
+Proof.
+  intros * Ready Check Ow Fit Earlier Prior Life value Read Nonempty pre x post rs Split Prefix
+    (before & y & e & out & rest & Parts & Walk & Change & Client & RunOut &
+      b & start & rho & d & back & Here & _ & _ & _ & Move & _ & _ & Safe).
+  pose proof (routed_join _ _ _ _ _ Prefix Walk) as Head.
+  assert (Cut : es = (pre ++ before) ++ e :: rest) by (rewrite Split,Parts,app_assoc;reflexivity).
+  assert (Size : List.length (pre ++ before) + S (List.length rest) <= List.length es)
+    by (rewrite Cut,(length_app (pre ++ before) (e :: rest));reflexivity).
+  assert (One : stepP y = Some (e,out)).
+  { destruct Change as (? & ? & ? & ? & ? & ? & ? & _ & _ & Step & _). exact Step. }
+  destruct (client_assignment i init (List.length es) Ready Ow Fit Earlier
+    (pre ++ before) y e out a F_values_ T_values rs
+    ltac:(exact (Nat.le_trans _ _ _ (Nat.le_add_r _ _) Size)) Head Change Client b start Here)
+    as [Outside Direct].
+  destruct Client as (b' & site & back' & _ & AtBack & _ & _ & Zero & Shape).
+  assert (Same : back' = back).
+  { destruct Shape as [(r & E & wait & ctx & st & final & Text & _)|
+      (r & u & hist & call & _ & _ & _ & _ & Step)].
+    - rewrite Here in Text. discriminate.
+    - rewrite Move in Step. now injection Step. }
+  rewrite Same in AtBack.
+  destruct (changed_path i init es z s a F_values_ Ready Check Ow Fit Earlier Life
+    (pre ++ before) y e out rest b start T_values rs Size Head One RunOut Here Change
+    Zero Outside Direct F_values_ value Read) as (replace & dest & w & tail & -> & Path).
+  destruct Direct as (pi & G & tau & F & m & flag & q & val & k & N & g &
+    Event & Past & Led & Base & Map & Put & Lost & Root & _).
+  injection Event as <- <- <-.
+  pose proof (NativeUnrCheckSlots.map_effect_at i G tau F m replace dest w k N a F_values_ T_values rs g tail
+    Ow Led Map Put (eq_sym Root) ltac:(discriminate) Path Lost) as Effect.
+  assert (Edited : (NativeCxxValue.path dest = [PField F_values_] -> replace = true) ->
+                   cache_edit i init es z a).
+  { intro Done. exists (pre ++ before),y,out,rest,b,start,rs,g,pi,G,tau,F,m,replace,dest,w,k,N.
+    exact (conj Cut (conj Head (conj One (conj RunOut (conj Here (conj Outside
+      (conj Past (conj Led (conj Base (conj Map (conj Put (conj (eq_sym Root)
+      (conj Effect Done))))))))))))). }
+  destruct Effect as [(Full & After & Diff & [Replace|[Reset Init]])|
+    (j & suffix & key & val & tag & first & lhs & second & rhs & updated & Row & _)].
+  - left. exact (Edited (fun _ => proj1 Replace)).
+  - right. assert (Empty : w = map_value T_values []).
+    { destruct Init as [(base & _ & Fresh)|Moved];[exact (Fresh eq_refl)|exact Moved]. }
+    split;[intro Old;rewrite Old in Diff;contradiction|].
+    exists ((pre ++ before) ++ [ChangeCell replace dest w]),out,rest.
+    split;[rewrite Cut,<- (app_assoc (pre ++ before) [ChangeCell replace dest w] rest);reflexivity|].
+    pose proof (one_more _ _ _ _ _ Head One) as BaseStep. split;[exact BaseStep|].
+    apply (only_client_loss _ _ _ _ _ _ _ Safe).
+    assert (Memory : N = client_memory back).
+    { destruct (client_pace _ _ _ _ _ _ _ Ready Past Base Outside Move)
+        as (active & last & _ & Run & Image).
+      unfold on,stepping,pace in Run. cbn [snd fst NativeUnrMachine.step NativeUnrMachine.perform rest_of] in Run.
+      rewrite Put in Run. injection Run as <-.
+      destruct back as [E [policy code]],Image as [_ At]. cbn [snd] in At.
+      inversion At;subst;reflexivity. }
+    destruct Change as (hist & start' & events & last & old & stamp & current &
+      Was & _ & _ & _ & Follow & Final & _ & _ & Low & Now & _).
+    destruct (continued _ _ _ _ _ _ _ Ready Was Follow) as (More & theta & Moved).
+    pose proof (NativeUnrTableChangedStep.observed_memory _ _ _ _ Final Now) as Store.
+    rewrite AtBack in Store. rewrite Memory,<-Store,Empty in After.
+    destruct (NativeUnrTableStable.current_map T_values [] current (field a F_values_) eq_refl)
+      as [[g' Clear]|Impossible];[|contradiction].
+    refine (NativeUnrTableChangedStep.first_changed_step NativeUnrTableCacheTag.launched_cache i init (List.length es)
+      Ready Ow Fit Earlier Prior _ _ _ RunOut _ _ _ _ _ _ _ _ _
+      BaseStep _ Moved Final Now Clear eq_refl (Nat.lt_le_trans _ _ _ Low More)
+      (proj1 (proj2 (builder_field i init es z s a Ready Ow Fit Earlier Life))) Nonempty).
+    rewrite (length_app (pre ++ before) [_]). cbn [List.length]. lia.
+  - left. apply Edited. rewrite Row. discriminate.
+Qed.
+
+Lemma cache_edit_at : forall i init es z s a,
+  ready i -> checking i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> builder_lifetime i init es z s a ->
+  cache_write i init es z s a ->
+  forall value, fetch (memory s) (field a F_values_) = Some value ->
+  fetch (memory s) (field a F_values_) <> Some (map_value T_values []) ->
+  cache_edit i init es z a.
+Proof.
+  intros * Ready Check Ow Fit Earlier Prior Life
+    (pre & r & v & e & t & w & post & q & rows & Split & Prefix & Step &
+      Tail & _ & _ & _ & _ & Lost & _) value Read Nonempty.
+  pose proof (edit_or_reset i init es z s a Ready Check Ow Fit Earlier Prior Life
+    value Read Nonempty) as Next.
+  destruct (Next (pre ++ [e]) (t,w) post rows ltac:(rewrite Split,<-app_assoc;reflexivity)
+    (one_more _ _ _ _ _ Prefix Step) Lost)
+    as [Done|(_ & front & u & rest & Parts & Begin & Another)];[exact Done|].
+  destruct (Next front u rest [] Parts Begin Another) as [Done|[Impossible _]];
+    [exact Done|contradiction].
+Qed.
+
 Definition read_cache i init es z :=
   exists R b site u tau q f K own h,
     let p := at_host i tau own h (Load q f) K in
@@ -187,7 +310,7 @@ Definition read_cache i init es z :=
        builder_lifetime i init es z s a /\
        (~ row_origin i init (List.length es) (fst R) (Load q f) s ->
         (cache_write i init es z s a /\ targeted i init (List.length es) z a F_values_ /\
-         assigned_field i init (List.length es) z a F_values_) \/
+         assigned_field i init (List.length es) z a F_values_ /\ cache_edit i init es z a) \/
         (cache_history i init (List.length es) (fst R) s a /\ other_demand (fst R) s a g j f))).
 
 Theorem classify_cache : forall i init es R b site u tau q f K own h,
@@ -220,5 +343,10 @@ Proof.
     exact (other_request _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior History Request Missing).
   + left. split;[exact Change|].
     pose proof (changed_cache i init es z (src own h) a Ready Check Ow Fit Earlier Live Change value Read) as Target.
-    split;[exact Target|exact (map_assignment i init (List.length es) z a F_values_ Ow ltac:(discriminate) Target)].
+    split;[exact Target|]. split.
+    * exact (map_assignment i init (List.length es) z a F_values_ Ow ltac:(discriminate) Target).
+    * refine (cache_edit_at i init es z (src own h) a Ready Check Ow Fit Earlier Prior
+        Live Change value Read _).
+      destruct Request as (v & l & term & ds & back & path & t0 & w0 & t1 & w1 & rho & own' & h' & K' & At & _).
+      exact (cached_not_empty _ _ _ _ _ At).
 Qed.

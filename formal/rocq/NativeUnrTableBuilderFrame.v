@@ -339,17 +339,22 @@ Definition targeted i sigma n z a f :=
     exists replace dest w tail, e = ChangeCell replace dest w /\
       path dest = PField f :: tail.
 
-Lemma changed_field : forall i sigma es z s a f,
+Lemma changed_path : forall i sigma es z s a f,
   ready i -> checking i -> owed i -> fit (environment i) -> earlier i sigma (List.length es) ->
-  builder_lifetime i sigma es z s a -> field_write i sigma (List.length es) z a f ->
-  forall g v, fetch (memory s) (field a g) = Some v ->
-  targeted i sigma (List.length es) z a f.
+  builder_lifetime i sigma es z s a ->
+  forall prefix y e out post b site T rows,
+    let p := A.client_point (fst (snd y)) in
+    List.length prefix + S (List.length post) <= List.length es ->
+    runs (initial i sigma) prefix y -> stepP y = Some (e,out) -> runs out post z ->
+    A.active (fst (snd y)) = (b,AtClient site p) ->
+    changed_step i sigma T rows (field a f) y e out -> snd (snd y) = 0 ->
+    H.outside join (snd (snd p)) = true -> direct_change i sigma p (field a f) T rows e ->
+    forall g v, fetch (memory s) (field a g) = Some v ->
+    exists replace dest w tail, e = ChangeCell replace dest w /\ path dest = PField f :: tail.
 Proof.
-  intros * Ready Check Ow Fit Earlier Life
-    (prefix & y & e & out & post & b & site & T & rows & Size & Run & Step & End & Here & Change &
-     Zero & Outside & Direct) g v Read.
+  intros * Ready Check Ow Fit Earlier Life prefix y e out post b site T rows.
+  cbv zeta. intros Size Run Step End Here Change Zero Outside Direct g v Read.
   destruct Change as (pi & d & events & last & t & gen & t' & Past & View & _ & NE & Follow & Final & _ & _ & Low & _).
-  pose proof Direct as Was.
   destruct Direct as (rho & F & tau & K & u & flag & q & w & k & N & j &
     Event & _ & _ & Base & Map & Put & Lost & Root & Hit).
   pose proof (single_view _ _ _ _ Zero Outside View Base) as Same. subst d.
@@ -360,9 +365,6 @@ Proof.
   2: { cbn [NativeKernelProjectionApart.divergent] in Hit.
        destruct (step_same _ _) eqn:First;[|discriminate].
        apply step_same_iff in First. subst st.
-       exists prefix,y,e,out,post,b,site,T,rows.
-       split;[exact Size|]. split;[exact Run|]. split;[exact Step|]. split;[exact End|].
-       split;[exact Here|]. split;[exact Outside|]. split;[exact Was|].
        exists flag,q,w,tail. exact (conj Event Path). }
   exfalso.
   destruct (allocated_at_write _ _ _ _ _ _ Ready Check Ow Fit Earlier Life
@@ -380,6 +382,22 @@ Proof.
   destruct (course_follows _ _ _ _ _ Suffix H) as (J & After).
   exact (after_whole _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Check Ow Lead Born Image Put (eq_sym Root)
     Path (rt_trans _ _ _ _ _ Before After) Store Read).
+Qed.
+
+Lemma changed_field : forall i sigma es z s a f,
+  ready i -> checking i -> owed i -> fit (environment i) -> earlier i sigma (List.length es) ->
+  builder_lifetime i sigma es z s a -> field_write i sigma (List.length es) z a f ->
+  forall g v, fetch (memory s) (field a g) = Some v ->
+  targeted i sigma (List.length es) z a f.
+Proof.
+  intros * Ready Check Ow Fit Earlier Life
+    (prefix & y & e & out & post & b & site & T & rows & Size & Run & Step & End & Here & Change &
+     Zero & Outside & Direct) g v Read.
+  exists prefix,y,e,out,post,b,site,T,rows.
+  split;[exact Size|]. split;[exact Run|]. split;[exact Step|]. split;[exact End|].
+  split;[exact Here|]. split;[exact Outside|]. split;[exact Direct|].
+  exact (changed_path i sigma es z s a f Ready Check Ow Fit Earlier Life
+    prefix y e out post b site T rows Size Run Step End Here Change Zero Outside Direct g v Read).
 Qed.
 
 Local Abbreviation on_client y p :=
