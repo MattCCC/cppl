@@ -18398,7 +18398,7 @@ Qed.
 Definition active_during i init es z s (history : nat -> Prop) :=
   exists a who ret J N size,
     declaration_path i init es z s a /\ first_builder_call i init es z a /\
-    invocation_before i init es a size /\ ~ builder_finish i init es z a who ret J N size /\
+    invocation_at i init es z a size /\ ~ builder_finish i init es z a who ret J N size /\
     (older_dispatch i init es a -> history size) /\
     reading_for_with (pending_delivery i init es z /\ initial_request i z) i init es z a who ret J N size
       (expression_on_stack i init es z s a who ret J N []) (expression_on_stack i init es z s a who ret J N).
@@ -18424,7 +18424,7 @@ Proof.
     (pre & x & rest & arm & st & picks & held & F & resume & L & tick &
      Split & Start & At & Tail & Seen & Model & Pending)].
   - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
-      End Path Call who ret J N size Before Stay [] Next) as [Done|Live];[now left|right].
+      End Path Call who ret J N size (proj1 Before) Stay [] Next) as [Done|Live];[now left|right].
     exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|]. split;[exact Older|].
     left. exists cl,ty,since. exact (conj Apart (conj Miss (conj Expression Live))).
   - assert (Cases : row_origin i init (List.length es) (fst r) cmd s \/
@@ -18436,7 +18436,7 @@ Proof.
       - right. left. destruct Wait as [[Lost Query] Age]. split;[|exact Age]. split;[|now left].
         exact (pending_delivery_in_run _ _ _ _ Ready Ow Fit Earlier Prior Lost).
       - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
-          End Path Call who ret J N size Before Stay cs Next) as [Done|Live];[now left|right;right].
+          End Path Call who ret J N size (proj1 Before) Stay cs Next) as [Done|Live];[now left|right;right].
         split;[exact Returned|]. split;[exact First|]. exists cs,cl,ty,since.
         exact (conj Low (conj Reads (conj Miss (conj Taken Live)))). }
     destruct Cases as [Done|Advanced];[now left|right].
@@ -18789,7 +18789,7 @@ Definition earlier_delivery i init es z (history : nat -> Prop) :=
     history size /\ initial_request i z /\ (pending_delivery i init es z \/ exists d, prior_delivery i init es d).
 
 Definition builder_insertion i init es z s (history : nat -> Prop) :=
-  exists a size, declaration_path i init es z s a /\ invocation_before i init es a size /\
+  exists a size, declaration_path i init es z s a /\ invocation_at i init es z a size /\
     (opening_put i init es z a \/
      (reads_from i init a (List.length es) /\
       (forall start y, NativeUnrCheckInputs.accepted_at i init es z start y ->
@@ -18829,7 +18829,7 @@ Proof.
   intros * Active. destruct (active_insertion _ _ _ _ _ _ Active)
     as (a & size & _ & Enter & [Put|(_ & _ & Old & History & Query & Tree)]).
   - left. exact (opening_accepted _ _ _ _ _ Put).
-  - right. exists a,size. exact (conj Enter (conj Old (conj History (conj Query Tree)))).
+  - right. exists a,size. exact (conj (proj1 Enter) (conj Old (conj History (conj Query Tree)))).
 Qed.
 
 From CppL Require NativeUnrTableCacheRegions.
@@ -19530,6 +19530,85 @@ Qed.
 
 From CppL Require NativeUnrCheckCache.
 
+(* At an inherited request the last write precedes this invocation.
+   Keep the returned client at that cut and the nonempty tree at the
+   actual receiving Begin, including the intervening transfer. *)
+Definition inherited_transfer i init es z size :=
+  exists prefix entry suffix picks own h args k K,
+    let start := at_host i picks own h (Invoke NativeUnrTableBuildSystemCall.system_variant args k) K in
+    es = prefix ++ suffix /\ List.length prefix = size /\
+    runs (initial i init) prefix entry /\ runs entry suffix z /\
+    NativeUnrTableRequests.at_client entry start /\ returned_put i init prefix entry /\
+    (forall pre y rest rho held mem id vals cb J, es = pre ++ rest ->
+      List.length pre < List.length es -> runs (initial i init) pre y ->
+      calling (snd y) = Some (at_host i rho held mem (Invoke id vals cb) J) ->
+      mutates (Invoke id vals cb) = true -> List.length pre < size) /\
+    exists first origin opening at_open tail tau who live L next tree,
+      NativeUnrCheckInputs.accepted_at i init es z first origin /\
+      NativeUnrCheckInputs.quiet_prefix i init first /\ List.length first < size /\
+      es = opening ++ tail /\ runs (initial i init) opening at_open /\
+      NativeUnrTableRequests.at_client at_open (at_host i tau who live (Begin (enc_expression [] 0) next) L) /\
+      outgoing (fst (fst at_open)) = Some tree /\ tree <> Leaf /\
+      NativeUnrCheckInputs.sender_after i init opening at_open first origin tree.
+
+Lemma insertion_at_entry : forall i init es z s history,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> first_receipt i init es z ->
+  builder_insertion i init es z s history ->
+  builder_insertion i init es z s (fun size => history size /\ inherited_transfer i init es z size).
+Proof.
+  intros * Ready Ow Fit Earlier Prior (first & origin & Accepted & Free)
+    (a & size & Path & Enter & [Put|(Seen & Before & Old & Returned & Query & Delivered)]).
+  - exists a,size. exact (conj Path (conj Enter (or_introl Put))).
+  - exists a,size. split;[exact Path|]. split;[exact Enter|]. right.
+    refine (conj Seen (conj Before (conj Old (conj (conj Returned _) (conj Query Delivered))))).
+    destruct Enter as (_ & prefix & entry & suffix & picks & own & h & args & k & K &
+      Split & Len & Start & Rest & Here & Age).
+    exists prefix,entry,suffix,picks,own,h,args,k,K.
+    refine (conj Split (conj Len (conj Start (conj Rest (conj Here _))))).
+    pose proof Accepted as (e & rem & rho & held & mem & J & addr & field & key & idx & cb &
+      Cut & Beg & _ & Call & Kind).
+    assert (Lt : List.length first < size) by exact (Age _ _ _ _ Cut Beg Call (Before _ _ Accepted)).
+    assert (Bound : List.length prefix <= List.length es) by (rewrite Split,length_app;lia).
+    split.
+    + destruct (NativeUnrCheckSlots.strict_prefix _ _ _ Beg _ _ Start ltac:(lia))
+        as (j & t & post & Short & Step & End).
+      refine (put_before_client i init prefix entry _ Ready Ow Fit (prior_dispatch _ _ _ _ Earlier Bound)
+        (fun n L => Prior n (Nat.lt_le_trans _ _ _ L Bound)) Here _).
+      exists first,origin,j,post,rho,held,mem,J,addr,field,key,idx,cb.
+      refine (conj Short (conj Beg (conj _ (conj Call _)))).
+      * econstructor;eassumption.
+      * destruct Kind as [(Eq & b & Move & _)|(Eq & b & Move & _)].
+        -- left. exact (conj Eq (ex_intro _ b Move)).
+        -- right. exact (conj Eq (ex_intro _ b Move)).
+    + split.
+      * intros pre y rest sigma owner out id vals resume L Part Less Run At Write.
+        refine (Age _ _ _ _ Part Run At _). apply Nat.nlt_ge. intro Late.
+        rewrite (Seen _ _ _ _ _ _ _ _ _ Run Less Late At) in Write. discriminate.
+      * assert (Receive : exists opening at_open tail tau who live L next,
+            es = opening ++ tail /\ runs (initial i init) opening at_open /\
+            NativeUnrTableRequests.at_client at_open (at_host i tau who live (Begin (enc_expression [] 0) next) L) /\
+            detached_from i init opening at_open 0).
+        { destruct Delivered as
+            [(pre & y & post & tau & who & live & L & next & dest & Part & Run & _ & At & _ & _ & _ & _ & Send)|
+             (d & pre & post & data & site & tau & who & live & L & next & Part & Run & _ & Send)].
+          - exists pre,y,post,tau,who,live,L,next. exact (conj Part (conj Run (conj At Send))).
+          - exists pre,(data,(A.outside false site
+              (at_host i tau who live (Begin (enc_expression [] 0) next) L),0)),
+              (BeginCell (enc_expression [] 0)::post),tau,who,live,L,next.
+            exact (conj Part (conj Run (conj (ex_intro _ site eq_refl) Send))). }
+        destruct Receive as (opening & at_open & tail & tau & who & live & L & next & Part & Run & At &
+          tree & front & r & v & action & t & w & post & Out & Many & Taken & _ & Reach & Step & End & Held & Source & _).
+        assert (Quiet : NativeUnrCheckInputs.quiet_prefix i init first)
+          by exact (fun pre y rest Eq Path0 => proj2 (Free _ _ _ Eq Path0)).
+        exists first,origin,opening,at_open,tail,tau,who,live,L,next,tree.
+        do 8 (split;[assumption|]).
+        refine (NativeUnrCheckInputs.strict_sender _ _ _ _ _ _ _ Beg Quiet Many _).
+        refine (NativeUnrCheckSlots.source_of_release i init (List.length es) Ready Ow Fit Earlier opening at_open tree
+          ltac:(rewrite Part,length_app;lia) _).
+        exists front,r,v,action,t,w,post. exact (conj Taken (conj Reach (conj Step (conj End (conj Held Source))))).
+Qed.
+
 Theorem table_after_insertion :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -19553,7 +19632,8 @@ Theorem table_after_insertion :
      (at_table p = true /\ ~ before_dispatch (initial i init) es /\
       builder_at_request i init es z own h cmd /\
       let history := fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size) in
-      active_during i init es z s history /\ builder_insertion i init es z s history)) ->
+      active_during i init es z s history /\ builder_insertion i init es z s
+        (fun size => history size /\ inherited_transfer i init es z size))) ->
    client_terminal i init n z p NativeUnrTableFactorSave.after_payment ->
    returned_put i init es z ->
    (forall a, declaration_path i init es z s a ->
@@ -19572,7 +19652,8 @@ Proof.
   2: { intro Receipt. refine (Close ctx im init Ready Room pi es r b site u tau cmd K own h
       Run Past View Earlier Owned First Request Prior More Missing _ Terminal Returned _ _ Receipt).
     - destruct Source as [Load|(Table & Late & Builder & Active)];[now left|right].
-      exact (conj Table (conj Late (conj Builder (conj Active (active_insertion _ _ _ _ _ _ Active))))).
+      exact (conj Table (conj Late (conj Builder (conj Active
+        (insertion_at_entry _ _ _ _ _ _ Ready Ow Fit Earlier Prior Receipt (active_insertion _ _ _ _ _ _ Active)))))).
     - intros a Path Hit.
       exact (NativeUnrCheckCache.observed_cache_edit i init es z s a Ready I Ow Fit
         Earlier Prior Run Path pi tau K cmd Past Hit Missing).

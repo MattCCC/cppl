@@ -358,6 +358,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrCheckCache.projected_keys
   NativeUnrCheckCache.observed_field_edit
   NativeUnrTableBuilderReturns.initial_receipt
+  NativeUnrTableBuilderReturns.insertion_at_entry
   NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client
   NativeUnrTableBuilderReturns.active_insertion

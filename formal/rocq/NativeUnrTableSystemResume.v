@@ -486,6 +486,34 @@ Definition older_dispatch i init es a :=
     calling (snd entry) = Some p /\ mutates cmd = true /\
     NativeUnrTableRouting.clock entry <= a.
 
+(* A call still at or below the Builder's birth clock precedes the
+   invocation. The host-only setup cannot contain a table dispatch. *)
+Lemma setup_clock : forall i init n a,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall prefix x first arm name path mid picks own h cmd K M,
+  runs (initial i init) prefix x -> snd x = (A.outside arm name first,0) ->
+  runs x path mid -> host_walk first path (at_host i picks own h cmd K) ->
+  client_at i (at_host i picks own h cmd K) (picks,Running cmd K (State M (S a))) ->
+  forall gap y p, runs x gap y -> List.length prefix + List.length gap <= n ->
+  calling (snd y) = Some p -> a < NativeUnrTableRouting.clock y.
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Start Base Reach Walk View gap y p Beg Bound Call.
+  destruct (client_gap _ _ _ Walk _ _ _ _ Base Reach) as [Quiet (flag & site & Here)].
+  assert (Time : NativeUnrTableRouting.clock mid = S a).
+  { unfold NativeUnrTableRouting.clock. rewrite Here. change (next (client h) + 0 = S a).
+    rewrite Nat.add_0_r,<- (NativeUnrBufferHost.view_next own h).
+    change (next (src own h) = S a).
+    now rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ View). }
+  destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Beg Reach) as
+    [Same|[(j & u & tail & _ & _ & EarlierCall)|(j & u & tail & Step & More & Later)]].
+  - rewrite Same,Time. lia.
+  - rewrite EarlierCall in Quiet. rewrite (Quiet _ _ _ _ eq_refl Beg) in Call. discriminate.
+  - assert (After : runs mid (j::tail) y) by (econstructor;eassumption).
+    pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ After _
+      (routed_join _ _ _ _ _ Start Reach) ltac:(rewrite Later,length_app in Bound;rewrite length_app;lia)).
+    lia.
+Qed.
+
 Lemma first_builder_fresh : forall i init es a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   forall prefix mid picks own h cmd K M,
@@ -496,19 +524,11 @@ Lemma first_builder_fresh : forall i init es a,
 Proof.
   intros * Ready Ow Fit Earlier. intros * Reach Walk View
     (pre & x & e & rest & tau & who & held & frames & id & args & k & Split & Start & Call & _ & Age).
-  destruct (client_gap _ _ _ Walk (initial i init) false (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) _ eq_refl Reach) as [Quiet (flag & site & Here)].
-  assert (Time : NativeUnrTableRouting.clock mid = S a).
-  { unfold NativeUnrTableRouting.clock. rewrite Here. change (next (client h) + 0 = S a).
-    rewrite Nat.add_0_r,<- (NativeUnrBufferHost.view_next own h).
-    change (next (src own h) = S a).
-    now rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ View). }
-  destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Start Reach) as
-    [Same|[(j & u & tail & _ & _ & EarlierCall)|(j & u & tail & Step & More & Later)]].
-  - rewrite Same,Time in Age. lia.
-  - rewrite EarlierCall in Quiet. rewrite (Quiet _ _ _ _ eq_refl Start) in Call. discriminate.
-  - assert (After : runs mid (j::tail) x) by (econstructor;eassumption).
-    pose proof (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ After _ Reach
-       ltac:(rewrite <- length_app,<- Later,Split,length_app;lia)). lia.
+  exact (Nat.lt_irrefl _ (Nat.lt_le_trans _ _ _
+    (setup_clock i init _ a Ready Ow Fit Earlier [] (initial i init) (B.initial i init)
+      false (Site (at_cell 0) 0 (State [] 0) (State [] 0) 0 0) prefix mid picks own h cmd K M
+      (Stay _ _ _ _) eq_refl Reach Walk View pre x _ Start
+      ltac:(rewrite Split,length_app;cbn [List.length];lia) Call) Age)).
 Qed.
 
 Lemma write_before_birth : forall i init es a,
@@ -741,11 +761,22 @@ Definition invocation_before i init es a size :=
   exists pre x, runs (initial i init) pre x /\ List.length pre = size /\
     size <= List.length (es : list event) /\ NativeUnrTableRouting.clock x <= a.
 
+Definition invocation_at i init es z a size :=
+  invocation_before i init es a size /\
+  exists prefix entry suffix picks own h args k K,
+    let start := at_host i picks own h (Invoke system_variant args k) K in
+    es = prefix ++ suffix /\ List.length prefix = size /\
+    runs (initial i init) prefix entry /\ runs entry suffix z /\
+    on_client entry start /\
+    forall pre y rest p, es = pre ++ rest -> runs (initial i init) pre y ->
+      calling (snd y) = Some p -> NativeUnrTableRouting.clock y <= a ->
+      List.length pre < size.
+
 Definition pending_during i init es z held mem (history : nat -> Prop) (Q : Prop) :=
   exists a own ret K N size, declaration_path i init es z (src held mem) a /\
     first_builder_call i init es z a /\
     reading_at i init es z a own ret K N size (polynomial_with i init es z a own (system_refusal i a ret K N) []) /\
-    invocation_before i init es a size /\ (older_dispatch i init es a -> history size) /\
+    invocation_at i init es z a size /\ (older_dispatch i init es a -> history size) /\
     (builder_finish i init es z a own ret K N size -> Q).
 
 Definition pending_at i init es z held mem := pending_during i init es z held mem (fun _ => True).
@@ -1184,9 +1215,21 @@ Proof.
                   (routed_join _ _ _ _ _ Start Skip)
                   (walks_together _ _ _ PriorPath _ _ (walks_together _ _ _ Walk _ _ Go))
                   Here Older). }
-           exists prefix,x. split;[exact Start|]. split;[reflexivity|]. split.
-           + rewrite Split,length_app. lia.
-           + unfold a. lia.
+           split.
+           { exists prefix,x. split;[exact Start|]. split;[reflexivity|]. split.
+             - rewrite Split,length_app. lia.
+             - unfold a. lia. }
+           exists prefix,x,post,sigma,own,h,[RLoc pc; RVal rows; RLoc goal; RLoc pl; RVal locals],k,K.
+           refine (conj Split (conj eq_refl (conj Start (conj Tail (conj (ex_intro _ entry eq_refl) _))))).
+           intros pre y rest2 p Cut Beg AtCall Age. apply Nat.nle_gt. intro After.
+           destruct (between_prefixes _ _ _ Start _ _ post rest2 Beg After
+             (eq_trans (eq_sym Split) Cut)) as (gap & EqGap & Step).
+           destruct (client_state i init prefix x Start first (ex_intro _ entry eq_refl))
+             as (flag & old & tick & Setup).
+           assert (Nil : tick = 0) by (injection Setup;auto). subst tick.
+           pose proof (setup_clock i init _ a Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ _ _
+             Start Setup Skip (walks_together _ _ _ Walk _ _ Go) Here gap y p Step
+             ltac:(rewrite Split,EqGap,!length_app;lia) AtCall) as Newer. lia.
          - left. exact (Resume (or_introl Failed)). }
     exists a. split;[exact Path|]. split;[exact FirstCall|].
     split.

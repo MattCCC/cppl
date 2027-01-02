@@ -38,6 +38,7 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.after_constraint_map
   NativeUnrTableSystemResume.reading_map
   NativeUnrTableSystemResume.read_with_replies
+  NativeUnrTableSystemResume.setup_clock
   NativeUnrTableSystemResume.first_builder_fresh
   NativeUnrTableSystemResume.pending_before_birth
   NativeUnrTableSystemResume.pending_history
