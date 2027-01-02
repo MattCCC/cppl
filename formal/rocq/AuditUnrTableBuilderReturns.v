@@ -290,6 +290,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.operand_factor
   NativeUnrTableBuilderReturns.second_factor_in_run
   NativeUnrTableBuilderReturns.variable_find_using
+  NativeUnrTableBuilderReturns.opening_accepted
   NativeUnrTableBuilderReturns.registration_using
   NativeUnrTableBuilderReturns.registration_birth
   NativeUnrTableBuilderReturns.original_cell
@@ -359,6 +360,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.initial_receipt
   NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client
+  NativeUnrTableBuilderReturns.active_insertion
   NativeUnrTableBuilderReturns.active_put
   NativeUnrTableBuilderReturns.loop_on_stack
   NativeUnrTableBuilderReturns.dispatch_with_step

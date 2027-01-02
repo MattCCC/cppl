@@ -534,7 +534,7 @@ Proof.
   apply write_before_birth. rewrite Split. now apply write_prefix.
 Qed.
 
-Theorem constraint_loop : forall i init es z a,
+Lemma constraint_loop_reads : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall r b site u rho cmd J held mem,
@@ -551,7 +551,7 @@ Theorem constraint_loop : forall i init es z a,
   remaining_facts a M bound env places ->
   constraint_at i init es z a size own k F L n ->
   read_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  (pending_query i init es z /\ older_dispatch i init es a \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
+  (pending_query i init es z /\ older_dispatch i init es a /\ reads_from i init a (List.length es) \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
   exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
     (Automatic a::K) ((a,fresh)::M) size allocation_exit.
 Proof.
@@ -617,7 +617,7 @@ Proof.
       (pre ++ events) pt suffix false tag picks own out G' cb H d r b site u rho cmd J held mem
       Whole Begin AtCall Rem Back End Table Current') as [Done|[[Wait ThroughScan]|More]].
     + now left.
-    + right. left. left. exact (conj Wait (pending_before_birth _ _ _ _ _ (proj1 Wait) (ThroughScan Seen))).
+    + right. left. left. exact (conj Wait (conj (pending_before_birth _ _ _ _ _ (proj1 Wait) (ThroughScan Seen)) (ThroughScan Seen))).
     + destruct (IH (List.length rest) Smaller _ cb G' H d ds' limits' locals cell env' places' rows
         Seen Kept Links' Empty' Resume' Remaining' More)
         as [Done|[[Wait|[_ Continue]]|(last & prefix & entry & tail & sigma & h & c & result &
@@ -628,6 +628,37 @@ Proof.
       * right. right. exists last,prefix,entry,tail,sigma,h,c,result.
         split;[exact Eq|]. split;[exact Run|]. split;[exact After|].
         split;[rewrite length_app in Short;lia|exact Return].
+Qed.
+
+Theorem constraint_loop : forall i init es z a,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall r b site u rho cmd J held mem,
+  let dest := at_host i rho held mem cmd J in
+  z = (r,(A.Point (b,AtClient site dest) dest [] u,0)) -> at_table dest = true ->
+  declaration_path i init es z (src held mem) a ->
+  forall own ret K M bound size k F L n ds limits G cl env places cs,
+  let St := NativeUnrTableFreshTerms.constraints_only cs in
+  reads_from i init a size ->
+  NativeKernelLinear.builder_at ((a,cl)::M) a ds limits G fuel_bound St ->
+  builder_links a ((a,cl)::M) 1 0 0 0 2 0 3 0 ->
+  fetch ((a,cl)::M) (cache_field a) = Some (map_value T_values []) ->
+  constraint_resume (actual i) a k F L ret (Automatic a::K) ((a,cl)::M) env places ->
+  remaining_facts a M bound env places ->
+  constraint_at i init es z a size own k F L n ->
+  read_origin i init (List.length es) (fst r) cmd (src held mem) \/
+  (pending_query i init es z /\ older_dispatch i init es a \/ after_constraint_from i init es z a own ret K M St (polynomial_with i init es z a own (system_refusal i a ret K M))) \/
+  exists fresh, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
+    (Automatic a::K) ((a,fresh)::M) size allocation_exit.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * End Table Path. intros * Seen Builder Links Empty Resume Facts Here.
+  destruct (constraint_loop_reads i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
+    End Table Path own ret K M bound size k F L n ds limits G cl env places cs Seen Builder Links Empty Resume Facts Here)
+    as [Done|[[[Wait [Old _]]|More]|Out]].
+  - now left.
+  - right. left. left. exact (conj Wait Old).
+  - right. left. now right.
+  - right. now right.
 Qed.
 
 (* Classify a table reached by this invocation, before resuming the
@@ -666,7 +697,7 @@ Definition reading_for_with (pending : Prop) i init es z a own ret K N size (nex
     snd entry = (A.outside arm site call,0) /\ runs entry suffix z /\
     client_at i call (picks,Running cmd F (State L n)) /\
     (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) /\
-    (pending /\ older_dispatch i init es a \/
+    (pending /\ older_dispatch i init es a /\ reads_from i init a (List.length es) \/
      resumed_constraint i init es z a /\ after_constraint_from i init es z a own ret K N Linear.empty
        steps).
 
@@ -806,7 +837,7 @@ Proof.
       (prefix ++ route ++ events) pt rest arm site0 picks own out F resume L n r b site u rho cmd J held mem
       Cut Begin AtCall After Back End Table Model) as [Done|Next];[now left|].
     assert (Progress : read_origin i init (List.length es) (fst r) cmd (src held mem) \/
-      (pending_query i init es z /\ older_dispatch i init es a \/ resumed_constraint i init es z a /\
+      (pending_query i init es z /\ older_dispatch i init es a /\ reads_from i init a (List.length es) \/ resumed_constraint i init es z a /\
        after_constraint_from i init es z a own ret K N Linear.empty (polynomial_with i init es z a own (system_refusal i a ret K N))) \/
       exists cl, returned_read i init es z a own (fun v => Leave (ret (CReturn v)))
         (Automatic a::K) ((a,cl)::N) (List.length (prefix ++ route ++ events)) allocation_exit).
@@ -814,8 +845,8 @@ Proof.
       { rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start At Both
           (reads_before_birth _ _ _ Ready Ow Fit Earlier _ _ _ Start ltac:(rewrite Split,length_app;lia) Time)). }
       destruct Next as [[Wait ThroughScan]|Returned].
-      { right. left. left. exact (conj Wait (pending_before_birth _ _ _ _ _ (proj1 Wait) (ThroughScan Reads))). }
-      destruct (constraint_loop i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
+      { right. left. left. exact (conj Wait (conj (pending_before_birth _ _ _ _ _ (proj1 Wait) (ThroughScan Reads)) (ThroughScan Reads))). }
+      destruct (constraint_loop_reads i init es z a Ready Ow Fit Earlier Prior r b site u rho cmd J held mem
         End Table Path own ret K N bound _ resume F L n ds1 lm1 G1 cl1 env places []
         Reads Builder Links Empty Resume Remaining Returned) as [Done|[[Wait|More]|Exit]].
       - now left.

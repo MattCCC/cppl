@@ -9,6 +9,7 @@ Print Assumptions NativeUnrTableSystemResume.no_prior_table
   NativeUnrTableSystemResume.constraint_result
   NativeUnrTableSystemResume.resume_constraint
   NativeUnrTableSystemResume.constraint_loop
+  NativeUnrTableSystemResume.constraint_loop_reads
   NativeUnrTableSystemResume.read_position
   NativeUnrTableSystemResume.between_prefixes
   NativeUnrTableSystemResume.resume_answer
