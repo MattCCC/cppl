@@ -116,7 +116,10 @@ Proof.
 Qed.
 
 Definition facing p :=
-  match raw p with H.PRunning (Invoke _ _ _) _ _ _ | H.PInside _ _ => True | _ => False end.
+  match raw p with
+  | H.PRunning (Invoke _ _ _) _ _ _ | H.PRunning (Return _) _ _ _
+  | H.PUnwound _ _ _ _ | H.PInside _ _ => True
+  | _ => False end.
 
 Lemma observed : forall f s es p, start T.sorted_table source_octets f s ->
   reached s es p -> facing p ->

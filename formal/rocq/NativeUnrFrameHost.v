@@ -10,7 +10,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxMachine NativeC
   NativeUnrTableRouting.
 From CppL Require NativeUnrTableWriteFrame NativeUnrTableAlive NativeUnrTableSorted
   NativeUnrPublishedHeap NativeUnrMemberStorage NativeUnrIntegratedExecution
-  NativeUnrFrameHistory NativeUnrFrameRepresentation NativeUnrBufferExecution
+  NativeUnrFrameHistory NativeUnrFrameBlocks NativeUnrFrameRepresentation NativeUnrBufferExecution
   NativeUnrBufferClosed NativeUnrHostWithin NativeUnrSortedHost.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -22,6 +22,7 @@ Module W := NativeUnrTableWriteFrame.
 Module L := NativeUnrPublishedHeap.
 Module S := NativeUnrMemberStorage.
 Module R := NativeUnrFrameHistory.
+Module Cells := NativeUnrFrameBlocks.
 Module X := NativeUnrIntegratedExecution.
 
 Local Abbreviation raw p := (snd (snd (p : B.point))).
@@ -39,29 +40,34 @@ Definition linked (v : P.point) :=
   end.
 
 Definition retained h g :=
-  R.unchanged h g /\ (numbered h -> numbered g /\ forall base, S.since base h -> S.since base g).
+  R.unchanged h g /\ (numbered h -> numbered g /\ forall base, S.since base h -> S.since base g) /\
+  forall E f, Cells.backed E f h -> Cells.backed E f g.
 
 Local Lemma changed : forall own b h p v g,
   NativeUnrBufferClient.assigned own b h p v = Some g -> retained h g.
 Proof.
-  intros * Step. exact (conj (R.client_write _ _ _ _ _ _ Step) (L.assignment_effect _ _ _ _ _ _ Step)).
+  intros * Step. split; [exact (R.client_write _ _ _ _ _ _ Step)|].
+  split; [exact (L.assignment_effect _ _ _ _ _ _ Step)|].
+  intros E f. exact (Cells.assign_at _ _ _ _ _ _ _ _ Step).
 Qed.
 
 Local Lemma on_reply : forall w g, W.updated w g -> retained (entry w) g.
 Proof.
   intros w g [->|[(v & Write)|(q & key & idx & kv & moved & x & _ & _ & Take & Write)]].
-  - split; [split; reflexivity|]. auto.
+  - split; [split; reflexivity|]. split; auto.
   - exact (changed _ _ _ _ _ _ Write).
-  - destruct (changed _ _ _ _ _ _ Take) as [[Time Keys] First].
-    destruct (changed _ _ _ _ _ _ Write) as [[Next Names] Second].
-    split; [split; congruence|]. intro Old.
+  - destruct (changed _ _ _ _ _ _ Take) as [[Time Keys] [First OldSize]].
+    destruct (changed _ _ _ _ _ _ Write) as [[Next Names] [Second NewSize]].
+    split; [split; congruence|]. split; [|exact (fun E f Fits => NewSize E f (OldSize E f Fits))].
+    intro Old.
     destruct (First Old) as [Mid Before]. destruct (Second Mid) as [End After].
     exact (conj End (fun s Trace => After s (Before s Trace))).
 Qed.
 
 Definition returned h p :=
   exists g, R.here p = Some g /\ retained h g /\ L.present (raw p) = numbered g /\
-    forall base, L.storage_trace base (raw p) = S.since base g.
+    (forall base, L.storage_trace base (raw p) = S.since base g) /\
+    match raw p with H.PRunning _ _ _ _ | H.PUnwound _ _ _ _ => True | _ => False end.
 
 Local Lemma receive_client : forall E w st s p, receive E w st = Some (s,p) ->
   returned (entry w) p.
@@ -73,7 +79,7 @@ Proof.
     destruct (read_end _ _ _) as [[[g r] digits]|] eqn:Read; [|discriminate];
     injection Reply as _ <-; pose proof (on_reply _ _ (W.read_update _ _ _ _ _ _ Read)) as Kept;
     destruct r.
-  all: eexists; split; [reflexivity|]; split; [exact Kept|]; split; reflexivity.
+  all: eexists; split; [reflexivity|]; split; [exact Kept|]; split; [reflexivity|]; split; [reflexivity|exact I].
 Qed.
 
 Local Ltac cases_of Step :=
@@ -152,7 +158,7 @@ Definition issued p := L.present (raw p) /\ L.storage_trace base (raw p).
 Lemma next_store : forall p e q, transition p e q -> issued p ->
   issued q /\ L.continues (raw p) (raw q).
 Proof.
-  intros * [[Off Step]|[At [->|(cmd & K & own & h & Eq & g & Here & [_ Keep] & Good & Trace)]]]
+  intros * [[Off Step]|[At [->|(cmd & K & own & h & Eq & g & Here & [_ [Keep _]] & Good & Trace & _)]]]
     [Names Past].
   - destruct (L.numbered_step _ _ _ Step Names) as [Next More].
     split; [split; [|exact (More _ Past)]|exact More].
