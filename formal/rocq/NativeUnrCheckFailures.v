@@ -78,15 +78,7 @@ Proof.
     + exact Remaining.
 Qed.
 
-Local Lemma same_run : forall x es y, runs x es y ->
-  forall fs z, runs x fs z -> List.length es = List.length fs -> y = z.
-Proof.
-  intros x es y Run. induction Run as [x|x j v es y One Tail IH];intros fs z Other Len;
-    inversion Other as [|u e w hs t Step More];subst;try discriminate.
-  - reflexivity.
-  - rewrite One in Step. injection Step as <- <-.
-    exact (IH _ _ More (Nat.succ_inj _ _ Len)).
-Qed.
+From CppL Require NativeUnrCheckInputs.
 
 (* At a fixed depth all reachable receiver tests have the same physical
    endpoint. A putative failure on the next prefix therefore refutes one
@@ -119,7 +111,7 @@ Proof.
       Run Past View Before Owned ltac:(now rewrite Len) _).
     intros Held. apply Use. intros fs Bound theta t a old v rho code J held mem q z Other Reached Seen Short Heap.
     destruct (Nat.eq_dec (List.length fs) n) as [Eq|Different].
-    + pose proof (same_run _ _ _ Run _ _ Other (eq_trans Len (eq_sym Eq))) as Same.
+    + pose proof (NativeUnrCheckInputs.same_run _ _ _ Run _ _ Other (eq_trans Len (eq_sym Eq))) as Same.
       inversion Same;subst. exact Held.
     + exact (Prior fs ltac:(lia) theta t a old v rho code J held mem Other Reached Seen Short Heap).
 Qed.

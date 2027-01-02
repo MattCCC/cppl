@@ -297,4 +297,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.loaded_charge
   NativeUnrCheckInputs.copy_before_client
   NativeUnrCheckInputs.charge_served
-  NativeUnrCheckInputs.settled_hits.
+  NativeUnrCheckInputs.settled_hits
+  NativeUnrCheckInputs.same_run
+  NativeUnrCheckInputs.read_attachment
+  NativeUnrCheckInputs.payload_origin
+  NativeUnrCheckInputs.settled_expressions.

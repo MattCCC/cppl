@@ -2668,3 +2668,92 @@ Proof.
   exact (cache_through_terms _ _ _ _ _ _ _ _ Recorded
     (reads_terms_only _ _ _ _ (through_join _ _ _ _ _ _ Total Copy))).
 Qed.
+
+Lemma same_run : forall x es y, runs x es y ->
+  forall fs z, runs x fs z -> List.length es = List.length fs -> y = z.
+Proof.
+  intros x es y Run. induction Run as [x|x j v es y One Tail IH];intros fs z Other Len;
+    inversion Other as [|u e w hs t Step More];subst;try discriminate.
+  - reflexivity.
+  - rewrite One in Step. injection Step as <- <-.
+    exact (IH _ _ More (Nat.succ_inj _ _ Len)).
+Qed.
+
+From CppL Require Import NativeKernelLinearState NativeUnrTableSites.
+From CppL Require NativeUnrTableDonors.
+
+Definition stored_at_read R p rs :=
+  exists slot tag t, addresses R (NativeCxxValue.member p F_terms) = Some slot /\
+    table_in (memory (space R)) slot tag t /\ rows t = enc_terms rs.
+
+Lemma read_attachment : forall R s p rs x,
+  fetch (memory s) p = Some (enc_expression rs x) ->
+  rows_fit rs -> LinearCanonical.increasing rs -> rs <> [] ->
+  stored_at_read R p rs ->
+  NativeUnrTableDonors.own_copy R s p x (copy_needs (enc_expression rs x)).
+Proof.
+  intros * Get Fit Inc Many (slot & tag & t & Addr & Stored & Rows).
+  exists rs. split;[exact Get|]. split;[|exact (conj Many (NativeUnrTableStored.expression_needs _ _))].
+  left. exists slot,tag,t. split;[exact Addr|]. split;[exact Stored|].
+  destruct Stored as (_ & Nodes & _ & Height & Balanced).
+  exact (conj Nodes (conj Height (conj Balanced (conj Rows (conj Fit Inc))))).
+Qed.
+
+Definition attached_payload R s p (f : value -> command) :=
+  exists raw l x cont rs,
+    fetch (memory s) p = Some raw /\ expression_load p raw = Some (l,x) /\
+    f raw = NativeUnrLibrary.copy raw cont /\
+    fetch (memory s) l = Some (enc_expression rs x) /\
+    rows_fit rs /\ LinearCanonical.increasing rs /\ rs <> [] /\ stored_at_read R l rs.
+
+Lemma payload_origin : forall i init n R s p f,
+  attached_payload R s p f -> NativeUnrTableRowAccess.row_origin i init n R (Load p f) s.
+Proof.
+  intros * (raw & l & x & cont & rs & Read & Hit & Bill & Get & Fit & Inc & Many & Held).
+  left;left. intros v q y ds next Read' Hit' Ask _.
+  rewrite Read in Read'. injection Read' as <-. rewrite Hit in Hit'. injection Hit' as <- <-.
+  rewrite Bill,(NativeUnrCheckSlots.payload_bill _ _ _ _ _ _ Read Hit Get Many cont) in Ask.
+  injection Ask as <- _. pose proof (read_attachment _ _ _ _ _ Get Fit Inc Many Held) as Known.
+  now rewrite NativeUnrTableStored.expression_needs in Known.
+Qed.
+
+Definition paid_expressions i init es z :=
+  forall pre choices who p k action K M n rs x,
+    let v := enc_expression rs x in let ds := copy_needs v in
+    let post := pre ++ [Action Access; RequestAt n 0 ds] in
+    result_at pre i init es z choices who (fun _ => Load p k) K (State M n) (Normal (RVal VUnit)) ->
+    fetch M p = Some v -> k v = Acquire ds action ->
+    rows_fit rs -> LinearCanonical.increasing rs -> rs <> [] ->
+    (exists node, runs (Route.initial i init) pre node /\ stored_at_read (fst (fst node)) p rs) ->
+    serve (actual i) n 0 ds = None /\ only_reads i init pre post /\
+    exists data site h suffix tree,
+      let target := at_host i choices who h action K in let y := (data,(A.outside false site target,0)) in
+      es = post ++ suffix /\ runs (Route.initial i init) post y /\ runs y suffix z /\
+      B.client_at i target (choices,Running action K (State M (S n))) /\
+      outgoing (fst data) = Some tree /\ rows tree = enc_terms rs /\ snd (snd data) = None.
+
+Lemma settled_expressions : forall i init es z tau own h q f K,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  settled_load i init es z ->
+  client_terminal i init (List.length es) z (at_host i tau own h (Load q f) K) after_payment ->
+  ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst (fst z)) (Load q f) (src own h) ->
+  ~ attached_payload (fst (fst z)) (src own h) q f /\ paid_expressions i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Paid Terminal Missing.
+  split;[intro Source;exact (Missing (payload_origin _ _ _ _ _ _ _ Source))|].
+  destruct (settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing)
+    as (active & Born & Through).
+  intros pre choices who p k action F M n rs x v ds post Loaded Fetch Ask Rows Inc Many
+    (node & Run & Held).
+  assert (Cross : copy_crossing i init es z pre choices who p k F M n ds).
+  { intros r site storage suffix final first start bill Split Start Tail At Walk.
+    refine (Through pre r site choices who storage F p k suffix n ds final Split Start Tail _ Walk).
+    left. exists v,p,x,ds,action.
+    rewrite (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At).
+    rewrite (same_run _ _ _ Run _ _ Start eq_refl) in Held.
+    exact (conj Fetch (conj eq_refl (conj Ask (read_attachment (fst r) (State M n) p rs x Fetch Rows Inc Many Held)))). }
+  pose proof (charge_served _ _ _ _ _ Terminal pre choices who p k action F M n rs x Cross Loaded Fetch Ask) as Served.
+  split;[exact Served|].
+  exact (copy_before_client _ _ _ _ Ready Ow Fit Earlier Prior pre choices who p k action F M n rs x Cross Loaded Fetch Ask Served).
+Qed.
