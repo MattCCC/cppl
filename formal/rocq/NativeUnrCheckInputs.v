@@ -3619,7 +3619,7 @@ Qed.
 
 From CppL Require NativeKernelExpressionRead.
 
-Definition automatic_charge i init es z q l rs :=
+Definition automatic_charge_by edit i init es z q l rs :=
   exists h node a prefix r v val t w post e nextNode rest depth,
     let start := List.length (prefix ++ [BeginCell val]) in
     accepted_on i init es z h node a /\
@@ -3629,7 +3629,41 @@ Definition automatic_charge i init es z q l rs :=
     NativeUnrCheckSlots.opens_slot (root q) r v (BeginCell val) t /\
     NativeCxxValue.path l = List.repeat PSome depth /\
     NativeUnrCheckSlots.terms_width depth T_terms (List.length rs) val /\
-    NativeUnrCheckSlots.transferred_expression i init prefix (r,v) start es z depth (root q) l rs (fst t).
+    NativeUnrCheckSlots.transferred_by edit i init prefix (r,v) start es z depth (root q) l rs (fst t).
+
+Definition automatic_charge := automatic_charge_by NativeUnrCheckSlots.term_pair_edit.
+
+Lemma automatic_scalar : forall i init es z q l rs x s body,
+  ready i -> NativeUnrBufferDefinitions.checking i -> owed i -> fit (environment i) ->
+  earlier i init (List.length es) -> receivers_before i init (List.length es) ->
+  (forall last, P.observes i (snd z) last ->
+    NativeUnrOpaque.store_of (snd last) = Some s /\ ~ NativeUnrTableStable.retired (root q) (snd last)) ->
+  lookup (root q) (memory s) = Some (Cell 0 body) ->
+  root l = root q -> fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
+  automatic_charge i init es z q l rs ->
+  automatic_charge_by NativeUnrCheckSlots.indexed_scalar i init es z q l rs.
+Proof.
+  intros * Ready Check Ow Fit Earlier Prior End Here Root Read Many
+    (h & node & a & prefix & r & v & val & t & w & post & e & nextNode & rest & depth &
+      Receipt & Part & One & More & Cut & Act & Tail & Open & Path & Shape & Transfer).
+  exists h,node,a,prefix,r,v,val,t,w,post,e,nextNode,rest,depth.
+  refine (conj Receipt (conj Part (conj One (conj More (conj Cut (conj Act (conj Tail (conj Open
+    (conj Path (conj Shape _)))))))))).
+  destruct Transfer as [Empty|(tree & Out & Slot & Table & [Local|[Wrong|(-> & Changed & Unarmed & _)]])];
+    [now left| | |].
+  all: right;exists tree;refine (conj Out (conj Slot (conj Table _))).
+  - now left.
+  - right. now left.
+  - right. right. refine (conj eq_refl (conj Changed (conj Unarmed _))).
+    unfold fetch in Read. rewrite Root,Here in Read.
+    destruct (current _ _);[|discriminate]. rewrite Path in Read.
+    change (Some body = Some (enc_expression rs x)) in Read. injection Read as ->.
+    refine (NativeUnrCheckSlots.indexed_scalar_after i init _ es z _ s rs x
+      Ready Check Ow Fit Earlier Prior _ _ Many Unarmed).
+    + intros last Seen. destruct (End _ Seen) as [Store Alive].
+      split;[exact Store|]. split;[exact Alive|]. exists (enc_expression rs x). now split.
+    + unfold fetch. cbn [root at_cell current version]. now rewrite Here.
+Qed.
 
 Lemma automatic_after_receipt : forall i init es z q f K s raw l x ds k body rs,
   opened_read i init es z q f K s -> charged_operand i init es z q s ->
@@ -3804,7 +3838,7 @@ Definition charge_case i init es z q (f : value -> command) s :=
             (~ Forall (fun st => st=PSome) (NativeCxxValue.path q) \/
              exists depth, NativeCxxValue.path l = List.repeat PSome depth /\
                registered_width i init es z q h depth T_terms (List.length rs) /\
-               ((h = 0 /\ automatic_charge i init es z q l rs) \/
+               ((h = 0 /\ automatic_charge_by NativeUnrCheckSlots.indexed_scalar i init es z q l rs) \/
                 (0 < h /\ exists val,
                   NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val /\
                   NativeUnrCheckSlots.changed_receipt i init es z (root q) depth val l rs)))))))).
@@ -3869,7 +3903,10 @@ Proof.
   destruct Generation as [val Opened]. exists depth. split;[exact PathL|]. split.
   { exact (receipt_width _ _ _ _ _ _ _ _ _ _ _ _ Ready Owed Fit Earlier Prior Opened Paid Here Width ltac:(cbn;lia)). }
   destruct h as [|h].
-  - left. split;[reflexivity|]. exact (automatic_after_receipt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+  - left. split;[reflexivity|].
+    refine (automatic_scalar i init es z q l (r::rs) x s body Ready Checking Owed Fit Earlier Prior
+      Final Here Root Have ltac:(discriminate) _).
+    exact (automatic_after_receipt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       Open Paid Read Hit Ask Here Auto Have ltac:(discriminate) Exact).
   - right. split;[lia|]. exists val. split;[exact Opened|].
     refine (NativeUnrCheckSlots.changed_receipt_at _ _ _ _ _ (S h) _ _ _ _ _

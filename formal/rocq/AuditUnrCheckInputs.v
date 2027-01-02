@@ -290,6 +290,20 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.changed_empty
   NativeUnrCheckSlots.empty_terms_unchanged
   NativeUnrCheckSlots.term_row_after
+  NativeUnrCheckSlots.changed_client_memory
+  NativeUnrCheckSlots.unarmed_index_with
+  NativeUnrCheckSlots.nested_update
+  NativeUnrCheckSlots.moved_integer
+  NativeUnrCheckSlots.kept_integer
+  NativeUnrCheckSlots.integer_field
+  NativeUnrCheckSlots.pair_integer
+  NativeUnrCheckSlots.map_integer
+  NativeUnrCheckSlots.coefficient_change
+  NativeUnrCheckSlots.coefficient_preserved
+  NativeUnrCheckSlots.prior_coefficient
+  NativeUnrCheckSlots.integer_leaf
+  NativeUnrCheckSlots.pair_field
+  NativeUnrCheckSlots.indexed_scalar_after
   NativeUnrCheckSlots.unarmed_index
   NativeUnrCheckSlots.payment_in_run
   NativeUnrCheckSlots.payment_owner
@@ -411,6 +425,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.payload_after_operand
   NativeUnrCheckInputs.registered_first
   NativeUnrCheckInputs.operand_width
+  NativeUnrCheckInputs.automatic_scalar
   NativeUnrCheckInputs.automatic_after_receipt
   NativeUnrCheckInputs.birth_width
   NativeUnrCheckInputs.receipt_width

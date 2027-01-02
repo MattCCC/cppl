@@ -2204,6 +2204,20 @@ Definition term_row a (rs : list (value * value)) e :=
   exists q w j tail, e = ChangeCell false q w /\ root q = a /\
     NativeCxxValue.path q = PField F_terms :: PRow j :: tail /\ j < List.length rs.
 
+Lemma changed_client_memory : forall i init v e w p T rs client d t N,
+  A.active (fst v) = (false,AtClient client (A.client_point (fst v))) ->
+  changed_client i init v e w p T rs ->
+  P.observes i w d -> store_of (snd d) = Some t ->
+  (forall out, B.stepP (A.client_point (fst v)) = Some (e,out) -> N = client_memory out) ->
+  N = memory t.
+Proof.
+  intros * On (flag & id & now & _ & Eq & _ & _ & _ & [Text|Visible]) Final Now Back.
+  { destruct Text as (mark & E & wait & ctx & st & finish & At & _). rewrite On in At. discriminate. }
+  destruct Visible as (id' & out0 & rho & src' & _ & _ & _ & _ & Last).
+  pose proof (NativeUnrTableChangedStep.observed_memory _ _ _ _ Final Now) as Store.
+  rewrite Eq in Store. now rewrite (Back _ Last),Store.
+Qed.
+
 Lemma term_row_after : forall i init es z a s,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) -> direct_end i z a s ->
@@ -2224,15 +2238,11 @@ Proof.
     (j & suffix & key & val & tag & first & lhs & second & rhs & updated & Path & InRange & _)].
   - discriminate.
   - discriminate Bad.
-  - exfalso. destruct Client as (flag & id & now & _ & Eq & _ & _ & _ & [Text|Visible]).
-    { destruct Text as (mark & E & wait & ctx & st & finish & At & _). rewrite On in At. discriminate. }
-    destruct Visible as (id' & out0 & rho & src' & _ & _ & _ & _ & Last).
-    specialize (Back _ Last).
+  - exfalso.
     destruct Change as (hist & start' & events & last & old & stamp & current &
       Was & _ & _ & _ & Follow & Final & _ & _ & Low & Now & _).
     destruct (continued _ _ _ _ _ _ _ Ready Was Follow) as (More & theta & Moved).
-    pose proof (NativeUnrTableChangedStep.observed_memory _ _ _ _ Final Now) as Store.
-    rewrite Eq in Store. rewrite Back,<-Store,Reset in After.
+    rewrite (changed_client_memory _ _ _ _ _ _ _ _ _ _ _ _ On Client Final Now Back),Reset in After.
     destruct (NativeUnrTableStable.current_map T [] current (result_terms a) eq_refl)
       as [[g' Clear]|Impossible];[|contradiction].
     assert (Size : List.length (prefix ++ [ChangeCell false q item]) + List.length post <= List.length es).
@@ -2280,22 +2290,33 @@ Proof.
   injection Update as ->. contradiction.
 Qed.
 
-Definition indexed_edit i init start es z a :=
+Definition indexed_as (edit : list (value * value) -> event -> Prop) i init start es z a :=
   exists pre paid middle r v label e x post T rs,
     start <= List.length pre /\ es = (pre ++ middle) ++ e :: post /\
     runs (initial i init) pre paid /\ runs paid middle (r,v) /\
     term_payment i init a pre paid /\ paid_subscript i init a pre paid /\
     stepP (r,v) = Some (e,x) /\ runs x post z /\
     A.active (fst v) = (false,AtClient label (A.client_point (fst v))) /\
-    term_mutation i init (A.client_point (fst v)) a T rs e /\ term_row a rs e /\ term_pair_edit rs e.
+    term_mutation i init (A.client_point (fst v)) a T rs e /\ term_row a rs e /\ edit rs e.
 
-Lemma unarmed_index : forall i init start es z a s,
+Definition indexed_edit := indexed_as term_pair_edit.
+
+Lemma unarmed_index_with : forall (edit : list (value * value) -> event -> Prop) i init start es z a s,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) -> direct_end i z a s ->
   (forall T, fetch (memory s) (result_terms a) <> Some (map_value T [])) ->
-  unarmed_terms i init start es z a -> indexed_edit i init start es z a.
+  (forall prefix r v e x post T rs keys client,
+    es = prefix ++ e :: post -> runs (initial i init) prefix (r,v) ->
+    stepP (r,v) = Some (e,x) -> runs x post z ->
+    A.active (fst v) = (false,AtClient client (A.client_point (fst v))) ->
+    changed_client i init v e (snd x) (result_terms a) T rs ->
+    changed_step i init T rs (result_terms a) (r,v) e x ->
+    map fst rs = map (fun n => V_index n) keys ->
+    term_mutation i init (A.client_point (fst v)) a T rs e ->
+    term_row a rs e -> term_pair_edit rs e -> edit rs e) ->
+  unarmed_terms i init start es z a -> indexed_as edit i init start es z a.
 Proof.
-  intros * Ready Ow Fit Earlier Prior End Nonempty
+  intros * Ready Ow Fit Earlier Prior End Nonempty Allow
     (prefix & r & v & e & x & post & T & rs & client &
       Age & Cut & Begin & One & Tail & On & Change & Client & _ & Edit & _ &
       pre & paid & middle & slot & tag & t & keys & out & after &
@@ -2303,10 +2324,22 @@ Proof.
   exists pre,paid,middle,r,v,client,e,x,post,T,rs.
   refine (conj Age' (conj Cut (conj Beg (conj Rest (conj Pay (conj Called (conj One
     (conj Tail (conj On (conj Edit _)))))))))).
-  split.
-  - exact (term_row_after i init es z a s Ready Ow Fit Earlier Prior End Nonempty
-        _ _ _ _ _ _ _ _ _ Cut Begin One Tail On Change Client Edit).
+  pose proof (term_row_after i init es z a s Ready Ow Fit Earlier Prior End Nonempty
+        _ _ _ _ _ _ _ _ _ Cut Begin One Tail On Change Client Edit) as Row.
+  split;[exact Row|]. refine (Allow _ _ _ _ _ _ _ _ keys client Cut Begin One Tail On Client Change _ Edit Row _).
+  - rewrite Rows. exact (proj1 Sorted).
   - exact (term_pair_write _ _ _ _ T rs e keys Ow ltac:(rewrite Rows;exact (proj1 Sorted)) Edit).
+Qed.
+
+Lemma unarmed_index : forall i init start es z a s,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> direct_end i z a s ->
+  (forall T, fetch (memory s) (result_terms a) <> Some (map_value T [])) ->
+  unarmed_terms i init start es z a -> indexed_edit i init start es z a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior End Nonempty.
+  exact (unarmed_index_with term_pair_edit i init start es z a s Ready Ow Fit Earlier Prior End Nonempty
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Pair => Pair)).
 Qed.
 
 Lemma payment_in_run : forall i init start es z a slot_id tree,
@@ -3296,7 +3329,347 @@ Proof.
   destruct (IH ds) as [->|Bad];[left;reflexivity|right;cbn [List.repeat];congruence].
 Qed.
 
-Definition transferred_expression i init prefix before start es (z : point) depth a l rs
+From CppL Require NativeUnrBufferReview NativeUnrBufferDefinitions NativeUnrBufferStoreSites
+  NativeUnrBufferExchangeRoots NativeUnrBufferConstruction NativeUnrBufferDirect NativeUnrBufferContainerView.
+
+Lemma nested_update : forall i G sigma K s p w k g v N,
+  NativeUnrBufferDefinitions.checking i -> owed i ->
+  led i G (sigma,Running (Write false p w k) K s) ->
+  lookup (root p) (memory s) = Some (Cell g v) -> ~ NativeUnrBufferStack.container_value v ->
+  assign false (memory s) p w = Some N -> ~ extends (memory s) N ->
+  1 < List.length (NativeCxxValue.path p) ->
+  exists old, fetch (memory s) p = Some old /\ NativeUnrBufferStack.changed old false w.
+Proof.
+  intros * Check Ow Run Here NotContainer Put Changed Deep.
+  destruct (NativeUnrBufferExchangeRoots.inspected_prefix _ _ _ Check Ow Run)
+    as (path & Whole & Prev).
+  specialize (Prev _ (NativeUnrBufferExchangeRoots.checked_uses _ _ _ Check Ow Whole)).
+  set (home := NativeUnrBufferExchangeRoots.owned_on i path) in *.
+  destruct (@NativeUnrBufferConstruction.AfterArguments.changed_store i
+    (NativeUnrBufferReview.TraceExchange home) _ _ _ _ _ _ _ _ Ow Run Put Changed Prev)
+    as (_ & _ & fresh & Code & _ & _ & Read & _).
+  assert (Foreign : ~ @NativeUnrBufferStack.swap_target (NativeUnrBufferReview.TraceExchange home) p).
+  { intros Hit. destruct (proj2 (Hit eq_refl)) as
+      [_ (value & cont & F & m & Container & (H & tau & y & There) & Time & _)].
+    destruct (proj1 Whole _ _ There) as [Led [Edge Tail]].
+    assert (Born : NativeUnrBufferDirect.allocation i (G,(sigma,Running (Write false p w k) K s))
+        (root p) value cont).
+    { exists H,tau,F,m. split;[exact Led|]. split;[exact Time|].
+      destruct y as [J d]. destruct Edge as [Eq (resp & e & Step)].
+      cbn [fst snd] in Eq,Step. injection Step as _ <-. subst J. rewrite <- Time. exact Tail. }
+    exact (NotContainer (NativeUnrBufferContainerView.allocated_container _ _ _ _ _
+      Check Ow Container Born _ _ eq_refl Here)). }
+  destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret & _)].
+  2: { contradiction. }
+  remember false as b eqn:Flag in Site.
+  destruct Site as [p w TypeOf Tag|p f w Born Key Init|b p old w Seen Op _|q x Seen Index].
+  - discriminate.
+  - pose proof (proj2 Born) as Empty. change (NativeCxxValue.path p = []) in Empty.
+    change (1 < List.length (NativeCxxValue.path p ++ [PField f])) in Deep.
+    rewrite Empty in Deep. exfalso. exact (Nat.lt_irrefl _ Deep).
+  - exists old. split;[exact (Read _ _ Seen)|now rewrite <- Flag].
+  - contradiction.
+Qed.
+
+Definition integer_slot v :=
+  match v with VInt _ _ | VUninit _ => true | _ => false end.
+
+Lemma moved_integer : forall v, integer_slot (moved_from v) = true ->
+  integer_slot v = true /\ moved_from v = v.
+Proof.
+  destruct v;try discriminate;try (split;reflexivity).
+  cbn [moved_from]. destruct (Pos.eqb _ _);discriminate.
+Qed.
+
+Lemma kept_integer : forall old w,
+  NativeUnrBufferStack.changed old false w -> integer_slot w = true -> integer_slot old = true.
+Proof.
+  intros * Store Result.
+  destruct (NativeUnrBufferStoreSites.nonstructural _ _ Store) as [[_ [Leaf _]]|[_ ->]];
+    [|exact (proj1 (moved_integer _ Result))].
+  inversion Store;subst;try discriminate;try reflexivity.
+  2: { exact (proj1 (moved_integer _ Result)). }
+  lazymatch goal with Eq : adapt _ old ?v = Some _ |- _ =>
+    destruct old;try discriminate Leaf;try reflexivity;
+    destruct v;cbn [adapt] in Eq;try discriminate Eq;
+    repeat match type of Eq with context[if ?b then _ else _] => destruct b;try discriminate Eq end;
+    injection Eq as <-;discriminate Result end.
+Qed.
+
+Lemma integer_field : forall tail w v after old,
+  path_set tail w v = Some after -> path_get tail v = Some old ->
+  NativeUnrBufferStack.changed old false w -> integer_slot after = true -> integer_slot v = true.
+Proof.
+  intros [|st tail] w v after old Put Read Store Result.
+  - injection Put as <-. injection Read as <-. exact (kept_integer _ _ Store Result).
+  - destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Put)
+      as (first & next & _ & _ & Write).
+    destruct after;try discriminate Result;
+    pose proof (NativeKernelSelectorReplacement.selector_readback _ _ _ _ Write) as Seen;
+    destruct st;discriminate.
+Qed.
+
+Definition second_integer pair :=
+  match step_get (PField s_second) pair with
+  | Some item => integer_slot item | None => false end.
+
+Lemma pair_integer : forall tail w key old after prior,
+  path_set tail w (VPair key old) = Some after ->
+  path_get tail (VPair key old) = Some prior ->
+  NativeUnrBufferStack.changed prior false w ->
+  second_integer after = true -> integer_slot old = true.
+Proof.
+  intros [|st tail] w key old after prior Put Seen Change Last.
+  - injection Put as <-. injection Seen as <-.
+    destruct (NativeUnrBufferStoreSites.nonstructural _ _ Change) as [[_ [Impossible _]]|[_ ->]];
+      [discriminate|].
+    exact (proj1 (moved_integer _ Last)).
+  - destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Put)
+      as (item & updated & Before & Sub & Write).
+    unfold second_integer in Last.
+    destruct (NativeCxxOperands.step_same (PField s_second) st) eqn:Same.
+    + apply NativeCxxOperands.step_same_iff in Same. subst st.
+      change (Some old = Some item) in Before. injection Before as <-.
+      change (path_get tail old = Some prior) in Seen.
+      rewrite (NativeKernelSelectorReplacement.selector_readback _ _ _ _ Write) in Last.
+      exact (integer_field _ _ _ _ _ Sub Seen Change Last).
+    + rewrite (NativeKernelSelectorReplacement.selector_sibling _ _ _ _ Write _) in Last;[exact Last|].
+      intro Eq. rewrite (proj2 (NativeCxxOperands.step_same_iff _ _) Eq) in Same. discriminate.
+Qed.
+
+Definition row_integer j table :=
+  match step_get (PRow j) table with
+  | Some row => second_integer row | None => false end.
+
+Lemma map_integer : forall j st tail w v after prior,
+  path_set (st :: tail) w v = Some after ->
+  path_get (st :: tail) v = Some prior ->
+  NativeUnrBufferStack.changed prior false w ->
+  row_integer j after = true -> row_integer j v = true.
+Proof.
+  intros * Put Seen Change Last.
+  destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Put)
+    as (pair & updated & Before & Sub & Write).
+  unfold row_integer in Last |- *.
+  destruct (NativeCxxOperands.step_same (PRow j) st) eqn:Same.
+  - apply NativeCxxOperands.step_same_iff in Same. subst st.
+    rewrite Before. cbn [path_get] in Seen. rewrite Before in Seen.
+    destruct (NativeKernelSelectorReplacement.selector_row_shape _ _ _ Before) as (key & item & ->).
+    rewrite (NativeKernelSelectorReplacement.selector_readback _ _ _ _ Write) in Last.
+    assert (Pair : NativeKernelSelectorReplacement.projected_write (PRow j) updated = updated).
+    { destruct tail as [|u tail].
+      - injection Sub as <-. injection Seen as <-.
+        destruct (NativeUnrBufferStoreSites.nonstructural _ _ Change) as [[_ [Impossible _]]|[_ ->]];
+          [discriminate|reflexivity].
+      - exact (NativeKernelPathReplacement.ancestor_write _ _ _ (u::tail) _ _ ltac:(discriminate) Before Sub). }
+    rewrite Pair in Last. exact (pair_integer _ _ _ _ _ _ Sub Seen Change Last).
+  - rewrite (NativeKernelSelectorReplacement.selector_sibling _ _ _ _ Write _) in Last;[exact Last|].
+    intro Eq. rewrite (proj2 (NativeCxxOperands.step_same_iff _ _) Eq) in Same. discriminate.
+Qed.
+
+Definition coefficient_slot j v :=
+  match step_get (PField F_terms) v with Some table => row_integer j table | None => false end.
+
+Definition has_coefficient j v := outside_at 0 v = false /\ coefficient_slot j v = true.
+
+Lemma coefficient_change : forall i G sigma K s p w k g v N after,
+  NativeUnrBufferDefinitions.checking i -> owed i ->
+  led i G (sigma,Running (Write false p w k) K s) ->
+  lookup (root p) (memory s) = Some (Cell g v) -> assign false (memory s) p w = Some N ->
+  path_set (NativeCxxValue.path p) w v = Some after ->
+  forall j, has_coefficient j after -> has_coefficient j v.
+Proof.
+  intros * Check Ow Led Here Assign Put j [Expression Have].
+  assert (Act : NativeUnrMachine.step (environment i) (fun _ _ => k) (fun _ _ => k) 0
+    (Running (Write false p w k) K s) =
+      Some (ChangeCell false p w,Running k K (State N (next s)))).
+  { cbn [NativeUnrMachine.step NativeUnrMachine.perform rest_of]. now rewrite Assign. }
+  pose proof (whole_change _ _ _ _ _ _ _ _ _ _ _ Ow Led Act) as Whole.
+  pose proof (proj1 (expression_below_write _ _ _ _ _ Put Whole Expression)) as Before.
+  split;[exact Before|].
+  destruct (coefficient_slot j v) eqn:Bad;[reflexivity|].
+  assert (Changed : ~ extends (memory s) N).
+  { intro More. specialize (More _ _ Here).
+    unfold assign in Assign. rewrite Here in Assign. destruct (current _ _);[|discriminate].
+    cbn [contents] in Assign. rewrite Put in Assign. injection Assign as <-.
+    rewrite (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Here) in More.
+    injection More as ->. congruence. }
+  exfalso. unfold coefficient_slot in Have,Bad.
+  destruct (NativeCxxValue.path p) as [|st tail] eqn:Path.
+  { injection Put as <-. specialize (Whole 0 0 eq_refl). congruence. }
+  destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Put)
+    as (value & updated & Read & Sub & Write).
+  destruct (NativeCxxOperands.step_same (PField F_terms) st) eqn:Same.
+  2: { rewrite (NativeKernelSelectorReplacement.selector_sibling _ _ _ _ Write _) in Have;[congruence|].
+       intro Eq. rewrite (proj2 (NativeCxxOperands.step_same_iff _ _) Eq) in Same. discriminate. }
+  apply NativeCxxOperands.step_same_iff in Same. subst st.
+  rewrite Read in Bad. rewrite (NativeKernelSelectorReplacement.selector_readback _ _ _ _ Write) in Have.
+  change (row_integer j updated = true) in Have.
+  destruct tail as [|u tail].
+  { injection Sub as <-. pose proof (no_terms_reset_to_rows _ _ _ _ _ _ _ _ Ow Led 0 Path) as Reset.
+    destruct w;try discriminate Have.
+    match goal with a : list (NativeCxxValue.value * NativeCxxValue.value) |- _ =>
+      specialize (Reset (Instance _ _ _) a eq_refl);subst a;destruct j;discriminate Have end. }
+  assert (NotContainer : ~ NativeUnrBufferStack.container_value v).
+  { destruct v;try discriminate Before;exact (fun H => H). }
+  destruct (nested_update _ _ _ _ _ _ _ _ _ _ _ Check Ow Led Here NotContainer Assign Changed
+    ltac:(rewrite Path;cbn [List.length];lia)) as (prior & Fetch & Store).
+  unfold fetch in Fetch. rewrite Here in Fetch. destruct (current _ _);[|discriminate].
+  rewrite Path in Fetch. cbn [contents path_get] in Fetch. rewrite Read in Fetch.
+  pose proof (map_integer j _ _ _ _ _ _ Sub Fetch Store Have) as Good. congruence.
+Qed.
+
+Definition coefficient_kept v u := forall j, has_coefficient j u -> has_coefficient j v.
+
+Lemma coefficient_preserved : forall i G pi d es z,
+  NativeUnrBufferDefinitions.checking i -> owed i -> led i G d ->
+  course drawing reply event count (stepping i) pi d es z ->
+  forall s t a v,
+    store_of (snd d) = Some s -> store_of (snd z) = Some t ->
+    a < count d -> ~ In (EndCell a) es ->
+    lookup a (memory t) = Some (Cell 0 v) ->
+    exists u, lookup a (memory s) = Some (Cell 0 u) /\ coefficient_kept u v.
+Proof.
+  intros * Check Ow Led Walk. intros * Start Last Old Fresh End.
+  destruct (fixed_course_with (S a) i (fun state => exists H, led i H state) coefficient_kept
+    (fun _ _ H => H) (fun _ _ _ Before After j Typed => Before j (After j Typed))
+    ltac:(intros * (H & Here) _ Step;exact (ex_intro _ _ (LedNext _ _ _ _ _ _ Here Step)))
+    ltac:(intros * [H Here] _ Root Put Write;exact (coefficient_change _ _ _ _ _ _ _ _ _ _ _ _
+      Check Ow Here Root Put Write))
+    pi d es z Walk s t a 0 v (ex_intro _ G Led) Old Start Last (Nat.lt_succ_diag_r _) Fresh End)
+    as (g & u & Read & Bound & Same & _).
+  assert (g = 0) by lia. subst g. exists u. exact (conj Read (Same eq_refl)).
+Qed.
+
+Lemma prior_coefficient : forall i init n,
+  ready i -> NativeUnrBufferDefinitions.checking i -> owed i -> earlier i init n ->
+  forall x es z pre pi d s t a seq y,
+    runs x es z -> runs (initial i init) pre x -> List.length pre + List.length es <= n ->
+    reaches drawing reply event count (stepping i) pi (begun i init) d ->
+    P.observes i (snd x) d -> a < count d -> store_of (snd d) = Some s ->
+    direct_end i z a t -> fetch (memory t) (at_cell a) = Some (enc_expression seq y) -> seq <> [] ->
+    forall T rs j key item, fetch (memory s) (result_terms a) = Some (map_value T rs) ->
+    nth_error rs j = Some (key,item) -> integer_slot item = true.
+Proof.
+  intros * Ready Check Ow Earlier. intros * Tail Beg Len Past View Low At Last Read Many.
+  intros * Before Row.
+  destruct (NativeUnrTableCacheOrigin.source_interval _ _ _ Ready Earlier _ _ _ Tail
+    _ _ _ Beg Len Past View) as (theta & events & last & Reached & Walk & Final).
+  destruct (Last _ Final) as (Store & Alive & obj & Get & Shape).
+  unfold fetch in Read. cbn [root at_cell current version] in Read. rewrite Get in Read.
+  injection Read as ->.
+  destruct (NativeUnrTablePickedHost.prior_course _ _ _ _ Reached) as (xs & Front).
+  destruct (NativeUnrBufferEvidence.course_led _ _ _ _ _ Front _ (LedFirst i init)) as [G Led].
+  assert (Fresh : ~ In (EndCell a) events).
+  { intro Done. exact (Alive (NativeUnrTableStable.retired_along _ _ _ _ _ Walk _ a Ow Led (or_introl Done))). }
+  destruct (coefficient_preserved _ _ _ _ _ _ Check Ow Led Walk _ _ _ _ At Store Low Fresh Get)
+    as (v & Lookup & Keep).
+  destruct (payload_history_with _ _ _ _ _ _ Ow Led Walk _ _ _ _ _ At Store Low Fresh Get)
+    as (h & old & Prior & _ & Stayed & _).
+  rewrite Lookup in Prior. injection Prior as <- <-.
+  assert (Width : terms_width 0 T_terms (List.length seq) (enc_expression seq y)).
+  { exists (enc_terms seq),[(F_constant,V_wide y)]. split;[reflexivity|apply length_map]. }
+  destruct (proj2 (Stayed eq_refl) 0 T_terms (List.length seq) ltac:(destruct seq;[contradiction|cbn;lia]) Width)
+    as (terms & rest & Image & Size).
+  injection Image as ->.
+  unfold fetch in Before. cbn [result_terms at_cell NativeCxxValue.member root] in Before.
+  rewrite Lookup in Before.
+  change (Some (map_value T_terms terms) = Some (map_value T rs)) in Before.
+  unfold map_value in Before. injection Before as _ _ _ <-.
+  assert (Index : j < List.length seq).
+  { rewrite <- Size. apply (proj1 (nth_error_Some _ _)). rewrite Row. discriminate. }
+  destruct (nth_error seq j) as [[k x0]|] eqn:Here;
+    [|exact (False_rect _ (proj2 (nth_error_Some _ _) Index Here))].
+  assert (LastInteger : has_coefficient j (enc_expression seq y)).
+  { split;[exact Shape|]. change (row_integer j (map_value T_terms (enc_terms seq)) = true).
+    unfold row_integer,map_value. cbn [step_get]. unfold enc_terms. rewrite nth_error_map,Here. reflexivity. }
+  destruct (Keep _ LastInteger) as [_ Typed].
+  change (row_integer j (map_value T_terms terms) = true) in Typed.
+  unfold row_integer,map_value in Typed. cbn [step_get] in Typed. rewrite Row in Typed. exact Typed.
+Qed.
+
+Lemma integer_leaf : forall tail w v result,
+  integer_slot v = true -> path_set tail w v = Some result -> tail = [].
+Proof.
+  intros [|st tail] w v result Int Put;[reflexivity|].
+  destruct v;try discriminate Int;destruct st;discriminate Put.
+Qed.
+
+Lemma pair_field : forall tail w key old after,
+  tail <> [] -> integer_slot key = true -> integer_slot old = true ->
+  path_set tail w (VPair key old) = Some after ->
+  tail = [PField s_first] \/ tail = [PField s_second].
+Proof.
+  intros [|st tail] w key old after Nonempty First Second Put;[contradiction|].
+  destruct (proj1 (NativeKernelPathReplacement.path_write_parts _ _ _ _ _) Put)
+    as (value & updated & Read & Sub & Write).
+  destruct st as [f| | | | | | |];try discriminate Read.
+  cbn [step_get VPair field_get] in Read.
+  destruct (Pos.eqb f s_first) eqn:One.
+  - apply Pos.eqb_eq in One. injection Read as <-.
+    rewrite (integer_leaf _ _ _ _ First Sub),One. now left.
+  - destruct (Pos.eqb f s_second) eqn:Two;[|discriminate].
+    apply Pos.eqb_eq in Two. injection Read as <-.
+    rewrite (integer_leaf _ _ _ _ Second Sub),Two. now right.
+Qed.
+
+Definition indexed_scalar (rs : list (value * value)) e :=
+  exists q w j n item, e = ChangeCell false q w /\
+    nth_error rs j = Some (V_index n,item) /\ integer_slot item = true /\
+    (NativeCxxValue.path q = [PField F_terms;PRow j;PField s_first] \/
+     NativeCxxValue.path q = [PField F_terms;PRow j;PField s_second]).
+
+Lemma indexed_scalar_after : forall i init start es z a s seq y,
+  ready i -> NativeUnrBufferDefinitions.checking i -> owed i -> fit (environment i) ->
+  earlier i init (List.length es) -> receivers_before i init (List.length es) ->
+  direct_end i z a s -> fetch (memory s) (at_cell a) = Some (enc_expression seq y) -> seq <> [] ->
+  unarmed_terms i init start es z a -> indexed_as indexed_scalar i init start es z a.
+Proof.
+  intros * Ready Check Ow Fit Earlier Prior End Read Many.
+  refine (unarmed_index_with indexed_scalar i init start es z a s Ready Ow Fit Earlier Prior End _ _).
+  { intros T Empty.
+    pose proof (NativeCxxLogic.fetch_member _ _ F_terms _ (map_value T_terms (enc_terms seq)) Read eq_refl) as Entries.
+    change (fetch (memory s) (result_terms a) = Some (map_value T_terms (enc_terms seq))) in Entries.
+    rewrite Empty in Entries. destruct seq;[contradiction|discriminate]. }
+  intros prefix r v e x post T rs keys client Cut Begin One Tail On Client Change Keys Edit Row Pair.
+  destruct Change as (hist & d & events & last & old & stamp & current &
+    Was & Seen & _ & _ & Follow & Final & At & Map & Low & Now & _).
+  assert (Props : forall j key item, nth_error rs j = Some (key,item) -> integer_slot item = true).
+  { assert (Length : List.length prefix + List.length (e :: post) <= List.length es).
+    { rewrite Cut,(length_app prefix). lia. }
+    intros j key item Entry.
+    exact (prior_coefficient i init _ Ready Check Ow Earlier (r,v) (e::post) z prefix _ _ _ s a seq y
+      ltac:(econstructor;eassumption) Begin Length Was Seen Low At End Read Many T rs j key item
+      (map_fetch _ _ _ _ _ Map) Entry). }
+  destruct Edit as (phi & G & tau & F & m & q & w & k & N & initial' & final &
+    -> & _ & _ & _ & _ & _ & _ & _ & _ & _ & Root & _ & Back & Effect).
+  destruct Effect as [(Full & _)|(j & suffix & key & val & c & first & lhs & second & rhs & updated &
+    Path & InRange & Index & Store & Update & _ & AtMap)].
+  { destruct Row as (p & val & j & suffix & Eq & _ & Path & _). injection Eq as <- <-.
+    rewrite Full in Path. discriminate. }
+  pose proof (Props _ _ _ Index) as Typed.
+  pose proof (in_map fst _ _ (nth_error_In _ _ Index)) as InKeys.
+  rewrite Keys in InKeys. apply in_map_iff in InKeys as (n & Name & _).
+  change (V_index n = key) in Name. subst key.
+  assert (Last : integer_slot rhs = true).
+  { destruct (continued _ _ _ _ _ _ _ Ready Was Follow) as (More & theta & Moved).
+    rewrite (changed_client_memory _ _ _ _ _ _ _ _ _ _ _ _ On Client Final Now Back) in AtMap.
+    assert (Size : List.length (prefix ++ [ChangeCell false q w]) + List.length post <= List.length es).
+    { rewrite Cut,!length_app. cbn [List.length]. lia. }
+    pose proof (one_more _ _ _ _ _ Begin One) as Trace.
+    exact (prior_coefficient i init _ Ready Check Ow Earlier _ post z _ _ _ _ s a seq y
+      Tail Trace Size Moved Final (Nat.lt_le_trans _ _ _ Low More) Now End Read Many T updated j lhs rhs
+      AtMap (NativeKernelDefine.list_get_set _ _ _ _ _ Update)). }
+  assert (Nonempty : suffix <> []).
+  { intros ->. destruct (Pair q w j eq_refl Path) as (n' & item & Entry & Value & Move).
+    rewrite Index in Entry. injection Entry as _ <-. rewrite Value in Store.
+    change (Some (VPair (V_index n') (moved_from val)) = Some (VObj c [(first,lhs);(second,rhs)])) in Store.
+    injection Store as _ _ <- _ <-. exact (Move (proj2 (moved_integer _ Last))). }
+  exists q,w,j,n,val. split;[reflexivity|]. split;[exact Index|]. split;[exact Typed|].
+  destruct (pair_field _ _ (V_index n) _ _ Nonempty eq_refl Typed Store) as [->| ->];auto.
+Qed.
+
+Definition transferred_by (edit : list (value * value) -> event -> Prop) i init prefix before start es (z : point) depth a l rs
     (after : heap) :=
   let R := fst (fst before) in let U := fst (fst z) in
   let addr := NativeCxxValue.member l F_terms in let slot := next (space R) in
@@ -3308,7 +3681,9 @@ Definition transferred_expression i init prefix before start es (z : point) dept
      (rows tree <> enc_terms rs /\ release_event i init prefix before tree
        (fun pre r v e t => exists E mem p x ds, charged_release i init pre r v e t tree E mem p x ds)) \/
      (depth = 0 /\ changed_difference i init start es z a slot tree /\
-        unarmed_terms i init start es z a /\ indexed_edit i init start es z a)).
+        unarmed_terms i init start es z a /\ indexed_as edit i init start es z a)).
+
+Definition transferred_expression := transferred_by term_pair_edit.
 
 Definition other_release i init prefix before tree rs :=
   release_event i init prefix before tree
@@ -3347,7 +3722,7 @@ Lemma transferred_at_opening : forall i init prefix before start es z depth a l 
   transferred_expression i init prefix before start es z depth a l rs after.
 Proof.
   intros * (_ & Installed & Address & _) Root Path Shape History Missing.
-  unfold transferred_expression. unfold installation in Installed. rewrite Shape in Installed.
+  unfold transferred_expression,transferred_by. unfold installation in Installed. rewrite Shape in Installed.
   assert (Kept : addresses (fst (fst z)) (NativeCxxValue.member l F_terms) =
       addresses after (terms_at depth a)).
   { destruct l as [b g steps]. cbn [root NativeCxxValue.path] in Root,Path. subst b steps. exact Address. }
