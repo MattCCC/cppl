@@ -348,6 +348,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.expression_written
   NativeUnrTableBuilderReturns.put_before_terms
   NativeUnrTableBuilderReturns.table_after_initial_reads
+  NativeUnrTableBuilderReturns.accepted_later
+  NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client
   NativeUnrTableBuilderReturns.active_put
   NativeUnrTableBuilderReturns.loop_on_stack

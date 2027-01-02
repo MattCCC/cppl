@@ -19358,3 +19358,85 @@ Proof.
         exact (conj Cut (conj Beg (conj Post (conj Accepted (conj Free (conj Here (conj Mut Writes))))))).
       * rewrite Cut,length_app in Lt. lia.
 Qed.
+
+Lemma accepted_later : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix y tail, es = prefix ++ tail -> runs y tail z ->
+  NativeUnrCheckInputs.accepted_put i init prefix y ->
+  NativeUnrCheckInputs.accepted_put i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Tail
+    (pre & [r v] & e & rest & rho & owner & out & K & a & field & key & idx & cb &
+     Part & Beg & Run & Call & Kind).
+  exists pre,(r,v),e,(rest ++ tail),rho,owner,out,K,a,field,key,idx,cb.
+  split;[now rewrite Cut,Part,<- app_assoc|]. split;[exact Beg|].
+  split;[exact (routed_join _ _ _ _ _ Run Tail)|]. split;[exact Call|].
+  destruct Kind as [(Eq & b & Move & F & d & term & ty & n & f & L & x & c & Index & Frame & Result)|
+      (Eq & b & Move & M & c & w & sign & u & ds & limits & G & budget & St & vt & path & mid &
+       suffix & site & tau & saved & N & count & answer & At & Valid & Key & Zero & Split & Head &
+       Rest & Receipt & Done & Le & Recorded & Vars & Builder & Built & _ & Terms)].
+  - left. split;[exact Eq|]. exists b. split;[exact Move|]. exists F,d,term,ty,n,f,L,x,c.
+    split;[exact Index|]. split;[exact Frame|].
+    exact (NativeUnrTableFactorSave.cache_result_later i init es z Earlier Prior
+      prefix y tail a pre (r,v) rho owner out F d term ty n f b L 0 [] x c Cut Tail Result).
+  - right. split;[exact Eq|]. exists b. split;[exact Move|]. subst field key.
+    exists M,c,w,sign,u,ds,limits,G,budget,St,vt,path,mid,(suffix ++ tail),site,tau,saved,N,count,answer.
+    do 4 (split;[assumption|]). split;[change ((e::rest) ++ tail = path ++ (suffix ++ tail));now rewrite Split,app_assoc|].
+    split;[exact Head|]. split;[exact (routed_join _ _ _ _ _ Rest Tail)|].
+    do 7 (split;[assumption|]). split;[|exact Terms].
+    assert (Lt : List.length pre < List.length es)
+      by (rewrite Cut,Part,!length_app;cbn [List.length];lia).
+    assert (Old : a < NativeUnrTableRouting.clock (r,v)).
+    { rewrite (NativeUnrTableCacheMiss.active_member_clock _ _ _ Ready Ow Fit Earlier
+        _ _ _ _ _ _ _ _ _ _ Beg Lt Call At).
+      destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+      exact (NativeCxxLogic.fetch_root _ _ _ _ Obj (running_below _ _ _ _ _ _ _ _ At)). }
+    pose proof (NativeUnrTableFactorMiss.variables_after_receipt i init Ready Ow Fit pre r v
+      rho owner out cb K a b idx path mid site _ Beg Old Receipt es z (suffix ++ tail)
+      ltac:(now rewrite Cut,Part,Split,!app_assoc) (routed_join _ _ _ _ _ Rest Tail) Earlier Prior) as History.
+    assert (SameMemory : NativeUnrTableRegionUpdate.response_memory
+      (at_host i tau owner saved (cb answer) K) = N)
+      by (destruct Done as [[_ See] _];inversion See;reflexivity).
+    now rewrite SameMemory in History.
+Qed.
+
+Theorem table_after_insertion :
+  (forall ctx im init, let i := Check ctx im in ready i ->
+   NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
+   forall pi es r b site u tau cmd K own h,
+   let p := at_host i tau own h cmd K in let s := src own h in
+   let d := (tau,Running cmd K s) in let z := (r,(A.Point (b,AtClient site p) p [] u,0)) in
+   let n := List.length es in
+   runs (initial i init) es z -> past_to i init pi d -> B.observes i p d ->
+   earlier i init n -> owned_heap (fst r) ->
+   (forall l, observed_receiver s cmd = Some l -> ~ known_read i init n (fst r) s l) ->
+   requests_rows i init n (fst r) cmd s -> receivers_before i init n ->
+   (match cmd with
+    | Load q _ => ~ NativeUnrBufferCountOrigin.argument_slot i q
+    | Invoke _ _ _ => needs_caller i init es z cmd s
+    | _ => False
+    end) ->
+   ~ row_origin i init n (fst r) cmd s ->
+   ((exists q f, cmd = Load q f /\ NativeUnrCheckInputs.settled_load i init es z /\
+       NativeUnrCheckInputs.charged_copies i init es z /\
+       NativeUnrCheckInputs.read_evidence i init es z q f K s) \/
+     (at_table p = true /\ ~ before_dispatch (initial i init) es /\
+      builder_at_request i init es z own h cmd /\ active_during i init es z s
+        (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
+   client_terminal i init n z p NativeUnrTableFactorSave.after_payment ->
+   returned_put i init es z ->
+   NativeUnrCheckInputs.accepted_put i init es z -> False) ->
+  m7 sorted_table.
+Proof.
+  intro Close. apply table_after_initial_reads.
+  intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing Source Terminal Returned Paid.
+  apply (Close ctx im init Ready Room pi es r b site u tau cmd K own h
+    Run Past View Earlier Owned First Request Prior More Missing Source Terminal Returned).
+  pose proof View as (_ & Ow & Fit & _).
+  destruct Paid as [Accepted|(_ & _ & [(pre & y & post & Cut & _ & Tail & Accepted & _)|
+    (_ & _ & _ & _ & pre & y & post & rho & owner & out & J & id & cb & addr & rest & Cut & _ & Tail & Accepted & _)])].
+  - exact Accepted.
+  - exact (accepted_later _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ Cut Tail Accepted).
+  - exact (accepted_later _ _ _ _ Ready Ow Fit Earlier Prior _ _ _ Cut Tail Accepted).
+Qed.

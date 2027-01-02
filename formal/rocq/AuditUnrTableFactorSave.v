@@ -6,6 +6,7 @@ Print Assumptions NativeUnrTableFactorSave.counted_frame
   NativeUnrTableFactorSave.quiet_until_call
   NativeUnrTableFactorSave.advance_local_response
   NativeUnrTableFactorSave.advance_quiet_response
+  NativeUnrTableFactorSave.cache_result_later
   NativeUnrTableFactorSave.cache_before_client
   NativeUnrTableFactorSave.cache_in_run
   NativeUnrTableFactorSave.current_physical_save

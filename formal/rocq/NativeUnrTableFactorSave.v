@@ -151,6 +151,11 @@ Proof.
   intros * Cache Same s Life Keep Read. exact (Cache s Life Keep (eq_trans Read Same)).
 Qed.
 
+Definition recorded_after i init (pre : list event) (y : NativeUnrTableRouting.point)
+    (claim : list event -> NativeUnrTableRouting.point -> Prop) :=
+  forall es z post, es = pre ++ post -> runs y post z ->
+    earlier i init (List.length es) -> receivers_before i init (List.length es) -> claim es z.
+
 Definition cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c :=
   let env := prepared_env a term ty n f key in let ret := fun u => Leave (prepared_exit n u) in
   let k := save_resume (expression_names env d) ret in let K := expression_stack d F in
@@ -177,11 +182,40 @@ Definition cache_result i init es z a pre entry tau own h F d term ty n f key L 
     values_kept (memory (space (fst (fst y)))) tree rs /\
     map_at T_values rs gen (State (save_heap (S d) tag ys x N) clock) p /\
     runs (initial i init) pre entry /\ stored_terms (fst (fst last)) (S d) ys /\
-    recorded_cache i init es z a N ((pre ++ fs) ++ ticks) /\
+    (recorded_cache i init es z a N ((pre ++ fs) ++ ticks) /\
+     recorded_after i init ((pre ++ fs) ++ ticks) last
+       (fun full dest => recorded_cache i init full dest a N ((pre ++ fs) ++ ticks))) /\
     through_calls i init pre ((pre ++ fs) ++ ticks) (cache_put a) /\
     exists later, through_calls i init pre later (cache_put a) /\
     result_at later i init es z rho own (NativeUnrTableCombination.sum_resumed ret result)
       (Automatic d :: F) (State N clock) (NativeUnrTableCombination.sum_reply result).
+
+Lemma cache_result_later : forall i init es z,
+  earlier i init (List.length es) -> receivers_before i init (List.length es) ->
+  forall prefix y post a pre entry tau own h F d term ty n f key L tag ys x c,
+  es = prefix ++ post -> runs y post z ->
+  cache_result i init prefix y a pre entry tau own h F d term ty n f key L tag ys x c ->
+  cache_result i init es z a pre entry tau own h F d term ty n f key L tag ys x c.
+Proof.
+  intros * Earlier Prior. intros * Cut Tail
+    (slot & generation & t & original & g & w & sign & v & fs & mid & rest & start & site & full &
+     saved & N & clock & answer & rs & tree & gen & rho & ticks & last & tail &
+     Fetched & Addr & Stored & Kept & Map & Parts & Head & Run & Found & Text & Price & Split &
+     Gap & Rest & Last & At & Position & Update & Table & Values & Map1 & Beg & Terms &
+     [_ Remember] & Skip & later & Write & last0 & suffix & ret & live & Eq & Start & Path & Seen & Back).
+  exists slot,generation,t,original,g,w,sign,v,fs,mid,(rest ++ post),start,site,full,
+    saved,N,clock,answer,rs,tree,gen,rho,ticks,last,(tail ++ post).
+  do 5 (split;[assumption|]). split;[now rewrite Cut,Parts,app_assoc|].
+  split;[exact Head|]. split;[exact (routed_join _ _ _ _ _ Run Tail)|].
+  do 3 (split;[assumption|]). split;[now rewrite Split,app_assoc|].
+  split;[exact Gap|]. split;[exact (routed_join _ _ _ _ _ Rest Tail)|].
+  do 9 (split;[assumption|]). split.
+  { split;[|exact Remember]. exact (Remember es z (tail ++ post)
+      ltac:(now rewrite Cut,Parts,Split,!app_assoc) (routed_join _ _ _ _ _ Rest Tail) Earlier Prior). }
+  split;[exact Skip|]. exists later. split;[exact Write|]. exists last0,(suffix ++ post),ret,live.
+  split;[now rewrite Cut,Eq,app_assoc|].
+  exact (conj Start (conj (routed_join _ _ _ _ _ Path Tail) (conj Seen Back))).
+Qed.
 
 From CppL Require NativeCxxOrderBridge NativeUnrTablePathSingleton.
 
@@ -357,7 +391,15 @@ Proof.
     apply repeat_spec in InJ. subst j. exact I. }
   set (result := saved_return ys x (Normal answer)).
   split.
-  { refine (cache_through_terms i init es z a N (pre ++ fs) _
+  { assert (Later : recorded_after i init ((pre ++ fs) ++ ticks) last
+          (fun full dest => recorded_cache i init full dest a N ((pre ++ fs) ++ ticks))).
+    2: { split;[exact (Later es z rest1 Whole Rest Earlier Prior)|exact Later]. }
+    intros full0 target suffix All More PastRows Prev.
+    assert (ToEnd : runs y (ticks ++ suffix) target) by exact (routed_join _ _ _ _ _ Go More).
+    assert (Parts0 : full0 = (pre ++ fs) ++ (ticks ++ suffix)) by now rewrite All,app_assoc.
+    assert (Short : List.length pre < List.length full0).
+    { rewrite Parts0,!length_app. destruct fs;[inversion Text|cbn [List.length];lia]. }
+    refine (cache_through_terms i init full0 target a N (pre ++ fs) _
       _ (reads_terms_only _ _ _ _ (through_client _ _ _ y _ ticks _ _ Before
          ltac:(rewrite Back;eexists;reflexivity) Ticks))).
     intros state0 Life Keep Read.
@@ -365,14 +407,13 @@ Proof.
     { rewrite (active_member_clock _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ Beg Lt Call At).
       destruct (NativeKernelLinearMembers.builder_cell _ _ _ _ _ _ _ Builder) as (cell & Get).
       exact (running_below _ _ _ _ _ _ _ _ At _ _ Get). }
-    right. eexists pre,state,pt,tau,own,h,K,key,(S d),k,_,fs,_,_,(pre ++ fs),y,post,z.
-    split;[exact Lt|]. split;[exact Beg|]. split;[exact Call|]. split;[exact Located1|]. split;[exact Text|].
-    split;[rewrite Cut,Parts,!length_app;lia|]. split;[exact Before|]. split;[exact Save|].
-    split;[exact Tail|]. split;[reflexivity|]. split.
+    right. eexists pre,state,pt,tau,own,h,K,key,(S d),k,_,fs,_,_,(pre ++ fs),y,(ticks ++ suffix),target.
+    split;[exact Short|]. split;[exact Beg|]. split;[exact Call|]. split;[exact Located1|]. split;[exact Text|].
+    split;[rewrite Parts0,!length_app;lia|]. split;[exact Before|]. split;[exact Save|].
+    split;[exact ToEnd|]. split;[reflexivity|]. split.
     - right. intros slot0 Slot0.
-      refine (field_passes _ _ _ _ _ _ Ready Ow Fit Earlier Prior Life F_values_ (pre ++ fs) y post _
-        ltac:(discriminate) _ Before Tail _ _ Keep slot0 _).
-      + now rewrite Cut,Parts,app_assoc.
+      refine (field_passes _ _ _ _ _ _ Ready Ow Fit PastRows Prev Life F_values_ (pre ++ fs) y (ticks ++ suffix) _
+        ltac:(discriminate) Parts0 Before ToEnd _ _ Keep slot0 _).
       + rewrite Back. eexists. reflexivity.
       + exact (Nat.lt_le_trans _ _ _ Low (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier
           _ _ _ Head _ Beg ltac:(rewrite Cut,Parts,!length_app;lia))).
@@ -589,7 +630,7 @@ Proof.
     (slot & generation & t & original & g & w & s & v & fs & y & tail & start & site & full &
      saved & N & clock & value & rs & tree & gen & rho & ticks & last & rest &
      Fetched & _ & _ & Original & Map & Cut & Head & _ & _ & _ & _ & Split & Gap & Rest & Last & At & Position &
-     Update & _ & _ & _ & Beg & Stored & Recorded & Skip & origin & Write & Past).
+     Update & _ & _ & _ & Beg & Stored & [Recorded _] & Skip & origin & Write & Past).
   assert (Kept : exists U, N = (d,V)::U /\ NativeKernelLinearMembers.moved a M U).
   { assert (Cases : N = (d,V)::M \/ NativeKernelLinearMembers.moved a ((d,V)::M) N).
     { destruct Update as (j & [|] & _ & Change).

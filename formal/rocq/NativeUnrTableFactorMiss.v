@@ -628,7 +628,39 @@ Definition member_receipt x first path last out final :=
     path = fs ++ List.repeat Tick ticks /\ runs x fs mid /\ runs mid (List.repeat Tick ticks) last /\
     body (AtSite site first) fs (AtClient out back) /\
     snd mid = (A.outside false out back,num) /\ fst (fst mid) = save (fst (fst x)) out /\
-    walk NativeUnrBufferEndpoint.point event non_table_step back (List.repeat Tick ticks) final /\ snd last = (A.outside false out final,0).
+    walk NativeUnrBufferEndpoint.point event non_table_step back (List.repeat Tick ticks) final /\ snd last = (A.outside false out final,0) /\
+    NativeUnrTableRegionUpdate.response_memory back = NativeUnrTableRegionUpdate.response_memory final.
+
+Lemma variables_after_receipt : forall i init, ready i -> owed i -> fit (environment i) ->
+  forall pre u v sigma own h k K a addr idx path last out final,
+  let cmd := Invoke 137 [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] k in
+  let first := at_host i sigma own h cmd K in
+  runs (initial i init) pre (u,v) -> a < NativeUnrTableRouting.clock (u,v) ->
+  member_receipt (u,v) first path last out final ->
+  recorded_after i init (pre ++ path) last
+    (fun full z => variables_recorded i init full z a
+       (NativeUnrTableRegionUpdate.response_memory final) (pre ++ path)).
+Proof.
+  intros * Ready Ow Fit. intros * Run Old
+    (site & fs & x & back & num & ticks & Call & Found & -> & Head & Go & ActualAt & Back &
+     Saved & Ticks & Last & Same).
+  intros full z suffix Total Rest Earlier Prior rs Get state Life Keep field Here.
+  set (events := List.repeat Tick ticks) in *.
+  pose proof (routed_join _ _ _ _ _ Run Head) as Before.
+  assert (Lt : List.length pre < List.length full).
+  { rewrite Total,!length_app. destruct fs;[inversion ActualAt|cbn [List.length];lia]. }
+  assert (Recorded : recorded_field i init full z a F_variables_ T_variables rs (pre ++ fs)).
+  { refine (field_recorded i init full z Ready Ow Fit Earlier Prior pre u v sigma own h K 137
+      [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] k
+      site fs _ _ x (events ++ suffix) a F_variables_ T_variables rs ltac:(discriminate) Old Lt
+      ltac:(now rewrite Total,!app_assoc) Run Call eq_refl Found ActualAt Head Saved
+      (routed_join _ _ _ _ _ Go Rest) ltac:(rewrite Back;eexists;reflexivity) _).
+    rewrite Same. exact Get. }
+  refine (Recorded state Life (field_since_join _ _ _ _ _ _ _ _ Keep) Here).
+  rewrite app_assoc,(length_app (pre ++ fs) events).
+  refine (client_selected _ _ _ _ _ _ _ _ _ Before ltac:(rewrite Back;eexists;reflexivity) Ticks _).
+  intros pref y who held mem J id args cb Start0 Short0 Lower0. lia.
+Qed.
 
 Lemma indexed_write_during : forall (eligible : NativeUnrBufferEndpoint.point -> Prop) i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
@@ -732,11 +764,15 @@ Proof.
   assert (EqualStore : fst (fst last0) = fst (fst x)).
   { apply Kept. apply Forall_forall. intros x0 Member.
     apply repeat_spec in Member. subst x0. exact I. }
-  eexists vt,(fs ++ ticks),last0,rest,_,tau,(NativeUnrTableCallbacks.at_clock saved f),N,f,r.
-  split.
+  let out := lazymatch type of LastAt with snd _ = (A.outside false ?o _,_) => o end in
+  assert (Receipt : member_receipt (u,v) first (fs ++ ticks) last0 out
+    (response_point (actual i) tau own (NativeUnrTableCallbacks.at_clock saved f) (fun _ => after) K r 0)).
   { eexists _,fs,x,_,num,(f - next (client final)).
     refine (conj Call (conj Found (conj eq_refl (conj Head (conj Go _))))).
-    exact (conj ActualAt (conj Back (conj Saved (conj Ticks LastAt)))). }
+    refine (conj ActualAt (conj Back (conj Saved (conj Ticks (conj LastAt _))))).
+    destruct r;reflexivity. }
+  eexists vt,(fs ++ ticks),last0,rest,_,tau,(NativeUnrTableCallbacks.at_clock saved f),N,f,r.
+  split;[exact Receipt|].
   split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Head Go)|].
   split;[exact Rest|]. split;[exact LastAt|]. split;[now rewrite EqualStore|].
   split;[exact Last|]. split;[exact Le|]. split;[exact Vars|].
@@ -765,19 +801,14 @@ Proof.
       specialize (No pre (u,v) sigma own h K 137%positive
         [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after)
         Run Larger Old Call _ eq_refl). discriminate.
-    - split;[exact Pass|]. intros full Total Eq rs Get. subst n.
-      intros state Life Keep field Here.
-      assert (Recorded : recorded_field i init full z a F_variables_ T_variables rs (pre ++ fs)).
-      { refine (field_recorded i init full z Ready Ow Fit Earlier Prior pre u v sigma own h K 137
-          [RLoc (vars a);RMove (at_cell addr);RLoc (at_cell idx)] (fun _ => after)
-          site fs _ _ x post a F_variables_ T_variables rs ltac:(discriminate) Old Lt
-          ltac:(now rewrite Total,Cut,app_assoc) Run Call eq_refl Found ActualAt Head Saved Tail
-          ltac:(rewrite Back;eexists;reflexivity) _).
-        rewrite (NativeUnrTableCacheRegions.response_seen _ _ _ _ _ _ _ _ _ _ Last). exact Get. }
-      refine (Recorded state Life (field_since_join _ _ _ _ _ _ _ _ Keep) Here).
-      rewrite app_assoc,(length_app (pre ++ fs) ticks).
-      refine (client_selected _ _ _ _ _ _ _ _ _ Before ltac:(rewrite Back;eexists;reflexivity) Ticks _).
-      intros pref y who held mem J id args k Start0 Short0 Lower0. lia. }
+    - split;[exact Pass|]. intros full0 Total Eq. subst n.
+      pose proof (variables_after_receipt i init Ready Ow Fit pre u v sigma own h (fun _ => after) K a addr idx
+        _ _ _ _ Run Old Receipt full0 z rest ltac:(now rewrite Total,Cut,Parts,!app_assoc)
+        Rest Earlier Prior) as Current.
+      assert (SameMemory : NativeUnrTableRegionUpdate.response_memory
+        (response_point (actual i) tau own (NativeUnrTableCallbacks.at_clock saved f) (fun _ => after) K r 0) = N)
+        by (destruct r;destruct Last as [[_ See] _];inversion See;reflexivity).
+      now rewrite SameMemory in Current. }
   destruct r as [v'|err].
   - split.
     + intro Empty. specialize (Nonempty v' eq_refl).
