@@ -2824,7 +2824,8 @@ Definition opened_read i init es z q (f : value -> command) K s :=
           ds = copy_needs (enc_expression rs x) ->
           depth = 0 /\
           NativeUnrCheckSlots.changed_difference i init start es z (root q) (next (space (fst r))) tree /\
-          NativeUnrCheckSlots.unarmed_terms i init start es z (root q).
+          NativeUnrCheckSlots.unarmed_terms i init start es z (root q) /\
+          NativeUnrCheckSlots.indexed_edit i init start es z (root q).
 
 Lemma read_history : forall ctx im init pi es R b site policy tau q f K own h,
   let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
