@@ -310,6 +310,8 @@ Lemma local_apart : forall i v, NativeUnrDefinitionLoads.local_value i v -> apar
 Proof.
   intros * Local u Node. specialize (Local u Node).
   destruct u;try reflexivity.
+  cbn [NativeUnrDefinitionLoads.local_node] in Local. unfold NativeUnrDefinitionLoads.object_fields in Local.
+  apply andb_prop in Local as [Local _].
   change ((negb (Pos.eqb c C_Expression || Pos.eqb c C_Builder) || false) = true) in Local.
   change (negb (Pos.eqb c C_Expression) = true).
   destruct (Pos.eqb _ C_Expression);[discriminate|reflexivity].
@@ -3593,15 +3595,44 @@ Proof.
     (conj Path (conj Shape Transfer)))))))))).
 Qed.
 
+Definition selected_lifetime i init es z q h l rows :=
+  h <> 0 \/ rows = ([] : list (value * value)) \/
+  ~ Forall (fun st => st=PSome) (NativeCxxValue.path l) \/
+  exists start node a, accepted_on i init es z start node a /\
+    a < root q /\ Route.clock node <= root q /\ opens_after i init es start node (root q).
+
+Lemma selected_after_insertion : forall i init es z q s h body l T rows ty x,
+  charged_operand i init es z q s ->
+  lookup (root q) (memory s) = Some (Cell h body) ->
+  path_get (NativeCxxValue.path l) body =
+    Some (NativeUnrCheckSlots.loaded_expression F_terms T rows F_constant ty x) ->
+  selected_lifetime i init es z q h l rows.
+Proof.
+  intros * (a & d & pre & _ & _ & _ & _ & _ & gap & node & Low & _ & _ & _ & _ & _ & _ & Receipt & Count)
+    Here Get.
+  destruct h;[right|left;discriminate].
+  destruct rows as [|r rows];[now left|right].
+  destruct (Forall_dec (fun st => st=PSome) (fun st => ltac:(destruct st;first [left;reflexivity|right;discriminate]))
+      (NativeCxxValue.path l)) as [Auto|Bad];[right|now left].
+  set (depth := List.length (NativeCxxValue.path l)).
+  assert (Path : NativeCxxValue.path l = List.repeat PSome depth).
+  { unfold depth. clear Get. induction Auto as [|st tail -> Rest IH];[reflexivity|]. cbn. now f_equal. }
+  assert (Width : NativeUnrCheckSlots.terms_width depth T (List.length (r::rows)) body).
+  { exists (r::rows),[(F_constant,VInt ty x)]. split;[now rewrite <- Path|reflexivity]. }
+  destruct (Count _ _ _ _ Here Width ltac:(cbn;lia)) as (Later & After & Open).
+  eexists _,node,a. split;[exact Receipt|]. split;[lia|now split].
+Qed.
+
 Definition charge_case i init es z q (f : value -> command) s :=
-  exists raw l x ds k h body d first T rows last ty,
-    let payload := NativeUnrCheckSlots.loaded_expression first T rows last ty x in
+  exists raw l x ds k h body d T rows ty,
+    let payload := NativeUnrCheckSlots.loaded_expression F_terms T rows F_constant ty x in
     fetch (memory s) q = Some raw /\ expression_load q raw = Some (l,x) /\ f raw = Acquire ds k /\
     lookup (root q) (memory s) = Some (Cell h body) /\
     path_get (NativeCxxValue.path q) body = Some raw /\
     root l = root q /\
     NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
     path_get (NativeCxxValue.path l) body = Some payload /\
+    selected_lifetime i init es z q h l rows /\
     ((fetch (memory s) l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0) \/
      (fetch (memory s) l = Some payload /\
        (NativeKernelExpressionRead.read_expression payload = None \/
@@ -3614,16 +3645,25 @@ Definition charge_case i init es z q (f : value -> command) s :=
             (h <> 0 \/ ~ Forall (fun st => st=PSome) (NativeCxxValue.path q) \/
                automatic_charge i init es z q l rs)))))).
 
-Lemma receipt_charge : forall i init es z q f K s,
+Lemma receipt_charge : forall i init es z q f K s pi choices,
+  NativeUnrBufferDefinitions.checking i -> owed i -> reached i init pi (choices,Running (Load q f) K s) ->
   opened_read i init es z q f K s -> charged_operand i init es z q s ->
   terminal_read i init es z q f K s -> charge_case i init es z q f s.
 Proof.
-  intros * Open Paid (R & site & tau & own & mem & raw & l & x & ds & k & final & a & _ & -> &
+  intros * Checking Owed Past Open Paid (R & site & tau & own & mem & raw & l & x & ds & k & final & a & _ & -> &
     _ & _ & Read & Hit & Ask & _ & _ & _ & _ & _ & _ & Missing).
   destruct (NativeUnrCheckSlots.selected_fields _ _ _ _ _ Read Hit)
     as (h & body & d & first & T & rows & last & ty & Here & At & Root & Path & Get & Selected & Decoded).
-  exists raw,l,x,ds,k,h,body,d,first,T,rows,last,ty.
+  pose proof Get as Projected. rewrite Path,NativeCxxLogic.path_get_app,At in Projected.
+  pose proof (proj2 (NativeUnrCheckLoads.loaded_value _ _ _ _ _ _ _ _ Checking Owed Past) raw Read) as Value.
+  pose proof (@NativeUnrDefinitionLoads.local_get NativeUnrDefinitionLoads.AllValues
+    _ _ _ _ Projected Value) as Object.
+  pose proof (@NativeUnrDefinitionLoads.node NativeUnrDefinitionLoads.AllValues _ _ Object) as Names.
+  change ((Pos.eqb first F_terms && Pos.eqb last F_constant)%bool = true) in Names.
+  apply andb_prop in Names as [First Last]. apply Pos.eqb_eq in First,Last. subst first last.
+  exists raw,l,x,ds,k,h,body,d,T,rows,ty.
   refine (conj Read (conj Hit (conj Ask (conj Here (conj At (conj Root (conj Path (conj Get _)))))))).
+  split;[exact (selected_after_insertion _ _ _ _ _ _ _ _ _ _ _ _ _ Paid Here Get)|].
   destruct Selected as [Have|Stale];[right;split;[exact Have|]|now left].
   destruct Decoded as [Bad|[rs Eq]];[now left|right].
   destruct rs as [|r rs];[now left|right]. exists (r::rs). split;[exact Eq|]. split;[discriminate|].
@@ -3677,5 +3717,5 @@ Proof.
   split;[exact (settled_operand i init es z p Ready Ow Fit Earlier Prior Terminal eq_refl Paid)|].
   pose proof (operand_width i init es R b site policy tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal
     (proj1 Open)) as Width.
-  exact (conj Width (receipt_charge _ _ _ _ _ _ _ _ Open Width Charge)).
+  exact (conj Width (receipt_charge i init es z q f K s pi tau I Ow Past Open Width Charge)).
 Qed.

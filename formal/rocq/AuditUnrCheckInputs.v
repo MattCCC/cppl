@@ -3,6 +3,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.coefficient_member
   NativeUnrCheckLoads.coefficient_entry
   NativeUnrCheckLoads.coefficient_course
+  NativeUnrCheckLoads.loaded_value
   NativeUnrCheckLoads.loaded_place_visible
   NativeUnrCheckLoads.route_course
   NativeUnrCheckLoads.coefficient_prefix
@@ -383,5 +384,6 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.registered_first
   NativeUnrCheckInputs.operand_width
   NativeUnrCheckInputs.automatic_after_receipt
+  NativeUnrCheckInputs.selected_after_insertion
   NativeUnrCheckInputs.receipt_charge
   NativeUnrCheckInputs.settled_reads.

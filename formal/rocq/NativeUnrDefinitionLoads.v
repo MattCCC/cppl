@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxInteger NativeC
   NativeCxxSyntax NativeCxxInduction NativeCxxTyping NativeCxxParser NativeCxxSemantics NativeCxxOrder
   NativeUnrTarget NativeUnrMachine NativeUnrHost NativeUnrPlatforms NativeUnrEveryPlatform NativeUnrScope
   NativeUnrBufferJoin NativeUnrBufferDefinitions NativeUnrBufferUnwind NativeUnrBufferVisible.
-From CppL Require NativeKernelInterface NativeKernelLinearSystemMain NativeKernelLinearValues.
+From CppL Require NativeKernelSlotReplacement NativeKernelInterface NativeKernelLinearSystemMain NativeKernelLinearValues.
 From CppL Require NativeUnrBufferTags NativeUnrBufferEvidence NativeKernelTokens NativeUnrBufferLinks.
 From CppL Require Import NativeTypeAdmission NativeKernelObjects NativeKernelOpenObjects
   NativeKernelReachedTokens NativeKernelArgumentOwners NativeObligations.
@@ -53,9 +53,28 @@ Fixpoint admissible (t : rty) : bool :=
  | RVariant ts => forallb admissible ts
  | _ => true end.
 
+Definition object_fields c names :=
+  admissible (RClass c) &&
+  if Pos.eqb c C_Expression then
+    match names with
+    | [a;b] => Pos.eqb a F_terms && Pos.eqb b F_constant
+    | _ => false end
+  else true.
+
+Definition declared_fields (fs : list (sym * rty * option value)) :=
+  map (fun f => fst (fst f)) fs.
+
+Lemma layout_names : forall c fs, admissible (RClass c) = true ->
+  kernel_layout c = Some fs -> object_fields c (declared_fields fs) = true.
+Proof.
+  intros * Allowed Layout. unfold object_fields. rewrite Allowed.
+  destruct (Pos.eqb c C_Expression) eqn:Eq;[|reflexivity].
+  apply Pos.eqb_eq in Eq. subst c. vm_compute in Layout. injection Layout as <-. reflexivity.
+Qed.
+
 Definition local_node i v :=
   match v with
-  | VObj c _ => admissible (RClass c) = true
+  | VObj c fs => object_fields c (map fst fs) = true
   | VVec t _ | VOpt t _ => admissible t = true
   | VExp t e _ _ | VMap _ t e _ => admissible t = true /\ admissible e = true
   | _ => points i v
@@ -73,9 +92,10 @@ Proof.
   intros * Put Ok.
   destruct st; destruct v; cbn [step_set] in Put; try discriminate;
     repeat match type of Put with
-    | context [option_map _ ?r] => destruct r; cbn [option_map] in Put
+    | context [option_map _ ?r] => destruct r eqn:?; cbn [option_map] in Put
     | context [match ?r with _ => _ end] => destruct r end;
-    try discriminate; injection Put as <-; exact Ok.
+    try discriminate; injection Put as <-; try exact Ok.
+  cbn [local_node]. erewrite NativeKernelSlotReplacement.field_names_preserved;[exact Ok|eassumption].
 Qed.
 
 Lemma local_get : forall i q v u,
@@ -652,7 +672,7 @@ Qed.
    checks declared fields and their actual captured initializers. *)
 Definition inert_node v :=
   match v with
-  | VObj c _ => admissible (RClass c)
+  | VObj c fs => object_fields c (map fst fs)
   | VOpt t _ | VVec t _ => admissible t
   | VExp t e _ _ | VMap _ t e _ => admissible t && admissible e
   | VPtr (Some _) | VSpan _ _ _ | VRef _ | VIter _ _ => false
@@ -698,6 +718,17 @@ Definition built_fields (build : rty -> option value) :=
         | _,_ => None
         end
     end.
+Lemma built_names : forall build fs vs, built_fields build fs = Some vs ->
+  map fst vs = declared_fields fs.
+Proof.
+  intros build fs. induction fs as [|[[f t] d] fs IH]; intros vs Done;
+    cbn [built_fields] in Done; [injection Done as <-;reflexivity|].
+  destruct (match d with Some v => Some v | None => build t end); [|discriminate].
+  fold (built_fields build) in Done.
+  destruct (built_fields _ _) as [xs|] eqn:More;[|discriminate]. injection Done as <-.
+  cbn [map]. now rewrite (IH _ eq_refl).
+Qed.
+
 Lemma fields_built : forall build,
   (forall t v, admissible t = true -> build t = Some v -> local_value i v) ->
   forall fs vs, Forall field_safe fs -> built_fields build fs = Some vs ->
@@ -732,7 +763,8 @@ Proof.
   - destruct (kernel_layout c) as [fs|] eqn:Layout; [|discriminate].
     change (option_map (VObj c) (built_fields (blank kernel_layout fuel) fs) = Some v) in Done.
     destruct (built_fields _ _) as [xs|] eqn:Build; [|discriminate]. injection Done as <-.
-    apply O.every_obj; [exact Ty|exact (fields_built _ IH _ _ (layout_safe _ _ Ty Layout) Build)].
+    apply O.every_obj; [|exact (fields_built _ IH _ _ (layout_safe _ _ Ty Layout) Build)].
+    cbn [local_node]. rewrite (built_names _ _ _ Build). exact (layout_names _ _ Ty Layout).
   - destruct Ty as [A B]. destruct (blank _ _ a) as [x|] eqn:X; [|discriminate].
     destruct (blank _ _ b) as [y|] eqn:Y; [|discriminate]. injection Done as <-.
     exact (local_pair_value _ _ (IH _ _ A X) (IH _ _ B Y)).
@@ -752,7 +784,8 @@ Proof.
   - destruct (kernel_layout c) as [fs|] eqn:Layout; [|discriminate].
     change (option_map (VObj c) (built_fields (fresh kernel_layout fuel) fs) = Some v) in Done.
     destruct (built_fields _ _) as [xs|] eqn:Build; [|discriminate]. injection Done as <-.
-    apply O.every_obj; [exact Ty|exact (fields_built _ IH _ _ (layout_safe _ _ Ty Layout) Build)].
+    apply O.every_obj; [|exact (fields_built _ IH _ _ (layout_safe _ _ Ty Layout) Build)].
+    cbn [local_node]. rewrite (built_names _ _ _ Build). exact (layout_names _ _ Ty Layout).
 Qed.
 End Construction.
 
@@ -800,7 +833,19 @@ Proof.
   { intros us r All Out. destruct (kernel_layout c) as [fs|] eqn:Layout; [|discriminate].
     pose proof (layout_safe i c fs C Layout) as Fields.
     match type of Out with option_map _ ?xs = _ => destruct xs as [ys|] eqn:Values; [|discriminate] end.
-    injection Out as <-. apply O.every_obj; [exact C|]. clear Layout Done V. revert us ys All Values.
+    injection Out as <-. apply O.every_obj.
+    { cbn [local_node]. enough (Names : map fst ys = declared_fields fs) by
+        (rewrite Names;exact (layout_names c fs C Layout)).
+      clear Layout Done V Fields All. revert us ys Values.
+      induction fs as [|[[f t] d] fs IH]; intros [|x xs] ys Values;
+        cbv beta iota zeta in Values; try discriminate; [injection Values as <-;reflexivity| |].
+      - destruct (match d with Some y => Some y | None => blank kernel_layout 8 t end);[|discriminate].
+        match type of Values with match ?r with _ => _ end = _ => destruct r as [l|] eqn:More;[|discriminate] end.
+        injection Values as <-. cbn [map declared_fields]. f_equal. exact (IH [] _ More).
+      - destruct (coerce _ _ _ _);[|discriminate].
+        match type of Values with match ?r with _ => _ end = _ => destruct r as [l|] eqn:More;[|discriminate] end.
+        injection Values as <-. cbn [map declared_fields]. f_equal. exact (IH xs _ More). }
+    clear Layout Done V. revert us ys All Values.
     induction fs as [|[[f t] d] fs IH]; intros [|x xs] ys All Values;
       cbv beta iota zeta in Values; try discriminate; [injection Values as <-; constructor| |];
       apply Forall_cons_iff in Fields as [[T D] Rest].
@@ -873,6 +918,7 @@ Proof.
   all: eapply conversion; [|exact W|exact Out].
   all: try exact Ty.
   all: try solve [apply andb_true_iff; exact Ty].
+  all: cbn [local_node] in Ty;unfold object_fields in Ty;apply andb_prop in Ty as [Ty _].
   all: destruct (Pos.eqb _ _); [reflexivity|exact Ty].
 Qed.
 End Conversions.
@@ -931,7 +977,8 @@ Lemma moved : forall v, val v -> val (moved_from v).
 Proof.
   fix rec 1. intros [| | |c fs| |t [x|]| | | | | | | | | | | | | | |] H;
     pose proof (node _ _ H) as Root; cbn [moved_from option_map is_scalar]; try exact H; try scalar.
-  1: { destruct (Pos.eqb c s_pair); [|scalar]. apply O.every_obj; [exact Root|].
+  1: { destruct (Pos.eqb c s_pair) eqn:Pair; [|scalar]. apply Pos.eqb_eq in Pair. subst c.
+    apply O.every_obj; [reflexivity|].
     assert (All : Forall (fun f => val (snd f)) fs).
     { apply Forall_forall. intros f InF y Here. apply H. right. apply in_flat_map. now exists f. }
     clear H Root. induction fs as [|[f x] fs IH]; [constructor|].
@@ -1261,7 +1308,7 @@ Lemma comparison_class : forall c j, for_class c functors_of = Some j ->
 Proof.
   intros * Find. apply O.every_leaf; [reflexivity|].
   apply (NativeKernelTokens.table_lookup_in _ _ functors_of) in Find.
-  assert (Test : forallb (fun kv => admissible (RClass (fst kv))) functors_of = true)
+  assert (Test : forallb (fun kv => object_fields (fst kv) []) functors_of = true)
     by (vm_compute; reflexivity).
   exact (proj1 (forallb_forall _ _) Test _ Find).
 Qed.
@@ -1862,8 +1909,13 @@ with condition_ok sc c {struct c} : bool :=
 
 Definition init_ok sc field :=
   typed sc (fld_type field) && initializer sc (fld_init field).
+Definition constructor_values fs :=
+  map (fun x =>
+    (match intern kernel_names (fld_name x) with Some y => y | None => 1%positive end, VMoved)) fs.
 Definition class_ok sc cls :=
-  match intern kernel_names cls with Some c => admissible (RClass c) | _ => true end &&
+  match intern kernel_names cls with
+  | Some c => object_fields c (map fst (constructor_values (fields_of_class kernel_names cls)))
+  | _ => true end &&
   forallb (init_ok sc) (fields_of_class kernel_names cls).
 Definition function_ok_in f :=
   let sc := scope_of f in
@@ -2001,7 +2053,8 @@ Proof.
   - apply IH; [exact Env|exact Rest|]. intros us Tys. apply F. constructor; [exact (Env _ _ At)|exact Tys].
   - eapply composed; [apply peeked; exact (Env _ _ At)|]. intros v V.
     apply IH; [exact Env|exact Rest|]. intros us Tys. apply F. constructor; [|exact Tys].
-    destruct v; first [exact I|exact (node _ _ V)].
+    pose proof (node _ _ V) as Named. destruct v;try exact I;try exact Named.
+    cbn [local_node] in Named. unfold object_fields in Named. now apply andb_prop in Named as [Named _].
 Qed.
 Lemma present : forall A (P : A -> Prop) t r f,
   admissible t = true -> rv_ok r -> (forall p, loc p -> use P (f p)) ->
@@ -3091,16 +3144,15 @@ Qed.
 Lemma constructor_body : forall sc params0 pairs fs s args,
   allowed_params sc params0 = true -> forallb (fun q => initializer sc (snd q)) pairs = true ->
   forallb (init_ok sc) fs = true -> statement sc s = true -> Forall rv_ok args ->
-  forall c, admissible (RClass c) = true ->
-  use rv_ok (L.with_cell (VObj c (map (fun x =>
-    (match intern kernel_names (fld_name x) with Some y => y | None => 1%positive end, VMoved)) fs))
+  forall c, object_fields c (map fst (constructor_values fs)) = true ->
+  use rv_ok (L.with_cell (VObj c (constructor_values fs))
       (fun p => T.bind_params kernel_names kernel_layout marks sc params0 args [("this"%string, LRef RAny p)]
         (fun env => L.sequel (T.init_members kernel_names kernel_global kernel_layout kernel_tables marks sc env p pairs fs)
           (fun _ => L.sequel (run sc (ByValue RUnit) s env)
             (fun _ => L.sequel (L.peek p) (fun v => L.done (RVal v))))))).
 Proof.
   intros * Ps Inits All Code Inputs c Ty. apply cell.
-  - apply O.every_obj; [exact Ty|]. apply Forall_forall. intros x InX.
+  - apply O.every_obj; [exact Ty|]. unfold constructor_values. apply Forall_forall. intros x InX.
     apply in_map_iff in InX as [y [<- _]]. cbn [snd]. apply O.every_leaf; [reflexivity|exact I].
   - intros p Vis. apply params; [apply joined; [exact Vis|apply vacant]|exact Ps|exact Inputs|].
     intros env E. eapply composed; [apply constructor_initialization; assumption|]. intros _ _.
@@ -3361,7 +3413,7 @@ Proof.
     destruct fs as [|[f w] fs]; try discriminate. destruct w; try discriminate.
     destruct fs; [|discriminate].
     destruct (Pos.eqb c C_Expression) eqn:Eq; [|discriminate].
-    apply Pos.eqb_eq in Eq. subst c. specialize (Shape _ (O.nodes_self _)). discriminate.
+    apply Pos.eqb_eq in Eq. subst c. specialize (Shape _ (O.nodes_self _)). apply andb_prop in Shape as [Bad _]. discriminate.
   - destruct o; [|discriminate].
     eapply descend; [|exact Read]. eapply (local_get _ [PSome]); [|exact Shape]. reflexivity.
   - destruct good; [|discriminate].

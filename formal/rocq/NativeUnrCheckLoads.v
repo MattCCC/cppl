@@ -64,9 +64,10 @@ Proof.
 Qed.
 End Marked.
 
-Theorem loaded_place_visible : forall i init pi tau q f K s,
+Lemma loaded_value : forall i init pi tau q f K s,
   NativeUnrBufferDefinitions.checking i -> owed i -> past i init pi (tau,Running (Load q f) K s) ->
-  NativeUnrBufferVisible.visible i q.
+  NativeUnrBufferVisible.visible i q /\
+  forall raw, fetch (memory s) q = Some raw -> @D.local_value D.AllValues i raw.
 Proof.
   intros * Check Ow Past.
   destruct (@D.check_inputs D.AllValues i Check Ow) as [Bound Inputs].
@@ -75,8 +76,15 @@ Proof.
   { left. intros _ _ _. destruct i;try contradiction;reflexivity. }
   pose proof (@D.launch_with D.AllValues true false false false i closure0 Bound Inputs Allowed) as Entry.
   destruct (NativeUnrTablePickedHost.prior_course _ _ _ _ Past) as [events Path].
-  exact (proj1 (proj1 (@coefficient_course D.AllValues i _ _ _ _ Path Entry))).
+  destruct (@coefficient_course D.AllValues i _ _ _ _ Path Entry) as [[Seen _] [_ [Heap _]]].
+  split;[exact Seen|]. intros raw Read.
+  exact (@D.get_local D.AllValues _ _ _ _ Heap Seen Read).
 Qed.
+
+Theorem loaded_place_visible : forall i init pi tau q f K s,
+  NativeUnrBufferDefinitions.checking i -> owed i -> past i init pi (tau,Running (Load q f) K s) ->
+  NativeUnrBufferVisible.visible i q.
+Proof. intros * C O P. exact (proj1 (loaded_value _ _ _ _ _ _ _ _ C O P)). Qed.
 
 (* Join the policies actually selected by each physical step on the
    counts it consumed. Earlier requests already have a dispatch proof. *)

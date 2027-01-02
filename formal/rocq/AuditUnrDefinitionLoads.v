@@ -1,5 +1,6 @@
 From CppL Require NativeUnrDefinitionLoads.
-Print Assumptions NativeUnrDefinitionLoads.local_pair
+Print Assumptions NativeUnrDefinitionLoads.layout_names
+  NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.local_update
   NativeUnrDefinitionLoads.local_get
   NativeUnrDefinitionLoads.local_set
@@ -39,6 +40,7 @@ Print Assumptions NativeUnrDefinitionLoads.local_pair
   NativeUnrDefinitionLoads.layout_checked
   NativeUnrDefinitionLoads.inert_local
   NativeUnrDefinitionLoads.layout_safe
+  NativeUnrDefinitionLoads.built_names
   NativeUnrDefinitionLoads.fields_built
   NativeUnrDefinitionLoads.local_pair_value
   NativeUnrDefinitionLoads.local_expected
