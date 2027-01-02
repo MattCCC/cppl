@@ -289,14 +289,20 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.payload_bill
   NativeUnrCheckSlots.projected_owner
   NativeUnrCheckSlots.released_projection
+  NativeUnrCheckSlots.generation_write_before
+  NativeUnrCheckSlots.fixed_course_with
   NativeUnrCheckSlots.fixed_course
   NativeUnrCheckSlots.width_shape
   NativeUnrCheckSlots.no_terms_reset_to_rows
   NativeUnrCheckSlots.same_map_size
   NativeUnrCheckSlots.direct_width_update
   NativeUnrCheckSlots.width_after_update
+  NativeUnrCheckSlots.rewritten_payload
+  NativeUnrCheckSlots.stamped_at
+  NativeUnrCheckSlots.payload_history
   NativeUnrCheckSlots.earlier_width
   NativeUnrCheckSlots.width_in_course
+  NativeUnrCheckSlots.selected_since_opening
   NativeUnrCheckSlots.opening_width
   NativeUnrCheckSlots.integral_bill
   NativeUnrCheckSlots.transferred_at_opening

@@ -3633,6 +3633,7 @@ Definition charge_case i init es z q (f : value -> command) s :=
     NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
     path_get (NativeCxxValue.path l) body = Some payload /\
     selected_lifetime i init es z q h l rows /\
+    (exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val) /\
     ((fetch (memory s) l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0) \/
      (fetch (memory s) l = Some payload /\
        (NativeKernelExpressionRead.read_expression payload = None \/
@@ -3646,11 +3647,12 @@ Definition charge_case i init es z q (f : value -> command) s :=
                automatic_charge i init es z q l rs)))))).
 
 Lemma receipt_charge : forall i init es z q f K s pi choices,
+  ready i -> fit (environment i) -> earlier i init (List.length es) ->
   NativeUnrBufferDefinitions.checking i -> owed i -> reached i init pi (choices,Running (Load q f) K s) ->
   opened_read i init es z q f K s -> charged_operand i init es z q s ->
   terminal_read i init es z q f K s -> charge_case i init es z q f s.
 Proof.
-  intros * Checking Owed Past Open Paid (R & site & tau & own & mem & raw & l & x & ds & k & final & a & _ & -> &
+  intros * Ready Fit Earlier Checking Owed Past Open Paid (R & site & tau & own & mem & raw & l & x & ds & k & final & a & Source & -> &
     _ & _ & Read & Hit & Ask & _ & _ & _ & _ & _ & _ & Missing).
   destruct (NativeUnrCheckSlots.selected_fields _ _ _ _ _ Read Hit)
     as (h & body & d & first & T & rows & last & ty & Here & At & Root & Path & Get & Selected & Decoded).
@@ -3664,6 +3666,13 @@ Proof.
   exists raw,l,x,ds,k,h,body,d,T,rows,ty.
   refine (conj Read (conj Hit (conj Ask (conj Here (conj At (conj Root (conj Path (conj Get _)))))))).
   split;[exact (selected_after_insertion _ _ _ _ _ _ _ _ _ _ _ _ _ Paid Here Get)|].
+  split.
+  { destruct Open as (_ & _ & prefix & r & v & val & t & w & post & Cut & Beg & Step & End & Slot & _).
+    exists val. refine (NativeUnrCheckSlots.selected_since_opening _ _ _ _ _ _ _ _
+      Ready Owed Fit Earlier Here _ prefix r v val t w post Cut Beg Step End Slot).
+    intros last Seen. rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 Seen)).
+    subst s. split;[reflexivity|]. intros [_ Gone].
+    exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here))). }
   destruct Selected as [Have|Stale];[right;split;[exact Have|]|now left].
   destruct Decoded as [Bad|[rs Eq]];[now left|right].
   destruct rs as [|r rs];[now left|right]. exists (r::rs). split;[exact Eq|]. split;[discriminate|].
@@ -3717,5 +3726,5 @@ Proof.
   split;[exact (settled_operand i init es z p Ready Ow Fit Earlier Prior Terminal eq_refl Paid)|].
   pose proof (operand_width i init es R b site policy tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal
     (proj1 Open)) as Width.
-  exact (conj Width (receipt_charge i init es z q f K s pi tau I Ow Past Open Width Charge)).
+  exact (conj Width (receipt_charge i init es z q f K s pi tau Ready Fit Earlier I Ow Past Open Width Charge)).
 Qed.
