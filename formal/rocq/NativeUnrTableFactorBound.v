@@ -95,7 +95,7 @@ Proof.
     (prefix & data & post & site & h & Split & Start & Rem & At & <- & Terms).
   destruct (single_to_insert i init es z a idx ix Ready Ow Fit Earlier Prior prefix data post site tau own h K M f
     key frame t ty factors kind cur tail cont ret q rho cmd J held mem Split Start Rem At Fresh Index Size Call)
-    as [Done|[Pending|(events & final & x & e & suffix & Length & Prefix & Rest & Move & Safe & StateAt & Ix & Empty & Clear)]];
+    as [Done|[[Pending _]|(events & final & x & e & suffix & Length & Prefix & Rest & Move & Safe & StateAt & Ix & Empty & Clear)]];
     [now left|right;now left|right;right].
   set (first := at_host i tau own h c K) in *.
   set (member := single_call f (at_cell idx) k) in *.

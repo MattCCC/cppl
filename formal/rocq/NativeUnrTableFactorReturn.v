@@ -1365,7 +1365,7 @@ Definition registration_result
       client_at i back returned /\ S b <= d /\
       NativeUnrTableRegistrationFlow.recorded a f Leaf (enc_typed w sign u) 0 M' L /\
       fetch L (vars a) = Some (map_value T_variables [(enc_typed w sign u,V_index 0)]) /\
-          (pending_expression i init es z \/
+          ((pending_expression i init es z /\ detached (fst data) <> Leaf /\ previous_write i init pre) \/
            let next := with_bound a (at_cell idx) (at_cell f) (at_cell (S n)) (RClass 9%positive) ty q
                variable_kind None tail (after_selected a arg n f final_index idx) (index_exit Return n) (at_cell b) d in
            past_single i init es z a idx tau own J next L d w ty /\ root ty <> a /\

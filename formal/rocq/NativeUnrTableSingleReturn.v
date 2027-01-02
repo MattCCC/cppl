@@ -848,7 +848,7 @@ Lemma single_to_insert : forall i init es z a idx ix,
   idx < f -> fetch M (at_cell idx) = Some (V_index ix) -> fits_index ix ->
   calling (snd z) = Some dest ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  pending_expression i init es z \/
+  (pending_expression i init es z /\ detached (fst data) <> Leaf) \/
   exists events final x' e suffix,
     let k := with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f in
     let member := single_call f (at_cell idx) k in
@@ -900,7 +900,8 @@ Proof.
   unfold first in Start,Done. rewrite BeginAt in Start,Done,Move.
   assert (Short : List.length prefix <= List.length es) by (rewrite Length,length_app;lia).
   destruct (detached (fst data)) as [|left0 pos key0 val height right0] eqn:Clean.
-  2: { right. left. eexists prefix,_,events,tau,own,h,K,resume,(at_host i tau own final member F).
+  2: { right. left. split;[|discriminate].
+       eexists prefix,_,events,tau,own,h,K,resume,(at_host i tau own final member F).
        split;[exact Length|]. split;[exact Start|]. split;[exact Done|].
        split;[now exists site|]. split;[exact Move|]. split;[exact Call|]. split;[exact Safe|]. split.
        - destruct (reads_from_launch _ _ _ Ready Ow Fit Earlier Prior _ _ _ Start Short
@@ -942,7 +943,7 @@ Lemma single_in_run : forall i init es z a idx,
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> calling (snd z) = Some dest ->
   clear_fields i init a prefix ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  pending_expression i init es z \/ past_single i init es z a idx tau own K
+  (pending_expression i init es z /\ detached (fst (fst x)) <> Leaf) \/ past_single i init es z a idx tau own K
     (with_bound a (at_cell idx) key frame t ty factors kind cur tail cont ret q f) M f w ty.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At Older Fresh Index Below Builder Typed Width End Call Clean.
