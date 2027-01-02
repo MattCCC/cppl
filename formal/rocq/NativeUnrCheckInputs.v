@@ -2776,6 +2776,66 @@ Proof.
   rewrite (apart_payload depth _ (apart_get _ _ _ Read (Same eq_refl Clean))) in Bad. discriminate.
 Qed.
 
+Definition quiet_prefix i init start :=
+  forall pre y tail, start = pre ++ tail ->
+    runs (Route.initial i init) pre y ->
+    Route.copying (fst y) (snd y) = None /\
+    (NativeUnrTableOwnership.detached (fst (fst y)) = Leaf /\
+     forall l q, addresses (fst (fst y)) (NativeCxxValue.member l F_terms) = Some q ->
+       exists gen, table_in (memory (space (fst (fst y)))) q gen Leaf).
+
+Definition sender_after i init prefix before start node tree :=
+  NativeUnrCheckSlots.release_event i init prefix before tree
+    (fun pre r v e t =>
+      List.length start < List.length pre /\
+      (exists a x rest, pre = start ++ a :: rest /\
+        Route.stepP node = Some (a,x) /\ runs x rest (r,v)) /\
+      ((exists E mem l x ds, NativeUnrCheckSlots.charged_release i init pre r v e t tree E mem l x ds) \/
+        NativeUnrCheckSlots.accountable_local i init pre r v e t tree)).
+
+Lemma strict_sender : forall i init prefix before start node tree,
+  runs (Route.initial i init) start node -> quiet_prefix i init start ->
+  tree <> Leaf -> NativeUnrCheckSlots.release_origin i init prefix before tree ->
+  sender_after i init prefix before start node tree.
+Proof.
+  intros * Run Quiet Many (pre & r & v & e & t & w & post & Cut & Beg & Step & End & Held & Source).
+  assert (Later : forall initial extra, start = initial ++ extra ->
+    runs (Route.initial i init) initial (r,v) -> False).
+  { intros initial extra Eq Path.
+    destruct (Quiet _ _ _ Eq Path) as [NoCopy [_ Empty]]. cbn [fst snd] in NoCopy,Empty.
+    destruct Source as [(E & mem & l & x & ds & front & first & old & op & rs & h & p & original &
+      _ & _ & _ & Copy & _)|(l & (q & gen & Addr & Stored) & _)].
+    - rewrite Copy in NoCopy. discriminate.
+    - destruct (Empty _ _ Addr) as [stamp Clear].
+      pose proof (read_table_exact _ _ _ _ Clear) as First.
+      rewrite (read_table_exact _ _ _ _ Stored) in First. now injection First. }
+  destruct (NativeUnrTableLastCache.routed_order _ _ _ _ _ Run Beg)
+    as [Eq|[(a & x & rest & Next & Suffix & Split)|(a & x & rest & _ & _ & Split)]].
+  - subst node. exact (False_rect _ (Later _ [] (eq_sym (app_nil_r start)) Run)).
+  - exists pre,r,v,e,t,w,post.
+    refine (conj Cut (conj Beg (conj Step (conj End (conj Held (conj _ (conj _ Source))))))).
+    + rewrite Split,length_app. cbn [List.length]. lia.
+    + exists a,x,rest. now split.
+  - exact (False_rect _ (Later _ _ Split Beg)).
+Qed.
+
+Definition from_opening i init prefix before es z tree :=
+  NativeUnrCheckSlots.physical_release i init prefix before tree /\
+  NativeUnrCheckSlots.release_origin i init prefix before tree /\
+  (forall first origin, accepted_at i init es z first origin -> quiet_prefix i init first ->
+    tree <> Leaf -> sender_after i init prefix before first origin tree).
+
+Lemma after_registration : forall i init prefix before es z tree,
+  NativeUnrCheckSlots.physical_release i init prefix before tree ->
+  NativeUnrCheckSlots.release_origin i init prefix before tree ->
+  from_opening i init prefix before es z tree.
+Proof.
+  intros * Physical Origin. split;[exact Physical|]. split;[exact Origin|].
+  intros first node (e & rest & rho & owner & out & K & a & field & key & idx & cb & _ & Run & _)
+    Quiet Many.
+  exact (strict_sender _ _ _ _ _ _ _ Run Quiet Many Origin).
+Qed.
+
 Definition opened_read i init es z q (f : value -> command) K s :=
   next (store_at i) <= root q /\ In (Automatic (root q)) K /\
   exists prefix r v val t w post,
@@ -2787,8 +2847,7 @@ Definition opened_read i init es z q (f : value -> command) K s :=
       outside_at 0 body = false -> path_get [PField F_terms] val = Some (map_value T []) ->
       fetch (memory s) (NativeCxxValue.member (at_cell (root q)) F_terms) = Some (map_value T [])) /\
     (forall tree, outgoing (fst r) = Some tree ->
-      NativeUnrCheckSlots.physical_release i init prefix (r,v) tree /\
-      NativeUnrCheckSlots.release_origin i init prefix (r,v) tree) /\
+      from_opening i init prefix (r,v) es z tree) /\
     forall raw l x ds k body,
       Forall (fun st => st = PSome) (NativeCxxValue.path q) ->
       lookup (root q) (memory s) = Some (Cell 0 body) ->
@@ -2839,7 +2898,8 @@ Proof.
   destruct (Paths New) as (prefix & r & v & val & t & w & post & Cut & Beg & Step & End & At & History & Projection & Empty & Width & Kept).
   exists prefix,r,v,val,t,w,post.
   refine (conj Cut (conj Beg (conj Step (conj End (conj At (conj Empty (conj _ _))))))).
-  { intros tree Out. exact (proj1 (History _ Out)). }
+  { intros tree Out. destruct (proj1 (History _ Out)) as [Physical Origin].
+    exact (after_registration _ _ _ _ _ _ _ Physical Origin). }
   intros raw l x ds k body Auto Fresh Read Hit Ask.
   destruct (Projection _ _ _ _ _ _ Auto Fresh Read Hit Ask) as (depth & Bad & Steps & Access).
   exists a,depth. refine (conj Birth (conj (Limit _ New Auto Fresh)
