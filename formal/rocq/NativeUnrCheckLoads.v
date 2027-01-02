@@ -17,6 +17,7 @@ From CppL Require NativeUnrTableQuestions NativeUnrTableMachine NativeUnrBufferC
 Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
+From CppL Require NativeUnrBufferVisible NativeUnrBufferDefinitions.
 Module D := NativeUnrDefinitionLoads.
 Module Route := NativeUnrTableRouting.
 Module Posted := NativeUnrTablePosted.
@@ -29,6 +30,8 @@ Local Abbreviation runs := (walk Route.point event Route.stepP).
 Local Abbreviation closure i := (D.captured_lambda_at_in true false false i).
 Local Abbreviation kept i := (D.retained_at_in true false false false i (closure i)).
 
+Section Marked.
+Context {coverage : D.object_policy}.
 Lemma coefficient_entry : forall i j args, D.away_in true false false j ->
   Forall (D.local_rv i) args ->
   D.scoped_in true false false false i (closure i) (entered captured j args).
@@ -58,6 +61,21 @@ Proof.
   - destruct Prev as [[Values [[Allowed|[On _]] _]] _];[|discriminate].
     exact (conj eq_refl (conj (fun _ => eq_refl) (coefficient_entry i _ _ Allowed Values))).
   - exact (D.applied_in true false false false i _ _ (proj1 (proj1 Prev)) (proj1 (proj2 (proj1 Prev)))).
+Qed.
+End Marked.
+
+Theorem loaded_place_visible : forall i init pi tau q f K s,
+  NativeUnrBufferDefinitions.checking i -> owed i -> past i init pi (tau,Running (Load q f) K s) ->
+  NativeUnrBufferVisible.visible i q.
+Proof.
+  intros * Check Ow Past.
+  destruct (@D.check_inputs D.AllValues i Check Ow) as [Bound Inputs].
+  set (closure0 := @D.captured_lambda_at_in D.AllValues true false false i).
+  assert (Allowed : @D.permitted_call_in D.AllValues true false false false i (symbol i) (arguments i)).
+  { left. intros _ _ _. destruct i;try contradiction;reflexivity. }
+  pose proof (@D.launch_with D.AllValues true false false false i closure0 Bound Inputs Allowed) as Entry.
+  destruct (NativeUnrTablePickedHost.prior_course _ _ _ _ Past) as [events Path].
+  exact (proj1 (proj1 (@coefficient_course D.AllValues i _ _ _ _ Path Entry))).
 Qed.
 
 (* Join the policies actually selected by each physical step on the

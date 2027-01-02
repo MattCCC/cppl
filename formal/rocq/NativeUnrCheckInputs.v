@@ -346,7 +346,7 @@ Lemma local_apart : forall i v, NativeUnrDefinitionLoads.local_value i v -> apar
 Proof.
   intros * Local u Node. specialize (Local u Node).
   destruct u;try reflexivity.
-  change (negb (Pos.eqb c C_Expression || Pos.eqb c C_Builder) = true) in Local.
+  change ((negb (Pos.eqb c C_Expression || Pos.eqb c C_Builder) || false) = true) in Local.
   change (negb (Pos.eqb c C_Expression) = true).
   destruct (Pos.eqb _ C_Expression);[discriminate|reflexivity].
 Qed.
@@ -2846,14 +2846,15 @@ Lemma read_history : forall ctx im init pi es R b site policy tau q f K own h,
   NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) s ->
   settled_load i init es z ->
   ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst R) (Load q f) s ->
-  inherited_read i s q \/ opened_read i init es z q f K s.
+  opened_read i init es z q f K s.
 Proof.
   intros * Ow Past Request Paid Missing.
   destruct (lt_dec (root q) (next (store_at i))) as [Old|New].
-  { left. destruct Request as (raw & l & x & ds & k & tail & r & v & t & w & rho & held & saved & F &
+  { exfalso. destruct Request as (raw & l & x & ds & k & tail & r & v & t & w & rho & held & saved & F &
       Read & Hit & _ & Away & _).
-    exact (inherited_load _ _ _ _ _ _ _ _ _ _ _ _ Ow Past Read Hit (Away I) Old). }
-  right. apply Nat.nlt_ge in New.
+    destruct (inherited_load _ _ _ _ _ _ _ _ _ _ _ _ Ow Past Read Hit (Away I) Old) as (_ & _ & Hidden & _).
+    exact (Hidden (NativeUnrCheckLoads.loaded_place_visible i init pi tau q f K s I Ow Past)). }
+  apply Nat.nlt_ge in New.
   destruct Paid as (_ & _ & _ & _ & _ & _ & Decl & Alloc & Headers & _).
   destruct Alloc as (s0 & p0 & f0 & F0 & own0 & h0 & [out0 Eq0] & Holds).
   destruct Decl as (s1 & p1 & f1 & F1 & own1 & h1 & a & [out1 Eq1] & Birth & Limit).
@@ -2878,7 +2879,7 @@ Qed.
 Definition read_evidence i init es z q f K s :=
   (exists a, NativeUnrCheckCache.cache_birth i init es z a /\ paid_hits i init es z a) /\
   paid_expressions i init es z /\ ~ attached_payload (fst (fst z)) s q f /\
-  (inherited_read i s q \/ opened_read i init es z q f K s).
+  opened_read i init es z q f K s.
 
 Lemma settled_reads : forall ctx im init pi es R b site policy tau q f K own h,
   let i := Check ctx im in let p := at_host i tau own h (Load q f) K in

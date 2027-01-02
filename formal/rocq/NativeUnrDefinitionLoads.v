@@ -27,11 +27,27 @@ Import ListNotations.
 Local Open Scope list_scope.
 Local Open Scope nat_scope.
 
+(* The early phases exclude linear objects. Across the complete invocation
+   their values are allowed, while pointers, spans, references and iterators
+   must still point under an argument or into newly allocated storage. *)
+Inductive object_policy := EarlyValues | AllValues.
+Existing Class object_policy.
+#[global] Instance early_values : object_policy | 100 := EarlyValues.
+
+Module L := NativeUnrLibrary.
+Module T := NativeUnrSource.
+Module Args := NativeUnrArgumentPositions.
+Module U := NativeCxxUnits.
+
+Section Locations.
+Context {coverage : object_policy}.
+Definition all_values := match coverage with EarlyValues => false | AllValues => true end.
+
 (* A polymorphic conversion can use the type stored in a vector or an
    expected. Retain the same exclusion there as at a class constructor. *)
 Fixpoint admissible (t : rty) : bool :=
  match t with
- | RClass c => negb (Pos.eqb c C_Expression || Pos.eqb c C_Builder)
+ | RClass c => negb (Pos.eqb c C_Expression || Pos.eqb c C_Builder) || all_values
  | RPair a b | RExp a b | RMap _ a b => admissible a && admissible b
  | RVec a | ROpt a | RUniq a => admissible a
  | RVariant ts => forallb admissible ts
@@ -155,10 +171,6 @@ Qed.
 
 Definition local_control i c := match c with CReturn r => local_rv i r | _ => True end.
 
-Module L := NativeUnrLibrary.
-Module T := NativeUnrSource.
-Module Args := NativeUnrArgumentPositions.
-Module U := NativeCxxUnits.
 (* For a definition, ClientRegion already checks the dispatch graph.
    During the guard the same heap traversal also checks every synthetic
    dispatch against the actual marks. *)
@@ -198,7 +210,9 @@ Section Capture.
 Variable coefficients : bool.
 Variable initial_only : bool.
 Variable allow_linear : bool.
-Definition reachable_call j := if coefficients then certificate_function j else ordinary allow_linear j.
+Definition reachable_call j := if coefficients then
+    if all_values then NativeUnrTableSurvey.untabled j else certificate_function j
+  else ordinary allow_linear j.
 Definition admissible_call j := NativeUnrTableSurvey.untabled j &&
   Pos.ltb j (NativeUnrMarks.mk_limit NativeUnrRun.kernel_marks) && reachable_call j.
 
@@ -247,7 +261,7 @@ Proof.
   pose proof (InUs _ (NativeKernelTokens.table_lookup_in _ _ _ _ Get)) as Here.
   assert (Test : forallb (fun row => reachable_call (NativeUnrBufferReview.entry_number (snd row)))
     (functors kernel_tables ++ stars kernel_tables ++ arrows kernel_tables ++ casts kernel_tables ++ destructors kernel_tables) = true)
-    by (vm_compute; destruct coefficients,allow_linear; reflexivity).
+    by (vm_compute;destruct coverage,coefficients,allow_linear;reflexivity).
   pose proof (proj1 (forallb_forall _ _) Test _ Here) as Ok.
   destruct coefficients;[intros;exact Ok|].
   split; [exact (NativeUnrTableSurvey.operators_untabled c j Here)|intros;exact Ok].
@@ -650,7 +664,7 @@ Definition field_ok (x : sym * rty * option value) :=
 Lemma layout_checked :
   forallb (fun row => if admissible (RClass (fst row)) then
     forallb field_ok (snd row) else true) kernel_layouts = true.
-Proof. vm_compute. reflexivity. Qed.
+Proof. vm_compute;destruct coverage;reflexivity. Qed.
 
 Section Construction.
 Variable i : invocation.
@@ -1863,7 +1877,7 @@ Definition client_ok d :=
   negb (reachable_call (fst d)) || function_ok_in (snd d).
 
 Lemma client_checked : forallb client_ok kernel_functions = true.
-Proof. vm_compute; destruct coefficients,initial_only,allow_linear; reflexivity. Qed.
+Proof. vm_compute;destruct coverage,coefficients,initial_only,allow_linear;reflexivity. Qed.
 Lemma caller_types_in : forall j f, reachable_call j = true ->
   kernel_function j = Some f -> function_ok_in f = true.
 Proof.
@@ -1877,7 +1891,10 @@ Lemma client_types : forall j f, NativeUnrBufferReview.client_number j = true ->
 Proof.
   intros * Ordinary. apply caller_types_in.
   unfold reachable_call,certificate_function,ordinary,checker_number,NativeUnrCheckDispatch.public,NativeUnrCheckDispatch.helper.
-  rewrite Ordinary. now destruct coefficients,allow_linear.
+  rewrite Ordinary. unfold all_values. destruct coefficients,allow_linear,coverage;try reflexivity;
+    unfold NativeUnrBufferReview.client_number in Ordinary;
+    unfold NativeUnrTableSurvey.untabled;
+    destruct (NativeUnrMarks.mark_at _ _), (NativeUnrMarks.table_at _ _); first [reflexivity|discriminate].
 Qed.
 
 Definition static m := forallb (fun p => inert (snd p)) (PositiveMap.elements m).
@@ -3193,6 +3210,36 @@ Qed.
 End Entries.
 End Capture.
 
+Lemma launch_with : forall coefficients initial_only allow_linear watch i closure, below (next (store_at i)) (memory (store_at i)) ->
+  Forall (argument i) (arguments i) ->
+  permitted_call_in coefficients initial_only allow_linear watch i (symbol i) (arguments i) ->
+  retained_at_in coefficients initial_only allow_linear watch i closure (launched i (symbol i)).
+Proof.
+  intros * Bound Inputs Entry.
+  rewrite Forall_forall in Inputs.
+  assert (Stored : forall p, In (RLoc p) (arguments i) \/ In (RMove p) (arguments i) ->
+    exists v, fetch (memory (store_at i)) p = Some v /\ local_value i v).
+  { intros p [Here|Here]; destruct (Inputs _ Here) as (owners & v & Read & Good);
+      exact (ex_intro _ _ (conj (borrow_fetch _ _ _ _ Read) Good)). }
+  split.
+  - split; [|split; [exact Entry|exact (fun _ H _ => H)]].
+    apply Forall_forall. intros [v|p|p] Here.
+    + destruct (Inputs _ Here) as (owners & w & [-> _] & Good). exact Good.
+    + right. exists p,[]. now rewrite app_nil_r; auto.
+    + right. exists p,[]. now rewrite app_nil_r; auto.
+  - split; [apply Nat.le_refl|]. split; [|constructor]. split.
+    + intros a c InM New. apply Nat.leb_le in New. exfalso.
+      destruct (NativeKernelReachedTokens.root_lookup a _ (in_map fst _ _ InM)) as [w Get].
+      exact (proj1 (Nat.lt_nge _ _) (Bound _ _ Get) New).
+    + intros q parent (p & suffix & Here & Root & Path) Read.
+      destruct (Stored _ Here) as (v & Arg & Val).
+      unfold fetch in Arg,Read. rewrite Root,Path in Read.
+      destruct (lookup _ _) as [cl|]; [|discriminate].
+      destruct (current p cl), (current q cl); try discriminate.
+      rewrite path_get_app, Arg in Read. exact (local_get _ _ _ _ Read Val).
+Qed.
+End Locations.
+
 Definition away := away_in false.
 Definition permitted_call := permitted_call_in false.
 Definition untabled_call := untabled_call_in false.
@@ -3223,28 +3270,8 @@ Lemma launch : forall i closure, below (next (store_at i)) (memory (store_at i))
   Forall (argument i) (arguments i) ->
   retained_at initial_only true watch i closure (launched i (symbol i)).
 Proof.
-  intros i closure Bound Inputs.
-  rewrite Forall_forall in Inputs.
-  assert (Stored : forall p, In (RLoc p) (arguments i) \/ In (RMove p) (arguments i) ->
-    exists v, fetch (memory (store_at i)) p = Some v /\ local_value i v).
-  { intros p [Here|Here]; destruct (Inputs _ Here) as (owners & v & Read & Good);
-      exact (ex_intro _ _ (conj (borrow_fetch _ _ _ _ Read) Good)). }
-  split.
-  - split; [|split; [left; destruct i; unfold away; intros; split; intros; reflexivity|exact (fun _ H _ => H)]].
-    apply Forall_forall. intros [v|p|p] Here.
-    + destruct (Inputs _ Here) as (owners & w & [-> _] & Good). exact Good.
-    + right. exists p,[]. now rewrite app_nil_r; auto.
-    + right. exists p,[]. now rewrite app_nil_r; auto.
-  - split; [apply Nat.le_refl|]. split; [|constructor]. split.
-    + intros a c InM New. apply Nat.leb_le in New. exfalso.
-      destruct (NativeKernelReachedTokens.root_lookup a _ (in_map fst _ _ InM)) as [w Get].
-      exact (proj1 (Nat.lt_nge _ _) (Bound _ _ Get) New).
-    + intros q parent (p & suffix & Here & Root & Path) Read.
-      destruct (Stored _ Here) as (v & Arg & Val).
-      unfold fetch in Arg,Read. rewrite Root,Path in Read.
-      destruct (lookup _ _) as [cl|]; [|discriminate].
-      destruct (current p cl), (current q cl); try discriminate.
-      rewrite path_get_app, Arg in Read. exact (local_get _ _ _ _ Read Val).
+  intros * Bound Inputs. refine (launch_with false initial_only true watch i closure Bound Inputs _).
+  left. destruct i; unfold away_in; intros; split; intros; reflexivity.
 Qed.
 
 Lemma start_at : forall i closure, definition_call i -> owed i ->

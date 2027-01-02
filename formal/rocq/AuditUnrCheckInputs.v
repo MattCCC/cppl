@@ -3,6 +3,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.coefficient_member
   NativeUnrCheckLoads.coefficient_entry
   NativeUnrCheckLoads.coefficient_course
+  NativeUnrCheckLoads.loaded_place_visible
   NativeUnrCheckLoads.route_course
   NativeUnrCheckLoads.coefficient_prefix
   NativeUnrCheckLoads.client_slot
