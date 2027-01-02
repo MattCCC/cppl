@@ -301,4 +301,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.same_run
   NativeUnrCheckInputs.read_attachment
   NativeUnrCheckInputs.payload_origin
-  NativeUnrCheckInputs.settled_expressions.
+  NativeUnrCheckInputs.settled_expressions
+  NativeUnrCheckInputs.inherited_load
+  NativeUnrCheckInputs.read_history
+  NativeUnrCheckInputs.settled_reads.

@@ -2757,3 +2757,131 @@ Proof.
   split;[exact Served|].
   exact (copy_before_client _ _ _ _ Ready Ow Fit Earlier Prior pre choices who p k action F M n rs x Cross Loaded Fetch Ask Served).
 Qed.
+
+From CppL Require NativeUnrBufferCountOrigin.
+
+Definition inherited_read i s q :=
+  root q < next (store_at i) /\ ~ NativeUnrBufferCountOrigin.argument_slot i q /\
+  exists h prior g now,
+    lookup (root q) (memory (store_at i)) = Some (Cell h prior) /\
+    lookup (root q) (memory s) = Some (Cell g now) /\
+    h <= g /\ (h = g -> ~ apart_value prior).
+
+Lemma inherited_load : forall ctx im init pi tau q f K s v l x,
+  let i := Check ctx im in let now := (tau,Running (Load q f) K s) in
+  owed i -> reached i init pi now ->
+  fetch (memory s) q = Some v -> expression_load q v = Some (l,x) ->
+  ~ NativeUnrBufferCountOrigin.argument_slot i q ->
+  root q < next (store_at i) -> inherited_read i s q.
+Proof.
+  intros * Ow Past Read Hit Away Old.
+  destruct (NativeUnrTablePickedHost.prior_course _ _ _ _ Past) as [events Path].
+  unfold fetch in Read. destruct (lookup (root q) (memory s)) as [[g body]|] eqn:Here;[|discriminate].
+  destruct (current _ _);[|discriminate]. cbn [contents] in Read.
+  assert (Member : In (root q) (map fst (memory s)))
+    by exact (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here)).
+  assert (Live : ~ In (EndCell (root q)) events).
+  { intro End. pose proof (NativeUnrTableStable.retired_along _ _ _ _ _ Path
+      _ (root q) Ow (LedFirst i init) (or_introl End)) as [_ Gone]. exact (Gone Member). }
+  assert (Frame : placed (next (store_at i)) (snd (begun i init))).
+  { eexists. exact (@NativeUnrBufferStack.begun_in
+      (NativeUnrBufferReview.Inspect NativeUnrBufferReview.with_closures)
+      (NativeUnrBufferReview.AfterPlacement (next (store_at i)))
+      NativeUnrBufferJoin.startable i Ow eq_refl). }
+  destruct (inherited_course (next (store_at i)) _ _ _ _ _ Path
+    (store_at i) s (root q) g body Frame (le_n _) eq_refl eq_refl Old Live Here)
+    as (h & prior & Lookup & First & Same).
+  split;[exact Old|]. split;[exact Away|]. exists h,prior,g,body.
+  split;[exact Lookup|]. split;[exact Here|]. split;[exact First|].
+  intros Eq Clean.
+  destruct (read_payload [] v v _ _ _ (Forall_nil _) eq_refl Hit) as [depth Bad].
+  rewrite (apart_payload depth _ (apart_get _ _ _ Read (Same Eq Clean))) in Bad. discriminate.
+Qed.
+
+Definition opened_read i init es z q (f : value -> command) K s :=
+  next (store_at i) <= root q /\ In (Automatic (root q)) K /\
+  exists prefix r v val t w post,
+    let start := List.length (prefix ++ [BeginCell val]) in
+    es = prefix ++ BeginCell val :: post /\
+    runs (Route.initial i init) prefix (r,v) /\ Route.stepP (r,v) = Some (BeginCell val,(t,w)) /\
+    runs (t,w) post z /\ NativeUnrCheckSlots.opens_slot (root q) r v (BeginCell val) t /\
+    (forall tree, outgoing (fst r) = Some tree -> NativeUnrCheckSlots.physical_release i init prefix (r,v) tree) /\
+    forall raw l x ds k body,
+      Forall (fun st => st = PSome) (NativeCxxValue.path q) ->
+      lookup (root q) (memory s) = Some (Cell 0 body) ->
+      fetch (memory s) q = Some raw -> expression_load q raw = Some (l,x) -> f raw = Acquire ds k ->
+      exists a depth,
+        NativeUnrCheckCache.cache_birth i init es z a /\ a < root q /\
+        NativeCxxValue.path l = List.repeat PSome depth /\
+        NativeUnrCheckSlots.carries_depth (root q) depth val (fst r) (fst t) (fst (fst z)) /\
+        forall p clear tree rs,
+          expression (at_cell (root q)) val = Some (p,clear) -> outgoing (fst r) = Some tree ->
+          rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
+          fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
+          ds = copy_needs (enc_expression rs x) ->
+          depth = 0 /\
+          NativeUnrCheckSlots.changed_difference i init start es z (root q) (next (space (fst r))) tree /\
+          NativeUnrCheckSlots.unarmed_terms i init start es z (root q).
+
+Lemma read_history : forall ctx im init pi es R b site policy tau q f K own h,
+  let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] policy,0)) in
+  let s := src own h in
+  owed i -> reached i init pi (tau,Running (Load q f) K s) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) s ->
+  settled_load i init es z ->
+  ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst R) (Load q f) s ->
+  inherited_read i s q \/ opened_read i init es z q f K s.
+Proof.
+  intros * Ow Past Request Paid Missing.
+  destruct (lt_dec (root q) (next (store_at i))) as [Old|New].
+  { left. destruct Request as (raw & l & x & ds & k & tail & r & v & t & w & rho & held & saved & F &
+      Read & Hit & _ & Away & _).
+    exact (inherited_load _ _ _ _ _ _ _ _ _ _ _ _ Ow Past Read Hit (Away I) Old). }
+  right. apply Nat.nlt_ge in New.
+  destruct Paid as (_ & _ & _ & _ & _ & _ & Decl & Alloc & Headers & _).
+  destruct Alloc as (s0 & p0 & f0 & F0 & own0 & h0 & [out0 Eq0] & Holds).
+  destruct Decl as (s1 & p1 & f1 & F1 & own1 & h1 & a & [out1 Eq1] & Birth & Limit).
+  destruct Headers as (s2 & p2 & f2 & F2 & own2 & h2 & [out2 Eq2] & Paths).
+  unfold z,p in Eq0,Eq1,Eq2. injection Eq0 as <- <- <- <- <- <- <-.
+  injection Eq1 as <- <- <- <- <- <- <-. injection Eq2 as <- <- <- <- <- <- <-.
+  split;[exact New|]. split;[exact (proj1 (Holds New))|].
+  destruct (Paths New) as (prefix & r & v & val & t & w & post & Cut & Beg & Step & End & At & History & Projection & Kept).
+  exists prefix,r,v,val,t,w,post.
+  refine (conj Cut (conj Beg (conj Step (conj End (conj At (conj _ _)))))).
+  { intros tree Out. exact (proj1 (History _ Out)). }
+  intros raw l x ds k body Auto Fresh Read Hit Ask.
+  destruct (Projection _ _ _ _ _ _ Auto Fresh Read Hit Ask) as (depth & Bad & Steps & Access).
+  exists a,depth. refine (conj Birth (conj (Limit _ New Auto Fresh)
+    (conj Steps (conj (proj1 (Kept _ _ Fresh Bad)) _)))).
+  intros place0 clear tree rs Shape Out Rows Fit Inc Selected Many Fee.
+  rewrite NativeUnrTableStored.expression_needs in Fee.
+  destruct (Access _ _ _ _ Shape Out Rows Fit Inc Selected Many Fee)
+    as [[Owned Origin]|Changed];[exact (False_rect _ (Missing Origin))|exact Changed].
+Qed.
+
+Definition read_evidence i init es z q f K s :=
+  (exists a, NativeUnrCheckCache.cache_birth i init es z a /\ paid_hits i init es z a) /\
+  paid_expressions i init es z /\ ~ attached_payload (fst (fst z)) s q f /\
+  (inherited_read i s q \/ opened_read i init es z q f K s).
+
+Lemma settled_reads : forall ctx im init pi es R b site policy tau q f K own h,
+  let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,AtClient site p) p [] policy,0)) in
+  let s := src own h in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  reached i init pi (tau,Running (Load q f) K s) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) (Load q f) s ->
+  settled_load i init es z ->
+  client_terminal i init (List.length es) z p after_payment ->
+  ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst R) (Load q f) s ->
+  read_evidence i init es z q f K s.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Past Request Paid Terminal Missing.
+  split;[exact (settled_hits i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)|].
+  destruct (settled_expressions i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)
+    as [Detached Direct].
+  split;[exact Direct|]. split;[exact Detached|].
+  exact (read_history ctx im init pi es R b site policy tau q f K own h Ow Past Request Paid Missing).
+Qed.
