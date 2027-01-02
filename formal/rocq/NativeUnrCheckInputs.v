@@ -2760,12 +2760,13 @@ Qed.
 
 From CppL Require NativeUnrBufferCountOrigin.
 
+From CppL Require NativeUnrBufferGeneration NativeUnrBufferRoots NativeUnrBufferVisible.
 Definition inherited_read i s q :=
   root q < next (store_at i) /\ ~ NativeUnrBufferCountOrigin.argument_slot i q /\
-  exists h prior g now,
+  ~ NativeUnrBufferVisible.visible i q /\
+  exists h prior now,
     lookup (root q) (memory (store_at i)) = Some (Cell h prior) /\
-    lookup (root q) (memory s) = Some (Cell g now) /\
-    h <= g /\ (h = g -> ~ apart_value prior).
+    lookup (root q) (memory s) = Some (Cell h now) /\ ~ apart_value prior.
 
 Lemma inherited_load : forall ctx im init pi tau q f K s v l x,
   let i := Check ctx im in let now := (tau,Running (Load q f) K s) in
@@ -2791,11 +2792,21 @@ Proof.
   destruct (inherited_course (next (store_at i)) _ _ _ _ _ Path
     (store_at i) s (root q) g body Frame (le_n _) eq_refl eq_refl Old Live Here)
     as (h & prior & Lookup & First & Same).
-  split;[exact Old|]. split;[exact Away|]. exists h,prior,g,body.
-  split;[exact Lookup|]. split;[exact Here|]. split;[exact First|].
-  intros Eq Clean.
+  split;[exact Old|]. split;[exact Away|].
+  split;[intros [Fresh|Arg];[lia|now apply Away;left]|].
+  destruct (NativeUnrBufferEvidence.course_led _ _ _ _ _ Path _ (LedFirst i init)) as [G Led].
+  pose proof (NativeUnrBufferGeneration.installation_clock (arguments i) (store_at i)) as Clock.
+  assert (Low : root q < next (NativeUnrBufferCountOrigin.placed i))
+    by exact (Nat.lt_le_trans _ _ _ Old Clock).
+  destruct (NativeUnrBufferGeneration.checking_generation i G tau _ s (root q) (Cell g body)
+    I Ow Led eq_refl ltac:(discriminate) Low Here) as (first & ReadBack & Gen).
+  destruct (NativeUnrBufferCountOrigin.installed_cells i (arguments i)
+    (NativeUnrBufferRoots.checking_trees i I Ow) (store_at i) (root q) Low) as [[_ Keep]|[Impossible _]];[|lia].
+  unfold NativeUnrBufferCountOrigin.placed in ReadBack. rewrite Keep,Lookup in ReadBack.
+  injection ReadBack as <-. change (g = h) in Gen. subst g.
+  exists h,prior,body. split;[exact Lookup|]. split;[exact Here|]. intro Clean.
   destruct (read_payload [] v v _ _ _ (Forall_nil _) eq_refl Hit) as [depth Bad].
-  rewrite (apart_payload depth _ (apart_get _ _ _ Read (Same Eq Clean))) in Bad. discriminate.
+  rewrite (apart_payload depth _ (apart_get _ _ _ Read (Same eq_refl Clean))) in Bad. discriminate.
 Qed.
 
 Definition opened_read i init es z q (f : value -> command) K s :=
