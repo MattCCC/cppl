@@ -218,6 +218,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.installed_payload
   NativeUnrCheckSlots.nested_loan
   NativeUnrCheckSlots.nested_step
+  NativeUnrCheckSlots.opening_route
   NativeUnrCheckSlots.payload_path
   NativeUnrCheckSlots.vacated_source
   NativeUnrCheckSlots.moved_source
@@ -262,6 +263,14 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.payload_bill
   NativeUnrCheckSlots.projected_owner
   NativeUnrCheckSlots.released_projection
+  NativeUnrCheckSlots.fixed_course
+  NativeUnrCheckSlots.width_shape
+  NativeUnrCheckSlots.no_terms_reset_to_rows
+  NativeUnrCheckSlots.same_map_size
+  NativeUnrCheckSlots.direct_width_update
+  NativeUnrCheckSlots.width_after_update
+  NativeUnrCheckSlots.width_in_course
+  NativeUnrCheckSlots.opening_width
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
