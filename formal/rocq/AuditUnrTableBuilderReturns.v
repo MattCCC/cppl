@@ -363,6 +363,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.initial_receipt
   NativeUnrTableBuilderReturns.copies_follow_writes
   NativeUnrTableBuilderReturns.empty_during_reads
+  NativeUnrTableBuilderReturns.entry_transfer
   NativeUnrTableBuilderReturns.insertion_at_entry
   NativeUnrTableBuilderReturns.table_after_insertion
   NativeUnrTableBuilderReturns.put_before_client

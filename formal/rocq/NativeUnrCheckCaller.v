@@ -563,6 +563,46 @@ Proof.
   - left. split;[exact Safe|discriminate].
 Qed.
 
+
+From CppL Require Import NativeKernelLinearState.
+From CppL Require NativeUnrTableConstraintRange NativeUnrTableStorage NativeUnrTableCopyReceipt.
+Definition without_terms (r : Route.store) :=
+  forall l q, ~ In (NativeCxxValue.member l F_terms,q) (NativeUnrTableStorage.headers (fst r)).
+
+Lemma public_headers : forall i x p e y, on_client x p -> protected false i p ->
+  Route.stepP x = Some (e,y) -> without_terms (fst x) -> without_terms (fst y).
+Proof.
+  intros i [[R pending] [[active a rs u] n]] p e [t w] [st Here] Safe Step Clear l q Hit.
+  destruct (NativeUnrTableConstraintRange.header_step _ _ _ _ _ _ _ Step Hit)
+    as [Before|(b & site & E & tau & K & own & h & val & k & On & _ & _ & _)].
+  { exact (Clear _ _ Before). }
+  cbn [A.active fst] in On. subst active. injection Here as _ <-.
+  assert (Local : local_value i val).
+  { destruct Safe as [[Code _]|[Span|[_ Relay]]];[exact (proj1 Code)| |].
+    - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Span)).
+    - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Relay)). }
+  pose proof (proj2 (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step)) as Start.
+  change (In (NativeCxxValue.member l F_terms,q) (NativeUnrTableStorage.headers (fst t))) in Hit.
+  rewrite Start in Hit.
+  assert (No : forall v, local_value i v -> forall p, NativeUnrTableStorage.expression p v = None).
+  { fix Descend 1. intros v Valid address. destruct v;try reflexivity.
+    - destruct fields as [|[key first] rest];[reflexivity|]. destruct first;try reflexivity.
+      cbn [NativeUnrTableStorage.expression]. destruct (Pos.eqb _ C_Expression) eqn:Test;[|reflexivity].
+      apply Pos.eqb_eq in Test. subst. pose proof (node i _ Valid) as Bad. discriminate.
+    - destruct o as [body|];[|reflexivity].
+      refine (Descend body (local_get i [PSome] _ _ _ Valid) _). reflexivity.
+    - destruct good;[|reflexivity]. refine (Descend v (local_get i [PSome] _ _ _ Valid) _). reflexivity. }
+  unfold NativeUnrTableStorage.begin_cell in Hit. rewrite (No val Local) in Hit.
+  destruct val;try exact (Clear _ _ Hit).
+  - destruct (Pos.eqb _ C_Builder) eqn:Test;[|exact (Clear _ _ Hit)].
+    apply Pos.eqb_eq in Test. subst. pose proof (node i _ Local) as Bad. discriminate.
+  - destruct rows;[|exact (Clear _ _ Hit)]. destruct Hit as [Eq|Old];[|exact (Clear _ _ Old)].
+    pose proof (f_equal (fun pair : place * nat => NativeCxxValue.path (fst pair)) Eq) as Path.
+    change ([] = NativeCxxValue.path l ++ [PField F_terms]) in Path.
+    destruct (NativeCxxValue.path l);discriminate.
+Qed.
+
+
 Lemma prefix_in_modes : forall first i init, ready i ->
   forall es x p z, runs x es z -> on_client x p ->
   forall pi d, reached i init pi d -> B.observes i p d -> in_modes first i p ->
@@ -570,6 +610,7 @@ Lemma prefix_in_modes : forall first i init, ready i ->
   exists pre e post y q theta r,
     es = pre ++ e :: post /\ runs x pre y /\ runs y (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step p pre q /\
+    (without_terms (fst x) -> without_terms (fst y)) /\
     on_client y q /\ reached i init theta r /\ B.observes i q r /\ in_modes first i q /\ crossing q.
 Proof.
   intros first i init Ready es. induction es as [|e es IH];intros x p z Run Here pi d Past View Good.
@@ -578,14 +619,15 @@ Proof.
     destruct (client_move _ _ _ _ Here (unmarked false _ _ (proj1 Good)) One) as (q & At & Move).
     destruct (move_in_modes first _ _ _ _ _ _ _ Ready Past View Good Move) as [Safe|Reached].
     + destruct (moved _ _ _ _ _ _ _ Ready Past View Move) as (rho & y' & Seen & Next).
-      destruct (IH _ _ _ Tail At _ _ Seen Next Safe) as [Done|(pre & j & post & U & u & theta & r & -> & Head & Rest & Walk & After)];
+      destruct (IH _ _ _ Tail At _ _ Seen Next Safe) as [Done|(pre & j & post & U & u & theta & r & -> & Head & Rest & Walk & Kept & After)];
         [now left|right].
       exists (e::pre),j,post,U,u,theta,r.
       split;[reflexivity|]. split;[econstructor;eassumption|]. split;[exact Rest|].
-      split;[|exact After]. econstructor;[|exact Walk].
+      split;[|exact (conj (fun Free => Kept (public_headers _ _ _ _ _ Here (proj1 Good) One Free)) After)].
+      econstructor;[|exact Walk].
       unfold NativeUnrTablePickedHost.non_table_step. now rewrite (unmarked false _ _ (proj1 Good)).
     + right. exists [],e,es,x,p,pi,d. split;[reflexivity|]. split;[constructor|].
-      split;[exact Run|]. split;[constructor|]. exact (conj Here (conj Past (conj View (conj Good Reached)))).
+      split;[exact Run|]. split;[constructor|]. exact (conj (fun clear => clear) (conj Here (conj Past (conj View (conj Good Reached))))).
 Qed.
 
 Lemma public_prefix : forall i init, ready i ->
@@ -595,14 +637,15 @@ Lemma public_prefix : forall i init, ready i ->
   exists pre e post y q theta r,
     es = pre ++ e :: post /\ runs x pre y /\ runs y (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step p pre q /\
+    (without_terms (fst x) -> without_terms (fst y)) /\
     on_client y q /\ reached i init theta r /\ B.observes i q r /\ protected false i q /\ crossing q.
 Proof.
   intros * Ready. intros * Run Here. intros * Past View Good.
   assert (SafeModes : in_modes false i p) by (split;[exact Good|intro Impossible;discriminate Impossible]).
   destruct (prefix_in_modes false i init Ready es x p z Run Here pi d Past View SafeModes)
-    as [(q & At & Ok & _)|(pre & e & post & y & q & theta & r & Cut & Start & Rest & Walk & At & Reached & Seen & [Safe _] & Hit)].
+    as [(q & At & Ok & _)|(pre & e & post & y & q & theta & r & Cut & Start & Rest & Walk & Kept & At & Reached & Seen & [Safe _] & Hit)].
   - left. now exists q.
-  - right. exists pre,e,post,y,q,theta,r. exact (conj Cut (conj Start (conj Rest (conj Walk (conj At (conj Reached (conj Seen (conj Safe Hit)))))))).
+  - right. exists pre,e,post,y,q,theta,r. exact (conj Cut (conj Start (conj Rest (conj Walk (conj Kept (conj At (conj Reached (conj Seen (conj Safe Hit))))))))).
 Qed.
 
 Lemma fresh_walk : forall p es q, walk B.point event NativeUnrTablePickedHost.non_table_step p es q ->
@@ -628,7 +671,7 @@ Definition first_system i init es z :=
     es = pre ++ e :: post /\ runs (Route.initial i init) pre x /\ runs x (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) pre p /\
     reached i init theta d /\ B.observes i p d /\ kept true i (snd d) /\ boundary j /\
-    j = NativeUnrTableBuildSystemCall.system_variant.
+    j = NativeUnrTableBuildSystemCall.system_variant /\ without_terms R.
 
 Theorem first_translation : forall i init, ready i -> owed i -> fit (environment i) -> checking i ->
   forall es R b site u tau cmd K own h,
@@ -645,7 +688,7 @@ Proof.
   unfold Route.initial,Route.launch in Run.
   destruct (prefix_in_modes true i init Ready es _ (B.initial i init) z Run (ex_intro _ _ eq_refl)
     (reply_at (allocator (environment i))) (begun i init) (Reached _ _ _ _ _ _ _) (B.first i init Ow Fit) Safe)
-    as [(q & [st Eq] & End)|(T & e & post & U & [E [picks [c J held mem| | |]]] & theta & d & Split & Start & Rest & Path & _ & Past & View & Good & Hit)];
+    as [(q & [st Eq] & End)|(T & e & post & U & [E [picks [c J held mem| | |]]] & theta & d & Split & Start & Rest & Path & Clear & _ & Past & View & Good & Hit)];
     try contradiction.
   - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows false _ _ _ _ _ _ _ (proj1 End) Demand)).
   - destruct c; try contradiction.
@@ -655,6 +698,7 @@ Proof.
     pose proof (boundary_call false _ _ _ _ _ _ (proj1 Good) Hit) as Seen.
     pose proof (boundary_call true _ _ _ _ _ _ (proj2 Good eq_refl) Hit) as Strict.
     do 13 eexists. refine (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj Seen (conj Hit _)))))))).
+    split;[|exact (Clear ltac:(intros l q []))].
     destruct Strict as [[_ [[Allowed|[_ [[Eq _]|[Impossible _]]]] _]] _];[|exact Eq|discriminate Impossible].
     destruct Hit as [Mark Name]. pose proof (proj2 (Allowed eq_refl) Mark) as CheckEntry.
     discriminate (eq_trans (eq_sym (proj2 (outside_helpers _ Name))) CheckEntry).

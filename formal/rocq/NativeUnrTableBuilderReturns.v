@@ -18941,7 +18941,7 @@ Proof.
     as (b & site & u & tau & q & f & K & own & h & -> & Request).
   destruct (NativeUnrCheckCaller.first_translation i init Ready Ow Fit I pre r b site u tau (Load q f) K own h Run Request)
     as (prev & s & prefix & ev & post & path & picks & id & args & k & J & held & storage &
-      Cut & Start & Rest & Walk & Reached & Seen & Kept & Bound & Id).
+      Cut & Start & Rest & Walk & Reached & Seen & Kept & Bound & Id & _).
   refine (NativeUnrCheckInputs.request_settled ctx im init pre r b site u tau (Load q f) K own h
     Ready Ow Fit (prior_dispatch _ _ _ _ Earlier (Nat.lt_le_incl _ _ Lt)) Request
     (fun earlier Short => Prior earlier (Nat.lt_trans _ _ _ Short Lt)) (fun _ _ _ => No)
@@ -19610,7 +19610,7 @@ Lemma copies_follow_writes : forall ctx im init es z d size, let i := Check ctx 
 Proof.
   intros * Ready Ow Fit Earlier Prior
     [Returned (prefix & ev & post & prev & flag & st & path & picks & held & storage & id & args & k & J &
-      Cut & Len & Start & Rest & Reached & Seen & Kept & Hit & Bound)] Writes.
+      Cut & Len & Start & Rest & Reached & Seen & Kept & Hit & Bound & _)] Writes.
   intros paid [t w] suffix Prefix Path SinceEntry.
   destruct (Nat.eq_dec size (List.length paid)) as [Same|Later].
   { rewrite <- (NativeUnrCheckInputs.same_run _ _ _ Start _ _ Path (eq_trans Len Same)).
@@ -19731,6 +19731,37 @@ Proof.
       rewrite On in Here. discriminate.
 Qed.
 
+Lemma entry_transfer : forall i init es z size,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> NativeUnrCheckResume.guarded_entry i init es z size ->
+  forall prefix entry, List.length prefix = size -> runs (initial i init) prefix entry ->
+  ~ empty_expressions (fst (fst entry)) ->
+  NativeUnrCheckCaller.without_terms (fst entry) /\
+  exists incoming, outgoing (fst (fst entry)) = Some incoming /\ incoming <> Leaf /\
+    NativeUnrCheckInputs.from_opening i init prefix entry es z incoming.
+Proof.
+  intros * Ready Ow Fit Earlier Prior
+    (pre & e & post & prev & b & site & pi & tau & own & h & j & args & k & J &
+     Cut & Length & Path & _ & _ & _ & _ & _ & _ & Clear) prefix entry Len Start Nonempty.
+  pose proof (NativeUnrCheckInputs.same_run _ _ _ Start _ _ Path ltac:(lia)) as Eq. subst entry.
+  split;[exact Clear|].
+  assert (Held : detached (fst prev) <> Leaf).
+  { intro Empty. apply Nonempty. split;[exact Empty|].
+    intros l q Addr. exfalso. unfold addresses in Addr.
+    destruct (find _ _) as [[[a ver path] cell]|] eqn:Found;[|discriminate].
+    apply find_some in Found as [Member Same].
+    pose proof (NativeUnrTableDonors.place_paths _ _ Same) as Loc.
+    change (path = NativeCxxValue.path l ++ [PField F_terms]) in Loc.
+    subst path. exact (Clear (Place a ver (NativeCxxValue.path l)) cell Member). }
+  unfold detached in Held. destruct (outgoing (fst prev)) as [tree|] eqn:Out;[|contradiction].
+  exists tree. split;[exact Out|]. split;[exact Held|].
+  assert (Le : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
+  pose proof (NativeUnrCheckSlots.actual_release i init _ Ready Ow Fit Earlier Prior _ _ tree Le
+    (NativeUnrCheckSlots.prior_release i init _ Ready Ow Fit Earlier Prior _ _ tree Le Start Out)) as Physical.
+  exact (NativeUnrCheckInputs.after_registration _ _ _ _ _ _ _ Physical
+    (NativeUnrCheckSlots.source_of_release i init _ Ready Ow Fit Earlier _ _ tree Le Physical)).
+Qed.
+
 Definition inherited_transfer i init es z size :=
   exists prefix entry suffix picks own h args k K,
     let start := at_host i picks own h (Invoke NativeUnrTableBuildSystemCall.system_variant args k) K in
@@ -19738,7 +19769,9 @@ Definition inherited_transfer i init es z size :=
     runs (initial i init) prefix entry /\ runs entry suffix z /\
     NativeUnrTableRequests.at_client entry start /\ returned_put i init prefix entry /\
     writes_before i init es size /\ copies_before i init es size /\
-    ~ empty_expressions (fst (fst entry)) /\
+    (NativeUnrCheckCaller.without_terms (fst entry) /\
+     exists incoming, outgoing (fst (fst entry)) = Some incoming /\ incoming <> Leaf /\
+       NativeUnrCheckInputs.from_opening i init prefix entry es z incoming) /\
     exists first origin opening at_open tail tau who live L next tree,
       NativeUnrCheckInputs.accepted_at i init es z first origin /\
       NativeUnrCheckInputs.quiet_prefix i init first /\ List.length first < size /\
@@ -19804,7 +19837,8 @@ Proof.
         destruct (detached_origin i init _ Ready Ow Fit Earlier Prior opening at_open LenOpen Run Nonempty)
           as (tree & front & r & v & action & t & w & post & Out & Many & Taken & _ & Reach & Step & End & Held & Source & _).
         split.
-        { intro Clear.
+        { apply (entry_transfer _ _ _ _ _ Ready Ow Fit Earlier Prior (proj2 Returned) _ _ Len Start).
+          intro Clear.
           pose proof (routed_join _ _ _ _ _ Start Rest) as Whole. rewrite <- Split in Whole.
           rewrite <- Len in Only,Copies,Late.
           pose proof (proj1 (empty_during_reads _ _ _ _ Ready Ow Fit Earlier Prior Whole _ _ _ _ Split

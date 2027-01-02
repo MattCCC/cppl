@@ -1,5 +1,11 @@
 From CppL Require NativeUnrCheckResume.
 Print Assumptions NativeUnrCheckResume.actual_entry
+  NativeUnrCheckResume.live_header
+  NativeUnrCheckResume.old_header
+  NativeUnrCheckResume.restored_headers
+  NativeUnrCheckResume.upcoming_map
+  NativeUnrCheckResume.next_entry_from
+  NativeUnrCheckResume.reply_headers
   NativeUnrCheckResume.next_entry
   NativeUnrCheckResume.restored
   NativeUnrCheckResume.after_reply

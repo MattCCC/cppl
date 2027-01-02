@@ -57,14 +57,178 @@ Proof.
   exists arm,site,pi. exact (conj Shape (conj Past See)).
 Qed.
 
-Definition upcoming i init es z left :=
+
+From CppL Require NativeUnrBufferClient NativeUnrCheckLoads NativeUnrTableStorage NativeUnrTableConstraintRange
+  NativeUnrTablePicks NativeUnrTablePosted NativeUnrTableDonors NativeUnrTableEndpoint.
+Local Abbreviation directory x := (NativeUnrTableStorage.headers (fst (fst (x : Route.point)))).
+Local Abbreviation has_root a x :=
+  (NativeUnrCheckLoads.segment_slot a (NativeUnrCheckLoads.active_segment x)).
+
+
+(* A physical header belongs to a still active automatic. A private
+   member's frame is kept separately from that of the client. *)
+Lemma live_header : forall x es y, runs x es y ->
+  (forall p q, In (p,q) (directory x) -> has_root (root p) x) ->
+  forall p q, In (p,q) (directory y) -> has_root (root p) y.
+Proof.
+  intros * Run. induction Run as [x|[r v] e [t w] fs y Step Rest IH];[auto|].
+  intros Live. apply IH. intros p q Here.
+  destruct (NativeUnrTableConstraintRange.header_step _ _ _ _ _ _ _ Step Here)
+    as [Before|(b & site & E & tau & K & own & h & val & k & On & Eq & -> & _)].
+  2: { destruct (client_move (r,v) (E,(tau,PRunning (Begin val k) K own h)) _ (t,w)
+        (ex_intro _ site (f_equal snd On)) eq_refl Step) as (back & [s At] & One).
+       unfold B.stepP,B.advance,ppace in One.
+       change (NativeUnrCheckLoads.active_segment (t,w) = NativeUnrTablePicks.AtClient s back) in At. rewrite At,Eq. injection One as <-.
+       cbn [NativeUnrCheckLoads.segment_slot NativeUnrCheckLoads.has_slot fst snd]. now left. }
+  destruct (NativeUnrCheckLoads.route_slot _ _ _ _ Step (Live _ _ Before)) as [Held|End];[exact Held|].
+  unfold NativeUnrCheckLoads.active_segment in End.
+  change (NativeUnrCheckLoads.segment_release (root p) (snd (A.active (fst v)))) in End.
+  destruct (A.active (fst v)) as [b [s pt|E waiting ctx st|site [E [tau raw]]]] eqn:At;try contradiction.
+  assert (Off : NativeUnrTablePickedHost.at_table (E,(tau,raw)) = false).
+  { destruct raw as [c J own h| | |];try contradiction;try reflexivity.
+    destruct c;try contradiction;reflexivity. }
+  destruct (client_move (r,v) (E,(tau,raw)) _ (t,w)
+    (ex_intro _ site (f_equal snd At)) Off Step) as (back & [s Now] & Next).
+  assert (Ends : e = EndCell (root p) \/ has_root (root p) (t,w)).
+  { change (NativeUnrCheckLoads.active_segment (t,w) = NativeUnrTablePicks.AtClient s back) in Now. rewrite Now.
+    unfold B.stepP,B.advance,ppace in Next. cbn [fst snd] in Next.
+    destruct (pstep _ _ _ _ _ _ _ raw) as [[j next]|] eqn:One;[|discriminate].
+    injection Next as <- <-.
+    destruct raw as [c J own h|ex J own h| |];try contradiction.
+    1: destruct c;try contradiction.
+    all: destruct J as [|[] J];try contradiction.
+    all: cbn [NativeUnrCheckLoads.segment_release NativeUnrCheckLoads.client_releasing snd] in End.
+    all: cbn [pstep pperform punwind] in One.
+    all: destruct (NativeUnrBufferClient.retired _ _) eqn:Ret;injection One as <- <-;[left;now rewrite End|right;exact I]. }
+  destruct Ends as [->|Held];[|exact Held].
+  assert (Pick : Route.select (fst r) v = Some v).
+  { assert (No : Route.calling v = None).
+    { destruct (Route.calling v) as [pt|] eqn:C;[|reflexivity].
+      destruct (Route.called _ _ C) as (arm & old & owner & notes & u & Eq & Yes).
+      subst v. injection At as _ _ Eq. rewrite Eq in Yes. exact (False_rect _ (Bool.diff_true_false (eq_trans (eq_sym Yes) Off))). }
+    unfold Route.select. now rewrite No. }
+  unfold Route.stepP in Step. rewrite Pick in Step.
+  destruct (NativeUnrTablePosted.stepP _) as [[ev a]|] eqn:Move;[|discriminate].
+  destruct (Route.prepare _ _) as [after0|];[|discriminate].
+  injection Step as -> <- <-. cbn [fst] in Here. unfold Route.finish_event in Here.
+  destruct (Route.returning_local _ _ _) as [l|] eqn:Return.
+  - destruct (Route.returning_end _ _ _ _ Return) as [Eq _]. injection Eq as Eq.
+    apply filter_In in Here as [_ Bad]. cbn [fst] in Bad. rewrite Eq,Nat.eqb_refl in Bad. discriminate.
+  - unfold Route.commit in Here. rewrite At in Here.
+    change (snd (A.active (fst a)) = NativeUnrTablePicks.AtClient s back) in Now.
+    rewrite Now in Here. destruct b;destruct raw as [c J own h| | |];try contradiction.
+    all: apply filter_In in Here as [_ Bad];cbn [fst] in Bad;rewrite Nat.eqb_refl in Bad;discriminate.
+Qed.
+
+
+From CppL Require NativeUnrTableLastCache NativeUnrBufferClosures NativeUnrTableStable.
+Lemma old_header : forall i init n,
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init n ->
+  forall x es y, runs x es y -> forall pre, runs (Route.initial i init) pre x ->
+  List.length pre + List.length es <= n ->
+  forall p q, root p < Route.clock x -> In (p,q) (directory y) -> In (p,q) (directory x).
+Proof.
+  intros * Ready Ow Fit Earlier x es y Path.
+  induction Path as [x|[r v] e [t w] fs z One Rest IH];[auto|].
+  intros pre Start Len p q Old Here. cbn [List.length] in Len.
+  pose proof (NativeUnrTableAlive.one_more _ _ _ _ _ Start One) as Next.
+  assert (Age : Route.clock (r,v) <= Route.clock (t,w)).
+  { refine (NativeUnrTableLastCache.routed_clocks _ _ _ Ready Ow Fit Earlier (r,v) [e] (t,w)
+      _ pre Start ltac:(cbn [List.length];lia)). econstructor;[exact One|constructor]. }
+  specialize (IH _ Next ltac:(rewrite length_app;cbn [List.length];lia) p q
+    (Nat.lt_le_trans _ _ _ Old Age) Here).
+  destruct (NativeUnrTableAlive.live_path _ _ _ Ready Ow Earlier _ _ _ Start []
+    (reply_at (actual i)) (begun i init) (Stay _ _ _ _) ltac:(cbn [List.length];lia)
+    (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit)) as (pi & d & _ & Seen & _).
+  destruct (NativeUnrTableConstraintRange.header_created _ _ _ _ _ _ _ _ _ Seen One IH)
+    as [Before|[Eq _]];[exact Before|].
+  change (Route.clock (r,v) = root p) in Eq. rewrite Eq in Old. exfalso. exact (Nat.lt_irrefl _ Old).
+Qed.
+
+
+Lemma restored_headers : forall i init n,
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init n ->
+  forall prefix previous flag s picks held mem j args k J,
+  let c := Invoke j args k in let first := at_host i picks held mem c J in
+  let x := (previous,(A.outside flag s first,0)) in
+  let now := (picks,Running c J (src held mem)) in
+  runs (Route.initial i init) prefix x -> B.observes i first now ->
+  forall fs mid rho out result,
+  runs x fs mid -> List.length prefix + List.length fs <= n ->
+  on_client mid (after i rho held out k J result) ->
+  incl (directory mid) (directory x).
+Proof.
+  intros * Ready Ow Fit Earlier. intros * Start Seen. intros * Run Bound [site End] [p q] Here.
+  pose proof (live_header _ _ _ (joined_path _ _ _ _ _ Start Run)
+    ltac:(intros a b []) p q Here) as Active.
+  change (NativeUnrCheckLoads.active_segment mid = NativeUnrTablePicks.AtClient site
+    (after i rho held out k J result)) in End. rewrite End in Active.
+  assert (Kept : In (Automatic (root p)) J) by (destruct result;exact Active).
+  destruct Seen as (_ & _ & _ & _ & G & Led & _).
+  destruct (NativeUnrBufferClosures.frames_along _ _ _ Ow Led) as (guard & (_ & (base & Layout) & Low & _) & _).
+  assert (Age : root p < next (src held mem)).
+  { apply Low. rewrite Layout. apply in_or_app. left. exact (NativeUnrCheckLoads.auto_slot _ _ Kept). }
+  refine (old_header _ _ _ Ready Ow Fit Earlier _ _ _ Run prefix Start Bound _ _ _ Here).
+  change (root p < next (src held mem) + 0). now rewrite Nat.add_0_r.
+Qed.
+
+
+Definition upcoming_for i init es z (keep : Route.store -> list event -> Prop) :=
   exists prefix e post R b site pi tau own h j args k K,
     let c := Invoke j args k in let p := at_host i tau own h c K in
     let x := (R,(A.outside b site p,0)) in
     let d := (tau,Running c K (src own h)) in
     es = prefix ++ e :: post /\ runs (Route.initial i init) prefix x /\ runs x (e :: post) z /\
     reached i init pi d /\ B.observes i p d /\ kept true i (snd d) /\ boundary j /\
-    List.length post < left.
+    keep R post.
+
+Definition upcoming i init es z left :=
+  upcoming_for i init es z (fun _ post => List.length post < left).
+Definition upcoming_from i init es z left previous :=
+  upcoming_for i init es z (fun r post =>
+    List.length post < left /\ (without_terms previous -> without_terms r)).
+
+Lemma upcoming_map : forall i init es z (P Q : Route.store -> list event -> Prop),
+  upcoming_for i init es z P ->
+  (forall r post, P r post -> Q r post) -> upcoming_for i init es z Q.
+Proof.
+  intros * (pre & act & tail & r & arm & st & theta & t & own & mem & id & rs & cont & F &
+    Step & Run & Rem & Past & View & Kept & Hit & Link) Next.
+  exists pre,act,tail,r,arm,st,theta,t,own,mem,id,rs,cont,F.
+  exact (conj Step (conj Run (conj Rem (conj Past (conj View (conj Kept (conj Hit (Next _ _ Link)))))))).
+Qed.
+
+Lemma next_entry_from : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) cmd (src own h) ->
+  forall prefix x post first d, es = prefix ++ post ->
+  runs (Route.initial i init) prefix x -> runs x post z -> on_client x first ->
+  fst first = actual i -> B.client_at i first d -> protected false i first ->
+  upcoming_from i init es z (List.length post) (fst x).
+Proof.
+  intros * Ready Ow Fit Earlier Demand prefix x post first d Split Start Rest At First [Raw [Track Outside]] Safe.
+  pose proof Track as (G & Lead & _).
+  destruct (led_reaches i G d Ready Lead) as (start & choices & Before).
+  assert (Seen : B.observes i first d).
+  { split;[exact First|]. split;[exact Ow|]. split;[exact Fit|]. split;[exact Raw|].
+    destruct (snd (snd first));try contradiction;exact Track. }
+  destruct (public_prefix i start Ready post x first z Rest At _ _ Before Seen Safe)
+    as [(q & [place Eq] & End)|(pre & e & tail & y & [E [picks [c J held mem| | |]]] & theta & actual_d &
+        Cut & Run & Suffix & _ & Clear & Here & _ & View & Good & Hit)];try contradiction.
+  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows false _ _ _ _ _ _ _ End Demand)).
+  - destruct c; try contradiction.
+    pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
+    pose proof (joined_path _ _ _ _ _ Start Run) as Go.
+    destruct (actual_entry i init es y picks held mem _ args k J Ready Ow Fit Earlier _ Go Here
+      ltac:(rewrite Split,Cut,!length_app;lia)) as (flag & name & pi & Point & Past & Observe).
+    destruct y as [data core]. cbn [snd] in Point. subst core.
+    eexists (prefix ++ pre),e,tail,data,flag,name,pi,picks,held,mem,_,args,k,J.
+    split;[rewrite Split,Cut,app_assoc;reflexivity|]. split;[exact Go|]. split;[exact Suffix|].
+    split;[exact Past|]. split;[exact Observe|]. split;[exact (boundary_call false _ _ _ _ _ _ Good Hit)|]. split;[exact Hit|].
+    split;[|exact Clear]. rewrite Cut,length_app. cbn [List.length]. lia.
+Qed.
 
 Lemma next_entry : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
@@ -76,26 +240,10 @@ Lemma next_entry : forall i init es R b site u tau cmd K own h,
   fst first = actual i -> B.client_at i first d -> protected false i first ->
   upcoming i init es z (List.length post).
 Proof.
-  intros * Ready Ow Fit Earlier Demand prefix x post first d Split Start Rest At First [Raw [Track Outside]] Safe.
-  pose proof Track as (G & Lead & _).
-  destruct (led_reaches i G d Ready Lead) as (start & choices & Before).
-  assert (Seen : B.observes i first d).
-  { split;[exact First|]. split;[exact Ow|]. split;[exact Fit|]. split;[exact Raw|].
-    destruct (snd (snd first));try contradiction;exact Track. }
-  destruct (public_prefix i start Ready post x first z Rest At _ _ Before Seen Safe)
-    as [(q & [place Eq] & End)|(pre & e & tail & y & [E [picks [c J held mem| | |]]] & theta & actual_d &
-        Cut & Run & Suffix & _ & Here & _ & View & Good & Hit)];try contradiction.
-  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows false _ _ _ _ _ _ _ End Demand)).
-  - destruct c; try contradiction.
-    pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
-    pose proof (joined_path _ _ _ _ _ Start Run) as Go.
-    destruct (actual_entry i init es y picks held mem _ args k J Ready Ow Fit Earlier _ Go Here
-      ltac:(rewrite Split,Cut,!length_app;lia)) as (flag & name & pi & Point & Past & Observe).
-    destruct y as [data core]. cbn [snd] in Point. subst core.
-    eexists (prefix ++ pre),e,tail,data,flag,name,pi,picks,held,mem,_,args,k,J.
-    split;[rewrite Split,Cut,app_assoc;reflexivity|]. split;[exact Go|]. split;[exact Suffix|].
-    split;[exact Past|]. split;[exact Observe|]. split;[exact (boundary_call false _ _ _ _ _ _ Good Hit)|]. split;[exact Hit|].
-    rewrite Cut,length_app. cbn [List.length]. lia.
+  intros * Ready Ow Fit Earlier Demand. intros * Split Start Rest At First View Safe.
+  exact (upcoming_map _ _ _ _ _ _
+    (next_entry_from i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
+      prefix x post first d Split Start Rest At First View Safe) (fun _ _ H => proj1 H)).
 Qed.
 
 Lemma restored : forall i tau own h j args k K out d result,
@@ -115,6 +263,53 @@ Proof.
   - destruct (Local v eq_refl) as [LocalValue Typed].
     left. exact (conj (Next v LocalValue (conj Typed (fun _ => eq_refl))) (conj Time (conj Heap Frames))).
   - left. exact (conj Time (conj Heap Frames)).
+Qed.
+
+Lemma reply_headers : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableSorted.requests_rows i init (List.length es) (fst R) cmd (src own h) ->
+  forall prefix e post previous flag s pi picks held mem j args k J,
+  let c := Invoke j args k in let first := at_host i picks held mem c J in
+  let x := (previous,(A.outside flag s first,0)) in
+  let now := (picks,Running c J (src held mem)) in
+  let M := memory (src held mem) in
+  es = prefix ++ e :: post -> runs (Route.initial i init) prefix x ->
+  reached i init pi now -> B.observes i first now -> kept true i (snd now) ->
+  forall fs mid suffix rho out d result,
+  let final := after i rho held out k J result in
+  let source := (rho, ends k J (State M d) result) in
+  e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z -> on_client mid final ->
+  B.client_at i final source -> next (src held mem) < d ->
+  (forall v, result = Normal v -> local_rv i v /\ (converting true true i j args = true -> returned_kind j v)) ->
+  List.length suffix <= List.length post /\ upcoming_from i init es z (List.length suffix) previous.
+Proof.
+  intros * Ready Ow Fit Earlier Demand. intros * Cut Start Past Seen Safe.
+  intros * Split Returned Tail At View Later Local.
+  assert (Next : protected false i final) by exact (restored _ _ _ _ _ _ _ _ _ _ _ Safe View Later Local).
+  assert (Nonempty : fs <> []).
+  { intros ->. inversion Returned;subst mid. destruct At as [name Eq]. cbn [x A.active fst snd] in Eq.
+    assert (Same : first = final).
+    { change (NativeUnrTablePicks.AtClient s first = NativeUnrTablePicks.AtClient name final) in Eq.
+      exact (f_equal (fun a => match a with NativeUnrTablePicks.AtClient _ u => u | _ => first end) Eq). }
+    assert (End : B.observes i final source).
+    { destruct View as [Raw [Track _]]. destruct result;exact (conj eq_refl (conj Ow (conj Fit (conj Raw Track)))). }
+    pose proof (B.on_time _ _ _ Seen) as Before. pose proof (B.on_time _ _ _ End) as After.
+    rewrite <- Same in After. rewrite <- Before in After.
+    assert (Time : count source = d) by (destruct result;reflexivity).
+    change (count now < d) in Later. lia. }
+  assert (Short : List.length suffix <= List.length post).
+  { destruct fs; [contradiction|]. injection Split as _ ->. rewrite length_app. lia. }
+  split; [exact Short|].
+  refine (upcoming_map _ _ _ _ _ _ (next_entry_from i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
+    (prefix ++ fs) mid suffix final source ltac:(now rewrite Cut,Split,app_assoc)
+    (joined_path _ _ _ _ _ Start Returned) Tail At eq_refl View Next) _).
+  intros r events [Small Keep]. split;[exact Small|]. intros Clear. apply Keep. intros l q Present.
+  refine (Clear l q (restored_headers _ _ _ Ready Ow Fit Earlier
+    prefix previous flag s picks held mem j args k J Start Seen fs mid rho out result Returned
+    _ At _ Present)).
+  rewrite Cut,Split,!length_app. lia.
 Qed.
 
 Lemma after_reply_with_suffix : forall i init es R b site u tau cmd K own h,
@@ -138,25 +333,11 @@ Lemma after_reply_with_suffix : forall i init es R b site u tau cmd K own h,
   List.length suffix <= List.length post /\ upcoming i init es z (List.length suffix).
 Proof.
   intros * Ready Ow Fit Earlier Demand. intros * Cut Start Past Seen Safe.
-  intros * Split Returned Tail At View Later Local.
-  assert (Next : protected false i final) by exact (restored _ _ _ _ _ _ _ _ _ _ _ Safe View Later Local).
-  assert (Nonempty : fs <> []).
-  { intros ->. inversion Returned;subst mid. destruct At as [name Eq]. cbn [x A.active fst snd] in Eq.
-    assert (Same : first = final).
-    { change (NativeUnrTablePicks.AtClient s first = NativeUnrTablePicks.AtClient name final) in Eq.
-      exact (f_equal (fun a => match a with NativeUnrTablePicks.AtClient _ u => u | _ => first end) Eq). }
-    assert (End : B.observes i final source).
-    { destruct View as [Raw [Track _]]. destruct result;exact (conj eq_refl (conj Ow (conj Fit (conj Raw Track)))). }
-    pose proof (B.on_time _ _ _ Seen) as Before. pose proof (B.on_time _ _ _ End) as After.
-    rewrite <- Same in After. rewrite <- Before in After.
-    assert (Time : count source = d) by (destruct result;reflexivity).
-    change (count now < d) in Later. lia. }
-  assert (Short : List.length suffix <= List.length post).
-  { destruct fs; [contradiction|]. injection Split as _ ->. rewrite length_app. lia. }
-  split; [exact Short|].
-  exact (next_entry i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
-    (prefix ++ fs) mid suffix final source ltac:(now rewrite Cut,Split,app_assoc)
-    (joined_path _ _ _ _ _ Start Returned) Tail At eq_refl View Next).
+  intros * Split Body Tail At View Later Local.
+  destruct (reply_headers i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
+    prefix e post previous flag s pi picks held mem j args k J Cut Start Past Seen Safe
+    fs mid suffix rho out d result Split Body Tail At View Later Local) as [Short More].
+  exact (conj Short (upcoming_map _ _ _ _ _ _ More (fun _ _ H => proj1 H))).
 Qed.
 
 Lemma upcoming_before : forall i init es z l m, l <= m ->
@@ -397,7 +578,7 @@ Lemma advance_during : forall i init es R b site u tau cmd K own h,
     Read.pending_during i init es z own h
       (fun size => size = List.length prefix /\
         ~ walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) prefix first) target -> target) ->
-  (forall bound, bound <= List.length post -> upcoming i init es z bound ->
+  (forall bound, bound <= List.length post -> upcoming_from i init es z bound previous ->
     (j = Translate.system_variant -> returned_translation i init es z bound) -> target) ->
   target.
 Proof.
@@ -417,7 +598,7 @@ Proof.
       system_data M (Invoke j args) pc pl goal ds limits G Fs P /\ System.emitted_result ds limits G Fs P result) ->
     target).
   { intros * Split Body Tail At View Later Local TypedReturn.
-    destruct (after_reply_with_suffix i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand
+    destruct (reply_headers i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand
       prefix e post previous flag s pi picks held mem j args k J Cut Start Past Seen Safe
       fs mid suffix rho out d result Split Body Tail At View Later
       ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction])) as [Short More].
@@ -480,7 +661,8 @@ Lemma advance_until_return : forall i init es R b site u tau cmd K own h,
 Proof.
   intros * Ready Ow Fit PastRows Demand PriorRows Call. intros * Cut Start Rest Past Seen Safe Inputs target Known Continue Back.
   refine (advance_during i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand PriorRows Call
-    prefix e post previous flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs target (fun H => Known (proj1 H)) _ Back).
+    prefix e post previous flag s pi picks held mem j args k J Cut Start Rest Past Seen Safe Inputs target (fun H => Known (proj1 H)) _
+    (fun bound le more => Back bound le (upcoming_map _ _ _ _ _ _ more (fun _ _ H => proj1 H)))).
   intros BuilderAt Pending. refine (Continue BuilderAt _).
   exact (Read.pending_history _ _ _ _ _ _ _ (fun _ => True) _ _ (fun _ _ => I) (fun done => done) Pending).
 Qed.
@@ -566,7 +748,7 @@ Definition guarded_entry i init es z size :=
     runs (Route.initial i init) prefix (previous,(A.outside flag st first,0)) /\
     runs (previous,(A.outside flag st first,0)) (entry :: suffix) z /\
     reached i init pi now /\ B.observes i first now /\ kept true i (snd now) /\
-    boundary j /\ bound_call (memory (src held mem)) j args.
+    boundary j /\ bound_call (memory (src held mem)) j args /\ without_terms previous.
 
 Definition resumed_after i init es z d size :=
   ordinary_translation i init es z d (List.length es - size) /\ guarded_entry i init es z size.
@@ -606,10 +788,11 @@ Lemma request_during : forall i init es R b site u tau cmd K own h,
 Proof.
   intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other Known Continue.
   assert (Go : forall left, NativeUnrTablePickedHost.at_table p = true ->
-    returned_translation i init es z left -> upcoming i init es z left -> target).
+    returned_translation i init es z left ->
+    upcoming_for i init es z (fun r post => List.length post < left /\ without_terms r) -> target).
   { intros left. induction left as [left IH] using lt_wf_ind.
     intros Table EarlierCall (prefix & e & post & prev & flag & s & pi & picks & held & mem & j & args & k & J &
-      Cut & Start & Rest & Past & Seen & Safe & Hit & Short).
+      Cut & Start & Rest & Past & Seen & Safe & Hit & Short & Clear).
     refine (Other _ _ _ _ _ _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
       (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
       (or_intror (conj Table (translation_before _ _ _ _ _ _ Short EarlierCall))) _).
@@ -624,16 +807,16 @@ Proof.
         rewrite Cut,length_app. cbn [List.length]. lia.
       - exists prefix,e,post,prev,flag,s,pi,picks,held,mem,j,args,k,J.
         exact (conj Cut (conj eq_refl (conj Start (conj Rest (conj Past (conj Seen (conj Safe (conj Hit
-          (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit))))))))). }
+          (conj (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit) Clear))))))))). }
     intros bound Tight More Return.
     assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
-    refine (IH _ Lt At _ More).
+    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H Clear)))).
     destruct (Pos.eq_dec j Translate.system_variant) as [SystemCall|OtherCall].
     - exact (Return SystemCall).
     - exact (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall). }
   destruct (first_translation i init Ready Ow Fit Check es R b site u tau cmd K own h Run Demand)
     as (prev & s & prefix & e & post & pi & picks & j & args & k & J & held & mem &
-      Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id).
+      Cut & Start & Rest & Walk & Past & Seen & Safe & Hit & Id & Clear).
   refine (Other _ _ _ _ false _ pi _ _ _ _ _ _ _ Cut Start Rest Past Seen Safe Hit
     (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit)
     (or_introl (conj Id (conj eq_refl Walk))) _).
@@ -644,7 +827,8 @@ Proof.
   { intros BuilderAt Pending. refine (Continue At BuilderAt _).
     refine (Read.pending_history _ _ _ _ _ _ _ _ _ _ _ (fun done => done) Pending).
     intros size [_ Old]. contradiction. }
-  intros bound _ Next Returned. exact (Go _ At (Returned Id) Next).
+  intros bound _ Next Returned. exact (Go _ At (Returned Id)
+    (upcoming_map _ _ _ _ _ _ Next (fun _ _ H => conj (proj1 H) (proj2 H Clear)))).
 Qed.
 
 Lemma request_returning : forall i init es R b site u tau cmd K own h,
