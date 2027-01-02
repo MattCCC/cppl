@@ -1,7 +1,17 @@
 From CppL Require NativeUnrTableCacheTag.
 Print Assumptions NativeUnrTableCacheTag.typed_value
+  NativeUnrTableCacheTag.subobject_views
   NativeUnrTableCacheTag.subobject_kinds
   NativeUnrTableCacheTag.subobject_tag
+  NativeUnrTableCacheTag.field_tag_write
+  NativeUnrTableCacheTag.field_frame_step
+  NativeUnrTableCacheTag.before_allocation
+  NativeUnrTableCacheTag.field_from_birth
+  NativeUnrTableCacheTag.inspected_container
+  NativeUnrTableCacheTag.map_kind_is
+  NativeUnrTableCacheTag.inner_map
+  NativeUnrTableCacheTag.map_preserved
+  NativeUnrTableCacheTag.cache_image_at_write
   NativeUnrTableCacheTag.tag_write
   NativeUnrTableCacheTag.tag_move
   NativeUnrTableCacheTag.prior_tag

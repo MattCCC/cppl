@@ -10,6 +10,7 @@ Print Assumptions NativeUnrTableBuilderFrame.advance_allocation
   NativeUnrTableBuilderFrame.whole_lost
   NativeUnrTableBuilderFrame.after_whole
   NativeUnrTableBuilderFrame.single_view
+  NativeUnrTableBuilderFrame.allocated_builder_at_write
   NativeUnrTableBuilderFrame.allocated_at_write
   NativeUnrTableBuilderFrame.changed_path
   NativeUnrTableBuilderFrame.changed_field

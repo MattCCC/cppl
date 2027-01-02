@@ -42,8 +42,24 @@ Proof.
   rewrite !andb_true_iff,!Pos.eqb_eq. intros [[-> ->] ->]. reflexivity.
 Qed.
 
-Lemma subobject_kinds : forall st tail w v u,
-  path_set (st::tail) w v = Some u -> (cache_tag v,non_index v) = (cache_tag u,non_index u).
+(* Once the actual Builder has been installed, a whole container update
+   must have read its receiver with the same map type. *)
+Definition map_kind T v :=
+  match v with
+  | VMap o kt vt _ => NativeCxxOperands.value_same (VMap o kt vt []) (map_value T [])
+  | _ => false end.
+
+Lemma map_kind_is : forall T v, map_kind T v = true <-> exists rows, v = map_value T rows.
+Proof.
+  intros [kt vt o] v. split.
+  - destruct v;try discriminate. cbn [map_kind]. rewrite NativeCxxOperands.value_same_iff.
+    unfold map_value. cbn [i_order i_key i_value]. intro Eq. injection Eq as -> -> ->. now eexists.
+  - intros [rows ->]. change (NativeCxxOperands.value_same (map_value (Instance kt vt o) [])
+      (map_value (Instance kt vt o) []) = true). now apply NativeCxxOperands.value_same_iff.
+Qed.
+
+Lemma subobject_views : forall T st tail w v u,
+  path_set (st::tail) w v = Some u -> (cache_tag v,non_index v,map_kind T v) = (cache_tag u,non_index u,map_kind T u).
 Proof.
   intros * Put. apply path_write_parts in Put as (old & y & Read & Sub & Write).
   destruct st,v;try discriminate Read;try discriminate Write.
@@ -54,30 +70,39 @@ Proof.
   apply row_replacement in Write as (? & ? & ? & ? & ? & ? & _ & -> & _). reflexivity.
 Qed.
 
+Lemma subobject_kinds : forall st tail w v u,
+  path_set (st::tail) w v = Some u -> (cache_tag v,non_index v) = (cache_tag u,non_index u).
+Proof. intros * Put. exact (f_equal fst (subobject_views T_values _ _ _ _ _ Put)). Qed.
+
+Lemma inner_map : forall T st tail w v u,
+  path_set (st::tail) w v = Some u -> map_kind T v = map_kind T u.
+Proof. intros * Put. exact (f_equal snd (subobject_views T _ _ _ _ _ Put)). Qed.
+
 Lemma subobject_tag : forall st tail w v u,
   path_set (st::tail) w v = Some u -> cache_tag v = cache_tag u.
 Proof. intros * Put. exact (f_equal fst (subobject_kinds _ _ _ _ _ Put)). Qed.
 
-Lemma tag_write : forall M N b p a w,
+Lemma field_tag_write : forall f (test : value -> bool),
+  (forall st tail w v u, path_set (st::tail) w v = Some u -> test v = test u) -> forall M N b p a w,
   root p = a -> assign b M p w = Some N ->
-  qualifies cache_tag (fetch M (field a)) = true ->
-  qualifies cache_tag (fetch N (field a)) = false ->
-  (path p = [] /\ qualifies cache_tag (path_get [PField F_values_] w) = false) \/
-  (path p = [PField F_values_] /\ cache_tag w = false).
+  qualifies test (fetch M (NativeCxxValue.member (at_cell a) f)) = true ->
+  qualifies test (fetch N (NativeCxxValue.member (at_cell a) f)) = false ->
+  (path p = [] /\ qualifies test (path_get [PField f] w) = false) \/
+  (path p = [PField f] /\ test w = false).
 Proof.
-  intros * Root Put Before After. subst a. unfold fetch in Before,After.
-  change (qualifies cache_tag
-    (match lookup (root p) M with Some c => path_get [PField F_values_] (contents c)
+  intros f test Preserve. intros * Root Put Before After. subst a. unfold fetch in Before,After.
+  change (qualifies test
+    (match lookup (root p) M with Some c => path_get [PField f] (contents c)
                                 | None => None end) = true) in Before.
-  change (qualifies cache_tag
-    (match lookup (root p) N with Some c => path_get [PField F_values_] (contents c)
+  change (qualifies test
+    (match lookup (root p) N with Some c => path_get [PField f] (contents c)
                                 | None => None end) = false) in After.
   unfold assign in Put. destruct (lookup (root p) M) as [[g v]|] eqn:Here;[|discriminate].
   destruct (current p _);[|discriminate]. cbn [contents] in Put.
   destruct (path_set _ _ _) as [u|] eqn:At;[|discriminate]. injection Put as <-.
   rewrite (lookup_update_same _ _ _ _ Here) in After.
   cbn [contents] in Before,After.
-  assert (Diff : path_get [PField F_values_] u <> path_get [PField F_values_] v) by congruence.
+  assert (Diff : path_get [PField f] u <> path_get [PField f] v) by congruence.
   destruct (NativeUnrContexts.one_within _ _ (different_observation _ _ _ _ _ At Diff))
     as [[tail Route]|[[|st tail] Route]].
   - rewrite Route,(descendant_observation _ _ _ _ _ At) in After.
@@ -89,8 +114,16 @@ Proof.
   - rewrite Route in At.
     destruct (strict_update _ (st::tail) _ _ _ ltac:(discriminate) At) as (x & y & Read & New & Sub).
     rewrite Read in Before. rewrite New in After. cbn [qualifies] in Before,After.
-    rewrite (subobject_tag _ _ _ _ _ Sub) in Before. congruence.
+    rewrite (Preserve _ _ _ _ _ Sub) in Before. congruence.
 Qed.
+
+Lemma tag_write : forall M N b p a w,
+  root p = a -> assign b M p w = Some N ->
+  qualifies cache_tag (fetch M (field a)) = true ->
+  qualifies cache_tag (fetch N (field a)) = false ->
+  (path p = [] /\ qualifies cache_tag (path_get [PField F_values_] w) = false) \/
+  (path p = [PField F_values_] /\ cache_tag w = false).
+Proof. exact (field_tag_write F_values_ cache_tag subobject_tag). Qed.
 
 Lemma tag_move : forall v, cache_tag v = true -> cache_tag (moved_from v) = true.
 Proof.
@@ -144,25 +177,29 @@ Proof.
   cbn [map field_get path_get step_get]. destruct (Pos.eqb _ _);[reflexivity|exact IH].
 Qed.
 
-Definition cache_read a p v :=
-  root p = a -> path p = [PField F_values_] -> cache_tag v = true.
+Section Field.
+Variable f : sym.
+Variable test : value -> bool.
 
-Definition watched a := Reading (cache_read a).
+Definition observes_field a p v :=
+  root p = a -> path p = [PField f] -> test v = true.
 
-Definition checking_cache a :=
+Definition field_watch a := Reading (observes_field a).
+
+Definition checking_field a :=
   TraceUpdates (Updates (fun n => n <> a) (fun _ => True))
-    (NativeUnrBufferUpdateScan.alternative (Updates (fun n => n <> a) (fun _ => True)) (inr (cache_read a))).
+    (NativeUnrBufferUpdateScan.alternative (Updates (fun n => n <> a) (fun _ => True)) (inr (observes_field a))).
 
-Lemma cache_frame_step : forall i a u v, advances i u v ->
-  @in_frames (watched a) (checking_cache a) (snd (snd u)) ->
-  (O.bound (world_at u) <= a \/ holds_at (field a) cache_tag u = true) ->
+Lemma field_frame_step : forall i a u v, advances i u v ->
+  @in_frames (field_watch a) (checking_field a) (snd (snd u)) ->
+  (O.bound (world_at u) <= a \/ holds_at (NativeCxxValue.member (at_cell a) f) test u = true) ->
   (forall w k K s, snd (snd u) = Running (Begin w k) K s ->
     tracked_birth w (k (at_cell (next s))) -> next s <> a) ->
-  @in_frames (watched a) (checking_cache a) (snd (snd v)).
+  @in_frames (field_watch a) (checking_field a) (snd (snd v)).
 Proof.
   intros i a [G [sigma x]] [H [tau y]] [_ (pick & e & Edge)] Fr Good Birth.
   cbn [snd] in Fr, Edge |- *.
-  assert (Seen : @reviewed_at (checking_cache a) (watched a) x).
+  assert (Seen : @reviewed_at (checking_field a) (field_watch a) x).
   { split;[|intros w k K s Is;split;[exact (Birth _ _ _ _ Is)|intros;exact I]]. intros p k K s v Is Get Root Path.
     assert (Read : O.store_of x = Some s /\ O.bound (world_at (G,(sigma,x))) = next s).
     { destruct Is as [-> | ->]; split;reflexivity. }
@@ -177,30 +214,95 @@ Proof.
     - unfold holds_at in Safe. cbn [snd] in Safe. rewrite Store in Safe.
       unfold fetch in Safe. cbn [root at_cell NativeCxxValue.member] in Safe. rewrite Here in Safe.
       destruct (current p c);[|discriminate]. rewrite Path in Get.
-      change (qualifies cache_tag (path_get [PField F_values_] (contents c)) = true) in Safe.
+      change (qualifies test (path_get [PField f] (contents c)) = true) in Safe.
       rewrite Get in Safe. exact Safe. }
   unfold stepping, pace in Edge.
   destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y']|] eqn:One;[|discriminate].
   injection Edge as _ _ Eq. subst y.
-  exact (@in_frames_if (watched a) (checking_cache a) _ _ _ _ _ Seen Fr (NativeUnrBufferUpdateEntry.updated_entry (Updates (fun n => n <> a) (fun _ => True)) (inr (cache_read a)) x Fr) One).
+  exact (@in_frames_if (field_watch a) (checking_field a) _ _ _ _ _ Seen Fr (NativeUnrBufferUpdateEntry.updated_entry (Updates (fun n => n <> a) (fun _ => True)) (inr (observes_field a)) x Fr) One).
 Qed.
 
-Lemma future_frames : forall i G d a,
+Lemma before_allocation : forall i G d a,
   checking i -> owed i -> led i G d -> O.bound (world_at (G,d)) <= a ->
-  @in_frames (watched a) (checking_cache a) (snd d).
+  @in_frames (field_watch a) (checking_field a) (snd d).
 Proof.
   intros * Check Ow Run. induction Run as [sigma|G [sigma x] pick e y Run IH Step];intro Bound.
-  - eexists. apply (@begun_in (checking_cache a) (watched a) startable i Ow).
+  - eexists. apply (@begun_in (checking_field a) (field_watch a) startable i Ow).
     destruct i;reflexivity.
   - assert (Edge : advances i (G,(sigma,x)) (ghosted G x,y)).
     { split;[reflexivity|]. exists pick,e. exact Step. }
     pose proof (suffix_later i _ _ Check Ow (rt_step _ _ _ _ Edge) Run) as [_ Later].
     pose proof (Nat.le_trans _ _ _ (O.later_bound _ _ Later) Bound) as Old.
-    refine (cache_frame_step _ _ _ _ Edge (IH Old) (or_introl Old) _).
+    refine (field_frame_step _ _ _ _ Edge (IH Old) (or_introl Old) _).
     cbn [snd]. intros w k K s -> _ Same.
     pose proof (NativeUnrBufferSelectorPointer.begin_before i G sigma K s w k _ _ Check Ow Run Edge (rt_refl _ _ _)) as Before.
     subst a. exact (Nat.lt_irrefl _ (Nat.lt_le_trans _ _ _ Before Bound)).
 Qed.
+
+Lemma field_from_birth : forall i z a fs k, checking i -> owed i ->
+  allocation i z a (VObj C_Builder fs) k ->
+  qualifies test (field_get f fs) = true ->
+  (forall G sigma K s b p w h N,
+    led i G (sigma,Running (Write b p w h) K s) ->
+    @in_frames (field_watch a) (checking_field a) (Running (Write b p w h) K s) ->
+    root p = a -> assign b (memory s) p w = Some N ->
+    qualifies test (fetch (memory s) (NativeCxxValue.member (at_cell a) f)) = true ->
+    qualifies test (fetch N (NativeCxxValue.member (at_cell a) f)) = false -> False) ->
+  @in_frames (field_watch a) (checking_field a) (snd (snd z)) /\
+  holds_at (NativeCxxValue.member (at_cell a) f) test z = true.
+Proof.
+  intros * Check Ow (G & sigma & K & s & BeginAt & <- & Walk) Init Preserve.
+  set (v := VObj C_Builder fs) in *.
+  set (u := (ghosted G (Running (Begin v k) K s),
+    (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)))) in *.
+  assert (Start : prefix_at i u).
+  { exact (LedNext i _ _ (reply_at (environment i) 0) (BeginCell v)
+      (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)) BeginAt eq_refl). }
+  assert (Below : next s < O.bound (world_at u)) by exact (Nat.lt_succ_diag_r _).
+  assert (Frame : @in_frames (field_watch (next s)) (checking_field (next s)) (snd (snd u))).
+  { assert (Edge : advances i (G,(sigma,Running (Begin v k) K s)) u).
+    { split;[reflexivity|]. exists (reply_at (environment i) 0),(BeginCell v). reflexivity. }
+    refine (field_frame_step _ _ _ _ Edge
+      (before_allocation _ _ _ _ Check Ow BeginAt (Nat.le_refl (next s))) (or_introl (Nat.le_refl _)) _).
+    intros w h J t Eq [_ Apart]. injection Eq as <- <- <- <-. discriminate Apart. }
+  assert (Good : holds_at (NativeCxxValue.member (at_cell (next s)) f) test u = true).
+  { change (qualifies test (fetch (memory (born v s)) (NativeCxxValue.member (at_cell (next s)) f)) = true).
+    unfold fetch. cbn [root NativeCxxValue.member at_cell memory born lookup]. rewrite Nat.eqb_refl.
+    change (qualifies test (match field_get f fs with Some x => Some x | None => None end) = true).
+    destruct (field_get f fs);exact Init. }
+  clearbody u. revert Start Below Frame Good.
+  induction Walk as [x y Edge|x|x y z First IH _ Rest];intros Start Below Frame Good.
+  - split.
+    + refine (field_frame_step _ _ _ _ Edge Frame (or_intror Good) _).
+      destruct x as [H [tau c]]. cbn [snd]. intros w h J t -> _ Same.
+      change (next s < next t) in Below. now rewrite Same in Below;apply (Nat.lt_irrefl _ Below).
+    + destruct (holds_at (NativeCxxValue.member (at_cell (next s)) f) test y) eqn:Final;[reflexivity|].
+      destruct (projection_changed i (NativeCxxValue.member (at_cell (next s)) f) test _ _ Check Ow Start Below Edge Good Final)
+        as (H & tau & b & p & w & h & J & t & M & -> & -> & Root & Put).
+      exfalso. exact (Preserve _ _ _ _ _ _ _ _ _ Start Frame Root Put Good Final).
+  - now split.
+  - destruct (suffix_later _ _ _ Check Ow First Start) as [Run Later].
+    destruct (IH Start Below Frame Good) as [Seen Safe].
+    exact (Rest Run (Nat.lt_le_trans _ _ _ Below (O.later_bound _ _ Later)) Seen Safe).
+Qed.
+End Field.
+
+Definition cache_read := observes_field F_values_ cache_tag.
+Definition watched := field_watch F_values_ cache_tag.
+Definition checking_cache := checking_field F_values_ cache_tag.
+
+Lemma cache_frame_step : forall i a u v, advances i u v ->
+  @in_frames (watched a) (checking_cache a) (snd (snd u)) ->
+  (O.bound (world_at u) <= a \/ holds_at (field a) cache_tag u = true) ->
+  (forall w k K s, snd (snd u) = Running (Begin w k) K s ->
+    tracked_birth w (k (at_cell (next s))) -> next s <> a) ->
+  @in_frames (watched a) (checking_cache a) (snd (snd v)).
+Proof. exact (field_frame_step F_values_ cache_tag). Qed.
+
+Lemma future_frames : forall i G d a,
+  checking i -> owed i -> led i G d -> O.bound (world_at (G,d)) <= a ->
+  @in_frames (watched a) (checking_cache a) (snd d).
+Proof. exact (before_allocation F_values_ cache_tag). Qed.
 
 Lemma preceding_frames : forall i a u x, checking i -> owed i ->
   before_loss i (field a) cache_tag u x ->
@@ -314,36 +416,9 @@ Proof.
        intro Image. pose proof (builder_tag _ Image) as Good.
        cbn [path_get step_get] in Good.
        destruct (field_get F_values_ fs);cbn [qualifies] in *;congruence. }
-  destruct Born as (G & sigma & K & s & BeginAt & <- & Walk).
-  set (v := VObj C_Builder fs) in *.
-  set (u := (ghosted G (Running (Begin v k) K s),
-    (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)))) in *.
-  assert (Start : prefix_at i u).
-  { exact (LedNext i _ _ (reply_at (environment i) 0) (BeginCell v)
-      (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)) BeginAt eq_refl). }
-  assert (Good : holds_at (field (next s)) cache_tag u = true).
-  { change (qualifies cache_tag (fetch (memory (born v s)) (field (next s))) = true).
-    unfold fetch. cbn [root NativeCxxValue.member at_cell memory born lookup].
-    rewrite Nat.eqb_refl.
-    change (qualifies cache_tag (match field_get F_values_ fs with
-      | Some x => Some x | None => None end) = true).
-    destruct (field_get F_values_ fs);exact Tag. }
-  destruct (first_loss _ (advances i) _ _ _ Walk Good Final)
-    as (x & y & Prefix & Before & Edge & After & Rest).
-  assert (Seen : @in_frames (watched (next s)) (checking_cache (next s)) (snd (snd x))).
-  { refine (preceding_frames _ _ _ _ Check Ow Prefix Start (Nat.lt_succ_diag_r (next s)) _).
-    assert (Edge0 : advances i (G,(sigma,Running (Begin v k) K s)) u).
-    { split;[reflexivity|]. exists (reply_at (environment i) 0),(BeginCell v). reflexivity. }
-    refine (cache_frame_step _ _ _ _ Edge0
-      (future_frames _ _ _ _ Check Ow BeginAt (Nat.le_refl (next s))) (or_introl (Nat.le_refl _)) _).
-    intros w h J t Eq [_ Apart]. injection Eq as <- <- <- <-.
-    discriminate Apart. }
-  pose proof (followed_before _ _ _ _ _ Prefix) as Earlier.
-  destruct (suffix_later _ _ _ Check Ow Earlier Start) as [Now Later].
-  pose proof (Nat.lt_le_trans _ _ _ (Nat.lt_succ_diag_r (next s)) (O.later_bound _ _ Later)) as Below.
-  destruct (projection_changed i (field (next s)) _ _ _ Check Ow Now Below Edge Before After)
-    as (H & tau & b & p & w & h & J & t & M & -> & -> & Root & Put).
-  exact (tag_cause _ _ _ _ _ _ _ _ _ _ _ Ow Now Seen Root Put Before After).
+  pose proof (proj2 (field_from_birth F_values_ cache_tag _ _ _ _ _ Check Ow Born Tag
+    (fun G tau K s b p w h N => tag_cause i G tau K s b p w h a N Ow))) as Good.
+  congruence.
 Qed.
 
 Definition cache_inputs := forall i, checking i -> owed i -> ready i ->
@@ -518,14 +593,14 @@ Proof.
     (recorded_frames i z sites (earlier_read i z) (fun _ _ H => H) Birth _ _ Ow Run (rt_refl _ _ _))).
 Qed.
 
-Lemma protected_container : forall i G sigma K s p w k pre f,
-  let d := (sigma,Running (Write true p w k) K s) in
-  owed i -> led i G d -> path p = pre ++ [PField f] -> plain_update_field f = false ->
+Lemma inspected_container : forall sites allow K s p w k pre f,
+  @in_frames (Reading allow) (trace_updates sites allow) (Running (Write true p w k) K s) ->
+  path p = pre ++ [PField f] -> plain_update_field f = false ->
   (structure w \/ exists o key item rows, fetch (memory s) p = Some (VMap o key item rows)) ->
-  container_value w /\ @same_container (Reading (earlier_read i (G,d))) p w.
+  container_value w /\ @same_container (Reading allow) p w.
 Proof.
-  intros * Ow Run At Guard Before.
-  destruct (structural_write _ _ _ _ _ _ _ _ Ow Run) as [Issued|[[(old & Get & Op) Site]|Sub]];[exact Issued| |].
+  intros * Run At Guard Before.
+  destruct (inspected_write _ _ _ _ _ _ _ Run) as [Issued|[[(old & Get & Op) Site]|Sub]];[exact Issued| |].
   - assert (Large : structure w).
     { destruct Before as [Large|(o & key & item & rows & Before)];[exact Large|].
       rewrite Before in Get. injection Get as <-.
@@ -539,6 +614,114 @@ Proof.
   - destruct Sub as (head & st & Tail & Kind). rewrite At in Tail.
     apply app_inj_tail in Tail as [_ <-]. destruct Kind as [[j Eq]|Eq];[discriminate|].
     injection Eq as ->. discriminate Guard.
+Qed.
+
+Lemma protected_container : forall i G sigma K s p w k pre f,
+  let d := (sigma,Running (Write true p w k) K s) in
+  owed i -> led i G d -> path p = pre ++ [PField f] -> plain_update_field f = false ->
+  (structure w \/ exists o key item rows, fetch (memory s) p = Some (VMap o key item rows)) ->
+  container_value w /\ @same_container (Reading (earlier_read i (G,d))) p w.
+Proof.
+  intros * Ow Run.
+  exact (inspected_container (Updates (writable_slot i (G,d)) (fun _ => True))
+    (earlier_read i (G,d)) K s p w k pre f
+    (recorded_frames i (G,d) (Updates (writable_slot i (G,d)) (fun _ => True)) (earlier_read i (G,d)) (fun _ _ H => H)
+      ltac:(intros a v h Open;split;[intro Allowed;exists v,h;now split|intros;exact I]) _ _ Ow Run (rt_refl _ _ _))).
+Qed.
+
+Lemma map_preserved : forall i G sigma K s b p w h a f T N,
+  owed i -> led i G (sigma,Running (Write b p w h) K s) ->
+  @in_frames (field_watch f (map_kind T) a) (checking_field f (map_kind T) a)
+    (Running (Write b p w h) K s) ->
+  plain_update_field f = false ->
+  (forall v, range_field f = false -> member_initialized f v -> map_kind T v = true) ->
+  root p = a -> assign b (memory s) p w = Some N ->
+  qualifies (map_kind T) (fetch (memory s) (NativeCxxValue.member (at_cell a) f)) = true ->
+  qualifies (map_kind T) (fetch N (NativeCxxValue.member (at_cell a) f)) = false -> False.
+Proof.
+  intros * Ow Run Seen Guard Init Root Put Before After.
+  destruct (field_tag_write f (map_kind T) (inner_map T) _ _ _ _ _ _ Root Put Before After)
+    as [[Whole Lost]|[Path Lost]].
+  - destruct b.
+    + destruct (inspected_write (Updates (fun n => n <> a) (fun _ => True))
+        (observes_field f (map_kind T) a) _ _ _ _ _ Seen) as [[Container _]|[[_ Site]|Sub]].
+      * destruct w;try contradiction;discriminate Lost.
+      * assert (Large : structure w) by (destruct w;try exact I;discriminate Lost).
+        exact (proj2 (Site Large) Whole Root).
+      * exact (subscript_not_whole _ Sub Whole).
+    + destruct (whole_store _ _ _ _ _ _ _ _ _ Ow Run Whole)
+        as [[Wrong _]|(old & Get & Op)];[discriminate|].
+      destruct (nonstructural _ _ Op) as [[Leaf _]|[_ Move]].
+      * cbn [path_get] in Lost. rewrite (leaf_step _ Leaf) in Lost. discriminate.
+      * rewrite Move in Lost.
+        destruct (path_get [PField f] (moved_from old)) eqn:Now;[|discriminate Lost].
+        destruct (moved_projection _ _ _ Now) as (x & Sub & ->).
+        unfold fetch in Get,Before. rewrite Root in Get. cbn [root at_cell NativeCxxValue.member] in Before.
+        destruct (lookup a _) as [c|];[|discriminate]. destruct (current p _);[|discriminate].
+        rewrite Whole in Get. injection Get as <-.
+        change (qualifies (map_kind T) (path_get [PField f] (contents c)) = true) in Before.
+        rewrite Sub in Before. cbn [qualifies] in Before,Lost.
+        apply map_kind_is in Before as [rows ->]. apply (Bool.diff_true_false).
+        rewrite <- Lost. symmetry. apply map_kind_is. exists []. reflexivity.
+  - assert (Read : exists rows, fetch (memory s) p = Some (map_value T rows)).
+    { unfold assign in Put. unfold fetch in Before |- *. rewrite Root in Put |- *.
+      cbn [root NativeCxxValue.member at_cell] in Before.
+      destruct (lookup a _) as [c|];[|discriminate]. destruct (current p _);[|discriminate].
+      change (qualifies (map_kind T) (path_get [PField f] (contents c)) = true) in Before.
+      rewrite Path. destruct (path_get [PField f] (contents c)) as [v|] eqn:Old.
+      - cbn [qualifies] in Before. apply map_kind_is in Before as [rows ->]. now exists rows.
+      - rewrite Path in Put. cbn [path_get] in Old. destruct (step_get (PField f) (contents c)) eqn:Step;try discriminate.
+        cbn [path_set] in Put. rewrite Step in Put. discriminate. }
+    destruct Read as [rows Read]. destruct b.
+    + assert (Input : exists o kt vt entries, fetch (memory s) p = Some (VMap o kt vt entries))
+        by (do 4 eexists;exact Read).
+      destruct (inspected_container (Updates (fun n => n <> a) (fun _ => True))
+        (observes_field f (map_kind T) a) _ _ _ _ _ [] f Seen Path Guard
+        (or_intror Input)) as [Container Same].
+      destruct w;try contradiction.
+      all: first [destruct Same as [u [From _]]|destruct Same as [u From]];
+        specialize (From Root Path);cbn [map_kind] in From,Lost;congruence.
+    + destruct (classified_store _ _ _ _ _ _ _ (NativeUnrBufferClosures.frames_along _ _ _ Ow Run))
+        as [[Bad _]|[[_ [(q & g & Eq & Range & _ & Open) _]]|[(old & Get & Op)|[(pre & last & Eq & Which) _]]]].
+      * discriminate.
+      * rewrite Eq in Path. change (path q ++ [PField g] = [] ++ [PField f]) in Path.
+        apply app_inj_tail in Path as [_ Same]. injection Same as ->. rewrite (Init _ Range Open) in Lost. discriminate.
+      * rewrite Read in Get. injection Get as <-. destruct (nonstructural _ _ Op) as [[_ [Bad _]]|[_ ->]];
+          [discriminate|].
+        assert (Same : map_kind T (map_value T []) = true) by (apply map_kind_is;now exists []).
+        exact (Bool.diff_true_false (eq_trans (eq_sym Same) Lost)).
+      * rewrite Path in Eq. change ([] ++ [PField f] = pre ++ [last]) in Eq.
+        apply app_inj_tail in Eq as [_ <-]. destruct Which as [[j Eq]|Eq];[discriminate|].
+        injection Eq as ->. discriminate Guard.
+Qed.
+
+Lemma cache_image_at_write : forall i G sigma K s b p w h a N fs k T rows g,
+  let d := (sigma,Running (Write b p w h) K s) in
+  checking i -> owed i -> led i G d ->
+  allocation i (G,d) a (VObj C_Builder fs) k ->
+  field_get F_values_ fs = Some (map_value T_values []) ->
+  root p = a -> assign b (memory s) p w = Some N ->
+  map_at T rows g s (field a) -> fetch N (field a) = Some w ->
+  T = T_values /\ exists updated, w = map_value T updated.
+Proof.
+  intros * Check Ow Run Born Fresh Root Put Map Updated.
+  assert (Init : forall v, range_field F_values_ = false ->
+      member_initialized F_values_ v -> map_kind T_values v = true).
+  { intros v _ Default. apply map_kind_is. exists []. exact (Default eq_refl). }
+  assert (Good : qualifies (map_kind T_values) (field_get F_values_ fs) = true).
+  { rewrite Fresh. apply map_kind_is. now exists []. }
+  pose proof (fun G sigma K s b p w h N Run Seen =>
+    map_preserved i G sigma K s b p w h a F_values_ T_values N Ow Run Seen eq_refl Init) as Safe.
+  destruct (field_from_birth _ _ _ _ _ _ _ Check Ow Born Good Safe) as [Frame Before].
+  change (qualifies (map_kind T_values) (fetch (memory s) (field a)) = true) in Before.
+  assert (Typed : T = T_values).
+  { rewrite (map_fetch _ _ _ _ _ Map) in Before. cbn [qualifies] in Before.
+    apply map_kind_is in Before as [xs Eq].
+    destruct T as [kt vt o]. unfold map_value,T_values in Eq. cbn [i_order i_key i_value] in Eq.
+    injection Eq as -> -> -> _. reflexivity. }
+  subst T. split;[reflexivity|]. apply map_kind_is.
+  destruct (map_kind T_values w) eqn:Now;[reflexivity|].
+  exfalso. refine (Safe _ _ _ _ _ _ _ _ _ Run Frame Root Put Before _). now rewrite Updated.
 Qed.
 
 Definition key_history i z := Updates (fun _ => True) (fun a =>

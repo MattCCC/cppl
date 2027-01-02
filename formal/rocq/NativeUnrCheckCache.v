@@ -188,6 +188,80 @@ Proof.
   injection Empty as ->. destruct j;discriminate Get.
 Qed.
 
+From CppL Require NativeUnrBufferStack NativeUnrBufferReview.
+
+Lemma no_typed_move : forall v fields, moved_from v <> VObj C_TypedTerm fields.
+Proof.
+  intros v fields. destruct v;try discriminate. cbn [moved_from].
+  match goal with
+  | |- context[Pos.eqb ?c s_pair] => destruct (Pos.eqb c s_pair) eqn:Test;[|discriminate];
+      intro Eq;injection Eq as -> _;discriminate Test
+  end.
+Qed.
+
+Definition edit_source i G tau F s replace dest w k f (rs : list (value * value)) :=
+  let d := (tau,Running (Write replace dest w k) F s) in
+  let observed := @NativeUnrBufferStack.same_container
+    (NativeUnrBufferReview.Reading (NativeUnrTableCacheTag.earlier_read i (G,d))) dest w in
+  (NativeCxxValue.path dest = [PField f] -> NativeUnrBufferStack.plain_update_field f = false ->
+     replace = true -> observed) /\
+  (forall j, NativeCxxValue.path dest = [PField f;PRow j] ->
+     replace = false /\ exists key item, nth_error rs j = Some (key,item) /\
+       w = moved_from (VPair key item)) /\
+  (forall j, NativeCxxValue.path dest = [PField f;PRow j;PField s_first] ->
+     forall fields, w <> VObj C_TypedTerm fields).
+
+Lemma field_edit_source : forall i G tau F s replace dest w k N a f T rs g,
+  owed i -> NativeUnrBufferJoin.led i G (tau,Running (Write replace dest w k) F s) ->
+  map_at T rs g s (field a f) -> assign replace (memory s) dest w = Some N ->
+  root dest = a -> NativeUnrCheckSlots.map_effect N a f T rs replace dest w ->
+  edit_source i G tau F s replace dest w k f rs.
+Proof.
+  intros * Ow Run Map Put Root Effect.
+  split.
+  { intros Path Guard ->.
+    refine (proj2 (NativeUnrTableCacheTag.protected_container _ _ _ _ _ _ _ _ [] f
+      Ow Run Path Guard (or_intror _))).
+    destruct Map as (v & Lookup & _ & Field).
+    change (lookup a (memory s) = Some (Cell g v)) in Lookup.
+    change (path_get [PField f] v = Some (map_value T rs)) in Field.
+    unfold assign in Put. unfold fetch. rewrite Root,Lookup in Put |- *.
+    destruct (current dest _);[|discriminate].
+    change (exists o kt vt entries, path_get (NativeCxxValue.path dest) v = Some (VMap o kt vt entries)).
+    rewrite Path,Field. do 4 eexists;reflexivity. }
+  split;[exact (NativeUnrCheckSlots.pair_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Run Map Put Root Effect)|].
+  intros j Path fields Eq.
+  destruct (NativeUnrCheckSlots.nested_object _ _ _ _ _ _ _ _ _ [PField f;PRow j] (PField s_first)
+    Ow Run Path ltac:(discriminate) (or_intror eq_refl) _ _ Eq) as [_ (old & _ & Move)].
+  exact (no_typed_move old fields (eq_trans (eq_sym Move) Eq)).
+Qed.
+
+From CppL Require NativeKernelLinearValues NativeKernelDefine.
+
+Lemma direct_key_write : forall i G tau F s replace dest w k f rs j suffix
+    key item c first lhs second rhs updated,
+  edit_source i G tau F s replace dest w k f rs ->
+  NativeCxxValue.path dest = PField f :: PRow j :: suffix ->
+  nth_error rs j = Some (key,item) ->
+  path_set suffix w (VPair key item) = Some (VObj c [(first,lhs);(second,rhs)]) ->
+  list_set j (lhs,rhs) rs = Some updated ->
+  suffix = [] \/ suffix = [PField s_first] ->
+  forall keys, map fst updated <> map NativeKernelLinearValues.enc_key keys.
+Proof.
+  intros * (_ & Pair & Key) Path Index Write Change Direct keys Typed.
+  pose proof (NativeKernelDefine.list_get_set _ _ _ _ _ Change) as At.
+  pose proof (in_map fst _ _ (nth_error_In _ _ At)) as Found.
+  rewrite Typed in Found. apply in_map_iff in Found as ([[u sign] term] & Eq & _).
+  change (enc_typed u sign term = lhs) in Eq.
+  destruct Direct as [->| ->].
+  - destruct (Pair _ Path) as [_ (a & b & Hit & Move)]. rewrite Index in Hit. injection Hit as <- <-.
+    rewrite Move in Write.
+    change (Some (VPair (moved_from key) (moved_from item)) = Some (VObj c [(first,lhs);(second,rhs)])) in Write.
+    injection Write as _ _ <- _ _. exact (no_typed_move key _ (eq_sym Eq)).
+  - change (Some (VPair w item) = Some (VObj c [(first,lhs);(second,rhs)])) in Write. injection Write as _ _ <- _ _.
+    exact (Key _ Path _ (eq_sym Eq)).
+Qed.
+
 Definition field_transition f T i init es z a
     (keep : list (value * value) -> bool -> place -> value -> NativeCxxLogic.heap -> Prop) :=
   exists prefix y out post b site rs g pi G tau F s replace dest w k N,
@@ -201,7 +275,9 @@ Definition field_transition f T i init es z a
     NativeUnrBufferJoin.led i G d /\ B.observes i p d /\
     map_at T rs g s (field a f) /\ assign replace (memory s) dest w = Some N /\
     root dest = a /\ NativeUnrCheckSlots.map_effect N a f T rs replace dest w /\
-    (f = F_values_ -> T = T_values -> NativeCxxValue.path dest = [PField f] -> NativeUnrTableCacheTag.cache_tag w = true) /\
+    (edit_source i G tau F s replace dest w k f rs /\
+     (f = F_values_ -> NativeCxxValue.path dest = [PField f] ->
+       T = T_values /\ exists updated, w = map_value T updated)) /\
     keep rs replace dest w N.
 
 Definition cache_transition := field_transition F_values_ T_values.
@@ -255,23 +331,21 @@ Proof.
     (conj Past (conj Led (conj Base (conj Map (conj Put (conj (eq_sym Root)
     (conj Effect _))))))))))))).
   split.
-  { intros -> -> Full. destruct replace.
-    - destruct Change as (history & current & events & last & t & stamp & t' &
-        _ & Obs & _ & _ & _ & _ & _ & _ & Low & _).
-      pose proof (single_view _ _ _ _ Zero Outside Obs Base) as Eq. subst current.
-      change (a < count (tau,Running (Write true dest w k) F m)) in Low.
-      rewrite (P.on_time _ _ _ Obs) in Low.
-      destruct (allocated_at_write _ _ _ _ _ _ Ready Check Ow Fit Earlier Life
-        _ _ _ _ _ _ _ _ _ Head ltac:(lia) Zero Outside Base Low)
-        as (H & fields & initk & _ & Born & Image).
-      destruct (NativeUnrTableCacheTag.cache_tag w) eqn:Tag;[reflexivity|].
-      exfalso. exact (NativeUnrTableCacheTag.cache_replacement a F m dest w k
-        (builder_frames _ _ _ _ _ Check Ow Born Image) (eq_sym Root) (or_intror (conj Full Tag))).
-    - destruct Effect as [(_ & _ & _ & [[Bad _]|[_ Init]])|
-        (j & tail' & key & val & tag & first & lhs & second & rhs & updated & Row & _)].
-      + discriminate Bad.
-      + destruct Init as [(base & _ & _ & Empty)| ->];[rewrite (Empty eq_refl)|];reflexivity.
-      + rewrite Full in Row. discriminate. }
+  { split;[exact (field_edit_source _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Ow Led Map Put (eq_sym Root) Effect)|].
+    intros -> Full.
+    destruct Change as (history & current & events & last & t & stamp & t' &
+      _ & Obs & _ & _ & _ & _ & _ & _ & Low & _).
+    pose proof (single_view _ _ _ _ Zero Outside Obs Base) as Eq. subst current.
+    change (a < count (tau,Running (Write replace dest w k) F m)) in Low.
+    rewrite (P.on_time _ _ _ Obs) in Low.
+    destruct (allocated_builder_at_write _ _ _ _ _ _ Ready Check Ow Fit Earlier Life
+      _ _ _ _ _ _ _ _ _ Head ltac:(lia) Zero Outside Base Low)
+      as (H & fields & initk & Run & Born & _ & Fresh).
+    destruct Effect as [(_ & Updated & _)|
+      (j & tail' & key & val & tag & first & lhs & second & rhs & updated & Row & _)].
+    2: { rewrite Full in Row. discriminate. }
+    exact (NativeUnrTableCacheTag.cache_image_at_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      Check Ow Run Born Fresh (eq_sym Root) Put Map Updated). }
   split;[reflexivity|]. intros updated After Nonempty.
   exists ((pre ++ before) ++ [ChangeCell replace dest w]),out,rest.
   split;[rewrite Cut,<- (app_assoc (pre ++ before) [ChangeCell replace dest w] rest);reflexivity|].
@@ -358,12 +432,12 @@ Definition crossing f T s cmd (test : list (value * value) -> Prop) old (replace
   test old /\
   ((NativeCxxValue.path dest = [PField f] /\
     ((exists updated, w = map_value T updated /\ ~ test updated) \/
-     ((forall updated, w <> map_value T updated) /\
-      (f = F_values_ -> T = T_values -> replace = true /\
-        ((exists text, w = VStr text) \/ exists ty xs, w = VVec ty xs))))) \/
+     ((forall updated, w <> map_value T updated) /\ f <> F_values_))) \/
    exists j tail updated,
      NativeCxxValue.path dest = PField f :: PRow j :: tail /\
-     (tail = [] \/ exists rest, tail = PField s_first :: rest) /\
+     ((exists child rest, tail = PField s_first :: child :: rest) \/
+      ((tail = [] \/ tail = [PField s_first]) /\
+       forall keys, map fst updated <> map NativeKernelLinearValues.enc_key keys)) /\
      observed_receiver s cmd = None /\
      fetch N (field (root dest) f) = Some (map_value T updated) /\
      List.length updated = List.length old /\ ~ test updated).
@@ -383,10 +457,10 @@ Proof.
   intros. unfold query_rows. destruct (observed_receiver s cmd).
   - apply Nat.eq_decidable.
   - assert (Dec : forall u v : NativeCxxValue.value, {u = v} + {u <> v}).
-        { intros u v. destruct (NativeCxxOperands.value_same u v) eqn:Test.
-          - left. now apply NativeCxxOperands.value_same_iff.
-          - right. intros ->. rewrite (proj2 (NativeCxxOperands.value_same_iff v v) eq_refl) in Test. discriminate. }
-        destruct (list_eq_dec Dec (map fst now) (map fst rs));[now left|now right].
+    { intros u v. destruct (NativeCxxOperands.value_same u v) eqn:Test.
+      - left. now apply NativeCxxOperands.value_same_iff.
+      - right. intros ->. rewrite (proj2 (NativeCxxOperands.value_same_iff v v) eq_refl) in Test. discriminate. }
+    destruct (list_eq_dec Dec (map fst now) (map fst rs));[now left|now right].
 Qed.
 
 (* Cross the first change in the chosen observation. The same induction
@@ -441,16 +515,7 @@ Proof.
         change (NativeCxxOperands.value_same (map_value T us) (map_value T us) = false) in Test.
         rewrite (proj2 (NativeCxxOperands.value_same_iff _ _) eq_refl) in Test. discriminate. }
       apply Finish. split;[exact Same|left]. split;[exact Full|right]. split;[exact Other|].
-      intros Fld TypeOf. subst f T. specialize (Tag eq_refl eq_refl Full).
-      destruct Kind as [[Flag Container]|[_ Init]].
-      * split;[exact Flag|]. destruct w;try contradiction Container.
-        -- left. now eexists.
-        -- right. do 2 eexists;reflexivity.
-        -- exfalso. match type of Tag with
-           | NativeUnrTableCacheTag.cache_tag (VMap ?o ?kt ?ty ?us) = true =>
-             apply (Other us);rewrite <- (NativeUnrTableCacheTag.typed_value (Instance kt ty o) us Tag);reflexivity
-           end.
-      * exfalso. apply (Other []). destruct Init as [(base & _ & _ & Empty)|Moved];[exact (Empty eq_refl)|exact Moved].
+      intro Cache. destruct (proj2 Tag Cache Full) as [_ [us Present]]. exact (Other us Present).
   - destruct Row as (j & suffix & key & val & tag & first & lhs & second & rhs & updated &
       Path & _ & Item & Write & Edit & _ & After).
     pose proof (NativeCxxHeapLogic.list_set_length _ _ _ _ _ Edit) as Size.
@@ -459,11 +524,16 @@ Proof.
     destruct (observed_receiver s cmd) as [q|] eqn:Seen.
     { exfalso. apply Diff. refine (Respect _ _ Same _). unfold query_rows. now rewrite Seen. }
     split;[|rewrite Root;exact (conj eq_refl (conj After (conj Size Diff)))].
-    destruct suffix as [|st tail];[now left|right].
+    assert (Direct := direct_key_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      (proj1 Tag) Path Item Write Edit).
+    destruct suffix as [|st tail].
+    { right. split;[now left|apply Direct;now left]. }
     destruct st as [name| | | | | | |];try discriminate Write.
     cbn [path_set step_get VPair field_get] in Write.
     destruct (Pos.eqb name s_first) eqn:First.
-    + apply Pos.eqb_eq in First. now exists tail;subst name.
+    + apply Pos.eqb_eq in First. subst name. destruct tail as [|child path'].
+      * right. split;[now right|apply Direct;now right].
+      * left. now exists child,path'.
     + destruct (Pos.eqb name s_second) eqn:Second;[|discriminate].
       destruct (path_set tail w val) as [v|];[|discriminate].
       apply Pos.eqb_eq in Second. subst name. injection Write as _ _ <- _ _.

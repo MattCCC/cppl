@@ -51,33 +51,12 @@ Lemma builder_frames : forall i z a fs k,
   builder_image (VObj C_Builder fs) ->
   @in_frames (watched a) (checking_cache a) (snd (snd z)).
 Proof.
-  intros i z a fs k Check Ow (G & sigma & K & s & BeginAt & <- & Walk) Image.
-  set (v := VObj C_Builder fs) in *.
-  set (u := (ghosted G (Running (Begin v k) K s),
-    (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)))) in *.
-  assert (Start : prefix_at i u).
-  { exact (LedNext i _ _ (reply_at (environment i) 0) (BeginCell v)
-      (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born v s)) BeginAt eq_refl). }
-  assert (Birth : allocation i u (next s) v k).
-  { exists G,sigma,K,s. exact (conj BeginAt (conj eq_refl (rt_refl _ _ _))). }
-  assert (Before : forall y, NativeUnrBufferOrigins.follows i u y ->
-      before_loss i (field (next s) F_values_) cache_tag u y).
-  { intros y Path. assert (Build : forall x w, NativeUnrBufferOrigins.follows i x w ->
-        allocation i x (next s) v k -> before_loss i (field (next s) F_values_) cache_tag x w).
-    { intros x w Tail. induction Tail as [x w One|x|x y' w First IH _ Rest];intro Born.
-      - apply rt_step. split;[exact One|].
-        destruct (holds_at (field (next s) F_values_) cache_tag x) eqn:Ok;[reflexivity|].
-        exfalso. exact (proj2 (cache_loss i x _ fs k Check Ow Born Ok) Image).
-      - apply rt_refl.
-      - exact (rt_trans _ _ _ _ _ (IH Born) (Rest (advance_allocation _ _ _ _ _ _ Born First))). }
-    exact (Build _ _ Path Birth). }
-  refine (preceding_frames _ _ _ _ Check Ow (Before _ Walk) Start (Nat.lt_succ_diag_r (next s)) _).
-  assert (Edge : advances i (G,(sigma,Running (Begin v k) K s)) u).
-  { split;[reflexivity|]. exists (reply_at (environment i) 0),(BeginCell v). reflexivity. }
-  refine (cache_frame_step _ _ _ _ Edge
-    (future_frames _ _ _ _ Check Ow BeginAt (Nat.le_refl (next s))) (or_introl (Nat.le_refl _)) _).
-  intros w h J t Eq [_ Apart]. injection Eq as <- <- <- <-.
-  discriminate Apart.
+  intros * Check Ow Born Image.
+  pose proof (builder_tag _ Image) as Init.
+  assert (Tag : qualifies cache_tag (field_get F_values_ fs) = true).
+  { cbn [path_get step_get] in Init. destruct (field_get F_values_ fs);exact Init. }
+  exact (proj1 (field_from_birth F_values_ cache_tag _ _ _ _ _ Check Ow Born Tag
+    (fun G tau K s b p w h N => tag_cause i G tau K s b p w h a N Ow))).
 Qed.
 
 Definition object_test (test : sym -> bool) v :=
@@ -260,7 +239,7 @@ Proof.
   destruct p;try discriminate Out;inversion First;subst;inversion Last;subst;reflexivity.
 Qed.
 
-Lemma allocated_at_write : forall i sigma es z s a,
+Lemma allocated_builder_at_write : forall i sigma es z s a,
   ready i -> checking i -> owed i -> fit (environment i) -> earlier i sigma (List.length es) ->
   builder_lifetime i sigma es z s a ->
   forall prefix y tau K t b q w h,
@@ -269,7 +248,7 @@ Lemma allocated_at_write : forall i sigma es z s a,
   snd (snd y) = 0 -> H.outside join (snd (snd (A.client_point (fst (snd y))))) = true ->
   B.observes i (A.client_point (fst (snd y))) d -> a < clock y ->
   exists H fs k, led i H d /\ allocation i (H,d) a (VObj C_Builder fs) k /\
-    builder_image (VObj C_Builder fs).
+    builder_image (VObj C_Builder fs) /\ field_get F_values_ fs = Some (map_value T_values []).
 Proof.
   intros * Ready Check Ow Fit Earlier Life prefix y tau1 K1 t1 b1 q1 w1 h1 d Run Size Zero Out View Less.
   destruct Life as (pre & R & old & b & site & c & notes & policy & m & E & tau &
@@ -314,10 +293,27 @@ Proof.
     rewrite Root in First.
     exists H. eexists. exists k. split;[exact (proj1 (suffix_later _ _ _ Check Ow Walk First))|]. split.
     + exists F,rho,J,st. exact (conj Birth (conj Root Walk)).
-    + right. do 10 eexists. reflexivity.
+    + split;[right;do 10 eexists;reflexivity|reflexivity].
   - assert (All : runs y (j::rest) x) by (econstructor;eassumption).
     pose proof (routed_clocks _ _ _ Ready Ow Fit Earlier _ _ _ All _ Run
       ltac:(rewrite Eq,length_app in Len;lia)). lia.
+Qed.
+
+Lemma allocated_at_write : forall i sigma es z s a,
+  ready i -> checking i -> owed i -> fit (environment i) -> earlier i sigma (List.length es) ->
+  builder_lifetime i sigma es z s a ->
+  forall prefix y tau K t b q w h,
+  let d := (tau,Running (Write b q w h) K t) in
+  runs (initial i sigma) prefix y -> List.length prefix <= List.length es ->
+  snd (snd y) = 0 -> H.outside join (snd (snd (A.client_point (fst (snd y))))) = true ->
+  B.observes i (A.client_point (fst (snd y))) d -> a < clock y ->
+  exists H fs k, led i H d /\ allocation i (H,d) a (VObj C_Builder fs) k /\
+    builder_image (VObj C_Builder fs).
+Proof.
+  intros * Ready Check Ow Fit Earlier Life. intros * Run Size Zero Out View Less.
+  destruct (allocated_builder_at_write _ _ _ _ _ _ Ready Check Ow Fit Earlier Life
+    _ _ _ _ _ _ _ _ _ Run Size Zero Out View Less) as (H & fs & k & Led & Born & Image & _).
+  exists H,fs,k. exact (conj Led (conj Born Image)).
 Qed.
 
 Definition field_write i sigma n z a f :=
