@@ -232,6 +232,13 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.due_write
   NativeUnrCheckSlots.later_run
   NativeUnrCheckSlots.difference_owner
+  NativeUnrCheckSlots.paid_map
+  NativeUnrCheckSlots.changed_zero
+  NativeUnrCheckSlots.routed_term_target
+  NativeUnrCheckSlots.armed_payment
+  NativeUnrCheckSlots.zero_after_change
+  NativeUnrCheckSlots.payment_in_run
+  NativeUnrCheckSlots.payment_owner
   NativeUnrCheckSlots.projected_owner
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts

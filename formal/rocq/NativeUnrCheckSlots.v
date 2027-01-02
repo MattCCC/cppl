@@ -1005,6 +1005,292 @@ Proof.
   destruct l as [b u steps]. cbn [root NativeCxxValue.path] in Root,Path. subst b steps. exact Installed.
 Qed.
 
+From CppL Require Import NativeUnrTableChangedStep.
+
+(* A payment is the actual Write through the reference returned by
+   operator[]. Recover both the physical rows and the matching source map
+   immediately after the payment, before following any later operation. *)
+Definition term_payment i init a (pre : list event) (x : point) :=
+  exists front r returned tau own h K k g j value,
+    let dest := referenced_term (receiver returned) g j in
+    let before := charged_at i tau own h (Write false dest value k) K in
+    let y := (r,(A.outside true returned before,0)) in
+    let e := ChangeCell false dest value in
+    receiver returned = result_terms a /\ pre = front ++ [e] /\
+    runs (initial i init) front y /\ stepP y = Some (e,x).
+
+Lemma paid_map : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall a pre x, List.length pre <= n -> term_payment i init a pre x ->
+  exists slot tag t keys T out after,
+    addresses (fst (fst x)) (result_terms a) = Some slot /\
+    table_in (memory (space (fst (fst x)))) slot tag t /\ keyed_by t keys /\
+    snd x = (A.outside false out after,0) /\
+    fetch (response_memory after) (result_terms a) = Some (map_value T (rows t)).
+Proof.
+  intros * Ready Ow Fit Earlier Prior a pre x Bound
+    (front & r & returned & tau & own & h & K & k & g & j & value & Eq & -> & Beg & Step).
+  rewrite length_app in Bound. cbn [List.length] in Bound.
+  set (dest := referenced_term (receiver returned) g j) in *.
+  set (before := charged_at i tau own h (Write false dest value k) K) in *.
+  set (y := (r,(A.outside true returned before,0))) in *.
+  destruct (disarmed_write i _ _ _ _ _ _ _ _ _ _ Step) as (out & after & At & Same).
+  destruct (loan_prefix i init n Ready Ow Fit Earlier front y ltac:(lia) Beg)
+    as (R & entry & back & recorded & previous & gap & By & Sub & Flag & Cut & Prefix & End & Saved & Walk & No).
+  destruct By as (prefix & data & node & site & events & Lt & Run & <- & Call & Located & Body).
+  destruct (prior_call (storage_at_launch launched_cache) _ _ _ Ready Ow Fit Earlier Prior
+    _ _ _ _ Lt Run Call) as (pi & rho & held & mem & stack & id & args & cont & Point & Past & View & Owned & Link).
+  subst entry.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src held mem) as [M c] eqn:Source.
+  unfold store in Link. destruct (space (fst data)) as [D m] eqn:Space.
+  pose proof (subscript_origin i (fst data) rho held mem stack M c D m
+    (Invoke id args cont) site events returned back View Space Small Link Sub Located Body Flag)
+    as [_ (key & ix & k0 & Shape & Read)].
+  injection Shape as -> -> ->.
+  assert (Delivered : delivered_rows i init n (fst data) 138 (receiver returned)
+        returned back out (client_memory after) x).
+  { right. split;[reflexivity|].
+    exists recorded,previous,gap,r,g,j,value,tau,own,h,K,k,after.
+    split;[rewrite Cut,length_app in Bound;lia|].
+    exact (conj Prefix (conj Saved (conj End (conj Walk (conj No (conj Step (conj At eq_refl))))))). }
+  destruct (delivered_finish launched_cache _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ _ _ _ _ Delivered)
+    as [Done Save].
+  destruct (NativeUnrTableRowAccess.indexed_reply i (fst data) rho held mem stack M c D m 138
+    (receiver returned) key [] k0 ix site events returned back out (client_memory after)
+    Owned Space Small View ltac:(discriminate) Link eq_refl Read Located Body Done)
+    as (slot & tag & t & keys & T & Addr & Stored & Keys & Returned).
+  exists slot,tag,t,keys,T,out,after. rewrite Save,<- Eq,<- Same.
+  exact (conj Addr (conj Stored (conj Keys (conj At Returned)))).
+Qed.
+
+
+Lemma changed_zero : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r v e t w a T rs value,
+  let p := A.client_point (fst v) in
+  List.length pre < n -> runs (initial i init) pre (r,v) ->
+  changed_step i init T rs (result_terms a) (r,v) e (t,w) ->
+  changed_client i init v e w (result_terms a) T rs ->
+  lookup a (client_memory (A.client_point (fst w))) = Some (Cell 0 value) ->
+  exists b start back, A.active (fst v) = (b,AtClient start p) /\
+    B.stepP p = Some (e,back) /\ direct_change i init p (result_terms a) T rs e.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Begin Step Changed Fresh.
+  pose proof Changed as (flag & site & back & End & Now & Was & Lost & Count & [Text|Client]).
+  2: { destruct Client as (b & start & pi & d & On & Past & View & Off & Move).
+       exists b,start,back. split;[exact On|]. split;[exact Move|].
+       exact (proj2 (client_assignment i init n Ready Ow Fit Earlier pre (r,v) e (t,w) a F_terms
+         T rs (Nat.lt_le_incl _ _ Len) Begin Step Changed b start On)). }
+  exfalso. apply Lost.
+  destruct Text as (b & E & wait & ctx & st & final & On & Advance & Receive &
+    rho & own & h & K & cmd & At & Mut).
+  rewrite Now in Fresh. rewrite At in Was.
+  pose proof (text_origin _ _ _ Ready Ow Fit Earlier _ _ _ (Nat.lt_le_incl _ _ Len) Begin) as Origin.
+  unfold in_text in Origin. rewrite On,At in Origin.
+  destruct Origin as (prefix & data & node & from & events & Lt & Run & Mem & Call & Located & Body).
+  rewrite <- Mem in Located.
+  destruct (prior_call (storage_at_launch launched_cache) _ _ _ Ready Ow Fit Earlier Prior
+    _ _ _ _ Lt Run Call) as (pi & tau & held & mem & J & id & args & k & Entry & Past & Base & Owned & Link).
+  injection Entry as -> -> -> -> ->.
+  destruct (write_at_generation i (fst data) _ _ _ _ _ _ _ _ from events E wait ctx st final site back
+      Base Link Mut Located Body Receive) as (q & _ & _ & Match & _ & Keep).
+  destruct (NativeKernelObjectMatch.place_dec q (result_terms a)) as [Eq|Apart].
+  - rewrite (proj1 (Match a value Eq Fresh)). exact Was.
+  - exact (Keep a F_terms T Apart rs Was).
+Qed.
+
+
+Lemma routed_term_target : forall R M d D p key k a g j,
+  linked R M d D (Invoke 138 [RLoc p;RLoc key] k) ->
+  root (result_terms a) = root (referenced_term p g j) ->
+  NativeKernelProjectionApart.divergent (NativeCxxValue.path (referenced_term p g j))
+    (NativeCxxValue.path (result_terms a)) = false -> p = result_terms a.
+Proof.
+  intros * Link Root Hit. inversion Link;subst.
+  - match goal with H : insert_arguments _ _ 138 _ _ _ |- _ => inversion H end.
+  - discriminate Hit.
+  - exact (f_equal result_terms (eq_sym Root)).
+Qed.
+
+Lemma armed_payment : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre r v e x a T rs returned past,
+    let p := A.client_point (fst v) in
+    List.length pre < n -> runs (initial i init) pre (r,v) ->
+    stepP (r,v) = Some (e,x) -> A.active (fst v) = (true,AtClient returned p) ->
+    B.stepP p = Some (e,past) -> direct_change i init p (result_terms a) T rs e ->
+    term_payment i init a (pre ++ [e]) x.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Begin Step On Move
+    (pi & G & picks & J & s & b & q & val & f & N & stamp & -> & _ & _ & _ & _ & _ & _ & Root & Hit).
+  pose proof (loan_prefix i init n Ready Ow Fit Earlier pre (r,v) (Nat.lt_le_incl _ _ Len) Begin) as Origin.
+  unfold origin_of_loan in Origin. cbn [snd] in Origin. rewrite On in Origin.
+  destruct Origin as (R & entry & back & recorded & previous & gap & By & Sub & Flag & Cut & Prefix & End & Saved & Walk & No).
+  destruct (loan_due _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ By Sub Flag) as [Safe Pending].
+  destruct (pending_prefix _ _ _ Walk _ _ End Safe No) as (now & V & Guard & _ & Route').
+  cbn [snd] in V. subst v. change (guarded p) in Guard.
+  destruct (guard_move _ _ _ Guard Move) as [(l & value & Eq)|[Bad _]];[|contradiction].
+  injection Eq as -> <- <-.
+  destruct (due_write _ _ _ _ _ _ (due_walk _ _ _ _ _ Route' Pending No) Move)
+    as (tau & own & h & K & k & g & j & Write & ->).
+  unfold p in Write. cbn [A.outside A.client_point] in Write. subst now.
+  destruct By as (prefix & data & node & site & events & Lt & Run & <- & Call & Located & Body).
+  destruct (prior_call (storage_at_launch launched_cache) _ _ _ Ready Ow Fit Earlier Prior
+    _ _ _ _ Lt Run Call) as (psi & rho & held & mem & stack & id & args & cont & Point & Past & View & Owned & Link).
+  subst entry.
+  pose proof (proj2 (numbered_run _ _ _ _ _ Run)) as Small.
+  destruct (src held mem) as [M c] eqn:Source.
+  unfold store in Link. destruct (space (fst data)) as [D m] eqn:Space.
+  pose proof (subscript_origin i (fst data) rho held mem stack M c D m
+    (Invoke id args cont) site events returned back View Space Small Link Sub Located Body Flag)
+    as [_ (key & ix & k0 & Shape & Read)].
+  injection Shape as -> -> ->.
+  exists pre,r,returned,tau,own,h,K,k,g,j,val.
+  exact (conj (routed_term_target _ _ _ _ _ _ _ _ _ _ Link Root Hit) (conj eq_refl (conj Begin Step))).
+Qed.
+
+
+Definition direct_end i (z : point) a s :=
+  forall last, P.observes i (snd z) last -> store_of (snd last) = Some s /\
+    ~ NativeUnrTableStable.retired a (snd last) /\
+    exists value, lookup a (memory s) = Some (Cell 0 value) /\ outside_at 0 value = false.
+
+Lemma zero_after_change : forall i init n,
+  ready i -> owed i -> earlier i init n ->
+  forall prefix r v e t w post z a T rs s,
+  runs (initial i init) prefix (r,v) ->
+  changed_step i init T rs (result_terms a) (r,v) e (t,w) ->
+  runs (t,w) post z -> List.length prefix + S (List.length post) <= n ->
+  direct_end i z a s ->
+  exists val, lookup a (client_memory (A.client_point (fst w))) = Some (Cell 0 val).
+Proof.
+  intros * Ready Ow Earlier. intros * Beg
+    (pi & d & fs & last & old & gen & now & Past & View & Step & _ & Follow & After & _ & _ & Low & Seen & _)
+    Tail Bound Final.
+  destruct (continued _ _ _ _ _ _ _ Ready Past Follow) as [Le [theta Moved]].
+  assert (Present : forall d, P.observes i (snd (z : point)) d ->
+      ~ NativeUnrTableStable.retired a (snd d) /\
+      exists state val, store_of (snd d) = Some state /\ lookup a (memory state) = Some (Cell 0 val) /\
+        outside_at 0 val = false).
+  { intros q End. destruct (Final _ End) as (Store & Alive & obj & Get & Expr).
+    split;[exact Alive|]. exists s,obj. exact (conj Store (conj Get Expr)). }
+  destruct (expression_interval 0 _ _ _ Ready Ow Earlier _ _ _ Tail (prefix ++ [e]) theta last a 0
+    (fun _ => True) (one_more _ _ _ _ _ Beg Step) ltac:(rewrite length_app;cbn [List.length];lia)
+    Moved After (Nat.lt_le_trans _ _ _ Low Le) Present ltac:(intros;exact I))
+    as (_ & st & g & val & At & Here & Small & _).
+  assert (g = 0) by lia. subst g. exists val.
+  rewrite (observed_memory _ _ _ _ After At) in Here. exact Here.
+Qed.
+
+
+Definition unarmed_terms i init start es z a :=
+  exists prefix r v e x post T rs client,
+    let p := A.client_point (fst v) in
+    start <= List.length prefix /\ es = prefix ++ e :: post /\
+    runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (e,x) /\ runs x post z /\
+    A.active (fst v) = (false,AtClient client p) /\
+    changed_step i init T rs (result_terms a) (r,v) e x /\
+    direct_change i init p (result_terms a) T rs e.
+
+Lemma payment_in_run : forall i init start es z a slot_id tree,
+  changed_difference i init start es z a slot_id tree ->
+  exists pre x post, start < List.length pre /\ es = pre ++ post /\
+    runs (initial i init) pre x /\ runs x post z /\ term_payment i init a pre x.
+Proof.
+  intros * (_ & front & r & returned & back & tau & own & h & K & k & g & j & value & x & post &
+    Size & Split & Prefix & Step & Rest & Receipt & _).
+  set (e := ChangeCell false (referenced_term (receiver returned) g j) value) in *.
+  exists (front ++ [e]),x,post. split;[rewrite length_app;cbn [List.length];lia|].
+  split;[now rewrite <- app_assoc|]. split;[exact (one_more _ _ _ _ _ Prefix Step)|].
+  split;[exact Rest|]. exists front,r,returned,tau,own,h,K,k,g,j,value.
+  exact (conj (proj1 Receipt) (conj eq_refl (conj Prefix Step))).
+Qed.
+
+
+
+Lemma payment_owner : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  forall start a s l rs x,
+    (exists b active policy now held mem cmd stack,
+      s = src held mem /\ snd z = (A.Point (b,AtClient active (charged_at i now held mem cmd stack))
+        (charged_at i now held mem cmd stack) [] policy,0)) ->
+    direct_end i z a s ->
+    root l = a -> NativeCxxValue.path l = [] -> rows_fit rs ->
+    fetch (memory s) l = Some (enc_expression rs x) ->
+    forall pre y post, start <= List.length pre -> es = pre ++ post ->
+      runs (initial i init) pre y -> runs y post z -> term_payment i init a pre y ->
+      NativeUnrTableDonors.owner (fst (fst z)) s l rs \/ unarmed_terms i init start es z a.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Trace start a s l rs x End Direct Root Path Rows Read.
+  assert (Get : fetch (memory s) (at_cell a) = Some (enc_expression rs x)).
+  { destruct l as [b u steps]. cbn [root NativeCxxValue.path] in Root,Path. subst b steps.
+    unfold fetch in Read |- *. cbn [root version NativeCxxValue.path at_cell] in Read |- *.
+    destruct (lookup a (memory s)) as [[g' body]|];[|discriminate].
+    destruct (current _ _) eqn:Good in Read;[exact Read|discriminate]. }
+  pose proof (NativeCxxLogic.fetch_member _ _ F_terms _ (map_value T_terms (enc_terms rs)) Get eq_refl) as Entries.
+  change (fetch (memory s) (result_terms a) = Some (map_value T_terms (enc_terms rs))) in Entries.
+  assert (Final : forall d, P.observes i (snd z) d -> ~ NativeUnrTableStable.retired a (snd d) /\
+    exists s' body,store_of (snd d) = Some s' /\ lookup a (memory s') = Some (Cell 0 body) /\ outside_at 0 body = false).
+  { intros d Seen. destruct (Direct _ Seen) as (At & Live & body & Found & Valid).
+    split;[exact Live|exists s,body;auto]. }
+  enough (Go : forall bound pre y post, List.length post < bound -> start <= List.length pre ->
+      es = pre ++ post -> runs (initial i init) pre y -> runs y post z -> term_payment i init a pre y ->
+      NativeUnrTableDonors.owner (fst (fst z)) s l rs \/ unarmed_terms i init start es z a).
+  { intros pre y post. exact (Go (S (List.length post)) pre y post (Nat.lt_succ_diag_r _)). }
+  induction bound as [|bound IH]; intros pre y post Small Age Cut Prefix Tail Pay;[lia|].
+  assert (Total : List.length pre + List.length post <= List.length es) by now rewrite Cut,length_app.
+  destruct (paid_map _ _ _ Ready Ow Fit Earlier Prior a pre y ltac:(lia) Pay)
+    as (slot & tag & t & keys & T & out & after & Addr & Stored & Sorted & At & Fetch).
+  assert (Now : snd (A.active (fst (snd y))) = AtClient out after) by now rewrite At.
+  destruct (NativeUnrTableStable.current_map T (rows t) s (result_terms a) eq_refl) as [[g Same]|Lost].
+  - assert (Eq : rows t = enc_terms rs).
+    { pose proof (map_fetch _ _ _ _ _ Same) as Match. rewrite Entries in Match.
+      unfold map_value in Match. now injection Match. }
+    destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i init)
+      (Stay _ _ _ _) ltac:(cbn [List.length];lia) (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+      as (pi & d & Past & View & _).
+    destruct (response_at _ _ _ _ _ _ _ View Now Fetch) as (source & Source & Map & Low).
+    rewrite <- Map in Fetch.
+    pose proof (NativeCxxLogic.fetch_root _ _ _ _ Fetch Low) as Below.
+    destruct (rows_path _ _ _ Ready Ow Fit Earlier Prior y post z Tail pre pi d a Prefix Total Past View Below Final
+               slot tag t Addr Stored)
+      as (Found & stamp & current' & Here & _ & [SameRows|Write]).
+    + left;left. exists slot,stamp,current'. split.
+      * destruct l as [b u steps]. cbn [root NativeCxxValue.path] in Root,Path. subst b steps. exact Found.
+      * split;[exact Here|]. destruct Here as (_ & Nodes & _ & H & Balance).
+        exact (conj Nodes (conj H (conj Balance (conj (eq_trans SameRows Eq)
+          (conj Rows (NativeUnrTableRowAccess.indexed_order _ _ _ Sorted Eq)))))).
+    + pose proof (assigned_difference _ _ _ Ready Ow Fit Earlier Prior _ _ _ _ Write) as Paid.
+      destruct (difference_owner _ _ _ _ Ready Ow Fit Earlier Prior Trace _ _ _ _ _ _ _ _
+           End Root Path Rows Read Paid) as [Owner|Changed];[now left|].
+      destruct (payment_in_run _ _ _ _ _ _ _ _ Changed) as (pre' & y' & post' & Lt & Split & Beg & Rest & Pay').
+      assert (Len : List.length pre + List.length post = List.length pre' + List.length post')
+        by now rewrite <-!length_app,<-Cut,<-Split.
+      exact (IH pre' y' post' ltac:(lia) ltac:(lia) Split Beg Rest Pay').
+  - destruct (response_change launched_cache _ _ _ Ready Ow Fit Earlier Prior pre y post z out after (result_terms a) T (rows t) s
+      Prefix Tail Total Now eq_refl Fetch (fun d Seen => conj (proj1 (Direct _ Seen)) (proj1 (proj2 (Direct _ Seen)))) Lost)
+      as (front & [r v] & e & [t' w] & rest & Part & Head & Change & Client & Rest).
+    set (first := pre ++ front).
+    assert (Whole : es = first ++ e :: rest) by (unfold first; now rewrite Cut,Part,app_assoc).
+    pose proof (routed_join _ _ _ _ _ Prefix Head) as Start.
+    assert (Size : List.length first + S (List.length rest) <= List.length es) by now rewrite Whole,length_app.
+    destruct (zero_after_change _ _ _ Ready Ow Earlier first r v e t' w rest z a T (rows t) s Start Change Rest Size Direct)
+      as (value & Fresh).
+    pose proof Change as (_ & _ & _ & _ & _ & _ & _ & _ & _ & Step & _).
+    destruct (changed_zero _ _ _ Ready Ow Fit Earlier Prior first r v e t' w a T (rows t) value ltac:(lia) Start Change Client Fresh)
+      as ([|] & label & back & On & Move & DirectWrite).
+    + pose proof (armed_payment _ _ _ Ready Ow Fit Earlier Prior first r v e (t',w) a T (rows t) label back
+        ltac:(lia) Start Step On Move DirectWrite) as Again.
+      assert (Small' : List.length rest < bound) by (rewrite Part,length_app in Small;cbn [List.length] in Small;lia).
+      assert (Age' : start <= List.length (first ++ [e])) by (unfold first;rewrite !length_app;lia).
+      exact (IH (first ++ [e]) (t',w) rest Small' Age' ltac:(rewrite Whole,<-app_assoc;reflexivity)
+        (one_more _ _ _ _ _ Start Step) Rest Again).
+    + right. exists first,r,v,e,(t',w),rest,T,(rows t),label. split;[unfold first;rewrite length_app;lia|].
+      exact (conj Whole (conj Start (conj Step (conj Rest (conj On (conj Change DirectWrite)))))).
+Qed.
+
 Definition projected_copy i init start es (z : point) q f s v R :=
   let U := fst (fst z) in let n := List.length es in
   forall raw l x ds k body,
@@ -1018,7 +1304,8 @@ Definition projected_copy i init start es (z : point) q f s v R :=
        fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
        ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rs) ->
        NativeUnrTableRowAccess.row_origin i init n U (Load q f) s \/
-       (depth = 0 /\ changed_difference i init start es z (root q) (next (space R)) tree)).
+       (depth = 0 /\ changed_difference i init start es z (root q) (next (space R)) tree /\
+         unarmed_terms i init start es z (root q))).
 
 Lemma projected_owner : forall i init start es (z : point) q f s v R T,
   let U := fst (fst z) in let n := List.length es in
@@ -1040,13 +1327,25 @@ Proof.
   intros p clear tree rs Shape Out Rows Fit Inc Receipt Nonempty Bill.
   destruct (Kept _ _ Found Bad) as [Carry History].
   assert (Cases : NativeUnrTableDonors.owner U s l rs \/
-    (depth = 0 /\ changed_difference i init start es z (root q) (next (space R)) tree)).
+    (depth = 0 /\ changed_difference i init start es z (root q) (next (space R)) tree /\
+         unarmed_terms i init start es z (root q))).
   { destruct depth as [|d].
     - destruct (direct_owner _ _ _ _ _ _ _ _ _ _ _ _ s _ _ Carry (History eq_refl)
         (load_root _ _ _ _ Hit) Steps Shape Out Rows Fit Inc) as [Owner|Write];[now left|].
       pose proof (assigned_difference _ _ _ Ready Ow Suitable Earlier Prior _ _ _ _ Write) as Paid.
       destruct (difference_owner _ _ _ _ Ready Ow Suitable Earlier Prior Trace _ _ _ _ _ _ _ _
-        End (load_root _ _ _ _ Hit) Steps Fit Receipt Paid) as [Owner|Changed];[now left|right;now split].
+        End (load_root _ _ _ _ Hit) Steps Fit Receipt Paid) as [Owner|Changed];[now left|].
+      assert (Direct : direct_end i z (root q) s).
+      { destruct End as (b & active & policy & now & held & mem & cmd & stack & -> & Eq).
+        intros last Observed. rewrite Eq in Observed.
+        rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 Observed)).
+        split;[reflexivity|]. split.
+        - intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Found))).
+        - exists body. now split. }
+      destruct (payment_in_run _ _ _ _ _ _ _ _ Changed) as (pre & y & post & Age & Cut & Begin & Rest & Pay).
+      destruct (payment_owner _ _ _ _ Ready Ow Suitable Earlier Prior Trace start _ _ _ _ _
+        End Direct (load_root _ _ _ _ Hit) Steps Fit Receipt pre y post (Nat.lt_le_incl _ _ Age) Cut Begin Rest Pay)
+        as [Owner|Mismatch];[now left|right;exact (conj eq_refl (conj Changed Mismatch))].
     - left. exact (nested_owner _ _ _ _ _ _ _ _ _ s _ _ Carry
         (load_root _ _ _ _ Hit) Steps Shape Out Rows Fit Inc). }
   destruct Cases as [Owner|Changed];[left|now right].
