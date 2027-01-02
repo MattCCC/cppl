@@ -201,6 +201,7 @@ Definition cache_transition i init es z a
     NativeUnrBufferJoin.led i G d /\ B.observes i p d /\
     map_at T_values rs g s (field a F_values_) /\ assign replace (memory s) dest w = Some N /\
     root dest = a /\ NativeUnrCheckSlots.map_effect N a F_values_ T_values rs replace dest w /\
+    (NativeCxxValue.path dest = [PField F_values_] -> NativeUnrTableCacheTag.cache_tag w = true) /\
     keep rs replace dest w N.
 
 Definition cache_edit i init es z a :=
@@ -251,6 +252,24 @@ Proof.
   refine (conj Cut (conj Head (conj One (conj RunOut (conj Here (conj Outside
     (conj Past (conj Led (conj Base (conj Map (conj Put (conj (eq_sym Root)
     (conj Effect _))))))))))))).
+  split.
+  { intro Full. destruct replace.
+    - destruct Change as (history & current & events & last & t & stamp & t' &
+        _ & Obs & _ & _ & _ & _ & _ & _ & Low & _).
+      pose proof (single_view _ _ _ _ Zero Outside Obs Base) as Eq. subst current.
+      change (a < count (tau,Running (Write true dest w k) F m)) in Low.
+      rewrite (P.on_time _ _ _ Obs) in Low.
+      destruct (allocated_at_write _ _ _ _ _ _ Ready Check Ow Fit Earlier Life
+        _ _ _ _ _ _ _ _ _ Head ltac:(lia) Zero Outside Base Low)
+        as (H & fields & initk & _ & Born & Image).
+      destruct (NativeUnrTableCacheTag.cache_tag w) eqn:Tag;[reflexivity|].
+      exfalso. exact (NativeUnrTableCacheTag.cache_replacement a F m dest w k
+        (builder_frames _ _ _ _ _ Check Ow Born Image) (eq_sym Root) (or_intror (conj Full Tag))).
+    - destruct Effect as [(_ & _ & _ & [[Bad _]|[_ Init]])|
+        (j & tail' & key & val & tag & first & lhs & second & rhs & updated & Row & _)].
+      + discriminate Bad.
+      + destruct Init as [(base & _ & _ & Empty)| ->];[rewrite (Empty eq_refl)|];reflexivity.
+      + rewrite Full in Row. discriminate. }
   split;[reflexivity|]. intros updated After Nonempty.
   exists ((pre ++ before) ++ [ChangeCell replace dest w]),out,rest.
   split;[rewrite Cut,<- (app_assoc (pre ++ before) [ChangeCell replace dest w] rest);reflexivity|].
@@ -294,13 +313,13 @@ Proof.
   destruct (next_cache_edit i init es z s a Ready Check Ow Fit Earlier Prior Life
     value Read pre x post rs Split Prefix Loss)
     as (start & y & out & rest & b & site & old & g & pi & G & tau & F & m & replace & dest & w & k & N &
-        Cut & Head & One & RunOut & Here & Outside & Past & Led & Base & Map & Put & Root & Effect & -> & Next).
+        Cut & Head & One & RunOut & Here & Outside & Past & Led & Base & Map & Put & Root & Effect & Tag & -> & Next).
   assert (Edited : (NativeCxxValue.path dest = [PField F_values_] -> replace = true) ->
                    cache_edit i init es z a).
   { intro Done.
     exists start,y,out,rest,b,site,rs,g,pi,G,tau,F,m,replace,dest,w,k,N.
     exact (conj Cut (conj Head (conj One (conj RunOut (conj Here (conj Outside
-      (conj Past (conj Led (conj Base (conj Map (conj Put (conj Root (conj Effect Done))))))))))))). }
+      (conj Past (conj Led (conj Base (conj Map (conj Put (conj Root (conj Effect (conj Tag Done)))))))))))))). }
   destruct Effect as [(Full & After & Diff & [Replace|[Reset Init]])|
     (j & suffix & key & val & tag & first & lhs & second & rhs & updated & Row & _)].
   - left. exact (Edited (fun _ => proj1 Replace)).
@@ -320,11 +339,16 @@ Definition query_rows s cmd (rs now : list (value * value)) :=
   | None => map fst now = map fst rs
   end.
 
-Definition query_edit s cmd rs old (_ : bool) dest (_ : value) N :=
+Definition query_edit s cmd rs old (replace : bool) dest (w : value) N :=
   query_rows s cmd rs old /\
-  (NativeCxxValue.path dest = [PField F_values_] \/
-   exists a updated, root dest = a /\
-     fetch N (field a F_values_) = Some (map_value T_values updated) /\
+  ((NativeCxxValue.path dest = [PField F_values_] /\
+    ((exists updated, w = map_value T_values updated /\ ~ query_rows s cmd rs updated) \/
+     (replace = true /\ ((exists text, w = VStr text) \/ exists ty xs, w = VVec ty xs)))) \/
+   exists j tail updated,
+     NativeCxxValue.path dest = PField F_values_ :: PRow j :: tail /\
+     (tail = [] \/ exists rest, tail = PField s_first :: rest) /\
+     observed_receiver s cmd = None /\
+     fetch N (field (root dest) F_values_) = Some (map_value T_values updated) /\
      List.length updated = List.length old /\ ~ query_rows s cmd rs updated).
 
 (* A query and a cursor observe the size. A typed find also observes the
@@ -352,30 +376,64 @@ Proof.
   destruct (next_cache_edit i init es z s a Ready Check Ow Fit Earlier Prior Life
     value Read pre x post rs Split Prefix Loss)
     as (start & y & out & rest & b & site & old & g & pi & G & tau & F & m & replace & dest & w & k & N &
-        Cut & Head & One & RunOut & Here & Outside & Past & Led & Base & Map & Put & Root & Effect & -> & Next).
+        Cut & Head & One & RunOut & Here & Outside & Past & Led & Base & Map & Put & Root & Effect & Tag & -> & Next).
   assert (Finish : query_edit s cmd original rs replace dest w N ->
                    cache_transition i init es z a (query_edit s cmd original)).
   { intro Done.
     exists start,y,out,rest,b,site,rs,g,pi,G,tau,F,m,replace,dest,w,k,N.
     exact (conj Cut (conj Head (conj One (conj RunOut (conj Here (conj Outside
-      (conj Past (conj Led (conj Base (conj Map (conj Put (conj Root (conj Effect Done))))))))))))). }
-  destruct Effect as [Whole|Row].
-  - apply Finish. split;[exact Same|left;exact (proj1 Whole)].
-  - destruct Row as (j & suffix & key & val & tag & first & lhs & second & rhs & updated &
-      _ & _ & _ & _ & Edit & _ & After).
-    pose proof (NativeCxxHeapLogic.list_set_length _ _ _ _ _ Edit) as Size.
+      (conj Past (conj Led (conj Base (conj Map (conj Put (conj Root (conj Effect (conj Tag Done)))))))))))))). }
+  assert (Follow : forall updated,
+    fetch N (field a F_values_) = Some (map_value T_values updated) ->
+    (~ query_rows s cmd original updated -> query_edit s cmd original rs replace dest w N) ->
+    cache_transition i init es z a (query_edit s cmd original)).
+  { intros updated After Different.
     assert (Decide : query_rows s cmd original updated \/ ~ query_rows s cmd original updated).
-    { unfold query_rows in Same |- *. destruct (observed_receiver s cmd).
-      - left. exact (eq_trans Size Same).
+    { unfold query_rows. destruct (observed_receiver s cmd).
+      - apply Nat.eq_decidable.
       - assert (Dec : forall u v : NativeCxxValue.value, {u = v} + {u <> v}).
         { intros u v. destruct (NativeCxxOperands.value_same u v) eqn:Test.
           - left. now apply NativeCxxOperands.value_same_iff.
           - right. intros ->. rewrite (proj2 (NativeCxxOperands.value_same_iff v v) eq_refl) in Test. discriminate. }
         destruct (list_eq_dec Dec (map fst updated) (map fst original));[now left|now right]. }
-    destruct Decide as [Agree|Different].
-    + destruct (Next updated After (Mismatch updated Agree)) as (prefix & t & tail & Eq & Start & Short & Lost).
-      exact (IH (List.length tail) ltac:(lia) prefix t tail updated eq_refl Eq Start Lost Agree).
-    + apply Finish. split;[exact Same|right]. exists a,updated. exact (conj Root (conj After (conj Size Different))).
+    destruct Decide as [Agree|Lost];[|exact (Finish (Different Lost))].
+    destruct (Next updated After (Mismatch updated Agree)) as (prefix & t & tail & Eq & Start & Short & Loss').
+    exact (IH (List.length tail) ltac:(lia) prefix t tail updated eq_refl Eq Start Loss' Agree). }
+  destruct Effect as [(Full & After & _ & Kind)|Row].
+  - assert (Result : (exists updated, w = map_value T_values updated) \/
+        (replace = true /\ ((exists text, w = VStr text) \/ exists ty xs, w = VVec ty xs))).
+    { destruct Kind as [[Flag Container]|[_ Init]].
+      - specialize (Tag Full). destruct w;try contradiction Container.
+        + right. split;[exact Flag|left;now eexists].
+        + right. split;[exact Flag|right;do 2 eexists;reflexivity].
+        + left. match type of Tag with
+          | NativeUnrTableCacheTag.cache_tag (VMap ?o ?kt ?ty ?us) = true =>
+            exists us;rewrite <- (NativeUnrTableCacheTag.typed_value (Instance kt ty o) us Tag);reflexivity
+          end.
+      - left. exists []. destruct Init as [(base & _ & _ & Empty)|Moved];[exact (Empty eq_refl)|exact Moved]. }
+    destruct Result as [(updated & Eq)|Other].
+    + rewrite Eq in After. apply (Follow _ After). intro Diff.
+      split;[exact Same|left]. split;[exact Full|left]. exists updated. now split.
+    + apply Finish. split;[exact Same|left]. exact (conj Full (or_intror Other)).
+  - destruct Row as (j & suffix & key & val & tag & first & lhs & second & rhs & updated &
+      Path & _ & Item & Write & Edit & _ & After).
+    pose proof (NativeCxxHeapLogic.list_set_length _ _ _ _ _ Edit) as Size.
+    apply (Follow _ After). intro Diff.
+    split;[exact Same|right]. exists j,suffix,updated. split;[exact Path|].
+    unfold query_rows in Same,Diff |- *. destruct (observed_receiver s cmd) as [q|] eqn:Seen.
+    { exfalso. exact (Diff (eq_trans Size Same)). }
+    split;[|rewrite Root;exact (conj eq_refl (conj After (conj Size Diff)))].
+    destruct suffix as [|st tail];[now left|right].
+    destruct st as [f| | | | | | |];try discriminate Write.
+    cbn [path_set step_get VPair field_get] in Write.
+    destruct (Pos.eqb f s_first) eqn:First.
+    + apply Pos.eqb_eq in First. now exists tail;subst f.
+    + destruct (Pos.eqb f s_second) eqn:Second;[|discriminate].
+      destruct (path_set tail w val) as [v|];[|discriminate].
+      apply Pos.eqb_eq in Second. subst f. injection Write as _ _ <- _ _.
+      exfalso. apply Diff. rewrite <- Same.
+      rewrite (list_set_at _ _ _ _ _ Item) in Edit. injection Edit as <-.
+      pose proof (row_set_keys j rhs rs) as Keys. unfold row_set in Keys. now rewrite Item in Keys.
 Qed.
 
 From CppL Require NativeUnrTableInput NativeUnrTableSites NativeKernelLinearValues NativeUnrTableCacheRegions.
