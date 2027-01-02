@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrTableNames NativeUnrTableRouting.
 From CppL Require NativeUnrFrameLeases NativeUnrFrameAddresses NativeUnrFramePlacement
   NativeUnrFrameMapped NativeUnrFrameBlocks NativeUnrFrameHistory NativeUnrFrameHost NativeUnrFrameRoute
-  NativeUnrIntegratedExecution NativeUnrTableSorted.
+  NativeUnrIntegratedExecution NativeUnrTableSorted NativeUnrFrameRanges NativeUnrFrameAccess NativeUnrPublishedHeap.
 Import ListNotations.
 Local Open Scope nat_scope.
 Local Open Scope list_scope.
@@ -37,7 +37,8 @@ Local Abbreviation platform_of i := (NativeUnrKernelMembers.allocator (environme
 Definition protected bs f E (p : B.point) :=
   match raw p with
   | H.PInside m x =>
-      fst p = E /\ V.backed E f (H.p_store m) /\ L.completes bs f E (fst (snd p)) m x
+      fst p = E /\ V.backed E f (H.p_store m) /\ NativeUnrFrameRanges.current_store E f x /\
+        L.completes bs f E (fst (snd p)) m x
   | q => L.settled E f q
   end.
 
@@ -47,15 +48,17 @@ Proof. intros * Old. unfold protected. destruct (raw p); try exact Old. contradi
 Local Lemma through_text : forall bs f E tau m x e y,
   bstep E (kernel_buffer E) x = Some (e,y) ->
   paid bs f (text E tau m x) e (text E tau m y) ->
+  NativeUnrPublishedHeap.present (H.PInside m x) -> NativeUnrFrameRanges.current_store E f x ->
   V.backed E f (H.p_store m) -> L.completes bs f E tau m x ->
   protected bs f E (text E tau m y).
 Proof.
-  intros * One Paid Fits Finish.
+  intros * One Paid Names Now Fits Finish.
+  pose proof (NativeUnrFrameRanges.step _ _ _ _ _ _ _ _ One Paid Names Now) as New.
   assert (Next : L.completes bs f E tau m y).
   { intros gs ns o Run Tail.
     refine (Finish (e :: gs) _ o (BNext _ _ _ _ _ _ _ _ One Run) _).
     intros v Step. rewrite One in Step. injection Step as <-. exact (conj Paid Tail). }
-  destruct y as [| |[| | |]]; first [exact (conj eq_refl (conj Fits Next))|exact I].
+  destruct y as [| |[| | |]]; first [exact (conj eq_refl (conj Fits (conj New Next)))|exact I].
 Qed.
 
 Local Lemma retired : forall E f a h g, NativeUnrBufferClient.retired a h = Some g ->
@@ -105,19 +108,25 @@ Proof.
         (destruct Earlier as (r & v & Seen & Same);
          destruct (F.prefix _ _ _ _ _ Start Seen) as [[_ [Live _]] _];
          rewrite Same in Live; exact Live);
-      exact (conj eq_refl (conj Fits (L.entering sym _ es bs f _ _ _ _ _ _ _ _ Start Earlier J Names Fits)))
+      lazymatch type of Earlier with context [Invoke j args ?cont] =>
+        exact (conj eq_refl (conj Fits (conj
+          (NativeUnrFrameRanges.entering (platform_of i) f (H.Pending j args cont K own h) Fits)
+          (L.entering sym _ es bs f _ _ _ _ _ _ _ _ Start Earlier J Names Fits))))
+      end
     | |- ?G => fail 1 "client effect" G
     end.
   - clear Paid. change (V.backed (platform_of i) f h) in Fits.
     unpack Step.
     unfold H.punwind in Step. client_step Step Fits.
-  - destruct Fits as [Env [Old Finish]]. cbn [fst] in Env. subst E.
+  - destruct Fits as [Env [Old [Now Finish]]]. cbn [fst] in Env. subst E.
+    destruct Earlier as (r & v & Seen & Same).
+    destruct (F.prefix _ _ _ _ _ Start Seen) as [[_ [Live _]] _]. rewrite Same in Live.
     destruct x as [b K h|ex K h|o].
     3: { apply resumed. exact (Finish [] [] o (BRest _ _ _) I _ _ Step). }
     all: unfold B.stepP,B.advance,H.ppace in Step;
       cbn [fst snd H.parranges H.pstep H.pleave] in Step;
       destruct (bstep _ _ _) as [[a y]|] eqn:One; [|discriminate Step];
-      injection Step as <- <-; exact (through_text _ _ _ _ _ _ _ _ One Paid Old Finish).
+      injection Step as <- <-; exact (through_text _ _ _ _ _ _ _ _ One Paid Live Now Old Finish).
 Qed.
 
 Local Lemma transfer : forall bs f E p q, F.handoff p q ->
@@ -187,6 +196,7 @@ Qed.
 Definition display bs f (p : B.point) :=
   match raw p with
   | H.PRunning _ _ own h | H.PUnwound _ _ own h => Picture.mapped bs f (fst p) own h
+  | H.PInside _ x => NativeUnrFrameAccess.access bs f (fst p) x
   | _ => True
   end.
 
@@ -218,8 +228,12 @@ Proof.
   pose proof (proj1 (All _ _ _ Eq Run)) as Clear.
   pose proof (proj1 (proj2 Phys)) as Images.
   change (F.layout (Addr.project (r,v))) in Images.
-  destruct (Addr.project (r,v)) as [E [tau [cmd K own h|ex K own h|m x|o]]]; try exact I;
-    exact (Picture.resident _ _ _ _ _ Fits Images (Clear h eq_refl)).
+  pose proof (proj1 (proj2 (proj2 Phys))) as Permit.
+  change (NativeUnrPublishedHeap.permitted (raw (Addr.project (r,v)))) in Permit.
+  destruct (Addr.project (r,v)) as [E [tau [cmd K own h|ex K own h|m x|o]]];
+    try exact I; try exact (Picture.resident _ _ _ _ _ Fits Images (Clear h eq_refl)).
+  apply NativeUnrFrameAccess.checked; [exact (proj1 (proj2 (proj2 Fits)))|exact Permit|].
+  intros c K h Current. subst x. exact (Clear h eq_refl).
 Qed.
 
 Definition placement bs f x es z :=

@@ -58,23 +58,36 @@ Proof.
   - apply Fits. now rewrite <- Other.
 Qed.
 
-Local Lemma inside : forall E f M p x N,
-  sized E f M -> NativeCxxValue.path p <> [] ->
-  assign false M p x = Some N -> sized E f N.
+Lemma array_edit : forall structural M p x N old t vs,
+  lookup (root p) M = Some old -> contents old = VVec t vs ->
+  NativeCxxValue.path p <> [] -> assign structural M p x = Some N ->
+  exists ws, length ws = length vs /\
+    N = update (root p) (Cell (if structural then S (generation old) else generation old) (VVec t ws)) M.
 Proof.
-  intros E f M [b ver path] x N Fits Sub PutCell.
-  unfold assign in PutCell. cbn [root NativeCxxValue.path] in Sub,PutCell.
-  destruct (lookup b M) as [old|] eqn:Here; [|discriminate].
+  intros structural M [b ver path] x N old t vs Here Vec Sub PutCell.
+  unfold assign in PutCell. rewrite Here in PutCell.
   destruct (current _ old); [|discriminate].
-  destruct (Fits _ _ Here) as (t & vs & Vec & Word). rewrite Vec in PutCell.
+  cbn [NativeCxxValue.path] in Sub, PutCell. rewrite Vec in PutCell.
   destruct path as [|st tail]; [contradiction|]. destruct st; try discriminate.
   cbn [path_set step_get step_set] in PutCell.
   destruct (nth_error vs _) as [v|]; [|discriminate].
   destruct (path_set tail x v) as [w|]; [|discriminate].
   destruct (list_set _ w vs) as [ws|] eqn:Put; [|discriminate]. injection PutCell as <-.
-  intros a cl Read. destruct (Nat.eq_dec a b) as [->|Ne].
+  exists ws. exact (conj (list_set_length _ _ _ _ _ Put) eq_refl).
+Qed.
+
+Lemma inside : forall E f structural M p x N,
+  sized E f M -> NativeCxxValue.path p <> [] ->
+  assign structural M p x = Some N -> sized E f N.
+Proof.
+  intros E f structural M p x N Fits Sub PutCell.
+  destruct (lookup (root p) M) as [old|] eqn:Here.
+  2: { unfold assign in PutCell. rewrite Here in PutCell. discriminate. }
+  destruct (Fits _ _ Here) as (t & vs & Vec & Word).
+  destruct (array_edit _ _ _ _ _ _ _ _ Here Vec Sub PutCell) as (ws & Size & ->).
+  intros a cl Read. destruct (Nat.eq_dec a (root p)) as [->|Ne].
   - rewrite (lookup_update_same _ _ _ _ Here) in Read. injection Read as <-.
-    exists t,ws. split; [reflexivity|]. now rewrite (list_set_length _ _ _ _ _ Put).
+    exists t,ws. split; [reflexivity|]. now rewrite Size.
   - rewrite lookup_update_other in Read by exact Ne. exact (Fits _ _ Read).
 Qed.
 
@@ -96,7 +109,7 @@ Proof.
   destruct (resolve kernel_anatomy own h p) as [[q|q|q|q]|] eqn:Where; try discriminate PutCell.
   - cbn [spot_assign] in PutCell.
     destruct (assign false (memory (blocks h)) q x) as [M|] eqn:Write; [|discriminate].
-    pose proof (inside _ _ _ _ _ _ Fits (client_slot _ _ _ _ Where) Write) as Keep.
+    pose proof (inside _ _ _ _ _ _ _ Fits (client_slot _ _ _ _ Where) Write) as Keep.
     destruct b; [|injection PutCell as <-; exact Keep]. unfold renewed in PutCell.
     destruct (lookup _ _); [|discriminate]. cbn [spot_assign] in PutCell.
     match type of PutCell with context [assign ?s ?B ?a ?v] =>
