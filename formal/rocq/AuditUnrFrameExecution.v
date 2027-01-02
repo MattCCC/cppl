@@ -1,0 +1,3 @@
+From CppL Require NativeUnrFrameExecution.
+Print Assumptions NativeUnrFrameExecution.returned.
+Print Assumptions NativeUnrFrameExecution.correspondence.

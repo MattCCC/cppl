@@ -216,15 +216,13 @@ Proof.
   apply NativeUnrIntegratedPlace.use_members; [exact Names|exact Fresh|exact Ops].
 Qed.
 
-(* No image, logical context, gap classification or answer label is
-   required from the caller, even after an exceptional exit. *)
-Theorem every_object : forall prior, m7 (integrated prior) /\ all_locations prior /\
-  (forall c, fit (open_machine c) -> live (open_before c) ->
+Local Abbreviation object_cases prior_context provide :=
+ ((forall c, fit (open_machine c) -> live (open_before c) ->
     open_slots c (memory (open_before c)) = true ->
     native (open_machine c) (open_low_byte_first c) kernel_underlying
       (owners_of (memory (open_before c)) (open_arguments c)) ->
-    real (enc_context (open_definitions c) (open_revision c)) ->
-    covers prior entry_point (open_machine c) (open_before c) (open_context_argument c)
+    prior_context (enc_context (open_definitions c) (open_revision c)) ->
+    provide entry_point (open_machine c) (open_before c) (open_context_argument c)
       [open_goal_argument c; open_evidence_argument c; open_limits_argument c]
       (enc_context (open_definitions c) (open_revision c))) /\
   (forall x owners, fit (open_host x) -> below (next (open_store x)) (memory (open_store x)) ->
@@ -233,26 +231,49 @@ Theorem every_object : forall prior, m7 (integrated prior) /\ all_locations prio
     exposes (memory (open_store x)) owners (open_definition_argument x) (enc_any_definition (open_given x)) ->
     (forall p, open_definition_argument x = RMove p -> root p = open_context_cell x ->
       forall rest, NativeCxxValue.path p <> open_context_path x ++ rest) ->
-    real (open_context_before x) ->
-    covers prior define_point (open_host x) (open_store x) (RLoc (open_context_place x))
-      [open_definition_argument x] (open_context_before x)).
+    prior_context (open_context_before x) ->
+    provide define_point (open_host x) (open_store x) (RLoc (open_context_place x))
+      [open_definition_argument x] (open_context_before x))).
+
+Definition objects_of (prior_context : value -> Prop)
+    (provide : positive -> platform -> state -> rv -> list rv -> value -> Prop) :=
+  object_cases prior_context provide.
+
+Lemma supply : forall (prior_context : value -> Prop)
+    (provide : positive -> platform -> state -> rv -> list rv -> value -> Prop),
+  (forall v, prior_context v -> made captured v) ->
+  (forall f E s r args v i,
+    fit E -> prior_context v -> argument_value (memory s) r = Some v ->
+    start source_host source_octets f (before_call i (fun _ => 0)) ->
+    arguments i = r :: args -> store_at i = s -> environment i = E ->
+    provide f E s r args v) ->
+  objects_of prior_context provide.
 Proof.
-  intro prior. split; [exact (proj1 (execute prior))|]. split; [exact (locations prior)|]. split.
+  intros prior_context provide PastCalls Begin. split.
   - intros c Fit Live Slots Layout Past.
     destruct (proj2 (open_caller_complete c) (conj Live (conj Slots Layout))) as [im Image].
-    pose proof (physical_history _ Past) as Made.
+    pose proof (PastCalls _ Past) as Made.
     pose proof (NativeUnrClosed.made_history _ Made _ _ eq_refl) as Chain.
     apply (from_ancestry source_host entered_from_callers simulated), built_admitted,
       admitted_context_exists in Chain as [C Of].
     destruct c as [E low dep s ds rev C0 P e lim a b d g].
     destruct (proj1 every_object_enters (OpenCall E low dep s ds rev C P e lim a b d g)
       im (fun _ => 0) Image Of Made) as (i & Start & Args & Store & Platform).
-    refine (enter prior _ _ _ _ _ _ i Fit Past _ Start Args Store Platform).
+    refine (Begin _ _ _ _ _ _ i Fit Past _ Start Args Store Platform).
     apply exact_argument. unfold open_slots in Slots. rewrite !andb_true_iff in Slots. tauto.
   - intros x owners Fit Low Layout Context Given Out Past.
     apply image_exact in Layout as [im Image].
     destruct (proj2 every_object_enters x owners im (fun _ => 0) Low Out
-      (conj Image (conj Context Given)) (physical_history _ Past)) as (i & Start & Args & Store & Platform).
-    refine (enter prior _ _ _ _ _ _ i Fit Past _ Start Args Store Platform).
+      (conj Image (conj Context Given)) (PastCalls _ Past)) as (i & Start & Args & Store & Platform).
+    refine (Begin _ _ _ _ _ _ i Fit Past _ Start Args Store Platform).
     exact (borrow_fetch _ _ _ _ Context).
+Qed.
+
+(* No image, logical context, gap classification or answer label is
+   required from the caller, even after an exceptional exit. *)
+Theorem every_object : forall prior, m7 (integrated prior) /\ all_locations prior /\
+  object_cases real (covers prior).
+Proof.
+  intro prior. split; [exact (proj1 (execute prior))|]. split; [exact (locations prior)|].
+  exact (supply real (covers prior) physical_history (enter prior)).
 Qed.

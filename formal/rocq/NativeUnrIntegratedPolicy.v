@@ -13,8 +13,6 @@ From CppL Require NativeUnrHistory NativeCxxAddressSpace.
 Import ListNotations.
 Local Open Scope nat_scope.
 Module B := NativeUnrBufferEndpoint.
-Local Abbreviation follows i := (shadow drawing reply event count (stepping i)
-  point event stepP (observes i) B.clock policy smaller reflects).
 Local Abbreviation seen := (matching point stepP initial observes B.clock policy smaller reflects).
 Local Abbreviation reached i := (reaches drawing reply event count (stepping i)).
 
@@ -32,31 +30,65 @@ Proof.
 Qed.
 
 Local Abbreviation label i := (fixed_by (allocator (environment i))).
-Local Lemma along : forall i pi sigma y d es fs z w,
+Section Transport.
+Variable Y : Type.
+Variable move : Y -> option (event * Y).
+Variable boot : invocation -> (nat -> nat) -> Y.
+Variable view : invocation -> Y -> drawing -> Prop.
+Variable time : Y -> nat.
+Variable answers : Y -> nat -> reply.
+Variable less : Y -> Y -> Prop.
+Variable show_events : Y -> event -> list event -> Prop.
+Local Abbreviation follows i := (shadow drawing reply event count (stepping i)
+  Y event move (view i) time answers less show_events).
+Local Abbreviation labelled := (matching Y move boot view time answers less show_events).
+
+Local Lemma along : forall i (pi rho : nat -> reply) sigma y d es fs z w,
+  (forall i p w, view i p w -> count w = time p) ->
   NativeUnrEveryPlatform.ready i ->
-  follows i pi y d es fs z w -> observes i y d ->
-  reached i (label i pi) (begun i sigma) d ->
-  follows i (label i pi) y d es fs z w /\
-  forall n, B.clock y <= n < B.clock z -> label i pi n = pi n.
+  (forall y d, view i y d -> forall n, pi n = answers y n -> rho n = pi n) ->
+  follows i pi y d es fs z w -> view i y d ->
+  reached i rho (begun i sigma) d ->
+  follows i rho y d es fs z w /\
+  forall n, time y <= n < time z -> rho n = pi n.
 Proof.
-  intros i pi sigma y d es fs z w Ready Trace.
+  intros i pi rho sigma y d es fs z w timed Ready Fixed Trace.
   induction Trace as [y d|y d e v es gs z w Step Silent Rest IH
     |y d e v d' fs es gs z w Step Ne Course Next Show Said Rest IH]; intros At R.
   - split; [constructor|intros; lia].
   - destruct (IH (proj1 Silent) R) as [Run Same].
     split; [eapply Unseen; eassumption|].
-    rewrite <- (on_time _ _ _ At), (on_time _ _ _ (proj1 Silent)). exact Same.
-  - assert (Same : forall n, B.clock y <= n < B.clock v -> label i pi n = pi n).
-    { intros n Range. unfold fixed_by. rewrite (Said n Range), <- (proj1 At). apply fixed_here. }
-    assert (Run : course drawing reply event count (stepping i) (label i pi) d fs d').
+    rewrite <- (timed _ _ _ At), (timed _ _ _ (proj1 Silent)). exact Same.
+  - assert (Same : forall n, time y <= n < time v -> rho n = pi n).
+    { intros n Range. exact (Fixed y d At n (Said n Range)). }
+    assert (Run : course drawing reply event count (stepping i) rho d fs d').
     { eapply (course_within drawing reply event count (stepping i) lost (pace_local _ _ _)
         (begun i sigma) (fun a => proj2 (call_paces i sigma Ready a)) pi); [exact Course|exact R|].
-      rewrite (on_time _ _ _ At), (on_time _ _ _ Next). exact Same. }
+      rewrite (timed _ _ _ At), (timed _ _ _ Next). exact Same. }
     destruct (IH Next (course_reached _ _ _ _ _ _ Run R)) as [More Later]. split.
     + eapply NativeUnrAdaptive.Seen; [exact Step|exact Ne|exact Run|exact Next|exact Show| |exact More].
       intros n Range. rewrite (Same n Range). exact (Said n Range).
-    + intros n Range. destruct (Nat.lt_ge_cases n (B.clock v)); [apply Same|apply Later]; lia.
+    + intros n Range. destruct (Nat.lt_ge_cases n (time v)); [apply Same|apply Later]; lia.
 Qed.
+
+Lemma relabel : forall i sigma (pi rho : nat -> reply),
+  (forall j p w, view j p w -> count w = time p) ->
+  NativeUnrEveryPlatform.ready i -> view i (boot i sigma) (begun i sigma) ->
+  (forall y d, view i y d -> forall n, pi n = answers y n -> rho n = pi n) ->
+  labelled i sigma pi -> labelled i sigma rho /\
+  forall es y, walk Y event move (boot i sigma) es y ->
+    forall n, time (boot i sigma) <= n < time y -> rho n = pi n.
+Proof.
+  intros i sigma pi rho Time Ready First Fixed [Finite All].
+  split; [split; [exact Finite|]|]; intros es y Run;
+    destruct (All _ _ Run) as (gs & d & View & _ & Trace);
+    destruct (along i pi rho sigma _ _ _ _ _ _ Time Ready Fixed Trace First ltac:(constructor))
+      as [Aligned Same].
+  2: exact Same.
+  exists gs,d. split; [exact View|]. split; [|exact Aligned].
+  eapply course_reached; [exact (shadow_course _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Aligned)|constructor].
+Qed.
+End Transport.
 
 Lemma same_policy : forall i sigma pi, owed i -> fit (environment i) ->
   made_here point stepP exitP initial observes B.clock policy smaller reflects fit (context_given i) ->
@@ -64,17 +96,14 @@ Lemma same_policy : forall i sigma pi, owed i -> fit (environment i) ->
   forall es y, walk point event stepP (initial i sigma) es y ->
     forall n, next (store_at i) <= n < B.clock y -> label i pi n = pi n.
 Proof.
-  intros i sigma pi O Fits Made [Finite All].
+  intros i sigma pi O Fits Made Match.
   assert (Ready : NativeUnrEveryPlatform.ready i).
   { apply (owed_ready _ O). pose proof (source_history _ Made) as M.
     destruct i as [c im|x|c im|x]; exact (NativeUnrHistory.from_ancestry _
       entered_from_callers NativeUnrClosed.simulated _ _ (NativeUnrClosed.made_history _ M _ _ eq_refl)). }
-  split; [split; [exact Finite|]|]; intros es y Run;
-    destruct (All _ _ Run) as (gs & d & View & _ & Trace);
-    destruct (along i pi sigma _ _ _ _ _ _ Ready Trace (first _ _ O Fits) ltac:(constructor)) as [Aligned Same].
-  2: exact Same.
-  exists gs,d. split; [exact View|]. split; [|exact Aligned].
-  eapply course_reached; [exact (shadow_course _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Aligned)|constructor].
+  refine (relabel point stepP initial observes B.clock policy smaller reflects i sigma pi
+    (label i pi) on_time Ready (first _ _ O Fits) _ Match).
+  intros y d View n Eq. unfold fixed_by. rewrite Eq, <- (proj1 View). apply fixed_here.
 Qed.
 
 Section Policies.
