@@ -3555,11 +3555,101 @@ Proof.
   exact (Empty _ _ _ _ _ Old Shape).
 Qed.
 
+From CppL Require NativeKernelExpressionRead.
+
+Definition automatic_charge i init es z q l rs :=
+  exists h node a prefix r v val t w post e nextNode rest depth,
+    let start := List.length (prefix ++ [BeginCell val]) in
+    accepted_on i init es z h node a /\
+    prefix = h ++ e :: rest /\ Route.stepP node = Some (e,nextNode) /\ runs nextNode rest (r,v) /\
+    es = prefix ++ BeginCell val :: post /\
+    Route.stepP (r,v) = Some (BeginCell val,(t,w)) /\ runs (t,w) post z /\
+    NativeUnrCheckSlots.opens_slot (root q) r v (BeginCell val) t /\
+    NativeCxxValue.path l = List.repeat PSome depth /\
+    NativeUnrCheckSlots.terms_width depth T_terms (List.length rs) val /\
+    NativeUnrCheckSlots.transferred_expression i init prefix (r,v) start es z depth (root q) l rs (fst t).
+
+Lemma automatic_after_receipt : forall i init es z q f K s raw l x ds k body rs,
+  opened_read i init es z q f K s -> charged_operand i init es z q s ->
+  fetch (memory s) q = Some raw -> expression_load q raw = Some (l,x) -> f raw = Acquire ds k ->
+  lookup (root q) (memory s) = Some (Cell 0 body) ->
+  Forall (fun st => st=PSome) (NativeCxxValue.path q) ->
+  fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
+  ds = copy_needs (enc_expression rs x) -> automatic_charge i init es z q l rs.
+Proof.
+  intros * (_ & _ & prefix & r & v & val & t & w & post & Cut & Begin & Act & Tail & Open & _ & _ & Project)
+    (a & d & pre & _ & _ & _ & _ & _ & gap & node & _ & _ & _ & _ & _ & _ & _ & Receipt & Count)
+    Read Hit Ask Here Auto Have Many Fee.
+  destruct (Project _ _ _ _ _ _ Auto Here Read Hit Ask) as (_ & depth & _ & _ & Path & _ & Width).
+  destruct (Width rs Have Many) as (Shape & _ & _ & [[Bad _]|[_ Transfer]] & _);[contradiction|].
+  assert (Selected : NativeUnrCheckSlots.terms_width depth T_terms (List.length rs) body).
+  { unfold fetch in Have. rewrite (NativeUnrTableReclamation.load_root _ _ _ _ Hit),Here in Have.
+    destruct (current _ _);[|discriminate]. cbn [contents] in Have. rewrite Path in Have.
+    exists (enc_terms rs),[(F_constant,V_wide x)]. split;[exact Have|apply length_map]. }
+  destruct (Count _ _ _ _ Here Selected ltac:(destruct rs;[contradiction|cbn;lia])) as (_ & _ & Opens).
+  destruct (Opens _ _ _ _ _ _ _ Cut Begin Act Open) as (e & y & rest & Part & One & More).
+  eexists _,node,a,prefix,r,v,val,t,w,post,e,y,rest,depth.
+  exact (conj Receipt (conj Part (conj One (conj More (conj Cut (conj Act (conj Tail (conj Open
+    (conj Path (conj Shape Transfer)))))))))).
+Qed.
+
+Definition charge_case i init es z q (f : value -> command) s :=
+  exists raw l x ds k h body d first T rows last ty,
+    let payload := NativeUnrCheckSlots.loaded_expression first T rows last ty x in
+    fetch (memory s) q = Some raw /\ expression_load q raw = Some (l,x) /\ f raw = Acquire ds k /\
+    lookup (root q) (memory s) = Some (Cell h body) /\
+    path_get (NativeCxxValue.path q) body = Some raw /\
+    root l = root q /\
+    NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
+    path_get (NativeCxxValue.path l) body = Some payload /\
+    ((fetch (memory s) l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0) \/
+     (fetch (memory s) l = Some payload /\
+       (NativeKernelExpressionRead.read_expression payload = None \/
+        payload = enc_expression [] x \/
+        exists rs, payload = enc_expression rs x /\ rs <> [] /\
+          ((ds <> copy_needs (enc_expression rs x) /\
+            forall cont, f raw <> NativeUnrLibrary.copy raw cont) \/
+           (ds = copy_needs (enc_expression rs x) /\
+            ~ NativeUnrTableDonors.owner (fst (fst z)) s l rs /\
+            (h <> 0 \/ ~ Forall (fun st => st=PSome) (NativeCxxValue.path q) \/
+               automatic_charge i init es z q l rs)))))).
+
+Lemma receipt_charge : forall i init es z q f K s,
+  opened_read i init es z q f K s -> charged_operand i init es z q s ->
+  terminal_read i init es z q f K s -> charge_case i init es z q f s.
+Proof.
+  intros * Open Paid (R & site & tau & own & mem & raw & l & x & ds & k & final & a & _ & -> &
+    _ & _ & Read & Hit & Ask & _ & _ & _ & _ & _ & _ & Missing).
+  destruct (NativeUnrCheckSlots.selected_fields _ _ _ _ _ Read Hit)
+    as (h & body & d & first & T & rows & last & ty & Here & At & Root & Path & Get & Selected & Decoded).
+  exists raw,l,x,ds,k,h,body,d,first,T,rows,last,ty.
+  refine (conj Read (conj Hit (conj Ask (conj Here (conj At (conj Root (conj Path (conj Get _)))))))).
+  destruct Selected as [Have|Stale];[right;split;[exact Have|]|now left].
+  destruct Decoded as [Bad|[rs Eq]];[now left|right].
+  destruct rs as [|r rs];[now left|right]. exists (r::rs). split;[exact Eq|]. split;[discriminate|].
+  rewrite Eq in Have.
+  destruct (NativeUnrCheckSlots.integral_bill (KU 32) (KI 128) (List.length (r::rs)) ds) as [Fee|Wrong].
+  2: { left. split;[rewrite NativeUnrTableStored.expression_needs;exact Wrong|].
+       intros cont Copy. rewrite Ask,(NativeUnrCheckSlots.payload_bill _ _ _ _ _ _ Read Hit Have
+         ltac:(discriminate) cont) in Copy. injection Copy as Bill _. exact (Wrong Bill). }
+  right. assert (Exact : ds = copy_needs (enc_expression (r::rs) x))
+    by (rewrite NativeUnrTableStored.expression_needs;exact Fee).
+  split;[exact Exact|]. split.
+  { intro Owner. apply Missing. left. exists raw,l,x,ds,k.
+    refine (conj Read (conj Hit (conj Ask _))). exists (r::rs).
+    split;[exact Have|]. split;[exact Owner|]. split;[discriminate|exact Fee]. }
+  destruct h;[right|left;discriminate].
+  destruct (Forall_dec (fun st => st=PSome) (fun st => ltac:(destruct st;first [left;reflexivity|right;discriminate]))
+      (NativeCxxValue.path q)) as [Auto|Bad];[right|now left].
+  exact (automatic_after_receipt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Open Paid Read Hit Ask Here Auto Have ltac:(discriminate) Exact).
+Qed.
+
 Definition read_evidence i init es z q f K s :=
   (exists a, NativeUnrCheckCache.cache_birth i init es z a /\ paid_hits i init es z a) /\
   paid_expressions i init es z /\ ~ attached_payload (fst (fst z)) s q f /\
   opened_read i init es z q f K s /\ terminal_read i init es z q f K s /\
-  operand_put i init es z /\ charged_operand i init es z q s.
+  operand_put i init es z /\ charged_operand i init es z q s /\ charge_case i init es z q f s.
 
 Lemma settled_reads : forall ctx im init pi es R b site policy tau q f K own h,
   let i := Check ctx im in let p := at_host i tau own h (Load q f) K in
@@ -3581,9 +3671,11 @@ Proof.
   split;[exact Direct|]. split;[exact Detached|].
   pose proof (read_history ctx im init pi es R b site policy tau q f K own h Ow Past Request Paid Missing) as Open.
   split;[exact Open|].
-  split.
-  2: { split;[exact (settled_operand i init es z p Ready Ow Fit Earlier Prior Terminal eq_refl Paid)|].
-       exact (operand_width i init es R b site policy tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal (proj1 Open)). }
-  exact (terminal_charged i init pi es R b site policy tau q f K own h Ready Ow Fit Earlier Prior Past Request Open
-    (settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing)).
+  pose proof (terminal_charged i init pi es R b site policy tau q f K own h Ready Ow Fit Earlier Prior Past Request Open
+    (settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing)) as Charge.
+  split;[exact Charge|].
+  split;[exact (settled_operand i init es z p Ready Ow Fit Earlier Prior Terminal eq_refl Paid)|].
+  pose proof (operand_width i init es R b site policy tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal
+    (proj1 Open)) as Width.
+  exact (conj Width (receipt_charge _ _ _ _ _ _ _ _ Open Width Charge)).
 Qed.

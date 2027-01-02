@@ -1205,31 +1205,85 @@ Qed.
 
 From CppL Require NativeUnrTableRowAccess.
 
+Definition loaded_expression f (T : instance) rows g ty x :=
+  VObj C_Expression [(f,map_value T rows);(g,VInt ty x)].
+
+Lemma payload_fields : forall raw q l x,
+  expression_load q raw = Some (l,x) ->
+  exists depth f T rows g ty,
+    let payload := loaded_expression f T rows g ty x in
+    root l = root q /\
+    NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome depth /\
+    version l = (match depth with
+        | 0 => version q | S _ => match version q with None => Some 0 | gen => gen end end) /\
+    path_get (List.repeat PSome depth) raw = Some payload /\
+    outside_at depth raw = false /\
+    NativeCxxValue.copying raw = NativeCxxValue.copying payload /\
+    owns_storage raw = owns_storage payload /\ copy_needs raw = copy_needs payload.
+Proof.
+  fix IH 1. intros raw q l x Hit. destruct raw;try discriminate Hit.
+  - destruct fields as [|[key body] fields];try discriminate Hit.
+    destruct body;try discriminate Hit. destruct fields as [|[lastKey lastValue] fields];try discriminate Hit.
+    destruct lastValue;try discriminate Hit. destruct fields;try discriminate Hit.
+    cbn [expression_load] in Hit. destruct (Pos.eqb c C_Expression) eqn:Yes;[|discriminate].
+    apply Pos.eqb_eq in Yes. subst c. injection Hit as <- <-.
+    exists 0,key,(Instance k v order),rows,lastKey,k0. rewrite app_nil_r. repeat split;reflexivity.
+  - destruct o as [u|];[|discriminate].
+    destruct (IH u (extend 0 q PSome) _ _ Hit)
+      as (d & f & T & rs & g & ty & Root & Path & Tag & Rest).
+    exists (S d),f,T,rs,g,ty. split;[exact Root|]. split.
+    + rewrite Path. cbn [extend NativeCxxValue.path List.repeat]. now rewrite <- app_assoc.
+    + split;[rewrite Tag;destruct d;cbn [extend is_dynamic version];destruct (version q);reflexivity|exact Rest].
+  - destruct good;[|discriminate].
+    destruct (IH raw (extend 0 q PSome) _ _ Hit)
+      as (d & f & T & rs & g & ty & Root & Path & Tag & Rest).
+    exists (S d),f,T,rs,g,ty. split;[exact Root|]. split.
+    + rewrite Path. cbn [extend NativeCxxValue.path List.repeat]. now rewrite <- app_assoc.
+    + split;[rewrite Tag;destruct d;cbn [extend is_dynamic version];destruct (version q);reflexivity|exact Rest].
+Qed.
+
+From CppL Require NativeKernelExpressionRead.
+
+Lemma selected_fields : forall M q raw l x,
+  fetch M q = Some raw -> expression_load q raw = Some (l,x) ->
+  exists h body d first T rows last ty,
+    let payload := loaded_expression first T rows last ty x in
+    lookup (root q) M = Some (Cell h body) /\
+    path_get (NativeCxxValue.path q) body = Some raw /\
+    root l = root q /\
+    NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
+    path_get (NativeCxxValue.path l) body = Some payload /\
+    (fetch M l = Some payload \/
+      (fetch M l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0)) /\
+    (NativeKernelExpressionRead.read_expression payload = None \/
+      exists rs, payload = enc_expression rs x).
+Proof.
+  intros * Read Hit.
+  destruct (payload_fields _ _ _ _ Hit)
+    as (d & first & T & rows & last & ty & Root & Path & Tag & Get & _).
+  unfold fetch in Read. destruct (lookup (root q) M) as [[h v]|] eqn:Here;[|discriminate].
+  destruct (current q _) eqn:Fresh;[|discriminate].
+  exists h,v,d,first,T,rows,last,ty.
+  assert (Selected : path_get (NativeCxxValue.path l) v = Some (loaded_expression first T rows last ty x))
+    by (rewrite Path,path_get_app;cbn [contents] in Read;now rewrite Read).
+  refine (conj eq_refl (conj Read (conj Root (conj Path (conj Selected (conj _ _)))))).
+  - unfold fetch. rewrite Root,Here. unfold current in Fresh |- *. rewrite Tag.
+    destruct d;[rewrite Fresh;now left|].
+    destruct (version q);[rewrite Fresh;now left|].
+    destruct h;[now left|]. right. repeat split;discriminate.
+  - destruct (NativeKernelExpressionRead.read_expression (loaded_expression first T rows last ty x)) as [[rs y]|] eqn:Decode;[|now left].
+    apply NativeKernelExpressionRead.read_expression_exact in Decode.
+    assert (y = x) by (injection Decode;auto). subst y. right. now exists rs.
+Qed.
+
 Lemma payload_projection : forall path v u p l t,
   Forall (fun st => st = PSome) path -> path_get path v = Some u ->
   expression_load p u = Some (l,t) ->
   exists depth, outside_at depth v = false /\
     (path = NativeCxxValue.path p -> NativeCxxValue.path l = List.repeat PSome depth).
 Proof.
-  assert (Loaded : forall u p l t, expression_load p u = Some (l,t) ->
-    exists d, outside_at d u = false /\
-      NativeCxxValue.path l = NativeCxxValue.path p ++ List.repeat PSome d).
-  { fix IH 1. intros u p l t Hit. destruct u;try discriminate Hit.
-    - destruct fields as [|[key body] fields];try discriminate Hit.
-      destruct body;try discriminate Hit. destruct fields as [|[lastKey lastValue] fields];try discriminate Hit.
-      destruct lastValue;try discriminate Hit. destruct fields;try discriminate Hit.
-      cbn [expression_load] in Hit. destruct (Pos.eqb c C_Expression) eqn:Yes;[|discriminate].
-      injection Hit as <- _. exists 0. split;[|now rewrite app_nil_r].
-      change (negb (Pos.eqb c C_Expression) = false). now rewrite Yes.
-    - destruct o as [u|];[|discriminate].
-      destruct (IH u (extend 0 p PSome) _ _ Hit) as (d & At & Path).
-      exists (S d). split;[exact At|]. rewrite Path. cbn [NativeCxxValue.extend NativeCxxValue.path].
-      now rewrite <- app_assoc.
-    - destruct good;[|discriminate].
-      destruct (IH u (extend 0 p PSome) _ _ Hit) as (d & At & Path).
-      exists (S d). split;[exact At|]. rewrite Path. cbn [NativeCxxValue.extend NativeCxxValue.path].
-      now rewrite <- app_assoc. }
-  intros path v u p l t Parts Get Hit. destruct (Loaded _ _ _ _ Hit) as (d & Bad & Trail).
+  intros path v u p l t Parts Get Hit.
+  destruct (payload_fields _ _ _ _ Hit) as (d & f & T & rs & g & ty & _ & Trail & _ & _ & Bad & _).
   assert (All : path = List.repeat PSome (List.length path)).
   { clear Get. induction Parts as [|st tail -> Rest IH];[reflexivity|]. cbn. now f_equal. }
   exists (List.length path + d). split.
@@ -2174,22 +2228,9 @@ Lemma payload_demands : forall raw q l x,
     NativeCxxValue.copying raw = NativeCxxValue.copying payload /\
     owns_storage raw = owns_storage payload /\ copy_needs raw = copy_needs payload.
 Proof.
-  fix IH 1. intros raw q l x Hit. destruct raw;try discriminate Hit.
-  - destruct fields as [|[key body] fields];try discriminate Hit.
-    destruct body;try discriminate Hit. destruct fields as [|[lastKey lastValue] fields];try discriminate Hit.
-    destruct lastValue;try discriminate Hit. destruct fields;try discriminate Hit.
-    cbn [expression_load] in Hit. destruct (Pos.eqb c C_Expression);[|discriminate].
-    injection Hit as <- _. eexists _,[]. rewrite app_nil_r. repeat split;reflexivity.
-  - destruct o as [u|];[|discriminate].
-    destruct (IH u (extend 0 q PSome) _ _ Hit) as (payload & steps & Root & Path & Get & Copy & Own & Need).
-    exists payload,(PSome::steps). split;[exact Root|]. split.
-    + rewrite Path. cbn [extend NativeCxxValue.path]. now rewrite <- app_assoc.
-    + exact (conj Get (conj Copy (conj Own Need))).
-  - destruct good;[|discriminate].
-    destruct (IH raw (extend 0 q PSome) _ _ Hit) as (payload & steps & Root & Path & Get & Copy & Own & Need).
-    exists payload,(PSome::steps). split;[exact Root|]. split.
-    + rewrite Path. cbn [extend NativeCxxValue.path]. now rewrite <- app_assoc.
-    + exact (conj Get (conj Copy (conj Own Need))).
+  intros * Hit. destruct (payload_fields _ _ _ _ Hit) as (d & f & T & rs & g & ty & Root & Path & _ & Get & _ & Rest).
+  exists (loaded_expression f T rs g ty x),(List.repeat PSome d).
+  exact (conj Root (conj Path (conj Get Rest))).
 Qed.
 
 Lemma payload_bill : forall M q raw l x rs,

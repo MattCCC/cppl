@@ -255,6 +255,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.saved_without_rows
   NativeUnrCheckSlots.table_entry_at
   NativeUnrCheckSlots.earlier_save_empty
+  NativeUnrCheckSlots.payload_fields
+  NativeUnrCheckSlots.selected_fields
   NativeUnrCheckSlots.payload_projection
   NativeUnrCheckSlots.nested_owner
   NativeUnrCheckSlots.direct_owner
@@ -380,4 +382,6 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.payload_after_operand
   NativeUnrCheckInputs.registered_first
   NativeUnrCheckInputs.operand_width
+  NativeUnrCheckInputs.automatic_after_receipt
+  NativeUnrCheckInputs.receipt_charge
   NativeUnrCheckInputs.settled_reads.
