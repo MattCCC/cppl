@@ -195,6 +195,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckCache.changed_cache
   NativeUnrCheckCache.map_assignment
   NativeUnrCheckCache.cached_not_empty
+  NativeUnrCheckCache.next_cache_edit
+  NativeUnrCheckCache.count_edit
+  NativeUnrCheckCache.shown_at_keys
+  NativeUnrCheckCache.observed_cache_edit
   NativeUnrCheckCache.edit_or_reset
   NativeUnrCheckCache.cache_edit_at
   NativeUnrCheckCache.other_request

@@ -19401,6 +19401,8 @@ Proof.
     now rewrite SameMemory in History.
 Qed.
 
+From CppL Require NativeUnrCheckCache.
+
 Theorem table_after_insertion :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -19426,14 +19428,20 @@ Theorem table_after_insertion :
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
    client_terminal i init n z p NativeUnrTableFactorSave.after_payment ->
    returned_put i init es z ->
+   (forall a, declaration_path i init es z s a ->
+     NativeUnrCheckCache.cache_query s cmd a ->
+     NativeUnrCheckCache.replaced_cache i init es z s cmd a) ->
    NativeUnrCheckInputs.accepted_put i init es z -> False) ->
   m7 sorted_table.
 Proof.
   intro Close. apply table_after_initial_reads.
   intros ctx im init i Ready Room pi es r b site u tau cmd K own h p s d z n Run Past View Earlier Owned First Request Prior More Missing Source Terminal Returned Paid.
+  pose proof View as (_ & Ow & Fit & _).
   apply (Close ctx im init Ready Room pi es r b site u tau cmd K own h
     Run Past View Earlier Owned First Request Prior More Missing Source Terminal Returned).
-  pose proof View as (_ & Ow & Fit & _).
+  { intros a Path Hit.
+    exact (NativeUnrCheckCache.observed_cache_edit i init es z s a Ready I Ow Fit
+      Earlier Prior Run Path pi tau K cmd Past Hit Missing). }
   destruct Paid as [Accepted|(_ & _ & [(pre & y & post & Cut & _ & Tail & Accepted & _)|
     (_ & _ & _ & _ & pre & y & post & rho & owner & out & J & id & cb & addr & rest & Cut & _ & Tail & Accepted & _)])].
   - exact Accepted.
