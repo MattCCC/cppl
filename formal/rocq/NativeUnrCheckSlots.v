@@ -1154,14 +1154,20 @@ Proof.
     exact (source_change _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ _ _ _ Len Run One Active Addr Lost (proj1 Auto) Get Root Path).
 Qed.
 
-Definition release_with i init es z tree
-    (local_event : list event -> NativeUnrTableRouting.store -> P.point ->
+Definition release_event i init es z tree
+    (release : list event -> NativeUnrTableRouting.store -> P.point ->
       event -> NativeUnrTableRouting.store -> Prop) :=
   exists pre r v e t w post, es = pre ++ e :: post /\
     runs (initial i init) pre (r,v) /\ stepP (r,v) = Some (e,(t,w)) /\
     runs (t,w) post z /\ retained_until tree (t,w) post /\
-    ((exists E mem l x ds, charged_release i init pre r v e t tree E mem l x ds) \/
-      local_event pre r v e t).
+    release pre r v e t.
+
+Definition release_with i init es z tree
+    (local_event : list event -> NativeUnrTableRouting.store -> P.point ->
+      event -> NativeUnrTableRouting.store -> Prop) :=
+  release_event i init es z tree (fun pre r v e t =>
+    (exists E mem l x ds, charged_release i init pre r v e t tree E mem l x ds) \/
+    local_event pre r v e t).
 
 Definition physical_release i init es z tree :=
   release_with i init es z tree (fun _ r v e t => released_local r v e t tree).
@@ -2568,6 +2574,66 @@ Proof.
   pose proof (width_in_course i init theta d' events last Ow Prior Course
     _ _ _ _ _ _ _ _ Here Store Old Live Slot Lookup Count Width) as Began.
   exact (conj Began ((proj2 (width_shape _ _ _ _ Began)) Count (at_cell a))).
+Qed.
+
+From CppL Require NativeUnrTableSubtractResult.
+
+Lemma integral_bill : forall i j n ds,
+  {ds = List.repeat (Row (RInt i) (RInt j)) n} + {ds <> List.repeat (Row (RInt i) (RInt j)) n}.
+Proof.
+  intros i j n. induction n as [|n IH];intros [|item ds];try (left;reflexivity);try (right;discriminate).
+  destruct item;try (right;discriminate). destruct k,v;try (right;discriminate).
+  assert (Dec : forall u v : ikind, {u=v}+{u<>v}) by (decide equality;apply Z.eq_dec).
+  cbn [List.repeat]. destruct (Dec k i) as [->|Bad];[|right;congruence]. destruct (Dec k0 j) as [->|Bad];[|right;congruence].
+  destruct (IH ds) as [->|Bad];[left;reflexivity|right;cbn [List.repeat];congruence].
+Qed.
+
+Definition transferred_expression i init prefix before start es (z : point) depth a l rs
+    (after : heap) :=
+  let R := fst (fst before) in let U := fst (fst z) in
+  let addr := NativeCxxValue.member l F_terms in let slot := next (space R) in
+  (outgoing R = None /\ addresses U addr = None) \/
+  exists tree, outgoing R = Some tree /\ addresses U addr = Some slot /\
+    table_in (memory (space after)) slot 0 tree /\
+    (release_event i init prefix before tree
+       (fun pre r v e t => accountable_local i init pre r v e t tree) \/
+     (rows tree <> enc_terms rs /\ release_event i init prefix before tree
+       (fun pre r v e t => exists E mem p x ds, charged_release i init pre r v e t tree E mem p x ds)) \/
+     (depth = 0 /\ changed_difference i init start es z a slot tree /\
+        unarmed_terms i init start es z a /\ indexed_edit i init start es z a)).
+
+Lemma transferred_at_opening : forall i init prefix before start es z depth a l rs after val p,
+  carries_depth a depth val (fst (fst before)) after (fst (fst z)) ->
+  root l = a -> NativeCxxValue.path l = List.repeat PSome depth ->
+  expression (at_cell a) val = Some (p,false) ->
+  (forall tree, outgoing (fst (fst before)) = Some tree -> release_origin i init prefix before tree) ->
+  (forall tree, outgoing (fst (fst before)) = Some tree ->
+     rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
+     depth = 0 /\ changed_difference i init start es z a (next (space (fst (fst before)))) tree /\
+     unarmed_terms i init start es z a /\ indexed_edit i init start es z a) ->
+  transferred_expression i init prefix before start es z depth a l rs after.
+Proof.
+  intros * (_ & Installed & Address & _) Root Path Shape History Missing.
+  unfold transferred_expression. unfold installation in Installed. rewrite Shape in Installed.
+  assert (Kept : addresses (fst (fst z)) (NativeCxxValue.member l F_terms) =
+      addresses after (terms_at depth a)).
+  { destruct l as [b g steps]. cbn [root NativeCxxValue.path] in Root,Path. subst b steps. exact Address. }
+  cbv zeta. destruct (outgoing (fst (fst before))) as [tree|] eqn:Out.
+  2: { left. split;[reflexivity|exact (eq_trans Kept (proj2 (proj2 Installed)))]. }
+  right. exists tree. destruct Installed as (_ & _ & Found & At).
+  unfold detached in At. rewrite Out in At.
+  refine (conj eq_refl (conj (eq_trans Kept Found) (conj At _))).
+  destruct (History tree eq_refl) as (pre & r & v & e & t & w & post & Cut & Beg & Step & End & Held & Source).
+  destruct Source as [Paid|Local].
+  2: { left. exists pre,r,v,e,t,w,post. exact (conj Cut (conj Beg (conj Step (conj End (conj Held Local))))). }
+  right. pose proof Paid as (E & mem & origin & y & ds & front & first & node & event0 & ys & h & at0 &
+    old & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & (_ & _ & _ & _ & Fit & Inc) & _ & _ & Rows & _).
+  assert (Dec : forall u v : nat * Z, {u=v}+{u<>v}) by (decide equality;[apply Z.eq_dec|apply Nat.eq_dec]).
+  destruct (list_eq_dec Dec ys rs)
+    as [->|Other].
+  - right. exact (Missing tree eq_refl Rows Fit Inc).
+  - left. split;[intros Eq;apply Other;apply NativeUnrTableSubtractResult.terms_inj;congruence|].
+    exists pre,r,v,e,t,w,post. exact (conj Cut (conj Beg (conj Step (conj End (conj Held Paid))))).
 Qed.
 
 Definition routed_headers i init es (z : point) :=

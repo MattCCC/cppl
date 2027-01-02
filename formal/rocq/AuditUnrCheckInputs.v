@@ -292,6 +292,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.width_after_update
   NativeUnrCheckSlots.width_in_course
   NativeUnrCheckSlots.opening_width
+  NativeUnrCheckSlots.integral_bill
+  NativeUnrCheckSlots.transferred_at_opening
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs

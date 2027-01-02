@@ -2800,6 +2800,10 @@ Definition opened_read i init es z q (f : value -> command) K s :=
         forall rs, fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
           NativeUnrCheckSlots.terms_width depth T_terms (List.length rs) val /\
           exists p, expression (at_cell (root q)) val = Some (p,false) /\
+          ((ds <> copy_needs (enc_expression rs x) /\
+            forall cont, f raw <> NativeUnrLibrary.copy raw cont) \/
+           (ds = copy_needs (enc_expression rs x) /\
+            NativeUnrCheckSlots.transferred_expression i init prefix (r,v) start es z depth (root q) l rs (fst t))) /\
           forall tree, outgoing (fst r) = Some tree ->
           rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
           ds = copy_needs (enc_expression rs x) ->
@@ -2843,10 +2847,31 @@ Proof.
   intros rs Selected Many.
   destruct (Width l body depth rs x Fresh (NativeUnrTableReclamation.load_root _ _ _ _ Hit)
     Steps Selected Many) as [Count [place0 Shape]].
-  split;[exact Count|]. exists place0. split;[exact Shape|]. intros tree Out Rows Fit Inc Fee.
-  rewrite NativeUnrTableStored.expression_needs in Fee.
-  destruct (Access _ _ _ _ Shape Out Rows Fit Inc Selected Many Fee)
-    as [[Owned Origin]|Changed];[exact (False_rect _ (Missing Origin))|exact Changed].
+  split;[exact Count|]. exists place0. split;[exact Shape|].
+  assert (Conflict : forall tree, outgoing (fst r) = Some tree ->
+     rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
+     ds = copy_needs (enc_expression rs x) -> depth = 0 /\
+     NativeUnrCheckSlots.changed_difference i init (List.length (prefix ++ [BeginCell val])) es z
+       (root q) (next (space (fst r))) tree /\
+     NativeUnrCheckSlots.unarmed_terms i init (List.length (prefix ++ [BeginCell val])) es z (root q) /\
+     NativeUnrCheckSlots.indexed_edit i init (List.length (prefix ++ [BeginCell val])) es z (root q)).
+  { intros tree Out Rows Fit Inc Fee.
+    rewrite NativeUnrTableStored.expression_needs in Fee.
+    destruct (Access _ _ _ _ Shape Out Rows Fit Inc Selected Many Fee)
+      as [[Owned Origin]|Changed];[exact (False_rect _ (Missing Origin))|exact Changed]. }
+  split;[|exact Conflict].
+  destruct (NativeUnrCheckSlots.integral_bill (KU 32) (KI 128) (List.length rs) ds) as [Fee|Wrong].
+  - assert (Exact : ds = copy_needs (enc_expression rs x))
+      by (rewrite NativeUnrTableStored.expression_needs;exact Fee).
+    right. split;[exact Exact|].
+    exact (NativeUnrCheckSlots.transferred_at_opening i init prefix (r,v) (List.length (prefix ++ [BeginCell val]))
+      es z depth (root q) l rs (fst t) val place0
+      (proj1 (Kept _ _ Fresh Bad)) (NativeUnrTableReclamation.load_root _ _ _ _ Hit) Steps Shape
+      (fun tree Out => proj2 (proj1 (History tree Out)))
+      (fun tree Out Rows Fit Inc => Conflict tree Out Rows Fit Inc Exact)).
+  - left. split;[rewrite NativeUnrTableStored.expression_needs;exact Wrong|].
+    intros cont Copy. rewrite Ask,(NativeUnrCheckSlots.payload_bill _ _ _ _ _ _ Read Hit Selected Many cont) in Copy.
+    injection Copy as Bill _. exact (Wrong Bill).
 Qed.
 
 Definition read_evidence i init es z q f K s :=
