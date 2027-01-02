@@ -1,17 +1,19 @@
 #include "cppl/kernel/arithmetic_prefix.hpp"
 
-#include "arithmetic_checkpoint.hpp"
+#include "cppl/kernel/arithmetic.hpp"
 #include "cppl/kernel/context.hpp"
 #include "cppl/kernel/linear.hpp"
-#include "cppl/kernel/linear_builder.hpp"
 #include "cppl/kernel/proposition.hpp"
+#include "cppl/kernel/term.hpp"
 #include "cppl/kernel/types.hpp"
 
 #include <algorithm>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <limits>
+#include <map>
 #include <memory>
 #include <span>
 #include <utility>
@@ -19,13 +21,77 @@
 #include <vector>
 
 namespace cppl::kernel {
+
+// The normal forms a workspace has been given, under its limits and the
+// definitions named. Normalization reads nothing else, so a form is the same
+// however often it is asked for.
+struct detail::ArithmeticNormals {
+    struct Order {
+        bool operator()(const Term& lhs, const Term& rhs) const {
+            return std::is_lt(compare(lhs, rhs));
+        }
+    };
+    // Past this many, all are forgotten.
+    static constexpr std::size_t kept = std::size_t{1} << 12U;
+
+    std::vector<Definition> definitions;
+    std::map<Term, std::expected<Term, CoreError>, Order> forms;
+};
+
 namespace {
 
 bool same_definition(const Definition& a, const Definition& b) {
     return a.id == b.id && a.name == b.name && a.parameters == b.parameters && a.result == b.result && a.body == b.body;
 }
 
+// The forms of the workspace this thread is translating a question for.
+detail::ArithmeticNormals*& remembered() {
+    thread_local detail::ArithmeticNormals* current = nullptr;
+    return current;
+}
+
+struct Remembering {
+    explicit Remembering(detail::ArithmeticNormals& normals) {
+        remembered() = &normals;
+    }
+    ~Remembering() {
+        remembered() = nullptr;
+    }
+    Remembering(const Remembering&) = delete;
+    Remembering& operator=(const Remembering&) = delete;
+};
+
+// The Builder included below names `normalize` without qualification. In this
+// translation unit alone that name is this object, which gives a form it has
+// given before and otherwise asks the kernel; an object, since a name that is
+// not a function is the only one the call then considers. The checker's
+// Builder is another copy, in linear.cpp, and calls the kernel's function.
+struct RememberedNormalize {
+    std::expected<Term, CoreError> operator()(const Context& context, const Term& term,
+                                              const CoreLimits& limits) const {
+        detail::ArithmeticNormals* const normals = remembered();
+        if (normals == nullptr) {
+            return cppl::kernel::normalize(context, term, limits);
+        }
+        auto& forms = normals->forms;
+        if (const auto known = forms.find(term); known != forms.end()) {
+            return known->second;
+        }
+        if (forms.size() >= detail::ArithmeticNormals::kept) {
+            forms.clear();
+        }
+        return forms.emplace(term, cppl::kernel::normalize(context, term, limits)).first->second;
+    }
+};
+constexpr RememberedNormalize normalize{};
+
 } // namespace
+} // namespace cppl::kernel
+
+#include "arithmetic_checkpoint.hpp"
+#include "cppl/kernel/linear_builder.hpp"
+
+namespace cppl::kernel {
 
 struct ArithmeticPrefix::State {
     State(const Context& context, std::span<const Type> locals)
@@ -81,6 +147,7 @@ ArithmeticPrefix& ArithmeticPrefix::operator=(ArithmeticPrefix&&) noexcept = def
 void ArithmeticPrefix::clear() noexcept {
     state_.reset();
     shelved_.clear();
+    normals_.reset();
 }
 
 std::expected<ArithmeticSystem, CoreError> ArithmeticPrefix::system(const Context& context,
@@ -91,6 +158,12 @@ std::expected<ArithmeticSystem, CoreError> ArithmeticPrefix::system(const Contex
         limits_.max_term_depth == std::numeric_limits<std::uint32_t>::max() || facts.empty()) {
         return arithmetic_system(context, facts, goal, limits_, locals);
     }
+    // Forms given under other definitions are no forms under these.
+    if (!normals_ || !std::ranges::equal(normals_->definitions, context.definitions(), same_definition)) {
+        normals_ = std::make_unique<detail::ArithmeticNormals>();
+        normals_->definitions = context.definitions();
+    }
+    const Remembering remembering(*normals_);
     // A search alternates between a few sequences. Continue the remembered
     // one that has the most of these facts already.
     for (auto& shelved : shelved_) {

@@ -175,7 +175,7 @@ void collect(const k::Term& term, std::vector<Pair>& pairs) {
 std::vector<Pair> pairs_of(Refuter& refuter, std::span<const k::Term* const> terms) {
     std::vector<Pair> pairs;
     for (const k::Term* term : terms) {
-        if (const auto normal = k::normalize(refuter.context(), *term, k::CoreLimits{})) {
+        if (const auto normal = refuter.normal(*term)) {
             collect(*normal, pairs);
         }
     }

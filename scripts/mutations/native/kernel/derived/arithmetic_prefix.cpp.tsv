@@ -4,3 +4,4 @@ prefix-fact-identity	kernel/derived/arithmetic_prefix.cpp	facts[common] == state
 prefix-discard-suffix	kernel/derived/arithmetic_prefix.cpp	state_->points.back().count > common	state_->points.back().count > facts.size()	^kernel_arithmetic_prefix_test$
 prefix-recheck-goal	kernel/derived/arithmetic_prefix.cpp	!std::holds_alternative<Falsity>(goal.node)	false && !std::holds_alternative<Falsity>(goal.node)	^kernel_arithmetic_prefix_test$
 prefix-check-fact-cap	kernel/derived/arithmetic_prefix.cpp	facts.size() > limits_.max_arithmetic_facts	false	^kernel_arithmetic_prefix_test$
+prefix-normals-key	kernel/derived/arithmetic_prefix.cpp	!std::ranges::equal(normals_->definitions, context.definitions(), same_definition)	false	^kernel_arithmetic_prefix_test$

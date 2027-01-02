@@ -46,6 +46,14 @@ class Refuter {
     // does not change while one goal is searched, so each is normalized once.
     [[nodiscard]] std::expected<kernel::Term, kernel::CoreError> normal(const kernel::Term& term);
 
+    // The system `facts` and the negation of `goal` state under `binders`,
+    // as the kernel's `arithmetic_system` gives it under the default limits.
+    // It shares the translation of leading facts with the questions before
+    // it, and counts nothing towards the bounds of the search.
+    [[nodiscard]] std::expected<kernel::ArithmeticSystem, kernel::CoreError> system(
+        std::span<const kernel::Type> binders, std::span<const kernel::Proposition> facts,
+        const kernel::Proposition& goal);
+
     // A certificate that `facts` and the negation of `goal`, stated under
     // `binders`, have no integer solution, or nothing.
     [[nodiscard]] std::optional<kernel::ArithmeticCertificate> refute(std::span<const kernel::Type> binders,

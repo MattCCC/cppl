@@ -13,6 +13,10 @@
 
 namespace cppl::kernel {
 
+namespace detail {
+struct ArithmeticNormals;
+}
+
 // Producer-only workspace for a sequence of arithmetic questions with fixed
 // limits. A checkpoint owns its inputs and stops before negating the goal.
 // Changing context or binders starts a new sequence. The checker always
@@ -40,6 +44,8 @@ class ArithmeticPrefix {
     // The sequences left most recently, for a search that returns to them.
     static constexpr std::size_t shelf = 3;
     std::vector<std::unique_ptr<State>> shelved_;
+    // The normal forms its translations have asked for.
+    std::unique_ptr<detail::ArithmeticNormals> normals_;
 };
 
 } // namespace cppl::kernel

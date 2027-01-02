@@ -385,6 +385,12 @@ std::expected<k::Term, k::CoreError> Refuter::normal(const k::Term& term) {
     return normals_.emplace(term, k::normalize(context_, term, k::CoreLimits{})).first->second;
 }
 
+std::expected<k::ArithmeticSystem, k::CoreError> Refuter::system(std::span<const k::Type> binders,
+                                                                 std::span<const k::Proposition> facts,
+                                                                 const k::Proposition& goal) {
+    return prefix_.system(context_, facts, goal, binders);
+}
+
 void Refuter::charge(std::size_t nodes) {
     searched_nodes_ += std::min(nodes, kMaxSearchedNodes);
     if (searched_nodes_ > kMaxSearchedNodes) {

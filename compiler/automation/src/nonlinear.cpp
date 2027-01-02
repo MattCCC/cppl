@@ -692,8 +692,7 @@ class Leaf {
                     propositions.push_back(fact.proposition);
                 }
             }
-            auto built = k::arithmetic_system(refuter_.context(), propositions, k::Proposition::falsity(),
-                                              k::CoreLimits{}, binders_);
+            auto built = refuter_.system(binders_, propositions, k::Proposition::falsity());
             system_ = built ? std::move(*built) : k::ArithmeticSystem{};
             system_built_ = true;
         }
@@ -770,7 +769,7 @@ class Leaf {
         if (!k::is_machine(type)) {
             return std::nullopt;
         }
-        const auto normal = k::normalize(refuter_.context(), term, k::CoreLimits{});
+        const auto normal = refuter_.normal(term);
         if (!normal) {
             return std::nullopt;
         }
@@ -839,8 +838,7 @@ std::vector<OperandRange> operand_ranges(Refuter& refuter, std::span<const kerne
             premises.push_back(fact.proposition);
         }
     }
-    const auto system = kernel::arithmetic_system(refuter.context(), premises, kernel::Proposition::falsity(),
-                                                  kernel::CoreLimits{}, binders);
+    const auto system = refuter.system(binders, premises, kernel::Proposition::falsity());
     if (!system) {
         return {};
     }

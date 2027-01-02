@@ -1127,6 +1127,9 @@ after a successful fact. The depth budget is restored between facts.
 Reuse requires identical definitions, binders, limits and prefix facts.
 The few sequences left most recently are kept, and a question continues the
 one that shares its longest prefix; which are kept changes cost only.
+The producer's copy of the `Builder` is given a normal form it asked the
+kernel for before, under the same definitions and limits; the checker's
+copy always calls `normalize`.
 The producer checks the remaining inputs before translation and negates
 each goal on a private copy. Search charges the whole question, including
 the reused prefix. Certificate checking always starts with an empty builder.
