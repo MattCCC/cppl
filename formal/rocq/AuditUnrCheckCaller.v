@@ -12,6 +12,9 @@ Print Assumptions NativeUnrCheckCaller.before_entry
   NativeUnrCheckCaller.client_move
   NativeUnrCheckCaller.no_fields
   NativeUnrCheckCaller.transfer_at_roots
+  NativeUnrCheckCaller.local_headers
+  NativeUnrCheckCaller.join_roots
+  NativeUnrCheckCaller.roots_in_run
   NativeUnrCheckCaller.public_headers
   NativeUnrCheckCaller.public_prefix
   NativeUnrCheckCaller.fresh_walk
@@ -39,4 +42,9 @@ Print Assumptions NativeUnrCheckCaller.before_entry
   NativeUnrCheckCaller.entered_call
   NativeUnrCheckCaller.move_in_modes
   NativeUnrCheckCaller.prefix_in_modes
-  NativeUnrCheckCaller.first_translation.
+  NativeUnrCheckCaller.first_translation
+  NativeUnrCheckCaller.Public.actual_entry
+  NativeUnrCheckCaller.Public.next_entry_from
+  NativeUnrCheckCaller.Public.next_entry
+  NativeUnrCheckCaller.Public.upcoming_map
+  NativeUnrCheckCaller.Public.upcoming_before.

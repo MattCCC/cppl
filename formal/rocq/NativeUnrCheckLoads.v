@@ -118,19 +118,17 @@ Proof.
       intros j Bound. unfold policy. destruct (Nat.ltb_spec j (count d'));[lia|reflexivity].
 Qed.
 
-(* If a read belongs to the suspended body, inspect the same read
-   with the client stack removed. Its location must be local. *)
-Lemma coefficient_prefix : forall i pi k K pre d rest z,
+(* Inspect the same command with the caller stack removed, for both
+   a Load and the creation of a new automatic. *)
+Lemma coefficient_frame : forall i pi k K pre d rest z,
   via i pi d (pre ++ rest) z -> ~ lost z -> rest <> [] -> kept i (snd d) ->
-  forall tau q f J s, via i pi (under_caller k K d) pre (tau,Running (Load q f) J s) ->
-  forall v l x, fetch (memory s) q = Some v ->
-    Route.expression_load q v = Some (l,x) -> False.
+  forall tau c J s, via i pi (under_caller k K d) pre (tau,Running c J s) ->
+    exists F, kept i (Running c F s).
 Proof.
-  intros i pi k K pre. induction pre as [|e pre IH];intros d rest z Full Live More Safe tau q f J s Run.
+  intros i pi k K pre. induction pre as [|e pre IH];intros d rest z Full Live More Safe tau cmd J s Run.
   - destruct d as [picks [c F u| |]].
     + inversion Run;subst. cbn [under_caller NativeUnrTableStack.suspend fst snd] in *.
-      intros * Read Hit. destruct Safe as [[Visible _] [_ [Heap _]]].
-      exact (D.no_expression _ _ _ _ _ (D.get_local _ _ _ _ Heap Visible Read) Hit).
+      exists F. exact Safe.
     + inversion Run.
     + destruct rest;[contradiction|]. inversion Full as [|? ? ? ? ? One _]. discriminate One.
   - inversion Full as [|? ev y ? ? First Tail]; subst.
@@ -140,7 +138,19 @@ Proof.
     inversion Start as [|? ev next ? ? Step Done]; subst. inversion Done; subst.
     inversion Run as [|? ev next ? ? Actual Later]; subst.
     rewrite Step in Actual. injection Actual as <-.
-    exact (IH _ _ _ Tail Live More (coefficient_course _ _ _ _ _ One Safe) _ _ _ _ _ Later).
+    exact (IH _ _ _ Tail Live More (coefficient_course _ _ _ _ _ One Safe) _ _ _ _ Later).
+Qed.
+
+Lemma coefficient_prefix : forall i pi k K pre d rest z,
+  via i pi d (pre ++ rest) z -> ~ lost z -> rest <> [] -> kept i (snd d) ->
+  forall tau q f J s, via i pi (under_caller k K d) pre (tau,Running (Load q f) J s) ->
+  forall v l x, fetch (memory s) q = Some v ->
+    Route.expression_load q v = Some (l,x) -> False.
+Proof.
+  intros * Full Live More Safe. intros * Run. intros * Read Hit.
+  destruct (coefficient_frame _ _ _ _ _ _ _ _ Full Live More Safe _ _ _ _ Run)
+    as (F & [Visible _] & _ & Heap & _).
+  exact (D.no_expression _ _ _ _ _ (D.get_local _ _ _ _ Heap Visible Read) Hit).
 Qed.
 
 (* A marked call can borrow the client. Keep its saved frames through
@@ -383,6 +393,70 @@ Proof.
       release memory] in Step; rewrite Nat.eqb_refl in Step; now injection Step.
 Qed.
 
+Lemma before_release : forall i pi sigma j args s a ret J last d fs G,
+  let start := (sigma,Running (Invoke j args ret) (Automatic a::J) s) in
+  owed i -> led i G start ->
+  through_call i start pi fs d ->
+  ~ NativeUnrTableStable.retired a (snd d) ->
+  kept i (Running (Invoke j args ret) (Automatic a::last) s) ->
+  forall cell M n result,
+  let final := State ((a,cell)::M) n in
+  NativeUnrTablePickedDivisions.reports (replying (environment i) pi) (Invoke j args) s
+    (fun _ => True) final result ->
+  releasing a (ends ret (Automatic a::J) final result) ->
+  (releasing a (snd d) -> snd d = ends ret (Automatic a::J) final result) /\
+  (forall tau c F u, d = (tau,Running c F u) -> exists T, kept i (Running c T u)) /\
+  kept i (ends ret (Automatic a::last) final result).
+Proof.
+  intros * Ow Lead Seen Active Safe. intros * Report About.
+  assert (Exit : kept i (ends ret (Automatic a::last) final result)).
+  { destruct (invocation_body i pi j args s _ _ _ Report sigma ret (Automatic a::last))
+      as (local & tau & _ & _ & Path & _).
+    exact (coefficient_course _ _ _ _ _ (proj1 Path) Safe). }
+  assert (Done : forall rho, d = (rho,ends ret (Automatic a::J) final result) ->
+      forall tau c F u, d = (tau,Running c F u) -> exists T, kept i (Running c T u)).
+  { intros rho -> tau c F u End. destruct result;[|discriminate].
+    injection End as _ <- <- <-. eexists. exact Exit. }
+  destruct (invocation_body i pi j args s _ _ _ Report sigma ret (Automatic a::J))
+    as (body & rho & More & _ & Whole & Body & _).
+  assert (Live : ~ lost (rho,Stopped (NativeUnrTableStack.returned final result)))
+    by (intros [Bad|Bad];destruct result;discriminate).
+  destruct (proj1 (proj2 Seen) _ Lead) as [g Led].
+  destruct (NativeUnrTablePathReturn.common_prefix _ _ _ _ _ (proj1 Whole) _ _ (proj1 Seen))
+    as [(post & Eq & Tail)|(post & Eq & Tail)].
+  - destruct post as [|e post].
+    + inversion Tail;subst. exact (conj (fun _ => eq_refl) (conj (Done rho eq_refl) Exit)).
+    + destruct (proj1 (proj2 Whole) _ Lead) as [h Ends].
+      exfalso. apply Active. apply (NativeUnrTableStable.retired_along _ _ _ _ _ Tail _ _ Ow Ends).
+      left;left;exact (first_end _ _ _ _ _ _ _ _ _ _ _ _ _ About Tail).
+  - destruct post as [|e post].
+    { inversion Tail;subst. exact (conj (fun _ => eq_refl) (conj (Done rho eq_refl) Exit)). }
+    destruct Seen as [Path _]. destruct fs as [|ev fs].
+    { inversion Path;subst. split;[contradiction|]. split;[|exact Exit].
+      intros tau c F u End. injection End as _ <- <- <-. eexists. exact Safe. }
+    injection Eq as <- Steps. subst body. inversion Path as [|? ? y ? ? One Rest];subst.
+    unfold stepping in One. rewrite pace_on in One. cbn [fst snd] in One.
+    rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened in One. injection One as <-.
+    refine (conj _ (conj _ Exit)).
+    + intros Leaving.
+      destruct (NativeUnrTableVariableReturn.body_remainder _ _ ret (Automatic a::J) _ _ _ _
+          d Body Live Rest) as ([picks x] & Eq & Remain). subst d.
+      exfalso. apply (no_nested_release _ _ _ _ _ _ Ow Led Leaving).
+      destruct x;[exact I|exact I|]. inversion Remain as [|? ? ? ? ? First _]. discriminate First.
+    + intros tau c F u ->.
+      assert (Local : kept i (Running (Invoke j args ret) [] s)).
+      { destruct Safe as [Cmd [Bound [Heap _]]].
+        refine (conj Cmd (conj Bound (conj Heap _))). constructor. }
+      assert (First : via i pi (sigma,Running (Invoke j args ret) [] s) [Action Control]
+        (sigma,Running (NativeUnrRun.kernel_enter j args) [Caller ret] s)).
+      { econstructor;[|constructor]. unfold stepping. rewrite pace_on. cbn [fst snd].
+        rewrite NativeUnrCalls.same_entered,NativeUnrCalls.same_opened. reflexivity. }
+      pose proof (coefficient_course _ _ _ _ _ First Local) as [Entered [Bound [Heap _]]].
+      refine (coefficient_frame i pi ret (Automatic a::J) fs _ (e::post) _ Body
+        Live ltac:(discriminate) _ _ _ _ _ Rest).
+      refine (conj Entered (conj Bound (conj Heap _))). constructor.
+Qed.
+
 Lemma response_when_live : forall i pi sigma j args s a ret J last d fs G,
   let start := (sigma,Running (Invoke j args ret) (Automatic a::J) s) in
   owed i -> led i G start ->
@@ -398,45 +472,12 @@ Lemma response_when_live : forall i pi sigma j args s a ret J last d fs G,
   kept i (ends ret (Automatic a::last) final result).
 Proof.
   intros * Ow Lead Seen Active Demand Safe. intros * Report About.
-  destruct (invocation_body i pi j args s _ _ _ Report sigma ret (Automatic a::J))
-    as (body & rho & More & _ & Whole & Body & _).
-  assert (Live : ~ lost (rho,Stopped (NativeUnrTableStack.returned final result))).
-  { intros [Bad|Bad];destruct result;discriminate. }
-  split.
-  2: { destruct (invocation_body i pi j args s _ _ _ Report sigma ret (Automatic a::last))
-         as (local & tau & _ & _ & Path & _).
-       exact (coefficient_course _ _ _ _ _ (proj1 Path) Safe). }
   destruct (proj1 (proj2 Seen) _ Lead) as [g Led].
-  destruct (NativeUnrTablePathReturn.common_prefix _ _ _ _ _ (proj1 Whole) _ _ (proj1 Seen))
-    as [(post & Eq & Tail)|(post & Eq & Tail)].
-  - destruct post as [|e post];[inversion Tail;reflexivity|].
-    destruct (proj1 (proj2 Whole) _ Lead) as [h Ends].
-    exfalso. apply (last_live _ _ _ _ Ow Led Active).
-    apply (NativeUnrTableStable.retired_along _ _ _ _ _ Tail _ _ Ow Ends).
-    left. left. exact (first_end _ _ _ _ _ _ _ _ _ _ _ _ _ About Tail).
-  - destruct post as [|e post];[inversion Tail;reflexivity|].
-    exfalso. destruct Seen as [Path _].
-    destruct fs as [|ev fs].
-    { inversion Path;subst. destruct Demand as [Impossible|(tau & q & f & K & u & v & l & t & Eq' & _)];
-        [contradiction|discriminate Eq']. }
-    injection Eq as <- Steps. subst body.
-    inversion Path as [|? ? y ? ? One Rest];subst.
-    unfold stepping in One. rewrite pace_on in One. cbn [fst snd] in One.
-    rewrite NativeUnrCalls.same_entered, NativeUnrCalls.same_opened in One. injection One as <-.
-    destruct Demand as [Leaving|(tau & q & f & K & u & v & l & t & -> & Read & Hit)].
-    + destruct (NativeUnrTableVariableReturn.body_remainder _ _ ret (Automatic a::J) _ _ _ _
-        d Body Live Rest) as ([picks x] & Eq & Remain). subst d.
-      apply (no_nested_release _ _ _ _ _ _ Ow Led Leaving).
-      destruct x;[exact I|exact I|]. inversion Remain as [|? ? ? ? ? First _]. discriminate First.
-    + assert (Local : kept i (Running (Invoke j args ret) [] s)).
-      { destruct Safe as [Cmd [Bound [Heap _]]].
-        refine (conj Cmd (conj Bound (conj Heap _))). constructor. }
-      assert (First : via i pi (sigma,Running (Invoke j args ret) [] s) [Action Control]
-        (sigma,Running (NativeUnrRun.kernel_enter j args) [Caller ret] s)).
-      { econstructor;[|constructor]. unfold stepping. rewrite pace_on. cbn [fst snd].
-        rewrite NativeUnrCalls.same_entered,NativeUnrCalls.same_opened. reflexivity. }
-      pose proof (coefficient_course _ _ _ _ _ First Local) as [Entered [Bound [Heap _]]].
-      refine (coefficient_prefix i pi ret (Automatic a::J) fs _ (e::post) _ Body
-        Live ltac:(discriminate) _ _ _ _ _ _ Rest _ _ _ Read Hit).
-      refine (conj Entered (conj Bound (conj Heap _))). constructor.
+  destruct (before_release i pi sigma j args s a ret J last d fs G Ow Lead Seen
+    (last_live _ _ _ _ Ow Led Active) Safe cell M n result Report About)
+    as (Eq & Kept & Exit).
+  destruct Demand as [Leave|(tau & q & f & K & u & v & l & t & -> & Read & Hit)].
+  - exact (conj (Eq Leave) Exit).
+  - destruct (Kept _ _ _ _ eq_refl) as (F & [Visible _] & _ & Heap & _).
+    exact (False_rect _ (D.no_expression _ _ _ _ _ (D.get_local _ _ _ _ Heap Visible Read) Hit)).
 Qed.

@@ -1,4 +1,4 @@
-From CppL Require NativeUnrCheckResume.
+From CppL Require NativeUnrCheckResume NativeUnrCheckLoads NativeUnrCheckReturns.
 Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.live_header
   NativeUnrCheckResume.old_header
@@ -27,4 +27,15 @@ Print Assumptions NativeUnrCheckResume.actual_entry
   NativeUnrCheckResume.advance_until_return
   NativeUnrCheckResume.request_during
   NativeUnrCheckResume.request_returning
-  NativeUnrCheckResume.request_with_returns.
+  NativeUnrCheckResume.request_with_returns
+  NativeUnrCheckLoads.coefficient_frame
+  NativeUnrCheckLoads.before_release
+  NativeUnrCheckReturns.along_passage
+  NativeUnrCheckReturns.depth_response
+  NativeUnrCheckReturns.find_response
+  NativeUnrCheckReturns.reply_answered
+  NativeUnrCheckReturns.leave_checked
+  NativeUnrCheckReturns.root_at_request
+  NativeUnrCheckReturns.checker_before_request
+  NativeUnrCheckResume.ordinary_exit
+  NativeUnrCheckResume.matching_before.

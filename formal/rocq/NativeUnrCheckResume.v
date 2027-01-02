@@ -44,18 +44,7 @@ Lemma actual_entry : forall i init (es : list event) x tau own h j args k K,
   forall prefix, runs (Route.initial i init) prefix x -> on_client x p -> List.length prefix <= List.length es ->
   exists b site pi, snd x = (A.outside b site p,0) /\
     reached i init pi (tau,Running c K (src own h)) /\ B.observes i p (tau,Running c K (src own h)).
-Proof.
-  intros * Ready Ow Fit Earlier prefix Run Here Len.
-  destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Run _ Here) as (arm & site & count' & Shape).
-  destruct (NativeUnrTableAlive.live_path _ _ _ Ready Ow Earlier _ _ _ Run [] (reply_at (actual i))
-    (begun i init) (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
-    as (pi & source & Past & View & _).
-  rewrite Shape in View. destruct count' as [|m].
-  2: { destruct View as [_ (E & z & held & mem & op & frames & bits & Eq & _)]. discriminate. }
-  assert (See : B.observes i p source) by exact (proj1 View).
-  pose proof (NativeUnrTableReceivers.running_source i tau own h c K source See) as Now. subst source.
-  exists arm,site,pi. exact (conj Shape (conj Past See)).
-Qed.
+Proof. exact (Public.actual_entry). Qed.
 
 
 From CppL Require NativeUnrBufferClient NativeUnrCheckLoads NativeUnrTableStorage NativeUnrTableConstraintRange
@@ -191,12 +180,7 @@ Definition upcoming_from i init es z left previous :=
 Lemma upcoming_map : forall i init es z (P Q : Route.store -> list event -> Prop),
   upcoming_for i init es z P ->
   (forall r post, P r post -> Q r post) -> upcoming_for i init es z Q.
-Proof.
-  intros * (pre & act & tail & r & arm & st & theta & t & own & mem & id & rs & cont & F &
-    Step & Run & Rem & Past & View & Kept & Hit & Link) Next.
-  exists pre,act,tail,r,arm,st,theta,t,own,mem,id,rs,cont,F.
-  exact (conj Step (conj Run (conj Rem (conj Past (conj View (conj Kept (conj Hit (Next _ _ Link)))))))).
-Qed.
+Proof. exact (Public.upcoming_map). Qed.
 
 Lemma next_entry_from : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
@@ -207,28 +191,7 @@ Lemma next_entry_from : forall i init es R b site u tau cmd K own h,
   runs (Route.initial i init) prefix x -> runs x post z -> on_client x first ->
   fst first = actual i -> B.client_at i first d -> protected false i first ->
   upcoming_from i init es z (List.length post) (fst x).
-Proof.
-  intros * Ready Ow Fit Earlier Demand prefix x post first d Split Start Rest At First [Raw [Track Outside]] Safe.
-  pose proof Track as (G & Lead & _).
-  destruct (led_reaches i G d Ready Lead) as (start & choices & Before).
-  assert (Seen : B.observes i first d).
-  { split;[exact First|]. split;[exact Ow|]. split;[exact Fit|]. split;[exact Raw|].
-    destruct (snd (snd first));try contradiction;exact Track. }
-  destruct (public_prefix i start Ready post x first z Rest At _ _ Before Seen Safe)
-    as [(q & [place Eq] & End)|(pre & e & tail & y & [E [picks [c J held mem| | |]]] & theta & actual_d &
-        Cut & Run & Suffix & _ & Clear & Here & _ & View & Good & Hit)];try contradiction.
-  - cbn [A.active fst snd] in Eq. injection Eq as _ <-. exact (False_rect _ (stable_no_rows false _ _ _ _ _ _ _ End Demand)).
-  - destruct c; try contradiction.
-    pose proof (proj1 View) as Eq. cbn [fst] in Eq. subst E.
-    pose proof (joined_path _ _ _ _ _ Start Run) as Go.
-    destruct (actual_entry i init es y picks held mem _ args k J Ready Ow Fit Earlier _ Go Here
-      ltac:(rewrite Split,Cut,!length_app;lia)) as (flag & name & pi & Point & Past & Observe).
-    destruct y as [data core]. cbn [snd] in Point. subst core.
-    eexists (prefix ++ pre),e,tail,data,flag,name,pi,picks,held,mem,_,args,k,J.
-    split;[rewrite Split,Cut,app_assoc;reflexivity|]. split;[exact Go|]. split;[exact Suffix|].
-    split;[exact Past|]. split;[exact Observe|]. split;[exact (boundary_call false _ _ _ _ _ _ Good Hit)|]. split;[exact Hit|].
-    split;[|exact Clear]. rewrite Cut,length_app. cbn [List.length]. lia.
-Qed.
+Proof. exact (Public.next_entry_from). Qed.
 
 Lemma next_entry : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
@@ -239,12 +202,7 @@ Lemma next_entry : forall i init es R b site u tau cmd K own h,
   runs (Route.initial i init) prefix x -> runs x post z -> on_client x first ->
   fst first = actual i -> B.client_at i first d -> protected false i first ->
   upcoming i init es z (List.length post).
-Proof.
-  intros * Ready Ow Fit Earlier Demand. intros * Split Start Rest At First View Safe.
-  exact (upcoming_map _ _ _ _ _ _
-    (next_entry_from i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
-      prefix x post first d Split Start Rest At First View Safe) (fun _ _ H => proj1 H)).
-Qed.
+Proof. exact (Public.next_entry). Qed.
 
 Lemma restored : forall i tau own h j args k K out d result,
   let c := Invoke j args k in let M := memory (src own h) in
@@ -337,14 +295,7 @@ Qed.
 
 Lemma upcoming_before : forall i init es z l m, l <= m ->
   upcoming i init es z l -> upcoming i init es z m.
-Proof.
-  intros * Short (pre & act & tail & r & arm & st & theta & t & own' & s' & id & rs & cont & F &
-        Step & Run & Rem & Rest).
-  exists pre,act,tail,r,arm,st,theta,t,own',s',id,rs,cont,F.
-  destruct Rest as (Arrived & Here & Ok & Hit & Lt).
-  exact (conj Step (conj Run (conj Rem (conj Arrived (conj Here (conj Ok (conj Hit
-    (Nat.lt_le_trans _ _ _ Lt Short)))))))).
-Qed.
+Proof. exact (Public.upcoming_before). Qed.
 
 Lemma after_reply : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
@@ -468,35 +419,30 @@ Qed.
    trace, with its input window, emitted payload and exact continuation. *)
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame.
 
-Definition returned_for (j : positive) (at_reply : Route.point -> B.point -> ending rv -> Prop)
-    (post : Route.store -> NativeCxxLogic.heap -> list rv -> ending rv -> Prop) i init es z left :=
+Definition returned_matching
+    (at_reply : Route.store -> Route.point -> B.point -> ending rv -> Prop) i init es z left :=
   exists prefix fs mid suffix previous flag s pi picks held mem args k J rho out d result,
-    let c := Invoke j args k in let first := at_host i picks held mem c J in
+    let c := Invoke Translate.system_variant args k in let first := at_host i picks held mem c J in
     let x := (previous,(A.outside flag s first,0)) in
     let now := (picks,Running c J (src held mem)) in
     let M := memory (src held mem) in
     let final := after i rho held out k J result in
     es = prefix ++ fs ++ suffix /\ runs (Route.initial i init) prefix x /\ runs x fs mid /\
-    runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ at_reply mid final result /\
+    runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ at_reply previous mid final result /\
     B.client_at i final (rho, ends k J (State M d) result) /\ next (src held mem) < d /\
     left <= List.length suffix /\
-    post previous M args result.
-
-Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) :=
-  returned_for Translate.system_variant at_reply (fun _ M args result =>
     exists pc pl goal ds limits G Fs P,
       system_data M (Invoke Translate.system_variant args) pc pl goal ds limits G Fs P /\
-      System.emitted_result ds limits G Fs P result).
+      System.emitted_result ds limits G Fs P result.
+
+Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) :=
+  returned_matching (fun _ => at_reply).
 
 Definition returned_tree i init es z left tree :=
-  exists j, returned_for j
-    (fun mid final _ => on_client mid final /\ root_headers (fst mid) /\
-      NativeUnrTableStorage.outgoing (fst (fst mid)) = Some tree)
-    (fun previous M args result => root_headers previous /\
-      (system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args)) /\
-      (j = Translate.system_variant -> exists pc pl goal ds limits G Fs P,
-        system_data M (Invoke j args) pc pl goal ds limits G Fs P /\
-        System.emitted_result ds limits G Fs P result)) i init es z left.
+  returned_matching (fun previous mid final result =>
+    on_client mid final /\ root_headers previous /\ root_headers (fst mid) /\
+    NativeUnrTableStorage.outgoing (fst (fst mid)) = Some tree /\ exists value, result = Normal value)
+    i init es z left.
 
 Definition entry_store i init es z left r :=
   root_headers r /\
@@ -515,17 +461,29 @@ Definition ordinary_translation i init es z d :=
       P.observes i (snd mid) source /\ reached i init theta source /\
       course drawing reply event count (stepping i) theta source events d) i init es z.
 
-Lemma ordinary_before_table : forall i init es R b site u tau cmd K own h,
+Lemma ordinary_exit : forall i init es R b site u tau cmd K own h,
   let p := at_host i tau own h cmd K in
   let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
   let d := (tau,Running cmd K (src own h)) in
   ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
   NativeUnrTablePickedHost.at_table p = true ->
-  forall left, returned_translation i init es z left -> ordinary_translation i init es z d left.
+  forall prefix fs mid suffix previous flag s picks held mem args k J rho out next' result,
+    let first := at_host i picks held mem (Invoke Translate.system_variant args k) J in
+    let x := (previous,(A.outside flag s first,0)) in
+    let final := after i rho held out k J result in
+    let M := memory (src held mem) in
+    es = prefix ++ fs ++ suffix -> runs (Route.initial i init) prefix x ->
+    runs x fs mid -> runs mid suffix z -> on_client mid final ->
+    B.client_at i final (rho, ends k J (State M next') result) ->
+    (exists pc pl goal ds limits G Fs P,
+      system_data M (Invoke Translate.system_variant args) pc pl goal ds limits G Fs P /\
+      System.emitted_result ds limits G Fs P result) ->
+    exists value arm site digits theta events source,
+      result = Normal value /\ snd mid = (A.outside arm site final,digits) /\
+      P.observes i (snd mid) source /\ reached i init theta source /\
+      course drawing reply event count (stepping i) theta source events d.
 Proof.
-  intros * Ready Ow Fit Earlier Table left
-    (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & args & k & J &
-     rho & out & next' & result & Cut & Start & Body & Tail & Past & Seen & At & View & Later & Bound & Good).
+  intros * Ready Ow Fit Earlier Table. intros * Cut Start Body Tail At View Good.
   pose proof (joined_path _ _ _ _ _ Start Body) as Beg.
   destruct (NativeUnrTableSumRequest.client_state _ _ _ _ Beg _ At) as (arm & name & digits & Here).
   assert (Len : List.length (prefix ++ fs) + List.length suffix <= List.length es)
@@ -538,10 +496,7 @@ Proof.
   assert (EndView : B.observes i p last) by exact (proj1 End).
   pose proof (NativeUnrTableReceivers.running_source i tau own h cmd K last EndView) as Final. subst last.
   destruct result as [value|ex].
-  - exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,next',(Normal value).
-    refine (conj Cut (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _
-      (conj View (conj Later (conj Bound Good)))))))))).
-    exists value,arm,name,digits,theta,events,source. exact (conj eq_refl (conj Here (conj Observed (conj Reach Path)))).
+  - exists value,arm,name,digits,theta,events,source. exact (conj eq_refl (conj Here (conj Observed (conj Reach Path)))).
   - rewrite Here in Observed. destruct digits as [|m].
     2: { destruct Observed as [_ (E & z' & held' & mem' & op & frames & bits & Eq & _)]. discriminate. }
     destruct View as (Raw & Track & _).
@@ -557,8 +512,26 @@ Proof.
     exact (False_rect _ (Bool.diff_true_false (eq_trans (eq_sym Table) Quiet))).
 Qed.
 
-Lemma translation_before : forall i init es z l m,
-  l <= m -> returned_translation i init es z m -> returned_translation i init es z l.
+Lemma ordinary_before_table : forall i init es R b site u tau cmd K own h,
+  let p := at_host i tau own h cmd K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] u,0)) in
+  let d := (tau,Running cmd K (src own h)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTablePickedHost.at_table p = true ->
+  forall left, returned_translation i init es z left -> ordinary_translation i init es z d left.
+Proof.
+  intros * Ready Ow Fit Earlier Table left
+    (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & args & k & J &
+     rho & out & next' & result & Cut & Start & Body & Tail & Past & Seen & At & View & Later & Bound & Good).
+  exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,next',result.
+  refine (conj Cut (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _
+    (conj View (conj Later (conj Bound Good)))))))))).
+  exact (ordinary_exit i init es R b site u tau cmd K own h Ready Ow Fit Earlier Table
+    prefix fs mid suffix previous flag s picks held mem args k J rho out next' result Cut Start Body Tail At View Good).
+Qed.
+
+Lemma matching_before : forall test i init es z l m,
+  l <= m -> returned_matching test i init es z m -> returned_matching test i init es z l.
 Proof.
   intros * Short (prefix & fs & mid & suffix & previous & flag & s & pi & picks & held & mem & args & k & J &
     rho & out & d & result & Cut & Start & Body & Tail & Past & Seen & At & View & Later & Bound & Good).
@@ -567,7 +540,11 @@ Proof.
     (conj Later (conj (Nat.le_trans _ _ _ Short Bound) Good)))))))))).
 Qed.
 
-From CppL Require NativeUnrTableSumCalls.
+Lemma translation_before : forall i init es z l m,
+  l <= m -> returned_translation i init es z m -> returned_translation i init es z l.
+Proof. exact (matching_before (fun _ mid final _ => on_client mid final)). Qed.
+
+From CppL Require NativeUnrTableSumCalls NativeUnrCheckReturns.
 
 Definition resolved_request i init n R cmd s :=
   Origin i init n R cmd s /\
@@ -595,7 +572,9 @@ Lemma advance_during : forall i init es R b site u tau cmd K own h,
         ~ walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) prefix first) target -> target) ->
   (forall bound, bound <= List.length post -> upcoming_for i init es z
     (fun r tail => List.length tail < bound /\
-      (root_headers previous -> entry_store i init es z (S (List.length tail)) r)) ->
+      (root_headers previous ->
+       (j <> Translate.system_variant -> entry_store i init es z (S (List.length post)) previous) ->
+       entry_store i init es z (S (List.length tail)) r)) ->
     (j = Translate.system_variant -> returned_translation i init es z bound) -> target) ->
   target.
 Proof.
@@ -605,34 +584,39 @@ Proof.
     destruct Inputs as [(pc & pl & goal & ds & limits & G & Fs & P & q & f & sp & before & rest & value & t & Eq & _)|
       (ps & q & pl & sys & v & cert & L & Eq & _)];
       pose proof (f_equal (fun invoke => invoke k) Eq) as CallEq;discriminate. }
-  assert (Resume : forall fs mid suffix rho out d result,
+  assert (Resume : j = Translate.system_variant -> forall fs mid suffix rho out d result,
     let final := after i rho held out k J result in
     let source := (rho,ends k J (State M d) result) in
     e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z -> on_client mid final ->
     B.client_at i final source -> next (src held mem) < d ->
     (forall v, result = Normal v -> local_rv i v) ->
-    (j = Translate.system_variant -> exists pc pl goal ds limits G Fs P,
+    (exists pc pl goal ds limits G Fs P,
       system_data M (Invoke j args) pc pl goal ds limits G Fs P /\ System.emitted_result ds limits G Fs P result) ->
     target).
-  { intros * Split Body Tail At View Later Local TypedReturn.
+  { intros SystemCall. intros * Split Body Tail At View Later Local TypedReturn.
+    subst j.
     destruct (reply_headers i init es R b site u tau cmd K own h Ready Ow Fit PastRows Demand
-      prefix e post previous flag s pi picks held mem j args k J Cut Start Past Seen Safe
+      prefix e post previous flag s pi picks held mem Translate.system_variant args k J Cut Start Past Seen Safe
       fs mid suffix rho out d result Split Body Tail At View Later
       ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction])) as [Short More].
     refine (Back _ Short (upcoming_map _ _ _ _ _ _ More _) _).
-    { intros r tail [Small Keep]. split;[exact Small|]. intro Clear.
+    { intros r tail [Small Keep]. split;[exact Small|]. intros Clear _.
       assert (Flat : root_headers (fst mid)).
       { intros addr slot Present. apply (Clear addr slot).
         refine (restored_headers _ _ _ Ready Ow Fit PastRows
-          prefix previous flag s picks held mem j args k J Start Seen fs mid rho out result Body
+          prefix previous flag s picks held mem Translate.system_variant args k J Start Seen fs mid rho out result Body
           _ At _ Present). rewrite Cut,Split,!length_app. lia. }
       destruct (Keep Flat) as [Public Before]. split;[exact Public|].
-      intros tree Delivered. exists j,prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
-      split;[now rewrite Cut,Split|].
-      exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj
-        (conj At (conj Flat (Before tree Delivered))) (conj View (conj Later
-          (conj Small (conj Clear (conj Inputs TypedReturn))))))))))). }
-    intro Eq. specialize (TypedReturn Eq). subst j.
+      intros tree Delivered.
+      assert (Path : es = prefix ++ fs ++ suffix) by now rewrite Cut,Split.
+      destruct (ordinary_exit i init es R b site u tau cmd K own h Ready Ow Fit PastRows Call
+        prefix fs mid suffix previous flag s picks held mem args k J rho out d result
+        Path Start Body Tail At View TypedReturn) as (value & arm & site' & digits & theta & events & exit_point & Normal & _).
+      exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
+      refine (conj Path (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj _
+        (conj View (conj Later (conj Small TypedReturn)))))))))).
+      exact (conj At (conj Clear (conj Flat (conj (Before tree Delivered) (ex_intro _ value Normal))))). }
+    intros _.
     exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
     split; [now rewrite Cut,Split|].
     exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj At (conj View
@@ -652,18 +636,20 @@ Proof.
     3: intros Done.
     all: destruct Done as (fs & mid & suffix & rho & out & d & result &
       Split & Body & Tail & At & View & Later & Good);
-      exact (Resume fs mid suffix rho out d result Split Body Tail At View Later (emitted_value _ _ _ _ _ _ _ Good)
-        (fun _ => ex_intro _ pc (ex_intro _ pl (ex_intro _ goal (ex_intro _ ds (ex_intro _ limits (ex_intro _ G
+      exact (Resume eq_refl fs mid suffix rho out d result Split Body Tail At View Later (emitted_value _ _ _ _ _ _ _ Good)
+        (ex_intro _ pc (ex_intro _ pl (ex_intro _ goal (ex_intro _ ds (ex_intro _ limits (ex_intro _ G
           (ex_intro _ Fs (ex_intro _ P (conj Input Good)))))))))).
   - destruct Checker as (ps & q & pl & sys & v & cert & L & Form & ReadSystem & Shape & Cert & Limit & Size & Valid & Good).
     pose proof (f_equal (fun invoke => invoke k) Form) as Eq. unfold CheckRoot.refutes_call in Eq. injection Eq as -> ->.
-    destruct (CheckRoot.refutes_until_return_with_result true i init es z Ready Ow Fit PastRows PriorRows
-      prefix (e::post) x picks held mem ps q pl k J sys v cert L R b site u tau cmd K own h
-      Cut Start (ex_intro _ s eq_refl) Rest eq_refl Call ReadSystem Shape Cert Limit Size Valid Good)
-      as [(fs & mid & suffix & out & d & result & Split & Body & Tail & At & View & Later & Answer & _)|KnownRow].
-    + exact (Resume fs mid suffix picks out d result Split Body Tail At View Later (checked_value _ _ _ _ Answer)
-        ltac:(intro Impossible; unfold Translate.system_variant in Impossible; discriminate Impossible)).
+    destruct (NativeUnrCheckReturns.checker_before_request i init es R b site u tau cmd K own h
+      Ready Ow Fit PastRows Demand (fun _ => PriorRows) prefix e post previous flag s picks held mem k J ps q pl sys v cert L
+      Cut Start Rest Seen Safe ReadSystem Shape Cert Limit Size Valid Good) as [[_ KnownRow]|More].
     + exact (Known (conj (proj1 KnownRow) (or_intror (proj2 KnownRow)))).
+    + refine (Back _ (le_n _) (upcoming_map _ _ _ _ _ _ More _) ltac:(discriminate)).
+      intros r tail [Small Keep]. split;[exact Small|]. intros Clear Prior.
+      destruct (Keep Clear) as [Flat Out]. split;[exact Flat|].
+      intros tree Held. refine (matching_before _ _ _ _ _ _ _ _ (proj2 (Prior ltac:(discriminate)) tree (Out tree Held))).
+      lia.
 Qed.
 
 Lemma advance_until_return : forall i init es R b site u tau cmd K own h,
@@ -839,7 +825,7 @@ Proof.
           (conj (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit) Clear))))))))). }
     intros bound Tight More Return.
     assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
-    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H (proj1 Clear))))).
+    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H (proj1 Clear) (fun _ => Clear))))).
     destruct (Pos.eq_dec j Translate.system_variant) as [SystemCall|OtherCall].
     - exact (Return SystemCall).
     - exact (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall). }
@@ -857,7 +843,7 @@ Proof.
     refine (Read.pending_history _ _ _ _ _ _ _ _ _ _ _ (fun done => done) Pending).
     intros size [_ Old]. contradiction. }
   intros bound _ Next Returned. exact (Go _ At (Returned Id)
-    (upcoming_map _ _ _ _ _ _ Next (fun _ _ H => conj (proj1 H) (proj2 H Clear)))).
+    (upcoming_map _ _ _ _ _ _ Next (fun _ _ H => conj (proj1 H) (proj2 H Clear (fun Bad => False_rect _ (Bad Id)))))).
 Qed.
 
 Lemma request_returning : forall i init es R b site u tau cmd K own h,
