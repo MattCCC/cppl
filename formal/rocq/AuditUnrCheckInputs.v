@@ -193,6 +193,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.request_exits
   NativeUnrCheckCache.cached_visible
   NativeUnrCheckCache.changed_cache
+  NativeUnrCheckCache.map_assignment
   NativeUnrCheckCache.other_request
   NativeUnrCheckCache.actual_birth
   NativeUnrCheckCache.classify_cache
@@ -236,7 +237,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.changed_zero
   NativeUnrCheckSlots.routed_term_target
   NativeUnrCheckSlots.armed_payment
+  NativeUnrCheckSlots.at_zero_after_change
   NativeUnrCheckSlots.zero_after_change
+  NativeUnrCheckSlots.map_effect_at
+  NativeUnrCheckSlots.term_write_at_zero
   NativeUnrCheckSlots.payment_in_run
   NativeUnrCheckSlots.payment_owner
   NativeUnrCheckSlots.payload_demands

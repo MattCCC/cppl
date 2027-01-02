@@ -147,6 +147,36 @@ Proof.
     exact (conj Parts (conj Path (conj Step (conj Run (conj eq_refl (conj eq_refl (conj Root Live))))))).
 Qed.
 
+From CppL Require NativeUnrCheckSlots.
+
+Definition assigned_field i init n z a f :=
+  exists prefix y out post b site T rs g pi G tau F s replace dest w k N,
+    let p := A.client_point (fst (snd y)) in let e := ChangeCell replace dest w in
+    let d := (tau,Running (Write replace dest w k) F s) in
+    List.length prefix + S (List.length post) <= n /\
+    runs (NativeUnrTableRouting.initial i init) prefix y /\ stepP y = Some (e,out) /\
+    runs out post z /\ A.active (fst (snd y)) = (b,AtClient site p) /\
+    H.outside NativeUnrBufferJoin.join (snd (snd p)) = true /\
+    reaches drawing reply event count (stepping i) pi (begun i init) d /\
+    NativeUnrBufferJoin.led i G d /\ B.observes i p d /\
+    map_at T rs g s (field a f) /\ assign replace (memory s) dest w = Some N /\
+    root dest = a /\ NativeUnrCheckSlots.map_effect N a f T rs replace dest w.
+
+Lemma map_assignment : forall i init n z a f,
+  owed i -> f <> s_second -> targeted i init n z a f -> assigned_field i init n z a f.
+Proof.
+  intros * Ow Distinct (prefix & y & e & out & post & b & site & T & rs &
+    Size & Run & Step & End & Here & Outside & Direct & replace & dest & w & tail & -> & Path).
+  destruct Direct as (pi & G & tau & F & s & flag & q & val & k & N & g &
+    Event & Past & Led & Base & Map & Put & Lost & Root & _).
+  injection Event as <- <- <-.
+  exists prefix,y,out,post,b,site,T,rs,g,pi,G,tau,F,s,replace,dest,w,k,N.
+  refine (conj Size (conj Run (conj Step (conj End (conj Here (conj Outside
+    (conj Past (conj Led (conj Base (conj Map (conj Put (conj (eq_sym Root) _)))))))))))).
+  exact (NativeUnrCheckSlots.map_effect_at i G tau F s replace dest w k N a f T rs g tail
+    Ow Led Map Put (eq_sym Root) Distinct Path Lost).
+Qed.
+
 Definition read_cache i init es z :=
   exists R b site u tau q f K own h,
     let p := at_host i tau own h (Load q f) K in
@@ -156,7 +186,8 @@ Definition read_cache i init es z :=
        forall g j, q = cached a g j ->
        builder_lifetime i init es z s a /\
        (~ row_origin i init (List.length es) (fst R) (Load q f) s ->
-        (cache_write i init es z s a /\ targeted i init (List.length es) z a F_values_) \/
+        (cache_write i init es z s a /\ targeted i init (List.length es) z a F_values_ /\
+         assigned_field i init (List.length es) z a F_values_) \/
         (cache_history i init (List.length es) (fst R) s a /\ other_demand (fst R) s a g j f))).
 
 Theorem classify_cache : forall i init es R b site u tau q f K own h,
@@ -188,5 +219,6 @@ Proof.
   + right. split;[exact History|].
     exact (other_request _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior History Request Missing).
   + left. split;[exact Change|].
-    exact (changed_cache i init es z (src own h) a Ready Check Ow Fit Earlier Live Change value Read).
+    pose proof (changed_cache i init es z (src own h) a Ready Check Ow Fit Earlier Live Change value Read) as Target.
+    split;[exact Target|exact (map_assignment i init (List.length es) z a F_values_ Ow ltac:(discriminate) Target)].
 Qed.

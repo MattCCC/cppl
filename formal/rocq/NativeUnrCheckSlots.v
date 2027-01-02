@@ -1156,14 +1156,14 @@ Definition direct_end i (z : point) a s :=
     ~ NativeUnrTableStable.retired a (snd last) /\
     exists value, lookup a (memory s) = Some (Cell 0 value) /\ outside_at 0 value = false.
 
-Lemma zero_after_change : forall i init n,
+Lemma at_zero_after_change : forall i init n,
   ready i -> owed i -> earlier i init n ->
   forall prefix r v e t w post z a T rs s,
   runs (initial i init) prefix (r,v) ->
   changed_step i init T rs (result_terms a) (r,v) e (t,w) ->
   runs (t,w) post z -> List.length prefix + S (List.length post) <= n ->
   direct_end i z a s ->
-  exists val, lookup a (client_memory (A.client_point (fst w))) = Some (Cell 0 val).
+  exists val, lookup a (client_memory (A.client_point (fst w))) = Some (Cell 0 val) /\ outside_at 0 val = false.
 Proof.
   intros * Ready Ow Earlier. intros * Beg
     (pi & d & fs & last & old & gen & now & Past & View & Step & _ & Follow & After & _ & _ & Low & Seen & _)
@@ -1178,11 +1178,164 @@ Proof.
   destruct (expression_interval 0 _ _ _ Ready Ow Earlier _ _ _ Tail (prefix ++ [e]) theta last a 0
     (fun _ => True) (one_more _ _ _ _ _ Beg Step) ltac:(rewrite length_app;cbn [List.length];lia)
     Moved After (Nat.lt_le_trans _ _ _ Low Le) Present ltac:(intros;exact I))
-    as (_ & st & g & val & At & Here & Small & _).
+    as (_ & st & g & val & At & Here & Small & Keep).
   assert (g = 0) by lia. subst g. exists val.
-  rewrite (observed_memory _ _ _ _ After At) in Here. exact Here.
+  rewrite (observed_memory _ _ _ _ After At) in Here. exact (conj Here (proj1 (Keep eq_refl))).
 Qed.
 
+Lemma zero_after_change : forall i init n,
+  ready i -> owed i -> earlier i init n ->
+  forall prefix r v e t w post z a T rs s,
+  runs (initial i init) prefix (r,v) ->
+  changed_step i init T rs (result_terms a) (r,v) e (t,w) ->
+  runs (t,w) post z -> List.length prefix + S (List.length post) <= n ->
+  direct_end i z a s ->
+  exists val, lookup a (client_memory (A.client_point (fst w))) = Some (Cell 0 val).
+Proof.
+  intros * Ready Ow Earlier. intros * Beg Change Tail Bound Final.
+  destruct (at_zero_after_change _ _ _ Ready Ow Earlier _ _ _ _ _ _ _ _ _ _ _ _ Beg Change Tail Bound Final)
+    as [val [Fresh _]]. now exists val.
+Qed.
+
+From CppL Require NativeCxxOperands NativeKernelPathReplacement NativeKernelProjectionApart
+  NativeKernelSelectorReplacement NativeUnrBufferStoreSites NativeUnrBufferStack.
+
+Definition map_effect N a f T rs b q w :=
+  (NativeCxxValue.path q = [PField f] /\
+    fetch N (NativeCxxValue.member (at_cell a) f) = Some w /\ w <> map_value T rs /\
+    ((b = true /\ NativeUnrBufferStack.container_value w) \/
+     (b = false /\ ((exists base, q = NativeCxxValue.member base f /\
+       NativeUnrBufferStack.member_initialized f w) \/ w = map_value T [])))) \/
+  (exists j tail key val tag first left second right updated,
+    NativeCxxValue.path q = PField f :: PRow j :: tail /\ j < List.length rs /\
+    nth_error rs j = Some (key,val) /\
+    path_set tail w (VPair key val) = Some (VObj tag [(first,left);(second,right)]) /\
+    list_set j (left,right) rs = Some updated /\ updated <> rs /\
+    fetch N (NativeCxxValue.member (at_cell a) f) = Some (map_value T updated)).
+
+Lemma map_effect_at : forall i G tau F s b q w k N a f T rs g tail,
+  owed i -> led i G (tau,Running (Write b q w k) F s) ->
+  map_at T rs g s (NativeCxxValue.member (at_cell a) f) ->
+  assign b (memory s) q w = Some N ->
+  root q = a -> f <> s_second -> NativeCxxValue.path q = PField f :: tail ->
+  fetch N (NativeCxxValue.member (at_cell a) f) <> Some (map_value T rs) ->
+  map_effect N a f T rs b q w.
+Proof.
+  intros * Ow Run (v & CellAt & _ & Field) Write Root Distinct Path Lost.
+  change (lookup a (memory s) = Some (Cell g v)) in CellAt.
+  change (path_get [PField f] v = Some (map_value T rs)) in Field.
+  unfold assign in Write. rewrite Root,CellAt,Path in Write.
+  destruct (current _ _) eqn:Now;[|discriminate]. cbn [contents] in Write.
+  destruct (path_set _ _ _) as [after|] eqn:SetAt;[|discriminate]. injection Write as Eq.
+  pose proof SetAt as Initial.
+  apply NativeKernelPathReplacement.path_write_parts in SetAt as (m & m' & Get & Inner & _).
+  assert (Found : m = map_value T rs) by (cbn [path_get] in Field;rewrite Get in Field;now injection Field).
+  subst m.
+  assert (Changed : fetch N (NativeCxxValue.member (at_cell a) f) = Some m').
+  { destruct (members_written w tail m' [PField f] v _ ltac:(constructor;[eexists;reflexivity|constructor]) Field Inner)
+      as (v' & Put & At).
+    cbn [app] in Put. unfold fetch. change (root (NativeCxxValue.member (at_cell a) f)) with a.
+    rewrite <- Eq,(NativeCxxHeapLogic.lookup_update_same _ _ _ _ CellAt).
+    change (path_get [PField f] after = Some m').
+    assert (Match : v' = after).
+    { rewrite Put in Initial. now injection Initial. }
+    now rewrite <- Match. }
+  destruct tail as [|st tail].
+  - injection Inner as <-. left. split;[exact Path|]. split;[exact Changed|].
+    split;[intros ->;contradiction|].
+    assert (Read : fetch (memory s) q = Some (map_value T rs)).
+    { unfold fetch. rewrite Root,CellAt,Now,Path. exact Field. }
+    destruct (NativeUnrBufferStoreSites.classified_store _ _ _ _ _ _ _
+      (NativeUnrBufferClosures.frames_along _ _ _ Ow Run))
+      as [Container|[[-> [(base & name & Place & _ & _ & Init) _]]|
+        [(old & Fetch & Op)|[(pre & last & Ends & Kind) _]]]].
+    + now left.
+    + right. split;[reflexivity|]. left. exists base. rewrite Place in Path.
+      change (NativeCxxValue.path base ++ [PField name] = [] ++ [PField f]) in Path.
+      apply app_inj_tail in Path as [_ Same]. now injection Same as ->.
+    + rewrite Read in Fetch. injection Fetch as <-.
+      destruct b.
+      * left. split;[reflexivity|]. inversion Op;subst;try discriminate.
+        match goal with Eq : adapt _ _ ?val = Some _ |- _ =>
+          destruct val;try discriminate Eq;injection Eq as <-;exact I end.
+      * right. split;[reflexivity|]. right.
+        destruct (NativeUnrBufferStoreSites.nonstructural _ _ Op) as [[_ [Impossible _]]|[_ Moved]];
+          [discriminate|exact Moved].
+    + rewrite Path in Ends. change ([] ++ [PField f] = pre ++ [last]) in Ends.
+      apply app_inj_tail in Ends as [_ <-]. destruct Kind as [[j H]|H];[discriminate|injection H as EqF;contradiction].
+  - right. apply NativeKernelPathReplacement.path_write_parts in Inner as (value & new & Row & Sub & Put).
+    destruct st;try discriminate Row.
+    cbn [step_get map_value] in Row.
+    match type of Row with context[nth_error rs ?j] =>
+      destruct (nth_error rs j) as [[key val]|] eqn:Entry;[|discriminate];
+      injection Row as <-;exists j,tail,key,val
+    end.
+    destruct (NativeKernelSelectorReplacement.row_replacement _ _ _ _ _ _ _ Put)
+      as (tag & first & lhs & second & rhs & updated & Pair & -> & New).
+    exists tag,first,lhs,second,rhs,updated. split;[exact Path|].
+    split;[apply (proj1 (nth_error_Some _ _));rewrite Entry;discriminate|].
+    split;[exact Entry|]. split;[rewrite <-Pair;exact Sub|].
+    split;[exact New|]. split;[intro Same;subst updated;apply Lost;exact Changed|exact Changed].
+Qed.
+
+Definition term_mutation i init client a T rs e :=
+  exists pi G tau F s q val k N before after,
+    let d := (tau,Running (Write false q val k) F s) in
+    e = ChangeCell false q val /\ reaches drawing reply event count (stepping i) pi (begun i init) d /\ led i G d /\ B.observes i client d /\
+    map_at T rs 0 s (result_terms a) /\ assign false (memory s) q val = Some N /\
+    lookup a (memory s) = Some (Cell 0 before) /\ lookup a N = Some (Cell 0 after) /\
+    outside_at 0 before = false /\ outside_at 0 after = false /\
+    root q = a /\ fetch N (result_terms a) <> Some (map_value T rs) /\
+    map_effect N a F_terms T rs false q val.
+
+Lemma term_write_at_zero : forall i init client a T rs e back after,
+  ready i -> owed i -> H.outside join (snd (snd client)) = true ->
+  B.stepP client = Some (e,back) ->
+  lookup a (client_memory back) = Some (Cell 0 after) -> outside_at 0 after = false ->
+  direct_change i init client (result_terms a) T rs e ->
+  term_mutation i init client a T rs e.
+Proof.
+  intros * Ready Ow Out Move Fresh Here
+    (pi & G & tau & F & s & b & q & val & k & N & g & -> & Past & Led & View &
+     Map & Put & Lost & Root & Same).
+  change (a = root q) in Root.
+  change (NativeKernelProjectionApart.divergent (NativeCxxValue.path q) [PField F_terms] = false) in Same.
+  destruct (client_pace _ _ _ _ _ _ _ Ready Past View Out Move)
+    as (active & last & _ & Run & Image).
+  unfold on,stepping,pace in Run. cbn [snd fst NativeUnrMachine.step NativeUnrMachine.perform rest_of] in Run.
+  rewrite Put in Run. injection Run as <-.
+  assert (End : N = client_memory back).
+  { destruct back as [E [rho code]],Image as [_ At]. cbn [snd] in At.
+    inversion At;subst;reflexivity. }
+  rewrite <-End in Fresh.
+  pose proof Put as Write.
+  pose proof Map as (before & Old & _ & Get).
+  change (lookup a (memory s) = Some (Cell g before)) in Old.
+  unfold assign in Write. rewrite <-Root,Old in Write.
+  destruct (current _ _) eqn:Now;[|discriminate]. cbn [contents generation] in Write.
+  destruct (path_set _ _ _) as [body|] eqn:SetAt;[|discriminate].
+  injection Write as Eq. rewrite <- Eq,(NativeCxxHeapLogic.lookup_update_same _ _ _ _ Old) in Fresh.
+  destruct b;[discriminate|]. injection Fresh as -> ->.
+  assert (Act : NativeUnrMachine.step (environment i) (fun _ _ => k) (fun _ _ => k) 0
+    (Running (Write false q val k) F s) =
+      Some (ChangeCell false q val,Running k F (State N (next s)))).
+  { cbn [NativeUnrMachine.step NativeUnrMachine.perform rest_of]. now rewrite Put. }
+  assert (Was : outside_at 0 before = false).
+  { exact (proj1 (expression_below_write _ _ _ _ _ SetAt
+      (whole_change _ _ _ _ _ _ _ _ _ _ _ Ow Led Act) Here)). }
+  exists pi,G,tau,F,s,q,val,k,N,before,after.
+  refine (conj eq_refl (conj Past (conj Led (conj View (conj Map (conj Put
+    (conj Old (conj _ (conj Was (conj Here (conj (eq_sym Root) (conj Lost _)))))))))))).
+  { rewrite <- Eq. exact (NativeCxxHeapLogic.lookup_update_same _ _ _ _ Old). }
+  pose proof (whole_change _ _ _ _ _ _ _ _ _ _ _ Ow Led Act) as Whole.
+  destruct (NativeCxxValue.path q) as [|st tail] eqn:Path.
+  { injection SetAt as ->. specialize (Whole 0 0 eq_refl). congruence. }
+  cbn [NativeKernelProjectionApart.divergent] in Same.
+  destruct (NativeCxxOperands.step_same st (PField F_terms)) eqn:Match;[|discriminate].
+  apply NativeCxxOperands.step_same_iff in Match. subst st.
+  exact (map_effect_at i G tau F s false q val k N a F_terms T rs 0 tail Ow Led Map Put
+    (eq_sym Root) ltac:(discriminate) Path Lost).
+Qed.
 
 Definition unarmed_terms i init start es z a :=
   exists prefix r v e x post T rs client,
@@ -1191,7 +1344,7 @@ Definition unarmed_terms i init start es z a :=
     runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (e,x) /\ runs x post z /\
     A.active (fst v) = (false,AtClient client p) /\
     changed_step i init T rs (result_terms a) (r,v) e x /\
-    direct_change i init p (result_terms a) T rs e.
+    direct_change i init p (result_terms a) T rs e /\ term_mutation i init p a T rs e.
 
 Lemma payment_in_run : forall i init start es z a slot_id tree,
   changed_difference i init start es z a slot_id tree ->
@@ -1276,8 +1429,8 @@ Proof.
     assert (Whole : es = first ++ e :: rest) by (unfold first; now rewrite Cut,Part,app_assoc).
     pose proof (routed_join _ _ _ _ _ Prefix Head) as Start.
     assert (Size : List.length first + S (List.length rest) <= List.length es) by now rewrite Whole,length_app.
-    destruct (zero_after_change _ _ _ Ready Ow Earlier first r v e t' w rest z a T (rows t) s Start Change Rest Size Direct)
-      as (value & Fresh).
+    destruct (at_zero_after_change _ _ _ Ready Ow Earlier first r v e t' w rest z a T (rows t) s Start Change Rest Size Direct)
+      as (value & Fresh & Current).
     pose proof Change as (_ & _ & _ & _ & _ & _ & _ & _ & _ & Step & _).
     destruct (changed_zero _ _ _ Ready Ow Fit Earlier Prior first r v e t' w a T (rows t) value ltac:(lia) Start Change Client Fresh)
       as ([|] & label & back & On & Move & DirectWrite).
@@ -1288,7 +1441,14 @@ Proof.
       exact (IH (first ++ [e]) (t',w) rest Small' Age' ltac:(rewrite Whole,<-app_assoc;reflexivity)
         (one_more _ _ _ _ _ Start Step) Rest Again).
     + right. exists first,r,v,e,(t',w),rest,T,(rows t),label. split;[unfold first;rewrite length_app;lia|].
-      exact (conj Whole (conj Start (conj Step (conj Rest (conj On (conj Change DirectWrite)))))).
+      refine (conj Whole (conj Start (conj Step (conj Rest (conj On (conj Change (conj DirectWrite _))))))).
+      pose proof (proj1 (client_assignment i init (List.length es) Ready Ow Fit Earlier
+        first (r,v) e (t',w) a F_terms T (rows t) ltac:(lia) Start Change Client false label On)) as Outside.
+      destruct Client as (flag & id & now & _ & Eq & _ & _ & _ & [Text|Visible]).
+      { destruct Text as (b & E & wait & ctx & st & final & Mark & _). cbn [snd] in Mark. rewrite On in Mark. discriminate. }
+      destruct Visible as (b & out0 & rho & src' & _ & _ & _ & _ & Next).
+      cbn [snd] in Next,Eq. rewrite Move in Next. injection Next as <-. rewrite Eq in Fresh.
+      exact (term_write_at_zero _ _ _ a T (rows t) _ _ _ Ready Ow Outside Move Fresh Current DirectWrite).
 Qed.
 
 (* Looking through an optional or a successful expected chooses exactly
