@@ -17,7 +17,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxParser NativeC
   NativeUnrTableBuildTruthComparison NativeUnrTableBuildRepresentable NativeUnrTableBuildTruthDispatch
   NativeUnrTableBuildTruthLiteral NativeUnrTableArguments
   NativeUnrTableRangeSteps NativeUnrTableIndexGuard.
-From CppL Require NativeCxxLogic NativeKernelTrees NativeKernelLinear NativeKernelLinearValues
+From CppL Require NativeUnrTableStorage NativeCxxLogic NativeKernelTrees NativeKernelLinear NativeKernelLinearValues
   NativeKernelLinearSystem NativeUnrTableLastCache NativeUnrTableArguments NativeUnrTableBuilder
   NativeUnrSource NativeUnrRun NativeUnrBufferHost NativeUnrBufferEndpoint NativeUnrTableStack
   NativeUnrBufferSource NativeUnrBufferAgreement NativeUnrTableSecured NativeKernelSubtractDiagnostic NativeUnrTablePathRepeat Linear Syntax.
@@ -475,6 +475,63 @@ Definition refusal_site E a k K M ret J L :=
     forall clock result, truth_rejected result ->
       passage E [] (ends cb F (State N clock) result) (ends k K (State M clock) result).
 
+(* The lookup prefix changes a Builder counter and adds only non-expression
+   temporaries. Any live expression away from that Builder keeps its cell. *)
+Definition prior_expression a M L :=
+  forall j g v p l b, j <> a ->
+    lookup j L = Some (Cell g v) ->
+    NativeUnrTableStorage.expression p v = Some (l,b) ->
+    lookup j M = Some (Cell g v).
+
+Lemma prepared_expression : forall a M r R n f w s t,
+  took_level a M r R ->
+  prior_expression a M (prepared_memory (memory (frame_at a R n true)) f w s t).
+Proof.
+  intros * Step j g v p l b Other Found Expr.
+  unfold prepared_memory,norm_memory,frame_at in Found. cbn [born memory next lookup] in Found.
+  destruct (Nat.eqb j (key_cell t f));[|destruct (Nat.eqb j f);[|destruct (Nat.eqb j (S n))]].
+  - injection Found as _ <-. discriminate Expr.
+  - injection Found as _ <-. unfold norm_value,enc_of_term,enc_term in Expr.
+    destruct (enc_term_node (native_of_term t));discriminate Expr.
+  - injection Found as _ <-. discriminate Expr.
+  - destruct r as [|r].
+    + now rewrite (Step : R = M) in Found.
+    + rewrite (NativeCxxHeapLogic.assign_other _ _ _ _ j Step Other) in Found. exact Found.
+Qed.
+
+Lemma equality_expression : forall a M n q w s,
+  prior_expression a M (eq_store M n q w s).
+Proof.
+  intros * j g v p l b Other Found Expr.
+  unfold eq_store,eq_memory in Found. cbn [lookup] in Found.
+  destruct (Nat.eqb j (S n));[|destruct (Nat.eqb j n)];[| |exact Found];
+    injection Found as _ <-;discriminate Expr.
+Qed.
+
+Lemma comparison_expression : forall a M f lhs d rhs j source,
+  prior_expression a M (truth_store M f lhs d rhs j source).
+Proof.
+  intros * i g v p l b Other Found Expr.
+  unfold truth_store,eq_memory,NativeUnrTableBuildNormalCompare.normalized_pair,
+    NativeUnrTableBuildNormalPair.normal_slot in Found. cbn [lookup] in Found.
+  destruct (Nat.eqb i j);[|destruct (Nat.eqb i d);[|destruct (Nat.eqb i f)]].
+  - injection Found as _ <-. discriminate Expr.
+  - injection Found as _ <-. unfold NativeUnrTableBuildNormalPair.normalized,enc_of_term,enc_term in Expr.
+    destruct (enc_term_node (native_of_term rhs));discriminate Expr.
+  - injection Found as _ <-. unfold NativeUnrTableBuildNormalPair.normalized,enc_of_term,enc_term in Expr.
+    destruct (enc_term_node (native_of_term lhs));discriminate Expr.
+  - exact Found.
+Qed.
+
+Lemma primitive_expression : forall a M n h addr,
+  prior_expression a M (prim_heap M n h addr).
+Proof.
+  intros * j g v p l b Other Found Expr.
+  unfold prim_heap,holds_heap in Found. cbn [lookup] in Found.
+  destruct (Nat.eqb j (S (S n)));[|destruct (Nat.eqb j n)];[| |exact Found];
+    injection Found as _ <-;discriminate Expr.
+Qed.
+
 Definition refusal_origin E a ret stack base F L k :=
   forall m, value_frame a m F L ->
   exists reply frames N env places stamp,
@@ -483,6 +540,7 @@ Definition refusal_origin E a ret stack base F L k :=
     (forall d answer, passage E []
       (ends (fun v => prepared_exit m (CReturn v)) F (State L d) answer)
       (ends reply frames (State N d) answer)) /\
+    prior_expression a base L /\
     ((exists refute p q w sign, reply = proposition_lhs refute a p stamp /\
       frames = equality_frame stamp (Caller k::stack) /\ N = eq_store base stamp q w sign) \/
      exists cb part f lhs d rhs j source, truth_return cb /\
@@ -610,6 +668,10 @@ Proof.
                    assert (m = S tick) by congruence. subst m.
                    exists (proposition_lhs refute a p n),F,N,env,places,n.
                    split;[exact Early|]. split;[lia|]. split;[exact Reply|]. split;[exact Restore|].
+                   split.
+                   { intros j g val loc l b Away Found Expr.
+                     exact (equality_expression a M n q w sign j g val loc l b Away
+                       (prepared_expression _ _ _ _ _ _ _ _ _ Take j g val loc l b Away Found Expr) Expr). }
                    left. exists refute,p,q,w,sign. now repeat split. }
               eapply take_restored;[exact Take|].
               apply (take_right (actual i) refute a p n q w sign x y F M Early (Nat.lt_neq _ _ Low) EqN Y Width).
@@ -838,7 +900,8 @@ Definition delayed_refusal E a k K M ret J L :=
       (ends ret J (State (changed_builder a change L) f) result).
 
 Definition issued_refusal E a k K M ret J L :=
-  delayed_refusal E a k K M ret J L /\ refusal_site E a k K M ret J L.
+  (delayed_refusal E a k K M ret J L /\ prior_expression a M L) /\
+  refusal_site E a k K M ret J L.
 
 Definition truth_release E a ret F L k K M :=
   lookup a L = lookup a M /\
@@ -965,6 +1028,10 @@ Proof.
     split.
     2: { exists k,K,M,p,n,holds. split;[left;exists d,addr;auto|].
          intros;apply resting. }
+    split.
+    2: { intros i g v l slot flag Other Hit Expr. unfold bool_heap in Hit. cbn [lookup] in Hit.
+         destruct (Nat.eqb i d);[injection Hit as _ <-;discriminate Expr|].
+         exact (primitive_expression _ _ _ _ _ _ _ _ _ _ _ Other Hit Expr). }
     intros change f result Bad. unfold N,bool_heap,prim_heap,holds_heap.
     rewrite !changed_above by lia. destruct result as [v|e].
     + destruct Bad as (err & -> & Error).
@@ -1035,7 +1102,7 @@ Proof.
   destruct (IH ret J N d term (negb holds) ltac:(lia) ltac:(change (root p < d);lia) Model Read Away Fits)
     as [(g & Later & Done)|[(next & frames & L & g & Later & Call & Kept)|
       (q & ty & t & u & sign & next & frames & L & g & Later & Call & Kept & Fetch & Other & Small &
-       TypeOf & Off & Width & [Reply Site] & Next)]].
+       TypeOf & Off & Width & [[Reply Inherited] Site] & Next)]].
   - left. exists g. split;[lia|].
     refine (passage_join _ [] _ _ [] _ (passage_join _ _ _ _ _ _ Test Done) _).
     cbn [ends]. unfold accepted. rewrite (Exit true VUnit). do 2 apply pass_leave.
@@ -1070,7 +1137,11 @@ Proof.
       exists price,c,result. refine (conj Time (conj Error (conj Only _))).
       rewrite <- (app_nil_r price). exact (passage_join _ _ _ _ _ _ End (Pass change c result Error)). }
     split.
-    + split;[intros change f prior Bad;exact (Lift change f _ (Reply change f prior Bad))|].
+    + split.
+      { split;[intros change f prior Bad;exact (Lift change f _ (Reply change f prior Bad))|].
+        intros i g0 v loc l flag OtherCell Found0 Expr.
+        exact (primitive_expression _ _ _ _ _ _ _ _ _ _ _ OtherCell
+          (Inherited _ _ _ _ _ _ OtherCell Found0 Expr) Expr). }
       destruct Site as (callback & stack & Base & arg & stamp & bit & Origin & Through).
       exists callback,stack,Base,arg,stamp,bit. split;[exact Origin|].
       intros clock result Error. refine (passage_join _ [] _ _ [] _ (Through clock result Error) _).
@@ -1162,6 +1233,7 @@ Proof.
       split.
       2: { exists k,K,M,p,n,holds. split;[right;exists cl;split;[reflexivity|left;now split]|].
            intros;apply resting. }
+      split;[|apply primitive_expression].
       intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
       rewrite !changed_above by lia. destruct result as [v|e].
       + destruct Bad as (err & -> & Error). exact (truth_refusal E f err k K (changed_builder a change M) _ Error
@@ -1176,6 +1248,7 @@ Proof.
            - split.
              2: { exists k,K,M,p,n,holds. split;[right;exists cl;split;[reflexivity|right;now split]|].
                   intros;apply resting. }
+             split;[|apply primitive_expression].
              intros change f result Bad. unfold N,primitive_heap,prim_heap,holds_heap.
              rewrite !changed_above by lia.
              exact (failed_unbounded_prefix_at E a p cl (changed_builder a change M) n holds k K f result LeftValue Bad).
@@ -1295,7 +1368,7 @@ Proof.
     ltac:(lia) Back Model Input Away Size)
     as [(g & Time & Success)|[(cont & J & L & g & Time & Impossible & Current & Same & Raised & Resume)|
       (p & ty & x & w & s & cont & J & L & g & Time & Get & Current & Read & Off & Small &
-       TypeOf & Other & Width & [Decline Refusal] & Tail)]].
+       TypeOf & Other & Width & [[Decline Inherited] Refusal] & Tail)]].
   - destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Model) as (fields & Obj).
     pose proof (truth_passed (actual i) a M n q f lhs d rhs j source k K cb env places ret g fields
       Early Before Later Last Obj Reply Answer) as Done.
@@ -1379,6 +1452,12 @@ Proof.
                         assert (m = g) by congruence. subst m.
                         exists cont,J,L,env,places,n.
                         split;[exact Early|]. split;[lia|]. split;[exact Answer|]. split;[exact Restore|].
+                        split.
+                        { intros pos gen val loc l bit Away0 Found Expr.
+                          pose proof (prepared_expression _ _ _ _ _ _ _ _ _ Take pos gen val loc l bit Away0 Found Expr) as Old.
+                          exact (equality_expression a M n q 1 false pos gen val loc l bit Away0
+                            (comparison_expression a _ f lhs d rhs j source pos gen val loc l bit Away0
+                              (Inherited _ _ _ _ _ _ Away0 Old Expr) Expr) Expr). }
                         right. exists cb,q,f,lhs,d,rhs,j,source. exact (conj Reply Refusal). }
                    eapply take_restored; [exact Take|].
                    refine (take_operand_map _ _ _ _ _ _ _ _ _ Tail _ _).

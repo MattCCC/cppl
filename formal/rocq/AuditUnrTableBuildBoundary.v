@@ -7,6 +7,10 @@ Print Assumptions NativeUnrTableBuildBoundary.builder_unwind
   NativeUnrTableBuildBoundary.builder_rejection
   NativeUnrTableBuildBoundary.decline_operand
   NativeUnrTableBuildBoundary.decline_normal
+  NativeUnrTableBuildBoundary.prepared_expression
+  NativeUnrTableBuildBoundary.equality_expression
+  NativeUnrTableBuildBoundary.comparison_expression
+  NativeUnrTableBuildBoundary.primitive_expression
   NativeUnrTableBuildBoundary.direct_to_lookup
   NativeUnrTableBuildBoundary.direct_until_lookup
   NativeUnrTableBuildBoundary.failed_before_leave

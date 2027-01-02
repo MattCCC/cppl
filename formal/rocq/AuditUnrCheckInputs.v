@@ -171,6 +171,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckDelivery.probe_before_load
   NativeUnrCheckDelivery.following_query
   NativeUnrCheckDelivery.cache_after_queries
+  NativeUnrCheckDelivery.read_after_first_with
+  NativeUnrCheckDelivery.activity_before_with
   NativeUnrCheckDelivery.read_after_first
   NativeUnrCheckDelivery.activity_before
   NativeUnrCheckDelivery.cleanup_before_system
@@ -290,6 +292,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.same_map_size
   NativeUnrCheckSlots.direct_width_update
   NativeUnrCheckSlots.width_after_update
+  NativeUnrCheckSlots.earlier_width
   NativeUnrCheckSlots.width_in_course
   NativeUnrCheckSlots.opening_width
   NativeUnrCheckSlots.integral_bill
@@ -320,10 +323,14 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.copy_after_caller
   NativeUnrCheckInputs.active_store
   NativeUnrCheckInputs.payload_since
+  NativeUnrCheckInputs.observed_below
+  NativeUnrCheckInputs.entering_heap
   NativeUnrCheckInputs.copy_after_builder
   NativeUnrCheckInputs.request_inputs
   NativeUnrCheckInputs.first_factor_at_load
   NativeUnrCheckInputs.prepared_after_load
+  NativeUnrCheckInputs.prior_activity
+  NativeUnrCheckInputs.receive_at_load_with
   NativeUnrCheckInputs.receive_at_load
   NativeUnrCheckInputs.render_at_load
   NativeUnrCheckInputs.query_entered
@@ -333,10 +340,14 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.push_before_load
   NativeUnrCheckInputs.register_before_load
   NativeUnrCheckInputs.queried_absence
+  NativeUnrCheckInputs.resolve_at_load_with
+  NativeUnrCheckInputs.operand_at_entry
   NativeUnrCheckInputs.resolve_at_load
   NativeUnrCheckInputs.charge_terminal
   NativeUnrCheckInputs.indexed_put_at
   NativeUnrCheckInputs.indexed_put
+  NativeUnrCheckInputs.put_at_origin
+  NativeUnrCheckInputs.accepted_in_system
   NativeUnrCheckInputs.put_at_operand
   NativeUnrCheckInputs.active_put
   NativeUnrCheckInputs.settled_operand
@@ -362,4 +373,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.read_history
   NativeUnrCheckInputs.charge_not_guarded
   NativeUnrCheckInputs.terminal_charged
+  NativeUnrCheckInputs.no_prior_operand
+  NativeUnrCheckInputs.payload_after_operand
+  NativeUnrCheckInputs.operand_width
   NativeUnrCheckInputs.settled_reads.

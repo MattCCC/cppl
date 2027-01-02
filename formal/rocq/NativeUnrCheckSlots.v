@@ -2513,23 +2513,24 @@ Proof.
       exists rs,fs. exact (conj Here Size).
 Qed.
 
-Lemma width_in_course : forall i init pi d es z,
+Lemma earlier_width : forall i init pi d es z,
   owed i -> reaches drawing reply event count (stepping i) pi (begun i init) d -> course drawing reply event count (stepping i) pi d es z ->
-  forall s t a v u depth T n,
+  forall s t a u depth T n,
     store_of (snd d) = Some s -> store_of (snd z) = Some t ->
-    a < count d -> ~ NativeUnrTableStable.retired a (snd z) -> lookup a (memory s) = Some (Cell 0 v) ->
+    a < count d -> ~ NativeUnrTableStable.retired a (snd z) ->
     lookup a (memory t) = Some (Cell 0 u) -> 0 < n ->
-    terms_width depth T n u -> terms_width depth T n v.
+    terms_width depth T n u ->
+    exists v, lookup a (memory s) = Some (Cell 0 v) /\ terms_width depth T n v.
 Proof.
-  intros * Ow Past Run. intros * Start Last Old Live Before End Positive Width.
+  intros * Ow Past Run. intros * Start Last Old Live End Positive Width.
   destruct (NativeUnrTablePickedHost.prior_course _ _ _ _ Past) as (xs & Front).
   destruct (NativeUnrBufferEvidence.course_led _ _ _ _ _ Front _ (LedFirst i init)) as [G Led].
   assert (Fresh : ~ In (EndCell a) es).
   { intro Done. exact (Live (NativeUnrTableStable.retired_along _ _ _ _ _ Run _ a Ow Led (or_introl Done))). }
   enough (Back : exists h w, lookup a (memory s) = Some (Cell h w) /\ h <= 0 /\
       (h = 0 -> terms_width depth T n u -> terms_width depth T n w)).
-  { destruct Back as (h & w & Here & _ & Keep).
-    rewrite Before in Here. injection Here as <- <-. exact (Keep eq_refl Width). }
+  { destruct Back as (h & w & Here & Small & Keep).
+    assert (h = 0) by lia. subst h. exists w. exact (conj Here (Keep eq_refl Width)). }
   refine (fixed_course (S a) i (fun d0 => exists g0, led i g0 d0)
     (fun p q => terms_width depth T n q -> terms_width depth T n p)
     (fun _ H => H) (fun _ _ _ First Second H => First (Second H))
@@ -2542,6 +2543,20 @@ Proof.
     { cbn [NativeUnrMachine.step NativeUnrMachine.perform rest_of]. now rewrite Assign. }
     exact (width_after_update depth T n _ _ _ _ Positive SetAt (whole_change _ _ _ _ _ _ _ _ _ _ _ Ow Reached Act)
       (no_terms_reset_to_rows _ _ _ _ _ _ _ _ Ow Reached) Present).
+Qed.
+
+Lemma width_in_course : forall i init pi d es z,
+  owed i -> reaches drawing reply event count (stepping i) pi (begun i init) d -> course drawing reply event count (stepping i) pi d es z ->
+  forall s t a v u depth T n,
+    store_of (snd d) = Some s -> store_of (snd z) = Some t ->
+    a < count d -> ~ NativeUnrTableStable.retired a (snd z) -> lookup a (memory s) = Some (Cell 0 v) ->
+    lookup a (memory t) = Some (Cell 0 u) -> 0 < n ->
+    terms_width depth T n u -> terms_width depth T n v.
+Proof.
+  intros * Ow Past Run. intros * Start Last Old Live Before End Positive Width.
+  destruct (earlier_width i init pi d es z Ow Past Run s t a u depth T n Start Last Old Live End Positive Width)
+    as (w & Found & At).
+  rewrite Before in Found. injection Found as <-. exact At.
 Qed.
 
 Definition opening_rows a val s :=

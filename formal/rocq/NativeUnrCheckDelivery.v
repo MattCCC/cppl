@@ -3364,7 +3364,7 @@ Proof.
   intros * Get Hit Ask End Frame Report Origin Open
     (err & steps & mid & tail & saved & _ & Error & Paid & Cut & Before & After & At & Walk & View & Safe).
   destruct (Origin n Frame) as (reply & frames & N & links & places & stamp &
-    Low & Size & Answer & Restore & Shape).
+    Low & Size & Answer & Restore & _ & Shape).
   set (c := after err (S d)) in *.
   set (v := RVal (VExp (RClass C_Expression) (RClass C_CoreError) false err)).
   assert (Ok : rejected_answer (actual i) d err = NativeUnrTableLogic.Normal v)
@@ -4181,11 +4181,35 @@ Definition activity_with (keep : B.point -> point -> list event -> (nat -> bool)
     classified_at_load i init es z prefix x post sigma held mem j args k K /\
     delivery i init es z prefix x post /\ keep first x post held (framed_probe i first x post z held).
 
-Definition first_activity i init es z :=
-  queries_completed i init es z /\ activity_with (fun _ _ _ _ P => P) i init es z.
+Definition first_activity_with (cover : B.point -> Prop -> Prop) i init es z :=
+  queries_completed i init es z /\ activity_with (fun first _ _ _ P => cover first P) i init es z.
 
-Definition read_activity i init es z :=
-  activity_with (fun first x post owner P => P /\ reached_cache i first x post z owner) i init es z.
+Definition first_activity := first_activity_with (fun _ P => P).
+
+Definition read_activity_with (cover : B.point -> Prop -> Prop) i init es z :=
+  activity_with (fun first x post owner P => cover first P /\ reached_cache i first x post z owner) i init es z.
+
+Definition read_activity := read_activity_with (fun _ P => P).
+
+Lemma read_after_first_with : forall (cover : B.point -> Prop -> Prop) ctx im tau own h q read J raw l x fees next init es z,
+  let i := Check ctx im in let current := at_host i tau own h (Load q read) J in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own h)) q = Some raw -> expression_load q raw = Some (l,x) ->
+  read raw = Acquire fees next -> at_client z current ->
+  no_unwind_before i init es z -> (forall first P, cover first P -> P) ->
+  first_activity_with cover i init es z -> read_activity_with cover i init es z.
+Proof.
+  intros * Ow Fit Get Hit Ask End Safe Reveal
+    [Queries (prefix & y & post & sigma & held & mem & j & args & k & K & Cut & Before & After & On & Class & Paid & Probe)].
+  exists prefix,y,post,sigma,held,mem,j,args,k,K.
+  refine (conj Cut (conj Before (conj After (conj On (conj Class (conj Paid (conj Probe _))))))).
+  destruct (Reveal _ _ Probe) as (bound & Frame).
+  refine (cache_after_queries ctx im tau own h q read J raw l x fees next init es z
+    Ow Fit Get Hit Ask End Queries bound 0 _ _ held prefix y post Cut Before
+    (unwind_suffix _ _ _ _ _ _ _ Safe Cut Before) _ Frame).
+  intros a ret F N Caller.
+  exact (open_on_return i y post z sigma held mem j args k K a ret F N Caller (proj2 (proj1 Class))).
+Qed.
 
 Lemma read_after_first : forall ctx im tau own h q read J raw l x fees next init es z,
   let i := Check ctx im in let current := at_host i tau own h (Load q read) J in
@@ -4194,16 +4218,36 @@ Lemma read_after_first : forall ctx im tau own h q read J raw l x fees next init
   read raw = Acquire fees next -> at_client z current ->
   no_unwind_before i init es z -> first_activity i init es z -> read_activity i init es z.
 Proof.
-  intros * Ow Fit Get Hit Ask End Safe
-    [Queries (prefix & y & post & sigma & held & mem & j & args & k & K & Cut & Before & After & On & Class & Paid & Probe)].
-  exists prefix,y,post,sigma,held,mem,j,args,k,K.
-  refine (conj Cut (conj Before (conj After (conj On (conj Class (conj Paid (conj Probe _))))))).
-  destruct Probe as (bound & Frame).
-  refine (cache_after_queries ctx im tau own h q read J raw l x fees next init es z
-    Ow Fit Get Hit Ask End Queries bound 0 _ _ held prefix y post Cut Before
-    (unwind_suffix _ _ _ _ _ _ _ Safe Cut Before) _ Frame).
-  intros a ret F N Caller.
-  exact (open_on_return i y post z sigma held mem j args k K a ret F N Caller (proj2 (proj1 Class))).
+  intros * Ow Fit Get Hit Ask End Safe.
+  exact (read_after_first_with (fun _ P => P) ctx im tau own h q read J raw l x fees next init es z
+    Ow Fit Get Hit Ask End Safe (fun _ _ proof => proof)).
+Qed.
+
+Lemma activity_before_with : forall (cover : B.point -> Prop -> Prop) ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
+    init es z prefix previous flag s post sigma held mem j args k K,
+  let i := Check ctx im in
+  let first := at_host i sigma held mem (Invoke j args k) K in
+  let x := (previous,(A.outside flag s first,0)) in
+  let current := at_host i tau0 own0 h0 (Load q0 f0) K0 in
+  owed i -> fit (environment i) ->
+  fetch (memory (src own0 h0)) q0 = Some v -> expression_load q0 v = Some (l,t) ->
+  f0 v = Acquire fees resume -> at_client z current ->
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  classified_at_load i init es z prefix x post sigma held mem j args k K ->
+  queries_completed i init es z -> operand_reached i x post z ->
+  (forall P : Prop, P -> cover first P) -> first_activity_with cover i init es z.
+Proof.
+  intros * Ow Fit Get Hit Ask Charge Cut Before After Class Queries Selected Keep.
+  split;[exact Queries|]. exists prefix,x,post,sigma,held,mem,j,args,k,K.
+  assert (Begin : at_client x first) by (exists s;reflexivity).
+  refine (conj Cut (conj Before (conj After (conj Begin (conj Class _))))).
+  destruct (proj1 (proj1 Class)) as [[_ [(tau & owner & h & q & f & J & pi & fs & End & Full & _) _]]|
+    (Delivery & Until & Frame & _)].
+  - exfalso. pose proof (no_probe_in_client _ _ _ _ Full eq_refl Begin) as Free.
+    exact (literal_before_charge ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
+      x post z Ow Fit Get Hit Ask Charge Free Selected).
+  - split;[exact Delivery|]. apply Keep. refine (frame_of_probe _ _ _ _ _ _ Frame _).
+    exact (Queries prefix x post first held (next (src held mem)) flag s Cut Before eq_refl Until).
 Qed.
 
 Lemma activity_before : forall ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
@@ -4220,16 +4264,9 @@ Lemma activity_before : forall ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
   queries_completed i init es z -> operand_reached i x post z -> first_activity i init es z.
 Proof.
   intros * Ow Fit Get Hit Ask Charge Cut Before After Class Queries Selected.
-  split;[exact Queries|]. exists prefix,x,post,sigma,held,mem,j,args,k,K.
-  assert (Begin : at_client x first) by (exists s;reflexivity).
-  refine (conj Cut (conj Before (conj After (conj Begin (conj Class _))))).
-  destruct (proj1 (proj1 Class)) as [[_ [(tau & owner & h & q & f & J & pi & fs & End & Full & _) _]]|
-    (Delivery & Until & Frame & _)].
-  - exfalso. pose proof (no_probe_in_client _ _ _ _ Full eq_refl Begin) as Free.
-    exact (literal_before_charge ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
-      x post z Ow Fit Get Hit Ask Charge Free Selected).
-  - split;[exact Delivery|]. refine (frame_of_probe _ _ _ _ _ _ Frame _).
-    exact (Queries prefix x post first held (next (src held mem)) flag s Cut Before eq_refl Until).
+  exact (activity_before_with (fun _ P => P) ctx im tau0 own0 h0 q0 f0 K0 v l t fees resume
+    init es z prefix previous flag s post sigma held mem j args k K Ow Fit Get Hit Ask Charge Cut Before
+    After Class Queries Selected (fun _ proof => proof)).
 Qed.
 
 From CppL Require NativeUnrTableConstraintRange NativeUnrTableBuilderFrame
