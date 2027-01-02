@@ -360,11 +360,16 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrCheckCache.field_edit_source
   NativeUnrCheckCache.direct_key_write
   NativeUnrCheckCache.next_field_edit
+  NativeUnrCheckCache.decide_image
   NativeUnrCheckCache.decide_query
+  NativeUnrCheckCache.image_change
   NativeUnrCheckCache.observation_change
+  NativeUnrCheckCache.changes_from_image
   NativeUnrCheckCache.observed_changes
   NativeUnrCheckCache.field_count_edit
   NativeUnrCheckCache.projected_keys
+  NativeUnrCheckCache.cache_demand_edit
+  NativeUnrCheckCache.field_demand_edit
   NativeUnrCheckCache.observed_field_edit
   NativeUnrTableBuilderReturns.initial_receipt
   NativeUnrTableBuilderReturns.copies_follow_writes

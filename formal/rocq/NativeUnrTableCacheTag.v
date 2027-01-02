@@ -629,6 +629,24 @@ Proof.
       ltac:(intros a v h Open;split;[intro Allowed;exists v,h;now split|intros;exact I]) _ _ Ow Run (rt_refl _ _ _))).
 Qed.
 
+(* A nonempty replacement of a protected field cannot be a reset.
+   The receiver was read at the same place and with the same map type. *)
+Definition map_revision i z p T rs :=
+  exists before, earlier_read i z p (map_value T before) /\
+    ((exists j item, rs = insert_at j item before) \/ exists j, rs = remove_at j before).
+
+Lemma nonempty_replacement : forall i G sigma K s p w k pre f T rs,
+  let d := (sigma,Running (Write true p w k) K s) in
+  owed i -> led i G d -> path p = pre ++ [PField f] -> plain_update_field f = false ->
+  w = map_value T rs -> rs <> [] -> map_revision i (G,d) p T rs.
+Proof.
+  intros * Ow Run Path Guard Eq Many. subst w.
+  destruct (proj2 (protected_container _ _ _ _ _ _ _ _ pre f Ow Run Path Guard (or_introl I)))
+    as (before & Read & [Empty|Edit]).
+  - contradiction.
+  - exists before. exact (conj Read Edit).
+Qed.
+
 Lemma map_preserved : forall i G sigma K s b p w h a f T N,
   owed i -> led i G (sigma,Running (Write b p w h) K s) ->
   @in_frames (field_watch f (map_kind T) a) (checking_field f (map_kind T) a)

@@ -20099,12 +20099,13 @@ Theorem table_after_insertion :
         (fun size => history size /\ inherited_transfer i init es z size))) ->
    client_terminal i init n z p NativeUnrTableFactorSave.after_payment ->
    returned_put i init es z ->
-   (forall a, declaration_path i init es z s a ->
-     NativeUnrCheckCache.cache_query s cmd a ->
-     NativeUnrCheckCache.replaced_cache i init es z s cmd a) ->
-   (forall a f, declaration_path i init es z s a -> other_table f ->
-     NativeUnrCheckCache.field_query s cmd a f ->
-     NativeUnrCheckCache.replaced_field i init es z s cmd a f) ->
+   (forall full a, (declaration_path i init es z s a \/ NativeUnrTableLastCache.builder_lifetime i init es z s a) ->
+     NativeUnrCheckCache.cache_demand full s cmd a ->
+     (full = true /\ NativeUnrTableRevisit.cache_history i init n (fst r) s a) \/
+     NativeUnrCheckCache.changed_values full i init es z s cmd a) ->
+   (forall full a f, declaration_path i init es z s a -> other_table f ->
+     NativeUnrCheckCache.field_demand full s cmd a f ->
+     NativeUnrCheckCache.changed_image full i init es z s cmd a f) ->
    first_receipt i init es z -> False) ->
   m7 sorted_table.
 Proof.
@@ -20117,11 +20118,11 @@ Proof.
     - destruct Source as [Load|(Table & Late & Builder & Active)];[now left|right].
       exact (conj Table (conj Late (conj Builder (conj Active
         (insertion_at_entry ctx im init es z s d Ready Ow Fit Earlier Prior Receipt (active_insertion _ _ _ _ _ _ Active)))))).
-    - intros a Path Hit.
-      exact (NativeUnrCheckCache.observed_cache_edit i init es z s a Ready I Ow Fit
+    - intros full a Path Hit.
+      exact (NativeUnrCheckCache.cache_demand_edit full i init es z s a Ready I Ow Fit
         Earlier Prior Run Path pi tau K cmd Past Hit Missing).
-    - intros a f Path Other Hit.
-      exact (NativeUnrCheckCache.observed_field_edit i init es z s a f Ready I Ow Fit
+    - intros full a f Path Other Hit.
+      exact (NativeUnrCheckCache.field_demand_edit full i init es z s a f Ready I Ow Fit
         Earlier Prior Path Other pi tau K cmd Past Hit Missing). }
   destruct Paid as [Accepted|(_ & _ & [(pre & y & post & Cut & _ & Tail & Accepted & _)|
     (_ & _ & _ & _ & pre & y & post & rho & owner & out & J & id & cb & addr & rest & Cut & _ & Tail & Accepted & _)])].
