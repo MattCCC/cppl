@@ -1291,6 +1291,50 @@ Proof.
       exact (conj Whole (conj Start (conj Step (conj Rest (conj On (conj Change DirectWrite)))))).
 Qed.
 
+(* Looking through an optional or a successful expected chooses exactly
+   the value whose copy is charged. Keep the actual source path. *)
+Lemma payload_demands : forall raw q l x,
+  expression_load q raw = Some (l,x) ->
+  exists payload steps, root l = root q /\
+    NativeCxxValue.path l = NativeCxxValue.path q ++ steps /\
+    path_get steps raw = Some payload /\
+    NativeCxxValue.copying raw = NativeCxxValue.copying payload /\
+    owns_storage raw = owns_storage payload /\ copy_needs raw = copy_needs payload.
+Proof.
+  fix IH 1. intros raw q l x Hit. destruct raw;try discriminate Hit.
+  - destruct fields as [|[key body] fields];try discriminate Hit.
+    destruct body;try discriminate Hit. destruct fields as [|[lastKey lastValue] fields];try discriminate Hit.
+    destruct lastValue;try discriminate Hit. destruct fields;try discriminate Hit.
+    cbn [expression_load] in Hit. destruct (Pos.eqb c C_Expression);[|discriminate].
+    injection Hit as <- _. eexists _,[]. rewrite app_nil_r. repeat split;reflexivity.
+  - destruct o as [u|];[|discriminate].
+    destruct (IH u (extend 0 q PSome) _ _ Hit) as (payload & steps & Root & Path & Get & Copy & Own & Need).
+    exists payload,(PSome::steps). split;[exact Root|]. split.
+    + rewrite Path. cbn [extend NativeCxxValue.path]. now rewrite <- app_assoc.
+    + exact (conj Get (conj Copy (conj Own Need))).
+  - destruct good;[|discriminate].
+    destruct (IH raw (extend 0 q PSome) _ _ Hit) as (payload & steps & Root & Path & Get & Copy & Own & Need).
+    exists payload,(PSome::steps). split;[exact Root|]. split.
+    + rewrite Path. cbn [extend NativeCxxValue.path]. now rewrite <- app_assoc.
+    + exact (conj Get (conj Copy (conj Own Need))).
+Qed.
+
+Lemma payload_bill : forall M q raw l x rs,
+  fetch M q = Some raw -> expression_load q raw = Some (l,x) ->
+  fetch M l = Some (enc_expression rs x) -> rs <> [] ->
+  forall cont, NativeUnrLibrary.copy raw cont =
+    Acquire (List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rs)) (cont raw).
+Proof.
+  intros * Read Hit Selected Nonempty cont.
+  destruct (payload_demands _ _ _ _ Hit) as (payload & steps & Root & Path & Get & Copy & Own & Need).
+  unfold fetch in Read,Selected. rewrite Root in Selected.
+  destruct (lookup _ M) as [cell0|];[|discriminate].
+  destruct (current q cell0), (current l cell0);try discriminate.
+  rewrite Path,path_get_app,Read,Get in Selected. injection Selected as ->.
+  unfold NativeUnrLibrary.copy. rewrite Copy,Own,Need,expression_copies,expression_owns,expression_needs.
+  destruct rs;[contradiction|reflexivity].
+Qed.
+
 Definition projected_copy i init start es (z : point) q f s v R :=
   let U := fst (fst z) in let n := List.length es in
   forall raw l x ds k body,
@@ -1303,7 +1347,8 @@ Definition projected_copy i init start es (z : point) q f s v R :=
        rows tree = enc_terms rs -> rows_fit rs -> LinearCanonical.increasing rs ->
        fetch (memory s) l = Some (enc_expression rs x) -> rs <> [] ->
        ds = List.repeat (Row (i_key T_terms) (i_value T_terms)) (List.length rs) ->
-       NativeUnrTableRowAccess.row_origin i init n U (Load q f) s \/
+       (NativeUnrTableDonors.own_copy U s l x ds /\
+         NativeUnrTableRowAccess.row_origin i init n U (Load q f) s) \/
        (depth = 0 /\ changed_difference i init start es z (root q) (next (space R)) tree /\
          unarmed_terms i init start es z (root q))).
 
@@ -1349,10 +1394,57 @@ Proof.
     - left. exact (nested_owner _ _ _ _ _ _ _ _ _ s _ _ Carry
         (load_root _ _ _ _ Hit) Steps Shape Out Rows Fit Inc). }
   destruct Cases as [Owner|Changed];[left|now right].
+  split.
+  { exists rs. exact (conj Receipt (conj Owner (conj Nonempty Bill))). }
   left. left. intros raw' l' x' ds' k' Read' Hit' Fee' _.
   rewrite Read in Read'. injection Read' as <-. rewrite Hit in Hit'. injection Hit' as <- <-.
   rewrite Fee in Fee'. injection Fee' as <- _.
   exists rs. exact (conj Receipt (conj Owner (conj Nonempty Bill))).
+Qed.
+
+(* The charge that supplied the detached tree also supplied the row
+   encoding and order. The new read may unwrap the expression. *)
+Definition released_copy i init prefix before start es (z : point) q f s val tree :=
+  let U := fst (fst z) in let n := List.length es in
+  exists pre r v e t w post, prefix = pre ++ e :: post /\
+    runs (initial i init) pre (r,v) /\ stepP (r,v) = Some (e,(t,w)) /\
+    runs (t,w) post before /\ retained_until tree (t,w) post /\
+    (released_local r v e t tree \/
+     exists E mem source y bill rs,
+      charged_release i init pre r v e t tree E mem source y bill /\
+      rows tree = enc_terms rs /\ fetch (memory mem) source = Some (enc_expression rs y) /\
+      forall raw l x cont body p clear,
+       Forall (fun st => st = PSome) (NativeCxxValue.path q) ->
+       lookup (root q) (memory s) = Some (Cell 0 body) ->
+       fetch (memory s) q = Some raw -> expression_load q raw = Some (l,x) ->
+       f raw = NativeUnrLibrary.copy raw cont ->
+       expression (at_cell (root q)) val = Some (p,clear) ->
+       fetch (memory s) l = Some (enc_expression rs x) ->
+       (NativeUnrTableDonors.own_copy U s l x bill /\
+        f raw = Acquire bill (cont raw) /\
+        NativeUnrTableRowAccess.row_origin i init n U (Load q f) s) \/
+       (NativeCxxValue.path l = [] /\ unarmed_terms i init start es z (root q))).
+
+Lemma released_projection : forall i init prefix before start es z q f s val tree,
+  projected_copy i init start es z q f s val (fst (fst before)) ->
+  outgoing (fst (fst before)) = Some tree -> physical_release i init prefix before tree ->
+  released_copy i init prefix before start es z q f s val tree.
+Proof.
+  intros * Projection Out (pre & r & v & e & t & w & post & Cut & Begin & Step & End & Keep & Path).
+  exists pre,r,v,e,t,w,post. refine (conj Cut (conj Begin (conj Step (conj End (conj Keep _))))).
+  destruct Path as [(E & mem & source & y & bill & Paid)|Local];[right|now left].
+  pose proof Paid as
+    (front & u & node & event0 & rs & h & place0 & old & _ & _ & _ & _ & Read & _ & Many & Bill &
+     _ & _ & _ & _ & (_ & _ & _ & _ & Fit & Inc) & _ & _ & Rows & _).
+  exists E,mem,source,y,bill,rs. refine (conj Paid (conj Rows (conj Read _))).
+  intros raw l x cont body p clear Auto Fresh Loaded Hit Copy Shape Selected.
+  rewrite (payload_bill _ _ _ _ _ _ Loaded Hit Selected Many cont),<-Bill in Copy.
+  destruct (Projection _ _ _ _ _ _ Auto Fresh Loaded Hit Copy)
+    as (depth & _ & Steps & Access).
+  destruct (Access _ _ _ _ Shape Out Rows Fit Inc Selected Many Bill)
+    as [[Owned Origin]|[-> [_ Changed]]].
+  - left. exact (conj Owned (conj Copy Origin)).
+  - right. exact (conj Steps Changed).
 Qed.
 
 Definition routed_headers i init es (z : point) :=
@@ -1363,7 +1455,8 @@ Definition routed_headers i init es (z : point) :=
       exists prefix r v val t w post, es = prefix ++ BeginCell val :: post /\
         runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (BeginCell val,(t,w)) /\
         runs (t,w) post z /\ opens_slot (root q) r v (BeginCell val) t /\
-        (forall tree, outgoing (fst r) = Some tree -> physical_release i init prefix (r,v) tree) /\
+        (forall tree, outgoing (fst r) = Some tree -> physical_release i init prefix (r,v) tree /\
+          released_copy i init prefix (r,v) (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val tree) /\
         projected_copy i init (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val (fst r) /\
         forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
           outside_at depth body = false ->
@@ -1386,25 +1479,29 @@ Proof.
   pose proof Open as (flag & name & E & picks & payload & k & J & owner & M & _ & _ & -> & _).
   exists prefix,r,node,payload,t,w,post.
   refine (conj Cut (conj Start (conj Step (conj End (conj Open _))))).
-  split.
-  - intros tree Out. assert (Len : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
-    exact (actual_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len
-      (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len Start Out)).
-  - enough (Carry : forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
-      outside_at depth body = false ->
-      carries_depth (root q) depth payload (fst r) (fst t) (fst R) /\
-      (depth = 0 -> direct_history i init (List.length (prefix ++ [BeginCell payload]))
-        (List.length es) (root q) (fst t) (fst R))).
-    { assert (Trace : runs (initial i init) es z).
-      { rewrite Cut. eapply routed_join;[exact Start|econstructor;eassumption]. }
-      split;[|exact Carry]. refine (projected_owner i init _ es z _ _ _ _ _ _ Ready Ow Fit Earlier Prior Trace _ Carry).
+  enough (Carry : forall body depth, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
+    outside_at depth body = false ->
+    carries_depth (root q) depth payload (fst r) (fst t) (fst R) /\
+    (depth = 0 -> direct_history i init (List.length (prefix ++ [BeginCell payload]))
+      (List.length es) (root q) (fst t) (fst R))).
+  { assert (Trace : runs (initial i init) es z).
+    { rewrite Cut. eapply routed_join;[exact Start|econstructor;eassumption]. }
+    assert (Apply : projected_copy i init (List.length (prefix ++ [BeginCell payload])) es z q f
+      (src own h) payload (fst r)).
+    { refine (projected_owner i init _ es z _ _ _ _ _ _ Ready Ow Fit Earlier Prior Trace _ Carry).
       exists b,site,u,tau,own,h,(Load q f),K. now split. }
-    intros body depth Get Bad.
-    refine (payload_path i init es _ _ depth _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior
-      Cut Start Step End Open _).
-    intros last Observed. rewrite (running_source _ _ _ _ _ _ _ (proj1 Observed)).
-    split;[|do 2 eexists;exact (conj eq_refl (conj Get Bad))].
-    intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))).
+    split;[|exact (conj Apply Carry)].
+    intros tree Out. assert (Len : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
+    pose proof (actual_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len
+      (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len Start Out)) as Source.
+    split;[exact Source|].
+    exact (released_projection i init prefix (r,node) _ _ _ _ _ _ _ _ Apply Out Source). }
+  intros body depth Get Bad.
+  refine (payload_path i init es _ _ depth _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior
+    Cut Start Step End Open _).
+  intros last Observed. rewrite (running_source _ _ _ _ _ _ _ (proj1 Observed)).
+  split;[|do 2 eexists;exact (conj eq_refl (conj Get Bad))].
+  intros [_ Gone]. exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Get))).
 Qed.
 
 Definition initial_terms i init pre (r : NativeUnrTableRouting.store) v a (t : NativeUnrTableRouting.store) :=

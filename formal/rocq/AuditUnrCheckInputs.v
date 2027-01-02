@@ -239,7 +239,10 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.zero_after_change
   NativeUnrCheckSlots.payment_in_run
   NativeUnrCheckSlots.payment_owner
+  NativeUnrCheckSlots.payload_demands
+  NativeUnrCheckSlots.payload_bill
   NativeUnrCheckSlots.projected_owner
+  NativeUnrCheckSlots.released_projection
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts
   NativeUnrCheckInputs.actual_inputs
