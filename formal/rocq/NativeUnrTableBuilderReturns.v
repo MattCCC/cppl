@@ -18846,6 +18846,165 @@ Proof.
   destruct Active as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Put). exact Put.
 Qed.
 
+From CppL Require Import NativeUnrTableAddressPath NativeUnrTableDonors NativeUnrTableReclamation NativeUnrTableHeaderFrame NativeUnrTableSecured NativeUnrTableAllocation NativeUnrTableSites.
+From CppL Require NativeUnrTableCacheTag NativeUnrTableLastCache NativeUnrTableCopiedRows NativeUnrTableRegionUpdate.
+Definition empty_expressions (R : NativeUnrTableStorage.heap) :=
+  detached R = Leaf /\
+  forall l q, addresses R (NativeCxxValue.member l F_terms) = Some q ->
+    exists gen, NativeUnrTableSites.table_in (memory (space R)) q gen Leaf.
+
+(* A move may remove the source header. All surviving expressions retain
+   their own cells. This includes nested optional and expected values. *)
+Lemma empty_transport : forall R, owned_heap R -> empty_expressions R ->
+  (forall a, empty_expressions (end_cell R a)) /\
+  (forall p v, empty_expressions (moved R p v)) /\
+  (NativeCxxLogic.below (next (space R)) (memory (space R)) ->
+    forall a v, empty_expressions (begin_cell R a v)).
+Proof.
+  intros R Own [Empty Headers].
+  assert (End : forall a, empty_expressions (end_cell R a)).
+  { intros a. split;[exact Empty|]. intros l q Present.
+    destruct (Nat.eq_dec (root (NativeCxxValue.member l F_terms)) a) as [Eq|Other].
+    { rewrite (ends_at _ _ _ Eq) in Present. discriminate. }
+    rewrite end_spares in Present by exact Other.
+    destruct (Headers _ _ Present) as [g Old].
+    exists g. exact (proj1 (retained_end _ _ _ _ _ _ (directory_owned _ Own) Present Other Old)). }
+  split;[exact End|]. split.
+  - assert (Move : forall v p, empty_expressions (moved R p v)).
+    { fix IH 1. intros v p. destruct v;try exact (conj Empty Headers).
+      - destruct o as [body|];[exact (IH body _)|exact (conj Empty Headers)].
+      - destruct good;[exact (IH v _)|exact (conj Empty Headers)].
+      - change (empty_expressions (vacate R (NativeCxxValue.member p F_terms))).
+        destruct (addresses R (NativeCxxValue.member p F_terms)) as [q|] eqn:Addr.
+        2: { unfold vacate. rewrite Addr. exact (conj Empty Headers). }
+        destruct (Headers _ _ Addr) as [g Old].
+        pose proof (read_table_exact _ _ _ _ Old) as Read.
+        split;[unfold vacate;rewrite Addr,Read;reflexivity|].
+        intros l slot Here.
+        destruct (same_place (NativeCxxValue.member l F_terms) (NativeCxxValue.member p F_terms)) eqn:Match.
+        + unfold vacate in Here. rewrite Addr,Read in Here. unfold addresses in Here.
+          cbn [headers] in Here. destruct (find _ _) as [[m k]|] eqn:Found;[|discriminate].
+          apply find_some in Found as [InList Same]. apply filter_In in InList as [_ Away].
+          cbn [fst] in Same,Away.
+          rewrite (NativeCxxFrames.same_place_paths m (NativeCxxValue.member p F_terms)
+            (eq_trans (same_root _ _ Same) (same_root _ _ Match))
+            (eq_trans (NativeUnrTableDonors.place_paths _ _ Same) (NativeUnrTableDonors.place_paths _ _ Match))) in Away.
+          discriminate.
+        + rewrite vacate_spares in Here by exact Match.
+          destruct (Headers _ _ Here) as [gen Held]. exists gen.
+          exact (proj1 (vacated_table _ _ _ _ _ _ (directory_owned _ Own) Here Held Match)). }
+    intros p v. exact (Move v p).
+  - intros Below a v.
+    pose proof (space_older R a v Below) as More.
+    assert (Kept : forall l q, addresses R (NativeCxxValue.member l F_terms) = Some q ->
+          exists g, NativeUnrTableSites.table_in (memory (space (begin_cell R a v))) q g Leaf).
+    { intros l q Present. destruct (Headers _ _ Present) as [g Old].
+      exists g. exact (table_extended _ _ _ _ _ More Old). }
+    clear More. unfold begin_cell in *.
+    destruct (expression (at_cell a) v) as [[p fresh]|].
+    + unfold take_tree in *. pose proof Empty as Tree. unfold detached in Tree. destruct (outgoing R) as [t|] eqn:Out.
+      * subst t. split;[reflexivity|]. intros l q Here.
+        unfold addresses in Here. cbn [headers place_tree find fst] in Here.
+        destruct (same_place p _) eqn:Same.
+        -- injection Here as <-. exists 0. exact (installed_leaf R p).
+        -- exact (Kept _ _ Here).
+      * destruct fresh;[|exact (conj Empty Headers)]. split;[exact Empty|]. intros l q Here.
+        unfold addresses in Here. cbn [headers install place_tree find fst] in Here.
+        destruct (same_place p _) eqn:Same.
+        -- injection Here as <-. exists 0. exact (installed_leaf R p).
+        -- exact (Kept _ _ Here).
+    + destruct v;try exact (conj Empty Headers).
+      * destruct (Pos.eqb _ _);[|exact (conj Empty Headers)]. split;[exact Empty|]. intros l q Here.
+        assert (Apart : forall f, f <> F_terms ->
+            same_place (NativeCxxValue.member (at_cell a) f) (NativeCxxValue.member l F_terms) = false).
+        { intros f Diff. destruct (same_place _ _) eqn:Eq;[|reflexivity].
+          pose proof (NativeUnrTableDonors.place_paths _ _ Eq) as Bad.
+          change ([] ++ [PField f] = NativeCxxValue.path l ++ [PField F_terms]) in Bad.
+          apply app_inj_tail in Bad. destruct Bad as [_ Bad]. now injection Bad. }
+        unfold addresses in Here. cbn [builder headers find fst] in Here.
+        repeat rewrite Apart in Here by discriminate. exact (Kept _ _ Here).
+      * destruct rows;[|exact (conj Empty Headers)]. split;[exact Empty|]. intros l q Here.
+        unfold addresses in Here. cbn [headers install place_tree find fst] in Here.
+        destruct (same_place (at_cell a) _) eqn:Same.
+        -- injection Here as <-. exists 0. exact (installed_leaf R (at_cell a)).
+        -- exact (Kept _ _ Here).
+Qed.
+Definition first_expression_rows i init es :=
+  exists pre r v e t w post l site g gen tree,
+    es = pre ++ e :: post /\ runs (initial i init) pre (r,v) /\
+    NativeUnrTableRouting.stepP (r,v) = Some (e,(t,w)) /\
+    empty_expressions (fst r) /\ addresses (fst r) (NativeCxxValue.member l F_terms) = Some (slot site) /\
+    NativeUnrTableSites.table_in (memory (space (fst r))) (slot site) g Leaf /\
+    writes_site v e w site /\ fst t = save (fst r) site /\
+    NativeUnrTableSites.table_in (memory (space (fst t))) (slot site) gen tree /\ tree <> Leaf.
+
+Lemma local_rows_in_run : forall ctx im init es z, let i := Check ctx im in
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> runs (initial i init) es z ->
+  ~ insertion_prefix i init es z -> local_delivery i init es -> ~ ~ first_expression_rows i init es.
+Proof.
+  intros * Ready Ow Fit Earlier Prior Whole NoPut
+    (prefix & entry & suffix & picks & own & h & K & k & tree & front & r & v & e & t & w & post &
+      Cut & Reach & _ & Out & Nonempty & _) Missing.
+  assert (Go : forall y fs pt, runs y fs pt ->
+      forall pre, prefix = pre ++ fs -> runs (initial i init) pre y ->
+      copying (fst y) (snd y) = None -> empty_expressions (fst (fst y)) -> empty_expressions (fst (fst pt))).
+  { intros * Path. induction Path as [y|[u node] j [nextU nextV] fs pt Step Rest IH];
+      intros pre Split Beg NoCopy Free;[exact Free|].
+    assert (Full : es = pre ++ j :: (fs ++ suffix)) by now rewrite Cut,Split,<- app_assoc.
+    assert (Lt : List.length pre < List.length es) by (rewrite Full,length_app;cbn [List.length];lia).
+    pose proof (one_more _ _ _ _ _ Beg Step) as Next.
+    refine (IH _ _ Next _ _).
+    - now rewrite Split,<- app_assoc.
+    - cbn [fst snd]. destruct (copying nextU nextV) as [[[[[E mem] l] x] ds]|] eqn:Copy;[|reflexivity].
+      exfalso. refine (charge_after_entry ctx im init _ Ready Ow Fit Earlier Prior pre u node j nextU nextV
+        E mem l x ds Lt Beg Step Copy _).
+      intro Active. apply NoPut. exists pre,(u,node),(j::fs++suffix).
+      split;[exact Full|]. split;[exact Beg|]. split.
+      + destruct (between_prefixes _ _ _ Beg _ _ (j::fs++suffix) [] Whole
+          (Nat.lt_le_incl _ _ Lt) ltac:(now rewrite <- Full,app_nil_r)) as (gap & Eq & Run).
+        now rewrite Eq,app_nil_r.
+      + split;[|now right]. destruct Active as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Put). exact Put.
+    - pose proof (Nat.lt_le_incl _ _ Lt) as Le.
+      pose proof NativeUnrTableCacheTag.launched_cache as Empty.
+      destruct (secured_before (storage_at_launch Empty) i init Ready Ow Fit pre u node
+        (fun earlier Short => Prior earlier (Nat.lt_trans _ _ _ Short Lt)) (prior_dispatch _ _ _ _ Earlier Le) Beg)
+        as [Owned _].
+      pose proof (proj2 (numbered_run _ _ _ _ _ Beg)) as Low.
+      destruct (empty_transport _ Owned Free) as (End & Move & Begin).
+      change (empty_expressions (fst nextU)).
+      destruct (step_edit _ _ _ _ _ Step) as [(E & src0 & p & a & ds & Copy)|
+        [(l & site & back & _ & _ & _ & Same)|[Same|[(b & site & client & _ & Same)|(site & Write & Save)]]]].
+      + change (copying u node = None) in NoCopy. congruence.
+      + rewrite Same. exact (proj1 (empty_transport _ (owned_moved VMoved _ _ Owned) (Move l VMoved)) _).
+      + now rewrite Same.
+      + rewrite Same. unfold client_event. destruct (snd (snd client));try exact Free.
+        all: destruct j;try exact Free;try exact (Begin Low _ _);try exact (End _).
+        all: destruct b0;[exact Free|exact (Move _ _)].
+      + rewrite Save. split;[exact (proj1 Free)|]. intros l q Addr.
+        change (addresses (fst u) (NativeCxxValue.member l F_terms) = Some q) in Addr.
+        destruct (proj2 Free _ _ Addr) as [g Held].
+        destruct (Nat.eq_dec (slot site) q) as [Eq|Apart].
+        2: { exists g. exact (proj1 (retained_write Empty _ _ _ Ready Ow Fit Earlier Prior
+               _ _ _ _ _ _ _ _ _ _ Lt Beg Write Addr Held (or_introl Apart))). }
+        subst q. rewrite <- Save.
+        assert (Bound : List.length (pre ++ [j]) <= List.length es) by (rewrite length_app;cbn [List.length];lia).
+        destruct (secured_before (storage_at_launch Empty) i init Ready Ow Fit _ _ _
+          (fun earlier Short => Prior earlier (Nat.lt_le_trans _ _ _ Short Bound))
+          (prior_dispatch _ _ _ _ Earlier Bound) Next) as [OwnedNext _].
+        assert (AddrNext : addresses (fst nextU) (NativeCxxValue.member l F_terms) = Some (slot site))
+          by (rewrite Save;exact Addr).
+        destruct (receiver_table _ _ _ (directory_owned _ OwnedNext) AddrNext) as (gen & stored & Valid).
+        destruct stored;[now exists gen|]. exfalso. apply Missing.
+        eexists pre,u,node,j,nextU,nextV,(fs++suffix),l,site,g,gen,_.
+        refine (conj Full (conj Beg (conj Step (conj Free (conj Addr (conj Held (conj Write
+          (conj Save (conj Valid _))))))))). discriminate. }
+  assert (Base : empty_expressions NativeUnrTableStorage.empty).
+  { split;[reflexivity|intros l q bad;discriminate]. }
+  pose proof (proj1 (Go _ _ _ Reach [] eq_refl (Stay _ _ _ _) eq_refl Base)) as Clear.
+  unfold detached in Clear. rewrite Out in Clear. contradiction.
+Qed.
+
 Theorem table_after_initial_reads :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -18863,7 +19022,8 @@ Theorem table_after_initial_reads :
     | _ => False
     end) ->
    ~ row_origin i init n (fst r) cmd s ->
-   ((exists q f, cmd = Load q f /\ NativeUnrCheckInputs.settled_load i init es z) \/
+   ((exists q f, cmd = Load q f /\ NativeUnrCheckInputs.settled_load i init es z /\
+       NativeUnrCheckInputs.charged_copies i init es z) \/
      (at_table p = true /\ ~ before_dispatch (initial i init) es /\
       builder_at_request i init es z own h cmd /\ active_during i init es z s
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
@@ -18872,7 +19032,7 @@ Theorem table_after_initial_reads :
       (at_table p = true /\ earlier_delivery i init es z
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)) /\
        ((insertion_prefix i init es z /\ returned_put i init es z) \/
-        (~ insertion_prefix i init es z /\ local_delivery i init es)))) ->
+        (~ insertion_prefix i init es z /\ local_delivery i init es /\ first_expression_rows i init es)))) ->
    False) ->
   m7 sorted_table.
 Proof.
@@ -18883,7 +19043,9 @@ Proof.
   pose proof (put_before_client i init es z p Ready Ow Fit Earlier Prior (ex_intro _ site eq_refl)) as Put.
   split.
   - intros q f Eq Paid. apply Close.
-    + left. exists q,f. now split.
+    + left. exists q,f. split;[exact Eq|]. split;[exact Paid|]. subst cmd.
+      exact (NativeUnrCheckInputs.settled_crossings i init es z tau own h q f K Paid
+        (ex_intro _ site eq_refl) Missing).
     + subst cmd. destruct Request as (v & l & x & ds & resume & _ & _ & _ & _ & _ & _ & _ & _ & _ & Read & Hit & Ask & _).
       exact (NativeUnrCheckInputs.charge_terminal i init es r b site u tau own h q f K v l x ds resume
         Ready Ow Fit Earlier I Read Hit Ask).
@@ -18905,6 +19067,8 @@ Proof.
         exists front,node,e,(rest ++ post),rho,owner,out,J,a,field,key,idx,k.
         split;[now rewrite Cut,Start,<- app_assoc|]. split;[exact Beg|].
         exact (conj (routed_join _ _ _ _ _ Rest RunPost) (conj Here Kind)). }
-      apply Close. right. split;[exact Table|]. split;[exact Old|]. right.
-      exact (conj Absent (delivery_before_insertion ctx im init es z _ Ready Ow Fit Earlier Prior Run Old Absent)).
+      pose proof (delivery_before_insertion ctx im init es z _ Ready Ow Fit Earlier Prior Run Old Absent) as Move.
+      apply (local_rows_in_run ctx im init es z Ready Ow Fit Earlier Prior Run Absent Move).
+      intro Write. apply Close. right. split;[exact Table|]. split;[exact Old|]. right.
+      exact (conj Absent (conj Move Write)).
 Qed.
