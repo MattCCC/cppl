@@ -354,6 +354,13 @@ Proof.
   exact (conj Done (conj Obj Early)).
 Qed.
 
+Definition terms_query i (z : NativeUnrTableRouting.point) :=
+  exists tau own h K a k, calling (snd z) =
+    Some (at_host i tau own h (Invoke 133 [RLoc (terms_member (at_cell a))] k) K).
+
+Definition pending_query i init es z :=
+  pending_expression i init es z /\ terms_query i z.
+
 Lemma impossible_at_call : forall i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
@@ -365,7 +372,7 @@ Lemma impossible_at_call : forall i init es z a,
   calling (snd z) = Some dest ->
   (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  pending_expression i init es z /\ (reads_from i init a (List.length prefix) ->
+  pending_query i init es z /\ (reads_from i init a (List.length prefix) ->
     reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Split Start Place Tail At Call
@@ -435,6 +442,8 @@ Proof.
        2: { intro Reads. rewrite Length,length_app.
             refine (client_reads _ _ _ _ _ _ _ _ Before AtBegin Move _).
             rewrite length_app. exact (client_reads _ _ _ _ _ _ _ _ Start On Walk Reads). }
+       split.
+       2: { exists tau,own,final,F,n,cont. exact Hit. }
        exists (prefix ++ out),(u0,(A.outside false s where_,0)),events,tau,own,live,
          (Caller k::K),resume,(at_host i tau own final call F).
        split;[exact Length|]. split;[exact Before|]. split;[exact Prefix|]. split;[exact AtBegin|].
@@ -465,7 +474,7 @@ Theorem impossible_with_reads : forall i init es z a,
   z = (r,(A.Point (b,AtClient st dest) dest [] u,0)) -> at_table dest = true ->
   (exists ds limits G r St, NativeKernelLinear.builder_at L a ds limits G r St) ->
   row_origin i init (List.length es) (fst r) cmd (src held mem) \/
-  pending_expression i init es z /\ (reads_from i init a (List.length prefix) ->
+  pending_query i init es z /\ (reads_from i init a (List.length prefix) ->
     reads_from i init a (List.length es)) \/ constraint_at i init es z a (List.length prefix) own k K L n.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg At Tail View End Table Model.
@@ -493,5 +502,5 @@ Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg At Tail View End Table Model.
   destruct (impossible_with_reads _ _ _ _ _ Ready Ow Fit Earlier Prior
     prefix x post arm site tau own h K k L n r b st u rho cmd J held mem Cut Beg At Tail View End Table Model)
-    as [Done|[[Wait _]|Back]];[now left|right;now left|right;now right].
+    as [Done|[[[Wait _] _]|Back]];[now left|right;now left|right;now right].
 Qed.

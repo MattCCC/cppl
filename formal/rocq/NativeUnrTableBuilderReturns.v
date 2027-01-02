@@ -17489,7 +17489,7 @@ Proof.
     destruct (impossible_at_call i init es z a Ready Ow Fit Earlier Prior at_call entry post false site
       picks own h F cont L clock rho op J held mem Cut Beg On Tail At End (ex_intro _ ds (ex_intro _ limits
         (ex_intro _ G (ex_intro _ fuel_bound (ex_intro _ U Model))))))
-      as [Done|[[Wait _]|Back]];[now left|now right;left|].
+      as [Done|[[[Wait _] _]|Back]];[now left|now right;left|].
     destruct (constraint_result i init es z a (List.length at_call) own cont F L clock exit stack base fresh
       ds limits G U _ env rest Ow Fit End Built Resume Back)
       as [(cell & before & mid & suffix & tau & live & d & answer & Whole & Reach & Rem & _ & Time & [st Active] &
@@ -18062,9 +18062,14 @@ Definition live_literal_with (keep : Prop -> Prop -> Prop) cs i init es z a own 
 
 Definition live_literal := live_literal_with (fun now _ => now).
 
+Definition initial_request i (z : NativeUnrTableRouting.point) :=
+  terms_query i z \/
+  exists tau own h K a key d k, calling (snd z) =
+    Some (at_host i tau own h (save_call a key (S d) k) K).
+
 Definition literal_origin i init es z a :=
   NativeUnrCheckInputs.accepted_put i init es z \/
-  (older_dispatch i init es a /\ exists d, prior_delivery i init es d).
+  ((older_dispatch i init es a /\ exists d, prior_delivery i init es d) /\ initial_request i z).
 
 Lemma literal_on_stack : forall cs i init es z a,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -18095,7 +18100,9 @@ Proof.
       * assert (Old : older_dispatch i init es a /\ exists d, prior_delivery i init es d).
         { split;[exact (write_before_birth _ _ _ _ Write Reads)|].
           exists d. exact (prior_delivery_in_run _ _ _ _ Ready Ow Fit Earlier Prior Tree). }
-        split;[now left|now right].
+        split;[now left|right]. split;[exact Old|]. right.
+        assert (Same : entry = z) by now inversion Tail. subst entry.
+        exists tau,own,h,frames,a,key,d,k. exact Call.
     + assert (Same : entry = z) by now inversion Tail. subst entry.
       specialize (Saving (or_introl Known)). rewrite End in Call. injection Call as -> -> -> -> ->.
       left. right. right. left. exact Saving.
@@ -18360,7 +18367,7 @@ Definition active_during i init es z s (history : nat -> Prop) :=
     declaration_path i init es z s a /\ first_builder_call i init es z a /\
     invocation_before i init es a size /\ ~ builder_finish i init es z a who ret J N size /\
     (older_dispatch i init es a -> history size) /\
-    reading_for_with (pending_delivery i init es z) i init es z a who ret J N size
+    reading_for_with (pending_delivery i init es z /\ initial_request i z) i init es z a who ret J N size
       (expression_on_stack i init es z s a who ret J N []) (expression_on_stack i init es z s a who ret J N).
 
 Definition active_builder i init es z s := active_during i init es z s (fun _ => True).
@@ -18388,11 +18395,11 @@ Proof.
     exists a,who,ret,J,N,size. split;[exact Path|]. split;[exact Call|]. split;[exact Before|]. split;[exact Stay|]. split;[exact Older|].
     left. exists cl,ty,since. exact (conj Apart (conj Miss (conj Expression Live))).
   - assert (Cases : row_origin i init (List.length es) (fst r) cmd s \/
-      pending_delivery i init es z /\ older_dispatch i init es a \/
+      (pending_delivery i init es z /\ initial_request i z) /\ older_dispatch i init es a \/
       resumed_constraint i init es z a /\ after_constraint_from i init es z a who ret J N Linear.empty
         (expression_on_stack i init es z s a who ret J N)).
     { destruct Pending as [Wait|(Returned & First & cs & cl & ty & since & Low & Reads & Miss & Taken & Next)].
-      - right. left. destruct Wait as [Lost Age]. split;[|exact Age].
+      - right. left. destruct Wait as [[Lost Query] Age]. split;[|exact Age]. split;[|now left].
         exact (pending_delivery_in_run _ _ _ _ Ready Ow Fit Earlier Prior Lost).
       - destruct (dispatch_retained i init es r b site u tau cmd K own h a Ready Ow Fit Earlier Prior
           End Path Call who ret J N size Before Stay cs Next) as [Done|Live];[now left|right;right].
@@ -18745,7 +18752,7 @@ Qed.
 
 Definition earlier_delivery i init es z (history : nat -> Prop) :=
   exists a size, invocation_before i init es a size /\ older_dispatch i init es a /\
-    history size /\ (pending_delivery i init es z \/ exists d, prior_delivery i init es d).
+    history size /\ initial_request i z /\ (pending_delivery i init es z \/ exists d, prior_delivery i init es d).
 
 Lemma active_put : forall i init es z s history,
   active_during i init es z s history ->
@@ -18754,16 +18761,16 @@ Proof.
   intros * (a & who & ret & J & N & size & _ & _ & Enter & _ & Older & Read).
   assert (After : forall cs, expression_on_stack i init es z s a who ret J N cs ->
       NativeUnrCheckInputs.accepted_put i init es z \/ earlier_delivery i init es z history).
-  { intros cs [[_ [_ [_ [Put|[Old Transfer]]]]]|
+  { intros cs [[_ [_ [_ [Put|[[Old Transfer] Query]]]]]|
        [_ Put]].
     - now left.
-    - right. exists a,size. exact (conj Enter (conj Old (conj (Older Old) (or_intror Transfer)))).
+    - right. exists a,size. exact (conj Enter (conj Old (conj (Older Old) (conj Query (or_intror Transfer))))).
     - now left. }
   destruct Read as [(_ & _ & _ & _ & _ & _ & Next)|
     (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
-      [[Wait Old]|(_ & _ & cs & _ & _ & _ & _ & _ & _ & _ & Next)])].
+      [[[Wait Query] Old]|(_ & _ & cs & _ & _ & _ & _ & _ & _ & _ & Next)])].
   - exact (After [] Next).
-  - right. exists a,size. exact (conj Enter (conj Old (conj (Older Old) (or_introl Wait)))).
+  - right. exists a,size. exact (conj Enter (conj Old (conj (Older Old) (conj Query (or_introl Wait))))).
   - exact (After cs Next).
 Qed.
 
@@ -18884,7 +18891,7 @@ Lemma delivery_before_insertion : forall ctx im init es z history, let i := Chec
   receivers_before i init (List.length es) -> runs (initial i init) es z ->
   earlier_delivery i init es z history -> ~ insertion_prefix i init es z -> local_delivery i init es.
 Proof.
-  intros * Ready Ow Fit Earlier Prior Run (_ & _ & _ & _ & _ & Cases) Missing.
+  intros * Ready Ow Fit Earlier Prior Run (_ & _ & _ & _ & _ & _ & Cases) Missing.
   assert (Origin : exists prefix entry suffix picks own h K k,
       es = prefix ++ suffix /\ runs (initial i init) prefix entry /\
       NativeUnrTableRequests.at_client entry (at_host i picks own h (Begin (enc_expression [] 0) k) K) /\
@@ -19167,7 +19174,6 @@ Proof.
   exact (leaf_returned _ _ _ _ _ _ _ _ _ Fresh Old Lookup Row).
 Qed.
 
-From CppL Require NativeUnrCheckCache.
 Theorem table_after_initial_reads :
   (forall ctx im init, let i := Check ctx im in ready i ->
    NativeKernelGuardEntry.full_depth (NativeObligations.limits ctx) = false ->
@@ -19187,10 +19193,7 @@ Theorem table_after_initial_reads :
    ~ row_origin i init n (fst r) cmd s ->
    ((exists q f, cmd = Load q f /\ NativeUnrCheckInputs.settled_load i init es z /\
        NativeUnrCheckInputs.charged_copies i init es z /\
-       ~ NativeUnrCheckInputs.attached_payload (fst r) s q f /\
-       NativeUnrCheckInputs.paid_expressions i init es z /\
-       exists active, NativeUnrCheckCache.cache_birth i init es z active /\
-         NativeUnrCheckInputs.paid_hits i init es z active) \/
+       NativeUnrCheckInputs.read_evidence i init es z q f K s) \/
      (at_table p = true /\ ~ before_dispatch (initial i init) es /\
       builder_at_request i init es z own h cmd /\ active_during i init es z s
         (fun size => NativeUnrCheckResume.ordinary_translation i init es z d (List.length es - size)))) ->
@@ -19218,10 +19221,8 @@ Proof.
     apply Close.
     + left. exists q,f. split;[reflexivity|]. split;[exact Paid|]. split.
       * exact (NativeUnrCheckInputs.settled_crossings i init es z tau own h q f K Paid (proj1 Terminal) Missing).
-      * destruct (NativeUnrCheckInputs.settled_expressions i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing)
-          as [Detached Expressions].
-        split;[exact Detached|]. split;[exact Expressions|].
-        exact (NativeUnrCheckInputs.settled_hits i init es z tau own h q f K Ready Ow Fit Earlier Prior Paid Terminal Missing).
+      * exact (NativeUnrCheckInputs.settled_reads ctx im init pi es r b site u tau q f K own h
+          Ready Ow Fit Earlier Prior Past Request Paid Terminal Missing).
     + exact Terminal.
     + left. split;[|exact (Put (NativeUnrCheckInputs.settled_put _ _ _ _ Paid))].
       destruct Paid as (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Accepted). exact Accepted.
