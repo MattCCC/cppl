@@ -19736,25 +19736,26 @@ Lemma entry_transfer : forall i init es z size,
   receivers_before i init (List.length es) -> NativeUnrCheckResume.guarded_entry i init es z size ->
   forall prefix entry, List.length prefix = size -> runs (initial i init) prefix entry ->
   ~ empty_expressions (fst (fst entry)) ->
-  NativeUnrCheckCaller.without_terms (fst entry) /\
+  NativeUnrCheckCaller.root_headers (fst entry) /\
   exists incoming, outgoing (fst (fst entry)) = Some incoming /\ incoming <> Leaf /\
-    NativeUnrCheckInputs.from_opening i init prefix entry es z incoming.
+    NativeUnrCheckInputs.from_opening i init prefix entry es z incoming /\
+    NativeUnrCheckResume.returned_tree i init es z (List.length es - size) incoming.
 Proof.
   intros * Ready Ow Fit Earlier Prior
     (pre & e & post & prev & b & site & pi & tau & own & h & j & args & k & J &
-     Cut & Length & Path & _ & _ & _ & _ & _ & _ & Clear) prefix entry Len Start Nonempty.
+     Cut & Length & Path & _ & _ & _ & _ & _ & _ & Clear & FromReply) prefix entry Len Start Nonempty.
   pose proof (NativeUnrCheckInputs.same_run _ _ _ Start _ _ Path ltac:(lia)) as Eq. subst entry.
   split;[exact Clear|].
   assert (Held : detached (fst prev) <> Leaf).
   { intro Empty. apply Nonempty. split;[exact Empty|].
-    intros l q Addr. exfalso. unfold addresses in Addr.
-    destruct (find _ _) as [[[a ver path] cell]|] eqn:Found;[|discriminate].
-    apply find_some in Found as [Member Same].
-    pose proof (NativeUnrTableDonors.place_paths _ _ Same) as Loc.
-    change (path = NativeCxxValue.path l ++ [PField F_terms]) in Loc.
-    subst path. exact (Clear (Place a ver (NativeCxxValue.path l)) cell Member). }
+    intros l q Addr. change (addresses (fst prev) (NativeCxxValue.member l F_terms) = Some q) in Addr.
+    rewrite (NativeUnrCheckCaller.no_fields _ Clear) in Addr. discriminate. }
   unfold detached in Held. destruct (outgoing (fst prev)) as [tree|] eqn:Out;[|contradiction].
   exists tree. split;[exact Out|]. split;[exact Held|].
+  split.
+  2: { replace (List.length es - size) with (S (List.length post)) by
+         (rewrite Cut,length_app;cbn [List.length];lia).
+       exact (FromReply tree eq_refl). }
   assert (Le : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
   pose proof (NativeUnrCheckSlots.actual_release i init _ Ready Ow Fit Earlier Prior _ _ tree Le
     (NativeUnrCheckSlots.prior_release i init _ Ready Ow Fit Earlier Prior _ _ tree Le Start Out)) as Physical.
@@ -19769,9 +19770,10 @@ Definition inherited_transfer i init es z size :=
     runs (initial i init) prefix entry /\ runs entry suffix z /\
     NativeUnrTableRequests.at_client entry start /\ returned_put i init prefix entry /\
     writes_before i init es size /\ copies_before i init es size /\
-    (NativeUnrCheckCaller.without_terms (fst entry) /\
+    (NativeUnrCheckCaller.root_headers (fst entry) /\
      exists incoming, outgoing (fst (fst entry)) = Some incoming /\ incoming <> Leaf /\
-       NativeUnrCheckInputs.from_opening i init prefix entry es z incoming) /\
+       NativeUnrCheckInputs.from_opening i init prefix entry es z incoming /\
+       NativeUnrCheckResume.returned_tree i init es z (List.length es - size) incoming) /\
     exists first origin opening at_open tail tau who live L next tree,
       NativeUnrCheckInputs.accepted_at i init es z first origin /\
       NativeUnrCheckInputs.quiet_prefix i init first /\ List.length first < size /\

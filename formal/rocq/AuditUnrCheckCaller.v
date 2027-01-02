@@ -10,6 +10,8 @@ Print Assumptions NativeUnrCheckCaller.before_entry
   NativeUnrCheckCaller.next_client
   NativeUnrCheckCaller.protects
   NativeUnrCheckCaller.client_move
+  NativeUnrCheckCaller.no_fields
+  NativeUnrCheckCaller.transfer_at_roots
   NativeUnrCheckCaller.public_headers
   NativeUnrCheckCaller.public_prefix
   NativeUnrCheckCaller.fresh_walk

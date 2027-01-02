@@ -186,7 +186,7 @@ Definition upcoming i init es z left :=
   upcoming_for i init es z (fun _ post => List.length post < left).
 Definition upcoming_from i init es z left previous :=
   upcoming_for i init es z (fun r post =>
-    List.length post < left /\ (without_terms previous -> without_terms r)).
+    List.length post < left /\ preserves_roots previous r).
 
 Lemma upcoming_map : forall i init es z (P Q : Route.store -> list event -> Prop),
   upcoming_for i init es z P ->
@@ -283,7 +283,7 @@ Lemma reply_headers : forall i init es R b site u tau cmd K own h,
   e :: post = fs ++ suffix -> runs x fs mid -> runs mid suffix z -> on_client mid final ->
   B.client_at i final source -> next (src held mem) < d ->
   (forall v, result = Normal v -> local_rv i v /\ (converting true true i j args = true -> returned_kind j v)) ->
-  List.length suffix <= List.length post /\ upcoming_from i init es z (List.length suffix) previous.
+  List.length suffix <= List.length post /\ upcoming_from i init es z (List.length suffix) (fst mid).
 Proof.
   intros * Ready Ow Fit Earlier Demand. intros * Cut Start Past Seen Safe.
   intros * Split Returned Tail At View Later Local.
@@ -302,14 +302,9 @@ Proof.
   assert (Short : List.length suffix <= List.length post).
   { destruct fs; [contradiction|]. injection Split as _ ->. rewrite length_app. lia. }
   split; [exact Short|].
-  refine (upcoming_map _ _ _ _ _ _ (next_entry_from i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
+  exact (next_entry_from i init es R b site u tau cmd K own h Ready Ow Fit Earlier Demand
     (prefix ++ fs) mid suffix final source ltac:(now rewrite Cut,Split,app_assoc)
-    (joined_path _ _ _ _ _ Start Returned) Tail At eq_refl View Next) _).
-  intros r events [Small Keep]. split;[exact Small|]. intros Clear. apply Keep. intros l q Present.
-  refine (Clear l q (restored_headers _ _ _ Ready Ow Fit Earlier
-    prefix previous flag s picks held mem j args k J Start Seen fs mid rho out result Returned
-    _ At _ Present)).
-  rewrite Cut,Split,!length_app. lia.
+    (joined_path _ _ _ _ _ Start Returned) Tail At eq_refl View Next).
 Qed.
 
 Lemma after_reply_with_suffix : forall i init es R b site u tau cmd K own h,
@@ -473,9 +468,10 @@ Qed.
    trace, with its input window, emitted payload and exact continuation. *)
 From CppL Require NativeUnrTableCacheOrigin NativeUnrTableConstraintRange NativeUnrTableBuilderFrame.
 
-Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) i init es z left :=
+Definition returned_for (j : positive) (at_reply : Route.point -> B.point -> ending rv -> Prop)
+    (post : Route.store -> NativeCxxLogic.heap -> list rv -> ending rv -> Prop) i init es z left :=
   exists prefix fs mid suffix previous flag s pi picks held mem args k J rho out d result,
-    let c := Invoke Translate.system_variant args k in let first := at_host i picks held mem c J in
+    let c := Invoke j args k in let first := at_host i picks held mem c J in
     let x := (previous,(A.outside flag s first,0)) in
     let now := (picks,Running c J (src held mem)) in
     let M := memory (src held mem) in
@@ -484,9 +480,28 @@ Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) 
     runs mid suffix z /\ reached i init pi now /\ B.observes i first now /\ at_reply mid final result /\
     B.client_at i final (rho, ends k J (State M d) result) /\ next (src held mem) < d /\
     left <= List.length suffix /\
+    post previous M args result.
+
+Definition returned_by (at_reply : Route.point -> B.point -> ending rv -> Prop) :=
+  returned_for Translate.system_variant at_reply (fun _ M args result =>
     exists pc pl goal ds limits G Fs P,
       system_data M (Invoke Translate.system_variant args) pc pl goal ds limits G Fs P /\
-      System.emitted_result ds limits G Fs P result.
+      System.emitted_result ds limits G Fs P result).
+
+Definition returned_tree i init es z left tree :=
+  exists j, returned_for j
+    (fun mid final _ => on_client mid final /\ root_headers (fst mid) /\
+      NativeUnrTableStorage.outgoing (fst (fst mid)) = Some tree)
+    (fun previous M args result => root_headers previous /\
+      (system_inputs M (Invoke j args) \/ checker_inputs M (Invoke j args)) /\
+      (j = Translate.system_variant -> exists pc pl goal ds limits G Fs P,
+        system_data M (Invoke j args) pc pl goal ds limits G Fs P /\
+        System.emitted_result ds limits G Fs P result)) i init es z left.
+
+Definition entry_store i init es z left r :=
+  root_headers r /\
+  forall tree, NativeUnrTableStorage.outgoing (fst r) = Some tree ->
+    returned_tree i init es z left tree.
 
 Definition returned_translation :=
   returned_by (fun mid final _ => on_client mid final).
@@ -578,7 +593,9 @@ Lemma advance_during : forall i init es R b site u tau cmd K own h,
     Read.pending_during i init es z own h
       (fun size => size = List.length prefix /\
         ~ walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) prefix first) target -> target) ->
-  (forall bound, bound <= List.length post -> upcoming_from i init es z bound previous ->
+  (forall bound, bound <= List.length post -> upcoming_for i init es z
+    (fun r tail => List.length tail < bound /\
+      (root_headers previous -> entry_store i init es z (S (List.length tail)) r)) ->
     (j = Translate.system_variant -> returned_translation i init es z bound) -> target) ->
   target.
 Proof.
@@ -602,7 +619,19 @@ Proof.
       prefix e post previous flag s pi picks held mem j args k J Cut Start Past Seen Safe
       fs mid suffix rho out d result Split Body Tail At View Later
       ltac:(intros v Eq;split;[exact (Local v Eq)|contradiction])) as [Short More].
-    refine (Back _ Short More _).
+    refine (Back _ Short (upcoming_map _ _ _ _ _ _ More _) _).
+    { intros r tail [Small Keep]. split;[exact Small|]. intro Clear.
+      assert (Flat : root_headers (fst mid)).
+      { intros addr slot Present. apply (Clear addr slot).
+        refine (restored_headers _ _ _ Ready Ow Fit PastRows
+          prefix previous flag s picks held mem j args k J Start Seen fs mid rho out result Body
+          _ At _ Present). rewrite Cut,Split,!length_app. lia. }
+      destruct (Keep Flat) as [Public Before]. split;[exact Public|].
+      intros tree Delivered. exists j,prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
+      split;[now rewrite Cut,Split|].
+      exact (conj Start (conj Body (conj Tail (conj Past (conj Seen (conj
+        (conj At (conj Flat (Before tree Delivered))) (conj View (conj Later
+          (conj Small (conj Clear (conj Inputs TypedReturn))))))))))). }
     intro Eq. specialize (TypedReturn Eq). subst j.
     exists prefix,fs,mid,suffix,previous,flag,s,pi,picks,held,mem,args,k,J,rho,out,d,result.
     split; [now rewrite Cut,Split|].
@@ -748,7 +777,7 @@ Definition guarded_entry i init es z size :=
     runs (Route.initial i init) prefix (previous,(A.outside flag st first,0)) /\
     runs (previous,(A.outside flag st first,0)) (entry :: suffix) z /\
     reached i init pi now /\ B.observes i first now /\ kept true i (snd now) /\
-    boundary j /\ bound_call (memory (src held mem)) j args /\ without_terms previous.
+    boundary j /\ bound_call (memory (src held mem)) j args /\ entry_store i init es z (S (List.length suffix)) previous.
 
 Definition resumed_after i init es z d size :=
   ordinary_translation i init es z d (List.length es - size) /\ guarded_entry i init es z size.
@@ -789,7 +818,7 @@ Proof.
   intros * Ready Ow Fit Check Run PastRows Demand PriorRows Other Known Continue.
   assert (Go : forall left, NativeUnrTablePickedHost.at_table p = true ->
     returned_translation i init es z left ->
-    upcoming_for i init es z (fun r post => List.length post < left /\ without_terms r) -> target).
+    upcoming_for i init es z (fun r post => List.length post < left /\ entry_store i init es z (S (List.length post)) r) -> target).
   { intros left. induction left as [left IH] using lt_wf_ind.
     intros Table EarlierCall (prefix & e & post & prev & flag & s & pi & picks & held & mem & j & args & k & J &
       Cut & Start & Rest & Past & Seen & Safe & Hit & Short & Clear).
@@ -810,7 +839,7 @@ Proof.
           (conj (entered_call i init pi picks held mem j args k J Ow Check Past Seen Safe Hit) Clear))))))))). }
     intros bound Tight More Return.
     assert (Lt : bound < left) by exact (Nat.le_lt_trans _ _ _ Tight Short).
-    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H Clear)))).
+    refine (IH _ Lt At _ (upcoming_map _ _ _ _ _ _ More (fun _ _ H => conj (proj1 H) (proj2 H (proj1 Clear))))).
     destruct (Pos.eq_dec j Translate.system_variant) as [SystemCall|OtherCall].
     - exact (Return SystemCall).
     - exact (translation_before _ _ _ _ _ _ (Nat.lt_le_incl _ _ Lt) EarlierCall). }

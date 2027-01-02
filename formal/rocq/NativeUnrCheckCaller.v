@@ -565,14 +565,66 @@ Qed.
 
 
 From CppL Require Import NativeKernelLinearState.
-From CppL Require NativeUnrTableConstraintRange NativeUnrTableStorage NativeUnrTableCopyReceipt.
-Definition without_terms (r : Route.store) :=
-  forall l q, ~ In (NativeCxxValue.member l F_terms,q) (NativeUnrTableStorage.headers (fst r)).
+From CppL Require NativeUnrTableConstraintRange NativeUnrTableStorage NativeUnrTableCopyReceipt
+  NativeUnrTableOwnership NativeUnrTableDonors NativeUnrCheckSlots.
+
+Definition root_headers (r : Route.store) :=
+  forall p q, In (p,q) (NativeUnrTableStorage.headers (fst r)) -> NativeCxxValue.path p = [].
+
+Lemma no_fields : forall r, root_headers r ->
+  forall l f, NativeUnrTableStorage.addresses (fst r) (NativeCxxValue.member l f) = None.
+Proof.
+  intros * Flat l f. unfold NativeUnrTableStorage.addresses.
+  destruct (find _ _) as [[p q]|] eqn:Found;[|reflexivity].
+  apply find_some in Found as [Member Same].
+  pose proof (NativeUnrTableDonors.place_paths _ _ Same) as Loc.
+  change (NativeCxxValue.path p = NativeCxxValue.path l ++ [PField f]) in Loc.
+  rewrite (Flat _ _ Member) in Loc. destruct (NativeCxxValue.path l);discriminate.
+Qed.
+
+(* Only fields of a Builder or Expression can supply a move or a copy.
+   A standalone table can be used, written and reclaimed independently. *)
+Lemma transfer_at_roots : forall x e y, Route.stepP x = Some (e,y) ->
+  root_headers (fst x) ->
+  forall tree, NativeUnrTableStorage.outgoing (fst (fst y)) = Some tree ->
+    NativeUnrTableStorage.outgoing (fst (fst x)) = Some tree.
+Proof.
+  intros [r v] e [t w] Step Flat tree After.
+  pose proof (no_fields _ Flat) as Absent. cbn [fst] in Absent,After|-*.
+  assert (Move : forall val p, NativeUnrTableStorage.moved (fst r) p val = fst r).
+  { fix Descend 1. intros val p. destruct val;try reflexivity.
+    - destruct o as [body|];[exact (Descend body (NativeCxxValue.extend 0 p PSome))|reflexivity].
+    - destruct good;[exact (Descend val (NativeCxxValue.extend 0 p PSome))|reflexivity].
+    - cbn [NativeUnrTableStorage.moved]. unfold NativeUnrTableStorage.vacate. now rewrite Absent. }
+  destruct (NativeUnrTableOwnership.step_edit _ _ _ _ _ Step)
+    as [(E & s & p & k & ds & Copy)|[(l & site & back & _ & _ & _ & End)|
+      [Same|[(b & site & back & Active & Action)|(out & _ & Save)]]]].
+  - destruct (NativeUnrTableCopyReceipt.carried_header _ _ _ _ _ _ _ _ _ _ _ Copy Step After)
+      as (h & spot & old & rs & x & Read & _).
+    unfold Route.source_spot in Read. rewrite Absent in Read.
+    destruct p as [a [g|] [|field rest]];try discriminate.
+    destruct field;try discriminate. destruct rest as [|row rest];try discriminate.
+    destruct row;try discriminate. destruct rest as [|side rest];try discriminate.
+    destruct side;try discriminate. destruct rest;try discriminate.
+    rewrite Absent in Read. destruct (_ && _)%bool in Read;discriminate.
+  - rewrite End,Move in After. exact After.
+  - now rewrite Same in After.
+  - rewrite Action in After. unfold Route.client_event in After.
+    destruct (snd (snd back));try exact After.
+    all: destruct e;try exact After;try exact (NativeUnrCheckSlots.begin_retained _ _ _ _ After).
+    all: destruct b0;[exact After|now rewrite Move in After].
+  - rewrite Save in After. exact After.
+Qed.
+
+Definition preserves_roots (u v : Route.store) :=
+  root_headers u -> root_headers v /\
+  forall tree, NativeUnrTableStorage.outgoing (fst v) = Some tree ->
+    NativeUnrTableStorage.outgoing (fst u) = Some tree.
 
 Lemma public_headers : forall i x p e y, on_client x p -> protected false i p ->
-  Route.stepP x = Some (e,y) -> without_terms (fst x) -> without_terms (fst y).
+  Route.stepP x = Some (e,y) -> preserves_roots (fst x) (fst y).
 Proof.
-  intros i [[R pending] [[active a rs u] n]] p e [t w] [st Here] Safe Step Clear l q Hit.
+  intros i [[R pending] [[active a rs u] n]] p e [t w] [st Here] Safe Step Clear. split;[|exact (transfer_at_roots _ _ _ Step Clear)]. intros l q Hit.
   destruct (NativeUnrTableConstraintRange.header_step _ _ _ _ _ _ _ Step Hit)
     as [Before|(b & site & E & tau & K & own & h & val & k & On & _ & _ & _)].
   { exact (Clear _ _ Before). }
@@ -582,7 +634,7 @@ Proof.
     - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Span)).
     - destruct K as [|[] K];try contradiction. exact (False_rect _ (proj1 Relay)). }
   pose proof (proj2 (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step)) as Start.
-  change (In (NativeCxxValue.member l F_terms,q) (NativeUnrTableStorage.headers (fst t))) in Hit.
+  change (In (l,q) (NativeUnrTableStorage.headers (fst t))) in Hit.
   rewrite Start in Hit.
   assert (No : forall v, local_value i v -> forall p, NativeUnrTableStorage.expression p v = None).
   { fix Descend 1. intros v Valid address. destruct v;try reflexivity.
@@ -597,9 +649,7 @@ Proof.
   - destruct (Pos.eqb _ C_Builder) eqn:Test;[|exact (Clear _ _ Hit)].
     apply Pos.eqb_eq in Test. subst. pose proof (node i _ Local) as Bad. discriminate.
   - destruct rows;[|exact (Clear _ _ Hit)]. destruct Hit as [Eq|Old];[|exact (Clear _ _ Old)].
-    pose proof (f_equal (fun pair : place * nat => NativeCxxValue.path (fst pair)) Eq) as Path.
-    change ([] = NativeCxxValue.path l ++ [PField F_terms]) in Path.
-    destruct (NativeCxxValue.path l);discriminate.
+    injection Eq as <- _. reflexivity.
 Qed.
 
 
@@ -610,7 +660,7 @@ Lemma prefix_in_modes : forall first i init, ready i ->
   exists pre e post y q theta r,
     es = pre ++ e :: post /\ runs x pre y /\ runs y (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step p pre q /\
-    (without_terms (fst x) -> without_terms (fst y)) /\
+    preserves_roots (fst x) (fst y) /\
     on_client y q /\ reached i init theta r /\ B.observes i q r /\ in_modes first i q /\ crossing q.
 Proof.
   intros first i init Ready es. induction es as [|e es IH];intros x p z Run Here pi d Past View Good.
@@ -623,11 +673,14 @@ Proof.
         [now left|right].
       exists (e::pre),j,post,U,u,theta,r.
       split;[reflexivity|]. split;[econstructor;eassumption|]. split;[exact Rest|].
-      split;[|exact (conj (fun Free => Kept (public_headers _ _ _ _ _ Here (proj1 Good) One Free)) After)].
+      split.
+      2: { split;[|exact After]. intros Flat.
+           destruct (public_headers _ _ _ _ _ Here (proj1 Good) One Flat) as [Fresh Hold].
+           destruct (Kept Fresh) as [Final Saved]. exact (conj Final (fun tree Out => Hold _ (Saved tree Out))). }
       econstructor;[|exact Walk].
       unfold NativeUnrTablePickedHost.non_table_step. now rewrite (unmarked false _ _ (proj1 Good)).
     + right. exists [],e,es,x,p,pi,d. split;[reflexivity|]. split;[constructor|].
-      split;[exact Run|]. split;[constructor|]. exact (conj (fun clear => clear) (conj Here (conj Past (conj View (conj Good Reached))))).
+      split;[exact Run|]. split;[constructor|]. exact (conj (fun clear => conj clear (fun _ out => out)) (conj Here (conj Past (conj View (conj Good Reached))))).
 Qed.
 
 Lemma public_prefix : forall i init, ready i ->
@@ -637,7 +690,7 @@ Lemma public_prefix : forall i init, ready i ->
   exists pre e post y q theta r,
     es = pre ++ e :: post /\ runs x pre y /\ runs y (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step p pre q /\
-    (without_terms (fst x) -> without_terms (fst y)) /\
+    preserves_roots (fst x) (fst y) /\
     on_client y q /\ reached i init theta r /\ B.observes i q r /\ protected false i q /\ crossing q.
 Proof.
   intros * Ready. intros * Run Here. intros * Past View Good.
@@ -671,7 +724,7 @@ Definition first_system i init es z :=
     es = pre ++ e :: post /\ runs (Route.initial i init) pre x /\ runs x (e :: post) z /\
     walk B.point event NativeUnrTablePickedHost.non_table_step (B.initial i init) pre p /\
     reached i init theta d /\ B.observes i p d /\ kept true i (snd d) /\ boundary j /\
-    j = NativeUnrTableBuildSystemCall.system_variant /\ without_terms R.
+    j = NativeUnrTableBuildSystemCall.system_variant /\ root_headers R.
 
 Theorem first_translation : forall i init, ready i -> owed i -> fit (environment i) -> checking i ->
   forall es R b site u tau cmd K own h,
@@ -698,7 +751,7 @@ Proof.
     pose proof (boundary_call false _ _ _ _ _ _ (proj1 Good) Hit) as Seen.
     pose proof (boundary_call true _ _ _ _ _ _ (proj2 Good eq_refl) Hit) as Strict.
     do 13 eexists. refine (conj Split (conj Start (conj Rest (conj Path (conj Past (conj View (conj Seen (conj Hit _)))))))).
-    split;[|exact (Clear ltac:(intros l q []))].
+    split;[|exact (proj1 (Clear ltac:(intros l q [])))].
     destruct Strict as [[_ [[Allowed|[_ [[Eq _]|[Impossible _]]]] _]] _];[|exact Eq|discriminate Impossible].
     destruct Hit as [Mark Name]. pose proof (proj2 (Allowed eq_refl) Mark) as CheckEntry.
     discriminate (eq_trans (eq_sym (proj2 (outside_helpers _ Name))) CheckEntry).
