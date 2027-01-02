@@ -354,10 +354,10 @@ Definition query_rows s cmd (rs now : list (value * value)) :=
   | None => map fst now = map fst rs
   end.
 
-Definition field_query_edit f T s cmd rs old (replace : bool) dest (w : value) N :=
-  query_rows s cmd rs old /\
+Definition crossing f T s cmd (test : list (value * value) -> Prop) old (replace : bool) dest (w : value) N :=
+  test old /\
   ((NativeCxxValue.path dest = [PField f] /\
-    ((exists updated, w = map_value T updated /\ ~ query_rows s cmd rs updated) \/
+    ((exists updated, w = map_value T updated /\ ~ test updated) \/
      ((forall updated, w <> map_value T updated) /\
       (f = F_values_ -> T = T_values -> replace = true /\
         ((exists text, w = VStr text) \/ exists ty xs, w = VVec ty xs))))) \/
@@ -366,29 +366,49 @@ Definition field_query_edit f T s cmd rs old (replace : bool) dest (w : value) N
      (tail = [] \/ exists rest, tail = PField s_first :: rest) /\
      observed_receiver s cmd = None /\
      fetch N (field (root dest) f) = Some (map_value T updated) /\
-     List.length updated = List.length old /\ ~ query_rows s cmd rs updated).
+     List.length updated = List.length old /\ ~ test updated).
+
+Definition field_query_edit f T s cmd rs := crossing f T s cmd (query_rows s cmd rs).
+
+Definition observed_edits f T i init es z s cmd a rs :=
+  field_transition f T i init es z a (field_query_edit f T s cmd rs) /\
+  forall final, fetch (memory s) (field a f) = Some (map_value T final) ->
+    field_transition f T i init es z a (crossing f T s cmd (fun old => ~ query_rows s cmd final old)).
 
 Definition query_edit := field_query_edit F_values_ T_values.
 
-(* A query and a cursor observe the size. A typed find also observes the
-   keys in order. Follow the real suffix across all edits invisible to them. *)
-Lemma field_count_edit : forall f T, f <> s_second -> forall i init es z s a cmd,
+Lemma decide_query : forall s cmd rs now,
+  query_rows s cmd rs now \/ ~ query_rows s cmd rs now.
+Proof.
+  intros. unfold query_rows. destruct (observed_receiver s cmd).
+  - apply Nat.eq_decidable.
+  - assert (Dec : forall u v : NativeCxxValue.value, {u = v} + {u <> v}).
+        { intros u v. destruct (NativeCxxOperands.value_same u v) eqn:Test.
+          - left. now apply NativeCxxOperands.value_same_iff.
+          - right. intros ->. rewrite (proj2 (NativeCxxOperands.value_same_iff v v) eq_refl) in Test. discriminate. }
+        destruct (list_eq_dec Dec (map fst now) (map fst rs));[now left|now right].
+Qed.
+
+(* Cross the first change in the chosen observation. The same induction
+   detects loss of the saved image and acquisition of the requested image. *)
+Lemma observation_change : forall f T, f <> s_second -> forall i init es z s a cmd,
   ready i -> checking i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) -> builder_lifetime i init es z s a ->
   forall value, fetch (memory s) (field a f) = Some value ->
   forall pre x post rs, es = pre ++ post -> runs (NativeUnrTableRouting.initial i init) pre x ->
   field_loss f T i init rs a x post z ->
-  (forall now, query_rows s cmd rs now ->
-    fetch (memory s) (field a f) <> Some (map_value T now)) ->
-  field_transition f T i init es z a (field_query_edit f T s cmd rs).
+  forall test : list (NativeCxxValue.value * NativeCxxValue.value) -> Prop,
+  test rs -> (forall now, test now \/ ~ test now) ->
+  (forall old now, test old -> query_rows s cmd old now -> test now) ->
+  (forall now, test now -> fetch (memory s) (field a f) <> Some (map_value T now)) ->
+  field_transition f T i init es z a (crossing f T s cmd test).
 Proof.
-  intros f T Distinct. intros * Ready Check Ow Fit Earlier Prior Life value Read pre x post original Split Prefix Loss Mismatch.
-  assert (Same : query_rows s cmd original original) by
-    (unfold query_rows;destruct (observed_receiver s cmd);reflexivity).
+  intros f T Distinct. intros * Ready Check Ow Fit Earlier Prior Life value Read pre x post original
+    Split Prefix Loss test Same Decide Respect Mismatch.
   enough (Follow : forall n pre x post rs,
     n = List.length post -> es = pre ++ post -> runs (NativeUnrTableRouting.initial i init) pre x ->
-    field_loss f T i init rs a x post z -> query_rows s cmd original rs ->
-    field_transition f T i init es z a (field_query_edit f T s cmd original)).
+    field_loss f T i init rs a x post z -> test rs ->
+    field_transition f T i init es z a (crossing f T s cmd test)).
   { exact (Follow _ _ _ _ _ eq_refl Split Prefix Loss Same). }
   clear pre x post Split Prefix Loss Same. intro n. induction n as [n IH] using lt_wf_ind.
   intros pre x post rs Bound Split Prefix Loss Same.
@@ -396,26 +416,18 @@ Proof.
     value Read pre x post rs Split Prefix Loss)
     as (start & y & out & rest & b & site & old & g & pi & G & tau & F & m & replace & dest & w & k & N &
         Cut & Head & One & RunOut & Here & Outside & Past & Led & Base & Map & Put & Root & Effect & Tag & -> & Next).
-  assert (Finish : field_query_edit f T s cmd original rs replace dest w N ->
-                   field_transition f T i init es z a (field_query_edit f T s cmd original)).
+  assert (Finish : crossing f T s cmd test rs replace dest w N ->
+                   field_transition f T i init es z a (crossing f T s cmd test)).
   { intro Done.
     exists start,y,out,rest,b,site,rs,g,pi,G,tau,F,m,replace,dest,w,k,N.
     exact (conj Cut (conj Head (conj One (conj RunOut (conj Here (conj Outside
       (conj Past (conj Led (conj Base (conj Map (conj Put (conj Root (conj Effect (conj Tag Done)))))))))))))). }
   assert (Follow : forall updated,
     fetch N (field a f) = Some (map_value T updated) ->
-    (~ query_rows s cmd original updated -> field_query_edit f T s cmd original rs replace dest w N) ->
-    field_transition f T i init es z a (field_query_edit f T s cmd original)).
+    (~ test updated -> crossing f T s cmd test rs replace dest w N) ->
+    field_transition f T i init es z a (crossing f T s cmd test)).
   { intros updated After Different.
-    assert (Decide : query_rows s cmd original updated \/ ~ query_rows s cmd original updated).
-    { unfold query_rows. destruct (observed_receiver s cmd).
-      - apply Nat.eq_decidable.
-      - assert (Dec : forall u v : NativeCxxValue.value, {u = v} + {u <> v}).
-        { intros u v. destruct (NativeCxxOperands.value_same u v) eqn:Test.
-          - left. now apply NativeCxxOperands.value_same_iff.
-          - right. intros ->. rewrite (proj2 (NativeCxxOperands.value_same_iff v v) eq_refl) in Test. discriminate. }
-        destruct (list_eq_dec Dec (map fst updated) (map fst original));[now left|now right]. }
-    destruct Decide as [Agree|Lost];[|exact (Finish (Different Lost))].
+    destruct (Decide updated) as [Agree|Lost];[|exact (Finish (Different Lost))].
     destruct (Next updated After (Mismatch updated Agree)) as (prefix & t & tail & Eq & Start & Short & Loss').
     exact (IH (List.length tail) ltac:(lia) prefix t tail updated eq_refl Eq Start Loss' Agree). }
   destruct Effect as [(Full & After & _ & Kind)|Row].
@@ -444,8 +456,8 @@ Proof.
     pose proof (NativeCxxHeapLogic.list_set_length _ _ _ _ _ Edit) as Size.
     apply (Follow _ After). intro Diff.
     split;[exact Same|right]. exists j,suffix,updated. split;[exact Path|].
-    unfold query_rows in Same,Diff |- *. destruct (observed_receiver s cmd) as [q|] eqn:Seen.
-    { exfalso. exact (Diff (eq_trans Size Same)). }
+    destruct (observed_receiver s cmd) as [q|] eqn:Seen.
+    { exfalso. apply Diff. refine (Respect _ _ Same _). unfold query_rows. now rewrite Seen. }
     split;[|rewrite Root;exact (conj eq_refl (conj After (conj Size Diff)))].
     destruct suffix as [|st tail];[now left|right].
     destruct st as [name| | | | | | |];try discriminate Write.
@@ -455,9 +467,51 @@ Proof.
     + destruct (Pos.eqb name s_second) eqn:Second;[|discriminate].
       destruct (path_set tail w val) as [v|];[|discriminate].
       apply Pos.eqb_eq in Second. subst name. injection Write as _ _ <- _ _.
-      exfalso. apply Diff. rewrite <- Same.
+      exfalso. apply Diff. refine (Respect _ _ Same _). unfold query_rows. rewrite Seen.
       rewrite (list_set_at _ _ _ _ _ Item) in Edit. injection Edit as <-.
       pose proof (row_set_keys j rhs rs) as Keys. unfold row_set in Keys. now rewrite Item in Keys.
+Qed.
+
+Lemma observed_changes : forall f T, f <> s_second -> forall i init es z s a cmd,
+  ready i -> checking i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> builder_lifetime i init es z s a ->
+  forall value, fetch (memory s) (field a f) = Some value ->
+  forall pre x post rs, es = pre ++ post -> runs (NativeUnrTableRouting.initial i init) pre x ->
+  field_loss f T i init rs a x post z ->
+  (forall now, query_rows s cmd rs now ->
+    fetch (memory s) (field a f) <> Some (map_value T now)) ->
+  observed_edits f T i init es z s cmd a rs.
+Proof.
+  intros * Distinct. intros * Ready Check Ow Fit Earlier Prior Life value Read pre x post rs Split Prefix Loss Mismatch.
+  pose proof (observation_change _ _ Distinct _ _ _ _ _ _ cmd Ready Check Ow Fit Earlier Prior Life
+    value Read pre x post rs Split Prefix Loss) as Trace.
+  split.
+  - refine (Trace (query_rows s cmd rs) _ (decide_query _ _ _) _ Mismatch).
+    + unfold query_rows. destruct (observed_receiver s cmd);reflexivity.
+    + unfold query_rows. destruct (observed_receiver s cmd);intros;congruence.
+  - intros final Now.
+    refine (Trace (fun old => ~ query_rows s cmd final old) _ _ _ _).
+    + intro Eq. refine (Mismatch final _ Now). unfold query_rows in *.
+      destruct (observed_receiver s cmd);now symmetry.
+    + intro old. destruct (decide_query s cmd final old);[right;tauto|now left].
+    + unfold query_rows. destruct (observed_receiver s cmd);intros;congruence.
+    + intros old Different Same. rewrite Now in Same. unfold map_value in Same. injection Same as ->.
+      apply Different. unfold query_rows. destruct (observed_receiver s cmd);reflexivity.
+Qed.
+
+Lemma field_count_edit : forall f T, f <> s_second -> forall i init es z s a cmd,
+  ready i -> checking i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) -> builder_lifetime i init es z s a ->
+  forall value, fetch (memory s) (field a f) = Some value ->
+  forall pre x post rs, es = pre ++ post -> runs (NativeUnrTableRouting.initial i init) pre x ->
+  field_loss f T i init rs a x post z ->
+  (forall now, query_rows s cmd rs now ->
+    fetch (memory s) (field a f) <> Some (map_value T now)) ->
+  field_transition f T i init es z a (field_query_edit f T s cmd rs).
+Proof.
+  intros * Different. intros * Ready Check Ow Fit Earlier Prior Life value Read pre x post rs Split Prefix Loss Mismatch.
+  exact (proj1 (observed_changes _ _ Different _ _ _ _ _ _ cmd Ready Check Ow Fit Earlier Prior Life
+    value Read pre x post rs Split Prefix Loss Mismatch)).
 Qed.
 
 Lemma count_edit : forall i init es z s a cmd,
@@ -484,7 +538,7 @@ Definition replaced_cache i init es (z : point) s cmd a :=
     addresses (fst (fst z)) (field a F_values_) = Some slot /\
     NativeUnrTableSites.table_in (memory (space (fst (fst z)))) slot tag t /\
     NativeUnrTableCompared.values_kept (memory (space (fst (fst z)))) t rs /\
-    cache_transition i init es z a (query_edit s cmd rs).
+    observed_edits F_values_ T_values i init es z s cmd a rs.
 
 (* A find compares only keys. Keep the original payload ownership and
    the actual pair at the same key in the current map. *)
@@ -555,7 +609,7 @@ Proof.
     - destruct (NativeUnrTableInput.searched_map _ _ _ _ _ _ _ _ _ _ _ Ready Past (or_introl eq_refl) I)
         as (o & key & val & entries & Seen). eexists;exact Seen. }
   destruct Visible as (value & Read).
-  refine (count_edit _ _ _ _ _ _ cmd Ready Check Ow Fit Earlier Prior Life value Read
+  refine (observed_changes F_values_ T_values ltac:(discriminate) _ _ _ _ _ _ cmd Ready Check Ow Fit Earlier Prior Life value Read
     (pre ++ [e]) (data,node) post rs ltac:(rewrite Split,<-app_assoc;reflexivity)
     (one_more _ _ _ _ _ Prefix Step) Loss _).
   intros now Size Fetch. apply Missing. left;left.
@@ -591,7 +645,7 @@ Definition replaced_field i init es (z : point) s cmd a f :=
   exists slot tag t T,
     addresses (fst (fst z)) (field a f) = Some slot /\
     NativeUnrTableSites.table_in (memory (space (fst (fst z)))) slot tag t /\
-    field_transition f T i init es z a (field_query_edit f T s cmd (rows t)).
+    observed_edits f T i init es z s cmd a (rows t).
 
 Lemma observed_field_edit : forall i init es z s a f,
   ready i -> checking i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -645,7 +699,7 @@ Proof.
           (proj2 (NativeUnrTableCompared.shown_plain _ _ _) eq_refl) Same) Keys Valid Key Current). }
   assert (Different : f <> s_second) by (destruct Field as [->|[->| ->]];discriminate).
   exists slot,tag,t,T. split;[exact At|]. split;[exact Table|].
-  refine (field_count_edit f T Different i init es z s a cmd Ready Check Ow Fit Earlier Prior
+  refine (observed_changes f T Different i init es z s a cmd Ready Check Ow Fit Earlier Prior
     Life value Read pre x post _ Cut Begin _ Mismatch).
   apply only_field_loss.
   - intros prefix y e out rest Split Head Step.

@@ -357,6 +357,9 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.accepted_at_later
   NativeUnrTableBuilderReturns.accepted_later
   NativeUnrCheckCache.next_field_edit
+  NativeUnrCheckCache.decide_query
+  NativeUnrCheckCache.observation_change
+  NativeUnrCheckCache.observed_changes
   NativeUnrCheckCache.field_count_edit
   NativeUnrCheckCache.projected_keys
   NativeUnrCheckCache.observed_field_edit
