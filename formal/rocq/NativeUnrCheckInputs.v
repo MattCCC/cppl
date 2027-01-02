@@ -1380,7 +1380,7 @@ Definition variable_query i x es z owner a term ty n f key K M d w sign poly fs 
     kernel_function 443 = Some (NativeUnrTablePathRecurse.variable_method
       (NativeCxxSyntax.SSeq NativeUnrTablePathRecurse.find_stmt rest)) /\
     NativeUnrTableRegistrationInput.took_level a L (Nat.pred fuel_bound) P /\
-    NativeKernelLinearValues.key_fits (w,sign,u) /\
+    Syntax.int_ty_ok w sign = true /\ NativeKernelLinearValues.key_fits (w,sign,u) /\
     NativeKernelLinear.builder_at N a ds limits G (Nat.pred (Nat.pred fuel_bound)) St /\
     fetch N ty = Some (NativeUnrTableArguments.type_value w sign) /\ root ty < b /\
     fetch N q = Some (NativeUnrTablePathProduct.factor_vector fs) /\
@@ -1421,7 +1421,7 @@ Proof.
   split;[now rewrite Part,Split,Cut,Slice,!app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Head (routed_join _ _ _ _ _ Start (routed_join _ _ _ _ _ Sent Go)))|].
   refine (conj Rest (conj Reach (conj Done (conj Late (conj Bound (conj Age (conj Site
-    (conj Debit (conj Valid (conj _ (conj _ (conj _ (conj _ _))))))))))))).
+    (conj Debit (conj Width (conj Valid (conj _ (conj _ (conj _ (conj _ _)))))))))))))).
   - refine (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ New _).
     eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|
       exact (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ Seen)|apply le_n].
@@ -1541,6 +1541,317 @@ Proof.
   exact (conj Rest1 (conj Reach1 (conj Store1 (le_S _ _ (le_S _ _ Bound))))).
 Qed.
 
+From CppL Require NativeUnrTableDepth NativeUnrTablePathMove NativeUnrTablePathBorrow
+  NativeUnrTablePathFind NativeUnrTablePathRecurse NativeUnrTablePathProduct NativeUnrTablePathContinuation
+  NativeUnrTablePathConversion NativeUnrTableClientPath.
+
+Lemma paid_member : forall i tau own h q read J value l t fees next
+    x es z rho owner live p k K M n v (bill : bool) ds cmd,
+  let here := at_host i tau own h (Load q read) J in
+  let first := at_host i rho owner live (Load p k) K in
+  let d := if bill then S n else n in
+  NativeUnrTableRequests.at_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) -> read value = Acquire fees next ->
+  runs x es z -> NativeUnrTableRequests.at_client x first ->
+  B.client_at i first (rho,Running (Load p k) K (State M n)) ->
+  NativeUnrCheckDelivery.no_unwind_at i x es z ->
+  fetch M p = Some v -> NativeCxxValue.path p <> [] -> NativeCxxLogic.proper v = true ->
+  Route.expression_load p v = None -> k v = (if bill then Acquire ds cmd else cmd) ->
+  (forall held, NativeUnrCheckDelivery.after_charge (at_host i rho owner held cmd K)) ->
+  exists events mid after out,
+    let final := at_host i rho owner out cmd K in
+    es = events ++ after /\ runs x events mid /\ runs mid after z /\
+    NativeUnrTableRequests.at_client mid final /\
+    B.client_at i final (rho,Running cmd K (State M d)) /\
+    (bill = true -> serve (actual i) n 0 ds = None) /\
+    NativeUnrCheckDelivery.no_unwind_at i mid after z.
+Proof.
+  intros * End Get Hit Ask Run On At Safe Read Field Good No Charge Later.
+  set (node := Running (Load p k) K (State M n)) in *.
+  set (rs := if bill then [(n,0,ds)] else []).
+  assert (Cost : rs = [] \/ NativeUnrCheckDelivery.immediate_read node rs).
+  { unfold rs. destruct bill;[right|now left]. exists p,k,K,(State M n),v,ds,cmd.
+    exact (conj eq_refl (conj Read (conj Good (conj No (conj Charge eq_refl))))). }
+  set (outcome := if bill then serve (actual i) n 0 ds else None).
+  set (last := match outcome with Some err => Unwound err K (State M d)
+    | None => Running cmd K (State M d) end).
+  assert (Text : NativeUnrTableClientPath.passage (actual i) rs node last).
+  { refine (NativeUnrTableClientPath.pass_inside_load _ p v k K (State M n) _ _ Read Good Field _).
+    rewrite Charge. unfold last,outcome,d,rs. destruct bill.
+    - apply NativeUnrTableClientPath.pass_acquire. cbn [NativeCxxValue.next].
+      destruct (serve (actual i) n 0 ds);apply NativeUnrTableClientPath.resting.
+    - apply NativeUnrTableClientPath.resting. }
+  destruct (NativeUnrCheckDelivery.through_charge i tau own h q read J value l t fees next
+    z x es rho owner live node last rs Get Hit Ask End Run On At
+    ltac:(unfold last;destruct outcome;exact I)
+    ltac:(intros held;unfold last;destruct outcome;[exact I|exact (Later held)]) Text Cost)
+    as (events & mid & after & out & Split & Sent & Left & Here & Walk & View).
+  unfold last,outcome in Here,View. destruct bill.
+  - destruct (serve (actual i) n 0 ds) as [err|] eqn:Decision.
+    + exfalso. exact (Safe events mid after rho owner out K err _ Split Sent Left Here View
+        (serve_kind _ _ _ _ _ Decision)).
+    + exists events,mid,after,out.
+      exact (conj Split (conj Sent (conj Left (conj Here (conj View (conj (fun _ => eq_refl)
+        (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Split Sent))))))).
+  - exists events,mid,after,out.
+    refine (conj Split (conj Sent (conj Left (conj Here (conj View (conj _
+      (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Split Sent))))))).
+    discriminate.
+Qed.
+
+From CppL Require NativeUnrTableCompared NativeUnrTableRegistrationInput NativeUnrTableRegistrationFlow
+  NativeUnrTableRegistrationHost NativeUnrBufferClient NativeKernelDefine.
+
+Lemma push_before_load : forall i tau own h q read J value l t fees next
+    x es z rho owner live K M n a index key frame ty field kind cur cont ret w sign u xs rows disj,
+  let tyframe := RClass 9%positive in
+  let code := NativeUnrTableRegistrationInput.after_register a index (at_cell key) frame tyframe ty field
+    kind cur cont ret in
+  let start := NativeUnrTableDepth.register_code a index (at_cell key) frame tyframe ty field (fun _ => code) in
+  let first := at_host i rho owner live start K in
+  let here := at_host i tau own h (Load q read) J in
+  let v := enc_of_term u in let fields := NativeUnrTableDepth.variable_fields w sign u in
+  let c := NativeUnrTableCompared.after v n in
+  let local := NativeUnrTableRegistrationInput.term_live a index (at_cell key) frame tyframe ty field cont ret in
+  let b := NativeUnrTableCompared.after v (S c) in
+  NativeUnrTableRequests.at_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) -> read value = Acquire fees next ->
+  runs x es z -> NativeUnrTableRequests.at_client x first ->
+  B.client_at i first (rho,Running start K (State M n)) ->
+  NativeUnrCheckDelivery.no_unwind_at i x es z ->
+  fetch M (NativeCxxValue.member (at_cell a) F_system_) = Some (enc_system xs rows disj) ->
+  fetch M ty = Some (NativeUnrTableArguments.type_value w sign) ->
+  fetch M (at_cell key) = Some (enc_typed w sign u) -> NativeKernelTrees.term_fits u ->
+  exists events mid after out N,
+    let final := at_host i rho owner out (Begin v local) K in
+    es = events ++ after /\ runs x events mid /\ runs mid after z /\
+    NativeUnrTableRequests.at_client mid final /\
+    B.client_at i final (rho,Running (Begin v local) K (State N b)) /\
+    assign true M (NativeUnrTableDepth.variables_at a) (NativeUnrTableDepth.appended xs fields) = Some N /\
+    serve (actual i) c 0 (NativeUnrTableDepth.variable_cost xs) = None /\
+    (owns_storage v = true -> serve (actual i) n 0 (copy_needs v) = None /\
+      serve (actual i) (S c) 0 (copy_needs v) = None) /\
+    NativeUnrCheckDelivery.no_unwind_at i mid after z.
+Proof.
+  intros i tau own h q read J value l t fees next x es z rho owner live K M n a index key frame ty field
+    kind cur cont ret w sign u xs rows disj tyframe code start first here v fields c local b
+    End Get Hit Ask Run On At Safe Sys Ty Key Fit.
+  set (push := NativeUnrTableDepth.variable_push a fields (fun _ => code)).
+  set (part := NativeCxxValue.member (at_cell key) F_term).
+  assert (Term : fetch M part = Some v)
+    by (eapply NativeCxxLogic.fetch_member;[exact Key|reflexivity]).
+  assert (Vars : fetch M (NativeUnrTableDepth.variables_at a) = Some (NativeUnrTableDepth.variables xs))
+    by (eapply NativeCxxLogic.fetch_member;[exact Sys|reflexivity]).
+  assert (Open : exists k, NativeUnrTableClientPath.passage (actual i) []
+      (Running start K (State M n)) (Running (Load part k) K (State M n)) /\
+      k v = NativeUnrTablePathProduct.copy_before v push).
+  { eexists. split.
+    - lazymatch goal with |- _ _ _ (Running ?op _ _) _ =>
+        let cmd := eval hnf in op in change op with cmd end.
+      eapply NativeUnrTableClientPath.pass_peek;[exact Sys|reflexivity|].
+      lazymatch goal with |- _ _ _ (Running ?op _ _) _ =>
+        let cmd := eval hnf in op in change op with cmd end.
+      eapply NativeUnrTableClientPath.pass_load;[exact Ty|reflexivity|reflexivity|].
+      lazymatch goal with |- _ _ _ (Running ?op _ _) _ =>
+        let cmd := eval hnf in op in change op with cmd end.
+      apply NativeUnrTableClientPath.resting.
+    - unfold v. cbv beta. unfold NativeUnrLibrary.copy at 1.
+      rewrite (NativeKernelTrees.tree_copies _ Fit).
+      unfold NativeUnrTablePathProduct.copy_before. destruct (owns_storage (enc_of_term u));reflexivity. }
+  destruct Open as (k & Start & Copy).
+  destruct (NativeUnrCheckDelivery.through_charge i tau own h q read J value l t fees next
+    z x es rho owner live (Running start K (State M n)) (Running (Load part k) K (State M n)) []
+    Get Hit Ask End Run On At I ltac:(intros;exact I) Start (or_introl eq_refl))
+    as (gap & pt & rem & saved & Cut & Sent & Left & Here & Walk & View).
+  assert (Ordinary : Route.expression_load part v = None) by (unfold v;destruct u;reflexivity).
+  destruct (paid_member i tau own h q read J value l t fees next pt rem z rho owner saved part k K M n
+    v (owns_storage v) (copy_needs v) push End Get Hit Ask Left Here View
+    (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Cut Sent) Term ltac:(discriminate)
+    eq_refl Ordinary Copy ltac:(intros;exact I))
+    as (gap1 & pt1 & rem1 & saved1 & Cut1 & Sent1 & Left1 & Here1 & View1 & Paid1 & Safe1).
+  destruct (NativeUnrTableDepth.variable_member a fields (fun _ => code)) as (h1 & Move & Charge).
+  unfold push in Here1,View1. rewrite Move in Here1,View1.
+  set (write := NativeUnrTableDepth.variable_write a fields xs (fun _ => code)).
+  destruct (paid_member i tau own h q read J value l t fees next pt1 rem1 z rho owner saved1
+    (NativeUnrTableDepth.variables_at a) h1 K M c (NativeUnrTableDepth.variables xs) true
+    (NativeUnrTableDepth.variable_cost xs) write End Get Hit Ask Left1 Here1 View1 Safe1 Vars
+    ltac:(discriminate) eq_refl eq_refl (Charge xs) ltac:(intros;exact I))
+    as (gap2 & pt2 & rem2 & saved2 & Cut2 & Sent2 & Left2 & Here2 & View2 & Paid2 & Safe2).
+  destruct (NativeKernelDefine.assign_some true M _ _ (NativeUnrTableDepth.appended xs fields)
+    Vars ltac:(intros;discriminate)) as (cl & Put).
+  set (N := update a cl M) in *.
+  destruct (NativeUnrTableDepth.append_shown i rho owner saved2 M (S c) K a fields (fun _ => code) xs N
+    Put View2) as (saved3 & Store & _ & View3).
+  assert (Inside : before_table (at_host i rho owner saved2 write K)
+      [ChangeCell true (NativeUnrTableDepth.variables_at a) (NativeUnrTableDepth.appended xs fields)]
+      (at_host i rho owner saved3 code K)) by (econstructor;[exact Store|constructor]).
+  destruct (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Get Hit Ask End Left2 Here2 Inside eq_refl I) as (pt3 & rem3 & Cut3 & Sent3 & Left3 & Here3).
+  assert (Fresh : fetch N part = Some v).
+  { exact (eq_trans (NativeUnrTableRegistrationInput.registered_key _ N _ key _ Put) Term). }
+  assert (Again : exists k3, code = Load part k3 /\
+    k3 v = NativeUnrTablePathProduct.copy_before v (Begin v local)).
+  { eexists. split.
+    - lazymatch goal with |- ?lhs = ?rhs => let cmd := eval hnf in lhs in change (cmd = rhs) end. reflexivity.
+    - unfold v. cbv beta. unfold NativeUnrLibrary.copy at 1.
+      rewrite (NativeKernelTrees.tree_copies _ Fit).
+      unfold NativeUnrTablePathProduct.copy_before. destruct (owns_storage (enc_of_term u));reflexivity. }
+  destruct Again as (k3 & Start3 & Copy3). rewrite Start3 in Here3,View3.
+  destruct (paid_member i tau own h q read J value l t fees next pt3 rem3 z rho owner saved3 part k3 K N
+    (S c) v (owns_storage v) (copy_needs v) (Begin v local) End Get Hit Ask Left3 Here3 View3
+    (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe2 Cut3 Sent3) Fresh ltac:(discriminate)
+    eq_refl Ordinary Copy3 ltac:(intros;exact I))
+    as (gap4 & pt4 & rem4 & saved4 & Cut4 & Sent4 & Left4 & Here4 & View4 & Paid4 & Safe4).
+  pose proof (routed_join _ _ _ _ _ Sent (routed_join _ _ _ _ _ Sent1
+    (routed_join _ _ _ _ _ Sent2 (routed_join _ _ _ _ _ Sent3 Sent4)))) as Whole.
+  eexists _,pt4,rem4,saved4,N. refine (conj _ (conj Whole _)).
+  - now rewrite Cut,Cut1,Cut2,Cut3,Cut4,!app_assoc.
+  - exact (conj Left4 (conj Here4 (conj View4 (conj Put (conj (Paid2 eq_refl)
+      (conj (fun grant => conj (Paid1 grant) (Paid4 grant)) Safe4)))))).
+Qed.
+
+From CppL Require NativeUnrTableRegistrationPhysical NativeUnrTablePathRank
+  NativeUnrTableAgreement NativeUnrTableStored NativeKernelLinearConstraints.
+
+Definition variable_insertion i x es z owner a ty field clock key w sign u K M n rho ds limits G r St :=
+  let ix := S n in let P := NativeUnrTablePathMove.new_local M ix [] in
+  let v := enc_of_term u in let c := NativeUnrTableCompared.after v (S ix) in
+  let b := NativeUnrTableCompared.after v (S c) in
+  let arg := NativeUnrTablePathBorrow.borrowed ty field in
+  let F := Automatic b :: Automatic ix :: K in let picks := fun j => rho (S j) in
+  exists events mid after out N test ok bad result yes no,
+    let cv := NativeUnrTablePathConversion.conversion_branch test ok bad in
+    let choice := NativeUnrTableRegistrationInput.division_selection cv result yes no in
+    let done := NativeUnrTablePathBorrow.after_selected a arg clock key NativeUnrTablePathConversion.final_index ix in
+    let resume := NativeUnrTableRegistrationFlow.after_variables a (at_cell ix) (at_cell key)
+      (at_cell (S clock)) (RClass 9%positive) ty field NativeUnrTablePathRecurse.variable_kind None
+      (NativeCxxSyntax.SSeq choice NativeCxxSyntax.SSkip) done (NativeUnrTablePathMove.index_exit Return clock)
+      (at_cell b) in
+    let cmd := NativeUnrTableRegistrationFlow.vars_call a (at_cell ix) (at_cell key) resume in
+    let here := at_host i picks owner out cmd F in let L := (b,Cell 0 v)::N in
+    es = events ++ after /\ runs x events mid /\ runs mid after z /\
+    NativeUnrTableRequests.at_client mid here /\ B.client_at i here (picks,Running cmd F (State L (S b))) /\
+    kernel_function 443 = Some (NativeUnrTablePathRecurse.variable_method (NativeCxxSyntax.SSeq
+      NativeUnrTablePathRecurse.find_stmt (NativeUnrTablePathMove.index_code
+        (NativeCxxSyntax.SSeq choice NativeUnrTablePathConversion.final_index)))) /\
+    assign true P (NativeUnrTableDepth.variables_at a)
+      (NativeUnrTableDepth.appended [] (NativeUnrTableDepth.variable_fields w sign u)) = Some N /\
+    serve (actual i) c 0 (NativeUnrTableDepth.variable_cost []) = None /\
+    (owns_storage v = true -> serve (actual i) (S ix) 0 (copy_needs v) = None /\
+      serve (actual i) (S c) 0 (copy_needs v) = None) /\
+    NativeKernelLinear.builder_at L a ds limits G r (NativeUnrTablePathRank.pushed_state St w sign u) /\
+    fetch L (at_cell ix) = Some (V_index 0) /\ fetch L (at_cell key) = Some (enc_typed w sign u) /\
+    fetch L (NativeUnrTableRegistrationFlow.vars a) =
+      Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables []) /\
+    NativeUnrCheckDelivery.no_unwind_at i mid after z.
+
+Lemma register_before_load : forall i tau own h q read J value l t fees next
+    x es z rho owner live K M n a ty field clock key w sign u ds limits G r count rest,
+  let St := NativeUnrCheckDelivery.scanned_builder count in
+  let here := at_host i tau own h (Load q read) J in
+  let arg := NativeUnrTablePathBorrow.borrowed ty field in
+  let start := NativeUnrTablePathFind.on_miss a arg clock key rest in
+  let first := at_host i rho owner live start K in
+  NativeUnrTableRequests.at_client z here -> fetch (memory (src own h)) q = Some value ->
+  Route.expression_load q value = Some (l,t) -> read value = Acquire fees next ->
+  runs x es z -> NativeUnrTableRequests.at_client x first ->
+  B.client_at i first (rho,Running start K (State M n)) ->
+  NativeUnrCheckDelivery.no_unwind_at i x es z ->
+  kernel_function 443 = Some (NativeUnrTablePathRecurse.variable_method
+    (NativeCxxSyntax.SSeq NativeUnrTablePathRecurse.find_stmt rest)) ->
+  NativeKernelLinear.builder_at M a ds limits G r St ->
+  fetch M (NativeUnrTableRegistrationFlow.vars a) =
+    Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables []) ->
+  fetch M ty = Some (NativeUnrTableArguments.type_value w sign) ->
+  fetch M (at_cell key) = Some (enc_typed w sign u) ->
+  a < key -> S key <= n -> NativeKernelLinearValues.key_fits (w,sign,u) -> Syntax.int_ty_ok w sign = true ->
+  variable_insertion i x es z owner a ty field clock key w sign u K M n rho ds limits G r St.
+Proof.
+  intros * End Get Hit Ask Run On At Safe Site Builder Empty Ty Key Low Time Valid Width.
+  set (ix := S n). set (P := NativeUnrTablePathMove.new_local M ix []).
+  set (F := Automatic ix :: K).
+  destruct (NativeUnrTablePathContinuation.variable_command a arg clock key ix)
+    as (test & ok & bad & result & yes & no & Branch & Code).
+  rewrite Branch in Site. injection Site as <-.
+  set (cv := NativeUnrTablePathConversion.conversion_branch test ok bad) in *.
+  set (choice := NativeUnrTableRegistrationInput.division_selection cv result yes no) in *.
+  set (tail := NativeCxxSyntax.SSeq choice NativeUnrTablePathConversion.final_index) in *.
+  set (done := NativeUnrTablePathBorrow.after_selected a arg clock key NativeUnrTablePathConversion.final_index ix).
+  set (leave := NativeUnrTablePathMove.index_exit Return clock).
+  set (kind := NativeUnrTablePathRecurse.variable_kind).
+  set (last := NativeCxxSyntax.SSeq choice NativeCxxSyntax.SSkip).
+  set (cont := NativeUnrTableRegistrationFlow.variable_tail kind None last done).
+  set (reg := NativeUnrTablePathBorrow.registration_command a arg clock key ix cv result yes no
+    NativeUnrTablePathConversion.final_index) in *.
+  destruct (NativeUnrTableRegistrationPhysical.builder_variables _ _ _ _ _ _ _ NativeKernelOrderedTable.Leaf
+    Builder Empty) as (xs & vt & fields & _ & System & _ & _ & Length & _).
+  assert (EmptyXs : xs = []).
+  { destruct (scanned_rows count) as (rows & Eq).
+    unfold St in Length. rewrite Eq in Length. apply length_zero_iff_nil. exact Length. }
+  subst xs.
+  assert (Vars : fetch M (NativeUnrTableDepth.variables_at a) = Some (NativeUnrTableDepth.variables []))
+    by (eapply NativeCxxLogic.fetch_member;[exact System|reflexivity]).
+  destruct (NativeUnrTablePathMove.try_index_exact (actual i) a arg clock key tail M n K [] Vars
+    ltac:(unfold difference_max;cbn;lia)) as (fail & Test & _).
+  change (NativeUnrTableClientPath.passage (actual i) [] (Running start K (State M n))
+    (Running (NativeUnrTablePathMove.before_index a arg clock key tail) K (State M ix))) in Test.
+  pose proof (NativeUnrTablePathMove.declare_index (actual i) a arg clock key tail M ix K [] Vars
+    ltac:(unfold fits_index;cbn;lia)) as Born.
+  rewrite Code in Born.
+  destruct (NativeUnrCheckDelivery.through_charge i tau own h q read J value l t fees next z x es rho owner
+    live (Running start K (State M n)) (Running reg F (State P (S ix))) [] Get Hit Ask End Run On At I
+    ltac:(intros;exact I) (NativeUnrTableClientPath.passage_join _ _ _ _ _ _ Test Born) (or_introl eq_refl))
+    as (gap & pt & rem & saved & Cut & Sent & Left & Here & Walk & View).
+  assert (Extend : NativeCxxLogic.extends M P).
+  { eapply NativeCxxLogic.extends_cons;[apply NativeCxxLogic.extends_refl|
+      exact (NativeUnrTableBirth.running_below _ _ _ _ _ _ _ _ At)|lia]. }
+  destruct (push_before_load i tau own h q read J value l t fees next pt rem z rho owner saved F P (S ix)
+    a (at_cell ix) key (at_cell (S clock)) ty field kind None cont leave w sign u [] _ _
+    End Get Hit Ask Left Here View (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Cut Sent)
+    (NativeCxxLogic.fetch_extends _ _ _ _ System Extend) (NativeCxxLogic.fetch_extends _ _ _ _ Ty Extend)
+    (NativeCxxLogic.fetch_extends _ _ _ _ Key Extend) (proj2 Valid))
+    as (gap1 & pt1 & rem1 & saved1 & N & Cut1 & Sent1 & Left1 & Here1 & View1 & Put & Paid & Copies & Safe1).
+  set (v := enc_of_term u) in *. set (c := NativeUnrTableCompared.after v (S ix)) in *.
+  set (b := NativeUnrTableCompared.after v (S c)) in *.
+  set (L := (b,Cell 0 v)::N). set (entry := NativeUnrBufferClient.declared v saved1).
+  set (F1 := Automatic b :: F).
+  set (local := NativeUnrTableRegistrationInput.term_live a (at_cell ix) (at_cell key)
+    (at_cell (S clock)) (RClass 9%positive) ty field cont leave) in *.
+  destruct (NativeUnrTableBuilder.declares_cell _ _ _ _ _ _ _ _ _ View1) as (Step & _ & Seen).
+  destruct (NativeUnrTableRegistrationHost.variable_client i rho owner entry a (at_cell ix) (at_cell key)
+    (at_cell (S clock)) (RClass 9%positive) ty field kind None last done leave
+    (at_cell b) F1 (State L (S b)) Seen) as (Arrange & _ & Placed).
+  set (resume := NativeUnrTableRegistrationFlow.after_variables a (at_cell ix) (at_cell key)
+    (at_cell (S clock)) (RClass 9%positive) ty field kind None last done leave (at_cell b)).
+  set (cmd := NativeUnrTableRegistrationFlow.vars_call a (at_cell ix) (at_cell key) resume).
+  assert (Final : before_table (at_host i rho owner saved1 (Begin v local) F)
+      [BeginCell v;Action Control] (at_host i (fun j => rho (S j)) owner entry cmd F1)).
+  { econstructor;[exact Step|]. econstructor;[exact Arrange|constructor]. }
+  destruct (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    Get Hit Ask End Left1 Here1 Final eq_refl I) as (mid & after & Cut2 & Sent2 & Left2 & Here2).
+  exists (gap ++ gap1 ++ [BeginCell v;Action Control]),mid,after,entry,N,test,ok,bad,result,yes,no.
+  split;[now rewrite Cut,Cut1,Cut2,!app_assoc|].
+  split;[exact (routed_join _ _ _ _ _ Sent (routed_join _ _ _ _ _ Sent1 Sent2))|].
+  refine (conj Left2 (conj Here2 (conj Placed (conj Branch (conj Put (conj Paid (conj Copies _))))))).
+  pose proof (NativeKernelLinearConstraints.builder_at_extends _ _ _ _ _ _ _ _ Builder Extend) as Frame.
+  destruct (NativeUnrTablePathRank.pushed_builder _ _ _ _ _ _ _ _ _ _ _ _ Frame
+    (NativeCxxLogic.fetch_extends _ _ _ _ Vars Extend) Put ltac:(unfold fits_index;cbn;lia) Width Valid)
+    as [_ New].
+  assert (Late : ix < b) by (unfold b,c,NativeUnrTableCompared.after;destruct (owns_storage v);lia).
+  destruct (NativeUnrTableRegistrationPhysical.registered_variables _ _ _ _ Put) as [Spared Outside].
+  split;[apply NativeUnrTablePathGuard.builder_above;[exact New|change (a < b);lia]|].
+  split.
+  - rewrite NativeCxxLogic.fetch_there by (change (ix <> b);lia).
+    rewrite Outside by (change (ix <> a);lia). exact (NativeCxxLogic.fetch_here _ _ _ [] _).
+  - split.
+    + rewrite NativeCxxLogic.fetch_there by (change (key <> b);lia).
+      rewrite Outside by (change (key <> a);lia). exact (NativeCxxLogic.fetch_extends _ _ _ _ Key Extend).
+    + split.
+      * rewrite NativeCxxLogic.fetch_there by (change (a <> b);lia).
+        rewrite Spared. exact (NativeCxxLogic.fetch_extends _ _ _ _ Empty Extend).
+      * exact (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe1 Cut2 Sent2).
+Qed.
+
 Definition variable_absence i x es z owner a term ty n f key K M d w sign poly fs ds limits G St :=
   let env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key in
   let ret := NativeUnrTableBuildPrefixKey.prepared_exit n in
@@ -1568,7 +1879,9 @@ Definition variable_absence i x es z owner a term ty n f key K M d w sign poly f
       Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables []) /\
     fetch N ty = Some (NativeUnrTableArguments.type_value w sign) /\ root ty < b /\
     fetch N q = Some (NativeUnrTablePathProduct.factor_vector fs) /\
-    NativeUnrCheckDelivery.no_unwind_at i mid suffix z.
+    NativeUnrCheckDelivery.no_unwind_at i mid suffix z /\
+    variable_insertion i mid suffix z owner a ty q clock b w sign u F N c rho
+      ds limits G (Nat.pred (Nat.pred fuel_bound)) St.
 
 Lemma queried_absence : forall i init es z tau own h q read J value l t fees next
     start y tail owner a term ty n f key K M d w sign poly fs ds limits G count,
@@ -1583,7 +1896,7 @@ Lemma queried_absence : forall i init es z tau own h q read J value l t fees nex
 Proof.
   intros * Ready Ow Fit Earlier Prior End Read Hit Ask Cut Start
     (pre & x & suffix & P & rest & clock & b & rho & live & Split & Head & Tail & On & At &
-      Late & Bound & Low & Site & Debit & Valid & Builder & TypeAt & Old & Get & Safe).
+      Late & Bound & Low & Site & Debit & Width & Valid & Builder & TypeAt & Old & Get & Safe).
   set (env := NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key) in *.
   set (cb := NativeUnrTableBuildMonomials.factor_callback env
     (NativeUnrTableBuildPrefixKey.prepared_exit n) d w 0 (NativeUnrTableBuildMonomials.first_route poly d)) in *.
@@ -1606,9 +1919,13 @@ Proof.
   exists (pre ++ events),mid,after,P,rest,clock,b,picks,out,c.
   split;[now rewrite Split,Part,app_assoc|].
   split;[exact (routed_join _ _ _ _ _ Head Sent)|].
-  exact (conj Left (conj Here (conj View (conj Time (conj Late (conj Bound (conj Low
+  pose proof (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Part Sent) as Remain.
+  refine (conj Left (conj Here (conj View (conj Time (conj Late (conj Bound (conj Low
     (conj Site (conj Debit (conj Valid (conj Builder (conj Key (conj Empty (conj TypeAt (conj Old
-      (conj Get (NativeUnrCheckDelivery.unwind_suffix _ _ _ _ _ _ _ Safe Part Sent))))))))))))))))).
+      (conj Get (conj Remain _))))))))))))))))).
+  exact (register_before_load i tau own h q read J value l t fees next mid after z picks owner out F N c
+    a ty field clock b w sign u ds limits G _ count rest End Read Hit Ask Left Here View Remain
+    Site Builder Empty TypeAt Key ltac:(lia) Time Valid Width).
 Qed.
 
 Definition active_operand i init es z :=
