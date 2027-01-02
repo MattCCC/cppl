@@ -88,62 +88,152 @@ Definition limit_answer a p q n k :=
     fail (NativeUnrTablePathRepeat.malformed_reply outside_msg) =
       Leave (Leave (Return (rejected (NativeKernelSubtractDiagnostic.malformed outside_msg)))).
 
+Local Ltac observed_magnitude :=
+  expose_source; eapply (seen_pass_load ask_event write_event); [bit_get|reflexivity|reflexivity|].
+Local Ltac observed_return :=
+  repeat (expose_source;apply (seen_pass_leave ask_event write_event));
+  expose_source; step_control; apply (seen_resting ask_event write_event).
+
+Local Abbreviation scalar_call E j args s u r :=
+  (forall k K, direct_recording E [] (Running (Invoke j args k) K s) (ends k K u r)).
+
+Local Lemma pass_remember_observed : forall E k K s rs z,
+  direct_recording E rs (Running (k (memory s)) K s) z ->
+  direct_recording E rs (Running (Remember k) K s) z.
+Proof.
+  intros * Tail. refine (seen_crossing ask_event write_event _ _ (Action Access) _ _ _ _ _ Tail);
+    [split; [reflexivity|intros; exact (conj I eq_refl)]|intros; reflexivity].
+Qed.
+
+Local Lemma pass_unchanged_observed : forall E M k K s rs z,
+  memory s = M -> direct_recording E rs (Running k K s) z ->
+  direct_recording E rs (Running (Unchanged M k) K s) z.
+Proof.
+  intros * <- Tail. refine (seen_crossing ask_event write_event _ _ (Action Access) _ _ _ _ _ Tail).
+  - split; [reflexivity|intros; exact (conj I eq_refl)].
+  - intros. cbn [step NativeUnrMachine.perform].
+    rewrite (proj2 (NativeCxxOperands.heap_same_iff _ _) eq_refl). reflexivity.
+Qed.
+
+Local Lemma unbounded_observed : forall E s ty w sign, fetch (memory s) ty = Some (type_value w sign) ->
+  Syntax.int_ty_ok w sign = true ->
+  scalar_call E 501 [RLoc ty] s s (Normal (RVal (VBool (Nat.eqb w 0)))).
+Proof.
+  intros * Read OK k K. nested_call. expose_source.
+  eapply (seen_pass_peek ask_event write_event); [exact Read|reflexivity|]. expose_source.
+  eapply (seen_pass_load ask_event write_event); [exact Read|reflexivity|reflexivity|]. expose_source.
+  destruct w as [|w],sign; try discriminate OK; expose_source; step_control; apply (seen_resting ask_event write_event).
+Qed.
+
+Lemma known_entry_trace : forall E M n a p q z s rs x vs y ret K,
+  fetch M p = Some (enc_expression rs x) -> fetch M q = Some (enc_expression vs y) ->
+  fits_wide z -> exists k, limit_answer a p q n k /\
+    direct_recording E [] (Running (Invoke 452 (known_args a p q z s) ret) K (State M n))
+      (Running (Invoke 506 (check_args z) k) (bound_stack n ret K) (State (bound_memory M n z s) (S (S (S n))))).
+Proof.
+  intros * P Q Wide. eexists. split.
+  2: { nested_call. expose_source.
+       eapply (seen_pass_peek ask_event write_event); [exact P|reflexivity|expose_source].
+       eapply (seen_pass_peek ask_event write_event); [exact Q|reflexivity|expose_source].
+       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
+       apply (seen_pass_begin ask_event write_event). expose_source.
+       rewrite (NativeCxxInteger.convert_in_kind KBool (Z.b2z s) ltac:(destruct s;reflexivity)).
+       apply (seen_pass_begin ask_event write_event). expose_source. apply (seen_pass_order ask_event write_event);intro digit. cbv beta. binary_arguments.
+       observed_magnitude. expose_source.
+       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
+       apply (seen_resting ask_event write_event). }
+  split; [reflexivity|]. eexists. now split.
+Qed.
+
 Lemma known_entry : forall E M n a p q z s rs x vs y ret K,
   fetch M p = Some (enc_expression rs x) -> fetch M q = Some (enc_expression vs y) ->
   fits_wide z -> exists k, limit_answer a p q n k /\
     passage E [] (Running (Invoke 452 (known_args a p q z s) ret) K (State M n))
       (Running (Invoke 506 (check_args z) k) (bound_stack n ret K) (State (bound_memory M n z s) (S (S (S n))))).
 Proof.
-  intros * P Q Wide. eexists. split.
-  2: { nested_call. expose_source.
-       eapply pass_peek; [exact P|reflexivity|expose_source].
-       eapply pass_peek; [exact Q|reflexivity|expose_source].
-       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
-       apply pass_begin. expose_source.
-       rewrite (NativeCxxInteger.convert_in_kind KBool (Z.b2z s) ltac:(destruct s;reflexivity)).
-       apply pass_begin. expose_source. apply pass_order;intro digit. cbv beta. binary_arguments.
-       mag_read. expose_source.
-       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)).
-       apply resting. }
-  split; [reflexivity|]. eexists. now split.
+  intros * P Q Wide. destruct (known_entry_trace E M n a p q z s rs x vs y ret K P Q Wide)
+    as (k & Answer & Entry).
+  exists k. split;[exact Answer|]. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Entry)).
 Qed.
 
 (* The unbounded integer test may skip its second comparison.
    Read the result from the source specification at the actual exit clock. *)
-Lemma representable_path : forall E M n z,
+Lemma representable_trace : forall E M n z,
   NativeCxxLogic.below n M -> fits_wide z -> exists f, n <= f /\
-  table_path E 506 (check_args z) (State M n) []
+  scalar_call E 506 (check_args z) (State M n)
     (State M f) (Normal (RVal (VBool (NativeKernelTypes.representable 0 0 z)))).
 Proof.
   intros * Below Wide.
-  assert (Shape : exists f out, n <= f /\ table_path E 506 (check_args z) (State M n) []
+  assert (Shape : exists f out, n <= f /\ scalar_call E 506 (check_args z) (State M n)
       (State M f) (Normal out)).
   { destruct (-170141183460469231731687303715884105727 <=? z)%Z eqn:Lower.
     all: do 2 eexists;split.
-    2,4: intros k K; nested_call; expose_source; apply pass_begin; expose_source;
+    2,4: intros k K; nested_call; expose_source; apply (seen_pass_begin ask_event write_event); expose_source;
       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide));
-      apply pass_begin; expose_source;
-      refine (passage_join E [] _ _ [] _ (unbounded_passage E _ (at_cell n) 0 true _ eq_refl _ _) _);[bit_get|];
-      cbn [ends]; expose_source; apply pass_order;intro digit; cbv beta; binary_arguments;
-      expose_source; apply NativeUnrTableIndexGuard.pass_remember; expose_source;
-      apply NativeUnrTableIndexGuard.pass_unchanged;[reflexivity|mag_read; expose_source];
+      apply (seen_pass_begin ask_event write_event); expose_source;
+      refine (seen_passage_join ask_event write_event E [] _ _ [] _ (unbounded_observed E _ (at_cell n) 0 true _ eq_refl _ _) _);[bit_get|];
+      cbn [ends]; expose_source; apply (seen_pass_order ask_event write_event);intro digit; cbv beta; binary_arguments;
+      expose_source; apply pass_remember_observed; expose_source;
+      apply pass_unchanged_observed;[reflexivity|observed_magnitude; expose_source];
       change (Z.max 128 128) with 128%Z;
       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)),
         (NativeCxxInteger.convert_in_kind (KI 128) (- (170141183460469231731687303715884105727)) eq_refl);
       change (- (170141183460469231731687303715884105727))%Z with (-170141183460469231731687303715884105727)%Z;
       rewrite Lower.
-    2: mag_read; expose_source.
-    2,3: bounds_return.
+    2: observed_magnitude; expose_source.
+    2,3: observed_return.
     all: cbn [tick born next];lia. }
   destruct Shape as (f & v & Later & Path). exists f. split; [exact Later|].
   pose proof (NativeKernelTypes.is_representable_spec (NativeUnrRun.choosing_as E)
        (RVal (type_value 0 true)) (RVal (V_wide z)) 0 0 z M n Below eq_refl eq_refl ltac:(unfold fits_width;cbn;lia) Wide) as Spec.
-  pose proof (pure_path E 506 _ _ _ _ _ _ _ Spec Path) as Eq.
+  pose proof (pure_path E 506 _ _ _ _ _ _ _ Spec
+    (fun k K => recording_cost _ _ _ _ (recorded_client _ _ _ _ (Path k K)))) as Eq.
   change (v = RVal (VBool (NativeKernelTypes.representable 0 0 z))) in Eq. now subst v.
+Qed.
+
+Lemma representable_path : forall E M n z,
+  NativeCxxLogic.below n M -> fits_wide z -> exists f, n <= f /\
+  table_path E 506 (check_args z) (State M n) []
+    (State M f) (Normal (RVal (VBool (NativeKernelTypes.representable 0 0 z)))).
+Proof.
+  intros * Low Wide. destruct (representable_trace E M n z Low Wide) as (f & Later & Run).
+  exists f. split;[exact Later|]. intros k K. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ (Run k K))).
 Qed.
 
 Local Abbreviation actual_msg E n := (constraint_failure E n outside_msg).
 Local Abbreviation bound_clock := NativeUnrTablePathRepeat.diagnostic_clock.
+
+Lemma known_query_trace : forall E M n a p q z s rs x vs y ret K,
+  let c := Running (Invoke 452 (known_args a p q z s) ret) K (State M n) in
+  NativeCxxLogic.below n M ->
+  fetch M p = Some (enc_expression rs x) -> fetch M q = Some (enc_expression vs y) ->
+  fits_wide z -> exists f, S (S n) < f /\
+   if NativeKernelTypes.representable 0 0 z then
+    direct_recording E [] c (Running (largest_start a p q n) (bound_stack n ret K) (State (bound_memory M n z s) f))
+   else passage E (diagnostic_cost f outside_msg) c
+     (ends ret K (State M (bound_clock E f outside_msg)) (actual_msg E f)).
+Proof.
+  intros * Below P Q Fit.
+  destruct (known_entry_trace E M n a p q z s rs x vs y ret K P Q Fit)
+    as (k & (Ok & fail & Bad & Fail) & Start).
+  assert (Low : NativeCxxLogic.below (S (S (S n))) (bound_memory M n z s)).
+  { unfold bound_memory. do 2 (apply NativeCxxLogic.below_cons; [|lia]).
+    eapply NativeCxxLogic.below_later; [exact Below|lia]. }
+  destruct (representable_trace E _ _ z Low Fit) as (f & Next & Run).
+  exists f. split; [lia|].
+  pose proof (seen_passage_join ask_event write_event E [] _ _ [] _ Start (Run k (bound_stack n ret K))) as Check.
+  cbn [ends] in Check. destruct (NativeKernelTypes.representable 0 0 z).
+  - rewrite Ok in Check. exact Check.
+  - rewrite Bad in Check.
+    eapply (passage_join E [] _ _ (diagnostic_cost f outside_msg) _
+      (recording_cost _ _ _ _ (recorded_client _ _ _ _ Check))).
+    refine (passage_join E (diagnostic_cost f outside_msg) _ _ [] _
+      (NativeUnrTablePathRepeat.report_passage E outside_msg _ f _ fail) _).
+    unfold NativeUnrTablePathRepeat.diagnostic_result, NativeUnrTablePathRepeat.diagnostic_clock, constraint_failure.
+    destruct (serve E f 0 [Text (String.length outside_msg)]).
+    + bounds_unwind.
+    + cbn [ends]. rewrite Fail. bounds_return.
+Qed.
 
 Lemma known_query : forall E M n a p q z s rs x vs y ret K,
   let c := Running (Invoke 452 (known_args a p q z s) ret) K (State M n) in
@@ -155,25 +245,10 @@ Lemma known_query : forall E M n a p q z s rs x vs y ret K,
    else passage E (diagnostic_cost f outside_msg) c
      (ends ret K (State M (bound_clock E f outside_msg)) (actual_msg E f)).
 Proof.
-  intros * Below P Q Fit.
-  destruct (known_entry E M n a p q z s rs x vs y ret K P Q Fit)
-    as (k & (Ok & fail & Bad & Fail) & Start).
-  assert (Low : NativeCxxLogic.below (S (S (S n))) (bound_memory M n z s)).
-  { unfold bound_memory. do 2 (apply NativeCxxLogic.below_cons; [|lia]).
-    eapply NativeCxxLogic.below_later; [exact Below|lia]. }
-  destruct (representable_path E _ _ z Low Fit) as (f & Next & Run).
-  exists f. split; [lia|].
-  pose proof (passage_join E [] _ _ [] _ Start (Run k (bound_stack n ret K))) as Check.
-  cbn [ends] in Check. destruct (NativeKernelTypes.representable 0 0 z).
-  - rewrite Ok in Check. exact Check.
-  - rewrite Bad in Check.
-    eapply (passage_join E [] _ _ (diagnostic_cost f outside_msg) _ Check).
-    refine (passage_join E (diagnostic_cost f outside_msg) _ _ [] _
-      (NativeUnrTablePathRepeat.report_passage E outside_msg _ f _ fail) _).
-    unfold NativeUnrTablePathRepeat.diagnostic_result, NativeUnrTablePathRepeat.diagnostic_clock, constraint_failure.
-    destruct (serve E f 0 [Text (String.length outside_msg)]).
-    + bounds_unwind.
-    + cbn [ends]. rewrite Fail. bounds_return.
+  intros * Below P Q Fit. destruct (known_query_trace E M n a p q z s rs x vs y ret K Below P Q Fit)
+    as (f & Later & Trace).
+  exists f. split;[exact Later|]. destruct (NativeKernelTypes.representable 0 0 z);[|exact Trace].
+  exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Trace)).
 Qed.
 
 Definition max_rest z := (Z.abs z - 1)%Z.
@@ -204,11 +279,11 @@ Definition below_return a p q n f r :=
   | _ => Return (RVal VUnit)
   end.
 
-Lemma adjust_entry : forall E M n a p q z s f ret K g H cs,
+Lemma adjust_entry_trace : forall E M n a p q z s f ret K g H cs,
   lookup a M = Some (Cell g (around H cs)) ->
   a < n -> S (S n) < f -> fits_wide z -> NativeKernelTypes.representable 0 0 z = true ->
   fits_wide (-max_rest z) /\
-  passage E [] (Running (largest_start a p q n) (bound_stack n ret K) (State (bound_memory M n z s) f))
+  direct_recording E [] (Running (largest_start a p q n) (bound_stack n ret K) (State (bound_memory M n z s) f))
     (Running (Invoke 459 (adjust a q z) (below_return a p q n f)) (Automatic f :: bound_stack n ret K)
       (State (largest_slot M n z s f) (S (S f)))).
 Proof.
@@ -220,11 +295,11 @@ Proof.
   assert (Minus : fits_wide (-max_rest z)) by (unfold fits_wide,max_rest;lia).
   split;[exact Minus|].
     destruct (Z.ltb z 0) eqn:Test.
-    all: unfold bound_memory; mag_read; expose_source.
+    all: unfold bound_memory; observed_magnitude; expose_source.
     all: change (Z.max 128 32) with 128%Z;
       rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind z) Wide)),
         (NativeCxxInteger.convert_in_kind (KI 128) 0 eq_refl),Test.
-    all: mag_read; expose_source.
+    all: observed_magnitude; expose_source.
     1: assert (Neg : fits_wide (-z)) by (unfold fits_wide;lia);
        negative_wide z Neg; expose_source;
        replace (-z)%Z with (Z.abs z) by (apply Z.ltb_lt in Test;lia).
@@ -237,13 +312,26 @@ Proof.
          |apply NativeKernelLinear.wide_in_kind;exact Safe|discriminate]).
     all: rewrite Dec; expose_source;
          rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Safe));
-         apply pass_begin;expose_source.
-    all: apply pass_order;intro digit;cbv beta;binary_arguments;mag_read;expose_source.
+         apply (seen_pass_begin ask_event write_event);expose_source.
+    all: apply (seen_pass_order ask_event write_event);intro digit;cbv beta;binary_arguments;observed_magnitude;expose_source.
     all: negative_wide (max_rest z) Minus; expose_source;
          rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind _) Minus));
-         expose_source; eapply pass_peek with (v:=around H cs);[|reflexivity|apply resting].
+         expose_source; eapply (seen_pass_peek ask_event write_event) with (v:=around H cs);[|reflexivity|apply (seen_resting ask_event write_event)].
     all: cbn [tick born memory next];do 3 rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia);
          exact (NativeCxxHeapLogic.fetch_cell _ _ _ _ Get).
+Qed.
+
+Lemma adjust_entry : forall E M n a p q z s f ret K g H cs,
+  lookup a M = Some (Cell g (around H cs)) ->
+  a < n -> S (S n) < f -> fits_wide z -> NativeKernelTypes.representable 0 0 z = true ->
+  fits_wide (-max_rest z) /\
+  passage E [] (Running (largest_start a p q n) (bound_stack n ret K) (State (bound_memory M n z s) f))
+    (Running (Invoke 459 (adjust a q z) (below_return a p q n f)) (Automatic f :: bound_stack n ret K)
+      (State (largest_slot M n z s f) (S (S f)))).
+Proof.
+  intros * Get Earlier Later Wide Ok.
+  destruct (adjust_entry_trace E M n a p q z s f ret K g H cs Get Earlier Later Wide Ok)
+    as [Safe InvokeAt]. split;[exact Safe|]. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ InvokeAt)).
 Qed.
 
 Definition opposite_entry a p q n f r :=
@@ -272,6 +360,26 @@ Proof.
     [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|bounds_return].
 Qed.
 
+Lemma below_accepted_trace : forall E M n a p q z s f ret K b,
+  let L := largest_slot M n z s f in let frames := Automatic f :: bound_stack n ret K in
+  S (S n) < f -> f < b ->
+  direct_recording E [] (Running (below_return a p q n f (accepted VUnit)) frames (State L b))
+    (if s then Running (Invoke 461 [RLoc q] (opposite_entry a p q n f)) frames (State L (S b))
+     else Running (ret (accepted VUnit)) K (State M (S b))).
+Proof.
+  intros * Late Top. unfold L,largest_slot. destruct s.
+  all: expose_source;apply (seen_pass_begin ask_event write_event);expose_source;
+       eapply (seen_pass_load ask_event write_event);[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source];apply (seen_pass_leave ask_event write_event);expose_source.
+  - eapply (seen_pass_load ask_event write_event) with (v:=VBool true).
+    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. } { reflexivity. } expose_source. apply (seen_resting ask_event write_event).
+  - eapply (seen_pass_load ask_event write_event) with (v:=VBool false).
+    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
+      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
+    { reflexivity. } { reflexivity. } observed_return.
+Qed.
+
 Lemma below_accepted : forall E M n a p q z s f ret K b,
   let L := largest_slot M n z s f in let frames := Automatic f :: bound_stack n ret K in
   S (S n) < f -> f < b ->
@@ -279,16 +387,7 @@ Lemma below_accepted : forall E M n a p q z s f ret K b,
     (if s then Running (Invoke 461 [RLoc q] (opposite_entry a p q n f)) frames (State L (S b))
      else Running (ret (accepted VUnit)) K (State M (S b))).
 Proof.
-  intros * Late Top. unfold L,largest_slot. destruct s.
-  all: bounds_declare;apply pass_leave;expose_source.
-  - eapply pass_load with (v:=VBool true).
-    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    { reflexivity. } { reflexivity. } expose_source. apply resting.
-  - eapply pass_load with (v:=VBool false).
-    { cbn [born memory next]. rewrite NativeCxxLogic.fetch_there by (cbn [root at_cell];lia).
-      exact (NativeCxxLogic.fetch_here _ _ _ [] _). }
-    { reflexivity. } { reflexivity. } bounds_return.
+  intros * Late Top. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ (below_accepted_trace E M n a p q z s f ret K b Late Top))).
 Qed.
 
 Definition above_return a p q n f d r :=

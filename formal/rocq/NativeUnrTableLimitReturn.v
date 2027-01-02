@@ -47,7 +47,7 @@ From CppL Require Import NativeUnrTableBirth NativeUnrTableSubtractRange NativeU
 From CppL Require Import NativeUnrTableConstraintRange NativeUnrTablePathStep
   NativeUnrTableRegistrationBound NativeUnrTableBuildLimitRun.
 
-Lemma local_constraint_rows : forall i init es z,
+Lemma local_constraint_rows_with : forall (keep : bool) i init es z,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
   forall prefix data site post tau own h K M c a f code n y P G ret H g cs stamp ix val more value rho held mem cmd J,
@@ -59,11 +59,12 @@ Lemma local_constraint_rows : forall i init es z,
   lookup a M = Some (Cell g (around H cs)) -> lookup f M = Some (Cell stamp (enc_expression ps value)) ->
   c <= n -> NativeCxxLogic.below n P -> fits_wide y ->
   (forall d cl, lookup d M = Some cl -> lookup d P = Some cl) ->
-  passage (actual i) [] (Running code K (State M c))
+  (if keep then direct_recording (actual i) [] else passage (actual i) []) (Running code K (State M c))
     (Running (Invoke 459 (argument_code a q (RVal (V_wide y))) ret) G (State P n)) ->
   stored_terms (fst data) f ps -> rows_fit ps -> fits_wide value ->
   row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
-  exists R, keeps_terms M (fst data) R /\
+  exists R, (keep = true -> outgoing (fst data) = None -> snd (snd data) = None -> outgoing R = None) /\
+    keeps_terms M (fst data) R /\
     constraint_response (outgoing R = None) prefix i init es z a n P ps (value + y) tau own ret G (factor_memory n y P) R.
 Proof.
   intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Time BelowP Safe Holds InvokeAt
@@ -88,14 +89,23 @@ Proof.
   assert (Base : map_at T_terms (enc_terms ps) stamp (State N j) p).
   { exists (enc_expression ps value). exact (conj CellN (conj (or_introl eq_refl) eq_refl)). }
   pose proof (map_under_constraint j y N p _ stamp 0 [] k Below Base) as Map.
-  assert (Text : passage (actual i) [] (Running code K (State M c)) (Running start F (State L k))).
-  { refine (passage_join (actual i) [] _ _ [] _
-      InvokeAt _).
-    exact (recording_cost _ _ _ _ (constrain_scan_rows (actual i) P n a q ps value y ret G stamp
-      (NativeCxxHeapLogic.fetch_cell _ _ _ _ CellP) Safe Here Map)). }
-  destruct (Text (turn (actual i))) as (gap & Steps & _).
-  replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
-    by (generalize (actual i);intros [];reflexivity).
+  pose proof (constrain_scan_entries (actual i) P n a q ps value y ret G stamp
+    (NativeCxxHeapLogic.fetch_cell _ _ _ _ CellP) Safe Here Map) as Open.
+  assert (Text : exists gap, client_trace (actual i) (Running code K (State M c)) gap (Running start F (State L k)) /\
+    (keep = true -> @client_trace_in BeforeGive (actual i) (Running code K (State M c)) gap
+      (Running start F (State L k)) /\ effects gap = [])).
+  { destruct keep.
+    - destruct (seen_passage_join ask_event write_event (actual i) [] _ _ [] _ InvokeAt Open
+        (turn (actual i))) as (gap & Steps & Quiet).
+      replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+        by (generalize (actual i);intros [];reflexivity).
+      exists gap. split;[exact (before_give_client _ _ _ _ Steps)|intros _;exact (conj Steps Quiet)].
+    - destruct (passage_join (actual i) [] _ _ [] _ InvokeAt
+        (recording_cost _ _ _ _ (recorded_client _ _ _ _ Open)) (turn (actual i))) as (gap & Steps & _).
+      replace (NativeCxxOrderBridge.turning (actual i) (turn (actual i))) with (actual i) in Steps
+        by (generalize (actual i);intros [];reflexivity).
+      exists gap. split;[exact Steps|discriminate]. }
+  destruct Text as (gap & Steps & Quiet).
   destruct (traced_client i tau own h code K M c gap start F L k At Steps) as (live & Walk & Seen).
   destruct (client_prefix _ _ _ Walk data site post z dest Tail End)
     as (now & rest & Parts & More & Remaining).
@@ -131,6 +141,12 @@ Proof.
       eq_refl eq_refl Split Before Keep Live ltac:(unfold addresses;now rewrite Headers) ltac:(now rewrite Blocks))
       as [Done|Finished];[now left|].
     right. exists (fst entry). split.
+    { intros On Empty Mark. destruct (Quiet On) as [Direct SafeGap].
+      pose proof (proj1 Transfer) as EqOut. cbn [fst] in EqOut. rewrite EqOut.
+      refine (proj1 (transfer_trace _ _ _ Ready Ow Fit Earlier Prior
+        prefix data site tau own h code K M c gap _ pt At Beg More Length Direct I _ Empty Mark)).
+      rewrite SafeGap. constructor. }
+    split.
     { intros p0 stamp0 ys x0 Field (slot' & tag' & t' & Addr' & Store' & Rows').
       pose proof (Low _ _ Field) as Bound.
       assert (Other : lookup p0 L = Some (Cell stamp0 (enc_expression ys x0))).
@@ -153,6 +169,33 @@ Proof.
       exact (through_join _ _ _ _ _ _
         (through_client _ _ _ _ _ _ _ _ Beg (ex_intro _ site eq_refl) Walk)
         (through_join _ _ _ _ _ _ Scan Flow)).
+Qed.
+
+Lemma local_constraint_rows : forall i init es z,
+  ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
+  receivers_before i init (List.length es) ->
+  forall prefix data site post tau own h K M c a f code n y P G ret H g cs stamp ix val more value rho held mem cmd J,
+  let ps := (ix,val)::more in let q := at_cell f in
+  let first := at_host i tau own h code K in let x := (data,(A.outside false site first,0)) in
+  let dest := at_host i rho held mem cmd J in
+  es = prefix ++ post -> runs (initial i init) prefix x -> runs x post z ->
+  calling (snd z) = Some dest -> client_at i first (tau,Running code K (State M c)) ->
+  lookup a M = Some (Cell g (around H cs)) -> lookup f M = Some (Cell stamp (enc_expression ps value)) ->
+  c <= n -> NativeCxxLogic.below n P -> fits_wide y ->
+  (forall d cl, lookup d M = Some cl -> lookup d P = Some cl) ->
+  passage (actual i) [] (Running code K (State M c))
+    (Running (Invoke 459 (argument_code a q (RVal (V_wide y))) ret) G (State P n)) ->
+  stored_terms (fst data) f ps -> rows_fit ps -> fits_wide value ->
+  row_origin i init (List.length es) (fst (fst z)) cmd (src held mem) \/
+  exists R, keeps_terms M (fst data) R /\
+    constraint_response (outgoing R = None) prefix i init es z a n P ps (value + y) tau own ret G (factor_memory n y P) R.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Cut Beg Tail End At Get Read Time Below Safe Holds Entry Stored Valid Wide.
+  destruct (local_constraint_rows_with false i init es z Ready Ow Fit Earlier Prior
+    prefix data site post tau own h K M c a f code n y P G ret H g cs stamp ix val more value rho held mem cmd J
+    Cut Beg Tail End At Get Read Time Below Safe Holds Entry Stored Valid Wide) as [Done|(R & _ & Paid)].
+  - now left.
+  - right. now exists R.
 Qed.
 
 (* The upper constraint reads the original rows retained across the lower call. *)

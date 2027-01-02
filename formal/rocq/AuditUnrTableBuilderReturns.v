@@ -256,6 +256,8 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.wrap_coefficient
   NativeUnrTableBuilderReturns.enter_comparison
   NativeUnrTableBuilderReturns.singleton_scan
+  NativeUnrTableBuilderReturns.advance_quiet
+  NativeUnrTableBuilderReturns.difference_before_return
   NativeUnrTableBuilderReturns.settle_difference
   NativeUnrTableBuilderReturns.donor_after_write
   NativeUnrTableBuilderReturns.reverse_difference

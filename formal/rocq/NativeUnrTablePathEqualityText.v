@@ -137,8 +137,16 @@ Proof.
   intros. refine (crossing _ _ (Action Unwind) _ _ [] _ _ (resting _ _)); [exact I|intros;reflexivity].
 Qed.
 
+Lemma equality_exit_trace : forall E M n ret K yes v,
+  let r := RVal (VExp RUnit (RClass C_CoreError) yes v) in
+  direct_recording E [] (Running (second_reply r) (Caller ret::K) (State M n))
+    (Running (ret r) K (State M n)).
+Proof. intros. destruct yes; expose_source; step_control; apply (seen_resting ask_event write_event). Qed.
+
 Lemma equality_exit : forall E M n ret K yes v,
   let r := RVal (VExp RUnit (RClass C_CoreError) yes v) in
   passage E [] (Running (second_reply r) (Caller ret::K) (State M n))
     (Running (ret r) K (State M n)).
-Proof. intros. destruct yes; expose_source; step_control; apply resting. Qed.
+Proof.
+  intros. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ (equality_exit_trace E M n ret K yes v))).
+Qed.

@@ -95,7 +95,8 @@ Local Abbreviation body_heap N d f ix iy b rs z s l ptr q v :=
 
 Definition identity_exit n v :=
   Leave (Leave (Leave (Leave (Leave (Leave (Leave (Leave (finish_quotient n v)))))))).
-Definition compared n a b q k :=
+From CppL Require Import NativeUnrTableSubtractReference.
+Definition compared_with (keep : bool) n a b q k :=
   forall E M c K value v s fields rs z,
     fits_wide v -> fetch M (at_cell a) = Some (VObj C_Builder fields) ->
     lookup b M = Some (Cell 0 (operand_box true (enc_expression rs z))) ->
@@ -104,15 +105,16 @@ Definition compared n a b q k :=
       (Running (identity_exit n (rejected value)) K (State M (S c))) /\
     exists ret, (forall ok out, ret (RVal (VExp RUnit (RClass C_CoreError) ok out)) =
       identity_exit n (RVal (VExp RUnit (RClass C_CoreError) ok out))) /\
-      passage E [] (Running (k (accepted value)) K (State M c))
+      (if keep then direct_recording E [] else passage E []) (Running (k (accepted value)) K (State M c))
         (Running (Invoke 452 (known_args a (payload b) (at_cell (S (S b))) v s) ret) K (State M (S (S c)))).
 
-From CppL Require Import NativeUnrTableSubtractReference.
-Lemma identity_equality_trace : forall E a p n d f b l q j M K c fields rs z,
+Definition compared := compared_with false.
+
+Lemma identity_equality_traced : forall E a p n d f b l q j M K c fields rs z,
   let cmd := identity_after a p n d f b l q j identity_compare in
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
   lookup b M = Some (Cell 0 (operand_box true (enc_expression rs z))) ->
-  exists k, compared n a b q k /\
+  exists k, compared_with true n a b q k /\
     direct_recording E [] (Running cmd K (State M c))
       (Running (equality a (payload b) (at_cell j) k) K (State M (S c))).
 Proof.
@@ -130,18 +132,36 @@ Proof.
       [exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|].
     expose_source. apply pass_leave. expose_source. apply resting.
   - eexists. split.
-    2: { bounds_declare. apply pass_leave. expose_source. apply pass_order;intro digit. cbv beta.
-      bounds_arguments R digit [RLoc (payload b);RLoc (at_cell (S (S b)));RVal (V_wide v);RVal (VBool s)].
-      - constructor;[intro k;bounds_deref Dividend|]. constructor;[intro k;apply resting|].
+    2: { expose_source. apply (seen_pass_begin ask_event write_event). expose_source.
+      eapply (seen_pass_load ask_event write_event);[exact (NativeCxxLogic.fetch_here _ _ _ [] _)|reflexivity|reflexivity|expose_source]. apply (seen_pass_leave ask_event write_event). expose_source. apply (seen_pass_order ask_event write_event);intro digit. cbv beta.
+      term_arguments R digit [RLoc (payload b);RLoc (at_cell (S (S b)));RVal (V_wide v);RVal (VBool s)].
+      - constructor;[intro k;term_payload Dividend|]. constructor;[intro k;apply (seen_resting ask_event write_event)|].
         constructor;[intro k|constructor;[intro k|constructor]].
-        + expose_source. eapply pass_load; [exact Divisor|reflexivity|reflexivity|expose_source].
+        + expose_source. eapply (seen_pass_load ask_event write_event); [exact Divisor|reflexivity|reflexivity|expose_source].
           rewrite (NativeCxxInteger.convert_in_kind _ _ (proj2 (NativeKernelLinear.wide_in_kind v) Wide)).
-          apply resting.
-        + expose_source. eapply pass_load; [exact Sign|destruct s;reflexivity|reflexivity|expose_source].
+          apply (seen_resting ask_event write_event).
+        + expose_source. eapply (seen_pass_load ask_event write_event); [exact Sign|destruct s;reflexivity|reflexivity|expose_source].
           rewrite (NativeCxxInteger.convert_in_kind KBool (Z.b2z s) ltac:(destruct s;reflexivity)).
-          apply resting.
-      - expose_source. eapply pass_peek;[exact Builder|reflexivity|apply resting]. }
+          apply (seen_resting ask_event write_event).
+      - expose_source. eapply (seen_pass_peek ask_event write_event);[exact Builder|reflexivity|apply (seen_resting ask_event write_event)]. }
     intros [] out;reflexivity.
+Qed.
+
+Lemma identity_equality_trace : forall E a p n d f b l q j M K c fields rs z,
+  let cmd := identity_after a p n d f b l q j identity_compare in
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  lookup b M = Some (Cell 0 (operand_box true (enc_expression rs z))) ->
+  exists k, compared n a b q k /\
+    direct_recording E [] (Running cmd K (State M c))
+      (Running (equality a (payload b) (at_cell j) k) K (State M (S c))).
+Proof.
+  intros * Get Read. destruct (identity_equality_traced E a p n d f b l q j M K c fields rs z Get Read)
+    as (k & Back & Start).
+  exists k. split;[|exact Start].
+  intros R L t F value v s fs vs y Wide Builder Dividend Divisor Sign.
+  destruct (Back R L t F value v s fs vs y Wide Builder Dividend Divisor Sign)
+    as (Failure & ret & Exit & Next).
+  split;[exact Failure|]. exists ret. split;[exact Exit|]. exact (recording_cost _ _ _ _ (recorded_client _ _ _ _ Next)).
 Qed.
 
 Lemma identity_equality : forall E a p n d f b l q j M K c fields rs z,

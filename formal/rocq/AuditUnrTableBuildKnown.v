@@ -1,9 +1,14 @@
 From CppL Require NativeUnrTableBuildKnown.
-Print Assumptions NativeUnrTableBuildKnown.known_entry
+Print Assumptions NativeUnrTableBuildKnown.known_entry_trace
+  NativeUnrTableBuildKnown.known_entry
+  NativeUnrTableBuildKnown.representable_trace
   NativeUnrTableBuildKnown.representable_path
+  NativeUnrTableBuildKnown.known_query_trace
   NativeUnrTableBuildKnown.known_query
+  NativeUnrTableBuildKnown.adjust_entry_trace
   NativeUnrTableBuildKnown.adjust_entry
   NativeUnrTableBuildKnown.below_rejected
+  NativeUnrTableBuildKnown.below_accepted_trace
   NativeUnrTableBuildKnown.below_accepted
   NativeUnrTableBuildKnown.opposite_entries
   NativeUnrTableBuildKnown.above_rejected
