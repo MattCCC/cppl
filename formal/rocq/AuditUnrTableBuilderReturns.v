@@ -363,6 +363,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.initial_receipt
   NativeUnrTableBuilderReturns.copies_follow_writes
   NativeUnrTableBuilderReturns.empty_during_reads
+  NativeUnrTableBuilderReturns.fields_from_entry
   NativeUnrTableBuilderReturns.released_in_system
   NativeUnrTableBuilderReturns.entry_transfer
   NativeUnrTableBuilderReturns.insertion_at_entry
@@ -391,6 +392,7 @@ Print Assumptions NativeUnrTableBuilderReturns.builder_until_constraint
   NativeUnrTableBuilderReturns.delivered_slot
   NativeUnrTableBuilderReturns.detached_origin
   NativeUnrTableBuilderReturns.prior_delivery_in_run
+  NativeUnrTableBuilderReturns.expression_installed
   NativeUnrTableBuilderReturns.prior_begin_clears
   NativeUnrTableBuilderReturns.pending_delivery_in_run
   NativeUnrTableBuilderReturns.detached_between

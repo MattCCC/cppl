@@ -16092,6 +16092,14 @@ Proof.
   rewrite BeginAt in Here. exact Here.
 Qed.
 
+Lemma expression_installed : forall R a val p clear,
+  expression (at_cell a) val = Some (p,clear) ->
+  outgoing (begin_cell R a val) = None.
+Proof.
+  intros * Expr. unfold begin_cell. rewrite Expr. unfold take_tree.
+  destruct (outgoing R) eqn:Out;[reflexivity|]. destruct clear;exact Out.
+Qed.
+
 Lemma prior_begin_clears : forall i init pre data site picks own h K val k e y,
   let where_ := at_host i picks own h (Begin val k) K in
   let pt := (data,(A.outside false site where_,0)) in
@@ -16099,11 +16107,11 @@ Lemma prior_begin_clears : forall i init pre data site picks own h K val k e y,
   forall p clear, expression (at_cell (next (client h))) val = Some (p,clear) ->
   detached (fst (fst y)) = Leaf.
 Proof.
-  intros i init pre [D pending] site picks own h K val k e [t w] first pt Run Step p clear Expr.
+  intros i init pre [D pending] site picks own h K val k e y first pt _ Step p clear Expr.
+  destruct y as [t w].
   destruct (NativeUnrTableCopyReceipt.begin_committed _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Step) as [_ Store].
-  cbn [fst]. rewrite Store. unfold begin_cell. rewrite Expr.
-  unfold detached,take_tree. destruct (outgoing D) eqn:Out;[reflexivity|].
-  destruct clear;[|now rewrite Out]. unfold install,place_tree. cbn [outgoing]. now rewrite Out.
+  unfold detached. cbn [fst]. rewrite Store,(expression_installed _ _ _ _ _ Expr).
+  reflexivity.
 Qed.
 
 Definition pending_delivery i init es z :=
@@ -19731,12 +19739,66 @@ Proof.
       rewrite On in Here. discriminate.
 Qed.
 
+(* A field still owned by the sender has a live installation within this
+   invocation. This applies both to a local expression and to a cached row. *)
+Definition installed_fields i init (prefix front : list event) (y : NativeUnrTableRouting.point) :=
+  forall l f q, addresses (fst (fst y)) (NativeCxxValue.member l f) = Some q ->
+    exists p pre x e t post, same_place p (NativeCxxValue.member l f) = true /\
+      front = pre ++ e :: post /\ List.length prefix <= List.length pre /\
+      runs (initial i init) pre x /\ NativeUnrTableRouting.stepP x = Some (e,t) /\
+      runs t post y /\ NativeUnrTableConstraintRange.header_born p (snd x) e /\
+      forall first u rest, post = first ++ rest -> runs t first u ->
+        In (p,q) (headers (fst (fst u))).
+
+Lemma fields_from_entry : forall i init prefix x front y,
+  runs (initial i init) prefix x -> NativeUnrCheckCaller.root_headers (fst x) ->
+  runs (initial i init) front y -> List.length prefix <= List.length front ->
+  installed_fields i init prefix front y.
+Proof.
+  intros * Start Flat Run Len l f q Addr.
+  unfold addresses in Addr.
+  destruct (find _ _) as [[p slot]|] eqn:Found;[|discriminate].
+  injection Addr as ->. apply find_some in Found as [Header SameP].
+  assert (Field : NativeCxxValue.path p <> []).
+  { cbn [fst] in SameP. rewrite (NativeUnrTableDonors.place_paths _ _ SameP).
+    change (NativeCxxValue.path l ++ [PField f] <> []). destruct (NativeCxxValue.path l);discriminate. }
+  destruct (NativeUnrCheckSlots.last_source _ _ _ _
+    (fun u => In (p,q) (headers (fst (fst u))))
+    (fun u e _ => NativeUnrTableConstraintRange.header_born p (snd u) e)
+    Run (fun H => H) Header
+    ltac:(intros pre [r v] e [s w] post _ _ Step _ Now;
+          exact (NativeUnrTableConstraintRange.header_step _ _ _ _ _ _ _ Step Now)))
+    as (pre & prev & e & next0 & tail & Cut & Beg & Step & End & Born & Live).
+  exists p,pre,prev,e,next0,tail. split;[exact SameP|]. split;[exact Cut|]. split.
+  2: { exact (conj Beg (conj Step (conj End (conj Born Live)))). }
+  apply Nat.nlt_ge. intro Before.
+  destruct (NativeUnrCheckSlots.later_run _ _ _ Beg _ _ _ _ Step Start Before)
+    as (fs & Entry & Path).
+  destruct (Nat.eq_dec (List.length prefix) (List.length front)) as [Same|Diff].
+  { rewrite <- (NativeUnrCheckInputs.same_run _ _ _ Start _ _ Run Same) in Header.
+    exact (Field (Flat _ _ Header)). }
+  destruct (NativeUnrCheckSlots.strict_prefix _ _ _ Start _ _ Run ltac:(lia))
+    as (j & u & rest & Full & _).
+  apply Field. apply (Flat _ q).
+  refine (Live fs x (j::rest) _ Path). rewrite Cut,Entry,<- app_assoc in Full.
+  apply app_inv_head in Full. now injection Full.
+Qed.
+
+Definition last_delivery_before_release i init (end_path front : list event) :=
+  forall earlier r v e t w post a val,
+    end_path = earlier ++ e :: post -> runs (initial i init) earlier (r,v) ->
+    NativeUnrTableRouting.stepP (r,v) = Some (e,(t,w)) ->
+    NativeUnrCheckSlots.opens_slot a r v e t ->
+    e = BeginCell val -> expression (at_cell a) val <> None ->
+    List.length earlier < List.length front.
+
 Definition system_release i init es z left :=
   NativeUnrCheckResume.returned_segment (fun prefix path previous mid final result =>
     empty_expressions (fst previous) /\
     exists tree, tree <> Leaf /\ NativeUnrCheckResume.delivered_tree previous mid final result tree /\
       NativeUnrCheckSlots.release_event i init (prefix ++ path) mid tree (fun front r v e t =>
         List.length prefix <= List.length front /\
+        installed_fields i init prefix front (r,v) /\ last_delivery_before_release i init (prefix ++ path) front /\
         ((exists E mem l x ds, NativeUnrCheckSlots.charged_release i init front r v e t tree E mem l x ds) \/
           NativeUnrCheckSlots.accountable_local i init front r v e t tree))) i init es z left.
 
@@ -19764,7 +19826,19 @@ Proof.
   exists front,r,v,e,t,w,post.
   refine (conj Taken (conj Reach (conj Step (conj End (conj Held (conj _ _)))))).
   - refine (Time _ _ Start _ Clean). rewrite length_app. lia.
-  - destruct Source as [Charge|Local];[now left|right].
+  - split.
+    { refine (fields_from_entry _ _ _ _ _ _ Start Flat Reach _).
+      refine (Time _ _ Start _ Clean). rewrite length_app. lia. }
+    split.
+    { intros pre r0 v0 ev s0 w0 after addr val Split Run Move
+        (b & st & E & sigma & data & cb & K & own & h & _ & _ & Ev & Store) -> Expr.
+      injection Ev as <-.
+      destruct (expression (at_cell addr) val) as [[p clear]|] eqn:Is;[|contradiction].
+      pose proof (Time _ _ (one_more _ _ _ _ _ Run Move)
+        ltac:(rewrite Split,!length_app;cbn [List.length];lia)
+        ltac:(unfold detached;cbn [fst];rewrite Store,(expression_installed _ _ _ _ _ Is);reflexivity)) as Less.
+      rewrite length_app in Less. cbn [List.length] in Less. lia. }
+    destruct Source as [Charge|Local];[now left|right].
     refine (NativeUnrCheckSlots.local_origin _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ Reach Step Local).
     rewrite Taken,length_app in Bound. lia.
 Qed.
