@@ -70,7 +70,7 @@ Proof.
   set (pi := NativeUnrFramePolicy.answers i label).
   pose proof (T.sorted_table_refined Sites) as Valid.
   destruct (proj2 (proj1 NativeUnrFrameExecution.correspondence Valid) _ _ Begin)
-    as (es & y & o & _ & _ & a & seed & policy & fs & t & result & Same & _ & _ & _ & _ & _ & _ & _ & _ & _ & Ready).
+    as (es & y & o & _ & _ & a & seed & policy & fs & t & result & Same & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & Ready).
   injection Same as <- <- <-.
   destruct Ready as (_ & Trace & End & _ & _ & _ & (w & Kept & Made) & Last).
   assert (Pub : symbol i = entry_point \/ symbol i = define_point)

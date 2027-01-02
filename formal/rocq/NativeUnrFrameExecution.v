@@ -7,7 +7,8 @@ From CppL Require Import NativeExecution NativeCxxValue NativeCxxPlatform Native
   NativeUnrEveryPlatform NativeUnrScope NativeUnrTableRouting.
 From CppL Require NativeUnrFrameResources NativeUnrFrameStorage NativeUnrFrameCaller
   NativeUnrFrameCallerImage NativeUnrFrameArguments NativeUnrFrameRetirement
-  NativeUnrFrameSchedule NativeUnrFrameCommon
+  NativeUnrFrameSchedule NativeUnrFrameCommon NativeUnrFrameOperations NativeUnrFrameFailure
+  NativeUnrFrameDefinition NativeUnrFrameOccupancy NativeUnrBufferDefinitions
   NativeUnrPublishedHeap NativeUnrTableSorted NativeUnrClosed.
 Import ListNotations.
 Local Open Scope list_scope.
@@ -26,6 +27,10 @@ Definition physical sym s trace z o :=
     NativeUnrFrameCallerImage.covers i init es z /\
     NativeUnrFrameArguments.arguments_in i /\ NativeUnrFrameRetirement.lifetime i init es /\
     NativeUnrFrameSchedule.schedules i init es z /\ NativeUnrFrameCommon.shared_in s /\
+    NativeUnrFrameOperations.operations i init pi /\
+    NativeUnrFrameFailure.failures i init pi /\
+    (NativeUnrBufferDefinitions.definition_call i -> NativeUnrFrameDefinition.untouched i init) /\
+    NativeUnrFrameOccupancy.measured i init es z /\
     NativeUnrFrameCaller.ready_after sym i init pi trace z t r.
 
 Local Lemma finish : forall sym s,
@@ -46,6 +51,10 @@ Proof.
   { exact (NativeUnrFrameSchedule.checked _ _ _ _ _ _ Start
       (proj1 (proj2 (proj2 (proj2 Resources))))). }
   split; [exact (NativeUnrFrameCommon.execution _ _ Start)|].
+  split; [exact (NativeUnrFrameOperations.all_steps _ _ _ _ Start Entry)|].
+  split; [exact (NativeUnrFrameFailure.all_failures _ _ _ _ Start)|].
+  split; [exact (NativeUnrFrameDefinition.isolated _ _ _ _ Start)|].
+  split; [exact (NativeUnrFrameOccupancy.capacity _ _ _ _ _ _ Start Run)|].
   exact (NativeUnrFrameCaller.exit _ _ _ _ _ _ _ _ Start Run Exit).
 Qed.
 
