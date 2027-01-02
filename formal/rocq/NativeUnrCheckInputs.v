@@ -2832,8 +2832,7 @@ Proof.
   destruct (Paths New) as (prefix & r & v & val & t & w & post & Cut & Beg & Step & End & At & History & Projection & Empty & Width & Kept).
   exists prefix,r,v,val,t,w,post.
   refine (conj Cut (conj Beg (conj Step (conj End (conj At (conj Empty (conj _ _))))))).
-  { intros tree Out. pose proof (proj1 (History _ Out)) as Source.
-    exact (conj Source (NativeUnrCheckSlots.source_of_release _ _ _ _ _ Source)). }
+  { intros tree Out. exact (proj1 (History _ Out)). }
   intros raw l x ds k body Auto Fresh Read Hit Ask.
   destruct (Projection _ _ _ _ _ _ Auto Fresh Read Hit Ask) as (depth & Bad & Steps & Access).
   exists a,depth. refine (conj Birth (conj (Limit _ New Auto Fresh)

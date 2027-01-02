@@ -812,6 +812,143 @@ Proof.
     + rewrite (vacate_spares _ _ _ Same),Before in Gone. discriminate.
 Qed.
 
+Lemma unarmed_change : forall r v t w b site back p val addr q,
+  stepP (r,v) = Some (ChangeCell false p val,(t,w)) ->
+  A.active (fst v) = (b,AtClient site back) ->
+  addresses (fst r) addr = Some q -> addresses (fst t) addr = None ->
+  b = false /\ calling v = None /\ at_table back = false /\
+  (exists next, B.stepP back = Some (ChangeCell false p val,next)) /\
+  match snd (snd back) with H.PRunning _ _ _ _ | H.PUnwound _ _ _ _ => True | _ => False end.
+Proof.
+  intros * Step Active Before Gone. unfold stepP in Step.
+  destruct (select _ _) as [a|] eqn:Pick;[|discriminate].
+  destruct (P.stepP _) as [[ev y]|] eqn:Move;[|discriminate].
+  destruct (prepare _ _) as [heap0|] eqn:Prep;[|discriminate].
+  injection Step as -> <- <-. cbn [fst] in Gone.
+  rewrite (finish_addresses _ _ _ _ _ _ Move) in Gone.
+  assert (Previous : addresses heap0 addr = Some q)
+    by (unfold addresses;now rewrite (NativeUnrTableDonors.prepared_headers _ _ _ Prep)).
+  assert (Selected : exists flag s, A.active (fst a) = (flag,AtClient s back)).
+  { unfold select in Pick. destruct (calling v) as [dest|] eqn:Call.
+    - destruct (locate _ _) as [s|];[|discriminate]. injection Pick as <-.
+      destruct (called _ _ Call) as (flag & old & c & rs & u & Eq & _). subst v.
+      injection Active as _ _ ->. exists false,s. reflexivity.
+    - injection Pick as <-. exists b,site. exact Active. }
+  destruct Selected as (flag & s & Selected).
+  pose proof (loan_transition _ _ _ Move) as Loan.
+  unfold commit in Gone. rewrite Selected in Loan,Gone.
+  destruct (A.active (fst y)) as [flag' [| |s' next]] eqn:Target;cbn [snd] in Gone;try congruence.
+  destruct (off_table _ _ _ _ _ _ _ Loan) as [Off Client].
+  unfold select in Pick. destruct (calling v) as [dest|] eqn:Call.
+  { destruct (called _ _ Call) as (flag0 & prev & c & rs & u & Eq & On). subst v.
+    injection Active as _ _ ->. congruence. }
+  injection Pick as <-. rewrite Active in Selected. injection Selected as <- <-.
+  destruct b;[change (addresses heap0 addr = None) in Gone;congruence|].
+  split;[reflexivity|]. split;[reflexivity|]. split;[exact Off|]. split;[now exists next|].
+  unfold client_event in Gone. destruct (snd (snd back));try exact I;congruence.
+Qed.
+
+Lemma local_assignment : forall back p val next,
+  B.stepP back = Some (ChangeCell false p val,next) ->
+  (match snd (snd back) with H.PRunning _ _ _ _ | H.PUnwound _ _ _ _ => True | _ => False end) ->
+  exists E tau own h k K, back = (E,(tau,H.PRunning (Write false p val k) K own h)).
+Proof.
+  intros [E [tau [cmd K own h|e K own h| |]]] p val next Step Live;[| |contradiction|contradiction];
+    unfold B.stepP, B.advance,H.ppace,H.pstep in Step;cbn [fst snd] in Step.
+  - match type of Step with context [H.pperform ?a ?b ?c ?d ?e ?f ?g ?j ?u ?v] =>
+      destruct (H.pperform a b c d e f g j u v) as [op dest] eqn:One end.
+    injection Step as -> _. destruct cmd; cbn [H.pperform] in One;
+      repeat match type of One with context [match ?r with _ => _ end] => destruct r eqn:? end;
+      unfold H.pwrong in One;try discriminate One.
+    injection One as -> -> -> _. do 6 eexists. reflexivity.
+  - match type of Step with context [H.punwind ?a ?b ?c ?d] =>
+      destruct (H.punwind a b c d) as [op dest] eqn:One end.
+    injection Step as -> _. destruct K as [|[] K]; cbn [H.punwind] in One;
+      repeat match type of One with context [match ?r with _ => _ end] => destruct r eqn:? end;
+      unfold H.pwrong in One;discriminate One.
+Qed.
+
+Lemma moved_write : forall i G tau k K s p val depth,
+  owed i -> led i G (tau,Running (Write false p val k) K s) ->
+  Forall (fun st => st=PSome) (NativeCxxValue.path p) ->
+  path_get (List.repeat PSome depth) val = Some VMoved ->
+  exists old, fetch (memory s) p = Some old /\ is_scalar old = false /\ val = moved_from old.
+Proof.
+  intros * Ow Run Path Get.
+  destruct (NativeUnrBufferStoreSites.classified_store _ _ _ _ _ _ _
+    (NativeUnrBufferClosures.frames_along _ _ _ Ow Run))
+    as [[Bad _]|[(_ & (base & name & Place & _) & _)|
+      [(old & Read & Op)|[(pre & last & Ends & Kind) _]]]].
+  - discriminate.
+  - rewrite Place in Path. cbn [NativeCxxValue.member NativeCxxValue.path] in Path.
+    rewrite Forall_app in Path. destruct Path as [_ Last]. inversion Last. discriminate.
+  - destruct (NativeUnrBufferStoreSites.nonstructural _ _ Op) as [[Leaf _]|Moved];[|now exists old].
+    destruct depth;destruct val;try discriminate.
+  - rewrite Ends,Forall_app in Path. destruct Path as [_ Last]. inversion Last;subst.
+    destruct Kind as [[j H]|H];discriminate.
+Qed.
+
+Lemma moved_payload : forall depth old,
+  path_get (List.repeat PSome depth) (moved_from old) = Some VMoved ->
+  exists payload, path_get (List.repeat PSome depth) old = Some payload /\ moved_from payload = VMoved.
+Proof.
+  induction depth as [|depth IH];intros old Get.
+  - exists old. split;[reflexivity|now injection Get].
+  - destruct old;try discriminate Get.
+    + cbn [moved_from] in Get. destruct (Pos.eqb _ _) in Get;discriminate Get.
+    + destruct o as [body|];[exact (IH body Get)|discriminate Get].
+    + destruct good;[exact (IH old Get)|discriminate Get].
+Qed.
+
+Definition source_move i init v b back p val l depth :=
+  b = false /\ calling v = None /\ at_table back = false /\
+  exists tau own h k K pi G old payload,
+    let d := (tau,Running (Write false p val k) K (src own h)) in
+    back = (actual i,(tau,H.PRunning (Write false p val k) K own h)) /\
+    P.observes i v d /\ reaches drawing reply event count (stepping i) pi (begun i init) d /\ led i G d /\
+    fetch (memory (src own h)) p = Some old /\ is_scalar old = false /\ val = moved_from old /\
+    path_get (List.repeat PSome depth) old = Some payload /\ moved_from payload = VMoved /\
+    fetch (memory (src own h)) (Place (root l) (version p) (NativeCxxValue.path l)) = Some payload.
+
+Lemma source_change : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre r v t w b site back p val addr q l depth, List.length pre <= n ->
+  runs (initial i init) pre (r,v) ->
+  stepP (r,v) = Some (ChangeCell false p val,(t,w)) ->
+  A.active (fst v) = (b,AtClient site back) ->
+  addresses (fst r) addr = Some q -> addresses (fst t) addr = None ->
+  Forall (fun st => st=PSome) (NativeCxxValue.path p) ->
+  path_get (List.repeat PSome depth) val = Some VMoved ->
+  root p = root l -> NativeCxxValue.path l = NativeCxxValue.path p ++ List.repeat PSome depth ->
+  source_move i init v b back p val l depth.
+Proof.
+  intros * Ready Ow Fit Earlier pre r v t w b site back p val addr q l depth Len Prefix One Active Before Gone Auto Get Root Path.
+  destruct (unarmed_change _ _ _ _ _ _ _ _ _ _ _ One Active Before Gone)
+    as (Off & Call & NotTable & [next Step] & Outside).
+  split;[exact Off|]. split;[exact Call|]. split;[exact NotTable|].
+  destruct (local_assignment _ _ _ _ Step Outside) as (E & tau & own & h & k & K & ->).
+  destruct (live_path _ _ _ Ready Ow Earlier _ _ _ Prefix [] (reply_at (actual i)) (begun i init)
+      (Stay _ _ _ _) Len (Reached _ _ _ _ _ _ _) (P.first _ _ _ Ow Fit))
+    as (pi & source & Past & View & _).
+  destruct v as [[ac c rs u] [|n0]];cbn [fst A.active] in Active;subst ac.
+  2: { destruct (P.pending_tick _ _ _ _ (proj2 View)) as (z & Tick & _).
+       destruct (non_table_step_exact _ _ _ Tick) as [_ Impossible]. congruence. }
+  destruct View as [Base [See Rest]]. cbn [A.client_point] in See,Base. subst c.
+  pose proof (proj1 Base) as Eq. cbn [fst] in Eq. subst E.
+  pose proof (running_source _ _ _ _ _ _ _ Base) as Now. subst source.
+  pose proof Base as (_ & _ & _ & _ & G & Led & _).
+  destruct (moved_write _ _ _ _ _ _ _ _ _ Ow Led Auto Get) as (old & Read & Moved).
+  rewrite (proj2 Moved) in Get.
+  destruct (moved_payload _ _ Get) as (payload & At & Lost).
+  exists tau,own,h,k,K,pi,G,old,payload. split;[reflexivity|]. split;[exact (conj Base (conj eq_refl Rest))|].
+  refine (conj Past (conj Led (conj Read (conj (proj1 Moved) (conj (proj2 Moved)
+    (conj At (conj Lost _))))))).
+  unfold fetch,current in Read |- *. cbn [root version NativeCxxValue.path].
+  rewrite <-Root,Path.
+  destruct (lookup _ _) as [c0|];[|discriminate].
+  rewrite path_get_app. destruct (version p) as [g|];[destruct (Nat.eqb _ _);[|discriminate]|];now rewrite Read.
+Qed.
+
 Definition accountable_local i init pre (r : NativeUnrTableRouting.store) (v : P.point) e
     (t : NativeUnrTableRouting.store) tree :=
   exists l, released (fst r) l tree /\
@@ -825,13 +962,16 @@ Definition accountable_local i init pre (r : NativeUnrTableRouting.store) (v : P
        path_get (List.repeat PSome depth) val = Some VMoved /\
        root p = root l /\ NativeCxxValue.path l = NativeCxxValue.path p ++ List.repeat PSome depth /\
        Forall (fun st => st=PSome) (NativeCxxValue.path p) /\
-       addresses (fst t) (NativeCxxValue.member l F_terms) = None)).
+       addresses (fst t) (NativeCxxValue.member l F_terms) = None /\
+       source_move i init v b back p val l depth)).
 
-Lemma local_origin : forall i init pre r v e t tree,
-  runs (initial i init) pre (r,v) -> released_local r v e t tree ->
+Lemma local_origin : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall pre r v e t w tree, List.length pre <= n ->
+  runs (initial i init) pre (r,v) -> stepP (r,v) = Some (e,(t,w)) -> released_local r v e t tree ->
   accountable_local i init pre r v e t tree.
 Proof.
-  intros * Run (l & Given & Local). pose proof Given as (q & tag & Addr & Stored).
+  intros * Ready Ow Fit Earlier pre r v e t w tree Len Run One (l & Given & Local). pose proof Given as (q & tag & Addr & Stored).
   pose proof (NativeUnrTableDonors.header_path _ _ _ (NativeUnrTableDonors.run_shape _ _ _ _ _ Run) Addr) as Auto.
   exists l. split;[exact Given|]. split;[exact Auto|].
   destruct Local as [(site & back & Mark & Active & -> & End)|(b & site & back & p & val & Active & -> & Effect & Transfer)].
@@ -841,8 +981,10 @@ Proof.
       by (rewrite Transfer;exact (vacated_header _ _ _ Given)).
     destruct (moved_origin _ _ _ _ _ Addr Gone) as (depth & Get & Root & Path).
     rewrite Path,Forall_app in Auto. exists b,site,back,p,val,depth.
+    assert (Lost : addresses (fst t) (NativeCxxValue.member l F_terms) = None) by now rewrite Effect.
     refine (conj Active (conj eq_refl (conj Effect (conj Transfer (conj Get
-      (conj Root (conj Path (conj (proj1 Auto) _)))))))). now rewrite Effect.
+      (conj Root (conj Path (conj (proj1 Auto) (conj Lost _))))))))).
+    exact (source_change _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ _ _ _ Len Run One Active Addr Lost (proj1 Auto) Get Root Path).
 Qed.
 
 Definition release_with i init es z tree
@@ -860,12 +1002,16 @@ Definition physical_release i init es z tree :=
 Definition release_origin i init es z tree :=
   release_with i init es z tree (fun pre r v e t => accountable_local i init pre r v e t tree).
 
-Lemma source_of_release : forall i init es z tree, physical_release i init es z tree ->
+Lemma source_of_release : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall es z tree, List.length es <= n -> physical_release i init es z tree ->
   release_origin i init es z tree.
 Proof.
-  intros * (pre & r & v & e & t & w & post & Cut & Prefix & Step & End & Held & Source).
+  intros * Ready Ow Fit Earlier es z tree Len (pre & r & v & e & t & w & post & Cut & Prefix & Step & End & Held & Source).
   exists pre,r,v,e,t,w,post. refine (conj Cut (conj Prefix (conj Step (conj End (conj Held _))))).
-  destruct Source as [Charge|Local];[now left|right;exact (local_origin _ _ _ _ _ _ _ _ Prefix Local)].
+  destruct Source as [Charge|Local];[now left|right].
+  rewrite Cut,length_app in Len.
+  exact (local_origin _ _ _ Ready Ow Fit Earlier pre _ _ _ _ _ _ ltac:(lia) Prefix Step Local).
 Qed.
 
 Lemma actual_release : forall i init n,
@@ -2265,7 +2411,8 @@ Definition routed_headers i init es (z : point) :=
       exists prefix r v val t w post, es = prefix ++ BeginCell val :: post /\
         runs (initial i init) prefix (r,v) /\ stepP (r,v) = Some (BeginCell val,(t,w)) /\
         runs (t,w) post z /\ opens_slot (root q) r v (BeginCell val) t /\
-        (forall tree, outgoing (fst r) = Some tree -> physical_release i init prefix (r,v) tree /\
+        (forall tree, outgoing (fst r) = Some tree ->
+          (physical_release i init prefix (r,v) tree /\ release_origin i init prefix (r,v) tree) /\
           released_copy i init prefix (r,v) (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val tree) /\
         projected_copy i init (List.length (prefix ++ [BeginCell val])) es z q f (src own h) val (fst r) /\
         (forall body T, lookup (root q) (memory (src own h)) = Some (Cell 0 body) ->
@@ -2321,7 +2468,7 @@ Proof.
     intros tree Out. assert (Len : List.length prefix <= List.length es) by (rewrite Cut,length_app;lia).
     pose proof (actual_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len
       (prior_release _ _ _ Ready Ow Fit Earlier Prior prefix _ tree Len Start Out)) as Source.
-    split;[exact Source|].
+    split;[exact (conj Source (source_of_release _ _ _ Ready Ow Fit Earlier _ _ _ Len Source))|].
     exact (released_projection i init prefix (r,node) _ _ _ _ _ _ _ _ Apply Out Source). }
   intros body depth Get Bad.
   refine (payload_path i init es _ _ depth _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior

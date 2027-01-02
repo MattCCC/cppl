@@ -233,6 +233,11 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.prior_return
   NativeUnrCheckSlots.vacated_header
   NativeUnrCheckSlots.moved_origin
+  NativeUnrCheckSlots.unarmed_change
+  NativeUnrCheckSlots.local_assignment
+  NativeUnrCheckSlots.moved_write
+  NativeUnrCheckSlots.moved_payload
+  NativeUnrCheckSlots.source_change
   NativeUnrCheckSlots.local_origin
   NativeUnrCheckSlots.source_of_release
   NativeUnrCheckSlots.actual_release
