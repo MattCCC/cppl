@@ -32,13 +32,7 @@ Lemma call_text : forall prior i sigma pi es E tau j args k K own h gs ns u res 
   NativeUnrTarget.path H s (interval es gs e) (at_host E tau p).
 Proof.
   intros prior i sigma pi es E tau j args k K own h gs ns u res e p H s m stop Start Path Joined Run Back.
-  assert (First : NativeUnrTarget.path H s (es ++ [Action Control])
-    (at_host E tau (NativeUnrBufferHost.inside m (started_at E m)))).
-  { refine (proj2 (NativeUnrCallCoverage.client_step prior _ _ _ _ _ _ _ Start Path _)).
-    unfold stepP, NativeUnrBufferEndpoint.advance, ppace. cbn [fst snd parranges pstep pperform]. now rewrite Joined. }
-  pose proof (NativeUnrIntegratedAllocation.inside_run prior _ _ _ _ _ m _ _ _ _ Start Run _ First) as Full.
-  refine (proj2 (NativeUnrCallCoverage.client_step prior _ _ _ _ _ _ _ Start Full _)).
-  destruct res; exact Back.
+  exact (integrated_delivery _ _ _ _ _ _ _ _ _ _ _ _ _ Start Path Joined _ _ _ _ _ _ Run Back).
 Qed.
 
 Local Lemma count : forall prior i sigma pi es y h,
@@ -68,6 +62,62 @@ Proof.
   unfold R.releases in *. destruct Exit as [->| ->]; cbn [filter length] in Right; lia.
 Qed.
 
+Definition resumed_at := resume_path.
+
+Definition member_site go E tau j args k K own h :=
+  (exists i d, observes i (E,(tau,PRunning (Invoke j args k) K own h)) d) /\
+  numbered h /\ delivers go E tau (Pending j args k K own h).
+
+Lemma integrated_call : forall prior i sigma pi es E tau j args k K own h,
+  let H := integrated prior in let s := launch i sigma pi in
+  start H source_octets (symbol i) s ->
+  NativeUnrTarget.path H s es (at_host E tau (PRunning (Invoke j args k) K own h)) ->
+  join own j args = JMember ->
+  member_site (resumed_at prior i sigma pi es E tau) E tau j args k K own h.
+Proof.
+  intros prior i sigma pi es E tau j args k K own h H s Start Path J.
+  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
+    as (events & _ & _ & _ & _ & _ & [_ All] & W).
+  destruct (All _ _ W) as (_ & d & View & _).
+  split; [do 2 eexists; exact View|]. split.
+  - exact (proj1 (proj1 (NativeUnrPublishedHeap.memory_prefix _ _ _ _ _ Start Path))).
+  - intros gs ns u res e p stop Run Back.
+    exact (call_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Start Path J Run Back).
+Qed.
+
+Local Abbreviation walks := (NativeUnrAdaptive.walk point event stepP).
+Local Abbreviation inside_at E tau m x := ((E,(tau,NativeUnrBufferHost.inside m x)) : point).
+
+Local Lemma inside_walk : forall E tau m x fs ns y,
+  bruns E (kernel_buffer E) x fs ns y -> walks (inside_at E tau m x) fs (inside_at E tau m y).
+Proof.
+  intros * Run. induction Run as [x|x e z fs ns y Step Tail IH]; [constructor|].
+  econstructor; [|exact IH]. destruct x; [| |discriminate Step];
+    unfold stepP,NativeUnrBufferEndpoint.advance,ppace;
+    cbn [fst snd NativeUnrBufferHost.inside parranges pstep pleave]; now rewrite Step.
+Qed.
+
+Lemma deliver : forall go E tau m gs ns u res e p,
+  let stop := NativeUnrBufferBound.finish u res in
+  delivers go E tau m ->
+  bruns E (kernel_buffer E) (started_at E m) gs ns stop ->
+  stepP (E,(tau,PInside m stop)) = Some (e,(E,(tau,p))) ->
+  go gs e p /\ forall g, R.store p = Some g -> e = Action Control \/ e = Action Unwind ->
+    length (R.keys g) + R.releases gs + next (blocks (p_store m)) =
+    length (R.keys (p_store m)) + next (blocks g).
+Proof.
+  intros go E tau m gs ns u res e p stop Resume Run Back.
+  split; [exact (Resume _ _ _ _ _ _ Run Back)|]. intros g Final Exit.
+  pose proof (inside_walk E tau m _ _ _ _ Run) as Body.
+  assert (Last : stepP (inside_at E tau m stop) = Some (e,(E,(tau,p))))
+    by (unfold stop; destruct res; exact Back).
+  destruct (R.interval_balance _ _ _ (R.append_step _ _ _ _ _ Body Last) g Final)
+    as (h & First & Balance).
+  change (Some (p_store m) = Some h) in First. injection First as <-.
+  unfold R.releases in *. rewrite filter_app,length_app in Balance.
+  destruct Exit as [->| ->]; cbn [filter length] in Balance; now rewrite Nat.add_0_r in Balance.
+Qed.
+
 Definition retired E own h p t g data xs cap u :=
   let a := root p in
   buffer_at E t a g data xs cap h /\ own a = true /\ without own a a = false /\
@@ -80,13 +130,15 @@ Definition retired E own h p t g data xs cap u :=
               lookup b (memory (blocks u)) = None
   end.
 
-Definition disposed prior i sigma pi es E tau args k K own h :=
+Definition disposal (go : member_continuation) E args k K own h :=
   exists p t g data xs cap gs u,
     args = [RLoc p] /\ retired E own h p t g data xs cap u /\
     flat_map NativeUnrBufferMachine.question gs = [] /\
     R.releases gs = match data with None => 0 | Some _ => 1 end /\
-    NativeUnrTarget.path (integrated prior) (launch i sigma pi) (interval es gs (Action Control))
-      (at_host E tau (PRunning (k (RVal VUnit)) K (without own (root p)) u)).
+    go gs (Action Control) (PRunning (k (RVal VUnit)) K (without own (root p)) u).
+
+Definition disposed prior i sigma pi es E tau args k K own h :=
+  disposal (resumed_at prior i sigma pi es E tau) E args k K own h.
 
 Local Lemma receiver : forall own args, join own 88 args = JMember ->
   exists p, args = [RLoc p] /\ whole own p = true.
@@ -98,19 +150,14 @@ Proof.
   - destruct (whole own p); discriminate.
 Qed.
 
-Theorem destruction : forall prior i sigma pi es E tau args k K own h,
-  let H := integrated prior in let s := launch i sigma pi in
-  start H source_octets (symbol i) s ->
-  NativeUnrTarget.path H s es (at_host E tau (PRunning (Invoke 88 args k) K own h)) ->
-  join own 88 args = JMember -> disposed prior i sigma pi es E tau args k K own h.
+Lemma destroy_at : forall go E tau args k K own h,
+  member_site go E tau 88 args k K own h -> join own 88 args = JMember ->
+  disposal go E args k K own h.
 Proof.
-  intros prior i sigma pi es E tau args k K own [[M c] A [B u] op q] H s Start Path J.
+  intros go E tau args k K own [[M c] A [B u] op q] [(i & d & View) [Names Resume]] J.
   set (h := HStore (State M c) A (State B u) op q) in *.
   destruct (receiver _ _ J) as (p & -> & Wh).
-  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
-    as (events & _ & _ & Ow & Fit & _ & [_ All] & W).
-  destruct (All _ _ W) as (_ & d & View & _).
-  destruct (observed_invoke _ _ _ _ _ _ _ _ _ _ View) as (_ & _ & _ & T & G & Ac & Led).
+  destruct (observed_invoke _ _ _ _ _ _ _ _ _ _ View) as (Ow & Fit & _ & T & G & Ac & Led).
   destruct (live_receivers _ _ _ _ _ _ _ Ow Fit Led
     (object_held own G p (fun a X => proj1 (Ac a X)) Wh)) as [cl L].
   rewrite view_cells in L. cbn [memory] in L. rewrite lookup_cells in L.
@@ -131,23 +178,21 @@ Proof.
   { unfold joint_of, m. cbn [p_held p_store p_index p_args]. unfold NativeUnrBufferJoin.member.
     rewrite death_marked, (proj1 At). cbn [death Marks.mark_role].
     rewrite header_parts_header. reflexivity. }
-  assert (Done : NativeUnrTarget.path H s (interval es gs (Action Control))
-      (at_host E tau (PRunning (k (RVal VUnit)) K (without own (root p)) out))).
-  { refine (call_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ [] h' (Normal (HVal VUnit)) _ _
-      Start Path J _ _).
-    - unfold started_at. fold m. rewrite Joint. exact Run.
-    - unfold stepP, NativeUnrBufferEndpoint.advance, ppace. fold m.
-      cbn [fst snd NativeUnrBufferBound.finish parranges pstep pleave]. now rewrite Joint. }
-  pose proof (release_count _ _ _ _ _ _ _ _ _ h out Start Path Done eq_refl eq_refl
-    (or_introl eq_refl)) as Count.
+  assert (Body : bruns E (kernel_buffer E) (started_at E m) gs []
+      (NativeUnrBufferBound.finish h' (Normal (HVal VUnit)))).
+  { unfold started_at. fold m. rewrite Joint. exact Run. }
+  assert (Back : stepP (E,(tau,PInside m (NativeUnrBufferBound.finish h' (Normal (HVal VUnit))))) =
+      Some (Action Control,(E,(tau,PRunning (k (RVal VUnit)) K (without own (root p)) out)))).
+  { unfold stepP, NativeUnrBufferEndpoint.advance, ppace. fold m.
+    cbn [fst snd NativeUnrBufferBound.finish parranges pstep pleave]. now rewrite Joint. }
+  destruct (deliver _ _ _ _ _ _ _ _ _ _ Resume Body Back) as [Done Paid].
+  pose proof (Paid out eq_refl (or_introl eq_refl)) as Count.
   exists p,t,g,data,xs,cap,gs,out. split; [reflexivity|].
   assert (No : without own (root p) (root p) = false) by (unfold without; now rewrite Nat.eqb_refl).
-  assert (Names : NativeUnrTableNames.numbered h)
-    by exact (proj1 (proj1 (NativeUnrPublishedHeap.memory_prefix _ _ _ _ _ Start Path))).
   unfold out in Count,Done |- *. subst h'. unfold retired. cbv zeta.
   assert (Freed : forall b, data = Some b -> remove_cell b B = Some (drop b B)).
-  { intros b Cell. pose proof (proj2 (proj2 (proj2 (proj2 At)))) as Body. rewrite Cell in Body.
-    destruct Body as [_ [gen Read]]. exact (remove_cell_drop _ _ _ Read). }
+  { intros b Cell. pose proof (proj2 (proj2 (proj2 (proj2 At)))) as Stored. rewrite Cell in Stored.
+    destruct Stored as [_ [gen Read]]. exact (remove_cell_drop _ _ _ Read). }
   split.
   - split; [exact At|]. split; [exact Own|]. split; [exact No|].
     split; [exact Later|]. split; [exact Same|]. split; [reflexivity|]. split; [reflexivity|].
@@ -161,4 +206,15 @@ Proof.
     destruct data as [b|].
     + pose proof (proj1 (R.removed _ _ _ (Freed b eq_refl))). lia.
     + lia.
+Qed.
+
+Theorem destruction : forall prior i sigma pi es E tau args k K own h,
+  let H := integrated prior in let s := launch i sigma pi in
+  start H source_octets (symbol i) s ->
+  NativeUnrTarget.path H s es (at_host E tau (PRunning (Invoke 88 args k) K own h)) ->
+  join own 88 args = JMember -> disposed prior i sigma pi es E tau args k K own h.
+Proof.
+  intros prior i sigma pi es E tau args k K own h H s Start Path J.
+  exact (destroy_at _ _ _ _ _ _ _ _
+    (integrated_call _ _ _ _ _ _ _ _ _ _ _ _ _ Start Path J) J).
 Qed.

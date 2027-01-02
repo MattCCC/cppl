@@ -116,32 +116,29 @@ Proof.
   all: split; [reflexivity|]; split; [reflexivity|]; cbn [blocks next]; lia.
 Qed.
 
-Definition appended prior i sigma pi es E tau j args k K own h :=
+Definition append_effect go E j args k K own h :=
   exists p v d t g data xs cap ns c' rw gs ms u r,
     args = [RLoc p;v] /\ push j v d /\ buffer_at E t (root p) g data xs cap h /\
     argument E h own t xs cap d ns c' rw /\
     bruns E (kernel_buffer E) (started_at E (Pending j args k K own h)) gs ms
       (NativeUnrBufferBound.finish u r) /\
     outcome E h t (root p) g data xs cap ns c' rw ms u r /\
-    completed prior i sigma pi es E tau k K own h gs u r /\
+    completion go k K own h gs u r /\
     memory (autos u) = memory (autos h) /\
     forall ex, r = Thrown ex ->
       memory (client u) = memory (client h) /\ memory (blocks u) = memory (blocks h) /\
       R.releases gs = obtained E h t xs cap /\ next (blocks u) = next (blocks h) + R.releases gs.
 
-Local Lemma member : forall prior i sigma pi es E tau j p arg d k K own h,
-  let H := integrated prior in let s := launch i sigma pi in
-  start H source_octets (symbol i) s ->
-  NativeUnrTarget.path H s es (at_host E tau (PRunning (Invoke j [RLoc p;arg] k) K own h)) ->
+Definition appended prior i sigma pi es E tau :=
+  append_effect (resumed_at prior i sigma pi es E tau) E.
+
+Local Lemma member : forall go E tau j p arg d k K own h,
+  member_site go E tau j [RLoc p;arg] k K own h ->
   join own j [RLoc p;arg] = JMember -> push j arg d ->
   whole own p = true -> fair own d = true ->
-  appended prior i sigma pi es E tau j [RLoc p;arg] k K own h.
+  append_effect go E j [RLoc p;arg] k K own h.
 Proof.
-  intros prior i sigma pi es E tau j p arg d k K own h H s Start Path J D Whole Fair.
-  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
-    as (events & _ & _ & _ & _ & _ & [_ All] & W).
-  destruct (All _ _ W) as (_ & [rho draw] & View & _).
-  set (i' := NativeUnrFreshHost.prepare prior i) in *.
+  intros go E tau j p arg d k K own h [(i' & [rho draw] & View) [_ Resume]] J D Whole Fair.
   destruct (observed_invoke _ _ _ _ _ _ _ _ _ _ View) as (Ow & _ & -> & T & G & Ac & Led).
   set (E := allocator (environment i')) in *.
   pose proof (object_held own G p (fun a X => proj1 (Ac a X)) Whole) as [_ Held].
@@ -199,8 +196,8 @@ Proof.
   assert (Started : bruns E (kernel_buffer E) (started_at E m) gs ms (NativeUnrBufferBound.finish u r)).
   { unfold started_at. now rewrite Joint. }
   destruct (restored _ _ _ _ _ _ _ _ _ _ _ _ _ _ Fits Post) as (Unit & Autos & Rollback).
-  assert (Done : completed prior i sigma pi es E tau k K own h gs u r).
-  { refine (return_unit _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ Start Path J Started Unit _).
+  assert (Done : completion go k K own h gs u r).
+  { refine (finish_at _ _ _ _ _ _ _ _ _ _ _ _ _ Resume Started Unit _).
     fold m. rewrite Joint. reflexivity. }
   exists p,arg,d,t,g,data,xs,cap,ns,c',rw,gs,ms,u,r.
   split; [reflexivity|]. split; [exact D|]. split; [exact At|]. split; [exact Arg|].
@@ -208,6 +205,20 @@ Proof.
   intros ex Failed. destruct (Rollback _ Failed) as [Client [Blocks Count]].
   split; [exact Client|]. split; [exact Blocks|].
   pose proof (proj2 Done) as Balance. unfold R.keys in Balance. rewrite Blocks in Balance. lia.
+Qed.
+
+Lemma push_at : forall go E tau j args k K own h,
+  member_site go E tau j args k K own h -> (j = 96 \/ j = 97)%positive ->
+  join own j args = JMember -> append_effect go E j args k K own h.
+Proof.
+  intros go E tau j args k K own h Site Id J.
+  assert (Ne : j <> 89%positive) by (destruct Id as [->| ->]; discriminate).
+  destruct (classified own j args Ne J) as [Cases|(mk & deed & p & Kind & _)].
+  - destruct Cases; try solve [destruct Id; discriminate].
+    + eapply member; [exact Site|exact J|constructor|assumption|].
+      now apply negb_true_iff.
+    + eapply member; [exact Site|exact J|constructor|assumption|reflexivity].
+  - destruct Kind; destruct Id; discriminate.
 Qed.
 
 Theorem push_back : forall prior i sigma pi es E tau j args k K own h,
@@ -218,11 +229,5 @@ Theorem push_back : forall prior i sigma pi es E tau j args k K own h,
   appended prior i sigma pi es E tau j args k K own h.
 Proof.
   intros prior i sigma pi es E tau j args k K own h H s Start Path Id J.
-  assert (Ne : j <> 89%positive) by (destruct Id as [->| ->]; discriminate).
-  destruct (classified own j args Ne J) as [Cases|(mk & deed & p & Kind & _)].
-  - destruct Cases; try solve [destruct Id; discriminate].
-    + eapply member; [exact Start|exact Path|exact J|constructor|assumption|].
-      now apply negb_true_iff.
-    + eapply member; [exact Start|exact Path|exact J|constructor|assumption|reflexivity].
-  - destruct Kind; destruct Id; discriminate.
+  exact (push_at _ _ _ _ _ _ _ _ _ (integrated_call _ _ _ _ _ _ _ _ _ _ _ _ _ Start Path J) Id J).
 Qed.

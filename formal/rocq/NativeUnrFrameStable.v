@@ -9,7 +9,7 @@ From CppL Require Import NativeExecution NativeCxxSyntax NativeCxxValue NativeCx
   NativeUnrBufferSteps NativeUnrBufferIndex NativeUnrBufferReturn NativeUnrBufferEndpoint
   NativeUnrBufferSize NativeUnrBufferSimple NativeUnrBufferClient NativeUnrBufferAgreement
   NativeUnrBufferContracts NativeUnrBufferCalls NativeUnrBufferDefinitions NativeUnrBufferGrants
-  NativeUnrBufferActive NativeUnrBufferLength NativeUnrIntegrated NativeUnrFrameCleanup.
+  NativeUnrBufferActive NativeUnrBufferLength NativeUnrIntegrated NativeUnrIntegratedAllocation NativeUnrFrameCleanup.
 From CppL Require NativeKernelOrderedTableRotate NativeUnrBufferBound NativeUnrLibrary NativeUnrFrameHistory NativeUnrMarks.
 Import ListNotations.
 Local Open Scope nat_scope.
@@ -165,25 +165,22 @@ Proof.
       * eexists. split; reflexivity.
 Qed.
 
-Definition returned prior i sigma pi es E tau j args k K own h :=
+Definition stable_at (go : member_continuation) E j args k K own h :=
   exists p d t g data xs cap gs u,
     local_method j args p d /\ buffer_at E t (root p) g data xs cap h /\
     flat_map NativeUnrBufferMachine.question gs = [] /\ R.releases gs = 0 /\
     preserved E own h (root p) t g data xs cap u d /\
-    NativeUnrTarget.path (integrated prior) (launch i sigma pi) (interval es gs (Action Control))
-      (at_host E tau (PRunning (k (answer own h (root p) g xs d)) K own u)).
+    go gs (Action Control) (PRunning (k (answer own h (root p) g xs d)) K own u).
 
-Theorem dispatch : forall prior i sigma pi es E tau j args k K own h,
-  let H := integrated prior in let s := launch i sigma pi in
-  start H source_octets (symbol i) s ->
-  NativeUnrTarget.path H s es (at_host E tau (PRunning (Invoke j args k) K own h)) ->
-  stable j -> join own j args = JMember -> returned prior i sigma pi es E tau j args k K own h.
+Definition returned prior i sigma pi es E tau :=
+  stable_at (resumed_at prior i sigma pi es E tau) E.
+
+Lemma dispatch_at : forall go E tau j args k K own h,
+  member_site go E tau j args k K own h -> stable j -> join own j args = JMember ->
+  stable_at go E j args k K own h.
 Proof.
-  intros prior i sigma pi es E tau j args k K own h H s Start Path Kind J.
+  intros go E tau j args k K own h [(i & draw & View) [_ Resume]] Kind J.
   destruct (inspected _ _ _ Kind J) as (p & d & Method & Wh).
-  destruct (NativeUnrIntegrated.inside prior _ _ _ _ _ _ Start Path)
-    as (events & _ & _ & _ & _ & _ & [_ All] & W).
-  destruct (All _ _ W) as (_ & draw & View & _).
   destruct (inputs _ _ _ _ _ _ _ _ _ _ _ _ View Method Wh) as (t & g & data & xs & cap & At & Safe).
   set (m := Pending j args k K own h).
   assert (Joint : joint_of (NativeUnrBufferJoin.member E) m =
@@ -199,15 +196,29 @@ Proof.
       destruct D; cbn [Marks.mark_role]; rewrite header_parts_header,Nat2Z.id; reflexivity. }
   destruct (NativeUnrBufferBound.ends _ _ _ _ _ (contract E own h _ _ _ _ _ _ _ _ _ Method At Safe))
     as (gs & ns & u & r & Run & _ & Silent & Storage & v & -> & Back).
-  assert (Done : NativeUnrTarget.path H s (interval es gs (Action Control))
-      (at_host E tau (PRunning (k (answer own h (root p) g xs d)) K own u))).
-  { refine (call_text _ _ _ _ _ _ _ _ _ _ _ _ _ _ ns u (Normal v) _ _ Start Path J _ _).
-    - unfold started_at. fold m. now rewrite Joint.
-    - unfold stepP, NativeUnrBufferEndpoint.advance, ppace. fold m.
-      cbn [fst snd NativeUnrBufferBound.finish parranges pstep pleave].
-      rewrite Joint. cbn [j_back]. now rewrite Back. }
+  assert (Body : bruns E (kernel_buffer E) (started_at E m) gs ns
+      (NativeUnrBufferBound.finish u (Normal v))).
+  { unfold started_at. fold m. now rewrite Joint. }
+  assert (Exit : stepP (E,(tau,PInside m (NativeUnrBufferBound.finish u (Normal v)))) =
+      Some (Action Control,(E,(tau,PRunning (k (answer own h (root p) g xs d)) K own u)))).
+  { unfold stepP, NativeUnrBufferEndpoint.advance, ppace. fold m.
+    cbn [fst snd NativeUnrBufferBound.finish parranges pstep pleave].
+    rewrite Joint. cbn [j_back]. now rewrite Back. }
+  destruct (deliver _ _ _ _ _ _ _ _ _ _ Resume Body Exit) as [Done Paid].
   exists p,d,t,g,data,xs,cap,gs,u. split; [exact Method|]. split; [exact At|].
   split; [now rewrite (bruns_questions _ _ _ _ _ _ Run)|]. split; [|exact (conj Storage Done)].
-  pose proof (release_count _ _ _ _ _ _ _ _ _ h u Start Path Done eq_refl eq_refl (or_introl eq_refl)) as Count.
+  pose proof (Paid u eq_refl (or_introl eq_refl)) as Count.
+  change (length (R.keys u) + R.releases gs + next (blocks h) =
+    length (R.keys h) + next (blocks u)) in Count.
   rewrite (proj1 (proj2 (proj2 Storage))),(proj1 (proj2 Storage)) in Count. lia.
+Qed.
+
+Theorem dispatch : forall prior i sigma pi es E tau j args k K own h,
+  let H := integrated prior in let s := launch i sigma pi in
+  start H source_octets (symbol i) s ->
+  NativeUnrTarget.path H s es (at_host E tau (PRunning (Invoke j args k) K own h)) ->
+  stable j -> join own j args = JMember -> returned prior i sigma pi es E tau j args k K own h.
+Proof.
+  intros prior i sigma pi es E tau j args k K own h H s Start Path Kind J.
+  exact (dispatch_at _ _ _ _ _ _ _ _ _ (integrated_call _ _ _ _ _ _ _ _ _ _ _ _ _ Start Path J) Kind J).
 Qed.
