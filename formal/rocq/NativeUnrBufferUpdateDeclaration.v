@@ -58,14 +58,14 @@ Definition decl_ok xs t x i :=
 Lemma typed_initial : forall clean xs env sc t i u K k,
   known clean xs env -> typed_init sc clean t i = true -> init_ok i = true ->
   local_type kernel_names sc (Text.declared env) t = Some u ->
-  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed (k v)) ->
+  (forall v, (forall q, v <> VPtr q) -> assignment_birth v -> scoped K closed (k v)) ->
   scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
     marks sc env u i k).
 Proof.
   intros * Env Typed Checked Look Ret. apply andb_prop in Typed as [Fixed Ty].
   rewrite (resolved_local _ _ _ _ _ _ _ _ Env Fixed) in Look. rewrite Look in Ty.
   destruct i as [|e|es|es]; try solve [destruct u; discriminate Ty].
-  - destruct u; try discriminate Ty; apply Ret; intros; discriminate.
+  - destruct u; try discriminate Ty; apply Ret; intros; first [exact I|discriminate].
   - cbn [Text.init_value]. unfold L.sequel.
     apply (@eval_scope focus record e Checked sc env ltac:(discriminate 1) (local_linked _ _ _ _ _ _ Env)).
     intro r. assert (TypeOf : ordinary_type u && local_kind u = true) by (destruct u;exact Ty).
@@ -93,7 +93,7 @@ Qed.
 Lemma key_initial : forall xs env sc t i u K k,
   known true xs env -> term_key sc t i = true -> init_ok i = true ->
   local_type kernel_names sc (Text.declared env) t = Some u ->
-  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> non_index v = true -> scoped K closed (k v)) ->
+  (forall v, (forall q, v <> VPtr q) -> assignment_birth v -> non_index v = true -> scoped K closed (k v)) ->
   scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
     marks sc env u i k).
 Proof.
@@ -147,19 +147,19 @@ Qed.
 
 Lemma fresh_string : forall env sc u K k,
   linked env -> local_type kernel_names sc (Text.declared env) (TyName "std::string" []) = Some u ->
-  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed (k v)) ->
+  (forall v, (forall q, v <> VPtr q) -> assignment_birth v -> scoped K closed (k v)) ->
   scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
     marks sc env u INone k).
 Proof.
   intros * Env Look Ret. destruct (string_type _ _ _ Env Look) as [->| ->].
-  - apply Ret;intros;discriminate.
+  - apply Ret;intros;first [exact I|discriminate].
   - exact I.
 Qed.
 
 Lemma pointer_initial : forall xs env sc t i s u K k,
   known true xs env -> pointer_loop sc t i s = true -> init_ok i = true ->
   local_type kernel_names sc (Text.declared env) t = Some u ->
-  (forall v, outside_builder v -> scoped K closed (k v)) ->
+  (forall v, assignment_birth v -> scoped K closed (k v)) ->
   scoped K closed (Text.init_value kernel_names kernel_global kernel_layout kernel_tables
     marks sc env u i k).
 Proof.
@@ -172,9 +172,9 @@ Proof.
   change (scoped K closed (L.given Construct (coerce kernel_layout conversion_depth RPtr v) k)).
   generalize conversion_depth. intros [|n];[exact I|].
   destruct v;try exact I.
-  - apply Ret. intros fs Eq. discriminate.
+  - apply Ret. exact I.
   - match goal with |- context [VInit ?l] => destruct l as [|w [|item tail]];try exact I end.
-    destruct w;try exact I. apply Ret. intros fs Eq. discriminate.
+    destruct w;try exact I. apply Ret. exact I.
 Qed.
 
 Lemma different_head : forall sc kind current env s k ret v, other_entry s = true ->
@@ -271,7 +271,7 @@ Proof.
   { intros * Home _. exact (Body _ Home (fun Eq => False_rect _ (Other Eq))). }
   apply orb_prop in Test as [Typed|Head].
   - intros K ret Return. unfold L.sequel.
-    assert (Finish : forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed
+    assert (Finish : forall v, (forall q, v <> VPtr q) -> assignment_birth v -> scoped K closed
       (Text.with_object kernel_tables marks None u v
         (fun p => execute sc kind current ((x,LObj ty p)::env) s k) ret)).
     { intros v Value Apart. apply begin_object; [intros a last;split;[intros q E;exact (False_rect _ (Value q E))|exact Apart]|exact (Ordinary v)|exact Return]. }

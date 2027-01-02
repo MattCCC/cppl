@@ -31,31 +31,53 @@ Definition local_names xs env :=
   linked env /\ forall x, In x xs -> forall p, binding_at env x p ->
     assignment_site p /\ (x = "key" -> key_place p).
 
-Definition outside_cache (f : positive) := negb (Pos.eqb f F_values_).
-Definition plain_name (x : string) :=
-  match intern kernel_names x with Some f => outside_cache f | _ => true end.
-
-Lemma field_site : forall q f, outside_cache f = true ->
+Lemma field_site : forall q f, plain_update_field f = true ->
   assignment_site (NativeCxxValue.member q f).
 Proof.
   intros * Plain. split.
   - intro Whole. exact (False_rect _ (O.inner_place _ _ _ _ Whole)).
-  - intros _ Eq. change (NativeCxxValue.path q ++ [PField f] = [] ++ [PField F_values_]) in Eq.
-    apply app_inj_tail in Eq as [_ Same]. injection Same as ->.
-    unfold outside_cache in Plain. rewrite Pos.eqb_refl in Plain. discriminate.
+  - intro. right. exists (NativeCxxValue.path q),f. exact (conj eq_refl Plain).
 Qed.
+
+Definition target_field (write : bool) f :=
+  if write then plain_update_field f else negb (Pos.eqb f F_values_).
+
+Definition target_site (write : bool) p :=
+  if write then assignment_site p else NativeCxxValue.path p <> [PField F_values_].
+
+Lemma target_assignment : forall write p, assignment_site p -> target_site write p.
+Proof.
+  intros [] p Site;[exact Site|]. intro Eq. destruct (proj2 Site eq_refl) as [Whole|(pre & f & Field & Plain)].
+  - congruence.
+  - rewrite Eq in Field. destruct pre as [|st pre].
+    + injection Field as <-. discriminate Plain.
+    + injection Field as _ Bad. destruct pre;discriminate Bad.
+Qed.
+
+Lemma target_member : forall write q f, target_field write f = true ->
+  target_site write (NativeCxxValue.member q f).
+Proof.
+  intros [] q f Test;[exact (field_site _ _ Test)|].
+  intro Eq. unfold NativeCxxValue.member in Eq.
+  cbn [NativeCxxValue.path] in Eq. destruct (NativeCxxValue.path q) as [|st pre].
+  - injection Eq as ->. discriminate Test.
+  - injection Eq as _ Bad. destruct pre;discriminate Bad.
+Qed.
+
+Definition plain_name write (x : string) :=
+  match intern kernel_names x with Some f => target_field write f | _ => true end.
 
 Definition member_target sc e :=
   match e with
   | EArrow (EId x [] as a) f =>
       negb (String.eqb x "std::is_same_v" || iterator_here marks sc a) &&
-      match field_slot f with Some s => outside_cache s | _ => false end
+      match field_slot f with Some s => plain_update_field s | _ => false end
   | _ => false end.
 
-Definition safe_target sc xs e :=
+Definition safe_target write sc xs e :=
   match named_slot e with
-  | Some (x,None) => existsb (String.eqb x) xs && negb (member_of x (reference_fields kernel_tables)) && plain_name x
-  | Some (_,Some f) => outside_cache f
+  | Some (x,None) => existsb (String.eqb x) xs && negb (member_of x (reference_fields kernel_tables)) && plain_name write x
+  | Some (_,Some f) => target_field write f
   | None => member_target sc e
   end.
 
@@ -66,7 +88,7 @@ Definition plain_value e :=
   | _ => false end.
 
 Definition update_site sc xs a b :=
-  numbers a && numbers b && (safe_target sc xs a || plain_value b).
+  numbers a && numbers b && (safe_target true sc xs a || plain_value b).
 
 Lemma member_at : forall sc a env K k, member_target sc a = true ->
   (forall r, (forall p, r = RLoc p -> assignment_site p) -> scoped K closed (k r)) ->
@@ -84,8 +106,8 @@ Proof.
   apply Ret. intros p Eq. injection Eq as <-. now apply field_site.
 Qed.
 
-Lemma assign_target : forall sc xs a env K k, local_names xs env -> safe_target sc xs a = true ->
-  (forall r, (forall p, r = RLoc p -> assignment_site p) -> scoped K closed (k r)) ->
+Lemma assign_target : forall write sc xs a env K k, local_names xs env -> safe_target write sc xs a = true ->
+  (forall r, (forall p, r = RLoc p -> target_site write p) -> scoped K closed (k r)) ->
   scoped K closed (evaluate sc env a k).
 Proof.
   intros * [Links Known] Site Ret. unfold safe_target in Site.
@@ -98,8 +120,8 @@ Proof.
       cbn [Text.eval]. rewrite Var. apply variable_origin. intros r Result.
       apply Ret. intros p ->. destruct (Result (proj1 (negb_true_iff _) Ref)) as [Bound|(q & f & Field & ->)].
       * apply existsb_exists in Here as (n & InList & Eq). apply String.eqb_eq in Eq. subst.
-        exact (proj1 (Known _ InList p Bound)).
-      * unfold plain_name in Safe. rewrite Field in Safe. now apply field_site.
+        apply target_assignment. exact (proj1 (Known _ InList p Bound)).
+      * unfold plain_name in Safe. rewrite Field in Safe. now apply target_member.
     + destruct a; try discriminate Name.
       match goal with args : list cty |- _ => destruct args; [|discriminate Name] end.
       cbn [named_slot] in Name. unfold field_slot in Name.
@@ -108,8 +130,8 @@ Proof.
       destruct (String.eqb _ _) eqn:Var; [discriminate|].
       cbn [Text.eval]. rewrite Var,Tag,Ref. unfold L.sequel.
       injection Name as _ <-. apply variable_result. intros r Result. apply (value_field_path _ _ _ _ _ _ Result).
-      intros z Inner. apply Ret. intros p Eq. destruct (Inner p Eq) as [q ->]. now apply field_site.
-  - apply member_at; [exact Site|exact Ret].
+      intros z Inner. apply Ret. intros p Eq. destruct (Inner p Eq) as [q ->]. now apply target_member.
+  - apply member_at; [exact Site|]. intros r T. apply Ret. intros p Eq. apply target_assignment. exact (T _ Eq).
 Qed.
 
 
@@ -123,7 +145,7 @@ Definition insert_expression xs e :=
   match e with
   | ECall (EMember a m) es =>
       put_method m && numbers a && forallb numbers es &&
-      (namedb a && safe_target check_scope xs a || cache_call xs m es)
+      (namedb a && safe_target false check_scope xs a || cache_call xs m es)
   | _ => false end.
 
 Lemma insert_call : forall i r args,
@@ -194,7 +216,7 @@ Qed.
 
 Lemma insert_plain : forall sc env a m es xs, local_names xs env ->
   numbers a = true -> forallb numbers es = true ->
-  (namedb a && safe_target check_scope xs a || cache_call xs m es) = true ->
+  (namedb a && safe_target false check_scope xs a || cache_call xs m es) = true ->
   respects (L.sequel (evaluate sc env a) (fun r =>
     L.operands false (Text.roles_in (Text.drops_self env)
       (Text.rests kernel_names kernel_global kernel_layout kernel_tables sc env)
@@ -203,9 +225,9 @@ Lemma insert_plain : forall sc env a m es xs, local_names xs env ->
 Proof.
   intros * Env N All Target. apply orb_prop in Target as [Ordinary|Key].
   - apply andb_prop in Ordinary as [Name Safe].
-    assert (Site : safe_target sc xs a = true).
+    assert (Site : safe_target false sc xs a = true).
     { unfold namedb in Name. unfold safe_target in *. destruct (named_slot a);[exact Safe|discriminate]. }
-    intros K k Ret. unfold L.sequel. apply (assign_target _ _ _ _ _ _ Env Site).
+    intros K k Ret. unfold L.sequel. apply (assign_target false _ _ _ _ _ _ Env Site).
     intros r Where. apply actual_scope;[discriminate 1|exact (proj1 Env)|exact (list_scope_checked _ All)| |exact Ret].
     intro args. unfold Text.table_method, Text.table_call.
     destruct (table_here _ _ _);[|apply library_scope].
@@ -213,7 +235,7 @@ Proof.
     destruct (@table_choice focus record _ _ _ eq_refl Call) as [Usual|[_ [Put _]]].
     + now apply ordinary_call.
     + apply insert_call;[exact Put|]. destruct r as [v|p|p];try exact I.
-      intro Eq. exact (False_rect _ (proj2 (Where p eq_refl) eq_refl Eq)).
+      intro Eq. exact (False_rect _ (Where p eq_refl Eq)).
   - apply bind_scope;[exact (@eval_scope focus record _ N sc env ltac:(discriminate 1) (proj1 Env))|].
     intro r. exact (key_call _ _ _ _ _ _ _ Env Key All).
 Qed.
@@ -288,7 +310,7 @@ Proof.
   apply andb_prop in Test as [N Check]. apply andb_prop in N as [A B].
   cbn [Text.eval]. unfold L.sequel. apply orb_prop in Check as [Target|Value].
   - apply (eval_scope _ B sc env ltac:(discriminate 1) (proj1 Env)). intro r.
-    apply (assign_target _ _ _ _ _ _ Env Target). intros [v|p|p] Place; [exact I| |exact I].
+    apply (assign_target true _ _ _ _ _ _ Env Target). intros [v|p|p] Place; [exact I| |exact I].
     apply assign_at; [|exact Ret]. destruct r; cbn [allowed_source];[intro| | ];exact (Place p eq_refl).
   - apply (permitted_rhs _ _ _ _ _ (proj1 Env) B Value). intros r Scalar.
     apply (eval_scope _ A sc env ltac:(discriminate 1) (proj1 Env)). intros [v|p|p]; [exact I| |exact I].

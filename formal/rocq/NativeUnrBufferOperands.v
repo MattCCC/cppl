@@ -145,7 +145,7 @@ Ltac scope_steps extra :=
   | |- respects (L.iterator _ _) => apply iterator_scope
   | |- respects (L.pointee _) => apply pointee_scope
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
-  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I|exact I]
+  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I|source_container]
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.peek _) => apply peek_scope
   | |- respects (L.part _ _) => intros ? ? H g; apply H
@@ -232,17 +232,27 @@ Proof. intros op x y K k Ret. apply binary_scoped. intros. apply Ret. Qed.
 Definition needs_site v :=
   match v with VPtr None | VInt _ _ | VStr _ | VOrder _ => False | _ => True end.
 
+Lemma converted_structure : forall layout n t v w, coerce layout n t v = Some w ->
+  structure w -> needs_site v.
+Proof.
+  intros layout n. induction n as [|n IH];intros t v w Conv Form;[discriminate|].
+  destruct v;try exact I.
+  all: try match goal with p : option place |- _ => destruct p;[exact I|] end.
+  all: destruct t;cbn [coerce] in Conv;try discriminate Conv;
+    repeat lazymatch type of Conv with
+    | (if ?b then _ else _) = _ => destruct b;try discriminate
+    | option_map _ ?o = _ => destruct o eqn:Sub;try discriminate
+    end.
+  all: injection Conv as <-;cbn [structure] in Form;try contradiction; exact (IH _ _ _ Sub Form).
+Qed.
+
 Lemma adapted_structure : forall la old v w,
   adapt la old v = Some w -> structure w -> needs_site v.
 Proof.
-  intros la old v w Ok Large. destruct v;try exact I.
+  intros * Ok Large. destruct v;try exact I.
   all: try match goal with p : option place |- _ => destruct p;[exact I|] end.
   all: destruct old;cbn [adapt] in Ok;try discriminate Ok;
-       try solve [injection Ok as <-;contradiction].
-  all: generalize dependent conversion_depth;intros [|n] Ok;[discriminate|].
-  all: try match type of Ok with context [Pos.eqb ?tag s_pair] => destruct (Pos.eqb tag s_pair);discriminate Ok end.
-  all: cbn [coerce] in Ok; match type of Ok with
-    option_map _ ?x = _ => destruct x;[injection Ok as <-;contradiction|discriminate] end.
+       first [injection Ok as <-;contradiction|exact (converted_structure _ _ _ _ _ Ok Large)].
 Qed.
 
 Definition allowed_value p v := needs_site v -> assignment_site p.

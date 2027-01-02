@@ -46,29 +46,28 @@ Proof.
 Qed.
 
 Definition local_kind t :=
-  match t with RClass c => negb (Pos.eqb c C_Builder) | _ => true end.
+  match t with RClass c => tracked_class c | _ => true end.
 
 Lemma distinct_local : forall t w, ordinary_type t = true -> local_kind t = true ->
-  has_type t w = true -> outside_builder w.
+  has_type t w = true -> assignment_birth w.
 Proof.
-  intros t w Ty Apart Kind fs ->. destruct t;try discriminate Ty;try discriminate Kind.
-  cbn [local_kind] in Apart. cbn [has_type] in Kind. apply negb_true_iff in Apart.
-  apply Pos.eqb_eq in Kind. subst. discriminate Apart.
+  intros t w Ty Apart Kind. destruct t;try discriminate Ty;destruct w;try discriminate Kind;try exact I.
+  cbn [has_type] in Kind. apply Pos.eqb_eq in Kind. subst. exact Apart.
 Qed.
 
 Lemma separate_object : forall layout n t v w, ordinary_type t = true -> local_kind t = true ->
-  coerce layout n t v = Some w -> outside_builder w.
+  coerce layout n t v = Some w -> assignment_birth w.
 Proof.
-  intros layout [|n] t v w Ty Apart Conv fs Eq; [discriminate|]. subst w.
+  intros layout [|n] t v w Ty Apart Conv; [discriminate|].
   destruct t; try discriminate Ty; destruct v; cbn [coerce] in Conv; try discriminate Conv.
   all: repeat lazymatch type of Conv with
     | (if has_type ?t ?v then _ else _) = _ => destruct (has_type t v) eqn:Right;
-        [apply (distinct_local _ _ Ty Apart Right fs); congruence|try discriminate Conv]
+        [injection Conv as <-;exact (distinct_local _ _ Ty Apart Right)|try discriminate Conv]
     | (if ?b then _ else _) = _ => destruct b; try discriminate Conv
     | (match ?s with _ => _ end) = _ => destruct s; try discriminate Conv
     | option_map _ ?o = _ => destruct o;cbn [option_map] in Conv; try discriminate Conv
     end.
-  all: injection Conv as Same _;subst;discriminate Apart.
+  all: injection Conv as <-;first [exact I|exact Apart].
 Qed.
 
 Section Bindings.
@@ -124,7 +123,7 @@ Proof.
   - intros y Here p (t & Loc). cbn [assoc] in Loc.
     destruct (String.eqb y x) eqn:E.
     + destruct Loc as [At|At]; [injection At as _ <-|discriminate].
-       apply String.eqb_eq in E. subst y. split;[split;[intro;exact Home|discriminate]|].
+       apply String.eqb_eq in E. subst y. split;[split;[intro;exact Home|intro;now left]|].
        intro Named. split;[reflexivity|exact (Key Named)].
     + destruct Here as [->|Here]; [rewrite String.eqb_refl in E; discriminate|].
       exact (Known _ Here _ (ex_intro _ t Loc)).
@@ -143,7 +142,7 @@ Proof.
 Qed.
 
 Lemma into_object : forall t r K k, ordinary_type t = true -> local_kind t = true ->
-  (forall v, (forall q, v <> VPtr q) -> outside_builder v -> scoped K closed (k v)) ->
+  (forall v, (forall q, v <> VPtr q) -> assignment_birth v -> scoped K closed (k v)) ->
   scoped K closed (L.into kernel_layout t r k).
 Proof.
   intros * Ty Apart Ret.

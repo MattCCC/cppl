@@ -20,6 +20,12 @@ Print Assumptions NativeUnrTableCacheTag.typed_value
   NativeUnrTableCacheTag.keeps_non_index
   NativeUnrTableCacheTag.key_store
   NativeUnrTableCacheTag.key_not_index
+  NativeUnrTableCacheTag.recorded_frames
+  NativeUnrTableCacheTag.inspected_write
+  NativeUnrTableCacheTag.structural_write
+  NativeUnrTableCacheTag.protected_container
+  NativeUnrTableCacheTag.continue_exclusion
+  NativeUnrTableCacheTag.excludes_declared
   NativeUnrTableCacheTag.key_frames
   NativeUnrTableCacheTag.launch_keys
   NativeUnrTableCacheTag.launched_cache

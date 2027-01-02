@@ -1,5 +1,7 @@
 From CppL Require NativeUnrBufferUpdateExpr.
 Print Assumptions NativeUnrBufferUpdateExpr.member_at
+  NativeUnrBufferUpdateExpr.target_assignment
+  NativeUnrBufferUpdateExpr.target_member
   NativeUnrBufferUpdateExpr.assign_target
   NativeUnrBufferUpdateExpr.binary_value_at
   NativeUnrBufferUpdateExpr.permitted_rhs

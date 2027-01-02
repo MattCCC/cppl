@@ -216,13 +216,16 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.declared_slot
   NativeUnrCheckSlots.charged_slot
   NativeUnrCheckSlots.header_age
+  NativeUnrCheckSlots.opening_state_with
   NativeUnrCheckSlots.opening_state
   NativeUnrCheckSlots.nested_header
   NativeUnrCheckSlots.installed_payload
   NativeUnrCheckSlots.nested_loan
   NativeUnrCheckSlots.nested_step
+  NativeUnrCheckSlots.opening_route_with
   NativeUnrCheckSlots.opening_route
   NativeUnrCheckSlots.birth_installation
+  NativeUnrCheckSlots.retained_header
   NativeUnrCheckSlots.payload_path
   NativeUnrCheckSlots.vacated_source
   NativeUnrCheckSlots.moved_source
@@ -260,6 +263,7 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.payload_fields
   NativeUnrCheckSlots.selected_fields
   NativeUnrCheckSlots.payload_projection
+  NativeUnrCheckSlots.physical_copy
   NativeUnrCheckSlots.nested_owner
   NativeUnrCheckSlots.direct_owner
   NativeUnrCheckSlots.difference_selection
@@ -277,6 +281,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.armed_payment
   NativeUnrCheckSlots.at_zero_after_change
   NativeUnrCheckSlots.zero_after_change
+  NativeUnrCheckSlots.nested_object
+  NativeUnrCheckSlots.pair_write
+  NativeUnrCheckSlots.term_pair_write
   NativeUnrCheckSlots.map_effect_at
   NativeUnrCheckSlots.term_write_at_zero
   NativeUnrCheckSlots.term_edit_at_zero
@@ -301,13 +308,23 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckSlots.width_after_update
   NativeUnrCheckSlots.rewritten_payload
   NativeUnrCheckSlots.stamped_at
+  NativeUnrCheckSlots.payload_history_with
   NativeUnrCheckSlots.payload_history
+  NativeUnrCheckSlots.expression_assignment
+  NativeUnrCheckSlots.assigned_prefix
+  NativeUnrCheckSlots.fixed_update
+  NativeUnrCheckSlots.placed_at_source
+  NativeUnrCheckSlots.fixed_expression
+  NativeUnrCheckSlots.fixed_guard
   NativeUnrCheckSlots.width_at_source
   NativeUnrCheckSlots.earlier_width
   NativeUnrCheckSlots.width_in_course
   NativeUnrCheckSlots.selected_since_opening
+  NativeUnrCheckSlots.selection_lifetime
   NativeUnrCheckSlots.opening_width
   NativeUnrCheckSlots.integral_bill
+  NativeUnrCheckSlots.release_or_match
+  NativeUnrCheckSlots.changed_receipt_at
   NativeUnrCheckSlots.transferred_at_opening
   NativeUnrCheckSlots.charged_headers
   NativeUnrCheckInputs.guarded_contracts

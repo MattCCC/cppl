@@ -3410,12 +3410,15 @@ Proof.
   exact (Nat.lt_irrefl _ (Nat.lt_le_trans _ _ _ (Below _ _ CellAt) (Low _ Age Fresh))).
 Qed.
 
-Definition placed_since i init (y z : Route.point) q g depth T size :=
+Definition placed_since_with i init (y z : Route.point) q g depth T size (origin : drawing -> Prop) :=
   exists theta start events last,
     reached i init theta start /\ P.observes i (snd y) start /\
     course drawing reply event count (stepping i) theta start events last /\
     P.observes i (snd z) last /\
-    NativeUnrCheckSlots.width_write i theta start events last (root q) g depth T size.
+    origin start /\ NativeUnrCheckSlots.width_write i theta start events last (root q) g depth T size.
+
+Definition placed_since i init y z q g depth T size :=
+  placed_since_with i init y z q g depth T size (fun _ => True).
 
 Lemma payload_from_client : forall i init (es : list event) R b site policy tau own h q f K,
   let p := at_host i tau own h (Load q f) K in
@@ -3454,7 +3457,7 @@ Proof.
   destruct (NativeUnrCheckSlots.width_at_source _ _ _ _ _ _ Ow Led Course _ _ _ _ _ _ _ _
     First eq_refl Low Live Read Positive Width) as [(j & v & EarlierGen & Found & AtWidth)|[Changed Event]].
   2: { split;[exact Changed|]. split;[exact Low|]. eexists theta,start,events,_. exact
-         (conj Led (conj Observed (conj Course (conj Final Event)))). }
+         (conj Led (conj Observed (conj Course (conj Final (conj I Event))))). }
   exfalso.
   destruct ((proj2 (NativeUnrCheckSlots.width_shape _ _ _ _ AtWidth)) Positive (at_cell (root q)))
     as (l & Shape).
@@ -3669,7 +3672,8 @@ Definition opened_width i init es z q h depth T size start node :=
     Route.stepP (r,v) = Some (BeginCell val,(t,w)) /\ runs (t,w) post z /\
     NativeUnrCheckSlots.opens_slot (root q) r v (BeginCell val) t /\
     (installed_width i init es z q depth T size prefix r v (fst t) val \/
-     (0 < h /\ placed_since i init (t,w) z q h depth T size)).
+     (0 < h /\ placed_since_with i init (t,w) z q h depth T size
+       (NativeUnrTableCacheTag.declared_value i (root q) val))).
 
 Lemma birth_width : forall i init es z q h s body start node val,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -3682,7 +3686,7 @@ Lemma birth_width : forall i init es z q h s body start node val,
 Proof.
   intros * Ready Ow Fit Earlier Prior
     (prefix & r & v & t & w & post & pi & d & events & last & first & Cut & Begin & Step & End & Slot &
-      Reached & Start & Entry & Birth & Course & Final & Store & Clock & Old & Live & _) Open Read.
+      Reached & Start & Entry & Birth & Course & Final & Store & Clock & Old & Live & Declared & _) Open Read.
   intros * Positive Width.
   destruct (Open _ _ _ _ _ _ _ Cut Begin Step Slot) as (e & y & rest & Part & One & More).
   exists prefix,r,v,val,t,w,post,e,y,rest.
@@ -3690,7 +3694,7 @@ Proof.
   destruct (NativeUnrCheckSlots.width_at_source _ _ _ _ _ _ Ow Reached Course _ _ _ _ _ _ _ _
     Entry Store Old Live Read Positive Width) as [(gen & x & _ & Found & At)|[New Written]].
   2: { right. split;[exact New|]. exists pi,d,events,last.
-       exact (conj Reached (conj Start (conj Course (conj Final Written)))). }
+       exact (conj Reached (conj Start (conj Course (conj Final (conj Declared Written))))). }
   left. rewrite Birth in Found. injection Found as <- <-.
   pose proof (NativeUnrCheckSlots.width_shape _ _ _ _ At) as [Bad Shape].
   destruct (Shape Positive (at_cell (root q))) as (p & Hit).
@@ -3737,10 +3741,12 @@ Proof.
   exact (birth_width _ _ _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Opened Open Here _ _ _ Positive Width).
 Qed.
 
-Definition selected_lifetime i init es z q h l T rows :=
-  rows = ([] : list (value * value)) \/
+Definition selected_lifetime i init es z q h l T rows val :=
   ~ Forall (fun st => st=PSome) (NativeCxxValue.path l) \/
-  registered_width i init es z q h (List.length (NativeCxxValue.path l)) T (List.length rows).
+  (NativeUnrCheckSlots.selected_residence i init es z (root q) h
+    (List.length (NativeCxxValue.path l)) val /\
+   (rows = ([] : list (value * value)) \/
+    registered_width i init es z q h (List.length (NativeCxxValue.path l)) T (List.length rows))).
 
 Lemma optional_path : forall path, Forall (fun st => st=PSome) path ->
   path = List.repeat PSome (List.length path).
@@ -3751,21 +3757,27 @@ Qed.
 Lemma selected_after_insertion : forall i init es z q s h body l T rows ty x val,
   ready i -> owed i -> fit (environment i) -> earlier i init (List.length es) ->
   receivers_before i init (List.length es) ->
+  NativeUnrBufferDefinitions.checking i ->
+  (forall last, P.observes i (snd (z : Route.point)) last -> NativeUnrOpaque.store_of (snd last) = Some s /\
+    ~ NativeUnrTableStable.retired (root q) (snd last)) ->
   NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val ->
   charged_operand i init es z q s ->
   lookup (root q) (memory s) = Some (Cell h body) ->
   path_get (NativeCxxValue.path l) body =
     Some (NativeUnrCheckSlots.loaded_expression F_terms T rows F_constant ty x) ->
-  selected_lifetime i init es z q h l T rows.
+  selected_lifetime i init es z q h l T rows val.
 Proof.
-  intros * Ready Ow Fit Earlier Prior Opened Paid Here Get.
-  destruct rows as [|r rows];[now left|right].
+  intros * Ready Ow Fit Earlier Prior Check Final Opened Paid Here Get.
   destruct (Forall_dec (fun st => st=PSome) (fun st => ltac:(destruct st;first [left;reflexivity|right;discriminate]))
       (NativeCxxValue.path l)) as [Auto|Bad];[right|now left].
   set (depth := List.length (NativeCxxValue.path l)).
   pose proof (optional_path _ Auto) as Path. fold depth in Path.
-  assert (Width : NativeUnrCheckSlots.terms_width depth T (List.length (r::rows)) body).
-  { exists (r::rows),[(F_constant,VInt ty x)]. split;[now rewrite <- Path|reflexivity]. }
+  assert (Width : NativeUnrCheckSlots.terms_width depth T (List.length rows) body).
+  { exists rows,[(F_constant,VInt ty x)]. split;[now rewrite <- Path|reflexivity]. }
+  split.
+  { exact (NativeUnrCheckSlots.selection_lifetime _ _ _ _ _ _ _ _ _ _
+      Ready Check Ow Fit Earlier Prior Here (proj1 (NativeUnrCheckSlots.width_shape _ _ _ _ Width)) Final Opened). }
+  destruct rows as [|r rows];[now left|right].
   exact (receipt_width _ _ _ _ _ _ _ _ _ _ _ _ Ready Ow Fit Earlier Prior Opened Paid Here Width ltac:(cbn;lia)).
 Qed.
 
@@ -3778,8 +3790,8 @@ Definition charge_case i init es z q (f : value -> command) s :=
     root l = root q /\
     NativeCxxValue.path l = NativeCxxValue.path q ++ List.repeat PSome d /\
     path_get (NativeCxxValue.path l) body = Some payload /\
-    selected_lifetime i init es z q h l T rows /\
-    (exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val) /\
+    (exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val /\
+      selected_lifetime i init es z q h l T rows val) /\
     ((fetch (memory s) l = None /\ version q = None /\ version l = Some 0 /\ h <> 0 /\ d <> 0) \/
      (fetch (memory s) l = Some payload /\
        (NativeKernelExpressionRead.read_expression payload = None \/
@@ -3792,7 +3804,10 @@ Definition charge_case i init es z q (f : value -> command) s :=
             (~ Forall (fun st => st=PSome) (NativeCxxValue.path q) \/
              exists depth, NativeCxxValue.path l = List.repeat PSome depth /\
                registered_width i init es z q h depth T_terms (List.length rs) /\
-               (h = 0 -> automatic_charge i init es z q l rs))))))).
+               ((h = 0 /\ automatic_charge i init es z q l rs) \/
+                (0 < h /\ exists val,
+                  NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val /\
+                  NativeUnrCheckSlots.changed_receipt i init es z (root q) depth val l rs)))))))).
 
 Lemma receipt_charge : forall i init es z q f K s pi choices,
   ready i -> fit (environment i) -> earlier i init (List.length es) ->
@@ -3802,7 +3817,7 @@ Lemma receipt_charge : forall i init es z q f K s pi choices,
   terminal_read i init es z q f K s -> charge_case i init es z q f s.
 Proof.
   intros * Ready Fit Earlier Prior Checking Owed Past Open Paid (R & site & tau & own & mem & raw & l & x & ds & k & final & a & Source & ZEnd &
-    _ & _ & Read & Hit & Ask & _ & _ & _ & _ & _ & _ & Missing).
+    Trace & _ & Read & Hit & Ask & _ & _ & _ & _ & _ & _ & Missing).
   destruct (NativeUnrCheckSlots.selected_fields _ _ _ _ _ Read Hit)
     as (h & body & d & first & T & rows & last & ty & Here & At & Root & Path & Get & Selected & Decoded).
   pose proof Get as Projected. rewrite Path,NativeCxxLogic.path_get_app,At in Projected.
@@ -3814,17 +3829,19 @@ Proof.
   apply andb_prop in Names as [First Last]. apply Pos.eqb_eq in First,Last. subst first last.
   exists raw,l,x,ds,k,h,body,d,T,rows,ty.
   refine (conj Read (conj Hit (conj Ask (conj Here (conj At (conj Root (conj Path (conj Get _)))))))).
-  assert (Generation : exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val).
-  { destruct Open as (_ & _ & prefix & r & v & val & t & w & post & Cut & Beg & Step & End & Slot & _).
-    exists val. refine (NativeUnrCheckSlots.selected_since_opening _ _ _ _ _ _ _ _
-      Ready Owed Fit Earlier Here _ prefix r v val t w post Cut Beg Step End Slot).
-    intros last Seen. rewrite ZEnd in Seen. rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 Seen)).
+  assert (Final : forall last, P.observes i (snd z) last ->
+    NativeUnrOpaque.store_of (snd last) = Some s /\ ~ NativeUnrTableStable.retired (root q) (snd last)).
+  { intros last Seen. rewrite ZEnd in Seen. rewrite (NativeUnrTableReceivers.running_source _ _ _ _ _ _ _ (proj1 Seen)).
     subst s. split;[reflexivity|]. intros [_ Gone].
     exact (Gone (in_map fst _ _ (NativeUnrBufferAgreement.lookup_in _ _ _ Here))). }
+  assert (Generation : exists val, NativeUnrCheckSlots.selected_generation i init es z (root q) h body s val).
+  { destruct Open as (_ & _ & prefix & r & v & val & t & w & post & Cut & Beg & Step & End & Slot & _).
+    exists val. exact (NativeUnrCheckSlots.selected_since_opening _ _ _ _ _ _ _ _
+      Ready Owed Fit Earlier Here Final prefix r v val t w post Cut Beg Step End Slot). }
   split.
-  { destruct Generation as [val Opened]. exact (selected_after_insertion _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      Ready Owed Fit Earlier Prior Opened Paid Here Get). }
-  split;[exact Generation|].
+  { destruct Generation as [val Opened]. exists val. split;[exact Opened|].
+    exact (selected_after_insertion _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      Ready Owed Fit Earlier Prior Checking Final Opened Paid Here Get). }
   destruct Selected as [Have|Stale];[right;split;[exact Have|]|now left].
   destruct Decoded as [Bad|[rs Eq]];[now left|right].
   destruct rs as [|r rs];[now left|right]. exists (r::rs). split;[exact Eq|]. split;[discriminate|].
@@ -3835,22 +3852,30 @@ Proof.
          ltac:(discriminate) cont) in Copy. injection Copy as Bill _. exact (Wrong Bill). }
   right. assert (Exact : ds = copy_needs (enc_expression (r::rs) x))
     by (rewrite NativeUnrTableStored.expression_needs;exact Fee).
-  split;[exact Exact|]. split.
+  assert (Absent : ~ NativeUnrTableDonors.owner (fst (fst z)) s l (r::rs)).
   { intro Owner. rewrite ZEnd in Owner. apply Missing. left. exists raw,l,x,ds,k.
     refine (conj Read (conj Hit (conj Ask _))). exists (r::rs).
     split;[exact Have|]. split;[exact Owner|]. split;[discriminate|exact Fee]. }
+  split;[exact Exact|]. split;[exact Absent|].
   destruct (Forall_dec (fun st => st=PSome) (fun st => ltac:(destruct st;first [left;reflexivity|right;discriminate]))
       (NativeCxxValue.path q)) as [Auto|Bad];[right|now left].
   pose proof (optional_path _ Auto) as AutoQ.
   assert (PathL : NativeCxxValue.path l = List.repeat PSome (List.length (NativeCxxValue.path q) + d)).
   { rewrite Path,List.repeat_app. now rewrite <- AutoQ. }
-  eexists _. split;[exact PathL|]. split.
-  { destruct Generation as [val Opened].
-    refine (receipt_width _ _ _ _ _ _ _ _ _ _ T_terms (List.length (r::rs)) Ready Owed Fit Earlier Prior Opened Paid Here _ ltac:(cbn;lia)).
-    exists (enc_terms (r::rs)),[(F_constant,V_wide x)].
+  set (depth := List.length (NativeCxxValue.path q) + d) in *.
+  assert (Width : NativeUnrCheckSlots.terms_width depth T_terms (List.length (r::rs)) body).
+  { exists (enc_terms (r::rs)),[(F_constant,V_wide x)].
     split;[rewrite <- PathL,Get,Eq;reflexivity|apply length_map]. }
-  intros ->. exact (automatic_after_receipt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    Open Paid Read Hit Ask Here Auto Have ltac:(discriminate) Exact).
+  destruct Generation as [val Opened]. exists depth. split;[exact PathL|]. split.
+  { exact (receipt_width _ _ _ _ _ _ _ _ _ _ _ _ Ready Owed Fit Earlier Prior Opened Paid Here Width ltac:(cbn;lia)). }
+  destruct h as [|h].
+  - left. split;[reflexivity|]. exact (automatic_after_receipt _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      Open Paid Read Hit Ask Here Auto Have ltac:(discriminate) Exact).
+  - right. split;[lia|]. exists val. split;[exact Opened|].
+    refine (NativeUnrCheckSlots.changed_receipt_at _ _ _ _ _ (S h) _ _ _ _ _
+      Ready Owed Fit Earlier Prior Trace Root PathL Absent _).
+    exact (NativeUnrCheckSlots.selection_lifetime _ _ _ _ _ _ _ _ _ _
+      Ready Checking Owed Fit Earlier Prior Here (proj1 (NativeUnrCheckSlots.width_shape _ _ _ _ Width)) Final Opened).
 Qed.
 
 Definition read_evidence i init es z q f K s :=

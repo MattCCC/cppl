@@ -70,7 +70,7 @@ Proof.
   apply given_scope. intro. cbn [L.acquire L.store scoped].
   left. split; [apply Container|exact Field].
   - apply checked_store; [intro;exact Seen|exact I].
-  - exists rows. exact Source.
+  - source_container.
 Qed.
 
 Lemma any_result : ordinary_swaps = true -> forall layout r v,

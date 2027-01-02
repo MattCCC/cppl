@@ -235,13 +235,16 @@ Proof.
     + destruct Lost as [[_ Bad]|[Path Bad]].
       * pose proof (@store_rest (watched a) _ _ _ TypeOf) as Container.
         destruct w;try contradiction;discriminate.
-      * destruct w;try discriminate Bad. destruct Tag as [rs Same].
+      * destruct w;try discriminate Bad. destruct Tag as [rs [Same _]].
         specialize (Same Root Path). cbn [cache_tag] in Bad, Same. congruence.
     + discriminate.
     + assert (Large : structure w).
       { destruct Lost as [[_ Bad]|[_ Bad]];destruct w;try exact I;discriminate. }
       destruct (Assigned Flag Large) as [Whole Field].
-      destruct Lost as [[At _]|[At _]];[exact (Whole At Root)|exact (Field eq_refl At)].
+      destruct Lost as [[At _]|[At _]];[exact (Whole At Root)|].
+      destruct (Field eq_refl) as [Full|(head & f & Tail & Allowed)];[congruence|].
+      rewrite At in Tail. change ([] ++ [PField F_values_] = head ++ [PField f]) in Tail.
+      apply app_inj_tail in Tail as [_ Eq]. injection Eq as <-. discriminate Allowed.
     + exact (Apart (proj1 (Index eq_refl))).
   - exact (Apart (proj1 (Index eq_refl))).
 Qed.
@@ -334,7 +337,7 @@ Proof.
     refine (cache_frame_step _ _ _ _ Edge0
       (future_frames _ _ _ _ Check Ow BeginAt (Nat.le_refl (next s))) (or_introl (Nat.le_refl _)) _).
     intros w h J t Eq [_ Apart]. injection Eq as <- <- <- <-.
-    exact (False_rect _ (Apart fs eq_refl)). }
+    discriminate Apart. }
   pose proof (followed_before _ _ _ _ _ Prefix) as Earlier.
   destruct (suffix_later _ _ _ Check Ow Earlier Start) as [Now Later].
   pose proof (Nat.lt_le_trans _ _ _ (Nat.lt_succ_diag_r (next s)) (O.later_bound _ _ Later)) as Below.
@@ -439,6 +442,105 @@ Proof.
   exact (diff_true_false (eq_trans (eq_sym Still) After)).
 Qed.
 
+Definition earlier_read i z p v :=
+  exists H sigma x k K s u,
+    let start := (H,(sigma,Running x K s)) in
+    led i H (snd start) /\ (x = Load p k \/ x = Peek p k) /\
+    fetch (memory s) p = Some v /\ advances i start u /\ NativeUnrBufferOrigins.follows i u z.
+
+Definition trace_updates sites allow :=
+  TraceUpdates sites (NativeUnrBufferUpdateScan.alternative sites (inr allow)).
+
+Lemma recorded_frames : forall i z sites (allow : place -> value -> Prop),
+  (forall p v, earlier_read i z p v -> allow p v) ->
+  (forall a v k, allocation i z a v k -> update_birth sites a v (tracked_birth v (k (at_cell a)))) ->
+  forall G d, owed i -> led i G d -> NativeUnrBufferOrigins.follows i (G,d) z ->
+  @in_frames (Reading allow) (trace_updates sites allow) (snd d).
+Proof.
+  intros * Read Birth G d Ow Run. induction Run as [sigma|G [sigma x] pick e y Run IH Step];intro Tail.
+  - eexists. apply (@begun_in (trace_updates sites allow) (Reading allow) startable i Ow).
+    destruct i;reflexivity.
+  - assert (Edge : advances i (G,(sigma,x)) (ghosted G x,y)).
+    { split;[reflexivity|]. exists pick,e. exact Step. }
+    specialize (IH (rt_trans _ _ _ _ _ (rt_step _ _ _ _ Edge) Tail)).
+    assert (Seen : @reviewed_at (trace_updates sites allow) (Reading allow) x).
+    { split.
+      - intros p k K s v [-> | ->] Get;apply Read;
+          eexists G,sigma,_,k,K,s,_;refine (conj Run (conj _ (conj Get (conj Edge Tail))));auto.
+      - intros v k K s ->. apply Birth. exists G,sigma,K,s. split;[exact Run|]. split;[reflexivity|].
+        injection Step as _ <-. exact Tail. }
+    unfold stepping, pace in Step.
+    destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y']|] eqn:One;[|discriminate].
+    injection Step as _ Eq. subst y.
+    exact (@in_frames_if (Reading allow) (trace_updates sites allow) _ _ _ _ _ Seen IH
+      (NativeUnrBufferUpdateEntry.updated_entry sites (inr allow) x IH) One).
+Qed.
+
+Lemma inspected_write : forall sites allow K s p w k,
+  @in_frames (Reading allow) (trace_updates sites allow) (Running (Write true p w k) K s) ->
+  (container_value w /\ @same_container (Reading allow) p w) \/
+  ((exists old, fetch (memory s) p = Some old /\ changed old true w) /\
+   (structure w -> writable_assignment p /\ (path p = [] -> sites (root p)))) \/
+  subscript_place p.
+Proof.
+  intros * (_ & _ & fresh & Code & _ & _ & Read & _).
+  change (@scoped (trace_updates sites allow) (Reading allow)
+    K fresh (Write true p w k)) in Code.
+  destruct Code as [[Site _]|(q & x & r & Seen & Flag & Index & Ret & _)].
+  - remember true as b eqn:Flag in Site.
+    destruct Site as [p w TypeOf Tag|p f w Born Key Init|b p old w Seen Op [_ Assigned]|q x Seen Index].
+    + left. exact (conj (proj2 TypeOf) Tag).
+    + discriminate.
+    + right. left. split.
+      * exists old. split;[exact (Read _ _ Seen)|]. rewrite <- Flag. exact (proj2 Op).
+      * intro Large. destruct (Assigned Flag Large) as [Whole Field]. exact (conj (Field eq_refl) Whole).
+    + right. right. exact (proj1 (Index eq_refl)).
+  - right. right. exact (proj1 (Index eq_refl)).
+Qed.
+
+Definition writable_slot i z a :=
+  exists v k, allocation i z a v k /\ tracked_birth v (k (at_cell a)).
+
+Lemma structural_write : forall i G sigma K s p w k,
+  let d := (sigma,Running (Write true p w k) K s) in let z := (G,d) in
+  owed i -> led i G d ->
+  (container_value w /\ @same_container (Reading (earlier_read i z)) p w) \/
+  ((exists old, fetch (memory s) p = Some old /\ changed old true w) /\
+   (structure w -> writable_assignment p /\ (path p = [] -> writable_slot i z (root p)))) \/
+  subscript_place p.
+Proof.
+  intros * Ow Run.
+  set (sites := Updates (writable_slot i z) (fun _ => True)).
+  assert (Birth : forall a v k, allocation i z a v k ->
+      update_birth sites a v (tracked_birth v (k (at_cell a)))).
+  { intros a v f Open. split;[intro Allowed;exists v,f;now split|intros;exact I]. }
+  exact (inspected_write sites (earlier_read i z) K s p w k
+    (recorded_frames i z sites (earlier_read i z) (fun _ _ H => H) Birth _ _ Ow Run (rt_refl _ _ _))).
+Qed.
+
+Lemma protected_container : forall i G sigma K s p w k pre f,
+  let d := (sigma,Running (Write true p w k) K s) in
+  owed i -> led i G d -> path p = pre ++ [PField f] -> plain_update_field f = false ->
+  (structure w \/ exists o key item rows, fetch (memory s) p = Some (VMap o key item rows)) ->
+  container_value w /\ @same_container (Reading (earlier_read i (G,d))) p w.
+Proof.
+  intros * Ow Run At Guard Before.
+  destruct (structural_write _ _ _ _ _ _ _ _ Ow Run) as [Issued|[[(old & Get & Op) Site]|Sub]];[exact Issued| |].
+  - assert (Large : structure w).
+    { destruct Before as [Large|(o & key & item & rows & Before)];[exact Large|].
+      rewrite Before in Get. injection Get as <-.
+      inversion Op;subst.
+      - destruct v;try discriminate. match goal with
+        | Eq : adapt _ _ _ = Some _ |- _ => injection Eq as <-;exact I end.
+      - discriminate. }
+    destruct (proj1 (Site Large)) as [Whole|(head & g & Tail & Allowed)].
+    + rewrite At in Whole. apply app_eq_nil in Whole as [_ Bad]. discriminate.
+    + rewrite At in Tail. apply app_inj_tail in Tail as [_ Same]. injection Same as <-. congruence.
+  - destruct Sub as (head & st & Tail & Kind). rewrite At in Tail.
+    apply app_inj_tail in Tail as [_ <-]. destruct Kind as [[j Eq]|Eq];[discriminate|].
+    injection Eq as ->. discriminate Guard.
+Qed.
+
 Definition key_history i z := Updates (fun _ => True) (fun a =>
   exists v k, allocation i z a v k /\ non_index v = true).
 Definition ignore_read (_ : place) (_ : value) := True.
@@ -449,22 +551,69 @@ Definition tracking_keys i z :=
 Lemma key_frames : forall i z G d, owed i -> led i G d -> NativeUnrBufferOrigins.follows i (G,d) z ->
   @in_frames (Reading ignore_read) (tracking_keys i z) (snd d).
 Proof.
-  intros * Ow Run. induction Run as [sigma|G [sigma x] pick e y Run IH Step];intro Tail.
-  - eexists. apply (@begun_in (tracking_keys i z) (Reading ignore_read) startable i Ow).
-    destruct i;reflexivity.
+  intros * Ow Run Tail.
+  refine (recorded_frames i z (key_history i z) ignore_read (fun _ _ _ => I) _ _ _ Ow Run Tail).
+  intros * Beg. split;[intros;exact I|]. intro Key. eexists _,_. exact (conj Beg Key).
+Qed.
+
+Definition other_sites a := Updates (fun n => n <> a) (fun _ => True).
+Definition excludes_slot a := trace_updates (other_sites a) ignore_read.
+
+Lemma continue_exclusion : forall i a pi d events last, checking i -> owed i ->
+  course drawing reply event count (stepping i) pi d events last ->
+  forall G, led i G d -> a < count d ->
+    @in_frames (Reading ignore_read) (excludes_slot a) (snd d) ->
+    @in_frames (Reading ignore_read) (excludes_slot a) (snd last).
+Proof.
+  intros * Check Ow Walk. induction Walk as [x|[sigma x] e y es z Step Tail IH];intros G Run Old Frames.
+  - exact Frames.
   - assert (Edge : advances i (G,(sigma,x)) (ghosted G x,y)).
-    { split;[reflexivity|]. exists pick,e. exact Step. }
-    specialize (IH (rt_trans _ _ _ _ _ (rt_step _ _ _ _ Edge) Tail)).
-    assert (Seen : @reviewed_at (tracking_keys i z) (Reading ignore_read) x).
-    { split;[intros;exact I|]. intros v k K s ->. split;[intros;exact I|].
-      intro Key. exists v,k. split;[|exact Key].
-      exists G,sigma,K,s. split;[exact Run|]. split;[reflexivity|].
-      injection Step as _ <-. exact Tail. }
-    unfold stepping, pace in Step.
+    { split;[reflexivity|]. eexists _,e. exact Step. }
+    destruct (suffix_later _ _ _ Check Ow (rt_step _ _ _ _ Edge) Run) as [Next Later].
+    refine (IH _ Next (Nat.lt_le_trans _ _ _ Old (O.later_bound _ _ Later)) _).
+    assert (Seen : @reviewed_at (excludes_slot a) (Reading ignore_read) x).
+    { split;[intros;exact I|]. intros v k K s ->. split;[|intros;exact I].
+      intros _ Same. change (a < next s) in Old. lia. }
+    unfold on,stepping,pace in Step.
     destruct (NativeUnrMachine.step _ _ _ _ _) as [[ev y']|] eqn:One;[|discriminate].
     injection Step as _ Eq. subst y.
-    exact (@in_frames_if (Reading ignore_read) (tracking_keys i z) _ _ _ _ _ Seen IH
-      (NativeUnrBufferUpdateEntry.updated_entry (key_history i z) (inr ignore_read) x IH) One).
+    exact (@in_frames_if (Reading ignore_read) (excludes_slot a) _ _ _ _ _ Seen Frames
+      (NativeUnrBufferUpdateEntry.updated_entry (other_sites a) (inr ignore_read) x Frames) One).
+Qed.
+
+Definition declared_value i a val start :=
+  exists G sigma k K s,
+    led i G (sigma,Running (Begin val k) K s) /\ a = next s /\
+    start = (sigma,Running (k (at_cell a)) (Automatic a::K) (born val s)).
+
+Lemma excludes_declared : forall i a val start,
+  checking i -> owed i -> declared_value i a val start -> ~ assignment_birth val ->
+  forall pi events last, course drawing reply event count (stepping i) pi start events last ->
+    @in_frames (Reading ignore_read) (excludes_slot a) (snd last).
+Proof.
+  intros * Check Ow (G & sigma & k & K & s & Run & -> & ->) Absent. intros * Walk.
+  set (x := Running (Begin val k) K s).
+  set (d := (sigma,Running (k (at_cell (next s))) (Automatic (next s)::K) (born val s))) in *.
+  assert (Step : stepping i (reply_at (environment i) 0) (sigma,x) = Some (BeginCell val,d))
+    by reflexivity.
+  refine (continue_exclusion _ _ _ _ _ _ Check Ow Walk _
+    (LedNext i _ _ _ _ _ Run Step) (Nat.lt_succ_diag_r _) _).
+  assert (Frames : @in_frames (Reading ignore_read) (excludes_slot (next s)) x).
+  { refine (recorded_frames i (G,(sigma,x)) (other_sites (next s)) ignore_read (fun _ _ _ => I)
+      _ _ _ Ow Run (rt_refl _ _ _)).
+    intros n v f (H & rho & J & t & Beg & <- & Rest). split;[|intros;exact I].
+    intros _ Eq. apply (Nat.lt_irrefl (next s)).
+    rewrite <- Eq at 1.
+    refine (NativeUnrBufferSelectorPointer.begin_before i H rho J t v f _ (G,(sigma,x))
+      Check Ow Beg _ Rest).
+    split;[reflexivity|]. exists (reply_at (environment i) 0),(BeginCell v). reflexivity. }
+  assert (Seen : @reviewed_at (excludes_slot (next s)) (Reading ignore_read) x).
+  { split;[intros * [Bad|Bad];discriminate Bad|]. intros v f J t Eq.
+    unfold x in Eq. injection Eq as <- <- <- <-. split;[|intros;exact I].
+    intros [_ Birth]. exact (False_rect _ (Absent Birth)). }
+  exact (@in_frames_if (Reading ignore_read) (excludes_slot (next s)) (environment i) 0
+    x (BeginCell val) (snd d) Seen Frames
+    (NativeUnrBufferUpdateEntry.updated_entry (other_sites (next s)) (inr ignore_read) x Frames) eq_refl).
 Qed.
 
 Lemma launch_keys : forall i G sigma K s j p args k, owed i ->

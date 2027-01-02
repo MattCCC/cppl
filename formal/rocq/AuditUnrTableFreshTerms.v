@@ -2,14 +2,17 @@ From CppL Require NativeUnrTableFreshTerms.
 Print Assumptions NativeUnrTableFreshTerms.rows_returned
   NativeUnrTableFreshTerms.empty_rows
   NativeUnrTableFreshTerms.rows_at_slot
+  NativeUnrTableFreshTerms.rows_reply
   NativeUnrTableFreshTerms.rows_member
   NativeUnrTableFreshTerms.rows_loan
   NativeUnrTableFreshTerms.client_loan_save
   NativeUnrTableFreshTerms.saved_rows_loan
   NativeUnrTableFreshTerms.same_rows_leaf
   NativeUnrTableFreshTerms.rows_inside
+  NativeUnrTableFreshTerms.rows_step_with
   NativeUnrTableFreshTerms.rows_step
   NativeUnrTableFreshTerms.remapped_keys
+  NativeUnrTableFreshTerms.rows_progress_with
   NativeUnrTableFreshTerms.rows_progress
   NativeUnrTableFreshTerms.rows_path
   NativeUnrTableFreshTerms.leaf_returned
@@ -27,4 +30,6 @@ Print Assumptions NativeUnrTableFreshTerms.rows_returned
   NativeUnrTableFreshTerms.normalized_slot_kept
   NativeUnrTableFreshTerms.installed_empty
   NativeUnrTableFreshTerms.inside_edit
+  NativeUnrTableFreshTerms.expression_interval_with
+  NativeUnrTableFreshTerms.equal_generation_guard
   NativeUnrTableFreshTerms.expression_interval.

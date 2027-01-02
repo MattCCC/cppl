@@ -92,11 +92,28 @@ Definition update_home {review : traversal} (p : place) :=
 Definition permitted_update {review : traversal} p (old w : value) :=
   forall before after, old = VPtr before -> w = VPtr (Some after) -> O.whole p -> update_home p.
 
+Definition tracked_class c := negb (Pos.eqb c C_Builder || Pos.eqb c C_Expression).
+Definition assignment_birth v :=
+  match v with
+  | VObj c _ => tracked_class c = true
+  | VOpt _ (Some _) | VExp _ _ true _ => False
+  | _ => True end.
+
+Definition plain_update_field f :=
+  negb (Pos.eqb f F_values_ || Pos.eqb f F_variables_ || Pos.eqb f F_ranges_ ||
+        Pos.eqb f F_divisions_ || Pos.eqb f F_terms || Pos.eqb f s_first).
+Definition writable_assignment p :=
+  NativeCxxValue.path p = [] \/ exists pre f,
+    NativeCxxValue.path p = pre ++ [PField f] /\ plain_update_field f = true.
+
 Definition assignment_site {review : traversal} p :=
   (O.whole p -> update_home p) /\
-  (tracking_updates = true -> NativeCxxValue.path p <> [PField F_values_]).
-Definition structure w :=
-  match w with VMap _ _ _ _ | VObj _ _ => True | _ => False end.
+  (tracking_updates = true -> writable_assignment p).
+Fixpoint structure w : Prop :=
+  match w with
+  | VMap _ _ _ _ | VObj _ _ => True
+  | VOpt _ (Some v) | VExp _ _ true v => structure v
+  | _ => False end.
 Definition structural_site {review : traversal} b p w :=
   b = true -> structure w -> assignment_site p.
 
@@ -107,9 +124,14 @@ Definition receiver_value {watch : monitor} p v :=
   match watch with Reading allow => allow p v | _ => True end.
 Definition receiver_read {watch : monitor} p :=
   match watch with Reading allow => exists v, allow p v | _ => True end.
-Definition same_map_type {watch : monitor} p w :=
+Definition container_change rows (written : list (value * value)) :=
+  written = [] \/ (exists j pair, written = insert_at j pair rows) \/ exists j, written = remove_at j rows.
+
+Definition same_container {watch : monitor} p w :=
   match w with
-  | VMap o k t _ => exists rs, receiver_value p (VMap o k t rs)
+  | VMap o k t rows => exists rs, receiver_value p (VMap o k t rs) /\ container_change rs rows
+  | VVec t _ => exists xs, receiver_value p (VVec t xs)
+  | VStr _ => exists s, receiver_value p (VStr s)
   | _ => True end.
 Definition at_store {watch : monitor} p b (P : Prop) :=
   match watch with Reading allow => (b = true -> exists v, allow p v) /\ P | _ => P end.
@@ -132,7 +154,7 @@ Definition cache_default :=
 Definition member_initialized f w := f = F_values_ -> w = cache_default.
 
 Inductive store_site {review : traversal} {watch : monitor} (fresh : origin) : bool -> place -> value -> Prop :=
-| Container : forall p w, at_store p true (container_value w) -> same_map_type p w -> store_site fresh true p w
+| Container : forall p w, at_store p true (container_value w) -> same_container p w -> store_site fresh true p w
 | MemberInit : forall p f w, constructor_place p -> explicit_member f = true ->
     member_initialized f w -> store_site fresh false (NativeCxxValue.member p f) w
 | Replacing : forall b p old w, sampled fresh p old -> at_store p b (changed old b w) ->
@@ -204,8 +226,7 @@ Definition unmarked_start c :=
 Definition ordinary_birth v c :=
   forall q, v = VPtr q -> match c with Load _ _ => False | _ => True end.
 
-Definition outside_builder v := forall fs, v <> VObj C_Builder fs.
-Definition tracked_birth v c := ordinary_birth v c /\ outside_builder v.
+Definition tracked_birth v c := ordinary_birth v c /\ assignment_birth v.
 
 Definition update_watch (choice : nat + (place -> value -> Prop)) : monitor :=
   match choice with inl n => AfterPlacement n | inr allow => Reading allow end.

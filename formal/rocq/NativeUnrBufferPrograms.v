@@ -83,11 +83,11 @@ Proof.
   exists v. exact Seen.
 Qed.
 
-Lemma inspected_store : forall p w, at_store p true (container_value w) -> same_map_type p w ->
+Lemma inspected_store : forall p w, at_store p true (container_value w) -> same_container p w ->
   respects (L.store true p w).
 Proof. intros p w Site TypeOf K k Ret. left. exact (conj (Container _ _ _ Site TypeOf) (Ret tt)). Qed.
 
-Lemma write_container : forall p w, receiver_read p -> container_value w -> same_map_type p w ->
+Lemma write_container : forall p w, receiver_read p -> container_value w -> same_container p w ->
   respects (L.store true p w).
 Proof. intros p w Seen Valid. apply inspected_store. apply checked_store; [intro; exact Seen|exact Valid]. Qed.
 
@@ -105,8 +105,23 @@ Lemma container_scope {review : traversal} {watch : monitor} : forall p w, conta
   @respects review (without_receivers watch) _ (L.store true p w).
 Proof.
   intros * C. apply inspected_store;[destruct watch;exact C|].
-  destruct w;try exact I. exists []. destruct watch;exact I.
+  destruct w;try exact I.
+  - exists EmptyString. destruct watch;exact I.
+  - exists []. destruct watch;exact I.
+  - destruct rows as [|r rs].
+    + exists []. split;[destruct watch;exact I|left;reflexivity].
+    + exists rs. split;[destruct watch;exact I|right;left;exists 0,r;reflexivity].
 Qed.
+
+Ltac source_container :=
+  lazymatch goal with
+  | |- same_container _ (VMap _ _ _ []) => eexists;split;[eassumption|left;reflexivity]
+  | |- same_container _ (VMap _ _ _ (insert_at _ _ _)) =>
+    eexists;split;[eassumption|right;left;do 2 eexists;reflexivity]
+  | |- same_container _ (VMap _ _ _ (remove_at _ _)) =>
+    eexists;split;[eassumption|right;right;eexists;reflexivity]
+  | |- same_container _ _ => eexists;eassumption
+  end.
 
 Local Ltac primitive :=
   lazymatch goal with
@@ -118,7 +133,7 @@ Local Ltac primitive :=
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.peek _) => apply peek_scope
   | |- respects (L.part _ _) => intros ? ? H g; apply H
-  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I|first [exact I|eexists; eassumption]]
+  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I|source_container]
   | |- respects (L.acquire _) => intros ? ? H; exact (H tt)
   end.
 
@@ -313,7 +328,7 @@ Ltac table_steps :=
   | |- respects (L.sequel _ _) => apply bind_scope; [table_steps|intro; table_steps]
   | |- respects (L.load _) => apply load_scope
   | |- respects (L.part _ _) => intros ? ? Ret g; apply Ret
-  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I|first [exact I|eexists; eassumption]]
+  | |- respects (L.store true _ _) => apply write_container; [assumption|exact I|source_container]
   | |- respects (L.acquire _) => intros ? ? Ret; exact (Ret tt)
   | |- respects (L.done _) => apply done_scope
   | |- respects (L.given _ _) => apply given_scope
@@ -361,8 +376,8 @@ Qed.
 
 Lemma append_scope : forall p row, (forall t, respects (row t)) -> respects (L.append p row).
 Proof.
-  intros p row Row. unfold L.append. eapply bind_receiver; [apply load_receiver|].
-  intros v Seen. destruct v; try primitive.
+  intros p row Row. unfold L.append. apply bind_load.
+  intros v Seen Source. destruct v; try primitive.
   - apply bind_scope; [apply Row|intro; basic].
   - apply bind_scope; [primitive|]. intros _. apply bind_scope; [apply Row|intro; basic].
 Qed.

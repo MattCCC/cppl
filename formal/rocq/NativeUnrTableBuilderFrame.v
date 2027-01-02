@@ -77,7 +77,7 @@ Proof.
   refine (cache_frame_step _ _ _ _ Edge
     (future_frames _ _ _ _ Check Ow BeginAt (Nat.le_refl (next s))) (or_introl (Nat.le_refl _)) _).
   intros w h J t Eq [_ Apart]. injection Eq as <- <- <- <-.
-  exact (False_rect _ (Apart fs eq_refl)).
+  discriminate Apart.
 Qed.
 
 Definition object_test (test : sym -> bool) v :=
