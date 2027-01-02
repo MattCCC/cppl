@@ -2250,3 +2250,139 @@ Proof.
                            fees next init es z prefix prev flag s (e::post) picks held mem j args k J
                            Ow Fit Get Hit Ask (ex_intro _ site eq_refl) Cut Before After Class Queries Selected).
 Qed.
+
+From CppL Require NativeUnrTableLastCache NativeUnrTableCache NativeUnrTableCacheOrigin
+  NativeUnrTableRowAccess NativeUnrTableDonors NativeUnrSource.
+
+(* Retain the same declaration and its routed prefix when a table
+   invocation is followed by a load from the surviving Builder. *)
+Definition live_builder_prefix i init es z a :=
+  exists first mid tail s, es = first ++ tail /\ runs mid tail z /\
+    NativeUnrTableLastCache.builder_lifetime i init first mid s a.
+
+Lemma builder_at_read : forall i init es R b site policy tau own h q f K a,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] policy,0)) in
+  live_builder_prefix i init es z a ->
+  In a (map fst (memory (src own h))) ->
+  NativeUnrTableLastCache.builder_lifetime i init es z (src own h) a.
+Proof.
+  intros * (first & mid & tail & s & Cut & Rest &
+    pre & U & old & flag & label & c & notes & choices & m & E & rho & pc & pl & loc &
+    lo & count & k & J & owner & saved & e & t & w & post & data & active & name &
+    which & digits & cmd & stack & held & mem & Split & Prefix & Step & End & _ & _ & Root & _) Live.
+  exists pre,U,old,flag,label,c,notes,choices,m,E,rho,pc,pl,loc,lo,count,k,J,owner,saved,e,t,w,
+    (post ++ tail),R,b,site,policy,tau,(Load q f),K,own,h.
+  split;[now rewrite Cut,Split,<-app_assoc|].
+  exact (conj Prefix (conj Step (conj (routed_join _ _ _ _ _ End Rest)
+    (conj eq_refl (conj eq_refl (conj Root Live)))))).
+Qed.
+
+Local Abbreviation cached_row a g j :=
+  (NativeUnrSource.row_at (NativeUnrTableAgreement.stamped g (NativeCxxValue.member (at_cell a) F_values_)) j).
+Local Abbreviation cache_item a g j := (NativeCxxValue.member (cached_row a g j) s_second).
+
+Definition known_copy i init es z active pre R s q (f : value -> command) :=
+  (exists raw l x ds next,
+    fetch (memory s) q = Some raw /\ Route.expression_load q raw = Some (l,x) /\
+    f raw = Acquire ds next /\ NativeUnrTableDonors.own_copy R s l x ds) \/
+  exists a g j k ret raw,
+    (a = active \/ live_builder_prefix i init es z a) /\
+    NativeUnrTableFactorSave.recorded_cache i init es z a (memory s) pre /\
+    NativeUnrTableCache.reads_cached ret k /\ Load q f = k (RLoc (cached_row a g j)) /\
+    fetch (memory s) q = Some raw.
+
+Lemma known_origin : forall i init es R b site policy tau own h q f K active,
+  let p := at_host i tau own h (Load q f) K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] policy,0)) in
+  (forall g j, q = cache_item active g j ->
+    NativeUnrTableLastCache.builder_lifetime i init es z (src own h) active) ->
+  known_copy i init es z active es (fst R) (src own h) q f ->
+  NativeUnrTableRowAccess.row_origin i init (List.length es) (fst R) (Load q f) (src own h).
+Proof.
+  intros * Life [(raw & l & x & ds & next & Read & Hit & Ask & Owned)|
+    (a & g & j & k & ret & raw & Source & Recorded & Callback & Eq & Read)].
+  - left;left. intros v l' x' fees next' Read' Hit' Ask' _.
+    rewrite Read in Read'. injection Read' as <-. rewrite Hit in Hit'. injection Hit' as <- <-.
+    rewrite Ask in Ask'. now injection Ask' as <- _.
+  - destruct (Callback (cached_row a g j)) as (load & Next & _).
+    assert (At : q = cache_item a g j) by (rewrite Next in Eq; now injection Eq).
+    assert (Live : NativeUnrTableLastCache.builder_lifetime i init es z (src own h) a).
+    { destruct Source as [->|Start];[exact (Life _ _ At)|].
+      rewrite At in Read.
+      exact (builder_at_read _ _ _ _ _ _ _ _ _ _ _ _ _ _ Start (proj1 (NativeUnrCheckCache.cached_visible _ _ _ _ _ Read))). }
+    left;right. exists a. split.
+    + left;left;left. apply (Recorded _ Live);[|reflexivity].
+      intros prefix y rho owner out F id args cont Beg Short From. lia.
+    + right;right. exists g,j,k,ret. now split.
+Qed.
+
+Lemma load_not_payment : forall i tau own h q f K n ds p,
+  NativeUnrTablePickedHost.non_table_step (at_host i tau own h (Load q f) K) <>
+    Some (RequestAt n 0 ds,p).
+Proof.
+  intros * One. apply NativeUnrTablePickedHost.non_table_step_exact in One as [_ Step].
+  unfold B.stepP,B.advance,ppace,pstep in Step. cbn [fst snd pperform] in Step.
+  destruct (whole own q);[discriminate|].
+  destruct (NativeUnrBufferMachine.resolve _ _ _ _) as [l|];[|discriminate].
+  destruct (NativeUnrBufferMachine.spot_fetch _ _) as [[]|];discriminate.
+Qed.
+
+Lemma payment_prefix : forall i tau own h q f K z,
+  NativeUnrTableRequests.at_client z (at_host i tau own h (Load q f) K) ->
+  forall first n ds final,
+  let bill := [Action Access; RequestAt n 0 ds] in
+  before_table first bill final ->
+  forall r site tail, let start := (r,(A.outside false site first,0)) in
+    runs start tail z -> tail <> [] ->
+    exists data rest, let mid := (data,(A.outside false site final,0)) in
+      tail = bill ++ rest /\ runs start bill mid /\ runs mid rest z.
+Proof.
+  intros * [current End] first n ds final bill Walk r site tail start Run Nonempty.
+  destruct (NativeUnrCheckSystem.client_cut _ _ _ Walk start tail z Run (ex_intro _ site eq_refl))
+    as [([data point] & rest & Split & Head & More & _)|(last & after & Split & Ne & [s Here] & _ & Suffix)].
+  - pose proof (NativeUnrTableExpressionFrame.unarmed_gap _ _ _ Walk start site _ eq_refl Head) as At.
+    cbn [snd] in At. subst point. exists data,rest. exact (conj Split (conj Head More)).
+  - exfalso. rewrite End in Here. injection Here as _ <-. unfold bill in Split.
+    destruct tail as [|e [|u tail]];[contradiction| |].
+    + injection Split as _ <-. inversion Suffix as [|? j mid fs ? Step More];subst j fs.
+      exact (load_not_payment _ _ _ _ _ _ _ _ _ _ Step).
+    + injection Split as _ _ Eq. symmetry in Eq. apply app_eq_nil in Eq as [_ ->]. contradiction.
+Qed.
+
+Definition charged_copies i init es z :=
+  exists active, NativeUnrCheckCache.cache_birth i init es z active /\
+    forall pre r site tau own h K q f tail n ds final,
+      let first := at_host i tau own h (Load q f) K in
+      let start := (r,(A.outside false site first,0)) in
+      let bill := [Action Access; RequestAt n 0 ds] in
+      es = pre ++ tail -> runs (Route.initial i init) pre start -> runs start tail z ->
+      known_copy i init es z active pre (fst r) (src own h) q f ->
+      before_table first bill final ->
+      exists data rest, let mid := (data,(A.outside false site final,0)) in
+        tail = bill ++ rest /\ runs start bill mid /\ runs mid rest z.
+
+Lemma settled_crossings : forall i init es z tau own h q f K,
+  settled_load i init es z ->
+  NativeUnrTableRequests.at_client z (at_host i tau own h (Load q f) K) ->
+  ~ NativeUnrTableRowAccess.row_origin i init (List.length es) (fst (fst z)) (Load q f) (src own h) ->
+  charged_copies i init es z.
+Proof.
+  intros * (_ & _ & _ & _ & Cache & _) End Missing.
+  destruct Cache as (R & b & site & u & rho & q' & g & J & owner & out & Eq & active & Birth & Live).
+  assert (Same : rho = tau /\ q' = q /\ g = f /\ J = K /\ owner = own /\ out = h).
+  { destruct End as [label At]. rewrite Eq in At. injection At. intros. repeat split;assumption. }
+  destruct Same as (-> & -> & -> & -> & -> & ->).
+  exists active. split;[exact Birth|].
+  intros pre r mark picks held mem F p read tail n ds final first start bill Cut Prefix Run Known Walk.
+  apply (payment_prefix _ _ _ _ _ _ _ _ End _ _ _ _ Walk _ _ _ Run).
+  intros ->. rewrite app_nil_r in Cut. subst pre.
+  assert (At : start = z) by now inversion Run.
+  rewrite Eq in At. unfold start,first in At.
+  assert (Same : r = R /\ picks = tau /\ held = own /\ mem = h /\ F = K /\ p = q /\ read = f).
+  { injection At. intros. repeat split;assumption. }
+  destruct Same as (-> & -> & -> & -> & -> & -> & ->).
+  apply Missing. rewrite Eq in Known,Live|-*.
+  exact (known_origin i init es R b site u tau own h q f K active
+    (fun g j Hit => proj1 (Live g j Hit)) Known).
+Qed.

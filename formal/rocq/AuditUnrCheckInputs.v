@@ -285,4 +285,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.active_put
   NativeUnrCheckInputs.accepted_builder_put
   NativeUnrCheckInputs.settled_put
-  NativeUnrCheckInputs.request_settled.
+  NativeUnrCheckInputs.request_settled
+  NativeUnrCheckInputs.builder_at_read
+  NativeUnrCheckInputs.known_origin
+  NativeUnrCheckInputs.load_not_payment
+  NativeUnrCheckInputs.payment_prefix
+  NativeUnrCheckInputs.settled_crossings.
