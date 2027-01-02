@@ -415,6 +415,9 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.loaded_charge
   NativeUnrCheckInputs.copy_before_client
   NativeUnrCheckInputs.charge_served
+  NativeUnrCheckInputs.typed_query_receipt
+  NativeUnrCheckInputs.cache_selection_at
+  NativeUnrCheckInputs.queries_at_charge
   NativeUnrCheckInputs.query_at_charge
   NativeUnrCheckInputs.queried_paid
   NativeUnrCheckInputs.settled_hits
