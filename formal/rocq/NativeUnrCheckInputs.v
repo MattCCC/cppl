@@ -1087,6 +1087,8 @@ Definition literal_continuation i init es z a start ds limits G St w sign v x
   NativeKernelLinear.builder_at R a ds limits G fuel_bound (Linear.with_value St w sign v (Linear.enone x)) /\
   exists cl, NativeUnrTableBuildBoundary.after_operand_value (actual i) a k K R c [] x (reject cl) reject passed.
 
+From CppL Require NativeUnrTableSave.
+
 Definition saved_literal i init es z pre start owner a term ty n f key K M d w sign v poly
     ds limits G St reject passed :=
   let decl := BeginCell (enc_expression [] 0) in
@@ -1095,6 +1097,11 @@ Definition saved_literal i init es z pre start owner a term ty n f key K M d w s
   exists steps rho out clock node e rest,
     let prefix := pre ++ decl :: steps in
     es = prefix ++ e :: rest /\ runs start steps node /\ runs node (e::rest) z /\
+    Route.calling (snd node) = Some (at_host i rho owner out
+      (NativeUnrTableSave.save_call a key (S d) (NativeUnrTableSave.save_resume
+        (NativeUnrTableBuildPoly.expression_names (NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key) d)
+        (fun u => Leave (NativeUnrTableBuildPrefixKey.prepared_exit n u))))
+      (NativeUnrTableBuildPoly.expression_stack d K)) /\
     NativeUnrTableFactorSave.cache_result i init es z a prefix node rho owner out K d term ty n f key
       ((d,V)::M) 0 [] x clock /\
     NativeUnrTableFactorSave.read_exit_from prefix i init es z a owner n K M [] x d key /\
@@ -1256,6 +1263,7 @@ Proof.
       refine (conj Partition (conj Start' (conj Tail _))).
       destruct (NativeUnrCheckSlots.table_entry_at _ _ _ Ready Ow Fit Earlier _ _ _
         (Nat.lt_le_incl _ _ Lt) Begin0 On' eq_refl) as (flag & site & Shape).
+      split;[rewrite Shape;reflexivity|].
       unfold H,NativeUnrTableExpressionFrame.operand_cells in At',Stored. rewrite EmptyPoly in At',Stored.
       enough (Saved : NativeUnrTableFactorSave.cache_result i init es z a prefix0 node picks' owner out'
           K d term ty n f key ((d,V)::M) 0 [] amount clock).
@@ -1987,12 +1995,181 @@ Proof.
     + eapply routed_join;[exact Head|]. econstructor;[exact Step|constructor].
 Qed.
 
+Definition builder_put i init es z :=
+  exists pre node e rest rho owner out K a field key idx k,
+    let cmd := Invoke 137 [RLoc (NativeCxxValue.member (at_cell a) field);key;RLoc (at_cell idx)] k in
+    es = pre ++ e :: rest /\ runs (Route.initial i init) pre node /\ runs node (e::rest) z /\
+    Route.calling (snd node) = Some (at_host i rho owner out cmd K) /\
+    ((field = F_values_ /\ exists b, key = RLoc (at_cell b)) \/
+     (field = F_variables_ /\ exists b, key = RMove (at_cell b))).
+
+From CppL Require NativeUnrTableFactorMiss NativeUnrTableFactorLookup NativeUnrTableLiteralReturn.
+
+Lemma charge_terminal : forall i init (es : list event) R b site policy tau owner h q f K v l x ds resume,
+  let p := at_host i tau owner h (Load q f) K in
+  let z := (R,(A.Point (b,NativeUnrTablePicks.AtClient site p) p [] policy,0)) in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  checking i -> fetch (memory (src owner h)) q = Some v ->
+  Route.expression_load q v = Some (l,x) -> f v = Acquire ds resume ->
+  NativeUnrTableFactorMiss.client_terminal i init (List.length es) z p NativeUnrTableFactorSave.after_payment.
+Proof.
+  intros * Ready Ow Fit Earlier Check Read Hit Ask.
+  assert (End : NativeUnrTableRequests.at_client z p) by (exists site;reflexivity).
+  split;[exact End|]. split.
+  - intros first events final mid tail Walk Free Later Run Here.
+    exact (NativeUnrCheckDelivery.quiet_before_charge _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+      Read Hit Ask End Run Here Walk Free Later).
+  - intros * Len Beg Tail Here At Fail.
+    assert (Earlier' : NativeUnrTableAlive.earlier i init (List.length (pre ++ suffix))).
+    { intros pi path r pt d Lt. apply Earlier. rewrite length_app in Lt. lia. }
+    refine (NativeUnrCheckDelivery.earlier_unwind i init (pre ++ suffix) R b site policy tau owner h
+      q f K v l x ds resume Ready Ow Fit Earlier' Check Read Hit Ask
+      pre y suffix _ _ _ _ _ _ eq_refl Beg Tail _ At Fail).
+    exists out. now rewrite Here.
+Qed.
+
+Definition indexed_receipt i init es z pre node e rest rho owner out F a b idx k :=
+  let cmd := Invoke 137 [RLoc (NativeUnrTableRegistrationFlow.vars a);RMove (at_cell b);RLoc (at_cell idx)] k in
+  let first := at_host i rho owner out cmd F in
+  exists M c w sign u ds limits G r St vt path mid suffix site tau saved N d answer,
+    let target := (tau,Running (k answer) F (State N d)) in
+    let final := at_host i tau owner saved (k answer) F in
+    B.client_at i first (rho,Running cmd F (State M c)) /\
+    NativeKernelLinearValues.key_fits (w,sign,u) /\ fetch M (at_cell b) = Some (enc_typed w sign u) /\
+    fetch M (at_cell idx) = Some (V_index 0) /\
+    e::rest = path ++ suffix /\ runs node path mid /\ runs mid suffix z /\
+    NativeUnrTableFactorMiss.member_receipt node first path mid site final /\
+    B.client_at i final target /\ c <= d /\
+    NativeUnrTableRegistrationFlow.recorded a b vt (enc_typed w sign u) 0 M N /\
+    fetch N (NativeUnrTableRegistrationFlow.vars a) =
+      Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables [(enc_typed w sign u,V_index 0)]) /\
+    NativeKernelLinear.builder_at M a ds limits G r (NativeUnrTablePathRank.pushed_state St w sign u) /\
+    NativeKernelLinear.builder_at N a ds limits G r (NativeUnrTablePathRank.indexed_state St w sign u) /\
+    NativeUnrTableFactorLookup.variables_recorded i init es z a N (pre ++ path) /\
+    (forall p ps, NativeUnrTableExpressionFrame.stored_terms (fst (fst node)) p ps ->
+      NativeUnrTableExpressionFrame.stored_terms (fst (fst mid)) p ps).
+
+Definition accepted_put i init es z :=
+  exists pre node e rest rho owner out K a field key idx k,
+    let cmd := Invoke 137 [RLoc (NativeCxxValue.member (at_cell a) field);key;RLoc (at_cell idx)] k in
+    es = pre ++ e :: rest /\ runs (Route.initial i init) pre node /\ runs node (e::rest) z /\
+    Route.calling (snd node) = Some (at_host i rho owner out cmd K) /\
+    ((field = F_values_ /\ exists b, key = RLoc (at_cell b) /\
+        exists F d term ty n f L x c, idx = S d /\ K = NativeUnrTableBuildPoly.expression_stack d F /\
+        NativeUnrTableFactorSave.cache_result i init es z a pre node rho owner out F d term ty n f b L 0 [] x c) \/
+     (field = F_variables_ /\ exists b, key = RMove (at_cell b) /\
+        indexed_receipt i init es z pre node e rest rho owner out K a b idx k)).
+
+Lemma indexed_put : forall i init es z R w sign u a b idx M c ds limits G r count
+    prefix node e rest rho owner out F resume,
+  let St := NativeUnrCheckDelivery.scanned_builder count in
+  let cmd := NativeUnrTableRegistrationFlow.vars_call a (at_cell idx) (at_cell b) resume in
+  let first := at_host i rho owner out cmd F in
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableOrigin.receivers_before i init (List.length es) ->
+  NativeUnrTableFactorMiss.client_terminal i init (List.length es) z R NativeUnrTableFactorSave.after_payment ->
+  es = prefix ++ e :: rest -> runs (Route.initial i init) prefix node -> runs node (e::rest) z ->
+  NativeUnrTableRequests.at_client node first -> B.client_at i first (rho,Running cmd F (State M c)) ->
+  NativeKernelLinearValues.key_fits (w,sign,u) -> a < b ->
+  NativeKernelLinear.builder_at M a ds limits G r (NativeUnrTablePathRank.pushed_state St w sign u) ->
+  fetch M (at_cell idx) = Some (V_index 0) -> fetch M (at_cell b) = Some (enc_typed w sign u) ->
+  fetch M (NativeUnrTableRegistrationFlow.vars a) =
+    Some (NativeUnrTableAgreement.map_value NativeUnrTableStored.T_variables []) ->
+  (forall n bits cmd, resume <> NativeUnrLibrary.turn_number (S n) bits (fun _ => cmd)) ->
+  (forall tau saved result, NativeUnrTableFactorSave.after_payment
+    (NativeUnrTablePickedHost.response_point (actual i) tau owner saved (fun _ => resume) F result 0)) ->
+  accepted_put i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior End Cut Begin Rest Here At Valid Older Builder Index Key Empty Plain Paid.
+  assert (Len : List.length prefix + List.length (e::rest) <= List.length es)
+    by now rewrite Cut,length_app.
+  destruct (NativeUnrCheckSlots.table_entry_at _ _ _ Ready Ow Fit Earlier prefix node first
+    ltac:(lia) Begin Here eq_refl) as (flag & old & Shape).
+  assert (Call : Route.calling (snd node) = Some first) by (rewrite Shape;reflexivity).
+  destruct node as [data state].
+  destruct (NativeKernelLinear.builder_class _ _ _ _ _ _ _ Builder) as (fields & Obj).
+  destruct (NativeUnrTableFactorMiss.indexed_write_during _ i init _ Ready Ow Fit Earlier Prior
+    prefix data state e rest z R rho owner out F a b idx 0 M c w sign u fields resume Len Begin
+    Call Rest End Paid At Valid Obj Key Index ltac:(unfold fits_index;cbn;lia) Plain)
+    as (vt & path & mid & suffix & site & tau & saved & N & d & reply &
+      Receipt & Part & Head & Tail & Back & Save & Done & Time & Vars & Record & Terms & Other &
+      (_ & _ & Written) & Success).
+  destruct reply as [answer|err];[|contradiction].
+  assert (EmptyRows : NativeKernelOrderedTable.rows vt = []).
+  { rewrite Empty in Vars. unfold NativeUnrTableAgreement.map_value in Vars. now injection Vars. }
+  destruct (scanned_rows count) as (rows & Eq).
+  pose proof (proj2 Success _ _ _ _ _ Builder ltac:(unfold St;rewrite Eq;reflexivity)
+    ltac:(unfold St;rewrite Eq;reflexivity) Older) as Updated.
+  exists prefix,(data,state),e,rest,rho,owner,out,F,a,F_variables_,(RMove (at_cell b)),idx,(fun _ => resume).
+  refine (conj Cut (conj Begin (conj Rest (conj Call (or_intror (conj eq_refl
+    (ex_intro _ b (conj eq_refl _)))))))).
+  exists M,c,w,sign,u,ds,limits,G,r,St,vt,path,mid,suffix,site,tau,saved,N,d,answer.
+  refine (conj At (conj Valid (conj Key (conj Index (conj Part (conj Head (conj Tail
+    (conj Receipt (conj Done (conj Time (conj Record (conj (proj1 Success EmptyRows)
+    (conj Builder (conj Updated (conj (Written es Cut eq_refl) Terms))))))))))))))).
+Qed.
+
+Lemma active_put : forall i init es z R,
+  ready i -> owed i -> fit (environment i) -> NativeUnrTableAlive.earlier i init (List.length es) ->
+  NativeUnrTableOrigin.receivers_before i init (List.length es) ->
+  NativeUnrTableFactorMiss.client_terminal i init (List.length es) z R NativeUnrTableFactorSave.after_payment ->
+  NativeUnrTablePickedHost.at_table R = false ->
+  active_operand i init es z -> accepted_put i init es z.
+Proof.
+  intros * Ready Ow Fit Earlier Prior End Off
+    (owner & a & term & ty & n & f & key & K & M & d & w & sign & v & ds & limits & G & count &
+     ret & J & N & cl & env & places & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
+     pre & r & p & t & u & tail & Cut & Begin & Step & Rest & _ & [Saved|Indexed]).
+  - destruct Saved as (_ & _ & steps & rho & out & clock & node & e & rest & Part & Head & Tail & Call & Result & _).
+    set (cont := NativeUnrTableSave.save_resume
+      (NativeUnrTableBuildPoly.expression_names (NativeUnrTableBuildPrefixKey.prepared_env a term ty n f key) d)
+      (fun u => Leave (NativeUnrTableBuildPrefixKey.prepared_exit n u))) in *.
+    exists (pre ++ BeginCell (enc_expression [] 0) :: steps),node,e,rest,rho,owner,out,
+      (NativeUnrTableBuildPoly.expression_stack d K),a,F_values_,(RLoc (at_cell key)),(S d),cont.
+    split;[exact Part|]. split.
+    { refine (routed_join _ _ _ _ _ Begin _). econstructor;eassumption. }
+    refine (conj Tail (conj Call (or_introl (conj eq_refl (ex_intro _ key (conj eq_refl _)))))).
+    do 9 eexists. exact (conj eq_refl (conj eq_refl Result)).
+  - destruct Indexed as (fs & cf & ms & _ & _ & gap & mid & suffix & P & body & clock & b & rho & live & c &
+      Split & Sent & Left & _ & _ & _ & _ & Age & Low & _ & _ & Valid & _ & _ & _ & _ & _ & _ & _ &
+      events & node & after & out & Q & test & ok & bad & result & yes & no &
+      Part & Head & Tail & On & At & _ & _ & _ & _ & Builder & Index & Key & Empty & _).
+    destruct after as [|e rem].
+    { assert (Eq : node = z) by now inversion Tail. subst node.
+      destruct On as [s0 Here], (proj1 End) as [s1 Last]. rewrite Last in Here.
+      injection Here as _ Eq. rewrite Eq in Off. discriminate Off. }
+    set (prefix := pre ++ BeginCell (enc_expression [] 0) :: (gap ++ events)).
+    assert (Whole : es = prefix ++ e :: rem).
+    { unfold prefix. rewrite Cut,Split,Part,<- app_assoc. cbn [List.app]. now rewrite app_assoc. }
+    assert (Start : runs (Route.initial i init) prefix node).
+    { unfold prefix. refine (routed_join _ _ _ _ _ Begin _). econstructor;[exact Step|].
+      exact (routed_join _ _ _ _ _ Sent Head). }
+    refine (indexed_put i init es z R w sign _ a b (S c) _ _ ds limits G _ count
+      prefix node e rem _ owner out _ _ Ready Ow Fit Earlier Prior End Whole Start Tail On At Valid
+      ltac:(lia) Builder Index Key Empty _ _).
+    + intros;discriminate.
+    + intros picks saved [x|ex];exact I.
+Qed.
+
 Definition settled_load i init es z :=
   pending_load i init es z /\ NativeUnrCheckDelivery.settled i init es z /\
   NativeUnrCheckDelivery.queries_completed i init es z /\ NativeUnrCheckDelivery.charge_exits i init es z /\
   NativeUnrCheckCache.read_cache i init es z /\ caller_age i init es z /\ after_declaration i init es z /\
   NativeUnrCheckSlots.allocated i init es z /\ NativeUnrCheckSlots.routed_headers i init es z /\
-  NativeUnrCheckDelivery.loaded_operand i init es z /\ settled_activity i init es z /\ active_operand i init es z.
+  NativeUnrCheckDelivery.loaded_operand i init es z /\ settled_activity i init es z /\ active_operand i init es z /\
+  accepted_put i init es z.
+
+Lemma settled_put : forall i init es z, settled_load i init es z -> builder_put i init es z.
+Proof.
+  intros * (_ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ & _ &
+    pre & node & e & rest & rho & owner & out & K & a & field & key & idx & k &
+    Cut & Before & After & Call & Kind).
+  exists pre,node,e,rest,rho,owner,out,K,a,field,key,idx,k.
+  refine (conj Cut (conj Before (conj After (conj Call _)))).
+  destruct Kind as [(Eq & b & Move & _)|(Eq & b & Move & _)].
+  - left. exact (conj Eq (ex_intro _ b Move)).
+  - right. exact (conj Eq (ex_intro _ b Move)).
+Qed.
 
 Theorem request_settled : forall ctx im init es R b site u tau cmd K own h,
   let i := Check ctx im in let p := at_host i tau own h cmd K in
@@ -2053,7 +2230,13 @@ Proof.
                        Ow Fit Get Hit Ask (ex_intro _ site eq_refl) (proj1 Exits) Cut Before (proj2 Class)) as Selected.
                      split.
                      +++ exact (NativeUnrCheckDelivery.include_operand _ _ _ _ _ _ _ Cut Before Selected).
-                     +++ refine (resolve_at_load ctx im init es z tau own h q f K value l term fees next
+                     +++ enough (Active : settled_activity i init es z /\ active_operand i init es z).
+                         { refine (conj (proj1 Active) (conj (proj2 Active) _)).
+                           refine (active_put i init es z (at_host i tau own h (Load q f) K) Ready Ow Fit Earlier Prior _ _ (proj2 Active)).
+                           - exact (charge_terminal i init es R b site u tau own h q f K value l term fees next
+                               Ready Ow Fit Earlier I Get Hit Ask).
+                           - reflexivity. }
+                         refine (resolve_at_load ctx im init es z tau own h q f K value l term fees next
                            Ready Ow Fit Earlier Prior (ex_intro _ site eq_refl) Get Hit Ask _).
                          refine (receive_at_load i init es z Ready Ow Fit Earlier Prior Exits _).
                          refine (NativeUnrCheckDelivery.read_after_first ctx im tau own h q f K value l term

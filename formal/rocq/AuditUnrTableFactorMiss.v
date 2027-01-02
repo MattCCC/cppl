@@ -9,5 +9,7 @@ Print Assumptions NativeUnrTableFactorMiss.variables_in_builder
   NativeUnrTableFactorMiss.record_in_run
   NativeUnrTableFactorMiss.variable_site
   NativeUnrTableFactorMiss.comparison_storage
+  NativeUnrTableFactorMiss.table_terminal
+  NativeUnrTableFactorMiss.indexed_write_during
   NativeUnrTableFactorMiss.indexed_write_return
   NativeUnrTableFactorMiss.emplace_in_run.

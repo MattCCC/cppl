@@ -597,14 +597,48 @@ Definition recorded_variables i init n z a pre suffix fs N :=
   (forall full, full = pre ++ suffix -> n = List.length full ->
      variables_recorded i init full z a N now).
 
-Lemma indexed_write_return : forall i init n,
+(* The endpoint may be the next table call or an expression copy.
+   Preserve both the segment's actual client and its clock-adjusted reply. *)
+Definition client_terminal i init n (z : NativeUnrTableRouting.point) dest eligible :=
+  at_client z dest /\ complete_walk eligible z /\
+  forall pre y suffix out tau own h K u ex,
+    let target := (actual i,(tau,NativeUnrBufferHost.PUnwound ex K own h)) in
+    List.length pre + List.length suffix <= n -> runs (initial i init) pre y ->
+    runs y suffix z -> snd y = (A.outside false out target,0) ->
+    client_at i target (tau,Unwound ex K u) -> NativeCxxLogic.only_allocation ex -> False.
+
+Lemma table_terminal : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n ->
+  forall z dest eligible, calling (snd (z : NativeUnrTableRouting.point)) = Some dest ->
+  client_terminal i init n z dest eligible.
+Proof.
+  intros * Ready Ow Fit Earlier z dest eligible Call.
+  split.
+  - destruct (called _ _ Call) as (flag & old & op & notes & policy & Eq & _).
+    exists old. now rewrite Eq.
+  - split;[exact (complete_to_call _ _ _ Call)|].
+    intros * Bound Beg Run Here At.
+    exact (no_storage_before_table _ _ _ Ready Ow Fit Earlier _ _ _ _ _ _ _ _ _ _ _ dest
+      Bound Beg Run Here At Call).
+Qed.
+
+Definition member_receipt x first path last out final :=
+  exists site fs mid back num ticks,
+    calling (snd x) = Some first /\ locate (fst (fst x)) first = Some site /\
+    path = fs ++ List.repeat Tick ticks /\ runs x fs mid /\ runs mid (List.repeat Tick ticks) last /\
+    body (AtSite site first) fs (AtClient out back) /\
+    snd mid = (A.outside false out back,num) /\ fst (fst mid) = save (fst (fst x)) out /\
+    walk NativeUnrBufferEndpoint.point event non_table_step back (List.repeat Tick ticks) final /\ snd last = (A.outside false out final,0).
+
+Lemma indexed_write_during : forall (eligible : NativeUnrBufferEndpoint.point -> Prop) i init n,
   ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
   forall pre u v e es z dest sigma own h K a addr idx ix M c w s t fields after,
   let cmd := vars_call a (at_cell idx) (at_cell addr) after in
   let first := at_host i sigma own h cmd K in
   List.length pre + List.length (e::es) <= n ->
   runs (initial i init) pre (u,v) -> calling v = Some first ->
-  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  runs (u,v) (e::es) z -> client_terminal i init n z dest eligible ->
+  (forall tau saved r, eligible (response_point (actual i) tau own saved (fun _ => after) K r 0)) ->
   client_at i first (sigma,Running cmd K (State M c)) ->
   NativeKernelLinearValues.key_fits (w,s,t) ->
   fetch M (at_cell a) = Some (VObj C_Builder fields) ->
@@ -615,6 +649,7 @@ Lemma indexed_write_return : forall i init n,
   exists vt fs x post out tau saved N f r,
     let target := (tau, ends (fun _ => after) K (State N f) r) in
     let back := response_point (actual i) tau own saved (fun _ => after) K r 0 in
+    member_receipt (u,v) first fs x out back /\
     e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
     snd x = (A.outside false out back,0) /\ fst (fst x) = save (fst u) out /\
     client_at i back target /\ c <= f /\
@@ -635,7 +670,7 @@ Lemma indexed_write_return : forall i init n,
     | Thrown _ => False
     end.
 Proof.
-  intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Size Plain.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path (End & Quiet & NoThrow) PaidEnd At Good Builder Key Index Size Plain.
   assert (Lt : List.length pre < n) by (cbn [List.length] in Len;lia).
   destruct (prior_link (storage_at_launch NativeUnrTableCacheTag.launched_cache)
     _ _ _ Ready Ow Fit Earlier Prior pre u v sigma own h K 137
@@ -644,7 +679,7 @@ Proof.
   pose proof (NativeUnrTableCombination.running_view _ _ _ _ _ _ _ At) as Source.
   rewrite Source in Link.
   destruct (variable_site (fst u) M c _ a addr idx after Link) as (slot & tag & vt & budget & Addr & Stored & Vars & Budget).
-  destruct (member_until _ _ _ _ _ _ Path Call End)
+  destruct (member_until_client _ _ _ _ _ _ Path Call End)
     as (site & fs & x & post & out & back & num & Found & Cut & Head & Tail & Text & Back & Saved & Done & _).
   assert (Free : NativeUnrTableLoan.delivered false (AtClient out back) = false)
     by (unfold NativeUnrTableLoan.delivered;destruct (snd (snd back));reflexivity).
@@ -683,7 +718,9 @@ Proof.
   destruct (NativeUnrTableRecorded.one_receipt _ _ _ Text eq_refl _ _ Actual eq_refl) as [_ Same].
   injection Same as -> ->.
   set (ticks := List.repeat Tick (f - next (client final))) in *.
-  destruct (to_next_call _ _ _ Ticks x post z dest Tail ltac:(rewrite Back;eexists;reflexivity) End)
+  assert (FreeTicks : requests ticks = []).
+  { unfold ticks. generalize (f - next (client final)). intros j. induction j;[reflexivity|exact IHj]. }
+  destruct (Quiet _ _ _ x post Ticks FreeTicks (PaidEnd _ _ _) Tail ltac:(eexists;rewrite Back;reflexivity))
     as (last0 & rest & Parts & Go & Rest & _).
   destruct (counted_frame _ _ _ Ticks _ _ _ _ Back Go) as (count & LastAt & Kept).
   assert (Short : List.length ((pre ++ fs) ++ ticks) <= n).
@@ -696,6 +733,10 @@ Proof.
   { apply Kept. apply Forall_forall. intros x0 Member.
     apply repeat_spec in Member. subst x0. exact I. }
   eexists vt,(fs ++ ticks),last0,rest,_,tau,(NativeUnrTableCallbacks.at_clock saved f),N,f,r.
+  split.
+  { eexists _,fs,x,_,num,(f - next (client final)).
+    refine (conj Call (conj Found (conj eq_refl (conj Head (conj Go _))))).
+    exact (conj ActualAt (conj Back (conj Saved (conj Ticks LastAt)))). }
   split;[now rewrite Cut,Parts,app_assoc|]. split;[exact (routed_join _ _ _ _ _ Head Go)|].
   split;[exact Rest|]. split;[exact LastAt|]. split;[now rewrite EqualStore|].
   split;[exact Last|]. split;[exact Le|]. split;[exact Vars|].
@@ -748,9 +789,9 @@ Proof.
       rewrite Split in Typed. apply Forall_app in Typed as [PrefixMarks _].
       exact (builder_after_emplace _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
         Model Vars Missing Length Older Size Good Result PrefixMarks Change).
-  - refine (no_storage_before_table _ _ _ Ready Ow Fit Earlier ((pre ++ fs) ++ ticks) last0 rest z
-      _ tau own (NativeUnrTableCallbacks.at_clock saved f) K (State N f) err dest _
-      Reached Rest LastAt Last End _).
+  - refine (NoThrow ((pre ++ fs) ++ ticks) last0 rest
+      _ tau own (NativeUnrTableCallbacks.at_clock saved f) K (State N f) err _
+      Reached Rest LastAt Last _).
     + rewrite !length_app. rewrite Cut,Parts,!length_app in Len. lia.
     + destruct res as [[j [|]]|exception];cbn [variable_result] in Change.
       * destruct Change as (_ & _ & _ & Eq). discriminate.
@@ -761,6 +802,53 @@ Proof.
         destruct (refused_walks _ _ _ _ _ Result) as (front & l & other & _ & _ & _ & Same & _).
         apply (comparison_storage _ _ _ _ _ _ _ _ _ _ _ Steps l other).
         rewrite Split,Same. apply in_or_app. left. apply in_or_app. right. now left.
+Qed.
+
+Lemma indexed_write_return : forall i init n,
+  ready i -> owed i -> fit (environment i) -> earlier i init n -> receivers_before i init n ->
+  forall pre u v e es z dest sigma own h K a addr idx ix M c w s t fields after,
+  let cmd := vars_call a (at_cell idx) (at_cell addr) after in
+  let first := at_host i sigma own h cmd K in
+  List.length pre + List.length (e::es) <= n ->
+  runs (initial i init) pre (u,v) -> calling v = Some first ->
+  runs (u,v) (e::es) z -> calling (snd z) = Some dest ->
+  client_at i first (sigma,Running cmd K (State M c)) ->
+  NativeKernelLinearValues.key_fits (w,s,t) ->
+  fetch M (at_cell a) = Some (VObj C_Builder fields) ->
+  fetch M (at_cell addr) = Some (enc_typed w s t) ->
+  fetch M (at_cell idx) = Some (V_index ix) ->
+  fits_index ix ->
+  (forall n bits cmd, after <> NativeUnrLibrary.turn_number (S n) bits (fun _ => cmd)) ->
+  exists vt fs x post out tau saved N f r,
+    let target := (tau, ends (fun _ => after) K (State N f) r) in
+    let back := response_point (actual i) tau own saved (fun _ => after) K r 0 in
+    e::es = fs ++ post /\ runs (u,v) fs x /\ runs x post z /\
+    snd x = (A.outside false out back,0) /\ fst (fst x) = save (fst u) out /\
+    client_at i back target /\ c <= f /\
+    fetch M (vars a) = Some (map_value T_variables (rows vt)) /\
+    NativeUnrTableRegistrationFlow.recorded a addr vt (enc_typed w s t) ix M N /\
+    (forall p ps, stored_terms (fst u) p ps -> stored_terms (fst (fst x)) p ps) /\
+    (forall p select, p <> vars a -> calls_in (reads_field p) i init select (List.length pre) ->
+       calls_in (reads_field p) i init select (List.length (pre ++ fs))) /\
+    recorded_variables i init n z a pre (e::es) fs N /\
+    match r with
+    | Normal _ =>
+        (rows vt = [] -> fetch N (vars a) = Some (map_value T_variables [(enc_typed w s t,V_index ix)])) /\
+        (forall ds limits G fuel St,
+          NativeKernelLinear.builder_at M a ds limits G fuel (pushed_state St w s t) ->
+          Linear.find_var (Linear.svarmap St) w s t = None ->
+          ix = List.length (Linear.svars St) -> a < addr ->
+          NativeKernelLinear.builder_at N a ds limits G fuel (indexed_state St w s t))
+    | Thrown _ => False
+    end.
+Proof.
+  intros * Ready Ow Fit Earlier Prior. intros * Len Run Call Path End At Good Builder Key Index Size Plain.
+  destruct (indexed_write_during (fun _ => True) _ _ _ Ready Ow Fit Earlier Prior
+    pre u v e es z dest sigma own h K a addr idx ix M c w s t fields after
+    Len Run Call Path (table_terminal _ _ _ Ready Ow Fit Earlier _ _ _ End)
+    ltac:(intros;exact I) At Good Builder Key Index Size Plain)
+    as (vt & fs & x & post & out & tau & saved & N & f & r & _ & Return).
+  exists vt,fs,x,post,out,tau,saved,N,f,r. exact Return.
 Qed.
 
 Definition recorded_factor open_case prefix_rows i init es z a own M n F w s poly j g rows term ty f key d tail c :=

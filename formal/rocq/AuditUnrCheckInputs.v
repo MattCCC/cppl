@@ -1,4 +1,4 @@
-From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckUnwind NativeUnrCheckDelivery NativeUnrCheckCache NativeUnrCheckSlots NativeUnrCheckInputs.
+From CppL Require NativeUnrDefinitionLoads NativeUnrCheckLoads NativeUnrCheckReturns NativeUnrCheckSystem NativeUnrCheckUnwind NativeUnrCheckDelivery NativeUnrCheckCache NativeUnrCheckSlots NativeUnrTableFactorMiss NativeUnrCheckInputs.
 Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrDefinitionLoads.coefficient_member
   NativeUnrCheckLoads.coefficient_entry
@@ -273,4 +273,8 @@ Print Assumptions NativeUnrDefinitionLoads.marked_table
   NativeUnrCheckInputs.register_before_load
   NativeUnrCheckInputs.queried_absence
   NativeUnrCheckInputs.resolve_at_load
+  NativeUnrCheckInputs.charge_terminal
+  NativeUnrCheckInputs.indexed_put
+  NativeUnrCheckInputs.active_put
+  NativeUnrCheckInputs.settled_put
   NativeUnrCheckInputs.request_settled.
